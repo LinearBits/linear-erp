@@ -62,7 +62,8 @@ func (s *DefaultService) bankAccount(ctx context.Context, companyID, accountID s
 // ImportBankStatement adds a statement's lines to a bank or cash account. A
 // line is identified by its date, amount, reference, description and its
 // position among identical lines, so importing the same statement (or an
-// overlapping one) again adds only the lines not seen before.
+// overlapping one) again adds only the lines not seen before. Lines dated up
+// to the account's last sign-off are left out.
 func (s *DefaultService) ImportBankStatement(ctx context.Context, req types.ImportBankStatementRequest) (*types.ImportBankStatementResult, error) {
 	resolved, err := tenant.ResolveScope(ctx, "", "")
 	if err != nil {
@@ -104,15 +105,24 @@ func (s *DefaultService) ImportBankStatement(ctx context.Context, req types.Impo
 			Amount: amount, LineHash: hex.EncodeToString(sum[:]), CreatedBy: resolved.UserID,
 		})
 	}
-	var added int
-	err = s.withTx(ctx, func(txCtx context.Context, _ db.Tx) error {
-		added, err = s.financeRepo.InsertBankStatementLines(txCtx, resolved.TenantID, resolved.CompanyID, lines)
+	out := &types.ImportBankStatementResult{}
+	err = s.withJournalPostingTx(ctx, func(txCtx context.Context, _ db.Tx) error {
+		_, signedOff, err := s.financeRepo.CompletedBankSignOffs(txCtx, resolved.TenantID, resolved.CompanyID, strings.TrimSpace(req.AccountID))
+		if err != nil {
+			return err
+		}
+		open := lines
+		if signedOff != nil {
+			open = slices.DeleteFunc(slices.Clone(lines), func(l types.BankStatementLine) bool { return !l.StatementDate.After(signedOff.StatementDate) })
+		}
+		added, err := s.financeRepo.InsertBankStatementLines(txCtx, resolved.TenantID, resolved.CompanyID, open)
+		*out = types.ImportBankStatementResult{Imported: added, Skipped: len(open) - added, SignedOff: len(lines) - len(open)}
 		return err
 	})
 	if err != nil {
 		return nil, fmt.Errorf("import bank statement: %w", err)
 	}
-	return &types.ImportBankStatementResult{Imported: added, Skipped: len(lines) - added}, nil
+	return out, nil
 }
 
 // GetBankReconciliation lists an account's statement and posted ledger lines
@@ -157,12 +167,19 @@ func (s *DefaultService) GetBankReconciliation(ctx context.Context, req types.Ba
 	if err != nil {
 		return nil, err
 	}
+	_, signedOff, err := s.financeRepo.CompletedBankSignOffs(ctx, resolved.TenantID, resolved.CompanyID, accountID)
+	if err != nil {
+		return nil, fmt.Errorf("load sign-offs: %w", err)
+	}
 	markOffsetLines(decimals, earlier, ledger)
 	out := &types.BankReconciliation{
 		AccountID: accountID, From: from.Format("2006-01-02"), To: to.Format("2006-01-02"),
 		StatementLines: statement, LedgerLines: ledger, EarlierLines: earlier,
 		Suggestions: suggestBankMatches(statement, append(slices.Clone(earlier), ledger...), decimals),
 		BookBalance: money.Round(book, decimals),
+	}
+	if signedOff != nil {
+		out.SignedOffTo = signedOff.StatementDate.Format(time.DateOnly)
 	}
 	if out.StatementLines == nil {
 		out.StatementLines = []types.BankStatementLine{}

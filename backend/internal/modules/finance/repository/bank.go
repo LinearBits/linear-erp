@@ -33,6 +33,16 @@ type BankRepository interface {
 	// dated before a day, oldest first.
 	UnmatchedBankLedgerLinesBefore(ctx context.Context, tenantID, companyID, accountID string, before time.Time, limit int) ([]financetypes.BankLedgerLine, error)
 
+	// CompletedBankSignOffs are an account's first and last completed
+	// sign-offs, nil when it has none.
+	CompletedBankSignOffs(ctx context.Context, tenantID, companyID, accountID string) (first, last *financetypes.BankSignOff, err error)
+	LockBankSignOff(ctx context.Context, tenantID, companyID, id string) (*financetypes.BankSignOff, error)
+	InsertBankSignOff(ctx context.Context, b *financetypes.BankSignOff) error
+	MarkBankSignOffReopened(ctx context.Context, b *financetypes.BankSignOff) error
+	// OutstandingBankLines are the ledger lines that make the books differ
+	// from the statement on a day.
+	OutstandingBankLines(ctx context.Context, tenantID, companyID string, q financetypes.OutstandingBankLinesQuery) ([]financetypes.BankLedgerLine, error)
+
 	// Card clearing lines no payout has settled yet.
 	UnsettledCardLines(ctx context.Context, tenantID, companyID string, from, to time.Time, limit int) ([]financetypes.BankLedgerLine, error)
 	UnsettledCardLinesByID(ctx context.Context, tenantID, companyID string, ledgerIDs []string) ([]financetypes.BankLedgerLine, error)

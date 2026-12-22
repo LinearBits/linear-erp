@@ -115,8 +115,13 @@ func (s *DefaultService) settleCardLines(ctx context.Context, scope tenant.Resol
 	if existing != nil {
 		return s.repeatedSettlement(ctx, scope, existing, payout)
 	}
-	if line != nil && line.LedgerID != "" {
-		return nil, apperr.Conflict("the statement line is already matched; unmatch it first")
+	if line != nil {
+		if line.LedgerID != "" {
+			return nil, apperr.Conflict("the statement line is already matched; unmatch it first")
+		}
+		if err := s.statementLineOpen(ctx, scope, line); err != nil {
+			return nil, err
+		}
 	}
 	clearingID, gross, decimals, err := s.unsettledTotal(ctx, scope, ledgerIDs)
 	if err != nil {

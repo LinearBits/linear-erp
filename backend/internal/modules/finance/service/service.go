@@ -44,6 +44,10 @@ type Service interface {
 	MatchBankStatementLines(ctx context.Context, req types.MatchBankStatementLinesRequest) (*types.BankStatementLine, error)
 	UnmatchBankStatementLine(ctx context.Context, req types.UnmatchBankStatementLineRequest) (*types.BankStatementLine, error)
 	RemoveBankStatementLines(ctx context.Context, req types.RemoveBankStatementLinesRequest) (*types.RemoveBankStatementLinesResult, error)
+	// A statement signed off against the books, and taken back.
+	GetBankSignOff(ctx context.Context, req types.BankSignOffRequest) (*types.BankSignOffPreview, error)
+	CompleteBankSignOff(ctx context.Context, req types.BankSignOffRequest) (*types.BankSignOff, error)
+	ReopenBankSignOff(ctx context.Context, req types.ReopenBankSignOffRequest) (*types.BankSignOff, error)
 	// Card sales waiting for the processor, and the payouts that settle them.
 	GetUnsettledCardSales(ctx context.Context, req types.UnsettledCardSalesRequest) (*types.UnsettledCardSales, error)
 	SettleCardClearing(ctx context.Context, req types.SettleCardClearingRequest) (*types.FundTransfer, error)

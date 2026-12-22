@@ -82,6 +82,15 @@ func (m *mockFinanceService) MatchBankStatementLines(context.Context, financetyp
 func (m *mockFinanceService) RemoveBankStatementLines(context.Context, financetypes.RemoveBankStatementLinesRequest) (*financetypes.RemoveBankStatementLinesResult, error) {
 	return &financetypes.RemoveBankStatementLinesResult{}, nil
 }
+func (m *mockFinanceService) GetBankSignOff(context.Context, financetypes.BankSignOffRequest) (*financetypes.BankSignOffPreview, error) {
+	return &financetypes.BankSignOffPreview{}, nil
+}
+func (m *mockFinanceService) CompleteBankSignOff(context.Context, financetypes.BankSignOffRequest) (*financetypes.BankSignOff, error) {
+	return &financetypes.BankSignOff{}, nil
+}
+func (m *mockFinanceService) ReopenBankSignOff(context.Context, financetypes.ReopenBankSignOffRequest) (*financetypes.BankSignOff, error) {
+	return &financetypes.BankSignOff{}, nil
+}
 func (m *mockFinanceService) GetUnsettledCardSales(context.Context, financetypes.UnsettledCardSalesRequest) (*financetypes.UnsettledCardSales, error) {
 	return &financetypes.UnsettledCardSales{}, nil
 }

@@ -78,3 +78,19 @@ func (bankNoOp) LockFundTransfer(context.Context, string, string, string) (*fina
 }
 
 func (bankNoOp) MarkFundTransferVoided(context.Context, *financetypes.FundTransfer) error { return nil }
+
+func (bankNoOp) CompletedBankSignOffs(context.Context, string, string, string) (first, last *financetypes.BankSignOff, err error) {
+	return nil, nil, nil
+}
+
+func (bankNoOp) LockBankSignOff(context.Context, string, string, string) (*financetypes.BankSignOff, error) {
+	return nil, nil
+}
+
+func (bankNoOp) InsertBankSignOff(context.Context, *financetypes.BankSignOff) error { return nil }
+
+func (bankNoOp) MarkBankSignOffReopened(context.Context, *financetypes.BankSignOff) error { return nil }
+
+func (bankNoOp) OutstandingBankLines(context.Context, string, string, financetypes.OutstandingBankLinesQuery) ([]financetypes.BankLedgerLine, error) {
+	return nil, nil
+}

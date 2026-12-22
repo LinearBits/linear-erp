@@ -163,6 +163,12 @@ func RegisterFunctions(registry *functions.Registry, svc Service) {
 		functions.WithPermission("journalentry", plugincaps.ActionCreate))
 	functions.RegisterTyped(registry, "removeBankStatementLines", svc.RemoveBankStatementLines,
 		functions.WithPermission("journalentry", plugincaps.ActionCreate))
+	functions.RegisterTyped(registry, "getBankSignOff", svc.GetBankSignOff,
+		functions.WithPermission("journalentry", plugincaps.ActionView), functions.WithReadOnly())
+	functions.RegisterTyped(registry, "completeBankSignOff", svc.CompleteBankSignOff,
+		functions.WithPermission("journalentry", plugincaps.ActionCreate))
+	functions.RegisterTyped(registry, "reopenBankSignOff", svc.ReopenBankSignOff,
+		functions.WithPermission("journalentry", plugincaps.ActionEdit))
 	functions.RegisterTyped(registry, "getUnsettledCardSales", svc.GetUnsettledCardSales,
 		functions.WithPermission("journalentry", plugincaps.ActionView), functions.WithReadOnly())
 	functions.RegisterTyped(registry, "settleCardClearing", svc.SettleCardClearing,

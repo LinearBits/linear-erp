@@ -124,10 +124,11 @@ func (s *DefaultService) MatchBankStatementLines(ctx context.Context, req types.
 			return err
 		}
 		if line.LedgerID != "" {
-			if out, err = s.repeatedMatch(txCtx, resolved, line, ledgerIDs, differenceAccount != ""); err != nil {
-				return err
-			}
-			return nil
+			out, err = s.repeatedMatch(txCtx, resolved, line, ledgerIDs, differenceAccount != "")
+			return err
+		}
+		if err := s.statementLineOpen(txCtx, resolved, line); err != nil {
+			return err
 		}
 		difference, decimals, err := s.matchDifference(txCtx, resolved, line, ledgerIDs)
 		if err != nil {
@@ -359,8 +360,25 @@ func (s *DefaultService) UnmatchBankStatementLine(ctx context.Context, req types
 	return out, nil
 }
 
+// statementLineOpen refuses a change to a statement line dated up to its
+// account's last sign-off.
+func (s *DefaultService) statementLineOpen(ctx context.Context, scope tenant.ResolvedScope, line *types.BankStatementLine) error {
+	_, last, err := s.financeRepo.CompletedBankSignOffs(ctx, scope.TenantID, scope.CompanyID, line.AccountID)
+	if err != nil {
+		return fmt.Errorf("load sign-offs: %w", err)
+	}
+	if last != nil && !line.StatementDate.After(last.StatementDate) {
+		return apperr.Conflict(fmt.Sprintf("The statement line of %s is signed off (up to %s). Reopen that sign-off to change it.",
+			line.StatementDate.Format(time.DateOnly), last.StatementDate.Format(time.DateOnly)))
+	}
+	return nil
+}
+
 // unmatchLine frees a locked, matched statement line.
 func (s *DefaultService) unmatchLine(ctx context.Context, scope tenant.ResolvedScope, line *types.BankStatementLine) error {
+	if err := s.statementLineOpen(ctx, scope, line); err != nil {
+		return err
+	}
 	lines := []types.BankStatementLine{*line}
 	if err := s.loadStatementMatches(ctx, scope.TenantID, scope.CompanyID, lines); err != nil {
 		return err
@@ -432,12 +450,12 @@ func (s *DefaultService) RemoveBankStatementLines(ctx context.Context, req types
 		return nil, apperr.Validation(fmt.Sprintf("remove at most %d statement lines at a time", maxStatementLines))
 	}
 	out := &types.RemoveBankStatementLinesResult{}
-	err = s.withTx(ctx, func(txCtx context.Context, _ db.Tx) error {
+	err = s.withJournalPostingTx(ctx, func(txCtx context.Context, _ db.Tx) error {
 		if out.Removed, err = s.financeRepo.DeleteUnmatchedBankStatementLines(txCtx, resolved.TenantID, resolved.CompanyID, ids); err != nil {
 			return err
 		}
 		if out.Removed != len(ids) {
-			return apperr.Conflict("Some of these statement lines are matched or already gone. Reload, unmatch them, and try again.")
+			return apperr.Conflict("Some of these statement lines are matched, signed off or already gone. Reload, unmatch them, and try again.")
 		}
 		return s.recordAudit(txCtx, resolved.TenantID, resolved.CompanyID, "BankStatementLine", ids[0], "remove_statement_lines", map[string]any{
 			"statement_line_ids": ids,

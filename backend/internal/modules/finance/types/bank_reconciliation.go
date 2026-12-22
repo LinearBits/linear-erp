@@ -20,6 +20,9 @@ type ImportBankStatementRequest struct {
 type ImportBankStatementResult struct {
 	Imported int `json:"imported"`
 	Skipped  int `json:"skipped"`
+	// SignedOff lines were left out: the statement up to their date is
+	// signed off.
+	SignedOff int `json:"signed_off,omitempty"`
 }
 
 // BankReconciliationRequest asks for an account's reconciliation over
@@ -49,12 +52,15 @@ type BankReconciliation struct {
 	LedgerLines    []BankLedgerLine    `json:"ledger_lines"`
 	// EarlierLines are the ledger lines dated before From that no statement
 	// line is matched to yet: a cheque the bank paid a month later.
-	EarlierLines       []BankLedgerLine      `json:"earlier_lines"`
-	Suggestions        []BankMatchSuggestion `json:"suggestions"`
-	BookBalance        float64               `json:"book_balance"`
-	StatementTotal     float64               `json:"statement_total"`
-	UnmatchedStatement float64               `json:"unmatched_statement"`
-	UnmatchedLedger    float64               `json:"unmatched_ledger"`
+	EarlierLines []BankLedgerLine      `json:"earlier_lines"`
+	Suggestions  []BankMatchSuggestion `json:"suggestions"`
+	// SignedOffTo is the day the account's statements are signed off to
+	// (YYYY-MM-DD), empty when none is.
+	SignedOffTo        string  `json:"signed_off_to,omitempty"`
+	BookBalance        float64 `json:"book_balance"`
+	StatementTotal     float64 `json:"statement_total"`
+	UnmatchedStatement float64 `json:"unmatched_statement"`
+	UnmatchedLedger    float64 `json:"unmatched_ledger"`
 }
 
 // MatchBankStatementLineRequest matches a statement line to a posted ledger

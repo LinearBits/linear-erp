@@ -103,13 +103,16 @@ func (r *PostgresRepository) LockBankStatementLine(ctx context.Context, tenantID
 }
 
 // DeleteUnmatchedBankStatementLines removes imported lines that are matched
-// to nothing.
+// to nothing and dated after the account's last sign-off.
 func (r *PostgresRepository) DeleteUnmatchedBankStatementLines(ctx context.Context, tenantID, companyID string, ids []string) (int, error) {
 	if err := r.ResolveScope(ctx, &tenantID, &companyID); err != nil {
 		return 0, err
 	}
 	tag, err := r.Querier(ctx).Exec(ctx, `
-		DELETE FROM bank_statement_lines
-		WHERE tenant_id = $1::uuid AND company_id = $2 AND id = ANY($3) AND ledger_id IS NULL`, tenantID, companyID, ids)
+		DELETE FROM bank_statement_lines b
+		WHERE b.tenant_id = $1::uuid AND b.company_id = $2 AND b.id = ANY($3) AND b.ledger_id IS NULL
+		  AND NOT EXISTS (SELECT 1 FROM bank_sign_offs s
+			WHERE s.tenant_id = b.tenant_id AND s.company_id = b.company_id AND s.account_id = b.account_id
+			  AND s.status = 'completed' AND s.statement_date >= b.statement_date)`, tenantID, companyID, ids)
 	return int(tag.RowsAffected()), err
 }

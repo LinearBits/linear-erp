@@ -36,6 +36,7 @@ export const PARENT_PERMISSION_RESOURCES: Readonly<Record<string, readonly strin
   poskitchenticketitem: ['pos'],
   cashierledger: ['pos', 'report'],
   fundtransfer: ['journalentry'],
+  banksignoff: ['journalentry'],
   transactionledger: ['report'],
   workflowexecution: ['workflow'],
   workflowtemplate: ['workflow'],
