@@ -159,23 +159,61 @@ export default function SalesOverviewPage() {
       <ErpStack>
         <StudioQuickActions
           label="Sales quick actions"
-          actions={[
-            ...(can('quotations:create')
-              ? [{ id: 'new-doc', label: 'New quote / order', icon: ScrollText, to: erpModulePath('sales', 'compose'), primary: true }]
-              : []),
-            ...(can('sale:create')
-              ? [{ id: 'pos', label: 'Open till', icon: ReceiptText, to: erpModulePath('pos', 'sell') }]
-              : []),
-            ...(quotesOn
-              ? [{ id: 'pipeline', label: 'Pipeline', icon: Target, to: erpModulePath('sales', 'pipeline') }]
-              : []),
-            ...(ordersOn
-              ? [{ id: 'promising', label: 'Order promising', icon: AlarmClock, to: erpModulePath('sales', 'promising') }]
-              : []),
-            ...(can('customers:view')
-              ? [{ id: 'customers', label: 'Customers', icon: Users, to: erpModulePath('customers', '') }]
-              : []),
-          ] satisfies StudioQuickAction[]}
+          actions={
+            [
+              ...(can('quotations:create')
+                ? [
+                    {
+                      id: 'new-doc',
+                      label: 'New quote / order',
+                      icon: ScrollText,
+                      to: erpModulePath('sales', 'compose'),
+                      primary: true,
+                    },
+                  ]
+                : []),
+              ...(can('sale:create')
+                ? [
+                    {
+                      id: 'pos',
+                      label: 'Open till',
+                      icon: ReceiptText,
+                      to: erpModulePath('pos', 'sell'),
+                    },
+                  ]
+                : []),
+              ...(quotesOn
+                ? [
+                    {
+                      id: 'pipeline',
+                      label: 'Pipeline',
+                      icon: Target,
+                      to: erpModulePath('sales', 'pipeline'),
+                    },
+                  ]
+                : []),
+              ...(ordersOn
+                ? [
+                    {
+                      id: 'promising',
+                      label: 'Order promising',
+                      icon: AlarmClock,
+                      to: erpModulePath('sales', 'promising'),
+                    },
+                  ]
+                : []),
+              ...(can('customers:view')
+                ? [
+                    {
+                      id: 'customers',
+                      label: 'Customers',
+                      icon: Users,
+                      to: erpModulePath('customers', ''),
+                    },
+                  ]
+                : []),
+            ] satisfies StudioQuickAction[]
+          }
         />
         {quotes.error && (
           <LoadFailed

@@ -52,8 +52,12 @@ export default function DevicesPage() {
   const [fleetFilter, setFleetFilter] = useState<'all' | 'recent' | 'stale'>('all');
   const [busy, setBusy] = useState(false);
   const nowMs = Date.now();
-  const recentCount = rows.filter((d) => d.last_seen_at && nowMs - d.last_seen_at <= 5 * 60_000).length;
-  const staleCount = rows.filter((d) => !d.last_seen_at || nowMs - d.last_seen_at > 60 * 60_000).length;
+  const recentCount = rows.filter(
+    (d) => d.last_seen_at && nowMs - d.last_seen_at <= 5 * 60_000,
+  ).length;
+  const staleCount = rows.filter(
+    (d) => !d.last_seen_at || nowMs - d.last_seen_at > 60 * 60_000,
+  ).length;
   const activeCount = rows.filter((d) => d.status === 'active').length;
   const filteredRows = useMemo(() => {
     if (fleetFilter === 'recent') {

@@ -315,14 +315,30 @@ export default function SettingsHubPage() {
             </div>
             <StudioQuickActions
               label="Workspace admin shortcuts"
-              actions={[
-                ...(can('pos:manage')
-                  ? [{ id: 'devices', label: 'POS devices', icon: Store, to: erpModulePath('pos', 'devices') }]
-                  : []),
-                ...(can('users:view')
-                  ? [{ id: 'access', label: 'People & access', icon: Building2, to: erpModulePath('access', 'people') }]
-                  : []),
-              ] satisfies StudioQuickAction[]}
+              actions={
+                [
+                  ...(can('pos:manage')
+                    ? [
+                        {
+                          id: 'devices',
+                          label: 'POS devices',
+                          icon: Store,
+                          to: erpModulePath('pos', 'devices'),
+                        },
+                      ]
+                    : []),
+                  ...(can('users:view')
+                    ? [
+                        {
+                          id: 'access',
+                          label: 'People & access',
+                          icon: Building2,
+                          to: erpModulePath('access', 'people'),
+                        },
+                      ]
+                    : []),
+                ] satisfies StudioQuickAction[]
+              }
             />
           </div>
         )}

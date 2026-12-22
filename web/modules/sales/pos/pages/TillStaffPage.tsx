@@ -87,7 +87,9 @@ export default function TillStaffPage() {
   const [draft, setDraft, applied] = useQueryText('q');
   const [personId, setPersonId] = useQueryParam('person', '');
   const [adding, setAdding] = useState(false);
-  const [staffFilter, setStaffFilter] = useState<'all' | 'missing_pin' | 'locked' | 'badge' | 'managers'>('all');
+  const [staffFilter, setStaffFilter] = useState<
+    'all' | 'missing_pin' | 'locked' | 'badge' | 'managers'
+  >('all');
   const { registers, locations } = useTillPlaces();
   const q = applied.trim().toLowerCase();
   const members = useMemo(

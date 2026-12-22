@@ -154,17 +154,43 @@ export default function LoyaltyHubPage() {
       <ErpStack>
         <StudioQuickActions
           label="Loyalty shortcuts"
-          actions={[
-            { id: 'accounts', label: 'Members', icon: Users, to: erpModulePath('loyalty', 'accounts') },
-            ...(ledgerOn
-              ? [{ id: 'ledger', label: 'Points ledger', icon: Coins, to: erpModulePath('loyalty', 'ledger') }]
-              : []),
-            ...(programsOn
-              ? [{ id: 'programs', label: 'Programs', icon: Award, to: erpModulePath('loyalty', 'programs') }]
-              : []),
-            { id: 'rewards', label: 'Rewards', icon: Gift, to: erpModulePath('loyalty', 'rewards') },
-            { id: 'sim', label: 'Simulator', icon: Calculator, onClick: () => setSimOpen(true) },
-          ] satisfies StudioQuickAction[]}
+          actions={
+            [
+              {
+                id: 'accounts',
+                label: 'Members',
+                icon: Users,
+                to: erpModulePath('loyalty', 'accounts'),
+              },
+              ...(ledgerOn
+                ? [
+                    {
+                      id: 'ledger',
+                      label: 'Points ledger',
+                      icon: Coins,
+                      to: erpModulePath('loyalty', 'ledger'),
+                    },
+                  ]
+                : []),
+              ...(programsOn
+                ? [
+                    {
+                      id: 'programs',
+                      label: 'Programs',
+                      icon: Award,
+                      to: erpModulePath('loyalty', 'programs'),
+                    },
+                  ]
+                : []),
+              {
+                id: 'rewards',
+                label: 'Rewards',
+                icon: Gift,
+                to: erpModulePath('loyalty', 'rewards'),
+              },
+              { id: 'sim', label: 'Simulator', icon: Calculator, onClick: () => setSimOpen(true) },
+            ] satisfies StudioQuickAction[]
+          }
         />
         <PanelBoundary what="the loyalty figures" resetKeys={[span]}>
           {!accounts.data && !accounts.error ? (

@@ -77,8 +77,9 @@ export function QrCodeScannerSheet({
       if (video && video.readyState >= 2) {
         try {
           const found = await detector.detect(video);
-          const value = found.find((f) => typeof f.rawValue === 'string' && f.rawValue.trim() !== '')
-            ?.rawValue;
+          const value = found.find(
+            (f) => typeof f.rawValue === 'string' && f.rawValue.trim() !== '',
+          )?.rawValue;
           if (value && !firedRef.current) {
             firedRef.current = true;
             stop();
@@ -140,12 +141,7 @@ export function QrCodeScannerSheet({
           </div>
         ) : (
           <div className="relative overflow-hidden rounded-[var(--radius)] border border-border-default bg-black">
-            <video
-              ref={videoRef}
-              playsInline
-              muted
-              className="aspect-video w-full object-cover"
-            />
+            <video ref={videoRef} playsInline muted className="aspect-video w-full object-cover" />
             <div
               aria-hidden="true"
               className="pointer-events-none absolute inset-8 rounded-[var(--radius)] border-2 border-accent/80 shadow-[0_0_0_9999px_rgba(0,0,0,0.35)]"
@@ -154,7 +150,9 @@ export function QrCodeScannerSheet({
               role="status"
               className="absolute inset-x-0 bottom-0 bg-black/70 px-3 py-1.5 text-center font-mono text-[0.6875rem] text-white"
             >
-              {status === 'starting' ? 'Opening camera…' : 'Point the camera at the QR or badge code'}
+              {status === 'starting'
+                ? 'Opening camera…'
+                : 'Point the camera at the QR or badge code'}
             </p>
           </div>
         )}

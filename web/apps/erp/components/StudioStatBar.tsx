@@ -125,6 +125,7 @@ export function StudioStatBar({
         if (item.onClick) {
           return (
             <button
+              tabIndex={0}
               key={item.id}
               type="button"
               title={item.title}
@@ -182,6 +183,7 @@ export function StudioFilterPills<T extends string>({
         const tone = opt.tone ?? 'neutral';
         return (
           <button
+            tabIndex={0}
             key={opt.value}
             type="button"
             aria-pressed={active}
@@ -196,10 +198,7 @@ export function StudioFilterPills<T extends string>({
             )}
           >
             {opt.tone && opt.tone !== 'neutral' && (
-              <span
-                aria-hidden="true"
-                className={cn('size-1.5 rounded-full', DOT_CLASS[tone])}
-              />
+              <span aria-hidden="true" className={cn('size-1.5 rounded-full', DOT_CLASS[tone])} />
             )}
             <span>{opt.label}</span>
             {opt.count !== undefined && (
@@ -248,10 +247,7 @@ export function StudioQuickActions({
   if (actions.length === 0) return null;
 
   return (
-    <nav
-      aria-label={label}
-      className={cn('flex flex-wrap items-center gap-1.5', className)}
-    >
+    <nav aria-label={label} className={cn('flex flex-wrap items-center gap-1.5', className)}>
       {actions.map((action) => {
         const Icon = action.icon;
         const cls = cn(
@@ -296,6 +292,7 @@ export function StudioQuickActions({
         }
         return (
           <button
+            tabIndex={0}
             key={action.id}
             type="button"
             disabled={action.disabled}

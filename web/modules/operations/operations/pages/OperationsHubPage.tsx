@@ -210,16 +210,18 @@ export default function OperationsHubPage() {
       <ErpStack>
         <StudioQuickActions
           label="Operations quick actions"
-          actions={[
-            ...(canApprovals
-              ? [{ id: 'inbox', label: 'Approvals inbox', icon: Inbox, to: INBOX, primary: true }]
-              : []),
-            { id: 'import', label: 'Import wizard', icon: Upload, to: IMPORT_WIZARD },
-            ...(canImports
-              ? [{ id: 'monitor', label: 'Import monitor', icon: ListChecks, to: IMPORT_MONITOR }]
-              : []),
-            { id: 'export', label: 'Export data', icon: FileDown, to: EXPORT },
-          ] satisfies StudioQuickAction[]}
+          actions={
+            [
+              ...(canApprovals
+                ? [{ id: 'inbox', label: 'Approvals inbox', icon: Inbox, to: INBOX, primary: true }]
+                : []),
+              { id: 'import', label: 'Import wizard', icon: Upload, to: IMPORT_WIZARD },
+              ...(canImports
+                ? [{ id: 'monitor', label: 'Import monitor', icon: ListChecks, to: IMPORT_MONITOR }]
+                : []),
+              { id: 'export', label: 'Export data', icon: FileDown, to: EXPORT },
+            ] satisfies StudioQuickAction[]
+          }
         />
         <KpiRow label="Operations at a glance">
           {!canApprovals || pendingApprovals.data || pendingApprovals.error ? (

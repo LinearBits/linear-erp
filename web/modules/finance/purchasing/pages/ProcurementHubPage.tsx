@@ -335,23 +335,61 @@ export default function ProcurementHubPage() {
       <ErpStack>
         <StudioQuickActions
           label="Purchasing quick actions"
-          actions={[
-            ...(canCreateOrder
-              ? [{ id: 'new-po', label: 'New purchase order', icon: Plus, to: newOrderPath, primary: true }]
-              : []),
-            ...(canReorder
-              ? [{ id: 'reorder', label: 'Reorder suggestions', icon: RefreshCcw, to: reorderPath }]
-              : []),
-            ...(canSeeRfq
-              ? [{ id: 'new-rfq', label: 'New RFQ', icon: FilePlus2, to: erpModulePath('purchasing', 'new-rfq') }]
-              : []),
-            ...(canSeeSuppliers
-              ? [{ id: 'scorecards', label: 'Scorecards', icon: Star, to: erpModulePath('purchasing', 'scorecards') }]
-              : []),
-            ...(canSeeSuppliers
-              ? [{ id: 'suppliers', label: 'Suppliers', icon: Truck, to: erpModulePath('purchasing', 'suppliers') }]
-              : []),
-          ] satisfies StudioQuickAction[]}
+          actions={
+            [
+              ...(canCreateOrder
+                ? [
+                    {
+                      id: 'new-po',
+                      label: 'New purchase order',
+                      icon: Plus,
+                      to: newOrderPath,
+                      primary: true,
+                    },
+                  ]
+                : []),
+              ...(canReorder
+                ? [
+                    {
+                      id: 'reorder',
+                      label: 'Reorder suggestions',
+                      icon: RefreshCcw,
+                      to: reorderPath,
+                    },
+                  ]
+                : []),
+              ...(canSeeRfq
+                ? [
+                    {
+                      id: 'new-rfq',
+                      label: 'New RFQ',
+                      icon: FilePlus2,
+                      to: erpModulePath('purchasing', 'new-rfq'),
+                    },
+                  ]
+                : []),
+              ...(canSeeSuppliers
+                ? [
+                    {
+                      id: 'scorecards',
+                      label: 'Scorecards',
+                      icon: Star,
+                      to: erpModulePath('purchasing', 'scorecards'),
+                    },
+                  ]
+                : []),
+              ...(canSeeSuppliers
+                ? [
+                    {
+                      id: 'suppliers',
+                      label: 'Suppliers',
+                      icon: Truck,
+                      to: erpModulePath('purchasing', 'suppliers'),
+                    },
+                  ]
+                : []),
+            ] satisfies StudioQuickAction[]
+          }
         />
         <HubKpis
           metrics={metrics.data}

@@ -16,13 +16,12 @@ import { NewButton } from '@erp/components/NewButton';
 import { ErpColumns, ErpGrid, ErpSection, ErpStack, ErpToolbar } from '@erp/components/PageKit';
 import { RefreshButton } from '@erp/components/RefreshButton';
 import { LoadFailed as SectionLoadFailed } from '@erp/components/HubParts';
-import { StudioQuickActions, StudioStatBar, type StudioQuickAction } from '@erp/components/StudioStatBar';
 import {
-  KpiStripSkeleton,
-  LoadFailed,
-  Monogram,
-  SeeAll,
-} from '@erp/components/CommerceBlocks';
+  StudioQuickActions,
+  StudioStatBar,
+  type StudioQuickAction,
+} from '@erp/components/StudioStatBar';
+import { KpiStripSkeleton, LoadFailed, Monogram, SeeAll } from '@erp/components/CommerceBlocks';
 import {
   CappedNote,
   DateText,
@@ -143,19 +142,31 @@ export default function CustomersHubPage() {
 
         <StudioQuickActions
           label="Customer shortcuts"
-          actions={[
-            { id: 'dir', label: 'Directory', icon: Users, to: directory },
-            { id: 'insights', label: 'Insights', icon: PieChart, to: erpModulePath('customers', 'insights') },
-            ...(segmentsOn
-              ? [{ id: 'segments', label: 'Segments', icon: Sparkles, to: segmentsPath }]
-              : []),
-            ...(groupsOn
-              ? [{ id: 'groups', label: 'Groups', icon: Tags, to: groupsPath }]
-              : []),
-            ...(can('customers:create')
-              ? [{ id: 'portal', label: 'Customer portal', icon: UserPlus, to: erpModulePath('customers', 'portal') }]
-              : []),
-          ] satisfies StudioQuickAction[]}
+          actions={
+            [
+              { id: 'dir', label: 'Directory', icon: Users, to: directory },
+              {
+                id: 'insights',
+                label: 'Insights',
+                icon: PieChart,
+                to: erpModulePath('customers', 'insights'),
+              },
+              ...(segmentsOn
+                ? [{ id: 'segments', label: 'Segments', icon: Sparkles, to: segmentsPath }]
+                : []),
+              ...(groupsOn ? [{ id: 'groups', label: 'Groups', icon: Tags, to: groupsPath }] : []),
+              ...(can('customers:create')
+                ? [
+                    {
+                      id: 'portal',
+                      label: 'Customer portal',
+                      icon: UserPlus,
+                      to: erpModulePath('customers', 'portal'),
+                    },
+                  ]
+                : []),
+            ] satisfies StudioQuickAction[]
+          }
         />
         {counts.error && !c && (
           <SectionLoadFailed
@@ -173,7 +184,13 @@ export default function CustomersHubPage() {
           <StudioStatBar
             label="Customer figures"
             items={[
-              { id: 'all', label: 'Customers', value: formatCount(c.all), icon: Users, to: directory },
+              {
+                id: 'all',
+                label: 'Customers',
+                value: formatCount(c.all),
+                icon: Users,
+                to: directory,
+              },
               {
                 id: 'new',
                 label: 'New this month',

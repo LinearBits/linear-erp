@@ -224,12 +224,25 @@ export default function RotaPage() {
       <ErpStack>
         <StudioQuickActions
           label="Scheduling quick actions"
-          actions={[
-            { id: 'check', label: 'Roster check', icon: AlertTriangle, to: '/erp/scheduling/check', primary: overlaps.size > 0 },
-            { id: 'shifts', label: 'Shifts', icon: Clock, to: '/erp/scheduling/shifts' },
-            { id: 'schedules', label: 'Schedules', icon: CalendarRange, to: '/erp/scheduling/schedules' },
-            { id: 'leave', label: 'Leave calendar', icon: Users, to: '/erp/hr/leave-calendar' },
-          ] satisfies StudioQuickAction[]}
+          actions={
+            [
+              {
+                id: 'check',
+                label: 'Roster check',
+                icon: AlertTriangle,
+                to: '/erp/scheduling/check',
+                primary: overlaps.size > 0,
+              },
+              { id: 'shifts', label: 'Shifts', icon: Clock, to: '/erp/scheduling/shifts' },
+              {
+                id: 'schedules',
+                label: 'Schedules',
+                icon: CalendarRange,
+                to: '/erp/scheduling/schedules',
+              },
+              { id: 'leave', label: 'Leave calendar', icon: Users, to: '/erp/hr/leave-calendar' },
+            ] satisfies StudioQuickAction[]
+          }
         />
         <ErpToolbar
           label="Rota week and filters"

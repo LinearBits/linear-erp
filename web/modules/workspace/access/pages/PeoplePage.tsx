@@ -178,16 +178,50 @@ export default function PeoplePage() {
       <ErpStack>
         <StudioQuickActions
           label="Access shortcuts"
-          actions={[
-            { id: 'roles', label: 'Roles', icon: ShieldCheck, to: erpModulePath('access', 'roles') },
-            { id: 'matrix', label: 'Permission matrix', icon: ShieldCheck, to: erpModulePath('access', 'matrix') },
-            { id: 'sessions', label: 'Sessions', icon: Users, to: erpModulePath('access', 'sessions') },
-            { id: 'keys', label: 'API keys', icon: KeyRound, to: erpModulePath('access', 'api-keys') },
-            { id: 'webhooks', label: 'Webhooks', icon: Webhook, to: erpModulePath('access', 'webhooks') },
-            ...(can('pos:manage')
-              ? [{ id: 'till-staff', label: 'Till staff', icon: Users, to: erpModulePath('pos', 'staff') }]
-              : []),
-          ] satisfies StudioQuickAction[]}
+          actions={
+            [
+              {
+                id: 'roles',
+                label: 'Roles',
+                icon: ShieldCheck,
+                to: erpModulePath('access', 'roles'),
+              },
+              {
+                id: 'matrix',
+                label: 'Permission matrix',
+                icon: ShieldCheck,
+                to: erpModulePath('access', 'matrix'),
+              },
+              {
+                id: 'sessions',
+                label: 'Sessions',
+                icon: Users,
+                to: erpModulePath('access', 'sessions'),
+              },
+              {
+                id: 'keys',
+                label: 'API keys',
+                icon: KeyRound,
+                to: erpModulePath('access', 'api-keys'),
+              },
+              {
+                id: 'webhooks',
+                label: 'Webhooks',
+                icon: Webhook,
+                to: erpModulePath('access', 'webhooks'),
+              },
+              ...(can('pos:manage')
+                ? [
+                    {
+                      id: 'till-staff',
+                      label: 'Till staff',
+                      icon: Users,
+                      to: erpModulePath('pos', 'staff'),
+                    },
+                  ]
+                : []),
+            ] satisfies StudioQuickAction[]
+          }
         />
         <ErpStack tight>
           <ErpToolbar

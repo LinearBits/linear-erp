@@ -229,13 +229,15 @@ export default function InventoryDashboardPage() {
         {links.length > 0 && (
           <StudioQuickActions
             label="Inventory quick actions"
-            actions={links.slice(0, 7).map((l) => ({
-              id: l.path,
-              label: l.label,
-              icon: l.icon,
-              to: erpModulePath('inventory', l.path),
-              primary: l.path === 'count',
-            })) satisfies StudioQuickAction[]}
+            actions={
+              links.slice(0, 7).map((l) => ({
+                id: l.path,
+                label: l.label,
+                icon: l.icon,
+                to: erpModulePath('inventory', l.path),
+                primary: l.path === 'count',
+              })) satisfies StudioQuickAction[]
+            }
           />
         )}
         {!s ? (

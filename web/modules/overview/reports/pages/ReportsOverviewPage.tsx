@@ -76,9 +76,7 @@ export default function ReportsOverviewPage() {
   const [pinnedRaw, setPinnedRaw] = useScreenPref<string>('pinnedReports', '');
   const pinnedIds = pinnedRaw ? pinnedRaw.split(',').filter(Boolean) : [];
   const togglePin = (id: string) => {
-    const next = pinnedIds.includes(id)
-      ? pinnedIds.filter((x) => x !== id)
-      : [...pinnedIds, id];
+    const next = pinnedIds.includes(id) ? pinnedIds.filter((x) => x !== id) : [...pinnedIds, id];
     setPinnedRaw(next.join(','));
   };
   const areas = {
@@ -185,7 +183,9 @@ export default function ReportsOverviewPage() {
               ) : (
                 <ErpGrid as="ul" min={view === 'list' ? '100%' : '15rem'}>
                   {[...visible]
-                    .sort((a, b) => Number(pinnedIds.includes(b.id)) - Number(pinnedIds.includes(a.id)))
+                    .sort(
+                      (a, b) => Number(pinnedIds.includes(b.id)) - Number(pinnedIds.includes(a.id)),
+                    )
                     .map((report) => {
                       const Icon = LIBRARY_ICONS[report.id] ?? BarChart3;
                       const pinned = pinnedIds.includes(report.id);
@@ -222,6 +222,7 @@ export default function ReportsOverviewPage() {
                             </span>
                           </Link>
                           <button
+                            tabIndex={0}
                             type="button"
                             aria-pressed={pinned}
                             aria-label={`${pinned ? 'Unpin' : 'Pin'} ${report.title}`}

@@ -204,21 +204,55 @@ export default function DashboardPage() {
 
   const quickActions: StudioQuickAction[] = [
     ...(on(['pos']) && can('sale:create')
-      ? [{ id: 'sell', label: 'Open till', icon: ShoppingCart, to: erpModulePath('pos', 'sell'), primary: true }]
+      ? [
+          {
+            id: 'sell',
+            label: 'Open till',
+            icon: ShoppingCart,
+            to: erpModulePath('pos', 'sell'),
+            primary: true,
+          },
+        ]
       : []),
     ...(on(['sales']) && can('quotations:create')
-      ? [{ id: 'doc', label: 'New document', icon: FilePlus2, to: erpModulePath('sales', 'compose') }]
+      ? [
+          {
+            id: 'doc',
+            label: 'New document',
+            icon: FilePlus2,
+            to: erpModulePath('sales', 'compose'),
+          },
+        ]
       : []),
     ...(on(['catalog']) && can('product:create')
-      ? [{ id: 'product', label: 'Add product', icon: PackagePlus, to: `${erpModulePath('catalog', 'products')}?new=1` }]
+      ? [
+          {
+            id: 'product',
+            label: 'Add product',
+            icon: PackagePlus,
+            to: `${erpModulePath('catalog', 'products')}?new=1`,
+          },
+        ]
       : []),
     ...(on(['inventory']) && can('stocklevel:edit')
-      ? [{ id: 'adjust', label: 'Adjust stock', icon: Boxes, to: erpModulePath('inventory', 'adjust') }]
+      ? [
+          {
+            id: 'adjust',
+            label: 'Adjust stock',
+            icon: Boxes,
+            to: erpModulePath('inventory', 'adjust'),
+          },
+        ]
       : []),
     ...(on(['reports']) && can('reports:view')
       ? [{ id: 'reports', label: 'Reports', icon: BarChart3, to: erpModulePath('reports', '') }]
       : []),
-    { id: 'advisors', label: 'Advisors', icon: ShieldAlert, to: erpModulePath('dashboard', 'advisors') },
+    {
+      id: 'advisors',
+      label: 'Advisors',
+      icon: ShieldAlert,
+      to: erpModulePath('dashboard', 'advisors'),
+    },
   ];
 
   let body: ReactNode;

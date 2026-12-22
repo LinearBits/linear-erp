@@ -1,5 +1,14 @@
 import { useMemo } from 'react';
-import { Ban, ClipboardList, Coins, PackageX, Receipt, RotateCcw, ShoppingCart, Wallet } from 'lucide-react';
+import {
+  BanIcon,
+  ClipboardListIcon,
+  CoinsIcon,
+  PackageXIcon,
+  ReceiptIcon,
+  RotateCcwIcon,
+  ShoppingCartIcon,
+  WalletIcon,
+} from 'lucide-react';
 import { chromeText, cn, EmptyState, Skeleton } from '@linearbits/sdk/ui';
 import { erpModulePath } from '@erp/erpPaths';
 import { addDays, dayRangeLabel, localDayStart, localIsoDay } from '@erp/kit/days';
@@ -123,7 +132,7 @@ export default function ReturnsHubPage() {
 
   return (
     <ErpPage
-      icon={RotateCcw}
+      icon={RotateCcwIcon}
       eyebrow="Returns"
       title="Returns"
       description="Return authorisations waiting for review, refunds given at the till, and where each return came from."
@@ -160,20 +169,44 @@ export default function ReturnsHubPage() {
         )}
         <StudioQuickActions
           label="Returns quick actions"
-          actions={[
-            ...(can('sale:create')
-              ? [{ id: 'till', label: 'Return at till', icon: ShoppingCart, to: erpModulePath('pos', 'sell'), primary: true }]
-              : []),
-            ...(refundsOn
-              ? [{ id: 'refunds', label: 'Return orders', icon: Receipt, to: erpModulePath('returns', 'refunds') }]
-              : []),
-            ...(rmaOn
-              ? [{ id: 'rma', label: 'RMA requests', icon: ClipboardList, to: RMA_REQUESTS }]
-              : []),
-            ...(rmaOn && can('rma_requests:create')
-              ? [{ id: 'new-rma', label: 'New RMA', icon: PackageX, to: `${RMA_REQUESTS}?new=1` }]
-              : []),
-          ] satisfies StudioQuickAction[]}
+          actions={
+            [
+              ...(can('sale:create')
+                ? [
+                    {
+                      id: 'till',
+                      label: 'Return at till',
+                      icon: ShoppingCartIcon,
+                      to: erpModulePath('pos', 'sell'),
+                      primary: true,
+                    },
+                  ]
+                : []),
+              ...(refundsOn
+                ? [
+                    {
+                      id: 'refunds',
+                      label: 'Return orders',
+                      icon: ReceiptIcon,
+                      to: erpModulePath('returns', 'refunds'),
+                    },
+                  ]
+                : []),
+              ...(rmaOn
+                ? [{ id: 'rma', label: 'RMA requests', icon: ClipboardListIcon, to: RMA_REQUESTS }]
+                : []),
+              ...(rmaOn && can('rma_requests:create')
+                ? [
+                    {
+                      id: 'new-rma',
+                      label: 'New RMA',
+                      icon: PackageXIcon,
+                      to: `${RMA_REQUESTS}?new=1`,
+                    },
+                  ]
+                : []),
+            ] satisfies StudioQuickAction[]
+          }
         />
 
         {figuresLoading ? (
@@ -186,7 +219,7 @@ export default function ReturnsHubPage() {
                   label="Waiting for review"
                   value={formatCount(totals['submitted'] ?? 0)}
                   hint={countOf(totals['draft'] ?? 0, 'draft')}
-                  icon={ClipboardList}
+                  icon={ClipboardListIcon}
                   tone={(totals['submitted'] ?? 0) > 0 ? 'warn' : 'neutral'}
                   to={`${RMA_REQUESTS}?status=submitted`}
                 />
@@ -196,7 +229,7 @@ export default function ReturnsHubPage() {
                   label="Approved"
                   value={formatCount(totals['approved'] ?? 0)}
                   hint={`${formatCount(totals['rejected'] ?? 0)} rejected`}
-                  icon={PackageX}
+                  icon={PackageXIcon}
                   to={`${RMA_REQUESTS}?status=approved`}
                 />
               )}
@@ -205,7 +238,7 @@ export default function ReturnsHubPage() {
                   label="Refunded"
                   value={money(summary.refunded)}
                   hint={`${countOf(summary.count, 'return')} · ${windowLabel}`}
-                  icon={Coins}
+                  icon={CoinsIcon}
                   to={erpModulePath('returns', 'refunds')}
                 />
               )}
@@ -214,14 +247,14 @@ export default function ReturnsHubPage() {
                   label="Restocking fees"
                   value={money(summary.restockingFees)}
                   hint={windowLabel}
-                  icon={Receipt}
+                  icon={ReceiptIcon}
                 />
               )}
               {refundFigures && (
                 <StatTile
                   label="Voided returns"
                   value={formatCount(summary.voided)}
-                  icon={Ban}
+                  icon={BanIcon}
                   tone={summary.voided > 0 ? 'warn' : 'neutral'}
                 />
               )}
@@ -236,7 +269,7 @@ export default function ReturnsHubPage() {
                       ? money(returnMetrics.data.total_amount ?? 0)
                       : 'Could not load'
                   }
-                  icon={RotateCcw}
+                  icon={RotateCcwIcon}
                 />
               )}
             </KpiStrip>
@@ -296,7 +329,7 @@ export default function ReturnsHubPage() {
             />
             <ErpSection
               title="Paid back as"
-              icon={Wallet}
+              icon={WalletIcon}
               count={refunds.data ? summary.byMethod.length : undefined}
               resetKeys={[from]}
               padded
@@ -304,7 +337,11 @@ export default function ReturnsHubPage() {
               {refunds.loading && !refunds.data ? (
                 <Skeleton className="h-24" ariaLabel="Loading refunds by payback method" />
               ) : summary.byMethod.length === 0 ? (
-                <EmptyState className="py-3" icon={<Wallet />} title="No refunds in this window" />
+                <EmptyState
+                  className="py-3"
+                  icon={<WalletIcon />}
+                  title="No refunds in this window"
+                />
               ) : (
                 <BreakdownList
                   label="Refunds by payback method"
@@ -330,7 +367,7 @@ export default function ReturnsHubPage() {
         {!rmaOn && !refundsOn && (
           <EmptyState
             className="py-10"
-            icon={<RotateCcw />}
+            icon={<RotateCcwIcon />}
             title="Nothing to show"
             hint="Returns need the returns or RMA module and access to them."
           />

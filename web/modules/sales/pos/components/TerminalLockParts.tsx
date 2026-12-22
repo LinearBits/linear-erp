@@ -85,6 +85,7 @@ export function TerminalPinPad({
           />
         </Field>
         <button
+          tabIndex={0}
           type="button"
           aria-label={showPin ? 'Hide PIN' : 'Show PIN'}
           onClick={() => setShowPin((v) => !v)}
@@ -103,21 +104,29 @@ export function TerminalPinPad({
 
       <div className="grid grid-cols-3 gap-1.5" dir="ltr">
         {DIGITS.map((digit) => (
-          <button key={digit} type="button" onClick={() => press(digit)} className={key}>
+          <button
+            tabIndex={0}
+            key={digit}
+            type="button"
+            onClick={() => press(digit)}
+            className={key}
+          >
             {digit}
           </button>
         ))}
         <button
+          tabIndex={0}
           type="button"
           onClick={() => setPin('')}
           className={cn(key, 'text-xs font-medium text-ink2 uppercase')}
         >
           Clear
         </button>
-        <button type="button" onClick={() => press('0')} className={key}>
+        <button tabIndex={0} type="button" onClick={() => press('0')} className={key}>
           0
         </button>
         <button
+          tabIndex={0}
           type="button"
           aria-label="Delete the last digit"
           onClick={() => setPin((now) => now.slice(0, -1))}

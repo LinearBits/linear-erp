@@ -18,7 +18,14 @@ describe('StudioStatBar', () => {
           label="Store stats"
           items={[
             { id: 'total', label: 'Total', value: 42 },
-            { id: 'active', label: 'Active', value: 38, tone: 'good', active: true, onClick: onToggle },
+            {
+              id: 'active',
+              label: 'Active',
+              value: 38,
+              tone: 'good',
+              active: true,
+              onClick: onToggle,
+            },
             { id: 'staff', label: 'Staff', value: 6, icon: Users, to: '/erp/hr' },
           ]}
         />

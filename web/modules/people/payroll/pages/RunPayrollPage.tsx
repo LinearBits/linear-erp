@@ -1,6 +1,14 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { ArrowRight, Calculator, CalendarDays, ClipboardCheck, FileText, PlayCircle, Users } from 'lucide-react';
+import {
+  ArrowRight,
+  Calculator,
+  CalendarDays,
+  ClipboardCheck,
+  FileText,
+  PlayCircle,
+  Users,
+} from 'lucide-react';
 import {
   Btn,
   Button,
@@ -194,13 +202,30 @@ export default function RunPayrollPage() {
       <ErpStack>
         <StudioQuickActions
           label="Payroll quick actions"
-          actions={[
-            { id: 'runs', label: 'All runs', icon: FileText, to: RUNS_PATH },
-            { id: 'liab', label: 'Liabilities due', icon: CalendarDays, to: '/erp/payroll/liability-calendar' },
-            { id: 'year', label: 'Year summary', icon: Calculator, to: '/erp/payroll/year-summary' },
-            { id: 'ts', label: 'Timesheet approvals', icon: ClipboardCheck, to: '/erp/timesheets/approvals' },
-            { id: 'staff', label: 'Employees', icon: Users, to: '/erp/hr/employees' },
-          ] satisfies StudioQuickAction[]}
+          actions={
+            [
+              { id: 'runs', label: 'All runs', icon: FileText, to: RUNS_PATH },
+              {
+                id: 'liab',
+                label: 'Liabilities due',
+                icon: CalendarDays,
+                to: '/erp/payroll/liability-calendar',
+              },
+              {
+                id: 'year',
+                label: 'Year summary',
+                icon: Calculator,
+                to: '/erp/payroll/year-summary',
+              },
+              {
+                id: 'ts',
+                label: 'Timesheet approvals',
+                icon: ClipboardCheck,
+                to: '/erp/timesheets/approvals',
+              },
+              { id: 'staff', label: 'Employees', icon: Users, to: '/erp/hr/employees' },
+            ] satisfies StudioQuickAction[]
+          }
         />
         {!companyId && (
           <Notice

@@ -19,11 +19,7 @@ import { createWedgeDetector } from '../lib/scanner';
 import { cashierPinLogin, type CashierSignIn, type TerminalCashier } from '../lib/terminalAuth';
 import { terminalRoleName } from '../lib/tillStaff';
 import { isCameraScannerSupported, QrCodeScannerSheet } from './QrCodeScannerSheet';
-import {
-  PIN_MIN,
-  TerminalLockStatusBar,
-  TerminalPinPad,
-} from './TerminalLockParts';
+import { PIN_MIN, TerminalLockStatusBar, TerminalPinPad } from './TerminalLockParts';
 
 type UnlockMode = 'staff' | 'quick-pin' | 'badge';
 type RoleFilter = 'all' | 'managers' | 'cashiers';
@@ -265,6 +261,7 @@ export function TerminalLock({
             className="inline-flex flex-wrap gap-1 rounded-[var(--radius)] border border-border-default bg-surface-75 p-0.5"
           >
             <button
+              tabIndex={0}
               type="button"
               role="tab"
               aria-selected={mode === 'staff'}
@@ -279,6 +276,7 @@ export function TerminalLock({
             </button>
             {allowQuickPin && (
               <button
+                tabIndex={0}
                 type="button"
                 role="tab"
                 aria-selected={mode === 'quick-pin'}
@@ -296,6 +294,7 @@ export function TerminalLock({
               </button>
             )}
             <button
+              tabIndex={0}
               type="button"
               role="tab"
               aria-selected={mode === 'badge'}
@@ -340,6 +339,7 @@ export function TerminalLock({
                 <div className="inline-flex gap-1" role="group" aria-label="Filter by role">
                   {(['all', 'managers', 'cashiers'] as const).map((r) => (
                     <button
+                      tabIndex={0}
                       key={r}
                       type="button"
                       aria-pressed={roleFilter === r}
@@ -382,6 +382,7 @@ export function TerminalLock({
                 return (
                   <li key={c.userId} role="none">
                     <button
+                      tabIndex={0}
                       type="button"
                       role="radio"
                       aria-checked={on}
@@ -407,7 +408,10 @@ export function TerminalLock({
                           )}
                         </span>
                         <span
-                          className={cn(chromeText.xs, 'flex items-center gap-1.5 truncate text-ink3')}
+                          className={cn(
+                            chromeText.xs,
+                            'flex items-center gap-1.5 truncate text-ink3',
+                          )}
                         >
                           <span className="truncate">{terminalRoleName(c)}</span>
                           {isLast && (

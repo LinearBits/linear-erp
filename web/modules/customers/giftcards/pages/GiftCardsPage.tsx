@@ -220,15 +220,37 @@ export default function GiftCardsPage() {
 
         <StudioQuickActions
           label="Gift card shortcuts"
-          actions={[
-            ...(mayIssue
-              ? [{ id: 'issue', label: 'Issue gift card', icon: Gift, onClick: issue, primary: true }]
-              : []),
-            { id: 'ledger', label: 'Gift card ledger', icon: ScrollText, to: erpModulePath('giftcards', 'ledger') },
-            ...(can('sale:create')
-              ? [{ id: 'till', label: 'Sell at till', icon: ShoppingCart, to: erpModulePath('pos', 'sell') }]
-              : []),
-          ] satisfies StudioQuickAction[]}
+          actions={
+            [
+              ...(mayIssue
+                ? [
+                    {
+                      id: 'issue',
+                      label: 'Issue gift card',
+                      icon: Gift,
+                      onClick: issue,
+                      primary: true,
+                    },
+                  ]
+                : []),
+              {
+                id: 'ledger',
+                label: 'Gift card ledger',
+                icon: ScrollText,
+                to: erpModulePath('giftcards', 'ledger'),
+              },
+              ...(can('sale:create')
+                ? [
+                    {
+                      id: 'till',
+                      label: 'Sell at till',
+                      icon: ShoppingCart,
+                      to: erpModulePath('pos', 'sell'),
+                    },
+                  ]
+                : []),
+            ] satisfies StudioQuickAction[]
+          }
         />
         <CardFigures figures={figures} currency={currency} />
 

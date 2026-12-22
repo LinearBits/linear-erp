@@ -111,7 +111,8 @@ export function PairSheet({
   }, [link, onPaired]);
 
   const live = link !== null && status === 'pending' && left > 0;
-  const pct = link && link.expiresInSeconds > 0 ? Math.min(100, (left / link.expiresInSeconds) * 100) : 0;
+  const pct =
+    link && link.expiresInSeconds > 0 ? Math.min(100, (left / link.expiresInSeconds) * 100) : 0;
 
   const generate = async () => {
     if (!registerId) {
@@ -228,6 +229,7 @@ export function PairSheet({
             const active = method === id;
             return (
               <button
+                tabIndex={0}
                 key={id}
                 type="button"
                 role="radio"
@@ -241,9 +243,7 @@ export function PairSheet({
                 className={cn(
                   chromeText.xs,
                   'inline-flex h-8 items-center justify-center gap-1.5 rounded-[calc(var(--radius)-2px)] px-2 font-medium transition-colors',
-                  active
-                    ? 'bg-surface-200 text-ink shadow-xs'
-                    : 'text-ink3 hover:text-ink',
+                  active ? 'bg-surface-200 text-ink shadow-xs' : 'text-ink3 hover:text-ink',
                   live && 'opacity-60',
                 )}
               >

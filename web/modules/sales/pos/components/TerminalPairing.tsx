@@ -29,11 +29,7 @@ function codeFromLink(): string {
   return params.get('code') ?? params.get('token') ?? '';
 }
 
-function AdminDirectBind({
-  onBound,
-}: {
-  readonly onBound: (terminal: PairedTerminal) => void;
-}) {
+function AdminDirectBind({ onBound }: { readonly onBound: (terminal: PairedTerminal) => void }) {
   const registers = useRegisters();
   const rows = registers.data?.items ?? [];
   const [registerId, setRegisterId] = useState('');
@@ -199,6 +195,7 @@ export function TerminalPairing({
           className="grid grid-cols-2 gap-1 rounded-[var(--radius)] border border-border-default bg-surface-75 p-0.5"
         >
           <button
+            tabIndex={0}
             type="button"
             role="tab"
             aria-selected={tab === 'code'}
@@ -212,6 +209,7 @@ export function TerminalPairing({
             Code / QR / NFC
           </button>
           <button
+            tabIndex={0}
             type="button"
             role="tab"
             aria-selected={tab === 'admin'}
@@ -273,7 +271,9 @@ export function TerminalPairing({
               className="min-h-10"
               disabled={!nfcReady}
               icon={<NfcIcon className="size-3.5" />}
-              title={nfcReady ? 'Tap an NFC pairing tag' : 'Web NFC requires a supported Android browser'}
+              title={
+                nfcReady ? 'Tap an NFC pairing tag' : 'Web NFC requires a supported Android browser'
+              }
               onClick={() => void handleNfcTap()}
             >
               {listeningNfc ? 'Tap tag…' : 'Tap NFC'}

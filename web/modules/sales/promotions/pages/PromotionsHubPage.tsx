@@ -25,10 +25,7 @@ import { ErpPage } from '@erp/components/ErpPage';
 import { ErpColumns, ErpSection, ErpStack } from '@erp/components/PageKit';
 import { RefreshButton } from '@erp/components/RefreshButton';
 import { StudioStatBar } from '@erp/components/StudioStatBar';
-import {
-  KpiStripSkeleton,
-  LoadFailed as RefreshFailed,
-} from '@erp/components/CommerceBlocks';
+import { KpiStripSkeleton, LoadFailed as RefreshFailed } from '@erp/components/CommerceBlocks';
 import { LoadFailed } from '@erp/components/HubParts';
 import {
   endingSoon,

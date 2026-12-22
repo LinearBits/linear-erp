@@ -1,5 +1,14 @@
 import { useMemo } from 'react';
-import { CalendarPlus, Clock, Coffee, Hourglass, Network, UserCheck, UserPlus, Users } from 'lucide-react';
+import {
+  CalendarPlusIcon,
+  ClockIcon,
+  CoffeeIcon,
+  HourglassIcon,
+  NetworkIcon,
+  UserCheckIcon,
+  UserPlusIcon,
+  UsersIcon,
+} from 'lucide-react';
 import { Chip, chromeText, cn, EmptyState } from '@linearbits/sdk/ui';
 import { erpModulePath } from '@erp/erpPaths';
 import { dayRangeLabel, localIsoDay } from '@erp/kit/days';
@@ -31,7 +40,7 @@ const HIRE_WINDOW_DAYS = 30;
 const PENDING_SHOWN = 6;
 
 const employeesLink = (
-  <ButtonLink to={erpModulePath('hr', 'employees')} icon={<Users className="size-3.5" />}>
+  <ButtonLink to={erpModulePath('hr', 'employees')} icon={<UsersIcon className="size-3.5" />}>
     Go to Employees
   </ButtonLink>
 );
@@ -81,7 +90,7 @@ export default function PeopleHubPage() {
 
   return (
     <ErpPage
-      icon={Users}
+      icon={UsersIcon}
       eyebrow="HR"
       title="People hub"
       description="Who is on staff, who is out today, leave waiting for a decision, and the newest hires."
@@ -89,7 +98,7 @@ export default function PeopleHubPage() {
         <>
           <ButtonLink
             to={erpModulePath('hr', 'request-leave')}
-            icon={<CalendarPlus className="size-3.5" />}
+            icon={<CalendarPlusIcon className="size-3.5" />}
           >
             Request leave
           </ButtonLink>
@@ -109,15 +118,53 @@ export default function PeopleHubPage() {
       <ErpStack>
         <StudioQuickActions
           label="HR quick actions"
-          actions={[
-            { id: 'employees', label: 'Employees', icon: Users, to: erpModulePath('hr', 'employees'), primary: true },
-            { id: 'approvals', label: 'Leave approvals', icon: UserCheck, to: erpModulePath('hr', 'approvals') },
-            { id: 'calendar', label: 'Leave calendar', icon: CalendarPlus, to: erpModulePath('hr', 'leave-calendar') },
-            { id: 'clock', label: 'Time clock', icon: Clock, to: erpModulePath('hr', 'time-clock') },
-            { id: 'onboarding', label: 'Onboarding', icon: UserPlus, to: erpModulePath('hr', 'onboarding') },
-            { id: 'org', label: 'Org chart', icon: Network, to: erpModulePath('hr', 'org-chart') },
-            { id: 'till-staff', label: 'Till staff & PINs', icon: Users, to: erpModulePath('pos', 'staff') },
-          ] satisfies StudioQuickAction[]}
+          actions={
+            [
+              {
+                id: 'employees',
+                label: 'Employees',
+                icon: UsersIcon,
+                to: erpModulePath('hr', 'employees'),
+                primary: true,
+              },
+              {
+                id: 'approvals',
+                label: 'Leave approvals',
+                icon: UserCheckIcon,
+                to: erpModulePath('hr', 'approvals'),
+              },
+              {
+                id: 'calendar',
+                label: 'Leave calendar',
+                icon: CalendarPlusIcon,
+                to: erpModulePath('hr', 'leave-calendar'),
+              },
+              {
+                id: 'clock',
+                label: 'Time clock',
+                icon: ClockIcon,
+                to: erpModulePath('hr', 'time-clock'),
+              },
+              {
+                id: 'onboarding',
+                label: 'Onboarding',
+                icon: UserPlusIcon,
+                to: erpModulePath('hr', 'onboarding'),
+              },
+              {
+                id: 'org',
+                label: 'Org chart',
+                icon: NetworkIcon,
+                to: erpModulePath('hr', 'org-chart'),
+              },
+              {
+                id: 'till-staff',
+                label: 'Till staff & PINs',
+                icon: UsersIcon,
+                to: erpModulePath('pos', 'staff'),
+              },
+            ] satisfies StudioQuickAction[]
+          }
         />
         {staffFailed ? (
           <LoadFailed title="Could not load staff." error={staff.error} onRetry={staff.reload} />
@@ -226,7 +273,7 @@ export default function PeopleHubPage() {
               <ListSkeleton />
             ) : away.length === 0 ? (
               <EmptyState
-                icon={<Coffee />}
+                icon={<CoffeeIcon />}
                 title="Everyone is in"
                 hint="Nobody is on approved leave today."
               />
@@ -269,7 +316,7 @@ export default function PeopleHubPage() {
               <ListSkeleton />
             ) : pending.data.rows.length === 0 ? (
               <EmptyState
-                icon={<Hourglass />}
+                icon={<HourglassIcon />}
                 title="No leave to decide"
                 hint="New requests show up here."
               />
@@ -303,7 +350,7 @@ export default function PeopleHubPage() {
                 <ListSkeleton />
               ) : hires.recent.length + hires.upcoming.length === 0 ? (
                 <EmptyState
-                  icon={<UserPlus />}
+                  icon={<UserPlusIcon />}
                   title="No recent hires"
                   hint={`People hired in the last ${HIRE_WINDOW_DAYS} days appear here.`}
                 />
@@ -352,7 +399,7 @@ export default function PeopleHubPage() {
                 <ListSkeleton />
               ) : depts.length === 0 ? (
                 <EmptyState
-                  icon={<Users />}
+                  icon={<UsersIcon />}
                   title="No staff yet"
                   hint="Add employees to see your teams."
                   action={employeesLink}
@@ -381,7 +428,7 @@ export default function PeopleHubPage() {
               {!staff.data ? (
                 <ListSkeleton />
               ) : mix.length === 0 ? (
-                <EmptyState icon={<Users />} title="No staff yet" action={employeesLink} />
+                <EmptyState icon={<UsersIcon />} title="No staff yet" action={employeesLink} />
               ) : (
                 <BreakdownList
                   label="Current staff by employment status"
