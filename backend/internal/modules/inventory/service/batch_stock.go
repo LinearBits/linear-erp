@@ -24,7 +24,8 @@ import (
 // Batches move only here, with the stock line that names them. batches.quantity
 // is a batch's total; batch_stock says how much of it is in each warehouse, per
 // variant. A transfer moves units between warehouses, so it leaves the total
-// alone: the difference between the two is what is in transit.
+// alone: the difference between the two is what is in transit. Any other
+// difference is units whose place is not known (batch_places.go).
 
 const (
 	batchActive   = "active"
@@ -126,7 +127,7 @@ func (s *DefaultService) moveStockBatches(
 	if err != nil {
 		return nil, err
 	}
-	places, err := loadBatchPlaces(ctx, states)
+	places, err := s.lockedBatchPlaces(ctx, resolved, states)
 	if err != nil {
 		return nil, err
 	}
@@ -134,7 +135,6 @@ func (s *DefaultService) moveStockBatches(
 	if slices.ContainsFunc(moving, func(cmd stockMutationCommand) bool { return cmd.MovementType == "sale" }) {
 		today = companyday.TodayString(ctx, s.deps.CRUD, resolved.CompanyID, now)
 	}
-	changed := map[batchPlace]bool{}
 	parts := make(map[stockMovementKey][]batchPart, len(moving))
 	for _, cmd := range moving {
 		key := stockMovementDedupKey(cmd)
@@ -149,8 +149,12 @@ func (s *DefaultService) moveStockBatches(
 				return nil, err
 			}
 			if places != nil {
-				if err := movePlace(places, changed, cmd, b, state.id, delta); err != nil {
+				have, err := places.move(ctx, batchPlace{state.id, cmd.VariantID, cmd.WarehouseID}, cmd.ProductID, delta)
+				if err != nil {
 					return nil, err
+				}
+				if have+delta < 0 {
+					return nil, batchShort(cmd, b, have, "in this warehouse")
 				}
 			}
 			if !transferLegMovements[cmd.MovementType] {
@@ -164,7 +168,7 @@ func (s *DefaultService) moveStockBatches(
 			return nil, err
 		}
 	}
-	return parts, saveBatchPlaces(ctx, resolved, places, changed)
+	return parts, saveBatchPlaces(ctx, resolved, places)
 }
 
 func sortedBatchRefs[V any](refs map[batchRef]V) []batchRef {
@@ -293,103 +297,18 @@ func (s *DefaultService) saveBatchState(ctx context.Context, resolved tenant.Res
 	return nil
 }
 
-const batchPlacesSQL = `SELECT batch_id, COALESCE(product_variant_id, ''), COALESCE(warehouse_id, ''), quantity::float8
-	FROM batch_stock WHERE batch_id = ANY($1)`
-
-// loadBatchPlaces reads where the batches' units are; their batch rows are
-// locked, which is what every writer of batch_stock holds. It is nil without a
-// transaction to read in.
-func loadBatchPlaces(ctx context.Context, states map[batchRef]*batchState) (map[batchPlace]float64, error) {
-	tx := db.TxFromContext(ctx)
-	if tx == nil {
-		return nil, nil
-	}
-	ids := make([]string, 0, len(states))
-	for _, state := range states {
-		ids = append(ids, state.id)
-	}
-	rows, err := tx.Query(ctx, batchPlacesSQL, ids)
-	if err != nil {
-		return nil, fmt.Errorf("load batch stock: %w", err)
-	}
-	defer rows.Close()
-	places := map[batchPlace]float64{}
-	for rows.Next() {
-		var place batchPlace
-		var quantity float64
-		if err := rows.Scan(&place.batchID, &place.variantID, &place.warehouseID, &quantity); err != nil {
-			return nil, fmt.Errorf("read batch stock: %w", err)
-		}
-		places[place] = quantity
-	}
-	return places, rows.Err()
-}
-
-// drawPlaces are the places a line of one warehouse and variant takes a
-// batch's units from, in order: its own, then units whose variant or warehouse
-// was never recorded.
-func drawPlaces(batchID, variantID, warehouseID string) []batchPlace {
-	places := []batchPlace{
-		{batchID, variantID, warehouseID}, {batchID, "", warehouseID}, {batchID, variantID, ""}, {batchID, "", ""},
-	}
-	return slices.Compact(places) // without a variant they come in equal pairs
-}
-
-func movePlace(places map[batchPlace]float64, changed map[batchPlace]bool, cmd stockMutationCommand, b plugincaps.StockBatch, batchID string, delta float64) error {
-	draw := drawPlaces(batchID, cmd.VariantID, cmd.WarehouseID)
-	if delta > 0 {
-		places[draw[0]] = money.Round(places[draw[0]]+delta, money.MaxDecimals)
-		changed[draw[0]] = true
-		return nil
-	}
-	need, have := -delta, 0.0
-	for _, place := range draw {
-		have += places[place]
-		take := min(need, places[place])
-		if take <= 0 {
-			continue
-		}
-		places[place] = money.Round(places[place]-take, money.MaxDecimals)
-		changed[place] = true
-		need = money.Round(need-take, money.MaxDecimals)
-	}
-	if need > 0 {
-		return batchShort(cmd, b, money.Round(have, money.MaxDecimals), "in this warehouse")
-	}
-	return nil
-}
-
-const batchUnitsAtSQL = `SELECT COALESCE(SUM(quantity), 0)::float8 FROM batch_stock
-	WHERE batch_id = $1 AND (warehouse_id = $2 OR warehouse_id IS NULL)
-		AND (product_variant_id IS NULL OR product_variant_id = NULLIF($3, ''))`
-
-// batchUnitsAt is how many units of the batch a line of the warehouse and
-// variant could take (see drawPlaces), or total when there is no transaction to
-// read in. It locks nothing: the line that moves them checks again.
-func batchUnitsAt(ctx context.Context, batchID string, total float64, variantID, warehouseID string) (float64, error) {
-	tx := db.TxFromContext(ctx)
-	if tx == nil {
-		return total, nil
-	}
-	var units float64
-	if err := tx.QueryRow(ctx, batchUnitsAtSQL, batchID, warehouseID, variantID).Scan(&units); err != nil {
-		return 0, fmt.Errorf("read batch stock: %w", err)
-	}
-	return units, nil
-}
-
 const saveBatchPlaceSQL = `INSERT INTO batch_stock (tenant_id, company_id, batch_id, product_variant_id, warehouse_id, quantity)
 	VALUES ($1::uuid, $2, $3, NULLIF($4, ''), NULLIF($5, ''), $6::numeric)
 	ON CONFLICT ON CONSTRAINT batch_stock_place_key DO UPDATE SET quantity = EXCLUDED.quantity, updated_at = NOW()`
 
-func saveBatchPlaces(ctx context.Context, resolved tenant.ResolvedScope, places map[batchPlace]float64, changed map[batchPlace]bool) error {
+func saveBatchPlaces(ctx context.Context, resolved tenant.ResolvedScope, places *batchPlaces) error {
 	tx := db.TxFromContext(ctx)
-	if tx == nil {
+	if tx == nil || places == nil {
 		return nil
 	}
-	for place := range changed {
+	for place := range places.changed {
 		if _, err := tx.Exec(ctx, saveBatchPlaceSQL, resolved.TenantID, resolved.CompanyID,
-			place.batchID, place.variantID, place.warehouseID, places[place]); err != nil {
+			place.batchID, place.variantID, place.warehouseID, places.units[place]); err != nil {
 			return fmt.Errorf("save batch stock: %w", err)
 		}
 	}

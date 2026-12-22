@@ -232,7 +232,7 @@ func (s *DefaultService) checkTrackedAvailable(ctx context.Context, resolved ten
 		return "", apperr.Validation("batch " + m.batchNumber + " is not registered")
 	}
 	id := conv.AsString(rows[0]["id"])
-	have, err := batchUnitsAt(ctx, id, conv.ToFloat64(rows[0]["quantity"]), m.variantID, m.warehouseID)
+	have, err := batchUnitsAt(ctx, resolved, m.productID, batchPlace{id, m.variantID, m.warehouseID}, conv.ToFloat64(rows[0]["quantity"]))
 	if err != nil {
 		return "", err
 	}

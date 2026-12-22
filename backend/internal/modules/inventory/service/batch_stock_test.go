@@ -30,20 +30,19 @@ func TestCheckedBatches(t *testing.T) {
 	}
 }
 
-func TestMovePlaceTakesRecordedUnitsFirst(t *testing.T) {
-	places := map[batchPlace]float64{
+func TestBatchPlacesTakeRecordedUnitsFirst(t *testing.T) {
+	places := &batchPlaces{changed: map[batchPlace]bool{}, over: map[string]map[string]float64{"p": {}}, units: map[batchPlace]float64{
 		{"b", "v", "w1"}: 1, {"b", "", "w1"}: 2, {"b", "v", ""}: 3, {"b", "", ""}: 4, {"b", "v", "w2"}: 50, {"b", "x", "w1"}: 50,
+	}}
+	at := batchPlace{"b", "v", "w1"}
+	if have, err := places.move(t.Context(), at, "p", -7); err != nil || have != 7 {
+		t.Fatalf("taking 7 = %v (%v)", have, err)
 	}
-	changed := map[batchPlace]bool{}
-	cmd := stockMutationCommand{VariantID: "v", WarehouseID: "w1", MovementType: "sale"}
-	if err := movePlace(places, changed, cmd, plugincaps.StockBatch{BatchNumber: "B", Quantity: 7}, "b", -7); err != nil {
-		t.Fatal(err)
+	if places.units[at] != 0 || places.units[batchPlace{"b", "", "w1"}] != 0 || places.units[batchPlace{"b", "v", ""}] != 0 ||
+		places.units[batchPlace{"b", "", ""}] != 3 || len(places.changed) != 4 {
+		t.Fatalf("places = %v (changed %v)", places.units, places.changed)
 	}
-	if places[batchPlace{"b", "v", "w1"}] != 0 || places[batchPlace{"b", "", "w1"}] != 0 || places[batchPlace{"b", "v", ""}] != 0 ||
-		places[batchPlace{"b", "", ""}] != 3 || len(changed) != 4 {
-		t.Fatalf("places = %v (changed %v)", places, changed)
-	}
-	if err := movePlace(places, changed, cmd, plugincaps.StockBatch{BatchNumber: "B", Quantity: 4}, "b", -4); err == nil || !strings.Contains(err.Error(), "only 3 unit(s) in this warehouse") {
-		t.Fatalf("taking more than is in reach = %v", err)
+	if have, err := places.move(t.Context(), at, "p", -4); err != nil || have != 3 || places.units[batchPlace{"b", "", ""}] != 3 {
+		t.Fatalf("taking more than is in reach = %v (%v), places %v", have, err, places.units)
 	}
 }
