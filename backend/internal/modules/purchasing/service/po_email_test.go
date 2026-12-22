@@ -12,7 +12,7 @@ func TestRenderPurchaseOrderEmail(t *testing.T) {
 		"payment_terms": "net_30", "subtotal": 476.0, "tax_total": 0.0, "total": 476.0,
 	}
 	items := []map[string]any{
-		{"description": "Potato chips", "quantity": 40.0, "unit_price": 6.5, "line_total": 260.0, "created_at": "2026-10-10T06:02:00Z"},
+		{"description": "Potato chips", "supplier_sku": "PC-<9>", "quantity": 40.0, "unit_price": 6.5, "line_total": 260.0, "created_at": "2026-10-10T06:02:00Z"},
 		{"description": "Cola <330ml>", "quantity": 24.0, "unit_price": 9.0, "line_total": 216.0, "created_at": "2026-10-10T06:01:00Z"},
 	}
 	po["discount_total"] = 10.0
@@ -23,7 +23,7 @@ func TestRenderPurchaseOrderEmail(t *testing.T) {
 	if number != "PO-000001" {
 		t.Fatalf("number = %q", number)
 	}
-	for _, want := range []string{"Net 30", "EGP 476.00", "-EGP 10.00", "EGP 6.50", "10 Oct 2026", "Cola &lt;330ml&gt;"} {
+	for _, want := range []string{"Net 30", "EGP 476.00", "-EGP 10.00", "EGP 6.50", "10 Oct 2026", "Cola &lt;330ml&gt;", "Your code PC-&lt;9&gt;"} {
 		if !strings.Contains(html, want) {
 			t.Fatalf("email lacks %q", want)
 		}

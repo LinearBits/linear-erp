@@ -4,6 +4,7 @@ import { Btn, cn, Field, INPUT_CLS, TextInput } from '@linearbits/sdk/ui';
 import { ErpSection } from '@erp/components/PageKit';
 import { RefPicker } from '@erp/components/RefPicker';
 import { formatMoney } from '@erp/kit/format';
+import { ListPriceNote } from './ListPriceNote';
 import type { DraftLinesState } from './useDraftLines';
 import './purchaseDraft.css';
 
@@ -84,7 +85,7 @@ export function DraftLines({ draft, currency }: { draft: DraftLinesState; curren
                       entity="Product"
                       required
                       value={line.product}
-                      onChange={(product) => update({ product, variant: '', price: '' })}
+                      onChange={(product) => update({ product, variant: '', typed: null })}
                     />
                   </Field>
                   {variants.length > 0 && (
@@ -120,17 +121,24 @@ export function DraftLines({ draft, currency }: { draft: DraftLinesState; curren
                 </Field>
 
                 {kind === 'purchase' && (
-                  <Field label={currency ? `Unit price (${currency})` : 'Unit price'} required>
-                    <TextInput
-                      type="number"
-                      inputMode="decimal"
-                      required
-                      min="0"
-                      step="0.0001"
-                      value={line.price}
-                      onChange={(e) => update({ price: e.target.value })}
+                  <div>
+                    <Field label={currency ? `Unit price (${currency})` : 'Unit price'} required>
+                      <TextInput
+                        type="number"
+                        inputMode="decimal"
+                        required
+                        min="0"
+                        step="0.0001"
+                        value={line.price}
+                        onChange={(e) => update({ typed: e.target.value })}
+                      />
+                    </Field>
+                    <ListPriceNote
+                      listed={line.listed}
+                      typed={line.typed}
+                      onUse={() => update({ typed: null })}
                     />
-                  </Field>
+                  </div>
                 )}
               </div>
               {variants.length > 0 && !activeVariants.length && (
@@ -160,6 +168,11 @@ export function DraftLines({ draft, currency }: { draft: DraftLinesState; curren
             Undo
           </Btn>
         </div>
+      )}
+      {draft.priceError && (
+        <p role="status" className="m-0 border-t border-edge p-3 text-sm text-warn">
+          The supplier’s price list could not be read. Enter the prices by hand.
+        </p>
       )}
       {draft.productIds.length > 0 &&
         (lookup.error ? (

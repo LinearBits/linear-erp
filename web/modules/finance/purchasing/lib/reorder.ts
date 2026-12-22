@@ -1,5 +1,6 @@
 import type { ErpRecord } from '@erp/kit/entity';
 import { num, str } from '@erp/kit/supplyStock';
+import type { SupplierPrice } from './supplierPrices';
 
 /**
  * Reorder suggestions: low-stock items (`getLowStockItems`) with how much to
@@ -44,6 +45,8 @@ export interface Suggestion {
   /** What to order now; 0 when open orders already cover it. */
   readonly quantity: number;
   readonly unitCost: number;
+  /** `unitCost` is the supplier's own price, not the product's cost. */
+  readonly listed: boolean;
   readonly supplierId: string;
   readonly leadTimeDays: number;
 }
@@ -134,9 +137,28 @@ export function buildSuggestions(
         maxStock: num(product?.['max_stock_level']),
       }),
       unitCost: num(variant?.['cost_price']) || num(product?.['cost_price']),
+      listed: false,
       supplierId: str(product?.['supplier_id']),
       leadTimeDays: num(product?.['lead_time_days']),
     };
+  });
+}
+
+/** The suggestions at their supplier's price and delivery time where the supplier lists them. */
+export function withSupplierPrices(
+  suggestions: readonly Suggestion[],
+  prices: ReadonlyMap<string, SupplierPrice | null | undefined>,
+): Suggestion[] {
+  return suggestions.map((s) => {
+    const price = prices.get(s.key);
+    return price
+      ? {
+          ...s,
+          unitCost: price.unit_price,
+          listed: true,
+          leadTimeDays: price.lead_time_days || s.leadTimeDays,
+        }
+      : s;
   });
 }
 

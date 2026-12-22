@@ -176,6 +176,9 @@ func (h purchaseOrderHooks) normalizeLineCreate(ctx context.Context, data map[st
 	if purchaseOrderLocked(conv.AsString(po["status"])) {
 		return apperr.Validation("lines cannot be added to a purchase order once it is submitted; have it rejected to rework it")
 	}
+	if err := h.applySupplierPrice(ctx, po, data); err != nil {
+		return err
+	}
 	decimals, err := documentDecimals(ctx, h.port, po, "")
 	if err != nil {
 		return err

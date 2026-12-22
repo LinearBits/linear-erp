@@ -230,7 +230,7 @@ func (s *serviceImpl) documentLines(
 			name = names[productID]
 		}
 		out = append(out, map[string]any{
-			"name": name, "sku": firstString(l, "sku"), "quantity": qty, "unit": firstString(l, "unit_of_measure"),
+			"name": name, "sku": firstString(l, "supplier_sku", "sku"), "quantity": qty, "unit": firstString(l, "unit_of_measure"),
 			"unit_price": price, "discount": round(lineDiscount(l, qty*price)),
 			"tax": conv.ToFloat64(firstValue(l, "tax_amount", "tax_total")), "amount": amount,
 		})

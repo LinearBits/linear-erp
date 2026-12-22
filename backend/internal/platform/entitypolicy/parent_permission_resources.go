@@ -35,6 +35,9 @@ var parentPermissionResources = map[string][]string{
 	"rfq":              {"purchaseorder"},
 	"vendorquotation":  {"purchaseorder"},
 	"stockreservation": {"stocklevel"},
+	// What a supplier charges is a buyer's figure: seeing the supplier
+	// (vendor:view, which every role has) does not open it.
+	"vendoritem": {"purchaseorder"},
 	// Cash-transaction reasons and hospitality modifiers/KDS tickets are managed within POS.
 	"cashtransactionreason": {"pos"},
 	"posmodifiergroup":      {"pos"},

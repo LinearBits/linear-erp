@@ -9,6 +9,7 @@ const api = vi.hoisted(() => ({
   listEntities: vi.fn(),
   getEntity: vi.fn(),
   createEntity: vi.fn(),
+  callErpFunction: vi.fn(async (): Promise<unknown> => ({ prices: [] })),
 }));
 const session = vi.hoisted(() => ({ can: (_permission: string) => false }));
 vi.mock('@erp-platform/api/client', () => api);
@@ -186,6 +187,60 @@ it('tracks line subtotals, restores a removed product and clears all prices on s
       .every((input) => input.value === ''),
   ).toBe(true);
   expect(api.createEntity).not.toHaveBeenCalled();
+});
+
+it('fills in the supplier’s price for the quantity, and offers it again once another is typed', async () => {
+  api.getEntity.mockResolvedValue({ id: 'mill', currency: 'EUR' });
+  api.listEntities.mockResolvedValue({ items: [], total: 0 });
+  api.createEntity.mockResolvedValue({ id: 'order', order_number: 'PO-3' });
+  api.callErpFunction.mockImplementation((async (
+    _name: string,
+    args: { currency: string; items: { quantity: number }[] },
+  ) => ({
+    prices: args.items.map(({ quantity }) =>
+      quantity >= 100
+        ? { unit_price: 3.5, currency: args.currency, min_quantity: 100 }
+        : { unit_price: 4.125, currency: args.currency, min_quantity: 0 },
+    ),
+  })) as never);
+  render(
+    <MemoryRouter>
+      <NewPurchaseOrderPage />
+    </MemoryRouter>,
+  );
+  fireEvent.change(screen.getByRole('textbox', { name: 'Supplier' }), {
+    target: { value: 'mill' },
+  });
+  fireEvent.change(screen.getByRole('textbox', { name: 'Product' }), {
+    target: { value: 'flour' },
+  });
+  const price = () => screen.getByRole<HTMLInputElement>('spinbutton', { name: /Unit price/ });
+  await waitFor(() => expect(price().value).toBe('4.125'));
+  expect(api.callErpFunction).toHaveBeenLastCalledWith(
+    'getSupplierPrices',
+    { currency: 'EUR', items: [{ supplier_id: 'mill', product_id: 'flour', quantity: 1 }] },
+    expect.anything(),
+  );
+  fireEvent.change(screen.getByRole('spinbutton', { name: 'Quantity' }), {
+    target: { value: '100' },
+  });
+  const save = screen.getByRole('button', { name: 'Save draft purchase order' });
+  expect(save).toHaveProperty('disabled', true);
+  await waitFor(() => expect(price().value).toBe('3.5'));
+  expect(screen.getByText('Supplier’s price for 100 or more')).toBeTruthy();
+
+  fireEvent.change(price(), { target: { value: '9' } });
+  expect(screen.getByText(/Supplier’s price is €3\.50 for 100 or more/)).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: 'Use it' }));
+  expect(price().value).toBe('3.5');
+  await waitFor(() => expect(save).toHaveProperty('disabled', false));
+  fireEvent.submit(save.closest('form')!);
+  await waitFor(() => expect(api.createEntity).toHaveBeenCalledTimes(1));
+  expect(api.createEntity.mock.calls[0]?.[1]).toMatchObject({
+    currency: 'EUR',
+    items: [{ product_id: 'flour', quantity: 100, unit_price: 3.5 }],
+  });
+  api.callErpFunction.mockImplementation(async () => ({ prices: [] }));
 });
 
 it('blocks a product with only inactive variants and identifies the affected row', async () => {

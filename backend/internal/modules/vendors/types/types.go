@@ -9,6 +9,8 @@ import (
 const (
 	EntityVendor         = "Vendor"
 	EntityVendorContract = "VendorContract"
+	// EntityVendorItem is a price on a supplier's list.
+	EntityVendorItem = "VendorItem"
 )
 
 // Vendors and their contracts have no voided status: they are archived, never voided.
@@ -19,7 +21,7 @@ func PluginSpec() entityplugin.Spec {
 	return entityplugin.Spec{
 		ID:               "vendors",
 		Title:            "Vendor Management",
-		Description:      "Vendor records and the contracts agreed with them",
+		Description:      "Vendor records, their price lists and the contracts agreed with them",
 		CatalogStatus:    "production",
 		EnabledByDefault: true,
 		Entities: []entityplugin.EntitySpec{
@@ -48,6 +50,16 @@ func PluginSpec() entityplugin.Spec {
 				DefaultStatus:       "draft",
 				RequiredFields:      []string{"name"},
 			},
+			{
+				// A price is ended by its date or deleted: an order keeps the
+				// price it was raised at.
+				Name:                EntityVendorItem,
+				Table:               "vendor_items",
+				PolicyFlags:         pluginkit.FlagStandardIsolation,
+				AllowedFilterFields: []string{"vendor_id", "product_id", "currency", "valid_to"},
+				AllowedSortFields:   []string{"unit_price", "min_quantity", "valid_from"},
+				RequiredFields:      []string{"vendor_id", "product_id", "unit_price"},
+			},
 		},
 		Provides: []pluginkit.Capability{plugincaps.CapVendorLookup},
 		// The bank details on a supplier: see entitypolicy.VendorBankFields.
@@ -55,6 +67,7 @@ func PluginSpec() entityplugin.Spec {
 		Functions: []string{
 			"activateVendor",
 			"suspendVendor",
+			"getSupplierPrices",
 		},
 	}
 }

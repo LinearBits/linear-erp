@@ -6,9 +6,11 @@ import {
   buildSuggestions,
   incomingByItem,
   INCOMING_STATUSES,
+  withSupplierPrices,
   type LowStockItem,
   type Suggestion,
 } from './reorder';
+import { fetchSupplierPrices } from './supplierPrices';
 
 const CHUNK = 200;
 const PAGES_PER_CHUNK = 5;
@@ -125,12 +127,24 @@ export async function loadReorder(signal: AbortSignal): Promise<ReorderData> {
     'purchase_order_id',
   );
   const incoming = incomingByItem(lines.items, new Set(openIds));
-  const suggestions = buildSuggestions(
+  const costed = buildSuggestions(
     items,
     new Map(products.items.map((p) => [String(p.id), p])),
     new Map(variants.items.map((v) => [String(v.id), v])),
     incoming,
   );
+  const listed = costed.filter((s) => s.supplierId);
+  const prices = await fetchSupplierPrices(
+    listed.map((s) => ({
+      supplier_id: s.supplierId,
+      product_id: s.productId,
+      ...(s.variantId ? { product_variant_id: s.variantId } : {}),
+      quantity: Math.max(s.quantity, 1),
+    })),
+    undefined,
+    signal,
+  );
+  const suggestions = withSupplierPrices(costed, new Map(listed.map((s, i) => [s.key, prices[i]])));
   const vendors = await byIds(
     'Vendor',
     suggestions.map((s) => s.supplierId),

@@ -16,6 +16,7 @@ import { LoadFailed } from '@erp/components/HubParts';
 import { ErpGrid, ErpStack, SplitView } from '@erp/components/PageKit';
 import { RefreshButton } from '@erp/components/RefreshButton';
 import { RefundCreditSheet, useRefundableCredit } from '@erp/components/RefundCreditSheet';
+import { SupplierPriceList } from '@erp/components/SupplierPriceList';
 import { BackLink, PanelLink } from '../components/parts';
 import { SupplierKpis } from '../components/SupplierKpis';
 import { SupplierOrders } from '../components/SupplierOrders';
@@ -231,6 +232,7 @@ export default function SupplierOverviewPage() {
         today={today}
         currency={currency}
       />
+      <SupplierPriceList side="supplier" id={id} />
       <ErpGrid min="20rem" fit align="start">
         <MonthlySpend
           months={months}

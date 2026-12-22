@@ -10,6 +10,7 @@ import { useErpResource } from '@erp-platform/api/useErpResource';
 import { useErpBootstrap, useErpCan } from '@erp/hooks/useErpSession';
 import { ErpPanel } from '@erp/components/ErpPage';
 import { ErpColumns, ErpSection } from '@erp/components/PageKit';
+import { SupplierPriceList } from '@erp/components/SupplierPriceList';
 import { purchasesBySupplier, type SupplierPurchases } from '../lib/product';
 import { TextLink } from '../ui/links';
 import { dayOf, PanelError, PanelSkeleton } from './ProductDetailParts';
@@ -240,6 +241,7 @@ export function ProductSuppliersTab({
           </ul>
         )}
       </ErpSection>
+      <SupplierPriceList side="product" id={id} className="lg:col-span-3" />
     </ErpColumns>
   );
 }

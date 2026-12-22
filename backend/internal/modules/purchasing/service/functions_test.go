@@ -201,6 +201,23 @@ func (v repoVendors) GetVendor(ctx context.Context, id string) (*plugincaps.Vend
 	return &plugincaps.VendorInfo{VendorID: id, Status: row["status"].(string), Active: row["status"] == "active"}, nil
 }
 
+// SupplierPrices lists none unless the repository has some for the supplier.
+func (v repoVendors) SupplierPrices(ctx context.Context, queries []plugincaps.SupplierPriceQuery) ([]*plugincaps.SupplierPrice, error) {
+	out := make([]*plugincaps.SupplierPrice, len(queries))
+	for i, q := range queries {
+		rows, _, err := crud.NewCRUDPort(v.repo).List(ctx, "VendorItem", map[string]any{
+			"vendor_id": q.VendorID, "product_id": q.ProductID, "currency": q.Currency,
+		}, 1, 0)
+		if err != nil {
+			return nil, err
+		}
+		if len(rows) > 0 {
+			out[i] = &plugincaps.SupplierPrice{UnitPrice: rows[0]["unit_price"].(float64), SupplierSKU: rows[0]["supplier_sku"].(string)}
+		}
+	}
+	return out, nil
+}
+
 type denyApprove struct{ authztest.DenyAll }
 
 func (denyApprove) CheckPermission(_ context.Context, resource, action string) error {

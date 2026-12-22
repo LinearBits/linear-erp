@@ -12,6 +12,7 @@ import {
   VENDOR_TAX_TREATMENTS,
 } from './lib/options';
 import type { OrderStep } from './lib/procurement';
+import { supplierPricesSurface } from './supplierPricesSurface';
 
 const BANK_HINT = 'Shown to and changed by people with supplier bank rights only.';
 
@@ -31,7 +32,8 @@ const OPEN_RFQ = ['draft', 'sent'];
  * comparison where quotes are logged and awarded (`rfqs/:id`). The scorecards
  * page ranks every supplier on delivery, price and quality. Reorder
  * suggestions turn low stock into draft purchase orders with their lines.
- * Buyers can also enter an order directly and submit it for approval.
+ * Buyers can also enter an order directly and submit it for approval. A
+ * supplier's price list fills in the prices of new orders and suggestions.
  */
 export default defineModule({
   id: 'purchasing',
@@ -392,6 +394,7 @@ export default defineModule({
         { key: 'description', label: 'Description', type: 'longtext', column: false },
       ],
     }),
+    supplierPricesSurface,
     defineEntitySurface({
       id: 'rfqs',
       entity: 'RFQ',

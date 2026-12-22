@@ -13,6 +13,7 @@ import (
 	"github.com/LinearBits/linear-erp/internal/platform/entitypolicy"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
+	"github.com/LinearBits/linear-erp/internal/platform/pluginkit"
 	"github.com/LinearBits/linear-erp/internal/platform/taxsettings"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 )
@@ -93,6 +94,8 @@ type purchaseOrderHooks struct {
 	// catalog supplies each line's product (or variant) tax settings, so an
 	// exempt or own-rate product is taxed as on sales documents.
 	catalog plugincaps.CatalogLookupPort
+	// vendors has the suppliers' price lists.
+	vendors pluginkit.Port[plugincaps.VendorLookupPort]
 	// number allocates the next order number of the company.
 	number func(ctx context.Context, tenantID, companyID string) (string, error)
 }

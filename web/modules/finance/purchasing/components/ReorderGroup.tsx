@@ -250,6 +250,9 @@ export function ReorderGroup({
                       disabled={!on || locked}
                       onChange={(e) => onCost(s.key, e.target.value)}
                     />
+                    {s.listed && cost === String(s.unitCost) && (
+                      <span className={cn(chromeText.xs, 'block text-ink3')}>Supplier’s price</span>
+                    )}
                   </td>
                   <td className={cn(chromeText.sm, CELL, 'erp-num text-ink')}>
                     {on ? formatMoney((Number(qty) || 0) * (Number(cost) || 0), code) : '—'}

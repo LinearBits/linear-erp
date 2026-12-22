@@ -184,8 +184,9 @@ func lastOrderEmail(po map[string]any) (string, time.Time) {
 }
 
 // poEmailLine's Amount is net of its Discount, shown when it has one, so
-// each line reads quantity x unit cost less discount.
-type poEmailLine struct{ Name, Quantity, Unit, Price, Discount, Amount string }
+// each line reads quantity x unit cost less discount. Code is the supplier's
+// own code for the item.
+type poEmailLine struct{ Name, Code, Quantity, Unit, Price, Discount, Amount string }
 
 // poEmailParty is the buyer or the supplier: the tax and registration
 // numbers a tax invoice for the order must carry, and the address.
@@ -239,7 +240,7 @@ var purchaseOrderEmailTemplate = template.Must(template.New("po").Parse(`<!docty
 </table>
 <table style="border-collapse:collapse;width:100%;font-size:13px">
 <thead><tr style="border-bottom:1px solid #ccc;text-align:left"><th style="padding:6px">Item</th><th style="padding:6px;text-align:right">Qty</th><th style="padding:6px;text-align:right">Unit cost</th><th style="padding:6px;text-align:right">Amount</th></tr></thead>
-<tbody>{{range .Lines}}<tr style="border-bottom:1px solid #eee"><td style="padding:6px">{{.Name}}</td><td style="padding:6px;text-align:right">{{.Quantity}} {{.Unit}}</td><td style="padding:6px;text-align:right">{{.Price}}</td><td style="padding:6px;text-align:right">{{.Amount}}{{if .Discount}}<br><span style="color:#555;font-size:12px">after {{.Discount}} off</span>{{end}}</td></tr>{{end}}</tbody>
+<tbody>{{range .Lines}}<tr style="border-bottom:1px solid #eee"><td style="padding:6px">{{.Name}}{{if .Code}}<br><span style="color:#555;font-size:12px">Your code {{.Code}}</span>{{end}}</td><td style="padding:6px;text-align:right">{{.Quantity}} {{.Unit}}</td><td style="padding:6px;text-align:right">{{.Price}}</td><td style="padding:6px;text-align:right">{{.Amount}}{{if .Discount}}<br><span style="color:#555;font-size:12px">after {{.Discount}} off</span>{{end}}</td></tr>{{end}}</tbody>
 </table>
 <table style="margin-top:12px;margin-left:auto;font-size:13px">
 {{if .Discount}}<tr><td style="padding:2px 12px;color:#555">Discount</td><td style="text-align:right">-{{.Discount}}</td></tr>{{end}}
@@ -302,6 +303,7 @@ func renderPurchaseOrderEmail(po map[string]any, items []map[string]any, company
 		}
 		view.Lines = append(view.Lines, poEmailLine{
 			Name:     conv.AsString(it["description"]),
+			Code:     strings.TrimSpace(conv.AsString(it["supplier_sku"])),
 			Quantity: strconv.FormatFloat(conv.ToFloat64(it["quantity"]), 'f', -1, 64),
 			Unit:     unit,
 			Price:    unitPrice(conv.ToFloat64(it["unit_price"])),

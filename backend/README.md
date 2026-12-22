@@ -89,9 +89,9 @@ Schema `supply`, 5 modules.
 | --- | --- | --- |
 | [`forecasting`](internal/modules/forecasting) | Demand Forecasting | Forecast models and the demand predictions they produce. |
 | [`inventory`](internal/modules/inventory) | Inventory | Warehouses, stock levels, movements, goods receipts and transactional stock updates. |
-| [`purchasing`](internal/modules/purchasing) | Purchasing | Purchase orders, vendor quotations and procurement. |
+| [`purchasing`](internal/modules/purchasing) | Purchasing | Purchase orders, vendor quotations and procurement. An order line without a price takes the one on the supplier's list. |
 | [`receiving`](internal/modules/receiving) | Receiving & Putaway | Goods receipts against purchase orders and putaway into warehouse stock. |
-| [`vendors`](internal/modules/vendors) | Vendor Management | Vendor records (tax and registration numbers, address, how they charge tax, bank details behind the `vendorbank` permission) and the contracts agreed with them. |
+| [`vendors`](internal/modules/vendors) | Vendor Management | Vendor records (tax and registration numbers, address, how they charge tax, bank details behind the `vendorbank` permission), what they charge for each item by quantity and date (`VendorItem`, read with `getSupplierPrices`), and the contracts agreed with them. |
 
 ### Finance and accounting
 
