@@ -19,6 +19,7 @@ const rows = [
   ['1030', 'Card Clearing', 'حساب وسيط البطاقات', 'asset', 'card_clearing', true],
   ['1040', 'Cash in Safe', 'نقدية بالخزنة', 'asset', 'cash_in_transit', true],
   ['1100', 'Accounts Receivable', 'العملاء المدينون', 'asset', 'accounts_receivable', true],
+  ['1150', 'Employee Advances & Loans', 'سلف وقروض العاملين', 'asset', 'employee_advances', true],
   ['1200', 'Merchandise Inventory', 'مخزون البضاعة', 'asset', 'inventory', true],
   ['1210', 'Raw Materials Inventory', 'مخزون المواد الخام', 'asset', 'raw_materials_inventory', true],
   ['1220', 'Finished Goods Inventory', 'مخزون الإنتاج التام', 'asset', 'finished_goods_inventory', true],

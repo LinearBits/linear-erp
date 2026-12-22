@@ -147,6 +147,22 @@ describe('payrollFindings', () => {
     expect(findings[0]?.link.to).toBe('/erp/payroll/runs?status=partially_paid');
   });
 
+  it('says when staff wait for an answer about an advance', () => {
+    const findings = payrollFindings(
+      {
+        calculated: null,
+        approved: null,
+        failed: null,
+        loanRequests: { items: [{ id: 'l-1', kind: 'advance', principal: 250 }], total: 1 },
+      },
+      TODAY,
+      'USD',
+    );
+    expect(findings.map((f) => f.id)).toEqual(['payroll-loan-requests']);
+    expect(findings[0]?.link.to).toBe('/erp/payroll/loans?status=requested');
+    expect(findings[0]?.samples[0]).toMatchObject({ label: 'Salary advance', detail: '$250.00' });
+  });
+
   it('flags failed runs, unpaid approved runs past their pay date, and runs to approve', () => {
     const findings = payrollFindings(
       {

@@ -109,6 +109,9 @@ func (p *payrollRunPort) ReversePayrollRun(ctx context.Context, req payrolltypes
 				return err
 			}
 		}
+		if err := p.restoreLoans(txCtx, req.CompanyID, req.PayrollRunID, date, totals.advanceRecovered, "Payroll run reversed", decimals); err != nil {
+			return err
+		}
 		if err := releaseRunInputs(txCtx, p.pool, crud, req.CompanyID, req.PayrollRunID); err != nil {
 			return err
 		}

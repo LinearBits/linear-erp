@@ -138,6 +138,9 @@ func (p *payrollRunPort) CancelPayItem(ctx context.Context, req types.CancelPayI
 			return apperr.NotFound(types.EntityPayrollPayItem, req.ID)
 		}
 		row := rows[0]
+		if conv.FirstString(row, "source_type") == types.PayItemSourceLoan {
+			return apperr.Conflict("this is an instalment of a staff loan; change it on the loan")
+		}
 		switch conv.FirstString(row, "status") {
 		case types.PayItemCancelled:
 			out = types.CancelPayItemResult{Cancelled: true, AlreadyCancelled: true}

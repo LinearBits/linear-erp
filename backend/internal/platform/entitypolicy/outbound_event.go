@@ -52,11 +52,12 @@ var outboundPayrollKeys = map[string]bool{
 	"benefitdeductionpretax": true, "benefitdeductionposttax": true,
 	"employerbenefitcontribution": true, "employercontributions": true,
 	"amount": true, "rate": true, "maxbase": true,
+	"principal": true, "installmentamount": true, "outstanding": true,
 }
 
 var outboundPayrollEntities = map[string]bool{
 	"payslip": true, "payrollrun": true, "payslipline": true, "salarycomponent": true,
-	"employeesalarycomponent": true, "payrollliability": true, "payrollremittance": true, "payrollpayment": true,
+	"employeesalarycomponent": true, "payrollliability": true, "payrollremittance": true, "payrollpayment": true, "employeeloan": true, "employeeloanentry": true,
 	"payrollleaveday": true, "payrollpaidday": true, "payrolltaxbracket": true, "payrollpayitem": true,
 }
 

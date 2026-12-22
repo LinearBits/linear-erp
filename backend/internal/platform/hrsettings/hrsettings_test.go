@@ -43,7 +43,7 @@ func TestLoad_NothingSavedIsTodaysBehaviour(t *testing.T) {
 	}
 	want := Defaults()
 	if got != want || got.EmployeeNumberAuto || got.LeaveManagerHours != 48 || got.PayDay != 0 ||
-		got.UnpaidLeaveDayBasis != DayBasisWorkingDays || got.StandardDailyHours != 8 || got.HourlyHolidayPay != HolidayPayOff || got.OvertimeEnabled || got.WorkdayStart != "" {
+		got.UnpaidLeaveDayBasis != DayBasisWorkingDays || got.StandardDailyHours != 8 || got.HourlyHolidayPay != HolidayPayOff || got.StaffLoanRequests || got.OvertimeEnabled || got.WorkdayStart != "" {
 		t.Fatalf("defaults = %+v", got)
 	}
 }

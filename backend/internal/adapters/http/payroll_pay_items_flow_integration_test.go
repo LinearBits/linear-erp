@@ -31,8 +31,7 @@ func TestPayItemsThroughPayrollHTTP(t *testing.T) {
 	ids := []string{bonus, penalty, court, later}
 	require.EqualValues(t, 4, f.call(flowApprover, "approvePayrollPayItems", map[string]any{"ids": ids})["approved"])
 	require.EqualValues(t, 4, f.call(flowApprover, "approvePayrollPayItems", map[string]any{"ids": ids})["already_approved"])
-	rec := f.serve(f.entities, f.tenantID, f.companyID, flowRunner, http.MethodPut, "/PayrollPayItem/"+bonus, map[string]any{"amount": 9999})
-	require.GreaterOrEqual(t, rec.Code, 400, "an approved item was edited: %s", rec.Body.String())
+	require.Equal(t, http.StatusConflict, f.edit("PayrollPayItem", bonus, map[string]any{"amount": 9999}))
 
 	run := f.run(map[string]any{"period_start": "2026-06-01", "period_end": "2026-06-30"})
 	slip := f.slip(run["id"], mona)

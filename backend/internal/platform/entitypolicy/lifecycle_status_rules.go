@@ -59,6 +59,9 @@ var lifecycleStatusRules = map[string]lifecycleStatusRule{
 	// approvePayrollPayItems and cancelPayrollPayItem move a pay item, and a
 	// payroll run puts it on a payslip. A generic write may only keep a draft.
 	"payrollpayitem": {free: statusSet("draft")},
+	// approveEmployeeLoan, payOutEmployeeLoan and the other loan functions
+	// move a loan. A generic write may only keep a request.
+	"employeeloan": {free: statusSet("requested")},
 	// submitRmaRequest, approveRmaRequest and rejectRmaRequest move a request.
 	// A generic write may only keep it a draft. closed is not stored.
 	"rmarequest": {free: statusSet("draft")},

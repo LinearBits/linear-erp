@@ -50,6 +50,9 @@ const PAY_ITEM_ACTIONS: readonly ErpEntityAction[] = [
     reason: { label: 'Why it is cancelled', required: true },
     run: callForRecord('cancelPayrollPayItem'),
     done: 'Pay item cancelled',
+    when: (record) => record['source_type'] !== 'employee_loan',
+    whenFields: ['source_type'],
+    unavailableReason: 'This repays an advance or loan. Change it from that loan',
   },
 ];
 

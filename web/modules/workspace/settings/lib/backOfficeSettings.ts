@@ -124,6 +124,13 @@ export const PAYROLL_SETTINGS: ModuleSettingsSchema = {
           ]),
         },
         {
+          key: 'staff_loan_requests',
+          label: 'Staff can ask for salary advances and loans',
+          type: 'boolean',
+          defaultValue: false,
+          hint: 'From their Me page. Someone who approves payroll still decides.',
+        },
+        {
           key: 'enforce_pay_period',
           label: 'Payroll runs must match a pay period',
           type: 'boolean',

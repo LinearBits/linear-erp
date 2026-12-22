@@ -3,6 +3,7 @@ package service
 import (
 	"context"
 	"fmt"
+	"maps"
 	"strings"
 	"time"
 
@@ -280,6 +281,24 @@ func dateOnly(v any) string {
 		return t
 	}
 	return ""
+}
+
+// allRows reads every row a filter matches, a page at a time, through list
+// (or its locking twin).
+func allRows(ctx context.Context, list func(context.Context, string, map[string]any, int32, int32) ([]map[string]any, int64, error), entity string, filter map[string]any) ([]map[string]any, error) {
+	const batch = int32(pagination.InternalScanBatch)
+	filter["__skip_total"] = true
+	var out []map[string]any
+	for offset := int32(0); ; offset += batch {
+		page, _, err := list(ctx, entity, maps.Clone(filter), batch, offset)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, page...)
+		if len(page) < int(batch) {
+			return out, nil
+		}
+	}
 }
 
 func listPayslipsPaged(

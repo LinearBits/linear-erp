@@ -77,6 +77,12 @@ var protectedFieldRules = map[string][]protectedFieldRule{
 			"split_from_id", "correction_date", "correction_hours", "created_by_id"},
 		createStrip: true,
 	}},
+	// Payroll keeps what is owed on a loan and how it was decided and paid out.
+	"employeeloan": {{
+		fields: []string{"outstanding", "approved_by", "approved_at", "decision_note", "paid_out_on", "payment_account_id", "payment_method",
+			"payment_reference", "journal_id", "created_by_id"},
+		createStrip: true,
+	}},
 	// Written only by approveExpense / rejectExpense / reimburseExpense. What
 	// the approver saw and the ledger booked (the amount, who is reimbursed,
 	// the category that picks the expense account, the day, and the payload

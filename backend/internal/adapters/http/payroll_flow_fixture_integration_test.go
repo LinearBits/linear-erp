@@ -71,7 +71,7 @@ func newPayrollFlow(t *testing.T) *payrollFlow {
 	t.Cleanup(func() {
 		bg := context.Background()
 		for _, table := range []string{
-			"payroll_payments", "payroll_pay_items", "payroll_remittances", "payroll_liabilities", "payroll_leave_days", "payroll_paid_days", "system_settings", "entity_revisions", "transaction_ledgers", "journals",
+			"employee_loan_entries", "employee_loans", "payroll_payments", "payroll_pay_items", "payroll_remittances", "payroll_liabilities", "payroll_leave_days", "payroll_paid_days", "system_settings", "entity_revisions", "transaction_ledgers", "journals",
 			"payslip_lines", "timesheet_entries", "timesheets", "attendance", "payslips", "payroll_runs", "leave_requests", "leave_types",
 			"employee_salary_components", "salary_components", "company_holidays", "payroll_tax_brackets", "employees", "users",
 			"posting_accounts", "chart_of_accounts", "event_outbox", "audit_logs",
@@ -103,6 +103,7 @@ func newPayrollFlow(t *testing.T) *payrollFlow {
 	for entity, cfg := range map[[2]string]entityplugin.EntityConfigMutator{
 		{"Timesheet", "timesheets"}:                                                sheets.TimesheetConfig(),
 		{payrolltypes.EntityPayrollPayItem, "payroll_pay_items"}:                   pay.PayItemConfig(),
+		{payrolltypes.EntityEmployeeLoan, "employee_loans"}:                        pay.LoanConfig(),
 		{payrolltypes.EntitySalaryComponent, "salary_components"}:                  pay.SalaryComponentConfig(),
 		{payrolltypes.EntityEmployeeSalaryComponent, "employee_salary_components"}: pay.SalaryAssignmentConfig(),
 	} {
@@ -150,11 +151,18 @@ func (f *payrollFlow) count(q string, args ...any) int {
 // serve sends a request as a user of a company.
 func (f *payrollFlow) serve(h http.Handler, tenantID, companyID, user, method, path string, body any) *httptest.ResponseRecorder {
 	f.t.Helper()
+	return f.serveAs("manager", h, tenantID, companyID, user, method, path, body)
+}
+
+// serveAs sends it with a role: the entity API lets a manager add records and
+// an admin change them.
+func (f *payrollFlow) serveAs(role string, h http.Handler, tenantID, companyID, user, method, path string, body any) *httptest.ResponseRecorder {
+	f.t.Helper()
 	raw, err := json.Marshal(body)
 	require.NoError(f.t, err)
 	req := httptest.NewRequest(method, path, bytes.NewReader(raw))
 	req.Header.Set("Content-Type", "application/json")
-	scope := tenant.Scope{TenantID: tenantID, CompanyID: companyID, UserID: user, Role: "manager"}
+	scope := tenant.Scope{TenantID: tenantID, CompanyID: companyID, UserID: user, Role: role}
 	req = req.WithContext(platformhttp.WithClaimsForTest(tenant.WithScope(req.Context(), scope),
 		&platformauth.Claims{UserID: user, TenantID: tenantID, Role: scope.Role}))
 	rec := httptest.NewRecorder()
@@ -174,6 +182,14 @@ func (f *payrollFlow) refused(user, fn string, data map[string]any, status int) 
 	rec := f.serve(f.fns, f.tenantID, f.companyID, user, http.MethodPost, "/"+fn, data)
 	require.Equal(f.t, status, rec.Code, "%s: %s", fn, rec.Body.String())
 	return rec.Body.String()
+}
+
+// edit changes a record through the entity API and returns the status.
+func (f *payrollFlow) edit(entity, id string, data map[string]any) int {
+	f.t.Helper()
+	rec := f.serveAs("admin", f.entities, f.tenantID, f.companyID, flowRunner, http.MethodPut, "/"+entity+"/"+id, data)
+	f.t.Logf("edit %s: %d %s", entity, rec.Code, rec.Body.String())
+	return rec.Code
 }
 
 // create writes a record through the entity API and returns its id.

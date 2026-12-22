@@ -30,6 +30,8 @@ var parentPermissionResources = map[string][]string{
 	"payrollliability":        {"payrollrun"},
 	"payrollremittance":       {"payrollrun"},
 	"payrollpayment":          {"payrollrun"},
+	"employeeloan":            {"payrollrun"},
+	"employeeloanentry":       {"payrollrun"},
 	// Budget lines are maintained under their budget.
 	"budgetline": {"budget"},
 	// An article's saved versions are its history, kept under the article.

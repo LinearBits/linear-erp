@@ -4,10 +4,12 @@ import {
   CalendarRange,
   Clock,
   FileUp,
+  HandCoins,
   PlayCircle,
   ReceiptText,
 } from 'lucide-react';
 import { defineModule } from '@linearbits/sdk';
+import { loansSurface } from './loansSurface';
 import { payItemsSurface } from './payItemsSurface';
 import {
   salaryAssignmentsSurface,
@@ -90,12 +92,21 @@ export default defineModule({
       nav: false,
       load: () => import('./pages/PayslipPage'),
     },
+    {
+      path: 'loan',
+      title: 'Advance or loan',
+      permission: 'payroll_runs:view',
+      icon: HandCoins,
+      nav: false,
+      load: () => import('./pages/LoanPage'),
+    },
   ],
   entities: [
     runsSurface,
     payslipsSurface,
     paymentsSurface,
     payItemsSurface,
+    loansSurface,
     salaryComponentsSurface,
     salaryAssignmentsSurface,
     taxBracketsSurface,

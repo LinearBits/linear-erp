@@ -25,42 +25,34 @@ type payItem struct {
 	created           string
 }
 
+// leavingBy are the employees who left by a day.
+func leavingBy(employees []map[string]any, day time.Time) []any {
+	var out []any
+	for _, emp := range employees {
+		if left, ok := mapDate(emp, "termination_date"); ok && !left.After(day) {
+			out = append(out, mapString(emp, "id"))
+		}
+	}
+	return out
+}
+
 // duePayItems loads the approved pay items due by the end of the period, per
-// employee, oldest first: what was due earlier is paid or taken first.
-func duePayItems(ctx context.Context, crudPort plugincaps.CRUDPort, tenantID, companyID string, period payrollPeriod) (map[string][]payItem, error) {
+// employee, oldest first: what was due earlier is paid or taken first. The
+// last pay of somebody who left (leaving) also takes the instalments of their
+// loans that would fall due later.
+func duePayItems(ctx context.Context, crudPort plugincaps.CRUDPort, tenantID, companyID string, period payrollPeriod, leaving []any) (map[string][]payItem, error) {
 	out := map[string][]payItem{}
-	filter := map[string]any{
-		"company_id": companyID, "status": types.PayItemApproved,
-		"effective_date": map[string]any{"$lte": period.end.Format(time.DateOnly)},
-		"__skip_total":   true,
+	end := period.end.Format(time.DateOnly)
+	if err := readPayItems(ctx, crudPort, tenantID, companyID, map[string]any{"effective_date": map[string]any{"$lte": end}}, out,
+		func(due time.Time) bool { return !due.After(period.end) }); err != nil {
+		return nil, err
 	}
-	if tenantID != "" {
-		filter["tenant_id"] = tenantID
-	}
-	const batch = int32(pagination.InternalScanBatch)
-	for offset := int32(0); ; offset += batch {
-		page, _, err := crudPort.List(ctx, types.EntityPayrollPayItem, filter, batch, offset)
-		if err != nil {
-			return nil, fmt.Errorf("list pay items: %w", err)
-		}
-		for _, row := range page {
-			effective, ok := mapDate(row, "effective_date")
-			if mapString(row, "status") != types.PayItemApproved || !ok || effective.After(period.end) {
-				continue
-			}
-			amount, ok := mapFloatOK(row, "amount")
-			if !ok || amount <= 0 {
-				return nil, fmt.Errorf("pay item %q has an invalid amount (%v)", mapString(row, "name"), row["amount"])
-			}
-			emp := mapString(row, "employee_id")
-			out[emp] = append(out[emp], payItem{
-				id: mapString(row, "id"), name: mapString(row, "name"), booksTo: mapString(row, "books_to"),
-				earning: mapString(row, "kind") != types.PayItemDeduction, taxable: mapBool(row, "is_taxable"),
-				amount: amount, effective: effective, created: mapString(row, "created_at"),
-			})
-		}
-		if len(page) < int(batch) {
-			break
+	for start := 0; start < len(leaving); start += pagination.InternalScanBatch {
+		part := leaving[start:min(start+pagination.InternalScanBatch, len(leaving))]
+		if err := readPayItems(ctx, crudPort, tenantID, companyID, map[string]any{
+			"effective_date": map[string]any{"$gt": end}, "source_type": types.PayItemSourceLoan, "employee_id": map[string]any{"$in": part},
+		}, out, func(due time.Time) bool { return due.After(period.end) }); err != nil {
+			return nil, err
 		}
 	}
 	for _, items := range out {
@@ -76,6 +68,41 @@ func duePayItems(ctx context.Context, crudPort plugincaps.CRUDPort, tenantID, co
 		})
 	}
 	return out, nil
+}
+
+// readPayItems adds the approved pay items of a filter to out.
+func readPayItems(ctx context.Context, crudPort plugincaps.CRUDPort, tenantID, companyID string, filter map[string]any, out map[string][]payItem, due func(time.Time) bool) error {
+	filter["company_id"], filter["status"], filter["__skip_total"] = companyID, types.PayItemApproved, true
+	if tenantID != "" {
+		filter["tenant_id"] = tenantID
+	}
+	const batch = int32(pagination.InternalScanBatch)
+	for offset := int32(0); ; offset += batch {
+		page, _, err := crudPort.List(ctx, types.EntityPayrollPayItem, filter, batch, offset)
+		if err != nil {
+			return fmt.Errorf("list pay items: %w", err)
+		}
+		for _, row := range page {
+			effective, ok := mapDate(row, "effective_date")
+			if mapString(row, "status") != types.PayItemApproved || !ok || !due(effective) {
+				continue
+			}
+			amount, ok := mapFloatOK(row, "amount")
+			if !ok || amount <= 0 {
+				return fmt.Errorf("pay item %q has an invalid amount (%v)", mapString(row, "name"), row["amount"])
+			}
+			emp := mapString(row, "employee_id")
+			out[emp] = append(out[emp], payItem{
+				id: mapString(row, "id"), name: mapString(row, "name"), booksTo: mapString(row, "books_to"),
+				earning: mapString(row, "kind") != types.PayItemDeduction, taxable: mapBool(row, "is_taxable"),
+				amount: amount, effective: effective, created: mapString(row, "created_at"),
+			})
+		}
+		if len(page) < int(batch) {
+			break
+		}
+	}
+	return nil
 }
 
 // itemPay is the pay items on one payslip.

@@ -135,6 +135,13 @@ func (p *payrollRunPort) finalizeApproval(ctx context.Context, req payrolltypes.
 		journalEntryID = posted
 	}
 
+	bookedOn, err := time.Parse(time.DateOnly, bookingDate(run))
+	if err != nil {
+		bookedOn = time.Now().UTC()
+	}
+	if err := p.recoverLoans(ctx, req.CompanyID, req.PayrollRunID, bookedOn, totals.advanceRecovered, decimals); err != nil {
+		return payrolltypes.PayrollRunResult{}, err
+	}
 	if err := accrueLiabilities(ctx, crud, req.TenantID, req.CompanyID, totals); err != nil {
 		return payrolltypes.PayrollRunResult{}, err
 	}

@@ -24,6 +24,7 @@ type RunActions interface {
 	ImportPayItems(context.Context, payrolltypes.ImportPayItemsRequest) (payrolltypes.ImportPayItemsResult, error)
 	PaidHours(context.Context, payrolltypes.PaidHoursRequest) (payrolltypes.PaidHours, error)
 	CorrectPaidHours(context.Context, payrolltypes.CorrectPaidHoursRequest) (payrolltypes.CorrectPaidHoursResult, error)
+	LoanActions
 }
 
 // RegisterFunctions wires payroll into the platform function registry:
@@ -79,6 +80,7 @@ func RegisterFunctions(registry *functions.Registry, svc *Service, runs RunActio
 		return runs.RemitPayrollLiability(ctx, req)
 	}, functions.WithPermission("payrollrun", plugincaps.ActionEdit))
 	registerPayItemFunctions(registry, runs)
+	registerLoanFunctions(registry, svc, runs)
 }
 
 // registerPayItemFunctions wires pay items: writing them (create) and

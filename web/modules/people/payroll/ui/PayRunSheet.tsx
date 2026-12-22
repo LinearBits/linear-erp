@@ -1,15 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
-import {
-  Btn,
-  chromeText,
-  cn,
-  Field,
-  INPUT_CLS,
-  Skeleton,
-  TextInput,
-  useToast,
-} from '@linearbits/sdk/ui';
-import { localIsoDay } from '@erp/kit/days';
+import { Btn, chromeText, cn, Skeleton, useToast } from '@linearbits/sdk/ui';
 import { countOf, formatCount } from '@erp/kit/format';
 import { callErpFunction } from '@erp-platform/api/client';
 import type { ErpResource } from '@erp-platform/api/useErpResource';
@@ -19,8 +9,7 @@ import { Segments } from '@erp/components/Segments';
 import { Sheet } from '@erp/components/Sheet';
 import { useUnsavedChanges } from '@erp/components/UnsavedChanges';
 import type { BankFile, BankTransfer } from '../lib/payslip';
-import { PAYMENT_METHOD, type PaymentMethod } from '../lib/payments';
-import { PaidFromSelect, usePaidFromAccounts } from './PaidFromSelect';
+import { PaymentFields, usePaymentDetails } from './PaymentFields';
 
 const FORM_ID = 'payroll-pay-form';
 
@@ -62,7 +51,6 @@ export function PayRunSheet({
   readonly onPaid: () => void;
 }) {
   const toast = useToast();
-  const accounts = usePaidFromAccounts();
   const formRef = useRef<HTMLFormElement>(null);
   const people = useMemo(
     () =>
@@ -73,16 +61,12 @@ export function PayRunSheet({
         : [],
     [unpaid.data],
   );
-  const [today] = useState(localIsoDay);
   const [group, setGroup] = useState<Group>('all');
   const [skipped, setSkipped] = useState<ReadonlySet<string>>(new Set());
-  const [method, setMethod] = useState<PaymentMethod>('bank');
-  const [accountId, setAccountId] = useState('');
-  const [date, setDate] = useState(today);
-  const [reference, setReference] = useState('');
+  const payment = usePaymentDetails();
   const [paying, setPaying] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [invalid, setInvalid] = useState<'people' | 'account' | 'date' | null>(null);
+  const [invalid, setInvalid] = useState<'people' | null>(null);
   const [failedTries, setFailedTries] = useState(0);
   useEffect(() => {
     if (failedTries > 0) focusFirstInvalid(formRef.current);
@@ -90,19 +74,16 @@ export function PayRunSheet({
 
   const chosen = people.filter((p) => !skipped.has(p.payslipId));
   const total = chosen.reduce((sum, p) => sum + p.amount, 0);
-  // Cash has no account of its own to fall back on, as the bank has.
-  const accountNeeded = method !== 'bank' && Boolean(accounts.data?.items.length);
-  const { guard, prompt } = useUnsavedChanges(
-    skipped.size > 0 || method !== 'bank' || accountId !== '' || date !== today || reference !== '',
-    { body: 'The payment you started has not been recorded.' },
-  );
+  const { guard, prompt } = useUnsavedChanges(skipped.size > 0 || payment.changed, {
+    body: 'The payment you started has not been recorded.',
+  });
   const close = () => {
     if (!paying) guard(onClose);
   };
   const pick = (next: Group) => {
     setGroup(next);
     setSkipped(new Set(people.filter((p) => !inGroup(p, next)).map((p) => p.payslipId)));
-    if (next !== 'all') setMethod(next === 'bank' ? 'bank' : 'cash');
+    if (next !== 'all') payment.setMethod(next === 'bank' ? 'bank' : 'cash');
     setInvalid(null);
   };
 
@@ -110,16 +91,9 @@ export function PayRunSheet({
     event.preventDefault();
     if (paying) return;
     setError(null);
-    const wrong =
-      people.length > 0 && chosen.length === 0
-        ? 'people'
-        : accountNeeded && !accountId
-          ? 'account'
-          : !date
-            ? 'date'
-            : null;
-    setInvalid(wrong);
-    if (wrong) {
+    const nobody = people.length > 0 && chosen.length === 0;
+    setInvalid(nobody ? 'people' : null);
+    if (nobody || !payment.check()) {
       setFailedTries((n) => n + 1);
       return;
     }
@@ -128,11 +102,8 @@ export function PayRunSheet({
       await callErpFunction('payPayrollRun', {
         payroll_run_id: runId,
         payment_id: paymentId,
-        payment_method: method,
-        payment_date: date,
+        ...payment.payload(),
         ...(chosen.length ? { payslip_ids: chosen.map((p) => p.payslipId) } : {}),
-        ...(accountId ? { payment_account_id: accountId } : {}),
-        ...(reference.trim() ? { reference: reference.trim() } : {}),
       });
       toast.push(`Paid ${countOf(chosen.length, 'employee')} ${money(total)}`, 'success');
       onPaid();
@@ -240,59 +211,7 @@ export function PayRunSheet({
             )}
           </fieldset>
         )}
-        <Field label="Paid by">
-          <select
-            className={cn(INPUT_CLS, 'erp-select')}
-            value={method}
-            disabled={paying}
-            onChange={(e) => setMethod(e.target.value as PaymentMethod)}
-          >
-            {PAYMENT_METHOD.map((option) => (
-              <option key={option.value} value={option.value}>
-                {option.label}
-              </option>
-            ))}
-          </select>
-        </Field>
-        <Field
-          label="Paid from"
-          required={accountNeeded}
-          hint="The bank or cash account the money left."
-          error={invalid === 'account' ? 'Choose the account the money left.' : undefined}
-        >
-          <PaidFromSelect
-            accounts={accounts}
-            value={accountId}
-            required={accountNeeded}
-            blank={accountNeeded ? 'Choose an account…' : 'The payroll bank account'}
-            onChange={(id) => {
-              setAccountId(id);
-              setInvalid(null);
-            }}
-          />
-        </Field>
-        <Field
-          label="Payment date"
-          required
-          error={invalid === 'date' ? 'Enter the day it was paid.' : undefined}
-        >
-          <TextInput
-            type="date"
-            value={date}
-            required
-            disabled={paying}
-            onChange={(e) => setDate(e.target.value)}
-          />
-        </Field>
-        <Field label="Payment reference" hint="The bank’s transfer number, if there is one.">
-          <TextInput
-            value={reference}
-            maxLength={120}
-            autoComplete="off"
-            disabled={paying}
-            onChange={(e) => setReference(e.target.value)}
-          />
-        </Field>
+        <PaymentFields payment={payment} disabled={paying} />
       </form>
       {prompt}
     </Sheet>

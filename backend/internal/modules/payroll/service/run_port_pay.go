@@ -15,7 +15,6 @@ import (
 	"github.com/LinearBits/linear-erp/internal/pkg/conv"
 	"github.com/LinearBits/linear-erp/internal/pkg/money"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
-	"github.com/LinearBits/linear-erp/internal/platform/pagination"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 )
@@ -322,20 +321,7 @@ func choosePayslips(ids []string, slips runSlips) (chosen, rest []map[string]any
 
 // runPayments lists a run's payments and returned payments.
 func runPayments(ctx context.Context, crud plugincaps.CRUDPort, companyID, runID string) ([]map[string]any, error) {
-	const batch = pagination.InternalScanBatch
-	var out []map[string]any
-	for offset := int32(0); ; offset += batch {
-		rows, _, err := crud.List(ctx, payrolltypes.EntityPayrollPayment, map[string]any{
-			"payroll_run_id": runID, "company_id": companyID, "__skip_total": true,
-		}, batch, offset)
-		if err != nil {
-			return nil, err
-		}
-		out = append(out, rows...)
-		if len(rows) < batch {
-			return out, nil
-		}
-	}
+	return allRows(ctx, crud.List, payrolltypes.EntityPayrollPayment, map[string]any{"payroll_run_id": runID, "company_id": companyID})
 }
 
 func findRow(rows []map[string]any, id string) map[string]any {

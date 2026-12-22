@@ -29,6 +29,7 @@ interface HRSettings {
   readonly unpaid_leave_day_basis?: string;
   readonly standard_daily_hours?: number;
   readonly hourly_holiday_pay?: string;
+  readonly staff_loan_requests?: boolean;
 }
 
 export default function HrSettingsPage() {
@@ -261,6 +262,20 @@ export default function HrSettingsPage() {
                   <option value="off">Not paid</option>
                   <option value="when_not_worked">Paid, less the hours worked that day</option>
                   <option value="always">Paid in full, on top of hours worked</option>
+                </select>
+              </Field>
+              <Field
+                label="Salary advances and loans"
+                hint="Lets staff ask for one from their Me page. Someone who approves payroll still decides."
+              >
+                <select
+                  className={INPUT_CLS}
+                  disabled={!canEdit}
+                  value={cur.staff_loan_requests ? 'on' : 'off'}
+                  onChange={(e) => set('staff_loan_requests', e.target.value === 'on')}
+                >
+                  <option value="off">Written by payroll only</option>
+                  <option value="on">Staff can ask for one</option>
                 </select>
               </Field>
             </ErpGrid>

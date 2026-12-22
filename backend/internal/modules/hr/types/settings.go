@@ -33,6 +33,7 @@ type HRSettings struct {
 	EnforcePayPeriod    bool    `json:"enforce_pay_period"`
 	StandardDailyHours  float64 `json:"standard_daily_hours"`
 	HourlyHolidayPay    string  `json:"hourly_holiday_pay"`
+	StaffLoanRequests   bool    `json:"staff_loan_requests"`
 
 	// Shown, edited on the company profile.
 	Timezone string `json:"timezone"`
@@ -64,6 +65,7 @@ type UpdateHRSettingsRequest struct {
 	EnforcePayPeriod    *bool    `json:"enforce_pay_period,omitempty"`
 	StandardDailyHours  *float64 `json:"standard_daily_hours,omitempty"`
 	HourlyHolidayPay    *string  `json:"hourly_holiday_pay,omitempty"`
+	StaffLoanRequests   *bool    `json:"staff_loan_requests,omitempty"`
 }
 
 // GetHRSettingsRequest reads the caller's company settings.

@@ -247,6 +247,8 @@ export interface PayrollPages {
   readonly partlyPaid?: AdvisorPage | null;
   /** Runs whose calculation failed. */
   readonly failed: AdvisorPage | null;
+  /** Salary advances and loans nobody decided on yet. */
+  readonly loanRequests?: AdvisorPage | null;
 }
 
 function runSample(row: Row, currency: string | undefined, today: string): AdvisorSample {
@@ -275,7 +277,7 @@ export function payrollFindings(
 ): AdvisorFinding[] {
   const findings: AdvisorFinding[] = [];
   const runsLink = (status: string) => listLink('payroll', 'runs', { status });
-  const { failed, approved, partlyPaid, calculated } = pages;
+  const { failed, approved, partlyPaid, calculated, loanRequests } = pages;
   if (failed && failed.total > 0) {
     findings.push({
       id: 'payroll-failed',
@@ -355,6 +357,30 @@ export function payrollFindings(
       samples: calculated.items
         .slice(0, SAMPLE_LIMIT)
         .map((row) => runSample(row, currency, today)),
+    });
+  }
+  if (loanRequests && loanRequests.total > 0) {
+    findings.push({
+      id: 'payroll-loan-requests',
+      severity: 'info',
+      area: 'People',
+      title:
+        loanRequests.total === 1
+          ? 'A salary advance or loan is waiting for an answer'
+          : `${formatCount(loanRequests.total)} salary advances and loans are waiting for an answer`,
+      description: 'Approve it or turn it down. Nothing is paid out until someone approves it.',
+      count: loanRequests.total,
+      countLabel: formatCount(loanRequests.total),
+      link: {
+        label: 'Review requests',
+        to: listLink('payroll', 'loans', { status: 'requested' }),
+      },
+      samples: loanRequests.items.slice(0, SAMPLE_LIMIT).map((row) => ({
+        id: trimmedText(row['id']),
+        label: row['kind'] === 'loan' ? 'Loan' : 'Salary advance',
+        detail: formatMoney(num(row['principal']), currency),
+        to: recordLink('payroll', 'loans', trimmedText(row['id'])),
+      })),
     });
   }
   return findings;

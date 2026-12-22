@@ -127,11 +127,10 @@ func (p *payrollRunPort) returnPayslipPayment(ctx context.Context, scope tenant.
 	if paidOn != "" && booked < paidOn {
 		return none, apperr.Validation("the money cannot come back before it was paid (" + paidOn + ")")
 	}
-	name := firstNonEmpty(conv.FirstString(slip, "employee_name"), "an employee")
 	journalID, err := p.postJournal(ctx, plugincaps.JournalEntryRequest{
 		CompanyID:   scope.CompanyID,
 		Date:        date,
-		Description: "Failed payroll payment of " + name + ": " + req.Reason,
+		Description: "Payroll payment that came back: " + firstNonEmpty(conv.FirstString(run, "run_number"), runID),
 		DedupeKey:   "payroll-payment-return:" + req.ReturnID,
 		Lines: []plugincaps.JournalLine{
 			{AccountID: account, Debit: amount, Description: "Payroll payment came back"},

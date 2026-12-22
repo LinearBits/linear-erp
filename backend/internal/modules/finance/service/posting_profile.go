@@ -37,6 +37,7 @@ var postingSymbols = []postingSymbol{
 	{"undeposited_funds", "Undeposited funds", "asset", "1030"},
 	{"cash_in_transit", "Cash in safe / in transit", "asset", "1040"},
 	{"accounts_receivable", "Accounts receivable", "asset", "1100"},
+	{"employee_advances_receivable", "Employee advances and loans", "asset", "1150"},
 	{"inventory", "Inventory", "asset", "1200"},
 	{"raw_materials_inventory", "Raw materials inventory", "asset", "1210"},
 	{"finished_goods_inventory", "Finished goods inventory", "asset", "1220"},

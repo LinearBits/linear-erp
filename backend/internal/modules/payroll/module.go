@@ -53,6 +53,10 @@ func NewModule(deps pluginkit.ServiceDeps) *Module {
 				payrolltypes.EntitySalaryComponent:         svc.SalaryComponentConfig(),
 				payrolltypes.EntityEmployeeSalaryComponent: svc.SalaryAssignmentConfig(),
 				payrolltypes.EntityPayrollPayItem:          svc.PayItemConfig(),
+				payrolltypes.EntityEmployeeLoan:            svc.LoanConfig(),
+				payrolltypes.EntityEmployeeLoanEntry: payrollservice.LockCalculatedPayrollDocument(
+					"a loan's history is recorded by payroll",
+				),
 				payrolltypes.EntityPayrollTaxBracket: entityplugin.WithCreateUpdateNormalizers(
 					payrollservice.NormalizePayrollTaxBracketCreate,
 					payrollservice.NormalizePayrollTaxBracketUpdate,

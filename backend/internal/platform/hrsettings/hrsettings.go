@@ -50,6 +50,7 @@ const (
 	KeyEnforcePayPeriod    = "enforce_pay_period"
 	KeyStandardDailyHours  = "standard_daily_hours"
 	KeyHourlyHolidayPay    = "hourly_holiday_pay"
+	KeyStaffLoanRequests   = "staff_loan_requests"
 )
 
 // Unpaid-leave day bases: a day of unpaid leave costs the period's salary
@@ -118,6 +119,8 @@ type Settings struct {
 	// timesheets have for the day.
 	StandardDailyHours float64
 	HourlyHolidayPay   string
+	// StaffLoanRequests lets staff ask for a salary advance or loan themselves.
+	StaffLoanRequests bool
 }
 
 // Defaults are the settings of a company that never saved any; they are how
@@ -214,6 +217,8 @@ func (s *Settings) apply(category, key string, value any) {
 		s.StandardDailyHours, _ = floatValue(value)
 	case KeyHourlyHolidayPay:
 		s.HourlyHolidayPay = value.(string)
+	case KeyStaffLoanRequests:
+		s.StaffLoanRequests = value.(bool)
 	}
 }
 
@@ -224,7 +229,7 @@ func CategoryOf(key string) string {
 		KeyLeaveManagerHours, KeyWorkdayStart, KeyLateGraceMinutes:
 		return CategoryHR
 	case KeyPayDay, KeyUnpaidLeaveDayBasis, KeyOvertimeEnabled, KeyOvertimeAfterHours, KeyOvertimeMultiplier,
-		KeyEnforcePayPeriod, KeyStandardDailyHours, KeyHourlyHolidayPay:
+		KeyEnforcePayPeriod, KeyStandardDailyHours, KeyHourlyHolidayPay, KeyStaffLoanRequests:
 		return CategoryPayroll
 	}
 	return ""
@@ -238,7 +243,7 @@ func Validate(key string, value any) error {
 	text, isText := value.(string)
 	_, isBool := value.(bool)
 	switch key {
-	case KeyEmployeeNumberAuto, KeyOvertimeEnabled, KeyEnforcePayPeriod:
+	case KeyEmployeeNumberAuto, KeyOvertimeEnabled, KeyEnforcePayPeriod, KeyStaffLoanRequests:
 		if !isBool {
 			return apperr.Validation(key + " must be true or false")
 		}

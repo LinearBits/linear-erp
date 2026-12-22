@@ -27,6 +27,8 @@ export const PARENT_PERMISSION_RESOURCES: Readonly<Record<string, readonly strin
   payrollliability: ['payrollrun'],
   payrollremittance: ['payrollrun'],
   payrollpayment: ['payrollrun'],
+  employeeloan: ['payrollrun'],
+  employeeloanentry: ['payrollrun'],
   budgetline: ['budget'],
   documentversion: ['document'],
   rfq: ['purchaseorder'],
