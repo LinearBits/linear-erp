@@ -6,6 +6,7 @@ import (
 	"strconv"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/shopspring/decimal"
 
@@ -244,6 +245,10 @@ func TestClaimAppliedPromotions_SkipsWhenNoPromos(t *testing.T) {
 }
 
 type mockZeroTaxPort struct{}
+
+func (mockZeroTaxPort) PastLineTaxes(_ context.Context, _ []plugincaps.LineTaxInput, _, _ time.Time) ([]plugincaps.PastLineTaxes, error) {
+	return nil, nil
+}
 
 func (m mockZeroTaxPort) LineTaxes(_ context.Context, lines []plugincaps.LineTaxInput) ([]plugincaps.LineTax, error) {
 	return make([]plugincaps.LineTax, len(lines)), nil

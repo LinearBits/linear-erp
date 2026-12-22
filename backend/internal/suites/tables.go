@@ -90,6 +90,7 @@ var tableOwners = map[string]string{
 	"tenant_erp_security":                          "system",
 	"tenant_plugin_settings":                       "system",
 	"tenant_settings":                              "system",
+	"tax_rate_history":                             "tax",
 	"plugin_webhook_dead_letters":                  "webhooks",
 	"logic_bundle_templates":                       "workflow",
 	"logic_executions":                             "workflow",

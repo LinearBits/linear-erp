@@ -2,6 +2,7 @@ package pluginkit
 
 import (
 	"context"
+	"time"
 
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
 )
@@ -174,6 +175,14 @@ func (p *taxCalculationProxy) LineTaxes(ctx context.Context, lines []plugincaps.
 		return nil, err
 	}
 	return port.LineTaxes(ctx, lines)
+}
+
+func (p *taxCalculationProxy) PastLineTaxes(ctx context.Context, lines []plugincaps.LineTaxInput, since, until time.Time) ([]plugincaps.PastLineTaxes, error) {
+	port, err := p.resolve(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return port.PastLineTaxes(ctx, lines, since, until)
 }
 
 func (p *taxCalculationProxy) TaxRates(ctx context.Context) (plugincaps.TaxRateTable, error) {

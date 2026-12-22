@@ -311,7 +311,7 @@ func (s *DefaultService) reconcileSaleTotals(
 		}
 	}
 	goodsMinor := subtotalMinor - discountMinor
-	lineTaxes, computedTaxes, taxMinor, totalMinor, err := s.saleTaxAndTotal(ctx, p, taxInputs, goodsMinor, decimals)
+	taxes, err := s.saleTaxAndTotal(ctx, p, taxInputs, goodsMinor, decimals)
 	if err != nil {
 		return p, err
 	}
@@ -322,25 +322,24 @@ func (s *DefaultService) reconcileSaleTotals(
 	if !ok {
 		return p, apperr.Validation("sale total exceeds the supported range")
 	}
-	if clientTotalMinor != totalMinor && charge != nil && !taxExempt && p.QueuedAt != nil {
-		// An offline order was paid with the charge taxed as the till knew it.
-		asPaid := append([]plugincaps.LineTaxInput(nil), taxInputs...)
-		asPaid[len(asPaid)-1].TaxCategory = otherServiceChargeTax(charge.tax.Category)
-		taxes, computed, tax, total, err := s.saleTaxAndTotal(ctx, p, asPaid, goodsMinor, decimals)
+	// With tax in the prices the total is the same at any rate, so an offline
+	// sale is told by the tax on its receipt.
+	clientTaxMinor := saleMinor(p, p.Tax.InexactFloat64())
+	paid := func(t saleTaxes) bool {
+		return t.total == clientTotalMinor && (!p.PricesIncludeTax || t.taxMinor == clientTaxMinor)
+	}
+	if p.QueuedAt != nil && !taxExempt && !paid(taxes) {
+		asPaid, err := s.taxesAsPaid(ctx, p, taxInputs, charge, goodsMinor, paid, decimals)
 		if err != nil {
 			return p, err
 		}
-		if total == clientTotalMinor {
-			lineTaxes, computedTaxes, taxMinor, totalMinor = taxes, computed, tax, total
-			s.WriteAudit(ctx, "offline_service_charge_tax_kept", p.SaleID, map[string]any{
-				"tenant_id": p.TenantID, "company_id": p.CompanyID, "register_id": p.RegisterID, "session_id": p.SessionID,
-				"queued_at": p.QueuedAt, "order_type": p.OrderType, "service_charge": charge.line.gross,
-				"charged_tax": taxes[len(taxes)-1],
-			})
+		if asPaid != nil {
+			taxes = *asPaid
 		}
 	}
-	serverTax, serverTotal := money.FromMinor(taxMinor, decimals), money.FromMinor(totalMinor, decimals)
-	if clientTotalMinor != totalMinor {
+	lineTaxes, computedTaxes := taxes.lines, taxes.computed
+	serverTax, serverTotal := money.FromMinor(taxes.taxMinor, decimals), money.FromMinor(taxes.total, decimals)
+	if clientTotalMinor != taxes.total {
 		return p, apperr.Validation(fmt.Sprintf(
 			"Total does not match the catalog, tax and discount (client %s vs server %s); refresh the terminal's prices and tax settings",
 			p.Total.StringFixed(int32(decimals)), decimal.NewFromFloat(serverTotal).StringFixed(int32(decimals))))
@@ -401,34 +400,41 @@ func (s *DefaultService) reconcileSaleTotals(
 	return p, nil
 }
 
-// saleTaxAndTotal taxes each line on its own and adds the sale up, in minor
-// units: goodsMinor is the subtotal less the discount.
+// saleTaxAndTotal taxes each line on its own and adds the sale up:
+// goodsMinor is the subtotal less the discount.
 func (s *DefaultService) saleTaxAndTotal(
 	ctx context.Context,
 	p saleParams,
 	lines []plugincaps.LineTaxInput,
 	goodsMinor int64,
 	decimals int,
-) (lineTaxes []float64, computed []plugincaps.LineTax, taxMinor, totalMinor int64, err error) {
-	lineTaxes, computed, err = s.saleLineTaxes(ctx, lines, decimals)
+) (saleTaxes, error) {
+	computed, err := s.saleLineTaxes(ctx, lines)
 	if err != nil {
-		return nil, nil, 0, 0, err
+		return saleTaxes{}, err
 	}
-	for _, t := range lineTaxes {
-		lineMinor, ok := money.ToMinorChecked(t, decimals)
-		if !ok || lineMinor < 0 || lineMinor > math.MaxInt64-taxMinor {
-			return nil, nil, 0, 0, apperr.Validation("sale tax exceeds the supported range")
+	return addSaleTaxes(p, computed, goodsMinor, decimals)
+}
+
+// addSaleTaxes rounds each line's tax on its own to the currency's minor
+// units: the sale tax is their sum, as the POS computes it.
+func addSaleTaxes(p saleParams, computed []plugincaps.LineTax, goodsMinor int64, decimals int) (saleTaxes, error) {
+	out := saleTaxes{lines: make([]float64, len(computed)), computed: computed, total: goodsMinor}
+	for i, t := range computed {
+		out.lines[i] = money.Round(math.Max(0, t.Tax), decimals)
+		lineMinor, ok := money.ToMinorChecked(out.lines[i], decimals)
+		if !ok || lineMinor < 0 || lineMinor > math.MaxInt64-out.taxMinor {
+			return saleTaxes{}, apperr.Validation("sale tax exceeds the supported range")
 		}
-		taxMinor += lineMinor
+		out.taxMinor += lineMinor
 	}
-	totalMinor = goodsMinor
 	if !p.PricesIncludeTax {
-		if taxMinor > math.MaxInt64-totalMinor {
-			return nil, nil, 0, 0, apperr.Validation("sale total exceeds the supported range")
+		if out.taxMinor > math.MaxInt64-out.total {
+			return saleTaxes{}, apperr.Validation("sale total exceeds the supported range")
 		}
-		totalMinor += taxMinor
+		out.total += out.taxMinor
 	}
-	return lineTaxes, computed, taxMinor, totalMinor, nil
+	return out, nil
 }
 
 func setKeys(set map[string]struct{}) []string {

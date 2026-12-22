@@ -259,6 +259,10 @@ type TaxCalculationPort interface {
 	// price includes tax.
 	LineTaxes(ctx context.Context, lines []LineTaxInput) ([]LineTax, error)
 
+	// PastLineTaxes is LineTaxes at each set of rates the company charged
+	// between since and until and no longer charges, the latest first.
+	PastLineTaxes(ctx context.Context, lines []LineTaxInput, since, until time.Time) ([]PastLineTaxes, error)
+
 	// TaxRates is the effective rate a line pays with no rate of its own: the
 	// default for a product without a tax category, and one per category that
 	// has rules of its own. The POS taxes its cart lines with it.
@@ -281,6 +285,13 @@ type TaxCalculationPort interface {
 	// VoidTaxEntriesForEntity voids every applied TaxEntry of a document (e.g. a
 	// voided sale), joining the caller's transaction when ctx carries one.
 	VoidTaxEntriesForEntity(ctx context.Context, entityType, entityID, reason string) error
+}
+
+// PastLineTaxes is the tax on each line at rates that were in force from From
+// to Until.
+type PastLineTaxes struct {
+	From, Until time.Time
+	Lines       []LineTax
 }
 
 // LineTaxInput is one priced line: its net after discounts and the product's

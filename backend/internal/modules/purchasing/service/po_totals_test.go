@@ -5,6 +5,7 @@ import (
 	"math"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/LinearBits/linear-erp/internal/pkg/conv"
 	"github.com/LinearBits/linear-erp/internal/platform/crud"
@@ -243,6 +244,10 @@ func TestPurchaseOrderLineNetInTheOrderCurrency(t *testing.T) {
 
 type stubPOTax struct {
 	rate float64
+}
+
+func (stubPOTax) PastLineTaxes(_ context.Context, _ []plugincaps.LineTaxInput, _, _ time.Time) ([]plugincaps.PastLineTaxes, error) {
+	return nil, nil
 }
 
 func (s stubPOTax) LineTaxes(_ context.Context, lines []plugincaps.LineTaxInput) ([]plugincaps.LineTax, error) {

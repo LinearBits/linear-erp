@@ -97,6 +97,9 @@ selling when the connection drops. `[x]` is done and checked, `[ ]` is open.
 
 - An offline till takes cash, cards, mobile wallets, bank transfers and cheques. Selling on account,
   gift cards, points and store credit need the server, which holds the balance.
+- A sale made offline is booked at the price and tax rate the till last read, and with cash or a card
+  even if **Settings > POS** has switched them off since. The rate must be one the shop charged at
+  that time or in the week before it. The audit log notes each sale booked this way.
 - Mobile wallets, bank transfers and cheques show at the till once **Settings > POS** offers them.
   The cashier types the transaction or cheque number, and it prints on the receipt.
 - A product can ask for the buyer's age (**Catalog > Product > Check the buyer's age**). The till

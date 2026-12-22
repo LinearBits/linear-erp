@@ -4,6 +4,7 @@ import (
 	"context"
 	"math"
 	"strings"
+	"time"
 
 	"github.com/LinearBits/linear-erp/internal/modules/tax/types"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
@@ -29,6 +30,33 @@ func (s *DefaultService) LineTaxes(ctx context.Context, tenantID, companyID stri
 			return nil, err
 		}
 	}
+	return taxLines(rules, zone != nil, lines)
+}
+
+// PastLineTaxes is LineTaxes at the rates the company charged before (see
+// plugincaps.TaxCalculationPort).
+func (s *DefaultService) PastLineTaxes(ctx context.Context, tenantID, companyID string, lines []plugincaps.LineTaxInput, since, until time.Time) ([]plugincaps.PastLineTaxes, error) {
+	ctx, span := observability.StartServiceSpan(ctx, "service.DefaultService.PastLineTaxes")
+	defer span.End()
+	past, err := s.repo.GetPastRules(ctx, tenantID, companyID, since, until)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]plugincaps.PastLineTaxes, 0, len(past))
+	for _, charged := range past {
+		if err := validateTaxRules(charged.Rules); err != nil {
+			return nil, err
+		}
+		taxes, err := taxLines(charged.Rules, true, lines)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, plugincaps.PastLineTaxes{From: charged.From, Until: charged.Until, Lines: taxes})
+	}
+	return out, nil
+}
+
+func taxLines(rules []*types.TaxRule, hasZone bool, lines []plugincaps.LineTaxInput) ([]plugincaps.LineTax, error) {
 	out := make([]plugincaps.LineTax, len(lines))
 	for i, line := range lines {
 		if !finiteTaxNumber(line.Net) {
@@ -37,7 +65,7 @@ func (s *DefaultService) LineTaxes(ctx context.Context, tenantID, companyID stri
 		if line.TaxRate != nil && (!finiteTaxNumber(*line.TaxRate) || *line.TaxRate < 0 || *line.TaxRate > 100) {
 			return nil, apperr.Validation("product tax rate must be between zero and 100")
 		}
-		if zone == nil && line.TaxRate == nil && !strings.EqualFold(strings.TrimSpace(line.TaxCategory), plugincaps.TaxCategoryExempt) {
+		if !hasZone && line.TaxRate == nil && !strings.EqualFold(strings.TrimSpace(line.TaxCategory), plugincaps.TaxCategoryExempt) {
 			return nil, apperr.Validation("company has no default tax zone")
 		}
 		out[i] = lineTax(rules, line)

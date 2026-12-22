@@ -225,6 +225,33 @@ func (r *postgresRepository) GetRulesByZone(ctx context.Context, tenantID, compa
 	return cloneTaxRules(rules), nil
 }
 
+const pastRulesSQL = `
+	SELECT in_force_from, in_force_until, rules
+	FROM (
+		SELECT in_force_from, rules, LEAD(in_force_from) OVER (ORDER BY in_force_from) AS in_force_until
+		FROM tax_rate_history
+		WHERE tenant_id = $1 AND company_id = $2
+	) charged
+	WHERE in_force_from <= $4 AND in_force_until > $3
+	ORDER BY in_force_from DESC
+	LIMIT 100`
+
+func (r *postgresRepository) GetPastRules(ctx context.Context, tenantID, companyID string, since, until time.Time) ([]types.PastRules, error) {
+	rows, err := r.pool.Query(postgres.ReadQueryCtx(ctx, r.pool), pastRulesSQL, tenantID, companyID, since, until)
+	if err != nil {
+		return nil, apperr.Wrap("tax get past rules", err)
+	}
+	out, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (types.PastRules, error) {
+		var past types.PastRules
+		err := row.Scan(&past.From, &past.Until, &past.Rules)
+		return past, err
+	})
+	if err != nil {
+		return nil, apperr.Wrap("tax read past rules", err)
+	}
+	return out, nil
+}
+
 func cloneTaxZone(z *types.TaxZone) *types.TaxZone {
 	if z == nil {
 		return nil
