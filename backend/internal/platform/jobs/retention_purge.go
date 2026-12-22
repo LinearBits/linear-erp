@@ -56,9 +56,29 @@ func execBatchedDelete(ctx context.Context, db dbpkg.Pool, target, whereClause s
 	}
 }
 
-func purgeOldAuditLogs(ctx context.Context, db dbpkg.Pool, retentionDays int, log *slog.Logger) error {
-	cutoff := time.Now().UTC().AddDate(0, 0, -retentionDays)
-	deleted, err := execBatchedDelete(ctx, db, "audit_logs", "created_at < $1", cutoff)
+// drainAuditRows calls an audit maintenance function of the database (see
+// 20261222210300_erp_audit_append_only_archive.sql) batch by batch until one
+// comes back short, and returns how many rows it covered. The server's own
+// roles cannot delete audit rows, so this is the only way they leave.
+func drainAuditRows(ctx context.Context, db dbpkg.Pool, call string, days int) (int64, error) {
+	var total int64
+	for {
+		var n int64
+		if err := db.QueryRow(ctx, call, days, retentionDeleteBatchSize).Scan(&n); err != nil {
+			return total, err
+		}
+		total += n
+		if n < retentionDeleteBatchSize {
+			return total, nil
+		}
+	}
+}
+
+// purgeOldAuditLogs deletes the audit entries, archived ones included, past the
+// period their workspace chose, or past retentionDays where it chose none. The
+// database keeps every entry a year whatever either says.
+func purgeOldAuditLogs(ctx context.Context, db dbpkg.Pool, retentionDays int) error {
+	deleted, err := drainAuditRows(ctx, db, `SELECT purge_audit_logs($1, $2)`, retentionDays)
 	if err != nil {
 		logRetentionWarn(ctx, "job.retention.audit_purge_failed", err)
 		observability.RecordBackgroundJobFailure("retention_audit")
@@ -69,7 +89,7 @@ func purgeOldAuditLogs(ctx context.Context, db dbpkg.Pool, retentionDays int, lo
 			ctx, slog.LevelInfo, "job.retention.audit_purged",
 			slog.String("job_key", "retention"),
 			slog.Int64("deleted", deleted),
-			slog.String("cutoff", cutoff.Format(time.DateOnly)),
+			slog.Int("default_retention_days", retentionDays),
 		)
 	}
 	return nil
@@ -110,11 +130,13 @@ func qualifiedTable(schema, table string) string {
 func purgeOldSoftDeletes(ctx context.Context, db dbpkg.Pool, retentionDays int, log *slog.Logger) error {
 	cutoff := time.Now().UTC().AddDate(0, 0, -retentionDays)
 	rows, err := db.Query(ctx, `
-		SELECT table_schema, table_name
-		FROM information_schema.columns
-		WHERE column_name = 'deleted_at'
-		  AND table_schema = ANY (current_schemas(false))
-		ORDER BY table_schema, table_name`)
+		SELECT c.table_schema, c.table_name
+		FROM information_schema.columns c
+		JOIN information_schema.tables t USING (table_schema, table_name)
+		WHERE c.column_name = 'deleted_at'
+		  AND t.table_type = 'BASE TABLE'
+		  AND c.table_schema = ANY (current_schemas(false))
+		ORDER BY c.table_schema, c.table_name`)
 	if err != nil {
 		logRetentionWarn(ctx, "job.retention.soft_delete_list_failed", err)
 		return err
@@ -257,8 +279,14 @@ func ownedByERP(table string) (bool, error) {
 	return ok, nil
 }
 
-// softDeletePurgeable decides which tables the soft-delete purge may touch.
-var softDeletePurgeable = ownedByERP
+// softDeletePurgeable decides which tables the soft-delete purge may touch. The
+// audit log has a deleted_at column and its own retention.
+var softDeletePurgeable = func(table string) (bool, error) {
+	if table == auditLogTable || table == auditLogTable+archiveSuffix {
+		return false, nil
+	}
+	return ownedByERP(table)
+}
 
 // purgeSoftDeletedGuarded deletes the soft-deleted rows of table older than
 // cutoff one transaction per row, each after refguard has applied the

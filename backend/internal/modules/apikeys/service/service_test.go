@@ -2,11 +2,13 @@ package service
 
 import (
 	"context"
+	"encoding/json"
 	"net/http"
 	"strings"
 	"testing"
 
 	"github.com/LinearBits/linear-erp/internal/modules/apikeys/types"
+	"github.com/LinearBits/linear-erp/internal/platform/audit"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 )
@@ -14,6 +16,19 @@ import (
 type fakeAPIKeyRepo struct {
 	inserted *types.APIKey
 	rolledBy string
+	entries  []audit.Entry
+}
+
+func (r *fakeAPIKeyRepo) Lock(_ context.Context, id, companyID string) (*types.APIKey, error) {
+	return &types.APIKey{ID: id, CompanyID: companyID, TenantID: "tenant-1", Name: "Sync", KeyPrefix: "lb_oldprefix", CreatedBy: "u-old"}, nil
+}
+
+func (r *fakeAPIKeyRepo) WithAudit(ctx context.Context, change func(context.Context) (*audit.Entry, error)) error {
+	entry, err := change(ctx)
+	if err == nil && entry != nil {
+		r.entries = append(r.entries, audit.RedactEntry(*entry))
+	}
+	return err
 }
 
 func (r *fakeAPIKeyRepo) Insert(_ context.Context, key *types.APIKey) error {
@@ -190,5 +205,58 @@ func TestRoll_MakesTheCallerTheKeysCreator(t *testing.T) {
 	anonymous := tenant.WithScope(context.Background(), tenant.Scope{TenantID: "tenant-1", CompanyID: "co-1"})
 	if _, err := svc.Roll(anonymous, "key-1", "co-1"); apperr.HTTPStatus(err) != http.StatusUnauthorized {
 		t.Fatalf("roll without a user: err = %v, want unauthorized", err)
+	}
+}
+
+// Every change to a key leaves one entry that names the key and what changed,
+// and never the key itself or its hash.
+func TestKeyChangesAreAudited(t *testing.T) {
+	repo := &fakeAPIKeyRepo{}
+	svc := NewService(repo)
+	ctx := tenant.WithScope(context.Background(), tenant.Scope{TenantID: "tenant-1", UserID: "u-new"})
+
+	key := &types.APIKey{CompanyID: "co-1", Name: "Sync", Scopes: []string{types.ScopeReadSales}}
+	first, err := svc.Create(ctx, key)
+	if err != nil {
+		t.Fatal(err)
+	}
+	second, err := svc.Roll(ctx, "key-1", "co-1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := svc.Delete(ctx, "key-1", "co-1"); err != nil {
+		t.Fatal(err)
+	}
+
+	if len(repo.entries) != 3 {
+		t.Fatalf("%d entries, want 3", len(repo.entries))
+	}
+	for i, action := range []string{"create", "roll", "delete"} {
+		e := repo.entries[i]
+		if e.Action != action || e.EntityName != "Sync" || e.TenantID != "tenant-1" || e.CompanyID != "co-1" || e.UserID != "u-new" || e.Severity != audit.SeverityHigh {
+			t.Errorf("entry %d = %+v", i, e)
+		}
+		raw, err := json.Marshal(e)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, secret := range []string{first, second, types.HashKey(first), types.HashKey(second)} {
+			if strings.Contains(string(raw), secret) {
+				t.Errorf("the %s entry holds a key or its hash: %s", action, raw)
+			}
+		}
+	}
+	if got := repo.entries[0].Metadata["starts_with"]; got != first[:11] {
+		t.Errorf("a new key is recorded as starting with %v, want %s", got, first[:11])
+	}
+	changed := map[string]audit.ChangeSet{}
+	for _, c := range repo.entries[1].Changes {
+		changed[c.Field] = c
+	}
+	if c := changed["starts_with"]; c.OldValue != "lb_oldprefix" || c.NewValue != second[:11] {
+		t.Errorf("roll recorded %+v", c)
+	}
+	if c := changed["works_as_user"]; c.OldValue != "u-old" || c.NewValue != "u-new" {
+		t.Errorf("roll recorded %+v", c)
 	}
 }

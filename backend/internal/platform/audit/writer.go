@@ -27,7 +27,8 @@ type ChangeSet struct {
 type Entry struct {
 	EntityType       string         `json:"entity_type"`
 	EntityID         string         `json:"entity_id"`
-	Action           string         `json:"action"` // create, update, delete
+	EntityName       string         `json:"entity_name,omitempty"` // what people call the record
+	Action           string         `json:"action"`                // create, update, delete
 	TenantID         string         `json:"tenant_id"`
 	CompanyID        string         `json:"company_id"`
 	UserID           string         `json:"user_id"`
@@ -36,6 +37,7 @@ type Entry struct {
 	ImpersonatorRole string         `json:"impersonator_role,omitempty"`
 	RequestID        string         `json:"request_id"`
 	IPAddress        string         `json:"ip_address,omitempty"`
+	Severity         string         `json:"severity,omitempty"` // "" or SeverityHigh
 	Changes          []ChangeSet    `json:"changes,omitempty"`
 	Metadata         map[string]any `json:"metadata,omitempty"`
 	Timestamp        time.Time      `json:"timestamp"`
@@ -122,6 +124,12 @@ func (w *AsyncWriter) Write(ctx context.Context, entityType, entityID, action st
 }
 
 func (w *AsyncWriter) baseEntry(ctx context.Context, entityType, entityID, action string) Entry {
+	return NewEntry(ctx, entityType, entityID, action)
+}
+
+// NewEntry is an entry for what the caller of ctx is doing now, with nothing
+// recorded of the change yet.
+func NewEntry(ctx context.Context, entityType, entityID, action string) Entry {
 	scope := tenant.FromContext(ctx)
 	tenantID := logging.TenantIDFromContext(ctx)
 	if tenantID == "" {
@@ -187,6 +195,12 @@ func (w *AsyncWriter) persist(ctx context.Context, entry Entry) {
 		"request_id":        entry.RequestID,
 		"ip_address":        entry.IPAddress,
 		"created_at":        entry.Timestamp,
+	}
+	if entry.EntityName != "" {
+		payload["entity_name"] = entry.EntityName
+	}
+	if entry.Severity != "" {
+		payload["severity"] = entry.Severity
 	}
 	if entry.TenantID != "" {
 		payload["tenant_id"] = entry.TenantID

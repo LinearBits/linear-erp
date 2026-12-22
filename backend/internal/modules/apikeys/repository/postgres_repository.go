@@ -10,6 +10,7 @@ import (
 
 	"github.com/LinearBits/linear-erp/internal/adapters/repository/postgres"
 	"github.com/LinearBits/linear-erp/internal/modules/apikeys/types"
+	"github.com/LinearBits/linear-erp/internal/platform/audit"
 	"github.com/LinearBits/linear-erp/internal/platform/db"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/identity"
@@ -138,6 +139,31 @@ func (r *Repository) Delete(ctx context.Context, id, companyID string) error {
 		return apperr.NotFound("api key", id)
 	}
 	return nil
+}
+
+// WithAudit implements types.Repository.
+func (r *Repository) WithAudit(ctx context.Context, change func(ctx context.Context) (*audit.Entry, error)) error {
+	return postgres.WithAudit(ctx, r.Pool, change)
+}
+
+// Lock implements types.Repository.
+func (r *Repository) Lock(ctx context.Context, id, companyID string) (*types.APIKey, error) {
+	q := `SELECT id, company_id, tenant_id::text, name, key_prefix, COALESCE(scopes, '{}'), expires_at, created_by
+		FROM company_api_keys
+		WHERE id = $1 AND company_id = $2 AND deleted_at IS NULL`
+	args := []any{id, companyID}
+	q, args = postgres.AppendTenantFilter(q, args, tenant.FromContext(ctx).TenantID)
+
+	var k types.APIKey
+	err := r.Querier(ctx).QueryRow(ctx, q+` FOR UPDATE`, args...).Scan(
+		&k.ID, &k.CompanyID, &k.TenantID, &k.Name, &k.KeyPrefix, &k.Scopes, &k.ExpiresAt, &k.CreatedBy)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, apperr.NotFound("api key", id)
+	}
+	if err != nil {
+		return nil, fmt.Errorf("lock api key: %w", err)
+	}
+	return &k, nil
 }
 
 // Scopes returns the scopes of an existing key of the company.

@@ -40,7 +40,7 @@ func (r *Repository) AuditLogs(ctx context.Context, tenantID string, actions []s
 		SELECT to_jsonb(a) || jsonb_build_object(
 		  'user_email', COALESCE(NULLIF(a.user_email, ''), u.email),
 		  'user_name', COALESCE(NULLIF(a.user_name, ''), u.full_name))
-		FROM audit_logs a
+		FROM audit_log_history a
 		LEFT JOIN users u ON u.id::text = a.actor_id
 		WHERE a.deleted_at IS NULL
 		  AND ($1::uuid IS NULL OR a.tenant_id = $1)

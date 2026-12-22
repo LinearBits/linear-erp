@@ -150,6 +150,10 @@ const rlsRoleFullyGrantedSQL = `
 				AND c.relkind = 'S'
 				AND NOT (has_sequence_privilege($2::text, c.oid, 'USAGE')
 					AND has_sequence_privilege($2::text, c.oid, 'SELECT')))
+		AND NOT EXISTS (
+			SELECT 1 FROM pg_proc p
+			WHERE p.pronamespace IN (SELECT to_regnamespace(s) FROM unnest($1::text[]) s)
+				AND NOT has_function_privilege($2::text, p.oid, 'EXECUTE'))
 		AND (
 			SELECT count(DISTINCT d.defaclobjtype::text || a.privilege_type)
 			FROM pg_default_acl d, aclexplode(d.defaclacl) a
@@ -246,6 +250,7 @@ func ensureIntegrationRole(tb testing.TB, admin *pgxpool.Pool, roleName string, 
 			GRANT USAGE ON SCHEMA `+s+` TO `+role+`;
 			GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA `+s+` TO `+role+`;
 			GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA `+s+` TO `+role+`;
+			GRANT EXECUTE ON ALL FUNCTIONS IN SCHEMA `+s+` TO `+role+`;
 			ALTER DEFAULT PRIVILEGES IN SCHEMA `+s+` GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO `+role+`;
 			ALTER DEFAULT PRIVILEGES IN SCHEMA `+s+` GRANT USAGE, SELECT ON SEQUENCES TO `+role)
 			require.NoError(tb, err, "grant RLS test role privileges on "+schema)

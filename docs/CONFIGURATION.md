@@ -94,8 +94,11 @@ Whether members may create their own workspaces is a host feature flag, `erp_sel
 | `FILE_UPLOAD_MAX_MB` | `50` | Largest upload. |
 | `OUTBOX_POLL_INTERVAL_MS` | `5000` | How often queued domain events are delivered. |
 | `SCHEDULED_REPORTS_ENABLED` | `false` | Emails a report on a schedule. Needs `SCHEDULED_REPORTS_TENANT_ID` and `SCHEDULED_REPORTS_RECIPIENTS`. |
-| `ARCHIVAL_ENABLED` | `false` | Moves old rows of the tables named in `ARCHIVAL_TABLES` to archive tables. |
-| `AUDIT_RETENTION_DAYS` | `365` | How long audit entries are kept. |
+| `AUDIT_RETENTION_DAYS` | `2557` | How long audit entries are kept, 7 years by default and never less than 365 days. A workspace can choose its own period. See [Audit log](archival.md). |
+| `ARCHIVAL_ENABLED` | `false` | Moves old rows of the tables named in `ARCHIVAL_TABLES` to archive tables. The audit log screen still shows them. |
+| `ARCHIVAL_TABLES` | `audit_logs` | Tables to archive. Each needs a `<table>_archive` table. |
+| `ARCHIVAL_RETENTION_DAYS` | `365` | How old a row is before it moves. |
+| `ARCHIVAL_INTERVAL_HOURS` | `24` | How often rows are moved. |
 | `SOFT_DELETE_RETENTION_DAYS` | `90` | How long soft-deleted rows are kept before they are purged. |
 
 When embedded, the ERP sends mail through the host's mail service if the host has one configured.

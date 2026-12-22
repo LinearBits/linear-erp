@@ -69,6 +69,7 @@ func redactSensitive(data map[string]any) map[string]any {
 // RedactEntry protects raw entries at every audit persistence boundary.
 func RedactEntry(entry Entry) Entry {
 	private := privateFieldsOf(entry.EntityType)
+	entry.EntityName = redactPatternsInString(entry.EntityName)
 	entry.Metadata = redactPrivateFields(redactSensitive(entry.Metadata), private)
 	if entry.Changes != nil {
 		changes := make([]ChangeSet, len(entry.Changes))

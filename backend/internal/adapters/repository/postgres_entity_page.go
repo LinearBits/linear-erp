@@ -35,7 +35,7 @@ func (r *PostgresEntityRepository) QueryEntityPage(
 	if err := validateReadScope(entityKey, tenant.FromContext(ctx)); err != nil {
 		return plugincaps.QueryPageResult{}, err
 	}
-	table, err := r.resolveTable(entity)
+	table, err := r.resolveReadTable(entity)
 	if err != nil {
 		return plugincaps.QueryPageResult{}, err
 	}

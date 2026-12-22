@@ -5,6 +5,8 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"time"
+
+	"github.com/LinearBits/linear-erp/internal/platform/audit"
 )
 
 // APIKey represents a company API key record from the company_api_keys table.
@@ -59,6 +61,12 @@ type Repository interface {
 	ListByCompany(ctx context.Context, companyID string) ([]APIKey, error)
 	ListPage(ctx context.Context, companyID string, filter ListFilter) (ListPage, error)
 	Delete(ctx context.Context, id, companyID string) error
+	// Lock reads an existing key of the company and holds its row until the
+	// transaction of ctx ends.
+	Lock(ctx context.Context, id, companyID string) (*APIKey, error)
+	// WithAudit runs change and writes the audit entry it returns in one
+	// transaction, so no key exists, rolls or goes without a record of who did it.
+	WithAudit(ctx context.Context, change func(ctx context.Context) (*audit.Entry, error)) error
 	// Scopes returns the scopes of an existing key of the company.
 	Scopes(ctx context.Context, id, companyID string) ([]string, error)
 	// UpdateHash rotates the stored hash/prefix for an existing key; rolledBy,

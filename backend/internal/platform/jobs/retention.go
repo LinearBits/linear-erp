@@ -13,6 +13,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 
+	"github.com/LinearBits/linear-erp/internal/platform/audit"
 	dbpkg "github.com/LinearBits/linear-erp/internal/platform/db"
 	"github.com/LinearBits/linear-erp/internal/platform/logging"
 	"github.com/LinearBits/linear-erp/internal/platform/observability"
@@ -81,7 +82,8 @@ func addRetentionFailure(result retentionRunResult, name string, err error) rete
 }
 
 // StartRetentionJobs launches daily background jobs for:
-//   - Audit log retention: hard-deletes audit_logs older than AuditRetentionDays
+//   - Audit log retention: deletes audit entries past the period their workspace
+//     chose, or past AuditRetentionDays where it chose none
 //   - Deleted documents: hard-deletes documents soft-deleted more than FileRetentionDays ago
 //   - Document locks: deletes locks that expired more than a day ago
 //   - Idempotency keys: deletes the stored answers of keyed writes once they expire
@@ -99,9 +101,7 @@ func addRetentionFailure(result retentionRunResult, name string, err error) rete
 // purged, logged as a clean run forever.
 func StartRetentionJobs(ctx context.Context, db dbpkg.Pool, cfg RetentionConfig, health *JobHealthStore) {
 	ctx = tenant.BypassContext(ctx)
-	if cfg.AuditRetentionDays <= 0 {
-		cfg.AuditRetentionDays = 365
-	}
+	cfg.AuditRetentionDays = audit.EffectiveRetentionDays(cfg.AuditRetentionDays)
 	if cfg.FileRetentionDays <= 0 {
 		cfg.FileRetentionDays = 30
 	}
@@ -148,7 +148,7 @@ func StartRetentionJobs(ctx context.Context, db dbpkg.Pool, cfg RetentionConfig,
 		ran, lockErr := withJobLock(ctx, db, "retention", advisoryLockKeyRetention, func(lockCtx context.Context) {
 			subjobs := []retentionSubjob{
 				{name: "audit", run: func() error {
-					return purgeOldAuditLogs(lockCtx, db, cfg.AuditRetentionDays, log)
+					return purgeOldAuditLogs(lockCtx, db, cfg.AuditRetentionDays)
 				}},
 				{name: "document_locks", run: func() error {
 					return purgeExpiredDocumentLocks(lockCtx, db)
@@ -273,5 +273,3 @@ func loadSoftDeleteRetentionDaysOverride(ctx context.Context, db dbpkg.Pool) (in
 	}
 	return parsed, true
 }
-
-// purgeOldAuditLogs hard-deletes audit log entries older than retentionDays.

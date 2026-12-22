@@ -20,7 +20,7 @@ import (
 func TestWorkspacePoliciesDBPaths(t *testing.T) {
 	ctx := workspaceTenantContext()
 	pool := &workspacePhase2Pool{
-		row: workspacePhase2Row{values: []any{"admins"}},
+		row: workspacePhase2Row{values: []any{"admins", (*int)(nil)}},
 		tag: pgconn.NewCommandTag("UPDATE 1"),
 	}
 	svc := &DefaultService{dbPool: pool}
@@ -38,7 +38,7 @@ func TestWorkspacePoliciesDBPaths(t *testing.T) {
 	if err != nil {
 		t.Fatalf("update policies: %v", err)
 	}
-	if updated.MfaEnforcement != "admins" || !strings.Contains(pool.lastExecSQL, "mfa_enforcement = $2") {
+	if updated.MfaEnforcement != "all" || !strings.Contains(pool.lastExecSQL, "mfa_enforcement = $2") {
 		t.Fatalf("expected update query and response, sql=%q res=%+v", pool.lastExecSQL, updated)
 	}
 
@@ -172,7 +172,30 @@ type workspacePhase2Pool struct {
 	lastExecSQL string
 }
 
-func (p *workspacePhase2Pool) Begin(context.Context) (pgx.Tx, error) { return nil, nil }
+func (p *workspacePhase2Pool) Begin(context.Context) (pgx.Tx, error) {
+	return workspacePhase2Tx{pool: p}, nil
+}
+
+// workspacePhase2Tx runs on the pool, whose lastExecSQL keeps the change and not
+// its audit entry.
+type workspacePhase2Tx struct {
+	pgx.Tx
+	pool *workspacePhase2Pool
+}
+
+func (tx workspacePhase2Tx) Exec(ctx context.Context, sql string, args ...any) (pgconn.CommandTag, error) {
+	if strings.Contains(sql, "INSERT INTO audit_logs") {
+		return pgconn.NewCommandTag("INSERT 0 1"), tx.pool.err
+	}
+	return tx.pool.Exec(ctx, sql, args...)
+}
+
+func (tx workspacePhase2Tx) QueryRow(ctx context.Context, sql string, args ...any) pgx.Row {
+	return tx.pool.QueryRow(ctx, sql, args...)
+}
+
+func (workspacePhase2Tx) Commit(context.Context) error   { return nil }
+func (workspacePhase2Tx) Rollback(context.Context) error { return nil }
 
 func (p *workspacePhase2Pool) BeginTx(ctx context.Context, _ pgx.TxOptions) (pgx.Tx, error) {
 	return p.Begin(ctx)
@@ -283,6 +306,10 @@ func assignWorkspaceValues(dest []any, values []any) error {
 			}
 		case *time.Time:
 			if v, ok := values[i].(time.Time); ok {
+				*d = v
+			}
+		case **int:
+			if v, ok := values[i].(*int); ok {
 				*d = v
 			}
 		case **time.Time:

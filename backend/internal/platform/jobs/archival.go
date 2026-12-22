@@ -20,10 +20,14 @@ import (
 // archivalSafeTableName restricts table names to alphanumeric and underscore (no SQL injection).
 var archivalSafeTableName = regexp.MustCompile(`^[a-zA-Z_][a-zA-Z0-9_]*$`)
 
-const archivalBatchSize = 1000
+const (
+	archivalBatchSize = 1000
+	archiveSuffix     = "_archive"
+	auditLogTable     = "audit_logs"
+)
 
-// ArchivalConfig configures the data archival job. When ArchivalEnabled is false,
-// the job only runs a no-op and records health (see docs/archival.md for strategy).
+// ArchivalConfig configures the data archival job. When Enabled is false, a run
+// does nothing and records health (see docs/archival.md).
 type ArchivalConfig struct {
 	Enabled       bool
 	Interval      time.Duration
@@ -33,7 +37,7 @@ type ArchivalConfig struct {
 
 // StartArchivalJob runs a periodic archival job. When enabled, it copies rows older
 // than RetentionDays from configured tables to *_archive tables, then deletes them.
-// See backend/docs/archival.md.
+// See docs/archival.md.
 //
 // Repair 1: this job used to run on the raw root context with no
 // tenant.Scope. Archived tables such as audit_logs are under FORCE ROW LEVEL
@@ -148,11 +152,10 @@ func runArchivalPass(ctx context.Context, db dbpkg.Pool, cfg ArchivalConfig) err
 		)
 		return nil
 	}
-	cutoff := time.Now().UTC().AddDate(0, 0, -cfg.RetentionDays)
 	var failures []error
 	for _, base := range cfg.Tables {
 		base = strings.TrimSpace(base)
-		archived, err := archiveTable(ctx, db, base, cutoff)
+		archived, err := archiveTable(ctx, db, base, cfg.RetentionDays)
 		if err != nil {
 			logging.InfraEvent(
 				ctx, slog.LevelError, "job.archival.table_failed",
@@ -175,8 +178,8 @@ func runArchivalPass(ctx context.Context, db dbpkg.Pool, cfg ArchivalConfig) err
 	return errors.Join(failures...)
 }
 
-func archiveTable(ctx context.Context, db dbpkg.Pool, base string, cutoff time.Time) (int, error) {
-	archive := base + "_archive"
+func archiveTable(ctx context.Context, db dbpkg.Pool, base string, retentionDays int) (int, error) {
+	archive := base + archiveSuffix
 	if !archivalSafeTableName.MatchString(base) {
 		return 0, errors.New("not a table name")
 	}
@@ -187,7 +190,11 @@ func archiveTable(ctx context.Context, db dbpkg.Pool, base string, cutoff time.T
 	if !exists {
 		return 0, fmt.Errorf("%s does not exist", archive)
 	}
-	return archiveOldRows(ctx, db, base, archive, cutoff)
+	if base == auditLogTable {
+		moved, err := drainAuditRows(ctx, db, `SELECT archive_audit_logs($1, $2)`, retentionDays)
+		return int(moved), err
+	}
+	return archiveOldRows(ctx, db, base, archive, time.Now().UTC().AddDate(0, 0, -retentionDays))
 }
 
 func archiveBatchFailure(ctx context.Context, event, step, base string, err error) (int, error) {
