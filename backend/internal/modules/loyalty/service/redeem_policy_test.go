@@ -30,12 +30,16 @@ func TestValidateLoyaltyRedemptionPolicy(t *testing.T) {
 		runner.Register(exec)
 		t.Cleanup(func() { runner.Register(nil) })
 
-		err := validateLoyaltyRedemptionPolicy(ctx, 100, 1000, "Gold")
+		err := validateLoyaltyRedemptionPolicy(ctx, "cust-1", 100, 1000, "Gold")
 		if err == nil || !apperr.IsClientStatus(err) || !strings.Contains(err.Error(), "minimum 500 points") {
 			t.Fatalf("got err=%v, want validation error with policy reason", err)
 		}
 		if exec.input["customer_tier"] != "gold" {
 			t.Fatalf("customer_tier = %v, want gold", exec.input["customer_tier"])
+		}
+		// The rule's input schema requires it: without it every redemption is refused.
+		if exec.input["customer_id"] != "cust-1" {
+			t.Fatalf("customer_id = %v, want cust-1", exec.input["customer_id"])
 		}
 	})
 
@@ -43,7 +47,7 @@ func TestValidateLoyaltyRedemptionPolicy(t *testing.T) {
 		runner.Register(&stubLoyaltyRunner{result: &runner.Result{Error: "zen error"}})
 		t.Cleanup(func() { runner.Register(nil) })
 
-		if err := validateLoyaltyRedemptionPolicy(ctx, 100, 1000, "Gold"); err == nil || !apperr.IsClientStatus(err) {
+		if err := validateLoyaltyRedemptionPolicy(ctx, "cust-1", 100, 1000, "Gold"); err == nil || !apperr.IsClientStatus(err) {
 			t.Fatalf("got err=%v, want fail-closed validation error", err)
 		}
 	})
@@ -52,7 +56,7 @@ func TestValidateLoyaltyRedemptionPolicy(t *testing.T) {
 		runner.Register(&stubLoyaltyRunner{result: &runner.Result{Output: map[string]any{"valid": true}}})
 		t.Cleanup(func() { runner.Register(nil) })
 
-		if err := validateLoyaltyRedemptionPolicy(ctx, 100, 1000, "Gold"); err != nil {
+		if err := validateLoyaltyRedemptionPolicy(ctx, "cust-1", 100, 1000, "Gold"); err != nil {
 			t.Fatalf("unexpected error: %v", err)
 		}
 	})

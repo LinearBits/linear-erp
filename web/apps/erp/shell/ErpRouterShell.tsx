@@ -73,13 +73,17 @@ function ShellLoading() {
 /** Guest flows call the ERP runtime directly, so they wait for it to be mounted. */
 function GuestFlow({
   feature,
+  opensOffline = false,
   children,
 }: {
   readonly feature: string;
+  /** Opens while the server is out of reach: only its own answer says the runtime is off. */
+  readonly opensOffline?: boolean;
   readonly children: ReactNode;
 }) {
   const runtimeMounted = useErpRuntimeMounted();
-  if (runtimeMounted) return <>{children}</>;
+  const { configTrusted } = useSiteConfig();
+  if (runtimeMounted || (opensOffline && !configTrusted)) return <>{children}</>;
   return (
     <div className="erp-root flex min-h-screen flex-col bg-studio text-ink">
       <ErpRuntimeUnavailable
@@ -191,7 +195,7 @@ export function ErpRouterShell() {
             key={path}
             path={path}
             element={
-              <GuestFlow feature="POS terminal">
+              <GuestFlow feature="POS terminal" opensOffline>
                 <PosTerminalPage />
               </GuestFlow>
             }
@@ -201,7 +205,7 @@ export function ErpRouterShell() {
         <Route
           path={ERP_PATHS.posCustomerScreen}
           element={
-            <GuestFlow feature="Customer screen">
+            <GuestFlow feature="Customer screen" opensOffline>
               <PosCustomerScreenPage />
             </GuestFlow>
           }
