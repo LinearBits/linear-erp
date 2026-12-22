@@ -47,7 +47,9 @@ var tenderLabels = map[tender.Class]string{
 
 // checkAcceptedTenders refuses a sale paid with a tender the company turned
 // off in Settings → POS: a payment method, or gift cards (the till's gift-card
-// feature, pos_gift_cards).
+// feature, pos_gift_cards). A sale a till took cash or a card for while it was
+// offline is booked and audited: the money is in the drawer or on its way. The
+// other tenders cannot be taken offline.
 func (s *DefaultService) checkAcceptedTenders(ctx context.Context, p saleParams) error {
 	if len(p.Tenders) == 0 {
 		return nil
@@ -64,6 +66,13 @@ func (s *DefaultService) checkAcceptedTenders(ctx context.Context, p saleParams)
 		}
 		// A wallet counts as a card; a shop that takes no cards may still offer wallets.
 		if tender.IsMobile(t.Method) && rules.OfferMobilePayment {
+			accepted = true
+		}
+		if !accepted && p.QueuedAt != nil && (class == tender.Cash || class == tender.Card) {
+			s.WriteAudit(ctx, "offline_sale_tender_kept", p.SaleID, map[string]any{
+				"tenant_id": p.TenantID, "company_id": p.CompanyID, "register_id": p.RegisterID, "session_id": p.SessionID,
+				"method": t.Method, "amount": t.Amount, "queued_at": p.QueuedAt,
+			})
 			accepted = true
 		}
 		if !accepted {
