@@ -36,8 +36,8 @@ export function RoleNeverTab({
   return (
     <div className="flex flex-col gap-3">
       <p className={cn(chromeText.xs, 'text-ink3')}>
-        This wins over the role’s permissions. Somebody who also holds another role can still do it
-        through that one.
+        This wins over the role’s permissions, and over every other role a person holds beside it. A
+        workspace administrator is not held to it.
       </p>
       <form onSubmit={add} className="grid gap-2 sm:grid-cols-[1fr_1fr_auto] sm:items-end">
         <Field label="Never">

@@ -69,9 +69,9 @@ func (s permissionSubject) grants() []tenant.RoleGrant {
 
 // ResolvePermission is the single authorization brain for system roles, custom
 // roles, and API key scopes. A person with several roles may do what any one
-// of them allows: each is judged alone, with its own overrides and
-// restrictions, so a denial in one role neither spreads to nor is lifted by
-// another. Callers enforce company scope separately when needed.
+// of them allows and none of them forbids: each is judged alone with its own
+// overrides, and what one never allows (its restrictions) no other role gives
+// back. Callers enforce company scope separately when needed.
 func ResolvePermission(
 	ctx context.Context,
 	subject permissionSubject,
@@ -96,8 +96,13 @@ func ResolvePermission(
 		res.Grants = append(res.Grants, g)
 		limits = append(limits, one.Limits)
 	}
+	canonResource, canonAction := resolveResource(resource), NormalizeAction(string(action))
 	if len(res.Grants) == 0 {
-		return res, apperr.Forbidden("insufficient permissions for " + string(NormalizeAction(string(action))) + " on " + resolveResource(resource))
+		return res, apperr.Forbidden("insufficient permissions for " + string(canonAction) + " on " + canonResource)
+	}
+	if forbiddenByARole(ctx, grants, canonResource, canonAction) {
+		res.Grants = nil
+		return res, apperr.Forbidden("ABAC restriction denied " + string(canonAction) + " on " + canonResource)
 	}
 	res.Allowed = true
 	res.Limits = mergeRoleLimits(limits)
@@ -107,6 +112,24 @@ func ResolvePermission(
 		}
 	}
 	return res, nil
+}
+
+// forbiddenByARole reports whether one of a person's roles never allows the
+// action. A workspace administrator is held to no such rule, as with the
+// record and field rules (scope_branches.go, scope_fields.go): else another
+// role could lock the owner out of taking it away.
+func forbiddenByARole(ctx context.Context, grants []tenant.RoleGrant, resource string, action Action) bool {
+	abac := getABACEvaluator()
+	if abac == nil || heldByAdministrator(grants) {
+		return false
+	}
+	return slices.ContainsFunc(grants, func(g tenant.RoleGrant) bool {
+		return !abac.EvaluateRestrictions(ctx, g.RoleID, strings.TrimSpace(g.Role), resource, action)
+	})
+}
+
+func heldByAdministrator(grants []tenant.RoleGrant) bool {
+	return slices.ContainsFunc(grants, func(g tenant.RoleGrant) bool { return tenant.IsTenantAdminRole(g.Role) })
 }
 
 // resolveRolePermission judges one role on its own.

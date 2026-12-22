@@ -220,35 +220,46 @@ func TestAnAPIKeyKeepsToItsScopes(t *testing.T) {
 	}
 }
 
-func TestARestrictionStaysWithItsRole(t *testing.T) {
+func TestWhatOneRoleNeverAllowsNoOtherRoleAllows(t *testing.T) {
 	useRoles(t, fakeRoleDB{
 		"no-customers": {restrictions: map[string]any{"deny": map[string]any{"customer": []string{"edit"}}}},
 		"clerk":        {grants: map[string]map[string]bool{"customer": {"edit": false}}},
 	})
 	restricted := customGrant("no-customers", "supervisor")
-	if can(withRoles(restricted), "customer", ActionEdit) {
-		t.Fatal("the restriction does not hold on its own")
+	for name, ctx := range map[string]context.Context{
+		"on its own":                                 withRoles(restricted),
+		"beside one that does not allow it":          withRoles(restricted, grantOf("cashier")),
+		"beside one that switches it off":            withRoles(restricted, customGrant("clerk", "sales_rep")),
+		"beside one that allows it":                  withRoles(restricted, grantOf("sales_rep")),
+		"beside a stronger one that allows it":       withRoles(grantOf("manager"), restricted),
+		"held second, the other one named the first": withRoles(grantOf("sales_rep"), restricted),
+	} {
+		if can(ctx, "customer", ActionEdit) {
+			t.Errorf("the restriction does not hold %s", name)
+		}
 	}
-	// The cashier role does not allow it either, so it stays refused.
-	if can(withRoles(restricted, grantOf("cashier")), "customer", ActionEdit) {
-		t.Error("a second role that does not allow the action lifted the restriction")
+	both := withRoles(restricted, grantOf("sales_rep"))
+	if !can(both, "customer", ActionView) || !can(both, "customer", ActionCreate) {
+		t.Error("the restriction took away an action it does not name")
 	}
-	if can(withRoles(restricted, customGrant("clerk", "sales_rep")), "customer", ActionEdit) {
-		t.Error("a second role that switches the action off lifted the restriction")
+	if limits, err := CheckPermissionWithLimits(both, "customer", ActionEdit); err == nil {
+		t.Errorf("the limits of a forbidden action are %+v", limits)
 	}
-	if !can(withRoles(restricted, grantOf("sales_rep")), "customer", ActionEdit) {
-		t.Error("a second role that allows the action does not add up")
+	if AuthorityRole(both, "customer", ActionEdit) != "" {
+		t.Error("a forbidden action still lends its role's rank")
+	}
+	if !can(withRoles(grantOf("tenant_admin"), restricted), "customer", ActionEdit) {
+		t.Error("a workspace administrator is held to the rule of a role they also hold")
 	}
 }
 
-func TestARestrictionThatCannotBeReadDeniesItsOwnRoleOnly(t *testing.T) {
+func TestARestrictionThatCannotBeReadDeniesEverything(t *testing.T) {
 	useRoles(t, fakeRoleDB{"broken": {restrictions: map[string]any{"only": "mornings"}}})
 	broken := customGrant("broken", "manager")
-	if can(withRoles(broken, grantOf("cashier")), "expense", ActionApprove) {
-		t.Error("a malformed restriction let its role through")
-	}
-	if !can(withRoles(broken, grantOf("cashier")), "sale", ActionCreate) {
-		t.Error("a malformed restriction took away what the other role allows")
+	for _, ctx := range []context.Context{withRoles(broken), withRoles(broken, grantOf("cashier"))} {
+		if can(ctx, "expense", ActionApprove) || can(ctx, "sale", ActionCreate) {
+			t.Error("nobody can say what the restriction forbids, and it was allowed")
+		}
 	}
 }
 
@@ -511,6 +522,9 @@ func TestEffectivePermissionsAddUpWithoutLeaking(t *testing.T) {
 		"cashier and accountant": withRoles(grantOf("accountant"), grantOf("cashier")),
 		"admin and narrow":       withRoles(customGrant("narrow", "company_admin"), customGrant("narrow", "cashier")),
 		"restricted and cashier": withRoles(customGrant("closed", "supervisor"), grantOf("cashier")),
+		"restricted and rep":     withRoles(customGrant("closed", "supervisor"), grantOf("sales_rep")),
+		"rep and restricted all": withRoles(grantOf("company_admin"), customGrant("closed", "supervisor")),
+		"admin and restricted":   withRoles(grantOf("tenant_admin"), customGrant("closed", "supervisor")),
 		"company admin and rep":  withRoles(grantOf("company_admin"), grantOf("sales_rep")),
 	} {
 		perms := EffectivePermissions(ctx, tenant.FromContext(ctx))

@@ -9,7 +9,7 @@ import (
 )
 
 // EffectivePermissions are the grants of every role the scope's caller holds
-// in its company, added up: an action is granted when one role grants it.
+// in its company, added up.
 func EffectivePermissions(ctx context.Context, scope tenant.Scope) map[string]map[string]bool {
 	grants := scope.Grants()
 	if len(grants) < 2 {
@@ -19,14 +19,27 @@ func EffectivePermissions(ctx context.Context, scope tenant.Scope) map[string]ma
 	for i, g := range grants {
 		maps[i] = ListEffectivePermissions(ctx, g.Role, g.RoleID, g.BaseRoleType)
 	}
-	return AddPermissions(maps)
+	return AddPermissions(ctx, grants, maps)
 }
 
-// AddPermissions merges permission maps. A row for a resource replaces the
+// AddPermissions is what one person's roles grant together, given what each
+// grants on its own: an action one of them grants and none of them never
+// allows (forbiddenByARole).
+func AddPermissions(ctx context.Context, grants []tenant.RoleGrant, maps []map[string]map[string]bool) map[string]map[string]bool {
+	out := addUp(maps)
+	if len(grants) > 1 && !heldByAdministrator(grants) {
+		for _, g := range grants {
+			denyRestricted(ctx, out, g.RoleID, g.Role)
+		}
+	}
+	return out
+}
+
+// addUp merges permission maps. A row for a resource replaces the
 // wildcard row for it, so each role's own answer is worked out before the
 // roles are added up: one role's narrow row for a resource must not hide the
 // wildcard grant of another.
-func AddPermissions(maps []map[string]map[string]bool) map[string]map[string]bool {
+func addUp(maps []map[string]map[string]bool) map[string]map[string]bool {
 	resources := map[string]bool{}
 	actions := map[string]bool{"*": true}
 	for _, m := range maps {

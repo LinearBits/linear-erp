@@ -260,7 +260,7 @@ Resolved claims are cached for 10 seconds. Joining or creating a workspace clear
 
 One person can hold up to ten roles in a company: a cashier who also keeps the books, for example. Each role is one row of `user_roles`, may be limited to some locations (`warehouse_ids`), and may end on a day. [`authcore`](../backend/internal/platform/authcore) resolves them together:
 
-- **Allowed** when any one role allows the action.
+- **Allowed** when any one role allows the action and none of them never allows it.
 - **Limits** (discount, refund, approval) take the most generous role among those that allow the action.
 - **Records** are decided per role: a role that sees every location does not widen what another role sees of a different kind of record.
 - **Fields** hidden by one role show only when another role that allows the same action shows them.
@@ -276,7 +276,7 @@ A role the workspace made starts from a built-in one and says where it differs. 
 | --- | --- | --- |
 | Records | `data_scope` | The whole company; only the branches chosen for each person (`locations`); or only the person's own records (`own`), with the further record types to hold to them |
 | Fields | `field_permissions` | Fields the role does not see (`{"product": {"cost_price": false}}`), or sees and cannot change (under `"product:edit"`) |
-| Never allow | `restrictions` | Actions the role refuses whatever its permissions say, in one area or in all (`*`) |
+| Never allow | `restrictions` | Actions refused to whoever holds the role, whatever its permissions or their other roles say, in one area or in all (`*`). A workspace administrator is not held to it |
 
 The server applies them to lists, counts, exports, dashboards and function calls, and refuses a report it cannot narrow to them. The web app only leaves out what would come back empty, from `hiddenFields` and `readOnlyFields` in the bootstrap. Three things to know:
 
