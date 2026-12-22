@@ -3,6 +3,7 @@ package execution
 import (
 	"context"
 	"errors"
+	"fmt"
 	"strings"
 	"sync"
 	"testing"
@@ -354,10 +355,14 @@ func TestMissedTickIsTheLatestTickNobodyRan(t *testing.T) {
 // it again.
 func TestSchedulerStartRunsAMissedTickOnce(t *testing.T) {
 	host := &fakeSchedulerHost{claimed: map[string]bool{}}
-	now := time.Now()
+	now := time.Now().UTC()
+	// Daily, two minutes ago: an every-minute job also runs its own next tick
+	// when the test crosses a minute.
+	missed := now.Add(-2 * time.Minute)
 	host.jobs = []ScheduledJob{{
-		WorkflowID: "wf1", TenantID: "t", CompanyID: "c", ScheduleExpression: "* * * * *", Timezone: "UTC",
-		LastFiredAt: now.Add(-10 * time.Minute), ChangedAt: now.Add(-time.Hour),
+		WorkflowID: "wf1", TenantID: "t", CompanyID: "c", Timezone: "UTC",
+		ScheduleExpression: fmt.Sprintf("%d %d * * *", missed.Minute(), missed.Hour()),
+		LastFiredAt:        now.Add(-10 * time.Minute), ChangedAt: now.Add(-time.Hour),
 	}}
 	first, second := NewScheduler(host), NewScheduler(host)
 	defer first.Stop()
