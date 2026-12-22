@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { Ban, ClipboardList, Coins, PackageX, Receipt, RotateCcw, Wallet } from 'lucide-react';
+import { Ban, ClipboardList, Coins, PackageX, Receipt, RotateCcw, ShoppingCart, Wallet } from 'lucide-react';
 import { chromeText, cn, EmptyState, Skeleton } from '@linearbits/sdk/ui';
 import { erpModulePath } from '@erp/erpPaths';
 import { addDays, dayRangeLabel, localDayStart, localIsoDay } from '@erp/kit/days';
@@ -21,6 +21,7 @@ import {
   LoadFailed as RefreshFailed,
 } from '@erp/components/CommerceBlocks';
 import { LoadFailed } from '@erp/components/HubParts';
+import { StudioQuickActions, type StudioQuickAction } from '@erp/components/StudioStatBar';
 import {
   methodLabel,
   summarizeRefunds,
@@ -157,6 +158,23 @@ export default function ReturnsHubPage() {
             }
           />
         )}
+        <StudioQuickActions
+          label="Returns quick actions"
+          actions={[
+            ...(can('sale:create')
+              ? [{ id: 'till', label: 'Return at till', icon: ShoppingCart, to: erpModulePath('pos', 'sell'), primary: true }]
+              : []),
+            ...(refundsOn
+              ? [{ id: 'refunds', label: 'Return orders', icon: Receipt, to: erpModulePath('returns', 'refunds') }]
+              : []),
+            ...(rmaOn
+              ? [{ id: 'rma', label: 'RMA requests', icon: ClipboardList, to: RMA_REQUESTS }]
+              : []),
+            ...(rmaOn && can('rma_requests:create')
+              ? [{ id: 'new-rma', label: 'New RMA', icon: PackageX, to: `${RMA_REQUESTS}?new=1` }]
+              : []),
+          ] satisfies StudioQuickAction[]}
+        />
 
         {figuresLoading ? (
           <KpiStripSkeleton count={5} />

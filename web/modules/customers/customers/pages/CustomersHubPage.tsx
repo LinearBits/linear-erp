@@ -9,15 +9,15 @@ import { formatCount, formatDecimal, formatMoney, formatPercent } from '@erp/kit
 import { listEntities } from '@erp-platform/api/client';
 import { invalidateErpResources, useErpResource } from '@erp-platform/api/useErpResource';
 import { useErpCan, useErpCurrency } from '@erp/hooks/useErpSession';
-import { BreakdownList, StatTile } from '@erp/components/charts/StatParts';
+import { BreakdownList } from '@erp/components/charts/StatParts';
 import { ButtonLink } from '@erp/components/ButtonLink';
 import { ErpPage } from '@erp/components/ErpPage';
 import { NewButton } from '@erp/components/NewButton';
 import { ErpColumns, ErpGrid, ErpSection, ErpStack, ErpToolbar } from '@erp/components/PageKit';
 import { RefreshButton } from '@erp/components/RefreshButton';
 import { LoadFailed as SectionLoadFailed } from '@erp/components/HubParts';
+import { StudioQuickActions, StudioStatBar, type StudioQuickAction } from '@erp/components/StudioStatBar';
 import {
-  KpiStrip,
   KpiStripSkeleton,
   LoadFailed,
   Monogram,
@@ -141,6 +141,22 @@ export default function CustomersHubPage() {
           end={mayCreate ? <NewButton noun="customer" to={createPath} /> : undefined}
         />
 
+        <StudioQuickActions
+          label="Customer shortcuts"
+          actions={[
+            { id: 'dir', label: 'Directory', icon: Users, to: directory },
+            { id: 'insights', label: 'Insights', icon: PieChart, to: erpModulePath('customers', 'insights') },
+            ...(segmentsOn
+              ? [{ id: 'segments', label: 'Segments', icon: Sparkles, to: segmentsPath }]
+              : []),
+            ...(groupsOn
+              ? [{ id: 'groups', label: 'Groups', icon: Tags, to: groupsPath }]
+              : []),
+            ...(can('customers:create')
+              ? [{ id: 'portal', label: 'Customer portal', icon: UserPlus, to: erpModulePath('customers', 'portal') }]
+              : []),
+          ] satisfies StudioQuickAction[]}
+        />
         {counts.error && !c && (
           <SectionLoadFailed
             title="Could not load customer counts."
@@ -154,28 +170,36 @@ export default function CustomersHubPage() {
         {!c ? (
           !counts.error && <KpiStripSkeleton />
         ) : (
-          <KpiStrip label="Customer figures" busy={counts.loading}>
-            <StatTile label="Customers" value={formatCount(c.all)} icon={Users} to={directory} />
-            <StatTile
-              label="New this month"
-              value={formatCount(c.fresh)}
-              hint={`Since ${dayMediumLabel(since)}`}
-              icon={UserPlus}
-              tone={c.fresh > 0 ? 'good' : 'neutral'}
-            />
-            <StatTile
-              label="VIP"
-              value={formatCount(c.vip)}
-              icon={Sparkles}
-              to={`${directory}?status=vip`}
-            />
-            <StatTile
-              label="Blocked"
-              value={formatCount(c.blocked)}
-              tone={c.blocked > 0 ? 'bad' : 'neutral'}
-              to={`${directory}?status=blocked`}
-            />
-          </KpiStrip>
+          <StudioStatBar
+            label="Customer figures"
+            items={[
+              { id: 'all', label: 'Customers', value: formatCount(c.all), icon: Users, to: directory },
+              {
+                id: 'new',
+                label: 'New this month',
+                value: formatCount(c.fresh),
+                hint: dayMediumLabel(since),
+                icon: UserPlus,
+                tone: c.fresh > 0 ? 'good' : 'neutral',
+              },
+              {
+                id: 'vip',
+                label: 'VIP',
+                value: formatCount(c.vip),
+                icon: Sparkles,
+                tone: c.vip > 0 ? 'accent' : 'neutral',
+                to: `${directory}?status=vip`,
+              },
+              {
+                id: 'blocked',
+                label: 'Blocked',
+                value: formatCount(c.blocked),
+                icon: Users,
+                tone: c.blocked > 0 ? 'bad' : 'neutral',
+                to: `${directory}?status=blocked`,
+              },
+            ]}
+          />
         )}
 
         <ErpColumns>

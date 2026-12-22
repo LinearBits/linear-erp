@@ -39,6 +39,7 @@ import { OverviewLinks } from '@erp/components/OverviewLinks';
 import { ErpColumns, ErpSection, ErpStack, ErpToolbar } from '@erp/components/PageKit';
 import { RefreshButton } from '@erp/components/RefreshButton';
 import { Segments } from '@erp/components/Segments';
+import { StudioQuickActions, type StudioQuickAction } from '@erp/components/StudioStatBar';
 import { RefusedStockPanel } from '../components/RefusedStockPanel';
 import { refreshStock } from '../fields';
 import {
@@ -223,6 +224,18 @@ export default function InventoryDashboardPage() {
             error={statsError}
             onRetry={stats.reload}
             retryLabel="Retry"
+          />
+        )}
+        {links.length > 0 && (
+          <StudioQuickActions
+            label="Inventory quick actions"
+            actions={links.slice(0, 7).map((l) => ({
+              id: l.path,
+              label: l.label,
+              icon: l.icon,
+              to: erpModulePath('inventory', l.path),
+              primary: l.path === 'count',
+            })) satisfies StudioQuickAction[]}
           />
         )}
         {!s ? (

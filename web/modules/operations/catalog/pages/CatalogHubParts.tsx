@@ -4,11 +4,11 @@ import type { ErpRecord } from '@erp/kit/entity';
 import { formatCount } from '@erp/kit/format';
 import { num, str } from '@erp/kit/supplyStock';
 import type { ErpResource } from '@erp-platform/api/useErpResource';
-import { StatTile } from '@erp/components/charts/StatParts';
 import { KpiStripSkeleton } from '@erp/components/CommerceBlocks';
-import { KpiRow, SearchField } from '@erp/components/HubParts';
+import { SearchField } from '@erp/components/HubParts';
 import { ErpSwitch, ErpToolbar, ViewToggle } from '@erp/components/PageKit';
 import { Segments } from '@erp/components/Segments';
+import { StudioStatBar } from '@erp/components/StudioStatBar';
 import {
   CATALOG_SORTS,
   CATALOG_STATUSES,
@@ -28,7 +28,7 @@ const VIEW_OPTIONS = [
 /** A count tile's figure, or a dash while it is unknown (not loaded, or failed). */
 const figure = (value: number | undefined) => (value === undefined ? '—' : formatCount(value));
 
-/** The catalog's headline counts: products, active, categories, and low stock (or on sale). */
+/** The catalog's headline counts as a compact Supabase-Studio hairline strip. */
 export function CatalogSummary({
   total,
   active,
@@ -42,40 +42,45 @@ export function CatalogSummary({
   readonly low: ErpResource<{ readonly count?: number }>;
   readonly showStock: boolean;
 }) {
-  return total.data === undefined && !total.error ? (
-    <KpiStripSkeleton count={4} />
-  ) : (
-    <KpiRow label="Catalog summary" busy={total.loading || active.loading || categories.loading}>
-      <StatTile label="Products" icon={Package} value={figure(total.data)} hint="In the catalog" />
-      <StatTile
-        label="Active"
-        icon={CircleCheck}
-        value={figure(active.data)}
-        hint={
-          total.data !== undefined && active.data !== undefined
-            ? `${formatCount(Math.max(0, total.data - active.data))} inactive`
-            : undefined
-        }
-        tone="good"
-      />
-      <StatTile
-        label="Categories"
-        icon={Tags}
-        value={figure(categories.data)}
-        hint="Shelves and menus"
-      />
-      {showStock ? (
-        <StatTile
-          label="Low or out"
-          icon={TriangleAlert}
-          value={low.data ? formatCount(num(low.data.count)) : '—'}
-          hint="Products at or below reorder level"
-          tone={num(low.data?.count) > 0 ? 'warn' : 'neutral'}
-        />
-      ) : (
-        <StatTile label="On sale" icon={Tag} value={figure(active.data)} hint="Active products" />
-      )}
-    </KpiRow>
+  if (total.data === undefined && !total.error) {
+    return <KpiStripSkeleton count={4} />;
+  }
+  const inactiveCount =
+    total.data !== undefined && active.data !== undefined
+      ? Math.max(0, total.data - active.data)
+      : undefined;
+  const lowCount = num(low.data?.count);
+  return (
+    <StudioStatBar
+      label="Catalog summary"
+      items={[
+        { id: 'products', label: 'Products', value: figure(total.data), icon: Package },
+        {
+          id: 'active',
+          label: 'Active',
+          value: figure(active.data),
+          hint: inactiveCount !== undefined ? `${formatCount(inactiveCount)} off` : undefined,
+          tone: 'good',
+          icon: CircleCheck,
+        },
+        {
+          id: 'categories',
+          label: 'Categories',
+          value: figure(categories.data),
+          icon: Tags,
+        },
+        showStock
+          ? {
+              id: 'low',
+              label: 'Low or out',
+              value: low.data ? formatCount(lowCount) : '—',
+              hint: lowCount > 0 ? 'Reorder' : 'Healthy',
+              tone: lowCount > 0 ? 'warn' : 'good',
+              icon: TriangleAlert,
+            }
+          : { id: 'on-sale', label: 'On sale', value: figure(active.data), icon: Tag },
+      ]}
+    />
   );
 }
 
