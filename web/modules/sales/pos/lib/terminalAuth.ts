@@ -112,21 +112,53 @@ export interface CashierSignIn {
   readonly permissions: Readonly<Record<string, Readonly<Record<string, boolean>>>> | null;
 }
 
-/** Signs a cashier in at this paired terminal: PIN with user id, scanned badge, or quick PIN-only. */
-export async function cashierPinLogin(input: {
+/** Who is at the till: a PIN with a user id or a scanned badge, or the PIN alone. */
+export interface TillCredentials {
   readonly pin: string;
   readonly userId?: string | undefined;
   readonly badgeId?: string | undefined;
-}): Promise<CashierSignIn> {
+}
+
+function credentials(input: TillCredentials): Record<string, string> {
   const pin = input.pin.trim();
   const userId = input.userId?.trim() ?? '';
   const badgeId = input.badgeId?.trim() ?? '';
   if (!pin) throw new ErpApiError('Enter the PIN.', 400);
-  const raw = await post<Record<string, unknown> | null>('/pos/sessions/cashier-login', {
+  return {
     pin,
     ...(userId ? { user_id: userId } : {}),
     ...(badgeId ? { badge_id: badgeId } : {}),
+  };
+}
+
+export type ClockAction = 'in' | 'out';
+
+export interface StaffClock {
+  readonly userId: string;
+  readonly clockIn: string;
+  readonly clockOut: string | null;
+}
+
+/** Clocks the person in or out at this terminal, which stays locked. */
+export async function clockAtTill(
+  action: ClockAction,
+  input: TillCredentials,
+): Promise<StaffClock> {
+  const raw = await post<Record<string, unknown> | null>('/pos/sessions/clock', {
+    action,
+    ...credentials(input),
   });
+  const clockIn = text(raw?.['clock_in']);
+  if (!clockIn) throw new ErpApiError('The server did not confirm the clock.', 502);
+  return { userId: text(raw?.['user_id']), clockIn, clockOut: text(raw?.['clock_out']) || null };
+}
+
+/** Signs a cashier in at this paired terminal. */
+export async function cashierPinLogin(input: TillCredentials): Promise<CashierSignIn> {
+  const raw = await post<Record<string, unknown> | null>(
+    '/pos/sessions/cashier-login',
+    credentials(input),
+  );
   const token = text(raw?.['session_token']);
   if (!token) throw new ErpApiError('The server did not sign the cashier in.', 502);
   const perms = raw?.['effective_permissions'];
@@ -176,6 +208,8 @@ export interface TerminalCashier {
 export interface TerminalRoster {
   readonly cashiers: readonly TerminalCashier[];
   readonly quickPinEnabled: boolean;
+  /** Staff can clock in and out here: the HR app is on. */
+  readonly clockEnabled: boolean;
 }
 
 /** Lists PIN-enrolled cashiers and terminal unlock capabilities for this paired device. */
@@ -199,6 +233,7 @@ export async function fetchTerminalRoster(): Promise<TerminalRoster> {
   return {
     cashiers,
     quickPinEnabled: Boolean(raw?.['quick_pin_enabled']),
+    clockEnabled: raw?.['clock_enabled'] === true,
   };
 }
 

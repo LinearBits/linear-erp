@@ -19,11 +19,14 @@ var posSessionManifest = pluginkit.New("pos_session").
 	).
 	// The employee records cashiers sign in with (PIN, badge, till role).
 	Uses(pluginkit.Capability(plugincaps.CapHRTillStaff)).
+	// Clocking in and out at the locked till.
+	Uses(pluginkit.Capability(plugincaps.CapHRTillClock)).
 	Perm("pos", "view").
 	Perm("posdevice", "view", "create", "delete").
 	Routes("/pos/device", "/pos/devices", "/pos/tenant-security", "/auth/device-link").
 	PublicRoutes(
 		"/pos/sessions/cashier-login", "/pos/sessions/cashier-logout", "/pos/sessions/cashier-refresh",
+		"/pos/sessions/clock",
 		"/pos/device/verify", "/pos/device/cashier-bundle", "/pos/device/me",
 		"/auth/device-link/claim",
 	).

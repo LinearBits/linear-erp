@@ -74,6 +74,8 @@ func TestValidateRow(t *testing.T) {
 		{"pos", KeyPriceOverridePinAbove, "-5", false},
 		{"pos", KeyAcceptCard, "false", true},
 		{"pos", KeyAcceptCard, "\"no\"", false},
+		{"pos", KeyOfferCheck, "true", true},
+		{"pos", KeyOfferMobilePayment, "\"no\"", false},
 		{"pos", "accept_gift_card", "true", false},
 		{"pos", "enable_tips", "true", false},
 		{"sales", "enable_tips", "true", true},
@@ -91,6 +93,9 @@ func TestReadSalesRules(t *testing.T) {
 	}, "t1", "c1")
 	if got.ReturnWindowDays != 30 || got.ReturnFeeFreeDays != 14 || got.VoidPinAboveSupervisor != 3000 || got.AcceptCard || !got.AcceptCash {
 		t.Fatalf("settings = %+v", got)
+	}
+	if got.OfferMobilePayment || got.OfferBankTransfer || got.OfferCheck {
+		t.Fatal("a wallet, bank transfer or cheque is offered before the shop turns it on")
 	}
 	if got.TenderAccepted("card") || !got.TenderAccepted("account") || !got.TenderAccepted("loyalty") {
 		t.Fatal("tender switches misread")

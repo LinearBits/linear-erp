@@ -1,5 +1,6 @@
 import { currencyDecimals } from '../checkout';
 import { DOTS_PER_COLUMN, encodeZatcaTlvBase64, EscPosBuilder } from './escpos';
+import type { OrderType } from '../tableService';
 import type { RasterRenderer } from './raster';
 
 export type ReceiptLanguage = 'en' | 'ar' | 'bilingual';
@@ -13,6 +14,8 @@ export interface EscPosReceiptItem {
   readonly total: number;
   readonly discount?: number | undefined;
   readonly note?: string | undefined;
+  /** The company's service charge, named in the receipt's language. */
+  readonly serviceCharge?: boolean | undefined;
 }
 
 export interface EscPosReceiptData {
@@ -30,6 +33,7 @@ export interface EscPosReceiptData {
     readonly cashier?: string | undefined;
     readonly register?: string | undefined;
     readonly customer?: string | undefined;
+    readonly orderType?: OrderType | undefined;
   };
   readonly items: readonly EscPosReceiptItem[];
   readonly totals: {
@@ -77,6 +81,9 @@ interface ReceiptStrings {
   readonly tip: string;
   readonly total: string;
   readonly change: string;
+  readonly order: string;
+  readonly orderTypes: Readonly<Record<OrderType, string>>;
+  readonly serviceCharge: string;
   readonly footer: readonly string[];
 }
 
@@ -95,6 +102,9 @@ const LABELS: Readonly<Record<ReceiptLanguage, ReceiptStrings>> = {
     tip: 'Tip',
     total: 'TOTAL',
     change: 'Change',
+    order: 'Order',
+    orderTypes: { dine_in: 'Dine in', takeaway: 'Takeaway', delivery: 'Delivery' },
+    serviceCharge: 'Service charge',
     footer: ['Thank you for your purchase!', 'Please come again'],
   },
   ar: {
@@ -111,6 +121,9 @@ const LABELS: Readonly<Record<ReceiptLanguage, ReceiptStrings>> = {
     tip: 'الإكرامية',
     total: 'الإجمالي',
     change: 'الباقي',
+    order: 'نوع الطلب',
+    orderTypes: { dine_in: 'داخل المطعم', takeaway: 'سفري', delivery: 'توصيل' },
+    serviceCharge: 'رسوم الخدمة',
     footer: ['شكراً لتسوقكم معنا!', 'نتطلع لزيارتكم مرة أخرى'],
   },
   bilingual: {
@@ -127,6 +140,13 @@ const LABELS: Readonly<Record<ReceiptLanguage, ReceiptStrings>> = {
     tip: 'Tip / الإكرامية',
     total: 'TOTAL / الإجمالي',
     change: 'Change / الباقي',
+    order: 'Order / الطلب',
+    orderTypes: {
+      dine_in: 'Dine in / داخل المطعم',
+      takeaway: 'Takeaway / سفري',
+      delivery: 'Delivery / توصيل',
+    },
+    serviceCharge: 'Service charge / رسوم الخدمة',
     footer: ['Thank you! / شكراً لتسوقكم معنا!'],
   },
 };
@@ -179,12 +199,16 @@ export function buildEscPosReceipt(
   );
   if (data.receipt.register) b.line(`${s.register}: ${data.receipt.register}`);
   if (data.receipt.customer) b.line(`${s.customer}: ${data.receipt.customer}`);
+  if (data.receipt.orderType) b.line(`${s.order}: ${s.orderTypes[data.receipt.orderType]}`);
 
   b.separator('-', width);
   b.bold().twoColumns(s.item, s.qtyTotal, width).bold(false).separator('.', width);
 
   const maxNameLen = Math.max(10, width - 20);
-  for (const item of data.items) {
+  for (const line of data.items) {
+    const item = line.serviceCharge
+      ? { ...line, name: line.name.replace(/^Service charge/, s.serviceCharge) }
+      : line;
     const qtyStr = item.quantity === 1 ? '' : `${fmtQty(item.quantity)}x`;
     const priceStr = fmt(item.total);
     if (item.unit) {

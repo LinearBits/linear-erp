@@ -143,6 +143,7 @@ export function SellPanels({
     exempt,
     loyalty,
     storeCreditBalance,
+    account,
     tenders,
     taxRates,
   } = pricing;
@@ -173,6 +174,8 @@ export function SellPanels({
           loyalty={loyalty}
           storeCreditBalance={storeCreditBalance}
           exchangeCredit={exchangeCredit}
+          account={account}
+          online={online}
           accepted={{ ...(tenders.data ?? { cash: true, card: true }), giftCard: giftCards }}
           tips={tips}
           initialAmount={panel.initialAmount}

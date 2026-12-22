@@ -658,3 +658,28 @@ func TestSaleReceipt_ArabicIsRightToLeft(t *testing.T) {
 		t.Fatalf("default receipt is not English left-to-right: %v\n%s", err, res.HTML)
 	}
 }
+
+func TestGetSaleReceipt_TableServiceOrder(t *testing.T) {
+	h, _ := newReceiptHarness(t, permissiveAuthPort{})
+	ctx := testutil.ScopedContext(t, "t1", "c1", "u1", "manager")
+	sale := listRows(t, h, "Sale", map[string]any{"id": "s1"})[0]
+	sale["order_type"] = "takeaway"
+	sale["items"] = []any{
+		map[string]any{"product_id": "p1", "product_name": "Plate", "quantity": 1, "unit_price": 50, "line_total": 50},
+		map[string]any{"product_id": "p2", "product_name": "Service charge 12.5%", "quantity": 1, "unit_price": 6.25, "line_total": 6.25, "is_service_charge": true},
+	}
+	for language, want := range map[string][]string{
+		"en": {"<span>Order</span><span>Takeaway</span>", "<span>Service charge 12.5%</span>"},
+		"ar": {"<span>نوع الطلب</span><span>سفري</span>", "<span>رسوم الخدمة 12.5%</span>"},
+	} {
+		html, err := h.svc.renderSaleReceipt(ctx, h.svc.Repo(), sale, issuedReceipt{language: language})
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, line := range want {
+			if !strings.Contains(html, line) {
+				t.Errorf("%s receipt lacks %q", language, line)
+			}
+		}
+	}
+}

@@ -61,6 +61,7 @@ var postingSymbols = []postingSymbol{
 	{"customer_credit_liability", "Customer credit liability", "liability", "2360"},
 	{"opening_balance_equity", "Opening balance equity", "equity", "3900"},
 	{"sales_revenue", "Sales revenue", "revenue", "4000"},
+	{"service_charge_revenue", "Service charge at the till", "revenue", "4000"},
 	{"sales_returns", "Sales returns", "revenue", "4300"},
 	{"gift_card_breakage", "Gift card breakage (expired balances)", "revenue", "4950"},
 	{"cost_of_goods_sold", "Cost of goods sold", "expense", "5000"},

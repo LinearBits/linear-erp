@@ -38,6 +38,10 @@ const (
 	KeyAcceptCard          = "accept_card"
 	KeyAcceptStoreCredit   = "accept_store_credit"
 	KeyAcceptAccountCredit = "accept_account_credit"
+
+	KeyOfferMobilePayment = "offer_mobile_payment"
+	KeyOfferBankTransfer  = "offer_bank_transfer"
+	KeyOfferCheck         = "offer_check"
 )
 
 // MaxReturnWindowDays bounds the return window (ten years).
@@ -94,6 +98,16 @@ type Settings struct {
 	// Accepted tenders at checkout; a refused tender fails the sale. Gift
 	// cards are switched with the till's gift-card feature (pos_gift_cards).
 	AcceptCash, AcceptCard, AcceptStoreCredit, AcceptAccountCredit bool
+
+	// Payments the till shows a button for. They never refuse a sale:
+	// checkout has always taken these tenders from API callers.
+	OfferMobilePayment, OfferBankTransfer, OfferCheck bool
+
+	// Tables and kitchen (hospitality.go). KitchenPaperNarrow says the kitchen
+	// printers on the network print on 58 mm paper instead of 80 mm.
+	KitchenPrinters    KitchenPrinters
+	KitchenPaperNarrow bool
+	ServiceCharge      ServiceCharge
 }
 
 // Defaults are what a company that never saved anything gets: today's
@@ -103,6 +117,7 @@ var Defaults = Settings{
 	ReturnWindowDays: 60, ReturnFeeFreeDays: 14, ReturnChangeOfMindFeePct: 15,
 	VoidPinAboveCashier: 500, VoidPinAboveSupervisor: 2000, PriceOverridePinAbove: 100,
 	AcceptCash: true, AcceptCard: true, AcceptStoreCredit: true, AcceptAccountCredit: true,
+	ServiceCharge: ServiceCharge{Taxed: true, DineIn: true},
 }
 
 // TenderAccepted reports whether the company takes a tender class
@@ -207,6 +222,9 @@ func (s *Settings) apply(key string, value any) {
 			*dst = Percent{Value: n, Set: true}
 		}
 	}
+	if s.applyHospitality(key, value) {
+		return
+	}
 	switch key {
 	case KeyVarianceReasonThreshold:
 		amount(&s.ReasonThreshold)
@@ -248,7 +266,21 @@ func (s *Settings) apply(key string, value any) {
 		if b, ok := value.(bool); ok {
 			*s.tenderField(key) = b
 		}
+	case KeyOfferMobilePayment, KeyOfferBankTransfer, KeyOfferCheck:
+		if b, ok := value.(bool); ok {
+			*s.offerField(key) = b
+		}
 	}
+}
+
+func (s *Settings) offerField(key string) *bool {
+	switch key {
+	case KeyOfferMobilePayment:
+		return &s.OfferMobilePayment
+	case KeyOfferBankTransfer:
+		return &s.OfferBankTransfer
+	}
+	return &s.OfferCheck
 }
 
 func (s *Settings) tenderField(key string) *bool {
@@ -343,6 +375,9 @@ func ValidateRow(category, key string, raw any) error {
 		return nil
 	}
 	value := JSONValue(raw)
+	if known, err := validateHospitality(strings.TrimSpace(key), value); known {
+		return err
+	}
 	switch strings.TrimSpace(key) {
 	case KeyVarianceReasonThreshold, KeyVarianceApprovalThreshold, KeyCashOutApprovalThreshold,
 		KeyOpeningFloatApprovalAbove:
@@ -369,7 +404,8 @@ func ValidateRow(category, key string, raw any) error {
 		if n, ok := Amount(value); !ok || n > 100 {
 			return fmt.Errorf("%s must be a percentage from 0 to 100", key)
 		}
-	case KeyBlindClose, KeyAcceptCash, KeyAcceptCard, KeyAcceptStoreCredit, KeyAcceptAccountCredit:
+	case KeyBlindClose, KeyAcceptCash, KeyAcceptCard, KeyAcceptStoreCredit, KeyAcceptAccountCredit,
+		KeyOfferMobilePayment, KeyOfferBankTransfer, KeyOfferCheck:
 		if _, ok := value.(bool); !ok {
 			return fmt.Errorf("%s must be true or false", key)
 		}

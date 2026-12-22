@@ -18,6 +18,7 @@ import {
 } from '../storeRules';
 import { useModuleSettingsRows } from '../data';
 import { errorText } from '../lib/common';
+import { PrinterRuleInput } from './PrinterRuleInput';
 import { ReadOnlyNote, SaveBar } from './SettingsParts';
 import { useSettingsDraftGuard } from './useSettingsDraftGuard';
 import {
@@ -67,6 +68,17 @@ function RuleInput({
         disabled={disabled}
         onChange={onChange}
         className="settings-row py-1"
+      />
+    );
+  }
+  if (rule.type === 'printer') {
+    return (
+      <PrinterRuleInput
+        rule={rule}
+        value={String(value)}
+        error={error}
+        disabled={disabled}
+        onChange={onChange}
       />
     );
   }

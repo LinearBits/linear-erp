@@ -16,9 +16,16 @@ import { errorText } from '../lib/errors';
 import { isLikelyOfflineError } from '../lib/offlineQueue';
 import { isWebNfcSupported, parseBadgeScan, readNfcTagOnce } from '../lib/posScanInput';
 import { createWedgeDetector } from '../lib/scanner';
-import { cashierPinLogin, type CashierSignIn, type TerminalCashier } from '../lib/terminalAuth';
+import {
+  cashierPinLogin,
+  clockAtTill,
+  type CashierSignIn,
+  type ClockAction,
+  type TerminalCashier,
+} from '../lib/terminalAuth';
 import { terminalRoleName } from '../lib/tillStaff';
 import { isCameraScannerSupported, QrCodeScannerSheet } from './QrCodeScannerSheet';
+import { clockedText, TerminalClock } from './TerminalClock';
 import { PIN_MIN, TerminalLockStatusBar, TerminalPinPad } from './TerminalLockParts';
 
 type UnlockMode = 'staff' | 'quick-pin' | 'badge';
@@ -27,6 +34,8 @@ type RoleFilter = 'all' | 'managers' | 'cashiers';
 /** Why the till stayed locked, in words that say what to do next. */
 export function signInProblem(err: unknown, quickPin = false): string {
   const said = errorText(err, '').toLowerCase();
+  // The time clock says it itself ("You are already clocked in.").
+  if (said.includes('clock')) return errorText(err, '');
   if (said.includes('locked'))
     return quickPin
       ? 'Too many wrong PINs for Quick PIN. Pick your name instead, or try again later.'
@@ -59,6 +68,7 @@ export function TerminalLock({
   onSignedIn,
   offlineUnlock,
   quickPinEnabled = false,
+  clockEnabled = false,
   offline = false,
   offlineReadyIds,
   lastCashierId,
@@ -78,6 +88,8 @@ export function TerminalLock({
       }) => Promise<CashierSignIn>)
     | undefined;
   readonly quickPinEnabled?: boolean | undefined;
+  /** Staff clock in and out here too, without unlocking the till. */
+  readonly clockEnabled?: boolean | undefined;
   readonly offline?: boolean | undefined;
   readonly offlineReadyIds?: ReadonlySet<string> | undefined;
   readonly lastCashierId?: string | undefined;
@@ -92,6 +104,7 @@ export function TerminalLock({
   const [showPin, setShowPin] = useState(false);
   const [busy, setBusy] = useState(false);
   const [refused, setRefused] = useState<string | null>(null);
+  const [clocked, setClocked] = useState<string | null>(null);
   const [scanningQr, setScanningQr] = useState(false);
   const [listeningNfc, setListeningNfc] = useState(false);
   const pinRef = useRef<HTMLInputElement>(null);
@@ -191,27 +204,50 @@ export function TerminalLock({
     }
   };
 
+  const ready = !busy && known && pin.length >= PIN_MIN;
+  const input =
+    mode === 'quick-pin'
+      ? { pin }
+      : badge.trim()
+        ? { pin, badgeId: badge.trim() }
+        : { pin, userId: person?.userId };
+  const nameOf = (userId: string) =>
+    cashiers.find((c) => c.userId === userId)?.fullName ?? person?.fullName ?? 'Cashier';
+
+  const clock = async (action: ClockAction) => {
+    if (!ready) return;
+    setBusy(true);
+    setRefused(null);
+    setClocked(null);
+    try {
+      const done = await clockAtTill(action, input);
+      setClocked(clockedText(nameOf(done.userId), action, done));
+      setPicked('');
+      setBadge('');
+    } catch (err) {
+      setRefused(
+        isLikelyOfflineError(err)
+          ? 'The server did not answer. Try again when the connection is back: the same clock is never recorded twice.'
+          : signInProblem(err, mode === 'quick-pin'),
+      );
+    } finally {
+      setPin('');
+      setBusy(false);
+      pinRef.current?.focus();
+    }
+  };
+
   const signIn = async (e: FormEvent) => {
     e.preventDefault();
-    if (busy || !known || pin.length < PIN_MIN) return;
+    if (!ready) return;
     setBusy(true);
     setRefused(null);
     try {
-      const input =
-        mode === 'quick-pin'
-          ? { pin }
-          : badge.trim()
-            ? { pin, badgeId: badge.trim() }
-            : { pin, userId: person?.userId };
       const result = await cashierPinLogin(input).catch((err: unknown) => {
         if (offlineUnlock && isLikelyOfflineError(err)) return offlineUnlock(input);
         throw err;
       });
-      onSignedIn(
-        result,
-        cashiers.find((c) => c.userId === result.userId)?.fullName ?? person?.fullName ?? 'Cashier',
-        pin,
-      );
+      onSignedIn(result, nameOf(result.userId), pin);
     } catch (err) {
       setRefused(signInProblem(err, mode === 'quick-pin'));
       setPin('');
@@ -504,7 +540,16 @@ export function TerminalLock({
           canSubmit={known}
           pinRef={pinRef}
           onSubmit={(e) => void signIn(e)}
-        />
+        >
+          {clockEnabled && (
+            <TerminalClock
+              offline={offline}
+              ready={ready}
+              clocked={clocked}
+              onClock={(action) => void clock(action)}
+            />
+          )}
+        </TerminalPinPad>
       </div>
 
       <TerminalLockStatusBar

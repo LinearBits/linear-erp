@@ -178,6 +178,76 @@ describe('PaymentSheet', () => {
     expect(onClose).toHaveBeenCalledTimes(2);
   });
 
+  const sheet = (props: Partial<Parameters<typeof PaymentSheet>[0]>) => (
+    <PaymentSheet
+      total={20}
+      currency="USD"
+      decimals={2}
+      hasCustomer
+      loyalty={null}
+      accepted={{ cash: true, card: true, giftCard: false }}
+      receipt={null}
+      error={null}
+      busy={false}
+      onPay={vi.fn()}
+      onClose={vi.fn()}
+      onNewSale={vi.fn()}
+      {...props}
+    />
+  );
+
+  it('offers a cheque only when the company does, and completes only with its number', () => {
+    const onPay = vi.fn();
+    const { unmount } = render(sheet({}));
+    expect(screen.queryByRole('button', { name: 'Cheque' })).toBeNull();
+    unmount();
+    render(sheet({ onPay, accepted: { cash: true, card: true, giftCard: false, check: true } }));
+    fireEvent.click(screen.getByRole('button', { name: 'Cheque' }));
+    const complete = screen.getByRole('button', { name: 'Complete sale' }) as HTMLButtonElement;
+    expect(complete.disabled).toBe(true);
+    expect(screen.getAllByText('Type the number on the cheque.').length).toBeGreaterThan(0);
+    fireEvent.change(screen.getByRole('textbox', { name: /Cheque number/ }), {
+      target: { value: '004512' },
+    });
+    fireEvent.click(complete);
+    expect(onPay.mock.calls[0]?.[0]).toEqual([
+      { id: 'last', method: 'check', amount: 20, reference: '004512' },
+    ]);
+  });
+
+  it('charges the account up to the credit limit and takes the rest in cash', () => {
+    const onPay = vi.fn();
+    render(sheet({ onPay, account: { owes: 85, limit: 100, left: 15 } }));
+    fireEvent.click(screen.getByRole('button', { name: 'On account' }));
+    const facts = screen.getByLabelText('Customer account');
+    expect(facts.textContent).toBe('Owes now$85.00Credit limit$100.00Can still charge$15.00');
+    fireEvent.click(screen.getByRole('button', { name: 'Add to account' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Cash' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Complete sale' }));
+    expect(onPay.mock.calls[0]?.[0]).toEqual([
+      expect.objectContaining({ method: 'account_credit', amount: 15 }),
+      { id: 'last', method: 'cash', amount: 5 },
+    ]);
+    expect(onPay.mock.calls[0]?.[1]).toMatchObject({ account: 15, cash: 5, ready: true });
+  });
+
+  it('without a connection keeps cash and cheques, and says what needs one', () => {
+    render(
+      sheet({
+        online: false,
+        account: { owes: 0, limit: 100, left: 100 },
+        accepted: { cash: true, card: true, giftCard: true, check: true },
+      }),
+    );
+    const disabled = (name: string) =>
+      (screen.getByRole('button', { name }) as HTMLButtonElement).disabled;
+    expect(['Cash', 'Card', 'Cheque'].map(disabled)).toEqual([false, false, false]);
+    expect(['On account', 'Gift card'].map(disabled)).toEqual([true, true]);
+    expect(
+      screen.getByText(/On account, store credit, gift cards and points need one/),
+    ).toBeTruthy();
+  });
+
   it('lands focus, ringed, on the payment summary when a payment is removed', () => {
     render(
       <PaymentSheet

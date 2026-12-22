@@ -426,6 +426,7 @@ func (s *DefaultService) GetSessionSummaryFromPayload(ctx context.Context, sessi
 		"total_mobile":           roundSnapshotMoney(totalMobile),
 		"total_other":            roundSnapshotMoney(totalOther),
 		"total_unallocated":      roundSnapshotMoney(totalUnallocated),
+		"takings_by_tender":      roundedTenders(tenders),
 		"cash_in":                roundSnapshotMoney(cashIn),
 		"cash_out":               roundSnapshotMoney(cashOut),
 		"cash_movements_by_type": movementTotals,

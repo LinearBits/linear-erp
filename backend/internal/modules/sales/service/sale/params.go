@@ -61,10 +61,18 @@ type Params struct {
 	// Total+TipAmount; nil until resolveSaleTenders runs.
 	Tenders []Tender
 	// CashNet / CardNet are the drawer-cash and card portions of Tenders.
-	CashNet       decimal.Decimal
-	CardNet       decimal.Decimal
-	WarehouseID   string
-	Notes         string
+	CashNet     decimal.Decimal
+	CardNet     decimal.Decimal
+	WarehouseID string
+	Notes       string
+	// VerifiedAge is the age the cashier checked the buyer to have; AgeCheck
+	// is what the sale records of it, set only when a product needs the check.
+	VerifiedAge int
+	AgeCheck    *types.SaleAgeCheck
+	// OrderType is dine_in, takeaway, delivery or empty; ServiceCharge is the
+	// charge the till took on it, checked by serviceChargeFor.
+	OrderType     string
+	ServiceCharge decimal.Decimal
 	AppliedPromos []byte
 	// LogicApplied are the published rules that decided the sale, recorded
 	// server-side while it is checked; never read from the request.

@@ -12,6 +12,7 @@ import (
 	"github.com/LinearBits/linear-erp/internal/platform/authcore/claims"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/observability"
+	"github.com/LinearBits/linear-erp/internal/platform/pluginkit"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 )
 
@@ -174,6 +175,10 @@ func (s *service) CashierBundle(ctx context.Context, deviceToken string, clientI
 	if err != nil {
 		return nil, logPOSSessionError(ctx, "pos_session.cashier_bundle.load_failed", "cashier_bundle", "load_bundle", err)
 	}
+	_, clockEnabled, err := pluginkit.ResolveOptional(ctx, s.deps.Registry, pluginkit.HRTillClockCapability)
+	if err != nil {
+		return nil, logPOSSessionError(ctx, "pos_session.cashier_bundle.clock_resolve_failed", "cashier_bundle", "resolve_till_clock", err)
+	}
 	return &types.CashierBundleResponse{
 		DeviceID:        device.ID,
 		RegisterID:      device.RegisterID,
@@ -182,6 +187,7 @@ func (s *service) CashierBundle(ctx context.Context, deviceToken string, clientI
 		IssuedAt:        time.Now().Unix(),
 		TTLSeconds:      int64((7 * 24 * time.Hour).Seconds()),
 		QuickPinEnabled: len(s.pinFingerprintKey) > 0,
+		ClockEnabled:    clockEnabled,
 		Cashiers:        items,
 	}, nil
 }

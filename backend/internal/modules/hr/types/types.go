@@ -93,7 +93,17 @@ type RecordAttendance struct {
 	ClockOut   *time.Time
 	Status     string
 	Notes      string
+	// Source and RegisterID say where the latest of the two times was taken.
+	Source     string
+	RegisterID string
 }
+
+// Where a clock time came from (attendance.clock_in_source, clock_out_source).
+const (
+	ClockSourceWeb    = "web"
+	ClockSourceTill   = "till"
+	ClockSourceManual = "manual"
+)
 
 type LeaveRequestResponse struct {
 	ID          string    `json:"id"`

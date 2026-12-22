@@ -18,7 +18,11 @@
 //     stays paired. Unbinding the terminal (POST /api/v1/pos/device/unbind)
 //     revokes its device tokens and every cashier session signed in at it.
 //
-// PIN attempts are rate-limited per user across every device; repeated
+//  3. POST /api/v1/public/pos/sessions/clock takes the same credentials with
+//     an action ("in" or "out") and records the person's attendance through hr
+//     (hr.till_clock). It issues no token: the terminal stays locked.
+//
+// PIN attempts, to sign in or to clock in, are rate-limited per user across every device; repeated
 // lockouts lock for longer (15 minutes, an hour, then a day); lockout state is
 // tenant-scoped. Tenant security settings (pairing mode, device TTL, allowed
 // networks, fingerprint requirement) gate pairing, verification and the

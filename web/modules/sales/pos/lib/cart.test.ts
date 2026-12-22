@@ -196,6 +196,66 @@ describe('POS cart discounts', () => {
   });
 });
 
+describe('the service charge on an order', () => {
+  const goods = [
+    { quantity: 1, unitPrice: 50, taxRate: 5 },
+    { quantity: 1, unitPrice: 50, taxRate: 5 },
+  ];
+  const tenOff = { kind: 'amount', value: 10, reason: '' } as const;
+
+  // The same order TestPOSServiceChargeIntegration books on the server.
+  it('is a percent of the goods after discounts, taxed on its own', () => {
+    const totals = cartTotals(goods, tenOff, {
+      decimals: 2,
+      pricesIncludeTax: false,
+      serviceCharge: { pct: 10, taxRate: 5 },
+    });
+    expect(totals).toMatchObject({
+      subtotal: 100,
+      discount: 10,
+      serviceCharge: { pct: 10, amount: 9, tax: 0.45 },
+      tax: 4.95,
+      total: 103.95,
+    });
+    expect(totals.lines).toHaveLength(2);
+  });
+
+  it('keeps its tax inside prices that include tax, and adds none when it is not taxed', () => {
+    const inclusive = cartTotals([{ quantity: 1, unitPrice: 114, taxRate: 14 }], null, {
+      decimals: 2,
+      pricesIncludeTax: true,
+      serviceCharge: { pct: 12, taxRate: 14 },
+    });
+    expect(inclusive.serviceCharge).toEqual({ pct: 12, amount: 13.68, tax: 1.68 });
+    expect(inclusive).toMatchObject({ tax: 15.68, total: 127.68 });
+    const untaxed = cartTotals(goods, null, {
+      decimals: 2,
+      pricesIncludeTax: false,
+      serviceCharge: { pct: 12.5, taxRate: 0 },
+    });
+    expect(untaxed).toMatchObject({
+      serviceCharge: { amount: 12.5, tax: 0 },
+      tax: 5,
+      total: 117.5,
+    });
+  });
+
+  it('is not charged on gift card value, or when there is nothing to charge', () => {
+    const giftCard = { quantity: 1, unitPrice: 40, taxRate: 0, discountable: false };
+    const pricing = { decimals: 2, pricesIncludeTax: false };
+    const rule = { serviceCharge: { pct: 10, taxRate: 0 } };
+    expect(
+      cartTotals([...goods, giftCard], null, { ...pricing, ...rule }).serviceCharge?.amount,
+    ).toBe(10);
+    expect(cartTotals([giftCard], null, { ...pricing, ...rule })).not.toHaveProperty(
+      'serviceCharge',
+    );
+    expect(cartTotals(goods, null, { ...pricing, serviceCharge: null })).toEqual(
+      cartTotals(goods, null, pricing),
+    );
+  });
+});
+
 describe('POS cart lines and the kitchen', () => {
   const line = (key: string, quantity: number, firedQuantity?: number): CartLine => ({
     key,

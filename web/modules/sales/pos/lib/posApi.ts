@@ -54,6 +54,8 @@ interface TillSummary {
   readonly totalRefunds: number | null;
   readonly totalCash: number | null;
   readonly totalCard: number | null;
+  /** Net takings by tender key (`cash`, `card`, `mobile`, `bank_transfer`, `check`, `account`…). */
+  readonly byTender: Readonly<Record<string, number>> | null;
   readonly cashIn: number;
   readonly cashOut: number;
   readonly transactions: number;
@@ -96,6 +98,11 @@ export async function fetchTillSummary(sessionId: string, signal?: AbortSignal) 
     totalRefunds: figure(summary['total_refunds']),
     totalCash: figure(summary['total_cash']),
     totalCard: figure(summary['total_card']),
+    byTender: asRecord(summary['takings_by_tender'])
+      ? Object.fromEntries(
+          Object.entries(asRecord(summary['takings_by_tender']) ?? {}).map(([k, v]) => [k, num(v)]),
+        )
+      : null,
     cashIn: num(summary['cash_in']),
     cashOut: num(summary['cash_out']),
     transactions: num(summary['total_transactions']),
@@ -387,6 +394,10 @@ export interface TillTenders {
   readonly card: boolean;
   readonly storeCredit?: boolean | undefined;
   readonly accountCredit?: boolean | undefined;
+  /** Offered only once the company turns them on in Settings → POS. */
+  readonly mobilePayment?: boolean | undefined;
+  readonly bankTransfer?: boolean | undefined;
+  readonly check?: boolean | undefined;
   /** Gift cards are taken: the Gift cards app and the till's switch are on. */
   readonly giftCard?: boolean | undefined;
 }
@@ -409,6 +420,9 @@ export async function acceptedTenders(
       card: accepted?.['card'] !== false,
       storeCredit: accepted?.['store_credit'] !== false,
       accountCredit: accepted?.['account_credit'] !== false,
+      mobilePayment: accepted?.['mobile_payment'] === true,
+      bankTransfer: accepted?.['bank_transfer'] === true,
+      check: accepted?.['check'] === true,
     };
   } catch {
     return { cash: true, card: true, storeCredit: true, accountCredit: true };

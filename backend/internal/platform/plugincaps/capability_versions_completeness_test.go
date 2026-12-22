@@ -84,6 +84,7 @@ func allCapConstantValues() map[string]struct{} {
 		CapPOSPinLocks,
 		CapHRAccounts,
 		CapHRTillStaff,
+		CapHRTillClock,
 		CapInventoryProvisioning,
 		CapPOSProvisioning,
 		CapFinanceProvisioning,

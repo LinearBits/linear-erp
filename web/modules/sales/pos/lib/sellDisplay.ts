@@ -1,5 +1,6 @@
 import type { CartLine, CartTotals } from './cart';
 import type { DisplayOffer } from './customerDisplay';
+import { serviceChargeLabel } from './tableService';
 import type { DisplayDraft } from './useDisplayChannel';
 
 /** The parts of a completed sale the shopper sees on the "Thank you" screen. */
@@ -61,17 +62,30 @@ export function displayDraftOf(input: {
       change: receipt.change,
     };
   }
+  const charge = totals?.serviceCharge;
   return {
     ...base,
     phase: lines.length === 0 ? 'idle' : input.paying ? 'paying' : 'cart',
-    lines: lines.map((l, i) => ({
-      name: l.name,
-      quantity: l.quantity,
-      ...(l.unit ? { unit: l.unit } : {}),
-      unitPrice: input.units[i] ?? null,
-      amount: totals?.lines[i]?.net ?? null,
-    })),
-    subtotal: totals ? totals.subtotal - totals.discount : null,
+    lines: [
+      ...lines.map((l, i) => ({
+        name: l.name,
+        quantity: l.quantity,
+        ...(l.unit ? { unit: l.unit } : {}),
+        unitPrice: input.units[i] ?? null,
+        amount: totals?.lines[i]?.net ?? null,
+      })),
+      ...(charge
+        ? [
+            {
+              name: serviceChargeLabel(charge.pct),
+              quantity: 1,
+              unitPrice: null,
+              amount: charge.amount,
+            },
+          ]
+        : []),
+    ],
+    subtotal: totals ? totals.subtotal - totals.discount + (charge?.amount ?? 0) : null,
     tax: totals?.tax ?? null,
     total: totals?.total ?? null,
     received: null,

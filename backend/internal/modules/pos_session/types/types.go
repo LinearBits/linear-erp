@@ -39,6 +39,9 @@ type Service interface {
 	UnbindDevice(ctx context.Context, tenantID, companyID, deviceID string) error
 	CashierLogin(ctx context.Context, req CashierLoginRequest, clientIP string) (*CashierLoginResponse, error)
 	CashierLogout(ctx context.Context, req CashierLogoutRequest) error
+	// ClockStaff clocks a person in or out at the till, proved as at sign-in,
+	// without signing them in there.
+	ClockStaff(ctx context.Context, req StaffClockRequest, clientIP string) (*StaffClockResponse, error)
 	CashierRefresh(ctx context.Context, req CashierRefreshRequest, clientIP string) (*CashierRefreshResponse, error)
 
 	// Device-link pairing (admin-initiated; terminal-claimed).
@@ -141,6 +144,21 @@ type CashierLoginResponse struct {
 	EffectivePermissions map[string]map[string]bool `json:"effective_permissions,omitempty"`
 }
 
+// StaffClockRequest clocks the person the credentials prove in ("in") or out
+// ("out") at the paired till.
+type StaffClockRequest struct {
+	CashierLoginRequest
+	Action string `json:"action"`
+}
+
+type StaffClockResponse struct {
+	UserID     string     `json:"user_id"`
+	EmployeeID string     `json:"employee_id"`
+	Action     string     `json:"action"`
+	ClockIn    time.Time  `json:"clock_in"`
+	ClockOut   *time.Time `json:"clock_out,omitempty"`
+}
+
 type CashierLogoutRequest struct {
 	SessionToken string `json:"session_token,omitempty"`
 }
@@ -192,14 +210,16 @@ type CashierBundleItem struct {
 }
 
 type CashierBundleResponse struct {
-	DeviceID        string              `json:"device_id"`
-	RegisterID      string              `json:"register_id"`
-	CompanyID       string              `json:"company_id,omitempty"`
-	TenantID        string              `json:"tenant_id"`
-	IssuedAt        int64               `json:"issued_at"`
-	TTLSeconds      int64               `json:"ttl_seconds"`
-	QuickPinEnabled bool                `json:"quick_pin_enabled,omitempty"`
-	Cashiers        []CashierBundleItem `json:"cashiers"`
+	DeviceID        string `json:"device_id"`
+	RegisterID      string `json:"register_id"`
+	CompanyID       string `json:"company_id,omitempty"`
+	TenantID        string `json:"tenant_id"`
+	IssuedAt        int64  `json:"issued_at"`
+	TTLSeconds      int64  `json:"ttl_seconds"`
+	QuickPinEnabled bool   `json:"quick_pin_enabled,omitempty"`
+	// ClockEnabled: staff can clock in and out at this till (HR is on).
+	ClockEnabled bool                `json:"clock_enabled,omitempty"`
+	Cashiers     []CashierBundleItem `json:"cashiers"`
 }
 
 // ── Tenant Security DTOs ─────────────────────────────────────────────

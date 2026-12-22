@@ -57,7 +57,7 @@ const tenderMethodSplit = "split"
 // checkoutTenderMethods are the tenders a sale can be paid with.
 var checkoutTenderMethods = map[string]bool{
 	"cash": true, "card": true, "mobile_payment": true, "bank_transfer": true,
-	tenderMethodAccountCredit: true, tenderMethodStoreCredit: true,
+	tenderMethodCheck: true, tenderMethodAccountCredit: true, tenderMethodStoreCredit: true,
 	tenderMethodGiftCard: true, tenderMethodLoyaltyPoints: true, exchangeCreditTender: true,
 }
 

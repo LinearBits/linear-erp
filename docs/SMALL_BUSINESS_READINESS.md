@@ -95,7 +95,27 @@ selling when the connection drops. `[x]` is done and checked, `[ ]` is open.
 
 ## Known limits
 
-- An offline till takes cash and card. Gift cards, points and store credit need the server.
+- An offline till takes cash, cards, mobile wallets, bank transfers and cheques. Selling on account,
+  gift cards, points and store credit need the server, which holds the balance.
+- Mobile wallets, bank transfers and cheques show at the till once **Settings > POS** offers them.
+  The cashier types the transaction or cheque number, and it prints on the receipt.
+- A product can ask for the buyer's age (**Catalog > Product > Check the buyer's age**). The till
+  asks the cashier to look at an ID, with or without a connection, and the sale keeps that it was
+  checked. The birth date is never typed or kept.
+- Staff clock in and out at the locked till with the PIN they sell with, picked by name, badge or
+  PIN alone (the HR app must be on). The attendance record keeps the register, and a time HR
+  corrects says so. Clocking needs a connection: a till that lost it says so and records nothing.
+- A till that serves tables (**Settings > POS > Hospitality & KDS mode**) marks each order dine in,
+  takeaway or delivery, and can add a service charge (**Settings > POS > Service charge**). Both
+  work without a connection from the settings the till last read; a queued order keeps the charge
+  it was paid with. The charge is a line of its own on the receipt, and posts to its own account
+  (**Settings > Finance > Default accounts**), which starts as the sales account.
+- Each kitchen station can print its tickets (**Settings > POS > Kitchen tickets**) on the till's own
+  printer or on a network printer. Sending an order to the kitchen needs a connection, so a till
+  that lost it says so and prints nothing. A network printer also needs LinearBits to run on a
+  computer in the shop (`POS_NETWORK_PRINTER`). A ticket that did not print is still on the kitchen
+  display, where it can be printed again.
+- There is no online ordering: a delivery order is rung up at the till like any other.
 - Offline sign-in works for a cashier who unlocked that till in the last 3 days.
 - A till paired before this version must be opened once while connected.
 - The back office needs the server; only the till works without it.

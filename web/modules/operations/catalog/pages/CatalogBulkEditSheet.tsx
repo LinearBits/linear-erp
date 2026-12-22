@@ -45,6 +45,7 @@ export function CatalogBulkEditSheet({
   const [category, setCategory] = useState('');
   const [active, setActive] = useState<Flag>('');
   const [pos, setPos] = useState<Flag>('');
+  const [age, setAge] = useState('');
   const [tax, setTax] = useState('');
   const [busy, setBusy] = useState(false);
   const [attempt, setAttempt] = useState(0);
@@ -54,7 +55,12 @@ export function CatalogBulkEditSheet({
   const count = chosen.length;
   const taxRate = taxRateOf(tax);
   const dirty =
-    category !== '' || active !== '' || pos !== '' || tax !== '' || count !== products.length;
+    category !== '' ||
+    active !== '' ||
+    pos !== '' ||
+    age !== '' ||
+    tax !== '' ||
+    count !== products.length;
   const { guard, prompt } = useUnsavedChanges(dirty);
   const close = () => guard(onClose);
 
@@ -73,6 +79,8 @@ export function CatalogBulkEditSheet({
     if (category) updates['category_id'] = category;
     if (active) updates['is_active'] = active === 'true';
     if (pos) updates['available_in_pos'] = pos === 'true';
+    if (age) updates['requires_age_verification'] = age !== 'none';
+    if (age && age !== 'none') updates['min_age'] = Number(age);
     if (taxRate.rate !== null) updates['tax_rate'] = taxRate.rate;
     if (Object.keys(updates).length === 0) {
       toast.push('Pick at least one field to update.', 'info');
@@ -198,6 +206,20 @@ export function CatalogBulkEditSheet({
               </select>
             </Field>
           </div>
+          <Field
+            label="Buyer’s age"
+            hint="The till asks the cashier to look at an ID before selling these."
+          >
+            <select className={INPUT_CLS} value={age} onChange={(e) => setAge(e.target.value)}>
+              <option value="">No change</option>
+              <option value="none">Do not check</option>
+              {['16', '18', '21'].map((years) => (
+                <option key={years} value={years}>
+                  {`${years} or older`}
+                </option>
+              ))}
+            </select>
+          </Field>
           <Field
             label="Tax rate (%)"
             hint="Leave blank to keep existing tax rates."

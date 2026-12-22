@@ -62,6 +62,10 @@ func (s *DefaultService) checkAcceptedTenders(ctx context.Context, p saleParams)
 		if class == tender.GiftCard {
 			accepted = features.CompanyFlagEnabled(ctx, giftCardsFeatureFlag)
 		}
+		// A wallet counts as a card; a shop that takes no cards may still offer wallets.
+		if tender.IsMobile(t.Method) && rules.OfferMobilePayment {
+			accepted = true
+		}
 		if !accepted {
 			return apperr.Validation("This shop does not take " + tenderLabels[class] + ".").
 				WithDetails(map[string]any{"reason": "tender_not_accepted", "method": t.Method})

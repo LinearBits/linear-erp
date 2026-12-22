@@ -27,7 +27,9 @@ import { Timestamp } from '@erp/components/Timestamp';
 import { errorText } from '../lib/errors';
 import { lineQuantityLabel } from '../lib/measured';
 import { taxIsIncluded } from '../lib/receiptTypes';
-import { receiptLines, saleTip } from '../lib/salesLedger';
+import { paymentDetailsOf, receiptLines, saleAgeCheck, saleTip } from '../lib/salesLedger';
+import { orderTypeLabel } from '../lib/tableService';
+import { paymentLabel, tenderReferences } from '../lib/tender';
 import { salesSurface } from '../surfaces';
 import { useFieldErrors } from './focusHelpers';
 import { PrintedReceipt } from './PrintedReceipt';
@@ -105,10 +107,14 @@ function Receipt({
   const when = sale['sale_date'] ?? sale['created_at'];
   // The clock of the shop, as on the printed copy, not of whoever is looking.
   const zone = useErpCompany()?.timezone;
+  const age = saleAgeCheck(sale);
   const meta: [string, ReactNode][] = [
     ['Date', formatDateTime(when) ? <Timestamp value={when} timeZone={zone} /> : '—'],
     ['Register', readLabelsOnly(registers).get(registerId) ?? '—'],
     ['Cashier', String(sale['cashier_name'] ?? '') || '—'],
+    ...(orderTypeLabel(sale['order_type'])
+      ? [['Order', orderTypeLabel(sale['order_type'])] as [string, ReactNode]]
+      : []),
     [
       'Customer',
       customerId ? (
@@ -122,6 +128,7 @@ function Receipt({
         'Walk-in customer'
       ),
     ],
+    ...(age ? ([['Buyer’s age', age]] satisfies [string, ReactNode][]) : []),
   ];
 
   return (
@@ -179,6 +186,13 @@ function Receipt({
           label={`Paid by ${tenderLabel(sale['payment_method']).toLowerCase()}`}
           value={money(sale['amount_received'] ?? sale['total'])}
         />
+        {[...tenderReferences(paymentDetailsOf(sale))].map(([method, reference]) => (
+          <Total
+            key={method}
+            label={`${paymentLabel(method)} ${method === 'check' ? 'number' : 'reference'}`}
+            value={reference}
+          />
+        ))}
         {change > 0 && <Total label="Change" value={money(change)} />}
       </dl>
       {String(sale['void_reason'] ?? '') && (

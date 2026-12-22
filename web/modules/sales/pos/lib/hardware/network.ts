@@ -40,6 +40,12 @@ function base64(data: Uint8Array): string {
   return btoa(bin);
 }
 
+/** Sends one job to a printer the till does not stay connected to. */
+export async function sendToShopPrinter(address: string, data: Uint8Array): Promise<void> {
+  const { host, port = PRINTER_PORT } = parsePrinterAddress(address);
+  await callErpFunction('printToShopPrinter', { host, port, data: base64(data) });
+}
+
 export class ShopNetworkPrinter {
   private address: { readonly host: string; readonly port: number } | null = null;
 

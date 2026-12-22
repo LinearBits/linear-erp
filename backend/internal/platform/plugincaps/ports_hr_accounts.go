@@ -12,6 +12,7 @@ import (
 const (
 	CapHRAccounts  = "hr.accounts"
 	CapHRTillStaff = "hr.till_staff"
+	CapHRTillClock = "hr.till_clock"
 )
 
 // ---------------------------------------------------------------------------
@@ -127,4 +128,27 @@ type HRTillStaffPort interface {
 	UserIDByPINFingerprint(ctx context.Context, tenantID, companyID, fingerprint string) (string, error)
 	// RecordTillSignIn notes that the employee signed in at a till now.
 	RecordTillSignIn(ctx context.Context, tenantID, employeeID string) error
+}
+
+// ---------------------------------------------------------------------------
+// hr.till_clock
+// ---------------------------------------------------------------------------
+
+// TillClock clocks an employee in ("in") or out ("out") at a register. The
+// caller has proved who the person is, and ctx carries their scope.
+type TillClock struct {
+	EmployeeID string
+	RegisterID string
+	Action     string
+}
+
+// TillClocked is the shift the clock opened or closed.
+type TillClocked struct {
+	ClockIn  time.Time
+	ClockOut *time.Time
+}
+
+// HRTillClockPort is provided by hr.
+type HRTillClockPort interface {
+	ClockAtTill(ctx context.Context, req TillClock) (TillClocked, error)
 }

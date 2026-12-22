@@ -38,6 +38,15 @@ func otherTakings(tenders map[string]float64) float64 {
 	return total
 }
 
+// roundedTenders is the shift's takings per tender key, as its report prints them.
+func roundedTenders(tenders map[string]float64) map[string]float64 {
+	out := make(map[string]float64, len(tenders))
+	for key, amount := range tenders {
+		out[key] = roundSnapshotMoney(amount)
+	}
+	return out
+}
+
 // normalizeTenderKey buckets a payment method into a stable tender key with
 // the classifier POS, checkout, voids and returns share: "credit" is the
 // customer's account (account_credit), gift cards, loyalty and store credit

@@ -2,9 +2,11 @@ import { ChefHat, Split, UtensilsCrossed } from 'lucide-react';
 import { Btn } from '@linearbits/sdk/ui';
 import { erpModulePath } from '@erp/erpPaths';
 import { ButtonLink } from '@erp/components/ButtonLink';
+import { Segments } from '@erp/components/Segments';
+import { ORDER_TYPES, type OrderType } from '../lib/tableService';
 import { KITCHEN_STATIONS, type KitchenStation, type useKitchenOrder } from './useKitchenOrder';
 
-/** The table, kitchen station, and check actions above a hospitality till's cart. */
+/** The table, order type, kitchen station, and check actions above a hospitality till's cart. */
 export function HospitalityBar({
   kitchen,
   hasLines,
@@ -16,7 +18,7 @@ export function HospitalityBar({
   readonly onPickTable: () => void;
   readonly onSplitCheck: () => void;
 }) {
-  const { table, station, firing, pending } = kitchen;
+  const { table, orderType, station, firing, pending } = kitchen;
   const allFired = hasLines && pending.length === 0;
   return (
     <div
@@ -33,6 +35,14 @@ export function HospitalityBar({
         >
           {table ? `${table.label} · ${table.guestCount}p` : 'Select table'}
         </Btn>
+        {orderType && (
+          <Segments<OrderType>
+            label="Order type"
+            value={orderType}
+            onChange={kitchen.setOrderType}
+            options={ORDER_TYPES}
+          />
+        )}
         <select
           aria-label="Kitchen station"
           value={station}

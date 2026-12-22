@@ -26,6 +26,8 @@ export const POS_PRODUCT_FIELDS = [
   'available_in_pos',
   'image_url',
   'unit_of_measure',
+  'requires_age_verification',
+  'min_age',
 ];
 
 export const POS_VARIANT_FIELDS = [

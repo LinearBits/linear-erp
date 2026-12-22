@@ -123,6 +123,11 @@ export function ProductSummary({
               At the till
             </Chip>
           )}
+          {product['requires_age_verification'] === true && (
+            <Chip tone="warn" icon={null}>
+              {`Buyer ${num(product['min_age']) || 18} or older`}
+            </Chip>
+          )}
           <Btn
             size="xs"
             variant="ghost"

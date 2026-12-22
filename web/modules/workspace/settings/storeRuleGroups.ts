@@ -5,7 +5,8 @@ export const RULE_GROUPS: readonly RuleGroup[] = [
   {
     category: 'pos',
     title: 'Till',
-    description: 'What the till accepts, when a cashier needs a manager, and the returns policy.',
+    description:
+      'What the till accepts, when a cashier needs a manager, the returns policy, and table service.',
     backendModules: ['pos'],
     sections: [
       {
@@ -22,8 +23,30 @@ export const RULE_GROUPS: readonly RuleGroup[] = [
           {
             key: 'accept_account_credit',
             label: 'Sell on account',
+            hint: 'The till offers it for customers who may buy on credit, up to their credit limit.',
             type: 'boolean',
             defaultValue: true,
+          },
+          {
+            key: 'offer_mobile_payment',
+            label: 'Offer mobile wallets',
+            hint: 'The cashier types the transaction number.',
+            type: 'boolean',
+            defaultValue: false,
+          },
+          {
+            key: 'offer_bank_transfer',
+            label: 'Offer bank transfers',
+            hint: 'The cashier types the transfer’s reference.',
+            type: 'boolean',
+            defaultValue: false,
+          },
+          {
+            key: 'offer_check',
+            label: 'Offer cheques',
+            hint: 'The cashier types the cheque number.',
+            type: 'boolean',
+            defaultValue: false,
           },
         ],
       },
@@ -155,6 +178,82 @@ export const RULE_GROUPS: readonly RuleGroup[] = [
             min: 0,
             max: 100,
             hint: 'Charged on change-of-mind returns after the free days.',
+          },
+        ],
+      },
+      {
+        title: 'Service charge',
+        rules: [
+          {
+            key: 'service_charge_pct',
+            label: 'Service charge (%)',
+            type: 'number',
+            defaultValue: 0,
+            min: 0,
+            max: 100,
+            hint: 'Added to orders on tills that serve tables, on the goods after discounts. 0 adds nothing.',
+          },
+          {
+            key: 'service_charge_taxed',
+            label: 'Tax the service charge',
+            hint: 'At the company’s own tax rate.',
+            type: 'boolean',
+            defaultValue: true,
+          },
+          {
+            key: 'service_charge_dine_in',
+            label: 'Charge dine-in orders',
+            type: 'boolean',
+            defaultValue: true,
+          },
+          {
+            key: 'service_charge_takeaway',
+            label: 'Charge takeaway orders',
+            type: 'boolean',
+            defaultValue: false,
+          },
+          {
+            key: 'service_charge_delivery',
+            label: 'Charge delivery orders',
+            type: 'boolean',
+            defaultValue: false,
+          },
+        ],
+      },
+      {
+        title: 'Kitchen tickets',
+        rules: [
+          {
+            key: 'kitchen_printer_kitchen',
+            label: 'Kitchen tickets print on',
+            type: 'printer',
+            defaultValue: '',
+            hint: 'An order still shows on the kitchen display. A network printer works only when LinearBits runs on a computer in the shop.',
+          },
+          {
+            key: 'kitchen_printer_grill',
+            label: 'Grill tickets print on',
+            type: 'printer',
+            defaultValue: '',
+          },
+          {
+            key: 'kitchen_printer_bar',
+            label: 'Bar tickets print on',
+            type: 'printer',
+            defaultValue: '',
+          },
+          {
+            key: 'kitchen_printer_pastry',
+            label: 'Pastry tickets print on',
+            type: 'printer',
+            defaultValue: '',
+          },
+          {
+            key: 'kitchen_paper_narrow',
+            label: 'Network printers use narrow paper',
+            hint: '58 mm instead of 80 mm. The till’s own printer keeps its own paper size.',
+            type: 'boolean',
+            defaultValue: false,
           },
         ],
       },

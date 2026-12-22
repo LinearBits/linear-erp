@@ -12,6 +12,7 @@ import { currencyDecimals } from '../lib/checkout';
 import { emailSaleReceipt, previewReceipt, printReceipt, type ReceiptHtml } from '../lib/posApi';
 import { buildEscPosReceipt, printerManager } from '../lib/hardware/printerManager';
 import type { ReceiptLanguage } from '../lib/hardware/receiptTemplate';
+import { paymentDetailsOf } from '../lib/salesLedger';
 import { receiptTendersFromPayments } from '../lib/tender';
 import { errorText } from '../lib/errors';
 import type { SaleReceipt } from '../lib/receiptTypes';
@@ -142,6 +143,7 @@ function PrintedReceiptBody({
           receiptTendersFromPayments(
             payments?.items ?? [],
             Number(saleRecord?.['change_given']) || 0,
+            paymentDetailsOf(saleRecord),
           ),
         storeName: strField('name') || company?.name || 'LinearBits POS',
         taxId: strField('tax_id'),

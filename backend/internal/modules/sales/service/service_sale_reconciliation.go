@@ -38,6 +38,9 @@ type saleReconcileLine struct {
 //   - each line's tax is taxed on its net and rounded on its own, added on top
 //     of the net or, when the company's prices include tax, backed out of it;
 //     the sale tax is the sum of the line taxes;
+//   - a service charge on the sale's order type (serviceChargeFor) is one more
+//     line, on the goods after their discounts; it is part of the subtotal the
+//     sale is booked at, not of the one the client sends;
 //   - the total is the subtotal less the discount, plus the tax unless prices
 //     include it.
 //
@@ -268,6 +271,21 @@ func (s *DefaultService) reconcileSaleTotals(
 	}
 	p.ManualDiscount = saleRound(p, math.Max(0, effectiveDiscount-verifiedPromo-couponDiscount))
 	p.DiscountApprovedBy = approvedBy
+
+	charge, err := s.serviceChargeFor(ctx, repo, p, lines, lineDiscounts)
+	if err != nil {
+		return p, err
+	}
+	if charge != nil {
+		p.Items = append(append([]types.ProcessSaleItem(nil), p.Items...), charge.item)
+		lines = append(lines, charge.line)
+		lineDiscounts = append(lineDiscounts, 0)
+		SaleItems = append(SaleItems, charge.saleItem(p))
+		ProductByID[charge.item.ProductID] = charge.line.product
+		taxProfiles[charge.item.ProductID] = charge.tax
+		subtotalMinor += saleMinor(p, charge.line.gross)
+		serverSubtotal = money.FromMinor(subtotalMinor, decimals)
+	}
 
 	// A tax-exempt customer pays no tax on any line, as if every product
 	// were exempt (docpricing.Pricing.TaxExempt for documents).

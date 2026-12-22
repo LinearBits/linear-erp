@@ -148,6 +148,8 @@ interface ReceiptLine {
   readonly unitPrice: number;
   readonly amount: number;
   readonly discount: number;
+  /** The company's service charge, which checkout books as a line. */
+  readonly serviceCharge?: boolean | undefined;
 }
 
 /**
@@ -191,16 +193,36 @@ export function receiptLines(items: unknown, pricesIncludeTax = false): readonly
         unitPrice,
         amount,
         discount,
+        serviceCharge: item['is_service_charge'] === true || undefined,
       };
     });
 }
 
+/** How a sale was paid, as checkout keeps it on the sale. */
+export function paymentDetailsOf(
+  sale: Readonly<ErpRecord> | null | undefined,
+): Readonly<Record<string, unknown>> | null {
+  const payload = sale?.['raw_payload'];
+  if (!payload || typeof payload !== 'object') return null;
+  const details = (payload as Record<string, unknown>)['payment_details'];
+  return details && typeof details === 'object' ? (details as Record<string, unknown>) : null;
+}
+
+/** What a sale keeps of its buyer's age check, or null when it needed none. */
+export function saleAgeCheck(sale: ErpRecord): string | null {
+  const payload = sale['raw_payload'];
+  const check =
+    payload && typeof payload === 'object'
+      ? (payload as Record<string, unknown>)['age_check']
+      : null;
+  if (!check || typeof check !== 'object') return null;
+  const { min_age: minAge, verified } = check as Record<string, unknown>;
+  return verified === true
+    ? `Checked, ${String(minAge)} or older`
+    : `Not checked (sold offline, needs ${String(minAge)})`;
+}
+
 /** The tip on a sale, kept in its payment details. */
 export function saleTip(sale: ErpRecord): number {
-  const payload = sale['raw_payload'];
-  if (!payload || typeof payload !== 'object') return 0;
-  const details = (payload as Record<string, unknown>)['payment_details'];
-  return details && typeof details === 'object'
-    ? num((details as Record<string, unknown>)['tip_amount'])
-    : 0;
+  return num(paymentDetailsOf(sale)?.['tip_amount']);
 }

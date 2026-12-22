@@ -416,6 +416,9 @@ const REFUND_LABELS: Readonly<Record<string, string>> = {
   exchange_credit: 'Exchange credit',
   gift_card: 'Back onto the gift card',
   account_credit: 'Customer account',
+  mobile_payment: 'Mobile wallet',
+  bank_transfer: 'Bank transfer',
+  check: 'Bank (paid by cheque)',
 };
 
 export function refundLabel(method: string): string {

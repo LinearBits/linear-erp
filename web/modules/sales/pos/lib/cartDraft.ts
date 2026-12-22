@@ -6,6 +6,7 @@ import {
   type ParkedExchangeCredit,
   type ParkedTable,
 } from './parked';
+import type { OrderType } from './tableService';
 
 /**
  * The sale in hand, kept in this tab's session storage so a reload (or a slip
@@ -23,6 +24,7 @@ export interface CartDraft {
   readonly exchangeCredit?: ParkedExchangeCredit | null | undefined;
   readonly table?: ParkedTable | null | undefined;
   readonly ticketIds?: readonly string[] | undefined;
+  readonly orderType?: OrderType | undefined;
 }
 
 export function cartDraftKey(registerId: string): string {
@@ -46,6 +48,7 @@ export function serializeCartDraft(
     ...(draft.exchangeCredit ? { exchangeCredit: draft.exchangeCredit } : {}),
     ...(draft.table ? { table: draft.table } : {}),
     ...(draft.ticketIds && draft.ticketIds.length > 0 ? { ticketIds: draft.ticketIds } : {}),
+    ...(draft.orderType ? { orderType: draft.orderType } : {}),
   });
 }
 
@@ -99,7 +102,8 @@ export function useCartDraft({
   const keptUnder = useRef('');
   const restore = useRef(onRestore);
   restore.current = onRestore;
-  const { lines, discount, customerId, couponCode, exchangeCredit, table, ticketIds } = draft;
+  const { lines, discount, customerId, couponCode, exchangeCredit, table, ticketIds, orderType } =
+    draft;
 
   useEffect(() => {
     if (!registerId || !sessionId) return;
@@ -131,6 +135,7 @@ export function useCartDraft({
             exchangeCredit,
             table,
             ticketIds,
+            orderType,
           }),
         );
       } else {
@@ -150,5 +155,6 @@ export function useCartDraft({
     exchangeCredit,
     table,
     ticketIds,
+    orderType,
   ]);
 }

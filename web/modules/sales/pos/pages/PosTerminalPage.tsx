@@ -62,6 +62,7 @@ export default function PosTerminalPage() {
   const [terminal, setTerminal] = useState<PairedTerminal | null>(null);
   const [cashiers, setCashiers] = useState<readonly TerminalCashier[]>([]);
   const [quickPinEnabled, setQuickPinEnabled] = useState(false);
+  const [clockEnabled, setClockEnabled] = useState(false);
   const [offlineReadyIds, setOfflineReadyIds] = useState<ReadonlySet<string>>(() => new Set());
   const [lastCashierId, setLastCashierId] = useState('');
   const [loadingCashiers, setLoadingCashiers] = useState(false);
@@ -99,6 +100,7 @@ export default function PosTerminalPage() {
         const roster = await fetchTerminalRoster();
         setCashiers(roster.cashiers);
         setQuickPinEnabled(roster.quickPinEnabled);
+        setClockEnabled(roster.clockEnabled);
         setFromDevice(false);
         if (target) {
           void keepTill(target, roster.cashiers);
@@ -390,6 +392,7 @@ export default function PosTerminalPage() {
           onSignedIn={signedIn}
           offlineUnlock={(input) => unlockOffline(terminal, input)}
           quickPinEnabled={quickPinEnabled}
+          clockEnabled={clockEnabled}
           offline={!online || fromDevice}
           offlineReadyIds={offlineReadyIds}
           lastCashierId={lastCashierId}

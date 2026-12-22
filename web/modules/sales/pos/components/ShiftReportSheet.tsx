@@ -14,6 +14,7 @@ import { EscPosBuilder } from '../lib/hardware/escpos';
 import { printerManager } from '../lib/hardware/printerManager';
 import { loadPages } from '../lib/loadPages';
 import { fetchTillSummary } from '../lib/posApi';
+import { paymentLabel } from '../lib/tender';
 import { tillLabel } from './TillSheetParts';
 
 /** A recorded amount, or null when the field is absent or unreadable (never a made-up 0). */
@@ -194,6 +195,11 @@ export function ShiftReportSheet({
       netSales: blind ? null : Math.max(0, totalSales - refunds),
       cashSales: blind ? null : (summary?.totalCash ?? byMethod['cash'] ?? 0),
       cardSales: blind ? null : (summary?.totalCard ?? byMethod['card'] ?? 0),
+      /** The ways other than cash and card, each with what it took. */
+      otherSales: Object.entries((blind ? null : summary?.byTender) ?? {})
+        .filter(([key, amount]) => key !== 'cash' && key !== 'card' && amount !== 0)
+        .map(([key, amount]) => ({ label: `${paymentLabel(key)} sales`, amount }))
+        .toSorted((a, b) => b.amount - a.amount || a.label.localeCompare(b.label)),
       opening,
       cashIn,
       cashOut,
@@ -261,9 +267,13 @@ export function ShiftReportSheet({
         .separator('-', width)
         .twoColumns('Opening float', plainMoney(stats.opening), width)
         .twoColumns('Cash sales', plainMoney(stats.cashSales), width)
-        .twoColumns('Card sales', plainMoney(stats.cardSales), width)
-        .twoColumns('Paid in', plainMoney(stats.cashIn), width)
-        .twoColumns('Paid out', plainMoney(stats.cashOut), width);
+        .twoColumns('Card sales', plainMoney(stats.cardSales), width);
+      for (const sale of stats.otherSales) b.twoColumns(sale.label, plainMoney(sale.amount), width);
+      b.twoColumns('Paid in', plainMoney(stats.cashIn), width).twoColumns(
+        'Paid out',
+        plainMoney(stats.cashOut),
+        width,
+      );
       if (stats.expected !== null || stats.blind) {
         b.twoColumns('Expected drawer', plainMoney(stats.expected), width);
       }
@@ -315,6 +325,7 @@ export function ShiftReportSheet({
       ['Opening float', money(stats.opening)],
       ['Cash sales', shown(stats.cashSales)],
       ['Card sales', shown(stats.cardSales)],
+      ...stats.otherSales.map((sale) => [sale.label, money(sale.amount)] as const),
       ['Paid in', money(stats.cashIn)],
       ['Paid out', money(stats.cashOut)],
       ...(stats.expected !== null || stats.blind
@@ -415,6 +426,9 @@ export function ShiftReportSheet({
             <Row label="Opening float" value={money(stats.opening)} />
             <Row label="Cash sales" value={shown(stats.cashSales)} />
             <Row label="Card sales" value={shown(stats.cardSales)} />
+            {stats.otherSales.map((sale) => (
+              <Row key={sale.label} label={sale.label} value={money(sale.amount)} />
+            ))}
             <Row label="Paid in" value={money(stats.cashIn)} />
             <Row label="Paid out" value={money(stats.cashOut)} />
             <Row

@@ -74,12 +74,12 @@ Schema `commerce`, 10 modules.
 | [`catalog`](internal/modules/catalog) | Product Catalog | Products, variants, categories, brands, attributes, units of measure and barcode management. |
 | [`giftcards`](internal/modules/giftcards) | Gift Cards | Sell, top up and redeem gift cards, with a ledger of every balance change. |
 | [`loyalty`](internal/modules/loyalty) | Loyalty Rewards | Loyalty programs: customers earn points on purchases and redeem them at the till. |
-| [`pos`](internal/modules/pos) | Point of Sale | Cashier sessions, registers, cash management, and terminal config. |
-| [`pos_session`](internal/modules/pos_session) | POS Device & Cashier Sessions | Device pairing, cashier PIN/badge login, session tokens and tenant security for POS terminals. |
+| [`pos`](internal/modules/pos) | Point of Sale | Cashier sessions, registers, cash management, shift totals by way to pay, terminal config, and table service: kitchen tickets with their order type, and each station's printer. |
+| [`pos_session`](internal/modules/pos_session) | POS Device & Cashier Sessions | Device pairing, cashier PIN/badge login, staff clock-in at the till, session tokens and tenant security for POS terminals. |
 | [`promotions`](internal/modules/promotions) | Promotions Engine | Promotions that discount sales at the till. |
 | [`returns`](internal/modules/returns) | Returns & Exchanges | Customer returns, exchanges and refunds against the original sale. |
 | [`rma`](internal/modules/rma) | RMA Management | Return authorization requests and the items they cover. |
-| [`sales`](internal/modules/sales) | Sales | Sales orders, promotions, price lists, coupons, receipt templates and POS sales policies. |
+| [`sales`](internal/modules/sales) | Sales | Sales orders, promotions, price lists, coupons, receipt templates, POS sales policies, the buyer's age check, order types and the service charge. |
 
 ### Supply chain and inventory
 
@@ -112,7 +112,7 @@ Schema `people`, 10 modules.
 | --- | --- | --- |
 | [`benefits`](internal/modules/benefits) | Employee Benefits | Benefit plans and employee enrollments. |
 | [`commissions`](internal/modules/commissions) | Sales Commissions | Commission rules and the commission entries they earn on sales. |
-| [`hr`](internal/modules/hr) | HR | Human resources: employees, leave requests and attendance. |
+| [`hr`](internal/modules/hr) | HR | Human resources: employees, leave requests and attendance, clocked in the browser or at a paired till. |
 | [`payroll`](internal/modules/payroll) | Payroll | Payroll runs, payslips and salary components. |
 | [`performance`](internal/modules/performance) | Performance Reviews | Employee goals and performance reviews. |
 | [`recruitment`](internal/modules/recruitment) | Applicant Tracking | Job postings and the applications made to them. |

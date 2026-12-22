@@ -70,6 +70,13 @@ func salePaymentDetails(req types.ProcessSaleRequest) ([]byte, error) {
 	if len(req.PaymentDetails.CardReferences) > 0 {
 		details["card_references"] = req.PaymentDetails.CardReferences
 	}
+	if len(req.PaymentDetails.TenderReferences) > 0 {
+		refs, err := cleanTenderReferences(req.PaymentDetails.TenderReferences)
+		if err != nil {
+			return nil, err
+		}
+		details["tender_references"] = refs
+	}
 	if id := strings.TrimSpace(req.PaymentDetails.ExchangeReturnID); id != "" {
 		details["exchange_return_id"] = id
 	}
@@ -104,7 +111,6 @@ func (s *DefaultService) parseSaleParams(
 	if !saleAmountIsFinite(req.TipAmount) || req.TipAmount.IsNegative() {
 		return saleParams{}, ctx, apperr.Validation("tip_amount must be a non-negative finite number")
 	}
-	Total := resolvedSaleTotal(Subtotal, Tax, Discount, req.Total)
 	Currency := saleCurrencyOrDefault(req.Currency)
 	PaymentMethod := strings.TrimSpace(req.PaymentMethod)
 	PaymentDetails, err := salePaymentDetails(req)
@@ -115,6 +121,20 @@ func (s *DefaultService) parseSaleParams(
 	SaleID := saleID(resolved.TenantID, resolved.CompanyID, req.IdempotencyKey)
 
 	Items := req.Items
+	if err := withoutServiceChargeLines(Items); err != nil {
+		return saleParams{}, ctx, err
+	}
+	OrderType, err := saleOrderType(req.OrderType)
+	if err != nil {
+		return saleParams{}, ctx, err
+	}
+	var ServiceCharge decimal.Decimal
+	if req.ServiceCharge != nil {
+		if ServiceCharge = *req.ServiceCharge; !saleAmountIsFinite(ServiceCharge) || ServiceCharge.IsNegative() {
+			return saleParams{}, ctx, apperr.Validation("service_charge must be a non-negative finite number")
+		}
+	}
+	Total := resolvedSaleTotal(Subtotal.Add(ServiceCharge), Tax, Discount, req.Total)
 
 	return saleParams{
 		SaleID:                SaleID,
@@ -143,6 +163,9 @@ func (s *DefaultService) parseSaleParams(
 		TipAmount:             req.TipAmount,
 		WarehouseID:           req.WarehouseID,
 		Notes:                 req.Notes,
+		VerifiedAge:           req.VerifiedAge,
+		OrderType:             OrderType,
+		ServiceCharge:         ServiceCharge,
 		AppliedPromos:         req.AppliedPromos,
 		CouponCode:            strings.TrimSpace(req.CouponCode),
 		CouponDiscount:        req.CouponDiscount,
@@ -225,6 +248,9 @@ func (s *DefaultService) ProcessSaleTransaction(
 		if reconcileErr != nil {
 			return reconcileErr
 		}
+		if p, reconcileErr = checkSaleAge(p); reconcileErr != nil {
+			return reconcileErr
+		}
 		if p, reconcileErr = s.resolveSaleTendersChecked(txCtx, repo, p); reconcileErr != nil {
 			return reconcileErr
 		}
@@ -250,6 +276,7 @@ func (s *DefaultService) ProcessSaleTransaction(
 				}
 			}
 		}
+		s.auditSaleAge(txCtx, p)
 		issuedGiftCards, err := s.issueSaleGiftCards(txCtx, p)
 		if err != nil {
 			return err
@@ -334,6 +361,9 @@ func (s *DefaultService) resolveSaleTendersChecked(ctx context.Context, repo plu
 		return p, err
 	}
 	if err := s.checkAcceptedTenders(ctx, resolved); err != nil {
+		return p, err
+	}
+	if err := checkTenderReferences(resolved); err != nil {
 		return p, err
 	}
 	if err := validateLoyaltyRedemption(ctx, repo, resolved, rate); err != nil {

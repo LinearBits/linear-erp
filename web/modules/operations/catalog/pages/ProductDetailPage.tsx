@@ -57,6 +57,8 @@ const PRODUCT_FIELDS = [
   'brand_id',
   'supplier_id',
   'available_in_pos',
+  'requires_age_verification',
+  'min_age',
   'lead_time_days',
   'updated_at',
 ];

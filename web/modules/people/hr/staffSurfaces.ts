@@ -200,6 +200,13 @@ export const timeLogsSurface = defineEntitySurface({
   ],
 });
 
+/** Where a clock time was taken: HR typing or correcting one makes it theirs. */
+const CLOCK_SOURCES = [
+  { value: 'web', label: 'Own screen', tone: 'neutral' },
+  { value: 'till', label: 'Till', tone: 'accent' },
+  { value: 'manual', label: 'Entered by HR', tone: 'warn' },
+] as const;
+
 export const attendanceSurface = defineEntitySurface({
   id: 'attendance',
   entity: 'Attendance',
@@ -238,6 +245,38 @@ export const attendanceSurface = defineEntitySurface({
     },
     { key: 'clock_in', label: 'Clock in', type: 'datetime', column: true },
     { key: 'clock_out', label: 'Clock out', type: 'datetime', column: true },
+    {
+      key: 'clock_in_source',
+      label: 'Clocked in from',
+      type: 'enum',
+      readOnly: true,
+      column: true,
+      options: CLOCK_SOURCES,
+    },
+    {
+      key: 'clock_in_register_id',
+      label: 'Clock-in register',
+      type: 'ref',
+      refEntity: 'Register',
+      readOnly: true,
+      column: false,
+    },
+    {
+      key: 'clock_out_source',
+      label: 'Clocked out from',
+      type: 'enum',
+      readOnly: true,
+      column: true,
+      options: CLOCK_SOURCES,
+    },
+    {
+      key: 'clock_out_register_id',
+      label: 'Clock-out register',
+      type: 'ref',
+      refEntity: 'Register',
+      readOnly: true,
+      column: false,
+    },
     { key: 'notes', label: 'Notes', type: 'longtext', column: false },
   ],
 });

@@ -193,6 +193,9 @@ type saleTenderEffectDetails struct {
 		CardID string  `json:"card_id"`
 		Amount float64 `json:"amount"`
 	} `json:"gift_card_redemptions"`
+	TenderReferences []struct {
+		Method string `json:"method"`
+	} `json:"tender_references"`
 	Loyalty struct {
 		PointsRedeemed float64 `json:"points_redeemed"`
 		// Discount is the client's own figure for the points' value (the

@@ -3,7 +3,7 @@ export type RuleValue = boolean | number | string;
 export interface StoreRule {
   readonly key: string;
   readonly label: string;
-  readonly type: 'boolean' | 'number' | 'integer' | 'digits';
+  readonly type: 'boolean' | 'number' | 'integer' | 'digits' | 'printer';
   readonly defaultValue: RuleValue;
   readonly hint?: string | undefined;
   readonly min?: number | undefined;

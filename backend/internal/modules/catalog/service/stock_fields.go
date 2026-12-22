@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"maps"
+	"math"
 	"strconv"
 	"strings"
 
@@ -42,6 +43,14 @@ func rejectNegativePrices(data map[string]any, fields []string) error {
 	return nil
 }
 
+// rejectInvalidMinAge refuses an age check for an age no buyer has (0: none set).
+func rejectInvalidMinAge(data map[string]any) error {
+	if v, ok := conv.AsFloat64(data["min_age"]); ok && (v < 0 || v > 99 || v != math.Trunc(v)) {
+		return apperr.Validation("min_age must be a whole number of years up to 99")
+	}
+	return nil
+}
+
 // productOnCreate fixes the inventory account a new product is carried in
 // (the one chosen, else the default for its product type).
 func productOnCreate(_ context.Context, data map[string]any) error {
@@ -55,6 +64,7 @@ func productOnCreate(_ context.Context, data map[string]any) error {
 		return err
 	}
 	if err := guardProductTracking(nil, data); err != nil {
+	if err := rejectInvalidMinAge(data); err != nil {
 		return err
 	}
 	if _, ok := data["is_active"]; !ok {
@@ -82,6 +92,7 @@ func (s *DefaultService) productOnUpdate(ctx context.Context, id string, data ma
 		return err
 	}
 	if err := rejectNegativePrices(data, reorderFields); err != nil {
+	if err := rejectInvalidMinAge(data); err != nil {
 		return err
 	}
 	if raw, present := data["inventory_account"]; present {
