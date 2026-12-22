@@ -130,6 +130,13 @@ func ExtractGraphDependencies(nodeList []wftypes.Node) GraphDependencies {
 			if tableID != "" && !isTemplateText(tableID) {
 				deps.DecisionTables = append(deps.DecisionTables, DependencyRef{Key: tableID, NodeID: n.ID})
 			}
+			logicKey := nodeInputString(n, "logicKey")
+			if logicKey != "" && !isTemplateText(logicKey) {
+				deps.Rules = append(deps.Rules, DependencyRef{Key: logicKey, NodeID: n.ID})
+				if entry := workflowcatalog.EntryOrCustomByKey(logicKey); entry != nil && entry.Module != "" && entry.Module != workflowcatalog.CustomLogicModule && entry.Module != "system" {
+					addModule(entry.Module)
+				}
+			}
 		case "edge-function":
 			fn := nodeInputString(n, "functionName")
 			if fn != "" && !isTemplateText(fn) {
@@ -510,7 +517,7 @@ func (s *Service) FindDependencies(ctx context.Context, kind, id string) (Depend
 		return impact, nil
 	}
 
-	workflows, err := s.listAllAutomationWorkflows(ctx)
+	workflows, err := s.listAllWorkflowsForDeps(ctx)
 	if err != nil {
 		return impact, err
 	}
@@ -561,7 +568,7 @@ func (s *Service) FindDependencies(ctx context.Context, kind, id string) (Depend
 	return impact, nil
 }
 
-func (s *Service) listAllAutomationWorkflows(ctx context.Context) ([]wftypes.Workflow, error) {
+func (s *Service) listAllWorkflowsForDeps(ctx context.Context) ([]wftypes.Workflow, error) {
 	const pageSize = 200
 	var out []wftypes.Workflow
 	for page := 1; page <= 25; page++ {
@@ -569,11 +576,7 @@ func (s *Service) listAllAutomationWorkflows(ctx context.Context) ([]wftypes.Wor
 		if err != nil {
 			return nil, err
 		}
-		for _, wf := range batch {
-			if wf.Kind == "" || wf.Kind == "workflow" || wf.Kind == "automation" {
-				out = append(out, wf)
-			}
-		}
+		out = append(out, batch...)
 		if len(batch) < pageSize {
 			break
 		}

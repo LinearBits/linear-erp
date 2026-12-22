@@ -185,3 +185,29 @@ func TestPublishedWorkflowOverlayAndStatus(t *testing.T) {
 	}
 	_ = coderevision.ResourceWorkflow
 }
+
+func TestExtractGraphDependencies_DecisionTableLogicKey(t *testing.T) {
+	nodes := []wftypes.Node{
+		{
+			ID:   "tbl",
+			Type: "decision-table",
+			Metadata: map[string]string{
+				"tableId":  "platform-default",
+				"logicKey": "promotions.apply",
+			},
+		},
+	}
+	deps := ExtractGraphDependencies(nodes)
+	if len(deps.Rules) != 1 || deps.Rules[0].Key != "promotions.apply" || deps.Rules[0].NodeID != "tbl" {
+		t.Fatalf("expected logicKey rule dep for decision-table metadata, got %+v", deps.Rules)
+	}
+	if len(deps.DecisionTables) != 1 || deps.DecisionTables[0].Key != "platform-default" {
+		t.Fatalf("expected tableId dep for decision-table metadata, got %+v", deps.DecisionTables)
+	}
+	if hits := matchDependency(nodes, "rule", "promotions.apply"); len(hits) != 1 || hits[0] != "tbl" {
+		t.Fatalf("expected matchDependency rule hit for logic-graph decision-table, got %+v", hits)
+	}
+	if hits := matchDependency(nodes, "module", "sales"); len(hits) != 1 {
+		t.Fatalf("expected sales module dependency from promotions.apply, got %+v", hits)
+	}
+}
