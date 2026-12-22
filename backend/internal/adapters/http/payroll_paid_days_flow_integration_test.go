@@ -116,3 +116,17 @@ func TestHourlyHolidayPayHTTP(t *testing.T) {
 	}
 	f.refused(flowRunner, "updateHRSettings", map[string]any{"hourly_holiday_pay": "double"}, 422)
 }
+
+// A company whose first payroll is somebody's final pay: the leave it paid is
+// kept when a later run pays that person hours approved late.
+func TestLeavePaidByTheFirstFinalRunStaysPaidHTTP(t *testing.T) {
+	f := newPayrollFlow(t)
+	hana := f.employee("Hana", map[string]any{"salary_type": "hourly", "hourly_rate": 10, "employment_status": "terminated", "termination_date": "2026-05-20"})
+	f.leave(hana, f.leaveType("Annual", true), "2026-05-05", "2026-05-05")
+	final := f.run(map[string]any{"period_start": "2026-05-01", "period_end": "2026-05-31", "pay_date": "2026-05-20", "run_type": "final", "employee_ids": []string{hana}})
+	require.EqualValues(t, 80, f.slip(final["id"], hana)["gross_pay"])
+	f.approveRun(final["id"])
+	f.approvedHours(hana, "2026-05-12", 8)
+	june := f.run(map[string]any{"period_start": "2026-06-01", "period_end": "2026-06-30", "pay_date": "2026-06-30"})
+	require.EqualValues(t, 80, f.slip(june["id"], hana)["gross_pay"])
+}

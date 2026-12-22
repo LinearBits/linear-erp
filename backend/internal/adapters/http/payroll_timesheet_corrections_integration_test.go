@@ -237,3 +237,23 @@ func TestCorrectPaidHoursHTTP(t *testing.T) {
 	sami := f.employee("Sami", map[string]any{"salary": 3000})
 	f.refused(flowRunner, "correctPaidHours", map[string]any{"timesheet_id": f.approvedHours(sami, "2026-06-08", 8), "work_date": "2026-06-08", "hours": 9, "reason": "x"}, http.StatusUnprocessableEntity)
 }
+
+// A paid day that turns out to have been leave: the hours are corrected to
+// none and the leave is approved. The hours come off and the leave is paid.
+func TestCorrectedDayCanBePaidAsLeaveHTTP(t *testing.T) {
+	f := newPayrollFlow(t)
+	hana := f.employee("Hana", map[string]any{"salary_type": "hourly", "hourly_rate": 10})
+	sheet := f.approvedHours(hana, "2026-06-08", 8)
+	june := f.run(map[string]any{"period_start": "2026-06-01", "period_end": "2026-06-30", "pay_date": "2026-06-30"})
+	require.EqualValues(t, 80, f.slip(june["id"], hana)["net_pay"])
+	f.approveRun(june["id"])
+
+	item := f.call(flowRunner, "correctPaidHours", map[string]any{"timesheet_id": sheet, "work_date": "2026-06-08", "hours": 0, "reason": "she was on leave"})
+	f.call(flowApprover, "approvePayrollPayItems", map[string]any{"id": item["pay_item_id"]})
+	f.leave(hana, f.leaveType("Annual", true), "2026-06-08", "2026-06-08")
+	f.approvedHours(hana, "2026-07-01", 8)
+	july := f.run(map[string]any{"period_start": "2026-07-01", "period_end": "2026-07-31", "pay_date": "2026-07-31"})
+	slip := f.slip(july["id"], hana)
+	require.EqualValues(t, 160, slip["gross_pay"], "a day worked and a day of leave")
+	require.EqualValues(t, 80, slip["net_pay"], "less the day that was paid as worked")
+}
