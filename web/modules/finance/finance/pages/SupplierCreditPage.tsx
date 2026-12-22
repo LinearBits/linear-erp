@@ -73,7 +73,7 @@ export default function SupplierCreditPage() {
       }
     >
       <ErpStack>
-        <ErpPanel title="The bill" collapsible={false}>
+        <ErpPanel padded title="The bill" collapsible={false}>
           <Field label="Supplier bill" required>
             <RefPicker
               name="bill_id"
@@ -112,7 +112,7 @@ function CreditRecorded({
   const money = (value: number) => formatMoney(value, result.currency);
   const draft = result.status === 'draft';
   return (
-    <ErpPanel
+    <ErpPanel padded
       title={draft ? 'Draft credit note saved' : 'Credit note recorded'}
       collapsible={false}
     >
@@ -205,7 +205,7 @@ function CreditEntry({
   };
 
   return (
-    <ErpPanel
+    <ErpPanel padded
       title={`${preview.bill_number}${preview.supplier_name ? ` from ${preview.supplier_name}` : ''}`}
       collapsible={false}
     >

@@ -303,7 +303,7 @@ export default function ForecastOutlookPage() {
               />
             </ErpPanel>
             {summary && summary.candidates.length > 0 && (
-              <ErpPanel title="How the method was chosen">
+              <ErpPanel padded title="How the method was chosen">
                 <p className={cn(chromeText.sm, 'mb-2 text-ink3')}>
                   Each method forecast the most recent periods without seeing them. The one that
                   missed by least is used; a simpler method keeps the forecast unless another

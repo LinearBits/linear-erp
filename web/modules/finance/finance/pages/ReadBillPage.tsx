@@ -241,7 +241,7 @@ export default function ReadBillPage() {
     >
       <ErpStack>
         {!read && !draft && (
-          <ErpPanel title="The document" collapsible={false}>
+          <ErpPanel padded title="The document" collapsible={false}>
             <div className="flex flex-col gap-3">
               <Field
                 label="Bill (PDF or picture)"
@@ -300,7 +300,7 @@ export default function ReadBillPage() {
           </p>
         )}
         {read && bill && !bill.is_bill && (
-          <ErpPanel title="Not a supplier bill" collapsible={false}>
+          <ErpPanel padded title="Not a supplier bill" collapsible={false}>
             <div className="flex flex-col gap-3">
               <Checks reading={read.reading} />
               <div className="flex flex-wrap gap-2">
@@ -312,14 +312,14 @@ export default function ReadBillPage() {
         {draft && !saved && (!read || bill?.is_bill) && (
           <>
             {read && (
-              <ErpPanel title={`Read from ${read.fileName}`} collapsible={false}>
+              <ErpPanel padded title={`Read from ${read.fileName}`} collapsible={false}>
                 <div className="flex flex-col gap-3">
                   <Printed reading={read.reading} money={money} />
                   <Checks reading={read.reading} />
                 </div>
               </ErpPanel>
             )}
-            <ErpPanel title="The bill to save" collapsible={false}>
+            <ErpPanel padded title="The bill to save" collapsible={false}>
               <div className="flex flex-col gap-3">
                 <div className="grid gap-3 sm:grid-cols-2">
                   <Field
@@ -463,7 +463,7 @@ export default function ReadBillPage() {
           </>
         )}
         {saved && (
-          <ErpPanel title="Draft bill saved" collapsible={false}>
+          <ErpPanel padded title="Draft bill saved" collapsible={false}>
             <div className="flex flex-col gap-3">
               <p className="m-0 text-ink">
                 The ERP priced it at {money(saved.total)}: {money(saved.subtotal)} before tax and{' '}

@@ -406,7 +406,7 @@ export default function LedgerReviewPage() {
           </ErpPanel>
         )}
         {review?.benford && (
-          <ErpPanel title="First digits of the amounts">
+          <ErpPanel padded title="First digits of the amounts">
             <p className={cn(chromeText.sm, 'mt-0 mb-2 text-ink3')}>
               Amounts that grow out of ordinary trade lead with 1 about three times in ten and with
               9 about once in twenty (Benford’s law). Amounts made up, or kept under a limit, tend

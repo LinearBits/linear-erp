@@ -11,7 +11,7 @@ export interface CompanyRole {
   readonly hint: string;
 }
 
-const COMPANY_ROLES: readonly CompanyRole[] = [
+export const COMPANY_ROLES: readonly CompanyRole[] = [
   {
     value: 'company_admin',
     label: 'Admin',

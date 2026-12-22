@@ -143,7 +143,7 @@ function ReportView({
   const measures = report.columns.filter((column) => column.role === 'measure');
 
   return (
-    <ErpPanel title={title} collapsible={false}>
+    <ErpPanel padded title={title} collapsible={false}>
       <div className="flex flex-col gap-3">
         <p className="m-0 text-ink">{answer.summary}</p>
         <ul
@@ -349,7 +349,7 @@ export default function ReportPage() {
         )}
         {info && !info.reason && (
           <>
-            <ErpPanel collapsible={false}>
+            <ErpPanel padded collapsible={false}>
               <form onSubmit={onSubmit} className="flex flex-col gap-2">
                 <TextArea
                   aria-label={
@@ -424,7 +424,7 @@ export default function ReportPage() {
               />
             )}
             {answer && !report && !pending && (
-              <ErpPanel title="No report for that" collapsible={false}>
+              <ErpPanel padded title="No report for that" collapsible={false}>
                 <p className="m-0 whitespace-pre-wrap text-ink">{answer.summary}</p>
               </ErpPanel>
             )}
