@@ -13,9 +13,6 @@ import (
 	"github.com/LinearBits/linear-erp/internal/platform/salessettings"
 )
 
-// InvoicedQuantityField is how much of an order line its issued invoices bill.
-const InvoicedQuantityField = "invoiced_quantity"
-
 // syncSalesOrderBilling records on the order what its issued invoices
 // (except exclude, an invoice being voided) bill: each line's invoiced
 // quantity, and the status: confirmed when none bills it, invoiced when they
@@ -41,7 +38,7 @@ func (s *DefaultService) syncSalesOrderBilling(ctx context.Context, order map[st
 		if !ok || i >= len(lines) {
 			continue
 		}
-		row[InvoicedQuantityField] = lines[i].Quantity - open[i]
+		row[orderbilling.InvoicedField] = lines[i].Quantity - open[i]
 	}
 	closes := orderbilling.Closes(open)
 	patch := map[string]any{"items": items}

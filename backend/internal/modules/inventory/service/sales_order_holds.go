@@ -11,6 +11,7 @@ import (
 	"github.com/LinearBits/linear-erp/internal/modules/inventory/types"
 	"github.com/LinearBits/linear-erp/internal/pkg/conv"
 	"github.com/LinearBits/linear-erp/internal/pkg/defaultwarehouse"
+	"github.com/LinearBits/linear-erp/internal/pkg/orderbilling"
 	"github.com/LinearBits/linear-erp/internal/platform/db"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/negativestock"
@@ -191,8 +192,8 @@ func (s *DefaultService) ReleaseSalesOrderStock(ctx context.Context, orderID str
 func openOrderItems(items []map[string]any) []map[string]any {
 	out := make([]map[string]any, 0, len(items))
 	for _, item := range items {
-		open := conv.ToFloat64(item["quantity"]) - conv.ToFloat64(item["invoiced_quantity"])
-		if open <= 0.00005 {
+		open := orderbilling.ToShip(item)
+		if open == 0 {
 			continue
 		}
 		line := make(map[string]any, len(item))

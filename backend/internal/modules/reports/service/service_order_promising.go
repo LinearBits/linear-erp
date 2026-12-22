@@ -3,12 +3,15 @@ package service
 import (
 	"context"
 	"fmt"
+	"math"
 	"sort"
 	"strings"
 	"time"
 
 	"github.com/LinearBits/linear-erp/internal/modules/reports/types"
 	"github.com/LinearBits/linear-erp/internal/pkg/conv"
+	"github.com/LinearBits/linear-erp/internal/pkg/orderbilling"
+	"github.com/LinearBits/linear-erp/internal/platform/catalogrow"
 	"github.com/LinearBits/linear-erp/internal/platform/crud"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/logging"
@@ -37,7 +40,8 @@ var (
 	promiseStockFields   = []string{"id", "product_id", "quantity_on_hand", "quantity_reserved"}
 	promiseSupplyFields  = []string{"id", "purchase_order_id", "product_id", "quantity", "received_quantity"}
 	promisePOFields      = []string{"id", "status", "expected_at"}
-	promiseProductFields = []string{"id", "name", "sku"}
+	promiseHoldFields    = []string{"id", "reference_id", "product_id", "quantity"}
+	promiseProductFields = []string{"id", "name", "sku", "product_type", "track_inventory"}
 )
 
 // OrderPromisingRequest is the payload of getOrderPromising. Left out, the 50
@@ -104,7 +108,9 @@ type OrderPromising struct {
 // GetOrderPromising holds the open sales orders against stock and the
 // purchase orders on their way, product by product (see Promise). It counts a
 // product across all warehouses and variants, and a sales order as due on its
-// delivery day. It reads; it reserves nothing.
+// delivery day, for what it still has to ship. Stock a confirmed order holds
+// is there to fill it, so it is not taken off what is available as well. It
+// reads; it reserves nothing.
 func (s *DefaultReportService) GetOrderPromising(ctx context.Context, req OrderPromisingRequest) (*OrderPromising, error) {
 	ctx, span := observability.StartServiceSpan(ctx, "service.DefaultReportService.GetOrderPromising")
 	defer span.End()
@@ -137,6 +143,11 @@ func (s *DefaultReportService) GetOrderPromising(ctx context.Context, req OrderP
 	}
 	out.Incomplete = capped
 
+	catalog, err := s.promiseCatalog(ctx, scope, orderRows)
+	if err != nil {
+		return nil, err
+	}
+
 	type openOrder struct {
 		risk  OrderAtRisk
 		due   time.Time
@@ -145,6 +156,7 @@ func (s *DefaultReportService) GetOrderPromising(ctx context.Context, req OrderP
 	orders := map[string]*openOrder{}
 	demands := map[string][]PromiseDemand{}
 	committed := map[string]float64{}
+	var orderIDs []any
 	for _, row := range orderRows {
 		id := crud.Stringify(row["id"])
 		if id == "" {
@@ -166,8 +178,12 @@ func (s *DefaultReportService) GetOrderPromising(ctx context.Context, req OrderP
 			if !ok {
 				continue
 			}
-			product, quantity := strings.TrimSpace(crud.Stringify(item["product_id"])), conv.ToFloat64(item["quantity"])
+			product, quantity := strings.TrimSpace(crud.Stringify(item["product_id"])), orderbilling.ToShip(item)
 			if product == "" || quantity <= 0 {
+				continue
+			}
+			// A service or a product without stock control takes none.
+			if row := catalog[product]; row != nil && !catalogrow.ProductTracksStock(row) {
 				continue
 			}
 			if _, seen := perProduct[product]; !seen {
@@ -180,6 +196,7 @@ func (s *DefaultReportService) GetOrderPromising(ctx context.Context, req OrderP
 		}
 		order.risk.Lines = len(products)
 		orders[id] = order
+		orderIDs = append(orderIDs, id)
 		out.Summary.OpenOrders++
 		for _, product := range products {
 			demands[product] = append(demands[product], PromiseDemand{OrderID: id, Due: order.due, Quantity: perProduct[product]})
@@ -219,6 +236,10 @@ func (s *DefaultReportService) GetOrderPromising(ctx context.Context, req OrderP
 		onHand[product] += conv.ToFloat64(row["quantity_on_hand"])
 		reserved[product] += conv.ToFloat64(row["quantity_reserved"])
 	}
+	held, err := s.heldForOrders(ctx, scope, orderIDs)
+	if err != nil {
+		return nil, err
+	}
 
 	supplies, err := s.promiseSupplies(ctx, scope, lookupIDs, loc)
 	if err != nil {
@@ -228,7 +249,7 @@ func (s *DefaultReportService) GetOrderPromising(ctx context.Context, req OrderP
 	products := make([]PromisedProduct, 0, len(productIDs))
 	for _, product := range productIDs {
 		result := Promise(PromiseInput{
-			Today: today, OnHand: onHand[product], Reserved: reserved[product],
+			Today: today, OnHand: onHand[product], Reserved: math.Max(0, reserved[product]-held[product]),
 			Demands: demands[product], Supplies: supplies[product],
 		})
 		for i := range result.Shortfalls {
@@ -297,26 +318,54 @@ func (s *DefaultReportService) GetOrderPromising(ctx context.Context, req OrderP
 	if len(products) > limit {
 		products, out.Truncated = products[:limit], true
 	}
-	shown := make([]any, len(products))
-	for i, product := range products {
-		shown[i] = product.ProductID
-	}
-	// A product deleted since keeps its figures without a name.
-	nameRows, err := s.lookup(ctx, scope, "Product", "id", shown, promiseProductFields)
-	if err != nil {
-		return nil, err
-	}
-	names := make(map[string]map[string]any, len(nameRows))
-	for _, row := range nameRows {
-		names[crud.Stringify(row["id"])] = row
-	}
 	for i := range products {
-		if row := names[products[i].ProductID]; row != nil {
+		if row := catalog[products[i].ProductID]; row != nil {
 			products[i].Name = strings.TrimSpace(crud.Stringify(row["name"]))
 			products[i].SKU = strings.TrimSpace(crud.Stringify(row["sku"]))
 		}
 	}
 	out.Products = products
+	return out, nil
+}
+
+// promiseCatalog reads the products on the orders, by id. One deleted since is
+// left out: it keeps its figures without a name.
+func (s *DefaultReportService) promiseCatalog(ctx context.Context, scope map[string]any, orders []map[string]any) (map[string]map[string]any, error) {
+	var items []map[string]any
+	for _, order := range orders {
+		for _, raw := range conv.ExtractItems(order["items"]) {
+			if item, ok := raw.(map[string]any); ok {
+				items = append(items, item)
+			}
+		}
+	}
+	ids := idsOfStrings(items, func(item map[string]any) string { return strings.TrimSpace(crud.Stringify(item["product_id"])) })
+	rows, err := s.lookup(ctx, scope, "Product", "id", ids, promiseProductFields)
+	if err != nil {
+		return nil, err
+	}
+	out := make(map[string]map[string]any, len(rows))
+	for _, row := range rows {
+		out[crud.Stringify(row["id"])] = row
+	}
+	return out, nil
+}
+
+// heldForOrders reads what the orders hold of each product.
+func (s *DefaultReportService) heldForOrders(ctx context.Context, scope map[string]any, orderIDs []any) (map[string]float64, error) {
+	active := make(map[string]any, len(scope)+1)
+	for k, v := range scope {
+		active[k] = v
+	}
+	active["status"] = "active"
+	rows, err := s.lookup(ctx, active, "StockReservation", "reference_id", orderIDs, promiseHoldFields)
+	if err != nil {
+		return nil, err
+	}
+	out := map[string]float64{}
+	for _, row := range rows {
+		out[crud.Stringify(row["product_id"])] += conv.ToFloat64(row["quantity"])
+	}
 	return out, nil
 }
 

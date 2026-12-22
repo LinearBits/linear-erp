@@ -210,6 +210,20 @@ func Remaining(order []Line, invoices [][]Line) []float64 {
 	return open
 }
 
+// InvoicedField is how much of an order line its issued invoices bill, kept on
+// the order's line when one is issued or voided.
+const InvoicedField = "invoiced_quantity"
+
+// ToShip is how much of an order line (a row of the order's items) still has
+// to leave stock.
+func ToShip(item map[string]any) float64 {
+	open := conv.ToFloat64(item["quantity"]) - conv.ToFloat64(item[InvoicedField])
+	if open <= quantityEpsilon {
+		return 0
+	}
+	return open
+}
+
 // Closes reports whether nothing is left open.
 func Closes(open []float64) bool {
 	for _, q := range open {

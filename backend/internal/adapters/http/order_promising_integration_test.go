@@ -12,6 +12,7 @@ import (
 	"github.com/LinearBits/linear-erp/internal/adapters/repository"
 	typedrepo "github.com/LinearBits/linear-erp/internal/adapters/repository/postgres"
 	"github.com/LinearBits/linear-erp/internal/domain/events"
+	inventorytypes "github.com/LinearBits/linear-erp/internal/modules/inventory/types"
 	reportsservice "github.com/LinearBits/linear-erp/internal/modules/reports/service"
 	"github.com/LinearBits/linear-erp/internal/platform/crud"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
@@ -190,5 +191,45 @@ func TestOrderPromising(t *testing.T) {
 	seen, err := reports.GetOrderPromising(other, reportsservice.OrderPromisingRequest{})
 	if err != nil || seen.Summary.OpenOrders != 1 || len(seen.Products) != 1 || seen.Products[0].ProductID != theirs {
 		t.Fatalf("the other workspace sees %+v, %v", seen, err)
+	}
+}
+
+// What a confirmed order holds fills that order, and what it was invoiced for
+// is no longer wanted.
+func TestOrderPromisingCountsAConfirmedOrderOnce(t *testing.T) {
+	f := newTradeFixture(t, "Promise Once")
+	crate := f.product("Crate", 4, 10, nil)
+	visit := f.create("Product", map[string]any{"name": "Visit", "sku": "VISIT", "product_type": "service", "track_inventory": false})
+	reports := reportsservice.NewService(f.deps)
+	position := func(step string) (reportsservice.PromisingSummary, reportsservice.PromisedProduct) {
+		t.Helper()
+		got, err := reports.GetOrderPromising(f.scope, reportsservice.OrderPromisingRequest{})
+		f.must(step, err)
+		if len(got.Products) != 1 || got.Products[0].ProductID != crate {
+			t.Fatalf("%s: products = %+v, want the crate alone", step, got.Products)
+		}
+		return got.Summary, got.Products[0]
+	}
+
+	first := f.order(true, nil, orderLine(crate, 6, 10), orderLine(visit, 1, 50))
+	f.wantStock("confirmed", crate, 10, 6)
+	summary, p := position("one order")
+	if summary.OrdersAtRisk != 0 || summary.UnitsShort != 0 || p.Available != 10 || p.Committed != 6 || p.Short != 0 || p.PromisableNow != 4 {
+		t.Fatalf("a covered order = %+v %+v", summary, p)
+	}
+
+	// Four sit in a till cart: they are taken off once.
+	_, err := f.inventory.ReserveStock(f.scope, inventorytypes.ReserveStockRequest{
+		ProductID: crate, WarehouseID: f.warehouse, Quantity: 4, ReservationID: "cart-1",
+	})
+	f.must("cart", err)
+	if summary, p = position("with a cart"); summary.UnitsShort != 0 || p.Available != 6 || p.PromisableNow != 0 {
+		t.Fatalf("with a cart = %+v %+v", summary, p)
+	}
+
+	f.run("invoice two", "invoiceSalesOrder", map[string]any{"sales_order_id": first, "lines": []map[string]any{{"line": 0, "quantity": 2}}})
+	f.wantStock("two shipped", crate, 8, 8)
+	if summary, p = position("part invoiced"); summary.OpenOrders != 1 || summary.UnitsShort != 0 || p.Available != 4 || p.Committed != 4 || p.PromisableNow != 0 {
+		t.Fatalf("a part-invoiced order = %+v %+v", summary, p)
 	}
 }
