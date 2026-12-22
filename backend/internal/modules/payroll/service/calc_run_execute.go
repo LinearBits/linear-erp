@@ -223,6 +223,7 @@ func (s *Service) calculatePayrollRun(ctx context.Context, run payrollRunRef) er
 				"cost_recovered":                p.CostRecovered,
 				"advance_recovered":             p.AdvanceRecovered,
 				"is_hourly":                     p.Hourly,
+				"hourly_rate":                   p.HourlyRate,
 				"status":                        "draft",
 			}); err != nil {
 				return fmt.Errorf("create payslip for %s: %w", p.EmployeeID, err)

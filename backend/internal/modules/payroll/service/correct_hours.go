@@ -34,8 +34,8 @@ func (p *payrollRunPort) PaidHours(ctx context.Context, req types.PaidHoursReque
 
 // CorrectPaidHours settles a day whose hours were wrong when payroll paid
 // them. The payslip stays as it was issued: a draft pay item adds or takes
-// back the difference, priced as payroll prices hours (the hourly rate, and
-// the overtime rate over the daily limit). Asking for the hours the day
+// back the difference, priced as payroll priced the hours (the hourly rate
+// they were paid at, and the overtime rate over the daily limit). Asking for the hours the day
 // already has is refused, so a repeated request writes nothing.
 func (p *payrollRunPort) CorrectPaidHours(ctx context.Context, req types.CorrectPaidHoursRequest) (types.CorrectPaidHoursResult, error) {
 	var none types.CorrectPaidHoursResult
@@ -153,11 +153,14 @@ func (p *payrollRunPort) correctedDay(ctx context.Context, readSheet listRows, t
 		WorkDate: day.Format(time.DateOnly), HourlyRate: rate, Currency: currency,
 	}
 
-	paid, typed := false, false
+	paidIn, dayPaid, typed := "", false, false
 	var manual, clocked float64
 	err = scanRows(ctx, p.crud, "TimesheetEntry", company, map[string]any{"timesheet_id": timesheetID}, func(row map[string]any) error {
-		paid = paid || mapString(row, "paid_in_run_id") != ""
 		entry, ok := readPayrollHoursEntry(row)
+		// The run that paid the day itself, else one that paid the timesheet.
+		if run := mapString(row, "paid_in_run_id"); run != "" && !dayPaid {
+			paidIn, dayPaid = run, ok && entry.day.Equal(day)
+		}
 		if !ok || !timesheetEntryCounts(row) || !entry.day.Equal(day) {
 			return nil
 		}
@@ -172,8 +175,11 @@ func (p *payrollRunPort) correctedDay(ctx context.Context, readSheet listRows, t
 	if err != nil {
 		return out, err
 	}
-	if !paid {
+	if paidIn == "" {
 		return out, reopen
+	}
+	if out.HourlyRate, err = p.ratePaid(ctx, company, paidIn, employeeID, rate); err != nil {
+		return out, err
 	}
 	if out.TimesheetHours = clocked; typed {
 		out.TimesheetHours = manual
@@ -198,6 +204,19 @@ func (p *payrollRunPort) correctedDay(ctx context.Context, readSheet listRows, t
 	out.CorrectedHours = math.Round(out.CorrectedHours*100) / 100
 	out.Hours = math.Round((out.TimesheetHours+out.CorrectedHours)*100) / 100
 	return out, nil
+}
+
+// ratePaid is what a run paid the employee for an hour. A payslip from before
+// payroll kept it leaves the rate they have now.
+func (p *payrollRunPort) ratePaid(ctx context.Context, company map[string]any, runID, employeeID string, now float64) (float64, error) {
+	rate := now
+	err := scanRows(ctx, p.crud, "Payslip", company, map[string]any{"payroll_run_id": runID, "employee_id": employeeID}, func(row map[string]any) error {
+		if paid, ok := mapFloatOK(row, "hourly_rate"); ok && paid > 0 {
+			rate = paid
+		}
+		return nil
+	})
+	return rate, err
 }
 
 // hoursPay is what payroll pays a day of hours.

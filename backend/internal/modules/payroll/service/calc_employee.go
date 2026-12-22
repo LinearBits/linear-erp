@@ -239,9 +239,13 @@ func employeePayslip(ctx context.Context, emp map[string]any, components []map[s
 	lines = append(lines, employerLines...)
 
 	var paidHourly *bool
+	var hourlyRate *float64
 	if salary.paid {
 		hourly := isHourly(emp)
 		paidHourly = &hourly
+		if rate, ok := mapFloatOK(emp, "hourly_rate"); ok && hourly {
+			hourlyRate = &rate
+		}
 	}
 	return &types.PayslipPreviewDTO{
 		EmployeeID:   id,
@@ -260,6 +264,7 @@ func employeePayslip(ctx context.Context, emp map[string]any, components []map[s
 		LeaveDays:            leave.deductions,
 		RefundedLeaveDays:    leave.refundedLeaveID,
 		Hourly:               paidHourly,
+		HourlyRate:           hourlyRate,
 		PaidDays:             timeOff.days,
 		TakenBackDays:        leave.takenBackIDs,
 
