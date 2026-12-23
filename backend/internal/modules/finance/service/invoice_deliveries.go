@@ -64,7 +64,8 @@ func clearDeliveredGoods(doc map[string]any) error {
 // of goods the order's deliveries sent and no issued invoice bills yet, oldest
 // delivery first, with their serial numbers and batches. Inventory ships only
 // the rest (IssueInvoiceStock), so the goods leave stock once whichever came
-// first.
+// first. A line that ships nothing itself names the warehouse its goods left
+// from, which decides its cost center and where a credit note returns them.
 func (s *DefaultService) stampDeliveredGoods(ctx context.Context, order, doc map[string]any, billed [][]orderbilling.Line) error {
 	open, err := s.unbilledDeliveries(ctx, order, billed)
 	if err != nil || len(open) == 0 {
@@ -105,6 +106,9 @@ func (s *DefaultService) stampDeliveredGoods(ctx context.Context, order, doc map
 				orderbilling.FormatQuantity(sent), orderbilling.LineName(line, i), deliveryNumbers(parts)))
 		}
 		line[orderbilling.DeliveriesField], line[orderbilling.DeliveredField] = parts, sent
+		if rest <= 0.00005 && parts[0].WarehouseID != "" {
+			line["warehouse_id"] = parts[0].WarehouseID
+		}
 		invoiceLinePicks{
 			SerialNumbers: append(delivered.SerialNumbers, own.SerialNumbers...),
 			Batches:       orderbilling.JoinBatches(delivered.Batches, own.Batches),
@@ -181,6 +185,7 @@ func deliveryParts(delivery map[string]any) ([]orderbilling.DeliveredPart, error
 		}
 		part.OrderLine, part.Line = int(orderLine), i
 		part.DeliveryID, part.DeliveryNumber = conv.AsString(delivery["id"]), conv.AsString(delivery["delivery_number"])
+		part.WarehouseID = conv.AsString(delivery["warehouse_id"])
 		out = append(out, part)
 	}
 	return out, nil
