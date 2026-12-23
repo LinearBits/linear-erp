@@ -237,26 +237,39 @@ func (s *Service) makeExport(ctx context.Context, next queuedExport) error {
 	if _, err := file.Seek(0, io.SeekStart); err != nil {
 		return err
 	}
-	key := exportsFolder(next.tenantID) + uuid.NewString() + ".zip"
+	// The file's place is written down before the file is stored: whatever stops
+	// the server after that, the next attempt overwrites it or it is removed.
+	var key string
+	if err := s.db.QueryRow(tenant.BypassContext(ctx), `
+		UPDATE workspace_exports SET file_key = COALESCE(file_key, $2), updated_at = now()
+		 WHERE id = $1 AND status = 'running' RETURNING file_key`,
+		next.id, exportsFolder(next.tenantID)+uuid.NewString()+".zip").Scan(&key); err != nil {
+		return fmt.Errorf("copy %s is no longer being made: %w", next.id, err)
+	}
 	if err := files.Upload(ctx, key, file, "application/zip"); err != nil {
 		return err
 	}
 	tag, err := s.db.Exec(tenant.BypassContext(ctx), `
-		UPDATE workspace_exports SET status = 'ready', file_key = $2, size_bytes = $3, record_count = $4, file_count = $5,
-		       files_missing = $6, error = NULL, finished_at = now(), expires_at = $7, updated_at = now()
+		UPDATE workspace_exports SET status = 'ready', size_bytes = $2, record_count = $3, file_count = $4,
+		       files_missing = $5, error = NULL, finished_at = now(), expires_at = $6, updated_at = now()
 		 WHERE id = $1 AND status = 'running'`,
-		next.id, key, size, doc.RecordCount, doc.Files.Count, len(doc.Files.Missing), s.now().AddDate(0, 0, s.keepDays))
+		next.id, size, doc.RecordCount, doc.Files.Count, len(doc.Files.Missing), s.now().AddDate(0, 0, s.keepDays))
 	if err == nil && tag.RowsAffected() != 1 {
 		err = fmt.Errorf("copy %s is no longer being made", next.id)
 	}
 	if err != nil {
-		return errors.Join(err, files.Delete(ctx, key))
+		return errors.Join(err, files.Delete(context.WithoutCancel(ctx), key))
 	}
 	return nil
 }
 
+// expireExports removes the files whose time is over, and what a copy that was
+// given up left behind.
+
 func (s *Service) expireExports(ctx context.Context, remove func(context.Context, string) error) error {
-	rows, err := s.db.Query(ctx, `SELECT id, file_key FROM workspace_exports WHERE status = 'ready' AND expires_at <= $1`, s.now())
+	rows, err := s.db.Query(ctx, `
+		SELECT id, file_key FROM workspace_exports
+		 WHERE (status = 'ready' AND expires_at <= $1) OR (status = 'failed' AND file_key IS NOT NULL)`, s.now())
 	if err != nil {
 		return err
 	}
@@ -279,7 +292,9 @@ func (s *Service) expireExports(ctx context.Context, remove func(context.Context
 			failed = append(failed, err)
 			continue
 		}
-		if _, err := s.db.Exec(ctx, `UPDATE workspace_exports SET status = 'expired', file_key = NULL, updated_at = now() WHERE id = $1`, id); err != nil {
+		if _, err := s.db.Exec(ctx, `
+			UPDATE workspace_exports SET status = CASE WHEN status = 'ready' THEN 'expired' ELSE status END, file_key = NULL, updated_at = now()
+			 WHERE id = $1`, id); err != nil {
 			failed = append(failed, err)
 		}
 	}
