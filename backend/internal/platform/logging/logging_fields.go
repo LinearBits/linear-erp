@@ -189,7 +189,7 @@ func LogInfraErrorAndReturn(ctx context.Context, event, location, step string, e
 }
 
 // LogInfraFailure records an infrastructure error at error level.
-// It does not wrap err and does not downgrade canceled requests.
+// It does not wrap err.
 func LogInfraFailure(ctx context.Context, event, location, step string, err error) {
 	InfraEvent(
 		ctx, slog.LevelError, event,
@@ -200,7 +200,7 @@ func LogInfraFailure(ctx context.Context, event, location, step string, err erro
 }
 
 // LogErrorEvent records an error event with no extra attributes.
-// It does not wrap err and does not downgrade canceled requests.
+// It does not wrap err.
 func LogErrorEvent(ctx context.Context, event string, err error) {
 	InfraEvent(ctx, slog.LevelError, event, ErrorAttr(err))
 }
