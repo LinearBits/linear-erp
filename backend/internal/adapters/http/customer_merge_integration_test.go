@@ -240,6 +240,7 @@ func TestMergedCard_IsErasedWithTheCustomer(t *testing.T) {
 	a := newCRMApp(t)
 	keep, joined := a.customer("Ana Petrova", ""), a.customer("Ana Petrova", "ana@home.example")
 	a.exec(`UPDATE customers SET address = 'Lipova 4' WHERE id = $1`, joined)
+	a.exec(`INSERT INTO customer_enquiries (tenant_id, company_id, title, person_name, email) VALUES ($1, $2, 'Wedding of the Petrovas', 'Ana Petrova', 'ana@home.example')`, a.tenantID, a.companyID)
 	a.boss("mergeCustomers", map[string]any{"keep_id": keep, "join_id": joined})
 	svc := personaldata.New(a.deps.Config, a.deps.DB, a.deps.TxMgr, nil)
 	ask := func(id string) (personaldata.Request, error) {
@@ -252,6 +253,8 @@ func TestMergedCard_IsErasedWithTheCustomer(t *testing.T) {
 	_, err = ask(keep)
 	require.NoError(t, err)
 	require.Zero(t, a.number(`SELECT count(*) FROM customers WHERE id = ANY ($1) AND (full_name LIKE '%Petrova%' OR email IS NOT NULL OR address IS NOT NULL OR anonymized_at IS NULL)`, []string{keep, joined}))
+	require.Zero(t, a.number(`SELECT count(*) FROM customer_enquiries WHERE tenant_id = $1 AND (person_name LIKE '%Petrova%' OR title LIKE '%Petrova%' OR email <> '')`, a.tenantID),
+		"an enquiry that came from the address of the joined card")
 }
 
 func TestMergedCard_StaysClosed(t *testing.T) {

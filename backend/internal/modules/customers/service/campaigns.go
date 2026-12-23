@@ -540,7 +540,7 @@ func (c *Campaigns) stillWanted(ctx context.Context, m mailqueue.Stored) (bool, 
 	if errors.Is(err, pgx.ErrNoRows) {
 		return false, nil
 	}
-	return err == nil && p.Agreed && status == campaignSending, err
+	return err == nil && p.Agreed && p.Status == repository.PersonQueued && status == campaignSending, err
 }
 
 func (c *Campaigns) settled(ctx context.Context, m mailqueue.Stored, outcome mailqueue.Outcome) error {

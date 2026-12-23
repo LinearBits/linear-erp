@@ -48,7 +48,7 @@ var personalData = []pluginkit.PersonalTable{
 	{
 		Table: "customer_enquiries", Of: pluginkit.PersonCustomer, Label: "Enquiries",
 		Where: `t.customer_id = $2 OR (t.customer_id IS NULL AND EXISTS (SELECT 1 FROM customers c
-			WHERE c.tenant_id = t.tenant_id AND c.company_id = t.company_id AND c.id = $2
+			WHERE c.tenant_id = t.tenant_id AND c.company_id = t.company_id AND (c.id = $2 OR c.merged_into_id = $2)
 			  AND ((btrim(c.email) <> '' AND lower(btrim(c.email)) = lower(t.email)) OR (length(btrim(c.phone)) > 6 AND btrim(c.phone) = t.phone))))`,
 		Names: []string{"person_name"},
 		Clear: []string{"organisation", "email", "phone", "next_step", "notes"},
@@ -64,6 +64,7 @@ var personalData = []pluginkit.PersonalTable{
 	},
 	{
 		Table: "customer_campaign_people", Of: pluginkit.PersonCustomer, Label: "Email campaigns they were sent",
+		Where:    "t.customer_id = $2 OR t.customer_id IN (SELECT c.id FROM customers c WHERE c.tenant_id = t.tenant_id AND c.merged_into_id = $2)",
 		Clear:    []string{"unsubscribe_hash"},
 		Internal: []string{"unsubscribe_hash"},
 	},

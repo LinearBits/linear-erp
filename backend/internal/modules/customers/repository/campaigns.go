@@ -44,13 +44,14 @@ type CampaignPerson struct {
 
 // reached is the head of a query over the members of segment $3. agreed is
 // what the customer last said to marketing: a yes on the card, and no later no
-// on any card of the company with the same address.
+// on any card of the company with the same address. What was said on a card that
+// was joined to another stands on that one, and covers the address of both.
 const reached = `WITH refused AS MATERIALIZED (
 		SELECT DISTINCT lower(btrim(o.email)) AS address
 		  FROM (SELECT DISTINCT ON (k.customer_id) k.customer_id, k.granted FROM customer_consents k
 		         WHERE k.tenant_id = $1 AND k.company_id = $2 AND k.kind = 'marketing'
 		         ORDER BY k.customer_id, k.recorded_at DESC, k.id DESC) a
-		  JOIN customers o ON o.tenant_id = $1 AND o.company_id = $2 AND o.id = a.customer_id
+		  JOIN customers o ON o.tenant_id = $1 AND o.company_id = $2 AND COALESCE(o.merged_into_id, o.id) = a.customer_id
 		 WHERE NOT a.granted AND btrim(COALESCE(o.email, '')) <> ''
 	), members AS (
 		SELECT c.id, m.spent, lower(btrim(COALESCE(c.email, ''))) AS address,
@@ -166,13 +167,27 @@ func (r *PostgresRepository) QueuedSince(ctx context.Context, since time.Time) (
 	return n, err
 }
 
-const personColumns = `p.id, p.customer_id, p.status, p.reason, COALESCE(c.full_name, ''), btrim(COALESCE(c.email, '')), p.settled_at,
-	COALESCE(c.consent_marketing, false) AND c.anonymized_at IS NULL AND c.deleted_at IS NULL AND COALESCE((SELECT k.granted FROM customer_consents k
-		 WHERE k.tenant_id = p.tenant_id AND k.company_id = p.company_id AND k.customer_id = p.customer_id AND k.kind = 'marketing'
-		 ORDER BY k.recorded_at DESC, k.id DESC LIMIT 1), true)`
+// lastSaid is the latest answer about marketing on card o, or on the one it was
+// joined to.
+const lastSaid = `CROSS JOIN LATERAL (SELECT k.granted FROM customer_consents k
+	       WHERE k.tenant_id = o.tenant_id AND k.company_id = o.company_id AND k.customer_id = COALESCE(o.merged_into_id, o.id) AND k.kind = 'marketing'
+	       ORDER BY k.recorded_at DESC, k.id DESC LIMIT 1) said`
 
+// personColumns say of a person what reached says of the members of a segment,
+// as it is now. The two conditions on the other cards are apart so that each
+// finds them by an index.
+const personColumns = `p.id, c.id, p.status, p.reason, COALESCE(c.full_name, ''), btrim(COALESCE(c.email, '')), p.settled_at,
+	COALESCE(c.consent_marketing, false) AND c.anonymized_at IS NULL AND c.deleted_at IS NULL
+	AND NOT EXISTS (SELECT 1 FROM customers o ` + lastSaid + `
+		 WHERE o.tenant_id = c.tenant_id AND o.company_id = c.company_id AND o.id = c.id AND NOT said.granted)
+	AND NOT EXISTS (SELECT 1 FROM customers o ` + lastSaid + `
+		 WHERE o.tenant_id = c.tenant_id AND o.company_id = c.company_id AND o.email IS NOT NULL AND o.email <> '' AND o.deleted_at IS NULL
+		   AND lower(btrim(o.email)) = lower(btrim(c.email)) AND NOT said.granted)`
+
+// personFrom finds the card of a person: the one theirs was joined to, if it was.
 const personFrom = ` FROM customer_campaign_people p
-	JOIN customers c ON c.tenant_id = p.tenant_id AND c.company_id = p.company_id AND c.id = p.customer_id`
+	JOIN customers w ON w.tenant_id = p.tenant_id AND w.company_id = p.company_id AND w.id = p.customer_id
+	JOIN customers c ON c.tenant_id = w.tenant_id AND c.company_id = w.company_id AND c.id = COALESCE(w.merged_into_id, w.id)`
 
 func scanPerson(row pgx.CollectableRow) (CampaignPerson, error) {
 	var p CampaignPerson
@@ -316,21 +331,23 @@ func PersonOfLink(ctx context.Context, pool db.Pool, hash string) (CompanyRecord
 func (r *PostgresRepository) HoldStopped(ctx context.Context, personID string) (customerID, campaignID string, stopped bool, err error) {
 	scope := tenant.FromContext(ctx)
 	err = db.Querier(ctx, r.Pool).QueryRow(ctx, `
-		SELECT customer_id, campaign_id, unsubscribed_at IS NOT NULL FROM customer_campaign_people
-		 WHERE tenant_id = $1 AND company_id = $2 AND id = $3 FOR UPDATE`, scope.TenantID, scope.CompanyID, personID).
+		SELECT c.id, p.campaign_id, p.unsubscribed_at IS NOT NULL`+personFrom+`
+		 WHERE p.tenant_id = $1 AND p.company_id = $2 AND p.id = $3 FOR UPDATE OF p`, scope.TenantID, scope.CompanyID, personID).
 		Scan(&customerID, &campaignID, &stopped)
 	return customerID, campaignID, stopped, err
 }
 
-// CardsOfAddress are the customer and every other card of the company with the
-// same email address that says yes to marketing.
+// CardsOfAddress are the customer and every other card of the company that says
+// yes to marketing under the customer's email address, or that of a card that
+// was joined to theirs.
 func (r *PostgresRepository) CardsOfAddress(ctx context.Context, customerID string) ([]string, error) {
 	scope := tenant.FromContext(ctx)
 	rows, err := db.Querier(ctx, r.Pool).Query(ctx, `
-		SELECT o.id FROM customers c
-		  JOIN customers o ON o.tenant_id = c.tenant_id AND o.company_id = c.company_id
-		   AND (o.id = c.id OR (COALESCE(o.consent_marketing, false) AND btrim(COALESCE(c.email, '')) <> '' AND lower(btrim(o.email)) = lower(btrim(c.email))))
-		 WHERE c.tenant_id = $1 AND c.company_id = $2 AND c.id = $3 ORDER BY o.id FOR UPDATE OF o`,
+		SELECT o.id FROM customers o
+		 WHERE o.tenant_id = $1 AND o.company_id = $2 AND (o.id = $3 OR (o.merged_into_id IS NULL AND COALESCE(o.consent_marketing, false)
+		   AND o.email <> '' AND o.deleted_at IS NULL AND lower(btrim(o.email)) IN (SELECT lower(btrim(c.email)) FROM customers c
+		         WHERE c.tenant_id = $1 AND c.company_id = $2 AND (c.id = $3 OR c.merged_into_id = $3) AND btrim(COALESCE(c.email, '')) <> '')))
+		 ORDER BY o.id FOR UPDATE OF o`,
 		scope.TenantID, scope.CompanyID, customerID)
 	if err != nil {
 		return nil, err
