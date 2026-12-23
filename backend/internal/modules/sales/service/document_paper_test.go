@@ -121,7 +121,7 @@ func TestTillInvoicePaperAddsUp(t *testing.T) {
 	h, _ := newReceiptHarness(t, permissiveAuthPort{})
 	p := paperFor(t, h, "invoice", map[string]any{
 		"invoice_type": "sales", "status": "paid", "invoice_number": "INV-8", "currency": "EGP", "customer_name": "Walk-in",
-		"items": []any{map[string]any{"name": "Latte", "quantity": 2.0, "unit_price": 50.0, "line_total": 100.0, "tax_total": 12.6,
+		"items": []any{map[string]any{"name": "Latte", "quantity": 2.0, "unit_price": 45.0, "line_total": 90.0, "discount_total": 10.0, "tax_total": 12.6,
 			"serial_numbers": []any{"SN-1"}, "batches": []any{map[string]any{"batch_number": "B7", "quantity": 2.0}}}},
 		"subtotal": 100.0, "discount": 10.0, "tax": 12.6, "total": 102.6,
 	})
@@ -176,7 +176,7 @@ func TestPaperLinesInPacks(t *testing.T) {
 	lines, err := paperLines([]any{map[string]any{
 		"product_name": "Cola", "quantity": 24.0, "unit_price": 2.0833, "discount": 10.0, "discount_type": "percent",
 		"unit_of_measure": "Case", "units_per_pack": 12.0, "pack_quantity": 2.0, "pack_price": 25.0,
-	}})
+	}}, false)
 	if err != nil {
 		t.Fatal(err)
 	}

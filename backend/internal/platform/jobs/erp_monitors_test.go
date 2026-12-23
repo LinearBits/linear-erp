@@ -372,6 +372,10 @@ func TestRunERPMonitors_EmitsSLABreaches(t *testing.T) {
 	add("Ticket", "closed", 90*time.Hour, map[string]any{"status": "closed"})
 	add("SupportCase", "case", 90*time.Minute, nil)
 	add("SupportCase", "late-case", 90*time.Hour, nil)
+	// The outbox forgets a delivered event after a week: one that stays open is
+	// not announced again then.
+	add("Ticket", "forgotten", 10*24*time.Hour, nil)
+	add("SupportCase", "forgotten-case", 10*24*time.Hour, nil)
 
 	rec := &monitorEventRecorder{}
 	ctx := tenant.WithScope(context.Background(), tenant.Scope{TenantID: "t1", CompanyID: "c1"})

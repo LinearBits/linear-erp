@@ -37,13 +37,16 @@ const (
 )
 
 const companiesWithStaffSQL = `
-SELECT DISTINCT tenant_id::text, company_id::text FROM employees
-WHERE deleted_at IS NULL AND NOT COALESCE(archived, false) AND company_id IS NOT NULL
-	AND LOWER(COALESCE(employment_status, 'active')) NOT IN ('terminated', 'resigned')
+SELECT DISTINCT e.tenant_id::text, e.company_id::text FROM employees e
+JOIN tenants t ON t.id = e.tenant_id AND t.deleted_at IS NULL AND t.is_active
+JOIN companies c ON c.id = e.company_id AND c.tenant_id = e.tenant_id AND c.deleted_at IS NULL AND c.is_active
+WHERE e.deleted_at IS NULL AND NOT COALESCE(e.archived, false)
+	AND LOWER(COALESCE(e.employment_status, 'active')) NOT IN ('terminated', 'resigned')
 ORDER BY 1, 2`
 
 // RemindEveryCompany announces the dates that reached a reminder day, in every
-// company with staff. enabled, when set, skips tenants without the HR module.
+// company with staff that is not closed or suspended. enabled, when set, skips
+// tenants without the HR module.
 // A company that fails does not stop the others.
 func (s *StaffRecords) RemindEveryCompany(ctx context.Context, pool db.Pool, enabled func(ctx context.Context, tenantID, pluginID string) bool) error {
 	if pool == nil {

@@ -7,12 +7,14 @@ import (
 	"strings"
 	"time"
 
+	"github.com/LinearBits/linear-erp/internal/pkg/companyday"
 	"github.com/LinearBits/linear-erp/internal/pkg/conv"
 	"github.com/LinearBits/linear-erp/internal/platform/crud"
 	"github.com/LinearBits/linear-erp/internal/platform/db"
 	"github.com/LinearBits/linear-erp/internal/platform/entityplugin"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
+	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 )
 
 const entityAppointment = "Appointment"
@@ -229,7 +231,8 @@ func (s *Service) billBooking(ctx context.Context, data map[string]any) error {
 	}
 	label := "Booking: " + name
 	if start, err := parseAppointmentTime(data, "appointment_start"); err == nil && start != nil {
-		label += " on " + start.Format("2 Jan 2006 15:04")
+		loc := companyday.Location(ctx, s.deps.CRUD, tenant.FromContext(ctx).CompanyID)
+		label += " on " + start.In(loc).Format("2 Jan 2006 15:04")
 	}
 	line := map[string]any{
 		"appointment_id": conv.AsString(data["id"]),

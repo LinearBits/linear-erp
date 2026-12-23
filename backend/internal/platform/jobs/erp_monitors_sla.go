@@ -29,6 +29,11 @@ var supportDesks = []supportDesk{
 	{plugin: "support", entity: "SupportCase", numberField: "case_number", event: events.SupportCaseSLABreached},
 }
 
+// breachedFor is how long after a target passed its miss is still announced. It
+// is shorter than the outbox keeps the key that makes the announcement once, so
+// a ticket left open for weeks is not announced again every week.
+const breachedFor = 6 * 24 * time.Hour
+
 // scanSLABreaches emits an event for every open ticket or case whose first
 // reply or resolution is past due, once per record and target: a changed
 // priority or rule that moves the target counts as a new one.
@@ -72,7 +77,7 @@ func (d supportDesk) breaches(sc tenant.Scope, row map[string]any, now time.Time
 	due := supportsla.Of(row)
 	var out []events.Event
 	add := func(clock string, at time.Time) {
-		if at.IsZero() || !at.Before(now) {
+		if at.IsZero() || !at.Before(now) || now.Sub(at) > breachedFor {
 			return
 		}
 		out = append(out, events.Event{

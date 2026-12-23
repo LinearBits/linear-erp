@@ -44,12 +44,15 @@ type due struct{ tenantID, companyID, id string }
 
 // RunDue sends every schedule that is due and returns how many it handled. The
 // rows belong to every tenant, so finding them reads past row-level security;
-// each one is then claimed and run in its own tenant and company.
+// each one is then claimed and run in its own tenant and company. A company
+// that is closed or suspended keeps its schedules waiting.
 func (s *Service) RunDue(ctx context.Context) (int, error) {
 	now := s.deps.Now(ctx)
-	rows, err := s.deps.DB.Query(tenant.BypassContext(ctx), `SELECT tenant_id::text, company_id, id FROM report_schedules
-		WHERE is_active AND next_run_at <= $1 AND (claimed_until IS NULL OR claimed_until <= $1)
-		ORDER BY next_run_at LIMIT $2`, now, batchSize)
+	rows, err := s.deps.DB.Query(tenant.BypassContext(ctx), `SELECT r.tenant_id::text, r.company_id, r.id FROM report_schedules r
+		JOIN tenants t ON t.id = r.tenant_id AND t.deleted_at IS NULL AND t.is_active
+		JOIN companies c ON c.id = r.company_id AND c.tenant_id = r.tenant_id AND c.deleted_at IS NULL AND c.is_active
+		WHERE r.is_active AND r.next_run_at <= $1 AND (r.claimed_until IS NULL OR r.claimed_until <= $1)
+		ORDER BY r.next_run_at LIMIT $2`, now, batchSize)
 	if err != nil {
 		return 0, fmt.Errorf("schedules: find what is due: %w", err)
 	}

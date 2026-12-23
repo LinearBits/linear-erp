@@ -79,6 +79,7 @@ type TransactionReportResponse struct {
 	PeriodEnd    time.Time        // echoes period (if specified)
 	Transactions []map[string]any // transaction rows
 	RowCount     int              // count of transactions returned
+	Incomplete   bool             // the report stopped at its row limit
 	GeneratedAt  time.Time        // when the report was generated
 }
 

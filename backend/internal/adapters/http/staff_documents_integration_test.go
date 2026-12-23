@@ -443,3 +443,16 @@ func TestStaffDates_ManyInOneNotification(t *testing.T) {
 	require.Len(t, notes, 1)
 	require.Contains(t, notes[0], "And 2 more.")
 }
+
+func TestStaffDates_NobodyIsToldInASuspendedWorkspace(t *testing.T) {
+	f := newPapersFlow(t)
+	f.add(f.hr, "EmployeeDocument", map[string]any{"employee_id": f.staff.EmployeeID, "doc_type": "work_permit", "expires_on": "2026-12-10"})
+	remind := func() int {
+		require.NoError(t, f.papers.RemindEveryCompany(f.ctx, testutil.OpenIntegrationRLSDBPool(t, f.ctx), nil))
+		return len(f.notes(f.hr))
+	}
+	f.exec(`UPDATE tenants SET is_active = false WHERE id = $1`, f.tenantID)
+	require.Zero(t, remind())
+	f.exec(`UPDATE tenants SET is_active = true WHERE id = $1`, f.tenantID)
+	require.Equal(t, 1, remind())
+}

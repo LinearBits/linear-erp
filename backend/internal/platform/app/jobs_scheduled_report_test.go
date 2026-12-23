@@ -97,3 +97,43 @@ func TestScheduledReportReachesRecipientsAfterAFailedOne(t *testing.T) {
 		t.Fatalf("attachments: %+v", sender.last.Attachments)
 	}
 }
+
+type partialReports struct {
+	plugincaps.ReportsGenerationPort
+}
+
+func (partialReports) GenerateTransactionReport(context.Context, plugincaps.TransactionReportRequest) (*plugincaps.TransactionReportResponse, error) {
+	return &plugincaps.TransactionReportResponse{
+		Transactions: []map[string]any{{"transaction_date": "2026-12-01", "debit": 10.0, "credit": 0.0}, {"transaction_date": "2026-12-01", "debit": 0.0, "credit": 7.0}},
+		Incomplete:   true,
+	}, nil
+}
+
+func (partialReports) GenerateInventoryValuation(context.Context, plugincaps.InventoryValuationRequest) (*plugincaps.InventoryValuationResponse, error) {
+	return &plugincaps.InventoryValuationResponse{TotalValue: 5, Data: map[string]any{
+		"rows": []map[string]any{{"product_name": "Tea", "quantity": 3.0, "cost_unknown": true}}, "unknown_cost_rows": 1, "incomplete": true,
+	}}, nil
+}
+
+// A report that stopped at its row limit, or holds stock nobody has a cost for,
+// says so in the email, and gives no total of rows it did not read.
+func TestScheduledReportSaysWhatItLeavesOut(t *testing.T) {
+	for report, want := range map[string]string{"transaction_report": "", "inventory_valuation": "1 row has no cost"} {
+		sender := &failingFirstSender{tried: []string{"before"}}
+		runner := &scheduledReportRunner{
+			reports: partialReports{}, emailSvc: platformemail.NewService(sender),
+			pluginEnabled: func(context.Context, string, string) bool { return true }, companies: companyZone("UTC"),
+		}
+		if err := runner.Run(context.Background(), jobs.ScheduledReportsConfig{
+			ReportType: report, TenantID: "t1", CompanyID: "c1", Recipients: []string{"owner@example.test"},
+		}); err != nil {
+			t.Fatal(err)
+		}
+		if text := sender.last.Text; !strings.Contains(text, "The report stopped early") || !strings.Contains(text, want) {
+			t.Errorf("%s does not say what it leaves out:\n%s", report, text)
+		}
+		if report == "transaction_report" && strings.Contains(sender.last.Text, "Total") {
+			t.Errorf("%s gives a total of part of the rows:\n%s", report, sender.last.Text)
+		}
+	}
+}

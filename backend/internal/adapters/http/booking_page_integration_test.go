@@ -376,3 +376,63 @@ func TestBookingPageHoldsBackAFlood(t *testing.T) {
 		t.Fatalf("somebody else: %d", code)
 	}
 }
+
+func TestBookingPageOfASuspendedWorkspaceIsClosed(t *testing.T) {
+	w := bookingsWorld(t, true)
+	p := w.openPage(1)
+	_, booked, _ := w.visit("10.0.0.1", http.MethodPost, "/booking-pages/"+p.link, guest(p, w.inDays(3, 9), "nour@example.com"))
+	token := booked["token"].(string)
+	for name, sql := range map[string]string{
+		"suspended": `UPDATE tenants SET is_active = $2 WHERE id = $1`,
+		"deleted":   `UPDATE tenants SET deleted_at = CASE WHEN $2 THEN NULL ELSE now() END WHERE id = $1`,
+		"closed":    `UPDATE companies SET is_active = $2 WHERE tenant_id = $1`,
+	} {
+		w.exec(sql, w.tenantID, false)
+		if code, _, raw := w.visit("10.0.0.1", http.MethodGet, "/booking-pages/"+p.link, nil); code != http.StatusNotFound {
+			t.Errorf("%s: the page answers %d %s", name, code, raw)
+		}
+		if code, _, raw := w.visit("10.0.0.1", http.MethodPost, "/booking-pages/"+p.link, guest(p, w.inDays(4, 9), "late@example.com")); code != http.StatusNotFound {
+			t.Errorf("%s: took a booking: %d %s", name, code, raw)
+		}
+		if code, _, raw := w.visit("10.0.0.1", http.MethodPost, "/booking-visits/view", map[string]any{"token": token}); code != http.StatusNotFound {
+			t.Errorf("%s: the visit link answers %d %s", name, code, raw)
+		}
+		w.exec(sql, w.tenantID, true)
+		if code, _, raw := w.visit("10.0.0.1", http.MethodGet, "/booking-pages/"+p.link, nil); code != http.StatusOK {
+			t.Errorf("%s: after it came back: %d %s", name, code, raw)
+		}
+	}
+}
+
+// Somebody who left stays on the page until it is saved again, and gets no
+// visits meanwhile: none now, and none after a last day that is already set.
+func TestBookingPageOffersNobodyWhoLeft(t *testing.T) {
+	w := bookingsWorld(t, false)
+	p := w.openPage(2)
+	last := w.inDays(4, 0)
+	w.exec(`UPDATE employees SET termination_date = $2::date, leaving_status = 'resigned' WHERE id = $1`, p.staff[0], last.Format(time.DateOnly))
+	for days, want := range map[int]string{4: p.staff[0], 5: p.staff[1]} {
+		email := uuid.NewString()[:8] + "@example.com"
+		if code, _, raw := w.visit("10.0.0.1", http.MethodPost, "/booking-pages/"+p.link, guest(p, w.inDays(days, 9), email)); code != http.StatusOK {
+			t.Fatalf("day %d: %d %s", days, code, raw)
+		}
+		if got := w.text(`SELECT staff_id FROM appointments WHERE tenant_id = $1 AND invitee_email = $2`, w.tenantID, email); got != want {
+			t.Errorf("day %d is with %s, want %s", days, got, want)
+		}
+	}
+	_, booked, _ := w.visit("10.0.0.1", http.MethodPost, "/booking-pages/"+p.link, guest(p, w.inDays(3, 10), "nour@example.com"))
+	for _, id := range p.staff {
+		w.exec(`UPDATE employees SET employment_status = 'terminated', termination_date = NULL WHERE id = $1`, id)
+		if id == p.staff[0] {
+			// Their visit can be given to somebody who still works here.
+			to := w.inDays(5, 11).Format(time.RFC3339)
+			code, _, raw := w.visit("10.0.0.1", http.MethodPost, "/booking-visits/move", map[string]any{"token": booked["token"], "start": to})
+			if got := w.text(`SELECT staff_id FROM appointments WHERE tenant_id = $1 AND invitee_email = 'nour@example.com'`, w.tenantID); code != http.StatusOK || got != p.staff[1] {
+				t.Errorf("moved to %s: %d %s", got, code, raw)
+			}
+		}
+	}
+	if got := w.freeTimes(p.link, p.service, w.inDays(2, 0)); len(got) != 0 {
+		t.Errorf("times with nobody left: %v", got)
+	}
+}

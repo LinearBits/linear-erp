@@ -178,6 +178,7 @@ func TestRefusedReplyIsShownAndSentAgain(t *testing.T) {
 	}
 	w.box.Fail(nil)
 	w.must(http.MethodPut, "/entities/Ticket/"+id, map[string]any{"contact_email": "mona@example.com"})
+	w.must(http.MethodPut, "/entities/TicketComment/"+reply, map[string]any{"body": "Hello Mona"})
 	// Pressed twice at once: one mail.
 	var wg sync.WaitGroup
 	for range 3 {
@@ -187,6 +188,9 @@ func TestRefusedReplyIsShownAndSentAgain(t *testing.T) {
 	w.deliver()
 	if got := w.replyState(reply); got != "sent|mona@example.com||true" || len(w.box.Sent()) != 1 {
 		t.Fatalf("state = %s, sent = %d", got, len(w.box.Sent()))
+	}
+	if m := w.box.Sent()[0]; !strings.Contains(m.Text, "Hello Mona") || !strings.Contains(m.HTML, "Hello Mona") {
+		t.Fatalf("the reply was corrected and the old words went: %s", m.Text)
 	}
 	w.refuse(http.MethodPut, "/entities/Ticket/"+id, map[string]any{"contact_email": "not an address"})
 }

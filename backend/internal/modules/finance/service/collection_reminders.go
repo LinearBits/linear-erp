@@ -120,18 +120,25 @@ func (s *DefaultService) sendDueReminder(ctx context.Context, company *collectio
 }
 
 func (s *DefaultService) nextReminder(ctx context.Context, company *collectionCompany, customerID, oldest string, daysOverdue int) (string, error) {
-	notices, err := s.financeRepo.CollectionNotices(ctx, company.TenantID, company.CompanyID, []string{customerID}, noticeHistory, true)
+	notices, err := s.financeRepo.CollectionNotices(ctx, company.TenantID, company.CompanyID, []string{customerID}, noticeHistory, false)
 	if err != nil {
 		return "", err
 	}
+	notices = slices.DeleteFunc(notices, func(n types.CollectionNotice) bool { return !passedReminder(n) })
 	if stage := dueStage(company.settings.Policy, oldest, daysOverdue, notices, company.today, company.loc); stage != "" {
 		return stage, nil
 	}
 	return "", errReminderNotDue
 }
 
+// passedReminder reports whether the next stage follows n: it went, it may have
+// gone when the server stopped while sending it, or its tries are used up.
+func passedReminder(n types.CollectionNotice) bool {
+	return n.Status != types.NoticeFailed || (n.Automatic && n.Attempts >= reminderAttempts)
+}
+
 // dueStage is the reminder to send for a customer's oldest unpaid invoice: the
-// first of the stages it has reached that was not sent for it yet, "" when
+// first of the stages it has reached that did not pass for it yet, "" when
 // there is none. A stage waits after the last reminder as many days as the
 // policy puts between the two, so switching automatic reminders on over old
 // debts, or running late, never sends two at once.
