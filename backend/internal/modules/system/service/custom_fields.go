@@ -333,9 +333,17 @@ func (s *customFieldAdmin) Order(ctx context.Context, req OrderCustomFieldsReque
 		saved = slices.Clone(fields)
 		slices.SortStableFunc(saved, func(a, b customfields.Field) int { return place(a) - place(b) })
 		var labels []string
+		next, owner := 0, tenant.IsTenantAdminRole(tenant.FromContext(ctx).Role)
 		for i := range saved {
-			moved := saved[i].Position != i
-			saved[i].Position = i
+			position := next
+			if saved[i].CompanyID == "" && !owner {
+				// Other companies' fields can leave a gap before one that every
+				// company has. It stays where it is as long as there is room.
+				position = max(next, saved[i].Position)
+			}
+			next = position + 1
+			moved := saved[i].Position != position
+			saved[i].Position = position
 			labels = append(labels, saved[i].Label)
 			if !moved {
 				continue
@@ -344,7 +352,7 @@ func (s *customFieldAdmin) Order(ctx context.Context, req OrderCustomFieldsReque
 				return nil, err
 			}
 			if _, err := q.Exec(ctx, `UPDATE custom_field_definitions SET position = $2, updated_at = now() WHERE id = $1 AND tenant_id = $3::uuid`,
-				saved[i].ID, i, tenant.FromContext(ctx).TenantID); err != nil {
+				saved[i].ID, position, tenant.FromContext(ctx).TenantID); err != nil {
 				return nil, err
 			}
 		}
