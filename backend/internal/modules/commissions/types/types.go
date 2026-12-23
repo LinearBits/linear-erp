@@ -68,7 +68,7 @@ func PluginSpec() entityplugin.Spec {
 			},
 		},
 		Permissions: []entityplugin.PermissionSpec{
-			{Resource: "commission_entries", Actions: []string{"create", "edit"}},
+			{Resource: "commission_entries", Actions: []string{"view", "create", "edit"}},
 		},
 		Functions: []string{"calculateCommission", "getCommissionPayout", "approveCommissionEntries", "markCommissionEntriesPaid", "voidCommissionEntries"},
 	}

@@ -105,8 +105,10 @@ func (s *DefaultService) bindSaleSession(ctx context.Context, p saleParams) (sal
 	if session.CashierName != "" {
 		p.CashierName = session.CashierName
 	}
-	if _, err := salesperson.Check(ctx, s.Repo(), p.TenantID, p.CompanyID, p.SalesRepID); err != nil {
-		return p, err
+	if p.SalesRepID != "" {
+		if _, err := salesperson.Check(ctx, s.Repo(), p.TenantID, p.CompanyID, p.SalesRepID); err != nil {
+			return p, err
+		}
 	}
 	p.LateSale = session.Late
 	// Only a queue time the session accepted keeps the offline leniency.
