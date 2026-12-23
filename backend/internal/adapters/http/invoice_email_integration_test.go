@@ -32,8 +32,10 @@ type pdfMailbox struct {
 	mu   sync.Mutex
 	sent []email.Message
 	fail error
-	// refuse is an address the server does not take mail for.
-	refuse string
+	// refuse is an address the server does not take mail for, and refusal what
+	// it answers.
+	refuse  string
+	refusal error
 	// during runs while an email is on its way.
 	during func()
 }
@@ -51,6 +53,9 @@ func (m *pdfMailbox) service() *email.Service {
 				return "", m.fail
 			}
 			if m.refuse != "" && message.To[0] == m.refuse {
+				if m.refusal != nil {
+					return "", m.refusal
+				}
 				return "", errors.New("no such mailbox")
 			}
 			m.sent = append(m.sent, message)
@@ -275,6 +280,102 @@ func TestInvoiceEmail_FailuresAreRetriedThenTold(t *testing.T) {
 	require.Equal(t, http.StatusOK, code, out)
 	require.Equal(t, "sent", f.emailOf(down)["state"])
 	require.Empty(t, f.emailOf(down)["problem"])
+}
+
+// invoiceContacts are the people at a customer who get its invoices.
+type invoiceContacts []string
+
+func (c invoiceContacts) InvoiceContacts(context.Context, string) ([]string, error) { return c, nil }
+
+func (m *pdfMailbox) reached() (to []string) {
+	for _, message := range m.all() {
+		to = append(to, message.To...)
+	}
+	return to
+}
+
+// Of two people at a customer one gets the invoice at the first try. The next
+// tries are for the other one alone, and when the last one fails too somebody
+// is told.
+func TestInvoiceEmail_ANextTryIsForTheOnesItDidNotReach(t *testing.T) {
+	f := newPDFFlow(t)
+	crud.RegisterEntity("Notification", "system", f.deps)
+	f.deps.Registry.Register(plugincaps.CapInvoiceContacts, invoiceContacts{"ana@shop.example", "bo@shop.example"})
+	f.mail.refuse = "bo@shop.example"
+	due := func(invoice string) {
+		f.exec(`UPDATE invoice_emails SET next_attempt_at = now() WHERE invoice_id = $1`, invoice)
+	}
+	invoice := f.invoice("sales", "sent", f.customer("boss"))
+	f.queue(invoice, "boss")
+	for range 5 {
+		f.runQueue()
+		due(invoice)
+	}
+	require.Equal(t, []string{"ana@shop.example"}, f.mail.reached())
+	state := f.emailOf(invoice)
+	require.Equal(t, "sent", state["state"])
+	require.Equal(t, "ana@shop.example", state["sent_to"])
+	require.NotEmpty(t, state["problem"])
+	require.NotContains(t, state["problem"], "bo@shop.example", "a role may not see addresses")
+	require.Len(t, f.notices(), 1)
+
+	second := f.invoice("sales", "sent", f.customer("boss"))
+	f.queue(second, "boss")
+	f.runQueue()
+	require.Equal(t, "queued", f.emailOf(second)["state"])
+	f.mail.refuse = ""
+	due(second)
+	f.runQueue()
+	require.Equal(t, []string{"ana@shop.example", "ana@shop.example", "bo@shop.example"}, f.mail.reached())
+	require.Equal(t, "ana@shop.example, bo@shop.example", f.emailOf(second)["sent_to"])
+	require.Empty(t, f.emailOf(second)["problem"])
+	sent := f.mail.all()
+	require.NotEqual(t, sent[1].IdempotencyKey, sent[2].IdempotencyKey)
+	require.True(t, strings.HasSuffix(sent[2].IdempotencyKey, "/bo@shop.example"), "the key of the first try: "+sent[2].IdempotencyKey)
+}
+
+// An address that does not exist is not tried five times.
+func TestInvoiceEmail_ARefusalForGoodIsToldAtOnce(t *testing.T) {
+	f := newPDFFlow(t)
+	crud.RegisterEntity("Notification", "system", f.deps)
+	f.mail.refuse, f.mail.refusal = "ada@example.test", email.Permanent(errors.New("550 no such user"))
+	invoice := f.invoice("sales", "sent", f.customer("boss"))
+	f.queue(invoice, "boss")
+	f.runQueue()
+	require.Equal(t, "failed", f.emailOf(invoice)["state"])
+	require.Len(t, f.notices(), 1)
+}
+
+// What the daily limit holds back goes the next day and costs no try.
+func TestInvoiceEmail_TheDailyLimitOnlyPutsItOff(t *testing.T) {
+	f := newPDFFlow(t)
+	crud.RegisterEntity("Notification", "system", f.deps)
+	again := time.Now().Add(3 * time.Hour).UTC().Truncate(time.Second)
+	f.mail.fail = &email.Refusal{Reason: "Your workspace reached the 5 emails it may send in a day.", Again: again}
+	invoice := f.invoice("sales", "sent", f.customer("boss"))
+	f.queue(invoice, "boss")
+	f.runQueue()
+	state := f.emailOf(invoice)
+	require.Equal(t, "queued", state["state"], state)
+	require.Contains(t, state["problem"], "reached the 5 emails")
+	at, err := time.Parse(time.RFC3339, state["next_attempt_at"].(string))
+	require.NoError(t, err)
+	require.WithinDuration(t, again, at, time.Second)
+	var attempts int
+	require.NoError(t, f.owner.QueryRow(f.ctx, `SELECT attempts FROM invoice_emails WHERE invoice_id = $1`, invoice).Scan(&attempts))
+	require.Zero(t, attempts)
+	require.Empty(t, f.notices())
+}
+
+// A company that switched sales off for itself sends none of its invoices.
+func TestInvoiceEmail_ACompanyWithoutSalesSendsNone(t *testing.T) {
+	f := newPDFFlow(t)
+	f.queue(f.invoice("sales", "sent", f.customer("boss")), "boss")
+	on := func(ctx context.Context, tenantID, _ string) bool {
+		return tenantID == f.tenantID && tenant.FromContext(ctx).CompanyID != f.company
+	}
+	require.NoError(t, salesservice.SendQueuedInvoices(f.ctx, f.deps.DB, f.sales.(salesservice.QueuedInvoiceSender), on))
+	require.Zero(t, len(f.mail.all()))
 }
 
 // The emails of a workspace that switched sales off wait, and hold up nobody

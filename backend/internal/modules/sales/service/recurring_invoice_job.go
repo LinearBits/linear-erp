@@ -14,6 +14,7 @@ import (
 	"github.com/LinearBits/linear-erp/internal/platform/entityplugin"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/logging"
+	"github.com/LinearBits/linear-erp/internal/platform/pluginkit"
 	"github.com/LinearBits/linear-erp/internal/platform/salesperson"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 )
@@ -47,11 +48,11 @@ type recurringRef struct {
 }
 
 // MakeDueInvoices makes the invoices every company's schedules have due.
-// enabled, when set, skips tenants without sales or finance. One that fails
+// enabled, when set, skips companies without sales or finance. One that fails
 // does not stop the others.
 func (s *RecurringInvoices) MakeDueInvoices(ctx context.Context, pool db.Pool, enabled func(ctx context.Context, tenantID, pluginID string) bool) error {
 	horizon := s.deps.Now(ctx).UTC().AddDate(0, 0, 1).Format(time.DateOnly)
-	on := map[string]bool{}
+	on := map[tenant.Scope]bool{}
 	failed, after := 0, ""
 	for {
 		page, err := listDueRecurring(ctx, pool, horizon, after)
@@ -62,17 +63,16 @@ func (s *RecurringInvoices) MakeDueInvoices(ctx context.Context, pool db.Pool, e
 			if ctx.Err() != nil {
 				return ctx.Err()
 			}
-			tenantID := ref.scope.TenantID
-			if _, seen := on[tenantID]; !seen {
-				on[tenantID] = enabled == nil || enabled(ctx, tenantID, "sales") && enabled(ctx, tenantID, "finance")
+			if _, seen := on[ref.scope]; !seen {
+				on[ref.scope] = pluginkit.CompanyHasApps(ctx, enabled, ref.scope.TenantID, ref.scope.CompanyID, "sales", "finance")
 			}
-			if !on[tenantID] {
+			if !on[ref.scope] {
 				continue
 			}
 			if err := s.makeDue(tenant.WithScope(ctx, ref.scope), ref.id); err != nil {
 				failed++
 				logging.InfraEvent(ctx, slog.LevelError, "sales.recurring_invoice.failed", logging.ErrorAttr(err),
-					slog.String("tenant_id", tenantID), slog.String("company_id", ref.scope.CompanyID), slog.String("recurring_invoice_id", ref.id))
+					slog.String("tenant_id", ref.scope.TenantID), slog.String("company_id", ref.scope.CompanyID), slog.String("recurring_invoice_id", ref.id))
 			}
 		}
 		if len(page) < recurringPageSize {

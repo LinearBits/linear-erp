@@ -139,24 +139,36 @@ func (r *InvoiceEmails) PutBack(ctx context.Context, invoiceID string, before *t
 	return err
 }
 
-// MarkSent records that the email went out.
-func (r *InvoiceEmails) MarkSent(ctx context.Context, invoiceID, to string) error {
+// MarkSent records who the email went to. problem, when set, says that it did
+// not get to everybody it was for.
+func (r *InvoiceEmails) MarkSent(ctx context.Context, invoiceID, to, problem string) error {
 	scope := tenant.FromContext(ctx)
 	_, err := postgres.Querier(ctx, r.pool).Exec(ctx, `
-		UPDATE invoice_emails SET state = 'sent', sent_to = $4, sent_at = now(), problem = NULL, updated_at = now()
+		UPDATE invoice_emails SET state = 'sent', sent_to = $4, sent_at = now(), problem = NULLIF($5, ''), updated_at = now()
 		WHERE tenant_id = $1::uuid AND company_id = $2 AND invoice_id = $3`,
-		scope.TenantID, scope.CompanyID, invoiceID, to)
+		scope.TenantID, scope.CompanyID, invoiceID, to, problem)
 	return err
 }
 
-// Retry puts an email that could not be delivered back in the queue.
-func (r *InvoiceEmails) Retry(ctx context.Context, invoiceID, problem string, wait time.Duration) error {
+// Retry puts an email that could not be delivered back in the queue. reached is
+// who has it already.
+func (r *InvoiceEmails) Retry(ctx context.Context, invoiceID, problem, reached string, wait time.Duration) error {
+	return r.putOff(ctx, invoiceID, problem, reached, `now() + make_interval(secs => $6)`, wait.Seconds())
+}
+
+// PutOff queues an email for when it is allowed to leave, which costs it no
+// attempt.
+func (r *InvoiceEmails) PutOff(ctx context.Context, invoiceID, problem, reached string, until time.Time) error {
+	return r.putOff(ctx, invoiceID, problem, reached, `$6, attempts = attempts - 1`, until)
+}
+
+func (r *InvoiceEmails) putOff(ctx context.Context, invoiceID, problem, reached, next string, arg any) error {
 	scope := tenant.FromContext(ctx)
 	_, err := postgres.Querier(ctx, r.pool).Exec(ctx, `
-		UPDATE invoice_emails SET state = 'queued', problem = $4,
-			next_attempt_at = now() + make_interval(secs => $5), updated_at = now()
+		UPDATE invoice_emails SET state = 'queued', problem = $4, sent_to = NULLIF($5, ''), updated_at = now(),
+			next_attempt_at = `+next+`
 		WHERE tenant_id = $1::uuid AND company_id = $2 AND invoice_id = $3 AND state = 'sending'`,
-		scope.TenantID, scope.CompanyID, invoiceID, problem, wait.Seconds())
+		scope.TenantID, scope.CompanyID, invoiceID, problem, reached, arg)
 	return err
 }
 

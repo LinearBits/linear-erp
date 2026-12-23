@@ -69,6 +69,9 @@ describe('InvoiceEmailState', () => {
     expect(invoiceEmailText({ state: 'sent', sent_to: 'a@b.c', sent_at: at })).toBe(
       `Sent to a@b.c on ${formatDateTime(at)}.`,
     );
+    expect(
+      invoiceEmailText({ state: 'sent', sent_to: 'a@b.c', sent_at: at, problem: 'Not all.' }),
+    ).toBe(`Sent to a@b.c on ${formatDateTime(at)}. Not all.`);
     expect(invoiceEmailText({ state: 'failed', problem: 'No address.' })).toBe(
       'Not sent. No address.',
     );
