@@ -45,6 +45,7 @@ vi.mock('@erp-platform/api/useErpResource', () => ({
   }),
 }));
 vi.mock('@erp/hooks/useErpSession', () => ({
+  useErpBootstrap: () => ({ data: undefined }),
   useErpCan: () => can,
   useErpCurrency: () => 'USD',
 }));

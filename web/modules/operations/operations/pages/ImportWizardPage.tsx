@@ -4,10 +4,12 @@ import { Btn, EmptyState } from '@linearbits/sdk/ui';
 import { erpModulePath } from '@erp/erpPaths';
 import { countOf, formatCount } from '@erp/kit/format';
 import { createEntity, erpRequest, updateEntity } from '@erp-platform/api/client';
+import { gatherCustomFields } from '@erp-platform/api/customFields';
 import { ErpApiError, unwrapData } from '@erp-platform/api/http';
 import { invalidateErpResources } from '@erp-platform/api/useErpResource';
 import { useErpBootstrap, useErpCan, useErpSession } from '@erp/hooks/useErpSession';
 import { useQueryParam } from '@erp/hooks/useQueryParam';
+import { useCustomFields } from '@erp/hooks/useRoleView';
 import { ButtonLink } from '@erp/components/ButtonLink';
 import { ErpPage } from '@erp/components/ErpPage';
 import { rescueFocus } from '@erp/components/focusRescue';
@@ -16,6 +18,7 @@ import { useUnsavedChanges } from '@erp/components/UnsavedChanges';
 import { csvTable, type CsvTable } from '../lib/csvParse';
 import { downloadImportTemplate } from '../lib/download';
 import { IMPORT_TARGETS, type ImportTarget } from '../lib/importCatalog';
+import { withOwnFields } from '../lib/importTarget';
 import { autoMap, buildImport, unmappedRequired, type ColumnMapping } from '../lib/importPlan';
 import { runImport, type ImportProgress, type ImportResult } from '../lib/importRun';
 import {
@@ -49,7 +52,7 @@ async function bulkCreate(entity: string, items: readonly Record<string, unknown
   const body = unwrapData<{ results?: unknown } | null>(
     await erpRequest(`/api/v1/entities/${encodeURIComponent(entity)}/bulk-create`, {
       method: 'POST',
-      body: { items },
+      body: { items: items.map(gatherCustomFields) },
     }),
   );
   return Array.isArray(body?.results) ? (body.results as { id?: unknown }[]) : [];
@@ -76,7 +79,9 @@ export default function ImportWizardPage() {
       ),
     [can, enabled],
   );
-  const target = targets.find((t) => t.id === targetId) ?? null;
+  const picked = targets.find((t) => t.id === targetId) ?? null;
+  const own = useCustomFields(picked?.entity ?? '');
+  const target = useMemo(() => picked && withOwnFields(picked, own), [picked, own]);
 
   const [step, setStep] = useState<ImportStep>('file');
   const [fileName, setFileName] = useState('');

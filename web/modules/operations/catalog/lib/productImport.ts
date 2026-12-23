@@ -1,4 +1,6 @@
 import JSZip from 'jszip';
+import { customChoiceOf } from '@erp/kit/customFields';
+import type { ErpEntityField } from '@erp/kit/entity';
 
 export type ProductImportFieldKey =
   | ''
@@ -20,7 +22,8 @@ export type ProductImportFieldKey =
   | 'track_batches'
   | 'allow_negative_stock'
   | 'image_url'
-  | 'description';
+  | 'description'
+  | `custom_fields.${string}`;
 
 export interface ProductImportFieldOption {
   readonly key: ProductImportFieldKey;
@@ -71,6 +74,8 @@ export interface ProductImportItemPayload {
   readonly allow_negative_stock?: boolean;
   readonly image_url?: string;
   readonly description?: string;
+  /** The company's own fields, by their key. */
+  readonly custom_fields?: Readonly<Record<string, unknown>>;
 }
 
 export interface ProductImportRowOutcome {
@@ -103,6 +108,31 @@ export const PRODUCT_TEMPLATE_CSV = [
   'Cold Brew Bottle 330ml,COF-CB-002,6220001000028,Beverages,4.75,2.10,120,Main Store,bottle,24,120,3,',
   'Ceramic Pour-Over Dripper,EQP-DRP-003,6220001000035,Equipment,38.00,19.50,15,Main Store,piece,5,10,21,',
 ].join('\n');
+
+const csvCell = (text: string) => (/[",\n]/.test(text) ? `"${text.replaceAll('"', '""')}"` : text);
+
+/** The template with a column for each of the company's own product fields. */
+export function productTemplateCsv(own: readonly ErpEntityField[]): string {
+  if (own.length === 0) return PRODUCT_TEMPLATE_CSV;
+  const [header = '', ...rows] = PRODUCT_TEMPLATE_CSV.split('\n');
+  return [
+    [header, ...own.map((field) => csvCell(field.label))].join(','),
+    ...rows.map((row) => row + ','.repeat(own.length)),
+  ].join('\n');
+}
+
+/** What a column can be: a product's fields, then the company's own ones. */
+export function productImportFields(
+  own: readonly ErpEntityField[],
+): readonly ProductImportFieldOption[] {
+  return [
+    ...PRODUCT_IMPORT_FIELDS,
+    ...own.map(({ key, label, required }) => ({
+      key: key as ProductImportFieldKey,
+      label: required ? `${label} (required)` : label,
+    })),
+  ];
+}
 
 const HEADER_ALIASES: Readonly<Record<string, ProductImportFieldKey>> = {
   name: 'name',
@@ -171,7 +201,7 @@ const HEADER_ALIASES: Readonly<Record<string, ProductImportFieldKey>> = {
 };
 
 function normalizeHeader(header: string): string {
-  return header.toLowerCase().replace(/[^a-z0-9]/g, '');
+  return header.toLowerCase().replace(/[^\p{L}\p{M}\p{N}]/gu, '');
 }
 
 /**
@@ -183,11 +213,21 @@ export function locationStockColumnOf(header: string): string | null {
   return match?.[1]?.trim() || null;
 }
 
-export function autoMapProductHeaders(headers: readonly string[]): ProductImportFieldKey[] {
+export function autoMapProductHeaders(
+  headers: readonly string[],
+  own: readonly ErpEntityField[] = [],
+): ProductImportFieldKey[] {
+  const named = (header: string) =>
+    own.find(
+      ({ key, label }) =>
+        normalizeHeader(label) === header ||
+        normalizeHeader(key.slice(key.indexOf('.') + 1)) === header,
+    )?.key as ProductImportFieldKey | undefined;
   const used = new Set<ProductImportFieldKey>();
   return headers.map((header) => {
     if (locationStockColumnOf(header)) return '';
-    const candidate = HEADER_ALIASES[normalizeHeader(header)] ?? '';
+    const name = normalizeHeader(header);
+    const candidate = (name && named(name)) || HEADER_ALIASES[name] || '';
     if (!candidate || used.has(candidate)) return '';
     used.add(candidate);
     return candidate;
@@ -333,18 +373,38 @@ const YES_NO_FIELDS: ReadonlySet<ProductImportFieldKey> = new Set([
 const YES = new Set(['yes', 'y', 'true', '1', 'on']);
 const NO = new Set(['no', 'n', 'false', '0', 'off']);
 
+function ownCellProblem(field: ErpEntityField, raw: string): string {
+  if (field.type === 'number') return Number.isNaN(parseOptionalNumber(raw)) ? 'a number' : '';
+  if (field.type === 'date') return /^\d{4}-\d{2}-\d{2}$/.test(raw) ? '' : 'a date like 2026-01-31';
+  if (field.type === 'enum' && customChoiceOf(field, raw) === undefined)
+    return `one of: ${(field.options ?? []).map((option) => option.label).join(', ')}`;
+  return '';
+}
+
+function ownCellValue(field: ErpEntityField, raw: string): unknown {
+  if (field.type === 'number') return parseOptionalNumber(raw);
+  return field.type === 'enum' ? customChoiceOf(field, raw) : raw;
+}
+
 /** The cells that cannot be read as their column's kind, in words. */
 export function unreadableCells(
   headers: readonly string[],
   rows: readonly (readonly string[])[],
   mapping: readonly ProductImportFieldKey[],
+  own: readonly ErpEntityField[] = [],
 ): string[] {
   const label = new Map(PRODUCT_IMPORT_FIELDS.map((f) => [f.key, f.label]));
+  const ownBy = new Map(own.map((field) => [field.key, field]));
   return rows.flatMap((row, r) =>
     headers.flatMap((_, idx) => {
       const field = mapping[idx] ?? '';
       const raw = (row[idx] ?? '').trim();
       if (!raw) return [];
+      const mine = ownBy.get(field);
+      if (mine) {
+        const problem = ownCellProblem(mine, raw);
+        return problem ? [`Row ${r + 1}, ${mine.label}: "${raw}" is not ${problem}.`] : [];
+      }
       const what =
         NUMBER_FIELDS.has(field) && Number.isNaN(parseOptionalNumber(raw))
           ? 'a number'
@@ -360,9 +420,12 @@ export function buildProductImportItems(
   headers: readonly string[],
   rows: readonly (readonly string[])[],
   mapping: readonly ProductImportFieldKey[],
+  own: readonly ErpEntityField[] = [],
 ): ProductImportItemPayload[] {
+  const ownBy = new Map(own.map((field) => [field.key, field]));
   return rows.map((row) => {
     const item: Record<string, unknown> = {};
+    const custom: Record<string, unknown> = {};
     const stockByLocation: Record<string, number> = {};
 
     headers.forEach((header, idx) => {
@@ -376,7 +439,10 @@ export function buildProductImportItems(
       }
       const field = mapping[idx];
       if (!field) return;
-      if (NUMBER_FIELDS.has(field)) {
+      const mine = ownBy.get(field);
+      if (mine) {
+        custom[field.slice(field.indexOf('.') + 1)] = ownCellValue(mine, rawValue);
+      } else if (NUMBER_FIELDS.has(field)) {
         const num = parseOptionalNumber(rawValue);
         if (num !== undefined) item[field] = num;
       } else if (YES_NO_FIELDS.has(field)) {
@@ -386,6 +452,7 @@ export function buildProductImportItems(
       }
     });
 
+    if (Object.keys(custom).length > 0) item['custom_fields'] = custom;
     if (Object.keys(stockByLocation).length > 0) {
       item['stock_by_location'] = stockByLocation;
     }

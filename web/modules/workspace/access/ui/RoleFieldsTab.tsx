@@ -2,6 +2,8 @@ import { useMemo, useRef, useState, type FormEvent } from 'react';
 import { Plus } from 'lucide-react';
 import { announce, Btn, chromeText, cn, Field, INPUT_CLS } from '@linearbits/sdk/ui';
 import { useRegisteredModules } from '@erp/components/registryContext';
+import { useErpBootstrap } from '@erp/hooks/useErpSession';
+import { withCustomFields } from '@erp/kit/customFields';
 import { FIELD_GROUPS, type FieldAccess } from '../lib/fieldGroups';
 import { canonicalArea, resourceLabel } from '../lib/permissionAreas';
 import {
@@ -44,20 +46,21 @@ interface RecordFields {
 /** Every field the screens of the workspace's apps show, by record type. */
 function useRecordFields(): ReadonlyMap<string, RecordFields> {
   const modules = useRegisteredModules();
+  const own = useErpBootstrap().data?.customFields;
   return useMemo(() => {
     const byType = new Map<string, { label: string; fields: Map<string, string> }>();
     for (const surface of modules.flatMap((m) => m.entities ?? [])) {
       const type = canonicalArea(surface.entity);
       let entry = byType.get(type);
       if (!entry) byType.set(type, (entry = { label: resourceLabel(type), fields: new Map() }));
-      for (const field of surface.fields) {
+      for (const field of withCustomFields(surface, own).fields) {
         if (!FIXED.has(field.key) && !entry.fields.has(field.key)) {
           entry.fields.set(field.key, field.label);
         }
       }
     }
     return new Map([...byType].sort(([, a], [, b]) => a.label.localeCompare(b.label)));
-  }, [modules]);
+  }, [modules, own]);
 }
 
 /** Which fields a role does not see, or sees and cannot change. */

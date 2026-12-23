@@ -1,3 +1,4 @@
+import { isCustomFieldKey } from '@erp-platform/api/customFields';
 import { SORT_FIELDS } from './fieldMetadata';
 
 /**
@@ -13,5 +14,6 @@ export function sortFieldsFor(entity: string): readonly string[] {
 
 /** `field` or `-field`, when the server will order by it. */
 export function isSortable(entity: string, sort: string): boolean {
-  return sortFieldsFor(entity).includes(sort.replace(/^-/, ''));
+  const field = sort.replace(/^-/, '');
+  return isCustomFieldKey(field) || sortFieldsFor(entity).includes(field);
 }

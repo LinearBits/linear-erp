@@ -20,6 +20,7 @@ const api = vi.hoisted(() => ({
 const access = vi.hoisted(() => ({ edit: true }));
 vi.mock('@erp-platform/api/client', () => api);
 vi.mock('@erp/hooks/useErpSession', () => ({
+  useErpBootstrap: () => ({ data: undefined }),
   useErpCan: () => (permission: string | undefined) =>
     permission !== 'purchaseorder:edit' || access.edit,
   useErpCurrency: () => 'USD',

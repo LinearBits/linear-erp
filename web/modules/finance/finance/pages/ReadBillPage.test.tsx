@@ -25,6 +25,7 @@ vi.mock('@erp-platform/api/client', () => ({
   getEntity: (entity: string, id: string) => api.get(entity, id),
 }));
 vi.mock('@erp/hooks/useErpSession', () => ({
+  useErpBootstrap: () => ({ data: undefined }),
   useErpCurrency: () => 'USD',
   useErpCan: () => () => true,
 }));

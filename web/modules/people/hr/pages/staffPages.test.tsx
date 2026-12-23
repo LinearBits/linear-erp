@@ -97,6 +97,7 @@ vi.mock('@erp-platform/api/client', () => ({
   fetchEntitiesById: () => Promise.resolve([]),
 }));
 vi.mock('@erp/hooks/useErpSession', () => ({
+  useErpBootstrap: () => ({ data: undefined }),
   useErpCan: () => (permission: string) => !denied.has(permission),
   useErpCurrency: () => 'USD',
   useErpCompany: () => ({ name: 'Acme' }),

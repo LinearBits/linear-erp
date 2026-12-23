@@ -20,6 +20,7 @@ import { useErpCan, useErpCurrency } from '@erp/hooks/useErpSession';
 import { useQueryParam, useQueryText } from '@erp/hooks/useQueryParam';
 import { useRefLabels } from '@erp/hooks/useRefLabels';
 import { useScreenPref, useViewMode } from '@erp/hooks/useScreenPref';
+import { CustomFieldsSection } from '@erp/components/CustomFields';
 import { ButtonLink } from '@erp/components/ButtonLink';
 import { LoadFailed as RefreshFailed } from '@erp/components/CommerceBlocks';
 import { ErpLoading } from '@erp/components/ErpLoading';
@@ -268,6 +269,12 @@ export default function ProjectDetailPage() {
             />
           }
         >
+          <CustomFieldsSection
+            entity="Project"
+            record={record}
+            permission="projects:edit"
+            className="mb-[var(--erp-gap,0.5rem)]"
+          />
           <ErpStack as="section" tight aria-labelledby={tasksHeading} className="min-w-0">
             <ErpToolbar
               label="Task options"

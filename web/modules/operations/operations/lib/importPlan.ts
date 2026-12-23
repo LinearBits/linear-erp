@@ -14,7 +14,7 @@ export function normalizeHeader(header: string): string {
   return header
     .toLowerCase()
     .replace(/\(.*?\)/g, ' ')
-    .replace(/[^a-z0-9%]+/g, ' ')
+    .replace(/[^\p{L}\p{M}\p{N}%]+/gu, ' ')
     .trim();
 }
 
@@ -112,6 +112,14 @@ export function coerceCell(field: ImportField, raw: string): unknown {
         new Date(`${text}T00:00:00Z`).getUTCDate() === Number(m[3]);
       if (!valid) throw new Error(`${field.label} "${text}" is not a date like 2026-01-31.`);
       return text;
+    }
+    case 'choice': {
+      const value = field.choiceOf?.(text);
+      if (value === undefined)
+        throw new Error(
+          `${field.label} "${text}" is not one of: ${(field.choices ?? []).join(', ')}.`,
+        );
+      return value;
     }
     default:
       return text;

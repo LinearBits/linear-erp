@@ -11,6 +11,7 @@ const AREA_LABELS: Readonly<Record<string, string>> = {
   auditlog: 'Activity log',
   cashiersession: 'Till sessions',
   cashmovement: 'Cash in and out',
+  customfield: 'Your own fields',
   employeecompensation: 'Pay',
   endofdayreport: 'End of day',
   importhistory: 'Imports',

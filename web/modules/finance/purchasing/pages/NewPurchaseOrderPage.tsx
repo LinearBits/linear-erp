@@ -13,11 +13,13 @@ import {
   TextInput,
   useToast,
 } from '@linearbits/sdk/ui';
+import { CustomFieldInputs } from '@erp/components/CustomFields';
 import { ErpPage } from '@erp/components/ErpPage';
 import { ErpSection, ErpStack } from '@erp/components/PageKit';
 import { RefPicker } from '@erp/components/RefPicker';
 import { useUnsavedChanges } from '@erp/components/UnsavedChanges';
 import { erpModulePath } from '@erp/erpPaths';
+import { useCustomFieldDraft } from '@erp/hooks/useCustomFieldDraft';
 import { useErpCurrency } from '@erp/hooks/useErpSession';
 import { DeliveryAddress } from '../components/DeliveryAddress';
 import { DraftLines } from '../components/DraftLines';
@@ -42,6 +44,7 @@ export default function NewPurchaseOrderPage() {
   const [terms, setTerms] = useState<string | null>(null);
   const [deliverTo, setDeliverTo] = useState('');
   const [notes, setNotes] = useState('');
+  const custom = useCustomFieldDraft('PurchaseOrder');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const vendor = useErpResource(supplier ? `entity:Vendor:purchase:${supplier}` : null, (signal) =>
@@ -61,6 +64,7 @@ export default function NewPurchaseOrderPage() {
       terms !== null ||
       deliverTo.trim() ||
       notes.trim() ||
+      custom.dirty ||
       lines.some((line) => line.product || line.typed || line.quantity !== '1'),
     ),
   );
@@ -77,6 +81,7 @@ export default function NewPurchaseOrderPage() {
         ...(termsValue ? { payment_terms: termsValue } : {}),
         ...(deliverTo.trim() ? { shipping_address: { address: deliverTo.trim() } } : {}),
         ...(notes.trim() ? { notes: notes.trim() } : {}),
+        ...custom.values(),
         items: lines.map((line) => ({
           product_id: line.product,
           ...(line.variant ? { product_variant_id: line.variant } : {}),
@@ -225,6 +230,7 @@ export default function NewPurchaseOrderPage() {
                   </div>
                 </div>
               </ErpSection>
+              <CustomFieldInputs custom={custom} />
             </ErpStack>
             <DraftReview
               draft={draft}

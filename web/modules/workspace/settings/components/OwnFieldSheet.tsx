@@ -1,0 +1,174 @@
+import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
+import { Btn, chromeText, cn, Field, INPUT_CLS, TextArea, TextInput } from '@linearbits/sdk/ui';
+import type { CustomFieldType, ErpCustomField } from '@erp-platform/api/customFields';
+import { ErpFormError } from '@erp/components/ErpFormError';
+import { Sheet } from '@erp/components/Sheet';
+import { useUnsavedChanges } from '@erp/components/UnsavedChanges';
+import {
+  OWN_FIELD_TYPES,
+  ownFieldDraft,
+  ownFieldTypeLabel,
+  type OwnFieldDraft,
+} from '../lib/ownFields';
+
+function Tick({
+  label,
+  hint,
+  checked,
+  onChange,
+}: {
+  readonly label: string;
+  readonly hint: string;
+  readonly checked: boolean;
+  readonly onChange: (checked: boolean) => void;
+}) {
+  const hintId = useId();
+  return (
+    <div>
+      <label className={cn(chromeText.sm, 'flex min-h-8 items-center gap-2 text-ink')}>
+        <input
+          type="checkbox"
+          className="size-4 accent-[var(--accent)]"
+          checked={checked}
+          aria-describedby={hintId}
+          onChange={(event) => onChange(event.target.checked)}
+        />
+        {label}
+      </label>
+      <p id={hintId} className={cn(chromeText.xs, 'm-0 ps-6 text-ink3')}>
+        {hint}
+      </p>
+    </div>
+  );
+}
+
+/** Adds a field of the company's own, or changes one. What it holds is settled when it is added. */
+export function OwnFieldSheet({
+  field,
+  recordLabel,
+  offerAllCompanies,
+  saving,
+  error,
+  onSave,
+  onClose,
+}: {
+  readonly field: ErpCustomField | null;
+  readonly recordLabel: string;
+  /** The viewer runs the whole workspace, and it has more than one company. */
+  readonly offerAllCompanies: boolean;
+  readonly saving: boolean;
+  readonly error: string | null;
+  readonly onSave: (draft: OwnFieldDraft) => void;
+  readonly onClose: () => void;
+}) {
+  const formId = useId();
+  const nameRef = useRef<HTMLInputElement>(null);
+  const [initial] = useState(() => ownFieldDraft(field));
+  const [draft, setDraft] = useState(initial);
+  const change = (patch: Partial<OwnFieldDraft>) => setDraft((now) => ({ ...now, ...patch }));
+  const dirty = JSON.stringify(draft) !== JSON.stringify(initial);
+  const { guard, prompt } = useUnsavedChanges(dirty);
+  useEffect(() => nameRef.current?.focus(), []);
+  const submit = (event: FormEvent) => {
+    event.preventDefault();
+    if (!saving) onSave(draft);
+  };
+  return (
+    <>
+      <Sheet
+        open
+        onClose={() => guard(onClose)}
+        title={field ? `Change “${field.label}”` : 'Add a field'}
+        subtitle={recordLabel}
+        footer={
+          <>
+            <Btn variant="quiet" disabled={saving} onClick={() => guard(onClose)}>
+              Cancel
+            </Btn>
+            <Btn variant="primary" type="submit" form={formId} loading={saving}>
+              {field ? 'Save' : 'Add field'}
+            </Btn>
+          </>
+        }
+      >
+        <form id={formId} onSubmit={submit} className="flex flex-col gap-3">
+          {error && <ErpFormError>{error}</ErpFormError>}
+          <Field
+            label="Name"
+            required
+            hint="What people see on the form, for example “Delivery area”."
+          >
+            <TextInput
+              ref={nameRef}
+              required
+              maxLength={80}
+              value={draft.label}
+              onChange={(event) => change({ label: event.target.value })}
+            />
+          </Field>
+          {field ? (
+            <p className={cn(chromeText.sm, 'm-0 text-ink2')}>
+              Holds: {ownFieldTypeLabel(field.type)}. This cannot change once the field is added.
+            </p>
+          ) : (
+            <Field label="Holds" required hint="This cannot change later.">
+              <select
+                className={cn(INPUT_CLS, 'erp-select')}
+                value={draft.type}
+                onChange={(event) => change({ type: event.target.value as CustomFieldType })}
+              >
+                {OWN_FIELD_TYPES.map((option) => (
+                  <option key={option.value} value={option.value}>
+                    {option.label}
+                  </option>
+                ))}
+              </select>
+            </Field>
+          )}
+          {draft.type === 'choice' && (
+            <Field
+              label="Choices"
+              required
+              hint="One on each line. Records that hold a choice you take away keep it."
+            >
+              <TextArea
+                rows={5}
+                required
+                value={draft.options}
+                onChange={(event) => change({ options: event.target.value })}
+              />
+            </Field>
+          )}
+          <Field label="Help text" hint="A short note under the field. You can leave it empty.">
+            <TextInput
+              maxLength={200}
+              value={draft.help}
+              onChange={(event) => change({ help: event.target.value })}
+            />
+          </Field>
+          <Tick
+            label="Has to be filled in"
+            hint="Asked for when someone adds a record on a form or in an import. Records made at the till or by the system do not ask for it."
+            checked={draft.required}
+            onChange={(required) => change({ required })}
+          />
+          <Tick
+            label="Show as a column in the list"
+            hint="Anyone can still turn the column on or off for themselves."
+            checked={draft.inList}
+            onChange={(inList) => change({ inList })}
+          />
+          {!field && offerAllCompanies && (
+            <Tick
+              label="Give it to every company"
+              hint="Otherwise only the company you have open has it. This cannot change later."
+              checked={draft.allCompanies}
+              onChange={(allCompanies) => change({ allCompanies })}
+            />
+          )}
+        </form>
+      </Sheet>
+      {prompt}
+    </>
+  );
+}

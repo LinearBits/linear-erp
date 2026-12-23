@@ -1,5 +1,6 @@
 import { useCallback, useMemo } from 'react';
-import type { ErpEntitySurface } from '@erp/kit/entity';
+import { customFieldsOf, withCustomFields } from '@erp/kit/customFields';
+import type { ErpEntityField, ErpEntitySurface } from '@erp/kit/entity';
 import { isFieldHidden, surfaceForRole } from '@erp/kit/roleFields';
 import { useErpBootstrap } from './useErpSession';
 
@@ -21,11 +22,32 @@ export function useFieldShown(): (entity: string, field: string) => boolean {
   return useCallback((entity, field) => !isFieldHidden(hidden, entity, field), [hidden]);
 }
 
-/** `surface` without the fields the viewer's roles hide; locked ones stay out of its form. */
+/**
+ * `surface` with the company's own fields and without the ones the viewer's
+ * roles hide; locked ones stay out of its form.
+ */
 export function useRoleSurface(surface: ErpEntitySurface): ErpEntitySurface {
   const { data } = useErpBootstrap();
   return useMemo(
-    () => surfaceForRole(surface, data?.hiddenFields, data?.readOnlyFields),
-    [surface, data?.hiddenFields, data?.readOnlyFields],
+    () =>
+      surfaceForRole(
+        withCustomFields(surface, data?.customFields),
+        data?.hiddenFields,
+        data?.readOnlyFields,
+      ),
+    [surface, data?.customFields, data?.hiddenFields, data?.readOnlyFields],
   );
+}
+
+const NO_FIELDS: readonly ErpEntityField[] = [];
+
+/** The company's own fields of `entity` that the viewer sees; a read-only one is marked. */
+export function useCustomFields(entity: string): readonly ErpEntityField[] {
+  const { data } = useErpBootstrap();
+  return useMemo(() => {
+    const fields = customFieldsOf(data?.customFields, entity);
+    if (fields.length === 0) return NO_FIELDS;
+    const surface = { entity, fields } as unknown as ErpEntitySurface;
+    return surfaceForRole(surface, data?.hiddenFields, data?.readOnlyFields).fields;
+  }, [entity, data?.customFields, data?.hiddenFields, data?.readOnlyFields]);
 }

@@ -6,6 +6,8 @@ import {
   type EntityRecord,
   type EntitySurface,
 } from './entity';
+import { isCustomFieldKey } from '@erp-platform/api/customFields';
+import { isTypedFilter, isTypedFilterValue, typedFilterLabel } from './customFields';
 import { isFilterable } from './filterFields';
 
 /** URL key prefix for list filters: `?f.priority=high&f.customer_id=<id>`. */
@@ -17,8 +19,8 @@ export type ErpFilters = Readonly<Record<string, ErpFilterValue>>;
 const FILTER_TYPES = new Set(['enum', 'boolean', 'ref']);
 
 /**
- * Fields a list can filter on: enums, flags, and references the server
- * indexes for this entity. The status field is left to the tabs when the
+ * Fields a list can filter on: enums, flags, references the server indexes for
+ * this entity, and the company's own fields. The status field is left to the tabs when the
  * surface has them, and `baseFilter` keys are fixed by the screen.
  */
 export function filterableFields(surface: EntitySurface): readonly EntityField[] {
@@ -26,7 +28,7 @@ export function filterableFields(surface: EntitySurface): readonly EntityField[]
   const fixed = new Set(Object.keys(surface.baseFilter ?? {}));
   return surface.fields.filter(
     (field) =>
-      FILTER_TYPES.has(field.type) &&
+      (FILTER_TYPES.has(field.type) || isTypedFilter(field)) &&
       !fixed.has(field.key) &&
       !(field.key === statusKey && surface.statusTabs?.length) &&
       (field.type !== 'ref' || Boolean(field.refEntity)) &&
@@ -45,6 +47,8 @@ export function readFilters(params: URLSearchParams, fields: readonly EntityFiel
       if (raw === 'true' || raw === 'false') out[field.key] = raw === 'true';
     } else if (field.type === 'enum') {
       if (field.options?.some((o) => o.value === raw)) out[field.key] = raw;
+    } else if (isTypedFilter(field)) {
+      if (isTypedFilterValue(field, raw)) out[field.key] = raw;
     } else {
       out[field.key] = raw;
     }
@@ -65,6 +69,7 @@ export function filterParam(
 /** Option label for an enum/boolean filter value; refs are labelled by the caller. */
 export function filterValueLabel(field: EntityField, value: ErpFilterValue): string {
   if (field.type === 'boolean') return value === true ? 'Yes' : 'No';
+  if (isTypedFilter(field)) return typedFilterLabel(field, value);
   return field.options?.find((o) => o.value === value)?.label ?? String(value);
 }
 
@@ -92,6 +97,7 @@ export function summableFields(fields: readonly EntityField[]): readonly EntityF
   return fields.filter(
     (field) =>
       (field.type === 'money' || field.type === 'number' || field.type === 'integer') &&
+      !isCustomFieldKey(field.key) &&
       (/(^|_)total(_|$)/.test(field.key) ||
         (!NOT_SUMMED.test(field.key) && !PERIOD_SETTING.test(field.key))),
   );

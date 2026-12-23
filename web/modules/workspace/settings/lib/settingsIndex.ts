@@ -150,6 +150,20 @@ export function buildSettingsIndex(): SettingsEntry[] {
       { needs: [], permission: 'plugins:view', focusable: false },
     ),
     ...plain(
+      'own-fields',
+      'Your own fields',
+      'Your own fields',
+      S('own-fields'),
+      [
+        {
+          label: 'Your own fields',
+          hint: 'What your forms ask that the standard ones do not.',
+          keywords: 'custom fields extra columns attributes properties',
+        },
+      ],
+      { needs: [], permission: 'customfield:manage', focusable: false },
+    ),
+    ...plain(
       'setup',
       'Getting started',
       'Set-up steps',

@@ -5,6 +5,7 @@ import { chromeText, cn, focusRing, Meter, Skeleton } from '@linearbits/sdk/ui';
 import { erpModulePath } from '@erp/erpPaths';
 import type { ErpFieldOption, ErpRecord } from '@erp/kit/entity';
 import { countOf, formatMoney } from '@erp/kit/format';
+import { CustomFieldsSection } from '@erp/components/CustomFields';
 import { StatusChip } from '@erp/components/CommerceBlocks';
 import { ErpSection } from '@erp/components/PageKit';
 import { text, type DocumentSpec, type DocumentTotals, type PaymentState } from '../lib/documents';
@@ -263,6 +264,12 @@ export function DocumentInspector({
           ))
         )}
       </Block>
+      <CustomFieldsSection
+        entity={spec.entity}
+        record={record}
+        permission={`${spec.resource}:edit`}
+        className="m-2"
+      />
       {footer}
     </div>
   );

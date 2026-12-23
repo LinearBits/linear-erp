@@ -450,6 +450,11 @@ The ERP follows Supabase Studio's monochrome architectural language (`styles/erp
   `createPage` sends "New", `n`, and `?new=1` to one (journals open the journal composer).
   `moduleRegistry.test.ts` checks both name a page of the same module. A page that replaces the
   record sheet can still show `<RelatedRecords entity id />`.
+- **A company's own fields.** The bootstrap's `customFields` become ordinary surface fields under
+  `custom_fields.<key>` (`kit/customFields.ts`), so generic lists, filters, forms, imports and
+  exports show them without a change. A record page of its own places
+  `<CustomFieldsSection entity record permission />`, and a form of its own uses
+  `useCustomFieldDraft` with `<CustomFieldInputs>` (`components/CustomFields.tsx`).
 - **Shared page helpers.** `components/printFrame.ts` prints a document or one element from a hidden
   frame (`printHtml`, `printElement`, `downloadHtml`); `components/pageKeys.ts` has
   `isTypingTarget`, `isBehindModal`, `usePageKeys`, `usePageShortcuts`, `useSlashFocus`, and

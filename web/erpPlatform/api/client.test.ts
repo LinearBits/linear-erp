@@ -146,6 +146,34 @@ describe('ERP client', () => {
     expect(header(list.init, 'Idempotency-Key')).toBeNull();
   });
 
+  it('gives a company its own fields beside the record’s and sends them back together', async () => {
+    const calls = installFetch(() =>
+      Response.json({ data: { items: [{ id: 'r1', custom_fields: { area: 'North' } }] } }),
+    );
+    connectErpWorkspace({ tenantId: 't1', companyId: 'c1' }, 'pad-user-1');
+    const page = await listEntities('Customer', {
+      filter: { 'custom_fields.area': { $contains: 'nor' } },
+      fields: ['id', 'custom_fields.area', 'custom_fields.floor'],
+    });
+    expect(page.items).toEqual([{ id: 'r1', 'custom_fields.area': 'North' }]);
+    expect(body(calls.at(-1))).toMatchObject({
+      filters: { 'custom_fields.area': { $contains: 'nor' } },
+      fields: ['id', 'custom_fields'],
+    });
+
+    await createEntity('Customer', {
+      full_name: 'Omar',
+      custom_fields: {},
+      'custom_fields.area': 'South',
+    });
+    expect(body(calls.at(-1))).toMatchObject({
+      full_name: 'Omar',
+      custom_fields: { area: 'South' },
+    });
+    await updateEntity('Customer', 'r1', { 'custom_fields.floor': null });
+    expect(body(calls.at(-1))['custom_fields']).toEqual({ floor: null });
+  });
+
   it('attaches Idempotency-Key on writes and rejects stale results after workspace switch', async () => {
     let release: (() => void) | null = null;
     const calls = installFetch((path) => {

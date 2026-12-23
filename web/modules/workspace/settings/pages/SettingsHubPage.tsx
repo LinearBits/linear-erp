@@ -8,6 +8,7 @@ import {
   LayoutTemplate,
   Landmark,
   List,
+  ListPlus,
   ListTree,
   Package,
   Puzzle,
@@ -154,6 +155,17 @@ export default function SettingsHubPage() {
         description: 'Turn the apps your business runs on or off.',
         keywords: 'modules plugins enable disable',
         summary: <AppsSummary />,
+      });
+    if (can('customfield:manage'))
+      out.push({
+        id: 'own-fields',
+        group: 'business',
+        to: erpModulePath('settings', 'own-fields'),
+        icon: ListPlus,
+        title: 'Your own fields',
+        description: 'Add what your customers, products, orders and other records need to say.',
+        keywords: 'custom fields extra columns attributes properties',
+        summary: 'Customers · Products · Orders · Bills · Employees',
       });
     if (canAccounts)
       out.push({

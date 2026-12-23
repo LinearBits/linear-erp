@@ -15,6 +15,7 @@ import { erpModulePath } from '@erp/erpPaths';
 import { countOf, formatCount } from '@erp/kit/format';
 import { callErpFunction, listEntities } from '@erp-platform/api/client';
 import { invalidateErpResources, useErpResource } from '@erp-platform/api/useErpResource';
+import { useCustomFields } from '@erp/hooks/useRoleView';
 import { ButtonLink } from '@erp/components/ButtonLink';
 import { DataTable, type DataTableColumn } from '@erp/components/DataTable';
 import { ErpPage } from '@erp/components/ErpPage';
@@ -25,16 +26,17 @@ import {
   locationStockColumnOf,
   parseCsvTable,
   parseXlsxTable,
-  PRODUCT_IMPORT_FIELDS,
   PRODUCT_TEMPLATE_CSV,
+  productImportFields,
+  productTemplateCsv,
   unreadableCells,
   type ProductImportFieldKey,
   type ProductImportResult,
   type ProductImportRowOutcome,
 } from '../lib/productImport';
 
-function downloadTemplate() {
-  const blob = new Blob([PRODUCT_TEMPLATE_CSV], { type: 'text/csv;charset=utf-8' });
+function downloadTemplate(csv: string) {
+  const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;
@@ -50,6 +52,8 @@ function downloadTemplate() {
  */
 export default function ProductImportPage() {
   const toast = useToast();
+  const shown = useCustomFields('Product');
+  const own = useMemo(() => shown.filter((field) => !field.readOnly), [shown]);
   const fileRef = useRef<HTMLInputElement>(null);
   const [sourceName, setSourceName] = useState('');
   const [csvText, setCsvText] = useState('');
@@ -73,7 +77,7 @@ export default function ProductImportPage() {
   ) => {
     setHeaders(nextHeaders);
     setRows(nextRows);
-    setMapping(autoMapProductHeaders(nextHeaders));
+    setMapping(autoMapProductHeaders(nextHeaders, own));
     setSourceName(label);
     setResult(null);
   };
@@ -107,13 +111,13 @@ export default function ProductImportPage() {
   };
 
   const items = useMemo(
-    () => (headers.length > 0 ? buildProductImportItems(headers, rows, mapping) : []),
-    [headers, rows, mapping],
+    () => (headers.length > 0 ? buildProductImportItems(headers, rows, mapping, own) : []),
+    [headers, rows, mapping, own],
   );
   const hasNameColumn = mapping.includes('name');
   const unreadable = useMemo(
-    () => unreadableCells(headers, rows, mapping),
-    [headers, rows, mapping],
+    () => unreadableCells(headers, rows, mapping, own),
+    [headers, rows, mapping, own],
   );
 
   const runImport = async (dryRun: boolean) => {
@@ -201,7 +205,7 @@ export default function ProductImportPage() {
             size="sm"
             variant="quiet"
             icon={<Download className="size-3.5" />}
-            onClick={downloadTemplate}
+            onClick={() => downloadTemplate(productTemplateCsv(own))}
           >
             Download CSV template
           </Btn>
@@ -335,7 +339,7 @@ export default function ProductImportPage() {
                           setResult(null);
                         }}
                       >
-                        {PRODUCT_IMPORT_FIELDS.map((opt) => (
+                        {productImportFields(own).map((opt) => (
                           <option key={opt.key || '__skip'} value={opt.key}>
                             {opt.label}
                           </option>

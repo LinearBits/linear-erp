@@ -1,4 +1,7 @@
-type ImportFieldType = 'text' | 'email' | 'number' | 'integer' | 'date';
+import { customChoiceOf } from '@erp/kit/customFields';
+import type { ErpEntityField } from '@erp/kit/entity';
+
+type ImportFieldType = 'text' | 'email' | 'number' | 'integer' | 'date' | 'choice';
 
 export interface ImportField {
   readonly key: string;
@@ -8,6 +11,9 @@ export interface ImportField {
   /** Other header names that mean this field (lowercase, words). */
   readonly aliases?: readonly string[] | undefined;
   readonly example?: string | undefined;
+  /** A `choice` field's value for a cell; undefined for a cell that names none. */
+  readonly choiceOf?: ((cell: string) => string | undefined) | undefined;
+  readonly choices?: readonly string[] | undefined;
 }
 
 export interface ImportTarget {
@@ -24,4 +30,30 @@ export interface ImportTarget {
   /** The ERP screen that lists the records: module id and surface id. */
   readonly list: readonly [module: string, surface: string];
   readonly fields: readonly ImportField[];
+}
+
+/** `target` with a column for each of the company's own fields the viewer may fill in. */
+export function withOwnFields(target: ImportTarget, own: readonly ErpEntityField[]): ImportTarget {
+  const fields = own
+    .filter((field) => !field.readOnly)
+    .map((field): ImportField => {
+      const base = {
+        key: field.key,
+        label: field.label,
+        ...(field.required ? { required: true } : {}),
+        aliases: [field.key.slice(field.key.indexOf('.') + 1)],
+      };
+      if (field.type === 'enum')
+        return {
+          ...base,
+          type: 'choice',
+          choices: (field.options ?? []).map((option) => option.label),
+          choiceOf: (cell) => customChoiceOf(field, cell),
+        };
+      return {
+        ...base,
+        type: field.type === 'number' || field.type === 'date' ? field.type : 'text',
+      };
+    });
+  return fields.length ? { ...target, fields: [...target.fields, ...fields] } : target;
 }

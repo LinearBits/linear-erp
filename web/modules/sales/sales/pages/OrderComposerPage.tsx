@@ -24,6 +24,8 @@ import { formatMoney } from '@erp/kit/format';
 import { callErpFunction, createEntity, getEntity } from '@erp-platform/api/client';
 import { invalidateErpResources } from '@erp-platform/api/useErpResource';
 import { useErpCan, useErpCurrency } from '@erp/hooks/useErpSession';
+import { useCustomFieldDraft } from '@erp/hooks/useCustomFieldDraft';
+import { CustomFieldInputs } from '@erp/components/CustomFields';
 import { ErpPage } from '@erp/components/ErpPage';
 import { PendingChangesBar } from '@erp/components/PendingChangesBar';
 import { DocumentTextTemplates } from '../ui/DocumentTextTemplates';
@@ -127,7 +129,8 @@ export default function OrderComposerPage() {
   const discountAmount = Math.max(0, Number(discount) || 0);
 
   const label = DOC_KINDS[kind].label;
-  const dirty = draftSignature(customerId, discount, notes, lines) !== saved;
+  const custom = useCustomFieldDraft(kind);
+  const dirty = draftSignature(customerId, discount, notes, lines) !== saved || custom.dirty;
   useUnsavedChanges(dirty);
   const missing = !customerId
     ? 'Pick a customer to create it.'
@@ -231,6 +234,7 @@ export default function OrderComposerPage() {
         [requiresCatalogProduct ? 'discount_amount' : 'discount']: discountAmount,
         ...(kind === 'SalesOrder' ? {} : { currency }),
         notes: notes.trim() || undefined,
+        ...custom.values(),
       });
       invalidateErpResources(`entity:${kind}`);
       toast.push(`${DOC_KINDS[kind].label} created`, 'success');
@@ -241,6 +245,7 @@ export default function OrderComposerPage() {
       const fresh = newLine();
       setLines([fresh]);
       setNotes('');
+      custom.reset();
       setSaved(draftSignature(customerId, discount, '', [fresh]));
     } catch (err) {
       toast.push(errorText(err, `Could not create the ${label.toLowerCase()}`), 'error');
@@ -414,6 +419,7 @@ export default function OrderComposerPage() {
                 </div>
               ))}
             </ErpSection>
+            <CustomFieldInputs custom={custom} />
           </ErpStack>
 
           <ErpSection
@@ -477,6 +483,7 @@ export default function OrderComposerPage() {
           setCustomerId('');
           setDiscount('0');
           setNotes('');
+          custom.reset();
           setLines([newLine()]);
           setSaved(PRISTINE);
         }}

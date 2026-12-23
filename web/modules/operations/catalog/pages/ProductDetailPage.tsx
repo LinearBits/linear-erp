@@ -34,6 +34,7 @@ import { ProductVariantsTab } from './ProductVariantsTab';
 
 const PRODUCT_FIELDS = [
   'id',
+  'custom_fields',
   'name',
   'sku',
   'barcode',

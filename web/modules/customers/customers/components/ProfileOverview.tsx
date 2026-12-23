@@ -8,6 +8,7 @@ import { countOf, formatCount } from '@erp/kit/format';
 import type { ErpResource } from '@erp-platform/api/useErpResource';
 import { useErpCan } from '@erp/hooks/useErpSession';
 import { useScreenPref } from '@erp/hooks/useScreenPref';
+import { CustomFieldsSection } from '@erp/components/CustomFields';
 import { ErpGrid, ErpSection, ErpStack, ErpSwitch, SplitView } from '@erp/components/PageKit';
 import { StatusChip } from '@erp/components/CommerceBlocks';
 import { LoadFailed } from '@erp/components/HubParts';
@@ -199,6 +200,7 @@ export function ProfileOverview({
   const main = (
     <ErpStack>
       <DetailsSection record={record} />
+      <CustomFieldsSection entity="Customer" record={record} permission="customers:edit" />
       <ActivityTimeline customerId={customerId} limit={8} onSeeAll={onSeeAllActivity} />
       <InteractionsPanel
         customerId={customerId}

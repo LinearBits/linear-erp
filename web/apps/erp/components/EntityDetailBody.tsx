@@ -1,4 +1,4 @@
-import { useId, useState } from 'react';
+import { useId, useMemo, useState } from 'react';
 import {
   ChevronDown,
   Copy,
@@ -11,9 +11,11 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 import { chromeText, cn, focusRing, useToast } from '@linearbits/sdk/ui';
+import { isCustomFieldKey } from '@erp-platform/api/customFields';
 import { type ErpEntityAction, type ErpEntitySurface, type ErpRecord } from '@erp/kit/entity';
 import { duplicateSeed } from '@erp/kit/entityViews';
 import { ArchivedRibbon } from './ArchivedRibbon';
+import { CustomFieldsSection } from './CustomFields';
 import { CopyableIdPill } from './DetailRow';
 import { EditPaginationBar } from './EditPaginationBar';
 import { EntityRevisionsPanel } from './EntityRevisions';
@@ -126,6 +128,16 @@ export function EntityDetailBody({
     }
   };
 
+  // A record with no edit form (a confirmed order, an issued bill) still takes the company's own fields.
+  const ownFieldsApart = !surface.allowEdit;
+  const properties = useMemo<ErpEntitySurface>(
+    () =>
+      ownFieldsApart
+        ? { ...surface, fields: surface.fields.filter((field) => !isCustomFieldKey(field.key)) }
+        : surface,
+    [ownFieldsApart, surface],
+  );
+
   const pipeline = !recordLoading
     ? buildEntityStatusPipeline({
         surface,
@@ -217,11 +229,20 @@ export function EntityDetailBody({
 
       <RecordProperties
         key={openRecord.id}
-        surface={surface}
+        surface={properties}
         record={openRecord}
         context={context}
         loading={recordLoading}
       />
+
+      {ownFieldsApart && !recordLoading && (
+        <CustomFieldsSection
+          entity={surface.entity}
+          record={openRecord}
+          permission={`${surface.resource}:edit`}
+          className="mt-2"
+        />
+      )}
 
       {typeof openRecord.id === 'string' && !recordLoading && (
         <div className="mt-2 space-y-1.5 border-t border-edge/60 pt-2">
