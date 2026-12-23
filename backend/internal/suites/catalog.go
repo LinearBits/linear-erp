@@ -1,4 +1,4 @@
-// Package suites defines the canonical partition of the 55 ERP domain
+// Package suites defines the canonical partition of the 56 ERP domain
 // modules into 7 composable business suites plus the mandatory platform kernel.
 //
 // Each suite owns its Go registration package (internal/suites/<suite>) and its
@@ -41,6 +41,7 @@ var catalog = []SuiteSpec{
 		Core:   true,
 		Modules: []string{
 			"apikeys",
+			"attachments",
 			"auth",
 			"billing",
 			"invitations",

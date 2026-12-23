@@ -202,11 +202,15 @@ func (s *DefaultService) SubmitExpenseForApproval(
 		}
 		txCtx, decisions := logicinvoke.WithDecisions(txCtx)
 		var policyErr error
-		policyOutcome, policyErr = evaluateExpensePolicy(txCtx, expense, policyAmount, category, requesterRole)
+		hasReceipt, err := s.expenseHasReceipt(txCtx, resolved.TenantID, resolved.CompanyID, expense)
+		if err != nil {
+			return err
+		}
+		policyOutcome, policyErr = evaluateExpensePolicy(txCtx, expense, hasReceipt, policyAmount, category, requesterRole)
 		if policyErr != nil {
 			return policyErr
 		}
-		if policyOutcome.autoApprove && (!policyOutcome.requiresReceipt || expenseHasReceipt(expense)) {
+		if policyOutcome.autoApprove && (!policyOutcome.requiresReceipt || hasReceipt) {
 			approval = map[string]any{"status": "approved", "auto_approved": true}
 		} else {
 			approval, err = route.SubmitEntityApproval(txCtx, s.Repo(), "expense", expenseID, expenseReference(expense), policyAmount, requesterRole,

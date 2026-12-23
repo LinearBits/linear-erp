@@ -28,6 +28,8 @@ var financeManifest = pluginkit.New("finance").
 	Uses(
 		// Expenses and bills are checked against budgets when the Budgeting app is on.
 		pluginkit.Capability(plugincaps.CapBudgeting),
+		// A receipt kept with an expense counts for the receipt rule.
+		pluginkit.Capability(plugincaps.CapAttachments),
 		pluginkit.Capability(plugincaps.CapCatalogLookup),
 		// An issued web sales invoice ships its goods when supply/inventory is enabled.
 		pluginkit.Capability(plugincaps.CapInvoiceStock),

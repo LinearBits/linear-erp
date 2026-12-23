@@ -146,6 +146,9 @@ func (c Config) validateCommonConstraints() error {
 	if c.FileUploadMaxMB <= 0 {
 		return fmt.Errorf("FILE_UPLOAD_MAX_MB must be positive, got %d", c.FileUploadMaxMB)
 	}
+	if c.AttachmentMaxMB <= 0 {
+		return fmt.Errorf("ATTACHMENT_MAX_MB must be positive, got %d", c.AttachmentMaxMB)
+	}
 	if c.ExportMaxRows < 0 {
 		return fmt.Errorf("EXPORT_MAX_ROWS must be non-negative (0 = unlimited), got %d", c.ExportMaxRows)
 	}

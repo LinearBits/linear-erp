@@ -158,10 +158,13 @@ type ReportPlanner interface {
 	PlanReport(ctx context.Context, req ReportRequest) (*ReportResponse, error)
 }
 
-// BillExtractRequest names an uploaded supplier bill to read: the key the
-// files route returned for it (a PDF or a picture).
+// BillExtractRequest is a supplier bill to read (a PDF or a picture): the key
+// the files route returned for it, or the document itself, which is then not
+// stored.
 type BillExtractRequest struct {
-	FileKey string `json:"file_key"`
+	FileKey  string `json:"file_key"`
+	FileName string `json:"-"`
+	Document []byte `json:"-"`
 }
 
 // ExtractedBillLine is one line of a bill as printed on it. A figure the

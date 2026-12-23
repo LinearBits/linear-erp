@@ -2,6 +2,8 @@ import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import { areBackendCodesEnabled } from '@linearbits/sdk';
 import { Btn, Field, INPUT_CLS, TextArea, TextInput, useToast } from '@linearbits/sdk/ui';
 import { localIsoDay } from '@erp/kit/days';
+import { formatList } from '@erp/kit/format';
+import { addAttachment, ATTACHMENT_ACCEPT } from '@erp-platform/api/attachments';
 import { callErpFunction, listEntities, type EntityPage } from '@erp-platform/api/client';
 import { invalidateErpResources, useErpResource } from '@erp-platform/api/useErpResource';
 import { useErpBootstrap, useErpCan } from '@erp/hooks/useErpSession';
@@ -32,6 +34,10 @@ const MODES: readonly { readonly value: DirectExpenseMode; readonly label: strin
 
 /** What a booked expense changes, so the screens reading it refresh. */
 export const EXPENSE_INVALIDATES = ['entity:Expense:', ...LEDGER_CACHES] as const;
+
+interface BookedExpense {
+  readonly expense?: { readonly id?: unknown } | undefined;
+}
 
 type FieldKey = 'amount' | 'description' | 'session' | 'tax';
 
@@ -95,6 +101,7 @@ export function DirectExpenseSheet({
   const [sessionId, setSessionId] = useState('');
   const autoSessionPicked = useRef(false);
   const [notes, setNotes] = useState('');
+  const [receipts, setReceipts] = useState<readonly File[]>([]);
   // The approval the server asked for, and the amount and session it was asked for.
   const [asked, setAsked] = useState<{
     readonly need: PettyApprovalNeed;
@@ -128,9 +135,11 @@ export function DirectExpenseSheet({
     }
     return attempt.current.key;
   };
-  const dirty = [amount, description, reference, notes, ...Object.values(supplier)].some(
-    (v) => v.trim() !== '',
-  );
+  const dirty =
+    receipts.length > 0 ||
+    [amount, description, reference, notes, ...Object.values(supplier)].some(
+      (v) => v.trim() !== '',
+    );
   const { guard, prompt } = useUnsavedChanges(mode !== null && dirty, {
     title: 'Discard this expense?',
     body: 'The details you typed have not been booked.',
@@ -177,8 +186,29 @@ export function DirectExpenseSheet({
     setReference('');
     setSupplier(NO_EXPENSE_SUPPLIER);
     setNotes('');
+    setReceipts([]);
     autoSessionPicked.current = false;
     onClose();
+  };
+
+  /** The money is booked by now: a receipt that fails to be kept says so and changes nothing else. */
+  const keepReceipts = async (booked: BookedExpense, key: string) => {
+    const id = booked?.expense?.id;
+    if (typeof id !== 'string') return;
+    const lost: string[] = [];
+    for (const [i, file] of receipts.entries()) {
+      try {
+        await addAttachment('Expense', id, file, { kind: 'receipt', uploadId: `${key}-${i}` });
+      } catch {
+        lost.push(file.name);
+      }
+    }
+    if (lost.length > 0) {
+      toast.push(
+        `The expense is booked, but ${formatList(lost)} was not kept with it. Open the expense to add it again.`,
+        'error',
+      );
+    }
   };
 
   const post = async () => {
@@ -216,11 +246,13 @@ export function DirectExpenseSheet({
           ...expenseSupplierDetails(supplier),
           notes: notes.trim() || undefined,
         };
-        await callErpFunction('recordPaidExpense', {
+        const key = keyFor(details);
+        const booked = await callErpFunction<BookedExpense>('recordPaidExpense', {
           ...details,
-          idempotency_key: keyFor(details),
+          idempotency_key: key,
         });
         toast.push('Paid expense booked to the ledger.', 'success');
+        await keepReceipts(booked, key);
       } else {
         const details = {
           session_id: sessionId.trim(),
@@ -234,12 +266,14 @@ export function DirectExpenseSheet({
         const held = approval.current;
         const token =
           held && held.amount === amount && held.sessionId === sessionId ? held.token : '';
-        await callErpFunction('recordPettyCashExpense', {
+        const key = keyFor(details);
+        const booked = await callErpFunction<BookedExpense>('recordPettyCashExpense', {
           ...details,
-          idempotency_key: keyFor(details),
+          idempotency_key: key,
           ...(token ? { approval_token: token } : {}),
         });
         toast.push('Petty cash payout recorded.', 'success');
+        await keepReceipts(booked, key);
       }
       attempt.current = null;
       setAsked(null);
@@ -250,6 +284,7 @@ export function DirectExpenseSheet({
       setReference('');
       setSupplier(NO_EXPENSE_SUPPLIER);
       setNotes('');
+      setReceipts([]);
       onClose();
     } catch (err) {
       const wanted = mode === 'petty' && canAskApproval ? pettyApprovalNeed(err) : null;
@@ -442,6 +477,22 @@ export function DirectExpenseSheet({
               autoComplete="off"
               onChange={(e) => setReference(e.target.value)}
               placeholder="Receipt or voucher number"
+            />
+          </Field>
+          <Field
+            label="Receipt"
+            hint={
+              receipts.length > 0
+                ? formatList(receipts.map((file) => file.name))
+                : 'A picture or a PDF. It is kept with the expense, for people who may open it.'
+            }
+          >
+            <input
+              type="file"
+              multiple
+              accept={ATTACHMENT_ACCEPT}
+              className={INPUT_CLS}
+              onChange={(e) => setReceipts([...(e.target.files ?? [])])}
             />
           </Field>
           <Field label="Notes">

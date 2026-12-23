@@ -24,6 +24,7 @@ var (
 	CustomerSignupCapability        = CapabilityRef[plugincaps.CustomerSignupPort](plugincaps.CapCustomerSignup)
 	CustomerLoyaltyMirrorCapability = CapabilityRef[plugincaps.CustomerLoyaltyMirrorPort](plugincaps.CapCustomerLoyaltyMirror)
 	CatalogStockFactsCapability     = CapabilityRef[plugincaps.CatalogStockFactsPort](plugincaps.CapCatalogStockFacts)
+	AttachmentsCapability           = CapabilityRef[plugincaps.AttachmentsPort](plugincaps.CapAttachments)
 )
 
 // ResolveOptional resolves an optional (manifest Uses) capability for one

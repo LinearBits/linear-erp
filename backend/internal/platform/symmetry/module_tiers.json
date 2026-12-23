@@ -48,6 +48,7 @@
     "allimports": "exception",
     "apikeys": "core",
     "assets": "promoted-entity",
+    "attachments": "core",
     "auth": "exception",
     "b2b": "promoted-entity",
     "benefits": "promoted-entity",

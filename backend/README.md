@@ -14,7 +14,7 @@ The Go module `github.com/LinearBits/linear-erp`. The LinearBits host links it i
 | Path | Purpose |
 | --- | --- |
 | `erp/` | The runtime the host opens: registration, session handling, workspaces, provisioning and the other calls the host makes |
-| `internal/modules/` | The 55 domain modules, one directory each |
+| `internal/modules/` | The 56 domain modules, one directory each |
 | `internal/suites/` | The suite catalog, table ownership and the packages that link each suite |
 | `internal/platform/` | Shared services: plugin system, configuration, database pools, tenancy, jobs, HTTP middleware, storage and the composition root in `app/` |
 | `internal/adapters/` | HTTP handlers, repositories, the event outbox and the seeder |
@@ -44,7 +44,7 @@ A workspace does not see all of them at first. The policy is in [`shop_modules.g
 | State in a new workspace | Modules |
 | --- | --- |
 | Always on | `customers`, `finance`, `hr`, `inventory`, `pos`, `purchasing`, `receiving`, `reports`, `returns`, `sales`, `tax`, `workflow` |
-| Always on, as built-in services | `ai`, `apikeys`, `auth`, `billing`, `catalog`, `dashboard`, `edge_functions`, `export`, `invitations`, `observability`, `platformadmin`, `pos_session`, `system`, `templates`, `vendors`, `webhooks` |
+| Always on, as built-in services | `ai`, `apikeys`, `attachments`, `auth`, `billing`, `catalog`, `dashboard`, `edge_functions`, `export`, `invitations`, `observability`, `platformadmin`, `pos_session`, `system`, `templates`, `vendors`, `webhooks` |
 | On, and can be turned off | `collaboration`, `knowledge`, `payroll` |
 | Off until someone turns them on | The rest |
 
@@ -52,11 +52,12 @@ A workspace does not see all of them at first. The policy is in [`shop_modules.g
 
 ### Platform kernel
 
-Schema `kernel`, 7 modules.
+Schema `kernel`, 8 modules.
 
 | Module | Name | What it owns |
 | --- | --- | --- |
 | [`apikeys`](internal/modules/apikeys) | API Keys | Tenant API key issuance, rotation and revocation for programmatic access. |
+| [`attachments`](internal/modules/attachments) | Attachments | Private files kept with any business record, opened only by people who may open the record. |
 | [`auth`](internal/modules/auth) | Authentication & Authorization | User login, JWT sessions, MFA, OIDC/SSO, password management, roles and RBAC. A person can hold several roles in a company. A role can be held to some branches or to a person's own records, hide fields, and rule actions out. |
 | [`billing`](internal/modules/billing) | Billing | Platform plans, Stripe checkout and portal, invoices, payment methods and Stripe webhooks. |
 | [`invitations`](internal/modules/invitations) | Invitations | Team member invitation issuance, acceptance and revocation. |

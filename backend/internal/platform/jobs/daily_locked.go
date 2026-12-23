@@ -29,6 +29,10 @@ const AdvisoryLockKeyDepreciation int64 = 0x6c62_6a6f_620c
 // revenue schedule lines.
 const AdvisoryLockKeyRevenueRecognition int64 = 0x6c62_6a6f_6211
 
+// AdvisoryLockKeyAttachmentPurge gates the daily deletion of the bytes of files
+// removed from records a while ago.
+const AdvisoryLockKeyAttachmentPurge int64 = 0x6c62_6a6f_6280
+
 // dailyLockHold is how long the replica that ran a periodic job keeps its
 // advisory lock after the tick (holdTickLock), so the others skip that tick.
 const dailyLockHold = 10 * time.Minute

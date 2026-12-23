@@ -128,7 +128,7 @@ var alwaysOnModuleCodes = []string{
 	"settings", "onboarding", "core", "hr", "reports",
 	"payroll", "collaboration", "knowledge",
 	"ai", "apikeys", "edge_functions", "export", "observability",
-	"platformadmin", "system", "templates", "webhooks",
+	"platformadmin", "system", "templates", "webhooks", "attachments",
 }
 
 func LapsedPlanStatus(status string) bool {

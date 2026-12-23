@@ -91,7 +91,7 @@ func TestCatalog_CoversEveryERPModuleUniquely(t *testing.T) {
 		}
 	}
 
-	if got, want := len(fsModules), 55; got != want {
+	if got, want := len(fsModules), 56; got != want {
 		t.Fatalf("module count = %d, want %d", got, want)
 	}
 }

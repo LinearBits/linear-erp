@@ -32,7 +32,7 @@ flowchart TB
     console["web/erpPlatform<br>operator console, API client"]
     modules["web/modules<br>45 modules"]
     runtime["backend/erp<br>runtime"]
-    domains["backend/internal/modules<br>55 modules"]
+    domains["backend/internal/modules<br>56 modules"]
     addons["addons<br>data packages"]
     ml["ml/services/erp<br>separate process"]
   end
@@ -120,7 +120,7 @@ A suite is a group of modules that can be built, stored and reviewed as a unit. 
 
 | Suite | Backend ID | PostgreSQL schema | Backend modules | Frontend modules |
 | --- | --- | --- | --- | --- |
-| Platform kernel | `kernel` | `kernel` | 7 | 3 |
+| Platform kernel | `kernel` | `kernel` | 8 | 3 |
 | Commerce | `commerce` | `commerce` | 10 | 9 |
 | Supply chain | `supply` | `supply` | 5 | 2 |
 | Finance | `finance` | `finance` | 4 | 4 |
@@ -128,7 +128,7 @@ A suite is a group of modules that can be built, stored and reviewed as a unit. 
 | CRM and service | `crmops` | `crm_ops` | 11 | 9 |
 | Analytics | `analytics` | `analytics` | 3 | 4 |
 | Automation | `automation` | `automation` | 5 | 4 |
-| **Total** | | | **55** | **45** |
+| **Total** | | | **56** | **45** |
 
 The counts differ because the two sides split work differently. One Returns screen covers the backend modules `returns` and `rma`, for example, and the backend modules `apikeys` and `billing` have no frontend module of their own.
 

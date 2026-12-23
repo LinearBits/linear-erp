@@ -19,13 +19,13 @@ type Config struct {
 	AppName            string
 	AppBaseDomain      string
 	MaxOwnedWorkspaces int
-	HTTPPort          string
-	MTLSEnabled       bool
-	MTLSCertFile      string
-	MTLSKeyFile       string
-	MTLSClientCAFile  string
-	SPIFFETrustDomain string
-	ShutdownTimeout   time.Duration
+	HTTPPort           string
+	MTLSEnabled        bool
+	MTLSCertFile       string
+	MTLSKeyFile        string
+	MTLSClientCAFile   string
+	SPIFFETrustDomain  string
+	ShutdownTimeout    time.Duration
 	// ShutdownReadinessDelay is how long /readyz fails before the HTTP drain.
 	ShutdownReadinessDelay time.Duration
 	LogLevel               string
@@ -156,8 +156,10 @@ type Config struct {
 	LogDevConsoleShrink           bool
 
 	// --- Storage ---
-	FileUploadDir     string
-	FileUploadMaxMB   int64
+	FileUploadDir   string
+	FileUploadMaxMB int64
+	// AttachmentMaxMB bounds one file kept with a record.
+	AttachmentMaxMB   int64
 	StorageProvider   string
 	S3Region          string
 	S3Bucket          string

@@ -42,8 +42,7 @@ import { useBookingGroups } from '../ui/useBookingGroups';
 
 interface Read {
   readonly reading: BillReading;
-  readonly documentUrl: string;
-  readonly fileName: string;
+  readonly file: File;
 }
 
 function Checks({ reading }: { readonly reading: BillReading }) {
@@ -172,8 +171,7 @@ export default function ReadBillPage() {
     setBusy('reading');
     setError(null);
     try {
-      const result = await readBill(file, controller.signal);
-      const reading = result.reading;
+      const reading = await readBill(file, controller.signal);
       const next = draftOf(reading.bill);
       let candidates: readonly SupplierMatch[] = [];
       if (reading.bill.is_bill && reading.bill.supplier_name) {
@@ -183,7 +181,7 @@ export default function ReadBillPage() {
         );
       }
       if (controller.signal.aborted) return;
-      setRead({ reading, documentUrl: result.file.url, fileName: file.name });
+      setRead({ reading, file });
       setSuppliers(candidates);
       setDraft({ ...next, supplierId: sureSupplier(candidates, reading.bill.supplier_name) });
     } catch (failure) {
@@ -217,7 +215,7 @@ export default function ReadBillPage() {
           return;
         }
       }
-      setSaved(await saveBill(billPayload(draft, companyCurrency, last), read?.documentUrl));
+      setSaved(await saveBill(billPayload(draft, companyCurrency, last), read?.file));
     } catch (failure) {
       setError(readingError(failure));
     } finally {
@@ -312,7 +310,7 @@ export default function ReadBillPage() {
         {draft && !saved && (!read || bill?.is_bill) && (
           <>
             {read && (
-              <ErpPanel title={`Read from ${read.fileName}`} collapsible={false}>
+              <ErpPanel title={`Read from ${read.file.name}`} collapsible={false}>
                 <div className="flex flex-col gap-3">
                   <Printed reading={read.reading} money={money} />
                   <Checks reading={read.reading} />
