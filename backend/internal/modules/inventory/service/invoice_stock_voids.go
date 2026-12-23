@@ -14,6 +14,7 @@ import (
 const (
 	invoiceStockDocInvoice    = "invoice"
 	invoiceStockDocCreditNote = "credit_note"
+	invoiceStockDocDelivery   = "delivery"
 )
 
 // claimInvoiceStockDocument serializes the stock operations of one invoice or

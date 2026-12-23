@@ -66,7 +66,7 @@ func (s *DefaultService) RestockCreditNote(ctx context.Context, note map[string]
 				return err
 			}
 			invoiceID := creditedInvoiceID(note)
-			shipped, err := bundlesShippedBy(txCtx, scope, invoiceID)
+			shipped, err := bundlesShippedBy(txCtx, scope, invoiceStockDocInvoice, invoiceID)
 			if err != nil {
 				return err
 			}

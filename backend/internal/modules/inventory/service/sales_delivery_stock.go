@@ -23,8 +23,9 @@ const (
 	deliveryReturnStockReference = "sales_delivery_return"
 )
 
-// ShipSalesDelivery takes a delivery's stocked lines out of its warehouse in
-// the caller's transaction (plugincaps.SalesOrderStockPort): at average cost,
+// ShipSalesDelivery takes a delivery's stocked lines, and the parts of its
+// bundles, out of its warehouse in the caller's transaction
+// (plugincaps.SalesOrderStockPort): at average cost,
 // under the product's negative-stock rule, using what the order set aside. It
 // posts Dr goods delivered, not invoiced / Cr inventory: the sale's revenue is
 // booked by its invoice, which moves the cost to cost of goods sold in the
@@ -51,12 +52,27 @@ func (s *DefaultService) ShipSalesDelivery(ctx context.Context, delivery, order 
 		if err != nil {
 			return err
 		}
+		lines, bundles, err := s.expandBundles(txCtx, scope, lines, nil, false)
+		if err != nil {
+			return err
+		}
 		if lines, err = s.stockedInvoiceLines(txCtx, scope.CompanyID, lines, false); err != nil || len(lines) == 0 {
 			return err
 		}
 		items, err := s.invoiceStockItems(txCtx, scope, lines, -1)
 		if err != nil {
 			return err
+		}
+		if len(bundles) > 0 {
+			if err := s.pickBundledBatches(txCtx, lines, items); err != nil {
+				return err
+			}
+			if err := claimInvoiceStockDocument(txCtx, scope, invoiceStockDocDelivery, deliveryID); err != nil {
+				return err
+			}
+			if err := recordShippedBundles(txCtx, scope, invoiceStockDocDelivery, deliveryID, bundles); err != nil {
+				return err
+			}
 		}
 		if err := s.checkDocumentPicks(txCtx, items, nil); err != nil {
 			return err

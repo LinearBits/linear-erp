@@ -16,6 +16,7 @@ import (
 	adaptershttp "github.com/LinearBits/linear-erp/internal/adapters/http"
 	"github.com/LinearBits/linear-erp/internal/adapters/repository"
 	typedrepo "github.com/LinearBits/linear-erp/internal/adapters/repository/postgres"
+	"github.com/LinearBits/linear-erp/internal/modules/catalog/stockfacts"
 	finrepo "github.com/LinearBits/linear-erp/internal/modules/finance/repository"
 	financeservice "github.com/LinearBits/linear-erp/internal/modules/finance/service"
 	financetypes "github.com/LinearBits/linear-erp/internal/modules/finance/types"
@@ -65,6 +66,7 @@ func newTradeFixture(t *testing.T, name string) *tradeFixture {
 	registerIntegrationFinancePosting(f.deps.Registry, f.finance, f.port, pool, txMgr)
 	registerIntegrationCorePorts(f.deps)
 	f.deps.Registry.Register(plugincaps.CapTaxCalculation, integrationTaxPort(pool))
+	f.deps.Registry.Register(plugincaps.CapCatalogStockFacts, stockfacts.New(pool))
 	f.inventory = inventoryservice.NewService(f.deps)
 	f.deps.Registry.Register(plugincaps.CapInvoiceStock, f.inventory)
 	f.deps.Registry.Register(plugincaps.CapSalesOrderStock, f.inventory)

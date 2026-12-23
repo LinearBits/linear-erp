@@ -25,6 +25,12 @@ func ProductTracksStock(product map[string]any) bool {
 	}
 }
 
+// IsBundle reports whether a product is made of its parts as it is sold: it
+// keeps no stock of its own, but its parts do.
+func IsBundle(product map[string]any) bool {
+	return strings.EqualFold(strings.TrimSpace(conv.AsString(product["product_type"])), "bundle")
+}
+
 // DefaultMinimumAge is the buyer's age for a restricted product that names none.
 const DefaultMinimumAge = 18
 

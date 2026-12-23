@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"maps"
 	"math"
 	"strings"
 	"time"
@@ -275,8 +276,11 @@ func (s *DefaultService) IssueInvoiceStock(ctx context.Context, invoice map[stri
 		if voided, err := invoiceStockVoided(txCtx, scope, invoiceStockDocInvoice, invoiceID); err != nil || voided {
 			return err
 		}
-		delivered, err := s.billDeliveredGoods(txCtx, scope, invoice)
+		delivered, deliveredBundles, err := s.billDeliveredGoods(txCtx, scope, invoice)
 		if err != nil {
+			return err
+		}
+		if err := recordShippedBundles(txCtx, scope, invoiceStockDocInvoice, invoiceID, deliveredBundles); err != nil {
 			return err
 		}
 		issued, err := s.invoiceMovements(txCtx, scope, invoiceStockReference, invoiceID)
@@ -307,7 +311,8 @@ func (s *DefaultService) IssueInvoiceStock(ctx context.Context, invoice map[stri
 				if err := s.pickBundledBatches(txCtx, lines, items); err != nil {
 					return err
 				}
-				if err := recordShippedBundles(txCtx, scope, invoiceID, bundles); err != nil {
+				maps.Copy(deliveredBundles, bundles)
+				if err := recordShippedBundles(txCtx, scope, invoiceStockDocInvoice, invoiceID, deliveredBundles); err != nil {
 					return err
 				}
 			}

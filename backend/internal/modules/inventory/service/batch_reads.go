@@ -108,17 +108,35 @@ func (s *DefaultService) GetSellableTracking(ctx context.Context, req types.GetS
 	if !tracking.batch {
 		return out, nil
 	}
-	rows, err := q.Query(ctx, sellableBatchesSQL, resolved.TenantID, resolved.CompanyID, req.ProductID,
+	batches, err := s.sellableBatches(ctx, resolved, q, batchPlace{variantID: req.VariantID, warehouseID: req.WarehouseID}, req.ProductID,
 		companyday.TodayString(ctx, s.deps.CRUD, resolved.CompanyID, time.Now()))
 	if err != nil {
-		return nil, s.LogInfraError(ctx, "sellable_tracking.batches", err)
+		return nil, err
+	}
+	left := req.Quantity
+	for _, batch := range batches {
+		batch.SuggestedQuantity = min(left, batch.Quantity)
+		left = money.Round(left-batch.SuggestedQuantity, money.MaxDecimals)
+		out.Batches = append(out.Batches, batch)
+	}
+	out.BatchShortfall = left
+	return out, nil
+}
+
+// sellableBatches are the batches of a product a line at a warehouse can take,
+// earliest expiry first, each with the units in reach of it (see
+// batchPlaces.draw). at names no batch.
+func (s *DefaultService) sellableBatches(ctx context.Context, resolved tenant.ResolvedScope, q db.DBTX, at batchPlace, productID, today string) ([]types.SellableBatch, error) {
+	rows, err := q.Query(ctx, sellableBatchesSQL, resolved.TenantID, resolved.CompanyID, productID, today)
+	if err != nil {
+		return nil, s.LogInfraError(ctx, "sellable_batches.query", err)
 	}
 	batches, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (types.SellableBatch, error) {
 		var batch types.SellableBatch
 		return batch, row.Scan(&batch.BatchID, &batch.BatchNumber, &batch.ExpiryDate, &batch.Quantity)
 	})
 	if err != nil {
-		return nil, s.LogInfraError(ctx, "sellable_tracking.batches", err)
+		return nil, s.LogInfraError(ctx, "sellable_batches.scan", err)
 	}
 	ids := make([]string, len(batches))
 	for i, batch := range batches {
@@ -126,29 +144,26 @@ func (s *DefaultService) GetSellableTracking(ctx context.Context, req types.GetS
 	}
 	places, err := loadBatchPlaces(ctx, resolved, q, ids)
 	if err != nil {
-		return nil, s.LogInfraError(ctx, "sellable_tracking.places", err)
+		return nil, s.LogInfraError(ctx, "sellable_batches.places", err)
 	}
-	left := req.Quantity
+	out := batches[:0]
 	for _, batch := range batches {
-		// The units in reach of the line (see batchPlaces.draw).
-		reach, have, err := places.draw(ctx, batchPlace{batch.BatchID, req.VariantID, req.WarehouseID}, req.ProductID, batch.Quantity)
+		at.batchID = batch.BatchID
+		reach, have, err := places.draw(ctx, at, productID, batch.Quantity)
 		if err != nil {
-			return nil, s.LogInfraError(ctx, "sellable_tracking.places", err)
+			return nil, s.LogInfraError(ctx, "sellable_batches.places", err)
 		}
 		if have <= 0 {
 			continue
 		}
 		batch.Quantity = have
 		for place, units := range reach {
-			if place.warehouseID != req.WarehouseID {
+			if place.warehouseID != at.warehouseID {
 				batch.UnplacedQuantity = money.Round(batch.UnplacedQuantity+units, money.MaxDecimals)
 			}
 		}
-		batch.SuggestedQuantity = min(left, batch.Quantity)
-		left = money.Round(left-batch.SuggestedQuantity, money.MaxDecimals)
-		out.Batches = append(out.Batches, batch)
+		out = append(out, batch)
 	}
-	out.BatchShortfall = left
 	return out, nil
 }
 

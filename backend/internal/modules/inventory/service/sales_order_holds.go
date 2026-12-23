@@ -11,6 +11,7 @@ import (
 	"github.com/LinearBits/linear-erp/internal/modules/inventory/types"
 	"github.com/LinearBits/linear-erp/internal/pkg/conv"
 	"github.com/LinearBits/linear-erp/internal/pkg/defaultwarehouse"
+	"github.com/LinearBits/linear-erp/internal/pkg/money"
 	"github.com/LinearBits/linear-erp/internal/pkg/orderbilling"
 	"github.com/LinearBits/linear-erp/internal/platform/db"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
@@ -209,7 +210,7 @@ func (s *DefaultService) ReleaseSalesOrderStock(ctx context.Context, orderID str
 }
 
 // SalesOrderStock reads the stock behind each of the order's lines
-// (plugincaps.SalesOrderStockPort).
+// (plugincaps.SalesOrderStockPort). A bundle has what its scarcest part allows.
 func (s *DefaultService) SalesOrderStock(ctx context.Context, order map[string]any, warehouseID string) ([]plugincaps.SalesOrderLineStock, error) {
 	scope, err := tenant.ResolveScope(ctx, conv.AsString(order["tenant_id"]), conv.AsString(order["company_id"]))
 	if err != nil {
@@ -242,37 +243,72 @@ func (s *DefaultService) SalesOrderStock(ctx context.Context, order map[string]a
 		if err != nil {
 			return nil, err
 		}
+		lines, bundles, err := s.expandBundles(ctx, scope, lines, nil, true)
+		if err != nil {
+			return nil, err
+		}
 		if lines, err = s.stockedInvoiceLines(ctx, scope.CompanyID, lines, false); err != nil {
 			return nil, err
+		}
+		line := &out[i]
+		held, covered := math.Inf(1), math.Inf(1)
+		for _, part := range lines {
+			key := types.StockKey{ProductID: part.ProductID, VariantID: part.VariantID}
+			have, seen := free[key]
+			if !seen {
+				if have, err = s.orderStockOf(ctx, holds, key, warehouseID); err != nil {
+					return nil, err
+				}
+			}
+			// part.Quantity is what one unit of the line takes.
+			held = math.Min(held, have.Held/part.Quantity)
+			covered = math.Min(covered, (have.Held+have.Available)/part.Quantity)
+			need := line.ToShip * part.Quantity
+			set := math.Min(have.Held, need)
+			have.Held -= set
+			have.Available = math.Max(have.Available-(need-set), 0)
+			free[key] = have
 		}
 		if len(lines) == 0 {
 			continue
 		}
-		key := types.StockKey{ProductID: lines[0].ProductID, VariantID: lines[0].VariantID}
-		have, seen := free[key]
-		if !seen {
-			for _, h := range holds {
-				if h.ProductID == key.ProductID && h.VariantID == key.VariantID {
-					have.Held += h.Quantity
-				}
-			}
-			if warehouseID != "" {
-				level, err := s.GetStockLevel(ctx, types.StockKey{ProductID: key.ProductID, VariantID: key.VariantID, WarehouseID: warehouseID})
-				if err != nil {
-					return nil, err
-				}
-				have.Available = math.Max(level.QuantityAvailable, 0)
-			}
+		if len(bundles) > 0 {
+			held, covered = wholeBundles(held, line.ToShip), wholeBundles(covered, line.ToShip)
 		}
-		line := &out[i]
 		line.Stocked = true
-		line.Held = math.Min(have.Held, line.ToShip)
-		line.Available = have.Available
-		have.Held -= line.Held
-		have.Available = math.Max(have.Available-(line.ToShip-line.Held), 0)
-		free[key] = have
+		line.Held = math.Min(money.Round(held, money.MaxDecimals), line.ToShip)
+		line.Available = math.Max(money.Round(covered-held, money.MaxDecimals), 0)
 	}
 	return out, nil
+}
+
+// wholeBundles is how many bundles parts for units of them make, of the asked
+// wanted: half the parts of a box are no half box.
+func wholeBundles(units, asked float64) float64 {
+	whole := math.Floor(units + 1e-9)
+	if units+1e-9 >= asked {
+		return math.Max(whole, asked)
+	}
+	return whole
+}
+
+// orderStockOf is what an order holds of an item, and what is free of it in
+// the warehouse.
+func (s *DefaultService) orderStockOf(ctx context.Context, holds []types.StockReservation, key types.StockKey, warehouseID string) (have plugincaps.SalesOrderLineStock, err error) {
+	for _, h := range holds {
+		if h.ProductID == key.ProductID && h.VariantID == key.VariantID {
+			have.Held += h.Quantity
+		}
+	}
+	if warehouseID == "" {
+		return have, nil
+	}
+	level, err := s.GetStockLevel(ctx, types.StockKey{ProductID: key.ProductID, VariantID: key.VariantID, WarehouseID: warehouseID})
+	if err != nil {
+		return have, err
+	}
+	have.Available = math.Max(level.QuantityAvailable, 0)
+	return have, nil
 }
 
 func (s *DefaultService) salesOrderHolds(ctx context.Context, scope tenant.ResolvedScope, orderID string) ([]types.StockReservation, error) {
@@ -304,6 +340,9 @@ func (s *DefaultService) trimSalesOrderHolds(ctx context.Context, scope tenant.R
 	}
 	lines, err := stockLinesFromItems(openOrderItems(items), "")
 	if err != nil {
+		return err
+	}
+	if lines, _, err = s.expandBundles(ctx, scope, lines, nil, true); err != nil {
 		return err
 	}
 	open := map[types.StockKey]float64{}

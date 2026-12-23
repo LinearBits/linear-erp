@@ -72,7 +72,7 @@ func (s *DefaultService) addTrackedLines(ctx context.Context, scope tenant.Scope
 	}
 	onlyWarehouse := ""
 	if len(refs) > 0 {
-		if onlyWarehouse, err = s.companyOnlyWarehouse(ctx, tenant.ResolvedScope{Scope: scope}); err != nil && !apperr.IsBadRequest(err) {
+		if onlyWarehouse, err = s.invoiceDefaultWarehouse(ctx, tenant.ResolvedScope{Scope: scope}); err != nil && !apperr.IsBadRequest(err) {
 			return err
 		}
 	}

@@ -25,12 +25,17 @@ import (
 // moves from goods delivered, not invoiced to cost of goods sold, one
 // delivered_goods_costs row per delivery and product.
 
-// deliveredGoods is what an invoice bills of one product of one delivery.
+// deliveredGoods is what an invoice bills of one product of one delivery. A
+// bundle is billed by its parts, as the delivery sent them.
 type deliveredGoods struct {
 	deliveryID, productID, variantID string
 	quantity, amount                 float64
 	serials                          []string
 }
+
+// bundlePartRounding is how far the parts of fractions of a bundle, billed on
+// several invoices, may add up past what the delivery sent.
+const bundlePartRounding = 0.001
 
 // itemsToShip are the invoice's lines with what its order's deliveries sent
 // taken off: what the invoice itself takes out of stock.
@@ -107,19 +112,71 @@ func invoicedDeliveries(invoice map[string]any) ([]deliveredGoods, error) {
 	return out, nil
 }
 
+// deliveredParts replaces the bundles among goods by the parts their delivery
+// sent, and returns what those bundles were made of.
+func deliveredParts(ctx context.Context, scope tenant.ResolvedScope, goods []deliveredGoods) ([]deliveredGoods, shippedBundles, error) {
+	used := shippedBundles{}
+	sent := map[string]shippedBundles{}
+	out := make([]deliveredGoods, 0, len(goods))
+	add := func(g deliveredGoods) {
+		at := slices.IndexFunc(out, func(o deliveredGoods) bool {
+			return o.deliveryID == g.deliveryID && o.productID == g.productID && o.variantID == g.variantID
+		})
+		if at < 0 {
+			out = append(out, g)
+			return
+		}
+		out[at].quantity = money.Round(out[at].quantity+g.quantity, money.MaxDecimals)
+		out[at].serials = append(out[at].serials, g.serials...)
+	}
+	for _, g := range goods {
+		bundles, read := sent[g.deliveryID]
+		if !read {
+			var err error
+			if bundles, err = bundlesShippedBy(ctx, scope, invoiceStockDocDelivery, g.deliveryID); err != nil {
+				return nil, nil, err
+			}
+			sent[g.deliveryID] = bundles
+		}
+		key := bundleKey(g.productID, g.variantID)
+		parts, bundled := bundles[key]
+		if !bundled {
+			add(g)
+			continue
+		}
+		used[key] = parts
+		for _, part := range parts {
+			add(deliveredGoods{
+				deliveryID: g.deliveryID, productID: part.ProductID, variantID: part.VariantID,
+				quantity: money.Round(part.Quantity*g.quantity, money.MaxDecimals),
+			})
+		}
+	}
+	return out, used, nil
+}
+
 // billDeliveredGoods records what the invoice bills of delivered goods, at the
-// cost they left stock at, and names the invoice on their serial numbers. A
-// retry returns what was recorded.
-func (s *DefaultService) billDeliveredGoods(ctx context.Context, scope tenant.ResolvedScope, invoice map[string]any) ([]deliveredGoods, error) {
+// cost they left stock at, and names the invoice on their serial numbers. It
+// returns them with what the bundles among them were made of. A retry returns
+// what was recorded.
+func (s *DefaultService) billDeliveredGoods(ctx context.Context, scope tenant.ResolvedScope, invoice map[string]any) ([]deliveredGoods, shippedBundles, error) {
 	tx := db.TxFromContext(ctx)
 	if tx == nil {
-		return nil, nil
+		return nil, shippedBundles{}, nil
 	}
 	goods, err := invoicedDeliveries(invoice)
 	if err != nil || len(goods) == 0 {
-		return nil, err
+		return nil, shippedBundles{}, err
 	}
-	invoiceID := conv.AsString(invoice["id"])
+	goods, bundles, err := deliveredParts(ctx, scope, goods)
+	if err != nil {
+		return nil, nil, err
+	}
+	out, err := s.billDeliveredParts(ctx, tx, scope, conv.AsString(invoice["id"]), goods)
+	return out, bundles, err
+}
+
+func (s *DefaultService) billDeliveredParts(ctx context.Context, tx pgx.Tx, scope tenant.ResolvedScope, invoiceID string, goods []deliveredGoods) ([]deliveredGoods, error) {
 	if billed, err := billedDeliveredGoods(ctx, scope, ofInvoice, invoiceID); err != nil || len(billed) > 0 {
 		return billed, err
 	}
@@ -148,6 +205,10 @@ func (s *DefaultService) billDeliveredGoods(ctx context.Context, scope tenant.Re
 			return nil, fmt.Errorf("read what is billed of a delivery: %w", err)
 		}
 		left := money.Round(sent-before, money.MaxDecimals)
+		// Part of a bundle's part is rounded on each invoice that bills it.
+		if over := g.quantity - left; over > 0 && over <= bundlePartRounding {
+			g.quantity = left
+		}
 		if g.quantity > left+trackingEpsilon {
 			return nil, apperr.Conflict("the delivered goods on this invoice are billed on another invoice already")
 		}

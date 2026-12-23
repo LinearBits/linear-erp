@@ -401,7 +401,8 @@ func (s *DefaultService) orderHasStockLines(ctx context.Context, order map[strin
 			return false, apperr.Validation("a product on this order is no longer available")
 		}
 		for _, product := range rows {
-			if catalogrow.ProductTracksStock(product) {
+			// A bundle ships its parts.
+			if catalogrow.ProductTracksStock(product) || catalogrow.IsBundle(product) {
 				return true, nil
 			}
 		}

@@ -119,8 +119,8 @@ func (s *DefaultService) pickBundledBatches(ctx context.Context, lines []invoice
 }
 
 // returnBundledBatches names the batches the parts of returned bundles go back
-// to: what the invoice shipped of each, less what its other credit notes and
-// this note's own lines already name.
+// to: what the invoice, or a delivery it bills, shipped of each, less what its
+// other credit notes and this note's own lines already name.
 func (s *DefaultService) returnBundledBatches(ctx context.Context, scope tenant.ResolvedScope, invoiceID string, lines []invoiceStockLine, items []types.StockUpdateItem) error {
 	bundled := false
 	for _, line := range lines {
@@ -136,13 +136,18 @@ func (s *DefaultService) returnBundledBatches(ctx context.Context, scope tenant.
 		JOIN batches b ON b.id = c.batch_id
 		WHERE m.tenant_id = $1::uuid AND m.company_id = $2
 			AND ((m.reference_type = $3 AND m.reference_id = $4)
+				OR (m.reference_type = $6 AND m.reference_id IN (
+					SELECT delivery_id FROM delivered_goods_costs
+					WHERE tenant_id = $1::uuid AND company_id = $2 AND invoice_id = $4
+					GROUP BY delivery_id HAVING SUM(quantity) > 0))
 				OR (m.reference_type = ANY($5) AND m.reference_id IN (
 					SELECT document_id FROM invoice_stock_documents
 					WHERE tenant_id = $1::uuid AND company_id = $2 AND credited_document_id = $4)))
 		GROUP BY 1, 2, 3
 		HAVING SUM(c.quantity) < 0
 		ORDER BY MIN(b.expiry_date) NULLS LAST, 3`,
-		scope.TenantID, scope.CompanyID, invoiceStockReference, invoiceID, []string{creditNoteStockReference, creditNoteVoidStockReference})
+		scope.TenantID, scope.CompanyID, invoiceStockReference, invoiceID,
+		[]string{creditNoteStockReference, creditNoteVoidStockReference}, deliveryStockReference)
 	if err != nil {
 		return fmt.Errorf("read the batches the invoice shipped: %w", err)
 	}
@@ -184,9 +189,10 @@ func (s *DefaultService) returnBundledBatches(ctx context.Context, scope tenant.
 	return nil
 }
 
-// recordShippedBundles keeps what an issued invoice's bundles were made of,
-// for the credit notes that bring them back.
-func recordShippedBundles(ctx context.Context, scope tenant.ResolvedScope, invoiceID string, bundles shippedBundles) error {
+// recordShippedBundles keeps what the bundles of an issued invoice or a sent
+// delivery were made of, for the credit notes that bring them back and the
+// invoices that bill them.
+func recordShippedBundles(ctx context.Context, scope tenant.ResolvedScope, kind, documentID string, bundles shippedBundles) error {
 	tx := db.TxFromContext(ctx)
 	if tx == nil || len(bundles) == 0 {
 		return nil
@@ -197,8 +203,8 @@ func recordShippedBundles(ctx context.Context, scope tenant.ResolvedScope, invoi
 	}
 	if _, err := tx.Exec(ctx, `UPDATE invoice_stock_documents SET components = $5, updated_at = now()
 		WHERE tenant_id = $1 AND company_id = $2 AND document_kind = $3 AND document_id = $4`,
-		scope.TenantID, scope.CompanyID, invoiceStockDocInvoice, invoiceID, encoded); err != nil {
-		return fmt.Errorf("record the bundles the invoice shipped: %w", err)
+		scope.TenantID, scope.CompanyID, kind, documentID, encoded); err != nil {
+		return fmt.Errorf("record the bundles a document shipped: %w", err)
 	}
 	return nil
 }
@@ -217,24 +223,24 @@ func recordCreditedInvoice(ctx context.Context, scope tenant.ResolvedScope, note
 	return nil
 }
 
-func bundlesShippedBy(ctx context.Context, scope tenant.ResolvedScope, invoiceID string) (shippedBundles, error) {
+func bundlesShippedBy(ctx context.Context, scope tenant.ResolvedScope, kind, documentID string) (shippedBundles, error) {
 	tx := db.TxFromContext(ctx)
-	if tx == nil || invoiceID == "" {
+	if tx == nil || documentID == "" {
 		return nil, nil
 	}
 	var encoded []byte
 	err := tx.QueryRow(ctx, `SELECT components FROM invoice_stock_documents
 		WHERE tenant_id = $1 AND company_id = $2 AND document_kind = $3 AND document_id = $4`,
-		scope.TenantID, scope.CompanyID, invoiceStockDocInvoice, invoiceID).Scan(&encoded)
+		scope.TenantID, scope.CompanyID, kind, documentID).Scan(&encoded)
 	if errors.Is(err, pgx.ErrNoRows) || (err == nil && len(encoded) == 0) {
 		return nil, nil
 	}
 	if err != nil {
-		return nil, fmt.Errorf("read the bundles the invoice shipped: %w", err)
+		return nil, fmt.Errorf("read the bundles a document shipped: %w", err)
 	}
 	var bundles shippedBundles
 	if err := json.Unmarshal(encoded, &bundles); err != nil {
-		return nil, apperr.Internal("the invoice's bundle record cannot be read", err)
+		return nil, apperr.Internal("what the bundles were made of cannot be read", err)
 	}
 	return bundles, nil
 }
