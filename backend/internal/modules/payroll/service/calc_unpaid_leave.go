@@ -3,6 +3,7 @@ package service
 import (
 	"context"
 	"fmt"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -32,6 +33,9 @@ type approvedLeave struct {
 	approved map[string]map[time.Time]string
 	paid     map[string]map[time.Time]string
 	deducted map[string]map[time.Time]deductedLeaveDay
+	// absent and late are what attendance takes off a salary (addMissedTime).
+	absent map[string]map[time.Time]bool
+	late   map[string]map[time.Time]int // minutes
 	// from is the first day the requests were read from. A day before it, which
 	// only a final run settled, is not known to be cancelled.
 	from time.Time
@@ -40,20 +44,24 @@ type approvedLeave struct {
 type deductedLeaveDay struct {
 	id     string
 	amount float64
+	reason string
 }
 
 // leaveAdjustment is a payslip's unpaid leave: the days it deducts (this
 // period's and earlier days approved after their run) and the earlier
 // deductions it refunds because their leave is no longer approved.
 type leaveAdjustment struct {
-	currentDays     float64
-	currentAmount   float64
-	lateDays        float64
-	lateAmount      float64
-	refundDays      float64
-	refundAmount    float64
-	deductions      []types.PayrollLeaveDayDTO
-	refundedLeaveID []string // payroll_leave_days ids
+	currentDays   float64
+	currentAmount float64
+	lateDays      float64
+	lateAmount    float64
+	refundAmount  float64
+	deductions    []types.PayrollLeaveDayDTO
+	// tardyAmount is what late clock-ins take off. Percentages of the base
+	// pay do not shrink with it.
+	tardyAmount     float64
+	lines           []types.PayslipLineDTO // what was taken off and given back
+	refundedLeaveID []string               // payroll_leave_days ids
 	// Paid leave that was cancelled after hourly staff were paid for it.
 	takenBackDays   float64
 	takenBackAmount float64
@@ -64,9 +72,10 @@ type leaveAdjustment struct {
 
 func (a leaveAdjustment) deductedDays() float64 { return a.currentDays + a.lateDays + a.takenBackDays }
 
-// laterAmount is what leave of earlier periods takes off this pay.
+// laterAmount is what leave of earlier periods and late clock-ins take off this
+// pay.
 func (a leaveAdjustment) laterAmount() float64 {
-	return money.Round(a.lateAmount+a.takenBackAmount, a.decimals)
+	return money.Round(a.lateAmount+a.takenBackAmount+a.tardyAmount, a.decimals)
 }
 func (a leaveAdjustment) deductedAmount() float64 {
 	return money.Round(a.currentAmount+a.laterAmount(), a.decimals)
@@ -157,7 +166,11 @@ func payrollApprovedLeave(
 			if out.deducted[emp] == nil {
 				out.deducted[emp] = map[time.Time]deductedLeaveDay{}
 			}
-			out.deducted[emp][day] = deductedLeaveDay{id: mapString(row, "id"), amount: amount}
+			reason := mapString(row, "reason")
+			if reason == "" {
+				reason = dayUnpaidLeave
+			}
+			out.deducted[emp][day] = deductedLeaveDay{id: mapString(row, "id"), amount: amount, reason: reason}
 		}
 		if len(page) < int(batch) {
 			break
@@ -277,27 +290,51 @@ func unpaidLeaveDayRate(fullPeriodSalary float64, period payrollPeriod, inputs p
 //   - this period's approved days while employed, up to the period's pay;
 //   - earlier approved days no run deducted (leave approved after its run),
 //     while the pay still covers them (the rest wait for the next run);
-//   - earlier deductions whose leave is no longer approved are refunded at
-//     the amount deducted.
-func unpaidLeaveAdjustment(emp map[string]any, periodBase float64, period payrollPeriod, inputs payrollInputs) leaveAdjustment {
+//   - earlier deductions that no longer hold (the leave is not approved any
+//     more, attendance was corrected) are refunded at the amount deducted.
+//
+// A day marked absent costs what a day of unpaid leave does, and being late a
+// part of it (latePay).
+func unpaidLeaveAdjustment(emp map[string]any, periodBase float64, period payrollPeriod, inputs payrollInputs) (adj leaveAdjustment) {
 	d := inputs.decimals
-	adj := leaveAdjustment{decimals: d}
+	adj.decimals = d
 	id := mapString(emp, "id")
-	approved := inputs.unpaidLeave.approved[id]
+	approved, absent, tardy := inputs.unpaidLeave.approved[id], inputs.unpaidLeave.absent[id], inputs.unpaidLeave.late[id]
 	deducted := inputs.unpaidLeave.deducted[id]
+	costsDay := make(map[time.Time]string, len(approved)+len(absent))
+	for day := range absent {
+		costsDay[day] = dayAbsent
+	}
+	for day := range approved {
+		costsDay[day] = dayUnpaidLeave
+	}
 
+	// done are the days earlier runs took off that still hold.
+	done := map[time.Time]bool{}
+	refunds := map[string]*daysTaken{}
 	for _, day := range sortedDays(deducted) {
+		was := deducted[day]
 		if day.After(period.end) || day.Before(inputs.unpaidLeave.from) {
+			done[day] = true
 			continue
 		}
-		if _, still := approved[day]; still {
+		_, still := costsDay[day]
+		if was.reason == dayLate {
+			_, still = tardy[day]
+		}
+		if still {
+			done[day] = true
 			continue
 		}
-		adj.refundDays++
-		adj.refundAmount += deducted[day].amount
-		adj.refundedLeaveID = append(adj.refundedLeaveID, deducted[day].id)
+		if refunds[was.reason] == nil {
+			refunds[was.reason] = &daysTaken{}
+		}
+		refunds[was.reason].add(was.amount, 0)
+		adj.refundAmount += was.amount
+		adj.refundedLeaveID = append(adj.refundedLeaveID, was.id)
 	}
 	adj.refundAmount = money.Round(adj.refundAmount, d)
+	defer func() { adj.lines = append(adj.lines, refundLines(refunds, d)...) }()
 
 	if periodBase <= 0 {
 		return adj
@@ -312,8 +349,8 @@ func unpaidLeaveAdjustment(emp map[string]any, periodBase float64, period payrol
 	}
 	from, to := period.employedWindow(emp)
 	var current, late []time.Time
-	for _, day := range sortedDays(approved) {
-		if _, done := deducted[day]; done || day.After(period.end) || !(rateOn(day) > 0) {
+	for _, day := range sortedDays(costsDay) {
+		if done[day] || day.After(period.end) || !(rateOn(day) > 0) {
 			continue
 		}
 		switch {
@@ -342,7 +379,7 @@ func unpaidLeaveAdjustment(emp map[string]any, periodBase float64, period payrol
 		n++
 		total = money.Round(total+amount, d)
 		adj.deductions = append(adj.deductions, types.PayrollLeaveDayDTO{
-			EmployeeID: id, LeaveRequestID: approved[day], Day: day.Format(time.DateOnly), Amount: amount,
+			EmployeeID: id, LeaveRequestID: approved[day], Day: day.Format(time.DateOnly), Amount: amount, Reason: costsDay[day],
 		})
 		return true
 	}
@@ -360,6 +397,25 @@ func unpaidLeaveAdjustment(emp map[string]any, periodBase float64, period payrol
 		adj.lateDays++
 	}
 	adj.lateAmount = money.Round(total-adj.currentAmount, d)
+
+	for _, day := range sortedDays(tardy) {
+		if _, whole := costsDay[day]; whole || done[day] || day.After(period.end) || !employedOn(emp, day) {
+			continue
+		}
+		amount := money.Round(latePay(rateOn(day), tardy[day], inputs.settings), d)
+		if amount <= 0 {
+			continue
+		}
+		if money.ToMinor(total+amount, d) > money.ToMinor(periodBase+adj.refundAmount, d) {
+			break
+		}
+		total = money.Round(total+amount, d)
+		adj.tardyAmount = money.Round(adj.tardyAmount+amount, d)
+		adj.deductions = append(adj.deductions, types.PayrollLeaveDayDTO{
+			EmployeeID: id, Day: day.Format(time.DateOnly), Amount: amount, Reason: dayLate, Minutes: tardy[day],
+		})
+	}
+	adj.lines = deductionLines(adj.deductions, period.start, d)
 	return adj
 }
 
@@ -376,6 +432,10 @@ func sortedDays[V any](days map[time.Time]V) []time.Time {
 // days a payslip deducts and marks the earlier deductions it refunds. A day
 // another run deducted or refunded meanwhile fails the calculation.
 func recordLeaveDays(ctx context.Context, crudPort plugincaps.CRUDPort, tenantID, companyID, runID, payslipID string, deductions []types.PayrollLeaveDayDTO, refunds []string) error {
+	// Refunds first: a day given back for one reason can be taken for another.
+	if err := refundLeaveDays(ctx, crudPort, runID, refunds); err != nil {
+		return err
+	}
 	for _, d := range deductions {
 		if _, err := crudPort.Create(ctx, "PayrollLeaveDay", map[string]any{
 			"id":               uuid.New().String(),
@@ -387,11 +447,24 @@ func recordLeaveDays(ctx context.Context, crudPort plugincaps.CRUDPort, tenantID
 			"payroll_run_id":   runID,
 			"payslip_id":       payslipID,
 			"amount":           d.Amount,
+			"reason":           d.Reason,
+			"minutes":          nullIfZero(d.Minutes),
 			"status":           leaveDayDeducted,
 		}); err != nil {
-			return fmt.Errorf("record unpaid leave day %s: %w", d.Day, err)
+			return fmt.Errorf("record the day %s taken off pay: %w", d.Day, err)
 		}
 	}
+	return nil
+}
+
+func nullIfZero(n int) any {
+	if n == 0 {
+		return nil
+	}
+	return n
+}
+
+func refundLeaveDays(ctx context.Context, crudPort plugincaps.CRUDPort, runID string, refunds []string) error {
 	if len(refunds) == 0 {
 		return nil
 	}
@@ -427,20 +500,87 @@ func leaveDaysLabel(days float64) string {
 	return fmt.Sprintf("%g days", days)
 }
 
-// leaveAdjustmentLines are the payslip lines of an employee's unpaid leave.
-func leaveAdjustmentLines(adj leaveAdjustment) []types.PayslipLineDTO {
+// daysTaken counts days of one reason and what they come to.
+type daysTaken struct {
+	days, minutes int
+	amount        float64
+}
+
+func (t *daysTaken) add(amount float64, minutes int) {
+	t.days++
+	t.minutes += minutes
+	t.amount += amount
+}
+
+func timesLabel(n int) string {
+	if n == 1 {
+		return "once"
+	}
+	return fmt.Sprintf("%d times", n)
+}
+
+// deductionLines are the payslip lines of the days a payslip takes off: per
+// reason, this period's and the ones of earlier periods.
+func deductionLines(days []types.PayrollLeaveDayDTO, periodStart time.Time, decimals int) []types.PayslipLineDTO {
+	type group struct {
+		reason  string
+		earlier bool
+	}
+	sums := map[group]*daysTaken{}
+	for _, d := range days {
+		g := group{d.Reason, d.Day < periodStart.Format(time.DateOnly)}
+		if sums[g] == nil {
+			sums[g] = &daysTaken{}
+		}
+		sums[g].add(d.Amount, d.Minutes)
+	}
 	var lines []types.PayslipLineDTO
-	if adj.currentAmount > 0 {
-		lines = append(lines, types.PayslipLineDTO{Type: "unpaid_leave", Name: fmt.Sprintf("Unpaid leave (%s)", leaveDaysLabel(adj.currentDays)), Amount: adj.currentAmount})
+	for _, line := range []struct {
+		group
+		name string
+	}{
+		{group{dayUnpaidLeave, false}, "Unpaid leave"}, {group{dayUnpaidLeave, true}, "Unpaid leave of earlier periods"},
+		{group{dayAbsent, false}, "Absent"}, {group{dayAbsent, true}, "Absent in earlier periods"},
+		{group{dayLate, false}, "Late"}, {group{dayLate, true}, "Late in earlier periods"},
+	} {
+		sum := sums[line.group]
+		if sum == nil {
+			continue
+		}
+		detail := leaveDaysLabel(float64(sum.days))
+		if line.reason == dayLate {
+			detail = fmt.Sprintf("%s, %d min", timesLabel(sum.days), sum.minutes)
+		}
+		lines = append(lines, types.PayslipLineDTO{Type: "unpaid_leave", Name: fmt.Sprintf("%s (%s)", line.name, detail), Amount: money.Round(sum.amount, decimals)})
 	}
-	if adj.lateAmount > 0 {
-		lines = append(lines, types.PayslipLineDTO{Type: "unpaid_leave", Name: fmt.Sprintf("Unpaid leave of earlier periods (%s)", leaveDaysLabel(adj.lateDays)), Amount: adj.lateAmount})
+	return lines
+}
+
+// refundLines are the payslip lines of deductions given back, per reason.
+func refundLines(refunds map[string]*daysTaken, decimals int) []types.PayslipLineDTO {
+	var lines []types.PayslipLineDTO
+	for _, line := range []struct{ reason, name string }{
+		{dayUnpaidLeave, "Refund of cancelled unpaid leave (%d days)"}, {dayAbsent, "Refund of corrected absence (%d days)"}, {dayLate, "Refund of corrected late days (%d)"},
+	} {
+		if sum := refunds[line.reason]; sum != nil {
+			lines = append(lines, types.PayslipLineDTO{Type: "unpaid_leave_refund", Name: fmt.Sprintf(line.name, sum.days), Amount: money.Round(sum.amount, decimals), Taxable: true})
+		}
 	}
+	return lines
+}
+
+// leaveAdjustmentLines are the payslip lines of the days taken off and given
+// back.
+func leaveAdjustmentLines(adj leaveAdjustment) []types.PayslipLineDTO {
+	lines := slices.Clone(adj.lines)
 	if adj.takenBackAmount > 0 {
-		lines = append(lines, types.PayslipLineDTO{Type: "unpaid_leave", Name: fmt.Sprintf("Cancelled paid leave (%s)", leaveDaysLabel(adj.takenBackDays)), Amount: adj.takenBackAmount})
-	}
-	if adj.refundAmount > 0 {
-		lines = append(lines, types.PayslipLineDTO{Type: "unpaid_leave_refund", Name: fmt.Sprintf("Refund of cancelled unpaid leave (%g days)", adj.refundDays), Amount: adj.refundAmount, Taxable: true})
+		taken := types.PayslipLineDTO{Type: "unpaid_leave", Name: fmt.Sprintf("Cancelled paid leave (%s)", leaveDaysLabel(adj.takenBackDays)), Amount: adj.takenBackAmount}
+		// Before what is given back.
+		at := slices.IndexFunc(lines, func(l types.PayslipLineDTO) bool { return l.Type == "unpaid_leave_refund" })
+		if at < 0 {
+			at = len(lines)
+		}
+		lines = slices.Insert(lines, at, taken)
 	}
 	return lines
 }

@@ -66,7 +66,7 @@ var registerParts = []struct{ lineType, label, kind string }{
 	{"base", "Base pay", types.RegisterPay},
 	{"earning", "Other earnings", types.RegisterPay},
 	{"unpaid_leave_refund", "Leave refunded", types.RegisterPay},
-	{"unpaid_leave", "Unpaid leave", types.RegisterPayCut},
+	{"unpaid_leave", "Unpaid days and lateness", types.RegisterPayCut},
 	{"deduction", "Other deductions", types.RegisterDeduction},
 	{"benefit_pre_tax", "Benefits (pre-tax)", types.RegisterDeduction},
 	{"benefit_post_tax", "Benefits", types.RegisterDeduction},

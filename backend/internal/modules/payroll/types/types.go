@@ -10,8 +10,9 @@ const (
 	EntityPayrollRun  = "PayrollRun"
 	EntityPayslip     = "Payslip"
 	EntityPayslipLine = "PayslipLine"
-	// EntityPayrollLeaveDay is a working day of unpaid leave a run deducted
-	// (and the run that refunded it when the leave was cancelled).
+	// EntityPayrollLeaveDay is a day a run took off a salary: unpaid leave, an
+	// absence or a late clock-in (and the run that gave it back when it no
+	// longer held).
 	EntityPayrollLeaveDay = "PayrollLeaveDay"
 	// EntityPayrollPaidDay is a day off a run paid an hourly employee (leave
 	// or a public holiday), and the run that took it back when the leave was
@@ -77,7 +78,7 @@ func PluginSpec() entityplugin.Spec {
 			// Payouts of a run, and the ones that came back.
 			{Name: EntityPayrollPayment, Table: "payroll_payments", PolicyFlags: pluginkit.FlagStandardIsolation, AllowedFilterFields: []string{"payroll_run_id", "kind", "method", "payslip_id"}, AllowedSortFields: []string{"payment_date"}, ReadOnly: true},
 			// Unpaid leave days deducted by the payroll calculation.
-			{Name: EntityPayrollLeaveDay, Table: "payroll_leave_days", PolicyFlags: pluginkit.FlagStandardIsolation, AllowedFilterFields: []string{"employee_id", "payroll_run_id", "refunded_in_run_id", "status", "leave_day"}, AllowedSortFields: []string{"leave_day"}, ReadOnly: true},
+			{Name: EntityPayrollLeaveDay, Table: "payroll_leave_days", PolicyFlags: pluginkit.FlagStandardIsolation, AllowedFilterFields: []string{"employee_id", "payroll_run_id", "refunded_in_run_id", "status", "leave_day", "reason"}, AllowedSortFields: []string{"leave_day"}, ReadOnly: true},
 			{Name: EntityPayrollPaidDay, Table: "payroll_paid_days", PolicyFlags: pluginkit.FlagStandardIsolation, AllowedFilterFields: []string{"employee_id", "kind", "payroll_run_id", "payslip_id", "leave_request_id", "recovered_in_run_id", "status", "paid_day"}, AllowedSortFields: []string{"paid_day"}, ReadOnly: true},
 			{
 				Name:                EntitySalaryComponent,

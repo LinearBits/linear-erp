@@ -74,7 +74,7 @@ func newPayrollFlow(t *testing.T) *payrollFlow {
 		bg := context.Background()
 		for _, table := range []string{
 			"final_settlement_lines", "final_settlements", "leave_balance_adjustments", "leave_balances", "employee_loan_entries", "employee_loans", "payroll_payments", "payroll_pay_items", "payroll_remittances", "payroll_liabilities", "payroll_leave_days", "payroll_paid_days", "system_settings", "entity_revisions", "transaction_ledgers", "journals",
-			"payslip_lines", "timesheet_entries", "timesheets", "attendance", "payslips", "payroll_runs", "leave_requests", "leave_types",
+			"payslip_lines", "timesheet_entries", "timesheets", "attendance", "shifts", "schedules", "payslips", "payroll_runs", "leave_requests", "leave_types",
 			"employee_salary_components", "salary_components", "company_holidays", "payroll_tax_brackets", "employees", "users",
 			"posting_accounts", "chart_of_accounts", "event_outbox", "audit_logs",
 		} {

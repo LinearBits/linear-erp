@@ -110,12 +110,12 @@ func TestDatedChangeOfNothingPaysAsBefore(t *testing.T) {
 func TestHourlyRaisePricesHoursByTheirDay(t *testing.T) {
 	june := mustPeriod(t, "2026-06-01", "2026-06-30")
 	inputs := payrollInputs{
-		decimals: 2, approvedHours: map[string]float64{"e1": 20}, overtimeHours: map[string]float64{"e1": 2},
-		hoursByDay: map[string]map[time.Time]dayHours{"e1": {
-			date(t, "2026-06-10"): {hours: 10, overtime: 2}, date(t, "2026-06-20"): {hours: 10},
+		decimals: 2,
+		worked: map[string][]workedHours{"e1": {
+			{day: date(t, "2026-06-10"), hours: 8, multiplier: 1}, {day: date(t, "2026-06-10"), hours: 2, kind: overtimeHours, multiplier: 1.5},
+			{day: date(t, "2026-06-20"), hours: 10, multiplier: 1},
 		}},
 	}
-	inputs.settings.OvertimeMultiplier = 1.5
 	got := previewDated(t, segmentedEmployee(nil, paySegment{pay: hourlyAt(10)}, paySegment{from: date(t, "2026-06-16"), pay: hourlyAt(12)}), inputs, june)
 	// 8 h at 10, 2 h of overtime at 15, 10 h at 12.
 	if got.Base != 80+120 || got.Gross != 80+30+120 || got.HourlyRate != nil {
@@ -126,8 +126,7 @@ func TestHourlyRaisePricesHoursByTheirDay(t *testing.T) {
 func TestMoveFromHoursToASalaryPaysBothParts(t *testing.T) {
 	june := mustPeriod(t, "2026-06-01", "2026-06-30")
 	inputs := payrollInputs{
-		decimals: 2, approvedHours: map[string]float64{"e1": 30},
-		hoursByDay: map[string]map[time.Time]dayHours{"e1": {date(t, "2026-06-10"): {hours: 30}}},
+		decimals: 2, worked: map[string][]workedHours{"e1": {{day: date(t, "2026-06-10"), hours: 30, multiplier: 1}}},
 	}
 	got := previewDated(t, segmentedEmployee(nil, paySegment{pay: hourlyAt(10)}, paySegment{from: date(t, "2026-06-16"), pay: salaryOf(3000)}), inputs, june)
 	if got.Base != 300+1500 {

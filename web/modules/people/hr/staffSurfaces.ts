@@ -147,6 +147,14 @@ export const employeesSurface = defineEntitySurface({
       hint: 'For hourly pay.',
     },
     {
+      key: 'overtime_pay',
+      label: 'Overtime',
+      type: 'enum',
+      column: false,
+      hint: 'Blank: paid as the HR & payroll settings say.',
+      options: [{ value: 'none', label: 'Not paid: the salary covers it' }],
+    },
+    {
       key: 'tax_id',
       label: 'Tax number',
       type: 'text',

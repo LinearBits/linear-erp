@@ -3,28 +3,23 @@ package service
 import (
 	"context"
 	"fmt"
+	"maps"
 	"math"
 	"strings"
 	"time"
 
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
+	"github.com/LinearBits/linear-erp/internal/platform/hrsettings"
 	"github.com/LinearBits/linear-erp/internal/platform/pagination"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
 )
 
-// timesheetHours are the approved hours a run pays each hourly employee and
-// the entries they come from, which the run claims (paid_in_run_id).
+// timesheetHours are the approved hours a run pays by and the entries they
+// come from, which the run claims (paid_in_run_id).
 type timesheetHours struct {
-	hours map[string]float64
-	// overtime is the part of hours over the company's overtime threshold
-	// in a day (empty when overtime is off).
-	overtime map[string]float64
-	entries  map[string][]payrollHoursEntry // employee → paid entries
-	// byDay are the hours of the employees whose pay changed on a date.
-	byDay map[string]map[time.Time]dayHours
+	worked  map[string][]workedHours       // employee → hours by day and kind
+	entries map[string][]payrollHoursEntry // employee → entries to claim
 }
-
-type dayHours struct{ hours, overtime float64 }
 
 type payrollHoursEntry struct {
 	id, employeeID, timesheetID string
@@ -42,28 +37,32 @@ func readPayrollHoursEntry(row map[string]any) (payrollHoursEntry, bool) {
 	}, hasDay && hasHours && hours >= 0 && !math.IsInf(hours, 0)
 }
 
-// approvedTimesheetHours sums, per hourly employee, the entries of their
-// approved timesheets that no run has paid yet, dated up to the end of the
-// pay period: hours approved after their own period's run are paid by the
-// next one. On a day with a manual entry, the attendance-created entry does
-// not count (it is claimed all the same, so it is never paid later).
-// overtimeAfter > 0 splits off, per employee and day, the hours over it.
+// approvedTimesheetHours reads, per employee, the entries of their approved
+// timesheets that no run has paid yet, dated up to the end of the pay period:
+// hours approved after their own period's run are paid by the next one. On a
+// day with a manual entry, the attendance-created entry does not count (it is
+// claimed all the same, so it is never paid later). A salary already pays the
+// normal hours of a day, so salaried days are read only once the company pays
+// salaried staff overtime. calendar reads the days off from a day on.
 func approvedTimesheetHours(
 	ctx context.Context,
 	crudPort plugincaps.CRUDPort,
 	tenantID, companyID string,
 	period payrollPeriod,
 	employees []map[string]any,
-	overtimeAfter float64,
+	settings hrsettings.Settings,
+	calendar func(from, to time.Time) (workCalendar, error),
 ) (timesheetHours, error) {
-	out := timesheetHours{hours: map[string]float64{}, overtime: map[string]float64{}, entries: map[string][]payrollHoursEntry{}, byDay: map[string]map[time.Time]dayHours{}}
-	hourly := map[string]map[string]any{}
+	out := timesheetHours{worked: map[string][]workedHours{}, entries: map[string][]payrollHoursEntry{}}
+	rules := overtimeRules{settings: settings}
+	salaried := settings.OvertimeEnabled && settings.SalariedOvertime(period.end)
+	staff := map[string]map[string]any{}
 	for _, emp := range employees {
-		if everHourly(emp) {
-			hourly[mapString(emp, "id")] = emp
+		if everHourly(emp) || (salaried && overtimeEligible(emp)) {
+			staff[mapString(emp, "id")] = emp
 		}
 	}
-	if len(hourly) == 0 {
+	if len(staff) == 0 {
 		return out, nil
 	}
 	scoped := func(f map[string]any) map[string]any {
@@ -77,35 +76,32 @@ func approvedTimesheetHours(
 	batch := int32(pagination.InternalScanBatch)
 
 	var sheetIDs []any
+	limits := map[string]overtimeLimit{}
 	sheetFilter := scoped(map[string]any{
 		"status":       "approved",
 		"period_start": map[string]any{"$lte": period.end.Format("2006-01-02")},
 	})
+	if settings.OvertimeTimesheetRule {
+		sheetFilter["__full_row"] = true
+	}
 	for offset := int32(0); ; offset += batch {
 		page, _, err := crudPort.List(ctx, "Timesheet", sheetFilter, batch, offset)
 		if err != nil {
 			return out, err
 		}
 		for _, ts := range page {
-			if _, eligible := hourly[mapString(ts, "employee_id")]; eligible && strings.EqualFold(strings.TrimSpace(mapString(ts, "status")), "approved") {
+			if _, eligible := staff[mapString(ts, "employee_id")]; eligible && strings.EqualFold(strings.TrimSpace(mapString(ts, "status")), "approved") {
 				sheetIDs = append(sheetIDs, mapString(ts, "id"))
+				limits[mapString(ts, "id")] = rules.limitOf(ts)
 			}
 		}
 		if len(page) < int(batch) {
 			break
 		}
 	}
-	if len(sheetIDs) == 0 {
-		return out, nil
-	}
 
-	type dayKey struct {
-		emp string
-		day time.Time
-	}
-	manualDays := map[dayKey]bool{}
-	manualHours := map[dayKey]float64{}
-	attendanceHours := map[dayKey]float64{}
+	unpaid, paid := map[string]*sheetDays{}, map[string]*sheetDays{}
+	first := period.end
 	const chunk = 200
 	for start := 0; start < len(sheetIDs); start += chunk {
 		ids := sheetIDs[start:min(start+chunk, len(sheetIDs))]
@@ -118,61 +114,96 @@ func approvedTimesheetHours(
 			if err != nil {
 				return out, err
 			}
-			for _, entry := range page {
-				emp := mapString(entry, "employee_id")
-				employee, eligible := hourly[emp]
-				if !eligible || mapString(entry, "paid_in_run_id") != "" || !timesheetEntryCounts(entry) {
+			for _, row := range page {
+				emp := mapString(row, "employee_id")
+				employee, eligible := staff[emp]
+				if !eligible || !timesheetEntryCounts(row) {
 					continue
 				}
-				paidEntry, ok := readPayrollHoursEntry(entry)
+				entry, ok := readPayrollHoursEntry(row)
 				if !ok {
-					return out, fmt.Errorf("timesheet entry %s has an invalid work date or hours", paidEntry.id)
+					return out, fmt.Errorf("timesheet entry %s has an invalid work date or hours", entry.id)
 				}
-				if left, ok := mapDate(employee, "termination_date"); ok && paidEntry.day.After(left) {
+				if left, ok := mapDate(employee, "termination_date"); ok && entry.day.After(left) {
 					continue
 				}
-				// A salary already pays the day.
-				if !isHourly(payOn(employee, paidEntry.day)) {
+				// A salary already pays the day, but for its overtime.
+				if !isHourly(payOn(employee, entry.day)) && !(salaried && overtimeEligible(employee) && settings.SalariedOvertime(entry.day)) {
 					continue
 				}
-				out.entries[emp] = append(out.entries[emp], paidEntry)
-				key := dayKey{emp, paidEntry.day}
-				if paidEntry.attendance {
-					attendanceHours[key] += paidEntry.hours
-					continue
+				days := unpaid
+				if mapString(row, "paid_in_run_id") != "" {
+					days = paid
+				} else {
+					out.entries[emp] = append(out.entries[emp], entry)
+					if entry.day.Before(first) {
+						first = entry.day
+					}
 				}
-				// A manual 0-hour entry still supersedes the day's attendance.
-				manualDays[key] = true
-				manualHours[key] += paidEntry.hours
+				if days[emp] == nil {
+					days[emp] = newSheetDays()
+				}
+				days[emp].add(entry, limits[entry.timesheetID])
 			}
 			if len(page) < int(batch) {
 				break
 			}
 		}
 	}
-	addDay := func(key dayKey, h float64) {
-		day := dayHours{hours: h}
-		if overtimeAfter > 0 && h > overtimeAfter {
-			day.overtime = h - overtimeAfter
-			out.overtime[key.emp] += day.overtime
-		}
-		out.hours[key.emp] += h
-		if _, dated := hourly[key.emp][paySegmentsKey]; dated {
-			if out.byDay[key.emp] == nil {
-				out.byDay[key.emp] = map[time.Time]dayHours{}
-			}
-			out.byDay[key.emp][key.day] = day
+	if len(unpaid) == 0 {
+		return out, nil
+	}
+	if rules.needsCalendar() {
+		var err error
+		// The week of the first day too: its paid days fill it.
+		if rules.calendar, err = calendar(first.AddDate(0, 0, -6), period.end); err != nil {
+			return out, err
 		}
 	}
-	for key, h := range manualHours {
-		addDay(key, h)
-	}
-	for key, h := range attendanceHours {
-		if !manualDays[key] {
-			addDay(key, h)
+	normal := rules
+	normal.settings.OvertimeEnabled = false
+	for emp, days := range unpaid {
+		rules := rules
+		if !overtimeEligible(staff[emp]) {
+			rules = normal
 		}
+		out.worked[emp] = rules.classify(days.total(), paid[emp].total())
 	}
 	return out, nil
+}
+
+// sheetDays adds up the timesheet entries of an employee by day.
+type sheetDays struct {
+	manual, clocked map[time.Time]daySheet
+}
+
+func newSheetDays() *sheetDays {
+	return &sheetDays{manual: map[time.Time]daySheet{}, clocked: map[time.Time]daySheet{}}
+}
+
+func (d *sheetDays) add(entry payrollHoursEntry, limit overtimeLimit) {
+	days := d.manual
+	if entry.attendance {
+		days = d.clocked
+	}
+	day, seen := days[entry.day]
+	if !seen {
+		day = daySheet{limit: limit}
+	}
+	day.hours += entry.hours
+	days[entry.day] = day
+}
+
+// total is the hours of each day: the manual entries where there are any (a
+// manual 0-hour entry still supersedes the day's attendance), else the clocked
+// ones.
+func (d *sheetDays) total() map[time.Time]daySheet {
+	if d == nil {
+		return nil
+	}
+	out := maps.Clone(d.clocked)
+	maps.Copy(out, d.manual)
+	return out
 }
 
 // claimTimesheetEntries records runID as the run that pays the entries, in

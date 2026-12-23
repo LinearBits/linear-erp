@@ -142,26 +142,26 @@ func (s *Service) calculatePayrollRun(ctx context.Context, run payrollRunRef) er
 	if err != nil {
 		return payrollInputError{"Payroll settings could not be loaded", err}
 	}
-	overtimeAfter := 0.0
-	if inputs.settings.OvertimeEnabled {
-		overtimeAfter = inputs.settings.OvertimeAfterHours
-	}
 	hours := timesheetHours{}
 	if !inputs.itemsOnly {
-		hours, err = approvedTimesheetHours(ctx, crudPort, tenantID, companyID, period, employees, overtimeAfter)
+		hours, err = approvedTimesheetHours(ctx, crudPort, tenantID, companyID, period, employees, inputs.settings,
+			s.overtimeCalendar(ctx, tenantID, companyID, inputs.calendar, leaveFrom))
 		if err != nil {
 			return payrollInputError{"Approved timesheet hours could not be loaded", err}
 		}
-	}
-	if !inputs.itemsOnly {
+		if inputs.unpaidLeave.attendanceCounts(inputs.settings, period.end) {
+			missed, err := loadMissedTime(ctx, s.deps.DB, crudPort, tenantID, companyID, leaveFrom, period.end, inputs.settings)
+			if err != nil {
+				return payrollInputError{"Attendance could not be loaded", err}
+			}
+			inputs.unpaidLeave.addMissedTime(missed, inputs.settings, inputs.calendar)
+		}
 		inputs.daysOff, err = hourlyDaysOff(ctx, crudPort, tenantID, companyID, employees, leave.paid, paidLeaveFrom, period, inputs)
 		if err != nil {
 			return payrollInputError{"Paid days off could not be loaded", err}
 		}
 	}
-	inputs.approvedHours = hours.hours
-	inputs.overtimeHours = hours.overtime
-	inputs.hoursByDay = hours.byDay
+	inputs.worked = hours.worked
 	previews, skipped, err := buildPayrollPreviews(ctx, employees, components, inputs, period)
 	if err != nil {
 		return err

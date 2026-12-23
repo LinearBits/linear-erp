@@ -15,6 +15,7 @@ import (
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/hrsettings"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
+	"github.com/LinearBits/linear-erp/internal/platform/pluginkit"
 )
 
 const maxHoursInDay = 24
@@ -24,6 +25,9 @@ const maxHoursInDay = 24
 type correctedDay struct {
 	types.PaidHours
 	corrections int // pay items the timesheet already has, cancelled ones too
+	day         time.Time
+	sheet       map[string]any
+	overtime    bool // whether the employee is paid extra hours
 }
 
 // PaidHours reads what an employee is paid for a day of an approved timesheet.
@@ -35,8 +39,9 @@ func (p *payrollRunPort) PaidHours(ctx context.Context, req types.PaidHoursReque
 // CorrectPaidHours settles a day whose hours were wrong when payroll paid
 // them. The payslip stays as it was issued: a draft pay item adds or takes
 // back the difference, priced as payroll priced the hours (the hourly rate
-// they were paid at, and the overtime rate over the daily limit). Asking for the hours the day
-// already has is refused, so a repeated request writes nothing.
+// they were paid at, and the company's overtime rates; the limit of a week is
+// not counted again). Asking for the hours the day already has is refused, so
+// a repeated request writes nothing.
 func (p *payrollRunPort) CorrectPaidHours(ctx context.Context, req types.CorrectPaidHoursRequest) (types.CorrectPaidHoursResult, error) {
 	var none types.CorrectPaidHoursResult
 	scope, err := payItemScope(ctx)
@@ -71,7 +76,11 @@ func (p *payrollRunPort) CorrectPaidHours(ctx context.Context, req types.Correct
 		if err != nil {
 			return err
 		}
-		amount := money.Round(hoursPay(hours, day.HourlyRate, settings, decimals)-hoursPay(day.Hours, day.HourlyRate, settings, decimals), decimals)
+		rules, err := p.overtimeRulesOf(txCtx, scope.TenantID, scope.CompanyID, day, settings)
+		if err != nil {
+			return err
+		}
+		amount := money.Round(rules.dayPay(day, hours, decimals)-rules.dayPay(day, day.Hours, decimals), decimals)
 		kind := types.PayItemEarning
 		if amount < 0 {
 			kind, amount = types.PayItemDeduction, -amount
@@ -118,7 +127,7 @@ func (p *payrollRunPort) correctedDay(ctx context.Context, readSheet listRows, t
 		return out, apperr.Validation("choose the timesheet and the day (YYYY-MM-DD)")
 	}
 	company := map[string]any{"tenant_id": scope.TenantID, "company_id": scope.CompanyID}
-	sheets, _, err := readSheet(ctx, "Timesheet", map[string]any{"id": timesheetID, "tenant_id": scope.TenantID, "company_id": scope.CompanyID, "__skip_total": true}, 1, 0)
+	sheets, _, err := readSheet(ctx, "Timesheet", map[string]any{"id": timesheetID, "tenant_id": scope.TenantID, "company_id": scope.CompanyID, "__skip_total": true, "__full_row": true}, 1, 0)
 	if err != nil {
 		return out, err
 	}
@@ -155,6 +164,7 @@ func (p *payrollRunPort) correctedDay(ctx context.Context, readSheet listRows, t
 	if err != nil {
 		return out, err
 	}
+	out.day, out.sheet, out.overtime = day, sheet, overtimeEligible(employee)
 	out.PaidHours = types.PaidHours{
 		TimesheetID: timesheetID, EmployeeID: employeeID, EmployeeName: payrollEmployeeName(employee),
 		WorkDate: day.Format(time.DateOnly), HourlyRate: rate, Currency: currency,
@@ -227,12 +237,33 @@ func (p *payrollRunPort) ratePaid(ctx context.Context, company map[string]any, r
 	return rate, err
 }
 
-// hoursPay is what payroll pays a day of hours.
-func hoursPay(hours, rate float64, settings hrsettings.Settings, decimals int) float64 {
-	over := 0.0
-	if settings.OvertimeEnabled && hours > settings.OvertimeAfterHours {
-		over = hours - settings.OvertimeAfterHours
+// overtimeRulesOf are the rules payroll divides the hours of a day by.
+func (p *payrollRunPort) overtimeRulesOf(ctx context.Context, tenantID, companyID string, day correctedDay, settings hrsettings.Settings) (overtimeRules, error) {
+	rules := overtimeRules{settings: settings}
+	if !day.overtime {
+		rules.settings.OvertimeEnabled = false
 	}
-	extra := overtimePay(over, rate, settings.OvertimeMultiplier, decimals)
-	return money.Round((hours-extra.hours)*rate, decimals) + extra.amount
+	if !rules.needsCalendar() {
+		return rules, nil
+	}
+	port, err := pluginkit.NewPort(p.registry, pluginkit.HRCalendarCapability).Resolve(ctx)
+	if err != nil {
+		return rules, fmt.Errorf("company work calendar: %w", err)
+	}
+	rules.calendar, err = port.CompanyWorkCalendar(ctx, tenantID, companyID, day.day, day.day)
+	return rules, err
+}
+
+// dayPay is what payroll pays for hours of a day.
+func (r overtimeRules) dayPay(day correctedDay, hours float64, decimals int) float64 {
+	extra, normal := 0.0, hours
+	for _, w := range r.split(day.day, hours, r.limitOf(day.sheet), new(float64)) {
+		if w.kind == normalHours {
+			continue
+		}
+		line := overtimePay(w.kind, w.hours, day.HourlyRate, w.multiplier, decimals)
+		extra += line.amount
+		normal -= line.hours
+	}
+	return money.Round(normal*day.HourlyRate, decimals) + extra
 }

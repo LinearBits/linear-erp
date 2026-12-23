@@ -38,7 +38,7 @@ func TestBuildPayrollPreviews_DeductsUnpaidLeaveProRata(t *testing.T) {
 			"hired":  unpaidDays(day(2026, 6, 10), day(2026, 6, 17)), // 10 June is before the hire date
 			"hourly": unpaidDays(day(2026, 6, 2)),
 		}},
-		approvedHours: map[string]float64{"hourly": 10},
+		worked: normalDays(map[string]float64{"hourly": 10}),
 	}
 	previews, skipped := mustPreviews(t, emps, nil, in, period)
 	if len(skipped) != 0 {
@@ -97,7 +97,7 @@ func TestBuildPayrollPreviews_CarriesLeaveChangesAfterARun(t *testing.T) {
 			// 10 June was approved after June's run; 2 July is this period's.
 			approved: map[string]map[time.Time]string{"e1": unpaidDays(day(2026, 6, 10), day(2026, 7, 2))},
 			// June's run deducted 3 June (since cancelled) and 10 June is not deducted yet.
-			deducted: map[string]map[time.Time]deductedLeaveDay{"e1": {day(2026, 6, 3): {id: "d-3", amount: 190.48}}},
+			deducted: map[string]map[time.Time]deductedLeaveDay{"e1": {day(2026, 6, 3): {id: "d-3", amount: 190.48, reason: dayUnpaidLeave}}},
 		},
 	}
 	previews, skipped := mustPreviews(t, emps, nil, in, period)
@@ -123,7 +123,7 @@ func TestBuildPayrollPreviews_CarriesLeaveChangesAfterARun(t *testing.T) {
 	}
 
 	// A day already deducted is not deducted again.
-	in.unpaidLeave.deducted["e1"][day(2026, 6, 10)] = deductedLeaveDay{id: "d-10", amount: 190.48}
+	in.unpaidLeave.deducted["e1"][day(2026, 6, 10)] = deductedLeaveDay{id: "d-10", amount: 190.48, reason: dayUnpaidLeave}
 	previews, _ = mustPreviews(t, emps, nil, in, period)
 	if previews[0].UnpaidLeaveDays != 1 || len(previews[0].RefundedLeaveDays) != 1 {
 		t.Fatalf("second calculation = %+v, want only 2 July deducted", previews[0])

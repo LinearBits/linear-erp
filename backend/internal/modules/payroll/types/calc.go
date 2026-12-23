@@ -78,12 +78,15 @@ type PayItemTakeDTO struct {
 	Full   float64
 }
 
-// PayrollLeaveDayDTO is a working day of unpaid leave a payslip deducts.
+// PayrollLeaveDayDTO is a day a payslip deducts from a salary: unpaid leave, an
+// absence, or part of it for being late.
 type PayrollLeaveDayDTO struct {
 	EmployeeID     string
 	LeaveRequestID string
 	Day            string // YYYY-MM-DD
 	Amount         float64
+	Reason         string // leave, absence or late
+	Minutes        int    // how late
 }
 
 // PayrollPaidDayDTO is a day off a payslip pays an hourly employee.

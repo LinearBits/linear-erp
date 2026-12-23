@@ -172,6 +172,7 @@ export function ProfileOverview({
             ? formatMoney(num(record['salary']), currency)
             : '',
     },
+    { label: 'Overtime', value: record['overtime_pay'] === 'none' ? 'Not paid' : '' },
     { label: 'Tax number', value: text(record['tax_id']) },
     { label: 'Social insurance number', value: text(record['social_security_number']) },
     { label: 'Schedule', value: text(record['work_schedule']) },

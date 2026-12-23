@@ -62,6 +62,9 @@ var lifecycleStatusRules = map[string]lifecycleStatusRule{
 	// approveEmployeeLoan, payOutEmployeeLoan and the other loan functions
 	// move a loan. A generic write may only keep a request.
 	"employeeloan": {free: statusSet("requested")},
+	// prepareFinalSettlement writes a settlement, and approveFinalSettlement and
+	// cancelFinalSettlement move it. The entity is read-only.
+	"finalsettlement": {free: statusSet()},
 	// submitRmaRequest, approveRmaRequest and rejectRmaRequest move a request.
 	// A generic write may only keep it a draft. closed is not stored.
 	"rmarequest": {free: statusSet("draft")},

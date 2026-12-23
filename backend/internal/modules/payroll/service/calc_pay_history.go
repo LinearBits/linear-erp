@@ -221,34 +221,6 @@ func samePay(a, b map[string]any) bool {
 	return isHourly(a) || monthlySalary(1, mapString(a, "salary_type")) == monthlySalary(1, mapString(b, "salary_type"))
 }
 
-// ratedHours are the approved hours of an hourly employee paid at one rate;
-// overtime is the part of them over the daily limit.
-type ratedHours struct {
-	rate, hours, overtime float64
-}
-
-// hoursByRate groups an hourly employee's approved hours by the rate of their
-// day. Their pay does not change by date: one group.
-func hoursByRate(emp map[string]any, inputs payrollInputs) []ratedHours {
-	id := mapString(emp, "id")
-	days := inputs.hoursByDay[id]
-	if len(days) == 0 {
-		rate, _ := mapFloatOK(emp, "hourly_rate")
-		return []ratedHours{{rate: rate, hours: inputs.approvedHours[id], overtime: inputs.overtimeHours[id]}}
-	}
-	var out []ratedHours
-	for _, day := range sortedDays(days) {
-		rate, _ := mapFloatOK(payOn(emp, day), "hourly_rate")
-		if n := len(out); n == 0 || out[n-1].rate != rate {
-			out = append(out, ratedHours{rate: rate})
-		}
-		last := &out[len(out)-1]
-		last.hours += days[day].hours
-		last.overtime += days[day].overtime
-	}
-	return out
-}
-
 // baseLines names what base pay is made of: one line, or one for each stretch
 // of days paid differently.
 func baseLines(parts []types.PayslipLineDTO, decimals int) (float64, []types.PayslipLineDTO) {

@@ -2,9 +2,7 @@ package service
 
 import (
 	"fmt"
-	"math"
 	"strings"
-	"time"
 
 	types "github.com/LinearBits/linear-erp/internal/modules/payroll/types"
 	"github.com/LinearBits/linear-erp/internal/pkg/money"
@@ -49,18 +47,15 @@ type payrollInputs struct {
 	decimals int
 	// taxBrackets is the company's annual tax table (rates as fractions).
 	taxBrackets []TaxBracket
-	// approvedHours are each hourly employee's approved timesheet hours in
-	// the period; overtimeHours the part of them paid at the overtime rate.
-	approvedHours map[string]float64
-	overtimeHours map[string]float64
-	// hoursByDay are the same hours by day, for the employees whose pay
-	// changed on a date.
-	hoursByDay map[string]map[time.Time]dayHours
-	// settings are the company's payroll settings (overtime rate, unpaid
-	// leave day basis).
+	// worked are the approved timesheet hours the run pays each employee by:
+	// all the hours of hourly staff, and the ones of salaried staff that can
+	// be overtime.
+	worked map[string][]workedHours
+	// settings are the company's payroll settings.
 	settings hrsettings.Settings
 	// unpaidLeave holds each employee's approved unpaid leave working days
-	// since payroll began and the days earlier runs deducted.
+	// since payroll began, their absences and late clock-ins, and the days
+	// earlier runs deducted.
 	unpaidLeave approvedLeave
 	// daysOff are the leave and holidays the run pays hourly staff.
 	daysOff daysOff
@@ -88,36 +83,6 @@ type payrollInputs struct {
 // with salary_type "annual", a yearly amount.
 func isHourly(emp map[string]any) bool {
 	return strings.EqualFold(strings.TrimSpace(mapString(emp, "salary_type")), salaryTypeHourly)
-}
-
-// overtimeLine is an hourly employee's overtime: the hours over the daily
-// threshold, paid at multiplier times the rate on top of nothing else (base
-// pay then covers only the other hours).
-type overtimeLine struct {
-	hours, multiplier, amount float64
-}
-
-func overtimePay(hours, rate, multiplier float64, decimals int) overtimeLine {
-	hours = math.Round(hours*100) / 100
-	if hours <= 0 || rate <= 0 || multiplier <= 0 {
-		return overtimeLine{}
-	}
-	return overtimeLine{hours: hours, multiplier: multiplier, amount: money.Round(hours*rate*multiplier, decimals)}
-}
-
-// plus adds overtime paid at another hourly rate.
-func (o overtimeLine) plus(other overtimeLine, decimals int) overtimeLine {
-	if other.amount <= 0 {
-		return o
-	}
-	return overtimeLine{
-		hours: math.Round((o.hours+other.hours)*100) / 100, multiplier: other.multiplier,
-		amount: money.Round(o.amount+other.amount, decimals),
-	}
-}
-
-func (o overtimeLine) name() string {
-	return fmt.Sprintf("Overtime (%g h at %g×)", o.hours, o.multiplier)
 }
 
 func monthlySalary(salary float64, salaryType string) float64 {

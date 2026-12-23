@@ -630,6 +630,35 @@ describe('HrSettingsPage', () => {
     });
   });
 
+  it('pays no overtime and docks nobody until told to, then sends only what was set', async () => {
+    show(<HrSettingsPage />);
+    expect(screen.queryByLabelText('Overtime rate (times)')).toBeNull();
+    expect(screen.queryByText('What being late costs')).toBeNull();
+    const set = (field: HTMLElement, value: string) =>
+      fireEvent.change(field, { target: { value } });
+    fireEvent.click(screen.getByRole('switch', { name: 'Pay overtime' }));
+    set(screen.getByRole('spinbutton', { name: 'Rate on public holidays (times)' }), '2');
+    expect(screen.queryByLabelText(/Hours in a month of salary/)).toBeNull();
+    set(screen.getByLabelText(/Salaried staff get overtime from/), '2027-01-01');
+    set(screen.getByLabelText(/Hours in a month of salary/), '208');
+    set(screen.getByLabelText(/Absence comes off salaries from/), '2027-01-01');
+    set(screen.getByLabelText(/Lateness comes off salaries from/), '2027-02-01');
+    fireEvent.click(screen.getByRole('button', { name: 'Add a late step' }));
+    set(screen.getByRole('spinbutton', { name: 'Minutes late, step 1' }), '15');
+    set(screen.getByRole('spinbutton', { name: 'Percent of a day, step 1' }), '25');
+    fireEvent.click(screen.getByRole('button', { name: 'Save HR settings' }));
+    await waitFor(() => expect(called.map((c) => c.name)).toContain('updateHRSettings'));
+    expect(called.find((c) => c.name === 'updateHRSettings')?.body).toEqual({
+      overtime_enabled: true,
+      overtime_holiday_multiplier: 2,
+      overtime_salaried_from: '2027-01-01',
+      overtime_month_hours: 208,
+      absence_deduction_from: '2027-01-01',
+      late_deduction_from: '2027-02-01',
+      late_deduction_steps: [{ from_minutes: 15, day_percent: 25 }],
+    });
+  });
+
   it('offers a retry when the settings could not load', () => {
     state.failing = 'fn:getHRSettings:';
     show(<HrSettingsPage />);

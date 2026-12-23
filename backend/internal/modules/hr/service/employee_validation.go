@@ -183,6 +183,16 @@ func normalizeEmployee(data map[string]any, create bool) error {
 		}
 		data["salary_type"] = salaryType
 	}
+	if raw, ok := data["overtime_pay"]; ok {
+		switch pay := strings.ToLower(strings.TrimSpace(conv.AsString(raw))); pay {
+		case "":
+			data["overtime_pay"] = nil
+		case "none":
+			data["overtime_pay"] = pay
+		default:
+			return apperr.Validation("overtime_pay must be none, or blank for the company's overtime rules")
+		}
+	}
 	for _, field := range []string{"salary", "hourly_rate"} {
 		raw, ok := data[field]
 		if !ok {

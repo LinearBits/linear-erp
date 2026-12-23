@@ -106,8 +106,9 @@ type Settings struct {
 	// last day when shorter).
 	PayDay              int
 	UnpaidLeaveDayBasis string
-	// Overtime: hourly staff's approved hours over OvertimeAfterHours in a
-	// day are paid at OvertimeMultiplier times their rate.
+	// Overtime: approved hours over OvertimeAfterHours in a day are paid at
+	// OvertimeMultiplier times the rate; hourly staff's always, salaried
+	// staff's from OvertimeSalariedFrom (see TimePay).
 	OvertimeEnabled    bool
 	OvertimeAfterHours float64
 	OvertimeMultiplier float64
@@ -123,6 +124,7 @@ type Settings struct {
 	StaffLoanRequests bool
 
 	Leaving
+	TimePay
 }
 
 // Defaults are the settings of a company that never saved any; they are how
@@ -224,6 +226,7 @@ func (s *Settings) apply(category, key string, value any) {
 		s.StaffLoanRequests = value.(bool)
 	default:
 		s.Leaving.apply(key, value)
+		s.TimePay.apply(key, value)
 	}
 }
 
@@ -237,7 +240,7 @@ func CategoryOf(key string) string {
 		KeyEnforcePayPeriod, KeyStandardDailyHours, KeyHourlyHolidayPay, KeyStaffLoanRequests:
 		return CategoryPayroll
 	}
-	if isLeavingKey(key) {
+	if isLeavingKey(key) || isTimePayKey(key) {
 		return CategoryPayroll
 	}
 	return ""
@@ -292,6 +295,9 @@ func Validate(key string, value any) error {
 	default:
 		if isLeavingKey(key) {
 			return validateLeaving(key, value)
+		}
+		if isTimePayKey(key) {
+			return validateTimePay(key, value)
 		}
 		return apperr.Validation(fmt.Sprintf("%q is not an HR or payroll setting", key))
 	}
@@ -429,7 +435,7 @@ func dataType(value any) string {
 		return "boolean"
 	case string:
 		return "string"
-	case []ServiceTier, []ShareTier:
+	case []ServiceTier, []ShareTier, []LateStep:
 		return "json"
 	}
 	return "number"
