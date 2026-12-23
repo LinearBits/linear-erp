@@ -71,25 +71,33 @@ func (s *pgQuotaStore) scoped(ctx context.Context, tenantID string) context.Cont
 	return tenant.WithScope(ctx, tenant.Scope{TenantID: tenantID})
 }
 
+// inTurn runs one write to the tenant's usage row so that it waits for another
+// one. At the pool's repeatable read Postgres would refuse it instead.
+func (s *pgQuotaStore) inTurn(ctx context.Context, write func(ctx context.Context) error) error {
+	return postgres.NewTxManager(s.pool).WithReadCommittedTx(ctx, func(ctx context.Context, _ db.Tx) error { return write(ctx) })
+}
+
 func (s *pgQuotaStore) Reserve(ctx context.Context, tenantID string) error {
 	ctx = s.scoped(ctx, tenantID)
 	// The conflicting usage row is locked while the WHERE is evaluated, so
 	// each reservation sees the ones before it.
 	var calls int64
-	err := postgres.Querier(ctx, s.pool).QueryRow(ctx, `
-		WITH lim AS (
-			SELECT COALESCE(q.monthly_call_limit::bigint, $3::bigint) AS calls,
-			       COALESCE(q.monthly_token_limit, $4::bigint) AS tokens
-			FROM (SELECT $1::uuid AS tenant_id) t
-			LEFT JOIN ai_tenant_quotas q ON q.tenant_id = t.tenant_id
-		)
-		INSERT INTO ai_usage_monthly AS u (tenant_id, period, calls, tokens, updated_at)
-		VALUES ($1, $2, 1, 0, NOW())
-		ON CONFLICT (tenant_id, period) DO UPDATE SET calls = u.calls + 1, updated_at = NOW()
-		WHERE ((SELECT calls FROM lim) <= 0 OR u.calls < (SELECT calls FROM lim))
-		  AND ((SELECT tokens FROM lim) <= 0 OR u.tokens < (SELECT tokens FROM lim))
-		RETURNING u.calls`,
-		tenantID, monthStart(time.Now()), s.defaultCalls, s.defaultTokens).Scan(&calls)
+	err := s.inTurn(ctx, func(ctx context.Context) error {
+		return postgres.Querier(ctx, s.pool).QueryRow(ctx, `
+			WITH lim AS (
+				SELECT COALESCE(q.monthly_call_limit::bigint, $3::bigint) AS calls,
+				       COALESCE(q.monthly_token_limit, $4::bigint) AS tokens
+				FROM (SELECT $1::uuid AS tenant_id) t
+				LEFT JOIN ai_tenant_quotas q ON q.tenant_id = t.tenant_id
+			)
+			INSERT INTO ai_usage_monthly AS u (tenant_id, period, calls, tokens, updated_at)
+			VALUES ($1, $2, 1, 0, NOW())
+			ON CONFLICT (tenant_id, period) DO UPDATE SET calls = u.calls + 1, updated_at = NOW()
+			WHERE ((SELECT calls FROM lim) <= 0 OR u.calls < (SELECT calls FROM lim))
+			  AND ((SELECT tokens FROM lim) <= 0 OR u.tokens < (SELECT tokens FROM lim))
+			RETURNING u.calls`,
+			tenantID, monthStart(time.Now()), s.defaultCalls, s.defaultTokens).Scan(&calls)
+	})
 	if errors.Is(err, pgx.ErrNoRows) {
 		if checkErr := s.Check(ctx, tenantID); checkErr != nil {
 			return checkErr
@@ -149,15 +157,17 @@ func (s *pgQuotaStore) Record(ctx context.Context, tenantID string, calls, token
 	if tokens < 0 {
 		tokens = 0
 	}
-	_, err := postgres.Querier(ctx, s.pool).Exec(ctx, `
-		INSERT INTO ai_usage_monthly (tenant_id, period, calls, tokens, updated_at)
-		VALUES ($1, $2, GREATEST($4::int, 0), $3, NOW())
-		ON CONFLICT (tenant_id, period) DO UPDATE SET
-		  calls = GREATEST(ai_usage_monthly.calls + $4::int, 0),
-		  tokens = ai_usage_monthly.tokens + EXCLUDED.tokens,
-		  updated_at = NOW()`,
-		tenantID, monthStart(time.Now()), int64(tokens), calls)
-	return err
+	return s.inTurn(ctx, func(ctx context.Context) error {
+		_, err := postgres.Querier(ctx, s.pool).Exec(ctx, `
+			INSERT INTO ai_usage_monthly (tenant_id, period, calls, tokens, updated_at)
+			VALUES ($1, $2, GREATEST($4::int, 0), $3, NOW())
+			ON CONFLICT (tenant_id, period) DO UPDATE SET
+			  calls = GREATEST(ai_usage_monthly.calls + $4::int, 0),
+			  tokens = ai_usage_monthly.tokens + EXCLUDED.tokens,
+			  updated_at = NOW()`,
+			tenantID, monthStart(time.Now()), int64(tokens), calls)
+		return err
+	})
 }
 
 // settleCall completes a reserved call: its tokens are added, and a call
