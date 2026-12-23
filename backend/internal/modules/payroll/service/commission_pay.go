@@ -34,6 +34,16 @@ func commissionPort(ctx context.Context, registry pluginkit.ServiceRegistry) (pl
 	return port, err
 }
 
+// claimedCommissionPort is commissionPort for commission that is on a pay item
+// already: it follows the payslip also while Commissions is off.
+func claimedCommissionPort(ctx context.Context, registry pluginkit.ServiceRegistry) (plugincaps.CommissionPayrollPort, error) {
+	port, err := pluginkit.ResolveToUndo[plugincaps.CommissionPayrollPort](ctx, registry, plugincaps.CapCommissionPayroll)
+	if errors.Is(err, plugincaps.ErrCapabilityUnavailable) {
+		return nil, nil
+	}
+	return port, err
+}
+
 // claimCommission puts the approved commission a run's employees earned by the
 // end of its period on pay items.
 func (s *Service) claimCommission(ctx context.Context, tenantID, companyID string, employees []map[string]any, period payrollPeriod, pay hrsettings.CommissionPay) error {
@@ -106,16 +116,14 @@ func (p *payrollRunPort) commissionItems(ctx context.Context, companyID string, 
 }
 
 // settleCommission marks the commission on payslips paid, before the payment is
-// booked: commission entries are always locked ahead of the ledger. A company
-// that turned Commissions off is still paid: its entries stay on their pay
-// items, so nothing pays them again.
+// booked: commission entries are always locked ahead of the ledger.
 func (p *payrollRunPort) settleCommission(ctx context.Context, tenantID, companyID string, run map[string]any, slips []map[string]any) error {
 	ctx = payrollCompanyContext(ctx, tenantID, companyID)
 	items, err := p.commissionItems(ctx, companyID, slips)
 	if err != nil || len(items) == 0 {
 		return err
 	}
-	port, err := commissionPort(ctx, p.registry)
+	port, err := claimedCommissionPort(ctx, p.registry)
 	if port == nil || err != nil {
 		return err
 	}
@@ -130,7 +138,7 @@ func (p *payrollRunPort) unsettleCommission(ctx context.Context, scope tenant.Sc
 	if err != nil || len(items) == 0 {
 		return err
 	}
-	port, err := commissionPort(ctx, p.registry)
+	port, err := claimedCommissionPort(ctx, p.registry)
 	if port == nil || err != nil {
 		return err
 	}

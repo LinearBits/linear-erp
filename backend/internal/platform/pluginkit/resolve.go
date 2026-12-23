@@ -90,9 +90,9 @@ func Resolve[T any](ctx context.Context, reg ServiceRegistry, capability string)
 	return resolve[T](ctx, reg, capability, false)
 }
 
-// ResolveToUndo is Resolve for taking back what the providing app did: it
-// answers also while the app is switched off, because nothing asks again when
-// it is switched on. Never use it for a step that makes something new.
+// ResolveToUndo is Resolve for taking back or finishing what the providing app
+// did before: it answers also while the app is switched off, because nothing
+// asks again when it is switched on. Never use it to start something new.
 func ResolveToUndo[T any](ctx context.Context, reg ServiceRegistry, capability string) (T, error) {
 	return resolve[T](ctx, reg, capability, true)
 }

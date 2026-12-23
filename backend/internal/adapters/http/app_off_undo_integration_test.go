@@ -292,3 +292,27 @@ func TestInventoryOffStillFreesAndTakesBackOrderStock(t *testing.T) {
 		t.Fatalf("an invoiced order still holds %v", held)
 	}
 }
+
+// Commission on a payslip follows the payslip's payment while Commissions is
+// off: left as paid when the payment came back, nobody would get it.
+func TestCommissionsOffStillFollowThePayslip(t *testing.T) {
+	f := newCommissionPayFlow(t)
+	f.withPayroll(map[string]any{"commission_with_payroll": true})
+	mona := f.employee("Mona", map[string]any{"salary": 1000})
+	entry := f.entry(mona, 200, "2026-06-10")
+	run := f.run(juneRun)
+	f.approveRun(run["id"])
+	pay := func() {
+		f.call(flowRunner, "payPayrollRun", map[string]any{"payroll_run_id": run["id"], "payment_id": uuid.NewString(), "payment_date": "2026-06-30"})
+	}
+	pay()
+	require.Equal(t, "paid", f.stored(entry)["status"])
+
+	capabilitiesOff(t, plugincaps.CapCommissionPayroll)
+	f.call(flowApprover, "markPayslipPaymentFailed", map[string]any{
+		"payslip_id": f.slip(run["id"], mona)["id"], "return_id": uuid.NewString(), "reason": "closed account", "return_date": "2026-06-30",
+	})
+	require.Equal(t, "approved", f.stored(entry)["status"], "the payment came back")
+	pay()
+	require.Equal(t, "paid", f.stored(entry)["status"], "paid again")
+}
