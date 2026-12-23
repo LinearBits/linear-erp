@@ -115,13 +115,15 @@ func (s *Service) ReverseSource(ctx context.Context, src plugincaps.BillingSourc
 	})
 }
 
-// UndoReversal gives back the period a voided credit note had taken.
+// UndoReversal gives back the period a voided credit note had taken, or that
+// its amount helped to take: part of the price stands again.
 func (s *Service) UndoReversal(ctx context.Context, src plugincaps.BillingSource, rev plugincaps.BillingReversal) error {
 	return s.eachReversed(ctx, src, rev, func(period repository.Period) error {
 		if rev.Line != nil {
 			period.Credited = math.Max(0, period.Credited-rev.Net)
 		}
-		if period.ReversedAt == nil || period.ReversedBy != rev.Ref {
+		standsAgain := period.ReversedBy == rev.Ref || (rev.Line != nil && period.Credited < period.Price-amountEpsilon)
+		if period.ReversedAt == nil || !standsAgain {
 			return s.periods.Save(ctx, period)
 		}
 		return s.putBack(ctx, period, rev)

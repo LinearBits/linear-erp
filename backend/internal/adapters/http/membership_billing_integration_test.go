@@ -150,6 +150,12 @@ func TestMembership_GivingTheMoneyBackTakesTheDaysBack(t *testing.T) {
 	f.member(t, id, "active", twoYears)
 	void(part)
 	f.member(t, id, "active", twoYears)
+	part, rest = credit(second.InvoiceID, 20), credit(second.InvoiceID, 100)
+	f.member(t, id, "active", oneYear)
+	void(part)
+	f.member(t, id, "active", twoYears)
+	void(rest)
+	f.member(t, id, "active", twoYears)
 
 	void(first.InvoiceID)
 	f.member(t, id, "active", oneYear)
