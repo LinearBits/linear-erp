@@ -309,7 +309,10 @@ func (s *DefaultService) invoiceAfterSave(ctx context.Context, id string) error 
 	}
 	refreshBalances := func() error { return refresh(true) }
 	if invoiceIsPOSSale(row) || !invoiceStatusPostable(crud.Stringify(row["status"])) {
-		return refresh(false)
+		if err := refresh(false); err != nil {
+			return err
+		}
+		return s.syncOrderPaymentStatus(ctx, tenantID, companyID, invoicedOrder(row), false)
 	}
 	base, err := s.companyBaseCurrency(ctx, tenantID, companyID)
 	if err != nil {
@@ -333,7 +336,10 @@ func (s *DefaultService) invoiceAfterSave(ctx context.Context, id string) error 
 		if err := refresh(false); err != nil {
 			return err
 		}
-		return s.markLinkedSalesOrderInvoiced(ctx, row, false)
+		if err := s.markLinkedSalesOrderInvoiced(ctx, row, false); err != nil {
+			return err
+		}
+		return s.syncOrderPaymentStatus(ctx, tenantID, companyID, invoicedOrder(row), false)
 	}
 	// Issued now: the goods ship with the posting, in one transaction.
 	if kind == invoicekind.Sales && invoiceHasProductLines(row) {
@@ -360,6 +366,15 @@ func (s *DefaultService) invoiceAfterSave(ctx context.Context, id string) error 
 			return err
 		}
 	}
+	// What the customer paid ahead for this order settles it before the credit
+	// limit is checked: it is not owed.
+	if orderID := invoicedOrder(row); orderID != "" && !zero && documentCurrency(row, base) == base {
+		if err := s.applyOrderDeposits(ctx, depositScope{
+			tenantID: tenantID, companyID: companyID, base: base, decimals: money.Decimals(base),
+		}, orderID); err != nil {
+			return err
+		}
+	}
 	if err := refreshBalances(); err != nil {
 		return err
 	}
@@ -380,7 +395,18 @@ func (s *DefaultService) invoiceAfterSave(ctx context.Context, id string) error 
 			}
 		}
 	}
-	return s.markLinkedSalesOrderInvoiced(ctx, row, true)
+	if err := s.markLinkedSalesOrderInvoiced(ctx, row, true); err != nil {
+		return err
+	}
+	return s.syncOrderPaymentStatus(ctx, tenantID, companyID, invoicedOrder(row), false)
+}
+
+// invoicedOrder is the sales order a sales invoice bills, "" for any other.
+func invoicedOrder(row map[string]any) string {
+	if invoicekind.Classify(crud.Stringify(row["invoice_type"])) != invoicekind.Sales {
+		return ""
+	}
+	return strings.TrimSpace(crud.Stringify(row["sales_order_id"]))
 }
 
 // markLinkedSalesOrderInvoiced records an issued sales invoice on its sales

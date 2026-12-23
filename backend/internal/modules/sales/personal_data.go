@@ -26,6 +26,11 @@ var personalData = []pluginkit.PersonalTable{
 		},
 	},
 	{
+		Table: "layaways", Of: pluginkit.PersonCustomer, Label: "Goods set aside",
+		Record: "SalesOrder", RecordColumn: "sales_order_id",
+		Clear: []string{"cancel_reason"},
+	},
+	{
 		Table: "quotations", Of: pluginkit.PersonCustomer, Label: "Quotations",
 		Names: []string{"customer_name"},
 		Clear: []string{"notes"},

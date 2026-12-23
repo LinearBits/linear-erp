@@ -156,6 +156,12 @@ func (s *DefaultService) reverseIssuedInvoice(ctx context.Context, id string, ol
 			old["balance_due"] = fresh["balance_due"]
 		}
 	}
+	// A deposit of the invoice's order is held for the order again.
+	if kind == invoicekind.Sales {
+		if err := s.giveBackInvoiceDeposits(ctx, resolved.TenantID, resolved.CompanyID, old); err != nil {
+			return err
+		}
+	}
 	if conv.ToFloat64(old["amount_paid"]) > 0.00005 {
 		return apperr.Validation("void the payments applied to this invoice before voiding it")
 	}

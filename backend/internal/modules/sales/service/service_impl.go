@@ -62,6 +62,9 @@ type DefaultService struct {
 	// shareLinks keeps the links that show a document to its customer; nil
 	// without a database.
 	shareLinks *salesrepo.ShareLinks
+	// layaways keeps what goods set aside at the till were agreed on; nil
+	// without a database.
+	layaways *salesrepo.Layaways
 	// records opens the document a PDF is asked of; logos reads the logo on it.
 	records *entityaccess.Service
 	logos   *documents.Logos
@@ -155,6 +158,7 @@ func newService(deps pluginkit.ServiceDeps, salesRepo saleStore) *DefaultService
 		logos:            documents.NewLogos(deps.Config),
 		invoiceEmails:    salesrepo.NewInvoiceEmails(deps.DB, deps.TxMgr),
 		shareLinks:       salesrepo.NewShareLinks(deps.DB),
+		layaways:         salesrepo.NewLayaways(deps.DB),
 	}
 	if deps.EmailSvc != nil {
 		svc.mailer = deps.EmailSvc

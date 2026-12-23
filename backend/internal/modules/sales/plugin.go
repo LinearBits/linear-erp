@@ -39,6 +39,8 @@ var salesManifest = pluginkit.New("sales").
 		// outbox when finance is off) and retried.
 		pluginkit.Capability(plugincaps.CapJournalRequests),
 		pluginkit.Capability(plugincaps.CapFinanceReceivables),
+		// Money customers pay ahead for a quotation or an order.
+		pluginkit.Capability(plugincaps.CapOrderDeposits),
 		pluginkit.Capability(plugincaps.CapTaxCalculation),
 		pluginkit.Capability(plugincaps.CapCurrencyExchange),
 		pluginkit.Capability(plugincaps.CapCustomerLookup),
@@ -91,8 +93,8 @@ var salesManifest = pluginkit.New("sales").
 	// service's; a quotation becomes an order only through convertQuotation,
 	// and an order becomes invoiced only through invoiceSalesOrder.
 	EntityWithRestrictedFieldsAndListPolicy("salesorder", "sales_orders", pluginkit.FlagStandardIsolation,
-		[]string{"order_number", "subtotal", "total", "quotation_id", "converted_to_invoice", "converted_invoice_id", "approval_note", "has_backorder"},
-		[]string{"customer_id", "quotation_id", "has_backorder"}, []string{"order_date"}).
+		[]string{"order_number", "subtotal", "total", "quotation_id", "converted_to_invoice", "converted_invoice_id", "approval_note", "has_backorder", "payment_status"},
+		[]string{"customer_id", "quotation_id", "has_backorder", "payment_status"}, []string{"order_date"}).
 	// A confirmation that needs approval waits as pending_approval; the
 	// decision confirms the order or sends it back to pending.
 	WithEntityLifecycle([]string{"pending", "pending_approval", "confirmed", "processing", "invoiced", "cancelled"}, "pending", []string{"customer_id"},
@@ -219,6 +221,19 @@ var salesManifest = pluginkit.New("sales").
 		"listPendingSaleJournals",
 		"retryPendingSaleJournals",
 		"depositStoreCredit",
+		"getOrderDeposits",
+		"takeOrderDeposit",
+		"refundOrderDeposit",
+		"keepOrderDeposit",
+		"applyOrderDeposits",
+		"returnKeptDeposit",
+		"findTillOrders",
+		"getTillOrder",
+		"quoteLayaway",
+		"createLayaway",
+		"collectLayaway",
+		"cancelLayaway",
+		"changeLayawayDate",
 		"convertQuotation",
 		"invoiceSalesOrder",
 		"getSalesOrderFulfilment",

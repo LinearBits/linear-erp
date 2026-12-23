@@ -238,6 +238,8 @@ var (
 	JournalRequestsCapability        = CapabilityRef[plugincaps.JournalRequestsPort](plugincaps.CapJournalRequests)
 	FinanceLookupCapability          = CapabilityRef[plugincaps.FinanceLookupPort](plugincaps.CapFinanceLookup)
 	FinanceReceivablesCapability     = CapabilityRef[plugincaps.FinanceReceivablesPort](plugincaps.CapFinanceReceivables)
+	DepositHoldingCapability         = CapabilityRef[plugincaps.DepositHoldingPort](plugincaps.CapDepositHolding)
+	OrderDepositsCapability          = CapabilityRef[plugincaps.OrderDepositsPort](plugincaps.CapOrderDeposits)
 	CurrencyExchangeCapability       = CapabilityRef[plugincaps.CurrencyExchangePort](plugincaps.CapCurrencyExchange)
 	TaxCalculationCapability         = CapabilityRef[plugincaps.TaxCalculationPort](plugincaps.CapTaxCalculation)
 	SalesLoyaltyCapability           = CapabilityRef[plugincaps.SalesLoyaltyPort](plugincaps.CapSalesLoyalty)

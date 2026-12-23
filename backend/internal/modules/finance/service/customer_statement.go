@@ -30,6 +30,8 @@ var statementKindLabels = map[string]string{
 	"return_void":      "Return credit reversed",
 	"refund":           "Refund to customer",
 	"refund_void":      "Refund voided",
+	"deposit":          "Deposit used",
+	"deposit_void":     "Deposit given back",
 }
 
 // CustomerStatement is the customer's account from one day to another in

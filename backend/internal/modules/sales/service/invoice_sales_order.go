@@ -75,6 +75,12 @@ func (s *DefaultService) InvoiceSalesOrder(ctx context.Context, req InvoiceSales
 	if err := pluginkit.AuthorizationFromRegistry(s.deps.Registry).CheckPermission(ctx, "invoice", plugincaps.ActionCreate); err != nil {
 		return nil, err
 	}
+	return s.invoiceOrder(ctx, req, false)
+}
+
+// invoiceOrder is InvoiceSalesOrder for a caller who may. issue makes an issued
+// invoice whatever the company's setting: the goods are handed over now.
+func (s *DefaultService) invoiceOrder(ctx context.Context, req InvoiceSalesOrderRequest, issue bool) (*InvoiceSalesOrderResult, error) {
 	id := strings.TrimSpace(req.SalesOrderID)
 	if id == "" {
 		return nil, apperr.Validation("sales_order_id is required")
@@ -122,6 +128,9 @@ func (s *DefaultService) InvoiceSalesOrder(ctx context.Context, req InvoiceSales
 		default:
 			return apperr.Conflict("only a confirmed or processing sales order can be invoiced; it is " + conv.AsString(order["status"]))
 		}
+		if err := s.refuseUnpaidLayaway(txCtx, order); err != nil {
+			return err
+		}
 		quantities, err := invoiceQuantities(billing.open, req.Lines)
 		if err != nil {
 			return err
@@ -165,6 +174,9 @@ func (s *DefaultService) InvoiceSalesOrder(ctx context.Context, req InvoiceSales
 			"invoice_type":   "sales",
 			// Settings > Sales & CRM: issued at once (sent), or a draft to review.
 			"status": settings.OrderInvoiceStatus,
+		}
+		if issue {
+			payload["status"] = salessettings.OrderInvoiceSent
 		}
 		discount, err := s.orderInvoiceDiscount(txCtx, order, billing, quantities)
 		if err != nil {

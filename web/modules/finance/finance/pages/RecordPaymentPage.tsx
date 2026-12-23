@@ -4,6 +4,7 @@ import { Banknote } from 'lucide-react';
 import { Btn, Field, useToast } from '@linearbits/sdk/ui';
 import { erpModulePath } from '@erp/erpPaths';
 import { coerceFormValue, inputValueOf } from '@erp/kit/entity';
+import type { DepositDocument } from '@erp/kit/deposits';
 import { callErpFunction, createEntity, getEntity } from '@erp-platform/api/client';
 import { useErpCurrency } from '@erp/hooks/useErpSession';
 import { invalidateErpResources, useErpResource } from '@erp-platform/api/useErpResource';
@@ -40,6 +41,7 @@ import type { WithholdingField } from '../lib/withholding';
 import { reconciliationReturnPath } from '../lib/links';
 import { MoneyAccountSelect } from '../ui/MoneyAccountSelect';
 import { createPaymentAttempt } from '../lib/paymentAttempt';
+import { DepositPayment, useDepositDocuments } from '../ui/DepositPayment';
 import { Notice } from '../ui/Notice';
 import { OpenDocumentSelect, openDocumentAmount } from '../ui/OpenDocumentSelect';
 import { PaymentWithholdingFields } from '../ui/PaymentWithholdingFields';
@@ -75,7 +77,14 @@ export default function RecordPaymentPage() {
   // `?mode=&kind=&party=&invoice=&amount=` (from receivables and payables) and
   // `account`, `method`, `date`, `reference` (from a bank statement line) fill the form in.
   const [params] = useSearchParams();
-  const [mode, setMode] = useQueryParam<Mode>('mode', 'record', { allowed: MODE_VALUES });
+  const [asked, setMode] = useQueryParam<Mode>('mode', 'record', { allowed: MODE_VALUES });
+  const depositDocuments = useDepositDocuments();
+  const mode = asked === 'deposit' && depositDocuments.length === 0 ? 'record' : asked;
+  const [deposit, setDeposit] = useState<{ document: DepositDocument; id: string }>(() => ({
+    document: params.get('quotation') ? 'quotation' : (depositDocuments[0] ?? 'order'),
+    id: params.get('quotation') ?? params.get('order') ?? '',
+  }));
+  const [depositDirty, setDepositDirty] = useState(false);
   const [kind, setKind] = useState<Kind>(() =>
     params.get('kind') === 'disbursement' ? 'disbursement' : 'receipt',
   );
@@ -138,7 +147,8 @@ export default function RecordPaymentPage() {
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
   const dirty =
-    !saved && (!sameDraft(draft, initial.record) || !sameDraft(allocDraft, initial.alloc));
+    !saved &&
+    (depositDirty || !sameDraft(draft, initial.record) || !sameDraft(allocDraft, initial.alloc));
   const { guard, prompt } = useUnsavedChanges(dirty, {
     body: 'The payment details you entered have not been saved.',
   });
@@ -311,7 +321,7 @@ export default function RecordPaymentPage() {
       icon={Banknote}
       eyebrow="Finance"
       title="Payments & allocations"
-      description="Record a new receipt or supplier disbursement, allocate an unapplied payment to an invoice, or apply a credit note."
+      description="Record a new receipt or supplier disbursement, take a deposit on an order, allocate an unapplied payment to an invoice, or apply a credit note."
     >
       <ErpStack>
         <ErpToolbar
@@ -319,7 +329,7 @@ export default function RecordPaymentPage() {
           start={
             <Segments<Mode>
               label="Payment operation"
-              options={MODES}
+              options={depositDocuments.length ? MODES : MODES.filter((m) => m.value !== 'deposit')}
               value={mode}
               onChange={(next) => {
                 setMode(next, { push: true });
@@ -329,7 +339,23 @@ export default function RecordPaymentPage() {
             />
           }
         />
-        {mode === 'record' ? (
+        {mode === 'deposit' ? (
+          <DepositPayment
+            documents={depositDocuments}
+            document={deposit.document}
+            id={deposit.id}
+            accountId={params.get('account') ?? ''}
+            reference={params.get('reference') ?? ''}
+            onDocument={(document) => setDeposit({ document, id: '' })}
+            onPick={(id) => setDeposit((current) => ({ ...current, id }))}
+            onDirty={setDepositDirty}
+            onCancel={() => leave(back)}
+            onTaken={() => {
+              setSaved(true);
+              void navigate(back);
+            }}
+          />
+        ) : mode === 'record' ? (
           <ErpPanel className="max-w-xl">
             <ErpStack
               as="form"

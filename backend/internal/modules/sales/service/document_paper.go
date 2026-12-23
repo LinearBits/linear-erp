@@ -117,6 +117,15 @@ func (s *DefaultService) paperOf(ctx context.Context, doc paperKind, row map[str
 	}
 	out.Lines = linesTable(lines, amount)
 	out.Totals = documentTotals(row, doc, lines, amount, pricing.Decimals)
+	if doc.entity != "Invoice" {
+		if asked, percent := askedDeposit(row, pricing.Decimals); asked > 0 {
+			label := "Deposit asked"
+			if percent > 0 {
+				label += " (" + strconv.FormatFloat(percent, 'f', -1, 64) + "%)"
+			}
+			out.Totals = append(out.Totals, documents.Total{Label: label, Amount: amount(asked)})
+		}
+	}
 	if doc.entity == "Invoice" && !credit {
 		out.settled = []documents.Total{
 			{Label: "Paid", Amount: amount(conv.ToFloat64(row["amount_paid"]))},

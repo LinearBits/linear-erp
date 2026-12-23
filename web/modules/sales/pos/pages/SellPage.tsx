@@ -67,8 +67,8 @@ export default function SellPage({
   const [category, setCategory] = useQueryParam('cat', '');
   const till = useTillInHand({ terminalRegisterId, onChanged: () => setCategory(null) });
   const { picked, colleague, session } = till;
-  const { online, hospitalityMode, giftCardsOn, giftCardsKnown, tipsOn, bookingsOn } =
-    useTillFeatures();
+  const { online, hospitalityMode, giftCardsOn, giftCardsKnown, tipsOn, bookingsOn, layawayOn } =
+    useTillFeatures(session ? String(session['register_id'] ?? '') : '');
   useEffect(() => {
     void printerManager.reconnectSaved();
   }, []);
@@ -344,6 +344,7 @@ export default function SellPage({
         lines={lines}
         cartDiscount={order.discount}
         customerId={customerId}
+        couponCode={couponCode}
         exchangeCredit={exchangeCredit}
         selectedTable={kitchen.table}
         pricing={pricing}
@@ -467,6 +468,7 @@ export default function SellPage({
           offlinePending={offlinePendingCount}
           onOfflineQueue={() => setPanel({ kind: 'offline-queue' })}
           onReturn={can('pos:access') ? () => setPanel({ kind: 'return' }) : null}
+          onOrders={can('pos:access') ? () => setPanel({ kind: 'orders' }) : null}
           onCash={
             can('cash_movements:create')
               ? (direction) => setPanel({ kind: 'cash', direction })
@@ -567,6 +569,7 @@ export default function SellPage({
           onCartDiscount={() => setPanel({ kind: 'cart-discount' })}
           onGiftCard={giftCardsOn ? () => setPanel({ kind: 'gift-card' }) : undefined}
           onBooking={bookingsOn && customerId ? () => setPanel({ kind: 'booking' }) : undefined}
+          onSetAside={layawayOn ? () => setPanel({ kind: 'layaway' }) : undefined}
           giftCardBlocked={online ? null : GIFT_CARDS_OFFLINE}
           onPark={() => void parking.park()}
           onClear={() => setConfirming({ kind: 'clear' })}

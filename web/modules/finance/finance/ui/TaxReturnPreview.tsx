@@ -21,6 +21,7 @@ interface TaxSummary {
   readonly invoice_tax_collected?: number;
   readonly invoice_tax_paid?: number;
   readonly credit_note_tax?: number;
+  readonly deposit_tax?: number;
   readonly other_output_tax?: number;
   readonly other_input_tax?: number;
   readonly taxable_sales?: number;
@@ -70,6 +71,9 @@ export function TaxReturnPreview({ from, to }: { readonly from: string; readonly
               -num(s.credit_note_tax) || 0,
               countOf(num(s.credit_note_count), 'credit note'),
             ],
+            ...(num(s.deposit_tax)
+              ? ([['On deposits not invoiced yet', num(s.deposit_tax)]] as const)
+              : []),
             ['Other journals', num(s.other_output_tax)],
             ['Output tax', num(s.output_tax_collected), undefined, true],
           ],

@@ -2,6 +2,7 @@ package service
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"strings"
 	"time"
@@ -81,6 +82,8 @@ func (s *DefaultService) ConvertQuotation(ctx context.Context, req ConvertQuotat
 			"notes":                q["notes"],
 			"terms_and_conditions": q["terms"],
 			"quotation_id":         id,
+			fieldDepositPercent:    q[fieldDepositPercent],
+			fieldDepositAmount:     q[fieldDepositAmount],
 			"order_date":           time.Now(),
 		})
 		if err != nil {
@@ -92,6 +95,16 @@ func (s *DefaultService) ConvertQuotation(ctx context.Context, req ConvertQuotat
 		})
 		if err != nil {
 			return err
+		}
+		deposits, err := orderDepositsPort(txCtx, s.deps.Registry)
+		switch {
+		case errors.Is(err, plugincaps.ErrCapabilityUnavailable):
+		case err != nil:
+			return err
+		default:
+			if err := deposits.MoveDeposits(txCtx, quotationDocument.depositOwner(q), salesOrderDocument.depositOwner(order)); err != nil {
+				return err
+			}
 		}
 		return crud.PublishStatusChange(txCtx, entityQuotation, id, q, converted)
 	})

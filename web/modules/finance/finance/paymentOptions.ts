@@ -12,18 +12,20 @@ export const CANCELLABLE_PAYMENT_TYPES: ReadonlySet<string> = new Set([
   ...FINANCE_PAYMENT_TYPES,
   'customer_refund',
   'supplier_refund',
+  'deposit_refund',
 ]);
 
 /**
  * What `voidPaymentAccounting` voids: receipts, supplier payments, refunds of
- * credit, and the account settlements and store credit deposits whose
- * statement, drawer and credit it reverses. Till sales, return refunds and
+ * credit, the account settlements and store credit deposits whose statement,
+ * drawer and credit it reverses, and deposits on orders and their refunds. Till sales, return refunds and
  * gift cards are undone from their own records.
  */
 export const VOIDABLE_PAYMENT_TYPES: ReadonlySet<string> = new Set([
   ...CANCELLABLE_PAYMENT_TYPES,
   'customer_settlement',
   'store_credit_deposit',
+  'customer_deposit',
 ]);
 
 export const PAYMENT_TYPES: readonly ErpFieldOption[] = [
@@ -34,6 +36,8 @@ export const PAYMENT_TYPES: readonly ErpFieldOption[] = [
   { value: 'return_refund', label: 'Refund', selectable: false },
   { value: 'void_reversal', label: 'Void reversal', selectable: false },
   { value: 'store_credit_deposit', label: 'Store credit deposit', selectable: false },
+  { value: 'customer_deposit', label: 'Deposit on an order', selectable: false },
+  { value: 'deposit_refund', label: 'Deposit refund', selectable: false },
   { value: 'gift_card_load', label: 'Gift card top-up', selectable: false },
   { value: 'customer_refund', label: 'Refund to customer', selectable: false },
   { value: 'supplier_refund', label: 'Refund from supplier', selectable: false },

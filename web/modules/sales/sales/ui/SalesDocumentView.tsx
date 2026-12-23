@@ -18,6 +18,7 @@ import { ConfirmDialog } from '@erp/components/Sheet';
 import { PanelBoundary } from '@erp/components/PanelBoundary';
 import { useFocusRescue } from '@erp/components/focusRescue';
 import { usePageKeys } from '@erp/components/pageKeys';
+import { useOrderDeposits } from '@erp/components/DepositFields';
 import { LoadFailed } from '@erp/components/HubParts';
 import { printElement } from '@erp/components/printFrame';
 import {
@@ -48,6 +49,7 @@ import { linkQueries } from '../lib/documentLinks';
 import { errorText, withArticle } from '../lib/format';
 import { LINK_PERMISSION, loadLinks } from '../lib/linkedDocuments';
 import { DeliverSheet } from './DeliverSheet';
+import { DepositBlock } from './DepositBlock';
 import { DocumentActionSheet } from './DocumentActionSheet';
 import { DocumentButtons } from './DocumentButtons';
 import { DocumentInspector } from './DocumentInspector';
@@ -150,6 +152,13 @@ function DocumentScreen({
       ? fulfilmentKey(id)
       : null,
     (signal) => loadFulfilment(id, '', signal),
+  );
+  const depositFor =
+    spec.kind === 'order' || spec.kind === 'quotation' ? spec.kind : ('order' as const);
+  const deposits = useOrderDeposits(
+    depositFor,
+    id,
+    !!record && depositFor === spec.kind && can('payment:view'),
   );
   const canDeliver =
     !!record &&
@@ -257,6 +266,7 @@ function DocumentScreen({
     doc.reload();
     if (queries.length) links.reload();
     if (spec.kind === 'order') fulfilment.reload();
+    if (depositFor === spec.kind) deposits.reload();
   };
 
   const run = async (action: ErpEntityAction) => {
@@ -357,6 +367,11 @@ function DocumentScreen({
             links={links.data ?? null}
             linksLoading={links.loading}
             onRetryLinks={links.reload}
+            deposit={
+              depositFor === spec.kind && (deposits.data || deposits.loading || deposits.error) ? (
+                <DepositBlock document={depositFor} record={record} read={deposits} />
+              ) : undefined
+            }
             fulfilment={
               spec.kind === 'order' &&
               (fulfilment.data || fulfilment.loading || fulfilment.error) ? (
@@ -384,6 +399,7 @@ function DocumentScreen({
               company={paperCompany(companyRecord.data, company?.name ?? '')}
               customer={customer.data ?? null}
               currency={currency}
+              deposits={depositFor === spec.kind ? deposits.data : undefined}
             />
           </DocumentPreview>
         </PanelBoundary>

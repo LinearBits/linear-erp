@@ -1,6 +1,7 @@
 import { defineEntitySurface, type ErpEntityField } from '@erp/kit/entity';
 import { SALES_PAYMENT_TERMS } from './lib/composerFields';
 import { deliveryPaperLines } from './lib/deliveries';
+import { ORDER_PAYMENT_STATUSES } from './lib/deposits';
 import { documentLines } from './lib/documents';
 import {
   CREDIT_NOTE_ACTIONS,
@@ -98,6 +99,8 @@ export const DOCUMENT_SURFACES = [
       { key: 'subtotal', label: 'Subtotal', type: 'money', column: false },
       { key: 'discount_amount', label: 'Discount', type: 'money', column: false },
       { key: 'tax_amount', label: 'Tax', type: 'money', column: false },
+      { key: 'deposit_percent', label: 'Deposit asked (%)', type: 'number', column: false },
+      { key: 'deposit_amount', label: 'Deposit asked', type: 'money', column: false },
       { key: 'currency', label: 'Currency', type: 'text', column: false },
       {
         key: 'sales_order_id',
@@ -144,11 +147,21 @@ export const DOCUMENT_SURFACES = [
         column: true,
         options: SALES_ORDER_STATUSES,
       },
+      {
+        key: 'payment_status',
+        label: 'Paid',
+        type: 'enum',
+        column: true,
+        readOnly: true,
+        options: ORDER_PAYMENT_STATUSES,
+      },
       { key: 'has_backorder', label: 'Waiting for stock', type: 'boolean', column: false },
       documentItems,
       { key: 'subtotal', label: 'Subtotal', type: 'money', column: false },
       { key: 'discount_amount', label: 'Discount', type: 'money', column: false },
       { key: 'tax_amount', label: 'Tax', type: 'money', column: false },
+      { key: 'deposit_percent', label: 'Deposit asked (%)', type: 'number', column: false },
+      { key: 'deposit_amount', label: 'Deposit asked', type: 'money', column: false },
       {
         key: 'payment_terms',
         label: 'Payment terms',

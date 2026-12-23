@@ -65,7 +65,7 @@ func Problem(ctx context.Context, auth plugincaps.AuthorizationPort, settings po
 			return "", nil
 		}
 		request.Resource = "sale"
-	case approval.ActionProcessReturn, approval.ActionCashRefund:
+	case approval.ActionProcessReturn, approval.ActionCashRefund, approval.ActionRefundDeposit:
 		request.Resource = "return"
 	default:
 		return "", nil
@@ -102,7 +102,7 @@ func refundProblem(who Approver, limits plugincaps.RoleLimits, action string, am
 	if !limits.CanRefund {
 		return fmt.Sprintf("%s role does not allow refunds; %s", who.whose(), who.next("a manager"))
 	}
-	if action == approval.ActionProcessReturn && amount != nil && limits.MaxRefundAmount > 0 && *amount > limits.MaxRefundAmount+slack {
+	if action != approval.ActionCashRefund && amount != nil && limits.MaxRefundAmount > 0 && *amount > limits.MaxRefundAmount+slack {
 		return fmt.Sprintf("%s limit is %.2f and the refund is %.2f; %s",
 			who.whose(), limits.MaxRefundAmount, *amount, who.next("somebody with a higher limit"))
 	}

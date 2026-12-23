@@ -6,10 +6,12 @@ import type { CartDiscount, CartLine } from '../lib/cart';
 import { measuredUnit } from '../lib/measured';
 import { cartLineOf } from '../lib/saleLine';
 import { splitCheckItems } from '../lib/splitCheck';
+import { layawayProblem } from '../lib/tillOrders';
 import type { useTillPricing } from '../lib/useTillPricing';
 import { CartDiscountSheet, LineSheet } from './DiscountSheet';
 import { BookingChargeSheet } from './BookingChargeSheet';
 import { GiftCardSaleSheet } from './GiftCardSale';
+import { LayawaySheet } from './LayawaySheet';
 import { ManagerApproval } from './ManagerApproval';
 import { ModifierSheet } from './ModifierSheet';
 import type { LineEdit } from './OrderLine';
@@ -52,6 +54,8 @@ export type SellPanel =
   | { readonly kind: 'cart-discount' }
   | { readonly kind: 'gift-card' }
   | { readonly kind: 'booking' }
+  /** Sets the goods of the order in hand aside for its customer. */
+  | { readonly kind: 'layaway' }
   | { readonly kind: 'table-floor' }
   | { readonly kind: 'split-check' }
   | TillPanel;
@@ -76,6 +80,7 @@ export function SellPanels({
   lines,
   cartDiscount,
   customerId,
+  couponCode = '',
   exchangeCredit = null,
   selectedTable = null,
   pricing,
@@ -108,6 +113,7 @@ export function SellPanels({
   readonly lines: readonly CartLine[];
   readonly cartDiscount: CartDiscount | null;
   readonly customerId: string;
+  readonly couponCode?: string | undefined;
   readonly exchangeCredit?: ExchangeCreditSelection | null | undefined;
   readonly selectedTable?: SelectedTable | null | undefined;
   readonly pricing: ReturnType<typeof useTillPricing>;
@@ -351,6 +357,21 @@ export function SellPanels({
           onClose={close}
         />
       )}
+      {panel?.kind === 'layaway' && session && (
+        <LayawaySheet
+          session={session}
+          lines={lines}
+          customerId={customerId}
+          customerName={pricing.customerName}
+          accepted={tenders.data}
+          promotions={pricing.appliedPromotions.length > 0}
+          problem={layawayProblem({ lines, customerId, cartDiscount, couponCode, exchangeCredit })}
+          onClose={close}
+          onDone={({ id, depositId }) =>
+            onNewSale({ kind: 'orders', start: { document: 'order', id }, startPaid: depositId })
+          }
+        />
+      )}
       {panel?.kind === 'z-report' && (
         <ShiftReportSheet session={panel.session} mode="z" currency={currency} onClose={close} />
       )}
@@ -359,6 +380,8 @@ export function SellPanels({
           panel={panel}
           session={session}
           currency={currency}
+          accepted={tenders.data}
+          online={online}
           lastSaleId={checkout.lastSaleId}
           onStartExchange={onStartExchange}
           onClose={close}

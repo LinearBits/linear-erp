@@ -52,13 +52,20 @@ var recordKeys = map[string]map[string]string{
 		"invoice_id": "Invoice", "bill_id": "Invoice", "credit_note_id": "CreditNote", "purchase_order_id": "PurchaseOrder",
 		"customer_id": "Customer",
 	},
-	"landedcost":    {"id": "LandedCost", "goods_receipt_id": "GoodsReceipt"},
-	"payment":       {"payment_id": "Payment", "invoice_id": "Invoice", "customer_id": "Customer"},
-	"pos":           {"ticket_id": "POSKitchenTicket", "ticket_ids": "POSKitchenTicket"},
+	"landedcost": {"id": "LandedCost", "goods_receipt_id": "GoodsReceipt"},
+	"payment": {
+		"payment_id": "Payment", "invoice_id": "Invoice", "customer_id": "Customer",
+		"sales_order_id": "SalesOrder", "quotation_id": "Quotation",
+	},
+	"pos": {
+		"ticket_id": "POSKitchenTicket", "ticket_ids": "POSKitchenTicket",
+		"sales_order_id": "SalesOrder", "quotation_id": "Quotation",
+	},
 	"purchaseorder": {"purchase_order_id": "PurchaseOrder", "purchase_order_ids": "PurchaseOrder", "receipt_id": "GoodsReceipt"},
 	"quotation":     {"quotation_id": "Quotation"},
 	"return":        {"return_id": "Return"},
 	"sale":          {"sale_id": "Sale", "payment_id": "Payment"},
+	"salesorder":    {"sales_order_id": "SalesOrder", "quotation_id": "Quotation"},
 	"salesdelivery": {"sales_order_id": "SalesOrder", "delivery_id": "SalesDelivery"},
 }
 

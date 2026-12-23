@@ -56,6 +56,9 @@ const (
 	// card or another non-cash tender (resource = the sale, amount = the
 	// non-cash part paid out in cash).
 	ActionCashRefund = "cash_refund"
+	// ActionRefundDeposit lets a till pay back money held for a sales order, a
+	// quotation or a layaway (resource = the document, amount = the refund).
+	ActionRefundDeposit = "refund_deposit"
 	// ActionApplyDiscount lets a cashier ring one sale on a session with a
 	// manual discount above their role's cap (resource = the cashier session,
 	// amount = the sale's manual discount).

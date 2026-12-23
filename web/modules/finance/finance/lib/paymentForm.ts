@@ -1,13 +1,14 @@
 import type { ErpEntityField } from '@erp/kit/entity';
 import { PAYMENT_METHODS } from '../paymentOptions';
 
-export type Mode = 'record' | 'allocate' | 'credit-note';
+export type Mode = 'record' | 'deposit' | 'allocate' | 'credit-note';
 export type Kind = 'receipt' | 'disbursement';
 
-export const MODE_VALUES: readonly Mode[] = ['record', 'allocate', 'credit-note'];
+export const MODE_VALUES: readonly Mode[] = ['record', 'deposit', 'allocate', 'credit-note'];
 
 export const MODES: readonly { readonly value: Mode; readonly label: string }[] = [
   { value: 'record', label: 'Record payment' },
+  { value: 'deposit', label: 'Deposit on an order' },
   { value: 'allocate', label: 'Allocate existing payment' },
   { value: 'credit-note', label: 'Apply credit note' },
 ];

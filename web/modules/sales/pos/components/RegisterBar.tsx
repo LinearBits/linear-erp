@@ -11,6 +11,7 @@ import {
   Menu,
   Minimize2,
   MonitorSmartphone,
+  PackageCheck,
   Plus,
   ReceiptText,
   RotateCcw,
@@ -198,6 +199,7 @@ export function RegisterBar({
   offlinePending,
   onOfflineQueue,
   onReturn,
+  onOrders,
   onCash,
   onLastReceipt,
   onShiftReport,
@@ -222,6 +224,8 @@ export function RegisterBar({
   readonly offlinePending: number;
   readonly onOfflineQueue: () => void;
   readonly onReturn: (() => void) | null;
+  /** Money for sales orders, and goods set aside. */
+  readonly onOrders: (() => void) | null;
   readonly onCash: ((direction: 'in' | 'out') => void) | null;
   readonly onLastReceipt: (() => void) | null;
   readonly onShiftReport: () => void;
@@ -234,6 +238,16 @@ export function RegisterBar({
   const fullScreen = useFullScreen();
   const icon = 'size-4';
   const drawer: MenuItem[] = [
+    ...(onOrders
+      ? [
+          {
+            key: 'orders',
+            label: 'Deposits and layaways',
+            icon: <PackageCheck className={icon} />,
+            run: onOrders,
+          },
+        ]
+      : []),
     ...(onCash
       ? [
           {

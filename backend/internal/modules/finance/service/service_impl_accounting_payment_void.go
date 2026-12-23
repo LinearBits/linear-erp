@@ -73,23 +73,32 @@ func (s *DefaultService) reverseSettlementStatement(ctx context.Context, tenantI
 	return nil
 }
 
-// reversePaymentDrawer reverses a payment's register pay-in. A drawer whose
-// session is already closed is left as counted; the ledger reversal still stands.
+// reversePaymentDrawer reverses a payment's register pay-in, or puts back the
+// cash a deposit refund took out of the drawer. A drawer whose session is
+// already closed is left as counted; the ledger reversal still stands.
 func (s *DefaultService) reversePaymentDrawer(ctx context.Context, tenantID, companyID string, payment *types.Payment) error {
 	if payment == nil {
 		return nil
 	}
 	referenceType := any("customer_settlement")
 	reason, notes, keyPrefix := "customer_settlement_void", "Void of customer account settlement", "settle-cash-void:"
-	if strings.EqualFold(payment.PaymentType, "store_credit_deposit") {
+	recordedAs, movement, reversal := "customer_settlement", "pay_in", "refund"
+	switch lowerStatus(payment.PaymentType) {
+	case "store_credit_deposit":
 		// Older store-credit deposits recorded their pay-in as a customer settlement.
 		referenceType = map[string]any{"$in": []any{"store_credit_deposit", "customer_settlement"}}
 		reason, notes, keyPrefix = "store_credit_deposit_void", "Void of store credit deposit", "store-credit-cash-void:"
+	case types.PaymentTypeCustomerDeposit:
+		referenceType, recordedAs = payment.PaymentType, payment.PaymentType
+		reason, notes, keyPrefix = "customer_deposit_void", "Void of deposit "+payment.PaymentNumber, "deposit-cash-void:"
+	case types.PaymentTypeDepositRefund:
+		referenceType, recordedAs, movement, reversal = payment.PaymentType, payment.PaymentType, "refund", "pay_in"
+		reason, notes, keyPrefix = "deposit_refund_void", "Void of deposit refund "+payment.PaymentNumber, "deposit-cash-void:"
 	}
 	rows, _, err := s.Repo().List(ctx, "CashMovement", map[string]any{
 		"tenant_id": tenantID, "company_id": companyID,
 		"reference_type": referenceType, "reference_id": payment.ID,
-		"movement_type": "pay_in", "__skip_total": true,
+		"movement_type": movement, "__skip_total": true,
 	}, 2, 0)
 	if err != nil {
 		return fmt.Errorf("lookup settlement drawer movement: %w", err)
@@ -110,12 +119,12 @@ func (s *DefaultService) reversePaymentDrawer(ctx context.Context, tenantID, com
 	_, err = s.drawerRefunds.AdjustRegisterCash(ctx, plugincaps.AdjustRegisterCashOpsRequest{
 		RegisterID:     crud.Stringify(rows[0]["register_id"]),
 		SessionID:      crud.Stringify(rows[0]["session_id"]),
-		Type:           "refund",
+		Type:           reversal,
 		Amount:         amount,
 		Reason:         reason,
 		TenantID:       tenantID,
 		CompanyID:      companyID,
-		ReferenceType:  "customer_settlement",
+		ReferenceType:  recordedAs,
 		ReferenceID:    payment.ID,
 		Notes:          notes,
 		IdempotencyKey: keyPrefix + payment.ID,
@@ -171,6 +180,9 @@ func (s *DefaultService) VoidPaymentAccounting(
 		journalID = ""
 		paymentNumber = ""
 
+		if err := s.beforeVoidDeposit(txCtx, tenantID, companyID, paymentID); err != nil {
+			return err
+		}
 		// Lock before reading payment fields so a concurrent edit or void cannot
 		// make the reversal disagree with the stored payment.
 		locked, lockErr := s.lockPaymentRow(txCtx, tenantID, companyID, paymentID)
@@ -284,6 +296,9 @@ func (s *DefaultService) VoidPaymentAccounting(
 				return err
 			}
 		}
+		if err := s.afterVoidDeposit(txCtx, tenantID, companyID, payment); err != nil {
+			return err
+		}
 		return s.refreshPartyBalances(txCtx, tenantID, companyID, payment.CustomerID, payment.SupplierID, false)
 	})
 
@@ -304,11 +319,13 @@ func (s *DefaultService) VoidPaymentAccounting(
 
 // paymentVoidable reports a payment voidPaymentAccounting may void: finance's
 // own receipts and disbursements, the customer settlements and store-credit
-// deposits whose statement, drawer and credit it reverses, and the refunds of
-// credit balances, whose credit it restores.
+// deposits whose statement, drawer and credit it reverses, the refunds of credit
+// balances, whose credit it restores, and the deposits of orders and what was
+// refunded of them.
 func paymentVoidable(row map[string]any) bool {
 	switch lowerStatus(row["payment_type"]) {
-	case "customer_settlement", "store_credit_deposit", types.PaymentTypeCustomerRefund, types.PaymentTypeSupplierRefund:
+	case "customer_settlement", "store_credit_deposit", types.PaymentTypeCustomerRefund, types.PaymentTypeSupplierRefund,
+		types.PaymentTypeCustomerDeposit, types.PaymentTypeDepositRefund:
 		return true
 	}
 	return checkGenericPayment(row) == nil

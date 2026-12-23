@@ -182,6 +182,61 @@ describe('Journal entry', () => {
   });
 });
 
+describe('Deposit on an order', () => {
+  const ORDER = {
+    sales_order_id: 'so-1',
+    number: 'SO-1',
+    status: 'confirmed',
+    customer_id: 'c',
+    customer_name: 'Acme',
+    currency: 'USD',
+    total: 100,
+    invoiced: 0,
+    paid: 0,
+    held: 0,
+    awaiting_refund: 0,
+    left_to_pay: 100,
+    asked: 30,
+    asked_left: 30,
+    can_take: true,
+    deposits: [],
+  };
+
+  it('takes money for the order a bank line paid', async () => {
+    mocks.answers['sales:deposits:order:so-1'] = ORDER;
+    renderAt(
+      <RecordPaymentPage />,
+      '/erp/finance/page?mode=deposit&order=so-1&account=a1&reference=TRX-5',
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Record deposit' }));
+    await waitFor(() =>
+      expect(mocks.call).toHaveBeenCalledWith(
+        'takeOrderDeposit',
+        expect.objectContaining({
+          sales_order_id: 'so-1',
+          amount: 30,
+          reference: 'TRX-5',
+          payment_account_id: 'a1',
+        }),
+      ),
+    );
+    await waitFor(() => expect(location()).toContain('/erp/finance/payments'));
+  });
+
+  it('says why an order takes none', () => {
+    mocks.answers['sales:deposits:order:so-1'] = {
+      ...ORDER,
+      can_take: false,
+      take_refusal: 'This sales order is cancelled.',
+    };
+    renderAt(<RecordPaymentPage />, '/erp/finance/page?mode=deposit&order=so-1');
+    expect(screen.getByText('This sales order is cancelled.')).toBeTruthy();
+    expect(
+      (screen.getByRole('button', { name: 'Record deposit' }) as HTMLButtonElement).disabled,
+    ).toBe(true);
+  });
+});
+
 describe('Record payment', () => {
   it.each(['receivable', 'payable'] as const)(
     'pays the document amount in KWD from the %s worklist',

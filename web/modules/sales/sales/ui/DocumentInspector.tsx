@@ -93,6 +93,7 @@ export function DocumentInspector({
   links,
   linksLoading,
   onRetryLinks,
+  deposit,
   fulfilment,
   footer,
 }: {
@@ -111,6 +112,8 @@ export function DocumentInspector({
   readonly links: readonly LinkedGroup[] | null;
   readonly linksLoading: boolean;
   readonly onRetryLinks: () => void;
+  /** What an order or a quotation asks for and holds ahead of its invoices. */
+  readonly deposit?: ReactNode;
   /** How far an order's goods have got. */
   readonly fulfilment?: ReactNode;
   readonly footer?: ReactNode;
@@ -135,6 +138,7 @@ export function DocumentInspector({
         </dl>
       </Block>
 
+      {deposit}
       {fulfilment}
 
       {payment && (

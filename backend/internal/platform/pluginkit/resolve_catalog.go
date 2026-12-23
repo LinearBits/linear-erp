@@ -37,6 +37,8 @@ func AllTypedCapabilityNames() []string {
 		string(JournalRequestsCapability),
 		string(FinanceLookupCapability),
 		string(FinanceReceivablesCapability),
+		string(DepositHoldingCapability),
+		string(OrderDepositsCapability),
 		string(CurrencyExchangeCapability),
 		string(TaxCalculationCapability),
 		string(SalesLoyaltyCapability),

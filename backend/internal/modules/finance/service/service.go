@@ -19,6 +19,8 @@ type Service interface {
 	plugincaps.BaseCurrencyRater
 	// NameInvoiceUnits puts units named after issue on an invoice's lines.
 	plugincaps.InvoiceUnitsPort
+	// Money customers pay before the sale, held for the order it is for.
+	plugincaps.OrderDepositsPort
 	Journals() crud.Service
 	Accounts() crud.Service
 	Invoices() crud.Service

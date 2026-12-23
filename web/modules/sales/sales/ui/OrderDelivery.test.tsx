@@ -73,37 +73,39 @@ beforeEach(() => {
   state.toDeliver = 3;
   call.mockImplementation((name: string) =>
     Promise.resolve(
-      name === 'getSalesOrderFulfilment'
-        ? {
-            sales_order_id: 'so-1',
-            status: state.status,
-            warehouse_id: 'main',
-            has_backorder: true,
-            lines: [
-              {
-                line: 0,
-                product_id: 'desk',
-                product_variant_id: '',
-                name: 'Desk',
-                ordered: 10,
-                delivered: 4,
-                shipped_with_invoices: 0,
-                invoiced: 0,
-                delivered_not_invoiced: 4,
-                picking: 3,
-                to_deliver: state.toDeliver,
-                stocked: true,
-                set_aside: 1,
-                available: 0,
-                waiting: 2,
-              },
-            ],
-            deliveries: [
-              { id: 'd-1', delivery_number: 'DN-000001', status: 'dispatched', quantity: 4 },
-              { id: 'd-2', delivery_number: 'DN-000002', status: 'draft', quantity: 3 },
-            ],
-          }
-        : { delivery_id: 'd-3', delivery_number: 'DN-000003', status: 'dispatched' },
+      name === 'getOrderDeposits'
+        ? { currency: 'USD', deposits: [], asked: 0, left_to_pay: 50, can_take: true }
+        : name === 'getSalesOrderFulfilment'
+          ? {
+              sales_order_id: 'so-1',
+              status: state.status,
+              warehouse_id: 'main',
+              has_backorder: true,
+              lines: [
+                {
+                  line: 0,
+                  product_id: 'desk',
+                  product_variant_id: '',
+                  name: 'Desk',
+                  ordered: 10,
+                  delivered: 4,
+                  shipped_with_invoices: 0,
+                  invoiced: 0,
+                  delivered_not_invoiced: 4,
+                  picking: 3,
+                  to_deliver: state.toDeliver,
+                  stocked: true,
+                  set_aside: 1,
+                  available: 0,
+                  waiting: 2,
+                },
+              ],
+              deliveries: [
+                { id: 'd-1', delivery_number: 'DN-000001', status: 'dispatched', quantity: 4 },
+                { id: 'd-2', delivery_number: 'DN-000002', status: 'draft', quantity: 3 },
+              ],
+            }
+          : { delivery_id: 'd-3', delivery_number: 'DN-000003', status: 'dispatched' },
     ),
   );
 });
@@ -164,6 +166,10 @@ describe('delivering a sales order from its page', () => {
     denied.add('salesdelivery:view');
     show();
     await screen.findByText('Summary');
-    expect(call).not.toHaveBeenCalled();
+    expect(call).not.toHaveBeenCalledWith(
+      'getSalesOrderFulfilment',
+      expect.anything(),
+      expect.anything(),
+    );
   });
 });

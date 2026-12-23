@@ -14,7 +14,10 @@ vi.mock('@erp-platform/api/client', () => ({
   listEntities: vi.fn(),
   erpRequest: vi.fn(),
 }));
-vi.mock('@erp/hooks/useErpSession', () => ({ useErpBootstrap: () => ({ data: undefined }) }));
+vi.mock('@erp/hooks/useErpSession', () => ({
+  useErpBootstrap: () => ({ data: undefined }),
+  useErpCan: () => () => true,
+}));
 
 const answered = () => api.call.mock.calls.filter(([name]) => name === 'getPosFeatureSwitches');
 
@@ -42,5 +45,19 @@ describe('a till that serves tables', () => {
     const { result } = renderHook(() => useTillFeatures());
     await waitFor(() => expect(answered().length).toBeGreaterThan(0));
     expect(result.current.hospitalityMode).toBe(false);
+  });
+});
+
+describe('a till that sets goods aside', () => {
+  it('does once the shop turned it on, and never before a register is in hand', async () => {
+    api.call.mockResolvedValue({ items: [], has_more: false, layaway_on: true });
+    const { result, rerender } = renderHook(({ register }) => useTillFeatures(register), {
+      initialProps: { register: '' },
+    });
+    await waitFor(() => expect(answered().length).toBeGreaterThan(0));
+    expect(result.current.layawayOn).toBe(false);
+    expect(api.call.mock.calls.some(([name]) => name === 'findTillOrders')).toBe(false);
+    rerender({ register: 'r-1' });
+    await waitFor(() => expect(result.current.layawayOn).toBe(true));
   });
 });
