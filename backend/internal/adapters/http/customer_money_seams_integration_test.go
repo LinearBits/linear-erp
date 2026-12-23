@@ -153,3 +153,23 @@ func TestDepositSettlesAnInvoiceOfALockedPeriod(t *testing.T) {
 	f.wantMoney("used", order, 0, 60, "partially_paid")
 	require.Equal(t, day(0), f.text(`SELECT used_on::text FROM deposit_uses WHERE tenant_id = $1`, f.tenantID))
 }
+
+// The goods of a sale are replaced: the credit note takes the commission back,
+// and the invoice of the replacement earns it for the same salesperson.
+func TestCommissionOnAReplacement(t *testing.T) {
+	c := newCommissionFlow(t)
+	f := withReturnRequests(c.tradeFixture, "Replaced")
+	c.rule(m{"rate_percent": 10, "earn_on": "issued"})
+	invoice := c.invoice(5, nil)
+	c.want("sold", invoice, "invoice pending 5")
+	id, items := f.approved(m{"invoice_id": invoice}, m{"line": 0, "quantity": 5})
+	clerk := f.as(f.clerk)
+	clerk.run("receive", "receiveRmaRequest", m{"id": id, "lines": []any{arrived(items[0], rmaPart(5, "defective", "return_to_vendor", nil))}})
+	closed := clerk.run("replace", "settleRmaRequest", m{"id": id, "outcome": "replacement"})["request"].(m)
+	c.want("taken back", invoice, "invoice pending 5", "credit_clawback pending -5")
+	order := closed["replacement_order_id"]
+	_, err := f.sales.SalesOrders().Update(f.scope, conv.AsString(order), m{"status": "confirmed"})
+	f.must("confirm the replacement", err)
+	again := conv.AsString(f.run("bill the replacement", "invoiceSalesOrder", m{"sales_order_id": order})["invoice_id"])
+	c.want("replaced", again, "invoice pending 5")
+}
