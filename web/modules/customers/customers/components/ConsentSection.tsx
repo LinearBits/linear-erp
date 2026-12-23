@@ -1,5 +1,5 @@
 import { useId, useState, type FormEvent } from 'react';
-import { ShieldCheck } from 'lucide-react';
+import { ShieldCheckIcon } from 'lucide-react';
 import {
   Btn,
   Chip,
@@ -68,7 +68,7 @@ export function ConsentSection({
     <ErpSection
       id="consent"
       title="Consent"
-      icon={ShieldCheck}
+      icon={ShieldCheckIcon}
       padded
       actions={
         canRecord ? (

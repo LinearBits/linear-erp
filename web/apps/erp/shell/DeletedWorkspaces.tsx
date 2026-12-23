@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { ArchiveRestore } from 'lucide-react';
+import { ArchiveRestoreIcon } from 'lucide-react';
 import { Btn, chromeText, cn, useToast } from '@linearbits/sdk/ui';
 import { invalidateErpResources } from '@erp-platform/api/useErpResource';
 import { ErpFormError } from '@erp/components/ErpFormError';
@@ -43,7 +43,7 @@ function DeletedWorkspace({ workspace }: { readonly workspace: ErpDeletedWorkspa
       <Btn
         loading={busy}
         aria-label={`Restore ${workspace.tenantName}`}
-        icon={<ArchiveRestore className="size-3.5" />}
+        icon={<ArchiveRestoreIcon className="size-3.5" />}
         onClick={() => void restore()}
       >
         Restore

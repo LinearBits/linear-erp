@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react';
-import { ArchiveRestore, PauseCircle, PlayCircle } from 'lucide-react';
+import { ArchiveRestoreIcon, PauseCircleIcon, PlayCircleIcon } from 'lucide-react';
 import { Btn, Chip, cn, Field, focusRing, Sheet, TextInput, useToast } from '@linearbits/sdk/ui';
 import {
   fetchPlatformDeletedWorkspaceContents,
@@ -128,7 +128,7 @@ function Details({
       <Contents row={row} />
       {row.status === 'deleted' && (
         <Btn
-          icon={<ArchiveRestore className="size-3.5" />}
+          icon={<ArchiveRestoreIcon className="size-3.5" />}
           loading={busy === 'restore'}
           {...ownerControl(isOwner, busy !== null)}
           onClick={() => void restore()}
@@ -144,7 +144,7 @@ function Details({
               <p className="text-sm text-ink2">{`On hold: ${row.hold_reason ?? ''}`}</p>
               <Btn
                 variant="quiet"
-                icon={<PlayCircle className="size-3.5" />}
+                icon={<PlayCircleIcon className="size-3.5" />}
                 loading={busy === 'hold'}
                 {...ownerControl(isOwner, busy !== null)}
                 onClick={() => void hold(false)}
@@ -172,7 +172,7 @@ function Details({
               <Btn
                 type="submit"
                 variant="quiet"
-                icon={<PauseCircle className="size-3.5" />}
+                icon={<PauseCircleIcon className="size-3.5" />}
                 loading={busy === 'hold'}
                 {...ownerControl(isOwner, busy !== null || !reason.trim())}
               >

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Archive, Download } from 'lucide-react';
+import { ArchiveIcon, DownloadIcon } from 'lucide-react';
 import { Btn, Chip, chromeText, cn, useToast } from '@linearbits/sdk/ui';
 import { invalidateErpResources } from '@erp-platform/api/useErpResource';
 import { LoadFailed } from '@erp/components/HubParts';
@@ -86,7 +86,7 @@ function CopyRow({ copy }: { readonly copy: WorkspaceCopy }) {
           variant="quiet"
           loading={busy}
           aria-label={`Download the copy of ${formatDateTime(copy.created_at)}`}
-          icon={<Download className="size-3.5" />}
+          icon={<DownloadIcon className="size-3.5" />}
           onClick={() => void download()}
         >
           Download
@@ -129,7 +129,7 @@ export function WorkspaceCopySection() {
   return (
     <SettingsSection
       title="Copy of the whole workspace"
-      icon={Archive}
+      icon={ArchiveIcon}
       description="A ZIP file with every record of every company as spreadsheets, and all attached files. Passwords and keys are left out. It holds pay, bank and customer details, so keep it somewhere safe."
     >
       {list.error && !copies ? (

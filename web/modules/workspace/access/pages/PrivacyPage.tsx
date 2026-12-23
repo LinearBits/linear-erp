@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Settings2, UserRoundX } from 'lucide-react';
+import { Settings2Icon, UserRoundXIcon } from 'lucide-react';
 import { Btn, Chip, chromeText, cn } from '@linearbits/sdk/ui';
 import { formatCount, showingOf } from '@erp/kit/format';
 import { useErpResource } from '@erp-platform/api/useErpResource';
@@ -119,7 +119,7 @@ export default function PrivacyPage() {
 
   return (
     <ErpPage
-      icon={UserRoundX}
+      icon={UserRoundXIcon}
       eyebrow="People and access"
       title="Privacy requests"
       description="When a customer or a former employee asks for a copy of their data, or to have it erased, record it here and answer it in time."
@@ -128,7 +128,7 @@ export default function PrivacyPage() {
           <RefreshButton loading={list.loading} onClick={list.reload} updatedAt={list.updatedAt} />
           <Btn
             variant="quiet"
-            icon={<Settings2 className="size-3.5" />}
+            icon={<Settings2Icon className="size-3.5" />}
             onClick={() => setSettings(true)}
           >
             Rules
@@ -176,7 +176,7 @@ export default function PrivacyPage() {
               onRowActivate={open}
               activeKey={cursor.activeKey}
               empty={{
-                icon: <UserRoundX />,
+                icon: <UserRoundXIcon />,
                 title: filter === 'open' ? 'Nothing to answer' : 'No privacy requests to show here',
                 hint: 'Record one when a customer or a former employee writes, calls or asks in person.',
               }}

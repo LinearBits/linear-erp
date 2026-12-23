@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Download, Play, Square, Undo2 } from 'lucide-react';
+import { DownloadIcon, PlayIcon, SquareIcon, Undo2Icon } from 'lucide-react';
 import { Btn, chromeText, cn, Meter, Notice } from '@linearbits/sdk/ui';
 import { erpModulePath } from '@erp/erpPaths';
 import type { ErpRecord } from '@erp/kit/entity';
@@ -220,7 +220,7 @@ export function ImportOutcome({
               {mayStop && (
                 <Btn
                   size="xs"
-                  icon={<Square className="size-3" />}
+                  icon={<SquareIcon className="size-3" />}
                   loading={busy === 'cancelImport'}
                   onClick={() => setConfirming('stop')}
                 >
@@ -256,7 +256,7 @@ export function ImportOutcome({
               {run.mine && canGoOn(run) && (
                 <Btn
                   variant="primary"
-                  icon={<Play className="size-3.5" />}
+                  icon={<PlayIcon className="size-3.5" />}
                   loading={busy === 'startImport'}
                   onClick={() => void move('startImport')}
                 >
@@ -280,7 +280,7 @@ export function ImportOutcome({
               )}
               {problems.length > 0 && (
                 <Btn
-                  icon={<Download className="size-3.5" />}
+                  icon={<DownloadIcon className="size-3.5" />}
                   onClick={() =>
                     downloadCsv(
                       `${run.entity_label || 'Import'} import problems`,
@@ -294,7 +294,7 @@ export function ImportOutcome({
               )}
               {run.can_undo && (
                 <Btn
-                  icon={<Undo2 className="size-3.5" />}
+                  icon={<Undo2Icon className="size-3.5" />}
                   loading={busy === 'undoImport'}
                   onClick={() => setConfirming('undo')}
                 >

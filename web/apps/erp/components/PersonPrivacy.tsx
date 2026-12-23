@@ -1,4 +1,4 @@
-import { UserRoundX } from 'lucide-react';
+import { UserRoundXIcon } from 'lucide-react';
 import { chromeText, cn } from '@linearbits/sdk/ui';
 import { erpModulePath } from '@erp/erpPaths';
 import { formatDate } from '@erp/kit/format';
@@ -27,7 +27,7 @@ export function PrivacyRequestLink({
     <ButtonLink
       variant="quiet"
       to={`${erpModulePath('access', 'privacy')}?for=${encodeURIComponent(`${kind}:${id}`)}`}
-      icon={<UserRoundX className="size-3.5" />}
+      icon={<UserRoundXIcon className="size-3.5" />}
     >
       Privacy request
     </ButtonLink>

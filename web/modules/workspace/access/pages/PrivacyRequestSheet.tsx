@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from 'react';
-import { Download } from 'lucide-react';
+import { DownloadIcon } from 'lucide-react';
 import { Btn, chromeText, cn, Field, INPUT_CLS, useToast } from '@linearbits/sdk/ui';
 import { useErpResource } from '@erp-platform/api/useErpResource';
 import { useErpCan } from '@erp/hooks/useErpSession';
@@ -168,7 +168,7 @@ function Answer({
             <Btn
               variant="primary"
               loading={busy}
-              icon={<Download className="size-3.5" />}
+              icon={<DownloadIcon className="size-3.5" />}
               onClick={() => void download()}
             >
               Download the copy
