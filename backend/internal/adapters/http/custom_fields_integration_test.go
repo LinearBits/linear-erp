@@ -26,6 +26,7 @@ import (
 	platformauth "github.com/LinearBits/linear-erp/internal/platform/authcore"
 	"github.com/LinearBits/linear-erp/internal/platform/crud"
 	"github.com/LinearBits/linear-erp/internal/platform/customfields"
+	"github.com/LinearBits/linear-erp/internal/platform/entityaccess"
 	"github.com/LinearBits/linear-erp/internal/platform/functions"
 	platformhttp "github.com/LinearBits/linear-erp/internal/platform/http"
 	"github.com/LinearBits/linear-erp/internal/platform/pluginkit"
@@ -510,5 +511,46 @@ func TestCustomFieldsInProductImportBulkUpdateAndExportIntegration(t *testing.T)
 	csv.Reset()
 	if err := export.ExportCSV(scope, "Product", map[string]any{"custom_fields.shelf": "C-1"}, nil, &csv); err != nil || strings.Contains(csv.String(), "custom_fields,") || !strings.Contains(csv.String(), "custom_fields.shelf") {
 		t.Fatalf("exported %q, %v", csv.String(), err)
+	}
+}
+
+// A field hidden from a role stays hidden by every road to it: a JSON path in
+// a filter, the audit entry of its change, and the record's saved versions.
+func TestAHiddenCustomFieldHasNoOtherWayOutIntegration(t *testing.T) {
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+	f := newCustomFieldsIT(ctx, t)
+	f.systemRole(ctx, t, "sales_rep", `{"type":"company"}`, `{"customer":{"custom_fields.risk":false}}`)
+	f.add(t, "Customer", "Risk", customfields.Text, nil)
+	f.add(t, "Customer", "Area", customfields.Text, nil)
+	id := fmt.Sprint(dataOf[map[string]any](t, f.create(t, customFieldManager, "Amal", map[string]any{"risk": "late payer", "area": "North"}))["id"])
+	if resp := f.patch(t, customFieldManager, id, map[string]any{"risk": "blacklisted", "area": "South"}); resp.Code != http.StatusOK {
+		t.Fatalf("patch: %d %s", resp.Code, resp.Body.String())
+	}
+
+	for _, filter := range []string{"custom_fields->>'risk'", "raw_payload->>'custom_fields'"} {
+		resp := f.post(t, customFieldSales, "/Customer/list", f.list(map[string]any{filter: "blacklisted"}, ""))
+		if resp.Code == http.StatusOK && strings.Contains(resp.Body.String(), "Amal") {
+			t.Errorf("a sales rep finds a customer by %s: %s", filter, resp.Body.String())
+		}
+	}
+
+	sales := tenant.WithScope(ctx, tenant.Scope{TenantID: f.tenantID, CompanyID: f.companyID, UserID: "it-sales", Role: "sales_rep"})
+	entry := platformauth.StripReadRestrictedFields(sales, "AuditLog", map[string]any{
+		"entity_type": "Customer", "entity_id": id,
+		"changes": []any{map[string]any{"field": "custom_fields",
+			"old_value": map[string]any{"risk": "late payer", "area": "North"}, "new_value": map[string]any{"risk": "blacklisted", "area": "South"}}},
+		"metadata": map[string]any{"custom_fields": map[string]any{"risk": "blacklisted", "area": "South"}},
+	})
+	if raw := fmt.Sprint(entry); strings.Contains(raw, "blacklisted") || strings.Contains(raw, "late payer") || !strings.Contains(raw, "South") {
+		t.Errorf("a sales rep reads in the audit log: %s", raw)
+	}
+	revision := entityaccess.New(nil, nil, authztest.RealAuthorizationPort(), nil).Readable(sales, "EntityRevision", map[string]any{
+		"entity_name": "Customer", "changed_fields": []any{"custom_fields"},
+		"previous_data": map[string]any{"id": id, "custom_fields": map[string]any{"risk": "late payer", "area": "North"}},
+		"new_data":      map[string]any{"id": id, "custom_fields": map[string]any{"risk": "blacklisted", "area": "South"}},
+	})
+	if raw := fmt.Sprint(revision); strings.Contains(raw, "blacklisted") || !strings.Contains(raw, "South") {
+		t.Errorf("a sales rep reads in the saved versions: %s", raw)
 	}
 }

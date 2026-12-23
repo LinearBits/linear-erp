@@ -238,6 +238,9 @@ func clientFilterFields(ctx context.Context, filters map[string]any) []string {
 		// that may not read salary may not filter on its JSON copy either.
 		if jsonKey = strings.Trim(strings.TrimSpace(jsonKey), "'"); isPath && jsonKey != "" {
 			fields = append(fields, jsonKey)
+			if field == customfields.Column {
+				fields = append(fields, customfields.Prefix+jsonKey)
+			}
 		}
 	}
 	return fields
