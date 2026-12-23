@@ -209,18 +209,13 @@ func (s *Service) ResendTicketReply(ctx context.Context, commentID string) (map[
 		if !target.Emails {
 			return apperr.Validation(target.Reason)
 		}
-		again, err := s.deps.Mail.Retry(ctx, replyMailKey(commentID), target.To)
+		// Written afresh: the reply may have been corrected since it failed.
+		mail, err := s.replyMail(ctx, ticket, commentID, body, target.To)
 		if err != nil {
 			return err
 		}
-		if !again {
-			mail, err := s.replyMail(ctx, ticket, commentID, body, target.To)
-			if err != nil {
-				return err
-			}
-			if _, err := s.deps.Mail.Schedule(ctx, mail); err != nil {
-				return err
-			}
+		if _, err := s.deps.Mail.Schedule(ctx, mail); err != nil {
+			return err
 		}
 		if err := s.setDelivery(ctx, commentID, emailQueued, "", target.To); err != nil {
 			return err

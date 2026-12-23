@@ -259,31 +259,6 @@ func (q *Queue) Cancel(ctx context.Context, dedupeKeys ...string) error {
 	return nil
 }
 
-// Retry queues a failed mail of the company again and reports whether there
-// was one. A mail that is queued, on its way or sent is left alone, so pressing
-// the button twice sends one mail. to replaces the address when it is not
-// empty: the first one may have been wrong.
-func (q *Queue) Retry(ctx context.Context, dedupeKey, to string) (bool, error) {
-	if q == nil || q.pool == nil {
-		return false, errors.New("mailqueue: the mail queue is not configured")
-	}
-	scope := tenant.FromContext(ctx)
-	now := q.now()
-	tag, err := db.Querier(ctx, q.pool).Exec(ctx, `UPDATE `+Table+`
-		SET status = 'queued', attempts = 0, round = round + 1, error = '', claimed_at = NULL,
-			recipient = COALESCE(NULLIF($4, ''), recipient), send_at = $5, expires_at = $6, updated_at = now()
-		WHERE tenant_id = $1 AND company_id = $2 AND dedupe_key = $3 AND status = 'failed'`,
-		scope.TenantID, scope.CompanyID, dedupeKey, ValidAddress(to), now, now.Add(DefaultLifetime))
-	if err != nil {
-		return false, fmt.Errorf("mailqueue: retry mail: %w", err)
-	}
-	if tag.RowsAffected() == 0 {
-		return false, nil
-	}
-	q.wakeAfterCommit(ctx)
-	return true, nil
-}
-
 // StatusOf returns the state of one of the company's mails, "" when it was
 // never queued.
 func (q *Queue) StatusOf(ctx context.Context, dedupeKey string) (string, error) {

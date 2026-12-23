@@ -222,18 +222,17 @@ func TestPassingFailureIsRetriedAndAFinalOneIsNot(t *testing.T) {
 
 	// Sent again on request, to a corrected address, under a new key.
 	f.box.Fail(nil)
-	again, err := f.queue.Retry(f.ctx, "refused", "right@example.com")
+	corrected := hello("refused")
+	corrected.To = "right@example.com"
+	again, err := f.queue.Schedule(f.ctx, corrected)
 	if err != nil || !again {
-		t.Fatalf("retry = %v, %v", again, err)
-	}
-	if again, _ = f.queue.Retry(f.ctx, "refused", ""); again {
-		t.Fatal("a queued mail was queued again")
+		t.Fatalf("sent again = %v, %v", again, err)
 	}
 	f.deliver(t)
 	if got := f.box.To("right@example.com"); len(got) != 1 {
 		t.Fatalf("the corrected address got %d mails", len(got))
 	}
-	if again, _ = f.queue.Retry(f.ctx, "refused", ""); again {
+	if again, _ = f.queue.Schedule(f.ctx, corrected); again {
 		t.Fatal("a sent mail was queued again")
 	}
 }
