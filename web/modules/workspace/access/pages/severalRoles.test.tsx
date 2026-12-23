@@ -162,9 +162,7 @@ describe('inviting somebody with several jobs', () => {
   it('starts with no role ticked and asks for one before sending anything', async () => {
     show();
     fireEvent.change(screen.getByLabelText(/Email/), { target: { value: 'grace@shop.example' } });
-    const ticked = screen
-      .getAllByRole<HTMLInputElement>('checkbox')
-      .filter((box) => box.checked);
+    const ticked = screen.getAllByRole<HTMLInputElement>('checkbox').filter((box) => box.checked);
     expect(ticked).toEqual([]);
     await press('Invite');
     expect(screen.getByRole('alert').textContent).toBe('Tick at least one role.');

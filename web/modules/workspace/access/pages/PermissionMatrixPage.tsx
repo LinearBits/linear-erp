@@ -49,33 +49,35 @@ async function loadRoles(signal: AbortSignal): Promise<LoadedRole[]> {
     listEntities('Role', { page: 1, size: 100, sort: 'name', fields: ROLE_FIELDS, signal }),
   ]);
   const custom = await Promise.all(
-    page.items.filter((role) => !isSystemRole(role)).map(async (role: ErpRecord): Promise<LoadedRole> => {
-      const id = text(role.id);
-      let lines = summarizePermissions(role['permissions']);
-      let unreadable = false;
-      // Custom roles keep their grants as RolePermission rows, not on the role.
-      if (lines.length === 0 && id) {
-        try {
-          const stored = await callErpFunction<{ readonly permissions?: unknown } | null>(
-            'getCustomRolePermissions',
-            { role_id: id },
-            signal,
-          );
-          lines = summarizePermissions(stored?.permissions);
-        } catch {
-          unreadable = true;
+    page.items
+      .filter((role) => !isSystemRole(role))
+      .map(async (role: ErpRecord): Promise<LoadedRole> => {
+        const id = text(role.id);
+        let lines = summarizePermissions(role['permissions']);
+        let unreadable = false;
+        // Custom roles keep their grants as RolePermission rows, not on the role.
+        if (lines.length === 0 && id) {
+          try {
+            const stored = await callErpFunction<{ readonly permissions?: unknown } | null>(
+              'getCustomRolePermissions',
+              { role_id: id },
+              signal,
+            );
+            lines = summarizePermissions(stored?.permissions);
+          } catch {
+            unreadable = true;
+          }
         }
-      }
-      return {
-        id,
-        name: roleName(role),
-        code: '',
-        system: false,
-        active: role['is_active'] !== false,
-        unreadable,
-        index: indexGrants(lines),
-      };
-    }),
+        return {
+          id,
+          name: roleName(role),
+          code: '',
+          system: false,
+          active: role['is_active'] !== false,
+          unreadable,
+          index: indexGrants(lines),
+        };
+      }),
   );
   return [
     ...builtIn.map(({ code, lines }): LoadedRole => ({
