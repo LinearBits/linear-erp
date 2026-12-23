@@ -208,7 +208,7 @@ func (r *Runtime) resolveRequestSessionClaims(req *http.Request) (*claims.Claims
 	}
 	signedIn := withHostSignIn(identity)
 	if tenantID != "" {
-		return signedIn(r.resolveTenantSessionClaims(req.Context(), identity.ProfileID, email, tenantID, companyID))
+		return signedIn(r.resolveTenantSessionClaims(req.Context(), identity.ProfileID, email, tenantID, companyID, identity.SignedInAt))
 	}
 	return signedIn(r.resolveUnscopedSessionClaims(req.Context(), identity.ProfileID, email))
 }
@@ -372,7 +372,7 @@ func (r *Runtime) resolvePlatformAdminClaims(ctx context.Context, profileID, ema
 	})
 }
 
-func (r *Runtime) resolveTenantSessionClaims(ctx context.Context, profileID, email, tenantID, companyID string) (*claims.Claims, error) {
+func (r *Runtime) resolveTenantSessionClaims(ctx context.Context, profileID, email, tenantID, companyID string, signedInAt time.Time) (*claims.Claims, error) {
 	key := sessionKey{kind: sessionWorkspace, email: email, profileID: profileID, tenantID: tenantID, companyID: companyID}
 	return r.cachedClaims(key, func(now time.Time) (*claims.Claims, error) {
 		accounts, err := r.workspaceAccounts(ctx, email, tenantID, &profileID)
@@ -416,6 +416,7 @@ func (r *Runtime) resolveTenantSessionClaims(ctx context.Context, profileID, ema
 		if !acct.ProfileLinked {
 			r.linkProfile(ctx, acct.ERPUserID, profileID, email)
 		}
+		r.keepSignInTime(ctx, acct.TenantID, acct.ERPUserID, signedInAt)
 		companyClaims := make([]claims.CompanyClaim, 0, len(companies))
 		for _, c := range companies {
 			companyClaims = append(companyClaims, claims.CompanyClaim{ID: c.ID, Name: c.Name, TenantID: acct.TenantID, Role: c.Role})

@@ -260,7 +260,7 @@ func (r *Runtime) searchSingleWorkspace(ctx context.Context, ws WorkspaceSummary
 		if ctx.Err() != nil || len(hits) >= limit {
 			break
 		}
-		cl, err := r.resolveTenantSessionClaims(ctx, profileID, email, ws.TenantID, companyID)
+		cl, err := r.resolveTenantSessionClaims(ctx, profileID, email, ws.TenantID, companyID, erpcontract.SignInFrom(ctx).At)
 		if err != nil {
 			if apperr.IsForbidden(err) || apperr.IsNotFound(err) {
 				continue

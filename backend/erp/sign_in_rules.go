@@ -4,8 +4,11 @@ import (
 	"context"
 	"time"
 
+	"github.com/jackc/pgx/v5"
+
 	"github.com/LinearBits/linear-bits/shared/erpcontract"
 	"github.com/LinearBits/linear-erp/internal/platform/authcore/claims"
+	"github.com/LinearBits/linear-erp/internal/platform/logging"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant/erpsecurity"
 )
 
@@ -33,5 +36,24 @@ func withHostSignIn(identity *PadIdentity) func(*claims.Claims, error) (*claims.
 		}
 		cl.SignInMethod, cl.SignedInAt = identity.SignInMethod, identity.SignedInAt
 		return cl, nil
+	}
+}
+
+// keepSignInTime records when the member last signed in to LinearBits, which is
+// how they sign in to the ERP. Nothing is known of an impersonated session or
+// one from before sign-ins were dated. A failure is logged only: it must not
+// keep a member out.
+func (r *Runtime) keepSignInTime(ctx context.Context, tenantID, userID string, at time.Time) {
+	if at.IsZero() {
+		return
+	}
+	err := r.inBypassTx(ctx, func(txCtx context.Context, tx pgx.Tx) error {
+		_, err := tx.Exec(txCtx, `
+			UPDATE users SET last_login_at = $3
+			 WHERE tenant_id = $1::uuid AND id = $2 AND (last_login_at IS NULL OR last_login_at < $3)`, tenantID, userID, at)
+		return err
+	})
+	if err != nil {
+		logging.LogInfraWarning(ctx, "erp.keep_sign_in_time_failed", "erp.Runtime.keepSignInTime", "update_users", err)
 	}
 }

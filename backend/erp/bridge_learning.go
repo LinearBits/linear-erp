@@ -293,7 +293,7 @@ func (r *Runtime) ImportLearnCourses(ctx context.Context, req ImportLearnCourses
 	if len(req.Courses) == 0 {
 		return &ImportLearnCoursesResult{Courses: []ImportedLearnCourse{}}, nil
 	}
-	cl, err := r.resolveTenantSessionClaims(ctx, req.ProfileID, email, tenantID, companyID)
+	cl, err := r.resolveTenantSessionClaims(ctx, req.ProfileID, email, tenantID, companyID, erpcontract.SignInFrom(ctx).At)
 	if err != nil {
 		return nil, bridgeClientError(err)
 	}
