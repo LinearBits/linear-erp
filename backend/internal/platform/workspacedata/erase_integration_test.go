@@ -373,7 +373,10 @@ func TestDeletedWithoutARecord_CanBeRestoredAndIsErasedInTime(t *testing.T) {
 	}
 	listed, restored, personal := deleted("organization"), deleted("organization"), deleted("personal")
 
+	// Nobody knows whether its owner or an operator deleted it, so an operator decides.
 	_, err := service.Restore(ctx, restored, "", true)
+	require.ErrorContains(t, err, "not found")
+	_, err = service.Restore(ctx, restored, "", false)
 	require.NoError(t, err)
 	for range 2 {
 		list, err := service.Deletions(ctx)
