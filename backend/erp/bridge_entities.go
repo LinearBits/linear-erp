@@ -40,6 +40,7 @@ var mcpBlockedEntities = map[string]bool{
 	"apitoken":          true,
 	"oauthclient":       true,
 	"oauthcode":         true,
+	"oauthstate":        true,
 	"oauthtoken":        true,
 	"refreshtoken":      true,
 	"oidcprovider":      true,
@@ -51,8 +52,18 @@ var mcpBlockedEntities = map[string]bool{
 	"loginattempt":      true,
 	"securityevent":     true,
 	"webhooksecret":     true,
+	"workflowsecret":    true,
+	"integration":       true,
 	"integrationsecret": true,
 	"secret":            true,
+	"systemsetting":     true,
+	"tenantsetting":     true,
+	"companysettings":   true,
+	"webhookdelivery":   true,
+	"webhooklog":        true,
+	"emailaccount":      true,
+	"posdevice":         true,
+	"posterminal":       true,
 	"tenant":            true,
 	"importhistory":     true,
 	"entityrevision":    true,
@@ -64,13 +75,29 @@ var mcpBlockedEntities = map[string]bool{
 }
 
 var mcpReadOnlyEntities = map[string]bool{
-	"auditlog": true,
+	"auditlog":   true,
+	"auditentry": true,
+}
+
+var mcpBlockedEntitySubstrings = []string{
+	"secret",
+	"apikey",
+	"credential",
+	"password",
+	"oauth",
+	"session",
+	"token",
 }
 
 func isMCPEntityBlocked(name string) bool {
 	norm := entitypolicy.NormalizeEntity(name)
 	if norm == "" || mcpBlockedEntities[norm] {
 		return true
+	}
+	for _, sub := range mcpBlockedEntitySubstrings {
+		if strings.Contains(norm, sub) {
+			return true
+		}
 	}
 	return entitypolicy.IsPlatformOnly(name)
 }
@@ -79,21 +106,62 @@ func isMCPEntityReadOnly(def entityregistry.EntityDefinition) bool {
 	return def.ReadOnly || mcpReadOnlyEntities[entitypolicy.NormalizeEntity(def.CanonicalName)]
 }
 
+var mcpSecretTokenCounters = map[string]bool{
+	"tokens": true, "tokencount": true, "tokensused": true, "maxtokens": true,
+	"inputtokens": true, "outputtokens": true, "totaltokens": true,
+}
+
+func isMCPSecretKey(key string) bool {
+	raw := strings.ToLower(strings.TrimSpace(key))
+	if raw == "" {
+		return false
+	}
+	norm := strings.ReplaceAll(strings.ReplaceAll(raw, "_", ""), "-", "")
+	if mcpSecretTokenCounters[norm] {
+		return false
+	}
+	if entitypolicy.IsSecretField(raw) {
+		return true
+	}
+	for _, suffix := range []string{
+		"secret", "password", "passwordhash", "hash", "pin", "pinhash", "pinfingerprint",
+		"apikey", "accesstoken", "refreshtoken", "sessiontoken", "bottoken", "authtoken",
+		"idtoken", "managetoken", "invitationtoken", "resettoken", "privatekey", "clientsecret",
+		"webhooksecret", "signingsecret", "totp", "otp", "cvc", "cvv", "ssn",
+	} {
+		if norm == suffix || strings.HasSuffix(norm, suffix) {
+			return true
+		}
+	}
+	return strings.Contains(norm, "secret") || strings.Contains(norm, "password") || strings.Contains(norm, "privatekey")
+}
+
+func sanitizeMCPValue(v any) any {
+	switch val := v.(type) {
+	case map[string]any:
+		return stripMCPSecrets(val)
+	case []any:
+		out := make([]any, len(val))
+		for i, item := range val {
+			out[i] = sanitizeMCPValue(item)
+		}
+		return out
+	default:
+		return v
+	}
+}
+
 func stripMCPSecrets(row map[string]any) map[string]any {
 	if row == nil {
 		return nil
 	}
 	clean := entitypolicy.WithoutSecretFields(row)
-	for k := range clean {
-		lower := strings.ToLower(strings.TrimSpace(k))
-		if entitypolicy.IsSecretField(lower) ||
-			strings.HasSuffix(lower, "_secret") ||
-			strings.HasSuffix(lower, "_hash") ||
-			strings.HasSuffix(lower, "_token") ||
-			strings.HasSuffix(lower, "_pin") ||
-			strings.HasSuffix(lower, "pin_fingerprint") {
+	for k, v := range clean {
+		if isMCPSecretKey(k) {
 			delete(clean, k)
+			continue
 		}
+		clean[k] = sanitizeMCPValue(v)
 	}
 	return clean
 }
@@ -319,13 +387,7 @@ var mcpGlobalRestrictedColumns = map[string]bool{
 }
 
 func isMCPColumnSecret(name string) bool {
-	lower := strings.ToLower(strings.TrimSpace(name))
-	return entitypolicy.IsSecretField(lower) ||
-		strings.HasSuffix(lower, "_secret") ||
-		strings.HasSuffix(lower, "_hash") ||
-		strings.HasSuffix(lower, "_token") ||
-		strings.HasSuffix(lower, "_pin") ||
-		strings.HasSuffix(lower, "pin_fingerprint")
+	return isMCPSecretKey(name)
 }
 
 // DescribeWorkspaceEntity inspects an entity's table schema, allowed filters,
@@ -451,6 +513,11 @@ func (r *Runtime) ListWorkspaceRecords(ctx context.Context, profileID, verifiedE
 		filters["company_id"] = s.companyID
 	} else {
 		delete(filters, "company_id")
+	}
+	if entitypolicy.IsSoftDeletable(def.CanonicalName) {
+		if _, set := filters["deleted_at"]; !set {
+			filters["deleted_at"] = nil
+		}
 	}
 
 	query := strings.TrimSpace(params.Query)
