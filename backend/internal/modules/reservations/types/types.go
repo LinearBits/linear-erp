@@ -41,7 +41,8 @@ func PluginSpec() entityplugin.Spec {
 				AllowedFilterFields: []string{
 					"table_layout_id", "reservation_time", "customer_id", "deposit_status",
 				},
-				RestrictedFields: ServerFields,
+				AllowedSortFields: []string{"reservation_time"},
+				RestrictedFields:  ServerFields,
 				Transitions: []pluginkit.StatusTransition{
 					{From: "pending", To: "confirmed"},
 					{From: "draft", To: "confirmed"},
