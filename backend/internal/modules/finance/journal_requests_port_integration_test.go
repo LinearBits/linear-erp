@@ -74,6 +74,7 @@ type ledgerFixture struct {
 	crud    ledgerCRUD
 	ctx     context.Context
 	enabled bool
+	off     map[string]bool // companies that switched finance off
 	// reports collects the EventJournalRequestPosted the ledger enqueues.
 	reports *collectingOutbox
 }
@@ -92,7 +93,7 @@ func newLedgerFixture(t *testing.T) *ledgerFixture {
 		reports: &collectingOutbox{},
 	}
 	f.port = NewJournalRequestsPort(f.post, f.crud, pool, postgres.NewTxManager(pool),
-		func(context.Context, string) bool { return f.enabled }).(*journalRequests)
+		func(_ context.Context, _, companyID string) bool { return f.enabled && !f.off[companyID] }).(*journalRequests)
 	f.port.outbox = f.reports
 	return f
 }
@@ -465,5 +466,60 @@ func TestJournalRequests_LateRequestsCountsTenantsWithFinanceOn(t *testing.T) {
 	f.enabled = false
 	if n, total := mine(); n != 0 || total != 0 {
 		t.Fatalf("finance off: %d late, %d in all; want none", n, total)
+	}
+}
+
+// Two companies of one workspace, one with finance off: its journals wait, the
+// operator is not told they are late, and they are posted once it is on again.
+func TestJournalRequests_ACompanyWithFinanceOffWaits(t *testing.T) {
+	ctx := context.Background()
+	f := newLedgerFixture(t)
+	tenantID, companyID := tenant.FromContext(f.ctx).TenantID, tenant.FromContext(f.ctx).CompanyID
+	pool := testutil.OpenIntegrationPool(t, ctx)
+	other := uuid.NewString()
+	testutil.SeedIntegrationTenantAndCompany(ctx, t, pool, tenantID, other, "Ledger tenant", "Without finance")
+	f.post.refuse = "period closed"
+	if _, err := f.port.PostOrQueue(f.ctx, saleRequest("on")); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.port.PostOrQueue(tenant.WithScope(ctx, tenant.Scope{TenantID: tenantID, CompanyID: other}), saleRequest("off")); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := pool.Exec(ctx, `UPDATE journal_post_requests SET created_at = now() - interval '2 hours' WHERE tenant_id = $1`, tenantID); err != nil {
+		t.Fatal(err)
+	}
+	f.off = map[string]bool{other: true}
+	late, err := f.port.LateRequests(ctx, time.Hour, 1000)
+	if err != nil {
+		t.Fatal(err)
+	}
+	mine := 0
+	for _, req := range late.Newest {
+		if req.TenantID == tenantID {
+			mine++
+		}
+	}
+	if mine != 1 {
+		t.Fatalf("%d late requests of this workspace, want the one of the company with finance on", mine)
+	}
+
+	f.post.refuse = ""
+	posted := func(company string) bool {
+		t.Helper()
+		if _, err := f.port.retryAllPending(ctx); err != nil {
+			t.Fatal(err)
+		}
+		var status string
+		if err := pool.QueryRow(ctx, `SELECT status FROM journal_post_requests WHERE tenant_id = $1 AND company_id = $2`, tenantID, company).Scan(&status); err != nil {
+			t.Fatal(err)
+		}
+		return status == journalRequestPosted
+	}
+	if !posted(companyID) || posted(other) {
+		t.Fatal("only the company with finance on should have its journal posted")
+	}
+	f.off = nil
+	if !posted(other) {
+		t.Fatal("finance is on again and the journal still waits")
 	}
 }

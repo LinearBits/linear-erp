@@ -13,6 +13,7 @@ import (
 	"github.com/LinearBits/linear-erp/internal/platform/logging"
 	"github.com/LinearBits/linear-erp/internal/platform/observability"
 	"github.com/LinearBits/linear-erp/internal/platform/pluginkit"
+	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 	"github.com/LinearBits/linear-erp/internal/platform/tenantmodules"
 )
 
@@ -34,7 +35,7 @@ func (r *tenantModuleReader) EnabledPlugins(ctx context.Context, tenantID string
 	if r == nil || r.pool == nil {
 		return nil, fmt.Errorf("tenant enablement reader: database pool not configured")
 	}
-	return queryEnabledPlugins(ctx, r.pool, tenantID)
+	return queryEnabledPlugins(asTenant(ctx, tenantID), r.pool, tenantID)
 }
 
 // queryEnabledPlugins reads a tenant's stored enablement map from tenant_modules.
@@ -49,7 +50,14 @@ func (r *tenantModuleReader) CompanyEnabledPlugins(ctx context.Context, tenantID
 	if r == nil || r.pool == nil {
 		return nil, fmt.Errorf("company enablement reader: database pool not configured")
 	}
-	return queryCompanyEnabledPlugins(ctx, r.pool, tenantID, companyID)
+	return queryCompanyEnabledPlugins(asTenant(ctx, tenantID), r.pool, tenantID, companyID)
+}
+
+// asTenant reads as the tenant asked about, whoever asks. Row-level security
+// shows a caller without a tenant (a job) no switch at all, which means every
+// app by its default, and the answer is kept for the tenant's own requests too.
+func asTenant(ctx context.Context, tenantID string) context.Context {
+	return tenant.WithScope(ctx, tenant.Scope{TenantID: tenantID})
 }
 
 func queryCompanyEnabledPlugins(ctx context.Context, q db.DBTX, tenantID, companyID string) (map[string]bool, error) {

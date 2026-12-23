@@ -15,6 +15,7 @@ import (
 	"github.com/LinearBits/linear-erp/internal/platform/jobs"
 	"github.com/LinearBits/linear-erp/internal/platform/logging"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
+	"github.com/LinearBits/linear-erp/internal/platform/pluginkit"
 	"github.com/LinearBits/linear-erp/internal/platform/reportdoc"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 )
@@ -31,7 +32,7 @@ type scheduledReportRunner struct {
 }
 
 func (r *scheduledReportRunner) Run(ctx context.Context, cfg jobs.ScheduledReportsConfig) error {
-	if cfg.TenantID != "" && !r.pluginEnabled(ctx, cfg.TenantID, "reports") {
+	if cfg.TenantID != "" && !pluginkit.CompanyHasApps(ctx, r.pluginEnabled, cfg.TenantID, cfg.CompanyID, "reports") {
 		return nil
 	}
 	scope := tenant.Scope{

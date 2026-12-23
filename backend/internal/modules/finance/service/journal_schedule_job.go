@@ -11,6 +11,7 @@ import (
 	"github.com/LinearBits/linear-erp/internal/modules/finance/types" //nolint:depguard
 	"github.com/LinearBits/linear-erp/internal/platform/db"
 	"github.com/LinearBits/linear-erp/internal/platform/logging"
+	"github.com/LinearBits/linear-erp/internal/platform/pluginkit"
 )
 
 type scheduledJournalPoster interface {
@@ -84,15 +85,9 @@ func (j *JournalScheduleJob) each(ctx context.Context, step string, act func(con
 	if err := list(func(s types.ScheduledJournal) { due = append(due, s) }); err != nil {
 		return 0, fmt.Errorf("list journals to %s: %w", step, err)
 	}
-	enabled := map[string]bool{}
 	done, failed := 0, 0
 	for _, s := range due {
-		on, seen := enabled[s.TenantID]
-		if !seen {
-			on = j.pluginEnabled == nil || j.pluginEnabled(ctx, s.TenantID, "finance")
-			enabled[s.TenantID] = on
-		}
-		if !on {
+		if !pluginkit.CompanyHasApps(ctx, j.pluginEnabled, s.TenantID, s.CompanyID, "finance") {
 			continue
 		}
 		ok, err := act(ctx, s)

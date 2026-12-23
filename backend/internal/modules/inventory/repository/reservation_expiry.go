@@ -11,6 +11,7 @@ import (
 	"github.com/LinearBits/linear-erp/internal/adapters/repository/postgres"
 	"github.com/LinearBits/linear-erp/internal/platform/db"
 	"github.com/LinearBits/linear-erp/internal/platform/logging"
+	"github.com/LinearBits/linear-erp/internal/platform/pluginkit"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 )
 
@@ -111,7 +112,7 @@ func (j *ReservationExpiryJob) RunOnce(ctx context.Context) (int, error) {
 
 	var released, failed int
 	for _, sc := range scopes {
-		if j.pluginEnabled != nil && !j.pluginEnabled(ctx, sc.tenantID, inventoryPluginID) {
+		if !pluginkit.CompanyHasApps(ctx, j.pluginEnabled, sc.tenantID, sc.companyID, inventoryPluginID) {
 			continue
 		}
 		scoped := tenant.WithScope(ctx, tenant.Scope{TenantID: sc.tenantID, CompanyID: sc.companyID})

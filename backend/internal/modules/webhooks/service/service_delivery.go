@@ -27,6 +27,7 @@ import (
 	"github.com/LinearBits/linear-erp/internal/platform/logging"
 	"github.com/LinearBits/linear-erp/internal/platform/observability"
 	"github.com/LinearBits/linear-erp/internal/platform/safehttp"
+	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 )
 
 // DeliverWebhook sends an event payload to all matching webhooks for the given tenant.
@@ -48,10 +49,13 @@ func (s *DefaultWebhookService) DeliverWebhook(
 		)
 		return nil
 	}
+	companyID := conv.AsString(payload["company_id"])
 	enabled := true
 	if s.pluginEnabled != nil {
 		var err error
-		if enabled, err = s.pluginEnabled(ctx, tenantID, "webhooks"); err != nil {
+		// The outbox delivers without a company: the event's own is asked about.
+		company := tenant.WithScope(ctx, tenant.Scope{TenantID: tenantID, CompanyID: companyID})
+		if enabled, err = s.pluginEnabled(company, tenantID, "webhooks"); err != nil {
 			return err
 		}
 	}
@@ -67,7 +71,6 @@ func (s *DefaultWebhookService) DeliverWebhook(
 	}
 	ctx = ensureSystemScope(ctx)
 
-	companyID := conv.AsString(payload["company_id"])
 	hooks, err := s.repo.ListHooksForEvent(ctx, tenantID, companyID, event)
 	if err != nil {
 		return logging.LogInfraErrorAndReturn(

@@ -225,7 +225,7 @@ func (j *CollectionRemindersJob) RunAt(ctx context.Context, now time.Time) error
 	var failures []error
 	for _, c := range companies {
 		hour := now.In(companyday.LocationNamed(c.Timezone)).Hour()
-		if hour < remindersFromHour || hour >= remindersToHour || (j.pluginEnabled != nil && !j.pluginEnabled(ctx, c.TenantID, "finance")) {
+		if hour < remindersFromHour || hour >= remindersToHour || !pluginkit.CompanyHasApps(ctx, j.pluginEnabled, c.TenantID, c.CompanyID, "finance") {
 			continue
 		}
 		n, err := j.svc.SendDueReminders(ctx, c.TenantID, c.CompanyID, now)

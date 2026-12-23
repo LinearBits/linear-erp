@@ -8,6 +8,7 @@ import (
 	"github.com/LinearBits/linear-erp/internal/modules/giftcards/types"
 	"github.com/LinearBits/linear-erp/internal/platform/db"
 	"github.com/LinearBits/linear-erp/internal/platform/logging"
+	"github.com/LinearBits/linear-erp/internal/platform/pluginkit"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 )
 
@@ -31,7 +32,7 @@ WHERE deleted_at IS NULL AND COALESCE(archived, FALSE) = FALSE AND balance > 0
        OR (upper(status) = 'ACTIVE' AND expiry_date IS NOT NULL AND expiry_date < now()))
 ORDER BY 1, 2`
 
-// NewBreakageJob builds the job. pluginEnabled, when set, skips tenants
+// NewBreakageJob builds the job. pluginEnabled, when set, skips companies
 // without the gift cards plugin.
 func NewBreakageJob(pool db.Pool, runner types.BreakageRunner, pluginEnabled func(ctx context.Context, tenantID, pluginID string) bool) *BreakageJob {
 	return &BreakageJob{
@@ -69,18 +70,10 @@ func (j *BreakageJob) RunOnce(ctx context.Context) (int64, error) {
 	if err != nil {
 		return 0, err
 	}
-	enabled := map[string]bool{}
 	var cards int64
 	for _, sc := range scopes {
-		if j.pluginEnabled != nil {
-			on, known := enabled[sc[0]]
-			if !known {
-				on = j.pluginEnabled(ctx, sc[0], "giftcards")
-				enabled[sc[0]] = on
-			}
-			if !on {
-				continue
-			}
+		if !pluginkit.CompanyHasApps(ctx, j.pluginEnabled, sc[0], sc[1], "giftcards") {
+			continue
 		}
 		scoped := tenant.WithScope(ctx, tenant.Scope{TenantID: sc[0], CompanyID: sc[1]})
 		res, ran, err := j.runner.AutoRecognizeBreakage(scoped)

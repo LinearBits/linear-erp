@@ -116,8 +116,8 @@ func (m *FinanceModule) RegisterJobs(jdeps pluginkit.BackgroundJobDeps, register
 // journalRequests is the module's one journal request ledger.
 func (m *FinanceModule) journalRequests() *journalRequests {
 	m.ledgerOnce.Do(func() {
-		enabled := func(ctx context.Context, tenantID string) bool {
-			return m.isPluginEnabled == nil || m.isPluginEnabled(ctx, tenantID, "finance")
+		enabled := func(ctx context.Context, tenantID, companyID string) bool {
+			return pluginkit.CompanyHasApps(ctx, m.isPluginEnabled, tenantID, companyID, "finance")
 		}
 		m.ledger = NewJournalRequestsPort(NewFinancePostPort(m.svc, m.repo), m.repo, m.db, m.txMgr, enabled).(*journalRequests)
 		// Reports a deferred journal posted to the suite that asked for it.

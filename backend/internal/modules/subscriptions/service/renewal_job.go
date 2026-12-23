@@ -17,6 +17,7 @@ import (
 	"github.com/LinearBits/linear-erp/internal/platform/logging"
 	"github.com/LinearBits/linear-erp/internal/platform/logicinvoke"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
+	"github.com/LinearBits/linear-erp/internal/platform/pluginkit"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 )
 
@@ -165,7 +166,6 @@ func (j *RenewalJob) RunDaily(ctx context.Context) error {
 	// subscription's own tenant scope.
 	scanCtx := tenant.BypassContext(ctx)
 	horizon := calendarDay(now.UTC()).AddDate(0, 0, 1)
-	enabled := map[string]bool{}
 	var failed, issued int
 	after := ""
 	dueInvoices, err := j.openInvoiceRefs(scanCtx, horizon)
@@ -178,7 +178,7 @@ func (j *RenewalJob) RunDaily(ctx context.Context) error {
 			return fmt.Errorf("list subscription renewal candidates: %w", err)
 		}
 		for _, ref := range page {
-			if !j.tenantEnabled(ctx, enabled, ref.TenantID) {
+			if !pluginkit.CompanyHasApps(ctx, j.pluginEnabled, ref.TenantID, ref.CompanyID, subscriptionstypes.PluginSpec().ID, "finance") {
 				continue
 			}
 			n, err := j.ProcessSubscription(ctx, ref.ID, ref.TenantID, ref.CompanyID, now)
@@ -206,18 +206,6 @@ func (j *RenewalJob) RunDaily(ctx context.Context) error {
 		return fmt.Errorf("%d subscription renewal(s) failed", failed)
 	}
 	return nil
-}
-
-func (j *RenewalJob) tenantEnabled(ctx context.Context, cache map[string]bool, tenantID string) bool {
-	if j.pluginEnabled == nil {
-		return true
-	}
-	on, seen := cache[tenantID]
-	if !seen {
-		on = j.pluginEnabled(ctx, tenantID, subscriptionstypes.PluginSpec().ID) && j.pluginEnabled(ctx, tenantID, "finance")
-		cache[tenantID] = on
-	}
-	return on
 }
 
 func (j *RenewalJob) listCandidates(ctx context.Context, horizon time.Time, after string, due openInvoiceRefs) ([]subscriptionRef, error) {

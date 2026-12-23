@@ -4,6 +4,8 @@ import (
 	"context"
 	"errors"
 	"testing"
+
+	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 )
 
 func TestWithSubscriberPluginGate_SkipsDisabledTenant(t *testing.T) {
@@ -55,5 +57,24 @@ func TestWithSubscriberPluginGate_LookupErrorFailsDelivery(t *testing.T) {
 	}
 	if calls != 0 {
 		t.Fatalf("handler ran %d times with unknown enablement", calls)
+	}
+}
+
+func TestWithSubscriberPluginGate_AsksForTheCompanyOfTheEvent(t *testing.T) {
+	ran := 0
+	h := WithSubscriberPluginGate("loyalty", func(ctx context.Context, _, _ string) (bool, error) {
+		scope := tenant.FromContext(ctx)
+		return scope.TenantID == "t1" && scope.CompanyID == "on", nil
+	}, func(context.Context, Event) error {
+		ran++
+		return nil
+	})
+	for _, company := range []string{"on", "off"} {
+		if err := h(context.Background(), Event{TenantID: "t1", CompanyID: company}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if ran != 1 {
+		t.Fatalf("handled %d events, want the one of the company with the app on", ran)
 	}
 }

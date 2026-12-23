@@ -15,6 +15,7 @@ import (
 	"github.com/LinearBits/linear-erp/internal/platform/observability"
 	"github.com/LinearBits/linear-erp/internal/platform/pagination"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
+	"github.com/LinearBits/linear-erp/internal/platform/pluginkit"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 )
 
@@ -109,9 +110,6 @@ func (j *ReconciliationJob) RunDaily(ctx context.Context) error {
 			if tid == "" {
 				continue
 			}
-			if !j.pluginEnabled(ctx, tid, "pos") {
-				continue
-			}
 			if err := j.reconcileTenantDay(ctx, tid, now); err != nil {
 				failures = errors.Join(failures, fmt.Errorf("tenant %s: %w", tid, err))
 			}
@@ -140,7 +138,7 @@ func (j *ReconciliationJob) reconcileTenantDay(ctx context.Context, tid string, 
 		}
 		for _, crow := range companies {
 			cid := conv.AsString(crow["id"])
-			if cid == "" {
+			if cid == "" || !pluginkit.CompanyHasApps(ctx, j.pluginEnabled, tid, cid, "pos") {
 				continue
 			}
 			scoped := tenant.WithScope(ctx, tenant.Scope{TenantID: tid, CompanyID: cid})

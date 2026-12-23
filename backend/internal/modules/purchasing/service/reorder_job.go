@@ -10,6 +10,7 @@ import (
 	"github.com/LinearBits/linear-erp/internal/pkg/inventorysettings"
 	"github.com/LinearBits/linear-erp/internal/platform/logging"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
+	"github.com/LinearBits/linear-erp/internal/platform/pluginkit"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 )
 
@@ -22,7 +23,7 @@ type ReorderJob struct {
 	now           func() time.Time
 }
 
-// NewReorderJob builds the job. pluginEnabled skips tenants without the
+// NewReorderJob builds the job. pluginEnabled skips companies without the
 // purchasing plugin.
 func NewReorderJob(svc *DomainService, pluginEnabled func(ctx context.Context, tenantID, pluginID string) bool) *ReorderJob {
 	return &ReorderJob{svc: svc, pluginEnabled: pluginEnabled, now: time.Now}
@@ -38,7 +39,7 @@ func (j *ReorderJob) RunDaily(ctx context.Context) error {
 	runID := "daily:" + j.now().UTC().Format(time.DateOnly)
 	drafted, failed := 0, 0
 	for _, company := range companies {
-		if j.pluginEnabled != nil && !j.pluginEnabled(ctx, company.TenantID, "purchasing") {
+		if !pluginkit.CompanyHasApps(ctx, j.pluginEnabled, company.TenantID, company.CompanyID, "purchasing") {
 			continue
 		}
 		out, err := j.draft(tenant.WithScope(ctx, tenant.Scope{TenantID: company.TenantID, CompanyID: company.CompanyID}), company, runID)

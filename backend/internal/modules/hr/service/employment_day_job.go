@@ -14,6 +14,7 @@ import (
 	"github.com/LinearBits/linear-erp/internal/platform/db"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/logging"
+	"github.com/LinearBits/linear-erp/internal/platform/pluginkit"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 )
 
@@ -86,18 +87,12 @@ func (j *EmploymentDayJob) each(ctx context.Context, now time.Time, step, query 
 	if err != nil {
 		return 0, fmt.Errorf("%s: list: %w", step, err)
 	}
-	enabled := map[string]bool{}
 	done, failed := 0, 0
 	for _, d := range due {
 		if d.day.After(companyday.Date(now, companyday.LocationNamed(d.timezone))) {
 			continue
 		}
-		on, seen := enabled[d.tenantID]
-		if !seen {
-			on = j.pluginEnabled == nil || j.pluginEnabled(ctx, d.tenantID, "hr")
-			enabled[d.tenantID] = on
-		}
-		if !on {
+		if !pluginkit.CompanyHasApps(ctx, j.pluginEnabled, d.tenantID, d.companyID, "hr") {
 			continue
 		}
 		// The change was allowed when somebody planned it; the job carries it

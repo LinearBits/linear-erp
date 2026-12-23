@@ -114,7 +114,7 @@ func (j *journalRequests) retryAllPending(ctx context.Context) (int, error) {
 		if tried >= journalRequestRetryScopes {
 			break
 		}
-		if j.enabled != nil && !j.enabled(ctx, sc[0]) {
+		if j.enabled != nil && !j.enabled(ctx, sc[0], sc[1]) {
 			continue
 		}
 		tried++
@@ -130,47 +130,53 @@ func (j *journalRequests) retryAllPending(ctx context.Context) (int, error) {
 	return posted, nil
 }
 
-// LateRequests counts the requests waiting longer than age in tenants with
-// finance on, for the operator. A tenant with finance off waits on purpose.
+// LateRequests counts the requests waiting longer than age in companies with
+// finance on, for the operator. A company with finance off waits on purpose.
 func (j *journalRequests) LateRequests(ctx context.Context, age time.Duration, limit int) (plugincaps.LateJournalRequests, error) {
 	var late plugincaps.LateJournalRequests
 	rows, err := j.pool.Query(tenant.BypassContext(ctx), `
-		SELECT id::text, tenant_id::text, source_type, created_at, total FROM (
-			SELECT id, tenant_id, source_type, created_at,
-			       count(*) OVER (PARTITION BY tenant_id) AS total,
-			       row_number() OVER (PARTITION BY tenant_id ORDER BY created_at DESC, id) AS newest
+		SELECT id::text, tenant_id::text, company_id, source_type, created_at, total FROM (
+			SELECT id, tenant_id, company_id::text AS company_id, source_type, created_at,
+			       count(*) OVER (PARTITION BY tenant_id, company_id) AS total,
+			       row_number() OVER (PARTITION BY tenant_id, company_id ORDER BY created_at DESC, id) AS newest
 			FROM journal_post_requests
 			WHERE status = 'pending' AND created_at < now() - $1 * interval '1 second'
 		) pending WHERE newest <= $2 ORDER BY created_at DESC, id`, age.Seconds(), limit)
 	if err != nil {
 		return late, fmt.Errorf("list late journal requests: %w", err)
 	}
-	byTenant := map[string]int64{}
-	var all []plugincaps.LateJournalRequest
+	type company struct{ tenantID, id string }
+	type lateRequest struct {
+		plugincaps.LateJournalRequest
+		of company
+	}
+	byCompany := map[company]int64{}
+	var all []lateRequest
 	for rows.Next() {
-		var req plugincaps.LateJournalRequest
+		var req lateRequest
 		var total int64
-		if err := rows.Scan(&req.ID, &req.TenantID, &req.SourceType, &req.CreatedAt, &total); err != nil {
+		if err := rows.Scan(&req.ID, &req.TenantID, &req.of.id, &req.SourceType, &req.CreatedAt, &total); err != nil {
 			rows.Close()
 			return late, err
 		}
-		byTenant[req.TenantID] = total
+		req.of.tenantID = req.TenantID
+		byCompany[req.of] = total
 		all = append(all, req)
 	}
 	rows.Close()
 	if err := rows.Err(); err != nil {
 		return late, err
 	}
-	for tenantID, total := range byTenant {
-		if j.enabled != nil && !j.enabled(ctx, tenantID) {
-			delete(byTenant, tenantID)
+	for of, total := range byCompany {
+		if j.enabled != nil && !j.enabled(ctx, of.tenantID, of.id) {
+			delete(byCompany, of)
 			continue
 		}
 		late.Count += total
 	}
 	for _, req := range all {
-		if _, on := byTenant[req.TenantID]; on && len(late.Newest) < limit {
-			late.Newest = append(late.Newest, req)
+		if _, on := byCompany[req.of]; on && len(late.Newest) < limit {
+			late.Newest = append(late.Newest, req.LateJournalRequest)
 		}
 	}
 	return late, nil

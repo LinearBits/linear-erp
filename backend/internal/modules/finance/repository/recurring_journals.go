@@ -16,6 +16,7 @@ import (
 	"github.com/LinearBits/linear-erp/internal/pkg/conv"
 	"github.com/LinearBits/linear-erp/internal/platform/db"
 	"github.com/LinearBits/linear-erp/internal/platform/logging"
+	"github.com/LinearBits/linear-erp/internal/platform/pluginkit"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 )
 
@@ -283,7 +284,6 @@ func (j *RecurringJournalJob) RunAt(ctx context.Context, now time.Time) error {
 	// The due-template scan spans tenants by design; every write below runs
 	// under the template's own tenant scope.
 	scanCtx := tenant.BypassContext(ctx)
-	enabled := map[string]bool{}
 	var failed, generated int
 	after := ""
 	for {
@@ -292,15 +292,8 @@ func (j *RecurringJournalJob) RunAt(ctx context.Context, now time.Time) error {
 			return fmt.Errorf("list due recurring journals: %w", err)
 		}
 		for _, tpl := range page {
-			if j.pluginEnabled != nil {
-				on, seen := enabled[tpl.TenantID]
-				if !seen {
-					on = j.pluginEnabled(ctx, tpl.TenantID, financePluginID)
-					enabled[tpl.TenantID] = on
-				}
-				if !on {
-					continue
-				}
+			if !pluginkit.CompanyHasApps(ctx, j.pluginEnabled, tpl.TenantID, tpl.CompanyID, financePluginID) {
+				continue
 			}
 			n, err := j.generateTemplate(ctx, tpl, tpl.companyDay(now))
 			generated += n

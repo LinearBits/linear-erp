@@ -9,6 +9,7 @@ import (
 	"github.com/LinearBits/linear-erp/internal/pkg/companyday"
 	"github.com/LinearBits/linear-erp/internal/platform/db"
 	"github.com/LinearBits/linear-erp/internal/platform/logging"
+	"github.com/LinearBits/linear-erp/internal/platform/pluginkit"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 )
 
@@ -70,7 +71,7 @@ func (j *StockValueJob) RunOnce(ctx context.Context) (int, error) {
 	}
 	var recorded, failed int
 	for _, scope := range due {
-		if j.pluginEnabled != nil && !j.pluginEnabled(ctx, scope.TenantID, inventoryPluginID) {
+		if !pluginkit.CompanyHasApps(ctx, j.pluginEnabled, scope.TenantID, scope.CompanyID, inventoryPluginID) {
 			continue
 		}
 		done, err := j.recorder.RecordStockValueDay(tenant.WithScope(ctx, scope), now)

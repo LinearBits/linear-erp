@@ -12,6 +12,7 @@ import (
 	"github.com/LinearBits/linear-erp/internal/platform/db"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/logging"
+	"github.com/LinearBits/linear-erp/internal/platform/pluginkit"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 )
 
@@ -52,7 +53,7 @@ ORDER BY 1, 2, 3
 LIMIT $4`
 
 // NewQuotationExpiryJob builds the job. pluginEnabled, when set, skips
-// tenants without the sales plugin.
+// companies without the sales plugin.
 func NewQuotationExpiryJob(pool db.Pool, expirer QuotationExpirer, pluginEnabled func(ctx context.Context, tenantID, pluginID string) bool) *QuotationExpiryJob {
 	return &QuotationExpiryJob{
 		expirer:       expirer,
@@ -105,7 +106,6 @@ func (j *QuotationExpiryJob) RunOnce(ctx context.Context) (int, error) {
 		return 0, nil
 	}
 	now := j.now()
-	enabled := map[string]bool{}
 	var after quotationExpiryCandidate
 	expired := 0
 	for {
@@ -113,7 +113,7 @@ func (j *QuotationExpiryJob) RunOnce(ctx context.Context) (int, error) {
 		if err != nil {
 			return expired, err
 		}
-		expired += j.expirePage(ctx, candidates, now, enabled)
+		expired += j.expirePage(ctx, candidates, now)
 		if len(candidates) < quotationExpiryPageSize {
 			return expired, nil
 		}
@@ -121,7 +121,7 @@ func (j *QuotationExpiryJob) RunOnce(ctx context.Context) (int, error) {
 	}
 }
 
-func (j *QuotationExpiryJob) expirePage(ctx context.Context, candidates []quotationExpiryCandidate, now time.Time, enabled map[string]bool) int {
+func (j *QuotationExpiryJob) expirePage(ctx context.Context, candidates []quotationExpiryCandidate, now time.Time) int {
 	byScope := map[[2]string][]string{}
 	var order [][2]string
 	for _, c := range candidates {
@@ -136,15 +136,8 @@ func (j *QuotationExpiryJob) expirePage(ctx context.Context, candidates []quotat
 	}
 	expired := 0
 	for _, sc := range order {
-		if j.pluginEnabled != nil {
-			on, known := enabled[sc[0]]
-			if !known {
-				on = j.pluginEnabled(ctx, sc[0], "sales")
-				enabled[sc[0]] = on
-			}
-			if !on {
-				continue
-			}
+		if !pluginkit.CompanyHasApps(ctx, j.pluginEnabled, sc[0], sc[1], "sales") {
+			continue
 		}
 		scoped := tenant.WithScope(ctx, tenant.Scope{TenantID: sc[0], CompanyID: sc[1]})
 		n, err := j.expirer.ExpireQuotations(scoped, byScope[sc])
