@@ -215,7 +215,7 @@ describe('PriceListItemsPage', () => {
     fireEvent.click(save);
     await waitFor(() => expect(save.disabled).toBe(true));
     expect(mocks.updateEntity).toHaveBeenCalledOnce();
-    expect(document.activeElement).toBe(screen.getByLabelText('List price'));
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByLabelText('List price')));
   });
 
   it('keeps focus on the edited product when the prices are saved from the keyboard', async () => {
