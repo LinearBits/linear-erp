@@ -1,6 +1,5 @@
 import type { LinePicks } from '@erp/kit/trackingPicks';
 import { roundMoney, type TaxSettings } from './checkout';
-import { joinPicks, type LineTracks } from './lineTracking';
 
 /**
  * The till's cart and its discounts, priced the way checkout reconciles a
@@ -39,6 +38,9 @@ export interface CartModifier {
   readonly priceDelta: number;
 }
 
+/** How a line's units are told apart (`lineTracking.ts`). */
+export type LineTracks = 'serial' | 'batch';
+
 export interface CartLine {
   readonly key: string;
   readonly productId: string;
@@ -71,7 +73,7 @@ export interface CartLine {
   readonly appointmentId?: string | undefined;
   /** The booking's price, charged instead of the catalog price, as the server does. */
   readonly bookingPrice?: number | undefined;
-  /** Its units are told apart by serial number or batch (`lineTracking.ts`). */
+  /** Set when its units have serial numbers or batches to choose from. */
   readonly tracks?: LineTracks | undefined;
   /** The serial numbers or batches chosen by hand. */
   readonly picks?: LinePicks | undefined;
@@ -348,6 +350,12 @@ export function discountBadge(
 }
 
 const roundQty = (q: number) => Math.round(q * 1000) / 1000;
+
+/** The picks of two lines that become one. Batches chosen by hand no longer add up, so they go. */
+function joinPicks(a: LinePicks | undefined, b: LinePicks | undefined): LinePicks | undefined {
+  const serials = [...new Set([...(a?.serials ?? []), ...(b?.serials ?? [])])];
+  return serials.length > 0 ? { serials, batches: null } : undefined;
+}
 
 /** Adds `quantity` of a product to the cart, or increments a line already there. */
 export function addToCart(

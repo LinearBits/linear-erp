@@ -6,15 +6,13 @@ import {
   type ResolvedPicks,
   type TrackingOptions,
 } from '@erp/kit/trackingPicks';
-import type { CartLine } from './cart';
+import type { CartLine, LineTracks } from './cart';
 
 /**
  * Which units an order's lines take: the serial numbers and batches of goods
  * that track them. The till only proposes; the server checks every one again
  * under a lock when the sale books, so these goods are never sold offline.
  */
-
-export type LineTracks = 'serial' | 'batch';
 
 export const TRACKED_OFFLINE =
   'Goods with serial numbers or batches are sold only with a connection, because the server keeps track of each one. Wait for the connection, or take them off the order.';
@@ -24,15 +22,6 @@ export function tracksOf(product: ErpRecord, variant: ErpRecord | null): LineTra
   const on = (key: string) => product[key] === true || variant?.[key] === true;
   if (on('track_serial_numbers')) return 'serial';
   return on('track_batches') ? 'batch' : undefined;
-}
-
-/** The picks of two lines that become one. Batches chosen by hand no longer add up, so they go. */
-export function joinPicks(
-  a: LinePicks | undefined,
-  b: LinePicks | undefined,
-): LinePicks | undefined {
-  const serials = [...new Set([...(a?.serials ?? []), ...(b?.serials ?? [])])];
-  return serials.length > 0 ? { serials, batches: null } : undefined;
 }
 
 export interface LineUnits {

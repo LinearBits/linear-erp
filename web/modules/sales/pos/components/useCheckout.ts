@@ -11,10 +11,15 @@ import {
   saleBlocked,
   type ApprovalNeed,
 } from '../lib/approval';
-import { itemsInCart, type CartDiscount, type CartLine, type CartTotals } from '../lib/cart';
+import {
+  itemsInCart,
+  type CartDiscount,
+  type CartLine,
+  type CartTotals,
+  type LineTracks,
+} from '../lib/cart';
 import { newIdempotencyKey, roundMoney } from '../lib/checkout';
 import { isGiftCardLine, issuedGiftCards, type IssuedGiftCard } from '../lib/giftCardSale';
-import type { LineTracks } from '../lib/lineTracking';
 import { saleTickets } from '../lib/receiptTypes';
 import { printerManager } from '../lib/hardware/printerManager';
 import {
