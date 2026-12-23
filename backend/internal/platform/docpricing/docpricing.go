@@ -122,6 +122,8 @@ type PricedLine struct {
 	Subtotal float64
 	// Tax is the line's part of the document tax.
 	Tax float64
+	// Rate is the percent it was taxed at, every rule together.
+	Rate float64
 	// Taxes splits Tax over the rules that levied it.
 	Taxes []RuleTax
 }
@@ -199,7 +201,7 @@ func Price(ctx context.Context, lines []Line, discount float64, pricing Pricing,
 		}
 		out.Tax = money.Round(out.Tax, d)
 		for i, lineTax := range DistributeTax(out.Tax, taxes, nets, d) {
-			out.Lines[i].Tax = lineTax
+			out.Lines[i].Tax, out.Lines[i].Rate = lineTax, taxes[i].Rate
 			out.Lines[i].Taxes = RuleTaxes(taxes[i], lineTax, d)
 			if pricing.PricesIncludeTax {
 				out.Lines[i].Subtotal = money.Round(out.Lines[i].Subtotal-lineTax, d)

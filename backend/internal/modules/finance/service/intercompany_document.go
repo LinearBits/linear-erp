@@ -373,9 +373,9 @@ func (s *DefaultService) draftSisterBill(ctx context.Context, seller, buyer comp
 }
 
 func (s *DefaultService) createSisterBill(seller, buyer companyDesk, invoice map[string]any, kind invoicekind.Kind, supplierID string) (string, error) {
-	var lines []invoiceLine
-	if err := conv.ToStruct(conv.ExtractItems(invoice["items"]), &lines); err != nil {
-		return "", fmt.Errorf("read invoice lines: %w", err)
+	lines, discount, err := soldLines(invoice)
+	if err != nil {
+		return "", err
 	}
 	number := crud.Stringify(invoice["invoice_number"])
 	day := s.invoiceDay(seller.ctx, seller.id, invoice)
@@ -383,11 +383,11 @@ func (s *DefaultService) createSisterBill(seller, buyer companyDesk, invoice map
 	if creditedID := strings.TrimSpace(crud.Stringify(invoice["credited_invoice_id"])); kind.IsCredit() && creditedID != "" {
 		return s.creditSisterBill(seller, buyer, invoice, lines, creditedID, number, day, currency)
 	}
-	items, includesTax := sisterBillItems(lines, invoice, money.Decimals(currency))
+	items, includesTax := sisterBillItems(lines, invoice, discount, money.Decimals(currency))
 	bill := map[string]any{
 		"tenant_id": buyer.tenantID, "company_id": buyer.id, "invoice_type": invoicekind.TypePurchase, "status": "draft",
 		"supplier_id": supplierID, "supplier_invoice_ref": number, "currency": currency, "items": items,
-		"discount": conv.ToFloat64(invoice["discount"]), "invoice_date": day,
+		"discount": discount, "invoice_date": day,
 		"raw_payload": map[string]any{"prices_include_tax": includesTax},
 	}
 	if kind.IsCredit() {
@@ -405,18 +405,44 @@ func (s *DefaultService) createSisterBill(seller, buyer companyDesk, invoice map
 	return crud.Stringify(created["id"]), nil
 }
 
+// soldLines are an invoice's lines and the discount still to be taken off them.
+// A till writes its lines its own way, after every discount of the sale.
+func soldLines(invoice map[string]any) ([]invoiceLine, float64, error) {
+	items := conv.ExtractItems(invoice["items"])
+	if strings.TrimSpace(crud.Stringify(invoice["sale_id"])) == "" {
+		var lines []invoiceLine
+		if err := conv.ToStruct(items, &lines); err != nil {
+			return nil, 0, fmt.Errorf("read invoice lines: %w", err)
+		}
+		return lines, conv.ToFloat64(invoice["discount"]), nil
+	}
+	lines := make([]invoiceLine, 0, len(items))
+	for _, raw := range items {
+		item, ok := raw.(map[string]any)
+		if !ok {
+			return nil, 0, apperr.Validation("items must be a list of lines")
+		}
+		lines = append(lines, invoiceLine{
+			ProductName: crud.Stringify(item["product_name"]), Quantity: conv.ToFloat64(item["quantity"]), UnitPrice: conv.ToFloat64(item["unit_price"]),
+			Discount: conv.ToFloat64(item["discount_total"]), DiscountType: "fixed",
+			Subtotal: conv.ToFloat64(item["line_total"]), TaxAmount: conv.ToFloat64(item["tax_total"]), ChargedRate: conv.ToFloat64(item["tax_rate"]),
+		})
+	}
+	return lines, 0, nil
+}
+
 // sisterBillItems are an invoice's lines as text lines of a bill, priced on
 // the basis the invoice was, and whether that includes tax. A line whose
 // quantity and price do not give its amount (one sold in packs) is billed as
 // one of its amount.
-func sisterBillItems(lines []invoiceLine, invoice map[string]any, decimals int) ([]any, bool) {
+func sisterBillItems(lines []invoiceLine, invoice map[string]any, documentDiscount float64, decimals int) ([]any, bool) {
 	minor := func(v float64) int64 { return money.ToMinor(v, decimals) }
 	var net, tax int64
 	for _, l := range lines {
 		net += minor(l.Subtotal)
 		tax += minor(l.TaxAmount)
 	}
-	discount := minor(conv.ToFloat64(invoice["discount"]))
+	discount := minor(documentDiscount)
 	includesTax := tax > 0 && net-discount != minor(conv.ToFloat64(invoice["subtotal"])) && net+tax-discount == minor(conv.ToFloat64(invoice["total"]))
 	items := make([]any, 0, len(lines))
 	for i, l := range lines {
@@ -445,9 +471,11 @@ func sisterBillItems(lines []invoiceLine, invoice map[string]any, decimals int) 
 // sisterTaxRate is the rate the seller charged on a line, all its taxes
 // together.
 func sisterTaxRate(l invoiceLine) float64 {
-	var rate float64
-	for _, t := range l.Taxes {
-		rate += t.Rate
+	rate := l.ChargedRate
+	if rate == 0 {
+		for _, t := range l.Taxes {
+			rate += t.Rate
+		}
 	}
 	if rate == 0 && l.TaxAmount > 0 && l.Subtotal > 0 {
 		rate = math.Round(l.TaxAmount/l.Subtotal*1e4) / 100

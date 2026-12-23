@@ -31,19 +31,22 @@ import (
 // invoiceLine is one line of an invoice. Discount is a fixed amount, or a
 // percentage of the line when DiscountType is "percent".
 type invoiceLine struct {
-	ProductID     string               `json:"product_id"`
-	VariantID     string               `json:"variant_id,omitempty"`
-	ProductName   string               `json:"product_name,omitempty"`
-	SKU           string               `json:"sku,omitempty"`
-	Description   string               `json:"description,omitempty"`
-	Quantity      float64              `json:"quantity"`
-	UnitPrice     float64              `json:"unit_price"`
-	Discount      float64              `json:"discount,omitempty"`
-	DiscountType  string               `json:"discount_type,omitempty"`
-	Subtotal      float64              `json:"subtotal"`
-	TaxAmount     float64              `json:"tax_amount"`
-	Taxes         []docpricing.RuleTax `json:"taxes,omitempty"`
-	UnitOfMeasure string               `json:"unit_of_measure,omitempty"`
+	ProductID    string               `json:"product_id"`
+	VariantID    string               `json:"variant_id,omitempty"`
+	ProductName  string               `json:"product_name,omitempty"`
+	SKU          string               `json:"sku,omitempty"`
+	Description  string               `json:"description,omitempty"`
+	Quantity     float64              `json:"quantity"`
+	UnitPrice    float64              `json:"unit_price"`
+	Discount     float64              `json:"discount,omitempty"`
+	DiscountType string               `json:"discount_type,omitempty"`
+	Subtotal     float64              `json:"subtotal"`
+	TaxAmount    float64              `json:"tax_amount"`
+	Taxes        []docpricing.RuleTax `json:"taxes,omitempty"`
+	// ChargedRate is the percent the line was taxed at, every rule together:
+	// a product's own rate need not be any rule's.
+	ChargedRate   float64 `json:"charged_rate,omitempty"`
+	UnitOfMeasure string  `json:"unit_of_measure,omitempty"`
 	packs.Fields
 	WarehouseID string `json:"warehouse_id,omitempty"`
 	CreditLine  *int   `json:"credited_invoice_line,omitempty"`
@@ -473,7 +476,7 @@ func (s *DefaultService) priceInvoice(ctx context.Context, doc map[string]any) e
 		lines[i].DiscountType = priced.Lines[i].DiscountType
 		lines[i].Subtotal = priced.Lines[i].Subtotal
 		lines[i].TaxAmount = priced.Lines[i].Tax
-		lines[i].Taxes = priced.Lines[i].Taxes
+		lines[i].Taxes, lines[i].ChargedRate = priced.Lines[i].Taxes, priced.Lines[i].Rate
 		if lines[i].FixedAsset && lines[i].Subtotal <= 0 {
 			return billLineError(i, "a fixed asset needs a cost")
 		}

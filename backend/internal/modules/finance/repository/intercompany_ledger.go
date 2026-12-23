@@ -17,7 +17,9 @@ import (
 // company is. sales and purchases are what its invoices and bills put on
 // revenue and on costs, before tax. due_from and due_to are what one paid for
 // the other. A document's amount is counted once per journal and class, on its
-// first line; a line of no document counts in the company's own currency.
+// first line; a line of no document counts in the company's own currency, as do
+// those of a till, whose journals name their customer only by the sale's
+// invoice, the invoice a return was taken off, or the payment.
 func (r *PostgresRepository) IntercompanyLedger(ctx context.Context, tenantID, companyID, dateFrom, dateTo string) ([]types.IntercompanyLedgerRow, error) {
 	ctx = r.ReadCtx(ctx)
 	if err := r.ResolveScope(ctx, &tenantID, &companyID); err != nil {
@@ -41,19 +43,32 @@ func (r *PostgresRepository) IntercompanyLedger(ctx context.Context, tenantID, c
 			SELECT id AS account_id, lower(btrim(account_subtype)) AS symbol FROM chart_of_accounts WHERE tenant_id = $1::uuid AND company_id = $2
 			UNION
 			SELECT account_id, symbol FROM posting_accounts WHERE tenant_id = $1::uuid AND company_id = $2
+		), till AS (
+			SELECT 'sale' AS kind, i.sale_id AS id, i.customer_id FROM invoices i JOIN partner ON partner.customer_id = i.customer_id
+			WHERE i.tenant_id = $1::uuid AND i.company_id = $2 AND i.sale_id IS NOT NULL
+			UNION
+			SELECT 'return', a.source_id, i.customer_id FROM invoices i JOIN partner ON partner.customer_id = i.customer_id
+			JOIN invoice_allocations a ON a.tenant_id = i.tenant_id AND a.company_id = i.company_id AND a.invoice_id = i.id AND a.source_type = 'return'
+			WHERE i.tenant_id = $1::uuid AND i.company_id = $2 AND i.sale_id IS NOT NULL
+			UNION
+			SELECT 'payment', p.id, p.customer_id FROM payments p JOIN partner ON partner.customer_id = p.customer_id
+			WHERE p.tenant_id = $1::uuid AND p.company_id = $2 AND p.payment_type = 'customer_settlement'
 		), control AS (
-			SELECT partner.partner_company_id AS partner, CASE WHEN tl.customer_id = partner.customer_id THEN 'receivable' ELSE 'payable' END AS class,
+			SELECT partner.partner_company_id AS partner, CASE WHEN COALESCE(tl.customer_id, till.customer_id) = partner.customer_id THEN 'receivable' ELSE 'payable' END AS class,
 				tl.id, tl.journal_id, tl.account_id, tl.debit - tl.credit AS amount, j.journal_type,
 				i.currency AS invoice_currency, i.total AS invoice_total,
 				j.dedupe_key IN ('invoice:' || i.id, 'invoice_void:' || i.id) AS is_invoice,
 				p.currency AS payment_currency, p.amount AS payment_amount
 			FROM transaction_ledgers tl`+postedLedgerJoin+`
-			JOIN partner ON (tl.customer_id = partner.customer_id
+			LEFT JOIN till ON tl.customer_id IS NULL AND tl.supplier_id IS NULL AND till.kind = lower(j.reference_type) AND till.id = j.reference_id
+			JOIN partner ON (COALESCE(tl.customer_id, till.customer_id) = partner.customer_id
 					AND EXISTS (SELECT 1 FROM role WHERE role.account_id = tl.account_id AND role.symbol = 'accounts_receivable'))
 				OR (tl.supplier_id = partner.supplier_id
 					AND EXISTS (SELECT 1 FROM role WHERE role.account_id = tl.account_id AND role.symbol = 'accounts_payable'))
 			LEFT JOIN invoices i ON lower(j.reference_type) = 'invoice' AND i.tenant_id = j.tenant_id AND i.company_id = j.company_id AND i.id = j.reference_id
 			LEFT JOIN payments p ON lower(j.reference_type) = 'payment' AND p.tenant_id = j.tenant_id AND p.company_id = j.company_id AND p.id = j.reference_id
+				-- A deposit settles invoices a part at a time: each journal is its own amount.
+				AND COALESCE(j.dedupe_key, '') NOT LIKE 'deposit\_use%'
 			WHERE tl.tenant_id = $1::uuid AND tl.company_id = $2 AND tl.deleted_at IS NULL`+window+`
 		), trade AS (
 			SELECT partner.partner_company_id AS partner, CASE WHEN i.invoice_type IN ('sales', 'credit_note') THEN 'sales' ELSE 'purchases' END AS class,
@@ -71,6 +86,15 @@ func (r *PostgresRepository) IntercompanyLedger(ctx context.Context, tenantID, c
 					THEN lower(ca.account_type) = 'revenue' OR EXISTS (SELECT 1 FROM role WHERE role.account_id = tl.account_id AND role.symbol = 'deferred_revenue')
 					ELSE j.dedupe_key IN ('invoice:' || i.id, 'invoice_void:' || i.id)
 						AND NOT EXISTS (SELECT 1 FROM role WHERE role.account_id = tl.account_id AND role.symbol IN ('accounts_payable', 'input_tax')) END`+window+`
+		), counter AS (
+			SELECT partner.partner_company_id AS partner, tl.account_id, tl.debit - tl.credit AS amount
+			FROM till
+			JOIN partner ON partner.customer_id = till.customer_id
+			JOIN journals j ON j.tenant_id = $1::uuid AND j.company_id = $2 AND j.deleted_at IS NULL AND lower(j.status) IN ('posted', 'reversed')
+				AND lower(j.reference_type) = till.kind AND j.reference_id = till.id
+			JOIN transaction_ledgers tl ON tl.journal_id = j.id AND tl.tenant_id = j.tenant_id AND tl.deleted_at IS NULL
+			JOIN chart_of_accounts ca ON ca.id = tl.account_id AND ca.tenant_id = tl.tenant_id AND lower(ca.account_type) = 'revenue'
+			WHERE till.kind IN ('sale', 'return')`+window+`
 		), due AS (
 			SELECT CASE WHEN x.company_id = $2 THEN x.partner_company_id ELSE x.company_id END AS partner,
 				CASE WHEN (x.company_id = $2) = (x.kind <> 'repayment') THEN 'due_from' ELSE 'due_to' END AS class,
@@ -97,6 +121,8 @@ func (r *PostgresRepository) IntercompanyLedger(ctx context.Context, tenantID, c
 				CASE WHEN is_invoice AND ROW_NUMBER() OVER (PARTITION BY journal_id, class ORDER BY id) = 1
 					THEN SIGN(SUM(amount) OVER (PARTITION BY journal_id, class)) * net ELSE 0 END
 			FROM trade
+			UNION ALL
+			SELECT partner, 'sales', account_id, amount, $3, amount FROM counter
 			UNION ALL
 			SELECT partner, class, account_id, amount, currency, document FROM due
 		)

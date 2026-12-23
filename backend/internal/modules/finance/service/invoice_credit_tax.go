@@ -43,10 +43,11 @@ func (c carriedTax) on(net float64, pricesIncludeTax bool) plugincaps.LineTax {
 	return out
 }
 
-// carriedTaxOf is what an invoice line charged, as a rate: its rules' rates
-// when the rules add up to what it charged, else the rate its amounts show
-// when nothing else (a header discount) moved its tax base. ok is false when
-// the rate cannot be told, and the tax engine prices the credit instead.
+// carriedTaxOf is what an invoice line charged, as a rate: the one it was
+// priced at, or its rules' rates when they add up to what it charged, else the
+// rate its amounts show when nothing else (a header discount) moved its tax
+// base. ok is false when the rate cannot be told, and the tax engine prices the
+// credit instead.
 func carriedTaxOf(line invoiceLine, invoiceDiscount float64) (carriedTax, bool) {
 	if !(line.TaxAmount > 0) {
 		return carriedTax{}, true
@@ -55,9 +56,12 @@ func carriedTaxOf(line invoiceLine, invoiceDiscount float64) (carriedTax, bool) 
 		return carriedTax{}, false
 	}
 	shown := 100 * line.TaxAmount / line.Subtotal
-	var nominal float64
-	for _, r := range line.Taxes {
-		nominal += r.Rate
+	// A tax levied on another comes to more than the rates added up.
+	nominal := line.ChargedRate
+	if nominal == 0 {
+		for _, r := range line.Taxes {
+			nominal += r.Rate
+		}
 	}
 	switch {
 	case nominal > 0 && (invoiceDiscount > 0 || math.Abs(nominal-shown) <= 0.05):
