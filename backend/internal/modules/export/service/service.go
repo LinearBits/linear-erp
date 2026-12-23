@@ -9,12 +9,12 @@ import (
 	"log/slog"
 	"math"
 	"sort"
-	"strconv"
 	"strings"
 	"time"
 
 	"github.com/LinearBits/linear-erp/internal/adapters/repository/postgres"
 	"github.com/LinearBits/linear-erp/internal/modules/export/types"
+	"github.com/LinearBits/linear-erp/internal/pkg/csvcell"
 	"github.com/LinearBits/linear-erp/internal/platform/customfields"
 	"github.com/LinearBits/linear-erp/internal/platform/db"
 	"github.com/LinearBits/linear-erp/internal/platform/entitypolicy"
@@ -250,11 +250,11 @@ func (s *Service) ExportCSV(
 			}
 			header := make([]string, len(columns))
 			for i, col := range columns {
-				header[i] = csvSafeCell(col)
+				header[i] = csvcell.Safe(col)
 			}
 			// Excel reads a CSV as UTF-8 only when it starts with a byte order
 			// mark; without one Arabic text opens as mojibake.
-			if _, err := io.WriteString(w, utf8BOM); err != nil {
+			if _, err := io.WriteString(w, csvcell.BOM); err != nil {
 				return logging.LogInfraErrorAndReturn(ctx, "export.csv.write_header_failed", "export.service", "write_csv", err)
 			}
 			if err := writer.Write(header); err != nil {
@@ -276,7 +276,7 @@ func (s *Service) ExportCSV(
 				if err != nil {
 					return logExportError(ctx, "export.csv.encode_failed", "encode_csv", err)
 				}
-				row[i] = csvSafeCell(value)
+				row[i] = csvcell.Safe(value)
 			}
 			if err := writer.Write(row); err != nil {
 				return logging.LogInfraErrorAndReturn(
@@ -447,9 +447,6 @@ func trimExportBatch(items []map[string]any, totalRows int64, maxRows int64) ([]
 	return items, totalRows + int64(len(items))
 }
 
-// utf8BOM marks a CSV file as UTF-8 for spreadsheet applications.
-const utf8BOM = "\uFEFF"
-
 // extractColumns builds a sorted column list from a sample row.
 func extractColumns(sample map[string]any) []string {
 	cols := make([]string, 0, len(sample))
@@ -458,27 +455,6 @@ func extractColumns(sample map[string]any) []string {
 	}
 	sort.Strings(cols)
 	return cols
-}
-
-// csvSafeCell neutralises spreadsheet formula injection: a cell starting with
-// = + - @ (or a tab/CR that Excel strips before one) is prefixed with an
-// apostrophe so it opens as text. Plain numbers such as -12.5 are left as-is.
-func csvSafeCell(v string) string {
-	if v == "" {
-		return v
-	}
-	trimmed := strings.TrimLeft(v, " \t\r\n")
-	if trimmed == "" {
-		return v
-	}
-	switch trimmed[0] {
-	case '=', '+', '-', '@':
-		if n, err := strconv.ParseFloat(trimmed, 64); err == nil && !math.IsNaN(n) && !math.IsInf(n, 0) {
-			return v
-		}
-		return "'" + v
-	}
-	return v
 }
 
 func csvCellValue(value any) (string, error) {

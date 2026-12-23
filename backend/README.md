@@ -62,8 +62,8 @@ Schema `kernel`, 8 modules.
 | [`billing`](internal/modules/billing) | Billing | Platform plans, Stripe checkout and portal, invoices, payment methods and Stripe webhooks. |
 | [`invitations`](internal/modules/invitations) | Invitations | Team member invitation issuance, acceptance and revocation. |
 | [`observability`](internal/modules/observability) | Observability | Database performance and schema health endpoints for the platform observability UI. |
-| [`platformadmin`](internal/modules/platformadmin) | Platform Admin | Cross-tenant operator functions: system health, background jobs, tenant counts and tenant deletion. |
-| [`system`](internal/modules/system) | System | Tenant provisioning and workspace settings, signup, audit logs, document locks, the tenant IP allowlist and custom fields (`custom_field_definitions`: a company's own fields on customers, suppliers, products, employees, orders, bills and invoices, projects and assets). It also writes the notices people get in the app: approvals and leave decisions, late tickets, overdue invoices, bills and tasks, and low stock, each to those whose roles let them act on it, with a switch per kind. |
+| [`platformadmin`](internal/modules/platformadmin) | Platform Admin | Cross-tenant operator functions: system health, background jobs, tenant counts, and deletion, restore and erasure holds of tenants. |
+| [`system`](internal/modules/system) | System | Tenant provisioning and workspace settings, signup, audit logs, document locks, the tenant IP allowlist and custom fields (`custom_field_definitions`: a company's own fields on customers, suppliers, products, employees, orders, bills and invoices, projects and assets). It also writes the notices people get in the app: approvals and leave decisions, late tickets, overdue invoices, bills and tasks, and low stock, each to those whose roles let them act on it, with a switch per kind. It also holds the copy, deletion and erasure of a whole workspace (`internal/platform/workspacedata`), and privacy requests of customers and former employees (`internal/platform/personaldata`). |
 
 ### Commerce and point of sale
 
@@ -130,7 +130,7 @@ Schema `crm_ops`, 11 modules.
 | --- | --- | --- |
 | [`bookings`](internal/modules/bookings) | Appointment Bookings | Bookable services and the customer appointments made for them. When the company switches it on, the customer is emailed once when an appointment is booked, moved or cancelled, and reminded before it (Settings > Bookings; off by default). A company can also open a public page (`/erp/book/<link>`, off by default) where visitors book a free time with the staff it chose; see [`online`](internal/modules/bookings/online). |
 | [`collaboration`](internal/modules/collaboration) | Collaboration | Tasks, task templates and comments on any record, with mentions and pins. |
-| [`customers`](internal/modules/customers) | Customers | Customer profiles, groups, segments and contact management. The contact log also holds what a late payer said and the day they promised to pay. |
+| [`customers`](internal/modules/customers) | Customers | Customer profiles, groups, segments and contact management. The contact log also holds what a late payer said and the day they promised to pay, and what each customer agreed to is kept with its date and source. |
 | [`events`](internal/modules/events) | Event Management | Events and their sessions, from draft to published and completed. |
 | [`knowledge`](internal/modules/knowledge) | Knowledge Base | Knowledge base articles with review, version history and reading-list bookmarks. |
 | [`memberships`](internal/modules/memberships) | Member Management | Membership tiers and the customers enrolled in them. |
@@ -147,7 +147,7 @@ Schema `analytics`, 3 modules.
 | Module | Name | What it owns |
 | --- | --- | --- |
 | [`dashboard`](internal/modules/dashboard) | Dashboard | KPI widgets, sales charts and top-product metrics for the home dashboard. |
-| [`export`](internal/modules/export) | Data Export | On-demand export of entity data to CSV or JSON. |
+| [`export`](internal/modules/export) | Data Import and Export | On-demand export of entity data to CSV or JSON, and imports from a file that the server checks, runs, continues and undoes. |
 | [`reports`](internal/modules/reports) | Reports | Scheduled and on-demand business reports with configurable filters and layouts, and the profit and loss by cost center (`getProfitLossByCostCenter`). `getConsolidatedStatements` puts the profit and loss and the trial balance of several companies side by side with their sum, for a caller who may read the statements of each (`plugincaps.CompanyActingPort`); it takes no inter-company balance out. |
 
 ### Automation and AI

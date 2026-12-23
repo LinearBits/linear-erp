@@ -53,6 +53,7 @@ const OWN_NAME_AREAS: Readonly<Record<string, string>> = {
   loyalty: 'Loyalty',
   parkedorder: 'Parked sales',
   pos_reconciliation: 'Till reconciliation',
+  privacyrequest: 'Privacy requests',
   taxrule: 'Tax rules',
   tips_reports: 'Tip reports',
   webhook: 'Webhooks',

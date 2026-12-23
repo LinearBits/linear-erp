@@ -48,6 +48,8 @@ People never get a second ERP credential:
   email must match the account's verified email. In Access → People, an administrator who can grant
   every invited role can renew a waiting or expired invitation and copy its replacement link. The
   earlier link expires immediately. Expired invitations do not appear in the recipient’s workspace picker.
+- The workspace list shows a workspace its owner deleted until the date it can be restored, and
+  brings it back through `POST /api/erp/workspaces/restore`.
 - `/erp/customer-signup` opens the LinearBits sign-up and continues to `/erp/onboarding`.
 - The bootstrap's `authMode` is `linearbits` when embedded. In that mode the Access SSO, Sessions and
   two-step pages are read-only (saved policies are kept but not applied), password reset tools are

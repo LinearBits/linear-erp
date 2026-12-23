@@ -59,7 +59,8 @@ var customersManifest = pluginkit.New("customers").
 	EntityWithListPolicy("customerinteraction", "customer_interactions", pluginkit.FlagStandardIsolation, []string{
 		"entity_type", "entity_id",
 	}, nil).
-	Functions("getCustomer", "listInteractions", "logInteraction", "issueGoodwillStoreCredit", "getCustomerInsights").
+	Functions("getCustomer", "listInteractions", "logInteraction", "issueGoodwillStoreCredit", "getCustomerInsights", "listCustomerConsents", "recordCustomerConsent").
+	PersonalData(personalData...).
 	Build()
 
 func (m *CustomersModule) Manifest() pluginkit.Manifest { return customersManifest }

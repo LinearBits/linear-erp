@@ -31,6 +31,8 @@ type rolesShop struct {
 	tenantID  string
 	companyID string
 	owner     string
+	// ownerProfile is set when the owner signs in through a profile of the host.
+	ownerProfile string
 }
 
 // useOwnRecordServices gives the test's app record services of its own: the
@@ -85,6 +87,9 @@ func (s *rolesShop) callIn(companyID, email, method, path string, body any) (int
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("Origin", testOrigin)
 	req.Header.Set("X-Test-Pad-Email", email)
+	if email == s.owner && s.ownerProfile != "" {
+		req.Header.Set("X-Test-Pad-Profile", s.ownerProfile)
+	}
 	req.Header.Set("X-Tenant-ID", s.tenantID)
 	req.Header.Set("X-Company-ID", companyID)
 	rec := httptest.NewRecorder()

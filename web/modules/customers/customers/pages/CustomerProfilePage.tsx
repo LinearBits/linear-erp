@@ -16,6 +16,7 @@ import { KpiStripSkeleton } from '@erp/components/CommerceBlocks';
 import { LoadFailed } from '@erp/components/HubParts';
 import { useBackendModuleOn } from '@erp/components/ErpRegistry';
 import { RecordActions, RecordTab, useRecordTabs } from '@erp/components/RecordExtensions';
+import { ErasedNotice, isErased, PrivacyRequestLink } from '@erp/components/PersonPrivacy';
 import { useUnsavedChanges } from '@erp/components/UnsavedChanges';
 import { RecordAutomationsButton } from '@erp/components/EntityAutomations';
 import { ActivityTimeline } from '../components/ActivityTimeline';
@@ -223,7 +224,8 @@ function Profile({ id }: { readonly id: string }) {
             />
           )}
           {record && <RecordActions entity="Customer" record={record} onChanged={refresh} />}
-          {can('customers:edit') && (
+          <PrivacyRequestLink kind="customer" id={id} record={record} />
+          {can('customers:edit') && !isErased(record) && (
             <>
               <BalanceActions customerId={id} name={name} record={record} onPosted={refresh} />
               <ButtonLink
@@ -267,6 +269,7 @@ function Profile({ id }: { readonly id: string }) {
         </ErpStack>
       ) : (
         <ErpStack>
+          <ErasedNotice record={record} />
           <CustomerBand name={name} record={record} />
 
           <AccountStanding
@@ -307,7 +310,7 @@ function Profile({ id }: { readonly id: string }) {
           {tab === 'interactions' && (
             <InteractionsPanel
               customerId={id}
-              canLog={can('customers:edit')}
+              canLog={can('customers:edit') && !isErased(record)}
               guard={guard}
               onDraftChange={setDrafting}
             />

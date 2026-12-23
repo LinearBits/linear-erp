@@ -37,6 +37,7 @@ var pluginManifest = pluginkit.New("loyalty").
 	Subscribes("sale.created", "return.completed", "customer.created").
 	Extends(customerEntity, extensions.Before, extensions.After).
 	Provides(pluginkit.Capability(plugincaps.CapLoyaltyPoints), pluginkit.Capability(plugincaps.CapSalesLoyalty)).
+	PersonalData(personalData...).
 	Build()
 
 func (m *Module) Manifest() pluginkit.Manifest { return pluginManifest }

@@ -82,3 +82,43 @@ func (s *LocalStorage) Delete(ctx context.Context, key string) error {
 	}
 	return nil
 }
+
+func (s *LocalStorage) List(ctx context.Context, prefix string) ([]Object, error) {
+	folder, err := folderPrefix(prefix)
+	if err != nil {
+		return nil, err
+	}
+	root, err := s.path(folder)
+	if err != nil {
+		return nil, err
+	}
+	var out []Object
+	err = filepath.WalkDir(root, func(file string, d fs.DirEntry, walkErr error) error {
+		if walkErr != nil {
+			if file == root && errors.Is(walkErr, fs.ErrNotExist) {
+				return fs.SkipAll
+			}
+			return walkErr
+		}
+		if err := ctx.Err(); err != nil {
+			return err
+		}
+		if !d.Type().IsRegular() {
+			return nil
+		}
+		info, err := d.Info()
+		if err != nil {
+			return err
+		}
+		rel, err := filepath.Rel(s.baseDir, file)
+		if err != nil {
+			return err
+		}
+		out = append(out, Object{Key: filepath.ToSlash(rel), Size: info.Size()})
+		return nil
+	})
+	if err != nil {
+		return nil, logging.LogInfraErrorAndReturn(ctx, "storage.local.list_failed", "storage.LocalStorage.List", "walk", err)
+	}
+	return out, nil
+}

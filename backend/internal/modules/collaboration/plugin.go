@@ -36,6 +36,7 @@ var collaborationManifest = pluginkit.New("collaboration").
 	}, nil).
 	// The company's members, for the @ list and the task assignee picker.
 	Functions("listMentionableMembers", "listAssignableMembers").
+	PersonalData(personalData...).
 	Build()
 
 func (m *Module) Manifest() pluginkit.Manifest { return collaborationManifest }

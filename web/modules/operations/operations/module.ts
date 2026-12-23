@@ -2,7 +2,8 @@ import { ClipboardList, FileDown, Inbox, LayoutDashboard, ListChecks, Upload } f
 import { defineEntitySurface } from '@erp/kit/entity';
 import { defineModule } from '@linearbits/sdk';
 import { approvalsSurface } from './approvals';
-import { IMPORT_STATUS_FIELD } from './lib/importMonitor';
+import { canStillUndo, IMPORT_STATUS_FIELD } from './lib/importMonitor';
+import { moveImport } from './lib/importRun';
 
 /**
  * Operations (linear-erp `domains/operations`): approval inbox, bulk CSV/JSON
@@ -78,7 +79,25 @@ export default defineModule({
         { key: 'imported_by', label: 'Imported by', type: 'text', column: false },
         { key: 'started_at', label: 'Started', type: 'datetime', column: false },
         { key: 'completed_at', label: 'Finished', type: 'datetime', column: false },
+        { key: 'undo_until', label: 'Can be undone until', type: 'datetime', column: false },
+        { key: 'undone_records', label: 'Taken back', type: 'integer', column: false },
+        { key: 'kept_records', label: 'Kept by the undo', type: 'integer', column: false },
         { key: 'error_log', label: 'Errors', type: 'longtext', column: false },
+      ],
+      actions: [
+        {
+          id: 'undo',
+          label: 'Undo import',
+          danger: true,
+          permission: 'importhistory:delete',
+          confirm:
+            'The records it added are removed, and those it changed get their old values back. Any that were used or changed since stay as they are.',
+          when: (record) => canStillUndo(record),
+          whenFields: ['entity', 'status', 'undo_until', 'successful_records', 'undone_records'],
+          unavailableReason: 'Only an import of the last 30 days can be undone.',
+          run: (record) => moveImport('undoImport', String(record['id'])),
+          done: 'The import is being undone.',
+        },
       ],
     }),
   ],

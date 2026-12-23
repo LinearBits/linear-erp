@@ -25,10 +25,6 @@ import (
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 )
 
-// storagePrefix keeps these files out of reach of the public file route, whose
-// keys are tenant/company/name.ext.
-const storagePrefix = "private"
-
 const maxFileNameRunes = 150
 
 // Records opens any business record under the caller's rights to it
@@ -199,7 +195,7 @@ func (s *Service) uploaded(ctx context.Context, scope tenant.Scope, a *recordAcc
 func (s *Service) newFile(tenantID, companyID, entity, id string, req types.AddRequest) *types.Attachment {
 	return &types.Attachment{
 		ID: uuid.NewString(), TenantID: tenantID, CompanyID: companyID, EntityType: entity, EntityID: id, Kind: req.Kind,
-		StorageKey: path.Join(storagePrefix, tenantID, companyID, uuid.NewString()),
+		StorageKey: path.Join(storage.PrivateFolder(tenantID), companyID, uuid.NewString()),
 		FileName:   cleanFileName(req.FileName), ContentType: req.ContentType, SizeBytes: req.SizeBytes, SHA256: req.SHA256, UploadKey: req.UploadKey,
 	}
 }

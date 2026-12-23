@@ -2,6 +2,7 @@ package customers
 
 import (
 	"github.com/LinearBits/linear-erp/internal/modules/customers/accountsport"
+	"github.com/LinearBits/linear-erp/internal/modules/customers/repository"
 	"github.com/LinearBits/linear-erp/internal/modules/customers/service"
 	"github.com/LinearBits/linear-erp/internal/platform/functions"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
@@ -39,6 +40,7 @@ func (m *CustomersModule) RegisterFunctions(registry any) {
 	reg := functions.MustRegistry(registry, "customers")
 	service.RegisterFunctions(reg, m.svc)
 	service.RegisterInsightFunctions(reg, service.NewInsights(m.deps))
+	service.RegisterConsentFunctions(reg, m.svc, repository.NewRepository(m.deps.DB), m.deps.TxMgr)
 }
 
 // RegisterRoutes mounts nothing: customers is reached through its functions.

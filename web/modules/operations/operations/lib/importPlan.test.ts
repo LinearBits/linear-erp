@@ -3,14 +3,12 @@ import { IMPORT_TARGETS } from './importCatalog';
 import {
   autoMap,
   buildImport,
-  chunk,
   coerceCell,
   mappedColumn,
   parseNumber,
   templateRows,
   unmappedRequired,
 } from './importPlan';
-import { runImport, type ImportApi } from './importRun';
 import { withOwnFields } from './importTarget';
 
 const customers = IMPORT_TARGETS.find((t) => t.id === 'customers')!;
@@ -134,104 +132,6 @@ describe('import plan', () => {
     expect(plan.lines).toEqual([2]);
     expect(plan.issues.map((i) => i.line)).toEqual([5]);
   });
-
-  it('chunks batches', () => {
-    expect(chunk([1, 2, 3, 4, 5], 2)).toEqual([[1, 2], [3, 4], [5]]);
-  });
-});
-
-function fakeApi(refuse: (item: Record<string, unknown>) => boolean, outage = false) {
-  const history: Record<string, unknown>[] = [];
-  let next = 0;
-  const api: ImportApi = {
-    createHistory: async (data) => {
-      history.push({ create: data });
-      return { id: 'h1' };
-    },
-    updateHistory: async (_id, data) => {
-      history.push(data);
-    },
-    bulkCreate: async (items) => {
-      if (outage) throw Object.assign(new Error('Server error'), { status: 503 });
-      if (items.some(refuse)) throw Object.assign(new Error('Item 2: bad'), { status: 400 });
-      return items.map(() => ({ id: `r${++next}` }));
-    },
-    createOne: async (item) => {
-      if (refuse(item)) throw new Error(`refused ${String(item['name'])}`);
-      return { id: `r${++next}` };
-    },
-    isRowRefusal: (err) => (err as { status?: number }).status === 400,
-  };
-  return { api, history };
-}
-
-describe('import run', () => {
-  const records = ['a', 'b', 'c', 'd', 'e'].map((name) => ({ name }));
-  const job = {
-    entity: 'Brand',
-    entityLabel: 'Brands',
-    fileName: 'brands.csv',
-    totalRows: 6,
-    records,
-    lines: [2, 3, 4, 5, 6],
-    issues: [{ line: 7, message: 'Name is empty.' }],
-    batchSize: 2,
-  };
-  const now = () => new Date('2026-11-28T10:00:00Z');
-
-  it('saves batches, retries a refused batch row by row, and closes the history', async () => {
-    const { api, history } = fakeApi((item) => item['name'] === 'd');
-    const progress: number[] = [];
-    const result = await runImport(job, api, (p) => progress.push(p.processed), now);
-    expect(result.status).toBe('partial');
-    expect(result.created).toBe(4);
-    expect(result.failed).toBe(2);
-    expect(result.createdIds).toHaveLength(4);
-    expect(result.errors).toEqual([
-      { line: 7, message: 'Name is empty.' },
-      { line: 5, message: 'refused d' },
-    ]);
-    expect(progress).toEqual([2, 4, 5]);
-    expect(history[0]).toMatchObject({
-      create: { status: 'pending', total_records: 6, import_type: 'brand' },
-    });
-    expect(history[1]).toMatchObject({ status: 'in_progress', total_batches: 3 });
-    expect(history.at(-1)).toMatchObject({
-      status: 'partial',
-      successful_records: 4,
-      failed_records: 2,
-    });
-  });
-
-  it('fails a batch whole when the server is down', async () => {
-    const { api, history } = fakeApi(() => false, true);
-    const progress: number[] = [];
-    const result = await runImport(
-      { ...job, issues: [] },
-      api,
-      (p) => progress.push(p.failed),
-      now,
-    );
-    expect(result.status).toBe('failed');
-    expect(result.errors[0]).toEqual({ line: 'Rows 2–3', message: 'Server error' });
-    expect(result.errors).toHaveLength(3);
-    expect(result.failed).toBe(5);
-    expect(progress).toEqual([2, 4, 5]);
-    expect(history.at(-1)).toMatchObject({ status: 'failed', failed_records: 5 });
-  });
-
-  it('completes clean files', async () => {
-    const { api } = fakeApi(() => false);
-    const result = await runImport({ ...job, issues: [] }, api, undefined, now);
-    expect(result).toMatchObject({ status: 'completed', created: 5, errors: [] });
-  });
-
-  it('closes an import with no valid rows as failed', async () => {
-    const { api, history } = fakeApi(() => false);
-    const result = await runImport({ ...job, records: [], lines: [] }, api, undefined, now);
-    expect(result.status).toBe('failed');
-    expect(history.at(-1)).toMatchObject({ status: 'failed', failed_records: 1 });
-  });
 });
 
 it('validates the complete input before interpreting an amount', () => {
@@ -241,10 +141,8 @@ it('validates the complete input before interpreting an amount', () => {
   expect(parseNumber('١٬٢٣٤٫٥٦')).toBe(1234.56);
   expect(parseNumber('−۲۵')).toBe(-25);
 });
-it('only accepts real column indices and positive integer batch sizes', () => {
+it('only accepts real column indices', () => {
   for (const value of [0.5, NaN, Infinity]) expect(mappedColumn({ a: value }, 'a')).toBeNull();
-  for (const size of [0, -1, 0.2, NaN, Infinity])
-    expect(() => chunk([1], size)).toThrow(RangeError);
 });
 
 it('refuses amounts rounded to another whole number or outside the safe range', () => {

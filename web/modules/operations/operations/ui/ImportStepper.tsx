@@ -2,7 +2,7 @@ import type { Ref } from 'react';
 import { chromeText, cn, focusRing } from '@linearbits/sdk/ui';
 
 /** Where the import wizard is, after a target is chosen. */
-export type ImportStep = 'file' | 'map' | 'preview' | 'run' | 'done';
+export type ImportStep = 'file' | 'map' | 'preview' | 'done';
 
 const STEPS: readonly { id: ImportStep | 'target'; label: string }[] = [
   { id: 'target', label: 'What' },
@@ -24,7 +24,7 @@ export function ImportStepper({
   readonly current: ImportStep | 'target';
   readonly currentRef?: Ref<HTMLLIElement> | undefined;
 }) {
-  const index = STEPS.findIndex((s) => s.id === (current === 'run' ? 'done' : current));
+  const index = STEPS.findIndex((s) => s.id === current);
   return (
     <ol aria-label="Import steps" className="m-0 flex list-none flex-wrap items-center gap-1 p-0">
       {STEPS.map((step, i) => {

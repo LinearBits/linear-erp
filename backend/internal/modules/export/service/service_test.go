@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/LinearBits/linear-erp/internal/modules/export/types"
+	"github.com/LinearBits/linear-erp/internal/pkg/csvcell"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
 	"github.com/LinearBits/linear-erp/internal/platform/pluginkit"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
@@ -92,7 +93,7 @@ func TestExportCSV_MaxRowsCap(t *testing.T) {
 	}
 	out := buf.String()
 	lines := strings.Split(strings.TrimSuffix(out, "\n"), "\n")
-	if len(lines) != 3 || lines[0] != utf8BOM+"id" || lines[1] != "1" || lines[2] != "2" {
+	if len(lines) != 3 || lines[0] != csvcell.BOM+"id" || lines[1] != "1" || lines[2] != "2" {
 		t.Fatalf("expected header + 2 rows, got %q", out)
 	}
 }

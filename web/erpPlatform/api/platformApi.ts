@@ -13,3 +13,10 @@ export {
 export * from './platformTenantApis';
 export * from './platformOpsApi';
 export * from './platformGovernanceApi';
+export {
+  fetchPlatformDeletedWorkspaceContents,
+  fetchPlatformDeletedWorkspaces,
+  holdPlatformWorkspaceErasure,
+  restorePlatformTenant,
+} from './deletedWorkspacesApi';
+export type { PlatformDeletedWorkspace } from './deletedWorkspacesApi';

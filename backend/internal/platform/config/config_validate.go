@@ -10,6 +10,10 @@ import (
 	"github.com/LinearBits/linear-erp/internal/platform/logging"
 )
 
+// MinWorkspaceGraceDays is the shortest time a deleted workspace is kept. The
+// database holds the same floor (workspace_deletions_grace_check).
+const MinWorkspaceGraceDays = 7
+
 func logConfigValidateErr(event, step string, err error) error {
 	ctx := logging.RootContext("config", "validate")
 	logging.InfraEvent(
@@ -54,11 +58,16 @@ func (c Config) validateCommonConstraints() error {
 		{"OUTBOX_POLL_INTERVAL_MS", c.OutboxPollIntervalMs},
 		{"OUTBOX_BATCH_SIZE", c.OutboxBatchSize},
 		{"OUTBOX_RETENTION_HOURS", c.OutboxRetentionHours},
+		{"WORKSPACE_EXPORT_KEEP_DAYS", c.WorkspaceExportKeepDays},
 	}
 	for _, check := range positiveInts {
 		if check.val <= 0 {
 			return fmt.Errorf("%s must be positive, got %d", check.name, check.val)
 		}
+	}
+
+	if c.WorkspaceDeletionGraceDays < MinWorkspaceGraceDays || c.WorkspaceDeletionGraceDays > 365 {
+		return fmt.Errorf("WORKSPACE_DELETION_GRACE_DAYS must be between %d and 365, got %d", MinWorkspaceGraceDays, c.WorkspaceDeletionGraceDays)
 	}
 
 	// Table-driven non-negative-int checks.

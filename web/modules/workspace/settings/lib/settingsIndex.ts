@@ -346,6 +346,20 @@ export function buildSettingsIndex(): SettingsEntry[] {
       { needs: [['pos']], permission: 'pos:manage', focusable: false },
     ),
     ...plain(
+      'privacy',
+      'Privacy requests',
+      'Privacy rules',
+      A('privacy'),
+      [
+        {
+          label: 'Years invoices and payslips keep the name',
+          keywords: 'privacy gdpr erase delete customer personal data',
+        },
+        { label: 'Days to answer a request', keywords: 'privacy gdpr subject access' },
+      ],
+      { ...owner, permission: 'privacyrequest:configure' },
+    ),
+    ...plain(
       'sso',
       'Single sign-on',
       'Identity provider',

@@ -35,6 +35,18 @@ const AdvisoryLockKeyStockValueDays int64 = 0x6c62_6a6f_6217
 // changes and ends employments whose last working day is over.
 const AdvisoryLockKeyEmploymentDay int64 = 0x6c62_6a6f_6240
 
+// AdvisoryLockKeyWorkspaceCopies gates the making of workspace copies.
+const AdvisoryLockKeyWorkspaceCopies int64 = 0x6c62_6a6f_6250
+
+// AdvisoryLockKeyWorkspaceErasure gates the erasure of deleted workspaces.
+const AdvisoryLockKeyWorkspaceErasure int64 = 0x6c62_6a6f_6219
+
+// AdvisoryLockKeyPrivacyErasures gates finishing the erasure of people.
+const AdvisoryLockKeyPrivacyErasures int64 = 0x6c62_6a6f_621a
+
+// AdvisoryLockKeyFileImports gates the running and undoing of file imports.
+const AdvisoryLockKeyFileImports int64 = 0x6c62_6a6f_621b
+
 // RunPeriodicLocked is RunPeriodic whose ticks run on exactly one replica: each
 // tick takes the job's Postgres advisory lock (non-blocking) and is skipped on
 // the replicas that do not get it. With a nil db (tests) the lock is a no-op.

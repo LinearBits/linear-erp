@@ -1,4 +1,4 @@
-import { useId } from 'react';
+import { useId, type ReactNode } from 'react';
 import { History } from 'lucide-react';
 import { Btn, chromeText, cn, INPUT_CLS } from '@linearbits/sdk/ui';
 import { formatCount, formatList } from '@erp/kit/format';
@@ -32,6 +32,7 @@ export function ColumnMapper({
   onForget,
   onAnotherFile,
   onNext,
+  children,
 }: {
   readonly target: ImportTarget;
   readonly table: CsvTable;
@@ -43,6 +44,8 @@ export function ColumnMapper({
   readonly onForget: () => void;
   readonly onAnotherFile: () => void;
   readonly onNext: () => void;
+  /** What else to decide before the rows are checked. */
+  readonly children?: ReactNode;
 }) {
   const missingId = useId();
   return (
@@ -132,6 +135,9 @@ export function ColumnMapper({
           </tbody>
         </table>
       </div>
+      {children && (
+        <div className="border-t border-edge px-[var(--erp-cell-x,0.75rem)] py-3">{children}</div>
+      )}
       <ErpToolbar
         label="Next step"
         className="border-t border-edge px-[var(--erp-cell-x,0.75rem)] py-2"

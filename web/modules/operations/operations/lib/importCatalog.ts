@@ -18,6 +18,7 @@ export const IMPORT_TARGETS: readonly ImportTarget[] = [
   {
     id: 'customer-groups',
     entity: 'CustomerGroup',
+    match: ['name'],
     label: 'Customer groups',
     one: 'customer group',
     description: 'Segments with their own discount.',
@@ -46,6 +47,7 @@ export const IMPORT_TARGETS: readonly ImportTarget[] = [
   {
     id: 'booking-services',
     entity: 'BookingService',
+    match: ['name'],
     label: 'Booking services',
     one: 'booking service',
     description: 'What customers book appointments for.',
@@ -77,6 +79,7 @@ export const IMPORT_TARGETS: readonly ImportTarget[] = [
   {
     id: 'projects',
     entity: 'Project',
+    match: ['name'],
     label: 'Projects',
     one: 'project',
     description: 'Work time is booked against.',

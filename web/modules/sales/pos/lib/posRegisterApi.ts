@@ -181,6 +181,7 @@ export interface QuickCustomerInput {
   readonly phone?: string | undefined;
   readonly email?: string | undefined;
   readonly taxExempt?: boolean | undefined;
+  readonly wantsOffers?: boolean | undefined;
 }
 
 /** Creates a Customer inline from the till so cashiers can attach/earn loyalty in one step. */
@@ -193,6 +194,7 @@ export async function createQuickCustomer(input: QuickCustomerInput): Promise<Er
     ...(input.phone?.trim() ? { phone: input.phone.trim() } : {}),
     ...(input.email?.trim() ? { email: input.email.trim() } : {}),
     ...(input.taxExempt ? { tax_exempt: true } : {}),
+    ...(input.wantsOffers ? { consent_marketing: true } : {}),
   });
 }
 

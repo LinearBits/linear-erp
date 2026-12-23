@@ -253,6 +253,11 @@ type Config struct {
 	ArchivalRetentionDays   int
 	ArchivalTables          string
 
+	// --- Workspace copies and deleted workspaces ---
+	WorkspaceErasureEnabled    bool
+	WorkspaceDeletionGraceDays int
+	WorkspaceExportKeepDays    int
+
 	// --- Backup off-site upload (optional) ---
 	BackupS3Region          string
 	BackupS3Bucket          string

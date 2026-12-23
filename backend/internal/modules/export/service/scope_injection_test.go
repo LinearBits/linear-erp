@@ -6,6 +6,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/LinearBits/linear-erp/internal/pkg/csvcell"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 	"github.com/LinearBits/linear-erp/internal/testutil/authztest"
 )
@@ -97,8 +98,8 @@ func TestCSVSafeCell(t *testing.T) {
 		"\t=cmd":  "'\t=cmd",
 	}
 	for in, want := range cases {
-		if got := csvSafeCell(in); got != want {
-			t.Errorf("csvSafeCell(%q) = %q, want %q", in, got, want)
+		if got := csvcell.Safe(in); got != want {
+			t.Errorf("csvcell.Safe(%q) = %q, want %q", in, got, want)
 		}
 	}
 }

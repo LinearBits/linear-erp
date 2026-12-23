@@ -52,7 +52,7 @@ func TestPlatformAuditLogs(t *testing.T) {
 		}
 	}
 	reg := functions.NewRegistry()
-	RegisterFunctions(reg, testutil.OpenIntegrationRLSDBPool(t, ctx), nil, nil)
+	RegisterFunctions(reg, testutil.OpenIntegrationRLSDBPool(t, ctx), nil, nil, nil)
 	call := func(scope tenant.Scope, payload any) ([]map[string]any, error) {
 		raw, _ := json.Marshal(payload)
 		result, err := reg.Dispatch(tenant.WithScope(ctx, scope), "getPlatformAuditLogs", raw)

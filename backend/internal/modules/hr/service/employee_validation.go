@@ -9,6 +9,7 @@ import (
 	"github.com/LinearBits/linear-erp/internal/platform/entityplugin"
 	"github.com/LinearBits/linear-erp/internal/platform/entitypolicy"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
+	"github.com/LinearBits/linear-erp/internal/platform/personaldata"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
 	"github.com/LinearBits/linear-erp/internal/platform/rolelevel"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
@@ -145,6 +146,7 @@ func rejectEmployeeSystemWrite(data map[string]any, update bool) error {
 // normalizeEmployee validates the payroll-relevant employee fields present in
 // data (a full record on create, a patch on update).
 func normalizeEmployee(data map[string]any, create bool) error {
+	delete(data, personaldata.ErasedColumn)
 	// The work email is unique per company (idx_employees_company_email_unique)
 	// and links a user account to the employee: compared trimmed and lower-case.
 	if raw, ok := data["email"]; ok && raw != nil {

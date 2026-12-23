@@ -1,0 +1,33 @@
+package finance
+
+import "github.com/LinearBits/linear-erp/internal/platform/pluginkit"
+
+// personalData is what invoices, payments and the ledger keep about the customer and the cashier. An invoice and its payment stay as they were issued until the time the law asks for is over.
+var personalData = []pluginkit.PersonalTable{
+	{
+		Table: "invoices", Of: pluginkit.PersonCustomer, Label: "Invoices",
+		Document:      "invoice_date",
+		Names:         []string{"customer_name"},
+		Clear:         []string{"customer_email", "customer_phone"},
+		ClearWithName: []string{"customer_address", "notes"},
+		Blockers: []pluginkit.PersonalBlocker{
+			{Where: "t.deleted_at IS NULL AND t.balance_due > 0 AND t.status IN ('sent', 'partially_paid', 'overdue')", Reason: "Invoices not paid yet: %d. Settle or cancel them first."},
+		},
+	},
+	{
+		Table: "payments", Of: pluginkit.PersonCustomer, Label: "Payments",
+		Document:      "paid_at",
+		Names:         []string{"customer_name"},
+		ClearWithName: []string{"bank_account"},
+	},
+	{
+		Table: "transaction_ledgers", Of: pluginkit.PersonEmployee, Label: "Ledger lines from the till",
+		OnlyNamed: true,
+		Where:     "(t.cashier_id = $2 OR t.cashier_id = ANY ($3))",
+		Names:     []string{"cashier_name"},
+	},
+	{
+		Table: "collection_notices", Of: pluginkit.PersonCustomer, Label: "Payment reminders",
+		Clear: []string{"to_email", "subject", "message"},
+	},
+}

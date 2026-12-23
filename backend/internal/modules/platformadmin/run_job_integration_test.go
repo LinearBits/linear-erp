@@ -54,7 +54,7 @@ func TestOperatorRunsAFailedJobAgain(t *testing.T) {
 
 	audited := &recordedAudit{}
 	reg := functions.NewRegistry()
-	RegisterFunctions(reg, testutil.OpenIntegrationRLSDBPool(t, ctx), audited, nil)
+	RegisterFunctions(reg, testutil.OpenIntegrationRLSDBPool(t, ctx), audited, nil, nil)
 	call := func(role, name string, payload any) (any, error) {
 		raw, _ := json.Marshal(payload)
 		scope := tenant.Scope{UserID: "op-1", Role: role}

@@ -27,11 +27,14 @@ var bypassContextPackages = map[string]string{
 	// certification sync across workspaces, runtime status.
 	"erp": "Pad-to-ERP bridge",
 	// Platform background work.
-	"internal/adapters/outbox":    "outbox poller and dead letters",
-	"internal/platform/app":       "setup-admin tenant claim check",
-	"internal/platform/authcore":  "status of tenantless accounts",
-	"internal/platform/jobs":      "retention, archival and cleanup sweeps",
-	"internal/platform/mailqueue": "outbound email worker's claim; each mail is then handled in its own tenant",
+	"internal/adapters/outbox":        "outbox poller and dead letters",
+	"internal/platform/app":           "setup-admin tenant claim check",
+	"internal/platform/authcore":      "status of tenantless accounts",
+	"internal/platform/jobs":          "retention, archival and cleanup sweeps",
+	"internal/platform/mailqueue":     "outbound email worker's claim; each mail is then handled in its own tenant",
+	"internal/modules/export/service": "imports to run or undo, and rows whose time to be undone is over, across workspaces",
+	"internal/platform/personaldata":  "erasures with something left to do, across workspaces",
+	"internal/platform/workspacedata": "deleted workspaces, copies made in the background, download links",
 	// Lookups keyed by a credential before any tenant is known.
 	"internal/modules/bookings/online":             "public booking page by its link, booking by its customer's link",
 	"internal/modules/apikeys/repository":          "API key verify by hash",

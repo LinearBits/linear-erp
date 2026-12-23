@@ -85,12 +85,14 @@ func isConsoleOperatorPath(path string) bool {
 	return false
 }
 
-// ownerOnlyPlatformFunctions change what every workspace is billed, delete a
-// workspace, or elevate a user to workspace administrator: the LinearBits
+// ownerOnlyPlatformFunctions change what every workspace is billed, delete or
+// restore a workspace, decide when its data is erased, or elevate a user to workspace administrator: the LinearBits
 // platform owner's call, never a delegate's.
 var ownerOnlyPlatformFunctions = []string{
 	"platformsaveplan",
 	"platformdeletetenant",
+	"platformrestoretenant",
+	"platformholdworkspaceerasure",
 	"assigntenantadmin",
 	"assignsuperadmin",
 }

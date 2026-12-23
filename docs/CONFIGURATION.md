@@ -101,6 +101,21 @@ Whether members may create their own workspaces is a host feature flag, `erp_sel
 | `ARCHIVAL_RETENTION_DAYS` | `365` | How old a row is before it moves. |
 | `ARCHIVAL_INTERVAL_HOURS` | `24` | How often rows are moved. |
 | `SOFT_DELETE_RETENTION_DAYS` | `90` | How long soft-deleted rows are kept before they are purged. |
+| `WORKSPACE_EXPORT_KEEP_DAYS` | `7` | How long an owner can download a copy of the workspace before its file is removed. |
+| `WORKSPACE_DELETION_GRACE_DAYS` | `30` | How long an owner can restore a deleted workspace, from 7 to 365 days. A change counts for later deletions. |
+| `WORKSPACE_ERASURE_ENABLED` | `false` | Erases deleted workspaces for good once that time is over. See below. |
+
+### Erasing deleted workspaces
+
+Deleting a workspace closes it at once and keeps its data. The owner can restore it from their list of workspaces until the date they were shown. An operator can restore it until erasing starts, under Tenants in the platform console.
+
+Nothing is erased until you set `WORKSPACE_ERASURE_ENABLED=true`. From then on a job runs at 03:40 UTC every night and removes the rows and files of every company workspace whose time to be restored is over, including the ones deleted before you switched it on. **This cannot be undone.** Before you switch it on:
+
+1. Check that your database and file backups work, and know how long they keep the old data.
+2. Open Deleted Workspaces in the platform console. It lists each workspace and what erasing it would remove.
+3. Put a workspace on hold when its data has to stay, for example during a dispute.
+
+The job writes what it is about to remove before it removes anything. If it stops halfway, it goes on the next night. It keeps an empty tenant row, the deletion record and the billing history. A workspace put on hold while it is being erased stops there, and can no longer be restored.
 
 When embedded, the ERP sends mail through the host's mail service if the host has one configured.
 

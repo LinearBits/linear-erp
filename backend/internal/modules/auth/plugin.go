@@ -132,6 +132,7 @@ var authManifest = pluginkit.New("auth").
 		"/auth/oidc/config", "/auth/oidc/callback", "/auth/oidc/mfa", "/auth/handoff/redeem",
 		"/public-settings", "/demo-request",
 	).
+	PersonalData(personalData...).
 	Build()
 
 func (m *AuthModule) Manifest() pluginkit.Manifest { return authManifest }

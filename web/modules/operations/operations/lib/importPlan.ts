@@ -181,13 +181,6 @@ export function unmappedRequired(
   return fields.filter((f) => f.required && mappedColumn(mapping, f.key) === null);
 }
 
-export function chunk<T>(items: readonly T[], size: number): T[][] {
-  if (!Number.isSafeInteger(size) || size < 1) throw new RangeError('Invalid batch size.');
-  const out: T[][] = [];
-  for (let i = 0; i < items.length; i += size) out.push(items.slice(i, i + size));
-  return out;
-}
-
 /** A template file: the headers and one example row. */
 export function templateRows(fields: readonly ImportField[]): string[][] {
   return [fields.map((f) => f.label), fields.map((f) => f.example ?? '')];

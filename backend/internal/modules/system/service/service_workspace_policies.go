@@ -11,11 +11,10 @@ import (
 	"github.com/LinearBits/linear-erp/internal/adapters/repository/postgres"
 	"github.com/LinearBits/linear-erp/internal/modules/system/types"
 	"github.com/LinearBits/linear-erp/internal/platform/audit"
-	"github.com/LinearBits/linear-erp/internal/platform/authcore"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
-	platformhttp "github.com/LinearBits/linear-erp/internal/platform/http"
 	"github.com/LinearBits/linear-erp/internal/platform/observability"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
+	"github.com/LinearBits/linear-erp/internal/platform/workspacedata"
 )
 
 func requireWorkspaceTenant(ctx context.Context) (tenant.Scope, error) {
@@ -187,7 +186,7 @@ var openSubscriptionStatuses = map[string]bool{
 // owner (tenant admin) can do it, by typing the workspace name, and not while a
 // subscription is still billing. The tenant is soft-deleted: every request from
 // its users is refused from then on (the per-request account check requires a
-// live tenant), and its data stays until retention purges it.
+// live tenant). The owner can restore it until the date in the answer.
 func (s *DefaultService) DeleteTenantWorkspace(ctx context.Context, req types.DeleteTenantWorkspaceRequest) (*types.DeleteTenantWorkspaceResponse, error) {
 	ctx, span := observability.StartServiceSpan(ctx, "service.DefaultService.DeleteTenantWorkspace")
 	defer span.End()
@@ -199,40 +198,21 @@ func (s *DefaultService) DeleteTenantWorkspace(ctx context.Context, req types.De
 		return nil, apperr.Forbidden("only the workspace owner can delete the workspace")
 	}
 
-	var name, subStatus string
+	var subStatus string
 	err = s.dbPool.QueryRow(ctx,
-		`SELECT name, COALESCE(subscription_status, '') FROM tenants WHERE id = $1 AND deleted_at IS NULL`,
+		`SELECT COALESCE(subscription_status, '') FROM tenants WHERE id = $1 AND deleted_at IS NULL`,
 		scope.TenantID,
-	).Scan(&name, &subStatus)
+	).Scan(&subStatus)
 	if err != nil {
 		return nil, s.LogDomainError(ctx, "delete_workspace", err)
-	}
-	if strings.TrimSpace(req.ConfirmationName) != strings.TrimSpace(name) {
-		return nil, apperr.BadRequest("confirmation name does not match workspace name")
 	}
 	if openSubscriptionStatuses[strings.ToLower(strings.TrimSpace(subStatus))] {
 		return nil, apperr.Conflict("cancel or resolve billing before deleting the workspace")
 	}
-
-	tag, err := s.dbPool.Exec(ctx,
-		`UPDATE tenants SET deleted_at = NOW(), is_active = FALSE, updated_at = NOW() WHERE id = $1 AND deleted_at IS NULL`,
-		scope.TenantID,
-	)
+	_, restoreUntil, err := s.workspaces.Delete(ctx, scope.TenantID, req.ConfirmationName, scope.UserID)
 	if err != nil {
 		return nil, s.LogDomainError(ctx, "delete_workspace", err)
 	}
-	if tag.RowsAffected() == 0 {
-		return nil, apperr.NotFound("Tenant", scope.TenantID)
-	}
-	platformhttp.InvalidateTenantCache(scope.TenantID)
-	authcore.ForgetTenantUserStatus(scope.TenantID)
-	authcore.DisconnectTenantWS(scope.TenantID)
-	authcore.PublishRBACPolicyInvalidation(tenant.WithScope(ctx, tenant.Scope{TenantID: scope.TenantID}), "")
-	if s.auditWriter != nil {
-		s.auditWriter.Write(ctx, "Tenant", scope.TenantID, "workspace_deleted", map[string]any{
-			"name":       name,
-			"deleted_by": scope.UserID,
-		})
-	}
-	return &types.DeleteTenantWorkspaceResponse{Success: true, Message: "workspace deleted"}, nil
+	workspacedata.ApplyToSessions(ctx, scope.TenantID, true)
+	return &types.DeleteTenantWorkspaceResponse{Success: true, Message: "workspace deleted", RestoreUntil: restoreUntil}, nil
 }

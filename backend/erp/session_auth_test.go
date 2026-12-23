@@ -425,6 +425,9 @@ func TestPlatformOperatorRefusals(t *testing.T) {
 	}{
 		{"manage delegate saving a plan", manager, "/api/v1/functions/platformSavePlan", true},
 		{"manage delegate deleting a workspace", manager, "/api/v1/functions/platformDeleteTenant", true},
+		{"manage delegate restoring a workspace", manager, "/api/v1/functions/platformRestoreTenant", true},
+		{"manage delegate letting an erasure go on", manager, "/api/v1/functions/platformHoldWorkspaceErasure", true},
+		{"owner restoring a workspace", owner, "/api/v1/functions/platformRestoreTenant", false},
 		{"manage delegate assigning tenant admin", manager, "/api/v1/functions/assignTenantAdmin", true},
 		{"manage delegate assigning super admin", manager, "/api/v1/functions/assignSuperAdmin", true},
 		{"manage delegate accessing cross-tenant SystemSetting", manager, "/api/v1/entities/SystemSetting", true},

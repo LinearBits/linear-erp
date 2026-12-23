@@ -5,4 +5,4 @@ import (
 	"github.com/LinearBits/linear-erp/internal/platform/entityplugin"
 )
 
-var pluginManifest = entityplugin.BuildPromotedManifest(subscriptionstypes.PluginSpec())
+var pluginManifest = entityplugin.BuildPromotedManifest(subscriptionstypes.PluginSpec()).WithPersonalData(personalData...)

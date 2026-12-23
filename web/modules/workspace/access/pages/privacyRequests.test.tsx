@@ -1,0 +1,212 @@
+/** @vitest-environment happy-dom */
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { MemoryRouter } from 'react-router-dom';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+const mocks = vi.hoisted(() => ({
+  call: vi.fn(),
+  push: vi.fn(),
+  answers: {} as Record<string, unknown>,
+  errors: {} as Record<string, string>,
+  denied: new Set<string>(),
+}));
+vi.mock('@linearbits/sdk/ui', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@linearbits/sdk/ui')>()),
+  useToast: () => ({ push: mocks.push }),
+}));
+vi.mock('@erp-platform/api/useErpResource', () => ({
+  invalidateErpResources: vi.fn(),
+  useErpResource: (key: string | null) => {
+    const find = <T,>(from: Record<string, T>) =>
+      from[Object.keys(from).find((prefix) => key?.startsWith(prefix)) ?? ''];
+    return {
+      data: find(mocks.answers),
+      error: find(mocks.errors) ?? null,
+      errorStatus: null,
+      loading: false,
+      reload: vi.fn(),
+      updatedAt: null,
+    };
+  },
+}));
+vi.mock('@erp-platform/api/client', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@erp-platform/api/client')>()),
+  callErpFunction: mocks.call,
+}));
+vi.mock('@erp/hooks/useErpSession', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@erp/hooks/useErpSession')>()),
+  useErpCan: () => (permission: string) => !mocks.denied.has(permission),
+}));
+vi.mock('@erp/components/RefPicker', () => ({
+  RefPicker: ({ value, onChange }: { value: string; onChange: (id: string) => void }) => (
+    <input aria-label="Person" value={value} onChange={(e) => onChange(e.target.value)} />
+  ),
+}));
+
+import { heldText, isOverdue, namesRule, type PrivacyRequestDetails } from '../lib/privacy';
+import PrivacyPage from './PrivacyPage';
+
+const LIST = 'access:privacy:list:';
+const REQUEST = 'access:privacy:request:';
+const erase: PrivacyRequestDetails = {
+  id: 'r-1',
+  person_kind: 'customer',
+  person_id: 'c-1',
+  person_name: 'Nadia Mansour',
+  kind: 'erase',
+  status: 'open',
+  received_on: '2020-01-01',
+  due_on: '2020-01-31',
+  requested_by: 'Mona Adel',
+  removed: [],
+  held: [
+    { label: 'Customer details', records: 1 },
+    { label: 'Invoices', records: 3, name_stays: 2 },
+  ],
+  blockers: [],
+  replacement: 'Removed customer',
+  keep_names_years: 7,
+  can_approve: true,
+  needs_reason: false,
+};
+
+function show(at = '/erp/access/privacy') {
+  render(
+    <MemoryRouter initialEntries={[at]}>
+      <PrivacyPage />
+    </MemoryRouter>,
+  );
+}
+const button = (name: string | RegExp) =>
+  screen.getByRole<HTMLButtonElement>('button', { name, hidden: true });
+
+beforeEach(() => {
+  mocks.answers = { [LIST]: { requests: [erase], total: 1, open: 1, overdue: 1 } };
+  mocks.errors = {};
+  mocks.denied.clear();
+});
+afterEach(() => {
+  cleanup();
+  vi.clearAllMocks();
+  vi.unstubAllGlobals();
+});
+
+describe('what the screens say', () => {
+  it('counts what is kept and names the rule', () => {
+    expect(heldText({ label: 'Invoices', records: 3, name_stays: 2 })).toBe(
+      '3 records, the name stays on 2',
+    );
+    expect(heldText({ label: 'Notes', records: 1 })).toBe('1 record');
+    expect(namesRule(0, 'Gone')).toBe('The name becomes “Gone” everywhere, on old documents too.');
+    expect(namesRule(1, 'Gone')).toContain('keep the name for 1 year from their date');
+  });
+
+  it('is overdue only while open and after the day itself', () => {
+    expect(isOverdue(erase, '2020-01-31')).toBe(false);
+    expect(isOverdue(erase, '2020-02-01')).toBe(true);
+    expect(isOverdue({ ...erase, status: 'completed' }, '2020-02-01')).toBe(false);
+  });
+});
+
+describe('Privacy requests', () => {
+  it('lists them and says which are late', () => {
+    show();
+    expect(screen.getByText('Overdue')).toBeTruthy();
+    expect(screen.getByText(/1 overdue/)).toBeTruthy();
+  });
+
+  it('says when nothing is waiting, and when the list could not load', () => {
+    mocks.answers = { [LIST]: { requests: [], total: 0, open: 0, overdue: 0 } };
+    show();
+    expect(screen.getByText('Nothing to answer')).toBeTruthy();
+    cleanup();
+    mocks.answers = {};
+    mocks.errors = { [LIST]: 'Server is busy' };
+    show();
+    expect(screen.getByText('Privacy requests could not load')).toBeTruthy();
+  });
+
+  it('starts one for the person a profile page sent', async () => {
+    mocks.call.mockResolvedValue({ ...erase, id: 'r-2' });
+    show('/erp/access/privacy?for=employee%3Ae-9');
+    expect(screen.getByLabelText<HTMLInputElement>('Person').value).toBe('e-9');
+    fireEvent.click(button('To be erased'));
+    fireEvent.click(button('Record request'));
+    await act(async () => {});
+    expect(mocks.call).toHaveBeenCalledWith(
+      'createPrivacyRequest',
+      expect.objectContaining({ person_kind: 'employee', person_id: 'e-9', kind: 'erase' }),
+    );
+  });
+
+  it('erases after a confirmation', async () => {
+    mocks.answers[REQUEST] = erase;
+    mocks.call.mockResolvedValue({ ...erase, status: 'completed' });
+    show('/erp/access/privacy?request=r-1');
+    expect(screen.getByText('3 records, the name stays on 2')).toBeTruthy();
+    fireEvent.click(button('Erase for good'));
+    expect(mocks.call).not.toHaveBeenCalled();
+    const dialog = await screen.findByRole('alertdialog');
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Erase for good' }));
+    await act(async () => {});
+    expect(mocks.call).toHaveBeenCalledWith('decidePrivacyRequest', {
+      id: 'r-1',
+      decision: 'erase',
+      reason: '',
+    });
+  });
+
+  it('holds back while something is open, and asks the only approver for a reason', () => {
+    mocks.answers[REQUEST] = { ...erase, blockers: ['The customer still has store credit.'] };
+    show('/erp/access/privacy?request=r-1');
+    expect(screen.getByText('The customer still has store credit.')).toBeTruthy();
+    expect(button('Erase for good').disabled).toBe(true);
+    cleanup();
+    mocks.answers[REQUEST] = { ...erase, needs_reason: true };
+    show('/erp/access/privacy?request=r-1');
+    expect(button('Erase for good').disabled).toBe(true);
+    fireEvent.change(screen.getByLabelText(/Reason/), { target: { value: 'I run it alone' } });
+    expect(button('Erase for good').disabled).toBe(false);
+  });
+
+  it('leaves the erasure to somebody else when the caller recorded the request', () => {
+    mocks.answers[REQUEST] = { ...erase, can_approve: false };
+    show('/erp/access/privacy?request=r-1');
+    expect(screen.queryByRole('button', { name: 'Erase for good', hidden: true })).toBeNull();
+    expect(screen.getByText(/somebody else has to approve/)).toBeTruthy();
+  });
+
+  it('downloads the copy through a fresh link', async () => {
+    const assign = vi.fn();
+    vi.stubGlobal('location', { ...window.location, assign });
+    mocks.answers[REQUEST] = { ...erase, kind: 'export' };
+    mocks.call.mockResolvedValue({ url: '/copy?sig=x' });
+    show('/erp/access/privacy?request=r-1');
+    fireEvent.click(button('Download the copy'));
+    await act(async () => {});
+    expect(mocks.call).toHaveBeenCalledWith('getPrivacyCopyLink', { id: 'r-1' });
+    expect(assign).toHaveBeenCalledWith('/copy?sig=x');
+  });
+
+  it('saves the company rules', async () => {
+    mocks.answers['access:privacy:settings'] = {
+      customer_name: 'Removed customer',
+      employee_name: 'Former employee',
+      keep_names_years: 7,
+      answer_days: 30,
+    };
+    mocks.call.mockResolvedValue({});
+    show();
+    fireEvent.click(button('Rules'));
+    fireEvent.change(screen.getByLabelText(/Years invoices and payslips/), {
+      target: { value: '0' },
+    });
+    expect(screen.getByText(/everywhere, on old documents too/)).toBeTruthy();
+    fireEvent.click(button('Save rules'));
+    await act(async () => {});
+    expect(mocks.call).toHaveBeenCalledWith(
+      'savePrivacySettings',
+      expect.objectContaining({ keep_names_years: 0, answer_days: 30 }),
+    );
+  });
+});

@@ -187,7 +187,8 @@ Each directory in `backend/internal/modules` is a plugin. It publishes a manifes
 
 - its ID, title, version and default state;
 - the capabilities it provides, requires and uses;
-- its permissions, entities, functions and events.
+- its permissions, entities, functions and events;
+- the personal data in its tables (`PersonalData`), see [Privacy requests](#privacy-requests).
 
 A module never imports another module. When Sales needs stock, it asks for the inventory capability declared in [`plugincaps`](../backend/internal/platform/plugincaps). `Requires` names a capability the module cannot work without, and it must stay inside the suite or the kernel. `Uses` names one that is consumed only while its provider is enabled, which is how suites cooperate without depending on each other. Ports are resolved for each call with the caller's context, so a module turned off for one tenant is off for that tenant only.
 
@@ -207,6 +208,36 @@ A module can act on another module's record without either knowing the other. [`
 - They run for writes through the entity services: screens, the API, imports and bulk edits. A module function that writes its own tables with SQL passes no hook. Follow its event for that, and for any work that must not be lost: the outbox repeats an event, nothing repeats a hook.
 
 On the web, `recordExtensions` in a module's manifest adds a panel, a tab or an action to another module's record pages ([guide](../web/apps/erp/README.md#extending-another-modules-records)). Loyalty uses both sides: it shows a customer's points on their page, can give new customers welcome points, and can keep a customer with points left from being archived.
+### Privacy requests
+
+A customer or a former employee can ask for a copy of their data or to be erased. Neither [`personaldata`](../backend/internal/platform/personaldata), which answers both, nor any module knows another module's tables. Each module declares its own with `PersonalData(...)` in its manifest: which rows belong to the person, which columns hold their name, which are emptied, which hold uploaded files, and what has to be settled before an erasure.
+
+```go
+{
+	Table: "invoices", Of: pluginkit.PersonCustomer, Label: "Invoices",
+	Names: []string{"customer_name"}, Clear: []string{"customer_email"},
+	Document: "invoice_date",
+}
+```
+
+- `Document` names the date of a record the law makes the business keep complete. Its name stays for the years the company set, and a job replaces it after that.
+- `OnlyNamed` marks records about something else that carry the person's name, such as the cashier of a sale. The name is replaced, and the record is not in the person's copy.
+- The amounts of a record are never changed.
+
+`TestPersonalData_InEveryTable` fails when a table points at a customer, an employee or an account, or has a column that looks personal, and no module declares it. It then erases a person from a database with a row in every table and looks for what is left.
+
+The audit log, old revisions of records and queued events are cleaned by one database function, `redact_erased_person`. It accepts only a completed erasure request of the caller's own workspace.
+
+### File imports
+
+The [`export`](../backend/internal/modules/export) module runs the imports of the wizard. The browser reads the file and sends its rows; the server does the rest, so a closed page or a restart does not end an import.
+
+1. `createImport` and `addImportRows` store the rows in `import_rows`.
+2. `checkImport` tries 100 rows at a time against the live records in a savepoint that it always rolls back, and keeps only what would happen to each. The wizard calls it until no row is unchecked.
+3. `startImport` hands the import to the job `file-imports`, which brings in 50 rows per transaction as the person who started it, through the same policy, validation and hooks as the entity API. Their rights are read again for every step.
+4. `undoImport` removes what the import added and gives changed records their old values back, for 30 days. A record that something else points at since, or that was edited since, stays and is reported. A kind of record that is never deleted is archived and gives up its code, so the corrected file can bring it in again.
+
+What can be imported, and by which fields a record that is already there is recognised, is in `import_targets.go`; `importCatalog.test.ts` keeps the web's list the same.
 
 ### HTTP surface
 
