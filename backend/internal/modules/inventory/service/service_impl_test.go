@@ -78,6 +78,14 @@ func (permissiveInventoryAuthPort) ApplyDataScopeToFilters(ctx context.Context, 
 	return filters
 }
 
+func (permissiveInventoryAuthPort) BranchLimit(context.Context, string, string) ([]string, bool) {
+	return nil, false
+}
+
+func (permissiveInventoryAuthPort) RoleRecordFilters(_ context.Context, _ string, filters map[string]any) map[string]any {
+	return filters
+}
+
 // testCatalogProductSnapshot backs CapCatalogProductSnapshot from the CRUD port so
 // stock-policy / product-sync paths work in unit tests without importing catalog.
 type testCatalogProductSnapshot struct {

@@ -34,6 +34,14 @@ func (allowAll) ApplyDataScopeToFilters(_ context.Context, _ string, filters map
 	return filters
 }
 
+func (allowAll) BranchLimit(context.Context, string, string) ([]string, bool) {
+	return nil, false
+}
+
+func (allowAll) RoleRecordFilters(_ context.Context, _ string, filters map[string]any) map[string]any {
+	return filters
+}
+
 // fieldRole hides fields from a role (neither read nor written), keeps rows
 // out of its data scope, and denies resource:action pairs.
 type fieldRole struct {

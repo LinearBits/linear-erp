@@ -6,6 +6,7 @@ import (
 	"context"
 
 	catalogmodule "github.com/LinearBits/linear-erp/internal/modules/catalog"
+	"github.com/LinearBits/linear-erp/internal/platform/authcore"
 	"github.com/LinearBits/linear-erp/internal/platform/entitywire"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
 	"github.com/LinearBits/linear-erp/internal/platform/pluginkit"
@@ -67,6 +68,14 @@ func (permissiveIntegrationAuthPort) StripReadRestrictedFields(ctx context.Conte
 
 func (permissiveIntegrationAuthPort) ApplyDataScopeToFilters(ctx context.Context, entity string, filters map[string]any) map[string]any {
 	return filters
+}
+
+func (permissiveIntegrationAuthPort) BranchLimit(ctx context.Context, resource, action string) ([]string, bool) {
+	return authcore.BranchLimit(ctx, resource, authcore.NormalizeAction(action))
+}
+
+func (permissiveIntegrationAuthPort) RoleRecordFilters(ctx context.Context, entity string, filters map[string]any) map[string]any {
+	return authcore.RoleRecordFilters(ctx, entity, filters)
 }
 
 // emptySalesPromotions returns empty promotion lists so POS init data tests
