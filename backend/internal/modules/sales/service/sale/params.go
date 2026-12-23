@@ -75,6 +75,8 @@ type Params struct {
 	// charge the till took on it, checked by serviceChargeFor.
 	OrderType     string
 	ServiceCharge decimal.Decimal
+	// OnlineOrderID is the online order the sale takes the money for.
+	OnlineOrderID string
 	AppliedPromos []byte
 	// LogicApplied are the published rules that decided the sale, recorded
 	// server-side while it is checked; never read from the request.

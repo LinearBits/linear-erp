@@ -24,6 +24,8 @@ var salesManifest = pluginkit.New("sales").
 		pluginkit.Capability(plugincaps.CapQuotationDrafts),
 		pluginkit.Capability(plugincaps.CapCustomerPapers),
 		pluginkit.Capability(plugincaps.CapReturnSettlement),
+		// An order from the public page is priced as the till would.
+		pluginkit.Capability(plugincaps.CapOrderQuotes),
 	).
 	Requires(
 		pluginkit.Capability(plugincaps.CapAuthorization),
@@ -66,6 +68,8 @@ var salesManifest = pluginkit.New("sales").
 		pluginkit.Capability(plugincaps.CapTicketBilling),
 		pluginkit.Capability(plugincaps.CapBookingBilling),
 		pluginkit.Capability(plugincaps.CapMembershipBilling),
+		// The sale that takes the money for an online order finishes it.
+		pluginkit.Capability(plugincaps.CapOnlineOrders),
 		// The copy of an invoice its customer was sent is kept with it.
 		pluginkit.Capability(plugincaps.CapAttachments),
 		// The electronic form of an invoice, attached to its email.

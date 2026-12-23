@@ -50,4 +50,18 @@ var personalData = []pluginkit.PersonalTable{
 		Where:     "t.session_id IN (SELECT s.id FROM cashier_sessions s WHERE s.tenant_id = $1 AND (s.cashier_id = $2 OR s.cashier_id = ANY ($3)))",
 		Names:     []string{"fired_by_name"},
 	},
+	{
+		Table: "pos_kitchen_tickets", Of: pluginkit.PersonCustomer, Label: "Kitchen tickets",
+		OnlyNamed: true,
+		Where:     "t.id IN (SELECT o.kitchen_ticket_id FROM online_orders o WHERE o.tenant_id = $1 AND o.customer_id = $2)",
+		Clear:     []string{"notes"},
+	},
+	{
+		// An order names its customer only once a till sale to them paid for it.
+		// Every other guest's details go 90 days after the order (online.ForgetGuests).
+		Table: "online_orders", Of: pluginkit.PersonCustomer, Label: "Online orders",
+		Names: []string{"guest_name"},
+		Clear: []string{"phone", "address", "note"},
+		Set:   map[string]string{"lines": "(SELECT COALESCE(jsonb_agg(l - 'note'), '[]'::jsonb) FROM jsonb_array_elements(t.lines) l)"},
+	},
 }

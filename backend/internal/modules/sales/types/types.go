@@ -74,8 +74,11 @@ type ProcessSaleRequest struct {
 	// (Settings → POS).
 	OrderType     string           `json:"order_type,omitempty"`
 	ServiceCharge *decimal.Decimal `json:"service_charge,omitempty"`
-	TenantID      string           `json:"tenant_id"`
-	CompanyID     string           `json:"company_id"`
+	// OnlineOrderID is the order from the public page this sale takes the money
+	// for. It is finished with the sale, and only once.
+	OnlineOrderID string `json:"online_order_id,omitempty"`
+	TenantID      string `json:"tenant_id"`
+	CompanyID     string `json:"company_id"`
 }
 
 // SalePaymentDetails are the tender references a sale records beside its

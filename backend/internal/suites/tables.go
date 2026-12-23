@@ -95,6 +95,8 @@ var tableOwners = map[string]string{
 	"platform_announcements":                       "platformadmin",
 	"platform_demo_requests":                       "platformadmin",
 	"platform_feature_flag_bundles":                "platformadmin",
+	"online_order_pages":                           "pos",
+	"online_orders":                                "pos",
 	"pos_audit_log":                                "pos",
 	"pos_currency_relabel_000342":                  "pos",
 	"pos_devices":                                  "pos",

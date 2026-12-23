@@ -19,6 +19,8 @@ func AllCapabilityVersions() []CapabilityVersion {
 		CapInvoiceStock,
 		CapInvoiceUnits,
 		CapSalesOrderStock,
+		CapOrderQuotes,
+		CapOnlineOrders,
 		CapTicketBilling,
 		CapBookingBilling,
 		CapMembershipBilling,

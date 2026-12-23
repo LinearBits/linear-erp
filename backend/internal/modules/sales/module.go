@@ -136,6 +136,9 @@ func (m *SalesModule) RegisterCapabilities(registry pluginkit.ServiceRegistry, e
 		pluginkit.BindCapability(plugincaps.CapQuotationDrafts, NewQuotationDrafts(m.deps)),
 		pluginkit.BindCapability(plugincaps.CapInvoiceEmails, service.NewInvoiceEmailQueue(m.deps.DB, m.deps.TxMgr)),
 	)
+	if quotes, ok := m.svc.(plugincaps.OrderQuotePort); ok {
+		pluginkit.RegisterCapabilityBindings(registry, pluginkit.BindCapability(plugincaps.CapOrderQuotes, quotes))
+	}
 	if papers, ok := m.svc.(plugincaps.CustomerPapersPort); ok {
 		pluginkit.RegisterCapabilityBindings(registry, pluginkit.BindCapability(plugincaps.CapCustomerPapers, papers))
 	}

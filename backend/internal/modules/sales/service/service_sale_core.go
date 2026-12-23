@@ -167,6 +167,7 @@ func (s *DefaultService) parseSaleParams(
 		VerifiedAge:           req.VerifiedAge,
 		OrderType:             OrderType,
 		ServiceCharge:         ServiceCharge,
+		OnlineOrderID:         strings.TrimSpace(req.OnlineOrderID),
 		AppliedPromos:         req.AppliedPromos,
 		CouponCode:            strings.TrimSpace(req.CouponCode),
 		CouponDiscount:        req.CouponDiscount,
@@ -287,6 +288,9 @@ func (s *DefaultService) ProcessSaleTransaction(
 		}
 		issuedTickets, err := s.billSaleSources(txCtx, p)
 		if err != nil {
+			return err
+		}
+		if err := s.finishOnlineOrder(txCtx, p); err != nil {
 			return err
 		}
 		if err := s.recordSaleTip(txCtx, repo, p); err != nil {

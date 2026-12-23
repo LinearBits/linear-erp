@@ -238,6 +238,8 @@ var (
 	InvoiceStockCapability           = CapabilityRef[plugincaps.InvoiceStockPort](plugincaps.CapInvoiceStock)
 	InvoiceUnitsCapability           = CapabilityRef[plugincaps.InvoiceUnitsPort](plugincaps.CapInvoiceUnits)
 	SalesOrderStockCapability        = CapabilityRef[plugincaps.SalesOrderStockPort](plugincaps.CapSalesOrderStock)
+	OrderQuotesCapability            = CapabilityRef[plugincaps.OrderQuotePort](plugincaps.CapOrderQuotes)
+	OnlineOrdersCapability           = CapabilityRef[plugincaps.OnlineOrderSalesPort](plugincaps.CapOnlineOrders)
 	TicketBillingCapability          = CapabilityRef[plugincaps.SourceBillingPort](plugincaps.CapTicketBilling)
 	BookingBillingCapability         = CapabilityRef[plugincaps.SourceBillingPort](plugincaps.CapBookingBilling)
 	MembershipBillingCapability      = CapabilityRef[plugincaps.SourceBillingPort](plugincaps.CapMembershipBilling)

@@ -148,6 +148,9 @@ func (s *DefaultService) VoidSale(ctx context.Context, req types.VoidSaleRequest
 		if txErr := s.unbillVoidedSale(txCtx, existing, id, reason); txErr != nil {
 			return txErr
 		}
+		if txErr := s.reopenOnlineOrder(txCtx, id); txErr != nil {
+			return txErr
+		}
 		if txErr := s.restoreVoidStock(txCtx, repo, existing, tenantID, companyID, id, reason, now); txErr != nil {
 			return txErr
 		}
