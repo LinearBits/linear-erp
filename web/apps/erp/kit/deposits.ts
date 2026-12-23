@@ -54,6 +54,19 @@ export interface OrderDeposits {
   readonly can_take: boolean;
   readonly take_refusal?: string;
   readonly deposits: readonly Deposit[];
+  /** What was agreed when the goods were set aside at a till; absent for an ordinary order. */
+  readonly layaway?: Layaway;
+}
+
+/** Goods set aside at a till until they are paid for (`createLayaway`). */
+export interface Layaway {
+  readonly state: 'open' | 'collected' | 'cancelled' | string;
+  /** The last day to pay and collect (YYYY-MM-DD). */
+  readonly collect_by: string;
+  readonly late: boolean;
+  /** The share of what was paid that stays with the shop if it is cancelled. */
+  readonly keep_percent: number;
+  readonly cancel_reason?: string;
 }
 
 /** The part of a deposit call that names its document. */

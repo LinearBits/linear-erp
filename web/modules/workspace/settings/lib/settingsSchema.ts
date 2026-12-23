@@ -97,6 +97,7 @@ export function coerceSettingValue(field: SettingField, raw: unknown): SettingVa
     case 'text':
     case 'longtext':
     case 'warehouse':
+    case 'income-account':
       return typeof value === 'string'
         ? value.trim()
         : typeof value === 'number'
@@ -178,6 +179,7 @@ export function parseSettingInput(
         ? { error: `${field.label}: at most ${field.maxLength} characters.` }
         : { value: text };
     case 'warehouse':
+    case 'income-account':
       return { value: text };
   }
 }
@@ -221,6 +223,8 @@ export function describeSetting(field: SettingField, value: SettingValue): strin
       return field.unit ? `${value} ${field.unit}` : String(value);
     case 'warehouse':
       return value === '' ? 'Company default' : 'A chosen warehouse';
+    case 'income-account':
+      return value === '' ? 'None' : 'A chosen account';
     case 'time':
       return value === '' ? 'Off' : String(value);
     default:

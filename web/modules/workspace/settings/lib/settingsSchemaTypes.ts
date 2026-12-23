@@ -39,6 +39,8 @@ export type SettingField = FieldBase &
     | { readonly type: 'time'; readonly defaultValue: string }
     /** A Warehouse id, or empty for the company default. */
     | { readonly type: 'warehouse'; readonly defaultValue: string }
+    /** An income account's id, or empty while none is chosen. */
+    | { readonly type: 'income-account'; readonly defaultValue: string }
   );
 
 export interface SettingsSection {

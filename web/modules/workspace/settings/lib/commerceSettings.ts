@@ -121,6 +121,54 @@ export const SALES_SETTINGS: ModuleSettingsSchema = {
       ],
     },
     {
+      title: 'Goods set aside at the till',
+      fields: [
+        {
+          key: 'layaway',
+          label: 'Set goods aside for customers who pay in parts',
+          type: 'boolean',
+          defaultValue: false,
+          hint: 'The till takes a first payment and holds the goods until they are paid in full. They count as sold, with their invoice and VAT, on the day the customer collects them.',
+        },
+        {
+          key: 'layaway_days',
+          label: 'The customer pays the rest within',
+          type: 'integer',
+          defaultValue: 30,
+          min: 1,
+          max: 730,
+          unit: 'days',
+        },
+        {
+          key: 'layaway_first_percent',
+          label: 'The first payment is at least',
+          type: 'integer',
+          defaultValue: 20,
+          min: 0,
+          max: 100,
+          unit: '%',
+        },
+        {
+          key: 'layaway_keep_percent',
+          label: 'If the customer cancels, the shop keeps',
+          type: 'integer',
+          defaultValue: 0,
+          min: 0,
+          max: 100,
+          unit: '% of what was paid',
+          zeroLabel: 'Nothing',
+          hint: '0 gives everything back. Each customer keeps the terms of the day their goods were set aside. Check what your local consumer rules allow.',
+        },
+        {
+          key: 'layaway_keep_account_id',
+          label: 'Income account for what the shop keeps',
+          type: 'income-account',
+          defaultValue: '',
+          hint: 'Needed only when the shop keeps a part. Your accountant can say which one.',
+        },
+      ],
+    },
+    {
       title: 'Gift cards',
       fields: [
         {

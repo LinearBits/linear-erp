@@ -208,6 +208,52 @@ describe('the deposit of an order', () => {
     );
   });
 
+  it('puts a deposit on an invoice left unpaid, and offers it only then', async () => {
+    show();
+    expect(screen.queryByRole('button', { name: 'Use on its invoices' })).toBeNull();
+    cleanup();
+    show({ paid: 0 });
+    fireEvent.click(button('Use on its invoices'));
+    await waitFor(() =>
+      expect(call).toHaveBeenCalledWith('applyOrderDeposits', { sales_order_id: 'so-1' }),
+    );
+    expect(toast).toHaveBeenCalledWith(expect.stringContaining('unpaid invoices'), 'success');
+  });
+
+  it('says the goods are set aside at the till, and until when', () => {
+    show({ layaway: { state: 'open', collect_by: '2026-12-30', late: true, keep_percent: 0 } });
+    expect(document.body.textContent).toMatch(/Goods set aside at the tillUntil .*late/);
+  });
+
+  it('gives the customer more time, and says why the server refuses a day', async () => {
+    const layaway = { state: 'open', collect_by: '2026-12-30', late: false, keep_percent: 0 };
+    show({ layaway });
+    fireEvent.click(button('Change the last day'));
+    type(/Collect by/, '');
+    fireEvent.click(button('Save'));
+    expect(screen.getByText('Choose the last day to collect.')).toBeTruthy();
+    expect(call).not.toHaveBeenCalled();
+    call.mockRejectedValueOnce(new Error('The last day to collect is today or later.'));
+    type(/Collect by/, '2020-01-01');
+    fireEvent.click(button('Save'));
+    expect(await screen.findByText('The last day to collect is today or later.')).toBeTruthy();
+    type(/Collect by/, '2027-02-10');
+    fireEvent.click(button('Save'));
+    await waitFor(() => expect(toast).toHaveBeenCalledTimes(1));
+    expect(call).toHaveBeenLastCalledWith('changeLayawayDate', {
+      sales_order_id: 'so-1',
+      collect_by: '2027-02-10',
+    });
+    cleanup();
+    denied.add('sales_orders:edit');
+    show({ layaway });
+    expect(screen.queryByRole('button', { name: 'Change the last day' })).toBeNull();
+    cleanup();
+    denied.clear();
+    show({ layaway: { ...layaway, state: 'collected' } });
+    expect(screen.queryByRole('button', { name: 'Change the last day' })).toBeNull();
+  });
+
   it('asks for an amount instead of a share', async () => {
     show();
     fireEvent.click(button('Change'));

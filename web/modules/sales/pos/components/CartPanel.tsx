@@ -3,6 +3,7 @@ import {
   CalendarCheck,
   ChevronDown,
   Gift,
+  PackageCheck,
   PauseCircle,
   Percent,
   Sparkles,
@@ -113,6 +114,7 @@ export function CartPanel({
   onCartDiscount,
   onGiftCard,
   onBooking,
+  onSetAside,
   giftCardBlocked = null,
   onPark,
   onClear,
@@ -183,6 +185,8 @@ export function CartPanel({
   readonly onGiftCard?: (() => void) | undefined;
   /** Opens the customer's bookings to charge one; undefined without a customer or bookings. */
   readonly onBooking?: (() => void) | undefined;
+  /** Sets the goods aside for a customer who pays in parts; absent when the shop does not. */
+  readonly onSetAside?: (() => void) | undefined;
   /** Why gift cards cannot be sold right now (the till is offline). */
   readonly giftCardBlocked?: string | null | undefined;
   readonly onPark: () => void;
@@ -454,6 +458,15 @@ export function CartPanel({
               icon={<CalendarCheck aria-hidden="true" className="size-4" />}
               title="Charge one of this customer's bookings"
               onClick={onBooking}
+            />
+          )}
+          {onSetAside && (
+            <OrderAction
+              label="Set aside"
+              icon={<PackageCheck aria-hidden="true" className="size-4" />}
+              title="Hold these goods for a customer who pays for them in parts"
+              disabled={empty}
+              onClick={onSetAside}
             />
           )}
           <OrderAction

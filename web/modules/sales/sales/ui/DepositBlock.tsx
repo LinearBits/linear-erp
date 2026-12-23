@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { Btn, chromeText, cn, Skeleton } from '@linearbits/sdk/ui';
+import { Btn, chromeText, cn, Skeleton, useToast } from '@linearbits/sdk/ui';
+import { callErpFunction } from '@erp-platform/api/client';
 import type { ErpResource } from '@erp-platform/api/useErpResource';
 import {
   depositMethodLabel,
@@ -11,16 +12,18 @@ import {
 import type { ErpRecord } from '@erp/kit/entity';
 import { formatMoney } from '@erp/kit/format';
 import { useErpCan } from '@erp/hooks/useErpSession';
+import { invalidateAfterDeposit } from '@erp/components/DepositFields';
 import { LoadFailed } from '@erp/components/HubParts';
 import { hasDeposits, liveDeposits, releasable } from '../lib/deposits';
-import { mediumDay } from '../lib/format';
+import { errorText, mediumDay } from '../lib/format';
 import { AskDepositSheet } from './AskDepositSheet';
+import { CollectDaySheet } from './CollectDaySheet';
 import { Block, SideRow } from './DocumentInspector';
 import { ReturnKeptDialog } from './ReturnKeptDialog';
 import { ReleaseDepositSheet } from './ReleaseDepositSheet';
 import { TakeDepositSheet } from './TakeDepositSheet';
 
-type Open = 'ask' | 'take' | 'refund' | 'keep' | { readonly giveBack: DepositUse } | null;
+type Open = 'ask' | 'take' | 'refund' | 'keep' | 'day' | { readonly giveBack: DepositUse } | null;
 
 /**
  * The deposit of a sales order or a quotation: what it asks for, what it
@@ -36,7 +39,9 @@ export function DepositBlock({
   readonly read: ErpResource<OrderDeposits>;
 }) {
   const can = useErpCan();
+  const toast = useToast();
   const [open, setOpen] = useState<Open>(null);
+  const [using, setUsing] = useState(false);
   const data = read.data;
   const id = String(record.id);
   const mayEdit = can(document === 'order' ? 'sales_orders:edit' : 'quotations:edit');
@@ -49,6 +54,21 @@ export function DepositBlock({
   const money = (value: number) => formatMoney(value, data?.currency);
   const free = data ? releasable(data) : 0;
   const mayMove = can('payment:create');
+  // An invoice takes the deposit as it is issued; one left unpaid by a voided
+  // payment waits for somebody to say so.
+  const mayUse = document === 'order' && data && free > 0 && data.invoiced > data.paid;
+  const settle = async () => {
+    setUsing(true);
+    try {
+      await callErpFunction('applyOrderDeposits', { sales_order_id: id });
+      invalidateAfterDeposit();
+      toast.push('The deposit is used on the unpaid invoices of this order', 'success');
+    } catch (err) {
+      toast.push(errorText(err, 'That did not go through. Try again.'), 'error');
+    } finally {
+      setUsing(false);
+    }
+  };
   return (
     <Block
       title="Deposit"
@@ -74,6 +94,24 @@ export function DepositBlock({
       ) : (
         <>
           <dl className="m-0 flex flex-col gap-1">
+            {data.layaway && (
+              <SideRow label="Goods set aside at the till">
+                {data.layaway.state === 'open' ? (
+                  <>
+                    {`Until ${mediumDay(data.layaway.collect_by)}${data.layaway.late ? ', late' : ''} `}
+                    {mayEdit && (
+                      <Btn size="xs" variant="ghost" onClick={() => setOpen('day')}>
+                        Change the last day
+                      </Btn>
+                    )}
+                  </>
+                ) : data.layaway.state === 'collected' ? (
+                  'Collected'
+                ) : (
+                  'Cancelled'
+                )}
+              </SideRow>
+            )}
             {data.asked > 0 && (
               <SideRow label="Asked for">
                 {data.asked_percent
@@ -138,6 +176,11 @@ export function DepositBlock({
               )}
               {mayEdit && free > 0 && (
                 <>
+                  {mayUse && (
+                    <Btn size="xs" variant="primary" loading={using} onClick={() => void settle()}>
+                      Use on its invoices
+                    </Btn>
+                  )}
                   <Btn size="xs" variant="quiet" onClick={() => setOpen('refund')}>
                     Refund
                   </Btn>
@@ -156,6 +199,13 @@ export function DepositBlock({
 
       {open === 'ask' && (
         <AskDepositSheet document={document} record={record} onClose={() => setOpen(null)} />
+      )}
+      {data?.layaway && open === 'day' && (
+        <CollectDaySheet
+          orderId={id}
+          collectBy={data.layaway.collect_by}
+          onClose={() => setOpen(null)}
+        />
       )}
       {data && open === 'take' && (
         <TakeDepositSheet document={document} id={id} order={data} onClose={() => setOpen(null)} />

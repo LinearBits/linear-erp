@@ -16,6 +16,7 @@ type ApprovalAction =
   | 'void_sale'
   | 'process_return'
   | 'cash_refund'
+  | 'refund_deposit'
   | 'open_session'
   | 'close_session_with_variance'
   | 'cash_out'
@@ -29,6 +30,7 @@ const TOKEN_FIELD: Readonly<Record<ApprovalAction, string>> = {
   void_sale: 'approval_token',
   process_return: 'approval_token',
   cash_refund: 'cash_refund_approval_token',
+  refund_deposit: 'approval_token',
   open_session: 'approval_token',
   close_session_with_variance: 'approval_token',
   cash_out: 'approval_token',
@@ -42,6 +44,7 @@ const TITLES: Readonly<Record<ApprovalAction, string>> = {
   void_sale: 'Void a sale',
   process_return: 'A refund needs a manager',
   cash_refund: 'Cash back on a card sale',
+  refund_deposit: 'Money paid ahead goes back',
   open_session: 'Approve opening cash',
   close_session_with_variance: 'Approve drawer difference',
   cash_out: 'Approve cash paid out',
