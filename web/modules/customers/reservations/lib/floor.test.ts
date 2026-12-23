@@ -81,6 +81,18 @@ describe('floor plan', () => {
     expect(holdsAt(reservations[3]!, at(19))).toBe(false);
   });
 
+  it('holds a table for the minutes the seating rule gave the party', () => {
+    const big = { ...reservations[0]!, turn_minutes: 150 };
+    expect(holdsAt(big, at(21, 29))).toBe(true);
+    expect(holdsAt(big, at(21, 30))).toBe(false);
+    const small = { ...reservations[0]!, turn_minutes: 60 };
+    expect(holdsAt(small, at(19, 59))).toBe(true);
+    expect(holdsAt(small, at(20))).toBe(false);
+    // A party that comes an hour earlier has left by then.
+    expect(holdsAt(small, at(18))).toBe(false);
+    expect(holdsAt(small, at(18, 1))).toBe(true);
+  });
+
   it('keeps a seated party at its table for the slot, so its table is not offered again', () => {
     const seated = {
       id: 's',

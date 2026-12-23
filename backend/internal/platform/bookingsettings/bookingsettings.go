@@ -1,7 +1,7 @@
-// Package bookingsettings is what a company chose about email to customers
-// with an appointment or a table reservation (Settings > Bookings):
-// system_settings rows of the "bookings" category. Nothing is emailed until
-// the company switches it on.
+// Package bookingsettings is what a company chose about its appointments and
+// table reservations (Settings > Bookings): email to the customer and when a
+// deposit goes back. They are system_settings rows of the "bookings" category.
+// Nothing is emailed until the company switches it on.
 package bookingsettings
 
 import (
@@ -23,12 +23,17 @@ const (
 	KeyAppointmentEmails = "appointment_emails"
 	KeyReservationEmails = "reservation_emails"
 	KeyReminderHours     = "reminder_hours"
+	KeyDepositReturn     = "deposit_return_hours"
 )
 
 const (
 	DefaultReminderHours = 24
 	// MaxReminderHours is two weeks.
 	MaxReminderHours = 336
+
+	DefaultDepositReturnHours = 24
+	// MaxDepositReturnHours is thirty days.
+	MaxDepositReturnHours = 720
 )
 
 // Settings are one company's choices.
@@ -39,6 +44,9 @@ type Settings struct {
 	ReservationEmails bool
 	// ReminderHours is how long before the time the reminder goes; 0 is none.
 	ReminderHours int
+	// DepositReturnHours is how long before the table a guest has to cancel to
+	// get the deposit back.
+	DepositReturnHours int
 }
 
 // Lister reads system_settings rows (plugincaps.CRUDPort satisfies it).
@@ -48,7 +56,7 @@ type Lister interface {
 
 // Load reads the company's settings; a value never saved keeps its default.
 func Load(ctx context.Context, crud Lister, companyID string) (Settings, error) {
-	out := Settings{ReminderHours: DefaultReminderHours}
+	out := Settings{ReminderHours: DefaultReminderHours, DepositReturnHours: DefaultDepositReturnHours}
 	rows, _, err := crud.List(ctx, "SystemSetting", map[string]any{
 		"category": Category, "company_id": companyID, "__skip_total": true,
 	}, 100, 0)
@@ -67,6 +75,8 @@ func Load(ctx context.Context, crud Lister, companyID string) (Settings, error) 
 			out.ReservationEmails = value.(bool)
 		case KeyReminderHours:
 			out.ReminderHours, _ = wholeNumber(value)
+		case KeyDepositReturn:
+			out.DepositReturnHours, _ = wholeNumber(value)
 		}
 	}
 	return out, nil
@@ -83,6 +93,10 @@ func Validate(key string, value any) error {
 	case KeyReminderHours:
 		if n, ok := wholeNumber(value); !ok || n < 0 || n > MaxReminderHours {
 			return apperr.Validation(fmt.Sprintf("remind customers 0 to %d hours before", MaxReminderHours))
+		}
+	case KeyDepositReturn:
+		if n, ok := wholeNumber(value); !ok || n < 0 || n > MaxDepositReturnHours {
+			return apperr.Validation(fmt.Sprintf("a guest gets the deposit back when they cancel 0 to %d hours before", MaxDepositReturnHours))
 		}
 	default:
 		return apperr.Validation(fmt.Sprintf("unknown bookings setting %q", key))

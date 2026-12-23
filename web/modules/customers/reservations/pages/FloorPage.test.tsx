@@ -89,6 +89,7 @@ vi.mock('@erp-platform/api/useErpResource', () => ({
 const denied = new Set<string>();
 vi.mock('@erp/hooks/useErpSession', () => ({
   useErpCan: () => (permission: string) => !denied.has(permission),
+  useErpCurrency: () => 'USD',
 }));
 vi.mock('@erp/hooks/useRefLabels', () => ({
   useRefLabels: () => new Map([['l1', 'Terrace']]),
@@ -142,6 +143,30 @@ function renderFloor(query = '') {
 }
 
 describe('FloorPage', () => {
+  it('lists deposits held for guests who are not coming, whatever day is shown', () => {
+    renderFloor();
+    expect(screen.queryByRole('region', { name: /^Deposits to return or keep/ })).toBeNull();
+    cleanup();
+    fixtures['entity:Reservation:deposits-waiting'] = {
+      items: [
+        {
+          id: 'old',
+          name: 'Omar',
+          status: 'no_show',
+          party_size: 8,
+          reservation_time: '2026-11-20T19:00:00Z',
+          deposit_status: 'held',
+          deposit_amount: 120,
+        },
+      ],
+      total: 1,
+    };
+    renderFloor();
+    delete fixtures['entity:Reservation:deposits-waiting'];
+    const link = screen.getByRole('link', { name: /Omar.*party of 8.*\$120\.00/ });
+    expect(link.getAttribute('href')).toContain('/bookings?record=old');
+  });
+
   it('shows each layout as tables, or as one row per layout', () => {
     renderFloor();
     const floor = screen.getByRole('region', { name: 'Floor' });

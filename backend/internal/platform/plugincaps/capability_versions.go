@@ -31,6 +31,7 @@ func AllCapabilityVersions() []CapabilityVersion {
 		CapPromotionsLookup,
 		CapSalesLookup,
 		CapSalesCheckout,
+		CapVisitDeposits,
 		CapFinancePost,
 		CapJournalRequests,
 		CapFinanceLookup,

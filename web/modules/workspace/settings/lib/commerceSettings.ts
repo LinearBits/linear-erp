@@ -331,7 +331,7 @@ export const RECEIVING_SETTINGS: ModuleSettingsSchema = {
 export const BOOKINGS_SETTINGS: ModuleSettingsSchema = {
   category: 'bookings',
   title: 'Bookings',
-  description: 'What customers are emailed about their appointments and tables.',
+  description: 'What customers are emailed about their visits, and when a table deposit goes back.',
   backendModules: MODULE_SETTINGS_BACKEND_MODULES.bookings,
   sections: [
     {
@@ -361,6 +361,21 @@ export const BOOKINGS_SETTINGS: ModuleSettingsSchema = {
           unit: 'hours',
           zeroLabel: 'No reminder',
           hint: '0 sends no reminder.',
+        },
+      ],
+    },
+    {
+      title: 'Table deposits',
+      fields: [
+        {
+          key: 'deposit_return_hours',
+          label: 'A guest gets the deposit back when they cancel by',
+          type: 'integer',
+          defaultValue: 24,
+          min: 0,
+          max: 720,
+          unit: 'hours before',
+          hint: 'Later than that, or when they do not come, you are advised to keep it. Which tables need a deposit, and how much per guest, is your rule “Reservation seating policy”.',
         },
       ],
     },

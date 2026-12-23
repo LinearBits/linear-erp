@@ -178,7 +178,7 @@ A module appears for a member when the build includes its suite, the workspace h
 | [Events](web/modules/operations/events) | Events and their sessions, the tickets on sale for each, and the box office at the door. |
 | [Knowledge](web/modules/workspace/knowledge) | The team's knowledge base: articles written, reviewed, and published for everyone. |
 | [Memberships](web/modules/customers/memberships) | Customers enrolled in a membership tier, and the tiers with their discounts and prices. Selling or renewing a membership raises its invoice. |
-| [Reservations](web/modules/customers/reservations) | Table bookings, the floor they fill, and the areas and tables the floor has. |
+| [Reservations](web/modules/customers/reservations) | Table bookings, the floor they fill, the areas and tables the floor has, and the deposits held for large parties. |
 | [Subscriptions](web/modules/sales/subscriptions) | Recurring billing: what each customer subscribes to, what it costs, and when it bills next. |
 | [Support](web/modules/operations/support) | Help-desk tickets and customer cases, worked to resolution, with the articles that answer common questions. |
 

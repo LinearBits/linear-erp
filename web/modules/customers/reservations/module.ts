@@ -1,6 +1,7 @@
-import { Armchair, LayoutGrid } from 'lucide-react';
+import { Armchair, HandCoins, LayoutGrid } from 'lucide-react';
 import { defineEntitySurface } from '@erp/kit/entity';
 import { defineModule } from '@linearbits/sdk';
+import { DEPOSIT_STATUS } from './lib/deposit';
 import { RESERVATION_ACTIONS, RESERVATION_STATUS } from './statuses';
 
 const LAYOUT_STATUS = [
@@ -12,7 +13,8 @@ const LAYOUT_STATUS = [
  * Table reservations (linear-erp `domains/scheduling`: Reservations, Table
  * layouts and the reservations hub; backend module `reservations`). A table
  * layout is an area with a number of tables and seats per table; a booking
- * holds one of its tables for two hours either side of its time.
+ * holds one of its tables for as long as the company's seating rule gives the
+ * party, two hours without one.
  */
 export default defineModule({
   id: 'reservations',
@@ -30,6 +32,17 @@ export default defineModule({
       icon: LayoutGrid,
       permission: 'reservations:view',
       load: () => import('./pages/FloorPage'),
+    },
+  ],
+  recordExtensions: [
+    {
+      id: 'deposit',
+      slot: 'panel',
+      entity: 'Reservation',
+      title: 'Deposit',
+      icon: HandCoins,
+      permission: 'reservations:view',
+      load: () => import('./components/DepositPanel'),
     },
   ],
   entities: [
@@ -97,6 +110,30 @@ export default defineModule({
           editableIn: ['pending', 'draft', 'scheduled'],
           options: RESERVATION_STATUS,
           hint: 'Confirm, cancel and no-show are steps on the reservation.',
+        },
+        {
+          key: 'deposit_status',
+          label: 'Deposit',
+          type: 'enum',
+          column: true,
+          readOnly: true,
+          options: DEPOSIT_STATUS,
+          hint: 'Asked for by your seating rule. Take, return or keep it below.',
+        },
+        {
+          key: 'deposit_amount',
+          label: 'Deposit amount',
+          type: 'money',
+          column: false,
+          readOnly: true,
+        },
+        {
+          key: 'turn_minutes',
+          label: 'Minutes at the table',
+          type: 'integer',
+          column: false,
+          readOnly: true,
+          hint: 'From your seating rule when the booking was made or moved. Empty is two hours.',
         },
         { key: 'contact_phone', label: 'Phone', type: 'phone', column: false },
         {

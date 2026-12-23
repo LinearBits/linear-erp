@@ -109,6 +109,9 @@ func (m *SalesModule) RegisterCapabilities(registry pluginkit.ServiceRegistry, e
 	pricingPort := NewPricingPort(repo, customerLookup, pluginkit.CatalogLookupFromRegistry(m.deps.Registry))
 	promotionsPort := NewPromotionsPort(repo, pluginkit.PromotionsLookupFromRegistry(m.deps.Registry), customerLookup)
 	salesLookupPort := NewSalesLookupPort(repo, m.deps.DB)
+	if deposits, ok := m.svc.(plugincaps.VisitDepositsPort); ok {
+		pluginkit.RegisterCapabilityBindings(registry, pluginkit.BindCapability(plugincaps.CapVisitDeposits, deposits))
+	}
 	pluginkit.RegisterCapabilityBindings(registry,
 		pluginkit.BindCapability(plugincaps.CapSalesPolicy, policyPort),
 		pluginkit.BindCapability(plugincaps.CapSalesPricing, pricingPort),
