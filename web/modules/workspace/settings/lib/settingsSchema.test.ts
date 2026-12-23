@@ -24,6 +24,7 @@ describe('module settings schemas', () => {
       'bookings',
       'collections',
       'hr',
+      'memberships',
       'payroll',
       'reports',
       'sales',

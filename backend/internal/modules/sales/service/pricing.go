@@ -14,6 +14,7 @@ import (
 	"github.com/LinearBits/linear-erp/internal/pkg/validitywindow"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/logging"
+	"github.com/LinearBits/linear-erp/internal/platform/membershiprule"
 	"github.com/LinearBits/linear-erp/internal/platform/observability"
 	"github.com/LinearBits/linear-erp/internal/platform/pagination"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
@@ -457,8 +458,10 @@ func (e *PricingEngine) applyB2BTierDiscount(
 	return percentDiscountedPrice(basePrice, discountPct)
 }
 
-// applyMembershipTierDiscount applies MembershipTier.discount_percent for an active,
-// unexpired Member linked to the customer. Skipped when B2B already adjusted the price.
+// applyMembershipTierDiscount applies the tier's discount for an active, unexpired
+// Member linked to the customer: MembershipTier.discount_percent, or what the
+// company's own membership tier rule gives that tier. Skipped when B2B already
+// adjusted the price.
 func (e *PricingEngine) applyMembershipTierDiscount(
 	ctx context.Context,
 	tenantID, companyID, customerID string,
@@ -485,8 +488,24 @@ func (e *PricingEngine) applyMembershipTierDiscount(
 	if status := strings.ToLower(strings.TrimSpace(conv.AsString(tierRaw["status"]))); status != "" && status != "active" {
 		return basePrice, false
 	}
-	discountPct := conv.ToFloat64(tierRaw["discount_percent"])
-	return percentDiscountedPrice(basePrice, discountPct)
+	return percentDiscountedPrice(basePrice, e.membershipRule(ctx, customerID, tierRaw).Discount(tierRaw))
+}
+
+// membershipRule asks the company's own tier rule about a customer once per
+// request: every line of a cart has the same answer.
+func (e *PricingEngine) membershipRule(ctx context.Context, customerID string, tier map[string]any) membershiprule.Result {
+	cache := pricingRequestCacheFrom(ctx)
+	key := customerID + "\x00" + conv.AsString(tier["id"])
+	if rule, ok := cache.membershipRule(key); ok {
+		return rule
+	}
+	customer, err := e.getCachedEntity(ctx, "Customer", customerID)
+	if err != nil {
+		return membershiprule.Result{}
+	}
+	rule := membershiprule.Evaluate(ctx, membershiprule.InputFor(customer, tier, 0))
+	cache.storeMembershipRule(key, rule)
+	return rule
 }
 
 // applyCustomerGroupDiscount applies the customer's group discount

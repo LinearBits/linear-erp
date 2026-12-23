@@ -416,7 +416,7 @@ export const RECEIVING_SETTINGS: ModuleSettingsSchema = {
 export const BOOKINGS_SETTINGS: ModuleSettingsSchema = {
   category: 'bookings',
   title: 'Bookings',
-  description: 'What customers are emailed about their appointments and tables.',
+  description: 'What customers are emailed about their visits, and when a table deposit goes back.',
   backendModules: MODULE_SETTINGS_BACKEND_MODULES.bookings,
   sections: [
     {
@@ -446,6 +446,42 @@ export const BOOKINGS_SETTINGS: ModuleSettingsSchema = {
           unit: 'hours',
           zeroLabel: 'No reminder',
           hint: '0 sends no reminder.',
+        },
+      ],
+    },
+    {
+      title: 'Table deposits',
+      fields: [
+        {
+          key: 'deposit_return_hours',
+          label: 'A guest gets the deposit back when they cancel by',
+          type: 'integer',
+          defaultValue: 24,
+          min: 0,
+          max: 720,
+          unit: 'hours before',
+          hint: 'Later than that, or when they do not come, you are advised to keep it. Which tables need a deposit, and how much per guest, is your rule “Reservation seating policy”.',
+        },
+      ],
+    },
+  ],
+};
+
+export const MEMBERSHIPS_SETTINGS: ModuleSettingsSchema = {
+  category: 'memberships',
+  title: 'Memberships',
+  description: 'How loyalty points and membership tiers work together.',
+  backendModules: MODULE_SETTINGS_BACKEND_MODULES.memberships,
+  sections: [
+    {
+      title: 'Moving members up',
+      fields: [
+        {
+          key: 'move_up_by_points',
+          label: 'Move a member up when they earn the points for a higher tier',
+          type: 'boolean',
+          defaultValue: false,
+          hint: 'Counts all the points a customer ever earned against each tier. Nobody is moved down, and spending points changes nothing. A membership tier rule of your own decides instead of this.',
         },
       ],
     },

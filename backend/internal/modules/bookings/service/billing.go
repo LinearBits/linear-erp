@@ -3,6 +3,7 @@ package service
 import (
 	"context"
 	"fmt"
+	"maps"
 	"math"
 	"strings"
 	"time"
@@ -54,9 +55,18 @@ func (s *Service) BillSource(ctx context.Context, src plugincaps.BillingSource, 
 		if err != nil {
 			return nil, err
 		}
+		fee := false
 		switch entityplugin.StatusOf(appt) {
 		case "cancelled", "canceled", "no_show":
-			return nil, apperr.Validation("the booking on line " + fmt.Sprint(line.Line+1) + " was cancelled or missed; it can't be billed")
+			if conv.AsString(appt[field]) == src.ID {
+				break
+			}
+			if fee = src.Type == plugincaps.BillingSourceInvoice && feeIsOpen(appt); !fee {
+				return nil, apperr.Validation("the booking on line " + fmt.Sprint(line.Line+1) + " was cancelled or missed; it can't be billed")
+			}
+			if want := conv.ToFloat64(appt["cancellation_fee"]); math.Abs(line.UnitNet-want) > 0.00005 {
+				return nil, apperr.Validation(fmt.Sprintf("the booking on line %d was cancelled; bill its cancellation fee of %.2f, no other amount", line.Line+1, want))
+			}
 		}
 		if customer := strings.TrimSpace(conv.AsString(appt["customer_id"])); customer != "" && src.CustomerID != "" && customer != src.CustomerID {
 			return nil, apperr.Validation("the booking on line " + fmt.Sprint(line.Line+1) + " is another customer's")
@@ -65,9 +75,11 @@ func (s *Service) BillSource(ctx context.Context, src plugincaps.BillingSource, 
 			if err := alreadyBilled(appt); err != nil {
 				return nil, err
 			}
-			if _, err := s.deps.CRUD.Update(ctx, entityAppointment, line.AppointmentID, map[string]any{
-				field: src.ID, "billed_at": s.deps.Now(ctx).UTC().Format(time.RFC3339Nano),
-			}); err != nil {
+			patch := map[string]any{field: src.ID, "billed_at": s.deps.Now(ctx).UTC().Format(time.RFC3339Nano)}
+			if fee {
+				maps.Copy(patch, settledBy(settledByFeeInvoice, src.ID))
+			}
+			if _, err := s.deps.CRUD.Update(ctx, entityAppointment, line.AppointmentID, patch); err != nil {
 				return nil, err
 			}
 		}
@@ -117,6 +129,14 @@ func (s *Service) rebill(ctx context.Context, src plugincaps.BillingSource, rev 
 			return err
 		}
 		billedHere := conv.AsString(appt[field]) == src.ID
+		if cancellationStatus(appt) != "" {
+			if patch := afterCancellation(appt, field, src, rev, claim); billedHere && patch != nil {
+				if _, err := s.deps.CRUD.Update(ctx, entityAppointment, id, patch); err != nil {
+					return err
+				}
+			}
+			continue
+		}
 		switch {
 		case claim && billedHere:
 		case claim:
@@ -220,16 +240,29 @@ func (s *Service) billBooking(ctx context.Context, data map[string]any) error {
 	if err != nil || price <= 0 {
 		return err
 	}
+	invoice, err := s.raiseInvoice(ctx, data, "Booking: "+name, price, currency, productID)
+	if err != nil {
+		return err
+	}
+	data["invoice_id"] = conv.AsString(invoice["id"])
+	data["billed_at"] = s.deps.Now(ctx).UTC().Format(time.RFC3339Nano)
+	if data["price"] == nil {
+		data["price"] = price
+	}
+	return nil
+}
+
+// raiseInvoice issues the sales invoice with one line for a booking.
+func (s *Service) raiseInvoice(ctx context.Context, data map[string]any, label string, price float64, currency, productID string) (map[string]any, error) {
 	customerID := strings.TrimSpace(conv.AsString(data["customer_id"]))
 	if customerID == "" {
-		return apperr.Validation("This booking has a price. Add its customer so it can be billed.").
+		return nil, apperr.Validation("This booking has a price. Add its customer so it can be billed.").
 			WithDetails(map[string]any{"reason": "customer_required"})
 	}
 	creator, err := s.invoiceCreator()
 	if err != nil {
-		return err
+		return nil, err
 	}
-	label := "Booking: " + name
 	if start, err := parseAppointmentTime(data, "appointment_start"); err == nil && start != nil {
 		loc := companyday.Location(ctx, s.deps.CRUD, tenant.FromContext(ctx).CompanyID)
 		label += " on " + start.In(loc).Format("2 Jan 2006 15:04")
@@ -252,16 +285,7 @@ func (s *Service) billBooking(ctx context.Context, data map[string]any) error {
 	if currency != "" {
 		payload["currency"] = currency
 	}
-	invoice, err := creator.Create(ctx, payload)
-	if err != nil {
-		return err
-	}
-	data["invoice_id"] = conv.AsString(invoice["id"])
-	data["billed_at"] = s.deps.Now(ctx).UTC().Format(time.RFC3339Nano)
-	if data["price"] == nil {
-		data["price"] = price
-	}
-	return nil
+	return creator.Create(ctx, payload)
 }
 
 // CompleteBooking marks a scheduled or confirmed booking completed and bills

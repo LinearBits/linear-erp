@@ -7,6 +7,6 @@ var personalData = []pluginkit.PersonalTable{
 	{
 		Table: "reservations", Of: pluginkit.PersonCustomer, Label: "Table reservations",
 		Names: []string{"name"},
-		Clear: []string{"description", "contact_phone", "contact_email", "cancellation_reason"},
+		Clear: []string{"description", "contact_phone", "contact_email", "cancellation_reason", "deposit_note"},
 	},
 }

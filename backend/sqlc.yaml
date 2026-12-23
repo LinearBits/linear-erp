@@ -97,6 +97,7 @@ sql:
       - "../../linear-bits/backend/db/migrations/20261223150500_erp_company_mail_accounts.sql"
       - "../../linear-bits/backend/db/migrations/20261223150600_erp_customer_campaigns.sql"
       - "../../linear-bits/backend/db/migrations/20261223150700_erp_workspace_mail_days.sql"
+      - "../../linear-bits/backend/db/migrations/20261223160100_erp_membership_billing.sql"
       - "../../linear-bits/backend/db/migrations/20261223170100_erp_approval_stand_ins.sql"
       - "../../linear-bits/backend/db/migrations/20261223170200_erp_access_review.sql"
       - "../../linear-bits/backend/db/migrations/20261223170300_erp_api_key_limits.sql"

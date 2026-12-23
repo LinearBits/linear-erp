@@ -16,7 +16,11 @@ var pluginManifest = pluginkit.New("loyalty").
 		pluginkit.Capability(plugincaps.CapAuthorization),
 	).
 	// The points copy on the customer row, kept with the account.
-	Uses(pluginkit.Capability(plugincaps.CapCustomerLoyaltyMirror)).
+	Uses(
+		pluginkit.Capability(plugincaps.CapCustomerLoyaltyMirror),
+		// Points can move a member up a tier when the Member Management app is on.
+		pluginkit.Capability(plugincaps.CapMembershipTiers),
+	).
 	CatalogStatus("production").
 	Perm("loyalty_account", "create", "read", "update", "delete", "list", "redeem").
 	Perm("loyalty_ledger", "create", "read", "update", "delete", "list").

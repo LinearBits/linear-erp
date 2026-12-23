@@ -13,6 +13,7 @@ import (
 	"github.com/LinearBits/linear-erp/internal/platform/crud"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/hrsettings"
+	"github.com/LinearBits/linear-erp/internal/platform/membershipsettings"
 	"github.com/LinearBits/linear-erp/internal/platform/pluginkit"
 	"github.com/LinearBits/linear-erp/internal/platform/reportsettings"
 	"github.com/LinearBits/linear-erp/internal/platform/salessettings"
@@ -202,6 +203,9 @@ func validateModuleSettingValue(category, key string, value any) error {
 		return err
 	}
 	if err := bookingsettings.ValidateRow(category, key, value); err != nil {
+		return err
+	}
+	if err := membershipsettings.ValidateRow(category, key, value); err != nil {
 		return err
 	}
 	if err := hrsettings.ValidateRow(category, key, value); err != nil {

@@ -15,7 +15,14 @@ import { useScreenPref, useViewMode } from '@erp/hooks/useScreenPref';
 import { LoadFailed as RefreshFailed } from '@erp/components/CommerceBlocks';
 import { ErpPage } from '@erp/components/ErpPage';
 import { NewButton } from '@erp/components/NewButton';
-import { ErpStack, ErpSwitch, ErpToolbar, SplitView, ViewToggle } from '@erp/components/PageKit';
+import {
+  ErpSection,
+  ErpStack,
+  ErpSwitch,
+  ErpToolbar,
+  SplitView,
+  ViewToggle,
+} from '@erp/components/PageKit';
 import { PeriodStepper } from '@erp/components/PeriodStepper';
 import { CustomerMessages } from '@erp/components/CustomerMessages';
 import { QuickActionSheet } from '@erp/components/QuickActionSheet';
@@ -24,14 +31,18 @@ import {
   arrivalOf,
   atDayTime,
   daySummary,
+  DEFAULT_TURN_MS,
   floorSummary,
   layoutOccupancy,
-  RESERVATION_SLOT_MS,
+  MAX_TURN_MS,
   timeInputValue,
   waitlist,
 } from '../lib/floor';
 import { guestName, partySize, timeLabel } from '../lib/labels';
+import { depositStatus } from '../lib/deposit';
 import { DayBookings } from '../components/DayBookings';
+import { DepositPanel } from '../components/DepositPanel';
+import { DepositsWaiting } from '../components/DepositsWaiting';
 import { FloorArea, type FloorView } from '../components/FloorArea';
 import { FloorFigures } from '../components/FloorFigures';
 import { WaitlistPanel } from '../components/WaitlistPanel';
@@ -109,9 +120,9 @@ export default function FloorPage() {
 
   const dayStartMs = atDayTime(day, '00:00')?.getTime() ?? Date.now();
   const dayEndMs = atDayTime(addDays(day, 1), '00:00')?.getTime() ?? Date.now();
-  // Two hours either side: a booking just past midnight still holds a table late tonight.
-  const fromIso = new Date(dayStartMs - RESERVATION_SLOT_MS).toISOString();
-  const toIso = new Date(dayEndMs + RESERVATION_SLOT_MS).toISOString();
+  // A party that sat down before midnight, or comes just after it, holds a table too.
+  const fromIso = new Date(dayStartMs - MAX_TURN_MS).toISOString();
+  const toIso = new Date(dayEndMs + DEFAULT_TURN_MS).toISOString();
 
   const layouts = useErpResource(
     can('tablelayouts:view') ? 'entity:TableLayout:floor' : null,
@@ -183,7 +194,7 @@ export default function FloorPage() {
       icon={LayoutGrid}
       eyebrow="Reservations"
       title="Floor plan"
-      description="Which tables are free at a time, and the day's bookings. A booking holds one table of its layout for two hours either side of its time."
+      description="Which tables are free at a time, and the day's bookings. A booking holds one table of its layout for as long as your seating rule gives the party, or two hours."
       actions={
         <>
           {mayBook && <NewButton noun="reservation" to={newHref} />}
@@ -300,6 +311,7 @@ export default function FloorPage() {
               {live && !failed && (
                 <WaitlistPanel waiting={waiting} occupancy={occupancy} onOpen={setOpenId} />
               )}
+              {!failed && <DepositsWaiting onChanged={bookings.reload} />}
               <DayBookings
                 bookings={dayList}
                 refs={refs}
@@ -356,6 +368,11 @@ export default function FloorPage() {
             : undefined
         }
       >
+        {open?.id && depositStatus(open) && (
+          <ErpSection title="Deposit" level={3} flush>
+            <DepositPanel key={open.id} recordId={open.id} onChanged={bookings.reload} />
+          </ErpSection>
+        )}
         <CustomerMessages entity="Reservation" id={open?.id} />
       </QuickActionSheet>
     </ErpPage>

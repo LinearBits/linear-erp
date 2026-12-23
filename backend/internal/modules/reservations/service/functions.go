@@ -33,6 +33,16 @@ func RegisterFunctions(registry *functions.Registry, svc *Service) {
 	)
 	functions.RegisterMapLifecycleLocked(registry, "markReservationNoShow", "reservation",
 		"reservation", plugincaps.ActionEdit, svc.deps, svc.MarkReservationNoShow)
+	functions.RegisterTyped(registry, "getReservationDeposit", svc.GetDeposit,
+		functions.WithPermission("reservation", plugincaps.ActionView), functions.WithReadOnly())
+	functions.RegisterTyped(registry, "takeReservationDeposit", svc.TakeDeposit,
+		functions.WithPermission("payment", plugincaps.ActionCreate))
+	functions.RegisterTyped(registry, "settleReservationDeposit", svc.SettleDeposit,
+		functions.WithPermission("payment", plugincaps.ActionCreate))
+	functions.RegisterTyped(registry, "waiveReservationDeposit", svc.WaiveDeposit,
+		functions.WithPermission("reservation", plugincaps.ActionEdit))
+	functions.RegisterTyped(registry, "undoReservationDeposit", svc.UndoDeposit,
+		functions.WithPermission("payment", plugincaps.ActionCreate))
 	functions.RegisterTyped(registry, "listReservationMessages", CustomerMail(svc.deps).MessagesOf,
 		functions.WithPermission("reservation", plugincaps.ActionView), functions.WithReadOnly())
 }

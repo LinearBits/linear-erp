@@ -2,6 +2,7 @@ import { CalendarCheck, CalendarDays, Globe } from 'lucide-react';
 import { defineEntitySurface } from '@erp/kit/entity';
 import { defineModule } from '@linearbits/sdk';
 import { APPOINTMENT_ACTIONS } from './actions';
+import { CANCELLATION_STATUS } from './lib/cancellation';
 import { APPOINTMENT_STATUS } from './statuses';
 
 const SERVICE_STATUS = [
@@ -121,6 +122,15 @@ export default defineModule({
           type: 'datetime',
           column: false,
           readOnly: true,
+        },
+        {
+          key: 'cancellation_status',
+          label: 'Fee or refund',
+          type: 'enum',
+          column: false,
+          readOnly: true,
+          options: CANCELLATION_STATUS,
+          hint: 'What your cancellation rule asks for a cancelled appointment. Settle it on the bookings calendar.',
         },
         { key: 'no_show_at', label: 'Missed', type: 'datetime', column: false, readOnly: true },
         {

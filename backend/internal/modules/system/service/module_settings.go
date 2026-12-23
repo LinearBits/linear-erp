@@ -16,6 +16,7 @@ import (
 	"github.com/LinearBits/linear-erp/internal/platform/db"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/functions"
+	"github.com/LinearBits/linear-erp/internal/platform/membershipsettings"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 )
@@ -89,6 +90,10 @@ var moduleSettingsAccessByCategory = map[string]moduleSettingsAccess{
 	"bookings": {
 		read:  []modulePermission{{"appointment", plugincaps.ActionView}, {"reservation", plugincaps.ActionView}},
 		write: []modulePermission{{"bookingservice", plugincaps.ActionEdit}, {"tablelayout", plugincaps.ActionEdit}},
+	},
+	membershipsettings.Category: {
+		read:  []modulePermission{{"member", plugincaps.ActionView}},
+		write: []modulePermission{{"membershiptier", plugincaps.ActionEdit}},
 	},
 	"workflow": {
 		read:  []modulePermission{{"workflows", plugincaps.ActionView}},
@@ -189,6 +194,7 @@ func RegisterModuleSettingsFunctions(registry *functions.Registry, authz pluginc
 var savedSettingsCategories = map[string]bool{
 	"sales": true, "inventory": true, "purchasing": true, "pos": true, "workflow": true,
 	"reports": true, "hr": true, "payroll": true, "tax": true, "bookings": true, collectionsettings.Category: true,
+	membershipsettings.Category: true,
 }
 
 func normalizeSettingsCategory(raw string) (string, error) {

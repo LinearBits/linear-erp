@@ -49,10 +49,12 @@ type invoiceLine struct {
 	CreditLine  *int   `json:"credited_invoice_line,omitempty"`
 	// SalesOrderLine is the sales order line the line bills (orderbilling).
 	SalesOrderLine *int `json:"sales_order_line,omitempty"`
-	// TicketTypeID and AppointmentID name the event admission or booking a
-	// sales invoice line bills (sourcebilling).
-	TicketTypeID  string `json:"ticket_type_id,omitempty"`
-	AppointmentID string `json:"appointment_id,omitempty"`
+	// TicketTypeID, AppointmentID and MembershipPeriodID name the event
+	// admission, booking or membership period a sales invoice line bills
+	// (sourcebilling).
+	TicketTypeID       string `json:"ticket_type_id,omitempty"`
+	AppointmentID      string `json:"appointment_id,omitempty"`
+	MembershipPeriodID string `json:"membership_period_id,omitempty"`
 	// Restock marks a sales credit note line whose goods came back.
 	Restock bool `json:"restock,omitempty"`
 	// SerialNumbers and Batches are the units a line of a tracked product ships
@@ -422,12 +424,13 @@ func (s *DefaultService) priceInvoice(ctx context.Context, doc map[string]any) e
 		}
 		lines[i].TicketTypeID = strings.TrimSpace(l.TicketTypeID)
 		lines[i].AppointmentID = strings.TrimSpace(l.AppointmentID)
+		lines[i].MembershipPeriodID = strings.TrimSpace(l.MembershipPeriodID)
 		if kind != invoicekind.Sales && kind != invoicekind.SalesCredit {
-			lines[i].TicketTypeID, lines[i].AppointmentID = "", ""
+			lines[i].TicketTypeID, lines[i].AppointmentID, lines[i].MembershipPeriodID = "", "", ""
 			lines[i].SerialNumbers, lines[i].Batches = nil, nil
 		}
-		if lines[i].TicketTypeID != "" && lines[i].AppointmentID != "" {
-			return apperr.Validation("a line bills an event ticket or a booking, not both")
+		if countSet(lines[i].TicketTypeID, lines[i].AppointmentID, lines[i].MembershipPeriodID) > 1 {
+			return apperr.Validation("a line bills an event ticket, a booking or a membership, not more than one")
 		}
 		if lines[i].ProductID == "" && strings.TrimSpace(l.Description+l.ProductName) == "" {
 			return apperr.Validation("each line needs a product or a description")
@@ -498,4 +501,14 @@ func (s *DefaultService) invoiceTaxer(ctx context.Context, lines []docpricing.Li
 func billPricesIncludeTax(doc map[string]any) (bool, bool) {
 	basis, ok := invoicePayload(doc)["prices_include_tax"].(bool)
 	return basis, ok
+}
+
+func countSet(values ...string) int {
+	n := 0
+	for _, v := range values {
+		if v != "" {
+			n++
+		}
+	}
+	return n
 }

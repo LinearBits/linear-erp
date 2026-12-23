@@ -3,12 +3,15 @@ import type { ErpRecord } from '@erp/kit/entity';
 
 /**
  * The floor plan, computed the way the reservations module books tables: a
- * reservation holds one table of its layout for two hours either side of its
- * time while it is pending, draft, scheduled or confirmed, a seated party
- * (completed) keeps its table for that slot too, and a party may not exceed
- * the layout's seats per table.
+ * reservation holds one table of its layout from its time for as long as the
+ * company's seating rule gave the party (two hours without one) while it is
+ * pending, draft, scheduled or confirmed, a seated party (completed) keeps its
+ * table for that time too, and a party may not exceed the layout's seats per
+ * table.
  */
-export const RESERVATION_SLOT_MS = 2 * 60 * 60 * 1000;
+export const DEFAULT_TURN_MS = 2 * 60 * 60 * 1000;
+/** The longest a party can hold a table (the server's `maxTurn`). */
+export const MAX_TURN_MS = 12 * 60 * 60 * 1000;
 const HOLDING_STATUSES = ['pending', 'draft', 'scheduled', 'confirmed'] as const;
 
 function text(record: ErpRecord, key: string): string {
@@ -36,12 +39,22 @@ function occupiesTable(record: ErpRecord): boolean {
   return holdsTable(record) || text(record, 'status').toLowerCase() === 'completed';
 }
 
-/** Whether `record` takes a table at `at` (within the booking slot). */
+/** How long the party keeps its table. */
+function turnMs(record: ErpRecord): number {
+  return count(record, 'turn_minutes') * 60_000 || DEFAULT_TURN_MS;
+}
+
+/**
+ * Whether `record` leaves no table for a party that comes at `at`: it sits
+ * there then, or arrives before that party would be done. How long the new
+ * party stays is not known yet: as long as this one, two hours at most.
+ */
 export function holdsAt(record: ErpRecord, at: Date): boolean {
   const time = timeOf(record);
-  return (
-    occupiesTable(record) && time !== null && Math.abs(time - at.getTime()) < RESERVATION_SLOT_MS
-  );
+  if (!occupiesTable(record) || time === null) return false;
+  const turn = turnMs(record);
+  const since = at.getTime() - time;
+  return since < turn && since > -Math.min(turn, DEFAULT_TURN_MS);
 }
 
 export interface LayoutOccupancy {

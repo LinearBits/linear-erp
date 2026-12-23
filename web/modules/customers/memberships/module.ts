@@ -14,6 +14,7 @@ const TIER_PRESETS: readonly ErpFormPreset[] = [
       tier_code: 'SILVER',
       points_required: 500,
       discount_percent: 5,
+      period_months: 12,
       status: 'active',
       benefits: ['5% member discount', 'Birthday reward'],
     },
@@ -27,6 +28,7 @@ const TIER_PRESETS: readonly ErpFormPreset[] = [
       tier_code: 'GOLD',
       points_required: 2000,
       discount_percent: 10,
+      period_months: 12,
       status: 'active',
       benefits: ['10% member discount', 'Priority support', 'Early sale access'],
     },
@@ -40,6 +42,7 @@ const TIER_PRESETS: readonly ErpFormPreset[] = [
       tier_code: 'PLATINUM',
       points_required: 5000,
       discount_percent: 15,
+      period_months: 12,
       status: 'active',
       benefits: ['15% VIP discount', 'Complimentary delivery', 'Dedicated account concierge'],
     },
@@ -49,7 +52,8 @@ const TIER_PRESETS: readonly ErpFormPreset[] = [
 /**
  * Memberships (backend module `memberships`; linear-erp `Members` and
  * `MembershipTiers`). A member is created active; `activateMembership` and
- * `suspendMembership` move it, so its status is never a plain save.
+ * `suspendMembership` move it, so its status is never a plain save. Selling and
+ * renewing raise an invoice and set the end date (`MembershipSaleSheet`).
  */
 export default defineModule({
   id: 'memberships',
@@ -66,6 +70,17 @@ export default defineModule({
       permission: 'members:view',
       icon: LayoutDashboard,
       load: () => import('./pages/MembershipsHubPage'),
+    },
+  ],
+  recordExtensions: [
+    {
+      id: 'sell',
+      slot: 'action',
+      entity: 'Customer',
+      title: 'Sell a membership',
+      icon: BadgeCheck,
+      permission: 'members:create',
+      load: () => import('./components/CustomerMembershipSale'),
     },
   ],
   entities: [
@@ -116,7 +131,7 @@ export default defineModule({
           label: 'Expires',
           type: 'date',
           column: true,
-          hint: 'On or after the join date; blank never expires.',
+          hint: 'On or after the join date; blank never expires. Renewing sets it, so change it by hand only to correct it.',
         },
         {
           key: 'status',
@@ -177,6 +192,7 @@ export default defineModule({
           type: 'number',
           column: true,
           defaultValue: 0,
+          hint: 'Points a customer earned in all. They move a member up when that is on in Settings, Memberships.',
         },
         {
           key: 'discount_percent',
@@ -185,6 +201,28 @@ export default defineModule({
           column: true,
           defaultValue: 0,
           hint: '0 to 100.',
+        },
+        {
+          key: 'price',
+          label: 'Price',
+          type: 'money',
+          column: true,
+          hint: 'What one period costs, before tax. Empty or 0 is free.',
+        },
+        {
+          key: 'period_months',
+          label: 'Months it pays for',
+          type: 'number',
+          column: false,
+          hint: '1 to 120. Without it this tier is not sold or renewed, only given by hand.',
+        },
+        {
+          key: 'product_id',
+          label: 'Sold as',
+          type: 'ref',
+          refEntity: 'Product',
+          column: false,
+          hint: 'Optional: a service product, so the invoice uses its tax and income account.',
         },
         {
           key: 'status',

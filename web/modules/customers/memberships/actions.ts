@@ -1,7 +1,10 @@
 import type { ErpEntityAction } from '@erp/kit/entity';
 import { callForRecord } from '@erp/components/entityActions';
 
-/** Activate / suspend: the membership lifecycle functions. */
+/**
+ * Activate / suspend: the membership lifecycle functions. One that ended or was
+ * never paid for is renewed instead; the server says so.
+ */
 export const MEMBER_ACTIONS: readonly ErpEntityAction[] = [
   {
     id: 'activate',

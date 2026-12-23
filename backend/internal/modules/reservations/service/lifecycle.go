@@ -2,12 +2,15 @@ package service
 
 import (
 	"context"
+	"fmt"
 	"strings"
 
 	"github.com/LinearBits/linear-erp/internal/pkg/conv"
 	"github.com/LinearBits/linear-erp/internal/platform/entityplugin"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/observability"
+	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
+	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 )
 
 func (s *Service) applyReservationTransition(ctx context.Context, spanName string, data map[string]any, transition entityplugin.LifecycleTransition) error {
@@ -21,8 +24,24 @@ func (s *Service) applyReservationTransition(ctx context.Context, spanName strin
 	})
 }
 
-// ConfirmReservation transitions a pending, draft, or scheduled reservation to confirmed.
+// ConfirmReservation transitions a pending, draft, or scheduled reservation to
+// confirmed. One whose deposit is not paid waits for it, or for somebody to let
+// it go.
 func (s *Service) ConfirmReservation(ctx context.Context, data map[string]any) error {
+	if depositStatus(data) == depositDue {
+		companyID := tenant.FromContext(ctx).CompanyID
+		currency, err := plugincaps.CompanyCurrency(ctx, s.deps.CRUD, companyID)
+		if err != nil {
+			return err
+		}
+		decimals, err := plugincaps.CompanyDecimals(ctx, s.deps.CRUD, companyID)
+		if err != nil {
+			return err
+		}
+		return apperr.Validation(fmt.Sprintf("A deposit of %.*f %s is due for this reservation. Take it, or let the guest book without it, then confirm.",
+			int(decimals), conv.ToFloat64(data["deposit_amount"]), currency)).
+			WithDetails(map[string]any{"reason": "deposit_due"})
+	}
 	if err := s.applyReservationTransition(ctx, "ConfirmReservation", data, entityplugin.LifecycleTransition{
 		From:        []string{"pending", "draft", "scheduled"},
 		To:          "confirmed",
@@ -47,11 +66,15 @@ func (s *Service) MarkReservationNoShow(ctx context.Context, data map[string]any
 		if now.Before(at) {
 			return apperr.Validation("a reservation can only be marked no-show after its time has passed")
 		}
-		seating := evaluateReservationSeatingPolicy(ctx, conv.ToInt(data["party_size"]), at, conv.AsString(data["area"]))
+		seating, err := s.seating(ctx, data)
+		if err != nil {
+			return err
+		}
 		if seating.usedLogic && seating.noShowGrace > 0 && now.Before(at.Add(seating.noShowGrace)) {
 			return apperr.Validation("no-show grace period has not elapsed under company seating policy")
 		}
 	}
+	dropUnpaidDeposit(data)
 	return s.applyReservationTransition(ctx, "MarkReservationNoShow", data, entityplugin.LifecycleTransition{
 		From:           []string{"scheduled", "confirmed"},
 		To:             "no_show",
@@ -67,11 +90,25 @@ func (s *Service) CancelReservation(ctx context.Context, data map[string]any, re
 	if data != nil && reason != "" {
 		data["cancellation_reason"] = reason
 	}
-	return s.applyReservationTransition(ctx, "CancelReservation", data, entityplugin.LifecycleTransition{
+	dropUnpaidDeposit(data)
+	if err := s.applyReservationTransition(ctx, "CancelReservation", data, entityplugin.LifecycleTransition{
 		From:           []string{"pending", "draft", "scheduled", "confirmed"},
 		To:             "cancelled",
 		TimestampField: "cancelled_at",
 		DefaultFrom:    "pending",
 		FromMessage:    "cannot cancel a completed or no-show reservation",
-	})
+	}); err != nil {
+		return err
+	}
+	// Whether a deposit goes back is decided by this moment.
+	data["cancelled_at"] = s.deps.Now(ctx).UTC()
+	return nil
+}
+
+// dropUnpaidDeposit stops asking for a deposit nobody will pay now. One that
+// was paid stays held until somebody returns or keeps it.
+func dropUnpaidDeposit(data map[string]any) {
+	if data != nil && depositStatus(data) == depositDue {
+		data["deposit_status"], data["deposit_amount"] = nil, nil
+	}
 }

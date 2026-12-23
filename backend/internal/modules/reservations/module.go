@@ -29,10 +29,14 @@ func NewModule(deps pluginkit.ServiceDeps) *Module {
 			reservationstypes.EntityReservation: func(cfg *crud.EntityConfig) {
 				cfg.NormalizeCreate = reservationsservice.NormalizeReservationCreate
 				cfg.NormalizeUpdate = func(ctx context.Context, id string, data map[string]any) error {
-					if _, _, err := deps.CRUD.ListForUpdate(ctx, reservationstypes.EntityReservation, map[string]any{"id": id}, 1, 0); err != nil {
+					rows, _, err := deps.CRUD.ListForUpdate(ctx, reservationstypes.EntityReservation, map[string]any{"id": id}, 1, 0)
+					if err != nil {
 						return err
 					}
-					return reservationsservice.NormalizeReservationUpdate(ctx, data)
+					if err := reservationsservice.NormalizeReservationUpdate(ctx, data); err != nil || len(rows) == 0 {
+						return err
+					}
+					return svc.PrepareReservationUpdate(ctx, rows[0], data)
 				}
 				// Double booking / seat capacity is checked on every write.
 				cfg.BeforeCreate = svc.BeforeCreateReservation

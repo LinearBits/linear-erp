@@ -2,6 +2,7 @@ package types
 
 import (
 	"github.com/LinearBits/linear-erp/internal/platform/entityplugin"
+	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
 	"github.com/LinearBits/linear-erp/internal/platform/pluginkit"
 )
 
@@ -13,6 +14,13 @@ const (
 // archiveOnly removes a record by archiving it: its statuses have no
 // voided, so a void would store a status the entity does not have.
 const archiveOnly = pluginkit.FlagStandardIsolation | pluginkit.FlagArchivable
+
+// ServerFields are what the seating rule and the deposit actions write; a form
+// or an import never does.
+var ServerFields = []string{
+	"turn_minutes", "deposit_status", "deposit_amount", "deposit_payment_id",
+	"deposit_move_id", "deposit_request_key", "deposit_note",
+}
 
 // PluginSpec returns the reservations entityplugin registration spec.
 func PluginSpec() entityplugin.Spec {
@@ -31,8 +39,9 @@ func PluginSpec() entityplugin.Spec {
 				DefaultStatus:   "scheduled",
 				RequiredFields:  []string{"reservation_time"},
 				AllowedFilterFields: []string{
-					"table_layout_id", "reservation_time", "customer_id",
+					"table_layout_id", "reservation_time", "customer_id", "deposit_status",
 				},
+				RestrictedFields: ServerFields,
 				Transitions: []pluginkit.StatusTransition{
 					{From: "pending", To: "confirmed"},
 					{From: "draft", To: "confirmed"},
@@ -52,6 +61,14 @@ func PluginSpec() entityplugin.Spec {
 			"cancelReservation",
 			"markReservationNoShow",
 			"listReservationMessages",
+			"getReservationDeposit",
+			"takeReservationDeposit",
+			"settleReservationDeposit",
+			"waiveReservationDeposit",
+			"undoReservationDeposit",
 		},
+		// Sales takes, returns and books a guest's deposit.
+		Requires: []pluginkit.Capability{plugincaps.CapAuthorization},
+		Uses:     []pluginkit.Capability{plugincaps.CapVisitDeposits},
 	}
 }

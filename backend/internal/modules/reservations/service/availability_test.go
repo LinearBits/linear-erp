@@ -230,7 +230,7 @@ func TestSeatedPartyKeepsItsTableForTheSlot(t *testing.T) {
 	if err := svc.BeforeCreateReservation(ctx, booking); apperr.ToCode(err) != apperr.CodeConflict {
 		t.Fatalf("booking the table a seated party sits at: %v", err)
 	}
-	booking["reservation_time"] = seated.Add(reservationSlot)
+	booking["reservation_time"] = seated.Add(defaultTurn)
 	if err := svc.BeforeCreateReservation(ctx, booking); err != nil {
 		t.Fatalf("booking the table once the seated party's slot is over: %v", err)
 	}

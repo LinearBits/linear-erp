@@ -3,8 +3,7 @@
  * `getModuleSettings` and written with `saveModuleSettings`. Each schema
  * mirrors the Go validator that owns the category (salessettings,
  * reportsettings, workflowsettings, hrsettings, taxsettings, collectionsettings,
- * bookingsettings,
- * inventorysettings),
+ * bookingsettings, membershipsettings, inventorysettings),
  * so the form offers exactly the keys, options and bounds the server accepts,
  * and a key never saved shows the server's default. The schemas themselves
  * live in `commerceSettings.ts` and `backOfficeSettings.ts`.
@@ -19,6 +18,7 @@ import {
 import {
   BOOKINGS_SETTINGS,
   COLLECTIONS_SETTINGS,
+  MEMBERSHIPS_SETTINGS,
   SALES_SETTINGS,
   TAX_SETTINGS,
 } from './commerceSettings';
@@ -36,6 +36,7 @@ export const MODULE_SETTINGS: readonly ModuleSettingsSchema[] = [
   REPORTS_SETTINGS,
   WORKFLOW_SETTINGS,
   BOOKINGS_SETTINGS,
+  MEMBERSHIPS_SETTINGS,
 ];
 
 export function findModuleSettings(category: string): ModuleSettingsSchema | undefined {

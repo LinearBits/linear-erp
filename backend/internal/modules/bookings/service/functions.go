@@ -2,8 +2,10 @@ package service
 
 import (
 	"context"
+	"strings"
 
 	"github.com/LinearBits/linear-erp/internal/platform/crud"
+	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/functions"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
 	"github.com/LinearBits/linear-erp/internal/platform/pluginkit"
@@ -12,6 +14,10 @@ import (
 type cancelBookingPayload struct {
 	ID     string `json:"id"`
 	Reason string `json:"reason"`
+	// CancelledBy is who called it off: "customer" (when left out) or
+	// "staff". The cancellation rule asks no fee for what the company cancels
+	// itself.
+	CancelledBy string `json:"cancelled_by"`
 }
 
 // RegisterFunctions wires booking lifecycle helpers into the platform function registry.
@@ -24,6 +30,13 @@ func RegisterFunctions(registry *functions.Registry, svc *Service) {
 		"appointment", plugincaps.ActionEdit, svc.deps, svc.ConfirmBooking)
 	functions.RegisterTyped(registry, "cancelBooking",
 		func(ctx context.Context, req cancelBookingPayload) (map[string]any, error) {
+			switch strings.ToLower(strings.TrimSpace(req.CancelledBy)) {
+			case "", "customer":
+			case "staff":
+				ctx = byStaff(ctx)
+			default:
+				return nil, apperr.Validation("cancelled_by is customer or staff")
+			}
 			return svc.CancelAppointment(ctx, req.ID, req.Reason)
 		},
 		functions.WithPermission("appointment", plugincaps.ActionEdit),
@@ -35,6 +48,10 @@ func RegisterFunctions(registry *functions.Registry, svc *Service) {
 		"appointment", plugincaps.ActionEdit, svc.deps, svc.CompleteBooking)
 	functions.RegisterMapLifecycleLocked(registry, "billBooking", "appointment",
 		"appointment", plugincaps.ActionEdit, svc.deps, svc.BillBooking)
+	functions.RegisterTyped(registry, "getBookingCancellation", svc.GetCancellation,
+		functions.WithPermission("appointment", plugincaps.ActionView), functions.WithReadOnly())
+	functions.RegisterTyped(registry, settleAction, svc.SettleCancellation,
+		functions.WithPermission("appointment", plugincaps.ActionEdit))
 	functions.RegisterTyped(registry, "listAppointmentMessages", CustomerMail(svc.deps, nil).MessagesOf,
 		functions.WithPermission("appointment", plugincaps.ActionView), functions.WithReadOnly())
 }
@@ -46,6 +63,8 @@ func (s *Service) CancelAppointment(ctx context.Context, id, reason string) (map
 	})
 }
 
+const settleAction = "settleBookingCancellation"
+
 func persistAppointmentAction(
 	ctx context.Context,
 	lock pluginkit.ServiceDeps,
@@ -56,8 +75,6 @@ func persistAppointmentAction(
 	return crud.ApplyEntityActionLocked(ctx, lock, crud.ApplyActionConfig{
 		EntityName:    "Appointment",
 		DefaultAction: action,
-		Actions: map[string]crud.ActionFunc{
-			"cancelbooking": fn,
-		},
+		Actions:       map[string]crud.ActionFunc{strings.ToLower(action): fn},
 	}, id, action)
 }

@@ -13,8 +13,8 @@ import (
 )
 
 // CustomerMail is the desk that emails guests about their table. A pending or
-// draft reservation is not one the house agreed to yet, so its guest hears
-// nothing until it is.
+// draft reservation is not one the house agreed to yet, nor is one whose
+// deposit is still to be paid, so its guest hears nothing until it is.
 func CustomerMail(deps pluginkit.ServiceDeps) visitmail.Desk {
 	return visitmail.Desk{
 		Deps: deps, Entity: reservationstypes.EntityReservation, Noun: "reservation",
@@ -23,7 +23,7 @@ func CustomerMail(deps pluginkit.ServiceDeps) visitmail.Desk {
 			status := strings.ToLower(strings.TrimSpace(conv.AsString(row["status"])))
 			v := visitmail.Visit{
 				Title:    fmt.Sprintf("Table for %d", max(conv.ToInt(row["party_size"]), 1)),
-				Expected: status == "scheduled" || status == "confirmed", Cancelled: status == "cancelled",
+				Expected: (status == "scheduled" || status == "confirmed") && depositStatus(row) != depositDue, Cancelled: status == "cancelled",
 				Name: conv.AsString(row["name"]), Email: conv.AsString(row["contact_email"]),
 				CustomerID: strings.TrimSpace(conv.AsString(row["customer_id"])),
 			}
@@ -32,7 +32,7 @@ func CustomerMail(deps pluginkit.ServiceDeps) visitmail.Desk {
 				v.Expected, v.Cancelled = false, false
 				return v, nil
 			}
-			v.Start, v.End = at, at.Add(reservationSlot)
+			v.Start, v.End = at, at.Add(turnOf(row))
 			return v, nil
 		},
 	}
