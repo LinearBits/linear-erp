@@ -524,6 +524,10 @@ func (r *reportsFinanceLookupStub) AggregateLedgerSources(context.Context, strin
 	return nil, nil
 }
 
+func (r *reportsFinanceLookupStub) CollectionActivity(context.Context, string, string, []string) (map[string]plugincaps.CollectionActivity, error) {
+	return nil, nil
+}
+
 func (r *reportsFinanceLookupStub) OpenItems(context.Context, string, string, string, time.Time) ([]plugincaps.FinanceOpenItem, error) {
 	return nil, nil
 }

@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/LinearBits/linear-erp/internal/modules/reports/types"
+	"github.com/LinearBits/linear-erp/internal/pkg/companyday"
 	"github.com/LinearBits/linear-erp/internal/pkg/conv"
 	"github.com/LinearBits/linear-erp/internal/platform/crud"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
@@ -261,7 +262,7 @@ func receiptLines(row map[string]any, ordered map[string]float64) []MatchReceipt
 func rowDay(row map[string]any, loc *time.Location, fields ...string) (time.Time, bool) {
 	for _, field := range fields {
 		if at := conv.ToTime(row[field]); !at.IsZero() {
-			return documentDay(at, loc), true
+			return companyday.OfDocument(at, loc), true
 		}
 	}
 	return time.Time{}, false

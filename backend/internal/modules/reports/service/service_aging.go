@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/LinearBits/linear-erp/internal/modules/reports/types"
+	"github.com/LinearBits/linear-erp/internal/pkg/companyday"
 	"github.com/LinearBits/linear-erp/internal/pkg/financesettings"
 	"github.com/LinearBits/linear-erp/internal/pkg/money"
 	"github.com/LinearBits/linear-erp/internal/platform/crud"
@@ -113,7 +114,7 @@ func (s *DefaultReportService) buildAgingReport(
 		if it.Amount < 0 || due.IsZero() {
 			due = it.Date
 		}
-		days := int(asOfDay.Sub(documentDay(due, loc)).Hours() / 24)
+		days := int(asOfDay.Sub(companyday.OfDocument(due, loc)).Hours() / 24)
 		buckets[labels[financesettings.AgingBucketIndex(limits, days)]] += it.Amount
 		resp.TotalOutstanding += it.Amount
 	}
@@ -144,13 +145,4 @@ func (s *DefaultReportService) companyAging(ctx context.Context, companyID strin
 func calendarDay(t time.Time, loc *time.Location) time.Time {
 	y, m, d := t.In(loc).Date()
 	return time.Date(y, m, d, 0, 0, 0, 0, time.UTC)
-}
-
-// documentDay is the calendar date of a document date. Date pickers store a
-// calendar date as midnight UTC, which is taken as that date as-is.
-func documentDay(t time.Time, loc *time.Location) time.Time {
-	if u := t.UTC(); u.Hour() == 0 && u.Minute() == 0 && u.Second() == 0 && u.Nanosecond() == 0 {
-		return u
-	}
-	return calendarDay(t, loc)
 }

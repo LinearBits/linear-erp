@@ -1,9 +1,13 @@
-package service
+// Package collections ranks the customers to chase for payment from what they
+// still owe, and says how far each one's reminders have come.
+package collections
 
 import (
 	"math"
 	"sort"
 	"time"
+
+	"github.com/LinearBits/linear-erp/internal/pkg/companyday"
 )
 
 // Collection stages: how far a customer's oldest unpaid invoice is past due.
@@ -16,25 +20,42 @@ const (
 	StageEscalate     = "escalate"      // hold the account, hand it over
 )
 
-// CollectionStages lists the stages, mildest first.
-var CollectionStages = []string{StageCurrent, StageGrace, StageReminder, StageSecondNotice, StageFinalNotice, StageEscalate}
+// Stages lists the stages, mildest first.
+var Stages = []string{StageCurrent, StageGrace, StageReminder, StageSecondNotice, StageFinalNotice, StageEscalate}
 
-// CollectionPolicy is the number of days past due at which each stage starts.
-type CollectionPolicy struct {
+// NoticeStages lists the stages a customer is written to at, mildest first.
+var NoticeStages = []string{StageReminder, StageSecondNotice, StageFinalNotice}
+
+// Policy is the number of days past due at which each stage starts.
+type Policy struct {
 	ReminderDays     int `json:"reminder_days"`
 	SecondNoticeDays int `json:"second_notice_days"`
 	FinalNoticeDays  int `json:"final_notice_days"`
 	EscalateDays     int `json:"escalate_days"`
 }
 
-// DefaultCollectionPolicy reminds the day after an invoice falls due, sends a
+// DefaultPolicy reminds the day after an invoice falls due, sends a
 // second notice after two weeks, a final one after 45 days, and escalates at
 // 90.
-func DefaultCollectionPolicy() CollectionPolicy {
-	return CollectionPolicy{ReminderDays: 1, SecondNoticeDays: 15, FinalNoticeDays: 45, EscalateDays: 90}
+func DefaultPolicy() Policy {
+	return Policy{ReminderDays: 1, SecondNoticeDays: 15, FinalNoticeDays: 45, EscalateDays: 90}
 }
 
-func (p CollectionPolicy) stage(daysOverdue int) string {
+// Valid reports whether each stage starts from day 1 to 365 and later than the
+// one before it.
+func (p Policy) Valid() bool {
+	last := 0
+	for _, days := range []int{p.ReminderDays, p.SecondNoticeDays, p.FinalNoticeDays, p.EscalateDays} {
+		if days <= last || days > 365 {
+			return false
+		}
+		last = days
+	}
+	return true
+}
+
+// Stage is the stage of an account whose oldest invoice is daysOverdue past due.
+func (p Policy) Stage(daysOverdue int) string {
 	switch {
 	case daysOverdue >= p.EscalateDays:
 		return StageEscalate
@@ -52,17 +73,33 @@ func (p CollectionPolicy) stage(daysOverdue int) string {
 	}
 }
 
-// OpenDoc is one open receivable: what is still owed in base currency
+// Doc is one open receivable: what is still owed in base currency
 // (negative for a credit note or an unapplied payment) and the day it falls
 // due. Days are midnight UTC of the company's calendar date; a zero Due takes
 // the document's Date.
-type OpenDoc struct {
+type Doc struct {
 	ID      string
 	Number  string
 	PartyID string
 	Date    time.Time
 	Due     time.Time
 	Amount  float64
+}
+
+// NewDoc is an open item as a Doc, on the company's calendar (loc). An item with
+// no date at all is due today.
+func NewDoc(id, number, partyID string, date, due time.Time, amount float64, loc *time.Location, today time.Time) Doc {
+	doc := Doc{ID: id, Number: number, PartyID: partyID, Amount: amount}
+	if !date.IsZero() {
+		doc.Date = companyday.OfDocument(date, loc)
+	}
+	if !due.IsZero() {
+		doc.Due = companyday.OfDocument(due, loc)
+	}
+	if doc.Date.IsZero() && doc.Due.IsZero() {
+		doc.Date = today
+	}
+	return doc
 }
 
 // OverdueDoc is an invoice past its due day with what is still to collect on it.
@@ -74,8 +111,8 @@ type OverdueDoc struct {
 	Amount      float64 `json:"amount"`
 }
 
-// CollectionAccount is one customer's position.
-type CollectionAccount struct {
+// Account is one customer's position.
+type Account struct {
 	PartyID string `json:"party_id"`
 	// Outstanding is everything owed less the credits; Overdue the part of it
 	// past due and NotYetDue the rest.
@@ -107,8 +144,8 @@ type StageTotal struct {
 	Overdue  float64 `json:"overdue"`
 }
 
-// CollectionSummary is the receivables at a glance.
-type CollectionSummary struct {
+// Summary is the receivables at a glance.
+type Summary struct {
 	Outstanding float64 `json:"outstanding"`
 	Overdue     float64 `json:"overdue"`
 	// OverdueShare is Overdue over Outstanding, 0 to 100.
@@ -123,7 +160,7 @@ type CollectionSummary struct {
 
 func collectDay(t time.Time) string { return t.Format("2006-01-02") }
 
-// BuildCollections turns the open receivables into a worklist: one account
+// Build turns the open receivables into a worklist: one account
 // per customer with something past due, the account whose overdue money has
 // waited longest first (money times days), and a summary of every account.
 //
@@ -136,12 +173,12 @@ func collectDay(t time.Time) string { return t.Format("2006-01-02") }
 // Invoices that name no customer are one account with an empty PartyID, so
 // the money is still counted and chased. Each stands on its own: a credit
 // that names nobody cannot be set against anybody's invoice and is left out.
-func BuildCollections(docs []OpenDoc, today time.Time, policy CollectionPolicy, perAccount, decimals int) ([]CollectionAccount, CollectionSummary) {
+func Build(docs []Doc, today time.Time, policy Policy, perAccount, decimals int) ([]Account, Summary) {
 	round := func(v float64) float64 {
 		p := math.Pow(10, float64(decimals))
 		return math.Round(v*p) / p
 	}
-	byParty := map[string][]OpenDoc{}
+	byParty := map[string][]Doc{}
 	var parties []string
 	for _, d := range docs {
 		if d.Amount == 0 || (d.PartyID == "" && d.Amount < 0) {
@@ -158,11 +195,11 @@ func BuildCollections(docs []OpenDoc, today time.Time, policy CollectionPolicy, 
 	sort.Strings(parties)
 
 	stageTotals := map[string]*StageTotal{}
-	summary := CollectionSummary{Stages: make([]StageTotal, 0, len(CollectionStages))}
+	summary := Summary{Stages: make([]StageTotal, 0, len(Stages))}
 	var weightedDays float64
-	worklist := make([]CollectionAccount, 0)
+	worklist := make([]Account, 0)
 	for _, party := range parties {
-		var invoices []OpenDoc
+		var invoices []Doc
 		var credit float64
 		for _, d := range byParty[party] {
 			if d.Amount < 0 {
@@ -177,7 +214,7 @@ func BuildCollections(docs []OpenDoc, today time.Time, policy CollectionPolicy, 
 			}
 			return invoices[i].ID < invoices[j].ID
 		})
-		acct := CollectionAccount{PartyID: party, Stage: StageCurrent, Invoices: []OverdueDoc{}}
+		acct := Account{PartyID: party, Stage: StageCurrent, Invoices: []OverdueDoc{}}
 		left := credit
 		for _, inv := range invoices {
 			amount := inv.Amount
@@ -216,7 +253,7 @@ func BuildCollections(docs []OpenDoc, today time.Time, policy CollectionPolicy, 
 		if acct.Outstanding <= 0 && acct.Overdue <= 0 {
 			continue
 		}
-		acct.Stage = policy.stage(acct.DaysOverdue)
+		acct.Stage = policy.Stage(acct.DaysOverdue)
 		weightedDays += acct.Weight
 		summary.Outstanding += acct.Outstanding
 		summary.Overdue += acct.Overdue
@@ -243,7 +280,7 @@ func BuildCollections(docs []OpenDoc, today time.Time, policy CollectionPolicy, 
 		summary.OverdueShare = math.Round(summary.Overdue/summary.Outstanding*1000) / 10
 	}
 	summary.Outstanding, summary.Overdue = round(summary.Outstanding), round(summary.Overdue)
-	for _, stage := range CollectionStages {
+	for _, stage := range Stages {
 		total := stageTotals[stage]
 		if total == nil {
 			total = &StageTotal{Stage: stage}

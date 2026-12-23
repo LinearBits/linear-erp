@@ -25,6 +25,10 @@ const AdvisoryLockKeySubscriptionRenewals int64 = 0x6c62_6a6f_620b
 // AdvisoryLockKeyDepreciation gates the daily period-end depreciation run.
 const AdvisoryLockKeyDepreciation int64 = 0x6c62_6a6f_620c
 
+// AdvisoryLockKeyCollectionReminders gates the hourly run of reminders to late
+// payers.
+const AdvisoryLockKeyCollectionReminders int64 = 0x6c62_6a6f_6218
+
 // AdvisoryLockKeyRevenueRecognition gates the daily recognition of deferred
 // revenue schedule lines.
 const AdvisoryLockKeyRevenueRecognition int64 = 0x6c62_6a6f_6211

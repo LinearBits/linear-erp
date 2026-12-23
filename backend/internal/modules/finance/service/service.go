@@ -114,6 +114,14 @@ type Service interface {
 	GetPaymentWithholding(ctx context.Context, req types.PaymentWithholdingRequest) (*types.PaymentWithholding, error)
 	RecordWithholdingCertificate(ctx context.Context, req types.WithholdingCertificateRequest) (map[string]any, error)
 	GetWithholdingReport(ctx context.Context, req types.WithholdingReportRequest) (*types.WithholdingReport, error)
+	// Reminders emailed to late payers, by hand or by themselves, and what the
+	// customer answered.
+	PreviewCollectionNotice(ctx context.Context, req types.CollectionNoticeRequest) (*types.CollectionNoticeDraft, error)
+	SendCollectionNotice(ctx context.Context, req types.CollectionNoticeRequest) (*types.CollectionNotice, error)
+	LogCollectionContact(ctx context.Context, req types.CollectionContactRequest) (*types.CollectionHistory, error)
+	GetCollectionHistory(ctx context.Context, req types.CollectionHistoryRequest) (*types.CollectionHistory, error)
+	CollectionActivity(ctx context.Context, tenantID, companyID string, customerIDs []string) (map[string]plugincaps.CollectionActivity, error)
+	SendDueReminders(ctx context.Context, tenantID, companyID string, now time.Time) (int, error)
 	// What a company brings in from its old books: prepared in a draft, then
 	// posted or taken back as one.
 	GetOpeningBalances(ctx context.Context, _ struct{}) (*types.OpeningBalances, error)

@@ -205,6 +205,102 @@ export const TAX_SETTINGS: ModuleSettingsSchema = {
   ],
 };
 
+const REMINDER_WORDS =
+  'Leave it empty for the standard wording. {customer}, {company}, {amount} and {days} are filled in.';
+
+/** Mirrors platform/collectionsettings. */
+export const COLLECTIONS_SETTINGS: ModuleSettingsSchema = {
+  category: 'collections',
+  title: 'Late payments',
+  description: 'When customers who owe money are reminded, and what the email says.',
+  backendModules: MODULE_SETTINGS_BACKEND_MODULES.collections,
+  sections: [
+    {
+      title: 'Automatic reminders',
+      fields: [
+        {
+          key: 'automatic_reminders',
+          label: 'Email reminders automatically',
+          type: 'boolean',
+          defaultValue: false,
+          hint: 'Each customer with an email address gets every reminder once for their oldest unpaid invoice, between 9:00 and 17:00. A promise to pay or a dispute logged in Collections holds them back.',
+        },
+      ],
+    },
+    {
+      title: 'Days after the due date',
+      fields: [
+        {
+          key: 'reminder_days',
+          label: 'Reminder from day',
+          type: 'integer',
+          defaultValue: 1,
+          min: 1,
+          max: 365,
+          unit: 'days',
+        },
+        {
+          key: 'second_notice_days',
+          label: 'Second notice from day',
+          type: 'integer',
+          defaultValue: 15,
+          min: 1,
+          max: 365,
+          unit: 'days',
+        },
+        {
+          key: 'final_notice_days',
+          label: 'Final notice from day',
+          type: 'integer',
+          defaultValue: 45,
+          min: 1,
+          max: 365,
+          unit: 'days',
+        },
+        {
+          key: 'escalate_days',
+          label: 'Escalate from day',
+          type: 'integer',
+          defaultValue: 90,
+          min: 1,
+          max: 365,
+          unit: 'days',
+          hint: 'Collections marks the account to put on hold. No email is sent for this step.',
+        },
+      ],
+    },
+    {
+      title: 'What the email says',
+      fields: [
+        {
+          key: 'reminder_message',
+          label: 'Reminder',
+          type: 'longtext',
+          defaultValue: '',
+          maxLength: 4000,
+          hint: REMINDER_WORDS,
+        },
+        {
+          key: 'second_notice_message',
+          label: 'Second notice',
+          type: 'longtext',
+          defaultValue: '',
+          maxLength: 4000,
+          hint: REMINDER_WORDS,
+        },
+        {
+          key: 'final_notice_message',
+          label: 'Final notice',
+          type: 'longtext',
+          defaultValue: '',
+          maxLength: 4000,
+          hint: REMINDER_WORDS,
+        },
+      ],
+    },
+  ],
+};
+
 /** The purchasing keys the store rules leave out (inventorysettings). */
 export const RECEIVING_SETTINGS: ModuleSettingsSchema = {
   category: 'purchasing',

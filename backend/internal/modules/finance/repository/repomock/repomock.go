@@ -23,6 +23,7 @@ type Repository struct {
 	*testutil.MockEntityRepository
 	bankNoOp
 	costCentersNoOp
+	collectionNoticesNoOp
 	postingAccounts map[string]string
 	allocations     []mockAllocation
 	refunds         []mockCreditRefund

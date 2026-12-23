@@ -80,6 +80,7 @@ func AllCapabilityVersions() []CapabilityVersion {
 		CapWorkflowOwner,
 		CapCustomerSignup,
 		CapCustomerLoyaltyMirror,
+		CapCollectionContacts,
 		CapCatalogStockFacts,
 	}
 	out := make([]CapabilityVersion, len(names))

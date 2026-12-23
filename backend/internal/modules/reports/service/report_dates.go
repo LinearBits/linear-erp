@@ -5,6 +5,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/LinearBits/linear-erp/internal/pkg/companyday"
 	"github.com/LinearBits/linear-erp/internal/pkg/validitywindow"
 	"github.com/LinearBits/linear-erp/internal/platform/crud"
 )
@@ -102,12 +103,12 @@ func (s *DefaultReportService) documentDateRange(ctx context.Context, companyID,
 // by calendar date (documentDay) for date-only bounds, by instant otherwise.
 func inReportWindow(t time.Time, dateFrom, dateTo string, loc *time.Location) bool {
 	if from, dateOnly, err := parseReportDate(dateFrom); err == nil {
-		if (dateOnly && documentDay(t, loc).Before(from)) || (!dateOnly && t.Before(from)) {
+		if (dateOnly && companyday.OfDocument(t, loc).Before(from)) || (!dateOnly && t.Before(from)) {
 			return false
 		}
 	}
 	if to, dateOnly, err := parseReportDate(dateTo); err == nil {
-		if (dateOnly && documentDay(t, loc).After(to)) || (!dateOnly && t.After(to)) {
+		if (dateOnly && companyday.OfDocument(t, loc).After(to)) || (!dateOnly && t.After(to)) {
 			return false
 		}
 	}

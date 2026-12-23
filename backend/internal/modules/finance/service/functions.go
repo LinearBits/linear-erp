@@ -176,6 +176,16 @@ func RegisterFunctions(registry *functions.Registry, svc Service) {
 		functions.WithPermission("taxreport", plugincaps.ActionView), functions.WithReadOnly(), functions.WithWholeCompany())
 	functions.RegisterTyped(registry, "reverseTaxPayment", svc.ReverseTaxPayment,
 		functions.WithPermission("taxreport", plugincaps.ActionEdit))
+	// Chasing late payers: reading what is owed is invoice:view, writing to the
+	// customer or in their log is invoice:edit.
+	functions.RegisterTyped(registry, "previewCollectionNotice", svc.PreviewCollectionNotice,
+		functions.WithPermission("invoice", plugincaps.ActionView), functions.WithReadOnly(), functions.WithWholeCompany())
+	functions.RegisterTyped(registry, "sendCollectionNotice", svc.SendCollectionNotice,
+		functions.WithPermission("invoice", plugincaps.ActionEdit), functions.WithWholeCompany())
+	functions.RegisterTyped(registry, "logCollectionContact", svc.LogCollectionContact,
+		functions.WithPermission("invoice", plugincaps.ActionEdit), functions.WithWholeCompany())
+	functions.RegisterTyped(registry, "getCollectionHistory", svc.GetCollectionHistory,
+		functions.WithPermission("invoice", plugincaps.ActionView), functions.WithReadOnly(), functions.WithWholeCompany())
 	// Opening balances: posting the documents among them also needs
 	// invoice:create.
 	functions.RegisterTyped(registry, "getOpeningBalances", svc.GetOpeningBalances,

@@ -181,16 +181,60 @@ func TestRunERPMonitors_OverdueEventsCarryDailyDedupKey(t *testing.T) {
 	RunERPMonitors(ctx, repo, nil, pub, nil)
 	RunERPMonitors(ctx, repo, nil, pub, nil)
 
-	if len(rec.events) != 2 {
-		t.Fatalf("recorded %d events, want one per run", len(rec.events))
+	keys := map[events.Type][]string{}
+	for _, e := range rec.events {
+		keys[e.Type] = append(keys[e.Type], e.DedupKey)
 	}
-	first, second := rec.events[0].DedupKey, rec.events[1].DedupKey
+	if len(keys[events.InvoiceOverdue]) != 2 {
+		t.Fatalf("recorded %v, want one daily event per run", keys)
+	}
+	first, second := keys[events.InvoiceOverdue][0], keys[events.InvoiceOverdue][1]
 	if first == "" || first != second {
 		t.Fatalf("dedup keys = %q and %q, want one stable non-empty key", first, second)
 	}
 	day := time.Now().UTC()
 	if other := overdueDedupKey(events.InvoiceOverdue, "c1", "inv-1", day.AddDate(0, 0, 1)); other == first {
 		t.Fatalf("the next day's key %q must differ", other)
+	}
+}
+
+// An invoice announces once that it became overdue, however many days the
+// monitor runs while it stays unpaid, and again only when a new due day passes.
+func TestScanOverdueInvoices_AnnouncesOnceThatAnInvoiceBecameOverdue(t *testing.T) {
+	repo := testutil.NewMockEntityRepository()
+	today := time.Now().UTC().Truncate(24 * time.Hour)
+	seed := func(id string, daysAgo int) {
+		repo.Seed("Invoice", map[string]any{
+			"id": id, "tenant_id": "t1", "company_id": "c1", "status": "sent", "invoice_number": id, "currency": "KWD",
+			"due_at": today.AddDate(0, 0, -daysAgo).Format(time.RFC3339), "total": 12.5, "balance_due": 2.5,
+		})
+	}
+	seed("new", 1)
+	seed("old", becameOverdueDays+1)
+	ctx := tenant.WithScope(context.Background(), tenant.Scope{TenantID: "t1", CompanyID: "c1"})
+	announced := func() map[string]events.Event {
+		rec := &monitorEventRecorder{}
+		scanOverdueInvoices(ctx, repo, &DomainEventPublisher{Outbox: rec}, time.UTC)
+		out := map[string]events.Event{}
+		for _, e := range rec.events {
+			if e.Type == events.InvoiceBecameOverdue {
+				out[e.EntityID] = e
+			}
+		}
+		return out
+	}
+	first := announced()
+	if len(first) != 1 || first["new"].DedupKey == "" {
+		t.Fatalf("announced %v, want the invoice that just became overdue", first)
+	}
+	if p := first["new"].Payload; p["balance_due_text"] != "KWD 2.500" || p["due_date_text"] != today.AddDate(0, 0, -1).Format("2 Jan 2006") {
+		t.Fatalf("payload = %v, want the money and the day written out", p)
+	}
+	if _, err := repo.Update(ctx, "Invoice", "new", map[string]any{"due_at": today.AddDate(0, 0, -2).Format(time.RFC3339)}); err != nil {
+		t.Fatal(err)
+	}
+	if again := announced()["new"].DedupKey; again == first["new"].DedupKey {
+		t.Fatalf("key %q must differ for another due day", again)
 	}
 }
 
@@ -291,15 +335,15 @@ func TestRunERPMonitors_SendsOverdueInvoicesInOneBatch(t *testing.T) {
 	if RunERPMonitors(ctx, repo, nil, &DomainEventPublisher{Outbox: rec}, nil) {
 		t.Fatal("expected no failures")
 	}
-	if rec.batches != 1 || len(rec.events) != 3 {
-		t.Fatalf("batches = %d with %d events, want 1 with 3", rec.batches, len(rec.events))
+	if rec.batches != 1 || len(rec.events) != 6 {
+		t.Fatalf("batches = %d with %d events, want 1 with today's event and the once-only one of each invoice", rec.batches, len(rec.events))
 	}
 
 	rec = &batchRecorder{refuse: "inv-2"}
 	if !RunERPMonitors(ctx, repo, nil, &DomainEventPublisher{Outbox: rec}, nil) {
 		t.Fatal("a refused event must fail the run")
 	}
-	if len(rec.events) != 2 {
-		t.Fatalf("recorded %d events, want the two the outbox accepts", len(rec.events))
+	if len(rec.events) != 4 {
+		t.Fatalf("recorded %d events, want both events of the two invoices the outbox accepts", len(rec.events))
 	}
 }

@@ -113,6 +113,16 @@ func (p TracedFinanceLookup) OpenItems(ctx context.Context, tenantID, companyID,
 	return port.OpenItems(ctx, tenantID, companyID, side, asOf)
 }
 
+func (p TracedFinanceLookup) CollectionActivity(ctx context.Context, tenantID, companyID string, customerIDs []string) (map[string]plugincaps.CollectionActivity, error) {
+	ctx, span := observability.StartServiceSpan(ctx, "service.lazyFinanceLookupPort.CollectionActivity")
+	defer span.End()
+	port, err := p.Resolve(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return port.CollectionActivity(ctx, tenantID, companyID, customerIDs)
+}
+
 func (p TracedFinanceLookup) ListCurrencies(ctx context.Context, filters map[string]any, limit int) ([]map[string]any, error) {
 	ctx, span := observability.StartServiceSpan(ctx, "service.lazyFinanceLookupPort.ListCurrencies")
 	defer span.End()

@@ -21,7 +21,7 @@ var erpTemplateExpectations = map[string]struct {
 }{
 	"erp-low-stock-alert":           {"stock.low", "inventory", conditionType},
 	"erp-weekly-stock-review":       {weeklySchedule, "inventory", conditionType},
-	"erp-overdue-invoice-follow-up": {"invoice.overdue", "finance", conditionType},
+	"erp-overdue-invoice-follow-up": {"invoice.became_overdue", "finance", conditionType},
 	"erp-expense-review":            {"expense.submitted", "finance", conditionType},
 	"erp-leave-request-review":      {"leave.requested", "hr", conditionType},
 	"erp-new-hire-onboarding":       {"employee.hired", "hr", conditionType},

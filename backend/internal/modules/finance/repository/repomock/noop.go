@@ -11,6 +11,7 @@ import (
 type NoOp struct {
 	bankNoOp
 	costCentersNoOp
+	collectionNoticesNoOp
 }
 
 func (r NoOp) CompanyBaseCurrency(_ context.Context, _, _ string) (string, error) {

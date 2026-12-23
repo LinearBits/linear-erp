@@ -110,4 +110,8 @@ func (p *CRUDFinanceLookup) OpenItems(context.Context, string, string, string, t
 	return nil, errNotSupportedByCRUDLookup
 }
 
+func (p *CRUDFinanceLookup) CollectionActivity(context.Context, string, string, []string) (map[string]CollectionActivity, error) {
+	return nil, errNotSupportedByCRUDLookup
+}
+
 var _ FinanceLookupPort = (*CRUDFinanceLookup)(nil)

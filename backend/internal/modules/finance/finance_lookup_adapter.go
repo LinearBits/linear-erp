@@ -167,6 +167,10 @@ func (p *financeLookupPort) AggregateLedgerSources(
 	return out, nil
 }
 
+func (p *financeLookupPort) CollectionActivity(ctx context.Context, tenantID, companyID string, customerIDs []string) (map[string]plugincaps.CollectionActivity, error) {
+	return p.svc.CollectionActivity(ctx, tenantID, companyID, customerIDs)
+}
+
 func (p *financeLookupPort) OpenItems(ctx context.Context, tenantID, companyID, side string, asOf time.Time) ([]plugincaps.FinanceOpenItem, error) {
 	items, err := p.financeRepo.OpenItems(ctx, tenantID, companyID, side, asOf)
 	if err != nil {

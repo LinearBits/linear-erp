@@ -94,6 +94,7 @@ func allCapConstantValues() map[string]struct{} {
 		CapWorkflowOwner,
 		CapCustomerSignup,
 		CapCustomerLoyaltyMirror,
+		CapCollectionContacts,
 		CapCatalogStockFacts,
 	}
 	out := make(map[string]struct{}, len(names))

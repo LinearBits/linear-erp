@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/LinearBits/linear-erp/internal/modules/reports/types"
+	"github.com/LinearBits/linear-erp/internal/pkg/companyday"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/logging"
 	"github.com/LinearBits/linear-erp/internal/platform/observability"
@@ -92,10 +93,10 @@ func (s *DefaultReportService) GetCashForecast(ctx context.Context, req CashFore
 		for _, it := range items {
 			item := CashItem{ID: it.ID, Number: it.Number, PartyID: it.PartyID, Amount: it.Amount}
 			if !it.Date.IsZero() {
-				item.Date = documentDay(it.Date, loc)
+				item.Date = companyday.OfDocument(it.Date, loc)
 			}
 			if !it.DueDate.IsZero() {
-				item.Due = documentDay(it.DueDate, loc)
+				item.Due = companyday.OfDocument(it.DueDate, loc)
 			}
 			if item.Date.IsZero() && item.Due.IsZero() {
 				// A document with no date at all is expected now.

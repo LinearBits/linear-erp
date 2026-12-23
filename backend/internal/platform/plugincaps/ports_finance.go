@@ -88,6 +88,20 @@ type FinanceOpenItem struct {
 	ForeignAmount float64 `json:"foreign_amount"`
 }
 
+// CollectionNotice is a reminder emailed to a customer about late payment.
+type CollectionNotice struct {
+	Stage     string    `json:"stage"`
+	Automatic bool      `json:"automatic"`
+	At        time.Time `json:"at"`
+}
+
+// CollectionActivity is the last reminder sent to a customer and the last
+// contact with them about late payment.
+type CollectionActivity struct {
+	Notice  *CollectionNotice
+	Contact *CollectionContact
+}
+
 // Subledger sides for OpenItems.
 const (
 	SubledgerReceivable = "receivable"
@@ -118,6 +132,9 @@ type FinanceLookupPort interface {
 	AggregateLedgerSources(ctx context.Context, tenantID, companyID, dateFrom, dateTo string, accountIDs []string) ([]FinanceLedgerSourceRow, error)
 	// OpenItems lists the receivable or payable open items as of asOf.
 	OpenItems(ctx context.Context, tenantID, companyID, side string, asOf time.Time) ([]FinanceOpenItem, error)
+	// CollectionActivity returns, by customer, the last reminder and contact
+	// about late payment.
+	CollectionActivity(ctx context.Context, tenantID, companyID string, customerIDs []string) (map[string]CollectionActivity, error)
 	// PostingAccounts returns the company's posting profile: posting symbol
 	// ("sales_tax_payable", "input_tax", ...) to account id, set symbols only.
 	PostingAccounts(ctx context.Context, tenantID, companyID string) (map[string]string, error)

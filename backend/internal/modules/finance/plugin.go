@@ -41,6 +41,8 @@ var financeManifest = pluginkit.New("finance").
 		// An invoice of a ticket type or a booking bills it with that app.
 		pluginkit.Capability(plugincaps.CapTicketBilling),
 		pluginkit.Capability(plugincaps.CapBookingBilling),
+		// Calls and promises about late payment are kept in the customer's log.
+		pluginkit.Capability(plugincaps.CapCollectionContacts),
 	).
 	CatalogStatus("production").
 	Subscribes("company.provisioned", "finance.journal_post_requested", "finance.journal_reverse_requested").
@@ -232,6 +234,7 @@ var financeManifest = pluginkit.New("finance").
 		"submitExpenseForApproval",
 		"submitTaxReport", "approveTaxReport", "reopenTaxReport", "payTaxReturn", "reverseTaxPayment",
 		"getPaymentWithholding", "recordWithholdingCertificate", "getWithholdingReport",
+		"previewCollectionNotice", "sendCollectionNotice", "logCollectionContact", "getCollectionHistory",
 		"getOpeningBalances", "saveOpeningBalances", "discardOpeningBalances", "postOpeningBalances", "reverseOpeningBalances",
 	).
 	Routes("/finance").
