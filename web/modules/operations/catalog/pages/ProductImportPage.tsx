@@ -1,5 +1,11 @@
 import { useMemo, useRef, useState, type ChangeEvent } from 'react';
-import { CheckCircle2, Download, FileSpreadsheet, Play, Upload } from 'lucide-react';
+import {
+  CheckCircle2Icon,
+  DownloadIcon,
+  FileSpreadsheetIcon,
+  PlayIcon,
+  UploadIcon,
+} from 'lucide-react';
 import {
   Btn,
   Chip,
@@ -195,7 +201,7 @@ export default function ProductImportPage() {
 
   return (
     <ErpPage
-      icon={Upload}
+      icon={UploadIcon}
       eyebrow="Catalog"
       title="Import products"
       description="Upload a CSV or Excel (.xlsx) catalog to create or update products, auto-create categories, and seed opening stock by shop location."
@@ -204,7 +210,7 @@ export default function ProductImportPage() {
           <Btn
             size="sm"
             variant="quiet"
-            icon={<Download className="size-3.5" />}
+            icon={<DownloadIcon className="size-3.5" />}
             onClick={() => downloadTemplate(productTemplateCsv(own))}
           >
             Download CSV template
@@ -231,7 +237,7 @@ export default function ProductImportPage() {
               />
               <Btn
                 variant="primary"
-                icon={<FileSpreadsheet className="size-3.5" />}
+                icon={<FileSpreadsheetIcon className="size-3.5" />}
                 onClick={() => fileRef.current?.click()}
               >
                 Choose CSV or XLSX file
@@ -353,7 +359,7 @@ export default function ProductImportPage() {
               <div className="flex flex-wrap gap-2 pt-2">
                 <Btn
                   variant="quiet"
-                  icon={<Play className="size-3.5" />}
+                  icon={<PlayIcon className="size-3.5" />}
                   disabled={busy || !hasNameColumn || items.length === 0 || unreadable.length > 0}
                   loading={busy}
                   onClick={() => void runImport(true)}
@@ -362,7 +368,7 @@ export default function ProductImportPage() {
                 </Btn>
                 <Btn
                   variant="primary"
-                  icon={<Upload className="size-3.5" />}
+                  icon={<UploadIcon className="size-3.5" />}
                   disabled={busy || !hasNameColumn || items.length === 0 || unreadable.length > 0}
                   loading={busy}
                   onClick={() => void runImport(false)}
@@ -377,7 +383,7 @@ export default function ProductImportPage() {
         {result && (
           <ErpSection
             title={result.dry_run ? 'Dry-run preview' : 'Import complete'}
-            icon={CheckCircle2}
+            icon={CheckCircle2Icon}
             count={result.total}
             description={
               result.dry_run

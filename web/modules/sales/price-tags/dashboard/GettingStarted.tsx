@@ -1,4 +1,4 @@
-import { ArrowRight, Check, PartyPopper, X } from 'lucide-react';
+import { ArrowRightIcon, CheckIcon, PartyPopperIcon, XIcon } from 'lucide-react';
 import { tooltipProps } from '../components/app/useTooltip';
 import type { Checklist, ChecklistStepId } from './dashboardData';
 
@@ -54,16 +54,17 @@ export function GettingStarted({
           type="button"
           className="dash-icon-button"
           aria-label="Dismiss the getting started checklist"
+          tabIndex={0}
           {...tooltipProps('Dismiss')}
           onClick={onDismiss}
         >
-          <X size={15} strokeWidth={2} aria-hidden="true" />
+          <XIcon size={15} strokeWidth={2} aria-hidden="true" />
         </button>
       </div>
       {complete ? (
         <div className="dash-checklist__complete">
-          <PartyPopper size={18} strokeWidth={1.8} aria-hidden="true" />
-          <button type="button" className="button button--small" onClick={onDismiss}>
+          <PartyPopperIcon size={18} strokeWidth={1.8} aria-hidden="true" />
+          <button tabIndex={0} type="button" className="button button--small" onClick={onDismiss}>
             Hide checklist
           </button>
         </div>
@@ -83,7 +84,7 @@ export function GettingStarted({
                   .join(' ')}
               >
                 <span className="dash-checklist__mark" aria-hidden="true">
-                  {step.done ? <Check size={12} strokeWidth={3} /> : index + 1}
+                  {step.done ? <CheckIcon size={12} strokeWidth={3} /> : index + 1}
                 </span>
                 <span className="dash-checklist__text">
                   <span className="dash-checklist__title">
@@ -94,12 +95,13 @@ export function GettingStarted({
                     <>
                       <span className="dash-checklist__desc">{step.description}</span>
                       <button
+                        tabIndex={0}
                         type="button"
                         className="dash-checklist__action"
                         onClick={() => onAction(step.id)}
                       >
                         {step.actionLabel}
-                        <ArrowRight
+                        <ArrowRightIcon
                           size={13}
                           strokeWidth={2.2}
                           aria-hidden="true"

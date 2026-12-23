@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom';
-import { CheckCircle2 } from 'lucide-react';
+import { CheckCircle2Icon } from 'lucide-react';
 import {
   Chip,
   chromeText,
@@ -74,7 +74,7 @@ export function AttentionList({
         </div>
       ) : items.length === 0 ? (
         <EmptyState
-          icon={<CheckCircle2 />}
+          icon={<CheckCircle2Icon />}
           title="Nothing late or lapsing"
           hint="Training past its due date, and completions expiring in 30 days, show here."
         />

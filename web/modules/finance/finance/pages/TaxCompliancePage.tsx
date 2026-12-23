@@ -1,13 +1,13 @@
 import { useMemo, useState } from 'react';
 import {
-  BadgeCheck,
+  BadgeCheckIcon,
   BanknoteIcon,
-  CalendarClock,
-  FilePlus2,
-  FileSpreadsheet,
-  Percent,
-  Send,
-  Sigma,
+  CalendarClockIcon,
+  FilePlus2Icon,
+  FileSpreadsheetIcon,
+  PercentIcon,
+  SendIcon,
+  SigmaIcon,
 } from 'lucide-react';
 import { Btn, chromeText, cn, useToast } from '@linearbits/sdk/ui';
 import { localIsoDay } from '@erp/kit/days';
@@ -217,7 +217,7 @@ export default function TaxCompliancePage() {
 
   return (
     <ErpPage
-      icon={FileSpreadsheet}
+      icon={FileSpreadsheetIcon}
       eyebrow="Finance"
       title="Tax compliance"
       description="Each filing period with its return: generate it from the ledger once the period ends, file it, record it accepted, and record its payment."
@@ -228,7 +228,7 @@ export default function TaxCompliancePage() {
               size="sm"
               variant="quiet"
               to={financePath('generate-tax-return', { type })}
-              icon={<FilePlus2 className="size-3.5" />}
+              icon={<FilePlus2Icon className="size-3.5" />}
             >
               Generate a return
             </ButtonLink>
@@ -320,7 +320,7 @@ export default function TaxCompliancePage() {
         ) : returns.error && !returns.data ? null : (
           <KpiRow label="Tax compliance summary" busy={returns.loading || accruing.loading}>
             <StatTile
-              icon={Sigma}
+              icon={SigmaIcon}
               label={`${withholding ? 'Tax deducted' : 'Net tax'} so far${open ? `, ${open.label}` : ''}`}
               value={soFar === undefined ? (accruing.error ? '—' : '…') : money(soFar)}
               hint={
@@ -335,20 +335,20 @@ export default function TaxCompliancePage() {
               to={withholding ? financePath('withholding-tax') : undefined}
             />
             <StatTile
-              icon={CalendarClock}
+              icon={CalendarClockIcon}
               label="Returns to generate"
               value={formatCount(summary.toGenerate)}
               tone={summary.toGenerate > 0 ? 'bad' : 'good'}
               hint="Finished periods without a return"
             />
             <StatTile
-              icon={Send}
+              icon={SendIcon}
               label="Waiting to be filed"
               value={formatCount(summary.toFile)}
               tone={summary.toFile > 0 ? 'warn' : 'neutral'}
             />
             <StatTile
-              icon={BadgeCheck}
+              icon={BadgeCheckIcon}
               label="Filed, not yet accepted"
               value={formatCount(summary.awaitingAcceptance)}
             />
@@ -366,7 +366,7 @@ export default function TaxCompliancePage() {
               }
             />
             <StatTile
-              icon={Percent}
+              icon={PercentIcon}
               label={`Filed in ${today.slice(0, 4)}`}
               value={money(summary.filedThisYear)}
               hint="Net tax on filed and accepted returns"
@@ -434,7 +434,7 @@ export default function TaxCompliancePage() {
               loading={returns.loading}
               failed={returns.error !== null}
               empty={{
-                icon: <FileSpreadsheet />,
+                icon: <FileSpreadsheetIcon />,
                 title: status === 'all' ? 'No filing periods' : 'No periods match this status',
                 hint:
                   status === 'all'

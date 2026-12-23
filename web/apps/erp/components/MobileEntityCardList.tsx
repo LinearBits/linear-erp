@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { MoreVertical } from 'lucide-react';
+import { MoreVerticalIcon } from 'lucide-react';
 import { chromeText, cn, focusRing, RADIUS_CTRL, Skeleton } from '@linearbits/sdk/ui';
 import {
   recordStatus,
@@ -132,6 +132,7 @@ export function MobileEntityCardList({
                 />
               )}
               <button
+                tabIndex={0}
                 type="button"
                 onClick={() => onOpenDetail(record)}
                 className={cn(focusRing, 'min-w-0 flex-1 rounded text-start')}
@@ -148,6 +149,7 @@ export function MobileEntityCardList({
               </button>
               {onRowContextMenu && (
                 <button
+                  tabIndex={0}
                   type="button"
                   aria-label={`Actions for ${title}`}
                   onClick={(event) => {
@@ -160,7 +162,7 @@ export function MobileEntityCardList({
                     'grid size-8 shrink-0 place-items-center text-ink3 hover:bg-panel2 hover:text-ink pointer-coarse:size-11',
                   )}
                 >
-                  <MoreVertical aria-hidden="true" className="size-4" />
+                  <MoreVerticalIcon aria-hidden="true" className="size-4" />
                 </button>
               )}
             </div>

@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { useParams } from 'react-router-dom';
-import { Activity, Send, Webhook } from 'lucide-react';
+import { ActivityIcon, SendIcon, WebhookIcon } from 'lucide-react';
 import { Btn, Chip, chromeText, cn, LiveButton } from '@linearbits/sdk/ui';
 import { erpModulePath } from '@erp/erpPaths';
 import { formatCount, formatPercent, showingOf } from '@erp/kit/format';
@@ -213,7 +213,7 @@ export default function WebhookDeliveriesPage() {
 
   if (hook.data === null) {
     return (
-      <ErpPage icon={Webhook} eyebrow="People and access" title="Webhook deliveries">
+      <ErpPage icon={WebhookIcon} eyebrow="People and access" title="Webhook deliveries">
         <LoadFailed
           title="This webhook is not in this workspace"
           hint="It may have been deleted."
@@ -225,7 +225,7 @@ export default function WebhookDeliveriesPage() {
 
   return (
     <ErpPage
-      icon={Activity}
+      icon={ActivityIcon}
       eyebrow="People and access"
       title={hook.data ? `Deliveries to ${hostOf(hook.data.url)}` : 'Webhook deliveries'}
       description={hook.data?.url}
@@ -234,12 +234,12 @@ export default function WebhookDeliveriesPage() {
           <ButtonLink
             to={erpModulePath('access', 'webhooks')}
             variant="quiet"
-            icon={<Webhook className="size-3.5" />}
+            icon={<WebhookIcon className="size-3.5" />}
           >
             All webhooks
           </ButtonLink>
           {hook.data && (
-            <Btn icon={<Send className="size-3.5" />} onClick={() => setTesting(true)}>
+            <Btn icon={<SendIcon className="size-3.5" />} onClick={() => setTesting(true)}>
               Send test event
             </Btn>
           )}
@@ -272,7 +272,7 @@ export default function WebhookDeliveriesPage() {
               <StatTile
                 label="Deliveries"
                 value={formatCount(sent)}
-                icon={Send}
+                icon={SendIcon}
                 {...(tests > 0
                   ? { hint: `Plus ${formatCount(tests)} ${tests === 1 ? 'test' : 'tests'}` }
                   : {})}
@@ -396,7 +396,7 @@ export default function WebhookDeliveriesPage() {
                         hint: 'Clear the search or show every outcome.',
                       })
                     : {
-                        icon: <Send />,
+                        icon: <SendIcon />,
                         title: 'Nothing sent yet',
                         hint: 'Deliveries appear here once one of its events happens in the shop, or when you send a test event.',
                       }

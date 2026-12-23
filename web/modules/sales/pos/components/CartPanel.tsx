@@ -1,17 +1,17 @@
 import { useEffect, useRef, useState, type ComponentProps, type ReactNode } from 'react';
 import {
-  CalendarCheck,
-  ChevronDown,
-  Gift,
+  CalendarCheckIcon,
+  ChevronDownIcon,
+  GiftIcon,
   PackageCheckIcon,
-  PauseCircle,
-  Percent,
-  Sparkles,
-  Tag,
-  Trash2,
-  User,
-  UserPlus,
-  X,
+  PauseCircleIcon,
+  PercentIcon,
+  SparklesIcon,
+  TagIcon,
+  Trash2Icon,
+  UserIcon,
+  UserPlusIcon,
+  XIcon,
 } from 'lucide-react';
 import { Btn, chromeText, cn, EmptyState, Field, focusRing, TextInput } from '@linearbits/sdk/ui';
 import { countOf } from '@erp/kit/format';
@@ -51,6 +51,7 @@ function OrderAction({
   return (
     <button
       type="button"
+      tabIndex={disabled ? -1 : 0}
       disabled={disabled}
       title={title}
       aria-keyshortcuts={shortcut}
@@ -264,7 +265,7 @@ export function CartPanel({
               <Btn
                 size="sm"
                 variant="quiet"
-                icon={<UserPlus className="size-3.5" />}
+                icon={<UserPlusIcon className="size-3.5" />}
                 title="Create a new customer"
                 aria-label="New customer"
                 onClick={() => setCreatingCustomer(true)}
@@ -274,6 +275,7 @@ export function CartPanel({
               {!customerId && (
                 <button
                   type="button"
+                  tabIndex={0}
                   onClick={toggleCustomerPicker}
                   aria-label="Collapse customer picker"
                   className={cn(
@@ -281,7 +283,7 @@ export function CartPanel({
                     'grid size-7 shrink-0 place-items-center rounded text-ink3 hover:bg-panel2 hover:text-ink pointer-coarse:size-11',
                   )}
                 >
-                  <X aria-hidden="true" className="size-3.5" />
+                  <XIcon aria-hidden="true" className="size-3.5" />
                 </button>
               )}
             </div>
@@ -290,6 +292,7 @@ export function CartPanel({
           <div className="flex items-center justify-between gap-1.5 rounded-[var(--radius)] border border-edge ps-2.5">
             <button
               type="button"
+              tabIndex={0}
               ref={customerTrigger}
               onClick={toggleCustomerPicker}
               aria-expanded={false}
@@ -299,14 +302,14 @@ export function CartPanel({
                 'inline-flex min-h-10 min-w-0 flex-1 items-center gap-2 rounded text-start font-medium text-ink pointer-coarse:min-h-11',
               )}
             >
-              <User aria-hidden="true" className="size-4 shrink-0 text-ink3" />
+              <UserIcon aria-hidden="true" className="size-4 shrink-0 text-ink3" />
               <span className="truncate">Walk-in customer</span>
-              <ChevronDown aria-hidden="true" className="ms-auto size-3.5 shrink-0 text-ink3" />
+              <ChevronDownIcon aria-hidden="true" className="ms-auto size-3.5 shrink-0 text-ink3" />
             </button>
             <Btn
               size="sm"
               variant="quiet"
-              icon={<UserPlus className="size-3.5" />}
+              icon={<UserPlusIcon className="size-3.5" />}
               title="Create a new customer"
               aria-label="New customer"
               onClick={() => setCreatingCustomer(true)}
@@ -321,7 +324,7 @@ export function CartPanel({
             {exempt && <span>Tax exempt: no tax is charged.</span>}
             {loyalty && (
               <span className="inline-flex items-center gap-1 text-[var(--eh-ink)]">
-                <Sparkles aria-hidden="true" className="size-3" />
+                <SparklesIcon aria-hidden="true" className="size-3" />
                 {countOf(loyalty.points, 'point')}
                 {loyalty.tier ? ` · ${loyalty.tier}` : ''}
                 {loyalty.points > 0
@@ -353,7 +356,7 @@ export function CartPanel({
               <Btn
                 size="xs"
                 variant="quiet"
-                icon={<X className="size-3" />}
+                icon={<XIcon className="size-3" />}
                 aria-label="Remove exchange credit"
                 onClick={onClearExchange}
               />
@@ -432,7 +435,7 @@ export function CartPanel({
         <div role="group" aria-label="Order actions" className="flex gap-1.5">
           <OrderAction
             label="Discount"
-            icon={<Percent aria-hidden="true" className="size-4" />}
+            icon={<PercentIcon aria-hidden="true" className="size-4" />}
             title="Discount the whole order"
             active={cartDiscount ? true : undefined}
             disabled={empty}
@@ -441,7 +444,7 @@ export function CartPanel({
           {onCoupon && (
             <OrderAction
               label="Coupon"
-              icon={<Tag aria-hidden="true" className="size-4" />}
+              icon={<TagIcon aria-hidden="true" className="size-4" />}
               active={couponCode ? true : undefined}
               disabled={empty}
               onClick={() => setCouponOpen((open) => !open)}
@@ -450,7 +453,7 @@ export function CartPanel({
           {onGiftCard && (
             <OrderAction
               label="Gift card"
-              icon={<Gift aria-hidden="true" className="size-4" />}
+              icon={<GiftIcon aria-hidden="true" className="size-4" />}
               title={giftCardBlocked ?? 'Sell or top up a gift card'}
               disabled={!!giftCardBlocked}
               onClick={onGiftCard}
@@ -459,7 +462,7 @@ export function CartPanel({
           {onBooking && (
             <OrderAction
               label="Booking"
-              icon={<CalendarCheck aria-hidden="true" className="size-4" />}
+              icon={<CalendarCheckIcon aria-hidden="true" className="size-4" />}
               title="Charge one of this customer's bookings"
               onClick={onBooking}
             />
@@ -475,7 +478,7 @@ export function CartPanel({
           )}
           <OrderAction
             label="Park"
-            icon={<PauseCircle aria-hidden="true" className="size-4" />}
+            icon={<PauseCircleIcon aria-hidden="true" className="size-4" />}
             title="Park this order and serve the next shopper (F4)"
             shortcut="F4"
             disabled={empty}
@@ -483,7 +486,7 @@ export function CartPanel({
           />
           <OrderAction
             label="Clear"
-            icon={<Trash2 aria-hidden="true" className="size-4" />}
+            icon={<Trash2Icon aria-hidden="true" className="size-4" />}
             disabled={empty}
             onClick={onClear}
           />
@@ -510,7 +513,7 @@ export function CartPanel({
               <Btn
                 variant="quiet"
                 aria-label="Clear coupon"
-                icon={<X className="size-3.5" />}
+                icon={<XIcon className="size-3.5" />}
                 onClick={() => {
                   setCouponDraft('');
                   setCouponOpen(false);
@@ -530,7 +533,7 @@ export function CartPanel({
                   'inline-flex items-center gap-1 rounded bg-[var(--eh-soft)] px-2 py-0.5 font-medium text-[var(--eh-ink)]',
                 )}
               >
-                <Tag aria-hidden="true" className="size-3" />
+                <TagIcon aria-hidden="true" className="size-3" />
                 {p.promotion_name || p.coupon_code || 'Promo'} (−{money(p.discount)})
               </span>
             ))}

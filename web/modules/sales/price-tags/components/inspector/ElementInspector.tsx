@@ -1,74 +1,41 @@
 import { useRef } from 'react';
 import {
-  AlignCenterHorizontal,
-  AlignCenterVertical,
-  AlignEndHorizontal,
-  AlignEndVertical,
-  AlignHorizontalDistributeCenter,
-  AlignStartHorizontal,
-  AlignStartVertical,
-  AlignVerticalDistributeCenter,
-  Blend,
-  ChevronDown,
-  ChevronUp,
-  ChevronsDown,
-  ChevronsUp,
-  Copy,
-  Eye,
-  EyeOff,
-  Layers,
-  Link2,
-  Link2Off,
-  Lock,
-  LockOpen,
-  RotateCw,
-  SquareDashed,
-  SquareDashedMousePointer,
-  Trash2,
+  BlendIcon,
+  EyeIcon,
+  EyeOffIcon,
+  Link2Icon,
+  Link2OffIcon,
+  LockIcon,
+  LockOpenIcon,
+  RotateCwIcon,
+  SquareDashedIcon,
+  SquareDashedMousePointerIcon,
 } from 'lucide-react';
 import type { JSX } from 'react';
 import type { Frame, LabelElement, LabelNodeShape, Product } from '../../types';
 import { useProjectStore } from '../../store/projectStore';
-import {
-  bulkSectionNote,
-  bulkTargets,
-  mixedKeys,
-  sharedOpacity,
-  sharedShapePaint,
-  sharedTextStyle,
-  sharedValues,
-  type BulkStylePatch,
-  type SharedShapePaint,
-} from '../../lib/bulkStyle';
-import { alignFrames, isAspectLocked } from '../../lib/snapping';
-import { roundMm } from '../../lib/units';
+import { isAspectLocked } from '../../lib/snapping';
 import { isRuleHidden } from '../../lib/visibility';
 import { ShowWhenBadge, ShowWhenSection } from './ShowWhenSection';
 import {
-  ColorField,
   IconButton,
   InspectorEmpty,
   InspectorHeader,
   InspectorSection,
   NumberField,
   ReadOnlySections,
-  ToggleRow,
 } from './controls';
 import {
   ELEMENT_TYPE_LABELS,
   MIN_FIELD_SIZE_MM,
   controlKey,
-  distributeFrames,
   elementDisplayName,
   elementFallbackName,
   formatDimensions,
-  formatFieldValue,
   lockedDeleteTitle,
-  movableFrameUpdates,
   positionLimits,
   selectionCanMove,
   sizeFieldPatch,
-  summarizeSelection,
   toggledAspectLock,
   typedPosition,
 } from './inspectorMath';
@@ -76,10 +43,10 @@ import {
   ELEMENT_ICONS,
   GradientFields,
   SHAPE_ICONS,
-  percent,
   priceFieldNote,
 } from './ElementInspectorShared';
-import { PriceSections, TextSections, TypographySection } from './ElementInspectorTextSections';
+import { ArrangeToolbar, MultiInspector } from './MultiInspector';
+import { PriceSections, TextSections } from './ElementInspectorTextSections';
 import {
   BarcodeSections,
   ImageSections,
@@ -105,7 +72,7 @@ export function ElementInspector({ nodeId }: ElementInspectorProps): JSX.Element
 
   if (!node)
     return (
-      <InspectorEmpty icon={<SquareDashed size={18} />} title="This design no longer exists">
+      <InspectorEmpty icon={<SquareDashedIcon size={18} />} title="This design no longer exists">
         It may have been deleted or undone. Pick another design on the canvas.
       </InspectorEmpty>
     );
@@ -114,10 +81,11 @@ export function ElementInspector({ nodeId }: ElementInspectorProps): JSX.Element
   if (selected.length === 0) {
     return (
       <InspectorEmpty
-        icon={<SquareDashedMousePointer size={18} />}
+        icon={<SquareDashedMousePointerIcon size={18} />}
         title="Element removed"
         action={
           <button
+            tabIndex={0}
             type="button"
             className="button button--small"
             onClick={() => setSelectedElements([])}
@@ -133,388 +101,6 @@ export function ElementInspector({ nodeId }: ElementInspectorProps): JSX.Element
   if (selected.length > 1)
     return <MultiInspector node={node} elements={selected} product={product} />;
   return <SingleInspector node={node} element={selected[0]!} product={product} />;
-}
-
-type StackDirection = 'up' | 'down' | 'front' | 'back';
-
-function ArrangeToolbar({
-  onStep,
-  onReorder,
-  canMove = () => true,
-  onDuplicate,
-  onDelete,
-  deleteBlocked = null,
-}: {
-  onStep?: ((to: 'up' | 'down') => void) | undefined;
-  onReorder(to: 'front' | 'back'): void;
-  canMove?: ((to: StackDirection) => boolean) | undefined;
-  onDuplicate(): void;
-  onDelete(): void;
-  /** Why Delete is unavailable, shown instead of its usual tooltip. */
-  deleteBlocked?: string | null | undefined;
-}): JSX.Element {
-  return (
-    <div className="inspector-toolbar">
-      <div className="icon-group" role="group" aria-label="Arrange">
-        {onStep && (
-          <>
-            <IconButton
-              title="Bring forward"
-              shortcut="alt+up"
-              disabled={!canMove('up')}
-              onClick={() => onStep('up')}
-            >
-              <ChevronUp size={15} />
-            </IconButton>
-            <IconButton
-              title="Send backward"
-              shortcut="alt+down"
-              disabled={!canMove('down')}
-              onClick={() => onStep('down')}
-            >
-              <ChevronDown size={15} />
-            </IconButton>
-          </>
-        )}
-        <IconButton
-          title="Bring to front"
-          shortcut="mod+]"
-          disabled={!canMove('front')}
-          onClick={() => onReorder('front')}
-        >
-          <ChevronsUp size={15} />
-        </IconButton>
-        <IconButton
-          title="Send to back"
-          shortcut="mod+["
-          disabled={!canMove('back')}
-          onClick={() => onReorder('back')}
-        >
-          <ChevronsDown size={15} />
-        </IconButton>
-      </div>
-      <span className="inspector-toolbar__spacer" />
-      <div className="icon-group" role="group" aria-label="Edit">
-        <IconButton title="Duplicate" shortcut="mod+d" onClick={onDuplicate}>
-          <Copy size={15} />
-        </IconButton>
-        <IconButton
-          title={deleteBlocked ?? 'Delete'}
-          shortcut={deleteBlocked ? undefined : 'delete'}
-          disabled={deleteBlocked !== null}
-          danger
-          onClick={onDelete}
-        >
-          <Trash2 size={15} />
-        </IconButton>
-      </div>
-    </div>
-  );
-}
-
-function MultiInspector({
-  node,
-  elements,
-  product,
-}: {
-  node: LabelNodeShape;
-  elements: LabelElement[];
-  product: Product | null;
-}): JSX.Element {
-  const setShowWhen = useProjectStore((state) => state.setElementsShowWhen);
-  const settings = useProjectStore((state) => state.settings);
-  const commit = useProjectStore((state) => state.commit);
-  const applyFrames = useProjectStore((state) => state.applyFrames);
-  const updateElementsStyle = useProjectStore((state) => state.updateElementsStyle);
-  const reorderElements = useProjectStore((state) => state.reorderElements);
-  const stepElements = useProjectStore((state) => state.stepElements);
-  const toggleLocked = useProjectStore((state) => state.toggleElementsLocked);
-  const toggleHidden = useProjectStore((state) => state.toggleElementsHidden);
-  const duplicateElements = useProjectStore((state) => state.duplicateElements);
-  const removeElements = useProjectStore((state) => state.removeElements);
-
-  const { widthMm, heightMm } = node.data.size;
-  const ids = elements.map((element) => element.id);
-  const entries = elements.map((element) => ({
-    id: element.id,
-    frame: element.frame,
-  }));
-  const unlocked = entries.filter((_, index) => !elements[index]!.locked);
-  const allLocked = elements.every((element) => element.locked === true);
-  const allHidden = elements.every((element) => element.hidden === true);
-  const targets = bulkTargets(elements);
-  const opacity = sharedOpacity(targets.all) ?? {
-    value: elements[0]!.opacity ?? 1,
-    mixed: false,
-  };
-  const textStyle = sharedTextStyle(targets.text);
-  const paint = sharedShapePaint(targets.shapes);
-  const restyle = (patch: BulkStylePatch) => updateElementsStyle(node.id, ids, patch);
-  const noteFor = (
-    applies: number,
-    locked: number,
-    nouns: readonly [string, string],
-    action?: string,
-  ) => bulkSectionNote({ applies, locked, selected: elements.length }, nouns, action);
-  const layerNote = noteFor(targets.all.length, targets.locked.all, ['element', 'elements']);
-  const ruleNote = noteFor(
-    targets.all.length,
-    targets.locked.all,
-    ['element', 'elements'],
-    'change the rule',
-  );
-  const textNote = noteFor(targets.text.length, targets.locked.text, [
-    'text element',
-    'text elements',
-  ]);
-  const shapeNote = noteFor(targets.shapes.length, targets.locked.shapes, ['shape', 'shapes']);
-
-  const place = (placed: Array<{ id: string; frame: Frame }> | null) => {
-    const updates = movableFrameUpdates(elements, placed ?? []);
-    if (updates.length === 0) return;
-    commit();
-    applyFrames(node.id, updates);
-  };
-
-  const align = (mode: 'left' | 'centerX' | 'right' | 'top' | 'centerY' | 'bottom') =>
-    place(alignFrames(entries, mode, widthMm, heightMm));
-
-  const distribute = (axis: 'x' | 'y') => place(distributeFrames(unlocked, axis));
-
-  const canAlign = unlocked.length > 0;
-  const canDistribute = unlocked.length >= 3;
-
-  return (
-    <div className="inspector">
-      <InspectorHeader
-        icon={<Layers size={16} />}
-        name={`${elements.length} elements`}
-        placeholder=""
-        nameLabel=""
-        meta={[
-          targets.locked.all > 0 ? `${targets.locked.all} locked` : null,
-          summarizeSelection(elements),
-        ]
-          .filter(Boolean)
-          .join(' · ')}
-        actions={
-          <>
-            <IconButton
-              ghost
-              title="Lock all"
-              tooltip={allLocked ? 'Unlock all' : 'Lock all'}
-              shortcut="mod+l"
-              active={allLocked}
-              onClick={() => toggleLocked(node.id, ids)}
-            >
-              {allLocked ? <Lock size={15} /> : <LockOpen size={15} />}
-            </IconButton>
-            <IconButton
-              ghost
-              title="Hide all"
-              tooltip={allHidden ? 'Show all' : 'Hide all'}
-              shortcut="mod+shift+h"
-              active={allHidden}
-              onClick={() => toggleHidden(node.id, ids)}
-            >
-              {allHidden ? <EyeOff size={15} /> : <Eye size={15} />}
-            </IconButton>
-          </>
-        }
-      />
-      <InspectorSection id="align" title="Align & distribute">
-        <div className="inspector-align-grid" role="group" aria-label="Align to the design">
-          <IconButton title="Align left" disabled={!canAlign} onClick={() => align('left')}>
-            <AlignStartVertical size={15} />
-          </IconButton>
-          <IconButton
-            title="Align horizontal centres"
-            disabled={!canAlign}
-            onClick={() => align('centerX')}
-          >
-            <AlignCenterVertical size={15} />
-          </IconButton>
-          <IconButton title="Align right" disabled={!canAlign} onClick={() => align('right')}>
-            <AlignEndVertical size={15} />
-          </IconButton>
-          <IconButton title="Align top" disabled={!canAlign} onClick={() => align('top')}>
-            <AlignStartHorizontal size={15} />
-          </IconButton>
-          <IconButton
-            title="Align vertical centres"
-            disabled={!canAlign}
-            onClick={() => align('centerY')}
-          >
-            <AlignCenterHorizontal size={15} />
-          </IconButton>
-          <IconButton title="Align bottom" disabled={!canAlign} onClick={() => align('bottom')}>
-            <AlignEndHorizontal size={15} />
-          </IconButton>
-        </div>
-        <div className="inspector-toolbar">
-          <div className="icon-group" role="group" aria-label="Distribute">
-            <IconButton
-              title="Distribute horizontally"
-              disabled={!canDistribute}
-              onClick={() => distribute('x')}
-            >
-              <AlignHorizontalDistributeCenter size={15} />
-            </IconButton>
-            <IconButton
-              title="Distribute vertically"
-              disabled={!canDistribute}
-              onClick={() => distribute('y')}
-            >
-              <AlignVerticalDistributeCenter size={15} />
-            </IconButton>
-          </div>
-          <span className="inspector-row-label">
-            {canDistribute
-              ? 'Even spacing'
-              : entries.length >= 3
-                ? 'Unlock 3 or more to distribute'
-                : 'Select 3 or more to distribute'}
-          </span>
-        </div>
-      </InspectorSection>
-      <InspectorSection
-        id="layer"
-        title="Layer"
-        summary={opacity.mixed ? 'Mixed' : percent(opacity.value)}
-      >
-        <div className="inspector-grid">
-          <NumberField
-            inline
-            label="Opacity"
-            icon={<Blend size={13} />}
-            ariaLabel="Opacity (%)"
-            unit="%"
-            mixed={opacity.mixed}
-            disabled={targets.all.length === 0}
-            value={Math.round(opacity.value * 100)}
-            step={1}
-            min={0}
-            max={100}
-            onCommit={(next) => restyle({ opacity: next / 100 })}
-          />
-        </div>
-        {layerNote ? <p className="inspector__note">{layerNote}</p> : null}
-        <ArrangeToolbar
-          onStep={(to) => stepElements(node.id, ids, to)}
-          onReorder={(to) => reorderElements(node.id, ids, to)}
-          canMove={(to) => selectionCanMove(node.data.elements, ids, to)}
-          onDuplicate={() => duplicateElements(node.id, ids)}
-          onDelete={() => removeElements(node.id, ids)}
-          deleteBlocked={allLocked ? lockedDeleteTitle(elements.length) : null}
-        />
-      </InspectorSection>
-      <ShowWhenSection
-        rules={elements.map((element) => element.showWhen)}
-        product={product}
-        offCount={elements.filter((element) => isRuleHidden(element, product, settings)).length}
-        note={ruleNote}
-        disabled={targets.all.length === 0}
-        onChange={(rule) => setShowWhen(node.id, ids, rule)}
-      />
-      {textStyle ? (
-        <TypographySection
-          style={sharedValues(textStyle)}
-          mixed={mixedKeys(textStyle)}
-          note={textNote}
-          onPatch={(text) => restyle({ text })}
-        />
-      ) : textNote ? (
-        <InspectorSection id="typography" title="Typography" summary="Locked">
-          <p className="inspector__note">{textNote}</p>
-        </InspectorSection>
-      ) : null}
-      {paint ? (
-        <MultiShapeSections
-          paint={paint}
-          note={shapeNote}
-          onPatch={(shape) => restyle({ shape })}
-        />
-      ) : shapeNote ? (
-        <InspectorSection id="fill" title="Fill" summary="Locked">
-          <p className="inspector__note">{shapeNote}</p>
-        </InspectorSection>
-      ) : null}
-    </div>
-  );
-}
-
-function MultiShapeSections({
-  paint,
-  note,
-  onPatch,
-}: {
-  paint: SharedShapePaint;
-  note: string | null;
-  onPatch(patch: NonNullable<BulkStylePatch['shape']>): void;
-}): JSX.Element {
-  const { fill, outline, strokeColor, strokeWidthMm } = paint;
-  const strokeSummaryText = outline.mixed
-    ? 'Mixed'
-    : !outline.value
-      ? 'None'
-      : strokeWidthMm && !strokeWidthMm.mixed
-        ? `${formatFieldValue(strokeWidthMm.value, 0.1, 'mm')} mm`
-        : 'Mixed widths';
-
-  return (
-    <>
-      <InspectorSection
-        id="fill"
-        title="Fill"
-        summary={fill.mixed ? 'Mixed' : paint.gradients > 0 ? 'Gradient' : fill.value.toUpperCase()}
-      >
-        {note ? <p className="inspector__note">{note}</p> : null}
-        <ColorField
-          label="Colour"
-          value={fill.value}
-          mixed={fill.mixed}
-          onChange={(next) => onPatch({ fill: next })}
-        />
-        {paint.gradients > 0 ? (
-          <p className="inspector__note">
-            {paint.gradients === 1
-              ? 'One shape uses a gradient; picking a colour replaces it.'
-              : `${paint.gradients} shapes use gradients; picking a colour replaces them.`}
-          </p>
-        ) : null}
-      </InspectorSection>
-      <InspectorSection id="stroke" title="Stroke" summary={strokeSummaryText}>
-        <ToggleRow
-          label="Outline"
-          hint={outline.mixed ? 'Mixed: only some shapes have one' : undefined}
-          checked={outline.value && !outline.mixed}
-          onChange={(on) => onPatch({ outline: on })}
-        />
-        {strokeColor && strokeWidthMm ? (
-          <div className="inspector__nested">
-            <ColorField
-              label="Stroke colour"
-              value={strokeColor.value}
-              mixed={strokeColor.mixed}
-              onChange={(next) => onPatch({ strokeColor: next })}
-            />
-            <div className="inspector-grid">
-              <NumberField
-                label="Width"
-                unit="mm"
-                value={strokeWidthMm.value}
-                mixed={strokeWidthMm.mixed}
-                step={0.1}
-                min={0.1}
-                max={6}
-                onCommit={(next) => onPatch({ strokeWidthMm: roundMm(next) })}
-              />
-            </div>
-          </div>
-        ) : null}
-      </InspectorSection>
-    </>
-  );
 }
 
 interface SingleInspectorProps {
@@ -587,7 +173,7 @@ function SingleInspector({ node, element, product }: SingleInspectorProps): JSX.
               buttonRef={lockToggle}
               onClick={() => toggle('lock', { locked: !locked || undefined }, !locked)}
             >
-              {locked ? <Lock size={15} /> : <LockOpen size={15} />}
+              {locked ? <LockIcon size={15} /> : <LockOpenIcon size={15} />}
             </IconButton>
             <IconButton
               ghost
@@ -597,7 +183,7 @@ function SingleInspector({ node, element, product }: SingleInspectorProps): JSX.
               active={hidden}
               onClick={() => toggle('hide', { hidden: !hidden || undefined }, !hidden)}
             >
-              {hidden ? <EyeOff size={15} /> : <Eye size={15} />}
+              {hidden ? <EyeOffIcon size={15} /> : <EyeIcon size={15} />}
             </IconButton>
           </>
         }
@@ -605,10 +191,11 @@ function SingleInspector({ node, element, product }: SingleInspectorProps): JSX.
 
       {locked ? (
         <div className="inspector-callout" role="note">
-          <Lock size={14} aria-hidden="true" />
+          <LockIcon size={14} aria-hidden="true" />
           <div className="inspector-callout__body">
             <p>Locked — unlock to move, edit or delete it.</p>
             <button
+              tabIndex={0}
               type="button"
               className="button button--small"
               onClick={() => {
@@ -617,7 +204,7 @@ function SingleInspector({ node, element, product }: SingleInspectorProps): JSX.
                 toggle('lock', { locked: undefined }, false);
               }}
             >
-              <LockOpen size={13} />
+              <LockOpenIcon size={13} />
               Unlock
             </button>
           </div>
@@ -666,7 +253,7 @@ function SingleInspector({ node, element, product }: SingleInspectorProps): JSX.
               toggle('aspect', { lockAspect: toggledAspectLock(element) }, !aspectLocked)
             }
           >
-            {aspectLocked ? <Link2 size={14} /> : <Link2Off size={14} />}
+            {aspectLocked ? <Link2Icon size={14} /> : <Link2OffIcon size={14} />}
           </IconButton>
           <NumberField
             inline
@@ -682,7 +269,7 @@ function SingleInspector({ node, element, product }: SingleInspectorProps): JSX.
           <NumberField
             inline
             label="Rotation"
-            icon={<RotateCw size={13} />}
+            icon={<RotateCwIcon size={13} />}
             unit="°"
             ariaLabel="Rotation (degrees)"
             value={element.frame.rotationDeg ?? 0}
@@ -695,7 +282,7 @@ function SingleInspector({ node, element, product }: SingleInspectorProps): JSX.
           <NumberField
             inline
             label="Opacity"
-            icon={<Blend size={13} />}
+            icon={<BlendIcon size={13} />}
             unit="%"
             ariaLabel="Opacity (%)"
             value={Math.round((element.opacity ?? 1) * 100)}

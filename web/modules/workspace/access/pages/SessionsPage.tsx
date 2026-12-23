@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { MonitorSmartphone } from 'lucide-react';
+import { MonitorSmartphoneIcon } from 'lucide-react';
 import { Btn, Chip, chromeText, cn, useToast } from '@linearbits/sdk/ui';
 import { showingOf } from '@erp/kit/format';
 import { callErpFunction } from '@erp-platform/api/client';
@@ -167,7 +167,7 @@ function WorkspaceSessionsPage() {
 
   return (
     <ErpPage
-      icon={MonitorSmartphone}
+      icon={MonitorSmartphoneIcon}
       eyebrow="People and access"
       title="Sessions"
       description="Who is signed in to this company, and on what device."
@@ -229,7 +229,7 @@ function WorkspaceSessionsPage() {
                     })
                   : status === 'active'
                     ? {
-                        icon: <MonitorSmartphone />,
+                        icon: <MonitorSmartphoneIcon />,
                         title: 'No sessions to show',
                         action: (
                           <Btn variant="quiet" onClick={() => setStatus('all')}>
@@ -237,7 +237,7 @@ function WorkspaceSessionsPage() {
                           </Btn>
                         ),
                       }
-                    : { icon: <MonitorSmartphone />, title: 'No sessions to show' }
+                    : { icon: <MonitorSmartphoneIcon />, title: 'No sessions to show' }
               }
             />
           </div>
@@ -270,7 +270,7 @@ export default function SessionsPage() {
   if (mode === 'workspace') return <WorkspaceSessionsPage />;
   return (
     <ErpPage
-      icon={MonitorSmartphone}
+      icon={MonitorSmartphoneIcon}
       eyebrow="People and access"
       title="Sessions"
       description="Where people are signed in is part of their LinearBits account."

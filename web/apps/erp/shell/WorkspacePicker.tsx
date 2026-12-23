@@ -1,14 +1,14 @@
 import { Suspense, lazy, useRef, useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 import {
-  ArrowRight,
-  Building2,
-  Globe,
-  Loader2,
-  MailOpen,
-  Plus,
-  ServerCog,
-  Store,
+  ArrowRightIcon,
+  Building2Icon,
+  GlobeIcon,
+  Loader2Icon,
+  MailOpenIcon,
+  PlusIcon,
+  ServerCogIcon,
+  StoreIcon,
 } from 'lucide-react';
 import { Btn, chromeText, cn, EmptyState, Field, Notice, TextInput } from '@linearbits/sdk/ui';
 import { platformAdminUrl } from '@/lib/adminUrl';
@@ -77,7 +77,7 @@ function InvitationCard({
           aria-hidden="true"
           className="grid size-10 shrink-0 place-items-center rounded-[var(--radius)] bg-accentbg text-ink"
         >
-          <MailOpen className="size-4" />
+          <MailOpenIcon className="size-4" />
         </span>
         <div className="min-w-0 flex-1">
           <p className={cn(chromeText.xs, 'font-medium text-ink2')}>Invitation</p>
@@ -100,9 +100,9 @@ function InvitationCard({
         disabled={busy}
         icon={
           busy ? (
-            <Loader2 className="size-3.5 animate-spin motion-reduce:animate-none" />
+            <Loader2Icon className="size-3.5 animate-spin motion-reduce:animate-none" />
           ) : (
-            <ArrowRight className="size-3.5" />
+            <ArrowRightIcon className="size-3.5" />
           )
         }
         onClick={() => void accept()}
@@ -175,7 +175,7 @@ function CreateWorkspaceForm({
     >
       <header className="flex items-center justify-between gap-2">
         <div className="flex items-center gap-2">
-          <Store aria-hidden="true" className="size-4 text-accent" />
+          <StoreIcon aria-hidden="true" className="size-4 text-accent" />
           <h2 className={cn(chromeText.title, 'text-ink')}>New workspace</h2>
         </div>
         {typeof maxOwned === 'number' && maxOwned > 0 && (
@@ -263,7 +263,7 @@ function CreateWorkspaceForm({
         type="submit"
         className="self-start"
         disabled={busy || !canSubmit}
-        icon={<Plus className="size-3.5" />}
+        icon={<PlusIcon className="size-3.5" />}
       >
         {busy ? 'Creating…' : 'Create workspace'}
       </Btn>
@@ -326,7 +326,7 @@ export function WorkspaceOnboardingCards({
         !canCreateWorkspace && (
           <EmptyState
             className="mt-6"
-            icon={<Building2 />}
+            icon={<Building2Icon />}
             title="No ERP workspace is linked to this account"
             hint="Ask a workspace owner to invite the email you sign in to LinearBits with."
           />
@@ -363,7 +363,7 @@ export function WorkspacePicker({
   const adminUrl = platformAdminUrl();
   return (
     <ErpPage
-      icon={Building2}
+      icon={Building2Icon}
       eyebrow="Linear ERP"
       title="Workspaces"
       description="Choose a workspace and company to open its records, apps and team."
@@ -373,7 +373,7 @@ export function WorkspacePicker({
             to={ERP_PATHS.home}
             className="inline-flex h-8 items-center gap-1.5 rounded-[var(--radius)] border border-border-control bg-control px-3 text-xs font-medium text-ink2 transition-colors hover:border-border-control-hover hover:bg-surface-100 hover:text-ink"
           >
-            <Globe aria-hidden="true" className="size-3.5" />
+            <GlobeIcon aria-hidden="true" className="size-3.5" />
             Product site
           </Link>
           {response?.canLaunchPlatformAdmin && (
@@ -386,7 +386,7 @@ export function WorkspacePicker({
               }}
               className="inline-flex h-8 items-center gap-1.5 rounded-[var(--radius)] border border-border-control bg-control px-3 text-xs font-medium text-ink transition-colors hover:border-border-control-hover hover:bg-surface-100"
             >
-              <ServerCog aria-hidden="true" className="size-3.5" />
+              <ServerCogIcon aria-hidden="true" className="size-3.5" />
               Platform Admin
             </a>
           )}
@@ -413,7 +413,10 @@ export function WorkspacePicker({
       ) : null}
       {loading && !response ? (
         <p className={cn(chromeText.sm, 'flex items-center gap-2 text-ink3')}>
-          <Loader2 aria-hidden="true" className="size-4 animate-spin motion-reduce:animate-none" />{' '}
+          <Loader2Icon
+            aria-hidden="true"
+            className="size-4 animate-spin motion-reduce:animate-none"
+          />{' '}
           Looking up your workspaces…
         </p>
       ) : (

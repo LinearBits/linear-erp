@@ -1,14 +1,14 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import {
-  Copy,
-  Download,
-  HardDrive,
-  Keyboard,
-  Settings,
-  Store,
-  Trash2,
-  Variable,
-  X,
+  CopyIcon,
+  DownloadIcon,
+  HardDriveIcon,
+  KeyboardIcon,
+  SettingsIcon,
+  StoreIcon,
+  Trash2Icon,
+  VariableIcon,
+  XIcon,
 } from 'lucide-react';
 import type { CurrencyCode, ProjectSettings, ProjectSummary } from '../../types';
 import { useModalDialog } from '../../hooks/useModalDialog';
@@ -167,7 +167,7 @@ export function ProjectSettingsDialog({
         <div className="dialog__header">
           <div className="project-settings-dialog__header-text">
             <span className="project-settings-dialog__badge" aria-hidden="true">
-              <Settings size={16} />
+              <SettingsIcon size={16} />
             </span>
             <div>
               <h2 id={`${baseId}-title`}>Project Settings</h2>
@@ -181,52 +181,57 @@ export function ProjectSettingsDialog({
             className="dialog__close"
             onClick={onClose}
             aria-label="Close dialog"
+            tabIndex={0}
             {...tooltipProps('Close', 'esc')}
           >
-            <X size={18} aria-hidden="true" />
+            <XIcon size={18} aria-hidden="true" />
           </button>
         </div>
 
         {/* Tab navigation */}
         <div className="project-settings-dialog__tabs" role="tablist">
           <button
+            tabIndex={0}
             type="button"
             role="tab"
             aria-selected={tab === 'general'}
             className={tab === 'general' ? 'is-active' : ''}
             onClick={() => setTab('general')}
           >
-            <Store size={14} aria-hidden="true" />
+            <StoreIcon size={14} aria-hidden="true" />
             General &amp; Pricing
           </button>
           <button
+            tabIndex={0}
             type="button"
             role="tab"
             aria-selected={tab === 'variables'}
             className={tab === 'variables' ? 'is-active' : ''}
             onClick={() => setTab('variables')}
           >
-            <Variable size={14} aria-hidden="true" />
+            <VariableIcon size={14} aria-hidden="true" />
             Dynamic Variables
           </button>
           <button
+            tabIndex={0}
             type="button"
             role="tab"
             aria-selected={tab === 'storage'}
             className={tab === 'storage' ? 'is-active' : ''}
             onClick={() => setTab('storage')}
           >
-            <HardDrive size={14} aria-hidden="true" />
+            <HardDriveIcon size={14} aria-hidden="true" />
             Storage &amp; Backups
           </button>
           <button
+            tabIndex={0}
             type="button"
             role="tab"
             aria-selected={tab === 'shortcuts'}
             className={tab === 'shortcuts' ? 'is-active' : ''}
             onClick={() => setTab('shortcuts')}
           >
-            <Keyboard size={14} aria-hidden="true" />
+            <KeyboardIcon size={14} aria-hidden="true" />
             Shortcuts
           </button>
         </div>
@@ -345,6 +350,7 @@ export function ProjectSettingsDialog({
                     {Object.entries(SUGGESTED_VAT_RATES).map(([code, percent]) => {
                       return (
                         <button
+                          tabIndex={0}
                           key={code}
                           type="button"
                           className={`lp-chip${settings.vatRate === percent ? ' is-active' : ''}`}
@@ -405,6 +411,7 @@ export function ProjectSettingsDialog({
                 </div>
                 <div className="project-settings-dialog__backup-action">
                   <button
+                    tabIndex={0}
                     type="button"
                     className="button button--small"
                     onClick={() => {
@@ -412,7 +419,7 @@ export function ProjectSettingsDialog({
                       setNotice('Project backup downloaded.');
                     }}
                   >
-                    <Download size={14} aria-hidden="true" />
+                    <DownloadIcon size={14} aria-hidden="true" />
                     Download JSON Backup
                   </button>
                 </div>
@@ -444,22 +451,24 @@ export function ProjectSettingsDialog({
                         </div>
                         <div className="project-settings-dialog__row-actions">
                           <button
+                            tabIndex={0}
                             type="button"
                             className="button button--small button--subtle"
                             title="Duplicate this project"
                             onClick={() => handleDuplicateProject(p)}
                           >
-                            <Copy size={13} aria-hidden="true" />
+                            <CopyIcon size={13} aria-hidden="true" />
                             Duplicate
                           </button>
                           {!isCurrent ? (
                             <button
+                              tabIndex={0}
                               type="button"
                               className="button button--small button--danger"
                               title="Delete project"
                               onClick={() => handleDeleteProject(p)}
                             >
-                              <Trash2 size={13} aria-hidden="true" />
+                              <Trash2Icon size={13} aria-hidden="true" />
                               Delete
                             </button>
                           ) : null}
@@ -500,7 +509,7 @@ export function ProjectSettingsDialog({
         </div>
 
         <div className="dialog__footer">
-          <button type="button" className="button button--primary" onClick={onClose}>
+          <button tabIndex={0} type="button" className="button button--primary" onClick={onClose}>
             Done
           </button>
         </div>

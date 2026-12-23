@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { CalendarCheck, Columns3, List } from 'lucide-react';
+import { CalendarCheckIcon, Columns3Icon, ListIcon } from 'lucide-react';
 import { announce, cn, EmptyState, Notice, SegmentedBarSvg, Skeleton } from '@linearbits/sdk/ui';
 import { erpModulePath } from '@erp/erpPaths';
 import { dayLongLabel, dayRangeLabel, localIsoDay } from '@erp/kit/days';
@@ -51,8 +51,8 @@ const VIEW_VALUES: readonly CalendarView[] = ['day', 'week'];
 
 const WEEK_LAYOUTS: readonly WeekLayout[] = ['columns', 'agenda'];
 const WEEK_LAYOUT_OPTIONS = [
-  { value: 'columns', label: 'Day columns', icon: Columns3 },
-  { value: 'agenda', label: 'Agenda', icon: List },
+  { value: 'columns', label: 'Day columns', icon: Columns3Icon },
+  { value: 'agenda', label: 'Agenda', icon: ListIcon },
 ] as const;
 
 const STATUS_VIEWS: readonly StatusView[] = ['all', 'open', 'done'];
@@ -210,7 +210,7 @@ export default function BookingsPage() {
 
   return (
     <ErpPage
-      icon={CalendarCheck}
+      icon={CalendarCheckIcon}
       eyebrow="Bookings"
       title="Bookings calendar"
       description="Appointments by day or week. Open one to confirm it, record the visit, mark a no-show, or cancel it."

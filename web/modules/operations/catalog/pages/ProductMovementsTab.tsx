@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { History } from 'lucide-react';
+import { HistoryIcon } from 'lucide-react';
 import { chromeText, cn, Skeleton } from '@linearbits/sdk/ui';
 import { erpModulePath } from '@erp/erpPaths';
 import type { ErpRecord } from '@erp/kit/entity';
@@ -185,7 +185,7 @@ export function ProductMovementsTab({ product }: { readonly product: ErpRecord }
             onSort={setSort}
             loading={movements.loading && !movements.data}
             empty={{
-              icon: <History />,
+              icon: <HistoryIcon />,
               title: 'No movements in this period',
               hint: 'Receipts, sales, transfers and adjustments of this product list here.',
             }}

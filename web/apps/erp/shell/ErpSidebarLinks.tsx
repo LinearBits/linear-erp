@@ -1,11 +1,11 @@
 import { useSyncExternalStore, type ComponentProps, type ReactNode } from 'react';
 import {
-  Building2,
-  ChevronsUpDown,
-  Pin,
-  ServerCog,
-  ShieldCheck,
-  X,
+  Building2Icon,
+  ChevronsUpDownIcon,
+  PinIcon,
+  ServerCogIcon,
+  ShieldCheckIcon,
+  XIcon,
   type LucideIcon,
 } from 'lucide-react';
 import {
@@ -235,7 +235,7 @@ export function WorkspaceSwitcher({
             data-erp-hue={isPersonal ? 'cyan' : hueForName(name)}
             className={cn(chromeText.tight, 'erp-chip size-7 shrink-0 font-bold')}
           >
-            {isPersonal ? <Building2 className="size-3.5" /> : initialsOf(name)}
+            {isPersonal ? <Building2Icon className="size-3.5" /> : initialsOf(name)}
           </span>
           {!collapsed && (
             <>
@@ -245,7 +245,7 @@ export function WorkspaceSwitcher({
                 </span>
                 <span className={cn(chromeText.xs, 'block truncate text-ink3')}>{subtitle}</span>
               </span>
-              <ChevronsUpDown aria-hidden="true" className="size-3.5 shrink-0 text-ink3" />
+              <ChevronsUpDownIcon aria-hidden="true" className="size-3.5 shrink-0 text-ink3" />
             </>
           )}
         </a>
@@ -295,7 +295,7 @@ export function AdminLinks({
     return (
       <RailLink
         label="Platform Admin"
-        icon={ServerCog}
+        icon={ServerCogIcon}
         href={platformHref}
         hue="indigo"
         collapsed={collapsed}
@@ -308,7 +308,7 @@ export function AdminLinks({
     <>
       <RailLink
         label="Admin console"
-        icon={ShieldCheck}
+        icon={ShieldCheckIcon}
         href={getAdminUrl()}
         hue="indigo"
         collapsed={collapsed}
@@ -375,7 +375,7 @@ export function PinnedScreens({
   );
   if (pinned.length === 0) return null;
   return (
-    <SidebarGroup label="Pinned" icon={Pin} collapsed={collapsed}>
+    <SidebarGroup label="Pinned" icon={PinIcon} collapsed={collapsed}>
       <ul className="flex flex-col gap-0.5" aria-label="Pinned screens">
         {pinned.map((screen) => {
           const module = ERP_MENU.find((m) => m.id === screen.moduleId);
@@ -410,6 +410,7 @@ export function PinnedScreens({
               </SidebarTooltip>
               {!collapsed && (
                 <button
+                  tabIndex={0}
                   type="button"
                   aria-label={`Unpin ${label}`}
                   onClick={() => updateErpPrefs((p) => withPinToggled(p, scopeKey, screen))}
@@ -418,7 +419,7 @@ export function PinnedScreens({
                     'erp-rail__unpin grid place-items-center rounded text-ink3 opacity-0 group-hover/pin:opacity-100 hover:text-ink focus-visible:opacity-100',
                   )}
                 >
-                  <X aria-hidden="true" className="size-3" />
+                  <XIcon aria-hidden="true" className="size-3" />
                 </button>
               )}
             </li>

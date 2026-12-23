@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { AlertTriangle, Trash2 } from 'lucide-react';
+import { AlertTriangleIcon, Trash2Icon } from 'lucide-react';
 import { Btn, Field, TextInput, useToast } from '@linearbits/sdk/ui';
 import { ERP_PATHS } from '@erp/erpPaths';
 import { callErpFunction } from '@erp-platform/api/client';
@@ -45,7 +45,7 @@ export function DangerZoneSection({ workspaceName }: { readonly workspaceName: s
   return (
     <SettingsSection
       title="Delete the workspace"
-      icon={AlertTriangle}
+      icon={AlertTriangleIcon}
       description={`Everyone loses access at once, in every company. ${restoreUntilText(restoreDays)} Make a copy first if you need the records, and cancel your subscription under Billing.`}
     >
       {error && <ErpFormError>{error}</ErpFormError>}
@@ -75,7 +75,7 @@ export function DangerZoneSection({ workspaceName }: { readonly workspaceName: s
             variant="danger"
             disabled={!matches}
             loading={busy}
-            icon={<Trash2 className="size-3.5" />}
+            icon={<Trash2Icon className="size-3.5" />}
           >
             Delete workspace
           </Btn>

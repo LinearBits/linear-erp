@@ -1,4 +1,4 @@
-import { BriefcaseBusiness } from 'lucide-react';
+import { BriefcaseBusinessIcon } from 'lucide-react';
 import { Chip } from '@linearbits/sdk/ui';
 
 /**
@@ -7,7 +7,7 @@ import { Chip } from '@linearbits/sdk/ui';
  */
 export function LinearJobsBadge({ href: _href }: { readonly href?: string | null }) {
   return (
-    <Chip tone="accent" icon={<BriefcaseBusiness aria-hidden="true" className="size-3" />}>
+    <Chip tone="accent" icon={<BriefcaseBusinessIcon aria-hidden="true" className="size-3" />}>
       From Linear Jobs
     </Chip>
   );

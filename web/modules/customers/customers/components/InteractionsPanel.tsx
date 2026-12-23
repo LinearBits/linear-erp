@@ -1,15 +1,15 @@
 import { useEffect, useRef, useState, type FormEvent, type Ref } from 'react';
 import {
-  CalendarClock,
-  LifeBuoy,
-  Mail,
-  MapPin,
-  MessageCircle,
-  MessageSquare,
-  Phone,
-  Plus,
-  StickyNote,
-  Users,
+  CalendarClockIcon,
+  LifeBuoyIcon,
+  MailIcon,
+  MapPinIcon,
+  MessageCircleIcon,
+  MessageSquareIcon,
+  PhoneIcon,
+  PlusIcon,
+  StickyNoteIcon,
+  UsersIcon,
   type LucideIcon,
 } from 'lucide-react';
 import {
@@ -43,14 +43,14 @@ import { RowsSkeleton } from './ListParts';
 const PAGE_SIZE = 10;
 
 const CHANNEL_ICON: Readonly<Record<string, LucideIcon>> = {
-  call: Phone,
-  email: Mail,
-  meeting: Users,
-  visit: MapPin,
-  whatsapp: MessageCircle,
-  sms: MessageCircle,
-  support: LifeBuoy,
-  note: StickyNote,
+  call: PhoneIcon,
+  email: MailIcon,
+  meeting: UsersIcon,
+  visit: MapPinIcon,
+  whatsapp: MessageCircleIcon,
+  sms: MessageCircleIcon,
+  support: LifeBuoyIcon,
+  note: StickyNoteIcon,
 };
 
 type Guard = (leave: () => void) => void;
@@ -76,7 +76,7 @@ function directionLabel(value: string): string {
 }
 
 function Entry({ row }: { readonly row: InteractionRow }) {
-  const Icon = CHANNEL_ICON[row.channel] ?? MessageSquare;
+  const Icon = CHANNEL_ICON[row.channel] ?? MessageSquareIcon;
   return (
     <li className="flex gap-2.5 py-2.5">
       <span aria-hidden="true" className="erp-chip mt-0.5 size-7">
@@ -100,7 +100,7 @@ function Entry({ row }: { readonly row: InteractionRow }) {
           ) : (
             row.followUpAt && (
               <span className="inline-flex items-center gap-1 font-medium text-[var(--eh-ink)]">
-                <CalendarClock aria-hidden="true" className="size-3" />
+                <CalendarClockIcon aria-hidden="true" className="size-3" />
                 Follow up <Timestamp value={row.followUpAt} show="day" />
               </span>
             )
@@ -303,7 +303,7 @@ export function InteractionsPanel({
       ref={ref}
       size="xs"
       variant="primary"
-      icon={<Plus className="size-3" />}
+      icon={<PlusIcon className="size-3" />}
       onClick={() => setLogging(true)}
     >
       Log interaction
@@ -314,12 +314,13 @@ export function InteractionsPanel({
     <ErpSection
       id={compact ? 'latest-interactions' : 'interactions'}
       title={compact ? 'Latest interactions' : 'Interactions'}
-      icon={MessageSquare}
+      icon={MessageSquareIcon}
       collapsible={!logging}
       count={!compact && resource.data ? total : undefined}
       actions={
         compact && onSeeAll ? (
           <button
+            tabIndex={0}
             type="button"
             onClick={onSeeAll}
             className={cn(
@@ -361,7 +362,7 @@ export function InteractionsPanel({
         ) : rows.length === 0 ? (
           <EmptyState
             className="py-8"
-            icon={<MessageSquare />}
+            icon={<MessageSquareIcon />}
             title="No interactions yet"
             hint="Calls, emails, visits, and notes about this customer appear here."
             action={mayLog ? startLogging() : undefined}

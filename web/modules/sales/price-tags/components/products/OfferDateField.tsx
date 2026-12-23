@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState } from 'react';
-import { CalendarDays, Type } from 'lucide-react';
+import { CalendarDaysIcon, TypeIcon } from 'lucide-react';
 import { formatOfferDate, isIsoDay, parseDateText } from '../../lib/dates';
 import { tooltipProps } from '../app/useTooltip';
 import type { JSX } from 'react';
@@ -144,30 +144,33 @@ export function OfferDateField({
             type="button"
             className="offer-date__toggle"
             aria-label={`Type ${label.toLowerCase()} as text`}
+            tabIndex={0}
             {...tooltipProps('Type text instead')}
             onClick={typeText}
           >
-            <Type size={14} aria-hidden="true" />
+            <TypeIcon size={14} aria-hidden="true" />
           </button>
         ) : mode === 'text' ? (
           <button
             type="button"
             className="offer-date__toggle"
             aria-label={`Pick ${label.toLowerCase()} from a calendar`}
+            tabIndex={0}
             {...tooltipProps('Use a date')}
             onClick={pickDate}
           >
-            <CalendarDays size={14} aria-hidden="true" />
+            <CalendarDaysIcon size={14} aria-hidden="true" />
           </button>
         ) : (
           <button
             type="button"
             className="offer-date__toggle"
             aria-label={`Keep ${label.toLowerCase()} as text`}
+            tabIndex={0}
             {...tooltipProps('Keep the text')}
             onClick={typeText}
           >
-            <Type size={14} aria-hidden="true" />
+            <TypeIcon size={14} aria-hidden="true" />
           </button>
         )}
       </div>

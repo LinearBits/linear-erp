@@ -40,6 +40,7 @@ export function OwedPeopleList({
             <button
               type="button"
               aria-pressed={selected}
+              tabIndex={0}
               {...rowProps(o.employeeId)}
               onClick={() => onSelect(o.employeeId)}
               className={cn(

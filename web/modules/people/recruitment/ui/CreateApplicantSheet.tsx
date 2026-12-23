@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { RefreshCw } from 'lucide-react';
+import { RefreshCwIcon } from 'lucide-react';
 import {
   Btn,
   chromeText,
@@ -211,7 +211,7 @@ export function CreateApplicantSheet({
           <Btn
             size="xs"
             className="self-start"
-            icon={<RefreshCw className="size-3.5" />}
+            icon={<RefreshCwIcon className="size-3.5" />}
             loading={openings.loading}
             onClick={openings.reload}
           >

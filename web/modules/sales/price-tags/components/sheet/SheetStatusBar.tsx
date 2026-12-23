@@ -1,5 +1,11 @@
 import type { JSX } from 'react';
-import { ChevronLeft, ChevronRight, Maximize2, Minus, Plus } from 'lucide-react';
+import {
+  ChevronLeftIcon,
+  ChevronRightIcon,
+  Maximize2Icon,
+  MinusIcon,
+  PlusIcon,
+} from 'lucide-react';
 import type { SheetPlan } from '../../lib/sheetMath';
 import { tooltipProps } from '../app/useTooltip';
 import { MAX_ZOOM, MIN_ZOOM, formatMm, plural } from './sheetPreviewModel';
@@ -74,9 +80,10 @@ export function SheetStatusBar({
           disabled={safePage === 0}
           onClick={() => goToPage(safePage - 1)}
           aria-label="Previous page"
+          tabIndex={0}
           {...tooltipProps('Previous page', 'pageup')}
         >
-          <ChevronLeft size={15} aria-hidden="true" className="pt-flip-rtl" />
+          <ChevronLeftIcon size={15} aria-hidden="true" className="pt-flip-rtl" />
         </button>
         {pageCount > 1 ? (
           <select
@@ -100,9 +107,10 @@ export function SheetStatusBar({
           disabled={safePage >= lastPage}
           onClick={() => goToPage(safePage + 1)}
           aria-label="Next page"
+          tabIndex={0}
           {...tooltipProps('Next page', 'pagedown')}
         >
-          <ChevronRight size={15} aria-hidden="true" className="pt-flip-rtl" />
+          <ChevronRightIcon size={15} aria-hidden="true" className="pt-flip-rtl" />
         </button>
       </div>
 
@@ -113,9 +121,10 @@ export function SheetStatusBar({
           onClick={() => zoomBy(-1)}
           disabled={zoom <= MIN_ZOOM + 1e-3}
           aria-label="Zoom out"
+          tabIndex={0}
           {...tooltipProps('Zoom out', 'minus')}
         >
-          <Minus size={14} aria-hidden="true" />
+          <MinusIcon size={14} aria-hidden="true" />
         </button>
         <span className="sheet-statusbar__zoom-value" aria-live="polite">
           {zoomPercent}%
@@ -126,18 +135,20 @@ export function SheetStatusBar({
           onClick={() => zoomBy(1)}
           disabled={zoom >= MAX_ZOOM! - 1e-3}
           aria-label="Zoom in"
+          tabIndex={0}
           {...tooltipProps('Zoom in', 'plus')}
         >
-          <Plus size={14} aria-hidden="true" />
+          <PlusIcon size={14} aria-hidden="true" />
         </button>
         <button
           type="button"
           className={`sheet-icon-button sheet-icon-button--text${zoomMode === 'fit' ? ' is-active' : ''}`}
           aria-pressed={zoomMode === 'fit'}
           onClick={() => setZoomMode('fit')}
+          tabIndex={0}
           {...tooltipProps('Fit page', '0')}
         >
-          <Maximize2 size={13} aria-hidden="true" />
+          <Maximize2Icon size={13} aria-hidden="true" />
           Fit
         </button>
         <button
@@ -145,6 +156,7 @@ export function SheetStatusBar({
           className={`sheet-icon-button sheet-icon-button--text${zoomMode === 1 ? ' is-active' : ''}`}
           aria-pressed={zoomMode === 1}
           onClick={() => setZoomMode(1)}
+          tabIndex={0}
           {...tooltipProps('Actual size', '1')}
         >
           1:1

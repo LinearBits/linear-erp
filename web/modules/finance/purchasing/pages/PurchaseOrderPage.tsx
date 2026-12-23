@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from 'react';
-import { ClipboardList, ListChecks, Trash2 } from 'lucide-react';
+import { ClipboardListIcon, ListChecksIcon, Trash2Icon } from 'lucide-react';
 import {
   Btn,
   Chip,
@@ -70,7 +70,7 @@ function fixedReason(status: string): string {
 function Missing({ title, hint }: { readonly title: string; readonly hint: string }) {
   return (
     <EmptyState
-      icon={<ClipboardList />}
+      icon={<ClipboardListIcon />}
       title={title}
       hint={hint}
       action={<PanelLink to={ORDERS}>Purchase orders</PanelLink>}
@@ -84,7 +84,7 @@ export default function PurchaseOrderPage() {
   const id = idParam.trim();
   if (id) return <OrderScreen key={id} id={id} />;
   return (
-    <ErpPage icon={ClipboardList} eyebrow="Purchasing" title="Purchase order">
+    <ErpPage icon={ClipboardListIcon} eyebrow="Purchasing" title="Purchase order">
       <Missing title="No purchase order chosen" hint="Open one from the purchase orders list." />
     </ErpPage>
   );
@@ -149,7 +149,7 @@ function OrderScreen({ id }: { readonly id: string }) {
 
   if (!po) {
     return (
-      <ErpPage icon={ClipboardList} eyebrow="Purchasing" title="Purchase order">
+      <ErpPage icon={ClipboardListIcon} eyebrow="Purchasing" title="Purchase order">
         {order.errorStatus === 404 ? (
           <Missing
             title="This purchase order was not found"
@@ -211,7 +211,7 @@ function OrderScreen({ id }: { readonly id: string }) {
 
   return (
     <ErpPage
-      icon={ClipboardList}
+      icon={ClipboardListIcon}
       eyebrow="Purchasing · Purchase order"
       title={str(po['order_number']) || 'Purchase order'}
       actions={
@@ -227,7 +227,7 @@ function OrderScreen({ id }: { readonly id: string }) {
           <ButtonLink
             variant="quiet"
             to={`${ORDERS}?record=${encodeURIComponent(id)}`}
-            icon={<ListChecks className="size-3.5" />}
+            icon={<ListChecksIcon className="size-3.5" />}
           >
             Order actions
           </ButtonLink>
@@ -501,7 +501,7 @@ function LineRow({
                 aria-label={`Remove ${label}`}
                 disabled={busy}
                 onClick={onRemove}
-                icon={<Trash2 className="size-4" />}
+                icon={<Trash2Icon className="size-4" />}
               />
             )}
           </span>

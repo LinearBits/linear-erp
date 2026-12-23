@@ -1,6 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
 import { useParams } from 'react-router-dom';
-import { ArrowRight, Code2, Lock, Wifi, WifiOff, WrapText } from 'lucide-react';
+import {
+  ArrowRightIcon,
+  Code2Icon,
+  LockIcon,
+  WifiIcon,
+  WifiOffIcon,
+  WrapTextIcon,
+} from 'lucide-react';
 import {
   Btn,
   Chip,
@@ -181,14 +188,14 @@ function InterviewRoom({ token }: { readonly token: string }) {
           </div>
         ) : error || !session ? (
           <EmptyState
-            icon={<Code2 />}
+            icon={<Code2Icon />}
             title="Interview link unavailable"
             hint={error ?? 'This interview session may have ended or rotated its link.'}
           />
         ) : !joined ? (
           <section className="mx-auto max-w-lg rounded-[var(--radius)] border border-edge bg-panel p-4 sm:p-6">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <Chip tone="accent" icon={<Code2 aria-hidden="true" className="size-3" />}>
+              <Chip tone="accent" icon={<Code2Icon aria-hidden="true" className="size-3" />}>
                 Live Technical Interview
               </Chip>
               {language && (
@@ -226,7 +233,7 @@ function InterviewRoom({ token }: { readonly token: string }) {
                 disabled={!guestName.trim()}
                 className="w-full"
                 variant="primary"
-                icon={<ArrowRight className="size-3.5" />}
+                icon={<ArrowRightIcon className="size-3.5" />}
               >
                 Join interview room
               </Btn>
@@ -245,7 +252,7 @@ function InterviewRoom({ token }: { readonly token: string }) {
               </div>
               <div className="flex flex-wrap items-center gap-2" role="status">
                 {readOnly && (
-                  <Chip tone="warn" icon={<Lock className="size-3" />}>
+                  <Chip tone="warn" icon={<LockIcon className="size-3" />}>
                     {isEnded ? 'Session ended' : 'Read-only'}
                   </Chip>
                 )}
@@ -253,9 +260,9 @@ function InterviewRoom({ token }: { readonly token: string }) {
                   tone={wsState === 'connected' ? 'good' : 'warn'}
                   icon={
                     wsState === 'connected' ? (
-                      <Wifi className="size-3" />
+                      <WifiIcon className="size-3" />
                     ) : (
-                      <WifiOff className="size-3" />
+                      <WifiOffIcon className="size-3" />
                     )
                   }
                 >
@@ -283,7 +290,7 @@ function InterviewRoom({ token }: { readonly token: string }) {
                     <Btn
                       variant="quiet"
                       size="xs"
-                      icon={<WrapText aria-hidden="true" className="size-3.5" />}
+                      icon={<WrapTextIcon aria-hidden="true" className="size-3.5" />}
                       aria-pressed={wrap}
                       onClick={() => setWrap((current) => !current)}
                     >

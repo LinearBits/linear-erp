@@ -1,11 +1,11 @@
 import { useMemo, useState } from 'react';
 import {
-  CalendarClock,
-  PackageCheck,
-  PackagePlus,
-  ShoppingCart,
-  Truck,
-  Wallet,
+  CalendarClockIcon,
+  PackageCheckIcon,
+  PackagePlusIcon,
+  ShoppingCartIcon,
+  TruckIcon,
+  WalletIcon,
 } from 'lucide-react';
 import { Btn, Chip, chromeText, cn, useToast } from '@linearbits/sdk/ui';
 import { addDays, dayLongLabel, localIsoDay } from '@erp/kit/days';
@@ -276,7 +276,7 @@ export default function ReplenishmentPlanPage() {
 
   return (
     <ErpPage
-      icon={PackagePlus}
+      icon={PackagePlusIcon}
       eyebrow="Demand planning"
       title="Replenishment plan"
       description="What to buy, and when, to serve the published forecasts."
@@ -353,27 +353,27 @@ export default function ReplenishmentPlanPage() {
                       : 'Before the next review is too late'
                   }
                   tone={totals.overdue ? 'bad' : totals.toOrder ? 'warn' : 'neutral'}
-                  icon={ShoppingCart}
+                  icon={ShoppingCartIcon}
                 />
                 <StatTile
                   label="Value to order"
                   value={money(totals.value)}
                   hint={`Covers ${plan.cycle_days} days at ${plan.service_level}% service`}
-                  icon={Wallet}
+                  icon={WalletIcon}
                 />
                 <StatTile
                   label="To expedite"
                   value={String(totals.expedite)}
                   hint="On order, arriving too late"
                   tone={totals.expedite ? 'warn' : 'neutral'}
-                  icon={Truck}
+                  icon={TruckIcon}
                 />
                 <StatTile
                   label="Covered"
                   value={String(totals.covered)}
                   hint={`Of ${items.length} planned ${items.length === 1 ? 'product' : 'products'}`}
                   tone="good"
-                  icon={PackageCheck}
+                  icon={PackageCheckIcon}
                 />
               </>
             ) : (
@@ -427,7 +427,7 @@ export default function ReplenishmentPlanPage() {
             empty={
               items.length === 0
                 ? {
-                    icon: <CalendarClock />,
+                    icon: <CalendarClockIcon />,
                     title: 'No published forecasts',
                     hint: 'The plan reads published demand forecasts. Train a forecast model for a product, then publish it.',
                     action: (
@@ -437,7 +437,7 @@ export default function ReplenishmentPlanPage() {
                     ),
                   }
                 : {
-                    icon: <PackageCheck />,
+                    icon: <PackageCheckIcon />,
                     title: 'Everything is covered',
                     hint: 'Stock and open orders serve every published forecast.',
                   }
@@ -509,7 +509,7 @@ export default function ReplenishmentPlanPage() {
               columns={PROJECTION_COLUMNS}
               rows={openItem.projection}
               rowKey={projectionKey}
-              empty={{ icon: <CalendarClock />, title: 'No forecast periods ahead' }}
+              empty={{ icon: <CalendarClockIcon />, title: 'No forecast periods ahead' }}
             />
             <ButtonLink
               variant="quiet"

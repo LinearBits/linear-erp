@@ -1,4 +1,4 @@
-import { Banknote, CheckCircle2, Hourglass, Trophy, Undo2 } from 'lucide-react';
+import { BanknoteIcon, CheckCircle2Icon, HourglassIcon, TrophyIcon, Undo2Icon } from 'lucide-react';
 import type { ErpResource } from '@erp-platform/api/useErpResource';
 import { countOf } from '@erp/kit/format';
 import { StatTile } from '@erp/components/charts/StatParts';
@@ -29,14 +29,14 @@ export function CommissionKpis({
         label="Net earned"
         value={money(totals.net)}
         hint={windowLabel}
-        icon={Trophy}
+        icon={TrophyIcon}
         tone="good"
       />
       <StatTile
         label="Waiting for approval"
         value={money(totals.pending)}
         hint={`${countOf(totals.counts.pending, 'entry', 'entries')} · ${windowLabel}`}
-        icon={Hourglass}
+        icon={HourglassIcon}
         tone={totals.pending > 0 ? 'warn' : 'neutral'}
         to={`${entriesPath}?status=pending`}
       />
@@ -50,21 +50,21 @@ export function CommissionKpis({
               ? 'Could not load'
               : undefined
         }
-        icon={CheckCircle2}
+        icon={CheckCircle2Icon}
         to={`${entriesPath}?status=approved`}
       />
       <StatTile
         label="Paid out"
         value={money(totals.paid)}
         hint={windowLabel}
-        icon={Banknote}
+        icon={BanknoteIcon}
         to={`${entriesPath}?status=paid`}
       />
       <StatTile
         label="Clawed back"
         value={money(totals.clawedBack)}
         hint="Voids, returns and credit notes"
-        icon={Undo2}
+        icon={Undo2Icon}
         tone={totals.clawedBack > 0 ? 'bad' : 'neutral'}
       />
     </KpiStrip>

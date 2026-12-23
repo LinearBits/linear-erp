@@ -1,4 +1,11 @@
-import { Armchair, CalendarClock, Clock, UserX, Users, type LucideIcon } from 'lucide-react';
+import {
+  ArmchairIcon,
+  CalendarClockIcon,
+  ClockIcon,
+  UserXIcon,
+  UsersIcon,
+  type LucideIcon,
+} from 'lucide-react';
 import { countOf, formatCount, formatTime } from '@erp/kit/format';
 import { KpiStripSkeleton } from '@erp/components/CommerceBlocks';
 import { KpiRow } from '@erp/components/HubParts';
@@ -35,26 +42,26 @@ function statTiles({
       label: 'Bookings',
       value: formatCount(summary.bookings),
       hint: `${formatCount(summary.confirmed)} confirmed · ${formatCount(summary.seated)} seated`,
-      icon: CalendarClock,
+      icon: CalendarClockIcon,
     },
     {
       label: 'Guests expected',
       value: formatCount(summary.covers),
       hint: 'Open and seated parties',
-      icon: Users,
+      icon: UsersIcon,
     },
     {
       label: 'To confirm',
       value: formatCount(summary.waiting),
       hint: 'Pending, draft or booked',
-      icon: CalendarClock,
+      icon: CalendarClockIcon,
       ...(summary.waiting > 0 ? { tone: 'warn' as const } : {}),
     },
     {
       label: `Free at ${formatTime(at)}`,
       value: `${formatCount(floor.freeTables)} / ${formatCount(floor.tables)}`,
       hint: floor.seats ? `${countOf(floor.seats, 'seat')} on the floor` : 'Tables on the floor',
-      icon: Armchair,
+      icon: ArmchairIcon,
       ...(floor.tables > 0 && floor.freeTables === 0 ? { tone: 'bad' as const } : {}),
     },
     ...(live
@@ -63,7 +70,7 @@ function statTiles({
             label: 'Running late',
             value: formatCount(live.late),
             hint: `${formatCount(live.waiting)} waiting for a table`,
-            icon: Clock,
+            icon: ClockIcon,
             ...(live.late > 0 ? { tone: 'warn' as const } : {}),
           },
         ]
@@ -72,7 +79,7 @@ function statTiles({
       label: 'No-shows',
       value: formatCount(summary.noShow),
       hint: `${formatCount(summary.cancelled)} cancelled`,
-      icon: UserX,
+      icon: UserXIcon,
       ...(summary.noShow > 0 ? { tone: 'bad' as const } : {}),
     },
   ];

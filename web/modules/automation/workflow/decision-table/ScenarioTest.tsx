@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Code2, Play } from 'lucide-react';
+import { Code2Icon, PlayIcon } from 'lucide-react';
 import { Btn, chromeText, cn, Field, focusRing, TextArea } from '@linearbits/sdk/ui';
 import { stepVerdict } from '../decision-graph/TraceSteps';
 import { readExplanation } from '../decision-graph/trace';
@@ -87,14 +87,14 @@ export function ScenarioTest({
       <div className="flex flex-col gap-2">
         <div className="flex items-center justify-between gap-2">
           <span className={cn(chromeText.xs, 'flex items-center gap-1 font-medium text-ink2')}>
-            <Code2 className="size-3" aria-hidden="true" />
+            <Code2Icon className="size-3" aria-hidden="true" />
             {summary}
           </span>
           {onServerEvaluate && (
             <Btn
               size="xs"
               variant="ghost"
-              icon={<Play aria-hidden="true" className="size-3" />}
+              icon={<PlayIcon aria-hidden="true" className="size-3" />}
               disabled={!input}
               loading={testing}
               onClick={() => void evaluate()}

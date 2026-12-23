@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { CalendarPlus, Send } from 'lucide-react';
+import { CalendarPlusIcon, SendIcon } from 'lucide-react';
 import {
   Btn,
   Chip,
@@ -189,7 +189,7 @@ export default function RequestLeavePage() {
 
   return (
     <ErpPage
-      icon={CalendarPlus}
+      icon={CalendarPlusIcon}
       eyebrow="HR"
       title="Request leave"
       description="Weekends and public holidays are not counted as leave days."
@@ -324,7 +324,7 @@ export default function RequestLeavePage() {
             <Btn
               type="submit"
               variant="primary"
-              icon={<Send className="size-3.5" />}
+              icon={<SendIcon className="size-3.5" />}
               disabled={!leaveTypeId}
               loading={sending}
             >

@@ -1,4 +1,4 @@
-import { Percent, Plus } from 'lucide-react';
+import { PercentIcon, PlusIcon } from 'lucide-react';
 import { chromeText, cn, EmptyState, Skeleton } from '@linearbits/sdk/ui';
 import { erpModulePath } from '@erp/erpPaths';
 import type { ErpRecord } from '@erp/kit/entity';
@@ -34,7 +34,7 @@ export function ProgramsPanel({
   return (
     <ErpSection
       title="Programs"
-      icon={Percent}
+      icon={PercentIcon}
       count={total ?? programs?.length}
       padded
       actions={<SeeAll to={programsPath}>Manage</SeeAll>}
@@ -57,7 +57,7 @@ export function ProgramsPanel({
             can('loyalty_programs:create') ? (
               <ButtonLink
                 to={`${programsPath}?new=1`}
-                icon={<Plus aria-hidden="true" className="size-3.5" />}
+                icon={<PlusIcon aria-hidden="true" className="size-3.5" />}
               >
                 Add a program
               </ButtonLink>

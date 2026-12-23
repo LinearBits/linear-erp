@@ -1,6 +1,6 @@
 import { useDeferredValue, useMemo } from 'react';
 import { Link } from 'react-router-dom';
-import { Boxes, Code2, FunctionSquare, KeyRound, Route } from 'lucide-react';
+import { BoxesIcon, Code2Icon, FunctionSquareIcon, KeyRoundIcon, RouteIcon } from 'lucide-react';
 import { apiUrl } from '@linearbits/shared/api/request';
 import { Chip, chromeText, cn, focusRing, INPUT_CLS } from '@linearbits/sdk/ui';
 import { erpModulePath } from '@erp/erpPaths';
@@ -113,7 +113,7 @@ export default function ApiReferencePage() {
   const shownFunctions = limited ? functions.slice(0, FUNCTION_LIMIT) : functions;
   const noMatches = (what: 'function' | 'endpoint') => (
     <NoMatches
-      icon={what === 'function' ? <FunctionSquare /> : <Route />}
+      icon={what === 'function' ? <FunctionSquareIcon /> : <RouteIcon />}
       title={`No ${what} matches “${filter.trim()}”`}
       hint={
         what === 'function'
@@ -127,7 +127,7 @@ export default function ApiReferencePage() {
 
   return (
     <ErpPage
-      icon={Code2}
+      icon={Code2Icon}
       eyebrow="Knowledge"
       title="API reference"
       description="Connect your own tools to this workspace: the routes, records and business functions the LinearBits ERP API serves."
@@ -138,25 +138,25 @@ export default function ApiReferencePage() {
             label="Endpoints"
             value={formatCount(API_ROUTES.length)}
             hint="Tenant routes under /api/v1"
-            icon={Route}
+            icon={RouteIcon}
           />
           <StatTile
             label="Entities"
             value={formatCount(API_ENTITIES.length)}
             hint={`${formatCount(API_READ_ONLY_ENTITIES.length)} read-only`}
-            icon={Boxes}
+            icon={BoxesIcon}
           />
           <StatTile
             label="Functions"
             value={formatCount(API_FUNCTIONS.length)}
             hint={`${formatCount(API_READ_ONLY_FUNCTIONS.length)} only read`}
-            icon={FunctionSquare}
+            icon={FunctionSquareIcon}
           />
         </KpiRow>
 
         <ErpSection
           title="Calling the API"
-          icon={KeyRound}
+          icon={KeyRoundIcon}
           padded
           bodyClassName={cn(chromeText.sm, 'flex flex-col gap-2 text-ink2')}
         >
@@ -177,7 +177,7 @@ export default function ApiReferencePage() {
             {REQUEST_HEADERS}
           </pre>
           <p className="flex flex-wrap items-center gap-1.5">
-            <KeyRound aria-hidden="true" className="size-3.5 text-[var(--eh,var(--accent))]" />
+            <KeyRoundIcon aria-hidden="true" className="size-3.5 text-[var(--eh,var(--accent))]" />
             An API key belongs to one company and carries the permissions you give it.
             {can('apikey:view') && (
               <Link

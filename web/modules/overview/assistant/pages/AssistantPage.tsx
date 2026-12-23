@@ -1,13 +1,13 @@
 import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
 import {
-  Check,
-  Copy,
-  CornerDownLeft,
-  KeyRound,
-  Lock,
-  RotateCcw,
-  Sparkles,
-  Square,
+  CheckIcon,
+  CopyIcon,
+  CornerDownLeftIcon,
+  KeyRoundIcon,
+  LockIcon,
+  RotateCcwIcon,
+  SparklesIcon,
+  SquareIcon,
 } from 'lucide-react';
 import { Btn, Chip, chromeText, cn, EmptyState, TextArea } from '@linearbits/sdk/ui';
 import { useErpResource, type ErpResource } from '@erp-platform/api/useErpResource';
@@ -75,7 +75,13 @@ function CopyAnswer({ text }: { readonly text: string }) {
       <Btn
         variant="quiet"
         size="xs"
-        icon={result === 'copied' ? <Check className="size-3.5" /> : <Copy className="size-3.5" />}
+        icon={
+          result === 'copied' ? (
+            <CheckIcon className="size-3.5" />
+          ) : (
+            <CopyIcon className="size-3.5" />
+          )
+        }
         onClick={() => void copy()}
       >
         Copy answer
@@ -239,13 +245,13 @@ function AssistantSession({ status }: { readonly status: ErpResource<AssistantSt
 
   return (
     <ErpPage
-      icon={Sparkles}
+      icon={SparklesIcon}
       eyebrow="Overview"
       title="Assistant"
       description={info?.available ? 'Ask about your sales, cash, customers and stock.' : ''}
       actions={
         info?.available && (exchanges.length > 0 || draft !== '') ? (
-          <Btn icon={<RotateCcw className="size-3.5" />} onClick={startOver}>
+          <Btn icon={<RotateCcwIcon className="size-3.5" />} onClick={startOver}>
             New conversation
           </Btn>
         ) : undefined
@@ -266,7 +272,7 @@ function AssistantSession({ status }: { readonly status: ErpResource<AssistantSt
         )}
         {info && !info.available && (
           <EmptyState
-            icon={info.reason === 'no_access' ? <Lock /> : <KeyRound />}
+            icon={info.reason === 'no_access' ? <LockIcon /> : <KeyRoundIcon />}
             title={unavailable?.title ?? 'The assistant is not available'}
             hint={unavailable?.hint ?? 'Try again later.'}
           />
@@ -322,7 +328,7 @@ function AssistantSession({ status }: { readonly status: ErpResource<AssistantSt
                         <p role="status" className={cn(chromeText.sm, 'm-0 text-ink3')}>
                           Reading your reports…
                         </p>
-                        <Btn icon={<Square className="size-3.5" />} onClick={stop}>
+                        <Btn icon={<SquareIcon className="size-3.5" />} onClick={stop}>
                           Stop
                         </Btn>
                       </div>
@@ -354,7 +360,7 @@ function AssistantSession({ status }: { readonly status: ErpResource<AssistantSt
                   <Btn
                     type="submit"
                     variant="primary"
-                    icon={<CornerDownLeft className="size-3.5" />}
+                    icon={<CornerDownLeftIcon className="size-3.5" />}
                     disabled={!canAsk}
                   >
                     Ask

@@ -1,5 +1,5 @@
 import type { DragEvent, JSX, KeyboardEvent, MouseEvent, ReactNode } from 'react';
-import { Copy, Maximize2, Printer, Tag } from 'lucide-react';
+import { CopyIcon, Maximize2Icon, PrinterIcon, TagIcon } from 'lucide-react';
 import { countLabel, plural } from '@/lib/utils/plural';
 import type { Product, ProjectSettings } from '../../types';
 import { formatMoney } from '../../lib/pricing';
@@ -38,13 +38,14 @@ function OpenDialogButton({
       type="button"
       className={className}
       aria-label={`Edit ${product.name || 'product'} in dialog`}
+      tabIndex={0}
       {...tooltipProps('Edit in dialog…')}
       onClick={(event) => {
         event.stopPropagation();
         onOpen();
       }}
     >
-      <Maximize2 size={size} />
+      <Maximize2Icon size={size} />
     </button>
   );
 }
@@ -134,29 +135,30 @@ export function ProductCard({
           ) : null}
           {tags > 0 ? (
             <span className="product-card__tags">
-              <Tag size={10} aria-hidden="true" />
+              <TagIcon size={10} aria-hidden="true" />
               {tags}
             </span>
           ) : null}
           {product.copies !== undefined ? (
             <span className="lp-chip product-card__copies">
-              <Printer size={10} aria-hidden="true" />×{product.copies}
+              <PrinterIcon size={10} aria-hidden="true" />×{product.copies}
             </span>
           ) : null}
         </div>
       </div>
       <div className="product-card__actions" onClick={(event) => event.stopPropagation()}>
-        <button type="button" className="button button--small" onClick={onOpenDialog}>
+        <button tabIndex={0} type="button" className="button button--small" onClick={onOpenDialog}>
           Edit
         </button>
         <button
           type="button"
           className="button button--small"
           aria-label="Duplicate product"
+          tabIndex={0}
           {...tooltipProps('Duplicate')}
           onClick={onDuplicate}
         >
-          <Copy size={12} />
+          <CopyIcon size={12} />
         </button>
       </div>
     </div>
@@ -208,7 +210,7 @@ export function ProductCompactRow({
       )}
       {tags > 0 ? (
         <span className="product-compact-row__tags" title={`${tags} tags`}>
-          <Tag size={10} aria-hidden="true" />
+          <TagIcon size={10} aria-hidden="true" />
           {tags}
         </span>
       ) : null}
@@ -315,7 +317,7 @@ export function ProductRow({
                 ) : null}
                 {tags > 0 ? (
                   <span className="product-row__tags" title={`On ${countLabel(tags, 'label')}`}>
-                    <Tag size={10} aria-hidden="true" />
+                    <TagIcon size={10} aria-hidden="true" />
                     {tags}
                     <span className="lp-sr-only"> {plural(tags, 'label')}</span>
                   </span>
@@ -325,7 +327,7 @@ export function ProductRow({
                     className="lp-chip product-row__copies"
                     title={`Prints ${countLabel(product.copies, 'tag')}, replacing the default copies`}
                   >
-                    <Printer size={10} aria-hidden="true" />
+                    <PrinterIcon size={10} aria-hidden="true" />
                     <span aria-hidden="true">×{product.copies}</span>
                     <span className="lp-sr-only">
                       {countLabel(product.copies, 'print copy', 'print copies')}

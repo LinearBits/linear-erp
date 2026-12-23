@@ -1,14 +1,14 @@
 import type { ReactNode } from 'react';
-import { AlertCircle, AlertTriangle, CircleCheck, X } from 'lucide-react';
+import { AlertCircleIcon, AlertTriangleIcon, CircleCheckIcon, XIcon } from 'lucide-react';
 import { tooltipProps } from '../app/useTooltip';
 import type { JSX } from 'react';
 
 export type NoteTone = 'success' | 'warning' | 'error';
 
 const NOTE_ICONS = {
-  success: CircleCheck,
-  warning: AlertTriangle,
-  error: AlertCircle,
+  success: CircleCheckIcon,
+  warning: AlertTriangleIcon,
+  error: AlertCircleIcon,
 } as const;
 
 export function Note({
@@ -35,10 +35,11 @@ export function Note({
           type="button"
           className="lp-note__dismiss"
           aria-label="Dismiss message"
+          tabIndex={0}
           {...tooltipProps('Dismiss')}
           onClick={onDismiss}
         >
-          <X size={12} />
+          <XIcon size={12} />
         </button>
       ) : null}
     </div>

@@ -1,5 +1,11 @@
 import { useEffect, useRef, useState, type Ref } from 'react';
-import { ArrowLeft, LayoutGrid, List, PackageSearch, ScanBarcode } from 'lucide-react';
+import {
+  ArrowLeftIcon,
+  LayoutGridIcon,
+  ListIcon,
+  PackageSearchIcon,
+  ScanBarcodeIcon,
+} from 'lucide-react';
 import { Btn, chromeText, cn, EmptyState, Pager, Skeleton } from '@linearbits/sdk/ui';
 import { pickRecordLabel, type ErpRecord } from '@erp/kit/entity';
 import { formatMoney } from '@erp/kit/format';
@@ -27,8 +33,8 @@ const QUICK_KEYS = 9;
 type Browse = 'tiles' | 'list';
 const BROWSE_MODES: readonly Browse[] = ['tiles', 'list'];
 const BROWSE_OPTIONS: readonly ViewToggleOption<Browse>[] = [
-  { value: 'tiles', label: 'Photo tiles', icon: LayoutGrid },
-  { value: 'list', label: 'Compact list', icon: List },
+  { value: 'tiles', label: 'Photo tiles', icon: LayoutGridIcon },
+  { value: 'list', label: 'Compact list', icon: ListIcon },
 ];
 
 export interface PickedItem {
@@ -261,7 +267,7 @@ export function ProductSearch({
           <Btn
             variant="ghost"
             className="min-h-11"
-            icon={<ArrowLeft className="size-4 rtl:-scale-x-100" />}
+            icon={<ArrowLeftIcon className="size-4 rtl:-scale-x-100" />}
             onClick={() => setChoosing(null)}
           >
             Back
@@ -399,7 +405,7 @@ export function ProductSearch({
               scannerReady ? 'text-[var(--eh-ink)]' : 'text-ink3',
             )}
           >
-            <ScanBarcode aria-hidden="true" className="size-4" />
+            <ScanBarcodeIcon aria-hidden="true" className="size-4" />
             {scannerReady ? 'Scanner on' : 'Scanner paused'}
           </span>
           <ViewToggle
@@ -453,7 +459,7 @@ export function ProductSearch({
           ) : products.length === 0 ? (
             <EmptyState
               className="py-8"
-              icon={<PackageSearch />}
+              icon={<PackageSearchIcon />}
               title="No active products yet"
               hint="Add products in the catalog, then sell them here."
             />

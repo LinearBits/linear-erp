@@ -1,4 +1,10 @@
-import { HelpCircle, KanbanSquare, LifeBuoy, ListOrdered, Ticket } from 'lucide-react';
+import {
+  HelpCircleIcon,
+  KanbanSquareIcon,
+  LifeBuoyIcon,
+  ListOrderedIcon,
+  TicketIcon,
+} from 'lucide-react';
 import { defineEntitySurface } from '@erp/kit/entity';
 import { defineModule } from '@linearbits/sdk';
 import { supportSurface } from './supportSurface';
@@ -17,7 +23,7 @@ export default defineModule({
   title: 'Support',
   description:
     'Help-desk tickets and customer cases, worked to resolution, with the articles that answer common questions.',
-  icon: LifeBuoy,
+  icon: LifeBuoyIcon,
   category: 'Operations',
   order: 60,
   backendModules: ['support', 'tickets'],
@@ -26,20 +32,20 @@ export default defineModule({
       path: '',
       title: 'Support desk',
       permission: 'tickets:view',
-      icon: KanbanSquare,
+      icon: KanbanSquareIcon,
       load: () => import('./pages/SupportDeskPage'),
     },
     {
       path: 'queue',
       title: 'Queue',
       permission: 'tickets:view',
-      icon: ListOrdered,
+      icon: ListOrderedIcon,
       load: () => import('./pages/QueuePage'),
     },
     {
       path: 'ticket',
       title: 'Ticket',
-      icon: Ticket,
+      icon: TicketIcon,
       permission: 'tickets:view',
       nav: false,
       backendModules: ['tickets'],
@@ -48,7 +54,7 @@ export default defineModule({
     {
       path: 'help',
       title: 'Help desk',
-      icon: HelpCircle,
+      icon: HelpCircleIcon,
       load: () => import('./pages/HelpDeskPage'),
     },
   ],

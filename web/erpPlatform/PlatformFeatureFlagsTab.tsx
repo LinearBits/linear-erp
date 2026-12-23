@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Check, Flag, RotateCcw, Save, X } from 'lucide-react';
+import { CheckIcon, FlagIcon, RotateCcwIcon, SaveIcon, XIcon } from 'lucide-react';
 import {
   Btn,
   Chip,
@@ -244,7 +244,7 @@ export function PlatformFeatureFlagsTab({
           <>
             {!visibleDefs.length && (
               <EmptyState
-                icon={<Flag />}
+                icon={<FlagIcon />}
                 title="No matching feature flags"
                 action={
                   <Btn size="sm" variant="quiet" onClick={() => setSearch('')}>
@@ -309,7 +309,7 @@ export function PlatformFeatureFlagsTab({
                   size="sm"
                   variant="primary"
                   {...manageControl(canManage, locked || !dirty)}
-                  icon={<Save className="size-3.5" />}
+                  icon={<SaveIcon className="size-3.5" />}
                   onClick={() => void handleSubmit()}
                 >
                   {busy ? 'Saving…' : 'Save flags'}
@@ -339,7 +339,7 @@ export function PlatformFeatureFlagsTab({
                 <li key={rev.id} className="flex flex-col gap-1.5 px-3 py-2.5">
                   <div className="flex items-center justify-between gap-2">
                     <span className={cn(chromeText.sm, 'font-medium text-ink')}>
-                      <Flag aria-hidden="true" className="me-1 inline size-3.5 text-ink3" />
+                      <FlagIcon aria-hidden="true" className="me-1 inline size-3.5 text-ink3" />
                       {rev.version ? `v${rev.version}` : rev.id.slice(0, 8)}
                     </span>
                     <Chip tone={isPublished(st) ? 'good' : st === 'rejected' ? 'bad' : 'warn'}>
@@ -356,7 +356,7 @@ export function PlatformFeatureFlagsTab({
                           size="xs"
                           variant="primary"
                           {...manageControl(canManage, locked)}
-                          icon={<Check className="size-3" />}
+                          icon={<CheckIcon className="size-3" />}
                           onClick={() => void handleDecide(rev.id, 'approve')}
                         >
                           Approve
@@ -365,7 +365,7 @@ export function PlatformFeatureFlagsTab({
                           size="xs"
                           variant="quiet"
                           {...manageControl(canManage, locked)}
-                          icon={<X className="size-3" />}
+                          icon={<XIcon className="size-3" />}
                           onClick={() => void handleDecide(rev.id, 'reject')}
                         >
                           Reject
@@ -376,7 +376,7 @@ export function PlatformFeatureFlagsTab({
                         size="xs"
                         variant="quiet"
                         {...manageControl(canManage, locked)}
-                        icon={<RotateCcw className="size-3" />}
+                        icon={<RotateCcwIcon className="size-3" />}
                         onClick={() => void handleDecide(rev.id, 'request-live-restore')}
                       >
                         Restore live

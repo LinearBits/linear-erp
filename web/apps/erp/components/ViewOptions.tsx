@@ -1,5 +1,11 @@
 import type { ReactNode } from 'react';
-import { ChevronsDownUp, ChevronsUpDown, RotateCcw, Shield, SlidersHorizontal } from 'lucide-react';
+import {
+  ChevronsDownUpIcon,
+  ChevronsUpDownIcon,
+  RotateCcwIcon,
+  ShieldIcon,
+  SlidersHorizontalIcon,
+} from 'lucide-react';
 import { chromeText, cn, focusRing, RADIUS_CTRL } from '@linearbits/sdk/ui';
 import { ErpMenu } from '@erp/components/ErpMenu';
 import { openErpRoleAccess } from '@erp/hooks/erpEvents';
@@ -76,7 +82,7 @@ export function ViewOptions({ registry }: { readonly registry: SectionRegistry |
   return (
     <ErpMenu
       label="View options"
-      icon={<SlidersHorizontal aria-hidden="true" className="size-5" />}
+      icon={<SlidersHorizontalIcon aria-hidden="true" className="size-5" />}
     >
       {(close) => (
         <div className="flex w-80 max-w-[calc(100vw-2rem)] flex-col divide-y divide-border-muted">
@@ -118,33 +124,37 @@ export function ViewOptions({ registry }: { readonly registry: SectionRegistry |
           <Group title="This screen">
             <div className="flex flex-wrap gap-1">
               <button
+                tabIndex={0}
                 type="button"
                 className={ROW_BUTTON}
                 disabled={sections.length === 0}
                 onClick={() => foldAll(false)}
               >
-                <ChevronsUpDown aria-hidden="true" className="size-3.5" />
+                <ChevronsUpDownIcon aria-hidden="true" className="size-3.5" />
                 Expand all
               </button>
               <button
+                tabIndex={0}
                 type="button"
                 className={ROW_BUTTON}
                 disabled={sections.length === 0}
                 onClick={() => foldAll(true)}
               >
-                <ChevronsDownUp aria-hidden="true" className="size-3.5" />
+                <ChevronsDownUpIcon aria-hidden="true" className="size-3.5" />
                 Collapse all
               </button>
               <button
+                tabIndex={!hasScreenChoices ? -1 : 0}
                 type="button"
                 className={ROW_BUTTON}
                 disabled={!hasScreenChoices}
                 onClick={() => updateErpPrefs((p) => withScreenPrefsReset(p, screenKey))}
               >
-                <RotateCcw aria-hidden="true" className="size-3.5" />
+                <RotateCcwIcon aria-hidden="true" className="size-3.5" />
                 Reset layout
               </button>
               <button
+                tabIndex={0}
                 type="button"
                 className={ROW_BUTTON}
                 onClick={() => {
@@ -152,7 +162,7 @@ export function ViewOptions({ registry }: { readonly registry: SectionRegistry |
                   openErpRoleAccess();
                 }}
               >
-                <Shield aria-hidden="true" className="size-3.5" />
+                <ShieldIcon aria-hidden="true" className="size-3.5" />
                 My roles & access
               </button>
             </div>

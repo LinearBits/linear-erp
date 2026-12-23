@@ -1,5 +1,5 @@
 import type { JSX } from 'react';
-import { Check, CircleAlert, Loader2 } from 'lucide-react';
+import { CheckIcon, CircleAlertIcon, Loader2Icon } from 'lucide-react';
 import type {
   LabelData,
   LabelNodeShape,
@@ -52,11 +52,11 @@ export function ActionNoteStatus({ note }: { note: ActionNote }): JSX.Element {
   return (
     <span className="export-status__note" data-note={note} role="status" title={text}>
       {note === 'copying' ? (
-        <Loader2 size={14} className="export-spin" aria-hidden="true" />
+        <Loader2Icon size={14} className="export-spin" aria-hidden="true" />
       ) : note === 'unsaved' ? (
-        <CircleAlert size={14} aria-hidden="true" />
+        <CircleAlertIcon size={14} aria-hidden="true" />
       ) : (
-        <Check size={14} aria-hidden="true" />
+        <CheckIcon size={14} aria-hidden="true" />
       )}
       <span>{text}</span>
     </span>

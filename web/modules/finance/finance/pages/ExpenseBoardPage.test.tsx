@@ -56,6 +56,7 @@ vi.mock('@erp/components/ErpBoard', () => ({
   }) =>
     items.map((item) => (
       <button
+        tabIndex={0}
         key={item.id}
         type="button"
         disabled={!canMove(item, 'approved')}

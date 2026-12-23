@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { ArrowRight, Minus, Plus } from 'lucide-react';
+import { ArrowRightIcon, MinusIcon, PlusIcon } from 'lucide-react';
 import { Btn, chromeText, cn } from '@linearbits/sdk/ui';
 import { Sheet } from './Sheet';
 
@@ -38,7 +38,7 @@ export function ChangeDiffList({
     >
       {rows.map((row, index) => {
         const kind = row.type ?? 'update';
-        const Icon = kind === 'add' ? Plus : kind === 'remove' ? Minus : ArrowRight;
+        const Icon = kind === 'add' ? PlusIcon : kind === 'remove' ? MinusIcon : ArrowRightIcon;
         return (
           <li
             key={row.id ?? `${row.label}-${index}`}
@@ -79,7 +79,7 @@ export function ChangeDiffList({
                 </span>
               )}
               {row.before !== undefined && row.after !== undefined && (
-                <ArrowRight aria-hidden="true" className="size-3 text-ink3 rtl:-scale-x-100" />
+                <ArrowRightIcon aria-hidden="true" className="size-3 text-ink3 rtl:-scale-x-100" />
               )}
               {row.after !== undefined && (
                 <span

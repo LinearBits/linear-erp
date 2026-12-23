@@ -9,7 +9,7 @@ import {
   type KeyboardEvent,
   type TextareaHTMLAttributes,
 } from 'react';
-import { Loader2 } from 'lucide-react';
+import { Loader2Icon } from 'lucide-react';
 import { chromeText, cn, RADIUS_SHELL, TextArea } from '@linearbits/sdk/ui';
 import { useErpResource } from '@erp-platform/api/useErpResource';
 import { searchMembers } from '../lib/members';
@@ -207,7 +207,7 @@ export const MentionTextArea = forwardRef<
               className={cn(chromeText.xs, 'flex items-center gap-2 px-3 py-1.5 text-ink3')}
             >
               {results.loading && !results.error && (
-                <Loader2
+                <Loader2Icon
                   aria-hidden="true"
                   className="size-3.5 animate-spin motion-reduce:animate-none"
                 />

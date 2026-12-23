@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
-import { Copy, KeyRound, Replace, ShieldAlert } from 'lucide-react';
+import { CopyIcon, KeyRoundIcon, ReplaceIcon, ShieldAlertIcon } from 'lucide-react';
 import { Btn, chromeText, cn, focusRing, useToast } from '@linearbits/sdk/ui';
 import { erpModulePath } from '@erp/erpPaths';
 import type { ErpRecord } from '@erp/kit/entity';
@@ -31,7 +31,7 @@ function CopyButton({ value, label }: { readonly value: string; readonly label: 
     <Btn
       size="xs"
       variant="ghost"
-      icon={<Copy className="size-3" />}
+      icon={<CopyIcon className="size-3" />}
       aria-label={`Copy ${label}`}
       onClick={() => {
         void navigator.clipboard?.writeText(value).then(
@@ -94,7 +94,7 @@ export function PinSheet({
           ) : null}
         </div>
         <p className={cn(chromeText.sm, 'flex items-start gap-2 text-ink2')}>
-          <ShieldAlert aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-warn" />
+          <ShieldAlertIcon aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-warn" />
           {pinWithheld
             ? 'This card was issued before; its PIN was shown then and is not shown again. A manager can reset it.'
             : 'The PIN is shown only now. Give it to the customer before closing this panel; a manager can reset it later.'}
@@ -169,7 +169,7 @@ export function CardSheet({
             {canReplace(card) && (
               <Btn
                 variant="ghost"
-                icon={<Replace className="size-3.5" />}
+                icon={<ReplaceIcon className="size-3.5" />}
                 onClick={onReplaceCard}
                 disabled={busy}
                 aria-describedby={keepsValue ? noteId : undefined}
@@ -180,7 +180,7 @@ export function CardSheet({
             {canResetPin(card) && (
               <Btn
                 variant="ghost"
-                icon={<KeyRound className="size-3.5" />}
+                icon={<KeyRoundIcon className="size-3.5" />}
                 onClick={onResetPin}
                 disabled={busy}
               >

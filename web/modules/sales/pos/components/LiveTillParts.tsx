@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom';
-import { ShoppingCart, Store } from 'lucide-react';
+import { ShoppingCartIcon, StoreIcon } from 'lucide-react';
 import { chromeText, cn, focusRing } from '@linearbits/sdk/ui';
 import { erpModulePath } from '@erp/erpPaths';
 import { countOf, formatCount, formatMoney, hourLabel } from '@erp/kit/format';
@@ -42,7 +42,7 @@ export function TillTile({
     >
       <div className="flex items-center gap-2">
         <span aria-hidden="true" className={cn('erp-chip size-8', session && 'erp-chip--solid')}>
-          <Store className="size-4" />
+          <StoreIcon className="size-4" />
         </span>
         <span className="min-w-0 flex-1">
           <span className={cn(chromeText.sm, 'block truncate font-semibold text-ink')}>
@@ -99,7 +99,7 @@ export function TillTile({
                 'flex items-center gap-1.5 rounded bg-[var(--eh-soft)] px-2 py-1 font-medium text-[var(--eh-ink)]',
               )}
             >
-              <ShoppingCart aria-hidden="true" className="size-3.5" />
+              <ShoppingCartIcon aria-hidden="true" className="size-3.5" />
               {`Ringing up ${countOf(liveCart.items, 'item')}`}
               {liveCart.total !== null && (
                 <span className="ms-auto tabular-nums">{money(liveCart.total)}</span>

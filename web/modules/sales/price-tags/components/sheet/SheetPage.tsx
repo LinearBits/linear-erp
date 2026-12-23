@@ -7,7 +7,7 @@ import {
   type JSX,
   type KeyboardEvent as ReactKeyboardEvent,
 } from 'react';
-import { AlertTriangle, Info } from 'lucide-react';
+import { AlertTriangleIcon, InfoIcon } from 'lucide-react';
 import type { ResolvedLabel, SheetConfig } from '../../types';
 import type { SheetItem } from '../../lib/sheetItems';
 import {
@@ -318,7 +318,7 @@ export function SheetNoticeList<Patch = Partial<SheetConfig>>({
   return (
     <ul className={`sheet-notices${className ? ` ${className}` : ''}`} aria-label="Print checks">
       {notices.map((notice) => {
-        const Icon = notice.tone === 'warning' ? AlertTriangle : Info;
+        const Icon = notice.tone === 'warning' ? AlertTriangleIcon : InfoIcon;
         return (
           <li key={notice.id} className={`sheet-notice sheet-notice--${notice.tone}`}>
             <Icon size={15} aria-hidden="true" className="sheet-notice__icon" />
@@ -335,6 +335,7 @@ export function SheetNoticeList<Patch = Partial<SheetConfig>>({
               <div className="sheet-notice__actions">
                 {notice.actions.map((action) => (
                   <button
+                    tabIndex={0}
                     key={action.label}
                     type="button"
                     className="button button--small"

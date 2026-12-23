@@ -98,7 +98,7 @@ function Back() {
   return (
     <>
       <output data-testid="path">{useLocation().pathname}</output>
-      <button type="button" onClick={() => void navigate(-1)}>
+      <button tabIndex={0} type="button" onClick={() => void navigate(-1)}>
         Back
       </button>
     </>

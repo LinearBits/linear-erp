@@ -47,6 +47,7 @@ export function RemovableList({
           </span>
           <button
             type="button"
+            tabIndex={disabled ? -1 : 0}
             disabled={disabled}
             onClick={() => {
               onRemove(item.key);

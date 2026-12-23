@@ -1,5 +1,5 @@
 import { useEffect, useEffectEvent, useId, useRef, useState } from 'react';
-import { CheckCircle2, CloudOff, Minus, Plus, RotateCcw } from 'lucide-react';
+import { CheckCircle2Icon, CloudOffIcon, MinusIcon, PlusIcon, RotateCcwIcon } from 'lucide-react';
 import { Btn, chromeText, cn, Field, INPUT_CLS, Skeleton, TextInput } from '@linearbits/sdk/ui';
 import { formatPercent, formatQuantity } from '@erp/kit/format';
 import { NO_PICKS } from '@erp/kit/trackingPicks';
@@ -59,7 +59,7 @@ export function ReturnDone({
             'flex items-center gap-2 rounded-md border border-warn/40 bg-warnbg px-3 py-2 text-warn',
           )}
         >
-          <CloudOff aria-hidden="true" className="size-4" />
+          <CloudOffIcon aria-hidden="true" className="size-4" />
           Refund saved offline · {money(done.net)}
         </p>
         <p className={cn(chromeText.sm, 'text-ink2')}>
@@ -82,7 +82,7 @@ export function ReturnDone({
           'flex items-center gap-2 rounded-md border border-good/40 bg-goodbg px-3 py-2 text-good',
         )}
       >
-        <CheckCircle2 aria-hidden="true" className="size-4" />
+        <CheckCircle2Icon aria-hidden="true" className="size-4" />
         Return {done.number || 'recorded'} · {money(done.net)}
       </p>
       <dl className={cn(chromeText.sm, 'grid grid-cols-[1fr_auto] gap-x-4 gap-y-1.5')}>
@@ -202,7 +202,7 @@ export function PaidOutCredit({
         'flex items-center gap-2 rounded-md border border-good/40 bg-goodbg px-3 py-2 font-medium text-good',
       )}
     >
-      <CheckCircle2 aria-hidden="true" className="size-4 shrink-0" />
+      <CheckCircle2Icon aria-hidden="true" className="size-4 shrink-0" />
       {paid.method === 'cash'
         ? `Hand ${money(paid.amount)} back from this till’s drawer.`
         : `${money(paid.amount)} was added to the customer’s store credit.`}
@@ -341,7 +341,7 @@ export function ReturnLineList({
                     variant="quiet"
                     className="min-h-10 min-w-10 justify-center pointer-coarse:min-h-11 pointer-coarse:min-w-11"
                     aria-label={`One less ${line.name}`}
-                    icon={<Minus className="size-4" />}
+                    icon={<MinusIcon className="size-4" />}
                     disabled={qty <= 0}
                     onClick={() => onChange(line.index, { quantity: Math.max(0, qty - 1) })}
                   />
@@ -363,7 +363,7 @@ export function ReturnLineList({
                     variant="quiet"
                     className="min-h-10 min-w-10 justify-center pointer-coarse:min-h-11 pointer-coarse:min-w-11"
                     aria-label={`One more ${line.name}`}
-                    icon={<Plus className="size-4" />}
+                    icon={<PlusIcon className="size-4" />}
                     disabled={qty >= line.returnable}
                     onClick={() =>
                       onChange(line.index, { quantity: Math.min(line.returnable, qty + 1) })
@@ -435,7 +435,12 @@ export function RefundPreview({
       {error ? (
         <p className={cn(chromeText.sm, 'flex flex-wrap items-center gap-2 text-bad')}>
           <span className="min-w-0 flex-1">{error}</span>
-          <Btn size="xs" variant="ghost" icon={<RotateCcw className="size-3" />} onClick={onRetry}>
+          <Btn
+            size="xs"
+            variant="ghost"
+            icon={<RotateCcwIcon className="size-3" />}
+            onClick={onRetry}
+          >
             Try again
           </Btn>
         </p>

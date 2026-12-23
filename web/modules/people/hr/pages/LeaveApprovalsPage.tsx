@@ -1,5 +1,10 @@
 import { useMemo, useState } from 'react';
-import { CalendarCheck, CalendarDays, KanbanSquare, PanelRight } from 'lucide-react';
+import {
+  CalendarCheckIcon,
+  CalendarDaysIcon,
+  KanbanSquareIcon,
+  PanelRightIcon,
+} from 'lucide-react';
 import { useToast } from '@linearbits/sdk/ui';
 import { erpModulePath } from '@erp/erpPaths';
 import { addDays, dayRangeLabel, localIsoDay } from '@erp/kit/days';
@@ -278,7 +283,7 @@ export default function LeaveApprovalsPage() {
 
   return (
     <ErpPage
-      icon={CalendarCheck}
+      icon={CalendarCheckIcon}
       eyebrow="HR"
       title="Leave approvals"
       description="Leave waiting for a decision, with what each request leaves of the balance and who else is away then. Drag a card, or use its buttons, to decide."
@@ -349,15 +354,15 @@ export default function LeaveApprovalsPage() {
               <ViewToggle
                 label="Approvals layout"
                 options={[
-                  { value: 'review', label: 'Review', icon: PanelRight },
-                  { value: 'board', label: 'Board', icon: KanbanSquare },
+                  { value: 'review', label: 'Review', icon: PanelRightIcon },
+                  { value: 'board', label: 'Board', icon: KanbanSquareIcon },
                 ]}
                 value={view}
                 onChange={setView}
               />
               <ButtonLink
                 to={erpModulePath('hr', 'leave-calendar')}
-                icon={<CalendarDays className="size-3.5" />}
+                icon={<CalendarDaysIcon className="size-3.5" />}
               >
                 Leave calendar
               </ButtonLink>

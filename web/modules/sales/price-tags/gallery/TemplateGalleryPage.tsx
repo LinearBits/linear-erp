@@ -8,16 +8,13 @@ import {
   useRef,
   useState,
 } from 'react';
-import { ArrowLeft, X } from 'lucide-react';
+import { ArrowLeftIcon } from 'lucide-react';
 import { PanelBoundary } from '@erp/components/PanelBoundary';
-import { formatCount } from '@erp/kit/format';
-import { plural } from '@/lib/utils/plural';
 import { AppHeader } from '../components/app/AppHeader';
 import { tooltipProps } from '../components/app/useTooltip';
 import { pageFromPathname, previousPage } from '../components/app/appNavigation';
 import { useMediaQuery } from '../hooks/useMediaQuery';
 import { subscribeKey } from '../lib/storage';
-import { isTypingTarget } from '../lib/typingTarget';
 import { useProjectStore } from '../store/projectStore';
 import {
   type CustomTemplate,
@@ -49,10 +46,7 @@ import {
   opensTemplateSheet,
   readGalleryParams,
   readGalleryTemplateId,
-  recordedSheetState,
   templateSizeFromChoice,
-  withSheetState,
-  writeGallerySearch,
 } from './galleryState';
 import {
   loadTemplatePreferences,
@@ -64,10 +58,10 @@ import {
   type TemplateGalleryDensity,
   type TemplatePreferences,
 } from '../templates/templatePreferences';
-import { CardBoundary, dialogFallback, regionFallback } from '../components/app/RegionBoundary';
-import { classNames, CustomTemplateCard, TemplateCard } from './GalleryCards';
-import { GalleryEmptyResults } from './GalleryEmptyResults';
-import { filterLabel, GalleryToolbar } from './GalleryToolbar';
+import { dialogFallback, regionFallback } from '../components/app/RegionBoundary';
+import { classNames } from './GalleryCards';
+import { GalleryToolbar } from './GalleryToolbar';
+import { TemplateGalleryHero, TemplateGalleryResults } from './TemplateGalleryResults';
 import { startRequestedProject } from './requestedProject';
 import {
   cardPreviewBox,
@@ -76,6 +70,7 @@ import {
   useStickyToolbar,
 } from './galleryLayout';
 import { TemplateDetail } from './TemplateDetail';
+import { handleGallerySheetKeyDown, useGalleryEffects } from './useGalleryEffects';
 import { instantiateTemplate, templateSeedProduct } from '../templates/instantiate';
 import './gallery.css';
 
@@ -179,38 +174,14 @@ export function TemplateGalleryPage({
     [],
   );
 
-  useEffect(() => {
-    const timer = window.setTimeout(() => {
-      const page = pageFromPathname(window.location.pathname);
-      if (page !== 'templates' && page !== 'labels') return;
-      const next = writeGallerySearch(window.location.search, {
-        filter,
-        query,
-        template: activeId === catalogTemplates[0]!.id ? null : activeId,
-      });
-      if (next === window.location.search) return;
-      window.history.replaceState(
-        window.history.state,
-        '',
-        `${window.location.pathname}${next}${window.location.hash}`,
-      );
-    }, 150);
-    return () => window.clearTimeout(timer);
-  }, [filter, query, activeId, catalogTemplates]);
-
-  useEffect(() => {
-    const handlePop = () => {
-      const page = pageFromPathname(window.location.pathname);
-      if (page !== 'templates' && page !== 'labels') return;
-      const next = readGalleryParams(window.location.search);
+  const handlePopParams = useCallback(
+    (next: { filter: GalleryFilter; query: string; templateId: string | null }) => {
       setFilter(next.filter);
       setQuery(next.query);
-      const templateId = readGalleryTemplateId(window.location.search);
-      if (templateId) setActiveId(templateId);
-    };
-    window.addEventListener('popstate', handlePop);
-    return () => window.removeEventListener('popstate', handlePop);
-  }, []);
+      if (next.templateId) setActiveId(next.templateId);
+    },
+    [],
+  );
 
   const collections = useMemo(
     () => ({
@@ -407,75 +378,19 @@ export function TemplateGalleryPage({
     if (!isSheet || !hasDetail) setSheetOpen(false);
   }, [isSheet, hasDetail]);
 
-  // This history entry remembers the sheet, so a reload or Back/Forward
-  // shows the gallery as the user left it.
-  useEffect(() => {
-    const page = pageFromPathname(window.location.pathname);
-    if (page !== 'templates' && page !== 'labels') return;
-    const state: unknown = window.history.state;
-    if (recordedSheetState(state) === sheetVisible) return;
-    window.history.replaceState(
-      withSheetState(state, sheetVisible),
-      '',
-      `${window.location.pathname}${window.location.search}${window.location.hash}`,
-    );
-  }, [sheetVisible]);
+  useGalleryEffects({
+    filter,
+    query,
+    activeId,
+    defaultTemplateId: catalogTemplates[0]!.id,
+    sheetVisible,
+    sheetCloseRef,
+    searchRef,
+    onPopParams: handlePopParams,
+  });
 
-  useEffect(() => {
-    if (!sheetVisible) return;
-    const previous = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
-    const frame = window.requestAnimationFrame(() => sheetCloseRef.current?.focus());
-    return () => {
-      window.cancelAnimationFrame(frame);
-      document.body.style.overflow = previous;
-    };
-  }, [sheetVisible]);
-
-  useEffect(() => {
-    if (sheetVisible) return;
-    const handleKey = (event: KeyboardEvent) => {
-      if (
-        event.key !== '/' ||
-        event.metaKey ||
-        event.ctrlKey ||
-        event.altKey ||
-        isTypingTarget(event.target)
-      ) {
-        return;
-      }
-      event.preventDefault();
-      searchRef.current?.focus();
-      searchRef.current?.select();
-    };
-    document.addEventListener('keydown', handleKey);
-    return () => document.removeEventListener('keydown', handleKey);
-  }, [sheetVisible]);
-
-  const handleSheetKeyDown = (event: ReactKeyboardEvent<HTMLElement>) => {
-    if (!sheetVisible) return;
-    if (event.key === 'Escape') {
-      event.preventDefault();
-      closeSheet();
-      return;
-    }
-    if (event.key !== 'Tab' || !detailRef.current) return;
-    const focusable = Array.from(
-      detailRef.current.querySelectorAll<HTMLElement>(
-        'button:not([disabled]), select, input, [tabindex="0"]',
-      ),
-    ).filter((element) => element.offsetParent !== null);
-    if (focusable.length === 0) return;
-    const first = focusable[0];
-    const last = focusable[focusable.length - 1];
-    if (event.shiftKey && document.activeElement === first) {
-      event.preventDefault();
-      last!.focus();
-    } else if (!event.shiftKey && document.activeElement === last) {
-      event.preventDefault();
-      first!.focus();
-    }
-  };
+  const handleSheetKeyDown = (event: ReactKeyboardEvent<HTMLElement>) =>
+    handleGallerySheetKeyDown(event, sheetVisible, detailRef.current, closeSheet);
 
   const handleGridKeyDown = (
     event: ReactKeyboardEvent<HTMLButtonElement>,
@@ -531,10 +446,11 @@ export function TemplateGalleryPage({
               type="button"
               className="button button--small template-gallery__back"
               aria-label="Back to studio"
+              tabIndex={0}
               {...tooltipProps('Back to studio')}
               onClick={onBackToEditor}
             >
-              <ArrowLeft size={14} aria-hidden="true" />
+              <ArrowLeftIcon size={14} aria-hidden="true" />
               <span>Back to studio</span>
             </button>
           ) : undefined
@@ -542,25 +458,7 @@ export function TemplateGalleryPage({
       />
       {banner}
       <section className="template-gallery__main" aria-label="Template gallery" ref={mainRef}>
-        {isLabelsMode ? (
-          <section className="template-gallery__hero">
-            <p className="template-gallery__eyebrow">Label printer library</p>
-            <h2>Print-ready labels for roll and thermal printers</h2>
-            <p className="template-gallery__lede">
-              Brother DK die-cut labels, DYMO rolls, and generic thermal stock for barcode stickers,
-              shipping, and product tags. Every design prints to exact roll sizes.
-            </p>
-          </section>
-        ) : (
-          <section className="template-gallery__hero">
-            <p className="template-gallery__eyebrow">Template library</p>
-            <h2>Start with a retail-ready design</h2>
-            <p className="template-gallery__lede">
-              Arabic and English grocery ads, fashion campaigns, price tags and sale signs. Every
-              template has editable pricing and prints to size.
-            </p>
-          </section>
-        )}
+        <TemplateGalleryHero isLabelsMode={isLabelsMode} />
 
         <div className="template-gallery__sentinel" aria-hidden="true" />
         <GalleryToolbar
@@ -587,144 +485,54 @@ export function TemplateGalleryPage({
         />
 
         <div className={classNames('template-gallery__layout', hasDetail && 'has-detail')}>
-          <section
-            className="template-gallery__results"
-            aria-label={isLabelsMode ? 'Labels' : 'Templates'}
-          >
-            <div className="template-gallery__summary">
-              <p className="template-gallery__summary-text" aria-live="polite">
-                <strong>{formatCount(resultCount)}</strong> {plural(resultCount, resultNoun)}
-                {filter !== 'all' && !showingCustom ? (
-                  <>
-                    {' '}
-                    in <strong>{filterLabel(filter, isLabelsMode)}</strong>
-                  </>
-                ) : null}
-                {trimmedQuery !== '' ? (
-                  <>
-                    {' '}
-                    matching “<strong dir="auto">{trimmedQuery}</strong>”
-                  </>
-                ) : null}
-              </p>
-              {filtersActive ? (
-                <button
-                  type="button"
-                  className="template-gallery__reset"
-                  onClick={() => searchAll('')}
-                >
-                  <X size={13} aria-hidden="true" /> Clear filters
-                </button>
-              ) : null}
-              <p className="template-gallery__keys" id={hintId} hidden={resultCount === 0}>
-                <span className="template-gallery__keys-group">
-                  <kbd aria-hidden="true">←</kbd>
-                  <kbd aria-hidden="true">→</kbd>
-                  <kbd aria-hidden="true">↑</kbd>
-                  <kbd aria-hidden="true">↓</kbd>
-                  <span aria-hidden="true">browse</span>
-                  <span className="template-gallery__sr">Arrow keys move between templates.</span>
-                </span>
-                <span className="template-gallery__keys-group">
-                  <kbd aria-hidden="true">↵</kbd>
-                  <span aria-hidden="true">{showingCustom ? 'add' : 'use'}</span>
-                  <span className="template-gallery__sr">
-                    {showingCustom ? 'Enter adds it to the canvas.' : 'Enter uses the template.'}
-                  </span>
-                </span>
-                {!showingCustom ? (
-                  <span className="template-gallery__keys-group">
-                    <kbd aria-hidden="true">F</kbd>
-                    <span aria-hidden="true">favourite</span>
-                    <span className="template-gallery__sr">F toggles favourite.</span>
-                  </span>
-                ) : null}
-              </p>
-            </div>
-
-            {resultCount > 0 ? (
-              <div
-                ref={setGridElement}
-                id={gridId}
-                className={`template-gallery__grid is-${preferences.density}`}
-                role="list"
-                aria-label={
-                  showingCustom ? 'My templates' : `${filterLabel(filter, isLabelsMode)} templates`
-                }
-              >
-                {showingCustom
-                  ? visibleCustom.map((template) => (
-                      <CardBoundary key={template.id} name="template card" resetKey={template}>
-                        <CustomTemplateCard
-                          template={template}
-                          settings={settings}
-                          confirming={deletingId === template.id}
-                          tabbable={template.id === tabStopKey}
-                          hintId={hintId}
-                          previewBox={previewBox}
-                          registerRef={registerItem(template.id)}
-                          onFocusItem={() => setFocusKey(template.id)}
-                          onGridKeyDown={(event) =>
-                            handleGridKeyDown(event, template.id, {
-                              use: () => insertCustomTemplate(template),
-                            })
-                          }
-                          onInsert={() => insertCustomTemplate(template)}
-                          onAskDelete={() => setDeletingId(template.id)}
-                          onCancelDelete={() => {
-                            setDeletingId(null);
-                            itemRefs.current.get(template.id)?.focus();
-                          }}
-                          onConfirmDelete={() => removeCustomTemplate(template.id)}
-                        />
-                      </CardBoundary>
-                    ))
-                  : filtered.map((template) => (
-                      <CardBoundary key={template.id} name="template card" resetKey={template}>
-                        <TemplateCard
-                          template={template}
-                          theme={themeFor(template)!}
-                          settings={settings}
-                          active={template.id === active!.id}
-                          favorite={favoriteIds.has(template.id)}
-                          popping={poppedId === template.id}
-                          tabbable={template.id === tabStopKey}
-                          hintId={hintId}
-                          previewBox={previewBox}
-                          registerRef={registerItem(template.id)}
-                          onFocusItem={() => setFocusKey(template.id)}
-                          onGridKeyDown={(event) =>
-                            handleGridKeyDown(event, template.id, {
-                              use: () => applyTemplate(template),
-                              favorite: () => favoriteFromGrid(template.id),
-                            })
-                          }
-                          onSelect={(trigger) => selectTemplate(template.id, trigger)}
-                          onUse={() => applyTemplate(template)}
-                          onToggleFavorite={() => favoriteFromGrid(template.id)}
-                          onPopEnd={() => setPoppedId(null)}
-                        />
-                      </CardBoundary>
-                    ))}
-              </div>
-            ) : (
-              <GalleryEmptyResults
-                isLabelsMode={isLabelsMode}
-                filter={filter}
-                query={trimmedQuery}
-                hasCustomTemplates={customTemplates.length > 0}
-                counts={counts}
-                suggestions={suggestions}
-                onSelectFilter={selectFilter}
-                onSearch={searchAll}
-                onClearSearch={() => {
-                  setQuery('');
-                  searchRef.current?.focus();
-                }}
-                onOpenStudio={onBackToEditor}
-              />
-            )}
-          </section>
+          <TemplateGalleryResults
+            isLabelsMode={isLabelsMode}
+            filter={filter}
+            query={query}
+            trimmedQuery={trimmedQuery}
+            showingCustom={showingCustom}
+            resultCount={resultCount}
+            resultNoun={resultNoun}
+            filtersActive={filtersActive}
+            hintId={hintId}
+            gridId={gridId}
+            density={preferences.density}
+            tabStopKey={tabStopKey}
+            previewBox={previewBox}
+            visibleCustom={visibleCustom}
+            hasCustomTemplates={customTemplates.length > 0}
+            filtered={filtered}
+            activeId={active!.id}
+            favoriteIds={favoriteIds}
+            poppedId={poppedId}
+            deletingId={deletingId}
+            settings={settings}
+            counts={counts}
+            suggestions={suggestions}
+            themeFor={(template) => themeFor(template)!}
+            setGridElement={setGridElement}
+            registerItem={registerItem}
+            onFocusItem={setFocusKey}
+            onGridKeyDown={handleGridKeyDown}
+            onInsertCustom={insertCustomTemplate}
+            onAskDeleteCustom={setDeletingId}
+            onCancelDeleteCustom={(id) => {
+              setDeletingId(null);
+              itemRefs.current.get(id)?.focus();
+            }}
+            onConfirmDeleteCustom={removeCustomTemplate}
+            onSelectTemplate={selectTemplate}
+            onApplyTemplate={applyTemplate}
+            onToggleFavorite={favoriteFromGrid}
+            onPopEnd={() => setPoppedId(null)}
+            onSelectFilter={selectFilter}
+            onSearchAll={searchAll}
+            onClearSearch={() => {
+              setQuery('');
+              searchRef.current?.focus();
+            }}
+            onOpenStudio={onBackToEditor}
+          />
 
           {hasDetail ? (
             <PanelBoundary

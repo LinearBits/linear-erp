@@ -1,5 +1,5 @@
 import { useMemo, useState, type ReactNode } from 'react';
-import { BarChart3, Grid3x3, Lock, Table2 } from 'lucide-react';
+import { BarChart3Icon, Grid3x3Icon, LockIcon, Table2Icon } from 'lucide-react';
 import { chromeText, cn, EmptyState, Skeleton } from '@linearbits/sdk/ui';
 import { localIsoDay } from '@erp/kit/days';
 import { countOf, formatCount, formatMoney, formatQuantity } from '@erp/kit/format';
@@ -58,8 +58,8 @@ import { useQueryPatch } from '../useReportParams';
 import { useSavedPivots } from '../useSavedPivots';
 
 const VIEW_OPTIONS: readonly ViewToggleOption<PivotView>[] = [
-  { value: 'table', label: 'Table', icon: Table2 },
-  { value: 'chart', label: 'Chart', icon: BarChart3 },
+  { value: 'table', label: 'Table', icon: Table2Icon },
+  { value: 'chart', label: 'Chart', icon: BarChart3Icon },
 ];
 const MAX_RECORDS = PIVOT_PAGE_SIZE * PIVOT_MAX_PAGES;
 
@@ -164,7 +164,7 @@ export default function PivotPage() {
     body = (
       <EmptyState
         className="py-12"
-        icon={<Lock />}
+        icon={<LockIcon />}
         title="Nothing to pivot for your role"
         hint="The pivot builder groups sales, invoices, customers, stock and people records. Your role can read none of them in this workspace."
       />
@@ -225,7 +225,7 @@ export default function PivotPage() {
         )}
         {table.rows.length === 0 ? (
           <EmptyPanel
-            icon={<Table2 />}
+            icon={<Table2Icon />}
             title={`No ${records} in this period`}
             hint="Pick a longer period, or another record type."
           />
@@ -323,7 +323,7 @@ export default function PivotPage() {
 
   return (
     <ErpPage
-      icon={Grid3x3}
+      icon={Grid3x3Icon}
       eyebrow="Reports"
       title="Pivot builder"
       description="Group any record type by one or two fields and total a measure. Rows open the matching records; the table downloads as CSV."

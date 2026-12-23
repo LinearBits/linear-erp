@@ -1,4 +1,4 @@
-import { ChefHat, Split, UtensilsCrossed } from 'lucide-react';
+import { ChefHatIcon, SplitIcon, UtensilsCrossedIcon } from 'lucide-react';
 import { Btn } from '@linearbits/sdk/ui';
 import { erpModulePath } from '@erp/erpPaths';
 import { ButtonLink } from '@erp/components/ButtonLink';
@@ -30,7 +30,7 @@ export function HospitalityBar({
         <Btn
           size="sm"
           variant={table ? 'primary' : 'ghost'}
-          icon={<UtensilsCrossed className="size-3.5" />}
+          icon={<UtensilsCrossedIcon className="size-3.5" />}
           onClick={onPickTable}
         >
           {table ? `${table.label} · ${table.guestCount}p` : 'Select table'}
@@ -58,7 +58,7 @@ export function HospitalityBar({
         <Btn
           size="sm"
           variant="primary"
-          icon={<ChefHat className="size-3.5" />}
+          icon={<ChefHatIcon className="size-3.5" />}
           disabled={!hasLines || allFired || firing}
           loading={firing}
           onClick={() => void kitchen.fire()}
@@ -68,7 +68,7 @@ export function HospitalityBar({
         <Btn
           size="sm"
           variant="ghost"
-          icon={<Split className="size-3.5" />}
+          icon={<SplitIcon className="size-3.5" />}
           disabled={!hasLines}
           onClick={onSplitCheck}
         >

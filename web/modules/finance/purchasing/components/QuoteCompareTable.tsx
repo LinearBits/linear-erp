@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Clock, FileQuestion, Plus, Scale, Trophy } from 'lucide-react';
+import { ClockIcon, FileQuestionIcon, PlusIcon, ScaleIcon, TrophyIcon } from 'lucide-react';
 import { Btn, Chip, chromeText, cn, EmptyState, focusRing, INPUT_CLS } from '@linearbits/sdk/ui';
 import { isoDayOf } from '@erp/kit/days';
 import type { ErpRecord } from '@erp/kit/entity';
@@ -75,7 +75,7 @@ export function QuoteCompareTable({
     <ErpSection
       id="side-by-side"
       title="Side by side"
-      icon={Scale}
+      icon={ScaleIcon}
       count={ready ? offers.length : undefined}
       description="The lowest complete quote is shaded. Prices and lead times are ranked across all quotes."
       landmark
@@ -111,14 +111,14 @@ export function QuoteCompareTable({
         <PanelSkeleton className="h-48" />
       ) : lines.length === 0 ? (
         <EmptyState
-          icon={<FileQuestion />}
+          icon={<FileQuestionIcon />}
           title="This RFQ asks for nothing yet"
           hint="Add its lines on the RFQ record."
           action={recordLink}
         />
       ) : columns.length === 0 ? (
         <EmptyState
-          icon={<FileQuestion />}
+          icon={<FileQuestionIcon />}
           title="No quotes yet"
           hint={
             invitedCount
@@ -131,7 +131,7 @@ export function QuoteCompareTable({
             ) : canLogQuote ? (
               <Btn
                 size="xs"
-                icon={<Plus className="size-3" />}
+                icon={<PlusIcon className="size-3" />}
                 onClick={() => expandSection(LOG_QUOTE_SECTION, LOG_QUOTE_ANCHOR)}
               >
                 Log a quote
@@ -179,7 +179,7 @@ export function QuoteCompareTable({
                           </Chip>
                         )}
                         {col.id === fastestId && (
-                          <Chip tone="accent" icon={<Clock className="size-3" />}>
+                          <Chip tone="accent" icon={<ClockIcon className="size-3" />}>
                             Fastest
                           </Chip>
                         )}
@@ -302,7 +302,7 @@ export function QuoteCompareTable({
                           className="min-h-10"
                           disabled={busy}
                           aria-label={`Award to ${supplierName(col.quote)}`}
-                          icon={<Trophy className="size-3.5" />}
+                          icon={<TrophyIcon className="size-3.5" />}
                           onClick={() => onAward(col)}
                         >
                           Award

@@ -1,5 +1,5 @@
 import { useEffect, useState, type CSSProperties } from 'react';
-import { Check, Copy, WrapText } from 'lucide-react';
+import { CheckIcon, CopyIcon, WrapTextIcon } from 'lucide-react';
 import { announce, chromeText, cn, focusRing, RADIUS_CTRL, useToast } from '@linearbits/sdk/ui';
 import { grammarFor, highlightCode, type CodeToken } from '../lib/highlight';
 
@@ -110,6 +110,7 @@ export function CodeBlock({
           )}
         </span>
         <button
+          tabIndex={0}
           type="button"
           data-print="hide"
           className={iconButton(wrap)}
@@ -118,9 +119,10 @@ export function CodeBlock({
           title="Wrap long lines"
           onClick={() => setWrap((value) => !value)}
         >
-          <WrapText aria-hidden="true" className="size-3.5" />
+          <WrapTextIcon aria-hidden="true" className="size-3.5" />
         </button>
         <button
+          tabIndex={0}
           type="button"
           data-print="hide"
           className={iconButton(copied)}
@@ -129,9 +131,9 @@ export function CodeBlock({
           onClick={copy}
         >
           {copied ? (
-            <Check aria-hidden="true" className="size-3.5" />
+            <CheckIcon aria-hidden="true" className="size-3.5" />
           ) : (
-            <Copy aria-hidden="true" className="size-3.5" />
+            <CopyIcon aria-hidden="true" className="size-3.5" />
           )}
         </button>
       </figcaption>

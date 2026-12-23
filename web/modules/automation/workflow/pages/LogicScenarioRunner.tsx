@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { CheckCircle2, Play, XCircle } from 'lucide-react';
+import { CheckCircle2Icon, PlayIcon, XCircleIcon } from 'lucide-react';
 import { Btn, Chip, chromeText, cn, Field, TextArea } from '@linearbits/sdk/ui';
 import { ErpSection, ErpStack } from '@erp/components/PageKit';
 import { evaluateRule } from '../lib/logicStudio';
@@ -155,7 +155,7 @@ export function LogicScenarioRunner({
           variant="primary"
           disabled={disabled || running || !ruleKey || !mayEdit}
           loading={running}
-          icon={<Play aria-hidden="true" className="size-3" />}
+          icon={<PlayIcon aria-hidden="true" className="size-3" />}
           onClick={() => void runAll()}
         >
           Run all scenarios
@@ -193,9 +193,9 @@ export function LogicScenarioRunner({
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <span className="flex items-center gap-1.5">
                       {r.status === 'pass' ? (
-                        <CheckCircle2 aria-hidden="true" className="size-3.5 text-good" />
+                        <CheckCircle2Icon aria-hidden="true" className="size-3.5 text-good" />
                       ) : (
-                        <XCircle aria-hidden="true" className="size-3.5 text-bad" />
+                        <XCircleIcon aria-hidden="true" className="size-3.5 text-bad" />
                       )}
                       <span className={cn(chromeText.sm, 'font-medium text-ink')}>{r.name}</span>
                     </span>

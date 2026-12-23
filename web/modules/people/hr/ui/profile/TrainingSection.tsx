@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { GraduationCap } from 'lucide-react';
+import { GraduationCapIcon } from 'lucide-react';
 import { Meter } from '@linearbits/sdk/ui';
 import { isoDayOf, localIsoDay } from '@erp/kit/days';
 import type { ErpRecord } from '@erp/kit/entity';
@@ -85,7 +85,7 @@ export function TrainingSection({ employeeId }: { readonly employeeId: string })
           <StatTile
             label="Completed"
             value={`${formatCount(counts.done)} of ${formatCount(counts.live)}`}
-            icon={GraduationCap}
+            icon={GraduationCapIcon}
             footer={
               counts.live > 0 ? (
                 <Meter
@@ -149,7 +149,7 @@ export function TrainingSection({ employeeId }: { readonly employeeId: string })
               failed={Boolean(enrollments.error)}
               onRowActivate={(r) => void navigate(recordLink('enrollments', r.id, 'training'))}
               empty={{
-                icon: <GraduationCap />,
+                icon: <GraduationCapIcon />,
                 title: 'No training assigned',
                 hint: 'Enroll the employee in a course from Training.',
               }}

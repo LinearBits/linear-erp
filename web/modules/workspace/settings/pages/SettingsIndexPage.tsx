@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowRight, ListTree } from 'lucide-react';
+import { ArrowRightIcon, ListTreeIcon } from 'lucide-react';
 import { chromeText, cn, focusRing, INPUT_CLS } from '@linearbits/sdk/ui';
 import { erpModulePath } from '@erp/erpPaths';
 import { countOf, formatCount } from '@erp/kit/format';
@@ -49,7 +49,7 @@ function PagePanel({
           aria-label={`Open ${group.page}`}
           title={`Open ${group.page}`}
         >
-          <ArrowRight aria-hidden="true" className="size-3.5 rtl:-scale-x-100" />
+          <ArrowRightIcon aria-hidden="true" className="size-3.5 rtl:-scale-x-100" />
         </ButtonLink>
       }
     >
@@ -114,7 +114,7 @@ export default function SettingsIndexPage() {
   const shown = selected ? [selected] : groups;
   return (
     <ErpPage
-      icon={ListTree}
+      icon={ListTreeIcon}
       eyebrow="Settings"
       title="All settings"
       description={

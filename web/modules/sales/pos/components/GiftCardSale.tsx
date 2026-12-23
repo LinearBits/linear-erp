@@ -1,5 +1,5 @@
 import { useEffect, useId, useState } from 'react';
-import { Gift, KeyRound, X } from 'lucide-react';
+import { GiftIcon, KeyRoundIcon, XIcon } from 'lucide-react';
 import { Btn, chromeText, cn, Field, TextInput } from '@linearbits/sdk/ui';
 import { ErpFormError } from '@erp/components/ErpFormError';
 import { Segments } from '@erp/components/Segments';
@@ -206,7 +206,7 @@ export function GiftCardCartLine({
 }) {
   return (
     <li className="flex items-center gap-2 border-b border-edge px-3 py-2">
-      <Gift aria-hidden="true" className="size-3.5 shrink-0 text-[var(--eh-ink)]" />
+      <GiftIcon aria-hidden="true" className="size-3.5 shrink-0 text-[var(--eh-ink)]" />
       <span className="min-w-0 flex-1">
         <span className={cn(chromeText.sm, 'block truncate font-medium text-ink')}>
           {line.name}
@@ -219,7 +219,7 @@ export function GiftCardCartLine({
         size="xs"
         variant="quiet"
         aria-label={`Remove ${line.name}`}
-        icon={<X className="size-3" />}
+        icon={<XIcon className="size-3" />}
         className="min-h-9 min-w-9 justify-center pointer-coarse:min-h-11 pointer-coarse:min-w-11"
         onClick={onRemove}
       />
@@ -250,12 +250,12 @@ export function IssuedGiftCards({
       className="flex flex-col gap-2 rounded-[var(--radius)] border border-warn/40 bg-warnbg/40 p-3"
     >
       <p className={cn(chromeText.sm, 'flex items-center gap-2 font-semibold text-ink')}>
-        <Gift aria-hidden="true" className="size-4" />
+        <GiftIcon aria-hidden="true" className="size-4" />
         Gift cards on this sale
       </p>
       {pins && (
         <p role="note" className={cn(chromeText.sm, 'flex gap-2 text-ink2')}>
-          <KeyRound aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-warn" />
+          <KeyRoundIcon aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-warn" />
           <span>
             <strong className="text-ink">Shown once.</strong> Give the customer each card’s number
             and PIN now: the PIN is not printed, kept, or shown again. A manager can reset a lost

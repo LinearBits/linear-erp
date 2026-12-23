@@ -1,4 +1,4 @@
-import { Sparkles } from 'lucide-react';
+import { SparklesIcon } from 'lucide-react';
 import { chromeText, cn, focusRing, RADIUS_CTRL } from '@linearbits/sdk/ui';
 import type { ErpFormPreset } from '@erp/kit/entity';
 
@@ -28,11 +28,12 @@ export function EntityFormPresets({
         <span
           className={cn(chromeText.xs, 'inline-flex items-center gap-1.5 font-medium text-ink2')}
         >
-          <Sparkles aria-hidden="true" className="size-3.5 text-[var(--eh-ink)]" />
+          <SparklesIcon aria-hidden="true" className="size-3.5 text-[var(--eh-ink)]" />
           <span>Start from template</span>
         </span>
         {active && (
           <button
+            tabIndex={0}
             type="button"
             onClick={() => onSelect(null)}
             className={cn(
@@ -50,6 +51,7 @@ export function EntityFormPresets({
           const selected = preset.id === activeId;
           return (
             <button
+              tabIndex={0}
               key={preset.id}
               type="button"
               aria-pressed={selected}

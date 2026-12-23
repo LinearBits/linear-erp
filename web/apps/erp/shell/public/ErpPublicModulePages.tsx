@@ -1,6 +1,13 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, Navigate, useLocation, useParams } from 'react-router-dom';
-import { ArrowLeft, ArrowRight, ArrowUpRight, Check, Layers, Search } from 'lucide-react';
+import {
+  ArrowLeftIcon,
+  ArrowRightIcon,
+  ArrowUpRightIcon,
+  CheckIcon,
+  LayersIcon,
+  SearchIcon,
+} from 'lucide-react';
 import { Button, Chip, chromeText, cn, EmptyState, TextInput } from '@linearbits/sdk/ui';
 import { openAuthDialog } from '@/platform/session/authDialogStore';
 import { LandingSectionHeader } from '@/shell/landing/LandingPrimitives';
@@ -66,7 +73,7 @@ export function PublicProductOverviewPage() {
           <div className="flex flex-wrap items-end justify-between gap-4">
             <div className="max-w-2xl">
               <p className="lb-eyebrow">
-                <Layers className="size-3.5" aria-hidden="true" />
+                <LayersIcon className="size-3.5" aria-hidden="true" />
                 <span>Modular Open ERP</span>
               </p>
               <h1 id="erp-catalog-title" className="lb-section-title mt-2">
@@ -79,7 +86,7 @@ export function PublicProductOverviewPage() {
             </div>
             <label className="relative w-full sm:w-72">
               <span className="sr-only">Search modules and capabilities</span>
-              <Search
+              <SearchIcon
                 aria-hidden="true"
                 className="pointer-events-none absolute start-2.5 top-1/2 size-4 -translate-y-1/2 text-foreground-lighter"
               />
@@ -98,6 +105,7 @@ export function PublicProductOverviewPage() {
 
           <div className="flex flex-wrap gap-1.5" role="group" aria-label="Module domains">
             <button
+              tabIndex={0}
               type="button"
               aria-pressed={category === 'all'}
               onClick={() => setCategory('all')}
@@ -112,6 +120,7 @@ export function PublicProductOverviewPage() {
             </button>
             {PUBLIC_CATEGORIES.map((cat) => (
               <button
+                tabIndex={0}
                 key={cat.key}
                 type="button"
                 aria-pressed={category === cat.key}
@@ -175,7 +184,7 @@ export function PublicProductOverviewPage() {
                                   {mod.label}
                                 </h3>
                               </span>
-                              <ArrowUpRight
+                              <ArrowUpRightIcon
                                 className="size-3.5 shrink-0 text-foreground-lighter group-hover:text-accent"
                                 aria-hidden="true"
                               />
@@ -285,7 +294,7 @@ export function PublicModulePage() {
               to={ERP_PATHS.publicProduct}
               className="inline-flex items-center gap-1 text-xs font-medium text-foreground-light hover:text-foreground"
             >
-              <ArrowLeft className="size-3.5" aria-hidden="true" />
+              <ArrowLeftIcon className="size-3.5" aria-hidden="true" />
               All modules
             </Link>
 
@@ -314,11 +323,12 @@ export function PublicModulePage() {
                   {signedIn ? (
                     <Link to={erpModulePath(mod.id)} className="lb-btn lb-btn--primary lb-btn--sm">
                       <span>Open {mod.label}</span>
-                      <ArrowRight className="size-3.5" aria-hidden="true" />
+                      <ArrowRightIcon className="size-3.5" aria-hidden="true" />
                     </Link>
                   ) : (
                     <>
                       <button
+                        tabIndex={0}
                         type="button"
                         onClick={() =>
                           openAuthDialog({ tab: 'login', source: `erp-module-${mod.id}` })
@@ -326,7 +336,7 @@ export function PublicModulePage() {
                         className="lb-btn lb-btn--primary lb-btn--sm"
                       >
                         <span>Sign in to open {mod.label}</span>
-                        <ArrowRight className="size-3.5" aria-hidden="true" />
+                        <ArrowRightIcon className="size-3.5" aria-hidden="true" />
                       </button>
                       <Link
                         to={ERP_PATHS.publicPricing}
@@ -342,7 +352,7 @@ export function PublicModulePage() {
 
             <div className="flex flex-wrap gap-2">
               {mod.highlights.map((h) => (
-                <Chip key={h} tone="good" icon={<Check className="size-3" />}>
+                <Chip key={h} tone="good" icon={<CheckIcon className="size-3" />}>
                   {h}
                 </Chip>
               ))}
@@ -357,7 +367,10 @@ export function PublicModulePage() {
                 <ul className="mt-3 space-y-1.5 text-sm text-foreground-light">
                   {sec.bullets.map((b) => (
                     <li key={b} className="flex items-start gap-2">
-                      <Check className="mt-1 size-3.5 shrink-0 text-accent" aria-hidden="true" />
+                      <CheckIcon
+                        className="mt-1 size-3.5 shrink-0 text-accent"
+                        aria-hidden="true"
+                      />
                       <span>{b}</span>
                     </li>
                   ))}
@@ -406,7 +419,10 @@ export function PublicModulePage() {
                         <ul className="flex flex-wrap gap-x-3 gap-y-1 border-t border-border-muted pt-2 text-[11px] text-foreground-light">
                           {bullets.map((bullet) => (
                             <li key={bullet} className="inline-flex items-center gap-1">
-                              <Check className="size-3 shrink-0 text-accent" aria-hidden="true" />
+                              <CheckIcon
+                                className="size-3 shrink-0 text-accent"
+                                aria-hidden="true"
+                              />
                               <span>{bullet}</span>
                             </li>
                           ))}

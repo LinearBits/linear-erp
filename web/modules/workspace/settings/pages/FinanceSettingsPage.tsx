@@ -1,11 +1,11 @@
 import {
-  ArrowRightLeft,
-  Building2,
-  CalendarRange,
-  FolderTree,
-  Landmark,
-  Percent,
-  Table2,
+  ArrowRightLeftIcon,
+  Building2Icon,
+  CalendarRangeIcon,
+  FolderTreeIcon,
+  LandmarkIcon,
+  PercentIcon,
+  Table2Icon,
 } from 'lucide-react';
 import { Skeleton } from '@linearbits/sdk/ui';
 import { erpModulePath } from '@erp/erpPaths';
@@ -43,37 +43,37 @@ function financeLinks(companyId: string | undefined): SettingsLink[] {
       to: erpModulePath('finance', 'accounts'),
       label: 'Chart of accounts',
       description: 'Add, rename or archive accounts.',
-      icon: FolderTree,
+      icon: FolderTreeIcon,
     },
     {
       to: erpModulePath('finance', 'fiscal-periods'),
       label: 'Fiscal periods',
       description: 'Create a year, close, reopen or lock periods.',
-      icon: CalendarRange,
+      icon: CalendarRangeIcon,
     },
     {
       to: erpModulePath('finance', 'exchange-rates'),
       label: 'Exchange rates',
       description: 'Dated rates for foreign-currency documents.',
-      icon: ArrowRightLeft,
+      icon: ArrowRightLeftIcon,
     },
     {
       to: erpModulePath('settings', 'configure/tax'),
       label: 'Tax settings',
       description: 'Supplier prices and how often VAT is filed.',
-      icon: Percent,
+      icon: PercentIcon,
     },
     {
       to: companyProfilePath(companyId),
       label: 'Company profile',
       description: 'Base currency, time zone and the details documents print.',
-      icon: Building2,
+      icon: Building2Icon,
     },
     {
       to: `${erpModulePath('workflow', 'logic-studio')}?rule=finance.expense_policy`,
       label: 'Finance decision tables',
       description: 'Edit payment terms, allocation, expense and credit-note rules in Logic Studio.',
-      icon: Table2,
+      icon: Table2Icon,
     },
   ];
 }
@@ -104,7 +104,7 @@ export default function FinanceSettingsPage() {
 
   return (
     <ErpPage
-      icon={Landmark}
+      icon={LandmarkIcon}
       eyebrow="Settings"
       title="Finance settings"
       description="The accounts postings book to, the fiscal year, currencies, aging and bill terms."

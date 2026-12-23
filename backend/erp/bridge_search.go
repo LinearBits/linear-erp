@@ -236,7 +236,7 @@ func (r *Runtime) searchSingleWorkspace(ctx context.Context, ws WorkspaceSummary
 	if services == nil || services.Deps.CRUD == nil || services.CRUDRegistry == nil || limit <= 0 {
 		return nil, nil
 	}
-	if err := r.CheckSignIn(ctx, ws.TenantID, ws.ERPUserID); err != nil {
+	if err := r.checkHostAccess(ctx, ws.TenantID, ws.ERPUserID); err != nil {
 		var refused *ClientError
 		if errors.As(err, &refused) {
 			return nil, nil

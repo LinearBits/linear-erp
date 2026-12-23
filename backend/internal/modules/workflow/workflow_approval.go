@@ -4,14 +4,27 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"log/slog"
 
 	workflowsvc "github.com/LinearBits/linear-erp/internal/modules/workflow/service/workflow"
 	wftypes "github.com/LinearBits/linear-erp/internal/modules/workflow/types"
-
+	"github.com/LinearBits/linear-erp/internal/platform/changenotify"
 	"github.com/LinearBits/linear-erp/internal/platform/coderevision"
+	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
+	"github.com/LinearBits/linear-erp/internal/platform/logging"
+	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 )
 
-// SubmitWorkflowForApproval snapshots the current draft workflow for approval.
+// WorkflowPublishResult is the outcome of PublishWorkflow: the workflow with
+// updated publication metadata plus the revision created or published.
+type WorkflowPublishResult struct {
+	Workflow *wftypes.Workflow      `json:"workflow"`
+	Revision *coderevision.Revision `json:"revision,omitempty"`
+}
+
+// SubmitWorkflowForApproval snapshots the current draft workflow for approval
+// after enforcing both structural graph checks and live dependency guardrails
+// (enabled modules, published rules/tables/edge functions, valid entities & verbs).
 func (s *Service) SubmitWorkflowForApproval(ctx context.Context, id, summary string) (*coderevision.Revision, error) {
 	wf, err := s.repo.GetWorkflow(ctx, id)
 	if err != nil {
@@ -23,10 +36,87 @@ func (s *Service) SubmitWorkflowForApproval(ctx context.Context, id, summary str
 	if err := s.workflowSvc().ValidateWorkflowDefinition(ctx, wf); err != nil {
 		return nil, err
 	}
+	if depIssues := s.ValidateWorkflowDependencies(ctx, wf); len(depIssues) > 0 {
+		msg := depIssues[0].Message
+		if len(depIssues) > 1 {
+			msg = fmt.Sprintf("%s (and %d more problems)", msg, len(depIssues)-1)
+		}
+		return nil, workflowsvc.ValidationFailed(msg, depIssues)
+	}
 	if summary == "" {
 		summary = "Submit workflow for approval"
 	}
 	return s.revs.SubmitForApproval(ctx, coderevision.ResourceWorkflow, id, workflowsvc.RevisionContent(wf), summary)
+}
+
+// PublishWorkflow validates the draft workflow (graph + live module, rule,
+// decision table, and edge function dependencies) and publishes an immutable
+// revision snapshot. With the approval gate enabled the revision waits for a
+// second reviewer while live runs continue executing the previous snapshot;
+// without it the snapshot goes live immediately and notifies peer replicas.
+func (s *Service) PublishWorkflow(ctx context.Context, id, summary string) (*WorkflowPublishResult, error) {
+	rev, err := s.SubmitWorkflowForApproval(ctx, id, summary)
+	if err != nil {
+		return nil, err
+	}
+	if s.logicApprovalGateEnabled(ctx) {
+		wf, getErr := s.GetWorkflow(ctx, id)
+		if getErr != nil {
+			return nil, fmt.Errorf("read workflow %q after submitting revision %d: %w", id, rev.RevisionNumber, getErr)
+		}
+		return &WorkflowPublishResult{Workflow: wf, Revision: rev}, nil
+	}
+	var published *coderevision.Revision
+	if err := s.runInTx(ctx, func(txCtx context.Context) error {
+		var pErr error
+		published, pErr = s.revs.PublishOwn(txCtx, rev.ID)
+		if pErr != nil {
+			return pErr
+		}
+		wf, wErr := s.repo.GetWorkflow(txCtx, id)
+		if wErr != nil {
+			return wErr
+		}
+		wf.PublishedRevisionID = published.ID
+		live, lErr := s.workflowSvc().LoadPublishedWorkflow(txCtx, wf)
+		if lErr != nil {
+			return lErr
+		}
+		return s.workflowSvc().SyncWorkflowTriggers(txCtx, live)
+	}); err != nil {
+		reason := "publish failed"
+		if apperr.IsClientStatus(err) {
+			if msg := apperr.ClientMessage(err); msg != "" {
+				reason += ": " + msg
+			}
+		}
+		if _, wErr := s.revs.Withdraw(context.WithoutCancel(ctx), rev.ID, reason); wErr != nil {
+			logging.InfraEvent(ctx, slog.LevelWarn, "workflow.publish_withdraw_failed",
+				logging.ErrorAttr(wErr),
+				slog.String("workflow_id", id),
+				slog.String("revision_id", rev.ID),
+			)
+		}
+		return nil, err
+	}
+	wf, err := s.GetWorkflow(ctx, id)
+	if err != nil {
+		return nil, fmt.Errorf("read workflow %q after publish: %w", id, err)
+	}
+	live, err := s.workflowSvc().LoadPublishedWorkflow(ctx, wf)
+	if err == nil && live != nil {
+		s.notifyScheduleChange(live)
+	} else {
+		s.notifyScheduleChange(wf)
+	}
+	scope := tenant.FromContext(ctx)
+	changenotify.Publish(ctx, s.repoPool(), changenotify.Event{
+		Kind:      changenotify.KindWorkflow,
+		TenantID:  scope.TenantID,
+		CompanyID: scope.CompanyID,
+		ID:        id,
+	})
+	return &WorkflowPublishResult{Workflow: wf, Revision: published}, nil
 }
 
 // ApproveWorkflowRevision approves a pending workflow revision and applies it.
@@ -41,13 +131,24 @@ func (s *Service) ApproveWorkflowRevision(ctx context.Context, workflowID, revis
 	if rev.ResourceType != coderevision.ResourceWorkflow || rev.ResourceID != workflowID {
 		return nil, errNotFound
 	}
-	return publishAndApply(ctx, s.runInTx,
+	wf, err := publishAndApply(ctx, s.runInTx,
 		func(txCtx context.Context) (*coderevision.Revision, error) { return s.revs.Approve(txCtx, revisionID) },
 		func(txCtx context.Context, content json.RawMessage) (*wftypes.Workflow, error) {
 			return s.storeWorkflowRevisionPayload(txCtx, workflowID, content)
 		},
 		s.notifyScheduleChange,
 	)
+	if err != nil {
+		return nil, err
+	}
+	scope := tenant.FromContext(ctx)
+	changenotify.Publish(ctx, s.repoPool(), changenotify.Event{
+		Kind:      changenotify.KindWorkflow,
+		TenantID:  scope.TenantID,
+		CompanyID: scope.CompanyID,
+		ID:        workflowID,
+	})
+	return wf, nil
 }
 
 // publishAndApply marks a revision published and writes its content to the

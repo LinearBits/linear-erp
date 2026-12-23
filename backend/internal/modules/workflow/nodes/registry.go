@@ -86,9 +86,29 @@ type EntityCRUD interface {
 // ERPFunctions runs a named ERP function (approveExpense, getTopProducts, ...)
 // for the user the run acts for, under the function's own permission, and
 // returns its result in plain JSON shape. ERP nodes call it only with function
-// names from their own catalogs, never with a name a workflow author typed.
+// names from their own catalogs or verified live lifecycle registrations.
 type ERPFunctions interface {
 	Call(ctx context.Context, function string, payload map[string]any) (any, error)
+}
+
+// DynamicLifecycleSpec describes a lifecycle function resolved directly from
+// the live functions registry so newly registered module actions execute
+// without regenerating erp_catalog.gen.go.
+type DynamicLifecycleSpec struct {
+	Function       string
+	EntityType     string
+	Verb           string
+	IDKey          string
+	ReasonKey      string
+	ReasonRequired bool
+	ActionKey      string
+}
+
+// LifecycleResolver is optionally implemented by ERPFunctions so
+// erp-record-action can resolve lifecycle functions registered dynamically at
+// boot beyond the static erp_catalog.gen.go snapshot.
+type LifecycleResolver interface {
+	ResolveLifecycle(entityType, action string) (DynamicLifecycleSpec, bool)
 }
 
 // ERPTriggerData is set on Env.ERPTrigger when a workflow is executed in
@@ -135,6 +155,7 @@ type Env struct {
 	DecisionTables DecisionTableLoader            // nil → decision-table nodes error cleanly
 	Logic          LogicValidator                 // nil → logic-input/output skip schema validation
 	Rules          BusinessRuleRunner             // nil → business-rule nodes error cleanly (never set inside rules)
+	EdgeFunctions  EdgeFunctionRunner             // nil → edge-function nodes error cleanly
 	Pricing        plugincaps.SalesPricingPort    // nil → pricing-* nodes error cleanly
 	Promotions     plugincaps.SalesPromotionsPort // nil → promotions-* nodes error cleanly
 	Loyalty        plugincaps.SalesLoyaltyPort    // nil → loyalty-* nodes error cleanly
@@ -205,11 +226,35 @@ type TestBusinessRuleRunner interface {
 // BusinessRuleDecision is one decision of a business rule. Error is a rule
 // that ran and failed; the runner's error is a rule that could not run.
 type BusinessRuleDecision struct {
-	Output   map[string]any
-	Source   string // company, tenant or platform
-	Revision int    // the company revision, 0 for an inherited template
-	Path     any    // the steps the decision went through, when the rule records them
-	Error    string
+	Output     map[string]any
+	Source     string // company, tenant or platform
+	Revision   int    // the company revision, 0 for an inherited template
+	RevisionID string // immutable revision ID when decided by a company revision
+	Path       any    // the steps the decision went through, when the rule records them
+	Error      string
+}
+
+// EdgeFunctionRunner invokes a tenant-scoped published serverless edge
+// function by name. Live workflow runs call only published (active) functions.
+type EdgeFunctionRunner interface {
+	InvokeEdgeFunction(ctx context.Context, name string, payload map[string]any) (EdgeFunctionResult, error)
+}
+
+// TestEdgeFunctionRunner is optionally implemented by an EdgeFunctionRunner so
+// workflow test runs (Env.TestRun == true) can preview unpublished draft edge
+// functions while live runs remain strictly published-only.
+type TestEdgeFunctionRunner interface {
+	InvokeEdgeFunctionForTest(ctx context.Context, name string, payload map[string]any) (EdgeFunctionResult, error)
+}
+
+// EdgeFunctionResult is the outcome of invoking a serverless edge function.
+type EdgeFunctionResult struct {
+	Result       any
+	FunctionID   string
+	FunctionName string
+	ScriptSHA256 string
+	Source       string // published or draft
+	Error        string
 }
 
 // DefaultHTTPClient is the fallback HTTP client when Env.HTTP is nil.

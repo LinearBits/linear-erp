@@ -2,7 +2,7 @@
  * @vitest-environment happy-dom
  */
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { FileText } from 'lucide-react';
+import { FileTextIcon } from 'lucide-react';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { defineEntitySurface, type EntityAction } from '@linearbits/sdk';
@@ -89,7 +89,7 @@ const gatedApprove: EntityAction = {
 function renderPage(actions: readonly EntityAction[] = [gatedApprove]) {
   return render(
     <MemoryRouter>
-      <EntityTablePage surface={leaveSurface(actions)} moduleTitle="HR" icon={FileText} />
+      <EntityTablePage surface={leaveSurface(actions)} moduleTitle="HR" icon={FileTextIcon} />
     </MemoryRouter>,
   );
 }

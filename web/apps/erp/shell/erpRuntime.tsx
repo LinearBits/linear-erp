@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { ServerOff } from 'lucide-react';
+import { ServerOffIcon } from 'lucide-react';
 import { EmptyState } from '@linearbits/sdk/ui';
 import { isFeatureEnabled } from '@/lib/siteConfig';
 import { useSiteConfig } from '@/platform/config/siteConfigContext';
@@ -37,7 +37,7 @@ export function ErpRuntimeUnavailable({
   return (
     <div className="flex flex-1 items-center justify-center p-8">
       <EmptyState
-        icon={<ServerOff />}
+        icon={<ServerOffIcon />}
         title={`${feature} isn't available yet`}
         hint="Company workspaces aren't switched on for LinearBits yet. Learning, Jobs, and your personal tools keep working."
         action={action}

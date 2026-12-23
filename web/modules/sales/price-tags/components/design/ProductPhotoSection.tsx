@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type DragEvent, type RefObject } from 'react';
-import { Check, ImagePlus, Loader2 } from 'lucide-react';
+import { CheckIcon, ImagePlusIcon, Loader2Icon } from 'lucide-react';
 import type { ImportedImage } from '../../lib/imageImport';
 import type { LabelNodeShape } from '../../types';
 import { importImageFile } from '../../lib/imageImport';
@@ -170,6 +170,7 @@ export function ProductPhotoSection({
         {...photoDragEvents}
       >
         <button
+          tabIndex={working || !activeNode ? -1 : 0}
           className="design-panel__upload"
           disabled={working || !activeNode}
           title={activeNode ? undefined : NO_TARGET_HINT}
@@ -182,11 +183,11 @@ export function ProductPhotoSection({
         >
           <span className="design-panel__upload-icon">
             {working ? (
-              <Loader2 className="lp-spin" size={18} />
+              <Loader2Icon className="lp-spin" size={18} />
             ) : photo.kind === 'done' ? (
-              <Check size={18} />
+              <CheckIcon size={18} />
             ) : (
-              <ImagePlus size={18} />
+              <ImagePlusIcon size={18} />
             )}
           </span>
           <span className="design-panel__upload-copy">
@@ -219,6 +220,7 @@ export function ProductPhotoSection({
           action={
             activeNode ? (
               <button
+                tabIndex={0}
                 type="button"
                 className="lp-note__action"
                 onClick={() => fileInputRef.current?.click()}

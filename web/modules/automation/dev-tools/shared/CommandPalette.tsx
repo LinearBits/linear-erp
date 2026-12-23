@@ -1,5 +1,5 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
-import { CornerDownLeft } from 'lucide-react';
+import { CornerDownLeftIcon } from 'lucide-react';
 import { focusLost } from '@erp/components/focusRescue';
 import { NoMatches, SearchField } from '@erp/components/HubParts';
 import { fuzzyScore } from './fuzzy';
@@ -151,6 +151,7 @@ function PaletteDialog({ onClose, commands }: PaletteProps) {
         >
           {results.map((command, index) => (
             <button
+              tabIndex={0}
               key={command.id}
               id={`cmd-${command.id}`}
               type="button"
@@ -171,7 +172,7 @@ function PaletteDialog({ onClose, commands }: PaletteProps) {
                 {command.label}
               </span>
               {index === activeIndex ? (
-                <CornerDownLeft
+                <CornerDownLeftIcon
                   size={13}
                   aria-hidden="true"
                   className="shrink-0 text-[var(--eh)] rtl:-scale-x-100"

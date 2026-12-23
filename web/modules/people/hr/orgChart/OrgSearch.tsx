@@ -1,5 +1,5 @@
 import { useId, useState, type KeyboardEvent } from 'react';
-import { Building2, UserRound } from 'lucide-react';
+import { Building2Icon, UserRoundIcon } from 'lucide-react';
 import { chromeText, cn, RADIUS_CTRL, RADIUS_SHELL } from '@linearbits/sdk/ui';
 import { formatCount } from '@erp/kit/format';
 import { SearchField } from '@erp/components/HubParts';
@@ -92,7 +92,7 @@ export function OrgSearch({
           ) : (
             <ul id={listId} role="listbox" aria-label="Matches">
               {shown.map((node, index) => {
-                const Icon = node.person ? UserRound : Building2;
+                const Icon = node.person ? UserRoundIcon : Building2Icon;
                 const selected = index === current;
                 return (
                   <li

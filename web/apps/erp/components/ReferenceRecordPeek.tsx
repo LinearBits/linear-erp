@@ -9,7 +9,7 @@ import {
 } from 'react';
 import { createPortal } from 'react-dom';
 import { Link } from 'react-router-dom';
-import { ExternalLink, Eye } from 'lucide-react';
+import { ExternalLinkIcon, EyeIcon } from 'lucide-react';
 import { chromeText, cn, focusRing, Skeleton } from '@linearbits/sdk/ui';
 import { humanize, type ErpRecord } from '@erp/kit/entity';
 import { useReviewResource } from './useReviewResource';
@@ -233,6 +233,7 @@ export function ReferenceRecordPeek({
             {error}
           </p>
           <button
+            tabIndex={0}
             type="button"
             className={cn(
               chromeText.xs,
@@ -270,7 +271,7 @@ export function ReferenceRecordPeek({
             'mt-2.5 inline-flex items-center gap-1 font-medium text-[var(--eh-ink)] hover:underline',
           )}
         >
-          <ExternalLink aria-hidden="true" className="size-3" />
+          <ExternalLinkIcon aria-hidden="true" className="size-3" />
           Open full record
         </Link>
       )}
@@ -281,6 +282,7 @@ export function ReferenceRecordPeek({
     <span ref={rootRef} className="relative inline-flex max-w-full items-center gap-1">
       <span className="min-w-0 truncate">{children}</span>
       <button
+        tabIndex={0}
         ref={triggerRef}
         type="button"
         aria-expanded={open}
@@ -296,7 +298,7 @@ export function ReferenceRecordPeek({
           'inline-flex size-5 shrink-0 items-center justify-center rounded text-ink3 hover:bg-surface-200 hover:text-ink',
         )}
       >
-        <Eye aria-hidden="true" className="size-3" />
+        <EyeIcon aria-hidden="true" className="size-3" />
       </button>
 
       {popoverNode &&

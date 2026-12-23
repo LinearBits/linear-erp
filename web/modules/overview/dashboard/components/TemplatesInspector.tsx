@@ -1,5 +1,5 @@
 import { useId, useMemo, useRef, useState, type FormEvent } from 'react';
-import { LayoutDashboard } from 'lucide-react';
+import { LayoutDashboardIcon } from 'lucide-react';
 import { Btn, Chip, chromeText, cn, EmptyState, TextInput, useToast } from '@linearbits/sdk/ui';
 import { LoadFailed as LoadFailedRow } from '@erp/components/CommerceBlocks';
 import { LoadFailed } from '@erp/components/HubParts';
@@ -172,7 +172,7 @@ export function TemplatesInspector({
         ) : templates.length === 0 ? (
           <EmptyState
             className="py-4"
-            icon={<LayoutDashboard />}
+            icon={<LayoutDashboardIcon />}
             title="No templates saved yet"
             hint="Name a template below to capture layout configuration for this surface."
           />

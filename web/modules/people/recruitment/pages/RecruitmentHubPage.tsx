@@ -1,6 +1,13 @@
 import { useMemo } from 'react';
 import { Link } from 'react-router-dom';
-import { Briefcase, Inbox, KanbanSquare, MonitorPlay, UserPlus, UsersRound } from 'lucide-react';
+import {
+  BriefcaseIcon,
+  InboxIcon,
+  KanbanSquareIcon,
+  MonitorPlayIcon,
+  UserPlusIcon,
+  UsersRoundIcon,
+} from 'lucide-react';
 import { chromeText, cn, EmptyState, focusRing } from '@linearbits/sdk/ui';
 import { localIsoDay } from '@erp/kit/days';
 import { formatCount, formatPercent } from '@erp/kit/format';
@@ -81,7 +88,7 @@ export default function RecruitmentHubPage() {
 
   return (
     <ErpPage
-      icon={Briefcase}
+      icon={BriefcaseIcon}
       eyebrow="People"
       title="Recruitment"
       description="Open roles, where every candidate is in the pipeline, and interviews running now."
@@ -150,28 +157,28 @@ export default function RecruitmentHubPage() {
         <ErpGrid as="nav" label="Recruitment screens" min="14rem" fit>
           <HubLink
             to={recruitmentPath('pipeline')}
-            icon={KanbanSquare}
+            icon={KanbanSquareIcon}
             title="Pipeline board"
             hint="Move candidates stage to stage"
             meta={counts.data ? formatCount(inPipeline(counts.data)) : undefined}
           />
           <HubLink
             to={recruitmentPath('interviews')}
-            icon={MonitorPlay}
+            icon={MonitorPlayIcon}
             title="Interviews"
             hint="Rooms, notes and recommendations"
             meta={sessions.data ? formatCount(live.length) : undefined}
           />
           <HubLink
             to={recruitmentPath('openings')}
-            icon={Briefcase}
+            icon={BriefcaseIcon}
             title="Job openings"
             hint="Roles, salary ranges, closing dates"
             meta={postings.data ? formatCount(open.length) : undefined}
           />
           <HubLink
             to={recruitmentPath('applications')}
-            icon={Inbox}
+            icon={InboxIcon}
             title="Applications"
             hint="Every candidate, searchable"
             meta={recent.data ? formatCount(recent.data.total) : undefined}
@@ -181,7 +188,7 @@ export default function RecruitmentHubPage() {
         <ErpColumns template="minmax(0, 1fr) minmax(0, 2fr)">
           <ErpSection
             title="Pipeline by stage"
-            icon={UsersRound}
+            icon={UsersRoundIcon}
             description="Each stage with its share of the stage before"
             landmark
             padded
@@ -196,7 +203,7 @@ export default function RecruitmentHubPage() {
               empty={
                 funnel.every((step) => step.count === 0) ? (
                   <EmptyState
-                    icon={<UsersRound />}
+                    icon={<UsersRoundIcon />}
                     title="No candidates yet"
                     hint="Applications appear here by stage."
                     action={addApplication}
@@ -210,7 +217,7 @@ export default function RecruitmentHubPage() {
 
           <ErpSection
             title="Open roles"
-            icon={Briefcase}
+            icon={BriefcaseIcon}
             count={postings.data ? open.length : undefined}
             description={sampled ? 'Counts from the newest 200 applications' : undefined}
             landmark
@@ -236,7 +243,7 @@ export default function RecruitmentHubPage() {
               empty={
                 open.length === 0 ? (
                   <EmptyState
-                    icon={<Briefcase />}
+                    icon={<BriefcaseIcon />}
                     title="No open roles"
                     hint="Open a job opening to start taking applications."
                     action={
@@ -266,7 +273,7 @@ export default function RecruitmentHubPage() {
         <ErpColumns template="minmax(0, 2fr) minmax(0, 1fr)">
           <ErpSection
             title="Latest applications"
-            icon={UserPlus}
+            icon={UserPlusIcon}
             count={recent.data?.total}
             landmark
             padded
@@ -291,7 +298,7 @@ export default function RecruitmentHubPage() {
               empty={
                 recent.data?.rows.length === 0 ? (
                   <EmptyState
-                    icon={<UserPlus />}
+                    icon={<UserPlusIcon />}
                     title="No applications yet"
                     hint="New candidates appear here."
                     action={addApplication}
@@ -308,7 +315,7 @@ export default function RecruitmentHubPage() {
 
           <ErpSection
             title="Interviews running"
-            icon={MonitorPlay}
+            icon={MonitorPlayIcon}
             count={sessions.data ? live.length : undefined}
             landmark
             padded
@@ -328,7 +335,7 @@ export default function RecruitmentHubPage() {
               empty={
                 live.length === 0 ? (
                   <EmptyState
-                    icon={<MonitorPlay />}
+                    icon={<MonitorPlayIcon />}
                     title="No live interviews"
                     hint="Open rooms show up here."
                     action={

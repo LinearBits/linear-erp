@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { ShoppingCart } from 'lucide-react';
+import { ShoppingCartIcon } from 'lucide-react';
 import { MemoryRouter, useLocation } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { hueForCategory } from '@linearbits/sdk';
@@ -46,14 +46,14 @@ function renderOrders() {
         screen={{
           moduleId: 'sales',
           moduleTitle: 'Sales',
-          icon: ShoppingCart,
+          icon: ShoppingCartIcon,
           category: 'Sales',
           hue: hueForCategory('Sales'),
           path,
           modulePath: erpModulePath('sales'),
         }}
       >
-        <EntityTablePage surface={surface} moduleTitle="Sales" icon={ShoppingCart} />
+        <EntityTablePage surface={surface} moduleTitle="Sales" icon={ShoppingCartIcon} />
       </ModuleScreenScope>
       <Where />
     </MemoryRouter>,

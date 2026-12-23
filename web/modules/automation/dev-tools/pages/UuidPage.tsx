@@ -1,5 +1,5 @@
 import { ReactFlowProvider } from '@xyflow/react';
-import { BookOpen } from 'lucide-react';
+import { BookOpenIcon } from 'lucide-react';
 import { ButtonLink } from '@erp/components/ButtonLink';
 import { erpModulePath } from '@erp/erpPaths';
 import UuidWorkspace from '../uuid/UuidWorkspace';
@@ -14,7 +14,7 @@ function UuidFrame(props: ToolFrameProps) {
       extra={
         <ButtonLink
           to={erpModulePath(DEV_TOOLS_MODULE_ID, TOOLS.uuidGuide.path)}
-          icon={<BookOpen aria-hidden="true" className="size-3.5" />}
+          icon={<BookOpenIcon aria-hidden="true" className="size-3.5" />}
         >
           Guide &amp; FAQ
         </ButtonLink>

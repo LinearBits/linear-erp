@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ChangeEvent } from 'react';
-import { CircleCheck, FileScan, Square, TriangleAlert } from 'lucide-react';
+import { CircleCheckIcon, FileScanIcon, SquareIcon, TriangleAlertIcon } from 'lucide-react';
 import { Btn, Chip, chromeText, cn, Field, TextArea, TextInput } from '@linearbits/sdk/ui';
 import { localIsoDay } from '@erp/kit/days';
 import { formatMoney } from '@erp/kit/format';
@@ -55,13 +55,13 @@ function Checks({ reading }: { readonly reading: BillReading }) {
     <ul aria-label="Checks on the reading" className="m-0 flex list-none flex-col gap-1.5 p-0">
       {failed.map((check) => (
         <li key={check.code} className={cn(chromeText.sm, 'flex items-start gap-1.5 text-warn')}>
-          <TriangleAlert aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
+          <TriangleAlertIcon aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
           <span>{check.message}</span>
         </li>
       ))}
       {passed.map((check) => (
         <li key={check.code} className={cn(chromeText.sm, 'flex items-start gap-1.5 text-ink3')}>
-          <CircleCheck aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
+          <CircleCheckIcon aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
           <span>{check.message}</span>
         </li>
       ))}
@@ -235,7 +235,7 @@ export default function ReadBillPage() {
 
   return (
     <ErpPage
-      icon={FileScan}
+      icon={FileScanIcon}
       eyebrow="Finance"
       title="Enter a supplier bill"
       description="Upload a bill to have it read, or enter it by hand. Check it, then save it as a draft."
@@ -270,7 +270,7 @@ export default function ReadBillPage() {
               <div className="flex flex-wrap items-center gap-2">
                 <Btn
                   variant="primary"
-                  icon={<FileScan />}
+                  icon={<FileScanIcon />}
                   disabled={!file || problem !== null || busy !== null}
                   onClick={() => void readIt()}
                 >
@@ -281,7 +281,7 @@ export default function ReadBillPage() {
                     <p role="status" className={cn(chromeText.sm, 'm-0 text-ink3')}>
                       Reading {file?.name}…
                     </p>
-                    <Btn icon={<Square />} onClick={() => inFlight.current?.abort()}>
+                    <Btn icon={<SquareIcon />} onClick={() => inFlight.current?.abort()}>
                       Stop
                     </Btn>
                   </>

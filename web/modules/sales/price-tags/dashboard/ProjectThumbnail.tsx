@@ -1,5 +1,5 @@
 import { useMemo, useRef } from 'react';
-import { ImageOff, LayoutTemplate } from 'lucide-react';
+import { ImageOffIcon, LayoutTemplateIcon } from 'lucide-react';
 import type { ProjectDoc, ResolvedLabel } from '../types';
 import { useFontsVersion } from '../hooks/useFontsVersion';
 import { resolveLabel } from '../lib/labelRender';
@@ -94,13 +94,13 @@ export function ProjectThumbnail({
         {preview === null ? <span className="dash-thumb__skeleton" /> : null}
         {preview?.kind === 'empty' ? (
           <span className="dash-thumb__empty">
-            <LayoutTemplate size={18} strokeWidth={1.75} />
+            <LayoutTemplateIcon size={18} strokeWidth={1.75} />
             <span>No designs yet</span>
           </span>
         ) : null}
         {preview?.kind === 'error' ? (
           <span className="dash-thumb__empty">
-            <ImageOff size={18} strokeWidth={1.75} />
+            <ImageOffIcon size={18} strokeWidth={1.75} />
             <span>Preview unavailable</span>
           </span>
         ) : null}

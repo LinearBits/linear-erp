@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { Star, Target } from 'lucide-react';
+import { StarIcon, TargetIcon } from 'lucide-react';
 import { chromeText, cn, EmptyState, focusRing } from '@linearbits/sdk/ui';
 import { dayRangeLabel, isoDayOf, localIsoDay } from '@erp/kit/days';
 import { countOf, formatQuantity } from '@erp/kit/format';
@@ -49,7 +49,7 @@ function Stars({ score }: { readonly score: number | null }) {
       aria-label={`${formatQuantity(score)} of 5`}
     >
       {[1, 2, 3, 4, 5].map((n) => (
-        <Star
+        <StarIcon
           key={n}
           aria-hidden="true"
           className={cn(
@@ -148,7 +148,7 @@ export function PerformanceSection({
           ) : reviewRows.length === 0 ? (
             <EmptyState
               className="py-4"
-              icon={<Star />}
+              icon={<StarIcon />}
               title="No reviews yet"
               hint="Reviews of this employee show here once they are written."
             />
@@ -219,7 +219,7 @@ export function PerformanceSection({
           ) : goalRows.length === 0 ? (
             <EmptyState
               className="py-4"
-              icon={<Target />}
+              icon={<TargetIcon />}
               title="No goals set"
               hint="Goals set for this employee in Performance show here."
             />

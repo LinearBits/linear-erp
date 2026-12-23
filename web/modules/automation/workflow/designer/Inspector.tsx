@@ -1,8 +1,8 @@
 import type { ReactNode } from 'react';
-import { Trash2, TriangleAlert, X } from 'lucide-react';
+import { Trash2Icon, TriangleAlertIcon, XIcon } from 'lucide-react';
 import { Btn, chromeText, cn, Field, focusRing, RADIUS_CTRL, TextInput } from '@linearbits/sdk/ui';
 import { KIND_TITLES } from '../lib/graph';
-import type { WorkflowNode } from '../lib/types';
+import type { WorkflowEdge, WorkflowNode } from '../lib/types';
 import type { WorkflowIssue } from '../lib/workflowApi';
 import { Alert } from '../ui/Alert';
 import { EnabledSwitch } from '../ui/EnabledSwitch';
@@ -11,6 +11,7 @@ import { issueCount } from './canvasHelpers';
 import type { ExitChoice } from './canvasView';
 import { SELECT_CLS, type Patch } from './fieldKit';
 import { InspectorSection, KindFields } from './StepFields';
+import { TemplateHelper } from './TemplateHelper';
 
 /** The settings column: beside the canvas from `md`, over it (only while open) below. */
 export function InspectorAside({
@@ -39,6 +40,7 @@ export function InspectorAside({
 function CloseButton({ label, onClose }: { readonly label: string; readonly onClose: () => void }) {
   return (
     <button
+      tabIndex={0}
       type="button"
       aria-label={label}
       onClick={onClose}
@@ -48,7 +50,7 @@ function CloseButton({ label, onClose }: { readonly label: string; readonly onCl
         'grid size-7 shrink-0 place-items-center text-ink3 hover:bg-panel2 hover:text-ink',
       )}
     >
-      <X aria-hidden="true" className="size-3.5" />
+      <XIcon aria-hidden="true" className="size-3.5" />
     </button>
   );
 }
@@ -94,6 +96,8 @@ function NextSteps({
 /** The selected step's settings, written straight into its node data. */
 export function StepInspector({
   node,
+  nodes,
+  edges,
   editable,
   problem,
   exits,
@@ -103,6 +107,8 @@ export function StepInspector({
   onClose,
 }: {
   readonly node: WorkflowNode;
+  readonly nodes?: readonly WorkflowNode[] | undefined;
+  readonly edges?: readonly WorkflowEdge[] | undefined;
   readonly editable: boolean;
   readonly problem?: string | undefined;
   readonly exits: readonly ExitChoice[];
@@ -133,7 +139,7 @@ export function StepInspector({
           <Btn
             variant="danger"
             size="xs"
-            icon={<Trash2 aria-hidden="true" className="size-3.5" />}
+            icon={<Trash2Icon aria-hidden="true" className="size-3.5" />}
             aria-label="Delete step"
             onClick={onDelete}
           />
@@ -152,6 +158,9 @@ export function StepInspector({
           </Field>
         )}
         <KindFields node={node} onChange={onChange} />
+        {kind !== 'note' && kind !== 'trigger' && nodes && edges && (
+          <TemplateHelper nodeId={node.id} nodes={nodes} edges={edges} />
+        )}
         <NextSteps exits={exits} onPoint={onPointExit} />
       </fieldset>
     </div>
@@ -222,6 +231,7 @@ export function WorkflowPanel({
             {issues.map((issue, index) => (
               <li key={`${issue.nodeId ?? ''}:${index}`}>
                 <button
+                  tabIndex={!issue.nodeId ? -1 : 0}
                   type="button"
                   disabled={!issue.nodeId}
                   onClick={() => issue.nodeId && onSelectStep(issue.nodeId)}
@@ -233,7 +243,7 @@ export function WorkflowPanel({
                     issue.severity === 'error' ? 'text-bad' : 'text-warn',
                   )}
                 >
-                  <TriangleAlert aria-hidden="true" className="mt-0.5 size-3.5 shrink-0" />
+                  <TriangleAlertIcon aria-hidden="true" className="mt-0.5 size-3.5 shrink-0" />
                   <span>{issue.message}</span>
                 </button>
               </li>

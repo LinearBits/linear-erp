@@ -1,15 +1,15 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import type { CSSProperties, JSX } from 'react';
 import {
-  AlertTriangle,
-  CheckCircle2,
-  ChevronRight,
-  Download,
-  Package,
-  Palette,
-  ScanSearch,
-  X,
-  XCircle,
+  AlertTriangleIcon,
+  CheckCircle2Icon,
+  ChevronRightIcon,
+  DownloadIcon,
+  PackageIcon,
+  PaletteIcon,
+  ScanSearchIcon,
+  XIcon,
+  XCircleIcon,
   type LucideIcon,
 } from 'lucide-react';
 import {
@@ -27,15 +27,15 @@ import { PREFLIGHT_JUMP_LIMIT, preflightJumps, splitJumps } from './preflightTar
 import './studioTools.css';
 
 const STATUS_ICON: Record<PreflightStatus, LucideIcon> = {
-  pass: CheckCircle2,
-  warning: AlertTriangle,
-  error: XCircle,
+  pass: CheckCircle2Icon,
+  warning: AlertTriangleIcon,
+  error: XCircleIcon,
 };
 
 const JUMP_ICON: Record<PreflightTarget['kind'], LucideIcon> = {
-  design: ScanSearch,
-  product: Package,
-  brand: Palette,
+  design: ScanSearchIcon,
+  product: PackageIcon,
+  brand: PaletteIcon,
 };
 
 function jumpKey(target: PreflightTarget): string {
@@ -114,6 +114,7 @@ function PreflightCheckItem({
               const JumpIcon = JUMP_ICON[jump.target.kind];
               return (
                 <button
+                  tabIndex={0}
                   key={jumpKey(jump.target)}
                   type="button"
                   className="preflight-dialog__jump"
@@ -128,6 +129,7 @@ function PreflightCheckItem({
             })}
             {hidden > 0 ? (
               <button
+                tabIndex={0}
                 type="button"
                 className="preflight-dialog__jump preflight-dialog__jump--more"
                 aria-label={`Show ${hidden} more for ${check.label}`}
@@ -188,9 +190,10 @@ function PreflightReport({ onClose, onExport, onJump }: PreflightDialogProps): J
             className="dialog__close"
             onClick={onClose}
             aria-label="Close campaign preflight"
+            tabIndex={0}
             {...tooltipProps('Close', 'esc')}
           >
-            <X size={18} />
+            <XIcon size={18} />
           </button>
         </div>
         <div className="dialog__body">
@@ -231,7 +234,7 @@ function PreflightReport({ onClose, onExport, onJump }: PreflightDialogProps): J
           {passed.length > 0 ? (
             <details className="preflight-dialog__passed" open={failing.length === 0}>
               <summary>
-                <ChevronRight size={14} aria-hidden="true" />
+                <ChevronRightIcon size={14} aria-hidden="true" />
                 {pluralize(passed.length, 'passed check')}
               </summary>
               <ul className="preflight-dialog__checks" aria-label="Passed checks">
@@ -249,10 +252,11 @@ function PreflightReport({ onClose, onExport, onJump }: PreflightDialogProps): J
           ) : null}
         </div>
         <div className="dialog__footer">
-          <button type="button" className="button" onClick={onClose}>
+          <button tabIndex={0} type="button" className="button" onClick={onClose}>
             Keep editing
           </button>
           <button
+            tabIndex={0}
             type="button"
             className="button button--primary"
             onClick={() => {
@@ -260,7 +264,7 @@ function PreflightReport({ onClose, onExport, onJump }: PreflightDialogProps): J
               onExport();
             }}
           >
-            <Download size={15} />
+            <DownloadIcon size={15} />
             {report.ready ? 'Export' : 'Export anyway'}
           </button>
         </div>

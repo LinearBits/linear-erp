@@ -1,6 +1,12 @@
 import { useEffect, useId, useMemo, useRef, useState, type MouseEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { BookOpenText, FilePlus2, NotebookPen, Send, Sparkles } from 'lucide-react';
+import {
+  BookOpenTextIcon,
+  FilePlus2Icon,
+  NotebookPenIcon,
+  SendIcon,
+  SparklesIcon,
+} from 'lucide-react';
 import { Btn, chromeText, cn, focusRing, RADIUS_CTRL } from '@linearbits/sdk/ui';
 import { localIsoDay } from '@erp/kit/days';
 import type { ErpFieldOption, ErpRecord } from '@erp/kit/entity';
@@ -279,7 +285,7 @@ export default function JournalEntryPage() {
 
   return (
     <ErpPage
-      icon={NotebookPen}
+      icon={NotebookPenIcon}
       eyebrow="Finance"
       title={title}
       description={
@@ -295,7 +301,7 @@ export default function JournalEntryPage() {
               variant="quiet"
               to={financePath('journal-entry')}
               onClick={leaveTo(financePath('journal-entry'))}
-              icon={<FilePlus2 className="size-3.5" />}
+              icon={<FilePlus2Icon className="size-3.5" />}
             >
               New journal
             </ButtonLink>
@@ -305,7 +311,7 @@ export default function JournalEntryPage() {
             variant="quiet"
             to={financePath('journals')}
             onClick={leaveTo(financePath('journals'))}
-            icon={<BookOpenText className="size-3.5" />}
+            icon={<BookOpenTextIcon className="size-3.5" />}
           >
             All journals
           </ButtonLink>
@@ -358,11 +364,12 @@ export default function JournalEntryPage() {
                         'inline-flex items-center gap-1.5 font-medium text-ink2',
                       )}
                     >
-                      <Sparkles aria-hidden="true" className="size-3.5 text-[var(--eh-ink)]" />
+                      <SparklesIcon aria-hidden="true" className="size-3.5 text-[var(--eh-ink)]" />
                       <span>Start from template</span>
                     </span>
                     {activePresetId && (
                       <button
+                        tabIndex={0}
                         type="button"
                         onClick={() => selectPreset(null)}
                         className={cn(
@@ -380,6 +387,7 @@ export default function JournalEntryPage() {
                       const selected = preset.id === activePresetId;
                       return (
                         <button
+                          tabIndex={0}
                           key={preset.id}
                           type="button"
                           aria-pressed={selected}
@@ -483,7 +491,7 @@ export default function JournalEntryPage() {
                     </Btn>
                     <Btn
                       variant="primary"
-                      icon={<Send className="size-3.5" />}
+                      icon={<SendIcon className="size-3.5" />}
                       onClick={() => runAction('post')}
                       disabled={(busy !== null && busy !== 'post') || postBlockers.length > 0}
                       loading={busy === 'post'}
@@ -524,7 +532,7 @@ export default function JournalEntryPage() {
           ) : (
             <ErpEmpty
               className="py-3"
-              icon={<NotebookPen />}
+              icon={<NotebookPenIcon />}
               title="You can read journals but not write them"
               hint="Ask a finance administrator for journal access."
               action={

@@ -1,5 +1,5 @@
 import { useCallback, useId, useState } from 'react';
-import { FileDown } from 'lucide-react';
+import { FileDownIcon } from 'lucide-react';
 import { countOf } from '@erp/kit/format';
 import { usePopoverDismiss } from '../../hooks/usePopoverDismiss';
 import { orderedProducts, useProjectStore } from '../../store/projectStore';
@@ -65,12 +65,13 @@ export function ExportProductsPopover({
       aria-labelledby={titleId}
     >
       <p id={titleId} className="generate-popover__title">
-        <FileDown size={13} aria-hidden="true" />
+        <FileDownIcon size={13} aria-hidden="true" />
         Export products
       </p>
       <div className="export-products__list">
         {PRODUCTS_EXPORT_FORMATS.map((entry) => (
           <button
+            tabIndex={0}
             key={entry.id}
             type="button"
             className="export-products__option"

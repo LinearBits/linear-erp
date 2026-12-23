@@ -1,4 +1,4 @@
-import { Check, Plus } from 'lucide-react';
+import { CheckIcon, PlusIcon } from 'lucide-react';
 import { chromeText, cn, focusRing } from '@linearbits/sdk/ui';
 
 export interface DocumentTextTemplate {
@@ -69,6 +69,7 @@ export function DocumentTextTemplates({
           const applied = value.includes(tpl.text);
           return (
             <button
+              tabIndex={0}
               key={tpl.id}
               type="button"
               aria-pressed={applied}
@@ -84,9 +85,9 @@ export function DocumentTextTemplates({
               )}
             >
               {applied ? (
-                <Check aria-hidden="true" className="size-3 shrink-0" />
+                <CheckIcon aria-hidden="true" className="size-3 shrink-0" />
               ) : (
-                <Plus aria-hidden="true" className="size-3 shrink-0" />
+                <PlusIcon aria-hidden="true" className="size-3 shrink-0" />
               )}
               <span>{tpl.label}</span>
             </button>

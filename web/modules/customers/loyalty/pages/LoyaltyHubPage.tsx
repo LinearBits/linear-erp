@@ -1,5 +1,13 @@
 import { useMemo, useState } from 'react';
-import { Award, Calculator, Coins, Gift, SlidersHorizontal, Sparkles, Users } from 'lucide-react';
+import {
+  AwardIcon,
+  CalculatorIcon,
+  CoinsIcon,
+  GiftIcon,
+  SlidersHorizontalIcon,
+  SparklesIcon,
+  UsersIcon,
+} from 'lucide-react';
 import { Btn } from '@linearbits/sdk/ui';
 import { erpModulePath } from '@erp/erpPaths';
 import { addDays, dayRangeLabel, localIsoDay } from '@erp/kit/days';
@@ -115,7 +123,7 @@ export default function LoyaltyHubPage() {
 
   return (
     <ErpPage
-      icon={Award}
+      icon={AwardIcon}
       eyebrow="Loyalty"
       title="Loyalty"
       description="Points awarded and redeemed, who holds the most, and what each program pays back."
@@ -124,7 +132,7 @@ export default function LoyaltyHubPage() {
           <Segments<Span> label="Window" value={span} onChange={setSpan} options={SPANS} />
           <Btn
             variant="quiet"
-            icon={<Calculator className="size-3.5" />}
+            icon={<CalculatorIcon className="size-3.5" />}
             onClick={() => setSimOpen(true)}
           >
             Points simulator
@@ -142,7 +150,7 @@ export default function LoyaltyHubPage() {
           {mayAdjust && (
             <Btn
               variant="ghost"
-              icon={<SlidersHorizontal className="size-3.5" />}
+              icon={<SlidersHorizontalIcon className="size-3.5" />}
               onClick={() => setAdjustOpen(true)}
             >
               Adjust points
@@ -159,7 +167,7 @@ export default function LoyaltyHubPage() {
               {
                 id: 'accounts',
                 label: 'Members',
-                icon: Users,
+                icon: UsersIcon,
                 to: erpModulePath('loyalty', 'accounts'),
               },
               ...(ledgerOn
@@ -167,7 +175,7 @@ export default function LoyaltyHubPage() {
                     {
                       id: 'ledger',
                       label: 'Points ledger',
-                      icon: Coins,
+                      icon: CoinsIcon,
                       to: erpModulePath('loyalty', 'ledger'),
                     },
                   ]
@@ -177,7 +185,7 @@ export default function LoyaltyHubPage() {
                     {
                       id: 'programs',
                       label: 'Programs',
-                      icon: Award,
+                      icon: AwardIcon,
                       to: erpModulePath('loyalty', 'programs'),
                     },
                   ]
@@ -185,10 +193,15 @@ export default function LoyaltyHubPage() {
               {
                 id: 'rewards',
                 label: 'Rewards',
-                icon: Gift,
+                icon: GiftIcon,
                 to: erpModulePath('loyalty', 'rewards'),
               },
-              { id: 'sim', label: 'Simulator', icon: Calculator, onClick: () => setSimOpen(true) },
+              {
+                id: 'sim',
+                label: 'Simulator',
+                icon: CalculatorIcon,
+                onClick: () => setSimOpen(true),
+              },
             ] satisfies StudioQuickAction[]
           }
         />
@@ -201,7 +214,7 @@ export default function LoyaltyHubPage() {
                 label="Members"
                 value={accounts.data ? formatCount(accounts.data.total) : NOT_LOADED}
                 hint={accounts.data ? `${formatCount(accounts.data.active)} active` : undefined}
-                icon={Users}
+                icon={UsersIcon}
                 to={erpModulePath('loyalty', 'accounts')}
               />
               {ledgerOn && (
@@ -213,7 +226,7 @@ export default function LoyaltyHubPage() {
                       ? `${countOf(summary.activeCustomers, 'customer')} · ${windowLabel}`
                       : windowLabel
                   }
-                  icon={Sparkles}
+                  icon={SparklesIcon}
                   tone="good"
                   spark={trend.length > 1 ? trend.map((p) => p.value) : undefined}
                 />
@@ -227,7 +240,7 @@ export default function LoyaltyHubPage() {
                       ? `${formatPercent((summary.redeemed / summary.awarded) * 100, 0)} of awarded`
                       : windowLabel
                   }
-                  icon={Gift}
+                  icon={GiftIcon}
                 />
               )}
               <StatTile
@@ -244,7 +257,7 @@ export default function LoyaltyHubPage() {
                           ? `Across the latest ${ACCOUNT_SAMPLE} accounts`
                           : 'On active accounts'
                 }
-                icon={Coins}
+                icon={CoinsIcon}
               />
             </KpiStrip>
           )}

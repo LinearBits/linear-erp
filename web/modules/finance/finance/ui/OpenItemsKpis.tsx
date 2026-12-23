@@ -1,4 +1,11 @@
-import { AlertTriangle, CalendarClock, FileText, HandCoins, Users, Wallet } from 'lucide-react';
+import {
+  AlertTriangleIcon,
+  CalendarClockIcon,
+  FileTextIcon,
+  HandCoinsIcon,
+  UsersIcon,
+  WalletIcon,
+} from 'lucide-react';
 import { dayMediumLabel } from '@erp/kit/days';
 import { formatCount } from '@erp/kit/format';
 import { KpiStripSkeleton } from '@erp/components/CommerceBlocks';
@@ -27,15 +34,15 @@ export function OpenItemsKpis({
   return (
     <KpiRow label={`${copy.title} summary`} busy={busy}>
       <StatTile
-        icon={Wallet}
+        icon={WalletIcon}
         label="Outstanding"
         value={money(summary.outstanding)}
         hint={`As of ${dayMediumLabel(asOf)}`}
       />
-      <StatTile icon={Users} label={copy.parties} value={formatCount(summary.parties)} />
-      <StatTile icon={FileText} label={copy.documents} value={formatCount(summary.documents)} />
+      <StatTile icon={UsersIcon} label={copy.parties} value={formatCount(summary.parties)} />
+      <StatTile icon={FileTextIcon} label={copy.documents} value={formatCount(summary.documents)} />
       <StatTile
-        icon={AlertTriangle}
+        icon={AlertTriangleIcon}
         label="Overdue"
         value={money(summary.overdueAmount)}
         hint={`${formatCount(summary.overdueCount)} past due`}
@@ -43,13 +50,13 @@ export function OpenItemsKpis({
         to={financePath(copy.agingPath)}
       />
       <StatTile
-        icon={CalendarClock}
+        icon={CalendarClockIcon}
         label="Due in 7 days"
         value={money(summary.dueSoonAmount)}
         tone={summary.dueSoonAmount > 0 ? 'warn' : 'neutral'}
       />
       <StatTile
-        icon={HandCoins}
+        icon={HandCoinsIcon}
         label="Unapplied credits"
         value={money(summary.credits)}
         hint="Credit notes and payments on account"

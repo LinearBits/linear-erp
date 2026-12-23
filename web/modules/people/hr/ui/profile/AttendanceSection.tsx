@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { CalendarDays } from 'lucide-react';
+import { CalendarDaysIcon } from 'lucide-react';
 import { chromeText, cn } from '@linearbits/sdk/ui';
 import { erpModulePath } from '@erp/erpPaths';
 import { addDays, dayLongLabel, dayOfMonthLabel, dayRangeLabel, localIsoDay } from '@erp/kit/days';
@@ -192,7 +192,7 @@ export function AttendanceSection({
                 rows={records}
                 rowKey={(r) => r.id}
                 onRowActivate={(r) => void navigate(recordLink('attendance', r.id))}
-                empty={{ icon: <CalendarDays />, title: 'No clock records this month' }}
+                empty={{ icon: <CalendarDaysIcon />, title: 'No clock records this month' }}
                 footer={
                   records.length > 1 ? (
                     <tr>

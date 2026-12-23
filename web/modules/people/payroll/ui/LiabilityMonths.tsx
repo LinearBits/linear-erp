@@ -1,4 +1,4 @@
-import { CalendarClock, LayoutGrid, List } from 'lucide-react';
+import { CalendarClockIcon, LayoutGridIcon, ListIcon } from 'lucide-react';
 import { chromeText, cn, focusRing, RADIUS_CTRL } from '@linearbits/sdk/ui';
 import { monthLabel } from '@erp/kit/format';
 import { DataTable, type DataTableColumn } from '@erp/components/DataTable';
@@ -8,8 +8,8 @@ import { sumMonths, type LiabilityMonth, type MonthState } from '../lib/liabilit
 type MonthsView = 'cards' | 'table';
 export const MONTHS_VIEWS: readonly MonthsView[] = ['cards', 'table'];
 export const MONTHS_VIEW_OPTIONS: readonly ViewToggleOption<MonthsView>[] = [
-  { value: 'cards', label: 'Month cards', icon: LayoutGrid },
-  { value: 'table', label: 'Month table', icon: List },
+  { value: 'cards', label: 'Month cards', icon: LayoutGridIcon },
+  { value: 'table', label: 'Month table', icon: ListIcon },
 ];
 
 const STATE_LABEL: Readonly<Record<MonthState, string>> = {
@@ -44,6 +44,7 @@ function MonthCards({ year, rows, selected, onSelect, money }: MonthsProps) {
         return (
           <li key={month}>
             <button
+              tabIndex={0}
               type="button"
               aria-pressed={active}
               onClick={() => onSelect(active ? null : month)}
@@ -132,7 +133,7 @@ function MonthTable({ year, rows, selected, onSelect, money }: MonthsProps) {
       rowKey={(row) => row.month}
       activeKey={selected || null}
       onRowActivate={(row) => onSelect(selected === row.month ? null : row.month)}
-      empty={{ icon: <CalendarClock />, title: 'No months' }}
+      empty={{ icon: <CalendarClockIcon />, title: 'No months' }}
       footer={
         <tr className={cn(chromeText.sm, 'font-semibold text-ink')}>
           <th scope="row" className="text-start font-semibold">

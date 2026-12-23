@@ -57,7 +57,7 @@ function Filters({ initial }: { readonly initial: ErpFilters }) {
     });
   return (
     <>
-      <button ref={trigger} type="button">
+      <button tabIndex={0} ref={trigger} type="button">
         Fallback
       </button>
       <EntityFilterMenu fields={FIELDS} filters={filters} onChange={onChange} />

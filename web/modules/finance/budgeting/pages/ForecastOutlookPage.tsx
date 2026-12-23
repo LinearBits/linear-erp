@@ -1,6 +1,13 @@
 import { useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { Activity, Crosshair, LineChart, Shapes, Target, TrendingUp } from 'lucide-react';
+import {
+  ActivityIcon,
+  CrosshairIcon,
+  LineChartIcon,
+  ShapesIcon,
+  TargetIcon,
+  TrendingUpIcon,
+} from 'lucide-react';
 import { Btn, Chip, chromeText, cn, EmptyState, useToast } from '@linearbits/sdk/ui';
 import type { ErpEntityField } from '@erp/kit/entity';
 import { formatQuantity } from '@erp/kit/format';
@@ -175,7 +182,7 @@ export default function ForecastOutlookPage() {
 
   return (
     <ErpPage
-      icon={LineChart}
+      icon={LineChartIcon}
       eyebrow="Demand forecast"
       title={typeof model?.name === 'string' && model.name ? model.name : 'Demand forecast'}
       description={scope || undefined}
@@ -206,7 +213,7 @@ export default function ForecastOutlookPage() {
         {error && <ErpFormError>{error}</ErpFormError>}
         {!id && (
           <EmptyState
-            icon={<LineChart />}
+            icon={<LineChartIcon />}
             title="No forecast model chosen"
             hint="Open a model from the forecast models list."
           />
@@ -228,7 +235,7 @@ export default function ForecastOutlookPage() {
         )}
         {outlook && periods.length === 0 && (
           <EmptyState
-            icon={<TrendingUp />}
+            icon={<TrendingUpIcon />}
             title={status === 'draft' ? 'Not trained yet' : 'Not trained for this product'}
             hint={
               status === 'draft'
@@ -248,7 +255,7 @@ export default function ForecastOutlookPage() {
                     ? `Likely between ${formatQuantity(next.lower)} and ${formatQuantity(next.upper)}`
                     : undefined
                 }
-                icon={Target}
+                icon={TargetIcon}
               />
               <StatTile
                 label="Method"
@@ -258,7 +265,7 @@ export default function ForecastOutlookPage() {
                     ? 'Chosen by replaying the history'
                     : 'Set on the model'
                 }
-                icon={Activity}
+                icon={ActivityIcon}
               />
               <StatTile
                 label="Typical miss"
@@ -270,20 +277,20 @@ export default function ForecastOutlookPage() {
                       : 'On periods held back'
                     : 'The history is too short to hold periods back'
                 }
-                icon={Crosshair}
+                icon={CrosshairIcon}
               />
               <StatTile
                 label="Demand pattern"
                 value={profile.label}
                 hint={profile.hint || undefined}
-                icon={Shapes}
+                icon={ShapesIcon}
               />
               <StatTile
                 label="Since training"
                 value={trackingLabel(tracking)}
                 tone={tracking ? driftTone(tracking) : 'neutral'}
                 hint={driftHint(tracking)}
-                icon={TrendingUp}
+                icon={TrendingUpIcon}
               />
             </KpiRow>
             <ErpPanel title="Demand and forecast" collapsible={false}>
@@ -299,7 +306,7 @@ export default function ForecastOutlookPage() {
                 columns={PERIOD_COLUMNS}
                 rows={periods}
                 rowKey={periodKey}
-                empty={{ icon: <TrendingUp />, title: 'No predicted periods' }}
+                empty={{ icon: <TrendingUpIcon />, title: 'No predicted periods' }}
               />
             </ErpPanel>
             {summary && summary.candidates.length > 0 && (
@@ -314,7 +321,7 @@ export default function ForecastOutlookPage() {
                   columns={CANDIDATE_COLUMNS}
                   rows={summary.candidates}
                   rowKey={candidateKey}
-                  empty={{ icon: <Activity />, title: 'No methods compared' }}
+                  empty={{ icon: <ActivityIcon />, title: 'No methods compared' }}
                 />
               </ErpPanel>
             )}

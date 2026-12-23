@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Printer } from 'lucide-react';
+import { PrinterIcon } from 'lucide-react';
 import { Btn, chromeText, cn, Skeleton, useToast } from '@linearbits/sdk/ui';
 import type { ErpRecord } from '@erp/kit/entity';
 import { formatDateTime, formatMoney } from '@erp/kit/format';
@@ -390,7 +390,7 @@ export function ShiftReportSheet({
           </Btn>
           <Btn
             variant="ghost"
-            icon={<Printer className="size-3.5" />}
+            icon={<PrinterIcon className="size-3.5" />}
             disabled={incomplete}
             onClick={printBrowser}
           >
@@ -399,7 +399,7 @@ export function ShiftReportSheet({
           {printerManager.isConnected() && (
             <Btn
               variant="primary"
-              icon={<Printer className="size-3.5" />}
+              icon={<PrinterIcon className="size-3.5" />}
               disabled={incomplete}
               loading={printing}
               onClick={() => void printThermal()}

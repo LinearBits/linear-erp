@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom';
-import { ChevronRight } from 'lucide-react';
+import { ChevronRightIcon } from 'lucide-react';
 import { Chip, chromeText, cn, focusRing } from '@linearbits/sdk/ui';
 import { erpModulePath } from '@erp/erpPaths';
 import { ReviewQueue } from '@erp/components/ReviewQueue';
@@ -126,7 +126,7 @@ export function StockMatrixReview({
                       >
                         {item}
                         <span className="sr-only">Stock movements</span>
-                        <ChevronRight
+                        <ChevronRightIcon
                           aria-hidden="true"
                           className="size-3.5 shrink-0 text-ink3 rtl:-scale-x-100"
                         />

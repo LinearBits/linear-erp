@@ -2,7 +2,7 @@
  * @vitest-environment happy-dom
  */
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
-import { BriefcaseBusiness, Code2, ShieldCheck } from 'lucide-react';
+import { BriefcaseBusinessIcon, Code2Icon, ShieldCheckIcon } from 'lucide-react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { PlatformModule } from '@linearbits/sdk';
 import type { LauncherApp } from './launcherApps';
@@ -47,7 +47,7 @@ const STUDIO: LauncherApp = {
   title: 'Learn Studio',
   description: 'Coding studio and learning dashboard',
   category: 'Learning',
-  icon: Code2,
+  icon: Code2Icon,
   hue: 'violet',
   href: '/learn/studio',
   roots: ['/erp/learn-studio', '/learn/studio', '/learn/map'],
@@ -61,14 +61,14 @@ const STUDIO_MODULE = {
   id: 'learn-studio',
   title: 'Learn Studio',
   category: 'Learning',
-  icon: Code2,
+  icon: Code2Icon,
   pages: [{ path: '', href: '/learn/studio', title: 'Coding Studio' }],
 } as unknown as PlatformModule;
 const JOBS: LauncherApp = {
   id: 'career-jobs',
   title: 'Jobs',
   category: 'Career',
-  icon: BriefcaseBusiness,
+  icon: BriefcaseBusinessIcon,
   hue: 'sky',
   href: '/jobs',
   roots: ['/erp/career-jobs', '/jobs'],
@@ -79,7 +79,7 @@ const CONSOLE: LauncherApp = {
   id: 'admin-console',
   title: 'Admin console',
   category: 'Administration',
-  icon: ShieldCheck,
+  icon: ShieldCheckIcon,
   hue: 'slate',
   href: '/admin',
   roots: ['/admin'],

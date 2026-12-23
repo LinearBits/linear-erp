@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { BookOpen, Plus } from 'lucide-react';
+import { BookOpenIcon, PlusIcon } from 'lucide-react';
 import { EmptyState, Skeleton } from '@linearbits/sdk/ui';
 import { humanize } from '@erp/kit/entity';
 import { countOf, formatCount } from '@erp/kit/format';
@@ -84,7 +84,7 @@ export default function LogicCatalogPage() {
 
   return (
     <ErpPage
-      icon={BookOpen}
+      icon={BookOpenIcon}
       eyebrow="Workflows"
       title="Business rules"
       description="The decision rules pricing, promotions and the till follow, whose version runs for this company, and the starter templates for each."
@@ -93,7 +93,7 @@ export default function LogicCatalogPage() {
           {mayEdit && (
             <ButtonLink
               to={`${erpModulePath('workflow', 'logic-studio')}?new=custom`}
-              icon={<Plus aria-hidden="true" className="size-3.5" />}
+              icon={<PlusIcon aria-hidden="true" className="size-3.5" />}
             >
               New custom table
             </ButtonLink>
@@ -200,7 +200,7 @@ export default function LogicCatalogPage() {
         ) : rules.length === 0 ? (
           <EmptyState
             className="py-10"
-            icon={<BookOpen />}
+            icon={<BookOpenIcon />}
             title="No business rules"
             hint="This workspace runs no configurable rules yet."
           />

@@ -1,6 +1,6 @@
 import { useCallback, useId, useMemo, useState } from 'react';
 import type { JSX } from 'react';
-import { Wand2 } from 'lucide-react';
+import { Wand2Icon } from 'lucide-react';
 import { countOf, formatCount } from '@erp/kit/format';
 import { usePopoverDismiss } from '../../hooks/usePopoverDismiss';
 import { orderedProducts, useProjectStore } from '../../store/projectStore';
@@ -59,7 +59,7 @@ export function GeneratePopover({
   return (
     <div ref={popoverRef} className="generate-popover" role="group" aria-labelledby={titleId}>
       <p id={titleId} className="generate-popover__title">
-        <Wand2 size={13} aria-hidden="true" />
+        <Wand2Icon size={13} aria-hidden="true" />
         Generate tags
       </p>
       <label className="field">
@@ -114,10 +114,16 @@ export function GeneratePopover({
         {sheetTags !== productIds.length ? ` · ${formatCount(sheetTags)} on the print sheet` : ''}.
       </p>
       <div className="generate-popover__buttons">
-        <button type="button" className="button button--small" onClick={() => onDone(0)}>
+        <button
+          tabIndex={0}
+          type="button"
+          className="button button--small"
+          onClick={() => onDone(0)}
+        >
           Cancel
         </button>
         <button
+          tabIndex={0}
           type="button"
           className="button button--small button--primary"
           disabled={!baseNode || productIds.length === 0}

@@ -1,5 +1,12 @@
 import { useMemo, useRef, useState, type ReactNode } from 'react';
-import { BadgeCheck, CalendarClock, Hourglass, ShieldOff, UserPlus, Users } from 'lucide-react';
+import {
+  BadgeCheckIcon,
+  CalendarClockIcon,
+  HourglassIcon,
+  ShieldOffIcon,
+  UserPlusIcon,
+  UsersIcon,
+} from 'lucide-react';
 import { Btn, chromeText, cn, EmptyState, Skeleton, useToast } from '@linearbits/sdk/ui';
 import { erpModulePath } from '@erp/erpPaths';
 import { addDays, isoDayOf, localDayStart, localIsoDay } from '@erp/kit/days';
@@ -184,7 +191,7 @@ export default function MembershipsHubPage() {
 
   return (
     <ErpPage
-      icon={BadgeCheck}
+      icon={BadgeCheckIcon}
       eyebrow="Memberships"
       title="Memberships"
       description="Members by tier, who joined lately, and memberships about to end."
@@ -193,7 +200,7 @@ export default function MembershipsHubPage() {
           {can('members:create') && (
             <Btn
               variant="primary"
-              icon={<BadgeCheck aria-hidden="true" className="size-3.5" />}
+              icon={<BadgeCheckIcon aria-hidden="true" className="size-3.5" />}
               onClick={() => setSale('')}
             >
               Sell a membership
@@ -227,15 +234,19 @@ export default function MembershipsHubPage() {
                   label="Active members"
                   value={formatCount(d.counts.active)}
                   hint={`${formatCount(d.total)} in all`}
-                  icon={Users}
+                  icon={UsersIcon}
                   tone="good"
                   to={`${list}?status=active`}
                 />
-                <StatTile label="Joined this month" value={formatCount(d.fresh)} icon={UserPlus} />
+                <StatTile
+                  label="Joined this month"
+                  value={formatCount(d.fresh)}
+                  icon={UserPlusIcon}
+                />
                 <StatTile
                   label="Waiting to start"
                   value={formatCount(d.counts.pending)}
-                  icon={Hourglass}
+                  icon={HourglassIcon}
                   tone={d.counts.pending > 0 ? 'warn' : 'neutral'}
                   to={`${list}?status=pending`}
                 />
@@ -245,13 +256,13 @@ export default function MembershipsHubPage() {
                   hint={
                     late.length ? `${formatCount(late.length)} already past their date` : undefined
                   }
-                  icon={CalendarClock}
+                  icon={CalendarClockIcon}
                   tone={late.length > 0 ? 'bad' : ending.length > 0 ? 'warn' : 'neutral'}
                 />
                 <StatTile
                   label="Suspended"
                   value={formatCount(d.counts.suspended)}
-                  icon={ShieldOff}
+                  icon={ShieldOffIcon}
                   to={`${list}?status=suspended`}
                 />
               </KpiStrip>
@@ -277,7 +288,7 @@ export default function MembershipsHubPage() {
                 ) : ending.length === 0 && late.length === 0 ? (
                   <EmptyState
                     className="py-5"
-                    icon={<CalendarClock />}
+                    icon={<CalendarClockIcon />}
                     title="No memberships end soon"
                     action={
                       <ButtonLink to={`${list}?status=active`} variant="ghost">
@@ -333,7 +344,7 @@ export default function MembershipsHubPage() {
                     {d.pending.length === 0 ? (
                       <EmptyState
                         className="py-5"
-                        icon={<Hourglass />}
+                        icon={<HourglassIcon />}
                         title="Nobody is waiting to start."
                       />
                     ) : (

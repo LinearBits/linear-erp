@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
-import { Banknote } from 'lucide-react';
+import { BanknoteIcon } from 'lucide-react';
 import { Btn, Field, INPUT_CLS, TextArea, TextInput, useToast } from '@linearbits/sdk/ui';
 import type { ErpRecord } from '@erp/kit/entity';
 import { formatCount, formatMoney } from '@erp/kit/format';
@@ -184,7 +184,7 @@ export function BalanceActions({
       <Btn
         size="sm"
         variant="quiet"
-        icon={<Banknote className="size-3.5" />}
+        icon={<BanknoteIcon className="size-3.5" />}
         onClick={open}
         disabled={!record}
       >

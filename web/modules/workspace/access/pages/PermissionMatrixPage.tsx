@@ -1,6 +1,12 @@
 import { useMemo } from 'react';
 import { Link } from 'react-router-dom';
-import { Columns3, Grid3x3, History, LayoutTemplate, ShieldCheck } from 'lucide-react';
+import {
+  Columns3Icon,
+  Grid3x3Icon,
+  HistoryIcon,
+  LayoutTemplateIcon,
+  ShieldCheckIcon,
+} from 'lucide-react';
 import { Btn, chromeText, cn, EmptyState, focusRing, Skeleton } from '@linearbits/sdk/ui';
 import { erpModulePath } from '@erp/erpPaths';
 import type { ErpRecord } from '@erp/kit/entity';
@@ -143,7 +149,7 @@ export default function PermissionMatrixPage() {
 
   return (
     <ErpPage
-      icon={Grid3x3}
+      icon={Grid3x3Icon}
       eyebrow="People and access"
       title="Permission matrix"
       description="What each role can see and change, side by side. A dot each for view, create, edit and delete."
@@ -152,14 +158,14 @@ export default function PermissionMatrixPage() {
           <ButtonLink
             to={`${erpModulePath('reports', 'audit-log')}?q=role&period=30d`}
             variant="quiet"
-            icon={<History className="size-3.5" />}
+            icon={<HistoryIcon className="size-3.5" />}
           >
             Role changes
           </ButtonLink>
           <ButtonLink
             to={erpModulePath('access', 'role-templates')}
             variant="quiet"
-            icon={<LayoutTemplate className="size-3.5" />}
+            icon={<LayoutTemplateIcon className="size-3.5" />}
           >
             Role templates
           </ButtonLink>
@@ -184,7 +190,7 @@ export default function PermissionMatrixPage() {
               label="Roles shown"
               value={`${formatCount(shown.length)} of ${formatCount(all.length)}`}
               hint={`${formatCount(customCount)} custom`}
-              icon={ShieldCheck}
+              icon={ShieldCheckIcon}
             />
             <StatTile
               label="Areas"
@@ -234,7 +240,7 @@ export default function PermissionMatrixPage() {
                 />
                 <ErpMenu
                   label="Choose the roles shown"
-                  icon={<Columns3 className="size-3.5" />}
+                  icon={<Columns3Icon className="size-3.5" />}
                   text={`Roles (${formatCount(shown.length)})`}
                 >
                   {() => (
@@ -261,6 +267,7 @@ export default function PermissionMatrixPage() {
                       ))}
                       {rolesParam && (
                         <button
+                          tabIndex={0}
                           type="button"
                           className={cn(
                             chromeText.xs,
@@ -294,7 +301,7 @@ export default function PermissionMatrixPage() {
             </div>
           ) : shown.length === 0 ? (
             <EmptyState
-              icon={<Columns3 />}
+              icon={<Columns3Icon />}
               title="No roles chosen"
               hint="Pick the roles to compare from Roles above."
               action={
@@ -317,7 +324,7 @@ export default function PermissionMatrixPage() {
             />
           ) : rows.length === 0 ? (
             <EmptyState
-              icon={<Grid3x3 />}
+              icon={<Grid3x3Icon />}
               title="The roles shown agree everywhere"
               hint="Show every area instead."
               action={

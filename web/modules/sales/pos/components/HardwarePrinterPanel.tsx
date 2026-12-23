@@ -1,5 +1,14 @@
 import { useEffect, useState } from 'react';
-import { Barcode, CheckCircle2, Plug, Printer, Send, Unplug, Vault, Wifi } from 'lucide-react';
+import {
+  BarcodeIcon,
+  CheckCircle2Icon,
+  PlugIcon,
+  PrinterIcon,
+  SendIcon,
+  UnplugIcon,
+  VaultIcon,
+  WifiIcon,
+} from 'lucide-react';
 import {
   Btn,
   Chip,
@@ -155,7 +164,7 @@ export function HardwarePrinterPanel({
       <ErpSection
         id="esc-pos-thermal-receipt-printer"
         title="Receipt printer"
-        icon={Printer}
+        icon={PrinterIcon}
         padded
         actions={
           <Chip tone={connected ? 'good' : 'default'} icon={null}>
@@ -266,7 +275,7 @@ export function HardwarePrinterPanel({
               <>
                 <Btn
                   variant="ghost"
-                  icon={<Send className="size-3.5" />}
+                  icon={<SendIcon className="size-3.5" />}
                   loading={busy}
                   onClick={() => void handleTestPrint()}
                 >
@@ -274,7 +283,7 @@ export function HardwarePrinterPanel({
                 </Btn>
                 <Btn
                   variant="ghost"
-                  icon={<Vault className="size-3.5" />}
+                  icon={<VaultIcon className="size-3.5" />}
                   disabled={busy}
                   onClick={() => void handleOpenDrawer()}
                 >
@@ -282,7 +291,7 @@ export function HardwarePrinterPanel({
                 </Btn>
                 <Btn
                   variant="danger"
-                  icon={<Unplug className="size-3.5" />}
+                  icon={<UnplugIcon className="size-3.5" />}
                   disabled={busy}
                   onClick={() => void handleDisconnect()}
                 >
@@ -293,7 +302,11 @@ export function HardwarePrinterPanel({
               <Btn
                 variant="primary"
                 icon={
-                  type === 'usb' ? <Plug className="size-3.5" /> : <Wifi className="size-3.5" />
+                  type === 'usb' ? (
+                    <PlugIcon className="size-3.5" />
+                  ) : (
+                    <WifiIcon className="size-3.5" />
+                  )
                 }
                 loading={busy}
                 onClick={() => void handleConnect()}
@@ -308,10 +321,13 @@ export function HardwarePrinterPanel({
       <ErpSection
         id="barcode-scanner-peripherals-diagnostics"
         title="Barcode scanner & peripherals diagnostics"
-        icon={Barcode}
+        icon={BarcodeIcon}
         padded
         actions={
-          <Chip tone={testingScanner ? 'good' : 'default'} icon={<Barcode className="size-3" />}>
+          <Chip
+            tone={testingScanner ? 'good' : 'default'}
+            icon={<BarcodeIcon className="size-3" />}
+          >
             {testingScanner ? 'Listening' : 'Idle'}
           </Chip>
         }
@@ -325,7 +341,7 @@ export function HardwarePrinterPanel({
           <div className="flex flex-wrap items-center gap-2">
             <Btn
               variant={testingScanner ? 'danger' : 'primary'}
-              icon={<Barcode className="size-3.5" />}
+              icon={<BarcodeIcon className="size-3.5" />}
               onClick={() => {
                 onScannerTest?.(!testingScanner);
                 setTestingScanner(!testingScanner);
@@ -341,14 +357,14 @@ export function HardwarePrinterPanel({
           </div>
           {lastScan ? (
             <div className="flex items-center gap-2 rounded-[var(--radius)] border border-good/40 bg-goodbg px-3 py-2">
-              <CheckCircle2 aria-hidden="true" className="size-4 text-good" />
+              <CheckCircle2Icon aria-hidden="true" className="size-4 text-good" />
               <span className={cn(chromeText.sm, 'font-mono text-good')}>
                 Last scanned code: {lastScan}
               </span>
             </div>
           ) : (
             <div className="flex items-center gap-2 rounded-[var(--radius)] border border-edge bg-panel2 px-3 py-3 text-ink3">
-              <Printer aria-hidden="true" className="size-4 shrink-0" />
+              <PrinterIcon aria-hidden="true" className="size-4 shrink-0" />
               <span className={chromeText.xs}>
                 {testingScanner
                   ? 'Scan a barcode now — characters followed by Enter will appear here.'

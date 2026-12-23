@@ -1,4 +1,4 @@
-import { House } from 'lucide-react';
+import { HouseIcon } from 'lucide-react';
 import { useQueryText } from '@erp/hooks/useQueryParam';
 import '../frame/base';
 import { DashboardPage } from '../dashboard/DashboardPage';
@@ -9,7 +9,7 @@ export default function PriceTagDashboardPage() {
   return (
     <StudioFrame
       page="home"
-      icon={House}
+      icon={HouseIcon}
       title="PriceTag Studio"
       description="Retail ads, price tags, shelf labels and promo signs, bound to your products and printed from this browser."
       scroll

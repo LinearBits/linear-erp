@@ -1,5 +1,5 @@
 import { memo, useEffect, useId, useMemo, useState, type ReactNode } from 'react';
-import { AlertCircle, Check, ChevronDown, Plus } from 'lucide-react';
+import { AlertCircleIcon, CheckIcon, ChevronDownIcon, PlusIcon } from 'lucide-react';
 import type { CurrencyCode, Minor, Product, ProjectSettings } from '../../types';
 import { adBlockPreviewData, type AdBlockKind } from '../../lib/adBlocks';
 import type { BadgeLanguage } from '../../lib/badges';
@@ -75,7 +75,11 @@ export function CreateSection({
           <strong>{title}</strong>
           <span>{subtitle}</span>
         </span>
-        <ChevronDown className="design-panel__disclosure-chevron" size={15} aria-hidden="true" />
+        <ChevronDownIcon
+          className="design-panel__disclosure-chevron"
+          size={15}
+          aria-hidden="true"
+        />
       </summary>
       <div className="design-panel__disclosure-body">{children}</div>
     </details>
@@ -153,7 +157,7 @@ function QuickPriceField({
       />
       {error ? (
         <small id={errorId} className="design-panel__field-error" role="alert">
-          <AlertCircle size={11} aria-hidden="true" />
+          <AlertCircleIcon size={11} aria-hidden="true" />
           {error}
         </small>
       ) : null}
@@ -260,13 +264,14 @@ export function Checklist({
           {step.done ? (
             <span className="design-panel__step is-done">
               <span className="design-panel__step-icon">
-                <Check size={10} strokeWidth={3} aria-hidden="true" />
+                <CheckIcon size={10} strokeWidth={3} aria-hidden="true" />
               </span>
               {step.label}
               <span className="lp-sr-only"> — done</span>
             </span>
           ) : (
             <button
+              tabIndex={0}
               type="button"
               className="design-panel__step"
               title={actionLabels[step.id]}
@@ -274,7 +279,7 @@ export function Checklist({
               onClick={() => onAction(step.id)}
             >
               <span className="design-panel__step-icon">
-                <Plus size={10} strokeWidth={3} aria-hidden="true" />
+                <PlusIcon size={10} strokeWidth={3} aria-hidden="true" />
               </span>
               {step.label}
             </button>

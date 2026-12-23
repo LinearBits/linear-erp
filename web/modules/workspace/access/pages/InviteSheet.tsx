@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
-import { UserPlus } from 'lucide-react';
+import { UserPlusIcon } from 'lucide-react';
 import { Btn, chromeText, cn, Field, TextInput, useToast } from '@linearbits/sdk/ui';
 import { callErpFunction } from '@erp-platform/api/client';
 import { invalidateErpResources } from '@erp-platform/api/useErpResource';
@@ -174,7 +174,7 @@ export function InviteSheet({
               variant="primary"
               disabled={choices.builtIn.length === 0}
               loading={busy}
-              icon={<UserPlus className="size-3.5" />}
+              icon={<UserPlusIcon className="size-3.5" />}
             >
               Invite
             </Btn>

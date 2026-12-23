@@ -1,4 +1,4 @@
-import { LayoutDashboard, PackageX, RotateCcw } from 'lucide-react';
+import { LayoutDashboardIcon, PackageXIcon, RotateCcwIcon } from 'lucide-react';
 import { defineEntitySurface } from '@erp/kit/entity';
 import { defineModule } from '@linearbits/sdk';
 import { RMA_ACTIONS } from './actions';
@@ -24,7 +24,7 @@ export default defineModule({
   suite: 'commerce',
   title: 'Returns',
   description: 'Refunds given at the till and return authorisations waiting for review.',
-  icon: RotateCcw,
+  icon: RotateCcwIcon,
   category: 'Sales',
   order: 60,
   backendModules: ['returns', 'rma'],
@@ -33,7 +33,7 @@ export default defineModule({
       path: '',
       title: 'Overview',
       permission: 'returns:view',
-      icon: LayoutDashboard,
+      icon: LayoutDashboardIcon,
       load: () => import('./pages/ReturnsHubPage'),
     },
     {
@@ -41,7 +41,7 @@ export default defineModule({
       title: 'New RMA request',
       permission: 'rma_requests:create',
       nav: false,
-      icon: PackageX,
+      icon: PackageXIcon,
       backendModules: ['rma'],
       load: () => import('./pages/NewReturnRequestPage'),
     },
@@ -50,7 +50,7 @@ export default defineModule({
       title: 'RMA request',
       permission: 'rma_requests:view',
       nav: false,
-      icon: PackageX,
+      icon: PackageXIcon,
       backendModules: ['rma'],
       load: () => import('./pages/ReturnRequestPage'),
     },

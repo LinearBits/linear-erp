@@ -1,6 +1,6 @@
 import { useDeferredValue, useId, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { ChevronRight, FileText, Search } from 'lucide-react';
+import { ChevronRightIcon, FileTextIcon, SearchIcon } from 'lucide-react';
 import { Chip, chromeText, cn, EmptyState, SkeletonText } from '@linearbits/sdk/ui';
 import { ErpPage } from '@erp/components/ErpPage';
 import { LoadFailed, noMatchesEmpty, SearchField } from '@erp/components/HubParts';
@@ -50,7 +50,7 @@ function Result({
       )}
     >
       <span className="flex flex-wrap items-center gap-2">
-        <FileText aria-hidden="true" className="size-4 shrink-0 text-ink3" />
+        <FileTextIcon aria-hidden="true" className="size-4 shrink-0 text-ink3" />
         <span
           className={cn(chromeText.sm, 'min-w-0 font-semibold break-words text-[var(--eh-ink)]')}
         >
@@ -58,7 +58,7 @@ function Result({
         </span>
         {hit.heading && (
           <span className={cn(chromeText.xs, 'inline-flex min-w-0 items-center gap-0.5 text-ink2')}>
-            <ChevronRight aria-hidden="true" className="size-3 shrink-0 rtl:-scale-x-100" />
+            <ChevronRightIcon aria-hidden="true" className="size-3 shrink-0 rtl:-scale-x-100" />
             <span className="min-w-0 break-words">{hit.heading}</span>
           </span>
         )}
@@ -223,7 +223,7 @@ export default function DocsSearchPage() {
         )}
         {index.status === 'ready' && !deferred.trim() && (
           <EmptyState
-            icon={<Search />}
+            icon={<SearchIcon />}
             title="Search the ERP docs"
             hint="Type a word or phrase. Results match titles, headings, and text; use ↑ ↓ and Enter to open one."
             action={<TextLink to={docsPaths.home}>Browse the library</TextLink>}

@@ -1,14 +1,14 @@
 import { useMemo } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import {
-  ArrowRight,
-  Calculator,
-  CalendarDays,
-  ClipboardCheck,
-  FileText,
+  ArrowRightIcon,
+  CalculatorIcon,
+  CalendarDaysIcon,
+  ClipboardCheckIcon,
+  FileTextIcon,
   ListPlusIcon,
-  PlayCircle,
-  Users,
+  PlayCircleIcon,
+  UsersIcon,
   TablePropertiesIcon,
 } from 'lucide-react';
 import { Button, chromeText, cn, focusRing, Notice } from '@linearbits/sdk/ui';
@@ -95,7 +95,7 @@ export default function RunPayrollPage() {
 
   return (
     <ErpPage
-      icon={PlayCircle}
+      icon={PlayCircleIcon}
       eyebrow="Payroll"
       title="Run payroll"
       description="Calculate a pay period, then request its approval and pay it from Payroll runs. Approval posts the payroll journal."
@@ -112,12 +112,12 @@ export default function RunPayrollPage() {
           label="Payroll quick actions"
           actions={
             [
-              { id: 'runs', label: 'All runs', icon: FileText, to: RUNS_PATH },
+              { id: 'runs', label: 'All runs', icon: FileTextIcon, to: RUNS_PATH },
               { id: 'items', label: 'Pay items', icon: ListPlusIcon, to: PAY_ITEMS_PATH },
               {
                 id: 'liab',
                 label: 'Liabilities due',
-                icon: CalendarDays,
+                icon: CalendarDaysIcon,
                 to: '/erp/payroll/liability-calendar',
               },
               ...(can('employeecompensation:view')
@@ -133,16 +133,16 @@ export default function RunPayrollPage() {
               {
                 id: 'year',
                 label: 'Year summary',
-                icon: Calculator,
+                icon: CalculatorIcon,
                 to: '/erp/payroll/year-summary',
               },
               {
                 id: 'ts',
                 label: 'Timesheet approvals',
-                icon: ClipboardCheck,
+                icon: ClipboardCheckIcon,
                 to: '/erp/timesheets/approvals',
               },
-              { id: 'staff', label: 'Employees', icon: Users, to: '/erp/hr/employees' },
+              { id: 'staff', label: 'Employees', icon: UsersIcon, to: '/erp/hr/employees' },
             ] satisfies StudioQuickAction[]
           }
         />
@@ -179,7 +179,7 @@ export default function RunPayrollPage() {
           actions={
             <Button asChild variant="quiet" size="xs">
               <Link to={RUNS_PATH}>
-                <ArrowRight aria-hidden="true" className="size-3 rtl:-scale-x-100" />
+                <ArrowRightIcon aria-hidden="true" className="size-3 rtl:-scale-x-100" />
                 Open payroll runs
               </Link>
             </Button>
@@ -202,7 +202,7 @@ export default function RunPayrollPage() {
               failed={recent.error !== null}
               onRowActivate={(record) => void navigate(runPath(record))}
               empty={{
-                icon: <Calculator />,
+                icon: <CalculatorIcon />,
                 title: 'No payroll runs yet',
                 hint: canCalculate
                   ? 'Calculate the first pay period above.'

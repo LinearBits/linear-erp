@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Check, Plus, X } from 'lucide-react';
+import { CheckIcon, PlusIcon, XIcon } from 'lucide-react';
 import { Btn, Chip, chromeText, cn, focusRing, INPUT_CLS } from '@linearbits/sdk/ui';
 import {
   parseValueList,
@@ -28,6 +28,7 @@ function ValueToggle({
 }) {
   return (
     <button
+      tabIndex={0}
       type="button"
       aria-pressed={on}
       onClick={onToggle}
@@ -40,7 +41,7 @@ function ValueToggle({
           : 'border-edge text-ink3 hover:bg-panel2 hover:text-ink',
       )}
     >
-      {on && <Check aria-hidden="true" className="size-3" />}
+      {on && <CheckIcon aria-hidden="true" className="size-3" />}
       {value}
     </button>
   );
@@ -99,7 +100,7 @@ export function OptionFieldset({
             variant="quiet"
             size="xs"
             aria-label={`Remove ${option.name}`}
-            icon={<X className="size-3.5" />}
+            icon={<XIcon className="size-3.5" />}
             onClick={onRemove}
           />
         )}
@@ -135,7 +136,7 @@ export function OptionFieldset({
           size="xs"
           type="submit"
           aria-label={`Add a ${option.name} value`}
-          icon={<Plus className="size-3.5" />}
+          icon={<PlusIcon className="size-3.5" />}
         />
       </form>
     </fieldset>

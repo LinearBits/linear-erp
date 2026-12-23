@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { LayoutGrid, SlidersHorizontal } from 'lucide-react';
+import { LayoutGridIcon, SlidersHorizontalIcon } from 'lucide-react';
 import { erpModulePath } from '@erp/erpPaths';
 import { ButtonLink } from '@erp/components/ButtonLink';
 import { LoadFailed as LoadFailedRow } from '@erp/components/CommerceBlocks';
@@ -108,7 +108,7 @@ export function CustomWidgetsSection({
     <ErpSection
       id="custom-widgets"
       title="Custom widgets"
-      icon={LayoutGrid}
+      icon={LayoutGridIcon}
       count={instances.length > 0 ? instances.length : undefined}
       description="Widgets your workspace set up in the dashboard designer."
       padded
@@ -131,7 +131,7 @@ export function CustomWidgetsSection({
           {canConfigure && (
             <ButtonLink
               to={erpModulePath('dashboard', 'designer')}
-              icon={<SlidersHorizontal aria-hidden="true" className="size-3.5" />}
+              icon={<SlidersHorizontalIcon aria-hidden="true" className="size-3.5" />}
             >
               Designer
             </ButtonLink>

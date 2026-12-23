@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { ExternalLink, FileText } from 'lucide-react';
+import { ExternalLinkIcon, FileTextIcon } from 'lucide-react';
 import { Chip, chromeText, cn, focusRing, RADIUS_SHELL } from '@linearbits/sdk/ui';
 import { countOf } from '@erp/kit/format';
 import { planCovers } from '@erp/kit/planLimits';
@@ -87,13 +87,13 @@ export const INVOICE_COLUMNS: readonly DataTableColumn<Invoice>[] = [
         {inv.hostedUrl && (
           <DocLink href={inv.hostedUrl} label={`View the invoice for ${periodOf(inv)}`}>
             View
-            <ExternalLink aria-hidden="true" className="size-3" />
+            <ExternalLinkIcon aria-hidden="true" className="size-3" />
           </DocLink>
         )}
         {inv.pdfUrl && (
           <DocLink href={inv.pdfUrl} label={`PDF of the invoice for ${periodOf(inv)}`}>
             PDF
-            <FileText aria-hidden="true" className="size-3" />
+            <FileTextIcon aria-hidden="true" className="size-3" />
           </DocLink>
         )}
       </span>

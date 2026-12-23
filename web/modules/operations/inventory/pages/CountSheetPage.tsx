@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Navigate, useNavigate, useParams } from 'react-router-dom';
-import { ClipboardCheck, EyeOff, ListChecks } from 'lucide-react';
+import { ClipboardCheckIcon, EyeOffIcon, ListChecksIcon } from 'lucide-react';
 import { chromeText, cn, EmptyState, Skeleton, useToast } from '@linearbits/sdk/ui';
 import { erpModulePath } from '@erp/erpPaths';
 import { labelFields, pickRecordLabel } from '@erp/kit/entity';
@@ -306,7 +306,7 @@ export default function CountSheetPage() {
 
   if (sheet.loadError instanceof ErpApiError && sheet.loadError.status === 404) {
     return (
-      <ErpPage icon={ClipboardCheck} eyebrow="Inventory" title="Count not found">
+      <ErpPage icon={ClipboardCheckIcon} eyebrow="Inventory" title="Count not found">
         <EmptyState
           title="This count was not found"
           hint="It may belong to another company."
@@ -331,7 +331,7 @@ export default function CountSheetPage() {
 
   return (
     <ErpPage
-      icon={ClipboardCheck}
+      icon={ClipboardCheckIcon}
       eyebrow="Inventory · Stock count"
       title={header ? `Count ${header.count_number}` : 'Stock count'}
       description={
@@ -345,7 +345,7 @@ export default function CountSheetPage() {
         <>
           <ButtonLink
             to={countsPath}
-            icon={<ListChecks className="size-3.5" />}
+            icon={<ListChecksIcon className="size-3.5" />}
             onClick={(event) => {
               if (
                 (unsaved === 0 && typedNotes === null) ||
@@ -481,7 +481,7 @@ export default function CountSheetPage() {
                   <ErpSwitch
                     label={
                       <span className="inline-flex items-center gap-1.5">
-                        <EyeOff aria-hidden="true" className="size-3.5 text-ink3" />
+                        <EyeOffIcon aria-hidden="true" className="size-3.5 text-ink3" />
                         Hide book quantities
                       </span>
                     }

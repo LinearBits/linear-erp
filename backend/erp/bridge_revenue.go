@@ -12,6 +12,8 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/shopspring/decimal"
 
+	customersservice "github.com/LinearBits/linear-erp/internal/modules/customers/service"
+	financeservice "github.com/LinearBits/linear-erp/internal/modules/finance/service"
 	financetypes "github.com/LinearBits/linear-erp/internal/modules/finance/types"
 	"github.com/LinearBits/linear-erp/internal/pkg/conv"
 	"github.com/LinearBits/linear-erp/internal/pkg/money"
@@ -284,19 +286,11 @@ func (p *platformPoster) postRefund(ctx context.Context, q pgx.Tx, ev PlatformRe
 	if !found {
 		return nil, fmt.Errorf("%w: refund %s gives back %s", ErrPlatformChargeNotPosted, ev.StripeObjectID, ev.ChargeObjectID)
 	}
-	var customerID, customerName, currency string
-	var total, credited float64
-	if err := q.QueryRow(ctx, `
-		SELECT COALESCE(i.customer_id, ''), COALESCE(i.customer_name, ''), COALESCE(i.currency, ''), COALESCE(i.total, 0),
-		       COALESCE((SELECT sum(cn.total) FROM invoices cn
-		                  WHERE cn.tenant_id = i.tenant_id AND cn.company_id = i.company_id
-		                    AND cn.credited_invoice_id = i.id AND cn.invoice_type = 'credit_note'
-		                    AND cn.deleted_at IS NULL AND cn.status NOT IN ('draft', 'cancelled', 'voided')), 0)
-		  FROM invoices i
-		 WHERE i.tenant_id = $1::uuid AND i.company_id = $2 AND i.id = $3`,
-		p.company.tenantID, p.company.companyID, invoiceID).Scan(&customerID, &customerName, &currency, &total, &credited); err != nil {
+	inv, err := financeservice.LoadInvoiceCreditSummary(ctx, q, p.company.tenantID, p.company.companyID, invoiceID)
+	if err != nil {
 		return nil, fmt.Errorf("load invoice of %s: %w", ev.ChargeObjectID, err)
 	}
+	customerID, customerName, currency, total, credited := inv.CustomerID, inv.CustomerName, inv.Currency, inv.Total, inv.Credited
 	if !strings.EqualFold(currency, ev.Currency) {
 		return nil, fmt.Errorf("refund %s is in %s but its charge was booked in %s", ev.StripeObjectID, ev.Currency, currency)
 	}
@@ -364,12 +358,9 @@ func (p *platformPoster) postRefund(ctx context.Context, q pgx.Tx, ev PlatformRe
 // applyCredit applies the credit note to the invoice it credits unless
 // finance's own settlement already did.
 func (p *platformPoster) applyCredit(ctx context.Context, q pgx.Tx, noteID, invoiceID string, amount float64, refundID string) error {
-	var applied float64
-	if err := q.QueryRow(ctx, `
-		SELECT COALESCE(total, 0) - COALESCE(balance_due, 0) FROM invoices
-		 WHERE tenant_id = $1::uuid AND company_id = $2 AND id = $3`,
-		p.company.tenantID, p.company.companyID, noteID).Scan(&applied); err != nil {
-		return fmt.Errorf("load credit note %s: %w", noteID, err)
+	applied, err := financeservice.LoadCreditNoteAppliedAmount(ctx, q, p.company.tenantID, p.company.companyID, noteID)
+	if err != nil {
+		return err
 	}
 	open := amount - applied
 	if open <= 0.000001 {
@@ -406,44 +397,19 @@ func (p *platformPoster) receive(ctx context.Context, invoiceID, customerID stri
 // externalInvoice finds the document booked for a Stripe id, deleted ones
 // included: one an operator removed stays removed.
 func (p *platformPoster) externalInvoice(ctx context.Context, q pgx.Tx, stripeID string) (string, string, bool, error) {
-	var id, number string
-	err := q.QueryRow(ctx, `
-		SELECT id, COALESCE(invoice_number, '') FROM invoices
-		 WHERE tenant_id = $1::uuid AND company_id = $2 AND external_source = $3 AND external_ref = $4`,
-		p.company.tenantID, p.company.companyID, PlatformRevenueSource, stripeID).Scan(&id, &number)
-	if errors.Is(err, pgx.ErrNoRows) {
-		return "", "", false, nil
-	}
-	if err != nil {
-		return "", "", false, fmt.Errorf("find booking of %s: %w", stripeID, err)
-	}
-	return id, number, true, nil
+	return financeservice.FindInvoiceByExternalRef(ctx, q, p.company.tenantID, p.company.companyID, PlatformRevenueSource, stripeID)
 }
 
 func (p *platformPoster) livePayments(ctx context.Context, q pgx.Tx, invoiceID string) ([]string, float64, error) {
-	rows, err := q.Query(ctx, `
-		SELECT id, amount FROM payments
-		 WHERE tenant_id = $1::uuid AND company_id = $2
-		   AND reference_type = 'invoice' AND reference_id = $3
-		   AND deleted_at IS NULL AND voided_at IS NULL AND NOT COALESCE(voided, false)
-		   AND status = 'completed' AND direction = 'in'
-		 ORDER BY created_at, id`, p.company.tenantID, p.company.companyID, invoiceID)
+	rows, paid, err := financeservice.ListLiveInvoicePayments(ctx, q, p.company.tenantID, p.company.companyID, invoiceID)
 	if err != nil {
-		return nil, 0, fmt.Errorf("list receipts of %s: %w", invoiceID, err)
+		return nil, 0, err
 	}
-	defer rows.Close()
-	var ids []string
-	var paid float64
-	for rows.Next() {
-		var id string
-		var amount float64
-		if err := rows.Scan(&id, &amount); err != nil {
-			return nil, 0, err
-		}
-		ids = append(ids, id)
-		paid += amount
+	ids := make([]string, len(rows))
+	for i, row := range rows {
+		ids[i] = row.ID
 	}
-	return ids, paid, rows.Err()
+	return ids, paid, nil
 }
 
 func (p *platformPoster) firstLivePayment(ctx context.Context, q pgx.Tx, invoiceID string) (string, error) {
@@ -459,17 +425,12 @@ func (p *platformPoster) firstLivePayment(ctx context.Context, q pgx.Tx, invoice
 // customer holds.
 func (p *platformPoster) customerFor(ctx context.Context, q pgx.Tx, r *Runtime, ev PlatformRevenueEvent) (string, string, error) {
 	if ev.CustomerEmail != "" {
-		var id, name string
-		err := q.QueryRow(ctx, `
-			SELECT id, full_name FROM customers
-			 WHERE tenant_id = $1::uuid AND company_id = $2 AND lower(email) = $3 AND deleted_at IS NULL
-			 ORDER BY created_at, id
-			 LIMIT 1`, p.company.tenantID, p.company.companyID, ev.CustomerEmail).Scan(&id, &name)
-		if err == nil {
-			return id, name, nil
+		id, name, found, err := customersservice.FindCustomerByEmail(ctx, q, p.company.tenantID, p.company.companyID, ev.CustomerEmail)
+		if err != nil {
+			return "", "", err
 		}
-		if !errors.Is(err, pgx.ErrNoRows) {
-			return "", "", fmt.Errorf("find customer: %w", err)
+		if found {
+			return id, name, nil
 		}
 	}
 	name := strings.TrimSpace(ev.CustomerName)
@@ -503,20 +464,7 @@ func (p *platformPoster) linkableMemberUser(ctx context.Context, q pgx.Tx, profi
 	if _, err := uuid.Parse(strings.TrimSpace(profileID)); err != nil {
 		return "", nil
 	}
-	var userID string
-	err := q.QueryRow(ctx, `
-		SELECT u.id FROM users u
-		 WHERE u.tenant_id = $1::uuid AND u.pad_profile_id = $2::uuid AND u.deleted_at IS NULL
-		   AND NOT EXISTS (SELECT 1 FROM customers c WHERE c.user_id = u.id AND c.deleted_at IS NULL)
-		 ORDER BY u.created_at, u.id
-		 LIMIT 1`, p.company.tenantID, strings.TrimSpace(profileID)).Scan(&userID)
-	if errors.Is(err, pgx.ErrNoRows) {
-		return "", nil
-	}
-	if err != nil {
-		return "", fmt.Errorf("find member account: %w", err)
-	}
-	return userID, nil
+	return customersservice.FindLinkableMemberUser(ctx, q, p.company.tenantID, strings.TrimSpace(profileID))
 }
 
 func minorToAmount(minor int64, currency string) float64 {

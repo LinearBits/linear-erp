@@ -1,5 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { CalendarCheck2, CheckCircle2, Lock, LockOpen, RotateCcw } from 'lucide-react';
+import {
+  CalendarCheck2Icon,
+  CheckCircle2Icon,
+  LockIcon,
+  LockOpenIcon,
+  RotateCcwIcon,
+} from 'lucide-react';
 import { Btn, chromeText, cn, EmptyState, Field, TextInput, useToast } from '@linearbits/sdk/ui';
 import { localIsoDay } from '@erp/kit/days';
 import { collectPages } from '@erp/kit/collectPages';
@@ -183,7 +189,7 @@ export default function PeriodClosePage() {
 
   return (
     <ErpPage
-      icon={CalendarCheck2}
+      icon={CalendarCheck2Icon}
       eyebrow="Finance"
       title="Period close"
       description="Review what is still loose in a fiscal period, then close it. A closed period takes postings only from finance administrators; a locked one takes none."
@@ -209,7 +215,7 @@ export default function PeriodClosePage() {
       ) : periodsRes.data && periods.length === 0 ? (
         <ErpEmpty
           className="py-3"
-          icon={<CalendarCheck2 />}
+          icon={<CalendarCheck2Icon />}
           title="No fiscal periods yet"
           hint="Add the months of the fiscal year, then close each one as it ends."
           action={
@@ -253,7 +259,7 @@ export default function PeriodClosePage() {
 
           {picked && periodsRes.data && !period && (
             <ErpEmpty
-              icon={<CalendarCheck2 />}
+              icon={<CalendarCheck2Icon />}
               title="The requested period is unavailable"
               hint="Choose a period from the list to review its dates and checklist."
               action={
@@ -298,7 +304,7 @@ export default function PeriodClosePage() {
                           {actions.includes('close') && (
                             <Btn
                               variant="primary"
-                              icon={<Lock className="size-3.5" />}
+                              icon={<LockIcon className="size-3.5" />}
                               onClick={() => setConfirm({ step: 'close', periodId: period.id })}
                               disabled={busy}
                             >
@@ -326,7 +332,7 @@ export default function PeriodClosePage() {
                               </Field>
                               <Btn
                                 variant="ghost"
-                                icon={<LockOpen className="size-3.5" />}
+                                icon={<LockOpenIcon className="size-3.5" />}
                                 disabled={(busy && !reopening) || !reason.trim()}
                                 loading={reopening}
                                 onClick={() => void move('reopenFiscalPeriod', 'Period reopened')}
@@ -338,7 +344,7 @@ export default function PeriodClosePage() {
                           {actions.includes('lock') && (
                             <Btn
                               variant="danger"
-                              icon={<Lock className="size-3.5" />}
+                              icon={<LockIcon className="size-3.5" />}
                               onClick={() => setConfirm({ step: 'lock', periodId: period.id })}
                               disabled={busy}
                             >
@@ -369,7 +375,7 @@ export default function PeriodClosePage() {
                 {shownChecks.length === 0 ? (
                   <EmptyState
                     className="py-6"
-                    icon={<CheckCircle2 />}
+                    icon={<CheckCircle2Icon />}
                     title="Every check is done."
                     action={
                       hideDone ? (
@@ -389,7 +395,7 @@ export default function PeriodClosePage() {
                         <Btn
                           size="xs"
                           variant="ghost"
-                          icon={<RotateCcw className="size-3" />}
+                          icon={<RotateCcwIcon className="size-3" />}
                           disabled={busy && working !== 'retry'}
                           loading={working === 'retry'}
                           onClick={() => void retrySaleJournals()}

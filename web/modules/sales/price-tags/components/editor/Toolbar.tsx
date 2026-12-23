@@ -1,29 +1,29 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { KeyboardEvent, MouseEvent } from 'react';
 import {
-  Barcode,
-  CircleCheck,
-  CircleDollarSign,
-  CloudOff,
-  Download,
-  Image as ImageIcon,
-  LayoutTemplate,
-  LoaderCircle,
-  Maximize2,
-  Minimize2,
-  Minus,
-  PanelLeft,
-  QrCode,
-  Redo2,
-  Search,
-  Settings,
-  Shapes,
-  ShieldCheck,
-  SlidersHorizontal,
-  Sparkles,
-  Tag,
-  Type,
-  Undo2,
+  BarcodeIcon,
+  CircleCheckIcon,
+  CircleDollarSignIcon,
+  CloudOffIcon,
+  DownloadIcon,
+  ImageIcon,
+  LayoutTemplateIcon,
+  LoaderCircleIcon,
+  Maximize2Icon,
+  Minimize2Icon,
+  MinusIcon,
+  PanelLeftIcon,
+  QrCodeIcon,
+  Redo2Icon,
+  SearchIcon,
+  SettingsIcon,
+  ShapesIcon,
+  ShieldCheckIcon,
+  SlidersHorizontalIcon,
+  SparklesIcon,
+  TagIcon,
+  TypeIcon,
+  Undo2Icon,
 } from 'lucide-react';
 import { formatTime } from '@erp/kit/format';
 import type { ElementType } from '../../types';
@@ -52,16 +52,16 @@ interface ToolbarProps {
 const ELEMENT_BUTTONS: Array<{
   type: ElementType | 'starburst';
   title: string;
-  icon: typeof Type;
+  icon: typeof TypeIcon;
 }> = [
-  { type: 'text', title: 'Add text', icon: Type },
-  { type: 'price', title: 'Add price', icon: CircleDollarSign },
-  { type: 'barcode', title: 'Add barcode', icon: Barcode },
-  { type: 'qrcode', title: 'Add QR code', icon: QrCode },
+  { type: 'text', title: 'Add text', icon: TypeIcon },
+  { type: 'price', title: 'Add price', icon: CircleDollarSignIcon },
+  { type: 'barcode', title: 'Add barcode', icon: BarcodeIcon },
+  { type: 'qrcode', title: 'Add QR code', icon: QrCodeIcon },
   { type: 'image', title: 'Add image', icon: ImageIcon },
-  { type: 'shape', title: 'Add shape', icon: Shapes },
-  { type: 'starburst', title: 'Add starburst', icon: Sparkles },
-  { type: 'line', title: 'Add divider line', icon: Minus },
+  { type: 'shape', title: 'Add shape', icon: ShapesIcon },
+  { type: 'starburst', title: 'Add starburst', icon: SparklesIcon },
+  { type: 'line', title: 'Add divider line', icon: MinusIcon },
 ];
 
 function useSaveState(): { state: SaveState; savedAt: number | null } {
@@ -203,10 +203,10 @@ export function Toolbar({
 
   const SaveIcon =
     save.state === 'saving'
-      ? LoaderCircle
+      ? LoaderCircleIcon
       : save.state === 'failed' || save.state === 'paused'
-        ? CloudOff
-        : CircleCheck;
+        ? CloudOffIcon
+        : CircleCheckIcon;
 
   return (
     <header className="toolbar" {...tooltipGroupProps}>
@@ -219,7 +219,7 @@ export function Toolbar({
           {...tooltipProps('Dashboard')}
         >
           <span className="toolbar__mark" aria-hidden="true">
-            <Tag size={15} strokeWidth={2.25} />
+            <TagIcon size={15} strokeWidth={2.25} />
           </span>
           <span className="toolbar__logo" aria-hidden="true">
             PriceTag <em>Studio</em>
@@ -265,9 +265,10 @@ export function Toolbar({
             className="toolbar__button toolbar__button--settings"
             onClick={onOpenSettings}
             aria-label="Open project settings"
+            tabIndex={0}
             {...tooltipProps('Project settings & variables')}
           >
-            <Settings size={15} />
+            <SettingsIcon size={15} />
           </button>
         ) : null}
         <span className="sr-only" role="status" aria-live="polite">
@@ -284,9 +285,10 @@ export function Toolbar({
           onClick={undo}
           disabled={!canUndo}
           aria-label="Undo"
+          tabIndex={!canUndo ? -1 : 0}
           {...tooltipProps('Undo', 'mod+z')}
         >
-          <Undo2 size={16} />
+          <Undo2Icon size={16} />
         </button>
         <button
           type="button"
@@ -294,9 +296,10 @@ export function Toolbar({
           onClick={redo}
           disabled={!canRedo}
           aria-label="Redo"
+          tabIndex={!canRedo ? -1 : 0}
           {...tooltipProps('Redo', 'mod+shift+z')}
         >
-          <Redo2 size={16} />
+          <Redo2Icon size={16} />
         </button>
       </div>
 
@@ -316,6 +319,7 @@ export function Toolbar({
             onClick={() => handleAdd(type)}
             aria-disabled={!targetLabelId}
             aria-label={targetLabelId ? title : `${title} (select a design first)`}
+            tabIndex={0}
             {...tooltipProps(targetLabelId ? title : `${title} — select a design first`)}
           >
             <Icon size={16} />
@@ -348,9 +352,10 @@ export function Toolbar({
           onClick={() => onToggleMobilePanel('create')}
           aria-label="Open create panel"
           aria-pressed={mobilePanel === 'create'}
+          tabIndex={0}
           {...tooltipProps('Create panel')}
         >
-          <PanelLeft size={16} />
+          <PanelLeftIcon size={16} />
         </button>
         <button
           type="button"
@@ -358,9 +363,10 @@ export function Toolbar({
           onClick={() => onToggleMobilePanel('properties')}
           aria-label="Open properties panel"
           aria-pressed={mobilePanel === 'properties'}
+          tabIndex={0}
           {...tooltipProps('Properties panel')}
         >
-          <SlidersHorizontal size={16} />
+          <SlidersHorizontalIcon size={16} />
         </button>
       </div>
 
@@ -405,18 +411,20 @@ export function Toolbar({
           className="toolbar__button toolbar__button--command"
           onClick={onOpenCommand}
           aria-label="Open quick actions"
+          tabIndex={0}
           {...tooltipProps('Quick actions', 'mod+k')}
         >
-          <Search size={16} />
+          <SearchIcon size={16} />
         </button>
         <button
           type="button"
           className="toolbar__button toolbar__button--preflight"
           onClick={onOpenPreflight}
           aria-label="Run campaign preflight"
+          tabIndex={0}
           {...tooltipProps('Campaign preflight')}
         >
-          <ShieldCheck size={16} />
+          <ShieldCheckIcon size={16} />
         </button>
         <button
           type="button"
@@ -424,9 +432,10 @@ export function Toolbar({
           onClick={onToggleFocus}
           aria-label={focusMode ? 'Exit focus mode' : 'Enter focus mode'}
           aria-pressed={focusMode}
+          tabIndex={0}
           {...tooltipProps(focusMode ? 'Exit focus mode' : 'Focus mode', 'f')}
         >
-          {focusMode ? <Minimize2 size={16} /> : <Maximize2 size={16} />}
+          {focusMode ? <Minimize2Icon size={16} /> : <Maximize2Icon size={16} />}
         </button>
       </div>
 
@@ -438,9 +447,10 @@ export function Toolbar({
           className="toolbar__button toolbar__button--labelled toolbar__button--templates"
           onClick={onOpenTemplates}
           aria-label="Browse templates"
+          tabIndex={0}
           {...tooltipProps('Browse templates')}
         >
-          <LayoutTemplate size={16} />
+          <LayoutTemplateIcon size={16} />
           <span>Templates</span>
         </button>
         <button
@@ -448,9 +458,10 @@ export function Toolbar({
           className="toolbar__button toolbar__button--primary"
           onClick={onOpenExport}
           aria-label="Export design"
+          tabIndex={0}
           {...tooltipProps('PDF, PNG, JPEG, WebP, SVG or ZIP')}
         >
-          <Download size={16} />
+          <DownloadIcon size={16} />
           <span>Export</span>
         </button>
       </div>

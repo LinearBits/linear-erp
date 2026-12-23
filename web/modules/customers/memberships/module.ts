@@ -1,4 +1,4 @@
-import { BadgeCheck, LayoutDashboard } from 'lucide-react';
+import { BadgeCheckIcon, LayoutDashboardIcon } from 'lucide-react';
 import { defineEntitySurface, type ErpFormPreset } from '@erp/kit/entity';
 import { defineModule } from '@linearbits/sdk';
 import { MEMBER_ACTIONS } from './actions';
@@ -60,7 +60,7 @@ export default defineModule({
   suite: 'crm-ops',
   title: 'Memberships',
   description: 'Customers enrolled in a membership tier, and the tiers with their discounts.',
-  icon: BadgeCheck,
+  icon: BadgeCheckIcon,
   category: 'Customers',
   order: 35,
   pages: [
@@ -68,7 +68,7 @@ export default defineModule({
       path: '',
       title: 'Overview',
       permission: 'members:view',
-      icon: LayoutDashboard,
+      icon: LayoutDashboardIcon,
       load: () => import('./pages/MembershipsHubPage'),
     },
   ],
@@ -78,7 +78,7 @@ export default defineModule({
       slot: 'action',
       entity: 'Customer',
       title: 'Sell a membership',
-      icon: BadgeCheck,
+      icon: BadgeCheckIcon,
       permission: 'members:create',
       load: () => import('./components/CustomerMembershipSale'),
     },

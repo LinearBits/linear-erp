@@ -91,6 +91,7 @@ export function ReviewQueue<T>({
               >
                 {leading?.(item, index)}
                 <button
+                  tabIndex={0}
                   type="button"
                   className={cn('erp-review__row', chromeText.sm, focusRing)}
                   aria-pressed={current}

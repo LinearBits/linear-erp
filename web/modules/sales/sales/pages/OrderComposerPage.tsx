@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { FilePlus2 } from 'lucide-react';
+import { FilePlus2Icon } from 'lucide-react';
 import { chromeText, cn, EmptyState, Skeleton } from '@linearbits/sdk/ui';
 import { getEntity } from '@erp-platform/api/client';
 import { useErpCan, useErpCompany, useErpCurrency } from '@erp/hooks/useErpSession';
@@ -57,7 +57,7 @@ function NewDocument({ requested }: { readonly requested: DocKind }) {
 
   if (kinds.length === 0) {
     return (
-      <ErpPage icon={FilePlus2} eyebrow="Sales" title="New sales document">
+      <ErpPage icon={FilePlus2Icon} eyebrow="Sales" title="New sales document">
         <p className={cn(chromeText.sm, 'text-ink3')}>
           Your role cannot create quotations, sales orders, or invoices. Ask an administrator for
           access.
@@ -67,7 +67,7 @@ function NewDocument({ requested }: { readonly requested: DocKind }) {
   }
   return (
     <ErpPage
-      icon={FilePlus2}
+      icon={FilePlus2Icon}
       eyebrow="Sales"
       title="New sales document"
       description="Compose multi-line quotations, sales orders, or invoices with automatic totals."
@@ -116,7 +116,7 @@ function SavedDocument({
 
   if (!record || !allowed || !(copy ? isCopyable(kind, record) : isEditable(kind, record))) {
     return (
-      <ErpPage icon={FilePlus2} eyebrow="Sales" title={title}>
+      <ErpPage icon={FilePlus2Icon} eyebrow="Sales" title={title}>
         {!allowed ? (
           <p className={cn(chromeText.sm, 'text-ink3')}>
             {`Your role cannot ${copy ? 'create' : 'edit'} ${noun}s. Ask an administrator for access.`}
@@ -147,7 +147,7 @@ function SavedDocument({
   }
   return (
     <ErpPage
-      icon={FilePlus2}
+      icon={FilePlus2Icon}
       eyebrow="Sales"
       title={title}
       description={`${copy ? 'From ' : ''}${documentTitle(DOCUMENT_SPECS[page], record)}`}

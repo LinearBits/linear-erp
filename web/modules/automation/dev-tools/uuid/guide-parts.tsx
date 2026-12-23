@@ -1,5 +1,5 @@
 import { useCallback, useId, useState, type ReactNode } from 'react';
-import { ChevronRight } from 'lucide-react';
+import { ChevronRightIcon } from 'lucide-react';
 import { chromeText, cn, focusRing } from '@linearbits/sdk/ui';
 import {
   ErpSection,
@@ -115,6 +115,7 @@ export function GuideContents() {
         {SECTIONS.map(({ id, title }, index) => (
           <li key={id}>
             <button
+              tabIndex={0}
               type="button"
               onClick={() => jumpTo(id)}
               className={cn(
@@ -153,6 +154,7 @@ export function FaqList({ open }: { readonly open: boolean }) {
           <div key={entry.question} className="py-[var(--erp-cell-y,0.4rem)] first:pt-0 last:pb-0">
             <h3 className={cn(chromeText.sm, 'm-0 font-semibold text-ink')}>
               <button
+                tabIndex={0}
                 type="button"
                 aria-expanded={isOpen}
                 aria-controls={answerId}
@@ -162,7 +164,7 @@ export function FaqList({ open }: { readonly open: boolean }) {
                   'flex w-full items-start gap-1.5 rounded-sm py-1 text-start hover:text-[var(--eh-ink)]',
                 )}
               >
-                <ChevronRight
+                <ChevronRightIcon
                   aria-hidden="true"
                   className={cn(
                     'mt-0.5 size-3.5 shrink-0 text-ink3 transition-transform motion-reduce:transition-none',

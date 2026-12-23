@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { GitCompare, History, Play, RotateCcw, Zap } from 'lucide-react';
+import { GitCompareIcon, HistoryIcon, PlayIcon, RotateCcwIcon, ZapIcon } from 'lucide-react';
 import { Btn, Chip, chromeText, cn, EmptyState, Field, Notice, TextArea } from '@linearbits/sdk/ui';
 import { ErpColumns, ErpSection, ErpStack, ErpSwitch } from '@erp/components/PageKit';
 import { TraceSteps } from '../decision-graph/TraceSteps';
@@ -77,7 +77,7 @@ export function SimulatorTab({
                 variant="ghost"
                 disabled={(busy && evaluating !== 'simulate') || !ruleKey || !mayEdit}
                 loading={evaluating === 'simulate'}
-                icon={<Play aria-hidden="true" className="size-3" />}
+                icon={<PlayIcon aria-hidden="true" className="size-3" />}
                 onClick={() => onEvaluate('simulate')}
               >
                 Simulate
@@ -87,7 +87,7 @@ export function SimulatorTab({
                 variant="primary"
                 disabled={(busy && evaluating !== 'execute') || !ruleKey || !mayEdit}
                 loading={evaluating === 'execute'}
-                icon={<Zap aria-hidden="true" className="size-3" />}
+                icon={<ZapIcon aria-hidden="true" className="size-3" />}
                 onClick={() => onEvaluate('execute')}
               >
                 Execute
@@ -224,7 +224,7 @@ export function RevisionsTab({
         {!revisions || revisions.length === 0 ? (
           <EmptyState
             className="py-8"
-            icon={<History />}
+            icon={<HistoryIcon />}
             title="No revisions recorded yet"
             hint="Publish this business rule to create a versioned revision you can audit and restore."
           />
@@ -237,7 +237,7 @@ export function RevisionsTab({
                   <Btn
                     size="xs"
                     variant="ghost"
-                    icon={<GitCompare aria-hidden="true" className="size-3" />}
+                    icon={<GitCompareIcon aria-hidden="true" className="size-3" />}
                     onClick={() => setDiffTarget(rev)}
                   >
                     Diff
@@ -253,7 +253,7 @@ export function RevisionsTab({
                     size="xs"
                     variant="ghost"
                     disabled={busy}
-                    icon={<RotateCcw aria-hidden="true" className="size-3" />}
+                    icon={<RotateCcwIcon aria-hidden="true" className="size-3" />}
                     onClick={() => onRestore(rev)}
                   >
                     Restore to draft

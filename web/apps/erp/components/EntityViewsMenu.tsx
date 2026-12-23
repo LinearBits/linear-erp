@@ -1,5 +1,5 @@
 import { useId, useRef, useState, useSyncExternalStore, type FormEvent } from 'react';
-import { Bookmark, Check, Pencil, Trash2 } from 'lucide-react';
+import { BookmarkIcon, CheckIcon, PencilIcon, Trash2Icon } from 'lucide-react';
 import { Btn, chromeText, cn, focusRing, INPUT_CLS } from '@linearbits/sdk/ui';
 import {
   accountLocalKey,
@@ -232,7 +232,7 @@ function ScopedEntityViewsMenu({ surfaceKey, current, onApply }: EntityViewsMenu
   return (
     <ErpMenu
       label="Saved views"
-      icon={<Bookmark aria-hidden="true" className="size-3.5" />}
+      icon={<BookmarkIcon aria-hidden="true" className="size-3.5" />}
       text={activeView ? activeView.name : undefined}
     >
       {(close) => (
@@ -247,6 +247,7 @@ function ScopedEntityViewsMenu({ surfaceKey, current, onApply }: EntityViewsMenu
             {views.map((view) => (
               <li key={view.name} className="flex items-center gap-1">
                 <button
+                  tabIndex={0}
                   type="button"
                   className={cn(
                     chromeText.sm,
@@ -260,7 +261,7 @@ function ScopedEntityViewsMenu({ surfaceKey, current, onApply }: EntityViewsMenu
                     close();
                   }}
                 >
-                  <Check
+                  <CheckIcon
                     aria-hidden="true"
                     className={cn('size-3.5 shrink-0', view.search !== current && 'invisible')}
                   />
@@ -269,6 +270,7 @@ function ScopedEntityViewsMenu({ surfaceKey, current, onApply }: EntityViewsMenu
                   </span>
                 </button>
                 <button
+                  tabIndex={0}
                   type="button"
                   aria-label={`Rename the view ${view.name}`}
                   className={cn(
@@ -282,9 +284,10 @@ function ScopedEntityViewsMenu({ surfaceKey, current, onApply }: EntityViewsMenu
                     inputRef.current?.select();
                   }}
                 >
-                  <Pencil aria-hidden="true" className="size-3.5" />
+                  <PencilIcon aria-hidden="true" className="size-3.5" />
                 </button>
                 <button
+                  tabIndex={0}
                   type="button"
                   aria-label={`Delete the view ${view.name}`}
                   className={cn(
@@ -293,7 +296,7 @@ function ScopedEntityViewsMenu({ surfaceKey, current, onApply }: EntityViewsMenu
                   )}
                   onClick={() => remove(view.name)}
                 >
-                  <Trash2 aria-hidden="true" className="size-3" />
+                  <Trash2Icon aria-hidden="true" className="size-3" />
                 </button>
               </li>
             ))}

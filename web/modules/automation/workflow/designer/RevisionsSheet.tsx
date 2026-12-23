@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { History, RotateCcw } from 'lucide-react';
+import { HistoryIcon, RotateCcwIcon } from 'lucide-react';
 import { Btn, EmptyState, useToast } from '@linearbits/sdk/ui';
 import { ConfirmDialog, Sheet } from '@erp/components/Sheet';
 import { useErpResource } from '@erp-platform/api/useErpResource';
@@ -69,7 +69,7 @@ export function RevisionsSheet({
           {!revisions.data || revisions.data.length === 0 ? (
             <EmptyState
               className="py-8"
-              icon={<History />}
+              icon={<HistoryIcon />}
               title="No saved revisions recorded yet"
               hint="Each save keeps a version here that you can restore."
             />
@@ -84,7 +84,7 @@ export function RevisionsSheet({
                         size="xs"
                         variant="ghost"
                         disabled={restoring}
-                        icon={<RotateCcw aria-hidden="true" className="size-3" />}
+                        icon={<RotateCcwIcon aria-hidden="true" className="size-3" />}
                         onClick={() => setPending(rev)}
                       >
                         Restore

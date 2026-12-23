@@ -36,7 +36,7 @@ vi.mock('./ManagerApproval', () => ({
     need: { action: string; resourceId: string; amount: number };
     onApproved: (token: string) => void;
   }) => (
-    <button type="button" onClick={() => onApproved('manager-token')}>
+    <button tabIndex={0} type="button" onClick={() => onApproved('manager-token')}>
       {`Manager: ${need.action} ${need.resourceId} ${need.amount}`}
     </button>
   ),

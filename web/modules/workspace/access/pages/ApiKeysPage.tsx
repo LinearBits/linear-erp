@@ -1,5 +1,5 @@
 import { useId, useMemo, useRef, useState } from 'react';
-import { KeyRound, Plus } from 'lucide-react';
+import { KeyRoundIcon, PlusIcon } from 'lucide-react';
 import { Btn, Chip, chromeText, cn, EmptyState, useToast } from '@linearbits/sdk/ui';
 import { countOf, formatCount } from '@erp/kit/format';
 import { matchTerms } from '@erp/kit/termSearch';
@@ -195,7 +195,7 @@ export default function ApiKeysPage() {
 
   return (
     <ErpPage
-      icon={KeyRound}
+      icon={KeyRoundIcon}
       eyebrow="People and access"
       title="API keys"
       description="Keys that let other systems read and write this company’s data."
@@ -208,7 +208,7 @@ export default function ApiKeysPage() {
     >
       {!companyId ? (
         <EmptyState
-          icon={<KeyRound />}
+          icon={<KeyRoundIcon />}
           title="Choose a company"
           hint="API keys belong to one company. Open the workspace with a company first."
         />
@@ -274,7 +274,7 @@ export default function ApiKeysPage() {
                       })
                     : all.length > 0
                       ? {
-                          icon: <KeyRound />,
+                          icon: <KeyRoundIcon />,
                           title: 'Every key has expired',
                           hint: 'Show expired keys to revoke them.',
                           action: (
@@ -284,7 +284,7 @@ export default function ApiKeysPage() {
                           ),
                         }
                       : {
-                          icon: <KeyRound />,
+                          icon: <KeyRoundIcon />,
                           title: 'No API keys yet',
                           hint: 'Create one for each system that connects to this company.',
                           ...(canCreate
@@ -292,7 +292,7 @@ export default function ApiKeysPage() {
                                 action: (
                                   <Btn
                                     variant="primary"
-                                    icon={<Plus className="size-3.5" />}
+                                    icon={<PlusIcon className="size-3.5" />}
                                     onClick={openCreate}
                                   >
                                     Create the first key

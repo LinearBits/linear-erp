@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import { Building2, Check, ChevronsUpDown } from 'lucide-react';
+import { Building2Icon, CheckIcon, ChevronsUpDownIcon } from 'lucide-react';
 import { Btn, cn, EmptyState, focusRing, Sheet, Skeleton, TextInput } from '@linearbits/sdk/ui';
 import { fetchPlatformTenantSummaries } from './api/platformApi';
 import { useErpResource } from './api/useErpResource';
@@ -43,6 +43,7 @@ export function PlatformTenantFilter({
   return (
     <div className="flex min-w-0 flex-wrap items-center gap-2">
       <button
+        tabIndex={0}
         type="button"
         aria-haspopup="dialog"
         aria-expanded={open}
@@ -53,9 +54,9 @@ export function PlatformTenantFilter({
         )}
         onClick={() => setOpen(true)}
       >
-        <Building2 className="size-4 shrink-0 text-ink3" aria-hidden="true" />
+        <Building2Icon className="size-4 shrink-0 text-ink3" aria-hidden="true" />
         <span className="max-w-64 truncate">{value?.name ?? 'All tenants'}</span>
-        <ChevronsUpDown className="size-3.5 shrink-0 text-ink3" aria-hidden="true" />
+        <ChevronsUpDownIcon className="size-3.5 shrink-0 text-ink3" aria-hidden="true" />
       </button>
       {value && (
         <Btn size="sm" variant="ghost" onClick={() => onChange(null)}>
@@ -78,13 +79,14 @@ export function PlatformTenantFilter({
         />
         <div className="mt-3 divide-y divide-edge rounded-[var(--radius)] border border-edge">
           <button
+            tabIndex={0}
             type="button"
             aria-pressed={!value}
             className={rowClass}
             onClick={() => choose(null)}
           >
             <span className="flex-1">All tenants</span>
-            {!value && <Check aria-hidden="true" className="size-4 text-accent" />}
+            {!value && <CheckIcon aria-hidden="true" className="size-4 text-accent" />}
           </button>
           {tenants.error || tenants.lastError ? (
             <div className="space-y-2 p-3">
@@ -121,6 +123,7 @@ export function PlatformTenantFilter({
           ) : (
             matches.map(({ id, name, host, slug }) => (
               <button
+                tabIndex={0}
                 key={id}
                 type="button"
                 aria-pressed={value?.id === id}
@@ -131,7 +134,9 @@ export function PlatformTenantFilter({
                   <span className="block font-medium text-ink">{name}</span>
                   <span className="text-xs text-ink3">{host || slug || id}</span>
                 </span>
-                {value?.id === id && <Check className="size-4 text-accent" aria-hidden="true" />}
+                {value?.id === id && (
+                  <CheckIcon className="size-4 text-accent" aria-hidden="true" />
+                )}
               </button>
             ))
           )}

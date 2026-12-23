@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { GlobeIcon, MergeIcon, Pencil, UserRound } from 'lucide-react';
+import { GlobeIcon, MergeIcon, PencilIcon, UserRoundIcon } from 'lucide-react';
 import { Btn, Skeleton } from '@linearbits/sdk/ui';
 import { erpModulePath } from '@erp/erpPaths';
 import { pickRecordLabel } from '@erp/kit/entity';
@@ -57,7 +57,7 @@ function useCount(entity: string, filter: Record<string, unknown>, enabled: bool
 function PickCustomer() {
   return (
     <ErpPage
-      icon={UserRound}
+      icon={UserRoundIcon}
       eyebrow="Customers"
       title="Customer profile"
       description="Everything about one customer in one place: what they owe, their orders, invoices, loyalty, tickets, and every conversation."
@@ -216,7 +216,7 @@ function Profile({ id }: { readonly id: string }) {
 
   return (
     <ErpPage
-      icon={UserRound}
+      icon={UserRoundIcon}
       eyebrow="Customer profile"
       title={record ? name : 'Customer'}
       description={subtitle || undefined}
@@ -254,7 +254,7 @@ function Profile({ id }: { readonly id: string }) {
               <ButtonLink
                 variant="quiet"
                 to={`${erpModulePath('customers', 'directory')}?record=${encodeURIComponent(id)}`}
-                icon={<Pencil className="size-3.5" />}
+                icon={<PencilIcon className="size-3.5" />}
               >
                 Edit details
               </ButtonLink>

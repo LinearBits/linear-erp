@@ -1,16 +1,16 @@
 import { useCallback, useRef, useState, type ReactNode } from 'react';
 import {
-  Banknote,
-  CheckCircle2,
-  CreditCard,
-  Gift,
+  BanknoteIcon,
+  CheckCircle2Icon,
+  CreditCardIcon,
+  GiftIcon,
   LandmarkIcon,
   NotebookPenIcon,
-  Repeat,
+  RepeatIcon,
   ScrollTextIcon,
   SmartphoneIcon,
-  Sparkles,
-  Wallet,
+  SparklesIcon,
+  WalletIcon,
 } from 'lucide-react';
 import { Btn, chromeText, cn, Field, TextInput } from '@linearbits/sdk/ui';
 import { formatMoney } from '@erp/kit/format';
@@ -32,12 +32,12 @@ export type { SaleReceipt };
 export type { Method };
 
 export const METHOD_ICON: Readonly<Record<Method, ReactNode>> = {
-  cash: <Banknote className="size-3.5" />,
-  card: <CreditCard className="size-3.5" />,
-  gift_card: <Gift className="size-3.5" />,
-  loyalty: <Sparkles className="size-3.5" />,
-  store_credit: <Wallet className="size-3.5" />,
-  exchange_credit: <Repeat className="size-3.5" />,
+  cash: <BanknoteIcon className="size-3.5" />,
+  card: <CreditCardIcon className="size-3.5" />,
+  gift_card: <GiftIcon className="size-3.5" />,
+  loyalty: <SparklesIcon className="size-3.5" />,
+  store_credit: <WalletIcon className="size-3.5" />,
+  exchange_credit: <RepeatIcon className="size-3.5" />,
   mobile_payment: <SmartphoneIcon className="size-3.5" />,
   bank_transfer: <LandmarkIcon className="size-3.5" />,
   check: <ScrollTextIcon className="size-3.5" />,
@@ -179,7 +179,7 @@ export function ReceiptView({
         className="flex flex-wrap items-center gap-x-4 gap-y-1 rounded-[var(--radius)] border border-good/40 bg-goodbg px-4 py-3 text-good"
       >
         <span className={cn(chromeText.sm, 'inline-flex items-center gap-2 font-medium')}>
-          <CheckCircle2 aria-hidden="true" className="size-4" />
+          <CheckCircle2Icon aria-hidden="true" className="size-4" />
           {receipt.offline
             ? `Saved offline (${receipt.invoiceNumber || 'Pending sync'})`
             : `Sale ${receipt.invoiceNumber || 'booked'}`}

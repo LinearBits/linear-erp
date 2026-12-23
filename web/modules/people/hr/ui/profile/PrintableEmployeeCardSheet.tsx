@@ -1,5 +1,5 @@
 import { useRef } from 'react';
-import { IdCard, Printer } from 'lucide-react';
+import { IdCardIcon, PrinterIcon } from 'lucide-react';
 import { Btn, chromeText, cn } from '@linearbits/sdk/ui';
 import { isoDayOf } from '@erp/kit/days';
 import type { ErpRecord } from '@erp/kit/entity';
@@ -53,7 +53,7 @@ export function PrintableEmployeeCardSheet({
           </Btn>
           <Btn
             variant="primary"
-            icon={<Printer className="size-3.5" />}
+            icon={<PrinterIcon className="size-3.5" />}
             onClick={() => {
               if (cardRef.current) printElement(cardRef.current, `${name} — Employee badge`);
             }}
@@ -69,7 +69,7 @@ export function PrintableEmployeeCardSheet({
       >
         <div className="flex items-center justify-between border-b border-border-default bg-surface-75 px-4 py-3 text-foreground">
           <span className="inline-flex items-center gap-1.5 text-xs font-semibold tracking-wider uppercase">
-            <IdCard aria-hidden="true" className="size-4 text-accent" />
+            <IdCardIcon aria-hidden="true" className="size-4 text-accent" />
             <span>{company?.name ?? 'Workspace ID'}</span>
           </span>
           <span className="rounded-[var(--radius)] border border-border-default bg-surface-100 px-2 py-0.5 font-mono text-[11px] font-medium text-foreground-light">

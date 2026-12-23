@@ -1,4 +1,4 @@
-import { AlertTriangleIcon, CheckIcon, Clock3Icon, Lock, MailXIcon } from 'lucide-react';
+import { AlertTriangleIcon, CheckIcon, Clock3Icon, LockIcon, MailXIcon } from 'lucide-react';
 import { Btn, chromeText, cn, Meter } from '@linearbits/sdk/ui';
 import { hueForName, initialsOf } from '@linearbits/sdk';
 import { formatCount } from '@erp/kit/format';
@@ -127,7 +127,7 @@ export function Bubble({
           {entry.kind === 'request' && <span>opened the request</span>}
           {entry.kind === 'note' && (
             <span className="inline-flex items-center gap-1 font-medium text-warn">
-              <Lock aria-hidden="true" className="size-3" />
+              <LockIcon aria-hidden="true" className="size-3" />
               Internal note
             </span>
           )}

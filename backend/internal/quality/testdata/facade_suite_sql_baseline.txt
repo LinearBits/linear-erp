@@ -1,11 +1,3 @@
 # erp/ and internal/platform packages that name a feature-suite table in SQL ("<dir>\t<suite>.<table>").
 # Shrink-only: route the access through the suite's module service and delete the line.
-erp	crmops.customers
-erp	finance.invoices
-erp	finance.payments
-erp	people.employee_certifications
-erp	people.employees
-erp	people.job_applications
-erp	people.job_postings
-erp	people.training_courses
-erp	people.training_enrollments
+

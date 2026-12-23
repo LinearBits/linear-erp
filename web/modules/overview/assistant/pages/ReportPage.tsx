@@ -1,13 +1,13 @@
 import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
 import {
-  CornerDownLeft,
-  Download,
-  FileBarChart,
-  KeyRound,
-  Lock,
-  RefreshCw,
-  SearchX,
-  Square,
+  CornerDownLeftIcon,
+  DownloadIcon,
+  FileBarChartIcon,
+  KeyRoundIcon,
+  LockIcon,
+  RefreshCwIcon,
+  SearchXIcon,
+  SquareIcon,
 } from 'lucide-react';
 import { Btn, Chip, chromeText, cn, EmptyState, TextArea } from '@linearbits/sdk/ui';
 import { csvFileName } from '@erp/kit/csv';
@@ -185,7 +185,7 @@ function ReportView({
           rows={report.rows}
           rowKey={(_, index) => String(index)}
           empty={{
-            icon: <SearchX />,
+            icon: <SearchXIcon />,
             title: 'No records match',
             hint: 'Nothing fits the period and filters above. Ask for a wider period or fewer filters.',
           }}
@@ -210,11 +210,11 @@ function ReportView({
             the company calendar ({report.time_zone}).
           </p>
           <div className="flex flex-wrap gap-2">
-            <Btn icon={<RefreshCw />} onClick={onRefresh} disabled={refreshing}>
+            <Btn icon={<RefreshCwIcon />} onClick={onRefresh} disabled={refreshing}>
               {refreshing ? 'Refreshing…' : 'Refresh figures'}
             </Btn>
             <Btn
-              icon={<Download />}
+              icon={<DownloadIcon />}
               onClick={() => download(report, title)}
               disabled={report.rows.length === 0}
             >
@@ -322,7 +322,7 @@ export default function ReportPage() {
 
   return (
     <ErpPage
-      icon={FileBarChart}
+      icon={FileBarChartIcon}
       eyebrow="Assistant"
       title="Reports in words"
       description="Describe the report you want. It is built from your records."
@@ -342,7 +342,7 @@ export default function ReportPage() {
         )}
         {info && unavailable && (
           <EmptyState
-            icon={info.reason === 'no_access' ? <Lock /> : <KeyRound />}
+            icon={info.reason === 'no_access' ? <LockIcon /> : <KeyRoundIcon />}
             title={unavailable.title}
             hint={unavailable.hint}
           />
@@ -381,7 +381,7 @@ export default function ReportPage() {
                     <Btn
                       type="submit"
                       variant="primary"
-                      icon={<CornerDownLeft />}
+                      icon={<CornerDownLeftIcon />}
                       disabled={!canAsk}
                     >
                       {report ? 'Change report' : 'Make report'}
@@ -404,7 +404,7 @@ export default function ReportPage() {
                 <p role="status" className={cn(chromeText.sm, 'm-0 text-ink3')}>
                   Making the report for “{asked}”…
                 </p>
-                <Btn icon={<Square />} onClick={stop}>
+                <Btn icon={<SquareIcon />} onClick={stop}>
                   Stop
                 </Btn>
               </div>

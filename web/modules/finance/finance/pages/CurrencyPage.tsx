@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Coins, Plus } from 'lucide-react';
+import { CoinsIcon, PlusIcon } from 'lucide-react';
 import { Btn, Chip, chromeText, cn, EmptyState, focusRing } from '@linearbits/sdk/ui';
 import { dayMediumLabel, localIsoDay } from '@erp/kit/days';
 import { countOf, formatChange } from '@erp/kit/format';
@@ -99,7 +99,7 @@ export default function CurrencyPage() {
 
   return (
     <ErpPage
-      icon={Coins}
+      icon={CoinsIcon}
       eyebrow="Finance"
       title="Currencies"
       description="Convert at the rate in force, follow each currency pair’s rate over time, and revalue open foreign-currency items."
@@ -109,7 +109,7 @@ export default function CurrencyPage() {
             <Btn
               size="sm"
               variant="quiet"
-              icon={<Plus className="size-3.5" />}
+              icon={<PlusIcon className="size-3.5" />}
               onClick={() => openCurrencyForm(NEW_CURRENCY)}
             >
               Add currency
@@ -193,7 +193,7 @@ export default function CurrencyPage() {
               ) : pairs.length === 0 ? (
                 <EmptyState
                   className="py-8"
-                  icon={<Coins />}
+                  icon={<CoinsIcon />}
                   title="No exchange rates yet"
                   hint="Add a rate before posting an invoice or bill in a foreign currency."
                   action={
@@ -247,6 +247,7 @@ export default function CurrencyPage() {
                           >
                             <th scope="row" className={cn(CELL, 'text-start font-medium')}>
                               <button
+                                tabIndex={0}
                                 type="button"
                                 aria-pressed={active}
                                 onClick={() => setParam({ pair: p.key }, { push: true })}

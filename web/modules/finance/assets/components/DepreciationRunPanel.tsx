@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { PlayCircle } from 'lucide-react';
+import { PlayCircleIcon } from 'lucide-react';
 import { Btn, chromeText, cn, ConfirmDialog, Field, TextInput } from '@linearbits/sdk/ui';
 import { countOf, monthLabel } from '@erp/kit/format';
 import { focusFirstInvalid } from '@erp/components/ErpFormError';
@@ -81,7 +81,7 @@ export function DepreciationRunPanel({
                 <Btn
                   type="submit"
                   variant="primary"
-                  icon={<PlayCircle className="size-3.5" />}
+                  icon={<PlayCircleIcon className="size-3.5" />}
                   loading={run.running}
                   disabled={!activeSchedules}
                 >

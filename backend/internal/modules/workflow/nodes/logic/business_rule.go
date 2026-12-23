@@ -71,7 +71,10 @@ func (BusinessRuleNode) Execute(nc nodes.NodeContext) (nodes.NodeResult, error) 
 	if decision.Error != "" {
 		return nodes.NodeResult{Error: decision.Error}, nil
 	}
-	trace := map[string]any{"ruleKey": ruleKey, "source": decision.Source}
+	trace := map[string]any{"ruleKey": ruleKey, "source": decision.Source, "revision": decision.Revision}
+	if decision.RevisionID != "" {
+		trace["revisionId"] = decision.RevisionID
+	}
 	if decision.Path != nil {
 		trace["steps"] = decision.Path
 	}

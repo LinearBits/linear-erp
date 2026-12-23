@@ -394,6 +394,7 @@ export function EditorPage({ banner, onOpenTemplates, onGoHome }: EditorPageProp
       <div className="editor__body">
         {mobilePanel ? (
           <button
+            tabIndex={0}
             type="button"
             className="editor__panel-backdrop"
             aria-label="Close side panel"

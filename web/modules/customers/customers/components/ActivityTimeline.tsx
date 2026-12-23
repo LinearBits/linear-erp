@@ -1,16 +1,16 @@
 import { useMemo } from 'react';
 import { Link } from 'react-router-dom';
 import {
-  Award,
-  Banknote,
-  FileMinus,
-  FileText,
-  History,
-  LifeBuoy,
-  RotateCcw,
-  ScrollText,
-  ShoppingBag,
-  Store,
+  AwardIcon,
+  BanknoteIcon,
+  FileMinusIcon,
+  FileTextIcon,
+  HistoryIcon,
+  LifeBuoyIcon,
+  RotateCcwIcon,
+  ScrollTextIcon,
+  ShoppingBagIcon,
+  StoreIcon,
   type LucideIcon,
 } from 'lucide-react';
 import { chromeText, cn, EmptyState, focusRing } from '@linearbits/sdk/ui';
@@ -51,15 +51,15 @@ const EMPTY_HINT =
 const monthHeading = (key: string): string => (key && monthLabel(key, 'long')) || 'Undated';
 
 const KIND_ICON: Readonly<Record<ActivityKind, LucideIcon>> = {
-  quotation: ScrollText,
-  order: ShoppingBag,
-  invoice: FileText,
-  credit_note: FileMinus,
-  payment: Banknote,
-  sale: Store,
-  return: RotateCcw,
-  ticket: LifeBuoy,
-  loyalty: Award,
+  quotation: ScrollTextIcon,
+  order: ShoppingBagIcon,
+  invoice: FileTextIcon,
+  credit_note: FileMinusIcon,
+  payment: BanknoteIcon,
+  sale: StoreIcon,
+  return: RotateCcwIcon,
+  ticket: LifeBuoyIcon,
+  loyalty: AwardIcon,
 };
 
 const KIND_LABEL: Readonly<Record<ActivityKind, string>> = {
@@ -168,10 +168,11 @@ export function ActivityTimeline({
     <ErpSection
       id={limit ? 'latest-activity' : 'activity'}
       title={limit ? 'Latest activity' : 'Activity'}
-      icon={History}
+      icon={HistoryIcon}
       actions={
         limit && onSeeAll ? (
           <button
+            tabIndex={0}
             type="button"
             onClick={onSeeAll}
             className={cn(

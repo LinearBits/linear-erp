@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import type { JSX, ReactNode } from 'react';
-import { Download, House, RotateCw } from 'lucide-react';
+import { DownloadIcon, HouseIcon, RotateCwIcon } from 'lucide-react';
 import { PanelBoundary } from '@erp/components/PanelBoundary';
 import { BrandMark } from '../components/app/AppHeader';
 import { PAGE_NAMES, navigateTo, routeHref, type AppPage } from '../components/app/appNavigation';
@@ -28,8 +28,13 @@ function BackupButton(): JSX.Element {
   const [outcome, setOutcome] = useState<BackupOutcome | null>(null);
   return (
     <>
-      <button type="button" className="button" onClick={() => setOutcome(downloadProjectBackup())}>
-        <Download size={16} aria-hidden="true" />
+      <button
+        tabIndex={0}
+        type="button"
+        className="button"
+        onClick={() => setOutcome(downloadProjectBackup())}
+      >
+        <DownloadIcon size={16} aria-hidden="true" />
         Download a backup of this project
       </button>
       {outcome && (
@@ -59,17 +64,18 @@ export function RouteError({ error, page }: { error: Error; page: AppPage }): JS
         </p>
         <div className="app-state__actions">
           <button
+            tabIndex={0}
             type="button"
             className="button button--primary"
             onClick={() => window.location.reload()}
           >
-            <RotateCw size={16} aria-hidden="true" />
+            <RotateCwIcon size={16} aria-hidden="true" />
             Reload
           </button>
           <BackupButton />
           {page !== 'home' && (
-            <button type="button" className="button" onClick={goHome}>
-              <House size={16} aria-hidden="true" />
+            <button tabIndex={0} type="button" className="button" onClick={goHome}>
+              <HouseIcon size={16} aria-hidden="true" />
               Go to dashboard
             </button>
           )}

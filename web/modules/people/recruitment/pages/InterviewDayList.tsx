@@ -47,6 +47,7 @@ export function InterviewDayList({
               return (
                 <li key={s.id}>
                   <button
+                    tabIndex={0}
                     type="button"
                     onClick={() => onOpen(s.id)}
                     className={cn(

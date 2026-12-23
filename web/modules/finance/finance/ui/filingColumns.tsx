@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom';
-import { BadgeCheck, FilePlus2, Send } from 'lucide-react';
+import { BadgeCheckIcon, FilePlus2Icon, SendIcon } from 'lucide-react';
 import { Btn, Chip, chromeText, cn, focusRing } from '@linearbits/sdk/ui';
 import { dayMediumLabel } from '@erp/kit/days';
 import { countOf } from '@erp/kit/format';
@@ -114,7 +114,7 @@ export function filingColumns({
                 size="xs"
                 variant="primary"
                 to={generatePath(row)}
-                icon={<FilePlus2 className="size-3" />}
+                icon={<FilePlus2Icon className="size-3" />}
               >
                 Generate
               </ButtonLink>
@@ -128,7 +128,7 @@ export function filingColumns({
               <Btn
                 size="xs"
                 variant="primary"
-                icon={<Send className="size-3" />}
+                icon={<SendIcon className="size-3" />}
                 disabled={busy !== null && busy !== id}
                 loading={busy === id}
                 onClick={() => onMove(row, 'submitTaxReport')}
@@ -140,7 +140,7 @@ export function filingColumns({
               <Btn
                 size="xs"
                 variant="primary"
-                icon={<BadgeCheck className="size-3" />}
+                icon={<BadgeCheckIcon className="size-3" />}
                 disabled={busy !== null && busy !== id}
                 loading={busy === id}
                 onClick={() => onMove(row, 'approveTaxReport')}

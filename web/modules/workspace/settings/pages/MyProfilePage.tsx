@@ -1,5 +1,5 @@
 import { useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react';
-import { BadgeCheck, UserCircle, UserX } from 'lucide-react';
+import { BadgeCheckIcon, UserCircleIcon, UserXIcon } from 'lucide-react';
 import {
   chromeText,
   cn,
@@ -174,7 +174,7 @@ export default function MyProfilePage() {
 
   return (
     <ErpPage
-      icon={UserCircle}
+      icon={UserCircleIcon}
       eyebrow="Settings"
       title="My profile"
       description="Your account in this workspace and your employee record in this company."
@@ -237,7 +237,7 @@ export default function MyProfilePage() {
                 'inline-flex items-center gap-1 rounded-full bg-[var(--eh-soft)] px-2 py-0.5 font-medium text-[var(--eh-ink)]',
               )}
             >
-              <BadgeCheck aria-hidden="true" className="size-3.5" />
+              <BadgeCheckIcon aria-hidden="true" className="size-3.5" />
               {humanize(status)}
             </span>
           )}
@@ -271,7 +271,7 @@ export default function MyProfilePage() {
             <SelfServiceForm employee={e} />
           ) : (
             <EmptyState
-              icon={<UserX />}
+              icon={<UserXIcon />}
               title="No employee record in this company"
               hint="Your sign-in is not linked to an employee here. HR links it; then your phone and emergency contact can be kept up to date on this page."
             />

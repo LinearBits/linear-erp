@@ -1,15 +1,15 @@
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
-  BadgePercent,
-  CalendarClock,
-  ChartPie,
-  CirclePause,
-  Flame,
-  FlaskConical,
-  Layers,
-  Sparkles,
-  Ticket,
+  BadgePercentIcon,
+  CalendarClockIcon,
+  ChartPieIcon,
+  CirclePauseIcon,
+  FlameIcon,
+  FlaskConicalIcon,
+  LayersIcon,
+  SparklesIcon,
+  TicketIcon,
 } from 'lucide-react';
 import { Btn, chromeText, cn, EmptyState, focusRing, Meter, Skeleton } from '@linearbits/sdk/ui';
 import { erpModulePath } from '@erp/erpPaths';
@@ -112,7 +112,7 @@ export default function PromotionsHubPage() {
 
   return (
     <ErpPage
-      icon={BadgePercent}
+      icon={BadgePercentIcon}
       eyebrow="Promotions"
       title="Promotions"
       description="What is live at checkout, what ends soon, and which offers customers actually use."
@@ -122,7 +122,7 @@ export default function PromotionsHubPage() {
             <Btn
               size="sm"
               variant="quiet"
-              icon={<FlaskConical className="size-3.5" />}
+              icon={<FlaskConicalIcon className="size-3.5" />}
               onClick={() => setSimOpen(true)}
             >
               Test promotions
@@ -151,7 +151,7 @@ export default function PromotionsHubPage() {
                 id: 'active',
                 label: 'Live now',
                 value: formatCount(counts.active),
-                icon: Sparkles,
+                icon: SparklesIcon,
                 tone: counts.active > 0 ? 'good' : 'neutral',
                 to: `${ALL}?status=active`,
               },
@@ -159,7 +159,7 @@ export default function PromotionsHubPage() {
                 id: 'paused',
                 label: 'Paused',
                 value: formatCount(counts.paused),
-                icon: CirclePause,
+                icon: CirclePauseIcon,
                 tone: counts.paused > 0 ? 'warn' : 'neutral',
                 to: `${ALL}?status=paused`,
               },
@@ -168,14 +168,14 @@ export default function PromotionsHubPage() {
                 label: 'Drafts',
                 value: formatCount(counts.draft),
                 hint: upcoming.length ? `${formatCount(upcoming.length)} scheduled` : undefined,
-                icon: CalendarClock,
+                icon: CalendarClockIcon,
                 to: `${ALL}?status=draft`,
               },
               {
                 id: 'ending',
                 label: 'Ending 7d',
                 value: formatCount(ending.length),
-                icon: Flame,
+                icon: FlameIcon,
                 tone: ending.length > 0 ? 'warn' : 'neutral',
               },
               {
@@ -183,14 +183,14 @@ export default function PromotionsHubPage() {
                 label: 'Times used',
                 value: formatCount(totalUses),
                 hint: sampled ? `Latest ${formatCount(SAMPLE)}` : 'All offers',
-                icon: Ticket,
+                icon: TicketIcon,
               },
             ]}
           />
         )}
 
         {counts && (
-          <ErpSection title="By status" icon={ChartPie} padded>
+          <ErpSection title="By status" icon={ChartPieIcon} padded>
             <StatusMix
               label="Promotions by status"
               parts={STATUSES.map((status) => {
@@ -210,7 +210,7 @@ export default function PromotionsHubPage() {
           <ErpColumns cols={3}>
             <ErpSection
               title="Ending this week"
-              icon={Flame}
+              icon={FlameIcon}
               count={data.data ? ending.length : undefined}
               landmark
               bodyClassName="p-1.5"
@@ -218,7 +218,7 @@ export default function PromotionsHubPage() {
               {firstLoad ? (
                 <Skeleton className="m-1.5 h-24" ariaLabel="Loading promotions ending this week" />
               ) : ending.length === 0 ? (
-                <EmptyState className="py-5" icon={<Flame />} title="Nothing ends this week" />
+                <EmptyState className="py-5" icon={<FlameIcon />} title="Nothing ends this week" />
               ) : (
                 <ul aria-label="Promotions ending this week" className="flex flex-col">
                   {ending.map((row) => (
@@ -239,7 +239,7 @@ export default function PromotionsHubPage() {
 
             <ErpSection
               title="Most used"
-              icon={Ticket}
+              icon={TicketIcon}
               count={data.data ? used.length : undefined}
               landmark
               bodyClassName="p-1.5"
@@ -249,7 +249,7 @@ export default function PromotionsHubPage() {
               ) : used.length === 0 ? (
                 <EmptyState
                   className="py-5"
-                  icon={<Ticket />}
+                  icon={<TicketIcon />}
                   title="Not used yet"
                   hint="Uses count up as checkout applies a promotion."
                 />
@@ -290,7 +290,12 @@ export default function PromotionsHubPage() {
               )}
             </ErpSection>
 
-            <ErpSection title="Rule types" icon={Layers} padded bodyClassName="flex flex-col gap-2">
+            <ErpSection
+              title="Rule types"
+              icon={LayersIcon}
+              padded
+              bodyClassName="flex flex-col gap-2"
+            >
               {firstLoad ? (
                 <Skeleton className="h-16" ariaLabel="Loading rule types" />
               ) : (

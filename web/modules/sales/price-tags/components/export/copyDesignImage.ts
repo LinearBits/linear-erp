@@ -1,4 +1,4 @@
-import { ClipboardCopy } from 'lucide-react';
+import { ClipboardCopyIcon } from 'lucide-react';
 import type { LabelNodeShape, ProjectSettings, Product } from '../../types';
 import { effectiveTransparent } from '../../lib/rasterFormat';
 import {
@@ -111,7 +111,7 @@ export function copyImageMenuItems(
     {
       id: 'copy-image',
       label: 'Copy as image',
-      icon: ClipboardCopy,
+      icon: ClipboardCopyIcon,
       title: 'Copies a PNG at your image export resolution, ready to paste',
       onSelect: () => {
         copy(nodeId);

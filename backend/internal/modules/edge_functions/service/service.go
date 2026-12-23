@@ -7,12 +7,14 @@ import (
 	"log/slog"
 
 	"github.com/LinearBits/linear-erp/internal/modules/edge_functions/types"
+	"github.com/LinearBits/linear-erp/internal/platform/changenotify"
 	"github.com/LinearBits/linear-erp/internal/platform/crud"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/logging"
 	"github.com/LinearBits/linear-erp/internal/platform/observability"
 	"github.com/LinearBits/linear-erp/internal/platform/pluginkit"
 	"github.com/LinearBits/linear-erp/internal/platform/scripting"
+	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 )
 
 // scriptHash returns the hex-encoded SHA-256 of a function's script body. It is
@@ -51,6 +53,40 @@ func NewService(deps pluginkit.ServiceDeps) types.Service {
 		deps:    deps,
 		exec:    scripting.NewJSExecutor(),
 	}
+}
+
+func (s *defaultService) notifyChange(ctx context.Context, id string) {
+	scope := tenant.FromContext(ctx)
+	changenotify.Publish(ctx, s.deps.DB, changenotify.Event{
+		Kind:     changenotify.KindEdgeFunction,
+		TenantID: scope.TenantID,
+		ID:       id,
+	})
+}
+
+func (s *defaultService) Create(ctx context.Context, data map[string]any) (map[string]any, error) {
+	created, err := s.Service.Create(ctx, data)
+	if err == nil {
+		id, _ := created["id"].(string)
+		s.notifyChange(ctx, id)
+	}
+	return created, err
+}
+
+func (s *defaultService) Update(ctx context.Context, id string, data map[string]any) (map[string]any, error) {
+	updated, err := s.Service.Update(ctx, id, data)
+	if err == nil {
+		s.notifyChange(ctx, id)
+	}
+	return updated, err
+}
+
+func (s *defaultService) Delete(ctx context.Context, id string) error {
+	err := s.Service.Delete(ctx, id)
+	if err == nil {
+		s.notifyChange(ctx, id)
+	}
+	return err
 }
 
 func (s *defaultService) InvokeFunction(ctx context.Context, req types.InvokeFunctionRequest) (*types.InvokeFunctionResponse, error) {
@@ -98,8 +134,18 @@ func (s *defaultService) InvokeFunction(ctx context.Context, req types.InvokeFun
 
 	out, execErr := s.exec.Run(ctx, withHandleEntryPoint(scriptBody), req.Payload)
 	if execErr != nil {
-		return &types.InvokeFunctionResponse{Error: execErr.Error()}, nil
+		return &types.InvokeFunctionResponse{
+			Error:        execErr.Error(),
+			FunctionID:   funcID,
+			ScriptSHA256: hash,
+			Source:       "published",
+		}, nil
 	}
 
-	return &types.InvokeFunctionResponse{Result: out}, nil
+	return &types.InvokeFunctionResponse{
+		Result:       out,
+		FunctionID:   funcID,
+		ScriptSHA256: hash,
+		Source:       "published",
+	}, nil
 }

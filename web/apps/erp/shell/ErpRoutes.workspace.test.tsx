@@ -4,7 +4,7 @@
 import { useState } from 'react';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
-import { Boxes } from 'lucide-react';
+import { BoxesIcon } from 'lucide-react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { PlatformModule } from '@linearbits/sdk';
 import { connectErpWorkspace, resetErpSessionForTests } from '@erp-platform/api/session';
@@ -52,7 +52,7 @@ testModule.current = {
   id: 'testmod',
   title: 'Test module',
   category: 'operations',
-  icon: Boxes,
+  icon: BoxesIcon,
   pages: [{ path: 'draft', title: 'Draft', load: async () => ({ default: DraftPage }) }],
 } as unknown as PlatformModule;
 

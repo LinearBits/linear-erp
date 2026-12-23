@@ -1,14 +1,14 @@
 import { useMemo, useRef, useState, type RefObject } from 'react';
 import {
-  ArrowDownAZ,
-  ChevronDown,
-  Clock3,
-  LayoutGrid,
-  List,
-  Plus,
-  Search,
-  Upload,
-  X,
+  ArrowDownAZIcon,
+  ChevronDownIcon,
+  Clock3Icon,
+  LayoutGridIcon,
+  ListIcon,
+  PlusIcon,
+  SearchIcon,
+  UploadIcon,
+  XIcon,
 } from 'lucide-react';
 import type { ProjectDoc, ProjectSummary } from '../types';
 import { tooltipProps } from '../components/app/useTooltip';
@@ -120,11 +120,11 @@ export function RecentProjects({
           )}
           <div className="dash-empty__actions">
             <a ref={browseRef} className="button button--primary" {...appLink('templates')}>
-              <Plus size={16} strokeWidth={2.2} aria-hidden="true" />
+              <PlusIcon size={16} strokeWidth={2.2} aria-hidden="true" />
               Browse templates
             </a>
-            <button type="button" className="button" onClick={onImport}>
-              <Upload size={15} strokeWidth={2} aria-hidden="true" />
+            <button tabIndex={0} type="button" className="button" onClick={onImport}>
+              <UploadIcon size={15} strokeWidth={2} aria-hidden="true" />
               Import a project file
             </button>
           </div>
@@ -203,7 +203,7 @@ export function RecentProjects({
           {view && (
             <div className="dash-segmented" role="group" aria-label="Project view">
               {(['grid', 'list'] as const).map((mode) => {
-                const Icon = mode === 'grid' ? LayoutGrid : List;
+                const Icon = mode === 'grid' ? LayoutGridIcon : ListIcon;
                 const label = mode === 'grid' ? 'Project grid' : 'Project list';
                 return (
                   <button
@@ -211,6 +211,7 @@ export function RecentProjects({
                     type="button"
                     aria-label={label}
                     aria-pressed={mode === view[0]}
+                    tabIndex={0}
                     {...tooltipProps(label)}
                     onClick={() => view[1](mode)}
                   >
@@ -223,7 +224,7 @@ export function RecentProjects({
           {searchable ? (
             <>
               <div className="dash-search">
-                <Search
+                <SearchIcon
                   className="dash-search__icon"
                   size={15}
                   strokeWidth={2}
@@ -251,13 +252,14 @@ export function RecentProjects({
                     type="button"
                     className="dash-search__clear"
                     aria-label="Clear search"
+                    tabIndex={0}
                     {...tooltipProps('Clear search', 'esc')}
                     onClick={() => {
                       setQuery('');
                       searchRef.current?.focus();
                     }}
                   >
-                    <X size={14} strokeWidth={2} aria-hidden="true" />
+                    <XIcon size={14} strokeWidth={2} aria-hidden="true" />
                   </button>
                 ) : (
                   <kbd className="dash-search__kbd" aria-hidden="true">
@@ -270,32 +272,35 @@ export function RecentProjects({
                   type="button"
                   aria-pressed={sort === 'recent'}
                   aria-label="Recent"
+                  tabIndex={0}
                   {...tooltipProps('Sort by last edited')}
                   onClick={() => setSort('recent')}
                 >
-                  <Clock3 size={14} strokeWidth={2} aria-hidden="true" />
+                  <Clock3Icon size={14} strokeWidth={2} aria-hidden="true" />
                   <span>Recent</span>
                 </button>
                 <button
                   type="button"
                   aria-pressed={sort === 'name'}
                   aria-label="A–Z"
+                  tabIndex={0}
                   {...tooltipProps('Sort by name')}
                   onClick={() => setSort('name')}
                 >
-                  <ArrowDownAZ size={14} strokeWidth={2} aria-hidden="true" />
+                  <ArrowDownAZIcon size={14} strokeWidth={2} aria-hidden="true" />
                   <span>A–Z</span>
                 </button>
               </div>
             </>
           ) : null}
           <button
+            tabIndex={0}
             type="button"
             className="button button--small dash-new-project"
             onClick={onNewProject}
             title="Start an empty project and pick its first design"
           >
-            <Plus size={14} strokeWidth={2.2} aria-hidden="true" />
+            <PlusIcon size={14} strokeWidth={2.2} aria-hidden="true" />
             New project
           </button>
         </div>
@@ -303,9 +308,10 @@ export function RecentProjects({
 
       {matches.length === 0 ? (
         <div className="dash-empty dash-empty--compact" role="status">
-          <Search size={20} strokeWidth={1.75} aria-hidden="true" />
+          <SearchIcon size={20} strokeWidth={1.75} aria-hidden="true" />
           <p className="dash-empty__title">No projects match “{query.trim()}”</p>
           <button
+            tabIndex={0}
             ref={clearRef}
             type="button"
             className="button button--small"
@@ -344,13 +350,14 @@ export function RecentProjects({
       {!searching && matches.length > RECENT_PREVIEW_COUNT ? (
         <div className="dash-more">
           <button
+            tabIndex={0}
             type="button"
             className="dash-more__button"
             aria-expanded={showAll}
             onClick={() => setShowAll((value) => !value)}
           >
             {showAll ? 'Show fewer' : `Show all ${pluralize(matches.length, 'project')}`}
-            <ChevronDown
+            <ChevronDownIcon
               size={15}
               strokeWidth={2}
               aria-hidden="true"

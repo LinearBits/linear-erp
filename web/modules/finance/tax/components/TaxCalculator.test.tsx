@@ -19,7 +19,7 @@ function Harness() {
   const [open, setOpen] = useState(true);
   return (
     <MemoryRouter>
-      <button type="button" onClick={() => setOpen(!open)}>
+      <button tabIndex={0} type="button" onClick={() => setOpen(!open)}>
         Toggle
       </button>
       {open && (

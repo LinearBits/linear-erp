@@ -1,4 +1,4 @@
-import { CheckCircle2, MinusCircle, PlusCircle } from 'lucide-react';
+import { CheckCircle2Icon, MinusCircleIcon, PlusCircleIcon } from 'lucide-react';
 import { countOf, formatCount, formatPercent } from '@erp/kit/format';
 import { StatTile } from '@erp/components/charts/StatParts';
 import { KpiStrip } from '@erp/components/CommerceBlocks';
@@ -34,21 +34,21 @@ export function ReconciliationFigures({
         label="Balanced"
         value={rate === null ? '—' : formatPercent(rate * 100, 0)}
         hint={`${formatCount(summary.matched)} of the counted closes`}
-        icon={CheckCircle2}
+        icon={CheckCircle2Icon}
         tone="good"
       />
       <StatTile
         label="Short"
         value={money(summary.shortTotal)}
         hint={countOf(summary.short, 'close')}
-        icon={MinusCircle}
+        icon={MinusCircleIcon}
         tone={summary.short > 0 ? 'bad' : 'neutral'}
       />
       <StatTile
         label="Over"
         value={money(summary.overTotal)}
         hint={countOf(summary.over, 'close')}
-        icon={PlusCircle}
+        icon={PlusCircleIcon}
         tone={summary.over > 0 ? 'warn' : 'neutral'}
       />
       <StatTile

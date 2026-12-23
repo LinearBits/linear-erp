@@ -1,5 +1,5 @@
 import { useMemo, useRef, useState, type FormEvent } from 'react';
-import { CreditCard, ShieldCheck } from 'lucide-react';
+import { CreditCardIcon, ShieldCheckIcon } from 'lucide-react';
 import {
   Btn,
   chromeText,
@@ -191,7 +191,7 @@ export default function SecurityBillingPage() {
 
   return (
     <ErpPage
-      icon={ShieldCheck}
+      icon={ShieldCheckIcon}
       eyebrow="Settings"
       title="Security & billing"
       description="Configure workspace IP allowlist restrictions, review ERP billing plans, and manage subscription invoices."
@@ -297,6 +297,7 @@ export default function SecurityBillingPage() {
                 >
                   {(['monthly', 'yearly'] as const).map((c) => (
                     <button
+                      tabIndex={0}
                       key={c}
                       type="button"
                       aria-pressed={selectedCycle === c}
@@ -314,7 +315,7 @@ export default function SecurityBillingPage() {
               <Btn
                 size="xs"
                 variant="ghost"
-                icon={<CreditCard className="size-3.5" />}
+                icon={<CreditCardIcon className="size-3.5" />}
                 disabled={!owner || !sub || (billingBusy !== null && billingBusy !== 'portal')}
                 title={
                   !owner
@@ -363,7 +364,7 @@ export default function SecurityBillingPage() {
               )}
               {plans.length === 0 ? (
                 <EmptyState
-                  icon={<CreditCard />}
+                  icon={<CreditCardIcon />}
                   title="No self-serve plans available"
                   hint="Billing plans are managed by your platform operator until Stripe billing is configured."
                 />

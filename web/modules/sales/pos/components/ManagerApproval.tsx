@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { Loader2, ShieldCheck } from 'lucide-react';
+import { Loader2Icon, ShieldCheckIcon } from 'lucide-react';
 import { Btn, chromeText, cn, Field, INPUT_CLS, RADIUS_SHELL } from '@linearbits/sdk/ui';
 import type { ErpRecord } from '@erp/kit/entity';
 import { callErpFunction } from '@erp-platform/api/client';
@@ -211,7 +211,7 @@ export function ManagerApproval({
     >
       <header className="flex items-start gap-2.5">
         <span aria-hidden="true" className="erp-chip erp-chip--solid size-8">
-          <ShieldCheck aria-hidden="true" className="size-4" />
+          <ShieldCheckIcon aria-hidden="true" className="size-4" />
         </span>
         <div className="min-w-0 flex-1">
           <h3 className={cn(chromeText.sm, 'font-semibold text-ink')}>
@@ -245,7 +245,7 @@ export function ManagerApproval({
       {mode === 'remote' &&
         (remote.kind === 'waiting' ? (
           <div className="flex flex-wrap items-center gap-2" aria-live="polite">
-            <Loader2
+            <Loader2Icon
               aria-hidden="true"
               className="size-4 animate-spin text-[var(--eh-ink)] motion-reduce:animate-none"
             />

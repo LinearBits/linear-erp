@@ -1,6 +1,6 @@
 import { useEffect, useRef, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowUpRight, Check, X } from 'lucide-react';
+import { ArrowUpRightIcon, CheckIcon, XIcon } from 'lucide-react';
 import { hueForName } from '@linearbits/sdk';
 import { Btn, Chip, chromeText, cn, focusRing, TextInput } from '@linearbits/sdk/ui';
 import { formatDateTime } from '@erp/kit/format';
@@ -135,7 +135,8 @@ export function RequestCard({
               'inline-flex items-center gap-0.5 font-medium text-[var(--eh-ink)] hover:underline',
             )}
           >
-            Open the record <ArrowUpRight aria-hidden="true" className="size-3 rtl:-scale-x-100" />
+            Open the record{' '}
+            <ArrowUpRightIcon aria-hidden="true" className="size-3 rtl:-scale-x-100" />
           </Link>
         )}
       </div>
@@ -197,7 +198,7 @@ export function RequestCard({
               variant="primary"
               loading={deciding}
               disabled={busy && !deciding}
-              icon={<Check className="size-3.5" />}
+              icon={<CheckIcon className="size-3.5" />}
               onClick={onApprove}
               title="Approve (a)"
               aria-keyshortcuts={active ? 'a' : undefined}
@@ -208,7 +209,7 @@ export function RequestCard({
               size="sm"
               variant="ghost"
               disabled={busy}
-              icon={<X className="size-3.5" />}
+              icon={<XIcon className="size-3.5" />}
               onClick={onStartReject}
               title="Reject (r)"
               aria-keyshortcuts={active ? 'r' : undefined}

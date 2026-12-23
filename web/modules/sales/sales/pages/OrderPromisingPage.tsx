@@ -1,6 +1,12 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { CalendarClock, CircleCheck, PackageSearch, PackageX, ShoppingCart } from 'lucide-react';
+import {
+  CalendarClockIcon,
+  CircleCheckIcon,
+  PackageSearchIcon,
+  PackageXIcon,
+  ShoppingCartIcon,
+} from 'lucide-react';
 import { Chip, chromeText, cn, Field, focusRing, TextInput } from '@linearbits/sdk/ui';
 import { dayLongLabel } from '@erp/kit/days';
 import { formatCount, formatQuantity } from '@erp/kit/format';
@@ -261,7 +267,7 @@ export default function OrderPromisingPage() {
 
   return (
     <ErpPage
-      icon={PackageSearch}
+      icon={PackageSearchIcon}
       eyebrow="Sales"
       title="Order promising"
       description="Which open orders stock cannot fill on their day, and what is free to promise."
@@ -294,27 +300,27 @@ export default function OrderPromisingPage() {
                   value={formatCount(summary.orders_at_risk)}
                   hint={`Of ${formatCount(summary.open_orders)} open orders with products`}
                   tone={summary.orders_at_risk ? 'bad' : 'good'}
-                  icon={CalendarClock}
+                  icon={CalendarClockIcon}
                 />
                 <StatTile
                   label="Units short"
                   value={formatQuantity(summary.units_short)}
                   hint="On the day the orders are due"
                   tone={summary.units_short ? 'warn' : 'neutral'}
-                  icon={PackageX}
+                  icon={PackageXIcon}
                 />
                 <StatTile
                   label="Products short"
                   value={formatCount(summary.products_short)}
                   hint={`Of ${formatCount(summary.products)} on open orders`}
                   tone={summary.products_short ? 'warn' : 'neutral'}
-                  icon={PackageSearch}
+                  icon={PackageSearchIcon}
                 />
                 <StatTile
                   label="Open orders"
                   value={formatCount(summary.open_orders)}
                   hint="Confirmed or in progress, not yet invoiced"
-                  icon={ShoppingCart}
+                  icon={ShoppingCartIcon}
                 />
               </>
             ) : (
@@ -336,7 +342,7 @@ export default function OrderPromisingPage() {
                 rows={promising.orders}
                 rowKey={orderKey}
                 empty={{
-                  icon: <CircleCheck />,
+                  icon: <CircleCheckIcon />,
                   title: 'Every open order can be filled on its day',
                   hint: 'Stock, and the purchase orders with an expected day, cover them all.',
                 }}
@@ -354,7 +360,7 @@ export default function OrderPromisingPage() {
                 }}
                 activeKey={open ?? undefined}
                 empty={{
-                  icon: <ShoppingCart />,
+                  icon: <ShoppingCartIcon />,
                   title: 'No open orders for products',
                   hint: 'Confirmed sales orders appear here until they are invoiced.',
                 }}
@@ -415,7 +421,7 @@ export default function OrderPromisingPage() {
                 columns={SHORTFALL_COLUMNS}
                 rows={openProduct.shortfalls}
                 rowKey={shortfallKey}
-                empty={{ icon: <CircleCheck />, title: 'No order falls short' }}
+                empty={{ icon: <CircleCheckIcon />, title: 'No order falls short' }}
               />
             )}
             <DataTable
@@ -423,7 +429,7 @@ export default function OrderPromisingPage() {
               columns={TIMELINE_COLUMNS}
               rows={openProduct.timeline}
               rowKey={dayKey}
-              empty={{ icon: <CalendarClock />, title: 'Nothing changes' }}
+              empty={{ icon: <CalendarClockIcon />, title: 'Nothing changes' }}
             />
           </div>
         )}

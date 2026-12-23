@@ -1,5 +1,5 @@
 import { useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { Search } from 'lucide-react';
+import { SearchIcon } from 'lucide-react';
 import { Btn, chromeText, cn, focusRing, TextInput } from '@linearbits/sdk/ui';
 import { Segments } from '@erp/components/Segments';
 import type { ErpRecord } from '@erp/kit/entity';
@@ -102,7 +102,7 @@ export function DocumentPreview({
           {lines.length > 0 && (
             <div className="flex flex-wrap items-center gap-2 border-b border-edge px-3 py-2">
               <div className="relative min-w-0 flex-1 basis-44">
-                <Search
+                <SearchIcon
                   aria-hidden="true"
                   className="absolute start-2 top-1/2 size-3.5 -translate-y-1/2 text-ink3"
                 />

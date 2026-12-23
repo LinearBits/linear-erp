@@ -1,5 +1,5 @@
 import type { KeyboardEvent as ReactKeyboardEvent, RefObject } from 'react';
-import { ArrowRight, Star, X } from 'lucide-react';
+import { ArrowRightIcon, StarIcon, XIcon } from 'lucide-react';
 import type { LabelTemplate, TemplateTheme } from '@linearbits/label-templates';
 import { SIZE_CATEGORIES } from '../catalog/sizes';
 import { tooltipProps } from '../components/app/useTooltip';
@@ -115,10 +115,11 @@ export function TemplateDetail({
               )}
               aria-pressed={favorite}
               aria-label={`Favourite ${template.name}`}
+              tabIndex={0}
               {...tooltipProps(favorite ? 'Remove from favourites' : 'Add to favourites')}
               onClick={onToggleFavorite}
             >
-              <Star size={16} aria-hidden="true" />
+              <StarIcon size={16} aria-hidden="true" />
             </button>
             {isSheet ? (
               <button
@@ -126,10 +127,11 @@ export function TemplateDetail({
                 type="button"
                 className="template-detail__icon-button"
                 aria-label="Close details"
+                tabIndex={0}
                 {...tooltipProps('Close', 'esc')}
                 onClick={onClose}
               >
-                <X size={16} aria-hidden="true" />
+                <XIcon size={16} aria-hidden="true" />
               </button>
             ) : null}
           </div>
@@ -174,12 +176,13 @@ export function TemplateDetail({
 
         <div className="template-detail__footer">
           <button
+            tabIndex={0}
             type="button"
             className="button button--primary template-detail__use"
             onClick={onUse}
           >
             Use this template
-            <ArrowRight size={16} aria-hidden="true" className="template-detail__use-arrow" />
+            <ArrowRightIcon size={16} aria-hidden="true" className="template-detail__use-arrow" />
           </button>
           <p className="template-detail__footnote">
             {startsNewProject ? (

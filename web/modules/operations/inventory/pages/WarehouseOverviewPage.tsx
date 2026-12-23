@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { LayoutGrid, Table2, Warehouse } from 'lucide-react';
+import { LayoutGridIcon, Table2Icon, WarehouseIcon } from 'lucide-react';
 import { Btn, chromeText, cn, EmptyState, Skeleton } from '@linearbits/sdk/ui';
 import { erpModulePath } from '@erp/erpPaths';
 import type { ErpRecord } from '@erp/kit/entity';
@@ -44,8 +44,8 @@ const TYPE_LABEL: Record<string, string> = {
 const VIEWS = ['cards', 'table'] as const;
 type View = (typeof VIEWS)[number];
 const VIEW_OPTIONS: readonly ViewToggleOption<View>[] = [
-  { value: 'cards', label: 'Cards', icon: LayoutGrid },
-  { value: 'table', label: 'Table', icon: Table2 },
+  { value: 'cards', label: 'Cards', icon: LayoutGridIcon },
+  { value: 'table', label: 'Table', icon: Table2Icon },
 ];
 const SORT_KEYS = {
   name: (row: WarehouseRow) => row.name,
@@ -184,7 +184,7 @@ export default function WarehouseOverviewPage() {
 
   return (
     <ErpPage
-      icon={Warehouse}
+      icon={WarehouseIcon}
       eyebrow="Inventory"
       title="Warehouses at a glance"
       description="What each warehouse holds: value at cost, SKUs, units, and how much is already reserved for orders."
@@ -273,7 +273,7 @@ export default function WarehouseOverviewPage() {
           <Skeleton className="h-48" />
         ) : rows.length === 0 ? (
           <EmptyState
-            icon={<Warehouse />}
+            icon={<WarehouseIcon />}
             title="No warehouses yet"
             hint="Add the places stock is kept; each one is counted and valued here."
             action={
@@ -348,14 +348,14 @@ export default function WarehouseOverviewPage() {
                   ) : undefined
                 }
                 empty={{
-                  icon: <Warehouse />,
+                  icon: <WarehouseIcon />,
                   title: 'Every warehouse is empty',
                   ...(emptyAction ? { action: emptyAction } : {}),
                 }}
               />
             ) : shown.length === 0 ? (
               <EmptyState
-                icon={<Warehouse />}
+                icon={<WarehouseIcon />}
                 title="Every warehouse is empty"
                 action={emptyAction}
               />

@@ -93,6 +93,16 @@ Later steps branch on the decision with a condition whose expression reads it th
 
 Logic graphs never get the rules port (`logicGraphEnv`), so a rule cannot decide another rule.
 
+## Dynamic Automation Catalog, Publish Lifecycle & Live Sync
+
+The module exposes one live, tenant-scoped, module-aware catalog and full dependency safety across rules, decision trees, workflows, Edge Functions, and ERP modules:
+
+- **Automation Catalog (`GET /api/v1/workflow/tenants/{tenantId}/catalog`):** aggregates live `nodes.Registry` entries, ERP entities and module enablement flags, `erp-record-action` lifecycle verbs merged with the live `functions.Registry.ListLifecycles()`, `erp.KnownEvents`, `logic/catalog` (including `custom.<slug>`), company decision tables, and `serverless_functions`.
+- **Call Edge Function (`edge-function` node):** invokes published (`active = true`) Edge Functions via the sandboxed JS executor and records `{functionId, functionName, scriptSha256, source}` in its `trace` output. Workflow test runs (`Env.TestRun`) may preview drafts and mark `source: "draft"`. Pure JDM logic graphs never receive `Env.EdgeFunctions` or `Env.Rules`.
+- **Draft → Validate → Publish for Workflows (`POST /api/v1/workflow/tenants/{tenantId}/workflows/{id}/publish`):** validates both the graph structure and live dependencies (enabled modules, published custom rules, non-process rules, published decision tables, published Edge Functions, valid entities and lifecycle verbs). Published workflows execute their immutable `coderevision` snapshot while drafts are edited safely in isolation; test runs always run the draft. Legacy enabled workflows with no published revision yet keep running their stored graph until first publish.
+- **Cross-replica & Cross-tab Live Sync (`internal/platform/changenotify`):** rule publishes (`rulecache.Forget`), workflow publishes/toggles/deletes, Edge Function writes, and module toggles broadcast over PostgreSQL `LISTEN/NOTIFY` (`linear_automation_changes`) and stream to open Studio tabs over `GET /api/v1/workflow/tenants/{tenantId}/events/stream` (plus same-browser `BroadcastChannel`).
+- **Dependency Impact ("Where used") (`GET /api/v1/workflow/tenants/{tenantId}/dependencies?kind=rule|decision_table|edge_function|entity|module&id=<key>`):** returns referencing workflows (distinguishing `inPublished` vs `inDraft`) and module/entity hooks. Surfaced in Logic Studio, Edge Functions (with unpublish/delete warnings), and Settings → Apps (with module deactivation warnings).
+
 ## Browsing
 
 Rules and workflows can be reached from several places:

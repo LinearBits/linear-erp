@@ -146,7 +146,7 @@ export function StatementLineSheet({
               </>
             )}
             . You come back here to match it. Imported by mistake?{' '}
-            <button type="button" className={LINK} onClick={() => setConfirming(true)}>
+            <button type="button" tabIndex={0} className={LINK} onClick={() => setConfirming(true)}>
               Remove this line
             </button>
             .

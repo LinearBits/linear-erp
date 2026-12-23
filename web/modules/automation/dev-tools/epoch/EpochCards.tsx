@@ -1,13 +1,13 @@
 import { useMemo, useRef } from 'react';
 import {
-  Braces,
-  CalendarPlus,
-  Code2,
-  Globe2,
-  Sparkles,
-  TimerReset,
-  TriangleAlert,
-  X,
+  BracesIcon,
+  CalendarPlusIcon,
+  Code2Icon,
+  Globe2Icon,
+  SparklesIcon,
+  TimerResetIcon,
+  TriangleAlertIcon,
+  XIcon,
 } from 'lucide-react';
 import { useFocusRescue } from '@erp/components/focusRescue';
 import { formatCount, formatDecimal } from '@erp/kit/format';
@@ -47,7 +47,7 @@ export function WorldCard({ epoch, onFocus }: CardProps) {
         kind="compact"
         eyebrow="text-emerald-600 dark:text-emerald-400"
         step="02"
-        icon={<Globe2 size={12} />}
+        icon={<Globe2Icon size={12} />}
         lead="Next"
         action="Compare"
         title="See it everywhere"
@@ -68,6 +68,7 @@ export function WorldCard({ epoch, onFocus }: CardProps) {
               className={`group relative min-w-0 ${index === 0 ? 'col-span-2' : ''}`}
             >
               <button
+                tabIndex={0}
                 className={`world-row grid min-h-11 w-full min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-2 rounded-xl border p-2 text-start transition hover:border-emerald-500/30 hover:bg-emerald-50 dark:hover:bg-emerald-500/10 ${zone === entry.id ? 'is-selected border-emerald-500/30 bg-emerald-50 dark:bg-emerald-500/10' : 'border-edge bg-panel2'}`}
                 type="button"
                 aria-pressed={zone === entry.id}
@@ -92,6 +93,7 @@ export function WorldCard({ epoch, onFocus }: CardProps) {
               </button>
               {custom && (
                 <button
+                  tabIndex={0}
                   type="button"
                   className="nodrag absolute -end-1.5 -top-1.5 grid size-4 cursor-pointer place-items-center rounded-full border border-edge bg-panel text-ink3 opacity-0 transition-opacity hover:text-bad focus-visible:opacity-100 group-hover:opacity-100 max-[620px]:size-6 max-[620px]:opacity-100 [@media(hover:none)]:opacity-100"
                   aria-label={`Remove ${entry.city}`}
@@ -99,7 +101,7 @@ export function WorldCard({ epoch, onFocus }: CardProps) {
                   title={`Remove ${entry.city}`}
                   onClick={() => epoch.removeZone(entry.id)}
                 >
-                  <X size={10} aria-hidden="true" />
+                  <XIcon size={10} aria-hidden="true" />
                 </button>
               )}
             </div>
@@ -148,7 +150,7 @@ export function FormatsCard({ epoch, onFocus }: CardProps) {
         kind="compact"
         eyebrow="text-accent-text"
         step="03"
-        icon={<Braces size={12} />}
+        icon={<BracesIcon size={12} />}
         lead="Take it"
         action="Copy"
         title="Copy what you need"
@@ -202,20 +204,21 @@ export function RelativeCard({ epoch, onFocus }: CardProps) {
         kind="compact"
         eyebrow="text-amber-600 dark:text-amber-400"
         step="04"
-        icon={<TimerReset size={12} />}
+        icon={<TimerResetIcon size={12} />}
         lead="Play"
         action="Explore"
         title="Move through time"
         onFocus={onFocus}
       >
         <button
+          tabIndex={0}
           className={`nodrag ${COPY_BUTTON}`}
           type="button"
           onClick={epoch.downloadIcs}
           aria-label="Download this moment as a calendar event"
           title="Download .ics calendar event"
         >
-          <CalendarPlus size={14} />
+          <CalendarPlusIcon size={14} />
         </button>
       </CardHeading>
       <div className="relative-hero mt-3 rounded-[14px] bg-amber-50 p-3 dark:bg-amber-400/10">
@@ -241,13 +244,28 @@ export function RelativeCard({ epoch, onFocus }: CardProps) {
         <span>+7 days</span>
       </div>
       <div className="relative-presets mt-2.5 grid grid-cols-3 gap-1.5">
-        <button className={SMALL_BUTTON} type="button" onClick={() => epoch.setRelativeHours(-24)}>
+        <button
+          tabIndex={0}
+          className={SMALL_BUTTON}
+          type="button"
+          onClick={() => epoch.setRelativeHours(-24)}
+        >
           Yesterday
         </button>
-        <button className={SMALL_BUTTON} type="button" onClick={() => epoch.setRelativeHours(0)}>
+        <button
+          tabIndex={0}
+          className={SMALL_BUTTON}
+          type="button"
+          onClick={() => epoch.setRelativeHours(0)}
+        >
           Now
         </button>
-        <button className={SMALL_BUTTON} type="button" onClick={() => epoch.setRelativeHours(24)}>
+        <button
+          tabIndex={0}
+          className={SMALL_BUTTON}
+          type="button"
+          onClick={() => epoch.setRelativeHours(24)}
+        >
           Tomorrow
         </button>
       </div>
@@ -278,7 +296,7 @@ export function CodeCard({ epoch, onFocus }: CardProps) {
         kind="compact"
         eyebrow="text-rose-600 dark:text-rose-400"
         step="05"
-        icon={<Code2 size={12} />}
+        icon={<Code2Icon size={12} />}
         lead="Finish"
         action="Ship"
         title="Drop it into code"
@@ -299,6 +317,7 @@ export function CodeCard({ epoch, onFocus }: CardProps) {
       >
         {CODE_LANGUAGES.map((entry) => (
           <button
+            tabIndex={0}
             className={`min-h-7 shrink-0 rounded-lg px-2.5 text-[8px] font-bold transition max-[620px]:min-h-8 max-[620px]:flex-1 ${language === entry ? 'is-active bg-rose-500 text-white' : 'bg-panel2 text-ink3 hover:bg-rose-500 hover:text-white'}`}
             key={entry}
             onClick={() => {
@@ -317,7 +336,7 @@ export function CodeCard({ epoch, onFocus }: CardProps) {
       </pre>
       <div className="horizon-card mt-2 grid grid-cols-[auto_minmax(0,1fr)_minmax(55px,.75fr)_auto] items-center gap-2 rounded-xl bg-rose-50 p-2 text-rose-500 dark:bg-rose-500/10 dark:text-rose-400">
         <span className="horizon-icon grid size-7 place-items-center rounded-lg bg-rose-500/10">
-          <TriangleAlert size={15} />
+          <TriangleAlertIcon size={15} />
         </span>
         <div>
           <strong className="block text-[9px] text-ink">The 2038 horizon</strong>
@@ -331,7 +350,7 @@ export function CodeCard({ epoch, onFocus }: CardProps) {
             style={{ width: `${horizonProgress}%` }}
           />
         </div>
-        <Sparkles size={14} />
+        <SparklesIcon size={14} />
       </div>
     </section>
   );

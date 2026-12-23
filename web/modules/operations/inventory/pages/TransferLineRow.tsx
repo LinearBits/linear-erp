@@ -1,4 +1,4 @@
-import { Trash2 } from 'lucide-react';
+import { Trash2Icon } from 'lucide-react';
 import { Btn, chromeText, cn, Field, INPUT_CLS, TextInput } from '@linearbits/sdk/ui';
 import type { ErpRecord } from '@erp/kit/entity';
 import { formatQuantity } from '@erp/kit/format';
@@ -104,7 +104,7 @@ export function TransferLineRow({
           variant="quiet"
           aria-label={`Remove item ${index + 1}`}
           disabled={!canRemove}
-          icon={<Trash2 className="size-3.5" />}
+          icon={<Trash2Icon className="size-3.5" />}
           onClick={onRemove}
         />
       </div>

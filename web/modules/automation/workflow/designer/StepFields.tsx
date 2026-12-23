@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { Plus, X } from 'lucide-react';
+import { PlusIcon, XIcon } from 'lucide-react';
 import {
   Btn,
   chromeText,
@@ -12,6 +12,7 @@ import {
   TextInput,
 } from '@linearbits/sdk/ui';
 import { countOf } from '@erp/kit/format';
+import { useAutomationCatalog } from '../lib/automationCatalog';
 import { nextCaseId } from '../lib/graph';
 import {
   branchCaseLabel,
@@ -27,6 +28,7 @@ import {
 import { DELAY_UNITS, type WorkflowNode, type WorkflowNodeData } from '../lib/types';
 import { DELAY_UNIT_LABELS } from '../ui/visuals';
 import { ActionFields } from './ActionFields';
+import { EntityTypePicker } from './EntityTypePicker';
 import { MONO_CLS, SELECT_CLS, type Patch } from './fieldKit';
 
 const OTHER_EVENT = '__other';
@@ -57,11 +59,26 @@ function TriggerFields({
   readonly data: WorkflowNodeData;
   readonly onChange: Patch;
 }) {
+  const catalog = useAutomationCatalog();
   const event = data.event ?? '';
-  const known = TRIGGER_EVENTS.some((e) => e.value === event);
+  const staticKnown = TRIGGER_EVENTS.some((e) => e.value === event);
+  const liveErpTriggers = (catalog.data?.triggers ?? []).filter(
+    (t) =>
+      t.category === 'erp' && t.eventName && !TRIGGER_EVENTS.some((e) => e.value === t.eventName),
+  );
+  const liveKnown = liveErpTriggers.some((t) => t.eventName === event);
+  const known = staticKnown || liveKnown;
+  const selectedLive = liveErpTriggers.find((t) => t.eventName === event);
   return (
     <>
-      <Field label="Starts when">
+      <Field
+        label="Starts when"
+        error={
+          selectedLive && !selectedLive.moduleEnabled
+            ? `Module "${selectedLive.module}" is disabled for this workspace.`
+            : undefined
+        }
+      >
         <select
           className={SELECT_CLS}
           value={known ? event : OTHER_EVENT}
@@ -78,6 +95,15 @@ function TriggerFields({
               ))}
             </optgroup>
           ))}
+          {liveErpTriggers.length > 0 && (
+            <optgroup label="All ERP module events">
+              {liveErpTriggers.map((t) => (
+                <option key={t.eventName} value={t.eventName}>
+                  {t.label} ({t.eventName}){t.moduleEnabled ? '' : ' — module off'}
+                </option>
+              ))}
+            </optgroup>
+          )}
           <option value={OTHER_EVENT}>Another ERP event…</option>
         </select>
       </Field>
@@ -114,13 +140,15 @@ function TriggerFields({
         </Field>
       )}
       {RECORD_TYPE_EVENTS.has(event) && (
-        <Field label="Record type" hint="Any record when empty.">
-          <TextInput
-            value={data.entityType ?? ''}
-            placeholder="Invoice"
-            onChange={(e) => onChange({ entityType: e.target.value })}
-          />
-        </Field>
+        <EntityTypePicker
+          label="Record type"
+          value={data.entityType ?? ''}
+          capability="any"
+          allowEmpty
+          emptyLabel="Any record"
+          hint="Any record when empty."
+          onValue={(entityType) => onChange({ entityType })}
+        />
       )}
       {event === STATUS_CHANGE_EVENT && (
         <Field label="Moved to status" hint="Any status when empty.">
@@ -177,6 +205,7 @@ function BranchFields({
               />
             </Field>
             <button
+              tabIndex={0}
               type="button"
               aria-label={`Remove ${branchCaseLabel(c, index)}`}
               onClick={() => onChange({ cases: cases.filter((other) => other.id !== c.id) })}
@@ -186,14 +215,14 @@ function BranchFields({
                 'mb-1 grid size-7 shrink-0 place-items-center text-ink3 hover:bg-badbg hover:text-bad',
               )}
             >
-              <X aria-hidden="true" className="size-3.5" />
+              <XIcon aria-hidden="true" className="size-3.5" />
             </button>
           </li>
         ))}
       </ul>
       <Btn
         variant="ghost"
-        icon={<Plus aria-hidden="true" className="size-3.5" />}
+        icon={<PlusIcon aria-hidden="true" className="size-3.5" />}
         onClick={() =>
           onChange({ cases: [...cases, { id: nextCaseId(cases), label: '', match: '' }] })
         }

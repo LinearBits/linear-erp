@@ -1,4 +1,4 @@
-import { Braces } from 'lucide-react';
+import { BracesIcon } from 'lucide-react';
 import { chromeText, cn, focusRing } from '@linearbits/sdk/ui';
 import { SAMPLE_GROUPS, SNIPPETS, fieldToken } from '../lib/sampleData';
 import { GroupTitle } from './TemplateParts';
@@ -36,6 +36,7 @@ export function SampleDataPanel({
           </GroupTitle>
           {group.fields.map((field) => (
             <button
+              tabIndex={!canEdit ? -1 : 0}
               key={field.key}
               type="button"
               disabled={!canEdit}
@@ -53,6 +54,7 @@ export function SampleDataPanel({
         <GroupTitle>Pieces</GroupTitle>
         {pieces.map((s) => (
           <button
+            tabIndex={!canEdit ? -1 : 0}
             key={s.label}
             type="button"
             disabled={!canEdit}
@@ -60,7 +62,7 @@ export function SampleDataPanel({
             title={s.code}
             className={cn(ITEM, 'items-center gap-1.5 text-ink')}
           >
-            <Braces aria-hidden="true" className="size-3 shrink-0 text-ink3" />
+            <BracesIcon aria-hidden="true" className="size-3 shrink-0 text-ink3" />
             <span className="truncate">{s.label}</span>
           </button>
         ))}

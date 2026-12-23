@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react';
-import { Plus } from 'lucide-react';
+import { PlusIcon } from 'lucide-react';
 import { Btn, cn, Field, INPUT_CLS, TextInput } from '@linearbits/sdk/ui';
 import { ErpStack } from '@erp/components/PageKit';
 import { Sheet } from '@erp/components/Sheet';
@@ -151,7 +151,7 @@ export function CreateCustomTableSheet({
               variant="primary"
               disabled={!canSubmit}
               loading={busy}
-              icon={<Plus aria-hidden="true" className="size-3.5" />}
+              icon={<PlusIcon aria-hidden="true" className="size-3.5" />}
             >
               Create custom table
             </Btn>

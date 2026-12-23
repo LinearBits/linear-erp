@@ -1,5 +1,12 @@
 import { useState } from 'react';
-import { ArrowRight, Boxes, Landmark, RotateCcw, ShoppingCart, Users } from 'lucide-react';
+import {
+  ArrowRightIcon,
+  BoxesIcon,
+  LandmarkIcon,
+  RotateCcwIcon,
+  ShoppingCartIcon,
+  UsersIcon,
+} from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { cn } from '@/lib/utils/cn';
 import { LandingFeedbackBadge } from '@/shell/landing/LandingPrimitives';
@@ -75,15 +82,16 @@ export function ErpLiveWorkflowDemo({ signedIn }: { readonly signedIn: boolean }
     <div className="lb-stage" data-testid="erp-live-workflow-demo">
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border-muted bg-surface-75 px-3.5 py-2.5">
         <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-foreground">
-          <Boxes className="size-3.5 text-accent" aria-hidden="true" />
+          <BoxesIcon className="size-3.5 text-accent" aria-hidden="true" />
           Live Open ERP Sync Preview
         </span>
         <button
+          tabIndex={0}
           type="button"
           onClick={() => setState(INITIAL)}
           className="inline-flex items-center gap-1 text-xs font-medium text-foreground-light hover:text-foreground"
         >
-          <RotateCcw className="size-3" aria-hidden="true" />
+          <RotateCcwIcon className="size-3" aria-hidden="true" />
           Reset
         </button>
       </div>
@@ -116,15 +124,16 @@ export function ErpLiveWorkflowDemo({ signedIn }: { readonly signedIn: boolean }
         <div className="grid grid-cols-2 gap-2" role="group" aria-label="Simulate ERP transactions">
           {(
             [
-              { id: 'pos', label: 'POS Sale (+$360)', icon: ShoppingCart },
-              { id: 'transfer', label: 'Transfer Stock (10)', icon: Boxes },
-              { id: 'po', label: 'Receive PO (+40)', icon: Landmark },
-              { id: 'payroll', label: 'Run Payroll', icon: Users },
+              { id: 'pos', label: 'POS Sale (+$360)', icon: ShoppingCartIcon },
+              { id: 'transfer', label: 'Transfer Stock (10)', icon: BoxesIcon },
+              { id: 'po', label: 'Receive PO (+40)', icon: LandmarkIcon },
+              { id: 'payroll', label: 'Run Payroll', icon: UsersIcon },
             ] as const
           ).map((btn) => {
             const Icon = btn.icon;
             return (
               <button
+                tabIndex={0}
                 key={btn.id}
                 type="button"
                 onClick={() => run(btn.id)}
@@ -156,7 +165,7 @@ export function ErpLiveWorkflowDemo({ signedIn }: { readonly signedIn: boolean }
             className="inline-flex items-center gap-1 font-semibold text-accent hover:underline"
           >
             {signedIn ? 'Open ERP Workspace' : 'Compare ERP plans'}
-            <ArrowRight className="size-3.5" aria-hidden="true" />
+            <ArrowRightIcon className="size-3.5" aria-hidden="true" />
           </Link>
         </div>
       </div>

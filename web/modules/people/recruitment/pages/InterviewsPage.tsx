@@ -1,5 +1,5 @@
 import { useId, useMemo, useState } from 'react';
-import { CalendarDays, List, MonitorPlay } from 'lucide-react';
+import { CalendarDaysIcon, ListIcon, MonitorPlayIcon } from 'lucide-react';
 import { Btn, chromeText, cn, useToast } from '@linearbits/sdk/ui';
 import { countOf, formatCount } from '@erp/kit/format';
 import { fetchEntitiesById } from '@erp-platform/api/client';
@@ -37,8 +37,8 @@ import { NewInterviewForm } from './NewInterviewForm';
 type View = 'list' | 'days';
 const VIEW_MODES: readonly View[] = ['list', 'days'];
 const VIEWS: readonly ViewToggleOption<View>[] = [
-  { value: 'list', label: 'List', icon: List },
-  { value: 'days', label: 'By day', icon: CalendarDays },
+  { value: 'list', label: 'List', icon: ListIcon },
+  { value: 'days', label: 'By day', icon: CalendarDaysIcon },
 ];
 
 /**
@@ -126,7 +126,7 @@ export default function InterviewsPage() {
 
   return (
     <ErpPage
-      icon={MonitorPlay}
+      icon={MonitorPlayIcon}
       eyebrow="Recruitment"
       title="Interviews"
       description="Interview rooms for candidates. Tie each room to the application, turn the candidate's guest link on or off, and end it when you are done."
@@ -221,7 +221,7 @@ export default function InterviewsPage() {
                   empty={
                     hiddenEnded
                       ? {
-                          icon: <MonitorPlay />,
+                          icon: <MonitorPlayIcon />,
                           title: 'No live rooms on this page',
                           hint: 'Every room here has ended. Turn off “Live rooms only” to see them.',
                           action: (
@@ -231,7 +231,7 @@ export default function InterviewsPage() {
                           ),
                         }
                       : {
-                          icon: <MonitorPlay />,
+                          icon: <MonitorPlayIcon />,
                           title: page > 1 ? 'No interviews on this page' : 'No interviews yet',
                           hint:
                             page > 1

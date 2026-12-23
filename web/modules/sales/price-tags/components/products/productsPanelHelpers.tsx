@@ -1,5 +1,5 @@
 import type { JSX } from 'react';
-import { FileUp, ImagePlus } from 'lucide-react';
+import { FileUpIcon, ImagePlusIcon } from 'lucide-react';
 import { accountLocalKey, readAccountLocalItem } from '@/lib/persistence/moduleState';
 
 export const SORT_STORAGE_KEY = 'lb.erp.price-tags.product-sort:v1';
@@ -35,7 +35,7 @@ export function ProductsDropCard({ kind }: { kind: 'photos' | 'prices' }): JSX.E
     <div className="products-panel__drop" aria-hidden="true">
       <div className="products-panel__drop-card">
         <span className="import-drop__icon">
-          {photos ? <ImagePlus size={20} /> : <FileUp size={20} />}
+          {photos ? <ImagePlusIcon size={20} /> : <FileUpIcon size={20} />}
         </span>
         <strong>{photos ? 'Drop photos to match them' : 'Drop a price list to import it'}</strong>
         <span>

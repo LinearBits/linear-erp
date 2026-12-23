@@ -1,14 +1,14 @@
 import { useDeferredValue, useId, useMemo, useRef } from 'react';
 import { Link } from 'react-router-dom';
 import {
-  AlarmClock,
-  ArrowRight,
-  CheckCircle2,
-  Flame,
-  KanbanSquare,
-  List,
-  ListTodo,
-  RefreshCw,
+  AlarmClockIcon,
+  ArrowRightIcon,
+  CheckCircle2Icon,
+  FlameIcon,
+  KanbanSquareIcon,
+  ListIcon,
+  ListTodoIcon,
+  RefreshCwIcon,
   type LucideIcon,
 } from 'lucide-react';
 import { areBackendCodesEnabled } from '@linearbits/sdk';
@@ -49,8 +49,8 @@ const LIMIT = 200;
 const PRIORITIES: readonly PriorityView[] = PRIORITY_VIEWS.map((p) => p.value);
 
 const VIEW_OPTIONS: readonly { value: TaskView; label: string; icon: LucideIcon }[] = [
-  { value: 'board', label: 'Board', icon: KanbanSquare },
-  { value: 'list', label: 'List', icon: List },
+  { value: 'board', label: 'Board', icon: KanbanSquareIcon },
+  { value: 'list', label: 'List', icon: ListIcon },
 ];
 
 interface Tile {
@@ -134,20 +134,20 @@ export default function WorkBoardPage() {
       label: 'Open',
       value: formatCount(stats.open),
       hint: `${formatCount(stats.inProgress)} in progress · ${formatCount(stats.review)} in review`,
-      icon: ListTodo,
+      icon: ListTodoIcon,
     },
     {
       label: 'Overdue',
       value: formatCount(stats.overdue),
       hint: 'Past their due date',
-      icon: AlarmClock,
+      icon: AlarmClockIcon,
       tone: stats.overdue > 0 ? 'bad' : undefined,
     },
     {
       label: 'High and urgent',
       value: formatCount(stats.urgent),
       hint: 'Open, by priority',
-      icon: Flame,
+      icon: FlameIcon,
       tone: stats.urgent > 0 ? 'warn' : undefined,
     },
     {
@@ -157,14 +157,14 @@ export default function WorkBoardPage() {
         stats.open + stats.completed > 0
           ? `${formatPercent((stats.completed / (stats.open + stats.completed)) * 100, 0)} of the board`
           : 'Nothing yet',
-      icon: CheckCircle2,
+      icon: CheckCircle2Icon,
       tone: 'good',
     },
   ];
 
   return (
     <ErpPage
-      icon={KanbanSquare}
+      icon={KanbanSquareIcon}
       eyebrow="Collaboration"
       title="Work board"
       description="The team's tasks by stage or by person. Drag a card, or use its Move menu, to change its stage or who holds it."
@@ -226,7 +226,7 @@ export default function WorkBoardPage() {
                 {canViewProjects && projects.error && !projects.data && (
                   <Btn
                     variant="quiet"
-                    icon={<RefreshCw className="size-3.5" />}
+                    icon={<RefreshCwIcon className="size-3.5" />}
                     onClick={retryProjects}
                   >
                     Projects could not load · Try again
@@ -256,7 +256,7 @@ export default function WorkBoardPage() {
                     )}
                   >
                     Open project
-                    <ArrowRight aria-hidden="true" className="size-3 rtl:-scale-x-100" />
+                    <ArrowRightIcon aria-hidden="true" className="size-3 rtl:-scale-x-100" />
                   </Link>
                 )}
               </>
@@ -316,7 +316,7 @@ export default function WorkBoardPage() {
           {failed ? null : !loadingFirst && all.length === 0 ? (
             <ErpEmpty
               className="py-5"
-              icon={<ListTodo />}
+              icon={<ListTodoIcon />}
               title={
                 project
                   ? `No tasks on ${text(project, 'name') || 'this project'} yet`

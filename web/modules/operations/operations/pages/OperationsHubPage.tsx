@@ -1,5 +1,11 @@
 import { useMemo } from 'react';
-import { ClipboardList, FileDown, Inbox, ListChecks, Upload } from 'lucide-react';
+import {
+  ClipboardListIcon,
+  FileDownIcon,
+  InboxIcon,
+  ListChecksIcon,
+  UploadIcon,
+} from 'lucide-react';
 import { chromeText, cn } from '@linearbits/sdk/ui';
 import { erpModulePath } from '@erp/erpPaths';
 import { countOf, formatCount, formatDateTime } from '@erp/kit/format';
@@ -83,7 +89,7 @@ export default function OperationsHubPage() {
   const approvalsPanel = canApprovals ? (
     <ErpSection
       title="Waiting for a decision"
-      icon={Inbox}
+      icon={InboxIcon}
       count={pendingApprovals.data?.total}
       description="The newest requests and where each stands in its chain."
       landmark
@@ -132,7 +138,7 @@ export default function OperationsHubPage() {
   const importsPanel = canImports ? (
     <ErpSection
       title="Latest imports"
-      icon={ListChecks}
+      icon={ListChecksIcon}
       description="The files brought in most recently and how many rows went in."
       landmark
       actions={<PanelLink to={IMPORT_MONITOR}>Import monitor</PanelLink>}
@@ -186,7 +192,7 @@ export default function OperationsHubPage() {
 
   return (
     <ErpPage
-      icon={ClipboardList}
+      icon={ClipboardListIcon}
       eyebrow="Operations"
       title="Operations"
       description="Approvals waiting for a decision, spreadsheet imports, and data exports."
@@ -199,10 +205,14 @@ export default function OperationsHubPage() {
               updatedAt={reads.map((read) => read.updatedAt)}
             />
           )}
-          <ButtonLink to={INBOX} variant="ghost" icon={<Inbox className="size-3.5" />}>
+          <ButtonLink to={INBOX} variant="ghost" icon={<InboxIcon className="size-3.5" />}>
             Approvals inbox
           </ButtonLink>
-          <ButtonLink to={IMPORT_WIZARD} variant="primary" icon={<Upload className="size-3.5" />}>
+          <ButtonLink
+            to={IMPORT_WIZARD}
+            variant="primary"
+            icon={<UploadIcon className="size-3.5" />}
+          >
             Import a file
           </ButtonLink>
         </>
@@ -214,13 +224,28 @@ export default function OperationsHubPage() {
           actions={
             [
               ...(canApprovals
-                ? [{ id: 'inbox', label: 'Approvals inbox', icon: Inbox, to: INBOX, primary: true }]
+                ? [
+                    {
+                      id: 'inbox',
+                      label: 'Approvals inbox',
+                      icon: InboxIcon,
+                      to: INBOX,
+                      primary: true,
+                    },
+                  ]
                 : []),
-              { id: 'import', label: 'Import wizard', icon: Upload, to: IMPORT_WIZARD },
+              { id: 'import', label: 'Import wizard', icon: UploadIcon, to: IMPORT_WIZARD },
               ...(canImports
-                ? [{ id: 'monitor', label: 'Import monitor', icon: ListChecks, to: IMPORT_MONITOR }]
+                ? [
+                    {
+                      id: 'monitor',
+                      label: 'Import monitor',
+                      icon: ListChecksIcon,
+                      to: IMPORT_MONITOR,
+                    },
+                  ]
                 : []),
-              { id: 'export', label: 'Export data', icon: FileDown, to: EXPORT },
+              { id: 'export', label: 'Export data', icon: FileDownIcon, to: EXPORT },
             ] satisfies StudioQuickAction[]
           }
         />
@@ -229,7 +254,7 @@ export default function OperationsHubPage() {
             <StatTile
               label="Waiting for a decision"
               value={pendingApprovals.data ? formatCount(pendingApprovals.data.total) : '—'}
-              icon={Inbox}
+              icon={InboxIcon}
               tone={(pendingApprovals.data?.total ?? 0) > 0 ? 'warn' : 'neutral'}
               to={INBOX}
             />
@@ -240,7 +265,7 @@ export default function OperationsHubPage() {
             <StatTile
               label="Imports"
               value={recentImports.data ? formatCount(recentImports.data.total) : '—'}
-              icon={ListChecks}
+              icon={ListChecksIcon}
               hint="Files brought in so far"
               to={IMPORT_MONITOR}
             />
@@ -250,7 +275,7 @@ export default function OperationsHubPage() {
           <StatTile
             label="Export"
             value="CSV · JSON"
-            icon={FileDown}
+            icon={FileDownIcon}
             hint="Any list, filtered"
             to={EXPORT}
           />
@@ -258,21 +283,21 @@ export default function OperationsHubPage() {
 
         <OverviewLinks label="Operations tools">
           <HubLink
-            icon={Inbox}
+            icon={InboxIcon}
             title="Approvals inbox"
             hint="Decide leave, purchase orders, expenses and payroll runs."
             to={INBOX}
           />
 
           <HubLink
-            icon={Upload}
+            icon={UploadIcon}
             title="Import wizard"
             hint="Bring a spreadsheet in, column by column."
             to={IMPORT_WIZARD}
           />
 
           <HubLink
-            icon={FileDown}
+            icon={FileDownIcon}
             title="Export data"
             hint="Download any list as CSV or JSON."
             to={EXPORT}

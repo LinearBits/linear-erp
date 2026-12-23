@@ -1,5 +1,5 @@
 import { useMemo, useRef, useState, type FormEvent } from 'react';
-import { CheckCircle2, Search, XCircle } from 'lucide-react';
+import { CheckCircle2Icon, SearchIcon, XCircleIcon } from 'lucide-react';
 import { announce, Btn, chromeText, cn, Field, INPUT_CLS } from '@linearbits/sdk/ui';
 import type { ErpRecord } from '@erp/kit/entity';
 import { callErpFunction, listEntities } from '@erp-platform/api/client';
@@ -192,7 +192,7 @@ export function CheckInPanel({
           <Btn
             type="submit"
             variant="ghost"
-            icon={<Search className="size-3.5" />}
+            icon={<SearchIcon className="size-3.5" />}
             loading={busy && !input.trim()}
             disabled={!input.trim()}
           >
@@ -203,7 +203,7 @@ export function CheckInPanel({
         {last && (
           <ResultNote
             tone={last.admitted ? 'good' : 'bad'}
-            icon={last.admitted ? CheckCircle2 : XCircle}
+            icon={last.admitted ? CheckCircle2Icon : XCircleIcon}
           >
             {last.admitted ? 'Admitted' : 'Refused'} {last.holder || 'ticket'} ·{' '}
             <span className="font-mono font-semibold">{last.code}</span>
@@ -239,7 +239,7 @@ export function CheckInPanel({
               <div>
                 <Btn
                   variant="good"
-                  icon={<CheckCircle2 className="size-3.5" />}
+                  icon={<CheckCircle2Icon className="size-3.5" />}
                   loading={busy}
                   disabled={!canCheckIn || found.loading}
                   onClick={() => void checkIn(ticket, code)}

@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react';
-import { Save, SlidersHorizontal } from 'lucide-react';
+import { SaveIcon, SlidersHorizontalIcon } from 'lucide-react';
 import { Btn, Field, INPUT_CLS, Skeleton, TextInput, useToast } from '@linearbits/sdk/ui';
 import { callErpFunction } from '@erp-platform/api/client';
 import { useErpResource } from '@erp-platform/api/useErpResource';
@@ -83,7 +83,7 @@ export default function HrSettingsPage() {
 
   return (
     <ErpPage
-      icon={SlidersHorizontal}
+      icon={SlidersHorizontalIcon}
       eyebrow="HR"
       title="HR & payroll settings"
       description="Configure work week, attendance grace period, automatic employee numbering, and payroll schedule."
@@ -297,7 +297,7 @@ export default function HrSettingsPage() {
                 variant="primary"
                 disabled={!dirty}
                 loading={saving}
-                icon={<Save className="size-3.5" />}
+                icon={<SaveIcon className="size-3.5" />}
               >
                 Save HR settings
               </Btn>

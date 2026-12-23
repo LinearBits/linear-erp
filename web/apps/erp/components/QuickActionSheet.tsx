@@ -1,6 +1,6 @@
 import { useEffect, useId, useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
-import { ExternalLink } from 'lucide-react';
+import { ExternalLinkIcon } from 'lucide-react';
 import { Btn, chromeText, cn, Field, TextArea, useToast } from '@linearbits/sdk/ui';
 import type { ErpEntityAction, ErpEntityField, ErpRecord } from '@erp/kit/entity';
 import { useActionAvailable } from '@erp/hooks/useErpActionContext';
@@ -151,7 +151,7 @@ export function QuickActionSheet({
                 )}
               >
                 {recordLink.label}
-                <ExternalLink aria-hidden="true" className="size-3.5" />
+                <ExternalLinkIcon aria-hidden="true" className="size-3.5" />
               </Link>
             )}
             {steps.map((action) => (

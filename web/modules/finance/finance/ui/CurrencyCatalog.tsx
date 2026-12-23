@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react';
-import { Pencil } from 'lucide-react';
+import { PencilIcon } from 'lucide-react';
 import {
   Btn,
   Chip,
@@ -114,7 +114,7 @@ export function CurrencyCatalogList({
                 <Btn
                   size="xs"
                   variant="ghost"
-                  icon={<Pencil className="size-3" />}
+                  icon={<PencilIcon className="size-3" />}
                   aria-label={`Edit ${code}`}
                   onClick={() => onEdit(draftOf(row, code, active))}
                 >

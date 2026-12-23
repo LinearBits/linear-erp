@@ -1,13 +1,13 @@
 import { useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import {
-  ArrowLeft,
-  CheckCircle2,
-  ClipboardCheck,
-  EyeOff,
+  ArrowLeftIcon,
+  CheckCircle2Icon,
+  ClipboardCheckIcon,
+  EyeOffIcon,
   ListChecksIcon,
   Undo2Icon,
-  XCircle,
+  XCircleIcon,
 } from 'lucide-react';
 import {
   Btn,
@@ -199,7 +199,7 @@ export default function CountReviewPage() {
 
   if (count.data === null) {
     return (
-      <ErpPage icon={ClipboardCheck} eyebrow="Inventory" title="Count not found">
+      <ErpPage icon={ClipboardCheckIcon} eyebrow="Inventory" title="Count not found">
         <EmptyState
           title="This count was not found"
           hint="It may belong to another company."
@@ -218,7 +218,7 @@ export default function CountReviewPage() {
 
   return (
     <ErpPage
-      icon={ClipboardCheck}
+      icon={ClipboardCheckIcon}
       eyebrow="Inventory · Stock count"
       title={c ? str(c['count_number']) || 'Stock count' : 'Stock count'}
       description={
@@ -246,7 +246,7 @@ export default function CountReviewPage() {
               variant="primary"
               size="sm"
               disabled={busy}
-              icon={<CheckCircle2 className="size-3.5" />}
+              icon={<CheckCircle2Icon className="size-3.5" />}
               onClick={() => setConfirm('approve')}
             >
               Approve and post
@@ -277,7 +277,7 @@ export default function CountReviewPage() {
               variant="danger"
               size="sm"
               disabled={busy}
-              icon={<XCircle className="size-3.5" />}
+              icon={<XCircleIcon className="size-3.5" />}
               onClick={() => setConfirm('cancel')}
             >
               Cancel count
@@ -303,7 +303,7 @@ export default function CountReviewPage() {
             'inline-flex w-fit items-center gap-1 text-ink3 hover:text-ink',
           )}
         >
-          <ArrowLeft aria-hidden="true" className="size-3.5 rtl:-scale-x-100" />
+          <ArrowLeftIcon aria-hidden="true" className="size-3.5 rtl:-scale-x-100" />
           Stock counts
         </Link>
         {error && <ErpFormError>{error}</ErpFormError>}
@@ -393,7 +393,7 @@ export default function CountReviewPage() {
         )}
         {blind && !counting && (
           <p className={cn(chromeText.xs, 'flex items-center gap-1.5 text-ink3')}>
-            <EyeOff aria-hidden="true" className="size-3.5" />
+            <EyeOffIcon aria-hidden="true" className="size-3.5" />
             Blind counts hide what the books expect from whoever cannot approve counts.
           </p>
         )}

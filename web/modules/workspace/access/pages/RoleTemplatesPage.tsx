@@ -1,5 +1,12 @@
 import { useMemo, useState } from 'react';
-import { ArrowRight, Grid3x3, LayoutGrid, LayoutTemplate, ShieldCheck, Table2 } from 'lucide-react';
+import {
+  ArrowRightIcon,
+  Grid3x3Icon,
+  LayoutGridIcon,
+  LayoutTemplateIcon,
+  ShieldCheckIcon,
+  Table2Icon,
+} from 'lucide-react';
 import { Chip, chromeText, cn, focusRing, Skeleton } from '@linearbits/sdk/ui';
 import { erpModulePath } from '@erp/erpPaths';
 import { humanize } from '@erp/kit/entity';
@@ -35,8 +42,8 @@ const CARD_MIN = '17rem';
 const VIEWS = ['cards', 'table'] as const;
 type TemplateView = (typeof VIEWS)[number];
 const VIEW_OPTIONS = [
-  { value: 'cards', label: 'Cards', icon: LayoutGrid },
-  { value: 'table', label: 'Table', icon: Table2 },
+  { value: 'cards', label: 'Cards', icon: LayoutGridIcon },
+  { value: 'table', label: 'Table', icon: Table2Icon },
 ] as const;
 
 const TEMPLATE_COLUMNS: readonly DataTableColumn<RoleTemplate>[] = [
@@ -86,6 +93,7 @@ function TemplateCard({
     <button
       type="button"
       onClick={onOpen}
+      tabIndex={0}
       {...cursor}
       className={cn(
         focusRing,
@@ -96,7 +104,7 @@ function TemplateCard({
         <span className={cn(chromeText.sm, 'min-w-0 flex-1 truncate font-semibold text-ink')}>
           {template.name}
         </span>
-        <ArrowRight
+        <ArrowRightIcon
           aria-hidden="true"
           className="size-3.5 text-ink3 transition-transform group-hover:translate-x-0.5 motion-reduce:transition-none rtl:-scale-x-100 rtl:group-hover:-translate-x-0.5"
         />
@@ -161,7 +169,7 @@ export default function RoleTemplatesPage() {
 
   return (
     <ErpPage
-      icon={LayoutTemplate}
+      icon={LayoutTemplateIcon}
       eyebrow="People and access"
       title="Role templates"
       description="Ready-made sets of permissions to start a custom role from, compared with the role each is based on."
@@ -170,7 +178,7 @@ export default function RoleTemplatesPage() {
           <ButtonLink
             to={erpModulePath('access', 'matrix')}
             variant="quiet"
-            icon={<Grid3x3 className="size-3.5" />}
+            icon={<Grid3x3Icon className="size-3.5" />}
           >
             Permission matrix
           </ButtonLink>
@@ -185,7 +193,7 @@ export default function RoleTemplatesPage() {
       <ErpStack>
         {templates.data ? (
           <KpiRow label="Templates at a glance" className="xl:grid-cols-3" busy={templates.loading}>
-            <StatTile label="Templates" value={formatCount(all.length)} icon={LayoutTemplate} />
+            <StatTile label="Templates" value={formatCount(all.length)} icon={LayoutTemplateIcon} />
             <StatTile label="Areas of work" value={formatCount(categories.length)} />
             <StatTile label="Roles made from them" value={formatCount(totalUsage)} />
           </KpiRow>
@@ -255,14 +263,14 @@ export default function RoleTemplatesPage() {
             all.length === 0 ? (
               <ErpEmpty
                 className="py-5"
-                icon={<LayoutTemplate />}
+                icon={<LayoutTemplateIcon />}
                 title="No role templates yet"
                 hint="Build a custom role from Roles instead."
                 action={
                   <ButtonLink
                     to={erpModulePath('access', 'roles')}
                     variant="quiet"
-                    icon={<ShieldCheck className="size-3.5" />}
+                    icon={<ShieldCheckIcon className="size-3.5" />}
                   >
                     Open Roles
                   </ButtonLink>

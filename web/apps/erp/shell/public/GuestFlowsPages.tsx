@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { ArrowRight, MailCheck, UserPlus, UserRoundIcon } from 'lucide-react';
+import { ArrowRightIcon, MailCheckIcon, UserPlusIcon, UserRoundIcon } from 'lucide-react';
 import { Btn, chromeText, cn, Notice, Skeleton, useToast } from '@linearbits/sdk/ui';
 import { useAuthOptional } from '@/platform/session/authContext';
 import { openAuthDialog } from '@/platform/session/authDialogStore';
@@ -48,7 +48,7 @@ const LINK_BUTTON_CLS =
 function WorkspacesLink() {
   return (
     <Link to={ERP_PATHS.workspaces} className={LINK_BUTTON_CLS}>
-      Open your workspaces <ArrowRight className="size-4" />
+      Open your workspaces <ArrowRightIcon className="size-4" />
     </Link>
   );
 }
@@ -251,7 +251,7 @@ function InviteForAccount({
       <Btn
         variant="primary"
         disabled={joining}
-        icon={<ArrowRight className="size-3.5" />}
+        icon={<ArrowRightIcon className="size-3.5" />}
         onClick={() => void join()}
       >
         {joining
@@ -268,7 +268,11 @@ export function AcceptInvitePage() {
   const account = usePadAccountId();
 
   return (
-    <GuestAccessPanel icon={MailCheck} label="Workspace invitation" title="Accept your invitation">
+    <GuestAccessPanel
+      icon={MailCheckIcon}
+      label="Workspace invitation"
+      title="Accept your invitation"
+    >
       {!token ? (
         <Notice
           className="mt-4"
@@ -332,7 +336,11 @@ function OwnerSignup() {
   }, [account.id, navigate]);
 
   return (
-    <GuestAccessPanel icon={UserPlus} label="Get started" title="Create your LinearBits account">
+    <GuestAccessPanel
+      icon={UserPlusIcon}
+      label="Get started"
+      title="Create your LinearBits account"
+    >
       <p className={cn(chromeText.sm, 'mt-4 text-ink2')}>
         One LinearBits account runs your business workspace, Learn, and Jobs with a single sign-in.
       </p>

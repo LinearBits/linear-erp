@@ -1,12 +1,12 @@
 import { useCallback, useDeferredValue, useId, useMemo, useState } from 'react';
 import {
-  CalendarRange,
-  FolderKanban,
-  KanbanSquare,
-  List,
-  ListTodo,
-  Pencil,
-  Plus,
+  CalendarRangeIcon,
+  FolderKanbanIcon,
+  KanbanSquareIcon,
+  ListIcon,
+  ListTodoIcon,
+  PencilIcon,
+  PlusIcon,
   type LucideIcon,
 } from 'lucide-react';
 import { Btn, Chip, chromeText, cn, EmptyState } from '@linearbits/sdk/ui';
@@ -59,8 +59,8 @@ import { Avatar, TASK_CARD_FIELDS } from '../ui/taskParts';
 const LIMIT = 200;
 
 const VIEW_OPTIONS: readonly { value: TaskView; label: string; icon: LucideIcon }[] = [
-  { value: 'board', label: 'Board', icon: KanbanSquare },
-  { value: 'list', label: 'List', icon: List },
+  { value: 'board', label: 'Board', icon: KanbanSquareIcon },
+  { value: 'list', label: 'List', icon: ListIcon },
 ];
 
 const field = (key: string) => fieldIn(projectsSurface.fields, key);
@@ -142,9 +142,9 @@ export default function ProjectDetailPage() {
 
   if (!id) {
     return (
-      <ErpPage icon={FolderKanban} eyebrow="Projects" title="Project">
+      <ErpPage icon={FolderKanbanIcon} eyebrow="Projects" title="Project">
         <EmptyState
-          icon={<FolderKanban />}
+          icon={<FolderKanbanIcon />}
           title="No project picked"
           hint="Open a project from the projects list."
           action={
@@ -159,7 +159,7 @@ export default function ProjectDetailPage() {
 
   if (!record) {
     return (
-      <ErpPage icon={FolderKanban} eyebrow="Projects" title="Project">
+      <ErpPage icon={FolderKanbanIcon} eyebrow="Projects" title="Project">
         {project.error ? (
           <LoadFailed title="This project could not load" error={project.error} onRetry={refresh} />
         ) : (
@@ -181,7 +181,7 @@ export default function ProjectDetailPage() {
 
   return (
     <ErpPage
-      icon={FolderKanban}
+      icon={FolderKanbanIcon}
       eyebrow="Projects"
       title={name}
       description={[client && `For ${client}`, text(record, 'description')]
@@ -190,14 +190,18 @@ export default function ProjectDetailPage() {
       actions={
         <>
           {can('tasks:create') && <NewButton noun="task" onClick={startTask} />}
-          <ButtonLink to={boardPath} variant="ghost" icon={<KanbanSquare className="size-3.5" />}>
+          <ButtonLink
+            to={boardPath}
+            variant="ghost"
+            icon={<KanbanSquareIcon className="size-3.5" />}
+          >
             Work board
           </ButtonLink>
           {can('projects:edit') && (
             <ButtonLink
               to={projectRecordPath(id)}
               variant="ghost"
-              icon={<Pencil className="size-3.5" />}
+              icon={<PencilIcon className="size-3.5" />}
             >
               Edit and status
             </ButtonLink>
@@ -229,7 +233,7 @@ export default function ProjectDetailPage() {
             </span>
           )}
           <span className={cn(chromeText.xs, 'ms-auto inline-flex items-center gap-1 text-ink3')}>
-            <CalendarRange aria-hidden="true" className="size-3.5" />
+            <CalendarRangeIcon aria-hidden="true" className="size-3.5" />
             {[
               formatFieldValue(START_FIELD, record, ctx) || 'No start date',
               formatFieldValue(END_FIELD, record, ctx) || 'open-ended',
@@ -346,7 +350,7 @@ export default function ProjectDetailPage() {
             ) : !loadingTasks && all.length === 0 ? (
               <ErpEmpty
                 className="py-5"
-                icon={<ListTodo />}
+                icon={<ListTodoIcon />}
                 title="No tasks on this project yet"
                 hint={
                   can('tasks:create')
@@ -358,7 +362,7 @@ export default function ProjectDetailPage() {
                       action: (
                         <Btn
                           variant="primary"
-                          icon={<Plus className="size-3.5" />}
+                          icon={<PlusIcon className="size-3.5" />}
                           onClick={startTask}
                         >
                           Add a task

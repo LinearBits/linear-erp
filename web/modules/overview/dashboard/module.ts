@@ -1,4 +1,9 @@
-import { LayoutDashboard, ShieldCheck, SlidersHorizontal, Wand2 } from 'lucide-react';
+import {
+  LayoutDashboardIcon,
+  ShieldCheckIcon,
+  SlidersHorizontalIcon,
+  Wand2Icon,
+} from 'lucide-react';
 import { defineModule } from '@linearbits/sdk';
 
 /**
@@ -14,7 +19,7 @@ export default defineModule({
   title: 'Dashboard',
   description:
     'Takings, best sellers, payment methods and stock to reorder, plus advisors that flag what needs a look today.',
-  icon: LayoutDashboard,
+  icon: LayoutDashboardIcon,
   category: 'Overview',
   order: 0,
   backendModules: ['core_dashboard'],
@@ -23,28 +28,28 @@ export default defineModule({
       path: '',
       title: 'Dashboard',
       permission: 'dashboard:view',
-      icon: LayoutDashboard,
+      icon: LayoutDashboardIcon,
       load: () => import('./pages/DashboardPage'),
     },
     {
       path: 'advisors',
       title: 'Advisors',
       permission: 'dashboard:view',
-      icon: ShieldCheck,
+      icon: ShieldCheckIcon,
       load: () => import('./pages/AdvisorsPage'),
     },
     {
       path: 'designer',
       title: 'Designer',
       permission: 'dashboard:view',
-      icon: SlidersHorizontal,
+      icon: SlidersHorizontalIcon,
       load: () => import('./pages/DashboardDesignerPage'),
     },
     {
       path: 'widget-builder',
       title: 'Widget builder',
       permission: 'settings:configure',
-      icon: Wand2,
+      icon: Wand2Icon,
       load: () => import('./pages/WidgetBuilderPage'),
     },
   ],

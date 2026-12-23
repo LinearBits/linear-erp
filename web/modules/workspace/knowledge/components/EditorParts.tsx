@@ -1,16 +1,16 @@
 import type { MouseEvent, Ref } from 'react';
 import { Link } from 'react-router-dom';
 import {
-  ArrowLeft,
-  CheckSquare,
-  Code,
-  Heading2,
-  Heading3,
-  List,
-  ListOrdered,
-  Lock,
-  Minus,
-  Quote,
+  ArrowLeftIcon,
+  CheckSquareIcon,
+  CodeIcon,
+  Heading2Icon,
+  Heading3Icon,
+  ListIcon,
+  ListOrderedIcon,
+  LockIcon,
+  MinusIcon,
+  QuoteIcon,
   type LucideIcon,
 } from 'lucide-react';
 import {
@@ -42,14 +42,14 @@ import {
 import type { DocumentLock } from '../useDocumentLock';
 
 const BLOCK_ICONS: Readonly<Record<BlockKind, LucideIcon>> = {
-  h2: Heading2,
-  h3: Heading3,
-  bullet: List,
-  number: ListOrdered,
-  check: CheckSquare,
-  quote: Quote,
-  code: Code,
-  divider: Minus,
+  h2: Heading2Icon,
+  h3: Heading3Icon,
+  bullet: ListIcon,
+  number: ListOrderedIcon,
+  check: CheckSquareIcon,
+  quote: QuoteIcon,
+  code: CodeIcon,
+  divider: MinusIcon,
 };
 
 /** Buttons that turn the selected lines into a heading, list, quote, code, or divider. */
@@ -60,6 +60,7 @@ function BlockToolbar({ onInsert }: { readonly onInsert: (kind: BlockKind) => vo
         const Icon = BLOCK_ICONS[kind.value];
         return (
           <button
+            tabIndex={0}
             key={kind.value}
             type="button"
             title={kind.label}
@@ -92,6 +93,7 @@ export function OutlineNav({
       <span className={cn(chromeText.xs, 'font-semibold text-ink3')}>Outline</span>
       {headings.map((h) => (
         <button
+          tabIndex={0}
           key={`${h.at}-${h.text}`}
           type="button"
           onClick={() => onJump(h.at)}
@@ -273,7 +275,7 @@ export function ArticleStatusBar({
               'inline-flex items-center gap-1 text-[var(--eh-ink)] hover:underline',
             )}
           >
-            <ArrowLeft aria-hidden="true" className="size-3 rtl:-scale-x-100" />
+            <ArrowLeftIcon aria-hidden="true" className="size-3 rtl:-scale-x-100" />
             {backLabel}
           </Link>
           {review && <StatusChip option={review} />}
@@ -283,7 +285,7 @@ export function ArticleStatusBar({
             </Chip>
           )}
           {lock && (
-            <Chip tone={lock.locked ? 'good' : 'warn'} icon={<Lock className="size-3" />}>
+            <Chip tone={lock.locked ? 'good' : 'warn'} icon={<LockIcon className="size-3" />}>
               {lock.locked ? 'Edit lock active' : (lock.conflict ?? 'Edit lock not held')}
             </Chip>
           )}

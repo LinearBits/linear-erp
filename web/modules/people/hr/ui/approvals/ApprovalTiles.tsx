@@ -1,4 +1,4 @@
-import { GitBranch, Hourglass, TriangleAlert } from 'lucide-react';
+import { GitBranchIcon, HourglassIcon, TriangleAlertIcon } from 'lucide-react';
 import { erpModulePath } from '@erp/erpPaths';
 import { formatCount } from '@erp/kit/format';
 import { StatTile } from '@erp/components/charts/StatParts';
@@ -37,7 +37,7 @@ export function ApprovalTiles({
       <StatTile
         label="Waiting"
         value={formatCount(waiting)}
-        icon={Hourglass}
+        icon={HourglassIcon}
         tone={waiting > 0 ? 'warn' : 'neutral'}
         to={`${erpModulePath('hr', 'leave-requests')}?status=pending`}
       />
@@ -52,14 +52,14 @@ export function ApprovalTiles({
       <StatTile
         label="Would overdraw"
         value={counted(short)}
-        icon={TriangleAlert}
+        icon={TriangleAlertIcon}
         hint="More days than are available"
         tone={short ? 'bad' : 'neutral'}
       />
       <StatTile
         label="On approval chains"
         value={counted(chained)}
-        icon={GitBranch}
+        icon={GitBranchIcon}
         hint="Decided through their approval request"
       />
       <StatTile

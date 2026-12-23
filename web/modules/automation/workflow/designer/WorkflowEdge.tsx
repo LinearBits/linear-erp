@@ -8,7 +8,7 @@ import {
   type EdgeProps,
   type EdgeTypes,
 } from '@xyflow/react';
-import { X } from 'lucide-react';
+import { XIcon } from 'lucide-react';
 import { cn } from '@linearbits/sdk/ui';
 
 const SMOOTH_STEP_RADIUS = 12;
@@ -64,12 +64,13 @@ const WorkflowEdgeView = memo(function WorkflowEdgeView({
             {text && <span className="edge-pill__label">{text}</span>}
             {showRemove && (
               <button
+                tabIndex={0}
                 type="button"
                 className="edge-delete"
                 aria-label={text ? `Remove the ${text} connection` : 'Remove connection'}
                 onClick={() => void deleteElements({ edges: [{ id }] })}
               >
-                <X aria-hidden="true" className="size-3" />
+                <XIcon aria-hidden="true" className="size-3" />
               </button>
             )}
           </div>

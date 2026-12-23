@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Check, LayoutTemplate, Plus, Sparkles } from 'lucide-react';
+import { CheckIcon, LayoutTemplateIcon, PlusIcon, SparklesIcon } from 'lucide-react';
 import { Btn, Chip, chromeText, cn, focusRing, RADIUS_CTRL, useToast } from '@linearbits/sdk/ui';
 import {
   nounInSentence,
@@ -132,7 +132,7 @@ export function EntityStarterGrid({
         <span
           className={cn(chromeText.xs, 'inline-flex items-center gap-1.5 font-medium text-ink2')}
         >
-          <Sparkles aria-hidden="true" className="size-3.5 text-[var(--eh-ink)]" />
+          <SparklesIcon aria-hidden="true" className="size-3.5 text-[var(--eh-ink)]" />
           <span>
             Predefined {surface.title.toLowerCase()} ({templates.length - missing.length} of{' '}
             {templates.length} added)
@@ -142,7 +142,7 @@ export function EntityStarterGrid({
           <Btn
             size="sm"
             variant="ghost"
-            icon={<Plus className="size-3.5" />}
+            icon={<PlusIcon className="size-3.5" />}
             loading={busyId === '__all__'}
             disabled={busyId !== null}
             onClick={() => void installAll()}
@@ -167,14 +167,14 @@ export function EntityStarterGrid({
               </div>
               {added ? (
                 <Chip tone="good">
-                  <Check aria-hidden="true" className="me-1 inline size-3" />
+                  <CheckIcon aria-hidden="true" className="me-1 inline size-3" />
                   Added
                 </Chip>
               ) : (
                 <Btn
                   size="sm"
                   variant="quiet"
-                  icon={<Plus className="size-3.5" />}
+                  icon={<PlusIcon className="size-3.5" />}
                   loading={busyId === tpl.id}
                   disabled={busyId !== null}
                   onClick={() => void installOne(tpl)}
@@ -231,6 +231,7 @@ export function EntityStarterToolbarButton({ surface }: { readonly surface: ErpE
   return (
     <>
       <button
+        tabIndex={0}
         type="button"
         title={`Add predefined ${surface.title.toLowerCase()}`}
         aria-label={`Templates for ${surface.title.toLowerCase()}`}
@@ -241,7 +242,7 @@ export function EntityStarterToolbarButton({ surface }: { readonly surface: ErpE
           'erp-tool inline-flex h-7 items-center gap-1 border border-transparent bg-panel/80 px-2 text-[0.72rem] font-medium text-ink2 hover:border-edge hover:text-ink pointer-coarse:h-11',
         )}
       >
-        <LayoutTemplate aria-hidden="true" className="size-3.5" />
+        <LayoutTemplateIcon aria-hidden="true" className="size-3.5" />
         <span className="max-sm:sr-only">Templates</span>
       </button>
       <Sheet

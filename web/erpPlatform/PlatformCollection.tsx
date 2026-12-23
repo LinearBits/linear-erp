@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from 'react';
-import { RefreshCw } from 'lucide-react';
+import { RefreshCwIcon } from 'lucide-react';
 import { Btn, TextInput } from '@linearbits/sdk/ui';
 import type { ErpResource } from './api/useErpResource';
 import { PlatformResults } from './PlatformResults';
@@ -66,7 +66,7 @@ export function PlatformCollection<T>({
             variant="quiet"
             size="xs"
             loading={read.loading}
-            icon={<RefreshCw className="size-3" />}
+            icon={<RefreshCwIcon className="size-3" />}
             onClick={read.reload}
           >
             Refresh

@@ -8,7 +8,14 @@ import {
   type EdgeChange,
   type NodeChange,
 } from '@xyflow/react';
-import { Braces, GitFork, Play, Save, Table2, TriangleAlert } from 'lucide-react';
+import {
+  BracesIcon,
+  GitForkIcon,
+  PlayIcon,
+  SaveIcon,
+  Table2Icon,
+  TriangleAlertIcon,
+} from 'lucide-react';
 import { Btn, Chip, chromeText, cn, Field, Notice, TextArea, TextInput } from '@linearbits/sdk/ui';
 import { CanvasDotBackground } from '@/lib/canvas/canvasDotGrid';
 import { ErpStack, ErpToolbar } from '@erp/components/PageKit';
@@ -37,11 +44,11 @@ const ARROW = { type: MarkerType.ArrowClosed, width: 16, height: 16 } as const;
 const ADDABLE: readonly {
   readonly kind: GraphNodeKind;
   readonly label: string;
-  readonly icon: typeof Table2;
+  readonly icon: typeof Table2Icon;
 }[] = [
-  { kind: 'switch', label: 'Switch', icon: GitFork },
-  { kind: 'table', label: 'Table', icon: Table2 },
-  { kind: 'expression', label: 'Expression', icon: Braces },
+  { kind: 'switch', label: 'Switch', icon: GitForkIcon },
+  { kind: 'table', label: 'Table', icon: Table2Icon },
+  { kind: 'expression', label: 'Expression', icon: BracesIcon },
 ];
 
 /** Where a scenario run stands: the answer and the tree it was run on. */
@@ -69,6 +76,8 @@ export function DecisionGraphEditor({
   saving,
   saveLabel,
   initialScenario,
+  inputFields,
+  outputFields,
   onEvaluate,
 }: {
   readonly name: string;
@@ -82,6 +91,8 @@ export function DecisionGraphEditor({
   readonly saving: boolean;
   readonly saveLabel: string;
   readonly initialScenario: Readonly<Record<string, unknown>>;
+  readonly inputFields?: readonly string[] | undefined;
+  readonly outputFields?: readonly string[] | undefined;
   /** Evaluates the document as drawn (unsaved) with the input, answering with its trace. */
   /** Decides a scenario on the tree as drawn; absent, scenarios cannot be run here. */
   readonly onEvaluate?:
@@ -282,7 +293,7 @@ export function DecisionGraphEditor({
               <Btn
                 size="xs"
                 variant="primary"
-                icon={<Save aria-hidden="true" className="size-3" />}
+                icon={<SaveIcon aria-hidden="true" className="size-3" />}
                 disabled={busy || blocked || !name.trim()}
                 loading={saving}
                 onClick={onSave}
@@ -335,7 +346,7 @@ export function DecisionGraphEditor({
           aria-label="Tree problems"
         >
           <p className={cn(chromeText.xs, 'mb-1 flex items-center gap-1 font-semibold text-warn')}>
-            <TriangleAlert aria-hidden="true" className="size-3" />
+            <TriangleAlertIcon aria-hidden="true" className="size-3" />
             The tree cannot be saved yet
           </p>
           <ul className={cn(chromeText.xs, 'm-0 list-disc ps-5 text-ink2')}>
@@ -344,6 +355,7 @@ export function DecisionGraphEditor({
               <li key={`${p.nodeId ?? 'tree'}-${i}`}>
                 {p.nodeId ? (
                   <button
+                    tabIndex={0}
                     type="button"
                     className="text-start underline decoration-dotted underline-offset-2"
                     onClick={() => setSelectedId(p.nodeId ?? null)}
@@ -369,6 +381,8 @@ export function DecisionGraphEditor({
             step={selected}
             readOnly={readOnly}
             matchedRows={path.rows.get(selected.id) ?? new Set()}
+            inputFields={inputFields}
+            outputFields={outputFields}
             onChange={(step) => onChange(replaceNode(graph, step))}
             onRemoveBranch={(step, branchId) => onChange(removeBranch(graph, step, branchId))}
             onDelete={deleteStep}
@@ -407,7 +421,7 @@ export function DecisionGraphEditor({
               <Btn
                 size="xs"
                 variant="primary"
-                icon={<Play aria-hidden="true" className="size-3" />}
+                icon={<PlayIcon aria-hidden="true" className="size-3" />}
                 disabled={!input || writeError !== null}
                 loading={testing}
                 onClick={() => void runScenario()}

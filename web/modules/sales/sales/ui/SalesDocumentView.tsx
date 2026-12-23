@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { FileText } from 'lucide-react';
+import { FileTextIcon } from 'lucide-react';
 import { EmptyState, Skeleton, useToast } from '@linearbits/sdk/ui';
 import { erpModulePath } from '@erp/erpPaths';
 import { localIsoDay } from '@erp/kit/days';
@@ -78,7 +78,7 @@ export function SalesDocumentView({ kind }: { readonly kind: DocumentKind }) {
     const noun = spec.title.toLowerCase();
     return (
       <OpenRecordPage
-        icon={FileText}
+        icon={FileTextIcon}
         title={spec.title}
         description={`Open ${withArticle(noun)} to see it as the customer does, print it, or take its next step.`}
         entity={spec.entity}
@@ -238,7 +238,7 @@ function DocumentScreen({
 
   if (!record || !status) {
     return (
-      <ErpPage icon={FileText} eyebrow="Sales" title={requested.title}>
+      <ErpPage icon={FileTextIcon} eyebrow="Sales" title={requested.title}>
         {doc.error ? (
           <LoadFailed
             title={`Could not load this ${requested.title.toLowerCase()}.`}
@@ -316,7 +316,7 @@ function DocumentScreen({
 
   return (
     <ErpPage
-      icon={FileText}
+      icon={FileTextIcon}
       eyebrow={spec.title}
       title={title}
       description={[text(record['customer_name']), status.label].filter(Boolean).join(' · ')}

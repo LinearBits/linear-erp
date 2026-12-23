@@ -22,6 +22,8 @@ export interface WorkflowSummary {
   readonly name: string;
   readonly description: string;
   readonly enabled: boolean;
+  readonly status?: string | undefined;
+  readonly publishedRevisionId?: string | undefined;
   readonly trigger: string;
   readonly updatedAt: string;
   readonly canChange: boolean;
@@ -36,6 +38,11 @@ export interface WorkflowDocument extends BackendGraph {
   readonly enabled: boolean;
   /** RFC 3339 with microseconds; the version the next write sends. */
   readonly updatedAt: string;
+  readonly draftStatus: string;
+  readonly publishedRevisionId: string;
+  readonly publishedRevisionNumber: number;
+  readonly hasUnpublishedChanges: boolean;
+  readonly pendingRevisionId: string;
   readonly canChange: boolean;
   readonly issues: readonly WorkflowIssue[];
 }
@@ -68,6 +75,10 @@ function parseWorkflowSummary(value: unknown): WorkflowSummary | null {
     name: text(row['name']) || 'Untitled workflow',
     description: text(row['description']),
     enabled: row['enabled'] === true,
+    ...(text(row['status']) ? { status: text(row['status']) } : {}),
+    ...(text(row['publishedRevisionId'])
+      ? { publishedRevisionId: text(row['publishedRevisionId']) }
+      : {}),
     trigger: text(row['trigger']),
     updatedAt: text(row['updatedAt']),
     canChange: row['canChange'] !== false,
@@ -86,6 +97,12 @@ export function parseWorkflowDocument(value: unknown): WorkflowDocument {
     name: text(row['name']),
     enabled: row['enabled'] === true,
     updatedAt: text(row['updatedAt']),
+    draftStatus: text(row['draftStatus']) || text(row['status']) || 'draft',
+    publishedRevisionId: text(row['publishedRevisionId']),
+    publishedRevisionNumber:
+      typeof row['publishedRevisionNumber'] === 'number' ? row['publishedRevisionNumber'] : 0,
+    hasUnpublishedChanges: row['hasUnpublishedChanges'] === true,
+    pendingRevisionId: text(row['pendingRevisionId']),
     canChange: row['canChange'] !== false,
     nodes: objects<BackendNode>(row['nodes']),
     edges: objects<BackendEdge>(row['edges']),

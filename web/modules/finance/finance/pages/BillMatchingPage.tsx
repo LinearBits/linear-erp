@@ -1,5 +1,11 @@
 import { useState } from 'react';
-import { CircleCheck, FileQuestion, Hourglass, Scale, TriangleAlert } from 'lucide-react';
+import {
+  CircleCheckIcon,
+  FileQuestionIcon,
+  HourglassIcon,
+  ScaleIcon,
+  TriangleAlertIcon,
+} from 'lucide-react';
 import { Chip, chromeText, cn } from '@linearbits/sdk/ui';
 import { dayLongLabel } from '@erp/kit/days';
 import { countOf, formatCount, formatMoney, formatQuantity } from '@erp/kit/format';
@@ -212,7 +218,7 @@ export default function BillMatchingPage() {
 
   return (
     <ErpPage
-      icon={Scale}
+      icon={ScaleIcon}
       eyebrow="Finance"
       title="Bill matching"
       description="Supplier bills held against what was ordered and received."
@@ -275,27 +281,27 @@ export default function BillMatchingPage() {
                   value={formatCount(summary.exceptions)}
                   hint={`Of ${countOf(summary.bills, 'open supplier bill')}`}
                   tone={summary.exceptions ? 'bad' : 'good'}
-                  icon={TriangleAlert}
+                  icon={TriangleAlertIcon}
                 />
                 <StatTile
                   label="No goods receipt"
                   value={formatCount(summary.no_receipt)}
                   hint="Entered by hand or read from a document"
                   tone={summary.no_receipt ? 'warn' : 'neutral'}
-                  icon={FileQuestion}
+                  icon={FileQuestionIcon}
                 />
                 <StatTile
                   label="Received, not invoiced"
                   value={formatCount(summary.awaiting_bill)}
                   hint="Receipts whose bill is still a draft"
-                  icon={Hourglass}
+                  icon={HourglassIcon}
                 />
                 <StatTile
                   label="Match"
                   value={formatCount(summary.matched)}
                   hint="Inside the tolerance, or billed for less than was received"
                   tone="good"
-                  icon={CircleCheck}
+                  icon={CircleCheckIcon}
                 />
               </>
             ) : (
@@ -318,7 +324,7 @@ export default function BillMatchingPage() {
               onRowActivate={(match) => setOpen(match.bill_id)}
               activeKey={open ?? undefined}
               empty={{
-                icon: <CircleCheck />,
+                icon: <CircleCheckIcon />,
                 title: 'No open supplier bills',
                 hint: 'Every bill is paid or cancelled.',
               }}
@@ -358,7 +364,7 @@ export default function BillMatchingPage() {
               columns={lineColumns}
               rows={openBill.lines}
               rowKey={lineKey}
-              empty={{ icon: <FileQuestion />, title: 'The bill has no lines' }}
+              empty={{ icon: <FileQuestionIcon />, title: 'The bill has no lines' }}
             />
             <p className={cn(chromeText.xs, 'm-0 text-ink3')}>
               Bill total with tax: {moneyOf(openBill)(openBill.total)}.

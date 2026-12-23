@@ -1,5 +1,12 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
-import { ChevronLeft, Download, RefreshCw, Settings2, Upload, type LucideIcon } from 'lucide-react';
+import {
+  ChevronLeftIcon,
+  DownloadIcon,
+  RefreshCwIcon,
+  Settings2Icon,
+  UploadIcon,
+  type LucideIcon,
+} from 'lucide-react';
 import { ConfirmDialog } from '@linearbits/sdk/ui';
 import { PanelBoundary } from '@erp/components/PanelBoundary';
 import { countOf } from '@erp/kit/format';
@@ -111,12 +118,13 @@ export function PanelShell({
           <Icon size={15} /> {title}
         </h2>
         <button
+          tabIndex={0}
           className="grid size-7 place-items-center rounded-lg text-ink3 transition hover:bg-panelup hover:text-ink"
           type="button"
           onClick={onClose}
           aria-label="Collapse sidebar"
         >
-          <ChevronLeft size={15} />
+          <ChevronLeftIcon size={15} />
         </button>
       </div>
       <div className="min-h-0 flex-1 overflow-y-auto p-4">{children}</div>
@@ -144,6 +152,7 @@ export function SidebarFrame<PanelId extends string>({
       <nav className="flex max-h-full flex-col gap-1.5 overflow-y-auto rounded-2xl border border-edge bg-panel/90 p-1.5 shadow-[0_12px_35px_rgba(15,23,42,.12)] backdrop-blur-xl">
         {panels.map(({ id, label, icon: Icon }) => (
           <button
+            tabIndex={0}
             key={id}
             type="button"
             className={`${RAIL_BUTTON} ${activePanel === id ? 'border-[var(--eh-line)] bg-[var(--eh-soft)] text-[var(--eh-ink)]' : 'border-transparent text-ink3 hover:bg-panelup'}`}
@@ -261,18 +270,19 @@ export function DataBackupPanel({
   };
 
   return (
-    <PanelShell title="Settings & data" icon={Settings2} onClose={onClose}>
+    <PanelShell title="Settings & data" icon={Settings2Icon} onClose={onClose}>
       <p className="text-[11px] text-ink3">{description}</p>
       <div className="mt-3 grid gap-1.5">
-        <button className={SIDEBAR_BUTTON} type="button" onClick={exportData}>
-          <Download size={13} /> Export backup (.json)
+        <button tabIndex={0} className={SIDEBAR_BUTTON} type="button" onClick={exportData}>
+          <DownloadIcon size={13} /> Export backup (.json)
         </button>
         <button
+          tabIndex={0}
           className={SIDEBAR_BUTTON}
           type="button"
           onClick={() => fileInputRef.current?.click()}
         >
-          <Upload size={13} /> Import backup
+          <UploadIcon size={13} /> Import backup
         </button>
         <input
           ref={fileInputRef}
@@ -292,11 +302,12 @@ export function DataBackupPanel({
           {importMessage?.text}
         </p>
         <button
+          tabIndex={0}
           className={SIDEBAR_DANGER_BUTTON}
           type="button"
           onClick={() => setPending({ kind: 'reset' })}
         >
-          <RefreshCw size={13} /> Reset all data
+          <RefreshCwIcon size={13} /> Reset all data
         </button>
       </div>
       <ConfirmDialog

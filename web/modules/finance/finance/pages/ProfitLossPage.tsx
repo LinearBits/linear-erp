@@ -1,5 +1,11 @@
 import { useMemo } from 'react';
-import { Percent, Receipt, TrendingDown, TrendingUp, Wallet } from 'lucide-react';
+import {
+  PercentIcon,
+  ReceiptIcon,
+  TrendingDownIcon,
+  TrendingUpIcon,
+  WalletIcon,
+} from 'lucide-react';
 import { formatMoney, formatPercent } from '@erp/kit/format';
 import { useErpCurrency } from '@erp/hooks/useErpSession';
 import { KpiStripSkeleton } from '@erp/components/CommerceBlocks';
@@ -45,7 +51,7 @@ export default function ProfitLossPage() {
 
   return (
     <ErpPage
-      icon={TrendingUp}
+      icon={TrendingUpIcon}
       eyebrow="Finance"
       title="Profit and loss"
       description="Revenue less cost of sales and operating expenses over a period, from posted journals."
@@ -75,27 +81,27 @@ export default function ProfitLossPage() {
         ) : (
           <KpiRow label="Profit and loss summary" busy={current.loading}>
             <StatTile
-              icon={TrendingUp}
+              icon={TrendingUpIcon}
               label="Revenue"
               value={money(num(statement.total_revenue))}
               change={change((s) => num(s.total_revenue))}
               changeNote={changeNote}
             />
             <StatTile
-              icon={Receipt}
+              icon={ReceiptIcon}
               label="Gross profit"
               value={money(num(statement.gross_profit))}
               hint={`${formatPercent(num(statement.gross_margin))} margin`}
             />
             <StatTile
-              icon={TrendingDown}
+              icon={TrendingDownIcon}
               label="Operating expenses"
               value={money(num(statement.total_expenses))}
               change={change((s) => num(s.total_expenses))}
               changeNote={changeNote}
             />
             <StatTile
-              icon={Wallet}
+              icon={WalletIcon}
               label="Net profit"
               value={money(num(statement.net_profit))}
               tone={num(statement.net_profit) < 0 ? 'bad' : 'good'}
@@ -103,7 +109,7 @@ export default function ProfitLossPage() {
               changeNote={changeNote}
             />
             <StatTile
-              icon={Percent}
+              icon={PercentIcon}
               label="Net margin"
               value={formatPercent(num(statement.net_margin))}
               hint="Net profit over revenue"

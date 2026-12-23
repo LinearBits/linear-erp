@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { X } from 'lucide-react';
+import { XIcon } from 'lucide-react';
 import { Btn, chromeText, cn, focusRing, TextInput } from '@linearbits/sdk/ui';
 import { DEFAULT_DOCUMENT_CURRENCIES } from '@erp/kit/formDefaults';
 
@@ -37,6 +37,7 @@ export function CurrencyChips({
           const on = selected.includes(code);
           return (
             <button
+              tabIndex={disabled ? -1 : 0}
               key={code}
               type="button"
               aria-pressed={on}
@@ -52,7 +53,7 @@ export function CurrencyChips({
               )}
             >
               {code}
-              {on && <X aria-hidden="true" className="size-3" />}
+              {on && <XIcon aria-hidden="true" className="size-3" />}
             </button>
           );
         })}

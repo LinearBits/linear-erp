@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react';
-import { Fingerprint } from 'lucide-react';
+import { FingerprintIcon } from 'lucide-react';
 import { Btn, EmptyState, Skeleton } from '@linearbits/sdk/ui';
 import { erpModulePath } from '@erp/erpPaths';
 import { countOf, formatDateTime } from '@erp/kit/format';
@@ -78,7 +78,7 @@ export default function SerialTracePage() {
 
   return (
     <ErpPage
-      icon={Fingerprint}
+      icon={FingerprintIcon}
       eyebrow="Inventory"
       title="Trace a serial number"
       description="Find one unit by its serial number and see where it came from, where it is, and where it went."
@@ -120,7 +120,7 @@ export default function SerialTracePage() {
               </div>
             ) : recent.data.items.length === 0 ? (
               <EmptyState
-                icon={<Fingerprint />}
+                icon={<FingerprintIcon />}
                 title="No serial numbers yet"
                 hint="Products that track serials record them when goods are received."
               />
@@ -144,7 +144,7 @@ export default function SerialTracePage() {
           <Skeleton className="h-40" ariaLabel="Looking the serial up" />
         ) : matches.length === 0 ? (
           <EmptyState
-            icon={<Fingerprint />}
+            icon={<FingerprintIcon />}
             title={`No unit has the serial ${query}`}
             hint="Serial numbers match exactly; check the characters, or find it in the serial numbers list."
             action={

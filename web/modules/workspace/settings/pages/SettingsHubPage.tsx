@@ -1,23 +1,23 @@
 import { useMemo, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import {
-  Boxes,
-  Building2,
-  Compass,
-  LayoutGrid,
-  LayoutTemplate,
-  Landmark,
-  List,
+  BoxesIcon,
+  Building2Icon,
+  CompassIcon,
+  LayoutGridIcon,
+  LayoutTemplateIcon,
+  LandmarkIcon,
+  ListIcon,
   ListPlusIcon,
   MailIcon,
-  ListTree,
-  Package,
-  Puzzle,
-  Settings,
-  SlidersHorizontal,
-  Store,
-  Table2,
-  UserCircle,
+  ListTreeIcon,
+  PackageIcon,
+  PuzzleIcon,
+  SettingsIcon,
+  SlidersHorizontalIcon,
+  StoreIcon,
+  Table2Icon,
+  UserCircleIcon,
   type LucideIcon,
 } from 'lucide-react';
 import { chromeText, cn } from '@linearbits/sdk/ui';
@@ -66,8 +66,8 @@ import {
 
 const LAYOUTS = ['cards', 'list'] as const satisfies readonly HubLayout[];
 const LAYOUT_OPTIONS = [
-  { value: 'cards', label: 'Cards', icon: LayoutGrid },
-  { value: 'list', label: 'List', icon: List },
+  { value: 'cards', label: 'Cards', icon: LayoutGridIcon },
+  { value: 'list', label: 'List', icon: ListIcon },
 ] as const;
 const MATCH_LIMIT = 8;
 
@@ -129,7 +129,7 @@ export default function SettingsHubPage() {
         id: 'setup',
         group: 'business',
         to: erpModulePath('settings', 'getting-started'),
-        icon: Compass,
+        icon: CompassIcon,
         title: 'Getting started',
         description: 'The first steps to get the business ready to sell.',
         keywords: 'setup onboarding checklist first steps',
@@ -139,7 +139,7 @@ export default function SettingsHubPage() {
         id: 'company',
         group: 'business',
         to: companyProfilePath(company?.id),
-        icon: Building2,
+        icon: Building2Icon,
         title: 'Company profile',
         description: 'Name, address, currency, time zone and what documents print.',
         keywords: 'company address phone tax id logo currency timezone',
@@ -151,7 +151,7 @@ export default function SettingsHubPage() {
         id: 'apps',
         group: 'business',
         to: erpModulePath('settings', 'apps'),
-        icon: Puzzle,
+        icon: PuzzleIcon,
         title: 'Apps',
         description: 'Turn the apps your business runs on or off.',
         keywords: 'modules plugins enable disable',
@@ -184,7 +184,7 @@ export default function SettingsHubPage() {
         id: 'finance',
         group: 'operations',
         to: erpModulePath('settings', 'finance'),
-        icon: Landmark,
+        icon: LandmarkIcon,
         title: 'Finance',
         description: 'Default accounts, fiscal year, currencies, aging and bill terms.',
         keywords: 'accounting posting accounts fiscal year currency aging bills budgets',
@@ -195,7 +195,7 @@ export default function SettingsHubPage() {
         id: 'inventory',
         group: 'operations',
         to: erpModulePath('settings', 'inventory'),
-        icon: Boxes,
+        icon: BoxesIcon,
         title: 'Inventory',
         description: 'Selling below zero, counts, barcodes and receiving.',
         keywords: 'stock negative barcode counts receiving warehouse purchasing',
@@ -206,7 +206,7 @@ export default function SettingsHubPage() {
         id: 'pos',
         group: 'operations',
         to: erpModulePath('settings', 'pos'),
-        icon: Store,
+        icon: StoreIcon,
         title: 'Point of sale',
         description: 'Payment methods, closing, discounts, voids, returns and till features.',
         keywords: 'till pos cash card returns discounts registers gift cards',
@@ -218,7 +218,7 @@ export default function SettingsHubPage() {
         id: `module-${schema.category}`,
         group: 'modules',
         to: erpModulePath('settings', `configure/${schema.category}`),
-        icon: SlidersHorizontal,
+        icon: SlidersHorizontalIcon,
         title: schema.title,
         description: schema.description,
         keywords: schema.sections
@@ -232,7 +232,7 @@ export default function SettingsHubPage() {
         id: 'templates',
         group: 'automation',
         to: erpModulePath('templates', 'catalog'),
-        icon: LayoutTemplate,
+        icon: LayoutTemplateIcon,
         title: 'Document templates',
         description: 'The layouts invoices, quotations and orders print with.',
         keywords: 'templates invoice print layout partials',
@@ -244,7 +244,7 @@ export default function SettingsHubPage() {
         id: 'packs',
         group: 'automation',
         to: erpModulePath('templates', 'packs'),
-        icon: Package,
+        icon: PackageIcon,
         title: 'Industry packs',
         description:
           'Turn on the apps a retail, café, wholesale, online store or services business needs.',
@@ -257,7 +257,7 @@ export default function SettingsHubPage() {
         id: 'logic',
         group: 'automation',
         to: erpModulePath('workflow', 'logic-studio'),
-        icon: Table2,
+        icon: Table2Icon,
         title: 'Business rules & decision tables',
         description: 'Edit, simulate, validate and publish every decision rule powering the ERP.',
         keywords: 'logic rules decision tables workflow templates simulator',
@@ -268,7 +268,7 @@ export default function SettingsHubPage() {
         id: 'preferences',
         group: 'you',
         to: erpModulePath('settings', 'preferences'),
-        icon: Settings,
+        icon: SettingsIcon,
         title: 'Preferences',
         description: 'Your language, date and currency formats, and screen density.',
         keywords: 'locale language date format currency density',
@@ -278,7 +278,7 @@ export default function SettingsHubPage() {
         id: 'profile',
         group: 'you',
         to: erpModulePath('settings', 'profile'),
-        icon: UserCircle,
+        icon: UserCircleIcon,
         title: 'My profile',
         description: 'Your account and the contact details on your employee record.',
         keywords: 'me profile phone emergency contact photo',
@@ -299,7 +299,7 @@ export default function SettingsHubPage() {
 
   return (
     <ErpPage
-      icon={Settings}
+      icon={SettingsIcon}
       eyebrow="Settings"
       title="General settings"
       description="Manage your workspace, company defaults, and personal preferences."
@@ -308,11 +308,11 @@ export default function SettingsHubPage() {
           <ButtonLink
             to={erpModulePath('settings', 'app')}
             variant="quiet"
-            icon={<SlidersHorizontal className="size-3.5" />}
+            icon={<SlidersHorizontalIcon className="size-3.5" />}
           >
             App configuration
           </ButtonLink>
-          <ButtonLink to={allPath} variant="quiet" icon={<ListTree className="size-3.5" />}>
+          <ButtonLink to={allPath} variant="quiet" icon={<ListTreeIcon className="size-3.5" />}>
             All settings
           </ButtonLink>
         </>
@@ -346,7 +346,7 @@ export default function SettingsHubPage() {
                         {
                           id: 'devices',
                           label: 'POS devices',
-                          icon: Store,
+                          icon: StoreIcon,
                           to: erpModulePath('pos', 'devices'),
                         },
                       ]
@@ -356,7 +356,7 @@ export default function SettingsHubPage() {
                         {
                           id: 'access',
                           label: 'People & access',
-                          icon: Building2,
+                          icon: Building2Icon,
                           to: erpModulePath('access', 'people'),
                         },
                       ]

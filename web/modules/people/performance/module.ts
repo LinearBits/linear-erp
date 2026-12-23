@@ -1,4 +1,4 @@
-import { LayoutDashboard, Target } from 'lucide-react';
+import { LayoutDashboardIcon, TargetIcon } from 'lucide-react';
 import { callForRecord, saveStatus } from '@erp/components/entityActions';
 import { isViewersRecord, notViewersOwn } from '@erp/kit/actionRules';
 import { defineEntitySurface, type ErpFormPreset } from '@erp/kit/entity';
@@ -59,7 +59,7 @@ export default defineModule({
   suite: 'people',
   title: 'Performance',
   description: 'Employee goals and periodic performance reviews.',
-  icon: Target,
+  icon: TargetIcon,
   category: 'People',
   order: 50,
   pages: [
@@ -67,7 +67,7 @@ export default defineModule({
       path: '',
       title: 'Performance hub',
       permission: 'performance_goals:view',
-      icon: LayoutDashboard,
+      icon: LayoutDashboardIcon,
       load: () => import('./pages/PerformanceHubPage'),
     },
   ],

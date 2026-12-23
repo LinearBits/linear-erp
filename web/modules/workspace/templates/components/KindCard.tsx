@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom';
-import { Eye, FileCode2, Star } from 'lucide-react';
+import { EyeIcon, FileCode2Icon, StarIcon } from 'lucide-react';
 import { Btn, Chip, chromeText, cn, focusRing } from '@linearbits/sdk/ui';
 import { countOf, formatCount } from '@erp/kit/format';
 import { ErpSection } from '@erp/components/PageKit';
@@ -32,7 +32,7 @@ export function KindCard({
       className="flex flex-col data-folded:self-start"
       bodyClassName="flex flex-1 flex-col gap-[var(--erp-gap,0.5rem)]"
       actions={
-        <Chip tone={def ? 'good' : 'muted'} icon={def ? <Star className="size-3" /> : null}>
+        <Chip tone={def ? 'good' : 'muted'} icon={def ? <StarIcon className="size-3" /> : null}>
           {def ? 'Own default' : 'Standard layout'}
         </Chip>
       }
@@ -64,7 +64,7 @@ export function KindCard({
                 {t.name}
               </Link>
               {t.isDefault && (
-                <Star
+                <StarIcon
                   role="img"
                   aria-label="Default"
                   className="size-3.5 shrink-0 text-[var(--eh)]"
@@ -72,6 +72,7 @@ export function KindCard({
               )}
               {!t.isActive && <span className={cn(chromeText.xs, 'text-ink3')}>Inactive</span>}
               <button
+                tabIndex={0}
                 type="button"
                 aria-label={`Preview ${t.name}`}
                 title={`Preview ${t.name}`}
@@ -81,7 +82,7 @@ export function KindCard({
                   'grid size-8 shrink-0 place-items-center rounded-[var(--radius)] text-ink3 hover:bg-[var(--eh-soft)] hover:text-[var(--eh-ink)]',
                 )}
               >
-                <Eye aria-hidden="true" className="size-3.5" />
+                <EyeIcon aria-hidden="true" className="size-3.5" />
               </button>
             </li>
           ))}
@@ -91,7 +92,7 @@ export function KindCard({
         <Btn
           variant="ghost"
           size="xs"
-          icon={<Eye className="size-3.5" />}
+          icon={<EyeIcon className="size-3.5" />}
           onClick={() =>
             onPreview({
               kind: summary.kind,
@@ -106,7 +107,7 @@ export function KindCard({
           <Btn
             variant="quiet"
             size="xs"
-            icon={<FileCode2 className="size-3.5" />}
+            icon={<FileCode2Icon className="size-3.5" />}
             onClick={() =>
               onPreview({ kind: summary.kind, templateId: null, title: standardTitle })
             }

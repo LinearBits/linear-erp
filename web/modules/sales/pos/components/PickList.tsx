@@ -80,6 +80,7 @@ export function PickList({
           {options.map((option) => (
             <li key={option.id}>
               <button
+                tabIndex={0}
                 type="button"
                 onClick={() => onPick(option.id)}
                 className={cn(

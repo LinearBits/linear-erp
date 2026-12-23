@@ -1,13 +1,13 @@
 import { useMemo } from 'react';
 import { Link } from 'react-router-dom';
 import {
-  Building2,
-  CalendarMinus,
-  CircleDollarSign,
-  Landmark,
-  Printer,
-  ReceiptText,
-  Scale,
+  Building2Icon,
+  CalendarMinusIcon,
+  CircleDollarSignIcon,
+  LandmarkIcon,
+  PrinterIcon,
+  ReceiptTextIcon,
+  ScaleIcon,
 } from 'lucide-react';
 import { Btn, chromeText, cn, focusRing, Skeleton } from '@linearbits/sdk/ui';
 import { dayMediumLabel, localIsoDay } from '@erp/kit/days';
@@ -80,7 +80,7 @@ function PickPayslip() {
   ];
   return (
     <RecordPicker
-      icon={ReceiptText}
+      icon={ReceiptTextIcon}
       title="Payslip"
       description="A payslip as the employee reads it, ready to print or save as a PDF."
       heading="Open a payslip"
@@ -92,7 +92,7 @@ function PickPayslip() {
       query={{ entity: 'Payslip', size: 15, sort: '-period_end', fields: PICK_FIELDS }}
       recordPath={payslipPath}
       empty={{
-        icon: <ReceiptText />,
+        icon: <ReceiptTextIcon />,
         title: 'No payslips yet',
         hint: 'Payslips are written when a payroll run is calculated.',
       }}
@@ -190,7 +190,7 @@ function Payslip({ id }: { readonly id: string }) {
 
   return (
     <ErpPage
-      icon={ReceiptText}
+      icon={ReceiptTextIcon}
       eyebrow="Payslip"
       title={record ? employee : 'Payslip'}
       description={record ? `Pay period ${periodLabel(record)}` : undefined}
@@ -199,7 +199,7 @@ function Payslip({ id }: { readonly id: string }) {
           <Btn
             variant="primary"
             size="sm"
-            icon={<Printer className="size-3.5" />}
+            icon={<PrinterIcon className="size-3.5" />}
             disabled={!record || (lines.loading && !lines.data)}
             onClick={print}
           >
@@ -248,24 +248,28 @@ function Payslip({ id }: { readonly id: string }) {
               label="Net pay"
               value={money(num(record['net_pay']))}
               tone="good"
-              icon={CircleDollarSign}
+              icon={CircleDollarSignIcon}
             />
             <StatTile
               label="Gross pay"
               value={money(num(record['gross_pay']))}
-              icon={ReceiptText}
+              icon={ReceiptTextIcon}
             />
-            <StatTile label="Income tax" value={money(num(record['tax_amount']))} icon={Landmark} />
+            <StatTile
+              label="Income tax"
+              value={money(num(record['tax_amount']))}
+              icon={LandmarkIcon}
+            />
             <StatTile
               label="Deductions"
               value={money(num(record['total_deductions']))}
-              icon={Scale}
+              icon={ScaleIcon}
             />
             <StatTile
               label="Employer cost"
               value={money(employerCost)}
               hint="On top of gross pay"
-              icon={Building2}
+              icon={Building2Icon}
             />
             {leaveDays > 0 && (
               <StatTile
@@ -273,7 +277,7 @@ function Payslip({ id }: { readonly id: string }) {
                 value={`${formatQuantity(leaveDays)} ${plural(leaveDays, 'day')}`}
                 hint={money(num(record['unpaid_leave_deduction']))}
                 tone="warn"
-                icon={CalendarMinus}
+                icon={CalendarMinusIcon}
               />
             )}
           </KpiStrip>
@@ -285,7 +289,7 @@ function Payslip({ id }: { readonly id: string }) {
           >
             <ErpSection
               title="Statement"
-              icon={ReceiptText}
+              icon={ReceiptTextIcon}
               landmark
               padded
               description="What the payslip pays up to the gross, what comes off down to the net, and what the employer adds."

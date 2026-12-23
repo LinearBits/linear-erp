@@ -1,5 +1,13 @@
 import { useMemo } from 'react';
-import { Calculator, Check, Copy, Dices, Dna, FlaskConical, ListChecks } from 'lucide-react';
+import {
+  CalculatorIcon,
+  CheckIcon,
+  CopyIcon,
+  DicesIcon,
+  DnaIcon,
+  FlaskConicalIcon,
+  ListChecksIcon,
+} from 'lucide-react';
 import { showingOf } from '@erp/kit/format';
 import { plural } from '@/lib/utils/plural';
 import { PanelShell, SIDEBAR_BUTTON, SIDEBAR_FIELD as FIELD } from '../shared/SidebarShell';
@@ -59,7 +67,7 @@ export function ValidatorPanel({
     onCopy(rows.join('\n'), 'batch-csv');
   };
   return (
-    <PanelShell title="Batch validator" icon={ListChecks} onClose={onClose}>
+    <PanelShell title="Batch validator" icon={ListChecksIcon} onClose={onClose}>
       <textarea
         className={`${FIELD} h-24 resize-none py-2 font-mono text-[11px]`}
         value={input}
@@ -78,12 +86,13 @@ export function ValidatorPanel({
             : '0 lines'}
         </span>
         <button
+          tabIndex={!results.length ? -1 : 0}
           className={SIDEBAR_BUTTON}
           type="button"
           onClick={copyReport}
           disabled={!results.length}
         >
-          {copied === 'batch-csv' ? <Check size={13} /> : <Copy size={13} />} Copy report
+          {copied === 'batch-csv' ? <CheckIcon size={13} /> : <CopyIcon size={13} />} Copy report
         </button>
       </div>
       <ul className="mt-2 grid max-h-[260px] gap-1 overflow-y-auto">
@@ -150,7 +159,7 @@ export function NamespaceLabPanel({
     onCopy(rows.join('\n'), 'lab-csv');
   };
   return (
-    <PanelShell title="Namespace lab" icon={FlaskConical} onClose={onClose}>
+    <PanelShell title="Namespace lab" icon={FlaskConicalIcon} onClose={onClose}>
       <p className="text-[11px] text-ink3">
         Derive deterministic v3/v5 identifiers for many names at once — same inputs always give the
         same UUIDs.
@@ -158,6 +167,7 @@ export function NamespaceLabPanel({
       <div className="mt-2 flex items-center gap-1.5">
         {(['v3', 'v5'] as const).map((entry) => (
           <button
+            tabIndex={0}
             key={entry}
             type="button"
             className={`flex-1 rounded-lg border px-2 py-1.5 text-[11px] font-bold transition ${version === entry ? 'border-[var(--eh-line)] bg-[var(--eh-soft)] text-[var(--eh-ink)]' : 'border-edge bg-panel2 text-ink3'}`}
@@ -192,12 +202,13 @@ export function NamespaceLabPanel({
       <div className="mt-2 flex items-center justify-between">
         <span className="text-[10px] text-ink3">{showingOf(results.length, total, 'name')}</span>
         <button
+          tabIndex={!results.length ? -1 : 0}
           className={SIDEBAR_BUTTON}
           type="button"
           onClick={copyCsv}
           disabled={!results.length}
         >
-          {copied === 'lab-csv' ? <Check size={13} /> : <Copy size={13} />} Copy as CSV
+          {copied === 'lab-csv' ? <CheckIcon size={13} /> : <CopyIcon size={13} />} Copy as CSV
         </button>
       </div>
       <ul className="mt-2 grid max-h-[190px] gap-1 overflow-y-auto">
@@ -208,6 +219,7 @@ export function NamespaceLabPanel({
           >
             <div className="truncate text-ink3">{entry.name}</div>
             <button
+              tabIndex={0}
               className="block w-full truncate text-start transition hover:text-[var(--eh-ink)]"
               type="button"
               onClick={() => entry.uuid && onAdopt(entry.uuid)}
@@ -255,7 +267,7 @@ export function CollisionPanel({
     };
   }, [rate, years, bits]);
   return (
-    <PanelShell title="Collision odds" icon={Calculator} onClose={onClose}>
+    <PanelShell title="Collision odds" icon={CalculatorIcon} onClose={onClose}>
       <p className="text-[11px] text-ink3">
         Birthday-bound estimate: how likely is at least one duplicate at your minting rate?
       </p>
@@ -341,7 +353,7 @@ export function AltIdsPanel({
   onClose,
 }: CopyProps & { readonly ids: readonly AltId[] }) {
   return (
-    <PanelShell title="Beyond UUID" icon={Dna} onClose={onClose}>
+    <PanelShell title="Beyond UUID" icon={DnaIcon} onClose={onClose}>
       <p className="text-[11px] text-ink3">
         Sibling identifier formats, minted locally like everything else.
       </p>
@@ -351,20 +363,22 @@ export function AltIdsPanel({
             <strong className="text-[12px] font-bold">{entry.title}</strong>
             <div className="flex shrink-0 items-center gap-1">
               <button
+                tabIndex={0}
                 className={ICON_BUTTON}
                 type="button"
                 onClick={entry.regenerate}
                 aria-label={`Regenerate ${entry.title}`}
               >
-                <Dices size={13} />
+                <DicesIcon size={13} />
               </button>
               <button
+                tabIndex={0}
                 className={ICON_BUTTON}
                 type="button"
                 onClick={() => onCopy(entry.value, `alt-${entry.id}`)}
                 aria-label={`Copy ${entry.title}`}
               >
-                {copied === `alt-${entry.id}` ? <Check size={13} /> : <Copy size={13} />}
+                {copied === `alt-${entry.id}` ? <CheckIcon size={13} /> : <CopyIcon size={13} />}
               </button>
             </div>
           </div>

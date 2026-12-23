@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowLeftRight, ArrowRightLeft, RefreshCw } from 'lucide-react';
+import { ArrowLeftRightIcon, ArrowRightLeftIcon, RefreshCwIcon } from 'lucide-react';
 import {
   Btn,
   chromeText,
@@ -124,7 +124,7 @@ export function ConvertTool({
           size="sm"
           variant="quiet"
           aria-label="Swap the currencies"
-          icon={<ArrowLeftRight className="size-3.5" />}
+          icon={<ArrowLeftRightIcon className="size-3.5" />}
           onClick={() => {
             setFrom(toCode);
             setTo(fromCode);
@@ -135,7 +135,7 @@ export function ConvertTool({
       <Btn
         type="submit"
         variant="primary"
-        icon={<ArrowRightLeft className="size-3.5" />}
+        icon={<ArrowRightLeftIcon className="size-3.5" />}
         disabled={currencies.length === 0}
         loading={conversion.loading}
       >
@@ -238,7 +238,7 @@ export function RevalueTool({
         </Field>
         <Btn
           variant="ghost"
-          icon={<RefreshCw className="size-3.5" />}
+          icon={<RefreshCwIcon className="size-3.5" />}
           onClick={() => void revalue()}
           disabled={!asOf}
           loading={revaluing}

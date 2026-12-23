@@ -1,4 +1,12 @@
-import { House, LayoutTemplate, Package, PenTool, Printer, Tag, Tags } from 'lucide-react';
+import {
+  HouseIcon,
+  LayoutTemplateIcon,
+  PackageIcon,
+  PenToolIcon,
+  PrinterIcon,
+  TagIcon,
+  TagsIcon,
+} from 'lucide-react';
 import { defineModule } from '@linearbits/sdk';
 
 /**
@@ -14,7 +22,7 @@ export default defineModule({
   title: 'PriceTag Studio',
   description:
     'Design price tags, shelf labels, promo signs and retail ads, bind them to products, and print or export them.',
-  icon: Tags,
+  icon: TagsIcon,
   category: 'Sales',
   order: 80,
   backendModules: [],
@@ -23,42 +31,42 @@ export default defineModule({
       path: '',
       title: 'Dashboard',
       permission: 'products:view',
-      icon: House,
+      icon: HouseIcon,
       load: () => import('./pages/DashboardPage'),
     },
     {
       path: 'editor',
       title: 'Studio',
       permission: 'products:view',
-      icon: PenTool,
+      icon: PenToolIcon,
       load: () => import('./pages/EditorPage'),
     },
     {
       path: 'templates',
       title: 'Templates',
       permission: 'products:view',
-      icon: LayoutTemplate,
+      icon: LayoutTemplateIcon,
       load: () => import('./pages/TemplatesPage'),
     },
     {
       path: 'labels',
       title: 'Labels',
       permission: 'products:view',
-      icon: Tag,
+      icon: TagIcon,
       load: () => import('./pages/LabelsPage'),
     },
     {
       path: 'products',
       title: 'Products',
       permission: 'products:view',
-      icon: Package,
+      icon: PackageIcon,
       load: () => import('./pages/ProductsPage'),
     },
     {
       path: 'export',
       title: 'Print & export',
       permission: 'products:view',
-      icon: Printer,
+      icon: PrinterIcon,
       load: () => import('./pages/ExportPage'),
     },
   ],

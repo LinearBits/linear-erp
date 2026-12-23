@@ -76,6 +76,7 @@ export default function BatchTracePage() {
         <li key={String(b.id)}>
           <button
             type="button"
+            tabIndex={0}
             onClick={() => setChosenId(String(b.id), { push: true })}
             className={cn(
               focusRing,

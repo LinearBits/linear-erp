@@ -46,6 +46,7 @@ export function ToolIconButton({
 }) {
   return (
     <button
+      tabIndex={0}
       type="button"
       aria-label={label}
       aria-keyshortcuts={keyshortcuts}
@@ -74,6 +75,7 @@ export function ToolTextButton({
 }) {
   return (
     <button
+      tabIndex={0}
       type="button"
       aria-keyshortcuts={keyshortcuts}
       onClick={onClick}

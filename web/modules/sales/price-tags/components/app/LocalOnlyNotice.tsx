@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from 'react';
-import { CloudOff } from 'lucide-react';
+import { CloudOffIcon } from 'lucide-react';
 import {
   dismissLocalOnly,
   localOnlyReason,
@@ -26,10 +26,15 @@ export function LocalOnlyNotice(): JSX.Element | null {
   if (!reason) return null;
   return (
     <div className="tab-conflict" role="status">
-      <CloudOff size={16} aria-hidden="true" className="tab-conflict__icon" />
+      <CloudOffIcon size={16} aria-hidden="true" className="tab-conflict__icon" />
       <p className="tab-conflict__body">{COPY[reason]}</p>
       <div className="tab-conflict__actions">
-        <button type="button" className="button button--small" onClick={() => dismissLocalOnly(id)}>
+        <button
+          tabIndex={0}
+          type="button"
+          className="button button--small"
+          onClick={() => dismissLocalOnly(id)}
+        >
           Dismiss
         </button>
       </div>

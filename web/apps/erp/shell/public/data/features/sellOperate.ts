@@ -1,19 +1,19 @@
 import {
-  BadgeCheck,
-  BadgeDollarSign,
-  Building2,
-  CalendarClock,
-  ClipboardList,
-  Coins,
-  Container,
-  CreditCard,
-  FileText,
-  Gift,
-  GitBranch,
-  Handshake,
-  Percent,
-  ReceiptText,
-  Users,
+  BadgeCheckIcon,
+  BadgeDollarSignIcon,
+  Building2Icon,
+  CalendarClockIcon,
+  ClipboardListIcon,
+  CoinsIcon,
+  ContainerIcon,
+  CreditCardIcon,
+  FileTextIcon,
+  GiftIcon,
+  GitBranchIcon,
+  HandshakeIcon,
+  PercentIcon,
+  ReceiptTextIcon,
+  UsersIcon,
 } from 'lucide-react';
 import type { PublicFeatureDefinition } from './types';
 
@@ -24,7 +24,7 @@ export const SELL_OPERATE_FEATURES: PublicFeatureDefinition[] = [
     summary: 'Let customers pay with a combination of cash, cards, and gift cards.',
     body: 'Take a partial payment or split a sale across payment methods. Each payment appears separately in the ledger and the end-of-shift totals.',
     category: 'sell',
-    icon: CreditCard,
+    icon: CreditCardIcon,
     modules: ['pos', 'sales'],
     stage: 'ga',
     sections: [
@@ -46,7 +46,7 @@ export const SELL_OPERATE_FEATURES: PublicFeatureDefinition[] = [
     summary: 'Process returns against the original order and record refunds and stock changes.',
     body: 'Look up the sale, issue a return merchandise authorization (RMA) if required, and record returned items. Review the refund, stock adjustment, and credit note together.',
     category: 'sell',
-    icon: ReceiptText,
+    icon: ReceiptTextIcon,
     modules: ['pos', 'sales'],
     stage: 'ga',
     sections: [
@@ -68,7 +68,7 @@ export const SELL_OPERATE_FEATURES: PublicFeatureDefinition[] = [
     summary: 'Create a sales order from an approved quote.',
     body: 'Prepare a quote with item quantities, prices, and sales terms. Send the customer a link where they can accept or decline it without an account, then copy the quote lines to the order for invoicing.',
     category: 'sell',
-    icon: FileText,
+    icon: FileTextIcon,
     modules: ['sales'],
     stage: 'ga',
     sections: [
@@ -100,7 +100,7 @@ export const SELL_OPERATE_FEATURES: PublicFeatureDefinition[] = [
     summary: 'Use each customer’s agreed prices when entering orders.',
     body: 'Assign price lists and volume discounts to individual customers or groups. Apply the same terms at checkout and on sales orders.',
     category: 'sell',
-    icon: BadgeDollarSign,
+    icon: BadgeDollarSignIcon,
     modules: ['sales', 'b2b'],
     stage: 'ga',
     sections: [
@@ -122,7 +122,7 @@ export const SELL_OPERATE_FEATURES: PublicFeatureDefinition[] = [
     summary: 'Set start and end dates for discounts and coupon codes.',
     body: 'Choose whether a discount applies automatically or requires a coupon code. Review the redemptions for each offer.',
     category: 'sell',
-    icon: Percent,
+    icon: PercentIcon,
     modules: ['pos', 'sales'],
     stage: 'ga',
     sections: [
@@ -144,7 +144,7 @@ export const SELL_OPERATE_FEATURES: PublicFeatureDefinition[] = [
     summary: 'See which sales earned or used loyalty points.',
     body: 'Set rules for earning and redeeming points. Follow each change in a customer’s balance back to the original order.',
     category: 'sell',
-    icon: Coins,
+    icon: CoinsIcon,
     modules: ['loyalty', 'pos'],
     stage: 'ga',
     sections: [
@@ -166,7 +166,7 @@ export const SELL_OPERATE_FEATURES: PublicFeatureDefinition[] = [
     summary: 'Offer different rewards as customers qualify for higher tiers.',
     body: 'Set benefits and earning rates for each membership level. Use the customer’s current tier at the register.',
     category: 'sell',
-    icon: BadgeCheck,
+    icon: BadgeCheckIcon,
     modules: ['loyalty'],
     stage: 'ga',
     sections: [
@@ -188,7 +188,7 @@ export const SELL_OPERATE_FEATURES: PublicFeatureDefinition[] = [
     summary: 'Issue gift cards and track the remaining balance across stores.',
     body: 'Activate a card at the time of sale. Review amounts loaded and redeemed in the ledger to see how much credit remains outstanding.',
     category: 'sell',
-    icon: Gift,
+    icon: GiftIcon,
     modules: ['loyalty', 'pos'],
     stage: 'ga',
     sections: [
@@ -210,7 +210,7 @@ export const SELL_OPERATE_FEATURES: PublicFeatureDefinition[] = [
     summary: 'Group customers by purchase history and profile details.',
     body: 'Use a customer group to decide who qualifies for a promotion, receives a price list, or gets a particular loyalty offer.',
     category: 'sell',
-    icon: Users,
+    icon: UsersIcon,
     modules: ['sales', 'loyalty'],
     stage: 'ga',
     sections: [
@@ -232,7 +232,7 @@ export const SELL_OPERATE_FEATURES: PublicFeatureDefinition[] = [
     summary: 'Set wholesale prices and terms for each business customer.',
     body: 'Record the contract value, dates, and status. Apply the agreed tier discount to the customer’s sales orders and invoices.',
     category: 'sell',
-    icon: Building2,
+    icon: Building2Icon,
     modules: ['b2b', 'sales'],
     stage: 'ga',
     sections: [
@@ -258,7 +258,7 @@ export const SELL_OPERATE_FEATURES: PublicFeatureDefinition[] = [
     summary: 'Schedule invoices for recurring subscriptions.',
     body: 'Choose monthly, quarterly, or annual renewal invoices. If an invoice remains unpaid after the grace period, renewal pauses until payment.',
     category: 'sell',
-    icon: CalendarClock,
+    icon: CalendarClockIcon,
     modules: ['b2b', 'sales'],
     stage: 'beta',
     sections: [
@@ -284,7 +284,7 @@ export const SELL_OPERATE_FEATURES: PublicFeatureDefinition[] = [
     summary: 'Count part of your inventory at a time while the warehouse stays open.',
     body: 'Schedule counts by warehouse zone, product category, or how quickly items sell. Check who performed each count, when it happened, and which adjustments followed.',
     category: 'operate',
-    icon: ClipboardList,
+    icon: ClipboardListIcon,
     modules: ['inventory'],
     stage: 'ga',
     sections: [
@@ -306,7 +306,7 @@ export const SELL_OPERATE_FEATURES: PublicFeatureDefinition[] = [
     summary: 'Trace an item or batch from delivery to sale.',
     body: 'Assign serial or batch numbers when goods arrive. For recalls and warranty claims, review where the items came from, where they moved, and which customers received them.',
     category: 'operate',
-    icon: GitBranch,
+    icon: GitBranchIcon,
     modules: ['inventory'],
     stage: 'ga',
     sections: [
@@ -328,7 +328,7 @@ export const SELL_OPERATE_FEATURES: PublicFeatureDefinition[] = [
     summary: 'Include freight, duty, and handling charges in the cost of each item.',
     body: 'Allocate shipping, customs, insurance, and handling costs by value, weight, or quantity. Use the resulting unit cost when reviewing margins.',
     category: 'operate',
-    icon: Coins,
+    icon: CoinsIcon,
     modules: ['inventory', 'purchasing'],
     stage: 'ga',
     sections: [
@@ -354,7 +354,7 @@ export const SELL_OPERATE_FEATURES: PublicFeatureDefinition[] = [
     summary: 'Request quotes from multiple suppliers and compare them side by side.',
     body: 'Send a request for quotation (RFQ) for the same items to several suppliers. Review their prices and terms, then convert the selected quote into a purchase order.',
     category: 'operate',
-    icon: Handshake,
+    icon: HandshakeIcon,
     modules: ['purchasing'],
     stage: 'ga',
     sections: [
@@ -376,7 +376,7 @@ export const SELL_OPERATE_FEATURES: PublicFeatureDefinition[] = [
     summary: 'Match deliveries to purchase orders before updating inventory.',
     body: 'Check quantities against each purchase order line. Record shortages, extra items, and damage, then add the accepted quantities to inventory.',
     category: 'operate',
-    icon: Container,
+    icon: ContainerIcon,
     modules: ['purchasing', 'inventory'],
     stage: 'ga',
     sections: [

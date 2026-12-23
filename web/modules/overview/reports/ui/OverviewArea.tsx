@@ -1,6 +1,6 @@
 import { useEffect, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowRight, type LucideIcon } from 'lucide-react';
+import { ArrowRightIcon, type LucideIcon } from 'lucide-react';
 import { announce, chromeText, cn, focusRing, Meter } from '@linearbits/sdk/ui';
 import { hueForCategory, type PlatformCategory } from '@linearbits/sdk';
 import { StatTileSkeleton } from '@erp/components/charts/StatParts';
@@ -66,7 +66,7 @@ export function Area({
           )}
         >
           {more.label}
-          <ArrowRight aria-hidden="true" className="size-3.5 rtl:-scale-x-100" />
+          <ArrowRightIcon aria-hidden="true" className="size-3.5 rtl:-scale-x-100" />
         </Link>
       }
     >

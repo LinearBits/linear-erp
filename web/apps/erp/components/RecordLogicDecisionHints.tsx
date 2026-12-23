@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom';
-import { Sparkles } from 'lucide-react';
+import { SparklesIcon } from 'lucide-react';
 import { chromeText, cn, focusRing } from '@linearbits/sdk/ui';
 import type { ErpRecord } from '@erp/kit/entity';
 import { recordDecisions, ruleStudioPath } from './automationIndex';
@@ -35,7 +35,7 @@ export function RecordLogicDecisionHints({
       className={cn('mb-2.5 flex flex-wrap items-center gap-1.5', className)}
     >
       <span className={cn(chromeText.xs, 'inline-flex items-center gap-1 font-medium text-ink3')}>
-        <Sparkles aria-hidden="true" className="size-3 text-[var(--eh-ink)]" />
+        <SparklesIcon aria-hidden="true" className="size-3 text-[var(--eh-ink)]" />
         <span>Decided by</span>
       </span>
       {decisions.map((decision, index) => (

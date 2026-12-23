@@ -1,5 +1,5 @@
 import { useId } from 'react';
-import { ChevronDown } from 'lucide-react';
+import { ChevronDownIcon } from 'lucide-react';
 import { modifierIssues, tokenRanges } from '../../lib/bindings';
 import { TOKEN_MODIFIERS, type ModifierHelp } from '../../lib/tokenModifiers';
 import type { ProjectVariable } from '../../types';
@@ -44,7 +44,7 @@ export function TokenModifierSheet({
         <summary className="token-modifiers__summary">
           <span>Format a field</span>
           <code dir="ltr">{'{name|upper}'}</code>
-          <ChevronDown className="token-modifiers__chevron" size={14} aria-hidden="true" />
+          <ChevronDownIcon className="token-modifiers__chevron" size={14} aria-hidden="true" />
         </summary>
         <p className="token-modifiers__hint">
           Add modifiers after the field name; they run left to right, as in{' '}
@@ -55,6 +55,7 @@ export function TokenModifierSheet({
           {TOKEN_MODIFIERS.map((help) => (
             <li key={help.id}>
               <button
+                tabIndex={!hasField ? -1 : 0}
                 type="button"
                 className="button button--small token-modifiers__add"
                 disabled={!hasField}

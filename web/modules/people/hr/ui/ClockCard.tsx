@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Clock, LogIn, LogOut } from 'lucide-react';
+import { ClockIcon, LogInIcon, LogOutIcon } from 'lucide-react';
 import { Btn, chromeText, cn, Skeleton, useToast } from '@linearbits/sdk/ui';
 import { callErpFunction } from '@erp-platform/api/client';
 import { invalidateErpResources, useErpResource } from '@erp-platform/api/useErpResource';
@@ -67,7 +67,7 @@ export function ClockCard() {
             aria-hidden="true"
             className={cn('erp-chip size-10 shrink-0', state?.clockedIn && 'erp-chip--solid')}
           >
-            <Clock className="size-5" />
+            <ClockIcon className="size-5" />
           </span>
           <div className="min-w-0 flex-1 outline-none" aria-live="polite">
             {unlinked ? (
@@ -115,7 +115,11 @@ export function ClockCard() {
             <Btn
               variant={state.clockedIn ? 'ghost' : 'primary'}
               icon={
-                state.clockedIn ? <LogOut className="size-3.5" /> : <LogIn className="size-3.5" />
+                state.clockedIn ? (
+                  <LogOutIcon className="size-3.5" />
+                ) : (
+                  <LogInIcon className="size-3.5" />
+                )
               }
               loading={busy}
               onClick={() => void punch(state.clockedIn ? 'out' : 'in')}

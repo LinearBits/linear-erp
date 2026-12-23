@@ -8,7 +8,7 @@ import {
   type ReactNode,
 } from 'react';
 import { Link } from 'react-router-dom';
-import { CircleDot, Info, Plus, Users } from 'lucide-react';
+import { CircleDotIcon, InfoIcon, PlusIcon, UsersIcon } from 'lucide-react';
 import { Btn, chromeText, cn, focusRing, INPUT_CLS, TextInput, useToast } from '@linearbits/sdk/ui';
 import { formatFieldValue, type ErpRecord } from '@erp/kit/entity';
 import { formatCount, formatMoney, formatPercent, formatQuantity } from '@erp/kit/format';
@@ -139,7 +139,7 @@ function AddTaskForm({
         <Btn
           type="submit"
           variant="primary"
-          icon={<Plus className="size-3.5" />}
+          icon={<PlusIcon className="size-3.5" />}
           loading={adding}
           disabled={!title.trim()}
         >
@@ -231,7 +231,7 @@ export function ProjectInspector({
   return (
     <div className="flex flex-col">
       {mayAdd && (
-        <ErpSection id={ADD_TASK_SECTION} title="Add a task" icon={Plus} level={3} padded flush>
+        <ErpSection id={ADD_TASK_SECTION} title="Add a task" icon={PlusIcon} level={3} padded flush>
           <AddTaskForm
             project={project}
             draft={draft}
@@ -242,7 +242,7 @@ export function ProjectInspector({
         </ErpSection>
       )}
 
-      <ErpSection title="By stage" icon={CircleDot} level={3} padded flush>
+      <ErpSection title="By stage" icon={CircleDotIcon} level={3} padded flush>
         {!tasksReady ? (
           tasksNote('Loading tasks by stage')
         ) : (
@@ -269,7 +269,7 @@ export function ProjectInspector({
 
       <ErpSection
         title="People"
-        icon={Users}
+        icon={UsersIcon}
         level={3}
         {...(tasksReady && holders.length > 0 ? { count: holders.length } : {})}
         flush
@@ -298,7 +298,7 @@ export function ProjectInspector({
         )}
       </ErpSection>
 
-      <ErpSection title="Details" icon={Info} level={3} flush>
+      <ErpSection title="Details" icon={InfoIcon} level={3} flush>
         <dl
           className={cn(chromeText.sm, 'm-0 flex flex-col gap-1 p-[var(--erp-panel-pad,0.75rem)]')}
         >

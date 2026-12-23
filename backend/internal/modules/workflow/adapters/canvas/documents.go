@@ -69,8 +69,9 @@ type CanvasDocumentSummary struct {
 	Name        string   `json:"name"`
 	Description string   `json:"description,omitempty"`
 	Tags        []string `json:"tags,omitempty"`
-	Status      string   `json:"status,omitempty"`
-	Enabled     bool     `json:"enabled"`
+	Status              string   `json:"status,omitempty"`
+	PublishedRevisionID string   `json:"publishedRevisionId,omitempty"`
+	Enabled             bool     `json:"enabled"`
 	Trigger     string   `json:"trigger,omitempty"`
 	// TriggerEntityType is the record type the ERP-event trigger step is
 	// limited to; a generic record trigger (entity.status_changed) is about it.
@@ -172,8 +173,9 @@ func WorkflowToSummary(wf wftypes.Workflow) CanvasDocumentSummary {
 		Tags:           wf.Tags,
 		Status:         WorkflowSummaryStatus(wf),
 		Enabled:        wf.Enabled,
-		Trigger:        wf.Trigger,
-		UpdatedAt:      FormatDocumentTime(wf.UpdatedAt),
+		Trigger:             wf.Trigger,
+		PublishedRevisionID: wf.PublishedRevisionID,
+		UpdatedAt:           FormatDocumentTime(wf.UpdatedAt),
 		LogicKey:       wf.LogicKey,
 		Representation: wf.Representation,
 		OwnerID:        wf.CreatedBy,

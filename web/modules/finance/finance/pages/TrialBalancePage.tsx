@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { ArrowDownLeft, ArrowUpRight, ListOrdered, Scale } from 'lucide-react';
+import { ArrowDownLeftIcon, ArrowUpRightIcon, ListOrderedIcon, ScaleIcon } from 'lucide-react';
 import { Chip, cn, Field, TextInput } from '@linearbits/sdk/ui';
 import { isIsoDay, localIsoDay } from '@erp/kit/days';
 import { humanize } from '@erp/kit/entity';
@@ -108,7 +108,7 @@ export default function TrialBalancePage() {
 
   return (
     <ErpPage
-      icon={Scale}
+      icon={ScaleIcon}
       eyebrow="Finance"
       title="Trial balance"
       description="Every account's posted balance between two dates. Debits and credits agree when the books balance."
@@ -196,22 +196,22 @@ export default function TrialBalancePage() {
           totals && (
             <KpiRow label="Trial balance totals" busy={report.loading} live>
               <StatTile
-                icon={ArrowDownLeft}
+                icon={ArrowDownLeftIcon}
                 label="Total debits"
                 value={money(totals.total_debit)}
               />
               <StatTile
-                icon={ArrowUpRight}
+                icon={ArrowUpRightIcon}
                 label="Total credits"
                 value={money(totals.total_credit)}
               />
               <StatTile
-                icon={Scale}
+                icon={ScaleIcon}
                 label="Difference"
                 value={money(totals.difference)}
                 tone={totals.is_balanced ? 'neutral' : 'bad'}
               />
-              <StatTile icon={ListOrdered} label="Accounts" value={formatCount(accountCount)} />
+              <StatTile icon={ListOrderedIcon} label="Accounts" value={formatCount(accountCount)} />
             </KpiRow>
           )
         )}
@@ -250,7 +250,7 @@ export default function TrialBalancePage() {
               sort={sort || undefined}
               onSort={(next) => setSort(next ?? null)}
               empty={{
-                icon: <Scale />,
+                icon: <ScaleIcon />,
                 title: rangeError
                   ? 'Pick a start on or before the end'
                   : 'No postings in these dates',

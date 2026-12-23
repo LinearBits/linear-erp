@@ -1,4 +1,4 @@
-import { HeartHandshake, LayoutDashboard } from 'lucide-react';
+import { HeartHandshakeIcon, LayoutDashboardIcon } from 'lucide-react';
 import { saveStatus } from '@erp/components/entityActions';
 import { localIsoDay } from '@erp/kit/days';
 import { defineEntitySurface, type ErpRecord } from '@erp/kit/entity';
@@ -28,7 +28,7 @@ export default defineModule({
   suite: 'people',
   title: 'Benefits',
   description: 'Benefit plans and the employees enrolled in them.',
-  icon: HeartHandshake,
+  icon: HeartHandshakeIcon,
   category: 'People',
   order: 40,
   pages: [
@@ -36,7 +36,7 @@ export default defineModule({
       path: '',
       title: 'Benefits hub',
       permission: 'benefit_plans:view',
-      icon: LayoutDashboard,
+      icon: LayoutDashboardIcon,
       load: () => import('./pages/BenefitsHubPage'),
     },
   ],

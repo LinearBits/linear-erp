@@ -6,6 +6,8 @@ import (
 	"sort"
 	"strings"
 
+	customersservice "github.com/LinearBits/linear-erp/internal/modules/customers/service"
+	hrservice "github.com/LinearBits/linear-erp/internal/modules/hr/service"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 	"github.com/LinearBits/linear-bits/shared/erpcontract"
 )
@@ -59,45 +61,30 @@ func (r *Runtime) memberRecords(ctx context.Context, userIDs []string) (employee
 	if r == nil || r.app == nil || r.app.DBPool() == nil || len(userIDs) == 0 {
 		return employees, customers, nil
 	}
-	rows, err := r.app.DBPool().Query(tenant.BypassContext(ctx), `
-		SELECT 'employee', u.id, e.id, COALESCE(e.company_id, ''), COALESCE(c.name, ''),
-		       COALESCE(NULLIF(e.full_name, ''), btrim(COALESCE(e.first_name, '') || ' ' || COALESCE(e.last_name, '')), ''),
-		       COALESCE(e.employment_status, '')
-		  FROM users u
-		  JOIN employees e
-		    ON e.tenant_id = u.tenant_id
-		   AND (e.user_id = u.id OR e.id = u.employee_id)
-		   AND e.deleted_at IS NULL
-		  LEFT JOIN companies c ON c.id = e.company_id
-		 WHERE u.id = ANY($1::text[])
-		UNION ALL
-		SELECT 'customer', u.id, cu.id, COALESCE(cu.company_id, ''), COALESCE(c.name, ''),
-		       COALESCE(cu.full_name, ''), COALESCE(cu.status, '')
-		  FROM users u
-		  JOIN customers cu
-		    ON cu.tenant_id = u.tenant_id
-		   AND (cu.user_id = u.id OR cu.id = u.customer_id)
-		   AND cu.deleted_at IS NULL
-		  LEFT JOIN companies c ON c.id = cu.company_id
-		 WHERE u.id = ANY($1::text[])
-		 ORDER BY 1, 2, 5, 3`, userIDs)
+	bctx := tenant.BypassContext(ctx)
+	empRows, err := hrservice.ListMemberEmployeesForUsers(bctx, r.app.DBPool(), userIDs)
 	if err != nil {
-		return nil, nil, fmt.Errorf("erp member records: %w", err)
+		return nil, nil, err
 	}
-	defer rows.Close()
-	for rows.Next() {
-		var kind, userID string
-		var rec MemberRecord
-		if err := rows.Scan(&kind, &userID, &rec.ID, &rec.CompanyID, &rec.CompanyName, &rec.Name, &rec.Status); err != nil {
-			return nil, nil, fmt.Errorf("erp scan member record: %w", err)
-		}
-		if kind == "employee" {
-			employees[userID] = append(employees[userID], rec)
-		} else {
-			customers[userID] = append(customers[userID], rec)
+	for userID, recs := range empRows {
+		for _, rec := range recs {
+			employees[userID] = append(employees[userID], MemberRecord{
+				ID: rec.ID, CompanyID: rec.CompanyID, CompanyName: rec.CompanyName, Name: rec.Name, Status: rec.Status,
+			})
 		}
 	}
-	return employees, customers, rows.Err()
+	custRows, err := customersservice.ListMemberCustomersForUsers(bctx, r.app.DBPool(), userIDs)
+	if err != nil {
+		return nil, nil, err
+	}
+	for userID, recs := range custRows {
+		for _, rec := range recs {
+			customers[userID] = append(customers[userID], MemberRecord{
+				ID: rec.ID, CompanyID: rec.CompanyID, CompanyName: rec.CompanyName, Name: rec.Name, Status: rec.Status,
+			})
+		}
+	}
+	return employees, customers, nil
 }
 
 // AccountsForPeople finds, in one query, the workspace accounts of each

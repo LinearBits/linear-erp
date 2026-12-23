@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useParams } from 'react-router-dom';
-import { FileQuestion, Trophy } from 'lucide-react';
+import { FileQuestionIcon, TrophyIcon } from 'lucide-react';
 import { Chip, chromeText, cn, EmptyState, focusRing, useToast } from '@linearbits/sdk/ui';
 import { erpModulePath } from '@erp/erpPaths';
 import { localIsoDay } from '@erp/kit/days';
@@ -213,9 +213,9 @@ function RfqCompare({ id }: { readonly id: string }) {
 
   if (rfq.data === null) {
     return (
-      <ErpPage icon={FileQuestion} eyebrow="Purchasing" title="RFQ not found">
+      <ErpPage icon={FileQuestionIcon} eyebrow="Purchasing" title="RFQ not found">
         <EmptyState
-          icon={<FileQuestion />}
+          icon={<FileQuestionIcon />}
           title="This request for quotation was not found"
           hint="It may have been deleted, or belong to another company."
           action={<PanelLink to={erpModulePath('purchasing', 'rfqs')}>All RFQs</PanelLink>}
@@ -227,7 +227,7 @@ function RfqCompare({ id }: { readonly id: string }) {
   const backLink = <BackLink to={erpModulePath('purchasing')}>Purchasing</BackLink>;
   if (rfq.error && !r) {
     return (
-      <ErpPage icon={FileQuestion} eyebrow="Purchasing" title="Request for quotation">
+      <ErpPage icon={FileQuestionIcon} eyebrow="Purchasing" title="Request for quotation">
         <ErpStack>
           {backLink}
           <LoadFailed
@@ -252,7 +252,7 @@ function RfqCompare({ id }: { readonly id: string }) {
 
   return (
     <ErpPage
-      icon={FileQuestion}
+      icon={FileQuestionIcon}
       eyebrow="Purchasing · RFQ"
       title={
         r
@@ -301,7 +301,7 @@ function RfqCompare({ id }: { readonly id: string }) {
               'erp-band m-0 flex flex-wrap items-center gap-2 rounded-[var(--radius)] border p-[var(--erp-panel-pad,0.75rem)] text-ink',
             )}
           >
-            <Trophy aria-hidden="true" className="size-4 text-good" />
+            <TrophyIcon aria-hidden="true" className="size-4 text-good" />
             {`Awarded. Draft purchase order${raised.number ? ` ${raised.number}` : ''} is ready to review and submit.`}
             {raised.id && can('purchaseorder:view') && (
               <PanelLink
@@ -361,7 +361,7 @@ function RfqCompare({ id }: { readonly id: string }) {
           </>
         ) : (
           <EmptyState
-            icon={<FileQuestion />}
+            icon={<FileQuestionIcon />}
             title="Quote access required"
             hint="Your role can open this request. Ask a workspace administrator for access to supplier quotations to compare offers."
           />

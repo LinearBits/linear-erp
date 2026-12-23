@@ -40,6 +40,7 @@ export function RosterItem({
         type="button"
         aria-pressed={active}
         onClick={onPick}
+        tabIndex={0}
         {...cursor}
         className={cn(
           'erp-cursor-row',

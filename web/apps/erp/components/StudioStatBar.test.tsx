@@ -3,7 +3,7 @@
  */
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
-import { Plus, Users } from 'lucide-react';
+import { PlusIcon, UsersIcon } from 'lucide-react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { StudioFilterPills, StudioQuickActions, StudioStatBar } from './StudioStatBar';
 
@@ -26,7 +26,7 @@ describe('StudioStatBar', () => {
               active: true,
               onClick: onToggle,
             },
-            { id: 'staff', label: 'Staff', value: 6, icon: Users, to: '/erp/hr' },
+            { id: 'staff', label: 'Staff', value: 6, icon: UsersIcon, to: '/erp/hr' },
           ]}
         />
       </MemoryRouter>,
@@ -75,8 +75,8 @@ describe('StudioQuickActions', () => {
       <MemoryRouter>
         <StudioQuickActions
           actions={[
-            { id: 'new', label: 'New', icon: Plus, onClick: onNew, primary: true, kbd: 'n' },
-            { id: 'hr', label: 'Team', icon: Users, to: '/erp/hr' },
+            { id: 'new', label: 'New', icon: PlusIcon, onClick: onNew, primary: true, kbd: 'n' },
+            { id: 'hr', label: 'Team', icon: UsersIcon, to: '/erp/hr' },
           ]}
         />
       </MemoryRouter>,

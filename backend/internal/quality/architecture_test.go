@@ -287,13 +287,7 @@ func TestArchitecture_ProductionFileSizeRatchet(t *testing.T) {
 	const softCap = 600
 
 	// Shrink-only ratchet for legacy >600 LOC files (update downward when split).
-	ratchet := map[string]int{
-		"internal/modules/dashboard/service/report_service.go":   860,
-		"internal/adapters/seed/refresh.go":                      654,
-		"internal/modules/reports/service/ledger_anomalies.go":   652,
-		"internal/modules/forecasting/service/replenish_plan.go": 638,
-		"internal/modules/finance/journal_requests_port.go":      620,
-	}
+	ratchet := map[string]int{}
 
 	root := erpArchBackendRoot(t)
 	var violations []string

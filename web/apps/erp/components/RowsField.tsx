@@ -10,7 +10,7 @@ import {
   type FocusEvent,
   type KeyboardEvent,
 } from 'react';
-import { ArrowDown, ArrowUp, GripVertical, Plus, Trash2 } from 'lucide-react';
+import { ArrowDownIcon, ArrowUpIcon, GripVerticalIcon, PlusIcon, Trash2Icon } from 'lucide-react';
 import { announce, Btn, chromeText, cn, Field, Hint, Label, RADIUS_CTRL } from '@linearbits/sdk/ui';
 import type { ErpEntityField } from '@erp/kit/entity';
 import {
@@ -316,7 +316,7 @@ export function RowsField({
                         onPointerDown={() => setArmed(key)}
                         onPointerUp={() => setArmed(null)}
                       >
-                        <GripVertical className="size-3.5" />
+                        <GripVerticalIcon className="size-3.5" />
                       </span>
                     )}
                     <span aria-hidden="true" className={cn(chromeText.xs, 'tabular-nums')}>
@@ -371,7 +371,7 @@ export function RowsField({
                         aria-keyshortcuts="Alt+ArrowUp"
                         title="Move up (Alt+Up)"
                         disabled={index === 0}
-                        icon={<ArrowUp className="size-3.5" />}
+                        icon={<ArrowUpIcon className="size-3.5" />}
                         onClick={() => move(index, index - 1, { kind: 'row', key, act: 'up' })}
                       />
                       <Btn
@@ -382,7 +382,7 @@ export function RowsField({
                         aria-keyshortcuts="Alt+ArrowDown"
                         title="Move down (Alt+Down)"
                         disabled={index === rows.length - 1}
-                        icon={<ArrowDown className="size-3.5" />}
+                        icon={<ArrowDownIcon className="size-3.5" />}
                         onClick={() => move(index, index + 1, { kind: 'row', key, act: 'down' })}
                       />
                       <Btn
@@ -391,7 +391,7 @@ export function RowsField({
                         data-row-act="remove"
                         aria-label={`Remove ${name.toLowerCase()}`}
                         title="Remove"
-                        icon={<Trash2 className="size-3.5" />}
+                        icon={<Trash2Icon className="size-3.5" />}
                         onClick={() => remove(index)}
                       />
                     </div>
@@ -408,7 +408,7 @@ export function RowsField({
               variant="ghost"
               data-row-add=""
               disabled={atMax}
-              icon={<Plus className="size-3" />}
+              icon={<PlusIcon className="size-3" />}
               onClick={add}
             >
               Add {spec.noun}

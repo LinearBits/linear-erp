@@ -1,6 +1,6 @@
 import { useCallback, useMemo } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { Award, Crown, ListOrdered, Table2, UserPlus } from 'lucide-react';
+import { AwardIcon, CrownIcon, ListOrderedIcon, Table2Icon, UserPlusIcon } from 'lucide-react';
 import { chromeText, cn, EmptyState, focusRing, Skeleton } from '@linearbits/sdk/ui';
 import { erpModulePath } from '@erp/erpPaths';
 import type { ErpRecord } from '@erp/kit/entity';
@@ -18,8 +18,8 @@ import type { ReadState } from '../lib/readState';
 
 type MembersView = 'ranked' | 'table';
 const VIEWS: readonly ViewToggleOption<MembersView>[] = [
-  { value: 'ranked', label: 'Ranked list', icon: ListOrdered },
-  { value: 'table', label: 'Points table', icon: Table2 },
+  { value: 'ranked', label: 'Ranked list', icon: ListOrderedIcon },
+  { value: 'table', label: 'Points table', icon: Table2Icon },
 ];
 const VIEW_MODES = VIEWS.map((view) => view.value);
 
@@ -107,7 +107,7 @@ export function TopMembersPanel({
   return (
     <ErpSection
       title="Top members"
-      icon={Crown}
+      icon={CrownIcon}
       landmark
       padded={!flushTable}
       description={leaders.length > 0 ? note : undefined}
@@ -134,14 +134,14 @@ export function TopMembersPanel({
       ) : leaders.length === 0 ? (
         <EmptyState
           className="py-6"
-          icon={<Award />}
+          icon={<AwardIcon />}
           title="No members yet"
           hint="Enrol customers under Loyalty accounts; checkout awards their points."
           action={
             can('loyalty_accounts:create') ? (
               <ButtonLink
                 to={`${erpModulePath('loyalty', 'accounts')}?new=1`}
-                icon={<UserPlus aria-hidden="true" className="size-3.5" />}
+                icon={<UserPlusIcon aria-hidden="true" className="size-3.5" />}
               >
                 Enrol a customer
               </ButtonLink>

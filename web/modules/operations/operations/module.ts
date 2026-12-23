@@ -1,4 +1,11 @@
-import { ClipboardList, FileDown, Inbox, LayoutDashboard, ListChecks, Upload } from 'lucide-react';
+import {
+  ClipboardListIcon,
+  FileDownIcon,
+  InboxIcon,
+  LayoutDashboardIcon,
+  ListChecksIcon,
+  UploadIcon,
+} from 'lucide-react';
 import { defineEntitySurface } from '@erp/kit/entity';
 import { defineModule } from '@linearbits/sdk';
 import { approvalsSurface } from './approvals';
@@ -14,7 +21,7 @@ export default defineModule({
   suite: 'analytics',
   title: 'Operations',
   description: 'Approval requests, CSV/JSON import wizard, import history, and bulk data exports.',
-  icon: ClipboardList,
+  icon: ClipboardListIcon,
   category: 'Operations',
   order: 10,
   backendModules: [],
@@ -23,27 +30,27 @@ export default defineModule({
       path: '',
       title: 'Overview',
       permission: 'approvalworkflow:view',
-      icon: LayoutDashboard,
+      icon: LayoutDashboardIcon,
       load: () => import('./pages/OperationsHubPage'),
     },
     {
       path: 'inbox',
       title: 'Approvals inbox',
       permission: 'approvalworkflow:view',
-      icon: Inbox,
+      icon: InboxIcon,
       load: () => import('./pages/ApprovalsInboxPage'),
     },
     {
       path: 'import-wizard',
       title: 'Import wizard',
       permission: 'importhistory:view',
-      icon: Upload,
+      icon: UploadIcon,
       load: () => import('./pages/ImportWizardPage'),
     },
     {
       path: 'import-monitor',
       title: 'Import monitor',
-      icon: ListChecks,
+      icon: ListChecksIcon,
       permission: 'importhistory:view',
       load: () => import('./pages/ImportMonitorPage'),
     },
@@ -51,7 +58,7 @@ export default defineModule({
       path: 'export',
       title: 'Export data',
       permission: 'reports:view',
-      icon: FileDown,
+      icon: FileDownIcon,
       load: () => import('./pages/ExportCenterPage'),
     },
   ],

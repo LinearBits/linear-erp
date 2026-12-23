@@ -1,4 +1,4 @@
-import { ClockAlert, RefreshCw, Wifi, WifiOff, X } from 'lucide-react';
+import { ClockAlertIcon, RefreshCwIcon, WifiIcon, WifiOffIcon, XIcon } from 'lucide-react';
 import { Admonition, cn, focusRing } from '@linearbits/sdk/ui';
 import { useErpResilience } from '@erp/hooks/useErpResilience';
 
@@ -42,7 +42,7 @@ export function ErpResilienceBanners({
         <Admonition
           type={onPosSell ? 'warning' : 'destructive'}
           role="alert"
-          icon={<WifiOff aria-hidden="true" className="size-3.5" />}
+          icon={<WifiOffIcon aria-hidden="true" className="size-3.5" />}
           title="You’re offline."
           description={
             onPosSell
@@ -52,6 +52,7 @@ export function ErpResilienceBanners({
           className="px-3 py-2"
           actions={
             <button
+              tabIndex={checkingConnection ? -1 : 0}
               type="button"
               disabled={checkingConnection}
               onClick={() => void retryConnection()}
@@ -60,7 +61,7 @@ export function ErpResilienceBanners({
                 'inline-flex items-center gap-1 rounded-[var(--radius)] border border-bad/40 bg-surface-100 px-2 py-1 text-xs font-medium text-ink hover:bg-surface-200 disabled:opacity-50',
               )}
             >
-              <RefreshCw
+              <RefreshCwIcon
                 aria-hidden="true"
                 className={cn('size-3', checkingConnection && 'animate-spin')}
               />
@@ -89,7 +90,7 @@ export function ErpResilienceBanners({
         <Admonition
           type="success"
           role="status"
-          icon={<Wifi aria-hidden="true" className="size-3.5" />}
+          icon={<WifiIcon aria-hidden="true" className="size-3.5" />}
           title="Connection restored."
           className="px-3 py-1.5"
         />
@@ -99,12 +100,13 @@ export function ErpResilienceBanners({
         <Admonition
           type="warning"
           role="status"
-          icon={<ClockAlert aria-hidden="true" className="size-3.5" />}
+          icon={<ClockAlertIcon aria-hidden="true" className="size-3.5" />}
           title={`Your device clock appears off by about ${clockSkew.driftMinutes} ${clockSkew.driftMinutes === 1 ? 'minute' : 'minutes'}.`}
           description="Sync your system clock to avoid timestamp or session issues."
           className="px-3 py-2"
           actions={
             <button
+              tabIndex={0}
               type="button"
               aria-label="Dismiss clock warning"
               onClick={dismissClockSkew}
@@ -113,7 +115,7 @@ export function ErpResilienceBanners({
                 'grid size-6 shrink-0 place-items-center rounded text-ink3 hover:bg-surface-200 hover:text-ink',
               )}
             >
-              <X aria-hidden="true" className="size-3.5" />
+              <XIcon aria-hidden="true" className="size-3.5" />
             </button>
           }
         />

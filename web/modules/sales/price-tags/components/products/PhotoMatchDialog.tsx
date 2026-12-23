@@ -1,12 +1,12 @@
 import { Fragment, useEffect, useId, useMemo, useRef, useState } from 'react';
 import {
-  AlertCircle,
-  AlertTriangle,
-  ImageOff,
-  ImagePlus,
-  Images,
-  ScanBarcode,
-  X,
+  AlertCircleIcon,
+  AlertTriangleIcon,
+  ImageOffIcon,
+  ImagePlusIcon,
+  ImagesIcon,
+  ScanBarcodeIcon,
+  XIcon,
 } from 'lucide-react';
 import { orderedProducts, useProjectStore } from '../../store/projectStore';
 import { useModalDialog } from '../../hooks/useModalDialog';
@@ -290,7 +290,7 @@ export function PhotoMatchDialog({
           <div className="import-dialog__heading">
             <h2 id={`${baseId}-title`}>Match product photos</h2>
             <p id={`${baseId}-subtitle`}>
-              <ScanBarcode size={12} aria-hidden="true" />
+              <ScanBarcodeIcon size={12} aria-hidden="true" />
               Name each file by barcode, SKU or product name.
             </p>
           </div>
@@ -298,10 +298,11 @@ export function PhotoMatchDialog({
             type="button"
             className="dialog__close"
             aria-label="Close photo matching"
+            tabIndex={0}
             {...tooltipProps('Close', 'esc')}
             onClick={close}
           >
-            <X size={18} />
+            <XIcon size={18} />
           </button>
         </div>
 
@@ -320,7 +321,7 @@ export function PhotoMatchDialog({
 
           {ordered.length === 0 ? (
             <p className="lp-note lp-note--warning photo-match__top-note">
-              <AlertTriangle className="lp-note__icon" size={14} aria-hidden="true" />
+              <AlertTriangleIcon className="lp-note__icon" size={14} aria-hidden="true" />
               <span className="lp-note__body">
                 This project has no products yet. Import or add products first, then match their
                 photos.
@@ -330,7 +331,7 @@ export function PhotoMatchDialog({
 
           {error ? (
             <p className="lp-note lp-note--error photo-match__top-note" role="alert">
-              <AlertCircle className="lp-note__icon" size={14} aria-hidden="true" />
+              <AlertCircleIcon className="lp-note__icon" size={14} aria-hidden="true" />
               <span className="lp-note__body">{error}</span>
             </p>
           ) : null}
@@ -338,7 +339,7 @@ export function PhotoMatchDialog({
           {phase.kind === 'finished' ? (
             <div className="photo-match__result" role="status">
               <p className="lp-note lp-note--warning">
-                <AlertTriangle className="lp-note__icon" size={14} aria-hidden="true" />
+                <AlertTriangleIcon className="lp-note__icon" size={14} aria-hidden="true" />
                 <span className="lp-note__body">{phase.notice}</span>
               </p>
               <ul className="photo-match__failures">
@@ -353,19 +354,20 @@ export function PhotoMatchDialog({
           ) : rows.length === 0 ? (
             <div className={`import-drop${dragOver ? ' is-over' : ''}`}>
               <span className="import-drop__icon" aria-hidden="true">
-                <Images size={20} />
+                <ImagesIcon size={20} />
               </span>
               <strong>{dragOver ? 'Drop to match these photos' : 'Drop photos here'}</strong>
               <span className="import-drop__hint">
                 PNG, JPG or WebP named like 6221031492105.jpg, TS-1042.png or basmati-rice-1kg.webp
               </span>
               <button
+                tabIndex={0}
                 ref={chooseRef}
                 type="button"
                 className="button button--small"
                 onClick={() => fileRef.current?.click()}
               >
-                <ImagePlus size={13} aria-hidden="true" />
+                <ImagePlusIcon size={13} aria-hidden="true" />
                 Choose photos
               </button>
             </div>
@@ -391,13 +393,14 @@ export function PhotoMatchDialog({
                   </span>
                 ) : null}
                 <button
+                  tabIndex={working ? -1 : 0}
                   ref={addRef}
                   type="button"
                   className="button button--small photo-match__add"
                   disabled={working}
                   onClick={() => fileRef.current?.click()}
                 >
-                  <ImagePlus size={13} aria-hidden="true" />
+                  <ImagePlusIcon size={13} aria-hidden="true" />
                   Add photos
                 </button>
               </div>
@@ -431,7 +434,7 @@ export function PhotoMatchDialog({
                                 {row.problem === null && thumb ? (
                                   <img src={thumb} alt="" loading="lazy" decoding="async" />
                                 ) : (
-                                  <ImageOff size={16} />
+                                  <ImageOffIcon size={16} />
                                 )}
                               </span>
                               <span className="photo-match__file-copy">
@@ -506,7 +509,7 @@ export function PhotoMatchDialog({
 
         <div className="dialog__footer">
           {phase.kind === 'finished' ? (
-            <button type="button" className="button button--primary" onClick={close}>
+            <button tabIndex={0} type="button" className="button button--primary" onClick={close}>
               Done
             </button>
           ) : (
@@ -527,10 +530,11 @@ export function PhotoMatchDialog({
                     : `Photos are downscaled to ${BULK_PHOTO_MAX_EDGE} px to fit browser storage.`}
                 </span>
               ) : null}
-              <button type="button" className="button" onClick={close}>
+              <button tabIndex={0} type="button" className="button" onClick={close}>
                 Cancel
               </button>
               <button
+                tabIndex={0}
                 type="button"
                 className="button button--primary"
                 disabled={working || summary.toImport === 0}

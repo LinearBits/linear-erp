@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef, useState } from 'react';
-import { Plus, Trash2 } from 'lucide-react';
+import { PlusIcon, Trash2Icon } from 'lucide-react';
 import { Btn, cn, Field, INPUT_CLS, TextInput } from '@linearbits/sdk/ui';
 import { ErpSection } from '@erp/components/PageKit';
 import { RefPicker } from '@erp/components/RefPicker';
@@ -37,7 +37,7 @@ export function DraftLines({ draft, currency }: { draft: DraftLinesState; curren
         <Btn
           type="button"
           size="sm"
-          icon={<Plus className="size-4" />}
+          icon={<PlusIcon className="size-4" />}
           onClick={() => setFocusKey(draft.add())}
         >
           Add line
@@ -81,7 +81,7 @@ export function DraftLines({ draft, currency }: { draft: DraftLinesState; curren
                     if (next) setFocusKey(next.key);
                     draft.remove(index);
                   }}
-                  icon={<Trash2 className="size-3.5" />}
+                  icon={<Trash2Icon className="size-3.5" />}
                 />
               </div>
               <div className="erp-draft-row-fields" data-kind={kind}>

@@ -1,6 +1,6 @@
 import { useEffect } from 'react';
 import { useParams } from 'react-router-dom';
-import { ShieldCheck } from 'lucide-react';
+import { ShieldCheckIcon } from 'lucide-react';
 import { chromeText, cn, EmptyState } from '@linearbits/sdk/ui';
 import { DocumentReader } from '@linearbits/design/ui/DocumentReader';
 import { ERP_PATHS } from '@erp/erpPaths';
@@ -52,7 +52,7 @@ export function PublicLegalPage() {
           title={doc.title}
           metadata={
             <>
-              <ShieldCheck aria-hidden="true" className="size-4 text-accent" />
+              <ShieldCheckIcon aria-hidden="true" className="size-4 text-accent" />
               Updated {doc.lastUpdated}
             </>
           }

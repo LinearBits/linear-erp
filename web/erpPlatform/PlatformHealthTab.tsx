@@ -1,13 +1,12 @@
 import { useEffect, useState } from 'react';
-import { RefreshCw } from 'lucide-react';
+import { RefreshCwIcon } from 'lucide-react';
 import { Btn, Chip, cn, focusRing, Sheet, TextInput, useToast } from '@linearbits/sdk/ui';
 import { formatRelativeTimestamp } from '@erp/components/TimestampInfo';
-import type { PlatformBackup } from './api/platformOpsApi';
+import { runPlatformJob, type PlatformBackup } from './api/platformOpsApi';
 import { PlatformOperationsPanel } from './PlatformOperationsPanel';
 import { PlatformReadNotice, PlatformResults } from './PlatformResults';
 import { usePlatformRead } from './usePlatformRead';
 import {
-  runPlatformJob,
   fetchObservabilityInsights,
   fetchPlatformLogLevel,
   fetchPlatformSystemHealth,
@@ -205,7 +204,7 @@ export function PlatformHealthTab() {
             <Btn
               size="xs"
               variant="quiet"
-              icon={<RefreshCw className="size-3" />}
+              icon={<RefreshCwIcon className="size-3" />}
               loading={health.loading || logLevel.loading || observability.loading}
               onClick={() => {
                 health.reload();
@@ -260,6 +259,7 @@ export function PlatformHealthTab() {
                       <td className="px-3 py-2">
                         <div className="flex items-center gap-1.5">
                           <button
+                            tabIndex={0}
                             type="button"
                             className={cn(focusRing, 'erp-directory-trigger')}
                             aria-label={`Inspect worker ${job.name}`}

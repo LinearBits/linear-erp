@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import { BookOpen, Download } from 'lucide-react';
+import { BookOpenIcon, DownloadIcon } from 'lucide-react';
 import { Btn, Chip, chromeText, cn, EmptyState, Skeleton, useToast } from '@linearbits/sdk/ui';
 import { countLabel } from '@/lib/utils/plural';
 import { invalidateErpResources, useErpResource } from '@erp-platform/api/useErpResource';
@@ -101,7 +101,7 @@ export function ImportLearnSheet({
             />
           ) : !courses || courses.length === 0 ? (
             <EmptyState
-              icon={<BookOpen />}
+              icon={<BookOpenIcon />}
               title="No Linear Learn courses available"
               hint="Seed the Pad course catalog to import courses into ERP Training."
             />
@@ -152,7 +152,7 @@ export function ImportLearnSheet({
                         variant="primary"
                         disabled={importing && importingCode !== item.code}
                         loading={importingCode === item.code}
-                        icon={<Download className="size-3.5" />}
+                        icon={<DownloadIcon className="size-3.5" />}
                         onClick={() => void importCourse(item)}
                       >
                         {importingCode === item.code ? 'Importing…' : 'Import'}

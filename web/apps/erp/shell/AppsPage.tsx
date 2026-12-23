@@ -1,6 +1,6 @@
 import { useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { LayoutGrid, Settings2 } from 'lucide-react';
+import { LayoutGridIcon, Settings2Icon } from 'lucide-react';
 import { navigateToAppUrl } from '@/lib/navigation/appRoute';
 import { ERP_PATHS } from '@erp/erpPaths';
 import { ButtonLink } from '@erp/components/ButtonLink';
@@ -26,7 +26,7 @@ export function AppsPage() {
   const name = workspace?.tenantName ?? (isPersonalMode ? 'Linear ERP' : 'Company workspace');
   return (
     <ErpPage
-      icon={LayoutGrid}
+      icon={LayoutGridIcon}
       eyebrow={name}
       title="Apps"
       description="Everything in your workspace. Pick an app to open it, or pin the ones you use most."
@@ -35,7 +35,7 @@ export function AppsPage() {
           <ButtonLink
             to={settingsPath}
             variant="quiet"
-            icon={<Settings2 aria-hidden="true" className="size-4" />}
+            icon={<Settings2Icon aria-hidden="true" className="size-4" />}
           >
             Manage apps
           </ButtonLink>

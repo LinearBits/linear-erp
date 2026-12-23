@@ -1,4 +1,4 @@
-import { LogIn } from 'lucide-react';
+import { LogInIcon } from 'lucide-react';
 import { chromeText, cn, focusRing, RADIUS_CTRL, SidebarTooltip } from '@linearbits/sdk/ui';
 import { openAuthDialog } from '@/platform/session/authDialogStore';
 
@@ -16,6 +16,7 @@ export function GuestSignIn({
     <div className="erp-rail__identity flex shrink-0 flex-col border-b border-border-default">
       <SidebarTooltip label="Sign in" enabled={showTooltips}>
         <button
+          tabIndex={0}
           type="button"
           onClick={() => {
             onNavigate?.();
@@ -33,7 +34,7 @@ export function GuestSignIn({
             data-erp-hue="cyan"
             className={cn(chromeText.tight, 'erp-chip size-7 shrink-0 font-bold')}
           >
-            <LogIn className="size-3.5" />
+            <LogInIcon className="size-3.5" />
           </span>
           {collapsed ? (
             <span className="sr-only">Sign in</span>

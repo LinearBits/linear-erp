@@ -1,6 +1,6 @@
 import { useId, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Bookmark, BookmarkPlus, Check, Trash2 } from 'lucide-react';
+import { BookmarkIcon, BookmarkPlusIcon, CheckIcon, Trash2Icon } from 'lucide-react';
 import {
   announce,
   Btn,
@@ -57,9 +57,12 @@ export function SavedPivotsMenu({
         label={match ? `Saved pivot: ${match.name}` : 'Saved pivots'}
         icon={
           match ? (
-            <Bookmark aria-hidden="true" className="size-3.5 fill-current text-[var(--eh-ink)]" />
+            <BookmarkIcon
+              aria-hidden="true"
+              className="size-3.5 fill-current text-[var(--eh-ink)]"
+            />
           ) : (
-            <BookmarkPlus aria-hidden="true" className="size-3.5" />
+            <BookmarkPlusIcon aria-hidden="true" className="size-3.5" />
           )
         }
         text={saved.length > 0 ? `Saved (${formatCount(saved.length)})` : 'Save'}
@@ -124,7 +127,7 @@ export function SavedPivotsMenu({
                         <span
                           className={cn(chromeText.sm, 'flex items-center gap-1 truncate text-ink')}
                         >
-                          {active && <Check aria-hidden="true" className="size-3 shrink-0" />}
+                          {active && <CheckIcon aria-hidden="true" className="size-3 shrink-0" />}
                           <span className="truncate">{pivot.name}</span>
                         </span>
                         <span className={cn(chromeText.xs, 'truncate text-ink3')}>
@@ -132,6 +135,7 @@ export function SavedPivotsMenu({
                         </span>
                       </Link>
                       <button
+                        tabIndex={0}
                         type="button"
                         aria-label={`Forget ${pivot.name}`}
                         title="Forget"
@@ -145,7 +149,7 @@ export function SavedPivotsMenu({
                           'grid size-8 shrink-0 place-items-center text-ink3 hover:bg-panel2 hover:text-bad',
                         )}
                       >
-                        <Trash2 aria-hidden="true" className="size-3.5" />
+                        <Trash2Icon aria-hidden="true" className="size-3.5" />
                       </button>
                     </li>
                   );

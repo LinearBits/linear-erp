@@ -1,4 +1,4 @@
-import { Factory, type LucideIcon } from 'lucide-react';
+import { FactoryIcon, type LucideIcon } from 'lucide-react';
 
 export const DOC_GROUPS = ['Linear ERP'] as const;
 export type DocGroup = (typeof DOC_GROUPS)[number];
@@ -20,7 +20,7 @@ export const DOC_SECTIONS: readonly DocSection[] = [
     group: 'Linear ERP',
     blurb:
       'The Go modular-monolith ERP: backend and frontend architecture and every backend module.',
-    icon: Factory,
+    icon: FactoryIcon,
   },
 ];
 

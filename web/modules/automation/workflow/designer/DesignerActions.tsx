@@ -1,5 +1,14 @@
 import { useEffect, useRef, type MouseEventHandler } from 'react';
-import { Activity, ArrowLeft, FlaskConical, History, Redo2, Save, Undo2 } from 'lucide-react';
+import {
+  ActivityIcon,
+  ArrowLeftIcon,
+  FlaskConicalIcon,
+  HistoryIcon,
+  Redo2Icon,
+  RocketIcon,
+  SaveIcon,
+  Undo2Icon,
+} from 'lucide-react';
 import { Btn, Chip, chromeText, cn, Notice } from '@linearbits/sdk/ui';
 import { ButtonLink } from '@erp/components/ButtonLink';
 import { focusLost } from '@erp/components/focusRescue';
@@ -15,6 +24,10 @@ export function DesignerActions({
   conflict,
   dirty,
   saving,
+  publishing,
+  publishedRevisionNumber,
+  hasUnpublishedChanges,
+  pendingRevisionId,
   canSave,
   canUndo,
   canRedo,
@@ -28,6 +41,7 @@ export function DesignerActions({
   onToggle,
   onTest,
   onSave,
+  onPublish,
   leaveVia,
 }: {
   readonly workflowId: string;
@@ -35,6 +49,10 @@ export function DesignerActions({
   readonly conflict: boolean;
   readonly dirty: boolean;
   readonly saving: boolean;
+  readonly publishing?: boolean | undefined;
+  readonly publishedRevisionNumber?: number | undefined;
+  readonly hasUnpublishedChanges?: boolean | undefined;
+  readonly pendingRevisionId?: string | undefined;
   readonly canSave: boolean;
   readonly canUndo: boolean;
   readonly canRedo: boolean;
@@ -48,6 +66,7 @@ export function DesignerActions({
   readonly onToggle: (next: boolean) => void;
   readonly onTest: () => void;
   readonly onSave: () => void;
+  readonly onPublish?: (() => void) | undefined;
   /** Click handler for a link out of the designer (asks first while there are unsaved changes). */
   readonly leaveVia: (to: string) => MouseEventHandler<HTMLAnchorElement>;
 }) {
@@ -60,7 +79,7 @@ export function DesignerActions({
       <ButtonLink
         to={listPath}
         variant="quiet"
-        icon={<ArrowLeft aria-hidden="true" className="size-3.5 rtl:-scale-x-100" />}
+        icon={<ArrowLeftIcon aria-hidden="true" className="size-3.5 rtl:-scale-x-100" />}
         onClick={leaveVia(listPath)}
       >
         All workflows
@@ -68,14 +87,14 @@ export function DesignerActions({
       <ButtonLink
         to={runsPath}
         variant="quiet"
-        icon={<Activity aria-hidden="true" className="size-3.5" />}
+        icon={<ActivityIcon aria-hidden="true" className="size-3.5" />}
         onClick={leaveVia(runsPath)}
       >
         View runs
       </ButtonLink>
       <Btn
         variant="quiet"
-        icon={<History aria-hidden="true" className="size-3.5" />}
+        icon={<HistoryIcon aria-hidden="true" className="size-3.5" />}
         onClick={onRevisions}
       >
         Revisions
@@ -88,7 +107,7 @@ export function DesignerActions({
             aria-keyshortcuts={apple ? 'Meta+Z' : 'Control+Z'}
             title={apple ? 'Undo (⌘Z)' : 'Undo (Ctrl+Z)'}
             disabled={!canUndo}
-            icon={<Undo2 aria-hidden="true" className="size-3.5" />}
+            icon={<Undo2Icon aria-hidden="true" className="size-3.5" />}
             onClick={onUndo}
           />
           <Btn
@@ -97,12 +116,27 @@ export function DesignerActions({
             aria-keyshortcuts={apple ? 'Shift+Meta+Z' : 'Shift+Control+Z'}
             title={apple ? 'Redo (⇧⌘Z)' : 'Redo (Ctrl+Shift+Z)'}
             disabled={!canRedo}
-            icon={<Redo2 aria-hidden="true" className="size-3.5" />}
+            icon={<Redo2Icon aria-hidden="true" className="size-3.5" />}
             onClick={onRedo}
           />
         </>
       )}
-      <span aria-live="polite">
+      <span aria-live="polite" className="flex items-center gap-1.5">
+        {pendingRevisionId ? (
+          <Chip tone="warn" icon={null}>
+            Pending approval
+          </Chip>
+        ) : (publishedRevisionNumber ?? 0) > 0 ? (
+          <Chip tone={hasUnpublishedChanges || dirty ? 'warn' : 'good'} icon={null}>
+            {hasUnpublishedChanges || dirty
+              ? `v${publishedRevisionNumber} live · draft edits`
+              : `Published v${publishedRevisionNumber}`}
+          </Chip>
+        ) : (
+          <Chip tone="default" icon={null}>
+            Draft
+          </Chip>
+        )}
         {state === 'saved' ? (
           <span className={cn(chromeText.xs, 'text-ink3')}>All changes saved</span>
         ) : (
@@ -123,7 +157,7 @@ export function DesignerActions({
         <Btn
           variant="ghost"
           loading={startingTest}
-          icon={<FlaskConical aria-hidden="true" className="size-3.5" />}
+          icon={<FlaskConicalIcon aria-hidden="true" className="size-3.5" />}
           disabled={(saving && !startingTest) || conflict || (dirty && !editable)}
           title="Runs the saved version now, whether the workflow is on or off. Test runs stay out of the run history."
           onClick={onTest}
@@ -132,15 +166,29 @@ export function DesignerActions({
         </Btn>
       )}
       {editable && (
-        <Btn
-          variant="primary"
-          loading={saving}
-          icon={<Save aria-hidden="true" className="size-3.5" />}
-          disabled={!canSave && !saving}
-          onClick={onSave}
-        >
-          {saving ? 'Saving…' : 'Save'}
-        </Btn>
+        <>
+          <Btn
+            variant={onPublish ? 'ghost' : 'primary'}
+            loading={saving}
+            icon={<SaveIcon aria-hidden="true" className="size-3.5" />}
+            disabled={!canSave && !saving}
+            onClick={onSave}
+          >
+            {saving ? 'Saving…' : 'Save draft'}
+          </Btn>
+          {onPublish && (
+            <Btn
+              variant="primary"
+              loading={Boolean(publishing)}
+              icon={<RocketIcon aria-hidden="true" className="size-3.5" />}
+              disabled={conflict || saving || Boolean(publishing)}
+              title="Validates modules, rules, decision tables, and edge functions, then publishes an immutable live revision."
+              onClick={onPublish}
+            >
+              {publishing ? 'Publishing…' : 'Publish'}
+            </Btn>
+          )}
+        </>
       )}
     </>
   );

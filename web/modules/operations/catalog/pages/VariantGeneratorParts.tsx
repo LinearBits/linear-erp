@@ -1,5 +1,5 @@
 import { useRef } from 'react';
-import { Shapes } from 'lucide-react';
+import { ShapesIcon } from 'lucide-react';
 import { Chip, chromeText, cn, EmptyState, Field, Skeleton, TextInput } from '@linearbits/sdk/ui';
 import { erpModulePath } from '@erp/erpPaths';
 import type { ErpRecord } from '@erp/kit/entity';
@@ -117,13 +117,13 @@ export function OptionsSection({
         ) : options.length === 0 ? (
           error ? null : (
             <EmptyState
-              icon={<Shapes />}
+              icon={<ShapesIcon />}
               title="No attribute builds variants yet"
               hint="Add an option below, or start an attribute from a template."
               action={
                 <ButtonLink
                   to={erpModulePath('catalog', 'attribute-templates')}
-                  icon={<Shapes aria-hidden="true" className="size-3.5" />}
+                  icon={<ShapesIcon aria-hidden="true" className="size-3.5" />}
                 >
                   Attribute templates
                 </ButtonLink>

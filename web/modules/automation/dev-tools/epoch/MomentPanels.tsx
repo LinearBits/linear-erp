@@ -1,5 +1,12 @@
 import { useRef } from 'react';
-import { AlarmClock, Bell, BellOff, Bookmark as BookmarkIcon, Plus, Trash2 } from 'lucide-react';
+import {
+  AlarmClockIcon,
+  BellIcon,
+  BellOffIcon,
+  BookmarkIcon,
+  PlusIcon,
+  Trash2Icon,
+} from 'lucide-react';
 import { useFocusRescue } from '@erp/components/focusRescue';
 import {
   PanelShell,
@@ -47,8 +54,8 @@ export function BookmarksPanel({
           enterKeyHint="done"
           onKeyDown={(event) => event.key === 'Enter' && onAdd()}
         />
-        <button className={SIDEBAR_BUTTON} type="button" onClick={onAdd}>
-          <Plus size={13} /> Pin
+        <button tabIndex={0} className={SIDEBAR_BUTTON} type="button" onClick={onAdd}>
+          <PlusIcon size={13} /> Pin
         </button>
       </div>
       <ul ref={listRef} className="mt-3 grid gap-1.5">
@@ -64,6 +71,7 @@ export function BookmarksPanel({
             className="group flex items-center justify-between gap-2 rounded-lg border border-edge bg-panel2 px-2.5 py-2"
           >
             <button
+              tabIndex={0}
               className="min-w-0 flex-1 text-start"
               type="button"
               onClick={() => {
@@ -76,13 +84,14 @@ export function BookmarksPanel({
               </small>
             </button>
             <button
+              tabIndex={0}
               className={`grid size-6 shrink-0 ${REMOVE_REVEAL}`}
               type="button"
               onClick={() => onRemove(entry.id)}
               aria-label={`Remove ${entry.label}`}
               data-remove
             >
-              <Trash2 size={13} />
+              <Trash2Icon size={13} />
             </button>
           </li>
         ))}
@@ -119,7 +128,7 @@ export function CountdownPanel({
   const listRef = useRef<HTMLUListElement>(null);
   useFocusRescue(listRef, { control: REMOVE_CONTROL, fallback: labelRef });
   return (
-    <PanelShell title="Countdowns & alarms" icon={AlarmClock} onClose={onClose}>
+    <PanelShell title="Countdowns & alarms" icon={AlarmClockIcon} onClose={onClose}>
       <form
         className="grid gap-1.5"
         onSubmit={(event) => {
@@ -146,8 +155,8 @@ export function CountdownPanel({
             value={target}
             onChange={(event) => onTargetChange(event.target.value)}
           />
-          <button className={SIDEBAR_BUTTON} type="submit">
-            <Plus size={13} /> Add
+          <button tabIndex={0} className={SIDEBAR_BUTTON} type="submit">
+            <PlusIcon size={13} /> Add
           </button>
         </div>
       </form>
@@ -174,22 +183,24 @@ export function CountdownPanel({
                 <strong className="min-w-0 truncate text-[12px] font-bold">{entry.label}</strong>
                 <div className="flex shrink-0 items-center gap-1">
                   <button
+                    tabIndex={0}
                     className={`grid size-6 place-items-center rounded-md transition ${entry.alarm ? 'text-warn' : 'text-ink3 hover:text-warn'}`}
                     type="button"
                     onClick={() => onToggleAlarm(entry.id)}
                     aria-label={entry.alarm ? 'Disable alarm' : 'Enable alarm'}
                     title={entry.alarm ? 'Alarm on' : 'Alarm off'}
                   >
-                    {entry.alarm ? <Bell size={13} /> : <BellOff size={13} />}
+                    {entry.alarm ? <BellIcon size={13} /> : <BellOffIcon size={13} />}
                   </button>
                   <button
+                    tabIndex={0}
                     className={`grid size-6 ${REMOVE_REVEAL}`}
                     type="button"
                     onClick={() => onRemove(entry.id)}
                     aria-label={`Remove ${entry.label}`}
                     data-remove
                   >
-                    <Trash2 size={13} />
+                    <Trash2Icon size={13} />
                   </button>
                 </div>
               </div>

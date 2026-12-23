@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { ClipboardCheck, CloudOffIcon } from 'lucide-react';
+import { ClipboardCheckIcon, CloudOffIcon } from 'lucide-react';
 import { Btn, chromeText, cn, Field, TextArea } from '@linearbits/sdk/ui';
 import { countOf } from '@erp/kit/format';
 import { ErpFormError } from '@erp/components/ErpFormError';
@@ -88,7 +88,7 @@ export function FinishCountPanel({
               variant="primary"
               disabled={summary.counted === 0 && summary.lines === 0}
               loading={finishing}
-              icon={<ClipboardCheck className="size-3.5" />}
+              icon={<ClipboardCheckIcon className="size-3.5" />}
               onClick={onFinish}
             >
               Finish the count

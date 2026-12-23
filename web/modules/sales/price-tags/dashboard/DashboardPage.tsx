@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { ArrowRight, Lock } from 'lucide-react';
+import { ArrowRightIcon, LockIcon } from 'lucide-react';
 import { useScreenPref } from '@erp/hooks/useScreenPref';
 import type { ProjectDoc, ProjectSummary } from '../types';
 import { AppHeader } from '../components/app/AppHeader';
@@ -313,7 +313,12 @@ export function DashboardPage({
             </h2>
             <a className="dash-link" {...appLink('templates')}>
               Browse all templates
-              <ArrowRight size={14} strokeWidth={2} aria-hidden="true" className="pt-flip-rtl" />
+              <ArrowRightIcon
+                size={14}
+                strokeWidth={2}
+                aria-hidden="true"
+                className="pt-flip-rtl"
+              />
             </a>
           </div>
           <QuickStarts />
@@ -379,7 +384,7 @@ export function DashboardPage({
 
       <footer className="dash-footer">
         <p className="dash-footer__privacy">
-          <Lock size={13} strokeWidth={2.2} aria-hidden="true" />
+          <LockIcon size={13} strokeWidth={2.2} aria-hidden="true" />
           Projects stay in this browser — nothing is uploaded.
         </p>
         <p className="dash-footer__keys" aria-hidden="true">

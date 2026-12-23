@@ -1,6 +1,6 @@
 import { useRef, useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
-import { Ban, PackageXIcon, ReceiptText } from 'lucide-react';
+import { BanIcon, PackageXIcon, ReceiptTextIcon } from 'lucide-react';
 import {
   Btn,
   chromeText,
@@ -140,7 +140,7 @@ function Receipt({
     >
       <header className="flex flex-col items-center gap-1 text-center">
         <span aria-hidden="true" className="erp-chip erp-chip--solid size-9">
-          <ReceiptText className="size-4" />
+          <ReceiptTextIcon className="size-4" />
         </span>
         <p className="font-mono text-sm font-semibold text-ink">
           {String(sale['sale_number'] ?? 'Sale')}
@@ -280,7 +280,7 @@ export function ReceiptSheet({
             {mayVoid && (
               <Btn
                 variant="danger"
-                icon={<Ban className="size-3.5" />}
+                icon={<BanIcon className="size-3.5" />}
                 onClick={() => setVoiding(true)}
               >
                 Void sale

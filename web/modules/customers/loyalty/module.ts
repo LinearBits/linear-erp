@@ -1,4 +1,4 @@
-import { Award, HistoryIcon, LayoutDashboard } from 'lucide-react';
+import { AwardIcon, HistoryIcon, LayoutDashboardIcon } from 'lucide-react';
 import { saveStatus } from '@erp/components/entityActions';
 import { defineEntitySurface } from '@erp/kit/entity';
 import { defineModule } from '@linearbits/sdk';
@@ -24,7 +24,7 @@ export default defineModule({
   suite: 'commerce',
   title: 'Loyalty',
   description: 'Points programs, each customer’s balance, and every point earned or spent.',
-  icon: Award,
+  icon: AwardIcon,
   category: 'Customers',
   order: 30,
   pages: [
@@ -32,7 +32,7 @@ export default defineModule({
       path: '',
       title: 'Overview',
       permission: 'loyalty_accounts:view',
-      icon: LayoutDashboard,
+      icon: LayoutDashboardIcon,
       load: () => import('./pages/LoyaltyHubPage'),
     },
   ],
@@ -42,7 +42,7 @@ export default defineModule({
       slot: 'panel',
       entity: 'Customer',
       title: 'Loyalty',
-      icon: Award,
+      icon: AwardIcon,
       permission: 'loyalty_accounts:view',
       load: () => import('./components/CustomerPointsPanel'),
     },
@@ -60,7 +60,7 @@ export default defineModule({
       slot: 'action',
       entity: 'Customer',
       title: 'Adjust points',
-      icon: Award,
+      icon: AwardIcon,
       permission: 'loyalty:edit',
       load: () => import('./components/CustomerPointsAdjust'),
     },

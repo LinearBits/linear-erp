@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowLeft } from 'lucide-react';
+import { ArrowLeftIcon } from 'lucide-react';
 import { chromeText, cn, focusRing, Skeleton } from '@linearbits/sdk/ui';
 import { LoadFailed } from '@erp/components/HubParts';
 
@@ -46,7 +46,7 @@ export function BackLink({ to, children }: { readonly to: string; readonly child
         'inline-flex w-fit items-center gap-1 text-ink3 hover:text-ink',
       )}
     >
-      <ArrowLeft aria-hidden="true" className="size-3.5 rtl:-scale-x-100" />
+      <ArrowLeftIcon aria-hidden="true" className="size-3.5 rtl:-scale-x-100" />
       {children}
     </Link>
   );

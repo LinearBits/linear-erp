@@ -1,4 +1,4 @@
-import { GitBranch, Sliders, Table2 } from 'lucide-react';
+import { GitBranchIcon, SlidersIcon, Table2Icon } from 'lucide-react';
 import { Chip, chromeText, cn, focusRing } from '@linearbits/sdk/ui';
 import { ButtonLink } from '@erp/components/ButtonLink';
 import { erpModulePath } from '@erp/erpPaths';
@@ -33,6 +33,7 @@ export function RuleCard({
   return (
     <li>
       <button
+        tabIndex={0}
         type="button"
         onClick={onOpen}
         className={cn(
@@ -46,9 +47,9 @@ export function RuleCard({
             className="grid size-7 shrink-0 place-items-center rounded-[var(--radius)] bg-[var(--eh-soft)] text-[var(--eh-ink)]"
           >
             {rule.representation === 'table' ? (
-              <Table2 className="size-3.5" />
+              <Table2Icon className="size-3.5" />
             ) : (
-              <GitBranch className="size-3.5" />
+              <GitBranchIcon className="size-3.5" />
             )}
           </span>
           <span className="min-w-0 flex-1">
@@ -200,7 +201,7 @@ export function RuleSheet({
             </p>
             <ButtonLink
               to={`${erpModulePath('workflow', 'logic-studio')}?rule=${encodeURIComponent(rule.key)}`}
-              icon={<Sliders aria-hidden="true" className="size-3.5" />}
+              icon={<SlidersIcon aria-hidden="true" className="size-3.5" />}
               className="self-start"
             >
               Open in Logic Studio

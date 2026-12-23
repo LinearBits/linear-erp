@@ -1,6 +1,6 @@
 import { fold, WORD_BREAK } from './navSearch';
 import { useMemo } from 'react';
-import { LayoutList, ServerCog, Settings2, ShieldCheck } from 'lucide-react';
+import { LayoutListIcon, ServerCogIcon, Settings2Icon, ShieldCheckIcon } from 'lucide-react';
 import { hueForCategory, type ModuleHue, type ModulePage } from '@linearbits/sdk';
 import { getAdminUrl } from '@/lib/adminUrl';
 import { erpModulePath } from '@erp/erpPaths';
@@ -93,13 +93,13 @@ export function launcherApps(
       .map((screen) => ({
         label: screen.label,
         href: screen.href,
-        icon: screen.page?.icon ?? (screen.surface ? LayoutList : undefined),
+        icon: screen.page?.icon ?? (screen.surface ? LayoutListIcon : undefined),
       }));
     const href = landing ? resolveModuleScreenHref(module) : screens[0]?.href;
     if (!href || (viewer.isGuest && isErpOnlyHref(href))) return [];
     const configuration = configPaths.get(module.id);
     if (configuration)
-      screens.unshift({ label: 'Configuration', href: configuration, icon: Settings2 });
+      screens.unshift({ label: 'Configuration', href: configuration, icon: Settings2Icon });
     const appRoot = moduleAppRoot(module);
     const pageHrefs = (module.pages ?? []).flatMap((page) =>
       page.href && viewer.canViewPage(module, page) ? [page.href] : [],
@@ -129,7 +129,7 @@ export function launcherApps(
       title: 'Admin console',
       description: 'Manage content, people and operations',
       category: ADMIN_CATEGORY,
-      icon: ShieldCheck,
+      icon: ShieldCheckIcon,
       hue: 'slate',
       href: getAdminUrl(),
       roots: [getAdminUrl()],
@@ -143,7 +143,7 @@ export function launcherApps(
       title: 'Platform Admin',
       description: 'Tenants, billing and platform health',
       category: ADMIN_CATEGORY,
-      icon: ServerCog,
+      icon: ServerCogIcon,
       hue: 'slate',
       href: getAdminUrl('erp'),
       roots: [getAdminUrl('erp')],

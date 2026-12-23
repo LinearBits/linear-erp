@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { CalendarDays, CalendarPlus } from 'lucide-react';
+import { CalendarDaysIcon, CalendarPlusIcon } from 'lucide-react';
 import { chromeText, cn, Meter } from '@linearbits/sdk/ui';
 import { erpModulePath } from '@erp/erpPaths';
 import { dayRangeLabel } from '@erp/kit/days';
@@ -62,7 +62,7 @@ export function LeaveSection({
           <>
             <ButtonLink
               to={erpModulePath('hr', 'leave-calendar')}
-              icon={<CalendarDays className="size-3.5" />}
+              icon={<CalendarDaysIcon className="size-3.5" />}
             >
               Leave calendar
             </ButtonLink>
@@ -70,7 +70,7 @@ export function LeaveSection({
               <ButtonLink
                 to={`${erpModulePath('hr', 'request-leave')}?employee=${encodeURIComponent(employeeId)}&from=profile`}
                 variant="primary"
-                icon={<CalendarPlus className="size-3.5" />}
+                icon={<CalendarPlusIcon className="size-3.5" />}
               >
                 Book leave
               </ButtonLink>
@@ -159,7 +159,7 @@ export function LeaveSection({
               loading={leave.loading && !leave.data}
               failed={Boolean(leave.error)}
               onRowActivate={(r) => void navigate(recordLink('leave-requests', r.id))}
-              empty={{ icon: <CalendarDays />, title: `No leave in ${year}` }}
+              empty={{ icon: <CalendarDaysIcon />, title: `No leave in ${year}` }}
               columns={[
                 { key: 'type', header: 'Type', render: (r) => typeOf(r.typeId) },
                 { key: 'dates', header: 'Dates', render: (r) => dayRangeLabel(r.start, r.end) },

@@ -2,6 +2,7 @@ import { useId, type DragEvent } from 'react';
 import type { LucideIcon } from 'lucide-react';
 import { chromeText, cn, focusRing, RADIUS_CTRL } from '@linearbits/sdk/ui';
 import { ACTION_GROUPS, WORKFLOW_ACTIONS } from '../lib/actions';
+import { useAutomationCatalog } from '../lib/automationCatalog';
 import { KIND_TITLES } from '../lib/graph';
 import type { WorkflowNodeKind } from '../lib/types';
 import { actionIcon, KIND_VISUALS } from '../ui/visuals';
@@ -48,6 +49,7 @@ function Item({
   return (
     <li>
       <button
+        tabIndex={disabled ? -1 : 0}
         type="button"
         draggable={!disabled}
         disabled={disabled}
@@ -83,6 +85,8 @@ export function Palette({
   readonly onAdd: (item: PaletteItem) => void;
 }) {
   const idBase = useId();
+  const catalog = useAutomationCatalog();
+  const edgeFunctionsOff = catalog.data?.modules['edge_functions'] === false;
   return (
     <section aria-label="Add a step" className="flex flex-col gap-4 p-2">
       <section aria-labelledby={`${idBase}-flow`}>
@@ -116,16 +120,20 @@ export function Palette({
             {group}
           </h2>
           <ul className="flex flex-col gap-0.5">
-            {WORKFLOW_ACTIONS.filter((action) => action.group === group).map((action) => (
-              <Item
-                key={action.id}
-                icon={actionIcon(action.id)}
-                tile={KIND_VISUALS.action.tile}
-                label={action.label}
-                item={{ kind: 'action', actionId: action.id }}
-                onAdd={onAdd}
-              />
-            ))}
+            {WORKFLOW_ACTIONS.filter((action) => action.group === group).map((action) => {
+              const moduleOff = action.id === 'edge_function' && edgeFunctionsOff;
+              return (
+                <Item
+                  key={action.id}
+                  icon={actionIcon(action.id)}
+                  tile={KIND_VISUALS.action.tile}
+                  label={action.label}
+                  hint={moduleOff ? 'Edge Functions module is off' : undefined}
+                  item={{ kind: 'action', actionId: action.id }}
+                  onAdd={onAdd}
+                />
+              );
+            })}
           </ul>
         </section>
       ))}

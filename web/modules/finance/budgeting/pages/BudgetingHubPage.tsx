@@ -1,15 +1,15 @@
 import { useMemo } from 'react';
 import {
-  AlertTriangle,
-  BrainCircuit,
-  CalendarRange,
-  CheckCircle2,
-  Gauge,
-  ListOrdered,
-  PiggyBank,
-  ShoppingCart,
-  Target,
-  Wallet,
+  AlertTriangleIcon,
+  BrainCircuitIcon,
+  CalendarRangeIcon,
+  CheckCircle2Icon,
+  GaugeIcon,
+  ListOrderedIcon,
+  PiggyBankIcon,
+  ShoppingCartIcon,
+  TargetIcon,
+  WalletIcon,
 } from 'lucide-react';
 import { areBackendCodesEnabled } from '@linearbits/sdk';
 import { announce, chromeText, cn, EmptyState } from '@linearbits/sdk/ui';
@@ -104,7 +104,7 @@ export default function BudgetingHubPage() {
 
   return (
     <ErpPage
-      icon={PiggyBank}
+      icon={PiggyBankIcon}
       eyebrow="Budgeting"
       title="Budgeting"
       description="This year’s budget against what was spent and committed, the lines to watch, and every budget in the planner."
@@ -117,7 +117,7 @@ export default function BudgetingHubPage() {
             size="sm"
             variant="quiet"
             to={budgetingPath('planner')}
-            icon={<CalendarRange className="size-3.5" />}
+            icon={<CalendarRangeIcon className="size-3.5" />}
           >
             Planner
           </ButtonLink>
@@ -147,33 +147,33 @@ export default function BudgetingHubPage() {
           <PanelBoundary what="the budget figures">
             <KpiRow label={`Budget figures for ${year}`} busy={report.loading}>
               <StatTile
-                icon={Wallet}
+                icon={WalletIcon}
                 label={`Budgeted ${year}`}
                 value={money(summary.budgeted)}
                 hint={countOf(lines.length, 'enforced line')}
                 to={budgetingPath('budget-vs-actual', `year=${year}`)}
               />
               <StatTile
-                icon={Target}
+                icon={TargetIcon}
                 label="Spent"
                 value={money(summary.actual)}
                 hint="Posted to the ledger"
               />
               <StatTile
-                icon={ShoppingCart}
+                icon={ShoppingCartIcon}
                 label="Committed"
                 value={money(summary.encumbered)}
                 hint="Open purchase orders"
               />
               <StatTile
-                icon={Gauge}
+                icon={GaugeIcon}
                 label="Used"
                 value={percent(summary.usedPct)}
                 hint={`${money(summary.available)} left`}
                 tone={summary.available < 0 ? 'bad' : summary.usedPct >= 90 ? 'warn' : 'neutral'}
               />
               <StatTile
-                icon={AlertTriangle}
+                icon={AlertTriangleIcon}
                 label="Over budget"
                 value={formatCount(summary.over)}
                 hint={`${formatCount(summary.near)} near the limit`}
@@ -193,7 +193,7 @@ export default function BudgetingHubPage() {
               <li>
                 <HubLink
                   to={budgetingPath('planner')}
-                  icon={CalendarRange}
+                  icon={CalendarRangeIcon}
                   title="Budget planner"
                   hint="Plan each account month by month"
                 />
@@ -201,7 +201,7 @@ export default function BudgetingHubPage() {
               <li>
                 <HubLink
                   to={budgetingPath('budget-vs-actual', `year=${year}`)}
-                  icon={Target}
+                  icon={TargetIcon}
                   title="Budget against actual"
                   hint="Every enforced line against the ledger"
                 />
@@ -209,7 +209,7 @@ export default function BudgetingHubPage() {
               <li>
                 <HubLink
                   to={budgetingPath('lines')}
-                  icon={ListOrdered}
+                  icon={ListOrderedIcon}
                   title="Budget lines"
                   hint="Approve and lock lines"
                 />
@@ -218,7 +218,7 @@ export default function BudgetingHubPage() {
                 <li>
                   <HubLink
                     to={budgetingPath('forecast-models')}
-                    icon={BrainCircuit}
+                    icon={BrainCircuitIcon}
                     title="Demand forecasts"
                     hint="Train and publish forecasts from stock movements"
                   />
@@ -230,7 +230,7 @@ export default function BudgetingHubPage() {
           <ErpStack>
             <ErpSection
               title="Lines to watch"
-              icon={AlertTriangle}
+              icon={AlertTriangleIcon}
               landmark
               count={report.data ? attention : undefined}
               description={
@@ -255,7 +255,7 @@ export default function BudgetingHubPage() {
                 <RowsSkeleton label="Checking the budget" rows={3} />
               ) : lines.length === 0 ? (
                 <EmptyState
-                  icon={<Target />}
+                  icon={<TargetIcon />}
                   title={`No approved budget lines for ${year} yet`}
                   hint="Approved and locked lines are compared with the ledger here."
                   action={
@@ -271,7 +271,7 @@ export default function BudgetingHubPage() {
                     'flex items-center gap-2 p-[var(--erp-panel-pad,0.75rem)] text-ink3',
                   )}
                 >
-                  <CheckCircle2 aria-hidden="true" className="size-4 shrink-0 text-good" />
+                  <CheckCircle2Icon aria-hidden="true" className="size-4 shrink-0 text-good" />
                   Every line is within its budget.
                 </p>
               ) : (
@@ -281,7 +281,7 @@ export default function BudgetingHubPage() {
 
             <ErpSection
               title="Budgets"
-              icon={PiggyBank}
+              icon={PiggyBankIcon}
               landmark
               count={budgets.data ? (showClosed ? totalBudgets : listed.length) : undefined}
               description={latestBudgetsNote(allBudgets.length, totalBudgets, showClosed)}
@@ -315,7 +315,7 @@ export default function BudgetingHubPage() {
                 <RowsSkeleton label="Loading the budgets" />
               ) : allBudgets.length === 0 ? (
                 <EmptyState
-                  icon={<PiggyBank />}
+                  icon={<PiggyBankIcon />}
                   title="No budgets yet"
                   hint="Create a budget for the fiscal year, then plan its months."
                   action={
@@ -332,7 +332,7 @@ export default function BudgetingHubPage() {
                 <EmptyState
                   className="py-6"
                   {...noMatchesEmpty({
-                    icon: <PiggyBank />,
+                    icon: <PiggyBankIcon />,
                     title: ALL_CLOSED,
                     hint: 'Closed budgets are hidden.',
                     clearLabel: 'Show closed budgets',

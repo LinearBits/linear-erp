@@ -1,4 +1,10 @@
-import { Activity, BookOpen, LayoutTemplate, Sliders, Workflow } from 'lucide-react';
+import {
+  ActivityIcon,
+  BookOpenIcon,
+  LayoutTemplateIcon,
+  SlidersIcon,
+  WorkflowIcon,
+} from 'lucide-react';
 import { defineEntitySurface } from '@erp/kit/entity';
 import { defineModule } from '@linearbits/sdk';
 import { APPROVAL_CHAIN_PRESETS, TENANT_TEMPLATE_STATUS_OPTIONS } from './lib/approvalPresets';
@@ -29,7 +35,7 @@ export default defineModule({
   suite: 'automation',
   title: 'Workflows',
   description: 'Automations that run on ERP events, schedules, and webhooks.',
-  icon: Workflow,
+  icon: WorkflowIcon,
   category: 'Automation',
   backendModules: ['workflow'],
   order: 10,
@@ -44,7 +50,7 @@ export default defineModule({
       path: 'executions',
       title: 'Runs',
       permission: 'workflows:view',
-      icon: Activity,
+      icon: ActivityIcon,
       load: () => import('./pages/RunsPage'),
     },
     {
@@ -58,21 +64,21 @@ export default defineModule({
       path: 'templates',
       title: 'Templates',
       permission: 'workflows:view',
-      icon: LayoutTemplate,
+      icon: LayoutTemplateIcon,
       load: () => import('./pages/TemplatesPage'),
     },
     {
       path: 'logic',
       title: 'Business rules',
       permission: 'workflows:view',
-      icon: BookOpen,
+      icon: BookOpenIcon,
       load: () => import('./pages/LogicCatalogPage'),
     },
     {
       path: 'logic-studio',
       title: 'Rules & decision tables',
       permission: 'workflows:view',
-      icon: Sliders,
+      icon: SlidersIcon,
       load: () => import('./pages/LogicStudioPage'),
     },
     {

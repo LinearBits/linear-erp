@@ -1,12 +1,12 @@
 import { Link } from 'react-router-dom';
 import {
-  ArrowRight,
-  ClipboardList,
-  FileQuestion,
-  FileText,
-  PackageCheck,
+  ArrowRightIcon,
+  ClipboardListIcon,
+  FileQuestionIcon,
+  FileTextIcon,
+  PackageCheckIcon,
   ShoppingBasketIcon,
-  Truck,
+  TruckIcon,
   type LucideIcon,
 } from 'lucide-react';
 import { chromeText, cn, focusRing } from '@linearbits/sdk/ui';
@@ -42,35 +42,35 @@ const STAGES: readonly FlowStage[] = [
   },
   {
     id: 'rfqs',
-    icon: FileQuestion,
+    icon: FileQuestionIcon,
     label: 'Open RFQs',
     hint: 'Draft or sent',
     to: erpModulePath('purchasing', 'rfqs'),
   },
   {
     id: 'quotes',
-    icon: FileText,
+    icon: FileTextIcon,
     label: 'Quotes to review',
     hint: 'Received, not awarded',
     to: `${erpModulePath('purchasing', 'quotations')}?f.status=received`,
   },
   {
     id: 'inProgress',
-    icon: ClipboardList,
+    icon: ClipboardListIcon,
     label: 'Orders in progress',
     hint: 'Draft to approved',
     to: erpModulePath('purchasing', 'orders'),
   },
   {
     id: 'incoming',
-    icon: Truck,
+    icon: TruckIcon,
     label: 'On the way',
     hint: 'Sent or partly received',
     to: `${erpModulePath('purchasing', 'orders')}?status=sent`,
   },
   {
     id: 'received',
-    icon: PackageCheck,
+    icon: PackageCheckIcon,
     label: 'Received this month',
     hint: 'Goods receipts',
     to: erpModulePath('inventory', 'receipts'),
@@ -106,7 +106,7 @@ export function FlowStages({ counts }: { readonly counts: FlowCounts }) {
                 </span>
               </Link>
               {index < stages.length - 1 && (
-                <ArrowRight
+                <ArrowRightIcon
                   aria-hidden="true"
                   className="hidden size-4 shrink-0 text-ink3 xl:block rtl:-scale-x-100"
                 />

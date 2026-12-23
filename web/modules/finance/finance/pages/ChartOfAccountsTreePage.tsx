@@ -1,15 +1,15 @@
 import { useDeferredValue, useMemo, useState } from 'react';
 import {
-  BookOpenText,
-  ChevronsDownUp,
-  ChevronsUpDown,
-  CreditCard,
-  ListTree,
-  PiggyBank,
-  Scale,
-  Sparkles,
-  TrendingDown,
-  TrendingUp,
+  BookOpenTextIcon,
+  ChevronsDownUpIcon,
+  ChevronsUpDownIcon,
+  CreditCardIcon,
+  ListTreeIcon,
+  PiggyBankIcon,
+  ScaleIcon,
+  SparklesIcon,
+  TrendingDownIcon,
+  TrendingUpIcon,
   type LucideIcon,
 } from 'lucide-react';
 import {
@@ -55,11 +55,11 @@ import { useAccounts } from '../ui/useAccounts';
 import { useStatement } from '../ui/useStatement';
 
 const TYPE_ICONS: Readonly<Record<string, LucideIcon>> = {
-  asset: PiggyBank,
-  liability: CreditCard,
-  equity: Scale,
-  revenue: TrendingUp,
-  expense: TrendingDown,
+  asset: PiggyBankIcon,
+  liability: CreditCardIcon,
+  equity: ScaleIcon,
+  revenue: TrendingUpIcon,
+  expense: TrendingDownIcon,
 };
 
 const SUBTYPE_LABELS = new Map(ACCOUNT_SUBTYPES.map((o) => [o.value, o.label]));
@@ -146,7 +146,7 @@ export default function ChartOfAccountsTreePage() {
 
   return (
     <ErpPage
-      icon={ListTree}
+      icon={ListTreeIcon}
       eyebrow="Finance"
       title="Chart of accounts"
       description="Every account under its parent, grouped by type, with its posted balance and the total of the accounts beneath it."
@@ -172,7 +172,7 @@ export default function ChartOfAccountsTreePage() {
                 size="sm"
                 variant="ghost"
                 loading={seeding}
-                icon={<Sparkles className="size-3.5" />}
+                icon={<SparklesIcon className="size-3.5" />}
                 onClick={() =>
                   void (async () => {
                     setSeeding(true);
@@ -220,7 +220,7 @@ export default function ChartOfAccountsTreePage() {
               {groups.map((group) => (
                 <StatTile
                   key={group.type}
-                  icon={TYPE_ICONS[group.type] ?? BookOpenText}
+                  icon={TYPE_ICONS[group.type] ?? BookOpenTextIcon}
                   label={group.label}
                   value={balancesKnown ? money(group.total) : '—'}
                   hint={countOf(group.count, 'account')}
@@ -248,7 +248,7 @@ export default function ChartOfAccountsTreePage() {
                 <Btn
                   size="xs"
                   variant="quiet"
-                  icon={<ChevronsDownUp className="size-3" />}
+                  icon={<ChevronsDownUpIcon className="size-3" />}
                   onClick={() =>
                     setCollapsed(new Set([...branches, ...groups.map((g) => `type:${g.type}`)]))
                   }
@@ -259,7 +259,7 @@ export default function ChartOfAccountsTreePage() {
                 <Btn
                   size="xs"
                   variant="quiet"
-                  icon={<ChevronsUpDown className="size-3" />}
+                  icon={<ChevronsUpDownIcon className="size-3" />}
                   onClick={() => setCollapsed(new Set())}
                   disabled={query !== ''}
                 >
@@ -324,7 +324,7 @@ export default function ChartOfAccountsTreePage() {
             ) : accounts.data && rows.length === 0 ? (
               <EmptyState
                 className="py-8"
-                icon={<ListTree />}
+                icon={<ListTreeIcon />}
                 title="No accounts yet"
                 hint="Seed the standard chart, or add the accounts the books post to."
                 action={

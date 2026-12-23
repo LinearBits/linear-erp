@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { flushSync } from 'react-dom';
-import { CheckCircle2 } from 'lucide-react';
+import { CheckCircle2Icon } from 'lucide-react';
 import { Btn, Field, INPUT_CLS, TextInput, useToast } from '@linearbits/sdk/ui';
 import { pickRecordLabel, type ErpRecord } from '@erp/kit/entity';
 import { formatCount, formatMoney } from '@erp/kit/format';
@@ -148,7 +148,7 @@ export function SellPanel({
             />
           )}
           {lastCode && (
-            <ResultNote tone="good" icon={CheckCircle2}>
+            <ResultNote tone="good" icon={CheckCircle2Icon}>
               Sold ticket <span className="font-mono font-semibold">{lastCode}</span>
               {lastInvoice && <> · billed on invoice {lastInvoice}</>}
             </ResultNote>

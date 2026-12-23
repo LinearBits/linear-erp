@@ -1,5 +1,5 @@
 import { useCallback, useMemo, useState } from 'react';
-import { ClipboardCheck, Flag, Target } from 'lucide-react';
+import { ClipboardCheckIcon, FlagIcon, TargetIcon } from 'lucide-react';
 import { chromeText, cn, useToast } from '@linearbits/sdk/ui';
 import { collectPages } from '@erp/kit/collectPages';
 import { localIsoDay } from '@erp/kit/days';
@@ -210,7 +210,7 @@ export default function PerformanceHubPage() {
 
   return (
     <ErpPage
-      icon={Target}
+      icon={TargetIcon}
       eyebrow="Performance"
       title="Performance hub"
       description="How goals stand against their due dates and where every review is in its cycle."
@@ -253,7 +253,7 @@ export default function PerformanceHubPage() {
         <ErpGrid as="nav" label="Performance screens" min="18rem" fit>
           <HubLink
             to={goalsPath}
-            icon={Flag}
+            icon={FlagIcon}
             title="Goals"
             hint="Targets per employee, from draft to done"
             meta={goals.data ? formatCount(summary.total) : undefined}
@@ -261,7 +261,7 @@ export default function PerformanceHubPage() {
           {canReviews && (
             <HubLink
               to={reviewsPath}
-              icon={ClipboardCheck}
+              icon={ClipboardCheckIcon}
               title="Reviews"
               hint="Every review, rated 1 to 5"
               meta={reviews.data ? formatCount(reviewRows.length) : undefined}

@@ -1,4 +1,4 @@
-import { Users } from 'lucide-react';
+import { UsersIcon } from 'lucide-react';
 import { chromeText, cn, focusRing } from '@linearbits/sdk/ui';
 import { countOf, formatCount, showingOf } from '@erp/kit/format';
 import { ErpGrid } from '@erp/components/PageKit';
@@ -70,6 +70,7 @@ export function LayoutCard({
           return (
             <li key={String(booking.id)}>
               <button
+                tabIndex={0}
                 type="button"
                 onClick={() => typeof booking.id === 'string' && onOpen(booking.id)}
                 aria-label={`Table ${i + 1}: ${guest}, party of ${partySize(booking)}, ${time}`}
@@ -83,7 +84,7 @@ export function LayoutCard({
                 )}
               >
                 <span className="flex items-center gap-0.5 font-semibold tabular-nums">
-                  <Users aria-hidden="true" className="size-3" />
+                  <UsersIcon aria-hidden="true" className="size-3" />
                   {formatCount(partySize(booking))}
                 </span>
                 <span className="w-full truncate">{guest}</span>

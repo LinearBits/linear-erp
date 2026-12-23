@@ -1,6 +1,11 @@
 import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowRight, ArrowUpRight, ChartNoAxesColumnIncreasing, Plus } from 'lucide-react';
+import {
+  ArrowRightIcon,
+  ArrowUpRightIcon,
+  ChartNoAxesColumnIncreasingIcon,
+  PlusIcon,
+} from 'lucide-react';
 import {
   Btn,
   chromeText,
@@ -158,7 +163,7 @@ export function TierLadderPanel({
   return (
     <ErpSection
       title="Tier ladder"
-      icon={ChartNoAxesColumnIncreasing}
+      icon={ChartNoAxesColumnIncreasingIcon}
       padded
       landmark
       actions={<SeeAll to={tiersPath}>Tiers</SeeAll>}
@@ -188,7 +193,7 @@ export function TierLadderPanel({
             can('membership_tiers:create') ? (
               <ButtonLink
                 to={`${tiersPath}?new=1`}
-                icon={<Plus aria-hidden="true" className="size-3.5" />}
+                icon={<PlusIcon aria-hidden="true" className="size-3.5" />}
               >
                 Add a tier
               </ButtonLink>
@@ -245,7 +250,7 @@ export function TierLadderPanel({
                       className={cn(chromeText.xs, 'flex flex-wrap items-center gap-x-1 text-ink3')}
                     >
                       {String(account['tier'] ?? '') || 'No tier'}
-                      <ArrowRight aria-hidden="true" className="size-3 rtl:-scale-x-100" />
+                      <ArrowRightIcon aria-hidden="true" className="size-3 rtl:-scale-x-100" />
                       <span className="sr-only">{' to '}</span>
                       {progress.reached?.name ?? ''}
                     </span>
@@ -254,7 +259,7 @@ export function TierLadderPanel({
                         size="xs"
                         variant="ghost"
                         data-promote
-                        icon={<ArrowUpRight className="size-3 rtl:-scale-x-100" />}
+                        icon={<ArrowUpRightIcon className="size-3 rtl:-scale-x-100" />}
                         disabled={busy !== null}
                         aria-busy={moving || undefined}
                         onClick={(event) => {

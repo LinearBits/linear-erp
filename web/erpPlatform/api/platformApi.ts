@@ -10,9 +10,82 @@ export {
   setPlatformTenantModuleEnabled,
   togglePlatformPlugin,
 } from './platformPlugins';
-export * from './platformTenantApis';
-export * from './platformOpsApi';
-export * from './platformGovernanceApi';
+export {
+  askErpAi,
+  exportErpEntities,
+  fetchErpOpenApiSpec,
+  fetchTenantBillingOverview,
+  fetchTenantIpAllowlist,
+  openBillingPortal,
+  previewErpTemplate,
+  saveTemplatePartial,
+  startBillingCheckout,
+  updateTenantIpAllowlist,
+  validateErpTemplate,
+} from './platformTenantApis';
+export type {
+  BillingCheckoutRequest,
+  ErpAiChatRequest,
+  ErpAiChatResponse,
+  ErpExportRequest,
+  TenantIpAllowlistSettings,
+} from './platformTenantApis';
+export {
+  assignPlatformTenantAdmin,
+  deletePlatformAnnouncement,
+  deletePlatformDlqEntry,
+  deletePlatformLogicTemplate,
+  deletePlatformTenant,
+  deletePlatformWorkflowTemplate,
+  fetchActiveAnnouncements,
+  fetchObservabilityInsights,
+  fetchPlatformAccessRows,
+  fetchPlatformAnnouncements,
+  fetchPlatformAuditLogs,
+  fetchPlatformDemoRequests,
+  fetchPlatformDlq,
+  fetchPlatformLogLevel,
+  fetchPlatformLogicTemplates,
+  fetchPlatformPlans,
+  fetchPlatformSystemHealth,
+  fetchPlatformSystemSettings,
+  fetchPlatformTenantSummaries,
+  fetchPlatformTenants,
+  fetchPlatformWorkflowTemplates,
+  replayPlatformDlqEntry,
+  savePlatformAnnouncement,
+  savePlatformLogicTemplate,
+  savePlatformPlan,
+  savePlatformSystemSetting,
+  savePlatformWorkflowTemplate,
+  setDemoRequestHandled,
+  setPlatformTenantActive,
+  updatePlatformLogLevel,
+} from './platformOpsApi';
+export type {
+  PlatformAnnouncement,
+  PlatformAuditLogRow,
+  PlatformPlan,
+  PlatformTenantSummary,
+} from './platformOpsApi';
+export {
+  browsePlatformEntity,
+  checkTenantHostAvailability,
+  decidePlatformFeatureFlagRevision,
+  deletePlatformUser,
+  fetchPlatformFeatureFlagRevisions,
+  fetchPlatformUsers,
+  provisionNewTenant,
+  resetPlatformUserMfa,
+  submitPlatformFeatureFlags,
+  updatePlatformUser,
+} from './platformGovernanceApi';
+export type {
+  HostAvailabilityResult,
+  PlatformFeatureFlagRevision,
+  PlatformUserRow,
+  ProvisionTenantPayload,
+} from './platformGovernanceApi';
 export {
   fetchPlatformDeletedWorkspaceContents,
   fetchPlatformDeletedWorkspaces,
