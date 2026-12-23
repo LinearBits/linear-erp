@@ -9,9 +9,6 @@ import (
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
 )
 
-// shownPointsMoves is how many of the last changes a customer reads.
-const shownPointsMoves = 20
-
 var _ plugincaps.CustomerPointsPort = (*DomainService)(nil)
 
 // CustomerPoints is the customer's balance and what last changed it.
@@ -26,7 +23,7 @@ func (d *DomainService) CustomerPoints(ctx context.Context, customerID string) (
 		return nil, nil
 	}
 	moves, err := d.deps.CRUD.QueryEntityData(ctx, "LoyaltyLedger", plugincaps.QueryPageParams{
-		Filters: map[string]any{"customer_id": customerID}, Sort: "-created_at", Limit: shownPointsMoves,
+		Filters: map[string]any{"customer_id": customerID}, Sort: "-created_at", Limit: plugincaps.CustomerPageRows,
 	})
 	if err != nil {
 		return nil, fmt.Errorf("read a customer's points: %w", err)

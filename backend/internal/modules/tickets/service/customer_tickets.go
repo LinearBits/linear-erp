@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 
 	"github.com/jackc/pgx/v5"
 
@@ -43,7 +44,7 @@ func (s *Service) CustomerTickets(ctx context.Context, customerID string) ([]plu
 	return out, nil
 }
 
-// CustomerTicket is one of them with the answers given. Notes between
+// CustomerTicket is one of them with the last answers given, oldest first. Notes between
 // colleagues are left out, and so is the description: staff write it for each
 // other and it was never sent to the customer.
 func (s *Service) CustomerTicket(ctx context.Context, customerID, id string) (*plugincaps.CustomerTicket, error) {
@@ -74,5 +75,6 @@ func (s *Service) CustomerTicket(ctx context.Context, customerID, id string) (*p
 	if err != nil {
 		return nil, fmt.Errorf("read the answers on a ticket: %w", err)
 	}
+	slices.Reverse(ticket.Messages)
 	return &ticket, nil
 }

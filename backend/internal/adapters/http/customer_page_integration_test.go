@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"net/http"
 	"regexp"
+	"slices"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -104,13 +105,14 @@ var pageLink = regexp.MustCompile(`https://shop\.example\.com/erp/my/([\w-]+)#([
 // lastToken is the token in the last mail to address.
 func (w *customerWorld) lastToken(address string) string {
 	w.t.Helper()
-	mails := w.box.To(address)
-	require.NotEmpty(w.t, mails, "no mail to %s", address)
-	m := mails[len(mails)-1]
-	found := pageLink.FindStringSubmatch(m.Text)
-	require.NotNil(w.t, found, m.Text)
-	require.Contains(w.t, m.HTML, found[2])
-	return found[2]
+	for _, m := range slices.Backward(w.box.To(address)) {
+		if found := pageLink.FindStringSubmatch(m.Text); found != nil {
+			require.Contains(w.t, m.HTML, found[2])
+			return found[2]
+		}
+	}
+	require.Fail(w.t, "no link was sent to "+address)
+	return ""
 }
 
 func (w *customerWorld) use(path string, body map[string]any) (int, map[string]any, string) {
@@ -201,6 +203,7 @@ func TestCustomerPageShowsACustomerTheirOwnRecords(t *testing.T) {
 	ticket := w.ticketOf(mona, "The drawer jams", false)
 	hidden := w.ticketOf(mona, "Watch this customer", true)
 	w.comment(ticket, "We ordered the part.", false)
+	w.comment(ticket, "It is here.", false)
 	w.comment(ticket, "She is always late to pay.", true)
 
 	code, raw := w.ask("41.0.0.1", "mona@example.com")
@@ -248,7 +251,11 @@ func TestCustomerPageShowsACustomerTheirOwnRecords(t *testing.T) {
 	require.Equal(t, "Sales order SO-7.pdf", file["file_name"])
 	code, thread, raw := w.use("ticket", map[string]any{"session": session, "id": ticket})
 	require.Equal(t, http.StatusOK, code, raw)
-	require.Equal(t, "We ordered the part.", records(thread["messages"])[0]["text"])
+	var said []any
+	for _, message := range records(thread["messages"]) {
+		said = append(said, message["text"])
+	}
+	require.Equal(t, []any{"We ordered the part.", "It is here."}, said)
 	require.NotContains(t, raw, "late to pay")
 	require.NotContains(t, raw, "Private words")
 
