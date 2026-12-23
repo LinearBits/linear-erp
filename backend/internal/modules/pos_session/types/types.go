@@ -254,11 +254,14 @@ type PinRecord struct {
 	RoleName   string `json:"role_name,omitempty"`
 	// Roles are the roles the person holds in the company, strongest first:
 	// what one of them never allows or hides holds at the till too.
-	Roles               []tenant.RoleGrant `json:"roles,omitempty"`
-	PinHash             string             `json:"pin_hash"`
-	AllowedWarehouseIDs []string           `json:"allowed_warehouse_ids,omitempty"`
-	AllowedRegisterIDs  []string           `json:"allowed_register_ids,omitempty"`
-	UpdatedAt           time.Time          `json:"updated_at"`
+	Roles []tenant.RoleGrant `json:"roles,omitempty"`
+	// Branches are the branches the role they work this till with is limited
+	// to; empty for every branch.
+	Branches            []string  `json:"branches,omitempty"`
+	PinHash             string    `json:"pin_hash"`
+	AllowedWarehouseIDs []string  `json:"allowed_warehouse_ids,omitempty"`
+	AllowedRegisterIDs  []string  `json:"allowed_register_ids,omitempty"`
+	UpdatedAt           time.Time `json:"updated_at"`
 }
 
 // IsAllowedOn reports whether this cashier may sign into a terminal bound to

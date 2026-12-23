@@ -167,7 +167,7 @@ func TestCashierRefresh_RequiresIssuingDevice(t *testing.T) {
 	stub := svc.deps.JWT.(*stubJWTManager)
 	sign := func(issuedOn string, issuedAt *jwt.NumericDate) string {
 		t.Helper()
-		token, err := svc.signSessionToken("", "user-1", "", testTenantID, testCompanyID, types.RoleCashier, issuedOn, "")
+		token, err := svc.signSessionToken(&claims.Claims{UserID: "user-1", TenantID: testTenantID, CompanyID: testCompanyID, Role: types.RoleCashier, DeviceID: issuedOn})
 		if err != nil {
 			t.Fatal(err)
 		}

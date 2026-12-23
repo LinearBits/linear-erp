@@ -80,3 +80,42 @@ func TestWhatARoleNeverAllowsHoldsAtTheTill(t *testing.T) {
 	require.True(t, may["customer"]["view"], "%+v", may["customer"])
 	require.False(t, may["customer"]["create"], "the till is told what the server answers")
 }
+
+// A supervisor of chosen branches who signs in with a PIN reaches no other
+// branch's records than when they sign in with their password.
+func TestATillSignInKeepsToThePersonsBranches(t *testing.T) {
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
+	defer cancel()
+	crud.SetDefaultRegistryForTest(nil) // its services keep an earlier test's pool
+	till := openCheckoutShop(ctx, t)
+	var cashier, builtIn string
+	require.NoError(t, till.pool.QueryRow(ctx, `SELECT user_id FROM employees WHERE tenant_id = $1::uuid AND full_name = 'Cara Cashier'`, till.tenantID).Scan(&cashier))
+	require.NoError(t, till.pool.QueryRow(ctx, `SELECT id FROM user_roles WHERE auth_user_id = $1`, cashier).Scan(&builtIn))
+	shop := &rolesShop{t: t, ctx: ctx, rt: till.rt, pool: till.pool, tenantID: till.tenantID, companyID: till.companyID}
+	boss, bossID := shop.person("boss")
+	shop.insert("user_roles", map[string]any{"auth_user_id": bossID, "role_type": "tenant_admin", "status": "active", "is_active": true, "company_id": nil})
+	shop.owner = boss
+	south := shop.branch("South")
+	register := shop.insert("registers", map[string]any{"name": "South till", "code": "SOUTH-1", "warehouse_id": south, "is_active": true})
+	sale := shop.insert("sales", map[string]any{"sale_number": "S-SOUTH", "register_id": register, "status": "completed", "total": 88881, "subtotal": 88881, "currency": "USD", "sale_date": time.Now().Add(-time.Hour)})
+
+	open := func() int {
+		req := httptest.NewRequest(http.MethodGet, "/api/v1/entities/Sale/"+sale, nil).WithContext(ctx)
+		req.RemoteAddr = till.remoteAddr
+		for k, v := range till.till() {
+			req.Header.Set(k, v)
+		}
+		rec := httptest.NewRecorder()
+		till.rt.Handler().ServeHTTP(rec, req)
+		return rec.Code
+	}
+	shop.give(cashier, "supervisor")
+	code, _ := shop.fn(shop.owner, "revokeUserRole", map[string]any{"assignment_id": builtIn})
+	require.Equal(t, http.StatusOK, code)
+	till.signIn(ctx, cashier)
+	require.Equal(t, http.StatusOK, open(), "a supervisor of every branch")
+	require.NoError(t, till.pool.QueryRow(ctx, `UPDATE user_roles SET warehouse_ids = ARRAY[$2] WHERE auth_user_id = $1 AND role_type = 'supervisor' RETURNING id`, cashier, till.id("warehouse")).Scan(&builtIn))
+	till.signIn(ctx, cashier)
+	require.Contains(t, []int{http.StatusForbidden, http.StatusNotFound}, open())
+	till.cashSale(ctx)
+}

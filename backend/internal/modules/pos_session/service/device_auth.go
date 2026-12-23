@@ -12,7 +12,6 @@ import (
 	"github.com/LinearBits/linear-erp/internal/modules/pos_session/types"
 	"github.com/LinearBits/linear-erp/internal/platform/authcore/claims"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
-	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 )
 
 // errDeviceCheckUnavailable marks a device check that could not run (the
@@ -59,16 +58,28 @@ func (s *service) authenticateDevice(
 // issueTillSessionToken issues a cashier session token at a till and records
 // it under the device, so unbinding the till ends the session along with the
 // till's device tokens. deviceEpoch is the epoch of the device token the till
-// presented; person are the roles of whoever signs in.
+// presented; pin is what the person may do here.
 func (s *service) issueTillSessionToken(
 	ctx context.Context,
 	device *types.DeviceRecord,
 	deviceEpoch uint64,
-	userID, employeeID, role string,
-	person ...tenant.RoleGrant,
+	userID string,
+	pin *types.PinRecord,
 ) (string, error) {
 	tokenID := uuid.NewString()
-	token, err := s.signSessionToken(tokenID, userID, employeeID, device.TenantID, device.CompanyID, role, device.ID, device.RegisterID, person...)
+	c := &claims.Claims{
+		UserID:       userID,
+		EmployeeID:   pin.EmployeeID,
+		TenantID:     device.TenantID,
+		CompanyID:    device.CompanyID,
+		Role:         pinToSessionRole(pin.RoleTier),
+		WarehouseIDs: pin.Branches,
+		Person:       pin.Roles,
+		DeviceID:     device.ID,
+		RegisterID:   device.RegisterID,
+	}
+	c.ID = tokenID
+	token, err := s.signSessionToken(c)
 	if err != nil {
 		return "", err
 	}

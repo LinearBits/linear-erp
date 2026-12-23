@@ -6,6 +6,8 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"slices"
+	"strings"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/redis/go-redis/v9"
@@ -214,10 +216,35 @@ func (s *Store) LoadPin(ctx context.Context, tenantID, companyID, userID, wareho
 		RoleTier:            roleTier,
 		RoleName:            roleName,
 		Roles:               roles,
+		Branches:            tillBranches(roles, warehouseID),
 		PinHash:             pinHash,
 		AllowedWarehouseIDs: allowedWarehouses,
 		AllowedRegisterIDs:  allowedRegisters,
 	}, nil
+}
+
+// tillBranches are the branches of the strongest of roles (strongest first) that
+// covers the till's branch: a PIN reaches no other branch than that role does.
+// Nil when it is not limited, or when the person holds it for every branch too.
+func tillBranches(roles []tenant.RoleGrant, warehouseID string) []string {
+	var base string
+	var branches []string
+	for _, g := range roles {
+		if len(g.WarehouseIDs) > 0 && !slices.Contains(g.WarehouseIDs, warehouseID) {
+			continue
+		}
+		if base == "" {
+			base = strings.ToLower(g.Base())
+		}
+		if strings.ToLower(g.Base()) != base {
+			continue
+		}
+		if len(g.WarehouseIDs) == 0 {
+			return nil
+		}
+		branches = append(branches, g.WarehouseIDs...)
+	}
+	return branches
 }
 
 // ── Rate-limit helpers (Redis-only, ephemeral by design) ─────────────

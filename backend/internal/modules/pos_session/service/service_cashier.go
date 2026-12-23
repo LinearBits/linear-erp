@@ -32,8 +32,7 @@ func (s *service) CashierLogin(
 	tenantID := device.TenantID
 	roleTier := pin.RoleTier
 
-	role := pinToSessionRole(roleTier)
-	token, err := s.issueTillSessionToken(ctx, device, deviceClaims.DeviceEpoch, userID, pin.EmployeeID, role, pin.Roles...)
+	token, err := s.issueTillSessionToken(ctx, device, deviceClaims.DeviceEpoch, userID, pin)
 	if err != nil {
 		return nil, logPOSSessionError(ctx, "pos_session.login.token_issue_failed", "cashier_login", "issue_session_token", err)
 	}
@@ -248,7 +247,7 @@ func (s *service) CashierRefresh(
 	if err != nil {
 		return nil, err
 	}
-	next, err := s.issueTillSessionToken(ctx, device, deviceClaims.DeviceEpoch, cl.UserID, pin.EmployeeID, pinToSessionRole(pin.RoleTier), pin.Roles...)
+	next, err := s.issueTillSessionToken(ctx, device, deviceClaims.DeviceEpoch, cl.UserID, pin)
 	if err != nil {
 		release()
 		return nil, logPOSSessionError(ctx, "pos_session.refresh.token_issue_failed", "cashier_refresh", "issue_session_token", err)
