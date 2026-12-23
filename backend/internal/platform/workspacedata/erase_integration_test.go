@@ -48,6 +48,45 @@ func TestWorkspaceData_OnRowsInEveryTable(t *testing.T) {
 	t.Run("a copy holds every record and no secret", func(t *testing.T) { testCopy(t, ctx, db) })
 	t.Run("erasing takes one workspace and nothing of another", func(t *testing.T) { testErasure(t, ctx, db) })
 	t.Run("a row written meanwhile goes too", func(t *testing.T) { testLateRow(t, ctx, db) })
+	t.Run("a hold stops the removal of files too", func(t *testing.T) { testHoldOverFiles(t, ctx, db) })
+}
+
+// A store takes longer over thousands of files than the database over the rows,
+// so that is when a request to keep the data is most likely to come in.
+func testHoldOverFiles(t *testing.T, ctx context.Context, db *filledDatabase) {
+	tenantID := uuid.NewString()
+	_, err := db.Exec(ctx, `INSERT INTO tenants (id, name) VALUES ($1, 'disputed')`, tenantID)
+	require.NoError(t, err)
+	cfg := workspaceConfig(t)
+	cfg.WorkspaceErasureEnabled = true
+	service := workspacedata.New(cfg, db, postgres.NewTxManager(db))
+	for range 150 {
+		putFile(t, cfg.FileUploadDir, tenantID+"/c1/"+uuid.NewString()+".pdf")
+	}
+	_, _, err = service.Delete(ctx, tenantID, "disputed", "")
+	require.NoError(t, err)
+	_, err = db.Exec(ctx, `UPDATE workspace_deletions SET deleted_at = now() - interval '31 days', erase_after = now() - interval '1 day' WHERE tenant_id = $1`, tenantID)
+	require.NoError(t, err)
+	_, err = db.Exec(ctx, `
+		CREATE FUNCTION hold_after_files() RETURNS trigger LANGUAGE plpgsql AS $$
+		BEGIN
+			NEW.on_hold := true; NEW.hold_reason := 'A court asked for the records';
+			RETURN NEW;
+		END $$;
+		CREATE TRIGGER hold_after_files BEFORE UPDATE ON workspace_deletions FOR EACH ROW
+			WHEN (NEW.files_removed = 100 AND OLD.files_removed = 0) EXECUTE FUNCTION hold_after_files();`)
+	require.NoError(t, err)
+	require.Error(t, service.RunErasure(ctx), "it went on although the data has to be kept")
+	left, err := service.Preview(ctx, tenantID)
+	require.NoError(t, err)
+	require.Equal(t, 50, left.Files, "files removed after the hold")
+
+	require.NoError(t, service.RunErasure(ctx))
+	require.NoError(t, service.Hold(ctx, tenantID, "operator", false, ""))
+	require.NoError(t, service.RunErasure(ctx))
+	left, err = service.Preview(ctx, tenantID)
+	require.NoError(t, err)
+	require.Zero(t, left.Files)
 }
 
 // An event that was queued before the workspace was deleted sets up a posting
