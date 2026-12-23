@@ -1,5 +1,4 @@
 import { useRef, useState, type FormEvent } from 'react';
-import type { RecordExtensionProps } from '@linearbits/sdk';
 import { Btn, chromeText, cn, Field, Skeleton, TextArea, useToast } from '@linearbits/sdk/ui';
 import { createRetryKey } from '@erp/kit/retryKey';
 import { callErpFunction } from '@erp-platform/api/client';
@@ -160,10 +159,13 @@ function DepositStep({
 }
 
 /** A reservation's deposit: what is asked or held, and what can be done with it. */
-export default function DepositPanel({
+export function DepositPanel({
   recordId,
   onChanged,
-}: Pick<RecordExtensionProps, 'recordId' | 'onChanged'>) {
+}: {
+  readonly recordId: string;
+  readonly onChanged: () => void;
+}) {
   const can = useErpCan();
   const deposit = useDeposit(recordId);
   const [action, setAction] = useState<DepositAction | null>(null);

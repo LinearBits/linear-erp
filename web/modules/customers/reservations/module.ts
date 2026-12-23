@@ -1,4 +1,4 @@
-import { Armchair, HandCoins, LayoutGrid } from 'lucide-react';
+import { Armchair, LayoutGrid } from 'lucide-react';
 import { defineEntitySurface } from '@erp/kit/entity';
 import { defineModule } from '@linearbits/sdk';
 import { DEPOSIT_STATUS } from './lib/deposit';
@@ -32,17 +32,6 @@ export default defineModule({
       icon: LayoutGrid,
       permission: 'reservations:view',
       load: () => import('./pages/FloorPage'),
-    },
-  ],
-  recordExtensions: [
-    {
-      id: 'deposit',
-      slot: 'panel',
-      entity: 'Reservation',
-      title: 'Deposit',
-      icon: HandCoins,
-      permission: 'reservations:view',
-      load: () => import('./components/DepositPanel'),
     },
   ],
   entities: [
@@ -118,7 +107,7 @@ export default defineModule({
           column: true,
           readOnly: true,
           options: DEPOSIT_STATUS,
-          hint: 'Asked for by your seating rule. Take, return or keep it below.',
+          hint: 'Asked for by your seating rule. Take, return or keep it on the floor plan.',
         },
         {
           key: 'deposit_amount',

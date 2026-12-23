@@ -35,7 +35,7 @@ vi.mock('@linearbits/sdk/ui', async (original) => ({
   useToast: () => ({ push: api.toast }),
 }));
 
-import CancellationPanel from './CancellationPanel';
+import { CancellationPanel } from './CancellationPanel';
 
 afterEach(() => {
   cleanup();

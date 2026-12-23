@@ -1,4 +1,4 @@
-import { BadgeCheck, LayoutDashboard, ReceiptText, RefreshCw } from 'lucide-react';
+import { BadgeCheck, LayoutDashboard } from 'lucide-react';
 import { defineEntitySurface, type ErpFormPreset } from '@erp/kit/entity';
 import { defineModule } from '@linearbits/sdk';
 import { MEMBER_ACTIONS } from './actions';
@@ -73,24 +73,6 @@ export default defineModule({
     },
   ],
   recordExtensions: [
-    {
-      id: 'periods',
-      slot: 'panel',
-      entity: 'Member',
-      title: 'Paid periods',
-      icon: ReceiptText,
-      permission: 'members:view',
-      load: () => import('./components/MemberPeriodsPanel'),
-    },
-    {
-      id: 'renew',
-      slot: 'action',
-      entity: 'Member',
-      title: 'Renew',
-      icon: RefreshCw,
-      permission: 'members:edit',
-      load: () => import('./components/MemberRenew'),
-    },
     {
       id: 'sell',
       slot: 'action',

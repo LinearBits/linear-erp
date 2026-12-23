@@ -41,7 +41,7 @@ import {
 import { guestName, partySize, timeLabel } from '../lib/labels';
 import { depositStatus } from '../lib/deposit';
 import { DayBookings } from '../components/DayBookings';
-import DepositPanel from '../components/DepositPanel';
+import { DepositPanel } from '../components/DepositPanel';
 import { DepositsWaiting } from '../components/DepositsWaiting';
 import { FloorArea, type FloorView } from '../components/FloorArea';
 import { FloorFigures } from '../components/FloorFigures';
@@ -311,7 +311,7 @@ export default function FloorPage() {
               {live && !failed && (
                 <WaitlistPanel waiting={waiting} occupancy={occupancy} onOpen={setOpenId} />
               )}
-              {!failed && <DepositsWaiting />}
+              {!failed && <DepositsWaiting onChanged={bookings.reload} />}
               <DayBookings
                 bookings={dayList}
                 refs={refs}

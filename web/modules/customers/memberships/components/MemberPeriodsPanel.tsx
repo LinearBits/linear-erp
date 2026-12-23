@@ -1,6 +1,5 @@
 import { Link } from 'react-router-dom';
 import { ReceiptText } from 'lucide-react';
-import type { RecordExtensionProps } from '@linearbits/sdk';
 import { chromeText, cn, EmptyState, focusRing, Skeleton } from '@linearbits/sdk/ui';
 import { erpModulePath } from '@erp/erpPaths';
 import { dayMediumLabel } from '@erp/kit/days';
@@ -14,9 +13,9 @@ function standing(period: MembershipPeriod): string {
 }
 
 /** What a member paid for, the newest first, each with its invoice. */
-export default function MemberPeriodsPanel({ recordId }: RecordExtensionProps) {
+export function MemberPeriodsPanel({ memberId }: { readonly memberId: string }) {
   const can = useErpCan();
-  const periods = useMembershipPeriods(recordId);
+  const periods = useMembershipPeriods(memberId);
   if (periods.error && !periods.data) {
     return (
       <LoadFailed

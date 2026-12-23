@@ -79,7 +79,8 @@ export const RESERVATION_ACTIONS: readonly ErpEntityAction[] = [
     done: 'Reservation confirmed',
     when: (record: ErpRecord) => depositStatus(record) !== 'due',
     whenFields: ['deposit_status'],
-    unavailableReason: 'The deposit comes first: take it, or let the guest book without it',
+    unavailableReason:
+      'The deposit comes first: take it on the floor plan, or let the guest book without it',
   },
   {
     id: 'seat',

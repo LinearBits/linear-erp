@@ -1,5 +1,4 @@
 import { useRef, useState, type FormEvent } from 'react';
-import type { RecordExtensionProps } from '@linearbits/sdk';
 import { Btn, chromeText, cn, Field, Skeleton, TextArea, useToast } from '@linearbits/sdk/ui';
 import { hasRefundableCredit } from '@erp/kit/refundCredit';
 import { callErpFunction } from '@erp-platform/api/client';
@@ -161,10 +160,13 @@ function PayBack({ customerId }: { readonly customerId: string }) {
 }
 
 /** What a cancelled booking still owes or gets back under the company's rule, and the decision. */
-export default function CancellationPanel({
+export function CancellationPanel({
   recordId,
   onChanged,
-}: Pick<RecordExtensionProps, 'recordId' | 'onChanged'>) {
+}: {
+  readonly recordId: string;
+  readonly onChanged: () => void;
+}) {
   const can = useErpCan();
   const cancellation = useCancellation(recordId);
   const [outcome, setOutcome] = useState<Outcome | null>(null);

@@ -4,7 +4,7 @@ import { createRetryKey } from '@erp/kit/retryKey';
 import { callErpFunction } from '@erp-platform/api/client';
 import { LoadFailed } from '@erp/components/CommerceBlocks';
 import { ErpFormError, focusFirstInvalid } from '@erp/components/ErpFormError';
-import { ErpStack } from '@erp/components/PageKit';
+import { ErpSection, ErpStack } from '@erp/components/PageKit';
 import { RefPicker } from '@erp/components/RefPicker';
 import { Sheet } from '@erp/components/Sheet';
 import { useUnsavedChanges } from '@erp/components/UnsavedChanges';
@@ -16,6 +16,7 @@ import {
   useMembershipQuote,
   type MembershipSale,
 } from '../lib/membershipSale';
+import { MemberPeriodsPanel } from './MemberPeriodsPanel';
 
 const OPEN_TIERS = { status: 'active' } as const;
 
@@ -208,6 +209,11 @@ export function MembershipSaleSheet({
           </div>
           {error && <ErpFormError>{error}</ErpFormError>}
         </ErpStack>
+        {renew && (
+          <ErpSection title="Paid periods" level={3} flush className="mt-4">
+            <MemberPeriodsPanel memberId={memberId} />
+          </ErpSection>
+        )}
       </Sheet>
       {prompt}
     </>

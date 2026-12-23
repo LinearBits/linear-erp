@@ -163,8 +163,8 @@ describe('FloorPage', () => {
     };
     renderFloor();
     delete fixtures['entity:Reservation:deposits-waiting'];
-    const link = screen.getByRole('link', { name: /Omar.*party of 8.*\$120\.00/ });
-    expect(link.getAttribute('href')).toContain('/bookings?record=old');
+    fireEvent.click(screen.getByRole('button', { name: /Omar.*party of 8.*\$120\.00/ }));
+    expect(screen.getByRole('dialog', { name: /Omar/ })).toBeTruthy();
   });
 
   it('shows each layout as tables, or as one row per layout', () => {

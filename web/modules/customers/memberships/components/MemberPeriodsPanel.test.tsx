@@ -16,7 +16,7 @@ vi.mock('@erp-platform/api/useErpResource', () => ({
 }));
 vi.mock('@erp/hooks/useErpSession', () => ({ useErpCan: () => () => true }));
 
-import MemberPeriodsPanel from './MemberPeriodsPanel';
+import { MemberPeriodsPanel } from './MemberPeriodsPanel';
 
 afterEach(() => {
   cleanup();
@@ -27,12 +27,7 @@ afterEach(() => {
 const show = () =>
   render(
     <MemoryRouter>
-      <MemberPeriodsPanel
-        entity="Member"
-        recordId="m1"
-        record={{ id: 'm1' }}
-        onChanged={() => undefined}
-      />
+      <MemberPeriodsPanel memberId="m1" />
     </MemoryRouter>,
   );
 

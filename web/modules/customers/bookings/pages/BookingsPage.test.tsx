@@ -365,9 +365,9 @@ describe('BookingsPage', () => {
     };
     try {
       renderAt('/erp/bookings?view=day&date=2026-12-01');
-      const link = screen.getByRole('link', { name: /Colour/ });
-      expect(link.getAttribute('href')).toContain('appointments?record=w1');
       expect(screen.getByText('11 more')).toBeTruthy();
+      fireEvent.click(screen.getByRole('button', { name: /Colour/ }));
+      expect(screen.getByRole('dialog', { name: /Colour/ })).toBeTruthy();
     } finally {
       delete fixtures['entity:Appointment:cancellations-waiting'];
     }

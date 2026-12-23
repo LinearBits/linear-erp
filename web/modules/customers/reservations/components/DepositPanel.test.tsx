@@ -34,7 +34,7 @@ vi.mock('@linearbits/sdk/ui', async (original) => ({
   useToast: () => ({ push: api.toast }),
 }));
 
-import DepositPanel from './DepositPanel';
+import { DepositPanel } from './DepositPanel';
 
 afterEach(() => {
   cleanup();

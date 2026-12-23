@@ -26,7 +26,7 @@ import { Segments } from '@erp/components/Segments';
 import { APPOINTMENT_ACTIONS } from '../actions';
 import { appointmentLabel, startTime } from '../components/AppointmentChip';
 import { BookingFigures } from '../components/BookingFigures';
-import CancellationPanel from '../components/CancellationPanel';
+import { CancellationPanel } from '../components/CancellationPanel';
 import { CancellationsWaiting } from '../components/CancellationsWaiting';
 import { DayColumn, WeekView, type WeekLayout } from '../components/CalendarViews';
 import { RecordFilter } from '../components/RecordFilter';
@@ -297,7 +297,7 @@ export default function BookingsPage() {
           />
         )}
 
-        <CancellationsWaiting />
+        <CancellationsWaiting onChanged={list.reload} />
 
         {list.data?.truncated && (
           <Notice
