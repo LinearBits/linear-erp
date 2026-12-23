@@ -5,6 +5,8 @@ import (
 	"log/slog"
 	"time"
 
+	"github.com/go-chi/chi/v5"
+
 	salesrepo "github.com/LinearBits/linear-erp/internal/modules/sales/repository"
 	"github.com/LinearBits/linear-erp/internal/modules/sales/service"
 	"github.com/LinearBits/linear-erp/internal/modules/sales/types"
@@ -101,6 +103,15 @@ func (m *SalesModule) RegisterFunctions(registry any) {
 
 // RegisterRoutes mounts nothing: sales is reached through its functions.
 func (m *SalesModule) RegisterRoutes(any) {}
+
+// RegisterPublicRoutes mounts the page behind a document's link.
+func (m *SalesModule) RegisterPublicRoutes(router any) {
+	shared, ok := m.svc.(interface{ MountShared(r chi.Router) })
+	if !ok {
+		return
+	}
+	pluginkit.WithChiRouter(shared.MountShared)(router)
+}
 
 func (m *SalesModule) RegisterCapabilities(registry pluginkit.ServiceRegistry, extensions pluginkit.ModuleServices) {
 	repo := m.deps.CRUD

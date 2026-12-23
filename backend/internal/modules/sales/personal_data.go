@@ -64,6 +64,18 @@ var personalData = []pluginkit.PersonalTable{
 		Set: map[string]string{"sent_to": "CASE WHEN t.state = 'sent' THEN '' END"},
 	},
 	{
+		Table: "document_share_links", Of: pluginkit.PersonCustomer, Label: "Links to documents",
+		Names:    []string{"decided_name"},
+		Clear:    []string{"decided_ip", "decision_note"},
+		Set:      map[string]string{"sent_to": "''", "revoked_at": "COALESCE(t.revoked_at, now())"},
+		Internal: []string{"token_hash", "revoked_by_id"},
+	},
+	{
+		Table: "document_share_opens", Of: pluginkit.PersonCustomer, Label: "Who opened links to documents",
+		Where: "t.link_id IN (SELECT l.id FROM document_share_links l WHERE l.tenant_id = t.tenant_id AND l.customer_id = $2)",
+		Clear: []string{"ip_address", "device"},
+	},
+	{
 		Table: "recurring_invoices", Of: pluginkit.PersonCustomer, Label: "Recurring invoices",
 		Names: []string{"customer_name", "name"},
 		Clear: []string{"notes", "reference"},

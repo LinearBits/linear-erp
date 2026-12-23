@@ -10,8 +10,6 @@ package online
 
 import (
 	"context"
-	"crypto/rand"
-	"encoding/base64"
 	"errors"
 	"fmt"
 	"slices"
@@ -23,6 +21,7 @@ import (
 	"github.com/LinearBits/linear-erp/internal/platform/bookingsettings"
 	"github.com/LinearBits/linear-erp/internal/platform/db"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
+	"github.com/LinearBits/linear-erp/internal/platform/publicpage"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 )
 
@@ -47,12 +46,6 @@ type PageSettings struct {
 }
 
 const maxMessage = 500
-
-func newToken(bytes int) string {
-	raw := make([]byte, bytes)
-	_, _ = rand.Read(raw)
-	return base64.RawURLEncoding.EncodeToString(raw)
-}
 
 const pageColumns = `link_token, is_open, hours, staff_ids, service_ids, slot_minutes, notice_hours, days_ahead, message`
 
@@ -143,7 +136,7 @@ func (s *Service) SavePage(ctx context.Context, p Page) (*PageSettings, error) {
 			staff_ids = EXCLUDED.staff_ids, service_ids = EXCLUDED.service_ids, slot_minutes = EXCLUDED.slot_minutes,
 			notice_hours = EXCLUDED.notice_hours, days_ahead = EXCLUDED.days_ahead, message = EXCLUDED.message,
 			updated_by_id = EXCLUDED.updated_by_id, updated_at = now()`,
-		scope.TenantID, scope.CompanyID, newToken(12), p.Open, p.Hours, p.StaffIDs, p.ServiceIDs, p.SlotMinutes,
+		scope.TenantID, scope.CompanyID, publicpage.NewToken(12), p.Open, p.Hours, p.StaffIDs, p.ServiceIDs, p.SlotMinutes,
 		p.NoticeHours, p.DaysAhead, p.Message, scope.UserID); err != nil {
 		return nil, apperr.Internal("save the booking page", err)
 	}
@@ -155,7 +148,7 @@ func (s *Service) SavePage(ctx context.Context, p Page) (*PageSettings, error) {
 func (s *Service) ReplaceLink(ctx context.Context) (*PageSettings, error) {
 	scope := tenant.FromContext(ctx)
 	tag, err := db.Querier(ctx, s.deps.DB).Exec(ctx, `UPDATE booking_pages SET link_token = $3, updated_by_id = NULLIF($4, ''), updated_at = now()
-		WHERE tenant_id = $1 AND company_id = $2`, scope.TenantID, scope.CompanyID, newToken(12), scope.UserID)
+		WHERE tenant_id = $1 AND company_id = $2`, scope.TenantID, scope.CompanyID, publicpage.NewToken(12), scope.UserID)
 	if err != nil {
 		return nil, apperr.Internal("replace the booking link", err)
 	}
@@ -216,19 +209,14 @@ func working(row map[string]any) bool {
 	return !conv.ToBool(row["archived"]) && status != "terminated" && status != "resigned" && status != "inactive"
 }
 
-// openCompany leaves out the links of a company or workspace that is closed.
-const openCompany = `JOIN tenants t ON t.id = b.tenant_id AND t.deleted_at IS NULL AND t.is_active
-	JOIN companies c ON c.id = b.company_id AND c.tenant_id = b.tenant_id AND c.deleted_at IS NULL AND c.is_active`
-
-// company resolves a page link to its company. The visitor is nobody's user
-// and no tenant is known yet, so this one read, by a random link, is made
-// across tenants; everything after it runs in the scope it returns.
+// company resolves a page link to its company.
 func (s *Service) company(ctx context.Context, link string) (context.Context, error) {
 	link = strings.TrimSpace(link)
 	if len(link) < 12 || len(link) > 64 {
 		return nil, errNoPage
 	}
-	return s.scoped(ctx, `SELECT b.tenant_id::text, b.company_id, '' FROM booking_pages b `+openCompany+` WHERE b.link_token = $1`, link, errNoPage, nil)
+	ctx, _, err := publicpage.Open(ctx, s.deps, pluginID, `SELECT tenant_id::text, company_id, id FROM booking_pages WHERE link_token = $1`, link, errNoPage)
+	return ctx, err
 }
 
 // booking resolves the secret link of one booking, like company does a page.
@@ -237,34 +225,8 @@ func (s *Service) booking(ctx context.Context, token string) (context.Context, s
 	if len(token) < 20 || len(token) > 128 {
 		return nil, "", errNoBooking
 	}
-	var id string
-	ctx, err := s.scoped(ctx, `SELECT b.tenant_id::text, b.company_id, b.id FROM appointments b `+openCompany+`
-		WHERE b.manage_token = $1 AND b.booking_origin = 'erp'`, token, errNoBooking, &id)
-	return ctx, id, err
-}
-
-// scoped answers for a company that is open only: a deleted or suspended
-// workspace keeps its rows, and its links must not work meanwhile.
-func (s *Service) scoped(ctx context.Context, query, token string, notFound error, id *string) (context.Context, error) {
-	var tenantID, companyID, recordID string
-	err := s.deps.DB.QueryRow(tenant.BypassContext(ctx), `SELECT l.tenant_id, l.company_id, l.record_id
-		FROM (`+query+`) AS l (tenant_id, company_id, record_id)
-		JOIN tenants t ON t.id::text = l.tenant_id AND t.deleted_at IS NULL AND COALESCE(t.is_active, true)
-		JOIN companies c ON c.id = l.company_id AND c.tenant_id = t.id AND c.deleted_at IS NULL AND COALESCE(c.is_active, true)`, token).Scan(&tenantID, &companyID, &recordID)
-	if errors.Is(err, pgx.ErrNoRows) {
-		return nil, notFound
-	}
-	if err != nil {
-		return nil, fmt.Errorf("resolve a booking link: %w", err)
-	}
-	if id != nil {
-		*id = recordID
-	}
-	ctx = tenant.WithScope(ctx, tenant.Scope{TenantID: tenantID, CompanyID: companyID})
-	if !s.deps.IsPluginEnabled(ctx, tenantID, pluginID) {
-		return nil, notFound
-	}
-	return ctx, nil
+	return publicpage.Open(ctx, s.deps, pluginID,
+		`SELECT tenant_id::text, company_id, id FROM appointments WHERE manage_token = $1 AND booking_origin = 'erp'`, token, errNoBooking)
 }
 
 const pluginID = "bookings"

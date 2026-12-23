@@ -104,11 +104,14 @@ func (s *DefaultService) SendQueuedInvoice(ctx context.Context, invoiceID string
 	if s.mailer == nil || !s.mailer.Available() {
 		return s.giveUpInvoiceEmail(after, claimed, invoiceEmailNoServer, 0)
 	}
-	letter, err := s.draftDocumentEmail(ctx, paperKinds["invoice"], invoiceID, "", nil)
+	// The same key each time: a mail service that did take an earlier try does
+	// not send it twice.
+	key := "invoice/" + tenant.FromContext(ctx).TenantID + "/" + invoiceID
+	letter, err := s.draftDocumentEmail(ctx, paperKinds["invoice"], invoiceID, documentMail{key: key}, nil)
 	if err == nil {
-		// The same key each time: a mail service that did take an earlier try
-		// does not send it twice.
-		err = s.sendDocumentEmail(ctx, letter, "invoice/"+tenant.FromContext(ctx).TenantID+"/"+invoiceID)
+		if err = s.sendDocumentEmail(ctx, letter, key); err != nil {
+			s.dropMailLink(ctx, letter.link)
+		}
 	}
 	switch {
 	case err == nil:

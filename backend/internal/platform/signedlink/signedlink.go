@@ -7,6 +7,7 @@ import (
 	"crypto/hmac"
 	"crypto/sha256"
 	"crypto/subtle"
+	"encoding/base64"
 	"encoding/hex"
 	"net/url"
 	"strconv"
@@ -45,6 +46,15 @@ func (s Signer) mac(subject, expires string) string {
 	mac := hmac.New(sha256.New, s.key)
 	mac.Write([]byte(subject + "\n" + expires))
 	return hex.EncodeToString(mac.Sum(nil))
+}
+
+// Token is a secret for subject that this server always gives the same: 32
+// bytes, written for an address. It is for a link in a mail that may be sent
+// again and has to read the same then. Only its hash is kept.
+func (s Signer) Token(subject string) string {
+	mac := hmac.New(sha256.New, s.key)
+	mac.Write([]byte("token\n" + subject))
+	return base64.RawURLEncoding.EncodeToString(mac.Sum(nil))
 }
 
 // Query is the query string that lets path open subject until the given time.

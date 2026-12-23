@@ -37,7 +37,7 @@ var bypassContextPackages = map[string]string{
 	"internal/platform/workspacedata": "deleted workspaces, copies made in the background, download links",
 	// Lookups keyed by a credential before any tenant is known.
 	"internal/modules/reports/schedules":           "finds the report schedules due in every tenant; each one then runs in its own",
-	"internal/modules/bookings/online":             "public booking page by its link, booking by its customer's link",
+	"internal/platform/publicpage":                 "a company's public page, document or customer page by its link or token",
 	"internal/modules/apikeys/repository":          "API key verify by hash",
 	"internal/modules/auth/credentials":            "token store expiry sweep",
 	"internal/modules/auth/mfa":                    "MFA step ledger expiry sweep",

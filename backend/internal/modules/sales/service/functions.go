@@ -207,6 +207,27 @@ func RegisterFunctions(registry *functions.Registry, svc Service) {
 			functions.WithAllowAll(),
 			functions.WithReadOnly(),
 		)
+		// Links to documents ask for the same: the service checks it for the kind
+		// of document that is named.
+		functions.RegisterTyped(
+			registry,
+			"createDocumentLink",
+			def.CreateDocumentLink,
+			functions.WithAllowAll(),
+		)
+		functions.RegisterTyped(
+			registry,
+			"listDocumentLinks",
+			def.ListDocumentLinks,
+			functions.WithAllowAll(),
+			functions.WithReadOnly(),
+		)
+		functions.RegisterTyped(
+			registry,
+			"revokeDocumentLink",
+			def.RevokeDocumentLink,
+			functions.WithAllowAll(),
+		)
 		functions.RegisterTyped(
 			registry,
 			"getInvoiceEmail",

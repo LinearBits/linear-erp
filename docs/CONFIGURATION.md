@@ -121,6 +121,17 @@ When embedded, the ERP sends mail through the host's mail service if the host ha
 
 Mail to a company's customers (such as ticket replies) waits in `outbound_emails` and leaves within seconds. A mail that fails is tried again for up to 48 hours. It goes out in the company's name from the configured sender address, and answers go to the email address on the company profile, so fill that in. Sent mail is removed from the table after 90 days.
 
+### Pages a company shows its customers
+
+A company switches these on for itself. All are off by default.
+
+| Page | Switched on in | What it opens |
+| --- | --- | --- |
+| `/erp/book/<link>` | Bookings > Online booking | Free times a visitor can book. |
+| `/erp/shared#<token>` | Settings > Sales & CRM > Links for customers | One quotation, order, invoice, credit note or statement. The same place sets how many days a link works (30 by default) and what an invoice says about how to pay. |
+
+Their addresses start with `APP_BASE_URL`, which the host sets from its own public address. Without it no link is made. The database keeps only the hash of a secret link, and the web server's log never sees the link: it travels after the `#` and in request bodies. The code they share is [`internal/platform/publicpage`](../backend/internal/platform/publicpage).
+
 ## Assistant
 
 The assistant and other AI features stay unavailable until a provider key is set.

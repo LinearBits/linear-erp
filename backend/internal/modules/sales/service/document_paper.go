@@ -47,6 +47,16 @@ var paperKinds = map[string]paperKind{
 	},
 }
 
+// document is the name requests call the kind by.
+func (k paperKind) document() string {
+	for name, kind := range paperKinds {
+		if kind.entity == k.entity {
+			return name
+		}
+	}
+	return ""
+}
+
 const creditNoteTitle = "Credit note"
 
 // paper is a sales document as it is drawn, and what was settled of it since,
