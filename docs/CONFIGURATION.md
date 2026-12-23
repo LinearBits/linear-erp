@@ -98,6 +98,7 @@ The host's own parts are not covered: the Learn API's rate limits count per proc
 | `POS_NETWORK_PRINTER` | off (Docker shop: `true`) | Lets a till print through this server to a receipt or kitchen printer on its private network, ports 9100 to 9109. Turn it on only when the server runs inside the shop. |
 | `POS_SESSION_TTL_MINUTES` | `30` | How long a cashier's sign-in lasts without activity. The till renews it while the cashier is active. |
 | `RATE_LIMIT_PER_MIN` | `1200` | API requests allowed each minute from one client address. |
+| `API_KEY_RATE_LIMIT_PER_MIN` | `300` | Requests one API key may make each minute. A key can be given less when it is made, never more. `0` leaves only the keys that have a limit of their own. |
 
 Whether members may create their own workspaces is a host feature flag, `erp_self_serve_workspaces`. It is off by default. The host's [ERP flag guide](https://github.com/LinearBits/linear-bits/blob/main/backend/shared/erpcontract/README.md) describes it and the `erp` switch.
 

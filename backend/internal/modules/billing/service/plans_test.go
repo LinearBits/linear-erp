@@ -102,3 +102,23 @@ func TestCreatePlan_RefusesAnExistingCode(t *testing.T) {
 		t.Fatal("saving a missing code created a plan")
 	}
 }
+
+// A limit is a count of at least one; none at all is no limit, which is what a
+// plan saved without one has.
+func TestSavePlan_Limits(t *testing.T) {
+	repo := &planCatalogStub{plans: map[string]types.Plan{"pro": {Code: "pro", Name: "Pro"}}}
+	svc := NewService(repo, nil)
+	ctx := context.Background()
+	three, none, huge := 3, 0, maxPlanLimit+1
+
+	saved, err := svc.SavePlan(ctx, types.Plan{Code: "pro", Name: "Pro", PeopleLimit: &three})
+	if err != nil || saved.PeopleLimit == nil || *saved.PeopleLimit != 3 || saved.CompanyLimit != nil || saved.TillLimit != nil {
+		t.Fatalf("plan for three people = %+v err=%v", saved, err)
+	}
+	for _, p := range []types.Plan{{PeopleLimit: &none}, {CompanyLimit: &none}, {TillLimit: &huge}} {
+		p.Code, p.Name = "pro", "Pro"
+		if _, err := svc.SavePlan(ctx, p); apperr.HTTPStatus(err) != 422 {
+			t.Fatalf("limits %+v: want a validation error, got %v", p, err)
+		}
+	}
+}

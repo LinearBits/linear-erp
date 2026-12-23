@@ -37,6 +37,7 @@ func (s *DefaultService) GetLeaveReviewDetails(ctx context.Context, req types.Le
 		return result, nil
 	}
 	err := s.withTx(ctx, func(ctx context.Context, _ db.Tx) error {
+		ctx = approvalchain.RememberStandIns(ctx)
 		filters := auth.ApplyDataScopeToFilters(ctx, "LeaveRequest", map[string]any{
 			"id": map[string]any{"$in": req.IDs}, "status": "pending",
 			"tenant_id": scope.TenantID, "company_id": scope.CompanyID,

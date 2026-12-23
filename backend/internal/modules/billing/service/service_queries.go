@@ -99,6 +99,10 @@ var (
 	currencyPattern = regexp.MustCompile(`^[a-z]{3}$`)
 )
 
+// maxPlanLimit is the largest limit a plan can set; anything near it is no
+// limit in practice, which is what an empty one means.
+const maxPlanLimit = 1_000_000
+
 // CreatePlan stores a new plan. A code already in the catalog is refused, so
 // "New plan" can never replace a plan workspaces are subscribed to. The insert
 // itself decides: two operators creating the same code get one plan and one refusal.
@@ -157,6 +161,11 @@ func (s *DefaultService) validPlan(ctx context.Context, p types.Plan) (types.Pla
 	case p.StripePriceMonthly != "" && !strings.HasPrefix(p.StripePriceMonthly, "price_"),
 		p.StripePriceYearly != "" && !strings.HasPrefix(p.StripePriceYearly, "price_"):
 		return p, apperr.Validation("Stripe price ids start with price_")
+	}
+	for _, limit := range []*int{p.PeopleLimit, p.CompanyLimit, p.TillLimit} {
+		if limit != nil && (*limit < 1 || *limit > maxPlanLimit) {
+			return p, apperr.Validation("a limit is a whole number from 1 to 1000000; leave it empty for no limit")
+		}
 	}
 	modules := make([]string, 0, len(p.IncludedModules))
 	seen := map[string]bool{}

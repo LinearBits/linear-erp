@@ -33,6 +33,9 @@ type RegisterProvisioningPort interface {
 	// CreateDefaultRegister inserts the company's first register, closed, in
 	// warehouseID ("" for no warehouse).
 	CreateDefaultRegister(ctx context.Context, company CompanyDefaults, warehouseID string) error
+	// TillsByCompany counts the tills in use in each of the workspace's
+	// companies, leaving out exceptID ("" for none).
+	TillsByCompany(ctx context.Context, tenantID, exceptID string) (map[string]int, error)
 }
 
 type FinanceProvisioningPort interface {

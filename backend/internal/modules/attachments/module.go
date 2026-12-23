@@ -43,7 +43,7 @@ func NewModule(deps pluginkit.ServiceDeps) *Module {
 	}
 	authz := pluginkit.AuthorizationFromRegistry(deps.Registry)
 	records := entityaccess.FromDeps(deps)
-	return &Module{deps: deps, svc: service.New(deps.DB, deps.TxMgr, repository.New(deps.DB), files, records, authz, deps.Audit, maxBytes(deps.Config.AttachmentMaxMB))}
+	return &Module{deps: deps, svc: service.New(deps.DB, deps.TxMgr, repository.New(deps.DB), files, records, deps.CRUD, authz, deps.Audit, maxBytes(deps.Config.AttachmentMaxMB))}
 }
 
 func maxBytes(mb int64) int64 {

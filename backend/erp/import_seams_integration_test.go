@@ -93,7 +93,7 @@ func TestImportMeetsOtherApps(t *testing.T) {
 			rows[i] = map[string]any{"full_name": fmt.Sprintf("Welcome %02d", i), "phone": fmt.Sprintf("+2015600%05d", i)}
 		}
 		id, _ := im.open(im.owner, "Customer", "skip", "phone", rows...)
-		require.Equal(t, "0", im.one(`SELECT count(*)::text FROM loyalty_ledgers WHERE tenant_id = $1`, im.tenantID), "a check gives nobody points")
+		require.Equal(t, "0", im.one(`SELECT count(*)::text FROM loyalty_ledgers l JOIN customers c ON c.id = l.customer_id WHERE l.tenant_id = $1 AND c.full_name LIKE 'Welcome %'`, im.tenantID), "a check gives nobody points")
 		im.startAndRun(im.owner, id)
 		im.eventually("60 3000", `SELECT count(*) || ' ' || trim_scale(sum(points)) FROM loyalty_ledgers WHERE customer_id IN (SELECT record_id FROM import_rows WHERE import_id = $1)`, id)
 		im.exec(`UPDATE loyalty_accounts SET total_redeemed = 10 WHERE customer_id = (SELECT record_id FROM import_rows WHERE import_id = $1 AND line = 2)`, id)

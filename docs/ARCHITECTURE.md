@@ -150,6 +150,24 @@ Suites can be narrowed in three places. They do not follow one another, so set e
 
 **Workspace filtering.** Some modules, such as Sales and Finance, are always on. The others are optional, and a workspace stores its choice for each one. The API checks that choice before it runs a module's route, and the web shell hides a module when none of its backend modules is enabled. `TENANT_TOGGLEABLE_PLUGINS` lists the optional modules a workspace administrator may turn on. The [backend guide](../backend/README.md#modules) says which modules start on.
 
+### What a plan covers
+
+A platform plan (`platform_plans`) says which modules a workspace gets and may
+limit how many people, companies and tills it has (`people_limit`,
+`company_limit`, `till_limit`). An empty limit is no limit, which is what every
+plan has until the platform operator sets one. The limits are independent of
+prices and of what Stripe charges.
+
+`entitlements` checks a limit in the transaction that gives somebody access or
+opens a company or a till, after writing the workspace's row, so two requests
+cannot both take the last place. A limit only refuses the next one: a workspace
+that is over it keeps and uses everything it has, and can still save, close and
+archive. People are accounts that can sign in with a role in an open company,
+till-only accounts included, each counted once; a revoked role, a closed
+account, an archived company and a retired till take no place, and bringing one
+back is checked like a new one. `getWorkspaceUsage` answers the counts for the
+Usage page.
+
 ### Database schemas
 
 ERP tables are created by the host's migrations in `linear-bits/backend/db/migrations`. After migrating, the ERP moves each suite's tables into that suite's schema. The move runs in one transaction under an advisory lock, so two servers starting together cannot collide.
@@ -357,12 +375,19 @@ A role the workspace made starts from a built-in one and says where it differs. 
 | Fields | `field_permissions` | Fields the role does not see (`{"product": {"cost_price": false}}`), or sees and cannot change (under `"product:edit"`) |
 | Never allow | `restrictions` | Actions refused to whoever holds the role, whatever its permissions or their other roles say, in one area or in all (`*`). A workspace administrator is not held to it |
 
-The server applies them to lists, counts, exports, dashboards and function calls, and refuses a report it cannot narrow to them. The web app only leaves out what would come back empty, from `hiddenFields` and `readOnlyFields` in the bootstrap. Three things to know:
+The server applies them to lists, counts, exports, dashboards and function calls, and refuses a report it cannot narrow to them. The web app only leaves out what would come back empty, from `hiddenFields` and `readOnlyFields` in the bootstrap. Things to know:
 
 - A record can be held to a branch only if it stores one. Customers, products, sales and purchase orders and payments do not, so a branch-limited role still sees all of them. Company-wide work, such as importing products, the cost of goods sold report, opening balances, bank reconciliation, card settlement and tax payments, is refused to it. So is a customer statement, which lists what every branch sold them.
+- A field that keeps a copy of a hidden one is hidden with it: where a ticket reply went to with `customer.email`, where a purchase order was emailed to with `vendor.email`. `copiedFields` in `authcore` lists them.
 - A role limited to branches must name at least one on each person who holds it.
 - Nobody gives or edits a role that reaches further than the role that lets them do it.
 - A PIN sign-in at a till works by the till role of its tier (cashier, supervisor or manager). It keeps to the branches of the role that lets the person work that till, and the **Fields** and **Never allow** rules of the person's own roles hold there too.
+
+### Keeping duties apart
+
+[`auth/duties`](../backend/internal/modules/auth/duties) holds the pairs of permissions one person should not have together, such as adding a supplier and paying it. Every company starts with the pairs in `startingPairs`, which warn; an administrator switches one off or adds their own (**Access review**, then **Kept apart**). Whoever gives a role or writes one is warned, never stopped. The same page lists who holds which pair, and keeps each review an administrator signed off with the list as it was that day.
+
+Somebody who is away can name a stand-in for their approvals (**Approvals**, then **Stand-ins**). [`approvalchain`](../backend/internal/platform/approvalchain) lets the stand-in decide what waits for them between two days, and nothing else.
 
 ## Web structure
 

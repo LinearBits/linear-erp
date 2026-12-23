@@ -1,6 +1,9 @@
 package authcore
 
-import "strings"
+import (
+	"slices"
+	"strings"
+)
 
 // CheckAPIScopePermission validates company API key scopes against resource:action.
 func CheckAPIScopePermission(scopes []string, resource string, action Action) bool {
@@ -18,14 +21,19 @@ func CheckAPIScopePermission(scopes []string, resource string, action Action) bo
 		}
 	}
 	res := strings.ToLower(strings.TrimSpace(resource))
+	if want == string(ActionReceive) {
+		// Receiving goods is a permission on the order, but only a key made to
+		// write goods receipts may do it.
+		return res == "purchaseorder" && slices.Contains(scopes, "write:goodsreceipt")
+	}
 	for _, s := range scopes {
 		parts := strings.SplitN(strings.ToLower(strings.TrimSpace(s)), ":", 2)
 		if len(parts) != 2 {
 			continue
 		}
-		// A literal "<action>:<resource>" scope is honoured only inside the
-		// api_key role's ceiling, so a stored scope like write:user or
-		// write:role never grants more than integration keys may hold.
+		// A literal "<action>:<resource>" scope (APIKeyAreas) is honoured only
+		// inside the api_key role's ceiling, so a stored scope like write:user
+		// or write:role never grants more than integration keys may hold.
 		literal := parts[1] == res && HasPermission("api_key", res, action)
 		if !literal && !apiScopeFamilyContains(parts[1], res, action) {
 			continue

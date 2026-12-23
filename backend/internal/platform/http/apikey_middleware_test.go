@@ -18,11 +18,11 @@ type stubAPIKeyVerifier struct {
 	err       error
 }
 
-func (s stubAPIKeyVerifier) Verify(_ context.Context, _ string) (string, string, string, []string, error) {
+func (s stubAPIKeyVerifier) Verify(_ context.Context, _ string) (VerifiedAPIKey, error) {
 	if s.err != nil {
-		return "", "", "", nil, s.err
+		return VerifiedAPIKey{}, s.err
 	}
-	return s.companyID, s.tenantID, s.keyID, []string{"read:inventory"}, nil
+	return VerifiedAPIKey{CompanyID: s.companyID, TenantID: s.tenantID, KeyID: s.keyID, Scopes: []string{"read:inventory"}}, nil
 }
 
 func TestAPIKeyMiddleware_RejectsHostTenantMismatch(t *testing.T) {

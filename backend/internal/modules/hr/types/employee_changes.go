@@ -94,6 +94,9 @@ type EmployeeChangesResponse struct {
 	// PayHidden is set when the caller may not see this person's pay: their pay
 	// changes are left out.
 	PayHidden bool `json:"pay_hidden"`
+	// OwnPay is set when this is the caller's own record and somebody else
+	// changes their pay.
+	OwnPay bool `json:"own_pay"`
 	// Names of the departments and managers the changes mention, by id.
 	Names map[string]string `json:"names"`
 }

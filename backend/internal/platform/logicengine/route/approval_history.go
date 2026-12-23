@@ -39,6 +39,9 @@ func (d ApprovalDecision) HistoryEntry(at time.Time) map[string]any {
 	if d.SelfApproved {
 		entry[approvalchain.SelfApprovedKey] = true
 	}
+	if d.OnBehalfOf != "" {
+		entry[approvalchain.HistoryOnBehalfKey] = d.OnBehalfOf
+	}
 	return entry
 }
 

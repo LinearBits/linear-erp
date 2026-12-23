@@ -113,6 +113,7 @@ func (r pendingApprovalReader) read(ctx context.Context, req pendingApprovalsReq
 	mayApprove := r.authz.CheckPermission(plugincaps.WithSilentPermissionCheck(ctx), "approvalworkflow", plugincaps.ActionApprove) == nil
 	// Deciding who may decide a chain stage reads role assignments in a transaction.
 	err := r.tx.WithTx(ctx, func(txCtx context.Context, _ db.Tx) error {
+		txCtx = approvalchain.RememberStandIns(txCtx)
 		visible, err := r.visibleRecords(txCtx, scope, entity, ids)
 		if err != nil || len(visible) == 0 {
 			return err
@@ -191,14 +192,11 @@ func decidesNow(ctx context.Context, scope tenant.Scope, request map[string]any)
 	if route.IsRequester(request, scope.UserID) {
 		return route.CanSelfApprove(ctx, request)
 	}
-	approvers := route.RequiredApproverRoles(request)
-	if len(approvers) == 0 {
-		role := strings.ToLower(strings.TrimSpace(scope.Role))
-		return role == "tenant_admin" || role == "admin", nil
+	if route.DecidesByRole(request, scope) {
+		return true, nil
 	}
-	return slices.ContainsFunc(approvers, func(required string) bool {
-		return approvalchain.RoleSatisfies(required, scope.RoleNames()...)
-	}), nil
+	standIn, err := route.StandInFor(ctx, request)
+	return standIn != nil, err
 }
 
 func compactRecordIDs(ids []string) []string {

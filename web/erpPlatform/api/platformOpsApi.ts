@@ -46,6 +46,10 @@ export interface PlatformPlan {
   readonly included_modules: readonly string[];
   readonly is_active: boolean;
   readonly display_order: number;
+  /** How much of a workspace the plan covers; null is no limit. */
+  readonly people_limit?: number | null;
+  readonly company_limit?: number | null;
+  readonly till_limit?: number | null;
 }
 
 interface PlatformBackgroundJob {

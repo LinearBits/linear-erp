@@ -36,7 +36,12 @@ func DataScopeType(ctx context.Context, port AuthorizationPort, resource string)
 // empty resource asks about the permission the running function was opened
 // with.
 func SeesPartOfCompany(ctx context.Context, port AuthorizationPort, resource string) bool {
-	switch DataScopeType(ctx, port, resource) {
+	return PartOfCompany(DataScopeType(ctx, port, resource))
+}
+
+// PartOfCompany reports whether a record scope type covers less than the company.
+func PartOfCompany(scopeType string) bool {
+	switch scopeType {
 	case "", "all", "company", "customer":
 		return false
 	}
@@ -55,14 +60,23 @@ func SeesProductCost(ctx context.Context, port AuthorizationPort) bool {
 // ShownCustomerEmail is a customer's address as a page may name it: in words
 // for a caller whose roles hide it, who still learns that a mail went.
 func ShownCustomerEmail(ctx context.Context, port AuthorizationPort, address string) string {
+	return shownEmail(ctx, port, "Customer", address, "the customer")
+}
+
+// ShownVendorEmail is ShownCustomerEmail for a supplier's address.
+func ShownVendorEmail(ctx context.Context, port AuthorizationPort, address string) string {
+	return shownEmail(ctx, port, "Vendor", address, "the supplier")
+}
+
+func shownEmail(ctx context.Context, port AuthorizationPort, entity, address, inWords string) string {
 	const field = "email"
 	if port == nil || address == "" {
 		return address
 	}
-	if _, shown := port.StripReadRestrictedFields(ctx, "Customer", map[string]any{field: address})[field]; shown {
+	if _, shown := port.StripReadRestrictedFields(ctx, entity, map[string]any{field: address})[field]; shown {
 		return address
 	}
-	return "the customer"
+	return inWords
 }
 
 // ErrProductCostHidden refuses a report of product costs to such a caller.

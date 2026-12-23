@@ -12,6 +12,7 @@ import { CopyValue } from '../CopyValue';
 import { useErpAuthMode } from '../authMode';
 import { errorText } from '../lib/format';
 import { missingBranches, roleGrant, sameList, useRoleChoices } from '../lib/roleChoices';
+import { PairWarning } from '../ui/PairWarning';
 import { BranchesField, RoleChecklist } from '../ui/RoleChecklist';
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -143,6 +144,7 @@ export function InviteSheet({
     }
   };
 
+  const pickedChoices = picked.flatMap((key) => choices.find(key) ?? []);
   const invited = state.kind === 'invited' || state.kind === 'renewed' ? state.invitation : null;
   return (
     <Sheet
@@ -247,6 +249,10 @@ export function InviteSheet({
                 {rolesError}
               </p>
             )}
+            <PairWarning
+              who="They"
+              question={pickedChoices.length > 0 ? { roles: pickedChoices.map(roleGrant) } : null}
+            />
             <BranchesField
               legend="Branches these roles cover"
               picked={branches}

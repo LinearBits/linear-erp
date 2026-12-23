@@ -2,6 +2,7 @@ package service
 
 import (
 	"context"
+	"errors"
 	"maps"
 	"math"
 	"slices"
@@ -14,6 +15,7 @@ import (
 	"github.com/LinearBits/linear-erp/internal/pkg/conv"
 	"github.com/LinearBits/linear-erp/internal/platform/db"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
+	"github.com/LinearBits/linear-erp/internal/platform/identity"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 )
@@ -88,6 +90,11 @@ func (s *DefaultService) scheduleChange(ctx context.Context, kind, employeeID, e
 		employee, err := s.employeeForCaller(txCtx, employeeID, plugincaps.ActionEdit)
 		if err != nil {
 			return err
+		}
+		if kind == types.EmployeeChangePay {
+			if err := identity.GuardOwnPay(txCtx, s.changesDB(txCtx), employee); err != nil {
+				return err
+			}
 		}
 		if err := s.checkChangeDay(txCtx, employee, kind, day); err != nil {
 			return err
@@ -237,6 +244,23 @@ func (s *DefaultService) applyChange(ctx context.Context, employee map[string]an
 	return previous, s.markChangeApplied(ctx, change.ID, previous)
 }
 
+// refuseOwnPayEdit refuses a save that changes what the caller is paid. An edit
+// form sends the stored pay back, which changes nothing.
+func (s *DefaultService) refuseOwnPayEdit(ctx context.Context, id string, data map[string]any) error {
+	pay := append([]string{"overtime_pay"}, changeFields[types.EmployeeChangePay]...)
+	if applying, _ := ctx.Value(applyingChangeKey{}).(bool); applying || !slices.ContainsFunc(pay, func(f string) bool { return hasKey(data, f) }) {
+		return nil
+	}
+	stored, err := s.employees.Get(ctx, id)
+	if err != nil {
+		return err
+	}
+	if !slices.ContainsFunc(pay, func(f string) bool { return hasKey(data, f) && changeValue(f, data[f]) != changeValue(f, stored[f]) }) {
+		return nil
+	}
+	return identity.GuardOwnPay(ctx, s.changesDB(ctx), stored)
+}
+
 // recordFieldEdits keeps the pay and job values an ordinary save of the
 // employee replaces. They are corrections: the new value counts from the same
 // day as the one it replaces, as it did before changes had dates.
@@ -341,8 +365,14 @@ func (s *DefaultService) CancelEmployeeChange(ctx context.Context, req types.Can
 	if err := s.authorizationPort().CheckPermission(ctx, resource, plugincaps.ActionEdit); err != nil {
 		return nil, err
 	}
-	if _, err := s.employeeForCaller(ctx, change.EmployeeID, plugincaps.ActionEdit); err != nil {
+	employee, err := s.employeeForCaller(ctx, change.EmployeeID, plugincaps.ActionEdit)
+	if err != nil {
 		return nil, err
+	}
+	if change.Kind == types.EmployeeChangePay {
+		if err := identity.GuardOwnPay(ctx, s.changesDB(ctx), employee); err != nil {
+			return nil, err
+		}
 	}
 	err = s.withTx(ctx, func(txCtx context.Context, _ db.Tx) error {
 		if err := s.lockEmployeeChanges(txCtx, change.EmployeeID); err != nil {
@@ -374,13 +404,15 @@ func (s *DefaultService) GetEmployeeChanges(ctx context.Context, req types.Emplo
 	if err != nil {
 		return nil, err
 	}
-	scope := tenant.FromContext(ctx)
 	id := conv.AsString(employee["id"])
-	own := (scope.EmployeeID != "" && scope.EmployeeID == id) ||
-		(scope.UserID != "" && scope.UserID == strings.TrimSpace(conv.AsString(employee["user_id"])))
+	ownPay := identity.GuardOwnPay(ctx, s.changesDB(ctx), employee)
+	if ownPay != nil && !errors.Is(ownPay, identity.ErrOwnPay) {
+		return nil, ownPay
+	}
 	out := &types.EmployeeChangesResponse{
 		Changes:   []types.EmployeeChange{},
-		PayHidden: !own && s.authorizationPort().CheckPermission(plugincaps.WithSilentPermissionCheck(ctx), "employeecompensation", plugincaps.ActionView) != nil,
+		OwnPay:    ownPay != nil,
+		PayHidden: !identity.IsCallersEmployee(ctx, employee) && s.authorizationPort().CheckPermission(plugincaps.WithSilentPermissionCheck(ctx), "employeecompensation", plugincaps.ActionView) != nil,
 	}
 	made, err := s.employeeChanges(ctx, id)
 	if err != nil {

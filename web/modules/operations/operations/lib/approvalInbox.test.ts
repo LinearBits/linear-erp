@@ -134,6 +134,7 @@ describe('approvals inbox', () => {
         status: 'approved',
         createdAt: 'x',
         progress: null,
+        decidesFor: '',
       },
     ]);
     expect(toRequests(undefined, now, true)).toEqual([]);

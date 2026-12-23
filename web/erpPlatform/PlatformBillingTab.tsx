@@ -8,6 +8,7 @@ import {
   type PlatformPlan,
 } from './api/platformApi';
 import { formatMinorUnits } from '@erp/kit/format';
+import { planCovers } from '@erp/kit/planLimits';
 import { invalidateErpResources } from './api/useErpResource';
 import {
   manageControl,
@@ -16,6 +17,7 @@ import {
   useErpPlatformIsOwner,
 } from './access';
 import { usePlatformRead } from './usePlatformRead';
+import { PlanLimitFields } from './PlanLimitFields';
 import { PlatformCollection } from './PlatformCollection';
 import { PlatformReadNotice } from './PlatformResults';
 import { Sheet } from '@linearbits/sdk/ui';
@@ -143,6 +145,9 @@ export function PlatformBillingTab() {
                   <th scope="col" className="px-3 py-2 text-right">
                     Modules
                   </th>
+                  <th scope="col" className="px-3 py-2">
+                    Covers
+                  </th>
                   <th scope="col" className="px-3 py-2 text-right">
                     Tenants
                   </th>
@@ -177,6 +182,13 @@ export function PlatformBillingTab() {
                     </td>
                     <td className="px-3 py-2 text-right tabular-nums text-ink2">
                       {plan.included_modules?.length ?? 0}
+                    </td>
+                    <td className="px-3 py-2 text-xs text-ink3">
+                      {planCovers({
+                        people: plan.people_limit ?? null,
+                        companies: plan.company_limit ?? null,
+                        tills: plan.till_limit ?? null,
+                      }) || 'No limits'}
                     </td>
                     <td className="px-3 py-2 text-right tabular-nums text-ink2">
                       {tenants.data ? (tenantsByPlan.get(plan.code.toLowerCase()) ?? 0) : '—'}
@@ -345,6 +357,12 @@ export function PlatformBillingTab() {
                   placeholder="accounting, inventory, pos, sales"
                 />
               </Field>
+              <PlanLimitFields
+                plan={editing.plan}
+                onChange={(limits) =>
+                  setEditing({ ...editing, plan: { ...editing.plan, ...limits } })
+                }
+              />
               <Field label="Display order" hint="Lower numbers appear first." dense>
                 <TextInput
                   type="number"

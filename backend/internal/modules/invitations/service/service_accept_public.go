@@ -11,6 +11,7 @@ import (
 
 	invtypes "github.com/LinearBits/linear-erp/internal/modules/invitations/types"
 	"github.com/LinearBits/linear-erp/internal/platform/db"
+	"github.com/LinearBits/linear-erp/internal/platform/entitlements"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/logging"
 	"github.com/LinearBits/linear-erp/internal/platform/observability"
@@ -246,6 +247,9 @@ func (s *DefaultService) AcceptInvitation(ctx context.Context, req invtypes.Invi
 		userID = account.ID
 		return GiveRoles(txCtx, s.userWrite, account.ID, inv)
 	})
+	if entitlements.IsLimit(err) {
+		return nil, apperr.Conflict(NoRoomMessage)
+	}
 	if err != nil {
 		return nil, err
 	}
@@ -259,6 +263,10 @@ func (s *DefaultService) AcceptInvitation(ctx context.Context, req invtypes.Invi
 	}
 	return map[string]any{"success": true}, nil
 }
+
+// NoRoomMessage is what an invited person reads when the workspace's plan
+// covers nobody else: only an administrator there can do something about it.
+const NoRoomMessage = "This workspace has no free place for another person right now. Ask the person who invited you to make room, then open this link again."
 
 // GiveRoles gives an existing account the invitation's roles in its company.
 func GiveRoles(ctx context.Context, users plugincaps.UserWritePort, userID string, inv *invtypes.Invitation) error {

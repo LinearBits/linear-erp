@@ -16,16 +16,10 @@ import { ErpStack, ErpSwitch, ErpToolbar } from '@erp/components/PageKit';
 import { RefreshButton } from '@erp/components/RefreshButton';
 import { ConfirmDialog, Sheet } from '@erp/components/Sheet';
 import { useUnsavedChanges } from '@erp/components/UnsavedChanges';
-import {
-  isKeyExpired,
-  listApiKeys,
-  revokeApiKey,
-  rollApiKey,
-  scopeLabel,
-  type ApiKey,
-} from '../api';
+import { isKeyExpired, listApiKeys, revokeApiKey, rollApiKey, type ApiKey } from '../api';
 import { CopyValue } from '../CopyValue';
 import { CreateKeyForm } from './CreateKeyForm';
+import { scopeLabels } from '../lib/apiKeyAreas';
 import { API_KEY_SORTS, sortApiKeys, type ApiKeySort } from '../lib/apiKeySort';
 import { errorText } from '../lib/format';
 import { When } from '../ui/When';
@@ -78,7 +72,7 @@ export default function ApiKeysPage() {
       all.filter(
         (key) =>
           (showExpired || !isKeyExpired(key)) &&
-          matches(key.name, key.prefix, ...key.scopes, ...key.scopes.map(scopeLabel)),
+          matches(key.name, key.prefix, ...key.scopes, ...scopeLabels(key.scopes)),
       ),
       sort,
     );
@@ -129,13 +123,23 @@ export default function ApiKeysPage() {
       header: 'Access',
       render: (key) => (
         <span className="flex flex-wrap gap-1">
-          {key.scopes.map((scope) => (
-            <Chip key={scope} icon={null}>
-              {scopeLabel(scope)}
+          {scopeLabels(key.scopes).map((label) => (
+            <Chip key={label} icon={null}>
+              {label}
             </Chip>
           ))}
         </span>
       ),
+    },
+    {
+      key: 'limit',
+      header: 'Requests a minute',
+      render: (key) =>
+        key.perMinute > 0 ? (
+          <span className="tabular-nums">{formatCount(key.perMinute)}</span>
+        ) : (
+          <span className="text-ink3">Server limit</span>
+        ),
     },
     {
       key: 'used',

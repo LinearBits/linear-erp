@@ -6,6 +6,7 @@ import (
 	authrepo "github.com/LinearBits/linear-erp/internal/modules/auth/repository"
 
 	"github.com/LinearBits/linear-erp/internal/modules/auth/types"
+	"github.com/LinearBits/linear-erp/internal/platform/entitlements"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 )
@@ -66,7 +67,9 @@ func (p *userWritePort) FindByIDForAuth(ctx context.Context, id string) (*plugin
 // AddCompanyAccess grants the role and gives the member an employee record in
 // the company (an accepted invitation to a second company).
 func (p *userWritePort) AddCompanyAccess(ctx context.Context, access plugincaps.UserCompanyAccessWrite) error {
-	if err := p.repo.AddCompanyAccess(ctx, userCompanyAccessFromWrite(access)); err != nil {
+	if err := entitlements.AdmitPeople(ctx, tenant.FromContext(ctx).TenantID, func() error {
+		return p.repo.AddCompanyAccess(ctx, userCompanyAccessFromWrite(access))
+	}); err != nil {
 		return err
 	}
 	return p.users.EnsureCompanyEmployee(ctx, access.UserID, tenant.FromContext(ctx).TenantID, access.CompanyID, access.RoleType)

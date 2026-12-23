@@ -51,7 +51,8 @@ export function ChangesSection({
   const done = () => {
     invalidateErpResources('entity:Employee', `fn:getEmployeeChanges:${id}`);
   };
-  const mayPay = can('employeecompensation:edit');
+  const editsPay = can('employeecompensation:edit');
+  const mayPay = editsPay && !read.data?.ownPay;
   const mayJob = can('employees:edit');
 
   const cancel = async (change: EmployeeChange) => {
@@ -72,7 +73,11 @@ export function ChangesSection({
     <ErpSection
       title="Pay and job history"
       icon={CalendarClockIcon}
-      description="Changes with the day they take effect, planned ones first."
+      description={
+        editsPay && read.data?.ownPay
+          ? 'Changes with the day they take effect, planned ones first. Somebody else changes your own pay.'
+          : 'Changes with the day they take effect, planned ones first.'
+      }
       padded
       bodyClassName="flex flex-col gap-2"
       actions={

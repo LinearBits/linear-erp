@@ -15,6 +15,7 @@ import (
 	"github.com/LinearBits/linear-erp/internal/platform/countrydefaults"
 	"github.com/LinearBits/linear-erp/internal/platform/crud"
 	"github.com/LinearBits/linear-erp/internal/platform/db"
+	"github.com/LinearBits/linear-erp/internal/platform/entitlements"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
 	"github.com/LinearBits/linear-erp/internal/platform/pluginkit"
@@ -26,7 +27,17 @@ import (
 // the create transaction and sets the new company up (see provisionCompany).
 func newCompanyService(deps pluginkit.ServiceDeps, provision crud.Hook) *crud.CompositeService {
 	cfg := crud.EntityConfigFor("Company", "system")
-	cfg.AfterCreate = provision
+	cfg.AfterCreate = func(ctx context.Context, data map[string]any) error {
+		if data["is_active"] != false {
+			if err := admitCompany(ctx, deps.Registry, conv.AsString(data["id"])); err != nil {
+				return err
+			}
+		}
+		if provision == nil {
+			return nil
+		}
+		return provision(ctx, data)
+	}
 	cfg.NormalizeCreate = func(ctx context.Context, data map[string]any) error {
 		if err := requireCompanyCreateAccess(ctx); err != nil {
 			return err
@@ -48,6 +59,8 @@ func newCompanyService(deps pluginkit.ServiceDeps, provision crud.Hook) *crud.Co
 				if err := refuseDeactivatingActiveCompany(ctx, deps.CRUD, id); err != nil {
 					return err
 				}
+			} else if err := admitReactivatedCompany(ctx, deps, id); err != nil {
+				return err
 			}
 			invalidateCompanyAccessAfterCommit(ctx)
 		}
@@ -65,12 +78,17 @@ func newCompanyService(deps pluginkit.ServiceDeps, provision crud.Hook) *crud.Co
 	}
 	// Archive and restore skip NormalizeUpdate; this runs in their transaction,
 	// so a refusal undoes the write.
-	cfg.AfterLifecycle = func(ctx context.Context, id, action string, _ map[string]any) error {
+	cfg.AfterLifecycle = func(ctx context.Context, id, action string, row map[string]any) error {
 		if err := requireCompanyCreateAccess(ctx); err != nil {
 			return apperr.Forbidden("only the workspace owner can archive or restore a company")
 		}
 		if action == crud.LifecycleArchive {
 			if err := refuseClosingCompanyInUse(ctx, deps.CRUD, id); err != nil {
+				return err
+			}
+		}
+		if action == crud.LifecycleRestore && row["is_active"] != false {
+			if err := admitCompany(ctx, deps.Registry, id); err != nil {
 				return err
 			}
 		}
@@ -90,6 +108,41 @@ func requireCompanyCreateAccess(ctx context.Context) error {
 		return nil
 	}
 	return apperr.Forbidden("only the workspace owner can add a company")
+}
+
+// admitCompany refuses opening the company id when the workspace's plan covers
+// no more companies, or not the people and tills that come back with it.
+func admitCompany(ctx context.Context, registry pluginkit.ServiceRegistry, id string) error {
+	tills, err := tillCounter(ctx, registry)
+	if err != nil {
+		return err
+	}
+	return entitlements.AdmitCompany(ctx, tenant.FromContext(ctx).TenantID, id, tills)
+}
+
+// admitReactivatedCompany applies admitCompany when an update switches on a
+// company that is off now.
+func admitReactivatedCompany(ctx context.Context, deps pluginkit.ServiceDeps, id string) error {
+	if deps.CRUD == nil {
+		return nil
+	}
+	current, err := deps.CRUD.Get(ctx, "Company", id)
+	if err != nil {
+		return err
+	}
+	if current["is_active"] != false || conv.ToBool(current["archived"]) {
+		return nil
+	}
+	return admitCompany(ctx, deps.Registry, id)
+}
+
+// tillCounter is the point of sale's count of tills, nil without it.
+func tillCounter(ctx context.Context, registry pluginkit.ServiceRegistry) (entitlements.TillCounter, error) {
+	tills, ok, err := pluginkit.ResolveOptional(ctx, registry, pluginkit.POSProvisioningCapability)
+	if err != nil || !ok {
+		return nil, err
+	}
+	return tills, nil
 }
 
 // refuseDeactivatingActiveCompany applies refuseClosingCompanyInUse when an

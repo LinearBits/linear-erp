@@ -14,13 +14,15 @@ import (
 )
 
 const planColumns = `code, name, description, currency, price_monthly_cents, price_yearly_cents,
-	COALESCE(stripe_price_monthly, ''), COALESCE(stripe_price_yearly, ''), included_modules, is_active, display_order`
+	COALESCE(stripe_price_monthly, ''), COALESCE(stripe_price_yearly, ''), included_modules, is_active, display_order,
+	people_limit, company_limit, till_limit`
 
 func scanPlan(row pgx.Row) (types.Plan, error) {
 	var p types.Plan
 	var modules []byte
 	err := row.Scan(&p.Code, &p.Name, &p.Description, &p.Currency, &p.PriceMonthlyCents, &p.PriceYearlyCents,
-		&p.StripePriceMonthly, &p.StripePriceYearly, &modules, &p.IsActive, &p.DisplayOrder)
+		&p.StripePriceMonthly, &p.StripePriceYearly, &modules, &p.IsActive, &p.DisplayOrder,
+		&p.PeopleLimit, &p.CompanyLimit, &p.TillLimit)
 	if err != nil {
 		return p, err
 	}
@@ -71,12 +73,14 @@ func (r *Repository) InsertPlan(ctx context.Context, p types.Plan) (bool, error)
 	tag, err := r.Querier(ctx).Exec(ctx, `
 		INSERT INTO platform_plans (
 		  code, name, description, currency, price_monthly_cents, price_yearly_cents,
-		  stripe_price_monthly, stripe_price_yearly, included_modules, is_active, display_order
+		  stripe_price_monthly, stripe_price_yearly, included_modules, is_active, display_order,
+		  people_limit, company_limit, till_limit
 		)
-		VALUES ($1, $2, $3, $4, $5, $6, NULLIF($7, ''), NULLIF($8, ''), $9::jsonb, $10, $11)
+		VALUES ($1, $2, $3, $4, $5, $6, NULLIF($7, ''), NULLIF($8, ''), $9::jsonb, $10, $11, $12, $13, $14)
 		ON CONFLICT (code) DO NOTHING`,
 		p.Code, p.Name, p.Description, p.Currency, p.PriceMonthlyCents, p.PriceYearlyCents,
 		p.StripePriceMonthly, p.StripePriceYearly, modules, p.IsActive, p.DisplayOrder,
+		p.PeopleLimit, p.CompanyLimit, p.TillLimit,
 	)
 	if err != nil {
 		return false, logging.LogInfraErrorAndReturn(ctx, "billing.repo.insert_plan_failed", "billing.repository.InsertPlan", "exec", err)
@@ -103,10 +107,14 @@ func (r *Repository) UpdatePlan(ctx context.Context, p types.Plan) (bool, error)
 		  included_modules = $9::jsonb,
 		  is_active = $10,
 		  display_order = $11,
+		  people_limit = $12,
+		  company_limit = $13,
+		  till_limit = $14,
 		  updated_at = NOW()
 		WHERE code = $1`,
 		p.Code, p.Name, p.Description, p.Currency, p.PriceMonthlyCents, p.PriceYearlyCents,
 		p.StripePriceMonthly, p.StripePriceYearly, modules, p.IsActive, p.DisplayOrder,
+		p.PeopleLimit, p.CompanyLimit, p.TillLimit,
 	)
 	if err != nil {
 		return false, logging.LogInfraErrorAndReturn(ctx, "billing.repo.update_plan_failed", "billing.repository.UpdatePlan", "exec", err)

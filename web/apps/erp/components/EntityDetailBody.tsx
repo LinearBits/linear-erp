@@ -12,6 +12,7 @@ import {
 } from 'lucide-react';
 import { chromeText, cn, focusRing, useToast } from '@linearbits/sdk/ui';
 import { isCustomFieldKey } from '@erp-platform/api/customFields';
+import { invalidateErpResources } from '@erp-platform/api/useErpResource';
 import { type ErpEntityAction, type ErpEntitySurface, type ErpRecord } from '@erp/kit/entity';
 import { duplicateSeed } from '@erp/kit/entityViews';
 import { ArchivedRibbon } from './ArchivedRibbon';
@@ -276,6 +277,7 @@ export function EntityDetailBody({
             entity={surface.entity}
             recordId={openRecord.id}
             links={linkedDocuments(openRecord)}
+            onChanged={() => invalidateErpResources(`entity:${surface.entity}:`)}
             {...(surface.entity === 'Expense' && {
               title: 'Receipts',
               kind: 'receipt',

@@ -144,6 +144,9 @@ func keyDetails(key *types.APIKey) map[string]any {
 	if key.ExpiresAt != nil {
 		details["expires_at"] = key.ExpiresAt.UTC().Format(time.RFC3339)
 	}
+	if key.RateLimitPerMin != nil {
+		details["requests_a_minute"] = *key.RateLimitPerMin
+	}
 	return details
 }
 

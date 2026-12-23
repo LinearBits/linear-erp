@@ -2,7 +2,6 @@ package apikeyshttp
 
 import (
 	"context"
-	"fmt"
 	"net/http"
 	"strconv"
 	"strings"
@@ -27,11 +26,19 @@ import (
 type Routes struct {
 	svc  service.Service
 	auth plugincaps.AuthorizationPort
+	// requestsPerMinute is what the server allows one key, 0 for no limit.
+	requestsPerMinute int
 }
 
 // NewRoutes creates a new API key HTTP handler over the API keys service.
 func NewRoutes(svc service.Service, auth plugincaps.AuthorizationPort) *Routes {
 	return &Routes{svc: svc, auth: auth}
+}
+
+// WithRequestsPerMinute tells the routes what the server allows one key.
+func (h *Routes) WithRequestsPerMinute(limit int) *Routes {
+	h.requestsPerMinute = max(limit, 0)
+	return h
 }
 
 // HandleCreateAPIKey handles POST /api/v1/companies/{companyId}/api-keys.
@@ -44,6 +51,8 @@ func (h *Routes) HandleCreateAPIKey(w http.ResponseWriter, r *http.Request) {
 		Name      string     `json:"name"`
 		Scopes    []string   `json:"scopes"`
 		ExpiresAt *time.Time `json:"expires_at"`
+		// RateLimitPerMin is the key's own budget; left out, the server's.
+		RateLimitPerMin *int `json:"rate_limit_per_min"`
 	}) (any, error) {
 		companyID := chi.URLParam(r, "companyId")
 		if companyID == "" {
@@ -76,6 +85,9 @@ func (h *Routes) HandleCreateAPIKey(w http.ResponseWriter, r *http.Request) {
 		if req.ExpiresAt != nil && !req.ExpiresAt.After(time.Now()) {
 			return nil, apperr.BadRequest("expires_at must be in the future")
 		}
+		if err := h.checkKeyBudget(req.RateLimitPerMin); err != nil {
+			return nil, err
+		}
 
 		key := &types.APIKey{
 			CompanyID: companyID,
@@ -84,6 +96,8 @@ func (h *Routes) HandleCreateAPIKey(w http.ResponseWriter, r *http.Request) {
 			Scopes:    req.Scopes,
 			ExpiresAt: req.ExpiresAt,
 			CreatedBy: scope.UserID,
+
+			RateLimitPerMin: req.RateLimitPerMin,
 		}
 
 		rawKey, err := h.svc.Create(ctx, key)
@@ -100,6 +114,8 @@ func (h *Routes) HandleCreateAPIKey(w http.ResponseWriter, r *http.Request) {
 			Scopes    []string   `json:"scopes"`
 			ExpiresAt *time.Time `json:"expires_at,omitempty"`
 			Key       string     `json:"key"`
+
+			RateLimitPerMin *int `json:"rate_limit_per_min,omitempty"`
 		}
 		return createResponse{
 			ID:        key.ID,
@@ -108,6 +124,8 @@ func (h *Routes) HandleCreateAPIKey(w http.ResponseWriter, r *http.Request) {
 			Scopes:    key.Scopes,
 			ExpiresAt: key.ExpiresAt,
 			Key:       rawKey,
+
+			RateLimitPerMin: key.RateLimitPerMin,
 		}, nil
 	})(w, r)
 }
@@ -264,20 +282,6 @@ func logAPIKeyFailure(ctx context.Context, event, location, step string, err err
 		return
 	}
 	logging.LogInfraFailure(ctx, event, location, step, err)
-}
-
-func (h *Routes) requireScopesHeldByCaller(ctx context.Context, scopes []string) error {
-	for _, raw := range scopes {
-		sc := strings.ToLower(strings.TrimSpace(raw))
-		resource, action, ok := types.ScopePermission(sc)
-		if !ok {
-			continue // unknown scopes are rejected by types.ValidateScopes
-		}
-		if _, err := h.auth.CheckPermissionWithLimits(ctx, resource, action); err != nil {
-			return apperr.Forbidden(fmt.Sprintf("cannot grant scope %s: you do not hold %s:%s", sc, resource, action))
-		}
-	}
-	return nil
 }
 
 // requireTenantWideForUnscopedCompany: a caller without a company in scope

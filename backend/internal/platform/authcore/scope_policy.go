@@ -69,7 +69,7 @@ func ownRecordsOnly(ctx context.Context, scope tenant.Scope, canon string, can f
 		}
 		return rowTest{field: "id", values: []string{id}}, true
 	case "expense":
-		if can("expense", ActionApprove) {
+		if can("expense", ActionApprove) || keyReads(ctx, scope, canon) {
 			return rowTest{}, false
 		}
 		return rowTest{field: "created_by", also: []string{"created_by_id"}, values: []string{ownerValue(scope.UserID)}}, true
@@ -86,7 +86,7 @@ func ownRecordsOnly(ctx context.Context, scope tenant.Scope, canon string, can f
 		}
 		return rowTest{field: "employee_id", values: []string{ownerValue(scope.EmployeeID)}}, true
 	case "cashiersession":
-		if can("pos", ActionAdmin) || can("pos", ActionApprove) {
+		if can("pos", ActionAdmin) || can("pos", ActionApprove) || keyReads(ctx, scope, canon) {
 			return rowTest{}, false
 		}
 		return rowTest{field: "cashier_id", values: []string{ownerValue(scope.EmployeeID)}}, true

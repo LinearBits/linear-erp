@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/LinearBits/linear-erp/internal/modules/auth/capabilities"
+	"github.com/LinearBits/linear-erp/internal/modules/auth/duties"
 	authfunctions "github.com/LinearBits/linear-erp/internal/modules/auth/functions"
 	authhttp "github.com/LinearBits/linear-erp/internal/modules/auth/http"
 	platformauth "github.com/LinearBits/linear-erp/internal/platform/authcore"
@@ -122,6 +123,7 @@ func (m *AuthModule) RegisterFunctions(registry any) {
 	deps := m.svc.FunctionDeps()
 	deps.ManagedByLinearBits = m.deps.Embedded
 	authfunctions.RegisterFunctions(functions.MustRegistry(registry, "auth"), deps)
+	duties.RegisterFunctions(functions.MustRegistry(registry, "auth"), m.svc.Duties)
 }
 
 func (m *AuthModule) RegisterRoutes(router any) {

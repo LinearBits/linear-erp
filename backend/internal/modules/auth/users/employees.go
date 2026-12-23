@@ -14,6 +14,7 @@ import (
 	"github.com/LinearBits/linear-erp/internal/pkg/conv"
 	platformauth "github.com/LinearBits/linear-erp/internal/platform/authcore"
 	"github.com/LinearBits/linear-erp/internal/platform/db"
+	"github.com/LinearBits/linear-erp/internal/platform/entitlements"
 	"github.com/LinearBits/linear-erp/internal/platform/entitypolicy"
 	"github.com/LinearBits/linear-erp/internal/platform/entitypolicy/rowpolicy"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
@@ -111,8 +112,12 @@ func (s *Service) syncEmployeeLogin(ctx context.Context, employeeID, employmentS
 	}
 	deactivated := loginStatus == "inactive" && linkedUser.Status != "inactive"
 	linkedUser.Status = loginStatus
-	if err := s.userRepo.Update(ctx, linkedUser); err != nil {
-		return apperr.Internal("carry the employment status onto the linked user account", err)
+	if err := s.txMgr.WithTx(ctx, func(ctx context.Context, _ db.Tx) error {
+		return entitlements.AdmitPeople(ctx, linkedUser.TenantID, func() error {
+			return s.userRepo.Update(ctx, linkedUser)
+		})
+	}); err != nil {
+		return apperr.Wrap("carry the employment status onto the linked user account", err)
 	}
 	if deactivated {
 		s.afterCommit(ctx, func() { s.revokeLinkedUserSessions(ctx, linkedUser.ID, employeeID) })

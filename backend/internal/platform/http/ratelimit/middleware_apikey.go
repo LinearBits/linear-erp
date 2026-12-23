@@ -8,6 +8,7 @@ import (
 
 	"github.com/redis/go-redis/v9"
 
+	platformhttp "github.com/LinearBits/linear-erp/internal/platform/http"
 	"github.com/LinearBits/linear-erp/internal/platform/logging"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 )
@@ -20,23 +21,26 @@ var apiKeyRateLimitFallback = newKeyedRateLimiter(time.Minute)
 
 // APIKeyRateLimitMiddleware gives each API key its own requests-per-minute
 // budget, on top of the per-IP and per-tenant limits: one integration cannot
-// use up its tenant's budget. Requests signed in by a user pass through. A
-// Redis failure falls back to an in-memory budget per key.
+// use up its tenant's budget. A key with a smaller budget of its own is held to
+// that. Requests signed in by a user pass through. A Redis failure falls back
+// to an in-memory budget per key.
 func APIKeyRateLimitMiddleware(rdb *redis.Client, requestsPerMinute int) func(http.Handler) http.Handler {
 	return func(next http.Handler) http.Handler {
-		if requestsPerMinute <= 0 {
-			return next
-		}
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			keyID, ok := strings.CutPrefix(tenant.FromContext(r.Context()).UserID, apiKeyUserPrefix)
 			if !ok || keyID == "" {
 				next.ServeHTTP(w, r)
 				return
 			}
+			limit := apiKeyBudget(requestsPerMinute, platformhttp.APIKeyRequestsPerMinute(r.Context()))
+			if limit <= 0 {
+				next.ServeHTTP(w, r)
+				return
+			}
 			ctx := logging.WithOperation(r.Context(), "ratelimit", "apikey")
 			target := rateLimitTarget{
 				policy: "apikey", metricScope: "apikey", key: "rl:apikey:" + keyID,
-				tenantID: tenant.FromContext(r.Context()).TenantID, limit: requestsPerMinute,
+				tenantID: tenant.FromContext(r.Context()).TenantID, limit: limit,
 			}
 			if rdb != nil {
 				res, err := redisRateCheck(ctx, rdb, target.key, target.limit, time.Minute)
@@ -69,4 +73,12 @@ func APIKeyRateLimitMiddleware(rdb *redis.Client, requestsPerMinute int) func(ht
 			next.ServeHTTP(w, r)
 		})
 	}
+}
+
+// apiKeyBudget is a key's own budget inside the server's; 0 is no limit.
+func apiKeyBudget(server, own int) int {
+	if own > 0 && (server <= 0 || own < server) {
+		return own
+	}
+	return server
 }

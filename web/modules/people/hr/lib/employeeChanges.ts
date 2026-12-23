@@ -23,6 +23,8 @@ export interface EmployeeChange {
 export interface EmployeeChanges {
   readonly changes: readonly EmployeeChange[];
   readonly payHidden: boolean;
+  /** The caller's own record: somebody else changes their pay. */
+  readonly ownPay: boolean;
   readonly names: Readonly<Record<string, string>>;
 }
 
@@ -32,6 +34,7 @@ export function employeeChanges(raw: unknown): EmployeeChanges {
   for (const [id, name] of Object.entries(obj(body['names']) ?? {})) names[id] = text(name);
   return {
     payHidden: body['pay_hidden'] === true,
+    ownPay: body['own_pay'] === true,
     names,
     changes: list(body['changes']).map((c) => ({
       id: text(c['id']),

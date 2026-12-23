@@ -5,10 +5,12 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/LinearBits/linear-erp/internal/adapters/repository/postgres"
 	"github.com/LinearBits/linear-erp/internal/pkg/conv"
 	"github.com/LinearBits/linear-erp/internal/platform/crud"
 	"github.com/LinearBits/linear-erp/internal/platform/entityplugin"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
+	"github.com/LinearBits/linear-erp/internal/platform/identity"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 )
 
@@ -65,6 +67,17 @@ func (s *Service) SalaryAssignmentConfig() entityplugin.EntityConfigMutator {
 			}
 			return s.checkSalaryAssignment(ctx, id, merged)
 		}
+		cfg.BeforeDelete = func(ctx context.Context, id string) error {
+			stored, err := s.deps.CRUD.Get(ctx, "EmployeeSalaryComponent", id)
+			if err != nil || stored == nil {
+				return err
+			}
+			employee, err := s.deps.CRUD.Get(ctx, "Employee", conv.AsString(stored["employee_id"]))
+			if err != nil && !apperr.IsNotFound(err) {
+				return err
+			}
+			return identity.GuardOwnPay(ctx, postgres.Querier(ctx, s.deps.DB), employee)
+		}
 	}
 }
 
@@ -113,6 +126,9 @@ func (s *Service) checkSalaryAssignment(ctx context.Context, id string, data map
 	}
 	if employee == nil || conv.AsString(employee["company_id"]) != companyID {
 		return apperr.Validation("employee " + employeeID + " was not found in this company")
+	}
+	if err := identity.GuardOwnPay(ctx, postgres.Querier(ctx, s.deps.DB), employee); err != nil {
+		return err
 	}
 	data["salary_component_id"], data["employee_id"] = componentID, employeeID
 	if err := normalizeDateRange(data); err != nil {

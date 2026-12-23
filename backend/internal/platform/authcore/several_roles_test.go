@@ -559,3 +559,33 @@ func TestAuthorityIsNotBorrowedFromAnotherRole(t *testing.T) {
 		t.Errorf("no role manages access, and %q answered for it", got)
 	}
 }
+
+// A copy of a hidden field is hidden from reading, whatever its own rule says,
+// and a write still carries it.
+func TestACopyOfAHiddenFieldIsHidden(t *testing.T) {
+	useRoles(t, fakeRoleDB{
+		"blind": {fields: map[string]map[string]bool{"customer": {"email": false}, "ticketcomments": {"email_to": true, "body": true}}, grants: map[string]map[string]bool{"ticketcomments": {"view": true, "create": true}}},
+		"other": {fields: map[string]map[string]bool{"customer": {"phone": false}, "vendor": {"email": true}}, grants: map[string]map[string]bool{"ticketcomments": {"view": true}}},
+	})
+	comment := map[string]any{"body": "hello", "email_to": "mona@example.com"}
+	order := map[string]any{"id": "po1", "raw_payload": map[string]any{"last_email": map[string]any{"to": "a@b.c"}, "note": "x"}}
+	blind, other := withRoles(customGrant("blind", "employee")), withRoles(customGrant("other", "employee"))
+	if got := StripReadRestrictedFields(blind, "TicketComment", comment); got["email_to"] != nil || got["body"] != "hello" {
+		t.Fatalf("a blind role reads %v", got)
+	}
+	if got := StripUnpermittedFields(blind, "TicketComment", comment, ActionCreate); got["email_to"] == nil {
+		t.Fatalf("the reply lost where it goes: %v", got)
+	}
+	if got := HiddenFields(blind); !slices.Equal(got["ticketcomments"], []string{"email_to"}) || got["purchaseorder"] != nil {
+		t.Fatalf("hidden for the screens: %v", got)
+	}
+	if got := ReadOnlyFields(blind)["ticketcomments"]; got != nil {
+		t.Fatalf("read only for the screens: %v", got)
+	}
+	if got := StripReadRestrictedFields(other, "ticket_comment", comment); got["email_to"] == nil {
+		t.Fatalf("another role lost the address: %v", got)
+	}
+	if got := StripReadRestrictedFields(other, "PurchaseOrder", order)["raw_payload"].(map[string]any); got["last_email"] == nil {
+		t.Fatalf("another role lost the order's address: %v", got)
+	}
+}

@@ -23,6 +23,7 @@ import { errorText } from '../lib/format';
 import { areaCount, type RoleTemplate } from '../lib/roleTemplates';
 import { DetailList } from '../ui/DetailList';
 import { GrantList } from '../ui/GrantList';
+import { PairWarning } from '../ui/PairWarning';
 
 const WITHHELD_SHOWN = 6;
 
@@ -142,6 +143,10 @@ function CreateFromTemplate({
         {split.withheld.length > 0 &&
           ` ${formatCount(split.withheld.length)} ${plural(split.withheld.length, 'is', 'are')} left out because your own role does not hold them: ${withheld}${split.withheld.length > WITHHELD_SHOWN ? '…' : ''}.`}
       </p>
+      <PairWarning
+        who="Whoever holds this role"
+        question={{ base_role_type: template.baseRole, permissions: split.entries }}
+      />
       <div className="flex flex-wrap justify-end gap-2">
         <Btn variant="ghost" size="sm" disabled={busy} onClick={onCancel}>
           Cancel

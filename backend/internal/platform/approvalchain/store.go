@@ -106,6 +106,10 @@ func Open(ctx context.Context, repo plugincaps.CRUDPort, chain Chain, recordType
 	if pending, err := PendingRequest(ctx, repo, recordType, recordID); err != nil || pending != nil {
 		return pending, err
 	}
+	requesterIDs, err := WithKeyOwners(ctx, requesterIDs)
+	if err != nil {
+		return nil, err
+	}
 	record, err := NewRequest(chain, recordType, recordID, requesterIDs, now)
 	if err != nil {
 		return nil, err

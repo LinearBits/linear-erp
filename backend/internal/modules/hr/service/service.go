@@ -131,6 +131,9 @@ func NewService(deps pluginkit.ServiceDeps) Service {
 			if err := employeeBeforeUpdate(ctx, id, data); err != nil {
 				return err
 			}
+			if err := svc.refuseOwnPayEdit(ctx, id, data); err != nil {
+				return err
+			}
 			if err := svc.restartRehiredEmployment(ctx, id, data); err != nil {
 				return err
 			}

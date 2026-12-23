@@ -5,6 +5,7 @@ import (
 	"strings"
 
 	"github.com/LinearBits/linear-erp/internal/pkg/conv"
+	"github.com/LinearBits/linear-erp/internal/platform/approvalchain"
 	"github.com/LinearBits/linear-erp/internal/platform/crud"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
@@ -12,7 +13,8 @@ import (
 
 // RejectSelfApproval returns Forbidden when the caller is the employee or user
 // the record belongs to (employee_id / created_by / submitted_by), so nobody
-// approves their own expense, timesheet or leave.
+// approves their own expense, timesheet or leave. In a transaction, what the
+// caller's API key entered counts as theirs too.
 func RejectSelfApproval(ctx context.Context, data map[string]any, label string) error {
 	scope := tenant.FromContext(ctx)
 	if scope.IsSuperAdmin() {
@@ -29,7 +31,12 @@ func RejectSelfApproval(ctx context.Context, data map[string]any, label string) 
 		return apperr.Forbidden("you cannot approve your own " + label)
 	}
 	for _, key := range []string{"created_by", "created_by_id", "submitted_by"} {
-		if same(scope.UserID, conv.AsString(data[key])) {
+		enteredBy := conv.AsString(data[key])
+		owner, err := approvalchain.KeyOwner(ctx, enteredBy)
+		if err != nil {
+			return err
+		}
+		if same(scope.UserID, enteredBy) || same(scope.UserID, owner) {
 			return apperr.Forbidden("you cannot approve a " + label + " you entered; another approver must review it")
 		}
 	}

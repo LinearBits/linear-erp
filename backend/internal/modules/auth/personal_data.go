@@ -79,4 +79,12 @@ var personalData = []pluginkit.PersonalTable{
 		Where: "t.user_id = ANY ($3)",
 		Clear: []string{"ip_address", "user_agent", "browser", "location", "os", "device_type", "session_token", "raw_payload"},
 	},
+	{
+		Table: "access_reviews", Of: pluginkit.PersonEmployee, Label: "Reviews of who has access",
+		OnlyNamed: true,
+		Where:     "EXISTS (SELECT 1 FROM jsonb_path_query(t.people, '$[*]') e WHERE e->>'user_id' = ANY ($3))",
+		Set: map[string]string{
+			"people": "(SELECT jsonb_agg(CASE WHEN e->>'user_id' = ANY ($3) THEN e - 'last_sign_in' ELSE e END ORDER BY n) FROM jsonb_path_query(t.people, '$[*]') WITH ORDINALITY AS x(e, n))",
+		},
+	},
 }

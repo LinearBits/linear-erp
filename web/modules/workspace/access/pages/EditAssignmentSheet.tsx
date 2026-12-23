@@ -11,7 +11,7 @@ import {
   useToast,
 } from '@linearbits/sdk/ui';
 import { formatCount } from '@erp/kit/format';
-import { useErpRole } from '@erp/hooks/useErpSession';
+import { useErpCompanyId, useErpRole } from '@erp/hooks/useErpSession';
 import { ErpFormError } from '@erp/components/ErpFormError';
 import {
   ChangeDiffList,
@@ -36,6 +36,7 @@ import { refreshAssignments, updateAssignments } from '../lib/assignmentActions'
 import { dayOf, endOfDay, errorText } from '../lib/format';
 import { missingBranches, roleGrant, sameList, useRoleChoices } from '../lib/roleChoices';
 import { DetailList } from '../ui/DetailList';
+import { PairWarning } from '../ui/PairWarning';
 import { BranchesField } from '../ui/RoleChecklist';
 import { When } from '../ui/When';
 
@@ -60,6 +61,7 @@ export function EditAssignmentSheet({
 }) {
   const toast = useToast();
   const callerRole = useErpRole();
+  const companyId = useErpCompanyId();
   const choices = useRoleChoices(true, callerRole);
   const heldKey = gridRoleKey(row);
   const [role, setRole] = useState(heldKey);
@@ -271,6 +273,18 @@ export function EditAssignmentSheet({
             )}
           </select>
         </Field>
+        <PairWarning
+          who="They"
+          question={
+            nextRole && row.userId && (!row.companyId || row.companyId === companyId)
+              ? {
+                  user_id: row.userId,
+                  except_assignment_ids: row.ids,
+                  roles: [roleGrant(nextRole)],
+                }
+              : null
+          }
+        />
         {row.companyId && (
           <BranchesField
             picked={branches}
