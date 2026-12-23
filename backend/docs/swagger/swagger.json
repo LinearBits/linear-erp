@@ -518,7 +518,7 @@
           "Functions"
         ],
         "summary": "Invoke registered function",
-        "description": "Invokes a registered server function by name. The URL path sets `functionName` (see [HandleInvoke](https://github.com/linearbits/erp)). The JSON request body is the function payload. Requires `Content-Type: application/json`.\n\n**Registered function names (from codebase scan):**\n\n- `acceptInvitation`\n- `acknowledgePerformanceReview`\n- `acquireAsset`\n- `activateContract`\n- `activateDepreciationSchedule`\n- `activateMembership`\n- `activateSubscription`\n- `activateVendor`\n- `addImportRows`\n- `adjustLeaveBalance`\n- `adjustRegisterCash`\n- `adjustStock`\n- `allocateLandedCosts`\n- `allocatePayment`\n- `applyCreditNote`\n- `applyPaymentToOpenInvoices`\n- `applyPromotions`\n- `approveBudget`\n- `approveBudgetLine`\n- `approveCommissionEntries`\n- `approveEmployeeLoan`\n- `approveExpense`\n- `approveFinalSettlement`\n- `approveLeaveRequest`\n- `approvePayrollPayItems`\n- `approvePayrollRun`\n- `approvePerformanceReview`\n- `approvePurchaseOrder`\n- `approveRmaRequest`\n- `approveRoleChange`\n- `approveStockCount`\n- `approveTaxReport`\n- `approveTimesheet`\n- `assignDashboardToRole`\n- `assignSuperAdmin`\n- `assignTenantAdmin`\n- `assignUserRole`\n- `assignUserRoles`\n- `awardRfq`\n- `bulkUpdateProducts`\n- `bulkUpdateUserRoles`\n- `calculateCommission`\n- `calculateLoyaltyPoints`\n- `cancelBooking`\n- `cancelEmployeeChange`\n- `cancelEmployeeLoan`\n- `cancelEvent`\n- `cancelExpense`\n- `cancelFinalSettlement`\n- `cancelImport`\n- `cancelLeaveRequest`\n- `cancelPayrollPayItem`\n- `cancelPayrollRun`\n- `cancelPromotion`\n- `cancelReservation`\n- `cancelSalesDelivery`\n- `cancelSchedule`\n- `cancelShift`\n- `cancelStockCount`\n- `cancelStockTransfer`\n- `cancelSubscription`\n- `cancelTrainingEnrollment`\n- `changeEmployeeJob`\n- `changeEmployeePIN`\n- `changeEmployeePay`\n- `changePayrollBookingDate`\n- `checkImport`\n- `checkSaleApproval`\n- `checkSchedule`\n- `checkTenantHostAvailability`\n- `claimPosRemoteApproval`\n- `clockAttendance`\n- `closeBudget`\n- `closeEmployeeAccess`\n- `closeFiscalPeriod`\n- `closeSupportCase`\n- `closeTicket`\n- `completeBankSignOff`\n- `completeEvent`\n- `completeTrainingEnrollment`\n- `confirmBooking`\n- `confirmReservation`\n- `confirmSalesDelivery`\n- `convertCurrency`\n- `convertQuotation`\n- `correctPaidHours`\n- `createCustomRole`\n- `createImport`\n- `createLeaveRequest`\n- `createPrivacyRequest`\n- `createSalesDelivery`\n- `createStockCount`\n- `createStockTransfer`\n- `createUserWithDetails`\n- `decideApprovalRequest`\n- `decidePosRemoteApproval`\n- `decidePrivacyRequest`\n- `decidePurchaseRequest`\n- `deleteCustomRole`\n- `deleteTenantSsoConfig`\n- `deleteTenantWorkspace`\n- `deleteUser`\n- `deleteWebhook`\n- `deleteWidgetInstance`\n- `depositStoreCredit`\n- `discardOfflineSale`\n- `discardOpeningBalances`\n- `dispatchSalesDelivery`\n- `disposeAsset`\n- `documentLocking`\n- `draftReorderOrders`\n- `duplicateVariant`\n- `edgeFunctionsInvoke`\n- `emailPurchaseOrder`\n- `emailSaleReceipt`\n- `emailSalesDocument`\n- `escalateSupportCase`\n- `escalateTicket`\n- `evaluateDiscountApproval`\n- `evaluateOverringPolicy`\n- `evaluatePosCheckoutValidate`\n- `evaluatePosReturnPolicy`\n- `evaluatePosSessionClosePolicy`\n- `evaluatePosSessionOpenPolicy`\n- `executeWorkflow`\n- `expirePromotion`\n- `findShiftCover`\n- `generateTaxReport`\n- `getAPAgingReport`\n- `getARAgingReport`\n- `getAttendanceNotOnTimesheet`\n- `getBalanceSheet`\n- `getBankReconciliation`\n- `getBankSignOff`\n- `getBatchTrace`\n- `getBillMatching`\n- `getBookingPage`\n- `getBudgetVsActual`\n- `getCOGSReport`\n- `getCashFlow`\n- `getCashForecast`\n- `getCollectionHistory`\n- `getCollectionsWorklist`\n- `getConsolidatedStatements`\n- `getCostCenterDefaults`\n- `getCustomRolePermissions`\n- `getCustomer`\n- `getCustomerInsights`\n- `getCustomerStatement`\n- `getDashboardData`\n- `getDashboardSales`\n- `getEmployeeChanges`\n- `getFinalSettlement`\n- `getFinanceMetrics`\n- `getForecastOutlook`\n- `getHRSettings`\n- `getImport`\n- `getInventoryHubStats`\n- `getInventoryValuation`\n- `getInvoiceEmail`\n- `getInvoiceMetrics`\n- `getItemUnits`\n- `getJournalSchedules`\n- `getKPIMetrics`\n- `getLeaveReviewDetails`\n- `getLedgerAnomalies`\n- `getLowStockItems`\n- `getModuleSettings`\n- `getMyApprovalRequests`\n- `getMyAttendance`\n- `getMyEmployeeProfile`\n- `getMyLeave`\n- `getMyLoans`\n- `getMyPayslips`\n- `getMyReviews`\n- `getMySessions`\n- `getMyShifts`\n- `getMyTraining`\n- `getOpenItems`\n- `getOpeningBalances`\n- `getOrderPromising`\n- `getPaidHours`\n- `getPaymentWithholding`\n- `getPayrollBankFile`\n- `getPayrollRegister`\n- `getPayrollYearSummary`\n- `getPendingApprovals`\n- `getPendingTimesheetApprovalIds`\n- `getPerformanceReviewActor`\n- `getPlatformAccessRows`\n- `getPlatformAuditLogs`\n- `getPlatformDeletedWorkspaceContents`\n- `getPlatformDeletedWorkspaces`\n- `getPlatformIntegrationStatus`\n- `getPlatformTenants`\n- `getPlatformUsers`\n- `getPosFeatureSwitches`\n- `getPosInitData`\n- `getPosTerminalConfig`\n- `getPosUsers`\n- `getPostingAccounts`\n- `getPrivacyCopyLink`\n- `getPrivacyRequest`\n- `getPrivacySettings`\n- `getProductComponents`\n- `getProductNavigation`\n- `getProductQuickStats`\n- `getProductSupply`\n- `getProductVariants`\n- `getProfitLoss`\n- `getProfitLossByCostCenter`\n- `getPurchaseOrderApproveOutcomes`\n- `getPurchaseOrderMetrics`\n- `getPurchaseOrderPdf`\n- `getQuotationMetrics`\n- `getRecentSales`\n- `getRefundableCredit`\n- `getReorderPlan`\n- `getReturnMetrics`\n- `getSaleExchangeCredit`\n- `getSaleReceipt`\n- `getSaleTaxRates`\n- `getSalesAnalytics`\n- `getSalesDocumentPdf`\n- `getSalesOrderFulfilment`\n- `getSalesOrderMetrics`\n- `getSellableTracking`\n- `getSessions`\n- `getSetupAdminEligibility`\n- `getShopDashboard`\n- `getShopSetupStatus`\n- `getStaffDatesComingUp`\n- `getStockValueAsOf`\n- `getSubledgerReconciliation`\n- `getSystemHealth`\n- `getTaxSummary`\n- `getTenantSsoConfig`\n- `getTenantWorkspacePolicies`\n- `getTicketReplyTarget`\n- `getTopProducts`\n- `getTransactionReport`\n- `getTrialBalance`\n- `getUnsettledCardSales`\n- `getUser`\n- `getUserCompanies`\n- `getUserRoles`\n- `getUsers`\n- `getVendorScorecards`\n- `getWarehouseStock`\n- `getWebhookLogs`\n- `getWithholdingReport`\n- `getWorkflowSettingsInfo`\n- `getWorkspaceExportLink`\n- `hireApplicant`\n- `importBankStatement`\n- `importPayrollPayItems`\n- `importVariantsFromCsv`\n- `invoiceSalesOrder`\n- `issueCreditNote`\n- `issueGoodwillStoreCredit`\n- `issueTicket`\n- `launchPromotion`\n- `listAppointmentMessages`\n- `listAssignableMembers`\n- `listAttachments`\n- `listBatchStock`\n- `listBuiltInRoles`\n- `listCompanyUserSessions`\n- `listCustomFields`\n- `listCustomerConsents`\n- `listDashboardTemplates`\n- `listDeadLetterLogs`\n- `listInteractions`\n- `listMadeItems`\n- `listMakeableItems`\n- `listMentionableMembers`\n- `listPendingRefunds`\n- `listPendingSaleJournals`\n- `listPrivacyRequests`\n- `listReportDatasets`\n- `listReportFieldValues`\n- `listReservationMessages`\n- `listRoleAssignments`\n- `listUserAccessSummaries`\n- `listWebhooks`\n- `listWidgetInstances`\n- `listWidgetTypes`\n- `listWorkspaceExports`\n- `lockBudgetLine`\n- `lockFiscalPeriod`\n- `logCollectionContact`\n- `logInteraction`\n- `lookupBarcode`\n- `makeInvoiceRecurring`\n- `makeItems`\n- `markCommissionEntriesPaid`\n- `markNoShow`\n- `markPayslipPaymentFailed`\n- `markPendingRefundManual`\n- `markReservationNoShow`\n- `matchBankStatementLine`\n- `matchBankStatementLines`\n- `module_background_start`\n- `module_shutdown`\n- `openPosSession`\n- `orderCustomFields`\n- `orderPurchaseRequest`\n- `pausePromotion`\n- `pauseSubscription`\n- `payOutEmployeeLoan`\n- `payPayrollRun`\n- `payTaxReturn`\n- `payoutTips`\n- `planReplenishment`\n- `platformDeleteTenant`\n- `platformHoldWorkspaceErasure`\n- `platformListPlans`\n- `platformRestoreTenant`\n- `platformRunJob`\n- `platformSavePlan`\n- `platformSetTenantActive`\n- `postDepreciationEntry`\n- `postJournal`\n- `postOpeningBalances`\n- `prepareFinalSettlement`\n- `previewCollectionNotice`\n- `previewCreditNote`\n- `previewLeaveRequest`\n- `previewMakeItems`\n- `previewReceiptTemplate`\n- `printSaleReceipt`\n- `processPayroll`\n- `processReturn`\n- `processSaleTransaction`\n- `processVoidTransaction`\n- `productEditHistory`\n- `provisionNewTenant`\n- `publicRegisterCustomer`\n- `publishEvent`\n- `publishForecast`\n- `publishSchedule`\n- `queryWidgetData`\n- `queryWidgetsData`\n- `quickReceive`\n- `receivePurchaseOrder`\n- `receiveStockTransfer`\n- `recordCustomerConsent`\n- `recordEmployeeLoanRepayment`\n- `recordPaidExpense`\n- `recordPettyCashExpense`\n- `recordPosProductClick`\n- `recordWithholdingCertificate`\n- `redeemReward`\n- `redeemTicket`\n- `refundCredit`\n- `refundExchangeCredit`\n- `registerWebhook`\n- `reimburseExpense`\n- `rejectEmployeeDocument`\n- `rejectEmployeeLoan`\n- `rejectExpense`\n- `rejectLeaveRequest`\n- `rejectPerformanceReview`\n- `rejectRmaRequest`\n- `rejectTimesheet`\n- `releaseStockReservation`\n- `remitPayrollLiability`\n- `removeAttachment`\n- `removeBankStatementLines`\n- `reopenBankSignOff`\n- `reopenFiscalPeriod`\n- `reopenTaxReport`\n- `reopenTimesheet`\n- `replaceBookingPageLink`\n- `requestMyLoan`\n- `requestPasswordReset`\n- `requestPosRemoteApproval`\n- `requestWorkspaceExport`\n- `rescheduleEmployeeLoan`\n- `resendTicketReply`\n- `resendVerificationEmail`\n- `reserveStock`\n- `resetPasswordWithToken`\n- `resetUserMFA`\n- `resetUserPassword`\n- `resolveBulkPrices`\n- `resolveDashboardForUser`\n- `resolveOfflineReturn`\n- `resolvePosRegisterContext`\n- `resolvePrice`\n- `resolveSupportCase`\n- `resolveTicket`\n- `resumePromotion`\n- `resumeSubscription`\n- `retireCustomField`\n- `retryDeadLetter`\n- `retryPendingSaleJournals`\n- `revalueForeignCurrency`\n- `reverseEmployeeLoanEntry`\n- `reverseJournal`\n- `reverseLandedCost`\n- `reverseOpeningBalances`\n- `reversePayrollRun`\n- `reverseTaxPayment`\n- `revokeUserRole`\n- `revokeUserRoles`\n- `revokeUserSessions`\n- `runDepreciation`\n- `runReport`\n- `saveBookingPage`\n- `saveCustomField`\n- `saveDashboardTemplate`\n- `saveModuleSettings`\n- `saveOpeningBalances`\n- `savePrivacySettings`\n- `saveWarehouseLevels`\n- `saveWidgetInstance`\n- `scheduleEvent`\n- `seedChartOfAccounts`\n- `sendCollectionNotice`\n- `sendPasswordResetEmail`\n- `sendTestWebhook`\n- `sessionOperations`\n- `setBatchHold`\n- `setCostCenterDefault`\n- `setJournalRecurrence`\n- `setJournalReversalDate`\n- `setPosFeatureSwitches`\n- `setPostingAccount`\n- `setProductComponents`\n- `setWorkflowRuleSwitches`\n- `settleCardClearing`\n- `settleCustomerDue`\n- `setupAdmin`\n- `shipStockTransfer`\n- `startEvent`\n- `startImport`\n- `startMyTrainingEnrollment`\n- `startTrainingEnrollment`\n- `stopJournalRecurrence`\n- `submitExpenseForApproval`\n- `submitPayrollRun`\n- `submitPerformanceReview`\n- `submitRmaRequest`\n- `submitTaxReport`\n- `submitTimesheet`\n- `suspendMembership`\n- `suspendVendor`\n- `terminateBenefitEnrollment`\n- `terminateContract`\n- `trackSession`\n- `trainForecastModel`\n- `transferFunds`\n- `undoImport`\n- `undoMadeItems`\n- `unmatchBankStatementLine`\n- `updateCustomRolePermissions`\n- `updateHRSettings`\n- `updateMyEmployeeProfile`\n- `updateSalesDelivery`\n- `updateTenantSsoConfig`\n- `updateTenantWorkspacePolicies`\n- `updateUser`\n- `updateUserRoleAssignment`\n- `updateWebhook`\n- `validateBarcodesUnique`\n- `validateInvitationToken`\n- `validatePermission`\n- `validateReturn`\n- `validateSecurityAction`\n- `verifyEmail`\n- `verifyEmployeeDocument`\n- `verifyEmployeePIN`\n- `verifyManagerCredentials`\n- `voidCommissionEntries`\n- `voidFundTransfer`\n- `voidPaymentAccounting`\n- `voidTicket`\n- `withdrawMyLoanRequest`\n- `writeOffEmployeeLoan`",
+        "description": "Invokes a registered server function by name. The URL path sets `functionName` (see [HandleInvoke](https://github.com/linearbits/erp)). The JSON request body is the function payload. Requires `Content-Type: application/json`.\n\n**Registered function names (from codebase scan):**\n\n- `acceptInvitation`\n- `acknowledgePerformanceReview`\n- `acquireAsset`\n- `activateContract`\n- `activateDepreciationSchedule`\n- `activateMembership`\n- `activateSubscription`\n- `activateVendor`\n- `addImportRows`\n- `adjustLeaveBalance`\n- `adjustRegisterCash`\n- `adjustStock`\n- `allocateLandedCosts`\n- `allocatePayment`\n- `applyCreditNote`\n- `applyPaymentToOpenInvoices`\n- `applyPromotions`\n- `approveBudget`\n- `approveBudgetLine`\n- `approveCommissionEntries`\n- `approveEmployeeLoan`\n- `approveExpense`\n- `approveFinalSettlement`\n- `approveLeaveRequest`\n- `approvePayrollPayItems`\n- `approvePayrollRun`\n- `approvePerformanceReview`\n- `approvePurchaseOrder`\n- `approveRmaRequest`\n- `approveRoleChange`\n- `approveStockCount`\n- `approveTaxReport`\n- `approveTimesheet`\n- `assignDashboardToRole`\n- `assignSuperAdmin`\n- `assignTenantAdmin`\n- `assignUserRole`\n- `assignUserRoles`\n- `awardRfq`\n- `bulkUpdateProducts`\n- `bulkUpdateUserRoles`\n- `calculateCommission`\n- `calculateLoyaltyPoints`\n- `cancelBooking`\n- `cancelEmployeeChange`\n- `cancelEmployeeLoan`\n- `cancelEvent`\n- `cancelExpense`\n- `cancelFinalSettlement`\n- `cancelImport`\n- `cancelLeaveRequest`\n- `cancelPayrollPayItem`\n- `cancelPayrollRun`\n- `cancelPromotion`\n- `cancelReservation`\n- `cancelSalesDelivery`\n- `cancelSchedule`\n- `cancelShift`\n- `cancelStockCount`\n- `cancelStockTransfer`\n- `cancelSubscription`\n- `cancelTrainingEnrollment`\n- `changeEmployeeJob`\n- `changeEmployeePIN`\n- `changeEmployeePay`\n- `changePayrollBookingDate`\n- `checkImport`\n- `checkSaleApproval`\n- `checkSchedule`\n- `checkTenantHostAvailability`\n- `claimPosRemoteApproval`\n- `clockAttendance`\n- `closeBudget`\n- `closeEmployeeAccess`\n- `closeFiscalPeriod`\n- `closeSupportCase`\n- `closeTicket`\n- `completeBankSignOff`\n- `completeEvent`\n- `completeTrainingEnrollment`\n- `confirmBooking`\n- `confirmReservation`\n- `confirmSalesDelivery`\n- `convertCurrency`\n- `convertQuotation`\n- `correctPaidHours`\n- `createCustomRole`\n- `createImport`\n- `createLeaveRequest`\n- `createPrivacyRequest`\n- `createSalesDelivery`\n- `createStockCount`\n- `createStockTransfer`\n- `createUserWithDetails`\n- `decideApprovalRequest`\n- `decidePosRemoteApproval`\n- `decidePrivacyRequest`\n- `decidePurchaseRequest`\n- `deleteCustomRole`\n- `deleteReportSchedule`\n- `deleteTenantSsoConfig`\n- `deleteTenantWorkspace`\n- `deleteUser`\n- `deleteWebhook`\n- `deleteWidgetInstance`\n- `depositStoreCredit`\n- `discardOfflineSale`\n- `discardOpeningBalances`\n- `dispatchSalesDelivery`\n- `disposeAsset`\n- `documentLocking`\n- `draftReorderOrders`\n- `duplicateVariant`\n- `edgeFunctionsInvoke`\n- `emailPurchaseOrder`\n- `emailSaleReceipt`\n- `emailSalesDocument`\n- `escalateSupportCase`\n- `escalateTicket`\n- `evaluateDiscountApproval`\n- `evaluateOverringPolicy`\n- `evaluatePosCheckoutValidate`\n- `evaluatePosReturnPolicy`\n- `evaluatePosSessionClosePolicy`\n- `evaluatePosSessionOpenPolicy`\n- `executeWorkflow`\n- `expirePromotion`\n- `findShiftCover`\n- `generateTaxReport`\n- `getAPAgingReport`\n- `getARAgingReport`\n- `getAttendanceNotOnTimesheet`\n- `getBalanceSheet`\n- `getBankReconciliation`\n- `getBankSignOff`\n- `getBatchTrace`\n- `getBillMatching`\n- `getBookingPage`\n- `getBudgetVsActual`\n- `getCOGSReport`\n- `getCashFlow`\n- `getCashForecast`\n- `getCollectionHistory`\n- `getCollectionsWorklist`\n- `getConsolidatedStatements`\n- `getCostCenterDefaults`\n- `getCustomRolePermissions`\n- `getCustomer`\n- `getCustomerInsights`\n- `getCustomerStatement`\n- `getDashboardData`\n- `getDashboardSales`\n- `getEmployeeChanges`\n- `getFinalSettlement`\n- `getFinanceMetrics`\n- `getForecastOutlook`\n- `getHRSettings`\n- `getImport`\n- `getInventoryHubStats`\n- `getInventoryValuation`\n- `getInvoiceEmail`\n- `getInvoiceMetrics`\n- `getItemUnits`\n- `getJournalSchedules`\n- `getKPIMetrics`\n- `getLeaveReviewDetails`\n- `getLedgerAnomalies`\n- `getLowStockItems`\n- `getModuleSettings`\n- `getMyApprovalRequests`\n- `getMyAttendance`\n- `getMyEmployeeProfile`\n- `getMyLeave`\n- `getMyLoans`\n- `getMyPayslips`\n- `getMyReviews`\n- `getMySessions`\n- `getMyShifts`\n- `getMyTraining`\n- `getOpenItems`\n- `getOpeningBalances`\n- `getOrderPromising`\n- `getPaidHours`\n- `getPaymentWithholding`\n- `getPayrollBankFile`\n- `getPayrollRegister`\n- `getPayrollYearSummary`\n- `getPendingApprovals`\n- `getPendingTimesheetApprovalIds`\n- `getPerformanceReviewActor`\n- `getPlatformAccessRows`\n- `getPlatformAuditLogs`\n- `getPlatformDeletedWorkspaceContents`\n- `getPlatformDeletedWorkspaces`\n- `getPlatformIntegrationStatus`\n- `getPlatformTenants`\n- `getPlatformUsers`\n- `getPosFeatureSwitches`\n- `getPosInitData`\n- `getPosTerminalConfig`\n- `getPosUsers`\n- `getPostingAccounts`\n- `getPrivacyCopyLink`\n- `getPrivacyRequest`\n- `getPrivacySettings`\n- `getProductComponents`\n- `getProductNavigation`\n- `getProductQuickStats`\n- `getProductSupply`\n- `getProductVariants`\n- `getProfitLoss`\n- `getProfitLossByCostCenter`\n- `getPurchaseOrderApproveOutcomes`\n- `getPurchaseOrderMetrics`\n- `getPurchaseOrderPdf`\n- `getQuotationMetrics`\n- `getRecentSales`\n- `getRefundableCredit`\n- `getReorderPlan`\n- `getReturnMetrics`\n- `getSaleExchangeCredit`\n- `getSaleReceipt`\n- `getSaleTaxRates`\n- `getSalesAnalytics`\n- `getSalesDocumentPdf`\n- `getSalesOrderFulfilment`\n- `getSalesOrderMetrics`\n- `getSellableTracking`\n- `getSessions`\n- `getSetupAdminEligibility`\n- `getShopDashboard`\n- `getShopSetupStatus`\n- `getStaffDatesComingUp`\n- `getStockValueAsOf`\n- `getSubledgerReconciliation`\n- `getSystemHealth`\n- `getTaxSummary`\n- `getTenantSsoConfig`\n- `getTenantWorkspacePolicies`\n- `getTicketReplyTarget`\n- `getTopProducts`\n- `getTransactionReport`\n- `getTrialBalance`\n- `getUnsettledCardSales`\n- `getUser`\n- `getUserCompanies`\n- `getUserRoles`\n- `getUsers`\n- `getVendorScorecards`\n- `getWarehouseStock`\n- `getWebhookLogs`\n- `getWithholdingReport`\n- `getWorkflowSettingsInfo`\n- `getWorkspaceExportLink`\n- `hireApplicant`\n- `importBankStatement`\n- `importPayrollPayItems`\n- `importVariantsFromCsv`\n- `invoiceSalesOrder`\n- `issueCreditNote`\n- `issueGoodwillStoreCredit`\n- `issueTicket`\n- `launchPromotion`\n- `listAppointmentMessages`\n- `listAssignableMembers`\n- `listAttachments`\n- `listBatchStock`\n- `listBuiltInRoles`\n- `listCompanyUserSessions`\n- `listCustomFields`\n- `listCustomerConsents`\n- `listDashboardTemplates`\n- `listDeadLetterLogs`\n- `listInteractions`\n- `listMadeItems`\n- `listMakeableItems`\n- `listMentionableMembers`\n- `listPendingRefunds`\n- `listPendingSaleJournals`\n- `listPrivacyRequests`\n- `listReportDatasets`\n- `listReportFieldValues`\n- `listReportScheduleRuns`\n- `listReportSchedules`\n- `listReservationMessages`\n- `listRoleAssignments`\n- `listUserAccessSummaries`\n- `listWebhooks`\n- `listWidgetInstances`\n- `listWidgetTypes`\n- `listWorkspaceExports`\n- `lockBudgetLine`\n- `lockFiscalPeriod`\n- `logCollectionContact`\n- `logInteraction`\n- `lookupBarcode`\n- `makeInvoiceRecurring`\n- `makeItems`\n- `markCommissionEntriesPaid`\n- `markNoShow`\n- `markPayslipPaymentFailed`\n- `markPendingRefundManual`\n- `markReservationNoShow`\n- `matchBankStatementLine`\n- `matchBankStatementLines`\n- `module_background_start`\n- `module_shutdown`\n- `openPosSession`\n- `orderCustomFields`\n- `orderPurchaseRequest`\n- `pausePromotion`\n- `pauseSubscription`\n- `payOutEmployeeLoan`\n- `payPayrollRun`\n- `payTaxReturn`\n- `payoutTips`\n- `planReplenishment`\n- `platformDeleteTenant`\n- `platformHoldWorkspaceErasure`\n- `platformListPlans`\n- `platformRestoreTenant`\n- `platformRunJob`\n- `platformSavePlan`\n- `platformSetTenantActive`\n- `postDepreciationEntry`\n- `postJournal`\n- `postOpeningBalances`\n- `prepareFinalSettlement`\n- `previewCollectionNotice`\n- `previewCreditNote`\n- `previewLeaveRequest`\n- `previewMakeItems`\n- `previewReceiptTemplate`\n- `printSaleReceipt`\n- `processPayroll`\n- `processReturn`\n- `processSaleTransaction`\n- `processVoidTransaction`\n- `productEditHistory`\n- `provisionNewTenant`\n- `publicRegisterCustomer`\n- `publishEvent`\n- `publishForecast`\n- `publishSchedule`\n- `queryWidgetData`\n- `queryWidgetsData`\n- `quickReceive`\n- `receivePurchaseOrder`\n- `receiveStockTransfer`\n- `recordCustomerConsent`\n- `recordEmployeeLoanRepayment`\n- `recordPaidExpense`\n- `recordPettyCashExpense`\n- `recordPosProductClick`\n- `recordWithholdingCertificate`\n- `redeemReward`\n- `redeemTicket`\n- `refundCredit`\n- `refundExchangeCredit`\n- `registerWebhook`\n- `reimburseExpense`\n- `rejectEmployeeDocument`\n- `rejectEmployeeLoan`\n- `rejectExpense`\n- `rejectLeaveRequest`\n- `rejectPerformanceReview`\n- `rejectRmaRequest`\n- `rejectTimesheet`\n- `releaseStockReservation`\n- `remitPayrollLiability`\n- `removeAttachment`\n- `removeBankStatementLines`\n- `reopenBankSignOff`\n- `reopenFiscalPeriod`\n- `reopenTaxReport`\n- `reopenTimesheet`\n- `replaceBookingPageLink`\n- `requestMyLoan`\n- `requestPasswordReset`\n- `requestPosRemoteApproval`\n- `requestWorkspaceExport`\n- `rescheduleEmployeeLoan`\n- `resendTicketReply`\n- `resendVerificationEmail`\n- `reserveStock`\n- `resetPasswordWithToken`\n- `resetUserMFA`\n- `resetUserPassword`\n- `resolveBulkPrices`\n- `resolveDashboardForUser`\n- `resolveOfflineReturn`\n- `resolvePosRegisterContext`\n- `resolvePrice`\n- `resolveSupportCase`\n- `resolveTicket`\n- `resumePromotion`\n- `resumeSubscription`\n- `retireCustomField`\n- `retryDeadLetter`\n- `retryPendingSaleJournals`\n- `revalueForeignCurrency`\n- `reverseEmployeeLoanEntry`\n- `reverseJournal`\n- `reverseLandedCost`\n- `reverseOpeningBalances`\n- `reversePayrollRun`\n- `reverseTaxPayment`\n- `revokeUserRole`\n- `revokeUserRoles`\n- `revokeUserSessions`\n- `runDepreciation`\n- `runReport`\n- `saveBookingPage`\n- `saveCustomField`\n- `saveDashboardTemplate`\n- `saveModuleSettings`\n- `saveOpeningBalances`\n- `savePrivacySettings`\n- `saveReportSchedule`\n- `saveWarehouseLevels`\n- `saveWidgetInstance`\n- `scheduleEvent`\n- `seedChartOfAccounts`\n- `sendCollectionNotice`\n- `sendPasswordResetEmail`\n- `sendReportSchedule`\n- `sendTestWebhook`\n- `sessionOperations`\n- `setBatchHold`\n- `setCostCenterDefault`\n- `setJournalRecurrence`\n- `setJournalReversalDate`\n- `setPosFeatureSwitches`\n- `setPostingAccount`\n- `setProductComponents`\n- `setReportScheduleActive`\n- `setWorkflowRuleSwitches`\n- `settleCardClearing`\n- `settleCustomerDue`\n- `setupAdmin`\n- `shipStockTransfer`\n- `startEvent`\n- `startImport`\n- `startMyTrainingEnrollment`\n- `startTrainingEnrollment`\n- `stopJournalRecurrence`\n- `submitExpenseForApproval`\n- `submitPayrollRun`\n- `submitPerformanceReview`\n- `submitRmaRequest`\n- `submitTaxReport`\n- `submitTimesheet`\n- `suspendMembership`\n- `suspendVendor`\n- `terminateBenefitEnrollment`\n- `terminateContract`\n- `trackSession`\n- `trainForecastModel`\n- `transferFunds`\n- `undoImport`\n- `undoMadeItems`\n- `unmatchBankStatementLine`\n- `updateCustomRolePermissions`\n- `updateHRSettings`\n- `updateMyEmployeeProfile`\n- `updateSalesDelivery`\n- `updateTenantSsoConfig`\n- `updateTenantWorkspacePolicies`\n- `updateUser`\n- `updateUserRoleAssignment`\n- `updateWebhook`\n- `validateBarcodesUnique`\n- `validateInvitationToken`\n- `validatePermission`\n- `validateReturn`\n- `validateSecurityAction`\n- `verifyEmail`\n- `verifyEmployeeDocument`\n- `verifyEmployeePIN`\n- `verifyManagerCredentials`\n- `voidCommissionEntries`\n- `voidFundTransfer`\n- `voidPaymentAccounting`\n- `voidTicket`\n- `withdrawMyLoanRequest`\n- `writeOffEmployeeLoan`",
         "parameters": [
           {
             "name": "functionName",
@@ -1342,16 +1342,17 @@
     "/api/v1/public/booking-pages/{link}": {
       "get": {
         "tags": [
-          "Bookings"
+          "Modules"
         ],
-        "summary": "Show a booking page",
-        "description": "The services, staff and hours a company lets anyone book. No credentials.",
+        "summary": "Open a booking page",
+        "description": "The company's card, its bookable services and the days open to book. Not found while the page is switched off.",
         "security": [],
         "parameters": [
           {
             "name": "link",
             "in": "path",
             "required": true,
+            "description": "The random address of the company's booking page.",
             "schema": {
               "type": "string"
             }
@@ -1369,17 +1370,7 @@
             }
           },
           "404": {
-            "description": "The page is not open, or the link is not valid",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorEnvelope"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Something in the request is missing or no longer possible",
+            "description": "No open page or booking behind this link",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -1389,7 +1380,7 @@
             }
           },
           "429": {
-            "description": "Too many requests from one address",
+            "description": "Too many requests from this address",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -1402,21 +1393,65 @@
       },
       "post": {
         "tags": [
-          "Bookings"
+          "Modules"
         ],
-        "summary": "Book a visit",
-        "description": "Books a free time as a guest. No credentials; limited per address.",
+        "summary": "Book an appointment",
+        "description": "Books a free time for a customer. The same `request_id` sent twice makes one booking. The answer carries the customer's own `token`.",
         "security": [],
         "parameters": [
           {
             "name": "link",
             "in": "path",
             "required": true,
+            "description": "The random address of the company's booking page.",
             "schema": {
               "type": "string"
             }
           }
         ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "service_id": {
+                    "type": "string"
+                  },
+                  "start": {
+                    "type": "string",
+                    "format": "date-time"
+                  },
+                  "name": {
+                    "type": "string"
+                  },
+                  "email": {
+                    "type": "string",
+                    "format": "email"
+                  },
+                  "phone": {
+                    "type": "string"
+                  },
+                  "notes": {
+                    "type": "string"
+                  },
+                  "request_id": {
+                    "type": "string",
+                    "format": "uuid"
+                  }
+                },
+                "required": [
+                  "service_id",
+                  "start",
+                  "name",
+                  "email",
+                  "request_id"
+                ]
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
             "description": "OK",
@@ -1428,8 +1463,8 @@
               }
             }
           },
-          "404": {
-            "description": "The page is not open, or the link is not valid",
+          "400": {
+            "description": "Invalid request",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -1438,8 +1473,18 @@
               }
             }
           },
-          "422": {
-            "description": "Something in the request is missing or no longer possible",
+          "409": {
+            "description": "The time is no longer free",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No open page or booking behind this link",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -1449,52 +1494,11 @@
             }
           },
           "429": {
-            "description": "Too many requests from one address",
+            "description": "Too many requests from this address",
             "content": {
               "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/ErrorEnvelope"
-                }
-              }
-            }
-          }
-        },
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "required": [
-                  "service_id",
-                  "start",
-                  "name",
-                  "email",
-                  "request_id"
-                ],
-                "properties": {
-                  "service_id": {
-                    "type": "string"
-                  },
-                  "start": {
-                    "type": "string"
-                  },
-                  "name": {
-                    "type": "string"
-                  },
-                  "email": {
-                    "type": "string"
-                  },
-                  "phone": {
-                    "type": "string"
-                  },
-                  "notes": {
-                    "type": "string"
-                  },
-                  "request_id": {
-                    "type": "string",
-                    "description": "Made once per booking, so sending the form twice books one visit"
-                  }
                 }
               }
             }
@@ -1505,16 +1509,17 @@
     "/api/v1/public/booking-pages/{link}/times": {
       "get": {
         "tags": [
-          "Bookings"
+          "Modules"
         ],
         "summary": "List free times",
-        "description": "The free start times of a service from a day on.",
+        "description": "The free times of a service by day, in the company's time zone. It never says who is booked.",
         "security": [],
         "parameters": [
           {
             "name": "link",
             "in": "path",
             "required": true,
+            "description": "The random address of the company's booking page.",
             "schema": {
               "type": "string"
             }
@@ -1530,15 +1535,14 @@
           {
             "name": "from",
             "in": "query",
-            "required": false,
             "schema": {
-              "type": "string"
+              "type": "string",
+              "format": "date"
             }
           },
           {
             "name": "days",
             "in": "query",
-            "required": false,
             "schema": {
               "type": "integer"
             }
@@ -1555,8 +1559,8 @@
               }
             }
           },
-          "404": {
-            "description": "The page is not open, or the link is not valid",
+          "400": {
+            "description": "Invalid request",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -1565,8 +1569,8 @@
               }
             }
           },
-          "422": {
-            "description": "Something in the request is missing or no longer possible",
+          "404": {
+            "description": "No open page or booking behind this link",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -1576,7 +1580,7 @@
             }
           },
           "429": {
-            "description": "Too many requests from one address",
+            "description": "Too many requests from this address",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -1591,10 +1595,10 @@
     "/api/v1/public/booking-visits/view": {
       "post": {
         "tags": [
-          "Bookings"
+          "Modules"
         ],
-        "summary": "Show a visit",
-        "description": "What the customer booked. Their link travels in the body, so no address that is logged holds it.",
+        "summary": "Open your booking",
+        "description": "The booking behind the customer's own link. The link travels in the body so no log keeps it.",
         "security": [],
         "requestBody": {
           "required": true,
@@ -1602,15 +1606,15 @@
             "application/json": {
               "schema": {
                 "type": "object",
-                "required": [
-                  "token"
-                ],
                 "properties": {
                   "token": {
                     "type": "string",
-                    "description": "The customer's own link to the visit"
+                    "description": "The customer's own link, from the booking answer or the email."
                   }
-                }
+                },
+                "required": [
+                  "token"
+                ]
               }
             }
           }
@@ -1626,8 +1630,8 @@
               }
             }
           },
-          "404": {
-            "description": "The page is not open, or the link is not valid",
+          "400": {
+            "description": "Invalid request",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -1636,8 +1640,8 @@
               }
             }
           },
-          "422": {
-            "description": "Something in the request is missing or no longer possible",
+          "404": {
+            "description": "No open page or booking behind this link",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -1647,7 +1651,7 @@
             }
           },
           "429": {
-            "description": "Too many requests from one address",
+            "description": "Too many requests from this address",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -1662,10 +1666,10 @@
     "/api/v1/public/booking-visits/times": {
       "post": {
         "tags": [
-          "Bookings"
+          "Modules"
         ],
-        "summary": "List free times to move a visit to",
-        "description": "The free start times for the visit the link belongs to.",
+        "summary": "List times to move to",
+        "description": "The free times the booking behind the customer's own link can move to.",
         "security": [],
         "requestBody": {
           "required": true,
@@ -1673,21 +1677,22 @@
             "application/json": {
               "schema": {
                 "type": "object",
-                "required": [
-                  "token"
-                ],
                 "properties": {
                   "token": {
                     "type": "string",
-                    "description": "The customer's own link to the visit"
+                    "description": "The customer's own link, from the booking answer or the email."
                   },
                   "from": {
-                    "type": "string"
+                    "type": "string",
+                    "format": "date"
                   },
                   "days": {
                     "type": "integer"
                   }
-                }
+                },
+                "required": [
+                  "token"
+                ]
               }
             }
           }
@@ -1703,8 +1708,8 @@
               }
             }
           },
-          "404": {
-            "description": "The page is not open, or the link is not valid",
+          "400": {
+            "description": "Invalid request",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -1713,8 +1718,8 @@
               }
             }
           },
-          "422": {
-            "description": "Something in the request is missing or no longer possible",
+          "404": {
+            "description": "No open page or booking behind this link",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -1724,7 +1729,7 @@
             }
           },
           "429": {
-            "description": "Too many requests from one address",
+            "description": "Too many requests from this address",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -1739,10 +1744,10 @@
     "/api/v1/public/booking-visits/move": {
       "post": {
         "tags": [
-          "Bookings"
+          "Modules"
         ],
-        "summary": "Move a visit",
-        "description": "Moves the visit to another free time.",
+        "summary": "Move your booking",
+        "description": "Moves the booking behind the customer's own link to another free time.",
         "security": [],
         "requestBody": {
           "required": true,
@@ -1750,19 +1755,20 @@
             "application/json": {
               "schema": {
                 "type": "object",
-                "required": [
-                  "token",
-                  "start"
-                ],
                 "properties": {
                   "token": {
                     "type": "string",
-                    "description": "The customer's own link to the visit"
+                    "description": "The customer's own link, from the booking answer or the email."
                   },
                   "start": {
-                    "type": "string"
+                    "type": "string",
+                    "format": "date-time"
                   }
-                }
+                },
+                "required": [
+                  "token",
+                  "start"
+                ]
               }
             }
           }
@@ -1778,8 +1784,8 @@
               }
             }
           },
-          "404": {
-            "description": "The page is not open, or the link is not valid",
+          "400": {
+            "description": "Invalid request",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -1788,8 +1794,18 @@
               }
             }
           },
-          "422": {
-            "description": "Something in the request is missing or no longer possible",
+          "409": {
+            "description": "The time is no longer free",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No open page or booking behind this link",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -1799,7 +1815,7 @@
             }
           },
           "429": {
-            "description": "Too many requests from one address",
+            "description": "Too many requests from this address",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -1814,10 +1830,10 @@
     "/api/v1/public/booking-visits/cancel": {
       "post": {
         "tags": [
-          "Bookings"
+          "Modules"
         ],
-        "summary": "Cancel a visit",
-        "description": "Cancels the visit the link belongs to.",
+        "summary": "Cancel your booking",
+        "description": "Cancels the booking behind the customer's own link.",
         "security": [],
         "requestBody": {
           "required": true,
@@ -1825,15 +1841,15 @@
             "application/json": {
               "schema": {
                 "type": "object",
-                "required": [
-                  "token"
-                ],
                 "properties": {
                   "token": {
                     "type": "string",
-                    "description": "The customer's own link to the visit"
+                    "description": "The customer's own link, from the booking answer or the email."
                   }
-                }
+                },
+                "required": [
+                  "token"
+                ]
               }
             }
           }
@@ -1849,8 +1865,8 @@
               }
             }
           },
-          "404": {
-            "description": "The page is not open, or the link is not valid",
+          "400": {
+            "description": "Invalid request",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -1859,8 +1875,8 @@
               }
             }
           },
-          "422": {
-            "description": "Something in the request is missing or no longer possible",
+          "404": {
+            "description": "No open page or booking behind this link",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -1870,7 +1886,7 @@
             }
           },
           "429": {
-            "description": "Too many requests from one address",
+            "description": "Too many requests from this address",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -9661,565 +9677,6 @@
           },
           "503": {
             "description": "Module dependency unavailable",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorEnvelope"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/v1/public/booking-pages/{link}": {
-      "get": {
-        "tags": [
-          "Modules"
-        ],
-        "summary": "Open a booking page",
-        "description": "The company's card, its bookable services and the days open to book. Not found while the page is switched off.",
-        "security": [],
-        "parameters": [
-          {
-            "name": "link",
-            "in": "path",
-            "required": true,
-            "description": "The random address of the company's booking page.",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Envelope"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "No open page or booking behind this link",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorEnvelope"
-                }
-              }
-            }
-          },
-          "429": {
-            "description": "Too many requests from this address",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorEnvelope"
-                }
-              }
-            }
-          }
-        }
-      },
-      "post": {
-        "tags": [
-          "Modules"
-        ],
-        "summary": "Book an appointment",
-        "description": "Books a free time for a customer. The same `request_id` sent twice makes one booking. The answer carries the customer's own `token`.",
-        "security": [],
-        "parameters": [
-          {
-            "name": "link",
-            "in": "path",
-            "required": true,
-            "description": "The random address of the company's booking page.",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "properties": {
-                  "service_id": {
-                    "type": "string"
-                  },
-                  "start": {
-                    "type": "string",
-                    "format": "date-time"
-                  },
-                  "name": {
-                    "type": "string"
-                  },
-                  "email": {
-                    "type": "string",
-                    "format": "email"
-                  },
-                  "phone": {
-                    "type": "string"
-                  },
-                  "notes": {
-                    "type": "string"
-                  },
-                  "request_id": {
-                    "type": "string",
-                    "format": "uuid"
-                  }
-                },
-                "required": [
-                  "service_id",
-                  "start",
-                  "name",
-                  "email",
-                  "request_id"
-                ]
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Envelope"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Invalid request",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorEnvelope"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "The time is no longer free",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorEnvelope"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "No open page or booking behind this link",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorEnvelope"
-                }
-              }
-            }
-          },
-          "429": {
-            "description": "Too many requests from this address",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorEnvelope"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/v1/public/booking-pages/{link}/times": {
-      "get": {
-        "tags": [
-          "Modules"
-        ],
-        "summary": "List free times",
-        "description": "The free times of a service by day, in the company's time zone. It never says who is booked.",
-        "security": [],
-        "parameters": [
-          {
-            "name": "link",
-            "in": "path",
-            "required": true,
-            "description": "The random address of the company's booking page.",
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "service_id",
-            "in": "query",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "from",
-            "in": "query",
-            "schema": {
-              "type": "string",
-              "format": "date"
-            }
-          },
-          {
-            "name": "days",
-            "in": "query",
-            "schema": {
-              "type": "integer"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Envelope"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Invalid request",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorEnvelope"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "No open page or booking behind this link",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorEnvelope"
-                }
-              }
-            }
-          },
-          "429": {
-            "description": "Too many requests from this address",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorEnvelope"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/v1/public/booking-visits/cancel": {
-      "post": {
-        "tags": [
-          "Modules"
-        ],
-        "summary": "Cancel your booking",
-        "description": "Cancels the booking behind the customer's own link.",
-        "security": [],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "properties": {
-                  "token": {
-                    "type": "string",
-                    "description": "The customer's own link, from the booking answer or the email."
-                  }
-                },
-                "required": [
-                  "token"
-                ]
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Envelope"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Invalid request",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorEnvelope"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "No open page or booking behind this link",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorEnvelope"
-                }
-              }
-            }
-          },
-          "429": {
-            "description": "Too many requests from this address",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorEnvelope"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/v1/public/booking-visits/move": {
-      "post": {
-        "tags": [
-          "Modules"
-        ],
-        "summary": "Move your booking",
-        "description": "Moves the booking behind the customer's own link to another free time.",
-        "security": [],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "properties": {
-                  "token": {
-                    "type": "string",
-                    "description": "The customer's own link, from the booking answer or the email."
-                  },
-                  "start": {
-                    "type": "string",
-                    "format": "date-time"
-                  }
-                },
-                "required": [
-                  "token",
-                  "start"
-                ]
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Envelope"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Invalid request",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorEnvelope"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "The time is no longer free",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorEnvelope"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "No open page or booking behind this link",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorEnvelope"
-                }
-              }
-            }
-          },
-          "429": {
-            "description": "Too many requests from this address",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorEnvelope"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/v1/public/booking-visits/times": {
-      "post": {
-        "tags": [
-          "Modules"
-        ],
-        "summary": "List times to move to",
-        "description": "The free times the booking behind the customer's own link can move to.",
-        "security": [],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "properties": {
-                  "token": {
-                    "type": "string",
-                    "description": "The customer's own link, from the booking answer or the email."
-                  },
-                  "from": {
-                    "type": "string",
-                    "format": "date"
-                  },
-                  "days": {
-                    "type": "integer"
-                  }
-                },
-                "required": [
-                  "token"
-                ]
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Envelope"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Invalid request",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorEnvelope"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "No open page or booking behind this link",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorEnvelope"
-                }
-              }
-            }
-          },
-          "429": {
-            "description": "Too many requests from this address",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorEnvelope"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/v1/public/booking-visits/view": {
-      "post": {
-        "tags": [
-          "Modules"
-        ],
-        "summary": "Open your booking",
-        "description": "The booking behind the customer's own link. The link travels in the body so no log keeps it.",
-        "security": [],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "properties": {
-                  "token": {
-                    "type": "string",
-                    "description": "The customer's own link, from the booking answer or the email."
-                  }
-                },
-                "required": [
-                  "token"
-                ]
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Envelope"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Invalid request",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorEnvelope"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "No open page or booking behind this link",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorEnvelope"
-                }
-              }
-            }
-          },
-          "429": {
-            "description": "Too many requests from this address",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -43082,6 +42539,7 @@
     "decidePrivacyRequest",
     "decidePurchaseRequest",
     "deleteCustomRole",
+    "deleteReportSchedule",
     "deleteTenantSsoConfig",
     "deleteTenantWorkspace",
     "deleteUser",
@@ -43271,6 +42729,8 @@
     "listRefusedStockPostings",
     "listReportDatasets",
     "listReportFieldValues",
+    "listReportScheduleRuns",
+    "listReportSchedules",
     "listReservationMessages",
     "listRoleAssignments",
     "listTableChecks",
@@ -43412,12 +42872,14 @@
     "saveModuleSettings",
     "saveOpeningBalances",
     "savePrivacySettings",
+    "saveReportSchedule",
     "saveWarehouseLevels",
     "saveWidgetInstance",
     "scheduleEvent",
     "seedChartOfAccounts",
     "sendCollectionNotice",
     "sendPasswordResetEmail",
+    "sendReportSchedule",
     "sendTestWebhook",
     "sessionOperations",
     "setBatchHold",
@@ -43427,6 +42889,7 @@
     "setPosFeatureSwitches",
     "setPostingAccount",
     "setProductComponents",
+    "setReportScheduleActive",
     "setWorkflowRuleSwitches",
     "settleCardClearing",
     "settleCustomerDue",
@@ -45046,6 +44509,8 @@
     "listRefusedStockPostings",
     "listReportDatasets",
     "listReportFieldValues",
+    "listReportScheduleRuns",
+    "listReportSchedules",
     "listReservationMessages",
     "listRoleAssignments",
     "listTableChecks",

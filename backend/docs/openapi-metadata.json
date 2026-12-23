@@ -4671,6 +4671,7 @@
     "decidePrivacyRequest",
     "decidePurchaseRequest",
     "deleteCustomRole",
+    "deleteReportSchedule",
     "deleteTenantSsoConfig",
     "deleteTenantWorkspace",
     "deleteUser",
@@ -4860,6 +4861,8 @@
     "listRefusedStockPostings",
     "listReportDatasets",
     "listReportFieldValues",
+    "listReportScheduleRuns",
+    "listReportSchedules",
     "listReservationMessages",
     "listRoleAssignments",
     "listTableChecks",
@@ -5001,12 +5004,14 @@
     "saveModuleSettings",
     "saveOpeningBalances",
     "savePrivacySettings",
+    "saveReportSchedule",
     "saveWarehouseLevels",
     "saveWidgetInstance",
     "scheduleEvent",
     "seedChartOfAccounts",
     "sendCollectionNotice",
     "sendPasswordResetEmail",
+    "sendReportSchedule",
     "sendTestWebhook",
     "sessionOperations",
     "setBatchHold",
@@ -5016,6 +5021,7 @@
     "setPosFeatureSwitches",
     "setPostingAccount",
     "setProductComponents",
+    "setReportScheduleActive",
     "setWorkflowRuleSwitches",
     "settleCardClearing",
     "settleCustomerDue",
@@ -5232,6 +5238,8 @@
     "listRefusedStockPostings",
     "listReportDatasets",
     "listReportFieldValues",
+    "listReportScheduleRuns",
+    "listReportSchedules",
     "listReservationMessages",
     "listRoleAssignments",
     "listTableChecks",
@@ -5829,6 +5837,9 @@
     ],
     "deleteCustomRole": [
       "role_id"
+    ],
+    "deleteReportSchedule": [
+      "id"
     ],
     "deleteTenantSsoConfig": [],
     "deleteTenantWorkspace": [
@@ -6624,6 +6635,10 @@
       "limit",
       "tenant_id"
     ],
+    "listReportScheduleRuns": [
+      "id"
+    ],
+    "listReportSchedules": [],
     "listReservationMessages": [
       "id"
     ],
@@ -7423,6 +7438,20 @@
       "employee_name",
       "keep_names_years"
     ],
+    "saveReportSchedule": [
+      "active",
+      "frequency",
+      "id",
+      "month_day",
+      "name",
+      "new",
+      "period",
+      "recipients",
+      "report",
+      "time",
+      "time_zone",
+      "weekday"
+    ],
     "saveWarehouseLevels": [
       "levels",
       "product_id",
@@ -7456,6 +7485,10 @@
     ],
     "sendPasswordResetEmail": [
       "user_id"
+    ],
+    "sendReportSchedule": [
+      "id",
+      "request_id"
     ],
     "sendTestWebhook": [
       "event",
@@ -7498,6 +7531,10 @@
       "components",
       "product_id",
       "variant_id"
+    ],
+    "setReportScheduleActive": [
+      "active",
+      "id"
     ],
     "setWorkflowRuleSwitches": [
       "loyalty_rules",

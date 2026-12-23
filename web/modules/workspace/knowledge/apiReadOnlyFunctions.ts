@@ -162,6 +162,8 @@ export const API_READ_ONLY_FUNCTIONS: readonly string[] = [
   'listRefusedStockPostings',
   'listReportDatasets',
   'listReportFieldValues',
+  'listReportScheduleRuns',
+  'listReportSchedules',
   'listReservationMessages',
   'listRoleAssignments',
   'listTableChecks',
