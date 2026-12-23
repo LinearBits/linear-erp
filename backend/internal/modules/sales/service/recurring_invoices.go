@@ -282,6 +282,15 @@ func (s *RecurringInvoices) checkSchedule(ctx context.Context, stored, doc, patc
 	if moved && next.Before(s.today(ctx, conv.AsString(conv.FirstNonNil(doc["company_id"], tenant.FromContext(ctx).CompanyID)))) {
 		return apperr.Validation("the next invoice date cannot be in the past")
 	}
+	if moved && stored != nil {
+		made, err := s.runs.Made(ctx, conv.AsString(stored["id"]), next)
+		if err != nil {
+			return err
+		}
+		if made {
+			return apperr.Conflict("the invoice of " + next.Format(time.DateOnly) + " was made already; choose a later date for the next one")
+		}
+	}
 	end, hasEnd, err := optionalDay(doc["end_date"], "end_date")
 	if err != nil {
 		return err

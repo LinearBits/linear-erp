@@ -6,6 +6,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"sync"
@@ -352,4 +353,61 @@ func TestRecurringInvoice_OnlyForWhoMaySeeInvoices(t *testing.T) {
 		}
 		return nil
 	}))
+}
+
+// A schedule moved back to a day it already billed is refused when it is
+// saved: that day is never billed twice, and the job would fail on it forever.
+func TestRecurringInvoice_IsNotMovedBackToABilledDay(t *testing.T) {
+	f := newRecurringFlow(t)
+	manager := f.scope("boss", "manager")
+	id := f.add(manager, f.rent(f.customer("boss"), "2027-01-20", nil))
+	f.run()
+	require.Len(t, f.made(id), 1)
+	code, out := f.send(manager, http.MethodPut, "/RecurringInvoice/"+id, map[string]any{"next_date": "2027-01-20"})
+	require.Equal(t, http.StatusConflict, code, out)
+	require.Contains(t, fmt.Sprint(out), "already")
+	f.run()
+	require.Len(t, f.made(id), 1)
+	_, next, problem := f.row(id)
+	require.Equal(t, []string{"2027-02-20", ""}, []string{next, problem})
+	code, out = f.send(manager, http.MethodPut, "/RecurringInvoice/"+id, map[string]any{"next_date": "2027-01-21"})
+	require.Equal(t, http.StatusOK, code, out)
+	f.on("2027-01-21")
+	f.run()
+	require.Len(t, f.made(id), 2)
+}
+
+// What repeats an invoice that was booked to a cost center by hand is booked
+// there too, unless that cost center has been closed since.
+func TestRecurringInvoice_KeepsTheCostCenter(t *testing.T) {
+	f := newRecurringFlow(t)
+	crud.RegisterEntity("CostCenter", "finance", f.deps)
+	manager := f.scope("boss", "manager")
+	center := uuid.NewString()
+	f.exec(`INSERT INTO cost_centers (id, tenant_id, company_id, code, name, kind, status) VALUES ($1, $2, $3, 'FAIR', 'The fair', 'project', 'active')`, center, f.tenantID, f.company)
+	t.Cleanup(func() {
+		_, _ = f.owner.Exec(context.Background(), `DELETE FROM cost_centers WHERE tenant_id = $1`, f.tenantID)
+	})
+	source := f.invoice("sales", "draft", f.customer("boss"))
+	f.exec(`UPDATE invoices SET cost_center_id = $2 WHERE id = $1`, source, center)
+	code, out := f.call(manager, "makeInvoiceRecurring", map[string]any{"invoice_id": source, "name": "Stand", "frequency": "monthly", "next_date": "2027-01-20"})
+	require.Equal(t, http.StatusOK, code, out)
+	id := out["id"].(string)
+	booked := func() (out []string) {
+		t.Helper()
+		for _, m := range f.made(id) {
+			var on string
+			require.NoError(t, f.owner.QueryRow(f.ctx, `SELECT COALESCE(cost_center_id, '') FROM invoices WHERE id = $1`, m.ID).Scan(&on))
+			out = append(out, on)
+		}
+		return out
+	}
+	f.run()
+	require.Equal(t, []string{center}, booked())
+	f.exec(`UPDATE cost_centers SET status = 'inactive' WHERE id = $1`, center)
+	f.on("2027-02-20")
+	f.run()
+	_, _, problem := f.row(id)
+	require.Empty(t, problem)
+	require.Equal(t, []string{center, ""}, booked())
 }
