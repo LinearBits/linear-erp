@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
-import { ChevronLeft, ChevronRight } from 'lucide-react';
+import { ChevronLeftIcon, ChevronRightIcon } from 'lucide-react';
 import { Btn, chromeText, cn, focusRing, Skeleton } from '@linearbits/sdk/ui';
 import { addDays, dayLongLabel, dayRangeLabel } from '@erp/kit/days';
 import { ErpFormError } from '@erp/components/ErpFormError';
@@ -151,7 +151,7 @@ export function TimePicker({
             variant="ghost"
             aria-label="Earlier days"
             disabled={from <= firstDay}
-            icon={<ChevronLeft aria-hidden="true" className="size-4 rtl:-scale-x-100" />}
+            icon={<ChevronLeftIcon aria-hidden="true" className="size-4 rtl:-scale-x-100" />}
             onClick={() => step(-1)}
           />
           <span role="status" className={cn(chromeText.sm, 'min-w-32 text-center text-ink2')}>
@@ -162,7 +162,7 @@ export function TimePicker({
             variant="ghost"
             aria-label="Later days"
             disabled={lastShown >= lastDay}
-            icon={<ChevronRight aria-hidden="true" className="size-4 rtl:-scale-x-100" />}
+            icon={<ChevronRightIcon aria-hidden="true" className="size-4 rtl:-scale-x-100" />}
             onClick={() => step(1)}
           />
         </div>

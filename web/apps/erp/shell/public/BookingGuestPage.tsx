@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { CalendarX, CheckCircle2 } from 'lucide-react';
+import { CalendarXIcon, CheckCircle2Icon } from 'lucide-react';
 import {
   Btn,
   chromeText,
@@ -60,7 +60,7 @@ function BookingDesk({ link }: { readonly link: string }) {
     return (
       <BookingFrame title="Book online">
         <EmptyState
-          icon={<CalendarX />}
+          icon={<CalendarXIcon />}
           title={error}
           hint="Ask the business for its current booking link."
         />
@@ -81,7 +81,7 @@ function BookingDesk({ link }: { readonly link: string }) {
       {page.message && <p className="m-0 text-sm whitespace-pre-wrap text-ink2">{page.message}</p>}
       {page.services.length === 0 ? (
         <EmptyState
-          icon={<CalendarX />}
+          icon={<CalendarXIcon />}
           title="Nothing can be booked right now"
           hint="Please contact the business directly."
         />
@@ -293,7 +293,7 @@ function BookedPanel({ visit }: { readonly visit: BookingVisit }) {
         role="status"
         className="flex items-start gap-2 outline-none"
       >
-        <CheckCircle2 aria-hidden="true" className="mt-0.5 size-5 shrink-0 text-good" />
+        <CheckCircle2Icon aria-hidden="true" className="mt-0.5 size-5 shrink-0 text-good" />
         <p className="m-0 text-sm text-ink">
           {visit.emailed
             ? 'We are sending you a confirmation by email.'

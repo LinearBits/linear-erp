@@ -1,4 +1,4 @@
-import { AlertTriangle, Check, Send, type LucideIcon } from 'lucide-react';
+import { AlertTriangleIcon, CheckIcon, SendIcon, type LucideIcon } from 'lucide-react';
 import { chromeText, cn, Skeleton } from '@linearbits/sdk/ui';
 import { callErpFunction } from '@erp-platform/api/client';
 import { useErpResource } from '@erp-platform/api/useErpResource';
@@ -15,9 +15,9 @@ import {
 } from '../lib/schedules';
 
 const TONE: Readonly<Record<RunTone, { readonly icon: LucideIcon; readonly text: string }>> = {
-  good: { icon: Check, text: 'text-good' },
-  bad: { icon: AlertTriangle, text: 'text-bad' },
-  neutral: { icon: Send, text: 'text-ink3' },
+  good: { icon: CheckIcon, text: 'text-good' },
+  bad: { icon: AlertTriangleIcon, text: 'text-bad' },
+  neutral: { icon: SendIcon, text: 'text-ink3' },
 };
 
 const DELIVERY: Readonly<Record<Delivery['status'], string>> = {

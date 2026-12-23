@@ -1,4 +1,4 @@
-import { Plus, X } from 'lucide-react';
+import { PlusIcon, XIcon } from 'lucide-react';
 import { Btn, chromeText, cn, TextInput } from '@linearbits/sdk/ui';
 import { ErpSwitch } from '@erp/components/PageKit';
 import { firstHours, WEEK, type OpeningHours } from '../lib/onlineBooking';
@@ -64,7 +64,7 @@ export function OpeningHoursField({
                       variant="quiet"
                       disabled={disabled}
                       aria-label={`Remove ${label} ${range.from} to ${range.to}`}
-                      icon={<X aria-hidden="true" className="size-3.5" />}
+                      icon={<XIcon aria-hidden="true" className="size-3.5" />}
                       onClick={() => onChange(value.filter((h) => h !== range))}
                     >
                       Remove
@@ -76,7 +76,7 @@ export function OpeningHoursField({
                       variant="quiet"
                       disabled={disabled}
                       aria-label={`Add another opening time on ${label}`}
-                      icon={<Plus aria-hidden="true" className="size-3.5" />}
+                      icon={<PlusIcon aria-hidden="true" className="size-3.5" />}
                       onClick={() => onChange([...value, { day, from: range.to, to: '' }])}
                     >
                       Add

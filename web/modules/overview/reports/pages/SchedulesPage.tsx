@@ -1,5 +1,12 @@
 import { useEffect, useState } from 'react';
-import { CalendarClock, History, Pencil, Plus, Send, Trash2 } from 'lucide-react';
+import {
+  CalendarClockIcon,
+  HistoryIcon,
+  PencilIcon,
+  PlusIcon,
+  SendIcon,
+  Trash2Icon,
+} from 'lucide-react';
 import {
   Btn,
   chromeText,
@@ -114,7 +121,7 @@ function ScheduleRow({
               size="xs"
               variant="quiet"
               disabled={busy || !emailReady}
-              icon={<Send aria-hidden="true" className="size-3" />}
+              icon={<SendIcon aria-hidden="true" className="size-3" />}
               aria-label={`Send ${name} now`}
               onClick={onSend}
             >
@@ -124,7 +131,7 @@ function ScheduleRow({
               size="xs"
               variant="quiet"
               disabled={busy}
-              icon={<Pencil aria-hidden="true" className="size-3" />}
+              icon={<PencilIcon aria-hidden="true" className="size-3" />}
               aria-label={`Change ${name}`}
               onClick={onEdit}
             >
@@ -135,7 +142,7 @@ function ScheduleRow({
         <Btn
           size="xs"
           variant="quiet"
-          icon={<History aria-hidden="true" className="size-3" />}
+          icon={<HistoryIcon aria-hidden="true" className="size-3" />}
           aria-label={`Past emails of ${name}`}
           onClick={onHistory}
         >
@@ -146,7 +153,7 @@ function ScheduleRow({
             size="xs"
             variant="quiet"
             disabled={busy}
-            icon={<Trash2 aria-hidden="true" className="size-3" />}
+            icon={<Trash2Icon aria-hidden="true" className="size-3" />}
             aria-label={`Delete ${name}`}
             onClick={onDelete}
           >
@@ -242,7 +249,7 @@ export default function SchedulesPage() {
   const addButton = canAdd && (
     <Btn
       variant="primary"
-      icon={<Plus aria-hidden="true" className="size-3.5" />}
+      icon={<PlusIcon aria-hidden="true" className="size-3.5" />}
       onClick={() => add(null)}
     >
       New schedule
@@ -251,7 +258,7 @@ export default function SchedulesPage() {
 
   return (
     <ErpPage
-      icon={CalendarClock}
+      icon={CalendarClockIcon}
       eyebrow="Reports"
       title="Email schedules"
       description="Reports that go out by email at set times, to the people you choose."
@@ -279,7 +286,7 @@ export default function SchedulesPage() {
           {data.schedules.length === 0 ? (
             <EmptyState
               className="py-10"
-              icon={<CalendarClock />}
+              icon={<CalendarClockIcon />}
               title="No email schedules yet"
               hint={
                 canAdd

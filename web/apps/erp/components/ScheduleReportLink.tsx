@@ -1,4 +1,4 @@
-import { CalendarClock } from 'lucide-react';
+import { CalendarClockIcon } from 'lucide-react';
 import { useErpBootstrap, useErpCan } from '@erp/hooks/useErpSession';
 import { scheduleReportPath, type SchedulableReport } from '@erp/kit/reportSchedules';
 import { ButtonLink } from './ButtonLink';
@@ -16,7 +16,7 @@ export function ScheduleReportLink({ report }: { readonly report: SchedulableRep
     <ButtonLink
       to={scheduleReportPath(report)}
       variant="quiet"
-      icon={<CalendarClock className="size-3.5" />}
+      icon={<CalendarClockIcon className="size-3.5" />}
       title="Send this report by email on a schedule"
     >
       Email it
