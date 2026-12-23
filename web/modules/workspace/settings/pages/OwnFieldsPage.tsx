@@ -1,5 +1,12 @@
 import { useRef, useState, type ReactNode } from 'react';
-import { ArrowDown, ArrowUp, ListPlus, Pencil, Plus, RotateCcw } from 'lucide-react';
+import {
+  ArrowDownIcon,
+  ArrowUpIcon,
+  ListPlusIcon,
+  PencilIcon,
+  PlusIcon,
+  RotateCcwIcon,
+} from 'lucide-react';
 import {
   Btn,
   Chip,
@@ -122,7 +129,7 @@ export default function OwnFieldsPage() {
 
   return (
     <ErpPage
-      icon={ListPlus}
+      icon={ListPlusIcon}
       eyebrow="Settings"
       title="Your own fields"
       description={`Add what ${company} needs to know that the standard forms do not ask.`}
@@ -184,7 +191,7 @@ export default function OwnFieldsPage() {
                   ref={addRef}
                   size="xs"
                   variant="primary"
-                  icon={<Plus className="size-3.5" />}
+                  icon={<PlusIcon className="size-3.5" />}
                   onClick={() => open(null)}
                 >
                   Add a field
@@ -194,7 +201,7 @@ export default function OwnFieldsPage() {
               {inUse.length === 0 ? (
                 <EmptyState
                   className="py-6"
-                  icon={<ListPlus />}
+                  icon={<ListPlusIcon />}
                   title="No fields of your own yet"
                   hint="Add one and it appears on the form, the record, the list, the filters and the export."
                 />
@@ -210,7 +217,7 @@ export default function OwnFieldsPage() {
                             aria-label={`Move ${field.label} up`}
                             title="Move up"
                             disabled={busy || index === 0}
-                            icon={<ArrowUp className="size-3.5" />}
+                            icon={<ArrowUpIcon className="size-3.5" />}
                             onClick={() => void move(index, -1)}
                           />
                           <Btn
@@ -219,7 +226,7 @@ export default function OwnFieldsPage() {
                             aria-label={`Move ${field.label} down`}
                             title="Move down"
                             disabled={busy || index === inUse.length - 1}
-                            icon={<ArrowDown className="size-3.5" />}
+                            icon={<ArrowDownIcon className="size-3.5" />}
                             onClick={() => void move(index, 1)}
                           />
                           <Btn
@@ -227,7 +234,7 @@ export default function OwnFieldsPage() {
                             variant="quiet"
                             aria-label={`Change ${field.label}`}
                             disabled={busy}
-                            icon={<Pencil className="size-3.5" />}
+                            icon={<PencilIcon className="size-3.5" />}
                             onClick={() => open(field)}
                           >
                             Change
@@ -270,7 +277,7 @@ export default function OwnFieldsPage() {
                           variant="quiet"
                           aria-label={`Bring back ${field.label}`}
                           disabled={busy}
-                          icon={<RotateCcw className="size-3.5" />}
+                          icon={<RotateCcwIcon className="size-3.5" />}
                           onClick={() => void setRetired(field, false)}
                         >
                           Bring back

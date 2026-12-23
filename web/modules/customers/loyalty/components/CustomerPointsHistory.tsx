@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { History } from 'lucide-react';
+import { HistoryIcon } from 'lucide-react';
 import type { RecordExtensionProps } from '@linearbits/sdk';
 import { cn, Pager } from '@linearbits/sdk/ui';
 import type { ErpRecord } from '@erp/kit/entity';
@@ -72,7 +72,7 @@ export default function CustomerPointsHistory({ recordId }: RecordExtensionProps
         loading={ledger.loading}
         failed={ledger.error !== null}
         empty={{
-          icon: <History />,
+          icon: <HistoryIcon />,
           title: 'No points yet',
           hint: 'Points from sales, returns, and changes made by hand show here.',
         }}

@@ -141,6 +141,12 @@ func MayWriteField(ctx context.Context, entityKey, field string, action Action) 
 	return hidden == nil || !hidden(field)
 }
 
+// MayCreateWith is MayWriteField for a new record, in the shape the entity
+// repository takes it (SetCreateAccess).
+func MayCreateWith(ctx context.Context, entityKey, field string) bool {
+	return MayWriteField(ctx, entityKey, field, ActionCreate)
+}
+
 // VisibleCustomFields are the ones of fields the caller's screens show: of the
 // record types they may open, without those their roles hide. Portal customers
 // have none.

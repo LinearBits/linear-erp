@@ -1,4 +1,4 @@
-import { Award, History, LayoutDashboard } from 'lucide-react';
+import { Award, HistoryIcon, LayoutDashboard } from 'lucide-react';
 import { saveStatus } from '@erp/components/entityActions';
 import { defineEntitySurface } from '@erp/kit/entity';
 import { defineModule } from '@linearbits/sdk';
@@ -51,7 +51,7 @@ export default defineModule({
       slot: 'tab',
       entity: 'Customer',
       title: 'Points history',
-      icon: History,
+      icon: HistoryIcon,
       permission: 'loyalty_ledgers:view',
       load: () => import('./components/CustomerPointsHistory'),
     },

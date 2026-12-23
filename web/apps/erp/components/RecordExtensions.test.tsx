@@ -2,7 +2,7 @@
 import type { ReactNode } from 'react';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
-import { Award } from 'lucide-react';
+import { AwardIcon } from 'lucide-react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { PlatformModule, RecordActionProps, RecordExtension } from '@linearbits/sdk';
 
@@ -22,7 +22,7 @@ function moduleWith(extensions: readonly RecordExtension[], id = 'loyalty'): Pla
     id,
     title: 'Loyalty',
     description: 'Points.',
-    icon: Award,
+    icon: AwardIcon,
     category: 'Customers',
     recordExtensions: extensions,
   };

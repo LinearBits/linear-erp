@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { Award } from 'lucide-react';
+import { AwardIcon } from 'lucide-react';
 import type { RecordExtensionProps } from '@linearbits/sdk';
 import { chromeText, cn, EmptyState, Skeleton } from '@linearbits/sdk/ui';
 import { countOf, formatCount } from '@erp/kit/format';
@@ -35,7 +35,7 @@ export default function CustomerPointsPanel({ recordId }: RecordExtensionProps) 
     return (
       <EmptyState
         className="py-4"
-        icon={<Award />}
+        icon={<AwardIcon />}
         title="Not enrolled"
         hint="Their first points open the account: a sale, or points given by hand."
       />

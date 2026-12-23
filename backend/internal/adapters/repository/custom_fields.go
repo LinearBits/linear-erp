@@ -5,10 +5,15 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/LinearBits/linear-erp/internal/platform/authcore"
 	"github.com/LinearBits/linear-erp/internal/platform/customfields"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 )
+
+// SetCreateAccess tells the repository which fields the caller's roles let them
+// set on a new record, so a required one they may not set is not asked of them.
+func (r *PostgresEntityRepository) SetCreateAccess(may func(ctx context.Context, entityKey, field string) bool) {
+	r.mayCreateWith = may
+}
 
 // checkCustomValues checks what payload writes to the custom_fields column
 // against the company's own fields and puts it in the form it is stored in.
@@ -39,7 +44,7 @@ func (r *PostgresEntityRepository) checkCustomValues(ctx context.Context, entity
 		values = fields.Restore(snapshot)
 	case create:
 		values, err = fields.AskedOf(func(f customfields.Field) bool {
-			return authcore.MayWriteField(ctx, entityKey, f.Name(), authcore.ActionCreate)
+			return r.mayCreateWith == nil || r.mayCreateWith(ctx, entityKey, f.Name())
 		}).ForCreate(values)
 	default:
 		values, err = fields.ForUpdate(values)

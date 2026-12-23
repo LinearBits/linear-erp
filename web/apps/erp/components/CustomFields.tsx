@@ -1,5 +1,5 @@
 import { useId, useMemo, useState } from 'react';
-import { ListPlus, Pencil } from 'lucide-react';
+import { ListPlusIcon, PencilIcon } from 'lucide-react';
 import { Btn, Field, useToast } from '@linearbits/sdk/ui';
 import { updateEntity } from '@erp-platform/api/client';
 import { invalidateErpResources } from '@erp-platform/api/useErpResource';
@@ -57,7 +57,7 @@ export function CustomFieldsSection({
     <ErpSection
       id="custom-fields"
       title="Your own fields"
-      icon={ListPlus}
+      icon={ListPlusIcon}
       padded
       className={className}
       actions={
@@ -65,7 +65,7 @@ export function CustomFieldsSection({
           <Btn
             size="xs"
             variant="quiet"
-            icon={<Pencil className="size-3.5" />}
+            icon={<PencilIcon className="size-3.5" />}
             onClick={() => setEditing(true)}
           >
             Edit
@@ -174,7 +174,7 @@ export function CustomFieldInputs({
   );
   if (!framed) return inputs;
   return (
-    <ErpSection id="custom-fields" title="Your own fields" icon={ListPlus} padded>
+    <ErpSection id="custom-fields" title="Your own fields" icon={ListPlusIcon} padded>
       {inputs}
     </ErpSection>
   );

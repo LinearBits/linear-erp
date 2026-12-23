@@ -28,6 +28,7 @@ type PostgresEntityRepository struct {
 	db             db.Pool
 	tableColsCache tableColumnCache
 	queryEngine    *QueryEngine
+	mayCreateWith  func(ctx context.Context, entityKey, field string) bool
 }
 
 // JSONB containment filters on metadata/raw_payload columns rely on GIN indexes
