@@ -42,8 +42,7 @@ func (r *Repository) AuditLogs(ctx context.Context, tenantID string, actions []s
 		  'user_name', COALESCE(NULLIF(a.user_name, ''), u.full_name))
 		FROM audit_log_history a
 		LEFT JOIN users u ON u.id::text = a.actor_id
-		WHERE a.deleted_at IS NULL
-		  AND ($1::uuid IS NULL OR a.tenant_id = $1)
+		WHERE ($1::uuid IS NULL OR a.tenant_id = $1)
 		  AND (COALESCE(cardinality($2::text[]), 0) = 0 OR a.action = ANY($2))
 		  AND ($3::timestamptz IS NULL OR a.created_at >= $3)
 		  AND ($5::timestamptz IS NULL OR (a.created_at, a.id::text) < ($5::timestamptz, $6::text))

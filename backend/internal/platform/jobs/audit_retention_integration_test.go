@@ -206,7 +206,24 @@ func TestSoftDeletePurgeLeavesTheAuditLog(t *testing.T) {
 	}
 }
 
-// The archive and the view that reads it must keep up with audit_logs.
+// The release before this one takes every relation with a deleted_at column for
+// a table and deletes from it by ctid, so a view with one fails its nightly run
+// while both releases share the database.
+func TestOnlyTablesHaveDeletedAt(t *testing.T) {
+	f := newAuditFixture(t)
+	var views []string
+	if err := f.admin.QueryRow(f.ctx, `SELECT COALESCE(array_agg(c.table_schema || '.' || c.table_name), '{}')
+		FROM information_schema.columns c JOIN information_schema.tables t USING (table_schema, table_name)
+		WHERE c.column_name = 'deleted_at' AND t.table_type <> 'BASE TABLE' AND c.table_schema = ANY (current_schemas(false))`).Scan(&views); err != nil {
+		t.Fatal(err)
+	}
+	if len(views) > 0 {
+		t.Fatalf("views with a deleted_at column: %v", views)
+	}
+}
+
+// The archive and the view that reads it must keep up with audit_logs. The view
+// leaves out deleted_at (TestOnlyTablesHaveDeletedAt) and the deleted entries.
 func TestAuditRelationsHaveTheSameColumns(t *testing.T) {
 	f := newAuditFixture(t)
 	columns := func(relation string) string {
@@ -222,7 +239,11 @@ func TestAuditRelationsHaveTheSameColumns(t *testing.T) {
 		t.Fatalf("audit_logs columns: %s", want)
 	}
 	for _, relation := range []string{"audit_logs_archive", "audit_log_history"} {
-		if got := columns(relation); got != want {
+		got, want := columns(relation), want
+		if relation == "audit_log_history" {
+			want = strings.Replace(want, "deleted_at timestamp with time zone, ", "", 1)
+		}
+		if got != want {
 			t.Errorf("%s has\n%s\nwant\n%s", relation, got, want)
 		}
 	}
