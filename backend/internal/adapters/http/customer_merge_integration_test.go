@@ -127,6 +127,17 @@ func TestMergeCustomers_OneCardHasWhatBothHad(t *testing.T) {
 	require.Equal(t, float64(0), a.number(`SELECT count(*) FROM loyalty_ledgers WHERE customer_id = $1`, joined))
 }
 
+// The kept card has no points of its own: it gets the other's account with them.
+func TestMergeCustomers_PointsGoToACardWithoutAny(t *testing.T) {
+	a := newCRMApp(t)
+	keep, joined := a.customer("Ana", ""), a.customer("Ana", "")
+	account := a.points(joined, 40)
+	a.boss("mergeCustomers", map[string]any{"keep_id": keep, "join_id": joined})
+	require.Equal(t, standing{points: 40}, a.standing(keep))
+	require.Equal(t, keep+"|40", a.text(`SELECT customer_id || '|' || total_points::int FROM loyalty_accounts WHERE id = $1 AND NOT voided`, account))
+	require.Equal(t, float64(1), a.number(`SELECT count(*) FROM loyalty_ledgers WHERE customer_id = $1 AND account_id = $2`, keep, account))
+}
+
 func TestMergeCustomers_RefusesWhatCannotBeOne(t *testing.T) {
 	a := newCRMApp(t)
 	ana, eva := a.customer("Ana", "ana@home.example"), a.customer("Eva", "eva@home.example")
