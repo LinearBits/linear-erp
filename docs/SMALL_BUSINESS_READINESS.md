@@ -88,7 +88,10 @@ selling when the connection drops. `[x]` is done and checked, `[ ]` is open.
 
 - Items 55 to 58 ran on Docker on an Apple silicon Mac: install, restart, backup, restore, update,
   going back, and recovery with only `.env` and a backup. The update tested had no database change.
-  Windows (WSL 2), Linux and Intel computers were not tested.
+  Windows (WSL 2) and Intel computers were not tested.
+- The nightly backup ran on Docker on Linux (arm64) on 2026-12-23: at its set time, by hand, to another
+  disk, and restored after every container and volume was deleted. Pulling a USB disk out during a copy
+  was not tried.
 - Printing, the cash drawer and scanning ran in a browser against a simulated USB printer, a
   simulated network printer and scanner keystrokes. No real device was used: rehearse with the
   shop's own hardware, as the install guide says.
