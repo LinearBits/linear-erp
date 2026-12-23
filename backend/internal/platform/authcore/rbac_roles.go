@@ -282,6 +282,7 @@ func managerRole() *RolePermissions {
 			"quotation":       {ActionView: true, ActionCreate: true, ActionEdit: true, ActionExport: true},
 			"rfq":             crud,
 			"vendorquotation": crud,
+			"purchaserequest": mergeActions(crud, ActionApprove),
 			"operation":       {ActionView: true},
 			"serialnumber":    {ActionView: true},
 			"stocklevel":      {ActionView: true, ActionEdit: true, ActionExport: true},

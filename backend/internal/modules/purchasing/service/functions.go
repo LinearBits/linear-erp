@@ -4,6 +4,7 @@ import (
 	"context"
 	"strings"
 
+	"github.com/LinearBits/linear-erp/internal/modules/purchasing/types"
 	"github.com/LinearBits/linear-erp/internal/pkg/conv"
 	"github.com/LinearBits/linear-erp/internal/platform/functions"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
@@ -78,6 +79,25 @@ func RegisterFunctions(registry *functions.Registry, svc *DomainService) {
 	functions.RegisterTyped(registry, "awardRfq", func(ctx context.Context, req AwardRFQRequest) (*AwardRFQResult, error) {
 		return svc.AwardRFQ(ctx, req)
 	}, functions.WithPermission("rfq", plugincaps.ActionEdit))
+	// getReorderPlan is what to move and what to buy; draftReorderOrders drafts
+	// it. The service holds a role to its branches.
+	functions.RegisterTyped(registry, "getReorderPlan",
+		func(ctx context.Context, _ struct{}) (*types.ReorderPlan, error) { return svc.GetReorderPlan(ctx) },
+		functions.WithPermission("purchaseorder", plugincaps.ActionView),
+		functions.WithReadOnly(),
+	)
+	functions.RegisterTyped(registry, "draftReorderOrders", svc.DraftReorder,
+		functions.WithPermission("purchaseorder", plugincaps.ActionCreate),
+	)
+	// A role held to its branches orders only their requests.
+	functions.RegisterTyped(registry, "orderPurchaseRequest", svc.OrderPurchaseRequest,
+		functions.WithPermission("purchaseorder", plugincaps.ActionCreate),
+	)
+	// Cancelling one's own request takes edit; the service asks for approve
+	// for anything else.
+	functions.RegisterTyped(registry, "decidePurchaseRequest", svc.DecidePurchaseRequest,
+		functions.WithPermission("purchaserequest", plugincaps.ActionEdit),
+	)
 	functions.RegisterTyped(registry, "getPurchaseOrderMetrics",
 		func(ctx context.Context, _ struct{}) (map[string]any, error) {
 			snap, err := svc.GetPurchaseOrderMetrics(ctx)

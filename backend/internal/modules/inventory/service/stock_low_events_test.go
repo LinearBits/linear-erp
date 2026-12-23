@@ -2,6 +2,7 @@ package service
 
 import (
 	"context"
+	"fmt"
 	"testing"
 
 	"github.com/LinearBits/linear-erp/internal/domain/events"
@@ -75,6 +76,50 @@ func TestStockLowCrossesOnTheItemTotal(t *testing.T) {
 				t.Fatalf("warehouse_id = %v, want %s", got, tc.sellFrom)
 			}
 		})
+	}
+}
+
+// A warehouse with a level of its own is low by itself: the event names that
+// warehouse and what it holds, once, and a warehouse without a level stays
+// quiet.
+func TestStockLowCrossesTheLevelOfAWarehouse(t *testing.T) {
+	svc, repo, ctx := transferTestService(t)
+	repo.ListFilterFunc = filterInventoryList
+	ds := svc.(*DefaultService)
+	ds.catalogLookup = plugincaps.NewCRUDCatalogLookup(ds.deps.CRUD)
+	repo.Seed("Product", map[string]any{
+		"id": "p1", "tenant_id": "t1", "company_id": "c1", "name": "Rice", "cost_price": 0.0, "reorder_level": 5.0,
+	})
+	repo.Seed("ProductWarehouseSetting", map[string]any{
+		"id": "level-1", "tenant_id": "t1", "company_id": "c1", "product_id": "p1", "warehouse_id": "w-src", "reorder_level": 8.0,
+	})
+	for id, w := range map[string]string{"sl-src": "w-src", "sl-dst": "w-dst"} {
+		repo.Seed("StockLevel", map[string]any{
+			"id": id, "tenant_id": "t1", "company_id": "c1", "product_id": "p1", "warehouse_id": w,
+			"quantity_on_hand": 10.0, "quantity_available": 10.0,
+		})
+	}
+	var low []events.Event
+	ds.deps.EventBus.Subscribe(events.StockLow, "stock-low-test", func(_ context.Context, e events.Event) error {
+		low = append(low, e)
+		return nil
+	})
+	for i, sale := range []types.StockUpdateItem{
+		{ProductID: "p1", WarehouseID: "w-dst", QuantityChange: -3},
+		{ProductID: "p1", WarehouseID: "w-src", QuantityChange: -3},
+		{ProductID: "p1", WarehouseID: "w-src", QuantityChange: -1},
+	} {
+		if _, err := svc.AtomicStockUpdate(ctx, types.AtomicStockUpdateRequest{
+			MovementType: "sale", ReferenceID: fmt.Sprint("sale-", i), Items: []types.StockUpdateItem{sale},
+		}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if len(low) != 1 {
+		t.Fatalf("stock.low events = %d, want 1", len(low))
+	}
+	if p := low[0].Payload; p["warehouse_id"] != "w-src" || p["quantity"] != 7.0 {
+		t.Fatalf("stock.low = %+v, want 7 left in w-src", p)
 	}
 }
 

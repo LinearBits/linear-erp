@@ -23,7 +23,9 @@ const (
 // and of their products.
 var lowStockItemsSQL = productfields.LowStockProductsInCTE(5, 6) + `
 	SELECT product_id, COALESCE(variant_id, ''), name, COALESCE(variant_name, ''), sku,
-		on_hand::float8, threshold::float8, 0::bigint AS low_items, COUNT(*) OVER () AS item_count,
+		on_hand::float8, threshold::float8, COALESCE(warehouse_id, ''),
+		COALESCE((SELECT w.name FROM warehouses w WHERE w.id = items.warehouse_id AND w.tenant_id = $1), ''),
+		0::bigint AS low_items, COUNT(*) OVER () AS item_count,
 		(SELECT COUNT(*) FROM low_products p WHERE cardinality($4::text[]) = 0 OR p.product_id = ANY($4::text[])) AS product_count
 	FROM items
 	WHERE ` + productfields.LowStockItemCondition + `
@@ -35,7 +37,9 @@ var lowStockItemsSQL = productfields.LowStockProductsInCTE(5, 6) + `
 // lowest item, with how many of its items are low; the counts are the same.
 var lowStockProductsSQL = productfields.LowStockProductsInCTE(5, 6) + `
 	SELECT product_id, COALESCE(variant_id, ''), name, COALESCE(variant_name, ''), sku,
-		on_hand::float8, threshold::float8, low_items, SUM(low_items) OVER ()::bigint AS item_count,
+		on_hand::float8, threshold::float8, COALESCE(warehouse_id, ''),
+		COALESCE((SELECT w.name FROM warehouses w WHERE w.id = low_products.warehouse_id AND w.tenant_id = $1), ''),
+		low_items, SUM(low_items) OVER ()::bigint AS item_count,
 		COUNT(*) OVER () AS product_count
 	FROM low_products
 	WHERE cardinality($4::text[]) = 0 OR product_id = ANY($4::text[])
@@ -101,7 +105,7 @@ func (s *DefaultService) GetLowStockItems(ctx context.Context, req types.GetLowS
 	for rows.Next() {
 		var item types.LowStockItem
 		if err := rows.Scan(&item.ProductID, &item.VariantID, &item.Name, &item.VariantName, &item.SKU,
-			&item.OnHand, &item.Threshold, &item.LowItems, &out.ItemCount, &out.ProductCount); err != nil {
+			&item.OnHand, &item.Threshold, &item.WarehouseID, &item.WarehouseName, &item.LowItems, &out.ItemCount, &out.ProductCount); err != nil {
 			return nil, s.LogInfraError(ctx, "low_stock_items.scan", err)
 		}
 		out.Items = append(out.Items, item)

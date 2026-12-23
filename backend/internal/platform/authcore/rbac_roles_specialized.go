@@ -31,6 +31,7 @@ func viewerRole() *RolePermissions {
 			"purchaseorder":       view,
 			"rfq":                 view,
 			"vendorquotation":     view,
+			"purchaserequest":     view,
 			"account":             view,
 			"journalentry":        view,
 			"fiscalperiod":        view,

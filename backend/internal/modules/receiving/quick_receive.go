@@ -77,7 +77,7 @@ func (r *receiver) QuickReceive(ctx context.Context, req receivingtypes.QuickRec
 			return err
 		}
 		head, err := r.receipts.PrepareQuickReceipt(txCtx, scope, req, receivedAt, func(ctx context.Context) (string, error) {
-			return r.defaultReceivingWarehouse(ctx, scope, rules)
+			return r.defaultReceivingWarehouse(ctx, scope, "", rules)
 		})
 		if err != nil {
 			return err

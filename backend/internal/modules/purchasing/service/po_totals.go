@@ -139,6 +139,9 @@ func (h purchaseOrderHooks) normalizeOrderCreate(ctx context.Context, data map[s
 		}
 		delete(data, field)
 	}
+	if err := h.deliverToWarehouse(ctx, data); err != nil {
+		return err
+	}
 	decimals, err := documentDecimals(ctx, h.port, data, resolved.CompanyID)
 	if err != nil {
 		return err
@@ -163,6 +166,9 @@ func (h purchaseOrderHooks) normalizeOrderCreate(ctx context.Context, data map[s
 // and re-derives subtotal/total whenever the patch touches them.
 func (h purchaseOrderHooks) normalizeOrderUpdate(ctx context.Context, id string, patch map[string]any) error {
 	if err := NormalizePurchaseOrderUpdate(ctx, patch); err != nil {
+		return err
+	}
+	if err := checkActiveWarehouse(ctx, h.port, patch); err != nil {
 		return err
 	}
 	touchesTotals := false

@@ -8,6 +8,7 @@ import (
 	"sync"
 
 	"github.com/LinearBits/linear-erp/internal/domain/events"
+	"github.com/LinearBits/linear-erp/internal/modules/inventory/types"
 	"github.com/LinearBits/linear-erp/internal/pkg/conv"
 	"github.com/LinearBits/linear-erp/internal/pkg/inventorysettings"
 	"github.com/LinearBits/linear-erp/internal/pkg/money"
@@ -33,10 +34,12 @@ var transferLegMovements = map[string]bool{
 // a well-stocked item, is not low stock, and a sale that takes the total
 // below the level is, whichever warehouse it left. changed are the batch's
 // applied lines (atomicStockUpdatedItem); rows are their items' rows, nil to
-// read them here.
+// read them here. An item also crosses when a warehouse with a level of its
+// own (saveWarehouseLevels) goes to or below that, whatever the others hold.
 func (s *DefaultService) publishStockLowCrossings(ctx context.Context, tenantID, companyID string, changed []map[string]any, rows stockItemRows) error {
 	net := map[stockItem]float64{}
 	warehouse := map[stockItem]string{}
+	netAt, leftAt := map[types.StockKey]float64{}, map[types.StockKey]float64{}
 	var order []stockItem
 	for _, it := range changed {
 		key := stockItem{crud.Stringify(it["product_id"]), crud.Stringify(it["variant_id"])}
@@ -48,6 +51,9 @@ func (s *DefaultService) publishStockLowCrossings(ctx context.Context, tenantID,
 		}
 		delta := conv.ToFloat64(it["quantity_change"])
 		net[key] += delta
+		at := types.StockKey{ProductID: key.productID, VariantID: key.variantID, WarehouseID: crud.Stringify(it["warehouse_id"])}
+		netAt[at] += delta
+		leftAt[at] = conv.ToFloat64(it["new_quantity"])
 		// The warehouse the stock left is the one the event names.
 		if delta < 0 && warehouse[key] == "" {
 			warehouse[key] = crud.Stringify(it["warehouse_id"])
@@ -80,10 +86,24 @@ func (s *DefaultService) publishStockLowCrossings(ctx context.Context, tenantID,
 	companyLevel := sync.OnceValue(func() float64 {
 		return s.companyLowStockLevel(s.ContextWithOp(ctx, "publishStockLowCrossings"), tenantID, companyID)
 	})
+	levels, err := warehouseLevelsOf(ctx, s.Repo(), order)
+	if err != nil {
+		return s.LogInfraError(ctx, "warehouse_levels.list", err)
+	}
 	for i, key := range order {
-		if err := s.publishStockLowIfNeeded(ctx, tenantID, companyID, key, warehouse[key], rows, companyLevel,
-			money.Round(found[i].Sum, money.MaxDecimals), money.Round(net[key], money.MaxDecimals)); err != nil {
+		published, err := s.publishStockLowIfNeeded(ctx, tenantID, companyID, key, warehouse[key], rows, companyLevel,
+			money.Round(found[i].Sum, money.MaxDecimals), money.Round(net[key], money.MaxDecimals))
+		if err != nil {
 			return err
+		}
+		for at, level := range levels {
+			if published || at.ProductID != key.productID || at.VariantID != key.variantID {
+				continue
+			}
+			if _, err := s.publishStockLow(ctx, tenantID, companyID, key, at.WarehouseID, rows, level,
+				money.Round(leftAt[at], money.MaxDecimals), money.Round(netAt[at], money.MaxDecimals)); err != nil {
+				return err
+			}
 		}
 	}
 	return nil
@@ -106,24 +126,41 @@ func (s *DefaultService) publishStockLowIfNeeded(
 	rows stockItemRows,
 	companyLevel func() float64,
 	newQty, delta float64,
-) error {
-	productID, variantID := item.productID, item.variantID
-	product, variant := rows.product(productID), rows.variant(variantID)
+) (bool, error) {
+	product, variant := rows.product(item.productID), rows.variant(item.variantID)
 	minLevel := productfields.ReorderPoint(variant)
 	if minLevel <= 0 {
 		if product == nil {
-			return nil
+			return false, nil
 		}
 		minLevel = productfields.ReorderPoint(product)
 	}
 	if minLevel <= 0 {
 		minLevel = companyLevel()
 	}
+	return s.publishStockLow(ctx, tenantID, companyID, item, warehouseID, rows, minLevel, newQty, delta)
+}
+
+// publishStockLow emits stock.low when newQty, delta after the move, is the
+// first at or below minLevel; the reorder rule may change the level.
+func (s *DefaultService) publishStockLow(
+	ctx context.Context,
+	tenantID, companyID string,
+	item stockItem,
+	warehouseID string,
+	rows stockItemRows,
+	minLevel, newQty, delta float64,
+) (bool, error) {
+	if delta >= 0 {
+		return false, nil
+	}
+	productID, variantID := item.productID, item.variantID
+	product, variant := rows.product(productID), rows.variant(variantID)
 	ctx, decisions := logicinvoke.WithDecisions(ctx)
 	policy := reorderPolicy(ctx, product, variant, productID, variantID, warehouseID, newQty, minLevel)
 	level := policy.level
 	if !policy.reorder || level <= 0 || newQty > level || newQty-delta <= level {
-		return nil
+		return false, nil
 	}
 	name, sku := productLabel(product, variant)
 	payload := map[string]any{
@@ -147,9 +184,9 @@ func (s *DefaultService) publishStockLowIfNeeded(
 		payload["priority"] = policy.priority
 	}
 	if err := s.PublishEventTx(ctx, events.StockLow, tenantID, companyID, productID, payload); err != nil {
-		return s.LogInfraError(ctx, "publish_stock_low", err)
+		return false, s.LogInfraError(ctx, "publish_stock_low", err)
 	}
-	return s.storeStockLevelDecisions(ctx, tenantID, companyID, productID, variantID, warehouseID, decisions)
+	return true, s.storeStockLevelDecisions(ctx, tenantID, companyID, productID, variantID, warehouseID, decisions)
 }
 
 // companyLowStockLevel is the company's low-stock level for items without

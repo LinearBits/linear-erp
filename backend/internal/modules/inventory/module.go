@@ -108,6 +108,7 @@ func (m *InventoryModule) RegisterCapabilities(registry pluginkit.ServiceRegistr
 		pluginkit.BindCapability(plugincaps.CapInventoryTracking, NewInventoryTrackingPort(m.db, m.catalogStockFacts)),
 		pluginkit.BindCapability(plugincaps.CapInventoryProvisioning, warehouseprov.New(m.db)),
 		pluginkit.BindCapability(plugincaps.CapInventoryLowStock, NewLowStockPort(m.db, m.catalogStockFacts)),
+		pluginkit.BindCapability(plugincaps.CapInventoryReorder, NewReorderPort(m.db, m.catalogStockFacts)),
 	)
 }
 

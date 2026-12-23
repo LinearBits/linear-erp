@@ -137,10 +137,14 @@ func (r *receiver) purchasingRules(ctx context.Context, scope receiptScope) (inv
 }
 
 // defaultReceivingWarehouse is where a receipt that names no warehouse goes:
-// the company's receiving warehouse (Settings → Purchasing) while it is
-// active, else the company's default (oldest active) warehouse.
-func (r *receiver) defaultReceivingWarehouse(ctx context.Context, scope receiptScope, rules inventorysettings.Purchasing) (string, error) {
-	if id := rules.DefaultWarehouseID; id != "" {
+// the one its order is for, then the company's receiving warehouse (Settings →
+// Purchasing), whichever is active, else the company's default (oldest active)
+// warehouse.
+func (r *receiver) defaultReceivingWarehouse(ctx context.Context, scope receiptScope, orderFor string, rules inventorysettings.Purchasing) (string, error) {
+	for _, id := range []string{orderFor, rules.DefaultWarehouseID} {
+		if id == "" {
+			continue
+		}
 		err := r.receipts.CheckWarehouse(ctx, scope, id)
 		if err == nil {
 			return id, nil
@@ -207,7 +211,7 @@ func (r *receiver) ReceivePurchaseOrder(ctx context.Context, req receivingtypes.
 			}
 		}
 		if req.WarehouseID == "" {
-			if req.WarehouseID, err = r.defaultReceivingWarehouse(txCtx, scope, rules); err != nil {
+			if req.WarehouseID, err = r.defaultReceivingWarehouse(txCtx, scope, po.WarehouseID, rules); err != nil {
 				return err
 			}
 			if req.WarehouseID == "" {

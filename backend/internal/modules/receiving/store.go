@@ -76,7 +76,7 @@ func (s *postgresGoodsReceiptStore) LockPurchaseOrder(ctx context.Context, scope
 	po := purchaseOrderHead{
 		ID: head.ID, Status: head.Status, Currency: head.Currency,
 		SupplierID: head.SupplierID, SupplierName: head.SupplierName, OrderNumber: head.OrderNumber,
-		PaymentTerms: head.PaymentTerms,
+		PaymentTerms: head.PaymentTerms, WarehouseID: head.WarehouseID,
 	}
 	out := make([]orderLine, 0, len(lines))
 	for _, l := range lines {

@@ -30,6 +30,7 @@ type DefaultService struct {
 	stockTransfers   *crud.CompositeService
 	stockCounts      *crud.CompositeService
 	batches          *crud.CompositeService
+	warehouseLevels  crud.Service
 	txMgr            db.TxManager
 	catalogSnap      plugincaps.CatalogProductSnapshotPort
 	catalogLookup    plugincaps.CatalogLookupPort
@@ -229,6 +230,7 @@ func NewService(deps pluginkit.ServiceDeps) Service {
 		landedCosts:      newLandedCostService(deps),
 		transferItems:    newEngineLineService("StockTransferItem", "a transfer line is written when the transfer ships or is received", deps),
 		countItems:       newEngineLineService("StockCountItem", "a count line is written when the count is saved or approved", deps),
+		warehouseLevels:  newWarehouseLevelService(deps),
 		finance:          finance,
 		auth:             pluginkit.AuthorizationFromRegistry(deps.Registry),
 		adjustmentNumber: func(ctx context.Context, tenantID, companyID string) (string, error) {

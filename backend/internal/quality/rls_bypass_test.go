@@ -48,6 +48,7 @@ var bypassContextPackages = map[string]string{
 	"internal/modules/finance/repository":               "recurring journal and revenue recognition scans",
 	"internal/modules/giftcards/service":                "gift card breakage scan",
 	"internal/modules/inventory/repository":             "reservation expiry and closing stock value scans",
+	"internal/modules/purchasing/repository":            "companies that draft reorders daily (ids only)",
 	"internal/modules/sales/service":                    "quotation expiry scan",
 	"internal/modules/subscriptions/service":            "subscription renewal scan",
 	"internal/modules/workflow/orchestration":           "logic process run recovery",

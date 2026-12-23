@@ -315,6 +315,9 @@ var lifecycleStatusRules = map[string]lifecycleStatusRule{
 		sealed: statusSet("cancelled"),
 		starts: statusSet("draft", "sent"),
 	},
+	// A purchase request is written submitted. orderPurchaseRequest and
+	// decidePurchaseRequest move it. A generic write cannot.
+	"purchaserequest": {free: statusSet("submitted"), starts: statusSet("submitted")},
 	// A new gift card is active. A generic write may expire or cancel it.
 	// Charge and load set exhausted and can restore an exhausted card.
 	// The gift card service stores these uppercase and refuses the other edges.

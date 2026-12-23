@@ -24,6 +24,7 @@ import (
 	inventorymodule "github.com/LinearBits/linear-erp/internal/modules/inventory"
 	inventoryservice "github.com/LinearBits/linear-erp/internal/modules/inventory/service"
 	purchasingmodule "github.com/LinearBits/linear-erp/internal/modules/purchasing"
+	purchasingrepo "github.com/LinearBits/linear-erp/internal/modules/purchasing/repository"
 	purchasingservice "github.com/LinearBits/linear-erp/internal/modules/purchasing/service"
 	receivingmodule "github.com/LinearBits/linear-erp/internal/modules/receiving"
 	receivingservice "github.com/LinearBits/linear-erp/internal/modules/receiving/service"
@@ -38,6 +39,7 @@ import (
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 	"github.com/LinearBits/linear-erp/internal/testutil"
 	"github.com/LinearBits/linear-erp/internal/testutil/authztest"
+	"github.com/LinearBits/linear-erp/internal/testutil/depstest"
 )
 
 // buyingApp is the buying side of the ERP over a database of its own tenant:
@@ -51,6 +53,7 @@ type buyingApp struct {
 	tenantID, companyID       string
 	warehouseID, vendorID     string
 	entities, functionsRouter http.Handler
+	purchasing                *purchasingservice.DomainService
 }
 
 func newBuyingApp(t *testing.T) *buyingApp {
@@ -76,7 +79,9 @@ func newBuyingApp(t *testing.T) *buyingApp {
 	financeDeps := httpTestDepsWith(port, pluginkit.ServiceDeps{Config: testutil.Config(), EventBus: bus, TxMgr: tx})
 	financeDeps.Registry.Register(plugincaps.CapTaxCalculation, integrationTaxPort(db))
 	finance := financeservice.NewService(financeDeps, finrepo.NewRepository(db))
-	deps := httpTestDepsWith(port, pluginkit.ServiceDeps{Config: testutil.Config(), EventBus: bus, TxMgr: tx, DB: db})
+	registry := integrationRegistryAuthorizedBy(port, authztest.RealAuthorizationPort())
+	registry.Register(plugincaps.CapFinanceLookup, plugincaps.NewCRUDFinanceLookup(port))
+	deps := depstest.Complete(pluginkit.ServiceDeps{Config: testutil.Config(), EventBus: bus, TxMgr: tx, DB: db, CRUD: port, Registry: registry})
 	a.deps = deps
 	inventory := inventoryservice.NewService(deps)
 	vendors := vendorsservice.New(deps)
@@ -94,13 +99,16 @@ func newBuyingApp(t *testing.T) *buyingApp {
 	reg.Register("VendorItem", crud.NewCompositeServiceFromDeps(item, deps))
 	orders := purchasingservice.NewService(deps)
 	rfq, quotations := purchasingservice.NewRFQServices(deps)
-	purchasingmodule.RegisterCRUDServices(reg.Binder(), orders, rfq, quotations)
+	purchasingmodule.RegisterCRUDServices(reg.Binder(), orders, rfq, quotations, purchasingservice.NewPurchaseRequestService(deps))
+	reg.Register("ProductWarehouseSetting", inventory.WarehouseLevels())
+	deps.Registry.Register(plugincaps.CapInventoryReorder, inventorymodule.NewReorderPort(db, integrationStockFacts(db)))
+	a.purchasing = purchasingservice.NewDomain(deps, purchasingrepo.NewRepository(db), orders, nil)
 	a.entities = adaptershttp.NewEntityHandler(port, tx, nil, outbox.NewPostgresOutbox(db), authztest.RealAuthorizationPort()).WithRegistry(reg).Routes()
 
 	fns := functions.NewRegistry()
 	catalogservice.RegisterFunctions(fns, catalogservice.NewService(deps))
 	vendorsservice.RegisterFunctions(fns, vendors)
-	purchasingservice.RegisterFunctions(fns, purchasingservice.NewDomain(deps, nil, orders, nil))
+	purchasingservice.RegisterFunctions(fns, a.purchasing)
 	receivingservice.RegisterFunctions(fns, receivingmodule.NewReceiver(deps))
 	inventoryservice.RegisterFunctions(fns, inventory)
 	handler, err := adaptershttp.NewFunctionHandlerWithDeps(adaptershttp.FunctionHandlerDeps{Repo: repo, Registry: fns, Authz: authztest.RealAuthorizationPort()})
@@ -158,7 +166,11 @@ func (a *buyingApp) stock(productID, warehouseID string, quantity float64) {
 		a.tenantID, a.companyID, productID, warehouseID, quantity)
 }
 
-type caller struct{ user, role, company string }
+// caller is who sends a request; branches holds their role to some warehouses.
+type caller struct {
+	user, role, company string
+	branches            []string
+}
 
 func (a *buyingApp) send(router http.Handler, by caller, method, path string, body map[string]any) (*httptest.ResponseRecorder, map[string]any) {
 	a.t.Helper()
@@ -171,7 +183,7 @@ func (a *buyingApp) send(router http.Handler, by caller, method, path string, bo
 	if by.company == "" {
 		by.company = a.companyID
 	}
-	scope := tenant.Scope{TenantID: a.tenantID, CompanyID: by.company, UserID: by.user, Role: by.role}
+	scope := tenant.Scope{TenantID: a.tenantID, CompanyID: by.company, UserID: by.user, Role: by.role, Held: tenant.Held(by.branches, nil)}
 	h := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		router.ServeHTTP(w, r.WithContext(platformhttp.WithClaimsForTest(tenant.WithScope(r.Context(), scope),
 			&platformauth.Claims{UserID: scope.UserID, TenantID: a.tenantID, Role: by.role})))

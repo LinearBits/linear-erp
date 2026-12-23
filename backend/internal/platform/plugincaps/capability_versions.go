@@ -64,6 +64,7 @@ func AllCapabilityVersions() []CapabilityVersion {
 		CapSalesReporting,
 		CapFinanceDocuments,
 		CapInventoryLowStock,
+		CapInventoryReorder,
 		CapCatalogProductReads,
 		CapPurchasingCommitments,
 		CapForecastProductMove,

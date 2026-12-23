@@ -22,7 +22,8 @@ const lockPurchaseOrderSQL = `SELECT po.id, LOWER(COALESCE(po.status, '')), COAL
 			COALESCE(po.order_number, ''), COALESCE(v.name, ''),
 			COALESCE(po.subtotal, (SELECT COALESCE(SUM(i.line_total), 0) FROM purchase_order_items i
 				WHERE i.purchase_order_id = po.id AND i.tenant_id = po.tenant_id AND i.company_id = po.company_id AND i.deleted_at IS NULL))::float8,
-			COALESCE(po.payment_terms, ''), COALESCE(po.tax_total, 0)::float8, COALESCE(po.discount_total, 0)::float8
+			COALESCE(po.payment_terms, ''), COALESCE(po.tax_total, 0)::float8, COALESCE(po.discount_total, 0)::float8,
+			COALESCE(po.warehouse_id, '')
 		FROM purchase_orders po
 		LEFT JOIN vendors v ON v.id = po.supplier_id AND v.tenant_id = po.tenant_id AND v.company_id = po.company_id
 		WHERE po.id = $1 AND po.tenant_id::text = $2 AND po.company_id = $3 AND po.deleted_at IS NULL
@@ -80,7 +81,7 @@ func (p *purchasingReceivePort) LockPurchaseOrder(ctx context.Context, tenantID,
 		return po, nil, err
 	}
 	err = q.QueryRow(ctx, lockPurchaseOrderSQL, purchaseOrderID, tenantID, companyID).
-		Scan(&po.ID, &po.Status, &po.Currency, &po.SupplierID, &po.OrderNumber, &po.SupplierName, &approvedSubtotal, &po.PaymentTerms, &approvedTax, &orderDiscount)
+		Scan(&po.ID, &po.Status, &po.Currency, &po.SupplierID, &po.OrderNumber, &po.SupplierName, &approvedSubtotal, &po.PaymentTerms, &approvedTax, &orderDiscount, &po.WarehouseID)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return po, nil, apperr.NotFound("purchase order", purchaseOrderID)
 	}

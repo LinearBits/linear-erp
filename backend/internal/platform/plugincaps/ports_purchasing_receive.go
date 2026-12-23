@@ -9,6 +9,8 @@ type PurchaseOrderReceiptHead struct {
 	ID, Status, Currency, SupplierID, SupplierName, OrderNumber string
 	// PaymentTerms are the order's ("net_30"), which its supplier bills take.
 	PaymentTerms string
+	// WarehouseID is the warehouse the order is for, when it names one.
+	WarehouseID string
 }
 
 // PurchaseOrderReceiptLine is a locked purchase-order line; UnitCost is net
