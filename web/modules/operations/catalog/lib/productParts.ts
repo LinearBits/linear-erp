@@ -119,7 +119,8 @@ export function partProblem(
 export function supplyText(supply: ProductSupply, bundle: boolean): string {
   if (supply.problem) return `None: ${supply.limited_by ? '' : 'it '}${supply.problem}`;
   if (supply.available <= 0) return `None: there is not enough ${supply.limited_by}`;
-  // Nobody sells half a gift box; less than one is said as it is.
-  const whole = supply.available >= 1 ? Math.floor(supply.available + 1e-6) : supply.available;
+  // Nobody sells half a gift box; something made may come by the kilo.
+  const whole =
+    bundle && supply.available >= 1 ? Math.floor(supply.available + 1e-6) : supply.available;
   return `${formatQuantity(whole)} can be ${bundle ? 'sold' : 'made'}, then ${supply.limited_by} runs out`;
 }

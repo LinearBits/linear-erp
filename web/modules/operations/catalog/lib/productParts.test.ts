@@ -58,6 +58,9 @@ it('says how many the parts are enough for, and what runs out', () => {
   expect(supplyText({ ...supply, available: 17.5 }, true)).toBe(
     '17 can be sold, then Tea runs out',
   );
+  expect(supplyText({ ...supply, available: 17.5 }, false)).toBe(
+    '17.5 can be made, then Tea runs out',
+  );
   expect(supplyText({ ...supply, available: 0 }, false)).toBe('None: there is not enough Tea');
   expect(supplyText({ ...supply, available: 0, problem: 'Tea is archived' }, true)).toBe(
     'None: Tea is archived',
