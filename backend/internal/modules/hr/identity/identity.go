@@ -15,6 +15,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/LinearBits/linear-erp/internal/adapters/repository/postgres"
+	"github.com/LinearBits/linear-erp/internal/modules/hr/types"
 	"github.com/LinearBits/linear-erp/internal/pkg/companyday"
 	"github.com/LinearBits/linear-erp/internal/platform/db"
 	platformidentity "github.com/LinearBits/linear-erp/internal/platform/identity"
@@ -41,12 +42,17 @@ const companyTimezoneSQL = `COALESCE((SELECT c.timezone FROM companies c
 		WHERE c.id = employees.company_id AND c.tenant_id = employees.tenant_id), '')`
 
 // employmentEnd is when the last working day ends for the company (nil without
-// one), and whether that has passed.
-func (p *Port) employmentEnd(lastDay *time.Time, timezone string) (*time.Time, bool) {
+// one), and whether that has passed. As for the job that ends employments, an
+// old day nobody marked as a departure says nothing: they stayed, or the record
+// is untidy, and a person decides.
+func (p *Port) employmentEnd(lastDay *time.Time, leaving bool, timezone string) (*time.Time, bool) {
 	if lastDay == nil {
 		return nil, false
 	}
 	end := companyday.End(*lastDay, companyday.LocationNamed(timezone))
+	if !leaving && p.now().After(end.AddDate(0, 0, types.UnmarkedLastDayDays)) {
+		return nil, false
+	}
 	return &end, !p.now().Before(end)
 }
 
@@ -163,7 +169,7 @@ func (p *Port) EnsureOwnerEmployee(ctx context.Context, owner plugincaps.OwnerEm
 // AccountEmployments implements plugincaps.HRAccountsPort.
 func (p *Port) AccountEmployments(ctx context.Context, tenantID, userID, linkedEmployeeID string) ([]plugincaps.AccountEmployment, error) {
 	rows, err := postgres.Querier(ctx, p.pool).Query(ctx, `
-		SELECT id, COALESCE(company_id, ''), LOWER(COALESCE(employment_status, 'active')), termination_date, `+companyTimezoneSQL+`
+		SELECT id, COALESCE(company_id, ''), LOWER(COALESCE(employment_status, 'active')), termination_date, leaving_status IS NOT NULL, `+companyTimezoneSQL+`
 		FROM employees
 		WHERE tenant_id = $1::uuid AND deleted_at IS NULL AND NOT COALESCE(archived, false)
 			AND (user_id = NULLIF($2, '') OR id = NULLIF($3, ''))
@@ -176,11 +182,12 @@ func (p *Port) AccountEmployments(ctx context.Context, tenantID, userID, linkedE
 	for rows.Next() {
 		var e plugincaps.AccountEmployment
 		var lastDay *time.Time
+		var leaving bool
 		var timezone string
-		if err := rows.Scan(&e.ID, &e.CompanyID, &e.EmploymentStatus, &lastDay, &timezone); err != nil {
+		if err := rows.Scan(&e.ID, &e.CompanyID, &e.EmploymentStatus, &lastDay, &leaving, &timezone); err != nil {
 			return nil, fmt.Errorf("list account employments: %w", err)
 		}
-		_, e.Over = p.employmentEnd(lastDay, timezone)
+		_, e.Over = p.employmentEnd(lastDay, leaving, timezone)
 		out = append(out, e)
 	}
 	if err := rows.Err(); err != nil {
@@ -195,7 +202,7 @@ var tillStaffSQL = `
 		COALESCE(badge_id, ''), COALESCE(employment_status, 'active'),
 		COALESCE(allowed_warehouse_ids, '{}'::text[]),
 		COALESCE(allowed_register_ids, '{}'::text[]), last_pos_login_at,
-		termination_date, ` + companyTimezoneSQL + `
+		termination_date, leaving_status IS NOT NULL, ` + companyTimezoneSQL + `
 	FROM employees
 	WHERE tenant_id = $1 AND deleted_at IS NULL AND COALESCE(user_id, '') <> ''
 		AND ` + platformidentity.EmploymentWorksTillSQL("employment_status") + `
@@ -215,12 +222,13 @@ func (p *Port) TillStaff(ctx context.Context, q plugincaps.TillStaffQuery) ([]pl
 	for rows.Next() {
 		var r plugincaps.TillStaffRecord
 		var lastDay *time.Time
+		var leaving bool
 		var timezone string
-		if err := rows.Scan(&r.ID, &r.UserID, &r.TenantID, &r.CompanyID, &r.FullName, &r.POSRole, &r.PINHash, &r.BadgeID, &r.EmploymentStatus, &r.AllowedWarehouseIDs, &r.AllowedRegisterIDs, &r.LastPOSLoginAt, &lastDay, &timezone); err != nil {
+		if err := rows.Scan(&r.ID, &r.UserID, &r.TenantID, &r.CompanyID, &r.FullName, &r.POSRole, &r.PINHash, &r.BadgeID, &r.EmploymentStatus, &r.AllowedWarehouseIDs, &r.AllowedRegisterIDs, &r.LastPOSLoginAt, &lastDay, &leaving, &timezone); err != nil {
 			return nil, fmt.Errorf("list till staff: %w", err)
 		}
 		var over bool
-		if r.AccessEndsAt, over = p.employmentEnd(lastDay, timezone); over {
+		if r.AccessEndsAt, over = p.employmentEnd(lastDay, leaving, timezone); over {
 			continue
 		}
 		out = append(out, r)
@@ -269,19 +277,20 @@ func (p *Port) workingUserID(ctx context.Context, column, tenantID, companyID, v
 	ctx = postgres.ReadQueryCtx(ctx, p.pool)
 	var userID, timezone string
 	var lastDay *time.Time
-	err := postgres.Querier(ctx, p.pool).QueryRow(ctx, `SELECT COALESCE(user_id,''), termination_date, `+companyTimezoneSQL+`
+	var leaving bool
+	err := postgres.Querier(ctx, p.pool).QueryRow(ctx, `SELECT COALESCE(user_id,''), termination_date, leaving_status IS NOT NULL, `+companyTimezoneSQL+`
 		FROM employees
 		WHERE `+column+` = $1 AND tenant_id = $2 AND company_id = $3 AND deleted_at IS NULL
 			AND NOT COALESCE(archived, false)
 			AND `+platformidentity.EmploymentWorksTillSQL("employment_status")+`
-		LIMIT 1`, value, tenantID, companyID).Scan(&userID, &lastDay, &timezone)
+		LIMIT 1`, value, tenantID, companyID).Scan(&userID, &lastDay, &leaving, &timezone)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return "", nil
 		}
 		return "", err
 	}
-	if _, over := p.employmentEnd(lastDay, timezone); over {
+	if _, over := p.employmentEnd(lastDay, leaving, timezone); over {
 		return "", nil
 	}
 	return userID, nil
