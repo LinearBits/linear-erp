@@ -84,7 +84,7 @@ func TestGetPosUsersListsCashierByAccountRole(t *testing.T) {
 	}
 }
 
-// companyRoleUsers answers each user's role in the company.
+// companyRoleUsers answers each user's roles in the company, comma separated.
 type companyRoleUsers struct {
 	plugincaps.UserLookupPort
 	roles    map[string]string
@@ -95,8 +95,14 @@ func (u companyRoleUsers) FindByID(_ context.Context, id string) (map[string]any
 	return map[string]any{"id": id, "pos_only": u.tillOnly[id]}, nil
 }
 
-func (u companyRoleUsers) GetRoleForCompany(_ context.Context, userID, _ string) (string, error) {
-	return u.roles[userID], nil
+func (u companyRoleUsers) GetRolesForCompany(_ context.Context, userID, _ string) ([]plugincaps.CompanyRole, error) {
+	var held []plugincaps.CompanyRole
+	for _, role := range strings.Split(u.roles[userID], ",") {
+		if role != "" {
+			held = append(held, plugincaps.CompanyRole{RoleType: role})
+		}
+	}
+	return held, nil
 }
 
 // An invited manager (role on the account, none on the HR record) is listed
@@ -181,7 +187,7 @@ func (tillStaffPINs) UserIDByBadge(context.Context, string, string, string) (str
 	return "", nil
 }
 
-func (tillStaffPINs) UserIDByPINFingerprint(context.Context, string, string, string) (string, error) {
+func (tillStaffPINs) UserIDByPINFingerprint(context.Context, string, string, []string) (string, error) {
 	return "", nil
 }
 

@@ -1,13 +1,8 @@
-import {
-  createEntity,
-  erpRequest,
-  listEntities,
-  updateEntity,
-  uploadErpFile,
-  type ErpUploadedFile,
-} from '@erp-platform/api/client';
+import { createEntity, erpRequest, listEntities, sendErpFile } from '@erp-platform/api/client';
+import { addAttachment } from '@erp-platform/api/attachments';
 import type { ErpEntityField } from '@erp/kit/entity';
 import { ErpApiError, unwrapData } from '@erp-platform/api/http';
+import { bookingFields, suggestedBooking, type Booking, type LastBooking } from './billBooking';
 
 /** One line of a bill as printed. A figure the document does not show is null. */
 interface ExtractedBillLine {
@@ -74,7 +69,7 @@ export function fileProblem(file: { readonly name: string; readonly size: number
   return null;
 }
 
-/** Whether this server can read documents at all: asked before a file is stored for nothing. */
+/** Whether this server can read documents at all: asked before a file is sent for nothing. */
 async function readerSetUp(signal?: AbortSignal): Promise<boolean> {
   try {
     const status = unwrapData<{ readonly reason?: string }>(
@@ -87,24 +82,14 @@ async function readerSetUp(signal?: AbortSignal): Promise<boolean> {
   }
 }
 
-/** Stores the document in the workspace and has it read. Nothing is saved as a bill. */
-export async function readBill(
-  file: File,
-  signal?: AbortSignal,
-): Promise<{ readonly file: ErpUploadedFile; readonly reading: BillReading }> {
+/** Has a document read. It is not stored: `saveBill` keeps it with the bill. */
+export async function readBill(file: File, signal?: AbortSignal): Promise<BillReading> {
   if (!(await readerSetUp(signal))) throw new Error('Reading bills is not set up on this server.');
-  const stored = await uploadErpFile(file, file.name, signal);
-  const reading = unwrapData<BillReading>(
-    await erpRequest('/api/v1/ai/bill', {
-      method: 'POST',
-      body: { file_key: stored.key },
-      read: true,
-      signal,
-      // Reading a long scan takes longer than the default request timeout.
-      timeoutMs: 120_000,
-    }),
-  );
-  return { file: stored, reading };
+  return sendErpFile<BillReading>('/api/v1/ai/bill/files', file, file.name, {
+    signal,
+    // Sending a long scan and reading it takes longer than the default request timeout.
+    timeoutMs: 240_000,
+  });
 }
 
 /** A bill line being edited: what the ERP prices a line from. */
@@ -113,8 +98,12 @@ export interface DraftLine {
   readonly quantity: string;
   readonly unitPrice: string;
   readonly discount: string;
-  /** Freight or duty already added to stock costs: it clears the landed-cost account. */
-  readonly landedCost: boolean;
+  /** The tax rate the supplier charges on the line, in percent; empty taxes it by the company's rules. */
+  readonly taxRate: string;
+  /** Where the line is booked; null books it as the supplier's last bill did. */
+  readonly booking: Booking | null;
+  /** The branch, department or project the line is for; empty for none. */
+  readonly costCenterId: string;
 }
 
 /** Whether the line prices include tax for this bill, or as the company setting says. */
@@ -163,7 +152,9 @@ export const EMPTY_LINE: DraftLine = {
   quantity: '1',
   unitPrice: '',
   discount: '',
-  landedCost: false,
+  taxRate: '',
+  booking: null,
+  costCenterId: '',
 };
 
 /** The form for a bill entered by hand: dated today, with one empty line. */
@@ -207,7 +198,9 @@ export function draftOf(bill: ExtractedBill): BillDraft {
         quantity: priced ? text(line.quantity ?? 1) : '1',
         unitPrice: priced ? text(line.unit_price) : text(line.amount),
         discount: priced ? text(line.discount) : '',
-        landedCost: false,
+        taxRate: '',
+        booking: null,
+        costCenterId: '',
       };
     }),
   };
@@ -238,6 +231,9 @@ export function draftProblems(draft: BillDraft): readonly string[] {
     if (price === null || price < 0) problems.push(`Line ${index + 1} needs a price.`);
     if (discount === null || discount < 0)
       problems.push(`Line ${index + 1} has a discount that is not an amount.`);
+    const rate = line.taxRate.trim() === '' ? 0 : amountOf(line.taxRate);
+    if (rate === null || rate < 0 || rate > 100)
+      problems.push(`Line ${index + 1} has a tax rate that is not between 0 and 100.`);
   });
   return problems;
 }
@@ -247,10 +243,12 @@ export function draftProblems(draft: BillDraft): readonly string[] {
  * The ERP prices it from the lines with the company's tax rules, so no total
  * is sent. A currency is sent only when it is not the company's own, and
  * whether prices include tax only when the person chose it for this bill.
+ * `last` is how the supplier's last bill was booked, for the lines left as it was.
  */
 export function billPayload(
   draft: BillDraft,
   companyCurrency: string | undefined,
+  last: LastBooking = [],
 ): Record<string, unknown> {
   const currency = draft.currency.trim().toUpperCase();
   return {
@@ -267,12 +265,15 @@ export function billPayload(
       : {}),
     items: draft.lines.map((line) => {
       const discount = amountOf(line.discount) ?? 0;
+      const taxRate = amountOf(line.taxRate);
       return {
         description: line.description.trim(),
         quantity: amountOf(line.quantity) ?? 0,
         unit_price: amountOf(line.unitPrice) ?? 0,
         ...(discount > 0 ? { discount } : {}),
-        ...(line.landedCost ? { landed_cost: true } : {}),
+        ...(taxRate !== null ? { tax_rate: taxRate } : {}),
+        ...bookingFields(line.booking ?? suggestedBooking(last, line.description)),
+        ...(line.costCenterId ? { cost_center_id: line.costCenterId } : {}),
       };
     }),
   };
@@ -370,12 +371,12 @@ const figure = (value: unknown) =>
  */
 export async function saveBill(
   payload: Record<string, unknown>,
-  documentUrl?: string,
+  document?: File,
 ): Promise<SavedBill> {
   const created = await createEntity('Invoice', payload);
   if (typeof created.id !== 'string') throw new ErpApiError('The bill was not saved.', 0);
-  const attached = documentUrl
-    ? await updateEntity('Invoice', created.id, { attachments: [documentUrl] }).then(
+  const attached = document
+    ? await addAttachment('Invoice', created.id, document).then(
         () => true,
         () => false,
       )

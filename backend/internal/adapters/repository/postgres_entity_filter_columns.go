@@ -24,7 +24,7 @@ var defaultListColumnsByEntity = map[string][]string{
 	},
 	"salesorder": {
 		"id", "tenant_id", "company_id", "order_number", "customer_id", "customer_name",
-		"order_date", "total", "status", "payment_status", "created_at", "updated_at",
+		"order_date", "total", "status", "payment_status", "has_backorder", "created_at", "updated_at",
 		// raw_payload carries the rule decisions (logic_applied) the detail shows.
 		"approval_note", "raw_payload",
 	},
@@ -62,6 +62,11 @@ var defaultListColumnsByEntity = map[string][]string{
 		// role can be switched to and whether a note-only update wipes the
 		// assignment's expiry and default flag.
 		"status", "is_default", "valid_from", "expires_at",
+		// The branches the role is limited to: without them it would pass for
+		// one that covers the whole company.
+		// Whoever acts for a user later (an approval, a schedule, a notice)
+		// reads the branches their role is held to from this list.
+		"warehouse_ids",
 	},
 	"user": {
 		"id", "tenant_id", "default_company_id", "email", "full_name", "status",
@@ -123,6 +128,9 @@ var defaultListColumnsByEntity = map[string][]string{
 		// salary and employment_status are read by payroll run processing;
 		// omitting them made every listed employee's salary read as 0.
 		"salary", "employment_status",
+		// A leaver signs in at no till, and approves nothing, once their last
+		// working day has passed.
+		"termination_date", "leaving_status",
 		// user_id and badge_id identify who is signing in at the POS. Omitting
 		// them made every PIN login fail as "user_id or badge_id is required".
 		"user_id", "badge_id",

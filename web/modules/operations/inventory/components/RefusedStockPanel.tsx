@@ -6,6 +6,7 @@ import { invalidateErpResources, useErpResource } from '@erp-platform/api/useErp
 import { LoadFailed } from '@erp/components/CommerceBlocks';
 import { ErpSection } from '@erp/components/PageKit';
 import { errorText } from '@erp/components/useEntityTableParams';
+import { RefusedStockUnitsSheet, type RefusedStockLine } from './RefusedStockUnitsSheet';
 
 export interface RefusedStockPosting {
   readonly id: string;
@@ -14,6 +15,8 @@ export interface RefusedStockPosting {
   readonly operation: string;
   readonly reason: string;
   readonly failed_at: string;
+  /** The lines whose serial numbers or batches a person can choose. */
+  readonly lines?: readonly RefusedStockLine[];
 }
 
 const OPERATION_LABELS: Readonly<Record<string, string>> = {
@@ -29,7 +32,8 @@ export const REFUSED_STOCK_KEY = 'inventory:refused-stock-postings';
  * Invoice stock movements that were queued while inventory was off or
  * unreachable and that inventory then kept refusing (linear-erp
  * `listRefusedStockPostings`): the invoice stands but its stock never moved.
- * Retry once the stock is there, or dismiss one already put right by hand.
+ * Retry once the stock is there, choose the units of goods tracked by serial
+ * number or batch, or dismiss one already put right by hand.
  */
 export function RefusedStockPanel({ canEdit }: { readonly canEdit: boolean }) {
   const toast = useToast();
@@ -37,8 +41,11 @@ export function RefusedStockPanel({ canEdit }: { readonly canEdit: boolean }) {
     callErpFunction<readonly RefusedStockPosting[] | null>('listRefusedStockPostings', {}, signal),
   );
   const [busy, setBusy] = useState<string | null>(null);
+  const [choosing, setChoosing] = useState<string | null>(null);
   const [errors, setErrors] = useState<Readonly<Record<string, string>>>({});
   const rows = list.data ?? [];
+  // The list covers the whole company; a role held to some branches has no part in it.
+  if (list.errorStatus === 403) return null;
   if (list.error) {
     return (
       <ErpSection title="Stock that did not move" padded>
@@ -53,6 +60,14 @@ export function RefusedStockPanel({ canEdit }: { readonly canEdit: boolean }) {
   }
   if (rows.length === 0) return null;
 
+  const moved = () => {
+    invalidateErpResources(REFUSED_STOCK_KEY);
+    invalidateErpResources('entity:StockLevel:');
+    invalidateErpResources('entity:StockMovement:');
+    toast.push('Stock moved', 'success');
+  };
+  const chosen = rows.find((row) => row.id === choosing);
+
   const close = async (
     row: RefusedStockPosting,
     fn: 'retryRefusedStockPosting' | 'dismissRefusedStockPosting',
@@ -61,12 +76,12 @@ export function RefusedStockPanel({ canEdit }: { readonly canEdit: boolean }) {
     setErrors((prev) => ({ ...prev, [row.id]: '' }));
     try {
       await callErpFunction(fn, { id: row.id });
-      invalidateErpResources(REFUSED_STOCK_KEY);
       if (fn === 'retryRefusedStockPosting') {
-        invalidateErpResources('entity:StockLevel:');
-        invalidateErpResources('entity:StockMovement:');
+        moved();
+        return;
       }
-      toast.push(fn === 'retryRefusedStockPosting' ? 'Stock moved' : 'Dismissed', 'success');
+      invalidateErpResources(REFUSED_STOCK_KEY);
+      toast.push('Dismissed', 'success');
     } catch (err) {
       setErrors((prev) => ({ ...prev, [row.id]: errorText(err, 'The stock did not move.') }));
     } finally {
@@ -78,7 +93,8 @@ export function RefusedStockPanel({ canEdit }: { readonly canEdit: boolean }) {
     <ErpSection id="refused-stock" title="Stock that did not move" count={rows.length} padded>
       <p className="text-sm text-ink2">
         These invoices were issued while stock could not be moved, and moving it was refused. Retry
-        once the stock is there, or dismiss one you already put right by hand.
+        once the stock is there, choose the serial numbers or batches if none were chosen, or
+        dismiss one you already put right by hand.
       </p>
       <ul className="mt-2 flex flex-col divide-y divide-edge">
         {rows.map((row) => (
@@ -107,6 +123,11 @@ export function RefusedStockPanel({ canEdit }: { readonly canEdit: boolean }) {
                 >
                   Retry
                 </Btn>
+                {!!row.lines?.length && (
+                  <Btn size="sm" disabled={busy !== null} onClick={() => setChoosing(row.id)}>
+                    Choose units
+                  </Btn>
+                )}
                 <Btn
                   size="sm"
                   disabled={busy !== null}
@@ -119,6 +140,16 @@ export function RefusedStockPanel({ canEdit }: { readonly canEdit: boolean }) {
           </li>
         ))}
       </ul>
+      {chosen && (
+        <RefusedStockUnitsSheet
+          posting={chosen}
+          onClose={() => setChoosing(null)}
+          onMoved={() => {
+            setChoosing(null);
+            moved();
+          }}
+        />
+      )}
     </ErpSection>
   );
 }

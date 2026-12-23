@@ -4,6 +4,7 @@ import { roundMoney } from './checkout';
 import { fromMinor, lineNote, toMinor, type CartLine, type CartTotals } from './cart';
 import { giftCardSaleItem } from './giftCardSale';
 import type { AppliedPromotionMatch } from './posApi';
+import type { OrderType } from './tableService';
 
 /**
  * How a sale is paid, checked the way checkout settles it (sales
@@ -12,6 +13,14 @@ import type { AppliedPromotionMatch } from './posApi';
  * rest. Non-cash tenders may never pay more than what is left, so only cash
  * gives change. Every sum runs in minor units of the sale currency.
  */
+
+/** Money that reaches the bank outside the till, taken against its reference. */
+export const REFERENCED_METHODS = ['mobile_payment', 'bank_transfer', 'check'] as const;
+export type ReferencedMethod = (typeof REFERENCED_METHODS)[number];
+
+export function isReferenced(method: string): method is ReferencedMethod {
+  return (REFERENCED_METHODS as readonly string[]).includes(method);
+}
 
 export type TenderEntry =
   | { readonly id: string; readonly method: 'cash'; readonly amount: number }
@@ -51,7 +60,27 @@ export type TenderEntry =
       readonly balance: number;
       readonly returnId: string;
       readonly originalSaleId: string;
+    }
+  | {
+      readonly id: string;
+      readonly method: ReferencedMethod;
+      readonly amount: number;
+      /** The wallet's or bank's transaction number, or the number on the cheque. */
+      readonly reference: string;
+    }
+  | {
+      readonly id: string;
+      readonly method: 'account_credit';
+      readonly amount: number;
+      /** What the customer's credit limit still leaves. */
+      readonly balance: number;
     };
+
+function isReferencedEntry(
+  entry: TenderEntry,
+): entry is Extract<TenderEntry, { method: ReferencedMethod }> {
+  return isReferenced(entry.method);
+}
 
 export interface TenderSummary {
   readonly due: number;
@@ -61,6 +90,10 @@ export interface TenderSummary {
   readonly exchangeCredit: number;
   readonly cash: number;
   readonly card: number;
+  /** Mobile wallets, bank transfers and cheques. */
+  readonly referenced: number;
+  /** Charged to the customer's account. */
+  readonly account: number;
   readonly paid: number;
   /** Still to pay (0 once covered). */
   readonly outstanding: number;
@@ -72,6 +105,16 @@ export interface TenderSummary {
 
 export const STORED_VALUE_PAYS_NO_TIP =
   'Gift cards, points and credit pay at most the sale total. Pay the tip with cash or card.';
+
+export const REFERENCE_MISSING: Readonly<Record<ReferencedMethod, string>> = {
+  mobile_payment: 'Type the wallet’s transaction number.',
+  bank_transfer: 'Type the bank transfer’s reference.',
+  check: 'Type the number on the cheque.',
+};
+
+/** The most the server keeps of one: a sale queued offline with more would never sync. */
+const REFERENCE_MAX = 64;
+export const REFERENCE_TOO_LONG = `Type only the number: a payment reference has at most ${REFERENCE_MAX} characters.`;
 
 export function summarizeTenders(
   due: number,
@@ -89,6 +132,8 @@ export function summarizeTenders(
   let exchangeCredit = 0;
   let cash = 0;
   let card = 0;
+  let referenced = 0;
+  let account = 0;
   const problems: string[] = [];
   for (const entry of entries) {
     const amount = m(entry.amount);
@@ -112,26 +157,36 @@ export function summarizeTenders(
         problems.push(`Exchange credit holds only ${formatAmount(entry.balance)}.`);
       }
       exchangeCredit += amount;
+    } else if (entry.method === 'account_credit') {
+      if (amount > m(entry.balance)) {
+        problems.push(`The credit limit leaves only ${formatAmount(entry.balance)}.`);
+      }
+      account += amount;
+    } else if (isReferencedEntry(entry)) {
+      const reference = entry.reference.trim();
+      if (!reference) problems.push(REFERENCE_MISSING[entry.method]);
+      else if ([...reference].length > REFERENCE_MAX) problems.push(REFERENCE_TOO_LONG);
+      referenced += amount;
     } else if (entry.method === 'cash') cash += amount;
     else card += amount;
   }
   if (gift > dueM) problems.push('Gift cards cover more than the amount due.');
   if (
     storedValueCap !== undefined &&
-    gift + loyalty + storeCredit + exchangeCredit > m(storedValueCap)
+    gift + loyalty + storeCredit + exchangeCredit + account > m(storedValueCap)
   ) {
     problems.push(STORED_VALUE_PAYS_NO_TIP);
   }
   const afterGift = Math.max(0, dueM - gift);
   if (loyalty > afterGift) problems.push('Points are worth more than what is left to pay.');
   const remaining = Math.max(0, afterGift - loyalty);
-  const nonCashRemainder = storeCredit + exchangeCredit + card;
-  if (card > remaining && storeCredit === 0 && exchangeCredit === 0) {
+  const nonCashRemainder = storeCredit + exchangeCredit + account + referenced + card;
+  if (card > remaining && nonCashRemainder === card) {
     problems.push('Card payments are more than what is left to pay.');
   } else if (nonCashRemainder > remaining) {
     problems.push('Non-cash payments are more than what is left to pay.');
   }
-  const paid = gift + loyalty + storeCredit + exchangeCredit + cash + card;
+  const paid = gift + loyalty + nonCashRemainder + cash;
   const outstanding = Math.max(0, dueM - paid);
   const change = paid > dueM ? Math.min(paid - dueM, cash) : 0;
   const unique = [...new Set(problems)];
@@ -143,6 +198,8 @@ export function summarizeTenders(
     exchangeCredit: fromMinor(exchangeCredit, decimals),
     cash: fromMinor(cash, decimals),
     card: fromMinor(card, decimals),
+    referenced: fromMinor(referenced, decimals),
+    account: fromMinor(account, decimals),
     paid: fromMinor(paid, decimals),
     outstanding: fromMinor(outstanding, decimals),
     change: fromMinor(change, decimals),
@@ -192,6 +249,8 @@ export function quickCash(amount: number, decimals: number): number[] {
 export interface CheckoutLine {
   readonly line: CartLine;
   readonly unitPrice: number;
+  /** The serial numbers or batches it takes, as `picksPayload` words them. */
+  readonly units?: Readonly<Record<string, unknown>> | undefined;
 }
 
 /** The `processSaleTransaction` request for a cart and its tenders. */
@@ -209,22 +268,22 @@ export function buildCheckoutPayload(input: {
   readonly couponCode?: string | undefined;
   readonly couponDiscount?: number | undefined;
   readonly notes?: string | undefined;
+  /** The age the cashier checked the buyer to have, when a line needs it. */
+  readonly verifiedAge?: number | undefined;
+  /** How the order is served, on a till that serves tables. */
+  readonly orderType?: OrderType | undefined;
+  /** Who sold it, when that is not the cashier. */
+  readonly salesRepId?: string | undefined;
+  /** The online order this sale pays for. */
+  readonly onlineOrderId?: string | undefined;
   readonly formatAmount: (n: number) => string;
   readonly idempotencyKey: string;
 }): Record<string, unknown> {
   const { totals, decimals, tenders, summary } = input;
   const r = (n: number) => roundMoney(n, decimals);
   const payable = tenders.filter(
-    (
-      t,
-    ): t is Extract<
-      TenderEntry,
-      { method: 'cash' | 'card' | 'store_credit' | 'exchange_credit' }
-    > =>
-      t.method === 'cash' ||
-      t.method === 'card' ||
-      t.method === 'store_credit' ||
-      t.method === 'exchange_credit',
+    (t): t is Exclude<TenderEntry, { method: 'gift_card' | 'loyalty' }> =>
+      t.method !== 'gift_card' && t.method !== 'loyalty',
   );
   const giftCards = tenders.filter(
     (t): t is Extract<TenderEntry, { method: 'gift_card' }> => t.method === 'gift_card',
@@ -252,6 +311,12 @@ export function buildCheckoutPayload(input: {
       .filter((c) => c.reference.trim())
       .map((c) => ({ amount: r(c.amount), reference: c.reference.trim() }));
   }
+  const references = payable.flatMap((t) =>
+    isReferencedEntry(t) && t.reference.trim()
+      ? [{ method: t.method, amount: r(t.amount), reference: t.reference.trim() }]
+      : [],
+  );
+  if (references.length > 0) paymentDetails['tender_references'] = references;
   if (exchange) {
     paymentDetails['exchange_return_id'] = exchange.returnId;
     paymentDetails['original_sale_id'] = exchange.originalSaleId;
@@ -259,7 +324,7 @@ export function buildCheckoutPayload(input: {
 
   const tip = r(Math.max(0, input.tipAmount ?? 0));
   const receivedTotal = r(
-    summary.cash + summary.card + summary.storeCredit + summary.exchangeCredit,
+    summary.cash + summary.card + summary.referenced + summary.storeCredit + summary.exchangeCredit,
   );
 
   return {
@@ -267,7 +332,7 @@ export function buildCheckoutPayload(input: {
     session_id: input.session.id,
     ...(input.customer ? { customer_id: input.customer.id } : {}),
     customer_name: input.customer?.name ?? 'Walk-in customer',
-    items: input.lines.map(({ line, unitPrice }, i) => {
+    items: input.lines.map(({ line, unitPrice, units }, i) => {
       if (line.giftCard) return giftCardSaleItem({ ...line, giftCard: line.giftCard }, decimals);
       const t = totals.lines[i];
       const note = lineNote(line, input.formatAmount);
@@ -295,6 +360,7 @@ export function buildCheckoutPayload(input: {
         ...(openPrice ? { open_price: true } : {}),
         ...(note ? { notes: note } : {}),
         ...(line.appointmentId ? { appointment_id: line.appointmentId } : {}),
+        ...units,
       };
     }),
     subtotal: totals.subtotal,
@@ -309,7 +375,7 @@ export function buildCheckoutPayload(input: {
       : {}),
     amount_received: receivedTotal,
     change_given: summary.change,
-    amount_to_account: 0,
+    amount_to_account: summary.account,
     ...(input.appliedPromotions && input.appliedPromotions.length > 0
       ? { applied_promotions: input.appliedPromotions }
       : {}),
@@ -326,6 +392,13 @@ export function buildCheckoutPayload(input: {
     ...(points > 0 ? { loyalty_points_redeemed: points, loyalty_discount: summary.loyalty } : {}),
     payment_details: paymentDetails,
     ...(input.notes?.trim() ? { notes: input.notes.trim() } : {}),
+    ...(input.verifiedAge ? { verified_age: input.verifiedAge } : {}),
+    ...(input.orderType ? { order_type: input.orderType } : {}),
+    ...(input.salesRepId ? { sales_rep_id: input.salesRepId } : {}),
+    ...(input.onlineOrderId ? { online_order_id: input.onlineOrderId } : {}),
+    ...(input.orderType && totals.serviceCharge
+      ? { service_charge: totals.serviceCharge.amount }
+      : {}),
     idempotency_key: input.idempotencyKey,
   };
 }
@@ -351,6 +424,13 @@ export function tenderLines(
         return { label: 'Store credit', amount: t.amount };
       case 'exchange_credit':
         return { label: 'Exchange credit', amount: t.amount };
+      case 'account_credit':
+        return { label: 'On account', amount: t.amount };
+      default:
+        return {
+          label: [paymentLabel(t.method), t.reference.trim()].filter(Boolean).join(' · '),
+          amount: t.amount,
+        };
     }
   });
 }
@@ -360,7 +440,13 @@ const PAYMENT_LABELS: Readonly<Record<string, string>> = {
   card: 'Card',
   credit_card: 'Card',
   debit_card: 'Card',
-  mobile: 'Mobile',
+  mobile: 'Mobile wallet',
+  mobile_payment: 'Mobile wallet',
+  bank_transfer: 'Bank transfer',
+  check: 'Cheque',
+  exchange: 'Exchange credit',
+  account: 'On account',
+  bank: 'Bank transfer',
   gift_card: 'Gift card',
   loyalty: 'Points',
   loyalty_points: 'Points',
@@ -370,11 +456,28 @@ const PAYMENT_LABELS: Readonly<Record<string, string>> = {
   credit: 'On account',
 };
 
-function paymentLabel(method: string): string {
+export function paymentLabel(method: string): string {
   const key = method.trim().toLowerCase();
   if (PAYMENT_LABELS[key]) return PAYMENT_LABELS[key];
   const words = key.replace(/_/g, ' ');
   return words ? words.charAt(0).toUpperCase() + words.slice(1) : 'Payment';
+}
+
+/** The wallet, bank transfer and cheque references kept with a sale, by method. */
+export function tenderReferences(details: unknown): ReadonlyMap<string, string> {
+  const rows =
+    details && typeof details === 'object'
+      ? (details as Record<string, unknown>)['tender_references']
+      : null;
+  const out = new Map<string, string>();
+  if (!Array.isArray(rows)) return out;
+  for (const row of rows as unknown[]) {
+    if (!row || typeof row !== 'object') continue;
+    const { method, reference } = row as Record<string, unknown>;
+    if (typeof method !== 'string' || typeof reference !== 'string' || !reference.trim()) continue;
+    out.set(method, [out.get(method), reference.trim()].filter(Boolean).join(', '));
+  }
+  return out;
 }
 
 /**
@@ -385,7 +488,10 @@ function paymentLabel(method: string): string {
 export function receiptTendersFromPayments(
   payments: readonly Readonly<Record<string, unknown>>[],
   change: number,
+  /** The sale's `payment_details`, for the references kept with it. */
+  details?: unknown,
 ): readonly { readonly label: string; readonly amount: number }[] {
+  const references = tenderReferences(details);
   const completed = payments.filter(
     (p) =>
       String(p['status'] ?? '').toLowerCase() === 'completed' &&
@@ -397,7 +503,12 @@ export function receiptTendersFromPayments(
     if (String(p['payment_method']).trim().toLowerCase() === 'cash') cashAt = i;
   });
   return completed.map((p, i) => ({
-    label: paymentLabel(String(p['payment_method'])),
+    label: [
+      paymentLabel(String(p['payment_method'])),
+      references.get(String(p['payment_method']).trim().toLowerCase()),
+    ]
+      .filter(Boolean)
+      .join(' · '),
     amount: Number(p['amount']) + (i === cashAt && change > 0 ? change : 0),
   }));
 }

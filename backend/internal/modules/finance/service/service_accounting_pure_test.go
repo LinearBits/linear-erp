@@ -52,10 +52,3 @@ func TestBuildSalesInvoiceLedgerEntries_BalancedDebitCredit_BWC511(t *testing.T)
 		t.Fatalf("unbalanced journal entries debit=%v credit=%v", debit, credit)
 	}
 }
-
-func TestBuildPurchaseInvoiceLedgerEntries(t *testing.T) {
-	entries := buildPurchaseInvoiceLedgerEntries("t1", "c1", 200, "PI-1", "sup-1", "ap-1", "exp-1", "expense")
-	if len(entries) != 2 || entries[0].Debit != 200 {
-		t.Fatalf("entries=%+v", entries)
-	}
-}

@@ -75,7 +75,12 @@ func breakGlassAuditRecorder(w platformaudit.Writer) breakglass.Recorder {
 func buildJWTManager(cfg platformcfg.Config, rdb *redis.Client) (*platformauth.JWTManager, error) {
 	// Manager approval tokens are HMAC-signed with their own key derived from
 	// APP_ENCRYPTION_KEY, so rotating the JWT keys does not void pending approvals.
-	approval.SetSigningSecret(hex.EncodeToString(secretbox.DeriveKey(cfg.EncryptionKey, "approval-token")))
+	approvalKeys := secretbox.DeriveKeys(cfg.EncryptionKey, cfg.EncryptionKeysPrevious, "approval-token")
+	previousKeys := make([]string, 0, len(cfg.EncryptionKeysPrevious))
+	for _, key := range approvalKeys[1:] {
+		previousKeys = append(previousKeys, hex.EncodeToString(key))
+	}
+	approval.SetSigningSecret(hex.EncodeToString(approvalKeys[0]), previousKeys...)
 	if rdb != nil {
 		approval.SetNonceStore(approval.NewRedisNonceStore(rdb))
 	}

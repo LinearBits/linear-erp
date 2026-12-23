@@ -2,7 +2,6 @@ package rbac
 
 import (
 	"context"
-	"time"
 
 	authrepo "github.com/LinearBits/linear-erp/internal/modules/auth/repository"
 	platformaudit "github.com/LinearBits/linear-erp/internal/platform/audit"
@@ -12,11 +11,6 @@ import (
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 )
 
-// RateLimiter limits repeated role switches.
-type RateLimiter interface {
-	Allow(ctx context.Context, key string, limit int, window time.Duration) (bool, error)
-}
-
 // Deps are the RBAC service's collaborators.
 type Deps struct {
 	Directory       *authrepo.RoleAssignmentDirectory
@@ -24,7 +18,6 @@ type Deps struct {
 	CRUD            plugincaps.CRUDPort
 	Users           authrepo.UserRepository
 	TxMgr           db.TxManager
-	RateLimiter     RateLimiter
 	Audit           platformaudit.Writer
 	// Tokens ends the access tokens of a user whose roles changed; nil
 	// leaves them to expire.
@@ -38,14 +31,13 @@ type Service struct {
 	crud            plugincaps.CRUDPort
 	users           authrepo.UserRepository
 	txMgr           db.TxManager
-	rateLimiter     RateLimiter
 	audit           platformaudit.Writer
 	tokens          TokenRevoker
 }
 
 // NewService wires RBAC orchestration over its dependencies.
 func NewService(d Deps) *Service {
-	return &Service{directory: d.Directory, accessSummaries: d.AccessSummaries, crud: d.CRUD, users: d.Users, txMgr: d.TxMgr, rateLimiter: d.RateLimiter, audit: d.Audit, tokens: d.Tokens}
+	return &Service{directory: d.Directory, accessSummaries: d.AccessSummaries, crud: d.CRUD, users: d.Users, txMgr: d.TxMgr, audit: d.Audit, tokens: d.Tokens}
 }
 
 // withTx runs fn in a transaction; RBAC writes always need one.

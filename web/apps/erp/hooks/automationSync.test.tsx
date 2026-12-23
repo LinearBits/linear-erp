@@ -1,0 +1,34 @@
+/**
+ * @vitest-environment happy-dom
+ */
+import { renderHook, waitFor } from '@testing-library/react';
+import { afterEach, expect, it, vi } from 'vitest';
+
+vi.mock('@erp-platform/api/session', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@erp-platform/api/session')>()),
+  currentSelection: () => ({ tenantId: 't1', companyId: 'c1' }),
+}));
+vi.mock('@linearbits/shared/api/request', async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  apiUrl: (path: string) => `https://api.example.test${path}`,
+}));
+
+import { useAutomationChangeSync } from './automationSync';
+
+afterEach(() => vi.unstubAllGlobals());
+
+it('listens on the API address and passes a change on', async () => {
+  const fetched = vi
+    .fn()
+    .mockResolvedValue(
+      new Response(': connected\n\nevent: change\ndata: {"kind":"workflow","id":"w1"}\n\n'),
+    );
+  vi.stubGlobal('fetch', fetched);
+  const onEvent = vi.fn();
+  const { unmount } = renderHook(() => useAutomationChangeSync(onEvent));
+  await waitFor(() => expect(onEvent).toHaveBeenCalledWith({ kind: 'workflow', id: 'w1' }));
+  expect(fetched.mock.calls[0]?.[0]).toBe(
+    'https://api.example.test/api/v1/workflow/tenants/t1/events/stream',
+  );
+  unmount();
+});

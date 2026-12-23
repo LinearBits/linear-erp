@@ -169,7 +169,7 @@ func TestReturnJournalMirrorsSaleJournalForEveryTenderMix(t *testing.T) {
 						t.Fatalf("a gift card or points portion became store credit: %+v", tenders)
 					}
 				}
-				lines := returnJournalLines("R-1", 2, tax, tenders, nil)
+				lines := returnJournalLines("R-1", 2, tax, 0, tenders, nil)
 				debit, credit, ret := journalTotals(lines)
 				if math.Abs(debit-credit) > 0.001 {
 					t.Fatalf("unbalanced return: debit %v credit %v (%+v)", debit, credit, lines)
@@ -605,7 +605,7 @@ func TestClaimExchangeCredit(t *testing.T) {
 // A yen return journals whole yen, and role limits and approvals compare in
 // whole yen too.
 func TestReturnMoneyFollowsTheSaleCurrency(t *testing.T) {
-	lines := returnJournalLines("R-JPY", 0, 90.6, []returnRefundTender{{Method: "cash", Amount: 1000.4}}, nil)
+	lines := returnJournalLines("R-JPY", 0, 90.6, 0, []returnRefundTender{{Method: "cash", Amount: 1000.4}}, nil)
 	for _, l := range lines {
 		if l.Debit != math.Trunc(l.Debit) || l.Credit != math.Trunc(l.Credit) {
 			t.Fatalf("yen journal line %+v is not in whole yen", l)

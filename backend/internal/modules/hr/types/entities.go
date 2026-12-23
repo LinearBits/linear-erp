@@ -48,4 +48,12 @@ type Attendance struct {
 	ClockOut   *time.Time `json:"clock_out,omitempty" db:"clock_out"`
 	Status     string     `json:"status"              db:"status"`
 	Notes      string     `json:"notes"               db:"notes"`
+
+	ClockInSource      string `json:"clock_in_source,omitempty"       db:"clock_in_source"`
+	ClockInRegisterID  string `json:"clock_in_register_id,omitempty"  db:"clock_in_register_id"`
+	ClockOutSource     string `json:"clock_out_source,omitempty"      db:"clock_out_source"`
+	ClockOutRegisterID string `json:"clock_out_register_id,omitempty" db:"clock_out_register_id"`
+	// TimesheetLockedID is the submitted or approved timesheet of the day that
+	// does not have these hours; empty when the timesheet agrees.
+	TimesheetLockedID string `json:"timesheet_locked_id" db:"timesheet_locked_id"`
 }

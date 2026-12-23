@@ -9,6 +9,7 @@ import (
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
 	"github.com/LinearBits/linear-erp/internal/platform/pluginkit"
+	"github.com/LinearBits/linear-erp/internal/testutil/authztest"
 	"github.com/LinearBits/linear-erp/internal/testutil/depstest"
 )
 
@@ -264,6 +265,7 @@ func (l *ledgerAndItems) OpenItems(_ context.Context, _, _, side string, _ time.
 func cashForecastService(lookup *ledgerAndItems, company map[string]any) ReportService {
 	reg := pluginkit.NewServiceRegistry()
 	reg.Register(plugincaps.CapFinanceLookup, lookup)
+	reg.Register(plugincaps.CapAuthorization, authztest.RealAuthorizationPort())
 	repo := newMockRepo()
 	repo.seed("Company", company)
 	return NewService(depstest.Complete(pluginkit.ServiceDeps{CRUD: repo, Registry: reg}))

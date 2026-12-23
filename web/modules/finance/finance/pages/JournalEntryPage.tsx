@@ -35,6 +35,7 @@ import {
   journalViewRows,
   lineProblems,
   linesFromEntries,
+  parseAmount,
   type JournalLineDraft,
 } from '../lib/journalDraft';
 import {
@@ -42,14 +43,18 @@ import {
   JOURNAL_STARTER_PRESETS,
   type JournalStarterPreset,
 } from '../lib/journalPresets';
+import { spreadPlan } from '../lib/journalSchedule';
 import { financePath } from '../lib/links';
 import { sourceDocumentLink } from '../lib/sourceDocs';
 import { JournalLinesEditor, JournalLinesView } from '../ui/JournalLines';
 import { JournalHeaderFields, JournalMeta, type JournalHeader } from '../ui/JournalParts';
+import { JournalScheduleFields, JournalScheduleSection, SpreadFields } from '../ui/JournalSchedule';
 import { Notice } from '../ui/Notice';
 import { PanelSkeleton } from '../ui/ReportParts';
 import { useAccounts } from '../ui/useAccounts';
+import { useCostCenters } from '../ui/useCostCenters';
 import { useJournalActions } from '../ui/useJournalActions';
+import { useJournalSchedule } from '../ui/useJournalSchedule';
 
 const STATUS_OPTIONS: readonly ErpFieldOption[] =
   journalsSurface.fields.find((f) => f.key === 'status')?.options ?? [];
@@ -58,7 +63,15 @@ const MANUAL_TYPES = [
   { value: 'general', label: 'General' },
   { value: 'adjustment', label: 'Adjustment' },
 ] as const;
-const LEDGER_FIELDS = ['account_id', 'debit', 'credit', 'notes', 'description', 'transaction_date'];
+const LEDGER_FIELDS = [
+  'account_id',
+  'cost_center_id',
+  'debit',
+  'credit',
+  'notes',
+  'description',
+  'transaction_date',
+];
 
 const text = (record: ErpRecord | undefined, key: string): string => {
   const value = record?.[key];
@@ -94,6 +107,7 @@ export default function JournalEntryPage() {
 
   const emptyProblems = useMemo<ReadonlyMap<string, string>>(() => new Map(), []);
   const accounts = useAccounts();
+  const costCenters = useCostCenters();
   const journal = useErpResource<ErpRecord>(
     journalId ? `entity:JournalEntry:record:${journalId}` : null,
     (signal) => getEntity('JournalEntry', journalId, signal),
@@ -121,8 +135,16 @@ export default function JournalEntryPage() {
   const [touched, setTouched] = useState(false);
   const [confirmCancel, setConfirmCancel] = useState(false);
   const [activePresetId, setActivePresetId] = useState<string | null>(null);
+  const schedule = useJournalSchedule(
+    journalId,
+    journal.data,
+    editable ? header.journal_date : text(journal.data, 'journal_date').slice(0, 10),
+  );
+
+  const activePreset = JOURNAL_STARTER_PRESETS.find((p) => p.id === activePresetId);
 
   const selectPreset = (preset: JournalStarterPreset | null) => {
+    if (activePreset?.spread) schedule.reset();
     if (!preset) {
       setActivePresetId(null);
       setHeader(headerOf(undefined, header.journal_date || today));
@@ -133,6 +155,28 @@ export default function JournalEntryPage() {
     setActivePresetId(preset.id);
     setHeader(next.header);
     setLines(next.lines);
+  };
+
+  const spread = (total: string, months: string): string | null => {
+    const plan = spreadPlan(
+      parseAmount(total) ?? 0,
+      Number(months.trim() || Number.NaN),
+      header.journal_date,
+      decimals,
+    );
+    if (!plan) return 'Enter what was paid and a number of months from 2 to 600.';
+    const part = plan.part.toFixed(decimals);
+    setLines((current) =>
+      current.map((line, i) =>
+        i === 0 ? { ...line, debit: part } : i === 1 ? { ...line, credit: part } : line,
+      ),
+    );
+    schedule.change({
+      ...plan.schedule,
+      reverseOn: schedule.schedule.reverseOn,
+      autoPost: schedule.schedule.autoPost,
+    });
+    return null;
   };
 
   // What the server holds as far as the editor knows: the journal last loaded or saved.
@@ -190,6 +234,7 @@ export default function JournalEntryPage() {
     lines,
     accounts: accountById,
     decimals,
+    schedule,
     onSaved: () => {
       setTouched(false);
       setBaseline(journalSignature(header, lines));
@@ -199,7 +244,7 @@ export default function JournalEntryPage() {
     onCancelled: journal.reload,
   });
   const { busy, error, postBlockers } = actions;
-  const dirty = editable && journalSignature(header, lines) !== baseline;
+  const dirty = schedule.dirty || (editable && journalSignature(header, lines) !== baseline);
   const { guard, prompt } = useUnsavedChanges(dirty, {
     body: 'This journal has edits that are not saved as a draft.',
   });
@@ -363,6 +408,7 @@ export default function JournalEntryPage() {
                       );
                     })}
                   </div>
+                  {activePreset?.spread && <SpreadFields onSpread={spread} />}
                 </div>
               )}
               <ErpSection title="Journal" padded landmark>
@@ -387,6 +433,7 @@ export default function JournalEntryPage() {
                 accountGroups={grouped}
                 inactive={refs.inactive}
                 accountLabel={accountLabel}
+                costCenters={costCenters.centers}
                 problems={touched ? problemsByLine : emptyProblems}
                 totals={totals}
                 decimals={decimals}
@@ -399,6 +446,25 @@ export default function JournalEntryPage() {
                 }}
                 onAdd={() => setLines((current) => [...current, emptyLine()])}
               />
+
+              <ErpSection title="Repeat and reverse" padded>
+                <JournalScheduleFields
+                  schedule={schedule.schedule}
+                  problems={schedule.problems}
+                  journalDate={header.journal_date}
+                  today={today}
+                  canRepeat={can('journalentry:edit') && !text(journal.data, 'recurring_source_id')}
+                  canPost={canWrite}
+                  onChange={schedule.change}
+                />
+                {schedule.schedule.lastAmount > 0 && (
+                  <p className={cn(chromeText.sm, 'm-0 mt-2 text-ink3')}>
+                    {totals.debit === schedule.schedule.partAmount
+                      ? `The last copy is for ${money(schedule.schedule.lastAmount)}, so the parts add up to the whole.`
+                      : 'The amounts were changed, so every copy is for the same amount as this journal.'}
+                  </p>
+                )}
+              </ErpSection>
 
               {error && <Notice id={errorId}>{error}</Notice>}
               <ErpToolbar
@@ -438,14 +504,27 @@ export default function JournalEntryPage() {
               />
             </ErpStack>
           ) : journalId && journal.data ? (
-            <JournalLinesView
-              rows={viewRows}
-              journalDate={text(journal.data, 'journal_date')}
-              postedAt={status === 'posted' ? text(journal.data, 'posted_at') : undefined}
-              loading={ledger.loading}
-              accountLabel={accountLabel}
-              money={money}
-            />
+            <>
+              <JournalLinesView
+                rows={viewRows}
+                journalDate={text(journal.data, 'journal_date')}
+                postedAt={status === 'posted' ? text(journal.data, 'posted_at') : undefined}
+                loading={ledger.loading}
+                accountLabel={accountLabel}
+                costCenterLabel={costCenters.labelOf}
+                money={money}
+              />
+              <JournalScheduleSection
+                key={journalId}
+                journalId={journalId}
+                record={journal.data}
+                state={schedule}
+                today={today}
+                money={money}
+                canRepeat={can('journalentry:edit')}
+                canPost={canWrite}
+              />
+            </>
           ) : journalId ? (
             <ErpSection title="Lines" collapsible={false}>
               <PanelSkeleton label="Loading the journal" lines={4} />

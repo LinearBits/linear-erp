@@ -1,6 +1,7 @@
 import { useCallback, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useAppRuntime } from '@/lib/runtime/RuntimeContext';
+import { LIVE_QUERY } from '@erp-platform/api/liveQuery';
 import { ErpApiError } from '@erp-platform/api/http';
 import { ensureReactFlowCssLoaded } from '@/shell/erpHostSeam';
 import { errorMessage, getWorkflow, type WorkflowDocument } from '../lib/workflowApi';
@@ -25,7 +26,7 @@ export function useWorkflowDocument(workflowId: string, epoch: number) {
           ([doc]) => doc,
         ),
       enabled,
-      retry: false,
+      ...LIVE_QUERY,
     },
     queryClient,
   );

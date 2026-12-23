@@ -13,6 +13,7 @@ import (
 	"github.com/LinearBits/linear-erp/internal/pkg/apperr"
 	"github.com/LinearBits/linear-erp/internal/pkg/conv"
 	"github.com/LinearBits/linear-erp/internal/pkg/money"
+	"github.com/LinearBits/linear-erp/internal/pkg/packs"
 )
 
 // LineField is the invoice line field naming the order line it bills (the
@@ -32,8 +33,21 @@ type Line struct {
 	// Discount is an amount off the line, or a percent of it when Percent.
 	Discount float64
 	Percent  bool
+	// InPacks is a line whose unit price is a pack's divided, unrounded.
+	InPacks bool
 	// OrderLine is the order line an invoice line names, or -1.
 	OrderLine int
+	// Deliveries is what an issued invoice line bills of goods the order's
+	// deliveries had already sent (BillDelivered).
+	Deliveries []DeliveredPart
+}
+
+func (l Line) gross(quantity float64, decimals int) float64 {
+	amount := quantity * l.UnitPrice
+	if l.InPacks {
+		amount = round(amount, 8)
+	}
+	return money.Round(amount, decimals)
 }
 
 // ParseLines reads document items.
@@ -53,6 +67,7 @@ func ParseLines(items any) ([]Line, error) {
 			UnitPrice:   conv.ToFloat64(row["unit_price"]),
 			Discount:    conv.ToFloat64(row["discount"]),
 			Percent:     strings.EqualFold(strings.TrimSpace(conv.AsString(row["discount_type"])), "percent"),
+			InPacks:     conv.ToFloat64(row[packs.FieldQuantity]) > 0,
 			OrderLine:   -1,
 		}
 		if raw, set := row[LineField]; set && raw != nil {
@@ -64,6 +79,10 @@ func ParseLines(items any) ([]Line, error) {
 		}
 		if line.Discount == 0 {
 			line.Percent = false
+		}
+		var err error
+		if line.Deliveries, err = LineDeliveries(row); err != nil {
+			return nil, err
 		}
 		out = append(out, line)
 	}
@@ -104,7 +123,7 @@ func (l Line) DiscountFor(quantity float64) float64 {
 // NetFor is quantity units at the order line's price after its discount,
 // before the order discount.
 func (l Line) NetFor(quantity float64, decimals int) float64 {
-	gross := money.Round(quantity*l.UnitPrice, decimals)
+	gross := l.gross(quantity, decimals)
 	discount := l.DiscountFor(quantity)
 	if l.Percent {
 		discount = gross * l.Discount / 100
@@ -114,7 +133,7 @@ func (l Line) NetFor(quantity float64, decimals int) float64 {
 
 // Net is the line as invoiced, after its own discount.
 func (l Line) Net(decimals int) float64 {
-	gross := money.Round(l.Quantity*l.UnitPrice, decimals)
+	gross := l.gross(l.Quantity, decimals)
 	discount := l.Discount
 	if l.Percent {
 		discount = gross * l.Discount / 100
@@ -208,6 +227,16 @@ func Remaining(order []Line, invoices [][]Line) []float64 {
 		}
 	}
 	return open
+}
+
+// InvoicedField is how much of an order line its issued invoices bill, kept on
+// the order's line when one is issued or voided.
+const InvoicedField = "invoiced_quantity"
+
+// ToShip is how much of an order line (a row of the order's items) still has
+// to leave stock: what no delivery sent and no invoice shipped.
+func ToShip(item map[string]any) float64 {
+	return positive(conv.ToFloat64(item["quantity"]) - LeftStock(item))
 }
 
 // Closes reports whether nothing is left open.

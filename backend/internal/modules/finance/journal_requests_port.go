@@ -56,7 +56,7 @@ type journalRequests struct {
 	crud    plugincaps.CRUDPort
 	pool    db.Pool
 	txMgr   db.TxManager
-	enabled func(ctx context.Context, tenantID string) bool
+	enabled func(ctx context.Context, tenantID, companyID string) bool
 	// outbox carries EventJournalRequestPosted; the finance module sets it.
 	// Without one, nothing is reported.
 	outbox events.OutboxWriter
@@ -65,7 +65,7 @@ type journalRequests struct {
 // NewJournalRequestsPort builds the journal request ledger over finance's post
 // port. enabled reports whether finance is on for a tenant: while it is off,
 // requests are kept and posted once it is on.
-func NewJournalRequestsPort(post plugincaps.FinancePostPort, crudPort plugincaps.CRUDPort, pool db.Pool, txMgr db.TxManager, enabled func(ctx context.Context, tenantID string) bool) plugincaps.JournalRequestsPort {
+func NewJournalRequestsPort(post plugincaps.FinancePostPort, crudPort plugincaps.CRUDPort, pool db.Pool, txMgr db.TxManager, enabled func(ctx context.Context, tenantID, companyID string) bool) plugincaps.JournalRequestsPort {
 	return &journalRequests{post: post, crud: crudPort, pool: pool, txMgr: txMgr, enabled: enabled}
 }
 
@@ -254,7 +254,7 @@ func (j *journalRequests) postOrQueue(ctx context.Context, req plugincaps.Journa
 			out = plugincaps.JournalRequestOutcome{Posted: true, JournalID: existing.journalID}
 			return nil
 		}
-		if j.enabled != nil && !j.enabled(txCtx, tenantID) {
+		if j.enabled != nil && !j.enabled(txCtx, tenantID, companyID) {
 			out = plugincaps.JournalRequestOutcome{Pending: true, LastError: "finance is off for this workspace"}
 			return j.save(txCtx, tenantID, companyID, req, journalRequestPending, "", out.LastError, false)
 		}
@@ -444,6 +444,7 @@ func (j *journalRequests) reversalLines(ctx context.Context, tenantID, companyID
 			desc := crud.Stringify(conv.FirstNonNil(l["description"], l["notes"]))
 			out = append(out, plugincaps.JournalLine{
 				AccountID: crud.Stringify(l["account_id"]), Debit: credit, Credit: debit, Description: prefix + desc,
+				CostSource: plugincaps.CostSource{CostCenterID: crud.Stringify(l["cost_center_id"])},
 			})
 		}
 		if len(rows) < page {

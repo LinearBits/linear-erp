@@ -1,6 +1,6 @@
 import { useRef } from 'react';
 import { AlertTriangleIcon, LandmarkIcon } from 'lucide-react';
-import { Btn, chromeText, cn, focusRing, Skeleton } from '@linearbits/sdk/ui';
+import { Btn, chromeText, cn, Field, focusRing, INPUT_CLS, Skeleton } from '@linearbits/sdk/ui';
 import { countOf, formatList } from '@erp/kit/format';
 import type { ErpResource } from '@erp-platform/api/useErpResource';
 import { DataTable, type DataTableColumn } from '@erp/components/DataTable';
@@ -8,11 +8,13 @@ import { useFocusRescue } from '@erp/components/focusRescue';
 import { LoadFailed } from '@erp/components/HubParts';
 import { ErpSection, ErpStack, ErpToolbar } from '@erp/components/PageKit';
 import { ReportCsvButton } from '@erp/components/ReportCsvButton';
+import type { ErpFieldOption } from '@erp/kit/entity';
 import { BANK_FILE_HEADER, bankFileRows, type BankFile, type BankTransfer } from '../lib/payslip';
 
 /**
- * A paid-out run's bank file: each employee's net pay to their account, read
- * only once someone asks to prepare it, with a CSV for the bank's upload.
+ * A run's bank file: the net pay of whoever is not paid yet to their account
+ * (or what one payment sent), read only once someone asks to prepare it, with
+ * a CSV for the bank's upload.
  */
 export function BankFileSection({
   runName,
@@ -20,6 +22,9 @@ export function BankFileSection({
   onPrepare,
   bank,
   money,
+  choices = [],
+  choice = '',
+  onChoose,
 }: {
   /** Names the CSV ("PR-0004"). */
   readonly runName: string;
@@ -27,6 +32,10 @@ export function BankFileSection({
   readonly onPrepare: () => void;
   readonly bank: ErpResource<BankFile>;
   readonly money: (value: number) => string;
+  /** What the file can be for (nobody paid yet, one payment); one or none shows no choice. */
+  readonly choices?: readonly ErpFieldOption[];
+  readonly choice?: string;
+  readonly onChoose?: (value: string) => void;
 }) {
   const file = bank.data;
   const bodyRef = useRef<HTMLElement>(null);
@@ -83,6 +92,21 @@ export function BankFileSection({
           tabIndex={-1}
           className={focusRing}
         >
+          {choices.length > 1 && (
+            <Field label="Transfers for" className="w-full sm:w-96">
+              <select
+                className={cn(INPUT_CLS, 'erp-select')}
+                value={choice}
+                onChange={(e) => onChoose?.(e.target.value)}
+              >
+                {choices.map((option) => (
+                  <option key={option.value} value={option.value}>
+                    {option.label}
+                  </option>
+                ))}
+              </select>
+            </Field>
+          )}
           {bank.error && !file ? (
             <LoadFailed
               bare
@@ -116,7 +140,7 @@ export function BankFileSection({
                 empty={{
                   icon: <LandmarkIcon />,
                   title: 'No transfers',
-                  hint: 'Add bank accounts to the employees’ records.',
+                  hint: 'Nobody here is still owed money by bank, or their records have no bank account.',
                 }}
                 footer={
                   <tr className={cn(chromeText.sm, 'font-semibold text-ink')}>

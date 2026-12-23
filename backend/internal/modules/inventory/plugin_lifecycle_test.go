@@ -32,7 +32,7 @@ func TestInventoryManifestEntityLifecycle(t *testing.T) {
 		{name: "stocktransfer", wantDefault: "draft", wantStatuses: []string{"draft", "in_transit", "received", "cancelled"}, wantRequired: []string{"from_warehouse_id", "to_warehouse_id"}, requireStatus: true},
 		{name: "stockcount", wantDefault: "draft", wantStatuses: []string{"draft", "in_progress", "completed", "approved", "cancelled"}, wantRequired: []string{"warehouse_id"}, requireStatus: true},
 		{name: "goodsreceipt", wantDefault: "draft", wantStatuses: []string{"draft", "received"}, wantRequired: []string{"receipt_number", "warehouse_id"}, requireStatus: true},
-		{name: "batch", wantDefault: "active", wantStatuses: []string{"active", "depleted"}, wantRequired: []string{"product_id"}, requireStatus: true},
+		{name: "batch", wantDefault: "active", wantStatuses: []string{"active", "depleted", "on_hold"}, wantRequired: []string{"product_id"}, requireStatus: true},
 		{name: "serialnumber", wantDefault: "available", wantStatuses: []string{"available", "reserved", "sold", "returned", "in_repair", "retired", "in_transit", "written_off"}, wantRequired: []string{"product_id"}, requireStatus: true},
 	}
 

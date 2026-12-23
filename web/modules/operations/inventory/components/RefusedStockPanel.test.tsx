@@ -52,6 +52,66 @@ describe('RefusedStockPanel', () => {
     expect(callErpFunction).toHaveBeenLastCalledWith('dismissRefusedStockPosting', { id: 'd1' });
   });
 
+  it('moves the serial numbers and batches a person chooses', async () => {
+    rows = [
+      {
+        ...ROW,
+        reason: 'Phone is tracked by serial number: choose 1 serial number(s) for it, 0 chosen',
+        lines: [
+          {
+            line: 0,
+            product_id: 'phone',
+            product_name: 'Phone',
+            quantity: 1,
+            tracked_by: 'serial',
+            warehouse_id: 'w1',
+            shipped: { serial_numbers: ['P1', 'P2'], batches: [] },
+          },
+          {
+            line: 2,
+            product_id: 'milk',
+            product_name: 'Milk',
+            quantity: 3,
+            tracked_by: 'batch',
+            warehouse_id: 'w1',
+            shipped: {
+              serial_numbers: [],
+              batches: [
+                { batch_number: 'M1', quantity: 4 },
+                { batch_number: 'M2', quantity: 1 },
+              ],
+            },
+          },
+        ],
+      },
+    ];
+    render(<RefusedStockPanel canEdit />);
+    fireEvent.click(screen.getByRole('button', { name: 'Choose units' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Move stock' }));
+    expect(screen.getByText('Choose 1 serial number; 0 chosen.')).toBeTruthy();
+    expect(callErpFunction).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole('checkbox', { name: 'P2' }));
+    fireEvent.change(screen.getByLabelText('Quantity from batch M1, Milk'), {
+      target: { value: '3' },
+    });
+    vi.mocked(callErpFunction).mockRejectedValueOnce(new Error('P2 is not on this invoice'));
+    fireEvent.click(screen.getByRole('button', { name: 'Move stock' }));
+    await waitFor(() => expect(screen.getByText('P2 is not on this invoice')).toBeTruthy());
+
+    vi.mocked(callErpFunction).mockResolvedValueOnce({});
+    fireEvent.click(screen.getByRole('button', { name: 'Move stock' }));
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Move stock' })).toBeNull());
+    expect(callErpFunction).toHaveBeenLastCalledWith('retryRefusedStockPosting', {
+      id: 'd1',
+      lines: [
+        { line: 0, serial_numbers: ['P2'] },
+        { line: 2, batches: [{ batch_number: 'M1', quantity: 3 }] },
+      ],
+    });
+    expect(invalidateErpResources).toHaveBeenCalledWith('entity:StockLevel:');
+  });
+
   it('only lists the postings for a role that cannot move stock', () => {
     rows = [ROW];
     render(<RefusedStockPanel canEdit={false} />);

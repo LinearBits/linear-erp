@@ -3,7 +3,7 @@ import {
   AlertTriangleIcon,
   CheckIcon,
   ChevronDownIcon,
-  ImageIcon as ImageIcon,
+  ImageIcon,
   ImagePlusIcon,
   PaletteIcon,
   RotateCcwIcon,

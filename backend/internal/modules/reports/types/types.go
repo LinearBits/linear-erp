@@ -120,6 +120,28 @@ type ProfitLossResponse struct {
 	DateTo        string             `json:"date_to"`
 }
 
+// CostCenterProfitLoss is one cost center's column.
+type CostCenterProfitLoss struct {
+	CostCenterID string             `json:"cost_center_id"`
+	Code         string             `json:"code"`
+	Name         string             `json:"name"`
+	Kind         string             `json:"kind"`
+	ParentID     string             `json:"parent_id,omitempty"`
+	Active       bool               `json:"active"`
+	Statement    ProfitLossResponse `json:"statement"`
+}
+
+// ProfitLossByCostCenterResponse splits the profit and loss by cost center.
+// Every line of Columns and Unassigned adds up to the same line of Total,
+// which is the company's profit and loss.
+type ProfitLossByCostCenterResponse struct {
+	Columns    []CostCenterProfitLoss `json:"columns"`
+	Unassigned ProfitLossResponse     `json:"unassigned"`
+	Total      ProfitLossResponse     `json:"total"`
+	DateFrom   string                 `json:"date_from"`
+	DateTo     string                 `json:"date_to"`
+}
+
 // CashFlowResponse is the indirect-method cash flow over a period from the
 // ledger: net income adjusted by the movement on every non-cash balance sheet
 // account. The sections sum to the movement on the cash and bank accounts, so
@@ -240,14 +262,16 @@ type BudgetVsActualRequest struct {
 //
 // The tax lines break the ledger headline down by source document and add up
 // to it: OutputTaxCollected = InvoiceTaxCollected - CreditNoteTax +
-// OtherOutputTax, InputTaxPaid = InvoiceTaxPaid + OtherInputTax.
+// DepositTax + OtherOutputTax, InputTaxPaid = InvoiceTaxPaid + OtherInputTax.
 // InvoiceTaxCollected is output tax on sales invoices and POS sales (net of
 // their voids), CreditNoteTax the output tax given back on credit notes and
-// POS returns, InvoiceTaxPaid input tax on bills (net of supplier credit
+// POS returns, DepositTax the tax booked on customer deposits less what their
+// invoices, refunds and voids took off again, InvoiceTaxPaid input tax on bills (net of supplier credit
 // notes) and expenses; the Other lines are manual and other journals on the
 // tax accounts. TaxableSales/ExemptSales split issued sales invoices' net
 // amount (after discounts, before tax) by whether the line carries tax;
-// the purchase pair does the same for bills, less supplier credit notes.
+// the purchase pair does the same for bills, less supplier credit notes. A
+// deposit whose tax is booked is a taxable sale until its invoice replaces it.
 type TaxSummaryResponse struct {
 	OutputTaxCollected   float64 `json:"output_tax_collected"`
 	InputTaxPaid         float64 `json:"input_tax_paid"`
@@ -257,6 +281,7 @@ type TaxSummaryResponse struct {
 	InvoiceTaxCollected  float64 `json:"invoice_tax_collected"`
 	InvoiceTaxPaid       float64 `json:"invoice_tax_paid"`
 	CreditNoteTax        float64 `json:"credit_note_tax"`
+	DepositTax           float64 `json:"deposit_tax"`
 	OtherOutputTax       float64 `json:"other_output_tax"`
 	OtherInputTax        float64 `json:"other_input_tax"`
 	TaxableSales         float64 `json:"taxable_sales"`

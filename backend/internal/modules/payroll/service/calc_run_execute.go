@@ -10,6 +10,7 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/LinearBits/linear-erp/internal/domain/events"
+	types "github.com/LinearBits/linear-erp/internal/modules/payroll/types"
 	"github.com/LinearBits/linear-erp/internal/pkg/money"
 	"github.com/LinearBits/linear-erp/internal/platform/db"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
@@ -24,6 +25,8 @@ type payrollRunRef struct {
 	id, tenantID, companyID string
 	periodStart, periodEnd  string
 	currency                string
+	runType                 string
+	employeeIDs             []string // who a final or off-cycle run is limited to
 }
 
 // calculatePayrollRun calculates a run's payslips and moves the run to
@@ -35,7 +38,7 @@ func (s *Service) calculatePayrollRun(ctx context.Context, run payrollRunRef) er
 	runID, tenantID, companyID := run.id, run.tenantID, run.companyID
 	ctx = payrollCompanyContext(ctx, tenantID, companyID)
 	periodStart, periodEnd, currency := run.periodStart, run.periodEnd, run.currency
-	inputs := payrollInputs{decimals: money.Decimals(currency)}
+	inputs := payrollInputs{decimals: money.Decimals(currency), itemsOnly: run.runType == types.RunTypeOffCycle}
 
 	crudPort := s.deps.CRUD
 	period, err := parsePayrollPeriod(periodStart, periodEnd)
@@ -65,6 +68,15 @@ func (s *Service) calculatePayrollRun(ctx context.Context, run payrollRunRef) er
 			break
 		}
 	}
+	if employees, err = chosenEmployees(employees, run.employeeIDs, run.runType, period); err != nil {
+		return err
+	}
+
+	paySegments, err := loadPaySegments(ctx, s.deps.DB, tenantID, companyID, "")
+	if err != nil {
+		return payrollInputError{"Pay changes could not be loaded", err}
+	}
+	employees = withPaySegments(employees, paySegments, period)
 
 	const componentPageSize int32 = 100
 	const maxSalaryComponents = 2000
@@ -91,7 +103,7 @@ func (s *Service) calculatePayrollRun(ctx context.Context, run payrollRunRef) er
 		return payrollInputError{"Tax brackets", err}
 	}
 
-	leaveFrom, err := payrollLeaveLookback(ctx, crudPort, tenantID, companyID, runID, period)
+	leaveFrom, paidLeaveFrom, err := payrollLeaveLookback(ctx, crudPort, tenantID, companyID, runID, period)
 	if err != nil {
 		return payrollInputError{"Earlier payroll runs could not be loaded", err}
 	}
@@ -99,11 +111,11 @@ func (s *Service) calculatePayrollRun(ctx context.Context, run payrollRunRef) er
 	if err != nil {
 		return payrollInputError{"Company holidays could not be loaded", err}
 	}
-	unpaidLeave, err := payrollUnpaidLeave(ctx, crudPort, tenantID, companyID, leaveFrom, period.end, inputs.calendar)
+	leave, err := payrollApprovedLeave(ctx, crudPort, tenantID, companyID, leaveFrom, period.end, inputs.calendar)
 	if err != nil {
-		return payrollInputError{"Unpaid leave could not be loaded", err}
+		return payrollInputError{"Approved leave could not be loaded", err}
 	}
-	inputs.unpaidLeave = unpaidLeave
+	inputs.unpaidLeave = leave
 	inputs.salaryAssignments, err = payrollSalaryAssignments(ctx, crudPort, tenantID, companyID)
 	if err != nil {
 		return payrollInputError{"Salary component assignments could not be loaded", err}
@@ -113,24 +125,46 @@ func (s *Service) calculatePayrollRun(ctx context.Context, run payrollRunRef) er
 		return payrollInputError{"Benefit enrolments could not be loaded", err}
 	}
 
-	inputs.ytd, err = payrollYearToDate(ctx, crudPort, tenantID, companyID, runID, period, inputs.decimals)
-	if err != nil {
-		return payrollInputError{"Year-to-date pay could not be loaded", err}
-	}
 	inputs.settings, err = hrsettings.Load(ctx, crudPort, companyID)
 	if err != nil {
 		return payrollInputError{"Payroll settings could not be loaded", err}
 	}
-	overtimeAfter := 0.0
-	if inputs.settings.OvertimeEnabled {
-		overtimeAfter = inputs.settings.OvertimeAfterHours
+	if err := s.claimCommission(ctx, tenantID, companyID, employees, period, inputs.settings.CommissionPay); err != nil {
+		return payrollInputError{"Approved commission could not be loaded", err}
 	}
-	hours, err := approvedTimesheetHours(ctx, crudPort, tenantID, companyID, period, employees, overtimeAfter)
-	inputs.approvedHours = hours.hours
-	inputs.overtimeHours = hours.overtime
+	inputs.payItems, err = duePayItems(ctx, crudPort, tenantID, companyID, period, leavingBy(employees, period.end))
 	if err != nil {
-		return payrollInputError{"Approved timesheet hours could not be loaded", err}
+		return payrollInputError{"Pay items could not be loaded", err}
 	}
+	inputs.paidElsewhere, err = salaryPaidElsewhere(ctx, crudPort, tenantID, companyID, runID, run.runType, period)
+	if err != nil {
+		return payrollInputError{"Other payroll runs of the period could not be loaded", err}
+	}
+
+	inputs.ytd, err = payrollYearToDate(ctx, crudPort, tenantID, companyID, runID, period, inputs.decimals)
+	if err != nil {
+		return payrollInputError{"Year-to-date pay could not be loaded", err}
+	}
+	hours := timesheetHours{}
+	if !inputs.itemsOnly {
+		hours, err = approvedTimesheetHours(ctx, crudPort, tenantID, companyID, period, employees, inputs.settings,
+			s.overtimeCalendar(ctx, tenantID, companyID, inputs.calendar, leaveFrom))
+		if err != nil {
+			return payrollInputError{"Approved timesheet hours could not be loaded", err}
+		}
+		if inputs.unpaidLeave.attendanceCounts(inputs.settings, period.end) {
+			missed, err := loadMissedTime(ctx, s.deps.DB, crudPort, tenantID, companyID, leaveFrom, period.end, inputs.settings)
+			if err != nil {
+				return payrollInputError{"Attendance could not be loaded", err}
+			}
+			inputs.unpaidLeave.addMissedTime(missed, inputs.settings, inputs.calendar)
+		}
+		inputs.daysOff, err = hourlyDaysOff(ctx, crudPort, tenantID, companyID, employees, leave.paid, paidLeaveFrom, period, inputs)
+		if err != nil {
+			return payrollInputError{"Paid days off could not be loaded", err}
+		}
+	}
+	inputs.worked = hours.worked
 	previews, skipped, err := buildPayrollPreviews(ctx, employees, components, inputs, period)
 	if err != nil {
 		return err
@@ -140,8 +174,14 @@ func (s *Service) calculatePayrollRun(ctx context.Context, run payrollRunRef) er
 		// A run that pays nobody is an error to look at, not a payroll.
 		if notes == "" {
 			notes = "No employees to pay in this period."
+			if inputs.itemsOnly {
+				notes = "No approved pay items are due by the end of this period."
+			}
 		}
 		return errors.New(notes)
+	}
+	if carried := carriedSummary(previews); carried != "" {
+		notes = strings.TrimSpace(notes + "\n" + carried)
 	}
 
 	totals := sumPayrollPreviews(previews, inputs.decimals)
@@ -189,11 +229,23 @@ func (s *Service) calculatePayrollRun(ctx context.Context, run payrollRunRef) er
 				"benefit_deduction_post_tax":    p.BenefitPostTax,
 				"employer_benefit_contribution": p.EmployerBenefit,
 				"employer_contributions":        p.EmployerContributions,
+				"one_off_taxable":               p.OneOffTaxable,
+				"cost_recovered":                p.CostRecovered,
+				"advance_recovered":             p.AdvanceRecovered,
+				"commission_pay":                p.CommissionPay,
+				"is_hourly":                     p.Hourly,
+				"hourly_rate":                   p.HourlyRate,
 				"status":                        "draft",
 			}); err != nil {
 				return fmt.Errorf("create payslip for %s: %w", p.EmployeeID, err)
 			}
+			if err := claimPayItems(txCtx, txCrudPort, tenantID, companyID, runID, payslipID, p.EmployeeID, p.PayItems); err != nil {
+				return err
+			}
 			if err := recordLeaveDays(txCtx, txCrudPort, tenantID, companyID, runID, payslipID, p.LeaveDays, p.RefundedLeaveDays); err != nil {
+				return err
+			}
+			if err := recordPaidDays(txCtx, txCrudPort, tenantID, companyID, runID, payslipID, p.PaidDays, p.TakenBackDays); err != nil {
 				return err
 			}
 			for i, line := range p.Lines {
@@ -258,9 +310,8 @@ func failureReason(err error) string {
 // user who started it (own records, a department) must not leave anyone out;
 // the permission to run payroll was checked when it was started.
 func payrollCompanyContext(ctx context.Context, tenantID, companyID string) context.Context {
-	scope := tenant.FromContext(ctx)
+	scope := tenant.FromContext(ctx).WithRole("tenant_admin")
 	scope.TenantID, scope.CompanyID = tenantID, companyID
-	scope.Role, scope.RoleID, scope.BaseRoleType = "tenant_admin", "", ""
 	return tenant.WithScope(ctx, scope)
 }
 

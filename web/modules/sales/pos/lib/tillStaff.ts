@@ -1,4 +1,5 @@
 import type { ErpRecord } from '@erp/kit/entity';
+import { formatRoleToken, heldRoleName } from '@erp/kit/roleAccess';
 import { canGrantRole, outranksRole } from '@erp/kit/roleRank';
 import { currentTerminalBearerToken } from '@erp-platform/api/session';
 import { fetchPosUsers } from './posRegisterApi';
@@ -71,10 +72,25 @@ export interface TillStaffMember {
   /** Empty is every location, or register. */
   readonly warehouseIds: readonly string[];
   readonly registerIds: readonly string[];
+  /** Every role their ERP account holds here, the strongest first. */
+  readonly accountRoles: readonly string[];
 }
 
 const ids = (value: unknown): readonly string[] =>
   Array.isArray(value) ? value.filter((id): id is string => typeof id === 'string' && !!id) : [];
+
+/** Role names as `getPosUsers` lists them for the account behind a till sign-in. */
+function accountRoleNames(value: unknown): readonly string[] {
+  if (!Array.isArray(value)) return [];
+  const names = (value as Record<string, unknown>[]).map((role) => {
+    const type = typeof role?.['role_type'] === 'string' ? role['role_type'].toLowerCase() : '';
+    const name = typeof role?.['role_name'] === 'string' ? role['role_name'] : '';
+    return heldRoleName(type, name, ids(role?.['warehouse_ids']).length, (code) =>
+      ADMIN_ROLES.has(code) || ROLE_NAMES[code] ? tillRoleName(code) : formatRoleToken(code),
+    );
+  });
+  return [...new Set(names.filter(Boolean))];
+}
 
 export function tillStaffMember(row: ErpRecord, now: number = Date.now()): TillStaffMember {
   const read = (key: string) => (typeof row[key] === 'string' ? row[key].trim() : '');
@@ -98,6 +114,7 @@ export function tillStaffMember(row: ErpRecord, now: number = Date.now()): TillS
     lastSignIn: read('last_pos_login_at'),
     warehouseIds: ids(row['allowed_warehouse_ids']),
     registerIds: ids(row['allowed_register_ids']),
+    accountRoles: accountRoleNames(row['roles']),
   };
 }
 

@@ -58,6 +58,9 @@ func (s *DefaultService) ProcessInvoiceAccounting(
 	if invoiceIsPOSSale(invoiceRaw) {
 		return &types.AccountingResponse{Success: true, Message: "POS sale invoice: the sale journal books its receivable, revenue and tax; no separate invoice journal"}, nil
 	}
+	if conv.ToBool(invoiceRaw["is_opening"]) {
+		return &types.AccountingResponse{Success: true, Message: "opening balance: posted with the company's opening balances; no separate invoice journal"}, nil
+	}
 	var invoice types.Invoice
 	if err := conv.ToStruct(invoiceRaw, &invoice); err != nil {
 		return nil, logging.LogInfraErrorAndReturn(ctx, "finance.accounting.convert_invoice_failed", "finance.service.ProcessInvoiceAccounting", "convert_invoice", err)
@@ -94,7 +97,8 @@ func (s *DefaultService) ProcessInvoiceAccounting(
 	total = fx.toBase(total)
 	taxAmount = fx.toBase(taxAmount)
 
-	ledgerEntries, err := s.buildInvoiceJournalLines(ctx, tenantID, companyID, kind, invoiceRaw, &invoice, fx, total, taxAmount)
+	var assets []codedAmount
+	ledgerEntries, err := s.buildInvoiceJournalLines(ctx, tenantID, companyID, kind, invoiceRaw, &invoice, fx, total, taxAmount, &assets)
 	if err != nil {
 		return nil, err
 	}
@@ -171,7 +175,8 @@ func (s *DefaultService) ProcessInvoiceAccounting(
 		// transaction: read before it, two bills of one receipt issued at once
 		// both found no earlier bill and both cleared the accrual in full.
 		if kind == invoicekind.Purchase && crud.Stringify(invoiceRaw["goods_receipt_id"]) != "" {
-			rebuilt, err := s.buildInvoiceJournalLines(txCtx, tenantID, companyID, kind, invoiceRaw, &invoice, fx, total, taxAmount)
+			assets = nil
+			rebuilt, err := s.buildInvoiceJournalLines(txCtx, tenantID, companyID, kind, invoiceRaw, &invoice, fx, total, taxAmount, &assets)
 			if err != nil {
 				return err
 			}
@@ -206,6 +211,7 @@ func (s *DefaultService) ProcessInvoiceAccounting(
 			Description:     "Auto-generated journal for invoice " + invoiceNumber,
 			Notes:           fx.note(),
 			JournalDate:     &journalDate,
+			CostSource:      plugincaps.CostSource{CostCenterID: crud.Stringify(invoiceRaw["cost_center_id"])},
 		}
 		entries := append([]types.TransactionLedger(nil), ledgerEntries...)
 		stampLedgerLines(entries, journal)
@@ -217,6 +223,15 @@ func (s *DefaultService) ProcessInvoiceAccounting(
 			return fmt.Errorf("create journal with entries: %w", err)
 		}
 		journalID = journal.ID
+		switch kind {
+		case invoicekind.Purchase:
+			err = s.putBillAssetsInUse(txCtx, resolved, invoiceID, invoiceNumber, crud.Stringify(invoiceRaw["cost_center_id"]), journalDate, assets)
+		case invoicekind.PurchaseCredit:
+			err = s.adjustCreditedAssets(txCtx, resolved, invoiceRaw, assets, -1)
+		}
+		if err != nil {
+			return err
+		}
 		if err := s.recordInvoiceTaxEntries(txCtx, kind, invoiceID, invoiceRaw, fx); err != nil {
 			return err
 		}
@@ -294,7 +309,10 @@ func (s *DefaultService) invoiceAfterSave(ctx context.Context, id string) error 
 	}
 	refreshBalances := func() error { return refresh(true) }
 	if invoiceIsPOSSale(row) || !invoiceStatusPostable(crud.Stringify(row["status"])) {
-		return refresh(false)
+		if err := refresh(false); err != nil {
+			return err
+		}
+		return s.syncOrderPaymentStatus(ctx, tenantID, companyID, invoicedOrder(row), false)
 	}
 	base, err := s.companyBaseCurrency(ctx, tenantID, companyID)
 	if err != nil {
@@ -318,7 +336,16 @@ func (s *DefaultService) invoiceAfterSave(ctx context.Context, id string) error 
 		if err := refresh(false); err != nil {
 			return err
 		}
-		return s.markLinkedSalesOrderInvoiced(ctx, row, false)
+		if err := s.markLinkedSalesOrderInvoiced(ctx, row, false); err != nil {
+			return err
+		}
+		return s.syncOrderPaymentStatus(ctx, tenantID, companyID, invoicedOrder(row), false)
+	}
+	// The customer before the goods, as confirming an order locks them.
+	if (kind == invoicekind.Sales || kind == invoicekind.SalesCredit) && invoiceHasProductLines(row) {
+		if err := s.lockInvoiceCustomer(ctx, row); err != nil {
+			return err
+		}
 	}
 	// Issued now: the goods ship with the posting, in one transaction.
 	if kind == invoicekind.Sales && invoiceHasProductLines(row) {
@@ -345,6 +372,15 @@ func (s *DefaultService) invoiceAfterSave(ctx context.Context, id string) error 
 			return err
 		}
 	}
+	// What the customer paid ahead for this order settles it before the credit
+	// limit is checked: it is not owed.
+	if orderID := invoicedOrder(row); orderID != "" && !zero && documentCurrency(row, base) == base {
+		if err := s.applyOrderDeposits(ctx, depositScope{
+			tenantID: tenantID, companyID: companyID, base: base, decimals: money.Decimals(base),
+		}, orderID); err != nil {
+			return err
+		}
+	}
 	if err := refreshBalances(); err != nil {
 		return err
 	}
@@ -365,7 +401,18 @@ func (s *DefaultService) invoiceAfterSave(ctx context.Context, id string) error 
 			}
 		}
 	}
-	return s.markLinkedSalesOrderInvoiced(ctx, row, true)
+	if err := s.markLinkedSalesOrderInvoiced(ctx, row, true); err != nil {
+		return err
+	}
+	return s.syncOrderPaymentStatus(ctx, tenantID, companyID, invoicedOrder(row), false)
+}
+
+// invoicedOrder is the sales order a sales invoice bills, "" for any other.
+func invoicedOrder(row map[string]any) string {
+	if invoicekind.Classify(crud.Stringify(row["invoice_type"])) != invoicekind.Sales {
+		return ""
+	}
+	return strings.TrimSpace(crud.Stringify(row["sales_order_id"]))
 }
 
 // markLinkedSalesOrderInvoiced records an issued sales invoice on its sales
@@ -401,6 +448,36 @@ func (s *DefaultService) markLinkedSalesOrderInvoiced(ctx context.Context, row m
 	return apperr.Conflict("only a confirmed or processing sales order can be invoiced")
 }
 
+// lockInvoiceCustomer locks the invoice's customer: the balance and the credits
+// that change with it.
+func (s *DefaultService) lockInvoiceCustomer(ctx context.Context, invoice map[string]any) error {
+	customerID := strings.TrimSpace(crud.Stringify(invoice["customer_id"]))
+	if customerID == "" {
+		return nil
+	}
+	if _, _, err := s.Repo().ListForUpdate(ctx, "Customer", map[string]any{"id": customerID, "__skip_total": true}, 1, 0); err != nil {
+		return fmt.Errorf("lock customer: %w", err)
+	}
+	return nil
+}
+
+// lockLinkedSalesOrder locks the sales order the invoice bills; nil when it
+// bills none.
+func (s *DefaultService) lockLinkedSalesOrder(ctx context.Context, invoice map[string]any) (map[string]any, error) {
+	orderID := strings.TrimSpace(crud.Stringify(invoice["sales_order_id"]))
+	if orderID == "" {
+		return nil, nil
+	}
+	orders, _, err := s.Repo().ListForUpdate(ctx, "SalesOrder", map[string]any{"id": orderID}, 1, 0)
+	if err != nil {
+		return nil, fmt.Errorf("lock sales order: %w", err)
+	}
+	if len(orders) == 0 {
+		return nil, nil
+	}
+	return orders[0], nil
+}
+
 // reopenLinkedSalesOrder takes a voided or cancelled invoice off its sales
 // order: what it billed is open again, the order goes back to processing (or
 // confirmed when no invoice bills it any more) and its open lines' stock is
@@ -409,18 +486,10 @@ func (s *DefaultService) reopenLinkedSalesOrder(ctx context.Context, invoice map
 	if invoicekind.Classify(crud.Stringify(invoice["invoice_type"])) != invoicekind.Sales {
 		return nil
 	}
-	orderID := strings.TrimSpace(crud.Stringify(invoice["sales_order_id"]))
-	if orderID == "" {
-		return nil
+	order, err := s.lockLinkedSalesOrder(ctx, invoice)
+	if err != nil || order == nil {
+		return err
 	}
-	orders, _, err := s.Repo().ListForUpdate(ctx, "SalesOrder", map[string]any{"id": orderID}, 1, 0)
-	if err != nil {
-		return fmt.Errorf("load sales order: %w", err)
-	}
-	if len(orders) == 0 || orders[0] == nil {
-		return nil
-	}
-	order := orders[0]
 	if companyID := strings.TrimSpace(crud.Stringify(invoice["company_id"])); companyID != "" {
 		if other := strings.TrimSpace(crud.Stringify(order["company_id"])); other != "" && other != companyID {
 			return nil

@@ -7,7 +7,8 @@ import { formatDateTime, formatTime } from '@erp/kit/format';
  * `{ inApp: { type: bool }, email: { type: bool }, dnd: { enabled, until } }`.
  * The server reads them when it delivers (system `notification_delivery.go`):
  * in the app a type is on until turned off; by email it is off until turned
- * on, except payslips; Do not disturb holds every email back.
+ * on, except payslips; Do not disturb holds every email back. Late tickets,
+ * overdue records and low stock come as one line, and one email, for several.
  */
 
 export type NotificationChannel = 'inApp' | 'email';
@@ -44,7 +45,7 @@ export const NOTIFICATION_CATEGORIES: readonly NotificationCategory[] = [
       {
         id: 'approval',
         label: 'Approvals',
-        description: 'Requests waiting for you, and their decisions.',
+        description: 'Requests waiting for you, and decisions on yours, such as leave.',
         typeIds: ['approval'],
       },
       {
@@ -71,6 +72,49 @@ export const NOTIFICATION_CATEGORIES: readonly NotificationCategory[] = [
         description: 'When a task is assigned to you.',
         typeIds: ['task_assigned'],
       },
+      {
+        id: 'task_overdue',
+        label: 'Overdue tasks',
+        description: 'When a task you have passes its due date.',
+        typeIds: ['task_overdue'],
+      },
+    ],
+  },
+  {
+    id: 'support',
+    label: 'Support',
+    rows: [
+      {
+        id: 'ticket_assigned',
+        label: 'Tickets given to you',
+        description: 'When a ticket or a case is assigned to you.',
+        typeIds: ['ticket_assigned'],
+      },
+      {
+        id: 'late_ticket',
+        label: 'Late tickets',
+        description:
+          'When a ticket or a case you have, or one nobody has, misses its reply or resolution time.',
+        typeIds: ['late_ticket'],
+      },
+    ],
+  },
+  {
+    id: 'business',
+    label: 'Money and stock',
+    rows: [
+      {
+        id: 'overdue',
+        label: 'Overdue invoices and bills',
+        description: 'If you look after invoices: when one passes its due date unpaid.',
+        typeIds: ['overdue'],
+      },
+      {
+        id: 'low_stock',
+        label: 'Low stock',
+        description: 'If you keep stock: when a product falls to its reorder level.',
+        typeIds: ['low_stock'],
+      },
     ],
   },
   {
@@ -82,6 +126,45 @@ export const NOTIFICATION_CATEGORIES: readonly NotificationCategory[] = [
         label: 'Payslips',
         description: 'When your payslip is ready.',
         typeIds: ['payslip'],
+      },
+    ],
+  },
+  {
+    id: 'sales',
+    label: 'Quotations and invoices',
+    rows: [
+      {
+        id: 'quotation_answer',
+        label: 'A customer answered a quotation online',
+        description: 'When a customer accepts or declines a quotation through a link you sent.',
+        typeIds: ['quotation_answer'],
+      },
+      {
+        id: 'invoice_email',
+        label: 'Invoices that were not emailed',
+        description:
+          'When an invoice of a subscription or recurring invoice you set up could not be sent to its customer.',
+        typeIds: ['invoice_email'],
+      },
+      {
+        id: 'recurring_invoice',
+        label: 'Recurring invoices that were not made',
+        description:
+          'When an invoice you set to repeat is due and could not be made, with the reason.',
+        typeIds: ['recurring_invoice'],
+      },
+    ],
+  },
+  {
+    id: 'staff',
+    label: 'Staff documents',
+    rows: [
+      {
+        id: 'staff_dates',
+        label: 'Dates that come up',
+        description:
+          'Before a permit, contract, probation period or training certificate runs out: yours, and your staff’s if you check their documents.',
+        typeIds: ['staff_dates'],
       },
     ],
   },

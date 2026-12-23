@@ -62,7 +62,8 @@ export function usePlanWriter({
   const [settling, setSettling] = useState<ReadonlySet<string>>(() => new Set());
   const [failure, setFailure] = useState<Failure | null>(null);
   useEffect(() => {
-    if (!reloading && !readFailed) setSettling((current) => (current.size === 0 ? current : new Set()));
+    if (!reloading && !readFailed)
+      setSettling((current) => (current.size === 0 ? current : new Set()));
   }, [reloading, readFailed]);
   const cellKey = (accountId: string, monthKey: string) => `${budgetId}:${accountId}:${monthKey}`;
 

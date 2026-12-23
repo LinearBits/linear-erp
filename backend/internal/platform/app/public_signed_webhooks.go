@@ -14,7 +14,12 @@ var signedWebhookPathPrefixes = []string{
 	"/api/v1/public/workflow/trigger/",
 	"/api/v1/public/workflow/bot/",
 	"/api/v1/public/workflow/email/",
+	stopEmailsPath,
 }
+
+// stopEmailsPath is where the mail program of a campaign's reader posts for
+// them (List-Unsubscribe-Post). The secret in the path is the check.
+const stopEmailsPath = "/api/v1/public/stop-emails/"
 
 // signedWebhookPaths lists single public endpoints that providers call server
 // to server and that authenticate every request with a signature header.

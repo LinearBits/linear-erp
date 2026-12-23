@@ -9,6 +9,8 @@ import (
 
 	"github.com/LinearBits/linear-erp/internal/modules/hr/types"
 	"github.com/LinearBits/linear-erp/internal/platform/crud"
+	"github.com/LinearBits/linear-erp/internal/platform/db"
+	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 	"github.com/LinearBits/linear-erp/internal/testutil"
 )
@@ -366,5 +368,70 @@ func TestRecordAttendance_OpenedTimesheetIsTheEmployees(t *testing.T) {
 		if len(sheets) != 1 || sheets[0]["created_by_id"] != want {
 			t.Fatalf("%s timesheets = %v, want one entered by %s", emp, sheets, want)
 		}
+	}
+}
+
+// A record saved on a day whose timesheet was sent or approved names that
+// timesheet while the hours differ, and its hours cannot be deleted from under
+// it; once the timesheet takes entries again it is brought up to date.
+func TestAttendanceOnLockedTimesheet_IsMarkedAndSyncedLater(t *testing.T) {
+	repo, svc, ctx := attendanceTimesheetFixture(t)
+	created, err := svc.Attendance().Create(ctx, map[string]any{
+		"id": "att-l", "employee_id": "emp-h", "work_date": "2026-09-14",
+		"clock_in": "2026-09-14T09:00:00Z", "clock_out": "2026-09-14T17:00:00Z",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if created["timesheet_locked_id"] != nil {
+		t.Fatalf("an open timesheet took the hours: %v", created)
+	}
+	sheet := crud.Stringify(entriesFor(t, repo, ctx)[0]["timesheet_id"])
+	setSheet := func(status string) {
+		t.Helper()
+		if _, err := repo.Update(ctx, "Timesheet", sheet, map[string]any{"status": status}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	mark := func(patch map[string]any) any {
+		t.Helper()
+		if _, err := svc.Attendance().Update(ctx, "att-l", patch); err != nil {
+			t.Fatal(err)
+		}
+		row, err := repo.Get(ctx, "Attendance", "att-l")
+		if err != nil {
+			t.Fatal(err)
+		}
+		return row["timesheet_locked_id"]
+	}
+	setSheet("approved")
+	if got := mark(map[string]any{"notes": "checked"}); got != nil {
+		t.Fatalf("marked although the hours agree: %v", got)
+	}
+	if got := mark(map[string]any{"clock_out": "2026-09-14T18:00:00Z"}); got != sheet {
+		t.Fatalf("mark = %v, want %s", got, sheet)
+	}
+	if got := mark(map[string]any{"clock_out": "2026-09-14T17:00:00Z"}); got != nil {
+		t.Fatalf("mark stayed after the hours agreed again: %v", got)
+	}
+	if err := svc.Attendance().Delete(ctx, "att-l"); !apperr.IsConflict(err) {
+		t.Fatalf("deleted under an approved timesheet: %v", err)
+	}
+	// Marked absent, the day still differs from the timesheet that pays it.
+	if got := mark(map[string]any{"status": "absent", "clock_in": nil, "clock_out": nil}); got != sheet {
+		t.Fatalf("mark = %v, want %s", got, sheet)
+	}
+	setSheet("draft")
+	if err := svc.withTx(ctx, func(txCtx context.Context, _ db.Tx) error {
+		return svc.SyncTimesheetAttendance(txCtx, sheet)
+	}); err != nil {
+		t.Fatal(err)
+	}
+	entries := entriesFor(t, repo, ctx)
+	if len(entries) != 1 || payrollCountsEntry(entries[0]) {
+		t.Fatalf("the reopened timesheet still pays the absent day: %v", entries)
+	}
+	if row, _ := repo.Get(ctx, "Attendance", "att-l"); row["timesheet_locked_id"] != nil {
+		t.Fatalf("mark stayed after the timesheet took the change: %v", row)
 	}
 }

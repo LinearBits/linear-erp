@@ -187,6 +187,14 @@ func (s *DefaultService) SubmitExpenseForApproval(
 			expense = lockedRows[0]
 			amount, category = expenseAmount(expense), crud.Stringify(expense["category"])
 		}
+		decimals, err := s.ledgerDecimals(txCtx, resolved.TenantID, resolved.CompanyID)
+		if err != nil {
+			return err
+		}
+		supplierName, err := s.recordedExpenseSupplier(txCtx, resolved, expense, decimals)
+		if err != nil {
+			return err
+		}
 		policyAmount := amount
 		if converted, convErr := s.approvalAmount(txCtx, resolved.TenantID, resolved.CompanyID,
 			crud.Stringify(expense["currency"]), amount, conv.ToFloat64(expense["exchange_rate"]), "expense"); convErr == nil {
@@ -194,12 +202,15 @@ func (s *DefaultService) SubmitExpenseForApproval(
 		}
 		txCtx, decisions := logicinvoke.WithDecisions(txCtx)
 		var policyErr error
-		policyOutcome, policyErr = evaluateExpensePolicy(txCtx, expense, policyAmount, category, requesterRole)
+		hasReceipt, err := s.expenseHasReceipt(txCtx, resolved.TenantID, resolved.CompanyID, expense)
+		if err != nil {
+			return err
+		}
+		policyOutcome, policyErr = evaluateExpensePolicy(txCtx, expense, hasReceipt, policyAmount, category, requesterRole)
 		if policyErr != nil {
 			return policyErr
 		}
-		var err error
-		if policyOutcome.autoApprove && (!policyOutcome.requiresReceipt || expenseHasReceipt(expense)) {
+		if policyOutcome.autoApprove && (!policyOutcome.requiresReceipt || hasReceipt) {
 			approval = map[string]any{"status": "approved", "auto_approved": true}
 		} else {
 			approval, err = route.SubmitEntityApproval(txCtx, s.Repo(), "expense", expenseID, expenseReference(expense), policyAmount, requesterRole,
@@ -217,6 +228,9 @@ func (s *DefaultService) SubmitExpenseForApproval(
 		patch := map[string]any{"status": status, "rejection_reason": nil}
 		if status == "approved" {
 			patch["approved_by"] = expensePolicyApprover
+		}
+		if supplierName != "" {
+			patch["supplier_name"] = supplierName
 		}
 		if raw, ok := logicinvoke.PayloadWithDecisions(expense["raw_payload"], decisions.List()); ok {
 			patch["raw_payload"] = raw

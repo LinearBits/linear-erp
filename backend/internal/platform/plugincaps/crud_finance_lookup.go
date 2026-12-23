@@ -90,6 +90,18 @@ func (p *CRUDFinanceLookup) AggregateLedgers(context.Context, string, string, st
 	return nil, errNotSupportedByCRUDLookup
 }
 
+func (p *CRUDFinanceLookup) AggregateLedgersByCostCenter(context.Context, string, string, string, string) ([]FinanceCostCenterLedgerRow, error) {
+	return nil, errNotSupportedByCRUDLookup
+}
+
+func (p *CRUDFinanceLookup) IntercompanyLedger(context.Context, string, string, string, string) ([]FinanceIntercompanyRow, error) {
+	return nil, errNotSupportedByCRUDLookup
+}
+
+func (p *CRUDFinanceLookup) CostCenters(context.Context, string, string) ([]FinanceCostCenter, error) {
+	return nil, errNotSupportedByCRUDLookup
+}
+
 func (p *CRUDFinanceLookup) AggregateLedgerSources(context.Context, string, string, string, string, []string) ([]FinanceLedgerSourceRow, error) {
 	return nil, errNotSupportedByCRUDLookup
 }
@@ -99,6 +111,14 @@ func (p *CRUDFinanceLookup) PostingAccounts(context.Context, string, string) (ma
 }
 
 func (p *CRUDFinanceLookup) OpenItems(context.Context, string, string, string, time.Time) ([]FinanceOpenItem, error) {
+	return nil, errNotSupportedByCRUDLookup
+}
+
+func (p *CRUDFinanceLookup) ExchangeRateOn(context.Context, string, string, string, string, time.Time) (float64, time.Time, bool, error) {
+	return 0, time.Time{}, false, errNotSupportedByCRUDLookup
+}
+
+func (p *CRUDFinanceLookup) CollectionActivity(context.Context, string, string, []string) (map[string]CollectionActivity, error) {
 	return nil, errNotSupportedByCRUDLookup
 }
 

@@ -1,0 +1,378 @@
+import { useMemo, useState } from 'react';
+import { Navigate } from 'react-router-dom';
+import {
+  CalendarClockIcon,
+  CircleDollarSignIcon,
+  HandCoinsIcon,
+  HistoryIcon,
+  PencilIcon,
+  ScaleIcon,
+} from 'lucide-react';
+import { Btn, chromeText, cn, Skeleton } from '@linearbits/sdk/ui';
+import { dayMediumLabel } from '@erp/kit/days';
+import type { ErpEntityField, ErpRecord } from '@erp/kit/entity';
+import { formatMoney } from '@erp/kit/format';
+import { getEntity, listEntities } from '@erp-platform/api/client';
+import { invalidateErpResources } from '@erp-platform/api/useErpResource';
+import { useReviewResource } from '@erp/components/useReviewResource';
+import { useErpCan, useErpCurrency } from '@erp/hooks/useErpSession';
+import { useQueryParam } from '@erp/hooks/useQueryParam';
+import { useRefLabels } from '@erp/hooks/useRefLabels';
+import { ButtonLink } from '@erp/components/ButtonLink';
+import { StatTile } from '@erp/components/charts/StatParts';
+import { KpiStrip, KpiStripSkeleton, StatusChip } from '@erp/components/CommerceBlocks';
+import { DataTable, type DataTableColumn } from '@erp/components/DataTable';
+import { ErpPage } from '@erp/components/ErpPage';
+import { LoadFailed } from '@erp/components/HubParts';
+import { ErpSection, ErpStack, SplitView } from '@erp/components/PageKit';
+import { RefreshButton } from '@erp/components/RefreshButton';
+import { loadFailureKind } from '../lib/failure';
+import {
+  loanEntryKind,
+  loanKind,
+  loanStatus,
+  monthsToRepay,
+  onUnapprovedRuns,
+  undoableEntries,
+} from '../lib/loans';
+import { LOANS_PATH } from '../lib/paths';
+import { paymentMethodLabel } from '../lib/payments';
+import { num, text } from '../lib/values';
+import { LOAN_ACTIONS } from '../loansSurface';
+import { LoanFacts } from '../ui/LoanFacts';
+import { PayOutSheet, RepaymentSheet, RescheduleSheet } from '../ui/LoanSheets';
+import { RunSteps } from '../ui/RunSteps';
+import { SectionLoadFailed } from '../ui/SectionLoadFailed';
+import { UndoEntrySheet } from '../ui/UndoEntrySheet';
+
+const EMPLOYEE_FIELD: readonly ErpEntityField[] = [
+  { key: 'employee_id', label: 'Employee', type: 'ref', refEntity: 'Employee' },
+];
+
+const day = (value: unknown) => dayMediumLabel(text(value).slice(0, 10));
+
+/**
+ * `/erp/payroll/loan?id=…`: one salary advance or loan. What is owed, what
+ * payroll takes next, and everything that was paid out and came back.
+ */
+export default function LoanPage() {
+  const [idParam] = useQueryParam('id', '');
+  const id = idParam.trim();
+  if (!id) return <Navigate to={LOANS_PATH} replace />;
+  return <Loan key={id} id={id} />;
+}
+
+type Open = { readonly sheet: 'pay-out' | 'repayment' | 'reschedule'; readonly key: string };
+
+function Loan({ id }: { readonly id: string }) {
+  const can = useErpCan();
+  const currency = useErpCurrency();
+  const money = (value: unknown) => formatMoney(num(value), currency);
+  const [open, setOpen] = useState<Open | null>(null);
+  const [undoing, setUndoing] = useState<ErpRecord | null>(null);
+  const loan = useReviewResource(`entity:EmployeeLoan:payroll-record:${id}`, (signal) =>
+    getEntity('EmployeeLoan', id, signal),
+  );
+  const planned = useReviewResource(`entity:PayrollPayItem:loan:${id}`, (signal) =>
+    listEntities('PayrollPayItem', {
+      filter: { source_type: 'employee_loan', source_id: id, status: 'approved' },
+      sort: 'effective_date',
+      fields: ['id', 'effective_date', 'amount', 'split_from_id'],
+      size: 200,
+      signal,
+    }),
+  );
+  const entries = useReviewResource(`entity:EmployeeLoanEntry:loan:${id}`, (signal) =>
+    listEntities('EmployeeLoanEntry', {
+      filter: { loan_id: id },
+      sort: '-entry_date',
+      size: 200,
+      signal,
+    }),
+  );
+  const record = loan.data;
+  const names = useRefLabels(EMPLOYEE_FIELD, record ? [record] : []);
+  const employee = names.get(text(record?.['employee_id'])) ?? loanKind(record?.['kind']).label;
+  const status = text(record?.['status']);
+  const instalments = useMemo(() => planned.data?.items ?? [], [planned.data]);
+  const history = useMemo(() => entries.data?.items ?? [], [entries.data]);
+  const undoable = useMemo(() => undoableEntries(history), [history]);
+  const held = planned.data ? onUnapprovedRuns(record?.['outstanding'], instalments) : 0;
+  const next = instalments[0];
+
+  const reload = () => {
+    invalidateErpResources('entity:EmployeeLoan:');
+    invalidateErpResources('entity:EmployeeLoanEntry:');
+    invalidateErpResources('entity:PayrollPayItem:');
+    loan.reload();
+    planned.reload();
+    entries.reload();
+  };
+  const openSheet = (sheet: Open['sheet']) => setOpen({ sheet, key: crypto.randomUUID() });
+
+  const planColumns: DataTableColumn<ErpRecord>[] = [
+    {
+      key: 'due',
+      header: 'Due from',
+      render: (r) => (
+        <span>
+          {day(r['effective_date'])}
+          {text(r['split_from_id']) && (
+            <span className={cn(chromeText.xs, 'block text-ink3')}>
+              What an earlier pay did not cover
+            </span>
+          )}
+        </span>
+      ),
+    },
+    { key: 'amount', header: 'Amount', align: 'right', render: (r) => money(r['amount']) },
+  ];
+  const historyColumns: DataTableColumn<ErpRecord>[] = [
+    { key: 'date', header: 'Date', render: (r) => day(r['entry_date']) },
+    {
+      key: 'what',
+      header: 'What happened',
+      render: (r) => <StatusChip option={loanEntryKind(r['entry_type'])} />,
+    },
+    {
+      key: 'note',
+      header: 'Details',
+      render: (r) =>
+        [paymentMethodLabel(r['payment_method']), text(r['reference']), text(r['reason'])]
+          .filter(Boolean)
+          .join(' · ') || '—',
+    },
+    {
+      key: 'amount',
+      header: 'Change',
+      align: 'right',
+      render: (r) => money(r['amount']),
+    },
+    ...(can('payroll_runs:approve') && undoable.size > 0
+      ? [
+          {
+            key: 'undo',
+            header: 'Undo',
+            align: 'right' as const,
+            render: (r: ErpRecord) =>
+              undoable.has(String(r.id ?? '')) && (
+                <Btn
+                  size="xs"
+                  variant="quiet"
+                  aria-label={`Undo ${loanEntryKind(r['entry_type']).label.toLowerCase()} on ${day(r['entry_date'])}`}
+                  onClick={() => setUndoing(r)}
+                >
+                  Undo
+                </Btn>
+              ),
+          },
+        ]
+      : []),
+  ];
+  const sheetProps = {
+    loanId: id,
+    employee,
+    currency,
+    money,
+    onClose: () => setOpen(null),
+    onDone: reload,
+  };
+
+  return (
+    <ErpPage
+      icon={HandCoinsIcon}
+      eyebrow={record ? loanKind(record['kind']).label : 'Advance or loan'}
+      title={record ? employee : 'Advance or loan'}
+      description="Money lent to an employee, and how payroll takes it back."
+      actions={
+        <>
+          {status === 'approved' && can('payroll_runs:edit') && (
+            <Btn size="sm" variant="primary" onClick={() => openSheet('pay-out')}>
+              Pay out
+            </Btn>
+          )}
+          {status === 'active' && can('payroll_runs:edit') && (
+            <Btn
+              size="sm"
+              variant="primary"
+              disabled={!planned.data || instalments.length === 0}
+              onClick={() => openSheet('repayment')}
+            >
+              Record repayment
+            </Btn>
+          )}
+          {status === 'active' && can('payroll_runs:approve') && (
+            <Btn
+              size="sm"
+              variant="ghost"
+              disabled={!planned.data || instalments.length === 0}
+              onClick={() => openSheet('reschedule')}
+            >
+              Change deductions
+            </Btn>
+          )}
+          {status === 'requested' && can('payroll_runs:edit') && (
+            <ButtonLink
+              to={`${LOANS_PATH}?record=${encodeURIComponent(id)}`}
+              icon={<PencilIcon className="size-3.5" />}
+            >
+              Edit
+            </ButtonLink>
+          )}
+          {record && (
+            <RunSteps
+              record={record}
+              actions={LOAN_ACTIONS}
+              resource="payroll_runs"
+              onDone={reload}
+              title={employee}
+            />
+          )}
+          <RefreshButton
+            loading={loan.loading || planned.loading || entries.loading}
+            onClick={reload}
+            updatedAt={[loan.updatedAt, planned.updatedAt, entries.updatedAt]}
+          />
+        </>
+      }
+    >
+      {loan.error && !record ? (
+        <LoadFailed title="Could not load this loan." error={loan.error} onRetry={loan.reload} />
+      ) : !record ? (
+        <ErpStack role="status" aria-label="Loading the loan">
+          <KpiStripSkeleton count={4} />
+          <Skeleton className="h-64 w-full" />
+        </ErpStack>
+      ) : (
+        <ErpStack>
+          <KpiStrip label="What is owed">
+            <StatTile
+              label="Still owed"
+              value={money(record['outstanding'])}
+              hint={held > 0 ? `${money(held)} is on a payroll run to approve` : undefined}
+              tone={num(record['outstanding']) > 0 ? 'warn' : undefined}
+              icon={ScaleIcon}
+            />
+            <StatTile
+              label="Amount"
+              value={money(record['principal'])}
+              icon={CircleDollarSignIcon}
+            />
+            <StatTile
+              label="Taken each month"
+              value={money(record['installment_amount'])}
+              hint={monthsToRepay(num(record['principal']), num(record['installment_amount']))}
+              icon={HandCoinsIcon}
+            />
+            <StatTile
+              label="Next deduction"
+              value={next ? day(next['effective_date']) : '—'}
+              hint={next ? money(next['amount']) : undefined}
+              icon={CalendarClockIcon}
+            />
+          </KpiStrip>
+          <SplitView
+            inspectorTitle="Details"
+            width="18rem"
+            inspector={<LoanFacts record={record} status={loanStatus(status)} />}
+          >
+            <ErpStack>
+              {(status === 'active' || instalments.length > 0) && (
+                <ErpSection
+                  title="Still to come off pay"
+                  icon={CalendarClockIcon}
+                  landmark
+                  padded
+                  stack="tight"
+                  count={planned.data?.total}
+                  description="The first payroll run that ends on or after each day takes it. When the pay is too small, the rest waits for the next run. The last pay of someone who leaves takes everything."
+                >
+                  <SectionLoadFailed
+                    kind={loadFailureKind([planned])}
+                    what="the deductions"
+                    error={planned.error}
+                    onRetry={planned.reload}
+                  />
+                  {loadFailureKind([planned]) !== 'card' && (
+                    <DataTable
+                      label="Deductions still to come"
+                      columns={planColumns}
+                      rows={instalments}
+                      rowKey={(r, i) => String(r.id ?? i)}
+                      loading={planned.loading}
+                      failed={planned.error !== null}
+                      empty={{
+                        icon: <CalendarClockIcon />,
+                        title: 'Nothing left to plan',
+                        hint: 'The rest is on a payroll run that is waiting for approval.',
+                      }}
+                    />
+                  )}
+                </ErpSection>
+              )}
+              <ErpSection
+                title="History"
+                icon={HistoryIcon}
+                landmark
+                padded
+                stack="tight"
+                count={entries.data?.total}
+                description="What was paid out, and what came back."
+              >
+                <SectionLoadFailed
+                  kind={loadFailureKind([entries])}
+                  what="the history"
+                  error={entries.error}
+                  onRetry={entries.reload}
+                />
+                {loadFailureKind([entries]) !== 'card' && (
+                  <DataTable
+                    label="History of this loan"
+                    columns={historyColumns}
+                    rows={history}
+                    rowKey={(r, i) => String(r.id ?? i)}
+                    loading={entries.loading}
+                    failed={entries.error !== null}
+                    empty={{
+                      icon: <HistoryIcon />,
+                      title: 'No money has moved yet',
+                      hint: 'Once approved, pay it out from here.',
+                    }}
+                  />
+                )}
+              </ErpSection>
+            </ErpStack>
+          </SplitView>
+        </ErpStack>
+      )}
+      {open?.sheet === 'pay-out' && (
+        <PayOutSheet key={open.key} {...sheetProps} amount={num(record?.['principal'])} />
+      )}
+      {open?.sheet === 'repayment' && (
+        <RepaymentSheet
+          key={open.key}
+          {...sheetProps}
+          repaymentId={open.key}
+          owed={num(record?.['outstanding']) - held}
+        />
+      )}
+      {open?.sheet === 'reschedule' && (
+        <RescheduleSheet
+          key={open.key}
+          {...sheetProps}
+          monthly={num(record?.['installment_amount'])}
+          nextDate={text(next?.['effective_date']).slice(0, 10)}
+          planned={num(record?.['outstanding']) - held}
+        />
+      )}
+      {undoing && (
+        <UndoEntrySheet
+          entryId={String(undoing.id ?? '')}
+          what={`${loanEntryKind(undoing['entry_type']).label}, ${day(undoing['entry_date'])}, ${money(Math.abs(num(undoing['amount'])))}`}
+          onClose={() => setUndoing(null)}
+          onDone={reload}
+        />
+      )}
+    </ErpPage>
+  );
+}

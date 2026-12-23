@@ -3,6 +3,7 @@ package service
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"math"
 	"strings"
@@ -13,6 +14,7 @@ import (
 	"github.com/LinearBits/linear-erp/internal/platform/crud"
 	"github.com/LinearBits/linear-erp/internal/platform/pagination"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
+	"github.com/LinearBits/linear-erp/internal/platform/pluginkit"
 )
 
 // Tender keys used by session summaries and end-of-day snapshots.
@@ -36,6 +38,15 @@ func otherTakings(tenders map[string]float64) float64 {
 		}
 	}
 	return total
+}
+
+// roundedTenders is the shift's takings per tender key, as its report prints them.
+func roundedTenders(tenders map[string]float64) map[string]float64 {
+	out := make(map[string]float64, len(tenders))
+	for key, amount := range tenders {
+		out[key] = roundSnapshotMoney(amount)
+	}
+	return out
 }
 
 // normalizeTenderKey buckets a payment method into a stable tender key with
@@ -307,4 +318,27 @@ func sessionTenderTotals(ctx context.Context, crudPort rowLister, sales []map[st
 		}
 	}
 	return totals, nil
+}
+
+// sessionOtherPayments is what the session took besides sales, net and without
+// cash, per tender key; nothing when the company keeps no books here.
+func (s *DefaultService) sessionOtherPayments(ctx context.Context, session map[string]any, sessionID string) (map[string]float64, error) {
+	out := map[string]float64{}
+	finance, err := pluginkit.ResolveCapability(ctx, s.deps.Registry, pluginkit.FinanceDocumentsCapability)
+	if errors.Is(err, plugincaps.ErrCapabilityUnavailable) {
+		return out, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	paid, err := finance.SessionPayments(ctx, crud.Stringify(session["tenant_id"]), crud.Stringify(session["company_id"]), sessionID, conv.ToTime(session["opened_at"]))
+	if err != nil {
+		return nil, err
+	}
+	for method, amount := range paid {
+		if key := normalizeTenderKey(method); key != tenderCash {
+			out[key] += amount.InexactFloat64()
+		}
+	}
+	return out, nil
 }

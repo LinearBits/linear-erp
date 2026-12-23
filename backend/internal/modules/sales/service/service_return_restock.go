@@ -4,6 +4,7 @@ import (
 	"context"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/LinearBits/linear-erp/internal/pkg/conv"
 	"github.com/LinearBits/linear-erp/internal/platform/crud"
@@ -54,7 +55,7 @@ func (s *DefaultService) trackedReturnLines(ctx context.Context, lines []returnC
 			continue
 		}
 		switch strings.NewReplacer("-", "_", " ", "_").Replace(strings.ToLower(strings.TrimSpace(crud.Stringify(product["product_type"])))) {
-		case "service", "non_inventory", "digital", "gift_card", "giftcard", "gift_certificate":
+		case "service", "non_inventory", "digital", "gift_card", "giftcard", "gift_certificate", plugincaps.ProductTypeBundle:
 			continue
 		}
 		out = append(out, line)
@@ -63,8 +64,9 @@ func (s *DefaultService) trackedReturnLines(ctx context.Context, lines []returnC
 }
 
 // restockReturnLines puts resellable lines back into the sale's warehouse with
-// the canonical return_restock movement, at the cost they left stock at.
-func (s *DefaultService) restockReturnLines(ctx context.Context, tenantID, companyID, returnID, returnNumber, warehouseID string, lines []returnCostLine) error {
+// the canonical return_restock movement, at the cost they left stock at. madeAt
+// is when a return without a connection was made, zero for any other.
+func (s *DefaultService) restockReturnLines(ctx context.Context, tenantID, companyID, returnID, returnNumber, warehouseID string, lines []returnCostLine, madeAt time.Time) error {
 	if len(lines) == 0 {
 		return nil
 	}
@@ -89,12 +91,14 @@ func (s *DefaultService) restockReturnLines(ctx context.Context, tenantID, compa
 			// The cost the sale recorded, zero included, is what comes back.
 			UnitCostProvided: line.CostKnown,
 			SerialNumbers:    line.SerialNumbers,
+			Batches:          line.Batches,
 		})
 	}
 	_, err := s.inventoryWrite.AtomicStockUpdate(ctx, plugincaps.StockUpdateRequest{
-		TenantID:  tenantID,
-		CompanyID: companyID,
-		Items:     items,
+		TenantID:   tenantID,
+		CompanyID:  companyID,
+		Items:      items,
+		HappenedAt: madeAt,
 	})
 	return err
 }
@@ -169,14 +173,17 @@ func (s *DefaultService) returnWarehouse(ctx context.Context, saleRow map[string
 
 // buildReturnLines is the Return's items JSON (priced by the validation) and
 // the lines to put back in stock: each into the warehouse its sale line left
-// from (lineWarehouses), else warehouseID.
+// from (lineWarehouses), else warehouseID. A bundle goes back as the parts it
+// was sold as.
 func buildReturnLines(
 	reqItems []ProcessReturnItem,
 	validated []plugincaps.ValidatedReturnItem,
 	saleRow map[string]any,
+	priorReturns []map[string]any,
 	lineWarehouses map[string]string,
 	warehouseID string,
 ) ([]any, []returnCostLine) {
+	bundles := newBundleReturns(saleRow, priorReturns)
 	names := map[string]string{}
 	for _, raw := range conv.ExtractItems(saleRow["items"]) {
 		if m, ok := raw.(map[string]any); ok {
@@ -235,13 +242,19 @@ func buildReturnLines(
 		if len(in.Batches) > 0 {
 			line["batches"] = in.Batches
 		}
+		parts := bundles.take(v.ProductID, v.VariantID, v.Quantity)
+		if len(parts) > 0 {
+			line["components"] = parts
+		}
 		items = append(items, line)
-		if resellable {
+		if resellable && len(parts) > 0 {
+			restock = append(restock, restockLines(parts, v.Quantity, into)...)
+		} else if resellable {
 			restock = append(restock, returnCostLine{
 				ProductID: v.ProductID, VariantID: v.VariantID, Quantity: v.Quantity, SerialNumbers: in.SerialNumbers,
-				WarehouseID: into,
+				Batches: stockBatches(in.Batches), WarehouseID: into,
 			})
 		}
 	}
-	return items, restock
+	return items, mergeRestock(restock)
 }

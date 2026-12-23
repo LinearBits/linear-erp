@@ -78,8 +78,8 @@ func TestRecordTrackingRefusesASerialWithAComma(t *testing.T) {
 	port := NewInventoryTrackingPort(nil, nil)
 	err := port.RecordTracking(context.Background(), "t", "c", "u", plugincaps.InventoryTrackingHead{ID: "gr-1", Number: "GR-1"},
 		[]plugincaps.InventoryTrackingLine{
-			{ProductID: "p-1", WarehouseID: "w-1", Quantity: 1, SerialNumbers: []string{"SN-1"}},
-			{ProductID: "p-1", WarehouseID: "w-1", Quantity: 1, SerialNumbers: []string{"A,B"}},
+			{ProductID: "p-1", WarehouseID: "w-1", SerialNumbers: []string{"SN-1"}},
+			{ProductID: "p-1", WarehouseID: "w-1", SerialNumbers: []string{"A,B"}},
 		})
 	if !apperr.IsBadRequest(err) || !strings.Contains(err.Error(), "serial number A,B contains a comma") {
 		t.Fatalf("err = %v, want a validation error naming the comma", err)

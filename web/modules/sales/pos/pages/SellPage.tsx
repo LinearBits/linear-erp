@@ -1,52 +1,53 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useToast } from '@linearbits/sdk/ui';
-import type { ErpRecord } from '@erp/kit/entity';
 import { formatMoney } from '@erp/kit/format';
-import { useErpResource } from '@erp-platform/api/useErpResource';
-import { useErpBootstrap, useErpCan, useErpCurrency } from '@erp/hooks/useErpSession';
+import { useErpCan, useErpCurrency } from '@erp/hooks/useErpSession';
 import { useQueryParam } from '@erp/hooks/useQueryParam';
 import { useViewMode } from '@erp/hooks/useScreenPref';
-import { isBehindModal, isTypingTarget } from '@erp/components/pageKeys';
+import { isTypingTarget } from '@erp/components/pageKeys';
 import { useUnsavedChanges } from '@erp/components/UnsavedChanges';
+import { SaleAgeCheck } from '../components/AgeCheckSheet';
 import { CartPanel } from '../components/CartPanel';
-import { useOnline } from '../components/GiftCardSale';
-import { HospitalityBar } from '../components/HospitalityBar';
-import type { PayWith } from '../components/OrderPay';
+import { OnlineOrdersButton, OnlineOrdersWaiting } from '../components/OnlineOrderNotes';
+import { OnlineOrdersSheet } from '../components/OnlineOrdersSheet';
+import { OrderHead } from '../components/OrderHead';
 import { ProductSearch } from '../components/ProductSearch';
 import { RegisterBar, type RegisterStation } from '../components/RegisterBar';
 import { RegisterScreen, type RegisterView } from '../components/RegisterScreen';
 import { SellConfirm, type SellConfirming } from '../components/SellConfirm';
 import { SellPanels, type SellPanel } from '../components/SellPanels';
+import { SoldByField } from '../components/SoldByField';
 import { TillStart } from '../components/TillPicker';
+import { AGE_ASKED, useAgeCheck } from '../components/useAgeCheck';
 import { useCheckout } from '../components/useCheckout';
 import { useKitchenOrder } from '../components/useKitchenOrder';
 import { useLineKeypad } from '../components/useLineKeypad';
 import { useLineRemoval } from '../components/useLineRemoval';
+import { useLineUnits } from '../components/useLineUnits';
+import { useOnlineOrders } from '../components/useOnlineOrders';
 import { useOrderInHand } from '../components/useOrderInHand';
 import { usePanelNotice } from '../components/usePanelNotice';
-import { usePayWhenPriced } from '../components/usePayWhenPriced';
 import { useScanToSale, type ScannedItem } from '../components/useScanToSale';
+import { touchScreen, useSearchFocus } from '../components/useSearchFocus';
 import { useSellDisplay } from '../components/useSellDisplay';
+import { useStartPayment } from '../components/useStartPayment';
+import { useTillFeatures } from '../components/useTillFeatures';
+import { useTillInHand } from '../components/useTillInHand';
 import { useTillKeys } from '../components/useTillKeys';
-import { addToCart, itemsInCart, markFired, setLineQuantity, type CartLine } from '../lib/cart';
+import { withMinAge } from '../lib/ageCheck';
+import { addToCart, itemsInCart, markFired, setLineQuantity } from '../lib/cart';
 import { GIFT_CARDS_OFFLINE } from '../lib/giftCardSale';
+import { TRACKED_OFFLINE, withTracks } from '../lib/lineTracking';
 import { measuredUnit, quantitiesByProduct, sellsPastStock } from '../lib/measured';
-import { oftenSold, recordSold } from '../lib/oftenSold';
+import { recordSold, useOftenSold } from '../lib/oftenSold';
 import type { ParkedCart } from '../lib/parked';
-import { giftCardsOnSale } from '../lib/posApi';
-import { fetchPosHospitalityEnabled } from '../lib/posHospitalityApi';
 import { recordPosProductClick } from '../lib/posRegisterApi';
 import { cartLineOf } from '../lib/saleLine';
-import { useTillHold } from '../lib/tillHold';
 import { useOfflinePending } from '../lib/useOfflinePending';
 import { printerManager } from '../lib/hardware/printerManager';
-import { useOpenTills } from '../lib/usePos';
 import { useSaleParking } from '../lib/useSaleParking';
 import { useCartDraft } from '../lib/cartDraft';
 import { useTillPricing } from '../lib/useTillPricing';
-
-/** Focusing the search on a touch screen would raise its on-screen keyboard over the till. */
-const touchScreen = () => window.matchMedia?.('(pointer: coarse)').matches === true;
 
 const KEYPAD_MODES = ['shown', 'hidden'] as const;
 
@@ -67,41 +68,19 @@ export default function SellPage({
   const can = useErpCan();
   const toast = useToast();
   const companyCurrency = useErpCurrency();
-  const [tillId, setTill] = useQueryParam('till', '');
   const [category, setCategory] = useQueryParam('cat', '');
-  const tills = useOpenTills();
-  const hospitality = useErpResource('pos:hospitality-enabled', fetchPosHospitalityEnabled);
-  const hospitalityMode = hospitality.data === true;
-  const sellsGiftCards = useErpResource('pos:gift-cards-on-sale', giftCardsOnSale);
-  const bootstrap = useErpBootstrap();
-  // Gift cards need the Gift cards app on and the till's switch (Settings → POS).
-  const giftCardsOn =
-    sellsGiftCards.data !== false &&
-    (!bootstrap.data || bootstrap.data.enabledModules.has('giftcards'));
-  const tipsOn = bootstrap.data?.enabledModules.has('tips') === true;
-  const online = useOnline();
-  // Charging a booking needs the Bookings app on and a connection to read them.
-  const bookingsOn = online && bootstrap.data?.enabledModules.has('bookings') === true;
-  const holdOf = useTillHold();
-  const picked = tills.data?.items.find((s) => s.id === tillId) ?? null;
-  // Nobody rings a sale into a colleague's drawer: their till only closes, or shows its report.
-  const colleague = picked && holdOf(picked) !== 'run' ? picked : null;
-  const session = colleague ? null : picked;
+  const till = useTillInHand({ terminalRegisterId, onChanged: () => setCategory(null) });
+  const { picked, colleague, session } = till;
+  const features = useTillFeatures(session ? String(session['register_id'] ?? '') : '');
+  const { online, hospitalityMode, giftCardsOn, giftCardsKnown, tipsOn, bookingsOn, layawayOn } =
+    features;
   useEffect(() => {
     void printerManager.reconnectSaved();
   }, []);
   const cartRef = useRef<HTMLDivElement>(null);
   const productsRef = useRef<HTMLDivElement>(null);
   const searchRef = useRef<HTMLInputElement>(null);
-  /** The next scan or search starts in the product search, not in the box used last. */
-  const focusSearch = () => {
-    window.requestAnimationFrame(() => {
-      if (isBehindModal()) return;
-      const active = document.activeElement;
-      if (!touchScreen()) searchRef.current?.focus();
-      else if (active instanceof HTMLElement && isTypingTarget(active)) active.blur();
-    });
-  };
+  const focusSearch = useSearchFocus(searchRef);
   const registerId = session ? String(session['register_id'] ?? '') : '';
   const order = useOrderInHand();
   const { lines, setLines, customerId, couponCode, exchangeCredit, selected } = order;
@@ -111,7 +90,10 @@ export default function SellPage({
   const [confirming, setConfirming] = useState<SellConfirming | null>(null);
   const [clearKey, setClearKey] = useState(0);
   const [offlinePendingCount, setOfflinePendingCount] = useOfflinePending(registerId);
+  const web = useOnlineOrders(registerId || (terminalRegisterId ?? ''), hospitalityMode && online);
+  const openOnlineOrders = () => setPanel({ kind: 'online-orders' });
   const kitchen = useKitchenOrder({
+    enabled: hospitalityMode,
     session,
     registerId,
     lines,
@@ -125,6 +107,7 @@ export default function SellPage({
     lines,
     cartDiscount: order.discount,
     couponCode,
+    serviceCharge: kitchen.serviceCharge,
     companyCurrency,
     shownProducts,
   });
@@ -135,6 +118,7 @@ export default function SellPage({
     storeCreditBalance,
     stockByProduct,
     stockByVariant,
+    stockOf,
     taxRates,
     currency,
     decimals,
@@ -148,32 +132,16 @@ export default function SellPage({
     totals,
     units,
     estimate,
-    problem,
   } = pricing;
+  const lineUnits = useLineUnits({ lines, warehouseId: pricing.warehouseId, online });
+  const problem = pricing.problem ?? lineUnits.blocked;
   const money = (n: number) => formatMoney(n, currency || undefined);
   const paying = panel?.kind === 'pay';
-  const covered = panel !== null || confirming !== null;
-  const { notice, say } = usePanelNotice(panel ?? confirming);
+  const age = useAgeCheck({ sale: order.generation, lines });
+  const asksAge = age.asking && panel === null && confirming === null;
+  const covered = panel !== null || confirming !== null || asksAge;
+  const { notice, say } = usePanelNotice(panel ?? confirming ?? (asksAge ? AGE_ASKED : null));
 
-  const pickTill = (next: ErpRecord) => {
-    if (typeof next.id !== 'string') return;
-    setTill(next.id, { push: true });
-    setCategory(null);
-  };
-  // A cashier unlocking a paired terminal goes straight back to their open till.
-  const resumedTill = useRef(false);
-  const ownTillId = terminalRegisterId
-    ? tills.data?.items.find((s) => s['register_id'] === terminalRegisterId)?.id
-    : undefined;
-  useEffect(() => {
-    if (resumedTill.current || typeof ownTillId !== 'string') return;
-    resumedTill.current = true;
-    if (!picked) setTill(ownTillId);
-  }, [ownTillId, picked, setTill]);
-  const changeTill = () => {
-    setTill(null, { push: true });
-    setCategory(null);
-  };
   const setQuantity = (key: string, quantity: number) =>
     setLines((current) => setLineQuantity(current, key, quantity));
   const removeLine = useLineRemoval({
@@ -200,6 +168,12 @@ export default function SellPage({
   };
   const add = (item: ScannedItem) => {
     const line = cartLineOf(item);
+    if (line.tracks && !online) return void toast.push(TRACKED_OFFLINE, 'warn');
+    const serial = line.picks?.serials?.[0];
+    if (serial && lines.some((l) => l.picks?.serials?.includes(serial))) {
+      toast.push(`Serial number ${serial} is already on this order.`, 'warn');
+      return;
+    }
     if (item.quantity === undefined && measuredUnit(line.unit)) {
       setPanel({ kind: 'weigh', item });
       return;
@@ -207,6 +181,7 @@ export default function SellPage({
     // A scale barcode carries its weight; everything else adds one.
     setLines((current) => addToCart(current, line, line.quantity));
     select(line.key);
+    if (line.tracks === 'serial' && !serial) setPanel({ kind: 'units', key: line.key });
     void recordPosProductClick(line.productId);
   };
   const clearCart = () => {
@@ -222,8 +197,6 @@ export default function SellPage({
     kitchen.restore(cart);
   };
   const inCart = useMemo(() => quantitiesByProduct(lines), [lines]);
-  const stockOf = (line: Pick<CartLine, 'productId' | 'variantId'>) =>
-    line.variantId ? stockByVariant[line.variantId] : stockByProduct[line.productId];
   const checkout = useCheckout({
     session,
     registerId,
@@ -241,6 +214,11 @@ export default function SellPage({
     decimals,
     money,
     shortOfStock: sellsPastStock(lines, stockOf),
+    unitsOf: lineUnits.payloadOf,
+    verifiedAge: age.verifiedAge,
+    orderType: kitchen.orderType,
+    salesRepId: order.salesRepId,
+    onlineOrder: order.onlineOrder,
     kitchen: hospitalityMode ? kitchen.settlement : undefined,
     onCompleted: (saleId) => {
       recordSold(
@@ -248,28 +226,44 @@ export default function SellPage({
         lines.filter((l) => !l.giftCard).map((l) => l.productId),
       );
       if (hospitalityMode) kitchen.settle(saleId);
+      if (order.onlineOrder) web.reload();
     },
     onRefused: () => {
       prices.reload();
       rates.reload();
+      kitchen.reloadService();
       reloadPromotions();
+      lineUnits.reload();
+    },
+    onTrackingNeeded: (productIds, tracks) => {
+      setLines((current) => withTracks(current, productIds, tracks));
+      setPanel(null);
+    },
+    onAgeNeeded: (productIds, minAge) => {
+      setLines((current) => withMinAge(current, productIds, minAge));
+      setPanel(null);
     },
     onSavedOffline: () => setOfflinePendingCount((n) => n + 1),
   });
   const { receipt, lastSaleId } = checkout;
   useUnsavedChanges(lines.length > 0 && receipt === null);
+  const sessionId = session ? String(session.id ?? '') : '';
+  const inHand = {
+    lines,
+    discount: order.discount,
+    customerId,
+    couponCode,
+    exchangeCredit,
+    table: kitchen.table,
+    ticketIds: kitchen.ticketIds,
+    orderType: kitchen.orderType,
+    salesRepId: order.salesRepId,
+    onlineOrder: order.onlineOrder,
+  };
   useCartDraft({
     registerId,
-    sessionId: session ? String(session.id ?? '') : '',
-    draft: {
-      lines,
-      discount: order.discount,
-      customerId,
-      couponCode,
-      exchangeCredit,
-      table: kitchen.table,
-      ticketIds: kitchen.ticketIds,
-    },
+    sessionId,
+    draft: inHand,
     // A failed payment that may have booked is not kept: a reload would offer the
     // cart again under a new idempotency key and could book it twice.
     keep: receipt === null && !checkout.busy && !checkout.unsettled,
@@ -284,7 +278,7 @@ export default function SellPage({
   const openDisplay = useSellDisplay({
     session,
     registerId,
-    giftCards: giftCardsOn && sellsGiftCards.data === true,
+    giftCards: giftCardsKnown,
     taxIncluded: taxRates?.pricesIncludeTax === true,
     currency,
     customerName: shopperName,
@@ -297,17 +291,11 @@ export default function SellPage({
 
   const parking = useSaleParking({
     registerId,
-    sessionId: session ? String(session.id ?? '') : '',
+    sessionId,
     sale: {
-      lines,
-      discount: order.discount,
-      customerId,
+      ...inHand,
       customerName: shopperName,
       total: (totals ?? estimate?.totals)?.total ?? 0,
-      couponCode,
-      exchangeCredit,
-      table: kitchen.table,
-      ticketIds: kitchen.ticketIds,
     },
     onRestore: resumeCart,
     onClear: clearCart,
@@ -317,7 +305,8 @@ export default function SellPage({
   const { lookupTyped } = useScanToSale({
     saleKey: `${registerId}:${order.generation}`,
     enabled: !!session && !covered && !parking.busy,
-    covered: !!session && covered,
+    // The sheet that asks for a serial number takes the scan itself.
+    covered: !!session && covered && panel?.kind !== 'units',
     makeWay: () => {
       if (!paying || !receipt) return false;
       newSale();
@@ -332,38 +321,24 @@ export default function SellPage({
 
   const priced = !!totals && !prices.loading && !promotionsLoading;
   const shownTotal = estimate ? estimate.totals?.total : totals?.total;
-  const takePayment = (method?: PayWith) => {
-    checkout.startPayment();
-    setPanel({ kind: 'pay', method });
-  };
-  const payNext = usePayWhenPriced({
+  const payment = useStartPayment({
     sale: order.generation,
+    lines,
+    selected,
+    keypad,
     priced,
-    blocked: panel !== null || !!problem || lines.length === 0,
-    onPay: takePayment,
+    problem,
+    covered: panel !== null || asksAge,
+    age,
+    units: lineUnits,
+    checkout,
+    onPanel: setPanel,
   });
-  const openPay = (method?: PayWith) => {
-    if (lines.length === 0) return;
-    if (selected && keypad.pending !== null) {
-      toast.push(
-        `How many ${selected.name}? Type a number, or delete once more to take it off.`,
-        'warn',
-      );
-      return;
-    }
-    keypad.reset();
-    if (priced) takePayment(method);
-    else if (!problem) payNext.wait(method);
-  };
   useTillKeys(!!session && !covered && !parking.busy, {
-    onPay: () => openPay(),
+    onPay: () => payment.open(),
     onPark: () => void parking.park(),
   });
-  // The usual products are read once per sale, so the tiles do not move while one is rung up.
-  const usual = useMemo(
-    () => (order.generation >= 0 ? oftenSold(registerId) : []),
-    [registerId, order.generation],
-  );
+  const usual = useOftenSold(registerId, order.generation);
   const overlays = (
     <>
       <SellPanels
@@ -372,6 +347,7 @@ export default function SellPage({
         lines={lines}
         cartDiscount={order.discount}
         customerId={customerId}
+        couponCode={couponCode}
         exchangeCredit={exchangeCredit}
         selectedTable={kitchen.table}
         pricing={pricing}
@@ -380,11 +356,7 @@ export default function SellPage({
         onStartExchange={order.startExchange}
         onSelectTable={kitchen.setTable}
         onClearTable={() => kitchen.setTable(null)}
-        onOpenPayShare={(shareAmount) => {
-          if (!totals || prices.loading || promotionsLoading || lines.length === 0) return;
-          checkout.startPayment();
-          setPanel({ kind: 'pay', initialAmount: shareAmount.toFixed(decimals) });
-        }}
+        onOpenPayShare={(share) => payment.openShare(share.toFixed(decimals))}
         onLineChange={order.changeLine}
         onLineRemove={(key) => {
           setQuantity(key, 0);
@@ -395,6 +367,10 @@ export default function SellPage({
           focusSearch();
         }}
         onQuantity={setQuantity}
+        units={lineUnits}
+        onPicks={(key, picks) =>
+          setLines((current) => current.map((l) => (l.key === key ? { ...l, picks } : l)))
+        }
         stockOf={stockOf}
         onCartDiscount={order.setDiscount}
         online={online}
@@ -409,11 +385,20 @@ export default function SellPage({
         onNewSale={newSale}
         onClose={() => setPanel(null)}
         onTillClosed={(closed) => {
-          setTill(null);
-          tills.reload();
+          till.closed();
           setPanel({ kind: 'z-report', session: closed });
         }}
         onOfflineCount={setOfflinePendingCount}
+        onlineOrders={
+          <OnlineOrdersSheet
+            online={online}
+            web={web}
+            shift={sessionId ? { registerId, sessionId } : null}
+            parking={parking}
+            inHand={order.onlineOrder}
+            onClose={() => setPanel(null)}
+          />
+        }
       />
       <SellConfirm
         confirming={confirming}
@@ -423,6 +408,7 @@ export default function SellPage({
         onClear={clearCart}
         onClose={() => setConfirming(null)}
       />
+      {asksAge && <SaleAgeCheck age={age} onConfirmed={focusSearch} />}
       {notice}
     </>
   );
@@ -430,19 +416,20 @@ export default function SellPage({
   if (!session) {
     return (
       <TillStart
-        gone={tillId !== '' && !colleague && !!tills.data && !tills.loading}
+        gone={till.gone}
         colleague={
           colleague && {
             session: colleague,
             onReport: () => setPanel({ kind: 'x-report' }),
-            onCloseTill: holdOf(colleague) === 'close' ? () => setPanel({ kind: 'close' }) : null,
-            onLeave: terminalRegisterId ? null : changeTill,
+            onCloseTill: till.closesColleague ? () => setPanel({ kind: 'close' }) : null,
+            onLeave: terminalRegisterId ? null : till.leave,
           }
         }
         terminalRegisterId={terminalRegisterId}
         paired={station !== undefined}
-        onPick={pickTill}
+        onPick={till.pick}
       >
+        <OnlineOrdersWaiting web={web} onOpen={openOnlineOrders} />
         {overlays}
       </TillStart>
     );
@@ -473,8 +460,10 @@ export default function SellPage({
           register={register}
           detail={String(session['cashier_name'] ?? '').trim()}
           station={station}
-          onExit={changeTill}
-          orderTitle={kitchen.table?.label || shopperName || 'This order'}
+          onExit={till.leave}
+          orderTitle={
+            kitchen.table?.label || order.onlineOrder?.number || shopperName || 'This order'
+          }
           orderCount={count}
           carts={parking.carts}
           money={money}
@@ -484,7 +473,9 @@ export default function SellPage({
           online={online}
           offlinePending={offlinePendingCount}
           onOfflineQueue={() => setPanel({ kind: 'offline-queue' })}
+          onlineOrders={<OnlineOrdersButton web={web} onOpen={openOnlineOrders} />}
           onReturn={can('pos:access') ? () => setPanel({ kind: 'return' }) : null}
+          onOrders={can('pos:access') ? () => setPanel({ kind: 'orders' }) : null}
           onCash={
             can('cash_movements:create')
               ? (direction) => setPanel({ kind: 'cash', direction })
@@ -500,14 +491,13 @@ export default function SellPage({
       }
       above={
         hospitalityMode && (
-          <div className="border-b border-edge p-2">
-            <HospitalityBar
-              kitchen={kitchen}
-              hasLines={lines.length > 0}
-              onPickTable={() => setPanel({ kind: 'table-floor' })}
-              onSplitCheck={() => setPanel({ kind: 'split-check' })}
-            />
-          </div>
+          <OrderHead
+            kitchen={kitchen}
+            order={order}
+            total={priced ? shownTotal : undefined}
+            money={money}
+            onPanel={setPanel}
+          />
         )
       }
       products={
@@ -552,7 +542,7 @@ export default function SellPage({
           problem={problem}
           offlinePrices={pricing.offlinePrices}
           pricing={prices.loading || promotionsLoading}
-          payWaiting={payNext.waiting}
+          payWaiting={payment.waiting}
           accepted={pricing.tenders.data ?? undefined}
           money={money}
           selectedKey={selected?.key ?? null}
@@ -577,13 +567,29 @@ export default function SellPage({
           onMeasure={(key) => setPanel({ kind: 'weigh-line', key })}
           onEditLine={(key, edit) => setPanel({ kind: 'line', key, edit })}
           onEditModifiers={(key) => setPanel({ kind: 'modifiers', key })}
+          trackingOf={(line) => ({
+            text: lineUnits.textOf(line),
+            problem: lineUnits.problemOf(line),
+            onChoose: () => setPanel({ kind: 'units', key: line.key }),
+          })}
           onCartDiscount={() => setPanel({ kind: 'cart-discount' })}
           onGiftCard={giftCardsOn ? () => setPanel({ kind: 'gift-card' }) : undefined}
           onBooking={bookingsOn && customerId ? () => setPanel({ kind: 'booking' }) : undefined}
+          onSetAside={layawayOn ? () => setPanel({ kind: 'layaway' }) : undefined}
           giftCardBlocked={online ? null : GIFT_CARDS_OFFLINE}
+          soldBy={
+            features.asksSalesperson && (
+              <SoldByField
+                cashierId={String(session['cashier_id'] ?? '')}
+                cashierName={String(session['cashier_name'] ?? '').trim()}
+                value={order.salesRepId}
+                onChange={order.setSalesRepId}
+              />
+            )
+          }
           onPark={() => void parking.park()}
           onClear={() => setConfirming({ kind: 'clear' })}
-          onPay={openPay}
+          onPay={payment.open}
         />
       }
     >

@@ -38,7 +38,7 @@ func TestFirstPurchaseDraftHTTP(t *testing.T) {
 	deps.Registry.Register(plugincaps.CapTaxCalculation, integrationTaxPort(db))
 	reg := crud.NewServiceRegistry()
 	rfq, quotations := purchasingservice.NewRFQServices(deps)
-	purchasingmodule.RegisterCRUDServices(reg.Binder(), purchasingservice.NewService(deps), rfq, quotations)
+	purchasingmodule.RegisterCRUDServices(reg.Binder(), purchasingservice.NewService(deps), rfq, quotations, purchasingservice.NewPurchaseRequestService(deps))
 	h := testutil.NewIntegrationScopeMiddleware(tenantID, companyID, "it-po", "tenant_admin")(adaptershttp.NewEntityHandler(port, tx, nil, testutil.BusOutbox{}, testPlatformAuthPort{}).WithRegistry(reg).Routes())
 	id := uuid.NewString()
 	lines := []map[string]any{

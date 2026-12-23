@@ -22,19 +22,31 @@ type Module struct{ pluginkit.Plugin }
 func NewModule(deps pluginkit.ServiceDeps) *Module {
 	spec := reservationstypes.PluginSpec()
 	svc := reservationsservice.New(deps)
+	mails := reservationsservice.CustomerMail(deps)
+	mails.Register()
 	return &Module{Plugin: entityplugin.NewPromotedModule(deps, spec, pluginManifest, entityplugin.PromotedOptions{
 		Configurers: map[string]entityplugin.EntityConfigMutator{
 			reservationstypes.EntityReservation: func(cfg *crud.EntityConfig) {
 				cfg.NormalizeCreate = reservationsservice.NormalizeReservationCreate
 				cfg.NormalizeUpdate = func(ctx context.Context, id string, data map[string]any) error {
-					if _, _, err := deps.CRUD.ListForUpdate(ctx, reservationstypes.EntityReservation, map[string]any{"id": id}, 1, 0); err != nil {
+					rows, _, err := deps.CRUD.ListForUpdate(ctx, reservationstypes.EntityReservation, map[string]any{"id": id}, 1, 0)
+					if err != nil {
 						return err
 					}
-					return reservationsservice.NormalizeReservationUpdate(ctx, data)
+					if err := reservationsservice.NormalizeReservationUpdate(ctx, data); err != nil || len(rows) == 0 {
+						return err
+					}
+					return svc.PrepareReservationUpdate(ctx, rows[0], data)
 				}
 				// Double booking / seat capacity is checked on every write.
 				cfg.BeforeCreate = svc.BeforeCreateReservation
-				cfg.BeforeUpdate = svc.BeforeUpdateReservation
+				cfg.AfterCreate = mails.Created
+				cfg.BeforeUpdate = func(ctx context.Context, id string, data map[string]any) error {
+					if err := svc.BeforeUpdateReservation(ctx, id, data); err != nil {
+						return err
+					}
+					return mails.Updating(ctx, id, data)
+				}
 				cfg.AfterLifecycle = svc.AfterReservationLifecycle
 			},
 			reservationstypes.EntityTableLayout: entityplugin.WithCreateUpdateNormalizers(

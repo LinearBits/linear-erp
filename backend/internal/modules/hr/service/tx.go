@@ -21,12 +21,18 @@ func leaveRequestLockKey(employeeID string) string { return "leave_request:" + e
 // written, the later of two concurrent writes fails to serialize instead; its
 // transaction is retried and then sees the first shift.
 func lockAttendance(ctx context.Context, employeeID string) error {
-	if err := lockKey(ctx, "attendance:"+employeeID); err != nil {
+	return lockEmployeeWrites(ctx, "attendance:"+employeeID, employeeID)
+}
+
+// lockEmployeeWrites serializes the writes of key about an employee, in the
+// way lockAttendance describes.
+func lockEmployeeWrites(ctx context.Context, key, employeeID string) error {
+	if err := lockKey(ctx, key); err != nil {
 		return err
 	}
 	if _, err := db.TxFromContext(ctx).Exec(ctx, `UPDATE employees SET updated_at = updated_at WHERE id = $1 AND tenant_id::text = $2`,
 		employeeID, tenant.FromContext(ctx).TenantID); err != nil {
-		return fmt.Errorf("lock employee attendance: %w", err)
+		return fmt.Errorf("lock employee: %w", err)
 	}
 	return nil
 }

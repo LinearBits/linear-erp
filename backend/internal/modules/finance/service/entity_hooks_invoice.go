@@ -132,6 +132,9 @@ func (s *DefaultService) lockInvoiceForWrite(ctx context.Context, id string) (ma
 }
 
 func (s *DefaultService) reverseIssuedInvoice(ctx context.Context, id string, old map[string]any, resolved tenant.ResolvedScope) error {
+	if err := s.withdrawCancelledEInvoice(ctx, resolved, id); err != nil {
+		return err
+	}
 	kind := invoicekind.Classify(crud.Stringify(old["invoice_type"]))
 	// An applied credit note's amount_paid is the part applied to invoices, not
 	// a payment. Give that back, then void. A payment applied to the note still
@@ -156,6 +159,12 @@ func (s *DefaultService) reverseIssuedInvoice(ctx context.Context, id string, ol
 			old["balance_due"] = fresh["balance_due"]
 		}
 	}
+	// A deposit of the invoice's order is held for the order again.
+	if kind == invoicekind.Sales {
+		if err := s.giveBackInvoiceDeposits(ctx, resolved.TenantID, resolved.CompanyID, old); err != nil {
+			return err
+		}
+	}
 	if conv.ToFloat64(old["amount_paid"]) > 0.00005 {
 		return apperr.Validation("void the payments applied to this invoice before voiding it")
 	}
@@ -175,15 +184,40 @@ func (s *DefaultService) reverseIssuedInvoice(ctx context.Context, id string, ol
 	// goods go back out.
 	switch kind := invoicekind.Classify(crud.Stringify(old["invoice_type"])); {
 	case kind == invoicekind.Sales && !invoiceIsPOSSale(old) && invoiceHasProductLines(old):
+		// The order, the customer and then the stock, as the order's deliveries
+		// and invoices lock them.
+		order, err := s.lockLinkedSalesOrder(ctx, old)
+		if err != nil {
+			return err
+		}
+		if err := s.lockInvoiceCustomer(ctx, old); err != nil {
+			return err
+		}
+		if err := s.lockOrderStock(ctx, order, id); err != nil {
+			return err
+		}
 		if err := s.invoiceStock.RestockVoidedInvoice(ctx, old); err != nil {
 			return fmt.Errorf("restock cancelled invoice: %w", err)
 		}
 	case kind == invoicekind.SalesCredit && invoiceHasProductLines(old):
+		if err := s.lockInvoiceCustomer(ctx, old); err != nil {
+			return err
+		}
 		if err := s.invoiceStock.UnstockVoidedCreditNote(ctx, old); err != nil {
 			return fmt.Errorf("reverse returned goods of cancelled credit note: %w", err)
 		}
 	}
-	if err := s.unbillInvoiceSources(ctx, kind, old); err != nil {
+	err := s.unbillInvoiceSources(ctx, kind, old)
+	if err != nil {
+		return err
+	}
+	switch kind {
+	case invoicekind.Purchase:
+		err = s.withdrawBillAssets(ctx, resolved, id)
+	case invoicekind.PurchaseCredit:
+		err = s.restoreCreditedAssets(ctx, resolved, old)
+	}
+	if err != nil {
 		return err
 	}
 	original, err := s.financeRepo.GetJournalByDedupeKey(ctx, resolved.TenantID, resolved.CompanyID, documentJournalKey("invoice", id))

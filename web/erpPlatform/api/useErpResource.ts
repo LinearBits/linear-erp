@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useSyncExternalStore } from 'react';
 import { createRuntimeToken, type AppRuntime } from '@/lib/runtime/appRuntimeTypes';
+import { currentAppRuntime } from '@/lib/runtime/currentAppRuntime';
 import { useAppRuntime } from '@/lib/runtime/RuntimeContext';
 import { subscribeAccountSession } from '@/lib/session/accountSession';
 import {
@@ -42,8 +43,6 @@ const EMPTY: Entry = {
 
 const FRESH_MS = 60_000;
 const MAX_ENTRIES = 400;
-const INVALIDATE_EVENT = 'linear-erp:resource-invalidate';
-const RESET_EVENT = 'linear-erp:resource-reset';
 
 interface ErpResourceStore {
   readonly entries: Map<string, Entry>;
@@ -137,17 +136,11 @@ function getStore(runtime: AppRuntime): ErpResourceStore {
  * Test-only: forgets every cached read (aborting reads in flight), so a test
  * of a first load, or a first-load failure, need not run first in its file.
  */
-export function resetErpResourcesForTests(runtime?: AppRuntime): void {
-  if (runtime) {
-    const store = getStore(runtime);
-    store.observedAccountScope = currentAccountScope();
-    dropAll(store);
-    notifyAll(store);
-    return;
-  }
-  if (typeof window !== 'undefined') {
-    window.dispatchEvent(new CustomEvent(RESET_EVENT));
-  }
+export function resetErpResourcesForTests(runtime: AppRuntime = currentAppRuntime()): void {
+  const store = getStore(runtime);
+  store.observedAccountScope = currentAccountScope();
+  dropAll(store);
+  notifyAll(store);
 }
 
 function currentWorkspaceScope(): string {
@@ -301,30 +294,8 @@ export function useErpResource<T>(
       let set = store.listeners.get(full);
       if (!set) store.listeners.set(full, (set = new Set()));
       set.add(listener);
-      const onInvalidate = (event: Event) => {
-        const prefixes = (event as CustomEvent<readonly string[]>).detail ?? [];
-        const entryKey = keyOf(full);
-        if (!entryKey.startsWith('refs:') && !prefixes.some((p) => entryKey.startsWith(p))) return;
-        store.stale.add(full);
-        cancelRead(store, full);
-        const current = store.entries.get(full);
-        if (current) write(store, full, { ...current });
-      };
-      const onReset = () => {
-        store.observedAccountScope = currentAccountScope();
-        dropAll(store);
-        notifyAll(store);
-      };
-      if (typeof window !== 'undefined') {
-        window.addEventListener(INVALIDATE_EVENT, onInvalidate);
-        window.addEventListener(RESET_EVENT, onReset);
-      }
       return () => {
         set.delete(listener);
-        if (typeof window !== 'undefined') {
-          window.removeEventListener(INVALIDATE_EVENT, onInvalidate);
-          window.removeEventListener(RESET_EVENT, onReset);
-        }
         if (set.size === 0) {
           store.listeners.delete(full);
           if (cancelRead(store, full)) store.stale.add(full);
@@ -389,8 +360,7 @@ export function useErpResource<T>(
  * their next mount.
  */
 export function invalidateErpResources(...prefixes: readonly string[]): void {
-  if (typeof window === 'undefined') return;
-  window.dispatchEvent(new CustomEvent<readonly string[]>(INVALIDATE_EVENT, { detail: prefixes }));
+  invalidateStore(getStore(currentAppRuntime()), prefixes);
 }
 
 export function invalidateErpResourcesInRuntime(

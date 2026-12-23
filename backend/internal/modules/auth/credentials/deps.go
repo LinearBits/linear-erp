@@ -8,13 +8,14 @@ import (
 	"sync"
 	"time"
 
+	"github.com/LinearBits/linear-bits/shared/safe"
+
 	authrepo "github.com/LinearBits/linear-erp/internal/modules/auth/repository"
 	"github.com/LinearBits/linear-erp/internal/modules/auth/types"
 	platformaudit "github.com/LinearBits/linear-erp/internal/platform/audit"
 	platformemail "github.com/LinearBits/linear-erp/internal/platform/email"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
 	"github.com/LinearBits/linear-erp/internal/platform/pluginkit"
-	"github.com/LinearBits/linear-bits/shared/safe"
 )
 
 // RateLimiter throttles credential attempts.
@@ -61,9 +62,10 @@ type Deps struct {
 	CRUD        plugincaps.CRUDPort
 	HR          plugincaps.HRLookupPort
 	Registry    pluginkit.ServiceRegistry
-	// PINFingerprintKey keys the digests that keep till PINs unique per
-	// company (pinFingerprint); without it PINs are not checked for reuse.
-	PINFingerprintKey []byte
+	// PINFingerprintKeys key the digests that keep till PINs unique per
+	// company (pinFingerprints), the one new PINs are stored under first;
+	// without any, PINs are not checked for reuse.
+	PINFingerprintKeys [][]byte
 }
 
 // Service implements the credential flows.
@@ -83,7 +85,7 @@ type Service struct {
 	crud          plugincaps.CRUDPort
 	hr            plugincaps.HRLookupPort
 	registry      pluginkit.ServiceRegistry
-	pinKey        []byte
+	pinKeys       [][]byte
 	// bg tracks email sends so Drain can wait for them at shutdown.
 	bg sync.WaitGroup
 }
@@ -106,7 +108,7 @@ func NewService(d Deps) *Service {
 		crud:          d.CRUD,
 		hr:            d.HR,
 		registry:      d.Registry,
-		pinKey:        d.PINFingerprintKey,
+		pinKeys:       d.PINFingerprintKeys,
 	}
 }
 

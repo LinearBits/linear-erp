@@ -14,7 +14,7 @@ func (tenantDirectory) TenantNamesByIDs(ctx context.Context, q erpcontract.Tenan
 	}
 	rows, err := q.Query(ctx, `
 		select id::text, name
-		from kernel.tenants
+		from tenants
 		where id::text = any($1::text[])`, ids)
 	if err != nil {
 		return nil, err
@@ -40,7 +40,7 @@ func (tenantDirectory) SearchTenantIDsByName(ctx context.Context, q erpcontract.
 	}
 	rows, err := q.Query(ctx, `
 		select id::text
-		from kernel.tenants
+		from tenants
 		where coalesce(name, '') ilike $1 escape '\'`, pattern)
 	if err != nil {
 		return nil, err

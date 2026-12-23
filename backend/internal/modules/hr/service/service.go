@@ -7,6 +7,7 @@ import (
 	"github.com/LinearBits/linear-erp/internal/modules/hr/types" //nolint:depguard
 	"github.com/LinearBits/linear-erp/internal/pkg/conv"
 	"github.com/LinearBits/linear-erp/internal/platform/crud"
+	"github.com/LinearBits/linear-erp/internal/platform/personaldata"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
 	"github.com/LinearBits/linear-erp/internal/platform/pluginkit"
 )
@@ -32,7 +33,13 @@ type Service interface {
 	AdjustLeaveBalance(ctx context.Context, req types.AdjustLeaveBalanceRequest) (*types.AdjustLeaveBalanceResponse, error)
 	ClockAttendance(ctx context.Context, req types.ClockAttendanceRequest) (*types.AttendanceResponse, error)
 	GetMyAttendance(ctx context.Context, req types.MyAttendanceRequest) (*types.MyAttendanceResponse, error)
+	GetAttendanceNotOnTimesheet(ctx context.Context, req types.AttendanceNotOnTimesheetRequest) (*types.AttendanceNotOnTimesheetResponse, error)
 	GetMyEmployeeProfile(ctx context.Context, req types.GetMyEmployeeProfileRequest) (*types.MyEmployeeProfileResponse, error)
+	ChangeEmployeePay(ctx context.Context, req types.ChangeEmployeePayRequest) (*types.EmployeeChange, error)
+	ChangeEmployeeJob(ctx context.Context, req types.ChangeEmployeeJobRequest) (*types.EmployeeChange, error)
+	CancelEmployeeChange(ctx context.Context, req types.CancelEmployeeChangeRequest) (*types.EmployeeChange, error)
+	GetEmployeeChanges(ctx context.Context, req types.EmployeeRequest) (*types.EmployeeChangesResponse, error)
+	CloseEmployeeAccess(ctx context.Context, req types.EmployeeRequest) (*types.EmployeeAccessClosed, error)
 	UpdateMyEmployeeProfile(ctx context.Context, req types.UpdateMyEmployeeProfileRequest) (*types.MyEmployeeProfile, error)
 	GetMyLeave(ctx context.Context, req types.MyLeaveRequest) (*types.MyLeaveResponse, error)
 	GetHRSettings(ctx context.Context, req types.GetHRSettingsRequest) (*types.HRSettings, error)
@@ -84,7 +91,13 @@ func NewService(deps pluginkit.ServiceDeps) Service {
 			if err := svc.refuseArchivedManager(ctx, "", data); err != nil {
 				return err
 			}
+			if err := normalizeEmployee(data, false); err != nil {
+				return err
+			}
 			if err := svc.fillTerminationDate(ctx, "", data); err != nil {
+				return err
+			}
+			if err := svc.deferLeaving(ctx, "", data); err != nil {
 				return err
 			}
 			dropLeaverTillCredentials(data)
@@ -95,6 +108,9 @@ func NewService(deps pluginkit.ServiceDeps) Service {
 			return employeeBeforeCreate(ctx, data)
 		},
 		NormalizeUpdate: func(ctx context.Context, id string, data map[string]any) error {
+			if err := personaldata.RefuseErased(ctx, deps.CRUD, "Employee", id); err != nil {
+				return err
+			}
 			if err := svc.guardCompensationWrite(ctx, data, true); err != nil {
 				return err
 			}
@@ -115,18 +131,30 @@ func NewService(deps pluginkit.ServiceDeps) Service {
 			if err := employeeBeforeUpdate(ctx, id, data); err != nil {
 				return err
 			}
+			if err := svc.refuseOwnPayEdit(ctx, id, data); err != nil {
+				return err
+			}
 			if err := svc.restartRehiredEmployment(ctx, id, data); err != nil {
 				return err
 			}
 			if err := svc.fillTerminationDate(ctx, id, data); err != nil {
 				return err
 			}
+			if err := svc.deferLeaving(ctx, id, data); err != nil {
+				return err
+			}
 			dropLeaverTillCredentials(data)
+			if err := svc.recordFieldEdits(ctx, id, data); err != nil {
+				return err
+			}
+			if err := svc.dropChangesOfLeaver(ctx, id, data); err != nil {
+				return err
+			}
 			return svc.syncLoginOnStatusMove(ctx, id, data)
 		},
-		AfterLifecycle: func(_ context.Context, _ string, action string, row map[string]any) error {
+		AfterLifecycle: func(ctx context.Context, id string, action string, row map[string]any) error {
 			if action != crud.LifecycleArchive {
-				return nil
+				return personaldata.RefuseErased(ctx, deps.CRUD, "Employee", id)
 			}
 			return employeeArchivable(row)
 		},
@@ -137,7 +165,10 @@ func NewService(deps pluginkit.ServiceDeps) Service {
 			if err := normalizeEmployee(data, false); err != nil {
 				return err
 			}
-			return svc.recordEarlierTerminationDate(ctx, id, data)
+			if err := svc.refuseSettledDates(ctx, id, data); err != nil {
+				return err
+			}
+			return svc.publishLastDayMoved(ctx, id, data)
 		},
 	}, deps)
 
@@ -171,10 +202,14 @@ func NewService(deps pluginkit.ServiceDeps) Service {
 			if err := svc.attendanceWriteHook(ctx, data); err != nil {
 				return err
 			}
+			markManualClock(data, nil)
 			if err := lockAttendance(ctx, conv.AsString(data["employee_id"])); err != nil {
 				return err
 			}
-			return svc.checkAttendanceSpan(ctx, "", data)
+			if err := svc.checkAttendanceSpan(ctx, "", data); err != nil {
+				return err
+			}
+			return svc.stampTimesheetLock(ctx, nil, data)
 		},
 		NormalizeUpdate: func(ctx context.Context, id string, data map[string]any) error {
 			return svc.lockAttendanceUpdate(ctx, id, data)

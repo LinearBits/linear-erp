@@ -15,13 +15,14 @@ import (
 )
 
 // Actor is who decides: the caller's user id and role (and the base role
-// and id of a custom role).
+// and id of a custom role), and the further roles they hold.
 type Actor struct {
 	UserID   string
 	Role     string
 	BaseRole string
 	// RoleID is the custom role the caller acts in, if any.
 	RoleID string
+	Others []tenant.RoleGrant
 	// SelfApproval lets a requester decide: the caller found that nobody
 	// else can (CanSelfApprove). The decision is recorded as self-approved.
 	SelfApproval bool
@@ -29,13 +30,18 @@ type Actor struct {
 	// stage the request waits at now: the caller found that nobody else can
 	// (CanApproveAgain). The decision is recorded as approved again.
 	ApproveAgain bool
+	// For is the absent approver the caller decides for, nil when they decide in
+	// their own right. ApproveAgain is then about that approver.
+	For *StandIn
 }
 
 // DecidingActor is the actor the caller of ctx decides the chain request row
 // as, with the two exceptions the rules make when nobody else can decide: a
 // requester deciding their own request (CanSelfApprove) and an approver of an
-// earlier stage deciding a later one (CanApproveAgain). It reads the
-// company's role assignments in ctx's transaction.
+// earlier stage deciding a later one (CanApproveAgain). A caller who may not
+// decide it in their own right decides it for an approver they stand in for,
+// when that approver could. It reads the company's role assignments in ctx's
+// transaction.
 func DecidingActor(ctx context.Context, row map[string]any) (Actor, error) {
 	actor := ActorOf(tenant.FromContext(ctx))
 	alone, err := CanSelfApprove(ctx, row, actor)
@@ -48,12 +54,23 @@ func DecidingActor(ctx context.Context, row map[string]any) (Actor, error) {
 		return Actor{}, err
 	}
 	actor.ApproveAgain = again
-	return actor, nil
+	if !IsChainRequest(row) || Authorize(row, actor) == nil {
+		return actor, nil
+	}
+	return asStandIn(ctx, row, actor)
 }
 
 // ActorOf is the actor the caller of ctx decides as.
 func ActorOf(scope tenant.Scope) Actor {
-	return Actor{UserID: scope.UserID, Role: scope.Role, BaseRole: scope.BaseRoleType, RoleID: scope.RoleID}
+	actor := Actor{UserID: scope.UserID, Role: scope.Role, BaseRole: scope.BaseRoleType, RoleID: scope.RoleID}
+	if grants := scope.Grants(); len(grants) > 1 {
+		actor.Others = grants[1:]
+	}
+	return actor
+}
+
+func (a Actor) grants() []tenant.RoleGrant {
+	return append([]tenant.RoleGrant{{Role: a.Role, BaseRoleType: a.BaseRole, RoleID: a.RoleID}}, a.Others...)
 }
 
 func (a Actor) matches(approver Approver) bool {
@@ -61,13 +78,38 @@ func (a Actor) matches(approver Approver) bool {
 	case ApproverUser:
 		return a.UserID != "" && a.UserID == approver.UserID
 	case ApproverRole:
-		return approver.decidedBy(a.Role, a.BaseRole, a.RoleID)
+		return a.roleFor(approver) != ""
 	}
 	return false
 }
 
+// roleFor is the actor's role that approver names, "" when none does.
+func (a Actor) roleFor(approver Approver) string {
+	for _, g := range a.grants() {
+		if approver.decidedBy(g.Role, g.BaseRoleType, g.RoleID) {
+			return g.Role
+		}
+	}
+	return ""
+}
+
+// decidingRole is the role the decision is recorded under: the one that makes
+// the actor an approver, else the strongest they hold.
+func (a Actor) decidingRole(approvers []Approver) string {
+	for _, approver := range approvers {
+		if role := a.roleFor(approver); role != "" {
+			return role
+		}
+	}
+	return a.Role
+}
+
 // isAdmin reports whether the actor administers the company.
-func (a Actor) isAdmin() bool { return IsAdminRole(a.Role) || IsAdminRole(a.BaseRole) }
+func (a Actor) isAdmin() bool {
+	return slices.ContainsFunc(a.grants(), func(g tenant.RoleGrant) bool {
+		return IsAdminRole(g.Role) || IsAdminRole(g.BaseRoleType)
+	})
+}
 
 // isRequester reports whether the actor submitted the request or entered its record.
 func (a Actor) isRequester(snap *Snapshot) bool {
@@ -104,8 +146,8 @@ func CanSelfApprove(ctx context.Context, row map[string]any, actor Actor) (bool,
 	// nobody else who could decide it.
 	exclude := slices.Clone(snap.RequesterIDs)
 	for _, entry := range History(row) {
-		if user := conv.AsString(entry[HistoryUserKey]); user != "" && conv.ToInt(entry[HistoryStageKey]) == index+1 && !slices.Contains(exclude, user) {
-			exclude = append(exclude, user)
+		if conv.ToInt(entry[HistoryStageKey]) == index+1 {
+			exclude = appendDeciders(exclude, entry)
 		}
 	}
 	others, err := OtherApproverExists(ctx, tokens, exclude)
@@ -142,19 +184,13 @@ func CanApproveAgain(ctx context.Context, row map[string]any, actor Actor) (bool
 	approvedBefore := false
 	exclude := slices.Clone(snap.RequesterIDs)
 	for _, entry := range History(row) {
-		user := conv.AsString(entry[HistoryUserKey])
-		if user == "" {
-			continue
-		}
-		if user == actor.UserID {
+		if decidedBy(entry, actor.UserID) {
 			if conv.ToInt(entry[HistoryStageKey]) == index+1 {
 				return false, nil
 			}
 			approvedBefore = true
 		}
-		if !slices.Contains(exclude, user) {
-			exclude = append(exclude, user)
-		}
+		exclude = appendDeciders(exclude, entry)
 	}
 	if !approvedBefore {
 		return false, nil
@@ -167,11 +203,22 @@ func CanApproveAgain(ctx context.Context, row map[string]any, actor Actor) (bool
 	return !others, err
 }
 
+// appendDeciders adds to ids who made a decision and whom they made it for.
+func appendDeciders(ids []string, entry map[string]any) []string {
+	for _, key := range []string{HistoryUserKey, HistoryOnBehalfKey} {
+		if id := conv.AsString(entry[key]); id != "" && !slices.Contains(ids, id) {
+			ids = append(ids, id)
+		}
+	}
+	return ids
+}
+
 // Authorize checks that actor may decide the request now: it is pending, the
 // actor neither submitted it nor entered its record (unless nobody else can
 // decide: SelfApproval), has not approved the stage it waits at, has not
 // approved an earlier stage (unless nobody else can decide: ApproveAgain),
-// and is an approver of the stage it waits at.
+// and is an approver of the stage it waits at. An actor standing in for an
+// absent approver is held to authorizeStandIn.
 func Authorize(row map[string]any, actor Actor) error {
 	snap := SnapshotOf(row)
 	if snap == nil {
@@ -184,14 +231,20 @@ func Authorize(row map[string]any, actor Actor) error {
 	if err != nil {
 		return err
 	}
+	if actor.For != nil {
+		return authorizeStandIn(row, snap, actor)
+	}
 	if actor.isRequester(snap) && !actor.SelfApproval {
 		return apperr.Forbidden("You cannot decide a request for a record you entered or submitted. Another approver must review it.")
 	}
 	for _, entry := range History(row) {
-		if actor.UserID == "" || conv.AsString(entry[HistoryUserKey]) != actor.UserID {
+		if !decidedBy(entry, actor.UserID) {
 			continue
 		}
 		if conv.ToInt(entry[HistoryStageKey]) == index+1 {
+			if conv.AsString(entry[HistoryUserKey]) != actor.UserID {
+				return apperr.Forbidden("Your stand-in already approved this stage for you. It needs another approver.")
+			}
 			return apperr.Forbidden("You already approved this stage. It needs another approver.")
 		}
 		if !actor.ApproveAgain {
@@ -253,12 +306,21 @@ func Decide(row map[string]any, actor Actor, decision, reason string, now time.T
 		return Step{}, err
 	}
 	number := index + 1
+	// authority is whose right to decide it is: the approver stood in for, whose
+	// absence does not matter to an administrator's cancellation.
+	authority := actor
+	if actor.For != nil && decision != StatusCancelled {
+		authority = actor.For.approver()
+	}
 	entry := map[string]any{
 		HistoryDecisionKey: decision,
 		HistoryUserKey:     actor.UserID,
-		HistoryRoleKey:     actor.Role,
+		HistoryRoleKey:     authority.decidingRole(snap.approvers(index)),
 		HistoryAtKey:       now.UTC().Format(time.RFC3339),
 		HistoryStageKey:    number,
+	}
+	if authority.UserID != actor.UserID {
+		entry[HistoryOnBehalfKey] = authority.UserID
 	}
 	if reason = strings.TrimSpace(reason); reason != "" {
 		entry[HistoryReasonKey] = reason
@@ -266,7 +328,7 @@ func Decide(row map[string]any, actor Actor, decision, reason string, now time.T
 	if actor.SelfApproval && actor.isRequester(snap) && decision != StatusCancelled {
 		entry[SelfApprovedKey] = true
 	}
-	if actor.ApproveAgain && decision != StatusCancelled && approvedEarlier(History(row), actor.UserID) {
+	if actor.ApproveAgain && decision != StatusCancelled && approvedEarlier(History(row), authority.UserID) {
 		entry[ApprovedAgainKey] = true
 	}
 	history := append(History(row), entry)
@@ -299,10 +361,5 @@ func Decide(row map[string]any, actor Actor, decision, reason string, now time.T
 
 // approvedEarlier reports whether userID has a decision in history.
 func approvedEarlier(history []map[string]any, userID string) bool {
-	for _, entry := range history {
-		if userID != "" && conv.AsString(entry[HistoryUserKey]) == userID {
-			return true
-		}
-	}
-	return false
+	return slices.ContainsFunc(history, func(entry map[string]any) bool { return decidedBy(entry, userID) })
 }

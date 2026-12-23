@@ -2,7 +2,6 @@ package service
 
 import (
 	"context"
-	"fmt"
 	"strings"
 	"time"
 
@@ -12,8 +11,10 @@ import (
 	"github.com/LinearBits/linear-erp/internal/pkg/companyday"
 	"github.com/LinearBits/linear-erp/internal/pkg/conv"
 	"github.com/LinearBits/linear-erp/internal/pkg/money"
+	"github.com/LinearBits/linear-erp/internal/pkg/packs"
 	"github.com/LinearBits/linear-erp/internal/platform/db"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
+	"github.com/LinearBits/linear-erp/internal/platform/itemunits"
 	"github.com/LinearBits/linear-erp/internal/platform/observability"
 	"github.com/LinearBits/linear-erp/internal/platform/pagination"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
@@ -39,9 +40,9 @@ func (s *DefaultService) CreateStockCount(ctx context.Context, req types.CreateS
 	} else if found {
 		return &types.CreateStockCountResponse{StockCountID: id, WarehouseID: req.WarehouseID, Status: status}, nil
 	}
-	// A count is recorded complete (every line counted, awaiting approval);
-	// only approveStockCount applies it to stock. Its lines are written once,
-	// so there is no partly entered draft to come back to.
+	// A count recorded in one go is complete (every line counted, awaiting
+	// approval); only approveStockCount applies it to stock. One that is worked
+	// on over time is started with StartStockCount.
 	status := "completed"
 	if raw := strings.ToLower(strings.TrimSpace(req.Status)); raw != "" && raw != "completed" {
 		return nil, apperr.Validation("a stock count is recorded complete; approve it to apply it")
@@ -61,7 +62,7 @@ func (s *DefaultService) CreateStockCount(ctx context.Context, req types.CreateS
 	}
 	loc := companyday.Location(ctx, s.deps.CRUD, resolved.CompanyID)
 	// A count without a date was counted when it is recorded.
-	data["counted_at"] = now
+	data["counted_at"], data["completed_at"] = now, now
 	if countedAt := strings.TrimSpace(req.CountedAt); countedAt != "" {
 		t, parseErr := parseMovementTime(countedAt, now, loc)
 		if parseErr != nil {
@@ -77,10 +78,14 @@ func (s *DefaultService) CreateStockCount(ctx context.Context, req types.CreateS
 		return nil, err
 	}
 	repo := s.deps.CRUD
-	err = s.withTx(ctx, func(txCtx context.Context, _ db.Tx) error {
+	err = db.WithReadCommittedTx(ctx, s.txMgr, func(txCtx context.Context, _ db.Tx) error {
 		if err := s.assertWarehouseOwnership(txCtx, resolved.TenantID, resolved.CompanyID, req.WarehouseID); err != nil {
 			return err
 		}
+		if err := lockWarehouseCounts(txCtx, resolved, req.WarehouseID); err != nil {
+			return err
+		}
+		data["completed_at"] = time.Now()
 		number, err := s.docNumber(txCtx, resolved.TenantID, resolved.CompanyID, "stock_count", "SC")
 		if err != nil {
 			return err
@@ -118,13 +123,14 @@ func (s *DefaultService) CreateStockCount(ctx context.Context, req types.CreateS
 			}
 			rows = append(rows, row)
 		}
-		// Approval cannot say which serials or batches a difference moves:
-		// the counter hears it now, not the approver later.
-		differences, err := stockCountVarianceLines(rows, req.WarehouseID)
+		// A tracked item's difference has to name its serials or batches, which
+		// a sheet does (stock_count_sheet.go): the counter hears it now, not
+		// the approver later.
+		differ, err := stockCountVarianceLines(rows, req.WarehouseID)
 		if err != nil {
 			return err
 		}
-		if err := s.refuseTrackedLines(txCtx, "a stock count difference", differences); err != nil {
+		if err := s.refuseTrackedLines(txCtx, "a stock count difference", differ); err != nil {
 			return err
 		}
 		// A style is counted by its sizes and colours, as it is stocked.
@@ -185,52 +191,9 @@ func lineCountedAt(item map[string]any, snapshot, now time.Time) time.Time {
 	return t
 }
 
-// expectedAtCount is what the books held of key when its shelf was counted
-// (at): the on-hand now less what moved since. Both come from one statement,
-// so a sale committing while the count is saved is in both or in neither.
-// Another count's variances are left out of what moved: they corrected the
-// books to the shelf, they did not move goods, so a line counted after them
-// expects what the books now say.
-//
-// What moved since is judged by when it moved (moved_at), not when it was
-// entered: a receipt entered after the count but dated before it was already
-// on the shelf. A movement dated by day only (moved_at at the company's
-// midnight) on the count's own day cannot say whether it came before or after
-// the count, so for it the time it was entered decides.
-func (s *DefaultService) expectedAtCount(ctx context.Context, resolved tenant.ResolvedScope, key types.StockKey, at time.Time, loc *time.Location) (float64, error) {
-	tx := db.TxFromContext(ctx)
-	if tx == nil {
-		level, err := s.stockLevel(ctx, resolved, key)
-		if err != nil || level == nil {
-			return 0, err
-		}
-		return level.QuantityOnHand, nil
-	}
-	var expected float64
-	err := tx.QueryRow(ctx, `SELECT (
-			COALESCE((SELECT SUM(quantity_on_hand) FROM stock_levels
-				WHERE tenant_id = $1::uuid AND company_id = $2 AND warehouse_id = $3 AND product_id = $4
-					AND COALESCE(product_variant_id, '') = $5 AND deleted_at IS NULL), 0)
-			- COALESCE((SELECT SUM(quantity) FROM stock_movements
-				WHERE tenant_id = $1::uuid AND company_id = $2 AND warehouse_id = $3 AND product_id = $4
-					AND COALESCE(product_variant_id, '') = $5 AND deleted_at IS NULL
-					AND (COALESCE(moved_at, created_at) > $6 OR (moved_at = $7 AND created_at > $6))
-					AND COALESCE(reference_type, '') <> 'stock_count'), 0)
-		)::float8`, resolved.TenantID, resolved.CompanyID, key.WarehouseID, key.ProductID, key.VariantID, at, countDayStart(at, loc)).Scan(&expected)
-	if err != nil {
-		return 0, fmt.Errorf("stock when the shelf was counted: %w", err)
-	}
-	return expected, nil
-}
-
-// countDayStart is the company's midnight on the day of at: where a movement
-// dated by day only (a backdated receipt or return) sits.
-func countDayStart(at time.Time, loc *time.Location) time.Time {
-	if loc == nil {
-		loc = time.UTC
-	}
-	local := at.In(loc)
-	return time.Date(local.Year(), local.Month(), local.Day(), 0, 0, 0, 0, loc)
+// countableQuantity is a quantity a shelf can hold.
+func countableQuantity(quantity float64) bool {
+	return quantity >= 0 && plugincaps.StockQuantityFitsScale(quantity)
 }
 
 // stockCountItemRow builds a stock_count_items row. The expected quantity is
@@ -255,12 +218,16 @@ func (s *DefaultService) stockCountItemRow(
 		}
 		return nil, nil
 	}
+	packed, err := s.countedPacks(ctx, item)
+	if err != nil {
+		return nil, err
+	}
 	rawCounted, ok := item["counted_quantity"]
 	if !ok || rawCounted == nil {
 		return nil, nil
 	}
 	counted, valid := conv.AsFloat64(rawCounted)
-	if !valid || counted < 0 || !plugincaps.StockQuantityFitsScale(counted) {
+	if !valid || !countableQuantity(counted) {
 		return nil, apperr.Validation("counted quantities must be zero or greater, with at most 4 decimals")
 	}
 	variantID := conv.AsString(item["product_variant_id"])
@@ -268,11 +235,12 @@ func (s *DefaultService) stockCountItemRow(
 		variantID = conv.AsString(item["variant_id"])
 	}
 	key := types.StockKey{ProductID: productID, VariantID: variantID, WarehouseID: warehouseID}
-	expected, err := s.expectedAtCount(ctx, resolved, key, lineCountedAt(item, snapshot, now), loc)
+	countedAt := lineCountedAt(item, snapshot, now)
+	held, err := s.stockAtCount(ctx, resolved, []countedItem{{key, countedAt}}, loc)
 	if err != nil {
 		return nil, err
 	}
-	expected = money.Round(expected, money.MaxDecimals)
+	expected := held[0]
 	if _, valid := conv.AsFloat64(expected); !valid {
 		return nil, apperr.Validation("stock count has an invalid expected quantity")
 	}
@@ -289,6 +257,8 @@ func (s *DefaultService) stockCountItemRow(
 		"expected_quantity": expected,
 		"counted_quantity":  counted,
 		"variance":          variance,
+		"counted_at":        countedAt,
+		"counted_by":        tenant.FromContext(ctx).UserID,
 		"created_at":        now,
 		"updated_at":        now,
 	}
@@ -298,7 +268,40 @@ func (s *DefaultService) stockCountItemRow(
 	if notes := conv.AsString(item["notes"]); notes != "" {
 		row["notes"] = notes
 	}
+	if packed.Used() {
+		row[packs.FieldUnit], row[packs.FieldSize], row[packs.FieldQuantity] = packed.Unit, packed.Size, packed.Quantity
+	}
 	return row, nil
+}
+
+// countedPacks reads what of a line was counted in packs and makes its
+// counted_quantity the whole of it: the packs plus the loose_quantity counted
+// next to them.
+func (s *DefaultService) countedPacks(ctx context.Context, item map[string]any) (packs.Packs, error) {
+	p, err := packs.FromLine(item)
+	if err != nil || !p.Used() {
+		return packs.Packs{}, err
+	}
+	p, err = itemunits.Resolve(ctx, s.deps.CRUD, itemunits.Item{
+		ProductID: conv.AsString(item["product_id"]),
+		VariantID: conv.AsString(conv.FirstNonNil(item["product_variant_id"], item["variant_id"])),
+	}, p)
+	if err != nil {
+		return packs.Packs{}, err
+	}
+	loose, ok := 0.0, true
+	if raw := item["loose_quantity"]; raw != nil {
+		loose, ok = conv.AsFloat64(raw)
+	}
+	if !ok || loose < 0 || !plugincaps.StockQuantityFitsScale(loose) {
+		return packs.Packs{}, apperr.Validation("the pieces counted outside packs must be zero or greater, with at most 4 decimals")
+	}
+	counted := money.Round(p.Units()+loose, money.MaxDecimals)
+	if sent, given := conv.AsFloat64(item["counted_quantity"]); given && item["counted_quantity"] != nil && money.Round(sent, money.MaxDecimals) != counted {
+		return packs.Packs{}, apperr.Conflict(p.Label() + " and the loose pieces do not add up to the counted quantity; check the pack and count the line again")
+	}
+	item["counted_quantity"] = counted
+	return p, nil
 }
 
 func (s *DefaultService) GetWarehouseStock(ctx context.Context, req types.GetWarehouseStockRequest) (*types.GetWarehouseStockResponse, error) {

@@ -1,4 +1,14 @@
 import type { ErpRecord } from '@erp/kit/entity';
+import {
+  NO_PICKS,
+  picksError,
+  picksPayload,
+  resolvePicks,
+  type BatchPick,
+  type LinePicks,
+  type ResolvedPicks,
+  type TrackingOptions,
+} from '@erp/kit/trackingPicks';
 import { num, text } from './documents';
 
 /**
@@ -60,6 +70,9 @@ export interface CreditableLine {
   readonly restockedQty: number;
   readonly creditableQty: number;
   readonly defaultAmount: number;
+  /** The serial numbers and batches it shipped that have not come back. */
+  readonly serialNumbers?: readonly string[];
+  readonly batches?: readonly BatchPick[];
 }
 
 export const leftNet = (line: Pick<CreditableLine, 'net' | 'creditedNet'>) =>
@@ -75,6 +88,26 @@ export interface CreditDraftLine {
   readonly amount: string;
   readonly restock: boolean;
   readonly automatic?: boolean;
+  /** Which of the tracked units come back, when chosen by hand. */
+  readonly picks?: LinePicks;
+}
+
+/** What the line can take back by serial number or batch, or null when it names none. */
+export function returnable(line: CreditableLine): TrackingOptions | null {
+  const serials = line.serialNumbers?.length ? line.serialNumbers : null;
+  const batches = line.batches?.length
+    ? line.batches.map((b) => ({
+        batchNumber: b.batch_number,
+        expiryDate: '',
+        quantity: b.quantity,
+      }))
+    : null;
+  return serials || batches ? { serials, serialCount: serials?.length ?? 0, batches } : null;
+}
+
+/** The units that come back: those chosen, else all that are left when there is no choice. */
+export function returnedUnits(options: TrackingOptions, draft: CreditDraftLine): ResolvedPicks {
+  return resolvePicks(options, draft.picks ?? NO_PICKS, Number(draft.quantity) || 0, 'certain');
 }
 
 /** Every line credited in full of what is left: the form's starting point. */
@@ -112,12 +145,14 @@ export function withQuantity(draft: CreditDraftLine, value: string): CreditDraft
     amount: '',
     restock: selected && draft.restock,
     automatic: selected,
+    ...(draft.picks ? { picks: draft.picks } : {}),
   };
 }
 
 export interface CreditLineError {
   readonly quantity?: string;
   readonly amount?: string;
+  readonly units?: string;
 }
 
 export interface PlannedCredit {
@@ -125,6 +160,7 @@ export interface PlannedCredit {
   readonly quantity: number;
   readonly amount?: number;
   readonly restock: boolean;
+  readonly units?: ResolvedPicks;
 }
 
 export interface CreditCheck {
@@ -170,6 +206,13 @@ export function checkCreditDraft(
       };
       return;
     }
+    const options = entry.restock && line.isProduct ? returnable(line) : null;
+    const units = options ? returnedUnits(options, entry) : undefined;
+    const unitsError = options && units ? picksError(options, units, quantity) : null;
+    if (unitsError) {
+      lineErrors[i] = { units: unitsError };
+      return;
+    }
     // Held to what is left of the line, which after a price reduction on part
     // of it is more than the quantity left comes to at its price.
     const left = leftNet(line);
@@ -187,6 +230,7 @@ export function checkCreditDraft(
         quantity,
         ...(amount === undefined ? {} : { amount }),
         restock: entry.restock && line.isProduct,
+        ...(units ? { units } : {}),
       });
     }
   });
@@ -218,6 +262,7 @@ export function creditNoteRequest(
       quantity: p.quantity,
       ...(p.amount === undefined ? {} : { amount: p.amount / 10 ** digits }),
       ...(p.restock ? { restock: true } : {}),
+      ...(p.units ? picksPayload(p.units) : {}),
     })),
   };
 }

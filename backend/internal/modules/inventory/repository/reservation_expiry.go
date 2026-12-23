@@ -11,6 +11,7 @@ import (
 	"github.com/LinearBits/linear-erp/internal/adapters/repository/postgres"
 	"github.com/LinearBits/linear-erp/internal/platform/db"
 	"github.com/LinearBits/linear-erp/internal/platform/logging"
+	"github.com/LinearBits/linear-erp/internal/platform/pluginkit"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 )
 
@@ -41,13 +42,13 @@ func NewReservationExpiryJob(pool db.Pool, pluginEnabled func(ctx context.Contex
 }
 
 const expiredReservationScopesSQL = `
-SELECT DISTINCT tenant_id::text, company_id
+SELECT tenant_id::text, company_id
 FROM stock_reservations
 WHERE status = 'active' AND deleted_at IS NULL
   AND expires_at IS NOT NULL AND expires_at < $1
   AND tenant_id IS NOT NULL AND company_id IS NOT NULL
-ORDER BY 1, 2
-LIMIT $2`
+GROUP BY 1, 2
+ORDER BY MIN(expires_at), 1, 2`
 
 const expiredReservationKeysSQL = `
 SELECT DISTINCT product_id, COALESCE(product_variant_id, ''), warehouse_id
@@ -90,7 +91,7 @@ func (j *ReservationExpiryJob) RunOnce(ctx context.Context) (int, error) {
 		return 0, nil
 	}
 	now := j.now()
-	rows, err := j.pool.Query(tenant.BypassContext(ctx), expiredReservationScopesSQL, now, reservationExpiryScopePage)
+	rows, err := j.pool.Query(tenant.BypassContext(ctx), expiredReservationScopesSQL, now)
 	if err != nil {
 		return 0, fmt.Errorf("list expired reservation scopes: %w", err)
 	}
@@ -109,11 +110,17 @@ func (j *ReservationExpiryJob) RunOnce(ctx context.Context) (int, error) {
 		return 0, err
 	}
 
-	var released, failed int
+	// The cap counts the companies worked on: one with inventory off keeps its
+	// holds, and would otherwise take a turn on every run.
+	var released, failed, tried int
 	for _, sc := range scopes {
-		if j.pluginEnabled != nil && !j.pluginEnabled(ctx, sc.tenantID, inventoryPluginID) {
+		if tried >= reservationExpiryScopePage {
+			break
+		}
+		if !pluginkit.CompanyHasApps(ctx, j.pluginEnabled, sc.tenantID, sc.companyID, inventoryPluginID) {
 			continue
 		}
+		tried++
 		scoped := tenant.WithScope(ctx, tenant.Scope{TenantID: sc.tenantID, CompanyID: sc.companyID})
 		n, err := j.expireScope(scoped, sc.tenantID, sc.companyID, now)
 		if err != nil {

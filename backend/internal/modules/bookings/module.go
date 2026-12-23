@@ -3,6 +3,9 @@ package bookings
 import (
 	"context"
 
+	"github.com/go-chi/chi/v5"
+
+	"github.com/LinearBits/linear-erp/internal/modules/bookings/online"
 	bookingsservice "github.com/LinearBits/linear-erp/internal/modules/bookings/service"
 	bookingstypes "github.com/LinearBits/linear-erp/internal/modules/bookings/types"
 	"github.com/LinearBits/linear-erp/internal/platform/crud"
@@ -26,6 +29,9 @@ type Module struct {
 func NewModule(deps pluginkit.ServiceDeps) *Module {
 	spec := bookingstypes.PluginSpec()
 	svc := bookingsservice.New(deps)
+	page := online.New(deps, svc)
+	mails := bookingsservice.CustomerMail(deps, page.ManageURL)
+	mails.Register()
 	return &Module{svc: svc, Plugin: entityplugin.NewPromotedModule(deps, spec, pluginManifest, entityplugin.PromotedOptions{
 		Configurers: map[string]entityplugin.EntityConfigMutator{
 			bookingstypes.EntityBookingService: entityplugin.WithCreateUpdateNormalizers(
@@ -41,7 +47,13 @@ func NewModule(deps pluginkit.ServiceDeps) *Module {
 					return bookingsservice.NormalizeAppointmentUpdate(ctx, data)
 				}
 				cfg.BeforeCreate = svc.ValidateAppointmentCreate
-				cfg.BeforeUpdate = svc.ValidateAppointmentUpdate
+				cfg.AfterCreate = mails.Created
+				cfg.BeforeUpdate = func(ctx context.Context, id string, data map[string]any) error {
+					if err := svc.ValidateAppointmentUpdate(ctx, id, data); err != nil {
+						return err
+					}
+					return mails.Updating(ctx, id, data)
+				}
 				// staff_id is an employee of this company, not any id.
 				entityplugin.WithPartyRefs(deps.CRUD, bookingstypes.EntityAppointment,
 					entityplugin.PartyRef{Field: "staff_id", Kind: entityplugin.PartyEmployee, Label: "staff member"},
@@ -50,7 +62,9 @@ func NewModule(deps pluginkit.ServiceDeps) *Module {
 		},
 		Functions: entityplugin.WithFunctionRegistry(func(registry *functions.Registry) {
 			bookingsservice.RegisterFunctions(registry, svc)
+			online.RegisterFunctions(registry, page)
 		}),
+		PublicRoutes: pluginkit.WithChiRouter(func(r chi.Router) { page.Mount(r) }),
 	})}
 }
 

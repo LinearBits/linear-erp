@@ -9,6 +9,7 @@ import {
 } from 'react';
 import { createPortal } from 'react-dom';
 import { createRuntimeToken, type AppRuntime } from '@/lib/runtime/appRuntimeTypes';
+import { currentAppRuntime } from '@/lib/runtime/currentAppRuntime';
 import { useAppRuntime } from '@/lib/runtime/RuntimeContext';
 import { studioPortalRoot } from '../../lib/portalRoot';
 import type { LucideIcon } from 'lucide-react';
@@ -71,8 +72,8 @@ function emit(store: ContextMenuStore) {
   for (const listener of store.listeners) listener();
 }
 
-export function activeContextMenu(runtime?: AppRuntime): ActiveMenu | null {
-  return runtime ? getContextMenuStore(runtime).active : null;
+export function activeContextMenu(runtime: AppRuntime = currentAppRuntime()): ActiveMenu | null {
+  return getContextMenuStore(runtime).active;
 }
 
 /**
@@ -89,18 +90,11 @@ export function menuFocusTarget(
   return returnFocus?.isConnected ? returnFocus : null;
 }
 
-export function openContextMenu(request: ContextMenuRequest, runtime?: AppRuntime): void {
+export function openContextMenu(
+  request: ContextMenuRequest,
+  runtime: AppRuntime = currentAppRuntime(),
+): void {
   if (request.items.length === 0) return;
-  if (!runtime) {
-    if (typeof window !== 'undefined' && typeof CustomEvent === 'function') {
-      window.dispatchEvent(
-        new CustomEvent<ContextMenuEventDetail>(CONTEXT_MENU_EVENT, {
-          detail: { action: 'open', request },
-        }),
-      );
-    }
-    return;
-  }
   const store = getContextMenuStore(runtime);
   store.sequence += 1;
   const focused =
@@ -115,17 +109,7 @@ export function openContextMenu(request: ContextMenuRequest, runtime?: AppRuntim
   emit(store);
 }
 
-export function closeContextMenu(runtime?: AppRuntime): void {
-  if (!runtime) {
-    if (typeof window !== 'undefined' && typeof CustomEvent === 'function') {
-      window.dispatchEvent(
-        new CustomEvent<ContextMenuEventDetail>(CONTEXT_MENU_EVENT, {
-          detail: { action: 'close' },
-        }),
-      );
-    }
-    return;
-  }
+export function closeContextMenu(runtime: AppRuntime = currentAppRuntime()): void {
   const store = getContextMenuStore(runtime);
   if (store.active === null) return;
   store.active = null;

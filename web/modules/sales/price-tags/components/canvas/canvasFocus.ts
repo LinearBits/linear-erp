@@ -1,36 +1,42 @@
+import { createRuntimeToken } from '@/lib/runtime/appRuntimeTypes';
+import { currentAppRuntime } from '@/lib/runtime/currentAppRuntime';
+
 export interface CanvasFocusRequest {
   nodeId: string;
   /** Element whose canvas hit box takes keyboard focus once the design is in view. */
   elementId?: string | undefined;
 }
 
-type Listener = (request: CanvasFocusRequest) => void;
+/** View commands Quick actions sends the design canvas. */
+export type CanvasCommand = 'fit-all' | 'zoom-selected' | 'zoom-100';
 
-const FOCUS_EVENT = 'erp:pt-canvas-focus';
-const PENDING_FOCUS_KEY = 'erp:pt-pending-canvas-focus';
-const COMMAND_EVENT = 'erp:pt-canvas-command';
-const PENDING_COMMAND_KEY = 'erp:pt-pending-canvas-command';
+type Listener<T> = (message: T) => void;
 
-function readPending<T>(key: string): T | null {
-  try {
-    if (typeof sessionStorage === 'undefined') return null;
-    const raw = sessionStorage.getItem(key);
-    if (!raw) return null;
-    sessionStorage.removeItem(key);
-    return JSON.parse(raw) as T;
-  } catch {
-    return null;
-  }
+/** Messages for the mounted canvas; the latest one waits when none is mounted. */
+interface Mailbox<T> {
+  readonly listeners: Set<Listener<T>>;
+  pending: T | null;
 }
 
-function writePending(key: string, value: unknown): void {
-  try {
-    if (typeof sessionStorage === 'undefined') return;
-    if (value === null) sessionStorage.removeItem(key);
-    else sessionStorage.setItem(key, JSON.stringify(value));
-  } catch {
-    // Storage unavailable.
-  }
+const newMailbox = <T>(): Mailbox<T> => ({ listeners: new Set(), pending: null });
+
+const FOCUS_TOKEN = createRuntimeToken<Mailbox<CanvasFocusRequest>>('erp:price-tags:canvas-focus');
+const COMMAND_TOKEN = createRuntimeToken<Mailbox<CanvasCommand>>('erp:price-tags:canvas-command');
+
+const focusBox = () => currentAppRuntime().get(FOCUS_TOKEN, () => newMailbox());
+const commandBox = () => currentAppRuntime().get(COMMAND_TOKEN, () => newMailbox());
+
+function send<T>(box: Mailbox<T>, message: T): void {
+  box.pending = box.listeners.size === 0 ? message : null;
+  for (const listener of [...box.listeners]) listener(message);
+}
+
+function receive<T>(box: Mailbox<T>, listener: Listener<T>): () => void {
+  box.listeners.add(listener);
+  const waiting = box.pending;
+  box.pending = null;
+  if (waiting !== null) listener(waiting);
+  return () => void box.listeners.delete(listener);
 }
 
 /**
@@ -38,60 +44,23 @@ function writePending(key: string, value: unknown): void {
  * canvas is mounted (the print sheet is showing) waits for the next one.
  */
 export function requestCanvasFocus(request: CanvasFocusRequest): void {
-  if (typeof window === 'undefined') return;
-  const event = new CustomEvent<CanvasFocusRequest>(FOCUS_EVENT, {
-    cancelable: true,
-    detail: request,
-  });
-  const handled = !window.dispatchEvent(event);
-  writePending(PENDING_FOCUS_KEY, handled ? null : request);
+  send(focusBox(), request);
 }
 
-export function subscribeCanvasFocus(listener: Listener): () => void {
-  if (typeof window === 'undefined') return () => undefined;
-  const onEvent = (event: Event) => {
-    event.preventDefault();
-    listener((event as CustomEvent<CanvasFocusRequest>).detail);
-  };
-  window.addEventListener(FOCUS_EVENT, onEvent);
-  const pending = readPending<CanvasFocusRequest>(PENDING_FOCUS_KEY);
-  if (pending) listener(pending);
-  return () => {
-    window.removeEventListener(FOCUS_EVENT, onEvent);
-  };
+export function subscribeCanvasFocus(listener: Listener<CanvasFocusRequest>): () => void {
+  return receive(focusBox(), listener);
 }
-
-/** View commands Quick actions sends the design canvas. */
-export type CanvasCommand = 'fit-all' | 'zoom-selected' | 'zoom-100';
-
-type CommandListener = (command: CanvasCommand) => void;
 
 /**
  * Asks the design canvas to change its view. Like a focus request, one made
  * while the print sheet is showing waits for the canvas to mount.
  */
 export function requestCanvasCommand(command: CanvasCommand): void {
-  if (typeof window === 'undefined') return;
-  const event = new CustomEvent<CanvasCommand>(COMMAND_EVENT, {
-    cancelable: true,
-    detail: command,
-  });
-  const handled = !window.dispatchEvent(event);
-  writePending(PENDING_COMMAND_KEY, handled ? null : command);
+  send(commandBox(), command);
 }
 
-export function subscribeCanvasCommand(listener: CommandListener): () => void {
-  if (typeof window === 'undefined') return () => undefined;
-  const onEvent = (event: Event) => {
-    event.preventDefault();
-    listener((event as CustomEvent<CanvasCommand>).detail);
-  };
-  window.addEventListener(COMMAND_EVENT, onEvent);
-  const pending = readPending<CanvasCommand>(PENDING_COMMAND_KEY);
-  if (pending) listener(pending);
-  return () => {
-    window.removeEventListener(COMMAND_EVENT, onEvent);
-  };
+export function subscribeCanvasCommand(listener: Listener<CanvasCommand>): () => void {
+  return receive(commandBox(), listener);
 }
 
 export function focusElementHit(elementId: string): void {

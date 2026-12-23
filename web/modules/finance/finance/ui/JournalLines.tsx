@@ -11,7 +11,9 @@ import {
   type JournalTotals,
   type JournalViewRow,
 } from '../lib/journalDraft';
+import type { CostCenterRef } from '../lib/costCenterOptions';
 import { accountLedgerPath } from '../lib/links';
+import { CostCenterSelect } from './CostCenterSelect';
 import { CELL, HEAD_CELL, NUM_HEAD, PanelSkeleton } from './ReportParts';
 
 const TYPE_GROUPS: Readonly<Record<string, string>> = {
@@ -37,6 +39,7 @@ export function JournalLinesEditor({
   accountGroups,
   inactive,
   accountLabel,
+  costCenters,
   problems,
   totals,
   decimals,
@@ -51,6 +54,8 @@ export function JournalLinesEditor({
   readonly accountGroups: readonly (readonly [string, readonly AccountRef[]])[];
   readonly inactive: ReadonlySet<string>;
   readonly accountLabel: (id: string) => string;
+  /** Empty for a company without cost centers: the lines then offer none. */
+  readonly costCenters: readonly CostCenterRef[];
   /** Each line's problem, shown once the journal has been edited. */
   readonly problems: ReadonlyMap<string, string>;
   readonly totals: JournalTotals;
@@ -62,6 +67,7 @@ export function JournalLinesEditor({
   readonly onAdd: () => void;
 }) {
   const problemId = useId();
+  const split = costCenters.length > 0 || lines.some((line) => line.cost_center_id);
   return (
     <ErpSection
       title="Lines"
@@ -80,7 +86,7 @@ export function JournalLinesEditor({
       <div className="overflow-x-auto">
         <table
           aria-label="Journal lines"
-          className="w-full min-w-[44rem]"
+          className={cn('w-full', split ? 'min-w-[54rem]' : 'min-w-[44rem]')}
           aria-describedby={describedBy}
         >
           <thead>
@@ -91,6 +97,11 @@ export function JournalLinesEditor({
               <th scope="col" className={HEAD_CELL}>
                 Memo
               </th>
+              {split && (
+                <th scope="col" className={cn(HEAD_CELL, 'w-44')}>
+                  Cost center
+                </th>
+              )}
               <th scope="col" className={cn(NUM_HEAD, 'w-32')}>
                 Debit
               </th>
@@ -151,6 +162,16 @@ export function JournalLinesEditor({
                       onChange={(e) => onChange(line.key, { description: e.target.value })}
                     />
                   </td>
+                  {split && (
+                    <td className={CELL}>
+                      <CostCenterSelect
+                        aria-label={`${label} cost center`}
+                        centers={costCenters}
+                        value={line.cost_center_id}
+                        onChange={(id) => onChange(line.key, { cost_center_id: id })}
+                      />
+                    </td>
+                  )}
                   <td className={CELL}>
                     <TextInput
                       aria-label={`${label} debit`}
@@ -228,7 +249,11 @@ export function JournalLinesEditor({
                   Add line
                 </Btn>
               </td>
-              <th scope="row" className={cn(CELL, 'text-end font-medium text-ink3')}>
+              <th
+                scope="row"
+                colSpan={split ? 2 : 1}
+                className={cn(CELL, 'text-end font-medium text-ink3')}
+              >
                 Totals
               </th>
               <td className={cn(CELL, 'erp-num font-semibold text-ink')}>{money(totals.debit)}</td>
@@ -260,6 +285,7 @@ export function JournalLinesView({
   postedAt,
   loading,
   accountLabel,
+  costCenterLabel,
   money,
 }: {
   readonly rows: readonly JournalViewRow[];
@@ -269,8 +295,10 @@ export function JournalLinesView({
   readonly postedAt?: string | undefined;
   readonly loading: boolean;
   readonly accountLabel: (id: string) => string;
+  readonly costCenterLabel: (id: string) => string;
   readonly money: (value: number) => string;
 }) {
+  const split = rows.some((row) => row.costCenterId);
   const debit = rows.reduce((s, r) => s + r.debit, 0);
   const credit = rows.reduce((s, r) => s + r.credit, 0);
   return (
@@ -288,6 +316,11 @@ export function JournalLinesView({
                 <th scope="col" className={HEAD_CELL}>
                   Memo
                 </th>
+                {split && (
+                  <th scope="col" className={HEAD_CELL}>
+                    Cost center
+                  </th>
+                )}
                 <th scope="col" className={NUM_HEAD}>
                   Debit
                 </th>
@@ -319,6 +352,11 @@ export function JournalLinesView({
                     )}
                   </td>
                   <td className={cn(CELL, 'text-ink2')}>{row.memo || '—'}</td>
+                  {split && (
+                    <td className={cn(CELL, 'text-ink2')}>
+                      {costCenterLabel(row.costCenterId) || 'Unassigned'}
+                    </td>
+                  )}
                   <td className={cn(CELL, 'erp-num')}>{row.debit ? money(row.debit) : ''}</td>
                   <td className={cn(CELL, 'erp-num')}>{row.credit ? money(row.credit) : ''}</td>
                 </tr>
@@ -333,7 +371,7 @@ export function JournalLinesView({
             </tbody>
             <tfoot>
               <tr className={cn(chromeText.sm, 'border-t border-edge2 bg-panel2 font-semibold')}>
-                <th scope="row" colSpan={2} className={cn(CELL, 'text-end text-ink3')}>
+                <th scope="row" colSpan={split ? 3 : 2} className={cn(CELL, 'text-end text-ink3')}>
                   Totals
                 </th>
                 <td className={cn(CELL, 'erp-num')}>{money(debit)}</td>

@@ -1,11 +1,16 @@
-import { Link } from 'react-router-dom';
-import { Building2Icon, LogOutIcon, MonitorSmartphoneIcon, ShieldCheckIcon } from 'lucide-react';
-import { Btn, Chip, chromeText, cn, EmptyState, focusRing, Skeleton } from '@linearbits/sdk/ui';
+import {
+  Building2Icon,
+  LogOutIcon,
+  MonitorSmartphoneIcon,
+  PlusIcon,
+  ShieldCheckIcon,
+} from 'lucide-react';
+import { Btn, Chip, chromeText, cn, EmptyState, Skeleton } from '@linearbits/sdk/ui';
 import { DataTable, type DataTableColumn } from '@erp/components/DataTable';
 import { LoadFailed } from '@erp/components/HubParts';
 import { ErpSection } from '@erp/components/PageKit';
 import { roleLabel } from '../roles';
-import type { AssignmentRow } from '../lib/assignments';
+import { assignmentRoleLabel, type AssignmentRow } from '../lib/assignments';
 import { deviceLabel } from '../lib/format';
 import { assignmentColumns } from '../ui/assignmentColumns';
 import { When } from '../ui/When';
@@ -38,21 +43,31 @@ interface Loaded<T> {
   readonly reload: () => void;
 }
 
-/** The companies a member can open, with their role in each. */
+/** The companies a member can open, with their roles in each. */
 export function CompanyAccessList({
   rows,
+  roles = [],
   loading,
   error,
   hidden = false,
   onRetry,
 }: {
   readonly rows: readonly CompanyAccess[];
+  /** Their roles as the viewer may read them; without them, the one the company names. */
+  readonly roles?: readonly AssignmentRow[];
   readonly loading: boolean;
   readonly error: string | null | undefined;
   /** The viewer's role may not read another member's companies. */
   readonly hidden?: boolean;
   readonly onRetry: () => void;
 }) {
+  const rolesIn = (company: CompanyAccess): readonly string[] => {
+    const held = roles
+      .filter((r) => r.effective && (!r.companyId || r.companyId === company.company_id))
+      .map(assignmentRoleLabel);
+    if (held.length > 0) return [...new Set(held)];
+    return company.role ? [roleLabel(company.role)] : [];
+  };
   if (hidden) {
     return (
       <EmptyState
@@ -105,40 +120,41 @@ export function CompanyAccessList({
               Opens first
             </Chip>
           )}
-          {c.role && (
-            <Chip tone="accent" icon={null}>
-              {roleLabel(c.role)}
+          {rolesIn(c).map((role) => (
+            <Chip key={role} tone="accent" icon={null}>
+              {role}
             </Chip>
-          )}
+          ))}
         </li>
       ))}
     </ul>
   );
 }
 
-/** Every role assignment a member holds, with a link to change them. */
+/** Every role a member holds, in each company; a row opens it for changing. */
 export function PersonRolesSection({
   data,
-  changeLink,
+  onOpen,
+  onAdd,
 }: {
   readonly data: Loaded<AssignmentRow>;
-  readonly changeLink: string;
+  readonly onOpen: (row: AssignmentRow) => void;
+  /** Absent when the viewer may not give this person a role. */
+  readonly onAdd?: (() => void) | undefined;
 }) {
+  const add = onAdd && (
+    <Btn size="xs" variant="quiet" icon={<PlusIcon className="size-3.5" />} onClick={onAdd}>
+      Add a role
+    </Btn>
+  );
   return (
     <ErpSection
-      title="Role assignments"
+      title="Roles"
       icon={ShieldCheckIcon}
+      description="What each role allows adds up."
       count={data.loaded ? data.rows.length : undefined}
       landmark
-      actions={
-        <Link
-          to={changeLink}
-          aria-label="Change their roles"
-          className={cn(chromeText.xs, focusRing, 'text-[var(--eh-ink)] hover:underline')}
-        >
-          Change
-        </Link>
-      }
+      actions={add}
     >
       {data.error ? (
         <LoadFailed
@@ -149,22 +165,16 @@ export function PersonRolesSection({
         />
       ) : (
         <DataTable
-          label="Role assignments"
+          label="Roles"
           columns={assignmentColumns(new Date(), { leading: true })}
           rows={data.rows}
           rowKey={(row) => row.key}
           loading={data.loading}
+          onRowActivate={onOpen}
           empty={{
             icon: <ShieldCheckIcon />,
-            title: 'No role assignments',
-            action: (
-              <Link
-                to={changeLink}
-                className={cn(chromeText.sm, focusRing, 'text-[var(--eh-ink)] hover:underline')}
-              >
-                Give them a role
-              </Link>
-            ),
+            title: 'No roles yet',
+            hint: 'They cannot open anything until they have one.',
           }}
         />
       )}

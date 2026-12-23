@@ -7,6 +7,7 @@ import {
   daysBetween,
   isIsoDay,
   isoDayOf,
+  fieldDayOf,
   localDayOf,
   localDayStart,
   localHourOf,
@@ -15,6 +16,7 @@ import {
   monthStart,
   setCompanyTimeZone,
   weekStartOf,
+  dayOfInstant,
 } from './days';
 
 describe('local days', () => {
@@ -41,6 +43,20 @@ describe('company days', () => {
     expect(localDayOf('2026-03-10T14:59:59Z')).toBe('2026-03-10');
     expect(localDayOf('2026-03-10')).toBe('2026-03-10');
     expect(localDayStart('2026-03-11')).toBe('2026-03-10T15:00:00.000Z');
+  });
+
+  it('reads a date field as the server does: a written day stays, an instant is the company day', () => {
+    setCompanyTimeZone('Africa/Cairo');
+    expect(fieldDayOf('2026-12-22')).toBe('2026-12-22');
+    expect(fieldDayOf('2026-12-22T00:00:00Z')).toBe('2026-12-22');
+    expect(fieldDayOf('2026-12-22T02:00:00+02:00')).toBe('2026-12-22');
+    expect(fieldDayOf('2026-12-21T22:00:00Z')).toBe('2026-12-22');
+    expect(fieldDayOf('2026-12-22T23:13:06Z')).toBe('2026-12-23');
+    setCompanyTimeZone('America/Chicago');
+    expect(fieldDayOf('2026-12-22T00:00:00Z')).toBe('2026-12-22');
+    expect(fieldDayOf('2026-12-22T06:00:00Z')).toBe('2026-12-22');
+    expect(fieldDayOf('2026-02-30T00:00:00Z')).toBeNull();
+    expect(fieldDayOf(5)).toBeNull();
   });
 
   it('starts a day at the zone midnight on both sides of a clock change', () => {
@@ -207,4 +223,14 @@ describe('dayRangeLabel years', () => {
       withYear.formatRange(at('2025-03-01'), at('2025-03-31')),
     );
   });
+});
+
+it('names the day a timestamp falls on where the company is, not where the server is', () => {
+  setCompanyTimeZone('Africa/Cairo');
+  expect(dayOfInstant('2026-12-22T20:43:54.124975-06:00')).toBe('2026-12-23');
+  expect(dayOfInstant('2026-12-22T22:30:00Z')).toBe('2026-12-23');
+  expect(dayOfInstant('2026-12-22')).toBe('2026-12-22');
+  expect(dayOfInstant('soon')).toBeNull();
+  expect(dayOfInstant(undefined)).toBeNull();
+  setCompanyTimeZone(undefined);
 });

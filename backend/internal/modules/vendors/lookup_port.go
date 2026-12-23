@@ -20,4 +20,8 @@ func (p *vendorLookupPort) GetVendor(ctx context.Context, vendorID string) (*plu
 	return p.svc.GetVendor(ctx, vendorID)
 }
 
+func (p *vendorLookupPort) SupplierPrices(ctx context.Context, queries []plugincaps.SupplierPriceQuery) ([]*plugincaps.SupplierPrice, error) {
+	return p.svc.SupplierPrices(ctx, queries)
+}
+
 var _ plugincaps.VendorLookupPort = (*vendorLookupPort)(nil)

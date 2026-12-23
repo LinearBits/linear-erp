@@ -28,6 +28,7 @@ type InventoryLowStockPort interface {
 	// threshold and returns the SampleLimit lowest, lowest stock first, as
 	// rows with id, variant_id, name, variant_name, sku, stock_quantity and
 	// threshold of the product's lowest item, and low_items, how many of its
-	// items are low.
+	// items are low. warehouse_name is the warehouse the stock and threshold
+	// are of, null when they are the whole company's.
 	LowStockCountAndSample(ctx context.Context, q LowStockQuery) (int64, []map[string]any, error)
 }

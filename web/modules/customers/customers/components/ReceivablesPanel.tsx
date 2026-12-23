@@ -7,10 +7,12 @@ import { hasRefundableCredit } from '@erp/kit/refundCredit';
 import { useErpResource } from '@erp-platform/api/useErpResource';
 import { useErpCan, useErpCurrency } from '@erp/hooks/useErpSession';
 import { ButtonLink } from '@erp/components/ButtonLink';
+import { DownloadPdfButton } from '@erp/components/DownloadPdfButton';
 import { StatusMix } from '@erp/components/charts/StatusMix';
 import { ErpSection } from '@erp/components/PageKit';
 import { ConfirmDialog } from '@erp/components/Sheet';
 import { LoadFailed } from '@erp/components/HubParts';
+import { ShareLinkButton } from '@erp/components/ShareLinkButton';
 import { RefundCreditSheet, useRefundableCredit } from '@erp/components/RefundCreditSheet';
 import { emailStatement, fetchStatement } from '../lib/customerApi';
 import { roundMoney } from '../lib/money';
@@ -26,7 +28,7 @@ export function useCustomerStatement(customerId: string, enabled = true) {
 
 /**
  * What the customer owes by age, from finance's receivables statement
- * (`getCustomerStatement`), with "Record payment", "Email statement" and,
+ * (`getCustomerStatement`), with "Record payment", "Download statement", "Email statement" and,
  * while the customer has credit, "Refund credit".
  */
 export function ReceivablesPanel({ customerId }: { readonly customerId: string }) {
@@ -146,6 +148,12 @@ export function ReceivablesPanel({ customerId }: { readonly customerId: string }
                 Refund credit
               </Btn>
             )}
+            <DownloadPdfButton
+              document="statement"
+              id={customerId}
+              size="sm"
+              label="Download statement"
+            />
             {can('invoices:edit') && (
               <Btn
                 size="sm"
@@ -156,6 +164,13 @@ export function ReceivablesPanel({ customerId }: { readonly customerId: string }
                 Email statement
               </Btn>
             )}
+            <ShareLinkButton
+              document="statement"
+              id={customerId}
+              title="Statement of the last 90 days"
+              canShare={can('invoices:edit')}
+              size="sm"
+            />
           </div>
         </>
       )}

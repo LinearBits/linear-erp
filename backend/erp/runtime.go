@@ -26,6 +26,7 @@ import (
 	platformcfg "github.com/LinearBits/linear-erp/internal/platform/config"
 	platformhttp "github.com/LinearBits/linear-erp/internal/platform/http"
 	"github.com/LinearBits/linear-erp/internal/platform/logging"
+	"github.com/LinearBits/linear-erp/internal/platform/observability"
 	"github.com/LinearBits/linear-erp/internal/platform/pluginkit"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 	"github.com/LinearBits/linear-erp/internal/suites"
@@ -120,10 +121,13 @@ func Open(ctx context.Context, opts Options) (*Runtime, error) {
 	}
 
 	application, err := erpapp.NewEmbeddedWithDeps(ctx, cfg, erpapp.EmbeddedDeps{
-		SharedDBPool:       opts.SharedDBPool,
-		SessionResolver:    rt.resolveRequestSessionClaims,
-		ExternalMailSender: opts.ExternalMailSender,
-		DomainEventHook:    eventHook,
+		SharedDBPool:              opts.SharedDBPool,
+		SessionResolver:           rt.resolveRequestSessionClaims,
+		HostSignInMethods:         opts.SignInMethods,
+		ExternalMailSender:        opts.ExternalMailSender,
+		ExternalMailMessageSender: hostMessageSender(opts.ExternalMailMessageSender),
+		DomainEventHook:           eventHook,
+		ErrorReporter:             observability.HostReporter{Error: opts.ReportError, Panic: opts.ReportPanic},
 	})
 	if err != nil {
 		if rt.unregisterRBAC != nil {
@@ -360,6 +364,16 @@ func (r *Runtime) Status(ctx context.Context) RuntimeStatus {
 
 	return status
 }
+
+// Operations reports what waits for an operator across every workspace.
+func (r *Runtime) Operations(ctx context.Context) erpcontract.OperationsSnapshot {
+	if r == nil {
+		return erpcontract.OperationsSnapshot{}
+	}
+	return r.app.Operations(ctx)
+}
+
+var _ erpcontract.OperationsPort = (*Runtime)(nil)
 
 // Close gracefully stops ERP background jobs, modules, WebSocket hub, Redis,
 // and database pools within ctx.

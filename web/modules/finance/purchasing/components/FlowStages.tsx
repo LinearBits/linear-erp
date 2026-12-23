@@ -5,6 +5,7 @@ import {
   FileQuestionIcon,
   FileTextIcon,
   PackageCheckIcon,
+  ShoppingBasketIcon,
   TruckIcon,
   type LucideIcon,
 } from 'lucide-react';
@@ -15,6 +16,7 @@ import { ErpGrid } from '@erp/components/PageKit';
 
 /** Undefined counts are loading. Null stages are outside this viewer's permissions. */
 interface FlowCounts {
+  readonly requests: number | null | undefined;
   readonly rfqs: number | null | undefined;
   readonly quotes: number | null | undefined;
   readonly inProgress: number | undefined;
@@ -31,6 +33,13 @@ interface FlowStage {
 }
 
 const STAGES: readonly FlowStage[] = [
+  {
+    id: 'requests',
+    icon: ShoppingBasketIcon,
+    label: 'Requests waiting',
+    hint: 'Asked for, not ordered',
+    to: erpModulePath('purchasing', 'requests'),
+  },
   {
     id: 'rfqs',
     icon: FileQuestionIcon,
@@ -68,7 +77,7 @@ const STAGES: readonly FlowStage[] = [
   },
 ];
 
-/** RFQ → quote → order → receipt as linked stages, each with its live count. */
+/** Request → RFQ → quote → order → receipt as linked stages, each with its live count. */
 export function FlowStages({ counts }: { readonly counts: FlowCounts }) {
   const stages = STAGES.filter(({ id }) => counts[id] !== null);
   return (

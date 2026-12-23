@@ -37,6 +37,20 @@ type StockItem struct {
 	// SerialNumbers are the units a serial-tracked line moves. The movement
 	// records them, so a serial's history lists the sale, return or receipt.
 	SerialNumbers []string
+	// Batches are the units of each batch a batch-tracked line moves; they add
+	// up to its quantity. Inventory moves the batches with the line: a caller
+	// only names them.
+	Batches []StockBatch
+}
+
+// StockBatch is how many units of one batch a stock line moves, always
+// positive: the line's Delta says which way.
+type StockBatch struct {
+	BatchNumber string  `json:"batch_number"`
+	Quantity    float64 `json:"quantity"`
+	// ExpiryDate (YYYY-MM-DD) is the day the batch expires, for goods coming
+	// in: it is kept on a batch that has none.
+	ExpiryDate string `json:"expiry_date,omitempty"`
 }
 
 // StockUpdateRequest is a transactional, multi-line stock mutation.
@@ -46,6 +60,10 @@ type StockUpdateRequest struct {
 	Items            []StockItem
 	MeasureValuation bool
 	MovedAt          time.Time
+	// HappenedAt is when the goods changed hands, where that was before the
+	// books heard of it: a sale made without a connection. A stock count goes
+	// by it; everything else by MovedAt.
+	HappenedAt time.Time
 }
 
 type StockUpdateResult struct {
@@ -57,6 +75,9 @@ type StockUpdateResult struct {
 // unchanged so callers can still detect domain conditions such as insufficient
 // stock via the platform error code.
 type InventoryPort interface {
+	// AtomicStockUpdate runs in the caller's transaction. A caller whose lines
+	// name serial numbers updates or locks those rows first, all at once in
+	// order of row id, so two documents never wait for each other.
 	AtomicStockUpdate(ctx context.Context, req StockUpdateRequest) (StockUpdateResult, error)
 }
 
@@ -92,6 +113,16 @@ type OpeningStockPort interface {
 // itself. The inventory.stock provider implements it beside InventoryPort.
 type SaleStockPort interface {
 	CheckSaleStock(ctx context.Context, req StockUpdateRequest) error
+}
+
+// BatchPickPort says which batches lines leaving stock would come from when
+// nobody chooses them: earliest expiry first, for the parts of a bundle. A
+// line that names its batches keeps them, and what it takes is not offered to
+// another. The answer is per line, nil for goods not tracked by batch; it
+// moves nothing. The inventory.stock provider implements it beside
+// InventoryPort.
+type BatchPickPort interface {
+	PickBatches(ctx context.Context, req StockUpdateRequest) ([][]StockBatch, error)
 }
 
 // ---------------------------------------------------------------------------

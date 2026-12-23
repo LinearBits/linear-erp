@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"github.com/LinearBits/linear-erp/internal/adapters/repository"
+	"github.com/LinearBits/linear-erp/internal/modules/pos/online"
 	"github.com/LinearBits/linear-erp/internal/modules/pos/registerprov"
 	posrepo "github.com/LinearBits/linear-erp/internal/modules/pos/repository"
 	"github.com/LinearBits/linear-erp/internal/modules/pos/service"
@@ -17,13 +18,18 @@ import (
 )
 
 type POSModule struct {
-	svc  service.Service
-	deps pluginkit.ServiceDeps
+	svc    service.Service
+	deps   pluginkit.ServiceDeps
+	online *online.Service
 	pluginkit.NoOpMethods
 }
 
 func NewModule(svc service.Service, deps pluginkit.ServiceDeps) *POSModule {
-	return &POSModule{svc: svc, deps: deps}
+	m := &POSModule{svc: svc, deps: deps}
+	if till, ok := svc.(online.Till); ok {
+		m.online = online.New(deps, till)
+	}
+	return m
 }
 
 func init() {
@@ -66,9 +72,29 @@ func (m *POSModule) RegisterFunctions(registry any) {
 	service.RegisterFunctions(reg, m.svc, m.deps)
 	service.RegisterShopPrinterFunctions(reg)
 	service.RegisterPosFeatureSwitchFunctions(reg, features.NewService(repository.NewPostgresEntityRepository(m.deps.DB)))
+	if m.online != nil {
+		online.RegisterFunctions(reg, m.online)
+	}
 }
 
 func (m *POSModule) RegisterRoutes(any) {}
+
+// RegisterPublicRoutes mounts the page a restaurant's guests order from.
+func (m *POSModule) RegisterPublicRoutes(router any) {
+	if m.online != nil {
+		pluginkit.WithChiRouter(m.online.Mount)(router)
+	}
+}
+
+// RegisterRetentionHooks empties the contact details on old online orders.
+func (m *POSModule) RegisterRetentionHooks(deps pluginkit.RetentionDeps, register func(pluginkit.RetentionHook)) {
+	register(pluginkit.RetentionHook{
+		Name: "online-order-guests",
+		Run: func(ctx context.Context, pool db.Pool) error {
+			return online.ForgetGuests(ctx, deps.EffectivePool(pool))
+		},
+	})
+}
 
 func (m *POSModule) RegisterCapabilities(registry pluginkit.ServiceRegistry, extensions pluginkit.ModuleServices) {
 	sessionOps := NewSessionOpsPort(m.svc)
@@ -79,6 +105,9 @@ func (m *POSModule) RegisterCapabilities(registry pluginkit.ServiceRegistry, ext
 		pluginkit.BindCapability(plugincaps.CapPOSRegisters, NewRegistersPort(m.deps.DB)),
 		pluginkit.BindCapability(plugincaps.CapPOSProvisioning, registerprov.New(m.deps.DB)),
 	)
+	if m.online != nil {
+		pluginkit.RegisterCapabilityBindings(registry, pluginkit.BindCapability(plugincaps.CapOnlineOrders, m.online))
+	}
 }
 
 // newPOSRepository is the POS repository reading the sale payments finance

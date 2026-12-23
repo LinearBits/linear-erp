@@ -13,7 +13,7 @@ import (
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 )
 
-var taxIDPattern = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9\-./]{2,30}$`)
+var taxIDPattern = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9\-./ ]{2,30}$`)
 
 var nameRequiredStrings = []entityplugin.TrimmedStringRule{
 	{Field: "name", Message: "name is required"},
@@ -33,14 +33,19 @@ func normalizeVendor(data map[string]any, isUpdate bool) error {
 	if err := entityplugin.RequireTrimmedStrings(data, nameRequiredStrings, isUpdate); err != nil {
 		return err
 	}
-	for _, field := range []string{"vendor_code", "contact_name", "phone"} {
+	for _, field := range []string{
+		"vendor_code", "contact_name", "phone", "tax_id", "registration_number", "address", "city", "country",
+	} {
 		entityplugin.NormalizeNullableString(data, field)
 	}
-	if taxID := strings.TrimSpace(conv.AsString(data["tax_id"])); taxID != "" {
-		if !taxIDPattern.MatchString(taxID) {
-			return apperr.Validation("invalid tax_id format")
-		}
-		data["tax_id"] = taxID
+	if taxID := conv.AsString(data["tax_id"]); taxID != "" && !taxIDPattern.MatchString(taxID) {
+		return apperr.Validation("invalid tax_id format").WithDetails(map[string]any{"field": "tax_id"})
+	}
+	if err := normalizeTaxTreatment(data, isUpdate); err != nil {
+		return err
+	}
+	if err := normalizeBankDetails(data); err != nil {
+		return err
 	}
 	if email := strings.ToLower(strings.TrimSpace(conv.AsString(data["email"]))); email != "" {
 		if _, err := mail.ParseAddress(email); err != nil || strings.Contains(email, " ") {
@@ -61,6 +66,25 @@ func normalizeVendor(data map[string]any, isUpdate bool) error {
 		return apperr.Validation("a vendor must be created as active")
 	}
 	return nil
+}
+
+// normalizeTaxTreatment keeps how the supplier charges tax to the known
+// treatments; a new supplier without one is standard.
+func normalizeTaxTreatment(data map[string]any, isUpdate bool) error {
+	raw, sent := data["tax_treatment"]
+	treatment := strings.ToLower(strings.TrimSpace(conv.AsString(raw)))
+	if treatment == "" {
+		if sent || !isUpdate {
+			data["tax_treatment"] = plugincaps.VendorTaxStandard
+		}
+		return nil
+	}
+	switch treatment {
+	case plugincaps.VendorTaxStandard, plugincaps.VendorTaxExempt, plugincaps.VendorTaxNotRegistered:
+		data["tax_treatment"] = treatment
+		return nil
+	}
+	return apperr.Validation("tax_treatment must be standard, exempt or not_registered").WithDetails(map[string]any{"field": "tax_treatment"})
 }
 
 // NormalizeVendorContractCreate validates vendor contract records.
@@ -162,6 +186,9 @@ const DefaultVendorPaymentTerms = "net_30"
 // A supplier created without a currency trades in the company's base
 // currency, and without terms on net 30.
 func (s *Service) NormalizeCreate(ctx context.Context, data map[string]any) error {
+	if err := s.guardBankWrite(ctx, data, false); err != nil {
+		return err
+	}
 	s.applyVendorCreateDefaults(ctx, data)
 	if err := NormalizeVendorCreate(ctx, data); err != nil {
 		return err
@@ -172,6 +199,9 @@ func (s *Service) NormalizeCreate(ctx context.Context, data map[string]any) erro
 // NormalizeUpdate validates a vendor patch and refuses a name or code another
 // vendor of the company already uses.
 func (s *Service) NormalizeUpdate(ctx context.Context, id string, data map[string]any) error {
+	if err := s.guardBankWrite(ctx, data, true); err != nil {
+		return err
+	}
 	if err := NormalizeVendorUpdate(ctx, data); err != nil {
 		return err
 	}

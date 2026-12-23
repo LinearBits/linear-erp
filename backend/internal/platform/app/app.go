@@ -47,6 +47,7 @@ type Application struct {
 	jwtMgr         *platformauth.JWTManager
 	handoffStore   *platformauth.HandoffCodeStore
 	jobStatuses    func() map[string]string
+	operations     *operationsReader
 	// draining and wsHubCancel run before the HTTP drain (see shutdown).
 	draining    *atomic.Bool
 	wsHubCancel context.CancelFunc

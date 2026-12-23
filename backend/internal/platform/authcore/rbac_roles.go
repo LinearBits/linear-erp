@@ -65,6 +65,8 @@ func managerEntityGrants() map[string]map[Action]bool {
 		"payslip":              viewExport,
 		"employeecompensation": viewOnly,
 		"leaverequest":         {ActionView: true, ActionApprove: true},
+		"employeedocument":     {ActionView: true, ActionCreate: true, ActionEdit: true, ActionDelete: true, ActionApprove: true},
+		"employmentcontract":   withDelete,
 		"timesheets":           crudApprove,
 		"timesheetentries":     crudNoLifecycle,
 		"shifts":               createEdit,
@@ -141,7 +143,7 @@ func managerEntityGrants() map[string]map[Action]bool {
 // no user:view: a caller reads their own account without it, and the user
 // directory (emails, last sign-in) is for the roles that manage people.
 func sessionInfraView() map[string]map[Action]bool {
-	return map[string]map[Action]bool{
+	return mergePermissions(ownStaffPapers(), map[string]map[Action]bool{
 		"module":              {ActionView: true},
 		"tenantmodule":        {ActionView: true},
 		"plugins":             {ActionView: true},
@@ -158,7 +160,7 @@ func sessionInfraView() map[string]map[Action]bool {
 		"pricelist":           {ActionView: true},
 		// ai:view is the assistant chat (POST /ai/chat), open to every business role.
 		"ai": {ActionView: true},
-	}
+	})
 }
 
 // mergeActions returns a copy of base with the given extra actions added (set to true).
@@ -173,6 +175,16 @@ func mergeActions(base map[Action]bool, extra ...Action) map[Action]bool {
 		out[act] = true
 	}
 	return out
+}
+
+// ownStaffPapers lets everyone on staff keep their own identity papers and
+// read their own contract. ownRecordsOnly holds a role without
+// employeedocument:approve to the caller's own.
+func ownStaffPapers() map[string]map[Action]bool {
+	return map[string]map[Action]bool{
+		"employeedocument":   {ActionView: true, ActionCreate: true, ActionEdit: true},
+		"employmentcontract": {ActionView: true},
+	}
 }
 
 // withOwnExpenseClaims adds expense self-service to a staff role: file and
@@ -263,6 +275,8 @@ func managerRole() *RolePermissions {
 			"productvariant":   crud,
 			"customer":         crud,
 			"customersegment":  crud,
+			"customerenquiry":  crud,
+			"customercampaign": {ActionView: true, ActionCreate: true, ActionEdit: true, ActionDelete: true, ActionPublish: true},
 			// CRM/pricing resources granted to manager on the frontend (CRM_MANAGE / PRICING_MANAGE);
 			// entity CRUD uses entity-name-lowercased keys. gift_cards/promotions = CRUD-no-delete,
 			// loyalty_programs = view-only, mirroring the frontend grant.
@@ -274,13 +288,16 @@ func managerRole() *RolePermissions {
 			"payment":         crudWithVoid,
 			"return":          crudWithVoid,
 			"salesorder":      crud,
+			"salesdelivery":   {ActionView: true, ActionCreate: true, ActionEdit: true},
 			"receipttemplate": {ActionView: true},
 			"purchaseorder":   crud,
 			// Managers keep the suppliers they buy from, as they raise the POs.
 			"vendor":          crud,
+			"vendorbank":      {ActionView: true, ActionEdit: true},
 			"quotation":       {ActionView: true, ActionCreate: true, ActionEdit: true, ActionExport: true},
 			"rfq":             crud,
 			"vendorquotation": crud,
+			"purchaserequest": mergeActions(crud, ActionApprove),
 			"operation":       {ActionView: true},
 			"serialnumber":    {ActionView: true},
 			"stocklevel":      {ActionView: true, ActionEdit: true, ActionExport: true},
@@ -361,6 +378,9 @@ func supervisorRole() *RolePermissions {
 			"productvariant":  {ActionView: true},
 			"customer":        {ActionView: true, ActionCreate: true, ActionEdit: true},
 			"customersegment": {ActionView: true, ActionCreate: true, ActionEdit: true},
+			// Writes a campaign; a manager sends it.
+			"customercampaign": {ActionView: true, ActionCreate: true, ActionEdit: true},
+			"customerenquiry":  {ActionView: true, ActionCreate: true, ActionEdit: true},
 			// sale:void lets supervisors void sales and approve cashiers' voids;
 			// pos:approve lets them approve POS session exceptions (open/close
 			// with variance). pos:admin is withheld: it also covers device
@@ -370,6 +390,7 @@ func supervisorRole() *RolePermissions {
 			"payment":          {ActionView: true, ActionCreate: true},
 			"return":           {ActionView: true, ActionCreate: true, ActionEdit: true},
 			"salesorder":       {ActionView: true, ActionCreate: true, ActionEdit: true},
+			"salesdelivery":    {ActionView: true, ActionCreate: true, ActionEdit: true},
 			"stocklevel":       {ActionView: true},
 			"stockmovement":    {ActionView: true},
 			"employee":         {ActionView: true},

@@ -118,6 +118,9 @@ describe('journal drafts', () => {
       },
       { account_id: 'b', debit: 0, credit: 100 },
     ]);
+    const split = entriesPayload([{ ...line('b', '5', ''), cost_center_id: 'cc-1' }], accounts);
+    expect(split[0]).toMatchObject({ account_id: 'b', cost_center_id: 'cc-1' });
+    expect(linesFromEntries(split)[0]).toMatchObject({ cost_center_id: 'cc-1' });
     const back = linesFromEntries(JSON.stringify([{ account_id: 'a', debit: 5, notes: 'Memo' }]));
     expect(back).toHaveLength(1);
     expect(back[0]).toMatchObject({ account_id: 'a', debit: '5', credit: '', description: 'Memo' });
@@ -136,6 +139,7 @@ describe('source documents', () => {
       label: 'Expense',
       to: '/erp/finance/expenses?record=e1',
     });
+    expect(sourceDocumentLink('opening_balance', 'o1')?.to).toBe('/erp/finance/opening-balances');
     expect(sourceDocumentLink('journal', 'j1')?.to).toBe('/erp/finance/journal-entry?id=j1');
     expect(sourceDocumentLink('manual', 'x')).toBeNull();
     expect(sourceDocumentLink('unknown_thing', 'x')).toBeNull();
@@ -180,14 +184,21 @@ describe('journalViewRows', () => {
   it('reads the posted ledger lines when there are any', () => {
     const rows = journalViewRows(
       [
-        { id: 'l1', account_id: 'a1', notes: 'Rent', debit: '120.5', credit: 0 },
+        {
+          id: 'l1',
+          account_id: 'a1',
+          cost_center_id: 'cc-1',
+          notes: 'Rent',
+          debit: '120.5',
+          credit: 0,
+        },
         { account_id: 'a2', description: 'Bank', debit: null, credit: 120.5 },
       ],
       [{ account_id: 'ignored', debit: 1 }],
     );
     expect(rows).toEqual([
-      { key: 'l1', accountId: 'a1', memo: 'Rent', debit: 120.5, credit: 0 },
-      { key: '1', accountId: 'a2', memo: 'Bank', debit: 0, credit: 120.5 },
+      { key: 'l1', accountId: 'a1', costCenterId: 'cc-1', memo: 'Rent', debit: 120.5, credit: 0 },
+      { key: '1', accountId: 'a2', costCenterId: '', memo: 'Bank', debit: 0, credit: 120.5 },
     ]);
   });
 

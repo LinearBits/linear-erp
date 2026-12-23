@@ -11,12 +11,11 @@ type TrackingKey struct {
 	VariantID string
 }
 
-// InventoryTrackingLine is one receipt line whose serials and batch to record.
+// InventoryTrackingLine is one receipt line whose serials to record. Its
+// batches move with its stock line (StockItem.Batches).
 type InventoryTrackingLine struct {
 	ProductID, VariantID, WarehouseID string
-	Quantity                          float64
 	SerialNumbers                     []string
-	BatchNumber, ExpiryDate           string
 }
 
 // InventoryTrackingHead names the goods receipt tracking rows belong to.
@@ -24,7 +23,7 @@ type InventoryTrackingHead struct {
 	ID, Number, PurchaseOrderID, WarehouseID string
 }
 
-// InventoryTrackingPort loads product tracking flags and records serials/batches.
+// InventoryTrackingPort loads product tracking flags and records serials.
 type InventoryTrackingPort interface {
 	ProductTracking(ctx context.Context, tenantID, companyID string, keys []TrackingKey) (map[TrackingKey]TrackingFlags, error)
 	ExistingSerials(ctx context.Context, tenantID, companyID string, serials []string) ([]string, error)

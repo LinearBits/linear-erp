@@ -12,7 +12,9 @@ import {
   type ErpRecord,
 } from '@erp/kit/entity';
 import { createEntity } from '@erp-platform/api/client';
+import { isCustomFieldKey } from '@erp-platform/api/customFields';
 import { invalidateErpResources } from '@erp-platform/api/useErpResource';
+import { useRoleSurface } from '@erp/hooks/useRoleView';
 import { ErpFormError, focusFirstInvalid } from './ErpFormError';
 import { SelectOrCustomInput } from './SelectOrCustomInput';
 import { Sheet } from './Sheet';
@@ -62,7 +64,8 @@ export function InlineCreateSheet({
   const toast = useToast();
   const formId = useId();
   const formRef = useRef<HTMLFormElement>(null);
-  const fields = useMemo(() => selectInlineCreateFields(surface), [surface]);
+  const shown = useRoleSurface(surface);
+  const fields = useMemo(() => selectInlineCreateFields(shown), [shown]);
   const titleKey = titleFieldOf(surface);
 
   const buildInitial = (): Record<string, string | boolean> => {
@@ -101,6 +104,7 @@ export function InlineCreateSheet({
     event.preventDefault();
     if (saving) return;
     const payload: Record<string, unknown> = { ...surface.baseFilter, ...baseFilter };
+    if (shown.fields.some((field) => isCustomFieldKey(field.key))) payload['custom_fields'] = {};
     try {
       for (const field of fields) {
         const raw = draft[field.key];

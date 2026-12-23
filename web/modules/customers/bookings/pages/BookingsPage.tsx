@@ -8,12 +8,13 @@ import { formatFieldValue, type ErpEntityField, type ErpRecord } from '@erp/kit/
 import { countOf, showingOf } from '@erp/kit/format';
 import { listEntities } from '@erp-platform/api/client';
 import { invalidateErpResources, useErpResource } from '@erp-platform/api/useErpResource';
-import { useErpBootstrap, useErpCan, useErpCurrency } from '@erp/hooks/useErpSession';
+import { useErpBootstrap, useErpCan } from '@erp/hooks/useErpSession';
 import { useQueryParam } from '@erp/hooks/useQueryParam';
 import { useRefLabels } from '@erp/hooks/useRefLabels';
 import { useScreenPref, useViewMode } from '@erp/hooks/useScreenPref';
 import { ButtonLink } from '@erp/components/ButtonLink';
 import { LoadFailed as RefreshFailed } from '@erp/components/CommerceBlocks';
+import { CustomerMessages } from '@erp/components/CustomerMessages';
 import { ErpPage } from '@erp/components/ErpPage';
 import { LoadFailed, NoMatches } from '@erp/components/HubParts';
 import { NewButton } from '@erp/components/NewButton';
@@ -25,6 +26,8 @@ import { Segments } from '@erp/components/Segments';
 import { APPOINTMENT_ACTIONS } from '../actions';
 import { appointmentLabel, startTime } from '../components/AppointmentChip';
 import { BookingFigures } from '../components/BookingFigures';
+import { CancellationPanel } from '../components/CancellationPanel';
+import { CancellationsWaiting } from '../components/CancellationsWaiting';
 import { DayColumn, WeekView, type WeekLayout } from '../components/CalendarViews';
 import { RecordFilter } from '../components/RecordFilter';
 import {
@@ -37,12 +40,8 @@ import {
   type CalendarView,
   type StatusView,
 } from '../lib/calendar';
-import {
-  APPOINTMENT_FIELDS,
-  APPOINTMENT_REFS,
-  APPOINTMENT_STATUS_FIELD,
-  readCancellationPolicySummary,
-} from '../statuses';
+import { cancellationStatus } from '../lib/cancellation';
+import { APPOINTMENT_FIELDS, APPOINTMENT_REFS, APPOINTMENT_STATUS_FIELD } from '../statuses';
 
 const VIEWS = [
   { value: 'day', label: 'Day' },
@@ -72,6 +71,8 @@ const SHEET_FIELDS: readonly ErpEntityField[] = [
   { key: 'appointment_end', label: 'Ends', type: 'datetime' },
   ...APPOINTMENT_REFS,
   { key: 'contact_phone', label: 'Phone', type: 'phone' },
+  { key: 'invitee_email', label: 'Email', type: 'email' },
+  { key: 'booked_online', label: 'Booked online', type: 'boolean' },
   { key: 'description', label: 'Notes', type: 'longtext' },
   { key: 'cancellation_reason', label: 'Cancellation reason', type: 'text' },
 ];
@@ -82,7 +83,6 @@ const SHEET_FIELDS: readonly ErpEntityField[] = [
  */
 export default function BookingsPage() {
   const can = useErpCan();
-  const currency = useErpCurrency();
   const [view, setView] = useQueryParam<CalendarView>('view', 'day', { allowed: VIEW_VALUES });
   const [date, setDate] = useQueryParam('date', '');
   const anchor = anchorFrom(date);
@@ -297,6 +297,8 @@ export default function BookingsPage() {
           />
         )}
 
+        <CancellationsWaiting onChanged={list.reload} />
+
         {list.data?.truncated && (
           <Notice
             badge="Sample"
@@ -422,17 +424,12 @@ export default function BookingsPage() {
             : undefined
         }
       >
-        {(() => {
-          const policy = readCancellationPolicySummary(open, currency);
-          if (!policy) return null;
-          return (
-            <Notice
-              {...(policy.badge ? { badge: policy.badge } : {})}
-              title="Cancellation policy"
-              description={policy.summary}
-            />
-          );
-        })()}
+        {open?.id && cancellationStatus(open) && (
+          <ErpSection title="Cancellation fee and refund" level={3} flush>
+            <CancellationPanel key={open.id} recordId={open.id} onChanged={list.reload} />
+          </ErpSection>
+        )}
+        <CustomerMessages entity="Appointment" id={open?.id} />
       </QuickActionSheet>
     </ErpPage>
   );

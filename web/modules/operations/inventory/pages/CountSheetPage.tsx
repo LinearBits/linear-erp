@@ -1,13 +1,14 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Navigate, useNavigate, useParams } from 'react-router-dom';
 import { ClipboardCheckIcon, EyeOffIcon, ListChecksIcon } from 'lucide-react';
-import { chromeText, cn, Skeleton, useToast } from '@linearbits/sdk/ui';
+import { chromeText, cn, EmptyState, Skeleton, useToast } from '@linearbits/sdk/ui';
 import { erpModulePath } from '@erp/erpPaths';
-import { localIsoDay } from '@erp/kit/days';
-import { countOf, formatQuantity } from '@erp/kit/format';
-import { str } from '@erp/kit/supplyStock';
-import { callErpFunction } from '@erp-platform/api/client';
-import { invalidateErpResources, useErpResource } from '@erp-platform/api/useErpResource';
+import { labelFields, pickRecordLabel } from '@erp/kit/entity';
+import { countOf } from '@erp/kit/format';
+import { callErpFunction, fetchEntitiesById } from '@erp-platform/api/client';
+import { ErpApiError } from '@erp-platform/api/http';
+import { useErpResource } from '@erp-platform/api/useErpResource';
+import { useErpViewer } from '@erp/hooks/useErpActionContext';
 import { useQueryParam } from '@erp/hooks/useQueryParam';
 import { useScreenPref } from '@erp/hooks/useScreenPref';
 import { ButtonLink } from '@erp/components/ButtonLink';
@@ -15,101 +16,148 @@ import { LoadFailed as InlineLoadFailed } from '@erp/components/CommerceBlocks';
 import { ErpPage } from '@erp/components/ErpPage';
 import { LoadFailed } from '@erp/components/HubParts';
 import { ErpEmpty, ErpStack, ErpSwitch } from '@erp/components/PageKit';
+import { RefreshButton } from '@erp/components/RefreshButton';
 import { ConfirmDialog } from '@erp/components/Sheet';
+import { Timestamp } from '@erp/components/Timestamp';
 import { useUnsavedChanges } from '@erp/components/UnsavedChanges';
-import { refreshStock } from '../fields';
+import { TextLink } from '../components/links';
+import { useCountScan, type ScanNote } from '../hooks/useCountScan';
+import { useCountSheet, type LineEntry } from '../hooks/useCountSheet';
 import { useLineFocus } from '../hooks/useLineFocus';
+import { useLineInfo } from '../hooks/useLineInfo';
 import {
-  buildCountItems,
+  addedTogether,
+  shownEntries,
+  shownPacks,
+  unsavedCount,
+  type SheetLine,
+} from '../lib/countSession';
+import { packCountEntry } from '../lib/countPacks';
+import {
   codeIndex,
   fillBlankCounts,
   filterCountLines,
-  isCountType,
+  lineKey,
   parseCounted,
   summarizeCount,
-  type CountLine,
-  type CountType,
   type CountView,
-  type Entries,
 } from '../lib/countSheet';
-import { loadCountSheet, loadLineInfo, type LineInfo } from '../lib/countSheetLoad';
-import { RecordCountPanel, CountSetupPanel } from './CountSheetForm';
+import type { LineInfo } from '../lib/countSheetLoad';
+import { AddFoundItemSheet } from './AddFoundItemSheet';
+import type { LineActions } from './CountLineRow';
+import { COUNT_TYPE_LABEL } from './CountReviewParts';
+import { BlankLinesSheet, FinishCountPanel, SavedNote, type BlankLines } from './CountSheetForm';
 import { CountProgress, CountSheetTable, CountSheetToolbar, SHOWN_STEP } from './CountSheetParts';
+import { CountUnitsSheet } from './CountUnitsSheet';
 
-const LOADING_INFO: LineInfo = { name: 'Loading…', variant: '', sku: '', codes: [] };
-const VIEWS: readonly CountView[] = ['uncounted', 'differences'];
+const LOADING_INFO: LineInfo = {
+  name: 'Loading…',
+  variant: '',
+  sku: '',
+  bin: '',
+  codes: [],
+  unit: '',
+  packs: [],
+};
+const VIEWS: readonly CountView[] = ['', 'uncounted', 'differences'];
+
+const byShelf = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' });
+
+/** The order of a walk along the shelves: by bin, the ones without a bin last, then by name. */
+function shelfOrder(info: ReadonlyMap<string, LineInfo>) {
+  return (a: SheetLine, b: SheetLine) => {
+    const x = info.get(a.key);
+    const y = info.get(b.key);
+    if (Boolean(x?.bin) !== Boolean(y?.bin)) return x?.bin ? -1 : 1;
+    return (
+      byShelf.compare(x?.bin ?? '', y?.bin ?? '') ||
+      byShelf.compare(x?.name ?? '', y?.name ?? '') ||
+      byShelf.compare(x?.variant ?? '', y?.variant ?? '')
+    );
+  };
+}
 
 /**
- * `/erp/inventory/count`: the count sheet (linear-erp `StockCounts` count
- * dialog). Pick a warehouse and the kind of count; every line it holds lists
- * with what the books expect. Type or scan what is on the shelf (a scan adds
- * one), see the differences as you go, and record the count with
- * `createStockCount` (snapshot = when the sheet loaded). Approving it on its
- * review page posts the differences.
+ * `/erp/inventory/count/:id`: a stock count while it is counted. Every count
+ * typed or scanned is saved on the server as it is made, so several people can
+ * work on one sheet and go on later or on another device. Finishing works out
+ * the differences and leaves the count to be approved.
  */
 export default function CountSheetPage() {
+  const { id = '' } = useParams<{ id: string }>();
   const toast = useToast();
   const navigate = useNavigate();
-  const [warehouse, setWarehouse] = useQueryParam('warehouse', '');
-  const [rawType, setType] = useQueryParam('type', '');
-  const type: CountType = isCountType(rawType) ? rawType : 'full_count';
+  const viewer = useErpViewer();
+  const sheet = useCountSheet(id);
+  const { header, lines, drafts, people, change, discard, add, send } = sheet;
+  const info = useLineInfo(header?.warehouse_id ?? '', lines);
+
   const [blindPref, setBlind] = useScreenPref<boolean>('blind', false);
   const [rawView, setView] = useQueryParam<CountView>('view', '', { allowed: VIEWS });
-
-  const [entries, setEntries] = useState<Entries>({});
-  // When each line was last entered: a sale between loading the sheet and
-  // counting that shelf is then not taken for a count difference.
-  const [countedAt, setCountedAt] = useState<Readonly<Record<string, string>>>({});
-  // Kept across retries: a retry of a count already recorded returns it.
-  const attempt = useRef(crypto.randomUUID());
   const [query, setQuery] = useState('');
   const [scan, setScan] = useState('');
-  const [scanNote, setScanNote] = useState<{ text: string; bad: boolean } | null>(null);
+  const [scanNote, setScanNote] = useState<ScanNote | null>(null);
   const [flash, setFlash] = useState<string | null>(null);
-  const [notes, setNotes] = useState('');
-  const [countedOn, setCountedOn] = useState(localIsoDay());
   const [shown, setShown] = useState(SHOWN_STEP);
-  const [error, setError] = useState<string | null>(null);
-  const [saving, setSaving] = useState(false);
-  const [pendingWarehouse, setPendingWarehouse] = useState<string | null>(null);
+  const [typedNotes, setTypedNotes] = useState<string | null>(null);
   const [confirmFill, setConfirmFill] = useState(false);
+  const [adding, setAdding] = useState(false);
+  const [naming, setNaming] = useState<string | null>(null);
+  const [askBlank, setAskBlank] = useState(false);
+  const [finishing, setFinishing] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const opened = useRef(false);
 
-  const sheet = useErpResource(
-    warehouse ? `entity:StockLevel:inventory-count-sheet:${warehouse}` : null,
-    (signal) => loadCountSheet(warehouse, signal),
-  );
-  const lines = useMemo(() => sheet.data?.lines ?? [], [sheet.data]);
+  const closed = header !== null && header.status !== 'in_progress';
   // The company's blind counts keep the books from who cannot approve counts.
-  const blindSheet = sheet.data?.blind === true;
+  const blindSheet = header?.blind === true;
   const blind = blindPref || blindSheet;
   // A blind sheet has no differences view: it would give the book quantities away.
   const view: CountView = rawView === 'differences' && blind ? '' : rawView;
-  const infoKey = lines.length
-    ? `entity:Product:inventory-count-names:${warehouse}:${sheet.data?.asOf ?? ''}`
-    : null;
-  const info = useErpResource(infoKey, (signal) => loadLineInfo(lines, signal));
-  const infoOf = (line: CountLine): LineInfo => info.data?.get(line.key) ?? LOADING_INFO;
-  const byCode = useMemo(() => codeIndex(info.data), [info.data]);
+  const notes = typedNotes ?? header?.notes ?? '';
 
-  const summary = useMemo(() => summarizeCount(lines, entries), [lines, entries]);
+  const all = useMemo(() => [...lines.values()].sort(shelfOrder(info.info)), [lines, info.info]);
+  const entries = useMemo(() => shownEntries(lines, drafts), [lines, drafts]);
+  const packCounts = useMemo(() => shownPacks(lines, drafts), [lines, drafts]);
+  const byCode = useMemo(() => codeIndex(info.info), [info.info]);
+  const summary = useMemo(() => summarizeCount(all, entries), [all, entries]);
+  const infoOf = useCallback(
+    (line: SheetLine): LineInfo => info.info.get(line.key) ?? LOADING_INFO,
+    [info.info],
+  );
   const visible = useMemo(
     () =>
-      filterCountLines(lines, entries, view, query, (line) => {
-        const item = info.data?.get(line.key) ?? LOADING_INFO;
-        return `${item.name} ${item.variant} ${item.sku}`;
-      }),
-    [lines, entries, view, query, info.data],
+      filterCountLines(all, entries, view, query, (line) => {
+        const item = info.info.get(line.key) ?? LOADING_INFO;
+        return `${item.name} ${item.variant} ${item.sku} ${item.bin}`;
+      }) as SheetLine[],
+    [all, entries, view, query, info.info],
   );
-  const entered = Object.values(entries).some((v) => v.trim() !== '');
-  const dirty = entered || notes.trim() !== '';
+  const { unsaved, stuck } = unsavedCount(drafts);
   const { register, scrollTo, focusLine, moveFrom, onKeyDown } = useLineFocus(visible);
-  const { guard, prompt } = useUnsavedChanges(dirty, {
+  const { guard, prompt } = useUnsavedChanges(unsaved > 0 || typedNotes !== null, {
     title: 'Leave the count?',
-    body: entered
-      ? 'The quantities you entered have not been recorded.'
-      : 'The notes you wrote have not been recorded.',
+    body:
+      unsaved > 0
+        ? `${countOf(unsaved, 'line')} you counted ${unsaved === 1 ? 'is' : 'are'} not saved yet.`
+        : 'The notes you wrote are saved when the count is finished.',
   });
   const countsPath = erpModulePath('inventory', 'counts');
+  const reviewPath = erpModulePath('inventory', `counts/${id}`);
+
+  const warehouseId = header?.warehouse_id ?? '';
+  const warehouse = useErpResource(
+    warehouseId ? `entity:Warehouse:labels:${warehouseId}` : null,
+    async (signal) => {
+      const rows = await fetchEntitiesById(
+        'Warehouse',
+        [warehouseId],
+        signal,
+        labelFields('Warehouse'),
+      );
+      return new Map(rows.map((r) => [String(r.id), pickRecordLabel(r)]));
+    },
+  );
 
   useEffect(() => {
     if (!flash) return;
@@ -117,65 +165,93 @@ export default function CountSheetPage() {
     return () => window.clearTimeout(timer);
   }, [flash]);
 
-  const switchWarehouse = (id: string) => {
-    attempt.current = crypto.randomUUID();
-    setEntries({});
-    setCountedAt({});
-    setScanNote(null);
-    setError(null);
-    setWarehouse(id);
-  };
-
-  const pickWarehouse = (id: string) => {
-    if (id === warehouse) return;
-    if (entered) {
-      setPendingWarehouse(id);
-      return;
-    }
-    switchWarehouse(id);
-  };
-
-  const setEntry = (key: string, value: string) => {
-    setEntries((current) => ({ ...current, [key]: value }));
-    setCountedAt((current) => {
-      const next = { ...current };
-      if (value.trim()) next[key] = new Date().toISOString();
-      else delete next[key];
-      return next;
-    });
-  };
-
-  const onScan = () => {
-    const code = scan.trim();
-    if (!code) return;
-    const key = byCode.get(code.toLowerCase());
-    if (!key) {
-      setScanNote({ text: `Nothing in this warehouse has the code ${code}.`, bad: true });
-      setScan('');
-      return;
-    }
-    const current = parseCounted(entries[key]);
-    const next = (typeof current === 'number' ? current : 0) + 1;
-    setEntry(key, String(next));
-    const item = info.data?.get(key);
-    setScanNote({
-      text: `${item?.name ?? 'Item'}${item?.variant ? ` · ${item.variant}` : ''}: ${formatQuantity(next)}`,
-      bad: false,
-    });
+  const show = (key: string) => {
     setFlash(key);
-    setScan('');
-    const line = lines.find((l) => l.key === key);
-    if (line && !visible.includes(line)) setView(null);
+    if (!visible.some((line) => line.key === key)) {
+      setQuery('');
+      setView(null);
+    }
     window.requestAnimationFrame(() => scrollTo(key));
   };
 
+  const latest = {
+    lines,
+    drafts,
+    entries,
+    packCounts,
+    byCode,
+    info: info.info,
+    register,
+    onKeyDown,
+    moveFrom,
+  };
+  const current = useRef(latest);
+  current.current = latest;
+
+  // One set of handlers for every row, so typing on a line redraws that line only.
+  const lineActions = useMemo<LineActions>(() => {
+    const again = (key: string, entry: LineEntry) => change(new Map([[key, entry]]));
+    return {
+      onEntry: (key, raw) => again(key, { raw }),
+      onPacks: (key, packs) => again(key, { raw: packCountEntry(packs), packs }),
+      onSame: (key) => {
+        const line = current.current.lines.get(key);
+        if (!line) return;
+        // What the books held when they were read, so that is when it was counted.
+        const at = line.stored?.at || line.readAt;
+        again(key, { raw: String(line.expected), at });
+        current.current.moveFrom(key, 1);
+      },
+      onUnits: (key) => setNaming(key),
+      onKeepTheirs: (key) => discard(key),
+      onUseMine: (key) => {
+        const { lines: now, drafts: mine } = current.current;
+        const draft = mine.get(key);
+        if (draft) again(key, { ...draft, seen: now.get(key)?.stored?.at ?? '' });
+      },
+      onAddBoth: (key) => {
+        const { lines: now, drafts: mine } = current.current;
+        const line = now.get(key);
+        const draft = mine.get(key);
+        const both = line && draft ? addedTogether(line, draft) : null;
+        if (both) again(key, both);
+      },
+      onRemove: (key) => {
+        if (current.current.lines.get(key)?.stored) again(key, { raw: '' });
+        else discard(key);
+      },
+      onKeyDown: (event, key) => current.current.onKeyDown(event, key),
+      registerInput: (key, el) => current.current.register(key, el),
+    };
+  }, [change, discard]);
+
+  const { addItem, onScan } = useCountScan({
+    countId: id,
+    now: current,
+    change,
+    add,
+    onNote: setScanNote,
+    onUnits: setNaming,
+    onShow: show,
+  });
+
   const fillBlanks = () => {
-    const filled = fillBlankCounts(lines, entries);
-    setEntries(filled.entries);
+    const countable = all.filter((line) => !line.tracked);
+    const filled = fillBlankCounts(countable, entries);
+    change(
+      new Map(
+        countable
+          .filter((line) => filled.entries[line.key] !== entries[line.key])
+          .map((line) => [line.key, { raw: filled.entries[line.key] ?? '', at: line.readAt }]),
+      ),
+    );
+    const left =
+      filled.left +
+      all.filter((line) => line.tracked && parseCounted(entries[line.key]) === undefined).length;
     setScanNote(
-      filled.left > 0
+      left > 0
         ? {
-            text: `${countOf(filled.left, 'line')} the books hold below zero stayed blank: count ${filled.left === 1 ? 'it' : 'them'}.`,
+            text: `${countOf(left, 'line')} stayed blank: count ${left === 1 ? 'it' : 'them'} on the shelf. Items kept by serial number or batch, and items the books hold below zero, cannot be filled in.`,
             bad: false,
           }
         : null,
@@ -183,118 +259,176 @@ export default function CountSheetPage() {
     setConfirmFill(false);
   };
 
-  const submit = async () => {
-    if (!sheet.data) return;
-    const built = buildCountItems(lines, entries, type, countedAt);
-    if ('error' in built) {
-      setError(built.error);
-      if (built.key) {
-        if (view) setView(null);
-        window.requestAnimationFrame(() => built.key && focusLine(built.key));
+  const finish = async (blankLines?: BlankLines) => {
+    setError(null);
+    if (stuck > 0) {
+      const line = all.find((l) => {
+        const draft = drafts.get(l.key);
+        return draft && (draft.state !== 'waiting' || parseCounted(draft.raw) === null);
+      });
+      setError(
+        `${countOf(stuck, 'line')} ${stuck === 1 ? 'is' : 'are'} not saved. Settle ${stuck === 1 ? 'it' : 'them'} first.`,
+      );
+      if (line) {
+        setQuery('');
+        setView(null);
+        window.requestAnimationFrame(() => focusLine(line.key));
       }
       return;
     }
-    setSaving(true);
-    setError(null);
+    const blank = summary.lines - summary.counted;
+    if (blank > 0 && header?.count_type === 'full_count' && !blankLines) {
+      setAskBlank(true);
+      return;
+    }
+    setFinishing(true);
     try {
-      const result = await callErpFunction<{ stock_count_id?: string }>('createStockCount', {
-        id: attempt.current,
-        warehouse_id: warehouse,
-        count_type: type,
-        status: 'completed',
-        items: built.items,
-        ...(sheet.data.asOf ? { snapshot_at: sheet.data.asOf } : {}),
-        ...(countedOn ? { counted_at: countedOn } : {}),
+      if (!(await send())) {
+        setError('Some counts did not reach the server yet, so the count was not finished.');
+        return;
+      }
+      await callErpFunction('completeStockCount', {
+        stock_count_id: id,
+        ...(blankLines ? { blank_lines: blankLines } : {}),
         ...(notes.trim() ? { notes: notes.trim() } : {}),
       });
-      invalidateErpResources('entity:StockCount:');
-      refreshStock();
-      attempt.current = crypto.randomUUID();
-      setEntries({});
-      setCountedAt({});
-      setNotes('');
-      toast.push(
-        `Count recorded: ${countOf(built.items.length, 'line')}. Approve it to post the differences.`,
-        'success',
-      );
-      const id = str(result?.stock_count_id);
-      void navigate(id ? erpModulePath('inventory', `counts/${id}`) : countsPath);
+      setTypedNotes(null);
+      sheet.finished();
+      toast.push('Count finished. Approve it to post the differences.', 'success');
+      void navigate(reviewPath);
     } catch (err) {
-      setError(err instanceof Error && err.message ? err.message : 'The count was not recorded.');
+      setError(err instanceof Error && err.message ? err.message : 'The count was not finished.');
     } finally {
-      setSaving(false);
+      setFinishing(false);
+      setAskBlank(false);
     }
   };
 
-  const ready = Boolean(sheet.data) && lines.length > 0;
+  if (sheet.loadError instanceof ErpApiError && sheet.loadError.status === 404) {
+    return (
+      <ErpPage icon={ClipboardCheckIcon} eyebrow="Inventory" title="Count not found">
+        <EmptyState
+          title="This count was not found"
+          hint="It may belong to another company."
+          action={
+            <TextLink to={countsPath} size="sm">
+              All stock counts
+            </TextLink>
+          }
+        />
+      </ErpPage>
+    );
+  }
+  if (header && !closed) opened.current = true;
+  // A count that was finished before this page was opened is looked at on its review.
+  if (closed && !opened.current) return <Navigate to={reviewPath} replace />;
+
+  const named = naming ? lines.get(naming) : undefined;
+  const part = [
+    header?.part.category_name,
+    header?.part.bin_prefix && `bins starting with ${header.part.bin_prefix}`,
+  ].filter(Boolean);
 
   return (
     <ErpPage
       icon={ClipboardCheckIcon}
-      eyebrow="Inventory"
-      title="Count stock"
-      description="Count what is on the shelves of one warehouse. Differences post to stock when the count is approved."
+      eyebrow="Inventory · Stock count"
+      title={header ? `Count ${header.count_number}` : 'Stock count'}
+      description={
+        header
+          ? [warehouse.data?.get(warehouseId), COUNT_TYPE_LABEL[header.count_type], ...part]
+              .filter(Boolean)
+              .join(' · ')
+          : undefined
+      }
       actions={
-        <ButtonLink
-          to={countsPath}
-          icon={<ListChecksIcon className="size-3.5" />}
-          onClick={(event) => {
-            if (!dirty || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey)
-              return;
-            event.preventDefault();
-            guard(() => void navigate(countsPath));
-          }}
-        >
-          Stock counts
-        </ButtonLink>
+        <>
+          <ButtonLink
+            to={countsPath}
+            icon={<ListChecksIcon className="size-3.5" />}
+            onClick={(event) => {
+              if (
+                (unsaved === 0 && typedNotes === null) ||
+                event.button !== 0 ||
+                event.metaKey ||
+                event.ctrlKey ||
+                event.shiftKey
+              )
+                return;
+              event.preventDefault();
+              guard(() => void navigate(countsPath));
+            }}
+          >
+            Stock counts
+          </ButtonLink>
+          <RefreshButton loading={!header && !sheet.loadError} onClick={sheet.reload} />
+        </>
       }
     >
       <ErpStack>
-        <CountSetupPanel
-          warehouse={warehouse}
-          type={type}
-          onWarehouse={pickWarehouse}
-          onType={(next) => setType(next === 'full_count' ? null : next)}
-        />
-
-        {!warehouse ? (
-          <ErpEmpty
-            className="py-4"
-            icon={<ClipboardCheckIcon />}
-            title="Pick the warehouse you are counting"
-            hint="Its items list with the quantity the books expect. Count the shelf, not the screen."
-          />
-        ) : sheet.error && !sheet.data ? (
+        {sheet.loadError && !header ? (
           <LoadFailed
-            title="Could not load the warehouse's stock"
-            error={sheet.error}
+            title="Could not load the count"
+            error={sheet.loadError.message}
             onRetry={sheet.reload}
           />
-        ) : !sheet.data ? (
+        ) : !header ? (
           <Skeleton className="h-64" ariaLabel="Loading the count sheet" />
-        ) : lines.length === 0 ? (
-          <ErpEmpty
-            className="py-4"
-            title="This warehouse holds no stock yet"
-            hint="Receive or adjust stock into it first; a count corrects what the books say it holds."
-          />
         ) : (
           <>
+            {sheet.loadError && (
+              <InlineLoadFailed
+                quiet
+                what="the latest counts"
+                error={sheet.loadError.message}
+                onRetry={sheet.reload}
+                retryLabel="Retry"
+              />
+            )}
+            {closed && (
+              <p role="alert" className={cn(chromeText.sm, 'text-warn')}>
+                {header.status === 'cancelled'
+                  ? 'This count was cancelled. '
+                  : 'This count was finished, so nothing more is saved on it. '}
+                <TextLink to={reviewPath} size="sm">
+                  See the count
+                </TextLink>
+              </p>
+            )}
+            <p className={cn(chromeText.xs, 'text-ink3')}>
+              Started <Timestamp value={header.started_at} />. Goods sold while you count are not
+              taken for a difference: each line is compared with the books as of the moment you
+              counted it.
+            </p>
             <CountProgress summary={summary} blind={blind} />
-
-            <CountSheetToolbar
-              scan={scan}
-              onScanChange={setScan}
-              onScan={onScan}
-              canScan={Boolean(info.data)}
-              query={query}
-              onQueryChange={setQuery}
-              summary={summary}
-              view={view}
-              blind={blind}
-              onViewChange={(next) => setView(next)}
-              onFillBlanks={() => setConfirmFill(true)}
-            />
+            {!closed && (
+              <>
+                <CountSheetToolbar
+                  scan={scan}
+                  onScanChange={setScan}
+                  onScan={() => {
+                    void onScan(scan.trim());
+                    setScan('');
+                  }}
+                  canScan={lines.size === 0 || info.info.size > 0}
+                  query={query}
+                  onQueryChange={setQuery}
+                  summary={summary}
+                  view={view}
+                  blind={blind}
+                  onViewChange={(next) => setView(next)}
+                  onFillBlanks={() => setConfirmFill(true)}
+                  onAddItem={() => setAdding(true)}
+                />
+                <SavedNote
+                  unsaved={unsaved}
+                  stuck={stuck}
+                  saving={sheet.saving}
+                  problem={sheet.saveError}
+                  onRetry={() => void send()}
+                />
+              </>
+            )}
             {scanNote && (
               <p
                 role="status"
@@ -303,90 +437,78 @@ export default function CountSheetPage() {
                 {scanNote.text}
               </p>
             )}
-            {info.error && !info.data && (
+            {info.error && (
               <InlineLoadFailed
                 what="the item names"
-                error={info.error}
-                onRetry={info.reload}
+                error={info.error.message}
+                onRetry={info.retry}
                 retryLabel="Retry"
               />
             )}
-            {!sheet.data.complete && (
-              <p className={cn(chromeText.xs, 'text-warn')}>
-                {`Only the first ${countOf(lines.length, 'line')} of this warehouse were loaded. Use a cycle count for the rest.`}
-              </p>
-            )}
 
-            <CountSheetTable
-              lines={visible}
-              shown={shown}
-              view={view}
-              query={query}
-              entries={entries}
-              flash={flash}
-              blind={blind}
-              infoOf={infoOf}
-              registerInput={register}
-              onEntry={setEntry}
-              onKeyDown={onKeyDown}
-              onSame={(line) => {
-                setEntry(line.key, String(line.expected));
-                moveFrom(line.key, 1);
-              }}
-              onShowMore={() => setShown(shown + SHOWN_STEP)}
-              onShowAll={
-                query || view
-                  ? () => {
-                      setQuery('');
-                      setView(null);
+            {lines.size === 0 ? (
+              <ErpEmpty
+                className="py-4"
+                title="The books have nothing in this warehouse"
+                hint="Scan what is on the shelves, or add it with “Add a found item”."
+              />
+            ) : (
+              <CountSheetTable
+                lines={visible}
+                shown={shown}
+                view={view}
+                query={query}
+                entries={entries}
+                packCounts={packCounts}
+                drafts={drafts}
+                people={people}
+                self={viewer.userId ?? ''}
+                flash={flash}
+                blind={blind}
+                closed={closed}
+                infoOf={infoOf}
+                lineActions={lineActions}
+                onShowMore={() => setShown(shown + SHOWN_STEP)}
+                onShowAll={
+                  query || view
+                    ? () => {
+                        setQuery('');
+                        setView(null);
+                      }
+                    : undefined
+                }
+                actions={
+                  <ErpSwitch
+                    label={
+                      <span className="inline-flex items-center gap-1.5">
+                        <EyeOffIcon aria-hidden="true" className="size-3.5 text-ink3" />
+                        Hide book quantities
+                      </span>
                     }
-                  : undefined
-              }
-              actions={
-                <ErpSwitch
-                  label={
-                    <span className="inline-flex items-center gap-1.5">
-                      <EyeOffIcon aria-hidden="true" className="size-3.5 text-ink3" />
-                      Hide book quantities
-                    </span>
-                  }
-                  checked={blind}
-                  disabled={blindSheet}
-                  hint={blindSheet ? 'Your company counts blind' : undefined}
-                  onChange={(next) => {
-                    setBlind(next);
-                    if (next && view === 'differences') setView(null);
-                  }}
-                />
-              }
-            />
-
-            <RecordCountPanel
-              type={type}
-              summary={summary}
-              countedOn={countedOn}
-              onCountedOn={setCountedOn}
-              notes={notes}
-              onNotes={setNotes}
-              error={error}
-              saving={saving}
-              canRecord={ready && Boolean(info.data)}
-              onRecord={() => void submit()}
-            />
+                    checked={blind}
+                    disabled={blindSheet}
+                    hint={blindSheet ? 'Your company counts blind' : undefined}
+                    onChange={(next) => {
+                      setBlind(next);
+                      if (next && view === 'differences') setView(null);
+                    }}
+                  />
+                }
+              />
+            )}
+            {!closed && (
+              <FinishCountPanel
+                summary={summary}
+                notes={notes}
+                onNotes={setTypedNotes}
+                error={error}
+                finishing={finishing}
+                onFinish={() => void finish()}
+              />
+            )}
           </>
         )}
       </ErpStack>
-      <ConfirmDialog
-        open={pendingWarehouse !== null}
-        title="Count another warehouse?"
-        body="The quantities you entered belong to this warehouse. Switching clears them."
-        confirmLabel="Switch and clear"
-        onConfirm={() => {
-          if (pendingWarehouse !== null) switchWarehouse(pendingWarehouse);
-          setPendingWarehouse(null);
-        }}
-        onClose={() => setPendingWarehouse(null)}
-      />
       <ConfirmDialog
         open={confirmFill}
         title="Mark every blank line as matching?"
@@ -396,6 +518,47 @@ export default function CountSheetPage() {
         onConfirm={fillBlanks}
         onClose={() => setConfirmFill(false)}
       />
+      {askBlank && (
+        <BlankLinesSheet
+          blank={summary.lines - summary.counted}
+          finishing={finishing}
+          onFinish={(choice) => void finish(choice)}
+          onShow={() => {
+            setAskBlank(false);
+            setQuery('');
+            setView('uncounted');
+          }}
+          onClose={() => setAskBlank(false)}
+        />
+      )}
+      {adding && (
+        <AddFoundItemSheet
+          onClose={() => setAdding(false)}
+          onAdd={async (productId, variantId) => {
+            const tracked = await addItem(productId, variantId);
+            const key = lineKey(productId, variantId);
+            setAdding(false);
+            show(key);
+            if (tracked) setNaming(key);
+            else window.requestAnimationFrame(() => focusLine(key));
+          }}
+        />
+      )}
+      {named && (
+        <CountUnitsSheet
+          countId={id}
+          productId={named.productId}
+          variantId={named.variantId}
+          name={`${infoOf(named).name}${infoOf(named).variant ? ` · ${infoOf(named).variant}` : ''}`}
+          serials={drafts.get(named.key)?.serials ?? named.stored?.serials ?? []}
+          batches={drafts.get(named.key)?.batches ?? (named.stored ? named.stored.batches : null)}
+          onSave={(counted) => {
+            change(new Map([[named.key, counted]]));
+            setNaming(null);
+          }}
+          onClose={() => setNaming(null)}
+        />
+      )}
       {prompt}
     </ErpPage>
   );

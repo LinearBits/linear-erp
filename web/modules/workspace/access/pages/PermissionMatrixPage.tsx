@@ -27,7 +27,8 @@ import { Segments } from '@erp/components/Segments';
 import { StatTile } from '@erp/components/charts/StatParts';
 import { roleLabel, summarizePermissions } from '../roles';
 import { buildMatrix, grantSummary, indexGrants, roleReach } from '../lib/permissionMatrix';
-import { text } from '../lib/roleRecords';
+import { loadBuiltInRoles } from '../lib/builtInRoles';
+import { isSystemRole, roleName, text } from '../lib/roleRecords';
 import { MatrixLegend, PermissionMatrixTable, type MatrixColumn } from './PermissionMatrixTable';
 
 interface LoadedRole extends MatrixColumn {
@@ -39,77 +40,70 @@ const ROLE_FIELDS = [
   'id',
   'name',
   'role_name',
-  'role_code',
   'base_role_type',
   'is_system_role',
   'is_active',
   'permissions',
 ];
 
-/** Built-in roles shown first when the URL names none: the ones a company hands out. */
-const DEFAULT_CODES = [
-  'company_admin',
-  'manager',
-  'supervisor',
-  'accountant',
-  'inventory_manager',
-  'cashier',
-  'sales_rep',
-  'inventory_staff',
-  'read_only',
-];
+/** The most roles compared when the URL names none. */
 const MAX_DEFAULT = 10;
 
 async function loadRoles(signal: AbortSignal): Promise<LoadedRole[]> {
-  const page = await listEntities('Role', {
-    page: 1,
-    size: 100,
-    sort: 'name',
-    fields: ROLE_FIELDS,
-    signal,
-  });
-  return Promise.all(
-    page.items.map(async (role: ErpRecord): Promise<LoadedRole> => {
-      const id = text(role.id);
-      const system = role['is_system_role'] === true;
-      const code = text(role['role_code']).toLowerCase();
-      const name =
-        text(role['name']) || text(role['role_name']) || (code ? roleLabel(code) : 'Role');
-      let lines = summarizePermissions(role['permissions']);
-      let unreadable = false;
-      // Custom roles keep their grants as RolePermission rows, not on the role.
-      if (lines.length === 0 && !system && id) {
-        try {
-          const custom = await callErpFunction<{ readonly permissions?: unknown } | null>(
-            'getCustomRolePermissions',
-            { role_id: id },
-            signal,
-          );
-          lines = summarizePermissions(custom?.permissions);
-        } catch {
-          unreadable = true;
+  const [builtIn, page] = await Promise.all([
+    loadBuiltInRoles(signal),
+    listEntities('Role', { page: 1, size: 100, sort: 'name', fields: ROLE_FIELDS, signal }),
+  ]);
+  const custom = await Promise.all(
+    page.items
+      .filter((role) => !isSystemRole(role))
+      .map(async (role: ErpRecord): Promise<LoadedRole> => {
+        const id = text(role.id);
+        let lines = summarizePermissions(role['permissions']);
+        let unreadable = false;
+        // Custom roles keep their grants as RolePermission rows, not on the role.
+        if (lines.length === 0 && id) {
+          try {
+            const stored = await callErpFunction<{ readonly permissions?: unknown } | null>(
+              'getCustomRolePermissions',
+              { role_id: id },
+              signal,
+            );
+            lines = summarizePermissions(stored?.permissions);
+          } catch {
+            unreadable = true;
+          }
         }
-      }
-      return {
-        id,
-        name,
-        code,
-        system,
-        active: role['is_active'] !== false,
-        unreadable,
-        index: indexGrants(lines),
-      };
-    }),
+        return {
+          id,
+          name: roleName(role),
+          code: '',
+          system: false,
+          active: role['is_active'] !== false,
+          unreadable,
+          index: indexGrants(lines),
+        };
+      }),
   );
+  return [
+    ...builtIn.map(({ code, lines }): LoadedRole => ({
+      id: code,
+      name: roleLabel(code),
+      code,
+      system: true,
+      active: true,
+      unreadable: false,
+      index: indexGrants(lines),
+    })),
+    ...custom,
+  ];
 }
 
 function defaultSelection(roles: readonly LoadedRole[]): string[] {
-  const active = roles.filter((r) => r.active);
-  const builtIn = DEFAULT_CODES.map((code) => active.find((r) => r.system && r.code === code))
-    .filter((r): r is LoadedRole => !!r)
-    .map((r) => r.id);
-  const custom = active.filter((r) => !r.system).map((r) => r.id);
-  return [...builtIn, ...custom].slice(0, MAX_DEFAULT);
+  return roles
+    .filter((r) => r.active)
+    .map((r) => r.id)
+    .slice(0, MAX_DEFAULT);
 }
 
 type RowFilter = 'all' | 'diff';

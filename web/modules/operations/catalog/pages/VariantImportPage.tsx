@@ -1,12 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import {
-  BarcodeIcon as BarcodeIcon,
-  CheckCircle2Icon,
-  ShieldCheckIcon,
-  TagIcon,
-  UploadIcon,
-} from 'lucide-react';
+import { BarcodeIcon, CheckCircle2Icon, ShieldCheckIcon, TagIcon, UploadIcon } from 'lucide-react';
 import {
   Btn,
   Chip,

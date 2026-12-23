@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/LinearBits/linear-erp/internal/modules/auth/capabilities"
+	"github.com/LinearBits/linear-erp/internal/modules/auth/duties"
 	authfunctions "github.com/LinearBits/linear-erp/internal/modules/auth/functions"
 	authhttp "github.com/LinearBits/linear-erp/internal/modules/auth/http"
 	platformauth "github.com/LinearBits/linear-erp/internal/platform/authcore"
@@ -122,6 +123,7 @@ func (m *AuthModule) RegisterFunctions(registry any) {
 	deps := m.svc.FunctionDeps()
 	deps.ManagedByLinearBits = m.deps.Embedded
 	authfunctions.RegisterFunctions(functions.MustRegistry(registry, "auth"), deps)
+	duties.RegisterFunctions(functions.MustRegistry(registry, "auth"), m.svc.Duties)
 }
 
 func (m *AuthModule) RegisterRoutes(router any) {
@@ -143,7 +145,6 @@ func (m *AuthModule) RegisterRoutes(router any) {
 	r.Put("/users/me/developer-mode", person(authHandler.HandleDeveloperMode))
 	r.Post("/auth/logout", authHandler.HandleLogout)
 	r.Post("/auth/switch-company", person(authHandler.HandleSwitchCompany))
-	r.Post("/auth/switch-role", person(authHandler.HandleSwitchActiveRole))
 	if !m.deps.Embedded {
 		// Standalone ERP session endpoints are omitted when embedded inside Linear Pad
 		// where Pad's session cookie is the single root of user trust.
@@ -192,9 +193,10 @@ func (m *AuthModule) RegisterCapabilities(registry pluginkit.ServiceRegistry, ex
 	pluginkit.RegisterCapabilityBindings(reg,
 		pluginkit.BindCapability(plugincaps.CapAuthorization,
 			capabilities.NewAuthorizationPort(crudPort, capabilities.NewAuthcorePermissionEngine())),
+		pluginkit.BindCapability(plugincaps.CapCompanyActing, capabilities.NewCompanyActingPort(crudPort)),
 		pluginkit.BindCapability(plugincaps.CapUserLookup, capabilities.NewUserLookupPort(m.svc.userRepo)),
 		pluginkit.BindCapability(plugincaps.CapUserWrite,
-			capabilities.NewUserWritePort(m.svc.userRepo, m.svc.Users, m.svc.Credentials)),
+			capabilities.NewUserWritePort(m.svc.userRepo, m.svc.Users, m.svc.Credentials, m.svc.RBAC)),
 		pluginkit.BindCapability(plugincaps.CapOIDCConfig, capabilities.NewOIDCConfigPort(oidcLoader)),
 		pluginkit.BindCapability(plugincaps.CapAuthService, capabilities.NewAuthServicePort(m.svc.Users, m.svc.Credentials)),
 	)

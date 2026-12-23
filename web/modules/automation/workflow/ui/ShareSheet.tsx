@@ -2,6 +2,7 @@ import { useRef, useState, type FormEvent } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { CopyIcon, Link2Icon, Trash2Icon, UserPlusIcon } from 'lucide-react';
 import { useAppRuntime } from '@/lib/runtime/RuntimeContext';
+import { LIVE_QUERY } from '@erp-platform/api/liveQuery';
 import {
   Btn,
   chromeText,
@@ -57,10 +58,6 @@ export function ShareSheet({
   const toast = useToast();
   // The server lets only workflow managers make a workflow public or turn its link on.
   const mayPublish = useErpCan()('workflows:manage');
-  const [loaded, setLoaded] = useState<{
-    readonly id: string;
-    readonly settings: ShareSettings;
-  } | null>(null);
   const [saveError, setSaveError] = useState<{
     readonly id: string;
     readonly message: string;
@@ -73,17 +70,22 @@ export function ShareSheet({
   const [lifetime, setLifetime] = useState<LinkLifetime>('7d');
   const { queryClient } = useAppRuntime();
   const id = workflow?.id ?? '';
+  const sharingKey = ['erp', 'workflow', 'sharing', id, attempt];
   const sharingQuery = useQuery(
     {
-      queryKey: ['erp', 'workflow', 'sharing', id, attempt],
+      queryKey: sharingKey,
       queryFn: ({ signal }) => getSharing(id, signal),
       enabled: Boolean(id),
-      retry: false,
+      ...LIVE_QUERY,
     },
     queryClient,
   );
-  const settings =
-    loaded?.id === id ? loaded.settings : sharingQuery.isSuccess ? sharingQuery.data : null;
+  const settings = sharingQuery.data ?? null;
+  const [openId, setOpenId] = useState(id);
+  if (openId !== id) {
+    setOpenId(id);
+    setSaveError(null);
+  }
   const loadError = sharingQuery.isError
     ? errorMessage(sharingQuery.error, 'Could not read the sharing.')
     : null;
@@ -100,7 +102,7 @@ export function ShareSheet({
     setSaveError(null);
     try {
       const next = await change();
-      setLoaded((prev) => (prev && prev.id !== target ? prev : { id: target, settings: next }));
+      if (queryClient.getQueryState(sharingKey)) queryClient.setQueryData(sharingKey, next);
       if (done) toast.push(done, 'success');
       return true;
     } catch (err) {

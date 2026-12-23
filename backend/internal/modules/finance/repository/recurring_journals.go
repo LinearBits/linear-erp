@@ -2,6 +2,7 @@ package repository
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -12,8 +13,10 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 
 	"github.com/LinearBits/linear-erp/internal/adapters/repository/postgres"
+	"github.com/LinearBits/linear-erp/internal/pkg/conv"
 	"github.com/LinearBits/linear-erp/internal/platform/db"
 	"github.com/LinearBits/linear-erp/internal/platform/logging"
+	"github.com/LinearBits/linear-erp/internal/platform/pluginkit"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 )
 
@@ -23,7 +26,8 @@ import (
 // copies every due template once per due period:
 //   - "today" is the template company's calendar day (its timezone, UTC when
 //     it has none); a period is due when it is <= today;
-//   - a voided, reversed or cancelled template no longer recurs;
+//   - a voided, reversed or cancelled template no longer recurs, unless it was
+//     its own auto_reverse_on that reversed it (a month-end accrual);
 //   - missed periods are caught up, at most maxRecurringPeriodsPerRun per
 //     template per run (the rest follow on the next runs);
 //   - a copy is a DRAFT dated the period (a user reviews and posts it, which
@@ -31,6 +35,10 @@ import (
 //     company's "journal" document series, and records recurring_source_id and
 //     recurring_period — unique per (template, period), so a period is never
 //     generated twice;
+//   - recurring_auto_post on a template that is itself posted marks its copies
+//     to be posted by the schedule job in the same run (JournalScheduleJob);
+//   - a copy reverses itself as its template does, counted from its own date,
+//     and the last one posts recurring_last_amount when the template has one;
 //   - periods advance by 1/3/12 months on the schedule's anchor day, clamped
 //     to shorter months: a schedule on the last day of a month stays on month
 //     ends (Jan 31 → Feb 28 → Mar 31), one on the 30th returns to the 30th
@@ -57,6 +65,7 @@ var recurringCopyDroppedPayloadKeys = []string{
 	"created_at", "updated_at", "created_by", "created_by_id", "version", "deleted_at",
 	"is_auto_generated", "is_recurring", "recurring_frequency", "recurring_next_date",
 	"recurring_end_date", "recurring_source_id", "recurring_period", recurringAnchorKey,
+	"recurring_auto_post", "recurring_last_amount", "auto_reverse_on", "schedule_problem",
 }
 
 // recurringAnchorKey is the raw_payload key holding the schedule's day of the
@@ -145,6 +154,58 @@ func dueRecurringPeriodsOn(next time.Time, end *time.Time, freq string, today ti
 	return periods, d, nil
 }
 
+// recurringReversalDay is the day the copy dated period reverses, for a
+// template dated journalDate that reverses on reverseOn: as many months later,
+// on the same day of the month (a month end stays one), and never on or before
+// the copy's own date.
+func recurringReversalDay(journalDate, reverseOn, period time.Time) time.Time {
+	journalDate, reverseOn, period = utcDay(journalDate), utcDay(reverseOn), utcDay(period)
+	months := (reverseOn.Year()-journalDate.Year())*12 + int(reverseOn.Month()) - int(journalDate.Month())
+	target := time.Date(period.Year(), period.Month()+time.Month(months), 1, 0, 0, 0, 0, time.UTC)
+	day := min(recurringAnchorDay(reverseOn, 0), daysInMonth(target.Year(), target.Month()))
+	out := time.Date(target.Year(), target.Month(), day, 0, 0, 0, 0, time.UTC)
+	if !out.After(period) {
+		return period.AddDate(0, 0, 1)
+	}
+	return out
+}
+
+// OneDebitOneCredit reports whether a journal's lines are one debit and one
+// credit, so one amount says what both of them are.
+func OneDebitOneCredit(lines []map[string]any) bool {
+	debits, credits := 0, 0
+	for _, line := range lines {
+		if v, _ := conv.AsFloat64(line["debit"]); v > 0 {
+			debits++
+		}
+		if v, _ := conv.AsFloat64(line["credit"]); v > 0 {
+			credits++
+		}
+	}
+	return len(lines) == 2 && debits == 1 && credits == 1
+}
+
+// entriesWithAmount is a two-line journal's entries (one debit, one credit)
+// with amount on both; ok is false for any other journal.
+func entriesWithAmount(raw []byte, amount float64) (out []byte, ok bool, err error) {
+	var lines []map[string]any
+	if err := json.Unmarshal(raw, &lines); err != nil {
+		return nil, false, fmt.Errorf("read journal entries: %w", err)
+	}
+	if !OneDebitOneCredit(lines) {
+		return nil, false, nil
+	}
+	for _, line := range lines {
+		for _, side := range []string{"debit", "credit"} {
+			if v, _ := conv.AsFloat64(line[side]); v > 0 {
+				line[side] = amount
+			}
+		}
+	}
+	out, err = json.Marshal(lines)
+	return out, err == nil, err
+}
+
 func newRecurringCopyID() string { return uuid.NewString() }
 
 type recurringTemplateRef struct {
@@ -180,6 +241,11 @@ func NewRecurringJournalJob(pool db.Pool, pluginEnabled func(ctx context.Context
 	return &RecurringJournalJob{pool: pool, pluginEnabled: pluginEnabled, now: time.Now, newID: newRecurringCopyID}
 }
 
+// recurringTemplateLive is a journal (j) that may still repeat: not undone,
+// other than by its own scheduled reversal, which leaves auto_reverse_on set.
+const recurringTemplateLive = `(COALESCE(lower(j.status), '') NOT IN ('voided', 'void', 'reversed', 'cancelled')
+       OR (lower(j.status) = 'reversed' AND j.auto_reverse_on IS NOT NULL))`
+
 // dueRecurringTemplatesSQL lists the templates that may be due: a company east
 // of UTC is already on the next day, so the scan reaches one day past the UTC
 // day and each template is then checked against its company's own day.
@@ -194,7 +260,7 @@ WHERE j.is_recurring
   AND j.recurring_next_date IS NOT NULL
   AND j.recurring_next_date <= $1::date + 1
   AND (j.recurring_end_date IS NULL OR j.recurring_next_date <= j.recurring_end_date)
-  AND COALESCE(lower(j.status), '') NOT IN ('voided', 'void', 'reversed', 'cancelled')
+  AND ` + recurringTemplateLive + `
   AND j.id > $2
 ORDER BY j.id
 LIMIT $3`
@@ -203,15 +269,21 @@ LIMIT $3`
 // Each template runs in its own transaction; one template's failure is logged
 // and does not stop the others.
 func (j *RecurringJournalJob) RunDaily(ctx context.Context) error {
+	if j == nil {
+		return nil
+	}
+	return j.RunAt(ctx, j.now())
+}
+
+// RunAt is RunDaily as of now.
+func (j *RecurringJournalJob) RunAt(ctx context.Context, now time.Time) error {
 	if j == nil || j.pool == nil {
 		return nil
 	}
-	now := j.now()
 	today := utcDay(now)
 	// The due-template scan spans tenants by design; every write below runs
 	// under the template's own tenant scope.
 	scanCtx := tenant.BypassContext(ctx)
-	enabled := map[string]bool{}
 	var failed, generated int
 	after := ""
 	for {
@@ -220,15 +292,8 @@ func (j *RecurringJournalJob) RunDaily(ctx context.Context) error {
 			return fmt.Errorf("list due recurring journals: %w", err)
 		}
 		for _, tpl := range page {
-			if j.pluginEnabled != nil {
-				on, seen := enabled[tpl.TenantID]
-				if !seen {
-					on = j.pluginEnabled(ctx, tpl.TenantID, financePluginID)
-					enabled[tpl.TenantID] = on
-				}
-				if !on {
-					continue
-				}
+			if !pluginkit.CompanyHasApps(ctx, j.pluginEnabled, tpl.TenantID, tpl.CompanyID, financePluginID) {
+				continue
 			}
 			n, err := j.generateTemplate(ctx, tpl, tpl.companyDay(now))
 			generated += n
@@ -290,26 +355,34 @@ func (j *RecurringJournalJob) generateTemplate(ctx context.Context, tpl recurrin
 }
 
 const lockRecurringTemplateSQL = `
-SELECT recurring_frequency, recurring_next_date, recurring_end_date,
-       CASE WHEN raw_payload->>'recurring_anchor_day' ~ '^[0-9]{1,2}$' THEN (raw_payload->>'recurring_anchor_day')::int ELSE 0 END
-FROM journals
-WHERE id = $1 AND tenant_id = $2::uuid AND company_id = $3
-  AND deleted_at IS NULL AND is_recurring
-  AND recurring_frequency IS NOT NULL AND recurring_next_date IS NOT NULL
-  AND COALESCE(lower(status), '') NOT IN ('voided', 'void', 'reversed', 'cancelled')
+SELECT j.recurring_frequency, j.recurring_next_date, j.recurring_end_date, ` + recurringAnchorColumn + `,
+       j.journal_date, j.auto_reverse_on, COALESCE(j.recurring_last_amount, 0)::float8, j.entries
+FROM journals j
+WHERE j.id = $1 AND j.tenant_id = $2::uuid AND j.company_id = $3
+  AND j.deleted_at IS NULL AND j.is_recurring
+  AND j.recurring_frequency IS NOT NULL AND j.recurring_next_date IS NOT NULL
+  AND ` + recurringTemplateLive + `
 FOR UPDATE SKIP LOCKED`
 
+// recurringAnchorColumn reads the anchor day kept on a template (j), 0 when none.
+const recurringAnchorColumn = `CASE WHEN j.raw_payload->>'recurring_anchor_day' ~ '^[0-9]{1,2}$' THEN (j.raw_payload->>'recurring_anchor_day')::int ELSE 0 END`
+
 // insertRecurringCopySQL copies the template as a draft for one period; the
-// draft is numbered when it is posted (postJournal).
+// draft is numbered when it is posted (postJournal). It keeps the template's
+// author, who may not approve it either.
 const insertRecurringCopySQL = `
 INSERT INTO journals (
 	id, tenant_id, company_id, status, raw_payload, journal_type, description, notes,
 	total_debit, total_credit, entries, journal_date, is_auto_generated,
-	is_recurring, recurring_source_id, recurring_period
+	is_recurring, recurring_source_id, recurring_period, created_by_id, auto_reverse_on, recurring_auto_post
 )
 SELECT $4::text, t.tenant_id, t.company_id, 'draft', COALESCE(t.raw_payload, '{}'::jsonb) - $7::text[],
-	t.journal_type, t.description, t.notes, t.total_debit, t.total_credit, t.entries,
-	$5::date, false, false, t.id, $6::date
+	t.journal_type, t.description, t.notes,
+	CASE WHEN $8::jsonb IS NULL THEN t.total_debit ELSE t.recurring_last_amount END,
+	CASE WHEN $8::jsonb IS NULL THEN t.total_credit ELSE t.recurring_last_amount END,
+	COALESCE($8::jsonb, t.entries),
+	$5::date, false, false, t.id, $6::date, t.created_by_id, $9::date,
+	t.recurring_auto_post AND lower(t.status) IN ('posted', 'reversed')
 FROM journals t
 WHERE t.id = $1 AND t.tenant_id = $2::uuid AND t.company_id = $3
 ON CONFLICT (tenant_id, company_id, recurring_source_id, recurring_period)
@@ -332,9 +405,13 @@ func generateRecurringCopies(ctx context.Context, tx pgx.Tx, tpl recurringTempla
 		next pgtype.Date
 		end  pgtype.Date
 		// stored is the anchor day kept on the template, 0 before its first run.
-		stored int
+		stored                 int
+		journalDate, reverseOn pgtype.Date
+		lastAmount             float64
+		entries                []byte
 	)
-	err := tx.QueryRow(ctx, lockRecurringTemplateSQL, tpl.ID, tpl.TenantID, tpl.CompanyID).Scan(&freq, &next, &end, &stored)
+	err := tx.QueryRow(ctx, lockRecurringTemplateSQL, tpl.ID, tpl.TenantID, tpl.CompanyID).
+		Scan(&freq, &next, &end, &stored, &journalDate, &reverseOn, &lastAmount, &entries)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return 0, nil
 	}
@@ -355,10 +432,23 @@ func generateRecurringCopies(ctx context.Context, tx pgx.Tx, tpl recurringTempla
 	}
 	created := 0
 	for _, period := range periods {
-		copyID := newID()
+		var copyEntries []byte
+		if following, _ := advanceRecurringDateOn(period, freq, anchor); lastAmount > 0 && endPtr != nil && following.After(utcDay(*endPtr)) {
+			changed, ok, err := entriesWithAmount(entries, lastAmount)
+			if err != nil {
+				return 0, err
+			}
+			if ok {
+				copyEntries = changed
+			}
+		}
+		reversal := pgtype.Date{}
+		if reverseOn.Valid && journalDate.Valid {
+			reversal = pgtype.Date{Time: recurringReversalDay(journalDate.Time, reverseOn.Time, period), Valid: true}
+		}
 		var insertedID string
 		err := tx.QueryRow(ctx, insertRecurringCopySQL,
-			tpl.ID, tpl.TenantID, tpl.CompanyID, copyID, period, period, recurringCopyDroppedPayloadKeys,
+			tpl.ID, tpl.TenantID, tpl.CompanyID, newID(), period, period, recurringCopyDroppedPayloadKeys, copyEntries, reversal,
 		).Scan(&insertedID)
 		if errors.Is(err, pgx.ErrNoRows) {
 			continue // this period was already generated

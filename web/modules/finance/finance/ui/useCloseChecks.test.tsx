@@ -33,6 +33,7 @@ vi.mock('@erp-platform/api/client', () => ({
 }));
 vi.mock('@erp/hooks/useErpSession', () => ({
   useErpCan: () => () => true,
+  useErpCurrency: () => 'USD',
   useErpBootstrap: () => ({ data: { enabledModules: new Set<string>() } }),
 }));
 

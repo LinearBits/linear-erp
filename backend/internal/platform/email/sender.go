@@ -34,6 +34,53 @@ func withSendTimeout(ctx context.Context) (context.Context, context.CancelFunc) 
 type Service struct {
 	sender   deliverer
 	renderer *Renderer
+	company  OwnServers
+
+	allowance Allowance
+	reserved  []reservedName
+}
+
+// OwnServers finds the mail server a company sends through instead of the
+// installation's shared address.
+type OwnServers interface {
+	// Own returns the server of the company in ctx, nil when it has none.
+	Own(ctx context.Context) (*Sender, error)
+	// Sent is told how a mail through it went.
+	Sent(ctx context.Context, err error)
+}
+
+// ErrNoOwnServer is returned for mail to many people of a company that has no
+// mail server of its own.
+var ErrNoOwnServer = errors.New("mail to many people needs the company's own mail server")
+
+// WithOwnServers makes companies send through their own mail server where
+// they have one. It is called once, before anything is sent.
+func (s *Service) WithOwnServers(company OwnServers) *Service {
+	s.company = company
+	return s
+}
+
+func (s *Service) own(ctx context.Context) (*Sender, error) {
+	if s.company == nil {
+		return nil, nil //nolint:nilnil // No server of its own is an answer.
+	}
+	return s.company.Own(ctx)
+}
+
+// throughOwn sends message through the company's own server; used is false when
+// it has none.
+func (s *Service) throughOwn(ctx context.Context, message Message) (messageID string, used bool, err error) {
+	own, err := s.own(ctx)
+	if err != nil || own == nil {
+		return "", false, err
+	}
+	sendCtx, cancel := withSendTimeout(ctx)
+	defer cancel()
+	messageID, err = own.SendMessage(sendCtx, message)
+	if err == nil || ctx.Err() == nil {
+		s.company.Sent(context.WithoutCancel(ctx), err)
+	}
+	return messageID, true, err
 }
 
 // NewService creates an email Service that uses the given deliverer for outbound
@@ -92,6 +139,9 @@ func (s *Service) Renderer() *Renderer {
 
 // SendRaw sends a pre-rendered HTML email without template processing.
 func (s *Service) SendRaw(ctx context.Context, to, subject, htmlBody string) error {
+	if _, used, err := s.throughOwn(ctx, Message{To: []string{to}, Subject: subject, HTML: htmlBody}); used || err != nil {
+		return err
+	}
 	if !s.Available() {
 		logging.InfraEvent(
 			ctx, slog.LevelWarn, "email.send_raw.skipped_not_configured",
@@ -100,16 +150,24 @@ func (s *Service) SendRaw(ctx context.Context, to, subject, htmlBody string) err
 		)
 		return nil
 	}
-	ctx, cancel := withSendTimeout(ctx)
-	defer cancel()
-	return s.sender.Send(ctx, to, subject, htmlBody)
+	return s.throughShared(ctx, Message{To: []string{to}}, func() error {
+		ctx, cancel := withSendTimeout(ctx)
+		defer cancel()
+		return s.sender.Send(ctx, to, subject, htmlBody)
+	})
 }
 
 // SendMessage sends a full message (several recipients, cc/bcc, reply-to, text
 // and HTML bodies, attachments) and returns the provider's message id. It
 // returns ErrNotConfigured when no delivery backend is configured, so a caller
 // can tell "sent" from "skipped".
-func (s *Service) SendMessage(ctx context.Context, message Message) (string, error) {
+func (s *Service) SendMessage(ctx context.Context, message Message) (messageID string, err error) {
+	if id, used, err := s.throughOwn(ctx, message); used || err != nil {
+		return id, err
+	}
+	if message.UnsubscribeURL != "" {
+		return "", ErrNoOwnServer
+	}
 	if !s.Available() {
 		return "", ErrNotConfigured
 	}
@@ -117,7 +175,32 @@ func (s *Service) SendMessage(ctx context.Context, message Message) (string, err
 	if !ok {
 		return "", errors.New("email: the configured deliverer cannot send structured messages")
 	}
-	ctx, cancel := withSendTimeout(ctx)
-	defer cancel()
-	return sender.SendMessage(ctx, message)
+	err = s.throughShared(ctx, message, func() (err error) {
+		ctx, cancel := withSendTimeout(ctx)
+		defer cancel()
+		messageID, err = sender.SendMessage(ctx, message)
+		return err
+	})
+	return messageID, err
+}
+
+// SendAsCompany sends an HTML email, with its files, to one recipient in the
+// name of the company in FromName, whose mail address answers go to. Where the
+// host's mail cannot carry a full message it goes without those.
+func (s *Service) SendAsCompany(ctx context.Context, message Message) error {
+	if _, used, err := s.throughOwn(ctx, message); used || err != nil {
+		return err
+	}
+	_, whole := s.sender.(messageDeliverer)
+	if external, ok := s.sender.(externalDeliverer); ok {
+		whole = external.sendMessage != nil
+	}
+	if !whole && len(message.To) == 1 {
+		if err := s.checkName(message.FromName); err != nil {
+			return err
+		}
+		return s.SendRaw(ctx, message.To[0], message.Subject, message.HTML)
+	}
+	_, err := s.SendMessage(ctx, message)
+	return err
 }

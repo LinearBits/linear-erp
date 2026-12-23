@@ -27,4 +27,19 @@ describe('POS scanner helpers', () => {
       ),
     ).toEqual({ kind: 'coupon', code: 'SAVE10' });
   });
+
+  it('sells all a pack holds when its barcode is scanned', () => {
+    const scan = (match: Record<string, unknown>) => scanMatchOf({ matches: [match] }, '99');
+    expect(
+      scan({ entityType: 'product', entityId: 'p-1', pack_name: 'Case', pack_units: 12 }),
+    ).toEqual({
+      kind: 'product',
+      productId: 'p-1',
+      variantId: null,
+      pack: { name: 'Case', units: 12 },
+    });
+    expect(
+      scan({ entityType: 'variant', entityId: 'v-1', product_id: 'p-1', pack_units: 0 }),
+    ).toEqual({ kind: 'product', productId: 'p-1', variantId: 'v-1' });
+  });
 });

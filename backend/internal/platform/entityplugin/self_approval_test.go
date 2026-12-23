@@ -10,13 +10,13 @@ import (
 
 func TestRejectSelfApproval(t *testing.T) {
 	ctx := tenant.WithScope(context.Background(), tenant.Scope{TenantID: "t", UserID: "u1", EmployeeID: "e1", Role: "manager"})
-	if err := RejectSelfApproval(ctx, map[string]any{"employee_id": "e1"}, "timesheet"); err == nil {
+	if err := RejectSelfApproval(ctx, Reviewers{}, map[string]any{"employee_id": "e1"}, "timesheet"); err == nil {
 		t.Fatal("own employee record approved")
 	}
-	if err := RejectSelfApproval(ctx, map[string]any{"created_by": "u1"}, "expense report"); err == nil {
+	if err := RejectSelfApproval(ctx, Reviewers{}, map[string]any{"created_by": "u1"}, "expense report"); err == nil {
 		t.Fatal("own created record approved")
 	}
-	if err := RejectSelfApproval(ctx, map[string]any{"employee_id": "e2", "created_by": "u2"}, "timesheet"); err != nil {
+	if err := RejectSelfApproval(ctx, Reviewers{}, map[string]any{"employee_id": "e2", "created_by": "u2"}, "timesheet"); err != nil {
 		t.Fatalf("someone else's record rejected: %v", err)
 	}
 }
@@ -33,7 +33,7 @@ func TestRejectSelfApprovalNamesTheReason(t *testing.T) {
 		if data == "u1" {
 			rec = map[string]any{"employee_id": "e2", "created_by_id": "u1"}
 		}
-		err := RejectSelfApproval(ctx, rec, "timesheet")
+		err := RejectSelfApproval(ctx, Reviewers{}, rec, "timesheet")
 		if got := apperr.ClientMessage(err); got != want {
 			t.Errorf("message = %q, want %q", got, want)
 		}

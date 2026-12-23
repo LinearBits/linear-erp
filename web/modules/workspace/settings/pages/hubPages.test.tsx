@@ -58,6 +58,7 @@ const ANSWERS: Record<string, unknown> = {
   ],
   'entity:Product:setup:': 3,
   'entity:StockMovement:setup:': 0,
+  'entity:OpeningBalance:setup:': 0,
   'entity:Customer:setup:': 0,
   'entity:Sale:setup:': 0,
   'entity:Invoice:setup:': 0,
@@ -285,6 +286,9 @@ describe('GettingStartedPage', () => {
     );
     expect(screen.getByRole('link', { name: 'Adjust stock' }).getAttribute('href')).toBe(
       '/erp/inventory/adjust?type=opening',
+    );
+    expect(screen.getByRole('link', { name: 'Open opening balances' }).getAttribute('href')).toBe(
+      '/erp/finance/opening-balances',
     );
     expect(screen.getByRole('link', { name: 'Start selling' }).getAttribute('href')).toBe(
       '/erp/sales/compose?type=invoice',

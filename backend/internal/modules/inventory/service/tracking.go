@@ -16,18 +16,16 @@ import (
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 )
 
-// Serial and batch records follow every stock change of a tracked product:
-// goods receipts create them, sales and returns (sales module) and supplier
-// returns (receiving) take them, and the inventory documents below name the
-// serials or batch they move. Batches are per company and product (not per
-// warehouse), so a transfer only checks its batch.
+// Serial and batch records follow every stock change of a tracked product: the
+// document that moves stock names the serials or batches it moves. Batches move
+// with the stock line that names them (batch_stock.go). Serials are moved by
+// the document's own flow: goods receipts create them, sales and returns (sales
+// module) and supplier returns (receiving) take them, and the inventory
+// documents below move theirs.
 const (
 	serialAvailable  = "available"
 	serialInTransit  = "in_transit"
 	serialWrittenOff = "written_off"
-
-	batchActive   = "active"
-	batchDepleted = "depleted"
 
 	trackingEpsilon = 1e-6
 )
@@ -140,7 +138,8 @@ func (s *DefaultService) checkTrackedSelection(ctx context.Context, m *trackedMo
 	return t, nil
 }
 
-// lockSerials locks the company's serial rows by serial number.
+// lockSerials locks the company's serial rows by serial number. A document
+// locks all of its serials at once, before any stock.
 func (s *DefaultService) lockSerials(ctx context.Context, resolved tenant.ResolvedScope, serials []string) (map[string]map[string]any, error) {
 	out := map[string]map[string]any{}
 	if len(serials) == 0 {
@@ -190,7 +189,8 @@ func (s *DefaultService) takeSerials(ctx context.Context, resolved tenant.Resolv
 }
 
 // checkSerialAvailable refuses a serial that is not an available unit of the
-// line's product (and variant) in the line's warehouse.
+// line's product (and variant) in the line's warehouse. One whose warehouse
+// was never recorded is taken as being there, as the till does.
 func checkSerialAvailable(sn string, row map[string]any, m trackedMove) error {
 	switch {
 	case row == nil:
@@ -201,7 +201,7 @@ func checkSerialAvailable(sn string, row map[string]any, m trackedMove) error {
 		return apperr.Validation("serial number " + sn + " belongs to another variant")
 	case serialState(row) != serialAvailable:
 		return apperr.Validation(fmt.Sprintf("serial number %s is not available (status %s)", sn, serialState(row)))
-	case conv.AsString(row["warehouse_id"]) != m.warehouseID:
+	case conv.AsString(row["warehouse_id"]) != "" && conv.AsString(row["warehouse_id"]) != m.warehouseID:
 		return apperr.Validation("serial number " + sn + " is not in this warehouse")
 	}
 	return nil
@@ -225,17 +225,22 @@ func (s *DefaultService) checkTrackedAvailable(ctx context.Context, resolved ten
 	if !t.batch {
 		return "", nil
 	}
-	row, err := s.lockBatch(ctx, resolved, m.productID, m.batchNumber)
+	rows, err := s.Repo().ListData(ctx, "Batch", batchFilter(resolved, m.productID, m.batchNumber), 1, 0)
+	if err != nil {
+		return "", fmt.Errorf("find batch %s: %w", m.batchNumber, err)
+	}
+	if len(rows) == 0 {
+		return "", apperr.Validation("batch " + m.batchNumber + " is not registered")
+	}
+	id := conv.AsString(rows[0]["id"])
+	have, err := batchUnitsAt(ctx, resolved, m.productID, batchPlace{id, m.variantID, m.warehouseID}, conv.ToFloat64(rows[0]["quantity"]))
 	if err != nil {
 		return "", err
 	}
-	if row == nil {
-		return "", apperr.Validation("batch " + m.batchNumber + " is not registered")
+	if have+trackingEpsilon < math.Abs(m.delta) {
+		return "", apperr.Validation(fmt.Sprintf("batch %s has only %v unit(s) in this warehouse, %v requested", m.batchNumber, have, math.Abs(m.delta)))
 	}
-	if have := conv.ToFloat64(row["quantity"]); have+trackingEpsilon < math.Abs(m.delta) {
-		return "", apperr.Validation(fmt.Sprintf("batch %s has only %v unit(s), %v requested", m.batchNumber, have, math.Abs(m.delta)))
-	}
-	return conv.AsString(row["id"]), nil
+	return id, nil
 }
 
 // moveInTransitSerials settles serials shipped on a transfer: they arrive
@@ -310,11 +315,15 @@ func (s *DefaultService) putSerials(ctx context.Context, resolved tenant.Resolve
 	return nil
 }
 
+func batchFilter(resolved tenant.ResolvedScope, productID, batchNumber string) map[string]any {
+	return map[string]any{
+		"tenant_id": resolved.TenantID, "company_id": resolved.CompanyID, "product_id": productID, "batch_number": batchNumber,
+	}
+}
+
 // lockBatch locks the product's batch row (nil when it does not exist).
 func (s *DefaultService) lockBatch(ctx context.Context, resolved tenant.ResolvedScope, productID, batchNumber string) (map[string]any, error) {
-	rows, _, err := s.Repo().ListForUpdate(ctx, "Batch", map[string]any{
-		"tenant_id": resolved.TenantID, "company_id": resolved.CompanyID, "product_id": productID, "batch_number": batchNumber,
-	}, 2, 0)
+	rows, _, err := s.Repo().ListForUpdate(ctx, "Batch", batchFilter(resolved, productID, batchNumber), 1, 0)
 	if err != nil {
 		return nil, fmt.Errorf("lock batch %s: %w", batchNumber, err)
 	}
@@ -324,80 +333,19 @@ func (s *DefaultService) lockBatch(ctx context.Context, resolved tenant.Resolved
 	return rows[0], nil
 }
 
-// moveBatch applies delta to the batch: a decrease needs the quantity (a
-// write-off may take from an expired batch), an increase adds to it or
-// registers it.
-func (s *DefaultService) moveBatch(ctx context.Context, resolved tenant.ResolvedScope, m trackedMove, now time.Time) error {
-	row, err := s.lockBatch(ctx, resolved, m.productID, m.batchNumber)
-	if err != nil {
-		return err
+// adjustSerials moves the serials of an adjusted line: a decrease writes them
+// off, an increase registers or recovers them.
+func (s *DefaultService) adjustSerials(ctx context.Context, resolved tenant.ResolvedScope, m trackedMove, source string, now time.Time) error {
+	if m.delta < 0 {
+		return s.takeSerials(ctx, resolved, m, serialWrittenOff, now)
 	}
-	expiry := strings.TrimSpace(m.expiryDate)
-	if expiry != "" {
-		if _, err := time.Parse(time.DateOnly, expiry); err != nil {
-			return apperr.Validation("expiry_date must be YYYY-MM-DD")
-		}
-		if previous := conv.AsString(row["expiry_date"]); previous != "" && !strings.HasPrefix(previous, expiry) {
-			return apperr.Conflict(fmt.Sprintf("batch %s already expires on %s", m.batchNumber, previous))
-		}
-	}
-	if row == nil {
-		if m.delta < 0 {
-			return apperr.Validation("batch " + m.batchNumber + " is not registered")
-		}
-		data := map[string]any{
-			"id": uuid.New().String(), "tenant_id": resolved.TenantID, "company_id": resolved.CompanyID,
-			"product_id": m.productID, "batch_number": m.batchNumber, "quantity": m.delta, "status": batchActive,
-			"created_at": now, "updated_at": now,
-		}
-		if expiry != "" {
-			data["expiry_date"] = expiry
-		}
-		if _, err := s.Repo().Create(ctx, "Batch", data); err != nil {
-			return fmt.Errorf("register batch %s: %w", m.batchNumber, err)
-		}
-		return nil
-	}
-	qty := conv.ToFloat64(row["quantity"])
-	next := qty + m.delta
-	if next < -trackingEpsilon {
-		return apperr.Validation(fmt.Sprintf("batch %s has only %v unit(s), %v requested", m.batchNumber, qty, -m.delta))
-	}
-	if next < trackingEpsilon {
-		next = 0
-	}
-	update := map[string]any{"quantity": next, "updated_at": now}
-	if expiry != "" && row["expiry_date"] == nil {
-		update["expiry_date"] = expiry
-	}
-
-	switch status := strings.ToLower(conv.AsString(row["status"])); {
-	case next == 0:
-		update["status"] = batchDepleted
-	case m.delta > 0 && status == batchDepleted:
-		update["status"] = batchActive
-	}
-	if _, err := s.Repo().Update(ctx, "Batch", conv.AsString(row["id"]), update); err != nil {
-		return fmt.Errorf("update batch %s: %w", m.batchNumber, err)
-	}
-	return nil
+	return s.putSerials(ctx, resolved, m, "", source, now)
 }
 
-// applyTrackedMove moves the serials or batch of an adjustment-like line
-// (adjustment, count variance, transfer loss): a decrease writes serials off,
-// an increase registers or recovers them; the batch moves by delta.
-func (s *DefaultService) applyTrackedMove(ctx context.Context, resolved tenant.ResolvedScope, t productTracking, m trackedMove, source string, now time.Time) error {
-	if t.serial {
-		if m.delta < 0 {
-			if err := s.takeSerials(ctx, resolved, m, serialWrittenOff, now); err != nil {
-				return err
-			}
-		} else if err := s.putSerials(ctx, resolved, m, "", source, now); err != nil {
-			return err
-		}
+// batches is the line's batch as its stock movement carries it.
+func (m trackedMove) batches() []plugincaps.StockBatch {
+	if m.batchNumber == "" {
+		return nil
 	}
-	if t.batch {
-		return s.moveBatch(ctx, resolved, m, now)
-	}
-	return nil
+	return []plugincaps.StockBatch{{BatchNumber: m.batchNumber, Quantity: math.Abs(m.delta), ExpiryDate: m.expiryDate}}
 }

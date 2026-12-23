@@ -136,7 +136,7 @@ export const FINANCE_PEOPLE_FEATURES: PublicFeatureDefinition[] = [
     slug: 'budget-vs-actual',
     title: 'Budget vs. actual spending',
     summary: 'Compare planned spending with posted transactions.',
-    body: 'Set a budget by account and cost center. Review the difference between the budget and actual spending for each line.',
+    body: 'Set a budget by account. Review the difference between the budget and actual spending for each line.',
     category: 'finance',
     icon: ClipboardListIcon,
     modules: ['finance'],
@@ -145,7 +145,7 @@ export const FINANCE_PEOPLE_FEATURES: PublicFeatureDefinition[] = [
       {
         title: 'Budget setup',
         description: 'Plan spending at the level you manage it.',
-        bullets: ['Account-level budgets', 'Cost center budgets', 'Period allocations'],
+        bullets: ['Account-level budgets', 'Annual department budgets', 'Period allocations'],
       },
       {
         title: 'Spending differences',
@@ -179,8 +179,8 @@ export const FINANCE_PEOPLE_FEATURES: PublicFeatureDefinition[] = [
   {
     slug: 'cost-center-accounting',
     title: 'Cost center accounting',
-    summary: 'Track revenue and expenses by department, location, or team.',
-    body: 'Assign a cost center to each transaction, then compare income, expenses, and profit across business units.',
+    summary: 'Track revenue and expenses by branch, department, or project.',
+    body: 'Tills, warehouses, and departments book to their cost center by themselves. Choose one by hand on bills, expenses, and journals, then compare income, costs, and profit side by side.',
     category: 'finance',
     icon: LayersIcon,
     modules: ['finance'],
@@ -188,13 +188,21 @@ export const FINANCE_PEOPLE_FEATURES: PublicFeatureDefinition[] = [
     sections: [
       {
         title: 'Cost center assignments',
-        description: 'Link journal entries to cost centers.',
-        bullets: ['Cost center tags', 'Departmental coding', 'Site-level tracking'],
+        description: 'Book each posting to a branch, a department, or a project.',
+        bullets: [
+          'Defaults per till and warehouse',
+          'Payroll by department',
+          'By hand on bills and journals',
+        ],
       },
       {
         title: 'Reports by cost center',
         description: 'Review the transactions assigned to each unit.',
-        bullets: ['Per-center P&L', 'Spend attribution', 'Cross-center comparison'],
+        bullets: [
+          'Profit and loss per cost center',
+          'Unassigned amounts shown',
+          'Adds up to the company',
+        ],
       },
     ],
   },
@@ -385,8 +393,8 @@ export const FINANCE_PEOPLE_FEATURES: PublicFeatureDefinition[] = [
   {
     slug: 'commission-payouts',
     title: 'Commission payouts',
-    summary: 'Include sales commissions in payroll.',
-    body: 'Review the transactions behind each salesperson’s commission and include the amount in the relevant pay period.',
+    summary: 'Pay sales commissions with payroll.',
+    body: 'Review the sale or invoice behind each salesperson’s commission. Once you approve it, the next payroll run puts it on the payslip, or you pay it on its own.',
     category: 'people',
     icon: BadgeDollarSignIcon,
     modules: ['payroll', 'hr'],
@@ -394,13 +402,22 @@ export const FINANCE_PEOPLE_FEATURES: PublicFeatureDefinition[] = [
     sections: [
       {
         title: 'Calculation',
-        description: 'Derive commission owed from recorded sales activity.',
-        bullets: ['Sales-linked commissions', 'Per-rep attribution', 'Traceable to transactions'],
+        description:
+          'Work out commission from till sales and invoices, less returns and credit notes.',
+        bullets: [
+          'Till sales and invoices',
+          'A salesperson on each sale',
+          'Traceable to transactions',
+        ],
       },
       {
         title: 'Payout',
-        description: 'Route earned commission into the pay cycle.',
-        bullets: ['Payroll component feed', 'Included in payslips', 'Period alignment'],
+        description: 'Choose whether payroll pays commission or you pay it separately.',
+        bullets: [
+          'A line on the payslip',
+          'Matched to the pay period',
+          'Each commission paid once',
+        ],
       },
     ],
   },

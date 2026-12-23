@@ -70,7 +70,7 @@ var (
 	// Optional amounts: NULL means none (no minimum order, no discount cap).
 	promotionAmountFields = []string{"discount_value", "buy_quantity", "get_quantity", "max_discount_amount", "min_order_amount"}
 	promotionCountFields  = []string{"max_uses", "max_uses_per_customer", "priority"}
-	promotionIDListFields = []string{"product_ids", "category_ids", "customer_group_ids"}
+	promotionIDListFields = []string{"product_ids", "category_ids", "customer_group_ids", "customer_segment_ids"}
 )
 
 // normalizePromotionFields canonicalizes and range-checks each present field.

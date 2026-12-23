@@ -148,7 +148,6 @@ func TestModule_EmbeddedModeOmitsLegacyStandaloneAuthRoutes(t *testing.T) {
 	}{
 		{protected, http.MethodGet, "/auth/me"},
 		{protected, http.MethodPost, "/auth/switch-company"},
-		{protected, http.MethodPost, "/auth/switch-role"},
 		{public, http.MethodPost, "/public-settings"},
 	} {
 		rec := httptest.NewRecorder()

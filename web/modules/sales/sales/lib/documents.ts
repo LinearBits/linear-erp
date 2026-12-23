@@ -1,6 +1,8 @@
 import { erpModulePath } from '@erp/erpPaths';
 import { localDayOf } from '@erp/kit/days';
 import { currencyMinorUnits } from '@erp/kit/format';
+import { packLabel, packsOfLine } from '@erp/kit/itemUnits';
+import { linePicksText } from '@erp/kit/trackingPicks';
 import type { ErpEntityAction, ErpFieldOption, ErpRecord, ErpTone } from '@erp/kit/entity';
 import {
   CREDIT_NOTE_ACTIONS,
@@ -177,6 +179,7 @@ interface DocumentLine {
   readonly key: string;
   readonly name: string;
   readonly detail: string;
+  /** As it was entered: in packs, with the price of one, for a line in packs. */
   readonly quantity: number;
   readonly unit: string;
   readonly unitPrice: number;
@@ -208,13 +211,19 @@ export function rawItems(value: unknown): unknown[] {
  * pricing carry `subtotal` (after the line discount) and `tax_amount`; till
  * invoices carry `line_total` and `tax_total`; older rows only quantity and
  * price, so the net is worked out when no stated amount is there.
+ *
+ * A till line is stored as paid, after its share of every discount of the sale
+ * and before tax. It is listed at the price asked, as on the PDF: the discount
+ * is taken off once, under the lines.
  */
 export function documentLines(record: ErpRecord): readonly DocumentLine[] {
+  const inclusive = tillPricesIncludeTax(record);
   return rawItems(record['items'])
     .filter((item): item is Record<string, unknown> => !!item && typeof item === 'object')
     .map((item, index) => {
-      const quantity = num(item['quantity'] ?? item['qty']);
-      const unitPrice = num(item['unit_price'] ?? item['price']);
+      const packed = packsOfLine(item as ErpRecord);
+      const quantity = packed?.count ?? num(item['quantity'] ?? item['qty']);
+      const unitPrice = packed?.price ?? num(item['unit_price'] ?? item['price']);
       const gross = quantity * unitPrice;
       const rawDiscount = num(
         item['discount'] ?? item['discount_total'] ?? item['discount_amount'],
@@ -223,6 +232,16 @@ export function documentLines(record: ErpRecord): readonly DocumentLine[] {
       const discount = percent ? (gross * rawDiscount) / 100 : rawDiscount;
       const stated =
         finite(item['subtotal']) ?? finite(item['line_total']) ?? finite(item['total']);
+      const tax = num(item['tax_amount'] ?? item['tax_total'] ?? item['tax']);
+      const paid = finite(item['line_total']);
+      const reduced = finite(item['discount_total']);
+      const listed =
+        finite(record['total']) !== null &&
+        finite(item['subtotal']) === null &&
+        paid !== null &&
+        reduced !== null
+          ? paid + reduced
+          : null;
       const name =
         text(item['product_name']) ||
         text(item['item_name']) ||
@@ -234,17 +253,38 @@ export function documentLines(record: ErpRecord): readonly DocumentLine[] {
       return {
         key: text(item['id']) || `${index}`,
         name,
-        detail: [sku, description && description !== name ? description : '']
+        detail: [sku, description && description !== name ? description : '', linePicksText(item)]
           .filter(Boolean)
           .join(' · '),
         quantity,
-        unit: text(item['unit_of_measure']),
-        unitPrice,
-        discount,
-        net: stated !== null && stated > 0 ? stated : Math.max(0, gross - discount),
-        tax: num(item['tax_amount'] ?? item['tax_total'] ?? item['tax']),
+        unit: packed ? packLabel(packed.unit) : text(item['unit_of_measure']),
+        unitPrice:
+          listed !== null && quantity > 0 ? (listed + (inclusive ? tax : 0)) / quantity : unitPrice,
+        discount: listed !== null ? 0 : discount,
+        net: listed ?? (stated !== null && stated > 0 ? stated : Math.max(0, gross - discount)),
+        tax,
       };
     });
+}
+
+/**
+ * Whether the lines' prices already hold their tax, while their amounts are
+ * before tax: price times quantity then is not the amount, so the paper says so.
+ */
+export function pricesIncludeTax(lines: readonly DocumentLine[]): boolean {
+  return lines.some(
+    (line) =>
+      line.tax >= 0.01 &&
+      Math.abs(line.quantity * line.unitPrice - line.discount - line.net - line.tax) < 0.02,
+  );
+}
+
+/** Whether the sale's total is its subtotal less the discount, the tax inside it. */
+function tillPricesIncludeTax(sale: ErpRecord): boolean {
+  const tax = num(sale['tax']);
+  const net = num(sale['subtotal']) - num(sale['discount']);
+  const total = num(sale['total']);
+  return tax > 0 && Math.abs(total - net) < Math.abs(total - (net + tax));
 }
 
 export interface DocumentTotals {

@@ -6,6 +6,8 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/LinearBits/linear-erp/internal/pkg/conv"
+	"github.com/LinearBits/linear-erp/internal/platform/customfields"
 	"github.com/LinearBits/linear-erp/internal/platform/entitypolicy"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
@@ -31,71 +33,16 @@ func ApplyDataScopeToFilters(
 		for k, v := range filters {
 			out[k] = v
 		}
+		entityKey = scopedEntityFor(entityKey).key
 		field := tenant.CustomerScopeField(entityKey)
 		if field == "" || strings.TrimSpace(scope.CustomerID) == "" || scope.CustomerScopeValue(entityKey) == "" {
-			out["id"] = "00000000-0000-0000-0000-000000000000"
+			out["id"] = noRecordID
 		} else {
 			out[field] = scope.CustomerScopeValue(entityKey)
 		}
 		return out
 	}
-	canon := NormalizeResource(strings.ToLower(strings.TrimSpace(entityKey)))
-	if field, owner, ok := ownRecordsOnly(ctx, scope, canon); ok {
-		out := make(map[string]any, len(filters)+1)
-		for k, v := range filters {
-			out[k] = v
-		}
-		// A list that names ids keeps naming them: it gets the caller's row
-		// when it asks for it and nothing when it asks for other rows.
-		if field == "id" && !idFilterAdmits(filters["id"], owner) {
-			owner = "00000000-0000-0000-0000-000000000000"
-		}
-		out[field] = owner
-		return out
-	}
-	if !DataScopeEntityEnabled(canon) {
-		return filters
-	}
-
-	if tenant.IsPlatformAdminRole(scope.Role) || tenant.IsTenantAdminRole(scope.Role) {
-		return filters
-	}
-
-	dataScope := resolveDataScopeType(ctx, scope)
-	if dataScope == "" || dataScope == "all" {
-		return filters
-	}
-
-	out := make(map[string]any, len(filters)+1)
-	for k, v := range filters {
-		out[k] = v
-	}
-
-	switch dataScope {
-	case "company":
-		if entitypolicy.IsCompanyScoped(entityKey) {
-			if scope.CompanyID != "" {
-				out["company_id"] = scope.CompanyID
-			} else {
-				// A company-scoped role with no company in the session sees
-				// nothing, as a get by id already answers (PassesDataScope).
-				out["id"] = noRecordID
-			}
-		}
-	case "own":
-		userID := strings.TrimSpace(scope.UserID)
-		if userID != "" {
-			out["created_by"] = userID
-		} else {
-			out["id"] = noRecordID
-		}
-	default:
-		// An unknown scope type is a misconfigured role: it sees nothing
-		// rather than everything.
-		out["id"] = noRecordID
-	}
-
-	return out
+	return callerRowRule(ctx, scope, scopedEntityFor(entityKey)).apply(scope, filters)
 }
 
 // noRecordID is an id no record has: a filter on it matches nothing.
@@ -108,47 +55,46 @@ const noRecordID = "00000000-0000-0000-0000-000000000000"
 // pay (employee_id is the session's employee). Companies: without
 // company:edit, the company the session is bound to. Leave and time records:
 // without authority over people's (see managesPeoplesLeaveAndTime), their
-// own. It returns the field and the value a record must have.
-func ownRecordsOnly(ctx context.Context, scope tenant.Scope, canon string) (field, owner string, ok bool) {
-	// A notification is its recipient's inbox, for every role: an admin's
-	// bell holds the admin's notifications, not the whole company's.
-	if canon == "notification" {
-		return "auth_user_id", ownerValue(scope.UserID), true
-	}
-	if tenant.IsPlatformAdminRole(scope.Role) || tenant.IsTenantAdminRole(scope.Role) {
-		return "", "", false
-	}
+// own. Identity papers and contracts: without employeedocument:approve, their
+// own. can answers for the one role being judged.
+func ownRecordsOnly(ctx context.Context, scope tenant.Scope, canon string, can func(string, Action) bool) (rowTest, bool) {
 	switch canon {
 	case "company":
 		// company:view is the navigation grant every staff role holds. It is
 		// not a view of the tenant's other companies: those are listed for a
 		// role that edits companies and for a user with a role in several.
 		id := strings.TrimSpace(scope.CompanyID)
-		if id == "" || tokenNamesAnotherCompany(ctx, id) ||
-			CheckPermission(plugincaps.WithSilentPermissionCheck(ctx), "company", ActionEdit) == nil {
-			return "", "", false
+		if id == "" || tokenNamesAnotherCompany(ctx, id) || can("company", ActionEdit) {
+			return rowTest{}, false
 		}
-		return "id", id, true
+		return rowTest{field: "id", values: []string{id}}, true
 	case "expense":
-		if HasPermissionCtx(ctx, "expense", ActionApprove) {
-			return "", "", false
+		if can("expense", ActionApprove) || keyReads(ctx, scope, canon) {
+			return rowTest{}, false
 		}
-		return "created_by", ownerValue(scope.UserID), true
+		return rowTest{field: "created_by", also: []string{"created_by_id"}, values: []string{ownerValue(scope.UserID)}}, true
 	case "payslip":
-		if HasPermissionCtx(ctx, "payrollrun", ActionView) {
-			return "", "", false
+		if can("payrollrun", ActionView) {
+			return rowTest{}, false
 		}
-		return "employee_id", ownerValue(scope.EmployeeID), true
+		return rowTest{field: "employee_id", values: []string{ownerValue(scope.EmployeeID)}}, true
+	case "employeedocument", "employmentcontract":
+		// Identity papers and contracts are read by whoever handles them and by
+		// the employee they are about.
+		if can("employeedocument", ActionApprove) {
+			return rowTest{}, false
+		}
+		return rowTest{field: "employee_id", values: []string{ownerValue(scope.EmployeeID)}}, true
 	case "cashiersession":
-		if SeesEveryTillSession(ctx) {
-			return "", "", false
+		if can("pos", ActionAdmin) || can("pos", ActionApprove) || keyReads(ctx, scope, canon) {
+			return rowTest{}, false
 		}
-		return "cashier_id", ownerValue(scope.EmployeeID), true
+		return rowTest{field: "cashier_id", values: []string{ownerValue(scope.EmployeeID)}}, true
 	}
-	if hrOwnRecordEntities[canon] && !managesPeoplesLeaveAndTime(ctx, canon) {
-		return "employee_id", ownerValue(scope.EmployeeID), true
+	if hrOwnRecordEntities[canon] && !managesPeoplesLeaveAndTime(canon, can) {
+		return rowTest{field: "employee_id", values: []string{ownerValue(scope.EmployeeID)}}, true
 	}
-	return "", "", false
+	return rowTest{}, false
 }
 
 // SeesEveryTillSession reports whether the caller oversees the tills
@@ -204,47 +150,78 @@ func ownerValue(id string) string {
 	return "-no-owner-"
 }
 
-func resolveDataScopeType(ctx context.Context, scope tenant.Scope) string {
-	if scope.IsCustomer() {
-		return "customer"
-	}
-	if policy := LoadRolePolicyForScope(ctx, scope.RoleID, scope.Role, scope.TenantID); policy != nil {
-		if policy.DataScope != nil {
-			if t, ok := policy.DataScope["type"].(string); ok {
-				t = strings.ToLower(strings.TrimSpace(t))
-				if t != "" {
-					return t
-				}
+// grantScopeType is the record scope type of one role, and the further record
+// types (ownScopeEntities) an administrator holds an own-records role to.
+func grantScopeType(ctx context.Context, g tenant.RoleGrant, tenantID string) (kind string, alsoOwn []string) {
+	if policy := LoadRolePolicyForScope(ctx, g.RoleID, g.Role, tenantID); policy != nil {
+		if t, ok := policy.DataScope["type"].(string); ok {
+			if t = strings.ToLower(strings.TrimSpace(t)); t != "" {
+				return t, conv.AsStringList(policy.DataScope["records"])
 			}
 		}
 	}
-	if scope.RoleID != "" {
-		return "company"
+	if g.RoleID != "" {
+		return DataScopeCompany, nil
 	}
-	switch strings.ToLower(strings.TrimSpace(scope.Role)) {
+	switch strings.ToLower(strings.TrimSpace(g.Role)) {
 	case "sales_rep", "cashier", "employee":
-		return "own"
-	case "viewer", "read_only", "customer":
-		return "company"
-	default:
-		return "company"
+		return DataScopeOwn, nil
 	}
+	return DataScopeCompany, nil
 }
 
 // ResolveDataScopeTypeForBootstrap exposes data scope type for bootstrap payloads.
 func ResolveDataScopeTypeForBootstrap(ctx context.Context, scope tenant.Scope) string {
-	return resolveDataScopeType(ctx, scope)
+	return DataScopeType(tenant.WithScope(ctx, scope), "")
 }
 
-// DataScopeType is the caller's row data scope type, as ApplyDataScopeToFilters
-// applies it to the data-scope entities: "customer" for portal callers, "all"
-// for admins, otherwise the role's type ("company", "own", ...).
-func DataScopeType(ctx context.Context) string {
+// DataScopeType is how much of the company the caller's records of resource
+// cover: "customer" for portal callers, "all" for admins, otherwise the widest
+// type among the roles that let them see it ("company", "locations" for chosen
+// branches, "own"). An empty resource asks about the permission the running
+// function was opened with, or about the roles as a whole outside one.
+func DataScopeType(ctx context.Context, resource string) string {
 	scope := tenant.FromContext(ctx)
-	if !scope.IsCustomer() && (tenant.IsPlatformAdminRole(scope.Role) || tenant.IsTenantAdminRole(scope.Role)) {
-		return "all"
+	if scope.IsCustomer() {
+		return "customer"
 	}
-	return resolveDataScopeType(ctx, scope)
+	grants := scope.Grants()
+	if len(grants) == 0 {
+		grants = []tenant.RoleGrant{scope.MainGrant()}
+	}
+	widest := true
+	if len(grants) > 1 {
+		if resource == "" {
+			resource = plugincaps.GateFrom(ctx).Resource
+		}
+		if resource != "" {
+			grants, widest = coveringGrants(ctx, grants, scopedEntityFor(resource), ActionView)
+		}
+	}
+	best, bestWidth := "", -1
+	for _, g := range grants {
+		kind := grantCoverage(ctx, g, scope.TenantID)
+		width := dataScopeWidth[kind]
+		if bestWidth < 0 || (widest && width > bestWidth) || (!widest && width < bestWidth) {
+			best, bestWidth = kind, width
+		}
+	}
+	return best
+}
+
+var dataScopeWidth = map[string]int{DataScopeOwn: 1, DataScopeLocations: 2, DataScopeCompany: 3, DataScopeAll: 4}
+
+func grantCoverage(ctx context.Context, g tenant.RoleGrant, tenantID string) string {
+	if tenant.IsTenantAdminRole(g.Role) {
+		return DataScopeAll
+	}
+	kind, _ := grantScopeType(ctx, g, tenantID)
+	if kind == DataScopeCompany || kind == DataScopeAll {
+		if _, limited := grantBranches(ctx, g, tenantID); limited {
+			return DataScopeLocations
+		}
+	}
+	return kind
 }
 
 func scopeRecordString(record map[string]any, keys ...string) string {
@@ -276,45 +253,28 @@ func PassesDataScope(ctx context.Context, entityKey string, record map[string]an
 		return field != "" && strings.TrimSpace(scope.CustomerID) != "" &&
 			scope.CustomerScopeValue(entityKey) != "" && scopeRecordString(record, field) == scope.CustomerScopeValue(entityKey)
 	}
-	canon := NormalizeResource(strings.ToLower(strings.TrimSpace(entityKey)))
-	if field, owner, ok := ownRecordsOnly(ctx, scope, canon); ok {
-		if field == "created_by" {
-			return scopeRecordString(record, "created_by", "created_by_id") == owner
-		}
-		// The sender of a notification (a mention, an assignment, a workflow
-		// run, or an automation with no user) wrote the row for someone else;
-		// the write stands, the list stays the inbox.
-		if canon == "notification" && scopeRecordString(record, "created_by", "created_by_id") == strings.TrimSpace(scope.UserID) {
-			return true
-		}
-		return scopeRecordString(record, field) == owner
-	}
-	if !DataScopeEntityEnabled(canon) {
+	e := scopedEntityFor(entityKey)
+	// The sender of a notification (a mention, an assignment, a workflow
+	// run, or an automation with no user) wrote the row for someone else;
+	// the write stands, the list stays the inbox.
+	if e.canon == "notification" && scopeRecordString(record, "created_by", "created_by_id") == strings.TrimSpace(scope.UserID) {
 		return true
 	}
+	return callerRowRule(ctx, scope, e).passes(scope, record)
+}
 
-	if tenant.IsPlatformAdminRole(scope.Role) || tenant.IsTenantAdminRole(scope.Role) {
-		return true
-	}
-
-	dataScope := resolveDataScopeType(ctx, scope)
-	switch dataScope {
-	case "", "all":
-		return true
-	case "company":
-		if scope.CompanyID == "" {
-			return false
+// DataScopeColumns lists the columns PassesDataScope reads off a row of the
+// entity for this caller; a list has to select them for its rows to pass. It
+// is empty for a caller who sees every row.
+func DataScopeColumns(ctx context.Context, entityKey string) []string {
+	scope := tenant.FromContext(ctx)
+	if scope.IsCustomer() {
+		if field := tenant.CustomerScopeField(entityKey); field != "" {
+			return []string{field}
 		}
-		return scopeRecordString(record, "company_id") == scope.CompanyID
-	case "own":
-		userID := strings.TrimSpace(scope.UserID)
-		if userID == "" {
-			return false
-		}
-		return scopeRecordString(record, "created_by", "created_by_id", "user_id") == userID
-	default:
-		return false
+		return nil
 	}
+	return callerRowRule(ctx, scope, scopedEntityFor(entityKey)).columns()
 }
 
 // StripUnpermittedFields removes fields the role cannot write per field_permissions policy.
@@ -331,28 +291,27 @@ func StripUnpermittedFields(
 		return data
 	}
 
-	scope := tenant.FromContext(ctx)
-	if tenant.IsPlatformAdminRole(scope.Role) || tenant.IsTenantAdminRole(scope.Role) {
+	// A patch says nothing about whose record it changes, whatever columns it
+	// names; a new record is judged on what it is about to be.
+	var record map[string]any
+	if action == ActionCreate {
+		record = data
+	}
+	if tenant.FromContext(ctx).IsCustomer() {
+		data = withoutCustomFields(data)
+	}
+	hidden := hiddenFields(ctx, tenant.FromContext(ctx), entityKey, action, record)
+	if hidden == nil {
 		return data
 	}
-
-	policy := LoadRolePolicyForScope(ctx, scope.RoleID, scope.Role, scope.TenantID)
-	if policy == nil || len(policy.FieldPermissions) == 0 {
-		return data
-	}
-
-	canon := NormalizeResource(strings.ToLower(strings.TrimSpace(entityKey)))
-	fieldPerms, ok := policy.FieldPermissions[canon]
-	if !ok || len(fieldPerms) == 0 {
-		return data
-	}
-
 	out := make(map[string]any, len(data))
 	for k, v := range data {
-		if allowed, exists := fieldPerms[k]; exists && !allowed {
-			continue
+		if !hidden(k) {
+			out[k] = v
 		}
-		out[k] = v
+	}
+	if values, ok := out[customfields.Column]; ok {
+		out[customfields.Column] = withoutHiddenCustomFields(values, hidden)
 	}
 	return out
 }
@@ -381,7 +340,7 @@ func ReadableSearchFields(ctx context.Context, entityKey string, fields []string
 
 // StripReadRestrictedFields removes fields the caller's role cannot view,
 // based on field_permissions in the role policy where the field is explicitly
-// set to false. This should be applied to entity rows returned by Get/List
+// set to false (see hiddenFields for several roles). This should be applied to entity rows returned by Get/List
 // endpoints. Admins and platform roles bypass all restrictions.
 func StripReadRestrictedFields(
 	ctx context.Context,
@@ -395,21 +354,25 @@ func StripReadRestrictedFields(
 	if tenant.IsPlatformAdminRole(scope.Role) || tenant.IsTenantAdminRole(scope.Role) {
 		return record
 	}
+	// What a company notes on its records in fields of its own is for its
+	// staff, not for the customer who reads their order in the portal.
+	if scope.IsCustomer() {
+		record = withoutCustomFields(record)
+	}
 	canon := NormalizeResource(strings.ToLower(strings.TrimSpace(entityKey)))
-	if canon == "employee" {
+	switch canon {
+	case "employee":
 		record = stripEmployeeCompensation(ctx, scope, record)
+	case "vendor":
+		if !HasPermissionCtx(ctx, "vendorbank", ActionView) {
+			record = withoutFields(record, entitypolicy.VendorBankFields)
+		}
+	case "auditlog", "auditlogs":
+		record = readableAuditEntry(ctx, record)
 	}
-	policy := LoadRolePolicyForScope(ctx, scope.RoleID, scope.Role, scope.TenantID)
-	if policy == nil || len(policy.FieldPermissions) == 0 {
+	hidden := hiddenFields(ctx, scope, entityKey, ActionView, record)
+	if hidden == nil {
 		return record
-	}
-	fieldPerms, ok := policy.FieldPermissions[canon]
-	if !ok || len(fieldPerms) == 0 {
-		return record
-	}
-	hidden := func(field string) bool {
-		allowed, exists := fieldPerms[field]
-		return exists && !allowed
 	}
 	out := make(map[string]any, len(record))
 	for k, v := range record {
@@ -417,6 +380,9 @@ func StripReadRestrictedFields(
 			continue
 		}
 		out[k] = v
+	}
+	if values, ok := out[customfields.Column]; ok {
+		out[customfields.Column] = withoutHiddenCustomFields(values, hidden)
 	}
 	stripNestedFields(out, hidden)
 	return out
@@ -460,15 +426,18 @@ func stripEmployeeCompensation(ctx context.Context, scope tenant.Scope, record m
 	if own || HasPermissionCtx(ctx, "employeecompensation", ActionView) {
 		return record
 	}
+	return withoutFields(record, entitypolicy.EmployeeCompensationFields)
+}
+
+// withoutFields copies record without fields, in its JSON copies too.
+func withoutFields(record map[string]any, fields []string) map[string]any {
 	out := make(map[string]any, len(record))
 	for k, v := range record {
 		out[k] = v
 	}
-	for _, f := range entitypolicy.EmployeeCompensationFields {
+	for _, f := range fields {
 		delete(out, f)
 	}
-	stripNestedFields(out, func(field string) bool {
-		return slices.Contains(entitypolicy.EmployeeCompensationFields, field)
-	})
+	stripNestedFields(out, func(field string) bool { return slices.Contains(fields, field) })
 	return out
 }

@@ -22,6 +22,7 @@ const cashier = (userId: string): TerminalCashier => ({
   role: '',
   roleName: '',
   badgeIds: [`badge-${userId}`],
+  accessEndsAt: 0,
 });
 const signIn = (userId: string): CashierSignIn => ({
   sessionToken: 'server-token',
@@ -78,6 +79,22 @@ describe('unlocking a till with no connection', () => {
     await rememberCashier(TILL, signIn('ali'), cashier('ali'), '7777');
     await forgetCashiers(TILL, [cashier('ali')]);
     expect((await offlineCashiers(TILL)).map((c) => c.userId)).toEqual(['ali']);
+  });
+});
+
+describe('a cashier whose last working day is set', () => {
+  it('opens the till until it ends and never after, by PIN or by badge', async () => {
+    const ends = Math.floor(Date.now() / 1000) + 3600;
+    await rememberCashier(TILL, signIn('mona'), cashier('mona'), '4821');
+    // The roster learned of it after her last sign-in.
+    await forgetCashiers(TILL, [{ ...cashier('mona'), accessEndsAt: ends }]);
+    expect((await unlockOffline(TILL, { pin: '4821', userId: 'mona' })).userId).toBe('mona');
+    vi.spyOn(Date, 'now').mockReturnValue(ends * 1000);
+    expect(await offlineCashiers(TILL)).toEqual([]);
+    for (const who of [{ userId: 'mona' }, { badgeId: 'badge-mona' }, {}]) {
+      await expect(unlockOffline(TILL, { pin: '4821', ...who })).rejects.toThrow(/no connection/);
+    }
+    vi.restoreAllMocks();
   });
 });
 

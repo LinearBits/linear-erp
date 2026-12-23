@@ -1,6 +1,7 @@
 import {
   BarChart3Icon,
   BookOpenTextIcon,
+  CalendarClockIcon,
   Grid3x3Icon,
   LayoutDashboardIcon,
   ScrollTextIcon,
@@ -13,15 +14,16 @@ import { defineModule } from '@linearbits/sdk';
  * `/reports/dashboard` (`getSalesAnalytics`); the transactions report (the
  * hub's general-ledger tab, `getTransactionReport`); the pivot builder
  * (records grouped by one or two fields in the browser, as a table or bars,
- * saved per company in this browser, downloadable as CSV); and the audit
- * trail with each change's before and after.
+ * saved per company in this browser, downloadable as CSV); the email schedules
+ * (reports sent to chosen addresses at set times); and the audit trail with
+ * each change's before and after.
  */
 export default defineModule({
   id: 'reports',
   suite: 'analytics',
   title: 'Reports',
   description:
-    'Headline reports, sales and ledger transactions over any range of company days, a pivot builder, and the audit trail of who changed what.',
+    'Headline reports, sales and ledger transactions over any range of company days, a pivot builder, reports by email on a schedule, and the audit trail of who changed what.',
   icon: BarChart3Icon,
   category: 'Overview',
   order: 10,
@@ -55,6 +57,13 @@ export default defineModule({
       permission: 'reports:view',
       icon: Grid3x3Icon,
       load: () => import('./pages/PivotPage'),
+    },
+    {
+      path: 'schedules',
+      title: 'Email schedules',
+      permission: 'reports:view',
+      icon: CalendarClockIcon,
+      load: () => import('./pages/SchedulesPage'),
     },
     {
       path: 'audit-log',

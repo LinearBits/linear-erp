@@ -19,24 +19,6 @@ const fixtures = (): Record<string, Read> => ({
     data: { items: [{ id: 'sl1', product_id: 'p1', quantity_available: 2 }], total: 1 },
     error: null,
   },
-  'entity:StockLevel:inventory-count-sheet:': {
-    data: {
-      lines: [
-        { key: 'p1|', productId: 'p1', variantId: '', expected: 5, unit: '' },
-        { key: 'p2|', productId: 'p2', variantId: '', expected: 2, unit: '' },
-      ],
-      asOf: '2026-12-01T10:00:00Z',
-      complete: true,
-    },
-    error: null,
-  },
-  'entity:Product:inventory-count-names:': {
-    data: new Map([
-      ['p1|', { name: 'Bolt', variant: '', sku: 'B', codes: ['111'] }],
-      ['p2|', { name: 'Nut', variant: '', sku: 'N', codes: [] }],
-    ]),
-    error: null,
-  },
   'entity:PurchaseOrder:receivable': {
     data: {
       items: [
@@ -163,7 +145,6 @@ import { invalidateErpResources } from '@erp-platform/api/useErpResource';
 import { listEntities } from '@erp-platform/api/client';
 import AdjustStockPage from './AdjustStockPage';
 import NewTransferPage from './NewTransferPage';
-import CountSheetPage from './CountSheetPage';
 import ReceiveOrderPage from './ReceiveOrderPage';
 import QuickReceivePage from './QuickReceivePage';
 
@@ -439,54 +420,24 @@ describe('NewTransferPage', () => {
     );
   });
 
+  it('opens with the transfer another page asked for, as far as the stock goes', () => {
+    show(
+      NewTransferPage,
+      '/erp/inventory/new-transfer?from=w1&to=w2&item=p1%7C%7C5&item=gone%7C%7C1',
+    );
+    expect(screen.getByRole('textbox', { name: 'From warehouse' })).toHaveProperty('value', 'w1');
+    expect(screen.getByRole('textbox', { name: 'To warehouse' })).toHaveProperty('value', 'w2');
+    expect(screen.getByRole('combobox', { name: 'Item 1' })).toHaveProperty('value', 'sl1');
+    expect(screen.getByRole('spinbutton', { name: 'Quantity' })).toHaveProperty('value', '2');
+    expect(screen.queryByRole('combobox', { name: 'Item 2' })).toBeNull();
+    expect(screen.getByText(/1 suggested item no longer available here/)).toBeTruthy();
+  });
+
   it('asks before Cancel drops the transfer', () => {
     show(NewTransferPage, '/erp/inventory/new-transfer');
     type('From warehouse', 'w1');
     fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
     expect(screen.getByRole('alertdialog', { name: 'Discard changes?' })).toBeTruthy();
-  });
-});
-
-describe('CountSheetPage', () => {
-  const url = '/erp/inventory/count?warehouse=w1';
-
-  it('lists the lines and gets them back after a search finds none', () => {
-    show(CountSheetPage, url);
-    expect(screen.getByRole('textbox', { name: 'Counted Bolt' })).toBeTruthy();
-    fireEvent.change(screen.getByRole('searchbox', { name: 'Find a line' }), {
-      target: { value: 'zzz' },
-    });
-    expect(screen.getByText('No line matches “zzz”')).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: 'Show every line' }));
-    expect(screen.getByRole('textbox', { name: 'Counted Nut' })).toBeTruthy();
-  });
-
-  it('asks before leaving a count that has quantities in it', () => {
-    show(CountSheetPage, url);
-    fireEvent.change(screen.getByRole('textbox', { name: 'Counted Bolt' }), {
-      target: { value: '3' },
-    });
-    fireEvent.click(screen.getByRole('link', { name: 'Stock counts' }));
-    const ask = screen.getByRole('alertdialog', { name: 'Leave the count?' });
-    expect(where()).toBe(url);
-    fireEvent.click(within(ask).getByRole('button', { name: 'Discard changes' }));
-    expect(where()).toBe('/erp/inventory/counts');
-  });
-
-  it('asks before leaving notes that were not recorded', () => {
-    show(CountSheetPage, url);
-    type('Notes', 'Top shelf damp');
-    fireEvent.click(screen.getByRole('link', { name: 'Stock counts' }));
-    const ask = screen.getByRole('alertdialog', { name: 'Leave the count?' });
-    expect(within(ask).getByText('The notes you wrote have not been recorded.')).toBeTruthy();
-    expect(where()).toBe(url);
-  });
-
-  it('keeps the kind of count and the view in the address', () => {
-    show(CountSheetPage, `${url}&type=cycle_count&view=uncounted`);
-    expect(screen.getByRole('button', { name: /Cycle count/, pressed: true })).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: /Full count/ }));
-    expect(where()).toBe(`${url}&view=uncounted`);
   });
 });
 
@@ -517,6 +468,26 @@ describe('ReceiveOrderPage', () => {
     expect(callErpFunction).toHaveBeenCalledWith(
       'receivePurchaseOrder',
       expect.objectContaining({ purchase_order_id: 'po1', warehouse_id: 'w1' }),
+    );
+  });
+
+  it('starts at the warehouse the order is for and says which bin each item goes in', async () => {
+    const one = reads['entity:PurchaseOrder:one:']!;
+    one.data = { ...(one.data as object), warehouse_id: 'w7' };
+    reads['entity:ProductWarehouseSetting:bins:w7:'] = {
+      data: (productId: string) => (productId === 'p1' ? 'A-3' : ''),
+      error: null,
+    };
+    callErpFunction.mockResolvedValue({ receipt_number: 'GR-9', receipt_id: 'r9' });
+    show(ReceiveOrderPage, url);
+    expect(screen.getByRole('textbox', { name: 'Warehouse' })).toHaveProperty('value', 'w7');
+    expect(screen.getByText('Bin A-3')).toBeTruthy();
+    submitForm(screen.getByRole('spinbutton', { name: 'Bolt: quantity received' }));
+    await waitFor(() =>
+      expect(callErpFunction).toHaveBeenCalledWith(
+        'receivePurchaseOrder',
+        expect.objectContaining({ purchase_order_id: 'po1', warehouse_id: 'w7' }),
+      ),
     );
   });
 

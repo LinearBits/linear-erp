@@ -1,10 +1,9 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { Btn, chromeText, cn, Field, INPUT_CLS, TextInput, useToast } from '@linearbits/sdk/ui';
+import { Btn, chromeText, cn, Field, TextInput, useToast } from '@linearbits/sdk/ui';
 import { localIsoDay } from '@erp/kit/days';
 import { formatMoney } from '@erp/kit/format';
-import { callErpFunction, listEntities } from '@erp-platform/api/client';
-import { invalidateErpResources, useErpResource } from '@erp-platform/api/useErpResource';
-import { useErpBootstrap, useErpCan } from '@erp/hooks/useErpSession';
+import { callErpFunction } from '@erp-platform/api/client';
+import { invalidateErpResources } from '@erp-platform/api/useErpResource';
 import { ErpFormError, focusFirstInvalid } from '@erp/components/ErpFormError';
 import { Sheet } from '@erp/components/Sheet';
 import { useUnsavedChanges } from '@erp/components/UnsavedChanges';
@@ -15,6 +14,7 @@ import {
   type LiabilityKey,
   type RemitField,
 } from '../lib/liabilities';
+import { PaidFromSelect, usePaidFromAccounts } from './PaidFromSelect';
 
 /** A remittance being recorded; its id is chosen when the sheet opens, so a retry saves once. */
 export interface Remitting {
@@ -49,26 +49,7 @@ export function RemitSheet({
   readonly onRemitted: () => void;
 }) {
   const toast = useToast();
-  const can = useErpCan();
-  const enabled = useErpBootstrap().data?.enabledModules;
-  const financeOn = !enabled || enabled.size === 0 || enabled.has('finance');
-  // Payroll pays from a cash or bank account only: the server refuses any other.
-  const accounts = useErpResource(
-    financeOn && can('account:view') ? 'entity:Account:payroll-paid-from' : null,
-    (signal) =>
-      listEntities('Account', {
-        filter: {
-          account_type: 'asset',
-          // The server compares the subtype lowercased; a stored "Bank" counts.
-          account_subtype: { $in: ['cash', 'bank', 'Cash', 'Bank', 'CASH', 'BANK'] },
-          is_active: true,
-        },
-        sort: 'account_code',
-        size: 100,
-        fields: ['id', 'account_code', 'account_name'],
-        signal,
-      }),
-  );
+  const accounts = usePaidFromAccounts();
   const decimals = currencyDecimals(currency);
   const formRef = useRef<HTMLFormElement>(null);
   const [initial] = useState(() => ({
@@ -201,28 +182,12 @@ export function RemitSheet({
           hint="The bank or cash account the money left."
           error={fieldError('accountId')}
         >
-          <select
-            className={cn(INPUT_CLS, 'erp-select')}
-            name="payment_account_id"
+          <PaidFromSelect
+            accounts={accounts}
             value={accountId}
+            onChange={edit('accountId', setAccountId)}
             required
-            onChange={(e) => edit('accountId', setAccountId)(e.target.value)}
-          >
-            <option value="">
-              {accounts.data
-                ? accounts.data.items.length
-                  ? 'Choose an account…'
-                  : 'No active cash or bank accounts'
-                : accounts.error
-                  ? "Couldn't load accounts. Close and try again."
-                  : 'Loading accounts…'}
-            </option>
-            {(accounts.data?.items ?? []).map((a) => (
-              <option key={String(a['id'])} value={String(a['id'])}>
-                {[a['account_code'], a['account_name']].filter(Boolean).join(' · ')}
-              </option>
-            ))}
-          </select>
+          />
         </Field>
         <Field label="Payment date" required error={fieldError('date')}>
           <TextInput

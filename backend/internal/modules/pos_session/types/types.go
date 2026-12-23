@@ -6,6 +6,7 @@ import (
 	"time"
 
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
+	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 )
 
 // Token role markers used in `claims.Role` so other code paths can distinguish
@@ -39,6 +40,9 @@ type Service interface {
 	UnbindDevice(ctx context.Context, tenantID, companyID, deviceID string) error
 	CashierLogin(ctx context.Context, req CashierLoginRequest, clientIP string) (*CashierLoginResponse, error)
 	CashierLogout(ctx context.Context, req CashierLogoutRequest) error
+	// ClockStaff clocks a person in or out at the till, proved as at sign-in,
+	// without signing them in there.
+	ClockStaff(ctx context.Context, req StaffClockRequest, clientIP string) (*StaffClockResponse, error)
 	CashierRefresh(ctx context.Context, req CashierRefreshRequest, clientIP string) (*CashierRefreshResponse, error)
 
 	// Device-link pairing (admin-initiated; terminal-claimed).
@@ -141,6 +145,21 @@ type CashierLoginResponse struct {
 	EffectivePermissions map[string]map[string]bool `json:"effective_permissions,omitempty"`
 }
 
+// StaffClockRequest clocks the person the credentials prove in ("in") or out
+// ("out") at the paired till.
+type StaffClockRequest struct {
+	CashierLoginRequest
+	Action string `json:"action"`
+}
+
+type StaffClockResponse struct {
+	UserID     string     `json:"user_id"`
+	EmployeeID string     `json:"employee_id"`
+	Action     string     `json:"action"`
+	ClockIn    time.Time  `json:"clock_in"`
+	ClockOut   *time.Time `json:"clock_out,omitempty"`
+}
+
 type CashierLogoutRequest struct {
 	SessionToken string `json:"session_token,omitempty"`
 }
@@ -189,17 +208,23 @@ type CashierBundleItem struct {
 	RoleName  string   `json:"role_name,omitempty"`
 	BadgeIDs  []string `json:"badge_ids"`
 	UpdatedAt int64    `json:"updated_at,omitempty"`
+	// AccessEndsAt (epoch seconds) is when the last working day of somebody
+	// who is leaving ends: a till without a connection stops letting them in
+	// then. Absent for everyone else.
+	AccessEndsAt int64 `json:"access_ends_at,omitempty"`
 }
 
 type CashierBundleResponse struct {
-	DeviceID        string              `json:"device_id"`
-	RegisterID      string              `json:"register_id"`
-	CompanyID       string              `json:"company_id,omitempty"`
-	TenantID        string              `json:"tenant_id"`
-	IssuedAt        int64               `json:"issued_at"`
-	TTLSeconds      int64               `json:"ttl_seconds"`
-	QuickPinEnabled bool                `json:"quick_pin_enabled,omitempty"`
-	Cashiers        []CashierBundleItem `json:"cashiers"`
+	DeviceID        string `json:"device_id"`
+	RegisterID      string `json:"register_id"`
+	CompanyID       string `json:"company_id,omitempty"`
+	TenantID        string `json:"tenant_id"`
+	IssuedAt        int64  `json:"issued_at"`
+	TTLSeconds      int64  `json:"ttl_seconds"`
+	QuickPinEnabled bool   `json:"quick_pin_enabled,omitempty"`
+	// ClockEnabled: staff can clock in and out at this till (HR is on).
+	ClockEnabled bool                `json:"clock_enabled,omitempty"`
+	Cashiers     []CashierBundleItem `json:"cashiers"`
 }
 
 // ── Tenant Security DTOs ─────────────────────────────────────────────
@@ -227,10 +252,16 @@ type PinRecord struct {
 	UserID string `json:"user_id"`
 	// EmployeeID is the employee record the PIN belongs to; the cashier
 	// session token carries it as the employee_id claim.
-	EmployeeID          string    `json:"employee_id"`
-	TenantID            string    `json:"tenant_id"`
-	RoleTier            string    `json:"role_tier"`
-	RoleName            string    `json:"role_name,omitempty"`
+	EmployeeID string `json:"employee_id"`
+	TenantID   string `json:"tenant_id"`
+	RoleTier   string `json:"role_tier"`
+	RoleName   string `json:"role_name,omitempty"`
+	// Roles are the roles the person holds in the company, strongest first:
+	// what one of them never allows or hides holds at the till too.
+	Roles []tenant.RoleGrant `json:"roles,omitempty"`
+	// Branches are the branches the role they work this till with is limited
+	// to; empty for every branch.
+	Branches            []string  `json:"branches,omitempty"`
 	PinHash             string    `json:"pin_hash"`
 	AllowedWarehouseIDs []string  `json:"allowed_warehouse_ids,omitempty"`
 	AllowedRegisterIDs  []string  `json:"allowed_register_ids,omitempty"`

@@ -19,9 +19,12 @@ type ProcessSaleRequest struct {
 	SessionID    string `json:"session_id"`
 	// QueuedAt is set by an offline terminal replaying a queued sale: a session
 	// that closed after this time still takes the sale, as a late sale.
-	QueuedAt       *time.Time         `json:"queued_at,omitempty"`
-	CartTabID      string             `json:"cart_tab_id,omitempty"`
-	CashierName    string             `json:"cashier_name"`
+	QueuedAt    *time.Time `json:"queued_at,omitempty"`
+	CartTabID   string     `json:"cart_tab_id,omitempty"`
+	CashierName string     `json:"cashier_name"`
+	// SalesRepID is the employee who sold it, when that is not the cashier:
+	// they earn its commission. Empty, the cashier does.
+	SalesRepID     string             `json:"sales_rep_id,omitempty"`
 	Items          []ProcessSaleItem  `json:"items"`
 	PaymentDetails SalePaymentDetails `json:"payment_details"`
 	SplitPayments  json.RawMessage    `json:"split_payments,omitempty"`
@@ -58,11 +61,24 @@ type ProcessSaleRequest struct {
 	TipAmount   decimal.Decimal `json:"tip_amount"`
 	WarehouseID string          `json:"warehouse_id"`
 	Notes       string          `json:"notes"`
+	// VerifiedAge is the age the cashier saw on an identity document that the
+	// buyer has at least. A product that needs an age check is refused without
+	// it. The buyer's birth date is never sent or kept.
+	VerifiedAge int `json:"verified_age,omitempty"`
 	// IdempotencyKey is required: a retried checkout with the same key
 	// returns the first attempt's sale instead of ringing it up again.
 	IdempotencyKey string `json:"idempotency_key"`
-	TenantID       string `json:"tenant_id"`
-	CompanyID      string `json:"company_id"`
+	// OrderType is how a table-service order leaves the kitchen: dine_in,
+	// takeaway or delivery. ServiceCharge is the charge the till took on it,
+	// before tax is added; it is part of Total and must be the company's own
+	// (Settings → POS).
+	OrderType     string           `json:"order_type,omitempty"`
+	ServiceCharge *decimal.Decimal `json:"service_charge,omitempty"`
+	// OnlineOrderID is the order from the public page this sale takes the money
+	// for. It is finished with the sale, and only once.
+	OnlineOrderID string `json:"online_order_id,omitempty"`
+	TenantID      string `json:"tenant_id"`
+	CompanyID     string `json:"company_id"`
 }
 
 // SalePaymentDetails are the tender references a sale records beside its
@@ -70,6 +86,9 @@ type ProcessSaleRequest struct {
 type SalePaymentDetails struct {
 	// CardReferences are the card terminal's references of the card tenders.
 	CardReferences []SaleCardReference `json:"card_references,omitempty"`
+	// TenderReferences are the references of the mobile wallet, bank transfer
+	// and cheque tenders.
+	TenderReferences []SaleTenderReference `json:"tender_references,omitempty"`
 	// ExchangeReturnID is the return whose exchange credit the sale's
 	// exchange_credit tender spends.
 	ExchangeReturnID string `json:"exchange_return_id,omitempty"`
@@ -81,6 +100,14 @@ type SalePaymentDetails struct {
 
 // SaleCardReference is one card tender's terminal reference.
 type SaleCardReference struct {
+	Amount    decimal.Decimal `json:"amount"`
+	Reference string          `json:"reference"`
+}
+
+// SaleTenderReference is one wallet, bank transfer or cheque tender's
+// reference: a transaction number, or the number on the cheque.
+type SaleTenderReference struct {
+	Method    string          `json:"method"`
 	Amount    decimal.Decimal `json:"amount"`
 	Reference string          `json:"reference"`
 }
@@ -125,10 +152,16 @@ type ProcessSaleItem struct {
 	SerialNumbers     []string        `json:"serial_numbers,omitempty"`
 	Batches           []SaleBatchPick `json:"batches,omitempty"`
 	ModifierOptionIDs []string        `json:"modifier_option_ids,omitempty"`
-	OpenPrice         bool            `json:"open_price,omitempty"`
+	// Components are what one unit of a bundle was made of when it was sold;
+	// the server fills them in, and they are what leaves stock.
+	Components []SaleComponent `json:"components,omitempty"`
+	OpenPrice  bool            `json:"open_price,omitempty"`
 	// AppointmentID charges a booking on the line: the sale bills it, so
 	// completing the booking raises no invoice.
 	AppointmentID string `json:"appointment_id,omitempty"`
+	// IsServiceCharge marks the line the server adds for the sale's service
+	// charge; a request never sends one.
+	IsServiceCharge bool `json:"is_service_charge,omitempty"`
 }
 
 // SaleLineTax is one tax rule's part of a sale line's tax.
@@ -137,6 +170,16 @@ type SaleLineTax struct {
 	Name   string  `json:"tax_name,omitempty"`
 	Rate   float64 `json:"tax_rate"`
 	Amount float64 `json:"tax_amount"`
+}
+
+// SaleComponent is a part of a bundle a line sells: how much of it one unit
+// takes, and the batches the whole line took it from.
+type SaleComponent struct {
+	ProductID string          `json:"product_id"`
+	VariantID string          `json:"variant_id,omitempty"`
+	Name      string          `json:"product_name,omitempty"`
+	Quantity  float64         `json:"quantity"`
+	Batches   []SaleBatchPick `json:"batches,omitempty"`
 }
 
 // SaleBatchPick is a quantity taken from (or returned to) one batch.

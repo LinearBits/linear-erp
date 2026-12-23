@@ -2,6 +2,7 @@ package service
 
 import (
 	"context"
+	"fmt"
 	"strings"
 	"time"
 
@@ -131,7 +132,7 @@ func NormalizeMemberUpdate(_ context.Context, data map[string]any) error {
 }
 
 // NormalizeMembershipTierCreate validates and normalizes MembershipTier payloads.
-func NormalizeMembershipTierCreate(_ context.Context, data map[string]any) error {
+func NormalizeMembershipTierCreate(ctx context.Context, data map[string]any) error {
 	if data == nil {
 		return apperr.Validation("data is required")
 	}
@@ -168,6 +169,12 @@ func NormalizeMembershipTierCreate(_ context.Context, data map[string]any) error
 	if desc := strings.TrimSpace(conv.AsString(data["description"])); desc != "" {
 		data["description"] = desc
 	}
+	if err := normalizeTierTerms(data); err != nil {
+		return err
+	}
+	if err := CheckTierTerms(ctx, data); err != nil {
+		return err
+	}
 
 	return entityplugin.NormalizeStatusRule(data, entityplugin.StatusRule{Allowed: membershipTierStatuses, Default: "active", Message: "invalid membership status"}, false)
 }
@@ -194,5 +201,46 @@ func NormalizeMembershipTierUpdate(_ context.Context, data map[string]any) error
 		data["discount_percent"] = fVal
 	}
 	entityplugin.NormalizeNullableString(data, "description")
+	if err := normalizeTierTerms(data); err != nil {
+		return err
+	}
 	return entityplugin.NormalizeStatusRule(data, entityplugin.StatusRule{Allowed: membershipTierStatuses, Default: "", Message: "invalid membership status"}, true)
+}
+
+// maxPeriodMonths is ten years.
+const maxPeriodMonths = 120
+
+// normalizeTierTerms reads what a tier costs and how long one payment lasts;
+// blank is neither.
+func normalizeTierTerms(data map[string]any) error {
+	entityplugin.NormalizeNullableString(data, "product_id")
+	for _, field := range []string{"price", "period_months"} {
+		if val, ok := data[field]; ok && entityplugin.IsBlank(val) {
+			data[field] = nil
+		}
+	}
+	if val := data["price"]; val != nil {
+		price, ok := conv.AsFloat64(val)
+		if !ok || price < 0 {
+			return apperr.Validation("the price must be zero or more")
+		}
+		data["price"] = price
+	}
+	if val := data["period_months"]; val != nil {
+		months, ok := conv.AsFloat64(val)
+		if !ok || months != float64(int(months)) || months < 1 || months > maxPeriodMonths {
+			return apperr.Validation(fmt.Sprintf("a period is 1 to %d whole months", maxPeriodMonths))
+		}
+		data["period_months"] = int(months)
+	}
+	return nil
+}
+
+// CheckTierTerms refuses a price without a period: nobody would know what it
+// pays for. An update runs it on the stored tier merged with the patch.
+func CheckTierTerms(_ context.Context, data map[string]any) error {
+	if conv.ToFloat64(data["price"]) > 0 && conv.ToFloat64(data["period_months"]) <= 0 {
+		return apperr.Validation("say how many months the price pays for")
+	}
+	return nil
 }

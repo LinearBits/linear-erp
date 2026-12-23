@@ -2,11 +2,13 @@ package logging
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	stdlog "log"
 	"log/slog"
 	"os"
+	"slices"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -287,7 +289,13 @@ func DomainEvent(ctx context.Context, event string, attrs ...slog.Attr) {
 	L(ctx).LogAttrs(ctx, slog.LevelInfo, event, all...)
 }
 
+// InfraEvent records an infrastructure event. A failure that is only the caller
+// giving up (a closed page, a server stopping) is recorded at info, so it never
+// counts towards the error-rate alert; a timeout keeps its level.
 func InfraEvent(ctx context.Context, level slog.Level, event string, attrs ...slog.Attr) {
+	if level > slog.LevelInfo && gaveUp(ctx, attrs) {
+		level = slog.LevelInfo
+	}
 	all := append([]slog.Attr{
 		slog.String(FieldEvent, event),
 		slog.String(FieldEventCategory, "infra"),
@@ -295,4 +303,15 @@ func InfraEvent(ctx context.Context, level slog.Level, event string, attrs ...sl
 	}, attrs...)
 	// Use event name as the primary message
 	L(ctx).LogAttrs(ctx, level, event, all...)
+}
+
+// gaveUp reports whether ctx was canceled and the error in attrs is that
+// cancellation, not a failure that happened beside it.
+func gaveUp(ctx context.Context, attrs []slog.Attr) bool {
+	if ctx == nil || !errors.Is(ctx.Err(), context.Canceled) {
+		return false
+	}
+	return slices.ContainsFunc(attrs, func(a slog.Attr) bool {
+		return a.Key == "error" && strings.Contains(a.Value.String(), context.Canceled.Error())
+	})
 }

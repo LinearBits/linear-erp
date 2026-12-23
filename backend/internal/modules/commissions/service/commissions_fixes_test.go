@@ -420,6 +420,10 @@ func TestPlanSaleVoid(t *testing.T) {
 			entry("r1", "return_clawback", "paid", -4, map[string]any{"source_entry_id": "a"}),
 			entry("r2", "return_clawback", "pending", -2, map[string]any{"source_entry_id": "a"}),
 		}, []string{"r2"}, map[string]float64{"a": -6}},
+		{"what payroll is paying is clawed back, not voided", []map[string]any{
+			entry("a", "sale", "approved", 10, map[string]any{"payroll_item_id": "p1"}),
+			entry("r1", "return_clawback", "approved", -4, map[string]any{"source_entry_id": "a", "payroll_item_id": "p1"}),
+		}, nil, map[string]float64{"a": -6}},
 		{"existing void clawback makes it idempotent", []map[string]any{
 			entry("a", "sale", "paid", 10, nil),
 			entry("v", "void_clawback", "pending", -10, map[string]any{"source_entry_id": "a"}),

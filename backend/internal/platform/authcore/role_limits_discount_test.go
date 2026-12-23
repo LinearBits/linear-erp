@@ -2,7 +2,7 @@ package authcore
 
 import "testing"
 
-// The discount caps come from shared/rbac/manifest.yaml, the table the POS
+// The discount caps come from rbac_catalog.generated.go, the table the POS
 // checks against too; tenant-admin aliases share tenant_admin's cap and
 // unlisted roles may give no manual discount.
 func TestGetRoleLimitsDiscountCaps(t *testing.T) {

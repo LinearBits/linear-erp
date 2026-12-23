@@ -11,6 +11,7 @@ import (
 	"github.com/LinearBits/linear-erp/internal/pkg/conv"
 	"github.com/LinearBits/linear-erp/internal/platform/db"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
+	"github.com/LinearBits/linear-erp/internal/platform/pluginkit"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 )
 
@@ -98,9 +99,11 @@ type promotionsPort struct {
 }
 
 // NewPromotionsPort returns the sales.promotions capability provider.
-func NewPromotionsPort(repo plugincaps.CRUDPort, promotions plugincaps.PromotionsLookupPort, customerLookup plugincaps.CustomerLookupPort) plugincaps.SalesPromotionsPort {
+func NewPromotionsPort(
+	repo plugincaps.CRUDPort, promotions plugincaps.PromotionsLookupPort, customerLookup plugincaps.CustomerLookupPort, registry pluginkit.ServiceRegistry,
+) plugincaps.SalesPromotionsPort {
 	return promotionsPort{
-		engine:     service.NewPromotionEngine(repo, promotions, customerLookup),
+		engine:     service.NewPromotionEngine(repo, promotions, customerLookup).WithSegments(registry),
 		repo:       repo,
 		promotions: promotions,
 	}

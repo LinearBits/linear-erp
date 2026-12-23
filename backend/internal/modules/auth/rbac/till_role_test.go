@@ -19,8 +19,15 @@ func TestRoleChangesCarryTheTillRole(t *testing.T) {
 		change   func(context.Context, *Service) error
 		want     string
 	}{
-		"assigned another role": {"manager", func(ctx context.Context, s *Service) error {
+		"given one more role": {"manager", func(ctx context.Context, s *Service) error {
 			_, err := s.AssignUserRole(ctx, authtypes.AssignUserRoleRequest{UserID: "mona", RoleType: cashier, CompanyID: "c1"})
+			return err
+		}, "manager"},
+		"one of two roles removed": {"manager", func(ctx context.Context, s *Service) error {
+			if _, err := s.AssignUserRole(ctx, authtypes.AssignUserRoleRequest{UserID: "mona", RoleType: cashier, CompanyID: "c1"}); err != nil {
+				return err
+			}
+			_, err := s.RevokeUserRole(ctx, authtypes.RevokeUserRoleRequest{AssignmentID: "r1"})
 			return err
 		}, "cashier"},
 		"assignment changed": {"Manager", func(ctx context.Context, s *Service) error {

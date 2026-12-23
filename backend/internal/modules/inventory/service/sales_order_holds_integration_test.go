@@ -32,7 +32,7 @@ func (f *invoiceStockFixture) order(qty float64) map[string]any {
 func TestSalesOrderHoldsItsStock(t *testing.T) {
 	f := newInvoiceStockFixture(t)
 	t.Cleanup(func() {
-		_, _ = f.pool.Exec(t.Context(), `DELETE FROM supply.stock_reservations WHERE tenant_id = $1`, f.tenantID)
+		_, _ = f.pool.Exec(t.Context(), `DELETE FROM stock_reservations WHERE tenant_id = $1`, f.tenantID)
 	})
 	startAvailable, _ := f.stock()
 

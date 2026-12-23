@@ -23,6 +23,8 @@ export interface QuickStats {
   readonly soldOrderCount?: number;
   readonly purchaseOrderCount?: number;
   readonly serialCount?: number;
+  /** The figures are those of the viewer's own locations; company-wide ones are left out. */
+  readonly branches_only?: boolean;
 }
 
 export interface Navigation {
@@ -123,6 +125,11 @@ export function ProductSummary({
               At the till
             </Chip>
           )}
+          {product['requires_age_verification'] === true && (
+            <Chip tone="warn" icon={null}>
+              {`Buyer ${num(product['min_age']) || 18} or older`}
+            </Chip>
+          )}
           <Btn
             size="xs"
             variant="ghost"
@@ -181,7 +188,9 @@ export function ProductFigures({
         <StatTile
           label="On hand"
           value={`${formatQuantity(onHand)}${unit ? ` ${unit}` : ''}`}
-          hint={stocked ? 'Every warehouse' : 'Not stocked'}
+          hint={
+            stocked ? (s.branches_only ? 'In your locations' : 'Every warehouse') : 'Not stocked'
+          }
           tone={stocked ? HEALTH_TILE[health] : 'neutral'}
         />
         <StatTile
@@ -189,16 +198,20 @@ export function ProductFigures({
           value={formatQuantity(num(s.forecastedQty))}
           hint={`${formatQuantity(num(s.total_reserved))} reserved`}
         />
-        <StatTile
-          label="Sold"
-          value={formatQuantity(num(s.soldQty))}
-          hint={`${countOf(num(s.soldOrderCount), 'sale')}, net of returns`}
-        />
-        <StatTile
-          label="Purchase orders"
-          value={formatCount(num(s.purchaseOrderCount))}
-          hint="Include this product"
-        />
+        {!s.branches_only && (
+          <>
+            <StatTile
+              label="Sold"
+              value={formatQuantity(num(s.soldQty))}
+              hint={`${countOf(num(s.soldOrderCount), 'sale')}, net of returns`}
+            />
+            <StatTile
+              label="Purchase orders"
+              value={formatCount(num(s.purchaseOrderCount))}
+              hint="Include this product"
+            />
+          </>
+        )}
         <StatTile
           label="Movements"
           value={formatCount(num(s.inCount) + num(s.outCount))}

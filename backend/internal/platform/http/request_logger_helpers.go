@@ -28,6 +28,25 @@ func routePattern(r *http.Request) string {
 	return r.URL.Path
 }
 
+// loggedPath is the request's path without what its route calls a secret: such
+// an address opens or spends something for whoever holds it.
+func loggedPath(r *http.Request) string {
+	path := r.URL.Path
+	rc := chi.RouteContext(r.Context())
+	if rc == nil {
+		return path
+	}
+	for i, key := range rc.URLParams.Keys {
+		switch key {
+		case "secret", "token", "code":
+			if value := rc.URLParams.Values[i]; value != "" {
+				path = strings.ReplaceAll(path, value, "[redacted]")
+			}
+		}
+	}
+	return path
+}
+
 func matchedRoutePattern(r *http.Request) string {
 	if rc := chi.RouteContext(r.Context()); rc != nil {
 		return rc.RoutePattern()

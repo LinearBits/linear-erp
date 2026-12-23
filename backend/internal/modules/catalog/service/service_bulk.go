@@ -285,6 +285,9 @@ func (s *DefaultService) bulkUpdateProduct(
 				}
 				return err
 			}
+			if err := s.refuseMoveOfMadeProduct(ctx, u.ID); err != nil {
+				return err
+			}
 			u.Data["category_id"] = nil
 			u.Data["category_ids"] = []byte("[]")
 			moving = true

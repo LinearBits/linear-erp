@@ -142,7 +142,8 @@ func (s *DefaultService) GetInventoryHubStats(
 // valuation and COGS reports are), not to everyone with the stock view a
 // cashier holds. The cached stats are shared, so they are copied first.
 func (s *DefaultService) hubStatsFor(ctx context.Context, stats *types.GetInventoryHubStatsResponse) *types.GetInventoryHubStatsResponse {
-	if s.auth == nil || s.auth.CheckPermission(plugincaps.WithSilentPermissionCheck(ctx), "inventory_reports", plugincaps.ActionView) == nil {
+	if s.auth == nil || (s.auth.CheckPermission(plugincaps.WithSilentPermissionCheck(ctx), "inventory_reports", plugincaps.ActionView) == nil &&
+		plugincaps.SeesProductCost(ctx, s.auth)) {
 		return stats
 	}
 	out := *stats

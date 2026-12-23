@@ -6,6 +6,7 @@ import type { ErpRecord } from '@erp/kit/entity';
 import { formatCount } from '@erp/kit/format';
 import { getEntity } from '@erp-platform/api/client';
 import { useErpResource } from '@erp-platform/api/useErpResource';
+import { AttachmentsPanel } from '@erp/components/AttachmentsPanel';
 import { ButtonLink } from '@erp/components/ButtonLink';
 import { LoadFailed } from '@erp/components/CommerceBlocks';
 import { ErpGrid, ErpStack } from '@erp/components/PageKit';
@@ -49,6 +50,8 @@ export function ExpenseDetailSheet({
   const receipts = receiptUrls(record);
   const status = String(record?.['status'] ?? '');
   const rejection = record?.['rejection_reason'];
+  const supplierName = typeof record?.['supplier_name'] === 'string' ? record['supplier_name'] : '';
+  const tax = Number(record?.['tax_amount'] ?? 0);
 
   return (
     <Sheet
@@ -85,6 +88,18 @@ export function ExpenseDetailSheet({
                 </Chip>
               </dd>
             </div>
+            {supplierName && (
+              <div>
+                <dt className={cn(chromeText.xs, 'text-ink3')}>Bought from</dt>
+                <dd className="m-0 text-ink">{supplierName}</dd>
+              </div>
+            )}
+            {tax > 0 && (
+              <div>
+                <dt className={cn(chromeText.xs, 'text-ink3')}>Tax included</dt>
+                <dd className="erp-num m-0 text-ink">{money(tax)}</dd>
+              </div>
+            )}
             {typeof rejection === 'string' && rejection && (
               <div className="col-span-2">
                 <dt className={cn(chromeText.xs, 'text-ink3')}>Why it was rejected</dt>
@@ -92,15 +107,24 @@ export function ExpenseDetailSheet({
               </div>
             )}
           </dl>
-          <ErpStack as="section" tight aria-label="Receipts">
-            <h3 className={cn(chromeText.xs, 'font-semibold uppercase tracking-wide text-ink3')}>
-              Receipts ({formatCount(receipts.length)})
-            </h3>
-            {receipts.length === 0 ? (
-              <p className={cn(chromeText.sm, 'text-ink3')}>
-                No receipt is attached to this expense.
-              </p>
-            ) : (
+          <AttachmentsPanel
+            entity="Expense"
+            recordId={expenseId}
+            title="Receipts"
+            kind="receipt"
+            addLabel="Add receipt"
+            emptyText={
+              receipts.length > 0
+                ? 'Receipts sent in by link are below.'
+                : 'No receipt is kept with this expense.'
+            }
+            always
+          />
+          {receipts.length > 0 && (
+            <ErpStack as="section" tight aria-label="Receipts sent in by link">
+              <h3 className={cn(chromeText.xs, 'font-semibold uppercase tracking-wide text-ink3')}>
+                Sent in by link ({formatCount(receipts.length)})
+              </h3>
               <ErpGrid as="ul" min="9rem">
                 {receipts.map((url, i) => (
                   <li key={url}>
@@ -133,8 +157,8 @@ export function ExpenseDetailSheet({
                   </li>
                 ))}
               </ErpGrid>
-            )}
-          </ErpStack>
+            </ErpStack>
+          )}
           <Link
             to={financePath('expenses', { record: expenseId })}
             className={cn(

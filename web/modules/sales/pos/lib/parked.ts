@@ -1,7 +1,10 @@
 import type { TaxSettings } from './checkout';
 import type { CartDiscount, CartLine, CartModifier, GiftCardSale, LineDiscount } from './cart';
+import { parsePackTiers } from './packTiers';
 import { GIFT_CARD_PRODUCT_ID, GIFT_CARD_TAX, normalizeCardNumber } from './giftCardSale';
+import { parsePicks } from './lineTracking';
 import { measuredUnit } from './measured';
+import { parseOrderType, type OrderType } from './tableService';
 
 /**
  * Parked carts (linear-erp terminal "hold / recall"): a cart put aside on one
@@ -31,6 +34,14 @@ export interface ParkedExchangeCredit {
   readonly customerId?: string | undefined;
 }
 
+/** The online order a cart was made from, finished by the sale that pays for it. */
+export interface OnlineOrderRef {
+  readonly id: string;
+  readonly number: string;
+  /** What the guest was told it costs. */
+  readonly total: number;
+}
+
 export interface ParkedCart {
   readonly id: string;
   readonly registerId: string;
@@ -48,6 +59,11 @@ export interface ParkedCart {
   readonly table?: ParkedTable | undefined;
   /** Kitchen tickets already fired for this order, settled when it is paid. */
   readonly ticketIds?: readonly string[] | undefined;
+  /** Dine in, takeaway or delivery, on a till that serves tables. */
+  readonly orderType?: OrderType | undefined;
+  /** Who sold the order, when that is not the cashier. */
+  readonly salesRepId?: string | undefined;
+  readonly onlineOrder?: OnlineOrderRef | undefined;
   readonly server?:
     | {
         readonly state: 'pending' | 'confirmed';
@@ -145,13 +161,18 @@ function parseLine(raw: unknown): CartLine | null {
   const kitchenNotes = text(row['kitchenNotes']) || undefined;
   const openRaw = finite(row['openPrice']);
   const listPrice = finite(row['listPrice']);
+  const packTiers = parsePackTiers(row['packTiers']);
   const openPrice = openRaw !== null && openRaw > 0 ? openRaw : undefined;
   const firedRaw = finite(row['firedQuantity']);
   const firedQuantity = firedRaw !== null && firedRaw > 0 ? firedRaw : undefined;
+  const minAge = finite(row['minAge']);
   const appointmentId = text(row['appointmentId']) || undefined;
   const bookingRaw = finite(row['bookingPrice']);
   const bookingPrice =
     appointmentId && bookingRaw !== null && bookingRaw > 0 ? bookingRaw : undefined;
+  const tracks =
+    row['tracks'] === 'serial' || row['tracks'] === 'batch' ? row['tracks'] : undefined;
+  const picks = tracks ? parsePicks(row['picks']) : undefined;
   return {
     key: text(row['key']) || `${productId}:${variantId ?? ''}`,
     productId,
@@ -169,9 +190,13 @@ function parseLine(raw: unknown): CartLine | null {
     ...(kitchenNotes ? { kitchenNotes } : {}),
     ...(openPrice !== undefined ? { openPrice } : {}),
     ...(listPrice !== null && listPrice >= 0 ? { listPrice } : {}),
+    ...(packTiers ? { packTiers } : {}),
     ...(firedQuantity !== undefined ? { firedQuantity } : {}),
+    ...(minAge !== null && minAge > 0 ? { minAge } : {}),
     ...(appointmentId ? { appointmentId, quantity: 1 } : {}),
     ...(bookingPrice !== undefined ? { bookingPrice } : {}),
+    ...(tracks ? { tracks } : {}),
+    ...(picks ? { picks } : {}),
   };
 }
 
@@ -206,13 +231,30 @@ function parseExchangeCredit(raw: unknown): ParkedExchangeCredit | undefined {
   };
 }
 
+function parseOnlineOrder(raw: unknown): OnlineOrderRef | undefined {
+  if (!raw || typeof raw !== 'object') return undefined;
+  const row = raw as Record<string, unknown>;
+  const id = text(row['id']);
+  const total = finite(row['total']);
+  return id && total !== null ? { id, number: text(row['number']), total } : undefined;
+}
+
 /**
  * What a parked order carries besides its lines, read from this
  * browser's copy or the server row's `order_context`; absent fields are left out.
  */
 export function parkedOrderContext(
   raw: unknown,
-): Pick<ParkedCart, 'couponCode' | 'exchangeCredit' | 'table' | 'ticketIds'> {
+): Pick<
+  ParkedCart,
+  | 'couponCode'
+  | 'exchangeCredit'
+  | 'table'
+  | 'ticketIds'
+  | 'orderType'
+  | 'salesRepId'
+  | 'onlineOrder'
+> {
   if (!raw || typeof raw !== 'object') return {};
   const row = raw as Readonly<Record<string, unknown>>;
   const couponCode = text(row['couponCode']).trim();
@@ -221,11 +263,17 @@ export function parkedOrderContext(
   const ticketIds = Array.isArray(row['ticketIds'])
     ? row['ticketIds'].filter((id): id is string => typeof id === 'string' && id !== '')
     : [];
+  const orderType = parseOrderType(row['orderType']);
+  const salesRepId = text(row['salesRepId']).trim();
+  const onlineOrder = parseOnlineOrder(row['onlineOrder']);
   return {
     ...(couponCode ? { couponCode } : {}),
     ...(exchangeCredit ? { exchangeCredit } : {}),
     ...(table ? { table } : {}),
     ...(ticketIds.length > 0 ? { ticketIds } : {}),
+    ...(orderType ? { orderType } : {}),
+    ...(salesRepId ? { salesRepId } : {}),
+    ...(onlineOrder ? { onlineOrder } : {}),
   };
 }
 
@@ -274,10 +322,11 @@ export function removeParked(list: readonly ParkedCart[], id: string): readonly 
   return list.filter((c) => c.id !== id);
 }
 
-/** A cashier-facing name: their label, else the table, else the customer, else the first item. */
+/** A cashier-facing name: their label, the table, the online order, the customer, or the first item. */
 export function parkedTitle(cart: ParkedCart): string {
   if (cart.label.trim()) return cart.label.trim();
   if (cart.table?.label.trim()) return cart.table.label.trim();
+  if (cart.onlineOrder) return `Online ${cart.onlineOrder.number}`;
   if (cart.customerName.trim()) return cart.customerName.trim();
   const first = cart.lines[0]?.name ?? 'Cart';
   return cart.lines.length > 1 ? `${first} + ${cart.lines.length - 1} more` : first;

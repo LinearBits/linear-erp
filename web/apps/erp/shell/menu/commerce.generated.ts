@@ -20,6 +20,7 @@ import {
   MonitorSmartphone,
   Package,
   PackageSearch,
+  PackageX,
   PenTool,
   Printer,
   Receipt,
@@ -28,6 +29,7 @@ import {
   Scale,
   Shapes,
   ShieldCheck,
+  ShoppingBag,
   ShoppingCart,
   SlidersHorizontal,
   SquareKanban,
@@ -36,6 +38,7 @@ import {
   Tag,
   Tags,
   TrendingUp,
+  Truck,
   Upload,
   Users,
   Wallet,
@@ -316,6 +319,12 @@ const menus: readonly ErpModuleMenu[] = [
         backendModules: ['pos_session'],
       },
       { path: 'kds', title: 'Kitchen display', permission: 'pos:access', icon: ChefHat },
+      {
+        path: 'online-ordering',
+        title: 'Online ordering',
+        permission: 'pos:configure',
+        icon: ShoppingBag,
+      },
     ],
     entities: [
       {
@@ -479,7 +488,25 @@ const menus: readonly ErpModuleMenu[] = [
     category: 'Sales',
     order: 60,
     backendModules: ['returns', 'rma'],
-    pages: [{ path: '', title: 'Overview', permission: 'returns:view', icon: LayoutDashboard }],
+    pages: [
+      { path: '', title: 'Overview', permission: 'returns:view', icon: LayoutDashboard },
+      {
+        path: 'new',
+        title: 'New RMA request',
+        permission: 'rma_requests:create',
+        nav: false,
+        icon: PackageX,
+        backendModules: ['rma'],
+      },
+      {
+        path: 'requests/:id',
+        title: 'RMA request',
+        permission: 'rma_requests:view',
+        nav: false,
+        icon: PackageX,
+        backendModules: ['rma'],
+      },
+    ],
     entities: [
       {
         id: 'refunds',
@@ -492,10 +519,11 @@ const menus: readonly ErpModuleMenu[] = [
       {
         id: 'rma-requests',
         title: 'RMA requests',
-        description: 'Requests to send goods back, from draft to approval.',
+        description: 'Requests to send goods back, from draft to refund, credit or replacement.',
         noun: 'RMA request',
         resource: 'rma_requests',
         allowCreate: true,
+        createPage: 'new',
         backendModules: ['rma'],
       },
       {
@@ -535,6 +563,13 @@ const menus: readonly ErpModuleMenu[] = [
         icon: FileText,
       },
       {
+        path: 'delivery',
+        title: 'Delivery',
+        permission: 'salesdelivery:view',
+        nav: false,
+        icon: Truck,
+      },
+      {
         path: 'invoice',
         title: 'Invoice',
         permission: 'invoices:view',
@@ -570,6 +605,13 @@ const menus: readonly ErpModuleMenu[] = [
         icon: Filter,
       },
       {
+        path: 'segment',
+        title: 'Customer segment',
+        permission: 'customer_segments:view',
+        nav: false,
+        icon: Shapes,
+      },
+      {
         path: 'price-list',
         title: 'Price list products',
         permission: 'price_lists:view',
@@ -584,6 +626,7 @@ const menus: readonly ErpModuleMenu[] = [
         description: 'Prices offered to customers, until they accept, decline, or let them expire.',
         noun: 'Quotation',
         resource: 'quotations',
+        createPage: 'compose?type=quotation',
       },
       {
         id: 'orders',
@@ -591,6 +634,15 @@ const menus: readonly ErpModuleMenu[] = [
         description: 'Orders customers have placed, from confirmation to invoice.',
         noun: 'Sales order',
         resource: 'sales_orders',
+        createPage: 'compose?type=order',
+      },
+      {
+        id: 'deliveries',
+        title: 'Deliveries',
+        description:
+          'Goods sent for sales orders, from pick list to signed delivery note. Start one from its order.',
+        noun: 'Delivery',
+        resource: 'salesdelivery',
       },
       {
         id: 'invoices',
@@ -598,6 +650,7 @@ const menus: readonly ErpModuleMenu[] = [
         description: 'Sales invoices, what each customer still owes, and when it falls due.',
         noun: 'Invoice',
         resource: 'invoices',
+        createPage: 'compose?type=invoice',
       },
       {
         id: 'credit-notes',
@@ -605,6 +658,15 @@ const menus: readonly ErpModuleMenu[] = [
         description: 'Credits raised against sales invoices for returns and corrections.',
         noun: 'Credit note',
         resource: 'invoices',
+      },
+      {
+        id: 'recurring',
+        title: 'Recurring invoices',
+        description:
+          'Invoices that repeat, such as rent or a retainer: what each one bills, how often, and the next date.',
+        noun: 'Recurring invoice',
+        resource: 'invoices',
+        allowCreate: true,
       },
       {
         id: 'price-lists',
@@ -633,7 +695,7 @@ const menus: readonly ErpModuleMenu[] = [
       {
         id: 'customer-segments',
         title: 'Customer segments',
-        description: 'Behavioural groupings of customers, with their size and lifetime value.',
+        description: 'Customers who keep to the rules you set, worked out every day.',
         noun: 'Customer segment',
         resource: 'customer_segments',
         allowCreate: true,

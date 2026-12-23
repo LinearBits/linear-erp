@@ -1,5 +1,6 @@
 import { useEffect, useRef, type ReactNode } from 'react';
 import {
+  BarcodeIcon,
   ChefHatIcon,
   MinusIcon,
   PercentIcon,
@@ -70,6 +71,7 @@ export function OrderLine({
   onMeasure,
   onEdit,
   onModifiers,
+  tracking,
 }: {
   readonly line: CartLine;
   readonly unitPrice: number | undefined;
@@ -86,6 +88,10 @@ export function OrderLine({
   readonly onMeasure?: (() => void) | undefined;
   readonly onEdit: (what: LineEdit) => void;
   readonly onModifiers?: (() => void) | undefined;
+  /** The serial numbers or batches a tracked line takes, and what is still wrong with them. */
+  readonly tracking?:
+    | { readonly text: string; readonly problem: string | null; readonly onChoose: () => void }
+    | undefined;
 }) {
   const row = useRef<HTMLLIElement>(null);
   const unit = measuredUnit(line.unit);
@@ -151,6 +157,8 @@ export function OrderLine({
                 + {line.modifiers.map((m) => m.name).join(', ')}
               </span>
             )}
+            {tracking?.text && <span className="min-w-0 break-words">{tracking.text}</span>}
+            {tracking?.problem && <span className="font-medium text-warn">{tracking.problem}</span>}
             {notes && (
               <span className="truncate italic">
                 <bdi>{notes}</bdi>
@@ -172,7 +180,11 @@ export function OrderLine({
         </span>
       </button>
       {selected && (
-        <div role="group" aria-label={`Change ${line.name}`} className="flex gap-1.5 px-3 pb-2">
+        <div
+          role="group"
+          aria-label={`Change ${line.name}`}
+          className="flex flex-wrap gap-1.5 px-3 pb-2"
+        >
           {unit
             ? onMeasure && (
                 <LineButton
@@ -196,6 +208,14 @@ export function OrderLine({
                   />
                 </>
               )}
+          {tracking && (
+            <LineButton
+              label={`${line.tracks === 'serial' ? 'Serial numbers' : 'Batches'} of ${line.name}`}
+              text={line.tracks === 'serial' ? 'Serials' : 'Batches'}
+              icon={<BarcodeIcon aria-hidden="true" className="size-3.5" />}
+              onClick={tracking.onChoose}
+            />
+          )}
           <LineButton
             label={`Discount on ${line.name}`}
             text="Discount"

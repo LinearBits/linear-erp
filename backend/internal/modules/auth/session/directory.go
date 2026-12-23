@@ -8,6 +8,7 @@ import (
 	"github.com/LinearBits/linear-erp/internal/modules/auth/repository"
 	"github.com/LinearBits/linear-erp/internal/modules/auth/types"
 	"github.com/LinearBits/linear-erp/internal/platform/authcore"
+	"github.com/LinearBits/linear-erp/internal/platform/entitypolicy"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/pagination"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
@@ -17,6 +18,9 @@ var directorySessionFields = []string{
 	"id", "user_id", "raw_payload", "auth_user_id", "last_activity", "started_at", "is_active", "status",
 	"ip_address", "device_type", "browser", "os", "user_agent",
 }
+
+// noEmployeeID is an id no employee has.
+const noEmployeeID = "00000000-0000-0000-0000-000000000000"
 
 func (s *Service) ListCompanyUserSessions(ctx context.Context, req types.SessionDirectoryRequest) (types.SessionDirectoryResponse, error) {
 	resolved, err := tenant.ResolveScope(ctx, "", "")
@@ -41,6 +45,11 @@ func (s *Service) ListCompanyUserSessions(ctx context.Context, req types.Session
 	employeeScope := authcore.ApplyDataScopeToFilters(ctx, "employee", nil)
 	employeeID, _ := employeeScope["id"].(string)
 	employeeCreator, _ := employeeScope["created_by"].(string)
+	if _, several := employeeScope[entitypolicy.RowAlternativesKey]; several {
+		// The directory narrows employees by id or by creator only: a scope it
+		// cannot express shows nobody's session rather than everybody's.
+		employeeID, employeeCreator = noEmployeeID, noEmployeeID
+	}
 	filter := repository.SessionDirectoryFilter{
 		TenantID:        resolved.TenantID,
 		CompanyID:       resolved.CompanyID,

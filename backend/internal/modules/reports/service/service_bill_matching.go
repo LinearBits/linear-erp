@@ -10,7 +10,9 @@ import (
 	"time"
 
 	"github.com/LinearBits/linear-erp/internal/modules/reports/types"
+	"github.com/LinearBits/linear-erp/internal/pkg/companyday"
 	"github.com/LinearBits/linear-erp/internal/pkg/conv"
+	"github.com/LinearBits/linear-erp/internal/pkg/packs"
 	"github.com/LinearBits/linear-erp/internal/platform/crud"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/logging"
@@ -175,7 +177,7 @@ func billLines(row map[string]any) []MatchBillLine {
 			continue
 		}
 		quantity := conv.ToFloat64(item["quantity"])
-		gross := quantity * conv.ToFloat64(item["unit_price"])
+		gross := packs.Gross(item)
 		if discount := conv.ToFloat64(item["discount"]); discount > 0 {
 			if strings.EqualFold(crud.Stringify(item["discount_type"]), "percent") {
 				gross -= gross * discount / 100
@@ -261,7 +263,7 @@ func receiptLines(row map[string]any, ordered map[string]float64) []MatchReceipt
 func rowDay(row map[string]any, loc *time.Location, fields ...string) (time.Time, bool) {
 	for _, field := range fields {
 		if at := conv.ToTime(row[field]); !at.IsZero() {
-			return documentDay(at, loc), true
+			return companyday.OfDocument(at, loc), true
 		}
 	}
 	return time.Time{}, false
@@ -309,7 +311,7 @@ func (s *DefaultReportService) GetBillMatching(ctx context.Context, req BillMatc
 	loc := s.companyLocation(ctx, resolved.CompanyID)
 	today := calendarDay(time.Now(), loc)
 
-	billFilters := map[string]any{"invoice_type": "purchase", "status": map[string]any{"$in": openBillStatuses}, "__fields": matchBillFields}
+	billFilters := map[string]any{"invoice_type": "purchase", "status": map[string]any{"$in": openBillStatuses}, "is_opening": false, "__fields": matchBillFields}
 	for k, v := range scope {
 		billFilters[k] = v
 	}

@@ -1,6 +1,7 @@
 package service
 
 import (
+	"bytes"
 	"context"
 	"strings"
 	"testing"
@@ -43,6 +44,19 @@ func seedEmailDocuments(h *returnHarness) {
 	})
 }
 
+// wantPDF checks that the email carries the document as one PDF named after it.
+func wantPDF(t *testing.T, mail sentEmail, number string) {
+	t.Helper()
+	if len(mail.files) != 1 {
+		t.Fatalf("%d files on the email, want the PDF", len(mail.files))
+	}
+	file := mail.files[0]
+	if file.ContentType != "application/pdf" || !strings.Contains(file.Filename, number) ||
+		!strings.HasSuffix(file.Filename, ".pdf") || !bytes.HasPrefix(file.Content, []byte("%PDF-")) {
+		t.Fatalf("file on the email: %s (%s), %d bytes", file.Filename, file.ContentType, len(file.Content))
+	}
+}
+
 func TestEmailSalesDocument_SendsADraftQuotation(t *testing.T) {
 	h, mailer := newReceiptHarness(t, permissiveAuthPort{})
 	seedEmailDocuments(h)
@@ -55,7 +69,7 @@ func TestEmailSalesDocument_SendsADraftQuotation(t *testing.T) {
 	if res.To != "ada@example.com" || res.Number != "QT-1" || res.DocumentStatus != "sent" {
 		t.Fatalf("result: %+v", res)
 	}
-	if len(mailer.sent) != 1 || mailer.sent[0].subject != "Quotation QT-1" {
+	if len(mailer.sent) != 1 || mailer.sent[0].subject != "Noor: Quotation QT-1" || mailer.sent[0].from != "Noor" || mailer.sent[0].replyTo != "shop@noor.example" {
 		t.Fatalf("sent: %+v", mailer.sent)
 	}
 	for _, want := range []string{"Noor", "Tea", "EGP 50.00", "EGP 10.00", "EGP 90.00", "EGP 12.60", "EGP 102.60"} {
@@ -63,6 +77,7 @@ func TestEmailSalesDocument_SendsADraftQuotation(t *testing.T) {
 			t.Errorf("email lacks %q", want)
 		}
 	}
+	wantPDF(t, mailer.sent[0], "QT-1")
 	rows := listRows(t, h, "Quotation", map[string]any{"id": "q1"})
 	if len(rows) != 1 || rows[0]["status"] != "sent" {
 		t.Fatalf("quotation should be sent: %+v", rows)
@@ -84,6 +99,7 @@ func TestEmailSalesDocument_InvoiceShowsTheBalance(t *testing.T) {
 	if html := mailer.sent[0].html; !strings.Contains(html, "Balance due") || !strings.Contains(html, "EGP 100.00") {
 		t.Fatalf("invoice email lacks its balance: %s", html)
 	}
+	wantPDF(t, mailer.sent[0], "INV-2")
 }
 
 func TestEmailSalesDocument_Refusals(t *testing.T) {
@@ -126,7 +142,7 @@ func TestEmailSalesDocument_HeaderDiscountAddsUp(t *testing.T) {
 		t.Fatal(err)
 	}
 	html := mailer.sent[0].html
-	for _, want := range []string{"Subtotal</td><td style=\"text-align:right\">EGP 100.00", "-EGP 20.00", "EGP 91.20", "Valid until: 9 Nov 2026", "Tax ID: 123-456-789"} {
+	for _, want := range []string{"Subtotal</td><td style=\"text-align:right\">EGP 100.00", "-EGP 20.00", "EGP 91.20", "Valid until</td><td>9 Nov 2026", "Tax ID: 123-456-789"} {
 		if !strings.Contains(html, want) {
 			t.Errorf("email lacks %q", want)
 		}
@@ -182,5 +198,32 @@ func TestEmailSalesDocument_PercentDiscountAndDocumentCurrencyDecimals(t *testin
 	}
 	if strings.Contains(html, "KWD 15.000") {
 		t.Error("the 15% discount was written as money")
+	}
+}
+
+// northOnlyAuth reaches the documents of the north branch.
+type northOnlyAuth struct{ permissiveAuthPort }
+
+func (northOnlyAuth) PassesDataScope(_ context.Context, _ string, item map[string]any) bool {
+	return item["warehouse_id"] == "north"
+}
+
+// The address is the caller's to choose, so emailing a document they may not
+// open would be reading it.
+func TestEmailSalesDocument_OnlyWhatTheCallerMayOpen(t *testing.T) {
+	h, mailer := newReceiptHarness(t, northOnlyAuth{})
+	seedEmailDocuments(h)
+	h.repo.Seed("Invoice", map[string]any{
+		"id": "i3", "tenant_id": "t1", "company_id": "c1", "invoice_number": "INV-3", "status": "sent", "warehouse_id": "north",
+		"invoice_type": "sales", "customer_id": "cust-1", "items": []any{}, "total": 10.0, "balance_due": 10.0, "currency": "EGP",
+	})
+	ctx := testutil.ScopedContext(t, "t1", "c1", "u1", "manager")
+
+	_, err := h.svc.EmailSalesDocument(ctx, EmailSalesDocumentRequest{Document: "invoice", ID: "i2", To: "me@example.com"})
+	if apperr.HTTPStatus(err) != 403 || len(mailer.sent) != 0 {
+		t.Fatalf("another branch's invoice: err %v, sent %+v", err, mailer.sent)
+	}
+	if _, err := h.svc.EmailSalesDocument(ctx, EmailSalesDocumentRequest{Document: "invoice", ID: "i3", To: "me@example.com"}); err != nil {
+		t.Fatal(err)
 	}
 }

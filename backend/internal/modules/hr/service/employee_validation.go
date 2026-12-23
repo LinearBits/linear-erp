@@ -9,6 +9,7 @@ import (
 	"github.com/LinearBits/linear-erp/internal/platform/entityplugin"
 	"github.com/LinearBits/linear-erp/internal/platform/entitypolicy"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
+	"github.com/LinearBits/linear-erp/internal/platform/personaldata"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
 	"github.com/LinearBits/linear-erp/internal/platform/rolelevel"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
@@ -66,10 +67,33 @@ func (s *DefaultService) guardPOSRoleWrite(ctx context.Context, id string, data 
 			return nil
 		}
 	}
-	if !rolelevel.CanAssign(tenant.PolicyRole(tenant.FromContext(ctx).Role), role) {
+	granter, err := s.employeeWriterRole(ctx, id)
+	if err != nil {
+		return err
+	}
+	if !rolelevel.CanAssign(tenant.PolicyRole(granter), role) {
 		return apperr.Forbidden("you cannot assign the POS role " + role)
 	}
 	return nil
+}
+
+// employeeWriterRole is the role the caller saves the employee under. With
+// several roles it is the strongest that may save employees: another role's
+// rank does not carry over.
+func (s *DefaultService) employeeWriterRole(ctx context.Context, id string) (string, error) {
+	scope := tenant.FromContext(ctx)
+	if len(scope.Grants()) < 2 {
+		return scope.Role, nil
+	}
+	action := plugincaps.ActionEdit
+	if id == "" {
+		action = plugincaps.ActionCreate
+	}
+	limits, err := s.authorizationPort().CheckPermissionWithLimits(ctx, "employee", action)
+	if err != nil {
+		return "", err
+	}
+	return limits.RolesOr(scope.Role)[0], nil
 }
 
 func employeeBeforeCreate(ctx context.Context, data map[string]any) error {
@@ -122,6 +146,7 @@ func rejectEmployeeSystemWrite(data map[string]any, update bool) error {
 // normalizeEmployee validates the payroll-relevant employee fields present in
 // data (a full record on create, a patch on update).
 func normalizeEmployee(data map[string]any, create bool) error {
+	delete(data, personaldata.ErasedColumn)
 	// The work email is unique per company (idx_employees_company_email_unique)
 	// and links a user account to the employee: compared trimmed and lower-case.
 	if raw, ok := data["email"]; ok && raw != nil {
@@ -159,6 +184,16 @@ func normalizeEmployee(data map[string]any, create bool) error {
 			return apperr.Validation("salary_type must be monthly, annual or hourly")
 		}
 		data["salary_type"] = salaryType
+	}
+	if raw, ok := data["overtime_pay"]; ok {
+		switch pay := strings.ToLower(strings.TrimSpace(conv.AsString(raw))); pay {
+		case "":
+			data["overtime_pay"] = nil
+		case "none":
+			data["overtime_pay"] = pay
+		default:
+			return apperr.Validation("overtime_pay must be none, or blank for the company's overtime rules")
+		}
 	}
 	for _, field := range []string{"salary", "hourly_rate"} {
 		raw, ok := data[field]

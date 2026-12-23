@@ -78,8 +78,8 @@ func journalAccountingDay(journal *types.Journal) string {
 
 const insertTransactionLedgerSQL = `INSERT INTO transaction_ledgers (
 	id, tenant_id, company_id, journal_id, account_id, debit, credit, raw_payload, amount, transaction_type,
-	reference_type, reference_id, reference_number, status, notes, customer_id, supplier_id
-) VALUES ($1, $2, $3, $4, $5, $6, $7, $8::jsonb, $9, NULLIF($10::text, ''), $11, $12, $13, $14, $15, $16, $17)`
+	reference_type, reference_id, reference_number, status, notes, customer_id, supplier_id, cost_center_id
+) VALUES ($1, $2, $3, $4, $5, $6, $7, $8::jsonb, $9, NULLIF($10::text, ''), $11, $12, $13, $14, $15, $16, $17, $18)`
 
 func transactionLedgerInsertArgs(journal *types.Journal, entry *types.TransactionLedger, raw []byte) []any {
 	jID := journal.ID
@@ -104,6 +104,7 @@ func transactionLedgerInsertArgs(journal *types.Journal, entry *types.Transactio
 		postgres.TextOptional(entry.Notes),
 		postgres.TextOptional(entry.CustomerID),
 		postgres.TextOptional(entry.SupplierID),
+		postgres.TextOptional(entry.CostCenterID),
 	}
 }
 
@@ -199,7 +200,7 @@ func (r *PostgresRepository) lockFiscalPeriods(ctx context.Context, tenantID, co
 const postDraftJournalSQL = `
 UPDATE journals
 SET status = 'posted', journal_number = $4, posted_at = $5, posted_by = $6,
-	total_debit = $7, total_credit = $8, updated_at = NOW(), version = version + 1
+	total_debit = $7, total_credit = $8, schedule_problem = NULL, updated_at = NOW(), version = version + 1
 WHERE id = $1 AND tenant_id = $2::uuid AND company_id = $3 AND status IN ('draft', 'pending') AND deleted_at IS NULL`
 
 // PostDraftJournal posts a draft (or approved pending) journal: it takes the next number of the

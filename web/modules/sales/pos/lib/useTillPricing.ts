@@ -3,6 +3,7 @@ import { pickRecordLabel } from '@erp/kit/entity';
 import { useErpBootstrap } from '@erp/hooks/useErpSession';
 import { callErpFunction, getEntity, listEntities } from '@erp-platform/api/client';
 import { useErpResource } from '@erp-platform/api/useErpResource';
+import { reachedTier } from './packTiers';
 import { cartTotals, type CartDiscount, type CartLine, type CartTotals } from './cart';
 import {
   currencyDecimals,
@@ -14,6 +15,8 @@ import {
 import { isGiftCardLine } from './giftCardSale';
 import { acceptedTenders, evaluateCartPromotions, loyaltyBalance } from './posApi';
 import { fetchPosInitData, resolvePosRegisterContext } from './posRegisterApi';
+import { tillAccount } from './tillMethods';
+import type { ServiceChargeRule } from './tableService';
 import { useRegisterStock } from './useRegisterStock';
 
 const NO_PRODUCTS: readonly string[] = [];
@@ -108,6 +111,7 @@ export function useTillPricing({
   lines,
   cartDiscount,
   couponCode = '',
+  serviceCharge = null,
   companyCurrency,
   shownProducts = NO_PRODUCTS,
 }: {
@@ -116,6 +120,8 @@ export function useTillPricing({
   readonly lines: readonly CartLine[];
   readonly cartDiscount: CartDiscount | null;
   readonly couponCode?: string | undefined;
+  /** What this order's type adds (`serviceChargeOn`). */
+  readonly serviceCharge?: ServiceChargeRule | null | undefined;
   readonly companyCurrency: string | undefined;
   /** The products on screen, whose stock is read along with the cart's. */
   readonly shownProducts?: readonly string[] | undefined;
@@ -180,7 +186,14 @@ export function useTillPricing({
 
   const lastPrices = useRef(new Map<string, number>());
   const lastPriceKey = (line: CartLine) =>
-    `${customerId}:${line.productId}:${line.variantId ?? ''}`;
+    `${customerId}:${line.productId}:${line.variantId ?? ''}:${reachedTier(line.packTiers, line.quantity)?.units ?? ''}`;
+  const lastKnownPrice = (line: CartLine): number | undefined => {
+    const tier = reachedTier(line.packTiers, line.quantity);
+    return (
+      lastPrices.current.get(lastPriceKey(line)) ??
+      (tier ? tier.price / tier.units : line.listPrice)
+    );
+  };
   useEffect(() => {
     const rows = prices.data?.items ?? [];
     if (rows.length !== catalogLines.length) return;
@@ -195,9 +208,7 @@ export function useTillPricing({
   const offlinePrices = !prices.data && unreachable(prices);
   const priceRows = useMemo((): readonly PriceRow[] => {
     if (!offlinePrices) return prices.data?.items ?? [];
-    const saved = catalogLines.map(
-      (line) => lastPrices.current.get(lastPriceKey(line)) ?? line.listPrice,
-    );
+    const saved = catalogLines.map(lastKnownPrice);
     return saved.includes(undefined) ? [] : saved.map((price) => ({ final_price: price }));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [offlinePrices, prices.data, catalogLines, customerId]);
@@ -216,9 +227,19 @@ export function useTillPricing({
   const currency = taxRates?.currency || companyCurrency || '';
   const decimals = currencyDecimals(currency);
   const exempt = customer.data?.['tax_exempt'] === true;
+  const chargePct = serviceCharge?.pct ?? 0;
+  const chargeTaxed = serviceCharge?.taxed === true;
+  const orderCharge = useMemo(
+    () =>
+      chargePct > 0 && taxRates
+        ? { pct: chargePct, taxRate: chargeTaxed ? lineTaxRate(null, taxRates, exempt) : 0 }
+        : null,
+    [chargePct, chargeTaxed, taxRates, exempt],
+  );
   const rawCredit = Number(customer.data?.['store_credit_balance'] ?? 0);
   const storeCreditBalance =
     customerId && Number.isFinite(rawCredit) && rawCredit > 0 ? rawCredit : 0;
+  const account = customerId ? tillAccount(customer.data, decimals) : null;
   const loyalty =
     customerId && points.data?.status === 'active'
       ? {
@@ -399,10 +420,25 @@ export function useTillPricing({
         promotion: promoLines[i] ?? 0,
       })),
       cartDiscount,
-      { decimals, pricesIncludeTax: taxRates.pricesIncludeTax, promoDiscount },
+      {
+        decimals,
+        pricesIncludeTax: taxRates.pricesIncludeTax,
+        promoDiscount,
+        serviceCharge: orderCharge,
+      },
     );
     return { units: resolvedUnits.units, totals } as const;
-  }, [taxRates, resolvedUnits, lines, exempt, decimals, cartDiscount, promoDiscount, promoLines]);
+  }, [
+    taxRates,
+    resolvedUnits,
+    lines,
+    exempt,
+    decimals,
+    cartDiscount,
+    promoDiscount,
+    promoLines,
+    orderCharge,
+  ]);
   const totals = priced && 'totals' in priced ? priced.totals : null;
   const units = useMemo(() => (priced && 'units' in priced ? priced.units : []), [priced]);
 
@@ -432,7 +468,7 @@ export function useTillPricing({
       if (line.giftCard) return line.giftCard.amount;
       const settled = answered?.[i];
       if (settled !== undefined) return settled;
-      const saved = lastPrices.current.get(lastPriceKey(line)) ?? line.listPrice;
+      const saved = lastKnownPrice(line);
       return saved === undefined ? undefined : unitPriceOf(line, saved);
     });
     if (known.includes(undefined)) return { units: known, totals: null };
@@ -458,6 +494,7 @@ export function useTillPricing({
           decimals,
           pricesIncludeTax: taxRates.pricesIncludeTax,
           promoDiscount: promoHolds ? promo.discount : 0,
+          serviceCharge: orderCharge,
         },
       ),
     };
@@ -471,6 +508,7 @@ export function useTillPricing({
     cartDiscount,
     customerId,
     trimmedCoupon,
+    orderCharge,
   ]);
   const appliedPromotions = promos.data?.appliedPromotions ?? [];
   const couponMatch = appliedPromotions.find((p) => p.coupon_code);
@@ -490,8 +528,11 @@ export function useTillPricing({
     warehouseId,
     stockByProduct: stock.byProduct,
     stockByVariant: stock.byVariant,
+    stockOf: stock.stockOf,
     customerName: customerId && customer.data ? pickRecordLabel(customer.data) : '',
     storeCreditBalance,
+    /** What the customer owes and may still charge, or null when they may not buy on account. */
+    account,
     taxRates,
     currency,
     decimals,

@@ -5,11 +5,24 @@ import { chromeText, cn, focusRing, Meter, Skeleton } from '@linearbits/sdk/ui';
 import { erpModulePath } from '@erp/erpPaths';
 import type { ErpFieldOption, ErpRecord } from '@erp/kit/entity';
 import { countOf, formatMoney } from '@erp/kit/format';
+import { useRefLabels } from '@erp/hooks/useRefLabels';
+import { CustomFieldsSection } from '@erp/components/CustomFields';
+import { RecordPanels } from '@erp/components/RecordExtensions';
+import { QuotationAnswerSection } from '@erp/components/ShareLinkButton';
 import { StatusChip } from '@erp/components/CommerceBlocks';
 import { ErpSection } from '@erp/components/PageKit';
+import { EInvoiceSection } from '@erp/components/EInvoiceSection';
+import { SisterDocument } from '@erp/components/SisterDocument';
 import { text, type DocumentSpec, type DocumentTotals, type PaymentState } from '../lib/documents';
+import { SALESPERSON } from '../lib/composerFields';
 import { linkedRecordNumber, linkedRecordPath, type LinkQuery } from '../lib/documentLinks';
 import { mediumDay, percent } from '../lib/format';
+import { InvoiceEmailState } from './EmailDocument';
+import { RepeatInvoiceState } from './RepeatInvoice';
+
+/** States a quotation is in once somebody answered it. */
+const ANSWERED = new Set(['accepted', 'rejected', 'converted']);
+const SOLD_BY = [SALESPERSON];
 
 export interface LinkedGroup {
   readonly query: LinkQuery;
@@ -18,7 +31,8 @@ export interface LinkedGroup {
   readonly denied?: boolean;
 }
 
-function Block({
+/** One titled group in a document's side panel. */
+export function Block({
   title,
   actions,
   children,
@@ -41,7 +55,14 @@ function Block({
   );
 }
 
-function SideRow({ label, children }: { readonly label: string; readonly children: ReactNode }) {
+/** A label and its value in a `Block`. */
+export function SideRow({
+  label,
+  children,
+}: {
+  readonly label: string;
+  readonly children: ReactNode;
+}) {
   return (
     <div className="flex min-w-0 items-baseline justify-between gap-3">
       <dt className={cn(chromeText.xs, 'text-ink3')}>{label}</dt>
@@ -77,6 +98,8 @@ export function DocumentInspector({
   links,
   linksLoading,
   onRetryLinks,
+  deposit,
+  fulfilment,
   footer,
 }: {
   readonly id: string;
@@ -94,10 +117,15 @@ export function DocumentInspector({
   readonly links: readonly LinkedGroup[] | null;
   readonly linksLoading: boolean;
   readonly onRetryLinks: () => void;
+  /** What an order or a quotation asks for and holds ahead of its invoices. */
+  readonly deposit?: ReactNode;
+  /** How far an order's goods have got. */
+  readonly fulfilment?: ReactNode;
   readonly footer?: ReactNode;
 }) {
   const customerId = text(record['customer_id']);
   const due = mediumDay(record['due_at']);
+  const salesperson = useRefLabels(SOLD_BY, [record]).get(text(record['sales_rep_id']));
   return (
     <div className="flex flex-col">
       <Block title="Summary">
@@ -110,11 +138,15 @@ export function DocumentInspector({
               <span title={source.reference || undefined}>{source.label}</span>
             </SideRow>
           )}
+          {salesperson && <SideRow label="Salesperson">{salesperson}</SideRow>}
           <SideRow label="Total">{money(totals.total)}</SideRow>
           {totals.discount > 0 && <SideRow label="Discount">{money(totals.discount)}</SideRow>}
           <SideRow label="Tax">{money(totals.tax)}</SideRow>
         </dl>
       </Block>
+
+      {deposit}
+      {fulfilment}
 
       {payment && (
         <Block
@@ -165,6 +197,12 @@ export function DocumentInspector({
         </Block>
       )}
 
+      {spec.kind === 'quotation' && ANSWERED.has(status.value) && (
+        <QuotationAnswerSection id={id} />
+      )}
+      {spec.entity === 'Invoice' && status.value !== 'draft' && <InvoiceEmailState id={id} />}
+      {spec.kind === 'invoice' && <RepeatInvoiceState id={id} />}
+
       <Block title="Customer">
         {customerId && canOpenCustomer ? (
           <Link
@@ -186,6 +224,16 @@ export function DocumentInspector({
           <p className={cn(chromeText.sm, 'text-ink3')}>No customer on this document.</p>
         )}
       </Block>
+
+      {spec.entity === 'Invoice' && <SisterDocument id={id} credit={spec.kind === 'credit-note'} />}
+      {spec.entity === 'Invoice' && (
+        <EInvoiceSection
+          id={id}
+          type={text(record['invoice_type'])}
+          status={status.value}
+          customerId={customerId}
+        />
+      )}
 
       <Block
         title="Linked documents"
@@ -264,6 +312,13 @@ export function DocumentInspector({
           ))
         )}
       </Block>
+      <CustomFieldsSection
+        entity={spec.entity}
+        record={record}
+        permission={`${spec.resource}:edit`}
+        className="m-2"
+      />
+      <RecordPanels entity={spec.entity} record={record} tabs className="m-2" />
       {footer}
     </div>
   );

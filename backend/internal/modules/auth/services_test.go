@@ -1084,6 +1084,11 @@ func (s *stubUserRepo) GetEffectiveRoleForUser(ctx context.Context, userID strin
 	return "viewer", nil
 }
 
+func (s *stubUserRepo) GetEffectiveRolesForUser(ctx context.Context, userID string) ([]string, error) {
+	role, err := s.GetEffectiveRoleForUser(ctx, userID)
+	return []string{role}, err
+}
+
 func (s *stubUserRepo) UserHasActiveRoleForCompany(ctx context.Context, userID, companyID string) (bool, error) {
 	if s.activeCompanyRoles == nil {
 		return false, nil

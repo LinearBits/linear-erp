@@ -8,34 +8,13 @@ import (
 	financetypes "github.com/LinearBits/linear-erp/internal/modules/finance/types"
 )
 
-type NoOp struct{}
-
-func (r NoOp) InsertBankStatementLines(_ context.Context, _, _ string, lines []financetypes.BankStatementLine) (int, error) {
-	return len(lines), nil
-}
-
-func (r NoOp) BankStatementLines(_ context.Context, _, _, _ string, _, _ time.Time) ([]financetypes.BankStatementLine, error) {
-	return nil, nil
-}
-
-func (r NoOp) LockBankStatementLine(_ context.Context, _, _, _ string) (*financetypes.BankStatementLine, error) {
-	return nil, nil
-}
-
-func (r NoOp) ClearBankStatementMatchesOfJournal(context.Context, string, string, string) error {
-	return nil
-}
-
-func (r NoOp) SetBankStatementMatch(_ context.Context, _, _, _, _, _ string) error {
-	return nil
-}
-
-func (r NoOp) BankLedgerLines(_ context.Context, _, _, _ string, _, _ time.Time) ([]financetypes.BankLedgerLine, error) {
-	return nil, nil
-}
-
-func (r NoOp) BankLedgerLine(_ context.Context, _, _, _, _ string) (*financetypes.BankLedgerLine, error) {
-	return nil, nil
+type NoOp struct {
+	bankNoOp
+	costCentersNoOp
+	collectionNoticesNoOp
+	depositsNoOp
+	intercompanyNoOp
+	einvoiceNoOp
 }
 
 func (r NoOp) CompanyBaseCurrency(_ context.Context, _, _ string) (string, error) {
@@ -137,6 +116,10 @@ func (r NoOp) PayableBalance(context.Context, string, string, string) (float64, 
 	return 0, nil
 }
 
+func (r NoOp) BilledOnAccount(context.Context, string, string, string, string) (float64, error) {
+	return 0, nil
+}
+
 func (r NoOp) ControlAccountBalanceAsOf(context.Context, string, string, string, time.Time) (float64, error) {
 	return 0, nil
 }
@@ -163,6 +146,14 @@ func (r NoOp) AggregateInvoiceMetrics(_ context.Context, _, _, _ string) (*finan
 
 func (r NoOp) GetJournalByDedupeKey(_ context.Context, _, _, _ string) (*financetypes.Journal, error) {
 	return nil, nil
+}
+
+func (r NoOp) OpeningStockBooked(context.Context, string, string, string, []string) (map[string]float64, error) {
+	return nil, nil
+}
+
+func (r NoOp) JournalsDatedThrough(context.Context, string, string, string, time.Time) (int, error) {
+	return 0, nil
 }
 
 func (r NoOp) OpenItems(context.Context, string, string, string, time.Time) ([]financetypes.OpenItemRow, error) {

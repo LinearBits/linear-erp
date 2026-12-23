@@ -52,11 +52,14 @@ func (s *DefaultService) createSaleRecordTyped(
 		SessionID:      p.SessionID,
 		CashierID:      p.CashierID,
 		CashierName:    p.CashierName,
+		SalesRepID:     p.SalesRepID,
 		Notes:          p.Notes,
 		IdempotencyKey: p.IdempotencyKey,
 		RequestHash:    p.RequestHash,
 		LogicApplied:   p.LogicApplied,
 		LateSale:       p.LateSale,
+		AgeCheck:       p.AgeCheck,
+		OrderType:      p.OrderType,
 	}
 	if len(p.PaymentDetails) > 0 && string(p.PaymentDetails) != "null" {
 		sale.PaymentDetails = json.RawMessage(append(json.RawMessage(nil), p.PaymentDetails...))

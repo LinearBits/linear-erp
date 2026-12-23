@@ -27,7 +27,7 @@ const (
 	approvalDeliveryKey   = "process_delivery"
 	// approvalRequesters lists the users who may not decide the request: who
 	// submitted it and who entered the record.
-	approvalRequesters = "requester_ids"
+	approvalRequesters = approvalchain.RuleRequestersKey
 )
 
 // ApprovalProcess is the wait step of an approval.route process run: the step
@@ -123,6 +123,8 @@ type ApprovalDecision struct {
 	// SelfApproved marks a decision the requester made because nobody else
 	// could decide the request (CanSelfApprove).
 	SelfApproved bool
+	// OnBehalfOf is the absent approver the decider stood in for (StandInFor).
+	OnBehalfOf string
 }
 
 // What became of the process run when its approval request was closed.
@@ -229,42 +231,51 @@ func approvalDecisionPayload(approval map[string]any, decision ApprovalDecision)
 // record (the requesters SubmitEntityApproval recorded): they may not decide it.
 func IsRequester(approval map[string]any, userID string) bool {
 	userID = strings.TrimSpace(userID)
-	return userID != "" && slices.Contains(requesterIDsOf(approval), userID)
-}
-
-// requesterIDsOf lists the users who submitted the request or entered its record.
-func requesterIDsOf(approval map[string]any) []string {
-	ids, _ := approvalRawPayload(approval)[approvalRequesters].([]any)
-	out := make([]string, 0, len(ids))
-	for _, id := range ids {
-		if text, _ := id.(string); strings.TrimSpace(text) != "" {
-			out = append(out, strings.TrimSpace(text))
-		}
-	}
-	return out
+	return userID != "" && slices.Contains(approvalchain.RuleRequesters(approval), userID)
 }
 
 // CanSelfApprove reports whether the user of ctx, a requester of the
 // approval.route request approval, may decide it anyway: they administer the
-// company in role (or baseRole), that role is one of the request's approvers,
-// and no other user can decide it. It reads the company's role assignments
-// in ctx's transaction.
-func CanSelfApprove(ctx context.Context, approval map[string]any, role, baseRole string) (bool, error) {
+// company, one of their roles is among the request's approvers, and no other
+// user can decide it. It reads the company's role assignments in ctx's
+// transaction.
+func CanSelfApprove(ctx context.Context, approval map[string]any) (bool, error) {
 	if !workflowsettings.Current(ctx).AllowAdminSelfApproval {
 		return false, nil
 	}
 	scope := tenant.FromContext(ctx)
-	if !IsRequester(approval, scope.UserID) || !(approvalchain.IsAdminRole(role) || approvalchain.IsAdminRole(baseRole)) {
+	if !IsRequester(approval, scope.UserID) || !scope.HasRole(approvalchain.IsAdminRole) {
 		return false, nil
 	}
 	approvers := RequiredApproverRoles(approval)
 	if !slices.ContainsFunc(approvers, func(required string) bool {
-		return approvalchain.RoleSatisfies(required, role, baseRole)
+		return approvalchain.RoleSatisfies(required, scope.RoleNames()...)
 	}) {
 		return false, nil
 	}
-	others, err := approvalchain.OtherApproverExists(ctx, approvers, requesterIDsOf(approval))
+	others, err := approvalchain.OtherApproverExists(ctx, approvers, approvalchain.RuleRequesters(approval))
 	return !others, err
+}
+
+// DecidesByRole reports whether one of the scope's own roles decides the
+// approval.route request approval: a role it waits for or one above it, or,
+// when it names none, a workspace administrator.
+func DecidesByRole(approval map[string]any, scope tenant.Scope) bool {
+	required := RequiredApproverRoles(approval)
+	if len(required) == 0 {
+		role := strings.ToLower(strings.TrimSpace(scope.Role))
+		return role == "tenant_admin" || role == "admin"
+	}
+	return slices.ContainsFunc(required, func(role string) bool {
+		return approvalchain.RoleSatisfies(role, scope.RoleNames()...)
+	})
+}
+
+// StandInFor is the absent approver the caller of ctx may decide the
+// approval.route request approval for, nil when there is none. It reads in ctx's
+// transaction.
+func StandInFor(ctx context.Context, approval map[string]any) (*approvalchain.StandIn, error) {
+	return approvalchain.RoleStandIn(ctx, approval, RequiredApproverRoles(approval))
 }
 
 // RequiredApproverRoles reads the approver roles of an approval.route

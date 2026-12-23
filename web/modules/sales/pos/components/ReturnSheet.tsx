@@ -1,6 +1,7 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useAppRuntime } from '@/lib/runtime/RuntimeContext';
+import { LIVE_QUERY } from '@erp-platform/api/liveQuery';
 import { ArrowLeftIcon, ReceiptTextIcon } from 'lucide-react';
 import { Btn, chromeText, cn, EmptyState, Field, Skeleton, TextInput } from '@linearbits/sdk/ui';
 import type { ErpRecord } from '@erp/kit/entity';
@@ -24,6 +25,7 @@ import {
   saleReturnable,
   saleTookCard,
   refundedThrough,
+  returnedUnitsError,
   validateReturnPayload,
   type RefundMethod,
   type ReturnCondition,
@@ -186,6 +188,7 @@ export function ReturnSheet({
             preview: preview.data,
             cardRefundConfirmed: needsCardConfirm && cardDone,
             tokens,
+            tracked: chosen.some((p) => lines.some((l) => l.index === p.index && !!l.units)),
           }),
         onSaved: onSavedOffline,
       }
@@ -204,9 +207,10 @@ export function ReturnSheet({
   const waitingQuery = useQuery(
     {
       queryKey: ['erp', 'pos', 'waiting-offline-return', registerId, saleId, done !== null],
-      queryFn: () => listOfflineEntries(registerId).then((rows) => saleHasWaitingReturn(rows, saleId)),
+      queryFn: () =>
+        listOfflineEntries(registerId).then((rows) => saleHasWaitingReturn(rows, saleId)),
       enabled: Boolean(saleId && registerId),
-      retry: false,
+      ...LIVE_QUERY,
     },
     queryClient,
   );
@@ -234,6 +238,12 @@ export function ReturnSheet({
 
   const submit = (tokens?: Readonly<Record<string, string>>) => {
     if (!record || chosen.length === 0) return refund.setError('Choose what comes back.');
+    const unsettled = lines.flatMap((line) => {
+      const pick = chosen.find((p) => p.index === line.index);
+      const problem = pick && returnedUnitsError(line, pick);
+      return problem ? [`${line.name}: ${problem}`] : [];
+    });
+    if (unsettled[0]) return refund.setError(unsettled[0]);
     if (!reason.trim()) return fields.fail('reason', 'Say why the goods come back.');
     fields.clear();
     void refund.refund(

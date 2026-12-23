@@ -2,6 +2,7 @@ package types
 
 import (
 	"github.com/LinearBits/linear-erp/internal/platform/entityplugin"
+	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
 	"github.com/LinearBits/linear-erp/internal/platform/pluginkit"
 )
 
@@ -36,12 +37,13 @@ func PluginSpec() entityplugin.Spec {
 				AllowedFilterFields: []string{"employee_id"},
 				// Stamped by submitTimesheet; a client write could redate an
 				// approved timesheet's submission.
-				RestrictedFields: []string{"submitted_at", "rejection_reason"},
+				RestrictedFields: []string{"submitted_at", "rejection_reason", "reopened_at", "reopened_by_id", "reopen_reason"},
 				Transitions: []pluginkit.StatusTransition{
 					{From: "draft", To: "submitted"},
 					{From: "rejected", To: "submitted"},
 					{From: "submitted", To: "approved"},
 					{From: "submitted", To: "rejected"},
+					{From: "approved", To: "draft"},
 				},
 			},
 			// Manual entries are written through the generic API (guarded by
@@ -64,6 +66,10 @@ func PluginSpec() entityplugin.Spec {
 			"submitTimesheet",
 			"approveTimesheet",
 			"rejectTimesheet",
+			"reopenTimesheet",
 		},
+		// A timesheet that takes entries again takes the attendance recorded
+		// while it was locked.
+		Uses: []pluginkit.Capability{plugincaps.CapHRAttendance, plugincaps.CapAuthorization},
 	}
 }

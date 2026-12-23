@@ -1,12 +1,5 @@
 import { useRef, useState } from 'react';
-import {
-  BookmarkIcon as BookmarkIcon,
-  CheckIcon,
-  CopyIcon,
-  HistoryIcon as HistoryIcon,
-  PlusIcon,
-  Trash2Icon,
-} from 'lucide-react';
+import { BookmarkIcon, CheckIcon, CopyIcon, HistoryIcon, PlusIcon, Trash2Icon } from 'lucide-react';
 import { ConfirmDialog } from '@linearbits/sdk/ui';
 import { focusLanding, useFocusRescue } from '@erp/components/focusRescue';
 import { Timestamp } from '@erp/components/Timestamp';

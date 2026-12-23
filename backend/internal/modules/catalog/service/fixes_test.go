@@ -426,18 +426,20 @@ func TestLookupBarcode_FirstMatchStopsAtTheProduct(t *testing.T) {
 		want      []string
 		listCalls int
 	}{
-		{"SHARED", false, []string{"product", "customer", "coupon"}, 5},
+		{"SHARED", false, []string{"product", "customer", "coupon"}, 6},
 		{"SHARED", true, []string{"product"}, 0},
-		{"CARD", false, []string{"customer"}, 5},
-		{"CARD", true, []string{"customer"}, 1},
-		{"NOTHING", true, nil, 6},
+		{"CARD", false, []string{"customer"}, 6},
+		{"CARD", true, []string{"customer"}, 2},
+		{"SN-7", true, []string{"serial"}, 1},
+		{"NOTHING", true, nil, 7},
 	} {
 		repo := &countingCatalogRepo{stubCatalogEntityRepo: &stubCatalogEntityRepo{list: map[string][]map[string]any{
 			"Customer": {
 				{"id": "cu1", "barcode": "SHARED", "full_name": "Mona", "company_id": "c1"},
 				{"id": "cu2", "barcode": "CARD", "full_name": "Omar", "company_id": "c1"},
 			},
-			"Coupon": {{"id": "co1", "code": "SHARED", "company_id": "c1"}},
+			"Coupon":       {{"id": "co1", "code": "SHARED", "company_id": "c1"}},
+			"SerialNumber": {{"id": "s1", "serial": "SN-7", "status": "available", "product_id": "p1", "product_variant_id": "v1", "company_id": "c1"}},
 		}}}
 		svc := newFixesTestService(repo.stubCatalogEntityRepo, nil).(*DefaultService)
 		svc.repo, svc.authz = repo, viewOnly{}
@@ -449,6 +451,9 @@ func TestLookupBarcode_FirstMatchStopsAtTheProduct(t *testing.T) {
 		var got []string
 		for _, match := range res.Matches {
 			got = append(got, match.EntityType)
+			if match.EntityType == "serial" && (match.Label != "SN-7" || match.Sublabel != "available" || match.ProductID != "p1" || match.VariantID != "v1") {
+				t.Errorf("serial match = %+v", match)
+			}
 		}
 		if !slices.Equal(got, tc.want) || repo.calls != tc.listCalls {
 			t.Errorf("%s first=%v: %v after %d queries; want %v after %d", tc.code, tc.first, got, repo.calls, tc.want, tc.listCalls)
@@ -521,6 +526,7 @@ func TestGetProductQuickStats_TotalsEveryStockLevel(t *testing.T) {
 	}
 	deps := depstest.Complete(pluginkit.ServiceDeps{CRUD: repo, EventBus: events.NewBus(), TxMgr: &stubTxManager{}})
 	deps.Registry.Register(plugincaps.CapInventoryLookup, plugincaps.NewCRUDInventoryLookup(repo))
+	deps.Registry.Register(plugincaps.CapAuthorization, allowAll{})
 	stats, err := NewService(deps).GetProductQuickStats(fixesTestCtx(), "p1")
 	if err != nil {
 		t.Fatal(err)

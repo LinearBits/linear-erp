@@ -10,7 +10,6 @@ import {
 import { hueForName, initialsOf } from '@linearbits/sdk';
 import { shortcutHint } from '@/lib/utils/keyboard';
 import { ERP_PATHS } from '@erp/erpPaths';
-import { humanize } from '@erp/kit/entity';
 import { formatCount } from '@erp/kit/format';
 
 function greeting(now: Date): string {
@@ -33,7 +32,7 @@ export function ErpHomeHero({
   baseDomain,
   isPersonalMode,
   activeAreas,
-  role,
+  roles,
   modulesOnCount,
   totalScreens,
   pinnedCount,
@@ -47,7 +46,8 @@ export function ErpHomeHero({
   readonly baseDomain?: string | undefined;
   readonly isPersonalMode: boolean;
   readonly activeAreas: string;
-  readonly role?: string | undefined;
+  /** Every role the person holds here, by name. */
+  readonly roles: readonly string[];
   readonly modulesOnCount: number;
   readonly totalScreens: number;
   readonly pinnedCount: number;
@@ -95,7 +95,7 @@ export function ErpHomeHero({
               <span>
                 {isPersonalMode
                   ? `Workspace setup${activeAreas ? ` · ${activeAreas} active` : ''}`
-                  : [humanize(role ?? ''), parentWorkspaceName ?? ''].filter(Boolean).join(' · ')}
+                  : [roles.join(', '), parentWorkspaceName ?? ''].filter(Boolean).join(' · ')}
               </span>
               {activeHost && (
                 <span className="inline-flex items-center gap-1 rounded-[var(--radius)] border border-border-default bg-surface-75 px-1.5 py-0.5 font-mono text-[11px] text-foreground-light">

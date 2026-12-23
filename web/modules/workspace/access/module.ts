@@ -2,6 +2,7 @@ import {
   ActivityIcon,
   Building2Icon,
   ChartAreaIcon,
+  ClipboardCheckIcon,
   Grid3x3Icon,
   KeyRoundIcon,
   KeySquareIcon,
@@ -13,6 +14,7 @@ import {
   ShieldCheckIcon,
   UserCogIcon,
   UserRoundIcon,
+  UserRoundXIcon,
   UsersIcon,
   WebhookIcon,
 } from 'lucide-react';
@@ -23,7 +25,8 @@ import { defineModule } from '@linearbits/sdk';
  * People and access (linear-erp `domains/hr` access hub, company hub and
  * workspace settings, and `domains/auth`): who can open the workspace and
  * with which role (people, role assignments, one page per member), the roles
- * themselves (permission matrix, role templates), signed-in sessions, API
+ * themselves (permission matrix, role templates), the access review with the
+ * permissions one person should not hold together, signed-in sessions, API
  * keys, webhooks and their delivery log, and workspace administration
  * (companies, usage, integrations, billing, security, single sign-on). Identity stays with LinearBits: a person
  * opens the workspace from their LinearBits account, matched by email.
@@ -74,6 +77,13 @@ export default defineModule({
       permission: 'roles:view',
       icon: Grid3x3Icon,
       load: () => import('./pages/PermissionMatrixPage'),
+    },
+    {
+      path: 'review',
+      title: 'Access review',
+      permission: 'access_control:manage',
+      icon: ClipboardCheckIcon,
+      load: () => import('./pages/AccessReviewPage'),
     },
     {
       path: 'role-templates',
@@ -145,6 +155,13 @@ export default defineModule({
       permission: 'settings:configure',
       icon: LockIcon,
       load: () => import('./pages/SecurityPage'),
+    },
+    {
+      path: 'privacy',
+      title: 'Privacy requests',
+      permission: 'privacyrequest:view',
+      icon: UserRoundXIcon,
+      load: () => import('./pages/PrivacyPage'),
     },
     {
       path: 'sso',

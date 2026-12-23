@@ -66,12 +66,14 @@ func (m *FinanceModule) RegisterJobs(jdeps pluginkit.BackgroundJobDeps, register
 	if enabledFn == nil {
 		enabledFn = func(context.Context, string, string) bool { return false }
 	}
-	recurringJournals := finrepo.NewRecurringJournalJob(pool, enabledFn)
+	journalSchedules := service.NewJournalScheduleJob(pool, m.svc, enabledFn)
 	register(pluginkit.BackgroundJobSpec{
 		Name: "recurring-journals",
 		Run: func(ctx context.Context) {
-			// 01:00 UTC daily on one replica; generates every period due by today (UTC).
-			jobs.RunDailyAt(ctx, pool, "recurring-journals", jobs.AdvisoryLockKeyRecurringJournals, time.Hour, recurringJournals.RunDaily)
+			// 01:00 UTC daily on one replica: writes the due copies of repeating
+			// journals, posts the ones to be posted, and reverses the journals
+			// whose day has come on their company's calendar.
+			jobs.RunDailyAt(ctx, pool, "recurring-journals", jobs.AdvisoryLockKeyRecurringJournals, time.Hour, journalSchedules.RunDaily)
 		},
 	})
 	revenue := service.NewRevenueRecognitionJob(pool, m.svc, enabledFn)
@@ -81,6 +83,16 @@ func (m *FinanceModule) RegisterJobs(jdeps pluginkit.BackgroundJobDeps, register
 			// 00:45 UTC daily on one replica, after the subscription renewals:
 			// recognises the deferred revenue months due by each company's local today.
 			jobs.RunDailyAt(ctx, pool, "revenue-recognition", jobs.AdvisoryLockKeyRevenueRecognition, 45*time.Minute, revenue.RunDaily)
+		},
+	})
+	reminders := service.NewCollectionRemindersJob(pool, m.svc, enabledFn)
+	register(pluginkit.BackgroundJobSpec{
+		Name: "collection-reminders",
+		Run: func(ctx context.Context) {
+			// Hourly on one replica: emails late payers for the companies that
+			// asked for it, each in its own working day.
+			jobs.RunPeriodicLocked(ctx, pool, "collection-reminders", jobs.AdvisoryLockKeyCollectionReminders, time.Hour,
+				"job.collection_reminders.loop_started", "job.collection_reminders.loop_stopped", reminders.Run)
 		},
 	})
 	ledger := m.journalRequests()
@@ -104,8 +116,8 @@ func (m *FinanceModule) RegisterJobs(jdeps pluginkit.BackgroundJobDeps, register
 // journalRequests is the module's one journal request ledger.
 func (m *FinanceModule) journalRequests() *journalRequests {
 	m.ledgerOnce.Do(func() {
-		enabled := func(ctx context.Context, tenantID string) bool {
-			return m.isPluginEnabled == nil || m.isPluginEnabled(ctx, tenantID, "finance")
+		enabled := func(ctx context.Context, tenantID, companyID string) bool {
+			return pluginkit.CompanyHasApps(ctx, m.isPluginEnabled, tenantID, companyID, "finance")
 		}
 		m.ledger = NewJournalRequestsPort(NewFinancePostPort(m.svc, m.repo), m.repo, m.db, m.txMgr, enabled).(*journalRequests)
 		// Reports a deferred journal posted to the suite that asked for it.
@@ -136,6 +148,10 @@ func (m *FinanceModule) RegisterCapabilities(registry pluginkit.ServiceRegistry,
 		pluginkit.BindCapability(plugincaps.CapFinanceProvisioning, m),
 		pluginkit.BindCapability(plugincaps.CapJournalRequests, m.journalRequests()),
 		pluginkit.BindCapability(plugincaps.CapFinanceReceivables, NewFinanceReceivablesPort(m.svc)),
+		pluginkit.BindCapability(plugincaps.CapDepositHolding, NewDepositHoldingPort(m.svc)),
+		pluginkit.BindCapability(plugincaps.CapOrderDeposits, m.svc),
 		pluginkit.BindCapability(plugincaps.CapFinanceDocuments, finrepo.NewDocumentsPort(m.db)),
+		pluginkit.BindCapability(plugincaps.CapInvoiceUnits, m.svc),
+		pluginkit.BindCapability(plugincaps.CapEInvoices, m.svc),
 	)
 }

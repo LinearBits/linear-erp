@@ -22,11 +22,13 @@ import { ErpPage } from '@erp/components/ErpPage';
 import { ErpSection, ErpStack, ErpSwitch, ErpToolbar } from '@erp/components/PageKit';
 import { RefPicker } from '@erp/components/RefPicker';
 import { RefreshButton } from '@erp/components/RefreshButton';
+import { RecordActions, RecordTab, useRecordTabs } from '@erp/components/RecordExtensions';
 import { Segments } from '@erp/components/Segments';
 import { StatTile } from '@erp/components/charts/StatParts';
 import { KpiStrip, KpiStripSkeleton, SeeAll } from '@erp/components/CommerceBlocks';
 import { LoadFailed } from '@erp/components/HubParts';
 import { PanelBoundary } from '@erp/components/PanelBoundary';
+import { ErasedNotice, isErased, PrivacyRequestLink } from '@erp/components/PersonPrivacy';
 import { useBackendModuleOn } from '@erp/components/ErpRegistry';
 import { RecordAutomationsButton } from '@erp/components/EntityAutomations';
 import { EmployeeAccessActions } from '../ui/profile/EmployeeAccessSheets';
@@ -50,13 +52,14 @@ import {
   PerformanceSection,
   ProfileBanner,
   ProfileOverview,
+  DocumentsSection,
   TrainingSection,
   useEnrollments,
   usePayslips,
   useReviews,
 } from '../ui/ProfileSections';
 
-type Tab = 'overview' | 'leave' | 'attendance' | 'pay' | 'performance' | 'training';
+type Tab = 'overview' | 'leave' | 'attendance' | 'pay' | 'performance' | 'training' | 'documents';
 
 /** The average review score, a dash without scores, or "…" while it loads (`undefined`). */
 const reviewScore = (score: number | null | undefined) =>
@@ -130,10 +133,12 @@ function Profile({ id }: { readonly id: string }) {
     reviews: on('performance') && can('performance_reviews:view'),
     goals: on('performance') && can('performance_goals:view'),
     training: on('training') && can('training_enrollments:view'),
+    papers: can('employeedocument:approve'),
     benefits: on('benefits') && can('benefit_enrollments:view'),
   };
+  const addedTabs = useRecordTabs('Employee');
   const tabs = useMemo(() => {
-    const list: { value: Tab; label: string }[] = [
+    const list: { value: Tab | string; label: string }[] = [
       { value: 'overview', label: 'Overview' },
       { value: 'leave', label: 'Leave' },
       { value: 'attendance', label: 'Attendance' },
@@ -141,10 +146,12 @@ function Profile({ id }: { readonly id: string }) {
     if (show.pay) list.push({ value: 'pay', label: 'Pay' });
     if (show.reviews || show.goals) list.push({ value: 'performance', label: 'Performance' });
     if (show.training) list.push({ value: 'training', label: 'Training' });
+    list.push(...addedTabs);
+    if (show.papers) list.push({ value: 'documents', label: 'Documents' });
     return list;
-  }, [show.pay, show.reviews, show.goals, show.training]);
+  }, [show.pay, show.reviews, show.goals, show.training, show.papers, addedTabs]);
   const current = tabs.find((t) => t.value === params.get('tab')) ?? tabs[0];
-  const tab: Tab = current?.value ?? 'overview';
+  const tab = current?.value ?? 'overview';
 
   // Headline figures (each read is shared with its tab).
   const balances = useProfileBalances(id, Number(today.slice(0, 4)));
@@ -213,7 +220,8 @@ function Profile({ id }: { readonly id: string }) {
           >
             Org chart
           </ButtonLink>
-          {record && (
+          <PrivacyRequestLink kind="employee" id={id} record={record} />
+          {record && !isErased(record) && (
             <EmployeeAccessActions
               record={record}
               name={name}
@@ -223,7 +231,8 @@ function Profile({ id }: { readonly id: string }) {
               onChanged={employee.reload}
             />
           )}
-          {can('employees:edit') && (
+          {record && <RecordActions entity="Employee" record={record} onChanged={refresh} />}
+          {can('employees:edit') && !isErased(record) && (
             <ButtonLink
               to={recordLink('employees', id)}
               variant="quiet"
@@ -259,7 +268,15 @@ function Profile({ id }: { readonly id: string }) {
         </ErpStack>
       ) : (
         <ErpStack>
-          <ProfileBanner record={record} name={name} today={today} />
+          <ErasedNotice record={record} />
+          <ProfileBanner
+            record={record}
+            name={name}
+            today={today}
+            canCloseAccess={can('employees:edit')}
+            canSettle={can('payroll_runs:view')}
+            onChanged={refresh}
+          />
 
           <KpiStrip
             label="At a glance"
@@ -331,7 +348,7 @@ function Profile({ id }: { readonly id: string }) {
             sticky
             stickyFrom="lg"
             start={
-              <Segments<Tab>
+              <Segments
                 label="Profile sections"
                 value={tab}
                 onChange={(next) =>
@@ -390,6 +407,8 @@ function Profile({ id }: { readonly id: string }) {
               />
             )}
             {tab === 'training' && <TrainingSection employeeId={id} />}
+            <RecordTab entity="Employee" record={record} tab={tab} onChanged={refresh} />
+            {tab === 'documents' && <DocumentsSection employeeId={id} />}
           </PanelBoundary>
         </ErpStack>
       )}

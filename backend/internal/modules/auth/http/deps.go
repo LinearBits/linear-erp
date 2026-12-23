@@ -32,7 +32,6 @@ type Sessions interface {
 	RefreshWithToken(ctx context.Context, refreshToken, expectedTenantID string) (*authtypes.LoginResult, error)
 	IssueRefreshSession(ctx context.Context, userID, tenantID, companyID, sessionID string) (refreshToken string, expiresIn time.Duration, err error)
 	SwitchCompany(ctx context.Context, companyID string) (*authtypes.LoginResult, error)
-	SwitchActiveRole(ctx context.Context, roleType string) (*authtypes.LoginResult, error)
 	WorkspaceDisplayName(ctx context.Context, tenantWorkspace string) string
 	ResolveSessionIdleTimeout(ctx context.Context, role string) authtypes.SessionIdlePolicy
 	RevokeAllTenantTokens(ctx context.Context, tenantID string) (int, error)

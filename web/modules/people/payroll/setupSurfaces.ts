@@ -1,4 +1,5 @@
 import { defineEntitySurface } from '@erp/kit/entity';
+import { STATUTORY_CODES } from './lib/statutoryCodes';
 
 /**
  * Payroll's setup, edited by people: the salary components a run applies,
@@ -32,6 +33,14 @@ export const salaryComponentsSurface = defineEntitySurface({
         { value: 'deduction', label: 'Deduction', tone: 'warn' },
         { value: 'employer_contribution', label: 'Employer contribution', tone: 'accent' },
       ],
+    },
+    {
+      key: 'statutory_code',
+      label: 'Statutory scheme',
+      type: 'enum',
+      column: false,
+      hint: 'For a deduction or employer contribution that is owed by law. The payroll register adds up each scheme from it.',
+      options: STATUTORY_CODES,
     },
     {
       key: 'calculation_type',
@@ -74,6 +83,20 @@ export const salaryComponentsSurface = defineEntitySurface({
     },
     { key: 'is_active', label: 'Active', type: 'boolean', column: true, defaultValue: true },
     {
+      key: 'starts_on',
+      label: 'First day',
+      type: 'date',
+      column: false,
+      hint: 'Blank: it has always applied. A month it starts in pays its days only.',
+    },
+    {
+      key: 'ends_on',
+      label: 'Last day',
+      type: 'date',
+      column: false,
+      hint: 'Blank: it goes on until you end it.',
+    },
+    {
       key: 'max_base',
       label: 'Pay ceiling per month',
       type: 'money',
@@ -94,6 +117,13 @@ export const salaryComponentsSurface = defineEntitySurface({
       type: 'boolean',
       column: false,
       hint: 'Deductions only: reduces taxable pay.',
+    },
+    {
+      key: 'counts_for_leaving',
+      label: 'Counts for leavers',
+      type: 'boolean',
+      column: false,
+      hint: 'Earnings only: part of the pay that unused leave and end of service are worked out from.',
     },
     { key: 'description', label: 'Description', type: 'longtext', column: false },
   ],
@@ -143,6 +173,20 @@ export const salaryAssignmentsSurface = defineEntitySurface({
       type: 'percent',
       column: true,
       hint: 'Blank: the component rate.',
+    },
+    {
+      key: 'starts_on',
+      label: 'First day',
+      type: 'date',
+      column: true,
+      hint: 'Blank: from the start. For a raise, end this one and add another from the next day.',
+    },
+    {
+      key: 'ends_on',
+      label: 'Last day',
+      type: 'date',
+      column: true,
+      hint: 'Blank: it goes on until you end it.',
     },
     { key: 'notes', label: 'Notes', type: 'longtext', column: false },
     { key: 'created_at', label: 'Assigned', type: 'datetime', column: true, readOnly: true },

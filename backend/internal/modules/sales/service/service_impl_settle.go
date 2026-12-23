@@ -141,6 +141,8 @@ func (s *DefaultService) SettleCustomerDue(
 			ExchangeRate:  1,
 			Amount:        amount.InexactFloat64(),
 			Notes:         req.Notes,
+			RegisterID:    req.RegisterID,
+			SessionID:     req.SessionID,
 		}
 		if err := s.insertPayment(txCtx, repo, payment); err != nil {
 			return logging.LogInfraErrorAndReturn(txCtx, "sales.customer_due.payment_create_failed", "sales.service", "settle", err)
@@ -181,7 +183,7 @@ func (s *DefaultService) SettleCustomerDue(
 			return logging.LogInfraErrorAndReturn(txCtx, "sales.customer_due.transaction_create_failed", "sales.service", "settle", err)
 		}
 
-		journalID, err = s.postSettlementJournal(txCtx, companyID, paymentID, paymentMethod, amount)
+		journalID, err = s.postSettlementJournal(txCtx, companyID, paymentID, paymentMethod, req.RegisterID, amount)
 		if err != nil {
 			return err
 		}
@@ -279,10 +281,10 @@ func (s *DefaultService) GetRecentSales(
 	if err != nil {
 		return nil, err
 	}
-	filters := map[string]any{
+	filters := plugincaps.RoleRecordFilters(ctx, s.auth, "Sale", map[string]any{
 		"tenant_id":  resolved.TenantID,
 		"company_id": resolved.CompanyID,
-	}
+	})
 
 	page := req.Page
 	size := req.Size

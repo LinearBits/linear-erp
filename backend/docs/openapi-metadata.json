@@ -9,6 +9,8 @@
     "auditlog",
     "b2bcontract",
     "b2btier",
+    "bankrule",
+    "banksignoff",
     "batch",
     "benefitenrollment",
     "benefitplan",
@@ -32,6 +34,8 @@
     "couponredemption",
     "currency",
     "customer",
+    "customercampaign",
+    "customerenquiry",
     "customergroup",
     "customerinteraction",
     "customersegment",
@@ -44,17 +48,24 @@
     "document",
     "documentversion",
     "employee",
+    "employeedocument",
+    "employeeloan",
+    "employeeloanentry",
     "employeesalarycomponent",
+    "employmentcontract",
     "endofdaysnapshot",
     "entityrevisions",
     "event",
     "eventsession",
     "exchangerate",
     "expense",
+    "finalsettlement",
+    "finalsettlementline",
     "fiscalperiod",
     "fixedasset",
     "forecastmodel",
     "forecastprediction",
+    "fundtransfer",
     "giftcard",
     "giftcardtransaction",
     "goodsreceipt",
@@ -79,11 +90,15 @@
     "membershiptier",
     "module",
     "notification",
+    "openingbalance",
     "package",
     "parkedorder",
     "payment",
     "payrollleaveday",
     "payrollliability",
+    "payrollpaidday",
+    "payrollpayitem",
+    "payrollpayment",
     "payrollremittance",
     "payrollrun",
     "payrolltaxbracket",
@@ -103,13 +118,16 @@
     "product",
     "productattribute",
     "productvariant",
+    "productwarehousesetting",
     "project",
     "promotion",
     "purchaseorder",
     "purchaseorderitem",
+    "purchaserequest",
     "quotation",
     "receipt",
     "receipttemplate",
+    "recurringinvoice",
     "register",
     "reservation",
     "return",
@@ -123,6 +141,7 @@
     "sale",
     "saleitem",
     "salepromotionclaim",
+    "salesdelivery",
     "salesorder",
     "schedule",
     "serialnumber",
@@ -144,6 +163,7 @@
     "task",
     "tasktemplate",
     "taxentry",
+    "taxpayment",
     "taxreport",
     "taxrule",
     "taxzone",
@@ -170,17 +190,20 @@
     "usersession",
     "vendor",
     "vendorcontract",
+    "vendoritem",
     "vendorquotation",
     "warehouse",
     "webhook",
     "webhookdeliveryqueue",
     "webhooklog",
+    "withholdingtype",
     "workflow",
     "workflowexecution",
     "workflowtemplate"
   ],
   "read_only_entities": [
     "auditlog",
+    "banksignoff",
     "cashierledger",
     "cashiersession",
     "cashmovement",
@@ -188,9 +211,13 @@
     "couponredemption",
     "customertransaction",
     "depreciationentry",
+    "employeeloanentry",
     "endofdaysnapshot",
     "entityrevisions",
+    "finalsettlement",
+    "finalsettlementline",
     "forecastprediction",
+    "fundtransfer",
     "giftcardtransaction",
     "goodsreceipt",
     "idempotencyrecord",
@@ -201,8 +228,11 @@
     "leaverequest",
     "loyaltyledger",
     "module",
+    "openingbalance",
     "payrollleaveday",
     "payrollliability",
+    "payrollpaidday",
+    "payrollpayment",
     "payrollremittance",
     "payrollrun",
     "payslip",
@@ -217,11 +247,13 @@
     "sale",
     "saleitem",
     "salepromotionclaim",
+    "salesdelivery",
     "stockcountitem",
     "stocklevel",
     "stockmovement",
     "stocktransferitem",
     "taxentry",
+    "taxpayment",
     "taxreport",
     "templatepartial",
     "tenant",
@@ -296,6 +328,21 @@
       "name",
       "created_at",
       "updated_at"
+    ],
+    "bankrule": [
+      "id",
+      "name",
+      "created_at",
+      "updated_at",
+      "match_text"
+    ],
+    "banksignoff": [
+      "id",
+      "name",
+      "created_at",
+      "updated_at",
+      "statement_date",
+      "completed_at"
     ],
     "batch": [
       "id",
@@ -451,6 +498,22 @@
       "full_name",
       "account_balance"
     ],
+    "customercampaign": [
+      "id",
+      "name",
+      "created_at",
+      "updated_at",
+      "started_at",
+      "people_count"
+    ],
+    "customerenquiry": [
+      "id",
+      "name",
+      "created_at",
+      "updated_at",
+      "next_step_on",
+      "expected_value"
+    ],
     "customergroup": [
       "id",
       "name",
@@ -525,13 +588,48 @@
       "name",
       "created_at",
       "updated_at",
-      "full_name"
+      "full_name",
+      "termination_date"
+    ],
+    "employeedocument": [
+      "id",
+      "name",
+      "created_at",
+      "updated_at",
+      "expires_on",
+      "issued_on"
+    ],
+    "employeeloan": [
+      "id",
+      "name",
+      "created_at",
+      "updated_at",
+      "principal",
+      "outstanding",
+      "first_deduction_date",
+      "paid_out_on"
+    ],
+    "employeeloanentry": [
+      "id",
+      "name",
+      "created_at",
+      "updated_at",
+      "entry_date"
     ],
     "employeesalarycomponent": [
       "id",
       "name",
       "created_at",
-      "updated_at"
+      "updated_at",
+      "starts_on"
+    ],
+    "employmentcontract": [
+      "id",
+      "name",
+      "created_at",
+      "updated_at",
+      "starts_on",
+      "ends_on"
     ],
     "endofdaysnapshot": [
       "id",
@@ -574,6 +672,22 @@
       "updated_at",
       "expense_date"
     ],
+    "finalsettlement": [
+      "id",
+      "name",
+      "created_at",
+      "updated_at",
+      "last_day",
+      "total_pay",
+      "prepared_at"
+    ],
+    "finalsettlementline": [
+      "id",
+      "name",
+      "created_at",
+      "updated_at",
+      "sort_order"
+    ],
     "fiscalperiod": [
       "id",
       "name",
@@ -600,6 +714,15 @@
       "name",
       "created_at",
       "updated_at"
+    ],
+    "fundtransfer": [
+      "id",
+      "name",
+      "created_at",
+      "updated_at",
+      "transfer_date",
+      "transfer_number",
+      "amount"
     ],
     "giftcard": [
       "id",
@@ -759,6 +882,12 @@
       "created_at",
       "updated_at"
     ],
+    "openingbalance": [
+      "id",
+      "name",
+      "created_at",
+      "updated_at"
+    ],
     "package": [
       "id",
       "name",
@@ -790,6 +919,28 @@
       "name",
       "created_at",
       "updated_at"
+    ],
+    "payrollpaidday": [
+      "id",
+      "name",
+      "created_at",
+      "updated_at",
+      "paid_day"
+    ],
+    "payrollpayitem": [
+      "id",
+      "name",
+      "created_at",
+      "updated_at",
+      "effective_date",
+      "amount"
+    ],
+    "payrollpayment": [
+      "id",
+      "name",
+      "created_at",
+      "updated_at",
+      "payment_date"
     ],
     "payrollremittance": [
       "id",
@@ -922,6 +1073,15 @@
       "created_at",
       "updated_at"
     ],
+    "productwarehousesetting": [
+      "id",
+      "name",
+      "created_at",
+      "updated_at",
+      "bin_location",
+      "warehouse_id",
+      "product_id"
+    ],
     "project": [
       "id",
       "name",
@@ -953,6 +1113,13 @@
       "created_at",
       "updated_at"
     ],
+    "purchaserequest": [
+      "id",
+      "name",
+      "created_at",
+      "updated_at",
+      "needed_by"
+    ],
     "quotation": [
       "id",
       "name",
@@ -973,6 +1140,13 @@
       "created_at",
       "updated_at"
     ],
+    "recurringinvoice": [
+      "id",
+      "name",
+      "created_at",
+      "updated_at",
+      "next_date"
+    ],
     "register": [
       "id",
       "name",
@@ -983,7 +1157,8 @@
       "id",
       "name",
       "created_at",
-      "updated_at"
+      "updated_at",
+      "reservation_time"
     ],
     "return": [
       "id",
@@ -1055,6 +1230,14 @@
       "name",
       "created_at",
       "updated_at"
+    ],
+    "salesdelivery": [
+      "id",
+      "name",
+      "created_at",
+      "updated_at",
+      "dispatched_at",
+      "delivery_number"
     ],
     "salesorder": [
       "id",
@@ -1194,12 +1377,20 @@
       "created_at",
       "updated_at"
     ],
+    "taxpayment": [
+      "id",
+      "name",
+      "created_at",
+      "updated_at",
+      "payment_date"
+    ],
     "taxreport": [
       "id",
       "name",
       "created_at",
       "updated_at",
-      "period_end"
+      "period_end",
+      "due_date"
     ],
     "taxrule": [
       "id",
@@ -1364,6 +1555,15 @@
       "updated_at",
       "end_date"
     ],
+    "vendoritem": [
+      "id",
+      "name",
+      "created_at",
+      "updated_at",
+      "unit_price",
+      "min_quantity",
+      "valid_from"
+    ],
     "vendorquotation": [
       "id",
       "name",
@@ -1394,6 +1594,13 @@
       "name",
       "created_at",
       "updated_at"
+    ],
+    "withholdingtype": [
+      "id",
+      "name",
+      "created_at",
+      "updated_at",
+      "code"
     ],
     "workflow": [
       "id",
@@ -1446,7 +1653,8 @@
       "staff_id",
       "appointment_start",
       "invoice_id",
-      "sale_id"
+      "sale_id",
+      "cancellation_status"
     ],
     "approvalchain": [
       "id",
@@ -1500,7 +1708,9 @@
       "name",
       "number",
       "employee_id",
-      "work_date"
+      "work_date",
+      "clock_in_source",
+      "clock_out_source"
     ],
     "auditlog": [
       "id",
@@ -1546,6 +1756,35 @@
       "archived",
       "name",
       "number"
+    ],
+    "bankrule": [
+      "id",
+      "tenant_id",
+      "company_id",
+      "status",
+      "created_at",
+      "updated_at",
+      "deleted_at",
+      "archived",
+      "name",
+      "number",
+      "account_id",
+      "direction",
+      "is_active"
+    ],
+    "banksignoff": [
+      "id",
+      "tenant_id",
+      "company_id",
+      "status",
+      "created_at",
+      "updated_at",
+      "deleted_at",
+      "archived",
+      "name",
+      "number",
+      "account_id",
+      "statement_date"
     ],
     "batch": [
       "id",
@@ -1741,7 +1980,9 @@
       "number",
       "employee_id",
       "sale_id",
-      "commission_rule_id"
+      "invoice_id",
+      "commission_rule_id",
+      "payroll_item_id"
     ],
     "commissionrule": [
       "id",
@@ -1860,6 +2101,35 @@
       "barcode",
       "is_active",
       "tax_exempt"
+    ],
+    "customercampaign": [
+      "id",
+      "tenant_id",
+      "company_id",
+      "status",
+      "created_at",
+      "updated_at",
+      "deleted_at",
+      "archived",
+      "name",
+      "number",
+      "segment_id"
+    ],
+    "customerenquiry": [
+      "id",
+      "tenant_id",
+      "company_id",
+      "status",
+      "created_at",
+      "updated_at",
+      "deleted_at",
+      "archived",
+      "name",
+      "number",
+      "owner_id",
+      "source",
+      "customer_id",
+      "next_step_on"
     ],
     "customergroup": [
       "id",
@@ -2024,7 +2294,52 @@
       "department_id",
       "user_id",
       "employment_status",
-      "manager_id"
+      "manager_id",
+      "termination_date"
+    ],
+    "employeedocument": [
+      "id",
+      "tenant_id",
+      "company_id",
+      "status",
+      "created_at",
+      "updated_at",
+      "deleted_at",
+      "archived",
+      "name",
+      "number",
+      "employee_id",
+      "doc_type",
+      "expires_on"
+    ],
+    "employeeloan": [
+      "id",
+      "tenant_id",
+      "company_id",
+      "status",
+      "created_at",
+      "updated_at",
+      "deleted_at",
+      "archived",
+      "name",
+      "number",
+      "employee_id",
+      "kind"
+    ],
+    "employeeloanentry": [
+      "id",
+      "tenant_id",
+      "company_id",
+      "status",
+      "created_at",
+      "updated_at",
+      "deleted_at",
+      "archived",
+      "name",
+      "number",
+      "loan_id",
+      "entry_type",
+      "payroll_run_id"
     ],
     "employeesalarycomponent": [
       "id",
@@ -2039,6 +2354,21 @@
       "number",
       "salary_component_id",
       "employee_id"
+    ],
+    "employmentcontract": [
+      "id",
+      "tenant_id",
+      "company_id",
+      "status",
+      "created_at",
+      "updated_at",
+      "deleted_at",
+      "archived",
+      "name",
+      "number",
+      "employee_id",
+      "contract_type",
+      "ends_on"
     ],
     "endofdaysnapshot": [
       "id",
@@ -2119,6 +2449,34 @@
       "number",
       "expense_date"
     ],
+    "finalsettlement": [
+      "id",
+      "tenant_id",
+      "company_id",
+      "status",
+      "created_at",
+      "updated_at",
+      "deleted_at",
+      "archived",
+      "name",
+      "number",
+      "employee_id",
+      "last_day",
+      "leaving_as"
+    ],
+    "finalsettlementline": [
+      "id",
+      "tenant_id",
+      "company_id",
+      "status",
+      "created_at",
+      "updated_at",
+      "deleted_at",
+      "archived",
+      "name",
+      "number",
+      "settlement_id"
+    ],
     "fiscalperiod": [
       "id",
       "tenant_id",
@@ -2166,6 +2524,22 @@
       "archived",
       "name",
       "number"
+    ],
+    "fundtransfer": [
+      "id",
+      "tenant_id",
+      "company_id",
+      "status",
+      "created_at",
+      "updated_at",
+      "deleted_at",
+      "archived",
+      "name",
+      "number",
+      "transfer_date",
+      "from_account_id",
+      "to_account_id",
+      "kind"
     ],
     "giftcard": [
       "id",
@@ -2250,8 +2624,10 @@
       "invoice_type",
       "sale_id",
       "sales_order_id",
+      "sales_rep_id",
       "credited_invoice_id",
-      "supplier_invoice_ref"
+      "supplier_invoice_ref",
+      "is_opening"
     ],
     "issuedticket": [
       "id",
@@ -2306,7 +2682,8 @@
       "archived",
       "name",
       "number",
-      "journal_date"
+      "journal_date",
+      "is_recurring"
     ],
     "kbbookmark": [
       "id",
@@ -2501,6 +2878,18 @@
       "entity_type",
       "entity_id"
     ],
+    "openingbalance": [
+      "id",
+      "tenant_id",
+      "company_id",
+      "status",
+      "created_at",
+      "updated_at",
+      "deleted_at",
+      "archived",
+      "name",
+      "number"
+    ],
     "package": [
       "id",
       "tenant_id",
@@ -2543,7 +2932,8 @@
       "reference_id",
       "reference_type",
       "direction",
-      "payment_type"
+      "payment_type",
+      "payment_account_id"
     ],
     "payrollleaveday": [
       "id",
@@ -2559,7 +2949,8 @@
       "employee_id",
       "payroll_run_id",
       "refunded_in_run_id",
-      "leave_day"
+      "leave_day",
+      "reason"
     ],
     "payrollliability": [
       "id",
@@ -2573,6 +2964,59 @@
       "name",
       "number",
       "liability"
+    ],
+    "payrollpaidday": [
+      "id",
+      "tenant_id",
+      "company_id",
+      "status",
+      "created_at",
+      "updated_at",
+      "deleted_at",
+      "archived",
+      "name",
+      "number",
+      "employee_id",
+      "kind",
+      "payroll_run_id",
+      "payslip_id",
+      "leave_request_id",
+      "recovered_in_run_id",
+      "paid_day"
+    ],
+    "payrollpayitem": [
+      "id",
+      "tenant_id",
+      "company_id",
+      "status",
+      "created_at",
+      "updated_at",
+      "deleted_at",
+      "archived",
+      "name",
+      "number",
+      "employee_id",
+      "kind",
+      "effective_date",
+      "paid_in_run_id",
+      "source_type",
+      "source_id"
+    ],
+    "payrollpayment": [
+      "id",
+      "tenant_id",
+      "company_id",
+      "status",
+      "created_at",
+      "updated_at",
+      "deleted_at",
+      "archived",
+      "name",
+      "number",
+      "payroll_run_id",
+      "kind",
+      "method",
+      "payslip_id"
     ],
     "payrollremittance": [
       "id",
@@ -2597,7 +3041,8 @@
       "deleted_at",
       "archived",
       "name",
-      "number"
+      "number",
+      "run_type"
     ],
     "payrolltaxbracket": [
       "id",
@@ -2842,6 +3287,21 @@
       "scale_number",
       "sku"
     ],
+    "productwarehousesetting": [
+      "id",
+      "tenant_id",
+      "company_id",
+      "status",
+      "created_at",
+      "updated_at",
+      "deleted_at",
+      "archived",
+      "name",
+      "number",
+      "product_id",
+      "product_variant_id",
+      "warehouse_id"
+    ],
     "project": [
       "id",
       "tenant_id",
@@ -2898,6 +3358,20 @@
       "product_id",
       "purchase_order_id"
     ],
+    "purchaserequest": [
+      "id",
+      "tenant_id",
+      "company_id",
+      "status",
+      "created_at",
+      "updated_at",
+      "deleted_at",
+      "archived",
+      "name",
+      "number",
+      "warehouse_id",
+      "needed_by"
+    ],
     "quotation": [
       "id",
       "tenant_id",
@@ -2909,7 +3383,8 @@
       "archived",
       "name",
       "number",
-      "customer_id"
+      "customer_id",
+      "sales_rep_id"
     ],
     "receipt": [
       "id",
@@ -2938,6 +3413,20 @@
       "number",
       "is_active"
     ],
+    "recurringinvoice": [
+      "id",
+      "tenant_id",
+      "company_id",
+      "status",
+      "created_at",
+      "updated_at",
+      "deleted_at",
+      "archived",
+      "name",
+      "number",
+      "customer_id",
+      "source_invoice_id"
+    ],
     "register": [
       "id",
       "tenant_id",
@@ -2964,7 +3453,8 @@
       "number",
       "table_layout_id",
       "reservation_time",
-      "customer_id"
+      "customer_id",
+      "deposit_status"
     ],
     "return": [
       "id",
@@ -3018,7 +3508,9 @@
       "archived",
       "name",
       "number",
-      "customer_id"
+      "customer_id",
+      "sale_id",
+      "invoice_id"
     ],
     "role": [
       "id",
@@ -3072,7 +3564,8 @@
       "calculation_type",
       "is_taxable",
       "is_active",
-      "applies_to"
+      "applies_to",
+      "statutory_code"
     ],
     "sale": [
       "id",
@@ -3088,6 +3581,7 @@
       "customer_id",
       "register_id",
       "cashier_id",
+      "sales_rep_id",
       "sale_date",
       "idempotency_key",
       "invoice_number",
@@ -3124,6 +3618,21 @@
       "customer_id",
       "released"
     ],
+    "salesdelivery": [
+      "id",
+      "tenant_id",
+      "company_id",
+      "status",
+      "created_at",
+      "updated_at",
+      "deleted_at",
+      "archived",
+      "name",
+      "number",
+      "sales_order_id",
+      "customer_id",
+      "warehouse_id"
+    ],
     "salesorder": [
       "id",
       "tenant_id",
@@ -3136,7 +3645,10 @@
       "name",
       "number",
       "customer_id",
-      "quotation_id"
+      "sales_rep_id",
+      "quotation_id",
+      "has_backorder",
+      "payment_status"
     ],
     "schedule": [
       "id",
@@ -3408,6 +3920,20 @@
       "name",
       "number"
     ],
+    "taxpayment": [
+      "id",
+      "tenant_id",
+      "company_id",
+      "status",
+      "created_at",
+      "updated_at",
+      "deleted_at",
+      "archived",
+      "name",
+      "number",
+      "tax_report_id",
+      "payment_date"
+    ],
     "taxreport": [
       "id",
       "tenant_id",
@@ -3420,7 +3946,8 @@
       "name",
       "number",
       "report_type",
-      "period_end"
+      "period_end",
+      "due_date"
     ],
     "taxrule": [
       "id",
@@ -3550,7 +4077,8 @@
       "name",
       "number",
       "ticket_id",
-      "author_id"
+      "author_id",
+      "email_status"
     ],
     "tickettype": [
       "id",
@@ -3664,7 +4192,8 @@
       "transaction_date",
       "transaction_type",
       "account_id",
-      "journal_id"
+      "journal_id",
+      "cost_center_id"
     ],
     "unitofmeasure": [
       "id",
@@ -3765,6 +4294,22 @@
       "vendor_id",
       "end_date"
     ],
+    "vendoritem": [
+      "id",
+      "tenant_id",
+      "company_id",
+      "status",
+      "created_at",
+      "updated_at",
+      "deleted_at",
+      "archived",
+      "name",
+      "number",
+      "vendor_id",
+      "product_id",
+      "currency",
+      "valid_to"
+    ],
     "vendorquotation": [
       "id",
       "tenant_id",
@@ -3828,6 +4373,20 @@
       "name",
       "number"
     ],
+    "withholdingtype": [
+      "id",
+      "tenant_id",
+      "company_id",
+      "status",
+      "created_at",
+      "updated_at",
+      "deleted_at",
+      "archived",
+      "name",
+      "number",
+      "applies_to",
+      "is_active"
+    ],
     "workflow": [
       "id",
       "tenant_id",
@@ -3875,6 +4434,8 @@
     "auditlog": "kernel",
     "b2bcontract": "commerce",
     "b2btier": "commerce",
+    "bankrule": "finance",
+    "banksignoff": "finance",
     "batch": "supply",
     "benefitenrollment": "people",
     "benefitplan": "people",
@@ -3898,6 +4459,8 @@
     "couponredemption": "commerce",
     "currency": "finance",
     "customer": "crmops",
+    "customercampaign": "crmops",
+    "customerenquiry": "crmops",
     "customergroup": "crmops",
     "customerinteraction": "crmops",
     "customersegment": "crmops",
@@ -3910,17 +4473,24 @@
     "document": "crmops",
     "documentversion": "crmops",
     "employee": "people",
+    "employeedocument": "people",
+    "employeeloan": "people",
+    "employeeloanentry": "people",
     "employeesalarycomponent": "people",
+    "employmentcontract": "people",
     "endofdaysnapshot": "commerce",
     "entityrevisions": "kernel",
     "event": "crmops",
     "eventsession": "crmops",
     "exchangerate": "finance",
     "expense": "finance",
+    "finalsettlement": "people",
+    "finalsettlementline": "people",
     "fiscalperiod": "finance",
     "fixedasset": "finance",
     "forecastmodel": "supply",
     "forecastprediction": "supply",
+    "fundtransfer": "finance",
     "giftcard": "commerce",
     "giftcardtransaction": "commerce",
     "goodsreceipt": "supply",
@@ -3945,11 +4515,15 @@
     "membershiptier": "crmops",
     "module": "kernel",
     "notification": "kernel",
+    "openingbalance": "finance",
     "package": "commerce",
     "parkedorder": "commerce",
     "payment": "finance",
     "payrollleaveday": "people",
     "payrollliability": "people",
+    "payrollpaidday": "people",
+    "payrollpayitem": "people",
+    "payrollpayment": "people",
     "payrollremittance": "people",
     "payrollrun": "people",
     "payrolltaxbracket": "people",
@@ -3969,13 +4543,16 @@
     "product": "commerce",
     "productattribute": "commerce",
     "productvariant": "commerce",
+    "productwarehousesetting": "supply",
     "project": "people",
     "promotion": "commerce",
     "purchaseorder": "supply",
     "purchaseorderitem": "supply",
+    "purchaserequest": "supply",
     "quotation": "commerce",
     "receipt": "commerce",
     "receipttemplate": "commerce",
+    "recurringinvoice": "commerce",
     "register": "commerce",
     "reservation": "crmops",
     "return": "commerce",
@@ -3989,6 +4566,7 @@
     "sale": "commerce",
     "saleitem": "commerce",
     "salepromotionclaim": "commerce",
+    "salesdelivery": "commerce",
     "salesorder": "commerce",
     "schedule": "people",
     "serialnumber": "supply",
@@ -4010,6 +4588,7 @@
     "task": "crmops",
     "tasktemplate": "crmops",
     "taxentry": "finance",
+    "taxpayment": "finance",
     "taxreport": "finance",
     "taxrule": "finance",
     "taxzone": "finance",
@@ -4036,17 +4615,20 @@
     "usersession": "kernel",
     "vendor": "supply",
     "vendorcontract": "supply",
+    "vendoritem": "supply",
     "vendorquotation": "supply",
     "warehouse": "supply",
     "webhook": "automation",
     "webhookdeliveryqueue": "automation",
     "webhooklog": "automation",
+    "withholdingtype": "finance",
     "workflow": "automation",
     "workflowexecution": "automation",
     "workflowtemplate": "automation"
   },
   "functions": [
     "acceptInvitation",
+    "acceptOnlineOrder",
     "acknowledgePerformanceReview",
     "acquireAsset",
     "activateContract",
@@ -4054,19 +4636,24 @@
     "activateMembership",
     "activateSubscription",
     "activateVendor",
+    "addImportRows",
     "adjustLeaveBalance",
     "adjustRegisterCash",
     "adjustStock",
     "allocateLandedCosts",
     "allocatePayment",
     "applyCreditNote",
+    "applyOrderDeposits",
     "applyPaymentToOpenInvoices",
     "applyPromotions",
     "approveBudget",
     "approveBudgetLine",
     "approveCommissionEntries",
+    "approveEmployeeLoan",
     "approveExpense",
+    "approveFinalSettlement",
     "approveLeaveRequest",
+    "approvePayrollPayItems",
     "approvePayrollRun",
     "approvePerformanceReview",
     "approvePurchaseOrder",
@@ -4089,45 +4676,75 @@
     "calculateCommission",
     "calculateLoyaltyPoints",
     "cancelBooking",
+    "cancelEmployeeChange",
+    "cancelEmployeeLoan",
     "cancelEvent",
     "cancelExpense",
+    "cancelFinalSettlement",
+    "cancelImport",
+    "cancelLayaway",
     "cancelLeaveRequest",
+    "cancelPayrollPayItem",
     "cancelPayrollRun",
     "cancelPromotion",
     "cancelReservation",
+    "cancelSalesDelivery",
     "cancelSchedule",
     "cancelShift",
     "cancelStockCount",
     "cancelStockTransfer",
     "cancelSubscription",
     "cancelTrainingEnrollment",
+    "changeEmployeeJob",
     "changeEmployeePIN",
-    "checkRoleSwitchRateLimit",
+    "changeEmployeePay",
+    "changeLayawayDate",
+    "changePayrollBookingDate",
+    "checkImport",
     "checkSaleApproval",
     "checkSchedule",
     "checkTenantHostAvailability",
     "claimPosRemoteApproval",
     "clockAttendance",
     "closeBudget",
+    "closeEmployeeAccess",
     "closeFiscalPeriod",
+    "closeRmaRequest",
     "closeSupportCase",
     "closeTicket",
+    "collectLayaway",
+    "completeBankSignOff",
     "completeBooking",
     "completeEvent",
+    "completeStockCount",
     "completeTrainingEnrollment",
     "confirmBooking",
     "confirmReservation",
+    "confirmSalesDelivery",
     "convertCurrency",
+    "convertEnquiry",
     "convertQuotation",
+    "correctPaidHours",
     "createCustomRole",
+    "createDocumentLink",
+    "createImport",
+    "createLayaway",
     "createLeaveRequest",
     "createPosStaff",
+    "createPrivacyRequest",
+    "createRmaFromDocument",
+    "createSalesDelivery",
     "createStockCount",
     "createStockTransfer",
+    "createSupplierCreditNote",
     "createUserWithDetails",
     "decideApprovalRequest",
     "decidePosRemoteApproval",
+    "decidePrivacyRequest",
+    "decidePurchaseRequest",
+    "declineOnlineOrder",
     "deleteCustomRole",
+    "deleteReportSchedule",
     "deleteTenantSsoConfig",
     "deleteTenantWorkspace",
     "deleteUser",
@@ -4135,14 +4752,20 @@
     "deleteWidgetInstance",
     "depositStoreCredit",
     "discardOfflineSale",
+    "discardOpeningBalances",
     "dismissRefusedStockPosting",
+    "dispatchSalesDelivery",
     "disposeAsset",
     "documentLocking",
+    "draftReorderOrders",
+    "draftSisterBill",
     "duplicateVariant",
     "edgeFunctionsInvoke",
     "emailPurchaseOrder",
     "emailSaleReceipt",
     "emailSalesDocument",
+    "endApprovalStandIn",
+    "endCustomerPageVisits",
     "escalateSupportCase",
     "escalateTicket",
     "evaluateDiscountApproval",
@@ -4153,55 +4776,91 @@
     "evaluatePosSessionOpenPolicy",
     "executeWorkflow",
     "expirePromotion",
+    "findDoubleCustomers",
+    "findEnquiryCustomers",
     "findShiftCover",
+    "findTillOrders",
+    "finishFollowUp",
     "fireKitchenTicket",
     "generateTaxReport",
     "getAPAgingReport",
     "getARAgingReport",
+    "getAccessReview",
     "getActiveKitchenTickets",
+    "getAttendanceNotOnTimesheet",
     "getBalanceSheet",
     "getBankReconciliation",
+    "getBankSignOff",
+    "getBatchTrace",
     "getBillMatching",
+    "getBookingCancellation",
+    "getBookingPage",
     "getBudgetVsActual",
     "getCOGSReport",
+    "getCampaignProgress",
     "getCashFlow",
     "getCashForecast",
+    "getCollectionHistory",
     "getCollectionsWorklist",
+    "getCommissionPayout",
+    "getCompanyMail",
+    "getConsolidatedStatements",
+    "getCostCenterDefaults",
     "getCustomRolePermissions",
     "getCustomer",
     "getCustomerInsights",
+    "getCustomerPage",
     "getCustomerStatement",
     "getDashboardData",
     "getDashboardSales",
+    "getEInvoice",
+    "getEInvoiceFile",
+    "getEmployeeChanges",
+    "getFinalSettlement",
     "getFinanceMetrics",
     "getForecastOutlook",
     "getHRSettings",
+    "getImport",
     "getInventoryHubStats",
     "getInventoryValuation",
+    "getInvoiceEmail",
     "getInvoiceMetrics",
+    "getInvoiceQr",
+    "getItemUnits",
+    "getJournalSchedules",
     "getKPIMetrics",
     "getLeaveReviewDetails",
     "getLedgerAnomalies",
     "getLowStockItems",
+    "getMembershipPeriods",
     "getModuleSettings",
     "getMyApprovalRequests",
     "getMyAttendance",
     "getMyEmployeeProfile",
     "getMyLeave",
+    "getMyLoans",
     "getMyPayslips",
     "getMyReviews",
     "getMySessions",
     "getMyShifts",
     "getMyTraining",
+    "getOnlineOrderPage",
     "getOpenItems",
+    "getOpeningBalances",
+    "getOrderDeposits",
     "getOrderPromising",
+    "getPaidHours",
+    "getPaymentWithholding",
     "getPayrollBankFile",
+    "getPayrollRegister",
     "getPayrollYearSummary",
     "getPendingApprovals",
     "getPendingTimesheetApprovalIds",
     "getPerformanceReviewActor",
     "getPlatformAccessRows",
     "getPlatformAuditLogs",
+    "getPlatformDeletedWorkspaceContents",
+    "getPlatformDeletedWorkspaces",
     "getPlatformIntegrationStatus",
     "getPlatformTenants",
     "getPlatformUsers",
@@ -4210,34 +4869,62 @@
     "getPosTerminalConfig",
     "getPosUsers",
     "getPostingAccounts",
+    "getPrivacyCopyLink",
+    "getPrivacyRequest",
+    "getPrivacySettings",
+    "getProductComponents",
     "getProductNavigation",
     "getProductQuickStats",
+    "getProductSupply",
     "getProductVariants",
     "getProfitLoss",
+    "getProfitLossByCostCenter",
     "getPurchaseOrderApproveOutcomes",
     "getPurchaseOrderMetrics",
+    "getPurchaseOrderPdf",
     "getQuotationMetrics",
     "getRecentSales",
     "getRefundableCredit",
+    "getReorderPlan",
+    "getReservationDeposit",
     "getReturnMetrics",
     "getRevenueSchedule",
+    "getRmaSource",
     "getSaleExchangeCredit",
     "getSaleReceipt",
     "getSaleTaxRates",
     "getSalesAnalytics",
+    "getSalesDeliveryParts",
+    "getSalesDocumentPdf",
+    "getSalesOrderFulfilment",
     "getSalesOrderMetrics",
+    "getSellableTracking",
     "getSessions",
     "getSetupAdminEligibility",
     "getShopDashboard",
     "getShopSetupStatus",
+    "getSignedAccessReview",
+    "getSisterCompanies",
+    "getSisterDocument",
+    "getSisterDocuments",
+    "getSisterPaymentChoices",
+    "getSisterPayments",
+    "getStaffDatesComingUp",
+    "getStockCountSheet",
+    "getStockCountUnits",
+    "getStockValueAsOf",
     "getSubledgerReconciliation",
+    "getSupplierPrices",
     "getSystemHealth",
     "getTaxSummary",
     "getTenantSsoConfig",
     "getTenantWorkspacePolicies",
+    "getTicketReplyTarget",
+    "getTillOrder",
     "getTopProducts",
     "getTransactionReport",
     "getTrialBalance",
+    "getUnsettledCardSales",
     "getUser",
     "getUserCompanies",
     "getUserRoles",
@@ -4245,59 +4932,115 @@
     "getVendorScorecards",
     "getWarehouseStock",
     "getWebhookLogs",
+    "getWithholdingReport",
     "getWorkflowSettingsInfo",
+    "getWorkspaceExportLink",
+    "getWorkspaceSignInRules",
+    "getWorkspaceUsage",
     "hireApplicant",
     "importBankStatement",
+    "importPayrollPayItems",
     "importProducts",
     "importVariantsFromCsv",
     "invoiceSalesOrder",
     "issueCreditNote",
     "issueGoodwillStoreCredit",
     "issueTicket",
+    "keepOrderDeposit",
     "launchPromotion",
+    "linkRmaDocument",
+    "listAppointmentMessages",
+    "listApprovalStandIns",
     "listAssignableMembers",
+    "listAttachments",
+    "listBatchStock",
+    "listBuiltInRoles",
+    "listCampaignPeople",
     "listCompanyUserSessions",
+    "listCustomFields",
+    "listCustomerConsents",
+    "listCustomerContacts",
+    "listCustomerPageVisits",
     "listDashboardTemplates",
     "listDeadLetterLogs",
+    "listDocumentLinks",
+    "listFollowUps",
     "listInteractions",
+    "listMadeItems",
+    "listMakeableItems",
     "listMentionableMembers",
+    "listOnlineOrders",
     "listPendingRefunds",
     "listPendingSaleJournals",
+    "listPermissionPairs",
+    "listPrivacyRequests",
     "listRefusedStockPostings",
     "listReportDatasets",
     "listReportFieldValues",
+    "listReportScheduleRuns",
+    "listReportSchedules",
+    "listReservationMessages",
     "listRoleAssignments",
+    "listSalespeople",
+    "listSegmentChoices",
+    "listSegmentMembers",
     "listTableChecks",
     "listUserAccessSummaries",
     "listWebhooks",
     "listWidgetInstances",
     "listWidgetTypes",
+    "listWorkspaceExports",
     "lockBudgetLine",
     "lockFiscalPeriod",
+    "logCollectionContact",
     "logInteraction",
     "lookupBarcode",
+    "makeEInvoice",
+    "makeInvoiceRecurring",
+    "makeItems",
     "markCommissionEntriesPaid",
     "markNoShow",
+    "markOnlineOrderReady",
+    "markPayslipPaymentFailed",
     "markPendingRefundManual",
     "markReservationNoShow",
     "matchBankStatementLine",
+    "matchBankStatementLines",
+    "mergeCustomers",
     "module_background_start",
     "module_shutdown",
+    "moveMembersUp",
     "openPosSession",
+    "orderCustomFields",
+    "orderPurchaseRequest",
     "pausePromotion",
     "pauseSubscription",
+    "payOutEmployeeLoan",
     "payPayrollRun",
+    "payTaxReturn",
     "payoutTips",
     "planReplenishment",
     "platformDeleteTenant",
+    "platformHoldWorkspaceErasure",
     "platformListPlans",
+    "platformRestoreTenant",
+    "platformRunJob",
     "platformSavePlan",
     "platformSetTenantActive",
     "postDepreciationEntry",
     "postJournal",
+    "postOpeningBalances",
+    "prepareFinalSettlement",
+    "previewCampaign",
+    "previewCollectionNotice",
     "previewCreditNote",
+    "previewCustomerMerge",
     "previewLeaveRequest",
+    "previewMakeItems",
+    "previewPermissionPairs",
     "previewReceiptTemplate",
+    "previewSegmentRules",
+    "previewSupplierCreditNote",
     "printSaleReceipt",
     "printToShopPrinter",
     "processPayroll",
@@ -4313,18 +5056,29 @@
     "queryWidgetData",
     "queryWidgetsData",
     "quickReceive",
+    "quoteLayaway",
+    "quoteMembership",
     "recallKitchenTicket",
     "receivePurchaseOrder",
+    "receiveRmaRequest",
     "receiveStockTransfer",
+    "recordCustomerConsent",
+    "recordEmployeeLoanRepayment",
     "recordPaidExpense",
     "recordPettyCashExpense",
     "recordPosProductClick",
+    "recordSisterPayment",
+    "recordWithholdingCertificate",
     "redeemReward",
     "redeemTicket",
+    "refreshSegment",
     "refundCredit",
     "refundExchangeCredit",
+    "refundOrderDeposit",
     "registerWebhook",
     "reimburseExpense",
+    "rejectEmployeeDocument",
+    "rejectEmployeeLoan",
     "rejectExpense",
     "rejectLeaveRequest",
     "rejectPerformanceReview",
@@ -4332,10 +5086,28 @@
     "rejectTimesheet",
     "releaseStockReservation",
     "remitPayrollLiability",
+    "removeAttachment",
+    "removeBankStatementLines",
+    "removeCompanyMail",
+    "removeCustomerContact",
+    "removePermissionPair",
     "removePosStaff",
+    "renewMembership",
+    "reopenBankSignOff",
     "reopenFiscalPeriod",
+    "reopenRmaRequest",
+    "reopenStockCount",
+    "reopenTaxReport",
+    "reopenTimesheet",
+    "replaceBookingPageLink",
+    "replaceCustomerPageLink",
+    "replaceOnlineOrderLink",
+    "requestMyLoan",
     "requestPasswordReset",
     "requestPosRemoteApproval",
+    "requestWorkspaceExport",
+    "rescheduleEmployeeLoan",
+    "resendTicketReply",
     "resendVerificationEmail",
     "reserveStock",
     "resetPasswordWithToken",
@@ -4350,37 +5122,81 @@
     "resolveTicket",
     "resumePromotion",
     "resumeSubscription",
+    "retireCustomField",
     "retryDeadLetter",
     "retryPendingSaleJournals",
     "retryRefusedStockPosting",
+    "returnKeptDeposit",
     "returnToSupplier",
     "revalueForeignCurrency",
+    "reverseEmployeeLoanEntry",
     "reverseJournal",
+    "reverseLandedCost",
+    "reverseOpeningBalances",
     "reversePayrollRun",
+    "reverseTaxPayment",
+    "revokeDocumentLink",
     "revokeUserRole",
     "revokeUserRoles",
     "revokeUserSessions",
     "runDepreciation",
     "runReport",
+    "saveApprovalStandIn",
+    "saveBookingPage",
+    "saveCompanyMail",
+    "saveCustomField",
+    "saveCustomerContact",
+    "saveCustomerPage",
     "saveDashboardTemplate",
     "saveModuleSettings",
+    "saveOnlineOrderPage",
+    "saveOpeningBalances",
+    "savePermissionPair",
+    "savePrivacySettings",
+    "saveReportSchedule",
+    "saveStockCountLines",
+    "saveWarehouseLevels",
     "saveWidgetInstance",
     "scheduleEvent",
     "seedChartOfAccounts",
+    "sellMembership",
+    "sendCampaignTest",
+    "sendCollectionNotice",
+    "sendCustomerPageLink",
     "sendPasswordResetEmail",
+    "sendReportSchedule",
     "sendTestWebhook",
     "sessionOperations",
+    "setBatchHold",
+    "setCostCenterDefault",
+    "setJournalRecurrence",
+    "setJournalReversalDate",
     "setPosFeatureSwitches",
     "setPostingAccount",
+    "setProductComponents",
+    "setReportScheduleActive",
+    "setSegmentRules",
+    "setSisterCompany",
     "setWorkflowRuleSwitches",
+    "settleBookingCancellation",
+    "settleCardClearing",
     "settleCustomerDue",
+    "settleEnquiry",
     "settleKitchenTickets",
+    "settleReservationDeposit",
+    "settleRmaRequest",
     "setupAdmin",
     "shipStockTransfer",
+    "signOffAccessReview",
     "splitCheckBySeat",
+    "startCampaign",
     "startEvent",
+    "startImport",
     "startMyTrainingEnrollment",
+    "startStockCount",
     "startTrainingEnrollment",
+    "stopCampaign",
+    "stopJournalRecurrence",
     "submitExpenseForApproval",
     "submitPayrollRun",
     "submitPerformanceReview",
@@ -4389,33 +5205,46 @@
     "submitTimesheet",
     "suspendMembership",
     "suspendVendor",
+    "takeOrderDeposit",
+    "takeReservationDeposit",
     "terminateBenefitEnrollment",
     "terminateContract",
     "trackSession",
     "trainForecastModel",
+    "transferFunds",
+    "undoImport",
+    "undoMadeItems",
+    "undoReservationDeposit",
     "unmatchBankStatementLine",
     "updateCustomRolePermissions",
     "updateHRSettings",
     "updateKitchenTicketStatus",
     "updateMyEmployeeProfile",
     "updatePosStaff",
+    "updateSalesDelivery",
     "updateTenantSsoConfig",
     "updateTenantWorkspacePolicies",
     "updateUser",
     "updateUserRoleAssignment",
     "updateWebhook",
+    "updateWorkspaceSignInRules",
     "validateBarcodesUnique",
     "validateInvitationToken",
     "validatePermission",
     "validateReturn",
-    "validateRoleSwitch",
     "validateSecurityAction",
     "verifyEmail",
+    "verifyEmployeeDocument",
     "verifyEmployeePIN",
     "verifyManagerCredentials",
     "voidCommissionEntries",
+    "voidFundTransfer",
     "voidPaymentAccounting",
-    "voidTicket"
+    "voidSisterPayment",
+    "voidTicket",
+    "waiveReservationDeposit",
+    "withdrawMyLoanRequest",
+    "writeOffEmployeeLoan"
   ],
   "read_only_functions": [
     "applyPromotions",
@@ -4431,53 +5260,88 @@
     "evaluatePosReturnPolicy",
     "evaluatePosSessionClosePolicy",
     "evaluatePosSessionOpenPolicy",
+    "findDoubleCustomers",
+    "findEnquiryCustomers",
     "findShiftCover",
+    "findTillOrders",
     "getAPAgingReport",
     "getARAgingReport",
+    "getAccessReview",
     "getActiveKitchenTickets",
+    "getAttendanceNotOnTimesheet",
     "getBalanceSheet",
     "getBankReconciliation",
+    "getBankSignOff",
+    "getBatchTrace",
     "getBillMatching",
+    "getBookingCancellation",
+    "getBookingPage",
     "getBudgetVsActual",
     "getCOGSReport",
+    "getCampaignProgress",
     "getCashFlow",
     "getCashForecast",
+    "getCollectionHistory",
     "getCollectionsWorklist",
+    "getCommissionPayout",
+    "getCompanyMail",
+    "getConsolidatedStatements",
+    "getCostCenterDefaults",
     "getCustomRolePermissions",
     "getCustomer",
     "getCustomerInsights",
+    "getCustomerPage",
     "getCustomerStatement",
     "getDashboardData",
     "getDashboardSales",
+    "getEInvoice",
+    "getEInvoiceFile",
+    "getEmployeeChanges",
+    "getFinalSettlement",
     "getFinanceMetrics",
     "getForecastOutlook",
     "getHRSettings",
+    "getImport",
     "getInventoryHubStats",
     "getInventoryValuation",
+    "getInvoiceEmail",
     "getInvoiceMetrics",
+    "getInvoiceQr",
+    "getItemUnits",
+    "getJournalSchedules",
     "getKPIMetrics",
     "getLeaveReviewDetails",
     "getLedgerAnomalies",
     "getLowStockItems",
+    "getMembershipPeriods",
     "getModuleSettings",
     "getMyApprovalRequests",
     "getMyAttendance",
     "getMyEmployeeProfile",
     "getMyLeave",
+    "getMyLoans",
     "getMyPayslips",
     "getMyReviews",
     "getMySessions",
     "getMyShifts",
     "getMyTraining",
+    "getOnlineOrderPage",
     "getOpenItems",
+    "getOpeningBalances",
+    "getOrderDeposits",
     "getOrderPromising",
+    "getPaidHours",
+    "getPaymentWithholding",
     "getPayrollBankFile",
+    "getPayrollRegister",
     "getPayrollYearSummary",
     "getPendingApprovals",
     "getPendingTimesheetApprovalIds",
     "getPerformanceReviewActor",
     "getPlatformAccessRows",
     "getPlatformAuditLogs",
+    "getPlatformDeletedWorkspaceContents",
+    "getPlatformDeletedWorkspaces",
     "getPlatformIntegrationStatus",
     "getPlatformTenants",
     "getPlatformUsers",
@@ -4486,34 +5350,61 @@
     "getPosTerminalConfig",
     "getPosUsers",
     "getPostingAccounts",
+    "getPrivacyRequest",
+    "getPrivacySettings",
+    "getProductComponents",
     "getProductNavigation",
     "getProductQuickStats",
+    "getProductSupply",
     "getProductVariants",
     "getProfitLoss",
+    "getProfitLossByCostCenter",
     "getPurchaseOrderApproveOutcomes",
     "getPurchaseOrderMetrics",
+    "getPurchaseOrderPdf",
     "getQuotationMetrics",
     "getRecentSales",
     "getRefundableCredit",
+    "getReorderPlan",
+    "getReservationDeposit",
     "getReturnMetrics",
     "getRevenueSchedule",
+    "getRmaSource",
     "getSaleExchangeCredit",
     "getSaleReceipt",
     "getSaleTaxRates",
     "getSalesAnalytics",
+    "getSalesDeliveryParts",
+    "getSalesDocumentPdf",
+    "getSalesOrderFulfilment",
     "getSalesOrderMetrics",
+    "getSellableTracking",
     "getSessions",
     "getSetupAdminEligibility",
     "getShopDashboard",
     "getShopSetupStatus",
+    "getSignedAccessReview",
+    "getSisterCompanies",
+    "getSisterDocument",
+    "getSisterDocuments",
+    "getSisterPaymentChoices",
+    "getSisterPayments",
+    "getStaffDatesComingUp",
+    "getStockCountSheet",
+    "getStockCountUnits",
+    "getStockValueAsOf",
     "getSubledgerReconciliation",
+    "getSupplierPrices",
     "getSystemHealth",
     "getTaxSummary",
     "getTenantSsoConfig",
     "getTenantWorkspacePolicies",
+    "getTicketReplyTarget",
+    "getTillOrder",
     "getTopProducts",
     "getTransactionReport",
     "getTrialBalance",
+    "getUnsettledCardSales",
     "getUser",
     "getUserCompanies",
     "getUserRoles",
@@ -4521,31 +5412,67 @@
     "getVendorScorecards",
     "getWarehouseStock",
     "getWebhookLogs",
+    "getWithholdingReport",
     "getWorkflowSettingsInfo",
+    "getWorkspaceSignInRules",
+    "getWorkspaceUsage",
+    "listAppointmentMessages",
+    "listApprovalStandIns",
     "listAssignableMembers",
+    "listAttachments",
+    "listBatchStock",
+    "listBuiltInRoles",
+    "listCampaignPeople",
     "listCompanyUserSessions",
+    "listCustomFields",
+    "listCustomerConsents",
+    "listCustomerContacts",
+    "listCustomerPageVisits",
     "listDashboardTemplates",
     "listDeadLetterLogs",
+    "listDocumentLinks",
+    "listFollowUps",
     "listInteractions",
+    "listMadeItems",
+    "listMakeableItems",
     "listMentionableMembers",
+    "listOnlineOrders",
     "listPendingRefunds",
     "listPendingSaleJournals",
+    "listPermissionPairs",
+    "listPrivacyRequests",
     "listRefusedStockPostings",
     "listReportDatasets",
     "listReportFieldValues",
+    "listReportScheduleRuns",
+    "listReportSchedules",
+    "listReservationMessages",
     "listRoleAssignments",
+    "listSalespeople",
+    "listSegmentChoices",
+    "listSegmentMembers",
     "listTableChecks",
     "listUserAccessSummaries",
     "listWebhooks",
     "listWidgetInstances",
     "listWidgetTypes",
+    "listWorkspaceExports",
     "lookupBarcode",
     "planReplenishment",
     "platformListPlans",
+    "previewCampaign",
+    "previewCollectionNotice",
+    "previewCustomerMerge",
     "previewLeaveRequest",
+    "previewMakeItems",
+    "previewPermissionPairs",
     "previewReceiptTemplate",
+    "previewSegmentRules",
+    "previewSupplierCreditNote",
     "queryWidgetData",
     "queryWidgetsData",
+    "quoteLayaway",
+    "quoteMembership",
     "resolveBulkPrices",
     "resolveDashboardForUser",
     "resolvePosRegisterContext",
@@ -4558,13 +5485,3138 @@
     "validateReturn",
     "validateSecurityAction"
   ],
+  "function_fields": {
+    "acceptInvitation": [
+      "full_name",
+      "password",
+      "token"
+    ],
+    "acceptOnlineOrder": [
+      "minutes",
+      "order_id",
+      "register_id",
+      "session_id"
+    ],
+    "acquireAsset": [
+      "id",
+      "payment_method"
+    ],
+    "activateContract": [
+      "id"
+    ],
+    "activateDepreciationSchedule": [
+      "id"
+    ],
+    "activateMembership": [
+      "id"
+    ],
+    "activateSubscription": [
+      "id"
+    ],
+    "activateVendor": [
+      "id"
+    ],
+    "addImportRows": [
+      "id",
+      "rows"
+    ],
+    "adjustLeaveBalance": [
+      "days",
+      "employee_id",
+      "leave_type_id",
+      "reason",
+      "year"
+    ],
+    "adjustRegisterCash": [
+      "amount",
+      "approval_token",
+      "idempotency_key",
+      "movement_type",
+      "notes",
+      "reason",
+      "register_id",
+      "session_id"
+    ],
+    "adjustStock": [
+      "adjustment_number",
+      "adjustment_type",
+      "batch_number",
+      "company_id",
+      "expiry_date",
+      "id",
+      "product_id",
+      "quantity",
+      "reason",
+      "serial_numbers",
+      "tenant_id",
+      "unit_cost",
+      "variant_id",
+      "warehouse_id"
+    ],
+    "allocateLandedCosts": [
+      "allocation_method",
+      "bill_reference",
+      "costs",
+      "goods_receipt_id",
+      "id"
+    ],
+    "allocatePayment": [
+      "amount",
+      "date",
+      "idempotency_key",
+      "invoice_id",
+      "payment_id"
+    ],
+    "applyCreditNote": [
+      "amount",
+      "credit_note_id",
+      "date",
+      "idempotency_key",
+      "invoice_id"
+    ],
+    "applyOrderDeposits": [
+      "quotation_id",
+      "sales_order_id"
+    ],
+    "applyPaymentToOpenInvoices": [
+      "payment_id"
+    ],
+    "applyPromotions": [
+      "channel",
+      "company_id",
+      "coupons",
+      "customer_id",
+      "items",
+      "tenant_id",
+      "total"
+    ],
+    "approveBudget": [
+      "id"
+    ],
+    "approveBudgetLine": [
+      "id"
+    ],
+    "approveCommissionEntries": [
+      "ids",
+      "reason"
+    ],
+    "approveEmployeeLoan": [
+      "id",
+      "reason"
+    ],
+    "approveExpense": [
+      "expense_id"
+    ],
+    "approveFinalSettlement": [
+      "employee_id",
+      "id",
+      "reason"
+    ],
+    "approveLeaveRequest": [
+      "id"
+    ],
+    "approvePayrollPayItems": [
+      "id",
+      "ids"
+    ],
+    "approvePayrollRun": [
+      "company_id",
+      "payroll_run_id",
+      "tenant_id"
+    ],
+    "approvePurchaseOrder": [
+      "action",
+      "comments",
+      "purchase_order_id"
+    ],
+    "approveRmaRequest": [
+      "id"
+    ],
+    "approveRoleChange": [
+      "from_role",
+      "tenant_id",
+      "to_role",
+      "user_id"
+    ],
+    "approveStockCount": [
+      "stock_count_id"
+    ],
+    "approveTaxReport": [
+      "id"
+    ],
+    "approveTimesheet": [
+      "id"
+    ],
+    "assignDashboardToRole": [
+      "company_id",
+      "dashboard_key",
+      "is_default",
+      "label",
+      "role_id",
+      "template_id",
+      "tenant_id",
+      "user_id"
+    ],
+    "assignSuperAdmin": [
+      "tenantId",
+      "userEmail",
+      "user_id"
+    ],
+    "assignTenantAdmin": [
+      "tenantId",
+      "userEmail",
+      "user_id"
+    ],
+    "assignUserRole": [
+      "approval_note",
+      "company_id",
+      "expires_at",
+      "is_active",
+      "is_default",
+      "role_id",
+      "role_type",
+      "scope",
+      "status",
+      "tenant_id",
+      "user_id",
+      "valid_from",
+      "warehouse_ids"
+    ],
+    "assignUserRoles": [
+      "assignments"
+    ],
+    "awardRfq": [
+      "quotation_id",
+      "rfq_id"
+    ],
+    "billBooking": [
+      "id"
+    ],
+    "billPurchaseOrder": [
+      "due_at",
+      "invoice_date",
+      "purchase_order_id",
+      "supplier_invoice_ref",
+      "total"
+    ],
+    "bulkUpdateProducts": [
+      "ids",
+      "updates"
+    ],
+    "bulkUpdateUserRoles": [
+      "updates"
+    ],
+    "bumpKitchenTicket": [
+      "complete",
+      "status",
+      "ticket_id"
+    ],
+    "calculateCommission": [
+      "employee_id",
+      "sale_id",
+      "sale_total",
+      "sales_channel"
+    ],
+    "calculateLoyaltyPoints": [
+      "amount",
+      "channel",
+      "company_id",
+      "customer_id",
+      "tenant_id"
+    ],
+    "cancelBooking": [
+      "cancelled_by",
+      "id",
+      "reason"
+    ],
+    "cancelEmployeeChange": [
+      "id"
+    ],
+    "cancelEmployeeLoan": [
+      "id",
+      "reason"
+    ],
+    "cancelEvent": [
+      "id",
+      "reason"
+    ],
+    "cancelExpense": [
+      "expense_id"
+    ],
+    "cancelFinalSettlement": [
+      "employee_id",
+      "id",
+      "reason"
+    ],
+    "cancelImport": [
+      "id"
+    ],
+    "cancelLayaway": [
+      "approval_token",
+      "idempotency_key",
+      "payment_method",
+      "reason",
+      "reference",
+      "register_id",
+      "sales_order_id",
+      "session_id"
+    ],
+    "cancelLeaveRequest": [
+      "id"
+    ],
+    "cancelPayrollPayItem": [
+      "id",
+      "reason"
+    ],
+    "cancelPayrollRun": [
+      "company_id",
+      "payroll_run_id",
+      "tenant_id"
+    ],
+    "cancelPromotion": [
+      "id"
+    ],
+    "cancelReservation": [
+      "id",
+      "reason"
+    ],
+    "cancelSalesDelivery": [
+      "delivery_id",
+      "reason"
+    ],
+    "cancelSchedule": [
+      "id"
+    ],
+    "cancelShift": [
+      "id"
+    ],
+    "cancelStockCount": [
+      "stock_count_id"
+    ],
+    "cancelStockTransfer": [
+      "items",
+      "transfer_id"
+    ],
+    "cancelSubscription": [
+      "id",
+      "reason"
+    ],
+    "changeEmployeeJob": [
+      "department_id",
+      "effective_from",
+      "employee_id",
+      "employment_type",
+      "job_title",
+      "manager_id",
+      "reason"
+    ],
+    "changeEmployeePIN": [
+      "employee_id",
+      "new_pin",
+      "old_pin",
+      "self",
+      "user_id"
+    ],
+    "changeEmployeePay": [
+      "effective_from",
+      "employee_id",
+      "hourly_rate",
+      "reason",
+      "salary",
+      "salary_type"
+    ],
+    "changeLayawayDate": [
+      "collect_by",
+      "sales_order_id"
+    ],
+    "changePayrollBookingDate": [
+      "accrual_date",
+      "company_id",
+      "payroll_run_id",
+      "tenant_id"
+    ],
+    "checkImport": [
+      "id"
+    ],
+    "checkSaleApproval": [
+      "amount_received",
+      "amount_to_account",
+      "applied_promotions",
+      "cart_tab_id",
+      "cashier_name",
+      "change_given",
+      "company_id",
+      "coupon_code",
+      "coupon_discount",
+      "currency",
+      "customer_id",
+      "customer_name",
+      "discount",
+      "discount_approval_token",
+      "gift_card_redemptions",
+      "gift_card_tokens",
+      "idempotency_key",
+      "items",
+      "loyalty_discount",
+      "loyalty_points_redeemed",
+      "notes",
+      "online_order_id",
+      "order_type",
+      "payment_details",
+      "payment_method",
+      "queued_at",
+      "register_id",
+      "sales_rep_id",
+      "service_charge",
+      "session_id",
+      "split_payments",
+      "subtotal",
+      "tax",
+      "tenant_id",
+      "tip_amount",
+      "total",
+      "verified_age",
+      "warehouse_id"
+    ],
+    "checkSchedule": [
+      "id",
+      "rules"
+    ],
+    "checkTenantHostAvailability": [
+      "host"
+    ],
+    "claimPosRemoteApproval": [
+      "cancel",
+      "id"
+    ],
+    "clockAttendance": [
+      "action"
+    ],
+    "closeBudget": [
+      "id"
+    ],
+    "closeEmployeeAccess": [
+      "employee_id"
+    ],
+    "closeFiscalPeriod": [
+      "period_id",
+      "reason"
+    ],
+    "closeRmaRequest": [
+      "id",
+      "reason"
+    ],
+    "closeSupportCase": [
+      "id",
+      "resolution"
+    ],
+    "closeTicket": [
+      "id",
+      "resolution"
+    ],
+    "collectLayaway": [
+      "register_id",
+      "sales_order_id",
+      "session_id",
+      "units",
+      "verified_age"
+    ],
+    "completeBankSignOff": [
+      "account_id",
+      "closing_balance",
+      "earlier_ledger_ids",
+      "notes",
+      "opening_balance",
+      "period_start",
+      "statement_date"
+    ],
+    "completeBooking": [
+      "id"
+    ],
+    "completeEvent": [
+      "id"
+    ],
+    "completeStockCount": [
+      "blank_lines",
+      "notes",
+      "stock_count_id"
+    ],
+    "confirmBooking": [
+      "id"
+    ],
+    "confirmReservation": [
+      "id"
+    ],
+    "confirmSalesDelivery": [
+      "delivery_id",
+      "received_by"
+    ],
+    "convertCurrency": [
+      "amount",
+      "from",
+      "to"
+    ],
+    "convertEnquiry": [
+      "customer_id",
+      "enquiry_id",
+      "quotation"
+    ],
+    "convertQuotation": [
+      "quotation_id"
+    ],
+    "correctPaidHours": [
+      "hours",
+      "reason",
+      "timesheet_id",
+      "work_date"
+    ],
+    "createCustomRole": [
+      "base_role_type",
+      "data_scope",
+      "description",
+      "field_rules",
+      "name",
+      "permissions",
+      "restrictions"
+    ],
+    "createDocumentLink": [
+      "document",
+      "id",
+      "period_from",
+      "period_to"
+    ],
+    "createImport": [
+      "entity",
+      "entity_label",
+      "file_name",
+      "match_field",
+      "on_match",
+      "request_key",
+      "total_rows"
+    ],
+    "createLayaway": [
+      "amount",
+      "collect_by",
+      "customer_id",
+      "idempotency_key",
+      "lines",
+      "notes",
+      "payment_method",
+      "reference",
+      "register_id",
+      "session_id",
+      "total"
+    ],
+    "createLeaveRequest": [
+      "employee_id",
+      "end_date",
+      "leave_type_id",
+      "reason",
+      "start_date"
+    ],
+    "createPosStaff": [
+      "allowed_register_ids",
+      "allowed_warehouse_ids",
+      "badge_id",
+      "company_id",
+      "employee_id",
+      "full_name",
+      "pin",
+      "pos_role"
+    ],
+    "createPrivacyRequest": [
+      "kind",
+      "note",
+      "person_id",
+      "person_kind",
+      "received_on"
+    ],
+    "createRmaFromDocument": [
+      "description",
+      "id",
+      "invoice_id",
+      "lines",
+      "priority",
+      "reason",
+      "sale_id"
+    ],
+    "createSalesDelivery": [
+      "carrier",
+      "dispatch_now",
+      "id",
+      "lines",
+      "notes",
+      "sales_order_id",
+      "ship_to",
+      "tracking_number",
+      "warehouse_id"
+    ],
+    "createStockCount": [
+      "company_id",
+      "count_type",
+      "counted_at",
+      "id",
+      "items",
+      "notes",
+      "snapshot_at",
+      "status",
+      "tenant_id",
+      "warehouse_id"
+    ],
+    "createStockTransfer": [
+      "from_warehouse_id",
+      "id",
+      "items",
+      "notes",
+      "reason",
+      "receive_now",
+      "to_warehouse_id",
+      "transfer_date"
+    ],
+    "createSupplierCreditNote": [
+      "bill_id",
+      "date",
+      "draft",
+      "idempotency_key",
+      "lines",
+      "reason",
+      "supplier_reference"
+    ],
+    "createUserWithDetails": [
+      "avatar_url",
+      "badge_id",
+      "barcode",
+      "company_id",
+      "department_name",
+      "email",
+      "employee_id",
+      "employee_number",
+      "full_name",
+      "hire_date",
+      "mobile",
+      "password",
+      "pos_role",
+      "position",
+      "role",
+      "role_type",
+      "roles",
+      "tenant_id"
+    ],
+    "decideApprovalRequest": [
+      "approval_id",
+      "decision",
+      "reason"
+    ],
+    "decidePosRemoteApproval": [
+      "approval_action",
+      "approval_amount",
+      "approval_resource_id",
+      "approver_name",
+      "decision",
+      "id",
+      "reason"
+    ],
+    "decidePrivacyRequest": [
+      "decision",
+      "id",
+      "reason"
+    ],
+    "decidePurchaseRequest": [
+      "action",
+      "purchase_request_id",
+      "reason"
+    ],
+    "declineOnlineOrder": [
+      "order_id",
+      "reason",
+      "register_id",
+      "session_id"
+    ],
+    "deleteCustomRole": [
+      "role_id"
+    ],
+    "deleteReportSchedule": [
+      "id"
+    ],
+    "deleteTenantSsoConfig": [],
+    "deleteTenantWorkspace": [
+      "confirmation_name"
+    ],
+    "deleteUser": [
+      "user_id"
+    ],
+    "deleteWebhook": [
+      "webhook_id"
+    ],
+    "deleteWidgetInstance": [
+      "company_id",
+      "id",
+      "tenant_id"
+    ],
+    "depositStoreCredit": [
+      "amount",
+      "company_id",
+      "customer_id",
+      "idempotency_key",
+      "notes",
+      "payment_method",
+      "reference",
+      "register_id",
+      "session_id"
+    ],
+    "discardOfflineSale": [
+      "amount",
+      "approval_token",
+      "idempotency_key",
+      "reason",
+      "register_id",
+      "session_id"
+    ],
+    "discardOpeningBalances": [
+      "id"
+    ],
+    "dismissRefusedStockPosting": [
+      "id",
+      "lines",
+      "warehouse_id"
+    ],
+    "dispatchSalesDelivery": [
+      "delivery_id"
+    ],
+    "disposeAsset": [
+      "disposal_date",
+      "id",
+      "proceeds",
+      "reason"
+    ],
+    "documentLocking": [
+      "action",
+      "document_id",
+      "document_type",
+      "ttl_minutes"
+    ],
+    "draftReorderOrders": [
+      "lines",
+      "request_id"
+    ],
+    "draftSisterBill": [
+      "company_id",
+      "invoice_id"
+    ],
+    "duplicateVariant": [
+      "variant_id"
+    ],
+    "emailPurchaseOrder": [
+      "purchase_order_id",
+      "to"
+    ],
+    "emailSaleReceipt": [
+      "language",
+      "sale_id",
+      "to"
+    ],
+    "emailSalesDocument": [
+      "document",
+      "id",
+      "period_from",
+      "period_to",
+      "to"
+    ],
+    "endApprovalStandIn": [
+      "id"
+    ],
+    "endCustomerPageVisits": [
+      "customer_id"
+    ],
+    "escalateSupportCase": [
+      "id"
+    ],
+    "escalateTicket": [
+      "id"
+    ],
+    "evaluateDiscountApproval": [
+      "discount_pct",
+      "role",
+      "sale_total"
+    ],
+    "evaluateOverringPolicy": [
+      "amount",
+      "cashier_role",
+      "operation"
+    ],
+    "evaluatePosCheckoutValidate": [
+      "amount_received",
+      "cart_total",
+      "customer_id",
+      "item_count",
+      "payment_method"
+    ],
+    "evaluatePosReturnPolicy": [
+      "item_count",
+      "reason",
+      "return_value",
+      "sale_age_days"
+    ],
+    "evaluatePosSessionClosePolicy": [
+      "counted_cash",
+      "expected_cash",
+      "session_id"
+    ],
+    "evaluatePosSessionOpenPolicy": [
+      "cashier_id",
+      "cashier_role",
+      "opening_float",
+      "register_id"
+    ],
+    "expirePromotion": [
+      "id"
+    ],
+    "findDoubleCustomers": [],
+    "findEnquiryCustomers": [
+      "enquiry_id"
+    ],
+    "findShiftCover": [
+      "limit",
+      "role",
+      "rules",
+      "schedule_id",
+      "shift_end",
+      "shift_id",
+      "shift_start"
+    ],
+    "findTillOrders": [
+      "customer_id",
+      "layaways",
+      "query",
+      "register_id"
+    ],
+    "finishFollowUp": [
+      "id",
+      "kind",
+      "next_step",
+      "next_step_on"
+    ],
+    "fireKitchenTicket": [
+      "course",
+      "fired_by_name",
+      "guest_count",
+      "items",
+      "notes",
+      "order_type",
+      "register_id",
+      "sale_id",
+      "session_id",
+      "station",
+      "table_label",
+      "table_layout_id"
+    ],
+    "generateTaxReport": [
+      "due_date",
+      "period_end",
+      "period_start",
+      "report_type"
+    ],
+    "getAPAgingReport": [
+      "company_id",
+      "date_from",
+      "date_to",
+      "tenant_id"
+    ],
+    "getARAgingReport": [
+      "company_id",
+      "date_from",
+      "date_to",
+      "tenant_id"
+    ],
+    "getAccessReview": [],
+    "getActiveKitchenTickets": [
+      "include_served",
+      "register_id",
+      "station",
+      "table_layout_id"
+    ],
+    "getAttendanceNotOnTimesheet": [
+      "from",
+      "to"
+    ],
+    "getBalanceSheet": [
+      "company_id",
+      "date_from",
+      "date_to",
+      "tenant_id"
+    ],
+    "getBankReconciliation": [
+      "account_id",
+      "from",
+      "to"
+    ],
+    "getBankSignOff": [
+      "account_id",
+      "closing_balance",
+      "earlier_ledger_ids",
+      "notes",
+      "opening_balance",
+      "period_start",
+      "statement_date"
+    ],
+    "getBatchTrace": [
+      "batch_id"
+    ],
+    "getBillMatching": [
+      "company_id",
+      "limit",
+      "only_exceptions",
+      "tenant_id",
+      "tolerance"
+    ],
+    "getBookingCancellation": [
+      "id"
+    ],
+    "getBookingPage": [],
+    "getBudgetVsActual": [
+      "company_id",
+      "date_from",
+      "date_to",
+      "fiscal_year",
+      "tenant_id"
+    ],
+    "getCOGSReport": [
+      "date_from",
+      "date_to"
+    ],
+    "getCampaignProgress": [
+      "campaign_id"
+    ],
+    "getCashFlow": [
+      "company_id",
+      "date_from",
+      "date_to",
+      "tenant_id"
+    ],
+    "getCashForecast": [
+      "collection_slip_days",
+      "company_id",
+      "overdue_collection_percent",
+      "tenant_id",
+      "weeks"
+    ],
+    "getCollectionHistory": [
+      "customer_id"
+    ],
+    "getCollectionsWorklist": [
+      "company_id",
+      "limit",
+      "policy",
+      "tenant_id"
+    ],
+    "getCommissionPayout": [],
+    "getCompanyMail": [],
+    "getConsolidatedStatements": [
+      "company_ids",
+      "date_from",
+      "date_to",
+      "rates"
+    ],
+    "getCostCenterDefaults": [],
+    "getCustomRolePermissions": [
+      "role_id"
+    ],
+    "getCustomer": [
+      "company_id",
+      "id",
+      "tenant_id"
+    ],
+    "getCustomerInsights": [
+      "days",
+      "limit"
+    ],
+    "getCustomerPage": [],
+    "getCustomerStatement": [
+      "customer_id",
+      "from",
+      "to"
+    ],
+    "getDashboardData": [
+      "company_id",
+      "limit",
+      "period",
+      "tenant_id"
+    ],
+    "getDashboardSales": [
+      "company_id",
+      "limit",
+      "period",
+      "tenant_id"
+    ],
+    "getEInvoice": [
+      "invoice_id"
+    ],
+    "getEInvoiceFile": [
+      "invoice_id"
+    ],
+    "getEmployeeChanges": [
+      "employee_id"
+    ],
+    "getFinalSettlement": [
+      "employee_id",
+      "id",
+      "reason"
+    ],
+    "getFinanceMetrics": [
+      "company_id",
+      "tenant_id"
+    ],
+    "getForecastOutlook": [
+      "id"
+    ],
+    "getHRSettings": [],
+    "getImport": [
+      "id"
+    ],
+    "getInventoryHubStats": [
+      "company_id",
+      "tenant_id",
+      "warehouse_id"
+    ],
+    "getInventoryValuation": [
+      "company_id",
+      "date_from",
+      "date_to",
+      "tenant_id"
+    ],
+    "getInvoiceEmail": [
+      "invoice_id"
+    ],
+    "getInvoiceMetrics": [
+      "invoice_type"
+    ],
+    "getInvoiceQr": [
+      "invoice_id"
+    ],
+    "getItemUnits": [
+      "items"
+    ],
+    "getJournalSchedules": [],
+    "getKPIMetrics": [
+      "company_id",
+      "limit",
+      "period",
+      "tenant_id"
+    ],
+    "getLeaveReviewDetails": [
+      "ids"
+    ],
+    "getLedgerAnomalies": [
+      "company_id",
+      "days",
+      "limit",
+      "tenant_id"
+    ],
+    "getLowStockItems": [
+      "by_product",
+      "limit",
+      "product_ids"
+    ],
+    "getMembershipPeriods": [
+      "id"
+    ],
+    "getModuleSettings": [
+      "category"
+    ],
+    "getMyApprovalRequests": [
+      "record_type",
+      "status"
+    ],
+    "getMyAttendance": [],
+    "getMyEmployeeProfile": [],
+    "getMyLeave": [
+      "year"
+    ],
+    "getMyLoans": [],
+    "getMyPayslips": [
+      "year"
+    ],
+    "getMySessions": [],
+    "getMyShifts": [
+      "from",
+      "to"
+    ],
+    "getMyTraining": [
+      "offset"
+    ],
+    "getOnlineOrderPage": [],
+    "getOpenItems": [
+      "as_of",
+      "party_id",
+      "side"
+    ],
+    "getOpeningBalances": [],
+    "getOrderDeposits": [
+      "quotation_id",
+      "sales_order_id"
+    ],
+    "getOrderPromising": [
+      "company_id",
+      "limit",
+      "tenant_id"
+    ],
+    "getPaidHours": [
+      "timesheet_id",
+      "work_date"
+    ],
+    "getPaymentWithholding": [
+      "amount",
+      "currency",
+      "customer_id",
+      "invoice_id",
+      "payment_type",
+      "supplier_id",
+      "withholding_type_id"
+    ],
+    "getPayrollBankFile": [
+      "company_id",
+      "payment_id",
+      "payroll_run_id",
+      "tenant_id"
+    ],
+    "getPayrollRegister": [
+      "payroll_run_id",
+      "period_from",
+      "period_to"
+    ],
+    "getPayrollYearSummary": [
+      "year"
+    ],
+    "getPendingApprovals": [
+      "record_ids",
+      "record_type"
+    ],
+    "getPendingTimesheetApprovalIds": [],
+    "getPlatformAccessRows": [
+      "entity",
+      "limit"
+    ],
+    "getPlatformAuditLogs": [
+      "actions",
+      "before",
+      "before_id",
+      "limit",
+      "since"
+    ],
+    "getPlatformDeletedWorkspaceContents": [
+      "tenant_id"
+    ],
+    "getPlatformDeletedWorkspaces": [],
+    "getPlatformIntegrationStatus": [],
+    "getPlatformTenants": [],
+    "getPlatformUsers": [
+      "filters",
+      "page",
+      "query",
+      "size"
+    ],
+    "getPosFeatureSwitches": [],
+    "getPosInitData": [
+      "brand_id",
+      "category_id",
+      "company_id",
+      "mode",
+      "page",
+      "register_id",
+      "search",
+      "size",
+      "tenant_id"
+    ],
+    "getPosTerminalConfig": [
+      "register_id"
+    ],
+    "getPosUsers": [
+      "company_id",
+      "page",
+      "size",
+      "tenant_id"
+    ],
+    "getPrivacyCopyLink": [
+      "id"
+    ],
+    "getPrivacyRequest": [
+      "id"
+    ],
+    "getPrivacySettings": [],
+    "getProductComponents": [
+      "product_id"
+    ],
+    "getProductNavigation": [
+      "product_id"
+    ],
+    "getProductQuickStats": [
+      "product_id"
+    ],
+    "getProductSupply": [
+      "product_ids",
+      "warehouse_id"
+    ],
+    "getProductVariants": [
+      "company_id",
+      "product_id",
+      "register_id",
+      "tenant_id"
+    ],
+    "getProfitLoss": [
+      "company_id",
+      "date_from",
+      "date_to",
+      "tenant_id"
+    ],
+    "getProfitLossByCostCenter": [
+      "company_id",
+      "date_from",
+      "date_to",
+      "tenant_id"
+    ],
+    "getPurchaseOrderApproveOutcomes": [
+      "purchase_order_ids"
+    ],
+    "getPurchaseOrderMetrics": [],
+    "getPurchaseOrderPdf": [
+      "purchase_order_id"
+    ],
+    "getQuotationMetrics": [],
+    "getRecentSales": [
+      "company_id",
+      "limit",
+      "page",
+      "size"
+    ],
+    "getRefundableCredit": [
+      "party_id",
+      "side"
+    ],
+    "getReorderPlan": [],
+    "getReservationDeposit": [
+      "id"
+    ],
+    "getReturnMetrics": [
+      "from"
+    ],
+    "getRevenueSchedule": [
+      "from",
+      "invoice_id",
+      "limit",
+      "subscription_id"
+    ],
+    "getRmaSource": [
+      "id",
+      "invoice_id",
+      "sale_id"
+    ],
+    "getSaleExchangeCredit": [
+      "sale_id"
+    ],
+    "getSaleReceipt": [
+      "language",
+      "sale_id"
+    ],
+    "getSaleTaxRates": [],
+    "getSalesAnalytics": [
+      "compare_previous",
+      "date_from",
+      "date_to",
+      "granularity",
+      "product_limit",
+      "register_id",
+      "warehouse_id"
+    ],
+    "getSalesDeliveryParts": [
+      "delivery_id"
+    ],
+    "getSalesDocumentPdf": [
+      "document",
+      "id",
+      "period_from",
+      "period_to"
+    ],
+    "getSalesOrderFulfilment": [
+      "sales_order_id",
+      "warehouse_id"
+    ],
+    "getSalesOrderMetrics": [],
+    "getSellableTracking": [
+      "product_id",
+      "quantity",
+      "search",
+      "variant_id",
+      "warehouse_id"
+    ],
+    "getSessions": [
+      "cashier_id",
+      "company_id",
+      "page",
+      "register_id",
+      "size",
+      "status",
+      "tenant_id"
+    ],
+    "getSetupAdminEligibility": [],
+    "getShopDashboard": [
+      "recent_limit"
+    ],
+    "getShopSetupStatus": [],
+    "getSignedAccessReview": [
+      "id"
+    ],
+    "getSisterDocument": [
+      "invoice_id"
+    ],
+    "getSisterPaymentChoices": [
+      "company_id"
+    ],
+    "getSisterPayments": [
+      "page"
+    ],
+    "getStaffDatesComingUp": [
+      "employee_id",
+      "within_days"
+    ],
+    "getStockCountSheet": [
+      "after",
+      "changed_since",
+      "size",
+      "stock_count_id"
+    ],
+    "getStockCountUnits": [
+      "product_id",
+      "product_variant_id",
+      "stock_count_id"
+    ],
+    "getStockValueAsOf": [
+      "as_of"
+    ],
+    "getSubledgerReconciliation": [
+      "as_of"
+    ],
+    "getSupplierPrices": [
+      "currency",
+      "date",
+      "items"
+    ],
+    "getSystemHealth": [],
+    "getTaxSummary": [
+      "company_id",
+      "date_from",
+      "date_to",
+      "tenant_id"
+    ],
+    "getTenantSsoConfig": [],
+    "getTenantWorkspacePolicies": [],
+    "getTicketReplyTarget": [
+      "ticket_id"
+    ],
+    "getTillOrder": [
+      "quotation_id",
+      "register_id",
+      "sales_order_id"
+    ],
+    "getTopProducts": [
+      "company_id",
+      "limit",
+      "period",
+      "tenant_id"
+    ],
+    "getTransactionReport": [
+      "company_id",
+      "date_from",
+      "date_to",
+      "tenant_id"
+    ],
+    "getTrialBalance": [
+      "company_id",
+      "date_from",
+      "date_to",
+      "tenant_id"
+    ],
+    "getUnsettledCardSales": [
+      "from",
+      "to"
+    ],
+    "getUser": [
+      "user_id"
+    ],
+    "getUserCompanies": [
+      "user_id"
+    ],
+    "getUserRoles": [
+      "company_id",
+      "tenant_id",
+      "userId",
+      "user_id"
+    ],
+    "getUsers": [
+      "across_companies",
+      "company_id",
+      "filters",
+      "page",
+      "query",
+      "size",
+      "tenant_id"
+    ],
+    "getVendorScorecards": [
+      "company_id",
+      "days",
+      "limit",
+      "tenant_id"
+    ],
+    "getWarehouseStock": [
+      "page",
+      "product_id",
+      "size",
+      "warehouse_id"
+    ],
+    "getWebhookLogs": [
+      "log_id",
+      "outcome",
+      "page",
+      "query",
+      "size",
+      "sort",
+      "summary",
+      "webhook_id"
+    ],
+    "getWithholdingReport": [
+      "company_id",
+      "date_from",
+      "date_to",
+      "side"
+    ],
+    "getWorkflowSettingsInfo": [],
+    "getWorkspaceExportLink": [
+      "id"
+    ],
+    "getWorkspaceSignInRules": [],
+    "getWorkspaceUsage": [],
+    "hireApplicant": [
+      "hire_date",
+      "id"
+    ],
+    "importBankStatement": [
+      "account_id",
+      "lines"
+    ],
+    "importPayrollPayItems": [
+      "import_id",
+      "rows"
+    ],
+    "importProducts": [
+      "company_id",
+      "default_warehouse_id",
+      "dry_run",
+      "mode",
+      "products"
+    ],
+    "importVariantsFromCsv": [
+      "company_id",
+      "variants"
+    ],
+    "invoiceSalesOrder": [
+      "lines",
+      "sales_order_id",
+      "warehouse_id"
+    ],
+    "issueCreditNote": [
+      "invoice_id",
+      "lines",
+      "reason"
+    ],
+    "issueGoodwillStoreCredit": [
+      "amount",
+      "company_id",
+      "customer_id",
+      "idempotency_key",
+      "reason"
+    ],
+    "keepOrderDeposit": [
+      "account_id",
+      "amount",
+      "date",
+      "deposit_id",
+      "idempotency_key",
+      "quotation_id",
+      "reason",
+      "sales_order_id"
+    ],
+    "launchPromotion": [
+      "id"
+    ],
+    "linkRmaDocument": [
+      "id",
+      "invoice_id",
+      "sale_id"
+    ],
+    "listAppointmentMessages": [
+      "id"
+    ],
+    "listApprovalStandIns": [],
+    "listAssignableMembers": [
+      "ids",
+      "limit",
+      "q"
+    ],
+    "listAttachments": [
+      "entity_id",
+      "entity_type"
+    ],
+    "listBatchStock": [
+      "batch_ids"
+    ],
+    "listBuiltInRoles": [],
+    "listCampaignPeople": [
+      "campaign_id",
+      "limit",
+      "offset",
+      "status"
+    ],
+    "listCompanyUserSessions": [
+      "page",
+      "search",
+      "size",
+      "status"
+    ],
+    "listCustomFields": [
+      "entity",
+      "include_retired"
+    ],
+    "listCustomerConsents": [
+      "customer_id"
+    ],
+    "listCustomerContacts": [
+      "customer_id"
+    ],
+    "listCustomerPageVisits": [
+      "customer_id"
+    ],
+    "listDashboardTemplates": [
+      "company_id",
+      "dashboard_key",
+      "page",
+      "size",
+      "tenant_id"
+    ],
+    "listDeadLetterLogs": [
+      "company_id",
+      "page",
+      "size",
+      "tenant_id"
+    ],
+    "listDocumentLinks": [
+      "document",
+      "id",
+      "period_from",
+      "period_to"
+    ],
+    "listFollowUps": [
+      "days",
+      "mine"
+    ],
+    "listInteractions": [
+      "company_id",
+      "entity_id",
+      "entity_type",
+      "page",
+      "size",
+      "tenant_id"
+    ],
+    "listMadeItems": [
+      "limit",
+      "offset",
+      "warehouse_id"
+    ],
+    "listMakeableItems": [
+      "search",
+      "warehouse_id"
+    ],
+    "listMentionableMembers": [
+      "ids",
+      "limit",
+      "q"
+    ],
+    "listOnlineOrders": [
+      "register_id"
+    ],
+    "listPendingRefunds": [
+      "page",
+      "size"
+    ],
+    "listPendingSaleJournals": [
+      "limit",
+      "offset",
+      "status"
+    ],
+    "listPermissionPairs": [],
+    "listPrivacyRequests": [
+      "offset",
+      "status"
+    ],
+    "listRefusedStockPostings": [],
+    "listReportDatasets": [
+      "company_id",
+      "tenant_id"
+    ],
+    "listReportFieldValues": [
+      "company_id",
+      "dataset",
+      "field",
+      "limit",
+      "tenant_id"
+    ],
+    "listReportScheduleRuns": [
+      "id"
+    ],
+    "listReportSchedules": [],
+    "listReservationMessages": [
+      "id"
+    ],
+    "listRoleAssignments": [
+      "page",
+      "role_types",
+      "search",
+      "size",
+      "status"
+    ],
+    "listSalespeople": [],
+    "listSegmentChoices": [],
+    "listSegmentMembers": [
+      "limit",
+      "offset",
+      "segment_id"
+    ],
+    "listTableChecks": [],
+    "listUserAccessSummaries": [
+      "user_ids"
+    ],
+    "listWebhooks": [
+      "company_id",
+      "page",
+      "query",
+      "size",
+      "sort",
+      "tenant_id",
+      "webhook_id"
+    ],
+    "listWidgetInstances": [
+      "company_id",
+      "dashboard_key",
+      "page",
+      "size",
+      "tenant_id"
+    ],
+    "listWidgetTypes": [
+      "module_code",
+      "tenant_id"
+    ],
+    "listWorkspaceExports": [],
+    "lockBudgetLine": [
+      "id"
+    ],
+    "lockFiscalPeriod": [
+      "period_id",
+      "reason"
+    ],
+    "logCollectionContact": [
+      "channel",
+      "customer_id",
+      "note",
+      "outcome",
+      "promised_date"
+    ],
+    "logInteraction": [
+      "body",
+      "channel",
+      "company_id",
+      "direction",
+      "entity_id",
+      "entity_type",
+      "follow_up_at",
+      "metadata",
+      "outcome",
+      "performed_by",
+      "performed_by_name",
+      "shared_with_customer",
+      "subject",
+      "tenant_id"
+    ],
+    "lookupBarcode": [
+      "barcode",
+      "company_id",
+      "first_match"
+    ],
+    "makeEInvoice": [
+      "again",
+      "invoice_id"
+    ],
+    "makeInvoiceRecurring": [
+      "auto_email",
+      "auto_issue",
+      "end_date",
+      "frequency",
+      "invoice_id",
+      "name",
+      "next_date"
+    ],
+    "makeItems": [
+      "batch_number",
+      "expiry_date",
+      "id",
+      "notes",
+      "parts",
+      "product_id",
+      "quantity",
+      "serial_numbers",
+      "variant_id",
+      "warehouse_id"
+    ],
+    "markCommissionEntriesPaid": [
+      "ids",
+      "payment_method",
+      "reference",
+      "register_id",
+      "session_id"
+    ],
+    "markNoShow": [
+      "id"
+    ],
+    "markOnlineOrderReady": [
+      "order_id",
+      "register_id",
+      "session_id"
+    ],
+    "markPayslipPaymentFailed": [
+      "payslip_id",
+      "reason",
+      "return_date",
+      "return_id"
+    ],
+    "markPendingRefundManual": [
+      "note",
+      "payment_id",
+      "reference"
+    ],
+    "markReservationNoShow": [
+      "id"
+    ],
+    "matchBankStatementLine": [
+      "ledger_id",
+      "statement_line_id"
+    ],
+    "matchBankStatementLines": [
+      "difference_account_id",
+      "difference_note",
+      "ledger_ids",
+      "statement_line_id"
+    ],
+    "mergeCustomers": [
+      "join_id",
+      "keep_id"
+    ],
+    "moveMembersUp": [],
+    "openPosSession": [
+      "approval_token",
+      "cashier_id",
+      "opening_balance",
+      "register_id",
+      "session_data"
+    ],
+    "orderCustomFields": [
+      "entity",
+      "ids"
+    ],
+    "orderPurchaseRequest": [
+      "lines",
+      "purchase_request_id"
+    ],
+    "pausePromotion": [
+      "id"
+    ],
+    "pauseSubscription": [
+      "id"
+    ],
+    "payOutEmployeeLoan": [
+      "id",
+      "payment_account_id",
+      "payment_date",
+      "payment_method",
+      "reference"
+    ],
+    "payPayrollRun": [
+      "company_id",
+      "payment_account_id",
+      "payment_date",
+      "payment_id",
+      "payment_method",
+      "payroll_run_id",
+      "payslip_ids",
+      "reference",
+      "tenant_id"
+    ],
+    "payTaxReturn": [
+      "amount",
+      "id",
+      "idempotency_key",
+      "payment_account_id",
+      "payment_date",
+      "reference"
+    ],
+    "payoutTips": [
+      "employee_id",
+      "idempotency_key",
+      "method",
+      "notes",
+      "register_id",
+      "session_id",
+      "up_to"
+    ],
+    "planReplenishment": [
+      "cycle_days",
+      "review_days",
+      "service_level",
+      "warehouse_id"
+    ],
+    "platformDeleteTenant": [
+      "confirmation_name",
+      "tenant_id"
+    ],
+    "platformHoldWorkspaceErasure": [
+      "hold",
+      "reason",
+      "tenant_id"
+    ],
+    "platformListPlans": [],
+    "platformRestoreTenant": [
+      "tenant_id"
+    ],
+    "platformRunJob": [
+      "job"
+    ],
+    "platformSavePlan": [
+      "code",
+      "company_limit",
+      "create",
+      "currency",
+      "description",
+      "display_order",
+      "included_modules",
+      "is_active",
+      "name",
+      "people_limit",
+      "price_monthly_cents",
+      "price_yearly_cents",
+      "stripe_price_monthly",
+      "stripe_price_yearly",
+      "till_limit"
+    ],
+    "platformSetTenantActive": [
+      "active",
+      "tenant_id"
+    ],
+    "postDepreciationEntry": [
+      "id"
+    ],
+    "postJournal": [
+      "journal_id"
+    ],
+    "postOpeningBalances": [
+      "accept_difference",
+      "id",
+      "revision"
+    ],
+    "prepareFinalSettlement": [
+      "employee_id",
+      "lines",
+      "notes"
+    ],
+    "previewCampaign": [
+      "segment_id"
+    ],
+    "previewCollectionNotice": [
+      "customer_id",
+      "message",
+      "stage",
+      "subject",
+      "to"
+    ],
+    "previewCreditNote": [
+      "invoice_id",
+      "lines",
+      "reason"
+    ],
+    "previewCustomerMerge": [
+      "join_id",
+      "keep_id"
+    ],
+    "previewLeaveRequest": [
+      "employee_id",
+      "end_date",
+      "leave_type_id",
+      "reason",
+      "start_date"
+    ],
+    "previewMakeItems": [
+      "product_id",
+      "quantity",
+      "variant_id",
+      "warehouse_id"
+    ],
+    "previewPermissionPairs": [
+      "base_role_type",
+      "except_assignment_ids",
+      "permissions",
+      "restrictions",
+      "roles",
+      "user_id"
+    ],
+    "previewReceiptTemplate": [
+      "language",
+      "template_id"
+    ],
+    "previewSegmentRules": [
+      "match",
+      "rules"
+    ],
+    "previewSupplierCreditNote": [
+      "bill_id"
+    ],
+    "printSaleReceipt": [
+      "language",
+      "sale_id"
+    ],
+    "printToShopPrinter": [
+      "data",
+      "host",
+      "port"
+    ],
+    "processPayroll": [
+      "company_id",
+      "employee_ids",
+      "pay_date",
+      "period_end",
+      "period_start",
+      "run_number",
+      "run_type",
+      "tenant_id"
+    ],
+    "processReturn": [
+      "approval_token",
+      "card_refund_confirmed",
+      "card_refund_reference",
+      "cash_refund_approval_token",
+      "correlation_id",
+      "exchange_credit",
+      "idempotency_key",
+      "items",
+      "notes",
+      "queued_at",
+      "reason",
+      "refund_method",
+      "register_id",
+      "restocking_fee_percent",
+      "return_window_days",
+      "sale_id",
+      "session_id",
+      "window_override_token"
+    ],
+    "productEditHistory": [
+      "action",
+      "history_id",
+      "include_variants",
+      "product_id",
+      "variant_id"
+    ],
+    "provisionNewTenant": [
+      "country",
+      "currency",
+      "host",
+      "industry",
+      "owner_email",
+      "owner_pos_pin",
+      "phone",
+      "prices_include_tax",
+      "sales_tax_rate",
+      "store_name",
+      "timezone"
+    ],
+    "publicRegisterCustomer": [
+      "company_id",
+      "email",
+      "full_name",
+      "password",
+      "phone",
+      "turnstile_token"
+    ],
+    "publishEvent": [
+      "id"
+    ],
+    "publishForecast": [
+      "id"
+    ],
+    "publishSchedule": [
+      "id"
+    ],
+    "queryWidgetData": [
+      "company_id",
+      "config",
+      "period",
+      "tenant_id",
+      "widget_type_key"
+    ],
+    "queryWidgetsData": [
+      "company_id",
+      "tenant_id",
+      "widgets"
+    ],
+    "quickReceive": [
+      "lines",
+      "notes",
+      "receipt_id",
+      "received_date",
+      "reference",
+      "register_id",
+      "supplier_id",
+      "warehouse_id"
+    ],
+    "quoteLayaway": [
+      "customer_id",
+      "lines",
+      "register_id",
+      "session_id"
+    ],
+    "quoteMembership": [
+      "customer_id",
+      "id",
+      "membership_tier_id"
+    ],
+    "recallKitchenTicket": [
+      "complete",
+      "status",
+      "ticket_id"
+    ],
+    "receivePurchaseOrder": [
+      "lines",
+      "notes",
+      "purchase_order_id",
+      "receipt_id",
+      "received_date",
+      "warehouse_id"
+    ],
+    "receiveRmaRequest": [
+      "id",
+      "lines"
+    ],
+    "receiveStockTransfer": [
+      "items",
+      "transfer_id"
+    ],
+    "recordCustomerConsent": [
+      "customer_id",
+      "granted",
+      "kind",
+      "source"
+    ],
+    "recordEmployeeLoanRepayment": [
+      "amount",
+      "id",
+      "payment_account_id",
+      "payment_date",
+      "payment_method",
+      "reference",
+      "repayment_id"
+    ],
+    "recordPaidExpense": [
+      "amount",
+      "category",
+      "cost_center_id",
+      "description",
+      "expense_date",
+      "idempotency_key",
+      "notes",
+      "payment_account_id",
+      "payment_method",
+      "receipt_urls",
+      "reference_number",
+      "supplier_id",
+      "supplier_name",
+      "tax_amount"
+    ],
+    "recordPettyCashExpense": [
+      "amount",
+      "approval_token",
+      "category",
+      "description",
+      "idempotency_key",
+      "notes",
+      "reference_number",
+      "session_id",
+      "supplier_id",
+      "supplier_name",
+      "tax_amount"
+    ],
+    "recordPosProductClick": [
+      "company_id",
+      "product_id",
+      "tenant_id"
+    ],
+    "recordSisterPayment": [
+      "account_id",
+      "amount",
+      "bill_id",
+      "company_id",
+      "currency",
+      "date",
+      "idempotency_key",
+      "kind",
+      "notes",
+      "partner_account_id",
+      "reference"
+    ],
+    "recordWithholdingCertificate": [
+      "certificate_date",
+      "certificate_number",
+      "payment_id"
+    ],
+    "redeemReward": [
+      "customer_id",
+      "id"
+    ],
+    "redeemTicket": [
+      "id"
+    ],
+    "refreshSegment": [
+      "segment_id"
+    ],
+    "refundCredit": [
+      "amount",
+      "currency",
+      "date",
+      "idempotency_key",
+      "notes",
+      "party_id",
+      "payment_account_id",
+      "reference",
+      "side",
+      "source_ids"
+    ],
+    "refundExchangeCredit": [
+      "approval_token",
+      "cash_refund_approval_token",
+      "refund_method",
+      "register_id",
+      "return_id",
+      "session_id"
+    ],
+    "refundOrderDeposit": [
+      "amount",
+      "approval_token",
+      "date",
+      "deposit_id",
+      "idempotency_key",
+      "payment_account_id",
+      "payment_method",
+      "quotation_id",
+      "reason",
+      "reference",
+      "register_id",
+      "sales_order_id",
+      "session_id"
+    ],
+    "registerWebhook": [
+      "company_id",
+      "events",
+      "secret",
+      "tenant_id",
+      "url"
+    ],
+    "reimburseExpense": [
+      "expense_id",
+      "payment_account_id",
+      "payment_date"
+    ],
+    "rejectEmployeeDocument": [
+      "id",
+      "reason",
+      "version"
+    ],
+    "rejectEmployeeLoan": [
+      "id",
+      "reason"
+    ],
+    "rejectExpense": [
+      "expense_id",
+      "reason"
+    ],
+    "rejectLeaveRequest": [
+      "id",
+      "reason"
+    ],
+    "rejectPerformanceReview": [
+      "id",
+      "reason"
+    ],
+    "rejectRmaRequest": [
+      "id",
+      "reason"
+    ],
+    "rejectTimesheet": [
+      "id",
+      "reason"
+    ],
+    "releaseStockReservation": [
+      "cart_tab_id",
+      "expires_in_minutes",
+      "product_id",
+      "quantity",
+      "reason",
+      "register_id",
+      "reservation_id",
+      "session_id",
+      "variant_id",
+      "warehouse_id"
+    ],
+    "remitPayrollLiability": [
+      "amount",
+      "liability",
+      "payment_account_id",
+      "payment_date",
+      "reference",
+      "remittance_id"
+    ],
+    "removeAttachment": [
+      "id",
+      "reason"
+    ],
+    "removeBankStatementLines": [
+      "statement_line_ids"
+    ],
+    "removeCompanyMail": [],
+    "removeCustomerContact": [
+      "customer_id",
+      "id"
+    ],
+    "removePermissionPair": [
+      "first",
+      "second"
+    ],
+    "removePosStaff": [
+      "employee_id"
+    ],
+    "renewMembership": [
+      "id",
+      "idempotency_key",
+      "membership_tier_id",
+      "starts_on"
+    ],
+    "reopenBankSignOff": [
+      "reason",
+      "sign_off_id"
+    ],
+    "reopenFiscalPeriod": [
+      "period_id",
+      "reason"
+    ],
+    "reopenRmaRequest": [
+      "id",
+      "reason"
+    ],
+    "reopenStockCount": [
+      "stock_count_id"
+    ],
+    "reopenTaxReport": [
+      "id",
+      "reason"
+    ],
+    "reopenTimesheet": [
+      "id",
+      "reason"
+    ],
+    "replaceBookingPageLink": [],
+    "replaceCustomerPageLink": [],
+    "replaceOnlineOrderLink": [],
+    "requestMyLoan": [
+      "first_deduction_date",
+      "installment_amount",
+      "kind",
+      "principal",
+      "reason",
+      "request_id"
+    ],
+    "requestPasswordReset": [
+      "app_url",
+      "email"
+    ],
+    "requestPosRemoteApproval": [
+      "approval_action",
+      "approval_amount",
+      "approval_discount_pct",
+      "approval_resource_id",
+      "metadata"
+    ],
+    "requestWorkspaceExport": [],
+    "rescheduleEmployeeLoan": [
+      "id",
+      "installment_amount",
+      "next_deduction_date"
+    ],
+    "resendTicketReply": [
+      "id"
+    ],
+    "resendVerificationEmail": [
+      "app_url",
+      "email"
+    ],
+    "reserveStock": [
+      "cart_tab_id",
+      "expires_in_minutes",
+      "product_id",
+      "quantity",
+      "reason",
+      "register_id",
+      "reservation_id",
+      "session_id",
+      "variant_id",
+      "warehouse_id"
+    ],
+    "resetPasswordWithToken": [
+      "new_password",
+      "token"
+    ],
+    "resetUserMFA": [
+      "user_id"
+    ],
+    "resetUserPassword": [
+      "new_password",
+      "user_id"
+    ],
+    "resolveBulkPrices": [
+      "active_price_list_id",
+      "channel",
+      "company_id",
+      "customer_group_id",
+      "customer_id",
+      "default_price_list_id",
+      "items",
+      "region",
+      "tenant_id"
+    ],
+    "resolveDashboardForUser": [
+      "company_id",
+      "dashboard_key",
+      "role_id",
+      "tenant_id",
+      "user_id"
+    ],
+    "resolveOfflineReturn": [
+      "action",
+      "amount",
+      "approval_token",
+      "idempotency_key",
+      "reason",
+      "register_id",
+      "sale_id",
+      "session_id"
+    ],
+    "resolvePosRegisterContext": [
+      "company_id",
+      "register_id",
+      "tenant_id"
+    ],
+    "resolvePrice": [
+      "active_price_list_id",
+      "allowed_price_list_ids",
+      "channel",
+      "company_id",
+      "customer_group_id",
+      "customer_id",
+      "default_price_list_id",
+      "price_list_filter_mode",
+      "price_list_id",
+      "product_id",
+      "quantity",
+      "region",
+      "tenant_id",
+      "variant_id"
+    ],
+    "resolveSupportCase": [
+      "id",
+      "resolution"
+    ],
+    "resolveTicket": [
+      "id",
+      "resolution"
+    ],
+    "resumePromotion": [
+      "id"
+    ],
+    "resumeSubscription": [
+      "id"
+    ],
+    "retireCustomField": [
+      "id",
+      "retired"
+    ],
+    "retryDeadLetter": [
+      "log_id"
+    ],
+    "retryPendingSaleJournals": [
+      "limit"
+    ],
+    "retryRefusedStockPosting": [
+      "id",
+      "lines",
+      "warehouse_id"
+    ],
+    "returnKeptDeposit": [
+      "quotation_id",
+      "reason",
+      "sales_order_id",
+      "use_id"
+    ],
+    "returnToSupplier": [
+      "lines",
+      "reason",
+      "receipt_id",
+      "replace",
+      "return_id",
+      "returned_date"
+    ],
+    "revalueForeignCurrency": [
+      "as_of"
+    ],
+    "reverseEmployeeLoanEntry": [
+      "entry_id",
+      "reason"
+    ],
+    "reverseJournal": [
+      "journal_id",
+      "reason",
+      "reversal_date"
+    ],
+    "reverseLandedCost": [
+      "id",
+      "reason"
+    ],
+    "reverseOpeningBalances": [
+      "id",
+      "reason"
+    ],
+    "reversePayrollRun": [
+      "company_id",
+      "payroll_run_id",
+      "reason",
+      "reversal_date",
+      "tenant_id"
+    ],
+    "reverseTaxPayment": [
+      "payment_id",
+      "reason"
+    ],
+    "revokeDocumentLink": [
+      "link_id"
+    ],
+    "revokeUserRole": [
+      "assignment_id"
+    ],
+    "revokeUserRoles": [
+      "assignment_ids"
+    ],
+    "revokeUserSessions": [
+      "session_ids"
+    ],
+    "runDepreciation": [
+      "period"
+    ],
+    "runReport": [
+      "columns",
+      "company_id",
+      "dataset",
+      "date_field",
+      "date_from",
+      "date_to",
+      "filters",
+      "limit",
+      "measures",
+      "sort",
+      "tenant_id"
+    ],
+    "saveApprovalStandIn": [
+      "approver_id",
+      "ends_on",
+      "id",
+      "record_types",
+      "stand_in_id",
+      "starts_on"
+    ],
+    "saveBookingPage": [
+      "days_ahead",
+      "hours",
+      "link",
+      "message",
+      "notice_hours",
+      "open",
+      "service_ids",
+      "slot_minutes",
+      "staff_ids"
+    ],
+    "saveCompanyMail": [
+      "campaign_per_day",
+      "from_address",
+      "host",
+      "password",
+      "port",
+      "username"
+    ],
+    "saveCustomField": [
+      "all_companies",
+      "entity",
+      "help",
+      "id",
+      "in_list",
+      "label",
+      "options",
+      "required",
+      "type"
+    ],
+    "saveCustomerContact": [
+      "customer_id",
+      "email",
+      "gets_invoices",
+      "id",
+      "name",
+      "phone",
+      "role"
+    ],
+    "saveCustomerPage": [
+      "message",
+      "open"
+    ],
+    "saveDashboardTemplate": [
+      "company_id",
+      "dashboard_key",
+      "id",
+      "is_default",
+      "label",
+      "role_id",
+      "scope",
+      "tenant_id",
+      "user_id"
+    ],
+    "saveModuleSettings": [
+      "category",
+      "values"
+    ],
+    "saveOnlineOrderPage": [
+      "category_ids",
+      "delivery",
+      "delivery_product_id",
+      "hours",
+      "link",
+      "message",
+      "min_order",
+      "open",
+      "prep_minutes",
+      "product_ids",
+      "sold_out_ids",
+      "takeaway",
+      "warehouse_id"
+    ],
+    "saveOpeningBalances": [
+      "cutover_date",
+      "documents",
+      "lines",
+      "revision"
+    ],
+    "savePermissionPair": [
+      "first",
+      "mode",
+      "reason",
+      "second"
+    ],
+    "savePrivacySettings": [
+      "answer_days",
+      "customer_name",
+      "employee_name",
+      "keep_names_years"
+    ],
+    "saveReportSchedule": [
+      "active",
+      "frequency",
+      "id",
+      "month_day",
+      "name",
+      "new",
+      "period",
+      "recipients",
+      "report",
+      "time",
+      "time_zone",
+      "weekday"
+    ],
+    "saveStockCountLines": [
+      "lines",
+      "stock_count_id"
+    ],
+    "saveWarehouseLevels": [
+      "levels",
+      "product_id",
+      "product_variant_id"
+    ],
+    "saveWidgetInstance": [
+      "company_id",
+      "config",
+      "dashboard_definition_id",
+      "dashboard_key",
+      "default_height",
+      "default_size",
+      "drill_down",
+      "id",
+      "is_visible_default",
+      "tenant_id",
+      "title",
+      "user_id",
+      "widget_type_key"
+    ],
+    "scheduleEvent": [
+      "id"
+    ],
+    "seedChartOfAccounts": [],
+    "sellMembership": [
+      "customer_id",
+      "idempotency_key",
+      "member_number",
+      "membership_tier_id",
+      "starts_on"
+    ],
+    "sendCampaignTest": [
+      "campaign_id"
+    ],
+    "sendCollectionNotice": [
+      "customer_id",
+      "message",
+      "stage",
+      "subject",
+      "to"
+    ],
+    "sendCustomerPageLink": [
+      "customer_id"
+    ],
+    "sendPasswordResetEmail": [
+      "user_id"
+    ],
+    "sendReportSchedule": [
+      "id",
+      "request_id"
+    ],
+    "sendTestWebhook": [
+      "event",
+      "webhook_id"
+    ],
+    "setBatchHold": [
+      "batch_id",
+      "hold",
+      "reason"
+    ],
+    "setCostCenterDefault": [
+      "cost_center_id",
+      "source_id",
+      "source_type"
+    ],
+    "setJournalRecurrence": [
+      "auto_post",
+      "end_date",
+      "frequency",
+      "journal_id",
+      "last_amount",
+      "next_date"
+    ],
+    "setJournalReversalDate": [
+      "journal_id",
+      "reverse_on"
+    ],
+    "setPosFeatureSwitches": [
+      "customer_display",
+      "discounts",
+      "gift_cards",
+      "hospitality_mode",
+      "returns",
+      "salesperson"
+    ],
+    "setPostingAccount": [
+      "account_id",
+      "symbol"
+    ],
+    "setProductComponents": [
+      "components",
+      "product_id",
+      "variant_id"
+    ],
+    "setReportScheduleActive": [
+      "active",
+      "id"
+    ],
+    "setSegmentRules": [
+      "match",
+      "rules",
+      "segment_id"
+    ],
+    "setSisterCompany": [
+      "company_id",
+      "customer_id",
+      "supplier_id"
+    ],
+    "setWorkflowRuleSwitches": [
+      "loyalty_rules",
+      "pricing_rules",
+      "promotion_rules"
+    ],
+    "settleBookingCancellation": [
+      "id",
+      "outcome",
+      "reason",
+      "register_id",
+      "session_id"
+    ],
+    "settleCardClearing": [
+      "bank_account_id",
+      "date",
+      "fee_account_id",
+      "idempotency_key",
+      "ledger_ids",
+      "notes",
+      "received_amount",
+      "reference",
+      "statement_line_id"
+    ],
+    "settleEnquiry": [
+      "enquiry_id",
+      "outcome",
+      "reason"
+    ],
+    "settleKitchenTickets": [
+      "mark_served",
+      "sale_id",
+      "table_label",
+      "table_layout_id",
+      "ticket_ids"
+    ],
+    "settleReservationDeposit": [
+      "id",
+      "idempotency_key",
+      "outcome",
+      "payment_method",
+      "reason",
+      "register_id",
+      "session_id"
+    ],
+    "settleRmaRequest": [
+      "approval_token",
+      "card_refund_confirmed",
+      "card_refund_reference",
+      "cash_refund_approval_token",
+      "id",
+      "outcome",
+      "payment_account_id",
+      "reference",
+      "refund_method",
+      "register_id",
+      "restocking_fee_percent",
+      "session_id",
+      "window_override_token"
+    ],
+    "setupAdmin": [],
+    "shipStockTransfer": [
+      "items",
+      "transfer_id"
+    ],
+    "signOffAccessReview": [
+      "fingerprint",
+      "note"
+    ],
+    "splitCheckBySeat": [
+      "currency",
+      "items",
+      "mode",
+      "prices_include_tax",
+      "seats"
+    ],
+    "startCampaign": [
+      "campaign_id"
+    ],
+    "startEvent": [
+      "id"
+    ],
+    "startImport": [
+      "id"
+    ],
+    "startMyTrainingEnrollment": [
+      "id"
+    ],
+    "startStockCount": [
+      "bin_prefix",
+      "category_id",
+      "count_type",
+      "id",
+      "notes",
+      "warehouse_id"
+    ],
+    "stopCampaign": [
+      "campaign_id"
+    ],
+    "stopJournalRecurrence": [
+      "journal_id"
+    ],
+    "submitExpenseForApproval": [
+      "company_id",
+      "expense_id",
+      "tenant_id"
+    ],
+    "submitPayrollRun": [
+      "company_id",
+      "payroll_run_id",
+      "tenant_id"
+    ],
+    "submitRmaRequest": [
+      "id"
+    ],
+    "submitTaxReport": [
+      "id"
+    ],
+    "submitTimesheet": [
+      "id"
+    ],
+    "suspendMembership": [
+      "id",
+      "reason"
+    ],
+    "suspendVendor": [
+      "id"
+    ],
+    "takeOrderDeposit": [
+      "amount",
+      "idempotency_key",
+      "notes",
+      "paid_on",
+      "payment_account_id",
+      "payment_method",
+      "quotation_id",
+      "reference",
+      "register_id",
+      "sales_order_id",
+      "session_id"
+    ],
+    "takeReservationDeposit": [
+      "id",
+      "idempotency_key",
+      "payment_method",
+      "register_id",
+      "session_id"
+    ],
+    "terminateContract": [
+      "id",
+      "reason"
+    ],
+    "trackSession": [
+      "action",
+      "company_id",
+      "employee_id",
+      "location",
+      "role_id",
+      "role_type",
+      "session_id",
+      "tenant_id",
+      "user_agent",
+      "user_id"
+    ],
+    "trainForecastModel": [
+      "id"
+    ],
+    "transferFunds": [
+      "amount",
+      "currency",
+      "date",
+      "fee_account_id",
+      "fee_amount",
+      "from_account_id",
+      "idempotency_key",
+      "notes",
+      "received_amount",
+      "received_currency",
+      "reference",
+      "to_account_id"
+    ],
+    "undoImport": [
+      "id"
+    ],
+    "undoMadeItems": [
+      "id",
+      "reason",
+      "warehouse_id"
+    ],
+    "undoReservationDeposit": [
+      "id",
+      "idempotency_key",
+      "reason",
+      "register_id",
+      "session_id"
+    ],
+    "unmatchBankStatementLine": [
+      "statement_line_id"
+    ],
+    "updateCustomRolePermissions": [
+      "data_scope",
+      "field_rules",
+      "permissions",
+      "restrictions",
+      "role_id"
+    ],
+    "updateHRSettings": [
+      "absence_deduction_from",
+      "commission_pay_name",
+      "commission_taxable",
+      "commission_with_payroll",
+      "employee_number_auto",
+      "employee_number_digits",
+      "employee_number_prefix",
+      "end_of_service_max_months",
+      "end_of_service_min_years",
+      "end_of_service_resigned_tiers",
+      "end_of_service_taxable",
+      "end_of_service_tiers",
+      "end_of_service_whole_years",
+      "enforce_pay_period",
+      "hourly_holiday_pay",
+      "late_deduction_from",
+      "late_deduction_steps",
+      "late_grace_minutes",
+      "leave_manager_hours",
+      "leaving_leave_taxable",
+      "leaving_month_days",
+      "overtime_after_hours",
+      "overtime_enabled",
+      "overtime_holiday_multiplier",
+      "overtime_month_hours",
+      "overtime_multiplier",
+      "overtime_rest_day_multiplier",
+      "overtime_salaried_from",
+      "overtime_timesheet_rule",
+      "overtime_weekly_after_hours",
+      "pay_day",
+      "pay_frequency",
+      "pay_period_anchor",
+      "staff_loan_requests",
+      "standard_daily_hours",
+      "unpaid_leave_day_basis",
+      "weekend_days",
+      "workday_start"
+    ],
+    "updateKitchenTicketStatus": [
+      "complete",
+      "status",
+      "ticket_id"
+    ],
+    "updateMyEmployeeProfile": [
+      "emergency_contact_name",
+      "emergency_contact_phone",
+      "phone",
+      "photo_url"
+    ],
+    "updatePosStaff": [
+      "allowed_register_ids",
+      "allowed_warehouse_ids",
+      "badge_id",
+      "employee_id",
+      "pos_role"
+    ],
+    "updateSalesDelivery": [
+      "carrier",
+      "delivery_id",
+      "lines",
+      "notes",
+      "ship_to",
+      "tracking_number",
+      "warehouse_id"
+    ],
+    "updateTenantSsoConfig": [
+      "client_id",
+      "client_secret",
+      "domain_allowlist",
+      "enabled",
+      "issuer",
+      "provider_label",
+      "trust_provider_email"
+    ],
+    "updateTenantWorkspacePolicies": [
+      "audit_retention_days",
+      "mfa_enforcement"
+    ],
+    "updateUser": [
+      "avatar_url",
+      "badge_id",
+      "barcode",
+      "current_password",
+      "customer_id",
+      "department_name",
+      "email",
+      "employee_id",
+      "employee_number",
+      "full_name",
+      "hire_date",
+      "is_system_user",
+      "metadata",
+      "mobile",
+      "password",
+      "pos_role",
+      "position",
+      "role",
+      "role_type",
+      "status",
+      "user_id"
+    ],
+    "updateUserRoleAssignment": [
+      "approval_note",
+      "assignment_id",
+      "expires_at",
+      "is_active",
+      "is_default",
+      "role_id",
+      "role_type",
+      "status",
+      "valid_from",
+      "warehouse_ids"
+    ],
+    "updateWebhook": [
+      "events",
+      "secret",
+      "status",
+      "url",
+      "webhook_id"
+    ],
+    "updateWorkspaceSignInRules": [
+      "allowed_methods",
+      "max_session_hours"
+    ],
+    "validateBarcodesUnique": [
+      "barcodes",
+      "codes",
+      "company_id",
+      "currentProductId",
+      "currentVariantId"
+    ],
+    "validateInvitationToken": [
+      "token"
+    ],
+    "validatePermission": [
+      "action",
+      "base_role_type",
+      "permission",
+      "resource",
+      "resource_id",
+      "role",
+      "role_id",
+      "user_id"
+    ],
+    "validateReturn": [
+      "approval_token",
+      "company_id",
+      "items",
+      "reason",
+      "restocking_fee_percent",
+      "return_window_days",
+      "sale_id",
+      "tenant_id"
+    ],
+    "validateSecurityAction": [
+      "action",
+      "context",
+      "userId",
+      "user_id"
+    ],
+    "verifyEmail": [
+      "token"
+    ],
+    "verifyEmployeeDocument": [
+      "id",
+      "reason",
+      "version"
+    ],
+    "verifyEmployeePIN": [
+      "approval_action",
+      "approval_amount",
+      "approval_discount_pct",
+      "approval_resource_id",
+      "approver_role_filter",
+      "company_id",
+      "employee_id",
+      "pin",
+      "register_id",
+      "user_id"
+    ],
+    "verifyManagerCredentials": [
+      "approval_action",
+      "approval_amount",
+      "approval_discount_pct",
+      "approval_resource_id",
+      "approver_role_filter",
+      "company_id",
+      "email",
+      "mfa_code",
+      "password",
+      "register_id"
+    ],
+    "voidCommissionEntries": [
+      "ids",
+      "reason"
+    ],
+    "voidFundTransfer": [
+      "reason",
+      "transfer_id"
+    ],
+    "voidPaymentAccounting": [
+      "company_id",
+      "payment_id",
+      "reason",
+      "tenant_id"
+    ],
+    "voidSisterPayment": [
+      "payment_id",
+      "reason"
+    ],
+    "voidTicket": [
+      "id",
+      "reason"
+    ],
+    "waiveReservationDeposit": [
+      "id",
+      "reason"
+    ],
+    "withdrawMyLoanRequest": [
+      "id",
+      "reason"
+    ],
+    "writeOffEmployeeLoan": [
+      "id",
+      "reason"
+    ]
+  },
   "ai_functions": [],
   "public_route_prefixes": [
     "GET /api/v1/public/auth/oidc/config",
+    "GET /api/v1/public/booking-pages/{link}",
+    "GET /api/v1/public/booking-pages/{link}/times",
+    "GET /api/v1/public/customer-pages/{link}",
     "GET /api/v1/public/files/*",
     "GET /api/v1/public/interview-canvas/{token}",
     "GET /api/v1/public/interview-canvas/{token}/ws",
+    "GET /api/v1/public/order-pages/{link}",
     "GET /api/v1/public/pos/device/me",
+    "GET /api/v1/public/stop-emails/{secret}",
+    "GET /api/v1/public/system/privacy-copies/{tenant}/{company}/{id}",
+    "GET /api/v1/public/system/workspace-exports/{id}",
     "GET /api/v1/public/workflow/share/{token}",
     "GET /api/v1/public/workflow/tenants/{tenantId}/ws/{workflowId}",
     "POST /api/v1/public/auth/device-link/claim",
@@ -4577,13 +8629,36 @@
     "POST /api/v1/public/auth/refresh",
     "POST /api/v1/public/auth/session-logout",
     "POST /api/v1/public/billing/webhooks/stripe",
+    "POST /api/v1/public/booking-pages/{link}",
+    "POST /api/v1/public/booking-visits/cancel",
+    "POST /api/v1/public/booking-visits/move",
+    "POST /api/v1/public/booking-visits/times",
+    "POST /api/v1/public/booking-visits/view",
+    "POST /api/v1/public/customer-pages/{link}/send",
+    "POST /api/v1/public/customer-visits/document",
+    "POST /api/v1/public/customer-visits/leave",
+    "POST /api/v1/public/customer-visits/open",
+    "POST /api/v1/public/customer-visits/pdf",
+    "POST /api/v1/public/customer-visits/ticket",
+    "POST /api/v1/public/customer-visits/view",
     "POST /api/v1/public/demo-request",
+    "POST /api/v1/public/order-pages/{link}",
+    "POST /api/v1/public/order-pages/{link}/quote",
+    "POST /api/v1/public/order-visits/cancel",
+    "POST /api/v1/public/order-visits/view",
     "POST /api/v1/public/pos/device/cashier-bundle",
     "POST /api/v1/public/pos/device/verify",
     "POST /api/v1/public/pos/sessions/cashier-login",
     "POST /api/v1/public/pos/sessions/cashier-logout",
     "POST /api/v1/public/pos/sessions/cashier-refresh",
+    "POST /api/v1/public/pos/sessions/clock",
     "POST /api/v1/public/public-settings",
+    "POST /api/v1/public/shared-documents/answer",
+    "POST /api/v1/public/shared-documents/pdf",
+    "POST /api/v1/public/shared-documents/view",
+    "POST /api/v1/public/stop-emails",
+    "POST /api/v1/public/stop-emails/view",
+    "POST /api/v1/public/stop-emails/{secret}",
     "POST /api/v1/public/system/web-vitals",
     "POST /api/v1/public/workflow/trigger/{tenantId}/workflows/{id}"
   ],
@@ -4596,6 +8671,11 @@
     {
       "module": "apikeys",
       "prefix": "/companies/{companyId}/api-keys",
+      "public": false
+    },
+    {
+      "module": "attachments",
+      "prefix": "/attachments",
       "public": false
     },
     {
@@ -4669,9 +8749,34 @@
       "public": true
     },
     {
+      "module": "bookings",
+      "prefix": "/booking-pages",
+      "public": true
+    },
+    {
+      "module": "bookings",
+      "prefix": "/booking-visits",
+      "public": true
+    },
+    {
       "module": "coderevision",
       "prefix": "/code-revisions",
       "public": false
+    },
+    {
+      "module": "customers",
+      "prefix": "/customer-pages",
+      "public": true
+    },
+    {
+      "module": "customers",
+      "prefix": "/customer-visits",
+      "public": true
+    },
+    {
+      "module": "customers",
+      "prefix": "/stop-emails",
+      "public": true
     },
     {
       "module": "export",
@@ -4751,6 +8856,11 @@
     {
       "module": "pos_session",
       "prefix": "/pos/sessions/cashier-refresh",
+      "public": true
+    },
+    {
+      "module": "pos_session",
+      "prefix": "/pos/sessions/clock",
       "public": true
     },
     {

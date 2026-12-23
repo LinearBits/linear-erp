@@ -43,10 +43,12 @@ func (t resendStatusTransport) RoundTrip(req *http.Request) (*http.Response, err
 // timeout). Every attempt carries the same idempotency key, so a call that
 // did reach Resend before the connection dropped is not sent twice. A 4xx
 // (bad address, unverified sender) is final. SMTP sends retry the same way.
-func (s *ResendSender) sendWithRetry(ctx context.Context, request *resend.SendEmailRequest) (*resend.SendEmailResponse, error) {
-	key, err := newIdempotencyKey()
-	if err != nil {
-		return nil, err
+func (s *ResendSender) sendWithRetry(ctx context.Context, request *resend.SendEmailRequest, key string) (*resend.SendEmailResponse, error) {
+	if key == "" {
+		var err error
+		if key, err = newIdempotencyKey(); err != nil {
+			return nil, err
+		}
 	}
 	var (
 		sent   *resend.SendEmailResponse
@@ -60,7 +62,7 @@ func (s *ResendSender) sendWithRetry(ctx context.Context, request *resend.SendEm
 			return status == 0 || status == http.StatusTooManyRequests || status >= 500
 		},
 	}
-	err = resilience.Retry(ctx, cfg, func(ctx context.Context) error {
+	err := resilience.Retry(ctx, cfg, func(ctx context.Context) error {
 		status = 0
 		attemptCtx, cancel := context.WithTimeout(context.WithValue(ctx, resendStatusKey{}, &status), resendAttemptTimeout)
 		defer cancel()
@@ -69,6 +71,9 @@ func (s *ResendSender) sendWithRetry(ctx context.Context, request *resend.SendEm
 		return sendErr
 	})
 	if err != nil {
+		if status == http.StatusBadRequest || status == http.StatusUnprocessableEntity {
+			err = permanent(err)
+		}
 		return nil, err
 	}
 	return sent, nil
@@ -138,7 +143,7 @@ func (s *ResendSender) Send(ctx context.Context, to, subject, htmlBody string) e
 		To:      []string{to},
 		Subject: subject,
 		Html:    htmlBody,
-	})
+	}, "")
 	if err != nil {
 		return logging.LogInfraErrorAndReturn(ctx, "email.resend.failed", "email.resend", "send", err)
 	}
@@ -158,14 +163,14 @@ func (s *ResendSender) Send(ctx context.Context, to, subject, htmlBody string) e
 func (s *ResendSender) SendMessage(ctx context.Context, message Message) (string, error) {
 	ctx = logging.WithOperation(ctx, "email", "SendMessageResend")
 	if err := message.validate(); err != nil {
-		return "", logging.LogInfraErrorAndReturn(ctx, "email.message.invalid", "email.resend", "validate", err)
+		return "", logging.LogInfraErrorAndReturn(ctx, "email.message.invalid", "email.resend", "validate", permanent(err))
 	}
 	if !s.Available() {
 		return "", ErrNotConfigured
 	}
 
 	request := &resend.SendEmailRequest{
-		From:    s.from,
+		From:    message.from(s.from),
 		To:      message.To,
 		Cc:      message.Cc,
 		Bcc:     message.Bcc,
@@ -184,7 +189,7 @@ func (s *ResendSender) SendMessage(ctx context.Context, message Message) (string
 
 	sendCtx, cancel := context.WithTimeout(ctx, resendSendTimeout)
 	defer cancel()
-	sent, err := s.sendWithRetry(sendCtx, request)
+	sent, err := s.sendWithRetry(sendCtx, request, message.IdempotencyKey)
 	if err != nil {
 		return "", logging.LogInfraErrorAndReturn(ctx, "email.resend.failed", "email.resend", "send", err)
 	}

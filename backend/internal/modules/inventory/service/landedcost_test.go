@@ -260,14 +260,15 @@ func TestLandedCostEngine_PostsClearingJournal(t *testing.T) {
 	e := landedCostEngine(repo)
 	fin := &recordingLandedCostFinance{}
 	e.finance = fin
-	if _, err := e.AllocateLandedCosts(landedCostCtx(), landedCostRequest("gr9", "", 100)); err != nil {
+	out, err := e.AllocateLandedCosts(landedCostCtx(), landedCostRequest("gr9", "", 100))
+	if err != nil {
 		t.Fatal(err)
 	}
 	if len(fin.entries) != 1 {
 		t.Fatalf("expected one journal, got %d", len(fin.entries))
 	}
 	je := fin.entries[0]
-	if je.DedupeKey != "landed-cost:gr9" {
+	if je.DedupeKey != "landed-cost:"+out.ID {
 		t.Fatalf("dedupe key = %q", je.DedupeKey)
 	}
 	want := map[string][2]float64{"inventory": {75, 0}, "cost_of_goods_sold": {25, 0}, "landed_cost_clearing": {0, 100}}

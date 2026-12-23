@@ -1,6 +1,9 @@
 package authcore
 
-import "testing"
+import (
+	"reflect"
+	"testing"
+)
 
 func TestGetRoleLimits_KnownRoles(t *testing.T) {
 	cases := []struct {
@@ -39,7 +42,7 @@ func TestGetRoleLimits_KnownRoles(t *testing.T) {
 func TestGetRoleLimits_UnknownRole(t *testing.T) {
 	limits := GetRoleLimits("nonexistent_role")
 	viewer := GetRoleLimits("viewer")
-	if limits != viewer {
+	if !reflect.DeepEqual(limits, viewer) {
 		t.Errorf("unknown role should default to viewer limits, got %+v", limits)
 	}
 }
@@ -47,7 +50,7 @@ func TestGetRoleLimits_UnknownRole(t *testing.T) {
 func TestGetRoleLimits_TenantAdminAliases(t *testing.T) {
 	admin := GetRoleLimits("tenant_admin")
 	for _, role := range []string{"owner", "admin"} {
-		if got := GetRoleLimits(role); got != admin {
+		if got := GetRoleLimits(role); !reflect.DeepEqual(got, admin) {
 			t.Errorf("%s limits = %+v, want tenant_admin's", role, got)
 		}
 	}
@@ -61,7 +64,7 @@ func TestGetRoleLimits_IgnoresCaseAndSpaces(t *testing.T) {
 		t.Fatal("manager is expected to refund; the test needs a role that differs from viewer")
 	}
 	for _, role := range []string{"Manager", " manager ", "MANAGER"} {
-		if got := GetRoleLimits(role); got != want {
+		if got := GetRoleLimits(role); !reflect.DeepEqual(got, want) {
 			t.Errorf("GetRoleLimits(%q) = %+v, want the manager limits %+v", role, got, want)
 		}
 	}

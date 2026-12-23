@@ -311,6 +311,126 @@ describe('Platform health', () => {
   });
 });
 
+describe('Scheduled jobs', () => {
+  const failed = {
+    name: 'subscription-renewals',
+    status: 'running',
+    health: 'recent_failure',
+    lastResult: 'failed',
+    lastError: 'no exchange rate',
+    attempts: 3,
+    nextRun: '2026-12-23T00:30:00Z',
+    canRun: true,
+  };
+
+  it('shows a failed job with its next run and starts it on request', async () => {
+    reads.set('platform:system-health', { data: { jobs: [failed, { name: 'outbox-poller' }] } });
+    const fetchSpy = vi
+      .spyOn(globalThis, 'fetch')
+      .mockResolvedValue(new Response(JSON.stringify({ success: true }), { status: 200 }));
+    render(<ErpPlatformConsole tab="health" canManage />);
+    fireEvent.click(screen.getByRole('button', { name: 'Inspect worker subscription-renewals' }));
+    const detail = within(screen.getByRole('dialog', { name: 'subscription-renewals' }));
+    expect(detail.getByText('Failed after 3 tries')).toBeTruthy();
+    expect(detail.getByText(new Date(failed.nextRun).toLocaleString())).toBeTruthy();
+    fireEvent.click(detail.getByRole('button', { name: 'Run now' }));
+    await waitFor(() => expect(fetchSpy).toHaveBeenCalled());
+    const [url, init] = fetchSpy.mock.calls.at(-1)!;
+    expect(String(url)).toContain('/api/v1/functions/platformRunJob');
+    expect(JSON.parse(String(init?.body))).toEqual({ job: 'subscription-renewals' });
+    await waitFor(() =>
+      expect(invalidateErpResources).toHaveBeenCalledWith('platform:system-health'),
+    );
+  });
+
+  it('offers no run for a worker without a schedule, and none to viewers', () => {
+    reads.set('platform:system-health', { data: { jobs: [failed, { name: 'outbox-poller' }] } });
+    render(<ErpPlatformConsole tab="health" />);
+    fireEvent.click(screen.getByRole('button', { name: 'Inspect worker outbox-poller' }));
+    expect(screen.queryByRole('button', { name: 'Run now' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Inspect worker subscription-renewals' }));
+    expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Run now' }).disabled).toBe(true);
+  });
+});
+
+describe('Stopped work', () => {
+  const none = { count: 0 };
+  const calm = {
+    deadLetters: none,
+    journalRequests: none,
+    failedJobs: none,
+    oldestEventSeconds: 2,
+    auditRowsLost: 0,
+  };
+
+  it('names what waits for a person, and says so when nothing does', () => {
+    reads.set('platform:system-health', { data: { operations: calm } });
+    const view = render(<ErpPlatformConsole tab="health" />);
+    expect(screen.getByText('Nothing is stuck in any workspace.')).toBeTruthy();
+    reads.set('platform:system-health', {
+      data: {
+        operations: {
+          ...calm,
+          deadLetters: {
+            count: 1,
+            items: [{ id: 'd1', label: 'sale.completed', since: '2026-12-22T08:00:00Z' }],
+          },
+          journalRequests: { count: 7, items: [] },
+          oldestEventSeconds: 900,
+          auditRowsLost: 2,
+          unavailable: ['oldest_event'],
+        },
+      },
+    });
+    view.rerender(<ErpPlatformConsole tab="health" />);
+    expect(screen.getByText('1 follow-up step failed for good')).toBeTruthy();
+    expect(screen.getByText(/^sale\.completed · /)).toBeTruthy();
+    expect(screen.getByText('7 journals have waited over an hour')).toBeTruthy();
+    expect(screen.getByText('Follow-up steps are 15 minutes behind')).toBeTruthy();
+    expect(screen.getByText('2 audit entries were lost since this server started')).toBeTruthy();
+    expect(screen.getByText('Not checked: oldest event.')).toBeTruthy();
+    expect(screen.queryByText(/scheduled job/)).toBeNull();
+  });
+});
+
+describe('Backup age', () => {
+  const operations = {
+    deadLetters: { count: 0 },
+    journalRequests: { count: 0 },
+    failedJobs: { count: 0 },
+    oldestEventSeconds: 0,
+    auditRowsLost: 0,
+  };
+  const backup = { readBack: false, sizeBytes: 0, limitHours: 192, late: false };
+  const show = (value: object) => {
+    reads.set('platform:system-health', {
+      data: { operations: { ...operations, backup: { ...backup, ...value } } },
+    });
+    return render(<ErpPlatformConsole tab="health" />);
+  };
+
+  it('says how old the newest good backup is, and warns once it is late', () => {
+    const lastGoodAt = new Date(Date.now() - 3 * 86_400_000).toISOString();
+    const view = show({ lastGoodAt, readBack: true, location: '/Volumes/USB/nightly-1' });
+    expect(screen.getByText(/3 days ago/)).toBeTruthy();
+    expect(screen.getByText('Read back after it was made · /Volumes/USB/nightly-1')).toBeTruthy();
+    expect(screen.getByText('Nothing is stuck in any workspace.')).toBeTruthy();
+    view.unmount();
+    show({ lastGoodAt, late: true, limitHours: 36, lastError: 'the disk is full' });
+    expect(screen.getByText(/^The newest good backup is from/)).toBeTruthy();
+    expect(
+      screen.getByText(/less than 36 hours old\. The last try failed: the disk is full/),
+    ).toBeTruthy();
+  });
+
+  it('does not claim a backup is late when none has ever reported', () => {
+    show({});
+    expect(screen.getByText('Unknown')).toBeTruthy();
+    expect(screen.getByText(/so its age is not known/)).toBeTruthy();
+    expect(screen.getByText('Nothing is stuck in any workspace.')).toBeTruthy();
+  });
+});
+
 describe('Tenant modules', () => {
   it('reads only the selected tenant catalog and sends canonical plugin IDs for mutable modules', async () => {
     reads.set('platform:tenants', { data: tenants });

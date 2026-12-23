@@ -20,11 +20,25 @@ export const VENDOR_STATUSES: readonly EntityFieldOption[] = [
   { value: 'suspended', label: 'Suspended', tone: 'bad' },
 ];
 
+/** How a supplier charges tax: only a standard one puts tax on its orders and bills. */
+export const VENDOR_TAX_TREATMENTS: readonly EntityFieldOption[] = [
+  { value: 'standard', label: 'Charges tax' },
+  { value: 'exempt', label: 'Tax exempt' },
+  { value: 'not_registered', label: 'Not registered for tax' },
+];
+
 export const RFQ_STATUSES: readonly EntityFieldOption[] = [
   { value: 'draft', label: 'Draft' },
   { value: 'sent', label: 'Sent', tone: 'accent' },
   { value: 'awarded', label: 'Awarded', tone: 'good', selectable: false },
   { value: 'cancelled', label: 'Cancelled', tone: 'bad', selectable: false },
+];
+
+export const REQUEST_STATUSES: readonly EntityFieldOption[] = [
+  { value: 'submitted', label: 'Waiting for a buyer', tone: 'warn' },
+  { value: 'ordered', label: 'Ordered', tone: 'good' },
+  { value: 'declined', label: 'Declined', tone: 'bad' },
+  { value: 'cancelled', label: 'Cancelled' },
 ];
 
 export const QUOTE_STATUSES: readonly EntityFieldOption[] = [

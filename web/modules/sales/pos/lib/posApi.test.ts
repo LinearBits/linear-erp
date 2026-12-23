@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ErpApiError } from '@erp-platform/api/http';
 import {
+  acceptedTenders,
   closeTill,
   evaluateCartPromotions,
   fetchTillSummary,
@@ -49,12 +50,25 @@ describe('lookupCode', () => {
   });
 });
 
+describe('acceptedTenders', () => {
+  it('fails with no connection, so the till keeps the ways to pay it already knew', async () => {
+    api.call.mockResolvedValueOnce({
+      company_settings: { accepted_tenders: { mobile_payment: true, card: false } },
+    });
+    expect(await acceptedTenders('r-1')).toMatchObject({ mobilePayment: true, card: false });
+    api.call.mockRejectedValueOnce(new ErpApiError('no connection', 0));
+    await expect(acceptedTenders('r-1')).rejects.toThrow('no connection');
+  });
+});
+
 describe('fetchTillSummary', () => {
   it('reads the figures a blind close leaves out as unknown, not as zero', async () => {
     api.call.mockResolvedValueOnce({
       summary: { opening_balance: 100, cash_in: 5, cash_out: 0, total_transactions: 3 },
     });
     expect(await fetchTillSummary('session-1')).toEqual({
+      byTender: null,
+      otherPayments: {},
       expectedCash: null,
       openingBalance: 100,
       totalSales: null,

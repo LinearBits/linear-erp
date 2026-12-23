@@ -15,6 +15,7 @@ import (
 	"github.com/LinearBits/linear-erp/internal/platform/pluginkit"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 	"github.com/LinearBits/linear-erp/internal/testutil"
+	"github.com/LinearBits/linear-erp/internal/testutil/authztest"
 	"github.com/LinearBits/linear-erp/internal/testutil/depstest"
 )
 
@@ -23,6 +24,7 @@ func reportsTestDeps(repo plugincaps.CRUDPort) pluginkit.ServiceDeps {
 	reg.Register(plugincaps.CapFinanceLookup, mockLedgerLookup{repo: repo})
 	reg.Register(plugincaps.CapInventoryLookup, plugincaps.NewCRUDInventoryLookup(repo))
 	reg.Register(plugincaps.CapCatalogLookup, plugincaps.NewCRUDCatalogLookup(repo))
+	reg.Register(plugincaps.CapAuthorization, authztest.RealAuthorizationPort())
 	return depstest.Complete(pluginkit.ServiceDeps{CRUD: repo, Registry: reg})
 }
 
@@ -134,6 +136,7 @@ func (m mockLedgerLookup) windowLines(ctx context.Context, tenantID, companyID, 
 }
 
 func reportsTestDepsWithRegistry(reg pluginkit.ServiceRegistry) pluginkit.ServiceDeps {
+	reg.Register(plugincaps.CapAuthorization, authztest.RealAuthorizationPort())
 	return depstest.Complete(pluginkit.ServiceDeps{Registry: reg})
 }
 
@@ -509,7 +512,23 @@ func (r *reportsFinanceLookupStub) AggregateLedgers(
 	}}, nil
 }
 
+func (r *reportsFinanceLookupStub) AggregateLedgersByCostCenter(context.Context, string, string, string, string) ([]plugincaps.FinanceCostCenterLedgerRow, error) {
+	return nil, nil
+}
+
+func (r *reportsFinanceLookupStub) CostCenters(context.Context, string, string) ([]plugincaps.FinanceCostCenter, error) {
+	return nil, nil
+}
+
 func (r *reportsFinanceLookupStub) AggregateLedgerSources(context.Context, string, string, string, string, []string) ([]plugincaps.FinanceLedgerSourceRow, error) {
+	return nil, nil
+}
+
+func (r *reportsFinanceLookupStub) ExchangeRateOn(context.Context, string, string, string, string, time.Time) (float64, time.Time, bool, error) {
+	return 0, time.Time{}, false, nil
+}
+
+func (r *reportsFinanceLookupStub) CollectionActivity(context.Context, string, string, []string) (map[string]plugincaps.CollectionActivity, error) {
 	return nil, nil
 }
 
@@ -984,4 +1003,8 @@ func TestListAll_MarksIncompleteWhenCapped(t *testing.T) {
 	if !incomplete {
 		t.Fatal("expected incomplete when row cap is reached")
 	}
+}
+
+func (*reportsFinanceLookupStub) IntercompanyLedger(context.Context, string, string, string, string) ([]plugincaps.FinanceIntercompanyRow, error) {
+	return nil, nil
 }

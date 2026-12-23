@@ -18,14 +18,18 @@ import (
 	"github.com/LinearBits/linear-erp/internal/platform/pluginkit"
 	"github.com/LinearBits/linear-erp/internal/platform/secretbox"
 	"github.com/LinearBits/linear-erp/internal/platform/sms"
+	"github.com/LinearBits/linear-erp/internal/platform/workspacedata"
 )
 
 // DefaultService is the production implementation of the system [types.Service].
 type DefaultService struct {
 	*crud.CompositeService
-	systemRepo       repository.Repository
-	authSvc          plugincaps.AuthServicePort
-	cfg              config.Config
+	systemRepo repository.Repository
+	authSvc    plugincaps.AuthServicePort
+	cfg        config.Config
+	// linearBitsSignIn: people sign in with their LinearBits account, so the
+	// workspace has no second step or identity provider of its own.
+	linearBitsSignIn bool
 	workspaceSecrets *secretbox.Box
 	openAIKey        string
 	auditWriter      audit.Writer
@@ -41,6 +45,8 @@ type DefaultService struct {
 	// registry resolves the optional cross-suite ports (employee records,
 	// provisioning defaults, customer records) per call.
 	registry pluginkit.ServiceRegistry
+	// workspaces copies, closes and restores whole workspaces.
+	workspaces *workspacedata.Service
 }
 
 // NewService constructs a system [DefaultService].
@@ -50,7 +56,8 @@ func NewService(deps pluginkit.ServiceDeps, authSvc plugincaps.AuthServicePort, 
 		systemRepo:       sysRepo,
 		authSvc:          authSvc,
 		cfg:              deps.Config,
-		workspaceSecrets: secretbox.New(deps.Config.EncryptionKey, "workspace-secrets"),
+		linearBitsSignIn: deps.Embedded,
+		workspaceSecrets: secretbox.NewWithRotation(deps.Config.EncryptionKey, deps.Config.EncryptionKeysPrevious, "workspace-secrets"),
 		openAIKey:        deps.Config.OpenAIAPIKey,
 		auditWriter:      deps.Audit,
 		dbPool:           deps.DB,
@@ -61,6 +68,7 @@ func NewService(deps pluginkit.ServiceDeps, authSvc plugincaps.AuthServicePort, 
 		eventBus:         deps.EventBus,
 		outbox:           deps.Outbox,
 		registry:         deps.Registry,
+		workspaces:       workspacedata.New(deps.Config, deps.DB, deps.TxMgr),
 		smsSvc: sms.NewService(sms.Config{
 			AccountSID: deps.Config.TwilioAccountSID,
 			AuthToken:  deps.Config.TwilioAuthToken,

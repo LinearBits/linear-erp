@@ -4,11 +4,8 @@ import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { MemoryRouter, useNavigate } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-vi.mock('@erp-platform/api/client', () => ({
-  createEntity: vi.fn(),
-  erpRequest: vi.fn(),
-  updateEntity: vi.fn(),
-}));
+const callErpFunction = vi.hoisted(() => vi.fn());
+vi.mock('@erp-platform/api/client', () => ({ callErpFunction }));
 vi.mock('@erp/hooks/useErpSession', () => ({
   useErpCan: () => () => true,
   useErpBootstrap: () => ({ data: undefined }),
@@ -31,9 +28,48 @@ vi.mock('@erp/components/ErpPage', () => ({
   ),
 }));
 
+import { resetErpResourcesForTests } from '@erp-platform/api/useErpResource';
+import type { ImportRun } from '../lib/importRun';
 import ImportWizardPage from './ImportWizardPage';
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  callErpFunction.mockReset();
+  resetErpResourcesForTests();
+});
+
+const COUNTS = {
+  unchecked: 0,
+  to_create: 1,
+  to_update: 0,
+  created: 0,
+  updated: 0,
+  skipped: 0,
+  refused: 0,
+  undone: 0,
+  kept: 0,
+};
+const run = (over: Partial<ImportRun> = {}): ImportRun => ({
+  id: 'run-1',
+  entity: 'Customer',
+  entity_label: 'Customers',
+  file_name: 'customers.csv',
+  status: 'draft',
+  on_match: 'skip',
+  match_field: 'email',
+  total: 1,
+  counts: COUNTS,
+  notes: [],
+  ignored_fields: [],
+  can_undo: false,
+  mine: true,
+  ...over,
+});
+
+/** A server that takes the file and has each import in the state `now` says. */
+function serve(now: () => ImportRun) {
+  callErpFunction.mockImplementation(() => Promise.resolve(now()));
+}
 
 function renderWizard(path = '/erp/operations/import-wizard?target=customers') {
   return render(
@@ -68,6 +104,77 @@ describe('ImportWizardPage', () => {
     await uploadCustomers(container);
     expect(document.activeElement?.getAttribute('aria-current')).toBe('step');
     expect(document.activeElement?.textContent).toContain('Columns');
+  });
+
+  it('checks the rows on the server, starts the import and shows how it went', async () => {
+    let current = run();
+    serve(() => current);
+    const { container } = renderWizard();
+    await uploadCustomers(container);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Check the rows' }));
+    const start = await screen.findByRole('button', { name: 'Import 1 row' });
+    expect(callErpFunction.mock.calls.map(([name]) => name)).toEqual([
+      'createImport',
+      'addImportRows',
+      'checkImport',
+    ]);
+    expect(callErpFunction.mock.calls[0]?.[1]).toMatchObject({
+      on_match: 'skip',
+      match_field: 'email',
+      total_rows: 1,
+    });
+
+    current = run({
+      status: 'completed',
+      counts: { ...COUNTS, to_create: 0, created: 1 },
+      can_undo: true,
+      undo_until: '2027-01-21T10:00:00Z',
+    });
+    fireEvent.click(start);
+    expect(await screen.findByText('1 customer added')).toBeTruthy();
+    expect(callErpFunction).toHaveBeenCalledWith('startImport', { id: 'run-1' });
+    expect(screen.getByRole('button', { name: 'Undo import' })).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Import another file' }));
+    expect(await screen.findByRole('region', { name: 'Upload a CSV file' })).toBeTruthy();
+  });
+
+  it('updates records that are already there when asked to', async () => {
+    serve(() => run({ on_match: 'update' }));
+    const { container } = renderWizard();
+    await uploadCustomers(container);
+    fireEvent.click(screen.getByRole('button', { name: 'Update the record' }));
+    fireEvent.change(screen.getByRole('combobox', { name: 'Recognise it by' }), {
+      target: { value: 'full_name' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Check the rows' }));
+    await screen.findByRole('button', { name: 'Import 1 row' });
+    expect(callErpFunction.mock.calls[0]?.[1]).toMatchObject({
+      on_match: 'update',
+      match_field: 'full_name',
+    });
+  });
+
+  it('keeps the file when the check breaks off, and checks again', async () => {
+    callErpFunction.mockRejectedValueOnce(new Error('Offline'));
+    const { container } = renderWizard();
+    await uploadCustomers(container);
+    fireEvent.click(screen.getByRole('button', { name: 'Check the rows' }));
+    expect((await screen.findByRole('alert')).textContent).toContain('Offline');
+
+    serve(() => run());
+    fireEvent.click(screen.getByRole('button', { name: 'Check again' }));
+    expect(await screen.findByRole('button', { name: 'Import 1 row' })).toBeTruthy();
+  });
+
+  it('opens a running import from its address, without asking before leaving', async () => {
+    serve(() => run({ status: 'in_progress' }));
+    renderWizard('/erp/operations/import-wizard?target=customers&run=run-1');
+    expect(await screen.findByRole('region', { name: /Importing/ })).toBeTruthy();
+    expect(screen.getByText(/You can close this page/)).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'All imports' }));
+    expect(screen.getByRole('list', { name: 'What to import' })).toBeTruthy();
   });
 
   it('asks before dropping a loaded file', async () => {

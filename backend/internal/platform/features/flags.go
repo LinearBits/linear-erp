@@ -148,6 +148,7 @@ var OwnerSwitchableFlags = map[string]bool{
 	"pos_discounts":        true,
 	"pos_customer_display": true,
 	"pos_hospitality_mode": true,
+	"pos_salesperson":      true,
 }
 
 // SetCompanyFlags writes owner-switchable flags into the feature_flags row of

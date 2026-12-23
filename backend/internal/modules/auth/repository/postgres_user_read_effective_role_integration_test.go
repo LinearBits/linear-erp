@@ -5,6 +5,7 @@ package repository
 import (
 	"context"
 	"fmt"
+	"slices"
 	"testing"
 	"time"
 
@@ -42,7 +43,7 @@ func TestUserRoleAccessReadsRejectNonEffectiveAssignments(t *testing.T) {
 	defer pool.Close()
 
 	if _, err := pool.Exec(ctx, `
-		CREATE TABLE roles (id text PRIMARY KEY, base_role_type text);
+		CREATE TABLE roles (id text PRIMARY KEY, base_role_type text, name text);
 		CREATE TABLE companies (
 			id text PRIMARY KEY,
 			name text NOT NULL,
@@ -65,7 +66,8 @@ func TestUserRoleAccessReadsRejectNonEffectiveAssignments(t *testing.T) {
 			valid_from timestamptz,
 			expires_at timestamptz,
 			created_at timestamptz NOT NULL DEFAULT NOW(),
-			deleted_at timestamptz
+			deleted_at timestamptz,
+			warehouse_ids text[] NOT NULL DEFAULT '{}'
 		);
 		INSERT INTO companies (id, name, tenant_id)
 		VALUES
@@ -99,6 +101,13 @@ func TestUserRoleAccessReadsRejectNonEffectiveAssignments(t *testing.T) {
 			('closed-c3', 'closed-user', '11111111-1111-1111-1111-111111111111', 'company-3', 'manager', true, 'active', NULL, NULL),
 			('moved-c3', 'moved-user', '11111111-1111-1111-1111-111111111111', 'company-3', 'company_admin', true, 'active', NULL, NULL),
 			('moved-c1', 'moved-user', '11111111-1111-1111-1111-111111111111', 'company-1', 'cashier', true, 'active', NULL, NULL);
+		INSERT INTO roles (id, base_role_type, name) VALUES ('shift-lead', 'supervisor', 'Shift lead');
+		INSERT INTO user_roles (id, auth_user_id, tenant_id, company_id, role_type, role_id, status, warehouse_ids, expires_at) VALUES
+			('jobs-books', 'jobs-user', '11111111-1111-1111-1111-111111111111', 'company-1', 'accountant', NULL, 'active', '{}', NULL),
+			('jobs-lead', 'jobs-user', '11111111-1111-1111-1111-111111111111', 'company-1', 'supervisor', 'shift-lead', 'active', '{w1}', NULL),
+			('jobs-lapsed', 'jobs-user', '11111111-1111-1111-1111-111111111111', 'company-1', 'company_admin', NULL, 'active', '{}', NOW() - INTERVAL '1 second'),
+			('jobs-c2', 'jobs-user', '11111111-1111-1111-1111-111111111111', 'company-2', 'manager', NULL, 'active', '{}', NULL),
+			('jobs-other-tenant', 'jobs-user', '22222222-2222-2222-2222-222222222222', 'company-1', 'company_admin', NULL, 'active', '{}', NULL);
 		UPDATE user_roles SET is_default = true WHERE id IN ('mixed-c1', 'tenantwide-admin');
 	`); err != nil {
 		t.Fatal(err)
@@ -149,6 +158,34 @@ func TestUserRoleAccessReadsRejectNonEffectiveAssignments(t *testing.T) {
 	role, err = repo.GetEffectiveRoleForUser(companyOneCtx, "tenantwide-user")
 	if err != nil || role != "tenant_admin" {
 		t.Fatalf("tenant-wide role=%q error=%v, want tenant_admin", role, err)
+	}
+
+	// Several roles in one company add up; the lapsed one, the one of another
+	// company and the one of another workspace do not.
+	jobs, err := repo.GetEffectiveRolesForUser(companyOneCtx, "jobs-user")
+	if err != nil || !slices.Equal(jobs, []string{"supervisor", "accountant"}) {
+		t.Fatalf("roles=%v error=%v, want supervisor and accountant", jobs, err)
+	}
+	identity, err = repo.GetResolvedRoleIdentity(companyOneCtx, "jobs-user")
+	if err != nil || identity == nil || identity.RoleID != "shift-lead" || !slices.Equal(identity.WarehouseIDs, []string{"w1"}) ||
+		len(identity.Others) != 1 || identity.Others[0].Role != "accountant" || len(identity.Others[0].WarehouseIDs) != 0 {
+		t.Fatalf("identity=%+v error=%v, want the shift lead of w1 who also keeps the books", identity, err)
+	}
+	held, err := repo.GetRolesForCompany(companyOneCtx, "jobs-user", "company-1")
+	if err != nil || len(held) != 2 || held[0].RoleName != "Shift lead" || !slices.Equal(held[0].WarehouseIDs, []string{"w1"}) || held[1].RoleType != "accountant" {
+		t.Fatalf("roles for the company=%+v error=%v", held, err)
+	}
+	if held, err := repo.GetRolesForCompany(ctx, "jobs-user", "company-1"); err != nil || held != nil {
+		t.Fatalf("roles without a workspace=%+v error=%v, want none", held, err)
+	}
+	jobCompanies, err := repo.GetUserCompaniesForJWT(scoped, "jobs-user")
+	if err != nil || len(jobCompanies) != 2 {
+		t.Fatalf("JWT companies=%+v error=%v, want each company once", jobCompanies, err)
+	}
+	for _, c := range jobCompanies {
+		if want := map[string]string{"company-1": "supervisor", "company-2": "manager"}[c.ID]; c.Role != want {
+			t.Fatalf("JWT company %s role=%q, want the strongest, %q", c.ID, c.Role, want)
+		}
 	}
 
 	role, err = repo.GetEffectiveRoleForUser(scoped, "mixed-user")

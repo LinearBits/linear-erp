@@ -8,6 +8,7 @@ import {
   ReceiptTextIcon,
   ScaleIcon,
   ShieldCheckIcon,
+  ShoppingBagIcon,
   ShoppingCartIcon,
   StoreIcon,
   TabletIcon,
@@ -154,6 +155,13 @@ export default defineModule({
       permission: 'pos:access',
       icon: ChefHatIcon,
       load: () => import('./pages/KdsPage'),
+    },
+    {
+      path: 'online-ordering',
+      title: 'Online ordering',
+      permission: 'pos:configure',
+      icon: ShoppingBagIcon,
+      load: () => import('./pages/OnlineOrderingPage'),
     },
   ],
   entities: [

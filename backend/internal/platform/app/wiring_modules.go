@@ -16,6 +16,7 @@ import (
 	"github.com/LinearBits/linear-erp/internal/domain/events"
 	platformaudit "github.com/LinearBits/linear-erp/internal/platform/audit"
 	platformauth "github.com/LinearBits/linear-erp/internal/platform/authcore"
+	"github.com/LinearBits/linear-erp/internal/platform/companymail"
 	platformcfg "github.com/LinearBits/linear-erp/internal/platform/config"
 	"github.com/LinearBits/linear-erp/internal/platform/crud"
 	"github.com/LinearBits/linear-erp/internal/platform/db"
@@ -26,6 +27,8 @@ import (
 	platformhttp "github.com/LinearBits/linear-erp/internal/platform/http"
 	"github.com/LinearBits/linear-erp/internal/platform/http/ratelimit"
 	"github.com/LinearBits/linear-erp/internal/platform/logging"
+	"github.com/LinearBits/linear-erp/internal/platform/mailallowance"
+	"github.com/LinearBits/linear-erp/internal/platform/mailqueue"
 	"github.com/LinearBits/linear-erp/internal/platform/pluginkit"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant/erpsecurity"
 )
@@ -81,10 +84,13 @@ func wireModuleServicesWithOptions(
 	features.RegisterCompanyFlags(features.NewCompanyFlags(entityRepo))
 	features.UseTxManager(txMgr)
 
-	emailSvc := buildPlatformEmailService(cfg, opts.ExternalMailSender)
+	emailSvc := buildPlatformEmailService(cfg, opts.ExternalMailSender, opts.ExternalMailMessageSender)
 
 	rwPool := db.NewReadWritePool(dbPool, readPool)
 	wireSetupAdminTenantGuard(dbPool)
+
+	companyMail := companymail.New(cfg, rwPool, auditWriter)
+	emailSvc.WithOwnServers(companyMail).WithSharedRules(mailallowance.New(rwPool, cfg.WorkspaceMailDailyLimit), cfg.MailReservedSenderNames)
 
 	// Initialize the service registry for capability-based dependency injection.
 	// This allows modules to resolve cross-module dependencies at runtime without
@@ -94,8 +100,6 @@ func wireModuleServicesWithOptions(
 	entityRegistry := entityregistry.DefaultRegistry()
 	pluginRegistry := pluginkit.DefaultRegistry()
 	crudPort := crud.NewCRUDPort(entityRepo)
-
-	extRegistry := extensions.NewRegistry()
 
 	var handoffStore any
 	if !opts.Embedded {
@@ -117,13 +121,17 @@ func wireModuleServicesWithOptions(
 		JWT:          jwtMgr,
 		HandoffStore: handoffStore,
 		EmailSvc:     emailSvc,
+		Mail:         mailqueue.New(rwPool, txMgr, emailSvc, time.Now),
+		CompanyMail:  companyMail,
 		Registry:     registry,
 		CRUD:         crudPort,
 		EntityCRUD:   crudRegistry.Binder(),
-		Extensions:   extRegistry,
 	}
 	deps.CompanyAccess = queries
 	deps.TenantSecurity = erpsecurity.NewStore(rwPool)
+	if opts.SessionResolver != nil {
+		deps.TenantSecurity.UseHostSignIn(opts.HostSignInMethods)
+	}
 
 	// Resolve plugin host before HR/Mfg services so deps.PluginEnabled is available.
 	pluginHost, pluginEnabled, err := bootstrapPluginsWithRegistryAndEntities(logging.RootContext("server", "plugins"), dbPool, pluginRegistry, entityRegistry)
@@ -134,6 +142,7 @@ func wireModuleServicesWithOptions(
 	// The composition root builds exactly one Host and one registry; Resolve
 	// applies the Host's gates (SetActiveHost) to every capability lookup.
 	pluginHost.AttachRegistry(registry)
+	platformauth.SetBranchRegisters(pluginkit.NewPort(registry, pluginkit.POSRegistersCapability).Resolve)
 	pluginkit.SetActiveHost(pluginHost)
 	deps.PluginEnabled = func(ctx context.Context, tenantID, pluginID string) (bool, error) {
 		ok, err := pluginHost.IsModuleEnabled(ctx, pluginEnabled, tenantID, pluginID)
@@ -152,13 +161,15 @@ func wireModuleServicesWithOptions(
 		return ok, nil
 	}
 
+	deps.Extensions = extensions.NewRegistry(deps.PluginEnabled)
+	crudRegistry.SetExtensions(deps.Extensions)
+
 	ms := &ModuleServices{
-		Deps:              deps,
-		ServiceRegistry:   registry,
-		CRUDRegistry:      crudRegistry,
-		EntityRegistry:    entityRegistry,
-		PluginRegistry:    pluginRegistry,
-		ExtensionRegistry: extRegistry,
+		Deps:            deps,
+		ServiceRegistry: registry,
+		CRUDRegistry:    crudRegistry,
+		EntityRegistry:  entityRegistry,
+		PluginRegistry:  pluginRegistry,
 	}
 	ms.Plugins = pluginHost
 	ms.PluginEnabled = pluginEnabled
@@ -176,7 +187,7 @@ func buildAuthenticatedMiddleware(
 	entityRepo repository.EntityRepository,
 	pluginHost *pluginkit.Host,
 	enabled pluginkit.EnablementReader,
-	tenantSecurity platformhttp.TenantAllowlistSource,
+	tenantSecurity platformhttp.TenantSecuritySource,
 ) ([]func(http.Handler) http.Handler, *platformhttp.ImpersonationAuditWriter) {
 	impersonationAuditWriter := platformhttp.NewImpersonationAuditWriter(entityRepo)
 	var globalRateLimit platformhttp.Middleware
@@ -214,6 +225,7 @@ func buildAuthenticatedMiddleware(
 			platformhttp.ActiveUserMiddleware(),
 			platformhttp.TenantScopeMiddleware(impersonationAuditWriter),
 			platformhttp.TenantIPAllowlistMiddleware(tenantSecurity),
+			platformhttp.SignInRulesMiddleware(tenantSecurity),
 		),
 		platformhttp.Stage(
 			"company_scope",

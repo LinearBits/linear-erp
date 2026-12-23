@@ -2,12 +2,14 @@
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { useState } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { PlatformModule } from '@linearbits/sdk';
 import { createAppRuntime } from '@/lib/runtime/createAppRuntime';
 import { RuntimeProvider } from '@/lib/runtime/RuntimeContext';
 import { resetErpResourcesForTests } from '@erp-platform/api/useErpResource';
 import { fetchEntitiesById, listEntities } from '@erp-platform/api/client';
 import { registerRefSource } from '@erp/kit/refSources';
 import { placeResults, RefPicker } from './RefPicker';
+import { ErpRegistryContext } from './registryContext';
 
 vi.mock('@erp-platform/api/client', () => ({
   listEntities: vi.fn(async (_entity: string, { q = '' }: { readonly q?: string } = {}) => ({
@@ -111,6 +113,32 @@ describe('RefPicker requests', () => {
       'email',
       'customer_number',
     ]);
+  });
+
+  it('matches on every field its lists are searched by, and on the label', async () => {
+    vi.mocked(listEntities).mockClear();
+    const lists = (id: string, searchFields: readonly string[]) => ({
+      id,
+      entities: [{ entity: 'Customer', fields: [], searchFields }],
+    });
+    render(
+      <ErpRegistryContext.Provider
+        value={{
+          modules: [
+            lists('a', ['customer_number', 'full_name']),
+            lists('b', ['full_name', 'tax_id']),
+          ] as unknown as readonly PlatformModule[],
+          enabledModules: undefined,
+          can: () => false,
+        }}
+      >
+        <Harness onChange={vi.fn()} />
+      </ErpRegistryContext.Provider>,
+    );
+    await openResults();
+    expect(vi.mocked(listEntities).mock.calls[0]?.[1]).toMatchObject({
+      searchFields: ['customer_number', 'full_name', 'tax_id', 'email'],
+    });
   });
 });
 

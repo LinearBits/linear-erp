@@ -15,10 +15,12 @@ const api = vi.hoisted(() => ({
   createEntity: vi.fn(),
   updateEntity: vi.fn(),
   deleteEntity: vi.fn(),
+  callErpFunction: vi.fn(async (_name: string): Promise<unknown> => ({ prices: [] })),
 }));
 const access = vi.hoisted(() => ({ edit: true }));
 vi.mock('@erp-platform/api/client', () => api);
 vi.mock('@erp/hooks/useErpSession', () => ({
+  useErpBootstrap: () => ({ data: undefined }),
   useErpCan: () => (permission: string | undefined) =>
     permission !== 'purchaseorder:edit' || access.edit,
   useErpCurrency: () => 'USD',
@@ -270,6 +272,47 @@ describe('PurchaseOrderPage', () => {
       unit_price: 4,
     });
     await waitFor(() => expect(screen.getAllByRole('row')).toHaveLength(3));
+  });
+
+  it('adds a line at the supplier’s price', async () => {
+    serve(order('listed', 'draft'), [toner('l1')]);
+    api.callErpFunction.mockImplementation(async (name: string) =>
+      name === 'getItemUnits'
+        ? { items: [] }
+        : { prices: [{ unit_price: 7.25, currency: 'USD', min_quantity: 0 }] },
+    );
+    renderPage('listed');
+    const form = await screen.findByRole('form', { name: 'Add a line' });
+    fireEvent.change(within(form).getByRole('textbox', { name: 'Product' }), {
+      target: { value: 'p1' },
+    });
+    await waitFor(() =>
+      expect(within(form).getByRole('spinbutton', { name: /unit price/i })).toHaveProperty(
+        'value',
+        '7.25',
+      ),
+    );
+    const add = within(form).getByRole('button', { name: 'Add line' });
+    await waitFor(() => expect(add).toHaveProperty('disabled', false));
+    fireEvent.submit(form);
+    await waitFor(() => expect(api.createEntity).toHaveBeenCalledTimes(1));
+    expect(api.createEntity.mock.calls[0]?.[1]).toMatchObject({
+      product_id: 'p1',
+      unit_price: 7.25,
+    });
+  });
+
+  it('changes the warehouse of an order that is still being written', async () => {
+    serve(order('place', 'draft', { warehouse_id: 'north' }), [paper('l1')]);
+    renderPage('place');
+    const warehouse = await screen.findByRole('textbox', { name: 'For warehouse' });
+    expect(warehouse).toHaveProperty('value', 'north');
+    fireEvent.change(warehouse, { target: { value: 'south' } });
+    await waitFor(() =>
+      expect(api.updateEntity).toHaveBeenCalledWith('PurchaseOrder', 'place', {
+        warehouse_id: 'south',
+      }),
+    );
   });
 
   it('keeps a draft read-only for a role that may not edit orders', async () => {

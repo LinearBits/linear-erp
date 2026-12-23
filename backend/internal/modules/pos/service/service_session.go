@@ -2,12 +2,14 @@ package service
 
 import (
 	"context"
+	"slices"
 	"strings"
 
 	"github.com/LinearBits/linear-erp/internal/modules/pos/types"
 
 	"github.com/LinearBits/linear-erp/internal/pkg/conv"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
+	"github.com/LinearBits/linear-erp/internal/platform/identity"
 	"github.com/LinearBits/linear-erp/internal/platform/observability"
 	"github.com/LinearBits/linear-erp/internal/platform/pagination"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
@@ -47,6 +49,9 @@ func (s *DefaultService) GetPosUsers(ctx context.Context, req types.GetPosUsersR
 		return nil, s.LogInfraError(ctx, "users.list", err)
 	}
 
+	rawEmployees = slices.DeleteFunc(rawEmployees, func(row map[string]any) bool {
+		return identity.EmploymentOver(ctx, s.deps.CRUD, row, s.deps.Now(ctx))
+	})
 	employees, err := conv.ToStructResult[[]types.Employee](rawEmployees)
 	if err != nil {
 		return nil, err
@@ -135,6 +140,7 @@ func (s *DefaultService) GetSessions(ctx context.Context, req types.GetSessionsR
 		filtersMap["cashier_id"] = cashierID
 	}
 
+	filtersMap = plugincaps.RoleRecordFilters(ctx, s.authz, "CashierSession", filtersMap)
 	res := pagination.Resolve(req.Page, req.Size)
 
 	items, total, err := s.sessions.ListTyped(ctx, pagination.IncludeTotal(filtersMap), int32(res.Size), int32(res.Offset))

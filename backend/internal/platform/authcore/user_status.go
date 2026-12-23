@@ -49,6 +49,11 @@ func ForgetUserStatus(userID string) {
 	userStatusDecisionCache.RemoveWhere(func(key string) bool { return strings.HasSuffix(key, suffix) })
 }
 
+// ForgetEveryUserStatus is ForgetUserStatus for every account.
+func ForgetEveryUserStatus() {
+	userStatusDecisionCache.RemoveWhere(func(string) bool { return true })
+}
+
 // UserStatusChecker validates that an authenticated user account is still
 // active in the tenant its token was issued for (empty for platform and
 // pre-onboarding accounts). Register via SetUserStatusChecker at startup (DEF-009).

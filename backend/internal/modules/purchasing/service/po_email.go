@@ -1,20 +1,17 @@
 package service
 
 import (
-	"bytes"
 	"context"
-	"html/template"
 	"log/slog"
 	"net/mail"
-	"sort"
-	"strconv"
 	"strings"
 	"time"
 
 	"github.com/LinearBits/linear-erp/internal/modules/purchasing/types"
 	"github.com/LinearBits/linear-erp/internal/pkg/conv"
-	"github.com/LinearBits/linear-erp/internal/pkg/money"
 	"github.com/LinearBits/linear-erp/internal/platform/crud"
+	"github.com/LinearBits/linear-erp/internal/platform/documents"
+	"github.com/LinearBits/linear-erp/internal/platform/email"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/logging"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
@@ -38,7 +35,7 @@ type EmailPurchaseOrderResponse struct {
 // poMailer is the transactional mail sender (deps.EmailSvc).
 type poMailer interface {
 	Available() bool
-	SendRaw(ctx context.Context, to, subject, htmlBody string) error
+	SendAsCompany(ctx context.Context, message email.Message) error
 }
 
 // emailableOrderStatuses are the orders a supplier may receive: approved ones
@@ -94,6 +91,9 @@ func (s *DomainService) EmailPurchaseOrder(ctx context.Context, req EmailPurchas
 	if err != nil {
 		return nil, err
 	}
+	if to == "" && out != nil {
+		out.To = plugincaps.ShownVendorEmail(ctx, s.authz, out.To)
+	}
 	return out, nil
 }
 
@@ -110,6 +110,8 @@ func (s *DomainService) emailLockedOrder(ctx context.Context, po map[string]any,
 	}
 	if to == "" {
 		to = strings.TrimSpace(conv.AsString(supplier["email"]))
+	} else if err := s.checkReadsOrderPaper(ctx, po, supplier); err != nil {
+		return nil, err
 	}
 	if to == "" {
 		return nil, apperr.Validation("the supplier has no email address; add one or enter the address to send to")
@@ -127,7 +129,13 @@ func (s *DomainService) emailLockedOrder(ctx context.Context, po map[string]any,
 	if err != nil {
 		return nil, err
 	}
-	html, number, err := renderPurchaseOrderEmail(po, items, conv.AsString(company["name"]), conv.AsString(supplier["name"]))
+	paper := s.orderPaper(ctx, po, items, company, supplier)
+	number := paper.Number
+	html, err := paper.HTML(documents.Email{})
+	if err != nil {
+		return nil, err
+	}
+	pdf, err := paper.File()
 	if err != nil {
 		return nil, err
 	}
@@ -139,9 +147,12 @@ func (s *DomainService) emailLockedOrder(ctx context.Context, po map[string]any,
 	if lastTo, lastAt := lastOrderEmail(po); lastTo == addr.Address && now.Sub(lastAt) < poEmailRepeatWindow && now.Sub(lastAt) >= 0 {
 		return &EmailPurchaseOrderResponse{To: addr.Address, Number: number, Status: status}, nil
 	}
-	if err := mailer.SendRaw(ctx, addr.Address, "Purchase order "+number+" from "+conv.AsString(company["name"]), html); err != nil {
+	if err := mailer.SendAsCompany(ctx, email.Message{
+		To: []string{addr.Address}, FromName: paper.Seller.Name, ReplyTo: paper.Seller.Email,
+		Subject: "Purchase order " + number + " from " + conv.AsString(company["name"]), HTML: html, Attachments: []email.Attachment{pdf.Attachment()},
+	}); err != nil {
 		logging.InfraEvent(ctx, slog.LevelError, "purchasing.po.email_failed", slog.String("id", id), logging.ErrorAttr(err))
-		return nil, apperr.Internal("email delivery failed", err)
+		return nil, email.DeliveryFailed(err)
 	}
 	raw := map[string]any{}
 	if stored, ok := po["raw_payload"].(map[string]any); ok {
@@ -180,159 +191,4 @@ func lastOrderEmail(po map[string]any) (string, time.Time) {
 		return "", time.Time{}
 	}
 	return conv.AsString(last["to"]), at
-}
-
-// poEmailLine's Amount is net of its Discount, shown when it has one, so
-// each line reads quantity x unit cost less discount.
-type poEmailLine struct{ Name, Quantity, Unit, Price, Discount, Amount string }
-
-type poEmailView struct {
-	Company, Supplier, Number, Date, Expected, Terms, Notes string
-	Lines                                                   []poEmailLine
-	// Discount is the order discount, shown when there is one: the lines
-	// add up to the subtotal before it.
-	Discount             string
-	Subtotal, Tax, Total string
-	// TaxIncluded marks supplier prices that include tax: the lines (less
-	// the discount) add up to the total, and the tax is part of it.
-	TaxIncluded bool
-}
-
-var purchaseOrderEmailTemplate = template.Must(template.New("po").Parse(`<!doctype html>
-<html><body style="font-family:Arial,sans-serif;font-size:14px;color:#111">
-<h2 style="margin:0 0 4px">Purchase order {{.Number}}</h2>
-<p style="margin:0 0 16px;color:#555">From {{.Company}} to {{.Supplier}}</p>
-<table style="margin-bottom:16px;font-size:13px">
-<tr><td style="padding-right:16px;color:#555">Order date</td><td>{{.Date}}</td></tr>
-{{if .Expected}}<tr><td style="padding-right:16px;color:#555">Deliver by</td><td>{{.Expected}}</td></tr>{{end}}
-{{if .Terms}}<tr><td style="padding-right:16px;color:#555">Payment terms</td><td>{{.Terms}}</td></tr>{{end}}
-</table>
-<table style="border-collapse:collapse;width:100%;font-size:13px">
-<thead><tr style="border-bottom:1px solid #ccc;text-align:left"><th style="padding:6px">Item</th><th style="padding:6px;text-align:right">Qty</th><th style="padding:6px;text-align:right">Unit cost</th><th style="padding:6px;text-align:right">Amount</th></tr></thead>
-<tbody>{{range .Lines}}<tr style="border-bottom:1px solid #eee"><td style="padding:6px">{{.Name}}</td><td style="padding:6px;text-align:right">{{.Quantity}} {{.Unit}}</td><td style="padding:6px;text-align:right">{{.Price}}</td><td style="padding:6px;text-align:right">{{.Amount}}{{if .Discount}}<br><span style="color:#555;font-size:12px">after {{.Discount}} off</span>{{end}}</td></tr>{{end}}</tbody>
-</table>
-<table style="margin-top:12px;margin-left:auto;font-size:13px">
-{{if .Discount}}<tr><td style="padding:2px 12px;color:#555">Discount</td><td style="text-align:right">-{{.Discount}}</td></tr>{{end}}
-<tr><td style="padding:2px 12px;color:#555">Subtotal{{if .TaxIncluded}} before tax{{end}}</td><td style="text-align:right">{{.Subtotal}}</td></tr>
-<tr><td style="padding:2px 12px;color:#555">Tax{{if .TaxIncluded}} included{{end}}</td><td style="text-align:right">{{.Tax}}</td></tr>
-<tr><td style="padding:2px 12px"><strong>Total</strong></td><td style="text-align:right"><strong>{{.Total}}</strong></td></tr>
-</table>
-{{if .Notes}}<p style="margin-top:16px">{{.Notes}}</p>{{end}}
-</body></html>`))
-
-func renderPurchaseOrderEmail(po map[string]any, items []map[string]any, company, supplier string) (string, string, error) {
-	currency := strings.TrimSpace(conv.AsString(po["currency"]))
-	// Amounts in the order currency's own minor units (KWD 3, JPY 0).
-	decimals := money.Decimals(currency)
-	if currency == "" {
-		decimals = 2
-	}
-	amount := func(v float64) string {
-		return strings.TrimSpace(currency + " " + strconv.FormatFloat(money.Round(v, decimals), 'f', decimals, 64))
-	}
-	// A unit cost may carry up to four decimals (6.125 a can); it keeps them.
-	unitPrice := func(v float64) string {
-		places := decimals
-		for places < money.MaxDecimals && money.Round(v, places) != money.Round(v, money.MaxDecimals) {
-			places++
-		}
-		return strings.TrimSpace(currency + " " + strconv.FormatFloat(money.Round(v, places), 'f', places, 64))
-	}
-	number := strings.TrimSpace(conv.AsString(po["order_number"]))
-	view := poEmailView{
-		Company:  company,
-		Supplier: supplier,
-		Number:   number,
-		Date:     poEmailDate(firstPresent(po["issued_at"], po["created_at"])),
-		Expected: poEmailDate(po["expected_at"]),
-		Terms:    poTermsLabel(conv.AsString(po["payment_terms"])),
-		Notes:    strings.TrimSpace(conv.AsString(po["notes"])),
-		Subtotal: amount(conv.ToFloat64(po["subtotal"])),
-		Tax:      amount(conv.ToFloat64(po["tax_total"])),
-		Total:    amount(conv.ToFloat64(po["total"])),
-	}
-	if discount := conv.ToFloat64(po["discount_total"]); discount > 0 {
-		view.Discount = amount(discount)
-	}
-	// Exclusive prices add the tax on top of the subtotal; inclusive ones
-	// carry it, so the subtotal and tax add up to the total.
-	subtotal, tax, total := conv.ToFloat64(po["subtotal"]), conv.ToFloat64(po["tax_total"]), conv.ToFloat64(po["total"])
-	view.TaxIncluded = tax > 0 && money.ToMinor(subtotal+tax, decimals) == money.ToMinor(total, decimals) &&
-		money.ToMinor(subtotal, decimals) != money.ToMinor(linesLessDiscount(items, decimals, conv.ToFloat64(po["discount_total"])), decimals)
-	// Lines in the order they were entered.
-	sort.SliceStable(items, func(i, j int) bool {
-		return conv.AsString(items[i]["created_at"]) < conv.AsString(items[j]["created_at"])
-	})
-	for _, it := range items {
-		unit := conv.AsString(it["unit_of_measure"])
-		if unit == "unit" {
-			unit = ""
-		}
-		view.Lines = append(view.Lines, poEmailLine{
-			Name:     conv.AsString(it["description"]),
-			Quantity: strconv.FormatFloat(conv.ToFloat64(it["quantity"]), 'f', -1, 64),
-			Unit:     unit,
-			Price:    unitPrice(conv.ToFloat64(it["unit_price"])),
-			Discount: lineDiscount(it, amount),
-			Amount:   amount(purchaseOrderLineNet(it, decimals)),
-		})
-	}
-	var buf bytes.Buffer
-	if err := purchaseOrderEmailTemplate.Execute(&buf, view); err != nil {
-		return "", "", apperr.Internal("render purchase order email", err)
-	}
-	return buf.String(), number, nil
-}
-
-// poTermsLabel turns a stored term ("net_30") into what a supplier reads ("Net 30").
-func poTermsLabel(terms string) string {
-	terms = strings.TrimSpace(strings.ReplaceAll(terms, "_", " "))
-	if terms == "" {
-		return ""
-	}
-	return strings.ToUpper(terms[:1]) + terms[1:]
-}
-
-// firstPresent is the first value that is not nil or blank.
-func firstPresent(values ...any) any {
-	for _, v := range values {
-		if v != nil && strings.TrimSpace(conv.AsString(v)) != "" {
-			return v
-		}
-	}
-	return nil
-}
-
-func poEmailDate(v any) string {
-	switch t := v.(type) {
-	case time.Time:
-		return t.Format("2 Jan 2006")
-	case *time.Time:
-		if t != nil {
-			return t.Format("2 Jan 2006")
-		}
-	case string:
-		for _, layout := range []string{time.RFC3339Nano, "2006-01-02 15:04:05-07", "2006-01-02"} {
-			if parsed, err := time.Parse(layout, t); err == nil {
-				return parsed.Format("2 Jan 2006")
-			}
-		}
-		return t
-	}
-	return ""
-}
-
-func lineDiscount(item map[string]any, amount func(float64) string) string {
-	if d := conv.ToFloat64(item["discount_amount"]); d > 0 {
-		return amount(d)
-	}
-	return ""
-}
-
-func linesLessDiscount(items []map[string]any, decimals int, discount float64) float64 {
-	var lines float64
-	for _, it := range items {
-		lines += purchaseOrderLineNet(it, decimals)
-	}
-	return lines - discount
 }

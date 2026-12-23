@@ -1,14 +1,14 @@
 import { erpModulePath } from '@erp/erpPaths';
+import { fieldDayOf } from '@erp/kit/days';
 import type { ErpRecord } from '@erp/kit/entity';
 import { formatDate as formatKitDate } from '@erp/kit/format';
 
 /**
- * A timestamp or a bare calendar day as a medium date. A bare day
- * (`2026-11-28`) is a calendar day, so it is never shifted by the browser's
- * zone. Anything that is not a date gives `empty`.
+ * A timestamp or a calendar day as a medium date. A written day (`2026-11-28`)
+ * is never shifted, and a timestamp falls on the company's day. Anything that is not a date gives `empty`.
  */
 export function formatDate(value: unknown, empty = '—'): string {
-  return (typeof value === 'string' && formatKitDate(value)) || empty;
+  return (typeof value === 'string' && formatKitDate(fieldDayOf(value) ?? value)) || empty;
 }
 
 /** The customer 360 profile (`/customers/profile?id=…`). */

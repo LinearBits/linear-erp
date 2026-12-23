@@ -3,6 +3,7 @@ package service
 import (
 	"context"
 	"fmt"
+	"maps"
 	"strings"
 	"time"
 
@@ -28,13 +29,15 @@ import (
 // submitPayrollRun asks for its approval through the workflow (an approval
 // chain, or the approval.route rules); the decision that closes the request
 // approves it or sends it back (cancelled). Approval posts the accrual
-// journal and finalizes the payslips ("approved"); payPayrollRun posts the
-// payment ("paid"). A processing, calculated or failed run may be cancelled,
+// journal and finalizes the payslips ("approved"); payPayrollRun posts each
+// payment ("partially_paid" until every payslip is paid, then "paid"), and a
+// payment that came back reopens its payslip. A processing, calculated or failed run may be cancelled,
 // which frees its period.
 const (
 	runProcessing = "processing"
 	runCalculated = "calculated"
 	runApproved   = "approved"
+	runPartlyPaid = "partially_paid"
 	runPaid       = "paid"
 	runError      = "error"
 	runCancelled  = "cancelled"
@@ -51,6 +54,7 @@ func NewPayrollRunPort(deps pluginkit.ServiceDeps) *payrollRunPort {
 		audit:       deps.Audit,
 		outbox:      deps.Outbox,
 		txMgr:       deps.TxMgr,
+		registry:    deps.Registry,
 	}
 	approvalchain.RegisterOutcome(approvalchain.RecordPayrollRun, p.applyApprovalOutcome)
 	return p
@@ -64,6 +68,7 @@ type payrollRunPort struct {
 	audit       audit.Writer
 	outbox      events.OutboxWriter
 	txMgr       db.TxManager
+	registry    pluginkit.ServiceRegistry
 }
 
 // runScope checks a request's tenant/company against the caller's scope and
@@ -88,7 +93,9 @@ func runScope(ctx context.Context, tenantID, companyID, runID *string) error {
 }
 
 func (p *payrollRunPort) inTx(ctx context.Context, fn func(context.Context) error) error {
-	return p.txMgr.WithTx(ctx, func(txCtx context.Context, _ db.Tx) error { return fn(txCtx) })
+	// Every body starts by taking a lock; what it reads after waiting for one
+	// has to include what the holder committed.
+	return db.WithReadCommittedTx(ctx, p.txMgr, func(txCtx context.Context, _ db.Tx) error { return fn(txCtx) })
 }
 
 // lockRun locks the run row of the company and returns it with its status.
@@ -134,6 +141,9 @@ func payslipAmounts(slip map[string]any, decimals int) (payrollAmounts, error) {
 	a.benefits = read("benefit_deduction_pre_tax") + read("benefit_deduction_post_tax")
 	a.employer = read("employer_benefit_contribution")
 	a.contributions = read("employer_contributions")
+	a.costRecovered = read("cost_recovered")
+	a.advanceRecovered = read("advance_recovered")
+	a.commission = read("commission_pay")
 	if invalid != "" {
 		return payrollAmounts{}, apperr.Validation("payslip " + conv.FirstString(slip, "id") + " has invalid " + invalid)
 	}
@@ -147,17 +157,35 @@ func payslipAmounts(slip map[string]any, decimals int) (payrollAmounts, error) {
 	if a.benefits < 0 || a.employer < 0 || a.contributions < 0 || money.ToMinor(a.benefits, decimals) > money.ToMinor(a.deductions, decimals) {
 		return a, apperr.Validation("payslip " + conv.FirstString(slip, "id") + " has benefit contributions that do not fit its deductions")
 	}
+	if money.ToMinor(a.commission, decimals) > money.ToMinor(a.gross, decimals) {
+		return a, apperr.Validation("payslip " + conv.FirstString(slip, "id") + " pays more commission than its gross pay")
+	}
+	if money.ToMinor(a.withheld(), decimals) < 0 {
+		return a, apperr.Validation("payslip " + conv.FirstString(slip, "id") + " takes back more pay than its deductions")
+	}
 	return a, nil
 }
 
 // payrollAmounts are a payslip's (or a run's) money. benefits is the employee
 // benefit contributions withheld, part of deductions; employer is the
 // employer's benefit contribution and contributions its statutory
-// contributions, costs on top of gross. decimals are the payroll currency's.
+// contributions, costs on top of gross. costRecovered and advanceRecovered
+// are the deductions that lower payroll cost and that repay what employees
+// owe the company, part of deductions. commission is the part of gross that was
+// booked as a cost when the commission was approved. decimals are the payroll
+// currency's.
 type payrollAmounts struct {
 	gross, deductions, tax, net       float64
 	benefits, employer, contributions float64
+	costRecovered, advanceRecovered   float64
+	commission                        float64
 	decimals                          int
+}
+
+// withheld is what the deductions leave owed to others, benefit providers
+// aside.
+func (t payrollAmounts) withheld() float64 {
+	return money.Round(t.deductions-t.benefits-t.costRecovered-t.advanceRecovered, t.decimals)
 }
 
 // rounded is the amounts in whole minor units of the payroll currency.
@@ -168,7 +196,9 @@ func (t payrollAmounts) rounded() payrollAmounts {
 		tax: money.Round(t.tax, d), net: money.Round(t.net, d),
 		benefits: money.Round(t.benefits, d), employer: money.Round(t.employer, d),
 		contributions: money.Round(t.contributions, d),
-		decimals:      d,
+		costRecovered: money.Round(t.costRecovered, d), advanceRecovered: money.Round(t.advanceRecovered, d),
+		commission: money.Round(t.commission, d),
+		decimals:   d,
 	}
 }
 
@@ -178,7 +208,9 @@ func (t payrollAmounts) plus(a payrollAmounts) payrollAmounts {
 		gross: t.gross + a.gross, deductions: t.deductions + a.deductions, tax: t.tax + a.tax,
 		net: t.net + a.net, benefits: t.benefits + a.benefits, employer: t.employer + a.employer,
 		contributions: t.contributions + a.contributions,
-		decimals:      t.decimals,
+		costRecovered: t.costRecovered + a.costRecovered, advanceRecovered: t.advanceRecovered + a.advanceRecovered,
+		commission: t.commission + a.commission,
+		decimals:   t.decimals,
 	}
 }
 
@@ -197,24 +229,41 @@ func runPayslips(ctx context.Context, crud plugincaps.CRUDPort, companyID, runID
 	})
 }
 
-// accrualLines is the approval journal: Dr salaries (gross), employer
-// benefit cost and employer statutory contributions; Cr tax withheld, other
-// deductions withheld, benefit contributions owed to the providers (employee
-// and employer share), employer contributions owed to the authority and net
-// pay owed to employees. Balanced because every payslip's gross is its net
-// plus deductions plus tax.
-func accrualLines(t payrollAmounts) []plugincaps.JournalLine {
+// accrualLines is the approval journal: Dr salaries (gross, less penalties, pay
+// taken back and commission), the commission owed since it was approved,
+// employer benefit cost and employer statutory contributions; Cr tax withheld, other deductions withheld, what employees
+// repaid of their advances, benefit contributions owed to the providers
+// (employee and employer share), employer contributions owed to the authority
+// and net pay owed to employees. Balanced because every payslip's gross is its
+// net plus deductions plus tax. costs splits the three costs by cost center;
+// they add up to the totals.
+func accrualLines(t payrollAmounts, costs []departmentCost) []plugincaps.JournalLine {
 	var lines []plugincaps.JournalLine
 	add := func(account string, debit, credit float64, description string) {
 		if debit > 0 || credit > 0 {
 			lines = append(lines, plugincaps.JournalLine{AccountID: account, Debit: debit, Credit: credit, Description: description})
 		}
 	}
-	add("payroll_expense", t.gross, 0, "Gross payroll")
-	add("benefits_expense", t.employer, 0, "Employer benefit contributions")
-	add("employer_contributions_expense", t.contributions, 0, "Employer statutory contributions")
+	for _, cost := range []struct {
+		account, description string
+		of                   func(payrollAmounts) float64
+	}{
+		{"payroll_expense", "Gross payroll", func(a payrollAmounts) float64 { return a.gross - a.costRecovered - a.commission }},
+		{"benefits_expense", "Employer benefit contributions", func(a payrollAmounts) float64 { return a.employer }},
+		{"employer_contributions_expense", "Employer statutory contributions", func(a payrollAmounts) float64 { return a.contributions }},
+	} {
+		for _, c := range costs {
+			// A penalty taken out of commission lowers salaries below nothing.
+			if amount := money.Round(cost.of(c.amounts), t.decimals); amount != 0 {
+				lines = append(lines, plugincaps.JournalLine{AccountID: cost.account, Debit: max(amount, 0), Credit: max(-amount, 0), Description: cost.description,
+					CostSource: plugincaps.CostSource{DepartmentID: c.departmentID}})
+			}
+		}
+	}
+	add("commissions_payable", t.commission, 0, "Commission paid with payroll")
 	add("payroll_tax_payable", 0, t.tax, "Payroll tax withheld")
-	add("payroll_deductions_payable", 0, money.Round(t.deductions-t.benefits, t.decimals), "Payroll deductions withheld")
+	add("payroll_deductions_payable", 0, t.withheld(), "Payroll deductions withheld")
+	add("employee_advances_receivable", 0, t.advanceRecovered, "Advances and loans repaid from pay")
 	add("benefits_payable", 0, money.Round(t.benefits+t.employer, t.decimals), "Benefit contributions owed to providers")
 	add("employer_contributions_payable", 0, t.contributions, "Employer contributions owed")
 	add("payroll_payable", 0, t.net, "Net pay owed to employees")
@@ -258,6 +307,24 @@ func dateOnly(v any) string {
 		return t
 	}
 	return ""
+}
+
+// allRows reads every row a filter matches, a page at a time, through list
+// (or its locking twin).
+func allRows(ctx context.Context, list func(context.Context, string, map[string]any, int32, int32) ([]map[string]any, int64, error), entity string, filter map[string]any) ([]map[string]any, error) {
+	const batch = int32(pagination.InternalScanBatch)
+	filter["__skip_total"] = true
+	var out []map[string]any
+	for offset := int32(0); ; offset += batch {
+		page, _, err := list(ctx, entity, maps.Clone(filter), batch, offset)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, page...)
+		if len(page) < int(batch) {
+			return out, nil
+		}
+	}
 }
 
 func listPayslipsPaged(

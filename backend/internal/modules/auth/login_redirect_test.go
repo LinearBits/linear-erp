@@ -17,11 +17,11 @@ func TestDefaultLoginRedirect(t *testing.T) {
 	}{
 		{
 			name: "customer", identity: &sessionsvc.Identity{Role: "customer"},
-			wantURL: "/sales/customers/portal", wantSurf: "tenant",
+			wantURL: "/customers/portal", wantSurf: "tenant",
 		},
 		{
 			name: "custom customer", identity: &sessionsvc.Identity{Role: "portal-member", BaseRoleType: "customer"},
-			wantURL: "/sales/customers/portal", wantSurf: "tenant",
+			wantURL: "/customers/portal", wantSurf: "tenant",
 		},
 		{
 			name:     "platform_admin",

@@ -26,7 +26,7 @@ export function ErpApp() {
     <Suspense
       fallback={
         <div className="p-8 text-center text-sm text-ink3" role="status" data-route-skeleton="">
-          Loading Linear ERP…
+          Loading…
         </div>
       }
     >

@@ -18,6 +18,7 @@ func NewSurfaceCatalog(platformIDs ...string) *SurfaceCatalog {
 var defaultSurfaceCatalog = NewSurfaceCatalog(
 	"ai",
 	"apikeys",
+	"attachments",
 	"edge_functions",
 	"export",
 	"observability",

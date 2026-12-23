@@ -1,4 +1,5 @@
 import { createRuntimeToken, type AppRuntime } from '@/lib/runtime/appRuntimeTypes';
+import { currentAppRuntime } from '@/lib/runtime/currentAppRuntime';
 import type { ResolvedLabel } from '../types';
 import { getFont } from './fonts';
 
@@ -80,10 +81,14 @@ function settle(key: string, state: FontReadinessState): void {
  * True when `font` (a CSS font shorthand) can render `text` with its real
  * faces, or never will: without a font loading API, or after its load failed.
  */
-export function isFontReady(font: string, text: string, runtime?: AppRuntime): boolean {
+export function isFontReady(
+  font: string,
+  text: string,
+  runtime: AppRuntime = currentAppRuntime(),
+): boolean {
   const fonts = fontFaceSet();
   if (!fonts) return true;
-  const state = runtime ? getReadinessState(runtime) : null;
+  const state = getReadinessState(runtime);
   const key = `${font}|${scriptKey(text)}`;
   const settled = state?.loads.get(key);
   if (settled) return true;
@@ -158,7 +163,7 @@ export function labelFontRequests(labels: readonly ResolvedLabel[]): FontRequest
 export async function loadFonts(
   requests: readonly FontRequest[],
   timeoutMs = EXPORT_FONT_TIMEOUT_MS,
-  runtime?: AppRuntime,
+  runtime: AppRuntime = currentAppRuntime(),
 ): Promise<void> {
   const fonts = fontFaceSet();
   if (!fonts) return;
@@ -188,16 +193,19 @@ export async function loadFonts(
   } finally {
     clearTimeout(timer);
   }
-  flush(runtime ? getReadinessState(runtime) : undefined);
+  flush(getReadinessState(runtime));
 }
 
 /** Bumps whenever faces that a measurement was waiting on have settled. */
-export function getFontsVersion(runtime?: AppRuntime): number {
-  return runtime ? getReadinessState(runtime).version : 0;
+export function getFontsVersion(runtime: AppRuntime = currentAppRuntime()): number {
+  return getReadinessState(runtime).version;
 }
 
-export function subscribeFonts(listener: Listener, runtime?: AppRuntime): () => void {
-  const state = runtime ? getReadinessState(runtime) : null;
+export function subscribeFonts(
+  listener: Listener,
+  runtime: AppRuntime = currentAppRuntime(),
+): () => void {
+  const state = getReadinessState(runtime);
   state?.listeners.add(listener);
   const onSettled = () => {
     if (state) state.version += 1;

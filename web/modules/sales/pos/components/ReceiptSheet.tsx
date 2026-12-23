@@ -1,6 +1,6 @@
 import { useRef, useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
-import { BanIcon, ReceiptTextIcon } from 'lucide-react';
+import { BanIcon, PackageXIcon, ReceiptTextIcon } from 'lucide-react';
 import {
   Btn,
   chromeText,
@@ -18,6 +18,8 @@ import { getEntity } from '@erp-platform/api/client';
 import { invalidateErpResources, useErpResource } from '@erp-platform/api/useErpResource';
 import { useErpCan, useErpCompany } from '@erp/hooks/useErpSession';
 import { readLabelsOnly, useRefLabels } from '@erp/hooks/useRefLabels';
+import { returnRequestPath, useMayAskReturn } from '@erp/hooks/useReturnRequestPath';
+import { ButtonLink } from '@erp/components/ButtonLink';
 import { ErpFormError } from '@erp/components/ErpFormError';
 import { focusLanding } from '@erp/components/focusRescue';
 import { Segments } from '@erp/components/Segments';
@@ -27,7 +29,9 @@ import { Timestamp } from '@erp/components/Timestamp';
 import { errorText } from '../lib/errors';
 import { lineQuantityLabel } from '../lib/measured';
 import { taxIsIncluded } from '../lib/receiptTypes';
-import { receiptLines, saleTip } from '../lib/salesLedger';
+import { paymentDetailsOf, receiptLines, saleAgeCheck, saleTip } from '../lib/salesLedger';
+import { orderTypeLabel } from '../lib/tableService';
+import { paymentLabel, tenderReferences } from '../lib/tender';
 import { salesSurface } from '../surfaces';
 import { useFieldErrors } from './focusHelpers';
 import { PrintedReceipt } from './PrintedReceipt';
@@ -105,10 +109,14 @@ function Receipt({
   const when = sale['sale_date'] ?? sale['created_at'];
   // The clock of the shop, as on the printed copy, not of whoever is looking.
   const zone = useErpCompany()?.timezone;
+  const age = saleAgeCheck(sale);
   const meta: [string, ReactNode][] = [
     ['Date', formatDateTime(when) ? <Timestamp value={when} timeZone={zone} /> : '—'],
     ['Register', readLabelsOnly(registers).get(registerId) ?? '—'],
     ['Cashier', String(sale['cashier_name'] ?? '') || '—'],
+    ...(orderTypeLabel(sale['order_type'])
+      ? [['Order', orderTypeLabel(sale['order_type'])] as [string, ReactNode]]
+      : []),
     [
       'Customer',
       customerId ? (
@@ -122,6 +130,7 @@ function Receipt({
         'Walk-in customer'
       ),
     ],
+    ...(age ? ([['Buyer’s age', age]] satisfies [string, ReactNode][]) : []),
   ];
 
   return (
@@ -179,6 +188,13 @@ function Receipt({
           label={`Paid by ${tenderLabel(sale['payment_method']).toLowerCase()}`}
           value={money(sale['amount_received'] ?? sale['total'])}
         />
+        {[...tenderReferences(paymentDetailsOf(sale))].map(([method, reference]) => (
+          <Total
+            key={method}
+            label={`${paymentLabel(method)} ${method === 'check' ? 'number' : 'reference'}`}
+            value={reference}
+          />
+        ))}
         {change > 0 && <Total label="Change" value={money(change)} />}
       </dl>
       {String(sale['void_reason'] ?? '') && (
@@ -201,6 +217,7 @@ export function ReceiptSheet({
   readonly onClose: () => void;
 }) {
   const can = useErpCan();
+  const mayAskReturn = useMayAskReturn();
   const toast = useToast();
   const [view, setView] = useState<'receipt' | 'printed'>('receipt');
   const [voiding, setVoiding] = useState(false);
@@ -218,6 +235,9 @@ export function ReceiptSheet({
     record !== undefined &&
     String(record['status'] ?? '').toLowerCase() === 'completed' &&
     can(voidAction.permission ?? 'sales:edit');
+  const returnable =
+    mayAskReturn &&
+    ['completed', 'partially_refunded'].includes(String(record?.['status'] ?? '').toLowerCase());
 
   const runVoid = async () => {
     if (!record || !voidAction) return;
@@ -247,14 +267,26 @@ export function ReceiptSheet({
       title={record ? String(record['sale_number'] ?? 'Sale') : 'Sale'}
       subtitle={record ? saleStatusOption(record['status']).label : undefined}
       footer={
-        mayVoid && !voiding ? (
-          <Btn
-            variant="danger"
-            icon={<BanIcon className="size-3.5" />}
-            onClick={() => setVoiding(true)}
-          >
-            Void sale
-          </Btn>
+        !voiding && (mayVoid || returnable) ? (
+          <>
+            {returnable && (
+              <ButtonLink
+                to={returnRequestPath({ sale: saleId })}
+                icon={<PackageXIcon className="size-3.5" />}
+              >
+                Ask for a return
+              </ButtonLink>
+            )}
+            {mayVoid && (
+              <Btn
+                variant="danger"
+                icon={<BanIcon className="size-3.5" />}
+                onClick={() => setVoiding(true)}
+              >
+                Void sale
+              </Btn>
+            )}
+          </>
         ) : undefined
       }
     >

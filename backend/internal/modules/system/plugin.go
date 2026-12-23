@@ -7,7 +7,7 @@ import (
 
 var systemManifest = pluginkit.New("system").
 	Title("System").
-	Description("Tenant provisioning and workspace settings, signup, audit logs, document locks and the tenant IP allowlist.").
+	Description("Tenant provisioning and workspace settings, signup, audit logs, custom fields, document locks and the tenant IP allowlist.").
 	Core().
 	Requires(
 		pluginkit.Capability(plugincaps.CapAuthorization),
@@ -78,11 +78,15 @@ var systemManifest = pluginkit.New("system").
 	EntityWithPolicy("idempotencyrecord", "idempotency_records", pluginkit.FlagStandardIsolation).
 	WithEntityReadOnly().
 	PermSet("approvalworkflow", "approve").
+	PermSet("customfield", "manage").
 	PermSet("settings", "view", "configure").
 	PermSet("tenant", "admin").
-	Functions("checkTenantHostAvailability", "decideApprovalRequest", "deleteTenantSsoConfig", "deleteTenantWorkspace", "documentLocking", "getModuleSettings", "getMyApprovalRequests", "getPendingApprovals", "getPlatformIntegrationStatus", "getTenantSsoConfig", "getTenantWorkspacePolicies", "provisionNewTenant", "publicRegisterCustomer", "saveModuleSettings", "updateTenantSsoConfig", "updateTenantWorkspacePolicies").
+	PermSet("privacyrequest", "view", "create", "approve", "export", "configure").
+	Functions("checkTenantHostAvailability", "createPrivacyRequest", "decideApprovalRequest", "decidePrivacyRequest", "deleteTenantSsoConfig", "deleteTenantWorkspace", "documentLocking", "endApprovalStandIn", "getCompanyMail", "getModuleSettings", "getMyApprovalRequests", "getPendingApprovals", "getPlatformIntegrationStatus", "getPrivacyCopyLink", "getPrivacyRequest", "getPrivacySettings", "getTenantSsoConfig", "getTenantWorkspacePolicies", "getWorkspaceExportLink", "getWorkspaceSignInRules", "getWorkspaceUsage", "listApprovalStandIns", "listCustomFields", "listPrivacyRequests", "listWorkspaceExports", "orderCustomFields", "provisionNewTenant", "publicRegisterCustomer", "removeCompanyMail", "requestWorkspaceExport", "retireCustomField", "saveApprovalStandIn", "saveCompanyMail", "saveCustomField", "saveModuleSettings", "savePrivacySettings", "updateTenantSsoConfig", "updateTenantWorkspacePolicies", "updateWorkspaceSignInRules").
 	Routes("/system").
 	Publishes("company.provisioned").
+	PersonalData(personalData...).
+	CustomerRecords(customerRecords...).
 	Build()
 
 func (m *SystemModule) Manifest() pluginkit.Manifest { return systemManifest }

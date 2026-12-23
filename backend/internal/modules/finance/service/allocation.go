@@ -225,24 +225,7 @@ func (s *DefaultService) voidAllocations(ctx context.Context, tenantID, companyI
 	}
 	var total float64
 	for _, a := range voided {
-		inv, err := s.lockInvoiceRow(ctx, tenantID, companyID, a.InvoiceID)
-		if err != nil {
-			return err
-		}
-		if inv != nil {
-			paid, err := invoiceSettlementAmount(inv, "amount_paid")
-			if err != nil {
-				return err
-			}
-			due, err := invoiceSettlementAmount(inv, "balance_due")
-			if err != nil {
-				return err
-			}
-			if err := s.setInvoiceSettlement(ctx, inv, paid-a.Amount, due+a.Amount, time.Time{}); err != nil {
-				return err
-			}
-		}
-		if err := s.reverseAllocationFX(ctx, tenantID, companyID, a.ID); err != nil {
+		if err := s.giveBackAllocation(ctx, tenantID, companyID, a); err != nil {
 			return err
 		}
 		total += a.Amount
@@ -266,6 +249,29 @@ func (s *DefaultService) voidAllocations(ctx context.Context, tenantID, companyI
 		return s.setInvoiceSettlement(ctx, note, paid-total, due+total, time.Time{})
 	}
 	return nil
+}
+
+// giveBackAllocation makes the amount of a voided allocation owed on its
+// invoice again and takes its exchange difference out of the ledger.
+func (s *DefaultService) giveBackAllocation(ctx context.Context, tenantID, companyID string, a types.InvoiceAllocation) error {
+	inv, err := s.lockInvoiceRow(ctx, tenantID, companyID, a.InvoiceID)
+	if err != nil {
+		return err
+	}
+	if inv != nil {
+		paid, err := invoiceSettlementAmount(inv, "amount_paid")
+		if err != nil {
+			return err
+		}
+		due, err := invoiceSettlementAmount(inv, "balance_due")
+		if err != nil {
+			return err
+		}
+		if err := s.setInvoiceSettlement(ctx, inv, paid-a.Amount, due+a.Amount, time.Time{}); err != nil {
+			return err
+		}
+	}
+	return s.reverseAllocationFX(ctx, tenantID, companyID, a.ID)
 }
 
 // allocatedFrom is the live amount a source has applied.

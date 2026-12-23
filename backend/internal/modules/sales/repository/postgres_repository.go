@@ -110,9 +110,11 @@ SET customer_name = NULLIF($1, ''),
     change_given = COALESCE(change_given, $5),
     created_by = COALESCE(NULLIF($9, ''), created_by),
     request_hash = NULLIF($10, ''),
+    order_type = NULLIF($11, ''),
+    sales_rep_id = NULLIF($12, ''),
     updated_at = NOW()
 WHERE id = $6 AND tenant_id = $7 AND company_id = $8
-`, sale.CustomerName, sale.CashierName, sale.SaleNumber, sale.AmountReceived, sale.ChangeGiven, sale.ID, sale.TenantID, sale.CompanyID, sale.CreatedBy, sale.RequestHash); err != nil {
+`, sale.CustomerName, sale.CashierName, sale.SaleNumber, sale.AmountReceived, sale.ChangeGiven, sale.ID, sale.TenantID, sale.CompanyID, sale.CreatedBy, sale.RequestHash, sale.OrderType, sale.SalesRepID); err != nil {
 			return fmt.Errorf("persist sale display columns: %w", err)
 		}
 		if len(sale.Items) > 0 {

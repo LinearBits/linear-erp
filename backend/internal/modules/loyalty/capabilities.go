@@ -9,6 +9,7 @@ func (m *Module) RegisterCapabilities(registry pluginkit.ServiceRegistry, _ plug
 	pluginkit.RegisterCapabilityBindings(registry,
 		pluginkit.BindCapability(plugincaps.CapLoyaltyPoints, NewLoyaltyPointsPort(m.svc, m.domain)),
 		pluginkit.BindCapability(plugincaps.CapSalesLoyalty, m.domain),
+		pluginkit.BindCapability(plugincaps.CapCustomerPoints, plugincaps.CustomerPointsPort(m.domain)),
 	)
 }
 

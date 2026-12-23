@@ -195,6 +195,9 @@ func (s *DefaultService) persistJournal(ctx context.Context, journal *types.Jour
 	if journal.PostedBy == "" {
 		journal.PostedBy = tenant.FromContext(ctx).UserID
 	}
+	if entries, err = s.stampCostCenters(ctx, journal, entries); err != nil {
+		return err
+	}
 	if err := s.fillJournalEntriesFromLedger(ctx, journal, entries); err != nil {
 		return err
 	}
@@ -237,6 +240,9 @@ func (s *DefaultService) fillJournalEntriesFromLedger(ctx context.Context, journ
 		}
 		if e.Notes != "" {
 			line["notes"] = e.Notes
+		}
+		if e.CostCenterID != "" {
+			line["cost_center_id"] = e.CostCenterID
 		}
 		lines = append(lines, line)
 	}
@@ -387,6 +393,7 @@ func journalLinesFromEntries(raw any) ([]types.TransactionLedger, error) {
 			Debit:           debit,
 			Credit:          credit,
 			Notes:           firstNonEmptyString(crud.Stringify(it["notes"]), crud.Stringify(it["description"])),
+			CostCenterID:    strings.TrimSpace(crud.Stringify(it["cost_center_id"])),
 		}
 		if line.AccountID == "" {
 			return nil, apperr.Validation("account_id is required for each journal line")

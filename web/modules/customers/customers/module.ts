@@ -1,12 +1,18 @@
 import {
+  CalendarClockIcon,
   GlobeIcon,
   LayoutDashboardIcon,
+  MegaphoneIcon,
+  MessageCircleQuestionIcon,
   SparklesIcon,
   UserRoundIcon,
   UsersIcon,
 } from 'lucide-react';
 import { defineEntitySurface } from '@erp/kit/entity';
+import { COUNTRY_OPTIONS } from '@erp/kit/formDefaults';
 import { defineModule } from '@linearbits/sdk';
+import { campaignsSurface } from './campaignsSurface';
+import { enquiriesSurface } from './enquiriesSurface';
 import { INTERACTION_CHANNELS, INTERACTION_DIRECTIONS } from './lib/customer360';
 
 /**
@@ -38,6 +44,29 @@ export default defineModule({
       load: () => import('./pages/CustomerInsightsPage'),
     },
     {
+      path: 'enquiry',
+      title: 'Enquiry',
+      permission: 'customerenquiry:view',
+      icon: MessageCircleQuestionIcon,
+      nav: false,
+      load: () => import('./pages/EnquiryPage'),
+    },
+    {
+      path: 'campaign',
+      title: 'Email campaign',
+      permission: 'customercampaign:view',
+      icon: MegaphoneIcon,
+      nav: false,
+      load: () => import('./pages/CampaignPage'),
+    },
+    {
+      path: 'follow-ups',
+      title: 'Follow-ups',
+      permission: 'customerenquiry:view',
+      icon: CalendarClockIcon,
+      load: () => import('./pages/FollowUpsPage'),
+    },
+    {
       path: 'profile',
       title: 'Customer profile',
       permission: 'customers:view',
@@ -47,7 +76,7 @@ export default defineModule({
     },
     {
       path: 'portal',
-      title: 'Customer portal',
+      title: 'Customer page',
       permission: 'customers:view',
       icon: GlobeIcon,
       load: () => import('./pages/CustomerPortalPage'),
@@ -103,7 +132,25 @@ export default defineModule({
         },
         { key: 'tax_id', label: 'Tax ID', type: 'text', column: false },
         { key: 'tax_exempt', label: 'Tax exempt', type: 'boolean', column: false },
+        {
+          key: 'withholding_type_id',
+          label: 'Withholding tax',
+          type: 'ref',
+          refEntity: 'WithholdingType',
+          refFilter: { applies_to: 'customer', is_active: true },
+          column: false,
+          hint: 'The tax they keep back when they pay you. Leave empty for none.',
+        },
         { key: 'address', label: 'Address', type: 'longtext', column: false },
+        { key: 'postal_code', label: 'Postal code', type: 'text', column: false },
+        {
+          key: 'country',
+          label: 'Country',
+          type: 'text',
+          column: false,
+          suggestions: COUNTRY_OPTIONS,
+          hint: 'An electronic invoice needs it.',
+        },
         { key: 'allow_credit', label: 'Can buy on account', type: 'boolean', column: false },
         { key: 'credit_limit', label: 'Credit limit', type: 'money', column: false },
         {
@@ -121,10 +168,19 @@ export default defineModule({
           refEntity: 'PriceList',
           column: false,
         },
+        {
+          key: 'consent_marketing',
+          label: 'Agreed to offers and news',
+          type: 'boolean',
+          column: false,
+          hint: 'Saved with today’s date. Say how they agreed on their profile.',
+        },
         { key: 'notes', label: 'Notes', type: 'longtext', column: false },
         { key: 'created_at', label: 'Created', type: 'datetime', column: false, readOnly: true },
       ],
     }),
+    enquiriesSurface,
+    campaignsSurface,
     defineEntitySurface({
       id: 'interactions',
       entity: 'CustomerInteraction',
@@ -166,12 +222,6 @@ export default defineModule({
         { key: 'outcome', label: 'Outcome', type: 'text', column: true },
         { key: 'follow_up_at', label: 'Follow up', type: 'datetime', column: true },
         { key: 'performed_by_name', label: 'By', type: 'text', column: true, readOnly: true },
-        {
-          key: 'shared_with_customer',
-          label: 'Visible to customer',
-          type: 'boolean',
-          column: false,
-        },
         { key: 'body', label: 'Notes', type: 'longtext', column: false },
         { key: 'created_at', label: 'Logged', type: 'datetime', column: true, readOnly: true },
       ],

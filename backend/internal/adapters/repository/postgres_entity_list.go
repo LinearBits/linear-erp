@@ -74,6 +74,17 @@ func (r *PostgresEntityRepository) List(
 	return r.listInternalWithTotal(qCtx, entity, filters, limit, offset, false, false)
 }
 
+// lockedBesideReferences are records nearly every document points at. A document
+// that is being written holds a key share of them for its foreign key, which FOR
+// UPDATE would wait for: a till that has written its sale and waits for the
+// goods, and a delivery that has the goods and wants the product's cost, would
+// wait for each other. FOR NO KEY UPDATE keeps other changes out just the same.
+var lockedBesideReferences = map[string]bool{
+	normalizeEntityKey("Customer"):       true,
+	normalizeEntityKey("Product"):        true,
+	normalizeEntityKey("ProductVariant"): true,
+}
+
 // ListForUpdate is like List but appends FOR UPDATE to the SELECT so rows are
 // locked when called inside a transaction. Use for stock levels and other
 // read-then-write flows to prevent lost updates.
@@ -112,7 +123,7 @@ func (r *PostgresEntityRepository) prepareList(
 	forUpdate bool,
 	includeTotal bool,
 ) (*entityList, error) {
-	table, err := r.resolveTable(entity)
+	table, err := r.resolveReadTable(entity)
 	if err != nil {
 		return nil, err
 	}
@@ -169,6 +180,7 @@ func (r *PostgresEntityRepository) prepareList(
 			Offset:         int(pg.offset),
 			IncludeTotal:   includeTotal,
 			ForUpdate:      forUpdate,
+			KeepsKeys:      lockedBesideReferences[normalizeEntityKey(entity)],
 			InitialCapHint: initialResultCapacity(pg.limit),
 		},
 	}, nil
@@ -243,7 +255,7 @@ func (r *PostgresEntityRepository) ListWithCursor(
 	if err := validateReadScope(normalizeEntityKey(entity), tenant.FromContext(ctx)); err != nil {
 		return nil, 0, 0, err
 	}
-	table, err := r.resolveTable(entity)
+	table, err := r.resolveReadTable(entity)
 	if err != nil {
 		return nil, 0, 0, err
 	}

@@ -20,8 +20,9 @@ func TestRegisterCRUDServices_UsesInjectedBinder(t *testing.T) {
 			return r
 		}(),
 	}))
-	rfqs, quotations := service.NewRFQServices(depstest.Complete(pluginkit.ServiceDeps{CRUD: repo}))
-	purchasing.RegisterCRUDServices(reg.Binder(), svc, rfqs, quotations)
+	deps := depstest.Complete(pluginkit.ServiceDeps{CRUD: repo})
+	rfqs, quotations := service.NewRFQServices(deps)
+	purchasing.RegisterCRUDServices(reg.Binder(), svc, rfqs, quotations, service.NewPurchaseRequestService(deps))
 
 	if got := reg.Get("PurchaseOrder"); got == nil {
 		t.Fatal(`expected "PurchaseOrder" registered on injected binder`)

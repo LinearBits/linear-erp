@@ -21,9 +21,33 @@ func PINFingerprint(key []byte, tenantID, pin string) string {
 	if len(key) == 0 || tenantID == "" || pin == "" {
 		return ""
 	}
+	sum := PINDigester(key, tenantID)([]byte(pin))
+	return hex.EncodeToString(sum[:])
+}
+
+// PINDigester returns a function that gives the raw digest of one PIN after
+// another. It keeps its state between calls, so it is for one goroutine.
+func PINDigester(key []byte, tenantID string) func(pin []byte) [sha256.Size]byte {
 	mac := hmac.New(sha256.New, key)
-	mac.Write([]byte(tenantID))
-	mac.Write([]byte{0})
-	mac.Write([]byte(pin))
-	return hex.EncodeToString(mac.Sum(nil))
+	bound := append([]byte(strings.TrimSpace(tenantID)), 0)
+	return func(pin []byte) (sum [sha256.Size]byte) {
+		mac.Reset()
+		mac.Write(bound)
+		mac.Write(pin)
+		mac.Sum(sum[:0])
+		return sum
+	}
+}
+
+// PINFingerprints is the PIN's fingerprint under each key, in their order. While
+// APP_ENCRYPTION_KEY is being replaced a stored fingerprint may have been made
+// with any of them. Empty when there is nothing to make one from.
+func PINFingerprints(keys [][]byte, tenantID, pin string) []string {
+	fingerprints := make([]string, 0, len(keys))
+	for _, key := range keys {
+		if fp := PINFingerprint(key, tenantID, pin); fp != "" {
+			fingerprints = append(fingerprints, fp)
+		}
+	}
+	return fingerprints
 }

@@ -18,6 +18,7 @@ import (
 	"github.com/LinearBits/linear-erp/internal/platform/logging"
 	"github.com/LinearBits/linear-erp/internal/platform/observability"
 	"github.com/LinearBits/linear-erp/internal/platform/pagination"
+	"github.com/LinearBits/linear-erp/internal/platform/personaldata"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
 	"github.com/LinearBits/linear-erp/internal/platform/pluginkit"
 	"github.com/LinearBits/linear-erp/internal/platform/store"
@@ -33,6 +34,8 @@ type DefaultService struct {
 	*crud.BaseService[types.Customer]
 	interactions *crud.BaseService[types.CustomerInteraction]
 	segments     *crud.BaseService[types.CustomerSegment]
+	enquiries    crud.Service
+	campaigns    crud.Service
 	groups       *crud.BaseService[customerGroup]
 	transactions *crud.BaseService[types.CustomerTransaction]
 	custRepo     customerStore
@@ -66,6 +69,15 @@ func NewService(deps pluginkit.ServiceDeps) Service {
 
 func newService(deps pluginkit.ServiceDeps, custRepo customerStore) *DefaultService {
 	var svc *DefaultService
+	consents, _ := custRepo.(consentStore)
+	saved := func(ctx context.Context, id string, data map[string]any) error {
+		if consents != nil {
+			if err := recordSavedConsents(ctx, consents, id, data); err != nil {
+				return err
+			}
+		}
+		return svc.afterCreditTermsSaved(ctx, id, data)
+	}
 	cs := crud.NewCompositeServiceFromDeps(crud.EntityConfig{
 		EntityName:     "Customer",
 		Module:         "customers",
@@ -96,18 +108,25 @@ func newService(deps pluginkit.ServiceDeps, custRepo customerStore) *DefaultServ
 			return svc.guardCreditTerms(ctx, "", data)
 		},
 		AfterCreate: func(ctx context.Context, data map[string]any) error {
-			return svc.afterCreditTermsSaved(ctx, conv.AsString(data["id"]), data)
+			return saved(ctx, conv.AsString(data["id"]), data)
 		},
 		NormalizeUpdate: func(ctx context.Context, id string, data map[string]any) error {
+			if err := svc.guardPageAddress(ctx, id, data); err != nil {
+				return err
+			}
 			if err := svc.guardTaxExempt(ctx, id, data); err != nil {
 				return err
 			}
 			return svc.guardCreditTerms(ctx, id, data)
 		},
-		AfterUpdate: func(ctx context.Context, id string, data map[string]any) error {
-			return svc.afterCreditTermsSaved(ctx, id, data)
-		},
+		AfterUpdate: saved,
 		BeforeUpdate: func(ctx context.Context, id string, data map[string]any) error {
+			if err := personaldata.RefuseErased(ctx, deps.CRUD, "Customer", id); err != nil {
+				return err
+			}
+			if err := refuseJoined(ctx, deps.CRUD, id); err != nil {
+				return err
+			}
 			stripCustomerLedgerFields(data)
 			normalizePhoneField(data)
 			if err := normalizeCustomerPaymentTerms(data); err != nil {
@@ -116,6 +135,14 @@ func newService(deps pluginkit.ServiceDeps, custRepo customerStore) *DefaultServ
 			return normalizeCustomerStatus(data, true)
 		},
 		AfterLifecycle: func(ctx context.Context, id, action string, _ map[string]any) error {
+			if action != crud.LifecycleArchive {
+				if err := personaldata.RefuseErased(ctx, deps.CRUD, "Customer", id); err != nil {
+					return err
+				}
+				if err := refuseJoined(ctx, deps.CRUD, id); err != nil {
+					return err
+				}
+			}
 			return svc.guardCustomerArchive(ctx, id, action)
 		},
 	}, deps)
@@ -125,6 +152,8 @@ func newService(deps pluginkit.ServiceDeps, custRepo customerStore) *DefaultServ
 		BaseService:  crud.NewBaseService[types.Customer](cs),
 		interactions: newInteractionService(deps),
 		segments:     newCustomerSegmentService(deps),
+		enquiries:    newEnquiryService(deps),
+		campaigns:    newCampaignService(deps),
 		groups:       newCustomerGroupService(deps),
 		transactions: newCustomerTransactionService(deps),
 		custRepo:     custRepo,
@@ -146,6 +175,7 @@ var customerLedgerFields = []string{
 	"loyalty_points", "total_points_earned", "total_points_redeemed",
 	// Purchase figures belong to the sales history, not to a profile edit.
 	"total_orders", "total_purchases", "average_order_value", "first_purchase_date", "last_purchase_date",
+	personaldata.ErasedColumn, mergedColumn, "merged_at",
 }
 
 func stripCustomerLedgerFields(data map[string]any) {
@@ -373,6 +403,14 @@ func (s *DefaultService) Segments() crud.Service {
 
 func (s *DefaultService) Groups() crud.Service {
 	return s.groups
+}
+
+func (s *DefaultService) Campaigns() crud.Service {
+	return s.campaigns
+}
+
+func (s *DefaultService) Enquiries() crud.Service {
+	return s.enquiries
 }
 
 func (s *DefaultService) Transactions() crud.Service {

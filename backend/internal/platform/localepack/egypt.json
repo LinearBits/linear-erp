@@ -61,6 +61,24 @@
       "parent": null
     },
     {
+      "code": "1150",
+      "nameEn": "Employee Advances & Loans",
+      "nameAr": "سلف وقروض العاملين",
+      "type": "asset",
+      "subtype": "employee_advances",
+      "system": true,
+      "parent": null
+    },
+    {
+      "code": "1180",
+      "nameEn": "Due from Sister Companies",
+      "nameAr": "مستحق من الشركات الشقيقة",
+      "type": "asset",
+      "subtype": "intercompany_receivable",
+      "system": true,
+      "parent": null
+    },
+    {
       "code": "1200",
       "nameEn": "Merchandise Inventory",
       "nameAr": "مخزون البضاعة",
@@ -88,11 +106,29 @@
       "parent": null
     },
     {
+      "code": "1230",
+      "nameEn": "Goods Delivered Not Invoiced",
+      "nameAr": "بضائع مسلّمة لم تصدر فواتيرها",
+      "type": "asset",
+      "subtype": "goods_delivered_not_invoiced",
+      "system": true,
+      "parent": null
+    },
+    {
       "code": "1250",
       "nameEn": "Input VAT / Input Tax",
       "nameAr": "ضريبة المدخلات",
       "type": "asset",
       "subtype": "input_tax",
+      "system": true,
+      "parent": null
+    },
+    {
+      "code": "1260",
+      "nameEn": "Withholding Tax Receivable",
+      "nameAr": "ضرائب خصم وتحصيل مدينة",
+      "type": "asset",
+      "subtype": "withholding_tax_receivable",
       "system": true,
       "parent": null
     },
@@ -232,11 +268,38 @@
       "parent": null
     },
     {
+      "code": "2180",
+      "nameEn": "Due to Sister Companies",
+      "nameAr": "مستحق للشركات الشقيقة",
+      "type": "liability",
+      "subtype": "intercompany_payable",
+      "system": true,
+      "parent": null
+    },
+    {
       "code": "2200",
       "nameEn": "VAT Payable",
       "nameAr": "ضريبة القيمة المضافة المستحقة",
       "type": "liability",
       "subtype": "tax_payable",
+      "system": true,
+      "parent": null
+    },
+    {
+      "code": "2210",
+      "nameEn": "VAT Due on Filed Returns",
+      "nameAr": "ضريبة القيمة المضافة المستحقة عن الإقرارات المقدمة",
+      "type": "liability",
+      "subtype": "tax_settlement",
+      "system": true,
+      "parent": null
+    },
+    {
+      "code": "2220",
+      "nameEn": "Withholding Tax Payable",
+      "nameAr": "ضريبة الخصم والتحصيل المستحقة",
+      "type": "liability",
+      "subtype": "withholding_tax_payable",
       "system": true,
       "parent": null
     },
@@ -595,6 +658,14 @@
       "code": "1100"
     },
     {
+      "symbol": "employee_advances_receivable",
+      "code": "1150"
+    },
+    {
+      "symbol": "intercompany_receivable",
+      "code": "1180"
+    },
+    {
       "symbol": "inventory",
       "code": "1200"
     },
@@ -607,8 +678,16 @@
       "code": "1220"
     },
     {
+      "symbol": "goods_delivered_not_invoiced",
+      "code": "1230"
+    },
+    {
       "symbol": "input_tax",
       "code": "1250"
+    },
+    {
+      "symbol": "withholding_tax_receivable",
+      "code": "1260"
     },
     {
       "symbol": "fixed_asset",
@@ -663,8 +742,20 @@
       "code": "2170"
     },
     {
+      "symbol": "intercompany_payable",
+      "code": "2180"
+    },
+    {
       "symbol": "sales_tax_payable",
       "code": "2200"
+    },
+    {
+      "symbol": "tax_settlement",
+      "code": "2210"
+    },
+    {
+      "symbol": "withholding_tax_payable",
+      "code": "2220"
     },
     {
       "symbol": "deferred_revenue",
@@ -684,6 +775,10 @@
     },
     {
       "symbol": "sales_revenue",
+      "code": "4000"
+    },
+    {
+      "symbol": "service_charge_revenue",
       "code": "4000"
     },
     {
@@ -737,6 +832,10 @@
     {
       "symbol": "asset_disposal_gain_loss",
       "code": "6650"
+    },
+    {
+      "symbol": "bank_charges",
+      "code": "6700"
     },
     {
       "symbol": "cash_over_short",

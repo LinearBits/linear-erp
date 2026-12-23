@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"maps"
+	"slices"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -59,14 +60,19 @@ type approvalWorkflowService struct {
 // they may decide it anyway, because nobody else can.
 const CanSelfApproveField = "can_self_approve"
 
-// List returns the requests, each pending one the caller submitted marked
-// with whether they may decide it themselves (CanSelfApproveField).
+// DecidesForField names, on a pending request the caller decides only because
+// they stand in for an absent approver, that approver.
+const DecidesForField = "decides_for"
+
+// List returns the requests, each pending one marked with whether the caller may
+// decide it although they submitted it (CanSelfApproveField), or for whom they
+// would (DecidesForField).
 func (s *approvalWorkflowService) List(ctx context.Context, filters map[string]any, limit, offset int32) ([]map[string]any, int64, error) {
 	rows, total, err := s.CompositeService.List(ctx, filters, limit, offset)
 	if err != nil {
 		return rows, total, err
 	}
-	return rows, total, s.markSelfApprovable(ctx, rows...)
+	return rows, total, s.markDecidable(ctx, rows...)
 }
 
 // ListData is List without the count.
@@ -75,7 +81,47 @@ func (s *approvalWorkflowService) ListData(ctx context.Context, filters map[stri
 	if err != nil {
 		return rows, err
 	}
-	return rows, s.markSelfApprovable(ctx, rows...)
+	return rows, s.markDecidable(ctx, rows...)
+}
+
+// ListWithCursor is List a page at a time, by id.
+func (s *approvalWorkflowService) ListWithCursor(ctx context.Context, filters map[string]any, limit int32, cursor string) ([]map[string]any, int64, int64, error) {
+	rows, total, remaining, err := s.CompositeService.ListWithCursor(ctx, filters, limit, cursor)
+	if err != nil {
+		return rows, total, remaining, err
+	}
+	return rows, total, remaining, s.markDecidable(ctx, rows...)
+}
+
+// Search returns the requests found, marked like List's.
+func (s *approvalWorkflowService) Search(ctx context.Context, query string, limit int) ([]map[string]any, error) {
+	rows, err := s.CompositeService.Search(ctx, query, limit)
+	if err != nil {
+		return rows, err
+	}
+	return rows, s.markDecidable(ctx, rows...)
+}
+
+// SearchPage is Search a page at a time.
+func (s *approvalWorkflowService) SearchPage(ctx context.Context, query string, limit, offset int) ([]map[string]any, int64, error) {
+	rows, total, err := s.CompositeService.SearchPage(ctx, query, limit, offset)
+	if err != nil {
+		return rows, total, err
+	}
+	return rows, total, s.markDecidable(ctx, rows...)
+}
+
+// QueryPage is the sorted, searched or grouped list, which the inbox reads.
+func (s *approvalWorkflowService) QueryPage(ctx context.Context, params plugincaps.QueryPageParams) (plugincaps.QueryPageResult, error) {
+	page, err := s.CompositeService.QueryPage(ctx, params)
+	if err != nil {
+		return page, err
+	}
+	rows := slices.Clone(page.Items)
+	for _, group := range page.Groups {
+		rows = append(rows, group...)
+	}
+	return page, s.markDecidable(ctx, rows...)
 }
 
 // Get returns the request, marked like List's.
@@ -84,48 +130,87 @@ func (s *approvalWorkflowService) Get(ctx context.Context, id string) (map[strin
 	if err != nil || row == nil {
 		return row, err
 	}
-	return row, s.markSelfApprovable(ctx, row)
+	return row, s.markDecidable(ctx, row)
 }
 
-// markSelfApprovable sets CanSelfApproveField on the pending rows the caller
-// submitted while administering the company: true when nobody else can
-// decide the row.
-func (s *approvalWorkflowService) markSelfApprovable(ctx context.Context, rows ...map[string]any) error {
+// markDecidable sets CanSelfApproveField on the pending rows the caller
+// submitted while administering the company and nobody else can decide, and
+// DecidesForField on the ones they decide for an absent approver.
+func (s *approvalWorkflowService) markDecidable(ctx context.Context, rows ...map[string]any) error {
 	scope := tenant.FromContext(ctx)
-	if s.tx == nil || scope.UserID == "" || !(approvalchain.IsAdminRole(scope.Role) || approvalchain.IsAdminRole(scope.BaseRoleType)) {
+	if s.tx == nil || scope.UserID == "" {
 		return nil
 	}
-	var mine []map[string]any
-	for _, row := range rows {
-		if strings.ToLower(conv.AsString(row["status"])) != approvalchain.StatusPending {
-			continue
-		}
-		if approvalchain.IsChainRequest(row) || route.IsRequester(row, scope.UserID) {
-			mine = append(mine, row)
-		}
-	}
-	if len(mine) == 0 {
+	pending := slices.DeleteFunc(slices.Clone(rows), func(row map[string]any) bool { return !isPendingApproval(conv.AsString(row["status"])) })
+	if len(pending) == 0 {
 		return nil
 	}
-	return s.tx.WithTx(ctx, func(txCtx context.Context, _ db.Tx) error {
-		actor := approvalchain.ActorOf(scope)
-		for _, row := range mine {
-			var alone bool
-			var err error
-			if approvalchain.IsChainRequest(row) {
-				alone, err = approvalchain.CanSelfApprove(txCtx, row, actor)
-			} else {
-				alone, err = route.CanSelfApprove(txCtx, row, scope.Role, scope.BaseRoleType)
+	return s.tx.WithTx(ctx, func(ctx context.Context, _ db.Tx) error {
+		ctx = approvalchain.RememberStandIns(ctx)
+		if scope.HasRole(approvalchain.IsAdminRole) {
+			if err := markSelfApprovable(ctx, scope, pending); err != nil {
+				return err
 			}
+		}
+		for _, row := range pending {
+			if row[CanSelfApproveField] == true {
+				continue
+			}
+			approver, err := decidesFor(ctx, scope, row)
 			if err != nil {
 				return err
 			}
-			if alone {
-				row[CanSelfApproveField] = true
+			if approver != "" {
+				row[DecidesForField] = approver
 			}
 		}
 		return nil
 	})
+}
+
+func markSelfApprovable(ctx context.Context, scope tenant.Scope, pending []map[string]any) error {
+	actor := approvalchain.ActorOf(scope)
+	for _, row := range pending {
+		var alone bool
+		var err error
+		switch {
+		case approvalchain.IsChainRequest(row):
+			alone, err = approvalchain.CanSelfApprove(ctx, row, actor)
+		case route.IsRequester(row, scope.UserID):
+			alone, err = route.CanSelfApprove(ctx, row)
+		}
+		if err != nil {
+			return err
+		}
+		if alone {
+			row[CanSelfApproveField] = true
+		}
+	}
+	return nil
+}
+
+// decidesFor is the absent approver the caller would decide the pending request
+// row for, "" when they decide it in their own right or not at all.
+func decidesFor(ctx context.Context, scope tenant.Scope, row map[string]any) (string, error) {
+	standsIn, err := approvalchain.StandsIn(ctx)
+	if err != nil || !standsIn {
+		return "", err
+	}
+	if approvalchain.IsChainRequest(row) {
+		actor, err := approvalchain.DecidingActor(ctx, row)
+		if err != nil || actor.For == nil {
+			return "", err
+		}
+		return actor.For.ForUserID, nil
+	}
+	if route.DecidesByRole(row, scope) {
+		return "", nil
+	}
+	standIn, err := route.StandInFor(ctx, row)
+	if err != nil || standIn == nil {
+		return "", err
+	}
+	return standIn.ForUserID, nil
 }
 
 var _ crud.Service = (*approvalWorkflowService)(nil)
@@ -257,7 +342,7 @@ func (a approvalRequests) normalizeUpdate(ctx context.Context, id string, data m
 		// A requester decides only when nobody else can: a company with one
 		// administrator still gets its payroll approved, and the decision
 		// says so.
-		alone, err := route.CanSelfApprove(ctx, row, scope.Role, scope.BaseRoleType)
+		alone, err := route.CanSelfApprove(ctx, row)
 		if err != nil {
 			return err
 		}
@@ -266,14 +351,39 @@ func (a approvalRequests) normalizeUpdate(ctx context.Context, id string, data m
 		}
 		selfApproved = true
 	}
-	history, err := route.ApprovalHistoryWith(row, route.ApprovalDecision{
-		Status: next, Reason: reason, DecidedBy: scope.UserID, DecidedByRole: scope.Role, SelfApproved: selfApproved,
-	}, a.now(ctx))
+	decision := route.ApprovalDecision{
+		Status: next, Reason: reason, DecidedBy: scope.UserID, DecidedByRole: decidingRole(row, scope), SelfApproved: selfApproved,
+	}
+	if next != route.ApprovalCancelled && !route.DecidesByRole(row, scope) {
+		// Whoever may decide it neither way is refused by the row policy.
+		standIn, err := route.StandInFor(ctx, row)
+		if err != nil {
+			return err
+		}
+		if standIn != nil {
+			decision.OnBehalfOf, decision.DecidedByRole = standIn.ForUserID, standIn.RoleFor(route.RequiredApproverRoles(row))
+		}
+	}
+	history, err := route.ApprovalHistoryWith(row, decision, a.now(ctx))
 	if err != nil {
 		return err
 	}
 	data[route.ApprovalHistoryField] = history
 	return nil
+}
+
+// decidingRole is the caller's role a decision is recorded under: the one that
+// makes them an approver of the request, else the strongest they hold.
+func decidingRole(row map[string]any, scope tenant.Scope) string {
+	required := route.RequiredApproverRoles(row)
+	for _, g := range scope.Grants() {
+		if slices.ContainsFunc(required, func(role string) bool {
+			return approvalchain.RoleSatisfies(role, g.Role, g.BaseRoleType)
+		}) {
+			return g.Role
+		}
+	}
+	return scope.Role
 }
 
 // approvalFigureKeys are the raw_payload entries the approver is shown beside
@@ -315,7 +425,7 @@ func mayCancelApproval(row map[string]any, scope tenant.Scope) bool {
 	if scope.UserID == "" {
 		return true
 	}
-	if route.IsRequester(row, scope.UserID) || approvalchain.IsAdminRole(scope.Role) || approvalchain.IsAdminRole(scope.BaseRoleType) {
+	if route.IsRequester(row, scope.UserID) || scope.HasRole(approvalchain.IsAdminRole) {
 		return true
 	}
 	for _, key := range []string{"created_by_id", "created_by"} {

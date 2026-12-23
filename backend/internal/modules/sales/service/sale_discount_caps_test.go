@@ -98,6 +98,27 @@ func TestCheckAcceptedTenders(t *testing.T) {
 		}
 	}
 
+	// Offering a tender only shows its button: none is refused for being off.
+	for _, m := range []string{"mobile_payment", "bank_transfer", "check"} {
+		plain, plainCtx, _ := reconcileFixture(t, nil, seedOff(possettings.KeyOfferMobilePayment, possettings.KeyOfferBankTransfer, possettings.KeyOfferCheck))
+		if err := plain.checkAcceptedTenders(plainCtx, paid(m)); err != nil {
+			t.Errorf("%s is not offered, yet a caller may still send it: %v", m, err)
+		}
+	}
+	if err := svc.checkAcceptedTenders(ctx, paid("mobile_payment")); err == nil {
+		t.Error("with cards off a wallet that is not offered stays refused")
+	}
+	walletOnly, walletCtx, _ := reconcileFixture(t, nil, func(m *testutil.MockEntityRepository) {
+		seedOff(possettings.KeyAcceptCard)(m)
+		m.Seed("SystemSetting", map[string]any{
+			"id": "wallet", "tenant_id": "tenant-test", "company_id": "company-test",
+			"category": possettings.Category, "setting_key": possettings.KeyOfferMobilePayment, "setting_value": "true",
+		})
+	})
+	if err := walletOnly.checkAcceptedTenders(walletCtx, paid("mobile_payment")); err != nil {
+		t.Errorf("wallets are offered without cards, yet refused: %v", err)
+	}
+
 	// Gift cards follow the till's gift-card switch.
 	features.RegisterCompanyFlags(giftCardsOff{})
 	t.Cleanup(func() { features.RegisterCompanyFlags(nil) })

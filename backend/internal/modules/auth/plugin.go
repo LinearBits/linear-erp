@@ -7,7 +7,7 @@ import (
 
 var authManifest = pluginkit.New("auth").
 	Title("Authentication & Authorization").
-	Description("User login, JWT sessions, MFA, OIDC/SSO, password management, roles and RBAC.").
+	Description("User login, JWT sessions, MFA, OIDC/SSO, password management, roles and RBAC. A person can hold several roles in a company.").
 	Core().
 	Provides(
 		pluginkit.Capability(plugincaps.CapAuthorization),
@@ -15,6 +15,8 @@ var authManifest = pluginkit.New("auth").
 		pluginkit.Capability(plugincaps.CapUserWrite),
 		pluginkit.Capability(plugincaps.CapOIDCConfig),
 		pluginkit.Capability(plugincaps.CapAuthService),
+		// Consolidated reports check their reader in every company they add up.
+		pluginkit.Capability(plugincaps.CapCompanyActing),
 	).
 	Requires(
 		pluginkit.Capability(plugincaps.CapSystemLookup),
@@ -45,11 +47,12 @@ var authManifest = pluginkit.New("auth").
 	// their own and reset the owner's password.
 	WithEntityReadOnly().
 	// createCustomRole and updateCustomRolePermissions own grants.
-	// A generic save may still set the name, the data scope, and field permissions.
+	// A generic save may still set the name.
 	// A custom-role picker lists is_system_role=false only.
 	EntityWithRestrictedFieldsAndListPolicy("role", "roles", pluginkit.FlagTenantScoped|pluginkit.FlagCompanyScoped|pluginkit.FlagGlobal|pluginkit.FlagArchivable|pluginkit.FlagDefaultActive, []string{
 		"is_active", "base_role_type", "auth_user_id", "user_id",
 		"permissions", "is_system_role", "is_system", "page_access", "module_access", "restrictions",
+		"data_scope", "field_permissions",
 	}, []string{"is_system_role"}, nil).
 	// The custom-role functions store grants through the entity repository,
 	// which resolves only declared entities. role_permissions has no
@@ -83,15 +86,18 @@ var authManifest = pluginkit.New("auth").
 		"assignUserRoles",
 		"bulkUpdateUserRoles",
 		"changeEmployeePIN",
-		"checkRoleSwitchRateLimit",
 		"createCustomRole",
 		"createPosStaff",
 		"createUserWithDetails",
 		"deleteCustomRole",
 		"deleteUser",
+		"getAccessReview",
 		"getCustomRolePermissions",
 		"getMySessions",
+		"getSignedAccessReview",
+		"listBuiltInRoles",
 		"listCompanyUserSessions",
+		"listPermissionPairs",
 		"listRoleAssignments",
 		"listUserAccessSummaries",
 		"getPlatformUsers",
@@ -100,9 +106,13 @@ var authManifest = pluginkit.New("auth").
 		"getUserCompanies",
 		"getUserRoles",
 		"getUsers",
+		"previewPermissionPairs",
 		"requestPasswordReset",
+		"removePermissionPair",
 		"removePosStaff",
 		"revokeUserSessions",
+		"savePermissionPair",
+		"signOffAccessReview",
 		"revokeUserRole",
 		"revokeUserRoles",
 		"resendVerificationEmail",
@@ -117,7 +127,6 @@ var authManifest = pluginkit.New("auth").
 		"updatePosStaff",
 		"updateUser",
 		"validatePermission",
-		"validateRoleSwitch",
 		"validateSecurityAction",
 		"verifyEmail",
 		"verifyEmployeePIN",
@@ -130,6 +139,8 @@ var authManifest = pluginkit.New("auth").
 		"/auth/oidc/config", "/auth/oidc/callback", "/auth/oidc/mfa", "/auth/handoff/redeem",
 		"/public-settings", "/demo-request",
 	).
+	PersonalData(personalData...).
+	CustomerRecords(customerRecords...).
 	Build()
 
 func (m *AuthModule) Manifest() pluginkit.Manifest { return authManifest }

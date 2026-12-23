@@ -1,0 +1,70 @@
+# Upgrading to the December 2026 ERP release
+
+This release adds 93 ERP migrations and changes how several parts of the ERP behave. Read this page before you deploy it to a server that already has workspaces.
+
+## Before the deploy
+
+1. **Back up the database** and check that the backup restores. For the hosted service, turn the recurring production backup back on and keep a copy outside the hosting project.
+2. **List employees whose last working day just passed.** The first hourly run ends the employment, and closes the login, of anyone whose `termination_date` passed within the last seven days, even if nobody marked them as leaving. Clear or move the date for anyone who stays:
+
+   ```sql
+   SELECT tenant_id, company_id, id, termination_date
+   FROM employees
+   WHERE deleted_at IS NULL
+     AND employment_status NOT IN ('terminated', 'resigned')
+     AND termination_date BETWEEN current_date - 8 AND current_date;
+   ```
+
+   Run it as a role that can read every workspace; row security hides the rows from any other.
+
+3. **Pin the ERP commit** in `.github/workspace-revisions.json` of the host repository.
+
+## The deploy
+
+1. Apply the host's migrations first, then start the new backend. Keep the time between the two short: the old backend cannot accept an invitation to a second company once the roles migration has run, and it miscounts batch goods it receives in between.
+2. Build the migrate binary with the `erp_embedded` tag, as the release image does.
+3. The index for erasing workspaces blocks writes for a moment while it is built. Deploy outside opening hours.
+4. Do not hand out second roles or branch limits until every server runs the new backend.
+5. A development database that ran an earlier draft of these migrations needs `make db-resync-checksums`.
+
+Each server opens one more database connection than before, to listen for changes. If uploads go to S3, its key also needs `s3:AbortMultipartUpload` on the files and `s3:ListBucketMultipartUploads` on the bucket.
+
+## What people will notice
+
+| Area | Change |
+| --- | --- |
+| Apps | An app switched off for a company also stops its jobs and events |
+| Email | A workspace can send 2,000 emails a day, and some sender names are reserved. Replying to a ticket now really sends an email |
+| Sign-in | An allowed-network list also applies to live connections. Saving it makes everybody reconnect once |
+| Assistants and site search | They follow the workspace's sign-in and network rules, so they find nothing in a workspace that limits its networks |
+| Documents | Someone who may not see amounts can be refused a PDF they could open before |
+| Approvals | A sole administrator may decide their own returns, expenses and timesheets, unless the workflow setting is off |
+| Customer page | While it is open, changing a customer's email needs the right to see invoices, orders and sales |
+| Till | The shift report has a new line for money that is not from sales. Only someone who may refund can pay back a table deposit |
+| Busy records | Two changes to the same record at the same moment can be refused with 429. Trying again works |
+| Shop installs | The nightly backup remembers its folder in `.backup-folder` |
+
+Workspace erasure stays off until you set `WORKSPACE_ERASURE_ENABLED=true`. [Configuration](CONFIGURATION.md) explains that setting and how to replace the encryption key.
+
+## Online ordering for restaurants
+
+A company with table service can open a public page where guests order for collection or delivery. It is off for every company until somebody who may configure the point of sale opens it under **Point of Sale > Online ordering**. It needs no new setting on the server.
+
+1. Choose the menu, the opening hours and, for delivery, the product that is charged as the fee.
+2. Save, then share the link. **New link** stops the old one at once.
+3. At the till, **Online orders** counts the new ones. Accepting an order sends it to the kitchen and tells the guest when it is ready. **Take payment** puts it in the cart, and paying the sale finishes it.
+
+The LinearBits site must be deployed with this release too: it is what leaves its own header off `/erp/order/...`.
+
+## Known limits
+
+- A guest pays an online order at the shop or on delivery, not on the page. They follow it on its own link, because no email or text message is sent.
+- An ordering page takes 60 orders an hour, and three open orders from one phone number. It does not offer products that are age-restricted, sold by weight, or tracked by serial number or batch.
+- An offline sale that arrives after its stock count was approved is taken off stock twice. Count the item again.
+- A layaway of a bundle that was archived cannot be collected until the bundle is restored.
+- Invoices shared by link cannot be paid online, and no-show fees are not charged automatically.
+- Booking and ticketing do not make automatic invoices for products tracked by serial number or batch.
+- An older invoice at a tax rate the country does not use is refused as an electronic invoice.
+- Course import and certifications do not check the allowed-network list.
+- Electronic invoices are made and checked here, but not sent to a tax authority. That needs an account with each authority.
+- Screens are in English. Receipts, invoices and account names can print in Arabic.

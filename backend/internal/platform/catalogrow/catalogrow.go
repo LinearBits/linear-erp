@@ -18,10 +18,31 @@ func ProductTracksStock(product map[string]any) bool {
 		return false
 	}
 	switch strings.ToLower(strings.TrimSpace(conv.AsString(product["product_type"]))) {
-	case "service", "non_inventory", "non-inventory", "digital":
+	case "service", "non_inventory", "non-inventory", "digital", "bundle":
 		return false
 	default:
 		return true
+	}
+}
+
+// IsBundle reports whether a product is made of its parts as it is sold: it
+// keeps no stock of its own, but its parts do.
+func IsBundle(product map[string]any) bool {
+	return strings.EqualFold(strings.TrimSpace(conv.AsString(product["product_type"])), "bundle")
+}
+
+// DefaultMinimumAge is the buyer's age for a restricted product that names none.
+const DefaultMinimumAge = 18
+
+// RequiredAge is the age a buyer of the product must have, 0 for anyone.
+func (p *Product) RequiredAge() int {
+	switch {
+	case !p.RequiresAgeVerification:
+		return 0
+	case p.MinAge > 0:
+		return p.MinAge
+	default:
+		return DefaultMinimumAge
 	}
 }
 
@@ -46,21 +67,25 @@ type Product struct {
 	MSRP      float64  `json:"msrp"                 db:"msrp"`
 	TaxRate   *float64 `json:"tax_rate"             db:"tax_rate"`
 	// TaxCategory picks the company tax rule ("exempt" sells tax free).
-	TaxCategory        string          `json:"tax_category"         db:"tax_category"`
-	MinStockLevel      float64         `json:"min_stock_level"      db:"min_stock_level"`
-	MaxStockLevel      float64         `json:"max_stock_level"      db:"max_stock_level"`
-	UnitOfMeasure      string          `json:"unit_of_measure"      db:"unit_of_measure"`
-	TrackInventory     bool            `json:"track_inventory"      db:"track_inventory"`
-	TrackBatches       bool            `json:"track_batches"        db:"track_batches"`
-	Tags               []string        `json:"tags"                 db:"tags"`
-	Barcodes           []string        `json:"barcodes"             db:"barcodes"`
-	Images             []string        `json:"images"               db:"images"`
-	ImageURL           string          `json:"image_url"            db:"image_url"`
-	Packaging          json.RawMessage `json:"packaging"            db:"packaging"`
-	Attributes         json.RawMessage `json:"attributes"           db:"attributes"`
-	Dimensions         json.RawMessage `json:"dimensions"           db:"dimensions"`
-	AllowNegativeStock bool            `json:"allow_negative_stock" db:"allow_negative_stock"`
-	IsActive           bool            `json:"is_active"            db:"is_active"`
+	TaxCategory string `json:"tax_category"         db:"tax_category"`
+	// RequiresAgeVerification sells the product only to a buyer whose age was
+	// checked to be at least MinAge (RequiredAge).
+	RequiresAgeVerification bool            `json:"requires_age_verification" db:"requires_age_verification"`
+	MinAge                  int             `json:"min_age" db:"min_age"`
+	MinStockLevel           float64         `json:"min_stock_level"      db:"min_stock_level"`
+	MaxStockLevel           float64         `json:"max_stock_level"      db:"max_stock_level"`
+	UnitOfMeasure           string          `json:"unit_of_measure"      db:"unit_of_measure"`
+	TrackInventory          bool            `json:"track_inventory"      db:"track_inventory"`
+	TrackBatches            bool            `json:"track_batches"        db:"track_batches"`
+	Tags                    []string        `json:"tags"                 db:"tags"`
+	Barcodes                []string        `json:"barcodes"             db:"barcodes"`
+	Images                  []string        `json:"images"               db:"images"`
+	ImageURL                string          `json:"image_url"            db:"image_url"`
+	Packaging               json.RawMessage `json:"packaging"            db:"packaging"`
+	Attributes              json.RawMessage `json:"attributes"           db:"attributes"`
+	Dimensions              json.RawMessage `json:"dimensions"           db:"dimensions"`
+	AllowNegativeStock      bool            `json:"allow_negative_stock" db:"allow_negative_stock"`
+	IsActive                bool            `json:"is_active"            db:"is_active"`
 	// InventoryAccount is the inventory account the product is carried in
 	// (plugincaps.InventoryAccount / RawMaterials / FinishedGoods); fixed once
 	// the product has stock movements.

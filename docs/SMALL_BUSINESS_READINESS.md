@@ -88,14 +88,43 @@ selling when the connection drops. `[x]` is done and checked, `[ ]` is open.
 
 - Items 55 to 58 ran on Docker on an Apple silicon Mac: install, restart, backup, restore, update,
   going back, and recovery with only `.env` and a backup. The update tested had no database change.
-  Windows (WSL 2), Linux and Intel computers were not tested.
+  Windows (WSL 2) and Intel computers were not tested.
+- The nightly backup ran on Docker on Linux (arm64) on 2026-12-23: at its set time, by hand, to another
+  disk, and restored after every container and volume was deleted. Pulling a USB disk out during a copy
+  was not tried.
 - Printing, the cash drawer and scanning ran in a browser against a simulated USB printer, a
   simulated network printer and scanner keystrokes. No real device was used: rehearse with the
   shop's own hardware, as the install guide says.
 
 ## Known limits
 
-- An offline till takes cash and card. Gift cards, points and store credit need the server.
+- An offline till takes cash, cards, mobile wallets, bank transfers and cheques. Selling on account,
+  gift cards, points and store credit need the server, which holds the balance.
+- A sale made offline is booked at the price and tax rate the till last read, and with cash or a card
+  even if **Settings > POS** has switched them off since. The rate must be one the shop charged at
+  that time or in the week before it. The audit log notes each sale booked this way.
+- Mobile wallets, bank transfers and cheques show at the till once **Settings > POS** offers them.
+  The cashier types the transaction or cheque number, and it prints on the receipt.
+- A product can ask for the buyer's age (**Catalog > Product > Check the buyer's age**). The till
+  asks the cashier to look at an ID, with or without a connection, and the sale keeps that it was
+  checked. The birth date is never typed or kept.
+- Staff clock in and out at the locked till with the PIN they sell with, picked by name, badge or
+  PIN alone (the HR app must be on). The attendance record keeps the register, and a time HR
+  corrects says so. Clocking needs a connection: a till that lost it says so and records nothing.
+- A till that serves tables (**Settings > POS > Hospitality & KDS mode**) marks each order dine in,
+  takeaway or delivery, and can add a service charge (**Settings > POS > Service charge**). Both
+  work without a connection from the settings the till last read; a queued order keeps the charge
+  it was paid with. The charge is a line of its own on the receipt, and posts to its own account
+  (**Settings > Finance > Default accounts**), which starts as the sales account.
+- Each kitchen station can print its tickets (**Settings > POS > Kitchen tickets**) on the till's own
+  printer or on a network printer. Sending an order to the kitchen needs a connection, so a till
+  that lost it says so and prints nothing. A network printer also needs LinearBits to run on a
+  computer in the shop (`POS_NETWORK_PRINTER`). A ticket that did not print is still on the kitchen
+  display, where it can be printed again.
+- A restaurant can take orders from a public page (**Point of Sale > Online ordering**), off until
+  it is opened. Guests order without an account and pay when they collect or on delivery: the page
+  takes no payment. The till shows a new order within about 20 seconds while it is open, connected
+  and unlocked; no email or text message is sent, to the shop or to the guest.
 - Offline sign-in works for a cashier who unlocked that till in the last 3 days.
 - A till paired before this version must be opened once while connected.
 - The back office needs the server; only the till works without it.

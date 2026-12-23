@@ -24,13 +24,16 @@ func viewerRole() *RolePermissions {
 			"pos":                 {ActionView: true, ActionAccess: true},
 			"sale":                view,
 			"salesorder":          view,
+			"salesdelivery":       view,
 			"invoice":             view,
 			"return":              view,
 			"customer":            view,
+			"customerenquiry":     view,
 			"vendor":              view,
 			"purchaseorder":       view,
 			"rfq":                 view,
 			"vendorquotation":     view,
+			"purchaserequest":     view,
 			"account":             view,
 			"journalentry":        view,
 			"fiscalperiod":        view,
@@ -76,7 +79,7 @@ func employeeRole() *RolePermissions {
 	view := map[Action]bool{ActionView: true}
 	return &RolePermissions{
 		Name: "employee",
-		Permissions: map[string]map[Action]bool{
+		Permissions: mergePermissions(ownStaffPapers(), map[string]map[Action]bool{
 			"company":         view,
 			"companysettings": view,
 			"module":          view,
@@ -89,7 +92,7 @@ func employeeRole() *RolePermissions {
 			"knowledgebase":   view,
 			"kbbookmark":      view,
 			"ai":              view,
-		},
+		}),
 	}
 }
 
@@ -243,24 +246,10 @@ func kbReviewerRole() *RolePermissions {
 
 // apiKeyRole defines the restricted permissions for programmatic API key access.
 // API keys get business-data CRUD but no admin, manage, delete, or system access.
+// It is a ceiling: a key does only what its scopes name (CheckAPIScopePermission).
 func apiKeyRole() *RolePermissions {
 	return &RolePermissions{
-		Name: "api_key",
-		Permissions: mergePermissions(map[string]map[Action]bool{
-			"product":         {ActionView: true, ActionCreate: true, ActionEdit: true},
-			"productvariant":  {ActionView: true, ActionCreate: true, ActionEdit: true},
-			"customer":        {ActionView: true, ActionCreate: true, ActionEdit: true},
-			"sale":            {ActionView: true, ActionCreate: true},
-			"invoice":         {ActionView: true, ActionCreate: true},
-			"payment":         {ActionView: true, ActionCreate: true},
-			"return":          {ActionView: true},
-			"salesorder":      {ActionView: true, ActionCreate: true},
-			"purchaseorder":   {ActionView: true, ActionCreate: true},
-			"rfq":             {ActionView: true, ActionCreate: true},
-			"vendorquotation": {ActionView: true, ActionCreate: true},
-			"stocklevel":      {ActionView: true},
-			"stockmovement":   {ActionView: true},
-			"report":          {ActionView: true},
-		}, sessionInfraView()),
+		Name:        "api_key",
+		Permissions: mergePermissions(apiKeyAreaPermissions(), sessionInfraView()),
 	}
 }

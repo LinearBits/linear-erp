@@ -24,6 +24,7 @@ const (
 	AuditEventLinkRevoke           PosAuditEventType = "link.revoke"
 	AuditEventCashierLogin         PosAuditEventType = "cashier.login"
 	AuditEventCashierOut           PosAuditEventType = "cashier.logout"
+	AuditEventStaffClock           PosAuditEventType = "staff.clock"
 	AuditEventSecurityConfigUpdate PosAuditEventType = "security.config_update"
 )
 

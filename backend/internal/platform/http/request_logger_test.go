@@ -12,6 +12,8 @@ import (
 
 	chimw "github.com/go-chi/chi/v5/middleware"
 
+	"github.com/go-chi/chi/v5"
+
 	"github.com/LinearBits/linear-erp/internal/platform/logging"
 )
 
@@ -432,6 +434,23 @@ func TestRequestLoggerMiddleware_2xxMinimalLogs(t *testing.T) {
 	}
 	if _, ok := payload["path"]; !ok {
 		t.Errorf("2xx log should include path: %v", payload)
+	}
+}
+
+// Whoever reads the log must not be able to use the address it names.
+func TestRequestLogHidesSecretsInAddresses(t *testing.T) {
+	var buf bytes.Buffer
+	setupTestJSONSlog(t, &buf, slog.LevelInfo)
+	router := chi.NewRouter()
+	router.Use(func(next http.Handler) http.Handler {
+		return RequestLoggerMiddleware(next, RequestLoggerConfig{LogSuccessSampleEvery: 1})
+	})
+	router.Post("/stop-emails/{secret}", func(http.ResponseWriter, *http.Request) {})
+	router.Get("/orders/{id}", func(http.ResponseWriter, *http.Request) {})
+	router.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(http.MethodPost, "/stop-emails/s3cr3tvalue", nil))
+	router.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(http.MethodGet, "/orders/order-7", nil))
+	if out := buf.String(); strings.Contains(out, "s3cr3tvalue") || !strings.Contains(out, "/stop-emails/[redacted]") || !strings.Contains(out, "/orders/order-7") {
+		t.Fatalf("log = %s", out)
 	}
 }
 

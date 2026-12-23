@@ -24,6 +24,7 @@ func wireApplicationHTTPRouter(
 	handlers *coreHTTPHandlers,
 	wsHub *adaptershttp.WSHub,
 	draining *atomic.Bool,
+	operations *operationsReader,
 	embedded bool,
 ) (*chi.Mux, *jobs.JobHealthStore, *platformhttp.ImpersonationAuditWriter, *func() map[string]string, error) {
 	db := infra.DB
@@ -61,7 +62,7 @@ func wireApplicationHTTPRouter(
 			return jobStatuses()
 		}
 		return map[string]string{}
-	}, draining, cfg.MetricsBearerToken, embedded)
+	}, operations, draining, cfg.MetricsBearerToken, embedded)
 	if cfg.APIDocsEnabled {
 		openAPISpecHandler := platformhttp.OpenAPISpecHandler("docs/swagger/swagger.json")
 		router.Get("/openapi.json", openAPISpecHandler)
@@ -78,17 +79,20 @@ func wireApplicationHTTPRouter(
 		wsHub:                wsHub,
 		jwtMgr:               jwtMgr,
 		sessionResolver:      core.sessionResolver,
+		tenantSecurity:       services.Deps.TenantSecurity,
 		corsOrigins:          cfg.CORSOrigins,
 		moduleRegistry:       moduleRegistry,
 		queries:              queries,
 		rdb:                  rdb,
+		dbPool:               dbPool,
 		functionRateLimitRPM: mergeFunctionRateLimits(defaultExpensiveFunctionLimits(), cfg.FunctionRateLimitRPM),
-		pluginsHandler: newPluginsHandler(services.Plugins, services.PluginEnabled, dbPool, rdb, pluginkit.AuthorizationFromRegistry(services.ServiceRegistry)).
+		pluginsHandler: newPluginsHandler(services.Plugins, services.PluginEnabled, dbPool, enablementPublisher{infra.Cluster}, pluginkit.AuthorizationFromRegistry(services.ServiceRegistry)).
 			withEventBus(eventBus).
 			withOutbox(core.eventOutbox).
 			withTenantToggleAllowList(cfg.TenantToggleablePlugins).
 			withModules(moduleRegistry.Modules()),
-		bootstrapHandler:       newBootstrapHandler(dbPool, services.Plugins, services.PluginEnabled, resolveUserCompanies(services)).withLinearBitsSignIn(embedded),
+		bootstrapHandler: newBootstrapHandler(dbPool, services.Plugins, services.PluginEnabled, resolveUserCompanies(services)).withLinearBitsSignIn(embedded).
+			withShopBackups(cfg),
 		pluginHost:             services.Plugins,
 		pluginEnablementReader: services.PluginEnabled,
 		moduleServices:         services,

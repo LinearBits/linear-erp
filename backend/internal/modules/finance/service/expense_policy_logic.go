@@ -5,9 +5,11 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/LinearBits/linear-erp/internal/pkg/conv"
 	"github.com/LinearBits/linear-erp/internal/platform/crud"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/logicinvoke"
+	"github.com/LinearBits/linear-erp/internal/platform/pluginkit"
 )
 
 const financeExpensePolicyLogicKey = "finance.expense_policy"
@@ -18,9 +20,24 @@ type expensePolicyResult struct {
 	usedLogic       bool
 }
 
-func expenseHasReceipt(expense map[string]any) bool {
-	if expense == nil {
-		return false
+// expenseHasReceipt reports whether a receipt is on the expense: a file kept
+// with it, or a receipt written on the record itself.
+func (s *DefaultService) expenseHasReceipt(ctx context.Context, tenantID, companyID string, expense map[string]any) (bool, error) {
+	if receiptOnRecord(expense) {
+		return true, nil
+	}
+	files, ok, err := pluginkit.ResolveOptional(ctx, s.deps.Registry, pluginkit.AttachmentsCapability)
+	if err != nil || !ok {
+		return false, err
+	}
+	id := crud.Stringify(expense["id"])
+	counts, err := files.CountRecordFiles(ctx, tenantID, companyID, "Expense", []string{id})
+	return counts[id] > 0, err
+}
+
+func receiptOnRecord(expense map[string]any) bool {
+	if raw, ok := expense["raw_payload"].(map[string]any); ok && len(conv.AsStringList(raw["receipt_urls"])) > 0 {
+		return true
 	}
 	return strings.TrimSpace(crud.Stringify(expense["receipt_url"])) != "" ||
 		strings.TrimSpace(crud.Stringify(expense["attachment_url"])) != "" ||
@@ -29,8 +46,7 @@ func expenseHasReceipt(expense map[string]any) bool {
 
 // evaluateExpensePolicy evaluates the company's finance.expense_policy rule
 // before an expense is submitted for approval.
-func evaluateExpensePolicy(ctx context.Context, expense map[string]any, amount float64, category, requesterRole string) (expensePolicyResult, error) {
-	hasReceipt := expenseHasReceipt(expense)
+func evaluateExpensePolicy(ctx context.Context, expense map[string]any, hasReceipt bool, amount float64, category, requesterRole string) (expensePolicyResult, error) {
 	currency := strings.TrimSpace(crud.Stringify(expense["currency"]))
 	r, ok := logicinvoke.ResolveOptional(ctx, financeExpensePolicyLogicKey, map[string]any{
 		"category":       strings.TrimSpace(category),

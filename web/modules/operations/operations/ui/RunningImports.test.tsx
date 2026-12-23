@@ -8,10 +8,14 @@ vi.mock('@erp/hooks/useErpSession', () => ({
   useErpCan: () => () => true,
 }));
 vi.mock('@erp-platform/api/client', () => ({
+  callErpFunction: vi.fn(() => Promise.resolve({})),
   updateEntity: vi.fn(() => Promise.resolve({})),
 }));
 
+import { callErpFunction, updateEntity } from '@erp-platform/api/client';
 import { RunningImports } from './RunningImports';
+
+const onOpen = vi.fn();
 
 const row = (id: string): ErpRecord =>
   ({
@@ -27,12 +31,21 @@ const row = (id: string): ErpRecord =>
 const stale = (id: string): ErpRecord =>
   ({ ...row(id), updated_at: new Date(Date.now() - 60 * 60 * 1000).toISOString() }) as ErpRecord;
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  vi.clearAllMocks();
+});
 
 function view(running: readonly ErpRecord[], error: string | null = null) {
   return (
     <MemoryRouter>
-      <RunningImports running={running} loading={false} error={error} onRetry={vi.fn()} />
+      <RunningImports
+        running={running}
+        loading={false}
+        error={error}
+        onRetry={vi.fn()}
+        onOpen={onOpen}
+      />
     </MemoryRouter>
   );
 }
@@ -84,6 +97,28 @@ describe('RunningImports', () => {
 
     rerender(view([]));
     expect(document.activeElement).toBe(screen.getByRole('link', { name: 'Import a file' }));
+  });
+
+  it('stops an import the server runs through its own function', async () => {
+    render(view([{ ...row('a'), entity: 'Customer' }]));
+    fireEvent.click(screen.getByRole('button', { name: 'a.csv' }));
+    expect(onOpen).toHaveBeenCalledWith(expect.objectContaining({ id: 'a' }));
+
+    fireEvent.click(screen.getByRole('button', { name: 'Stop' }));
+    const dialog = screen.getByRole('alertdialog');
+    expect(dialog.textContent).toContain('Stop a.csv?');
+    await act(async () => {
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Stop import' }));
+      await Promise.resolve();
+    });
+    expect(callErpFunction).toHaveBeenCalledWith('cancelImport', { id: 'a' });
+    expect(updateEntity).not.toHaveBeenCalled();
+  });
+
+  it('offers no stop while an import is being undone', () => {
+    render(view([{ ...row('a'), entity: 'Customer', status: 'rolling_back' }]));
+    expect(screen.queryByRole('button', { name: 'Stop' })).toBeNull();
+    expect(screen.getByText('Undoing')).toBeTruthy();
   });
 
   it('leaves focus alone when the cancel was not confirmed', () => {

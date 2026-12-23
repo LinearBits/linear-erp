@@ -2,6 +2,7 @@ package platformadmin
 
 import (
 	"context"
+	"log/slog"
 	"strings"
 	"time"
 
@@ -14,9 +15,12 @@ import (
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/functions"
 	platformhttp "github.com/LinearBits/linear-erp/internal/platform/http"
+	"github.com/LinearBits/linear-erp/internal/platform/jobs"
+	"github.com/LinearBits/linear-erp/internal/platform/logging"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
 	"github.com/LinearBits/linear-erp/internal/platform/pluginkit"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
+	"github.com/LinearBits/linear-erp/internal/platform/workspacedata"
 )
 
 // platformOnly wraps a handler with a hard platform-operator gate. The
@@ -74,6 +78,10 @@ type auditLogsRequest struct {
 	BeforeID string     `json:"before_id"`
 }
 
+type runJobRequest struct {
+	Job string `json:"job"`
+}
+
 type accessRowsRequest struct {
 	Entity string `json:"entity"`
 	Limit  int    `json:"limit"`
@@ -94,7 +102,7 @@ func activeEmployeeCounts(ctx context.Context, capabilities pluginkit.ServiceReg
 
 // RegisterFunctions registers the platform operator functions. capabilities
 // resolves the optional ports the tenant list reads (nil: none).
-func RegisterFunctions(registry *functions.Registry, db appdb.Pool, auditWriter audit.Writer, capabilities pluginkit.ServiceRegistry) {
+func RegisterFunctions(registry *functions.Registry, db appdb.Pool, auditWriter audit.Writer, capabilities pluginkit.ServiceRegistry, workspaces *workspacedata.Service) {
 	repo := repository.NewRepository(db)
 
 	functions.RegisterTyped(registry, "getPlatformAccessRows",
@@ -142,11 +150,39 @@ func RegisterFunctions(registry *functions.Registry, db appdb.Pool, auditWriter 
 			if err != nil {
 				return nil, err
 			}
-			health["jobs"] = listBackgroundJobs()
+			// A database that cannot answer already shows above; the workers of
+			// this process are still worth showing.
+			runs, err := jobs.LatestRuns(ctx, db)
+			if err != nil {
+				logging.InfraEvent(ctx, slog.LevelError, "platformadmin.system_health.job_runs_failed", logging.ErrorAttr(err))
+			}
+			health["jobs"] = withRecordedRuns(listBackgroundJobs(), runs, time.Now())
+			addProbes(ctx, health)
 			return health, nil
 		}),
 		functions.WithPermission("platform_admin", plugincaps.ActionView),
 		functions.WithReadOnly(),
+	)
+
+	// platformRunJob starts a scheduled job now, for a run that failed or that the
+	// server missed. It answers at once; the job's row shows how the run ends.
+	functions.RegisterTyped(registry, "platformRunJob",
+		platformOnly(func(ctx context.Context, req runJobRequest) (any, error) {
+			key := strings.TrimSpace(req.Job)
+			if key == "" {
+				return nil, apperr.Validation("job is required")
+			}
+			if !jobs.RunNow(key) {
+				return nil, apperr.NotFound("BackgroundJob", key)
+			}
+			if auditWriter != nil {
+				auditWriter.Write(tenant.OrSystem(ctx), "BackgroundJob", key, "job_run_requested", map[string]any{
+					"requested_by": tenant.FromContext(ctx).UserID,
+				})
+			}
+			return map[string]any{"success": true, "job": key}, nil
+		}),
+		functions.WithPermission("platform_admin", plugincaps.ActionAdmin),
 	)
 
 	// companies/users force RLS; the operator gate makes the bypass safe.
@@ -202,9 +238,8 @@ func RegisterFunctions(registry *functions.Registry, db appdb.Pool, auditWriter 
 	)
 
 	// platformDeleteTenant soft-deletes a workspace: its users are refused on
-	// their next request. Its data stays: the nightly retention purge skips a
-	// tenant row other tables still reference, and nothing else removes it. Its
-	// code, host and users' emails stay reserved.
+	// their next request. Its owner, or an operator, can bring it back; what
+	// happens to its data after that time is in deleted_workspaces.go.
 	functions.RegisterTyped(registry, "platformDeleteTenant",
 		platformOnly(func(ctx context.Context, req deleteTenantRequest) (any, error) {
 			tenantID, err := tenantIDParam(ctx, req.TenantID)
@@ -216,22 +251,15 @@ func RegisterFunctions(registry *functions.Registry, db appdb.Pool, auditWriter 
 			if strings.TrimSpace(req.ConfirmationName) == "" {
 				return nil, apperr.Validation("type the tenant's name to confirm the delete")
 			}
-			name, err := repo.DeleteTenant(tenant.BypassContext(ctx), tenantID, req.ConfirmationName)
+			_, restoreUntil, err := workspaces.Delete(tenant.BypassContext(ctx), tenantID, req.ConfirmationName, tenant.FromContext(ctx).UserID)
 			if err != nil {
 				return nil, err
 			}
-			platformhttp.InvalidateTenantCache(tenantID)
-			authcore.ForgetTenantUserStatus(tenantID)
-			authcore.DisconnectTenantWS(tenantID)
-			authcore.PublishRBACPolicyInvalidation(tenant.WithScope(ctx, tenant.Scope{TenantID: tenantID}), "")
-			if auditWriter != nil {
-				auditWriter.Write(ctx, "Tenant", tenantID, "tenant_deleted", map[string]any{
-					"name":       name,
-					"deleted_by": tenant.FromContext(ctx).UserID,
-				})
-			}
-			return map[string]any{"success": true}, nil
+			workspacedata.ApplyToSessions(ctx, tenantID, true)
+			return map[string]any{"success": true, "restore_until": restoreUntil}, nil
 		}),
 		functions.WithPermission("platform_admin", plugincaps.ActionAdmin),
 	)
+
+	registerDeletedWorkspaces(registry, workspaces)
 }

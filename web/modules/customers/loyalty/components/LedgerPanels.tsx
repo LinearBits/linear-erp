@@ -13,15 +13,18 @@ import { ErpGrid, ErpSection, ErpStack, ErpSwitch } from '@erp/components/PageKi
 import { SeeAll, StatusChip } from '@erp/components/CommerceBlocks';
 import { Timestamp } from '@erp/components/Timestamp';
 import { CUSTOMER_REF } from '../lib/customerLinks';
-import { isVoided, recentEntries, type LedgerSummary, type SourceTotals } from '../lib/loyaltyHub';
+import {
+  isVoided,
+  recentEntries,
+  signedPoints,
+  type LedgerSummary,
+  type SourceTotals,
+} from '../lib/loyaltyHub';
 import { ledgerEntryType } from '../lib/loyaltyOptions';
 import type { ReadState } from '../lib/readState';
 
 const RECENT = 8;
 const SOURCES = 8;
-
-const signed = (value: number) =>
-  `${value > 0 ? '+' : value < 0 ? '−' : ''}${formatCount(Math.abs(value))}`;
 
 function WindowLabel({ children }: { readonly children: string }) {
   return <span className={cn(chromeText.xs, 'text-ink3')}>{children}</span>;
@@ -249,7 +252,7 @@ export function ActivityPanel({
                     value >= 0 ? 'text-good' : 'text-ink2',
                   )}
                 >
-                  {signed(value)}
+                  {signedPoints(value)}
                 </span>
               </li>
             );

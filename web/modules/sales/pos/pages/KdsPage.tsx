@@ -4,6 +4,7 @@ import {
   CheckIcon,
   Maximize2Icon,
   Minimize2Icon,
+  PrinterIcon,
   RotateCcwIcon,
   XIcon,
 } from 'lucide-react';
@@ -16,6 +17,7 @@ import { ErpGrid, ErpStack, ErpSwitch, ErpToolbar } from '@erp/components/PageKi
 import { RefreshButton } from '@erp/components/RefreshButton';
 import { Segments } from '@erp/components/Segments';
 import { errorText } from '../lib/errors';
+import { kitchenTicketPrint, printKitchenTicket } from '../lib/hardware/kitchenTicket';
 import {
   bumpKitchenTicket,
   getActiveKitchenTickets,
@@ -24,6 +26,7 @@ import {
   type KitchenTicketRecord,
   type KitchenTicketStatus,
 } from '../lib/posHospitalityApi';
+import { orderTypeLabel, readTableService } from '../lib/tableService';
 
 const STATUS_TONE: Readonly<Record<KitchenTicketStatus, 'accent' | 'warn' | 'good' | 'muted'>> = {
   new: 'accent',
@@ -85,6 +88,25 @@ export default function KdsPage() {
       tickets.reload();
     } catch (err) {
       toast.push(errorText(err, 'Could not update kitchen ticket.'), 'error');
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  const printCopy = async (ticket: KitchenTicketRecord) => {
+    setBusyId(ticket.id);
+    try {
+      await printKitchenTicket(
+        kitchenTicketPrint(ticket, ticket.items),
+        await readTableService(ticket.register_id ?? ''),
+        { copy: true },
+      );
+      toast.push(`Ticket ${ticket.ticket_number} printed`, 'success');
+    } catch (err) {
+      toast.push(
+        `Ticket ${ticket.ticket_number} did not print: ${errorText(err, 'the printer did not answer')}.`,
+        'error',
+      );
     } finally {
       setBusyId(null);
     }
@@ -187,6 +209,10 @@ export default function KdsPage() {
                         <p className={cn(chromeText.xs, 'text-ink3')}>
                           {ticket.ticket_number} · {ticket.station.toUpperCase()} ·{' '}
                           {ticket.course.toUpperCase()}
+                          {orderTypeLabel(ticket.order_type) &&
+                          orderTypeLabel(ticket.order_type) !== ticket.table_label
+                            ? ` · ${orderTypeLabel(ticket.order_type)}`
+                            : ''}
                           {ticket.fired_at ? ` · ${formatTime(ticket.fired_at)}` : ''}
                         </p>
                       </div>
@@ -275,6 +301,16 @@ export default function KdsPage() {
                           Recall
                         </Btn>
                       )}
+                      <Btn
+                        size="xs"
+                        variant="quiet"
+                        icon={<PrinterIcon className="size-3.5" />}
+                        disabled={busy}
+                        aria-label={`Print ticket ${ticket.ticket_number}`}
+                        onClick={() => void printCopy(ticket)}
+                      >
+                        Print
+                      </Btn>
                       {(ticket.status === 'new' || ticket.status === 'in_prep') && (
                         <Btn
                           size="xs"

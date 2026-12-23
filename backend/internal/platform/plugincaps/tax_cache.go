@@ -2,18 +2,34 @@ package plugincaps
 
 import "sync"
 
-// TaxCacheInvalidationChannel is the Redis pub/sub channel used to broadcast
-// tax cache invalidation events to all running instances.
-const TaxCacheInvalidationChannel = "tax:cache:invalidate"
-
 var (
 	taxCacheInvalidatorMu sync.RWMutex
 	taxCacheInvalidator   func(tenantID string)
+	taxCacheBroadcaster   func(tenantID string)
 )
 
+// SetTaxCacheBroadcaster registers how a tax change reaches the other server
+// processes.
+func SetTaxCacheBroadcaster(fn func(tenantID string)) {
+	taxCacheInvalidatorMu.Lock()
+	taxCacheBroadcaster = fn
+	taxCacheInvalidatorMu.Unlock()
+}
+
+// BroadcastTaxCacheInvalidation evicts tenantID's tax cache entries on the
+// other server processes.
+func BroadcastTaxCacheInvalidation(tenantID string) {
+	taxCacheInvalidatorMu.RLock()
+	fn := taxCacheBroadcaster
+	taxCacheInvalidatorMu.RUnlock()
+	if fn != nil && tenantID != "" {
+		fn(tenantID)
+	}
+}
+
 // RegisterTaxCacheInvalidator registers the process-local tax cache eviction
-// callback. The tax module calls this during repository wiring; platform HTTP
-// subscribers invoke InvalidateGlobalTaxCache without importing the tax module.
+// callback; it is called with "" to evict every workspace. The tax module calls this during repository wiring; the server
+// bus invokes InvalidateGlobalTaxCache without importing the tax module.
 func RegisterTaxCacheInvalidator(fn func(tenantID string)) {
 	taxCacheInvalidatorMu.Lock()
 	taxCacheInvalidator = fn
@@ -28,5 +44,16 @@ func InvalidateGlobalTaxCache(tenantID string) {
 	taxCacheInvalidatorMu.RUnlock()
 	if fn != nil && tenantID != "" {
 		fn(tenantID)
+	}
+}
+
+// ForgetEveryTaxCache evicts every workspace's tax cache entries on this
+// replica.
+func ForgetEveryTaxCache() {
+	taxCacheInvalidatorMu.RLock()
+	fn := taxCacheInvalidator
+	taxCacheInvalidatorMu.RUnlock()
+	if fn != nil {
+		fn("")
 	}
 }

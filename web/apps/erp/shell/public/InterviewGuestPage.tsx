@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useParams } from 'react-router-dom';
 import { useAppRuntime } from '@/lib/runtime/RuntimeContext';
+import { LIVE_QUERY } from '@erp-platform/api/liveQuery';
 import {
   ArrowRightIcon,
   Code2Icon,
@@ -68,7 +69,7 @@ function InterviewRoom({ token }: { readonly token: string }) {
       queryKey: ['erp', 'interview-guest', token],
       queryFn: ({ signal }) => fetchPublicInterviewSession(token, signal),
       enabled: Boolean(token),
-      retry: false,
+      ...LIVE_QUERY,
     },
     queryClient,
   );

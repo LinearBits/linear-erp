@@ -74,7 +74,7 @@ func (s *Service) SubmitRmaRequest(ctx context.Context, data map[string]any) err
 // ApproveRmaRequest transitions a submitted RMA request to approved and
 // records who approved it.
 func (s *Service) ApproveRmaRequest(ctx context.Context, data map[string]any) error {
-	if err := refuseOwnRmaDecision(ctx, data, "approve"); err != nil {
+	if err := s.refuseOwnRmaDecision(ctx, data, "approve"); err != nil {
 		return err
 	}
 	if err := s.applyRmaTransition(ctx, "ApproveRmaRequest", data, entityplugin.LifecycleTransition{
@@ -115,7 +115,7 @@ func (s *Service) RejectRmaRequest(ctx context.Context, data map[string]any, rea
 	if reason == "" {
 		return apperr.Validation("give the reason the RMA request is rejected")
 	}
-	if err := refuseOwnRmaDecision(ctx, data, "reject"); err != nil {
+	if err := s.refuseOwnRmaDecision(ctx, data, "reject"); err != nil {
 		return err
 	}
 	if data != nil {

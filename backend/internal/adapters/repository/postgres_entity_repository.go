@@ -28,6 +28,7 @@ type PostgresEntityRepository struct {
 	db             db.Pool
 	tableColsCache tableColumnCache
 	queryEngine    *QueryEngine
+	mayCreateWith  func(ctx context.Context, entityKey, field string) bool
 }
 
 // JSONB containment filters on metadata/raw_payload columns rely on GIN indexes
@@ -94,6 +95,16 @@ func (r *PostgresEntityRepository) resolveTable(entity string) (string, error) {
 		return schema + "." + t, nil
 	}
 	return t, nil
+}
+
+// resolveReadTable is what reads of entity select from: its table, or for the
+// audit log the view that also holds the entries moved to the archive.
+func (r *PostgresEntityRepository) resolveReadTable(entity string) (string, error) {
+	table, err := r.resolveTable(entity)
+	if err == nil && entitypolicy.NormalizeEntity(entity) == "auditlog" {
+		return "audit_log_history", nil
+	}
+	return table, err
 }
 
 type offsetPagination struct {

@@ -86,12 +86,14 @@ func isConsoleOperatorPath(path string) bool {
 	return false
 }
 
-// ownerOnlyPlatformFunctions change what every workspace is billed, delete a
-// workspace, or elevate a user to workspace administrator: the LinearBits
+// ownerOnlyPlatformFunctions change what every workspace is billed, delete or
+// restore a workspace, decide when its data is erased, or elevate a user to workspace administrator: the LinearBits
 // platform owner's call, never a delegate's.
 var ownerOnlyPlatformFunctions = []string{
 	"platformsaveplan",
 	"platformdeletetenant",
+	"platformrestoretenant",
+	"platformholdworkspaceerasure",
 	"assigntenantadmin",
 	"assignsuperadmin",
 }
@@ -205,10 +207,11 @@ func (r *Runtime) resolveRequestSessionClaims(req *http.Request) (*claims.Claims
 	if !identity.EmailVerified {
 		return nil, apperr.Forbidden("verify your email address before opening ERP workspaces")
 	}
+	signedIn := withHostSignIn(identity)
 	if tenantID != "" {
-		return r.resolveTenantSessionClaims(req.Context(), identity.ProfileID, email, tenantID, companyID)
+		return signedIn(r.resolveTenantSessionClaims(req.Context(), identity.ProfileID, email, tenantID, companyID, identity.SignedInAt))
 	}
-	return r.resolveUnscopedSessionClaims(req.Context(), identity.ProfileID, email)
+	return signedIn(r.resolveUnscopedSessionClaims(req.Context(), identity.ProfileID, email))
 }
 
 // platformOperatorRefusal says why a platform-operator request is refused:
@@ -333,7 +336,7 @@ func sessionClaims(cl claims.Claims, now time.Time) *claims.Claims {
 	if cl.BaseRoleType == "" {
 		cl.BaseRoleType = cl.Role
 	}
-	cl.PermissionsHash = shortPermissionsHash(cl.Role, cl.BaseRoleType, cl.RoleID)
+	cl.PermissionsHash = shortPermissionsHash(&cl)
 	cl.IssuedAt = jwt.NewNumericDate(now)
 	if cl.ExpiresAt == nil {
 		cl.ExpiresAt = jwt.NewNumericDate(now.Add(padSessionClaimsTTL))
@@ -370,7 +373,7 @@ func (r *Runtime) resolvePlatformAdminClaims(ctx context.Context, profileID, ema
 	})
 }
 
-func (r *Runtime) resolveTenantSessionClaims(ctx context.Context, profileID, email, tenantID, companyID string) (*claims.Claims, error) {
+func (r *Runtime) resolveTenantSessionClaims(ctx context.Context, profileID, email, tenantID, companyID string, signedInAt time.Time) (*claims.Claims, error) {
 	key := sessionKey{kind: sessionWorkspace, email: email, profileID: profileID, tenantID: tenantID, companyID: companyID}
 	return r.cachedClaims(key, func(now time.Time) (*claims.Claims, error) {
 		accounts, err := r.workspaceAccounts(ctx, email, tenantID, &profileID)
@@ -414,6 +417,7 @@ func (r *Runtime) resolveTenantSessionClaims(ctx context.Context, profileID, ema
 		if !acct.ProfileLinked {
 			r.linkProfile(ctx, acct.ERPUserID, profileID, email)
 		}
+		r.keepSignInTime(ctx, acct.TenantID, acct.ERPUserID, signedInAt)
 		companyClaims := make([]claims.CompanyClaim, 0, len(companies))
 		for _, c := range companies {
 			companyClaims = append(companyClaims, claims.CompanyClaim{ID: c.ID, Name: c.Name, TenantID: acct.TenantID, Role: c.Role})
@@ -427,6 +431,8 @@ func (r *Runtime) resolveTenantSessionClaims(ctx context.Context, profileID, ema
 			BaseRoleType: ri.BaseRoleType,
 			EmployeeID:   employeeID,
 			RoleID:       ri.RoleID,
+			WarehouseIDs: ri.WarehouseIDs,
+			OtherRoles:   ri.Others,
 			Companies:    companyClaims,
 		}, now), nil
 	})
@@ -557,8 +563,13 @@ func (r *Runtime) ensurePlatformAdminUser(ctx context.Context, profileID, email,
 	return userID, operatorEmail, nil
 }
 
-func shortPermissionsHash(role, baseRole, roleID string) string {
-	sum := sha256.Sum256([]byte(strings.Join([]string{role, baseRole, roleID}, ":")))
+// shortPermissionsHash changes whenever any of the member's roles does.
+func shortPermissionsHash(cl *claims.Claims) string {
+	key := strings.Join([]string{cl.Role, cl.BaseRoleType, cl.RoleID}, ":")
+	if held := tenant.Held(cl.WarehouseIDs, cl.OtherRoles); held != nil {
+		key += "|" + strings.Join(held.WarehouseIDs, ",") + "|" + tenant.GrantsKey(held.Others)
+	}
+	sum := sha256.Sum256([]byte(key))
 	return hex.EncodeToString(sum[:4])
 }
 

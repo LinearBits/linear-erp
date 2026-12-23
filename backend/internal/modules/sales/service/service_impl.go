@@ -11,6 +11,8 @@ import (
 	"github.com/LinearBits/linear-erp/internal/platform/approvalchain"
 	"github.com/LinearBits/linear-erp/internal/platform/crud"
 	"github.com/LinearBits/linear-erp/internal/platform/db"
+	"github.com/LinearBits/linear-erp/internal/platform/documents"
+	"github.com/LinearBits/linear-erp/internal/platform/entityaccess"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/journalpost"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
@@ -27,6 +29,7 @@ type DefaultService struct {
 	coupons          *crud.BaseService[types.Coupon]
 	quotations       *crud.CompositeService
 	salesOrders      *crud.CompositeService
+	salesDeliveries  *crud.CompositeService
 	salesRepo        saleStore
 	metricsRepo      documentMetricsStore
 	txMgr            db.TxManager
@@ -53,6 +56,18 @@ type DefaultService struct {
 	// receiptEngine renders the shared standard receipt; mailer sends it.
 	receiptEngine templateengine.Engine
 	mailer        receiptMailer
+	// invoiceEmails keeps where each invoice's email stands; nil without a
+	// database.
+	invoiceEmails *salesrepo.InvoiceEmails
+	// shareLinks keeps the links that show a document to its customer; nil
+	// without a database.
+	shareLinks *salesrepo.ShareLinks
+	// layaways keeps what goods set aside at the till were agreed on; nil
+	// without a database.
+	layaways *salesrepo.Layaways
+	// records opens the document a PDF is asked of; logos reads the logo on it.
+	records *entityaccess.Service
+	logos   *documents.Logos
 	// orderInvoiceCreator builds the issued invoice for InvoiceSalesOrder.
 	// Production uses the registered Invoice service. Tests set this so they
 	// do not touch the process-wide CRUD registry.
@@ -123,7 +138,7 @@ func newService(deps pluginkit.ServiceDeps, salesRepo saleStore) *DefaultService
 		txMgr:            txMgr,
 		outbox:           outbox,
 		pricing:          NewPricingEngine(repo, customerLookup, catalogLookup),
-		promos:           NewPromotionEngine(repo, promotionsLookup, customerLookup),
+		promos:           NewPromotionEngine(repo, promotionsLookup, customerLookup).WithSegments(deps.Registry),
 		customerLookup:   customerLookup,
 		catalogLookup:    catalogLookup,
 		posLookup:        pluginkit.POSLookupFromRegistry(deps.Registry),
@@ -139,6 +154,11 @@ func newService(deps pluginkit.ServiceDeps, salesRepo saleStore) *DefaultService
 		posOps:           pluginkit.POSSessionOpsFromRegistry(deps.Registry),
 		auth:             pluginkit.AuthorizationFromRegistry(deps.Registry),
 		receiptEngine:    templateengine.NewHandlebarsEngine(templateengine.NewPartialRegistry()),
+		records:          entityaccess.FromDeps(deps),
+		logos:            documents.NewLogos(deps.Config),
+		invoiceEmails:    salesrepo.NewInvoiceEmails(deps.DB, deps.TxMgr),
+		shareLinks:       salesrepo.NewShareLinks(deps.DB),
+		layaways:         salesrepo.NewLayaways(deps.DB),
 	}
 	if deps.EmailSvc != nil {
 		svc.mailer = deps.EmailSvc
@@ -151,6 +171,7 @@ func newService(deps pluginkit.ServiceDeps, salesRepo saleStore) *DefaultService
 		return resolved.FinalPrice.InexactFloat64(), nil
 	}
 	svc.quotations, svc.salesOrders = NewSalesDocumentServices(deps, catalogLookup, svc.taxCalc, svc.salesOrderConfirmGate, svc.salesOrderStockMove, svc.salesDocumentListPrice)
+	svc.salesDeliveries = newSalesDeliveryService(deps)
 	approvalchain.RegisterOutcome(approvalchain.RecordSalesOrder, svc.applySalesOrderApprovalOutcome)
 	return svc
 }
@@ -218,6 +239,12 @@ func (s *DefaultService) SaleReceipts() crud.Service {
 
 func (s *DefaultService) Quotations() crud.Service {
 	return s.quotations
+}
+
+// SalesDeliveries reads the deliveries of sales orders; their functions write
+// them.
+func (s *DefaultService) SalesDeliveries() crud.Service {
+	return s.salesDeliveries
 }
 
 func (s *DefaultService) SalesOrders() crud.Service {

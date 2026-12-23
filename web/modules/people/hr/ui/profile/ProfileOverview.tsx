@@ -5,6 +5,8 @@ import { erpModulePath } from '@erp/erpPaths';
 import { humanize, type ErpRecord } from '@erp/kit/entity';
 import { isoDayOf } from '@erp/kit/days';
 import { countOf, formatCount, formatMoney, formatPercent } from '@erp/kit/format';
+import { CustomFieldsSection } from '@erp/components/CustomFields';
+import { RecordPanels } from '@erp/components/RecordExtensions';
 import { ErpGrid, ErpSection, ErpStack, SplitView } from '@erp/components/PageKit';
 import { Monogram, SeeAll } from '@erp/components/CommerceBlocks';
 import { profileLink } from '../../links';
@@ -18,6 +20,8 @@ import { num, text } from '../../lib/raw';
 import { EMPLOYMENT_TYPE, optionOf } from '../../lib/statuses';
 import { dayText } from '../format';
 import { BenefitsPanel } from './BenefitsPanel';
+import { ChangesSection } from './ChangesSection';
+import { EmployeeRolesPanel } from './EmployeeRolesPanel';
 
 const REPORTS_SHOWN = 8;
 
@@ -170,12 +174,16 @@ export function ProfileOverview({
             ? formatMoney(num(record['salary']), currency)
             : '',
     },
+    { label: 'Overtime', value: record['overtime_pay'] === 'none' ? 'Not paid' : '' },
+    { label: 'Tax number', value: text(record['tax_id']) },
+    { label: 'Social insurance number', value: text(record['social_security_number']) },
     { label: 'Schedule', value: text(record['work_schedule']) },
   ];
   const contact: DetailItem[] = [
     { label: 'Work email', value: text(record['email']) },
     { label: 'Phone', value: text(record['phone']) || text(record['mobile']) },
     { label: 'Personal email', value: text(record['personal_email']) },
+    { label: 'Nationality', value: text(record['nationality']) },
     {
       label: 'Emergency contact',
       value: [
@@ -266,6 +274,12 @@ export function ProfileOverview({
         <ErpSection title="Job" description="Role, department, schedule, and pay." padded>
           <DetailList items={job} showEmpty={showEmpty} />
         </ErpSection>
+        <ChangesSection
+          record={record}
+          name={text(record['full_name']) || 'Employee'}
+          currency={currency}
+          canChange={!['terminated', 'resigned'].includes(text(record['employment_status']))}
+        />
         <ErpSection
           title="Contact"
           description="How to reach them, and who to call in an emergency."
@@ -273,6 +287,12 @@ export function ProfileOverview({
         >
           <DetailList items={contact} showEmpty={showEmpty} />
         </ErpSection>
+        <CustomFieldsSection entity="Employee" record={record} permission="employees:edit" />
+        <RecordPanels entity="Employee" record={record} />
+        <EmployeeRolesPanel
+          userId={text(record['user_id'])}
+          name={text(record['first_name']) || text(record['full_name']) || 'this person'}
+        />
         {showBenefits && <BenefitsPanel employeeId={id} currency={currency} />}
       </ErpStack>
     </SplitView>

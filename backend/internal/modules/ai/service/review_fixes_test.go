@@ -25,7 +25,7 @@ func TestERPAccess_APanickingFunctionIsAFailedLookup(t *testing.T) {
 		return nil, nil
 	}, functions.WithPermission("invoice", plugincaps.ActionView), functions.WithReadOnly())
 
-	result, err := erp.access(everything).call(tenantCtx(), "getTaxSummary", nil)
+	result, err := erp.access(everything).Call(tenantCtx(), "getTaxSummary", nil)
 	if result != nil || apperr.HTTPStatus(err) != http.StatusInternalServerError {
 		t.Fatalf("result %v, err %v; want an internal error and no panic", result, err)
 	}
@@ -139,7 +139,7 @@ func TestAssistantStatus_AsksWhatIsOnOfferQuietly(t *testing.T) {
 	}
 	// A lookup that is actually run is checked aloud.
 	probe.silent = nil
-	_, _ = access.call(tenantCtx(), "getARAgingReport", nil)
+	_, _ = access.Call(tenantCtx(), "getARAgingReport", nil)
 	if len(probe.silent) != 1 || probe.silent[0] {
 		t.Errorf("a real call was checked silently: %v", probe.silent)
 	}

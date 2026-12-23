@@ -2,6 +2,7 @@
 // web/modules/*/*/module.ts — DO NOT EDIT BY HAND. Run `make menu` after changing any of them.
 import {
   BookOpenText,
+  CalendarClock,
   ChartColumn,
   ClipboardList,
   FileChartColumnIncreasing,
@@ -117,7 +118,7 @@ const menus: readonly ErpModuleMenu[] = [
     suite: 'analytics',
     title: 'Reports',
     description:
-      'Headline reports, sales and ledger transactions over any range of company days, a pivot builder, and the audit trail of who changed what.',
+      'Headline reports, sales and ledger transactions over any range of company days, a pivot builder, reports by email on a schedule, and the audit trail of who changed what.',
     icon: ChartColumn,
     category: 'Overview',
     order: 10,
@@ -133,6 +134,12 @@ const menus: readonly ErpModuleMenu[] = [
         backendModules: ['accounting'],
       },
       { path: 'pivot', title: 'Pivot builder', permission: 'reports:view', icon: Grid3x3 },
+      {
+        path: 'schedules',
+        title: 'Email schedules',
+        permission: 'reports:view',
+        icon: CalendarClock,
+      },
       { path: 'audit-log', title: 'Audit log', permission: 'audit_logs:view', icon: ScrollText },
     ],
   },

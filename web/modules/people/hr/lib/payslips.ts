@@ -111,7 +111,7 @@ export function latestIssuedPayslip<T extends Readonly<Record<string, unknown>>>
 /** A payslip read top to bottom: earnings to gross, what comes off to net, then the employer's share. */
 export function statementRows(slip: Pick<MyPayslip, 'lines' | 'totals'>): StatementRow[] {
   const lines = slip.lines.map((line) =>
-    line.type === 'unpaid_leave' ? { ...line, name: 'Unpaid leave' } : line,
+    line.type === 'unpaid_leave' ? { ...line, name: line.name || 'Unpaid leave' } : line,
   );
   return buildPayslipStatement(
     slip.totals,

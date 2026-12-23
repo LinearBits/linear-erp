@@ -8,6 +8,7 @@ import {
   ClipboardCheckIcon,
   FingerprintIcon,
   Grid3x3Icon,
+  HammerIcon,
   PackageOpenIcon,
   PackagePlusIcon,
   ReceiptIcon,
@@ -26,7 +27,13 @@ import {
   transferItemsSurface,
   transfersSurface,
 } from './flows';
-import { batchesSurface, receiptsSurface, serialsSurface, warehousesSurface } from './surfaces';
+import {
+  batchesSurface,
+  levelsSurface,
+  receiptsSurface,
+  serialsSurface,
+  warehousesSurface,
+} from './surfaces';
 
 /**
  * Inventory (linear-erp `domains/inventory` stock screens; backend modules
@@ -34,8 +41,10 @@ import { batchesSurface, receiptsSurface, serialsSurface, warehousesSurface } fr
  * adjustment posts on create, transfers and counts move through their
  * lifecycle actions, goods receipts are written by receiving a purchase
  * order (or quick-received without one); a posted receipt's goods go back to
- * the supplier from `return-to-supplier?receipt=<id>`. Counts are entered on the count
- * sheet (`count`) and reviewed line by line before approval (`counts/:id`).
+ * the supplier from `return-to-supplier?receipt=<id>`. Counts are started on
+ * `count`, counted by one or more people on the shared sheet (`count/:id`) and
+ * reviewed line by line before approval (`counts/:id`).
+ * `make` puts stocked items together from their parts.
  * Insight pages: warehouses side by side, the daily flow by movement type,
  * batch expiry, and a serial number's trace. The landing page is the stock dashboard; the reports read the valuation
  * and cost of goods sold. Labels print from the catalog (`/catalog/labels`).
@@ -86,6 +95,13 @@ export default defineModule({
       load: () => import('./pages/AdjustStockPage'),
     },
     {
+      path: 'make',
+      title: 'Make items',
+      permission: 'stocklevel:view',
+      icon: HammerIcon,
+      load: () => import('./pages/MakeItemsPage'),
+    },
+    {
       path: 'new-transfer',
       title: 'New transfer',
       permission: 'stocktransfer:create',
@@ -96,6 +112,14 @@ export default defineModule({
       path: 'count',
       title: 'Count stock',
       permission: 'stockcount:create',
+      icon: ClipboardCheckIcon,
+      load: () => import('./pages/CountStartPage'),
+    },
+    {
+      path: 'count/:id',
+      title: 'Count sheet',
+      permission: 'stockcount:create',
+      nav: false,
       icon: ClipboardCheckIcon,
       load: () => import('./pages/CountSheetPage'),
     },
@@ -113,6 +137,13 @@ export default defineModule({
       permission: 'batch:view',
       icon: CalendarClockIcon,
       load: () => import('./pages/BatchExpiryPage'),
+    },
+    {
+      path: 'batch-trace',
+      title: 'Trace a batch',
+      permission: 'batch:view',
+      icon: BoxesIcon,
+      load: () => import('./pages/BatchTracePage'),
     },
     {
       path: 'serial-trace',
@@ -251,6 +282,10 @@ export default defineModule({
             { value: 'transfer_in', label: 'Transfer in', tone: 'good' },
             { value: 'transfer_rollback', label: 'Transfer cancelled', tone: 'neutral' },
             { value: 'adjustment', label: 'Adjustment', tone: 'warn' },
+            { value: 'assembly_use', label: 'Used to make items', tone: 'accent' },
+            { value: 'assembly_make', label: 'Made from parts', tone: 'good' },
+            { value: 'assembly_unmake', label: 'Making undone', tone: 'neutral' },
+            { value: 'assembly_return', label: 'Part put back', tone: 'neutral' },
           ],
         },
         { key: 'quantity', label: 'Quantity', type: 'number', column: true },
@@ -327,6 +362,7 @@ export default defineModule({
         { key: 'created_at', label: 'Created', type: 'datetime', column: false, readOnly: true },
       ],
     }),
+    levelsSurface,
     transfersSurface,
     transferItemsSurface,
     reservationsSurface,

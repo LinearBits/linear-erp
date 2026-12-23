@@ -157,3 +157,17 @@ func TestPromise_ReceiptsOnTheDayAnOrderIsDueArriveFirst(t *testing.T) {
 		t.Fatalf("over-reserved with an order = %+v", owing)
 	}
 }
+
+func TestPromise_StockAnOrderHoldsFillsThatOrder(t *testing.T) {
+	// 10 on the shelf, all of it held by the one confirmed order for 10: the
+	// hold is the order's own, so nothing is taken off for it (Reserved 0).
+	full := Promise(PromiseInput{Today: promiseToday, OnHand: 10, Demands: []PromiseDemand{want("so", "2026-12-04", 10)}})
+	if full.Available != 10 || full.Short != 0 || len(full.Shortfalls) != 0 || full.PromisableNow != 0 {
+		t.Fatalf("a fully covered order = %+v", full)
+	}
+	// 10 on the shelf, 3 in a till cart, an order for 12: 5 short.
+	part := Promise(PromiseInput{Today: promiseToday, OnHand: 10, Reserved: 3, Demands: []PromiseDemand{want("so", "2026-12-04", 12)}})
+	if part.Available != 7 || part.Short != 5 || part.Unfilled != 5 {
+		t.Fatalf("a partly held order = %+v", part)
+	}
+}

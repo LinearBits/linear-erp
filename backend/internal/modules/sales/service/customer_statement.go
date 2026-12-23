@@ -1,14 +1,13 @@
 package service
 
 import (
-	"bytes"
 	"context"
-	"html/template"
 	"log/slog"
-	"strconv"
 	"strings"
 	"time"
 
+	"github.com/LinearBits/linear-erp/internal/platform/documents"
+	"github.com/LinearBits/linear-erp/internal/platform/email"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/logging"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
@@ -37,18 +36,43 @@ func (s *DefaultService) GetCustomerStatement(ctx context.Context, req CustomerS
 	if err != nil {
 		return nil, err
 	}
-	html, err := renderStatementEmail(st)
+	paper, err := s.statementPaper(ctx, st, true)
 	if err != nil {
 		return nil, err
 	}
-	return &CustomerStatementResponse{FinanceCustomerStatement: *st, HTML: html}, nil
+	html, err := paper.HTML(documents.Email{})
+	if err != nil {
+		return nil, err
+	}
+	out := &CustomerStatementResponse{FinanceCustomerStatement: *st, HTML: html}
+	if plugincaps.ShownCustomerEmail(ctx, s.auth, st.CustomerEmail) != st.CustomerEmail {
+		out.CustomerEmail = ""
+	}
+	return out, nil
 }
 
 func (s *DefaultService) customerStatement(ctx context.Context, req CustomerStatementRequest) (*plugincaps.FinanceCustomerStatement, error) {
 	if s.receivables == nil {
 		return nil, apperr.NotImplemented("customer statements need the finance module")
 	}
-	return s.receivables.CustomerStatement(ctx, req.CustomerID, req.From, req.To)
+	authz := pluginkit.AuthorizationFromRegistry(s.deps.Registry)
+	if _, limited := plugincaps.BranchLimit(ctx, authz, "invoice", plugincaps.ActionView); limited {
+		return nil, apperr.Forbidden("A statement covers what the customer owes in every branch, and your role covers some of them only.")
+	}
+	st, err := s.receivables.CustomerStatement(ctx, req.CustomerID, req.From, req.To)
+	if err != nil {
+		return nil, err
+	}
+	// The books know no owner: a role that sees only its own customers does
+	// not read another's account.
+	customer, err := s.Repo().Get(ctx, "Customer", st.CustomerID)
+	if err != nil && !apperr.IsNotFound(err) {
+		return nil, err
+	}
+	if customer != nil && !s.records.InScope(ctx, "Customer", customer) {
+		return nil, apperr.NotFound("Customer", req.CustomerID)
+	}
+	return st, nil
 }
 
 // emailCustomerStatement sends the customer's statement for a period. It is
@@ -72,90 +96,66 @@ func (s *DefaultService) emailCustomerStatement(ctx context.Context, req EmailSa
 	if to == "" {
 		return nil, apperr.Validation("the customer has no email address; enter one to send it to")
 	}
-	if to, err = receiptRecipient(to); err != nil {
-		return nil, err
-	}
-	html, err := renderStatementEmail(st)
+	addresses, err := documentRecipients(to)
 	if err != nil {
 		return nil, err
 	}
-	subject := "Statement " + statementDate(st.From) + " to " + statementDate(st.To)
+	paper, err := s.statementPaper(ctx, st, strings.TrimSpace(req.To) != "")
+	if err != nil {
+		return nil, err
+	}
+	pdf, err := paper.File()
+	if err != nil {
+		return nil, err
+	}
+	link, err := s.statementMailLink(ctx, st, strings.Join(addresses, ", "), strings.TrimSpace(req.To) != "")
+	if err != nil {
+		return nil, err
+	}
+	var body documents.Email
+	if link != nil {
+		body = link.email
+	}
+	html, err := paper.HTML(body)
+	if err != nil {
+		s.dropMailLink(ctx, link)
+		return nil, err
+	}
+	subject := "Statement " + documents.Day(st.From, time.UTC) + " to " + documents.Day(st.To, time.UTC)
 	if st.CompanyName != "" {
 		subject = st.CompanyName + ": " + subject
 	}
-	if err := s.mailer.SendRaw(ctx, to, subject, html); err != nil {
+	reached, err := email.SendEach(ctx, s.mailer.SendAsCompany, email.Message{
+		FromName: paper.Seller.Name, ReplyTo: paper.Seller.Email, Subject: subject, HTML: html, Attachments: []email.Attachment{pdf.Attachment()},
+	}, addresses)
+	if err != nil {
 		logging.InfraEvent(ctx, slog.LevelError, "sales.statement.email_failed",
 			slog.String("customer_id", req.ID), logging.ErrorAttr(err))
-		return nil, apperr.Internal("email delivery failed", err)
 	}
-	return &EmailSalesDocumentResponse{Status: "sent", To: to, Number: st.From + ".." + st.To, DocumentStatus: "sent"}, nil
-}
-
-type statementEmailLine struct {
-	Date, Description, Due, Debit, Credit, Balance string
-}
-
-type statementEmailView struct {
-	Company, Customer, From, To, Opening, Closing string
-	Lines                                         []statementEmailLine
-	Aging                                         [5]string
-}
-
-var statementEmailTemplate = template.Must(template.New("statement").Parse(`<!doctype html>
-<html><body style="font-family:Arial,Helvetica,sans-serif;color:#111;font-size:13px;margin:0;padding:24px">
-<div style="max-width:680px;margin:0 auto">
-<p style="margin:0;color:#555">{{.Company}}</p>
-<h2 style="margin:4px 0 12px;font-size:18px">Statement of account</h2>
-<p style="margin:0 0 12px">{{if .Customer}}To: {{.Customer}}<br>{{end}}Period: {{.From}} to {{.To}}</p>
-<table style="width:100%;border-collapse:collapse" cellpadding="6">
-<tr style="background:#f3f4f6;text-align:left"><th>Date</th><th>Details</th><th style="text-align:right">Charges</th><th style="text-align:right">Credits</th><th style="text-align:right">Balance</th></tr>
-<tr style="border-bottom:1px solid #e5e7eb"><td>{{.From}}</td><td>Balance brought forward</td><td></td><td></td><td style="text-align:right">{{.Opening}}</td></tr>
-{{range .Lines}}<tr style="border-bottom:1px solid #e5e7eb"><td>{{.Date}}</td><td>{{.Description}}{{if .Due}}<br><span style="color:#555">Due {{.Due}}</span>{{end}}</td><td style="text-align:right">{{.Debit}}</td><td style="text-align:right">{{.Credit}}</td><td style="text-align:right">{{.Balance}}</td></tr>
-{{end}}<tr><td></td><td><b>Balance due</b></td><td></td><td></td><td style="text-align:right"><b>{{.Closing}}</b></td></tr>
-</table>
-<table style="width:100%;border-collapse:collapse;margin-top:16px" cellpadding="6">
-<tr style="background:#f3f4f6"><th style="text-align:right">Current</th><th style="text-align:right">1-30 days</th><th style="text-align:right">31-60 days</th><th style="text-align:right">61-90 days</th><th style="text-align:right">Over 90 days</th></tr>
-<tr>{{range .Aging}}<td style="text-align:right">{{.}}</td>{{end}}</tr>
-</table>
-</div></body></html>`))
-
-func renderStatementEmail(st *plugincaps.FinanceCustomerStatement) (string, error) {
-	money := func(v float64) string {
-		return strings.TrimSpace(st.Currency + " " + strconv.FormatFloat(v, 'f', st.Decimals, 64))
+	if len(reached) == 0 {
+		s.dropMailLink(ctx, link)
+		return nil, email.DeliveryFailed(err)
 	}
-	amount := func(v float64) string {
-		if v == 0 {
-			return ""
+	out := &EmailSalesDocumentResponse{Status: "sent", Number: st.From + ".." + st.To, DocumentStatus: "sent"}
+	out.addressed(addresses, reached, func(to string) string {
+		if strings.TrimSpace(req.To) != "" {
+			return to
 		}
-		return money(v)
-	}
-	view := statementEmailView{
-		Company: st.CompanyName, Customer: st.CustomerName,
-		From: statementDate(st.From), To: statementDate(st.To),
-		Opening: money(st.OpeningBalance), Closing: money(st.ClosingBalance),
-		Aging: [5]string{money(st.Aging.Current), money(st.Aging.Days1To30), money(st.Aging.Days31To60),
-			money(st.Aging.Days61To90), money(st.Aging.Over90)},
-	}
-	for _, l := range st.Lines {
-		desc := l.Description
-		if l.Number != "" {
-			desc += " " + l.Number
-		}
-		view.Lines = append(view.Lines, statementEmailLine{
-			Date: statementDate(l.Date), Description: desc, Due: statementDate(l.DueDate),
-			Debit: amount(l.Debit), Credit: amount(l.Credit), Balance: money(l.Balance),
-		})
-	}
-	var buf bytes.Buffer
-	if err := statementEmailTemplate.Execute(&buf, view); err != nil {
-		return "", apperr.Internal("render statement email", err)
-	}
-	return buf.String(), nil
+		return plugincaps.ShownCustomerEmail(ctx, authz, to)
+	})
+	return out, nil
 }
 
-func statementDate(day string) string {
-	if t, err := time.Parse(time.DateOnly, day); err == nil {
-		return t.Format("2 Jan 2006")
+// statementMailLink is the link an emailed statement carries. It shows the
+// customer in full, so a statement sent to an address the caller typed has none
+// when their role hides some of that.
+func (s *DefaultService) statementMailLink(ctx context.Context, st *plugincaps.FinanceCustomerStatement, to string, typed bool) (*mailLink, error) {
+	if typed && s.checkShowsCustomer(ctx, st.CustomerID) != nil {
+		return nil, nil
 	}
-	return day
+	link, err := s.statementLink(ctx, st)
+	if err != nil {
+		return nil, err
+	}
+	return s.linkForMail(ctx, link, to, "")
 }

@@ -12,7 +12,7 @@ import {
   type EntitySurface,
   type ModuleTone,
 } from '@linearbits/sdk';
-import { isoDayOf } from './days';
+import { fieldDayOf } from './days';
 import { formatDate, formatDateTime, formatMoney } from './format';
 import { resolveDynamicDefault, type ErpFormDefaultContext } from './formDefaults';
 import {
@@ -204,7 +204,7 @@ export function formatFieldValue(
       return option?.label ?? humanize(String(value));
     }
     case 'date':
-      return formatDate(isoDayOf(value) ?? value) || String(value);
+      return formatDate(fieldDayOf(value) ?? value) || String(value);
     case 'datetime':
       return formatDateTime(value) || String(value);
     case 'number':
@@ -334,7 +334,8 @@ export function inputValueOf(
       return resolveDynamicDefault(field.defaultFrom, defaultContext);
     return '';
   }
-  if (field.type === 'date' && typeof value === 'string') return value.slice(0, 10);
+  if (field.type === 'date' && typeof value === 'string')
+    return fieldDayOf(value) ?? value.slice(0, 10);
   if (field.type === 'datetime' && typeof value === 'string') {
     const date = new Date(value);
     if (Number.isNaN(date.getTime())) return value.slice(0, 16);

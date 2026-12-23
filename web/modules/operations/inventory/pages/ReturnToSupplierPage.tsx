@@ -284,9 +284,9 @@ export default function ReturnToSupplierPage() {
     setDate(today);
   };
 
-  const billLink = (id: string, label: string) =>
+  const billLink = (surface: 'bills' | 'supplier-credits', id: string, label: string) =>
     can('invoice:view') ? (
-      <CardLink to={`${erpModulePath('finance', 'bills')}?record=${encodeURIComponent(id)}`}>
+      <CardLink to={`${erpModulePath('finance', surface)}?record=${encodeURIComponent(id)}`}>
         {label}
       </CardLink>
     ) : null;
@@ -329,7 +329,7 @@ export default function ReturnToSupplierPage() {
           </p>
           <p className={cn(chromeText.sm, 'text-ink2')}>
             {result.credit_note_id
-              ? 'The bill was already issued, so a draft credit note was raised. Issue it under Finance → Supplier bills.'
+              ? 'The bill was already issued, so a draft credit note was raised. It lowers what you owe once it is issued, under Finance → Supplier credit notes.'
               : result.bill_id
                 ? 'They were taken off the receipt’s draft bill.'
                 : 'No supplier bill needed changing.'}
@@ -337,8 +337,11 @@ export default function ReturnToSupplierPage() {
               ` The order is now ${status === 'received' ? 'fully received' : status.replace(/_/g, ' ')}.`}
           </p>
           <div className="flex flex-wrap gap-[var(--erp-gap,0.5rem)]">
-            {result.credit_note_id && billLink(result.credit_note_id, 'Open the credit note')}
-            {!result.credit_note_id && result.bill_id && billLink(result.bill_id, 'Open the bill')}
+            {result.credit_note_id &&
+              billLink('supplier-credits', result.credit_note_id, 'Open the credit note')}
+            {!result.credit_note_id &&
+              result.bill_id &&
+              billLink('bills', result.bill_id, 'Open the bill')}
             <CardLink to={erpModulePath('inventory', 'receipts')}>Goods receipts</CardLink>
             {open.length > 0 && (
               <Btn variant="quiet" onClick={again}>

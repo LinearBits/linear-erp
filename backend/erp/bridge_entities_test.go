@@ -11,7 +11,7 @@ func TestMCPEntitySecurityGuards(t *testing.T) {
 		"User", "user_session", "ApiKey", "OAuthToken", "tenant", "import_history",
 		"PasswordReset", "Role", "Permission", "WorkflowSecret", "Integration",
 		"SystemSetting", "TenantSetting", "CompanySettings", "CustomTokenStore",
-		"PartnerCredential", "WebhookDelivery", "PosTerminal",
+		"PartnerCredential", "WebhookDelivery", "WebhookDeliveryQueue", "IdempotencyRecord", "PosTerminal",
 	} {
 		if !isMCPEntityBlocked(blocked) {
 			t.Fatalf("expected %q to be blocked from MCP", blocked)

@@ -2,6 +2,7 @@ package hrsettings
 
 import (
 	"context"
+	"reflect"
 	"strings"
 	"testing"
 	"time"
@@ -42,8 +43,8 @@ func TestLoad_NothingSavedIsTodaysBehaviour(t *testing.T) {
 		t.Fatal(err)
 	}
 	want := Defaults()
-	if got != want || got.EmployeeNumberAuto || got.LeaveManagerHours != 48 || got.PayDay != 0 ||
-		got.UnpaidLeaveDayBasis != DayBasisWorkingDays || got.OvertimeEnabled || got.WorkdayStart != "" {
+	if !reflect.DeepEqual(got, want) || got.EmployeeNumberAuto || got.LeaveManagerHours != 48 || got.PayDay != 0 ||
+		got.UnpaidLeaveDayBasis != DayBasisWorkingDays || got.StandardDailyHours != 8 || got.HourlyHolidayPay != HolidayPayOff || got.StaffLoanRequests || got.CommissionWithPayroll || !got.CommissionTaxable || got.OvertimeEnabled || got.WorkdayStart != "" {
 		t.Fatalf("defaults = %+v", got)
 	}
 }
@@ -56,6 +57,7 @@ func TestSaveThenLoad_RoundTripsAndKeepsOneRowPerKey(t *testing.T) {
 		KeyLeaveManagerHours: 24, KeyWorkdayStart: "09:00", KeyLateGraceMinutes: 10,
 		KeyPayDay: 25, KeyUnpaidLeaveDayBasis: DayBasisCalendar30,
 		KeyOvertimeEnabled: true, KeyOvertimeAfterHours: 9.0, KeyOvertimeMultiplier: 2.0,
+		KeyCommissionWithPayroll: true, KeyCommissionPayName: " Shop commission ", KeyCommissionTaxable: false,
 	}
 	if err := Save(ctx, store, "t1", "c1", values); err != nil {
 		t.Fatal(err)
@@ -73,27 +75,30 @@ func TestSaveThenLoad_RoundTripsAndKeepsOneRowPerKey(t *testing.T) {
 	if !got.EmployeeNumberAuto || got.EmployeeNumberPrefix != "STAFF-" || got.EmployeeNumberDigits != 5 ||
 		got.LeaveManagerHours != 12 || got.WorkdayStart != "09:00" || got.LateGraceMinutes != 10 ||
 		got.PayDay != 25 || got.UnpaidLeaveDayBasis != DayBasisCalendar30 ||
-		!got.OvertimeEnabled || got.OvertimeAfterHours != 9 || got.OvertimeMultiplier != 2 {
+		!got.OvertimeEnabled || got.OvertimeAfterHours != 9 || got.OvertimeMultiplier != 2 ||
+		got.CommissionPay != (CommissionPay{CommissionWithPayroll: true, CommissionPayName: "Shop commission"}) {
 		t.Fatalf("loaded = %+v", got)
 	}
-	if other, _ := Load(ctx, store, "c2"); other != Defaults() {
+	if other, _ := Load(ctx, store, "c2"); !reflect.DeepEqual(other, Defaults()) {
 		t.Fatalf("another company read %+v", other)
 	}
 }
 
 func TestSave_RefusesBadValuesAndWritesNothing(t *testing.T) {
 	cases := map[string]any{
-		KeyEmployeeNumberPrefix: "EMP 1",
-		KeyEmployeeNumberDigits: 0,
-		KeyLeaveManagerHours:    0,
-		KeyWorkdayStart:         "25:00",
-		KeyLateGraceMinutes:     -1,
-		KeyPayDay:               32,
-		KeyUnpaidLeaveDayBasis:  "weekly",
-		KeyOvertimeAfterHours:   0.5,
-		KeyOvertimeMultiplier:   9.0,
-		KeyOvertimeEnabled:      "yes",
-		"probation_days":        30,
+		KeyEmployeeNumberPrefix:  "EMP 1",
+		KeyEmployeeNumberDigits:  0,
+		KeyLeaveManagerHours:     0,
+		KeyWorkdayStart:          "25:00",
+		KeyLateGraceMinutes:      -1,
+		KeyPayDay:                32,
+		KeyUnpaidLeaveDayBasis:   "weekly",
+		KeyOvertimeAfterHours:    0.5,
+		KeyOvertimeMultiplier:    9.0,
+		KeyOvertimeEnabled:       "yes",
+		KeyCommissionWithPayroll: 1.0,
+		KeyCommissionPayName:     "  ",
+		"probation_days":         30,
 	}
 	for key, value := range cases {
 		store := &memStore{}
@@ -173,5 +178,39 @@ func TestValidateRow_DigitsOnlyPrefixSaves(t *testing.T) {
 	}
 	if err := ValidateRow(CategoryHR, KeyEmployeeNumberPrefix, `"EMP 1"`); err == nil {
 		t.Fatal("a prefix with a space was accepted")
+	}
+}
+
+// What a leaver is paid ships with no figures, and a stored list that does not
+// hold together is refused.
+func TestLeavingSettings(t *testing.T) {
+	ctx := context.Background()
+	if d := Defaults(); d.LeavingMonthDays != 0 || len(d.ServiceTiers) != 0 || len(d.ServiceResignedTiers) != 0 || d.ServiceMinYears != 0 || d.ServiceMaxMonths != 0 {
+		t.Fatalf("defaults hold figures: %+v", d.Leaving)
+	}
+	store := &memStore{}
+	tiers := []ServiceTier{{FromYears: 0, Amount: 10, Unit: "days"}, {FromYears: 3, Amount: 0.5, Unit: "months"}}
+	if err := Save(ctx, store, "t1", "c1", map[string]any{KeyServiceTiers: tiers, KeyServiceResignedTiers: []ShareTier{{Percent: 25}}, KeyLeavingMonthDays: 26.0, KeyServiceTaxable: false}); err != nil {
+		t.Fatal(err)
+	}
+	got, err := Load(ctx, store, "c1")
+	if err != nil || !reflect.DeepEqual(got.ServiceTiers, tiers) || got.ServiceResignedTiers[0].Percent != 25 || got.LeavingMonthDays != 26 || got.ServiceTaxable || !got.LeavingLeaveTaxable {
+		t.Fatalf("loaded %+v, %v", got.Leaving, err)
+	}
+	for key, bad := range map[string]any{
+		KeyServiceTiers:         []ServiceTier{{FromYears: 2, Amount: 1, Unit: "days"}, {FromYears: 2, Amount: 1, Unit: "days"}},
+		KeyServiceResignedTiers: []ShareTier{{FromYears: 1, Percent: 50}},
+		KeyLeavingMonthDays:     40.0,
+		KeyServiceMaxMonths:     -1.0,
+		KeyServiceWholeYears:    "yes",
+	} {
+		if Validate(key, bad) == nil {
+			t.Errorf("%s accepted %v", key, bad)
+		}
+	}
+	for _, bad := range []any{"x", 5.0, []any{map[string]any{"from_years": 0.0, "amount": 1.0, "unit": "weeks"}}, []any{map[string]any{"years": 1.0}}} {
+		if Validate(KeyServiceTiers, bad) == nil {
+			t.Errorf("tiers accepted %v", bad)
+		}
 	}
 }

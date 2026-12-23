@@ -29,6 +29,7 @@ const (
 	saleAcctCustomerCredit = "customer_credit_liability"
 	saleAcctLoyalty        = "loyalty_expense"
 	saleAcctRevenue        = "sales_revenue"
+	saleAcctServiceCharge  = "service_charge_revenue"
 	saleAcctTaxPayable     = "sales_tax_payable"
 	saleAcctTipsPayable    = "tips_payable"
 	saleAcctCOGS           = "cost_of_goods_sold"
@@ -74,6 +75,8 @@ type saleCOGSLine struct {
 	Account string
 	// SerialNumbers are the units a returned line puts back, for its stock movement.
 	SerialNumbers []string
+	// Batches are the batch units a returned line puts back, for the same.
+	Batches []plugincaps.StockBatch
 	// WarehouseID is where a returned line goes back: the warehouse its sale
 	// line left from; empty means the sale's warehouse.
 	WarehouseID string
@@ -129,7 +132,7 @@ func classifyInventoryAccounts(ctx context.Context, repo plugincaps.CRUDPort, te
 //	   card liability, loyalty expense, ...), net of change
 //	Cr tax payable per tax rule, Cr tips payable, Cr gift card liability for
 //	   gift cards sold (their value is owed until redeemed, not revenue),
-//	   Cr revenue (net of discounts; it takes the rounding so the entry
+//	   Cr service charge income, Cr revenue (net of discounts; it takes the rounding so the entry
 //	   balances)
 //	Dr COGS / Cr inventory at cost for stocked lines with a known cost.
 func saleJournalLines(p saleParams, cogs []saleCOGSLine) []plugincaps.JournalLine {
@@ -168,6 +171,10 @@ func saleJournalLines(p saleParams, cogs []saleCOGSLine) []plugincaps.JournalLin
 		if sold := saleGiftCardsSold(p); sold > 0 {
 			lines = append(lines, plugincaps.JournalLine{AccountID: saleAcctGiftCard, Credit: sold, Description: desc + " (gift card sold)"})
 			credits += sold
+		}
+		if charge := saleServiceChargeNet(p); charge > 0 {
+			lines = append(lines, plugincaps.JournalLine{AccountID: saleAcctServiceCharge, Credit: charge, Description: desc + " (service charge)"})
+			credits += charge
 		}
 		revenue := saleRound(p, debits-credits)
 		switch {
@@ -259,7 +266,7 @@ func saleTaxByRule(p saleParams) []saleTaxLine {
 
 // saleCOGS values the sale's stocked lines at the unit cost recorded on the
 // sale's stock movement, the value inventory took off the books (zero for
-// stock that came in without a cost). Only a line with no movement (stock
+// stock that came in without a cost). A bundle costs what its parts did. Only a line with no movement (stock
 // not kept by inventory) falls back to the variant's or product's current
 // cost price. Lines of untracked products, services and products without a
 // cost are left out.
@@ -290,7 +297,7 @@ func (s *DefaultService) saleCOGS(ctx context.Context, repo plugincaps.CRUDPort,
 			return false
 		}
 		switch strings.ToLower(strings.TrimSpace(product.ProductType)) {
-		case "service", "non_inventory", "non-inventory", "digital":
+		case "service", "non_inventory", "non-inventory", "digital", plugincaps.ProductTypeBundle:
 			return false
 		}
 		return true
@@ -337,6 +344,10 @@ func (s *DefaultService) saleCOGS(ctx context.Context, repo plugincaps.CRUDPort,
 
 	var out []saleCOGSLine
 	for _, item := range p.Items {
+		if len(item.Components) > 0 {
+			out = append(out, componentCOGS(item, movementCost)...)
+			continue
+		}
 		product := p.ProductByID[item.ProductID]
 		if !isTrackedCOGSProduct(product, item.Quantity) {
 			continue

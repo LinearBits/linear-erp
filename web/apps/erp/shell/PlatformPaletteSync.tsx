@@ -88,7 +88,7 @@ export function PlatformPaletteSync() {
         });
         out.push({
           id: 'platform-role-access',
-          label: 'My role & permissions',
+          label: 'My roles & permissions',
           hint: 'Access inspector',
           keywords: ['role', 'permissions', 'access', 'rbac', 'what can i do', 'security'],
           run: () => openErpRoleAccess(),

@@ -89,7 +89,7 @@ func (s *DefaultService) activeEmployee(ctx context.Context, employeeID string) 
 		}
 		return nil, err
 	}
-	if !identity.EmploymentWorksTill(crud.Stringify(emp["employment_status"])) {
+	if !identity.EmployeeWorksTill(ctx, s.deps.CRUD, emp, s.deps.Now(ctx)) {
 		return nil, apperr.Validation("cashier is not an active employee")
 	}
 	return emp, nil
@@ -236,6 +236,7 @@ func (s *DefaultService) sessionScopeContext(ctx context.Context, payload map[st
 		BaseRoleType:     resolved.BaseRoleType,
 		EmployeeID:       resolved.EmployeeID,
 		RoleID:           resolved.RoleID,
+		Held:             resolved.Held,
 		CustomerID:       resolved.CustomerID,
 		SignupMode:       resolved.SignupMode,
 		TillRegisterID:   resolved.TillRegisterID,

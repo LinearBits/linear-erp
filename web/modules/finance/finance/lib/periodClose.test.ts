@@ -3,6 +3,7 @@ import {
   closeChecklist,
   closeSummary,
   defaultClosePeriod,
+  latestSignOffs,
   periodActions,
   readPeriods,
   type CloseInputs,
@@ -37,12 +38,15 @@ const PERIODS = readPeriods([
 ]);
 
 const LINKS: CloseInputs['links'] = {
+  schedules: '/erp/finance/recurring-journals',
   journals: '/j',
   saleJournals: '/s',
   expenses: '/e',
+  supplierCredits: '/c',
   trialBalance: '/t',
   subledger: '/r',
   depreciation: '/d',
+  tax: '/x',
   bank: '/b',
 };
 
@@ -73,6 +77,7 @@ describe('fiscal period close', () => {
       pendingSaleJournals: 1,
       pendingExpenses: 1,
       unpaidExpenses: 3,
+      draftSupplierCredits: 2,
       trialBalanced: false,
       trialDifference: -12.5,
       subledgerBalanced: false,
@@ -84,6 +89,7 @@ describe('fiscal period close', () => {
       ['journals', 'warn'],
       ['sale-journals', 'bad'],
       ['expenses', 'warn'],
+      ['supplier-credits', 'warn'],
       ['trial', 'bad'],
       ['subledger', 'warn'],
       ['depreciation', 'warn'],
@@ -93,7 +99,7 @@ describe('fiscal period close', () => {
     expect(checks.find((c) => c.key === 'depreciation')?.detail).toContain(
       'Run depreciation for 2026-10',
     );
-    expect(closeSummary(checks)).toEqual({ done: 0, total: 7, blockers: 2, warnings: 4 });
+    expect(closeSummary(checks)).toEqual({ done: 0, total: 8, blockers: 2, warnings: 5 });
   });
 
   it('passes a clean period and leaves out what it could not read', () => {
@@ -118,6 +124,39 @@ describe('fiscal period close', () => {
       'trial',
       'bank',
     ]);
+  });
+
+  it('reads the bank statements signed off to the period end', () => {
+    const bank = (signedOffTo?: readonly string[]) =>
+      closeChecklist({ period: PERIODS[1]!, today: TODAY, links: LINKS, signedOffTo }).find(
+        (c) => c.key === 'bank',
+      );
+    expect(bank([])?.state).toBe('unknown');
+    expect(bank(['2026-10-31', '2026-11-05'])?.state).toBe('ok');
+    const behind = bank(['2026-10-31', '2026-09-30', '2026-10-15']);
+    expect(behind).toMatchObject({ state: 'warn', count: 2 });
+    expect(behind?.detail).toContain('2026-09-30');
+    expect(
+      latestSignOffs([
+        { account_id: 'a', statement_date: '2026-10-31T00:00:00Z' },
+        { account_id: 'b', statement_date: '2026-09-30' },
+        { account_id: 'a', statement_date: '2026-09-30' },
+      ]),
+    ).toEqual(['2026-10-31', '2026-09-30']);
+  });
+
+  it('lists the copies and reversals a period still waits for', () => {
+    const review = (schedules: NonNullable<CloseInputs['schedules']>) =>
+      closeChecklist({ period: PERIODS[1]!, today: TODAY, links: LINKS, schedules }).find(
+        (c) => c.key === 'schedules',
+      );
+    expect(review({ unposted: 2, unwritten: 0, unreversed: 1 })).toMatchObject({
+      state: 'warn',
+      count: 3,
+      detail: 'The period still waits for 2 copies to post, 1 accrual not reversed.',
+      to: LINKS.schedules,
+    });
+    expect(review({ unposted: 0, unwritten: 0, unreversed: 0 })?.state).toBe('ok');
   });
 
   it('warns before closing a period that has not ended', () => {

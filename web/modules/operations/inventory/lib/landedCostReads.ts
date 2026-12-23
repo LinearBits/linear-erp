@@ -1,6 +1,6 @@
 import { collectPages } from '@erp/kit/collectPages';
 import type { ErpRecord } from '@erp/kit/entity';
-import { str } from '@erp/kit/supplyStock';
+import { num, str } from '@erp/kit/supplyStock';
 import { listEntities } from '@erp-platform/api/client';
 
 const RECEIPTS_SHOWN = 200;
@@ -14,17 +14,22 @@ const RECEIPT_FIELDS = [
   'status',
 ];
 
+export interface ReceiptCosts {
+  readonly count: number;
+  readonly total: number;
+}
+
 export interface LandedReceipts {
   readonly items: readonly ErpRecord[];
   readonly total: number;
-  /** Ids of the receipts in `items` that already have landed costs. */
-  readonly allocated: readonly string[];
+  /** The landed costs each receipt in `items` carries, reversed ones left out. */
+  readonly costs: ReadonlyMap<string, ReceiptCosts>;
 }
 
 /**
- * The latest received deliveries, and which of them already have landed
- * costs. That is asked of the server by receipt: the page lists only its
- * latest allocations, so an older one would leave its receipt looking open.
+ * The latest received deliveries, and the landed costs they already carry.
+ * That is asked of the server by receipt: the page lists only its latest
+ * allocations, so an older one would leave its receipt looking open.
  */
 export async function loadLandedReceipts(signal: AbortSignal): Promise<LandedReceipts> {
   const page = await listEntities('GoodsReceipt', {
@@ -35,19 +40,25 @@ export async function loadLandedReceipts(signal: AbortSignal): Promise<LandedRec
     signal,
   });
   const ids = page.items.map((r) => String(r.id));
-  if (ids.length === 0) return { items: page.items, total: page.total, allocated: [] };
+  const totals = new Map<string, ReceiptCosts>();
+  if (ids.length === 0) return { items: page.items, total: page.total, costs: totals };
   const costs = await collectPages((p, size) =>
     listEntities('LandedCost', {
       page: p,
       size,
       filter: { goods_receipt_id: { $in: ids } },
-      fields: ['id', 'goods_receipt_id'],
+      fields: ['id', 'goods_receipt_id', 'total_cost', 'status'],
       signal,
     }),
   );
-  return {
-    items: page.items,
-    total: page.total,
-    allocated: [...new Set(costs.items.map((c) => str(c['goods_receipt_id'])))],
-  };
+  for (const cost of costs.items) {
+    if (str(cost['status']) === 'reversed') continue;
+    const receipt = str(cost['goods_receipt_id']);
+    const before = totals.get(receipt);
+    totals.set(receipt, {
+      count: (before?.count ?? 0) + 1,
+      total: (before?.total ?? 0) + num(cost['total_cost']),
+    });
+  }
+  return { items: page.items, total: page.total, costs: totals };
 }

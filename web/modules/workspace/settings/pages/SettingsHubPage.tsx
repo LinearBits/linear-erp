@@ -8,6 +8,8 @@ import {
   LayoutTemplateIcon,
   LandmarkIcon,
   ListIcon,
+  ListPlusIcon,
+  MailIcon,
   ListTreeIcon,
   PackageIcon,
   PuzzleIcon,
@@ -154,6 +156,28 @@ export default function SettingsHubPage() {
         description: 'Turn the apps your business runs on or off.',
         keywords: 'modules plugins enable disable',
         summary: <AppsSummary />,
+      });
+    if (can('customfield:manage'))
+      out.push({
+        id: 'own-fields',
+        group: 'business',
+        to: erpModulePath('settings', 'own-fields'),
+        icon: ListPlusIcon,
+        title: 'Your own fields',
+        description: 'Add what your customers, products, orders and other records need to say.',
+        keywords: 'custom fields extra columns attributes properties',
+        summary: 'Customers · Products · Orders · Bills · Employees',
+      });
+    if (can('settings:configure'))
+      out.push({
+        id: 'email',
+        group: 'business',
+        to: erpModulePath('settings', 'email'),
+        icon: MailIcon,
+        title: 'Company email',
+        description: 'Send receipts, invoices and campaigns from your own address.',
+        keywords: 'smtp email sender from address mail server marketing',
+        summary: 'Mail server · Sender address · Campaign limit',
       });
     if (canAccounts)
       out.push({

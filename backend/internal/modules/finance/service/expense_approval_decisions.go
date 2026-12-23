@@ -15,6 +15,7 @@ import (
 	"github.com/LinearBits/linear-erp/internal/platform/logging"
 	"github.com/LinearBits/linear-erp/internal/platform/logicengine/route"
 	"github.com/LinearBits/linear-erp/internal/platform/observability"
+	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 )
 
@@ -23,6 +24,10 @@ import (
 // who filed it.
 func expenseOwner(expense map[string]any) map[string]any {
 	return map[string]any{"employee_id": expense["paid_by"], "created_by_id": expense["created_by_id"]}
+}
+
+func (s *DefaultService) expenseReviewers() entityplugin.Reviewers {
+	return entityplugin.Reviewers{Authz: s.authz, Resource: "expense", Action: plugincaps.ActionApprove}
 }
 
 // expenseDecisionStatuses are the statuses an expense awaits a decision in.
@@ -48,7 +53,7 @@ func (s *DefaultService) beginExpenseDecision(ctx context.Context, expenseID, ve
 	if !expenseDecisionStatuses[strings.ToLower(strings.TrimSpace(crud.Stringify(expense["status"])))] {
 		return tenant.ResolvedScope{}, nil, apperr.Validation("only pending expenses can be " + verb + "d")
 	}
-	if err := entityplugin.RejectSelfApproval(ctx, expenseOwner(expense), "expense"); err != nil {
+	if err := entityplugin.RejectSelfApproval(ctx, s.expenseReviewers(), expenseOwner(expense), "expense"); err != nil {
 		if verb == "reject" && apperr.IsForbidden(err) {
 			return tenant.ResolvedScope{}, nil, apperr.Forbidden("you cannot reject your own expense")
 		}
@@ -115,7 +120,7 @@ func (s *DefaultService) ApproveExpense(ctx context.Context, req types.ApproveEx
 	var budgetWarnings []string
 	txErr := s.withTx(ctx, func(txCtx context.Context, _ db.Tx) error {
 		var err error
-		updated, budgetWarnings, err = s.approveLockedExpense(txCtx, resolved, expenseID)
+		updated, budgetWarnings, err = s.approveLockedExpense(txCtx, resolved, expenseID, false)
 		return err
 	})
 	if txErr != nil {
@@ -167,15 +172,20 @@ func (s *DefaultService) RejectExpense(ctx context.Context, req types.RejectExpe
 // approveLockedExpense approves a pending expense inside the caller's
 // transaction: the row is locked, the budget checked, the expense accrued
 // (Dr expense / Cr employee payable) and the approval published.
-func (s *DefaultService) approveLockedExpense(txCtx context.Context, resolved tenant.ResolvedScope, expenseID string) (map[string]any, []string, error) {
+func (s *DefaultService) approveLockedExpense(txCtx context.Context, resolved tenant.ResolvedScope, expenseID string, inInbox bool) (map[string]any, []string, error) {
 	locked, err := s.lockPendingExpense(txCtx, resolved, expenseID, "approve")
 	if err != nil {
 		return nil, nil, err
 	}
 	// Whoever approves (directly, or as the last stage of the request in the
 	// Approvals inbox) is not the one the expense is reimbursed to or who filed it.
-	if err := entityplugin.RejectSelfApproval(txCtx, expenseOwner(locked), "expense"); err != nil {
-		return nil, nil, err
+	// The inbox itself lets whoever filed it decide only when none of its approvers
+	// is left to, which it alone knows.
+	filedIt := inInbox && tenant.FromContext(txCtx).UserID != "" && tenant.FromContext(txCtx).UserID == crud.Stringify(locked["created_by_id"])
+	if !filedIt {
+		if err := entityplugin.RejectSelfApproval(txCtx, s.expenseReviewers(), expenseOwner(locked), "expense"); err != nil {
+			return nil, nil, err
+		}
 	}
 	return s.finalizeExpenseApproval(txCtx, resolved, expenseID, locked, nil)
 }
@@ -244,7 +254,7 @@ func (s *DefaultService) applyExpenseChainOutcome(ctx context.Context, expenseID
 		return err
 	}
 	if decision == approvalchain.StatusApproved {
-		_, _, err = s.approveLockedExpense(ctx, resolved, expenseID)
+		_, _, err = s.approveLockedExpense(ctx, resolved, expenseID, true)
 		return err
 	}
 	if reason == "" {

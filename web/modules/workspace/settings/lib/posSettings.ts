@@ -11,7 +11,8 @@ export type PosFeature =
   | 'returns'
   | 'discounts'
   | 'customer_display'
-  | 'hospitality_mode';
+  | 'hospitality_mode'
+  | 'salesperson';
 
 export const POS_FEATURES: readonly {
   readonly key: PosFeature;
@@ -31,6 +32,11 @@ export const POS_FEATURES: readonly {
     label: 'Hospitality & KDS mode',
     hint: 'Enable table floor plan, modifiers, coursing, split checks, and the Kitchen Display.',
   },
+  {
+    key: 'salesperson',
+    label: 'Ask who sold it',
+    hint: 'The till asks who sold each order. They earn its commission instead of the cashier.',
+  },
 ];
 
 export type PosFeatureSwitches = Readonly<Record<PosFeature, boolean>>;
@@ -49,14 +55,19 @@ export function readFeatureSwitches(payload: unknown): PosFeatureSwitches {
     discounts: row['discounts'] === true,
     customer_display: row['customer_display'] === true,
     hospitality_mode: row['hospitality_mode'] === true,
+    salesperson: row['salesperson'] === true,
   };
 }
 
+/** The ways to pay at the till, the rule that switches each, and whether it is on before anyone sets it. */
 export const TENDERS = [
-  { key: 'cash', label: 'Cash' },
-  { key: 'card', label: 'Card' },
-  { key: 'store_credit', label: 'Store credit' },
-  { key: 'account_credit', label: 'On account' },
+  { key: 'cash', label: 'Cash', rule: 'accept_cash', on: true },
+  { key: 'card', label: 'Card', rule: 'accept_card', on: true },
+  { key: 'store_credit', label: 'Store credit', rule: 'accept_store_credit', on: true },
+  { key: 'account_credit', label: 'On account', rule: 'accept_account_credit', on: true },
+  { key: 'mobile_payment', label: 'Mobile wallet', rule: 'offer_mobile_payment', on: false },
+  { key: 'bank_transfer', label: 'Bank transfer', rule: 'offer_bank_transfer', on: false },
+  { key: 'check', label: 'Cheque', rule: 'offer_check', on: false },
 ] as const;
 
 const TILL_TIERS = ['cashier', 'supervisor', 'manager'] as const;
@@ -145,7 +156,11 @@ export function readTerminalConfig(payload: unknown): TerminalConfigView {
         }))
     : [];
   return {
-    tenders: TENDERS.map((t) => ({ key: t.key, label: t.label, on: tenders[t.key] !== false })),
+    tenders: TENDERS.map((t) => ({
+      key: t.key,
+      label: t.label,
+      on: (tenders[t.key] ?? t.on) !== false,
+    })),
     discountCaps: TILL_TIERS.filter((tier) => typeof caps[tier] === 'number').map((tier) => ({
       tier,
       percent: caps[tier] as number,

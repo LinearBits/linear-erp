@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
-import { PencilIcon, UserRoundIcon } from 'lucide-react';
-import { Skeleton } from '@linearbits/sdk/ui';
+import { useNavigate } from 'react-router-dom';
+import { GlobeIcon, MergeIcon, PencilIcon, UserRoundIcon } from 'lucide-react';
+import { Btn, Skeleton } from '@linearbits/sdk/ui';
 import { erpModulePath } from '@erp/erpPaths';
 import { pickRecordLabel } from '@erp/kit/entity';
 import { getEntity, listEntities } from '@erp-platform/api/client';
@@ -15,6 +16,8 @@ import { Segments } from '@erp/components/Segments';
 import { KpiStripSkeleton } from '@erp/components/CommerceBlocks';
 import { LoadFailed } from '@erp/components/HubParts';
 import { useBackendModuleOn } from '@erp/components/ErpRegistry';
+import { RecordActions, RecordTab, useRecordTabs } from '@erp/components/RecordExtensions';
+import { ErasedNotice, isErased, PrivacyRequestLink } from '@erp/components/PersonPrivacy';
 import { useUnsavedChanges } from '@erp/components/UnsavedChanges';
 import { RecordAutomationsButton } from '@erp/components/EntityAutomations';
 import { ActivityTimeline } from '../components/ActivityTimeline';
@@ -22,14 +25,17 @@ import { BalanceActions } from '../components/BalanceActions';
 import { CustomerDocuments, type DocumentKind } from '../components/CustomerDocuments';
 import { InteractionsPanel } from '../components/InteractionsPanel';
 import { FindCustomer } from '../components/ListParts';
+import { MergedNotice } from '../components/MergedNotice';
+import { MergeSheet } from '../components/MergeSheet';
 import { AccountStanding, CustomerBand } from '../components/ProfileHeader';
 import { ProfileOverview, type Membership } from '../components/ProfileOverview';
 import { countRecords, fetchLifetimeValue, fetchLoyaltyBalance } from '../lib/customerApi';
 import { text } from '../lib/customer360';
+import { profilePath } from '../lib/format';
 
 type Tab = 'overview' | 'activity' | DocumentKind | 'interactions';
 
-const DOCUMENT_KINDS: readonly Tab[] = [
+const DOCUMENT_KINDS: readonly string[] = [
   'orders',
   'invoices',
   'quotations',
@@ -37,7 +43,7 @@ const DOCUMENT_KINDS: readonly Tab[] = [
   'tickets',
 ] satisfies DocumentKind[];
 
-const isDocumentTab = (tab: Tab): tab is DocumentKind => DOCUMENT_KINDS.includes(tab);
+const isDocumentTab = (tab: string): tab is DocumentKind => DOCUMENT_KINDS.includes(tab);
 
 /** A count of one kind of the customer's records (`size: 1`, the total is what matters). */
 function useCount(entity: string, filter: Record<string, unknown>, enabled: boolean) {
@@ -119,8 +125,9 @@ function Profile({ id }: { readonly id: string }) {
   );
 
   const ticketsOn = on('tickets') && can('tickets:view');
+  const addedTabs = useRecordTabs('Customer');
   const tabs = useMemo(() => {
-    const list: { value: Tab; label: string }[] = [
+    const list: { value: Tab | string; label: string }[] = [
       { value: 'overview', label: 'Overview' },
       { value: 'activity', label: 'Activity' },
     ];
@@ -129,11 +136,13 @@ function Profile({ id }: { readonly id: string }) {
     if (can('quotations:view')) list.push({ value: 'quotations', label: 'Quotations' });
     if (on('pos') && can('sales:view')) list.push({ value: 'sales', label: 'Till sales' });
     if (ticketsOn) list.push({ value: 'tickets', label: 'Tickets' });
-    list.push({ value: 'interactions', label: 'Interactions' });
+    list.push({ value: 'interactions', label: 'Interactions' }, ...addedTabs);
     return list;
-  }, [can, on, ticketsOn]);
+  }, [can, on, ticketsOn, addedTabs]);
   const tabValues = useMemo(() => tabs.map((t) => t.value), [tabs]);
-  const [tab, writeTab] = useQueryParam<Tab>('tab', 'overview', { allowed: tabValues });
+  const [tab, writeTab] = useQueryParam<string>('tab', 'overview', { allowed: tabValues });
+  const navigate = useNavigate();
+  const [merging, setMerging] = useState(false);
   const [drafting, setDrafting] = useState(false);
   const { guard, prompt } = useUnsavedChanges(drafting, {
     title: 'Discard this interaction?',
@@ -178,6 +187,7 @@ function Profile({ id }: { readonly id: string }) {
   );
 
   const record = customer.data;
+  const open = !isErased(record) && !text(record?.['merged_into_id']);
   const name = record ? pickRecordLabel(record) : 'Customer';
   const subtitle = record
     ? [
@@ -188,7 +198,7 @@ function Profile({ id }: { readonly id: string }) {
         .join(' · ')
     : undefined;
 
-  const setTab = (next: Tab) => {
+  const setTab = (next: string) => {
     if (next !== tab) guard(() => writeTab(next, { push: true, resets: ['show'] }));
   };
   const refresh = () => {
@@ -220,9 +230,27 @@ function Profile({ id }: { readonly id: string }) {
               record={record}
             />
           )}
-          {can('customers:edit') && (
+          {record && <RecordActions entity="Customer" record={record} onChanged={refresh} />}
+          <PrivacyRequestLink kind="customer" id={id} record={record} />
+          {record && open && can('customers:archive') && (
+            <Btn
+              variant="quiet"
+              icon={<MergeIcon className="size-3.5" />}
+              onClick={() => setMerging(true)}
+            >
+              Merge
+            </Btn>
+          )}
+          {can('customers:edit') && open && (
             <>
               <BalanceActions customerId={id} name={name} record={record} onPosted={refresh} />
+              <ButtonLink
+                variant="quiet"
+                to={`${erpModulePath('customers', 'portal')}?id=${encodeURIComponent(id)}`}
+                icon={<GlobeIcon className="size-3.5" />}
+              >
+                Their page
+              </ButtonLink>
               <ButtonLink
                 variant="quiet"
                 to={`${erpModulePath('customers', 'directory')}?record=${encodeURIComponent(id)}`}
@@ -264,6 +292,8 @@ function Profile({ id }: { readonly id: string }) {
         </ErpStack>
       ) : (
         <ErpStack>
+          <ErasedNotice record={record} />
+          <MergedNotice record={record} />
           <CustomerBand name={name} record={record} />
 
           <AccountStanding
@@ -280,12 +310,7 @@ function Profile({ id }: { readonly id: string }) {
             label="Profile navigation"
             sticky
             start={
-              <Segments<Tab>
-                label="Profile sections"
-                value={tab}
-                onChange={setTab}
-                options={tabs}
-              />
+              <Segments label="Profile sections" value={tab} onChange={setTab} options={tabs} />
             }
           />
 
@@ -293,8 +318,8 @@ function Profile({ id }: { readonly id: string }) {
             <ProfileOverview
               customerId={id}
               record={record}
-              loyalty={loyaltyOn ? loyalty : null}
               membership={membershipsOn ? membership : null}
+              onChanged={refresh}
               onSeeAllActivity={() => setTab('activity')}
               onSeeAllInteractions={() => setTab('interactions')}
             />
@@ -304,10 +329,12 @@ function Profile({ id }: { readonly id: string }) {
 
           {isDocumentTab(tab) && <CustomerDocuments kind={tab} customerId={id} name={name} />}
 
+          <RecordTab entity="Customer" record={record} tab={tab} onChanged={refresh} />
+
           {tab === 'interactions' && (
             <InteractionsPanel
               customerId={id}
-              canLog={can('customers:edit')}
+              canLog={can('customers:edit') && open}
               guard={guard}
               onDraftChange={setDrafting}
             />
@@ -315,6 +342,17 @@ function Profile({ id }: { readonly id: string }) {
         </ErpStack>
       )}
       {prompt}
+      {merging && (
+        <MergeSheet
+          first={id}
+          onClose={() => setMerging(false)}
+          onMerged={(kept) => {
+            setMerging(false);
+            if (kept === id) refresh();
+            else void navigate(profilePath(kept));
+          }}
+        />
+      )}
     </ErpPage>
   );
 }

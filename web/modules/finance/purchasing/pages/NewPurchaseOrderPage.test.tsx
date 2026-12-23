@@ -9,9 +9,15 @@ const api = vi.hoisted(() => ({
   listEntities: vi.fn(),
   getEntity: vi.fn(),
   createEntity: vi.fn(),
+  callErpFunction: vi.fn(async (): Promise<unknown> => ({ prices: [] })),
 }));
+const session = vi.hoisted(() => ({ can: (_permission: string) => false }));
 vi.mock('@erp-platform/api/client', () => api);
-vi.mock('@erp/hooks/useErpSession', () => ({ useErpCurrency: () => 'USD' }));
+vi.mock('@erp/hooks/useErpSession', () => ({
+  useErpBootstrap: () => ({ data: undefined }),
+  useErpCan: () => session.can,
+  useErpCurrency: () => 'USD',
+}));
 vi.mock('@erp/components/ErpPage', () => ({
   ErpPage: ({ children }: { children: ReactNode }) => <main>{children}</main>,
 }));
@@ -29,6 +35,7 @@ vi.mock('@erp/components/RefPicker', () => ({
 
 afterEach(() => {
   cleanup();
+  session.can = () => false;
   vi.clearAllMocks();
 });
 
@@ -183,6 +190,60 @@ it('tracks line subtotals, restores a removed product and clears all prices on s
   expect(api.createEntity).not.toHaveBeenCalled();
 });
 
+it('fills in the supplier’s price for the quantity, and offers it again once another is typed', async () => {
+  api.getEntity.mockResolvedValue({ id: 'mill', currency: 'EUR' });
+  api.listEntities.mockResolvedValue({ items: [], total: 0 });
+  api.createEntity.mockResolvedValue({ id: 'order', order_number: 'PO-3' });
+  api.callErpFunction.mockImplementation((async (
+    _name: string,
+    args: { currency: string; items: { quantity: number }[] },
+  ) => ({
+    prices: args.items.map(({ quantity }) =>
+      quantity >= 100
+        ? { unit_price: 3.5, currency: args.currency, min_quantity: 100 }
+        : { unit_price: 4.125, currency: args.currency, min_quantity: 0 },
+    ),
+  })) as never);
+  render(
+    <MemoryRouter>
+      <NewPurchaseOrderPage />
+    </MemoryRouter>,
+  );
+  fireEvent.change(screen.getByRole('textbox', { name: 'Supplier' }), {
+    target: { value: 'mill' },
+  });
+  fireEvent.change(screen.getByRole('textbox', { name: 'Product' }), {
+    target: { value: 'flour' },
+  });
+  const price = () => screen.getByRole<HTMLInputElement>('spinbutton', { name: /Unit price/ });
+  await waitFor(() => expect(price().value).toBe('4.125'));
+  expect(api.callErpFunction).toHaveBeenLastCalledWith(
+    'getSupplierPrices',
+    { currency: 'EUR', items: [{ supplier_id: 'mill', product_id: 'flour', quantity: 1 }] },
+    expect.anything(),
+  );
+  fireEvent.change(screen.getByRole('spinbutton', { name: 'Quantity' }), {
+    target: { value: '100' },
+  });
+  const save = screen.getByRole('button', { name: 'Save draft purchase order' });
+  expect(save).toHaveProperty('disabled', true);
+  await waitFor(() => expect(price().value).toBe('3.5'));
+  expect(screen.getByText('Supplier’s price for 100 or more')).toBeTruthy();
+
+  fireEvent.change(price(), { target: { value: '9' } });
+  expect(screen.getByText(/Supplier’s price is €3\.50 for 100 or more/)).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: 'Use it' }));
+  expect(price().value).toBe('3.5');
+  await waitFor(() => expect(save).toHaveProperty('disabled', false));
+  fireEvent.submit(save.closest('form')!);
+  await waitFor(() => expect(api.createEntity).toHaveBeenCalledTimes(1));
+  expect(api.createEntity.mock.calls[0]?.[1]).toMatchObject({
+    currency: 'EUR',
+    items: [{ product_id: 'flour', quantity: 100, unit_price: 3.5 }],
+  });
+  api.callErpFunction.mockImplementation(async () => ({ prices: [] }));
+});
+
 it('blocks a product with only inactive variants and identifies the affected row', async () => {
   api.getEntity.mockResolvedValue({ id: 'branch', currency: 'USD' });
   api.listEntities.mockResolvedValue({
@@ -209,4 +270,56 @@ it('blocks a product with only inactive variants and identifies the affected row
     'disabled',
     true,
   );
+});
+
+it('delivers to a warehouse picked by name, or to the address typed', async () => {
+  session.can = (permission) => permission === 'warehouse:view';
+  api.getEntity.mockResolvedValue({ id: 'acme', currency: 'USD' });
+  api.listEntities.mockImplementation((entity: string) =>
+    Promise.resolve(
+      entity === 'Warehouse'
+        ? {
+            items: [
+              { id: 'w1', name: 'North warehouse', address: '4 Dock Road', city: 'Giza' },
+              { id: 'w2', name: 'No address yet' },
+            ],
+            total: 2,
+          }
+        : { items: [], total: 0 },
+    ),
+  );
+  api.createEntity.mockResolvedValue({ id: 'order', order_number: 'PO-3' });
+  render(
+    <MemoryRouter>
+      <NewPurchaseOrderPage />
+    </MemoryRouter>,
+  );
+  fireEvent.click(await screen.findByRole('button', { name: 'North warehouse' }));
+  const address = screen.getByRole('textbox', { name: /Delivery address/ });
+  expect(address).toHaveProperty('value', 'North warehouse, 4 Dock Road, Giza');
+  fireEvent.click(screen.getByRole('button', { name: 'No address yet' }));
+  expect(address).toHaveProperty('value', '');
+  fireEvent.click(screen.getByRole('button', { name: 'North warehouse' }));
+  fireEvent.change(screen.getByRole('textbox', { name: 'Supplier' }), {
+    target: { value: 'acme' },
+  });
+  fireEvent.change(screen.getByRole('textbox', { name: 'Product' }), { target: { value: 'box' } });
+  fireEvent.change(screen.getByRole('spinbutton', { name: /unit price/i }), {
+    target: { value: '3' },
+  });
+  const save = screen.getByRole('button', { name: 'Save draft purchase order' });
+  await waitFor(() => expect(save).toHaveProperty('disabled', false));
+  fireEvent.submit(save.closest('form')!);
+  await waitFor(() => expect(api.createEntity).toHaveBeenCalledTimes(1));
+  // The server writes the warehouse's address; a typed one is sent as it is.
+  expect(api.createEntity.mock.calls[0]?.[1]).toMatchObject({ warehouse_id: 'w1' });
+  expect(api.createEntity.mock.calls[0]?.[1]).not.toHaveProperty('shipping_address');
+  await waitFor(() => expect(save).toHaveProperty('disabled', false));
+  fireEvent.change(address, { target: { value: 'Back gate' } });
+  fireEvent.submit(save.closest('form')!);
+  await waitFor(() => expect(api.createEntity).toHaveBeenCalledTimes(2));
+  expect(api.createEntity.mock.calls[1]?.[1]).toMatchObject({
+    warehouse_id: 'w1',
+    shipping_address: { address: 'Back gate' },
+  });
 });

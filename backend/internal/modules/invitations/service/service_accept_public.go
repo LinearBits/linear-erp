@@ -11,6 +11,7 @@ import (
 
 	invtypes "github.com/LinearBits/linear-erp/internal/modules/invitations/types"
 	"github.com/LinearBits/linear-erp/internal/platform/db"
+	"github.com/LinearBits/linear-erp/internal/platform/entitlements"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/logging"
 	"github.com/LinearBits/linear-erp/internal/platform/observability"
@@ -217,7 +218,7 @@ func (s *DefaultService) AcceptInvitation(ctx context.Context, req invtypes.Invi
 				TenantID:  inv.TenantID,
 				CompanyID: inv.CompanyID,
 				FullName:  name,
-				Role:      inv.Role,
+				Roles:     inv.GivenRoles(),
 			}
 			if confirm {
 				input.Password = uuid.New().String() + "A1!"
@@ -244,13 +245,11 @@ func (s *DefaultService) AcceptInvitation(ctx context.Context, req invtypes.Invi
 			return nil
 		}
 		userID = account.ID
-		return s.userWrite.AddCompanyAccess(txCtx, plugincaps.UserCompanyAccessWrite{
-			ID:        uuid.New().String(),
-			UserID:    account.ID,
-			CompanyID: inv.CompanyID,
-			RoleType:  inv.Role,
-		})
+		return GiveRoles(txCtx, s.userWrite, account.ID, inv)
 	})
+	if entitlements.IsLimit(err) {
+		return nil, apperr.Conflict(NoRoomMessage)
+	}
 	if err != nil {
 		return nil, err
 	}
@@ -263,6 +262,23 @@ func (s *DefaultService) AcceptInvitation(ctx context.Context, req invtypes.Invi
 		return map[string]any{"success": true, "password_setup_emailed": true}, nil
 	}
 	return map[string]any{"success": true}, nil
+}
+
+// NoRoomMessage is what an invited person reads when the workspace's plan
+// covers nobody else: only an administrator there can do something about it.
+const NoRoomMessage = "This workspace has no free place for another person right now. Ask the person who invited you to make room, then open this link again."
+
+// GiveRoles gives an existing account the invitation's roles in its company.
+func GiveRoles(ctx context.Context, users plugincaps.UserWritePort, userID string, inv *invtypes.Invitation) error {
+	for _, role := range inv.GivenRoles() {
+		if err := users.AddCompanyAccess(ctx, plugincaps.UserCompanyAccessWrite{
+			ID: uuid.New().String(), UserID: userID, CompanyID: inv.CompanyID,
+			RoleType: role.RoleType, RoleID: role.RoleID, WarehouseIDs: role.WarehouseIDs,
+		}); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // errCannotConfirmEmail refuses a new account from a shared invitation link

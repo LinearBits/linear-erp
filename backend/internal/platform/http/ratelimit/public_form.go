@@ -5,7 +5,6 @@ import (
 	"net/http"
 	"time"
 
-	"github.com/go-chi/httprate"
 	"github.com/redis/go-redis/v9"
 
 	"github.com/LinearBits/linear-erp/internal/platform/logging"
@@ -14,11 +13,10 @@ import (
 // PublicFormRateLimitMiddleware limits an unauthenticated form endpoint (a
 // contact or demo-request form) to limit submissions per window per client IP.
 // The bucket is the form's own (policy), so a flood of submissions cannot use
-// up the sign-in budget of everyone behind the same address. With Redis the
-// budget is shared by every replica; without it, or while Redis fails, it is
-// per instance.
+// up the sign-in budget of everyone behind the same address. Every
+// replica shares the budget, except while a configured Redis fails.
 func PublicFormRateLimitMiddleware(rdb *redis.Client, policy string, limit int, window time.Duration) func(http.Handler) http.Handler {
-	memory := httprate.LimitBy(limit, window, func(r *http.Request) (string, error) {
+	memory := limitBy(policy, limit, window, func(r *http.Request) (string, error) {
 		return policy + ":" + rateLimitKey(r), nil
 	})
 	return func(next http.Handler) http.Handler {

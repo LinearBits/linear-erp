@@ -22,8 +22,9 @@ import {
   type RefundSide,
 } from '@erp/kit/refundCredit';
 import { createRetryKey } from '@erp/kit/retryKey';
-import { callErpFunction, listEntities } from '@erp-platform/api/client';
+import { callErpFunction } from '@erp-platform/api/client';
 import { invalidateErpResources, useErpResource } from '@erp-platform/api/useErpResource';
+import { CashAccountSelect, useCashAccounts } from './CashAccountSelect';
 import { ErpFormError, focusFirstInvalid } from './ErpFormError';
 import { Sheet } from './Sheet';
 import { useUnsavedChanges } from './UnsavedChanges';
@@ -100,21 +101,7 @@ export function RefundCreditSheet({
   const toast = useToast();
   const supplier = side === 'payable';
   const currencies = useMemo(() => refundableCurrencies(credit), [credit]);
-  // Finance takes refunds into and out of cash or bank accounts only.
-  const accounts = useErpResource('entity:Account:refund-cash-bank', (signal) =>
-    listEntities('Account', {
-      filter: {
-        account_type: 'asset',
-        // The server compares the subtype lowercased; a stored "Bank" counts.
-        account_subtype: { $in: ['cash', 'bank', 'Cash', 'Bank', 'CASH', 'BANK'] },
-        is_active: true,
-      },
-      sort: 'account_code',
-      size: 100,
-      fields: ['id', 'account_code', 'account_name'],
-      signal,
-    }),
-  );
+  const accounts = useCashAccounts();
   const formRef = useRef<HTMLFormElement>(null);
   const retry = useRef(createRetryKey());
   const today = localIsoDay();
@@ -331,28 +318,13 @@ export function RefundCreditSheet({
             }
             error={fieldError('accountId')}
           >
-            <select
-              className={cn(INPUT_CLS, 'erp-select')}
+            <CashAccountSelect
+              accounts={accounts}
               name="payment_account_id"
               value={accountId}
               required
-              onChange={(e) => edit('accountId', setAccountId)(e.target.value)}
-            >
-              <option value="">
-                {accounts.data
-                  ? accounts.data.items.length
-                    ? 'Choose an account…'
-                    : 'No active cash or bank accounts'
-                  : accounts.error
-                    ? "Couldn't load accounts. Close and try again."
-                    : 'Loading accounts…'}
-              </option>
-              {(accounts.data?.items ?? []).map((a) => (
-                <option key={String(a['id'])} value={String(a['id'])}>
-                  {[a['account_code'], a['account_name']].filter(Boolean).join(' · ')}
-                </option>
-              ))}
-            </select>
+              onChange={edit('accountId', setAccountId)}
+            />
           </Field>
           {accounts.data && accounts.data.items.length === 0 && (
             <p className={cn(chromeText.xs, 'text-warn')}>

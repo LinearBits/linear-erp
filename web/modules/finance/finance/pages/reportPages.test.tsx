@@ -62,7 +62,8 @@ vi.mock('@erp/components/ErpPage', () => ({
 import AccountLedgerPage from './AccountLedgerPage';
 import BalanceSheetPage from './BalanceSheetPage';
 import CashFlowPage from './CashFlowPage';
-import CostCenterSpendPage from './CostCenterSpendPage';
+import ConsolidatedPage from './ConsolidatedPage';
+import CostCenterProfitPage from './CostCenterProfitPage';
 import ProfitLossPage from './ProfitLossPage';
 import StatementsHubPage from './StatementsHubPage';
 import { rangeTitle } from '../lib/periods';
@@ -175,12 +176,6 @@ function seed() {
     total: 2,
     hasMore: false,
   };
-  mocks.answers['entity:CostCenter:finance-spend'] = {
-    items: [{ id: 'cc1', code: 'CC-1', name: 'Head office', status: 'active' }],
-    total: 1,
-    hasMore: false,
-  };
-  mocks.answers['entity:Expense:finance-cost-centers'] = { items: [], total: 0, hasMore: false };
 }
 
 function Where() {
@@ -277,37 +272,202 @@ describe('Account ledger', () => {
   });
 });
 
-describe('Spend by cost center', () => {
-  it('lists the cost centers and offers them all back when the filter hides every one', () => {
-    renderAt(<CostCenterSpendPage />, '/?from=2026-01-01&to=2026-11-30');
-    expect(screen.getByRole('table', { name: 'Spend by cost center' })).toBeTruthy();
-    fireEvent.click(screen.getByRole('switch', { name: 'Only with spend or budget' }));
-    expect(screen.getByText('No cost center has spend or a budget')).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: 'Show every cost center' }));
-    expect(screen.getByRole('table', { name: 'Spend by cost center' })).toBeTruthy();
+const part = (sales: number, rent: number) => ({
+  ...PROFIT_LOSS,
+  revenue: { sales, service_income: 0, other_income: 0 },
+  expenses: { ...PROFIT_LOSS.expenses, salaries: 0, rent },
+  total_revenue: sales,
+  total_cogs: 0,
+  gross_profit: sales,
+  total_expenses: rent,
+  net_profit: sales - rent,
+});
+
+describe('Profit by cost center', () => {
+  const center = (id: string, name: string, statement: object) => ({
+    cost_center_id: id,
+    code: id.toUpperCase(),
+    name,
+    kind: 'branch',
+    active: true,
+    statement,
   });
 
-  it('reads the expenses of its own period and says when it could not read them all', () => {
-    seed();
-    mocks.answers['entity:Expense:finance-cost-centers:2025-01-01:2025-03-31'] = {
-      items: [
+  it('splits the statement and adds up to the company', () => {
+    mocks.answers['fn:getProfitLossByCostCenter:'] = {
+      columns: [center('city', 'City', part(900, 300)), center('idle', 'Idle', part(0, 0))],
+      unassigned: part(300, 100),
+      total: part(1200, 400),
+    };
+    renderAt(<CostCenterProfitPage />, '/?from=2026-01-01&to=2026-11-30');
+    const table = screen.getByRole('table', { name: 'Profit by cost center' });
+    const row = (name: RegExp) => within(table).getByRole('row', { name });
+    expect(within(row(/City/)).getByText('$600.00')).toBeTruthy();
+    expect(within(row(/^Unassigned/)).getByText('$200.00')).toBeTruthy();
+    expect(within(row(/^Company/)).getByText('$800.00')).toBeTruthy();
+    const statement = screen.getByRole('table', { name: 'Statement by cost center' });
+    expect(
+      within(statement)
+        .getAllByRole('columnheader')
+        .map((h) => h.textContent),
+    ).toEqual(['Line', 'City', 'Unassigned', 'Company']);
+    fireEvent.click(screen.getByRole('switch', { name: 'Only with postings or a budget' }));
+    expect(within(table).queryByText('Idle')).toBeNull();
+  });
+
+  it('offers them all back when the filter hides every one', () => {
+    mocks.answers['fn:getProfitLossByCostCenter:'] = {
+      columns: [center('idle', 'Idle', part(0, 0))],
+      unassigned: part(300, 100),
+      total: part(300, 100),
+    };
+    renderAt(<CostCenterProfitPage />, '/?from=2026-01-01&to=2026-11-30');
+    if (!screen.queryByText('No cost center has postings or a budget')) {
+      fireEvent.click(screen.getByRole('switch', { name: 'Only with postings or a budget' }));
+    }
+    expect(screen.getByText('No cost center has postings or a budget')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Show every cost center' }));
+    expect(screen.getByRole('table', { name: 'Profit by cost center' })).toBeTruthy();
+  });
+});
+
+describe('ConsolidatedPage', () => {
+  const company = (id: string, name: string, more: object = {}) => ({
+    id,
+    name,
+    currency: 'USD',
+    included: true,
+    rate: 1,
+    ...more,
+  });
+  const report = {
+    currency: 'USD',
+    companies: [
+      company('c1', 'Main Co'),
+      company('c2', 'Europe Co', { currency: 'EUR', rate: 1.2, rate_day: '2026-01-31' }),
+    ],
+    unreadable: 1,
+    missing_rates: [],
+    trial_balance: [
+      {
+        code: '1000',
+        name: 'Cash',
+        type: 'asset',
+        amounts: [900, -100],
+        elimination: 0,
+        total: 800,
+      },
+      {
+        code: '4000',
+        name: 'Sales',
+        type: 'revenue',
+        amounts: [-900, 100],
+        elimination: 0,
+        total: -800,
+      },
+    ],
+    total_debit: 800,
+    total_credit: 800,
+    profit_loss: [part(900, 300), part(300, 100)],
+    total_profit_loss: part(1200, 400),
+    elimination_profit_loss: part(0, 0),
+    mismatches: [],
+    outside_links: 0,
+  };
+  const show = (answer: object) => {
+    mocks.answers['fn:getConsolidatedStatements:'] = answer;
+    renderAt(<ConsolidatedPage />, '/?from=2026-01-01&to=2026-11-30');
+  };
+
+  it('adds the companies up and says when nothing between them is taken out', () => {
+    show(report);
+    expect(screen.getByText(/^Nothing is taken out for what these companies owe/)).toBeTruthy();
+    expect(screen.getByText(/1 more company is left out/)).toBeTruthy();
+    const statement = screen.getByRole('table', { name: 'Profit and loss of the companies' });
+    expect(
+      within(statement)
+        .getAllByRole('columnheader')
+        .map((h) => h.textContent),
+    ).toEqual(['Line', 'Main Co', 'Europe Co', 'Total']);
+    const balance = screen.getByRole('table', { name: 'Trial balance of the companies' });
+    const total = within(balance).getByRole('row', { name: /^Total/ });
+    expect(within(total).getAllByText('$800.00')).toHaveLength(2);
+    expect(screen.getByLabelText('1 EUR in USD').getAttribute('placeholder')).toBe('1.2');
+  });
+
+  it('shows what is taken out between the companies and what does not match', () => {
+    show({
+      ...report,
+      trial_balance: [
         {
-          id: 'e1',
-          paid_by: 'x',
-          amount: 70,
-          expense_date: '2025-02-03T00:00:00Z',
-          status: 'paid',
+          code: '1100',
+          name: 'Receivable',
+          type: 'asset',
+          amounts: [500, 0],
+          elimination: -300,
+          total: 200,
         },
       ],
-      total: 30_000,
-    };
-    render(
-      <MemoryRouter initialEntries={['/?from=2025-01-01&to=2025-03-31']}>
-        <CostCenterSpendPage />
-      </MemoryRouter>,
+      elimination_profit_loss: part(-300, -300),
+      mismatches: [
+        {
+          kind: 'invoices',
+          company_id: 'c1',
+          other_company_id: 'c2',
+          currency: 'EUR',
+          amount: 500,
+          other_amount: 300,
+          difference: 200,
+        },
+      ],
+      outside_links: 1,
+    });
+    expect(screen.getByText(/taken out where both say the same/).textContent).toMatch(
+      /still in stock is not.*left out here are still in the totals/,
     );
-    const figures = screen.getByLabelText('Cost center spend');
-    expect(within(figures).getByText('$70.00')).toBeTruthy();
-    expect(screen.getByText(/Showing 1 of 30,000 expenses, the newest first\./)).toBeTruthy();
+    const statement = screen.getByRole('table', { name: 'Profit and loss of the companies' });
+    expect(
+      within(statement)
+        .getAllByRole('columnheader')
+        .map((h) => h.textContent),
+    ).toEqual(['Line', 'Main Co', 'Europe Co', 'Between them', 'Total']);
+    const balance = screen.getByRole('table', { name: 'Trial balance of the companies' });
+    expect(within(balance).getByText('-$300.00')).toBeTruthy();
+    const mismatch = within(
+      screen.getByRole('table', { name: 'Amounts that do not match' }),
+    ).getByRole('row', { name: /Main Co/ });
+    expect(mismatch.textContent).toBe(
+      'Main CoUnpaid invoices€500.00Europe CoUnpaid bills€300.00€200.00',
+    );
+  });
+
+  it('keeps at least one company ticked', () => {
+    show(report);
+    fireEvent.click(screen.getByRole('checkbox', { name: /Europe Co/ }));
+    expect(screen.getByRole('checkbox', { name: /Europe Co/ })).toHaveProperty('checked', false);
+    expect(screen.getByRole('checkbox', { name: /Main Co/ })).toHaveProperty('disabled', true);
+  });
+
+  it('asks for a rate before it adds another currency up', () => {
+    show({
+      ...report,
+      companies: [report.companies[0], company('c2', 'Europe Co', { currency: 'EUR', rate: 0 })],
+      missing_rates: ['EUR'],
+      trial_balance: [],
+      profit_loss: [],
+    });
+    expect(screen.getByText('Enter a rate for EUR to add these companies up.')).toBeTruthy();
+    expect(screen.queryByRole('table')).toBeNull();
+    const field = screen.getByLabelText('1 EUR in USD');
+    fireEvent.change(field, { target: { value: '0' } });
+    expect(screen.getByText('Enter a rate above zero.')).toBeTruthy();
+    fireEvent.change(field, { target: { value: '1.3' } });
+    fireEvent.blur(field);
+    expect(screen.getByText('Your own rate')).toBeTruthy();
+  });
+
+  it('says when there is only one company to show', () => {
+    show({ ...report, companies: [report.companies[0]], unreadable: 0 });
+    expect(screen.getByText('Only one company to show')).toBeTruthy();
   });
 });

@@ -17,6 +17,8 @@ import { areBackendCodesEnabled } from '@linearbits/sdk';
 import { callErpFunction, listEntities } from '@erp-platform/api/client';
 import { useErpResource } from '@erp-platform/api/useErpResource';
 import { useErpBootstrap, useErpCan, useErpCurrency } from '@erp/hooks/useErpSession';
+import { useOwnBranches } from '@erp/hooks/useRoleView';
+import { returnRequestPath } from '@erp/hooks/useReturnRequestPath';
 import { useScreenPref } from '@erp/hooks/useScreenPref';
 import { BreakdownList, StatTile } from '@erp/components/charts/StatParts';
 import { ErpPage } from '@erp/components/ErpPage';
@@ -77,7 +79,8 @@ function loadRefunds(from: string, signal: AbortSignal) {
 
 /**
  * `/erp/returns`: the returns hub (linear-erp `RmaHub` and `ReturnsCrossLinks`):
- * RMA requests on a board whose moves are submit, approve, and reject; refunds
+ * RMA requests on a board whose moves are submit, approve, and reject (a card
+ * opens the request, to receive and settle it); refunds
  * given at the till by how they were paid back; and each return linked to its
  * sale, that sale's invoice (whose page lists its credit notes), and the customer.
  */
@@ -88,8 +91,10 @@ export default function ReturnsHubPage() {
   const rmaOn = areBackendCodesEnabled(['rma'], enabled) && can('rma_requests:view');
   const refundsOn = areBackendCodesEnabled(['returns'], enabled) && can('returns:view');
   // Listing and settling refunds a terminal or gateway still owes is a till
-  // manager's job: the server asks for sales:void on both.
-  const settleOn = refundsOn && can('sales:void');
+  // manager's job: the server asks for sales:void on both, and lists the whole
+  // company's, so not to somebody held to some branches.
+  const companyWide = useOwnBranches().length === 0;
+  const settleOn = refundsOn && companyWide && can('sales:void');
   const [span, setSpan] = useScreenPref<Span>('window', '30', { allowed: SPAN_VALUES });
   const [showVoided, setShowVoided] = useScreenPref<boolean>('showVoided', true);
   const today = localIsoDay();
@@ -153,7 +158,7 @@ export default function ReturnsHubPage() {
             }}
           />
           {rmaOn && can('rma_requests:create') && (
-            <NewButton noun="RMA request" to={`${RMA_REQUESTS}?new=1`} />
+            <NewButton noun="RMA request" to={returnRequestPath()} />
           )}
         </>
       }
@@ -201,7 +206,7 @@ export default function ReturnsHubPage() {
                       id: 'new-rma',
                       label: 'New RMA',
                       icon: PackageXIcon,
-                      to: `${RMA_REQUESTS}?new=1`,
+                      to: returnRequestPath(),
                     },
                   ]
                 : []),
@@ -226,9 +231,9 @@ export default function ReturnsHubPage() {
               )}
               {rmaFigures && (
                 <StatTile
-                  label="Approved"
+                  label="Goods on the way"
                   value={formatCount(totals['approved'] ?? 0)}
-                  hint={`${formatCount(totals['rejected'] ?? 0)} rejected`}
+                  hint={`${formatCount(totals['received'] ?? 0)} arrived, to settle`}
                   icon={PackageXIcon}
                   to={`${RMA_REQUESTS}?status=approved`}
                 />

@@ -9,6 +9,7 @@ import (
 	"github.com/LinearBits/linear-erp/internal/modules/sales/types"
 	"github.com/LinearBits/linear-erp/internal/pkg/validitywindow"
 	"github.com/LinearBits/linear-erp/internal/platform/crud"
+	"github.com/LinearBits/linear-erp/internal/platform/membershiprule"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
 )
 
@@ -31,6 +32,24 @@ type pricingRequestCache struct {
 	customerRows map[string][]map[string]any
 	// floors holds each answer of the minimum-price rule by its exact inputs.
 	floors map[minPriceFloorInput]float64
+	// membershipRules holds the tier rule's answer by customer and tier.
+	membershipRules map[string]membershiprule.Result
+}
+
+func (c *pricingRequestCache) membershipRule(key string) (membershiprule.Result, bool) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	rule, ok := c.membershipRules[key]
+	return rule, ok
+}
+
+func (c *pricingRequestCache) storeMembershipRule(key string, rule membershiprule.Result) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.membershipRules == nil {
+		c.membershipRules = map[string]membershiprule.Result{}
+	}
+	c.membershipRules[key] = rule
 }
 
 // minPriceFloorInput is everything the minimum-price rule is given. Two

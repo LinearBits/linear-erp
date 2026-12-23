@@ -10,7 +10,7 @@ import {
 } from './assignments';
 import {
   buildMatrix,
-  diffGrants,
+  addedGrants,
   extraActions,
   grantFor,
   grants,
@@ -68,16 +68,11 @@ describe('permission matrix', () => {
     expect(buildMatrix(same, { differencesOnly: true })).toEqual([]);
   });
 
-  it('diffs a template against its base role', () => {
+  it('lists what a template adds to its base role', () => {
     const base = idx({ sale: { view: true, create: true }, report: { view: true } });
     const next = idx({ sale: { view: true }, customer: { view: true, edit: true } });
-    const diff = diffGrants(base, next);
-    expect(diff.added).toEqual([
-      { resource: 'customer', label: 'Customer', actions: ['edit', 'view'] },
-    ]);
-    expect(diff.removed.map((c) => [c.resource, c.actions])).toEqual([
-      ['report', ['view']],
-      ['sale', ['create']],
+    expect(addedGrants(base, next)).toEqual([
+      { resource: 'customer', label: 'Customers', actions: ['edit', 'view'] },
     ]);
   });
 

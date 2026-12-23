@@ -30,6 +30,8 @@ export interface LandedCostLineDraft {
 export interface LandedCostDraft {
   readonly receiptId: string;
   readonly method: LandedCostMethod;
+  /** The number of the carrier's or customs bill. */
+  readonly reference: string;
   readonly lines: readonly LandedCostLineDraft[];
 }
 
@@ -37,6 +39,7 @@ export const EMPTY_LINE: LandedCostLineDraft = { type: 'freight', description: '
 
 export interface AllocateLandedCostsPayload {
   readonly goods_receipt_id: string;
+  readonly bill_reference?: string;
   readonly allocation_method: LandedCostMethod;
   readonly costs: readonly { cost_type: string; description?: string; amount: number }[];
 }
@@ -87,7 +90,12 @@ export function buildLandedCostPayload(
   }
   return {
     ok: true,
-    payload: { goods_receipt_id: draft.receiptId, allocation_method: draft.method, costs },
+    payload: {
+      goods_receipt_id: draft.receiptId,
+      allocation_method: draft.method,
+      ...(draft.reference.trim() ? { bill_reference: draft.reference.trim() } : {}),
+      costs,
+    },
   };
 }
 

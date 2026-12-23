@@ -14,13 +14,14 @@ import (
 
 	"github.com/LinearBits/linear-erp/internal/modules/system/types"
 	"github.com/LinearBits/linear-erp/internal/platform/db"
+	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 )
 
 func TestWorkspacePoliciesDBPaths(t *testing.T) {
 	ctx := workspaceTenantContext()
 	pool := &workspacePhase2Pool{
-		row: workspacePhase2Row{values: []any{"admins"}},
+		row: workspacePhase2Row{values: []any{"admins", (*int)(nil)}},
 		tag: pgconn.NewCommandTag("UPDATE 1"),
 	}
 	svc := &DefaultService{dbPool: pool}
@@ -38,7 +39,7 @@ func TestWorkspacePoliciesDBPaths(t *testing.T) {
 	if err != nil {
 		t.Fatalf("update policies: %v", err)
 	}
-	if updated.MfaEnforcement != "admins" || !strings.Contains(pool.lastExecSQL, "mfa_enforcement = $2") {
+	if updated.MfaEnforcement != "all" || !strings.Contains(pool.lastExecSQL, "mfa_enforcement = $2") {
 		t.Fatalf("expected update query and response, sql=%q res=%+v", pool.lastExecSQL, updated)
 	}
 
@@ -51,35 +52,38 @@ func TestWorkspacePoliciesDBPaths(t *testing.T) {
 	}
 }
 
-func TestDeleteTenantWorkspaceDBPaths(t *testing.T) {
-	ctx := workspaceTenantContext()
-
+// The delete itself, the typed name and the restore are covered on a real
+// database by TestWorkspaceLifecycle in package erp.
+func TestDeleteTenantWorkspaceRefusals(t *testing.T) {
 	manager := tenant.WithScope(context.Background(), tenant.Scope{TenantID: "tenant-1", UserID: "user-2", Role: "manager"})
-	owner := &DefaultService{dbPool: &workspacePhase2Pool{row: workspacePhase2Row{values: []any{"Acme", ""}}}}
-	if _, err := owner.DeleteTenantWorkspace(manager, types.DeleteTenantWorkspaceRequest{ConfirmationName: "Acme"}); err == nil {
-		t.Fatal("a non-owner deleted the workspace")
+	owner := &DefaultService{dbPool: &workspacePhase2Pool{row: workspacePhase2Row{values: []any{""}}}}
+	if _, err := owner.DeleteTenantWorkspace(manager, types.DeleteTenantWorkspaceRequest{ConfirmationName: "Acme"}); !apperr.IsForbidden(err) {
+		t.Fatalf("a non-owner deleted the workspace: %v", err)
 	}
-
-	mismatch := &DefaultService{dbPool: &workspacePhase2Pool{row: workspacePhase2Row{values: []any{"Acme", ""}}}}
-	if _, err := mismatch.DeleteTenantWorkspace(ctx, types.DeleteTenantWorkspaceRequest{ConfirmationName: "Wrong"}); err == nil {
-		t.Fatal("expected confirmation mismatch")
-	}
-
 	for _, status := range []string{"active", "trialing", "past_due", "unpaid", "paused", "incomplete"} {
-		open := &DefaultService{dbPool: &workspacePhase2Pool{row: workspacePhase2Row{values: []any{"Acme", status}}}}
-		if _, err := open.DeleteTenantWorkspace(ctx, types.DeleteTenantWorkspaceRequest{ConfirmationName: "Acme"}); err == nil {
-			t.Fatalf("a workspace whose subscription is %s was deleted while Stripe can still bill it", status)
+		open := &DefaultService{dbPool: &workspacePhase2Pool{row: workspacePhase2Row{values: []any{status}}}}
+		if _, err := open.DeleteTenantWorkspace(workspaceTenantContext(), types.DeleteTenantWorkspaceRequest{ConfirmationName: "Acme"}); !apperr.IsConflict(err) {
+			t.Fatalf("a workspace whose subscription is %s was deleted while Stripe can still bill it: %v", status, err)
 		}
 	}
+}
 
-	pool := &workspacePhase2Pool{row: workspacePhase2Row{values: []any{"Acme", "canceled"}}, tag: pgconn.NewCommandTag("UPDATE 1")}
-	svc := &DefaultService{dbPool: pool}
-	res, err := svc.DeleteTenantWorkspace(ctx, types.DeleteTenantWorkspaceRequest{ConfirmationName: " Acme "})
-	if err != nil {
-		t.Fatalf("delete workspace: %v", err)
+func TestWorkspaceCopyIsForTheOwnerAlone(t *testing.T) {
+	scope := tenant.Scope{TenantID: "tenant-1", UserID: "user-1", Role: "tenant_admin"}
+	if _, err := requireWorkspaceOwner(tenant.WithScope(context.Background(), scope)); err != nil {
+		t.Fatalf("owner: %v", err)
 	}
-	if !res.Success || !strings.Contains(pool.lastExecSQL, "deleted_at") {
-		t.Fatalf("unexpected delete result: %+v sql=%q", res, pool.lastExecSQL)
+	for name, change := range map[string]func(*tenant.Scope){
+		"company admin":    func(s *tenant.Scope) { s.Role = "company_admin" },
+		"operator":         func(s *tenant.Scope) { s.Role = "platform_admin" },
+		"impersonated":     func(s *tenant.Scope) { s.ImpersonatorID = "support-1" },
+		"without a tenant": func(s *tenant.Scope) { s.TenantID = "" },
+	} {
+		changed := scope
+		change(&changed)
+		if _, err := requireWorkspaceOwner(tenant.WithScope(context.Background(), changed)); err == nil {
+			t.Errorf("%s can take a copy of the workspace", name)
+		}
 	}
 }
 
@@ -172,7 +176,30 @@ type workspacePhase2Pool struct {
 	lastExecSQL string
 }
 
-func (p *workspacePhase2Pool) Begin(context.Context) (pgx.Tx, error) { return nil, nil }
+func (p *workspacePhase2Pool) Begin(context.Context) (pgx.Tx, error) {
+	return workspacePhase2Tx{pool: p}, nil
+}
+
+// workspacePhase2Tx runs on the pool, whose lastExecSQL keeps the change and not
+// its audit entry.
+type workspacePhase2Tx struct {
+	pgx.Tx
+	pool *workspacePhase2Pool
+}
+
+func (tx workspacePhase2Tx) Exec(ctx context.Context, sql string, args ...any) (pgconn.CommandTag, error) {
+	if strings.Contains(sql, "INSERT INTO audit_logs") {
+		return pgconn.NewCommandTag("INSERT 0 1"), tx.pool.err
+	}
+	return tx.pool.Exec(ctx, sql, args...)
+}
+
+func (tx workspacePhase2Tx) QueryRow(ctx context.Context, sql string, args ...any) pgx.Row {
+	return tx.pool.QueryRow(ctx, sql, args...)
+}
+
+func (workspacePhase2Tx) Commit(context.Context) error   { return nil }
+func (workspacePhase2Tx) Rollback(context.Context) error { return nil }
 
 func (p *workspacePhase2Pool) BeginTx(ctx context.Context, _ pgx.TxOptions) (pgx.Tx, error) {
 	return p.Begin(ctx)
@@ -283,6 +310,10 @@ func assignWorkspaceValues(dest []any, values []any) error {
 			}
 		case *time.Time:
 			if v, ok := values[i].(time.Time); ok {
+				*d = v
+			}
+		case **int:
+			if v, ok := values[i].(*int); ok {
 				*d = v
 			}
 		case **time.Time:

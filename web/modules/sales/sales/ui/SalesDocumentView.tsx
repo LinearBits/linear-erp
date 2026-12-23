@@ -1,31 +1,24 @@
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { BanknoteIcon, FileMinusIcon, FileTextIcon, MailIcon, PrinterIcon } from 'lucide-react';
-import { Btn, chromeText, cn, EmptyState, Field, Skeleton, useToast } from '@linearbits/sdk/ui';
+import { FileTextIcon } from 'lucide-react';
+import { EmptyState, Skeleton, useToast } from '@linearbits/sdk/ui';
 import { erpModulePath } from '@erp/erpPaths';
 import { localIsoDay } from '@erp/kit/days';
 import { coerceFormValue, type ErpEntityAction } from '@erp/kit/entity';
 import { formatMoney } from '@erp/kit/format';
-import {
-  callErpFunction,
-  fetchEntitiesById,
-  getEntity,
-  listEntities,
-} from '@erp-platform/api/client';
+import { callErpFunction, getEntity } from '@erp-platform/api/client';
 import { invalidateErpResources } from '@erp-platform/api/useErpResource';
 import { useReviewResource } from '@erp/components/useReviewResource';
 import { useErpCan, useErpCompany, useErpCurrency } from '@erp/hooks/useErpSession';
 import { useQueryParam } from '@erp/hooks/useQueryParam';
-import { ButtonLink } from '@erp/components/ButtonLink';
-import { FieldInput } from '@erp/components/EntityForm';
-import { ErpFormError } from '@erp/components/ErpFormError';
 import { ErpPage } from '@erp/components/ErpPage';
 import { ErpColumns, SplitView } from '@erp/components/PageKit';
 import { RefreshButton } from '@erp/components/RefreshButton';
-import { ConfirmDialog, Sheet } from '@erp/components/Sheet';
+import { ConfirmDialog } from '@erp/components/Sheet';
 import { PanelBoundary } from '@erp/components/PanelBoundary';
 import { useFocusRescue } from '@erp/components/focusRescue';
 import { usePageKeys } from '@erp/components/pageKeys';
+import { useOrderDeposits } from '@erp/components/DepositFields';
 import { LoadFailed } from '@erp/components/HubParts';
 import { printElement } from '@erp/components/printFrame';
 import {
@@ -44,59 +37,32 @@ import {
 } from '../lib/documents';
 import { actionDoneText } from '@erp/components/entityActions';
 import { creditNoteBlock } from '../lib/creditNote';
-import { linkQueries, type LinkQuery } from '../lib/documentLinks';
+import {
+  deliveryPath,
+  fulfilmentKey,
+  hasFulfilment,
+  isDeliverable,
+  loadFulfilment,
+  refreshAfterDelivery,
+} from '../lib/deliveries';
+import { linkQueries } from '../lib/documentLinks';
 import { errorText, withArticle } from '../lib/format';
-import { DocumentInspector, type LinkedGroup } from './DocumentInspector';
+import { LINK_PERMISSION, loadLinks } from '../lib/linkedDocuments';
+import { DeliverSheet } from './DeliverSheet';
+import { DepositBlock } from './DepositBlock';
+import { DocumentActionSheet } from './DocumentActionSheet';
+import { DocumentButtons } from './DocumentButtons';
+import { DocumentInspector } from './DocumentInspector';
+import { FulfilmentBlock } from './FulfilmentBlock';
 import { CreditNoteSheet } from './CreditNoteSheet';
+import { IssueInvoiceSheet } from './IssueInvoiceSheet';
 import { PartInvoiceSheet } from './PartInvoiceSheet';
+import { useShipsTracked } from './ShipUnits';
 import { hasOpenLines, orderInvoiceLines } from '../lib/orderInvoicing';
 import { DocumentPaper, paperCompany } from './DocumentPaper';
 import { DocumentPreview } from './DocumentPreview';
 import { OpenRecordPage } from './OpenRecordPage';
 import { actionConfirmTitle } from '@erp/kit/actionRules';
-import { RecordAutomationsButton } from '@erp/components/EntityAutomations';
-
-const LINK_PERMISSION: Readonly<Record<LinkQuery['entity'], string>> = {
-  Quotation: 'quotations:view',
-  SalesOrder: 'sales_orders:view',
-  Invoice: 'invoices:view',
-  Return: 'returns:view',
-};
-
-const LINK_FIELDS: Readonly<Record<LinkQuery['entity'], readonly string[]>> = {
-  Quotation: ['id', 'quotation_number', 'status', 'total', 'currency'],
-  SalesOrder: ['id', 'order_number', 'status', 'total'],
-  Invoice: ['id', 'invoice_number', 'invoice_type', 'status', 'total', 'currency'],
-  Return: ['id', 'return_number', 'total', 'voided', 'created_at'],
-};
-
-async function loadLinks(
-  queries: readonly LinkQuery[],
-  signal: AbortSignal,
-): Promise<readonly LinkedGroup[]> {
-  return Promise.all(
-    queries.map(async (query) => {
-      try {
-        const rows =
-          'byId' in query
-            ? await fetchEntitiesById(query.entity, [query.byId], signal)
-            : (
-                await listEntities(query.entity, {
-                  filter: query.filter,
-                  size: 10,
-                  sort: '-created_at',
-                  fields: LINK_FIELDS[query.entity],
-                  signal,
-                })
-              ).items;
-        return { query, rows, failed: false };
-      } catch (error) {
-        const status = (error as { status?: unknown } | null)?.status;
-        return { query, rows: [], failed: true, denied: status === 401 || status === 403 };
-      }
-    }),
-  );
-}
 
 /**
  * One sales document (linear-erp `QuotationsContent` / `SalesOrdersContent` /
@@ -147,11 +113,11 @@ function DocumentScreen({
   const [pendingStep, setPending] = useState<ErpEntityAction | null>(null);
   const [actionValue, setActionValue] = useState<string | boolean>('');
   const [actionError, setActionError] = useState<string | null>(null);
-  const [emailing, setEmailing] = useState(false);
-  const [confirmEmail, setConfirmEmail] = useState(false);
   const [running, setRunning] = useState<string | null>(null);
   const [crediting, setCrediting] = useState(false);
-  const [invoicingPart, setInvoicingPart] = useState(false);
+  const [invoicingPart, setInvoicingPart] = useState<'part' | 'all' | null>(null);
+  const [issuing, setIssuing] = useState(false);
+  const [delivering, setDelivering] = useState(false);
   const busy = running !== null;
 
   const doc = useReviewResource(`entity:${requested.entity}:sales-doc:${id}`, (signal) =>
@@ -172,6 +138,11 @@ function DocumentScreen({
     company?.id ? `entity:Company:sales-doc-header:${company.id}` : null,
     (signal) => getEntity('Company', company?.id ?? '', signal).catch(() => null),
   );
+  const qr = useReviewResource(
+    record && spec.entity === 'Invoice' ? `sales:invoice-qr:${id}:${text(record['status'])}` : null,
+    (signal) =>
+      callErpFunction<{ readonly text: string }>('getInvoiceQr', { invoice_id: id }, signal),
+  );
   const queries = record
     ? linkQueries(spec.kind, record).filter((query) => can(LINK_PERMISSION[query.entity]))
     : [];
@@ -181,6 +152,24 @@ function DocumentScreen({
       : null,
     (signal) => loadLinks(queries, signal),
   );
+  const fulfilment = useReviewResource(
+    record && spec.kind === 'order' && hasFulfilment(record) && can('salesdelivery:view')
+      ? fulfilmentKey(id)
+      : null,
+    (signal) => loadFulfilment(id, '', signal),
+  );
+  const depositFor =
+    spec.kind === 'order' || spec.kind === 'quotation' ? spec.kind : ('order' as const);
+  const deposits = useOrderDeposits(
+    depositFor,
+    id,
+    !!record && depositFor === spec.kind && can('payment:view'),
+  );
+  const canDeliver =
+    !!record &&
+    isDeliverable(record) &&
+    can('salesdelivery:create') &&
+    !!fulfilment.data?.lines.some((line) => line.to_deliver > 0);
   const print = () => {
     if (paperRef.current) printElement(paperRef.current, record ? documentTitle(spec, record) : '');
   };
@@ -207,11 +196,22 @@ function DocumentScreen({
     ['confirmed', 'processing'].includes(status.value) &&
     can('invoices:create') &&
     hasOpenLines(orderInvoiceLines(record));
+  const shipsTracked = useShipsTracked(
+    canInvoicePart || (spec.kind === 'invoice' && actions.some((action) => action.id === 'issue'))
+      ? record
+      : undefined,
+  );
   const mayEmail =
     !!status &&
     can(`${spec.resource}:edit`) &&
     !['cancelled', 'voided'].includes(status.value) &&
     !(spec.entity === 'Invoice' && status.value === 'draft');
+  const mayRepeat =
+    !!status &&
+    spec.kind === 'invoice' &&
+    can('invoices:create') &&
+    !['cancelled', 'voided'].includes(status.value) &&
+    record?.['is_opening'] !== true;
   useEffect(() => {
     if (pendingStep && !pending) {
       setPending(null);
@@ -219,8 +219,9 @@ function DocumentScreen({
       setActionError(null);
     }
     if (!canCredit && crediting) setCrediting(false);
-    if (!canInvoicePart && invoicingPart) setInvoicingPart(false);
-    if (!mayEmail && confirmEmail) setConfirmEmail(false);
+    if (!canInvoicePart && invoicingPart) setInvoicingPart(null);
+    if (!shipsTracked && issuing) setIssuing(false);
+    if (fulfilment.data && !canDeliver && delivering) setDelivering(false);
   }, [
     pendingStep,
     pending,
@@ -228,8 +229,11 @@ function DocumentScreen({
     crediting,
     canInvoicePart,
     invoicingPart,
-    mayEmail,
-    confirmEmail,
+    shipsTracked,
+    issuing,
+    fulfilment.data,
+    canDeliver,
+    delivering,
   ]);
 
   if (!record || !status) {
@@ -266,6 +270,8 @@ function DocumentScreen({
   const refresh = () => {
     doc.reload();
     if (queries.length) links.reload();
+    if (spec.kind === 'order') fulfilment.reload();
+    if (depositFor === spec.kind) deposits.reload();
   };
 
   const run = async (action: ErpEntityAction) => {
@@ -302,26 +308,10 @@ function DocumentScreen({
   const startAction = (action: ErpEntityAction) => {
     setActionValue('');
     setActionError(null);
-    if (action.input || action.confirm) setPending(action);
+    if (shipsTracked && action.id === 'invoice') setInvoicingPart('all');
+    else if (shipsTracked && action.id === 'issue') setIssuing(true);
+    else if (action.input || action.confirm) setPending(action);
     else void run(action);
-  };
-
-  const email = async () => {
-    if (!mayEmail || emailing) return;
-    setEmailing(true);
-    try {
-      const result = await callErpFunction<{ to?: string } | null>('emailSalesDocument', {
-        document: spec.emailDocument,
-        id,
-      });
-      toast.push(result?.to ? `Sent to ${result.to}` : 'Sent to the customer', 'success');
-      setConfirmEmail(false);
-      invalidateErpResources(`entity:${spec.entity}:`);
-    } catch (err) {
-      toast.push(errorText(err, 'The email was not sent.'), 'error');
-    } finally {
-      setEmailing(false);
-    }
   };
 
   return (
@@ -331,83 +321,27 @@ function DocumentScreen({
       title={title}
       description={[text(record['customer_name']), status.label].filter(Boolean).join(' · ')}
       actions={
-        <div ref={stepsRef} className="contents">
-          <Btn
-            variant="ghost"
-            icon={<PrinterIcon className="size-3.5" />}
-            aria-keyshortcuts="p"
-            onClick={print}
-          >
-            Print
-          </Btn>
-          <RecordAutomationsButton
-            entity={spec.entity}
-            recordId={id}
-            recordLabel={title}
-            record={record}
-          />
-          {mayEmail && (
-            <Btn
-              variant="ghost"
-              icon={<MailIcon className="size-3.5" />}
-              disabled={emailing}
-              onClick={() => setConfirmEmail(true)}
-            >
-              Email
-            </Btn>
-          )}
-          {canPay && (
-            <ButtonLink
-              to={recordPaymentPath(record, payment.balance)}
-              variant="primary"
-              icon={<BanknoteIcon className="size-3.5" />}
-            >
-              Record payment
-            </ButtonLink>
-          )}
-          {canInvoicePart && (
-            <Btn
-              variant="ghost"
-              icon={<FileTextIcon className="size-3.5" />}
-              disabled={busy}
-              onClick={() => setInvoicingPart(true)}
-            >
-              Invoice part
-            </Btn>
-          )}
-          {canCredit && (
-            <Btn
-              variant="ghost"
-              icon={<FileMinusIcon className="size-3.5" />}
-              disabled={busy}
-              onClick={() => setCrediting(true)}
-            >
-              Issue credit note
-            </Btn>
-          )}
-          {actions.map((action) => {
-            const inFlight = running === action.id && !action.confirm;
-            return (
-              <Btn
-                key={action.id}
-                data-step
-                variant={
-                  action.danger
-                    ? 'danger'
-                    : action.id === 'convert' || action.id === 'invoice' || action.id === 'issue'
-                      ? 'primary'
-                      : 'ghost'
-                }
-                disabled={busy && !inFlight}
-                loading={inFlight}
-                onClick={() => startAction(action)}
-              >
-                {action.label}
-              </Btn>
-            );
-          })}
+        <DocumentButtons
+          stepsRef={stepsRef}
+          spec={spec}
+          record={record}
+          title={title}
+          actions={actions}
+          running={running}
+          paymentPath={canPay ? recordPaymentPath(record, payment.balance) : null}
+          canInvoicePart={canInvoicePart}
+          canCredit={canCredit}
+          onDeliver={canDeliver ? () => setDelivering(true) : null}
+          onPrint={print}
+          mayEmail={mayEmail}
+          mayRepeat={mayRepeat}
+          draft={status.value === 'draft'}
+          onInvoicePart={() => setInvoicingPart('part')}
+          onCredit={() => setCrediting(true)}
+          onAction={startAction}
+        >
           <RefreshButton loading={doc.loading} onClick={refresh} updatedAt={doc.updatedAt} />
-        </div>
+        </DocumentButtons>
       }
     >
       {doc.error && (
@@ -438,6 +372,17 @@ function DocumentScreen({
             links={links.data ?? null}
             linksLoading={links.loading}
             onRetryLinks={links.reload}
+            deposit={
+              depositFor === spec.kind && (deposits.data || deposits.loading || deposits.error) ? (
+                <DepositBlock document={depositFor} record={record} read={deposits} />
+              ) : undefined
+            }
+            fulfilment={
+              spec.kind === 'order' &&
+              (fulfilment.data || fulfilment.loading || fulfilment.error) ? (
+                <FulfilmentBlock read={fulfilment} />
+              ) : undefined
+            }
             footer={
               actions.length === 0 && spec.actions.length > 0 && !canPay && !canCredit ? (
                 <EmptyState
@@ -459,59 +404,82 @@ function DocumentScreen({
               company={paperCompany(companyRecord.data, company?.name ?? '')}
               customer={customer.data ?? null}
               currency={currency}
+              deposits={depositFor === spec.kind ? deposits.data : undefined}
+              qr={qr.data?.text}
             />
           </DocumentPreview>
         </PanelBoundary>
       </SplitView>
 
       {pending?.input && (
-        <Sheet
-          open
-          title={pending.label}
+        <DocumentActionSheet
+          action={pending}
           subtitle={documentTitle(spec, record)}
-          onClose={() => !busy && setPending(null)}
-          footer={
-            <>
-              <Btn variant="quiet" disabled={busy} onClick={() => setPending(null)}>
-                Cancel
-              </Btn>
-              <Btn variant="primary" loading={busy} onClick={() => void run(pending)}>
-                {pending.label}
-              </Btn>
-            </>
-          }
-        >
-          <div className="flex flex-col gap-3">
-            {actionError && <ErpFormError>{actionError}</ErpFormError>}
-            {pending.confirm && <p className={cn(chromeText.sm, 'text-ink2')}>{pending.confirm}</p>}
-            {(pending.input.refEntity !== 'Warehouse' || can('warehouse:view')) && (
-              <Field label={pending.input.label} hint={pending.input.hint}>
-                <FieldInput
-                  field={pending.input}
-                  value={actionValue}
-                  onChange={(value) => {
-                    setActionValue(value);
-                    setActionError(null);
-                  }}
-                />
-              </Field>
-            )}
-          </div>
-        </Sheet>
+          value={actionValue}
+          error={actionError}
+          busy={busy}
+          onChange={(value) => {
+            setActionValue(value);
+            setActionError(null);
+          }}
+          onRun={() => void run(pending)}
+          onClose={() => setPending(null)}
+        />
       )}
       {canInvoicePart && invoicingPart && (
         <PartInvoiceSheet
           order={record}
-          onClose={() => setInvoicingPart(false)}
+          title={invoicingPart === 'all' ? 'Create invoice' : undefined}
+          onClose={() => setInvoicingPart(null)}
           onCreated={(result) => {
-            setInvoicingPart(false);
-            toast.push('Invoice created for part of the order', 'success');
+            setInvoicingPart(null);
+            toast.push(
+              invoicingPart === 'all'
+                ? 'Invoice created for the order'
+                : 'Invoice created for part of the order',
+              'success',
+            );
             invalidateErpResources('entity:SalesOrder:');
             invalidateErpResources('entity:Invoice:');
             invalidateErpResources('sales:');
             const invoiceId = text(result?.['invoice_id']);
             if (invoiceId && can('invoices:view'))
               void navigate(documentPath('invoice', invoiceId));
+          }}
+        />
+      )}
+      {canDeliver && delivering && (
+        <DeliverSheet
+          orderId={id}
+          subtitle={[text(record['order_number']), text(record['customer_name'])]
+            .filter(Boolean)
+            .join(' · ')}
+          canSend={can('salesdelivery:edit')}
+          onClose={() => setDelivering(false)}
+          onSaved={(saved) => {
+            setDelivering(false);
+            toast.push(
+              saved.status === 'draft'
+                ? `Pick list ${saved.delivery_number} saved`
+                : `Delivery ${saved.delivery_number} sent`,
+              'success',
+            );
+            refreshAfterDelivery();
+            void navigate(deliveryPath(saved.delivery_id));
+          }}
+        />
+      )}
+      {shipsTracked && issuing && (
+        <IssueInvoiceSheet
+          invoice={record}
+          confirm={actions.find((action) => action.id === 'issue')?.confirm}
+          onClose={() => setIssuing(false)}
+          onIssued={() => {
+            setIssuing(false);
+            toast.push('Invoice issued', 'success');
+            invalidateErpResources('entity:Invoice:');
+            invalidateErpResources('entity:SalesOrder:');
+            invalidateErpResources('sales:');
           }}
         />
       )}
@@ -540,20 +508,6 @@ function DocumentScreen({
         busy={busy}
         onConfirm={() => pending && void run(pending)}
         onClose={() => setPending(null)}
-      />
-      <ConfirmDialog
-        open={mayEmail && confirmEmail}
-        title={`Email this ${spec.title.toLowerCase()}?`}
-        body={
-          spec.kind === 'quotation' && status.value === 'draft'
-            ? 'Sends it to the customer’s email address on file, and marks the quotation as sent.'
-            : 'Sends it to the customer’s email address on file.'
-        }
-        confirmLabel="Send"
-        tone="primary"
-        busy={emailing}
-        onConfirm={() => void email()}
-        onClose={() => setConfirmEmail(false)}
       />
     </ErpPage>
   );

@@ -634,7 +634,12 @@ func TestPluginsHandler_Toggle(t *testing.T) {
 			execSql  string
 			execArgs []any
 		)
+		var auditArgs []any
 		dbMock.execFunc = func(ctx context.Context, sql string, args ...any) (pgconn.CommandTag, error) {
+			if strings.Contains(sql, "INSERT INTO audit_logs") {
+				auditArgs = args
+				return pgconn.NewCommandTag("INSERT 0 1"), nil
+			}
 			if strings.Contains(sql, "pg_notify") {
 				return pgconn.NewCommandTag("SELECT 1"), nil
 			}
@@ -684,6 +689,9 @@ func TestPluginsHandler_Toggle(t *testing.T) {
 		if !ok || statusPtr == nil || *statusPtr != "cancelled" {
 			t.Errorf("expected status cancelled on disable, got: %v", execArgs[2])
 		}
+		if len(auditArgs) < 7 || auditArgs[1] != "test-tenant" || auditArgs[4] != "feature_plugin" || auditArgs[6] != "disable" {
+			t.Errorf("audit entry of the switch: %v", auditArgs)
+		}
 	})
 
 	t.Run("Toggle with payload override", func(t *testing.T) {
@@ -717,7 +725,9 @@ func TestPluginsHandler_Toggle(t *testing.T) {
 			if strings.Contains(sql, "pg_notify") {
 				return pgconn.NewCommandTag("SELECT 1"), nil
 			}
-			execArgs = args
+			if !strings.Contains(sql, "INSERT INTO audit_logs") {
+				execArgs = args
+			}
 			return pgconn.NewCommandTag("UPDATE 1"), nil
 		}
 

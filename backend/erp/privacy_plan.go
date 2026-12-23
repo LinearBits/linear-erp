@@ -15,7 +15,7 @@ func PrivacyPlan() erpcontract.PrivacyPlan {
 					"this link under the ERP's row-level security; the accounts stay as the " +
 					"authors of the business records they wrote."},
 			{Table: "kernel.tenants", Column: "owner_profile_id", Action: erpcontract.ErasureScrub,
-				SQL: `update kernel.tenants
+				SQL: `update tenants
    set owner_profile_id = null,
        name = case when tenant_type = 'personal' then 'Deleted Workspace' else name end,
        is_active = case when tenant_type = 'personal' then false else is_active end,

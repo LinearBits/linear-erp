@@ -34,6 +34,10 @@ type Payment struct {
 	VoidedAt        *time.Time `json:"voided_at,omitempty"    db:"voided_at"`
 	VoidedByID      string     `json:"voided_by_id,omitempty" db:"voided_by_id"`
 	VoidReason      string     `json:"void_reason,omitempty"  db:"void_reason"`
+	// RegisterID and SessionID are the till that took or gave the money; they
+	// are kept in the row's payload.
+	RegisterID string `json:"-" db:"-"`
+	SessionID  string `json:"-" db:"-"`
 }
 
 type Invoice struct {

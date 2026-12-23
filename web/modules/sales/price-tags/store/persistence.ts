@@ -1,6 +1,7 @@
 import type { ProjectDoc, ProjectSummary } from '../types';
 import { accountLocalKey, readAccountLocalItem } from '@/lib/persistence/moduleState';
 import { createRuntimeToken, type AppRuntime } from '@/lib/runtime/appRuntimeTypes';
+import { currentAppRuntime } from '@/lib/runtime/currentAppRuntime';
 import { currentAccountSession, subscribeAccountSession } from '@/lib/session/accountSession';
 import { removeKey, storageAvailable, writeJson } from '../lib/storage';
 import { emptyDoc, makeMeta, withSampleProducts } from './defaults';
@@ -127,8 +128,8 @@ function parseVersion(raw: string): StoredVersion | null {
   }
 }
 
-export function saveProject(doc: ProjectDoc, runtime?: AppRuntime): boolean {
-  const persistence = runtime ? getPersistenceState(runtime) : null;
+export function saveProject(doc: ProjectDoc, runtime: AppRuntime = currentAppRuntime()): boolean {
+  const persistence = getPersistenceState(runtime);
   // The other tab's stored copy wins until the user picks Reload or Keep mine,
   // so no save path may resurrect or overwrite it meanwhile.
   if (persistence && doc.meta.id === persistence.pausedProjectId) return true;
@@ -167,7 +168,7 @@ export function forgetProject(id: string): boolean {
  * The index goes first: a project that storage won't unlist stays whole and
  * openable, rather than leaving a card whose data is already gone.
  */
-export function deleteProject(id: string, runtime?: AppRuntime): boolean {
+export function deleteProject(id: string, runtime: AppRuntime = currentAppRuntime()): boolean {
   if (!forgetProject(id)) return false;
   removeKey(accountLocalKey(projectKey(id)));
   dropReplaced(id);
@@ -180,8 +181,8 @@ export function hasStoredProject(id: string): boolean {
   return readStored(projectKey(id)) !== null;
 }
 
-export function loadInitialDoc(runtime?: AppRuntime): ProjectDoc {
-  const persistence = runtime ? getPersistenceState(runtime) : null;
+export function loadInitialDoc(runtime: AppRuntime = currentAppRuntime()): ProjectDoc {
+  const persistence = getPersistenceState(runtime);
   if (storageAvailable()) {
     const lastId = readLastOpenProjectId();
     if (lastId) {
@@ -205,15 +206,19 @@ export function loadInitialDoc(runtime?: AppRuntime): ProjectDoc {
 }
 
 /** The doc with this id stays unsaved until its first edit. */
-export function markScratchDoc(id: string, runtime?: AppRuntime): void {
+export function markScratchDoc(id: string, runtime: AppRuntime = currentAppRuntime()): void {
   if (runtime) getPersistenceState(runtime).scratchDocId = id;
 }
 
 export function isUntouchedScratch(
   state: { meta: { id: string }; dirty: number },
-  runtime?: AppRuntime,
+  runtime: AppRuntime = currentAppRuntime(),
 ): boolean {
-  return runtime !== undefined && state.meta.id === getPersistenceState(runtime).scratchDocId && state.dirty === 0;
+  return (
+    runtime !== undefined &&
+    state.meta.id === getPersistenceState(runtime).scratchDocId &&
+    state.dirty === 0
+  );
 }
 
 export type TabConflictKind = 'deleted' | 'changed';
@@ -263,8 +268,8 @@ function rememberOpenedDoc(
  * arrives for the open project another tab deleted or re-saved it, and
  * saving pauses until the user resolves the clash.
  */
-export function startAutosave(runtime?: AppRuntime): AutosaveHandle {
-  const persistence = runtime ? getPersistenceState(runtime) : null;
+export function startAutosave(runtime: AppRuntime = currentAppRuntime()): AutosaveHandle {
+  const persistence = getPersistenceState(runtime);
   let timer: ReturnType<typeof setTimeout> | null = null;
   let lastSaved = useProjectStore.getState().dirty;
   let lastSavedDocId = useProjectStore.getState().meta.id;

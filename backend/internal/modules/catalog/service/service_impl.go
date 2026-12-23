@@ -94,11 +94,17 @@ func NewService(deps pluginkit.ServiceDeps) Service {
 			if err := svc.refuseWhileUsed(ctx, "product_id", id, "product"); err != nil {
 				return err
 			}
+			if err := svc.refuseWhilePart(ctx, "component_product_id", id, "product"); err != nil {
+				return err
+			}
 			return svc.deleteProductVariants(ctx, id)
 		},
 		AfterLifecycle: func(ctx context.Context, id, action string, _ map[string]any) error {
 			if action != crud.LifecycleArchive {
 				return nil
+			}
+			if err := svc.refuseWhilePart(ctx, "component_product_id", id, "product"); err != nil {
+				return err
 			}
 			return svc.refuseWhileStocked(ctx, "product_id", id, "product")
 		},
@@ -125,6 +131,15 @@ func NewService(deps pluginkit.ServiceDeps) Service {
 			if err := rejectNegativePrices(data, variantPriceFields); err != nil {
 				return err
 			}
+			if err := rejectNegativePrices(data, reorderFields); err != nil {
+				return err
+			}
+			if err := guardPacks(data); err != nil {
+				return err
+			}
+			if err := svc.guardVariantTracking(ctx, nil, data); err != nil {
+				return err
+			}
 			defaultVariantActive(data)
 			if err := svc.guardNegativeStock(ctx, data); err != nil {
 				return err
@@ -144,11 +159,17 @@ func NewService(deps pluginkit.ServiceDeps) Service {
 			if err := svc.refuseWhileStocked(ctx, "product_variant_id", id, "variant"); err != nil {
 				return err
 			}
+			if err := svc.refuseWhilePart(ctx, "component_variant_id", id, "variant"); err != nil {
+				return err
+			}
 			return svc.refuseWhileUsed(ctx, "product_variant_id", id, "variant")
 		},
 		AfterLifecycle: func(ctx context.Context, id, action string, _ map[string]any) error {
 			if action != crud.LifecycleArchive {
 				return nil
+			}
+			if err := svc.refuseWhilePart(ctx, "component_variant_id", id, "variant"); err != nil {
+				return err
 			}
 			return svc.refuseWhileStocked(ctx, "product_variant_id", id, "variant")
 		},

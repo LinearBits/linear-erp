@@ -11,6 +11,7 @@ import (
 	"github.com/LinearBits/linear-erp/internal/modules/finance/types" //nolint:depguard
 	"github.com/LinearBits/linear-erp/internal/pkg/conv"
 	"github.com/LinearBits/linear-erp/internal/pkg/money"
+	"github.com/LinearBits/linear-erp/internal/pkg/paymentflow"
 	"github.com/LinearBits/linear-erp/internal/platform/crud"
 	"github.com/LinearBits/linear-erp/internal/platform/docnumber"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
@@ -118,6 +119,15 @@ func (s *DefaultService) paymentBeforeCreate(ctx context.Context, data map[strin
 		return err
 	}
 	if err := requireWholeMinorUnits(data, decimals, "amount"); err != nil {
+		return err
+	}
+	if err := s.normalizePaymentAccount(ctx, data); err != nil {
+		return err
+	}
+	if conv.AsString(data["direction"]) == paymentflow.Out && strings.TrimSpace(crud.Stringify(data["withholding_certificate_number"])) != "" {
+		return apperr.Validation(withholdingNumberedMessage)
+	}
+	if err := s.stampPaymentWithholding(ctx, data, decimals); err != nil {
 		return err
 	}
 	if err := s.holdSupplierPaymentForApproval(ctx, data); err != nil {
@@ -253,8 +263,23 @@ func (s *DefaultService) paymentBeforeUpdate(ctx context.Context, id string, mer
 	if err := checkGenericPayment(merged); err != nil {
 		return err
 	}
+	if crud.Stringify(old["payment_account_id"]) != crud.Stringify(merged["payment_account_id"]) {
+		if err := s.normalizePaymentAccount(ctx, merged); err != nil {
+			return err
+		}
+	}
 	if oldStatus == "voided" && lowerStatus(merged["status"]) != "voided" {
 		return apperr.Conflict("a voided payment cannot be reopened")
+	}
+	reworkWithholding(old, merged)
+	if paymentWithholdingChanged(old, merged) || conv.ToFloat64(old["amount"]) != conv.ToFloat64(merged["amount"]) {
+		if err := s.stampPaymentWithholding(ctx, merged, decimals); err != nil {
+			return err
+		}
+	}
+	if conv.AsString(old["direction"]) == paymentflow.Out &&
+		crud.Stringify(old["withholding_certificate_number"]) != crud.Stringify(merged["withholding_certificate_number"]) {
+		return apperr.Conflict(withholdingNumberedMessage)
 	}
 	if err := s.refuseCompletingPendingPayment(ctx, id, old, merged); err != nil {
 		return err
@@ -281,13 +306,14 @@ func (s *DefaultService) paymentBeforeUpdate(ctx context.Context, id string, mer
 func paymentPostingFieldsChanged(old, merged map[string]any) bool {
 	for _, field := range []string{
 		"tenant_id", "company_id", "payment_type", "payment_number", "reference_type", "reference_id",
-		"reference_number", "customer_id", "supplier_id", "payment_method", "bank_account", "direction", "currency",
+		"reference_number", "customer_id", "supplier_id", "payment_method", "bank_account", "payment_account_id",
+		"direction", "currency",
 	} {
 		if crud.Stringify(old[field]) != crud.Stringify(merged[field]) {
 			return true
 		}
 	}
-	if conv.ToFloat64(old["amount"]) != conv.ToFloat64(merged["amount"]) ||
+	if conv.ToFloat64(old["amount"]) != conv.ToFloat64(merged["amount"]) || paymentWithholdingChanged(old, merged) ||
 		conv.ToFloat64(old["exchange_rate"]) != conv.ToFloat64(merged["exchange_rate"]) ||
 		conv.ToBool(old["voided"]) != conv.ToBool(merged["voided"]) ||
 		crud.Stringify(old["voided_by_id"]) != crud.Stringify(merged["voided_by_id"]) ||

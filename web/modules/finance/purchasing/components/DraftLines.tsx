@@ -3,9 +3,18 @@ import { PlusIcon, Trash2Icon } from 'lucide-react';
 import { Btn, cn, Field, INPUT_CLS, TextInput } from '@linearbits/sdk/ui';
 import { ErpSection } from '@erp/components/PageKit';
 import { RefPicker } from '@erp/components/RefPicker';
+import { UnitSelect, UnitsNote } from '@erp/components/UnitSelect';
 import { formatMoney } from '@erp/kit/format';
+import { packLabel, priceIn, type ItemUnit } from '@erp/kit/itemUnits';
+import { ListPriceNote } from './ListPriceNote';
 import type { DraftLinesState } from './useDraftLines';
 import './purchaseDraft.css';
+
+/** "Unit price (USD)", or "Price of a Case of 12 (USD)". */
+export function priceLabel(pack: ItemUnit | null, currency: string | undefined): string {
+  const what = pack ? `Price of a ${packLabel(pack)}` : 'Unit price';
+  return currency ? `${what} (${currency})` : what;
+}
 
 export function DraftLines({ draft, currency }: { draft: DraftLinesState; currency?: string }) {
   const { kind, lines, variants: lookup, byProduct, removed } = draft;
@@ -84,7 +93,9 @@ export function DraftLines({ draft, currency }: { draft: DraftLinesState; curren
                       entity="Product"
                       required
                       value={line.product}
-                      onChange={(product) => update({ product, variant: '', price: '' })}
+                      onChange={(product) =>
+                        update({ product, variant: '', unit: '', typed: null })
+                      }
                     />
                   </Field>
                   {variants.length > 0 && (
@@ -93,7 +104,7 @@ export function DraftLines({ draft, currency }: { draft: DraftLinesState; curren
                         className={cn(INPUT_CLS, 'erp-select')}
                         required
                         value={line.variant}
-                        onChange={(e) => update({ variant: e.target.value })}
+                        onChange={(e) => update({ variant: e.target.value, unit: '' })}
                       >
                         <option value="" disabled>
                           {activeVariants.length ? 'Choose a variant' : 'No active variants'}
@@ -107,30 +118,54 @@ export function DraftLines({ draft, currency }: { draft: DraftLinesState; curren
                     </Field>
                   )}
                 </div>
-                <Field label="Quantity" required>
-                  <TextInput
-                    type="number"
-                    inputMode="decimal"
-                    required
-                    min="0.0001"
-                    step="0.0001"
-                    value={line.quantity}
-                    onChange={(e) => update({ quantity: e.target.value })}
-                  />
-                </Field>
-
-                {kind === 'purchase' && (
-                  <Field label={currency ? `Unit price (${currency})` : 'Unit price'} required>
+                <div className="grid min-w-0 content-start gap-1">
+                  <Field label="Quantity" required>
                     <TextInput
                       type="number"
                       inputMode="decimal"
                       required
-                      min="0"
+                      min="0.0001"
                       step="0.0001"
-                      value={line.price}
-                      onChange={(e) => update({ price: e.target.value })}
+                      value={line.quantity}
+                      onChange={(e) => update({ quantity: e.target.value })}
                     />
                   </Field>
+                  <UnitSelect
+                    label={`Unit of line ${index + 1}`}
+                    value={line.unit}
+                    units={line.units}
+                    own={line.own}
+                    onChange={(name) => {
+                      const next = line.units.find((unit) => unit.name === name) ?? null;
+                      update({
+                        unit: name,
+                        typed: line.typed === null ? null : priceIn(line.typed, line.pack, next),
+                      });
+                    }}
+                  />
+                  <UnitsNote count={Number(line.quantity)} unit={line.pack} own={line.own} />
+                </div>
+
+                {kind === 'purchase' && (
+                  <div>
+                    <Field label={priceLabel(line.pack, currency)} required>
+                      <TextInput
+                        type="number"
+                        inputMode="decimal"
+                        required
+                        min="0"
+                        step="0.0001"
+                        value={line.price}
+                        onChange={(e) => update({ typed: e.target.value })}
+                      />
+                    </Field>
+                    <ListPriceNote
+                      listed={line.listed}
+                      unit={line.pack}
+                      typed={line.typed}
+                      onUse={() => update({ typed: null })}
+                    />
+                  </div>
                 )}
               </div>
               {variants.length > 0 && !activeVariants.length && (
@@ -160,6 +195,11 @@ export function DraftLines({ draft, currency }: { draft: DraftLinesState; curren
             Undo
           </Btn>
         </div>
+      )}
+      {draft.priceError && (
+        <p role="status" className="m-0 border-t border-edge p-3 text-sm text-warn">
+          The supplier’s price list could not be read. Enter the prices by hand.
+        </p>
       )}
       {draft.productIds.length > 0 &&
         (lookup.error ? (

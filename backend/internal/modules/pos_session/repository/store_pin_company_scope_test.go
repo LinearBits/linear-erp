@@ -104,7 +104,7 @@ func (f *fakeTillStaff) UserIDByBadge(_ context.Context, tenantID, companyID, ba
 	return f.badgeUserID, nil
 }
 
-func (f *fakeTillStaff) UserIDByPINFingerprint(_ context.Context, _, _, _ string) (string, error) {
+func (f *fakeTillStaff) UserIDByPINFingerprint(context.Context, string, string, []string) (string, error) {
 	return "", nil
 }
 
@@ -132,7 +132,7 @@ func TestLoadPin_EmployeesFallbackIsCompanyScoped(t *testing.T) {
 	}}}
 	store := &Store{Db: pool, Staff: staff.source()}
 
-	got, err := store.LoadPin(context.Background(), "tenant-1", "company-a", "user-1")
+	got, err := store.LoadPin(context.Background(), "tenant-1", "company-a", "user-1", "")
 	if err != nil {
 		t.Fatalf("LoadPin(company-a): %v", err)
 	}
@@ -145,7 +145,7 @@ func TestLoadPin_EmployeesFallbackIsCompanyScoped(t *testing.T) {
 
 	// A different company in the same tenant, with no PIN of its own, must
 	// NOT resolve company-a's PIN.
-	got, err = store.LoadPin(context.Background(), "tenant-1", "company-b", "user-1")
+	got, err = store.LoadPin(context.Background(), "tenant-1", "company-b", "user-1", "")
 	if err != nil {
 		t.Fatalf("LoadPin(company-b): %v", err)
 	}
@@ -156,7 +156,7 @@ func TestLoadPin_EmployeesFallbackIsCompanyScoped(t *testing.T) {
 	// An empty companyID (caller has no company scope) must fail closed
 	// rather than searching every company's employees rows.
 	asked := len(staff.queries)
-	got, err = store.LoadPin(context.Background(), "tenant-1", "", "user-1")
+	got, err = store.LoadPin(context.Background(), "tenant-1", "", "user-1", "")
 	if err != nil {
 		t.Fatalf("LoadPin(no company): %v", err)
 	}
@@ -172,7 +172,7 @@ func TestTillWithoutHRHasNoStaff(t *testing.T) {
 		pool := &pinScopePool{companyPins: map[string]string{"company-a": "hash"}}
 		store := &Store{Db: pool, Staff: source}
 		ctx := context.Background()
-		if pin, err := store.LoadPin(ctx, "tenant-1", "company-a", "user-1"); err != nil || pin != nil {
+		if pin, err := store.LoadPin(ctx, "tenant-1", "company-a", "user-1", ""); err != nil || pin != nil {
 			t.Fatalf("%s: LoadPin = %+v, %v; want none", name, pin, err)
 		}
 		if userID, err := store.ResolveUserIDByBadge(ctx, "tenant-1", "company-a", "badge-9"); err != nil || userID != "" {

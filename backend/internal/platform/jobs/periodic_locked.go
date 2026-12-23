@@ -28,6 +28,41 @@ const AdvisoryLockKeyScheduledReports int64 = 0x6c62_6a6f_620f
 // AdvisoryLockKeyGiftCardBreakage gates the gift card breakage run.
 const AdvisoryLockKeyGiftCardBreakage int64 = 0x6c62_6a6f_6210
 
+// AdvisoryLockKeyStockValueDays gates the recording of closing stock values.
+const AdvisoryLockKeyStockValueDays int64 = 0x6c62_6a6f_6217
+
+// AdvisoryLockKeyEmploymentDay gates the job that applies planned pay and job
+// changes and ends employments whose last working day is over.
+const AdvisoryLockKeyEmploymentDay int64 = 0x6c62_6a6f_6240
+
+// AdvisoryLockKeyWorkspaceCopies gates the making of workspace copies.
+const AdvisoryLockKeyWorkspaceCopies int64 = 0x6c62_6a6f_6250
+
+// AdvisoryLockKeyWorkspaceErasure gates the erasure of deleted workspaces.
+const AdvisoryLockKeyWorkspaceErasure int64 = 0x6c62_6a6f_6219
+
+// AdvisoryLockKeyPrivacyErasures gates finishing the erasure of people.
+const AdvisoryLockKeyPrivacyErasures int64 = 0x6c62_6a6f_621a
+
+// AdvisoryLockKeyFileImports gates the running and undoing of file imports.
+const AdvisoryLockKeyFileImports int64 = 0x6c62_6a6f_621b
+
+// AdvisoryLockKeyReportSchedules gates the reports companies send on a
+// schedule of their own.
+const AdvisoryLockKeyReportSchedules int64 = 0x6c62_6a6f_6290
+
+// AdvisoryLockKeyJoinedCustomers gates collecting what still came in for a
+// customer card after it was joined to another.
+const AdvisoryLockKeyJoinedCustomers int64 = 0x6c62_6a6f_6315
+
+// AdvisoryLockKeySegments serializes working out who is in each customer
+// segment.
+const AdvisoryLockKeySegments int64 = 0x6c62_6a6f_6316
+
+// AdvisoryLockKeyCampaigns serializes writing the next mails of the email
+// campaigns that are going out.
+const AdvisoryLockKeyCampaigns int64 = 0x6c62_6a6f_6318
+
 // RunPeriodicLocked is RunPeriodic whose ticks run on exactly one replica: each
 // tick takes the job's Postgres advisory lock (non-blocking) and is skipped on
 // the replicas that do not get it. With a nil db (tests) the lock is a no-op.

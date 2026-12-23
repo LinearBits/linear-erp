@@ -1,10 +1,15 @@
 // @vitest-environment happy-dom
 import type { ReactNode } from 'react';
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { DEFAULT_ERP_PREFS, updateErpPrefs } from '@erp/hooks/useErpPrefs';
-import type { CollectionAccount, CollectionsWorklist } from '../lib/collections';
+import type {
+  CollectionAccount,
+  CollectionHistory,
+  CollectionsWorklist,
+  NoticeDraft,
+} from '../lib/collections';
 
 const account = (patch: Partial<CollectionAccount>): CollectionAccount => ({
   party_id: 'big',
@@ -30,6 +35,7 @@ const worklist: CollectionsWorklist = {
   as_of: '2026-12-01',
   policy: { reminder_days: 1, second_notice_days: 15, final_notice_days: 45, escalate_days: 90 },
   truncated: false,
+  automatic: false,
   summary: {
     outstanding: 8180,
     overdue: 5380,
@@ -46,7 +52,16 @@ const worklist: CollectionsWorklist = {
     ],
   },
   accounts: [
-    account({}),
+    account({
+      last_notice: { stage: 'reminder', automatic: false, at: '2026-11-20T10:00:00Z' },
+      last_contact: {
+        customer_id: 'big',
+        channel: 'call',
+        outcome: 'promised',
+        promised_date: '2026-12-03',
+        at: '2026-11-28T10:00:00Z',
+      },
+    }),
     account({
       party_id: 'old',
       name: 'Nile Cafe',
@@ -78,19 +93,75 @@ const worklist: CollectionsWorklist = {
   ],
 };
 
-const state = vi.hoisted(() => ({ worklist: null as unknown, error: null as string | null }));
+const draft: NoticeDraft = {
+  customer_id: 'big',
+  customer_name: 'Cairo Bakery',
+  stage: 'second_notice',
+  days_overdue: 20,
+  to: 'ap@bakery.example',
+  subject: 'Second notice: payment due',
+  message: 'Hello Cairo Bakery',
+  totals: [
+    {
+      currency: 'EUR',
+      overdue: 90,
+      credits: 0,
+      invoices: [{ id: 'i1', number: 'INV-1', due: '2026-11-11', days_overdue: 20, amount: 90 }],
+    },
+  ],
+  email_ready: true,
+};
+
+const history: CollectionHistory = {
+  notices: [
+    {
+      id: 'n1',
+      stage: 'reminder',
+      to_email: 'ap@bakery.example',
+      message: '',
+      automatic: true,
+      status: 'failed',
+      created_at: '2026-11-20T10:00:00Z',
+    },
+  ],
+  contacts: [
+    {
+      customer_id: 'big',
+      channel: 'call',
+      outcome: 'disputed',
+      note: 'Wrong quantity',
+      at: '2026-11-28T10:00:00Z',
+    },
+  ],
+};
+
+const state = vi.hoisted(() => ({
+  worklist: null as unknown,
+  error: null as string | null,
+  draft: null as unknown,
+  history: null as unknown,
+  permissions: new Set<string>(),
+}));
+const call = vi.hoisted(() => vi.fn());
 
 vi.mock('@erp-platform/api/useErpResource', () => ({
   invalidateErpResources: vi.fn(),
-  useErpResource: () => ({
-    data: state.worklist,
+  useErpResource: (key: string) => ({
+    data: key.startsWith('fn:previewCollectionNotice:')
+      ? state.draft
+      : key.startsWith('fn:getCollectionHistory:')
+        ? state.history
+        : state.worklist,
     loading: false,
     error: state.error,
     reload: vi.fn(),
   }),
 }));
-vi.mock('@erp-platform/api/client', () => ({ callErpFunction: vi.fn() }));
-vi.mock('@erp/hooks/useErpSession', () => ({ useErpCurrency: () => 'USD' }));
+vi.mock('@erp-platform/api/client', () => ({ callErpFunction: call }));
+vi.mock('@erp/hooks/useErpSession', () => ({
+  useErpCurrency: () => 'USD',
+  useErpCan: () => (permission: string) => state.permissions.has(permission),
+}));
 vi.mock('@erp/components/ErpPage', () => ({
   ErpPage: ({ title, children }: { readonly title: string; readonly children: ReactNode }) => (
     <section aria-label={title}>{children}</section>
@@ -112,6 +183,10 @@ const show = () =>
 beforeEach(() => {
   state.worklist = worklist;
   state.error = null;
+  state.draft = draft;
+  state.history = history;
+  state.permissions = new Set(['invoice:view', 'invoice:edit']);
+  call.mockReset().mockResolvedValue({});
 });
 
 afterEach(() => {
@@ -128,7 +203,10 @@ describe('CollectionsPage', () => {
     expect(screen.getByText('25 days')).toBeTruthy();
     expect(screen.getByText('1 reminder · 1 second notice · 1 escalate')).toBeTruthy();
     expect(screen.getByText(/Reminder from day 1 past due/)).toBeTruthy();
-    expect(screen.getByText(/Nothing is sent from here\./)).toBeTruthy();
+    expect(screen.getByText(/Reminders are sent only when you send them\./)).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Change this' }).getAttribute('href')).toBe(
+      '/erp/settings/configure/collections',
+    );
   });
 
   it('lists the accounts in the order given, with their stage and oldest invoice', () => {
@@ -142,6 +220,8 @@ describe('CollectionsPage', () => {
     expect(within(first).getByText('Over credit limit')).toBeTruthy();
     expect(within(first).getByText('20 days overdue')).toBeTruthy();
     expect(within(first).getByText('$7,000.00')).toBeTruthy();
+    expect(within(first).getByText(/^Promised to pay by /)).toBeTruthy();
+    expect(within(rows[2] as HTMLElement).getByText('None yet')).toBeTruthy();
     expect(within(rows[2] as HTMLElement).getByText('Escalate')).toBeTruthy();
     expect(within(rows[3] as HTMLElement).getByText('Unnamed customer')).toBeTruthy();
     expect(within(rows[3] as HTMLElement).getByText('1 day overdue')).toBeTruthy();
@@ -182,6 +262,90 @@ describe('CollectionsPage', () => {
     ).toBeTruthy();
     expect(within(sheet).getByText('Showing the 1 oldest of 12.')).toBeTruthy();
     expect(within(sheet).queryByText(/more than their credit limit/)).toBeNull();
+  });
+
+  it('shows what was sent and said, failures included', () => {
+    show();
+    fireEvent.click(screen.getByText('Cairo Bakery'));
+    const log = screen.getByRole('region', { name: 'Reminders and contacts' });
+    const lines = within(log).getAllByRole('listitem');
+    expect(lines[0]?.textContent).toContain('Says the invoice is wrong');
+    expect(lines[0]?.textContent).toContain('Wrong quantity');
+    expect(lines[1]?.textContent).toContain('Reminder was not delivered');
+    expect(lines[1]?.textContent).toContain('Sent automatically');
+  });
+
+  it('sends the reminder as changed, once it has an address', async () => {
+    state.draft = { ...draft, to: '' };
+    show();
+    fireEvent.click(screen.getByText('Cairo Bakery'));
+    fireEvent.click(screen.getByRole('button', { name: 'Send reminder' }));
+    expect(screen.getByLabelText<HTMLSelectElement>('Kind of reminder').value).toBe(
+      'second_notice',
+    );
+    expect(screen.getByRole('region', { name: 'Invoices in EUR' }).textContent).toContain('90.00');
+    fireEvent.click(screen.getByRole('button', { name: 'Send email' }));
+    expect(screen.getByText('Enter an email address.')).toBeTruthy();
+    expect(call).not.toHaveBeenCalled();
+    fireEvent.change(screen.getByLabelText(/^To/), { target: { value: 'boss@bakery.example' } });
+    fireEvent.change(screen.getByLabelText(/^Message/), { target: { value: 'Please pay.' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Send email' }));
+    await waitFor(() =>
+      expect(call).toHaveBeenCalledWith('sendCollectionNotice', {
+        customer_id: 'big',
+        stage: 'second_notice',
+        to: 'boss@bakery.example',
+        subject: 'Second notice: payment due',
+        message: 'Please pay.',
+      }),
+    );
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Send email' })).toBeNull());
+  });
+
+  it('keeps the reminder on screen when it is refused, and does not send without email', async () => {
+    call.mockRejectedValue(new Error('this was already sent to the customer today'));
+    show();
+    fireEvent.click(screen.getByText('Cairo Bakery'));
+    fireEvent.click(screen.getByRole('button', { name: 'Send reminder' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Send email' }));
+    expect(await screen.findByText('this was already sent to the customer today')).toBeTruthy();
+    cleanup();
+    state.draft = { ...draft, email_ready: false };
+    show();
+    fireEvent.click(screen.getByText('Cairo Bakery'));
+    fireEvent.click(screen.getByRole('button', { name: 'Send reminder' }));
+    expect(screen.getByText(/Email is not set up on this server/)).toBeTruthy();
+    expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Send email' }).disabled).toBe(
+      true,
+    );
+  });
+
+  it('logs a promise with its day', async () => {
+    show();
+    fireEvent.click(screen.getByText('Cairo Bakery'));
+    fireEvent.click(screen.getByRole('button', { name: 'Log a call or promise' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    expect(screen.getByText('Enter the day they promised.')).toBeTruthy();
+    expect(call).not.toHaveBeenCalled();
+    fireEvent.change(screen.getByLabelText(/^Pays by/), { target: { value: '2030-01-05' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() =>
+      expect(call).toHaveBeenCalledWith('logCollectionContact', {
+        customer_id: 'big',
+        channel: 'call',
+        outcome: 'promised',
+        note: '',
+        promised_date: '2030-01-05',
+      }),
+    );
+  });
+
+  it('only reads for a role that cannot write to customers', () => {
+    state.permissions = new Set(['invoice:view']);
+    show();
+    fireEvent.click(screen.getByText('Cairo Bakery'));
+    expect(screen.queryByRole('button', { name: 'Send reminder' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Log a call or promise' })).toBeNull();
   });
 
   it('reads calmly with nobody to chase, and offers a retry on failure', () => {

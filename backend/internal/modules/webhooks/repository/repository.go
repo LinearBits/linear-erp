@@ -156,7 +156,7 @@ func (r *Repository) ClaimPendingQueueItems(ctx context.Context, limit int) ([]m
 	if limit <= 0 {
 		limit = 10
 	}
-	return r.claimQueueItems(ctx, limit, "attempts <= max_retries AND next_retry_at <= NOW()", "next_retry_at")
+	return r.claimQueueItems(ctx, limit, "q.attempts <= q.max_retries AND q.next_retry_at <= NOW()", "next_retry_at")
 }
 
 // ClaimPastBudget claims exhausted deliveries for dead-lettering after lost leases.
@@ -164,19 +164,23 @@ func (r *Repository) ClaimPastBudget(ctx context.Context, limit int) ([]map[stri
 	if limit <= 0 {
 		limit = 50
 	}
-	return r.claimQueueItems(ctx, limit, "attempts > max_retries", "updated_at")
+	return r.claimQueueItems(ctx, limit, "q.attempts > q.max_retries", "updated_at")
 }
 
+// claimQueueItems leaves the deliveries of a closed workspace or company where
+// they are: they go out when it is open again, or go with it.
 func (r *Repository) claimQueueItems(ctx context.Context, limit int, eligibility, orderColumn string) ([]map[string]any, error) {
 	// Materialize the locking selection exactly once. A joined subquery can
 	// be evaluated again for each row under RLS, exceeding the claim limit.
 	rows, err := postgres.Querier(ctx, r.pool).Query(ctx, `
 		WITH picked AS MATERIALIZED (
-			SELECT id
-			FROM webhook_delivery_queue
-			WHERE status = 'pending' AND deleted_at IS NULL AND `+eligibility+`
-			ORDER BY `+orderColumn+` ASC, id ASC
-			FOR UPDATE SKIP LOCKED
+			SELECT q.id
+			FROM webhook_delivery_queue q
+			JOIN tenants t ON t.id = q.tenant_id AND t.deleted_at IS NULL AND COALESCE(t.is_active, true)
+			JOIN companies c ON c.id = q.company_id AND c.tenant_id = q.tenant_id AND c.deleted_at IS NULL AND COALESCE(c.is_active, true)
+			WHERE q.status = 'pending' AND q.deleted_at IS NULL AND `+eligibility+`
+			ORDER BY q.`+orderColumn+` ASC, q.id ASC
+			FOR UPDATE OF q SKIP LOCKED
 			LIMIT $1
 		)
 		UPDATE webhook_delivery_queue q

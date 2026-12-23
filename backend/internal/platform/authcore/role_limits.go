@@ -1,15 +1,17 @@
 package authcore
 
 import (
+	"slices"
 	"strings"
 
+	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 )
 
 // RoleLimits defines operational limits per role for security-sensitive operations.
 // Port of shared/ROLE_LIMITS from the frontend.
 type RoleLimits struct {
-	MaxDiscountPercent float64 // Maximum manual discount percentage (shared/rbac/manifest.yaml)
+	MaxDiscountPercent float64 // Maximum manual discount percentage (rbac_catalog.generated.go)
 	CanVoidSale        bool    // Whether the role can void completed sales
 	CanRefund          bool    // Whether the role can process refunds
 	MaxRefundAmount    float64 // Maximum refund amount (0 = no limit)
@@ -23,6 +25,14 @@ type RoleLimits struct {
 	// POS) replaces MaxDiscountPercent at checkout: cashier, supervisor or
 	// manager; "" for roles outside the till tiers.
 	DiscountTier string
+	// Discounts holds each allowing role's own tier and percentage when a
+	// person has several: a company sets its cap per tier, so which one is the
+	// most generous is only known once those caps are applied
+	// (plugincaps.RoleLimits.DiscountCap).
+	Discounts []plugincaps.DiscountLimit
+	// Roles are the built-in roles that allow the action, for a person with
+	// several.
+	Roles []string
 }
 
 // roleLimits maps base_role_type → operational limits.
@@ -114,6 +124,67 @@ func GetRoleLimits(role string) RoleLimits {
 	limits.MaxDiscountPercent = float64(generatedRoleMaxDiscountPercent[role])
 	limits.DiscountTier = discountTier(role)
 	return limits
+}
+
+// mergeRoleLimits is the most generous of the limits of the roles that allow
+// one action. A maximum counts only with the permission it bounds: a role that
+// cannot refund has no refund maximum, and its zero must not read as another
+// role's "no limit".
+func mergeRoleLimits(all []RoleLimits) RoleLimits {
+	if len(all) == 1 {
+		return all[0]
+	}
+	var out RoleLimits
+	for _, l := range all {
+		if l.CanRefund {
+			if !out.CanRefund {
+				out.MaxRefundAmount = l.MaxRefundAmount
+			} else if out.MaxRefundAmount != 0 && (l.MaxRefundAmount == 0 || l.MaxRefundAmount > out.MaxRefundAmount) {
+				out.MaxRefundAmount = l.MaxRefundAmount
+			}
+			out.CanRefund = true
+		}
+		if l.CanAdjustStock {
+			if !out.CanAdjustStock {
+				out.MaxStockAdjustment = l.MaxStockAdjustment
+			} else if out.MaxStockAdjustment != 0 && (l.MaxStockAdjustment == 0 || l.MaxStockAdjustment > out.MaxStockAdjustment) {
+				out.MaxStockAdjustment = l.MaxStockAdjustment
+			}
+			out.CanAdjustStock = true
+		}
+		out.CanVoidSale = out.CanVoidSale || l.CanVoidSale
+		out.CanApproveOrders = out.CanApproveOrders || l.CanApproveOrders
+		out.CanManageUsers = out.CanManageUsers || l.CanManageUsers
+		out.CanExportData = out.CanExportData || l.CanExportData
+		out.CanConfigureSystem = out.CanConfigureSystem || l.CanConfigureSystem
+		discount := plugincaps.DiscountLimit{Tier: l.DiscountTier, Percent: l.MaxDiscountPercent}
+		if len(out.Discounts) == 0 || l.MaxDiscountPercent > out.MaxDiscountPercent {
+			out.MaxDiscountPercent, out.DiscountTier = l.MaxDiscountPercent, l.DiscountTier
+		}
+		if !slices.Contains(out.Discounts, discount) {
+			out.Discounts = append(out.Discounts, discount)
+		}
+	}
+	return out
+}
+
+// PluginLimits are the limits as modules read them.
+func (l RoleLimits) PluginLimits() plugincaps.RoleLimits {
+	return plugincaps.RoleLimits{
+		MaxDiscountPercent: l.MaxDiscountPercent,
+		CanVoidSale:        l.CanVoidSale,
+		CanRefund:          l.CanRefund,
+		MaxRefundAmount:    l.MaxRefundAmount,
+		CanAdjustStock:     l.CanAdjustStock,
+		MaxStockAdjustment: l.MaxStockAdjustment,
+		CanApproveOrders:   l.CanApproveOrders,
+		CanManageUsers:     l.CanManageUsers,
+		CanExportData:      l.CanExportData,
+		CanConfigureSystem: l.CanConfigureSystem,
+		DiscountTier:       l.DiscountTier,
+		Discounts:          l.Discounts,
+		Roles:              l.Roles,
+	}
 }
 
 // discountTier is the till tier of a base role: the tier a company sets one

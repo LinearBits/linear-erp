@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"slices"
 	"strings"
 
 	"github.com/jackc/pgx/v5"
@@ -110,12 +111,16 @@ func (s *Service) assertNotLastAdmin(ctx context.Context, user *types.User) erro
 	if err != nil {
 		return logging.LogInfraErrorAndReturn(ctx, "auth.user.delete_role_failed", "auth.service", "get_resolved_role_identity", err)
 	}
-	if identity == nil || !isWorkspaceAdminRole(identity.RoleType, identity.BaseRoleType) {
+	admin, tenantWide := false, false
+	for _, g := range identity.Grants() {
+		admin = admin || isWorkspaceAdminRole(g.Role, g.BaseRoleType)
+		// A workspace administrator is replaced only by another one: company
+		// admins cannot manage the workspace's users, companies or roles.
+		tenantWide = tenantWide || tenant.IsTenantAdminRole(g.Role) || tenant.IsTenantAdminRole(g.BaseRoleType)
+	}
+	if !admin {
 		return nil
 	}
-	// A workspace administrator is replaced only by another one: company
-	// admins cannot manage the workspace's users, companies or roles.
-	tenantWide := tenant.IsTenantAdminRole(identity.RoleType) || tenant.IsTenantAdminRole(identity.BaseRoleType)
 	others, err := s.userRepo.HasOtherActiveAdmin(roleCtx, tenantID, user.ID, tenantWide)
 	if err != nil {
 		return logging.LogInfraErrorAndReturn(ctx, "auth.user.delete_admin_check_failed", "auth.service", "has_other_active_admin", err)
@@ -245,7 +250,7 @@ func (s *Service) assertCanManageUser(ctx context.Context, scope tenant.Scope, t
 	if scope.IsPlatformSuperUser() || tenant.IsPlatformAdminRole(scope.Role) {
 		return nil
 	}
-	callerRank := access.RoleRank(scope.Role, scope.BaseRoleType)
+	callerRank := access.CallerRank(ctx)
 	targetRank := 999
 	targetTenantID := stringutil.FirstNonEmpty(scope.TenantID, target.TenantID)
 	roleCtx := tenant.WithScope(ctx, tenant.Scope{TenantID: targetTenantID, UserID: scope.UserID, Role: scope.Role})
@@ -255,8 +260,8 @@ func (s *Service) assertCanManageUser(ctx context.Context, scope tenant.Scope, t
 			ctx, "auth.user.manage_target_role_failed", "auth.service", "get_resolved_role_identity", err,
 		)
 	}
-	if identity != nil {
-		targetRank = access.RoleRank(identity.RoleType, identity.BaseRoleType)
+	for _, g := range identity.Grants() {
+		targetRank = min(targetRank, access.RoleRank(g.Role, g.BaseRoleType))
 	}
 	if isPlatformAdminRoleType(target.RoleType) {
 		targetRank = 0
@@ -325,7 +330,9 @@ func (s *Service) holdsRole(ctx context.Context, scope tenant.Scope, target *typ
 		}
 	}
 	identity, err := lookup()
-	return err == nil && identity != nil && strings.EqualFold(strings.TrimSpace(identity.RoleType), strings.TrimSpace(role))
+	return err == nil && slices.ContainsFunc(identity.Grants(), func(g tenant.RoleGrant) bool {
+		return strings.EqualFold(strings.TrimSpace(g.Role), strings.TrimSpace(role))
+	})
 }
 
 // sentPOSRole is the pos_role a request carries, trimmed; empty when it sent

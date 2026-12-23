@@ -4,6 +4,7 @@ import (
 	"context"
 
 	financeservice "github.com/LinearBits/linear-erp/internal/modules/finance/service"
+	financetypes "github.com/LinearBits/linear-erp/internal/modules/finance/types"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
 )
 
@@ -41,4 +42,21 @@ func (p *receivablesPort) CustomerStatement(ctx context.Context, customerID, fro
 	return p.svc.CustomerStatement(ctx, customerID, from, to)
 }
 
-var _ plugincaps.FinanceReceivablesPort = (*receivablesPort)(nil)
+func (p *receivablesPort) RefundCustomerCredit(ctx context.Context, req plugincaps.CustomerRefundRequest) (*plugincaps.CustomerRefundResult, error) {
+	refund, err := p.svc.RefundCredit(ctx, financetypes.RefundCreditRequest{
+		Side: financetypes.SideReceivable, PartyID: req.CustomerID, Amount: req.Amount, Currency: req.Currency,
+		PaymentAccountID: req.PaymentAccountID, Reference: req.Reference, Notes: req.Notes,
+		SourceIDs: []string{req.CreditNoteID}, IdempotencyKey: req.IdempotencyKey,
+	})
+	if err != nil {
+		return nil, err
+	}
+	return &plugincaps.CustomerRefundResult{
+		PaymentID: refund.PaymentID, PaymentNumber: refund.PaymentNumber, Pending: refund.Status == "pending",
+	}, nil
+}
+
+var (
+	_ plugincaps.FinanceReceivablesPort = (*receivablesPort)(nil)
+	_ plugincaps.CustomerRefundPort     = (*receivablesPort)(nil)
+)

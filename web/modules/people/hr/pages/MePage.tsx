@@ -17,7 +17,9 @@ import { readMyProfile } from '../lib/selfService';
 import { ClockCard } from '../ui/ClockCard';
 import { loadMyClock, useMyReads } from '../ui/me/loaders';
 import { MyDetailsPanel } from '../ui/me/MyDetailsPanel';
+import { MyDocumentsPanel } from '../ui/me/MyDocumentsPanel';
 import { MyLeavePanel } from '../ui/me/MyLeavePanel';
+import { MyLoansPanel } from '../ui/me/MyLoansPanel';
 import { MyNumbers } from '../ui/me/MyNumbers';
 import { MyPayslipsPanel } from '../ui/me/MyPayslipsPanel';
 import { MyReviewsPanel, MyShiftsPanel, MyTrainingPanel } from '../ui/me/MyWorkPanels';
@@ -29,8 +31,11 @@ const MY_KEYS = [
   'hr:my-clock',
   'hr:my-shifts',
   'hr:my-payslips',
+  'hr:my-loans',
   'hr:my-reviews',
   'hr:my-training',
+  'entity:EmployeeDocument:',
+  'entity:EmploymentContract:',
 ] as const;
 
 /**
@@ -128,8 +133,10 @@ export default function MePage() {
             <MyLeavePanel />
             {on('scheduling') && <MyShiftsPanel />}
             {on('payroll') && <MyPayslipsPanel name={me.name} />}
+            {on('payroll') && <MyLoansPanel />}
             {on('performance') && <MyReviewsPanel />}
             {on('training') && <MyTrainingPanel />}
+            {can('employeedocument:view') && <MyDocumentsPanel employeeId={me.id} />}
             <MyDetailsPanel
               key={`${me.phone}|${me.emergencyName}|${me.emergencyPhone}`}
               profile={me}

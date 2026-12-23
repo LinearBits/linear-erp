@@ -7,6 +7,7 @@ import (
 
 	"github.com/go-chi/chi/v5"
 
+	"github.com/LinearBits/linear-erp/internal/platform/backupstatus"
 	platformcfg "github.com/LinearBits/linear-erp/internal/platform/config"
 	platformhttp "github.com/LinearBits/linear-erp/internal/platform/http"
 	"github.com/LinearBits/linear-erp/internal/platform/jobs"
@@ -23,7 +24,8 @@ type httpStack struct {
 	jobStatusesSlot          *func() map[string]string
 	wsHubCancel              context.CancelFunc
 	// draining makes /readyz fail once shutdown starts.
-	draining *atomic.Bool
+	draining   *atomic.Bool
+	operations *operationsReader
 }
 
 func buildHTTPStack(cfg platformcfg.Config, infra *Infra, core *applicationBootCore) (*httpStack, error) {
@@ -69,9 +71,13 @@ func buildHTTPStackWithMode(cfg platformcfg.Config, infra *Infra, core *applicat
 	if err != nil {
 		return nil, err
 	}
-	wsHub, wsHubCancel := startRuntimeHub(infra.RDB, infra.EventBus, infra.Cache, services.PluginEnabled)
+	wsHub, wsHubCancel := startRuntimeHub(infra, services.PluginEnabled, services.Deps.TenantSecurity)
 
 	draining := &atomic.Bool{}
+	operations := &operationsReader{
+		db: infra.JobsPool, outbox: core.eventOutbox, audit: core.auditPool, capabilities: services.ServiceRegistry,
+		backup: backupstatus.Reader{DB: infra.JobsPool, MaxAge: cfg.BackupMaxAge, Expected: cfg.SingleUnit},
+	}
 	router, jobHealth, impersonationAuditWriter, jobStatusesSlot, err := wireApplicationHTTPRouter(
 		cfg,
 		infra,
@@ -80,6 +86,7 @@ func buildHTTPStackWithMode(cfg platformcfg.Config, infra *Infra, core *applicat
 		handlers,
 		wsHub,
 		draining,
+		operations,
 		embedded,
 	)
 	if err != nil {
@@ -93,5 +100,6 @@ func buildHTTPStackWithMode(cfg platformcfg.Config, infra *Infra, core *applicat
 		jobStatusesSlot:          jobStatusesSlot,
 		wsHubCancel:              wsHubCancel,
 		draining:                 draining,
+		operations:               operations,
 	}, nil
 }

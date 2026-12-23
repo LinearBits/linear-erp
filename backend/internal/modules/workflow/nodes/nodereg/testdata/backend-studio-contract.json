@@ -42,6 +42,7 @@
     "gift_card.issued",
     "gift_card.redeemed",
     "goods_receipt.posted",
+    "invoice.became_overdue",
     "invoice.created",
     "invoice.overdue",
     "invoice.paid",
@@ -118,12 +119,14 @@
     "support_case.closed",
     "support_case.created",
     "support_case.resolved",
+    "support_case.sla_breached",
     "task.completed",
     "task.created",
     "task.overdue",
     "ticket.closed",
     "ticket.created",
     "ticket.resolved",
+    "ticket.sla_breached",
     "transaction.voided",
     "user.created",
     "user.status_changed",
@@ -203,6 +206,22 @@
       "creatable": true,
       "updatable": true,
       "deletable": true
+    },
+    {
+      "type": "BankRule",
+      "module": "finance",
+      "readable": true,
+      "creatable": true,
+      "updatable": true,
+      "deletable": true
+    },
+    {
+      "type": "BankSignOff",
+      "module": "finance",
+      "readable": true,
+      "creatable": false,
+      "updatable": false,
+      "deletable": false
     },
     {
       "type": "Batch",
@@ -389,6 +408,22 @@
       "deletable": true
     },
     {
+      "type": "CustomerCampaign",
+      "module": "customers",
+      "readable": true,
+      "creatable": true,
+      "updatable": true,
+      "deletable": true
+    },
+    {
+      "type": "CustomerEnquiry",
+      "module": "customers",
+      "readable": true,
+      "creatable": true,
+      "updatable": true,
+      "deletable": true
+    },
+    {
       "type": "CustomerGroup",
       "module": "customers",
       "readable": true,
@@ -485,8 +520,40 @@
       "deletable": true
     },
     {
+      "type": "EmployeeDocument",
+      "module": "hr",
+      "readable": true,
+      "creatable": true,
+      "updatable": true,
+      "deletable": true
+    },
+    {
+      "type": "EmployeeLoan",
+      "module": "payroll",
+      "readable": true,
+      "creatable": true,
+      "updatable": true,
+      "deletable": true
+    },
+    {
+      "type": "EmployeeLoanEntry",
+      "module": "payroll",
+      "readable": true,
+      "creatable": false,
+      "updatable": false,
+      "deletable": false
+    },
+    {
       "type": "EmployeeSalaryComponent",
       "module": "payroll",
+      "readable": true,
+      "creatable": true,
+      "updatable": true,
+      "deletable": true
+    },
+    {
+      "type": "EmploymentContract",
+      "module": "hr",
       "readable": true,
       "creatable": true,
       "updatable": true,
@@ -525,6 +592,22 @@
       "deletable": true
     },
     {
+      "type": "FinalSettlement",
+      "module": "payroll",
+      "readable": true,
+      "creatable": false,
+      "updatable": false,
+      "deletable": false
+    },
+    {
+      "type": "FinalSettlementLine",
+      "module": "payroll",
+      "readable": true,
+      "creatable": false,
+      "updatable": false,
+      "deletable": false
+    },
+    {
       "type": "FiscalPeriod",
       "module": "finance",
       "readable": true,
@@ -551,6 +634,14 @@
     {
       "type": "ForecastPrediction",
       "module": "forecasting",
+      "readable": true,
+      "creatable": false,
+      "updatable": false,
+      "deletable": false
+    },
+    {
+      "type": "FundTransfer",
+      "module": "finance",
       "readable": true,
       "creatable": false,
       "updatable": false,
@@ -749,6 +840,14 @@
       "deletable": true
     },
     {
+      "type": "OpeningBalance",
+      "module": "finance",
+      "readable": true,
+      "creatable": false,
+      "updatable": false,
+      "deletable": false
+    },
+    {
       "type": "POSKitchenTicket",
       "module": "pos",
       "readable": true,
@@ -822,6 +921,30 @@
     },
     {
       "type": "PayrollLiability",
+      "module": "payroll",
+      "readable": true,
+      "creatable": false,
+      "updatable": false,
+      "deletable": false
+    },
+    {
+      "type": "PayrollPaidDay",
+      "module": "payroll",
+      "readable": true,
+      "creatable": false,
+      "updatable": false,
+      "deletable": false
+    },
+    {
+      "type": "PayrollPayItem",
+      "module": "payroll",
+      "readable": true,
+      "creatable": true,
+      "updatable": true,
+      "deletable": true
+    },
+    {
+      "type": "PayrollPayment",
       "module": "payroll",
       "readable": true,
       "creatable": false,
@@ -941,6 +1064,14 @@
       "deletable": true
     },
     {
+      "type": "ProductWarehouseSetting",
+      "module": "inventory",
+      "readable": true,
+      "creatable": true,
+      "updatable": true,
+      "deletable": true
+    },
+    {
       "type": "Project",
       "module": "timesheets",
       "readable": true,
@@ -973,6 +1104,14 @@
       "deletable": true
     },
     {
+      "type": "PurchaseRequest",
+      "module": "purchasing",
+      "readable": true,
+      "creatable": true,
+      "updatable": true,
+      "deletable": true
+    },
+    {
       "type": "Quotation",
       "module": "sales",
       "readable": true,
@@ -998,6 +1137,14 @@
     },
     {
       "type": "ReceiptTemplate",
+      "module": "sales",
+      "readable": true,
+      "creatable": true,
+      "updatable": true,
+      "deletable": true
+    },
+    {
+      "type": "RecurringInvoice",
       "module": "sales",
       "readable": true,
       "creatable": true,
@@ -1094,6 +1241,14 @@
     },
     {
       "type": "SalePromotionClaim",
+      "module": "sales",
+      "readable": true,
+      "creatable": false,
+      "updatable": false,
+      "deletable": false
+    },
+    {
+      "type": "SalesDelivery",
       "module": "sales",
       "readable": true,
       "creatable": false,
@@ -1263,6 +1418,14 @@
     {
       "type": "TaxEntry",
       "module": "tax",
+      "readable": true,
+      "creatable": false,
+      "updatable": false,
+      "deletable": false
+    },
+    {
+      "type": "TaxPayment",
+      "module": "finance",
       "readable": true,
       "creatable": false,
       "updatable": false,
@@ -1477,6 +1640,14 @@
       "deletable": true
     },
     {
+      "type": "VendorItem",
+      "module": "vendors",
+      "readable": true,
+      "creatable": true,
+      "updatable": true,
+      "deletable": true
+    },
+    {
       "type": "VendorQuotation",
       "module": "purchasing",
       "readable": true,
@@ -1515,6 +1686,14 @@
       "creatable": false,
       "updatable": false,
       "deletable": false
+    },
+    {
+      "type": "WithholdingType",
+      "module": "finance",
+      "readable": true,
+      "creatable": true,
+      "updatable": true,
+      "deletable": true
     },
     {
       "type": "Workflow",
@@ -1566,6 +1745,8 @@
     "Attendance",
     "B2bContract",
     "B2bTier",
+    "BankRule",
+    "BankSignOff",
     "Batch",
     "BenefitEnrollment",
     "BenefitPlan",
@@ -1589,6 +1770,8 @@
     "CouponRedemption",
     "Currency",
     "Customer",
+    "CustomerCampaign",
+    "CustomerEnquiry",
     "CustomerGroup",
     "CustomerInteraction",
     "CustomerSegment",
@@ -1600,15 +1783,22 @@
     "Document",
     "DocumentVersion",
     "Employee",
+    "EmployeeDocument",
+    "EmployeeLoan",
+    "EmployeeLoanEntry",
     "EmployeeSalaryComponent",
+    "EmploymentContract",
     "Event",
     "EventSession",
     "ExchangeRate",
     "Expense",
+    "FinalSettlement",
+    "FinalSettlementLine",
     "FiscalPeriod",
     "FixedAsset",
     "ForecastModel",
     "ForecastPrediction",
+    "FundTransfer",
     "GiftCard",
     "GiftCardTransaction",
     "GoodsReceipt",
@@ -1631,6 +1821,7 @@
     "Member",
     "MembershipTier",
     "Notification",
+    "OpeningBalance",
     "POSKitchenTicket",
     "POSKitchenTicketItem",
     "POSModifierGroup",
@@ -1641,6 +1832,9 @@
     "Payment",
     "PayrollLeaveDay",
     "PayrollLiability",
+    "PayrollPaidDay",
+    "PayrollPayItem",
+    "PayrollPayment",
     "PayrollRemittance",
     "PayrollRun",
     "PayrollTaxBracket",
@@ -1653,14 +1847,17 @@
     "Product",
     "ProductAttribute",
     "ProductVariant",
+    "ProductWarehouseSetting",
     "Project",
     "Promotion",
     "PurchaseOrder",
     "PurchaseOrderItem",
+    "PurchaseRequest",
     "Quotation",
     "RFQ",
     "Receipt",
     "ReceiptTemplate",
+    "RecurringInvoice",
     "Register",
     "Reservation",
     "Return",
@@ -1670,6 +1867,7 @@
     "Sale",
     "SaleItem",
     "SalePromotionClaim",
+    "SalesDelivery",
     "SalesOrder",
     "Schedule",
     "SerialNumber",
@@ -1691,6 +1889,7 @@
     "Task",
     "TaskTemplate",
     "TaxEntry",
+    "TaxPayment",
     "TaxReport",
     "TaxRule",
     "TaxZone",
@@ -1709,9 +1908,11 @@
     "UnitOfMeasure",
     "Vendor",
     "VendorContract",
+    "VendorItem",
     "VendorQuotation",
     "Warehouse",
     "Webhook",
+    "WithholdingType",
     "endofdaysnapshot"
   ],
   "recordActions": {
@@ -1789,6 +1990,35 @@
         "action": "activate"
       }
     ],
+    "EmployeeDocument": [
+      {
+        "action": "reject",
+        "reason": "required"
+      },
+      {
+        "action": "verify"
+      }
+    ],
+    "EmployeeLoan": [
+      {
+        "action": "approve"
+      },
+      {
+        "action": "cancel",
+        "reason": "required"
+      },
+      {
+        "action": "pay_out"
+      },
+      {
+        "action": "reject",
+        "reason": "required"
+      },
+      {
+        "action": "write_off",
+        "reason": "required"
+      }
+    ],
     "Event": [
       {
         "action": "cancel",
@@ -1824,6 +2054,15 @@
       },
       {
         "action": "submit"
+      }
+    ],
+    "FinalSettlement": [
+      {
+        "action": "approve"
+      },
+      {
+        "action": "cancel",
+        "reason": "required"
       }
     ],
     "FiscalPeriod": [
@@ -1925,6 +2164,15 @@
         "reason": "optional"
       }
     ],
+    "PayrollPayItem": [
+      {
+        "action": "approve"
+      },
+      {
+        "action": "cancel",
+        "reason": "required"
+      }
+    ],
     "PayrollRun": [
       {
         "action": "approve",
@@ -1946,6 +2194,12 @@
       },
       {
         "action": "submit"
+      }
+    ],
+    "Payslip": [
+      {
+        "action": "return_payment",
+        "reason": "required"
       }
     ],
     "Promotion": [
@@ -2033,11 +2287,31 @@
         "action": "approve"
       },
       {
+        "action": "close",
+        "reason": "required"
+      },
+      {
         "action": "reject",
         "reason": "required"
       },
       {
+        "action": "reopen",
+        "reason": "required"
+      },
+      {
         "action": "submit"
+      }
+    ],
+    "SalesDelivery": [
+      {
+        "action": "cancel",
+        "reason": "optional"
+      },
+      {
+        "action": "confirm"
+      },
+      {
+        "action": "dispatch"
       }
     ],
     "SalesOrder": [
@@ -2128,6 +2402,10 @@
       },
       {
         "action": "reject",
+        "reason": "required"
+      },
+      {
+        "action": "reopen",
         "reason": "required"
       },
       {

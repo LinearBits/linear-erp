@@ -91,6 +91,26 @@ func (p *inventoryStockProxy) PostOpeningStock(ctx context.Context, req pluginca
 
 var _ plugincaps.OpeningStockPort = (*inventoryStockProxy)(nil)
 
+// ReturnedGoodsFromRegistry returns a ReturnedGoodsPort served by the
+// CapInventoryStock provider, resolved through registry on every call.
+func ReturnedGoodsFromRegistry(registry ServiceRegistry) plugincaps.ReturnedGoodsPort {
+	return &inventoryStockProxy{resolve: NewPort(registry, InventoryStockCapability).Resolve}
+}
+
+func (p *inventoryStockProxy) TakeOutReturnedGoods(ctx context.Context, req plugincaps.ReturnedGoodsRequest) ([]plugincaps.ReturnedGoodsAdjustment, error) {
+	port, err := p.resolve(ctx)
+	if err != nil {
+		return nil, err
+	}
+	goods, ok := port.(plugincaps.ReturnedGoodsPort)
+	if !ok {
+		return nil, fmt.Errorf("%s provider does not take returned goods out", plugincaps.CapInventoryStock)
+	}
+	return goods.TakeOutReturnedGoods(ctx, req)
+}
+
+var _ plugincaps.ReturnedGoodsPort = (*inventoryStockProxy)(nil)
+
 func (p *inventoryStockProxy) CheckSaleStock(ctx context.Context, req plugincaps.StockUpdateRequest) error {
 	port, err := p.resolve(ctx)
 	if err != nil {
@@ -104,6 +124,20 @@ func (p *inventoryStockProxy) CheckSaleStock(ctx context.Context, req plugincaps
 }
 
 var _ plugincaps.SaleStockPort = (*inventoryStockProxy)(nil)
+
+func (p *inventoryStockProxy) PickBatches(ctx context.Context, req plugincaps.StockUpdateRequest) ([][]plugincaps.StockBatch, error) {
+	port, err := p.resolve(ctx)
+	if err != nil {
+		return nil, err
+	}
+	picker, ok := port.(plugincaps.BatchPickPort)
+	if !ok {
+		return nil, fmt.Errorf("%s provider does not choose batches", plugincaps.CapInventoryStock)
+	}
+	return picker.PickBatches(ctx, req)
+}
+
+var _ plugincaps.BatchPickPort = (*inventoryStockProxy)(nil)
 
 // InventoryTrackingFromRegistry returns an InventoryTrackingPort that resolves CapInventoryTracking through registry
 // on every call.

@@ -1,20 +1,21 @@
 import type { ReactNode } from 'react';
-import { Link } from 'react-router-dom';
-import { AwardIcon, BadgeCheckIcon, ContactIcon, ReceiptTextIcon } from 'lucide-react';
-import { chromeText, cn, EmptyState, focusRing, Skeleton } from '@linearbits/sdk/ui';
-import { erpModulePath } from '@erp/erpPaths';
+import { BadgeCheckIcon, ContactIcon, ReceiptTextIcon } from 'lucide-react';
+import { chromeText, cn, Skeleton } from '@linearbits/sdk/ui';
 import { pickRecordLabel, type ErpRecord } from '@erp/kit/entity';
-import { countOf, formatCount } from '@erp/kit/format';
 import type { ErpResource } from '@erp-platform/api/useErpResource';
 import { useErpCan } from '@erp/hooks/useErpSession';
 import { useScreenPref } from '@erp/hooks/useScreenPref';
+import { CustomFieldsSection } from '@erp/components/CustomFields';
 import { ErpGrid, ErpSection, ErpStack, ErpSwitch, SplitView } from '@erp/components/PageKit';
+import { RecordPanels, useHasRecordPanels } from '@erp/components/RecordExtensions';
 import { StatusChip } from '@erp/components/CommerceBlocks';
 import { LoadFailed } from '@erp/components/HubParts';
 import { ActivityTimeline } from './ActivityTimeline';
+import { ConsentSection } from './ConsentSection';
+import { ContactsSection } from './ContactsSection';
 import { InteractionsPanel } from './InteractionsPanel';
 import { ReceivablesPanel, useCustomerStatement } from './ReceivablesPanel';
-import { customerDetails, text, type LoyaltyBalance } from '../lib/customer360';
+import { customerDetails, text } from '../lib/customer360';
 import { MEMBER_STATUSES, optionFor } from '../lib/documentStatuses';
 import { DateText } from './ListParts';
 
@@ -64,77 +65,6 @@ function DetailsSection({ record }: { readonly record: ErpRecord }) {
   );
 }
 
-function LoyaltySection({
-  customerId,
-  loyalty,
-}: {
-  readonly customerId: string;
-  readonly loyalty: ErpResource<LoyaltyBalance | null>;
-}) {
-  const can = useErpCan();
-  return (
-    <ErpSection
-      id="loyalty"
-      title="Loyalty"
-      icon={AwardIcon}
-      level={3}
-      flush
-      padded
-      actions={
-        can('loyalty:edit') ? (
-          <Link
-            to={`${erpModulePath('loyalty')}?adjust=${encodeURIComponent(customerId)}`}
-            className={cn(
-              chromeText.xs,
-              focusRing,
-              'rounded font-medium text-[var(--eh-ink)] hover:underline',
-            )}
-          >
-            Adjust points
-          </Link>
-        ) : undefined
-      }
-    >
-      {loyalty.error ? (
-        <LoadFailed
-          bare
-          title="Could not load points."
-          error={loyalty.error}
-          onRetry={loyalty.reload}
-        />
-      ) : loyalty.loading && !loyalty.data ? (
-        <Skeleton className="h-16 w-full" />
-      ) : loyalty.data ? (
-        <ErpGrid as="dl" min="7rem">
-          <Detail label="Balance">
-            <span className="erp-num">{countOf(loyalty.data.points, 'pt', 'pts')}</span>
-          </Detail>
-          <Detail label="Tier">{loyalty.data.tier}</Detail>
-          <Detail label="Earned">
-            <span className="erp-num">{formatCount(loyalty.data.earned)}</span>
-          </Detail>
-          <Detail label="Redeemed">
-            <span className="erp-num">{formatCount(loyalty.data.redeemed)}</span>
-          </Detail>
-          <Detail label="Joined">
-            <DateText value={loyalty.data.joinedAt} />
-          </Detail>
-          <Detail label="Account">
-            <span className="capitalize">{loyalty.data.status}</span>
-          </Detail>
-        </ErpGrid>
-      ) : (
-        <EmptyState
-          className="py-4"
-          icon={<AwardIcon />}
-          title="Not enrolled"
-          hint="Enrol the customer under Loyalty accounts to start earning points."
-        />
-      )}
-    </ErpSection>
-  );
-}
-
 function MembershipSection({
   membership,
 }: {
@@ -173,32 +103,36 @@ function MembershipSection({
 
 /**
  * The profile's overview tab: details, the latest activity and interactions,
- * and the account (receivables, loyalty, membership) in a side panel the
- * viewer can hide.
+ * and the account (receivables, membership, and what other modules add, such
+ * as loyalty points) in a side panel the viewer can hide.
  */
 export function ProfileOverview({
   customerId,
   record,
-  loyalty,
   membership,
+  onChanged,
   onSeeAllActivity,
   onSeeAllInteractions,
 }: {
   readonly customerId: string;
   readonly record: ErpRecord;
-  /** Null when the viewer cannot read loyalty accounts. */
-  readonly loyalty: ErpResource<LoyaltyBalance | null> | null;
   /** Null when the viewer cannot read memberships. */
   readonly membership: ErpResource<Membership | null> | null;
+  /** A module's added panel changed something about the customer. */
+  readonly onChanged: () => void;
   readonly onSeeAllActivity: () => void;
   readonly onSeeAllInteractions: () => void;
 }) {
   const can = useErpCan();
   const statement = useCustomerStatement(customerId, can('invoices:view'));
   const receivablesOn = can('invoices:view') && statement.data !== null;
+  const added = useHasRecordPanels('Customer');
   const main = (
     <ErpStack>
       <DetailsSection record={record} />
+      <CustomFieldsSection entity="Customer" record={record} permission="customers:edit" />
+      <ContactsSection customerId={customerId} record={record} />
+      <ConsentSection customerId={customerId} record={record} />
       <ActivityTimeline customerId={customerId} limit={8} onSeeAll={onSeeAllActivity} />
       <InteractionsPanel
         customerId={customerId}
@@ -211,7 +145,7 @@ export function ProfileOverview({
 
   return (
     <ErpStack>
-      {receivablesOn || loyalty || membership ? (
+      {receivablesOn || added || membership ? (
         <SplitView
           inspectorTitle="Account"
           inspectorResetKeys={[customerId]}
@@ -219,7 +153,7 @@ export function ProfileOverview({
           inspector={
             <>
               {receivablesOn && <ReceivablesPanel customerId={customerId} />}
-              {loyalty && <LoyaltySection customerId={customerId} loyalty={loyalty} />}
+              <RecordPanels entity="Customer" record={record} flush onChanged={onChanged} />
               {membership && <MembershipSection membership={membership} />}
             </>
           }

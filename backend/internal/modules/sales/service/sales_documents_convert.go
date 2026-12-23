@@ -2,6 +2,7 @@ package service
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"strings"
 	"time"
@@ -12,6 +13,7 @@ import (
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
 	"github.com/LinearBits/linear-erp/internal/platform/pluginkit"
+	"github.com/LinearBits/linear-erp/internal/platform/salesperson"
 )
 
 // ConvertQuotationRequest converts an accepted quotation into a sales order.
@@ -81,6 +83,9 @@ func (s *DefaultService) ConvertQuotation(ctx context.Context, req ConvertQuotat
 			"notes":                q["notes"],
 			"terms_and_conditions": q["terms"],
 			"quotation_id":         id,
+			fieldDepositPercent:    q[fieldDepositPercent],
+			fieldDepositAmount:     q[fieldDepositAmount],
+			salesperson.Field:      q[salesperson.Field],
 			"order_date":           time.Now(),
 		})
 		if err != nil {
@@ -92,6 +97,16 @@ func (s *DefaultService) ConvertQuotation(ctx context.Context, req ConvertQuotat
 		})
 		if err != nil {
 			return err
+		}
+		deposits, err := heldDepositsPort(txCtx, s.deps.Registry)
+		switch {
+		case errors.Is(err, plugincaps.ErrCapabilityUnavailable):
+		case err != nil:
+			return err
+		default:
+			if err := deposits.MoveDeposits(txCtx, quotationDocument.depositOwner(q), salesOrderDocument.depositOwner(order)); err != nil {
+				return err
+			}
 		}
 		return crud.PublishStatusChange(txCtx, entityQuotation, id, q, converted)
 	})

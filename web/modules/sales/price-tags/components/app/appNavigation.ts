@@ -1,4 +1,5 @@
 import { createRuntimeToken, type AppRuntime } from '@/lib/runtime/appRuntimeTypes';
+import { currentAppRuntime } from '@/lib/runtime/currentAppRuntime';
 import { erpModulePath } from '@erp/erpPaths';
 import { parseEditorDeepLink } from '../editor/editorChrome';
 
@@ -108,8 +109,7 @@ function getNavState(runtime: AppRuntime): AppNavState {
 }
 
 /** Records the studio page now showing; the one before it becomes previousPage(). */
-export function notePage(page: AppPage, runtime?: AppRuntime): void {
-  if (!runtime) return;
+export function notePage(page: AppPage, runtime: AppRuntime = currentAppRuntime()): void {
   const state = getNavState(runtime);
   if (page === state.currentPage) return;
   state.lastPage = state.currentPage;
@@ -117,12 +117,15 @@ export function notePage(page: AppPage, runtime?: AppRuntime): void {
 }
 
 /** The studio page the user was on before the current one, if any. */
-export function previousPage(runtime?: AppRuntime): AppPage | null {
-  return runtime ? getNavState(runtime).lastPage : null;
+export function previousPage(runtime: AppRuntime = currentAppRuntime()): AppPage | null {
+  return getNavState(runtime).lastPage;
 }
 
 /** The ERP router's navigate, registered while a studio page is mounted. */
-export function setNavigator(next: RouterNavigate | null, runtime?: AppRuntime): () => void {
+export function setNavigator(
+  next: RouterNavigate | null,
+  runtime: AppRuntime = currentAppRuntime(),
+): () => void {
   if (runtime) getNavState(runtime).routerNavigate = next;
   if (!next || typeof window === 'undefined' || typeof window.addEventListener !== 'function') {
     return () => undefined;
@@ -136,7 +139,7 @@ export function setNavigator(next: RouterNavigate | null, runtime?: AppRuntime):
   };
   window.addEventListener(NAVIGATE_EVENT, onNavigate);
   return () => {
-    if (runtime && getNavState(runtime).routerNavigate === next) {
+    if (getNavState(runtime).routerNavigate === next) {
       getNavState(runtime).routerNavigate = null;
     }
     window.removeEventListener(NAVIGATE_EVENT, onNavigate);
@@ -147,13 +150,13 @@ function go(
   page: AppPage,
   search: string | undefined,
   replace: boolean,
-  runtime?: AppRuntime,
+  runtime: AppRuntime = currentAppRuntime(),
 ) {
   const here = `${window.location.pathname}${window.location.search}`;
   const target = routeHref(page, search);
   if (!replace && here === target) return;
   notePage(page, runtime);
-  const nav = runtime ? getNavState(runtime).routerNavigate : null;
+  const nav = getNavState(runtime).routerNavigate;
   if (nav) {
     nav(target, replace ? { replace: true } : {});
     return;
@@ -174,12 +177,20 @@ function go(
   window.dispatchEvent(new PopStateEvent('popstate'));
 }
 
-export function navigateTo(page: AppPage, search?: string, runtime?: AppRuntime): void {
+export function navigateTo(
+  page: AppPage,
+  search?: string,
+  runtime: AppRuntime = currentAppRuntime(),
+): void {
   go(page, search, false, runtime);
 }
 
 /** Like navigateTo, but replaces the history entry so Back skips it. */
-export function replaceRoute(page: AppPage, search?: string, runtime?: AppRuntime): void {
+export function replaceRoute(
+  page: AppPage,
+  search?: string,
+  runtime: AppRuntime = currentAppRuntime(),
+): void {
   go(page, search, true, runtime);
 }
 

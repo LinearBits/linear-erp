@@ -47,7 +47,7 @@ func TestLowStockItemsSQL(t *testing.T) {
 	testutil.SeedIntegrationTenantAndCompany(ctx, t, pool, tenantID, companyID, "Low Stock Tenant", "Shop A")
 	testutil.SeedIntegrationTenantAndCompany(ctx, t, pool, tenantID, otherCompany, "Low Stock Tenant", "Shop B")
 	t.Cleanup(func() {
-		for _, table := range []string{"stock_levels", "product_variants", "products", "warehouses"} {
+		for _, table := range []string{"stock_levels", "product_warehouse_settings", "product_variants", "products", "warehouses"} {
 			_, _ = pool.Exec(context.Background(), `DELETE FROM `+table+` WHERE tenant_id = $1`, tenantID)
 		}
 	})
@@ -94,7 +94,7 @@ func TestLowStockItemsSQL(t *testing.T) {
 	exec(level, uuid.NewString(), tenantID, companyID, salt, nil, wh, 5)
 
 	stocked := catalogItems(ctx, t, pool, tenantID, companyID)
-	rows, err := pool.Query(ctx, lowStockItemsSQL, tenantID, companyID, 10, []string{}, stocked)
+	rows, err := pool.Query(ctx, lowStockItemsSQL, tenantID, companyID, 10, []string{}, stocked, nil)
 	if err != nil {
 		t.Fatalf("query: %v", err)
 	}
@@ -109,7 +109,7 @@ func TestLowStockItemsSQL(t *testing.T) {
 	for rows.Next() {
 		var productID, variantID, name, variantName, sku string
 		var onHand, threshold float64
-		if err := rows.Scan(&productID, &variantID, &name, &variantName, &sku, &onHand, &threshold, &lowItems, &count, &productsLow); err != nil {
+		if err := rows.Scan(&productID, &variantID, &name, &variantName, &sku, &onHand, &threshold, new(string), new(string), &lowItems, &count, &productsLow); err != nil {
 			t.Fatal(err)
 		}
 		items = append(items, got{sku, variantID != "", onHand, threshold})
@@ -135,7 +135,7 @@ func TestLowStockItemsSQL(t *testing.T) {
 	// The limit caps the items, not the count.
 	var capped int
 	var cappedCount int64
-	rows2, err := pool.Query(ctx, lowStockItemsSQL, tenantID, companyID, 1, []string{}, stocked)
+	rows2, err := pool.Query(ctx, lowStockItemsSQL, tenantID, companyID, 1, []string{}, stocked, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -143,7 +143,7 @@ func TestLowStockItemsSQL(t *testing.T) {
 		var a, b, c, d, e string
 		var f, g float64
 		var h, i int64
-		if err := rows2.Scan(&a, &b, &c, &d, &e, &f, &g, &h, &cappedCount, &i); err != nil {
+		if err := rows2.Scan(&a, &b, &c, &d, &e, &f, &g, new(string), new(string), &h, &cappedCount, &i); err != nil {
 			t.Fatal(err)
 		}
 		capped++
@@ -155,7 +155,7 @@ func TestLowStockItemsSQL(t *testing.T) {
 
 	// By product: one row per product shown by its lowest item, counting
 	// products, with how many of its items are low.
-	rows3, err := pool.Query(ctx, lowStockProductsSQL, tenantID, companyID, 10, []string{}, stocked)
+	rows3, err := pool.Query(ctx, lowStockProductsSQL, tenantID, companyID, 10, []string{}, stocked, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -166,7 +166,7 @@ func TestLowStockItemsSQL(t *testing.T) {
 		var productID, variantID, name, variantName, sku string
 		var onHand, threshold float64
 		var low int64
-		if err := rows3.Scan(&productID, &variantID, &name, &variantName, &sku, &onHand, &threshold, &low, &itemCount, &productCount); err != nil {
+		if err := rows3.Scan(&productID, &variantID, &name, &variantName, &sku, &onHand, &threshold, new(string), new(string), &low, &itemCount, &productCount); err != nil {
 			t.Fatal(err)
 		}
 		products = append(products, got{name, variantID != "", onHand, threshold})
@@ -186,12 +186,64 @@ func TestLowStockItemsSQL(t *testing.T) {
 	// Only the chosen products' low items (a purchase order drafted for them).
 	var picked int64
 	var pickedName string
-	if err := pool.QueryRow(ctx, lowStockItemsSQL, tenantID, companyID, 10, []string{salt}, stocked).Scan(
-		new(string), new(string), &pickedName, new(string), new(string), new(float64), new(float64), new(int64), &picked, new(int64)); err != nil {
+	if err := pool.QueryRow(ctx, lowStockItemsSQL, tenantID, companyID, 10, []string{salt}, stocked, nil).Scan(
+		new(string), new(string), &pickedName, new(string), new(string), new(float64), new(float64), new(string), new(string), new(int64), &picked, new(int64)); err != nil {
 		t.Fatal(err)
 	}
 	if picked != 1 || pickedName != "Salt" {
 		t.Fatalf("filtered to Salt: count=%d name=%q", picked, pickedName)
+	}
+
+	// A caller held to branches: the stock of those, for the products kept
+	// there. The back room holds one soap and four teas; a role with no branch
+	// has no low stock.
+	for branches, want := range map[string]string{backRoom: "SOAP 1, TEA 4", "": ""} {
+		held := []string{}
+		if branches != "" {
+			held = append(held, branches)
+		}
+		var low string
+		if err := pool.QueryRow(ctx, `SELECT COALESCE(string_agg(sku || ' ' || on_hand, ', ' ORDER BY sku), '') FROM (`+lowStockItemsSQL+`) low`,
+			tenantID, companyID, 10, []string{}, stocked, held).Scan(&low); err != nil {
+			t.Fatal(err)
+		}
+		if low != want {
+			t.Fatalf("low stock in branches %v = %q, want %q", held, low, want)
+		}
+	}
+
+	// A warehouse with a level of its own is low by itself, however much the
+	// others hold; a variant's own level there comes before its product's. An
+	// item whose total is low keeps showing the total, and a closed warehouse
+	// or another company's rows say nothing. Someone held to a branch sees that
+	// branch's own level decide.
+	closed := uuid.NewString()
+	exec(`INSERT INTO warehouses (id, tenant_id, company_id, name, is_active) VALUES ($1, $2, $3, 'Closed', false)`, closed, tenantID, companyID)
+	rule := `INSERT INTO product_warehouse_settings (id, tenant_id, company_id, product_id, product_variant_id, warehouse_id, reorder_level) VALUES ($1, $2, $3, $4, $5, $6, $7)`
+	exec(rule, uuid.NewString(), tenantID, companyID, mug, nil, backRoom, 2) // none there
+	exec(rule, uuid.NewString(), tenantID, companyID, mug, nil, closed, 50)
+	exec(rule, uuid.NewString(), tenantID, companyID, tea, nil, backRoom, 3) // 4 there: fine
+	exec(rule, uuid.NewString(), tenantID, companyID, soap, nil, wh, 9)      // its total is low already
+	exec(rule, uuid.NewString(), tenantID, companyID, shirt, nil, wh, 20)
+	exec(rule, uuid.NewString(), tenantID, companyID, shirt, largeBlue, wh, 8)
+	exec(rule, uuid.NewString(), tenantID, otherCompany, otherSoap, nil, whB, 90)
+	for branch, want := range map[string]string{
+		"":       "MUG 0/2 Back room, SALT 5/6 , SHIRT-L-BLUE 8/8 Main, SHIRT-L-RED 6/10 , SHIRT-S-RED 2/4 , SOAP 4/5 ",
+		backRoom: "MUG 0/2 Back room, SOAP 1/5 ",
+	} {
+		var held []string
+		if branch != "" {
+			held = []string{branch}
+		}
+		var low string
+		if err := pool.QueryRow(ctx, `SELECT string_agg(sku || ' ' || on_hand || '/' || threshold || ' ' || place, ', ' ORDER BY sku) FROM (`+lowStockItemsSQL+`)
+			low(product_id, variant_id, name, variant_name, sku, on_hand, threshold, warehouse_id, place)`,
+			tenantID, companyID, 10, []string{}, stocked, held).Scan(&low); err != nil {
+			t.Fatal(err)
+		}
+		if low != want {
+			t.Fatalf("low stock with warehouse levels in %q = %q, want %q", branch, low, want)
+		}
 	}
 }
 
@@ -237,7 +289,7 @@ func TestLowStockItemsSQL_ExactThresholds(t *testing.T) {
 	query := func(items string) (skus []string, thresholds []string) {
 		t.Helper()
 		rows, err := pool.Query(ctx, `SELECT sku, threshold::text FROM (`+lowStockItemsSQL+`) low ORDER BY sku`,
-			tenantID, companyID, 10, []string{}, items)
+			tenantID, companyID, 10, []string{}, items, nil)
 		if err != nil {
 			t.Fatal(err)
 		}

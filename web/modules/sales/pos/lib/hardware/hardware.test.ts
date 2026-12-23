@@ -57,6 +57,44 @@ describe('POS ESC/POS hardware drivers', () => {
     expect(text).toMatch(/Saffron\n {2}2\.5 g @ EGP 3\.00\/g +EGP 7\.50\n/);
   });
 
+  it('prints the order type and names the service charge in the receipt’s language', () => {
+    const data = {
+      store: { name: 'Cafe' },
+      receipt: {
+        number: 'INV-1',
+        date: '2026-12-22',
+        time: '20:30',
+        orderType: 'dine_in' as const,
+      },
+      items: [
+        { name: 'Soup', quantity: 1, unitPrice: 20, total: 20 },
+        {
+          name: 'Service charge 10%',
+          quantity: 1,
+          unitPrice: 2,
+          total: 2,
+          serviceCharge: true,
+        },
+      ],
+      totals: { subtotal: 22, tax: 0, total: 22 },
+      payments: [{ method: 'cash', amount: 22 }],
+    };
+    const english = new TextDecoder().decode(buildEscPosReceipt(data, { width: 48 }));
+    expect(english).toContain('Order: Dine in\n');
+    expect(english).toMatch(/Service charge 10% +\$2\.00\n/);
+    const drawn: string[] = [];
+    buildEscPosReceipt(data, {
+      width: 48,
+      language: 'ar',
+      raster: (strip) => {
+        drawn.push(strip.text);
+        return null;
+      },
+    });
+    expect(drawn).toContain('نوع الطلب: داخل المطعم');
+    expect(drawn).toContain('رسوم الخدمة 10%');
+  });
+
   it('formats 58mm and 80mm ESC/POS receipts cleanly', () => {
     const buf = buildEscPosReceipt(
       {
@@ -213,7 +251,10 @@ describe('POS ESC/POS hardware drivers', () => {
       totalWithVat: '15.500',
       vatTotal: '2.000',
     });
-    expect(tlv).toBeTruthy();
+    // The server prints the same on the A4 invoice (documents/qr_test.go).
+    expect(tlv).toBe(
+      'AQxBbCBOb29yIENhZmUCDzMxMDEyMzQ1NjcwMDAwMwMUMjAyNi0xMi0wNVQxMDowMDowMFoEBjE1LjUwMAUFMi4wMDA=',
+    );
     const rawTlv = atob(tlv);
     expect(rawTlv.charCodeAt(0)).toBe(1);
     expect(rawTlv).toContain('310123456700003');

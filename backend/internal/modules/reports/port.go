@@ -118,10 +118,12 @@ func (p *reportsGenerationPort) GenerateInventoryValuation(
 		return nil, err
 	}
 	return &plugincaps.InventoryValuationResponse{
-		CompanyID:   req.CompanyID,
-		AsOfDate:    req.AsOfDate,
-		Method:      req.ValuationMethod,
-		Data:        map[string]any{"rows": resp.Rows},
+		CompanyID: req.CompanyID,
+		AsOfDate:  req.AsOfDate,
+		Method:    req.ValuationMethod,
+		Data: map[string]any{
+			"rows": resp.Rows, "negative_stock_rows": resp.NegativeStockRows, "unknown_cost_rows": resp.UnknownCostRows, "incomplete": resp.Incomplete,
+		},
 		TotalValue:  resp.TotalValue,
 		GeneratedAt: time.Now(),
 	}, nil
@@ -143,6 +145,7 @@ func (p *reportsGenerationPort) GenerateTransactionReport(
 		PeriodEnd:    req.PeriodEnd,
 		Transactions: resp.Rows,
 		RowCount:     len(resp.Rows),
+		Incomplete:   resp.Incomplete,
 		GeneratedAt:  time.Now(),
 	}, nil
 }

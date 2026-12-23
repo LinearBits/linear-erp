@@ -19,6 +19,38 @@ const ACTIVE: ErpEntityField = {
   defaultValue: true,
 };
 
+const TRACKING_FIELDS: readonly ErpEntityField[] = [
+  {
+    key: 'track_serial_numbers',
+    label: 'Track serial numbers',
+    type: 'boolean',
+    column: false,
+    hint: 'Every unit has its own number, chosen when it is received and sold. It cannot change once stock has moved.',
+  },
+  {
+    key: 'track_batches',
+    label: 'Track batches and expiry',
+    type: 'boolean',
+    column: false,
+    hint: 'Units are received and sold by batch, with an expiry date. Choose this or serial numbers, before any stock moves.',
+  },
+];
+const REORDER_QUANTITY: ErpEntityField = {
+  key: 'reorder_quantity',
+  label: 'Reorder quantity',
+  type: 'number',
+  column: false,
+  hint: 'How much to order when stock runs low.',
+};
+const SELL_BELOW_ZERO: ErpEntityField = {
+  key: 'allow_negative_stock',
+  label: 'Sell when out of stock',
+  type: 'boolean',
+  column: false,
+  defaultValue: true,
+  hint: 'Off stops a sale past what is on hand.',
+};
+
 /**
  * Product catalog (linear-erp `domains/inventory` catalog screens, backend
  * module `catalog`): product grid landing, per-product workspace with tabs
@@ -123,11 +155,13 @@ export default defineModule({
           type: 'enum',
           column: false,
           defaultValue: 'standard',
+          hint: 'A bundle or recipe is sold as one thing and takes its parts from stock. Add them under Made of on the product’s page.',
           options: [
             { value: 'standard', label: 'Standard' },
             { value: 'variant', label: 'Has variants' },
             { value: 'service', label: 'Service' },
             { value: 'digital', label: 'Digital' },
+            { value: 'bundle', label: 'Bundle or recipe' },
           ],
         },
         { key: 'barcode', label: 'Barcode', type: 'text', column: false },
@@ -149,6 +183,29 @@ export default defineModule({
           column: false,
           hint: 'Low-stock alerts fire at or below this quantity.',
         },
+        REORDER_QUANTITY,
+        {
+          key: 'max_stock_level',
+          label: 'Most to keep',
+          type: 'number',
+          column: false,
+          hint: 'Reorder suggestions do not go past this quantity.',
+        },
+        {
+          key: 'supplier_id',
+          label: 'Usual supplier',
+          type: 'ref',
+          refEntity: 'Vendor',
+          column: false,
+          hint: 'Reorder suggestions are grouped by it.',
+        },
+        {
+          key: 'lead_time_days',
+          label: 'Lead time in days',
+          type: 'integer',
+          column: false,
+          hint: 'How long the supplier takes to deliver.',
+        },
         {
           key: 'track_inventory',
           label: 'Track stock',
@@ -156,12 +213,49 @@ export default defineModule({
           column: false,
           defaultValue: true,
         },
+        ...TRACKING_FIELDS,
+        SELL_BELOW_ZERO,
         {
           key: 'available_in_pos',
           label: 'Sold at the till',
           type: 'boolean',
           column: false,
           defaultValue: true,
+        },
+        {
+          key: 'requires_age_verification',
+          label: 'Check the buyer’s age',
+          type: 'boolean',
+          column: false,
+          defaultValue: false,
+          hint: 'The till asks the cashier to look at an ID before selling it.',
+        },
+        {
+          key: 'min_age',
+          label: 'Minimum age',
+          type: 'integer',
+          column: false,
+          hint: 'Used when the age is checked. 18 when left empty.',
+        },
+        {
+          key: 'item_code',
+          label: 'Classification code',
+          type: 'text',
+          column: false,
+          placeholder: '0901.21',
+          hint: 'What kind of goods it is, in a public list. Electronic invoices carry it.',
+        },
+        {
+          key: 'item_code_list',
+          label: 'List of that code',
+          type: 'enum',
+          column: false,
+          options: [
+            { value: 'hs', label: 'HS, customs tariff' },
+            { value: 'cpv', label: 'CPV, public procurement' },
+            { value: 'unspsc', label: 'UNSPSC' },
+            { value: 'other', label: 'Another list' },
+          ],
         },
         { key: 'description', label: 'Description', type: 'longtext', column: false },
         { key: 'updated_at', label: 'Updated', type: 'datetime', column: false, readOnly: true },
@@ -215,6 +309,9 @@ export default defineModule({
         { key: 'barcode', label: 'Barcode', type: 'text', column: false },
         { key: 'cost_price', label: 'Cost', type: 'money', column: false },
         { key: 'reorder_level', label: 'Reorder at', type: 'number', column: false },
+        REORDER_QUANTITY,
+        ...TRACKING_FIELDS,
+        SELL_BELOW_ZERO,
         { key: 'display_order', label: 'Display order', type: 'integer', column: false },
       ],
     }),

@@ -131,11 +131,18 @@ afterEach(() => {
 
 describe('ProcurementHubPage', () => {
   it('limits the flow, board and list to the records this buyer can open', () => {
-    mocks.denied = new Set(['vendor:view', 'rfq:view', 'rfq:edit', 'goodsreceipt:view']);
+    mocks.denied = new Set([
+      'vendor:view',
+      'purchaserequest:view',
+      'rfq:view',
+      'rfq:edit',
+      'goodsreceipt:view',
+    ]);
     mocks.quotations = [{ id: 'q1', rfq_id: 'r1', supplier_name: 'Textiles', total_amount: 40 }];
     renderHub();
     const flow = within(screen.getByRole('navigation', { name: 'Procurement flow' }));
     expect(flow.getAllByRole('link')).toHaveLength(3);
+    expect(flow.queryByText('Requests waiting')).toBeNull();
     expect(flow.queryByText('Open RFQs')).toBeNull();
     expect(flow.queryByText('Received this month')).toBeNull();
     expect(screen.getByText('Textiles')).toBeTruthy();

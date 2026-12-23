@@ -84,7 +84,7 @@ func TestInvitationsAcceptFlow(t *testing.T) {
 		pluginkit.ServiceDeps{DB: pool, TxMgr: txMgr, Config: testutil.Config()}), userRepo)
 	svc := invservice.NewService(
 		invrepo.NewRepository(pool),
-		authcapabilities.NewUserWritePort(userRepo, authSvc.Users, authSvc.Credentials),
+		authcapabilities.NewUserWritePort(userRepo, authSvc.Users, authSvc.Credentials, authSvc.RBAC),
 		txMgr,
 		nil,
 		"app.example.com",

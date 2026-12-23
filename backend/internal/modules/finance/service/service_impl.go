@@ -12,12 +12,14 @@ import (
 	"github.com/LinearBits/linear-erp/internal/platform/pluginkit"
 	"github.com/LinearBits/linear-erp/internal/platform/stockpost"
 
+	"github.com/LinearBits/linear-erp/internal/modules/finance/einvoice"
 	financerepo "github.com/LinearBits/linear-erp/internal/modules/finance/repository"
 	"github.com/LinearBits/linear-erp/internal/modules/finance/types" //nolint:depguard
 
 	"github.com/LinearBits/linear-erp/internal/platform/approvalchain"
 	"github.com/LinearBits/linear-erp/internal/platform/cache"
 	"github.com/LinearBits/linear-erp/internal/platform/crud"
+	"github.com/LinearBits/linear-erp/internal/platform/entityaccess"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 )
 
@@ -60,6 +62,8 @@ type DefaultService struct {
 	budgets       *crud.BaseService[map[string]any]
 	currencies    *crud.BaseService[types.Currency]
 	exchangeRates *crud.BaseService[map[string]any]
+	bankRules     *crud.BaseService[map[string]any]
+	withholdings  *crud.BaseService[map[string]any]
 	fiscalPeriods *crud.BaseService[map[string]any]
 	authz         plugincaps.AuthorizationPort
 	budgeting     plugincaps.BudgetingPort
@@ -75,6 +79,12 @@ type DefaultService struct {
 	invoiceStock plugincaps.InvoiceStockPort
 	taxCalc      plugincaps.TaxCalculationPort
 	catalog      plugincaps.CatalogLookupPort
+	// records opens an invoice for a caller, inside what their roles show.
+	records *entityaccess.Service
+	// einvoices takes the electronic invoices that are made.
+	einvoices einvoice.Provider
+	// registers says which warehouse a till stands in, for its cost center.
+	registers func(context.Context) (plugincaps.POSRegistersPort, error)
 }
 
 // NewService constructs a finance [DefaultService] with double-entry accounting
@@ -128,7 +138,10 @@ func NewService(deps pluginkit.ServiceDeps, financeRepo financerepo.FinanceRepos
 		NormalizeCreate: func(_ context.Context, data map[string]any) error {
 			return setGenericPaymentDirection(data)
 		},
-		NormalizeUpdate: func(_ context.Context, _ string, patch map[string]any) error {
+		NormalizeUpdate: func(ctx context.Context, id string, patch map[string]any) error {
+			if err := svc.nameWithholdingFields(ctx, id, patch); err != nil {
+				return err
+			}
 			if _, ok := patch["payment_type"]; ok {
 				return setGenericPaymentDirection(patch)
 			}
@@ -222,6 +235,8 @@ func NewService(deps pluginkit.ServiceDeps, financeRepo financerepo.FinanceRepos
 
 	svc = &DefaultService{
 		deps:             deps,
+		records:          entityaccess.FromDeps(deps),
+		einvoices:        einvoice.Download{},
 		CompositeService: journalCS,
 		payments:         crud.NewBaseService[types.Payment](paymentCS),
 		invoices:         crud.NewBaseService[types.Invoice](invoiceCS),
@@ -269,6 +284,8 @@ func NewService(deps pluginkit.ServiceDeps, financeRepo financerepo.FinanceRepos
 			deps,
 		),
 		exchangeRates: newExchangeRateService(deps),
+		bankRules:     newBankRuleService(deps, func() *DefaultService { return svc }),
+		withholdings:  newWithholdingTypeService(deps, func() *DefaultService { return svc }),
 		fiscalPeriods: newFiscalPeriodService(deps),
 		authz:         pluginkit.AuthorizationFromRegistry(deps.Registry),
 		budgeting:     pluginkit.BudgetingFromRegistry(deps.Registry),
@@ -280,6 +297,7 @@ func NewService(deps pluginkit.ServiceDeps, financeRepo financerepo.FinanceRepos
 		invoiceStock:  stockpost.DeferringInvoiceStock(deps.Registry, deps.Outbox),
 		taxCalc:       pluginkit.TaxCalculationFromRegistry(deps.Registry),
 		catalog:       pluginkit.CatalogLookupFromRegistry(deps.Registry),
+		registers:     pluginkit.NewPort(deps.Registry, pluginkit.POSRegistersCapability).Resolve,
 	}
 
 	approvalchain.RegisterOutcome(approvalchain.RecordExpense, svc.applyExpenseChainOutcome)

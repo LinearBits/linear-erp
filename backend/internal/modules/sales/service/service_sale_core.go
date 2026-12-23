@@ -70,6 +70,13 @@ func salePaymentDetails(req types.ProcessSaleRequest) ([]byte, error) {
 	if len(req.PaymentDetails.CardReferences) > 0 {
 		details["card_references"] = req.PaymentDetails.CardReferences
 	}
+	if len(req.PaymentDetails.TenderReferences) > 0 {
+		refs, err := cleanTenderReferences(req.PaymentDetails.TenderReferences)
+		if err != nil {
+			return nil, err
+		}
+		details["tender_references"] = refs
+	}
 	if id := strings.TrimSpace(req.PaymentDetails.ExchangeReturnID); id != "" {
 		details["exchange_return_id"] = id
 	}
@@ -104,7 +111,6 @@ func (s *DefaultService) parseSaleParams(
 	if !saleAmountIsFinite(req.TipAmount) || req.TipAmount.IsNegative() {
 		return saleParams{}, ctx, apperr.Validation("tip_amount must be a non-negative finite number")
 	}
-	Total := resolvedSaleTotal(Subtotal, Tax, Discount, req.Total)
 	Currency := saleCurrencyOrDefault(req.Currency)
 	PaymentMethod := strings.TrimSpace(req.PaymentMethod)
 	PaymentDetails, err := salePaymentDetails(req)
@@ -115,6 +121,20 @@ func (s *DefaultService) parseSaleParams(
 	SaleID := saleID(resolved.TenantID, resolved.CompanyID, req.IdempotencyKey)
 
 	Items := req.Items
+	if err := withoutServiceChargeLines(Items); err != nil {
+		return saleParams{}, ctx, err
+	}
+	OrderType, err := saleOrderType(req.OrderType)
+	if err != nil {
+		return saleParams{}, ctx, err
+	}
+	var ServiceCharge decimal.Decimal
+	if req.ServiceCharge != nil {
+		if ServiceCharge = *req.ServiceCharge; !saleAmountIsFinite(ServiceCharge) || ServiceCharge.IsNegative() {
+			return saleParams{}, ctx, apperr.Validation("service_charge must be a non-negative finite number")
+		}
+	}
+	Total := resolvedSaleTotal(Subtotal.Add(ServiceCharge), Tax, Discount, req.Total)
 
 	return saleParams{
 		SaleID:                SaleID,
@@ -139,10 +159,15 @@ func (s *DefaultService) parseSaleParams(
 		QueuedAt:              req.QueuedAt,
 		CartTabID:             strings.TrimSpace(req.CartTabID),
 		CashierName:           req.CashierName,
+		SalesRepID:            strings.TrimSpace(req.SalesRepID),
 		AmountToAcct:          req.AmountToAccount,
 		TipAmount:             req.TipAmount,
 		WarehouseID:           req.WarehouseID,
 		Notes:                 req.Notes,
+		VerifiedAge:           req.VerifiedAge,
+		OrderType:             OrderType,
+		ServiceCharge:         ServiceCharge,
+		OnlineOrderID:         strings.TrimSpace(req.OnlineOrderID),
 		AppliedPromos:         req.AppliedPromos,
 		CouponCode:            strings.TrimSpace(req.CouponCode),
 		CouponDiscount:        req.CouponDiscount,
@@ -218,11 +243,17 @@ func (s *DefaultService) ProcessSaleTransaction(
 		}
 
 		var reconcileErr error
+		if p.CustomerID, reconcileErr = s.queuedSaleCustomer(txCtx, p); reconcileErr != nil {
+			return reconcileErr
+		}
 		if p, reconcileErr = s.bindSaleSession(txCtx, p); reconcileErr != nil {
 			return reconcileErr
 		}
 		p, reconcileErr = s.reconcileSaleTotals(txCtx, repo, p)
 		if reconcileErr != nil {
+			return reconcileErr
+		}
+		if p, reconcileErr = checkSaleAge(p); reconcileErr != nil {
 			return reconcileErr
 		}
 		if p, reconcileErr = s.resolveSaleTendersChecked(txCtx, repo, p); reconcileErr != nil {
@@ -250,12 +281,16 @@ func (s *DefaultService) ProcessSaleTransaction(
 				}
 			}
 		}
+		s.auditSaleAge(txCtx, p)
 		issuedGiftCards, err := s.issueSaleGiftCards(txCtx, p)
 		if err != nil {
 			return err
 		}
 		issuedTickets, err := s.billSaleSources(txCtx, p)
 		if err != nil {
+			return err
+		}
+		if err := s.finishOnlineOrder(txCtx, p); err != nil {
 			return err
 		}
 		if err := s.recordSaleTip(txCtx, repo, p); err != nil {
@@ -336,6 +371,9 @@ func (s *DefaultService) resolveSaleTendersChecked(ctx context.Context, repo plu
 	if err := s.checkAcceptedTenders(ctx, resolved); err != nil {
 		return p, err
 	}
+	if err := checkTenderReferences(resolved); err != nil {
+		return p, err
+	}
 	if err := validateLoyaltyRedemption(ctx, repo, resolved, rate); err != nil {
 		return p, err
 	}
@@ -348,7 +386,7 @@ func (s *DefaultService) resolveSaleTendersChecked(ctx context.Context, repo plu
 }
 
 // saleCreatedPayload is the SaleCreated contract read by loyalty (customer_id,
-// net_amount) and commissions (employee_id, net_amount). net_amount is
+// net_amount) and commissions (sales_rep_id, else employee_id, net_amount). net_amount is
 // pre-tax, post-discount so rewards are not earned on tax collected.
 // saleDiscountPayload is what sale.discount.applied carries: the manual
 // discount, its share of the subtotal, and who approved it over the limit
@@ -389,6 +427,7 @@ func saleCreatedPayload(p saleParams) map[string]any {
 		"currency":       p.Currency,
 		"customer_id":    p.CustomerID,
 		"employee_id":    p.CashierID,
+		"sales_rep_id":   p.SalesRepID,
 		"register_id":    p.RegisterID,
 		"session_id":     p.SessionID,
 		"invoice_number": p.InvoiceNumber,

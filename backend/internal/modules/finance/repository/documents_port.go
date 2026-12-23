@@ -11,6 +11,7 @@ import (
 	"github.com/shopspring/decimal"
 
 	"github.com/LinearBits/linear-erp/internal/adapters/repository/postgres"
+	"github.com/LinearBits/linear-erp/internal/pkg/companyday"
 	"github.com/LinearBits/linear-erp/internal/pkg/invoicekind"
 	"github.com/LinearBits/linear-erp/internal/platform/db"
 	"github.com/LinearBits/linear-erp/internal/platform/logging"
@@ -143,10 +144,11 @@ func (p *DocumentsPort) TenderRevenue(ctx context.Context, tenantID, companyID s
 }
 
 // OpenSalesInvoices implements plugincaps.FinanceDocumentsPort: a foreign
-// invoice owes its balance at the rate it was posted with.
+// invoice owes its balance at the rate it was posted with, and an invoice is
+// overdue from the company's day after the one it is due on.
 func (p *DocumentsPort) OpenSalesInvoices(ctx context.Context, tenantID, companyID string, scope plugincaps.RowScope) (plugincaps.OpenInvoiceSummary, error) {
 	var out plugincaps.OpenInvoiceSummary
-	scopeSQL, scopeArgs, err := scope.SQLPredicates("i", 3)
+	scopeSQL, scopeArgs, err := scope.SQLPredicates("i", 5)
 	if err != nil {
 		return out, err
 	}
@@ -154,10 +156,17 @@ func (p *DocumentsPort) OpenSalesInvoices(ctx context.Context, tenantID, company
 		return out, nil
 	}
 	ctx = postgres.ReadQueryCtx(ctx, p.pool)
+	var timezone string
+	if err := postgres.Querier(ctx, p.pool).QueryRow(ctx, `SELECT COALESCE(timezone, '') FROM companies WHERE tenant_id = $1 AND id = $2`,
+		tenantID, companyID).Scan(&timezone); err != nil && !errors.Is(err, pgx.ErrNoRows) {
+		return out, logging.LogInfraErrorAndReturn(ctx, "finance.documents.open_invoices_failed", "finance.repository.DocumentsPort.OpenSalesInvoices", "company", err)
+	}
+	loc := companyday.LocationNamed(timezone)
+	today := companyday.Date(time.Now(), loc)
 	err = postgres.Querier(ctx, p.pool).QueryRow(ctx, `
 		SELECT COUNT(*),
 			COALESCE(SUM(owed), 0)::float8,
-			COUNT(*) FILTER (WHERE due_at IS NOT NULL AND due_at < now())
+			COUNT(*) FILTER (WHERE due_at < CASE WHEN (due_at AT TIME ZONE 'UTC')::time = '00:00' THEN $3::timestamptz ELSE $4::timestamptz END)
 		FROM (
 			SELECT i.due_at,
 				COALESCE(i.balance_due, COALESCE(i.total, 0) - COALESCE(i.amount_paid, 0))
@@ -168,7 +177,7 @@ func (p *DocumentsPort) OpenSalesInvoices(ctx context.Context, tenantID, company
 				AND `+invoicekind.SQLIs("i.invoice_type", invoicekind.Sales)+scopeSQL+`
 		) o
 		WHERE owed > 0
-	`, append([]any{tenantID, companyID}, scopeArgs...)...).Scan(&out.Count, &out.Amount, &out.Overdue)
+	`, append([]any{tenantID, companyID, today, time.Date(today.Year(), today.Month(), today.Day(), 0, 0, 0, 0, loc)}, scopeArgs...)...).Scan(&out.Count, &out.Amount, &out.Overdue)
 	if err != nil {
 		return out, logging.LogInfraErrorAndReturn(ctx, "finance.documents.open_invoices_failed", "finance.repository.DocumentsPort.OpenSalesInvoices", "query", err)
 	}
@@ -225,6 +234,56 @@ func (p *DocumentsPort) RecentSalesInvoices(ctx context.Context, tenantID, compa
 		return out, logging.LogInfraErrorAndReturn(ctx, "finance.documents.recent_invoices_rows_err", "finance.repository.DocumentsPort.RecentSalesInvoices", "rows_err", err)
 	}
 	return out, nil
+}
+
+// InvoicedByCustomer implements plugincaps.FinanceDocumentsPort. A credit note
+// comes off what the customer was invoiced on its own day.
+func (p *DocumentsPort) InvoicedByCustomer(ctx context.Context, w plugincaps.SalesWindow) ([]plugincaps.CustomerPurchases, error) {
+	out := []plugincaps.CustomerPurchases{}
+	scopeSQL, scopeArgs, err := w.Scope.SQLPredicates("i", 6)
+	if err != nil {
+		return out, err
+	}
+	if !p.ready() {
+		return out, nil
+	}
+	timezone := w.TZ
+	if timezone == "" {
+		timezone = "UTC"
+	}
+	ctx = postgres.ReadQueryCtx(ctx, p.pool)
+	rows, err := postgres.Querier(ctx, p.pool).Query(ctx, `
+		WITH docs AS (
+			SELECT i.customer_id, `+invoicekind.SQLIs("i.invoice_type", invoicekind.SalesCredit)+` AS credit,
+				COALESCE(i.total, 0) * COALESCE(NULLIF(i.exchange_rate, 0), 1) AS amount,
+				CASE WHEN (COALESCE(i.invoice_date, i.created_at) AT TIME ZONE 'UTC')::time = '00:00'
+					THEN (COALESCE(i.invoice_date, i.created_at) AT TIME ZONE 'UTC')::date
+					ELSE (COALESCE(i.invoice_date, i.created_at) AT TIME ZONE $5)::date END AS day
+			FROM invoices i
+			LEFT JOIN invoices credited ON credited.tenant_id = i.tenant_id AND credited.id = i.credited_invoice_id
+			WHERE i.tenant_id = $1 AND i.company_id = $2 AND i.deleted_at IS NULL
+				AND i.sale_id IS NULL AND credited.sale_id IS NULL AND COALESCE(i.customer_id, '') <> ''
+				AND NOT COALESCE(i.is_opening, FALSE) AND NOT COALESCE(credited.is_opening, FALSE)
+				AND LOWER(COALESCE(i.status, '')) NOT IN ('draft', 'cancelled', 'canceled', 'voided', 'void')
+				AND NOT COALESCE(i.voided, FALSE)
+				AND (`+invoicekind.SQLIs("i.invoice_type", invoicekind.Sales)+` OR `+invoicekind.SQLIs("i.invoice_type", invoicekind.SalesCredit)+`)
+				AND COALESCE(i.invoice_date, i.created_at) >= $3::timestamptz - interval '1 day'
+				AND COALESCE(i.invoice_date, i.created_at) < $4::timestamptz + interval '1 day'`+scopeSQL+`
+		)
+		SELECT customer_id, COUNT(*) FILTER (WHERE NOT credit),
+			SUM(CASE WHEN credit THEN -ABS(amount) ELSE amount END)::float8,
+			MIN(day) FILTER (WHERE NOT credit), MAX(day) FILTER (WHERE NOT credit)
+		FROM docs
+		WHERE day >= ($3::timestamptz AT TIME ZONE $5)::date AND day < ($4::timestamptz AT TIME ZONE $5)::date
+		GROUP BY customer_id
+		HAVING COUNT(*) FILTER (WHERE NOT credit) > 0`, append([]any{w.TenantID, w.CompanyID, w.Start, w.End, timezone}, scopeArgs...)...)
+	if err != nil {
+		return out, logging.LogInfraErrorAndReturn(ctx, "finance.documents.invoiced_by_customer_failed", "finance.repository.DocumentsPort.InvoicedByCustomer", "query", err)
+	}
+	return pgx.AppendRows(out, rows, func(row pgx.CollectableRow) (plugincaps.CustomerPurchases, error) {
+		var c plugincaps.CustomerPurchases
+		return c, row.Scan(&c.CustomerID, &c.Orders, &c.Spent, &c.First, &c.Last)
+	})
 }
 
 // salePaymentSummariesSQL groups the sale_payment rows of the sales per
@@ -292,6 +351,42 @@ func (p *DocumentsPort) SalePaymentSummaries(ctx context.Context, tenantID, comp
 		return nil, err
 	}
 	return out, nil
+}
+
+const sessionPaymentsSQL = `
+SELECT COALESCE(p.payment_method, ''),
+  SUM(CASE WHEN p.direction = 'out' THEN -p.amount ELSE p.amount END)::text
+FROM payments p
+WHERE p.tenant_id = $1 AND p.company_id = $2 AND p.created_at >= $4
+  AND p.raw_payload->>'session_id' = $3
+  AND p.payment_type IN ('customer_deposit', 'deposit_refund', 'customer_settlement', 'store_credit_deposit', 'visit_deposit', 'visit_deposit_return')
+  AND p.status = 'completed' AND p.deleted_at IS NULL
+GROUP BY 1`
+
+// SessionPayments implements plugincaps.FinanceDocumentsPort.
+func (p *DocumentsPort) SessionPayments(ctx context.Context, tenantID, companyID, sessionID string, opened time.Time) (map[string]decimal.Decimal, error) {
+	out := map[string]decimal.Decimal{}
+	if !p.ready() || sessionID == "" {
+		return out, nil
+	}
+	ctx = postgres.ReadQueryCtx(ctx, p.pool)
+	rows, err := postgres.Querier(ctx, p.pool).Query(ctx, sessionPaymentsSQL, tenantID, companyID, sessionID, opened)
+	if err != nil {
+		return nil, logging.LogInfraErrorAndReturn(ctx, "finance.documents.session_payments_failed", "finance.repository.DocumentsPort.SessionPayments", "query", err)
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var method, amount string
+		if err := rows.Scan(&method, &amount); err != nil {
+			return nil, err
+		}
+		net, err := decimal.NewFromString(amount)
+		if err != nil {
+			return nil, fmt.Errorf("session %s payments by %s %q: %w", sessionID, method, amount, err)
+		}
+		out[method] = net
+	}
+	return out, rows.Err()
 }
 
 // ReceiptBillID implements plugincaps.FinanceDocumentsPort.

@@ -1,29 +1,26 @@
 package config
 
 import (
-	"encoding/hex"
 	"fmt"
 	"strings"
 	"time"
 
 	"github.com/caarlos0/env/v11"
-
-	"github.com/LinearBits/linear-erp/internal/platform/secretbox"
 )
 
 // configRaw maps environment variables to scalar types (github.com/caarlos0/env/v11).
 // Durations in [Config] are assembled from minute/second/hour integer fields here.
 type configRaw struct {
-	AppEnv            string `env:"APP_ENV"`
-	AppName           string `env:"APP_NAME"                           envDefault:"linear-erp-backend"`
-	AppBaseDomain     string `env:"APP_BASE_DOMAIN"                    envDefault:"localhost"`
-	MaxOwnedWorkspaces int   `env:"ERP_MAX_OWNED_WORKSPACES"           envDefault:"5"`
-	HTTPPort          string `env:"HTTP_PORT"                          envDefault:"8081"`
-	MTLSEnabled       bool   `env:"MTLS_ENABLED"                       envDefault:"false"`
-	MTLSCertFile      string `env:"MTLS_CERT_FILE"                     envDefault:""`
-	MTLSKeyFile       string `env:"MTLS_KEY_FILE"                      envDefault:""`
-	MTLSClientCAFile  string `env:"MTLS_CLIENT_CA_FILE"                envDefault:""`
-	SPIFFETrustDomain string `env:"SPIFFE_TRUST_DOMAIN"                envDefault:""`
+	AppEnv             string `env:"APP_ENV"`
+	AppName            string `env:"APP_NAME"                           envDefault:"linear-erp-backend"`
+	AppBaseDomain      string `env:"APP_BASE_DOMAIN"                    envDefault:"localhost"`
+	MaxOwnedWorkspaces int    `env:"ERP_MAX_OWNED_WORKSPACES"           envDefault:"5"`
+	HTTPPort           string `env:"HTTP_PORT"                          envDefault:"8081"`
+	MTLSEnabled        bool   `env:"MTLS_ENABLED"                       envDefault:"false"`
+	MTLSCertFile       string `env:"MTLS_CERT_FILE"                     envDefault:""`
+	MTLSKeyFile        string `env:"MTLS_KEY_FILE"                      envDefault:""`
+	MTLSClientCAFile   string `env:"MTLS_CLIENT_CA_FILE"                envDefault:""`
+	SPIFFETrustDomain  string `env:"SPIFFE_TRUST_DOMAIN"                envDefault:""`
 	// The HTTP drain budget; resource close gets another 30s after it. The
 	// default keeps the whole shutdown inside Railway's 60s draining window.
 	ShutdownTimeoutSeconds int `env:"SHUTDOWN_TIMEOUT_SECONDS"           envDefault:"20"`
@@ -107,6 +104,7 @@ type configRaw struct {
 	LogDevConsoleShrink           bool   `env:"LOG_DEV_CONSOLE_SHRINK"             envDefault:"true"`
 	FileUploadDir                 string `env:"FILE_UPLOAD_DIR"                    envDefault:"./uploads"`
 	FileUploadMaxMB               int64  `env:"FILE_UPLOAD_MAX_MB"                 envDefault:"50"`
+	AttachmentMaxMB               int64  `env:"ATTACHMENT_MAX_MB"                  envDefault:"20"`
 	StorageProvider               string `env:"STORAGE_PROVIDER"                   envDefault:"local"`
 	S3Region                      string `env:"S3_REGION"                          envDefault:"us-east-1"`
 	S3Bucket                      string `env:"S3_BUCKET"                          envDefault:""`
@@ -121,6 +119,8 @@ type configRaw struct {
 	SMTPUser                      string `env:"SMTP_USER"                          envDefault:""`
 	SMTPPass                      string `env:"SMTP_PASS"                          envDefault:""`
 	SMTPFrom                      string `env:"SMTP_FROM"                          envDefault:"noreply@example.com"`
+	WorkspaceMailDailyLimit       int    `env:"WORKSPACE_MAIL_DAILY_LIMIT"         envDefault:"2000"`
+	MailReservedSenderNames       string `env:"MAIL_RESERVED_SENDER_NAMES"         envDefault:"ERP Escape,LinearBits"`
 	ErrorTypeBaseURL              string `env:"ERROR_TYPE_BASE_URL"                envDefault:"https://errors.example.com/"`
 	ResendAPIKey                  string `env:"RESEND_API_KEY"                     envDefault:""`
 	OpenAIAPIKey                  string `env:"OPENAI_API_KEY"                     envDefault:""`
@@ -143,6 +143,7 @@ type configRaw struct {
 	OIDCProviderLabel             string `env:"OIDC_PROVIDER_LABEL"                envDefault:"SSO"`
 	OIDCTrustProviderEmail        bool   `env:"OIDC_TRUST_PROVIDER_EMAIL"          envDefault:"false"`
 	EncryptionKey                 string `env:"APP_ENCRYPTION_KEY"`
+	EncryptionKeysPrevious        string `env:"APP_ENCRYPTION_KEY_PREVIOUS"`
 	TavilyAPIKey                  string `env:"TAVILY_API_KEY"                     envDefault:""`
 	DiscordBotToken               string `env:"DISCORD_BOT_TOKEN"                  envDefault:""`
 	TelegramBotToken              string `env:"TELEGRAM_BOT_TOKEN"                 envDefault:""`
@@ -166,15 +167,19 @@ type configRaw struct {
 	OutboxPollIntervalMs          int    `env:"OUTBOX_POLL_INTERVAL_MS"            envDefault:"5000"`
 	OutboxBatchSize               int    `env:"OUTBOX_BATCH_SIZE"                  envDefault:"50"`
 	OutboxRetentionHours          int    `env:"OUTBOX_RETENTION_HOURS"             envDefault:"168"`
-	AuditRetentionDays            int    `env:"AUDIT_RETENTION_DAYS"               envDefault:"365"`
+	AuditRetentionDays            int    `env:"AUDIT_RETENTION_DAYS"               envDefault:"2557"`
 	FileRetentionDays             int    `env:"FILE_RETENTION_DAYS"                envDefault:"30"`
 	SoftDeleteRetentionDays       int    `env:"SOFT_DELETE_RETENTION_DAYS"         envDefault:"90"`
 	BackupDir                     string `env:"BACKUP_DIR"                         envDefault:"./backups"`
 	BackupRetentionDays           int    `env:"BACKUP_RETENTION_DAYS"              envDefault:"30"`
+	BackupMaxAgeHours             int    `env:"BACKUP_MAX_AGE_HOURS"               envDefault:"0"`
 	ArchivalEnabled               bool   `env:"ARCHIVAL_ENABLED"                   envDefault:"false"`
 	ArchivalIntervalHours         int    `env:"ARCHIVAL_INTERVAL_HOURS"            envDefault:"24"`
 	ArchivalRetentionDays         int    `env:"ARCHIVAL_RETENTION_DAYS"            envDefault:"365"`
-	ArchivalTables                string `env:"ARCHIVAL_TABLES"                    envDefault:""`
+	ArchivalTables                string `env:"ARCHIVAL_TABLES"                    envDefault:"audit_logs"`
+	WorkspaceErasureEnabled       bool   `env:"WORKSPACE_ERASURE_ENABLED"          envDefault:"false"`
+	WorkspaceDeletionGraceDays    int    `env:"WORKSPACE_DELETION_GRACE_DAYS"      envDefault:"30"`
+	WorkspaceExportKeepDays       int    `env:"WORKSPACE_EXPORT_KEEP_DAYS"         envDefault:"7"`
 	BackupS3Region                string `env:"BACKUP_S3_REGION"                   envDefault:""`
 	BackupS3Bucket                string `env:"BACKUP_S3_BUCKET"                   envDefault:""`
 	BackupS3Prefix                string `env:"BACKUP_S3_PREFIX"                   envDefault:"backups/"`
@@ -194,25 +199,10 @@ func parseConfigFromEnv() (Config, error) {
 		return Config{}, fmt.Errorf("env parse: %w", err)
 	}
 	cfg := raw.asConfig()
-	key, err := parseEncryptionKey(raw.EncryptionKey)
-	if err != nil {
+	if err := cfg.setEncryptionKeys(&raw); err != nil {
 		return Config{}, err
 	}
-	cfg.EncryptionKey = key
 	return cfg, nil
-}
-
-// parseEncryptionKey decodes APP_ENCRYPTION_KEY: 32 random bytes as 64 hex
-// characters (openssl rand -hex 32). Every environment requires it.
-func parseEncryptionKey(raw string) ([]byte, error) {
-	if raw == "" {
-		return nil, fmt.Errorf("APP_ENCRYPTION_KEY is required (generate with: openssl rand -hex 32)")
-	}
-	key, err := hex.DecodeString(raw)
-	if err != nil || len(key) != secretbox.KeySize {
-		return nil, fmt.Errorf("APP_ENCRYPTION_KEY must be %d bytes as %d hex characters (openssl rand -hex 32)", secretbox.KeySize, 2*secretbox.KeySize)
-	}
-	return key, nil
 }
 
 func (raw *configRaw) asConfig() Config {
@@ -317,6 +307,7 @@ func (raw *configRaw) asConfig() Config {
 
 		FileUploadDir:     raw.FileUploadDir,
 		FileUploadMaxMB:   raw.FileUploadMaxMB,
+		AttachmentMaxMB:   raw.AttachmentMaxMB,
 		StorageProvider:   raw.StorageProvider,
 		S3Region:          raw.S3Region,
 		S3Bucket:          raw.S3Bucket,
@@ -333,6 +324,9 @@ func (raw *configRaw) asConfig() Config {
 		SMTPPass:     raw.SMTPPass,
 		SMTPFrom:     raw.SMTPFrom,
 		ResendAPIKey: raw.ResendAPIKey,
+
+		WorkspaceMailDailyLimit: raw.WorkspaceMailDailyLimit,
+		MailReservedSenderNames: reservedSenderNames(raw.MailReservedSenderNames),
 
 		ErrorTypeBaseURL: raw.ErrorTypeBaseURL,
 
@@ -390,10 +384,16 @@ func (raw *configRaw) asConfig() Config {
 		SoftDeleteRetentionDays: raw.SoftDeleteRetentionDays,
 		BackupDir:               raw.BackupDir,
 		BackupRetentionDays:     raw.BackupRetentionDays,
+		BackupMaxAge:            backupMaxAge(raw.BackupMaxAgeHours),
+		SingleUnit:              isSingleUnitMode(),
 		ArchivalEnabled:         raw.ArchivalEnabled,
 		ArchivalInterval:        time.Duration(raw.ArchivalIntervalHours) * time.Hour,
 		ArchivalRetentionDays:   raw.ArchivalRetentionDays,
 		ArchivalTables:          raw.ArchivalTables,
+
+		WorkspaceErasureEnabled:    raw.WorkspaceErasureEnabled,
+		WorkspaceDeletionGraceDays: raw.WorkspaceDeletionGraceDays,
+		WorkspaceExportKeepDays:    raw.WorkspaceExportKeepDays,
 
 		BackupS3Region:          raw.BackupS3Region,
 		BackupS3Bucket:          raw.BackupS3Bucket,

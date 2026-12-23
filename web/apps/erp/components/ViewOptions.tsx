@@ -163,7 +163,7 @@ export function ViewOptions({ registry }: { readonly registry: SectionRegistry |
                 }}
               >
                 <ShieldIcon aria-hidden="true" className="size-3.5" />
-                My role & access
+                My roles & access
               </button>
             </div>
             <p className={cn(chromeText.xs, 'm-0 text-ink3')}>

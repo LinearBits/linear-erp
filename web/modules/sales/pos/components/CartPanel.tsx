@@ -1,21 +1,30 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ComponentProps, type ReactNode } from 'react';
 import {
   CalendarCheckIcon,
+  ChevronDownIcon,
   GiftIcon,
+  PackageCheckIcon,
   PauseCircleIcon,
   PercentIcon,
+  SparklesIcon,
   TagIcon,
   Trash2Icon,
+  UserIcon,
+  UserPlusIcon,
   XIcon,
 } from 'lucide-react';
-import { Btn, chromeText, cn, EmptyState, TextInput } from '@linearbits/sdk/ui';
+import { Btn, chromeText, cn, EmptyState, Field, focusRing, TextInput } from '@linearbits/sdk/ui';
+import { countOf } from '@erp/kit/format';
+import { RefPicker } from '@erp/components/RefPicker';
 import type { CartDiscount, CartLine, CartTotals } from '../lib/cart';
 import type { PriceEstimate } from '../lib/useTillPricing';
 import type { PadKey } from '../lib/keypad';
 import type { AppliedPromotionMatch } from '../lib/posApi';
-import { CartCustomerHeader, CartTotalsSummary, OrderAction } from './CartPanelParts';
+import { POINTS_NOT_REDEEMABLE, pointsRedeemable } from '../lib/tender';
 import { CustomerQuickCreateSheet } from './CustomerQuickCreateSheet';
 import { GiftCardCartLine } from './GiftCardSale';
+import { OrderAction } from './OrderAction';
+import { OrderFigures } from './OrderFigures';
 import { OrderLine, type LineEdit } from './OrderLine';
 import { OrderPay, type PayWith } from './OrderPay';
 import type { TillLoyalty } from './PaymentSheet';
@@ -62,10 +71,13 @@ export function CartPanel({
   onMeasure,
   onEditLine,
   onEditModifiers,
+  trackingOf,
   onCartDiscount,
   onGiftCard,
   onBooking,
+  onSetAside,
   giftCardBlocked = null,
+  soldBy,
   onPark,
   onClear,
   onPay,
@@ -127,13 +139,20 @@ export function CartPanel({
   readonly onMeasure?: ((key: string) => void) | undefined;
   readonly onEditLine: (key: string, what?: LineEdit) => void;
   readonly onEditModifiers?: ((key: string) => void) | undefined;
+  readonly trackingOf?:
+    | ((line: CartLine) => ComponentProps<typeof OrderLine>['tracking'])
+    | undefined;
   readonly onCartDiscount: () => void;
   /** Sell or top up a gift card; absent when the shop does not sell them. */
   readonly onGiftCard?: (() => void) | undefined;
   /** Opens the customer's bookings to charge one; undefined without a customer or bookings. */
   readonly onBooking?: (() => void) | undefined;
+  /** Sets the goods aside for a customer who pays in parts; absent when the shop does not. */
+  readonly onSetAside?: (() => void) | undefined;
   /** Why gift cards cannot be sold right now (the till is offline). */
   readonly giftCardBlocked?: string | null | undefined;
+  /** Asks who sold the order (`SoldByField`), on a till that does. */
+  readonly soldBy?: ReactNode;
   readonly onPark: () => void;
   readonly onClear: () => void;
   readonly onPay: (method?: PayWith) => void;
@@ -189,21 +208,122 @@ export function CartPanel({
 
   return (
     <section aria-label="Sale" className="flex min-h-0 flex-1 flex-col">
-      <CartCustomerHeader
-        customerOpen={customerOpen}
-        customerId={customerId}
-        customerInput={customerInput}
-        customerTrigger={customerTrigger}
-        exempt={exempt}
-        loyalty={loyalty}
-        storeCreditBalance={storeCreditBalance}
-        exchangeCredit={exchangeCredit}
-        money={money}
-        onCustomer={onCustomer}
-        onTogglePicker={toggleCustomerPicker}
-        onNewCustomer={() => setCreatingCustomer(true)}
-        onClearExchange={onClearExchange}
-      />
+      <div className="flex shrink-0 flex-col gap-2 border-b border-edge p-3">
+        {customerOpen || Boolean(customerId) ? (
+          <Field label="Customer">
+            <div className="flex items-center gap-1.5">
+              <div className="min-w-0 flex-1">
+                <RefPicker
+                  entity="Customer"
+                  name="customer_id"
+                  value={customerId}
+                  onChange={onCustomer}
+                  inputRef={customerInput}
+                  placeholder="Walk-in customer"
+                />
+              </div>
+              <Btn
+                size="sm"
+                variant="quiet"
+                icon={<UserPlusIcon className="size-3.5" />}
+                title="Create a new customer"
+                aria-label="New customer"
+                onClick={() => setCreatingCustomer(true)}
+              >
+                New
+              </Btn>
+              {!customerId && (
+                <button
+                  type="button"
+                  tabIndex={0}
+                  onClick={toggleCustomerPicker}
+                  aria-label="Collapse customer picker"
+                  className={cn(
+                    focusRing,
+                    'grid size-7 shrink-0 place-items-center rounded text-ink3 hover:bg-panel2 hover:text-ink pointer-coarse:size-11',
+                  )}
+                >
+                  <XIcon aria-hidden="true" className="size-3.5" />
+                </button>
+              )}
+            </div>
+          </Field>
+        ) : (
+          <div className="flex items-center justify-between gap-1.5 rounded-[var(--radius)] border border-edge ps-2.5">
+            <button
+              type="button"
+              tabIndex={0}
+              ref={customerTrigger}
+              onClick={toggleCustomerPicker}
+              aria-expanded={false}
+              className={cn(
+                chromeText.sm,
+                focusRing,
+                'inline-flex min-h-10 min-w-0 flex-1 items-center gap-2 rounded text-start font-medium text-ink pointer-coarse:min-h-11',
+              )}
+            >
+              <UserIcon aria-hidden="true" className="size-4 shrink-0 text-ink3" />
+              <span className="truncate">Walk-in customer</span>
+              <ChevronDownIcon aria-hidden="true" className="ms-auto size-3.5 shrink-0 text-ink3" />
+            </button>
+            <Btn
+              size="sm"
+              variant="quiet"
+              icon={<UserPlusIcon className="size-3.5" />}
+              title="Create a new customer"
+              aria-label="New customer"
+              onClick={() => setCreatingCustomer(true)}
+            >
+              New
+            </Btn>
+          </div>
+        )}
+        {soldBy}
+        {(exempt || loyalty || storeCreditBalance > 0) && (
+          <p className={cn(chromeText.xs, 'flex flex-wrap items-center gap-x-3 gap-y-1 text-ink3')}>
+            {exempt && <span>Tax exempt: no tax is charged.</span>}
+            {loyalty && (
+              <span className="inline-flex items-center gap-1 text-[var(--eh-ink)]">
+                <SparklesIcon aria-hidden="true" className="size-3" />
+                {countOf(loyalty.points, 'point')}
+                {loyalty.tier ? ` · ${loyalty.tier}` : ''}
+                {loyalty.points > 0
+                  ? pointsRedeemable(loyalty.rate)
+                    ? ` · worth ${money(loyalty.points * loyalty.rate)}`
+                    : ` · ${POINTS_NOT_REDEEMABLE}`
+                  : ''}
+              </span>
+            )}
+            {storeCreditBalance > 0 && (
+              <span className="rounded bg-[var(--eh-soft)] px-1.5 py-0.5 font-medium text-[var(--eh-ink)] tabular-nums">
+                Credit {money(storeCreditBalance)}
+              </span>
+            )}
+          </p>
+        )}
+        {exchangeCredit && (
+          <div
+            className={cn(
+              chromeText.xs,
+              'flex items-center justify-between gap-2 rounded-[var(--radius)] border border-edge bg-well px-2.5 py-1.5 text-ink',
+            )}
+          >
+            <span>
+              Exchange credit from <strong>{exchangeCredit.returnNumber}</strong>:{' '}
+              <strong className="erp-num">{money(exchangeCredit.amount)}</strong>
+            </span>
+            {onClearExchange && (
+              <Btn
+                size="xs"
+                variant="quiet"
+                icon={<XIcon className="size-3" />}
+                aria-label="Remove exchange credit"
+                onClick={onClearExchange}
+              />
+            )}
+          </div>
+        )}
+      </div>
       {empty ? (
         <div className="grid min-h-0 flex-1 place-items-center overflow-y-auto p-3">
           <EmptyState
@@ -252,6 +372,7 @@ export function CartPanel({
                 onMeasure={onMeasure ? () => onMeasure(line.key) : undefined}
                 onEdit={(what) => onEditLine(line.key, what)}
                 onModifiers={onEditModifiers ? () => onEditModifiers(line.key) : undefined}
+                tracking={line.tracks ? trackingOf?.(line) : undefined}
               />
             );
           })}
@@ -304,6 +425,15 @@ export function CartPanel({
               icon={<CalendarCheckIcon aria-hidden="true" className="size-4" />}
               title="Charge one of this customer's bookings"
               onClick={onBooking}
+            />
+          )}
+          {onSetAside && (
+            <OrderAction
+              label="Set aside"
+              icon={<PackageCheckIcon aria-hidden="true" className="size-4" />}
+              title="Hold these goods for a customer who pays for them in parts"
+              disabled={empty}
+              onClick={onSetAside}
             />
           )}
           <OrderAction
@@ -375,14 +505,35 @@ export function CartPanel({
           </p>
         )}
         {!empty && (
-          <CartTotalsSummary
-            shown={shown}
-            settled={settled}
-            updating={updating}
-            cartDiscount={cartDiscount}
-            pricesIncludeTax={pricesIncludeTax}
-            money={money}
-          />
+          <div
+            aria-busy={updating || !settled || undefined}
+            className={cn((updating || !settled) && 'opacity-60')}
+          >
+            <OrderFigures
+              totals={shown}
+              cartDiscount={cartDiscount}
+              pricesIncludeTax={pricesIncludeTax}
+              money={money}
+            />
+            <p className="m-0 flex items-baseline justify-between gap-3">
+              <span className={cn(chromeText.title, 'text-ink')}>
+                Total
+                <span
+                  aria-hidden="true"
+                  className={cn(
+                    chromeText.xs,
+                    'ms-2 font-normal text-ink3 transition-opacity motion-reduce:transition-none',
+                    updating ? 'opacity-100 delay-150' : 'opacity-0',
+                  )}
+                >
+                  updating…
+                </span>
+              </span>
+              <strong className="text-2xl leading-tight font-semibold tabular-nums text-ink">
+                {shown ? money(shown.total) : '…'}
+              </strong>
+            </p>
+          </div>
         )}
         <OrderPay
           total={

@@ -50,8 +50,8 @@ type secretCrypto struct {
 	box *secretbox.Box
 }
 
-func newSecretCrypto(appKey []byte) *secretCrypto {
-	return &secretCrypto{box: secretbox.New(appKey, "webhook-secrets")}
+func newSecretCrypto(appKey []byte, previousKeys ...[]byte) *secretCrypto {
+	return &secretCrypto{box: secretbox.NewWithRotation(appKey, previousKeys, "webhook-secrets")}
 }
 
 func (c *secretCrypto) encrypt(plaintext string) (string, error) {

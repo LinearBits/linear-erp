@@ -14,6 +14,7 @@ import (
 	"github.com/LinearBits/linear-erp/internal/platform/entitypolicy"
 	"github.com/LinearBits/linear-erp/internal/platform/entityregistry"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
+	platformidentity "github.com/LinearBits/linear-erp/internal/platform/identity"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 	"github.com/LinearBits/linear-erp/internal/testutil"
@@ -60,7 +61,7 @@ func TestChangeEmployeePIN_UniquePerCompanyInPostgres(t *testing.T) {
 
 	port := crud.NewCRUDPort(repository.NewPostgresEntityRepository(pool))
 	svc := newTestService(t, Deps{CRUD: port, HR: secretlessHR{plugincaps.NewCRUDHRLookup(port)},
-		PINFingerprintKey: []byte("0123456789abcdef0123456789abcdef")})
+		PINFingerprintKeys: [][]byte{[]byte("0123456789abcdef0123456789abcdef"), []byte("fedcba9876543210fedcba9876543210")}})
 	in := func(company string) context.Context {
 		return tenant.WithScope(ctx, tenant.Scope{TenantID: tenantID, CompanyID: company, UserID: "mgr", Role: "tenant_admin"})
 	}
@@ -79,5 +80,18 @@ func TestChangeEmployeePIN_UniquePerCompanyInPostgres(t *testing.T) {
 	}
 	if err := svc.ChangeEmployeePINDirect(in(c1), emp["b"], "", "4821"); err != nil {
 		t.Fatalf("a leaver's PIN: %v", err)
+	}
+
+	// b's PIN as it was stored under a key that is being replaced: the index
+	// does not see it, the service does.
+	if _, err := pool.Exec(ctx, `UPDATE employees SET pos_pin_fingerprint = $2 WHERE id = $1`, emp["b"],
+		platformidentity.PINFingerprint([]byte("fedcba9876543210fedcba9876543210"), tenantID, "4821")); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := pool.Exec(ctx, `UPDATE employees SET employment_status = 'active' WHERE id = $1`, emp["a"]); err != nil {
+		t.Fatal(err)
+	}
+	if err := svc.ChangeEmployeePINDirect(in(c1), emp["a"], "", "4821"); !apperr.IsConflict(err) {
+		t.Fatalf("a colleague's PIN under the previous key: err = %v, want conflict", err)
 	}
 }

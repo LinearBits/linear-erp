@@ -11,8 +11,7 @@ export function MemberRow({
   number,
   to,
   meta,
-  onActivate,
-  busy = false,
+  step,
 }: {
   /** The member's id: the row's key, so focus can move to its neighbour once it leaves. */
   readonly id: string;
@@ -20,8 +19,10 @@ export function MemberRow({
   readonly number: string;
   readonly to: string;
   readonly meta: ReactNode;
-  readonly onActivate?: (() => void) | undefined;
-  readonly busy?: boolean;
+  /** What to do about the member from here. */
+  readonly step?:
+    | { readonly label: string; readonly run: () => void; readonly busy?: boolean }
+    | undefined;
 }) {
   return (
     <li data-row-key={id} className="flex items-center gap-2 rounded px-1.5 py-1.5 hover:bg-panel2">
@@ -31,9 +32,15 @@ export function MemberRow({
         <span className={cn(chromeText.xs, 'block truncate text-ink3')}>{number}</span>
       </Link>
       {meta && <span className={cn(chromeText.xs, 'erp-num shrink-0 text-ink3')}>{meta}</span>}
-      {onActivate && (
-        <Btn variant="ghost" loading={busy} onClick={onActivate} data-print="hide">
-          Activate
+      {step && (
+        <Btn
+          variant="ghost"
+          loading={step.busy ?? false}
+          onClick={step.run}
+          aria-label={`${step.label} ${name}`}
+          data-print="hide"
+        >
+          {step.label}
         </Btn>
       )}
     </li>

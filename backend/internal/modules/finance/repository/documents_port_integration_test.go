@@ -152,6 +152,47 @@ func TestDocumentsPortSalePaymentSummaries(t *testing.T) {
 	}
 }
 
+// A session's money besides its sales, net per method: completed deposits,
+// refunds of them, settlements and money put on credit that name the session;
+// not its sales, another session's, a voided one or an earlier shift's.
+func TestDocumentsPortSessionPayments(t *testing.T) {
+	f := newDocumentsFixture(t)
+	mine, opened := uuid.NewString(), time.Now().Add(-time.Hour)
+	here := `{"session_id": "` + mine + `"}`
+	f.payment("customer_deposit", "sales_order", uuid.NewString(), "card", "completed", "in", 60.1, here, false)
+	f.payment("deposit_refund", "sales_order", uuid.NewString(), "card", "completed", "out", 20, here, false)
+	f.payment("customer_settlement", "customer", f.customer, "card", "completed", "in", 15.2, here, false)
+	f.payment("store_credit_deposit", "customer", f.customer, "bank_transfer", "completed", "in", 7, here, false)
+	f.payment("visit_deposit_return", "reservation", uuid.NewString(), "mobile", "completed", "out", 3, here, false)
+	f.payment("customer_deposit", "sales_order", uuid.NewString(), "card", "voided", "in", 100, here, false)
+	f.payment("customer_deposit", "sales_order", uuid.NewString(), "card", "completed", "in", 100, here, true)
+	f.payment("customer_deposit", "sales_order", uuid.NewString(), "card", "completed", "in", 100, `{"session_id": "another"}`, false)
+	f.payment("customer_deposit", "sales_order", uuid.NewString(), "card", "completed", "in", 100, `{}`, false)
+	sale := uuid.NewString()
+	f.sale(sale)
+	f.payment("sale_payment", "sale", sale, "card", "completed", "in", 100, here, false)
+
+	got, err := f.documents.SessionPayments(f.ctx, f.tn, f.co, mine, opened)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(got) != 3 || got["card"].String() != "55.3" || got["bank_transfer"].String() != "7" || got["mobile"].String() != "-3" {
+		t.Fatalf("session payments = %v, want card 55.3, bank_transfer 7, mobile -3", got)
+	}
+	for name, ask := range map[string]struct {
+		tenant, session string
+		opened          time.Time
+	}{
+		"no session":     {f.tn, "", opened},
+		"a later shift":  {f.tn, mine, time.Now().Add(time.Hour)},
+		"another tenant": {uuid.NewString(), mine, opened},
+	} {
+		if got, err := f.documents.SessionPayments(f.ctx, ask.tenant, f.co, ask.session, ask.opened); err != nil || len(got) != 0 {
+			t.Fatalf("%s = %v, %v, want nothing", name, got, err)
+		}
+	}
+}
+
 // The shop tiles' invoices: open sales invoices in base currency and the
 // latest invoices raised outside the POS, not drafts or bills.
 func TestDocumentsPortSalesInvoices(t *testing.T) {
@@ -280,5 +321,52 @@ func TestDocumentsPortSubscriptionInvoices(t *testing.T) {
 	f.execRaw(`UPDATE invoices SET status = 'paid', amount_paid = 10, balance_due = 0 WHERE id = $1`, invoice)
 	if overdue("2026-12-01", "UTC") {
 		t.Fatal("a paid invoice is not overdue")
+	}
+}
+
+// What a customer was invoiced outside the tills: issued invoices less their
+// credit notes, in base currency, on the company's days.
+func TestDocumentsPortInvoicedByCustomer(t *testing.T) {
+	f := newDocumentsFixture(t)
+	posSale := uuid.NewString()
+	f.sale(posSale)
+	add := func(kind, status string, total, rate float64, day string, sale, credits any, opening bool) string {
+		id := uuid.NewString()
+		f.execRaw(`INSERT INTO invoices (id, invoice_number, tenant_id, company_id, currency, exchange_rate, invoice_type, status, total, amount_paid, balance_due, invoice_date, customer_id, sale_id, credited_invoice_id, is_opening, due_at)
+			VALUES ($1, 'N-' || $1, $2::uuid, $3, CASE WHEN $6 = 1 THEN 'USD' ELSE 'EUR' END, $6, $4, $5, $7::numeric, CASE WHEN $5 = 'paid' THEN $7::numeric ELSE 0 END, CASE WHEN $5 = 'paid' THEN 0 ELSE $7::numeric END, $8::timestamptz, $9, $10, $11, $12, $8::timestamptz)`,
+			id, f.tn, f.co, kind, status, rate, total, day, f.customer, sale, credits, opening)
+		return id
+	}
+	first := add("sales", "sent", 100, 1, "2026-09-03T00:00:00Z", nil, nil, false)
+	// 23:30 UTC on the 20th is already the 21st in Cairo.
+	add("sales", "paid", 10, 50, "2026-09-20T23:30:00Z", nil, nil, false)
+	add("credit_note", "sent", 30, 1, "2026-09-10T00:00:00Z", nil, first, false)
+	add("sales", "draft", 999, 1, "2026-09-05T00:00:00Z", nil, nil, false)
+	add("sales", "paid", 999, 1, "2026-09-05T00:00:00Z", posSale, nil, false)
+	add("sales", "sent", 999, 1, "2026-08-31T00:00:00Z", nil, nil, false)
+	cairo, err := time.LoadLocation("Africa/Cairo")
+	if err != nil {
+		t.Fatal(err)
+	}
+	window := plugincaps.SalesWindow{
+		TenantID: f.tn, CompanyID: f.co, TZ: "Africa/Cairo",
+		Start: time.Date(2026, 9, 1, 0, 0, 0, 0, cairo), End: time.Date(2026, 9, 22, 0, 0, 0, 0, cairo),
+	}
+	got, err := f.documents.InvoicedByCustomer(f.ctx, window)
+	if err != nil {
+		t.Fatal(err)
+	}
+	day := func(d int) time.Time { return time.Date(2026, 9, d, 0, 0, 0, 0, time.UTC) }
+	want := plugincaps.CustomerPurchases{CustomerID: f.customer, Orders: 2, Spent: 570, First: day(3), Last: day(21)}
+	if len(got) != 1 || got[0] != want {
+		t.Fatalf("invoiced = %+v, want %+v", got, want)
+	}
+	window.End = time.Date(2026, 9, 21, 0, 0, 0, 0, cairo)
+	if got, err = f.documents.InvoicedByCustomer(f.ctx, window); err != nil || len(got) != 1 || got[0].Orders != 1 || got[0].Spent != 70 {
+		t.Fatalf("to the 20th = %+v, %v; want 1 invoice, 70", got, err)
+	}
+	window.TenantID = uuid.NewString()
+	if got, err = f.documents.InvoicedByCustomer(f.ctx, window); err != nil || len(got) != 0 {
+		t.Fatalf("another tenant = %+v, %v", got, err)
 	}
 }

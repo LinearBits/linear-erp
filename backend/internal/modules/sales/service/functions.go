@@ -20,6 +20,14 @@ func RegisterFunctions(registry *functions.Registry, svc Service) {
 			functions.WithPermission("tax", plugincaps.ActionView),
 			functions.WithReadOnly(),
 		)
+		// Names only: whoever sells may put the sale down to a colleague.
+		functions.RegisterTyped(
+			registry,
+			"listSalespeople",
+			def.ListSalespeople,
+			functions.WithPermission("sale", plugincaps.ActionCreate),
+			functions.WithReadOnly(),
+		)
 		functions.RegisterTyped(
 			registry,
 			"getShopSetupStatus",
@@ -59,6 +67,7 @@ func RegisterFunctions(registry *functions.Registry, svc Service) {
 			functions.WithPermission("salesorder", plugincaps.ActionView),
 			functions.WithReadOnly(),
 		)
+		registerDeliveryFunctions(registry, def)
 		functions.RegisterTyped(registry, "getQuotationMetrics",
 			func(ctx context.Context, _ struct{}) (map[string]any, error) {
 				snap, err := def.GetQuotationMetrics(ctx)
@@ -134,6 +143,8 @@ func RegisterFunctions(registry *functions.Registry, svc Service) {
 			def.DepositStoreCredit,
 			functions.WithPermission("payment", plugincaps.ActionCreate),
 		)
+		registerDepositFunctions(registry, def)
+		registerTillOrderFunctions(registry, def)
 		functions.RegisterTyped(
 			registry,
 			"convertQuotation",
@@ -146,6 +157,7 @@ func RegisterFunctions(registry *functions.Registry, svc Service) {
 			"invoiceSalesOrder",
 			def.InvoiceSalesOrder,
 			functions.WithPermission("invoice", plugincaps.ActionCreate),
+			functions.WithBranchChoice(),
 		)
 		functions.RegisterTyped(
 			registry,
@@ -195,6 +207,50 @@ func RegisterFunctions(registry *functions.Registry, svc Service) {
 			"emailSalesDocument",
 			def.EmailSalesDocument,
 			functions.WithAllowAll(),
+		)
+		// The service checks that the caller may see the document (and, for a
+		// statement, the customer's invoices).
+		functions.RegisterTyped(
+			registry,
+			"getSalesDocumentPdf",
+			def.GetSalesDocumentPDF,
+			functions.WithAllowAll(),
+			functions.WithReadOnly(),
+		)
+		// Links to documents ask for the same: the service checks it for the kind
+		// of document that is named.
+		functions.RegisterTyped(
+			registry,
+			"createDocumentLink",
+			def.CreateDocumentLink,
+			functions.WithAllowAll(),
+		)
+		functions.RegisterTyped(
+			registry,
+			"listDocumentLinks",
+			def.ListDocumentLinks,
+			functions.WithAllowAll(),
+			functions.WithReadOnly(),
+		)
+		functions.RegisterTyped(
+			registry,
+			"revokeDocumentLink",
+			def.RevokeDocumentLink,
+			functions.WithAllowAll(),
+		)
+		functions.RegisterTyped(
+			registry,
+			"getInvoiceQr",
+			def.GetInvoiceQR,
+			functions.WithPermission("invoice", plugincaps.ActionView),
+			functions.WithReadOnly(),
+		)
+		functions.RegisterTyped(
+			registry,
+			"getInvoiceEmail",
+			def.GetInvoiceEmail,
+			functions.WithPermission("invoice", plugincaps.ActionView),
+			functions.WithReadOnly(),
 		)
 		functions.RegisterTyped(
 			registry,
@@ -251,8 +307,57 @@ func RegisterFunctions(registry *functions.Registry, svc Service) {
 
 	if def, ok := svc.(*DefaultService); ok {
 		functions.RegisterTyped(registry, "listPendingRefunds", def.ListPendingRefunds,
-			functions.WithPermission("sale", plugincaps.ActionVoid), functions.WithReadOnly())
+			functions.WithPermission("sale", plugincaps.ActionVoid), functions.WithReadOnly(), functions.WithWholeCompany())
 		functions.RegisterTyped(registry, "markPendingRefundManual", def.MarkPendingRefundManual,
-			functions.WithPermission("sale", plugincaps.ActionVoid))
+			functions.WithPermission("sale", plugincaps.ActionVoid), functions.WithWholeCompany())
 	}
+}
+
+// registerDepositFunctions registers the deposits of quotations and sales
+// orders. The service checks the caller may open the document itself; money
+// needs payment:create, taking back a decision payment:edit, as elsewhere.
+func registerDepositFunctions(registry *functions.Registry, svc *DefaultService) {
+	take := functions.WithPermission("payment", plugincaps.ActionCreate)
+	functions.RegisterTyped(registry, "getOrderDeposits", svc.GetOrderDeposits,
+		functions.WithPermission("payment", plugincaps.ActionView), functions.WithReadOnly())
+	functions.RegisterTyped(registry, "takeOrderDeposit", svc.TakeOrderDeposit, take)
+	functions.RegisterTyped(registry, "refundOrderDeposit", svc.RefundOrderDeposit, take)
+	functions.RegisterTyped(registry, "keepOrderDeposit", svc.KeepOrderDeposit, take)
+	functions.RegisterTyped(registry, "applyOrderDeposits", svc.ApplyOrderDeposits, take)
+	functions.RegisterTyped(registry, "returnKeptDeposit", svc.ReturnKeptDeposit,
+		functions.WithPermission("payment", plugincaps.ActionEdit))
+}
+
+// registerTillOrderFunctions registers what a till does with sales orders:
+// finding one to take money for, and goods set aside until they are paid for.
+func registerTillOrderFunctions(registry *functions.Registry, svc *DefaultService) {
+	till := functions.WithPermission("pos", plugincaps.ActionAccess)
+	functions.RegisterTyped(registry, "findTillOrders", svc.FindTillOrders, till, functions.WithReadOnly())
+	functions.RegisterTyped(registry, "getTillOrder", svc.GetTillOrder, till, functions.WithReadOnly())
+	functions.RegisterTyped(registry, "quoteLayaway", svc.QuoteLayaway, till, functions.WithReadOnly())
+	functions.RegisterTyped(registry, "createLayaway", svc.CreateLayaway, till)
+	functions.RegisterTyped(registry, "collectLayaway", svc.CollectLayaway, till)
+	functions.RegisterTyped(registry, "cancelLayaway", svc.CancelLayaway, till)
+	functions.RegisterTyped(registry, "changeLayawayDate", svc.ChangeLayawayDate,
+		functions.WithPermission("salesorder", plugincaps.ActionEdit))
+}
+
+// registerDeliveryFunctions registers the deliveries of sales orders. Making
+// one is a permission of its own (a sales rep prepares the pick list); sending,
+// changing and cancelling it is the warehouse's (salesdelivery:edit).
+func registerDeliveryFunctions(registry *functions.Registry, svc *DefaultService) {
+	edit := functions.WithPermission("salesdelivery", plugincaps.ActionEdit)
+	record := func(verb, reasonKey string) functions.RegistryOption {
+		return functions.WithLifecycle(functions.Lifecycle{Entity: "salesDelivery", Verb: verb, IDKey: "delivery_id", ReasonKey: reasonKey})
+	}
+	functions.RegisterTyped(registry, "getSalesOrderFulfilment", svc.GetSalesOrderFulfilment,
+		functions.WithPermission("salesdelivery", plugincaps.ActionView), functions.WithReadOnly())
+	functions.RegisterTyped(registry, "getSalesDeliveryParts", svc.GetSalesDeliveryParts,
+		functions.WithPermission("salesdelivery", plugincaps.ActionView), functions.WithReadOnly())
+	functions.RegisterTyped(registry, "createSalesDelivery", svc.CreateSalesDelivery,
+		functions.WithPermission("salesdelivery", plugincaps.ActionCreate), functions.WithBranchChoice())
+	functions.RegisterTyped(registry, "updateSalesDelivery", svc.UpdateSalesDelivery, edit)
+	functions.RegisterTyped(registry, "dispatchSalesDelivery", svc.DispatchSalesDelivery, edit, record("dispatch", ""))
+	functions.RegisterTyped(registry, "confirmSalesDelivery", svc.ConfirmSalesDelivery, edit, record("confirm", ""))
+	functions.RegisterTyped(registry, "cancelSalesDelivery", svc.CancelSalesDelivery, edit, record("cancel", "reason"))
 }

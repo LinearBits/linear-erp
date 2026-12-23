@@ -19,6 +19,7 @@ import { useErpPrefs } from '@erp/hooks/useErpPrefs';
 import { applyColumnLayout } from './ColumnMenu';
 import { usePendingApprovalRows } from '@erp/hooks/usePendingApprovals';
 import { useErpCan, useErpCurrency } from '@erp/hooks/useErpSession';
+import { useRoleSurface } from '@erp/hooks/useRoleView';
 import { useRefLabels } from '@erp/hooks/useRefLabels';
 import { archiveRecordAction } from './entityActions';
 import { buildSheetPagination } from './EditPaginationBar';
@@ -44,7 +45,7 @@ import { useEntityTableSheetActions } from './useEntityTableSheetActions';
 
 /** Shared list, review, board, record sheets and permission-checked actions. */
 export function EntityTablePage({
-  surface,
+  surface: declared,
   moduleTitle,
   icon,
 }: {
@@ -52,6 +53,7 @@ export function EntityTablePage({
   readonly moduleTitle: string;
   readonly icon: LucideIcon;
 }) {
+  const surface = useRoleSurface(declared);
   const can = useErpCan();
   const formId = useId();
   const searchRef = useRef<HTMLInputElement>(null);
@@ -78,13 +80,13 @@ export function EntityTablePage({
     [surface.statusTabs, statusOptions, surface.baseFilter, statusKey],
   );
   const view = useEntityTableParams(surface, tabValues);
-  const { status, sort, page, pageSize, q, filters, mode } = view;
+  const { status, sort, page, pageSize, q, filters, listFilters, mode } = view;
   const locationKey = useLocation().key;
   const isHistoryNavigation = useNavigationType() === 'POP';
   const counts = useSurfaceCounts(surface, {
     q,
     enabled: tabValues.length > 0 || mode === 'board',
-    filters,
+    filters: listFilters,
   });
   const tabs = useMemo(
     () =>
@@ -145,8 +147,8 @@ export function EntityTablePage({
   };
 
   const filter = useMemo(
-    () => ({ ...filters, ...(status ? { [statusKey]: status } : {}), ...surface.baseFilter }),
-    [surface.baseFilter, filters, status, statusKey],
+    () => ({ ...listFilters, ...(status ? { [statusKey]: status } : {}), ...surface.baseFilter }),
+    [surface.baseFilter, listFilters, status, statusKey],
   );
   const listFields = useMemo(() => tableReadFields(surface, statusKey), [surface, statusKey]);
 
@@ -181,8 +183,8 @@ export function EntityTablePage({
   // The board shows every status at once: one larger read, filters and search still apply.
   const groupField = useMemo(() => boardField(surface), [surface]);
   const boardFilter = useMemo(
-    () => ({ ...filters, ...surface.baseFilter }),
-    [surface.baseFilter, filters],
+    () => ({ ...listFilters, ...surface.baseFilter }),
+    [surface.baseFilter, listFilters],
   );
   const boardCardFields = useMemo(() => cardFields(surface), [surface]);
   const board = useReviewResource(

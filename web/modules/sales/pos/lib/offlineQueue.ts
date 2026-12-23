@@ -1,4 +1,5 @@
 import { createRuntimeToken, type AppRuntime } from '@/lib/runtime/appRuntimeTypes';
+import { currentAppRuntime } from '@/lib/runtime/currentAppRuntime';
 import { countOf } from '@erp/kit/format';
 import { callErpFunction } from '@erp-platform/api/client';
 import { ErpApiError } from '@erp-platform/api/http';
@@ -437,13 +438,14 @@ const latestEntryById = async (id: string): Promise<OfflineQueueEntry | undefine
 /** Replays every pending offline entry for a register using its original idempotency key. */
 export function syncOfflineEntries(
   registerId?: string,
-  runtime?: AppRuntime,
+  runtime: AppRuntime = currentAppRuntime(),
 ): Promise<OfflineSyncResult> {
   const scope = captureOfflineQueueScope();
-  if (!runtime) return runSyncOfflineEntries(scope, registerId);
   const inFlight = runtime.get(IN_FLIGHT_SYNCS_TOKEN, () => new Map());
   const key = syncScopeKey(scope, registerId);
-  const existing = inFlight.get(key) ?? (registerId !== undefined ? inFlight.get(syncScopeKey(scope, undefined)) : undefined);
+  const existing =
+    inFlight.get(key) ??
+    (registerId !== undefined ? inFlight.get(syncScopeKey(scope, undefined)) : undefined);
   if (existing) return existing;
   const run = runSyncOfflineEntries(scope, registerId).finally(() => {
     if (inFlight.get(key) === run) inFlight.delete(key);

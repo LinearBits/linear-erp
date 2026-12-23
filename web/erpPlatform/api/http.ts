@@ -12,6 +12,7 @@ import {
 // their manifests' imports, and the barrel would carry Learn's API contracts in.
 import { publishSessionUnauthorized } from '@linearbits/shared/api/sessionSignal';
 import { observeServerDateHeader } from './clockSkew';
+import { noticeSignInRefusal } from './signInRefusal';
 
 /** A failed ERP or bridge call. `status` 0 means the network never answered. */
 export class ErpApiError extends Error {
@@ -40,6 +41,8 @@ export interface HttpOptions {
   readonly timeoutMs?: number | undefined;
   /** Read a successful answer as text (a CSV export), not JSON. */
   readonly text?: boolean | undefined;
+  /** Read a successful answer as bytes (a file), not JSON. */
+  readonly blob?: boolean | undefined;
   /** Finishes sending after the page is closed. */
   readonly keepalive?: boolean | undefined;
 }
@@ -155,6 +158,13 @@ async function send<T>(
   try {
     observeServerDateHeader(res.headers.get('Date'));
     if (res.status === 204) return { status: res.status, data: null as T };
+    if (options.blob && res.ok) {
+      const blob = await res.blob().catch((err: unknown) => {
+        if (options.signal?.aborted) throw err;
+        throw new ErpApiError(NETWORK_ERROR_MESSAGE, 0);
+      });
+      return { status: res.status, data: blob as T };
+    }
     let body: unknown = null;
     try {
       const raw = await res.text();
@@ -169,6 +179,7 @@ async function send<T>(
     if (!res.ok) {
       if (res.status === 401) publishSessionUnauthorized(path);
       const { message, code, details } = readErrorMessage(body, res.status);
+      noticeSignInRefusal(headers.get('X-Tenant-ID'), res.status, message, details);
       throw new ErpApiError(message, res.status, code, details);
     }
     if (body === null) {

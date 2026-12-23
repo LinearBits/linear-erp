@@ -12,6 +12,7 @@ import (
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/redis/go-redis/v9"
 
+	authclaims "github.com/LinearBits/linear-erp/internal/platform/authcore/claims"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
 	"github.com/LinearBits/linear-erp/internal/platform/pluginkit"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
@@ -279,7 +280,7 @@ func TestCashierLogout_ScopesAuditToTokenTenant(t *testing.T) {
 	pool := &scopeCapturingPOSPool{}
 	svc, mr := newServiceWithDBForTest(t, pool)
 	defer mr.Close()
-	token, err := svc.signSessionToken("", "user-1", "", testTenantID, "comp-1", "pos_cashier", "", "")
+	token, err := svc.signSessionToken(&authclaims.Claims{UserID: "user-1", TenantID: testTenantID, CompanyID: "comp-1", Role: "pos_cashier"})
 	if err != nil {
 		t.Fatalf("issue session token: %v", err)
 	}

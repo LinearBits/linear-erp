@@ -93,11 +93,17 @@ function Entry({ row }: { readonly row: InteractionRow }) {
           {row.by && <span>{row.by}</span>}
           <Timestamp value={row.at} />
           {row.outcome && <span>Outcome: {row.outcome}</span>}
-          {row.followUpAt && (
-            <span className="inline-flex items-center gap-1 font-medium text-[var(--eh-ink)]">
-              <CalendarClockIcon aria-hidden="true" className="size-3" />
-              Follow up <Timestamp value={row.followUpAt} show="day" />
+          {row.followedUpAt ? (
+            <span>
+              Followed up <Timestamp value={row.followedUpAt} show="day" />
             </span>
+          ) : (
+            row.followUpAt && (
+              <span className="inline-flex items-center gap-1 font-medium text-[var(--eh-ink)]">
+                <CalendarClockIcon aria-hidden="true" className="size-3" />
+                Follow up <Timestamp value={row.followUpAt} show="day" />
+              </span>
+            )
           )}
         </p>
       </div>
@@ -232,7 +238,7 @@ function LogForm({
       <Field
         label="Follow up on"
         dense
-        hint="Shows on the interaction as a reminder."
+        hint="It is on the Follow-ups page that day."
         error={fieldError('followUp')}
       >
         <TextInput

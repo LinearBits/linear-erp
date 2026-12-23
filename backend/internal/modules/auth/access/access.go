@@ -8,6 +8,7 @@ import (
 
 	platformauth "github.com/LinearBits/linear-erp/internal/platform/authcore"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
+	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 )
 
@@ -63,6 +64,23 @@ func RoleRank(role, baseRole string) int {
 		return lvl
 	}
 	return platformauth.AssignmentLevel(baseRole)
+}
+
+// GrantingRole is the role whose rank bounds what the caller may give, change
+// or take away from another person: the strongest of their roles that opened
+// the running function. The rank of a role that would not have opened it does
+// not count.
+func GrantingRole(ctx context.Context) string {
+	gate := plugincaps.GateFrom(ctx)
+	if gate.Resource == "" {
+		return platformauth.AuthorityRole(ctx, "accesscontrol", platformauth.ActionManage)
+	}
+	return platformauth.AuthorityRole(ctx, gate.Resource, platformauth.Action(gate.Action))
+}
+
+// CallerRank is the RoleRank of GrantingRole.
+func CallerRank(ctx context.Context) int {
+	return RoleRank(GrantingRole(ctx), "")
 }
 
 // UserManageableInScope validates the target user belongs to the caller's

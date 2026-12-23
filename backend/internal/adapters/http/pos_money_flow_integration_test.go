@@ -96,6 +96,49 @@ func posMoneyScalar(ctx context.Context, t *testing.T, db *pgxpool.Pool, query s
 	return math.Round(v*100) / 100
 }
 
+type customerDueSettler interface {
+	SettleCustomerDue(context.Context, salestypes.SettleCustomerDueRequest) (*salestypes.SettleCustomerDueResponse, error)
+}
+
+type posMoneyServices struct {
+	sales   salesservice.Service
+	settler customerDueSettler
+	crud    plugincaps.CRUDPort
+	txMgr   *typedrepo.TxManager
+	deps    pluginkit.ServiceDeps
+}
+
+// newPOSMoneyServices wires the sales service to the modules a till sale posts through.
+func newPOSMoneyServices(t *testing.T, db *pgxpool.Pool) posMoneyServices {
+	t.Helper()
+	entityRepo := repository.NewPostgresEntityRepository(db)
+	txMgr := typedrepo.NewTxManager(db)
+	eventBus := events.NewBus()
+	crudPort := crud.NewCRUDPort(entityRepo)
+	salesDeps := httpTestDepsWith(crudPort, pluginkit.ServiceDeps{Config: testutil.Config(), EventBus: eventBus, Audit: crud.NewRepoAuditWriter(entityRepo), TxMgr: txMgr, DB: db})
+	salesSvc := salesservice.NewService(salesDeps)
+	invSvc := inventoryservice.NewService(httpTestDepsWith(crudPort, pluginkit.ServiceDeps{Config: testutil.Config(), EventBus: eventBus, TxMgr: txMgr, DB: db}))
+	financeSvc := financeservice.NewService(httpTestDepsWith(crudPort, pluginkit.ServiceDeps{Config: testutil.Config(), EventBus: eventBus, TxMgr: txMgr}), finrepo.NewRepository(db))
+	salesDeps.Registry.Register(plugincaps.CapInventoryStock, inventorymodule.NewStockPort(invSvc))
+	salesDeps.Registry.Register(plugincaps.CapPOSLookup, integrationPOSLookup(db, crudPort))
+	registerIntegrationFinancePosting(salesDeps.Registry, financeSvc, crudPort, db, txMgr)
+	salesDeps.Registry.Register(plugincaps.CapLoyaltyPoints, integrationLoyaltyPointsPort(db))
+	registerIntegrationCorePorts(salesDeps)
+	salesDeps.Registry.Register(plugincaps.CapFinanceReceivables, financemodule.NewFinanceReceivablesPort(financeSvc))
+	salesDeps.Registry.Register(plugincaps.CapTaxCalculation, integrationTaxPort(db))
+	salesDeps.Registry.Register(plugincaps.CapWorkflow, integrationWorkflowPort{})
+	giftCardSvc := giftcardsservice.NewService(httpTestDepsWith(crudPort, pluginkit.ServiceDeps{Config: testutil.Config(), EventBus: eventBus, TxMgr: txMgr, DB: db}), giftcardsrepo.NewRepository(db))
+	salesDeps.Registry.Register(plugincaps.CapGiftCard, giftcardsmodule.NewGiftCardPort(giftCardSvc))
+	customersSvc := customersservice.NewService(httpTestDepsWith(crudPort, pluginkit.ServiceDeps{Config: testutil.Config(), EventBus: eventBus, TxMgr: txMgr, DB: db}))
+	salesDeps.Registry.Register(plugincaps.CapCustomerCredit,
+		customersSvc)
+	settler, ok := salesSvc.(customerDueSettler)
+	if !ok {
+		t.Fatal("sales service does not settle customer balances")
+	}
+	return posMoneyServices{sales: salesSvc, settler: settler, crud: crudPort, txMgr: txMgr, deps: salesDeps}
+}
+
 // TestPOSMoneyFlowIntegration follows money and stock through the POS flows
 // on Postgres: sale → void leaves stock, drawer, payments and ledger where
 // they started; an account sale → settlement clears the receivable once; two
@@ -140,33 +183,8 @@ func TestPOSMoneyFlowIntegration(t *testing.T) {
 		t.Fatalf("seed customer: %v", err)
 	}
 
-	entityRepo := repository.NewPostgresEntityRepository(db)
-	txMgr := typedrepo.NewTxManager(db)
-	eventBus := events.NewBus()
-	crudPort := crud.NewCRUDPort(entityRepo)
-	salesDeps := httpTestDepsWith(crudPort, pluginkit.ServiceDeps{Config: testutil.Config(), EventBus: eventBus, Audit: crud.NewRepoAuditWriter(entityRepo), TxMgr: txMgr, DB: db})
-	salesSvc := salesservice.NewService(salesDeps)
-	invSvc := inventoryservice.NewService(httpTestDepsWith(crudPort, pluginkit.ServiceDeps{Config: testutil.Config(), EventBus: eventBus, TxMgr: txMgr, DB: db}))
-	financeSvc := financeservice.NewService(httpTestDepsWith(crudPort, pluginkit.ServiceDeps{Config: testutil.Config(), EventBus: eventBus, TxMgr: txMgr}), finrepo.NewRepository(db))
-	salesDeps.Registry.Register(plugincaps.CapInventoryStock, inventorymodule.NewStockPort(invSvc))
-	salesDeps.Registry.Register(plugincaps.CapPOSLookup, integrationPOSLookup(db, crudPort))
-	registerIntegrationFinancePosting(salesDeps.Registry, financeSvc, crudPort, db, txMgr)
-	salesDeps.Registry.Register(plugincaps.CapLoyaltyPoints, integrationLoyaltyPointsPort(db))
-	registerIntegrationCorePorts(salesDeps)
-	salesDeps.Registry.Register(plugincaps.CapFinanceReceivables, financemodule.NewFinanceReceivablesPort(financeSvc))
-	salesDeps.Registry.Register(plugincaps.CapTaxCalculation, integrationTaxPort(db))
-	salesDeps.Registry.Register(plugincaps.CapWorkflow, integrationWorkflowPort{})
-	giftCardSvc := giftcardsservice.NewService(httpTestDepsWith(crudPort, pluginkit.ServiceDeps{Config: testutil.Config(), EventBus: eventBus, TxMgr: txMgr, DB: db}), giftcardsrepo.NewRepository(db))
-	salesDeps.Registry.Register(plugincaps.CapGiftCard, giftcardsmodule.NewGiftCardPort(giftCardSvc))
-	customersSvc := customersservice.NewService(httpTestDepsWith(crudPort, pluginkit.ServiceDeps{Config: testutil.Config(), EventBus: eventBus, TxMgr: txMgr, DB: db}))
-	salesDeps.Registry.Register(plugincaps.CapCustomerCredit,
-		customersSvc)
-	settler, ok := salesSvc.(interface {
-		SettleCustomerDue(context.Context, salestypes.SettleCustomerDueRequest) (*salestypes.SettleCustomerDueResponse, error)
-	})
-	if !ok {
-		t.Fatal("sales service does not settle customer balances")
-	}
+	services := newPOSMoneyServices(t, db)
+	salesSvc, settler, crudPort, txMgr := services.sales, services.settler, services.crud, services.txMgr
 
 	scoped := tenant.WithScope(ctx, tenant.Scope{TenantID: tenantID, CompanyID: companyID, UserID: "it-money-user", Role: "tenant_admin"})
 	saleRequest := func(sessionID, key, method string, qty int64, toAccount decimal.Decimal) salestypes.ProcessSaleRequest {

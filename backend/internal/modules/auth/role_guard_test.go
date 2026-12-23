@@ -39,10 +39,15 @@ func TestRoleGenericWriteCannotGrantPermissions(t *testing.T) {
 	if _, err := svc.RoleCRUD.Update(ctx, "role-1", map[string]any{"is_system_role": true}); err == nil {
 		t.Fatal("a generic system-role update must be refused")
 	}
-	updated, err := svc.RoleCRUD.Update(ctx, "role-1", map[string]any{
-		"name":              "Floor lead",
-		"field_permissions": map[string]any{"employee": map[string]any{"salary": false}},
-	})
+	for field, value := range map[string]any{
+		"data_scope": "all", "field_permissions": map[string]any{"employee": map[string]any{"salary": true}},
+		"restrictions": map[string]any{},
+	} {
+		if _, err := svc.RoleCRUD.Update(ctx, "role-1", map[string]any{field: value}); !apperr.IsForbidden(err) {
+			t.Fatalf("a generic %s update: err = %v, want forbidden", field, err)
+		}
+	}
+	updated, err := svc.RoleCRUD.Update(ctx, "role-1", map[string]any{"name": "Floor lead"})
 	if err != nil {
 		t.Fatalf("attribute update: %v", err)
 	}
@@ -66,8 +71,8 @@ func TestRoleGenericWriteCannotGrantPermissions(t *testing.T) {
 
 // A generic save, archive or restore of a role is held to the rules of
 // updateCustomRolePermissions: a custom role of the caller's company, ranked
-// below them. A company admin cannot widen the data scope of a role at their
-// own rank, nor of their own role.
+// below them. A company admin cannot rename a role at their own rank, nor their
+// own role.
 func TestRoleGenericWriteIsHeldToTheCallersRank(t *testing.T) {
 	repo := testutil.NewMockEntityRepository()
 	userRepo := &stubUserRepo{}
@@ -87,15 +92,15 @@ func TestRoleGenericWriteIsHeldToTheCallersRank(t *testing.T) {
 	as := func(role string) context.Context {
 		return tenant.WithScope(context.Background(), tenant.Scope{TenantID: "t1", CompanyID: "c1", UserID: "u1", Role: role})
 	}
-	widen := func() map[string]any { return map[string]any{"data_scope": "all"} }
+	rename := func() map[string]any { return map[string]any{"name": "Renamed"} }
 
-	if _, err := svc.RoleCRUD.Update(as("company_admin"), "role-clerk", widen()); err != nil {
-		t.Fatalf("company admin widening a role below them: %v", err)
+	if _, err := svc.RoleCRUD.Update(as("company_admin"), "role-clerk", rename()); err != nil {
+		t.Fatalf("company admin renaming a role below them: %v", err)
 	}
-	if _, err := svc.RoleCRUD.Update(as("company_admin"), "role-peer", widen()); !apperr.IsForbidden(err) {
-		t.Fatalf("company admin widening a role at their rank: %v", err)
+	if _, err := svc.RoleCRUD.Update(as("company_admin"), "role-peer", rename()); !apperr.IsForbidden(err) {
+		t.Fatalf("company admin renaming a role at their rank: %v", err)
 	}
-	if _, err := svc.RoleCRUD.Update(as("company_admin"), "role-other", widen()); err == nil {
+	if _, err := svc.RoleCRUD.Update(as("company_admin"), "role-other", rename()); err == nil {
 		t.Fatal("company admin changing another company's role must be refused")
 	}
 	// Archive and restore check the row they wrote, archived or not.
@@ -108,7 +113,7 @@ func TestRoleGenericWriteIsHeldToTheCallersRank(t *testing.T) {
 	if err := rbac.RequireRoleManageable(as("company_admin"), archived("cashier")); err != nil {
 		t.Fatalf("company admin archiving a role below them: %v", err)
 	}
-	if _, err := svc.RoleCRUD.Update(as("tenant_admin"), "role-peer", widen()); err != nil {
+	if _, err := svc.RoleCRUD.Update(as("tenant_admin"), "role-peer", rename()); err != nil {
 		t.Fatalf("workspace owner: %v", err)
 	}
 }

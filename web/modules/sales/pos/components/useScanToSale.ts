@@ -1,19 +1,22 @@
 import { useEffect, useEffectEvent, useLayoutEffect, useRef } from 'react';
 import { useToast } from '@linearbits/sdk/ui';
 import { pickRecordLabel } from '@erp/kit/entity';
+import { packLabel } from '@erp/kit/itemUnits';
 import { getEntity } from '@erp-platform/api/client';
 import { currentSelection } from '@erp-platform/api/session';
 import { kgIn, lineQuantityLabel, measuredUnit } from '../lib/measured';
 import { isLikelyOfflineError } from '../lib/offlineQueue';
 import { lookupCode } from '../lib/posApi';
 import { lookupSnapshotBarcode, readPosSnapshot } from '../lib/posSnapshot';
-import { parseScaleBarcode, scanMatchOf } from '../lib/scanner';
+import { parseScaleBarcode, scanMatchOf, serialOutText } from '../lib/scanner';
 import { useScanGuard, useWedgeScanner } from '../lib/useTillDevice';
 import { errorText } from '../lib/errors';
 import { variantsOf, type PickedItem } from './ProductSearch';
 
 export interface ScannedItem extends PickedItem {
   readonly quantity?: number | undefined;
+  /** The serial number scanned: that unit is sold. */
+  readonly serial?: string | undefined;
 }
 
 /**
@@ -78,6 +81,8 @@ export function useScanToSale({
       );
     }
   }, [enabled, saleKey, toast]);
+  const sayPack = (pack: { readonly name: string; readonly units: number }, item: string) =>
+    toast.push(`Added ${packLabel(pack)} × ${item}`, 'success');
   /**
    * Resolves false when nothing has the code, or it names a product with
    * variants, and `quietMiss` holds then: the toast is skipped, so the search
@@ -108,9 +113,10 @@ export function useScanToSale({
         }
       }
       if (match.kind === 'product') {
+        const { pack } = match;
         const quantityOf = (product: Awaited<ReturnType<typeof getEntity>>) =>
           weighedKg === undefined
-            ? undefined
+            ? pack?.units
             : kgIn(measuredUnit(product['unit_of_measure']), weighedKg);
         if (match.variantId) {
           const [product, variant] = await Promise.all([
@@ -118,7 +124,8 @@ export function useScanToSale({
             getEntity('ProductVariant', match.variantId),
           ]);
           if (!isCurrent()) return true;
-          onItem({ product, variant, quantity: quantityOf(product) });
+          onItem({ product, variant, quantity: quantityOf(product), serial: match.serial });
+          if (pack) sayPack(pack, pickRecordLabel(variant));
           return true;
         }
         const [product, variants] = await Promise.all([
@@ -135,13 +142,17 @@ export function useScanToSale({
           return true;
         }
         const quantity = quantityOf(product);
-        onItem({ product, variant: null, quantity });
-        if (quantity !== undefined) {
+        onItem({ product, variant: null, quantity, serial: match.serial });
+        if (pack) {
+          sayPack(pack, pickRecordLabel(product));
+        } else if (quantity !== undefined) {
           toast.push(
             `Added ${lineQuantityLabel({ quantity, unit: String(product['unit_of_measure'] ?? '') })} × ${pickRecordLabel(product)}`,
             'success',
           );
         }
+      } else if (match.kind === 'serial_out') {
+        toast.push(serialOutText(match), 'warn');
       } else if (match.kind === 'customer') {
         onCustomer(match.customerId);
         toast.push(`Customer: ${match.label || 'added to the sale'}`, 'success');
@@ -184,13 +195,14 @@ export function useScanToSale({
             }
             const quantity =
               exact || !scale
-                ? undefined
+                ? hit.pack?.units
                 : kgIn(measuredUnit(hit.product['unit_of_measure']), scale.weightKg);
             onItem({
               product: hit.product,
               variant: hit.variant,
               ...(quantity === undefined ? {} : { quantity }),
             });
+            if (hit.pack) sayPack(hit.pack, name);
             return true;
           }
           if (catalog?.completeAt) {

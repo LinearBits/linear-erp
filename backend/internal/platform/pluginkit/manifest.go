@@ -26,6 +26,7 @@ import (
 	"regexp"
 	"strings"
 
+	"github.com/LinearBits/linear-erp/internal/platform/extensions"
 	"github.com/LinearBits/linear-erp/internal/platform/logging"
 )
 
@@ -177,6 +178,21 @@ type Manifest struct {
 	Permissions []Permission `json:"permissions,omitempty"`
 	Entities    []Entity     `json:"entities,omitempty"`
 	Events      Events       `json:"events,omitempty"`
+	// Extends lists the records of other modules this plugin acts on, and when.
+	// The module implements RecordExtender with one hook for each entry.
+	Extends []extensions.Declaration `json:"extends,omitempty"`
+
+	// PersonalData declares what the plugin's tables keep about customers and
+	// employees, for privacy requests.
+	PersonalData []PersonalTable `json:"-"`
+
+	// CustomerRecords declares the columns that name a customer, for joining
+	// two customer cards.
+	CustomerRecords []CustomerRecords `json:"-"`
+
+	// MadeAlong are rows the plugin makes by itself for a new record. Undoing
+	// an import does not take them for a sign that somebody uses the record.
+	MadeAlong []MadeAlong `json:"-"`
 
 	// Commands declares the command-bus operations this plugin contributes.
 	// Used for OpenAPI generation, auto-registration, and audit schema validation.
@@ -292,7 +308,15 @@ func (m Manifest) Validate() error {
 		logManifestValidation("manifest.entity_invalid", err, m.ID)
 		return err
 	}
+	if err := validateManifestPersonalData(m); err != nil {
+		logManifestValidation("manifest.entity_invalid", err, m.ID)
+		return err
+	}
 	if err := validateManifestEvents(m); err != nil {
+		logManifestValidation("manifest.capability_invalid", err, m.ID)
+		return err
+	}
+	if err := validateManifestExtends(m); err != nil {
 		logManifestValidation("manifest.capability_invalid", err, m.ID)
 		return err
 	}

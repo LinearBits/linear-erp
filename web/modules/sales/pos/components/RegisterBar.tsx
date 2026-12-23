@@ -11,6 +11,7 @@ import {
   MenuIcon,
   Minimize2Icon,
   MonitorSmartphoneIcon,
+  PackageCheckIcon,
   PlusIcon,
   ReceiptTextIcon,
   RotateCcwIcon,
@@ -197,7 +198,9 @@ export function RegisterBar({
   online,
   offlinePending,
   onOfflineQueue,
+  onlineOrders,
   onReturn,
+  onOrders,
   onCash,
   onLastReceipt,
   onShiftReport,
@@ -221,7 +224,11 @@ export function RegisterBar({
   readonly online: boolean;
   readonly offlinePending: number;
   readonly onOfflineQueue: () => void;
+  /** The way to the orders guests sent, on a till that gets them. */
+  readonly onlineOrders?: ReactNode;
   readonly onReturn: (() => void) | null;
+  /** Money for sales orders, and goods set aside. */
+  readonly onOrders: (() => void) | null;
   readonly onCash: ((direction: 'in' | 'out') => void) | null;
   readonly onLastReceipt: (() => void) | null;
   readonly onShiftReport: () => void;
@@ -234,6 +241,16 @@ export function RegisterBar({
   const fullScreen = useFullScreen();
   const icon = 'size-4';
   const drawer: MenuItem[] = [
+    ...(onOrders
+      ? [
+          {
+            key: 'orders',
+            label: 'Deposits and layaways',
+            icon: <PackageCheckIcon className={icon} />,
+            run: onOrders,
+          },
+        ]
+      : []),
     ...(onCash
       ? [
           {
@@ -378,6 +395,7 @@ export function RegisterBar({
             : 'Offline'}
         </Btn>
       )}
+      {onlineOrders}
       {onReturn && (
         <Btn
           variant="ghost"

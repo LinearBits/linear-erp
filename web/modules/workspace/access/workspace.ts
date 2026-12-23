@@ -1,5 +1,6 @@
 import { callErpFunction, erpRequest, listEntities } from '@erp-platform/api/client';
 import { unwrapData } from '@erp-platform/api/http';
+import type { PlanLimits } from '@erp/kit/planLimits';
 import { readMfa, readPairingMode, type MfaEnforcement, type PairingMode } from './workspaceAdmin';
 
 /**
@@ -270,8 +271,10 @@ export interface Plan {
   readonly yearlyCents: number;
   readonly modules: readonly string[];
   readonly order: number;
+  readonly limits: PlanLimits;
 }
 
+const limitOf = (value: unknown) => (typeof value === 'number' ? value : null);
 const num = (value: unknown) => (Number.isFinite(Number(value)) ? Number(value) : 0);
 
 function rows(payload: unknown): Record<string, unknown>[] {
@@ -369,6 +372,11 @@ export async function listPlans(signal: AbortSignal): Promise<Plan[]> {
       yearlyCents: num(r['price_yearly_cents']),
       modules: strings(r['included_modules']),
       order: num(r['display_order']),
+      limits: {
+        people: limitOf(r['people_limit']),
+        companies: limitOf(r['company_limit']),
+        tills: limitOf(r['till_limit']),
+      },
     }))
     .sort((a, b) => a.order - b.order || a.name.localeCompare(b.name));
 }
@@ -384,6 +392,23 @@ export async function openBillingPortal(returnUrl: string): Promise<string> {
 }
 
 /* ── Usage ───────────────────────────────────────────────────────────────── */
+
+export interface PlanUse {
+  readonly used: number;
+  readonly limit: number | null;
+}
+
+/** What the whole workspace uses of its plan; no tills without the point of sale. */
+export interface WorkspaceUsage {
+  readonly plan: string;
+  readonly people: PlanUse;
+  readonly companies: PlanUse;
+  readonly tills?: PlanUse;
+}
+
+export function getWorkspaceUsage(signal: AbortSignal): Promise<WorkspaceUsage> {
+  return callErpFunction<WorkspaceUsage>('getWorkspaceUsage', {}, signal);
+}
 
 /** How many records of `entity` the workspace holds (an exact count, one row read). */
 export async function countRecords(entity: string, signal: AbortSignal): Promise<number> {

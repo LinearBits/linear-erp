@@ -94,6 +94,7 @@ export const BUILTIN_PARTIALS = [
   'company_header',
   'company_footer',
   'party_address',
+  'delivery_address',
   'line_items_table',
   'document_totals',
   'document_styles',
@@ -132,8 +133,8 @@ export const SNIPPETS: readonly { readonly label: string; readonly code: string 
 // Fields real documents carry (`templates/service/documents.go`) that the sample document leaves out.
 const UNSAMPLED: Readonly<Record<string, readonly string[]>> = {
   company: ['country', 'website', 'registration_number', 'logo_url'],
-  document: ['reference', 'terms', 'footer'],
-  party: ['phone', 'tax_id'],
+  document: ['reference', 'terms', 'footer', 'delivery_address'],
+  party: ['phone', 'tax_id', 'registration_number', 'city', 'country'],
 };
 
 const KNOWN: ReadonlyMap<string, ReadonlySet<string>> = new Map(

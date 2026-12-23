@@ -2,10 +2,18 @@ import {
   BanknoteIcon,
   CalendarClockIcon,
   CalendarRangeIcon,
+  ClockIcon,
+  DoorOpenIcon,
+  FileUpIcon,
+  HandCoinsIcon,
   PlayCircleIcon,
   ReceiptTextIcon,
+  TablePropertiesIcon,
 } from 'lucide-react';
 import { defineModule } from '@linearbits/sdk';
+import { loansSurface } from './loansSurface';
+import { payItemsSurface } from './payItemsSurface';
+import { settlementsSurface } from './settlementsSurface';
 import {
   salaryAssignmentsSurface,
   salaryComponentsSurface,
@@ -13,6 +21,8 @@ import {
 } from './setupSurfaces';
 import {
   leaveDaysSurface,
+  paidDaysSurface,
+  paymentsSurface,
   liabilitiesSurface,
   payslipsSurface,
   remittancesSurface,
@@ -28,7 +38,7 @@ export default defineModule({
   id: 'payroll',
   suite: 'people',
   title: 'Payroll',
-  description: 'Pay runs, payslips, salary components, and income-tax bands.',
+  description: 'Pay runs, payslips, one-off pay items, salary components, and income-tax bands.',
   icon: BanknoteIcon,
   category: 'People',
   order: 20,
@@ -40,6 +50,34 @@ export default defineModule({
       permission: 'payroll_runs:view',
       icon: PlayCircleIcon,
       load: () => import('./pages/RunPayrollPage'),
+    },
+    {
+      path: 'import-pay-items',
+      title: 'Import pay items',
+      permission: 'payroll_runs:create',
+      icon: FileUpIcon,
+      load: () => import('./pages/ImportPayItemsPage'),
+    },
+    {
+      path: 'correct-hours',
+      title: 'Correct paid hours',
+      permission: 'payroll_runs:create',
+      icon: ClockIcon,
+      load: () => import('./pages/CorrectHoursPage'),
+    },
+    {
+      path: 'register',
+      title: 'Payroll register',
+      permission: 'payroll_runs:view',
+      icon: TablePropertiesIcon,
+      load: () => import('./pages/PayrollRegisterPage'),
+    },
+    {
+      path: 'final-settlement',
+      title: 'Final settlement',
+      permission: 'payroll_runs:view',
+      icon: DoorOpenIcon,
+      load: () => import('./pages/FinalSettlementPage'),
     },
     {
       path: 'year-summary',
@@ -71,15 +109,28 @@ export default defineModule({
       nav: false,
       load: () => import('./pages/PayslipPage'),
     },
+    {
+      path: 'loan',
+      title: 'Advance or loan',
+      permission: 'payroll_runs:view',
+      icon: HandCoinsIcon,
+      nav: false,
+      load: () => import('./pages/LoanPage'),
+    },
   ],
   entities: [
     runsSurface,
     payslipsSurface,
+    paymentsSurface,
+    payItemsSurface,
+    loansSurface,
+    settlementsSurface,
     salaryComponentsSurface,
     salaryAssignmentsSurface,
     taxBracketsSurface,
     liabilitiesSurface,
     remittancesSurface,
     leaveDaysSurface,
+    paidDaysSurface,
   ],
 });

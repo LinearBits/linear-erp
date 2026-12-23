@@ -46,14 +46,15 @@ func deriveTenantSlug(host string) string {
 const maxDevicesPerRegister = 300
 
 type service struct {
-	deps              pluginkit.ServiceDeps
-	store             *repository.Store
-	linkStore         *repository.RedisLinkStore
-	deviceTTL         time.Duration
-	sessionTTL        time.Duration
-	pinFingerprintKey []byte
-	// loadPin reads a cashier's PIN record (Store.LoadPin).
-	loadPin func(ctx context.Context, tenantID, companyID, userID string) (*types.PinRecord, error)
+	deps               pluginkit.ServiceDeps
+	store              *repository.Store
+	linkStore          *repository.RedisLinkStore
+	deviceTTL          time.Duration
+	sessionTTL         time.Duration
+	pinFingerprintKeys [][]byte
+	// loadPin reads a cashier's PIN record as the till reads it
+	// (Store.LoadPin).
+	loadPin func(ctx context.Context, till *types.DeviceRecord, userID string) (*types.PinRecord, error)
 }
 
 func NewService(deps pluginkit.ServiceDeps) types.Service {
@@ -66,18 +67,24 @@ func NewService(deps pluginkit.ServiceDeps) types.Service {
 	store.Staff = func(ctx context.Context) (plugincaps.HRTillStaffPort, bool, error) {
 		return pluginkit.ResolveOptional(ctx, deps.Registry, pluginkit.HRTillStaffCapability)
 	}
-	var pinFPKey []byte
+	var pinFPKeys [][]byte
 	if len(deps.Config.EncryptionKey) >= secretbox.KeySize {
-		pinFPKey = secretbox.DeriveKey(deps.Config.EncryptionKey, platformidentity.PINFingerprintPurpose)
+		pinFPKeys = secretbox.DeriveKeys(deps.Config.EncryptionKey, deps.Config.EncryptionKeysPrevious, platformidentity.PINFingerprintPurpose)
 	}
 	return &service{
-		deps:              deps,
-		store:             store,
-		loadPin:           store.LoadPin,
-		linkStore:         repository.NewRedisLinkStoreWithDB(deps.Redis, deps.DB),
-		deviceTTL:         deviceTTL,
-		sessionTTL:        sessionTTL,
-		pinFingerprintKey: pinFPKey,
+		deps:  deps,
+		store: store,
+		loadPin: func(ctx context.Context, till *types.DeviceRecord, userID string) (*types.PinRecord, error) {
+			warehouseID, _, err := store.LoadRegisterLocation(ctx, till.TenantID, till.CompanyID, till.RegisterID)
+			if err != nil {
+				return nil, err
+			}
+			return store.LoadPin(ctx, till.TenantID, till.CompanyID, userID, warehouseID)
+		},
+		linkStore:          repository.NewRedisLinkStoreWithDB(deps.Redis, deps.DB),
+		deviceTTL:          deviceTTL,
+		sessionTTL:         sessionTTL,
+		pinFingerprintKeys: pinFPKeys,
 	}
 }
 

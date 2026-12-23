@@ -124,6 +124,11 @@ type Plan struct {
 	IncludedModules    []string `json:"included_modules"`
 	IsActive           bool     `json:"is_active"`
 	DisplayOrder       int      `json:"display_order"`
+	// How much of a workspace the plan covers (entitlements.PlanLimits); nil is
+	// no limit.
+	PeopleLimit  *int `json:"people_limit"`
+	CompanyLimit *int `json:"company_limit"`
+	TillLimit    *int `json:"till_limit"`
 }
 
 // BillingCycle is how often a subscription renews.

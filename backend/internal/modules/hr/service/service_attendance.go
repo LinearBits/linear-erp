@@ -13,6 +13,7 @@ import (
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/observability"
 	"github.com/LinearBits/linear-erp/internal/platform/pagination"
+	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 )
 
@@ -33,6 +34,11 @@ func (s *DefaultService) recordAttendance(ctx context.Context, req types.RecordA
 		"status":    req.Status,
 		"notes":     req.Notes,
 	}
+	side := "clock_in"
+	if req.ClockOut != nil {
+		side = "clock_out"
+	}
+	fields[side+"_source"], fields[side+"_register_id"] = req.Source, conv.NullIfEmpty(req.RegisterID)
 	var row map[string]any
 	err := s.withTx(ctx, func(txCtx context.Context, _ db.Tx) error {
 		if err := lockAttendance(txCtx, req.EmployeeID); err != nil {
@@ -90,7 +96,38 @@ func (s *DefaultService) lockAttendanceUpdate(ctx context.Context, id string, pa
 	if current.EmployeeID != stored.EmployeeID {
 		return apperr.Conflict("the attendance employee changed; reopen the record and retry")
 	}
-	return nil
+	markManualClock(patch, current)
+	row, err := s.deps.CRUD.Get(ctx, "Attendance", id)
+	if err != nil {
+		return err
+	}
+	return s.stampTimesheetLock(ctx, row, patch)
+}
+
+// markManualClock marks the clock times a write sets by hand, so a corrected
+// time never reads as one taken at a till. The clock itself says its source.
+func markManualClock(data map[string]any, stored *types.Attendance) {
+	if stored == nil {
+		stored = &types.Attendance{}
+	}
+	for side, was := range map[string]*time.Time{"clock_in": stored.ClockIn, "clock_out": stored.ClockOut} {
+		if _, sent := data[side]; !sent {
+			continue
+		}
+		if _, clocked := data[side+"_source"]; clocked {
+			continue
+		}
+		// A time that does not parse is refused by the write hook that follows.
+		at, err := mapTimestamp(data, side)
+		if err == nil && (at == nil && was == nil || at != nil && was != nil && at.Equal(*was)) {
+			continue
+		}
+		data[side+"_register_id"] = nil
+		data[side+"_source"] = types.ClockSourceManual
+		if err == nil && at == nil {
+			data[side+"_source"] = nil
+		}
+	}
 }
 
 func (s *DefaultService) checkAttendanceSpan(ctx context.Context, id string, doc map[string]any) error {
@@ -191,6 +228,19 @@ func (s *DefaultService) employeeInScope(ctx context.Context, employeeID string)
 		return nil, apperr.NotFound("Employee", employeeID)
 	}
 	return emp, nil
+}
+
+// employeeForCaller is employeeInScope for a caller who acts on the staff file
+// itself: a role held to its own records reaches no colleague's.
+func (s *DefaultService) employeeForCaller(ctx context.Context, employeeID, action string) (map[string]any, error) {
+	employee, err := s.employeeInScope(ctx, employeeID)
+	if err != nil {
+		return nil, err
+	}
+	if !s.authorizationPort().PassesDataScope(plugincaps.WithRecordAction(ctx, action), "Employee", employee) {
+		return nil, apperr.NotFound("Employee", employeeID)
+	}
+	return employee, nil
 }
 
 // maxShiftLength bounds a single attendance record; anything longer is a

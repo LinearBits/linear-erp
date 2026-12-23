@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import {
   AlarmClockIcon,
-  BookmarkIcon as BookmarkIcon,
+  BookmarkIcon,
   CalendarDaysIcon,
   HourglassIcon,
   ListChecksIcon,

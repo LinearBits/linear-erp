@@ -37,3 +37,14 @@ func TestAPIKeyRateLimitMiddleware(t *testing.T) {
 		}
 	}
 }
+
+func TestAPIKeyBudget(t *testing.T) {
+	cases := []struct{ server, own, want int }{
+		{300, 0, 300}, {300, 60, 60}, {60, 300, 60}, {0, 60, 60}, {-1, 60, 60}, {0, 0, 0},
+	}
+	for _, tc := range cases {
+		if got := apiKeyBudget(tc.server, tc.own); got != tc.want {
+			t.Errorf("server %d, own %d: %d, want %d", tc.server, tc.own, got, tc.want)
+		}
+	}
+}

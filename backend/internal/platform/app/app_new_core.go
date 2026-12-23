@@ -13,6 +13,7 @@ import (
 	apikeysrepo "github.com/LinearBits/linear-erp/internal/modules/apikeys/repository"
 	platformaudit "github.com/LinearBits/linear-erp/internal/platform/audit"
 	platformauth "github.com/LinearBits/linear-erp/internal/platform/authcore"
+	"github.com/LinearBits/linear-erp/internal/platform/callscope"
 	platformcfg "github.com/LinearBits/linear-erp/internal/platform/config"
 	dbpkg "github.com/LinearBits/linear-erp/internal/platform/db"
 	platformemail "github.com/LinearBits/linear-erp/internal/platform/email"
@@ -39,9 +40,11 @@ type applicationBootCore struct {
 }
 
 type coreBootOptions struct {
-	SessionResolver    platformhttp.SessionClaimsResolver
-	ExternalMailSender platformemail.ExternalSendFunc
-	Embedded           bool
+	SessionResolver           platformhttp.SessionClaimsResolver
+	HostSignInMethods         func() []string
+	ExternalMailSender        platformemail.ExternalSendFunc
+	ExternalMailMessageSender platformemail.ExternalMessageFunc
+	Embedded                  bool
 }
 
 func wireApplicationBootCore(cfg platformcfg.Config, infra *Infra) (*applicationBootCore, error) {
@@ -67,6 +70,7 @@ func wireApplicationBootCoreWithOptions(cfg platformcfg.Config, infra *Infra, op
 
 	configureRepositoryLogging(cfg, db)
 	entityRepo := repository.NewPostgresEntityRepository(dbpkg.NewReadWritePool(dbPool, readPool))
+	entityRepo.SetCreateAccess(platformauth.MayCreateWith)
 	queries := dbgen.New(dbPool)
 	platformHandler := platformhttp.NewPlatformHandler(repository.NewTenantDirectory(queries))
 	txMgr := typedrepo.NewTxManager(dbPool)
@@ -75,7 +79,7 @@ func wireApplicationBootCoreWithOptions(cfg platformcfg.Config, infra *Infra, op
 	eventOutbox.SetRetention(time.Duration(cfg.OutboxRetentionHours) * time.Hour)
 
 	auditPool, _, auditWriter := buildAuditWriters(entityRepo, cfg)
-	configurePlatformAuthLoaders(dbPool, rdb, auditWriter)
+	configurePlatformAuthLoaders(dbPool, auditWriter)
 
 	deps, services, err := wireModuleServicesWithOptions(
 		entityRepo,
@@ -101,6 +105,7 @@ func wireApplicationBootCoreWithOptions(cfg platformcfg.Config, infra *Infra, op
 		logging.LogInfraFailure(logging.RootContext("server", "boot"), "server.boot.module_registration_failed", "app.New", "register_modules", err)
 		return nil, fmt.Errorf("register modules: %w", err)
 	}
+	funcRegistry.SetCallGuard(callscope.Guard(entityRepo))
 
 	if err := validateBootRegistries(services, funcRegistry); err != nil {
 		return nil, err

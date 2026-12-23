@@ -1,6 +1,7 @@
 package service
 
 import (
+	"cmp"
 	"context"
 	"fmt"
 	"log/slog"
@@ -130,6 +131,10 @@ func (s *DefaultService) ProcessReturn(ctx context.Context, req ProcessReturnReq
 			req.RegisterID = ""
 		}
 		windowAsOf := returnWindowAsOf(session, time.Now().UTC())
+		madeAt := conv.ToTime(windowAsOf)
+		if req.AskedAt != nil && !req.AskedAt.After(time.Now()) {
+			windowAsOf = req.AskedAt
+		}
 
 		validation, err := returnsPort.ValidateReturn(txCtx, plugincaps.ValidateReturnRequest{
 			TenantID:             tenantID,
@@ -239,7 +244,7 @@ func (s *DefaultService) ProcessReturn(ctx context.Context, req ProcessReturnReq
 		if err := s.refuseGiftCardReturnLines(txCtx, validation.Items); err != nil {
 			return err
 		}
-		items, restock := buildReturnLines(req.Items, validation.Items, saleRow, lineWarehouses, warehouseID)
+		items, restock := buildReturnLines(req.Items, validation.Items, saleRow, priorReturns, lineWarehouses, warehouseID)
 		restock, err = s.trackedReturnLines(txCtx, restock)
 		if err != nil {
 			return err
@@ -301,7 +306,7 @@ func (s *DefaultService) ProcessReturn(ctx context.Context, req ProcessReturnReq
 		if decided := decisions.List(); len(decided) > 0 {
 			returnRow["raw_payload"].(map[string]any)[logicinvoke.DecisionsField] = decided
 		}
-		if windowAsOf != nil {
+		if windowAsOf != nil && req.AskedAt == nil {
 			returnRow["raw_payload"].(map[string]any)["queued_at"] = *windowAsOf
 		}
 		if session.Late {
@@ -322,7 +327,7 @@ func (s *DefaultService) ProcessReturn(ctx context.Context, req ProcessReturnReq
 		if err := s.unbillReturnedItems(txCtx, saleRow, req.SaleID, returnID, req.Items); err != nil {
 			return err
 		}
-		if err := s.restockReturnLines(txCtx, tenantID, companyID, returnID, number, warehouseID, restock); err != nil {
+		if err := s.restockReturnLines(txCtx, tenantID, companyID, returnID, number, warehouseID, restock, madeAt); err != nil {
 			return err
 		}
 		refunds, err := s.payReturnRefund(txCtx, repo, returnPayout{
@@ -357,7 +362,7 @@ func (s *DefaultService) ProcessReturn(ctx context.Context, req ProcessReturnReq
 		if err := s.persistReturnTaxEntries(txCtx, repo, tenantID, companyID, created, priorReturns, validation.TaxRefund); err != nil {
 			return err
 		}
-		journalStatus, err := s.postReturnJournal(txCtx, companyID, returnID, number, saleRowDecimals(saleRow), validation.TaxRefund, tenders, restock, req.QueuedAt == nil)
+		journalStatus, err := s.postReturnJournal(txCtx, companyID, returnID, number, req.SaleID, cmp.Or(crud.Stringify(saleRow["register_id"]), req.RegisterID), saleRowDecimals(saleRow), validation.TaxRefund, returnedServiceCharge(saleRow, validation.Items), tenders, restock, req.QueuedAt == nil)
 		if err != nil {
 			return err
 		}

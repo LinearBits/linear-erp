@@ -1,4 +1,5 @@
 import { useEffect } from 'react';
+import { apiUrl } from '@linearbits/shared/api/request';
 import { erpRequest } from '@erp-platform/api/client';
 import { ErpApiError, unwrapData } from '@erp-platform/api/http';
 import { currentSelection, currentTerminalBearerToken } from '@erp-platform/api/session';
@@ -131,7 +132,7 @@ function startAutomationEventStream(
     const bearer = currentTerminalBearerToken();
     try {
       const res = await fetch(
-        `/api/v1/workflow/tenants/${encodeURIComponent(selection.tenantId)}/events/stream`,
+        apiUrl(`/api/v1/workflow/tenants/${encodeURIComponent(selection.tenantId)}/events/stream`),
         {
           method: 'GET',
           credentials: 'include',

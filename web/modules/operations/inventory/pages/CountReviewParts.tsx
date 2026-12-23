@@ -34,6 +34,12 @@ export function reviewColumns(currency: string | undefined): DataTableColumn<Rev
             {r.variant && <span className="text-ink3">{` · ${r.variant}`}</span>}
           </span>
           {r.sku && <span className="font-mono text-ink3">{r.sku}</span>}
+          {r.added && <span className="text-ink3">Found, not expected here</span>}
+          {r.units.map((unit) => (
+            <span key={unit} className="wrap-anywhere text-ink2">
+              {unit}
+            </span>
+          ))}
         </span>
       ),
     },
@@ -50,7 +56,12 @@ export function reviewColumns(currency: string | undefined): DataTableColumn<Rev
       sortable: true,
       header: 'Counted',
       align: 'right',
-      render: (r) => <span className="erp-num">{formatQuantity(r.counted)}</span>,
+      render: (r) =>
+        r.counted === null ? (
+          <span className="text-ink3">Not counted</span>
+        ) : (
+          <span className="erp-num">{formatQuantity(r.counted)}</span>
+        ),
     },
     {
       key: 'variance',

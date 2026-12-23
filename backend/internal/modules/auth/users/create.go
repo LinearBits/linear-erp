@@ -14,12 +14,15 @@ import (
 	"golang.org/x/crypto/bcrypt"
 
 	"github.com/LinearBits/linear-erp/internal/domain/events"
+	"github.com/LinearBits/linear-erp/internal/modules/auth/access"
 	"github.com/LinearBits/linear-erp/internal/modules/auth/authevents"
 	"github.com/LinearBits/linear-erp/internal/modules/auth/types" //nolint:depguard
 	"github.com/LinearBits/linear-erp/internal/pkg/conv"
 	"github.com/LinearBits/linear-erp/internal/platform/db"
+	"github.com/LinearBits/linear-erp/internal/platform/entitlements"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/logging"
+	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
 	"github.com/LinearBits/linear-erp/internal/platform/rolelevel"
 	"github.com/LinearBits/linear-erp/internal/platform/stringutil"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
@@ -112,6 +115,7 @@ func (s *Service) CreateUser(ctx context.Context, input types.CreateUserInput) (
 	}
 
 	err = s.txMgr.WithTx(ctx, func(txCtx context.Context, tx db.Tx) error {
+		user.EmployeeID = strings.TrimSpace(input.EmployeeID)
 		// Staff logins get an employee record; customer logins do not. An
 		// employee of the company HR already recorded with this work email is
 		// the same person: the account links to that record.
@@ -157,14 +161,29 @@ func (s *Service) CreateUser(ctx context.Context, input types.CreateUserInput) (
 
 		if input.Role != "" {
 			if err := s.roles.EnsureUserRole(txCtx, user.ID, input.Role, user.TenantID, user.DefaultCompanyID); err != nil {
-				return apperr.Internal("assign role to user", err)
+				return apperr.Wrap("assign role to user", err)
+			}
+		}
+		if len(input.Roles) > 0 {
+			if err := entitlements.AdmitPeople(txCtx, tenantID, func() error {
+				for _, role := range input.Roles {
+					if err := s.userRepo.AddCompanyAccess(txCtx, &types.UserCompanyAccess{
+						ID: uuid.NewString(), UserID: user.ID, CompanyID: companyID,
+						RoleType: role.RoleType, RoleID: role.RoleID, WarehouseIDs: role.WarehouseIDs,
+					}); err != nil {
+						return apperr.Internal("give roles to user", err)
+					}
+				}
+				return nil
+			}); err != nil {
+				return err
 			}
 		}
 
 		s.publishUserCreated(txCtx, tenantID, companyID, user.ID, map[string]any{
 			"email":       user.Email,
 			"employee_id": user.EmployeeID,
-			"role":        input.Role,
+			"role":        stringutil.FirstNonEmpty(input.Role, input.RoleType),
 		})
 
 		return nil
@@ -261,6 +280,7 @@ type createUserRequestData struct {
 	FullName  string
 	Role      string
 	RoleType  string
+	Roles     []plugincaps.CompanyRole
 	// PosRole is the dedicated POS terminal role for the linked employee.
 	PosRole     *string
 	EmployeeID  string
@@ -325,24 +345,29 @@ func resolveCreateUserTenant(ctx context.Context, requestedTenantID, role string
 	return tenantID, nil
 }
 
-func (s *Service) validateCreateUserRole(scope tenant.Scope, role string) error {
+func (s *Service) validateCreateUserRole(ctx context.Context, role string) error {
 	if role == "" {
 		return nil
 	}
-	if !rolelevel.CanAssign(scope.Role, role) {
+	if !rolelevel.CanAssign(access.GrantingRole(ctx), role) {
 		return apperr.Forbidden(types.ErrCannotAssignRole.Error())
 	}
 	return nil
 }
 
 func toCreateUserInput(data createUserRequestData) types.CreateUserInput {
+	role := stringutil.FirstNonEmpty(data.Role, data.RoleType)
+	if len(data.Roles) > 0 {
+		role = ""
+	}
 	return types.CreateUserInput{
+		Role:        role,
 		TenantID:    data.TenantID,
 		CompanyID:   data.CompanyID,
 		Email:       data.Email,
 		Password:    data.Password,
 		FullName:    data.FullName,
-		Role:        stringutil.FirstNonEmpty(data.Role, data.RoleType),
+		Roles:       data.Roles,
 		EmployeeID:  data.EmployeeID,
 		Mobile:      data.Mobile,
 		Position:    data.Position,
@@ -361,28 +386,42 @@ func (s *Service) CreateUserWithDetails(
 	ctx context.Context,
 	req types.CreateUserWithDetailsRequest,
 ) (*types.User, error) {
-	resolved, err := tenant.ResolveScope(ctx, "", "")
-	if err != nil {
+	if _, err := tenant.ResolveScope(ctx, "", ""); err != nil {
 		return nil, err
 	}
-	if err := s.validateCreateUserRole(resolved.Scope, req.Role); err != nil {
+	if err := s.validateCreateUserRole(ctx, req.Role); err != nil {
 		return nil, err
 	}
 	// The till role is a role grant too: as on update, never above the caller's own.
 	if req.PosRole != nil {
-		if posRole := strings.TrimSpace(*req.PosRole); posRole != "" && !rolelevel.CanAssign(resolved.Scope.Role, posRole) {
+		if posRole := strings.TrimSpace(*req.PosRole); posRole != "" && !rolelevel.CanAssign(access.GrantingRole(ctx), posRole) {
 			return nil, apperr.Forbidden(types.ErrCannotAssignRole.Error())
 		}
 	} else if roleType := strings.TrimSpace(req.RoleType); roleType != "" && !strings.EqualFold(roleType, strings.TrimSpace(req.Role)) {
 		// With no till role sent, the new employee's is the role_type: a
 		// role_type that differs from the (checked) role is checked as well.
-		if !rolelevel.CanAssign(resolved.Scope.Role, roleType) {
+		if !rolelevel.CanAssign(access.GrantingRole(ctx), roleType) {
 			return nil, apperr.Forbidden(types.ErrCannotAssignRole.Error())
 		}
 	}
 	tenantID, err := resolveCreateUserTenant(ctx, req.TenantID, req.Role)
 	if err != nil {
 		return nil, err
+	}
+	var roles []plugincaps.CompanyRole
+	if len(req.Roles) > 0 {
+		company, err := tenant.ResolveScope(ctx, tenantID, req.CompanyID)
+		if err != nil {
+			return nil, err
+		}
+		if company.CompanyID == "" {
+			return nil, apperr.Validation("choose the company these roles are for").WithDetails(map[string]any{"field": "company_id"})
+		}
+		if roles, err = s.roles.CheckRolesToGive(ctx, company.CompanyID, req.Roles); err != nil {
+			return nil, err
+		}
+		// The employee record takes the strongest as its till role, as with one.
+		req.Role, req.RoleType = "", roles[0].RoleType
 	}
 	password := req.Password
 	if password == "" {
@@ -396,6 +435,7 @@ func (s *Service) CreateUserWithDetails(
 		FullName:    req.FullName,
 		Role:        req.Role,
 		RoleType:    req.RoleType,
+		Roles:       roles,
 		PosRole:     req.PosRole,
 		EmployeeID:  req.EmployeeID,
 		EmployeeNum: req.EmployeeNum,

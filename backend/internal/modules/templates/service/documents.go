@@ -9,6 +9,8 @@ import (
 	"github.com/LinearBits/linear-erp/internal/pkg/conv"
 	"github.com/LinearBits/linear-erp/internal/pkg/invoicekind"
 	"github.com/LinearBits/linear-erp/internal/pkg/money"
+	"github.com/LinearBits/linear-erp/internal/pkg/packs"
+	"github.com/LinearBits/linear-erp/internal/pkg/postal"
 	"github.com/LinearBits/linear-erp/internal/pkg/templateengine"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
@@ -169,6 +171,11 @@ func (s *serviceImpl) documentContext(ctx context.Context, kind documentKind, id
 	if err != nil {
 		return nil, err
 	}
+	if kind.entity == "PurchaseOrder" {
+		if to := postal.Delivery(doc, company); to != "" {
+			document["delivery_address"] = to
+		}
+	}
 	party, err := s.documentParty(ctx, port, authz, doc)
 	if err != nil {
 		return nil, err
@@ -209,7 +216,7 @@ func (s *serviceImpl) documentLines(
 	names := map[string]string{}
 	out := make([]map[string]any, 0, len(raw))
 	for _, l := range raw {
-		qty, price := conv.ToFloat64(l["quantity"]), conv.ToFloat64(l["unit_price"])
+		qty, unit, price := packs.Printed(l)
 		amount := conv.ToFloat64(firstValue(l, "subtotal", "line_total"))
 		name := firstString(l, "product_name", "description", "name")
 		if name == "" {
@@ -224,7 +231,7 @@ func (s *serviceImpl) documentLines(
 			name = names[productID]
 		}
 		out = append(out, map[string]any{
-			"name": name, "sku": firstString(l, "sku"), "quantity": qty, "unit": firstString(l, "unit_of_measure"),
+			"name": name, "sku": firstString(l, "supplier_sku", "sku"), "quantity": qty, "unit": unit,
 			"unit_price": price, "discount": round(lineDiscount(l, qty*price)),
 			"tax": conv.ToFloat64(firstValue(l, "tax_amount", "tax_total")), "amount": amount,
 		})
@@ -273,7 +280,8 @@ func (s *serviceImpl) documentParty(ctx context.Context, port plugincaps.CRUDPor
 	rec = authz.StripReadRestrictedFields(ctx, entity, rec)
 	for key, sources := range map[string][]string{
 		"name": {"full_name", "name", "company_name"}, "email": {"email"}, "phone": {"phone"},
-		"address": {"address", "billing_address"}, "tax_id": {"tax_id", "tax_number"},
+		"address": {"address", "billing_address"}, "city": {"city", "billing_city"}, "country": {"country", "billing_country"},
+		"tax_id": {"tax_id", "tax_number"}, "registration_number": {"registration_number"},
 	} {
 		if v := firstString(rec, sources...); v != "" {
 			party[key] = v

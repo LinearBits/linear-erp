@@ -33,6 +33,7 @@ const { emptyDoc, withSampleProducts } = await import('../../store/defaults');
 const { orderedProducts, useProjectStore } = await import('../../store/projectStore');
 const { CommandPalette } = await import('./StudioTools');
 const { downloadProductsCsv } = await import('../products/ProductsPanel');
+const { exportProductsCsv } = await import('./useStudioCommands');
 
 const noop = () => {};
 
@@ -102,6 +103,14 @@ describe('palette product commands', () => {
     expect(lines).toHaveLength(products.length + 1);
     expect(lines[0]).toMatch(/^\uFEFFname,nameAr,price,oldPrice,/);
     expect(lines[1]!.startsWith(`${products[0]!.name},`)).toBe(true);
+  });
+
+  it('loads the exporter when the palette command runs', async () => {
+    useProjectStore.getState().loadDoc(withSampleProducts(emptyDoc('Summer Sale')));
+    await exportProductsCsv();
+
+    expect(hoisted.downloads).toHaveLength(1);
+    expect(hoisted.downloads[0]!.name).toMatch(/^summer-sale-products-/);
   });
 
   it('marks the file as UTF-8 and imports it back as the same products', () => {

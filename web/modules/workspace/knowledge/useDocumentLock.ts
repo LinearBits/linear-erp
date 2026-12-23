@@ -30,10 +30,7 @@ function readLock(res: LockAnswer | null | undefined): DocumentLock {
   };
 }
 
-function acquireDocumentLockSession(
-  id: string,
-  onLock: (next: DocumentLock) => void,
-): () => void {
+function acquireDocumentLockSession(id: string, onLock: (next: DocumentLock) => void): () => void {
   let cancelled = false;
   let held = false;
   let touched = false;

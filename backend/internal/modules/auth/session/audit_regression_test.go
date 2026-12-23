@@ -46,9 +46,6 @@ func TestAuditSessionSwitchesRejectUnverifiedUsers(t *testing.T) {
 	users := &fakeUserRepo{findByID: func(context.Context, string) (*types.User, error) { return user, nil }}
 	s := newTestService(Deps{Users: users})
 	ctx := tenant.WithScope(context.Background(), tenant.Scope{TenantID: "T1", UserID: "U1"})
-	if _, err := s.SwitchActiveRole(ctx, "cashier"); !errors.Is(err, types.ErrEmailNotVerified) {
-		t.Fatalf("role switch: %v", err)
-	}
 	if _, err := s.SwitchCompany(ctx, "C1"); !errors.Is(err, types.ErrEmailNotVerified) {
 		t.Fatalf("company switch: %v", err)
 	}

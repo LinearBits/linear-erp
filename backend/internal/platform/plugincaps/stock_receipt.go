@@ -68,6 +68,7 @@ func BuildReceiptStockItems(lines []PurchaseReceiveLine, opts ReceiptStockOption
 			ReferenceNumber: opts.ReferenceNumber,
 			UnitCost:        line.UnitCost,
 			SerialNumbers:   line.SerialNumbers,
+			Batches:         line.Batches,
 		})
 	}
 	return items, nil

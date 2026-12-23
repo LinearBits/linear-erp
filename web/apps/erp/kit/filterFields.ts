@@ -1,3 +1,4 @@
+import { isCustomFieldKey } from '@erp-platform/api/customFields';
 import { FILTER_FIELDS } from './fieldMetadata';
 
 /**
@@ -26,5 +27,5 @@ export function filterFieldsFor(entity: string): readonly string[] {
 
 /** Whether the server accepts an equality filter on `field` for `entity`. */
 export function isFilterable(entity: string, field: string): boolean {
-  return filterFieldsFor(entity).includes(field);
+  return isCustomFieldKey(field) || filterFieldsFor(entity).includes(field);
 }

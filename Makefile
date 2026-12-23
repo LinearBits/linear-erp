@@ -1,14 +1,26 @@
 .DEFAULT_GOAL := help
-.PHONY: help backend-native backend-test backend-vet backend-arch web-arch ml-arch menu generated arch check
+.PHONY: help backend-native backend-test backend-database backend-test-database backend-vet backend-arch web-arch ml-arch menu generated arch check
 
 help:
-	@echo "make backend-native | backend-vet | backend-test | backend-arch | web-arch | ml-arch | menu | generated | arch | check"
+	@echo "make backend-native | backend-vet | backend-test | backend-database | backend-test-database | backend-arch | web-arch | ml-arch | menu | generated | arch | check"
 
 backend-native:
 	python3 ../linear-bits/backend/scripts/prepare-zen-native.py backend
 
 backend-test: backend-native
 	GOWORK=off go -C backend test -short ./...
+
+# Migrates INTEGRATION_DATABASE_URL, which must name an empty, disposable database.
+backend-database: backend-native
+	@test -n "$$INTEGRATION_DATABASE_URL" || { echo "Set INTEGRATION_DATABASE_URL to an empty, disposable database." >&2; exit 1; }
+	@GOWORK=off DATABASE_URL="$$INTEGRATION_DATABASE_URL" OWNER_DATABASE_URL="$$INTEGRATION_DATABASE_URL" \
+		MIGRATE_REQUIRE_INTEGRATION_DATABASE=true MIGRATIONS_DIR="$(CURDIR)/../linear-bits/backend/db/migrations" \
+		PLATFORM_ADMIN_EMAIL="$${PLATFORM_ADMIN_EMAIL:-admin@example.test}" \
+		go -C backend run ./cmd/migrate
+
+# The tests behind the integration tag, on the database backend-database migrated.
+backend-test-database: backend-native
+	node scripts/integration-tests.mjs
 
 backend-vet: backend-native
 	GOWORK=off go -C backend vet ./...

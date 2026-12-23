@@ -48,6 +48,9 @@ const (
 	KeyOvertimeAfterHours  = "overtime_after_hours"
 	KeyOvertimeMultiplier  = "overtime_multiplier"
 	KeyEnforcePayPeriod    = "enforce_pay_period"
+	KeyStandardDailyHours  = "standard_daily_hours"
+	KeyHourlyHolidayPay    = "hourly_holiday_pay"
+	KeyStaffLoanRequests   = "staff_loan_requests"
 )
 
 // Unpaid-leave day bases: a day of unpaid leave costs the period's salary
@@ -55,6 +58,14 @@ const (
 const (
 	DayBasisWorkingDays = "working_days"
 	DayBasisCalendar30  = "calendar_30"
+)
+
+// Holiday pay of hourly staff: none, the hours of a working day less those
+// they worked, or a full working day on top of the hours they worked.
+const (
+	HolidayPayOff           = "off"
+	HolidayPayWhenNotWorked = "when_not_worked"
+	HolidayPayAlways        = "always"
 )
 
 // Limits on the values.
@@ -70,6 +81,8 @@ const (
 	MaxOvertimeAfter     = 24
 	MinOvertimeRate      = 1
 	MaxOvertimeRate      = 5
+	MinStandardHours     = 1
+	MaxStandardHours     = 24
 )
 
 // Settings are one company's HR & payroll settings.
@@ -93,14 +106,26 @@ type Settings struct {
 	// last day when shorter).
 	PayDay              int
 	UnpaidLeaveDayBasis string
-	// Overtime: hourly staff's approved hours over OvertimeAfterHours in a
-	// day are paid at OvertimeMultiplier times their rate.
+	// Overtime: approved hours over OvertimeAfterHours in a day are paid at
+	// OvertimeMultiplier times the rate; hourly staff's always, salaried
+	// staff's from OvertimeSalariedFrom (see TimePay).
 	OvertimeEnabled    bool
 	OvertimeAfterHours float64
 	OvertimeMultiplier float64
 	// EnforcePayPeriod refuses a payroll run whose dates are not exactly
 	// one of the company's pay periods.
 	EnforcePayPeriod bool
+	// StandardDailyHours is what a day off pays hourly staff (approved paid
+	// leave, and holidays by HourlyHolidayPay), less the hours their
+	// timesheets have for the day.
+	StandardDailyHours float64
+	HourlyHolidayPay   string
+	// StaffLoanRequests lets staff ask for a salary advance or loan themselves.
+	StaffLoanRequests bool
+
+	Leaving
+	TimePay
+	CommissionPay
 }
 
 // Defaults are the settings of a company that never saved any; they are how
@@ -113,6 +138,10 @@ func Defaults() Settings {
 		UnpaidLeaveDayBasis:  DayBasisWorkingDays,
 		OvertimeAfterHours:   8,
 		OvertimeMultiplier:   1.5,
+		StandardDailyHours:   8,
+		HourlyHolidayPay:     HolidayPayOff,
+		Leaving:              leavingDefaults(),
+		CommissionPay:        commissionPayDefaults(),
 	}
 }
 
@@ -191,6 +220,16 @@ func (s *Settings) apply(category, key string, value any) {
 		s.OvertimeMultiplier, _ = floatValue(value)
 	case KeyEnforcePayPeriod:
 		s.EnforcePayPeriod = value.(bool)
+	case KeyStandardDailyHours:
+		s.StandardDailyHours, _ = floatValue(value)
+	case KeyHourlyHolidayPay:
+		s.HourlyHolidayPay = value.(string)
+	case KeyStaffLoanRequests:
+		s.StaffLoanRequests = value.(bool)
+	default:
+		s.Leaving.apply(key, value)
+		s.TimePay.apply(key, value)
+		s.CommissionPay.apply(key, value)
 	}
 }
 
@@ -201,7 +240,10 @@ func CategoryOf(key string) string {
 		KeyLeaveManagerHours, KeyWorkdayStart, KeyLateGraceMinutes:
 		return CategoryHR
 	case KeyPayDay, KeyUnpaidLeaveDayBasis, KeyOvertimeEnabled, KeyOvertimeAfterHours, KeyOvertimeMultiplier,
-		KeyEnforcePayPeriod:
+		KeyEnforcePayPeriod, KeyStandardDailyHours, KeyHourlyHolidayPay, KeyStaffLoanRequests:
+		return CategoryPayroll
+	}
+	if isLeavingKey(key) || isTimePayKey(key) || isCommissionPayKey(key) {
 		return CategoryPayroll
 	}
 	return ""
@@ -215,7 +257,7 @@ func Validate(key string, value any) error {
 	text, isText := value.(string)
 	_, isBool := value.(bool)
 	switch key {
-	case KeyEmployeeNumberAuto, KeyOvertimeEnabled, KeyEnforcePayPeriod:
+	case KeyEmployeeNumberAuto, KeyOvertimeEnabled, KeyEnforcePayPeriod, KeyStaffLoanRequests:
 		if !isBool {
 			return apperr.Validation(key + " must be true or false")
 		}
@@ -247,7 +289,22 @@ func Validate(key string, value any) error {
 		return floatInRange("overtime starts after (hours a day)", value, MinOvertimeAfter, MaxOvertimeAfter)
 	case KeyOvertimeMultiplier:
 		return floatInRange("the overtime rate", value, MinOvertimeRate, MaxOvertimeRate)
+	case KeyStandardDailyHours:
+		return floatInRange("the hours in a working day", value, MinStandardHours, MaxStandardHours)
+	case KeyHourlyHolidayPay:
+		if !isText || (text != HolidayPayOff && text != HolidayPayWhenNotWorked && text != HolidayPayAlways) {
+			return apperr.Validation("holiday pay for hourly staff must be off, when_not_worked or always")
+		}
 	default:
+		if isLeavingKey(key) {
+			return validateLeaving(key, value)
+		}
+		if isTimePayKey(key) {
+			return validateTimePay(key, value)
+		}
+		if isCommissionPayKey(key) {
+			return validateCommissionPay(key, value)
+		}
 		return apperr.Validation(fmt.Sprintf("%q is not an HR or payroll setting", key))
 	}
 	return nil
@@ -268,10 +325,10 @@ func ValidateRow(category, key string, raw any) error {
 	return Validate(key, prefixAsText(key, DecodeValue(raw)))
 }
 
-// prefixAsText keeps a digits-only employee number prefix ("12", which
-// DecodeValue reads as a number) as the text it was saved as.
+// prefixAsText keeps a digits-only employee number prefix or payslip line ("12",
+// which DecodeValue reads as a number) as the text it was saved as.
 func prefixAsText(key string, value any) any {
-	if n, ok := value.(float64); ok && key == KeyEmployeeNumberPrefix {
+	if n, ok := value.(float64); ok && (key == KeyEmployeeNumberPrefix || key == KeyCommissionPayName) {
 		return strconv.FormatFloat(n, 'f', -1, 64)
 	}
 	return value
@@ -384,6 +441,8 @@ func dataType(value any) string {
 		return "boolean"
 	case string:
 		return "string"
+	case []ServiceTier, []ShareTier, []LateStep:
+		return "json"
 	}
 	return "number"
 }

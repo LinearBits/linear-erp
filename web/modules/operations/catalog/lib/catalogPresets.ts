@@ -28,6 +28,19 @@ export const PRODUCT_PRESETS: readonly ErpFormPreset[] = [
     },
   },
   {
+    id: 'bundle-recipe',
+    label: 'Bundle or Recipe',
+    description:
+      'One price for several items, such as a gift box, a combo or a dish. Its parts leave stock.',
+    values: {
+      product_type: 'bundle',
+      unit_of_measure: 'unit',
+      track_inventory: false,
+      available_in_pos: true,
+      is_active: true,
+    },
+  },
+  {
     id: 'billable-service',
     label: 'Billable Service (hr)',
     description: 'Non-stocked labor or service billed by the hour.',

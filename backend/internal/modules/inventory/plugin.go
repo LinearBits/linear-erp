@@ -23,6 +23,7 @@ var inventoryManifest = pluginkit.New("inventory").
 		// A new company's main warehouse (system provisioning).
 		pluginkit.Capability(plugincaps.CapInventoryProvisioning),
 		pluginkit.Capability(plugincaps.CapInventoryLowStock),
+		pluginkit.Capability(plugincaps.CapInventoryReorder),
 	).
 	Requires(
 		pluginkit.Capability(plugincaps.CapAuthorization),
@@ -37,13 +38,15 @@ var inventoryManifest = pluginkit.New("inventory").
 		pluginkit.Capability(plugincaps.CapCatalogStockFacts),
 		pluginkit.Capability(plugincaps.CapFinanceLookup),
 		pluginkit.Capability(plugincaps.CapFinancePost),
+		// Units named for an invoice whose stock was refused go on its lines.
+		pluginkit.Capability(plugincaps.CapInvoiceUnits),
 	).
 	PermSet("inventory").
 	PermSet("warehouse").
 	Perm("sale", "create").
 	Perm("purchaseorder", "view").
 	Perm("stockadjustment", "view").
-	Perm("stockcount", "create", "edit", "approve").
+	Perm("stockcount", "view", "create", "edit", "approve").
 	Perm("stocktransfer", "create", "edit").
 	// A warehouse is active through is_active. The page can archive it.
 	// On-hand quantity stays on stock levels.
@@ -74,13 +77,20 @@ var inventoryManifest = pluginkit.New("inventory").
 		pluginkit.StatusTransition{From: "completed", To: "cancelled"},
 	).
 	// Receipts and sales move a batch. Quantity zero becomes depleted; receiving
-	// more of a depleted batch makes it active again. A generic write may only
-	// change the expiry date. Expiry is the date, not a status.
+	// more of a depleted batch makes it active again. setBatchHold holds one
+	// back from sale. A generic write may only change the expiry date. Expiry
+	// is the date, not a status.
 	EntityWithListPolicy("batch", "batches", pluginkit.FlagStandardIsolation, []string{
 		"expiry_date", "product_id", "quantity", "batch_number", "status",
 	}, []string{"expiry_date"}).
-	WithEntityLifecycle([]string{"active", "depleted"}, "active", []string{"product_id"}).
-	// allocateLandedCosts writes one allocation per received goods receipt.
+	WithEntityLifecycle([]string{"active", "depleted", "on_hold"}, "active", []string{"product_id"}).
+	// What a warehouse wants of an item: its reorder level, its maximum and
+	// the bin. A person's rows of one warehouse are sorted by bin.
+	EntityWithListPolicy("productwarehousesetting", "product_warehouse_settings", pluginkit.FlagStandardIsolation, []string{
+		"product_id", "product_variant_id", "warehouse_id",
+	}, []string{"bin_location", "warehouse_id", "product_id"}).
+	WithEntityLifecycle(nil, "", []string{"product_id", "warehouse_id"}).
+	// allocateLandedCosts writes an allocation per bill of a received goods receipt.
 	// The entity is read-only. A generic write cannot change the amount.
 	EntityWithListPolicy("landedcost", "landed_costs", pluginkit.FlagStandardIsolation, []string{"goods_receipt_id"}, nil).
 	WithEntityReadOnly().
@@ -124,8 +134,10 @@ var inventoryManifest = pluginkit.New("inventory").
 	// their resource: stocklevel:edit is the stock-adjustment permission.
 	Perm("stocklevel", "view", "edit").
 	Perm("stockmovement", "view").
-	// allocateLandedCosts capitalises costs into product cost and posts their journal.
-	Perm("landedcost", "view", "create").
+	Perm("batch", "view", "edit").
+	// allocateLandedCosts capitalises costs into product cost and posts their
+	// journal; reverseLandedCost takes one back.
+	Perm("landedcost", "view", "create", "void").
 	// The cost reports (stock valuation, cost of goods sold): the grant of
 	// their pages, kept apart from stock viewing so a clerk does not read cost.
 	Perm("inventory_reports", "view", "export").
@@ -133,6 +145,7 @@ var inventoryManifest = pluginkit.New("inventory").
 		"adjustStock",
 		"getInventoryHubStats",
 		"getLowStockItems",
+		"saveWarehouseLevels",
 		"reserveStock",
 		"releaseStockReservation",
 		"createStockTransfer",
@@ -140,11 +153,29 @@ var inventoryManifest = pluginkit.New("inventory").
 		"receiveStockTransfer",
 		"cancelStockTransfer",
 		"createStockCount",
+		"startStockCount",
+		"saveStockCountLines",
+		"completeStockCount",
+		"reopenStockCount",
+		"getStockCountSheet",
+		"getStockCountUnits",
 		"approveStockCount",
 		"cancelStockCount",
 		"getWarehouseStock",
+		"getSellableTracking",
+		"getProductSupply",
+		"listMakeableItems",
+		"previewMakeItems",
+		"listMadeItems",
+		"makeItems",
+		"undoMadeItems",
+		"listBatchStock",
+		"getBatchTrace",
+		"setBatchHold",
 		"getCOGSReport",
+		"getStockValueAsOf",
 		"allocateLandedCosts",
+		"reverseLandedCost",
 		"listRefusedStockPostings",
 		"retryRefusedStockPosting",
 		"dismissRefusedStockPosting",

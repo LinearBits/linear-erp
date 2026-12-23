@@ -10,6 +10,7 @@ import {
 import { useQuery } from '@tanstack/react-query';
 import { XIcon } from 'lucide-react';
 import { useAppRuntime } from '@/lib/runtime/RuntimeContext';
+import { LIVE_QUERY } from '@erp-platform/api/liveQuery';
 import type { PageSizeId, SheetConfig } from '../../types';
 import { getLabelSize } from '../../catalog/sizes';
 import { useModalDialog } from '../../hooks/useModalDialog';
@@ -275,7 +276,7 @@ export function ExportDialog({
       queryKey: ['erp', 'price-tags', 'glyph-check', pdfLabelsKey],
       queryFn: () => pdfGlyphCheck(pdfLabels, runtime),
       enabled: pdfLabels.length > 0,
-      retry: false,
+      ...LIVE_QUERY,
     },
     queryClient,
   );

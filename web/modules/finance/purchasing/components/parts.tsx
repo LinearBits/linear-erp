@@ -87,3 +87,19 @@ export function PanelSkeleton({ className }: { readonly className: string }) {
     </div>
   );
 }
+
+/** One row of a two-column list of facts. */
+export function Term({
+  label,
+  children,
+}: {
+  readonly label: string;
+  readonly children: ReactNode;
+}) {
+  return (
+    <>
+      <dt className="text-ink3">{label}</dt>
+      <dd className="m-0 min-w-0 text-ink">{children}</dd>
+    </>
+  );
+}

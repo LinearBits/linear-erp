@@ -33,12 +33,12 @@ func TestBuildPayrollPreviews_DeductsUnpaidLeaveProRata(t *testing.T) {
 	in := payrollInputs{decimals: 2,
 		taxBrackets: testBrackets,
 		calendar:    workCalendar{Weekend: defaultWeekend},
-		unpaidLeave: unpaidLeave{approved: map[string]map[time.Time]string{
+		unpaidLeave: approvedLeave{approved: map[string]map[time.Time]string{
 			"full":   unpaidDays(day(2026, 6, 2), day(2026, 6, 3)),
 			"hired":  unpaidDays(day(2026, 6, 10), day(2026, 6, 17)), // 10 June is before the hire date
 			"hourly": unpaidDays(day(2026, 6, 2)),
 		}},
-		approvedHours: map[string]float64{"hourly": 10},
+		worked: normalDays(map[string]float64{"hourly": 10}),
 	}
 	previews, skipped := mustPreviews(t, emps, nil, in, period)
 	if len(skipped) != 0 {
@@ -74,7 +74,7 @@ func TestBuildPayrollPreviews_UnpaidLeaveNeverExceedsPeriodPay(t *testing.T) {
 		}
 	}
 	emps := []map[string]any{{"id": "e1", "salary": 3000.0, "employment_status": "active"}}
-	previews, _ := mustPreviews(t, emps, nil, payrollInputs{decimals: 2, calendar: workCalendar{Weekend: defaultWeekend}, unpaidLeave: unpaidLeave{approved: map[string]map[time.Time]string{"e1": all}}}, period)
+	previews, _ := mustPreviews(t, emps, nil, payrollInputs{decimals: 2, calendar: workCalendar{Weekend: defaultWeekend}, unpaidLeave: approvedLeave{approved: map[string]map[time.Time]string{"e1": all}}}, period)
 	if len(previews) != 1 || previews[0].UnpaidLeaveDeduction != 3000 || previews[0].Gross != 0 || previews[0].Net != 0 || len(previews[0].LeaveDays) != 22 {
 		t.Fatalf("a whole period of unpaid leave = %+v, want zero pay and 22 days recorded", previews)
 	}
@@ -93,11 +93,11 @@ func TestBuildPayrollPreviews_CarriesLeaveChangesAfterARun(t *testing.T) {
 	emps := []map[string]any{{"id": "e1", "salary": 4400.0, "employment_status": "active"}}
 	in := payrollInputs{decimals: 2,
 		calendar: workCalendar{Weekend: defaultWeekend},
-		unpaidLeave: unpaidLeave{
+		unpaidLeave: approvedLeave{
 			// 10 June was approved after June's run; 2 July is this period's.
 			approved: map[string]map[time.Time]string{"e1": unpaidDays(day(2026, 6, 10), day(2026, 7, 2))},
 			// June's run deducted 3 June (since cancelled) and 10 June is not deducted yet.
-			deducted: map[string]map[time.Time]deductedLeaveDay{"e1": {day(2026, 6, 3): {id: "d-3", amount: 190.48}}},
+			deducted: map[string]map[time.Time]deductedLeaveDay{"e1": {day(2026, 6, 3): {id: "d-3", amount: 190.48, reason: dayUnpaidLeave}}},
 		},
 	}
 	previews, skipped := mustPreviews(t, emps, nil, in, period)
@@ -123,14 +123,14 @@ func TestBuildPayrollPreviews_CarriesLeaveChangesAfterARun(t *testing.T) {
 	}
 
 	// A day already deducted is not deducted again.
-	in.unpaidLeave.deducted["e1"][day(2026, 6, 10)] = deductedLeaveDay{id: "d-10", amount: 190.48}
+	in.unpaidLeave.deducted["e1"][day(2026, 6, 10)] = deductedLeaveDay{id: "d-10", amount: 190.48, reason: dayUnpaidLeave}
 	previews, _ = mustPreviews(t, emps, nil, in, period)
 	if previews[0].UnpaidLeaveDays != 1 || len(previews[0].RefundedLeaveDays) != 1 {
 		t.Fatalf("second calculation = %+v, want only 2 July deducted", previews[0])
 	}
 }
 
-func TestPayrollUnpaidLeave_CountsApprovedUnpaidWorkingDaysInPeriod(t *testing.T) {
+func TestPayrollApprovedLeave_CountsApprovedUnpaidWorkingDaysInPeriod(t *testing.T) {
 	repo := testutil.NewMockEntityRepository()
 	seedTestCompanies(repo)
 	repo.ListFilterFunc = equalityListFilter
@@ -153,9 +153,12 @@ func TestPayrollUnpaidLeave_CountsApprovedUnpaidWorkingDaysInPeriod(t *testing.T
 	seed("LeaveRequest", map[string]any{"id": "g", "employee_id": "e1", "leave_type_id": "unpaid", "status": "approved", "start_date": "2026-06-09", "end_date": "2026-06-09", "raw_payload": map[string]any{"deduct_pay": false}})
 
 	ctx := tenant.WithScope(context.Background(), tenant.Scope{TenantID: "t1", CompanyID: "c1", Role: "admin"})
-	got, err := payrollUnpaidLeave(ctx, crud.NewCRUDPort(repo), "t1", "c1", day(2026, 6, 1), day(2026, 6, 30), workCalendar{Weekend: defaultWeekend})
+	got, err := payrollApprovedLeave(ctx, crud.NewCRUDPort(repo), "t1", "c1", day(2026, 6, 1), day(2026, 6, 30), workCalendar{Weekend: defaultWeekend})
 	if err != nil {
 		t.Fatal(err)
+	}
+	if len(got.paid) != 1 || len(got.paid["e1"]) != 2 || got.paid["e1"][day(2026, 6, 9)] != "g" || got.paid["e1"][day(2026, 6, 15)] != "d" {
+		t.Fatalf("paid leave days = %v, want 9 and 15 June of e1", got.paid)
 	}
 	want := unpaidDays(day(2026, 6, 1), day(2026, 6, 2), day(2026, 6, 3), day(2026, 6, 4), day(2026, 6, 7), day(2026, 6, 8))
 	if len(got.approved) != 1 || len(got.approved["e1"]) != len(want) {

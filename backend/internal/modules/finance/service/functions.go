@@ -42,6 +42,11 @@ func RegisterFunctions(registry *functions.Registry, svc Service) {
 		functions.WithPermission("account", plugincaps.ActionView), functions.WithReadOnly())
 	functions.RegisterTyped(registry, "setPostingAccount", svc.SetPostingAccount,
 		functions.WithPermission("account", plugincaps.ActionEdit))
+	// The warehouses and tills whose postings go to each cost center.
+	functions.RegisterTyped(registry, "getCostCenterDefaults", svc.GetCostCenterDefaults,
+		functions.WithPermission("costcenter", plugincaps.ActionView), functions.WithReadOnly())
+	functions.RegisterTyped(registry, "setCostCenterDefault", svc.SetCostCenterDefault,
+		functions.WithPermission("costcenter", plugincaps.ActionEdit))
 	functions.RegisterTyped(
 		registry,
 		"reverseJournal",
@@ -49,6 +54,15 @@ func RegisterFunctions(registry *functions.Registry, svc Service) {
 		functions.WithPermission("journalentry", plugincaps.ActionCreate),
 		functions.WithLifecycle(functions.Lifecycle{Entity: "journalEntry", IDKey: "journal_id", ReasonKey: "reason"}),
 	)
+	functions.RegisterTyped(registry, "getJournalSchedules", svc.GetJournalSchedules,
+		functions.WithPermission("journalentry", plugincaps.ActionView), functions.WithReadOnly())
+	// auto_post also needs journalentry:create, checked in the service.
+	functions.RegisterTyped(registry, "setJournalRecurrence", svc.SetJournalRecurrence,
+		functions.WithPermission("journalentry", plugincaps.ActionEdit))
+	functions.RegisterTyped(registry, "stopJournalRecurrence", svc.StopJournalRecurrence,
+		functions.WithPermission("journalentry", plugincaps.ActionEdit))
+	functions.RegisterTyped(registry, "setJournalReversalDate", svc.SetJournalReversalDate,
+		functions.WithPermission("journalentry", plugincaps.ActionCreate))
 	// Invoices and payments are journaled by their own save; voiding a
 	// payment reverses its journal and allocations.
 	functions.RegisterTyped(
@@ -116,6 +130,7 @@ func RegisterFunctions(registry *functions.Registry, svc Service) {
 		"getFinanceMetrics",
 		svc.GetFinanceMetrics,
 		functions.WithPermission("report", plugincaps.ActionView),
+		functions.WithWholeCompany(),
 		functions.WithReadOnly(),
 	)
 	functions.RegisterTyped(
@@ -125,6 +140,10 @@ func RegisterFunctions(registry *functions.Registry, svc Service) {
 		functions.WithPermission("invoice", plugincaps.ActionView),
 		functions.WithReadOnly(),
 	)
+	functions.RegisterTyped(registry, "createSupplierCreditNote", svc.CreateSupplierCreditNote,
+		functions.WithPermission("invoice", plugincaps.ActionCreate))
+	functions.RegisterTyped(registry, "previewSupplierCreditNote", svc.PreviewSupplierCreditNote,
+		functions.WithPermission("invoice", plugincaps.ActionView), functions.WithReadOnly())
 	functions.RegisterTyped(registry, "applyCreditNote", svc.ApplyCreditNote,
 		functions.WithPermission("invoice", plugincaps.ActionEdit))
 	functions.RegisterTyped(registry, "allocatePayment", svc.AllocatePayment,
@@ -132,7 +151,7 @@ func RegisterFunctions(registry *functions.Registry, svc Service) {
 	functions.RegisterTyped(registry, "applyPaymentToOpenInvoices", svc.ApplyPaymentToOpenInvoices,
 		functions.WithPermission("payment", plugincaps.ActionEdit))
 	functions.RegisterTyped(registry, "getSubledgerReconciliation", svc.GetSubledgerReconciliation,
-		functions.WithPermission("report", plugincaps.ActionView), functions.WithReadOnly())
+		functions.WithPermission("report", plugincaps.ActionView), functions.WithWholeCompany(), functions.WithReadOnly())
 	functions.RegisterTyped(registry, "getOpenItems", svc.GetOpenItems,
 		functions.WithPermission("invoice", plugincaps.ActionView), functions.WithReadOnly())
 	// Refunding a credit balance moves money like any outgoing payment.
@@ -140,20 +159,107 @@ func RegisterFunctions(registry *functions.Registry, svc Service) {
 		functions.WithPermission("invoice", plugincaps.ActionView), functions.WithReadOnly())
 	functions.RegisterTyped(registry, "refundCredit", svc.RefundCredit,
 		functions.WithPermission("payment", plugincaps.ActionCreate))
+	// Tax returns: reports generates them, finance files and pays them.
+	// Recording the money also needs payment:create, taking it back payment:edit.
+	functions.RegisterTyped(registry, "submitTaxReport", svc.SubmitTaxReport,
+		functions.WithPermission("taxreport", plugincaps.ActionEdit), functions.WithWholeCompany())
+	functions.RegisterTyped(registry, "approveTaxReport", svc.ApproveTaxReport,
+		functions.WithPermission("taxreport", plugincaps.ActionEdit), functions.WithWholeCompany())
+	functions.RegisterTyped(registry, "reopenTaxReport", svc.ReopenTaxReport,
+		functions.WithPermission("taxreport", plugincaps.ActionEdit), functions.WithWholeCompany())
+	functions.RegisterTyped(registry, "payTaxReturn", svc.PayTaxReturn,
+		functions.WithPermission("taxreport", plugincaps.ActionEdit), functions.WithWholeCompany())
+	functions.RegisterTyped(registry, "getPaymentWithholding", svc.GetPaymentWithholding,
+		functions.WithPermission("payment", plugincaps.ActionView), functions.WithReadOnly())
+	functions.RegisterTyped(registry, "recordWithholdingCertificate", svc.RecordWithholdingCertificate,
+		functions.WithPermission("payment", plugincaps.ActionEdit))
+	functions.RegisterTyped(registry, "getWithholdingReport", svc.GetWithholdingReport,
+		functions.WithPermission("taxreport", plugincaps.ActionView), functions.WithReadOnly(), functions.WithWholeCompany())
+	functions.RegisterTyped(registry, "reverseTaxPayment", svc.ReverseTaxPayment,
+		functions.WithPermission("taxreport", plugincaps.ActionEdit), functions.WithWholeCompany())
+	// Chasing late payers: reading what is owed is invoice:view, writing to the
+	// customer or in their log is invoice:edit.
+	functions.RegisterTyped(registry, "previewCollectionNotice", svc.PreviewCollectionNotice,
+		functions.WithPermission("invoice", plugincaps.ActionView), functions.WithReadOnly(), functions.WithWholeCompany())
+	functions.RegisterTyped(registry, "sendCollectionNotice", svc.SendCollectionNotice,
+		functions.WithPermission("invoice", plugincaps.ActionEdit), functions.WithWholeCompany())
+	functions.RegisterTyped(registry, "logCollectionContact", svc.LogCollectionContact,
+		functions.WithPermission("invoice", plugincaps.ActionEdit), functions.WithWholeCompany())
+	functions.RegisterTyped(registry, "getCollectionHistory", svc.GetCollectionHistory,
+		functions.WithPermission("invoice", plugincaps.ActionView), functions.WithReadOnly(), functions.WithWholeCompany())
+	// Opening balances: posting the documents among them also needs
+	// invoice:create.
+	functions.RegisterTyped(registry, "getOpeningBalances", svc.GetOpeningBalances,
+		functions.WithPermission("journalentry", plugincaps.ActionView), functions.WithWholeCompany(), functions.WithReadOnly())
+	functions.RegisterTyped(registry, "saveOpeningBalances", svc.SaveOpeningBalances,
+		functions.WithPermission("journalentry", plugincaps.ActionCreate), functions.WithWholeCompany())
+	functions.RegisterTyped(registry, "discardOpeningBalances", svc.DiscardOpeningBalances,
+		functions.WithPermission("journalentry", plugincaps.ActionCreate), functions.WithWholeCompany())
+	functions.RegisterTyped(registry, "postOpeningBalances", svc.PostOpeningBalances,
+		functions.WithPermission("journalentry", plugincaps.ActionCreate), functions.WithWholeCompany())
+	functions.RegisterTyped(registry, "reverseOpeningBalances", svc.ReverseOpeningBalances,
+		functions.WithPermission("journalentry", plugincaps.ActionEdit), functions.WithWholeCompany())
 	// What deferred invoices still owe as service and what was recognised.
 	functions.RegisterTyped(registry, "getRevenueSchedule", svc.GetRevenueSchedule,
 		functions.WithPermission("invoice", plugincaps.ActionView), functions.WithReadOnly())
 	functions.RegisterTyped(registry, "revalueForeignCurrency", svc.RevalueForeignCurrency,
+		functions.WithPermission("journalentry", plugincaps.ActionCreate), functions.WithWholeCompany())
+	// Moving money between own accounts is a journal entry with a form.
+	functions.RegisterTyped(registry, "transferFunds", svc.TransferFunds,
 		functions.WithPermission("journalentry", plugincaps.ActionCreate))
+	functions.RegisterTyped(registry, "voidFundTransfer", svc.VoidFundTransfer,
+		functions.WithPermission("journalentry", plugincaps.ActionEdit))
+	// Between companies of one workspace. What is done in the other company is
+	// checked in the service with the caller's own roles there.
+	functions.RegisterTyped(registry, "getSisterCompanies", svc.GetSisterCompanies,
+		functions.WithPermission("account", plugincaps.ActionView), functions.WithReadOnly())
+	functions.RegisterTyped(registry, "setSisterCompany", svc.SetSisterCompany,
+		functions.WithPermission("account", plugincaps.ActionEdit), functions.WithWholeCompany())
+	functions.RegisterTyped(registry, "getSisterDocument", svc.GetSisterDocument,
+		functions.WithPermission("invoice", plugincaps.ActionView), functions.WithReadOnly())
+	functions.RegisterTyped(registry, "getSisterDocuments", svc.GetSisterDocuments,
+		functions.WithPermission("invoice", plugincaps.ActionView), functions.WithWholeCompany(), functions.WithReadOnly())
+	functions.RegisterTyped(registry, "draftSisterBill", svc.DraftSisterBill,
+		functions.WithPermission("invoice", plugincaps.ActionView), functions.WithWholeCompany())
+	functions.RegisterTyped(registry, "getSisterPaymentChoices", svc.GetSisterPaymentChoices,
+		functions.WithPermission("journalentry", plugincaps.ActionCreate), functions.WithWholeCompany(), functions.WithReadOnly())
+	functions.RegisterTyped(registry, "getSisterPayments", svc.GetSisterPayments,
+		functions.WithPermission("journalentry", plugincaps.ActionView), functions.WithWholeCompany(), functions.WithReadOnly())
+	functions.RegisterTyped(registry, "recordSisterPayment", svc.RecordSisterPayment,
+		functions.WithPermission("journalentry", plugincaps.ActionCreate), functions.WithWholeCompany())
+	functions.RegisterTyped(registry, "voidSisterPayment", svc.VoidSisterPayment,
+		functions.WithPermission("journalentry", plugincaps.ActionEdit), functions.WithWholeCompany())
+	// The electronic form of an invoice. Making one is acting on the invoice,
+	// as emailing it is; the service also checks what the caller's roles show.
+	functions.RegisterTyped(registry, "getEInvoice", svc.GetEInvoice,
+		functions.WithPermission("invoice", plugincaps.ActionView), functions.WithReadOnly())
+	functions.RegisterTyped(registry, "makeEInvoice", svc.MakeEInvoice,
+		functions.WithPermission("invoice", plugincaps.ActionEdit))
+	functions.RegisterTyped(registry, "getEInvoiceFile", svc.GetEInvoiceFile,
+		functions.WithPermission("invoice", plugincaps.ActionView), functions.WithReadOnly())
 	// Bank reconciliation is accounting work: journal entry rights.
 	functions.RegisterTyped(registry, "importBankStatement", svc.ImportBankStatement,
-		functions.WithPermission("journalentry", plugincaps.ActionCreate))
+		functions.WithPermission("journalentry", plugincaps.ActionCreate), functions.WithWholeCompany())
 	functions.RegisterTyped(registry, "getBankReconciliation", svc.GetBankReconciliation,
-		functions.WithPermission("journalentry", plugincaps.ActionView), functions.WithReadOnly())
+		functions.WithPermission("journalentry", plugincaps.ActionView), functions.WithWholeCompany(), functions.WithReadOnly())
 	functions.RegisterTyped(registry, "matchBankStatementLine", svc.MatchBankStatementLine,
-		functions.WithPermission("journalentry", plugincaps.ActionCreate))
+		functions.WithPermission("journalentry", plugincaps.ActionCreate), functions.WithWholeCompany())
+	functions.RegisterTyped(registry, "matchBankStatementLines", svc.MatchBankStatementLines,
+		functions.WithPermission("journalentry", plugincaps.ActionCreate), functions.WithWholeCompany())
 	functions.RegisterTyped(registry, "unmatchBankStatementLine", svc.UnmatchBankStatementLine,
-		functions.WithPermission("journalentry", plugincaps.ActionCreate))
+		functions.WithPermission("journalentry", plugincaps.ActionCreate), functions.WithWholeCompany())
+	functions.RegisterTyped(registry, "removeBankStatementLines", svc.RemoveBankStatementLines,
+		functions.WithPermission("journalentry", plugincaps.ActionCreate), functions.WithWholeCompany())
+	functions.RegisterTyped(registry, "getBankSignOff", svc.GetBankSignOff,
+		functions.WithPermission("journalentry", plugincaps.ActionView), functions.WithWholeCompany(), functions.WithReadOnly())
+	functions.RegisterTyped(registry, "completeBankSignOff", svc.CompleteBankSignOff,
+		functions.WithPermission("journalentry", plugincaps.ActionCreate), functions.WithWholeCompany())
+	functions.RegisterTyped(registry, "reopenBankSignOff", svc.ReopenBankSignOff,
+		functions.WithPermission("journalentry", plugincaps.ActionEdit), functions.WithWholeCompany())
+	functions.RegisterTyped(registry, "getUnsettledCardSales", svc.GetUnsettledCardSales,
+		functions.WithPermission("journalentry", plugincaps.ActionView), functions.WithWholeCompany(), functions.WithReadOnly())
+	functions.RegisterTyped(registry, "settleCardClearing", svc.SettleCardClearing,
+		functions.WithPermission("journalentry", plugincaps.ActionCreate), functions.WithWholeCompany())
 
 	functions.RegisterTyped(registry, "convertCurrency", func(ctx context.Context, req types.ConvertCurrencyRequest) (any, error) {
 		converted, rate, err := svc.ConvertCurrency(ctx, req.Amount, req.From, req.To)

@@ -57,6 +57,7 @@ const key = (id: string, name: string, expiresAt: string) => ({
   createdAt: '',
   lastUsedAt: '',
   expiresAt,
+  perMinute: 0,
 });
 
 beforeEach(() => {

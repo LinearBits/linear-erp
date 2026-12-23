@@ -1,6 +1,7 @@
 package types
 
 import (
+	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
 	"github.com/LinearBits/linear-erp/internal/platform/store"
 )
 
@@ -25,6 +26,8 @@ type CreateJournalEntryRequest struct {
 	Entries     string `json:"entries"`
 	JournalDate string `json:"journal_date"`
 	Notes       string `json:"notes"`
+	// CostSource is where the entry comes from; a line's own wins over it.
+	CostSource plugincaps.CostSource `json:"cost_source,omitzero"`
 }
 
 // ProcessInvoiceAccountingRequest journals a saved invoice (its save hook).

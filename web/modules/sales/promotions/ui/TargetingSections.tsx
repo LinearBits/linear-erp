@@ -1,4 +1,4 @@
-import { TargetIcon, UsersIcon } from 'lucide-react';
+import { ShapesIcon, TargetIcon, UsersIcon } from 'lucide-react';
 import { ErpSection } from '@erp/components/PageKit';
 import { Segments } from '@erp/components/Segments';
 import type { AppliesTo, RulesDraft } from '../lib/promotionRules';
@@ -12,7 +12,7 @@ const SCOPES: readonly { value: AppliesTo; label: string }[] = [
 
 /**
  * Who and what the promotion is for: the products or categories it covers,
- * and the customer groups it is limited to.
+ * and the customer groups and segments it is limited to.
  */
 export function TargetingSections({
   draft,
@@ -90,6 +90,24 @@ export function TargetingSections({
           disabled={!mayEdit}
           onChange={(customerGroupIds) => set({ customerGroupIds })}
           placeholder="Search customer groups"
+        />
+      </ErpSection>
+
+      <ErpSection
+        title="Customer segments"
+        icon={ShapesIcon}
+        count={draft.customerSegmentIds.length || undefined}
+        description="Leave empty for every customer. With segments chosen, only customers in one of them get it, so the sale needs a customer."
+        resetKeys={[draft]}
+        padded
+      >
+        <EntityMultiSelect
+          entity="CustomerSegment"
+          label="Customer segments"
+          value={draft.customerSegmentIds}
+          disabled={!mayEdit}
+          onChange={(customerSegmentIds) => set({ customerSegmentIds })}
+          placeholder="Search segments"
         />
       </ErpSection>
     </>

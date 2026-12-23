@@ -1,4 +1,5 @@
 import { createRuntimeToken, type AppRuntime } from '@/lib/runtime/appRuntimeTypes';
+import { currentAppRuntime } from '@/lib/runtime/currentAppRuntime';
 
 /**
  * Passive client-vs-server clock-skew observer.
@@ -71,19 +72,9 @@ export function subscribeClockSkew(listener: () => void, runtime: AppRuntime): (
 export function observeServerDateHeader(
   dateHeader: string | null | undefined,
   nowMs: number = Date.now(),
-  runtime?: AppRuntime,
+  runtime: AppRuntime = currentAppRuntime(),
 ): void {
   if (!dateHeader) return;
-  if (!runtime) {
-    if (typeof window !== 'undefined') {
-      window.dispatchEvent(
-        new CustomEvent<ClockSkewSampleDetail>(CLOCK_SKEW_EVENT, {
-          detail: { dateHeader, nowMs },
-        }),
-      );
-    }
-    return;
-  }
   const serverMs = Date.parse(dateHeader);
   if (!Number.isFinite(serverMs)) return;
   const store = getClockSkewStore(runtime);
@@ -112,8 +103,7 @@ export function listenForClockSkewEvents(runtime: AppRuntime): () => void {
 }
 
 /** Test-only reset for isolated specs. */
-export function resetClockSkewForTests(runtime?: AppRuntime): void {
-  if (!runtime) return;
+export function resetClockSkewForTests(runtime: AppRuntime = currentAppRuntime()): void {
   const store = getClockSkewStore(runtime);
   store.current = INITIAL_SNAPSHOT;
   emit(store);

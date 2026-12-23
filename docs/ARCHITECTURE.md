@@ -32,7 +32,7 @@ flowchart TB
     console["web/erpPlatform<br>operator console, API client"]
     modules["web/modules<br>45 modules"]
     runtime["backend/erp<br>runtime"]
-    domains["backend/internal/modules<br>55 modules"]
+    domains["backend/internal/modules<br>56 modules"]
     addons["addons<br>data packages"]
     ml["ml/services/erp<br>separate process"]
   end
@@ -120,7 +120,7 @@ A suite is a group of modules that can be built, stored and reviewed as a unit. 
 
 | Suite | Backend ID | PostgreSQL schema | Backend modules | Frontend modules |
 | --- | --- | --- | --- | --- |
-| Platform kernel | `kernel` | `kernel` | 7 | 3 |
+| Platform kernel | `kernel` | `kernel` | 8 | 3 |
 | Commerce | `commerce` | `commerce` | 10 | 9 |
 | Supply chain | `supply` | `supply` | 5 | 2 |
 | Finance | `finance` | `finance` | 4 | 4 |
@@ -128,7 +128,7 @@ A suite is a group of modules that can be built, stored and reviewed as a unit. 
 | CRM and service | `crmops` | `crm_ops` | 11 | 9 |
 | Analytics | `analytics` | `analytics` | 3 | 4 |
 | Automation | `automation` | `automation` | 5 | 4 |
-| **Total** | | | **55** | **45** |
+| **Total** | | | **56** | **45** |
 
 The counts differ because the two sides split work differently. One Returns screen covers the backend modules `returns` and `rma`, for example, and the backend modules `apikeys` and `billing` have no frontend module of their own.
 
@@ -149,6 +149,24 @@ Suites can be narrowed in three places. They do not follow one another, so set e
 **Frontend filtering.** The host's Vite plugin `web/scripts/viteErpSuites.mts` reads `VITE_ERP_SUITES`, then rewrites the glob patterns in [`moduleRegistry.ts`](../web/apps/erp/shell/moduleRegistry.ts), [`fieldMetadata.ts`](../web/apps/erp/kit/fieldMetadata.ts) and [`moduleMenu.ts`](../web/apps/erp/shell/moduleMenu.ts) so unselected modules never enter the bundle. The kernel always stays. An unknown suite name stops the build. The selected suites are split into chunks named `erp-suite-<suite>` beside the shared `erp-core`. Vitest ignores the setting so tests see every module.
 
 **Workspace filtering.** Some modules, such as Sales and Finance, are always on. The others are optional, and a workspace stores its choice for each one. The API checks that choice before it runs a module's route, and the web shell hides a module when none of its backend modules is enabled. `TENANT_TOGGLEABLE_PLUGINS` lists the optional modules a workspace administrator may turn on. The [backend guide](../backend/README.md#modules) says which modules start on.
+
+### What a plan covers
+
+A platform plan (`platform_plans`) says which modules a workspace gets and may
+limit how many people, companies and tills it has (`people_limit`,
+`company_limit`, `till_limit`). An empty limit is no limit, which is what every
+plan has until the platform operator sets one. The limits are independent of
+prices and of what Stripe charges.
+
+`entitlements` checks a limit in the transaction that gives somebody access or
+opens a company or a till, after writing the workspace's row, so two requests
+cannot both take the last place. A limit only refuses the next one: a workspace
+that is over it keeps and uses everything it has, and can still save, close and
+archive. People are accounts that can sign in with a role in an open company,
+till-only accounts included, each counted once; a revoked role, a closed
+account, an archived company and a retired till take no place, and bringing one
+back is checked like a new one. `getWorkspaceUsage` answers the counts for the
+Usage page.
 
 ### Database schemas
 
@@ -187,11 +205,57 @@ Each directory in `backend/internal/modules` is a plugin. It publishes a manifes
 
 - its ID, title, version and default state;
 - the capabilities it provides, requires and uses;
-- its permissions, entities, functions and events.
+- its permissions, entities, functions and events;
+- the personal data in its tables (`PersonalData`), see [Privacy requests](#privacy-requests).
 
 A module never imports another module. When Sales needs stock, it asks for the inventory capability declared in [`plugincaps`](../backend/internal/platform/plugincaps). `Requires` names a capability the module cannot work without, and it must stay inside the suite or the kernel. `Uses` names one that is consumed only while its provider is enabled, which is how suites cooperate without depending on each other. Ports are resolved for each call with the caller's context, so a module turned off for one tenant is off for that tenant only.
 
 Kernel routes and modules that opt in with `MountAtRoot` are served at `/api/v1/<path>`. Others are served under `/api/v1/plugins/<id>`.
+
+### Record extensions
+
+A module can act on another module's record without either knowing the other. [`internal/platform/extensions`](../backend/internal/platform/extensions) has two points:
+
+| Point | When it runs | What it can do |
+| --- | --- | --- |
+| `before` | Inside the write's transaction, after the record's own module has checked it | Refuse the write. It cannot change the values. |
+| `after` | Once the write has committed | React. A failure is logged and the record stays saved. |
+
+- The manifest names the records and points with `Extends`, so the declaration can be checked: the server does not start when a module's hooks and its manifest differ, and `make backend-arch` refuses an entity that no module owns.
+- Hooks run only for tenants that have the module on, in module order, with five seconds each. A `before` hook that breaks or runs out of time refuses the write, because the check it stands for was not made.
+- They run for writes through the entity services: screens, the API, imports and bulk edits. A module function that writes its own tables with SQL passes no hook. Follow its event for that, and for any work that must not be lost: the outbox repeats an event, nothing repeats a hook.
+
+On the web, `recordExtensions` in a module's manifest adds a panel, a tab or an action to another module's record pages ([guide](../web/apps/erp/README.md#extending-another-modules-records)). Loyalty uses both sides: it shows a customer's points on their page, can give new customers welcome points, and can keep a customer with points left from being archived.
+### Privacy requests
+
+A customer or a former employee can ask for a copy of their data or to be erased. Neither [`personaldata`](../backend/internal/platform/personaldata), which answers both, nor any module knows another module's tables. Each module declares its own with `PersonalData(...)` in its manifest: which rows belong to the person, which columns hold their name, which are emptied, which hold uploaded files, and what has to be settled before an erasure.
+
+```go
+{
+	Table: "invoices", Of: pluginkit.PersonCustomer, Label: "Invoices",
+	Names: []string{"customer_name"}, Clear: []string{"customer_email"},
+	Document: "invoice_date",
+}
+```
+
+- `Document` names the date of a record the law makes the business keep complete. Its name stays for the years the company set, and a job replaces it after that.
+- `OnlyNamed` marks records about something else that carry the person's name, such as the cashier of a sale. The name is replaced, and the record is not in the person's copy.
+- The amounts of a record are never changed.
+
+`TestPersonalData_InEveryTable` fails when a table points at a customer, an employee or an account, or has a column that looks personal, and no module declares it. It then erases a person from a database with a row in every table and looks for what is left.
+
+The audit log, old revisions of records and queued events are cleaned by one database function, `redact_erased_person`. It accepts only a completed erasure request of the caller's own workspace.
+
+### File imports
+
+The [`export`](../backend/internal/modules/export) module runs the imports of the wizard. The browser reads the file and sends its rows; the server does the rest, so a closed page or a restart does not end an import.
+
+1. `createImport` and `addImportRows` store the rows in `import_rows`.
+2. `checkImport` tries 100 rows at a time against the live records in a savepoint that it always rolls back, and keeps only what would happen to each. The wizard calls it until no row is unchecked.
+3. `startImport` hands the import to the job `file-imports`, which brings in 50 rows per transaction as the person who started it, through the same policy, validation and hooks as the entity API. Their rights are read again for every step.
+4. `undoImport` removes what the import added and gives changed records their old values back, for 30 days. A record that something else points at since, or that was edited since, stays and is reported. A kind of record that is never deleted is archived and gives up its code, so the corrected file can bring it in again.
+
+What can be imported, and by which fields a record that is already there is recognised, is in `import_targets.go`; `importCatalog.test.ts` keeps the web's list the same.
 
 ### HTTP surface
 
@@ -204,14 +268,35 @@ Most screens use two generic endpoints rather than one route per action:
 | `/api/v1/bootstrap/context` | What the web shell needs on load: the member's role, permissions, companies and enabled modules. |
 | `/api/v1/ws` | Live updates over a WebSocket. |
 
-Writes accept an `Idempotency-Key` header so a retried request is not applied twice. The OpenAPI description is [`backend/docs/swagger/swagger.json`](../backend/docs/swagger), and [`backend/docs/entity-schemas.json`](../backend/docs/entity-schemas.json) lists every entity's fields.
+Writes accept an `Idempotency-Key` header so a retried request is not applied twice. The answers are kept for a day in Redis, or in Postgres (`http_idempotency_keys`) without it. A `Payment` also accepts `idempotency_key` in its body, which records it once however late it is sent again. The OpenAPI description is [`backend/docs/swagger/swagger.json`](../backend/docs/swagger), and [`backend/docs/entity-schemas.json`](../backend/docs/entity-schemas.json) lists every entity's fields.
+
+### Custom fields
+
+A company adds its own fields to customers, suppliers, products, employees, sales and purchase orders, invoices, projects and assets under **Settings**, then **Your own fields**. [`internal/platform/customfields`](../backend/internal/platform/customfields) holds the rules; the `system` module holds the functions that manage them (`customfield:manage`).
+
+- A definition is a row of `custom_field_definitions`, for one company or for all of the workspace's. Its type is text, number, date, yes/no or choice. The type, the record type and the key do not change once it is added, because the values depend on them.
+- Values are in the record's `custom_fields` column (JSON), written as `{"custom_fields": {"delivery_area": "North"}}`. A write names only the values it changes; `null` empties one. The entity repository checks them, so forms, imports, bulk changes and functions all obey the same rules.
+- Lists filter and sort on `custom_fields.<key>`. The key must belong to a definition and is bound as a parameter, like the value.
+- A role rule on `custom_fields.<key>`, or on `custom_fields` for all of them, hides a field or makes it read only. Portal customers never see them, and outgoing webhooks leave out an employee's.
+- A required field is asked for wherever the fields are shown and in imports. A record made without them, such as a quick customer at the till, is still saved.
+- A field is retired, not deleted: records keep their values, the data export still includes them, and the field can be brought back.
+
+`Invoice` rows are both sales invoices and supplier bills, so a field on invoices is on both.
+
+### Background jobs
+
+Daily jobs (subscription renewals, revenue recognition, recurring journals, till reconciliation, depreciation) record each run in `job_runs`. A run the server missed because it was off is done when it starts, and a failed one is tried again after 5, 15 and 60 minutes. The platform console's Health tab shows the last and next run and can start one. A daily job must therefore cover everything due so far and be safe to repeat.
+
+A job and an event belong to no company until they say so. Before a job works for a company it asks `pluginkit.CompanyHasApps`, which counts the company's own app switches before those of the workspace. `events.WithSubscriberPluginGate` asks the same for the company of an event. A skipped event never comes back, so only what makes something new is gated: a void, a return or a departure undoes what the app did while it was on, also while it is off. A capability works the same way: `pluginkit.Resolve` answers unavailable for an app that is off, and `pluginkit.ResolveToUndo` reaches it all the same, for a step that takes back or finishes what the app did before.
+
+What has stopped and waits for a person is one snapshot, `Runtime.Operations`: events that failed for good, journals refused for over an hour, failed jobs, the age of the oldest undelivered event, and lost audit entries. `/workerz` and the Health tab show it, and the host's alert worker reads it in process. What to do about each is in the host's [ERP incident runbook](https://github.com/LinearBits/linear-bits/blob/main/docs/RUNBOOK-ERP-INCIDENTS.md). Inside the host, internal errors and panics go to the host's error reporter.
 
 ## Tenancy and row-level security
 
 A **tenant** is one customer workspace. A tenant holds one or more **companies**, each with its own books. Three checks apply to a signed-in request to a workspace. Public pages, paired tills and operator routes have their own rules.
 
 1. **Membership.** The web client names a workspace and company in the `X-Tenant-ID` and `X-Company-ID` headers. The server accepts them only when the signed-in member belongs to the workspace and may open the company. A role that administers the whole workspace may open all of its companies.
-2. **Permission.** The member's role must grant the action on the resource.
+2. **Permission.** One of the member's roles must grant the action on the resource. See [Several roles](#several-roles).
 3. **Row-level security (RLS).** PostgreSQL itself hides rows of another tenant, even if a query forgets its `WHERE` clause. This works only when the server connects as a role that RLS applies to. See [Database roles](#database-roles).
 
 Every suite table with a `tenant_id` column has RLS enabled and forced, with a `tenant_isolation` policy:
@@ -245,10 +330,64 @@ There is no separate ERP sign-in when embedded. People use their LinearBits sess
 [`backend/erp/session_auth.go`](../backend/erp/session_auth.go) turns the LinearBits session into ERP claims in one of three ways:
 
 - on operator routes, a platform operator acts as an operator, with either view or manage access;
-- when the request names a workspace, the member acts in it with the strongest role granted there;
+- when the request names a workspace, the member acts in it with every role granted there, named by the strongest;
 - otherwise the member acts without a workspace.
 
 Resolved claims are cached for 10 seconds. Joining or creating a workspace clears that member's entries at once. The [ERP app guide](../web/apps/erp/README.md#session) describes the same flow from the browser's side.
+
+### Sign-in rules of a workspace
+
+A workspace can accept only some ways of signing in to LinearBits (`tenant_erp_security.sign_in_methods`) and ask for a new sign-in after a number of hours (`max_session_hours`). Both are empty at first, and an owner sets them under Access, Security.
+
+The host says how and when the person signed in (`erpcontract.PadIdentity`), and [`erpsecurity`](../backend/internal/platform/tenant/erpsecurity) decides. The check runs in three places:
+
+- on every ERP request, in middleware after the address allow-list;
+- when a live connection opens, which also closes it when the sign-in stops counting;
+- in the host's own routes into a workspace (search, course import, training records), through `Runtime.CheckSignIn`.
+
+What the rules do not cover:
+
+- API keys and tills have rules of their own, and a platform operator is not one of the workspace's people.
+- The only owner a workspace has left passes the method rule whichever way they sign in. The time limit has no exception, because signing in again satisfies it.
+- When LinearBits offers none of the accepted ways any more, the method rule waits instead of shutting the workspace.
+- A session opened before this was recorded has no method, so a method rule asks its owner to sign in again.
+- LinearBits accounts have no second step and no company identity provider. When embedded, the server refuses to turn on required two-step sign-in or the workspace's own identity provider. A server where people sign in to the ERP itself keeps both, and has no sign-in rules.
+
+### Several roles
+
+One person can hold up to ten roles in a company: a cashier who also keeps the books, for example. Each role is one row of `user_roles`, may be limited to some locations (`warehouse_ids`), and may end on a day. [`authcore`](../backend/internal/platform/authcore) resolves them together:
+
+- **Allowed** when any one role allows the action and none of them never allows it.
+- **Limits** (discount, refund, approval) take the most generous role among those that allow the action.
+- **Records** are decided per role: a role that sees every location does not widen what another role sees of a different kind of record.
+- **Fields** hidden by one role show only when another role that allows the same action shows them.
+- **Giving roles** is measured against the role that lets the caller do it, so a second, stronger role does not raise what the first may give. Below an administrator, nobody changes their own roles.
+
+`Scope.Role` holds the strongest role, for labels and logs. Ask `Scope.HasRole` or `authcore` for a decision, never `Scope.Role`.
+
+### Rules on a role
+
+A role the workspace made starts from a built-in one and says where it differs. Besides its permissions, the role editor (**Roles**, then the role) sets three rules, kept on the `roles` row and read by [`authcore/role_rules.go`](../backend/internal/platform/authcore/role_rules.go):
+
+| Tab | Column | Meaning |
+| --- | --- | --- |
+| Records | `data_scope` | The whole company; only the branches chosen for each person (`locations`); or only the person's own records (`own`), with the further record types to hold to them |
+| Fields | `field_permissions` | Fields the role does not see (`{"product": {"cost_price": false}}`), or sees and cannot change (under `"product:edit"`) |
+| Never allow | `restrictions` | Actions refused to whoever holds the role, whatever its permissions or their other roles say, in one area or in all (`*`). A workspace administrator is not held to it |
+
+The server applies them to lists, counts, exports, dashboards and function calls, and refuses a report it cannot narrow to them. The web app only leaves out what would come back empty, from `hiddenFields` and `readOnlyFields` in the bootstrap. Things to know:
+
+- A record can be held to a branch only if it stores one. Customers, products, sales and purchase orders and payments do not, so a branch-limited role still sees all of them. Company-wide work, such as importing products, the cost of goods sold report, opening balances, bank reconciliation, card settlement and tax payments, is refused to it. So is a customer statement, which lists what every branch sold them.
+- A field that keeps a copy of a hidden one is hidden with it: where a ticket reply went to with `customer.email`, where a purchase order was emailed to with `vendor.email`. `copiedFields` in `authcore` lists them.
+- A role limited to branches must name at least one on each person who holds it.
+- Nobody gives or edits a role that reaches further than the role that lets them do it.
+- A PIN sign-in at a till works by the till role of its tier (cashier, supervisor or manager). It keeps to the branches of the role that lets the person work that till, and the **Fields** and **Never allow** rules of the person's own roles hold there too.
+
+### Keeping duties apart
+
+[`auth/duties`](../backend/internal/modules/auth/duties) holds the pairs of permissions one person should not have together, such as adding a supplier and paying it. Every company starts with the pairs in `startingPairs`, which warn; an administrator switches one off or adds their own (**Access review**, then **Kept apart**). Whoever gives a role or writes one is warned, never stopped. The same page lists who holds which pair, and keeps each review an administrator signed off with the list as it was that day.
+
+Somebody who is away can name a stand-in for their approvals (**Approvals**, then **Stand-ins**). [`approvalchain`](../backend/internal/platform/approvalchain) lets the stand-in decide what waits for them between two days, and nothing else.
 
 ## Web structure
 
@@ -298,7 +437,7 @@ Do not edit these by hand. Change the source, then run the generator.
 | Output | Source | Command |
 | --- | --- | --- |
 | `backend/internal/platform/localepack/egypt.json`, `backend/internal/platform/industrypacks/packs.json` and the matching seed files | `addons/*/src` | `node scripts/generators/build-erp-packs.mjs` |
-| `web/apps/erp/kit/fields/<suite>.generated.ts` | `backend/docs/openapi-metadata.json` | `node scripts/generators/build-erp-fields.mjs` |
+| `web/apps/erp/kit/fields/<suite>.generated.ts`, `web/modules/workspace/knowledge/apiFunctions.generated.ts` | `backend/docs/openapi-metadata.json` | `node scripts/generators/build-erp-fields.mjs` |
 | `web/apps/erp/shell/menu/<suite>.generated.ts` | Every `web/modules/*/*/module.ts` | `make menu` |
 | `backend/docs/openapi-metadata.json` | Backend manifests | `GOWORK=off go -C backend run ./cmd/openapi metadata` |
 | `backend/internal/modules/allimports` | Module directories | `GOWORK=off go -C backend run ./tools/gen-allimports` |

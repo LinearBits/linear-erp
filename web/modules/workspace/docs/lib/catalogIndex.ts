@@ -9,11 +9,11 @@ export function docEntry(id: string): DocEntry | undefined {
 }
 
 /** A section's sidebar tree, built once (the catalog never changes at runtime). */
-export const sectionNodes = memoizePure(
-  (sectionId: string): readonly DocTreeNode[] => sectionTree(sectionId, DOC_CATALOG),
+export const sectionNodes = memoizePure((sectionId: string): readonly DocTreeNode[] =>
+  sectionTree(sectionId, DOC_CATALOG),
 );
 
 /** A section's doc ids in sidebar order: what previous/next walk and where the section opens. */
-export const sectionDocs = memoizePure(
-  (sectionId: string): readonly string[] => flattenTree(sectionNodes(sectionId)),
+export const sectionDocs = memoizePure((sectionId: string): readonly string[] =>
+  flattenTree(sectionNodes(sectionId)),
 );

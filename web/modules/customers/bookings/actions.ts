@@ -1,5 +1,6 @@
 import { callForRecord } from '@erp/components/entityActions';
 import { onceStarted } from '@erp/kit/actionRules';
+import { callErpFunction } from '@erp-platform/api/client';
 import type { ErpEntityAction, ErpRecord } from '@erp/kit/entity';
 import { canMarkNoShow } from './lib/calendar';
 
@@ -12,7 +13,9 @@ export function bookingIsBilled(record: ErpRecord): boolean {
  * Appointment lifecycle (linear-erp `appointmentLifecycleActions`): confirm,
  * cancel, no-show and complete run as bookings functions with the row locked;
  * completing a priced booking bills it, and Bill booking bills a completed one
- * whose invoice was voided or credited. Shared by the list and the calendar.
+ * whose invoice was voided or credited. Who cancels matters to the company's
+ * cancellation rule, so each has its own step. Shared by the list and the
+ * calendar.
  */
 export const APPOINTMENT_ACTIONS: readonly ErpEntityAction[] = [
   {
@@ -60,6 +63,20 @@ export const APPOINTMENT_ACTIONS: readonly ErpEntityAction[] = [
     danger: true,
     reason: { label: 'Why is it cancelled? (optional)' },
     run: callForRecord('cancelBooking'),
+    done: 'Appointment cancelled',
+  },
+  {
+    id: 'cancel-ours',
+    label: 'Cancel from our side',
+    from: ['draft', 'scheduled', 'confirmed'],
+    danger: true,
+    reason: { label: 'Why do you call it off? (optional)' },
+    run: (record, input) =>
+      callErpFunction('cancelBooking', {
+        id: String(record.id),
+        cancelled_by: 'staff',
+        ...(input.reason ? { reason: input.reason } : {}),
+      }),
     done: 'Appointment cancelled',
   },
 ];

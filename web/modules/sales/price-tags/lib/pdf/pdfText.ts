@@ -1,5 +1,6 @@
 import type { jsPDF, TextOptionsLight } from 'jspdf';
 import { createRuntimeToken, type AppRuntime } from '@/lib/runtime/appRuntimeTypes';
+import { currentAppRuntime } from '@/lib/runtime/currentAppRuntime';
 import type {
   FontToken,
   Mm,
@@ -62,12 +63,15 @@ const getPdfTextState = (runtime: AppRuntime): PdfTextState =>
   }));
 
 /** Tests bind a table; null sets text unkerned; undefined uses the screen's measurer. */
-export function bindPdfKerning(kerning: PairKerning | null | undefined, runtime?: AppRuntime): void {
+export function bindPdfKerning(
+  kerning: PairKerning | null | undefined,
+  runtime: AppRuntime = currentAppRuntime(),
+): void {
   if (runtime) getPdfTextState(runtime).boundKerning = kerning;
 }
 
-function pdfKerning(runtime?: AppRuntime): PairKerning | null {
-  const bound = runtime ? getPdfTextState(runtime).boundKerning : undefined;
+function pdfKerning(runtime: AppRuntime = currentAppRuntime()): PairKerning | null {
+  const bound = getPdfTextState(runtime).boundKerning;
   if (bound !== undefined) return bound;
   const measurer = defaultMeasurer();
   return measurer.kerningEm?.bind(measurer) ?? null;
@@ -137,13 +141,19 @@ function drawKernedText(
  * jsPDF keeps its bidi engine on the class, out of a document's reach. Marks
  * lifted out of shaped Arabic need it to find where their base glyph lands.
  */
-export function bindPdfBidiEngine(jsPDFClass: unknown, runtime?: AppRuntime): void {
+export function bindPdfBidiEngine(
+  jsPDFClass: unknown,
+  runtime: AppRuntime = currentAppRuntime(),
+): void {
   const engine =
     (jsPDFClass as { __bidiEngine__?: BidiEngineClass | undefined }).__bidiEngine__ ?? null;
   if (runtime) getPdfTextState(runtime).bidiEngineClass = engine;
 }
 
-function bidiEngineFor(doc: jsPDF, runtime?: AppRuntime): BidiEngineClass | null {
+function bidiEngineFor(
+  doc: jsPDF,
+  runtime: AppRuntime = currentAppRuntime(),
+): BidiEngineClass | null {
   if (runtime) {
     const bound = getPdfTextState(runtime).bidiEngineClass;
     if (bound) return bound;
@@ -164,7 +174,7 @@ function drawPdfMarks(
   x: Mm,
   y: Mm,
   emMm: Mm,
-  runtime?: AppRuntime,
+  runtime: AppRuntime = currentAppRuntime(),
 ): void {
   if (shaped.marks.length === 0) return;
   const visualToLogical: number[] = [];
@@ -244,7 +254,7 @@ export function drawTextPrimitive(
   p: ResolvedTextPrimitive & ShadowBaked,
   ox: Mm,
   oy: Mm,
-  runtime?: AppRuntime,
+  runtime: AppRuntime = currentAppRuntime(),
 ): void {
   const font = getFont(p.fontToken);
   const realItalic = p.italic && docHasStyle(doc, font.pdfFamily, pdfFontStyle(p.weight, true));
@@ -442,7 +452,7 @@ export function drawModulesPrimitive(
   p: ResolvedModulesPrimitive,
   ox: Mm,
   oy: Mm,
-  runtime?: AppRuntime,
+  runtime: AppRuntime = currentAppRuntime(),
 ): void {
   if (p.error) return;
   const bg = colorRgb(p.background);
@@ -568,11 +578,13 @@ export function labelDropsCharacters(doc: jsPDF, label: ResolvedLabel): boolean 
 /** Loads the faces these labels print with and returns a dropped-character check. */
 export async function pdfGlyphCheck(
   labels: readonly ResolvedLabel[],
-  runtime?: AppRuntime,
+  runtime: AppRuntime = currentAppRuntime(),
 ): Promise<(label: ResolvedLabel) => boolean> {
   const createDoc = () =>
-    importChunk(() => import('jspdf')).then(({ jsPDF }) => new jsPDF({ unit: 'mm', compress: true }));
-  const state = runtime ? getPdfTextState(runtime) : null;
+    importChunk(() => import('jspdf')).then(
+      ({ jsPDF }) => new jsPDF({ unit: 'mm', compress: true }),
+    );
+  const state = getPdfTextState(runtime);
   const pending = state ? (state.glyphProbeDoc ??= createDoc()) : createDoc();
   const doc = await pending.catch((error) => {
     if (state) state.glyphProbeDoc = null;

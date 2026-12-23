@@ -53,4 +53,12 @@ type CatalogStockFactsPort interface {
 	// StockedItems lists the company's sellable stock items with their own
 	// reorder thresholds.
 	StockedItems(ctx context.Context, tenantID, companyID string) ([]StockedItem, error)
+	// ProductParts returns what the products are made of: every bundle, and
+	// every other product with a list of parts. A product that is neither, or
+	// does not exist in the company, is left out.
+	ProductParts(ctx context.Context, tenantID, companyID string, productIDs []string) (ProductPartLists, error)
+	// MadeAheadItems lists the company's products kept in stock that have a
+	// list of parts, one per variant for a product with variants, whose name
+	// contains search. It returns at most limit of them, by name.
+	MadeAheadItems(ctx context.Context, tenantID, companyID, search string, limit int) ([]MadeAheadItem, error)
 }

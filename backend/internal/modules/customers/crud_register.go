@@ -12,4 +12,6 @@ func RegisterCRUDServices(binder pluginkit.EntityCRUDBinder, svc service.Service
 	binder.Register("CustomerSegment", svc.Segments())
 	binder.Register("CustomerGroup", svc.Groups())
 	binder.Register("CustomerTransaction", svc.Transactions())
+	binder.Register("CustomerEnquiry", svc.Enquiries())
+	binder.Register("CustomerCampaign", svc.Campaigns())
 }

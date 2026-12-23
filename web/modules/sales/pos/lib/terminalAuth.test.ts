@@ -4,6 +4,8 @@ import {
   cashierLogout,
   cashierPinLogin,
   claimPairingCode,
+  clockAtTill,
+  fetchTerminalRoster,
   refreshCashierSession,
   verifyTerminal,
 } from './terminalAuth';
@@ -64,6 +66,23 @@ describe('POS terminal pairing and cashier PIN sign-in', () => {
       '/api/v1/public/pos/sessions/cashier-login',
       expect.objectContaining({ method: 'POST', body: { pin: '4321', badge_id: 'B-7' } }),
     );
+  });
+
+  it('clocks a person in without signing them in, where the server offers it', async () => {
+    send.mockResolvedValueOnce(answer({ cashiers: [], clock_enabled: true }));
+    await expect(fetchTerminalRoster()).resolves.toMatchObject({ clockEnabled: true });
+    send.mockResolvedValueOnce(answer({ user_id: 'u1', clock_in: '2026-12-22T09:00:00Z' }));
+    await expect(clockAtTill('in', { pin: '4321', userId: 'u1' })).resolves.toEqual({
+      userId: 'u1',
+      clockIn: '2026-12-22T09:00:00Z',
+      clockOut: null,
+    });
+    expect(send).toHaveBeenLastCalledWith(
+      '/api/v1/public/pos/sessions/clock',
+      expect.objectContaining({ body: { action: 'in', pin: '4321', user_id: 'u1' } }),
+    );
+    send.mockResolvedValueOnce(answer(null));
+    await expect(clockAtTill('out', { pin: '4321' })).rejects.toThrow('did not confirm');
   });
 
   it('refreshes and ends a cashier session by its token', async () => {

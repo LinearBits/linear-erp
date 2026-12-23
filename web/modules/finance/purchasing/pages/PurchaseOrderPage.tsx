@@ -1,29 +1,30 @@
-import { useState, type FormEvent, type ReactNode } from 'react';
-import { ClipboardListIcon, ListChecksIcon, PlusIcon, Trash2Icon } from 'lucide-react';
+import { useState, type ReactNode } from 'react';
+import { ClipboardListIcon, ListChecksIcon, Trash2Icon } from 'lucide-react';
 import {
   Btn,
   Chip,
   chromeText,
   cn,
   EmptyState,
-  Field,
   INPUT_CLS,
   Skeleton,
-  TextInput,
   useToast,
 } from '@linearbits/sdk/ui';
 import { ButtonLink } from '@erp/components/ButtonLink';
+import { DownloadPdfButton } from '@erp/components/DownloadPdfButton';
 import { ErpFormError } from '@erp/components/ErpFormError';
+import { CustomFieldsSection } from '@erp/components/CustomFields';
+import { RecordActions, RecordPanels } from '@erp/components/RecordExtensions';
 import { ErpPage } from '@erp/components/ErpPage';
 import { LoadFailed } from '@erp/components/HubParts';
 import { ErpSection, ErpStack } from '@erp/components/PageKit';
-import { RefPicker } from '@erp/components/RefPicker';
 import { erpModulePath } from '@erp/erpPaths';
 import { useErpCan, useErpCurrency } from '@erp/hooks/useErpSession';
 import { useQueryParam } from '@erp/hooks/useQueryParam';
 import { collectPages } from '@erp/kit/collectPages';
 import { labelFields, pickRecordLabel, type ErpRecord } from '@erp/kit/entity';
 import { formatMoney, formatQuantity } from '@erp/kit/format';
+import { packLabel, packsOfLine, unitsIn } from '@erp/kit/itemUnits';
 import { num, str } from '@erp/kit/supplyStock';
 import { RecordAutomationsButton } from '@erp/components/EntityAutomations';
 import {
@@ -34,18 +35,22 @@ import {
   updateEntity,
 } from '@erp-platform/api/client';
 import { useErpResource } from '@erp-platform/api/useErpResource';
+import { AddOrderLine } from '../components/AddOrderLine';
 import { OrderBills, orderCanBeBilled } from '../components/OrderBills';
-import { BackLink, PanelFailed, PanelLink, PanelSkeleton } from '../components/parts';
+import { OrderWarehouse } from '../components/OrderWarehouse';
+import { BackLink, PanelFailed, PanelLink, PanelSkeleton, Term } from '../components/parts';
 import { createRecordOnce } from '../lib/createPurchaseDraft';
+import { orderDeliveryAddress } from '../lib/deliveryAddress';
 import { errorText, mediumDay } from '../lib/format';
 import { chipTone, optionOf, PAYMENT_TERMS } from '../lib/options';
 import { orderStatus } from '../lib/procurement';
-import { draftOf, isChanged, parseDraft, type LineDraft } from '../lib/lineDraft';
+import { draftOf, isChanged, lineValues, parseDraft, type LineDraft } from '../lib/lineDraft';
 import { refreshPurchasing } from '../lib/refresh';
 
 const LINE_FIELDS = [
   ...['id', 'product_id', 'product_variant_id', 'description', 'quantity', 'received_quantity'],
   ...['unit_price', 'discount_amount', 'line_total', 'created_at'],
+  ...['unit_of_measure', 'units_per_pack', 'pack_quantity', 'pack_price'],
 ];
 /** The server takes line changes only while an order is a draft or was rejected. */
 const REWORKABLE = new Set(['draft', 'rejected']);
@@ -211,6 +216,8 @@ function OrderScreen({ id }: { readonly id: string }) {
       title={str(po['order_number']) || 'Purchase order'}
       actions={
         <>
+          <RecordActions entity="PurchaseOrder" record={po} />
+          <DownloadPdfButton document="purchase_order" id={id} />
           <RecordAutomationsButton
             entity="PurchaseOrder"
             recordId={id}
@@ -253,6 +260,19 @@ function OrderScreen({ id }: { readonly id: string }) {
               <Term label="Payment terms">
                 {optionOf(PAYMENT_TERMS, terms)?.label ?? (terms || '—')}
               </Term>
+              <OrderWarehouse
+                warehouse={str(po['warehouse_id'])}
+                editable={editable}
+                disabled={busy}
+                onChange={(next) =>
+                  void write(
+                    'warehouse',
+                    () => updateEntity('PurchaseOrder', id, { warehouse_id: next || null }),
+                    'Warehouse saved',
+                  )
+                }
+              />
+              <Term label="Deliver to">{orderDeliveryAddress(po) || 'Your company address'}</Term>
               {notes && (
                 <Term label="Notes">
                   <span className="whitespace-pre-line">{notes}</span>
@@ -272,6 +292,8 @@ function OrderScreen({ id }: { readonly id: string }) {
             </dl>
           </div>
         </ErpSection>
+        <CustomFieldsSection entity="PurchaseOrder" record={po} permission="purchaseorder:edit" />
+        <RecordPanels entity="PurchaseOrder" record={po} tabs />
         <ErpSection title="Lines" count={lines.data ? rows.length : undefined}>
           {!editable && (
             <p className={cn(chromeText.sm, PAD, 'm-0 border-b border-edge text-ink3')}>
@@ -330,8 +352,9 @@ function OrderScreen({ id }: { readonly id: string }) {
             </div>
           )}
           {editable && lines.data && (
-            <AddLine
+            <AddOrderLine
               key={added}
+              supplier={supplierId}
               currency={currency}
               busy={busy}
               adding={pending === 'add'}
@@ -349,15 +372,6 @@ function OrderScreen({ id }: { readonly id: string }) {
         )}
       </ErpStack>
     </ErpPage>
-  );
-}
-
-function Term({ label, children }: { readonly label: string; readonly children: ReactNode }) {
-  return (
-    <>
-      <dt className="text-ink3">{label}</dt>
-      <dd className="m-0 min-w-0 text-ink">{children}</dd>
-    </>
   );
 }
 
@@ -398,12 +412,21 @@ function LineRow({
   const next = parseDraft(d);
   const lineTotal =
     changed && next
-      ? Math.max(next.quantity * next.unit_price - next.discount_amount, 0)
+      ? Math.max(next.quantity * next.price - next.discount_amount, 0)
       : num(line['line_total']);
-  const figure = (value: string) => (
-    <td className={cn(chromeText.sm, CELL, 'erp-num text-ink')}>{value}</td>
+  const packs = packsOfLine(line);
+  /** Under a figure in packs, what it comes to in the product's own unit. */
+  const inUnits = (units: number) =>
+    packs && (
+      <span className={cn(chromeText.xs, 'block text-ink3')}>{`= ${formatQuantity(units)}`}</span>
+    );
+  const figure = (value: string, note?: ReactNode) => (
+    <td className={cn(chromeText.sm, CELL, 'erp-num text-ink')}>
+      {value}
+      {note}
+    </td>
   );
-  const amount = (key: keyof LineDraft, what: string) => (
+  const amount = (key: keyof LineDraft, what: string, note?: ReactNode) => (
     <td className="px-[var(--erp-cell-x,0.625rem)] py-1 text-end">
       <input
         type="number"
@@ -416,6 +439,7 @@ function LineRow({
         disabled={busy}
         onChange={(e) => setDraft({ ...d, [key]: e.target.value })}
       />
+      {note}
     </td>
   );
   return (
@@ -423,15 +447,34 @@ function LineRow({
       <th scope="row" className={cn(CELL, 'text-start font-normal')}>
         <span className={cn(chromeText.sm, 'block text-ink')}>{name}</span>
         {variant && <span className={cn(chromeText.xs, 'block text-ink3')}>{variant}</span>}
+        {packs && (
+          <span className={cn(chromeText.xs, 'block text-ink3')}>
+            {`Ordered by the ${packLabel(packs.unit)}`}
+          </span>
+        )}
       </th>
       <td className={cn(chromeText.sm, CELL, 'text-ink2')}>
         {description && description !== name ? description : '—'}
       </td>
-      {editable ? amount('quantity', 'Quantity of') : figure(formatQuantity(num(line['quantity'])))}
-      {figure(formatQuantity(num(line['received_quantity'])))}
       {editable
-        ? amount('price', 'Unit price of')
-        : figure(formatMoney(num(line['unit_price']), currency))}
+        ? amount(
+            'quantity',
+            'Quantity of',
+            packs && next && inUnits(unitsIn(next.quantity, packs.unit.units)),
+          )
+        : figure(
+            formatQuantity(packs?.count ?? num(line['quantity'])),
+            inUnits(num(line['quantity'])),
+          )}
+      {packs
+        ? figure(
+            formatQuantity(num(line['received_quantity']) / packs.unit.units),
+            inUnits(num(line['received_quantity'])),
+          )
+        : figure(formatQuantity(num(line['received_quantity'])))}
+      {editable
+        ? amount('price', packs ? `Price of a ${packs.unit.name} of` : 'Unit price of')
+        : figure(formatMoney(packs?.price ?? num(line['unit_price']), currency))}
       {editable
         ? amount('discount', 'Discount on')
         : figure(formatMoney(num(line['discount_amount']), currency))}
@@ -445,7 +488,7 @@ function LineRow({
                 size="xs"
                 variant="primary"
                 disabled={busy || !next}
-                onClick={() => next && onSave(next)}
+                onClick={() => next && onSave(lineValues(line, next))}
               >
                 {saving ? 'Saving…' : 'Save'}
               </Btn>
@@ -465,121 +508,5 @@ function LineRow({
         </td>
       )}
     </tr>
-  );
-}
-
-/** The form for a new line; the page remounts it once the line is added. */
-function AddLine({
-  currency,
-  busy,
-  adding,
-  onAdd,
-}: {
-  readonly currency: string | undefined;
-  readonly busy: boolean;
-  readonly adding: boolean;
-  readonly onAdd: (lineId: string, values: Record<string, unknown>) => void;
-}) {
-  const [lineId] = useState(() => crypto.randomUUID());
-  const [product, setProduct] = useState('');
-  const [variant, setVariant] = useState('');
-  const [quantity, setQuantity] = useState('1');
-  const [price, setPrice] = useState('');
-  const variants = useErpResource(
-    product ? `entity:ProductVariant:po-line:${product}` : null,
-    (signal) =>
-      collectPages(
-        (page, size) =>
-          listEntities('ProductVariant', {
-            page,
-            size,
-            sort: 'name',
-            fields: ['id', 'product_id', 'name', 'sku', 'is_active', 'archived'],
-            filter: { product_id: product },
-            signal,
-          }),
-        { maxPages: Infinity },
-      ),
-  );
-  const options = variants.data?.items ?? [];
-  const active = options.filter((v) => v['is_active'] !== false && !v['archived']);
-  const priced = Number(quantity) > 0 && price.trim() !== '' && Number(price) >= 0;
-  const ready = Boolean(product && variants.data && (options.length === 0 || variant) && priced);
-  const submit = (event: FormEvent) => {
-    event.preventDefault();
-    if (busy || !ready) return;
-    onAdd(lineId, {
-      product_id: product,
-      ...(variant ? { product_variant_id: variant } : {}),
-      quantity: Number(quantity),
-      unit_price: Number(price),
-    });
-  };
-  const amount = (label: string, value: string, set: (next: string) => void, min: string) => (
-    <Field label={label} required>
-      <TextInput
-        type="number"
-        inputMode="decimal"
-        required
-        min={min}
-        step="0.0001"
-        value={value}
-        onChange={(e) => set(e.target.value)}
-      />
-    </Field>
-  );
-  return (
-    <form
-      aria-label="Add a line"
-      onSubmit={submit}
-      className="grid items-end gap-2 border-t border-edge p-[var(--erp-panel-pad,0.75rem)] sm:grid-cols-[minmax(10rem,2fr)_minmax(6rem,1fr)_minmax(7rem,1fr)_auto]"
-    >
-      <div className="grid gap-2">
-        <Field label="Product" required>
-          <RefPicker
-            name="product"
-            label="Product"
-            entity="Product"
-            required
-            value={product}
-            onChange={(next) => {
-              setProduct(next);
-              setVariant('');
-            }}
-          />
-        </Field>
-        {options.length > 0 && (
-          <Field label="Variant" required>
-            <select
-              className={cn(INPUT_CLS, 'erp-select')}
-              required
-              value={variant}
-              onChange={(e) => setVariant(e.target.value)}
-            >
-              <option value="" disabled>
-                {active.length ? 'Choose a variant' : 'No active variants'}
-              </option>
-              {active.map((v) => (
-                <option key={v.id} value={v.id}>
-                  {String(v['name'] || v['sku'] || v.id)}
-                </option>
-              ))}
-            </select>
-          </Field>
-        )}
-        {product && variants.error && !variants.data && (
-          <PanelFailed
-            what="the product's variants"
-            error={variants.error}
-            onRetry={variants.reload}
-          />
-        )}
-      </div>
-      {amount('Quantity', quantity, setQuantity, '0.0001')}
-      {amount(currency ? `Unit price (${currency})` : 'Unit price', price, setPrice, '0')}
-      <Btn type="submit" size="sm" icon={<PlusIcon className="size-4" />} disabled={busy || !ready}>
-        {adding ? 'Adding…' : 'Add line'}
-      </Btn>
-    </form>
   );
 }

@@ -6,6 +6,7 @@ import (
 
 	"github.com/LinearBits/linear-erp/internal/platform/crud"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
+	"github.com/LinearBits/linear-erp/internal/platform/identity"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 )
 
@@ -33,7 +34,8 @@ func (s *DefaultService) refuseLeaverSession(ctx context.Context, cashierID stri
 		}
 		return err
 	}
-	if emp == nil || !employeeActiveForPOSLogin(crud.Stringify(emp["employment_status"])) {
+	if emp == nil || !employeeActiveForPOSLogin(crud.Stringify(emp["employment_status"])) ||
+		identity.EmploymentOver(ctx, s.deps.CRUD, emp, s.deps.Now(ctx)) {
 		return errLeaverSession
 	}
 	return nil

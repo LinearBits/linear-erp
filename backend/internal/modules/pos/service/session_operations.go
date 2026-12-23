@@ -249,7 +249,7 @@ func (s *DefaultService) openSession(ctx context.Context, req types.OpenSessionR
 		}); err != nil {
 			return err
 		}
-		if err := s.postSessionFloat(txCtx, scope.CompanyID, openID, openingBalance, priorBalance, now); err != nil {
+		if err := s.postSessionFloat(txCtx, scope.CompanyID, openID, registerID, openingBalance, priorBalance, now); err != nil {
 			return err
 		}
 		if err := s.PublishEventTx(txCtx, events.POSessionOpened, scope.TenantID, scope.CompanyID, openID, events.MarkRecordChange(map[string]any{

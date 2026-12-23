@@ -17,10 +17,12 @@ import { invalidateErpResources, useErpResource } from '@erp-platform/api/useErp
 import { fetchActiveAnnouncements } from '@erp-platform/api/platformApi';
 import { connectErpWebSocket, type ErpWsEvent } from '@erp/platform/wsClient';
 import { ErpChromeContext } from './erpChrome';
+import { ErpBackupNotice } from './ErpBackupNotice';
 import { ErpChordHud } from './ErpChordHud';
 import { ErpHeaderActions } from './ErpHeaderActions';
 import { ErpResilienceBanners } from './ErpResilienceBanners';
 import { ErpShortcutsSheet } from './ErpShortcutsSheet';
+import { ErpSignInAgainNotice } from './ErpSignInAgainNotice';
 import { useErpNavChords } from './useErpNavChords';
 
 /** Inputs that take characters; ticking a checkbox or moving a slider still allows shortcuts. */
@@ -210,6 +212,8 @@ export function ErpLayout({ children }: { readonly children: ReactNode }) {
         </AppHeaderActions>
       )}
       <ErpResilienceBanners wsDisconnected={wsDisconnected} />
+      <ErpSignInAgainNotice tenantId={activeTenantId} />
+      <ErpBackupNotice />
       {visibleAnnouncements.length > 0 && (
         <div className="flex shrink-0 flex-col gap-1 border-b border-border-default bg-surface-75 px-3 py-2 sm:px-4">
           {visibleAnnouncements.map((item) => (

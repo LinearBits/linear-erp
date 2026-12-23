@@ -138,17 +138,11 @@ func (stubUserLookup) FindByID(_ context.Context, _ string) (map[string]any, err
 func (stubUserLookup) FindByEmail(_ context.Context, _ string) (map[string]any, error) {
 	return nil, nil
 }
-func (stubUserLookup) GetEffectiveRoleForUser(_ context.Context, userID string) (string, error) {
-	if userID == "company-admin-2" {
-		return "company_admin", nil
-	}
-	return "manager", nil
-}
 func (stubUserLookup) GetCompanyTenantID(_ context.Context, _ string) (string, error) {
 	return "", nil
 }
-func (stubUserLookup) GetRoleForCompany(_ context.Context, _, _ string) (string, error) {
-	return "tenant_admin", nil
+func (stubUserLookup) GetRolesForCompany(_ context.Context, _, _ string) ([]plugincaps.CompanyRole, error) {
+	return []plugincaps.CompanyRole{{RoleType: "tenant_admin"}}, nil
 }
 
 func newServiceForTest(t *testing.T) (*service, *miniredis.Miniredis) {
@@ -512,7 +506,7 @@ func withPIN(t *testing.T, svc *service, userID, pin, tier string) {
 		t.Fatalf("hash pin: %v", err)
 	}
 	hash := string(hashed)
-	svc.loadPin = func(_ context.Context, _, _, uid string) (*types.PinRecord, error) {
+	svc.loadPin = func(_ context.Context, _ *types.DeviceRecord, uid string) (*types.PinRecord, error) {
 		if uid != userID {
 			return nil, nil
 		}

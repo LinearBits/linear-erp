@@ -10,6 +10,7 @@ import (
 	"github.com/LinearBits/linear-erp/internal/pkg/money"
 	"github.com/LinearBits/linear-erp/internal/platform/db"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
+	"github.com/LinearBits/linear-erp/internal/platform/taxsettings"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 )
 
@@ -95,9 +96,8 @@ func (s *DefaultService) guardCreditedInvoice(ctx context.Context, id string, do
 	if err != nil {
 		return err
 	}
-	if name, over := returnedBeyondInvoiced(original["items"], returned, doc["items"]); over {
-		return apperr.Validation(fmt.Sprintf("more %s would come back than %s sold; lower the returned quantity",
-			name, firstNonBlank(conv.AsString(original["invoice_number"]), "the invoice")))
+	if err := refuseReturnedBeyondInvoiced(original, returned, doc["items"]); err != nil {
+		return err
 	}
 	d := allocDecimals(original)
 	invoiceTotal := conv.ToFloat64(original["total"])
@@ -114,8 +114,17 @@ func (s *DefaultService) guardCreditedInvoice(ctx context.Context, id string, do
 	if over := money.ToMinor(credited+this, d) - money.ToMinor(invoiceTotal, d); over > 0 &&
 		over <= int64(len(conv.ExtractItems(doc["items"]))) &&
 		money.ToMinor(creditedNet+conv.ToFloat64(doc["subtotal"]), d) <= money.ToMinor(conv.ToFloat64(original["subtotal"]), d) &&
-		!s.pricesIncludeTax(ctx, companyID) &&
+		!s.creditPricesIncludeTax(ctx, companyID, kind, doc) &&
 		trimCreditNoteTax(doc, money.FromMinor(over, d), d) {
+		this = conv.ToFloat64(doc["total"])
+	}
+	// The note that credits the last of a bill before tax gives back the tax
+	// that is left too: a bill priced with tax included backs it out of the
+	// prices, which can come to a minor unit more than the rate on the amount.
+	if short := money.ToMinor(invoiceTotal, d) - money.ToMinor(credited+this, d); kind == invoicekind.PurchaseCredit && short > 0 &&
+		short <= int64(len(conv.ExtractItems(doc["items"]))) &&
+		money.ToMinor(creditedNet+conv.ToFloat64(doc["subtotal"]), d) == money.ToMinor(conv.ToFloat64(original["subtotal"]), d) {
+		addCreditNoteTax(doc, money.FromMinor(short, d), d)
 		this = conv.ToFloat64(doc["total"])
 	}
 	if money.ToMinor(credited+this, d) > money.ToMinor(invoiceTotal, d) {
@@ -160,6 +169,52 @@ func (s *DefaultService) pricesIncludeTax(ctx context.Context, companyID string)
 		return true
 	}
 	return conv.ToBool(company["prices_include_tax"])
+}
+
+// creditPricesIncludeTax reports whether a credit note's prices include tax: a
+// supplier's as the note or the purchase setting says, a customer's as the
+// company's prices do.
+func (s *DefaultService) creditPricesIncludeTax(ctx context.Context, companyID string, kind invoicekind.Kind, doc map[string]any) bool {
+	if kind != invoicekind.PurchaseCredit {
+		return s.pricesIncludeTax(ctx, companyID)
+	}
+	if basis, stated := billPricesIncludeTax(doc); stated {
+		return basis
+	}
+	basis, err := taxsettings.PurchasePricesIncludeTax(ctx, s.Repo(), companyID)
+	return err != nil || basis
+}
+
+// addCreditNoteTax adds missing to a credit note's tax, on the line and the
+// rule that carry the most of it. A note without tax is left as it is.
+func addCreditNoteTax(doc map[string]any, missing float64, decimals int) {
+	items := conv.ExtractItems(doc["items"])
+	item := largestAmount(items, "tax_amount")
+	if item == nil {
+		return
+	}
+	item["tax_amount"] = money.Round(conv.ToFloat64(item["tax_amount"])+missing, decimals)
+	if rule := largestAmount(conv.ExtractItems(item["taxes"]), "amount"); rule != nil {
+		rule["amount"] = money.Round(conv.ToFloat64(rule["amount"])+missing, decimals)
+	}
+	doc["items"] = items
+	doc["tax"] = money.Round(conv.ToFloat64(doc["tax"])+missing, decimals)
+	doc["total"] = money.Round(conv.ToFloat64(doc["total"])+missing, decimals)
+	if _, has := doc["balance_due"]; has {
+		doc["balance_due"] = money.Round(conv.ToFloat64(doc["total"])-conv.ToFloat64(doc["amount_paid"]), decimals)
+	}
+}
+
+// largestAmount is the row with the most in field, nil when none has any.
+func largestAmount(rows []any, field string) map[string]any {
+	var out map[string]any
+	var most float64
+	for _, raw := range rows {
+		if row, ok := raw.(map[string]any); ok && conv.ToFloat64(row[field]) > most {
+			out, most = row, conv.ToFloat64(row[field])
+		}
+	}
+	return out
 }
 
 // trimCreditNoteTax takes excess off a credit note's tax (and so its total):
@@ -260,6 +315,11 @@ func creditLineKey(l invoiceLine) string {
 	return strings.TrimSpace(l.ProductID) + "|" + strings.TrimSpace(l.VariantID)
 }
 
+// creditBatchKey names one batch of a product line.
+func creditBatchKey(l invoiceLine, batchNumber string) string {
+	return creditLineKey(l) + "|batch|" + strings.TrimSpace(batchNumber)
+}
+
 func decodeCreditLines(raw any) []invoiceLine {
 	var lines []invoiceLine
 	if items := conv.ExtractItems(raw); items != nil {
@@ -291,12 +351,16 @@ func (s *DefaultService) guardCreditNoteRestock(ctx context.Context, tenantID, c
 	return nil
 }
 
-// restockedQuantities is what a credit note puts back into stock, by line.
+// restockedQuantities is what a credit note puts back into stock, by line and
+// by batch of a line.
 func restockedQuantities(raw any) map[string]float64 {
 	out := map[string]float64{}
 	for _, l := range decodeCreditLines(raw) {
 		if l.Restock && strings.TrimSpace(l.ProductID) != "" && l.Quantity > 0 {
 			out[creditLineKey(l)] += l.Quantity
+			for _, b := range l.Batches {
+				out[creditBatchKey(l, b.BatchNumber)] += b.Quantity
+			}
 		}
 	}
 	return out
@@ -305,18 +369,34 @@ func restockedQuantities(raw any) map[string]float64 {
 // returnedBeyondInvoiced reports the first product a credit note would
 // restock past what the invoice sold, counting the invoice's earlier notes:
 // crediting six knives of an invoice for five would put a knife that never
-// left into stock.
+// left into stock. A batch is held to what the invoice shipped of it, when the
+// invoice says which batches it shipped.
 func returnedBeyondInvoiced(invoiceItems any, returnedBefore map[string]float64, noteItems any) (string, bool) {
 	sold := map[string]float64{}
+	shippedBatches := map[string]bool{}
 	for _, l := range decodeCreditLines(invoiceItems) {
 		sold[creditLineKey(l)] += l.Quantity
+		for _, b := range l.Batches {
+			sold[creditBatchKey(l, b.BatchNumber)] += b.Quantity
+			shippedBatches[creditLineKey(l)] = true
+		}
 	}
 	names := map[string]string{}
 	this := map[string]float64{}
 	for _, l := range decodeCreditLines(noteItems) {
-		if l.Restock && strings.TrimSpace(l.ProductID) != "" && l.Quantity > 0 {
-			this[creditLineKey(l)] += l.Quantity
-			names[creditLineKey(l)] = firstNonBlank(l.ProductName, "of a product")
+		if !l.Restock || strings.TrimSpace(l.ProductID) == "" || l.Quantity <= 0 {
+			continue
+		}
+		name := firstNonBlank(l.ProductName, "of a product")
+		this[creditLineKey(l)] += l.Quantity
+		names[creditLineKey(l)] = name
+		if !shippedBatches[creditLineKey(l)] {
+			continue
+		}
+		for _, b := range l.Batches {
+			key := creditBatchKey(l, b.BatchNumber)
+			this[key] += b.Quantity
+			names[key] = name + " of batch " + strings.TrimSpace(b.BatchNumber)
 		}
 	}
 	for key, qty := range this {

@@ -6,6 +6,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/LinearBits/linear-erp/internal/platform/email"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
 	"github.com/LinearBits/linear-erp/internal/testutil"
@@ -32,7 +33,11 @@ func (noTillAccessAuth) CheckPermission(_ context.Context, resource, action stri
 	return nil
 }
 
-type sentEmail struct{ to, subject, html string }
+type sentEmail struct {
+	to, subject, html string
+	from, replyTo     string
+	files             []email.Attachment
+}
 
 type fakeReceiptMailer struct{ sent []sentEmail }
 
@@ -72,8 +77,8 @@ func (p *receiptPagedRowsCRUD) List(ctx context.Context, entity string, filters 
 
 func (*fakeReceiptMailer) Available() bool { return true }
 
-func (m *fakeReceiptMailer) SendRaw(_ context.Context, to, subject, html string) error {
-	m.sent = append(m.sent, sentEmail{to, subject, html})
+func (m *fakeReceiptMailer) SendAsCompany(_ context.Context, message email.Message) error {
+	m.sent = append(m.sent, sentEmail{to: message.To[0], subject: message.Subject, html: message.HTML, files: message.Attachments, from: message.FromName, replyTo: message.ReplyTo})
 	return nil
 }
 
@@ -84,7 +89,7 @@ func newReceiptHarness(t *testing.T, auth plugincaps.AuthorizationPort) (*return
 	h.svc.mailer = mailer
 	h.repo.Seed("Company", map[string]any{
 		"id": "c1", "tenant_id": "t1", "name": "Noor", "legal_name": "Noor Trading LLC",
-		"address": "12 Market Street", "city": "Cairo", "tax_id": "TAX-123", "currency": "EGP", "timezone": "Africa/Cairo",
+		"address": "12 Market Street", "city": "Cairo", "tax_id": "TAX-123", "currency": "EGP", "timezone": "Africa/Cairo", "email": "shop@noor.example",
 	})
 	h.repo.Seed("ReceiptTemplate", map[string]any{
 		"id": "rt1", "tenant_id": "t1", "company_id": "c1", "is_default": true, "is_active": true,
@@ -205,6 +210,28 @@ func TestGetSaleReceipt_WeighedGoodsSayTheirUnit(t *testing.T) {
 			if !strings.Contains(html, line) {
 				t.Errorf("%s receipt lacks %q", language, line)
 			}
+		}
+	}
+}
+
+func TestGetSaleReceipt_NamesTheSerialNumbersSold(t *testing.T) {
+	h, _ := newReceiptHarness(t, permissiveAuthPort{})
+	ctx := testutil.ScopedContext(t, "t1", "c1", "u1", "manager")
+	sale := listRows(t, h, "Sale", map[string]any{"id": "s1"})[0]
+	sale["items"] = []any{map[string]any{
+		"product_id": "p1", "product_name": "Phone", "quantity": 2, "unit_price": 50, "line_total": 100,
+		"notes": "Blue case", "serial_numbers": []any{"SN-1", "SN-2"},
+	}}
+	for language, want := range map[string]string{
+		"en": "Blue case · Serial no. SN-1, SN-2",
+		"ar": "Blue case · الرقم التسلسلي SN-1, SN-2",
+	} {
+		html, err := h.svc.renderSaleReceipt(ctx, h.svc.Repo(), sale, issuedReceipt{language: language})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !strings.Contains(html, want) {
+			t.Errorf("%s receipt lacks %q", language, want)
 		}
 	}
 }
@@ -490,7 +517,7 @@ func TestEmailSaleReceipt_FirstIsOriginalThenCopies(t *testing.T) {
 	if res.ReceiptType != receiptOriginal || res.To != "buyer@example.com" {
 		t.Fatalf("first email: %+v", res)
 	}
-	if len(mailer.sent) != 1 || strings.Contains(mailer.sent[0].html, "COPY") || !strings.Contains(mailer.sent[0].html, "<html>") {
+	if len(mailer.sent) != 1 || strings.Contains(mailer.sent[0].html, "COPY") || !strings.Contains(mailer.sent[0].html, "<html>") || mailer.sent[0].replyTo != "shop@noor.example" {
 		t.Fatalf("first email should be the original receipt as HTML: %+v", mailer.sent)
 	}
 
@@ -656,5 +683,30 @@ func TestSaleReceipt_ArabicIsRightToLeft(t *testing.T) {
 	res, err = h.svc.GetSaleReceipt(ctx, SaleReceiptRequest{SaleID: "s1"})
 	if err != nil || !strings.Contains(res.HTML, "<html>") || strings.Contains(res.HTML, `dir="rtl"`) {
 		t.Fatalf("default receipt is not English left-to-right: %v\n%s", err, res.HTML)
+	}
+}
+
+func TestGetSaleReceipt_TableServiceOrder(t *testing.T) {
+	h, _ := newReceiptHarness(t, permissiveAuthPort{})
+	ctx := testutil.ScopedContext(t, "t1", "c1", "u1", "manager")
+	sale := listRows(t, h, "Sale", map[string]any{"id": "s1"})[0]
+	sale["order_type"] = "takeaway"
+	sale["items"] = []any{
+		map[string]any{"product_id": "p1", "product_name": "Plate", "quantity": 1, "unit_price": 50, "line_total": 50},
+		map[string]any{"product_id": "p2", "product_name": "Service charge 12.5%", "quantity": 1, "unit_price": 6.25, "line_total": 6.25, "is_service_charge": true},
+	}
+	for language, want := range map[string][]string{
+		"en": {"<span>Order</span><span>Takeaway</span>", "<span>Service charge 12.5%</span>"},
+		"ar": {"<span>نوع الطلب</span><span>سفري</span>", "<span>رسوم الخدمة 12.5%</span>"},
+	} {
+		html, err := h.svc.renderSaleReceipt(ctx, h.svc.Repo(), sale, issuedReceipt{language: language})
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, line := range want {
+			if !strings.Contains(html, line) {
+				t.Errorf("%s receipt lacks %q", language, line)
+			}
+		}
 	}
 }

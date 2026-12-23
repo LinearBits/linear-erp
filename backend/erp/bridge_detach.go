@@ -115,8 +115,7 @@ func (r *Runtime) DetachPadProfile(ctx context.Context, profileID, email string)
 		r.sessionCache.forgetAll()
 	}
 	for _, userID := range detachedUserIDs {
-		platformauth.ForgetUserStatus(userID)
-		platformauth.DisconnectUserWS(userID)
+		platformauth.SignOutUserEverywhere(userID)
 	}
 	return err
 }

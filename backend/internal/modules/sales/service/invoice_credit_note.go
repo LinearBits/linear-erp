@@ -6,9 +6,11 @@ import (
 	"math"
 	"strings"
 
+	"github.com/LinearBits/linear-erp/internal/modules/sales/types"
 	"github.com/LinearBits/linear-erp/internal/pkg/conv"
 	"github.com/LinearBits/linear-erp/internal/pkg/invoicekind"
 	"github.com/LinearBits/linear-erp/internal/pkg/money"
+	"github.com/LinearBits/linear-erp/internal/pkg/packs"
 	"github.com/LinearBits/linear-erp/internal/platform/crud"
 	"github.com/LinearBits/linear-erp/internal/platform/db"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
@@ -36,6 +38,10 @@ type CreditNoteLineInput struct {
 	Quantity float64  `json:"quantity"`
 	Amount   *float64 `json:"amount,omitempty"`
 	Restock  bool     `json:"restock,omitempty"`
+	// SerialNumbers or Batches are the units that came back, of those the
+	// invoice line shipped; left out when all that is left of them came back.
+	SerialNumbers []string              `json:"serial_numbers,omitempty"`
+	Batches       []types.SaleBatchPick `json:"batches,omitempty"`
 }
 
 // IssueCreditNoteResult is the issued credit note and where its credit went:
@@ -203,6 +209,9 @@ type creditLine struct {
 	creditedNet  int64
 	creditedQty  float64
 	restockedQty float64
+	// shipped are the serials and batches the invoice line shipped and no
+	// credit note took back.
+	shipped linePicks
 }
 
 func (l creditLine) leftNet() int64 { return max(0, l.net-l.creditedNet) }
@@ -257,14 +266,12 @@ func creditLinesOf(items any, notes []map[string]any, d int) []creditLine {
 			if conv.ToBool(item["restock"]) {
 				restocked = qty
 			}
-			if index, ok := conv.AsFloat64(item["credited_invoice_line"]); ok && index >= 0 && index < float64(len(lines)) && index == math.Trunc(index) {
-				line := &lines[int(index)]
-				if creditLineKey(line.item) == key {
-					line.creditedNet += net
-					line.creditedQty += qty
-					line.restockedQty += restocked
-					continue
-				}
+			if index := creditedLineIndex(lines, item); index >= 0 {
+				line := &lines[index]
+				line.creditedNet += net
+				line.creditedQty += qty
+				line.restockedQty += restocked
+				continue
 			}
 			if pools[key] == nil {
 				pools[key] = &pool{}
@@ -290,7 +297,19 @@ func creditLinesOf(items any, notes []map[string]any, d int) []creditLine {
 		p.qty -= qty
 		p.restocked -= restocked
 	}
+	setShippedPicks(lines, notes)
 	return lines
+}
+
+// creditedLineIndex is the invoice line a credit note's item says it credits,
+// or -1 when it names none or sold something else.
+func creditedLineIndex(lines []creditLine, item map[string]any) int {
+	index, ok := conv.AsFloat64(item["credited_invoice_line"])
+	if !ok || index < 0 || index >= float64(len(lines)) || index != math.Trunc(index) ||
+		creditLineKey(lines[int(index)].item) != creditLineKey(item) {
+		return -1
+	}
+	return int(index)
 }
 
 // creditLineKey names what a line sold: its product and variant, or its
@@ -309,7 +328,7 @@ func creditLineNet(item map[string]any, d int) int64 {
 	if !(qty > 0) || !(price >= 0) {
 		return 0
 	}
-	gross := money.Round(qty*price, d)
+	gross := money.Round(packs.Gross(item), d)
 	discount := math.Max(0, conv.ToFloat64(item["discount"]))
 	if strings.EqualFold(strings.TrimSpace(crud.Stringify(item["discount_type"])), "percent") {
 		discount = gross * discount / 100
@@ -323,6 +342,7 @@ type plannedCredit struct {
 	quantity float64
 	amount   int64
 	restock  bool
+	picks    linePicks
 }
 
 const creditQtyEpsilon = 1e-9
@@ -374,6 +394,13 @@ func planCreditLines(lines []creditLine, req []CreditNoteLineInput, d int, curre
 		if r.Restock && r.Quantity > l.quantity-l.restockedQty+creditQtyEpsilon {
 			return nil, apperr.Validation(fmt.Sprintf("only %s of %s is left to put back in stock", formatQty(math.Max(0, l.quantity-l.restockedQty)), l.name))
 		}
+		var picks linePicks
+		if r.Restock {
+			var err error
+			if picks, err = returnedPicks(l, r); err != nil {
+				return nil, err
+			}
+		}
 		left := l.leftNet()
 		if left <= 0 {
 			return nil, apperr.Validation(l.name + " is already fully credited; leave it out")
@@ -396,7 +423,7 @@ func planCreditLines(lines []creditLine, req []CreditNoteLineInput, d int, curre
 		if want > left {
 			return nil, apperr.Validation(fmt.Sprintf("only %s is left to credit on %s; lower the amount", amount(left), l.name))
 		}
-		planned = append(planned, plannedCredit{line: r.Line, quantity: r.Quantity, amount: want, restock: r.Restock})
+		planned = append(planned, plannedCredit{line: r.Line, quantity: r.Quantity, amount: want, restock: r.Restock, picks: picks})
 	}
 	return planned, nil
 }
@@ -496,7 +523,7 @@ func creditNotePayload(invoice map[string]any, lines []creditLine, planned []pla
 		l := lines[p.line]
 		unit := l.creditUnitPrice(p.quantity, p.amount, d)
 		item := map[string]any{"quantity": p.quantity, "unit_price": unit, "credited_invoice_line": p.line}
-		for _, key := range []string{"product_id", "product_name", "description", "sku", "unit_of_measure"} {
+		for _, key := range []string{"product_id", "product_name", "description", "sku"} {
 			if v := strings.TrimSpace(crud.Stringify(l.item[key])); v != "" {
 				item[key] = v
 			}
@@ -504,13 +531,23 @@ func creditNotePayload(invoice map[string]any, lines []creditLine, planned []pla
 		if variant := strings.TrimSpace(crud.Stringify(conv.FirstNonNil(l.item["variant_id"], l.item["product_variant_id"]))); variant != "" {
 			item["variant_id"] = variant
 		}
-		if off := money.ToMinor(money.Round(p.quantity*unit, d), d) - p.amount; off > 0 {
+		packs.Carry(l.item, item, p.quantity)
+		if item[packs.FieldQuantity] != nil {
+			item[packs.FieldPrice] = unit * conv.ToFloat64(item[packs.FieldSize])
+		}
+		if off := money.ToMinor(money.Round(packs.Gross(item), d), d) - p.amount; off > 0 {
 			item["discount"] = money.FromMinor(off, d)
 		}
 		if p.restock {
 			item["restock"] = true
 			if warehouse := strings.TrimSpace(crud.Stringify(l.item["warehouse_id"])); warehouse != "" {
 				item["warehouse_id"] = warehouse
+			}
+			if len(p.picks.serials) > 0 {
+				item["serial_numbers"] = p.picks.serials
+			}
+			if len(p.picks.batches) > 0 {
+				item["batches"] = p.picks.batches
 			}
 		}
 		items = append(items, item)

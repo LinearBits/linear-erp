@@ -24,10 +24,15 @@ const MOVEMENT_TYPES: Readonly<Record<string, { label: string; tone: ErpTone }>>
   sale: { label: 'Sale', tone: 'accent' },
   void_reversal: { label: 'Sale voided', tone: 'neutral' },
   return_restock: { label: 'Customer return', tone: 'good' },
+  supplier_return: { label: 'Returned to supplier', tone: 'warn' },
   transfer_out: { label: 'Transfer out', tone: 'warn' },
   transfer_in: { label: 'Transfer in', tone: 'good' },
   transfer_rollback: { label: 'Transfer cancelled', tone: 'neutral' },
   adjustment: { label: 'Adjustment', tone: 'warn' },
+  assembly_use: { label: 'Used to make items', tone: 'accent' },
+  assembly_make: { label: 'Made from parts', tone: 'good' },
+  assembly_unmake: { label: 'Making undone', tone: 'neutral' },
+  assembly_return: { label: 'Part put back', tone: 'neutral' },
 };
 
 export function movementType(type: unknown): { label: string; tone: ErpTone } {

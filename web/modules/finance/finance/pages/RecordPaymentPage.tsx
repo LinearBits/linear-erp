@@ -4,6 +4,7 @@ import { BanknoteIcon } from 'lucide-react';
 import { Btn, Field, useToast } from '@linearbits/sdk/ui';
 import { erpModulePath } from '@erp/erpPaths';
 import { coerceFormValue, inputValueOf } from '@erp/kit/entity';
+import type { DepositDocument } from '@erp/kit/deposits';
 import { callErpFunction, createEntity, getEntity } from '@erp-platform/api/client';
 import { useErpCurrency } from '@erp/hooks/useErpSession';
 import { invalidateErpResources, useErpResource } from '@erp-platform/api/useErpResource';
@@ -15,6 +16,7 @@ import { Segments } from '@erp/components/Segments';
 import { useUnsavedChanges } from '@erp/components/UnsavedChanges';
 import { useQueryParam } from '@erp/hooks/useQueryParam';
 import {
+  accountField,
   ALLOC_AMOUNT,
   AMOUNT,
   CREDIT_NOTE_REF,
@@ -27,6 +29,7 @@ import {
   PAID_AT,
   partyField,
   PAYMENT_REF,
+  REFERENCE,
   sameDraft,
   STATUS,
   type Draft,
@@ -34,8 +37,15 @@ import {
   type Mode,
 } from '../lib/paymentForm';
 import { LEDGER_CACHES } from '../lib/ledgerCaches';
+import type { WithholdingField } from '../lib/withholding';
+import { reconciliationReturnPath } from '../lib/links';
+import { MoneyAccountSelect } from '../ui/MoneyAccountSelect';
+import { createPaymentAttempt } from '../lib/paymentAttempt';
+import { DepositPayment, useDepositDocuments } from '../ui/DepositPayment';
 import { Notice } from '../ui/Notice';
 import { OpenDocumentSelect, openDocumentAmount } from '../ui/OpenDocumentSelect';
+import { PaymentWithholdingFields } from '../ui/PaymentWithholdingFields';
+import { usePaymentWithholding } from '../ui/usePaymentWithholding';
 import { useRetryKey } from '../ui/useRetryKey';
 
 /** What a payment or an allocation changes, so the screens reading it refresh. */
@@ -45,6 +55,8 @@ const PAYMENT_INVALIDATES = [
   'fn:getOpenItems:',
   'fn:getARAgingReport:',
   'fn:getAPAgingReport:',
+  'fn:getBankReconciliation:',
+  'fn:getWithholdingReport:',
   ...LEDGER_CACHES,
 ] as const;
 
@@ -61,9 +73,18 @@ export default function RecordPaymentPage() {
   const errorId = useId();
   const formRef = useRef<HTMLFormElement>(null);
   const retry = useRetryKey();
-  // `?mode=&kind=&party=&invoice=&amount=` (from receivables and payables) fills the form in.
+  const [attempt] = useState(createPaymentAttempt);
+  // `?mode=&kind=&party=&invoice=&amount=` (from receivables and payables) and
+  // `account`, `method`, `date`, `reference` (from a bank statement line) fill the form in.
   const [params] = useSearchParams();
-  const [mode, setMode] = useQueryParam<Mode>('mode', 'record', { allowed: MODE_VALUES });
+  const [asked, setMode] = useQueryParam<Mode>('mode', 'record', { allowed: MODE_VALUES });
+  const depositDocuments = useDepositDocuments();
+  const mode = asked === 'deposit' && depositDocuments.length === 0 ? 'record' : asked;
+  const [deposit, setDeposit] = useState<{ document: DepositDocument; id: string }>(() => ({
+    document: params.get('quotation') ? 'quotation' : (depositDocuments[0] ?? 'order'),
+    id: params.get('quotation') ?? params.get('order') ?? '',
+  }));
+  const [depositDirty, setDepositDirty] = useState(false);
   const [kind, setKind] = useState<Kind>(() =>
     params.get('kind') === 'disbursement' ? 'disbursement' : 'receipt',
   );
@@ -71,11 +92,17 @@ export default function RecordPaymentPage() {
     const linkedKind = params.get('kind') === 'disbursement' ? 'disbursement' : 'receipt';
     const party = params.get('party') ?? '';
     const amount = Number(params.get('amount'));
+    const day = new Date(`${params.get('date') ?? ''}T12:00`);
     return {
       record: {
-        paid_at: inputValueOf(PAID_AT, new Date().toISOString()),
+        paid_at: inputValueOf(
+          PAID_AT,
+          (Number.isNaN(day.getTime()) ? new Date() : day).toISOString(),
+        ),
         amount: Number.isFinite(amount) && amount > 0 ? String(amount) : '',
-        payment_method: 'cash',
+        payment_method: params.get('method') || 'cash',
+        payment_account_id: params.get('account') ?? '',
+        reference_number: params.get('reference') ?? '',
         status: 'completed',
         customer_id: linkedKind === 'receipt' ? party : '',
         supplier_id: linkedKind === 'disbursement' ? party : '',
@@ -113,10 +140,15 @@ export default function RecordPaymentPage() {
     readonly key: string;
     readonly message: string;
   } | null>(null);
+  const [taxError, setTaxError] = useState<{
+    readonly field: WithholdingField;
+    readonly error: string;
+  } | null>(null);
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
   const dirty =
-    !saved && (!sameDraft(draft, initial.record) || !sameDraft(allocDraft, initial.alloc));
+    !saved &&
+    (depositDirty || !sameDraft(draft, initial.record) || !sameDraft(allocDraft, initial.alloc));
   const { guard, prompt } = useUnsavedChanges(dirty, {
     body: 'The payment details you entered have not been saved.',
   });
@@ -124,10 +156,20 @@ export default function RecordPaymentPage() {
   const errorOf = (key: string) => (fieldError?.key === key ? fieldError.message : undefined);
 
   useEffect(() => {
-    if (fieldError) focusFirstInvalid(formRef.current);
-  }, [fieldError]);
+    if (fieldError || taxError) focusFirstInvalid(formRef.current);
+  }, [fieldError, taxError]);
   const party = partyField(kind);
   const doc = documentField(kind);
+  const withholding = usePaymentWithholding({
+    enabled: mode === 'record',
+    kind,
+    amount: Number(draft['amount']),
+    currency: paymentCurrency || companyCurrency,
+    documentId,
+    partyId: draft[party.key]?.trim() ?? '',
+  });
+  const account = accountField(kind);
+  const back = reconciliationReturnPath(params) ?? erpModulePath('finance', 'payments');
   const settles = (key: string) =>
     setFieldError((current) =>
       current?.key === key || (current?.key === party.key && key === 'reference_id')
@@ -161,22 +203,37 @@ export default function RecordPaymentPage() {
       setFieldError({ key: 'amount', message: 'Enter an amount greater than zero.' });
       return;
     }
+    if (withholding.pending) {
+      setError('The tax to deduct is still being worked out. Try again in a moment.');
+      return;
+    }
+    if ('field' in withholding.payload) {
+      setTaxError(withholding.payload);
+      return;
+    }
+    setTaxError(null);
     const payload: Record<string, unknown> = {
       payment_type: kind,
       paid_at: coerceFormValue(PAID_AT, draft['paid_at'] ?? ''),
       amount: coerceFormValue(AMOUNT, draft['amount'] ?? ''),
       payment_method: draft['payment_method'],
       status: draft['status'],
+      ...(draft['payment_account_id'] ? { payment_account_id: draft['payment_account_id'] } : {}),
+      ...(draft['reference_number']?.trim()
+        ? { reference_number: draft['reference_number'].trim() }
+        : {}),
       ...(paymentCurrency ? { currency: paymentCurrency } : {}),
       ...(partyId ? { [party.key]: partyId } : {}),
       ...(documentId ? { reference_id: documentId, reference_type: 'invoice' } : {}),
+      ...withholding.payload.payload,
     };
     setSaving(true);
     setError(null);
     setFieldError(null);
     try {
-      const payment = await createEntity('Payment', payload, retry.keyFor(['record', payload]));
-      retry.settled();
+      const sent = attempt.payload(payload);
+      const payment = await createEntity('Payment', sent, attempt.headerKey(sent));
+      attempt.settle();
       setSaved(true);
       for (const prefix of PAYMENT_INVALIDATES) invalidateErpResources(prefix);
       // A supplier payment saved completed that an approval chain covers is kept pending for it.
@@ -188,8 +245,9 @@ export default function RecordPaymentPage() {
             : 'Payment saved as pending',
         'success',
       );
-      void navigate(erpModulePath('finance', 'payments'));
+      void navigate(back);
     } catch (err) {
+      attempt.settle(err);
       setError(err instanceof Error && err.message ? err.message : 'Could not record the payment.');
     } finally {
       setSaving(false);
@@ -263,7 +321,7 @@ export default function RecordPaymentPage() {
       icon={BanknoteIcon}
       eyebrow="Finance"
       title="Payments & allocations"
-      description="Record a new receipt or supplier disbursement, allocate an unapplied payment to an invoice, or apply a credit note."
+      description="Record a new receipt or supplier disbursement, take a deposit on an order, allocate an unapplied payment to an invoice, or apply a credit note."
     >
       <ErpStack>
         <ErpToolbar
@@ -271,7 +329,7 @@ export default function RecordPaymentPage() {
           start={
             <Segments<Mode>
               label="Payment operation"
-              options={MODES}
+              options={depositDocuments.length ? MODES : MODES.filter((m) => m.value !== 'deposit')}
               value={mode}
               onChange={(next) => {
                 setMode(next, { push: true });
@@ -281,7 +339,23 @@ export default function RecordPaymentPage() {
             />
           }
         />
-        {mode === 'record' ? (
+        {mode === 'deposit' ? (
+          <DepositPayment
+            documents={depositDocuments}
+            document={deposit.document}
+            id={deposit.id}
+            accountId={params.get('account') ?? ''}
+            reference={params.get('reference') ?? ''}
+            onDocument={(document) => setDeposit({ document, id: '' })}
+            onPick={(id) => setDeposit((current) => ({ ...current, id }))}
+            onDirty={setDepositDirty}
+            onCancel={() => leave(back)}
+            onTaken={() => {
+              setSaved(true);
+              void navigate(back);
+            }}
+          />
+        ) : mode === 'record' ? (
           <ErpPanel className="max-w-xl">
             <ErpStack
               as="form"
@@ -301,45 +375,61 @@ export default function RecordPaymentPage() {
                   setDraft((d) => ({
                     ...d,
                     reference_id: '',
+                    payment_account_id: '',
                     ...(d['reference_id'] ? { amount: '' } : {}),
                   }));
                 }}
               />
               {error && <Notice id={errorId}>{error}</Notice>}
-              {[party, doc, PAID_AT, amountField, METHOD, STATUS].map((field) => (
-                <Field
-                  key={field.key}
-                  label={field.label}
-                  required={field.required === true}
-                  error={errorOf(field.key)}
-                  hint={field.hint}
-                >
-                  {field === doc ? (
-                    <OpenDocumentSelect
-                      side={kind === 'receipt' ? 'receivable' : 'payable'}
-                      partyId={draft[party.key]?.trim() ?? ''}
-                      value={documentId}
-                      fallbackLabel={String(document.data?.['invoice_number'] ?? '')}
-                      onChange={(id, item) => {
-                        settles('reference_id');
-                        setDraft((d) => ({
-                          ...d,
-                          reference_id: id,
-                          amount: item ? String(openDocumentAmount(item).amount) : '',
-                        }));
-                      }}
-                    />
-                  ) : (
-                    <FieldInput
-                      field={field}
-                      value={draft[field.key] ?? ''}
-                      onChange={set(field.key)}
-                    />
-                  )}
-                </Field>
-              ))}
+              {[party, doc, PAID_AT, amountField, METHOD, account, REFERENCE, STATUS].map(
+                (field) => (
+                  <Field
+                    key={field.key}
+                    label={field.label}
+                    required={field.required === true}
+                    error={errorOf(field.key)}
+                    hint={field.hint}
+                  >
+                    {field === doc ? (
+                      <OpenDocumentSelect
+                        side={kind === 'receipt' ? 'receivable' : 'payable'}
+                        partyId={draft[party.key]?.trim() ?? ''}
+                        value={documentId}
+                        fallbackLabel={String(document.data?.['invoice_number'] ?? '')}
+                        onChange={(id, item) => {
+                          settles('reference_id');
+                          setDraft((d) => ({
+                            ...d,
+                            reference_id: id,
+                            amount: item ? String(openDocumentAmount(item).amount) : '',
+                          }));
+                        }}
+                      />
+                    ) : field === account ? (
+                      <MoneyAccountSelect
+                        use={kind}
+                        value={draft['payment_account_id'] ?? ''}
+                        empty="The usual account for this method"
+                        onChange={set('payment_account_id')}
+                      />
+                    ) : (
+                      <FieldInput
+                        field={field}
+                        value={draft[field.key] ?? ''}
+                        onChange={set(field.key)}
+                      />
+                    )}
+                  </Field>
+                ),
+              )}
+              <PaymentWithholdingFields
+                kind={kind}
+                currency={paymentCurrency || companyCurrency}
+                state={withholding}
+                invalid={taxError}
+              />
               <div className="flex justify-end gap-2 pt-1">
-                <Btn variant="ghost" onClick={() => leave(erpModulePath('finance', 'payments'))}>
+                <Btn variant="ghost" onClick={() => leave(back)}>
                   Cancel
                 </Btn>
                 <Btn variant="primary" type="submit" loading={saving}>

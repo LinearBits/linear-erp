@@ -2,6 +2,7 @@ package types
 
 import (
 	"github.com/LinearBits/linear-erp/internal/platform/entityplugin"
+	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
 	"github.com/LinearBits/linear-erp/internal/platform/pluginkit"
 )
 
@@ -42,11 +43,23 @@ func PluginSpec() entityplugin.Spec {
 			},
 		},
 		Permissions: []entityplugin.PermissionSpec{
-			{Resource: "member", Actions: []string{"edit"}},
+			{Resource: "member", Actions: []string{"view", "create", "edit"}},
 		},
 		Functions: []string{
 			"activateMembership",
 			"suspendMembership",
+			"quoteMembership",
+			"sellMembership",
+			"renewMembership",
+			"getMembershipPeriods",
+			"moveMembersUp",
 		},
+		// An issued invoice starts the membership it bills; loyalty points can
+		// move a member up a tier.
+		Provides: []pluginkit.Capability{
+			pluginkit.Capability(plugincaps.CapMembershipBilling),
+			pluginkit.Capability(plugincaps.CapMembershipTiers),
+		},
+		Uses: []pluginkit.Capability{pluginkit.Capability(plugincaps.CapLoyaltyPoints)},
 	}
 }

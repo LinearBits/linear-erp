@@ -42,7 +42,7 @@ func TestRepository_ReadsSparseZonesAndRules(t *testing.T) {
 	mustExec(`INSERT INTO tax_rules (id, tenant_id, company_id, name, rate, tax_zone_id) VALUES ($1, $2, $3, 'VAT', 14, $4)`,
 		ruleID, tenantID, companyID, zoneID)
 
-	repo := repository.NewPostgresRepository(pool, nil)
+	repo := repository.NewPostgresRepository(pool)
 
 	zone, err := repo.GetDefaultZone(ctx, tenantID, companyID)
 	if err != nil {

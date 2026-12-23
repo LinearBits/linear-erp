@@ -28,6 +28,7 @@ import {
   type ErpWorkspacesResponse,
 } from '@erp/platform/bridgeApi';
 import { buildWorkspaceSubdomainUrl } from '@erp/platform/workspaceSubdomain';
+import { DeletedWorkspaces } from './DeletedWorkspaces';
 import { WorkspaceDirectory } from './WorkspaceDirectory';
 
 const ErpEmailGateNotice = lazy(() =>
@@ -436,6 +437,7 @@ export function WorkspacePicker({
             showEmptyState
             className={workspaces.length > 0 ? 'mt-6 border-t border-border-muted pt-5' : undefined}
           />
+          <DeletedWorkspaces workspaces={response?.deletedWorkspaces ?? []} />
         </>
       )}
     </ErpPage>

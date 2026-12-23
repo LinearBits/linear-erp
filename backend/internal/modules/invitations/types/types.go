@@ -5,21 +5,26 @@ import (
 	"time"
 
 	"github.com/LinearBits/linear-erp/internal/platform/email"
+	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
 )
 
 // Invitation is a company_invitations row.
 type Invitation struct {
-	ID         string     `json:"id"`
-	Email      string     `json:"email"`
-	CompanyID  string     `json:"company_id"`
-	TenantID   string     `json:"tenant_id"`
-	Role       string     `json:"role"`
-	Status     string     `json:"status"` // pending, accepted
-	InvitedBy  string     `json:"invited_by"`
-	ExpiresAt  time.Time  `json:"expires_at"`
-	AcceptedAt *time.Time `json:"accepted_at,omitempty"`
-	CreatedAt  time.Time  `json:"created_at"`
-	UpdatedAt  time.Time  `json:"updated_at"`
+	ID        string `json:"id"`
+	Email     string `json:"email"`
+	CompanyID string `json:"company_id"`
+	TenantID  string `json:"tenant_id"`
+	// Role is the strongest of Roles.
+	Role string `json:"role"`
+	// Roles are given on acceptance; empty on an invitation sent before one
+	// could give several, which gives Role.
+	Roles      []plugincaps.CompanyRole `json:"roles"`
+	Status     string                   `json:"status"` // pending, accepted
+	InvitedBy  string                   `json:"invited_by"`
+	ExpiresAt  time.Time                `json:"expires_at"`
+	AcceptedAt *time.Time               `json:"accepted_at,omitempty"`
+	CreatedAt  time.Time                `json:"created_at"`
+	UpdatedAt  time.Time                `json:"updated_at"`
 	// Token is the raw token, set only by Create for the invitation email;
 	// the database keeps its hash.
 	Token string `json:"-"`
@@ -27,6 +32,14 @@ type Invitation struct {
 	// invitation email could be sent), so opening it does not prove that the
 	// invitee owns the address.
 	LinkShared bool `json:"-"`
+}
+
+// GivenRoles are the roles accepting the invitation gives.
+func (i *Invitation) GivenRoles() []plugincaps.CompanyRole {
+	if len(i.Roles) > 0 {
+		return i.Roles
+	}
+	return []plugincaps.CompanyRole{{RoleType: i.Role}}
 }
 
 // CreatedInvitation is the response of issuing an invitation. It is the only

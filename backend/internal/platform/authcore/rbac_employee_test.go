@@ -26,7 +26,7 @@ func TestEmployeeReadsNoCompanyRecords(t *testing.T) {
 			t.Errorf("employee should hold %s:view", resource)
 		}
 	}
-	if got := resolveDataScopeType(t.Context(), tenant.Scope{Role: "employee"}); got != "own" {
+	if got := DataScopeType(tenant.WithScope(t.Context(), tenant.Scope{Role: "employee"}), ""); got != "own" {
 		t.Errorf("employee data scope = %q, want own", got)
 	}
 }

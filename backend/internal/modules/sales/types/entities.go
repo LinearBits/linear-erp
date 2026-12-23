@@ -12,13 +12,15 @@ import (
 
 type Sale struct {
 	store.BaseModel
-	SaleNumber        string          `json:"sale_number"               db:"sale_number"`
-	CustomerID        string          `json:"customer_id"               db:"customer_id"`
-	CustomerName      string          `json:"customer_name"             db:"customer_name"`
-	RegisterID        string          `json:"register_id"               db:"register_id"`
-	SessionID         string          `json:"session_id"                db:"session_id"`
-	CashierID         string          `json:"cashier_id"                db:"cashier_id"`
-	CashierName       string          `json:"cashier_name"              db:"cashier_name"`
+	SaleNumber   string `json:"sale_number"               db:"sale_number"`
+	CustomerID   string `json:"customer_id"               db:"customer_id"`
+	CustomerName string `json:"customer_name"             db:"customer_name"`
+	RegisterID   string `json:"register_id"               db:"register_id"`
+	SessionID    string `json:"session_id"                db:"session_id"`
+	CashierID    string `json:"cashier_id"                db:"cashier_id"`
+	CashierName  string `json:"cashier_name"              db:"cashier_name"`
+	// SalesRepID is the employee named as having sold it; empty, the cashier did.
+	SalesRepID        string          `json:"sales_rep_id,omitempty"    db:"sales_rep_id"`
 	Status            string          `json:"status"                    db:"status"`
 	PaymentMethod     string          `json:"payment_method"            db:"payment_method"`
 	PaymentDetails    json.RawMessage `json:"payment_details,omitempty" db:"-"`
@@ -51,6 +53,23 @@ type Sale struct {
 	// closed; the session-window trigger lets only these sales (persisted in
 	// raw_payload under "late_sale") fall after the session's closed_at.
 	LateSale bool `json:"late_sale,omitempty" db:"-"`
+	// AgeCheck is the check of the buyer's age, for a sale that needed one,
+	// persisted in raw_payload under "age_check".
+	AgeCheck *SaleAgeCheck `json:"age_check,omitempty" db:"-"`
+	// OrderType is dine_in, takeaway or delivery for a table-service order.
+	OrderType string `json:"order_type,omitempty" db:"order_type"`
+}
+
+// SaleAgeCheck is what a sale keeps of the buyer's age check: the age the
+// products needed, the age the cashier saw proof of, and whose till it was.
+// Verified is false only for an offline sale handed over without a check.
+type SaleAgeCheck struct {
+	MinAge      int      `json:"min_age"`
+	VerifiedAge int      `json:"verified_age"`
+	Verified    bool     `json:"verified"`
+	CashierID   string   `json:"cashier_id,omitempty"`
+	CashierName string   `json:"cashier_name,omitempty"`
+	Products    []string `json:"products"`
 }
 
 func (s *Sale) Validate() error {

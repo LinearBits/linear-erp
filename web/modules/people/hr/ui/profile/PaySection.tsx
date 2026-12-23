@@ -5,6 +5,7 @@ import { erpModulePath } from '@erp/erpPaths';
 import { dayRangeLabel, isoDayOf, localIsoDay } from '@erp/kit/days';
 import type { ErpRecord } from '@erp/kit/entity';
 import { countOf, formatMoney } from '@erp/kit/format';
+import { useErpCan } from '@erp/hooks/useErpSession';
 import { DataTable, type DataTableColumn } from '@erp/components/DataTable';
 import { ErpSection, ErpStack } from '@erp/components/PageKit';
 import { StatTile } from '@erp/components/charts/StatParts';
@@ -20,6 +21,7 @@ import { yearPayTotals } from '../../lib/payslips';
 import { num, text } from '../../lib/raw';
 import { optionOf, PAYSLIP_STATUS } from '../../lib/statuses';
 import { useEmployeeRecords } from '../../profileData';
+import { LoansSection } from './LoansSection';
 import { ShowingNote } from './ShowingNote';
 
 const PAYSLIP_FIELDS = [
@@ -58,6 +60,7 @@ export function PaySection({
   readonly currency: string | undefined;
 }) {
   const navigate = useNavigate();
+  const can = useErpCan();
   const payslips = usePayslips(employeeId, true);
   const year = localIsoDay().slice(0, 4);
   const rows = useMemo(() => payslips.data?.items ?? [], [payslips.data]);
@@ -186,6 +189,7 @@ export function PaySection({
           </>
         )}
       </ErpSection>
+      {can('payroll_runs:view') && <LoansSection employeeId={employeeId} currency={currency} />}
     </ErpStack>
   );
 }

@@ -15,6 +15,7 @@ import (
 	"github.com/LinearBits/linear-erp/internal/modules/finance/types" //nolint:depguard
 	"github.com/LinearBits/linear-erp/internal/pkg/conv"
 	"github.com/LinearBits/linear-erp/internal/pkg/invoicekind"
+	"github.com/LinearBits/linear-erp/internal/pkg/money"
 	"github.com/LinearBits/linear-erp/internal/pkg/paymentflow"
 	"github.com/LinearBits/linear-erp/internal/pkg/tender"
 	"github.com/LinearBits/linear-erp/internal/platform/crud"
@@ -48,6 +49,9 @@ func (s *DefaultService) ProcessPaymentAccounting(
 	financeRepo := s.financeRepo
 	var journalID string
 
+	if err := s.lockPaymentParties(ctx, tenantID, companyID, paymentID); err != nil {
+		return nil, err
+	}
 	err = s.withJournalPostingTx(ctx, func(txCtx context.Context, _ db.Tx) error {
 		journalID = uuid.New().String()
 
@@ -88,13 +92,9 @@ func (s *DefaultService) ProcessPaymentAccounting(
 		amount := payment.Amount
 		paymentNumber := payment.PaymentNumber
 		isDisbursement := isDisbursementPayment(payment)
-		cashAccountType, err := paymentMethodPostingSymbol(payment.PaymentMethod)
+		cashAccount, cashAccountType, err := s.paymentCashAccount(txCtx, tenantID, companyID, payment, isDisbursement)
 		if err != nil {
 			return err
-		}
-		cashAccount, err := s.postingAccount(txCtx, tenantID, companyID, cashAccountType)
-		if err != nil {
-			return logging.LogInfraErrorAndReturn(txCtx, "finance.accounting.resolve_cash_account_failed", "finance.service.ProcessPaymentAccounting", "resolve_account", err)
 		}
 		var counterAccount, counterAccountType string
 		if isDisbursement {
@@ -124,8 +124,14 @@ func (s *DefaultService) ProcessPaymentAccounting(
 		// A payment applied to an invoice relieves the receivable/payable at
 		// the rate the invoice was booked at; the difference from the cash
 		// value at today's rate is a realized exchange gain or loss.
-		cashAmount := fx.toBase(amount)
-		counterAmount := cashAmount
+		// Tax deducted at source settles like cash but goes to its own account.
+		settledAmount := fx.toBase(amount)
+		cashAmount := settledAmount
+		if payment.WithholdingAmount > 0 {
+			cashAmount = fx.toBase(money.Round(amount-payment.WithholdingAmount, money.MaxDecimals))
+		}
+		withheldAmount := fx.roundBase(settledAmount - cashAmount)
+		counterAmount := settledAmount
 		// A customer receipt settles the customer's open invoices: the one it
 		// names first (up to its balance), then the rest oldest due first;
 		// what is left stays on the account as a credit.
@@ -170,7 +176,7 @@ func (s *DefaultService) ProcessPaymentAccounting(
 				// is credited at the payment's rate.
 				counterAmount = fx.roundBase(fx.roundBase((paidBefore+take)*rate) - fx.roundBase(paidBefore*rate))
 				if take < amount {
-					counterAmount = fx.roundBase(counterAmount + cashAmount - fx.toBase(take))
+					counterAmount = fx.roundBase(counterAmount + settledAmount - fx.toBase(take))
 				}
 			}
 		}
@@ -204,8 +210,27 @@ func (s *DefaultService) ProcessPaymentAccounting(
 			counterEntry.CustomerID = payment.CustomerID
 			counterEntry.Notes = "AR credit for payment " + paymentNumber
 		}
+		// The cheque or transfer number is what the bank statement shows.
+		if payment.ReferenceNumber != "" {
+			cashEntry.Notes += " (" + payment.ReferenceNumber + ")"
+		}
 		ledgerEntries := []types.TransactionLedger{cashEntry, counterEntry}
-		if diff := fx.roundBase((cashEntry.Debit + counterEntry.Debit) - (cashEntry.Credit + counterEntry.Credit)); diff != 0 {
+		if payment.WithholdingAmount > 0 {
+			withheld, err := s.withholdingEntry(txCtx, tenantID, companyID, payment, isDisbursement, withheldAmount)
+			if err != nil {
+				return err
+			}
+			ledgerEntries = append(ledgerEntries, withheld)
+			if err := s.numberWithholdingCertificate(txCtx, tenantID, companyID, payment, isDisbursement, postingDate); err != nil {
+				return err
+			}
+		}
+		var debits, credits float64
+		for _, e := range ledgerEntries {
+			debits += e.Debit
+			credits += e.Credit
+		}
+		if diff := fx.roundBase(debits - credits); diff != 0 {
 			fxAccount, err := s.postingAccount(txCtx, tenantID, companyID, "exchange_gain_loss")
 			if err != nil {
 				return err
@@ -270,7 +295,7 @@ func (s *DefaultService) ProcessPaymentAccounting(
 			"direction": payment.Direction, "amount": amount, "currency": payment.Currency,
 			"payment_method": payment.PaymentMethod, "customer_id": payment.CustomerID, "supplier_id": payment.SupplierID,
 			"reference_type": payment.ReferenceType, "reference_id": payment.ReferenceID,
-			"reference_number": payment.ReferenceNumber,
+			"reference_number": payment.ReferenceNumber, "withholding_amount": payment.WithholdingAmount,
 		}); err != nil {
 			return fmt.Errorf("publish payment posted event: %w", err)
 		}
@@ -404,6 +429,28 @@ func (s *DefaultService) lockPaymentInvoice(
 // rather than coming in (debit cash / credit AR).
 func isDisbursementPayment(p *types.Payment) bool {
 	return p.Direction == paymentflow.Out
+}
+
+// paymentCashAccount is the account a payment's money goes into or comes out
+// of, and its kind: the account the payment names, otherwise the posting
+// account of its method.
+func (s *DefaultService) paymentCashAccount(ctx context.Context, tenantID, companyID string, payment *types.Payment, isDisbursement bool) (string, string, error) {
+	symbol, err := paymentMethodPostingSymbol(payment.PaymentMethod)
+	if err != nil {
+		return "", "", err
+	}
+	if ref := strings.TrimSpace(payment.PaymentAccountID); ref != "" {
+		account, err := s.paymentMoneyAccount(ctx, tenantID, companyID, ref, isDisbursement)
+		if err != nil {
+			return "", "", err
+		}
+		return crud.Stringify(account["id"]), accountSubtype(account), nil
+	}
+	account, err := s.postingAccount(ctx, tenantID, companyID, symbol)
+	if err != nil {
+		return "", "", logging.LogInfraErrorAndReturn(ctx, "finance.accounting.resolve_cash_account_failed", "finance.service.ProcessPaymentAccounting", "resolve_account", err)
+	}
+	return account, symbol, nil
 }
 
 // paymentMethodPostingSymbol is the posting account a payment method settles

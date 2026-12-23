@@ -14,6 +14,8 @@ import (
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
 )
 
+// buildInvoiceJournalLines is an issued invoice's journal. What its lines spend
+// on fixed assets is recorded in assets.
 func (s *DefaultService) buildInvoiceJournalLines(
 	ctx context.Context,
 	tenantID, companyID string,
@@ -22,6 +24,7 @@ func (s *DefaultService) buildInvoiceJournalLines(
 	invoice *types.Invoice,
 	fx documentFX,
 	total, taxAmount float64,
+	assets *[]codedAmount,
 ) ([]types.TransactionLedger, error) {
 	net := total - taxAmount
 	invoiceNumber := invoice.InvoiceNumber
@@ -93,12 +96,11 @@ func (s *DefaultService) buildInvoiceJournalLines(
 		}
 	}
 
-	var stockless map[string]bool
+	stockless, err := s.stocklessBillProducts(ctx, raw["items"])
+	if err != nil {
+		return nil, err
+	}
 	if kind == invoicekind.Purchase {
-		var err error
-		if stockless, err = s.stocklessBillProducts(ctx, raw["items"]); err != nil {
-			return nil, err
-		}
 		acc, accrued, err := s.loadReceiptAccrual(ctx, tenantID, companyID, raw)
 		if err != nil {
 			return nil, err
@@ -113,7 +115,7 @@ func (s *DefaultService) buildInvoiceJournalLines(
 				return nil, err
 			}
 			return s.receivedGoodsBillLines(ctx, tenantID, companyID, invoice, acc, prior,
-				billLines, net, taxAmount, apAccount, inputTaxAccount)
+				billLines, net, taxAmount, apAccount, inputTaxAccount, assets)
 		}
 		if grID := crud.Stringify(raw["goods_receipt_id"]); grID != "" {
 			return nil, apperr.Validation(fmt.Sprintf("goods receipt %s of purchase invoice %s is not posted; post the receipt before its bill", grID, invoiceNumber))
@@ -131,40 +133,33 @@ func (s *DefaultService) buildInvoiceJournalLines(
 	}
 
 	// A bill for goods or services that were never received into stock:
-	// Dr purchase expense (+ input tax) / Cr AP; a supplier credit note
-	// reverses it.
-	expenseAccount, expenseType, err := s.findPurchaseExpenseAccount(ctx, tenantID, companyID)
-	if err != nil {
-		return nil, logging.LogInfraErrorAndReturn(ctx, "finance.accounting.resolve_expense_account_failed", "finance.service.ProcessInvoiceAccounting", "resolve_account", err)
-	}
-	entries := buildPurchaseInvoiceLedgerEntries(tenantID, companyID, net, invoiceNumber, invoice.SupplierID, apAccount, expenseAccount, expenseType)
-	entries[1].Credit, entries[1].Amount = total, total
-	// Freight or duty already allocated into stock clears the landed-cost
-	// account; only the rest is an expense.
-	lines, err := billLinesFromItems(raw["items"], fx, stockless)
-	if err != nil {
-		return nil, err
-	}
+	// Dr where its lines are booked (+ input tax) / Cr AP; a supplier credit
+	// note reverses it.
 	decimals, err := plugincaps.CompanyDecimals(ctx, s.Repo(), companyID)
 	if err != nil {
 		return nil, err
 	}
-	if landed := landedShare(lines, net, decimals); landed > 0 {
-		clearing, err := s.postingAccount(ctx, tenantID, companyID, landedCostClearingAccount)
+	spent, landed, err := s.spentBillLines(ctx, tenantID, companyID, kind, raw["items"], fx, stockless, net, decimals)
+	if err != nil {
+		return nil, err
+	}
+	entries, err := s.codedLedgerLines(ctx, tenantID, companyID, invoice.SupplierID, "Expense for purchase invoice "+invoiceNumber,
+		spent, money.Round(net-landed, decimals), decimals, assets)
+	if err != nil {
+		return nil, logging.LogInfraErrorAndReturn(ctx, "finance.accounting.resolve_expense_account_failed", "finance.service.ProcessInvoiceAccounting", "resolve_account", err)
+	}
+	entries = append(entries, types.TransactionLedger{
+		BaseModel: types.BaseModel{TenantID: tenantID, CompanyID: companyID},
+		AccountID: apAccount, AccountType: "accounts_payable", TransactionType: "credit",
+		Credit: total, Amount: total, SupplierID: invoice.SupplierID,
+		Notes: "Payable for purchase invoice " + invoiceNumber,
+	})
+	if landed > 0 {
+		cleared, err := s.landedLedgerLines(ctx, tenantID, companyID, kind, raw, invoice, landed, decimals)
 		if err != nil {
 			return nil, err
 		}
-		expensed := money.Round(net-landed, decimals)
-		entries[0].Debit, entries[0].Amount = expensed, expensed
-		entries = append(entries, types.TransactionLedger{
-			BaseModel: types.BaseModel{TenantID: tenantID, CompanyID: companyID},
-			AccountID: clearing, AccountType: landedCostClearingAccount, TransactionType: "debit",
-			Debit: landed, Amount: landed, SupplierID: invoice.SupplierID,
-			Notes: "Landed costs billed by purchase invoice " + invoiceNumber,
-		})
-		if expensed <= 0 {
-			entries = entries[1:]
-		}
+		entries = append(entries, cleared...)
 	}
 	if taxAmount > 0 {
 		entries = append(entries, types.TransactionLedger{
@@ -182,17 +177,27 @@ func (s *DefaultService) buildInvoiceJournalLines(
 	return entries, nil
 }
 
-func (s *DefaultService) findPurchaseExpenseAccount(
-	ctx context.Context,
-	tenantID, companyID string,
-) (accountID, accountType string, err error) {
-	// A supplier bill that is not backed by a stock receipt is a general
-	// expense, like an approved expense claim.
-	accountID, err = s.postingAccount(ctx, tenantID, companyID, expenseAccountSymbol)
+// spentBillLines are the lines of a bill or supplier credit note without
+// received goods that are booked where each one says, and how much of net is
+// landed cost: freight or duty already allocated into stock clears the
+// landed-cost account instead. A credit on goods kept in stock corrects their
+// price, so it goes where their bill's price difference went.
+func (s *DefaultService) spentBillLines(ctx context.Context, tenantID, companyID string, kind invoicekind.Kind, items any, fx documentFX, stockless map[string]bool, net float64, decimals int) ([]billLine, float64, error) {
+	lines, err := billLinesFromItems(items, fx, stockless)
 	if err != nil {
-		return "", "", err
+		return nil, 0, err
 	}
-	return accountID, expenseAccountSymbol, nil
+	if kind == invoicekind.PurchaseCredit {
+		for i := range lines {
+			if strings.HasPrefix(lines[i].Key, billLineWithoutProduct) {
+				continue
+			}
+			if lines[i].AccountID, err = s.postingAccount(ctx, tenantID, companyID, plugincaps.PurchasePriceVarianceAccount); err != nil {
+				return nil, 0, err
+			}
+		}
+	}
+	return expensedLines(lines, false), landedShare(lines, net, decimals), nil
 }
 
 func buildSalesInvoiceLedgerEntries(
@@ -241,35 +246,4 @@ func buildSalesInvoiceLedgerEntries(
 		})
 	}
 	return entries
-}
-
-func buildPurchaseInvoiceLedgerEntries(
-	tenantID, companyID string,
-	total float64,
-	invoiceNumber, supplierID, apAccount, expenseAccount, expenseAccountType string,
-) []types.TransactionLedger {
-	return []types.TransactionLedger{
-		{
-			BaseModel:       types.BaseModel{TenantID: tenantID, CompanyID: companyID},
-			AccountID:       expenseAccount,
-			AccountType:     expenseAccountType,
-			TransactionType: "debit",
-			Debit:           total,
-			Credit:          0,
-			Amount:          total,
-			SupplierID:      supplierID,
-			Notes:           "Expense for purchase invoice " + invoiceNumber,
-		},
-		{
-			BaseModel:       types.BaseModel{TenantID: tenantID, CompanyID: companyID},
-			AccountID:       apAccount,
-			AccountType:     "accounts_payable",
-			TransactionType: "credit",
-			Debit:           0,
-			Credit:          total,
-			Amount:          total,
-			SupplierID:      supplierID,
-			Notes:           "Payable for purchase invoice " + invoiceNumber,
-		},
-	}
 }

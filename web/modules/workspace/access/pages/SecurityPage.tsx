@@ -17,12 +17,17 @@ import { canDeleteWorkspace, isWorkspaceOwner, MFA_OPTIONS } from '../workspaceA
 import { useErpAuthMode } from '../authMode';
 import { LinearBitsSignInPanel } from '../ui/LinearBitsSignInPanel';
 import { DangerZoneSection } from './SecurityDangerZone';
+import { WorkspaceCopySection } from './SecurityWorkspaceCopy';
 import { AllowlistSection, MfaSection } from './SecuritySignInSections';
 import { PosSection } from './SecurityTillSection';
+import { LogRetentionSection } from './SecurityLogSection';
+import { SignInRulesSection } from './SecuritySignInRules';
 
 /**
  * `/erp/access/security` (linear-erp workspace Security and settings
- * security): two-step sign-in, the address allow-list, and till security.
+ * security): two-step sign-in, the address allow-list, till security, and how
+ * long the audit log is kept. The owner also takes a copy of the workspace here,
+ * or deletes it.
  * Only a workspace owner changes how the whole workspace signs in.
  */
 export default function SecurityPage() {
@@ -129,13 +134,16 @@ export default function SecurityPage() {
           </p>
         )}
         {linearbits ? (
-          <LinearBitsSignInPanel
-            stored={
-              mfa.data && mfa.data !== 'off'
-                ? `A two-step sign-in policy (${mfaLabel ?? mfa.data}) is saved for this workspace. It is kept, but it does not apply while people sign in with LinearBits.`
-                : undefined
-            }
-          />
+          <>
+            <LinearBitsSignInPanel
+              stored={
+                mfa.data && mfa.data !== 'off'
+                  ? `A two-step sign-in policy (${mfaLabel ?? mfa.data}) is saved for this workspace. It is kept, but it does not apply while people sign in with LinearBits.`
+                  : undefined
+              }
+            />
+            <SignInRulesSection canEdit={owner && can('settings:configure')} />
+          </>
         ) : (
           <MfaSection canEdit={owner && can('settings:configure')} />
         )}
@@ -155,8 +163,14 @@ export default function SecurityPage() {
           </p>
         )}
         {showPos && <PosSection canEdit={owner} />}
-        {canDeleteWorkspace(role) && can('settings:configure') && currentWorkspace?.tenantName && (
-          <DangerZoneSection workspaceName={currentWorkspace.tenantName} />
+        <LogRetentionSection canEdit={owner && can('settings:configure')} />
+        {canDeleteWorkspace(role) && can('settings:configure') && (
+          <>
+            <WorkspaceCopySection />
+            {currentWorkspace?.tenantName && (
+              <DangerZoneSection workspaceName={currentWorkspace.tenantName} />
+            )}
+          </>
         )}
         <AuditLinks />
       </ErpStack>

@@ -1,0 +1,180 @@
+import { useId, useState, type ReactNode } from 'react';
+import { ChevronLeftIcon, ChevronRightIcon } from 'lucide-react';
+import { Btn, chromeText, cn, focusRing, Skeleton } from '@linearbits/sdk/ui';
+import { addDays, dayLongLabel, dayRangeLabel } from '@erp/kit/days';
+import { ErpFormError } from '@erp/components/ErpFormError';
+import type { BookingCompany, BookingDay, BookingVisit } from '@erp/platform/bookingApi';
+import { CompanyPage, CompanyPanel } from './CompanyPage';
+import { useGuestRead } from './useGuestRead';
+
+const DAYS_SHOWN = 7;
+
+export function bookingError(err: unknown, fallback: string): string {
+  return err instanceof Error && err.message ? err.message : fallback;
+}
+
+export function visitTime(iso: string, timeZone: string): string {
+  return new Intl.DateTimeFormat(undefined, { timeStyle: 'short', timeZone }).format(new Date(iso));
+}
+
+export function visitDay(iso: string, timeZone: string): string {
+  return new Intl.DateTimeFormat(undefined, { dateStyle: 'full', timeZone }).format(new Date(iso));
+}
+
+/** The company's page around a visitor's step: its name, and how to reach it. */
+export function BookingFrame({
+  company,
+  title,
+  children,
+}: {
+  readonly company?: BookingCompany | undefined;
+  readonly title: string;
+  readonly children: ReactNode;
+}) {
+  return (
+    <CompanyPage company={company} title={title}>
+      <CompanyPanel>{children}</CompanyPanel>
+    </CompanyPage>
+  );
+}
+
+export function VisitFacts({ visit }: { readonly visit: BookingVisit }) {
+  const zone = visit.company.time_zone;
+  return (
+    <dl className="m-0 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5 text-sm">
+      <dt className="text-ink3">What</dt>
+      <dd className="m-0 font-medium text-ink">{visit.service}</dd>
+      <dt className="text-ink3">Day</dt>
+      <dd className="m-0 font-medium text-ink">{visitDay(visit.start, zone)}</dd>
+      <dt className="text-ink3">Time</dt>
+      <dd className="m-0 font-medium text-ink tabular-nums">
+        {`${visitTime(visit.start, zone)} to ${visitTime(visit.end, zone)}`}
+        <span className="font-normal text-ink3">{` (${zone})`}</span>
+      </dd>
+    </dl>
+  );
+}
+
+/**
+ * A week of free times to pick one from. `load` is read again for each week,
+ * and whenever `resetKey` changes (another service, a time that was taken).
+ */
+export function TimePicker({
+  load,
+  resetKey,
+  firstDay,
+  lastDay,
+  timeZone,
+  value,
+  onPick,
+}: {
+  readonly load: (
+    from: string,
+    days: number,
+    signal: AbortSignal,
+  ) => Promise<readonly BookingDay[]>;
+  readonly resetKey: string;
+  readonly firstDay: string;
+  readonly lastDay: string;
+  readonly timeZone: string;
+  readonly value: string;
+  readonly onPick: (start: string) => void;
+}) {
+  const titleId = useId();
+  const [from, setFrom] = useState(firstDay);
+  const {
+    data: days,
+    error: failure,
+    retry,
+  } = useGuestRead(['free-times', titleId, from, resetKey], (signal) =>
+    load(from, DAYS_SHOWN, signal),
+  );
+  const error = failure ? bookingError(failure, 'Could not load the free times.') : null;
+
+  const step = (by: number) => {
+    const next = addDays(from, by * DAYS_SHOWN);
+    setFrom(next < firstDay ? firstDay : next);
+  };
+  const lastShown = addDays(from, DAYS_SHOWN - 1);
+  const open = days?.filter((day) => day.times.length > 0) ?? [];
+
+  return (
+    <section aria-labelledby={titleId} className="flex min-w-0 flex-col gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h2 id={titleId} className="m-0 text-base font-semibold text-ink">
+          Choose a time
+        </h2>
+        <div className="flex items-center gap-1">
+          <Btn
+            size="sm"
+            variant="ghost"
+            aria-label="Earlier days"
+            disabled={from <= firstDay}
+            icon={<ChevronLeftIcon aria-hidden="true" className="size-4 rtl:-scale-x-100" />}
+            onClick={() => step(-1)}
+          />
+          <span role="status" className={cn(chromeText.sm, 'min-w-32 text-center text-ink2')}>
+            {dayRangeLabel(from, lastShown > lastDay ? lastDay : lastShown)}
+          </span>
+          <Btn
+            size="sm"
+            variant="ghost"
+            aria-label="Later days"
+            disabled={lastShown >= lastDay}
+            icon={<ChevronRightIcon aria-hidden="true" className="size-4 rtl:-scale-x-100" />}
+            onClick={() => step(1)}
+          />
+        </div>
+      </div>
+      {error ? (
+        <div className="flex flex-col items-start gap-2">
+          <ErpFormError quiet>{error}</ErpFormError>
+          <Btn size="sm" variant="ghost" onClick={retry}>
+            Try again
+          </Btn>
+        </div>
+      ) : !days ? (
+        <div role="status" aria-label="Loading free times" className="flex flex-col gap-2">
+          <Skeleton className="h-16 w-full" />
+          <Skeleton className="h-16 w-full" />
+        </div>
+      ) : open.length === 0 ? (
+        <p className="m-0 text-sm text-ink3">
+          {lastShown >= lastDay
+            ? 'No free times are left in these days.'
+            : 'No free times in these days. Look further ahead.'}
+        </p>
+      ) : (
+        open.map((day) => (
+          <div key={day.date} role="group" aria-label={dayLongLabel(day.date)}>
+            <h3 className={cn(chromeText.sm, 'm-0 mb-1.5 font-medium text-ink2')}>
+              {dayLongLabel(day.date)}
+            </h3>
+            <div className="flex flex-wrap gap-1.5">
+              {day.times.map((start) => (
+                <button
+                  key={start}
+                  type="button"
+                  tabIndex={0}
+                  aria-pressed={start === value}
+                  onClick={() => onPick(start)}
+                  className={cn(
+                    chromeText.sm,
+                    focusRing,
+                    'min-h-9 min-w-16 rounded-md border px-3 font-medium tabular-nums transition-colors motion-reduce:transition-none pointer-coarse:min-h-11',
+                    start === value
+                      ? 'border-accent bg-accent/15 text-ink'
+                      : 'border-edge bg-panel2/50 text-ink hover:border-accent/60',
+                  )}
+                >
+                  {visitTime(start, timeZone)}
+                </button>
+              ))}
+            </div>
+          </div>
+        ))
+      )}
+      <p className={cn(chromeText.xs, 'm-0 text-ink3')}>{`Times are in ${timeZone}.`}</p>
+    </section>
+  );
+}

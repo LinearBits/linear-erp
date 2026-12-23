@@ -25,6 +25,22 @@ export function useRegisteredModules(): readonly PlatformModule[] {
 }
 
 /**
+ * The fields the lists of `entity` are searched by, together (invoices and
+ * supplier bills are one entity); undefined when no app lists it.
+ */
+export function useEntitySearchFields(entity: string): readonly string[] | undefined {
+  const { modules } = useContext(ErpRegistryContext);
+  return useMemo(() => {
+    const fields = new Set(
+      modules.flatMap((mod) =>
+        (mod.entities ?? []).flatMap((s) => (s.entity === entity ? (s.searchFields ?? []) : [])),
+      ),
+    );
+    return fields.size > 0 ? [...fields] : undefined;
+  }, [entity, modules]);
+}
+
+/**
  * Finds the creatable entity surface for `entity` when the owning module is
  * enabled and the viewer holds `<resource>:create` permission.
  */

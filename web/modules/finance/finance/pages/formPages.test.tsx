@@ -182,6 +182,61 @@ describe('Journal entry', () => {
   });
 });
 
+describe('Deposit on an order', () => {
+  const ORDER = {
+    sales_order_id: 'so-1',
+    number: 'SO-1',
+    status: 'confirmed',
+    customer_id: 'c',
+    customer_name: 'Acme',
+    currency: 'USD',
+    total: 100,
+    invoiced: 0,
+    paid: 0,
+    held: 0,
+    awaiting_refund: 0,
+    left_to_pay: 100,
+    asked: 30,
+    asked_left: 30,
+    can_take: true,
+    deposits: [],
+  };
+
+  it('takes money for the order a bank line paid', async () => {
+    mocks.answers['sales:deposits:order:so-1'] = ORDER;
+    renderAt(
+      <RecordPaymentPage />,
+      '/erp/finance/page?mode=deposit&order=so-1&account=a1&reference=TRX-5',
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Record deposit' }));
+    await waitFor(() =>
+      expect(mocks.call).toHaveBeenCalledWith(
+        'takeOrderDeposit',
+        expect.objectContaining({
+          sales_order_id: 'so-1',
+          amount: 30,
+          reference: 'TRX-5',
+          payment_account_id: 'a1',
+        }),
+      ),
+    );
+    await waitFor(() => expect(location()).toContain('/erp/finance/payments'));
+  });
+
+  it('says why an order takes none', () => {
+    mocks.answers['sales:deposits:order:so-1'] = {
+      ...ORDER,
+      can_take: false,
+      take_refusal: 'This sales order is cancelled.',
+    };
+    renderAt(<RecordPaymentPage />, '/erp/finance/page?mode=deposit&order=so-1');
+    expect(screen.getByText('This sales order is cancelled.')).toBeTruthy();
+    expect(
+      (screen.getByRole('button', { name: 'Record deposit' }) as HTMLButtonElement).disabled,
+    ).toBe(true);
+  });
+});
+
 describe('Record payment', () => {
   it.each(['receivable', 'payable'] as const)(
     'pays the document amount in KWD from the %s worklist',
@@ -212,6 +267,43 @@ describe('Record payment', () => {
       );
     },
   );
+
+  it('sends the tax deducted from a supplier and says what goes out', async () => {
+    const type = { id: 'w1', code: 'S', name: 'Services', rate: 3, minimum_amount: 0 };
+    mocks.answers['fn:getPaymentWithholding:types:disbursement'] = { types: [type] };
+    mocks.answers['fn:getPaymentWithholding:disbursement::s1:USD:auto:1140'] = {
+      types: [type],
+      withholding_type_id: 'w1',
+      withholding_base: 1000,
+      withholding_amount: 30,
+      net_amount: 1110,
+      below_minimum: false,
+    };
+    renderAt(
+      <RecordPaymentPage />,
+      '/erp/finance/record-payment?kind=disbursement&party=s1&amount=1140',
+    );
+    expect((screen.getByLabelText('Tax deducted') as HTMLInputElement).value).toBe('30');
+    expect(screen.getByText(/1,110.00 goes out, after the tax/)).toBeTruthy();
+    fireEvent.change(screen.getByLabelText('Tax deducted'), { target: { value: '1140' } });
+    const form = (screen.getByLabelText(/^Amount \(/) as HTMLInputElement).form as HTMLFormElement;
+    fireEvent.submit(form);
+    expect(screen.getByText('The tax must be less than the payment.')).toBeTruthy();
+    fireEvent.change(screen.getByLabelText('Tax deducted'), { target: { value: '31' } });
+    fireEvent.submit(form);
+    await waitFor(() =>
+      expect(mocks.create).toHaveBeenCalledWith(
+        'Payment',
+        expect.objectContaining({
+          amount: 1140,
+          withholding_type_id: 'w1',
+          withholding_base: 1000,
+          withholding_amount: 31,
+        }),
+        expect.any(String),
+      ),
+    );
+  });
 
   it('says a supplier payment its approval chain kept pending went for approval', async () => {
     renderAt(<RecordPaymentPage />, '/erp/finance/record-payment?kind=disbursement&party=s1');
@@ -298,6 +390,26 @@ describe('Record payment', () => {
     const [first, second] = mocks.create.mock.calls.map((call) => call[2]);
     expect(typeof first).toBe('string');
     expect(second).toBe(first);
+  });
+
+  it('sends the same payment again after a reload that lost the answer', async () => {
+    const pay = async (error?: Error) => {
+      renderAt(<RecordPaymentPage />, '/erp/finance/record-payment?invoice=inv&party=c&amount=25');
+      const before = mocks.create.mock.calls.length;
+      if (error) mocks.create.mockRejectedValueOnce(error);
+      fireEvent.submit((screen.getByLabelText(/^Amount/) as HTMLInputElement).form!);
+      await waitFor(() => expect(mocks.create).toHaveBeenCalledTimes(before + 1));
+      if (error) await waitFor(() => expect(screen.getByText(error.message)).toBeTruthy());
+      else await waitFor(() => expect(location()).toContain('/payments'));
+      cleanup();
+      return mocks.create.mock.calls[before]![1] as Record<string, unknown>;
+    };
+    const lost = await pay(new Error('Network error'));
+    const resent = await pay();
+    expect(lost['idempotency_key']).toEqual(expect.any(String));
+    expect(resent).toEqual(lost);
+    const next = await pay();
+    expect(next['idempotency_key']).not.toBe(lost['idempotency_key']);
   });
 
   it('retries an allocation under the same key', async () => {

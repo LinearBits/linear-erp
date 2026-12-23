@@ -24,7 +24,6 @@ import { getAdminUrl } from '@/lib/adminUrl';
 import { subscribeAppLocation } from '@/lib/navigation/useAppLocation';
 import { ERP_PATHS, erpModulePath } from '@erp/erpPaths';
 import { hueForCategory, hueForName, initialsOf } from '@linearbits/sdk';
-import { humanize } from '@erp/kit/entity';
 import { CHORD_HINT_DELAY_MS, chordHint, ERP_NAV_CHORDS } from '@erp/kit/navChords';
 import {
   erpPrefsScopeKey,
@@ -32,14 +31,10 @@ import {
   useErpPrefs,
   withPinToggled,
 } from '@erp/hooks/useErpPrefs';
-import {
-  useErpBootstrap,
-  useErpCompany,
-  useErpRole,
-  useErpSession,
-} from '@erp/hooks/useErpSession';
+import { useErpBootstrap, useErpCompany, useErpSession } from '@erp/hooks/useErpSession';
 import { useErpCurrentWorkspace, useErpWorkspaces } from '@erp/hooks/useErpWorkspaces';
 import type { ErpModuleMenu } from '@erp/kit/moduleMenu';
+import { sessionRoleNames } from '@erp/kit/roleAccess';
 import { isModuleInProductMode } from '@/lib/navigation/productMode';
 import { ERP_MENU } from './moduleMenu';
 import {
@@ -202,7 +197,8 @@ export function WorkspaceSwitcher({
   const bootstrap = useErpBootstrap();
   const workspace = useErpCurrentWorkspace();
   const activeCompany = useErpCompany();
-  const role = useErpRole() ?? workspace?.role;
+  const roles = sessionRoleNames(bootstrap.data?.roles, bootstrap.data?.role ?? workspace?.role);
+  const role = roles.length > 1 ? `${roles[0]} +${roles.length - 1}` : roles[0];
 
   const isPersonal = session.status !== 'ready';
   const tenantName = workspace?.tenantName ?? 'Workspace';
@@ -211,7 +207,7 @@ export function WorkspaceSwitcher({
     ? directory.data?.workspaces.length
       ? `${directory.data.workspaces.length} company ${directory.data.workspaces.length === 1 ? 'workspace' : 'workspaces'}`
       : 'Personal workspace'
-    : [humanize(role ?? ''), activeCompany?.name ? tenantName : ''].filter(Boolean).join(' · ');
+    : [role ?? '', activeCompany?.name ? tenantName : ''].filter(Boolean).join(' · ');
   const companies = bootstrap.data?.companies ?? [];
   const companyId = (!isPersonal && session.selection.companyId) || bootstrap.data?.companyId || '';
 

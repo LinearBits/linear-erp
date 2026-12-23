@@ -23,6 +23,7 @@ vi.mock('@erp/components/RefPicker', () => ({
   }) => <input aria-label={label} value={value} onChange={(e) => onChange(e.target.value)} />,
 }));
 
+import { pollDelayMs } from '../lib/pettyApproval';
 import { PettyCashApproval } from './PettyCashApproval';
 
 const need = { sessionId: 's1', amount: 12, message: 'Needs a manager', refused: false };
@@ -39,14 +40,17 @@ function renderPanel(onApproved: (token: string) => void) {
   );
 }
 
-/** Lets the pending answers settle, then runs the next poll. */
+let polls = 0;
+
+/** Runs up to the next poll and lets its answer reach the screen. */
 async function nextPoll() {
   await act(async () => {
-    await vi.advanceTimersByTimeAsync(4000);
+    await vi.advanceTimersByTimeAsync(pollDelayMs(polls++) + 10);
   });
 }
 
 beforeEach(() => {
+  polls = 0;
   vi.useFakeTimers();
 });
 

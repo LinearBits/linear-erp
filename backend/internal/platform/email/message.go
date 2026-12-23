@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"crypto/rand"
+	"crypto/sha256"
 	"encoding/base64"
 	"encoding/hex"
 	"errors"
@@ -13,6 +14,7 @@ import (
 	"mime/quotedprintable"
 	"net/mail"
 	"net/textproto"
+	"net/url"
 	"strings"
 	"time"
 )
@@ -25,15 +27,29 @@ var ErrNotConfigured = errors.New("email delivery is not configured")
 // Message is one outbound email. Addresses are bare ("a@example.com"); at
 // least one recipient and one of HTML or Text are required.
 type Message struct {
-	To      []string
-	Cc      []string
-	Bcc     []string
-	ReplyTo string
-	Subject string
-	HTML    string
-	Text    string
+	To  []string
+	Cc  []string
+	Bcc []string
+	// FromName is the name shown as the sender, before the configured sending
+	// address: the company the mail is from. Empty keeps the configured name.
+	FromName string
+	ReplyTo  string
+	Subject  string
+	HTML     string
+	Text     string
 
 	Attachments []Attachment
+
+	// UnsubscribeURL stops mail like this for its reader; mail programs offer
+	// it as a button. A message that carries one goes to many people, so it
+	// leaves through the company's own mail server or not at all.
+	UnsubscribeURL string
+
+	// IdempotencyKey names this delivery. A repeated call with the same key is
+	// the same mail: Resend answers it with the first result, and over SMTP it
+	// carries the same Message-ID, which mail servers fold into one. Empty makes
+	// every call a delivery of its own.
+	IdempotencyKey string
 }
 
 // Attachment is a file sent with a Message.
@@ -76,8 +92,13 @@ func (m Message) validate() error {
 			return fmt.Errorf("invalid email address %q", address)
 		}
 	}
-	if strings.ContainsAny(m.Subject, "\r\n") {
-		return errors.New("invalid CR/LF in email subject")
+	if strings.ContainsAny(m.Subject+m.FromName, "\r\n") {
+		return errors.New("invalid CR/LF in email subject or sender name")
+	}
+	if m.UnsubscribeURL != "" {
+		if u, err := url.Parse(m.UnsubscribeURL); err != nil || (u.Scheme != "https" && u.Scheme != "http") || strings.ContainsAny(m.UnsubscribeURL, "<> \r\n") {
+			return errors.New("invalid unsubscribe address")
+		}
 	}
 	for _, attachment := range m.Attachments {
 		if attachment.Filename == "" || strings.ContainsAny(attachment.Filename+attachment.ContentType, "\r\n") {
@@ -90,13 +111,31 @@ func (m Message) validate() error {
 	return nil
 }
 
-// newMessageID returns a Message-ID in the sender's domain.
-func newMessageID(from string) (string, error) {
+// from is the From header value: the configured sender under FromName.
+func (m Message) from(configured string) string {
+	name := strings.TrimSpace(m.FromName)
+	if name == "" {
+		return configured
+	}
+	parsed, err := mail.ParseAddress(configured)
+	if err != nil {
+		return configured
+	}
+	return (&mail.Address{Name: name, Address: parsed.Address}).String()
+}
+
+// newMessageID returns a Message-ID in the sender's domain: the one key
+// stands for, or a new one.
+func newMessageID(from, key string) (string, error) {
 	domain := "localhost"
 	if parsed, err := mail.ParseAddress(from); err == nil {
 		if _, host, found := strings.Cut(parsed.Address, "@"); found && host != "" {
 			domain = host
 		}
+	}
+	if key != "" {
+		sum := sha256.Sum256([]byte(key))
+		return "<" + hex.EncodeToString(sum[:16]) + "@" + domain + ">", nil
 	}
 	random := make([]byte, 16)
 	if _, err := rand.Read(random); err != nil {
@@ -115,13 +154,17 @@ func (m Message) compose(from, messageID string, now time.Time) ([]byte, error) 
 			fmt.Fprintf(&out, "%s: %s\r\n", name, value)
 		}
 	}
-	header("From", from)
+	header("From", m.from(from))
 	header("To", strings.Join(m.To, ", "))
 	header("Cc", strings.Join(m.Cc, ", "))
 	header("Reply-To", m.ReplyTo)
 	header("Subject", mime.QEncoding.Encode("utf-8", m.Subject))
 	header("Date", now.Format(time.RFC1123Z))
 	header("Message-ID", messageID)
+	if m.UnsubscribeURL != "" {
+		header("List-Unsubscribe", "<"+m.UnsubscribeURL+">")
+		header("List-Unsubscribe-Post", "List-Unsubscribe=One-Click")
+	}
 	header("MIME-Version", "1.0")
 
 	contentType, body, err := m.body()

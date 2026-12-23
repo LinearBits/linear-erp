@@ -97,30 +97,39 @@ func (s *DefaultService) postStockCount(ctx context.Context, resolved tenant.Res
 		if err != nil {
 			return err
 		}
-		lines, err := stockCountVarianceLines(items, warehouseID)
+		posting, err := s.stockCountPosting(txCtx, resolved, items, warehouseID)
 		if err != nil {
 			return err
 		}
-		if err := s.refuseTrackedLines(txCtx, "a stock count variance", lines); err != nil {
+		lines := posting.variances
+		if err := refuseSupersededStockCount(txCtx, resolved, countID, warehouseID, posting.lines); err != nil {
 			return err
 		}
-		if err := refuseSupersededStockCount(txCtx, resolved, countID, warehouseID, lines); err != nil {
+		if err := s.refuseCountedLater(txCtx, resolved, countID, posting.lines, false); err != nil {
 			return err
 		}
-		if err := s.checkStockCountAdjustmentPolicy(txCtx, lines, tenant.FromContext(txCtx).Role, limits); err != nil {
+		if err := s.refuseLateEntries(txCtx, resolved, warehouseID, items, posting.lines); err != nil {
 			return err
 		}
-		if len(lines) > 0 {
+		if err := s.checkStockCountAdjustmentPolicy(txCtx, posting.judged, tenant.FromContext(txCtx).Role, limits); err != nil {
+			return err
+		}
+		now := time.Now()
+		if len(posting.lines) > 0 {
+			if err := s.moveCountedSerials(txCtx, resolved, posting, "Stock count "+number, now); err != nil {
+				return err
+			}
 			// One batch shares a single idempotency check for this count; each
 			// line moves (and is booked) at the average cost read under the
 			// product's cost lock.
 			moved, err := s.AtomicStockUpdate(txCtx, types.AtomicStockUpdateRequest{
-				Items:           lines,
+				Items:           posting.lines,
 				MovementType:    "adjustment",
 				Reason:          "Stock count",
-				ReferenceType:   "stock_count",
+				ReferenceType:   stockCountReference,
 				ReferenceID:     countID,
 				ReferenceNumber: number,
+				SerialsLocked:   true,
 			})
 			if err != nil {
 				return err
@@ -130,7 +139,6 @@ func (s *DefaultService) postStockCount(ctx context.Context, resolved tenant.Res
 				return err
 			}
 		}
-		now := time.Now()
 		if _, err := repo.Update(txCtx, "StockCount", countID, map[string]any{
 			"status":      "approved",
 			"approved_by": approvedBy,
@@ -211,7 +219,7 @@ func (s *DefaultService) cancelLockedStockCount(ctx context.Context, resolved te
 // expected quantity) and applied with approveStockCount; an approved count is
 // part of the stock ledger and is never deleted.
 func stockCountBeforeCreateHook(context.Context, map[string]any) error {
-	return apperr.Validation("record a stock count with createStockCount")
+	return apperr.Validation("record a stock count with createStockCount, or start one with startStockCount")
 }
 
 // stockCountBeforeUpdateHook keeps a generic write to the header (notes) off
@@ -250,7 +258,7 @@ func (s *DefaultService) stockCountBeforeUpdateHook(ctx context.Context, id stri
 }
 
 var stockCountFixedFields = []string{
-	"count_number", "counted_at", "counted_by", "count_type", "approved_by", "approved_at", "raw_payload", "created_by_id",
+	"count_number", "counted_at", "counted_by", "count_type", "approved_by", "approved_at", "completed_at", "part", "raw_payload", "created_by_id",
 }
 
 func stockCountBeforeDeleteHook(repo plugincaps.CRUDPort) func(context.Context, string) error {

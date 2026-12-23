@@ -97,8 +97,13 @@ type Scope struct {
 	BaseRoleType string // custom role inheritance base (from enriched JWT)
 	EmployeeID   string // employee identity (from enriched JWT, avoids DB lookup)
 	RoleID       string // custom role record ID (from enriched JWT)
-	CustomerID   string
-	SignupMode   string
+	// Role, BaseRoleType and RoleID are the strongest role the caller holds
+	// here; Held is the rest (nil for one role in every branch). A
+	// permission, limit or record rule goes through Grants, which returns
+	// every role.
+	Held       *HeldRoles
+	CustomerID string
+	SignupMode string
 	// TillRegisterID is the register a till sign-in is bound to (empty for
 	// any other sign-in): such a caller opens sessions only on it.
 	TillRegisterID string
@@ -414,6 +419,7 @@ func ResolveScopeWithOptions(
 			BaseRoleType:              scope.BaseRoleType,
 			EmployeeID:                scope.EmployeeID,
 			RoleID:                    scope.RoleID,
+			Held:                      scope.Held,
 			CustomerID:                scope.CustomerID,
 			TillRegisterID:            scope.TillRegisterID,
 			SignupMode:                scope.SignupMode,

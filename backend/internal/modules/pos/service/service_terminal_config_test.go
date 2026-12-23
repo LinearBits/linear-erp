@@ -67,7 +67,7 @@ func TestGetPosTerminalConfigCarriesCompanySettings(t *testing.T) {
 	repo.Seed("Register", map[string]any{"id": "reg", "tenant_id": "tenant", "company_id": "company"})
 	for key, value := range map[string]any{
 		possettings.KeyOpeningFloatApprovalAbove: "250", possettings.KeyMaxDiscountPctCashier: 15.0,
-		possettings.KeyAcceptCard: "false",
+		possettings.KeyAcceptCard: "false", possettings.KeyOfferBankTransfer: "true",
 	} {
 		repo.Seed("SystemSetting", map[string]any{
 			"id": key, "tenant_id": "tenant", "company_id": "company",
@@ -87,5 +87,8 @@ func TestGetPosTerminalConfigCarriesCompanySettings(t *testing.T) {
 	tenders, _ := out.CompanySettings["accepted_tenders"].(map[string]any)
 	if tenders["card"] != false || tenders["cash"] != true {
 		t.Fatalf("accepted_tenders = %v, want card off, cash on", tenders)
+	}
+	if tenders["bank_transfer"] != true || tenders["mobile_payment"] != false || tenders["check"] != false {
+		t.Fatalf("accepted_tenders = %v, want only the bank transfer offered", tenders)
 	}
 }

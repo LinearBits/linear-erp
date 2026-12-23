@@ -46,9 +46,18 @@ People never get a second ERP credential:
   visitor in with LinearBits, then joins the workspace in one click through
   `GET /api/erp/invitations/by-token` and `POST /api/erp/invitations/accept-token`. The invitation
   email must match the account's verified email. In Access → People, an administrator who can grant
-  the invited role can renew a waiting or expired invitation and copy its replacement link. The
+  every invited role can renew a waiting or expired invitation and copy its replacement link. The
   earlier link expires immediately. Expired invitations do not appear in the recipient’s workspace picker.
-- `/erp/customer-signup` opens the LinearBits sign-up and continues to `/erp/onboarding`.
+- The workspace list shows a workspace its owner deleted until the date it can be restored, and
+  brings it back through `POST /api/erp/workspaces/restore`.
+- `/erp/customer-signup` opens the LinearBits sign-up and continues to `/erp/onboarding`. With
+  `?company=` its reader is a business's customer, and it says they need no account.
+- A company's own customers need no account. `/erp/book/<link>`, `/erp/shared#<token>` (one document),
+  `/erp/my/<link>` (a customer's own page, opened by a one-time link in an email), `/erp/order/<link>`
+  (a restaurant's menu) and `/erp/order/status#<token>` (one order from it) are drawn by
+  `shell/public/CompanyPage.tsx` in the company's name; the host leaves its header, search, sign-in
+  and notices out for those addresses (`web/src/shell/companyPage.ts` in linear-bits). Add a new page
+  of this kind to both.
 - The bootstrap's `authMode` is `linearbits` when embedded. In that mode the Access SSO, Sessions and
   two-step pages are read-only (saved policies are kept but not applied), password reset tools are
   hidden, and the server answers them with `409 managed_by_linearbits`.
@@ -71,7 +80,7 @@ One rule decides each step, so the workspace list, the API, and the screens alwa
 
 - **Who may enter:** `PadIdentity.AccessError` (`backend/erp/pad_identity.go`) admits a member to both `/api/erp/*` and `/api/v1/*`. `erpbridge.NewPadSessionResolver` maps the LinearBits profile to it.
 - **Which account:** a member holds one ERP account per workspace (`workspaceAccounts`, `backend/erp/bridge_workspaces.go`). A request naming no workspace acts only as an account in none, never as an ERP platform operator's.
-- **Which role:** `workspaceRole` (`backend/erp/workspace_role.go`) uses ERP's own sign-in rule: the strongest grant in effect for the workspace and company. `/api/v1/bootstrap/context` reports it as `role`, and screens read it with `useErpRole()`, never from the workspace list. The server still authorizes every call.
+- **Which roles:** `workspaceRole` (`backend/erp/workspace_role.go`) uses ERP's own sign-in rule: every grant in effect for the workspace and company, the strongest first. `/api/v1/bootstrap/context` reports the strongest as `role` (screens read it with `useErpRole()`) and all of them as `roles`, never the workspace list. What each role allows [adds up](../../../docs/ARCHITECTURE.md#several-roles). `hiddenFields` and `readOnlyFields` name what the roles [keep back](../../../docs/ARCHITECTURE.md#rules-on-a-role): entity lists, forms and record sheets leave those out by themselves, and a screen of its own asks `useFieldShown()` (`hooks/useRoleView.ts`). `useOwnBranches()` there lists the branches somebody is held to. The server still authorizes every call.
 - **Operator routes:** `platformPathPrefixes` in `session_auth.go` lists the routes that act as the operator. Add a prefix there when ERP mounts another operator surface.
 
 Resolved sessions are cached for 10 seconds per member. Joining a workspace or creating one clears that member's entries at once (`sessionClaimsCache.forget`).
@@ -216,6 +225,36 @@ the `fields` it shows and the detail sheet loads the full record.
 
 The workflow designer is built on Learn's React Flow foundation (`@xyflow/react`,
 `ensureReactFlowCssLoaded`, the canvas dot grid, and edge styling), not on linear-erp's studio.
+
+## Extending another module's records
+
+A module adds to another module's record pages with `recordExtensions`. The page names the record and places the parts; it does not know which modules fill them.
+
+```ts
+recordExtensions: [
+  {
+    id: 'points',
+    slot: 'panel', // 'panel', 'tab' or 'action'
+    entity: 'Customer',
+    title: 'Loyalty',
+    icon: Award,
+    permission: 'loyalty_accounts:view',
+    load: () => import('./components/CustomerPointsPanel'),
+  },
+],
+```
+
+| Slot     | Where it shows                                                                       | What `load` returns                                                       |
+| -------- | ------------------------------------------------------------------------------------ | ------------------------------------------------------------------------- |
+| `panel`  | A section among the record's own                                                     | The section's body, without a frame                                       |
+| `tab`    | The page's tab bar, as `?tab=<module>-<id>`; a folded section on a page without tabs | The tab's body                                                            |
+| `action` | A button beside the record's own                                                     | A sheet, mounted when the button is pressed; it calls `onClose` when done |
+
+- Every body gets `entity`, `recordId`, `record` and `onChanged`. Call `onChanged` after a write, so the page reads the record again. Types are `RecordExtensionProps` and `RecordActionProps` in `@linearbits/sdk`.
+- A part shows only when the company has the module on and the viewer holds its `permission`. The code loads when it is shown, and a part that breaks fails inside its own section.
+- The slots are in [`components/RecordExtensions.tsx`](components/RecordExtensions.tsx): `RecordPanels`, `RecordActions`, `useRecordTabs` and `RecordTab`. They are on the customer, supplier, product, employee, project, purchase order and sales document pages, and in every record's detail sheet. A new record page places them too.
+- A list of records that point at this one needs no extension: **Related records** finds them from `ref` fields.
+- To check or react to a write, extend the record [on the server](../../../docs/DEVELOPMENT.md#extend-another-modules-records).
 
 ## Imported apps
 
@@ -450,6 +489,11 @@ The ERP follows Supabase Studio's monochrome architectural language (`styles/erp
   `createPage` sends "New", `n`, and `?new=1` to one (journals open the journal composer).
   `moduleRegistry.test.ts` checks both name a page of the same module. A page that replaces the
   record sheet can still show `<RelatedRecords entity id />`.
+- **A company's own fields.** The bootstrap's `customFields` become ordinary surface fields under
+  `custom_fields.<key>` (`kit/customFields.ts`), so generic lists, filters, forms, imports and
+  exports show them without a change. A record page of its own places
+  `<CustomFieldsSection entity record permission />`, and a form of its own uses
+  `useCustomFieldDraft` with `<CustomFieldInputs>` (`components/CustomFields.tsx`).
 - **Shared page helpers.** `components/printFrame.ts` prints a document or one element from a hidden
   frame (`printHtml`, `printElement`, `downloadHtml`); `components/pageKeys.ts` has
   `isTypingTarget`, `isBehindModal`, `usePageKeys`, `usePageShortcuts`, `useSlashFocus`, and
@@ -523,7 +567,8 @@ The ERP follows Supabase Studio's monochrome architectural language (`styles/erp
   `show`, `seconds`, `timeZone`, `locale` (the language of a `relative` time), `className`) renders
   a `<time dateTime>` with the full date and time as its tooltip, in the browser or on the server
   (`renderToStaticMarkup`). `show` is `datetime` (default) | `date` | `short` (no year, for chips) |
-  `day` (a date field's calendar day: the API's `2026-11-30T00:00:00Z` stays Nov 30 in every zone) |
+  `day` (a date field's calendar day: the API's `2026-11-30T00:00:00Z` stays Nov 30 in every zone,
+  and any other instant is the company's day, the rule the server uses; `fieldDayOf` in `kit/days.ts`) |
   `time` | `relative` ("5 min. ago" within a week, the date and time beyond) | `age` ("12 days",
   kept current on the shared clock). Entity date and datetime cells render through it (a
   date field with `show="day"`, so its cell, CSV, and tooltip keep the written calendar day). Never show
@@ -698,7 +743,7 @@ The ERP follows Supabase Studio's monochrome architectural language (`styles/erp
 - **Navigation.** The unified persistent `PlatformSidebar` (`ErpSidebarHost`) shows hued module
   chips, pinned screens, foldable categories, and collapses to an icon strip (`[`). `⌘K` opens the
   unified Command & Search Palette (`GlobalSearchDialog`) across Learn, Jobs, Admin, and every ERP
-  module/screen (including recent screens, "New <record>" actions, and "My role & permissions").
+  module/screen (including recent screens, "New <record>" actions, and "My roles & permissions").
   Two-key `g` + letter chords (`kit/navChords.ts`, `shell/useNavChords.ts`, `shell/ErpChordHud.tsx`)
   work in every rail: each Learn and Jobs row in `shell/TechPrepRail.tsx` declares its own `chord`
   letter, unique within that rail, and `shell/useErpNavChords.ts` limits the ERP set to modules the
@@ -710,7 +755,7 @@ The ERP follows Supabase Studio's monochrome architectural language (`styles/erp
   categories, pins, recents, and hidden columns live in `hooks/useErpPrefs.ts` (backed by
   `createModuleStateStore`).
 - **Role inspector, resilience & undo.** `RoleAccessSheet` (`components/RoleAccessSheet.tsx`,
-  `kit/roleAccess.ts`, opened from View Options or `⌘K`) shows the viewer's active role, allowed vs.
+  `kit/roleAccess.ts`, opened from View Options or `⌘K`) shows the viewer's roles in the company, allowed vs.
   restricted actions grouped by area, and live search. `ErpResilienceBanners`
   (`shell/ErpResilienceBanners.tsx`, `hooks/useErpResilience.ts`, `@erp-platform/api/clockSkew.ts`)
   monitors offline connectivity with retry, live WebSocket reconnection, and passive HTTP `Date`

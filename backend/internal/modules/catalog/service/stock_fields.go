@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"maps"
+	"math"
 	"strconv"
 	"strings"
 
@@ -11,6 +12,7 @@ import (
 	"github.com/LinearBits/linear-erp/internal/platform/catalogrow"
 	"github.com/LinearBits/linear-erp/internal/platform/entitypolicy"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
+	"github.com/LinearBits/linear-erp/internal/platform/itemcode"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
 )
 
@@ -42,6 +44,14 @@ func rejectNegativePrices(data map[string]any, fields []string) error {
 	return nil
 }
 
+// rejectInvalidMinAge refuses an age check for an age no buyer has (0: none set).
+func rejectInvalidMinAge(data map[string]any) error {
+	if v, ok := conv.AsFloat64(data["min_age"]); ok && (v < 0 || v > 99 || v != math.Trunc(v)) {
+		return apperr.Validation("min_age must be a whole number of years up to 99")
+	}
+	return nil
+}
+
 // productOnCreate fixes the inventory account a new product is carried in
 // (the one chosen, else the default for its product type).
 func productOnCreate(_ context.Context, data map[string]any) error {
@@ -49,6 +59,24 @@ func productOnCreate(_ context.Context, data map[string]any) error {
 		return err
 	}
 	if err := rejectNegativePrices(data, productPriceFields); err != nil {
+		return err
+	}
+	if err := rejectNegativePrices(data, reorderFields); err != nil {
+		return err
+	}
+	if err := keepBundleUnstocked(nil, data); err != nil {
+		return err
+	}
+	if err := guardPacks(data); err != nil {
+		return err
+	}
+	if err := guardProductTracking(nil, data); err != nil {
+		return err
+	}
+	if err := rejectInvalidMinAge(data); err != nil {
+		return err
+	}
+	if err := itemcode.Tidy(data, nil); err != nil {
 		return err
 	}
 	if _, ok := data["is_active"]; !ok {
@@ -75,6 +103,18 @@ func (s *DefaultService) productOnUpdate(ctx context.Context, id string, data ma
 	if err := rejectNegativePrices(data, productPriceFields); err != nil {
 		return err
 	}
+	if err := rejectNegativePrices(data, reorderFields); err != nil {
+		return err
+	}
+	if err := guardPacks(data); err != nil {
+		return err
+	}
+	if err := rejectInvalidMinAge(data); err != nil {
+		return err
+	}
+	if err := s.tidyItemCode(ctx, id, data); err != nil {
+		return err
+	}
 	if raw, present := data["inventory_account"]; present {
 		acct, ok := plugincaps.NormalizeInventoryAccount(conv.AsString(raw))
 		if !ok {
@@ -82,11 +122,29 @@ func (s *DefaultService) productOnUpdate(ctx context.Context, id string, data ma
 		}
 		data["inventory_account"] = acct
 	}
+	var stored map[string]any
+	if touchesTracking(data) {
+		var err error
+		if stored, err = s.repo.Get(ctx, "Product", id); err != nil {
+			return err
+		}
+		if err := keepBundleUnstocked(stored, data); err != nil {
+			return err
+		}
+	}
 	if err := s.guardStockFields(ctx, "Product", id, data, productStockBoundFields); err != nil {
 		return err
 	}
 	if err := s.guardStockTrackingType(ctx, id, data); err != nil {
 		return err
+	}
+	if stored != nil {
+		if err := guardProductTracking(stored, data); err != nil {
+			return err
+		}
+		if err := s.guardPartUse(ctx, id, stored, data); err != nil {
+			return err
+		}
 	}
 	if err := s.guardNegativeStock(ctx, data); err != nil {
 		return err
@@ -100,6 +158,21 @@ func (s *DefaultService) productOnUpdate(ctx context.Context, id string, data ma
 	return s.recordPriceChange(ctx, id, data)
 }
 
+// tidyItemCode checks a new classification code against the list the product
+// already names, and the other way round.
+func (s *DefaultService) tidyItemCode(ctx context.Context, id string, data map[string]any) error {
+	_, code := data[itemcode.FieldCode]
+	_, list := data[itemcode.FieldList]
+	var stored map[string]any
+	if code != list {
+		var err error
+		if stored, err = s.repo.Get(ctx, "Product", id); err != nil {
+			return err
+		}
+	}
+	return itemcode.Tidy(data, stored)
+}
+
 func (s *DefaultService) variantOnUpdate(ctx context.Context, id string, data map[string]any) error {
 	if err := rejectVariantInventoryWrite(data); err != nil {
 		return err
@@ -107,8 +180,28 @@ func (s *DefaultService) variantOnUpdate(ctx context.Context, id string, data ma
 	if err := rejectNegativePrices(data, variantPriceFields); err != nil {
 		return err
 	}
+	if err := rejectNegativePrices(data, reorderFields); err != nil {
+		return err
+	}
+	if err := guardPacks(data); err != nil {
+		return err
+	}
 	if err := s.guardStockFields(ctx, "ProductVariant", id, data, variantStockBoundFields); err != nil {
 		return err
+	}
+	if tracked(data) {
+		stored, err := s.repo.Get(ctx, "ProductVariant", id)
+		if err != nil {
+			return err
+		}
+		if err := s.guardVariantTracking(ctx, stored, data); err != nil {
+			return err
+		}
+		if turnedOn(stored, data, "track_serial_numbers") {
+			if err := s.refuseSerialPart(ctx, "component_variant_id", id); err != nil {
+				return err
+			}
+		}
 	}
 	if err := s.refuseVariantMoveOverProductStock(ctx, id, data); err != nil {
 		return err
@@ -170,7 +263,7 @@ func (s *DefaultService) guardStockFields(
 		}
 		return nil
 	}
-	return apperr.Validation(strings.Join(changed, ", ") + " cannot change once the product has stock movements")
+	return apperr.Validation(labelledFields(changed) + " cannot change once the product has stock movements")
 }
 
 // guardStockTrackingType refuses a product_type change that starts or stops

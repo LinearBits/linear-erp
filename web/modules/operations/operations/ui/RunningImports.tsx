@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Btn, chromeText, cn, ConfirmDialog, Meter, useToast } from '@linearbits/sdk/ui';
+import { Btn, chromeText, cn, ConfirmDialog, focusRing, Meter, useToast } from '@linearbits/sdk/ui';
 import { erpModulePath } from '@erp/erpPaths';
 import type { ErpRecord } from '@erp/kit/entity';
 import { countOf, formatCount, formatPercent } from '@erp/kit/format';
@@ -8,7 +8,14 @@ import { invalidateErpResources } from '@erp-platform/api/useErpResource';
 import { useErpCan } from '@erp/hooks/useErpSession';
 import { useFocusRescue } from '@erp/components/focusRescue';
 import { LoadFailed } from '@erp/components/HubParts';
-import { importPercent, isStale, recordNumber, recordText } from '../lib/importMonitor';
+import {
+  importPercent,
+  isStale,
+  recordNumber,
+  recordText,
+  runsOnServer,
+} from '../lib/importMonitor';
+import { moveImport } from '../lib/importRun';
 import { ImportStatus, PanelEmpty, PanelLink, PanelSkeleton } from './PanelParts';
 
 /**
@@ -33,20 +40,29 @@ function useCountChange(count: number | null): string {
   return said;
 }
 
+/** Whether it can be ended here: any the server runs, one a browser ran once it is silent. */
+function canEnd(record: ErpRecord): boolean {
+  if (recordText(record, 'status') === 'rolling_back') return false;
+  return runsOnServer(record) || isStale(record);
+}
+
 /**
- * Imports still running, each with its progress bar, row and batch counts,
- * and (once it has not moved for 15 minutes) a way to mark it cancelled.
+ * Imports still running, each with its progress bar and row counts, and a way
+ * to stop it. One that a browser ran can only be marked cancelled, once it has
+ * not moved for 15 minutes.
  */
 export function RunningImports({
   running,
   loading,
   error,
   onRetry,
+  onOpen,
 }: {
   readonly running: readonly ErpRecord[];
   readonly loading: boolean;
   readonly error: string | null;
   readonly onRetry: () => void;
+  readonly onOpen: (record: ErpRecord) => void;
 }) {
   const can = useErpCan();
   const toast = useToast();
@@ -65,13 +81,16 @@ export function RunningImports({
     if (!id) return;
     setBusyId(id);
     try {
-      await updateEntity('ImportHistory', id, {
-        status: 'cancelled',
-        completed_at: new Date().toISOString(),
-      });
+      if (runsOnServer(record)) await moveImport('cancelImport', id);
+      else {
+        await updateEntity('ImportHistory', id, {
+          status: 'cancelled',
+          completed_at: new Date().toISOString(),
+        });
+      }
       invalidateErpResources('entity:ImportHistory:');
       rescueAfterCancel();
-      toast.push('Import marked cancelled', 'success');
+      toast.push(runsOnServer(record) ? 'Import stopped' : 'Import marked cancelled', 'success');
     } catch (err) {
       toast.push(
         err instanceof Error && err.message ? err.message : 'Could not cancel it.',
@@ -84,8 +103,9 @@ export function RunningImports({
   };
 
   const confirming =
-    running.find((r) => confirmId !== null && String(r.id ?? '') === confirmId && isStale(r)) ??
+    running.find((r) => confirmId !== null && String(r.id ?? '') === confirmId && canEnd(r)) ??
     null;
+  const stopping = confirming !== null && runsOnServer(confirming);
   const confirmingName = confirming ? recordText(confirming, 'file_name') || 'this import' : '';
 
   return (
@@ -122,9 +142,18 @@ export function RunningImports({
                   className="flex flex-col gap-1.5 px-[var(--erp-panel-pad,0.75rem)] py-2.5"
                 >
                   <div className="flex flex-wrap items-center gap-2">
-                    <span className={cn(chromeText.sm, 'min-w-0 truncate font-medium text-ink')}>
+                    <button
+                      type="button"
+                      tabIndex={0}
+                      onClick={() => onOpen(record)}
+                      className={cn(
+                        chromeText.sm,
+                        focusRing,
+                        'min-w-0 truncate font-medium text-ink hover:underline',
+                      )}
+                    >
                       {recordText(record, 'file_name') || 'Import'}
-                    </span>
+                    </button>
                     <span className={cn(chromeText.xs, 'text-ink3')}>
                       {recordText(record, 'entity_label')}
                     </span>
@@ -152,7 +181,7 @@ export function RunningImports({
                     )}
                     <span>{`${formatCount(failed)} left out`}</span>
                     {stale && <span className="text-warn">No progress for 15 minutes</span>}
-                    {stale && canCancel && (
+                    {canCancel && canEnd(record) && (
                       <Btn
                         size="xs"
                         variant="danger"
@@ -160,7 +189,7 @@ export function RunningImports({
                         loading={busyId === id}
                         onClick={() => setConfirmId(id)}
                       >
-                        Mark cancelled
+                        {runsOnServer(record) ? 'Stop' : 'Mark cancelled'}
                       </Btn>
                     )}
                   </p>
@@ -172,9 +201,13 @@ export function RunningImports({
       </div>
       <ConfirmDialog
         open={confirming !== null}
-        title={`Mark ${confirmingName} cancelled?`}
-        body="It stops counting as running. Rows it already brought in stay imported."
-        confirmLabel="Mark cancelled"
+        title={stopping ? `Stop ${confirmingName}?` : `Mark ${confirmingName} cancelled?`}
+        body={
+          stopping
+            ? 'Rows that are already in stay. It can go on later, or be undone.'
+            : 'It stops counting as running. Rows it already brought in stay imported.'
+        }
+        confirmLabel={stopping ? 'Stop import' : 'Mark cancelled'}
         cancelLabel="Leave it running"
         busy={busyId !== null}
         onConfirm={() => {

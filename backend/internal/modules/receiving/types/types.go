@@ -17,6 +17,7 @@ func PluginSpec() entityplugin.Spec {
 		CatalogStatus:    "production",
 		EnabledByDefault: true,
 		Requires: []pluginkit.Capability{
+			plugincaps.CapAuthorization,
 			plugincaps.CapInventoryStock,
 			plugincaps.CapPurchasingReceive,
 			plugincaps.CapInventoryTracking,
@@ -35,11 +36,22 @@ func PluginSpec() entityplugin.Spec {
 // purchase order line (po_line_id), or else its product (and variant), which
 // takes the first line of that product with quantity still open.
 type ReceivePurchaseOrderLine struct {
-	PurchaseOrderLineID string  `json:"po_line_id,omitempty"`
-	ProductID           string  `json:"product_id,omitempty"`
-	VariantID           string  `json:"variant_id,omitempty"`
-	Quantity            float64 `json:"quantity"`
+	PurchaseOrderLineID string `json:"po_line_id,omitempty"`
+	ProductID           string `json:"product_id,omitempty"`
+	VariantID           string `json:"variant_id,omitempty"`
+	// Quantity is in the product's own unit; a line in packs may leave it out.
+	Quantity float64 `json:"quantity"`
+	InPacks
 	Tracking
+}
+
+// InPacks is a received quantity entered in packs: PackQuantity of
+// UnitOfMeasure, each holding UnitsPerPack of the product's own unit (the
+// order line's pack, else the product's, when it is left out).
+type InPacks struct {
+	UnitOfMeasure string  `json:"unit_of_measure,omitempty"`
+	UnitsPerPack  float64 `json:"units_per_pack,omitempty"`
+	PackQuantity  float64 `json:"pack_quantity,omitempty"`
 }
 
 // Tracking is what a line of a serial- or batch-tracked product records:
@@ -92,6 +104,9 @@ type QuickReceiveLine struct {
 	Quantity    float64 `json:"quantity"`
 	// UnitCost is the supplier's price per unit in the company base currency.
 	UnitCost float64 `json:"unit_cost"`
+	InPacks
+	// PackCost is the supplier's price of one pack, for a line in packs.
+	PackCost float64 `json:"pack_cost,omitempty"`
 	Tracking
 }
 

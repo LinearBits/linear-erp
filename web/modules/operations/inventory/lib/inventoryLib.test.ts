@@ -180,6 +180,7 @@ describe('landed costs', () => {
     const built = buildLandedCostPayload({
       receiptId: 'gr1',
       method: 'by_quantity',
+      reference: ' BL-7 ',
       lines: [
         { type: 'freight', description: ' Truck ', amount: '10.005' },
         { type: 'duty', description: '', amount: '' },
@@ -190,6 +191,7 @@ describe('landed costs', () => {
       payload: {
         goods_receipt_id: 'gr1',
         allocation_method: 'by_quantity',
+        bill_reference: 'BL-7',
         costs: [{ cost_type: 'freight', description: 'Truck', amount: 10.01 }],
       },
     });
@@ -197,11 +199,14 @@ describe('landed costs', () => {
 
   it('refuses incomplete drafts', () => {
     const lines = [{ type: 'freight' as const, description: '', amount: '5' }];
-    expect(buildLandedCostPayload({ receiptId: '', method: 'by_value', lines }).ok).toBe(false);
+    expect(
+      buildLandedCostPayload({ receiptId: '', method: 'by_value', reference: '', lines }).ok,
+    ).toBe(false);
     expect(
       buildLandedCostPayload({
         receiptId: 'g',
         method: 'by_value',
+        reference: '',
         lines: [{ ...lines[0]!, amount: '-1' }],
       }),
     ).toEqual({ ok: false, error: 'Every cost needs an amount above zero.', line: 0 });
@@ -209,6 +214,7 @@ describe('landed costs', () => {
       buildLandedCostPayload({
         receiptId: 'g',
         method: 'by_value',
+        reference: '',
         lines: [{ ...lines[0]!, amount: '' }],
       }).ok,
     ).toBe(false);
@@ -216,6 +222,7 @@ describe('landed costs', () => {
       buildLandedCostPayload({
         receiptId: 'g',
         method: 'by_value',
+        reference: '',
         lines: [{ ...lines[0]!, amount: '0.001' }],
       }).ok,
     ).toBe(false);
@@ -228,10 +235,13 @@ describe('landed costs', () => {
       buildLandedCostPayload({
         receiptId: 'g',
         method: 'by_value',
+        reference: '',
         lines: [line, { ...line, amount: '' }, { ...line, amount: '0.001' }],
       }),
     ).toEqual({ ok: false, error: 'Amounts must be at least 0.01.', line: 2 });
-    expect(buildLandedCostPayload({ receiptId: '', method: 'by_value', lines: [line] })).toEqual({
+    expect(
+      buildLandedCostPayload({ receiptId: '', method: 'by_value', reference: '', lines: [line] }),
+    ).toEqual({
       ok: false,
       error: 'Pick the received goods receipt.',
     });

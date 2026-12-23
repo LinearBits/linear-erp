@@ -9,6 +9,7 @@ import { invalidateErpResources } from '@erp-platform/api/useErpResource';
 import { ErpFormError } from '@erp/components/ErpFormError';
 import { ErpStack } from '@erp/components/PageKit';
 import { errorText } from '../lib/format';
+import { restoreUntilText, useWorkspaceCopies } from '../lib/workspaceCopy';
 import { SettingsSection } from '../ui/SettingsSection';
 
 /** The owner's way to delete the whole workspace, confirmed by typing its name. */
@@ -18,6 +19,7 @@ export function DangerZoneSection({ workspaceName }: { readonly workspaceName: s
   const [confirmText, setConfirmText] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const restoreDays = useWorkspaceCopies().data?.restoreDays ?? 0;
   const matches = workspaceName.trim().length > 0 && confirmText.trim() === workspaceName.trim();
 
   const handleDelete = async (e: FormEvent) => {
@@ -42,9 +44,9 @@ export function DangerZoneSection({ workspaceName }: { readonly workspaceName: s
 
   return (
     <SettingsSection
-      title="Danger zone"
+      title="Delete the workspace"
       icon={AlertTriangleIcon}
-      description="Soft-delete this tenant workspace and deactivate member access. Any active or trialing subscription must be canceled under Billing before deletion is allowed."
+      description={`Everyone loses access at once, in every company. ${restoreUntilText(restoreDays)} Make a copy first if you need the records, and cancel your subscription under Billing.`}
     >
       {error && <ErpFormError>{error}</ErpFormError>}
       <ErpStack

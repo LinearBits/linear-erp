@@ -1,5 +1,14 @@
 import type { ErpRecord } from '@erp/kit/entity';
 import { num } from '@erp/kit/salesAnalytics';
+import {
+  NO_PICKS,
+  picksError,
+  picksPayload,
+  resolvePicks,
+  type LinePicks,
+  type ResolvedPicks,
+  type TrackingOptions,
+} from '@erp/kit/trackingPicks';
 import { isGiftCardSaleItem } from './giftCardSale';
 
 /**
@@ -23,6 +32,8 @@ export interface SaleLine {
   readonly returnable: number;
   /** What the customer paid per unit: after discounts, with its tax, as on the receipt. */
   readonly unitPrice: number;
+  /** The serial numbers and batches it sold that are still out; null when it named none. */
+  readonly units: TrackingOptions | null;
 }
 
 const text = (value: unknown) => (typeof value === 'string' ? value.trim() : '');
@@ -47,6 +58,35 @@ function paidPerUnit(item: Record<string, unknown>, sold: number): number {
   return Math.round(((goods + num(item['tax_total'])) / sold) * 1000) / 1000;
 }
 
+/** The units a sale line sold, less those its returns brought back. */
+function unitsStillOut(item: Record<string, unknown>): TrackingOptions | null {
+  const serialsOf = (key: string) =>
+    (Array.isArray(item[key]) ? item[key] : []).map(text).filter(Boolean);
+  const batchesOf = (key: string) => {
+    const out = new Map<string, number>();
+    for (const raw of itemsOf(item[key])) {
+      const number = text(raw['batch_number']);
+      if (number) out.set(number, (out.get(number) ?? 0) + num(raw['quantity']));
+    }
+    return out;
+  };
+  const back = new Set(serialsOf('returned_serial_numbers'));
+  const sold = serialsOf('serial_numbers');
+  const batchesBack = batchesOf('returned_batches');
+  const batches = [...batchesOf('batches')].map(([batchNumber, quantity]) => ({
+    batchNumber,
+    expiryDate: '',
+    quantity: Math.round((quantity - (batchesBack.get(batchNumber) ?? 0)) * 1e4) / 1e4,
+  }));
+  if (sold.length === 0 && batches.length === 0) return null;
+  const serials = sold.filter((serial) => !back.has(serial));
+  return {
+    serials: sold.length > 0 ? serials : null,
+    serialCount: serials.length,
+    batches: batches.length > 0 ? batches.filter((batch) => batch.quantity > 0) : null,
+  };
+}
+
 export function saleLines(sale: ErpRecord): readonly SaleLine[] {
   return itemsOf(sale['items'])
     .flatMap((item, index) => {
@@ -67,6 +107,7 @@ export function saleLines(sale: ErpRecord): readonly SaleLine[] {
         returned,
         returnable: Math.max(0, sold - returned),
         unitPrice: paidPerUnit(item, sold),
+        units: unitsStillOut(item),
       };
       return [line];
     })
@@ -136,6 +177,18 @@ export interface ReturnPick {
   readonly reason: string;
   readonly condition: ReturnCondition;
   readonly restock: boolean;
+  /** The serial numbers or batches chosen by hand. */
+  readonly units?: LinePicks | undefined;
+}
+
+/** The units a line brings back: those chosen, else all of them when there is no choice to make. */
+export function returnedUnits(units: TrackingOptions, pick: ReturnPick): ResolvedPicks {
+  return resolvePicks(units, pick.units ?? NO_PICKS, pick.quantity, 'certain');
+}
+
+/** What is wrong with the units a line brings back, or null. */
+export function returnedUnitsError(line: SaleLine, pick: ReturnPick): string | null {
+  return line.units && picksError(line.units, returnedUnits(line.units, pick), pick.quantity);
 }
 
 export type RefundMethod = 'original_payment' | 'cash' | 'store_credit' | 'exchange_credit';
@@ -195,7 +248,7 @@ export function processReturnPayload(input: {
       ? { session_id: input.session.id, register_id: input.session['register_id'] }
       : {}),
     items: effectivePicks(input.lines, input.picks).map(
-      ({ line, quantity, reason, condition, restock }) => ({
+      ({ line, quantity, reason, condition, restock, units, index }) => ({
         product_id: line.productId,
         variant_id: line.variantId,
         sale_line_index: line.index,
@@ -204,6 +257,11 @@ export function processReturnPayload(input: {
         reason: reason || input.reason.trim(),
         condition,
         restock: conditionRestocks(condition) && restock,
+        ...(line.units
+          ? picksPayload(
+              returnedUnits(line.units, { index, quantity, reason, condition, restock, units }),
+            )
+          : {}),
       }),
     ),
     ...(input.cardRefundConfirmed
@@ -336,7 +394,15 @@ export function offlineRefund(input: {
   readonly preview: ReturnPreview | undefined;
   readonly cardRefundConfirmed: boolean;
   readonly tokens: Readonly<Record<string, string>>;
+  /** Goods sold by serial number or batch come back: only the server knows which are out. */
+  readonly tracked?: boolean;
 }): OfflineRefund {
+  if (input.tracked) {
+    return {
+      ok: false,
+      why: `Goods sold by serial number or batch are taken back only with a connection. ${RETRY_ONLINE}`,
+    };
+  }
   if (!input.preview?.valid) {
     return {
       ok: false,
@@ -416,6 +482,9 @@ const REFUND_LABELS: Readonly<Record<string, string>> = {
   exchange_credit: 'Exchange credit',
   gift_card: 'Back onto the gift card',
   account_credit: 'Customer account',
+  mobile_payment: 'Mobile wallet',
+  bank_transfer: 'Bank transfer',
+  check: 'Bank (paid by cheque)',
 };
 
 export function refundLabel(method: string): string {

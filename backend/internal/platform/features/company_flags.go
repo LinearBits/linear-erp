@@ -8,8 +8,8 @@ import (
 	"sync"
 	"time"
 
-	"github.com/LinearBits/linear-erp/internal/platform/entitystore"
 	"github.com/LinearBits/linear-erp/internal/platform/cache"
+	"github.com/LinearBits/linear-erp/internal/platform/entitystore"
 	"github.com/LinearBits/linear-erp/internal/platform/logging"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 )
@@ -28,6 +28,8 @@ var DefaultCompanyFlags = map[string]bool{
 	"pos_gift_cards":       true,
 	"pos_customer_display": false,
 	"pos_hospitality_mode": false,
+	// The till asks who sold the order, for commission.
+	"pos_salesperson":      false,
 	"pos_discounts":        true,
 	"pos_returns":          true,
 	"advanced_promotions":  true,

@@ -6,7 +6,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/LinearBits/linear-erp/internal/domain/events"
 	"github.com/LinearBits/linear-erp/internal/pkg/conv"
 	"github.com/LinearBits/linear-erp/internal/platform/entityplugin"
 	"github.com/LinearBits/linear-erp/internal/platform/entitypolicy"
@@ -66,32 +65,6 @@ func (s *DefaultService) fillTerminationDate(ctx context.Context, id string, dat
 	return nil
 }
 
-func (s *DefaultService) recordEarlierTerminationDate(ctx context.Context, id string, employee map[string]any) error {
-	// This hook runs before the write. Only the transactional outbox can
-	// publish the correction without acting on a save that later rolls back.
-	if s.deps.Outbox == nil || !endsEmployment(employee["employment_status"]) {
-		return nil
-	}
-	newDate, ok := mapDate(employee, "termination_date")
-	if !ok {
-		return nil
-	}
-	stored, err := s.employees.Get(ctx, id)
-	if err != nil {
-		return err
-	}
-	if conv.AsString(stored["employment_status"]) != conv.AsString(employee["employment_status"]) {
-		return nil
-	}
-	oldDate, ok := mapDate(stored, "termination_date")
-	if !ok || !newDate.Before(oldDate) {
-		return nil
-	}
-	return events.PublishDomainEvent(ctx, s.deps.EventBus, s.deps.Outbox, events.EmployeeTerminationDateChanged,
-		conv.AsString(stored["tenant_id"]), conv.AsString(stored["company_id"]), id, "Employee",
-		map[string]any{"termination_date": newDate.Format(time.DateOnly)})
-}
-
 // restartRehiredEmployment reopens the employment of a leaver moved back to a
 // working status (a rehire): the old termination date goes, or payroll would
 // stop paying on it again, and a new hire date starts today, the company's
@@ -128,7 +101,11 @@ func (s *DefaultService) restartRehiredEmployment(ctx context.Context, id string
 	if sameDate("hire_date") {
 		data["hire_date"] = s.companyToday(ctx).Format(time.DateOnly)
 	}
-	return nil
+	hired, ok := mapDate(data, "hire_date")
+	if !ok {
+		return nil
+	}
+	return s.restartLeaveOfRehired(ctx, id, hired)
 }
 
 // dropLeaverTillCredentials clears the till PIN and badge of a record a save

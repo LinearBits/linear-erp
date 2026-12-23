@@ -9,7 +9,7 @@ import (
 
 func mountRealtimeRoutes(r chi.Router, d *authenticatedRouteDeps) {
 	r.With(platformhttp.ModuleContextMiddleware("realtime")).
-		Get("/ws", adaptershttp.HandleWebSocketWithSession(d.wsHub, d.jwtMgr, d.queries, d.corsOrigins, d.sessionResolver))
+		Get("/ws", adaptershttp.HandleWebSocketWithSession(d.wsHub, d.jwtMgr, d.queries, d.corsOrigins, d.sessionResolver, d.tenantSecurity))
 	r.With(platformhttp.ModuleContextMiddleware("realtime")).
 		Post("/ws/ticket", platformhttp.HandleIssueWSTicket)
 }

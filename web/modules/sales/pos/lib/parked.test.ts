@@ -79,8 +79,10 @@ describe('parked hospitality orders', () => {
         couponCode: ' SAVE10 ',
         table: { id: 'tbl-4', label: 'Table 4', guestCount: 3.7 },
         ticketIds: ['kt-1', '', 7, 'kt-2'],
+        orderType: 'delivery',
+        salesRepId: ' e7 ',
       },
-      { ...local, id: 'cart-2', table: { label: '  ' }, ticketIds: 'junk' },
+      { ...local, id: 'cart-2', table: { label: '  ' }, ticketIds: 'junk', orderType: 'junk' },
       { ...local, id: 'cart-3', table: { label: 'Bar tab' } },
     ]);
     const [first, second, third] = parseParked(stored, 'r1');
@@ -88,11 +90,15 @@ describe('parked hospitality orders', () => {
       couponCode: 'SAVE10',
       table: { id: 'tbl-4', label: 'Table 4', guestCount: 3 },
       ticketIds: ['kt-1', 'kt-2'],
+      orderType: 'delivery',
+      salesRepId: 'e7',
     });
     expect(parkedTitle(first!)).toBe('Table 4');
     expect(second).not.toHaveProperty('table');
     expect(second).not.toHaveProperty('ticketIds');
     expect(second).not.toHaveProperty('couponCode');
+    expect(second).not.toHaveProperty('orderType');
+    expect(second).not.toHaveProperty('salesRepId');
     expect(third?.table).toEqual({ label: 'Bar tab', guestCount: 1 });
   });
 

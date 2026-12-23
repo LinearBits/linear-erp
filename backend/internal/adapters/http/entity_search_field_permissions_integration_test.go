@@ -56,7 +56,9 @@ func newEntityRolesIT(ctx context.Context, t *testing.T) *entityRolesIT {
 
 	// The customers module's own service: its search fields are full_name,
 	// email, phone and id.
-	crudPort := crud.NewCRUDPort(repository.NewPostgresEntityRepository(db))
+	repo := repository.NewPostgresEntityRepository(db)
+	repo.SetCreateAccess(platformauth.MayCreateWith) // as the server wires it
+	crudPort := crud.NewCRUDPort(repo)
 	txMgr := typedrepo.NewTxManager(db)
 	registry := crud.NewServiceRegistry()
 	registry.Register("Customer", customersservice.NewService(httpTestDepsWith(crudPort, pluginkit.ServiceDeps{Config: testutil.Config(), TxMgr: txMgr, DB: db})))

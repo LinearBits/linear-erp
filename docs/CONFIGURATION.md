@@ -46,14 +46,15 @@ The embedded runtime refuses to start without these.
 | Setting | When | Notes |
 | --- | --- | --- |
 | `APP_ENV` | Always | One of `development`, `test`, `staging` or `production`. The host fills in `development` when it is unset outside production. |
-| `APP_ENCRYPTION_KEY` | Always | Encrypts stored secrets. Generate it with `openssl rand -hex 32`. Changing it makes existing encrypted fields unreadable. |
+| `APP_ENCRYPTION_KEY` | Always | Encrypts stored secrets. Generate it with `openssl rand -hex 32`. To replace it, follow the host's [rotation runbook](https://github.com/LinearBits/linear-bits/blob/main/docs/SECRETS_ENCRYPTION_KEY_ROTATION.md#erp-key). |
+| `APP_ENCRYPTION_KEY_PREVIOUS` | While the key is being replaced | Comma-separated keys that still open what the current one did not seal. A key that repeats the current one is refused. |
 | `DATABASE_URL` | Always | The host's database. Staging and production need `sslmode=require` or `verify-full` and refuse the `postgres:postgres` login, unless `SINGLE_UNIT=true`. |
 | `CORS_ORIGINS` | Staging and production | Your HTTPS origins, separated by commas. The default lists local addresses, which are refused there unless `SINGLE_UNIT=true`. |
 | `JWT_SECRET` | Always, except `test` | At least 32 characters in staging and production. For a disposable development process you can set `ALLOW_EPHEMERAL_JWT=1` instead. |
 | `JWT_PRIVATE_KEY`, `JWT_PUBLIC_KEY` | Staging and production | A matching RSA pair in PEM format. |
 | `RLS_BYPASS_DATABASE_URL` | Outside local environments | See [Database](#database). |
 | `STORAGE_PROVIDER=s3` with `S3_BUCKET`, `S3_ACCESS_KEY_ID` and `S3_SECRET_ACCESS_KEY` | Staging and production | `S3_REGION` defaults to `us-east-1`. Not needed when `SINGLE_UNIT=true`, the single-server setup that keeps uploads on a local volume. |
-| `METRICS_BEARER_TOKEN` | Staging and production | Protects the metrics endpoint. Not needed when `SINGLE_UNIT=true`. |
+| `METRICS_BEARER_TOKEN` | Staging and production | Protects `/workerz`, `/startupz` and, in the standalone server, `/metrics`. Not needed when `SINGLE_UNIT=true`. |
 
 ## Database
 
@@ -65,12 +66,27 @@ The embedded runtime refuses to start without these.
 | `RLS_BYPASS_DB_MAX_CONNS` | `5` | Pool size for the bypass role. |
 | `DB_MAX_CONNS` | `50` | Pool size of the standalone server. When embedded, the ERP shares the host's pool, which `DATABASE_MAX_CONNS` sizes. |
 | `DB_STATEMENT_TIMEOUT_MS` | `30000` | Longest a statement may run on the pools the ERP opens itself. The host's shared pool has its own limit. |
-| `REDIS_URL` | none when embedded, `redis://localhost:6379` standalone | Shared cache, rate limits and idempotency records. |
+| `REDIS_URL` | none when embedded, `redis://localhost:6379` standalone | Shared cache, rate limits, idempotency records and messages between server processes. Without it, PostgreSQL carries the messages and keeps the idempotency records; see [Several servers on one database](#several-servers-on-one-database). |
 | `REDIS_REQUIRED` | `false` | `true` makes a missing Redis fatal. |
 
 The ERP uses the host's database. `ERP_DATABASE_URL` is retired, and the host does not start while it is set unless `ERP_ENABLED=false`.
 
 [Tenancy and row-level security](ARCHITECTURE.md#tenancy-and-row-level-security) explains the three roles.
+
+### Several servers on one database
+
+Several server processes can serve the same database. They find each other by themselves; there is nothing to switch on. Through PostgreSQL `LISTEN`/`NOTIFY`, or Redis when `REDIS_URL` is set ([`internal/platform/cluster`](../backend/internal/platform/cluster)), each tells the others:
+
+- a change to a record, so people connected to another server see it at once
+- who is online and who has a document open
+- a sign-out, a suspended workspace, a changed role, a tax rule or a switched app, so no server goes on using what it remembered
+- how often a rate-limited address, person or workspace was counted, twice a second, so a limit holds for all servers together
+
+The one-time tickets that open a live connection are kept in `ws_tickets`, or in Redis, so the connection may reach any server.
+
+Each process keeps one connection of its own for listening, on top of its pool. `DATABASE_URL` has to reach PostgreSQL directly or through a session pooler: with a pooler that hands out a connection per transaction, nothing arrives and `cluster.connection_lost` is logged once a minute. A server that lost the connection reconnects, forgets what it remembered and closes its live connections, so browsers connect again and read everything anew. A server that is alone sends only sign-outs and the like, which cost one short query each.
+
+The host's own parts are not covered: the Learn API's rate limits count per process, the document relay needs one replica (see `docs/DEPLOYMENT.md` in linear-bits), and live interviews need Redis.
 
 ## Workspaces and access
 
@@ -79,9 +95,10 @@ The ERP uses the host's database. `ERP_DATABASE_URL` is retired, and the host do
 | `ERP_MAX_OWNED_WORKSPACES` | `5` | Company workspaces one person may own. |
 | `ERP_API_DOCS_ENABLED` | `false` | Serves `/docs` and `/openapi.json` on the host. `API_DOCS_ENABLED` does the same on the host and the standalone server. |
 | `POS_DEVICE_TTL_DAYS` | `30` | How long a paired till stays paired. |
-| `POS_NETWORK_PRINTER` | off (Docker shop: `true`) | Lets a till print through this server to a receipt printer on its private network, ports 9100 to 9109. Turn it on only when the server runs inside the shop. |
+| `POS_NETWORK_PRINTER` | off (Docker shop: `true`) | Lets a till print through this server to a receipt or kitchen printer on its private network, ports 9100 to 9109. Turn it on only when the server runs inside the shop. |
 | `POS_SESSION_TTL_MINUTES` | `30` | How long a cashier's sign-in lasts without activity. The till renews it while the cashier is active. |
 | `RATE_LIMIT_PER_MIN` | `1200` | API requests allowed each minute from one client address. |
+| `API_KEY_RATE_LIMIT_PER_MIN` | `300` | Requests one API key may make each minute. A key can be given less when it is made, never more. `0` leaves only the keys that have a limit of their own. |
 
 Whether members may create their own workspaces is a host feature flag, `erp_self_serve_workspaces`. It is off by default. The host's [ERP flag guide](https://github.com/LinearBits/linear-bits/blob/main/backend/shared/erpcontract/README.md) describes it and the `erp` switch.
 
@@ -92,13 +109,52 @@ Whether members may create their own workspaces is a host feature flag, `erp_sel
 | `STORAGE_PROVIDER` | `local` | `local` or `s3`. |
 | `FILE_UPLOAD_DIR` | `./uploads` | Where local uploads go. |
 | `FILE_UPLOAD_MAX_MB` | `50` | Largest upload. |
+| `ATTACHMENT_MAX_MB` | `20` | Largest file kept with a record. These files are stored under `private/`, have no public address, and are downloaded only by people who may open the record. |
 | `OUTBOX_POLL_INTERVAL_MS` | `5000` | How often queued domain events are delivered. |
-| `SCHEDULED_REPORTS_ENABLED` | `false` | Emails a report on a schedule. Needs `SCHEDULED_REPORTS_TENANT_ID` and `SCHEDULED_REPORTS_RECIPIENTS`. |
-| `ARCHIVAL_ENABLED` | `false` | Moves old rows of the tables named in `ARCHIVAL_TABLES` to archive tables. |
-| `AUDIT_RETENTION_DAYS` | `365` | How long audit entries are kept. |
+| `SCHEDULED_REPORTS_ENABLED` | `false` | Emails one report of one company to fixed addresses, as a readable email with its tables as CSV files. Needs `SCHEDULED_REPORTS_TENANT_ID` and `SCHEDULED_REPORTS_RECIPIENTS`. Companies set up their own schedules in the app (Reports > Email schedules), which need only outbound email. |
+| `AUDIT_RETENTION_DAYS` | `2557` | How long audit entries are kept, 7 years by default and never less than 365 days. A workspace can choose its own period. See [Audit log](archival.md). |
+| `ARCHIVAL_ENABLED` | `false` | Moves old rows of the tables named in `ARCHIVAL_TABLES` to archive tables. The audit log screen still shows them. |
+| `ARCHIVAL_TABLES` | `audit_logs` | Tables to archive. Each needs a `<table>_archive` table. |
+| `ARCHIVAL_RETENTION_DAYS` | `365` | How old a row is before it moves. |
+| `ARCHIVAL_INTERVAL_HOURS` | `24` | How often rows are moved. |
+| `BACKUP_MAX_AGE_HOURS` | `36` on a shop's own install (`SINGLE_UNIT`), `192` elsewhere | How old the newest good backup may be before the app warns. The backups run outside the app and report to the `backup_runs` table. |
 | `SOFT_DELETE_RETENTION_DAYS` | `90` | How long soft-deleted rows are kept before they are purged. |
+| `WORKSPACE_EXPORT_KEEP_DAYS` | `7` | How long an owner can download a copy of the workspace before its file is removed. |
+| `WORKSPACE_DELETION_GRACE_DAYS` | `30` | How long an owner can restore a deleted workspace, from 7 to 365 days. A change counts for later deletions. |
+| `WORKSPACE_ERASURE_ENABLED` | `false` | Erases deleted workspaces for good once that time is over. See below. |
+
+### Erasing deleted workspaces
+
+Deleting a workspace closes it at once and keeps its data. The owner can restore it from their list of workspaces until the date they were shown. An operator can restore it until erasing starts, under Tenants in the platform console.
+
+Nothing is erased until you set `WORKSPACE_ERASURE_ENABLED=true`. From then on a job runs at 03:40 UTC every night and removes the rows and files of every company workspace whose time to be restored is over, including the ones deleted before you switched it on. **This cannot be undone.** Before you switch it on:
+
+1. Check that your database and file backups work, and know how long they keep the old data.
+2. Open Deleted Workspaces in the platform console. It lists each workspace and what erasing it would remove.
+3. Put a workspace on hold when its data has to stay, for example during a dispute.
+
+The job writes what it is about to remove before it removes anything. If it stops halfway, it goes on the next night. It keeps an empty tenant row, the deletion record and the billing history. A workspace put on hold while it is being erased stops there, and can no longer be restored.
 
 When embedded, the ERP sends mail through the host's mail service if the host has one configured.
+
+Mail to a company's customers (such as ticket replies) waits in `outbound_emails` and leaves within seconds. A mail that fails is tried again for up to 48 hours. It goes out in the company's name from the configured sender address, and answers go to the email address on the company profile, so fill that in. Sent mail is removed from the table after 90 days.
+
+Every workspace shares the installation's sending address, so what each sends from it has limits: `WORKSPACE_MAIL_DAILY_LIMIT` (2000 emails a day in UTC, counted for each recipient; `0` for no limit) and `MAIL_RESERVED_SENDER_NAMES` (`ERP Escape,LinearBits`; separated by commas, `none` for no names). A company whose name contains a reserved one, or a look-alike of it, cannot send from that address. A mail over the limit that waits in `outbound_emails` leaves after midnight UTC, and one a person sends on the spot is refused with the reason. Sign-in, invitation and notification mail is not counted.
+
+A company can send through its own mail server instead: Settings > Company email. It is used once a test mail went through it, for everything the company sends to people, and the two limits above do not hold for it. Sign-in and invitation mail stays with the installation's mail, which has to be set up either way. The password is sealed with `APP_ENCRYPTION_KEY`. The server must have a public address and take encrypted connections on port 465, 587 or 2525.
+
+Email campaigns (Customers > Email campaigns) go only through a company's own server, and only when `APP_BASE_URL` is set, since each mail carries a link to stop the next one. A job writes up to 50 mails a minute for each campaign, up to the number a day the company set with its server.
+### Pages a company shows its customers
+
+A company switches these on for itself. All are off by default.
+
+| Page | Switched on in | What it opens |
+| --- | --- | --- |
+| `/erp/book/<link>` | Bookings > Online booking | Free times a visitor can book. |
+| `/erp/shared#<token>` | Settings > Sales & CRM > Links for customers | One quotation, order, invoice, credit note or statement. The same place sets how many days a link works (30 by default) and what an invoice says about how to pay. |
+| `/erp/my/<link>` | Customers > Customer page | A customer's own invoices, orders, purchases, points and support tickets, after they open a one-time link emailed to the address on their card. Needs email to be set up. While the page is open, only somebody who may see invoices, orders and sales changes that address or merges two customers. |
+
+Their addresses start with `APP_BASE_URL`, which the host sets from its own public address. Without it no link is made. The database keeps only the hash of a secret link, and the web server's log never sees the link: it travels after the `#` and in request bodies. The code they share is [`internal/platform/publicpage`](../backend/internal/platform/publicpage).
 
 ## Assistant
 

@@ -60,7 +60,7 @@ WITH classified AS (
     COALESCE(BTRIM(ur.company_id), '') AS company,
     COALESCE(NULLIF(BTRIM(ur.role_id), ''), LOWER(BTRIM(ur.role_type)), '') AS role_key,
     COALESCE(NULLIF(LOWER(BTRIM(ur.status)), ''), 'active') AS status,
-    ur.valid_from, ur.expires_at,
+    ur.valid_from, ur.expires_at, ur.warehouse_ids,
     (` + effectiveUserRolePredicate + `) AS effective
   FROM user_roles ur
   WHERE ur.tenant_id = $1::uuid AND ur.deleted_at IS NULL AND ($2 = '' OR ur.company_id = $2)
@@ -70,7 +70,7 @@ WITH classified AS (
     MAX(created_at) AS newest, effective, status
   FROM classified
   GROUP BY CASE WHEN NOT effective THEN id END, subject, company, role_key,
-    status, valid_from, expires_at, effective
+    status, valid_from, expires_at, warehouse_ids, effective
 ), filtered AS (
   SELECT * FROM assignments
   WHERE $3 = 'all' OR ($3 = 'active' AND effective) OR ($3 = 'pending' AND status = 'pending')
@@ -143,7 +143,8 @@ SELECT
         'is_active', CASE WHEN 'is_active' = ANY($7::text[]) THEN a.is_active END,
         'approval_note', CASE WHEN 'approval_note' = ANY($7::text[]) THEN a.approval_note END,
         'valid_from', CASE WHEN 'valid_from' = ANY($7::text[]) THEN a.valid_from END,
-        'expires_at', CASE WHEN 'expires_at' = ANY($7::text[]) THEN a.expires_at END
+        'expires_at', CASE WHEN 'expires_at' = ANY($7::text[]) THEN a.expires_at END,
+        'warehouse_ids', CASE WHEN 'warehouse_ids' = ANY($7::text[]) AND cardinality(a.warehouse_ids) > 0 THEN to_jsonb(a.warehouse_ids) END
       )),
       'assignment_ids', CASE WHEN 'id' = ANY($7::text[]) THEN to_jsonb(p.assignment_ids) ELSE '[]'::jsonb END,
       'record_count', p.record_count,

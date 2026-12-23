@@ -39,6 +39,12 @@ func openAPICommerceCreateFixtures(t *testing.T, ctx context.Context, pool *pgxp
 	return map[string]map[string]any{
 		"posmodifiergroup":  {"name": "Contract toppings", "selection_mode": "multiple", "min_select": 0},
 		"posmodifieroption": {"name": "Extra cheese", "group_id": modifierGroupID, "price_delta": 1.25},
+		"customerenquiry":   {"title": "Contract enquiry", "person_name": "Contract Enquirer"},
+		"withholdingtype":   {"name": "Contract withholding", "code": "OAPI-WHT", "applies_to": "supplier", "rate": 5},
+		"recurringinvoice": {
+			"name": "Contract monthly service", "customer_id": refs["customer"], "frequency": "monthly", "next_date": now.AddDate(0, 0, 7).Format(time.DateOnly),
+			"items": []map[string]any{{"description": "Contract service", "quantity": 1, "unit_price": 20}},
+		},
 		"account": {
 			"account_code": "6811", "account_name": "Contract Office Expense", "account_type": "expense", "currency": "USD",
 		},

@@ -34,10 +34,12 @@ import {
 export function AdjustPointsSheet({
   open,
   onClose,
+  onSaved,
   customerId: initialCustomer = '',
 }: {
   readonly open: boolean;
   readonly onClose: () => void;
+  readonly onSaved?: (() => void) | undefined;
   readonly customerId?: string | undefined;
 }) {
   const toast = useToast();
@@ -107,6 +109,7 @@ export function AdjustPointsSheet({
       invalidateErpResources('entity:Loyalty');
       invalidateErpResources('loyalty:');
       invalidateErpResources('customers:');
+      onSaved?.();
       const kept = { ...draft, reference: '' };
       setDraft(kept);
       setStart(kept);

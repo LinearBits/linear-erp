@@ -1,4 +1,5 @@
 import { countOf, formatDecimal } from '@erp/kit/format';
+import type { ScheduleReview } from './journalSchedule';
 import { rangeTitle } from './periods';
 
 /**
@@ -71,11 +72,15 @@ export interface CloseInputs {
   readonly today: string;
   /** Draft or pending journals dated in the period. */
   readonly unpostedJournals?: number | undefined;
+  /** Copies and reversals the period still waits for. */
+  readonly schedules?: ScheduleReview | undefined;
   /** POS sale journals waiting to post (any date). */
   readonly pendingSaleJournals?: number | undefined;
   /** Expenses in the period waiting for approval, and approved but unpaid. */
   readonly pendingExpenses?: number | undefined;
   readonly unpaidExpenses?: number | undefined;
+  /** Supplier credit notes still in draft (any date), as a return to a supplier leaves one. */
+  readonly draftSupplierCredits?: number | undefined;
   readonly trialBalanced?: boolean | undefined;
   readonly trialDifference?: number | undefined;
   /** Receivables/payables subledger against their control accounts at the period end. */
@@ -83,15 +88,35 @@ export interface CloseInputs {
   /** Active depreciation schedules, and the last month depreciation was posted for (`YYYY-MM`). */
   readonly activeSchedules?: number | undefined;
   readonly lastDepreciationMonth?: string | undefined;
+  /** The day each account's statements are signed off to, for accounts that have a sign-off. */
+  readonly signedOffTo?: readonly string[] | undefined;
+  /** Filed tax returns with tax still to pay by the period end, and what is left on them. */
+  readonly unpaidTaxReturns?: number | undefined;
+  readonly unpaidTax?: string | undefined;
   readonly links: {
     readonly journals: string;
+    readonly schedules: string;
     readonly saleJournals: string;
     readonly expenses: string;
+    readonly supplierCredits: string;
     readonly trialBalance: string;
     readonly subledger: string;
     readonly depreciation: string;
+    readonly tax: string;
     readonly bank: string;
   };
+}
+
+/** The day each account is signed off to, from completed sign-offs, latest first. */
+export function latestSignOffs(
+  items: readonly Readonly<Record<string, unknown>>[],
+): readonly string[] {
+  const latest = new Map<string, string>();
+  for (const row of items) {
+    const account = text(row['account_id']);
+    if (!latest.has(account)) latest.set(account, text(row['statement_date']).slice(0, 10));
+  }
+  return [...latest.values()];
 }
 
 export function closeChecklist(input: CloseInputs): CloseCheck[] {
@@ -123,6 +148,33 @@ export function closeChecklist(input: CloseInputs): CloseCheck[] {
             state: 'ok',
           },
   );
+
+  if (input.schedules) {
+    const { unposted, unwritten, unreversed } = input.schedules;
+    const open = [
+      unposted > 0 && `${countOf(unposted, 'copy', 'copies')} to post`,
+      unwritten > 0 && `${countOf(unwritten, 'journal')} still to be copied`,
+      unreversed > 0 && `${countOf(unreversed, 'accrual')} not reversed`,
+    ].filter((part): part is string => Boolean(part));
+    checks.push(
+      open.length > 0
+        ? {
+            key: 'schedules',
+            title: 'Repeating journals',
+            detail: `The period still waits for ${open.join(', ')}.`,
+            state: 'warn',
+            to: links.schedules,
+            count: unposted + unwritten + unreversed,
+          }
+        : {
+            key: 'schedules',
+            title: 'Repeating journals',
+            detail: 'Every copy and reversal due in the period is posted.',
+            state: 'ok',
+            to: links.schedules,
+          },
+    );
+  }
 
   if (input.pendingSaleJournals !== undefined) {
     checks.push(
@@ -168,6 +220,17 @@ export function closeChecklist(input: CloseInputs): CloseCheck[] {
             to: unpaid > 0 ? links.expenses : undefined,
           },
     );
+  }
+
+  if (input.draftSupplierCredits) {
+    checks.push({
+      key: 'supplier-credits',
+      title: 'Draft supplier credit notes',
+      detail: `${countOf(input.draftSupplierCredits, 'supplier credit note is', 'supplier credit notes are')} not issued, so what is owed to those suppliers is shown too high. Issue or cancel them.`,
+      state: 'warn',
+      to: links.supplierCredits,
+      count: input.draftSupplierCredits,
+    });
   }
 
   checks.push(
@@ -238,13 +301,55 @@ export function closeChecklist(input: CloseInputs): CloseCheck[] {
     );
   }
 
-  checks.push({
-    key: 'bank',
-    title: 'Bank reconciliation',
-    detail: 'Match the bank statement for the period to the ledger.',
-    state: 'unknown',
-    to: links.bank,
-  });
+  const signedOff = input.signedOffTo ?? [];
+  const behind = signedOff.filter((day) => day < period.end).sort();
+  checks.push(
+    signedOff.length === 0
+      ? {
+          key: 'bank',
+          title: 'Bank reconciliation',
+          detail: 'Match the bank statement for the period to the ledger, then sign it off.',
+          state: 'unknown',
+          to: links.bank,
+        }
+      : behind.length > 0
+        ? {
+            key: 'bank',
+            title: 'Bank reconciliation',
+            detail: `${countOf(behind.length, 'account is', 'accounts are')} not signed off to the period end; the oldest stops at ${behind[0]}.`,
+            state: 'warn',
+            to: links.bank,
+            count: behind.length,
+          }
+        : {
+            key: 'bank',
+            title: 'Bank reconciliation',
+            detail: `${countOf(signedOff.length, 'account is', 'accounts are')} signed off through the period.`,
+            state: 'ok',
+            to: links.bank,
+          },
+  );
+
+  if (input.unpaidTaxReturns !== undefined) {
+    checks.push(
+      input.unpaidTaxReturns > 0
+        ? {
+            key: 'tax',
+            title: 'Unpaid tax returns',
+            detail: `${countOf(input.unpaidTaxReturns, 'filed return has', 'filed returns have')} ${input.unpaidTax ?? 'tax'} left to pay. Record the payment if you have made it; otherwise it stays in the books as owed.`,
+            state: 'warn',
+            to: links.tax,
+            count: input.unpaidTaxReturns,
+          }
+        : {
+            key: 'tax',
+            title: 'Unpaid tax returns',
+            detail: 'No filed return was due by the period end and is still unpaid.',
+            state: 'ok',
+            to: links.tax,
+          },
+    );
+  }
 
   if (period.end && period.end >= input.today) {
     checks.unshift({

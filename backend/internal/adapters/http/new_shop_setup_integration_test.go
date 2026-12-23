@@ -52,7 +52,7 @@ func TestCompanyProvisionedSetsUpLedgerAndTax(t *testing.T) {
 	deps := httpTestDepsWith(crudPort, pluginkit.ServiceDeps{Config: testutil.Config(), DB: db, EventBus: events.NewBus(), TxMgr: typedrepo.NewTxManager(db)})
 	financeRepo := finrepo.NewRepository(db)
 	fin := financeservice.NewService(deps, financeRepo)
-	tax := taxservice.NewService(deps, taxrepo.NewPostgresRepository(db, nil))
+	tax := taxservice.NewService(deps, taxrepo.NewPostgresRepository(db))
 
 	bus := events.NewBus()
 	financemodule.NewModule(fin, crudPort, financeRepo, nil, nil).RegisterSubscribers(bus)
@@ -123,7 +123,7 @@ func TestCompanyProvisionedInEgyptAppliesTheLocalePack(t *testing.T) {
 	deps := httpTestDepsWith(crudPort, pluginkit.ServiceDeps{Config: testutil.Config(), DB: db, EventBus: events.NewBus(), TxMgr: typedrepo.NewTxManager(db)})
 	financeRepo := finrepo.NewRepository(db)
 	fin := financeservice.NewService(deps, financeRepo)
-	tax := taxservice.NewService(deps, taxrepo.NewPostgresRepository(db, nil))
+	tax := taxservice.NewService(deps, taxrepo.NewPostgresRepository(db))
 
 	bus := events.NewBus()
 	financemodule.NewModule(fin, crudPort, financeRepo, nil, nil).RegisterSubscribers(bus)
@@ -235,7 +235,7 @@ func TestCompanyProvisionedDecidesTheLocaleFromTheStoredCompany(t *testing.T) {
 			deps := httpTestDepsWith(crudPort, pluginkit.ServiceDeps{Config: testutil.Config(), DB: db, EventBus: events.NewBus(), TxMgr: typedrepo.NewTxManager(db)})
 			financeRepo := finrepo.NewRepository(db)
 			fin := financeservice.NewService(deps, financeRepo)
-			tax := taxservice.NewService(deps, taxrepo.NewPostgresRepository(db, nil))
+			tax := taxservice.NewService(deps, taxrepo.NewPostgresRepository(db))
 			bus := events.NewBus()
 			financemodule.NewModule(fin, crudPort, financeRepo, nil, nil).RegisterSubscribers(bus)
 			taxmodule.NewModule(deps, tax).RegisterSubscribers(bus)

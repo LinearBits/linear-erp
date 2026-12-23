@@ -27,6 +27,10 @@ const (
 	// opens on, and a new return covers, the last full month or quarter (read
 	// by the tenant app's TaxReportList and Generate tax return dialog).
 	KeyFilingFrequency = "filing_frequency"
+	// KeyTaxOnDeposits: the tax in a deposit is booked when the deposit comes
+	// in, and taken off again when its invoice books the whole tax. Off, tax is
+	// booked by the invoice only.
+	KeyTaxOnDeposits = "tax_on_deposits"
 )
 
 // Filing frequencies.
@@ -39,6 +43,7 @@ const (
 type Settings struct {
 	PurchasePricesIncludeTax bool
 	FilingFrequency          string
+	TaxOnDeposits            bool
 }
 
 // Defaults are the settings of a company that never saved any: today's
@@ -92,6 +97,8 @@ func (s *Settings) apply(key string, value any) {
 		s.PurchasePricesIncludeTax, _ = boolValue(value)
 	case KeyFilingFrequency:
 		s.FilingFrequency = strings.TrimSpace(value.(string))
+	case KeyTaxOnDeposits:
+		s.TaxOnDeposits, _ = boolValue(value)
 	}
 }
 
@@ -107,6 +114,10 @@ func Validate(key string, value any) error {
 	case KeyFilingFrequency:
 		if !isText || (text != FilingQuarterly && text != FilingMonthly) {
 			return apperr.Validation("the filing frequency must be quarterly or monthly")
+		}
+	case KeyTaxOnDeposits:
+		if _, ok := boolValue(value); !ok {
+			return apperr.Validation("booking tax on deposits must be true or false")
 		}
 	default:
 		return apperr.Validation(fmt.Sprintf("%q is not a tax setting", key))

@@ -6,7 +6,7 @@ import {
   CircleDollarSignIcon,
   CloudOffIcon,
   DownloadIcon,
-  ImageIcon as ImageIcon,
+  ImageIcon,
   LayoutTemplateIcon,
   LoaderCircleIcon,
   Maximize2Icon,

@@ -33,6 +33,9 @@ const refreshTokenExpiry = 7 * 24 * time.Hour
 // permissionsHash computes a short hash for cache-invalidation of role permissions.
 func permissionsHash(ri *Identity) string {
 	data := strings.Join([]string{ri.Role, ri.BaseRoleType, ri.RoleID}, ":")
+	if held := tenant.Held(ri.WarehouseIDs, ri.Others); held != nil {
+		data += "|" + strings.Join(held.WarehouseIDs, ",") + "|" + tenant.GrantsKey(held.Others)
+	}
 	sum := sha256.Sum256([]byte(data))
 	return hex.EncodeToString(sum[:4]) // 8 hex chars
 }
@@ -53,6 +56,8 @@ func (s *Service) buildEnrichedClaims(user *authtypes.User, ri *Identity) *claim
 		EmployeeID:      ri.EmployeeID,
 		CustomerID:      strings.TrimSpace(user.CustomerID),
 		RoleID:          ri.RoleID,
+		WarehouseIDs:    ri.WarehouseIDs,
+		OtherRoles:      ri.Others,
 		PermissionsHash: permissionsHash(ri),
 		Companies:       ri.Companies,
 		SessionID:       ri.SessionID,

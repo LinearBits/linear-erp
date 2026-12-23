@@ -16,6 +16,7 @@ import (
 	"github.com/go-chi/chi/v5/middleware"
 
 	"github.com/LinearBits/linear-erp/internal/pkg/redact"
+	"github.com/LinearBits/linear-erp/internal/platform/email"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	platformhttp "github.com/LinearBits/linear-erp/internal/platform/http"
 	"github.com/LinearBits/linear-erp/internal/platform/logging"
@@ -78,7 +79,7 @@ func (h *IntegrationsHandler) handleSendEmail(w http.ResponseWriter, r *http.Req
 			slog.String("to", redact.Email(to)),
 			logging.ErrorAttr(err),
 		)
-		platformhttp.RespondError(w, r, apperr.Internal("email delivery failed", err))
+		platformhttp.RespondError(w, r, email.DeliveryFailed(err))
 		return
 	}
 	logging.InfraEvent(

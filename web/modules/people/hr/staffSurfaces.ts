@@ -69,9 +69,26 @@ export const employeesSurface = defineEntitySurface({
       defaultValue: 'full_time',
       options: EMPLOYMENT_TYPE,
     },
+    {
+      key: 'probation_end_date',
+      label: 'Probation ends',
+      type: 'date',
+      column: false,
+    },
     { key: 'phone', label: 'Phone', type: 'phone', column: false },
     { key: 'personal_email', label: 'Personal email', type: 'email', column: false },
     { key: 'date_of_birth', label: 'Date of birth', type: 'date', column: false },
+    { key: 'nationality', label: 'Nationality', type: 'text', column: false },
+    {
+      key: 'gender',
+      label: 'Gender',
+      type: 'enum',
+      column: false,
+      options: [
+        { value: 'female', label: 'Female' },
+        { value: 'male', label: 'Male' },
+      ],
+    },
     { key: 'address', label: 'Address', type: 'longtext', column: false },
     { key: 'emergency_contact_name', label: 'Emergency contact', type: 'text', column: false },
     { key: 'emergency_contact_phone', label: 'Emergency phone', type: 'phone', column: false },
@@ -87,7 +104,19 @@ export const employeesSurface = defineEntitySurface({
       label: 'Last working day',
       type: 'date',
       column: false,
-      hint: 'Terminated and resigned staff are paid up to this date.',
+      hint: 'Somebody leaving works, signs in and is paid until this day, then their access closes by itself. Clear it if they stay.',
+    },
+    {
+      key: 'leaving_status',
+      label: 'Leaving as',
+      type: 'enum',
+      column: false,
+      readOnly: true,
+      hint: 'Set by saving Terminated or Resigned with a last working day still ahead.',
+      options: [
+        { value: 'terminated', label: 'Terminated', tone: 'warn' },
+        { value: 'resigned', label: 'Resigned', tone: 'warn' },
+      ],
     },
     // Pay fields take no form default: the server refuses any pay value from a
     // role without compensation rights, and stores a blank pay basis as monthly.
@@ -116,6 +145,28 @@ export const employeesSurface = defineEntitySurface({
       type: 'money',
       column: false,
       hint: 'For hourly pay.',
+    },
+    {
+      key: 'overtime_pay',
+      label: 'Overtime',
+      type: 'enum',
+      column: false,
+      hint: 'Blank: paid as the HR & payroll settings say.',
+      options: [{ value: 'none', label: 'Not paid: the salary covers it' }],
+    },
+    {
+      key: 'tax_id',
+      label: 'Tax number',
+      type: 'text',
+      column: false,
+      hint: 'Goes on the monthly tax return. Shown only to people who may view pay.',
+    },
+    {
+      key: 'social_security_number',
+      label: 'Social insurance number',
+      type: 'text',
+      column: false,
+      hint: 'Goes on the social insurance return. Shown only to people who may view pay.',
     },
     { key: 'bank_name', label: 'Bank', type: 'text', column: false },
     { key: 'bank_account_number', label: 'Bank account / IBAN', type: 'text', column: false },
@@ -158,6 +209,13 @@ export const departmentsSurface = defineEntitySurface({
     },
     { key: 'manager_id', label: 'Manager', type: 'ref', refEntity: 'Employee', column: true },
     { key: 'budget', label: 'Annual budget', type: 'money', column: true },
+    {
+      key: 'cost_center',
+      label: 'Cost center code',
+      type: 'text',
+      column: false,
+      hint: 'A cost center from Finance. Pay and expenses of this department are booked to it.',
+    },
     { key: 'is_active', label: 'Active', type: 'boolean', column: true, defaultValue: true },
     { key: 'description', label: 'Description', type: 'longtext', column: false },
   ],
@@ -200,12 +258,20 @@ export const timeLogsSurface = defineEntitySurface({
   ],
 });
 
+/** Where a clock time was taken: HR typing or correcting one makes it theirs. */
+const CLOCK_SOURCES = [
+  { value: 'web', label: 'Own screen', tone: 'neutral' },
+  { value: 'till', label: 'Till', tone: 'accent' },
+  { value: 'manual', label: 'Entered by HR', tone: 'warn' },
+] as const;
+
 export const attendanceSurface = defineEntitySurface({
   id: 'attendance',
   entity: 'Attendance',
   title: 'Attendance',
   noun: 'Attendance record',
-  description: 'Each completed shift adds its worked hours to the employee’s timesheet.',
+  description:
+    'Each completed shift adds its worked hours to the employee’s timesheet, unless the timesheet was already sent or approved.',
   resource: 'employees',
   titleField: 'employee_id',
   defaultSort: '-work_date',
@@ -238,7 +304,48 @@ export const attendanceSurface = defineEntitySurface({
     },
     { key: 'clock_in', label: 'Clock in', type: 'datetime', column: true },
     { key: 'clock_out', label: 'Clock out', type: 'datetime', column: true },
+    {
+      key: 'clock_in_source',
+      label: 'Clocked in from',
+      type: 'enum',
+      readOnly: true,
+      column: true,
+      options: CLOCK_SOURCES,
+    },
+    {
+      key: 'clock_in_register_id',
+      label: 'Clock-in register',
+      type: 'ref',
+      refEntity: 'Register',
+      readOnly: true,
+      column: false,
+    },
+    {
+      key: 'clock_out_source',
+      label: 'Clocked out from',
+      type: 'enum',
+      readOnly: true,
+      column: true,
+      options: CLOCK_SOURCES,
+    },
+    {
+      key: 'clock_out_register_id',
+      label: 'Clock-out register',
+      type: 'ref',
+      refEntity: 'Register',
+      readOnly: true,
+      column: false,
+    },
     { key: 'notes', label: 'Notes', type: 'longtext', column: false },
+    {
+      key: 'timesheet_locked_id',
+      label: 'Not on timesheet',
+      type: 'ref',
+      refEntity: 'Timesheet',
+      column: false,
+      readOnly: true,
+      hint: 'This timesheet was already sent or approved and does not have these hours. Send it back or reopen it.',
+    },
   ],
 });
 

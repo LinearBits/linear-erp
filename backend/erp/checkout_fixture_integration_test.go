@@ -9,6 +9,7 @@ import (
 	"encoding/base64"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
@@ -16,6 +17,7 @@ import (
 	"testing"
 
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/shopspring/decimal"
 	"github.com/stretchr/testify/require"
@@ -40,6 +42,9 @@ type checkoutShop struct {
 	idPrefix   string
 	remoteAddr string // the shop's own, as pairing a till is limited per address
 	labels     map[string]string
+	device     []*http.Cookie // the paired till's
+	// permissions is what the last sign-in told the till the cashier may do.
+	permissions string
 }
 
 // openCheckoutShop provisions the shop on the runtime production uses, over a
@@ -52,6 +57,9 @@ func openCheckoutShop(ctx context.Context, t *testing.T) *checkoutShop {
 	require.NoError(t, err)
 	db.ApplyDefaultRuntimeParams(cfg.ConnConfig.RuntimeParams, 0)
 	cfg.ConnConfig.Tracer = tracer
+	// holdEventDelivery keeps the server's jobs waiting on their connections. The
+	// default pool is one per processor, which on a small machine is all of them.
+	cfg.MaxConns = max(cfg.MaxConns, 20)
 	pool, err := pgxpool.NewWithConfig(ctx, cfg)
 	require.NoError(t, err)
 	t.Cleanup(pool.Close)
@@ -88,6 +96,13 @@ func openCheckoutShop(ctx context.Context, t *testing.T) *checkoutShop {
 func (s *checkoutShop) exec(ctx context.Context, sql string, args ...any) {
 	s.t.Helper()
 	_, err := s.pool.Exec(ctx, sql, args...)
+	// A job of the running server may write the same row at that moment.
+	for range 5 {
+		if pgErr := (*pgconn.PgError)(nil); !errors.As(err, &pgErr) || pgErr.Code != "40001" {
+			break
+		}
+		_, err = s.pool.Exec(ctx, sql, args...)
+	}
 	require.NoError(s.t, err, sql)
 }
 
@@ -138,6 +153,8 @@ func (s *checkoutShop) seedCatalog(ctx context.Context) {
 	stock("15", batch, "")
 	s.exec(ctx, `INSERT INTO batches (id, tenant_id, company_id, product_id, batch_number, quantity, status) VALUES ($1, $2::uuid, $3, $4, 'LOT-1', 100000, 'active')`,
 		s.id("batch"), s.tenantID, s.companyID, batch)
+	s.exec(ctx, `INSERT INTO batch_stock (tenant_id, company_id, batch_id, warehouse_id, quantity) VALUES ($1::uuid, $2, $3, $4, 100000)`,
+		s.tenantID, s.companyID, s.id("batch"), s.id("warehouse"))
 	stock("16", product(16, ""), "")
 	s.exec(ctx, `INSERT INTO pos_modifier_groups (id, tenant_id, company_id, name) VALUES ($1, $2::uuid, $3, 'Extras')`, s.id("modifier-group"), s.tenantID, s.companyID)
 	s.exec(ctx, `INSERT INTO pos_modifier_options (id, tenant_id, company_id, group_id, name, price_delta) VALUES ($1, $2::uuid, $3, $4, 'Gift wrap', 2)`,
@@ -196,9 +213,8 @@ func (s *checkoutShop) openTill(ctx context.Context, email, profileID string) {
 		"pairing_token": strings.ReplaceAll(code, " ", ""),
 		"fingerprint":   map[string]any{"timezone_offset": 0, "user_agent": "checkout-till"},
 	})
-	login, _ := s.post(ctx, "/api/v1/public/pos/sessions/cashier-login", device, cookies, map[string]any{"user_id": userID, "pin": "1111"})
-	s.token, _ = login["session_token"].(string)
-	require.NotEmpty(t, s.token)
+	s.device = cookies
+	s.signIn(ctx, userID)
 
 	shift, _ := s.post(ctx, "/api/v1/functions/openPosSession", s.till(), nil, map[string]any{"register_id": s.registerID, "opening_balance": 100.0})
 	session, _ := shift["session"].(map[string]any)
@@ -208,6 +224,16 @@ func (s *checkoutShop) openTill(ctx context.Context, email, profileID string) {
 	number, _ := session["session_number"].(string)
 	require.NotEmpty(t, number)
 	s.labels[number] = "session-number"
+}
+
+// signIn signs the cashier in at the paired till with their PIN.
+func (s *checkoutShop) signIn(ctx context.Context, userID string) {
+	s.t.Helper()
+	fingerprint := map[string]string{"X-POS-Device-Fingerprint": base64.StdEncoding.EncodeToString([]byte(`{"timezone_offset":0,"user_agent":"checkout-till"}`))}
+	login, _ := s.post(ctx, "/api/v1/public/pos/sessions/cashier-login", fingerprint, s.device, map[string]any{"user_id": userID, "pin": "1111"})
+	s.token, _ = login["session_token"].(string)
+	require.NotEmpty(s.t, s.token)
+	s.permissions = asJSON(s.t, login["effective_permissions"])
 }
 
 func (s *checkoutShop) till() map[string]string {

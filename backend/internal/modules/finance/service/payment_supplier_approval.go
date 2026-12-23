@@ -2,6 +2,7 @@ package service
 
 import (
 	"context"
+	"fmt"
 	"strings"
 	"time"
 
@@ -35,6 +36,13 @@ type supplierPaymentApprovedKey struct{}
 func (s *DefaultService) registerPaymentApprovalOutcomes() {
 	approvalchain.RegisterOutcome(approvalchain.RecordSupplierPayment, s.applySupplierPaymentChainOutcome)
 	approvalchain.RegisterOutcome(approvalchain.RecordCustomerRefund, func(ctx context.Context, paymentID, decision, _ string) error {
+		payment, err := s.payments.Repo().Get(ctx, "Payment", paymentID)
+		if err != nil {
+			return fmt.Errorf("load refund: %w", err)
+		}
+		if lowerStatus(payment["payment_type"]) == types.PaymentTypeDepositRefund {
+			return s.applyDepositRefundOutcome(ctx, paymentID, decision)
+		}
 		return s.applyRefundChainOutcome(ctx, paymentID, decision, customerRefundSide)
 	})
 }

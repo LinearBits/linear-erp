@@ -8,6 +8,7 @@
  */
 
 import { RULE_GROUPS } from './storeRuleGroups';
+import { printerInput, printerRule } from './lib/kitchenPrinterRule';
 import type { RuleGroup, RuleValue, StoreRule } from './storeRuleTypes';
 
 export { RULE_GROUPS };
@@ -16,7 +17,10 @@ export type { RuleGroup, RuleValue, StoreRule };
 /** A stored `setting_value` (JSON, or JSON text) as the rule's type; null when unreadable. */
 function readRuleValue(rule: StoreRule, raw: unknown): RuleValue | null {
   let value = raw;
-  if (typeof value === 'string' && (rule.type !== 'digits' || value.startsWith('"'))) {
+  if (
+    typeof value === 'string' &&
+    ((rule.type !== 'digits' && rule.type !== 'printer') || value.startsWith('"'))
+  ) {
     try {
       value = JSON.parse(value) as unknown;
     } catch {
@@ -31,6 +35,8 @@ function readRuleValue(rule: StoreRule, raw: unknown): RuleValue | null {
       return typeof value === 'number' && Number.isFinite(value) ? value : null;
     case 'digits':
       return typeof value === 'string' || typeof value === 'number' ? String(value) : null;
+    case 'printer':
+      return typeof value === 'string' ? value : null;
   }
 }
 
@@ -73,6 +79,7 @@ export function parseRuleInput(
       ? { value: text }
       : { error: `${rule.label}: use 1 to ${max} digits.` };
   }
+  if (rule.type === 'printer') return printerRule(rule.label, text);
   if (text === '' && rule.unsetValue !== undefined) return { value: rule.unsetValue };
   const n = Number(text);
   if (text === '' || !Number.isFinite(n)) return { error: `${rule.label}: enter a number.` };
@@ -88,6 +95,7 @@ export function parseRuleInput(
 /** A value as the form's input text. */
 export function ruleInputText(rule: StoreRule, value: RuleValue): string {
   if (typeof value === 'boolean') return '';
+  if (rule.type === 'printer') return printerInput(String(value));
   if (rule.unsetValue !== undefined && value === rule.unsetValue) return '';
   return String(value);
 }

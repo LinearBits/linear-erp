@@ -8,9 +8,8 @@ import (
 	"github.com/LinearBits/linear-erp/internal/platform/jobs"
 )
 
-// BackgroundJobSnapshot is the live, in-process view of one background worker.
-// History is not stored; this is the runner's current status plus the last
-// recorded run result.
+// BackgroundJobSnapshot is one background worker: the runner's current status in
+// this process and, for a job that records its runs, the last run on any server.
 type BackgroundJobSnapshot struct {
 	Name      string `json:"name"`
 	Status    string `json:"status"`
@@ -20,6 +19,14 @@ type BackgroundJobSnapshot struct {
 	Critical  bool   `json:"critical,omitempty"`
 	Panicked  bool   `json:"panicked,omitempty"`
 	Health    string `json:"health,omitempty"`
+
+	// LastResult is how the last recorded run ended: running, ok, failed or
+	// interrupted.
+	LastResult  string `json:"lastResult,omitempty"`
+	LastSuccess string `json:"lastSuccess,omitempty"`
+	NextRun     string `json:"nextRun,omitempty"`
+	Attempts    int    `json:"attempts,omitempty"`
+	CanRun      bool   `json:"canRun,omitempty"`
 }
 
 var backgroundJobsLister atomic.Value // func() []BackgroundJobSnapshot
@@ -45,6 +52,37 @@ func listBackgroundJobs() []BackgroundJobSnapshot {
 	out := append([]BackgroundJobSnapshot(nil), jobs...)
 	sort.Slice(out, func(i, j int) bool { return out[i].Name < out[j].Name })
 	return out
+}
+
+// withRecordedRuns adds each job's last recorded run and its next one.
+func withRecordedRuns(list []BackgroundJobSnapshot, runs map[string]jobs.LatestRun, now time.Time) []BackgroundJobSnapshot {
+	for i := range list {
+		job := &list[i]
+		job.CanRun = jobs.CanRunNow(job.Name)
+		var last *jobs.JobRun
+		if run, ok := runs[job.Name]; ok {
+			last = &run.JobRun
+			job.LastResult, job.LastError, job.Attempts = string(run.Status), run.Error, run.Attempts
+			job.LastRun = formatJobTime(run.StartedAt)
+			if run.FinishedAt != nil {
+				job.LastRun = formatJobTime(*run.FinishedAt)
+			}
+			if run.LastSuccess != nil {
+				job.LastSuccess = formatJobTime(*run.LastSuccess)
+			}
+			switch run.Status {
+			case jobs.RunFailed:
+				job.Health = "recent_failure"
+			case jobs.RunOK:
+				job.Health = "ok"
+			case jobs.RunRunning, jobs.RunInterrupted:
+			}
+		}
+		if next, ok := jobs.NextDailyRun(job.Name, last, now); ok {
+			job.NextRun = formatJobTime(next)
+		}
+	}
+	return list
 }
 
 // Snapshots maps runner status and the job-health store into the admin payload.

@@ -3,9 +3,11 @@ package users
 import (
 	"context"
 	"strings"
+	"time"
 
 	"github.com/google/uuid"
 
+	"github.com/LinearBits/linear-erp/internal/modules/auth/access"
 	"github.com/LinearBits/linear-erp/internal/modules/auth/types" //nolint:depguard
 	"github.com/LinearBits/linear-erp/internal/pkg/conv"
 	"github.com/LinearBits/linear-erp/internal/platform/db"
@@ -67,7 +69,7 @@ func (s *Service) CreatePosStaff(
 		return nil, err
 	}
 	// pos_admin has no rank of its own: the account role it maps to is checked.
-	if !rolelevel.CanAssign(tenant.PolicyRole(resolved.Role), accountRole) {
+	if !rolelevel.CanAssign(tenant.PolicyRole(access.GrantingRole(ctx)), accountRole) {
 		return nil, types.ErrCannotAssignRole
 	}
 	tenantID := strings.TrimSpace(resolved.TenantID)
@@ -87,13 +89,13 @@ func (s *Service) CreatePosStaff(
 		AllowedWarehouseIDs: cleanIDList(req.AllowedWarehouseIDs),
 		AllowedRegisterIDs:  cleanIDList(req.AllowedRegisterIDs),
 	}
-	access := map[string]any{
+	tillAccess := map[string]any{
 		"pos_role":              posRole,
 		"allowed_warehouse_ids": out.AllowedWarehouseIDs,
 		"allowed_register_ids":  out.AllowedRegisterIDs,
 	}
 	if out.BadgeID != "" {
-		access["badge_id"] = out.BadgeID
+		tillAccess["badge_id"] = out.BadgeID
 	}
 
 	var member *types.User
@@ -102,7 +104,7 @@ func (s *Service) CreatePosStaff(
 		if err != nil {
 			return nil, err
 		}
-		if !identity.EmploymentWorksTill(conv.AsString(employee["employment_status"])) {
+		if !identity.EmployeeWorksTill(ctx, s.crud, employee, time.Now()) {
 			return nil, apperr.Validation("this person is not working here now, so they cannot be given till access").
 				WithDetails(map[string]any{"field": "employee_id"})
 		}
@@ -112,20 +114,22 @@ func (s *Service) CreatePosStaff(
 		return nil, apperr.Validation("full_name is required")
 	}
 	if member != nil {
-		if err := s.admitMember(ctx, resolved.Scope, member, posRole, access); err != nil {
+		if err := s.admitMember(ctx, resolved.Scope, member, posRole, tillAccess); err != nil {
 			return nil, err
 		}
 	}
 
+	employeeID := out.EmployeeID
 	err = s.txMgr.WithTx(ctx, func(txCtx context.Context, _ db.Tx) error {
+		out.EmployeeID = employeeID
 		if member == nil {
 			account, err := s.createTillAccount(txCtx, tenantID, companyID, accountRole, out)
 			if err != nil {
 				return err
 			}
 			out.UserID, out.PosOnly = account.ID, true
-			access["user_id"] = account.ID
-			if err := s.saveTillEmployee(txCtx, companyID, out, access); err != nil {
+			tillAccess["user_id"] = account.ID
+			if err := s.saveTillEmployee(txCtx, companyID, out, tillAccess); err != nil {
 				return err
 			}
 			if out.EmployeeID != "" {
@@ -136,7 +140,7 @@ func (s *Service) CreatePosStaff(
 			}
 		} else {
 			out.UserID, out.PosOnly = member.ID, member.PosOnly
-			if _, err := s.crud.Update(txCtx, "Employee", out.EmployeeID, access); err != nil {
+			if _, err := s.crud.Update(txCtx, "Employee", out.EmployeeID, tillAccess); err != nil {
 				return err
 			}
 		}
@@ -166,7 +170,7 @@ func (s *Service) createTillAccount(ctx context.Context, tenantID, companyID, ac
 		return nil, apperr.Internal("create POS staff account", err)
 	}
 	if err := s.roles.EnsureUserRole(ctx, userID, accountRole, tenantID, companyID); err != nil {
-		return nil, apperr.Internal("assign POS staff role", err)
+		return nil, apperr.Wrap("assign POS staff role", err)
 	}
 	return user, nil
 }

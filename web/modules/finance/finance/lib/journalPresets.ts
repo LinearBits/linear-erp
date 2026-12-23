@@ -8,6 +8,8 @@ export interface JournalStarterPreset {
   readonly description: string;
   readonly journalType: 'general' | 'adjustment';
   readonly headerMemo: string;
+  /** Asks for a total and a number of months, and repeats the journal over them. */
+  readonly spread?: true;
   readonly debitLine: {
     readonly subtypes: readonly string[];
     readonly fallbackType: string;
@@ -48,6 +50,24 @@ export const JOURNAL_STARTER_PRESETS: readonly JournalStarterPreset[] = [
       subtypes: ['rent_expense', 'operating_expense', 'general_expense'],
       fallbackType: 'expense',
       memo: 'Amortized prepaid expense',
+    },
+    creditLine: {
+      subtypes: ['prepaid_expense'],
+      fallbackType: 'asset',
+      memo: 'Release from prepaid expenses',
+    },
+  },
+  {
+    id: 'spread-prepaid',
+    label: 'Spread a Prepaid',
+    description: 'Expense a cost paid up front in equal monthly parts, one journal a month.',
+    journalType: 'adjustment',
+    headerMemo: 'Monthly part of a prepaid cost',
+    spread: true,
+    debitLine: {
+      subtypes: ['operating_expense', 'rent_expense', 'general_expense'],
+      fallbackType: 'expense',
+      memo: 'This month’s part of the prepaid cost',
     },
     creditLine: {
       subtypes: ['prepaid_expense'],

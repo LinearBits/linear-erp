@@ -71,7 +71,7 @@ func TestTaxEntriesAndGeneratedTaxReturn(t *testing.T) {
 	reg.Register(plugincaps.CapCatalogLookup, plugincaps.NewCRUDCatalogLookup(crudPort))
 	// The tax module with the entity store, so it records tax entries.
 	reg.Register(plugincaps.CapTaxCalculation, taxmodule.NewTaxCalculationPort(
-		taxservice.NewService(depstest.Complete(pluginkit.ServiceDeps{CRUD: crudPort, Registry: reg}), taxrepo.NewPostgresRepository(db, nil)), crudPort))
+		taxservice.NewService(depstest.Complete(pluginkit.ServiceDeps{CRUD: crudPort, Registry: reg}), taxrepo.NewPostgresRepository(db)), crudPort))
 	deps := depstest.Complete(pluginkit.ServiceDeps{CRUD: crudPort, Config: testutil.Config(), Registry: reg, DB: db, EventBus: events.NewBus(), TxMgr: typedrepo.NewTxManager(db)})
 	registerIntegrationCorePorts(deps)
 	financeRepo := finrepo.NewRepository(db)
@@ -148,16 +148,16 @@ func TestTaxEntriesAndGeneratedTaxReturn(t *testing.T) {
 	if crud.Stringify(again["id"]) != id {
 		t.Fatalf("regenerating a draft made a second return: %v and %v", id, again["id"])
 	}
-	_, err = reports.ApproveTaxReport(actx, reportsservice.TaxReportRequest{ID: id})
+	_, err = fin.ApproveTaxReport(actx, financetypes.TaxReportRequest{ID: id})
 	if !apperr.IsConflict(err) {
 		t.Fatalf("approving a draft = %v, want a conflict", err)
 	}
-	_, err = reports.SubmitTaxReport(actx, reportsservice.TaxReportRequest{ID: id})
+	_, err = fin.SubmitTaxReport(actx, financetypes.TaxReportRequest{ID: id})
 	must("submit", err)
 	if _, err := reports.GenerateTaxReport(actx, period); !apperr.IsConflict(err) {
 		t.Fatalf("regenerating a filed return = %v, want a conflict", err)
 	}
-	approved, err := reports.ApproveTaxReport(actx, reportsservice.TaxReportRequest{ID: id})
+	approved, err := fin.ApproveTaxReport(actx, financetypes.TaxReportRequest{ID: id})
 	must("approve", err)
 	if approved["status"] != "approved" || math.Abs(conv.ToFloat64(approved["tax_collected"])-140) > 0.001 {
 		t.Fatalf("approved return = %+v", approved)

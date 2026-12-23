@@ -5,10 +5,13 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"slices"
 	"strings"
 	"sync/atomic"
 
 	"github.com/LinearBits/linear-erp/internal/modules/apikeys/types"
+	"github.com/LinearBits/linear-erp/internal/platform/authcore"
+	platformhttp "github.com/LinearBits/linear-erp/internal/platform/http"
 	"github.com/LinearBits/linear-erp/internal/platform/logging"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
 )
@@ -48,19 +51,23 @@ func (v *VerifierAdapter) WithAuthorization(port plugincaps.AuthorizationPort) *
 // it may use now: a key never carries more than its creator currently holds
 // in the key's company, so demoting or removing the creator narrows or
 // disables their keys at once.
-func (v *VerifierAdapter) Verify(ctx context.Context, rawKey string) (companyID, tenantID, keyID string, scopes []string, err error) {
+func (v *VerifierAdapter) Verify(ctx context.Context, rawKey string) (platformhttp.VerifiedAPIKey, error) {
 	key, err := v.repo.Verify(ctx, rawKey)
 	if err != nil {
-		return "", "", "", nil, err
+		return platformhttp.VerifiedAPIKey{}, err
 	}
 	if key == nil {
-		return "", "", "", nil, fmt.Errorf("api key not found")
+		return platformhttp.VerifiedAPIKey{}, fmt.Errorf("api key not found")
 	}
-	scopes, err = v.scopesHeldByCreator(ctx, key)
+	scopes, err := v.scopesHeldByCreator(ctx, key)
 	if err != nil {
-		return "", "", "", nil, err
+		return platformhttp.VerifiedAPIKey{}, err
 	}
-	return key.CompanyID, key.TenantID, key.ID, scopes, nil
+	verified := platformhttp.VerifiedAPIKey{CompanyID: key.CompanyID, TenantID: key.TenantID, KeyID: key.ID, Scopes: scopes}
+	if key.RateLimitPerMin != nil {
+		verified.RequestsPerMinute = *key.RateLimitPerMin
+	}
+	return verified, nil
 }
 
 func (v *VerifierAdapter) authorization() plugincaps.AuthorizationPort {
@@ -95,11 +102,9 @@ func (v *VerifierAdapter) scopesHeldByCreator(ctx context.Context, key *types.AP
 	creatorCtx = plugincaps.WithSilentPermissionCheck(creatorCtx)
 	held := make([]string, 0, len(key.Scopes))
 	for _, scope := range key.Scopes {
-		resource, action, ok := types.ScopePermission(scope)
-		if !ok {
-			continue
-		}
-		if auth.CheckPermission(creatorCtx, resource, action) == nil {
+		what, ok := types.ReadScope(scope)
+		if ok && !slices.ContainsFunc(what.Permissions, func(p [2]string) bool { return auth.CheckPermission(creatorCtx, p[0], p[1]) != nil }) &&
+			(!what.Whole || authcore.AreaBeyondCreator(creatorCtx, what.Permissions) == "") {
 			held = append(held, scope)
 		}
 	}

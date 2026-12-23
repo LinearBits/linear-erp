@@ -9,7 +9,7 @@ import {
   ScaleIcon,
   UsersIcon,
 } from 'lucide-react';
-import { chromeText, cn, EmptyState, focusRing, Skeleton } from '@linearbits/sdk/ui';
+import { Btn, chromeText, cn, EmptyState, focusRing, Skeleton } from '@linearbits/sdk/ui';
 import type { ErpRecord } from '@erp/kit/entity';
 import { countOf, formatCount, formatDate, formatMoney } from '@erp/kit/format';
 import { collectPages } from '@erp/kit/collectPages';
@@ -30,13 +30,18 @@ import { KpiStrip, KpiStripSkeleton, SeeAll, StatusChip } from '@erp/components/
 import { LoadFailed } from '@erp/components/HubParts';
 import { loadFailureKind } from '../lib/failure';
 import { dayLabel, firstDay, periodLabel } from '../lib/labels';
-import { runDetailPath, RUNS_PATH } from '../lib/paths';
+import { REGISTER_PATH, runDetailPath, RUNS_PATH } from '../lib/paths';
+import { paymentLabel } from '../lib/payments';
+import { readPayrollRegister } from '../lib/payrollRegister';
 import { readBankFile, runEmployerCost, visibleRunPayslips } from '../lib/payslip';
 import { num, text } from '../lib/values';
-import { PAYROLL_RUN_ACTIONS, payrollRunStatusOption } from '../runLifecycle';
+import { PAYROLL_RUN_ACTIONS, PAYROLL_RUN_TYPE, payrollRunStatusOption } from '../runLifecycle';
+import { MissingNumbers } from '../ui/MissingNumbers';
 import { BankFileSection } from '../ui/BankFileSection';
 import { DayStamp } from '../ui/DayStamp';
+import { PayRunSheet } from '../ui/PayRunSheet';
 import { RecordPicker } from '../ui/RecordPicker';
+import { RunPayments } from '../ui/RunPayments';
 import { RunPayslips } from '../ui/RunPayslips';
 import { RunSteps } from '../ui/RunSteps';
 import { SectionLoadFailed } from '../ui/SectionLoadFailed';
@@ -117,7 +122,7 @@ function PickRun() {
 
 /**
  * `/erp/payroll/run-detail?id=…` (linear-erp `PayrollRunDetail`): a run's
- * totals, notes, payslips and bank file, with its next lifecycle step.
+ * totals, notes, payslips, payments and bank file, with its next lifecycle step.
  */
 export default function PayrollRunDetailPage() {
   const [idParam] = useQueryParam('id', '');
@@ -130,6 +135,9 @@ function RunDetail({ id }: { readonly id: string }) {
   const can = useErpCan();
   const fallbackCurrency = useErpCurrency();
   const [showBank, setShowBank] = useState(false);
+  const [bankFor, setBankFor] = useState('');
+  /** The payment being recorded: its id, or null. */
+  const [paying, setPaying] = useState<string | null>(null);
 
   const run = useReviewResource(`entity:PayrollRun:payroll-record:${id}`, (signal) =>
     getEntity('PayrollRun', id, signal),
@@ -167,19 +175,55 @@ function RunDetail({ id }: { readonly id: string }) {
   const chained = chain.data === true;
   const steps = useMemo(
     () =>
-      chained
-        ? PAYROLL_RUN_ACTIONS.filter((a) => a.id !== 'submit' && a.id !== 'approve')
-        : PAYROLL_RUN_ACTIONS,
+      // Paying opens its own sheet here: who, how, and from which account.
+      PAYROLL_RUN_ACTIONS.filter(
+        (a) => a.id !== 'pay' && !(chained && (a.id === 'submit' || a.id === 'approve')),
+      ),
     [chained],
   );
   const currency = text(record?.['currency']) || fallbackCurrency;
   const money = (value: unknown) => formatMoney(num(value), currency);
-  const bankable = (status === 'approved' || status === 'paid') && can('payroll_runs:edit');
+  const payable =
+    (status === 'approved' || status === 'partially_paid') && can('payroll_runs:edit');
+  const bankable = payable || (status === 'paid' && can('payroll_runs:edit'));
+  const bankFile = async (payment: string, signal: AbortSignal) =>
+    readBankFile(
+      await callErpFunction<unknown>(
+        'getPayrollBankFile',
+        { payroll_run_id: id, ...(payment ? { payment_id: payment } : {}) },
+        signal,
+      ),
+    );
   const bank = useReviewResource(
-    showBank && bankable ? `payroll:bank-file:${id}` : null,
+    showBank && bankable ? `payroll:bank-file:${id}:${bankFor}` : null,
+    (signal) => bankFile(bankFor, signal),
+  );
+  const unpaid = useReviewResource(
+    paying && payable ? `payroll:bank-file:${id}:` : null,
+    (signal) => bankFile('', signal),
+  );
+  const paidOut = status === 'partially_paid' || status === 'paid';
+  const payments = useReviewResource(
+    paidOut ? `entity:PayrollPayment:payroll-run:${id}` : null,
+    (signal) =>
+      listEntities('PayrollPayment', {
+        filter: { payroll_run_id: id },
+        sort: '-created_at',
+        size: 100,
+        signal,
+      }),
+  );
+
+  // Who the returns will be missing a number for, said while it can be fixed.
+  const register = useReviewResource(
+    record &&
+      can('employeecompensation:view') &&
+      !['processing', 'error', 'cancelled'].includes(status)
+      ? `payroll:register:run:${id}`
+      : null,
     async (signal) =>
-      readBankFile(
-        await callErpFunction<unknown>('getPayrollBankFile', { payroll_run_id: id }, signal),
+      readPayrollRegister(
+        await callErpFunction<unknown>('getPayrollRegister', { payroll_run_id: id }, signal),
       ),
   );
 
@@ -187,15 +231,30 @@ function RunDetail({ id }: { readonly id: string }) {
     () => visibleRunPayslips(slips.data?.items ?? [], status),
     [slips.data, status],
   );
+  const names = useMemo(
+    () => new Map(live.map((slip) => [String(slip.id ?? ''), text(slip['employee_name'])])),
+    [live],
+  );
+  const bankChoices = [
+    { value: '', label: status === 'paid' ? 'Everyone paid by bank transfer' : 'Not paid yet' },
+    ...(payments.data?.items ?? [])
+      .filter((p) => p['kind'] === 'payment' && p['method'] === 'bank')
+      .map((p) => ({ value: String(p.id ?? ''), label: paymentLabel(p, money) })),
+  ];
   const notes = text(record?.['notes']);
   const approvedAt = record?.['approved_at'];
   const name = (record && String(record['run_number'] ?? '')) || 'Payroll run';
+  // The month's regular run needs no label.
+  const runType = PAYROLL_RUN_TYPE.find(
+    (option) => option.value !== 'regular' && option.value === record?.['run_type'],
+  );
 
   const refresh = () => {
     run.reload();
     chain.reload();
     slips.reload();
     bank.reload();
+    payments.reload();
   };
   const bandRef = useRef<HTMLElement>(null);
   const landOnBand = useFocusRescue(bandRef);
@@ -203,6 +262,7 @@ function RunDetail({ id }: { readonly id: string }) {
     landOnBand(bandRef);
     invalidateErpResources('entity:PayrollRun:');
     invalidateErpResources('entity:Payslip:');
+    invalidateErpResources('entity:PayrollPayment:');
     invalidateErpResources('entity:ApprovalWorkflow:payroll-run:');
     invalidateErpResources('payroll:');
   };
@@ -217,6 +277,11 @@ function RunDetail({ id }: { readonly id: string }) {
       }
       actions={
         <>
+          {payable && (
+            <Btn size="sm" variant="primary" onClick={() => setPaying(crypto.randomUUID())}>
+              {status === 'approved' ? 'Pay employees' : 'Pay the rest'}
+            </Btn>
+          )}
           {record && (
             <RunSteps
               record={record}
@@ -266,10 +331,14 @@ function RunDetail({ id }: { readonly id: string }) {
               <p className="flex flex-wrap items-center gap-2">
                 <span className={cn(chromeText.title, 'truncate text-ink')}>{name}</span>
                 <StatusChip option={payrollRunStatusOption(status)} />
+                {runType && <StatusChip option={runType} />}
               </p>
               <p className={cn(chromeText.xs, 'mt-0.5 text-ink3')}>
                 {`Period ${periodLabel(record)} · pay date `}
                 <DayStamp day={firstDay(record['pay_date'])} />
+                {record['accrual_date']
+                  ? ` · cost booked on ${dayLabel(record['accrual_date'])}`
+                  : ''}
                 {formatDate(approvedAt) && (
                   <>
                     {' · approved '}
@@ -281,6 +350,11 @@ function RunDetail({ id }: { readonly id: string }) {
             {chained && (
               <SeeAll to={erpModulePath('operations', 'approvals')} data-print="hide">
                 Waiting for approval: decide it in Approvals
+              </SeeAll>
+            )}
+            {register.data && (
+              <SeeAll to={`${REGISTER_PATH}?run=${encodeURIComponent(id)}`} data-print="hide">
+                Register
               </SeeAll>
             )}
             <SeeAll to={`${RUNS_PATH}?record=${encodeURIComponent(id)}`} data-print="hide">
@@ -302,6 +376,8 @@ function RunDetail({ id }: { readonly id: string }) {
               {notes}
             </p>
           )}
+
+          {register.data && <MissingNumbers register={register.data} />}
 
           <KpiStrip label="Run totals" essential>
             <StatTile
@@ -341,6 +417,8 @@ function RunDetail({ id }: { readonly id: string }) {
             />
           )}
 
+          {paidOut && <RunPayments payments={payments} names={names} money={money} />}
+
           {bankable && (
             <BankFileSection
               runName={name}
@@ -348,6 +426,9 @@ function RunDetail({ id }: { readonly id: string }) {
               onPrepare={() => setShowBank(true)}
               bank={bank}
               money={money}
+              choices={bankChoices}
+              choice={bankFor}
+              onChoose={setBankFor}
             />
           )}
 
@@ -359,6 +440,18 @@ function RunDetail({ id }: { readonly id: string }) {
             />
           )}
         </ErpStack>
+      )}
+      {paying && payable && (
+        <PayRunSheet
+          key={paying}
+          runId={id}
+          runName={name}
+          paymentId={paying}
+          unpaid={unpaid}
+          money={money}
+          onClose={() => setPaying(null)}
+          onPaid={afterStep}
+        />
       )}
     </ErpPage>
   );

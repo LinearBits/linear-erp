@@ -4,6 +4,8 @@ package repository_test
 
 import (
 	"context"
+	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -12,6 +14,7 @@ import (
 	"github.com/LinearBits/linear-erp/internal/modules/apikeys/repository"
 	"github.com/LinearBits/linear-erp/internal/modules/apikeys/service"
 	"github.com/LinearBits/linear-erp/internal/modules/apikeys/types"
+	"github.com/LinearBits/linear-erp/internal/platform/audit"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 	"github.com/LinearBits/linear-erp/internal/testutil"
 )
@@ -208,5 +211,70 @@ func TestAPIKeyLifecycle(t *testing.T) {
 	}
 	if got, _ := svc.Verify(anon, rolled); got != nil {
 		t.Fatal("a deleted key still verifies")
+	}
+
+	// The audit log tells the key's whole life and who did each step, without the
+	// key or its hash.
+	rows, err := admin.Query(ctx, `SELECT action, actor_id, user_email, entity_name, row_to_json(a)::text
+		FROM audit_logs a WHERE tenant_id = $1 AND entity_id = $2 ORDER BY seq_id`, tenantID, key.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer rows.Close()
+	var actions []string
+	for rows.Next() {
+		var action, actor, email, name, whole string
+		if err := rows.Scan(&action, &actor, &email, &name, &whole); err != nil {
+			t.Fatal(err)
+		}
+		actions = append(actions, action)
+		if actor != userID || email != userID+"@example.com" || name != "integration" {
+			t.Errorf("%s: by %s (%s) on %q", action, actor, email, name)
+		}
+		for _, secret := range []string{raw, rolled, types.HashKey(raw), types.HashKey(rolled)} {
+			if strings.Contains(whole, secret) {
+				t.Errorf("the %s entry holds a key or its hash", action)
+			}
+		}
+	}
+	if err := rows.Err(); err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Equal(actions, []string{"create", "roll", "delete"}) {
+		t.Errorf("audit log says %v", actions)
+	}
+}
+
+// A key whose audit entry cannot be written is not made.
+func TestNoKeyWithoutItsAuditEntry(t *testing.T) {
+	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
+	defer cancel()
+	admin := testutil.OpenIntegrationPool(t, ctx)
+	tenantID, companyID := uuid.NewString(), "apikey-co-"+uuid.NewString()
+	testutil.SeedIntegrationTenantAndCompany(ctx, t, admin, tenantID, companyID, "api key audit test", "api key co")
+	userID := uuid.NewString()
+	if _, err := admin.Exec(ctx, `INSERT INTO users (id, tenant_id, email, password_hash) VALUES ($1, $2, $1 || '@example.com', 'x')`, userID, tenantID); err != nil {
+		t.Fatal(err)
+	}
+	repo := repository.NewRepository(testutil.OpenIntegrationRLSDBPool(t, ctx))
+	scoped := tenant.WithScope(ctx, tenant.Scope{TenantID: tenantID, CompanyID: companyID, UserID: userID, Role: "company_admin"})
+	key := &types.APIKey{
+		ID: uuid.NewString(), CompanyID: companyID, TenantID: tenantID, Name: "unrecorded", KeyHash: uuid.NewString(),
+		KeyPrefix: "lb_x", Scopes: []string{types.ScopeReadSales}, CreatedBy: userID, CreatedAt: time.Now(), UpdatedAt: time.Now(),
+	}
+	err := repo.WithAudit(scoped, func(ctx context.Context) (*audit.Entry, error) {
+		if err := repo.Insert(ctx, key); err != nil {
+			t.Fatal(err)
+		}
+		entry := audit.NewEntry(ctx, "ApiKey", key.ID, "create")
+		entry.CompanyID = "no-such-company"
+		return &entry, nil
+	})
+	if err == nil {
+		t.Fatal("the change was kept without its entry")
+	}
+	var kept bool
+	if err := admin.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM company_api_keys WHERE id = $1)`, key.ID).Scan(&kept); err != nil || kept {
+		t.Fatalf("key kept: %v, %v", kept, err)
 	}
 }

@@ -4,6 +4,7 @@ import { Chip, chromeText, cn } from '@linearbits/sdk/ui';
 import type { ErpRecord } from '@erp/kit/entity';
 import { formatMoney, formatPercent, formatQuantity } from '@erp/kit/format';
 import { num, str } from '@erp/kit/supplyStock';
+import { useFieldShown } from '@erp/hooks/useRoleView';
 import { ErpSwitch } from '@erp/components/PageKit';
 import { Sheet } from '@erp/components/Sheet';
 import { variantPrice } from '../lib/product';
@@ -38,12 +39,15 @@ export function buildVariantCompareRows({
   onHand,
   currency,
   showStock,
+  showCost = true,
 }: {
   readonly product: ErpRecord;
   readonly variants: readonly ErpRecord[];
   readonly onHand: ReadonlyMap<string, number>;
   readonly currency: string | undefined;
   readonly showStock: boolean;
+  /** Whether the viewer's roles show what a product costs. */
+  readonly showCost?: boolean;
 }): readonly VariantCompareRow[] {
   const makeRow = (key: string, label: string, values: string[]): VariantCompareRow => ({
     key,
@@ -68,24 +72,28 @@ export function buildVariantCompareRows({
       'Selling price',
       variants.map((v) => formatMoney(variantPrice(product, v), currency)),
     ),
-    makeRow(
-      'cost',
-      'Cost price',
-      variants.map((v) => {
-        const c = variantCost(product, v);
-        return c > 0 ? formatMoney(c, currency) : '—';
-      }),
-    ),
-    makeRow(
-      'margin',
-      'Gross margin',
-      variants.map((v) => {
-        const p = variantPrice(product, v);
-        const c = variantCost(product, v);
-        if (p <= 0 || c <= 0) return '—';
-        return formatPercent((p - c) / p);
-      }),
-    ),
+    ...(showCost
+      ? [
+          makeRow(
+            'cost',
+            'Cost price',
+            variants.map((v) => {
+              const c = variantCost(product, v);
+              return c > 0 ? formatMoney(c, currency) : '—';
+            }),
+          ),
+          makeRow(
+            'margin',
+            'Gross margin',
+            variants.map((v) => {
+              const p = variantPrice(product, v);
+              const c = variantCost(product, v);
+              if (p <= 0 || c <= 0) return '—';
+              return formatPercent((p - c) / p);
+            }),
+          ),
+        ]
+      : []),
     ...(showStock
       ? [
           makeRow(
@@ -141,11 +149,12 @@ export function VariantCompareSheet({
   readonly currency: string | undefined;
   readonly showStock: boolean;
 }) {
+  const showCost = useFieldShown()('product', 'cost_price');
   const [onlyDiffs, setOnlyDiffs] = useState(false);
 
   const allRows = useMemo(
-    () => buildVariantCompareRows({ product, variants, onHand, currency, showStock }),
-    [product, variants, onHand, currency, showStock],
+    () => buildVariantCompareRows({ product, variants, onHand, currency, showStock, showCost }),
+    [product, variants, onHand, currency, showStock, showCost],
   );
   const diffCount = allRows.filter((r) => r.differs).length;
   const visibleRows = onlyDiffs ? allRows.filter((r) => r.differs) : allRows;

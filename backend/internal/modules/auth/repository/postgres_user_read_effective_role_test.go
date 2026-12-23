@@ -67,8 +67,9 @@ func TestEveryUserRoleAccessReadUsesEffectivePredicate(t *testing.T) {
 	}
 	// Subtract the const definition in user_repo_read.go. ListByTenantForCompany
 	// and ListUsers each count and list through one membership clause;
-	// GetUserCompaniesForJWT reads company roles and tenant-wide roles.
-	if got, want := usages-1, 12; got != want {
+	// GetUserCompaniesForJWT reads company roles and tenant-wide roles; every
+	// role lookup for one user goes through effectiveRoleRows.
+	if got, want := usages-1, 8; got != want {
 		t.Fatalf("effective role predicate usages=%d, want %d access-resolution queries", got, want)
 	}
 }
@@ -89,9 +90,9 @@ func TestRoleResolutionSkipsClosedCompanies(t *testing.T) {
 		}
 		usages += strings.Count(string(source), "openCompanyRolePredicate")
 	}
-	// GetEffectiveRoleForUser and GetResolvedRoleIdentity (two queries each),
-	// GetRoleForCompany, UserHasActiveRoleForCompany and GetCompanyAccess.
-	if usages != 7 {
-		t.Fatalf("openCompanyRolePredicate usages = %d, want 7", usages)
+	// effectiveRoleRows (every role lookup for one user),
+	// UserHasActiveRoleForCompany and GetCompanyAccess.
+	if usages != 3 {
+		t.Fatalf("openCompanyRolePredicate usages = %d, want 3", usages)
 	}
 }

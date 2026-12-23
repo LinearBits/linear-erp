@@ -8,13 +8,14 @@ import (
 
 	"github.com/google/uuid"
 
+	"github.com/LinearBits/linear-bits/shared/erpcontract"
+
 	trainingservice "github.com/LinearBits/linear-erp/internal/modules/training/service"
 	trainingtypes "github.com/LinearBits/linear-erp/internal/modules/training/types"
 	platformauth "github.com/LinearBits/linear-erp/internal/platform/authcore"
 	"github.com/LinearBits/linear-erp/internal/platform/authcore/claims"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
-	"github.com/LinearBits/linear-bits/shared/erpcontract"
 )
 
 // LearnCourseCodePrefix marks a training course imported from Linear Learn:
@@ -179,9 +180,12 @@ func (r *Runtime) ImportLearnCourses(ctx context.Context, req ImportLearnCourses
 	if len(req.Courses) == 0 {
 		return &ImportLearnCoursesResult{Courses: []ImportedLearnCourse{}}, nil
 	}
-	cl, err := r.resolveTenantSessionClaims(ctx, req.ProfileID, email, tenantID, companyID)
+	cl, err := r.resolveTenantSessionClaims(ctx, req.ProfileID, email, tenantID, companyID, erpcontract.SignInFrom(ctx).At)
 	if err != nil {
 		return nil, bridgeClientError(err)
+	}
+	if err := r.CheckSignIn(ctx, cl.TenantID, cl.UserID); err != nil {
+		return nil, err
 	}
 	if !r.pluginOn(ctx, cl.TenantID, trainingPluginID) {
 		return nil, &ClientError{Status: 403, Message: "Training is turned off in this workspace."}
@@ -270,6 +274,7 @@ func memberScope(ctx context.Context, cl *claims.Claims) context.Context {
 		Role:         cl.Role,
 		BaseRoleType: cl.BaseRoleType,
 		RoleID:       cl.RoleID,
+		Held:         tenant.Held(cl.WarehouseIDs, cl.OtherRoles),
 		EmployeeID:   cl.EmployeeID,
 	})
 }

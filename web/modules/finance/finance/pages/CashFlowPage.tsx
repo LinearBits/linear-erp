@@ -74,6 +74,7 @@ export default function CashFlowPage() {
       description="Where cash came from and went over a period: operations, investing, and financing, from posted journals."
       actions={
         <StatementActions
+          report="cash_flow"
           title={`Cash flow ${period.range.from} ${period.range.to}`}
           lines={lines}
           currentHeader={currentHeader}

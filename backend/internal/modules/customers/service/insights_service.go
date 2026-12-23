@@ -107,8 +107,8 @@ func (s *Insights) customerInsights(ctx context.Context, req CustomerInsightsReq
 	if limit < 1 || limit > maxInsightLimit {
 		return nil, apperr.Validation(fmt.Sprintf("limit must be from 1 to %d", maxInsightLimit))
 	}
-	if s.authz != nil && plugincaps.DataScopeType(ctx, s.authz) == "own" {
-		return nil, apperr.Forbidden("customer insights are not available to roles limited to their own records")
+	if s.authz != nil && plugincaps.SeesPartOfCompany(ctx, s.authz, "customer") {
+		return nil, apperr.Forbidden("customer insights are not available to roles limited to part of the company's records")
 	}
 	scope, err := tenant.ResolveScope(ctx, "", "")
 	if err != nil {

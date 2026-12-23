@@ -1,4 +1,6 @@
-import type { EntityRecord, PermissionMap } from '@linearbits/sdk';
+import type { EntityRecord } from '@linearbits/sdk';
+import { readBootstrap, type ErpBootstrap } from './bootstrap';
+import { customFieldColumns, gatherCustomFields, spreadCustomFields } from './customFields';
 import { ErpApiError, sendForm, sendJson, unwrapData, type HttpOptions } from './http';
 import { keptFunction, keptRead } from './terminalReads';
 import {
@@ -89,29 +91,42 @@ export interface ErpUploadedFile {
 const UPLOAD_TIMEOUT_MS = 120_000;
 
 /**
- * Stores a file in the open workspace (`POST /api/v1/files`: pictures, PDFs
- * and the other types the server allows). The server names it; `filename`
- * only carries the extension it checks the content against.
+ * Sends one file to `path` in the open workspace, as the multipart field
+ * `file`. The server checks its content against the extension of `filename`.
  */
-export async function uploadErpFile(
+export async function sendErpFile<T>(
+  path: string,
   file: Blob,
   filename: string,
-  signal?: AbortSignal,
-): Promise<ErpUploadedFile> {
+  options: Pick<HttpOptions, 'query' | 'signal' | 'timeoutMs'> = {},
+): Promise<T> {
   const seq = currentSessionSeq();
   const selection = currentSelection();
   if (!selection) throw new ErpApiError('Open an ERP workspace first.', 401);
   const form = new FormData();
   form.append('file', file, filename);
-  const result = await sendForm<unknown>('/api/v1/files', form, {
-    headers: erpHeaders(selection, {}, null),
-    signal,
+  const result = await sendForm<unknown>(path, form, {
     timeoutMs: UPLOAD_TIMEOUT_MS,
+    ...options,
+    headers: erpHeaders(selection, {}, null),
   });
   if (currentSessionSeq() !== seq) {
     throw new ErpApiError('The workspace changed. Reload to see its data.', 0, 'workspace_changed');
   }
-  return unwrapData<ErpUploadedFile>(result.data);
+  return unwrapData<T>(result.data);
+}
+
+/**
+ * Stores a file in the open workspace (`POST /api/v1/files`: pictures, PDFs
+ * and the other types the server allows) at an address anyone who has it can
+ * open. A document about a record is kept with it instead (`addAttachment`).
+ */
+export function uploadErpFile(
+  file: Blob,
+  filename: string,
+  signal?: AbortSignal,
+): Promise<ErpUploadedFile> {
+  return sendErpFile<ErpUploadedFile>('/api/v1/files', file, filename, { signal });
 }
 
 /**
@@ -204,7 +219,7 @@ function listBody(params: EntityListParams, page: number, size: number) {
     sort: params.sort || undefined,
     q: params.q?.trim() || undefined,
     search_fields: params.searchFields?.length ? params.searchFields : undefined,
-    fields: params.fields?.length ? params.fields : undefined,
+    fields: params.fields?.length ? customFieldColumns(params.fields) : undefined,
     ...(params.groupBy ? { group_by: params.groupBy, include_items: false } : {}),
     count_mode: params.countMode ?? 'exact',
     response_mode: 'paginated',
@@ -246,7 +261,7 @@ function readEntityPage(payload: unknown, page: number, size: number): EntityPag
       'invalid_response',
     );
   }
-  const records = items as EntityRecord[];
+  const records = (items as EntityRecord[]).map(spreadCustomFields);
   const servedPage = typeof meta?.['page'] === 'number' ? meta['page'] : page;
   const servedSize = typeof meta?.['size'] === 'number' ? meta['size'] : size;
   let total = records.length;
@@ -341,7 +356,7 @@ async function fetchEntityChunk(
     body: {
       filters: { id: { $in: ids }, include_archived: true },
       size: ids.length,
-      fields: fields?.length ? fields : undefined,
+      fields: fields?.length ? customFieldColumns(fields) : undefined,
       response_mode: 'array',
     },
     signal,
@@ -385,8 +400,10 @@ export async function getEntity(
   id: string,
   signal?: AbortSignal,
 ): Promise<EntityRecord> {
-  return unwrapData<EntityRecord>(
-    await erpRequest(`${entityPath(entity)}/${encodeURIComponent(id)}`, { signal }),
+  return spreadCustomFields(
+    unwrapData<EntityRecord>(
+      await erpRequest(`${entityPath(entity)}/${encodeURIComponent(id)}`, { signal }),
+    ),
   );
 }
 
@@ -396,8 +413,14 @@ export async function createEntity(
   record: Record<string, unknown>,
   idempotencyKey?: string,
 ): Promise<EntityRecord> {
-  return unwrapData<EntityRecord>(
-    await erpRequest(entityPath(entity), { method: 'POST', body: record, idempotencyKey }),
+  return spreadCustomFields(
+    unwrapData<EntityRecord>(
+      await erpRequest(entityPath(entity), {
+        method: 'POST',
+        body: gatherCustomFields(record),
+        idempotencyKey,
+      }),
+    ),
   );
 }
 
@@ -407,11 +430,14 @@ export async function updateEntity(
   record: Record<string, unknown>,
   expectedUpdatedAt?: string | undefined,
 ): Promise<EntityRecord> {
-  return unwrapData<EntityRecord>(
-    await erpRequest(`${entityPath(entity)}/${encodeURIComponent(id)}`, {
-      method: 'PUT',
-      body: expectedUpdatedAt ? { ...record, __if_updated_at: expectedUpdatedAt } : record,
-    }),
+  const body = gatherCustomFields(record);
+  return spreadCustomFields(
+    unwrapData<EntityRecord>(
+      await erpRequest(`${entityPath(entity)}/${encodeURIComponent(id)}`, {
+        method: 'PUT',
+        body: expectedUpdatedAt ? { ...body, __if_updated_at: expectedUpdatedAt } : body,
+      }),
+    ),
   );
 }
 
@@ -451,84 +477,13 @@ export async function callErpFunction<T>(
   return keptFunction(name) ? keptRead(`${name}:${JSON.stringify(payload)}`, call) : call();
 }
 
-/* ── Bootstrap (`/api/v1/bootstrap/context`) ───────────────────────────── */
-
-export interface ErpBootstrapCompany {
-  readonly id: string;
-  readonly name: string;
-  readonly currency?: string | undefined;
-  /** IANA zone the company keeps its books in. */
-  readonly timezone?: string | undefined;
-  readonly isDefault: boolean;
-}
-
-export interface ErpBootstrap {
-  /** Backend module codes enabled for this tenant (lowercase). */
-  readonly enabledModules: ReadonlySet<string>;
-  readonly companies: readonly ErpBootstrapCompany[];
-  /** The company the server works in for this session: the one opened, else the role's own. */
-  readonly companyId?: string | undefined;
-  readonly permissions: PermissionMap | null;
-  /** The role this session acts as in its workspace and company (`tenant_admin`, `manager`, …). */
-  readonly role: string | undefined;
-  /** `linearbits` when the LinearBits session signs people in; `erp` on a standalone ERP. */
-  readonly authMode?: string | undefined;
-}
-
-/**
- * Plugin ids whose `modules.code` differs (backend/erp/internal/platform/pluginkit/module_codes.go).
- * The enabled set holds both spellings so a manifest may name either.
- */
-const PLUGIN_MODULE_CODES: Readonly<Record<string, string>> = {
-  finance: 'accounting',
-  dashboard: 'core_dashboard',
-  platform_admin_entities: 'platform_admin',
-  platformadmin: 'platform_admin',
-  knowledge: 'knowledge_management',
-};
-
-function asText(value: unknown): string | undefined {
-  return typeof value === 'string' && value.trim() ? value.trim() : undefined;
-}
-
+/** What the signed-in session may open and do (`/api/v1/bootstrap/context`). */
 export async function fetchErpBootstrap(signal?: AbortSignal): Promise<ErpBootstrap> {
-  const raw = await keptRead('bootstrap', async () =>
-    unwrapData<Record<string, unknown> | null>(
-      await erpRequest('/api/v1/bootstrap/context', { signal, query: { surface: 'tenant' } }),
+  return readBootstrap(
+    await keptRead('bootstrap', async () =>
+      unwrapData<Record<string, unknown> | null>(
+        await erpRequest('/api/v1/bootstrap/context', { signal, query: { surface: 'tenant' } }),
+      ),
     ),
   );
-  const enabled = new Set<string>();
-  const plugins = raw?.['plugins'];
-  if (Array.isArray(plugins)) {
-    for (const entry of plugins as Record<string, unknown>[]) {
-      const code = asText(entry?.['id'])?.toLowerCase();
-      if (!code || entry['enabled'] === false) continue;
-      enabled.add(code);
-      const alias = PLUGIN_MODULE_CODES[code];
-      if (alias) enabled.add(alias);
-    }
-  }
-  const companies: ErpBootstrapCompany[] = [];
-  if (Array.isArray(raw?.['companies'])) {
-    for (const entry of raw['companies'] as Record<string, unknown>[]) {
-      const id = asText(entry['company_id']) ?? asText(entry['id']);
-      if (!id || entry['archived'] === true || entry['is_active'] === false) continue;
-      companies.push({
-        id,
-        name: asText(entry['company_name']) ?? asText(entry['name']) ?? 'Company',
-        currency: asText(entry['currency']),
-        timezone: asText(entry['timezone']),
-        isDefault: entry['is_default'] === true,
-      });
-    }
-  }
-  const perms = raw?.['effectivePermissions'];
-  return {
-    enabledModules: enabled,
-    companies,
-    companyId: asText(raw?.['companyId']),
-    permissions: perms && typeof perms === 'object' ? (perms as PermissionMap) : null,
-    role: asText(raw?.['role']),
-    authMode: asText(raw?.['authMode']),
-  };
 }

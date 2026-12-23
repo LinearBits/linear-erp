@@ -69,6 +69,11 @@ func (s *DefaultService) RecordPettyCashExpense(ctx context.Context, req types.R
 	if !(amount > 0) {
 		return nil, apperr.Validation("amount must be positive")
 	}
+	supplierID := strings.TrimSpace(req.SupplierID)
+	supplierName, err := s.expenseSupplier(ctx, resolved, supplierID, strings.TrimSpace(req.SupplierName), amount, req.TaxAmount, decimals)
+	if err != nil {
+		return nil, err
+	}
 	now := time.Now().UTC()
 	expenseID := uuid.NewSHA1(uuid.NameSpaceOID, []byte(resolved.TenantID+"|"+resolved.CompanyID+"|petty-cash|"+key)).String()
 
@@ -80,7 +85,7 @@ func (s *DefaultService) RecordPettyCashExpense(ctx context.Context, req types.R
 			return fmt.Errorf("load petty cash expense: %w", err)
 		}
 		if existing != nil {
-			if err := validateExpenseReplay(existing, amount, decimals, category, description, map[string]string{
+			if err := validateExpenseReplay(existing, amount, req.TaxAmount, decimals, category, description, supplierID, map[string]string{
 				"payment_method": "cash", "session_id": sessionID,
 				"reference_number": strings.TrimSpace(req.ReferenceNumber), "notes": strings.TrimSpace(req.Notes),
 			}); err != nil {
@@ -117,11 +122,13 @@ func (s *DefaultService) RecordPettyCashExpense(ctx context.Context, req types.R
 			"approved_by":  approver,
 			"paid_at":      now,
 			"paid_by":      crud.Stringify(sess["cashier_id"]),
+			"tax_amount":   money.Round(req.TaxAmount, decimals),
 			"raw_payload": map[string]any{
 				"payment_method": "cash", "session_id": sessionID, "register_id": registerID,
 				"reference_number": strings.TrimSpace(req.ReferenceNumber), "notes": strings.TrimSpace(req.Notes),
 			},
 		}
+		setExpenseSupplier(expense, supplierID, supplierName)
 		created, warnings, err := s.bookPaidExpense(txCtx, resolved, expense, description, types.TransactionLedger{
 			AccountType: "cash", Credit: amount, Notes: "Paid from the POS drawer for " + expenseReference(expense),
 		})

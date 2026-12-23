@@ -46,7 +46,8 @@ func TestUserAccessSummaryEffectiveAssignmentsAndScope(t *testing.T) {
 		CREATE TABLE user_roles (
 			auth_user_id text, tenant_id uuid, company_id text, role_id text,
 			role_type text, role_name text, status text, is_active boolean,
-			valid_from timestamptz, expires_at timestamptz, deleted_at timestamptz
+			valid_from timestamptz, expires_at timestamptz, deleted_at timestamptz,
+			warehouse_ids text[] NOT NULL DEFAULT '{}'
 		);
 		INSERT INTO users (id, tenant_id) VALUES
 			('target', '11111111-1111-1111-1111-111111111111'),

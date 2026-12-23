@@ -28,8 +28,8 @@ import {
   TypeIcon,
 } from 'lucide-react';
 import type { CanvasPreferences } from '../canvas/canvasPreferences';
+import { importChunk } from '../../lib/chunkLoad';
 import { useProjectStore } from '../../store/projectStore';
-import { downloadProductsCsv } from '../products/productsExport';
 import { MIRROR_LABEL, PALETTE_RETURN_FOCUS } from './editorChrome';
 import {
   copySelectionStyle,
@@ -47,6 +47,7 @@ import {
   type DesignSelection,
   type StudioCommand,
 } from './studioCommands';
+import { showStudioToast } from './studioToastStore';
 
 export interface StudioCommandsInput {
   focusMode: boolean;
@@ -75,6 +76,20 @@ export interface StudioCommandsInput {
   onSetView(view: 'design' | 'sheet'): void;
   onOpenPanel(panel: 'create' | 'properties'): void;
   onShowLayers(): void;
+}
+
+export async function exportProductsCsv(): Promise<void> {
+  try {
+    const { downloadProductsCsv } = await importChunk(() => import('../products/productsExport'));
+    downloadProductsCsv();
+  } catch (error) {
+    showStudioToast(
+      'error',
+      error instanceof Error && error.message
+        ? error.message
+        : 'That file couldn’t be saved. Try again.',
+    );
+  }
 }
 
 export function useStudioCommands({
@@ -179,7 +194,7 @@ export function useStudioCommands({
               detail: 'Every product, ready to edit and import again',
               keywords: 'download csv spreadsheet excel backup save products catalog price list',
               icon: FileDownIcon,
-              run: downloadProductsCsv,
+              run: () => void exportProductsCsv(),
             },
           ]
         : []),

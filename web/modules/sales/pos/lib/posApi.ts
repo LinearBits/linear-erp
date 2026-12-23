@@ -54,6 +54,13 @@ interface TillSummary {
   readonly totalRefunds: number | null;
   readonly totalCash: number | null;
   readonly totalCard: number | null;
+  /** Net takings by tender key (`cash`, `card`, `mobile`, `bank_transfer`, `check`, `account`…). */
+  readonly byTender: Readonly<Record<string, number>> | null;
+  /**
+   * Taken besides sales, less what was given back, by tender key and without cash: deposits,
+   * payments on account, money put on a customer's credit.
+   */
+  readonly otherPayments: Readonly<Record<string, number>>;
   readonly cashIn: number;
   readonly cashOut: number;
   readonly transactions: number;
@@ -81,6 +88,9 @@ function figure(value: unknown): number | null {
     : Number(value);
 }
 
+const amounts = (value: unknown): Record<string, number> =>
+  Object.fromEntries(Object.entries(asRecord(value) ?? {}).map(([k, v]) => [k, num(v)]));
+
 export async function fetchTillSummary(sessionId: string, signal?: AbortSignal) {
   const res = await callErpFunction<unknown>(
     'sessionOperations',
@@ -96,6 +106,8 @@ export async function fetchTillSummary(sessionId: string, signal?: AbortSignal) 
     totalRefunds: figure(summary['total_refunds']),
     totalCash: figure(summary['total_cash']),
     totalCard: figure(summary['total_card']),
+    byTender: asRecord(summary['takings_by_tender']) ? amounts(summary['takings_by_tender']) : null,
+    otherPayments: amounts(summary['other_payments_by_tender']),
     cashIn: num(summary['cash_in']),
     cashOut: num(summary['cash_out']),
     transactions: num(summary['total_transactions']),
@@ -365,7 +377,9 @@ const FIRST_MATCH_UNSUPPORTED_KEY = 'erp:pos:first-match-unsupported';
 
 function isFirstMatchSupported(): boolean {
   try {
-    return typeof sessionStorage === 'undefined' || !sessionStorage.getItem(FIRST_MATCH_UNSUPPORTED_KEY);
+    return (
+      typeof sessionStorage === 'undefined' || !sessionStorage.getItem(FIRST_MATCH_UNSUPPORTED_KEY)
+    );
   } catch {
     return true;
   }
@@ -401,32 +415,38 @@ export interface TillTenders {
   readonly card: boolean;
   readonly storeCredit?: boolean | undefined;
   readonly accountCredit?: boolean | undefined;
+  /** Offered only once the company turns them on in Settings → POS. */
+  readonly mobilePayment?: boolean | undefined;
+  readonly bankTransfer?: boolean | undefined;
+  readonly check?: boolean | undefined;
   /** Gift cards are taken: the Gift cards app and the till's switch are on. */
   readonly giftCard?: boolean | undefined;
 }
 
-/** The payment methods the company takes at the till (Settings → POS), or all when unknown. */
+/**
+ * The payment methods the company takes at the till (Settings → POS). Fails when
+ * the server does not answer, so a till that lost its connection keeps the last answer.
+ */
 export async function acceptedTenders(
   registerId: string,
   signal?: AbortSignal,
 ): Promise<TillTenders> {
-  try {
-    const res = await callErpFunction<Record<string, unknown> | null>(
-      'getPosTerminalConfig',
-      { register_id: registerId },
-      signal,
-    );
-    const settings = asRecord(res?.['company_settings']);
-    const accepted = asRecord(settings?.['accepted_tenders']);
-    return {
-      cash: accepted?.['cash'] !== false,
-      card: accepted?.['card'] !== false,
-      storeCredit: accepted?.['store_credit'] !== false,
-      accountCredit: accepted?.['account_credit'] !== false,
-    };
-  } catch {
-    return { cash: true, card: true, storeCredit: true, accountCredit: true };
-  }
+  const res = await callErpFunction<Record<string, unknown> | null>(
+    'getPosTerminalConfig',
+    { register_id: registerId },
+    signal,
+  );
+  const settings = asRecord(res?.['company_settings']);
+  const accepted = asRecord(settings?.['accepted_tenders']);
+  return {
+    cash: accepted?.['cash'] !== false,
+    card: accepted?.['card'] !== false,
+    storeCredit: accepted?.['store_credit'] !== false,
+    accountCredit: accepted?.['account_credit'] !== false,
+    mobilePayment: accepted?.['mobile_payment'] === true,
+    bankTransfer: accepted?.['bank_transfer'] === true,
+    check: accepted?.['check'] === true,
+  };
 }
 
 /** After how many idle minutes a register's own device locks; 0 when it sets no limit. */

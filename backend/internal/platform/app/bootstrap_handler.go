@@ -4,6 +4,7 @@ import (
 	"context"
 	"log/slog"
 	"net/http"
+	"slices"
 	"strings"
 
 	"github.com/go-chi/chi/v5"
@@ -11,6 +12,9 @@ import (
 
 	authtypes "github.com/LinearBits/linear-erp/internal/modules/auth/types"
 	platformauth "github.com/LinearBits/linear-erp/internal/platform/authcore"
+	"github.com/LinearBits/linear-erp/internal/platform/backupstatus"
+	"github.com/LinearBits/linear-erp/internal/platform/config"
+	"github.com/LinearBits/linear-erp/internal/platform/customfields"
 	"github.com/LinearBits/linear-erp/internal/platform/db"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	platformhttp "github.com/LinearBits/linear-erp/internal/platform/http"
@@ -33,6 +37,9 @@ type bootstrapHandler struct {
 	// linearBitsSignIn is set when ERP runs embedded in LinearBits, whose
 	// accounts are the only way to sign in.
 	linearBitsSignIn bool
+	// shopBackup is set on a shop's own install, whose administrator is told when
+	// the backups have stopped.
+	shopBackup *backupstatus.Reader
 }
 
 // Sign-in modes the bootstrap context reports as authMode: ERP's own
@@ -48,6 +55,32 @@ func (h *bootstrapHandler) withLinearBitsSignIn(on bool) *bootstrapHandler {
 	return h
 }
 
+// withShopBackups turns the backup warning on for a shop's own install. A hosted
+// server's backups are its operator's business, not a workspace's.
+func (h *bootstrapHandler) withShopBackups(cfg config.Config) *bootstrapHandler {
+	if cfg.SingleUnit {
+		h.shopBackup = &backupstatus.Reader{DB: h.pool, MaxAge: cfg.BackupMaxAge, Expected: true}
+	}
+	return h
+}
+
+// lateBackup is the backup a workspace administrator must do something about,
+// nil while there is nothing to do.
+func (h *bootstrapHandler) lateBackup(ctx context.Context) map[string]any {
+	if h.shopBackup == nil || !tenant.FromContext(ctx).HasRole(tenant.IsTenantAdminRole) {
+		return nil
+	}
+	status, err := h.shopBackup.Read(tenant.BypassContext(ctx))
+	if err != nil {
+		logging.LogInfraFailure(ctx, "server.boot.bootstrap_backup_query_failed", "app.bootstrapHandler.lateBackup", "query_backup_runs", err)
+		return nil
+	}
+	if !status.Late {
+		return nil
+	}
+	return map[string]any{"lastGoodAt": status.LastGoodAt, "limitHours": status.LimitHours, "lastError": status.LastError}
+}
+
 // authMode tells the shell which sign-in tools apply: in "linearbits" mode
 // ERP's password, SSO, MFA-policy and session screens configure nothing.
 func (h *bootstrapHandler) authMode() string {
@@ -55,6 +88,23 @@ func (h *bootstrapHandler) authMode() string {
 		return authModeLinearBits
 	}
 	return authModeERP
+}
+
+// bootstrapRoles names every role the session acts under, strongest first; a
+// custom role also by its own name, from the person's assignment rows.
+func bootstrapRoles(scope tenant.Scope, rows []map[string]any) []map[string]any {
+	names := map[string]string{}
+	for _, row := range rows {
+		if id := convString(row["role_id"]); id != "" {
+			names[id] = convString(row["role_name"])
+		}
+	}
+	grants := scope.Grants()
+	out := make([]map[string]any, len(grants))
+	for i, g := range grants {
+		out[i] = map[string]any{"role": g.Role, "baseRoleType": g.Base(), "roleId": g.RoleID, "name": names[g.RoleID], "warehouseIds": g.WarehouseIDs}
+	}
+	return out
 }
 
 func newBootstrapHandler(
@@ -98,6 +148,7 @@ func (h *bootstrapHandler) handleContext(w http.ResponseWriter, r *http.Request)
 		plugins       []bootstrapPluginSummary
 		userRoleRows  []map[string]any
 		companies     = []map[string]any{}
+		customFields  = customfields.Fields{}
 	)
 
 	g, gCtx := errgroup.WithContext(ctx)
@@ -124,6 +175,11 @@ func (h *bootstrapHandler) handleContext(w http.ResponseWriter, r *http.Request)
 	if !isPlatformBootstrap {
 		g.Go(func() error {
 			var err error
+			customFields, err = h.loadCustomFields(gCtx)
+			return err
+		})
+		g.Go(func() error {
+			var err error
 			companies, err = h.loadCompanies(gCtx, scope.UserID)
 			return err
 		})
@@ -141,24 +197,8 @@ func (h *bootstrapHandler) handleContext(w http.ResponseWriter, r *http.Request)
 		return
 	}
 
-	effectivePermissions := platformauth.ListEffectivePermissions(
-		ctx, scope.Role, scope.RoleID, scope.BaseRoleType,
-	)
-	policy := platformauth.LoadRolePolicyForScope(ctx, scope.RoleID, scope.Role, scope.TenantID)
+	effectivePermissions := platformauth.EffectivePermissions(ctx, scope)
 	dataScope := map[string]any{"type": platformauth.ResolveDataScopeTypeForBootstrap(ctx, scope)}
-	var fieldPermissions any
-	var restrictions any
-	if policy != nil {
-		if policy.DataScope != nil {
-			dataScope = policy.DataScope
-		}
-		if len(policy.FieldPermissions) > 0 {
-			fieldPermissions = policy.FieldPermissions
-		}
-		if len(policy.Restrictions) > 0 {
-			restrictions = policy.Restrictions
-		}
-	}
 
 	claims := platformhttp.UserFromContext(ctx)
 	permissionRevision := ""
@@ -177,16 +217,28 @@ func (h *bootstrapHandler) handleContext(w http.ResponseWriter, r *http.Request)
 		"companies":            companies,
 		"effectivePermissions": effectivePermissions,
 		"dataScope":            dataScope,
-		"fieldPermissions":     fieldPermissions,
-		"restrictions":         restrictions,
+		"hiddenFields":         platformauth.HiddenFields(ctx),
+		"readOnlyFields":       platformauth.ReadOnlyFields(ctx),
+		"customFields":         customFields,
 		"permissionRevision":   permissionRevision,
 		// The role this session acts as in its workspace and company, so a
 		// client's role checks read the server's answer, not a copy of it.
 		"role":         scope.Role,
+		"roles":        bootstrapRoles(scope, userRoleRows),
 		"baseRoleType": scope.BaseRoleType,
 		"authMode":     h.authMode(),
+		"lateBackup":   h.lateBackup(ctx),
 		"companyId":    bootstrapCompanyID(scope),
 	})
+}
+
+// loadCustomFields reads the company's own fields in use, those the caller sees.
+func (h *bootstrapHandler) loadCustomFields(ctx context.Context) (customfields.Fields, error) {
+	fields, err := customfields.Load(ctx, h.pool, "")
+	if err != nil {
+		return nil, apperr.Internal("load custom fields", err)
+	}
+	return platformauth.VisibleCustomFields(ctx, slices.DeleteFunc(fields, func(f customfields.Field) bool { return f.Retired })), nil
 }
 
 // bootstrapCompanyID is the company this session's requests work in: the one
@@ -227,14 +279,16 @@ func (h *bootstrapHandler) loadUserRoleRows(ctx context.Context, subjectIDs []st
 	// Bootstrap must list all tenant memberships for the shell; tenant-scoped RLS on
 	// user_roles would return zero rows when JWT tenant_id is empty or mismatched.
 	queryCtx := tenant.ContextForOwnRoleRowsLookup(ctx, tenant.FromContext(ctx))
-	const q = `SELECT row_to_json(ur) FROM user_roles ur
-		WHERE auth_user_id = ANY($1)
-		  AND COALESCE(is_active, true) = true
-		  AND deleted_at IS NULL
-		  AND (status IS NULL OR trim(status) = '' OR lower(trim(status)) = 'active')
-		  AND (valid_from IS NULL OR valid_from <= NOW())
-		  AND (expires_at IS NULL OR expires_at > NOW())
-		ORDER BY created_at DESC`
+	const q = `SELECT to_jsonb(ur) || jsonb_strip_nulls(jsonb_build_object('role_name', NULLIF(btrim(r.name), '')))
+		FROM user_roles ur
+		LEFT JOIN roles r ON r.id = ur.role_id AND r.deleted_at IS NULL AND (r.tenant_id = ur.tenant_id OR r.tenant_id IS NULL)
+		WHERE ur.auth_user_id = ANY($1)
+		  AND COALESCE(ur.is_active, true) = true
+		  AND ur.deleted_at IS NULL
+		  AND (ur.status IS NULL OR trim(ur.status) = '' OR lower(trim(ur.status)) = 'active')
+		  AND (ur.valid_from IS NULL OR ur.valid_from <= NOW())
+		  AND (ur.expires_at IS NULL OR ur.expires_at > NOW())
+		ORDER BY ur.created_at DESC`
 	rows, err := h.pool.Query(queryCtx, q, subjectIDs)
 	if err != nil {
 		logging.LogInfraFailure(ctx, "server.boot.bootstrap_roles_query_failed", "app.bootstrapHandler.loadUserRoleRows", "query_user_roles", err)

@@ -8,6 +8,7 @@ import (
 
 	"github.com/LinearBits/linear-erp/internal/pkg/companyday"
 	"github.com/LinearBits/linear-erp/internal/pkg/conv"
+	"github.com/LinearBits/linear-erp/internal/pkg/packs"
 	"github.com/LinearBits/linear-erp/internal/platform/db"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
@@ -74,7 +75,8 @@ func (s *DefaultService) Create(ctx context.Context, data map[string]any) (map[s
 		lineCtx := context.WithValue(txCtx, deferOrderTotalsKey{}, id)
 		for i, item := range items {
 			line := map[string]any{"purchase_order_id": id}
-			for _, key := range []string{"product_id", "product_variant_id", "description", "quantity", "unit_price", "discount_amount"} {
+			for _, key := range []string{"product_id", "product_variant_id", "description", "quantity", "unit_price", "discount_amount",
+				packs.FieldUnit, packs.FieldSize, packs.FieldQuantity, packs.FieldPrice} {
 				if v, ok := item[key]; ok {
 					line[key] = v
 				}

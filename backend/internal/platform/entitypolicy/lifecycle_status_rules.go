@@ -24,6 +24,14 @@ var lifecycleStatusRules = map[string]lifecycleStatusRule{
 		},
 		cancellableWhen: isCreditNote,
 	},
+	// A recurring invoice is paused, resumed and ended by a save. It ends by
+	// itself after its last date. One that has ended stays so; it can be deleted.
+	"recurringinvoice": {
+		free:      statusSet("active", "paused", "ended"),
+		sealed:    statusSet("ended"),
+		starts:    statusSet("active", "paused"),
+		removable: statusSet("ended"),
+	},
 	// closeFiscalPeriod, reopenFiscalPeriod and lockFiscalPeriod move a period;
 	// only an open period is edited or deleted.
 	"fiscalperiod": {free: statusSet("open")},
@@ -34,7 +42,13 @@ var lifecycleStatusRules = map[string]lifecycleStatusRule{
 	// rejectLeaveRequest and cancelLeaveRequest move it. A generic write
 	// cannot start or move one; the entity is read-only.
 	"leaverequest": {free: statusSet()},
-	// submitTimesheet, approveTimesheet and rejectTimesheet move a timesheet.
+	// verifyEmployeeDocument and rejectEmployeeDocument check a document. A
+	// generic write leaves the status to the server, which asks for a new check
+	// when what the document says changed. One added by mistake is deleted in
+	// any status.
+	"employeedocument": {free: statusSet("pending"), removable: statusSet("verified", "rejected")},
+	// submitTimesheet, approveTimesheet, rejectTimesheet and reopenTimesheet
+	// move a timesheet.
 	// A rejected timesheet is resubmitted; a generic write may only keep a draft.
 	"timesheet": {free: statusSet("draft")},
 	// A job posting is draft, open (active), or closed (inactive). A save may
@@ -53,6 +67,17 @@ var lifecycleStatusRules = map[string]lifecycleStatusRule{
 	// The entity is read-only, and its normalizer refuses a generic write that
 	// omits status (an empty status would otherwise pass this rule).
 	"payrollrun": {free: statusSet()},
+	// A payslip follows its run, and markPayslipPaymentFailed reopens a paid one.
+	"payslip": {free: statusSet()},
+	// approvePayrollPayItems and cancelPayrollPayItem move a pay item, and a
+	// payroll run puts it on a payslip. A generic write may only keep a draft.
+	"payrollpayitem": {free: statusSet("draft")},
+	// approveEmployeeLoan, payOutEmployeeLoan and the other loan functions
+	// move a loan. A generic write may only keep a request.
+	"employeeloan": {free: statusSet("requested")},
+	// prepareFinalSettlement writes a settlement, and approveFinalSettlement and
+	// cancelFinalSettlement move it. The entity is read-only.
+	"finalsettlement": {free: statusSet()},
 	// submitRmaRequest, approveRmaRequest and rejectRmaRequest move a request.
 	// A generic write may only keep it a draft. closed is not stored.
 	"rmarequest": {free: statusSet("draft")},
@@ -142,8 +167,9 @@ var lifecycleStatusRules = map[string]lifecycleStatusRule{
 	// and cancelStockTransfer move it. A generic write may only keep a draft.
 	// pending is not stored.
 	"stocktransfer": {free: statusSet("draft")},
-	// createStockCount records a count complete (its lines are written once).
-	// It stays completed until approveStockCount posts the variances;
+	// createStockCount records a count complete; startStockCount starts one
+	// that completeStockCount finishes and reopenStockCount sends back. It
+	// stays completed until approveStockCount posts the variances;
 	// cancelStockCount abandons one that has not been approved. A generic
 	// write may only keep the status.
 	"stockcount": {free: statusSet("completed"), sealed: statusSet("completed", "approved", "cancelled")},
@@ -238,6 +264,13 @@ var lifecycleStatusRules = map[string]lifecycleStatusRule{
 	// A segment is active or inactive. There is no is_active flag. The count
 	// and the averages are not part of the save.
 	"customersegment": {free: statusSet("active", "inactive")},
+	// A save moves an open enquiry between its stages. settleEnquiry closes it as
+	// won or lost and opens it again.
+	"customerenquiry": {free: statusSet("new", "contacted", "quoted"), removable: statusSet("won", "lost")},
+	// startCampaign and stopCampaign move a campaign, and the job that sends it
+	// marks it sent. One that started stays, since the links in its mails must
+	// keep working.
+	"customercampaign": {free: statusSet("draft")},
 	// A tax zone is active or inactive. The rate lives on its tax rules.
 	"taxzone": {free: statusSet("active", "inactive")},
 	// Checkout books an unpaid tip. A sale void marks it voided and
@@ -290,6 +323,10 @@ var lifecycleStatusRules = map[string]lifecycleStatusRule{
 			"pending_approval": "This sales order is waiting for approval. Its approvers decide it in the Approvals inbox.",
 		},
 	},
+	// createSalesDelivery records a draft. dispatchSalesDelivery,
+	// confirmSalesDelivery and cancelSalesDelivery move it with its goods. The
+	// entity is read-only.
+	"salesdelivery": {free: statusSet()},
 	// A vendor contract is a catalog row. A save may set draft, active,
 	// expired, or terminated. A blank create becomes draft. Archive and void
 	// are flags, not statuses.
@@ -306,6 +343,9 @@ var lifecycleStatusRules = map[string]lifecycleStatusRule{
 		sealed: statusSet("cancelled"),
 		starts: statusSet("draft", "sent"),
 	},
+	// A purchase request is written submitted. orderPurchaseRequest and
+	// decidePurchaseRequest move it. A generic write cannot.
+	"purchaserequest": {free: statusSet("submitted"), starts: statusSet("submitted")},
 	// A new gift card is active. A generic write may expire or cancel it.
 	// Charge and load set exhausted and can restore an exhausted card.
 	// The gift card service stores these uppercase and refuses the other edges.

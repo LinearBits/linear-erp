@@ -13,10 +13,11 @@ import (
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 )
 
-// grantFields are written by createCustomRole and updateCustomRolePermissions.
-// A generic save may still set the name, the data scope, and field permissions.
+// grantFields are written by createCustomRole and updateCustomRolePermissions,
+// which check them. A generic save may still set the name.
 var grantFields = []string{
 	"permissions", "is_system_role", "is_system", "page_access", "module_access", "restrictions",
+	"data_scope", "field_permissions",
 }
 
 func newRoleService(deps pluginkit.ServiceDeps) *crud.BaseService[types.Role] {

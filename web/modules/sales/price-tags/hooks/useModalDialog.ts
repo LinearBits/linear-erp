@@ -1,4 +1,6 @@
 import { useEffect, useRef, type RefObject } from 'react';
+import { createRuntimeToken } from '@/lib/runtime/appRuntimeTypes';
+import { currentAppRuntime } from '@/lib/runtime/currentAppRuntime';
 import { FOCUSABLE_SELECTOR } from '@linearbits/shared/ui/focusable';
 
 export function focusableElements(container: HTMLElement): HTMLElement[] {
@@ -7,7 +9,11 @@ export function focusableElements(container: HTMLElement): HTMLElement[] {
   );
 }
 
-const RESTORING_FOCUS_ATTR = 'data-pt-restoring-focus';
+const RESTORING_FOCUS_TOKEN = createRuntimeToken<{ active: boolean }>(
+  'erp:price-tags:restoring-focus',
+);
+
+const restoring = () => currentAppRuntime().get(RESTORING_FOCUS_TOKEN, () => ({ active: false }));
 
 /**
  * Hands focus back to where it was before an overlay opened. Focus handlers can
@@ -18,20 +24,17 @@ export function restoreFocus(
   options?: FocusOptions,
 ): void {
   if (!element) return;
-  const root = element.ownerDocument?.documentElement;
-  root?.setAttribute(RESTORING_FOCUS_ATTR, '1');
+  const state = restoring();
+  state.active = true;
   try {
     element.focus(options);
   } finally {
-    root?.removeAttribute(RESTORING_FOCUS_ATTR);
+    state.active = false;
   }
 }
 
 export function isRestoringFocus(): boolean {
-  return (
-    typeof document !== 'undefined' &&
-    document.documentElement.hasAttribute(RESTORING_FOCUS_ATTR)
-  );
+  return restoring().active;
 }
 
 /** Whether the element is rendered, enabled and not hidden from assistive tech. */

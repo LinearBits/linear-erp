@@ -20,7 +20,7 @@ func TestBuildReturnLines_RestockIntoTheSaleLineWarehouse(t *testing.T) {
 		{RequestIndex: 1, ProductID: "p2", VariantID: "v2", Quantity: 1},
 		{RequestIndex: 2, ProductID: "p3", Quantity: 1},
 	}
-	items, restock := buildReturnLines(req, validated, sale, saleLineWarehouses(sale, nil), "w-sale")
+	items, restock := buildReturnLines(req, validated, sale, nil, saleLineWarehouses(sale, nil), "w-sale")
 	want := []string{"w-front", "w-back", "w-sale"}
 	if len(restock) != len(want) {
 		t.Fatalf("restock lines = %d, want %d", len(restock), len(want))
@@ -59,7 +59,7 @@ func TestSaleLineWarehouses_LineWithoutAWarehouseFollowsItsMovement(t *testing.T
 	}
 	req := []ProcessReturnItem{{ProductID: "pA"}}
 	validated := []plugincaps.ValidatedReturnItem{{RequestIndex: 0, ProductID: "pA", Quantity: 1}}
-	if _, restock := buildReturnLines(req, validated, sale, got, "w-back"); len(restock) != 1 || restock[0].WarehouseID != "w-register" {
+	if _, restock := buildReturnLines(req, validated, sale, nil, got, "w-back"); len(restock) != 1 || restock[0].WarehouseID != "w-register" {
 		t.Fatalf("restock = %#v, want pA back into w-register", restock)
 	}
 }

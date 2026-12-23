@@ -73,7 +73,22 @@ func (s *Store) RecordSignIn(ctx context.Context, tenantID, employeeID string) e
 const tillStaffRecordsetSQL = `jsonb_to_recordset(%s::jsonb) AS e(
 		id text, user_id text, tenant_id text, company_id text, full_name text,
 		pos_role text, pos_pin_hash text, badge_id text, employment_status text,
-		allowed_warehouse_ids text[], allowed_register_ids text[], deleted_at timestamptz)`
+		allowed_warehouse_ids text[], allowed_register_ids text[], deleted_at timestamptz, till_warehouse_id text)`
+
+type tillStaffRow struct {
+	plugincaps.TillStaffRecord
+	TillWarehouseID *string `json:"till_warehouse_id"`
+}
+
+// staffAtTill is the staff as the till in warehouseID reads them; nil asks for
+// no till in particular.
+func staffAtTill(staff []plugincaps.TillStaffRecord, warehouseID *string) []tillStaffRow {
+	rows := make([]tillStaffRow, len(staff))
+	for i, rec := range staff {
+		rows[i] = tillStaffRow{TillStaffRecord: rec, TillWarehouseID: warehouseID}
+	}
+	return rows
+}
 
 func NewStore(rdb *redis.Client, db platformdb.Pool, deviceTTL time.Duration) *Store {
 	return &Store{Rdb: rdb, Db: db, DeviceTTL: deviceTTL}

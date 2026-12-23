@@ -33,6 +33,22 @@ func RegisterFunctions(registry *functions.Registry, svc ReportService) {
 	)
 	functions.RegisterTyped(
 		registry,
+		"getProfitLossByCostCenter",
+		svc.GetProfitLossByCostCenter,
+		functions.WithPermission("journalentry", plugincaps.ActionView),
+		functions.WithReadOnly(),
+	)
+
+	functions.RegisterTyped(
+		registry,
+		"getConsolidatedStatements",
+		svc.GetConsolidatedStatements,
+		functions.WithPermission("journalentry", plugincaps.ActionView),
+		functions.WithReadOnly(),
+		functions.WithWholeCompany(),
+	)
+	functions.RegisterTyped(
+		registry,
 		"getCashFlow",
 		svc.GetCashFlow,
 		functions.WithPermission("journalentry", plugincaps.ActionView),
@@ -132,8 +148,4 @@ func RegisterFunctions(registry *functions.Registry, svc ReportService) {
 	// Tax returns are generated from the tax summary, never typed in.
 	functions.RegisterTyped(registry, "generateTaxReport", svc.GenerateTaxReport,
 		functions.WithPermission("taxreport", plugincaps.ActionCreate))
-	functions.RegisterTyped(registry, "submitTaxReport", svc.SubmitTaxReport,
-		functions.WithPermission("taxreport", plugincaps.ActionEdit))
-	functions.RegisterTyped(registry, "approveTaxReport", svc.ApproveTaxReport,
-		functions.WithPermission("taxreport", plugincaps.ActionEdit))
 }

@@ -7,7 +7,7 @@ import {
   UserPlusIcon,
   UsersIcon,
 } from 'lucide-react';
-import { chromeText, cn, EmptyState, Skeleton, useToast } from '@linearbits/sdk/ui';
+import { Btn, chromeText, cn, EmptyState, Skeleton, useToast } from '@linearbits/sdk/ui';
 import { erpModulePath } from '@erp/erpPaths';
 import { addDays, isoDayOf, localDayStart, localIsoDay } from '@erp/kit/days';
 import type { ErpEntityField, ErpRecord } from '@erp/kit/entity';
@@ -33,6 +33,8 @@ import {
 } from '@erp/components/CommerceBlocks';
 import { MEMBER_ACTIONS } from '../actions';
 import { MemberList, MemberRow } from '../components/MemberRow';
+import { MembershipSaleSheet } from '../components/MembershipSaleSheet';
+import { MoveMembersUpButton } from '../components/MoveMembersUpButton';
 import { TierBreakdown } from '../components/TierBreakdown';
 import { expiringSoon, lapsed } from '../lib/membershipsHub';
 
@@ -146,6 +148,9 @@ export default function MembershipsHubPage() {
   const activate = MEMBER_ACTIONS.find((a) => a.id === 'activate');
   const mayActivate = activate !== undefined && can(activate.permission ?? 'members:edit');
   const list = erpModulePath('memberships', 'members');
+  // `null` closed, '' sells a new membership, an id renews that one.
+  const [sale, setSale] = useState<string | null>(null);
+  const mayRenew = can('members:edit');
 
   const runActivate = async (row: ErpRecord) => {
     if (!activate) return;
@@ -180,6 +185,9 @@ export default function MembershipsHubPage() {
     to: `${list}?record=${encodeURIComponent(String(row.id ?? ''))}`,
   });
 
+  const renewStep = (row: ErpRecord) =>
+    mayRenew ? { label: 'Renew', run: () => setSale(String(row.id ?? '')) } : undefined;
+
   return (
     <ErpPage
       icon={BadgeCheckIcon}
@@ -188,7 +196,19 @@ export default function MembershipsHubPage() {
       description="Members by tier, who joined lately, and memberships about to end."
       actions={
         <>
+          {can('members:create') && (
+            <Btn
+              variant="primary"
+              icon={<BadgeCheckIcon aria-hidden="true" className="size-3.5" />}
+              onClick={() => setSale('')}
+            >
+              Sell a membership
+            </Btn>
+          )}
           {can('members:create') && <NewButton noun="member" to={`${list}?new=1`} />}
+          <MoveMembersUpButton
+            tiersAskPoints={d?.tiers.some((tier) => Number(tier['points_required']) > 0) ?? false}
+          />
           <RefreshButton loading={data.loading} onClick={data.reload} updatedAt={data.updatedAt} />
         </>
       }
@@ -286,6 +306,7 @@ export default function MembershipsHubPage() {
                         key={String(row.id)}
                         {...rowProps(row)}
                         meta={dated('ended', row['expires_at'], thisYear)}
+                        step={renewStep(row)}
                       />
                     ))}
                     {ending.slice(0, LIST_ROWS).map((row) => (
@@ -293,6 +314,7 @@ export default function MembershipsHubPage() {
                         key={String(row.id)}
                         {...rowProps(row)}
                         meta={dated('ends', row['expires_at'], thisYear)}
+                        step={renewStep(row)}
                       />
                     ))}
                   </MemberList>
@@ -335,8 +357,15 @@ export default function MembershipsHubPage() {
                             key={String(row.id)}
                             {...rowProps(row)}
                             meta={dated('joined', row['joined_at'], thisYear)}
-                            onActivate={mayActivate ? () => void runActivate(row) : undefined}
-                            busy={busy.has(String(row.id))}
+                            step={
+                              mayActivate
+                                ? {
+                                    label: 'Activate',
+                                    run: () => void runActivate(row),
+                                    busy: busy.has(String(row.id)),
+                                  }
+                                : undefined
+                            }
                           />
                         ))}
                       </MemberList>
@@ -348,6 +377,7 @@ export default function MembershipsHubPage() {
           </>
         )}
       </ErpStack>
+      {sale !== null && <MembershipSaleSheet memberId={sale} onClose={() => setSale(null)} />}
     </ErpPage>
   );
 }

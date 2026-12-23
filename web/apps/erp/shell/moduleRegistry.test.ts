@@ -69,7 +69,7 @@ describe('ERP module registry', () => {
       for (const surface of module.entities ?? []) {
         for (const page of [surface.recordPage, surface.createPage]) {
           if (page !== undefined)
-            expect(paths, `${module.id}/${surface.id} → ${page}`).toContain(page);
+            expect(paths, `${module.id}/${surface.id} → ${page}`).toContain(page.split('?', 1)[0]);
         }
       }
     }
@@ -106,6 +106,28 @@ describe('ERP module registry', () => {
 
     expect(() => parseErpSuitesProfile('not_a_suite')).toThrow(/Unknown ERP suite/);
     expect(parseErpSuitesProfile('all').size).toBe(ERP_SUITES.length);
+  });
+
+  it("extends only records that another module's screens show, for backend modules that exist", () => {
+    const owners = new Map<string, Set<string>>();
+    for (const module of ERP_MODULES) {
+      for (const surface of module.entities ?? []) {
+        owners.set(
+          surface.entity,
+          (owners.get(surface.entity) ?? new Set<string>()).add(module.id),
+        );
+      }
+    }
+    const extending = ERP_MODULES.filter((module) => module.recordExtensions?.length);
+    expect(extending.map((module) => module.id)).toContain('loyalty');
+    for (const module of extending) {
+      for (const extension of module.recordExtensions ?? []) {
+        const name = `${module.id}/${extension.id}`;
+        expect([...(owners.get(extension.entity) ?? [])], name).not.toEqual([]);
+        expect(owners.get(extension.entity)?.has(module.id), name).toBe(false);
+        for (const code of extension.backendModules ?? []) expect(knownCodes, name).toContain(code);
+      }
+    }
   });
 
   it('gates every module, page, and surface on ERP backend modules that exist', () => {

@@ -204,7 +204,9 @@ func TestServices_AssignUserRoleRejectsForeignTenantUser(t *testing.T) {
 	}
 }
 
-func TestServices_AssignUserRoleUpdatesCanonicalAssignmentInPlace(t *testing.T) {
+// A person keeps the roles they have when they are given another one, and
+// giving the same role again updates that assignment.
+func TestServices_AssignUserRoleAddsToTheRolesHeld(t *testing.T) {
 	userRepo := &stubUserRepo{usersByID: map[string]*types.User{
 		"u1": {ID: "u1", TenantID: "t1"},
 	}}
@@ -226,7 +228,7 @@ func TestServices_AssignUserRoleUpdatesCanonicalAssignmentInPlace(t *testing.T) 
 			"tenant_id":    "t1",
 			"company_id":   "c1",
 			"role_type":    "cashier",
-			"role_id":      "old-role",
+			"is_active":    true,
 		},
 	}
 	svc := NewServices(testDeps(repo, userRepo, nil), userRepo)
@@ -234,19 +236,18 @@ func TestServices_AssignUserRoleUpdatesCanonicalAssignmentInPlace(t *testing.T) 
 		TenantID: "t1", CompanyID: "c1", UserID: "caller", Role: "tenant_admin",
 	})
 
-	if _, err := svc.RBAC.AssignUserRole(ctx, types.AssignUserRoleRequest{
-		UserID: "u1", RoleType: "manager", RoleID: "role-1", TenantID: "t1", CompanyID: "c1",
-	}); err != nil {
-		t.Fatal(err)
+	for range 2 {
+		if _, err := svc.RBAC.AssignUserRole(ctx, types.AssignUserRoleRequest{
+			UserID: "u1", RoleType: "manager", RoleID: "role-1", TenantID: "t1", CompanyID: "c1",
+		}); err != nil {
+			t.Fatal(err)
+		}
 	}
-	if got := repo.rowField("UserRole", "assignment-1", "role_type"); got != "manager" {
-		t.Fatalf("role_type=%v, want manager", got)
+	if got := repo.rowField("UserRole", "assignment-1", "role_type"); got != "cashier" {
+		t.Fatalf("the role held before became %v", got)
 	}
-	if got := repo.rowField("UserRole", "assignment-1", "role_id"); got != "role-1" {
-		t.Fatalf("role_id=%v, want role-1", got)
-	}
-	if got := len(repo.data["UserRole"]); got != 1 {
-		t.Fatalf("assignment count=%d, want in-place update", got)
+	if got := len(repo.data["UserRole"]); got != 2 {
+		t.Fatalf("assignment count=%d, want the cashier role and the new one", got)
 	}
 }
 

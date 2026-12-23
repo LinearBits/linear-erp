@@ -93,7 +93,17 @@ type RecordAttendance struct {
 	ClockOut   *time.Time
 	Status     string
 	Notes      string
+	// Source and RegisterID say where the latest of the two times was taken.
+	Source     string
+	RegisterID string
 }
+
+// Where a clock time came from (attendance.clock_in_source, clock_out_source).
+const (
+	ClockSourceWeb    = "web"
+	ClockSourceTill   = "till"
+	ClockSourceManual = "manual"
+)
 
 type LeaveRequestResponse struct {
 	ID          string    `json:"id"`
@@ -121,8 +131,11 @@ type AttendanceResponse struct {
 	ClockOut   *time.Time `json:"clock_out,omitempty"`
 	Status     string     `json:"status"`
 	Notes      string     `json:"notes,omitempty"`
-	CreatedAt  time.Time  `json:"created_at"`
-	UpdatedAt  time.Time  `json:"updated_at"`
+	// TimesheetLockedID is the submitted or approved timesheet of the day that
+	// does not have these hours, so pay does not count them.
+	TimesheetLockedID string    `json:"timesheet_locked_id,omitempty"`
+	CreatedAt         time.Time `json:"created_at"`
+	UpdatedAt         time.Time `json:"updated_at"`
 }
 
 func MapLeaveRequest(m *LeaveRequest) *LeaveRequestResponse {
@@ -150,16 +163,49 @@ func MapAttendance(m *Attendance) *AttendanceResponse {
 		return nil
 	}
 	return &AttendanceResponse{
-		ID:         m.ID,
-		EmployeeID: m.EmployeeID,
-		WorkDate:   m.WorkDate,
-		ClockIn:    m.ClockIn,
-		ClockOut:   m.ClockOut,
-		Status:     m.Status,
-		Notes:      m.Notes,
-		CreatedAt:  m.CreatedAt,
-		UpdatedAt:  m.UpdatedAt,
+		ID:                m.ID,
+		EmployeeID:        m.EmployeeID,
+		WorkDate:          m.WorkDate,
+		ClockIn:           m.ClockIn,
+		ClockOut:          m.ClockOut,
+		Status:            m.Status,
+		Notes:             m.Notes,
+		TimesheetLockedID: m.TimesheetLockedID,
+		CreatedAt:         m.CreatedAt,
+		UpdatedAt:         m.UpdatedAt,
 	}
+}
+
+// AttendanceNotOnTimesheetRequest asks for the days in [From, To] whose
+// attendance differs from a timesheet that was already sent or approved.
+type AttendanceNotOnTimesheetRequest struct {
+	From string `json:"from"`
+	To   string `json:"to"`
+}
+
+// AttendanceNotOnTimesheet is one person's day: what they clocked, what the
+// timesheet pays, and what pay items corrected since.
+type AttendanceNotOnTimesheet struct {
+	AttendanceID    string  `json:"attendance_id"`
+	EmployeeID      string  `json:"employee_id"`
+	EmployeeName    string  `json:"employee_name"`
+	WorkDate        string  `json:"work_date"`
+	AttendanceHours float64 `json:"attendance_hours"`
+	TimesheetHours  float64 `json:"timesheet_hours"`
+	CorrectedHours  float64 `json:"corrected_hours"`
+	TimesheetID     string  `json:"timesheet_id"`
+	TimesheetName   string  `json:"timesheet_name"`
+	TimesheetStatus string  `json:"timesheet_status"`
+	// Paid: payroll paid some of the timesheet, so it cannot be reopened and
+	// the day is corrected with a pay item.
+	Paid bool `json:"paid"`
+	// Hourly: the hours decide what the person is paid.
+	Hourly bool `json:"hourly"`
+}
+
+// AttendanceNotOnTimesheetResponse lists the days, oldest first.
+type AttendanceNotOnTimesheetResponse struct {
+	Items []AttendanceNotOnTimesheet `json:"items"`
 }
 
 // ClockAttendanceRequest clocks the signed-in user's own employee in or out.

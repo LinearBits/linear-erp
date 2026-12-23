@@ -10,8 +10,9 @@ import (
 
 	"github.com/redis/go-redis/v9"
 
-	"github.com/LinearBits/linear-erp/internal/platform/logging"
 	"github.com/LinearBits/linear-bits/shared/safe"
+	"github.com/LinearBits/linear-erp/internal/platform/cluster"
+	"github.com/LinearBits/linear-erp/internal/platform/logging"
 )
 
 // slidingWindowScript is a Redis Lua script that implements a sliding window
@@ -93,7 +94,7 @@ func (d *DistributedRateLimiter) Allow(ctx context.Context, key string, limit in
 		slog.String("key", key),
 	)
 	// Fail CLOSED for auth-sensitive keys (login/mfa/auth/password/token, e.g. the
-	// "auth:role_switch:<user>" key built by the auth module) during Redis
+	// "auth:change_password:<user>" key built by the auth module) during Redis
 	// outages: returning allowed=false makes the caller deny the request so an
 	// outage cannot be used to bypass brute-force/abuse protection on the most
 	// security-critical paths.
@@ -252,7 +253,7 @@ func (i *InMemoryRateLimiter) Allow(_ context.Context, key string, limit int, wi
 		}
 	}
 
-	if len(valid) >= limit {
+	if len(valid)+cluster.HitsElsewhere(sharedKey(key), window) >= limit {
 		i.buckets[key] = valid
 		return false, nil
 	}
@@ -269,8 +270,11 @@ func (i *InMemoryRateLimiter) Allow(_ context.Context, key string, limit int, wi
 	if window > i.windows[key] {
 		i.windows[key] = window
 	}
+	cluster.CountHit(sharedKey(key), window)
 	return true, nil
 }
+
+func sharedKey(key string) string { return "limiter:" + key }
 
 // Count returns the hits recorded for key inside window without adding one.
 func (i *InMemoryRateLimiter) Count(_ context.Context, key string, window time.Duration) (int, error) {
@@ -283,5 +287,5 @@ func (i *InMemoryRateLimiter) Count(_ context.Context, key string, window time.D
 			n++
 		}
 	}
-	return n, nil
+	return n + cluster.HitsElsewhere(sharedKey(key), window), nil
 }

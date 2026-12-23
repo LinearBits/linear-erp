@@ -39,6 +39,8 @@ const (
 	ErrCodePlatformAdminWrongSurface = apperr.ErrCodePlatformAdminWrongSurface
 	ErrCodePluginNotEnabled          = apperr.ErrCodePluginNotEnabled
 	ErrCodeSubscriptionInactive      = apperr.ErrCodeSubscriptionInactive
+	ErrCodeSignInMethodNotAllowed    = apperr.ErrCodeSignInMethodNotAllowed
+	ErrCodeSignInTooOld              = apperr.ErrCodeSignInTooOld
 	ErrCodeCompanyScopeMismatch      = apperr.ErrCodeCompanyScopeMismatch
 	ErrCodeRequiredField             = apperr.ErrCodeRequiredField
 	ErrCodeInvalidFormat             = apperr.ErrCodeInvalidFormat
@@ -66,7 +68,7 @@ const (
 	ErrCodeNotImplemented            = apperr.ErrCodeNotImplemented
 	ErrCodeBadRequest                = apperr.ErrCodeBadRequest
 	ErrCodePanic                     = apperr.ErrCodePanic
-	ErrCodeMethodNotAllowed            = apperr.ErrCodeMethodNotAllowed
+	ErrCodeMethodNotAllowed          = apperr.ErrCodeMethodNotAllowed
 	ErrCodeUnsupportedMediaType      = apperr.ErrCodeUnsupportedMediaType
 )
 

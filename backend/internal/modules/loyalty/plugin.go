@@ -1,6 +1,8 @@
 package loyalty
 
 import (
+	loyaltysvc "github.com/LinearBits/linear-erp/internal/modules/loyalty/service"
+	"github.com/LinearBits/linear-erp/internal/platform/extensions"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
 	"github.com/LinearBits/linear-erp/internal/platform/pluginkit"
 )
@@ -14,7 +16,11 @@ var pluginManifest = pluginkit.New("loyalty").
 		pluginkit.Capability(plugincaps.CapAuthorization),
 	).
 	// The points copy on the customer row, kept with the account.
-	Uses(pluginkit.Capability(plugincaps.CapCustomerLoyaltyMirror)).
+	Uses(
+		pluginkit.Capability(plugincaps.CapCustomerLoyaltyMirror),
+		// Points can move a member up a tier when the Member Management app is on.
+		pluginkit.Capability(plugincaps.CapMembershipTiers),
+	).
 	CatalogStatus("production").
 	Perm("loyalty_account", "create", "read", "update", "delete", "list", "redeem").
 	Perm("loyalty_ledger", "create", "read", "update", "delete", "list").
@@ -33,10 +39,20 @@ var pluginManifest = pluginkit.New("loyalty").
 	WithEntityLifecycle([]string{"draft", "active", "inactive"}, "active", []string{"name"}).
 	Functions("redeemReward").
 	Routes("/loyalty").
-	Subscribes("sale.created", "return.completed").
-	Provides(pluginkit.Capability(plugincaps.CapLoyaltyPoints), pluginkit.Capability(plugincaps.CapSalesLoyalty)).
+	Subscribes("sale.created", "sale.voided", "return.completed", "customer.created").
+	Extends(customerEntity, extensions.Before, extensions.After).
+	Provides(pluginkit.Capability(plugincaps.CapLoyaltyPoints), pluginkit.Capability(plugincaps.CapSalesLoyalty), pluginkit.Capability(plugincaps.CapCustomerPoints)).
+	PersonalData(personalData...).
+	CustomerRecords(customerRecords...).
+	MadeAlong(
+		pluginkit.MadeAlong{Table: "loyalty_accounts", Where: "total_redeemed = 0"},
+		pluginkit.MadeAlong{Table: "loyalty_ledgers", Where: "reference_type = '" + loyaltysvc.WelcomeReference + "'"},
+	).
 	Build()
 
 func (m *Module) Manifest() pluginkit.Manifest { return pluginManifest }
 
-var _ pluginkit.Plugin = (*Module)(nil)
+var (
+	_ pluginkit.Plugin         = (*Module)(nil)
+	_ pluginkit.RecordExtender = (*Module)(nil)
+)

@@ -36,6 +36,10 @@ func registerCustomRoleFunctions(registry *functions.Registry, d Deps) {
 		return d.RBAC.GetCustomRolePermissions(ctx, req.RoleID)
 	}, functions.WithPermission("role", platformauth.ActionView), functions.WithReadOnly())
 
+	functions.RegisterTyped(registry, "listBuiltInRoles", func(ctx context.Context, _ struct{}) (any, error) {
+		return d.RBAC.ListBuiltInRoles(ctx)
+	}, functions.WithPermission("role", platformauth.ActionView), functions.WithReadOnly())
+
 	functions.RegisterTyped(registry, "deleteCustomRole", func(ctx context.Context, req struct {
 		RoleID string `json:"role_id"`
 	},

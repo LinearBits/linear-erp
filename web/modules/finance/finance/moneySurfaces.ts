@@ -1,4 +1,4 @@
-import { callForRecord, saveStatus } from '@erp/components/entityActions';
+import { callForRecord, costCenterAction, saveStatus } from '@erp/components/entityActions';
 import {
   allGates,
   notAwaitingApproval,
@@ -17,8 +17,10 @@ import {
   VOIDABLE_PAYMENT_TYPES,
 } from './paymentOptions';
 import { heldForApproval } from './lib/approvalHold';
+import { billItemsField } from './lib/billItemsField';
 import { decideExpense } from './lib/expenseDecision';
 import { EXPENSE_PRESETS } from './lib/expensePresets';
+import { billCreditField } from './supplierCreditsSurface';
 
 const PAYMENT_EDITABLE = ['pending'];
 
@@ -46,6 +48,7 @@ export const paymentsSurface = defineEntitySurface({
   description: 'Money received and paid out, with the invoice or sale each payment was for.',
   resource: 'payment',
   titleField: 'payment_number',
+  createPage: 'record-payment',
   defaultSort: '-paid_at',
   searchFields: ['payment_number', 'reference_number', 'customer_name', 'supplier_name'],
   allowEdit: true,
@@ -92,7 +95,7 @@ export const paymentsSurface = defineEntitySurface({
       from: ['completed'],
       danger: true,
       confirm:
-        'Reverses the payment’s journal and its invoice allocations. Voiding a refund of credit puts the credit back on the account; voiding an account settlement or store credit deposit reverses its statement entry, credit and till pay-in.',
+        'Reverses the payment’s journal and its invoice allocations. Voiding a refund of credit puts the credit back on the account; voiding an account settlement or store credit deposit reverses its statement entry, credit and till pay-in. A voided deposit comes off the invoices it settled.',
       reason: { label: 'Why is it being voided?' },
       run: callForRecord('voidPaymentAccounting', { idKey: 'payment_id', reasonKey: 'reason' }),
       done: 'Payment voided',
@@ -152,7 +155,22 @@ export const paymentsSurface = defineEntitySurface({
         { value: 'voided', label: 'Voided', tone: 'bad', selectable: false },
       ],
     },
-    { key: 'reference_number', label: 'For', type: 'text', column: true, readOnly: true },
+    {
+      key: 'reference_number',
+      label: 'Reference',
+      type: 'text',
+      column: true,
+      editableIn: PAYMENT_EDITABLE,
+    },
+    {
+      key: 'payment_account_id',
+      label: 'Paid from or into',
+      type: 'ref',
+      refEntity: 'Account',
+      column: false,
+      editableIn: PAYMENT_EDITABLE,
+      hint: 'A cash, bank, safe, card clearing or company card account. Blank uses the usual account for the method.',
+    },
     {
       key: 'direction',
       label: 'Direction',
@@ -191,6 +209,21 @@ export const paymentsSurface = defineEntitySurface({
     { key: 'customer_name', label: 'Customer name', type: 'text', column: false, readOnly: true },
     { key: 'supplier_name', label: 'Supplier name', type: 'text', column: false, readOnly: true },
     { key: 'currency', label: 'Currency', type: 'text', column: false, readOnly: true },
+    {
+      key: 'withholding_amount',
+      label: 'Withholding tax',
+      type: 'money',
+      column: false,
+      readOnly: true,
+      hint: 'Tax deducted from the amount; the rest moved as cash.',
+    },
+    {
+      key: 'withholding_certificate_number',
+      label: 'Tax certificate',
+      type: 'text',
+      column: false,
+      readOnly: true,
+    },
     { key: 'void_reason', label: 'Void reason', type: 'text', column: false, readOnly: true },
   ],
 });
@@ -240,6 +273,7 @@ export const billsSurface = defineEntitySurface({
       // A bill sent to its approval chain stays a draft until they issue it.
       ...notAwaitingApproval(),
     },
+    costCenterAction('Invoice'),
     {
       id: 'cancel',
       label: 'Cancel',
@@ -266,10 +300,26 @@ export const billsSurface = defineEntitySurface({
       column: false,
     },
     { key: 'supplier_invoice_ref', label: 'Supplier’s reference', type: 'text', column: false },
+    billItemsField,
+    billCreditField,
     { key: 'amount_paid', label: 'Paid', type: 'money', column: false },
     { key: 'tax', label: 'Tax', type: 'money', column: false },
     { key: 'payment_terms', label: 'Terms', type: 'text', column: false },
+    {
+      key: 'cost_center_id',
+      label: 'Cost center',
+      type: 'ref',
+      refEntity: 'CostCenter',
+      column: false,
+    },
     { key: 'currency', label: 'Currency', type: 'text', column: false },
+    {
+      key: 'is_opening',
+      label: 'Opening balance',
+      type: 'boolean',
+      column: false,
+      readOnly: true,
+    },
     { key: 'notes', label: 'Notes', type: 'longtext', column: false },
   ],
 });
@@ -290,7 +340,7 @@ export const expensesSurface = defineEntitySurface({
   resource: 'expense',
   titleField: 'description',
   defaultSort: '-expense_date',
-  searchFields: ['description', 'category'],
+  searchFields: ['description', 'category', 'supplier_name'],
   allowCreate: true,
   allowEdit: true,
   statusTabs: ['draft', 'pending', 'approved', 'paid'],
@@ -397,6 +447,22 @@ export const expensesSurface = defineEntitySurface({
       editableIn: ['draft', 'rejected'],
     },
     {
+      key: 'tax_amount',
+      label: 'Tax included',
+      type: 'money',
+      column: false,
+      hint: 'The tax the receipt shows. It is claimed back instead of counted as cost.',
+      editableIn: ['draft', 'rejected'],
+    },
+    {
+      key: 'supplier_id',
+      label: 'Bought from',
+      type: 'ref',
+      refEntity: 'Vendor',
+      column: false,
+      editableIn: ['draft', 'rejected'],
+    },
+    {
       key: 'expense_date',
       label: 'Date',
       type: 'date',
@@ -426,6 +492,16 @@ export const expensesSurface = defineEntitySurface({
       refEntity: 'Employee',
       column: false,
       editableIn: ['draft', 'rejected'],
+    },
+    {
+      key: 'cost_center_id',
+      label: 'Cost center',
+      type: 'ref',
+      refEntity: 'CostCenter',
+      refFilter: { status: 'active' },
+      column: false,
+      editableIn: ['draft', 'rejected'],
+      hint: 'The branch, department or project it is for. Blank: the department of the person who paid.',
     },
     { key: 'paid_at', label: 'Paid at', type: 'datetime', column: false, readOnly: true },
     {

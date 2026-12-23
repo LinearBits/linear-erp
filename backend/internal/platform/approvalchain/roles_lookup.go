@@ -10,6 +10,7 @@ import (
 
 	"github.com/LinearBits/linear-erp/internal/platform/db"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
+	"github.com/LinearBits/linear-erp/internal/platform/identity"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 )
 
@@ -107,20 +108,27 @@ type rowQuerier interface {
 	Query(ctx context.Context, sql string, args ...any) (pgx.Rows, error)
 }
 
+// roleCountsToday keeps the role assignments that give access now, of accounts
+// that may be used: the ones sign-in accepts. Somebody whose access stopped or
+// has not begun approves nothing, and hands nothing to a stand-in.
+var roleCountsToday = `
+  ur.deleted_at IS NULL AND ur.is_active IS TRUE
+  AND lower(btrim(coalesce(ur.status, ''))) IN ('', 'active')
+  AND (ur.valid_from IS NULL OR ur.valid_from <= now())
+  AND (ur.expires_at IS NULL OR ur.expires_at > now())
+  AND u.deleted_at IS NULL
+  AND ` + identity.UsableAccountSQL("u")
+
 // approverAssignmentsQuery lists the active role assignments of the active
 // users of the caller's company (and the tenant-wide ones): the user, the
 // base role type of the assignment and the custom role it carries, if any.
-const approverAssignmentsQuery = `
+var approverAssignmentsQuery = `
 SELECT DISTINCT ur.auth_user_id::text, lower(coalesce(ur.role_type, '')), coalesce(ur.role_id::text, '')
 FROM user_roles ur
 JOIN users u ON u.id = ur.auth_user_id
 WHERE ur.tenant_id = $1::uuid
   AND (ur.company_id = $2 OR ur.company_id IS NULL OR ur.company_id = '')
-  AND ur.is_active IS TRUE
-  AND ur.deleted_at IS NULL
-  AND (ur.expires_at IS NULL OR ur.expires_at > now())
-  AND u.deleted_at IS NULL
-  AND lower(coalesce(u.status, 'active')) = 'active'`
+  AND ` + roleCountsToday
 
 // customRoleBasesQuery reads the base role of the custom roles among a list
 // of approver tokens: roles of the caller's tenant (or built-in ones).
@@ -132,19 +140,15 @@ WHERE id::text = ANY($1) AND deleted_at IS NULL
 
 // activeMembersQuery keeps, of a list of user ids, the active users who hold
 // an active role in the caller's company (or a tenant-wide one).
-const activeMembersQuery = `
+var activeMembersQuery = `
 SELECT DISTINCT u.id::text
 FROM users u
 JOIN user_roles ur ON ur.auth_user_id = u.id
 WHERE u.id::text = ANY($3)
   AND u.tenant_id = $1::uuid
-  AND u.deleted_at IS NULL
-  AND lower(coalesce(u.status, 'active')) = 'active'
   AND ur.tenant_id = $1::uuid
   AND (ur.company_id = $2 OR ur.company_id IS NULL OR ur.company_id = '')
-  AND ur.is_active IS TRUE
-  AND ur.deleted_at IS NULL
-  AND (ur.expires_at IS NULL OR ur.expires_at > now())`
+  AND ` + roleCountsToday
 
 // activeMembers returns the users among ids who can still decide in the
 // caller's company: a user named as an approver who has since left the

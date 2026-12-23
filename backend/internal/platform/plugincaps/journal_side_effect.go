@@ -20,6 +20,7 @@ type JournalSideEffectConfig struct {
 	ReferenceNumber string
 	Date            time.Time
 	Lines           []JournalLine
+	CostSource      CostSource
 }
 
 // JournalSideEffectResult holds the posted entry id when finance posting succeeds.
@@ -53,6 +54,7 @@ func PostJournalSideEffect(
 		ReferenceNumber: cfg.ReferenceNumber,
 		Date:            cfg.Date,
 		Lines:           cfg.Lines,
+		CostSource:      cfg.CostSource,
 	})
 	if err != nil {
 		logging.LogInfraFailure(ctx, "plugincaps.journal_side_effect.post_failed", "plugincaps.PostJournalSideEffect", "post_journal_entry", err)

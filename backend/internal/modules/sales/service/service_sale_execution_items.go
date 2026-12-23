@@ -45,6 +45,7 @@ func (s *DefaultService) processSaleItems(ctx context.Context, repo plugincaps.C
 		productID, variantID, warehouseID string
 		qty                               float64
 		serials                           []string
+		batches                           []plugincaps.StockBatch
 	}
 	var lines []*saleStockLine
 	lineByKey := make(map[string]*saleStockLine)
@@ -87,18 +88,21 @@ func (s *DefaultService) processSaleItems(ctx context.Context, repo plugincaps.C
 		}
 		processedCount++
 
-		key := saleStockLineKey(item.ProductID, item.VariantID) + "|" + wid
-		if line, ok := lineByKey[key]; ok {
-			line.qty += item.Quantity
-			line.serials = append(line.serials, item.SerialNumbers...)
-			continue
+		for _, part := range saleLineParts(item) {
+			key := saleStockLineKey(part.ProductID, part.VariantID) + "|" + wid
+			if line, ok := lineByKey[key]; ok {
+				line.qty += part.Quantity
+				line.serials = append(line.serials, part.SerialNumbers...)
+				line.batches = append(line.batches, stockBatches(part.Batches)...)
+				continue
+			}
+			line := &saleStockLine{
+				productID: part.ProductID, variantID: part.VariantID, warehouseID: wid, qty: part.Quantity,
+				serials: slices.Clone(part.SerialNumbers), batches: stockBatches(part.Batches),
+			}
+			lineByKey[key] = line
+			lines = append(lines, line)
 		}
-		line := &saleStockLine{
-			productID: item.ProductID, variantID: item.VariantID, warehouseID: wid, qty: item.Quantity,
-			serials: slices.Clone(item.SerialNumbers),
-		}
-		lineByKey[key] = line
-		lines = append(lines, line)
 	}
 
 	if processedCount == 0 {
@@ -119,11 +123,14 @@ func (s *DefaultService) processSaleItems(ctx context.Context, repo plugincaps.C
 			ReferenceNumber: p.InvoiceNumber,
 			ReservationRef:  plugincaps.POSHoldReference(p.SessionID, p.CartTabID),
 			SerialNumbers:   line.serials,
+			Batches:         line.batches,
 		})
 	}
-	if _, err := s.inventoryWrite.AtomicStockUpdate(ctx, plugincaps.StockUpdateRequest{
-		TenantID: p.TenantID, CompanyID: p.CompanyID, Items: items,
-	}); err != nil {
+	update := plugincaps.StockUpdateRequest{TenantID: p.TenantID, CompanyID: p.CompanyID, Items: items}
+	if p.QueuedAt != nil {
+		update.HappenedAt = *p.QueuedAt
+	}
+	if _, err := s.inventoryWrite.AtomicStockUpdate(ctx, update); err != nil {
 		// An oversell rejection (InsufficientStock) keeps its client status.
 		if st := apperr.HTTPStatus(err); st >= 400 && st < 500 {
 			return logging.LogDomainErrorAndReturn(ctx, "sales.stock.decrement_rejected", "sales.service", "process_items", err)
@@ -190,6 +197,9 @@ type saleTenderEffectDetails struct {
 		CardID string  `json:"card_id"`
 		Amount float64 `json:"amount"`
 	} `json:"gift_card_redemptions"`
+	TenderReferences []struct {
+		Method string `json:"method"`
+	} `json:"tender_references"`
 	Loyalty struct {
 		PointsRedeemed float64 `json:"points_redeemed"`
 		// Discount is the client's own figure for the points' value (the
@@ -235,6 +245,9 @@ func (s *DefaultService) insertPayment(ctx context.Context, repo plugincaps.CRUD
 	}
 	if payment.ExchangeRate > 0 {
 		row["exchange_rate"] = payment.ExchangeRate
+	}
+	if session := strings.TrimSpace(payment.SessionID); session != "" {
+		row["raw_payload"] = map[string]any{"register_id": strings.TrimSpace(payment.RegisterID), "session_id": session}
 	}
 	return s.createPaymentRow(ctx, repo, row)
 }

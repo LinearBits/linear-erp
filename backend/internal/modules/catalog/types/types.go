@@ -102,8 +102,8 @@ type LookupBarcodeRequest struct {
 	Barcode   string `json:"barcode"`
 	CompanyID string `json:"company_id"`
 	// FirstMatch stops at the first kind of record that has the code: product
-	// or variant, then customer, gift card, coupon and employee. The till acts
-	// on one match in that order, so the rest are read for nothing.
+	// or variant, then serial number, customer, gift card, coupon and employee.
+	// The till acts on one match in that order, so the rest are read for nothing.
 	FirstMatch bool `json:"first_match"`
 }
 
@@ -114,7 +114,13 @@ type BarcodeLookupMatch struct {
 	Label       string `json:"label"`
 	Sublabel    string `json:"sublabel,omitempty"`
 	SourceField string `json:"sourceField,omitempty"`
-	ProductID   string `json:"product_id,omitempty"`
+	// ProductID and VariantID are what a variant or a serial number belongs to.
+	ProductID string `json:"product_id,omitempty"`
+	VariantID string `json:"variant_id,omitempty"`
+	// PackName and PackUnits are set when the code is a pack's: one scan is
+	// that many of the item's own unit.
+	PackName  string  `json:"pack_name,omitempty"`
+	PackUnits float64 `json:"pack_units,omitempty"`
 }
 
 // LookupBarcodeResponse is returned by the lookupBarcode function.
@@ -180,6 +186,20 @@ type ProductImportItem struct {
 	WarehouseID     string             `json:"warehouse_id,omitempty"`
 	WarehouseName   string             `json:"warehouse_name,omitempty"`
 	StockByLocation map[string]float64 `json:"stock_by_location,omitempty"`
+	SupplierID      string             `json:"supplier_id,omitempty"`
+	// SupplierName is the supplier's name or code.
+	SupplierName       string   `json:"supplier_name,omitempty"`
+	LeadTimeDays       *float64 `json:"lead_time_days,omitempty"`
+	ReorderQuantity    *float64 `json:"reorder_quantity,omitempty"`
+	MaxStockLevel      *float64 `json:"max_stock_level,omitempty"`
+	TrackSerialNumbers *bool    `json:"track_serial_numbers,omitempty"`
+	TrackBatches       *bool    `json:"track_batches,omitempty"`
+	AllowNegativeStock *bool    `json:"allow_negative_stock,omitempty"`
+	// ItemCode is the product's code in the public list ItemCodeList names.
+	ItemCode     string `json:"item_code,omitempty"`
+	ItemCodeList string `json:"item_code_list,omitempty"`
+	// CustomFields are the values of the company's own product fields, by key.
+	CustomFields map[string]any `json:"custom_fields,omitempty"`
 }
 
 // ImportProductsRequest uploads products in bulk with optional SKU upsert,
@@ -239,6 +259,9 @@ type ProductNavigationResponse struct {
 }
 
 type ProductQuickStats struct {
+	// BranchesOnly: the stock is that of the caller's branches, and what was
+	// sold or ordered, which is not kept by branch, is left out.
+	BranchesOnly   bool    `json:"branches_only,omitempty"`
 	Unit           string  `json:"unit"`
 	TotalStock     float64 `json:"stockQty"`
 	TotalReserved  float64 `json:"total_reserved"`

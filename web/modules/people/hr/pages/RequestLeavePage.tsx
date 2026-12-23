@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useAppRuntime } from '@/lib/runtime/RuntimeContext';
+import { LIVE_QUERY } from '@erp-platform/api/liveQuery';
 import { CalendarPlusIcon, SendIcon } from 'lucide-react';
 import {
   Btn,
@@ -122,7 +123,9 @@ export default function RequestLeavePage() {
     return () => window.clearTimeout(timer);
   }, [previewable, employeeId, leaveTypeId, startDate, endDate]);
 
-  const currentKey = previewable ? JSON.stringify([employeeId, leaveTypeId, startDate, endDate]) : '';
+  const currentKey = previewable
+    ? JSON.stringify([employeeId, leaveTypeId, startDate, endDate])
+    : '';
   const previewQuery = useQuery(
     {
       queryKey: ['erp', 'hr', 'leave-preview', debouncedKey],
@@ -140,11 +143,12 @@ export default function RequestLeavePage() {
         );
       },
       enabled: Boolean(previewable && debouncedKey && debouncedKey === currentKey),
-      retry: false,
+      ...LIVE_QUERY,
     },
     queryClient,
   );
-  const shownPreview = previewable && debouncedKey === currentKey ? (previewQuery.data ?? null) : null;
+  const shownPreview =
+    previewable && debouncedKey === currentKey ? (previewQuery.data ?? null) : null;
   const shownRefusal =
     previewable && debouncedKey === currentKey && previewQuery.isError
       ? errorText(previewQuery.error, 'These dates could not be checked.')

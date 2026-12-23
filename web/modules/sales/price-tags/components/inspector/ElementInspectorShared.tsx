@@ -17,7 +17,7 @@ import {
   GemIcon,
   HeartIcon,
   HexagonIcon,
-  ImageIcon as ImageIcon,
+  ImageIcon,
   MessageCircleIcon,
   MessageSquareIcon,
   MinusIcon,

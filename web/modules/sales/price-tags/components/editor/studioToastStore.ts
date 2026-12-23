@@ -1,3 +1,6 @@
+import { createRuntimeToken } from '@/lib/runtime/appRuntimeTypes';
+import { currentAppRuntime } from '@/lib/runtime/currentAppRuntime';
+
 export type StudioToastTone = 'working' | 'success' | 'error';
 
 export interface StudioToast {
@@ -13,59 +16,47 @@ export const STUDIO_TOAST_MS: Record<StudioToastTone, number | null> = {
   error: 7000,
 };
 
-const TOAST_STORAGE_KEY = 'erp:pt-toast:v1';
-const TOAST_EVENT = 'erp:pt-toast-change';
-
-function readStoredToast(): StudioToast | null {
-  try {
-    if (typeof sessionStorage === 'undefined') return null;
-    const raw = sessionStorage.getItem(TOAST_STORAGE_KEY);
-    return raw ? (JSON.parse(raw) as StudioToast) : null;
-  } catch {
-    return null;
-  }
+interface StudioToastState {
+  current: StudioToast | null;
+  sequence: number;
+  readonly listeners: Set<() => void>;
 }
 
-function writeStoredToast(next: StudioToast | null): void {
-  try {
-    if (typeof sessionStorage === 'undefined') return;
-    if (next === null) sessionStorage.removeItem(TOAST_STORAGE_KEY);
-    else sessionStorage.setItem(TOAST_STORAGE_KEY, JSON.stringify(next));
-  } catch {
-    // Storage unavailable; still broadcast in-tab.
-  }
+const STUDIO_TOAST_TOKEN = createRuntimeToken<StudioToastState>('erp:price-tags:studio-toast');
+
+function toastState(): StudioToastState {
+  return currentAppRuntime().get(STUDIO_TOAST_TOKEN, () => ({
+    current: null,
+    sequence: 0,
+    listeners: new Set(),
+  }));
 }
 
-function emit(next: StudioToast | null): void {
-  if (typeof window === 'undefined') return;
-  window.dispatchEvent(new CustomEvent<StudioToast | null>(TOAST_EVENT, { detail: next }));
+function show(state: StudioToastState, next: StudioToast | null): void {
+  state.current = next;
+  for (const listener of [...state.listeners]) listener();
 }
 
 export function subscribeStudioToast(listener: () => void): () => void {
-  if (typeof window === 'undefined') return () => undefined;
-  const onEvent = () => listener();
-  window.addEventListener(TOAST_EVENT, onEvent);
-  return () => {
-    window.removeEventListener(TOAST_EVENT, onEvent);
-  };
+  const { listeners } = toastState();
+  listeners.add(listener);
+  return () => void listeners.delete(listener);
 }
 
 export function getStudioToast(): StudioToast | null {
-  return readStoredToast();
+  return toastState().current;
 }
 
 export function showStudioToast(tone: StudioToastTone, message: string): number {
-  const id = Date.now() * 1000 + Math.floor(Math.random() * 1000);
-  const next: StudioToast = { id, tone, message };
-  writeStoredToast(next);
-  emit(next);
-  return id;
+  const state = toastState();
+  state.sequence += 1;
+  show(state, { id: state.sequence, tone, message });
+  return state.sequence;
 }
 
 /** Closes the toast; with an id, only if that toast is still the one showing. */
 export function dismissStudioToast(id?: number): void {
-  const current = readStoredToast();
-  if (current === null || (id !== undefined && current.id !== id)) return;
-  writeStoredToast(null);
-  emit(null);
+  const state = toastState();
+  if (state.current === null || (id !== undefined && state.current.id !== id)) return;
+  show(state, null);
 }

@@ -3,7 +3,7 @@ import type { ErpRecord } from '@erp/kit/entity';
 import { erpRequest, listEntities } from '@erp-platform/api/client';
 import { ErpApiError, unwrapData } from '@erp-platform/api/http';
 import { useErpResource } from '@erp-platform/api/useErpResource';
-import { pointValueOf } from './loyaltyHub';
+import { customerPoints, pointValueOf } from './loyaltyHub';
 
 /** The hub's reads: the ledger over a window, a sample of accounts, and the programs. */
 
@@ -117,24 +117,49 @@ export function useLadderTiers(enabled = true) {
   );
 }
 
-/** The customer's points balance (`GET /loyalty/points/{id}`); null when not enrolled. */
-async function fetchBalance(customerId: string, signal: AbortSignal): Promise<number | null> {
+/** The customer's points account (`GET /loyalty/points/{id}`); null when not enrolled. */
+async function fetchAccount(
+  customerId: string,
+  signal: AbortSignal,
+): Promise<Record<string, unknown> | null> {
   try {
-    const raw = unwrapData<Record<string, unknown> | null>(
+    return unwrapData<Record<string, unknown> | null>(
       await erpRequest(`/api/v1/loyalty/points/${encodeURIComponent(customerId)}`, { signal }),
     );
-    const points = Number(raw?.['total_points']);
-    return Number.isFinite(points) ? points : null;
   } catch (err) {
     if (err instanceof ErpApiError && err.status === 404) return null;
     throw err;
   }
 }
 
+/** One customer's points account: balance, tier, and lifetime totals. */
+export function useCustomerPoints(customerId: string) {
+  return useErpResource(`loyalty:customer:${customerId}`, async (signal) =>
+    customerPoints(await fetchAccount(customerId, signal)),
+  );
+}
+
+/** The entries on one page of a customer's points history. */
+export const CUSTOMER_LEDGER_PAGE = 15;
+
+/** One page of a customer's points, newest first. */
+export function useCustomerLedger(customerId: string, page: number) {
+  return useErpResource(`entity:LoyaltyLedger:customer:${customerId}:${page}`, (signal) =>
+    listEntities('LoyaltyLedger', {
+      filter: { customer_id: customerId },
+      sort: '-created_at',
+      page: page + 1,
+      size: CUSTOMER_LEDGER_PAGE,
+      fields: ['id', 'transaction_type', 'reference_type', 'points', 'balance_after', 'created_at'],
+      signal,
+    }),
+  );
+}
+
 /** One customer's balance while `enabled` (the adjust sheet is open on them). */
 export function usePointsBalance(customerId: string, enabled: boolean) {
   return useErpResource(
     enabled && customerId ? `loyalty:adjust-balance:${customerId}` : null,
-    (signal) => fetchBalance(customerId, signal),
+    async (signal) => customerPoints(await fetchAccount(customerId, signal))?.balance ?? null,
   );
 }

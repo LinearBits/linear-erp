@@ -38,6 +38,7 @@ import { ErpPanel } from './ui';
 import { Segments } from './ui';
 import { Sheet } from '@linearbits/sdk/ui';
 import { StatTile } from './ui';
+import { PlatformDeletedWorkspaces } from './PlatformDeletedWorkspaces';
 import { ProvisionTenantSheet } from './ProvisionTenantSheet';
 import type { TenantFilter } from './PlatformTenantFilter';
 
@@ -170,10 +171,11 @@ export function PlatformTenantsTab({
     setBusy(true);
     try {
       await deletePlatformTenant(selected.id, deleteConfirm.trim());
-      toast.push(`Workspace "${selected.name}" archived`, 'success');
+      toast.push(`Workspace "${selected.name}" deleted`, 'success');
       setDeleteConfirm('');
       setSelectedId(null);
       invalidateErpResources('platform:tenants');
+      invalidateErpResources('platform:deleted-workspaces');
     } catch (err) {
       toast.push(err instanceof Error ? err.message : 'Could not delete tenant', 'error');
     } finally {
@@ -393,6 +395,8 @@ export function PlatformTenantsTab({
           )}
         </PlatformResults>
       </ErpPanel>
+
+      <PlatformDeletedWorkspaces />
 
       <Sheet
         open={selected !== null}

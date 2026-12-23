@@ -55,26 +55,44 @@ var protectedFieldRules = map[string][]protectedFieldRule{
 	"invoice": {
 		// The server prices an invoice from its lines (subtotal, tax, total),
 		// numbers it when it is issued, records the rate it was posted at, and
-		// payments set what is paid; a sale's invoice is written by the sale.
+		// payments set what is paid; a sale's invoice is written by the sale,
+		// and an opening one by postOpeningBalances.
 		{fields: []string{"subtotal", "tax", "total", "amount_paid", "balance_due", "payment_status", "paid_at",
-			"invoice_number", "sale_id", "exchange_rate", "voided_at", "voided_by_id", "void_reason", "voided"}, createStrip: true},
+			"invoice_number", "sale_id", "exchange_rate", "voided_at", "voided_by_id", "void_reason", "voided",
+			"is_opening", "opening_balance_id"}, createStrip: true},
 		// An issued invoice is journaled: what it posted (lines, party, kind,
 		// date) changes only by cancelling it or issuing a credit note.
 		{fields: []string{"discount", "items", "currency", "invoice_type", "invoice_date", "customer_id", "supplier_id", "warehouse_id"},
 			unlessStatus: statusSet("draft")},
 	},
 	"commissionentry": {{fields: []string{"commission_amount"}, unlessStatus: statusSet("pending")}},
-	"timesheet":       {{fields: []string{"rejection_reason"}, createStrip: true}},
+	"timesheet":       {{fields: []string{"rejection_reason", "reopened_at", "reopened_by_id", "reopen_reason"}, createStrip: true}},
+	// The attendance write itself finds the locked timesheet of the day.
+	"attendance": {{fields: []string{"timesheet_locked_id"}, createStrip: true}},
 	// Attendance sync writes attendance entries; payroll records the run that
 	// paid an entry.
 	"timesheetentry": {{fields: []string{"source", "paid_in_run_id"}, createStrip: true}},
+	// Payroll records who approved a pay item, the payslip it is on and the
+	// record it came from.
+	"payrollpayitem": {{
+		fields: []string{"approved_by", "approved_at", "paid_in_run_id", "payslip_id", "source_type", "source_id", "source_line",
+			"split_from_id", "correction_date", "correction_hours", "created_by_id"},
+		createStrip: true,
+	}},
+	// Payroll keeps what is owed on a loan and how it was decided and paid out.
+	"employeeloan": {{
+		fields: []string{"outstanding", "approved_by", "approved_at", "decision_note", "paid_out_on", "payment_account_id", "payment_method",
+			"payment_reference", "journal_id", "created_by_id"},
+		createStrip: true,
+	}},
 	// Written only by approveExpense / rejectExpense / reimburseExpense. What
-	// the approver saw and the ledger booked (the amount, who is reimbursed,
-	// the category that picks the expense account, the day, and the payload
-	// that records a till payout) changes only on a draft or a rejected expense.
+	// the approver saw and the ledger booked (the amount and the tax in it, who
+	// is reimbursed, the supplier, the category that picks the expense account,
+	// the day, and the payload that records a till payout) changes only on a
+	// draft or a rejected expense.
 	"expense": {
 		{fields: []string{"approved_by", "rejection_reason", "paid_at", "reimbursed_by_id"}, createStrip: true},
-		{fields: []string{"amount", "paid_by", "category", "expense_date", "raw_payload"}, unlessStatus: statusSet("draft", "rejected")},
+		{fields: []string{"amount", "tax_amount", "supplier_id", "supplier_name", "paid_by", "category", "expense_date", "raw_payload"}, unlessStatus: statusSet("draft", "rejected")},
 	},
 	// Approved/locked budget lines and activated depreciation schedules are
 	// fixed; a draft is the only editable state. (Depreciation entries are
@@ -91,7 +109,7 @@ var protectedFieldRules = map[string][]protectedFieldRule{
 	// posts its book value and disposeAsset takes it off the books: once
 	// capitalised, what was journaled is fixed.
 	"fixedasset": {
-		{fields: []string{"current_value", "acquired_at", "disposed_at", "disposal_proceeds", "dispose_reason"}, createStrip: true},
+		{fields: []string{"current_value", "acquired_at", "disposed_at", "disposal_proceeds", "dispose_reason", "source_invoice_id", "source_invoice_line"}, createStrip: true},
 		{fields: []string{"purchase_cost", "purchase_date"}, unlessStatus: statusSet("draft", "pending")},
 	},
 	// Usage counters move only through the sale claim / coupon redemption / void
@@ -99,8 +117,10 @@ var protectedFieldRules = map[string][]protectedFieldRule{
 	"promotion": {{fields: []string{"current_uses"}, createStrip: true}},
 	// Who approved a stock count, and when, is recorded by approveStockCount
 	// with the variance journal.
-	"stockcount": {{fields: []string{"approved_by", "approved_at"}, createStrip: true}},
-	"coupon":     {{fields: []string{"current_uses"}, createStrip: true}},
+	"stockcount": {{fields: []string{"approved_by", "approved_at", "completed_at", "part"}, createStrip: true}},
+	// Which document's returned goods an adjustment took out of stock.
+	"stockadjustment": {{fields: []string{"source_type", "source_id"}, createStrip: true}},
+	"coupon":          {{fields: []string{"current_uses"}, createStrip: true}},
 	// Only a platform connector may report sync health; none exists yet.
 	// The billing schedule is set before activation; afterwards only the
 	// lifecycle functions and the renewal job move it.

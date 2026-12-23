@@ -52,7 +52,11 @@ export function useReactFlowCss(): boolean {
   const { data } = useQuery(
     {
       queryKey: ['erp', 'devtools', 'react-flow-css'],
-      queryFn: () => ensureReactFlowCssLoadedWithRetry().then(() => true, () => true),
+      queryFn: () =>
+        ensureReactFlowCssLoadedWithRetry().then(
+          () => true,
+          () => true,
+        ),
       staleTime: Infinity,
       gcTime: Infinity,
     },

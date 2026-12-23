@@ -32,8 +32,8 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/LinearBits/linear-erp/internal/platform/logging"
 	"github.com/LinearBits/linear-bits/shared/netguard"
+	"github.com/LinearBits/linear-erp/internal/platform/logging"
 )
 
 // ErrBlockedAddress is returned when an outbound request targets — or is
@@ -170,6 +170,12 @@ func safeDialer(timeout time.Duration) func(ctx context.Context, network, addres
 		}
 		return nil, lastErr
 	}
+}
+
+// Dialer opens connections to addresses a user chose, such as a company's mail
+// server, with the checks of NewClient: never to a private address.
+func Dialer(timeout time.Duration) func(ctx context.Context, network, address string) (net.Conn, error) {
+	return safeDialer(timeout)
 }
 
 // NewClient returns an *http.Client hardened against SSRF / DNS-rebinding,

@@ -32,7 +32,15 @@ describe('commissions module', () => {
     expect(surfaceField('entries', 'adjustment_reason').field.required).toBe(true);
   });
 
-  it('offers a rule only the channel sales are recorded in, and shows an old one as matching no sales', () => {
+  it('keeps what invoices and credit notes wrote out of hand', () => {
+    for (const key of ['invoice_id', 'credit_note_id', 'earn_on', 'earned_date']) {
+      expect(surfaceField('entries', key).field.readOnly).toBe(true);
+    }
+    const { field } = surfaceField('rules', 'earn_on');
+    expect(field.options?.map((option) => option.value)).toEqual(['issued', 'paid']);
+  });
+
+  it('offers a rule the till, invoices or both, and shows an old one as matching no sales', () => {
     const { field } = surfaceField('rules', 'sales_channel');
     const optionsFor = (value: string) => {
       render(createElement(FieldInput, { field, value, onChange: () => {} }));
@@ -40,8 +48,18 @@ describe('commissions module', () => {
       cleanup();
       return labels;
     };
-    expect(optionsFor('')).toEqual(['—', 'POS']);
-    expect(optionsFor('online')).toEqual(['—', 'POS', 'Online (matches no sales)']);
-    expect(optionsFor('sales_order')).toEqual(['—', 'POS', 'Sales order (matches no sales)']);
+    expect(optionsFor('')).toEqual(['—', 'Till (POS)', 'Invoices']);
+    expect(optionsFor('online')).toEqual([
+      '—',
+      'Till (POS)',
+      'Invoices',
+      'Online (matches no sales)',
+    ]);
+    expect(optionsFor('sales_order')).toEqual([
+      '—',
+      'Till (POS)',
+      'Invoices',
+      'Sales order (matches no sales)',
+    ]);
   });
 });

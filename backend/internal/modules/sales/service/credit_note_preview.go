@@ -5,6 +5,7 @@ import (
 	"math"
 	"strings"
 
+	"github.com/LinearBits/linear-erp/internal/modules/sales/types"
 	"github.com/LinearBits/linear-erp/internal/pkg/conv"
 	"github.com/LinearBits/linear-erp/internal/pkg/invoicekind"
 	"github.com/LinearBits/linear-erp/internal/pkg/money"
@@ -34,7 +35,15 @@ func (s *DefaultService) prepareInvoiceCredit(ctx context.Context, id string, re
 	if issuing {
 		rows, _, err = port.ListForUpdate(ctx, "Invoice", filters, 1, 0)
 	} else {
-		rows, _, err = port.List(ctx, "Invoice", filters, 1, 0)
+		// A list of invoices leaves their lines out unless it asks for them.
+		var invoice map[string]any
+		invoice, err = port.Get(ctx, "Invoice", id)
+		if err == nil && invoice != nil && inScope(scope, invoice) {
+			rows = []map[string]any{invoice}
+		}
+	}
+	if apperr.IsNotFound(err) {
+		err = nil
 	}
 	if err != nil {
 		return nil, err
@@ -89,6 +98,12 @@ func (s *DefaultService) prepareInvoiceCredit(ctx context.Context, id string, re
 	return plan, nil
 }
 
+// inScope reports whether the row belongs to the scope's tenant and company.
+func inScope(scope tenant.Scope, row map[string]any) bool {
+	return (scope.TenantID == "" || crud.Stringify(row["tenant_id"]) == scope.TenantID) &&
+		(scope.CompanyID == "" || crud.Stringify(row["company_id"]) == scope.CompanyID)
+}
+
 type CreditPreviewLine struct {
 	Index         int     `json:"index"`
 	Name          string  `json:"name"`
@@ -102,6 +117,10 @@ type CreditPreviewLine struct {
 	RestockedQty  float64 `json:"restockedQty"`
 	CreditableQty float64 `json:"creditableQty"`
 	DefaultAmount int64   `json:"defaultAmount"`
+	// SerialNumbers and Batches are the units the line shipped that have not
+	// come back: what a restocking credit note can name.
+	SerialNumbers []string              `json:"serialNumbers,omitempty"`
+	Batches       []types.SaleBatchPick `json:"batches,omitempty"`
 }
 
 type CreditNoteEstimate struct {
@@ -163,6 +182,7 @@ func (s *DefaultService) PreviewCreditNote(ctx context.Context, req IssueCreditN
 			Index: i, Name: l.name, Detail: detail, IsProduct: l.isProduct, Quantity: l.quantity, UnitPrice: l.unitPrice,
 			Net: l.net, CreditedNet: l.creditedNet, CreditedQty: l.creditedQty, RestockedQty: l.restockedQty,
 			CreditableQty: l.creditableQty(), DefaultAmount: defaultCreditAmount(l, qty, d),
+			SerialNumbers: l.shipped.serials, Batches: l.shipped.batches,
 		}
 	}
 	// Tax is an estimate until Finance applies the original lines' tax rules.

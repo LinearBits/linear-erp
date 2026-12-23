@@ -13,15 +13,18 @@ import {
   TextInput,
   useToast,
 } from '@linearbits/sdk/ui';
+import { CustomFieldInputs } from '@erp/components/CustomFields';
 import { ErpPage } from '@erp/components/ErpPage';
 import { ErpSection, ErpStack } from '@erp/components/PageKit';
 import { RefPicker } from '@erp/components/RefPicker';
 import { useUnsavedChanges } from '@erp/components/UnsavedChanges';
 import { erpModulePath } from '@erp/erpPaths';
+import { useCustomFieldDraft } from '@erp/hooks/useCustomFieldDraft';
 import { useErpCurrency } from '@erp/hooks/useErpSession';
+import { COMPANY_ADDRESS, DeliveryAddress, deliverToValues } from '../components/DeliveryAddress';
 import { DraftLines } from '../components/DraftLines';
 import { DraftReview } from '../components/DraftReview';
-import { useDraftLines } from '../components/useDraftLines';
+import { orderedValues, useDraftLines } from '../components/useDraftLines';
 import { getEntity } from '@erp-platform/api/client';
 import { useErpResource } from '@erp-platform/api/useErpResource';
 import { createPurchaseDraft } from '../lib/createPurchaseDraft';
@@ -36,18 +39,20 @@ export default function NewPurchaseOrderPage() {
   const base = useErpCurrency();
   const [id] = useState(() => crypto.randomUUID());
   const [supplier, setSupplier] = useState('');
-  const draft = useDraftLines('purchase');
-  const { lines } = draft;
   const [expected, setExpected] = useState('');
   /** null follows the supplier's own terms. */
   const [terms, setTerms] = useState<string | null>(null);
+  const [deliverTo, setDeliverTo] = useState(COMPANY_ADDRESS);
   const [notes, setNotes] = useState('');
+  const custom = useCustomFieldDraft('PurchaseOrder');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const vendor = useErpResource(supplier ? `entity:Vendor:purchase:${supplier}` : null, (signal) =>
     getEntity('Vendor', supplier, signal),
   );
   const currency = String(vendor.data?.['currency'] || base || '');
+  const draft = useDraftLines('purchase', { supplier: vendor.data ? supplier : '', currency });
+  const { lines } = draft;
   const supplierTerms = String(vendor.data?.['payment_terms'] ?? '');
   const termsValue =
     terms ?? (PAYMENT_TERMS.some((t) => t.value === supplierTerms) ? supplierTerms : '');
@@ -57,8 +62,11 @@ export default function NewPurchaseOrderPage() {
       supplier ||
       expected ||
       terms !== null ||
+      deliverTo.warehouse ||
+      deliverTo.address.trim() ||
       notes.trim() ||
-      lines.some((line) => line.product || line.price || line.quantity !== '1'),
+      custom.dirty ||
+      lines.some((line) => line.product || line.typed || line.quantity !== '1'),
     ),
   );
   async function submit(event: FormEvent) {
@@ -72,12 +80,13 @@ export default function NewPurchaseOrderPage() {
         currency,
         ...(expected ? { expected_at: expected } : {}),
         ...(termsValue ? { payment_terms: termsValue } : {}),
+        ...deliverToValues(deliverTo),
         ...(notes.trim() ? { notes: notes.trim() } : {}),
+        ...custom.values(),
         items: lines.map((line) => ({
           product_id: line.product,
           ...(line.variant ? { product_variant_id: line.variant } : {}),
-          quantity: Number(line.quantity),
-          unit_price: Number(line.price),
+          ...orderedValues(line),
         })),
       });
       refreshPurchasing();
@@ -178,6 +187,7 @@ export default function NewPurchaseOrderPage() {
                     </select>
                   </Field>
                 </div>
+                <DeliveryAddress value={deliverTo} onChange={setDeliverTo} />
                 <div className="flex flex-col gap-1.5">
                   <Field label="Notes for the supplier">
                     <TextArea
@@ -222,6 +232,7 @@ export default function NewPurchaseOrderPage() {
                   </div>
                 </div>
               </ErpSection>
+              <CustomFieldInputs custom={custom} />
             </ErpStack>
             <DraftReview
               draft={draft}

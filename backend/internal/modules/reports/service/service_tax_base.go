@@ -170,7 +170,10 @@ func (s *DefaultReportService) listInvoicesForPeriod(
 // as an undated, untaxed sales invoice.
 var taxInvoiceFields = []string{"id", "invoice_type", "status", "tax", "subtotal", "discount", "items", "invoice_date", "created_at", "exchange_rate", "currency"}
 
+// listTaxInvoices leaves out opening invoices and bills: their tax was
+// declared from the books they come from.
 func (s *DefaultReportService) listTaxInvoices(ctx context.Context, filters map[string]any) ([]map[string]any, error) {
+	filters["is_opening"] = map[string]any{"$ne": true}
 	filters["__fields"] = taxInvoiceFields
 	rows, capped, err := s.listAll(ctx, "Invoice", filters)
 	if err != nil {

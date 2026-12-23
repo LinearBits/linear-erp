@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"math"
 	"strings"
+	"time"
 
 	taxservice "github.com/LinearBits/linear-erp/internal/modules/tax/service"
 	"github.com/LinearBits/linear-erp/internal/modules/tax/types"
@@ -38,6 +39,11 @@ func (p *taxCalculationPortAdapter) documentDecimals(ctx context.Context, input 
 func (p *taxCalculationPortAdapter) LineTaxes(ctx context.Context, lines []plugincaps.LineTaxInput) ([]plugincaps.LineTax, error) {
 	scope := tenant.FromContext(ctx)
 	return p.svc.LineTaxes(ctx, scope.TenantID, scope.CompanyID, lines)
+}
+
+func (p *taxCalculationPortAdapter) PastLineTaxes(ctx context.Context, lines []plugincaps.LineTaxInput, since, until time.Time) ([]plugincaps.PastLineTaxes, error) {
+	scope := tenant.FromContext(ctx)
+	return p.svc.PastLineTaxes(ctx, scope.TenantID, scope.CompanyID, lines, since, until)
 }
 
 func (p *taxCalculationPortAdapter) TaxRates(ctx context.Context) (plugincaps.TaxRateTable, error) {

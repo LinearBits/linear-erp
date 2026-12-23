@@ -1,7 +1,7 @@
 import { MiniMap, Panel, type Node } from '@xyflow/react';
 import {
   KeyboardIcon,
-  MapIcon as MapIcon,
+  MapIcon,
   NetworkIcon,
   PanelLeftCloseIcon,
   PanelLeftOpenIcon,

@@ -27,11 +27,17 @@ var bypassContextPackages = map[string]string{
 	// certification sync across workspaces, runtime status.
 	"erp": "Pad-to-ERP bridge",
 	// Platform background work.
-	"internal/adapters/outbox":   "outbox poller and dead letters",
-	"internal/platform/app":      "setup-admin tenant claim check",
-	"internal/platform/authcore": "status of tenantless accounts",
-	"internal/platform/jobs":     "retention, archival and cleanup sweeps",
+	"internal/adapters/outbox":        "outbox poller and dead letters",
+	"internal/platform/app":           "setup-admin tenant claim check",
+	"internal/platform/authcore":      "status of tenantless accounts",
+	"internal/platform/jobs":          "retention, archival and cleanup sweeps",
+	"internal/platform/mailqueue":     "outbound email worker's claim; each mail is then handled in its own tenant",
+	"internal/modules/export/service": "imports to run or undo, and rows whose time to be undone is over, across workspaces",
+	"internal/platform/personaldata":  "erasures with something left to do, across workspaces",
+	"internal/platform/workspacedata": "deleted workspaces, copies made in the background, download links",
 	// Lookups keyed by a credential before any tenant is known.
+	"internal/modules/reports/schedules":           "finds the report schedules due in every tenant; each one then runs in its own",
+	"internal/platform/publicpage":                 "a company's public page, document or customer page by its link or token",
 	"internal/modules/apikeys/repository":          "API key verify by hash",
 	"internal/modules/auth/credentials":            "token store expiry sweep",
 	"internal/modules/auth/mfa":                    "MFA step ledger expiry sweep",
@@ -44,10 +50,14 @@ var bypassContextPackages = map[string]string{
 	"internal/modules/platformadmin":               "platform operator console",
 	// Scheduled scans that span tenants; each write runs in its own tenant.
 	"internal/modules/assets/service":                   "depreciation scan",
+	"internal/modules/attachments/repository":           "scan of removed files to delete",
 	"internal/modules/finance":                          "journal request retry scan",
+	"internal/modules/customers/service":                "customer cards joined in the last two days, segments that are due, campaigns that are going out and the reader behind an unsubscribe link (ids only); each is then handled in its own company",
 	"internal/modules/finance/repository":               "recurring journal and revenue recognition scans",
 	"internal/modules/giftcards/service":                "gift card breakage scan",
-	"internal/modules/inventory/repository":             "reservation expiry scan",
+	"internal/modules/hr/service":                       "planned employee changes, last working days and staff date reminder scans",
+	"internal/modules/inventory/repository":             "reservation expiry and closing stock value scans",
+	"internal/modules/purchasing/repository":            "companies that draft reorders daily (ids only)",
 	"internal/modules/sales/service":                    "quotation expiry scan",
 	"internal/modules/subscriptions/service":            "subscription renewal scan",
 	"internal/modules/workflow/orchestration":           "logic process run recovery",
@@ -57,9 +67,8 @@ var bypassContextPackages = map[string]string{
 
 // ownRoleRowsLookupPackages may call tenant.ContextForOwnRoleRowsLookup.
 var ownRoleRowsLookupPackages = map[string]string{
-	"internal/modules/auth/functions": "role switch",
-	"internal/modules/auth/session":   "login tenant resolution",
-	"internal/platform/app":           "bootstrap",
+	"internal/modules/auth/session": "login tenant resolution",
+	"internal/platform/app":         "bootstrap",
 }
 
 // privilegedScopeFiles may build a tenant-less platform_admin or setup_admin

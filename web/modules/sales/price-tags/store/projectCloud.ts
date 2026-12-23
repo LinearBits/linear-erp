@@ -4,6 +4,7 @@ import {
 } from '@/lib/persistence/accountCloudStorage';
 import { accountLocalKey, createModuleStateStore } from '@/lib/persistence/moduleState';
 import { createRuntimeToken, type AppRuntime } from '@/lib/runtime/appRuntimeTypes';
+import { currentAppRuntime } from '@/lib/runtime/currentAppRuntime';
 import { currentAccountSession } from '@/lib/session/accountSession';
 import { readJson, writeJson } from '../lib/storage';
 import type { ProjectDoc, ProjectSummary } from '../types';
@@ -167,21 +168,25 @@ function noteLocalOnly(
 }
 
 /** Why a project stays on this device only, until the user dismisses the notice. */
-export function localOnlyReason(id: string, runtime?: AppRuntime): LocalOnlyReason | null {
-  if (!runtime) return null;
+export function localOnlyReason(
+  id: string,
+  runtime: AppRuntime = currentAppRuntime(),
+): LocalOnlyReason | null {
   const reason = getCloudState(runtime).localOnly.get(id);
   return reason === undefined || reason === 'dismissed' ? null : reason;
 }
 
-export function dismissLocalOnly(id: string, runtime?: AppRuntime): void {
-  if (!runtime || localOnlyReason(id, runtime) === null) return;
+export function dismissLocalOnly(id: string, runtime: AppRuntime = currentAppRuntime()): void {
+  if (localOnlyReason(id, runtime) === null) return;
   const state = getCloudState(runtime);
   state.localOnly.set(id, 'dismissed');
   for (const listener of state.localOnlyListeners) listener();
 }
 
-export function subscribeLocalOnly(listener: () => void, runtime?: AppRuntime): () => void {
-  if (!runtime) return () => undefined;
+export function subscribeLocalOnly(
+  listener: () => void,
+  runtime: AppRuntime = currentAppRuntime(),
+): () => void {
   const { localOnlyListeners } = getCloudState(runtime);
   localOnlyListeners.add(listener);
   return () => {
@@ -268,11 +273,11 @@ export function uploadProject(
   doc: ProjectDoc,
   listedBefore: ProjectSummary[],
   listed: () => boolean,
-  runtime?: AppRuntime,
+  runtime: AppRuntime = currentAppRuntime(),
 ): void {
   const { accountId } = currentAccountSession();
   if (!accountId) return;
-  const state = runtime ? getCloudState(runtime) : null;
+  const state = getCloudState(runtime);
   cloudIndex(accountId, listedBefore);
   queueUpload(accountId, doc, listed, state);
   if (state && state.lastOpened.get(accountId) === doc.meta.id) return;
@@ -281,8 +286,7 @@ export function uploadProject(
 }
 
 /** Sends what is waiting as the page is left. */
-export function flushCloudUploads(runtime?: AppRuntime): void {
-  if (!runtime) return;
+export function flushCloudUploads(runtime: AppRuntime = currentAppRuntime()): void {
   const state = getCloudState(runtime);
   const { accountId } = currentAccountSession();
   const now = Date.now();
@@ -315,8 +319,8 @@ function eraseCloudProjectWithState(id: string, state: ProjectCloudState | null)
 }
 
 /** Deletes a project's document from the cloud, with any upload of it still waiting. */
-export function eraseCloudProject(id: string, runtime?: AppRuntime): void {
-  eraseCloudProjectWithState(id, runtime ? getCloudState(runtime) : null);
+export function eraseCloudProject(id: string, runtime: AppRuntime = currentAppRuntime()): void {
+  eraseCloudProjectWithState(id, getCloudState(runtime));
 }
 
 export interface CloudProjectHost {
@@ -355,8 +359,11 @@ function resumeUploads(
  * Brings the account's projects from other devices into this browser, once
  * per sign-in. Returns the function that stops it.
  */
-export function hydrateCloudProjects(host: CloudProjectHost, runtime?: AppRuntime): () => void {
-  const state = runtime ? getCloudState(runtime) : null;
+export function hydrateCloudProjects(
+  host: CloudProjectHost,
+  runtime: AppRuntime = currentAppRuntime(),
+): () => void {
+  const state = getCloudState(runtime);
   return cloud.hydrate<unknown>(INDEX, (remote, accountId) => {
     const remoteIndex = host.normalizeIndex(remote);
     rememberCloudIndex(accountId, remoteIndex);

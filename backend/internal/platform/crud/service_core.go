@@ -13,6 +13,7 @@ import (
 	"github.com/LinearBits/linear-erp/internal/platform/db"
 	"github.com/LinearBits/linear-erp/internal/platform/entitypolicy"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
+	"github.com/LinearBits/linear-erp/internal/platform/extensions"
 	"github.com/LinearBits/linear-erp/internal/platform/logging"
 	"github.com/LinearBits/linear-erp/internal/platform/pagination"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
@@ -71,7 +72,8 @@ func NewCRUDService(
 // NewCRUDServiceFromDeps creates a generic CRUD service using standard service dependencies.
 func NewCRUDServiceFromDeps(cfg EntityConfig, deps pluginkit.ServiceDeps) *CRUDService {
 	return NewCRUDService(cfg, deps.CRUD, deps.EventBus, deps.Redis, deps.Outbox, deps.TxMgr).
-		WithAudit(deps.Audit)
+		WithAudit(deps.Audit).
+		WithExtensions(deps.Extensions)
 }
 
 func (s *CRUDService) subscribeToInvalidationEvents() {
@@ -102,6 +104,12 @@ func (s *CRUDService) subscribeToInvalidationEvents() {
 // WithAudit attaches an AuditWriter to the service.
 func (s *CRUDService) WithAudit(writer audit.Writer) *CRUDService {
 	s.audit = writer
+	return s
+}
+
+// WithExtensions sets the registry whose hooks run around this entity's writes.
+func (s *CRUDService) WithExtensions(registry *extensions.Registry) *CRUDService {
+	s.extensions = registry
 	return s
 }
 

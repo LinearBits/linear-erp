@@ -106,6 +106,12 @@ export function actionLabel(action: unknown): string {
       return 'Changed';
     case 'delete':
       return 'Deleted';
+    case 'enable':
+      return 'Switched on';
+    case 'disable':
+      return 'Switched off';
+    case 'roll':
+      return 'Replaced';
     case '':
       return 'Action';
     default:
@@ -116,9 +122,10 @@ export function actionLabel(action: unknown): string {
 export function actionTone(action: unknown): ErpTone {
   const raw = text(action).toLowerCase();
   if (raw === 'create' || raw === 'approve' || raw === 'post' || raw === 'pay') return 'good';
-  if (raw === 'update' || raw === 'edit') return 'accent';
+  if (raw === 'update' || raw === 'edit' || raw === 'enable' || raw === 'roll') return 'accent';
   if (raw === 'delete' || raw === 'reject') return 'bad';
-  if (raw.startsWith('void') || raw.includes('force') || raw === 'lock') return 'warn';
+  if (raw.startsWith('void') || raw.includes('force') || raw === 'lock' || raw === 'disable')
+    return 'warn';
   return 'neutral';
 }
 
@@ -132,10 +139,20 @@ export function actorName(row: Row): string {
   );
 }
 
+/** Security settings, by the names their own screens use. */
+const SECURITY_RECORDS: Readonly<Record<string, string>> = {
+  ApiKey: 'API key',
+  IPAllowlist: 'Address allow-list',
+  SignInRules: 'Sign-in rules',
+  SingleSignOn: 'Single sign-on',
+  WorkspacePolicy: 'Workspace security',
+};
+
 /** "Invoice" from "invoice" or "SalesOrder" → "Sales order". */
 export function recordTypeLabel(entityType: unknown): string {
   const raw = text(entityType);
   if (!raw) return 'Record';
+  if (Object.hasOwn(SECURITY_RECORDS, raw)) return SECURITY_RECORDS[raw]!;
   const spaced = raw.replace(/([a-z0-9])([A-Z])/g, '$1 $2');
   return humanize(spaced.toLowerCase());
 }
@@ -144,6 +161,7 @@ export function recordTypeLabel(entityType: unknown): string {
 const RECORD_SURFACES: Readonly<Record<string, readonly [string, string]>> = {
   invoice: ['sales', 'invoices'],
   salesorder: ['sales', 'orders'],
+  salesdelivery: ['sales', 'deliveries'],
   quotation: ['sales', 'quotations'],
   sale: ['pos', 'sales'],
   customer: ['customers', 'directory'],

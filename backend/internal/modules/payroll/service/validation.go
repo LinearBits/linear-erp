@@ -59,10 +59,16 @@ func NormalizeSalaryComponentCreate(_ context.Context, data map[string]any) erro
 	if err := normalizeComponentRate(data, true); err != nil {
 		return err
 	}
+	if err := normalizeStatutoryCode(data); err != nil {
+		return err
+	}
 	if err := normalizeDeductBeforeTax(data, true); err != nil {
 		return err
 	}
 	if err := normalizeSalaryComponentMaxBase(data); err != nil {
+		return err
+	}
+	if err := normalizeDateRange(data); err != nil {
 		return err
 	}
 	return normalizeSalaryComponentActive(data)
@@ -119,10 +125,16 @@ func NormalizeSalaryComponentUpdate(_ context.Context, data map[string]any) erro
 	if err := normalizeComponentRate(data, false); err != nil {
 		return err
 	}
+	if err := normalizeStatutoryCode(data); err != nil {
+		return err
+	}
 	if err := normalizeDeductBeforeTax(data, false); err != nil {
 		return err
 	}
 	if err := normalizeSalaryComponentMaxBase(data); err != nil {
+		return err
+	}
+	if err := normalizeDateRange(data); err != nil {
 		return err
 	}
 	return normalizeSalaryComponentActive(data)

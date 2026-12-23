@@ -1,19 +1,26 @@
 package export
 
 import (
+	"context"
+	"time"
+
 	"github.com/go-chi/chi/v5"
 
 	exporthttp "github.com/LinearBits/linear-erp/internal/modules/export/handlers/http"
 	"github.com/LinearBits/linear-erp/internal/modules/export/service"
 	"github.com/LinearBits/linear-erp/internal/modules/export/types"
+	"github.com/LinearBits/linear-erp/internal/platform/functions"
+	"github.com/LinearBits/linear-erp/internal/platform/jobs"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
 	"github.com/LinearBits/linear-erp/internal/platform/pluginkit"
 )
 
 // Module implements the pluginkit.Module interface for data export.
 type Module struct {
-	svc   types.ExportService
-	authz plugincaps.AuthorizationPort
+	svc     types.ExportService
+	authz   plugincaps.AuthorizationPort
+	imports *service.ImportService
+	deps    pluginkit.ServiceDeps
 	pluginkit.NoOpMethods
 }
 
@@ -32,11 +39,33 @@ func init() {
 		if deps.EntityCRUD != nil {
 			deps.EntityCRUD.Register("ImportHistory", service.NewImportHistoryService(deps))
 		}
-		return NewModule(svc, pluginkit.AuthorizationFromRegistry(deps.Registry))
+		module := NewModule(svc, pluginkit.AuthorizationFromRegistry(deps.Registry))
+		module.imports, module.deps = service.NewImportService(deps, deps.DB), deps
+		return module
 	})
 }
 
 func (m *Module) Name() string { return "export" }
+
+// RegisterFunctions registers the steps of an import from a file.
+func (m *Module) RegisterFunctions(registry any) {
+	if m.imports != nil {
+		service.RegisterImportFunctions(functions.MustRegistry(registry, "export"), m.imports)
+	}
+}
+
+// RegisterJobs runs the imports people start, and takes back those they undo.
+func (m *Module) RegisterJobs(jdeps pluginkit.BackgroundJobDeps, register func(pluginkit.BackgroundJobSpec)) {
+	pool := jdeps.EffectivePool(m.deps.DB)
+	background := service.NewImportService(m.deps, pool)
+	register(pluginkit.BackgroundJobSpec{
+		Name: "file-imports",
+		Run: func(ctx context.Context) {
+			jobs.RunPeriodicLocked(ctx, pool, "file-imports", jobs.AdvisoryLockKeyFileImports, 3*time.Second,
+				"job.file_imports.loop_started", "job.file_imports.loop_stopped", background.RunDue)
+		},
+	})
+}
 
 func (m *Module) RegisterRoutes(router any) {
 	r := pluginkit.MustChiRouter(router, "export")

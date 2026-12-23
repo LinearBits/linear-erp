@@ -9,6 +9,7 @@ import (
 	adaptershttp "github.com/LinearBits/linear-erp/internal/adapters/http"
 	"github.com/LinearBits/linear-erp/internal/adapters/repository/dbgen"
 	platformauth "github.com/LinearBits/linear-erp/internal/platform/authcore"
+	dbpkg "github.com/LinearBits/linear-erp/internal/platform/db"
 	platformhttp "github.com/LinearBits/linear-erp/internal/platform/http"
 	"github.com/LinearBits/linear-erp/internal/platform/http/ratelimit"
 	"github.com/LinearBits/linear-erp/internal/platform/pluginkit"
@@ -23,10 +24,12 @@ type authenticatedRouteDeps struct {
 	wsHub                  *adaptershttp.WSHub
 	jwtMgr                 *platformauth.JWTManager
 	sessionResolver        platformhttp.SessionClaimsResolver
+	tenantSecurity         platformhttp.TenantSecuritySource
 	corsOrigins            []string
 	moduleRegistry         *ModuleRegistry
 	queries                *dbgen.Queries
 	rdb                    *redis.Client
+	dbPool                 dbpkg.Pool
 	functionRateLimitRPM   map[string]int
 	pluginsHandler         *pluginsHandler
 	bootstrapHandler       *bootstrapHandler
@@ -41,7 +44,7 @@ type authenticatedRouteDeps struct {
 func mountAuthenticatedRoutes(r chi.Router, d *authenticatedRouteDeps) error {
 	// Idempotency-Key replay protection for writes; wraps the route timeout so
 	// a timed-out attempt (5xx) is released instead of stored.
-	idempotency := platformhttp.IdempotencyMiddleware(d.rdb)
+	idempotency := platformhttp.IdempotencyMiddleware(d.rdb, d.dbPool)
 	// /functions — enforce JSON content type + per-function rate limits for
 	// expensive operations (AI, export, backup) + function-specific timeouts.
 	r.Route("/functions", func(r chi.Router) {

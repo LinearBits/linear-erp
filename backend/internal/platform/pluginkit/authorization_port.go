@@ -121,6 +121,15 @@ func (p *authorizationProxy) ContextForUser(ctx context.Context, req plugincaps.
 	return plugincaps.ContextForUser(ctx, port, req)
 }
 
+// PermissionHolders implements plugincaps.CompanyPermissionHolders the same way.
+func (p *authorizationProxy) PermissionHolders(ctx context.Context, req plugincaps.AuthorizeRequest) ([]plugincaps.PermissionHolder, error) {
+	port, err := p.resolve(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return plugincaps.PermissionHolders(ctx, port, req)
+}
+
 // CountCompanyApprovers implements plugincaps.CompanyApproverCounter by
 // delegating to the resolved port; a port without the extension fails closed.
 func (p *authorizationProxy) CountCompanyApprovers(ctx context.Context, req plugincaps.AuthorizeRequest, limit int) (int, error) {
@@ -135,13 +144,35 @@ func (p *authorizationProxy) CountCompanyApprovers(ctx context.Context, req plug
 
 // DataScopeType implements plugincaps.DataScopeTypeResolver by delegating to
 // the resolved port; a port without the extension reports "".
-func (p *authorizationProxy) DataScopeType(ctx context.Context) string {
+func (p *authorizationProxy) DataScopeType(ctx context.Context, resource string) string {
 	port, err := p.resolve(ctx)
 	if err != nil {
 		logAuthorizationResolveFailure(ctx, "authorizationProxy.DataScopeType", err)
-		return ""
+		// Neither "" nor the whole company: SeesPartOfCompany refuses it.
+		return "unresolved"
 	}
-	return plugincaps.DataScopeType(ctx, port)
+	return plugincaps.DataScopeType(ctx, port, resource)
+}
+
+// BranchLimit and RoleRecordFilters implement plugincaps.RoleRecordScope by
+// delegating to the resolved port. When it cannot be resolved the caller
+// reaches no branch.
+func (p *authorizationProxy) BranchLimit(ctx context.Context, resource, action string) ([]string, bool) {
+	port, err := p.resolve(ctx)
+	if err != nil {
+		logAuthorizationResolveFailure(ctx, "authorizationProxy.BranchLimit", err)
+		return nil, true
+	}
+	return plugincaps.BranchLimit(ctx, port, resource, action)
+}
+
+func (p *authorizationProxy) RoleRecordFilters(ctx context.Context, entity string, filters map[string]any) map[string]any {
+	port, err := p.resolve(ctx)
+	if err != nil {
+		logAuthorizationResolveFailure(ctx, "authorizationProxy.RoleRecordFilters", err)
+		return map[string]any{"id": "-none-"}
+	}
+	return plugincaps.RoleRecordFilters(ctx, port, entity, filters)
 }
 
 func (p *authorizationProxy) PassesDataScope(ctx context.Context, entity string, item map[string]any) bool {

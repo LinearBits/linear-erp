@@ -3,6 +3,8 @@ package types
 import (
 	"encoding/json"
 	"time"
+
+	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
 )
 
 // User represents an authenticated user. It does not embed BaseModel because users
@@ -19,15 +21,15 @@ type User struct {
 	LinearBitsMember bool `json:"-" db:"linearbits_member"`
 	// PosOnly marks till-only POS staff accounts (PIN/badge on paired
 	// terminals only; blocked from ERP back-office login).
-	PosOnly bool `json:"pos_only,omitempty" db:"pos_only"`
-	FullName         string     `json:"full_name,omitempty"     db:"full_name"`
-	IsActive         *bool      `json:"is_active,omitempty" db:"is_active"`
-	Status           string     `json:"status"                  db:"status"`
-	EmployeeID       string     `json:"employee_id,omitempty"   db:"employee_id"`
-	CustomerID       string     `json:"customer_id,omitempty"   db:"customer_id"`
-	LastLoginAt      *time.Time `json:"last_login_at,omitempty" db:"last_login_at"`
-	OIDCIssuer       string     `json:"-"                       db:"oidc_issuer"`
-	OIDCSubject      string     `json:"-"                       db:"oidc_subject"`
+	PosOnly     bool       `json:"pos_only,omitempty" db:"pos_only"`
+	FullName    string     `json:"full_name,omitempty"     db:"full_name"`
+	IsActive    *bool      `json:"is_active,omitempty" db:"is_active"`
+	Status      string     `json:"status"                  db:"status"`
+	EmployeeID  string     `json:"employee_id,omitempty"   db:"employee_id"`
+	CustomerID  string     `json:"customer_id,omitempty"   db:"customer_id"`
+	LastLoginAt *time.Time `json:"last_login_at,omitempty" db:"last_login_at"`
+	OIDCIssuer  string     `json:"-"                       db:"oidc_issuer"`
+	OIDCSubject string     `json:"-"                       db:"oidc_subject"`
 
 	// Contact (Mirrored from Employee)
 	Mobile string `json:"mobile,omitempty" db:"mobile"`
@@ -120,25 +122,30 @@ type UserCompanyAccess struct {
 	RoleType  string    `json:"role_type,omitempty" db:"role_type"`
 	IsDefault bool      `json:"is_default"        db:"is_default"`
 	CreatedAt time.Time `json:"created_at"        db:"created_at"`
+	// WarehouseIDs limits the role to these branches; empty covers them all.
+	WarehouseIDs []string `json:"warehouse_ids,omitempty" db:"warehouse_ids"`
 }
 
 type CreateUserInput struct {
-	TenantID    string `json:"tenant_id"`
-	CompanyID   string `json:"company_id"`
-	Email       string `json:"email"`
-	Password    string `json:"password"`
-	FullName    string `json:"full_name"`
-	Role        string `json:"role"` // Used to create user_roles record; not stored on users table
-	EmployeeID  string `json:"employee_id"`
-	CustomerID  string `json:"customer_id"`
-	Mobile      string `json:"mobile"`
-	Position    string `json:"position"`
-	AvatarURL   string `json:"avatar_url"`
-	Department  string `json:"department_name"`
-	EmployeeNum string `json:"employee_number"`
-	BadgeID     string `json:"badge_id"`
-	Barcode     string `json:"barcode"`
-	RoleType    string `json:"role_type"`
+	TenantID  string `json:"tenant_id"`
+	CompanyID string `json:"company_id"`
+	Email     string `json:"email"`
+	Password  string `json:"password"`
+	FullName  string `json:"full_name"`
+	Role      string `json:"role"` // Used to create user_roles record; not stored on users table
+	// Roles are written beside the account, already checked by whoever fills
+	// them. Never read from a request body.
+	Roles       []plugincaps.CompanyRole `json:"-"`
+	EmployeeID  string                   `json:"employee_id"`
+	CustomerID  string                   `json:"customer_id"`
+	Mobile      string                   `json:"mobile"`
+	Position    string                   `json:"position"`
+	AvatarURL   string                   `json:"avatar_url"`
+	Department  string                   `json:"department_name"`
+	EmployeeNum string                   `json:"employee_number"`
+	BadgeID     string                   `json:"badge_id"`
+	Barcode     string                   `json:"barcode"`
+	RoleType    string                   `json:"role_type"`
 	// PosRole is the POS terminal role set on the Employee record. When sent,
 	// it takes precedence over RoleType for employee.pos_role; sent empty, the
 	// employee gets no POS role.

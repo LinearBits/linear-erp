@@ -4,6 +4,7 @@ import type { ErpRecord } from '@erp/kit/entity';
 import { formatQuantity } from '@erp/kit/format';
 import type { Tracked } from '../lib/receive';
 import { availableQuantity } from '../lib/stockInsights';
+import { BinNote } from '@erp/components/BinNote';
 import { BatchInput, SerialSelect, text } from './tracking';
 
 export interface TransferLine {
@@ -28,6 +29,7 @@ export function TransferLineRow({
   idBase,
   warehouseId,
   row,
+  bin,
   tracked,
   stockRows,
   stockLabel,
@@ -41,6 +43,8 @@ export function TransferLineRow({
   readonly idBase: string;
   readonly warehouseId: string;
   readonly row: ErpRecord | undefined;
+  /** Where the source warehouse keeps the item. */
+  readonly bin: string;
   readonly tracked: Tracked | null;
   readonly stockRows: readonly ErpRecord[];
   readonly stockLabel: (row: ErpRecord) => string;
@@ -104,6 +108,7 @@ export function TransferLineRow({
           onClick={onRemove}
         />
       </div>
+      <BinNote bin={bin} />
       {row && tracked?.serial && (
         <SerialSelect
           productId={text(row, 'product_id')}

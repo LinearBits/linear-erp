@@ -1,4 +1,4 @@
-import { addDays, isoDayOf } from '@erp/kit/days';
+import { addDays, dayOfInstant, isoDayOf } from '@erp/kit/days';
 import type { ErpRecord, ErpTone } from '@erp/kit/entity';
 
 /**
@@ -151,7 +151,7 @@ export function toApplication(record: ErpRecord): Application | null {
     email: text(record['candidate_email']),
     postingId: text(record['job_posting_id']),
     status,
-    appliedDate: isoDayOf(record['applied_date']) ?? isoDayOf(record['created_at']),
+    appliedDate: isoDayOf(record['applied_date']) ?? dayOfInstant(record['created_at']),
     createdAt: text(record['created_at']),
     updatedAt: text(record['updated_at']),
     fromLinearJobs: origin !== null,

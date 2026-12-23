@@ -13,6 +13,7 @@ import (
 	"github.com/LinearBits/linear-erp/internal/platform/db"
 	"github.com/LinearBits/linear-erp/internal/platform/entitypolicy"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
+	"github.com/LinearBits/linear-erp/internal/platform/extensions"
 	"github.com/LinearBits/linear-erp/internal/platform/logging"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 )
@@ -84,6 +85,13 @@ func (s *CRUDService) Create(ctx context.Context, input map[string]any) (map[str
 
 		ephemeral := stripEphemeralResponseFields(data)
 
+		extension := extensions.Write{
+			Entity: s.cfg.EntityName, Operation: extensions.Create, ID: Stringify(data["id"]), Values: data,
+		}
+		if err := s.extensions.Before(txCtx, extension); err != nil {
+			return err
+		}
+
 		result, err = s.repo.Create(txCtx, s.cfg.EntityName, data)
 		if err != nil {
 			level := slog.LevelError
@@ -131,6 +139,7 @@ func (s *CRUDService) Create(ctx context.Context, input map[string]any) (map[str
 		// Audit trail
 		s.writeAuditDetailed(txCtx, "create", entityID, tenantID, companyID, data, nil)
 		publishRBACPolicyIfRoleEntity(txCtx, s.cfg.EntityName, entityID)
+		s.extendAfterCommit(txCtx, extension)
 
 		return nil
 	}

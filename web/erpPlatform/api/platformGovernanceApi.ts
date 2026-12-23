@@ -24,11 +24,12 @@ export async function fetchPlatformUsers(
     {},
     { read: true, signal },
   );
-  if (Array.isArray(res)) return res as PlatformUserRow[];
   const rec = res && typeof res === 'object' ? (res as Record<string, unknown>) : null;
-  if (Array.isArray(rec?.['users'])) return rec['users'] as PlatformUserRow[];
-  if (Array.isArray(rec?.['items'])) return rec['items'] as PlatformUserRow[];
-  return [];
+  const rows = [res, rec?.['users'], rec?.['items']].find(Array.isArray) ?? [];
+  return (rows as (PlatformUserRow & { readonly status?: string })[]).map((row) => ({
+    ...row,
+    is_active: row.is_active !== false && ['', 'active'].includes(row.status ?? ''),
+  }));
 }
 
 export async function resetPlatformUserMfa(
@@ -42,7 +43,7 @@ export async function updatePlatformUser(
   payload: {
     readonly user_id: string;
     readonly full_name?: string;
-    readonly is_active?: boolean;
+    readonly status?: 'active' | 'suspended';
     readonly role?: string;
     readonly role_type?: string;
   },

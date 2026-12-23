@@ -13,6 +13,7 @@ import { ErpPage } from '@erp/components/ErpPage';
 import { KpiRow, LoadFailed } from '@erp/components/HubParts';
 import { ErpSection, ErpStack, ErpToolbar } from '@erp/components/PageKit';
 import { RefreshButton } from '@erp/components/RefreshButton';
+import { ScheduleReportLink } from '@erp/components/ScheduleReportLink';
 import { ReportCsvButton } from '@erp/components/ReportCsvButton';
 import { StatTile } from '@erp/components/charts/StatParts';
 import { rangeTitle, yearStart } from '../lib/periods';
@@ -138,6 +139,7 @@ export default function TrialBalancePage() {
             ]}
             disabled={accountCount === 0}
           />
+          <ScheduleReportLink report="trial_balance" />
           <RefreshButton
             loading={report.loading}
             onClick={report.reload}

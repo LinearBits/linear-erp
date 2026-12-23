@@ -119,6 +119,27 @@ describe('POS transaction acknowledgement', () => {
     }
   });
 
+  it('sends the age the cashier checked, and asks for one the server needs', async () => {
+    const onAgeNeeded = vi.fn();
+    const { result, rerender } = renderHook((props) => useCheckout(props), {
+      initialProps: { ...saleProps(), onAgeNeeded, verifiedAge: 0 },
+    });
+    api.call.mockRejectedValueOnce(
+      new ErpApiError('Beer may only be sold to buyers of 18 or older', 400, 'validation', {
+        reason: 'age_verification_required',
+        min_age: 18,
+        product_ids: ['p1'],
+      }),
+    );
+    await act(() => result.current.complete(tenders, summary, ''));
+    expect(api.call.mock.calls[0]?.[1]).not.toHaveProperty('verified_age');
+    expect(onAgeNeeded).toHaveBeenCalledWith(['p1'], 18);
+    rerender({ ...saleProps(), onAgeNeeded, verifiedAge: 18 });
+    api.call.mockResolvedValueOnce({ sale_id: 'sale-1', total: 10 });
+    await act(() => result.current.complete(tenders, summary, ''));
+    expect(api.call.mock.calls[1]?.[1]).toMatchObject({ verified_age: 18 });
+  });
+
   it('clears the unsettled state when the server refuses the same request', async () => {
     const { result } = renderHook(() => useCheckout(saleProps()));
     api.call.mockResolvedValueOnce(null);
@@ -240,6 +261,46 @@ describe('POS transaction acknowledgement', () => {
     });
   });
 
+  it('sends the order type and service charge, and lists the charge on the receipt', async () => {
+    const props = saleProps();
+    const order = {
+      ...props,
+      orderType: 'dine_in' as const,
+      totals: {
+        ...props.totals,
+        serviceCharge: { pct: 10, amount: 1, tax: 0 },
+        total: 11,
+      },
+    };
+    const paid: readonly TenderEntry[] = [{ id: 'cash-1', method: 'cash', amount: 11 }];
+    const { result } = renderHook(() => useCheckout(order));
+    api.call.mockResolvedValueOnce({ sale_id: 'sale-1', total: 11 });
+    await act(() => result.current.complete(paid, summarizeTenders(11, paid, 2, money), ''));
+    const request = { order_type: 'dine_in', service_charge: 1, subtotal: 10, total: 11 };
+    expect(api.call.mock.calls[0]?.[1]).toMatchObject(request);
+    expect(result.current.receipt).toMatchObject({ subtotal: 11, total: 11, orderType: 'dine_in' });
+    expect(result.current.receipt?.lines).toEqual([
+      { name: 'Product', quantity: 1, amount: 10 },
+      { name: 'Service charge 10%', quantity: 1, amount: 1, serviceCharge: true },
+    ]);
+  });
+
+  it('names the online order a sale pays for', async () => {
+    const onlineOrder = { id: 'o1', number: 'WEB-7', total: 10 };
+    const { result } = renderHook(() => useCheckout({ ...saleProps(), onlineOrder }));
+    api.call.mockResolvedValueOnce({ sale_id: 'sale-1', total: 10 });
+    await act(() => result.current.complete(tenders, summary, 'Rush'));
+    expect(api.call.mock.calls[0]?.[1]).toMatchObject({
+      online_order_id: 'o1',
+      notes: 'Online order WEB-7 · Rush',
+    });
+    cleanup();
+    const plain = renderHook(() => useCheckout(saleProps()));
+    api.call.mockResolvedValueOnce({ sale_id: 'sale-2', total: 10 });
+    await act(() => plain.result.current.complete(tenders, summary, ''));
+    expect(api.call.mock.calls[1]?.[1]).not.toHaveProperty('online_order_id');
+  });
+
   it('queues a hospitality sale offline with the tickets and table it has to settle', async () => {
     const stored = new Map<string, string>();
     vi.stubGlobal('indexedDB', undefined);
@@ -248,15 +309,19 @@ describe('POS transaction acknowledgement', () => {
       setItem: (key: string, value: string) => void stored.set(key, value),
     });
     const kitchen = { ticketIds: ['kt-1'], tableLayoutId: 'tbl-4', tableLabel: 'Table 4' };
-    const props = { ...saleProps(), kitchen };
+    const props = { ...saleProps(), kitchen, orderType: 'dine_in' as const };
     const { result } = renderHook(() => useCheckout(props));
     api.call.mockRejectedValueOnce(new TypeError('Failed to fetch'));
     await act(() => result.current.complete(tenders, summary, ''));
     expect(props.onSavedOffline).toHaveBeenCalledTimes(1);
     expect(result.current.receipt).toMatchObject({ saleId: '', offline: true, total: 10 });
     const queue = [...stored.values()].find((value) => value.startsWith('['));
-    const [queued] = JSON.parse(queue ?? '[]') as { kitchen?: unknown }[];
+    const [queued] = JSON.parse(queue ?? '[]') as {
+      kitchen?: unknown;
+      payload?: Record<string, unknown>;
+    }[];
     expect(queued?.kitchen).toEqual(kitchen);
+    expect(queued?.payload).toMatchObject({ order_type: 'dine_in' });
   });
 
   it('does not queue a sale paid from a gift card balance while offline', async () => {
@@ -336,6 +401,45 @@ describe('POS transaction acknowledgement', () => {
     api.call.mockResolvedValueOnce({ sale_id: 'sale-1', total: 10 });
     await act(() => result.current.complete(tenders, summary, ''));
     expect(api.call.mock.calls[1]?.[1].idempotency_key).toBe(firstKey);
+  });
+
+  it('sends the units a tracked line takes, prints them, and asks for those the server misses', async () => {
+    const onTrackingNeeded = vi.fn();
+    const { result, rerender } = renderHook((props) => useCheckout(props), {
+      initialProps: { ...saleProps(), onTrackingNeeded, unitsOf: () => ({}) },
+    });
+    api.call.mockRejectedValueOnce(
+      new ErpApiError('Product is sold by serial number', 400, 'validation', {
+        reason: 'tracking_required',
+        tracks: 'serial',
+        product_ids: ['p1'],
+      }),
+    );
+    await act(() => result.current.complete(tenders, summary, ''));
+    expect(onTrackingNeeded).toHaveBeenCalledWith(['p1'], 'serial');
+    rerender({
+      ...saleProps(),
+      onTrackingNeeded,
+      unitsOf: () => ({ serial_numbers: ['SN-1'] }),
+    });
+    api.call.mockResolvedValueOnce({ sale_id: 'sale-1', total: 10 });
+    await act(() => result.current.complete(tenders, summary, ''));
+    expect(api.call.mock.calls[1]?.[1].items).toMatchObject([
+      { product_id: 'p1', serial_numbers: ['SN-1'] },
+    ]);
+    expect(result.current.receipt?.lines[0]?.name).toBe('Product · Serial SN-1');
+  });
+
+  it('never queues tracked goods offline: a dropped connection says so and keeps the key', async () => {
+    const props = saleProps();
+    const { result } = renderHook(() =>
+      useCheckout({ ...props, lines: [{ ...props.lines[0]!, tracks: 'serial' }] }),
+    );
+    api.call.mockRejectedValueOnce(new TypeError('Failed to fetch'));
+    await act(() => result.current.complete(tenders, summary, ''));
+    expect(result.current.payError).toMatch(/serial numbers or batches are sold only online/);
+    expect(props.onSavedOffline).not.toHaveBeenCalled();
+    expect(result.current.unsettled).toBe(true);
   });
 
   it("shows a new card's PIN once, from memory: not on the receipt, in storage, or after the next sale", async () => {

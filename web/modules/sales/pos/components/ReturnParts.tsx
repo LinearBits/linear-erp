@@ -2,8 +2,10 @@ import { useEffect, useEffectEvent, useId, useRef, useState } from 'react';
 import { CheckCircle2Icon, CloudOffIcon, MinusIcon, PlusIcon, RotateCcwIcon } from 'lucide-react';
 import { Btn, chromeText, cn, Field, INPUT_CLS, Skeleton, TextInput } from '@linearbits/sdk/ui';
 import { formatPercent, formatQuantity } from '@erp/kit/format';
+import { NO_PICKS } from '@erp/kit/trackingPicks';
 import { ErpFormError } from '@erp/components/ErpFormError';
 import { ErpSwitch } from '@erp/components/PageKit';
+import { TrackingPicker } from '@erp/components/SellableTracking';
 import { parseAmount } from '../lib/checkout';
 import { formatMeasure, roundMeasure, type MeasuredUnit } from '../lib/measured';
 import type { ReturnPolicyResult } from '../lib/posPolicies';
@@ -13,6 +15,8 @@ import {
   RETURN_CONDITIONS,
   refundedThrough,
   refundLabel,
+  returnedUnits,
+  returnedUnitsError,
   type ReturnCondition,
   type ReturnPick,
   type ReturnPreview,
@@ -368,6 +372,17 @@ export function ReturnLineList({
                 </span>
               )}
             </div>
+            {qty > 0 && pick && line.units && (
+              <TrackingPicker
+                name={line.name}
+                options={line.units}
+                quantity={qty}
+                picks={pick.units ?? NO_PICKS}
+                chosen={returnedUnits(line.units, pick)}
+                error={returnedUnitsError(line, pick)}
+                onChange={(units) => onChange(line.index, { units })}
+              />
+            )}
             {qty > 0 && pick && (
               <div className="flex flex-wrap items-center gap-2 ps-1">
                 <select

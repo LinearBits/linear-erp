@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import {
   ArrowRightIcon,
   BookOpenTextIcon,
+  Building2Icon,
   FileBarChartIcon,
   FileSpreadsheetIcon,
   HourglassIcon,
@@ -133,7 +134,8 @@ function ReportCard({
  */
 export default function StatementsHubPage() {
   const can = useErpCan();
-  const enabled = useErpBootstrap().data?.enabledModules;
+  const bootstrap = useErpBootstrap().data;
+  const enabled = bootstrap?.enabledModules;
   const currency = useErpCurrency();
   const money = (value: number) => formatMoney(value, currency);
   const period = usePeriodRange('ytd', 'off');
@@ -313,6 +315,22 @@ export default function StatementsHubPage() {
                 icon={BookOpenTextIcon}
                 title="Account ledger"
                 description="One account's postings with a running balance"
+              />
+            )}
+            {canJournals && (bootstrap?.companies ?? []).length > 1 && (
+              <ReportCard
+                to={financePath('companies-together', query)}
+                icon={Building2Icon}
+                title="Companies together"
+                description="Profit and loss and trial balance of your companies, added up"
+              />
+            )}
+            {canJournals && (bootstrap?.companies ?? []).length > 1 && (
+              <ReportCard
+                to={financePath('between-companies')}
+                icon={Building2Icon}
+                title="Between companies"
+                description="What your companies sell, owe and pay for each other"
               />
             )}
             {canBudget && (

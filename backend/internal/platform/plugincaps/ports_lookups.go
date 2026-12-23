@@ -93,6 +93,61 @@ type HRCalendarPort interface {
 	CompanyPayPeriod(ctx context.Context, tenantID, companyID string, day time.Time) (start, end time.Time, err error)
 }
 
+// HRAttendancePort lets timesheets bring a timesheet that takes entries again
+// (sent back or reopened) up to date with the attendance recorded while it was
+// locked. It runs in the caller's transaction.
+type HRAttendancePort interface {
+	SyncTimesheetAttendance(ctx context.Context, timesheetID string) error
+}
+
+// LeavePayout is unused leave somebody who leaves is paid for: days of a leave
+// type out of a year's balance.
+type LeavePayout struct {
+	LeaveTypeID   string
+	LeaveTypeName string
+	Year          int
+	Days          float64
+}
+
+// HRLeavingPort gives payroll the unused leave of somebody who leaves. The
+// caller has checked who may settle it; both run in the caller's transaction.
+type HRLeavingPort interface {
+	// LeaveToPayOut is the leave paid out to an employee whose last day is
+	// lastDay, by what each leave type says about leavers.
+	LeaveToPayOut(ctx context.Context, employeeID string, lastDay time.Time) ([]LeavePayout, error)
+	// MoveLeavePayout takes paid out days off the balance, or puts them back
+	// when the settlement is cancelled, with the reason on record.
+	MoveLeavePayout(ctx context.Context, employeeID string, payout LeavePayout, back bool, reason string) error
+}
+
+// CommissionDue is the approved commission payroll is to pay an employee: what
+// their entries add up to, when the last one was earned, and who approved it.
+type CommissionDue struct {
+	EmployeeID string
+	Amount     float64
+	EarnedOn   time.Time
+	ApprovedBy string
+	ApprovedAt time.Time
+}
+
+// CommissionPayrollPort lets payroll pay approved commission. An entry a pay
+// item holds is paid by its payslip alone. Payroll has checked who may run, pay
+// and correct payroll; every method runs in the caller's transaction.
+type CommissionPayrollPort interface {
+	// ClaimCommission gathers what each of the employees is owed of what they
+	// earned up to a day, has write make a pay item of it, and puts the entries
+	// on that item. Somebody whose entries add up to nothing, or less, waits.
+	ClaimCommission(ctx context.Context, employeeIDs []string, upTo time.Time, write func(context.Context, CommissionDue) (payItemID string, err error)) error
+	// SettleCommission marks the entries of pay items paid by a payroll run, and
+	// UnsettleCommission owed again when that payment came back.
+	SettleCommission(ctx context.Context, payItemIDs []string, runNumber string) error
+	UnsettleCommission(ctx context.Context, payItemIDs []string) error
+	// ReleaseCommission takes the entries off a pay item that was cancelled.
+	ReleaseCommission(ctx context.Context, payItemID string) error
+	// CommissionOwed is an employee's approved commission not paid yet.
+	CommissionOwed(ctx context.Context, employeeID string) (float64, error)
+}
+
 // ---------------------------------------------------------------------------
 // sales.loyalty
 // ---------------------------------------------------------------------------

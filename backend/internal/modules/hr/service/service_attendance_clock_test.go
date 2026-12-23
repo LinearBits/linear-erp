@@ -102,3 +102,29 @@ func TestClockAttendance_OpenOvernightShiftRefusesClockIn(t *testing.T) {
 		t.Fatalf("clock out closed %+v, want yesterday's shift", out)
 	}
 }
+
+func TestMarkManualClock(t *testing.T) {
+	in, out := time.Date(2026, 12, 22, 9, 0, 0, 0, time.UTC), time.Date(2026, 12, 22, 17, 0, 0, 0, time.UTC)
+	stored := &types.Attendance{ClockIn: &in, ClockOut: &out, ClockInSource: types.ClockSourceTill, ClockOutSource: types.ClockSourceTill}
+	for name, tc := range map[string]struct {
+		data            map[string]any
+		stored          *types.Attendance
+		inFrom, outFrom any
+		touches         bool
+	}{
+		"a new record HR types":     {data: map[string]any{"clock_in": in, "clock_out": "2026-12-22T17:00:00Z"}, inFrom: "manual", outFrom: "manual"},
+		"the same times":            {data: map[string]any{"clock_in": in.Format(time.RFC3339), "clock_out": out}, stored: stored},
+		"a corrected clock-out":     {data: map[string]any{"clock_out": out.Add(time.Hour)}, stored: stored, outFrom: "manual"},
+		"a removed clock-out":       {data: map[string]any{"clock_out": nil}, stored: stored, outFrom: nil, touches: true},
+		"the clock says its source": {data: map[string]any{"clock_in": in, "clock_in_source": "till"}, inFrom: "till"},
+		"no clock time":             {data: map[string]any{"status": "late"}, stored: stored},
+	} {
+		markManualClock(tc.data, tc.stored)
+		if tc.data["clock_in_source"] != tc.inFrom || tc.data["clock_out_source"] != tc.outFrom {
+			t.Errorf("%s: sources = %v, %v; want %v, %v", name, tc.data["clock_in_source"], tc.data["clock_out_source"], tc.inFrom, tc.outFrom)
+		}
+		if _, set := tc.data["clock_out_source"]; tc.touches && !set {
+			t.Errorf("%s: the source is left standing", name)
+		}
+	}
+}

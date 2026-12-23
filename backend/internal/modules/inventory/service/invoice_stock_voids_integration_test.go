@@ -95,7 +95,7 @@ func newInvoiceStockFixture(t *testing.T) *invoiceStockFixture {
 	ensureConcurrentStockFixtures(ctx, t, f.pool, f.tenantID, f.companyID, f.product, f.warehouse)
 	t.Cleanup(func() {
 		bg := context.Background()
-		for _, table := range []string{"invoice_stock_documents", "stock_movements", "stock_levels", "products", "warehouses", "companies"} {
+		for _, table := range []string{"invoice_stock_documents", "stock_movements", "stock_transfer_items", "stock_transfers", "stock_adjustments", "stock_levels", "stock_reservations", "serial_numbers", "batches", "products", "warehouses", "companies"} {
 			_, _ = f.pool.Exec(bg, `DELETE FROM `+table+` WHERE tenant_id = $1`, f.tenantID)
 		}
 		_, _ = f.pool.Exec(bg, `DELETE FROM tenants WHERE id = $1`, f.tenantID)

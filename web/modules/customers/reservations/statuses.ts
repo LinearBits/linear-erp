@@ -1,6 +1,7 @@
 import { callForRecord, saveStatus } from '@erp/components/entityActions';
 import type { ErpActionContext, ActionGate } from '@erp/kit/actionRules';
 import type { ErpEntityAction, ErpEntityField, ErpFieldOption, ErpRecord } from '@erp/kit/entity';
+import { depositStatus } from './lib/deposit';
 import { timePassed } from './lib/labels';
 
 /**
@@ -34,8 +35,12 @@ export const RESERVATION_FIELDS = [
   'table_layout_id',
   'customer_id',
   'contact_phone',
+  'contact_email',
   'description',
   'cancellation_reason',
+  'turn_minutes',
+  'deposit_status',
+  'deposit_amount',
 ] as const;
 
 export const LAYOUT_FIELDS = [
@@ -72,6 +77,10 @@ export const RESERVATION_ACTIONS: readonly ErpEntityAction[] = [
     from: ['pending', 'draft', 'scheduled'],
     run: callForRecord('confirmReservation'),
     done: 'Reservation confirmed',
+    when: (record: ErpRecord) => depositStatus(record) !== 'due',
+    whenFields: ['deposit_status'],
+    unavailableReason:
+      'The deposit comes first: take it on the floor plan, or let the guest book without it',
   },
   {
     id: 'seat',

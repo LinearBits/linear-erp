@@ -1,6 +1,7 @@
-import { useSyncExternalStore } from 'react';
+import { useCallback, useSyncExternalStore } from 'react';
 import { accountLocalKey, readAccountLocalItem } from '@/lib/persistence/moduleState';
 import { createRuntimeToken, type AppRuntime } from '@/lib/runtime/appRuntimeTypes';
+import { currentAppRuntime } from '@/lib/runtime/currentAppRuntime';
 import { useAppRuntime } from '@/lib/runtime/RuntimeContext';
 
 export type GridStyle = 'dots' | 'lines' | 'hidden';
@@ -13,7 +14,6 @@ export interface CanvasPreferences {
 }
 
 const CANVAS_PREFERENCES_KEY = 'lb.erp.price-tags.canvas-preferences:v1';
-const CANVAS_PREFERENCES_EVENT = 'erp:pt-canvas-prefs-change';
 
 const DEFAULT_CANVAS_PREFERENCES: CanvasPreferences = {
   gridStyle: 'dots',
@@ -86,8 +86,7 @@ function getStore(runtime: AppRuntime): CanvasPreferencesStore {
   });
 }
 
-export function getCanvasPreferences(runtime?: AppRuntime): CanvasPreferences {
-  if (!runtime) return loadCanvasPreferences();
+export function getCanvasPreferences(runtime: AppRuntime = currentAppRuntime()): CanvasPreferences {
   const state = getStore(runtime);
   state.current ??= loadCanvasPreferences();
   return state.current;
@@ -95,7 +94,7 @@ export function getCanvasPreferences(runtime?: AppRuntime): CanvasPreferences {
 
 export function updateCanvasPreferences(
   update: (preferences: CanvasPreferences) => CanvasPreferences,
-  runtime?: AppRuntime,
+  runtime: AppRuntime = currentAppRuntime(),
 ): void {
   const before = getCanvasPreferences(runtime);
   const next = update(before);
@@ -105,44 +104,32 @@ export function updateCanvasPreferences(
   } catch {
     // Blocked or full storage: the preference still holds for this visit.
   }
-  if (runtime) {
-    getStore(runtime).current = next;
-  }
-  if (typeof window !== 'undefined') {
-    window.dispatchEvent(
-      new CustomEvent<CanvasPreferences>(CANVAS_PREFERENCES_EVENT, { detail: next }),
-    );
-  }
+  const store = getStore(runtime);
+  store.current = next;
+  for (const listener of [...store.listeners]) listener();
+}
+
+function subscribeCanvasPreferences(runtime: AppRuntime, listener: () => void): () => void {
+  const store = getStore(runtime);
+  const onStorage = (event: StorageEvent) => {
+    if (event.key !== accountLocalKey(CANVAS_PREFERENCES_KEY)) return;
+    store.current = null;
+    listener();
+  };
+  store.listeners.add(listener);
+  window.addEventListener('storage', onStorage);
+  return () => {
+    store.listeners.delete(listener);
+    window.removeEventListener('storage', onStorage);
+  };
 }
 
 export function useCanvasPreferences(): CanvasPreferences {
   const runtime = useAppRuntime();
-  const store = getStore(runtime);
-  return useSyncExternalStore(
-    (listener) => {
-      store.listeners.add(listener);
-      const onChange = (event: Event) => {
-        store.current = (event as CustomEvent<CanvasPreferences>).detail ?? loadCanvasPreferences();
-        listener();
-      };
-      const onStorage = (event: StorageEvent) => {
-        if (event.key !== accountLocalKey(CANVAS_PREFERENCES_KEY)) return;
-        store.current = null;
-        listener();
-      };
-      if (typeof window !== 'undefined') {
-        window.addEventListener(CANVAS_PREFERENCES_EVENT, onChange);
-        window.addEventListener('storage', onStorage);
-      }
-      return () => {
-        store.listeners.delete(listener);
-        if (typeof window !== 'undefined') {
-          window.removeEventListener(CANVAS_PREFERENCES_EVENT, onChange);
-          window.removeEventListener('storage', onStorage);
-        }
-      };
-    },
-    () => getCanvasPreferences(runtime),
-    () => DEFAULT_CANVAS_PREFERENCES,
+  const subscribe = useCallback(
+    (listener: () => void) => subscribeCanvasPreferences(runtime, listener),
+    [runtime],
   );
+  const read = () => getCanvasPreferences(runtime);
+  return useSyncExternalStore(subscribe, read, read);
 }

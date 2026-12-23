@@ -11,7 +11,7 @@ import {
   useToast,
 } from '@linearbits/sdk/ui';
 import { formatCount } from '@erp/kit/format';
-import { useErpRole } from '@erp/hooks/useErpSession';
+import { useErpCompanyId, useErpRole } from '@erp/hooks/useErpSession';
 import { ErpFormError } from '@erp/components/ErpFormError';
 import {
   ChangeDiffList,
@@ -21,18 +21,23 @@ import {
 import { Sheet } from '@erp/components/Sheet';
 import { ToneDot } from '@erp/components/ToneDot';
 import { useUnsavedChanges } from '@erp/components/UnsavedChanges';
-import { canGrantRole, grantableRoles } from '../roles';
+import { canGrantRole } from '../roles';
 import {
   ASSIGNMENT_STATES,
   assignmentRoleLabel,
+  gridRoleKey,
   assignmentState,
+  branchCount,
   personLabel,
   personPath,
   type AssignmentRow,
 } from '../lib/assignments';
 import { refreshAssignments, updateAssignments } from '../lib/assignmentActions';
 import { dayOf, endOfDay, errorText } from '../lib/format';
+import { missingBranches, roleGrant, sameList, useRoleChoices } from '../lib/roleChoices';
 import { DetailList } from '../ui/DetailList';
+import { PairWarning } from '../ui/PairWarning';
+import { BranchesField } from '../ui/RoleChecklist';
 import { When } from '../ui/When';
 
 export type PendingAssignment =
@@ -56,31 +61,35 @@ export function EditAssignmentSheet({
 }) {
   const toast = useToast();
   const callerRole = useErpRole();
-  const roles = useMemo(() => grantableRoles(callerRole), [callerRole]);
-  const [role, setRole] = useState(row.roleType);
+  const companyId = useErpCompanyId();
+  const choices = useRoleChoices(true, callerRole);
+  const heldKey = gridRoleKey(row);
+  const [role, setRole] = useState(heldKey);
+  const [branches, setBranches] = useState(row.warehouseIds);
   const [ends, setEnds] = useState(() => dayOf(row.expiresAt));
   const [running, setRunning] = useState<Running | null>(null);
   const [reviewOpen, setReviewOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const busy = running !== null;
   const originalEnds = dayOf(row.expiresAt);
-  const dirty = role !== row.roleType || ends !== originalEnds;
+  const branchesChanged = !sameList(branches, row.warehouseIds);
+  const dirty = role !== heldKey || ends !== originalEnds || branchesChanged;
   const { guard, prompt } = useUnsavedChanges(dirty);
   const close = () => guard(onClose);
 
   const state = assignmentState(row, new Date());
-  const mayChangeRole = !row.roleId && canGrantRole(callerRole, row.roleType);
+  const mayChangeRole = canGrantRole(callerRole, row.roleType);
+  const nextRole = mayChangeRole && role !== heldKey ? choices.find(role) : undefined;
 
   const diffRows = useMemo<readonly ReviewDiffItem[]>(() => {
     const out: ReviewDiffItem[] = [];
-    if (mayChangeRole && role && role !== row.roleType) {
-      const nextLabel = roles.find((r) => r.value === role)?.label ?? role;
+    if (nextRole) {
       out.push({
         id: 'role',
         type: 'update',
         label: 'Role',
         before: assignmentRoleLabel(row),
-        after: nextLabel,
+        after: nextRole.label,
       });
     }
     if (ends !== originalEnds) {
@@ -92,8 +101,17 @@ export function EditAssignmentSheet({
         after: ends || 'No expiry',
       });
     }
+    if (branchesChanged) {
+      out.push({
+        id: 'branches',
+        type: 'update',
+        label: 'Branches',
+        before: branchCount(row.warehouseIds.length) || 'Every branch',
+        after: branchCount(branches.length) || 'Every branch',
+      });
+    }
     return out;
-  }, [mayChangeRole, role, row, roles, ends, originalEnds]);
+  }, [nextRole, row, ends, originalEnds, branches, branchesChanged]);
 
   const run = async (which: Running, patch: Record<string, unknown>, done: string) => {
     setRunning(which);
@@ -113,7 +131,8 @@ export function EditAssignmentSheet({
 
   const commitSave = () => {
     const patch: Record<string, unknown> = {};
-    if (mayChangeRole && role && role !== row.roleType) patch['role_type'] = role;
+    if (nextRole) Object.assign(patch, { role_id: '', ...roleGrant(nextRole) });
+    if (branchesChanged) patch['warehouse_ids'] = branches;
     if (ends !== originalEnds) patch['expires_at'] = ends ? endOfDay(ends) : '';
     if (Object.keys(patch).length === 0) {
       onClose();
@@ -127,7 +146,9 @@ export function EditAssignmentSheet({
       onClose();
       return;
     }
-    setReviewOpen(true);
+    const missing = missingBranches([choices.find(role)], branches);
+    setError(missing);
+    if (!missing) setReviewOpen(true);
   };
 
   return (
@@ -222,11 +243,9 @@ export function EditAssignmentSheet({
         <Field
           label="Role"
           hint={
-            row.roleId
-              ? 'A custom role. Give a different role from “Give someone a role”.'
-              : mayChangeRole
-                ? (roles.find((r) => r.value === role)?.hint ?? 'Roles below your own.')
-                : 'Your role cannot change this one.'
+            mayChangeRole
+              ? (choices.find(role)?.hint ?? 'Roles below your own.')
+              : 'Your role cannot change this one.'
           }
         >
           <select
@@ -235,16 +254,45 @@ export function EditAssignmentSheet({
             disabled={!mayChangeRole || busy}
             onChange={(e) => setRole(e.target.value)}
           >
-            {!roles.some((r) => r.value === row.roleType) && (
-              <option value={row.roleType}>{assignmentRoleLabel(row)}</option>
+            {!choices.find(heldKey) && <option value={heldKey}>{assignmentRoleLabel(row)}</option>}
+            <optgroup label="Built-in roles">
+              {choices.builtIn.map((r) => (
+                <option key={r.key} value={r.key}>
+                  {r.label}
+                </option>
+              ))}
+            </optgroup>
+            {choices.custom.length > 0 && (
+              <optgroup label="Custom roles">
+                {choices.custom.map((r) => (
+                  <option key={r.key} value={r.key}>
+                    {r.label}
+                  </option>
+                ))}
+              </optgroup>
             )}
-            {roles.map((r) => (
-              <option key={r.value} value={r.value}>
-                {r.label}
-              </option>
-            ))}
           </select>
         </Field>
+        <PairWarning
+          who="They"
+          question={
+            nextRole && row.userId && (!row.companyId || row.companyId === companyId)
+              ? {
+                  user_id: row.userId,
+                  except_assignment_ids: row.ids,
+                  roles: [roleGrant(nextRole)],
+                }
+              : null
+          }
+        />
+        {row.companyId && (
+          <BranchesField
+            picked={branches}
+            needed={choices.find(role)?.needsBranches ?? false}
+            disabled={busy || !mayChangeRole}
+            onChange={setBranches}
+          />
+        )}
         <Field label="Ends on" hint="Leave empty for a role that does not end.">
           <TextInput
             type="date"

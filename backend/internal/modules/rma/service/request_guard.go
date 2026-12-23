@@ -6,7 +6,9 @@ import (
 
 	rmatypes "github.com/LinearBits/linear-erp/internal/modules/rma/types"
 	"github.com/LinearBits/linear-erp/internal/pkg/conv"
+	"github.com/LinearBits/linear-erp/internal/platform/entityplugin"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
+	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 )
 
@@ -15,11 +17,15 @@ import (
 var rmaRequestFrozenFields = []string{"customer_id", "customer_name", "reason"}
 
 // refuseOwnRmaDecision: the person who raised a request does not approve or
-// reject it.
-func refuseOwnRmaDecision(ctx context.Context, data map[string]any, verb string) error {
+// reject it, unless they are the only one who could.
+func (s *Service) refuseOwnRmaDecision(ctx context.Context, data map[string]any, verb string) error {
 	userID := strings.TrimSpace(tenant.FromContext(ctx).UserID)
 	creator := strings.TrimSpace(conv.AsString(data["created_by_id"]))
 	if userID != "" && userID == creator {
+		alone, err := entityplugin.SoleReviewer(ctx, entityplugin.Reviewers{Authz: s.authz, Resource: "rmarequest", Action: plugincaps.ActionEdit})
+		if err != nil || alone {
+			return err
+		}
 		return apperr.Forbidden("you raised this RMA request, so someone else must " + verb + " it")
 	}
 	return nil

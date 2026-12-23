@@ -132,6 +132,27 @@ const (
 	PaymentPrefix = "PAY"
 )
 
+// FundTransferSeries numbers a company's transfers between its own accounts
+// (TRF-000042).
+const (
+	FundTransferSeries = "fund_transfer"
+	FundTransferPrefix = "TRF"
+)
+
+// IntercompanyPaymentSeries numbers what a company pays for a sister company,
+// or has paid for it (ICP-000042), in each company's own series.
+const (
+	IntercompanyPaymentSeries = "intercompany_payment"
+	IntercompanyPaymentPrefix = "ICP"
+)
+
+// WithholdingCertificateSeries numbers the certificates a company gives its
+// suppliers for the tax it deducted from their payments (WHT-000042).
+const (
+	WithholdingCertificateSeries = "withholding_certificate"
+	WithholdingCertificatePrefix = "WHT"
+)
+
 // CustomerSeries numbers a company's customers (CUS-000042), whether staff,
 // the till or the store's signup created them.
 const (

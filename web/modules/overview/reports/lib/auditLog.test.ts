@@ -25,6 +25,12 @@ describe('audit labels', () => {
     expect(actionTone('delete')).toBe('bad');
     expect(actionTone('void_sale')).toBe('warn');
     expect(actionTone('login')).toBe('neutral');
+    expect(['enable', 'disable', 'roll'].map(actionLabel)).toEqual([
+      'Switched on',
+      'Switched off',
+      'Replaced',
+    ]);
+    expect(actionTone('disable')).toBe('warn');
   });
 
   it('names the actor and the record type', () => {
@@ -34,6 +40,12 @@ describe('audit labels', () => {
     expect(recordTypeLabel('SalesOrder')).toBe('Sales order');
     expect(recordTypeLabel('invoice')).toBe('Invoice');
     expect(recordTypeLabel('')).toBe('Record');
+    expect(['ApiKey', 'IPAllowlist', 'SingleSignOn', 'Module'].map(recordTypeLabel)).toEqual([
+      'API key',
+      'Address allow-list',
+      'Single sign-on',
+      'Module',
+    ]);
   });
 
   it('links records whose screens exist', () => {

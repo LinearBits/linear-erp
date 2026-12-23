@@ -10,6 +10,7 @@ import (
 	financerepo "github.com/LinearBits/linear-erp/internal/modules/finance/repository"
 	"github.com/LinearBits/linear-erp/internal/platform/db"
 	"github.com/LinearBits/linear-erp/internal/platform/logging"
+	"github.com/LinearBits/linear-erp/internal/platform/pluginkit"
 )
 
 // revenueRecognizer recognises one company's due revenue schedule lines.
@@ -56,15 +57,9 @@ func (j *RevenueRecognitionJob) RunAt(ctx context.Context, now time.Time) error 
 	if err != nil {
 		return fmt.Errorf("list companies with revenue due: %w", err)
 	}
-	enabled := map[string]bool{}
 	var recognised, failed int
 	for _, c := range companies {
-		on, seen := enabled[c.TenantID]
-		if !seen {
-			on = j.pluginEnabled == nil || j.pluginEnabled(ctx, c.TenantID, "finance")
-			enabled[c.TenantID] = on
-		}
-		if !on {
+		if !pluginkit.CompanyHasApps(ctx, j.pluginEnabled, c.TenantID, c.CompanyID, "finance") {
 			continue
 		}
 		n, err := j.svc.RecognizeDueRevenue(ctx, c.TenantID, c.CompanyID, now)

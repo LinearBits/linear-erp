@@ -5,13 +5,17 @@ import {
   CalendarXIcon,
   CircleCheckIcon,
   HourglassIcon,
+  MailIcon,
+  PhoneCallIcon,
   UsersIcon,
   WalletIcon,
 } from 'lucide-react';
-import { Chip, chromeText, cn, focusRing } from '@linearbits/sdk/ui';
-import { dayLongLabel } from '@erp/kit/days';
+import { Btn, Chip, chromeText, cn, focusRing } from '@linearbits/sdk/ui';
+import { erpModulePath } from '@erp/erpPaths';
+import { dayLongLabel, dayMediumLabel, localDayOf } from '@erp/kit/days';
 import { formatCount, formatMoney } from '@erp/kit/format';
-import { useErpCurrency } from '@erp/hooks/useErpSession';
+import { canReadModuleSettings } from '@erp/kit/settingsPermissions';
+import { useErpCan, useErpCurrency } from '@erp/hooks/useErpSession';
 import { callErpFunction } from '@erp-platform/api/client';
 import { useErpResource } from '@erp-platform/api/useErpResource';
 import { ButtonLink } from '@erp/components/ButtonLink';
@@ -27,6 +31,7 @@ import {
   accountName,
   customerPath,
   daysLabel,
+  lastTouch,
   payInvoicePath,
   policyNote,
   stageCopy,
@@ -35,21 +40,30 @@ import {
   type OverdueDoc,
 } from '../lib/collections';
 import { financePath } from '../lib/links';
+import { CollectionHistory } from '../ui/CollectionHistory';
+import { LogContactSheet } from '../ui/LogContactSheet';
+import { SendNoticeSheet } from '../ui/SendNoticeSheet';
 
 const accountKey = (account: CollectionAccount) => account.party_id;
 const docKey = (doc: OverdueDoc) => doc.id;
 const nameOf = accountName;
+const SETTINGS_PATH = erpModulePath('settings', 'configure/collections');
 
 /**
  * Who to chase for payment, in order (`getCollectionsWorklist`): the
  * customers with invoices past due, the money that has waited longest first,
  * each at the stage its oldest invoice has reached. Credit notes and
- * unapplied payments are taken off a customer's oldest invoices first.
+ * unapplied payments are taken off a customer's oldest invoices first. A
+ * reminder is read and emailed from here, and what the customer answers is
+ * kept in their log.
  */
 export default function CollectionsPage() {
   const currency = useErpCurrency();
   const money = (value: number) => formatMoney(value, currency);
+  const can = useErpCan();
+  const mayWrite = can('invoice:edit');
   const [open, setOpen] = useState<string | null>(null);
+  const [writing, setWriting] = useState<'notice' | 'contact' | null>(null);
   const resource = useErpResource('entity:Invoice:collections', (signal) =>
     callErpFunction<CollectionsWorklist>('getCollectionsWorklist', {}, signal),
   );
@@ -102,6 +116,23 @@ export default function CollectionsPage() {
           </span>
         </span>
       ),
+    },
+    {
+      key: 'last',
+      header: 'Last contact',
+      render: (account) => {
+        const last = lastTouch(account, dayMediumLabel);
+        return last ? (
+          <span className="flex flex-col">
+            <span>{last.text}</span>
+            <span className={cn(chromeText.xs, 'text-ink3')}>
+              {dayLongLabel(localDayOf(last.at) ?? '')}
+            </span>
+          </span>
+        ) : (
+          <span className="text-ink3">None yet</span>
+        );
+      },
     },
     {
       key: 'docs',
@@ -273,19 +304,53 @@ export default function CollectionsPage() {
             />
             <p className={cn(chromeText.sm, 'mt-2 mb-0 text-ink3')}>
               {worklist.truncated ? 'Showing the heaviest accounts only. ' : ''}
-              {policyNote(worklist.policy)} Nothing is sent from here.
+              {policyNote(worklist.policy)}{' '}
+              {worklist.automatic
+                ? 'Reminders are emailed automatically.'
+                : 'Reminders are sent only when you send them.'}
+              {canReadModuleSettings('collections', can) && (
+                <>
+                  {' '}
+                  <Link
+                    to={SETTINGS_PATH}
+                    className={cn('text-accent underline-offset-2 hover:underline', focusRing)}
+                  >
+                    Change this
+                  </Link>
+                </>
+              )}
             </p>
           </ErpPanel>
         )}
       </ErpStack>
       <Sheet
-        open={openAccount !== undefined}
+        open={openAccount !== undefined && writing === null}
         onClose={() => setOpen(null)}
         title={openAccount ? nameOf(openAccount) : ''}
         subtitle={
           openAccount
             ? [openAccount.email, openAccount.phone].filter(Boolean).join(' · ') || undefined
             : undefined
+        }
+        footer={
+          openAccount?.party_id && mayWrite ? (
+            <>
+              <Btn
+                variant="quiet"
+                icon={<PhoneCallIcon className="size-3.5" />}
+                onClick={() => setWriting('contact')}
+              >
+                Log a call or promise
+              </Btn>
+              <Btn
+                variant="primary"
+                icon={<MailIcon className="size-3.5" />}
+                onClick={() => setWriting('notice')}
+              >
+                Send reminder
+              </Btn>
+            </>
+          ) : undefined
         }
       >
         {openAccount && (
@@ -321,6 +386,7 @@ export default function CollectionsPage() {
                 Showing the {openAccount.invoices.length} oldest of {openAccount.overdue_docs}.
               </p>
             )}
+            {openAccount.party_id && <CollectionHistory customerId={openAccount.party_id} />}
             {openAccount.party_id && (
               <ButtonLink variant="quiet" to={customerPath(openAccount.party_id)}>
                 Open the customer
@@ -329,6 +395,12 @@ export default function CollectionsPage() {
           </div>
         )}
       </Sheet>
+      {openAccount && writing === 'notice' && (
+        <SendNoticeSheet account={openAccount} onClose={() => setWriting(null)} />
+      )}
+      {openAccount && writing === 'contact' && (
+        <LogContactSheet account={openAccount} onClose={() => setWriting(null)} />
+      )}
     </ErpPage>
   );
 }

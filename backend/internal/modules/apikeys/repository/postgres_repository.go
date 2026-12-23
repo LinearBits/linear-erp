@@ -10,6 +10,7 @@ import (
 
 	"github.com/LinearBits/linear-erp/internal/adapters/repository/postgres"
 	"github.com/LinearBits/linear-erp/internal/modules/apikeys/types"
+	"github.com/LinearBits/linear-erp/internal/platform/audit"
 	"github.com/LinearBits/linear-erp/internal/platform/db"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/identity"
@@ -33,13 +34,13 @@ func NewRepository(pool db.Pool) *Repository {
 // the hashed record.
 func (r *Repository) Insert(ctx context.Context, key *types.APIKey) error {
 	const q = `INSERT INTO company_api_keys
-		(id, company_id, tenant_id, name, key_hash, key_prefix, scopes, expires_at, created_by, created_at, updated_at)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)`
+		(id, company_id, tenant_id, name, key_hash, key_prefix, scopes, expires_at, created_by, created_at, updated_at, rate_limit_per_min)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)`
 
 	_, err := r.Querier(ctx).Exec(ctx, q,
 		key.ID, key.CompanyID, key.TenantID,
 		key.Name, key.KeyHash, key.KeyPrefix, key.Scopes, key.ExpiresAt,
-		key.CreatedBy, key.CreatedAt, key.UpdatedAt,
+		key.CreatedBy, key.CreatedAt, key.UpdatedAt, key.RateLimitPerMin,
 	)
 	if err != nil {
 		return fmt.Errorf("create api key: %w", err)
@@ -87,7 +88,7 @@ func (r *Repository) ListPage(ctx context.Context, companyID string, filter type
 func (r *Repository) selectCompanyKeys(ctx context.Context, companyID string, filter types.ListFilter) ([]types.APIKey, error) {
 	scope := tenant.FromContext(ctx)
 	q := `SELECT id, company_id, COALESCE(tenant_id::text,''), name, key_prefix, COALESCE(scopes, '{}'),
-		expires_at, last_used_at, created_by, created_at, updated_at
+		expires_at, last_used_at, created_by, created_at, updated_at, rate_limit_per_min
 		FROM company_api_keys
 		WHERE company_id = $1 AND deleted_at IS NULL
 		  AND ($2 = '' OR strpos(lower(name), lower($2)) > 0 OR strpos(lower(key_prefix), lower($2)) > 0)`
@@ -112,7 +113,7 @@ func (r *Repository) selectCompanyKeys(ctx context.Context, companyID string, fi
 		var k types.APIKey
 		if err := rows.Scan(
 			&k.ID, &k.CompanyID, &k.TenantID, &k.Name, &k.KeyPrefix, &k.Scopes,
-			&k.ExpiresAt, &k.LastUsedAt, &k.CreatedBy, &k.CreatedAt, &k.UpdatedAt,
+			&k.ExpiresAt, &k.LastUsedAt, &k.CreatedBy, &k.CreatedAt, &k.UpdatedAt, &k.RateLimitPerMin,
 		); err != nil {
 			return nil, fmt.Errorf("scan api key row: %w", err)
 		}
@@ -138,6 +139,31 @@ func (r *Repository) Delete(ctx context.Context, id, companyID string) error {
 		return apperr.NotFound("api key", id)
 	}
 	return nil
+}
+
+// WithAudit implements types.Repository.
+func (r *Repository) WithAudit(ctx context.Context, change func(ctx context.Context) (*audit.Entry, error)) error {
+	return postgres.WithAudit(ctx, r.Pool, change)
+}
+
+// Lock implements types.Repository.
+func (r *Repository) Lock(ctx context.Context, id, companyID string) (*types.APIKey, error) {
+	q := `SELECT id, company_id, tenant_id::text, name, key_prefix, COALESCE(scopes, '{}'), expires_at, created_by, rate_limit_per_min
+		FROM company_api_keys
+		WHERE id = $1 AND company_id = $2 AND deleted_at IS NULL`
+	args := []any{id, companyID}
+	q, args = postgres.AppendTenantFilter(q, args, tenant.FromContext(ctx).TenantID)
+
+	var k types.APIKey
+	err := r.Querier(ctx).QueryRow(ctx, q+` FOR UPDATE`, args...).Scan(
+		&k.ID, &k.CompanyID, &k.TenantID, &k.Name, &k.KeyPrefix, &k.Scopes, &k.ExpiresAt, &k.CreatedBy, &k.RateLimitPerMin)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, apperr.NotFound("api key", id)
+	}
+	if err != nil {
+		return nil, fmt.Errorf("lock api key: %w", err)
+	}
+	return &k, nil
 }
 
 // Scopes returns the scopes of an existing key of the company.
@@ -200,7 +226,7 @@ func (r *Repository) Verify(ctx context.Context, rawKey string) (*types.APIKey, 
 
 	// Reject keys whose creator, company, or tenant is no longer active.
 	q := `SELECT k.id, k.company_id, COALESCE(k.tenant_id::text,''), k.name, k.key_prefix, COALESCE(k.scopes, '{}'),
-		k.expires_at, k.last_used_at, k.created_by, k.created_at, k.updated_at
+		k.expires_at, k.last_used_at, k.created_by, k.created_at, k.updated_at, k.rate_limit_per_min
 		FROM company_api_keys k
 		JOIN users u ON u.id = k.created_by
 		JOIN companies c ON c.id = k.company_id AND c.tenant_id = k.tenant_id
@@ -213,7 +239,7 @@ func (r *Repository) Verify(ctx context.Context, rawKey string) (*types.APIKey, 
 	var k types.APIKey
 	err := r.Querier(ctx).QueryRow(ctx, q, h).Scan(
 		&k.ID, &k.CompanyID, &k.TenantID, &k.Name, &k.KeyPrefix, &k.Scopes,
-		&k.ExpiresAt, &k.LastUsedAt, &k.CreatedBy, &k.CreatedAt, &k.UpdatedAt,
+		&k.ExpiresAt, &k.LastUsedAt, &k.CreatedBy, &k.CreatedAt, &k.UpdatedAt, &k.RateLimitPerMin,
 	)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, nil

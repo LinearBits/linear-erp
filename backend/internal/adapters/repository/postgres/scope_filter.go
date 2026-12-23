@@ -27,9 +27,23 @@ func AppendRecordScopeFilters(q string, args []any, entity string, filters map[s
 	}
 	sort.Strings(keys)
 	args = append([]any(nil), args...)
-	for _, key := range keys {
-		args = append(args, filters[key])
-		q += fmt.Sprintf(" AND %q = $%d", key, len(args))
+	column := func(name string) (string, error) { return fmt.Sprintf("%q", name), nil }
+	arg := func(v any) string {
+		args = append(args, v)
+		return fmt.Sprintf("$%d", len(args))
 	}
-	return q, args
+	var sql strings.Builder
+	sql.WriteString(q)
+	for _, key := range keys {
+		if alternatives, ok := filters[key].(entitypolicy.RowAlternatives); ok {
+			cond, err := alternatives.SQL(column, arg)
+			if err != nil {
+				cond = "FALSE"
+			}
+			sql.WriteString(" AND " + cond)
+			continue
+		}
+		fmt.Fprintf(&sql, " AND %q = %s", key, arg(filters[key]))
+	}
+	return sql.String(), args
 }

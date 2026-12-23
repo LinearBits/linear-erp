@@ -6,13 +6,12 @@ import (
 	"encoding/hex"
 	"fmt"
 	"math"
+	"slices"
 	"strings"
 	"time"
 
-	"github.com/LinearBits/linear-erp/internal/domain/events"
 	"github.com/LinearBits/linear-erp/internal/modules/finance/types"
 	"github.com/LinearBits/linear-erp/internal/pkg/money"
-	"github.com/LinearBits/linear-erp/internal/pkg/pgerr"
 	"github.com/LinearBits/linear-erp/internal/platform/crud"
 	"github.com/LinearBits/linear-erp/internal/platform/db"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
@@ -25,6 +24,10 @@ const maxStatementLines = 5000
 // bankMatchDays is the largest UTC calendar-date gap for a suggested match.
 const bankMatchDays = 7
 
+// maxEarlierLines bounds the unmatched ledger lines carried into a period
+// from the ones before it, newest kept.
+const maxEarlierLines = 500
+
 func bankMatchAmount(amount float64, decimals int) (int64, bool) {
 	if math.IsNaN(amount) || math.IsInf(amount, 0) {
 		return 0, false
@@ -33,8 +36,8 @@ func bankMatchAmount(amount float64, decimals int) (int64, bool) {
 	return minor, minor != math.MinInt64 && minor != math.MaxInt64
 }
 
-// bankAccount loads a bank or cash account (an active asset account) of the
-// caller's company.
+// bankAccount checks that a statement can be reconciled against the account:
+// an active bank, cash or company card account of the caller's company.
 func (s *DefaultService) bankAccount(ctx context.Context, companyID, accountID string) error {
 	accountID = strings.TrimSpace(accountID)
 	if accountID == "" {
@@ -47,9 +50,8 @@ func (s *DefaultService) bankAccount(ctx context.Context, companyID, accountID s
 	if acc == nil || crud.Stringify(acc["company_id"]) != companyID {
 		return apperr.NotFound("Account", accountID)
 	}
-	if !strings.EqualFold(crud.Stringify(acc["account_type"]), "asset") ||
-		!expensePaymentAccountSubtypes[strings.ToLower(strings.TrimSpace(crud.Stringify(acc["account_subtype"])))] {
-		return apperr.Validation("bank statements are reconciled against a bank or cash account")
+	if !reconciledAccounts.has(acc) {
+		return apperr.Validation("bank statements are reconciled against a bank, cash or company credit card account")
 	}
 	if active, ok := acc["is_active"].(bool); ok && !active {
 		return apperr.Validation("the account is inactive")
@@ -60,7 +62,8 @@ func (s *DefaultService) bankAccount(ctx context.Context, companyID, accountID s
 // ImportBankStatement adds a statement's lines to a bank or cash account. A
 // line is identified by its date, amount, reference, description and its
 // position among identical lines, so importing the same statement (or an
-// overlapping one) again adds only the lines not seen before.
+// overlapping one) again adds only the lines not seen before. Lines dated up
+// to the account's last sign-off are left out.
 func (s *DefaultService) ImportBankStatement(ctx context.Context, req types.ImportBankStatementRequest) (*types.ImportBankStatementResult, error) {
 	resolved, err := tenant.ResolveScope(ctx, "", "")
 	if err != nil {
@@ -102,15 +105,24 @@ func (s *DefaultService) ImportBankStatement(ctx context.Context, req types.Impo
 			Amount: amount, LineHash: hex.EncodeToString(sum[:]), CreatedBy: resolved.UserID,
 		})
 	}
-	var added int
-	err = s.withTx(ctx, func(txCtx context.Context, _ db.Tx) error {
-		added, err = s.financeRepo.InsertBankStatementLines(txCtx, resolved.TenantID, resolved.CompanyID, lines)
+	out := &types.ImportBankStatementResult{}
+	err = s.withJournalPostingTx(ctx, func(txCtx context.Context, _ db.Tx) error {
+		_, signedOff, err := s.financeRepo.CompletedBankSignOffs(txCtx, resolved.TenantID, resolved.CompanyID, strings.TrimSpace(req.AccountID))
+		if err != nil {
+			return err
+		}
+		open := lines
+		if signedOff != nil {
+			open = slices.DeleteFunc(slices.Clone(lines), func(l types.BankStatementLine) bool { return !l.StatementDate.After(signedOff.StatementDate) })
+		}
+		added, err := s.financeRepo.InsertBankStatementLines(txCtx, resolved.TenantID, resolved.CompanyID, open)
+		*out = types.ImportBankStatementResult{Imported: added, Skipped: len(open) - added, SignedOff: len(lines) - len(open)}
 		return err
 	})
 	if err != nil {
 		return nil, fmt.Errorf("import bank statement: %w", err)
 	}
-	return &types.ImportBankStatementResult{Imported: added, Skipped: len(lines) - added}, nil
+	return out, nil
 }
 
 // GetBankReconciliation lists an account's statement and posted ledger lines
@@ -140,6 +152,13 @@ func (s *DefaultService) GetBankReconciliation(ctx context.Context, req types.Ba
 	if err != nil {
 		return nil, fmt.Errorf("list ledger lines: %w", err)
 	}
+	earlier, err := s.financeRepo.UnmatchedBankLedgerLinesBefore(ctx, resolved.TenantID, resolved.CompanyID, accountID, from, maxEarlierLines)
+	if err != nil {
+		return nil, fmt.Errorf("list earlier ledger lines: %w", err)
+	}
+	if err := s.loadStatementMatches(ctx, resolved.TenantID, resolved.CompanyID, statement); err != nil {
+		return nil, err
+	}
 	book, err := s.financeRepo.ControlAccountBalanceAsOf(ctx, resolved.TenantID, resolved.CompanyID, accountID, to.Add(24*time.Hour-time.Nanosecond))
 	if err != nil {
 		return nil, fmt.Errorf("account balance: %w", err)
@@ -148,16 +167,38 @@ func (s *DefaultService) GetBankReconciliation(ctx context.Context, req types.Ba
 	if err != nil {
 		return nil, err
 	}
+	_, signedOff, err := s.financeRepo.CompletedBankSignOffs(ctx, resolved.TenantID, resolved.CompanyID, accountID)
+	if err != nil {
+		return nil, fmt.Errorf("load sign-offs: %w", err)
+	}
+	markOffsetLines(decimals, earlier, ledger)
+	booked := append(slices.Clone(earlier), ledger...)
 	out := &types.BankReconciliation{
 		AccountID: accountID, From: from.Format("2006-01-02"), To: to.Format("2006-01-02"),
-		StatementLines: statement, LedgerLines: ledger, Suggestions: suggestBankMatches(statement, ledger, decimals),
+		StatementLines: statement, LedgerLines: ledger, EarlierLines: earlier,
+		Suggestions: suggestBankMatches(statement, booked, decimals),
 		BookBalance: money.Round(book, decimals),
 	}
+	rules, err := s.financeRepo.ActiveBankRules(ctx, resolved.TenantID, resolved.CompanyID, accountID)
+	if err != nil {
+		return nil, fmt.Errorf("list bank rules: %w", err)
+	}
+	open := statement
+	if signedOff != nil {
+		out.SignedOffTo = signedOff.StatementDate.Format(time.DateOnly)
+		open = slices.DeleteFunc(slices.Clone(statement), func(l types.BankStatementLine) bool {
+			return !l.StatementDate.After(signedOff.StatementDate)
+		})
+	}
+	out.RuleMatches = matchBankRules(open, booked, rules, decimals)
 	if out.StatementLines == nil {
 		out.StatementLines = []types.BankStatementLine{}
 	}
 	if out.LedgerLines == nil {
 		out.LedgerLines = []types.BankLedgerLine{}
+	}
+	if out.EarlierLines == nil {
+		out.EarlierLines = []types.BankLedgerLine{}
 	}
 	for _, l := range statement {
 		out.StatementTotal += l.Amount
@@ -166,7 +207,7 @@ func (s *DefaultService) GetBankReconciliation(ctx context.Context, req types.Ba
 		}
 	}
 	for _, l := range ledger {
-		if l.MatchedLineID == "" {
+		if l.MatchedLineID == "" && !l.Offset {
 			out.UnmatchedLedger += l.Amount
 		}
 	}
@@ -201,7 +242,7 @@ func suggestBankMatches(statement []types.BankStatementLine, ledger []types.Bank
 	queues := make(map[int64]map[int64]*queue)
 	references := make(map[referenceKey][]int)
 	for j, line := range ledger {
-		if line.MatchedLineID != "" {
+		if line.MatchedLineID != "" || line.Offset {
 			continue
 		}
 		amount, valid := bankMatchAmount(line.Amount, decimals)
@@ -287,110 +328,4 @@ func suggestBankMatches(statement []types.BankStatementLine, ledger []types.Bank
 		}
 	}
 	return out
-}
-
-// MatchBankStatementLine reconciles a statement line with a posted ledger
-// line on the same account for the same amount; each is matched once.
-func (s *DefaultService) MatchBankStatementLine(ctx context.Context, req types.MatchBankStatementLineRequest) (*types.BankStatementLine, error) {
-	resolved, err := tenant.ResolveScope(ctx, "", "")
-	if err != nil {
-		return nil, err
-	}
-	ledgerID := strings.TrimSpace(req.LedgerID)
-	if strings.TrimSpace(req.StatementLineID) == "" || ledgerID == "" {
-		return nil, apperr.Validation("statement_line_id and ledger_id are required")
-	}
-	var out *types.BankStatementLine
-	err = s.withTx(ctx, func(txCtx context.Context, _ db.Tx) error {
-		line, err := s.financeRepo.LockBankStatementLine(txCtx, resolved.TenantID, resolved.CompanyID, strings.TrimSpace(req.StatementLineID))
-		if err != nil {
-			return err
-		}
-		if line == nil {
-			return apperr.NotFound("BankStatementLine", req.StatementLineID)
-		}
-		if line.LedgerID != "" {
-			return apperr.Conflict("the statement line is already matched; unmatch it first")
-		}
-		entry, err := s.financeRepo.BankLedgerLine(txCtx, resolved.TenantID, resolved.CompanyID, line.AccountID, ledgerID)
-		if err != nil {
-			return err
-		}
-		if entry == nil {
-			return apperr.Validation("the ledger line is not a posted line on the statement's account")
-		}
-		if entry.MatchedLineID != "" {
-			return apperr.Conflict("the ledger line is already matched to another statement line")
-		}
-		decimals, err := s.ledgerDecimals(txCtx, resolved.TenantID, resolved.CompanyID)
-		if err != nil {
-			return err
-		}
-		statementAmount, statementValid := bankMatchAmount(line.Amount, decimals)
-		ledgerAmount, ledgerValid := bankMatchAmount(entry.Amount, decimals)
-		if !statementValid || !ledgerValid {
-			return apperr.Validation("the statement or ledger amount is outside the supported range")
-		}
-		if ledgerAmount != statementAmount {
-			return apperr.Validation(fmt.Sprintf("the amounts differ: the statement line is %.*f, the ledger line %.*f",
-				decimals, line.Amount, decimals, entry.Amount))
-		}
-		if err := s.financeRepo.SetBankStatementMatch(txCtx, resolved.TenantID, resolved.CompanyID, line.ID, ledgerID, resolved.UserID); err != nil {
-			// Another statement line took the ledger line since it was read.
-			if pgerr.IsUniqueViolationOf(err, "uq_bank_statement_lines_ledger") {
-				return apperr.Conflict("the ledger line is already matched to another statement line")
-			}
-			return err
-		}
-		now := time.Now().UTC()
-		line.LedgerID, line.MatchedAt, line.MatchedBy = ledgerID, &now, resolved.UserID
-		out = line
-		// account.reconciled: a statement line of the bank account was
-		// reconciled with its ledger line.
-		return s.PublishEventTx(txCtx, events.AccountReconciled, resolved.TenantID, resolved.CompanyID, line.AccountID, map[string]any{
-			"account_id":        line.AccountID,
-			"statement_line_id": line.ID,
-			"ledger_id":         ledgerID,
-			"journal_id":        entry.JournalID,
-			"amount":            line.Amount,
-			"statement_date":    line.StatementDate.Format("2006-01-02"),
-			"reference":         line.Reference,
-		})
-	})
-	if err != nil {
-		return nil, err
-	}
-	return out, nil
-}
-
-// UnmatchBankStatementLine clears a statement line's match.
-func (s *DefaultService) UnmatchBankStatementLine(ctx context.Context, req types.UnmatchBankStatementLineRequest) (*types.BankStatementLine, error) {
-	resolved, err := tenant.ResolveScope(ctx, "", "")
-	if err != nil {
-		return nil, err
-	}
-	var out *types.BankStatementLine
-	err = s.withTx(ctx, func(txCtx context.Context, _ db.Tx) error {
-		line, err := s.financeRepo.LockBankStatementLine(txCtx, resolved.TenantID, resolved.CompanyID, strings.TrimSpace(req.StatementLineID))
-		if err != nil {
-			return err
-		}
-		if line == nil {
-			return apperr.NotFound("BankStatementLine", req.StatementLineID)
-		}
-		if line.LedgerID == "" {
-			out = line
-			return nil
-		}
-		if err := s.financeRepo.SetBankStatementMatch(txCtx, resolved.TenantID, resolved.CompanyID, line.ID, "", ""); err != nil {
-			return err
-		}
-		line.LedgerID, line.MatchedAt, line.MatchedBy = "", nil, ""
-		out = line
-		return nil
-	})
-	if err != nil {
-		return nil, err
-	}
-	return out, nil
 }

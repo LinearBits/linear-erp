@@ -5,6 +5,7 @@ import { invalidateErpResources } from '@erp-platform/api/useErpResource';
 import {
   draftProblems,
   entriesPayload,
+  journalTotals,
   postProblems,
   type AccountRef,
   type JournalLineDraft,
@@ -12,6 +13,7 @@ import {
 import { journalPostHeld } from '../lib/approvalHold';
 import { LEDGER_CACHES } from '../lib/ledgerCaches';
 import type { JournalHeader } from './JournalParts';
+import type { JournalScheduleState } from './useJournalSchedule';
 
 type JournalAction = 'save' | 'post' | 'cancel';
 
@@ -27,6 +29,7 @@ export function useJournalActions({
   lines,
   accounts,
   decimals,
+  schedule,
   onSaved,
   onCreated,
   onCancelled,
@@ -38,6 +41,7 @@ export function useJournalActions({
   readonly lines: readonly JournalLineDraft[];
   readonly accounts: ReadonlyMap<string, AccountRef>;
   readonly decimals: number;
+  readonly schedule: JournalScheduleState;
   readonly onSaved: () => void;
   readonly onCreated: (id: string) => void;
   readonly onCancelled: () => void;
@@ -56,7 +60,10 @@ export function useJournalActions({
   const postBlockers = postProblems(header, lines, decimals);
 
   const save = async (): Promise<string | null> => {
-    const problems = draftProblems(header, lines, decimals);
+    const problems = [
+      ...draftProblems(header, lines, decimals),
+      ...Object.values(schedule.problems),
+    ];
     if (problems.length > 0) {
       setError(problems.join(' '));
       return null;
@@ -67,6 +74,7 @@ export function useJournalActions({
       reference_number: header.reference_number.trim(),
       journal_type: header.type,
       entries: entriesPayload(lines, accounts, decimals),
+      auto_reverse_on: schedule.schedule.reverseOn || null,
     };
     if (!journalId) {
       const created = await createEntity('JournalEntry', { ...payload, status: 'draft' });
@@ -88,7 +96,12 @@ export function useJournalActions({
       if (!id) return;
       invalidateErpResources('entity:JournalEntry:');
       onSaved();
-      if (id !== journalId) onCreated(id);
+      if (id !== journalId) {
+        schedule.adopt(id);
+        onCreated(id);
+      }
+      await schedule.save(id, journalTotals(lines, decimals).debit, false);
+      invalidateErpResources('entity:JournalEntry:');
       if (kind === 'post') {
         const result = await callErpFunction<Record<string, unknown>>('postJournal', {
           journal_id: id,

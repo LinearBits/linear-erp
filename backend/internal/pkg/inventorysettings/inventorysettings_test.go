@@ -33,8 +33,8 @@ func TestDefaultsWhenNothingSaved(t *testing.T) {
 		t.Fatalf("defaults changed: %+v", inv)
 	}
 	pur, err := ReadPurchasing(context.Background(), rows{}, "t1", "c1")
-	if err != nil || !pur.AutoBillOnReceipt {
-		t.Fatalf("purchasing = %+v, %v; want a draft bill per receipt", pur, err)
+	if err != nil || !pur.AutoBillOnReceipt || pur.AutoDraftOrders {
+		t.Fatalf("purchasing = %+v, %v; want a draft bill per receipt and no orders drafted by itself", pur, err)
 	}
 }
 
@@ -91,6 +91,7 @@ func TestValidateRefusesWhatReadersCannotUse(t *testing.T) {
 		{"inventory", KeyWeightedBarcodePrefix, `"123"`},
 		{"inventory", "sku_mode", `"sequence"`},
 		{"purchasing", KeyAutoBillOnReceipt, `1`},
+		{"purchasing", KeyAutoDraftOrders, `"daily"`},
 		{"purchasing", "default_payment_terms", `"net_30"`},
 		{"purchasing", KeyOverReceiptPct, `-1`},
 		{"purchasing", KeyOverReceiptPct, `101`},
@@ -111,6 +112,7 @@ func TestValidateRefusesWhatReadersCannotUse(t *testing.T) {
 		{"inventory", KeyBarcodePrefix, `"622"`},
 		{"inventory", KeyWeightedBarcodePrefix, `"20"`},
 		{"purchasing", KeyAutoBillOnReceipt, `true`},
+		{"purchasing", KeyAutoDraftOrders, `true`},
 		{"purchasing", KeyOverReceiptPct, `0`},
 		{"purchasing", KeyOverReceiptPct, `2.5`},
 		{"pos", "anything", `1`},

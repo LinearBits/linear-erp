@@ -24,7 +24,7 @@ func TestBuildPayrollPreviews_UnpaidLeaveOnThe30DayBasis(t *testing.T) {
 	in := payrollInputs{decimals: 2,
 		taxBrackets: testBrackets,
 		calendar:    workCalendar{Weekend: defaultWeekend},
-		unpaidLeave: unpaidLeave{approved: map[string]map[time.Time]string{
+		unpaidLeave: approvedLeave{approved: map[string]map[time.Time]string{
 			"full": unpaidDays(day(2026, 6, 2), day(2026, 6, 3)),
 		}},
 	}
@@ -58,18 +58,19 @@ func TestApprovedTimesheetHours_SplitsDailyOvertime(t *testing.T) {
 	}
 	emps := []map[string]any{{"id": "h1", "salary_type": "hourly"}}
 	period := mustPeriod(t, "2026-06-01", "2026-06-30")
-	off, err := approvedTimesheetHours(context.Background(), crud.NewCRUDPort(repo), "t1", "c1", period, emps, 0)
-	if err != nil || off.hours["h1"] != 25.5 || off.overtime["h1"] != 0 {
+	settings := hrsettings.Defaults()
+	off, err := approvedTimesheetHours(context.Background(), crud.NewCRUDPort(repo), "t1", "c1", period, emps, settings, nil)
+	if err != nil || workedDays(off.worked["h1"]).hours() != 25.5 || workedDays(off.worked["h1"]).overtime() {
 		t.Fatalf("overtime off: %+v (%v)", off, err)
 	}
-	on, err := approvedTimesheetHours(context.Background(), crud.NewCRUDPort(repo), "t1", "c1", period, emps, 8)
-	if err != nil || on.hours["h1"] != 25.5 || on.overtime["h1"] != 3.5 {
+	settings.OvertimeEnabled, settings.OvertimeAfterHours, settings.OvertimeMultiplier = true, 8, 1.5
+	on, err := approvedTimesheetHours(context.Background(), crud.NewCRUDPort(repo), "t1", "c1", period, emps, settings, nil)
+	if err != nil || workedDays(on.worked["h1"]).hours() != 25.5 || !workedDays(on.worked["h1"]).overtime() {
 		t.Fatalf("overtime after 8 h: %+v (%v)", on, err)
 	}
 
 	in := payrollInputs{decimals: 2, taxBrackets: testBrackets,
-		approvedHours: map[string]float64{"h1": 25.5}, overtimeHours: map[string]float64{"h1": 3.5},
-		settings: hrsettings.Settings{OvertimeMultiplier: 1.5}}
+		worked: on.worked, settings: settings}
 	previews, _ := mustPreviews(t, []map[string]any{{"id": "h1", "salary_type": "hourly", "hourly_rate": 20.0, "employment_status": "active"}}, nil, in, period)
 	p := previews[0]
 	// 22 regular hours at 20 = 440; 3.5 h at 30 = 105.
@@ -154,9 +155,9 @@ func TestProcessPayroll_EnforcedPayPeriod(t *testing.T) {
 // A ceiling caps the pay a percentage component is worked out on, scaled to
 // the period: 11% of min(20,000, 14,500) = 1,595 a month.
 func TestComponentLines_InsuranceCeiling(t *testing.T) {
-	comps := []map[string]any{
-		{"id": "si", "name": "Social insurance", "calculation_type": "percentage", "rate": 11.0, "max_base": 14500.0},
-		{"id": "nocap", "name": "Union", "calculation_type": "percentage", "rate": 1.0, "max_base": nil},
+	comps := []dueComponent{
+		{row: map[string]any{"id": "si", "name": "Social insurance", "calculation_type": "percentage", "rate": 11.0, "max_base": 14500.0}, share: 1},
+		{row: map[string]any{"id": "nocap", "name": "Union", "calculation_type": "percentage", "rate": 1.0, "max_base": nil}, share: 1},
 	}
 	lines, err := componentLines(comps, "deduction", 1, 20000, 2)
 	if err != nil {

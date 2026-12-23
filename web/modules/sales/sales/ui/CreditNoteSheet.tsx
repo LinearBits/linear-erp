@@ -11,10 +11,12 @@ import {
 } from '@linearbits/sdk/ui';
 import type { ErpRecord } from '@erp/kit/entity';
 import { currencyMinorUnits, formatMinorUnits, formatMoney, formatQuantity } from '@erp/kit/format';
+import { NO_PICKS } from '@erp/kit/trackingPicks';
 import { callErpFunction } from '@erp-platform/api/client';
 import { useErpResource } from '@erp-platform/api/useErpResource';
 import { ErpFormError, focusFirstInvalid } from '@erp/components/ErpFormError';
 import { LoadFailed } from '@erp/components/HubParts';
+import { TrackingPicker } from '@erp/components/SellableTracking';
 import { Sheet } from '@erp/components/Sheet';
 import { useUnsavedChanges } from '@erp/components/UnsavedChanges';
 import {
@@ -28,6 +30,8 @@ import {
   leftNet,
   MAX_REASON,
   quantityInput,
+  returnable,
+  returnedUnits,
   withQuantity,
   type CreditNotePreview,
   type CreditableLine,
@@ -310,6 +314,7 @@ function CreditLineRow({
 }) {
   const left = leftNet(line);
   const credited = Number(entry.quantity) > 0;
+  const units = credited && entry.restock ? returnable(line) : null;
   return (
     <li className="rounded-[var(--radius)] border border-edge p-2.5">
       <div className="flex items-baseline justify-between gap-2">
@@ -381,6 +386,17 @@ function CreditLineRow({
             </label>
           )}
         </div>
+      )}
+      {units && (
+        <TrackingPicker
+          name={line.name}
+          options={units}
+          quantity={Number(entry.quantity)}
+          picks={entry.picks ?? NO_PICKS}
+          chosen={returnedUnits(units, entry)}
+          error={error?.units}
+          onChange={(picks) => onChange({ ...entry, picks })}
+        />
       )}
     </li>
   );

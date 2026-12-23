@@ -192,12 +192,24 @@ export const ADVISOR_CHECKS: readonly AdvisorCheck[] = [
         fields: RUN_FIELDS,
         sort: 'period_start',
       });
-      const [calculated, approved, failed] = await Promise.all([
+      const [calculated, approved, partlyPaid, failed, loanRequests] = await Promise.all([
         optional(everyRow('PayrollRun', ctx, options('calculated'))),
         optional(everyRow('PayrollRun', ctx, options('approved'))),
+        optional(page('PayrollRun', ctx, options('partially_paid'))),
         optional(page('PayrollRun', ctx, options('error'))),
+        optional(
+          page('EmployeeLoan', ctx, {
+            filter: { status: 'requested' },
+            fields: ['id', 'kind', 'principal', 'first_deduction_date'],
+            sort: 'first_deduction_date',
+          }),
+        ),
       ]);
-      return payrollFindings({ calculated, approved, failed }, ctx.today, ctx.currency);
+      return payrollFindings(
+        { calculated, approved, partlyPaid, failed, loanRequests },
+        ctx.today,
+        ctx.currency,
+      );
     },
   },
   {

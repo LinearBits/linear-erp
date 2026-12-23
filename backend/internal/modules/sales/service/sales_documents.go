@@ -10,12 +10,14 @@ import (
 
 	"github.com/LinearBits/linear-erp/internal/domain/events"
 	"github.com/LinearBits/linear-erp/internal/pkg/conv"
+	"github.com/LinearBits/linear-erp/internal/pkg/packs"
 	"github.com/LinearBits/linear-erp/internal/platform/approvalchain"
 	"github.com/LinearBits/linear-erp/internal/platform/crud"
 	"github.com/LinearBits/linear-erp/internal/platform/docnumber"
 	"github.com/LinearBits/linear-erp/internal/platform/docpricing"
 	"github.com/LinearBits/linear-erp/internal/platform/entitypolicy"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
+	"github.com/LinearBits/linear-erp/internal/platform/itemunits"
 	"github.com/LinearBits/linear-erp/internal/platform/logicengine/route"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
 	"github.com/LinearBits/linear-erp/internal/platform/pluginkit"
@@ -143,7 +145,7 @@ type salesDocumentHooks struct {
 	confirm func(ctx context.Context, stored, patch map[string]any) error
 	// stock holds and frees a sales order's stock as its status moves
 	// (salesOrderStockMove); nil for quotations.
-	stock func(ctx context.Context, order map[string]any, from, to string) error
+	stock func(ctx context.Context, order, patch map[string]any, from, to string) error
 	// listPrice is what the till would charge the document's customer for a
 	// line (salesDocumentListPrice); a line sent without a price takes it.
 	listPrice func(ctx context.Context, doc map[string]any, productID, variantID string, quantity float64) (float64, error)
@@ -157,10 +159,21 @@ func (h salesDocumentHooks) port() plugincaps.CRUDPort {
 // and prices it in its currency (the company's when it names none) under the
 // company's prices_include_tax setting, with no tax for a tax-exempt customer.
 func (h salesDocumentHooks) price(ctx context.Context, companyID string, doc map[string]any) error {
+	clearFulfilment(doc)
 	if err := checkSalesDocumentLines(ctx, h.catalog, doc); err != nil {
 		return err
 	}
+	lines := conv.ExtractItems(doc["items"])
+	if err := itemunits.UnpackLines(ctx, h.port(), lines); err != nil {
+		return err
+	}
+	if lines != nil {
+		doc["items"] = lines
+	}
 	if err := h.fillListPrices(ctx, doc); err != nil {
+		return err
+	}
+	if err := itemunits.PriceLines(lines); err != nil {
 		return err
 	}
 	pricing, err := docpricing.CompanyPricing(ctx, h.port(), companyID, conv.AsString(doc["currency"]))
@@ -185,7 +198,7 @@ func (h salesDocumentHooks) fillListPrices(ctx context.Context, doc map[string]a
 	changed := false
 	for _, item := range items {
 		line, ok := item.(map[string]any)
-		if !ok || line["unit_price"] != nil {
+		if !ok || line["unit_price"] != nil || line[packs.FieldPrice] != nil {
 			continue
 		}
 		productID := strings.TrimSpace(conv.AsString(line["product_id"]))
@@ -220,8 +233,17 @@ func (h salesDocumentHooks) normalizeCreate(ctx context.Context, data map[string
 		return err
 	}
 	data["customer_name"] = name
+	if err := h.checkReferences(ctx, resolved.TenantID, resolved.CompanyID, nil, data); err != nil {
+		return err
+	}
 	if err := h.price(ctx, resolved.CompanyID, data); err != nil {
 		return err
+	}
+	if err := h.normalizeDepositAsk(ctx, resolved.CompanyID, data); err != nil {
+		return err
+	}
+	if h.doc.entity == entitySalesOrder {
+		data[fieldPaymentStatus] = "unpaid"
 	}
 	data["status"] = h.doc.initial
 	if h.doc.entity == entitySalesOrder && conv.AsString(data["order_date"]) == "" {
@@ -279,13 +301,10 @@ func (h salesDocumentHooks) normalizeUpdate(ctx context.Context, id string, patc
 		termsField = "terms"
 	}
 	_, termsChange := patch[termsField]
-	touches := false
-	for _, f := range salesDocumentPricedFields {
-		if _, ok := patch[f]; ok {
-			touches = true
-		}
-	}
-	if !touches && !statusChange && !termsChange {
+	touches := anyKey(patch, salesDocumentPricedFields)
+	references := anyKey(patch, h.doc.referenceFields())
+	depositAsk := anyKey(patch, depositAskFields)
+	if !touches && !statusChange && !termsChange && !references && !depositAsk {
 		return nil
 	}
 	// Locked, as convertQuotation and invoiceSalesOrder lock it: a status
@@ -299,6 +318,12 @@ func (h salesDocumentHooks) normalizeUpdate(ctx context.Context, id string, patc
 	}
 	stored := locked[0]
 	current := conv.AsString(stored["status"])
+	if err := h.normalizeDepositAsk(ctx, conv.AsString(stored["company_id"]), patch); err != nil {
+		return err
+	}
+	if err := h.checkReferences(ctx, conv.AsString(stored["tenant_id"]), conv.AsString(stored["company_id"]), stored, patch); err != nil {
+		return err
+	}
 	if termsChange && !h.doc.editable[current] {
 		if len(entitypolicy.ChangedFields(stored, patch, []string{termsField})) > 0 {
 			return apperr.Validation(fmt.Sprintf("the %s is %s; its terms can no longer change", h.doc.label(), current))
@@ -322,8 +347,13 @@ func (h salesDocumentHooks) normalizeUpdate(ctx context.Context, id string, patc
 			if h.confirm != nil {
 				return h.confirm(ctx, order, patch)
 			}
-		case h.doc.entity == entitySalesOrder && target == salesOrderCancelled:
-			return refuseCancellingAnInvoicedOrder(ctx, h.port(), order)
+		case target == salesOrderCancelled:
+			if err := h.refuseWithDeposits(ctx, order, h.depositHeldMessage()); err != nil {
+				return err
+			}
+			if h.doc.entity == entitySalesOrder {
+				return refuseCancellingAFulfilledOrder(ctx, h.port(), order)
+			}
 		}
 		return nil
 	}
@@ -334,7 +364,7 @@ func (h salesDocumentHooks) normalizeUpdate(ctx context.Context, id string, patc
 				return err
 			}
 			// The gate may route the order to approval instead.
-			return h.stock(ctx, order, current, strings.TrimSpace(conv.AsString(patch["status"])))
+			return h.stock(ctx, order, patch, current, strings.TrimSpace(conv.AsString(patch["status"])))
 		}
 	}
 	if statusChange {
@@ -368,6 +398,11 @@ func (h salesDocumentHooks) normalizeUpdate(ctx context.Context, id string, patc
 			return err
 		}
 		patch["customer_name"] = name
+		if strings.TrimSpace(conv.AsString(customerID)) != conv.AsString(stored["customer_id"]) {
+			if err := h.refuseWithDeposits(ctx, stored, "A deposit of this customer is held for the "+h.doc.label()+". Refund it before you change the customer."); err != nil {
+				return err
+			}
+		}
 	}
 	merged := make(map[string]any, len(stored)+len(patch))
 	for k, v := range stored {
@@ -401,37 +436,6 @@ func checkQuotationReady(ctx context.Context, port plugincaps.CRUDPort, quote ma
 	return nil
 }
 
-// refuseCancellingAnInvoicedOrder keeps an order with a live invoice (the
-// draft invoiceSalesOrder raised): cancelled under it, that draft could
-// never be issued.
-func refuseCancellingAnInvoicedOrder(ctx context.Context, port plugincaps.CRUDPort, order map[string]any) error {
-	const pageSize int32 = 200
-	for offset := int32(0); ; offset += pageSize {
-		rows, _, err := port.List(ctx, "Invoice", map[string]any{
-			"sales_order_id": conv.AsString(order["id"]), "company_id": conv.AsString(order["company_id"]),
-			"__fields": []string{"id", "invoice_number", "status"}, "__skip_total": true,
-		}, pageSize, offset)
-		if err != nil {
-			return err
-		}
-		for _, row := range rows {
-			status := strings.ToLower(strings.TrimSpace(conv.AsString(row["status"])))
-			switch status {
-			case "cancelled", "canceled", "voided", "void":
-				continue
-			}
-			number := strings.TrimSpace(conv.AsString(row["invoice_number"]))
-			if number == "" {
-				number = "its " + status + " invoice"
-			}
-			return apperr.Conflict(fmt.Sprintf("this sales order is billed on %s; cancel that invoice before cancelling the order", number))
-		}
-		if len(rows) < int(pageSize) {
-			return nil
-		}
-	}
-}
-
 // beforeDelete keeps documents that left their editable statuses: they are
 // cancelled, not deleted.
 func (h salesDocumentHooks) beforeDelete(ctx context.Context, id string) error {
@@ -448,7 +452,7 @@ func (h salesDocumentHooks) beforeDelete(ctx context.Context, id string) error {
 	if h.doc.entity == entitySalesOrder && strings.TrimSpace(conv.AsString(stored["quotation_id"])) != "" {
 		return apperr.Validation("this sales order was converted from a quotation; cancel it instead of deleting it")
 	}
-	return nil
+	return h.refuseWithDeposits(ctx, stored, "A deposit is held for this "+h.doc.label()+". Refund it or keep it before you delete it.")
 }
 
 // nextSalesDocumentNumber allocates the document's number, e.g. QT-000042.
@@ -469,13 +473,13 @@ func NewSalesDocumentServices(
 	catalog plugincaps.CatalogLookupPort,
 	tax plugincaps.TaxCalculationPort,
 	confirmOrder func(ctx context.Context, stored, patch map[string]any) error,
-	orderStock func(ctx context.Context, order map[string]any, from, to string) error,
+	orderStock func(ctx context.Context, order, patch map[string]any, from, to string) error,
 	listPrice func(ctx context.Context, doc map[string]any, productID, variantID string, quantity float64) (float64, error),
 ) (quotations, orders *crud.CompositeService) {
 	build := func(
 		doc salesDocument,
 		confirm func(context.Context, map[string]any, map[string]any) error,
-		stock func(context.Context, map[string]any, string, string) error,
+		stock func(context.Context, map[string]any, map[string]any, string, string) error,
 	) *crud.CompositeService {
 		h := salesDocumentHooks{deps: deps, doc: doc, catalog: catalog, taxer: docpricing.CatalogTaxer(catalog, tax), confirm: confirm, stock: stock, listPrice: listPrice}
 		cfg := crud.EntityConfigFor(doc.entity, "sales")

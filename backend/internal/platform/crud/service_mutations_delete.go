@@ -9,6 +9,7 @@ import (
 	platformauth "github.com/LinearBits/linear-erp/internal/platform/authcore"
 	"github.com/LinearBits/linear-erp/internal/platform/db"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
+	"github.com/LinearBits/linear-erp/internal/platform/extensions"
 	"github.com/LinearBits/linear-erp/internal/platform/logging"
 	"github.com/LinearBits/linear-erp/internal/platform/validation"
 )
@@ -38,6 +39,11 @@ func (s *CRUDService) Delete(ctx context.Context, id string) error {
 				)
 				return err
 			}
+		}
+
+		extension := extensions.Write{Entity: s.cfg.EntityName, Operation: extensions.Delete, ID: id}
+		if err := s.extensions.Before(txCtx, extension); err != nil {
+			return err
 		}
 
 		var before map[string]any
@@ -77,6 +83,7 @@ func (s *CRUDService) Delete(ctx context.Context, id string) error {
 			publishRBACInvalidationAfterCommit(txCtx, id)
 		}
 		s.invalidateListsAfterCommit(txCtx)
+		s.extendAfterCommit(txCtx, extension)
 
 		return nil
 	}

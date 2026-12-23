@@ -100,7 +100,13 @@ export function useRegisterStock(
     const onRefresh = (event: Event) => {
       const productIds = (event as CustomEvent<readonly string[] | undefined>).detail;
       const known = [...new Set([...levelsRef.current.keys(), ...wantedRef.current])];
-      const due = productIds ? known.filter((id) => productIds.includes(id)) : wantedRef.current;
+      const isBundle = (id: string) => levelsRef.current.get(id)?.stock.bundle === true;
+      // A bundle moves its parts, and what is left of a part changes how many
+      // bundles there are.
+      const due =
+        productIds && !productIds.some(isBundle)
+          ? known.filter((id) => productIds.includes(id) || isBundle(id))
+          : wantedRef.current;
       for (let i = 0; i < due.length; i += PRODUCTS_PER_READ)
         void read(due.slice(i, i + PRODUCTS_PER_READ));
     };
@@ -115,6 +121,15 @@ export function useRegisterStock(
       if (stock.total !== undefined) byProduct[id] = stock.total;
       Object.assign(byVariant, stock.variants);
     }
-    return { byProduct, byVariant };
+    /** What is there of a line's product or variant; a size of a bundle with no parts of its own has the bundle's. */
+    const stockOf = (line: {
+      readonly productId: string;
+      readonly variantId?: string | undefined;
+    }) =>
+      line.variantId
+        ? (byVariant[line.variantId] ??
+          (levels.get(line.productId)?.stock.bundle ? byProduct[line.productId] : undefined))
+        : byProduct[line.productId];
+    return { byProduct, byVariant, stockOf };
   }, [levels]);
 }

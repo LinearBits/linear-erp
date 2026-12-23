@@ -94,7 +94,7 @@ export default function LiabilityCalendarPage() {
     collectPages(
       (page, size) =>
         listEntities('PayrollRun', {
-          filter: { status: { $in: ['approved', 'paid'] } },
+          filter: { status: { $in: ['approved', 'partially_paid', 'paid'] } },
           sort: '-period_start',
           fields: RUN_FIELDS,
           page,

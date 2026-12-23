@@ -17,7 +17,7 @@ import { useListCursor } from '@erp/components/pageKeys';
 import { RefreshButton } from '@erp/components/RefreshButton';
 import { StudioQuickActions, type StudioQuickAction } from '@erp/components/StudioStatBar';
 import { erpModulePath } from '@erp/erpPaths';
-import { roleLabel } from '../roles';
+import { heldRoleLabel, roleLabel } from '../roles';
 import { personPath } from '../lib/assignments';
 import { usePageParam } from '../lib/urlParams';
 import { ListPager } from '../ui/ListPager';
@@ -40,7 +40,9 @@ interface PeopleResponse {
 
 interface AccessSummary {
   readonly user_id: string;
-  readonly roles?: readonly { readonly type?: string; readonly name?: string }[] | null;
+  readonly roles?:
+    | readonly { readonly type?: string; readonly name?: string; readonly branches?: number }[]
+    | null;
 }
 
 const peopleColumns = (
@@ -69,7 +71,7 @@ const peopleColumns = (
   },
   {
     key: 'role',
-    header: 'Role',
+    header: 'Roles',
     render: (p) => {
       const names = rolesById.get(p.id);
       if (!names?.length) return <span className="text-ink3">—</span>;
@@ -144,7 +146,7 @@ export default function PeoplePage() {
     const map = new Map<string, string[]>();
     for (const item of summaries.data?.items ?? []) {
       const names = (item.roles ?? [])
-        .map((r) => (r.type ? roleLabel(r.type) : (r.name ?? '')))
+        .map((r) => heldRoleLabel(r.type ?? '', r.name ?? '', r.branches))
         .filter(Boolean);
       map.set(item.user_id, [...new Set(names)]);
     }

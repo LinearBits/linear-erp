@@ -1,6 +1,7 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { IMPORT_TARGETS } from './importCatalog';
+import { targetFor } from './importTarget';
 
 const erpRoot = new URL('../../../../../backend/', import.meta.url);
 const schemas = (
@@ -12,6 +13,16 @@ const moduleCodes = new Set(
   readdirSync(new URL('internal/modules/', erpRoot), { withFileTypes: true })
     .filter((d) => d.isDirectory())
     .map((d) => d.name),
+);
+
+/** What the server lets a row be matched on, by entity. */
+const serverMatch = new Map(
+  [
+    ...readFileSync(
+      new URL('internal/modules/export/service/import_targets.go', erpRoot),
+      'utf8',
+    ).matchAll(/"(\w+)":\s+\{match: \[\]string\{([^}]*)\}/g),
+  ].map(([, entity, fields]) => [entity, [...fields!.matchAll(/"(\w+)"/g)].map((m) => m[1])]),
 );
 
 function schemaFor(entity: string) {
@@ -48,6 +59,28 @@ describe('import catalog', () => {
       expect(target.one, target.id).toBe(target.one.toLowerCase());
       expect(target.one, target.id).not.toBe(target.label.toLowerCase());
       expect(target.label.toLowerCase().startsWith(target.one.slice(0, -1)), target.id).toBe(true);
+    }
+  });
+
+  it('offers tax and insurance numbers only to people who may set pay', () => {
+    const employees = IMPORT_TARGETS.find((t) => t.id === 'employees')!;
+    const keys = (can: (permission: string) => boolean) =>
+      targetFor(employees, can).fields.map((f) => f.key);
+    expect(keys(() => true)).toEqual(
+      expect.arrayContaining(['tax_id', 'social_security_number', 'nationality']),
+    );
+    const without = keys((permission) => permission !== 'employeecompensation:edit');
+    expect(without).toContain('nationality');
+    expect(without).not.toContain('tax_id');
+    expect(without).not.toContain('social_security_number');
+  });
+
+  it('recognises a record that is already there by the fields the server allows', () => {
+    expect(serverMatch.size).toBe(IMPORT_TARGETS.length);
+    for (const target of IMPORT_TARGETS) {
+      expect(target.match, target.id).toEqual(serverMatch.get(target.entity));
+      const keys = target.fields.map((f) => f.key);
+      for (const key of target.match) expect(keys, target.id).toContain(key);
     }
   });
 

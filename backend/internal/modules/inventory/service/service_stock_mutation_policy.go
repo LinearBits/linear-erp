@@ -7,6 +7,7 @@ import (
 	"slices"
 	"strconv"
 
+	"github.com/LinearBits/linear-erp/internal/pkg/money"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/logging"
 	"github.com/LinearBits/linear-erp/internal/platform/negativestock"
@@ -34,6 +35,8 @@ type stockMutationCommand struct {
 	ReservationRef string
 	// SerialNumbers are the units the line moves (see StockUpdateItem).
 	SerialNumbers []string
+	// Batches are the batch units the line moves (see StockUpdateItem).
+	Batches []plugincaps.StockBatch
 }
 
 // enforceNegativeStockPolicy refuses a decrement that leaves the row's on
@@ -89,6 +92,11 @@ func (s *DefaultService) enforceNegativeStockPolicy(
 // is off: "product", or "variant" when the product allows it but the variant
 // sold does not.
 func negativeStockMessage(item, blockedBy string, onHand, available float64) string {
+	if onHand >= 0 {
+		return fmt.Sprintf("Not enough stock of %s: this would leave %s on hand, and %s are set aside for customers or other work. "+
+			"Free what is set aside or receive stock first, or allow negative stock on the %s.",
+			item, strconv.FormatFloat(onHand, 'f', -1, 64), strconv.FormatFloat(money.Round(onHand-available, money.MaxDecimals), 'f', -1, 64), blockedBy)
+	}
 	return fmt.Sprintf("Not enough stock of %s: this would leave %s on hand (%s available), and stock cannot go negative. "+
 		"Receive or adjust stock first, or allow negative stock on the %s.",
 		item, strconv.FormatFloat(onHand, 'f', -1, 64), strconv.FormatFloat(available, 'f', -1, 64), blockedBy)

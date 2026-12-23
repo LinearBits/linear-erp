@@ -8,6 +8,7 @@ import { createEntity } from '@erp-platform/api/client';
 import { InlineCreateSheet, selectInlineCreateFields } from './InlineCreateSheet';
 
 vi.mock('@erp-platform/api/client', () => ({
+  fetchErpBootstrap: vi.fn(async () => null),
   createEntity: vi.fn(async (_entity: string, payload: Record<string, unknown>) => ({
     id: 'cust-new-1',
     ...payload,

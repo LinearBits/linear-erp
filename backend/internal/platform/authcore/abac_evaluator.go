@@ -19,19 +19,14 @@ func NewRolePolicyABACEvaluator() ABACEvaluator {
 
 func (e *rolePolicyABACEvaluator) EvaluateRestrictions(
 	ctx context.Context,
-	roleID, resource string,
+	roleID, roleType, resource string,
 	action Action,
 ) bool {
 	loader := getRolePolicyLoader()
 	if loader == nil {
 		return true
 	}
-	scope := tenant.FromContext(ctx)
-	roleType := scope.Role
-	if roleType == "" {
-		roleType = roleFromContext(ctx)
-	}
-	policy, err := loader.LoadRolePolicy(ctx, roleID, roleType, scope.TenantID)
+	policy, err := loader.LoadRolePolicy(ctx, roleID, roleType, tenant.FromContext(ctx).TenantID)
 	if err != nil {
 		return false
 	}

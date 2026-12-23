@@ -67,7 +67,7 @@ func RegisterFunctions(registry *functions.Registry, svc Service) {
 
 	functions.RegisterTyped(registry, "importProducts", func(ctx context.Context, req types.ImportProductsRequest) (any, error) {
 		return svc.ImportProducts(ctx, req)
-	}, functions.WithPermission("product", plugincaps.ActionCreate))
+	}, functions.WithPermission("product", plugincaps.ActionCreate), functions.WithWholeCompany())
 
 	functions.RegisterTyped(
 		registry,
@@ -101,4 +101,11 @@ func RegisterFunctions(registry *functions.Registry, svc Service) {
 		functions.WithPermission("product", plugincaps.ActionView),
 		functions.WithReadOnly(),
 	)
+
+	functions.RegisterTyped(registry, "getProductComponents", svc.GetProductComponents,
+		functions.WithPermission("product", plugincaps.ActionView), functions.WithReadOnly())
+	functions.RegisterTyped(registry, "setProductComponents", svc.SetProductComponents,
+		functions.WithPermission("product", plugincaps.ActionEdit))
+	functions.RegisterTyped(registry, "getItemUnits", svc.GetItemUnits,
+		functions.WithPermission("product", plugincaps.ActionView), functions.WithReadOnly())
 }

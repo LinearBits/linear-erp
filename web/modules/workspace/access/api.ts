@@ -1,5 +1,6 @@
 import { erpRequest } from '@erp-platform/api/client';
 import { ErpApiError, unwrapData } from '@erp-platform/api/http';
+import type { KeyScopes } from './lib/apiKeyAreas';
 
 /**
  * The access REST endpoints that are not entities or functions: company
@@ -25,12 +26,27 @@ function rows(payload: unknown): Record<string, unknown>[] {
 const companyPath = (companyId: string, tail: string) =>
   `/api/v1/companies/${encodeURIComponent(companyId)}/${tail}`;
 
+/** A role to give, as the invitation and new-account endpoints read it. */
+export interface RoleToGive {
+  readonly role_type: string;
+  readonly role_id?: string;
+  readonly warehouse_ids?: readonly string[];
+}
+
 /* ── Invitations ─────────────────────────────────────────────────────── */
+
+/** A role an invitation gives; `roleId` and `name` are set for a custom one. */
+export interface InvitedRole {
+  readonly roleType: string;
+  readonly roleId: string;
+  readonly name: string;
+  readonly branches: number;
+}
 
 export interface Invitation {
   readonly id: string;
   readonly email: string;
-  readonly role: string;
+  readonly roles: readonly InvitedRole[];
   readonly status: string;
   readonly invitedAt: string;
   readonly expiresAt: string;
@@ -46,6 +62,27 @@ export interface CreatedInvitation extends Invitation {
   readonly emailQueued: boolean;
 }
 
+function readInvitedRoles(row: Record<string, unknown>): readonly InvitedRole[] {
+  const listed = Array.isArray(row['roles']) ? (row['roles'] as unknown[]) : [];
+  const roles = listed.flatMap((raw): InvitedRole[] => {
+    const role = raw && typeof raw === 'object' ? (raw as Record<string, unknown>) : {};
+    const roleType = text(role['role_type']).toLowerCase();
+    if (!roleType) return [];
+    const limits = role['warehouse_ids'];
+    return [
+      {
+        roleType,
+        roleId: text(role['role_id']),
+        name: text(role['role_name']),
+        branches: Array.isArray(limits) ? limits.length : 0,
+      },
+    ];
+  });
+  // An invitation sent before people could hold several roles names one.
+  const only = text(row['role']).toLowerCase();
+  return roles.length || !only ? roles : [{ roleType: only, roleId: '', name: '', branches: 0 }];
+}
+
 function readInvitation(row: Record<string, unknown>): Invitation {
   const expiresAt = text(row['expires_at']);
   const expired = expiresAt !== '' && new Date(expiresAt).getTime() < Date.now();
@@ -53,7 +90,7 @@ function readInvitation(row: Record<string, unknown>): Invitation {
   return {
     id: text(row['id']),
     email: text(row['email']),
-    role: text(row['role']),
+    roles: readInvitedRoles(row),
     status: status === 'pending' && expired ? 'expired' : status,
     invitedAt: text(row['invited_at']) || text(row['created_at']),
     expiresAt,
@@ -73,7 +110,7 @@ export async function listInvitations(
 
 export async function createInvitation(
   companyId: string,
-  input: { readonly email: string; readonly role: string },
+  input: { readonly email: string; readonly roles: readonly RoleToGive[] },
 ): Promise<CreatedInvitation> {
   const row = unwrapData<Record<string, unknown>>(
     await erpRequest(companyPath(companyId, 'invitations'), { method: 'POST', body: input }),
@@ -120,6 +157,8 @@ export interface ApiKey {
   readonly createdAt: string;
   readonly lastUsedAt: string;
   readonly expiresAt: string;
+  /** The key's own budget of requests a minute, 0 for the server's. */
+  readonly perMinute: number;
 }
 
 function readApiKey(row: Record<string, unknown>): ApiKey {
@@ -133,7 +172,14 @@ function readApiKey(row: Record<string, unknown>): ApiKey {
     createdAt: text(row['created_at']),
     lastUsedAt: text(row['last_used_at']),
     expiresAt: text(row['expires_at']),
+    perMinute: Number(row['rate_limit_per_min']) || 0,
   };
+}
+
+export async function loadKeyScopes(companyId: string, signal?: AbortSignal): Promise<KeyScopes> {
+  return unwrapData<KeyScopes>(
+    await erpRequest(companyPath(companyId, 'api-keys/scopes'), { signal }),
+  );
 }
 
 export function isKeyExpired(key: ApiKey): boolean {
@@ -154,7 +200,12 @@ function secretOf(row: Record<string, unknown>): string {
 
 export async function createApiKey(
   companyId: string,
-  input: { readonly name: string; readonly scopes: readonly string[]; readonly expiresAt?: string },
+  input: {
+    readonly name: string;
+    readonly scopes: readonly string[];
+    readonly expiresAt?: string;
+    readonly perMinute?: number;
+  },
 ): Promise<{ readonly key: ApiKey; readonly secret: string }> {
   const row = unwrapData<Record<string, unknown>>(
     await erpRequest(companyPath(companyId, 'api-keys'), {
@@ -163,6 +214,7 @@ export async function createApiKey(
         name: input.name,
         scopes: input.scopes,
         ...(input.expiresAt ? { expires_at: input.expiresAt } : {}),
+        ...(input.perMinute ? { rate_limit_per_min: input.perMinute } : {}),
       },
     }),
   );
@@ -182,19 +234,4 @@ export async function revokeApiKey(companyId: string, id: string): Promise<void>
   await erpRequest(companyPath(companyId, `api-keys/${encodeURIComponent(id)}`), {
     method: 'DELETE',
   });
-}
-
-/** API key scopes (`backend/erp/internal/modules/apikeys/types/scopes.go`). */
-export const API_KEY_SCOPES: readonly { readonly value: string; readonly label: string }[] = [
-  { value: 'read:sales', label: 'Read sales' },
-  { value: 'write:sales', label: 'Record sales' },
-  { value: 'read:inventory', label: 'Read stock' },
-  { value: 'write:inventory', label: 'Change stock' },
-  { value: 'read:finance', label: 'Read finance' },
-  { value: 'write:finance', label: 'Post to finance' },
-  { value: 'read:reports', label: 'Read reports' },
-];
-
-export function scopeLabel(scope: string): string {
-  return API_KEY_SCOPES.find((s) => s.value === scope)?.label ?? scope;
 }

@@ -46,8 +46,8 @@ func (s *DefaultReportService) aggregateLedgers(
 // requireCompanyWideScope refuses ledger statements to a caller limited to
 // their own records: a statement is company-wide by nature.
 func (s *DefaultReportService) requireCompanyWideScope(ctx context.Context) error {
-	if s.authz != nil && plugincaps.DataScopeType(ctx, s.authz) == "own" {
-		return apperr.Forbidden("financial statements are not available to roles limited to their own records")
+	if s.authz != nil && plugincaps.SeesPartOfCompany(ctx, s.authz, "") {
+		return apperr.Forbidden("financial statements are not available to roles limited to part of the company's records")
 	}
 	return nil
 }

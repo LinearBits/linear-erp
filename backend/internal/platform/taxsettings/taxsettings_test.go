@@ -23,16 +23,17 @@ func (r rows) List(_ context.Context, _ string, filters map[string]any, _, offse
 func TestLoadDefaultsAndSavedValues(t *testing.T) {
 	ctx := context.Background()
 	got, err := Load(ctx, rows{}, "c1")
-	if err != nil || got != Defaults() || got.PurchasePricesIncludeTax || got.FilingFrequency != FilingQuarterly {
+	if err != nil || got != Defaults() || got.PurchasePricesIncludeTax || got.FilingFrequency != FilingQuarterly || got.TaxOnDeposits {
 		t.Fatalf("defaults = %+v (%v)", got, err)
 	}
 	saved := rows{
 		{"category": "tax", "company_id": "c1", "setting_key": KeyPurchasePricesIncludeTax, "setting_value": "true"},
 		{"category": "tax", "company_id": "c1", "setting_key": KeyFilingFrequency, "setting_value": "monthly"},
+		{"category": "tax", "company_id": "c1", "setting_key": KeyTaxOnDeposits, "setting_value": "true"},
 		{"category": "tax", "company_id": "c2", "setting_key": KeyFilingFrequency, "setting_value": "monthly"},
 	}
 	got, err = Load(ctx, saved, "c1")
-	if err != nil || !got.PurchasePricesIncludeTax || got.FilingFrequency != FilingMonthly {
+	if err != nil || !got.PurchasePricesIncludeTax || !got.TaxOnDeposits || got.FilingFrequency != FilingMonthly {
 		t.Fatalf("saved = %+v (%v)", got, err)
 	}
 	// A bad saved value keeps its default instead of breaking a bill.
@@ -54,6 +55,8 @@ func TestValidateRow(t *testing.T) {
 		{"tax", KeyPurchasePricesIncludeTax, "true", true},
 		{"tax", KeyPurchasePricesIncludeTax, "false", true},
 		{"tax", KeyPurchasePricesIncludeTax, `"maybe"`, false},
+		{"tax", KeyTaxOnDeposits, "true", true},
+		{"tax", KeyTaxOnDeposits, `"maybe"`, false},
 		{"tax", "return_type", `"vat_return"`, false},
 		{"tax", KeyFilingFrequency, `"monthly"`, true},
 		{"tax", KeyFilingFrequency, "12", false},

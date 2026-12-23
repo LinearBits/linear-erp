@@ -40,16 +40,17 @@ export function LinearBitsSignInPanel({
         Sign-in and sessions are managed by each person&apos;s LinearBits account.
       </p>
       <p className={cn(chromeText.xs, 'text-ink3')}>
-        People open this workspace from their LinearBits account, so passwords, two-step sign-in,
-        single sign-on and signed-in devices are set there, not per workspace. The{' '}
+        People open this workspace from their LinearBits account, so passwords and signed-in devices
+        are looked after there. LinearBits accounts have no two-step sign-in and no company sign-in
+        yet. The workspace&apos;s own sign-in rules, its{' '}
         <Link to={erpModulePath('access', 'security')} className={LINK_CLS}>
           address allow-list
         </Link>{' '}
-        and{' '}
+        and its{' '}
         <Link to={erpModulePath('access', 'api-keys')} className={LINK_CLS}>
           API keys
         </Link>{' '}
-        still apply here.
+        apply here.
       </p>
       {stored ? <p className={cn(chromeText.xs, 'text-ink3')}>{stored}</p> : null}
       {children}

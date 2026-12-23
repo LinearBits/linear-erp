@@ -2,18 +2,47 @@ import { useEffect, useRef, useState } from 'react';
 import { collectPages } from '@erp/kit/collectPages';
 import { listEntities } from '@erp-platform/api/client';
 import { useErpResource } from '@erp-platform/api/useErpResource';
+import { packValues, useItemUnits } from '@erp/kit/itemUnits';
+import { listedPriceOf } from '../lib/supplierPrices';
+import { useSupplierPrices } from './useSupplierPrices';
 
 const newLine = () => ({
   key: crypto.randomUUID(),
   product: '',
   variant: '',
   quantity: '1',
-  price: '',
+  /** The pack the quantity counts; '' for the product's own unit. */
+  unit: '',
+  /** null follows the supplier's price list. */
+  typed: null as string | null,
 });
 type DraftLine = ReturnType<typeof newLine>;
 
-export function useDraftLines(kind: 'purchase' | 'rfq') {
-  const [lines, setLines] = useState(() => [newLine()]);
+/** The lines of an order or RFQ being entered. An order's are priced from its supplier's list. */
+export function useDraftLines(
+  kind: 'purchase' | 'rfq',
+  buyFrom: { readonly supplier: string; readonly currency: string } = {
+    supplier: '',
+    currency: '',
+  },
+) {
+  const [rows, setLines] = useState(() => [newLine()]);
+  const units = useItemUnits(kind === 'purchase' ? rows : []);
+  const packed = rows.map((row) => ({
+    ...row,
+    pack: units.unitOf(row.product, row.variant, row.unit),
+  }));
+  const prices = useSupplierPrices(buyFrom.supplier, buyFrom.currency, packed);
+  const lines = packed.map((row, index) => {
+    const listed = prices.priceAt(index);
+    return {
+      ...row,
+      listed,
+      units: units.unitsOf(row.product, row.variant),
+      own: units.ownUnitOf(row.product, row.variant),
+      price: row.typed ?? (listed ? String(listedPriceOf(listed, row.pack)) : ''),
+    };
+  });
   const [removed, setRemoved] = useState<{ line: DraftLine; index: number } | null>(null);
   const autoPicked = useRef(new Set<string>());
   const productIds = [...new Set(lines.map((line) => line.product).filter(Boolean))].sort();
@@ -40,7 +69,7 @@ export function useDraftLines(kind: 'purchase' | 'rfq') {
     const items = variants.data?.items;
     if (!items) return;
     const patches = new Map<string, string>();
-    for (const line of lines) {
+    for (const line of rows) {
       if (!line.product || line.variant) continue;
       const token = `${line.key}:${line.product}`;
       if (autoPicked.current.has(token)) continue;
@@ -60,11 +89,12 @@ export function useDraftLines(kind: 'purchase' | 'rfq') {
         }),
       );
     }
-  }, [lines, variants.data]);
+  }, [rows, variants.data]);
 
-  const complete = (line: DraftLine) => {
+  const complete = (line: (typeof lines)[number]) => {
     if (
       !line.product ||
+      (line.unit && !line.pack) ||
       !variants.data ||
       variants.error ||
       !(Number(line.quantity) >= 0.0001) ||
@@ -73,7 +103,10 @@ export function useDraftLines(kind: 'purchase' | 'rfq') {
       return false;
     if (
       kind === 'purchase' &&
-      (!line.price.trim() || !Number.isFinite(Number(line.price)) || Number(line.price) < 0)
+      ((line.typed === null && prices.pending) ||
+        !line.price.trim() ||
+        !Number.isFinite(Number(line.price)) ||
+        Number(line.price) < 0)
     )
       return false;
     const options = byProduct(line.product);
@@ -93,8 +126,8 @@ export function useDraftLines(kind: 'purchase' | 'rfq') {
     return line.key;
   };
   const remove = (index: number) => {
-    const line = lines[index];
-    if (!line || lines.length < 2) return;
+    const line = rows[index];
+    if (!line || rows.length < 2) return;
     setRemoved({ line, index });
     setLines((current) => current.filter((item) => item.key !== line.key));
   };
@@ -109,7 +142,7 @@ export function useDraftLines(kind: 'purchase' | 'rfq') {
   };
   const resetPrices = () => {
     setRemoved(null);
-    setLines((current) => current.map((line) => ({ ...line, price: '' })));
+    setLines((current) => current.map((line) => ({ ...line, typed: null })));
   };
   return {
     lines,
@@ -124,7 +157,14 @@ export function useDraftLines(kind: 'purchase' | 'rfq') {
     removed,
     restore,
     resetPrices,
+    priceError: prices.error,
   };
 }
 
 export type DraftLinesState = ReturnType<typeof useDraftLines>;
+
+/** What a line of a purchase order sends for its quantity and price. */
+export const orderedValues = (line: DraftLinesState['lines'][number]): Record<string, unknown> => ({
+  ...packValues(Number(line.quantity), line.pack),
+  [line.pack ? 'pack_price' : 'unit_price']: Number(line.price),
+});

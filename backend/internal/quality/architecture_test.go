@@ -37,6 +37,8 @@ var platformCorePackages = map[string]bool{
 	"authcore":         true,
 	"buildinfo":        true,
 	"cache":            true,
+	"cluster":          true,
+	"customfields":     true,
 	"config":           true,
 	"constants":        true,
 	"db":               true,

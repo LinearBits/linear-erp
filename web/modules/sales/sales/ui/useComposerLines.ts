@@ -1,0 +1,108 @@
+import { useEffect, useRef } from 'react';
+import { announce } from '@linearbits/sdk/ui';
+import { callErpFunction, getEntity } from '@erp-platform/api/client';
+import { unitsIn, useItemUnits } from '@erp/kit/itemUnits';
+import { lineUnits, newLine, type LineDraft } from '../lib/orderComposer';
+
+export type ComposerLinesModel = ReturnType<typeof useComposerLines>;
+
+/**
+ * The composer's lines: adding, removing and changing them, moving focus with
+ * them, and pricing each as the server would for the customer (price lists,
+ * quantity breaks, customer tiers, the variant's own price). A price typed by
+ * hand is kept; a newer quote wins over an older. List prices are in the
+ * company's currency, so a document in another one keeps the prices typed.
+ */
+export function useComposerLines({
+  lines,
+  setLines,
+  customerId,
+  listPrices,
+}: {
+  readonly lines: readonly LineDraft[];
+  readonly setLines: (next: (prev: readonly LineDraft[]) => readonly LineDraft[]) => void;
+  readonly customerId: string;
+  readonly listPrices: boolean;
+}) {
+  const focusLine = useRef<string | null>(null);
+  const productInputs = useRef(new Map<string, HTMLInputElement>());
+  const quoteSeq = useRef(new Map<string, number>());
+  const units = useItemUnits(lines.map((l) => ({ product: l.productId, variant: l.variantId })));
+
+  useEffect(() => {
+    const id = focusLine.current;
+    if (!id) return;
+    focusLine.current = null;
+    productInputs.current.get(id)?.focus();
+  }, [lines]);
+
+  const update = (id: string, patch: Partial<LineDraft>) => {
+    setLines((prev) => prev.map((l) => (l.id === id ? { ...l, ...patch } : l)));
+  };
+
+  const quote = (line: LineDraft, customer: string, prices = listPrices) => {
+    if (!line.productId) return;
+    const seq = (quoteSeq.current.get(line.id) ?? 0) + 1;
+    quoteSeq.current.set(line.id, seq);
+    void Promise.all([
+      prices
+        ? callErpFunction<Record<string, unknown> | null>('resolvePrice', {
+            product_id: line.productId,
+            ...(line.variantId ? { variant_id: line.variantId } : {}),
+            ...(customer ? { customer_id: customer } : {}),
+            quantity: line.quantity > 0 ? lineUnits(line) : 1,
+            channel: 'sales_order',
+          }).catch(() => null)
+        : Promise.resolve(null),
+      line.productName
+        ? Promise.resolve(null)
+        : getEntity('Product', line.productId).catch(() => null),
+    ]).then(([price, product]) => {
+      if (quoteSeq.current.get(line.id) !== seq) return;
+      const unit = prices ? Number(price?.['final_price'] ?? product?.['price']) : Number.NaN;
+      setLines((prev) =>
+        prev.map((l) =>
+          l.id !== line.id || l.productId !== line.productId
+            ? l
+            : {
+                ...l,
+                ...(product ? { productName: String(product['name'] ?? '') } : {}),
+                ...(!l.manualPrice && Number.isFinite(unit)
+                  ? { unitPrice: line.unit ? unitsIn(unit, line.unit.units) : unit }
+                  : {}),
+              },
+        ),
+      );
+    });
+  };
+
+  return {
+    lines,
+    /** What each product can be entered in. */
+    units,
+    update,
+    change: (line: LineDraft, patch: Partial<LineDraft>) => {
+      update(line.id, patch);
+      quote({ ...line, ...patch }, customerId);
+    },
+    /** Quotes every line again for another customer. */
+    requote: (customer: string) => {
+      for (const line of lines) quote(line, customer);
+    },
+    add: () => {
+      const line = newLine();
+      focusLine.current = line.id;
+      setLines((prev) => [...prev, line]);
+    },
+    remove: (index: number) => {
+      const next = lines[index + 1] ?? lines[index - 1];
+      focusLine.current = next?.id ?? null;
+      setLines((prev) => prev.filter((_, i) => i !== index));
+      announce(`Line ${index + 1} removed`);
+    },
+    productInput: (id: string) => (input: HTMLInputElement | null) => {
+      if (input) productInputs.current.set(id, input);
+      else productInputs.current.delete(id);
+    },
+  };
+}

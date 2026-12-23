@@ -27,17 +27,12 @@ import { ErrorBoundary } from '@/shell/ErrorBoundary';
 import { ERP_PATHS, erpModulePath } from '@erp/erpPaths';
 import { hueForCategory, isPersonalReady } from '@linearbits/sdk';
 import { formatCount } from '@erp/kit/format';
+import { sessionRoleNames } from '@erp/kit/roleAccess';
 import { ButtonLink } from '@erp/components/ButtonLink';
 import { useWorkspaceCreation } from './erpRuntime';
 import { ErpPage } from '@erp/components/ErpPage';
 import { erpPrefsScopeKey, useErpPrefs, type ErpScreenRef } from '@erp/hooks/useErpPrefs';
-import {
-  useErpBootstrap,
-  useErpCan,
-  useErpCompany,
-  useErpRole,
-  useErpSession,
-} from '@erp/hooks/useErpSession';
+import { useErpBootstrap, useErpCan, useErpCompany, useErpSession } from '@erp/hooks/useErpSession';
 import { useErpViewerAccess } from '@erp/hooks/useErpViewerAccess';
 import { useErpCurrentWorkspace, useErpWorkspaces } from '@erp/hooks/useErpWorkspaces';
 import type { ErpModuleInfo, ErpModuleMenu } from '@erp/kit/moduleMenu';
@@ -131,7 +126,7 @@ export function ErpHome() {
   const tenantId = session.status === 'ready' ? session.selection.tenantId : null;
   const scopeKey = erpPrefsScopeKey(tenantId);
   const workspace = useErpCurrentWorkspace();
-  const role = useErpRole() ?? workspace?.role;
+  const roles = sessionRoleNames(bootstrap.data?.roles, bootstrap.data?.role ?? workspace?.role);
   const enabled = bootstrap.data?.enabledModules;
   const erpModules = filterModulesForProductMode(ERP_MENU, 'erp');
   const accessible = erpModules.filter((m) => viewerAccess.canViewModule(m));
@@ -203,7 +198,7 @@ export function ErpHome() {
           baseDomain={directory.data?.baseDomain}
           isPersonalMode={viewerAccess.isPersonalMode}
           activeAreas={activeAreas}
-          role={role}
+          roles={roles}
           modulesOnCount={on.length}
           totalScreens={totalScreens}
           pinnedCount={pinnedScreens.length}

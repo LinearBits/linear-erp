@@ -14,6 +14,12 @@ vi.mock('@erp-platform/api/client', async (actual) => {
   };
 });
 
+const toast = vi.hoisted(() => vi.fn());
+vi.mock('@linearbits/sdk/ui', async (actual) => ({
+  ...(await actual<typeof import('@linearbits/sdk/ui')>()),
+  useToast: () => ({ push: toast }),
+}));
+
 describe('POS Kitchen Display Page', () => {
   afterEach(cleanup);
 
@@ -53,6 +59,80 @@ describe('POS Kitchen Display Page', () => {
       visibility.mockRestore();
       vi.useRealTimers();
     }
+  });
+
+  it('prints a copy of a ticket on its station’s printer, and says why one did not print', async () => {
+    let printers: Record<string, string> = { grill: '192.168.1.60:9101' };
+    const sent: Record<string, unknown>[] = [];
+    vi.mocked(callErpFunction).mockImplementation(async (name, body) => {
+      if (name === 'getActiveKitchenTickets') {
+        return {
+          tickets: [
+            {
+              id: 'kt-1',
+              ticket_number: 'KT-0001',
+              register_id: 'r1',
+              table_label: 'Table 4',
+              order_type: 'dine_in',
+              guest_count: 2,
+              course: 'main',
+              status: 'new',
+              station: 'grill',
+              notes: '',
+              fired_by_name: 'Mona',
+              fired_at: new Date().toISOString(),
+              items: [
+                {
+                  id: 'i1',
+                  product_id: 'p1',
+                  product_name: 'Steak',
+                  quantity: 2,
+                  seat_number: 1,
+                  course: 'main',
+                  modifiers: [{ id: 'm1', name: 'Rare' }],
+                  kitchen_notes: 'No salt',
+                  status: 'new',
+                },
+              ],
+            },
+          ],
+        };
+      }
+      if (name === 'getPosTerminalConfig')
+        return { company_settings: { kitchen_printers: printers } };
+      if (name === 'printToShopPrinter') sent.push(body as Record<string, unknown>);
+      return {};
+    });
+    render(
+      <MemoryRouter initialEntries={['/erp/pos/kds']}>
+        <KdsPage />
+      </MemoryRouter>,
+    );
+    expect(await screen.findByText(/Dine in/)).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Print ticket KT-0001' }));
+    await waitFor(() => expect(sent).toHaveLength(1));
+    expect(sent[0]).toMatchObject({ host: '192.168.1.60', port: 9101 });
+    const paper = atob(String(sent[0]?.['data']));
+    for (const text of [
+      '*** COPY ***',
+      'GRILL',
+      'KT-0001',
+      'Table 4',
+      '2 x Steak',
+      '+ Rare',
+      '! No salt',
+    ])
+      expect(paper).toContain(text);
+
+    // Without a printer of its own it falls back to this device's, which has none.
+    printers = {};
+    fireEvent.click(screen.getByRole('button', { name: 'Print ticket KT-0001' }));
+    await waitFor(() =>
+      expect(toast).toHaveBeenLastCalledWith(
+        'Ticket KT-0001 did not print: no receipt printer is connected to this device.',
+        'error',
+      ),
+    );
   });
 
   it('loads active tickets and triggers bump and recall actions', async () => {

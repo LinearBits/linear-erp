@@ -20,6 +20,7 @@ export function CustomerQuickCreateSheet({
   const [phone, setPhone] = useState('');
   const [email, setEmail] = useState('');
   const [taxExempt, setTaxExempt] = useState(false);
+  const [wantsOffers, setWantsOffers] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -37,6 +38,7 @@ export function CustomerQuickCreateSheet({
         phone,
         email,
         taxExempt,
+        wantsOffers,
       });
       const id = String(created['id'] ?? '');
       if (!id) throw new Error('Server returned no customer id.');
@@ -105,6 +107,15 @@ export function CustomerQuickCreateSheet({
             className="size-4 rounded border-edge accent-[var(--eh-ink)]"
           />
           Tax exempt customer
+        </label>
+        <label className="flex cursor-pointer items-center gap-2 text-[13px] text-ink">
+          <input
+            type="checkbox"
+            checked={wantsOffers}
+            onChange={(e) => setWantsOffers(e.target.checked)}
+            className="size-4 rounded border-edge accent-[var(--eh-ink)]"
+          />
+          They agree to get offers and news
         </label>
         {error && <ErpFormError>{error}</ErpFormError>}
       </form>

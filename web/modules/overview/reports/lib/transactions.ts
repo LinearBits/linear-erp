@@ -1,6 +1,6 @@
 import { erpModulePath } from '@erp/erpPaths';
 import { humanize } from '@erp/kit/entity';
-import { dayAxisLabel, daysBetween, isoDayOf } from '@erp/kit/days';
+import { dayAxisLabel, dayOfInstant, daysBetween, isoDayOf } from '@erp/kit/days';
 import { num } from '@erp/kit/salesAnalytics';
 import { sortRowsBy } from '@erp/kit/sort';
 import type { TrendPoint } from '@erp/kit/trendChart';
@@ -81,7 +81,7 @@ function postingType(row: Row): string {
 export function mapLedgerLine(row: Row, index: number): LedgerLine {
   return {
     id: text(row['id']) || `line-${index}`,
-    date: isoDayOf(row['transaction_date']) ?? isoDayOf(row['created_at']) ?? '',
+    date: isoDayOf(row['transaction_date']) ?? dayOfInstant(row['created_at']) ?? '',
     reference: text(row['reference_number']),
     accountId: text(row['account_id']),
     journalId: text(row['journal_id']),

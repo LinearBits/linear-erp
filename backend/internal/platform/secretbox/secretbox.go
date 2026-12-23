@@ -29,6 +29,16 @@ func DeriveKey(appKey []byte, purpose string) []byte {
 	return sharedcrypto.DerivePurposeKey(appKey, purpose)
 }
 
+// DeriveKeys returns the keys for purpose, the one to sign with first and those
+// of the previous application keys after it.
+func DeriveKeys(appKey []byte, previousKeys [][]byte, purpose string) [][]byte {
+	keys := [][]byte{DeriveKey(appKey, purpose)}
+	for _, previous := range previousKeys {
+		keys = append(keys, DeriveKey(previous, purpose))
+	}
+	return keys
+}
+
 // New returns the Box for purpose.
 func New(appKey []byte, purpose string) *Box {
 	return sharedcrypto.NewSecretBox(appKey, purpose)

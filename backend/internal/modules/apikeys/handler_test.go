@@ -13,6 +13,7 @@ import (
 	apikeyshttp "github.com/LinearBits/linear-erp/internal/modules/apikeys/handlers/http"
 	"github.com/LinearBits/linear-erp/internal/modules/apikeys/service"
 	"github.com/LinearBits/linear-erp/internal/modules/apikeys/types"
+	"github.com/LinearBits/linear-erp/internal/platform/audit"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
@@ -74,6 +75,15 @@ type mockAPIKeyRepository struct {
 
 func (m *mockAPIKeyRepository) Scopes(context.Context, string, string) ([]string, error) {
 	return m.scopes, nil
+}
+
+func (m *mockAPIKeyRepository) Lock(_ context.Context, id, companyID string) (*types.APIKey, error) {
+	return &types.APIKey{ID: id, CompanyID: companyID}, nil
+}
+
+func (m *mockAPIKeyRepository) WithAudit(ctx context.Context, change func(context.Context) (*audit.Entry, error)) error {
+	_, err := change(ctx)
+	return err
 }
 
 func (m *mockAPIKeyRepository) Insert(ctx context.Context, key *types.APIKey) error {

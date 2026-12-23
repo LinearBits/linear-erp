@@ -193,6 +193,39 @@ const fixtures = (): Record<string, Read> => ({
       ],
       complete: true,
       names: new Map([['p1', { id: 'p1', name: 'Milk' }]]),
+      places: new Map([
+        [
+          'b1',
+          [
+            {
+              batch_id: 'b1',
+              warehouse_id: 'w1',
+              warehouse_name: 'Main',
+              variant_id: '',
+              quantity: 3,
+            },
+            {
+              batch_id: 'b1',
+              warehouse_id: 'w2',
+              warehouse_name: 'Annex',
+              variant_id: '',
+              quantity: 1,
+            },
+          ],
+        ],
+        [
+          'b2',
+          [
+            {
+              batch_id: 'b2',
+              warehouse_id: 'w1',
+              warehouse_name: 'Main',
+              variant_id: '',
+              quantity: 2,
+            },
+          ],
+        ],
+      ]),
     },
     error: null,
   },
@@ -248,6 +281,8 @@ const fixtures = (): Record<string, Read> => ({
           sku: 'N-8',
           on_hand: 1,
           threshold: 8,
+          warehouse_id: 'w2',
+          warehouse_name: 'Annex',
         },
       ],
     },
@@ -287,6 +322,8 @@ const fixtures = (): Record<string, Read> => ({
           id: 'lc1',
           goods_receipt_id: 'r1',
           total_cost: 50,
+          status: 'allocated',
+          bill_reference: 'BL-7',
           raw_payload: {
             method: 'by_value',
             costs: [
@@ -301,6 +338,9 @@ const fixtures = (): Record<string, Read> => ({
           id: 'lc2',
           goods_receipt_id: 'r3',
           total_cost: 25,
+          status: 'reversed',
+          reversed_at: '2026-11-23T10:00:00Z',
+          reversal_reason: 'Wrong receipt',
           raw_payload: { method: 'by_quantity', costs: [], allocations: [] },
           created_at: '2026-11-22T10:00:00Z',
         },
@@ -332,6 +372,7 @@ const fixtures = (): Record<string, Read> => ({
         },
       ],
       total: 3,
+      costs: new Map([['r1', { count: 1, total: 50 }]]),
     },
     error: null,
   },
@@ -364,6 +405,8 @@ const fixtures = (): Record<string, Read> => ({
         counted: 3,
         variance: -2,
         cost: 2,
+        added: false,
+        units: ['Missing: S1, S2'],
       },
       {
         id: 'l2',
@@ -374,6 +417,8 @@ const fixtures = (): Record<string, Read> => ({
         counted: 4,
         variance: 0,
         cost: 1,
+        added: false,
+        units: [],
       },
     ],
     error: null,
@@ -415,10 +460,11 @@ vi.mock('@erp-platform/api/client', async (importOriginal) => ({
   listEntities: vi.fn(),
   fetchEntitiesById: vi.fn(),
 }));
+let heldRoles: { role: string; name: string; warehouseIds: string[] }[] = [];
 vi.mock('@erp/hooks/useErpSession', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@erp/hooks/useErpSession')>()),
   useErpBootstrap: () => ({
-    data: { enabledModules: new Set(['inventory', 'reports']) },
+    data: { enabledModules: new Set(['inventory', 'reports']), roles: heldRoles },
   }),
   useErpCan: () => (permission: string) => !denied.has(permission),
   useErpCurrency: () => 'USD',
@@ -468,6 +514,7 @@ import MovementFlowPage from './MovementFlowPage';
 import BatchExpiryPage from './BatchExpiryPage';
 import LowStockPage from './LowStockPage';
 import ValuationReportPage from './ValuationReportPage';
+import { normalizeClosingValuation } from '../lib/valuation';
 import CogsReportPage from './CogsReportPage';
 import LandedCostPage from './LandedCostPage';
 import SerialTracePage from './SerialTracePage';
@@ -475,6 +522,7 @@ import CountReviewPage from './CountReviewPage';
 
 afterEach(() => {
   denied.clear();
+  heldRoles = [];
   cleanup();
   reads = fixtures();
   reload.mockClear();
@@ -555,6 +603,17 @@ describe('InventoryDashboardPage', () => {
       target: { value: 'w2' },
     });
     expect(where()).toBe('/erp/inventory?warehouse=w2');
+  });
+
+  it('totals one of their branches at a time for somebody held to several', () => {
+    heldRoles = [{ role: 'manager', name: '', warehouseIds: ['w2', 'w1'] }];
+    show(InventoryDashboardPage, '/erp/inventory');
+    const pick = screen.getByRole<HTMLSelectElement>('combobox', { name: 'Warehouse' });
+    expect(pick.value).toBe('w2');
+    expect(within(pick).queryByRole('option', { name: 'All warehouses' })).toBeNull();
+    expect(readKeys).toContain('entity:StockLevel:hub:w2');
+    expect(readKeys).not.toContain('entity:StockLevel:hub:');
+    expect(readKeys).not.toContain('inventory:refused-stock-postings');
   });
 
   it('keeps warehouse and period in stock drill-through and labels company-wide reorder alerts', () => {
@@ -887,6 +946,22 @@ describe('BatchExpiryPage', () => {
     expect(where()).toBe('/erp/inventory/expiry?window=');
   });
 
+  it('says where each batch is and counts one warehouse on request', () => {
+    show(BatchExpiryPage, '/erp/inventory/expiry');
+    const table = screen.getByRole('table', { name: 'Batches' });
+    expect(within(table).getByText('Main 3, Annex 1')).toBeTruthy();
+    expect(within(table).getAllByRole('link', { name: 'Trace' })[0]?.getAttribute('href')).toBe(
+      '/erp/inventory/batch-trace?id=b1',
+    );
+    fireEvent.change(screen.getByRole('combobox', { name: 'Warehouse' }), {
+      target: { value: 'w2' },
+    });
+    expect(where()).toBe('/erp/inventory/expiry?warehouse=w2');
+    const rows = within(screen.getByRole('table', { name: 'Batches' })).getAllByRole('row');
+    expect(rows).toHaveLength(2);
+    expect(rows[1]?.textContent).toContain('L-1');
+  });
+
   it('keeps the batches on screen when a refresh fails', () => {
     failRefresh('entity:Batch:inventory-expiry');
     show(BatchExpiryPage, '/erp/inventory/expiry');
@@ -914,6 +989,10 @@ describe('LowStockPage', () => {
     const items = screen.getByRole('table', { name: 'Low stock items' });
     expect(within(items).getAllByRole('row')).toHaveLength(4);
     expect(items.textContent).toContain('Nut · M8');
+    expect(within(items).getByRole('row', { name: /Nut · M8.*Annex/ })).toBeTruthy();
+    expect(
+      within(items).getByRole('row', { name: /Nut · M6.*All warehouses together/ }),
+    ).toBeTruthy();
   });
 
   it('sorts the products by how short they are and opens one', () => {
@@ -955,6 +1034,53 @@ describe('ValuationReportPage', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Clear filters' }));
     expect(where()).toBe('/erp/inventory/valuation');
     expect(screen.getByRole('table', { name: /Stock valuation/ }).textContent).toContain('Bolt');
+  });
+
+  it('shows what stock was worth when a day ended, beside the inventory accounts', () => {
+    reads['entity:StockMovement:valuation:2026-11-30'] = {
+      data: normalizeClosingValuation({
+        as_of: '2026-11-30',
+        rows: [
+          {
+            product_id: 'p1',
+            product_name: 'Bolt',
+            warehouse_id: 'w1',
+            warehouse_name: 'Main',
+            quantity: 4,
+            unit_cost: 2,
+            total_value: 8,
+          },
+        ],
+        total_value: 8,
+        estimated: true,
+        valued_at: '2026-12-02T08:00:00Z',
+        in_transit_value: 3,
+        late_entries: { count: 1, quantity: 2, value: 4 },
+        closing_value: 15,
+        accounts: [
+          {
+            account_id: 'a1',
+            account_code: '1200',
+            account_name: 'Inventory',
+            stock_value: 15,
+            ledger_balance: 12,
+            difference: 3,
+          },
+        ],
+      }),
+      error: null,
+    };
+    show(ValuationReportPage, '/erp/inventory/valuation?as_of=2026-11-30');
+    const closing = screen.getByText('Closing value').closest('dl')!;
+    expect(closing.textContent).toContain('On the way between warehouses$3.00');
+    expect(closing.textContent).toContain('Entered after the day closed (1 movement)$4.00');
+    expect(closing.textContent).toContain('Closing value$15.00');
+    expect(screen.getByText(/^Estimated\. No closing value was recorded/)).toBeTruthy();
+    const accounts = screen.getByRole('table', { name: /inventory accounts/ });
+    expect(accounts.textContent).toContain('1200 Inventory$15.00$12.00$3.00');
+    fireEvent.click(screen.getByRole('button', { name: 'Show stock now' }));
+    expect(where()).toBe('/erp/inventory/valuation');
+    expect(screen.queryByText('Closing value')).toBeNull();
   });
 
   it('prints the search once, as a parameter', () => {
@@ -1054,7 +1180,10 @@ describe('LandedCostPage', () => {
   it('does not offer a receipt whose costs are older than the allocations listed', () => {
     const read = reads['entity:GoodsReceipt:landed'];
     reads['entity:GoodsReceipt:landed'] = {
-      data: { ...(read?.data as Record<string, unknown>), allocated: ['r2'] },
+      data: {
+        ...(read?.data as Record<string, unknown>),
+        costs: new Map(['r1', 'r2', 'r3'].map((id) => [id, { count: 1, total: 5 }])),
+      },
       error: null,
     };
     show(LandedCostPage, '/erp/inventory/landed-costs');
@@ -1063,7 +1192,74 @@ describe('LandedCostPage', () => {
         name: 'Received deliveries without landed costs',
       }),
     ).toBeNull();
-    expect(screen.getByRole('button', { name: 'Allocate costs' })).toHaveProperty('disabled', true);
+  });
+
+  it('adds a later bill to a receipt that has one, under one id for its retries', async () => {
+    callErpFunction.mockRejectedValueOnce(new Error('Connection lost'));
+    show(LandedCostPage, '/erp/inventory/landed-costs');
+    fireEvent.click(screen.getByText('GR-1'));
+    fireEvent.click(
+      within(screen.getByRole('dialog', { name: 'GR-1' })).getByRole('button', {
+        name: 'Add another cost',
+      }),
+    );
+    const sheet = screen.getByRole('dialog', { name: 'Allocate landed costs' });
+    expect(within(sheet).getByText(/already carries 1 landed cost, \$50\.00 in all/)).toBeTruthy();
+    fireEvent.change(within(sheet).getByRole('spinbutton', { name: 'Cost 1 amount' }), {
+      target: { value: '12' },
+    });
+    fireEvent.change(within(sheet).getByLabelText(/Bill number/), { target: { value: 'C-9' } });
+    const form = sheet.querySelector('form');
+    if (!form) throw new Error('no form');
+    fireEvent.submit(form);
+    await within(sheet).findByText('Connection lost');
+    callErpFunction.mockResolvedValueOnce({ method: 'by_value', costs: [], allocations: [] });
+    fireEvent.submit(form);
+    await waitFor(() => expect(callErpFunction).toHaveBeenCalledTimes(2));
+    const [first, second] = callErpFunction.mock.calls;
+    expect(first).toEqual(second);
+    expect(first?.[1]).toMatchObject({ goods_receipt_id: 'r1', bill_reference: 'C-9' });
+    expect(first?.[1]).toHaveProperty('id', expect.stringMatching(/^[0-9a-f-]{36}$/));
+  });
+
+  it('reverses a landed cost with a reason', async () => {
+    callErpFunction.mockResolvedValueOnce({ from_stock: 30, from_cost_of_sales: 20 });
+    show(LandedCostPage, '/erp/inventory/landed-costs');
+    fireEvent.click(screen.getByText('GR-1'));
+    const sheet = screen.getByRole('dialog', { name: 'GR-1' });
+    fireEvent.click(within(sheet).getByRole('button', { name: 'Reverse' }));
+    fireEvent.click(within(sheet).getByRole('button', { name: 'Reverse landed cost' }));
+    expect(within(sheet).getByText('Say why it is reversed.')).toBeTruthy();
+    expect(callErpFunction).not.toHaveBeenCalled();
+    fireEvent.change(within(sheet).getByRole('textbox', { name: /Reason/ }), {
+      target: { value: 'Typed twice' },
+    });
+    fireEvent.click(within(sheet).getByRole('button', { name: 'Reverse landed cost' }));
+    await waitFor(() =>
+      expect(callErpFunction).toHaveBeenCalledWith('reverseLandedCost', {
+        id: 'lc1',
+        reason: 'Typed twice',
+      }),
+    );
+  });
+
+  it('keeps a reversed cost in the list, out of the total, and not reversible again', () => {
+    show(LandedCostPage, '/erp/inventory/landed-costs');
+    expect(screen.getByText('Reversed')).toBeTruthy();
+    expect(screen.getAllByText('$50.00').length).toBeGreaterThan(1);
+    expect(screen.queryByText('$75.00')).toBeNull();
+    const table = screen.getByRole('table', { name: 'Landed cost allocations' });
+    fireEvent.click(within(table).getByText('GR-3'));
+    const sheet = screen.getByRole('dialog', { name: 'GR-3' });
+    expect(within(sheet).getByText(/Wrong receipt/)).toBeTruthy();
+    expect(within(sheet).queryByRole('button', { name: 'Reverse' })).toBeNull();
+  });
+
+  it('offers no reversal without the permission', () => {
+    denied.add('landedcost:void');
+    show(LandedCostPage, '/erp/inventory/landed-costs');
+    fireEvent.click(screen.getByText('GR-1'));
+    expect(screen.queryByRole('button', { name: 'Reverse' })).toBeNull();
   });
 
   it('asks before dropping a typed cost', () => {
@@ -1273,6 +1469,61 @@ describe('CountReviewPage', () => {
     expect(document.activeElement?.textContent).toContain('Approved');
     expect(screen.queryByRole('button', { name: 'Approve and post' })).toBeNull();
     expect(document.activeElement?.className).toContain('focus-visible:ring');
+  });
+
+  it('names the units behind a difference and leaves uncounted lines alone', () => {
+    const read = reads['entity:StockCount:review-lines:'];
+    reads['entity:StockCount:review-lines:'] = {
+      data: [
+        ...(read?.data as readonly object[]),
+        {
+          id: 'l3',
+          name: 'Washer',
+          variant: '',
+          sku: '',
+          expected: null,
+          counted: null,
+          variance: null,
+          cost: 1,
+          added: false,
+          units: [],
+        },
+      ],
+      error: null,
+    };
+    show(CountReviewPage, url, pattern);
+    expect(screen.getByText('Missing: S1, S2')).toBeTruthy();
+    expect(screen.getByText('1 line not counted; their stock stays')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'All lines' }));
+    const washer = screen.getAllByRole('row').find((row) => row.textContent?.includes('Washer'));
+    expect(washer?.textContent).toContain('Not counted');
+  });
+
+  it('sends a finished count back to counting', async () => {
+    callErpFunction.mockResolvedValue({});
+    show(CountReviewPage, url, pattern);
+    fireEvent.click(screen.getByRole('button', { name: 'Send back to counting' }));
+    const dialog = screen.getByRole('alertdialog', {
+      name: 'Send this count back to counting?',
+    });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Send back' }));
+    await waitFor(() =>
+      expect(callErpFunction).toHaveBeenCalledWith('reopenStockCount', { stock_count_id: 'c1' }),
+    );
+  });
+
+  it('offers to go on with a count that is still counted', () => {
+    const read = reads['entity:StockCount:review:'];
+    reads['entity:StockCount:review:'] = {
+      data: { ...(read?.data as Record<string, unknown>), status: 'in_progress' },
+      error: null,
+    };
+    show(CountReviewPage, url, pattern);
+    expect(screen.getByRole('link', { name: 'Continue counting' }).getAttribute('href')).toBe(
+      '/erp/inventory/count/c1',
+    );
+    expect(screen.queryByRole('button', { name: 'Approve and post' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Send back to counting' })).toBeNull();
   });
 
   it('gives focus back to Cancel count when the count is kept', () => {

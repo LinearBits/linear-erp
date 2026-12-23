@@ -69,6 +69,7 @@ func redactSensitive(data map[string]any) map[string]any {
 // RedactEntry protects raw entries at every audit persistence boundary.
 func RedactEntry(entry Entry) Entry {
 	private := privateFieldsOf(entry.EntityType)
+	entry.EntityName = redactPatternsInString(entry.EntityName)
 	entry.Metadata = redactPrivateFields(redactSensitive(entry.Metadata), private)
 	if entry.Changes != nil {
 		changes := make([]ChangeSet, len(entry.Changes))
@@ -92,25 +93,35 @@ func RedactEntry(entry Entry) Entry {
 const redactedValue = "[redacted]"
 
 // payAmountFields are the figures of a payroll record that tell what a person
-// is paid.
+// is paid or owes the company.
 var payAmountFields = []string{
 	"amount", "rate", "max_base", "base_salary", "gross_pay", "net_pay", "taxable_pay", "tax_amount",
 	"total_earnings", "total_deductions", "unpaid_leave_deduction", "employer_contributions",
 	"benefit_deduction_pre_tax", "benefit_deduction_post_tax", "employer_benefit_contribution",
+	"principal", "installment_amount", "outstanding",
 }
 
 // privateFieldsByEntity lists, per entity, the fields whose values the audit
 // log never keeps. Audit rows are read by roles that may not see pay
 // (supervisors, stock managers), and nothing scrubs them per reader, so the
 // log records that the field changed, when and by whom, and not the value:
-// an employee's pay, bank and government-id fields, and the amounts of the
-// payroll records.
+// an employee's pay, bank and government-id fields, a supplier's bank details,
+// and the amounts of the payroll records.
 var privateFieldsByEntity = map[string]map[string]bool{
 	"employee":                fieldSet(entitypolicy.EmployeeCompensationFields),
+	"employeedocument":        fieldSet([]string{"id_number"}),
+	"vendor":                  fieldSet(entitypolicy.VendorBankFields),
 	"salarycomponent":         fieldSet(payAmountFields),
 	"employeesalarycomponent": fieldSet(payAmountFields),
 	"payslip":                 fieldSet(payAmountFields),
 	"payslipline":             fieldSet(payAmountFields),
+	"payrollpayitem":          fieldSet(payAmountFields),
+	"payrollpaidday":          fieldSet(payAmountFields),
+	"payrollpayment":          fieldSet(payAmountFields),
+	"employeeloan":            fieldSet(payAmountFields),
+	"employeeloanentry":       fieldSet(payAmountFields),
+	"finalsettlement":         fieldSet([]string{"month_pay", "day_pay", "total_pay", "total_deductions"}),
+	"finalsettlementline":     fieldSet(payAmountFields),
 }
 
 func fieldSet(fields []string) map[string]bool {

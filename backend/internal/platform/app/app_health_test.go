@@ -15,8 +15,8 @@ import (
 func TestOperatorRoutesByRuntimeMode(t *testing.T) {
 	const opsToken = "operator-test-token"
 	standalone, embedded := chi.NewRouter(), chi.NewRouter()
-	registerHealthChecksWithMode(standalone, nil, nil, nil, &audit.WorkerPool{}, nil, nil, &atomic.Bool{}, opsToken, false)
-	registerHealthChecksWithMode(embedded, nil, nil, nil, &audit.WorkerPool{}, nil, nil, &atomic.Bool{}, opsToken, true)
+	registerHealthChecksWithMode(standalone, nil, nil, nil, &audit.WorkerPool{}, nil, nil, nil, &atomic.Bool{}, opsToken, false)
+	registerHealthChecksWithMode(embedded, nil, nil, nil, &audit.WorkerPool{}, nil, nil, nil, &atomic.Bool{}, opsToken, true)
 
 	for _, tc := range []struct {
 		name       string

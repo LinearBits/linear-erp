@@ -232,32 +232,32 @@ export function openLabelContextMenu({
       label: `${data.name} design`,
       items: [
         pasteMenuItem(nodeId, data, 'Paste here', runtime, at),
-      {
-        id: 'select-all',
-        label: 'Select all elements',
-        hint: formatShortcut('mod+a', PLATFORM),
-        icon: SquareDashedMousePointerIcon,
-        disabled: empty || nothingToSelect,
-        title: empty
-          ? 'This design has no elements yet'
-          : nothingToSelect
-            ? 'Every element here is hidden — show one from the Layers list'
-            : undefined,
-        onSelect: () =>
-          store.setSelectedElements(
-            data.elements.filter((element) => !element.hidden).map((element) => element.id),
-          ),
-      },
-      ...copyImageMenuItems(nodeId),
-      {
-        id: 'finish',
-        label: 'Finish editing',
-        hint: formatShortcut('esc', PLATFORM),
-        icon: LogOutIcon,
-        dividerBefore: true,
-        onSelect: () => store.setEditingLabel(null),
-      },
-    ],
+        {
+          id: 'select-all',
+          label: 'Select all elements',
+          hint: formatShortcut('mod+a', PLATFORM),
+          icon: SquareDashedMousePointerIcon,
+          disabled: empty || nothingToSelect,
+          title: empty
+            ? 'This design has no elements yet'
+            : nothingToSelect
+              ? 'Every element here is hidden — show one from the Layers list'
+              : undefined,
+          onSelect: () =>
+            store.setSelectedElements(
+              data.elements.filter((element) => !element.hidden).map((element) => element.id),
+            ),
+        },
+        ...copyImageMenuItems(nodeId),
+        {
+          id: 'finish',
+          label: 'Finish editing',
+          hint: formatShortcut('esc', PLATFORM),
+          icon: LogOutIcon,
+          dividerBefore: true,
+          onSelect: () => store.setEditingLabel(null),
+        },
+      ],
     },
     runtime,
   );

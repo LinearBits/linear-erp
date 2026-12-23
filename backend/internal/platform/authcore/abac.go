@@ -18,10 +18,10 @@ import (
 // app bootstrap wires NewRolePolicyABACEvaluator() to evaluate roles.restrictions.
 type ABACEvaluator interface {
 	// EvaluateRestrictions checks whether the ABAC restrictions on the role
-	// (identified by roleID) permit the given resource+action combination in
+	// (a custom role by roleID, a built-in one by roleType) permit the given resource+action combination in
 	// the current request context. Returns true if permitted or if no
 	// applicable restrictions exist for this role/resource/action.
-	EvaluateRestrictions(ctx context.Context, roleID, resource string, action Action) bool
+	EvaluateRestrictions(ctx context.Context, roleID, roleType, resource string, action Action) bool
 }
 
 var (

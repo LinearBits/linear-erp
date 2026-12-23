@@ -67,9 +67,18 @@ type FinanceDocumentsPort interface {
 	// RecentSalesInvoices is the company's latest issued sales invoices that
 	// belong to no sale, newest first, at most limit, totals in base currency.
 	RecentSalesInvoices(ctx context.Context, tenantID, companyID string, scope RowScope, limit int) ([]RecentDocument, error)
+	// InvoicedByCustomer sums, per customer, the company's issued sales
+	// invoices that belong to no sale, dated in the window, less the credit
+	// notes for them, in base currency. Opening balances are left out: they
+	// were sold in an earlier system.
+	InvoicedByCustomer(ctx context.Context, w SalesWindow) ([]CustomerPurchases, error)
 	// SalePaymentSummaries summarises the sale payments of each of saleIDs;
 	// a sale without any is left out.
 	SalePaymentSummaries(ctx context.Context, tenantID, companyID string, saleIDs []string) (map[string]SalePaymentSummary, error)
+	// SessionPayments is what a cashier session took besides its sales, less
+	// what it gave back, per payment method: deposits, payments on account and
+	// money put on a customer's credit. opened is when the session began.
+	SessionPayments(ctx context.Context, tenantID, companyID, sessionID string, opened time.Time) (map[string]decimal.Decimal, error)
 	// ReceiptBillID returns billID when it is the live bill of goods receipt
 	// receiptID in the company, "" otherwise.
 	ReceiptBillID(ctx context.Context, tenantID, companyID, billID, receiptID string) (string, error)

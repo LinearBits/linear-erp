@@ -53,7 +53,7 @@ func (r *PostgresEntityRepository) prepareGet(ctx context.Context, entity, id st
 	if err := validateReadScope(entityKey, scope); err != nil {
 		return "", nil, err
 	}
-	table, err := r.resolveTable(entity)
+	table, err := r.resolveReadTable(entity)
 	if err != nil {
 		return "", nil, err
 	}
@@ -194,6 +194,9 @@ func (r *PostgresEntityRepository) prepareCreate(ctx context.Context, entity str
 
 	if strings.TrimSpace(asString(payload["id"])) == "" {
 		payload["id"] = uuid.NewString()
+	}
+	if err := r.checkCustomValues(ctx, entityKey, payload, true); err != nil {
+		return nil, err
 	}
 	r.applyWriteDefaults(ctx, table, entityKey, payload, true)
 	if unknown := r.unknownPayloadColumns(ctx, table, payload); len(unknown) > 0 {

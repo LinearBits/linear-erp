@@ -11,6 +11,7 @@ import (
 
 	dashboardrepo "github.com/LinearBits/linear-erp/internal/modules/dashboard/repository"
 	"github.com/LinearBits/linear-erp/internal/modules/dashboard/types"
+	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 	"github.com/LinearBits/linear-erp/internal/testutil"
 	"github.com/LinearBits/linear-erp/internal/testutil/authztest"
@@ -36,11 +37,18 @@ func (r *memRows) Scan(dest ...any) error {
 	return nil
 }
 
-// ownTypeAuth is an "own records" role whose entity data scope does not
-// cover Sale (Sale is not in data_scope_entities).
+// ownTypeAuth is an "own records" role: the sales list is not narrowed, the
+// sales figures are.
 type ownTypeAuth struct{ permissiveDashAuth }
 
-func (ownTypeAuth) DataScopeType(context.Context) string { return "own" }
+func (ownTypeAuth) DataScopeType(context.Context, string) string { return "own" }
+
+func (ownTypeAuth) ApplyDataScopeToFilters(ctx context.Context, entity string, filters map[string]any) map[string]any {
+	if entity == plugincaps.SaleFigures {
+		filters["created_by"] = tenant.FromContext(ctx).UserID
+	}
+	return filters
+}
 
 // A cashier ("own records") sees revenue and order counts from the sales
 // they rang up; a manager sees the company's. Sale stays out of
@@ -83,18 +91,19 @@ func TestSalesKPIs_OwnRecordsRoleSeesOwnSales(t *testing.T) {
 }
 
 func TestSaleRowScope(t *testing.T) {
+	auth := authztest.RealAuthorizationPort()
 	ctx := scopeCtx("cashier")
-	if got := saleRowScope(ctx, ownTypeAuth{}, "c1"); !reflect.DeepEqual(got, map[string]any{"created_by": "u-own"}) {
+	if got := saleRowScope(ctx, auth, "c1"); !reflect.DeepEqual(got, map[string]any{"created_by": "u-own"}) {
 		t.Fatalf("own role = %v", got)
 	}
 	anonymous := tenant.WithScope(context.Background(), tenant.Scope{TenantID: "t1", CompanyID: "c1", Role: "cashier"})
-	if got := saleRowScope(anonymous, ownTypeAuth{}, "c1"); got["created_by"] != noRowsID {
+	if got := saleRowScope(anonymous, auth, "c1"); got["id"] != noRowsID {
 		t.Fatalf("own role without a user = %v, want no rows", got)
 	}
-	if got := saleRowScope(ctx, permissiveDashAuth{}, "c1"); got != nil {
-		t.Fatalf("port without a data scope type = %v, want company-wide", got)
+	if got := saleRowScope(scopeCtx("manager"), auth, "c1"); got != nil {
+		t.Fatalf("manager = %v, want company-wide", got)
 	}
-	// An entity data scope on Sale (portal customers) takes precedence.
+	// An entity data scope on Sale (portal customers) applies to the figures.
 	if got := saleRowScope(ctx, ownScopeAuth{}, "c1"); !reflect.DeepEqual(got, map[string]any{"created_by": "u-own"}) {
 		t.Fatalf("entity scope = %v", got)
 	}

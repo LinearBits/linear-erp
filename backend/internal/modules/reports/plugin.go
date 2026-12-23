@@ -11,7 +11,7 @@ var reportsManifest = pluginkit.New("reports").
 	MountAtRoot().
 	EnabledByDefault().
 	CatalogStatus("production").
-	PermSet("report").
+	PermSet("report", "view", "create", "edit", "delete", "export").
 	Perm("invoice", "view").
 	Perm("journalentry", "view").
 	Perm("budget", "view").
@@ -22,17 +22,21 @@ var reportsManifest = pluginkit.New("reports").
 	).
 	Uses(
 		pluginkit.Capability(plugincaps.CapBudgeting),
+		// Consolidated statements check their reader in every company they add up.
+		pluginkit.Capability(plugincaps.CapCompanyActing),
 		pluginkit.Capability(plugincaps.CapCatalogLookup),
 		// The collections worklist names the customers it lists.
 		pluginkit.Capability(plugincaps.CapCustomerLookup),
 		pluginkit.Capability(plugincaps.CapFinanceLookup),
 		pluginkit.Capability(plugincaps.CapInventoryLookup),
 	).
-	PermSet("taxreport", "view", "create", "edit").
+	PermSet("taxreport", "view", "create").
 	Functions(
 		"getTrialBalance",
 		"getBalanceSheet",
 		"getProfitLoss",
+		"getProfitLossByCostCenter",
+		"getConsolidatedStatements",
 		"getCashFlow",
 		"getCashForecast",
 		"getCollectionsWorklist",
@@ -47,9 +51,14 @@ var reportsManifest = pluginkit.New("reports").
 		"getBudgetVsActual",
 		"getTaxSummary",
 		"generateTaxReport",
-		"submitTaxReport",
-		"approveTaxReport",
+		"listReportSchedules",
+		"listReportScheduleRuns",
+		"saveReportSchedule",
+		"setReportScheduleActive",
+		"deleteReportSchedule",
+		"sendReportSchedule",
 	).
+	PersonalData(personalData...).
 	Build()
 
 func (m *Module) Manifest() pluginkit.Manifest { return reportsManifest }

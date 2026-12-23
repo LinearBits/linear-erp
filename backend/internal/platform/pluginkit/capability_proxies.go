@@ -213,12 +213,28 @@ func (p *userWriteProxy) IsCompanyMember(ctx context.Context, userID, companyID 
 	return port.IsCompanyMember(ctx, userID, companyID)
 }
 
+func (p *userWriteProxy) CheckRolesToGive(ctx context.Context, companyID string, roles []plugincaps.CompanyRole) ([]plugincaps.CompanyRole, error) {
+	port, err := p.resolve(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return port.CheckRolesToGive(ctx, companyID, roles)
+}
+
 func (p *userWriteProxy) SyncEmployeeLoginStatus(ctx context.Context, employeeID, employmentStatus string) error {
 	port, err := p.resolve(ctx)
 	if err != nil {
 		return err
 	}
 	return port.SyncEmployeeLoginStatus(ctx, employeeID, employmentStatus)
+}
+
+func (p *userWriteProxy) CheckEmployeeLoginStatus(ctx context.Context, employeeID, employmentStatus string) error {
+	port, err := p.resolve(ctx)
+	if err != nil {
+		return err
+	}
+	return port.CheckEmployeeLoginStatus(ctx, employeeID, employmentStatus)
 }
 
 var _ plugincaps.UserWritePort = (*userWriteProxy)(nil)

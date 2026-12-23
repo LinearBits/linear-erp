@@ -149,10 +149,13 @@ const (
 	TaskCompleted                  Type = "task.completed"
 
 	// Scheduled monitor events (erp-domain-monitors job).
-	InvoiceOverdue Type = "invoice.overdue"
-	TaskOverdue    Type = "task.overdue"
-	BudgetWarning  Type = "budget.warning"
-	BudgetExceeded Type = "budget.exceeded"
+	// InvoiceOverdue repeats every day an invoice stays unpaid past its due day;
+	// InvoiceBecameOverdue is sent once, when that day has passed.
+	InvoiceOverdue       Type = "invoice.overdue"
+	InvoiceBecameOverdue Type = "invoice.became_overdue"
+	TaskOverdue          Type = "task.overdue"
+	BudgetWarning        Type = "budget.warning"
+	BudgetExceeded       Type = "budget.exceeded"
 
 	// Returns lifecycle events. A sales return is processed at once; return
 	// requests that are reviewed first are RMAs (rma.*).
@@ -221,6 +224,11 @@ const (
 	TicketCreated       Type = "ticket.created"
 	TicketResolved      Type = "ticket.resolved"
 	TicketClosed        Type = "ticket.closed"
+
+	// A reply or resolution target ran out (payload "clock": first_reply or
+	// resolution), told once per record and target by the ERP monitors.
+	TicketSLABreached      Type = "ticket.sla_breached"
+	SupportCaseSLABreached Type = "support_case.sla_breached"
 
 	// Canvas plugin lifecycle (workflow marketplace plugins).
 	PluginRegistered Type = "plugin.registered"

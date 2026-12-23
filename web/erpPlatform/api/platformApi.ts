@@ -86,3 +86,10 @@ export type {
   PlatformUserRow,
   ProvisionTenantPayload,
 } from './platformGovernanceApi';
+export {
+  fetchPlatformDeletedWorkspaceContents,
+  fetchPlatformDeletedWorkspaces,
+  holdPlatformWorkspaceErasure,
+  restorePlatformTenant,
+} from './deletedWorkspacesApi';
+export type { PlatformDeletedWorkspace } from './deletedWorkspacesApi';

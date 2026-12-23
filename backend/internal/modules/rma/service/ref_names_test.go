@@ -60,8 +60,12 @@ func TestRmaNamesComeFromThePickedProductAndCustomer(t *testing.T) {
 	if err := svc.NormalizeRequestCreate(ctx, request); err != nil {
 		t.Fatal(err)
 	}
-	if request["customer_name"] != "Mona Adel" {
+	if day, _ := request["requested_at"].(string); request["customer_name"] != "Mona Adel" || len(day) != len("2026-12-23") {
 		t.Fatalf("request = %#v", request)
+	}
+	dated := map[string]any{"reason": "Broken", "customer_id": request["customer_id"], "requested_at": "2026-12-01"}
+	if err := svc.NormalizeRequestCreate(ctx, dated); err != nil || dated["requested_at"] != "2026-12-01" {
+		t.Fatalf("a request keeps the day it names: %#v, %v", dated, err)
 	}
 	walkIn := map[string]any{"reason": "Broken", "customer_name": "Walk-in"}
 	if err := svc.NormalizeRequestUpdate(ctx, "rma-draft", walkIn); err != nil || walkIn["customer_name"] != "Walk-in" {

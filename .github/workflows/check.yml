@@ -16,6 +16,8 @@ jobs:
         with:
           path: linear-erp
           persist-credentials: false
+          # The base of a pull request too: golangci-lint compares against it.
+          fetch-depth: 2
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           repository: LinearBits/linear-bits
@@ -42,8 +44,89 @@ jobs:
         uses: golangci/golangci-lint-action@9fae48acfc02a90574d7c304a1758ef9895495fa # v7
         with:
           working-directory: linear-erp/backend
-          only-new-issues: true
-          args: --config .golangci.yml
+          # Not `only-new-issues`: GitHub serves no diff of more than 300 files, and
+          # the action then reports every old issue as new.
+          args: --config .golangci.yml --new-from-rev=HEAD^1
+
+  # The tests behind the `integration` build tag, on PostgreSQL 18, once for each
+  # table layout ERP_SUITE_SCHEMAS allows. A test that skips for want of a
+  # database fails the job.
+  check-database:
+    name: check-database (${{ matrix.layout }}, ${{ matrix.shard }}/3)
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        layout: [suite-schemas, public]
+        shard: [1, 2, 3]
+    services:
+      postgres:
+        image: postgres:18@sha256:5bf055c7e002b432aea71501b03b09c53097f68e4456a87529efb48637fae579
+        env:
+          POSTGRES_USER: erp_test
+          POSTGRES_PASSWORD: erp_test
+          POSTGRES_DB: erp_integration_test
+        ports:
+          - 127.0.0.1:5432:5432
+        options: >-
+          --health-cmd "pg_isready -U erp_test -d erp_integration_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    env:
+      GOWORK: 'off'
+      ERP_SUITE_SCHEMAS: ${{ matrix.layout == 'public' && 'none' || '' }}
+      INTEGRATION_DATABASE_URL: postgres://erp_test:erp_test@127.0.0.1:5432/erp_integration_test?sslmode=disable
+      OPENAPI_CONTRACT_DATABASE_URL: postgres://erp_test:erp_test@127.0.0.1:5432/erp_openapi_integration_test?sslmode=disable
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          path: linear-erp
+          persist-credentials: false
+      # The ERP's migrations live in the host. A change that needs one is a pair
+      # of branches with the same name, so use that host branch when it exists.
+      - name: Choose the host branch
+        id: host
+        env:
+          HEAD_REF: ${{ github.head_ref }}
+        run: |
+          ref=main
+          if [ -n "$HEAD_REF" ] && git ls-remote --exit-code https://github.com/LinearBits/linear-bits.git "refs/heads/$HEAD_REF" >/dev/null 2>&1; then
+            ref="$HEAD_REF"
+          fi
+          echo "Host branch: $ref"
+          echo "ref=$ref" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          repository: LinearBits/linear-bits
+          ref: ${{ steps.host.outputs.ref }}
+          path: linear-bits
+          sparse-checkout: backend
+          persist-credentials: false
+      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5
+        with:
+          go-version-file: linear-erp/backend/go.mod
+          cache-dependency-path: linear-erp/backend/go.sum
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version-file: linear-bits/.nvmrc
+      - name: Prepare the native library
+        working-directory: linear-erp
+        run: make backend-native
+      - name: Migrate the test database
+        working-directory: linear-erp
+        run: make backend-database
+      # The contract suite migrates its own database.
+      - name: Create the API contract database
+        env:
+          PGPASSWORD: erp_test
+        run: createdb -h 127.0.0.1 -U erp_test erp_openapi_integration_test
+      - name: Database tests (shard ${{ matrix.shard }}/3)
+        working-directory: linear-erp
+        env:
+          SHARD: ${{ matrix.shard }}
+        run: node scripts/integration-tests.mjs --shard="$SHARD/3"
 
   check-web-ml-arch:
     runs-on: ubuntu-latest
@@ -77,6 +160,7 @@ jobs:
       # The list fields and menu files need the host's toolchain: check-web checks them.
       - run: node scripts/generators/build-erp-packs.mjs --check
       - run: node addons/check-preview-notices.mjs
+      - run: node --test scripts/integrationTests.test.mjs
       # Note: addon unit tests (`addons/*/test/*.test.mjs`) import built `dist/` outputs;
       # run them in a job that installs deps and builds each addon.
       - run: python3 ml/services/erp/tests/test_architecture.py

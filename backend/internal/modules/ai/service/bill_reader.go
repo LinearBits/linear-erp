@@ -133,12 +133,18 @@ func (s *defaultService) ExtractBill(ctx context.Context, req types.BillExtractR
 	if strings.TrimSpace(s.cfg.AnthropicAPIKey) == "" {
 		return nil, assistantNotConfigured()
 	}
-	if s.files == nil {
+	if req.Document == nil && s.files == nil {
 		return nil, apperr.BadRequest("uploaded files cannot be read on this server").WithDetails(map[string]any{
 			"reason": "not_configured", "feature": "ai",
 		})
 	}
-	block, err := s.billDocument(ctx, req.FileKey)
+	var block anthropic.BetaContentBlockParamUnion
+	var err error
+	if req.Document != nil {
+		block, err = billBlock(req.FileName, req.Document)
+	} else {
+		block, err = s.billDocument(ctx, req.FileKey)
+	}
 	if err != nil {
 		return nil, err
 	}
@@ -207,13 +213,8 @@ func (s *defaultService) billDocument(ctx context.Context, key string) (anthropi
 		// The same answer as for a file that is not there.
 		return none, apperr.NotFoundMsg("the uploaded file was not found")
 	}
-	mediaType, ok := billMediaTypes[path.Ext(key)]
-	if !ok {
-		return none, apperr.Validation("a bill is read from a PDF or a picture (PNG, JPEG, WebP or GIF)")
-	}
-	limit := int64(billMaxBytes)
-	if mediaType != "application/pdf" {
-		limit = billImageMaxBytes
+	if billMediaTypes[path.Ext(key)] == "" {
+		return none, errNotABillFile
 	}
 
 	reader, err := s.files.Download(ctx, key)
@@ -225,11 +226,27 @@ func (s *defaultService) billDocument(ctx context.Context, key string) (anthropi
 		return none, logging.LogInfraErrorAndReturn(ctx, "ai.bill.read_failed", "ai.service.billDocument", "open", err)
 	}
 	defer reader.Close()
-	data, err := io.ReadAll(io.LimitReader(reader, limit+1))
+	data, err := io.ReadAll(io.LimitReader(reader, billMaxBytes+1))
 	if err != nil {
 		return none, logging.LogInfraErrorAndReturn(ctx, "ai.bill.read_failed", "ai.service.billDocument", "download", err)
 	}
+	return billBlock(key, data)
+}
+
+var errNotABillFile = apperr.Validation("a bill is read from a PDF or a picture (PNG, JPEG, WebP or GIF)")
+
+// billBlock is a document as a content block for Claude, once its type and
+// size are ones a bill is read from.
+func billBlock(name string, data []byte) (anthropic.BetaContentBlockParamUnion, error) {
+	var none anthropic.BetaContentBlockParamUnion
+	mediaType := billMediaTypes[strings.ToLower(path.Ext(name))]
+	limit := int64(billMaxBytes)
+	if mediaType != "application/pdf" {
+		limit = billImageMaxBytes
+	}
 	switch {
+	case mediaType == "":
+		return none, errNotABillFile
 	case len(data) == 0:
 		return none, apperr.Validation("the uploaded file is empty")
 	case int64(len(data)) > limit:

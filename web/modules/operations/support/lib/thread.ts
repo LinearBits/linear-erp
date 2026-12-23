@@ -15,6 +15,22 @@ export interface ThreadEntry {
   readonly authorId: string;
   readonly at: string;
   readonly archived: boolean;
+  readonly delivery?: ReplyDelivery | undefined;
+}
+
+/** Where the email of a reply stands (`TicketComment.email_status`). */
+export interface ReplyDelivery {
+  readonly state: 'queued' | 'sent' | 'failed' | 'not_sent';
+  readonly to: string;
+  readonly reason: string;
+  readonly sentAt: string;
+}
+
+/** Where a reply on the ticket goes (`getTicketReplyTarget`). */
+export interface ReplyTarget {
+  readonly to: string;
+  readonly emails: boolean;
+  readonly reason?: string | undefined;
 }
 
 export const COMMENT_FIELDS = [
@@ -25,7 +41,34 @@ export const COMMENT_FIELDS = [
   'author_id',
   'status',
   'created_at',
+  'email_status',
+  'email_to',
+  'email_error',
+  'email_sent_at',
 ] as const;
+
+const DELIVERY_STATES: ReadonlySet<string> = new Set(['queued', 'sent', 'failed', 'not_sent']);
+
+/** Undefined for a note, and for a reply from before replies were emailed. */
+function deliveryOf(comment: ErpRecord): ReplyDelivery | undefined {
+  const state = textOf(comment, 'email_status');
+  if (comment['internal'] === true || !DELIVERY_STATES.has(state)) return undefined;
+  return {
+    state: state as ReplyDelivery['state'],
+    to: textOf(comment, 'email_to'),
+    reason: textOf(comment, 'email_error'),
+    sentAt: textOf(comment, 'email_sent_at'),
+  };
+}
+
+const SENDING_MS = 2 * 60_000;
+
+/** True while a reply posted in the last two minutes is still on its way. */
+export function isSending(entries: readonly ThreadEntry[], now: number): boolean {
+  return entries.some(
+    (entry) => entry.delivery?.state === 'queued' && now - (Date.parse(entry.at) || 0) < SENDING_MS,
+  );
+}
 
 export function buildThread(ticket: ErpRecord, comments: readonly ErpRecord[]): ThreadEntry[] {
   const entries: ThreadEntry[] = [];
@@ -46,13 +89,19 @@ export function buildThread(ticket: ErpRecord, comments: readonly ErpRecord[]): 
       authorId: textOf(c, 'author_id'),
       at: textOf(c, 'created_at'),
       archived: textOf(c, 'status').toLowerCase() === 'archived',
+      delivery: deliveryOf(c),
     }))
     .sort((a, b) => (Date.parse(a.at) || 0) - (Date.parse(b.at) || 0));
   return [...entries, ...replies];
 }
 
-/** When the first reply the customer could see was posted; null before one. */
-export function firstReplyAt(comments: readonly ErpRecord[]): number | null {
+/**
+ * When the first reply was given: the time the server recorded on the ticket,
+ * else (a ticket from before it did) the oldest reply that is not a note.
+ */
+export function firstReplyAt(ticket: ErpRecord, comments: readonly ErpRecord[]): number | null {
+  const recorded = Date.parse(textOf(ticket, 'first_response_at'));
+  if (Number.isFinite(recorded)) return recorded;
   let first: number | null = null;
   for (const comment of comments) {
     if (comment['internal'] === true) continue;

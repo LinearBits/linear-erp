@@ -100,13 +100,13 @@ it('uses issued totals and employee labels without exposing administrative detai
       { type: 'tax', name: 'Internal tax rate', amount: -120 },
       { type: 'employer_contribution', name: 'Pension', amount: 90 },
       { type: 'base', name: 'Base', amount: 1000 },
-      { type: 'unpaid_leave', name: 'Private payroll detail', amount: 45 },
+      { type: 'unpaid_leave', name: 'Absent (1 day)', amount: 45 },
       { type: 'benefit_post_tax', name: 'Internal benefit plan', amount: 30 },
     ],
   });
   expect(rows.map((r) => [r.key, r.section, r.label, r.amount])).toEqual([
     ['e2', 'earnings', 'Base pay', 1000],
-    ['e3', 'earnings', 'Unpaid leave', -45],
+    ['e3', 'earnings', 'Absent (1 day)', -45],
     ['gross', 'earnings', 'Gross pay', 950],
     ['d0', 'deductions', 'Income tax', -120],
     ['d4', 'deductions', 'Benefits', -30],

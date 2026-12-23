@@ -29,3 +29,13 @@ func ContextForUser(ctx context.Context, port AuthorizationPort, req AuthorizeRe
 	}
 	return resolver.ContextForUser(ctx, req)
 }
+
+// UserMayOpen reports whether req.UserID's own roles show them this record of
+// entity, for a notice about it. It is false when that cannot be told.
+func UserMayOpen(ctx context.Context, port AuthorizationPort, req AuthorizeRequest, entity string, row map[string]any) bool {
+	userCtx, err := ContextForUser(ctx, port, req)
+	if err != nil || userCtx == nil {
+		return false
+	}
+	return CheckEntityPermission(WithSilentPermissionCheck(userCtx), port, entity, ActionView) == nil && port.PassesDataScope(userCtx, entity, row)
+}

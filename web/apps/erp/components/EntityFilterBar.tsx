@@ -1,6 +1,7 @@
 import { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { ArrowLeftIcon, ListFilterIcon, XIcon } from 'lucide-react';
 import { chromeText, cn, focusRing, INPUT_CLS, RADIUS_CTRL } from '@linearbits/sdk/ui';
+import { isTypedFilter } from '@erp/kit/customFields';
 import type { ErpEntityField } from '@erp/kit/entity';
 import {
   filterOptions,
@@ -17,6 +18,7 @@ import { OperatorSymbolBadge } from './OperatorSymbolBadge';
 import { RefPicker } from './RefPicker';
 import { ScrollFade } from './ScrollFade';
 import { ToneDot } from './ToneDot';
+import { TypedFilterForm } from './TypedFilterForm';
 
 /** What the list's other filters and search are, so option counts match the rows. */
 export interface FilterCountScope {
@@ -66,7 +68,7 @@ const ROW = cn(
 
 /**
  * Picks a field, then a value: enums and flags from their options, references
- * by search. Choosing a field focuses its back button; going back focuses the
+ * by search, the company's own texts, numbers and dates by typing. Choosing a field focuses its back button; going back focuses the
  * field it came from.
  */
 export function EntityFilterMenu({
@@ -146,6 +148,16 @@ export function EntityFilterMenu({
                   }}
                 />
               </div>
+            ) : isTypedFilter(picking) ? (
+              <TypedFilterForm
+                field={picking}
+                value={String(filters[picking.key] ?? '')}
+                onApply={(value) => {
+                  onChange(picking.key, value);
+                  setPicking(null);
+                  close();
+                }}
+              />
             ) : (
               <ul className="flex max-h-72 flex-col gap-0.5 overflow-y-auto">
                 {filterOptions(picking).map((option) => {
@@ -307,7 +319,11 @@ export function EntityFilterChips({
                 )}
               >
                 <span className="text-ink3">{field.label}</span>
-                <OperatorSymbolBadge operator="eq" />
+                {field.type === 'text' ? (
+                  <span className="text-ink3">contains</span>
+                ) : isTypedFilter(field) ? null : (
+                  <OperatorSymbolBadge operator="eq" />
+                )}
                 <span className="max-w-48 truncate font-medium" title={text}>
                   {text}
                 </span>

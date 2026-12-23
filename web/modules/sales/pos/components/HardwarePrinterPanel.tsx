@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useAppRuntime } from '@/lib/runtime/RuntimeContext';
+import { LIVE_QUERY } from '@erp-platform/api/liveQuery';
 import {
   BarcodeIcon,
   CheckCircle2Icon,
@@ -73,8 +74,7 @@ export function HardwarePrinterPanel({
         if (saved && !printerManager.getConfig()) printerManager.configure(saved);
         return printerManager.reconnectSaved();
       },
-      staleTime: Infinity,
-      retry: false,
+      ...LIVE_QUERY,
     },
     queryClient,
   );

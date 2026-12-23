@@ -152,4 +152,27 @@ describe('posSnapshot', () => {
     expect(found('999')).toBeNull();
     expect(searchSnapshotProducts(catalog, '6222').map((p) => p.id)).toEqual(['p-1']);
   });
+
+  it('finds a pack by its barcode while the server is out of reach', () => {
+    const catalog = {
+      products: [
+        {
+          id: 'p-1',
+          name: 'Cola',
+          barcode: '622100',
+          packaging: {
+            additional_packages: [
+              { package_name: 'Case', units_per_package: 12, package_barcode: '622199' },
+            ],
+          },
+        },
+      ],
+      variants: [],
+    } as unknown as NonNullable<Parameters<typeof lookupSnapshotBarcode>[0]>;
+    expect(lookupSnapshotBarcode(catalog, '622199')?.pack).toMatchObject({
+      name: 'Case',
+      units: 12,
+    });
+    expect(lookupSnapshotBarcode(catalog, '622100')?.pack).toBeUndefined();
+  });
 });

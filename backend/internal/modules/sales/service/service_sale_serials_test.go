@@ -2,6 +2,8 @@ package service
 
 import (
 	"context"
+	"reflect"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -10,9 +12,9 @@ import (
 
 	"github.com/LinearBits/linear-erp/internal/domain/events"
 	"github.com/LinearBits/linear-erp/internal/modules/sales/types"
-	"github.com/LinearBits/linear-erp/internal/pkg/conv"
 	"github.com/LinearBits/linear-erp/internal/platform/crud"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
+	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
 	"github.com/LinearBits/linear-erp/internal/platform/pluginkit"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 	"github.com/LinearBits/linear-erp/internal/testutil"
@@ -119,13 +121,6 @@ func newSerialSaleHarness(t *testing.T) *serialSaleHarness {
 		sn["tenant_id"], sn["company_id"] = "tenant-test", "company-test"
 		repo.Seed("SerialNumber", sn)
 	}
-	for _, b := range []map[string]any{
-		{"id": "b1", "batch_number": "B1", "product_id": "p-batch", "quantity": 3.0, "status": "active"},
-		{"id": "b2", "batch_number": "B2", "product_id": "p-batch", "quantity": 5.0, "status": "active", "expiry_date": time.Now().Add(-48 * time.Hour)},
-	} {
-		b["tenant_id"], b["company_id"] = "tenant-test", "company-test"
-		repo.Seed("Batch", b)
-	}
 	svc := newServiceWith(depstest.Complete(pluginkit.ServiceDeps{CRUD: crud.NewCRUDPort(repo), Registry: salesTestRegistry(crud.NewCRUDPort(repo)), EventBus: events.NewBus(), TxMgr: testutil.NoOpTxManager{}}), newMockSaleStore(repo)).(*DefaultService)
 	ctx := tenant.WithScope(context.Background(), tenant.Scope{TenantID: "tenant-test", CompanyID: "company-test", UserID: "user-test", Role: "admin"})
 	registerSaleTaxCaps(svc, crud.NewCRUDPort(repo))
@@ -192,9 +187,6 @@ func TestProcessSale_SerialAndBatchRefusals(t *testing.T) {
 		{"serial in another warehouse", types.ProcessSaleItem{ProductID: "p-serial", Quantity: 1, SerialNumbers: []string{"SN-4"}}, "another warehouse"},
 		{"serial of another product", types.ProcessSaleItem{ProductID: "p-serial", Quantity: 1, SerialNumbers: []string{"SN-5"}}, "another product"},
 		{"batches missing", types.ProcessSaleItem{ProductID: "p-batch", Quantity: 1}, "must add up"},
-		{"batch insufficient", types.ProcessSaleItem{ProductID: "p-batch", Quantity: 4, Batches: []types.SaleBatchPick{{BatchNumber: "B1", Quantity: 4}}}, "left"},
-		{"batch expired", types.ProcessSaleItem{ProductID: "p-batch", Quantity: 1, Batches: []types.SaleBatchPick{{BatchNumber: "B2", Quantity: 1}}}, "expired"},
-		{"batch unknown", types.ProcessSaleItem{ProductID: "p-batch", Quantity: 1, Batches: []types.SaleBatchPick{{BatchNumber: "B9", Quantity: 1}}}, "not registered"},
 		{"untracked with serials", types.ProcessSaleItem{ProductID: "p-plain", Quantity: 1, SerialNumbers: []string{"SN-5"}}, "does not track"},
 	}
 	for _, tc := range cases {
@@ -208,52 +200,60 @@ func TestProcessSale_SerialAndBatchRefusals(t *testing.T) {
 	}
 }
 
-func TestProcessSale_BatchTrackedLineTakesBatchQuantity(t *testing.T) {
+// Inventory takes the units out of their batches with the stock line that
+// names them; a replayed sale hands it nothing again.
+func TestProcessSale_StockLineCarriesTheBatchesSold(t *testing.T) {
 	h := newSerialSaleHarness(t)
-	if err := h.sell("sale-b", types.ProcessSaleItem{ProductID: "p-batch", Quantity: 2, Batches: []types.SaleBatchPick{{BatchNumber: "B1", Quantity: 2}}}); err != nil {
-		t.Fatal(err)
+	stock := recordStock(h.svc)
+	for range 2 {
+		if err := h.sell("sale-b", types.ProcessSaleItem{ProductID: "p-batch", Quantity: 3, Batches: []types.SaleBatchPick{
+			{BatchNumber: "B1", Quantity: 2}, {BatchNumber: "B2", Quantity: 1},
+		}}); err != nil {
+			t.Fatal(err)
+		}
 	}
-	b := h.row(t, "Batch", "b1")
-	if conv.ToFloat64(b["quantity"]) != 1 || b["status"] != "active" {
-		t.Fatalf("batch after sale: %+v", b)
-	}
-	if err := h.sell("sale-b", types.ProcessSaleItem{ProductID: "p-batch", Quantity: 2, Batches: []types.SaleBatchPick{{BatchNumber: "B1", Quantity: 2}}}); err != nil {
-		t.Fatalf("replay: %v", err)
-	}
-	if conv.ToFloat64(h.row(t, "Batch", "b1")["quantity"]) != 1 {
-		t.Fatal("replay took the batch quantity again")
-	}
-	if err := h.sell("sale-c", types.ProcessSaleItem{ProductID: "p-batch", Quantity: 1, Batches: []types.SaleBatchPick{{BatchNumber: "B1", Quantity: 1}}}); err != nil {
-		t.Fatal(err)
-	}
-	b = h.row(t, "Batch", "b1")
-	if conv.ToFloat64(b["quantity"]) != 0 || b["status"] != "depleted" {
-		t.Fatalf("emptied batch: %+v", b)
+	want := []plugincaps.StockBatch{{BatchNumber: "B1", Quantity: 2}, {BatchNumber: "B2", Quantity: 1}}
+	if len(stock.items) != 1 || !slices.Equal(stock.items[0].Batches, want) {
+		t.Fatalf("sale stock lines = %+v, want one carrying %+v", stock.items, want)
 	}
 }
 
-func TestRestoreVoidSerialsAndBatches(t *testing.T) {
+// A void puts each batch back into the warehouse its line sold it from.
+func TestVoidedBatchesFollowTheirWarehouse(t *testing.T) {
+	items := []any{
+		map[string]any{"product_id": "p", "quantity": 3, "warehouse_id": "w2", "batches": []any{map[string]any{"batch_number": "B1", "quantity": 3}}},
+		map[string]any{"product_id": "p", "quantity": 4, "batches": []any{map[string]any{"batch_number": "B1", "quantity": 1}, map[string]any{"batch_number": "B2", "quantity": 3}}},
+		map[string]any{"product_id": "p", "variant_id": "v", "quantity": 1, "batches": []any{map[string]any{"batch_number": "B1", "quantity": 1}}},
+		map[string]any{"product_id": "plain", "quantity": 1},
+	}
+	got := voidedBatches(items, []map[string]any{
+		{"id": "m1", "product_id": "p", "warehouse_id": "w1", "quantity": -4.0},
+		{"id": "m2", "product_id": "p", "warehouse_id": "w2", "quantity": -3.0},
+		{"id": "m3", "product_id": "p", "product_variant_id": "v", "warehouse_id": "w1", "quantity": -1.0},
+		{"id": "m4", "product_id": "plain", "warehouse_id": "w1", "quantity": -1.0},
+	})
+	want := map[string][]plugincaps.StockBatch{
+		"m1": {{BatchNumber: "B1", Quantity: 1}, {BatchNumber: "B2", Quantity: 3}},
+		"m2": {{BatchNumber: "B1", Quantity: 3}},
+		"m3": {{BatchNumber: "B1", Quantity: 1}},
+	}
+	if !reflect.DeepEqual(got, want) {
+		t.Fatalf("voided batches = %+v, want %+v", got, want)
+	}
+}
+
+func TestRestoreVoidSerials(t *testing.T) {
 	h := newSerialSaleHarness(t)
 	if err := h.sell("sale-v", types.ProcessSaleItem{ProductID: "p-serial", Quantity: 1, SerialNumbers: []string{"SN-1"}}); err != nil {
 		t.Fatal(err)
 	}
-	if err := h.sell("sale-w", types.ProcessSaleItem{ProductID: "p-batch", Quantity: 3, Batches: []types.SaleBatchPick{{BatchNumber: "B1", Quantity: 3}}}); err != nil {
+	id := saleID("tenant-test", "company-test", "sale-v")
+	if err := h.svc.restoreVoidSerials(h.ctx, crud.NewCRUDPort(h.repo), h.row(t, "Sale", id), "tenant-test", "company-test", id, time.Now()); err != nil {
 		t.Fatal(err)
-	}
-	repo := crud.NewCRUDPort(h.repo)
-	for _, key := range []string{"sale-v", "sale-w"} {
-		id := saleID("tenant-test", "company-test", key)
-		if err := h.svc.restoreVoidSerialsAndBatches(h.ctx, repo, h.row(t, "Sale", id), "tenant-test", "company-test", id, time.Now()); err != nil {
-			t.Fatal(err)
-		}
 	}
 	sn := h.row(t, "SerialNumber", "sn1")
 	if sn["status"] != "available" || sn["sale_id"] != nil {
 		t.Fatalf("voided serial: %+v", sn)
-	}
-	b := h.row(t, "Batch", "b1")
-	if conv.ToFloat64(b["quantity"]) != 3 || b["status"] != "active" {
-		t.Fatalf("voided batch: %+v", b)
 	}
 }
 
@@ -270,7 +270,7 @@ func TestRestoreVoidSerialsRefusesASerialNoLongerSoldToTheSale(t *testing.T) {
 		t.Fatal(err)
 	}
 	id := saleID("tenant-test", "company-test", "sale-x")
-	err := h.svc.restoreVoidSerialsAndBatches(h.ctx, repo, h.row(t, "Sale", id), "tenant-test", "company-test", id, time.Now())
+	err := h.svc.restoreVoidSerials(h.ctx, repo, h.row(t, "Sale", id), "tenant-test", "company-test", id, time.Now())
 	if err == nil || !strings.Contains(err.Error(), "SN-1") || !strings.Contains(err.Error(), "cannot be voided") {
 		t.Fatalf("void with a serial that is no longer sold = %v, want a refusal naming the serial", err)
 	}

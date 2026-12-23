@@ -4,6 +4,7 @@ import {
   CalendarClockIcon,
   CalendarDaysIcon,
   CalendarPlusIcon,
+  CalendarX2Icon,
   CircleUserIcon,
   ClipboardCheckIcon,
   NetworkIcon,
@@ -12,6 +13,7 @@ import {
   UsersIcon,
 } from 'lucide-react';
 import { defineModule } from '@linearbits/sdk';
+import { employeeDocumentsSurface, employmentContractsSurface } from './documentSurfaces';
 import {
   leaveAdjustmentsSurface,
   leaveBalancesSurface,
@@ -112,6 +114,13 @@ export default defineModule({
       load: () => import('./pages/EmployeeProfilePage'),
     },
     {
+      path: 'expiring',
+      title: 'Coming up',
+      permission: 'employeedocument:approve',
+      icon: CalendarX2Icon,
+      load: () => import('./pages/StaffDatesPage'),
+    },
+    {
       path: 'settings',
       title: 'HR settings',
       permission: 'employees:view',
@@ -122,6 +131,8 @@ export default defineModule({
   entities: [
     employeesSurface,
     departmentsSurface,
+    employeeDocumentsSurface,
+    employmentContractsSurface,
     leaveRequestsSurface,
     leaveBalancesSurface,
     leaveAdjustmentsSurface,

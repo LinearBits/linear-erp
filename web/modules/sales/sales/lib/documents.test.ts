@@ -3,6 +3,7 @@ import { setCompanyTimeZone } from '@erp/kit/days';
 import {
   DOCUMENT_SPECS,
   documentLines,
+  pricesIncludeTax,
   documentSource,
   documentTitle,
   documentTotals,
@@ -49,6 +50,24 @@ describe('sales documents', () => {
     expect(lines[0]).toMatchObject({ name: 'Desk', net: 190, tax: 19, discount: 10 });
     expect(lines[1]).toMatchObject({ name: 'Setup', discount: 5, net: 45 });
     expect(lines[2]).toMatchObject({ name: 'Lamp', detail: 'LMP', net: 20, tax: 2 });
+  });
+
+  it('lists a discounted till line at the price asked, as its PDF does', () => {
+    const item = { name: 'A', quantity: 2, unit_price: 80, line_total: 160, discount_total: 40 };
+    const sale = { items: [item], subtotal: 200, discount: 40, tax: 16, total: 176 };
+    expect(documentLines(sale)[0]).toMatchObject({ unitPrice: 100, discount: 0, net: 200 });
+    expect(documentTotals(DOCUMENT_SPECS.invoice, sale)).toMatchObject({
+      subtotal: 200,
+      discount: 40,
+      total: 176,
+    });
+    const taxed = { ...item, quantity: 1, unit_price: 50, line_total: 50, discount_total: 45 };
+    const inclusive = { items: [{ ...taxed, tax_total: 5 }], subtotal: 100, discount: 45, tax: 5 };
+    expect(documentLines({ ...inclusive, total: 55 })[0]).toMatchObject({
+      unitPrice: 100,
+      discount: 0,
+      net: 95,
+    });
   });
 
   it('accepts items stored as a JSON string', () => {
@@ -165,4 +184,33 @@ describe('sales documents', () => {
     });
     expect(documentSource({ invoice_number: 'INV-1' })).toBeNull();
   });
+
+  it('shows a line in the packs it was entered in', () => {
+    const [line] = documentLines({
+      id: 'q1',
+      items: [
+        {
+          product_name: 'Cola',
+          quantity: 36,
+          unit_price: 2.0833,
+          unit_of_measure: 'Case',
+          units_per_pack: 12,
+          pack_quantity: 3,
+          pack_price: 25,
+        },
+      ],
+    });
+    expect(line).toMatchObject({ quantity: 3, unit: 'Case of 12', unitPrice: 25, net: 75 });
+  });
+});
+
+it('knows a price that already holds its tax from an amount before tax', () => {
+  const says = (item: Record<string, unknown>) =>
+    pricesIncludeTax(documentLines({ items: [item] }));
+  expect(says({ quantity: 1, unit_price: 5700, subtotal: 5000, tax_amount: 700 })).toBe(true);
+  expect(says({ quantity: 2, unit_price: 60, discount: 6, subtotal: 100, tax_amount: 14 })).toBe(
+    true,
+  );
+  expect(says({ quantity: 2, unit_price: 50, subtotal: 100, tax_amount: 14 })).toBe(false);
+  expect(says({ quantity: 2, unit_price: 50, subtotal: 100 })).toBe(false);
 });

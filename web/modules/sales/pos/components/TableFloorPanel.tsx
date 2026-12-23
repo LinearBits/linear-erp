@@ -71,7 +71,7 @@ export function TableFloorPanel({
                 onClose();
               }}
             >
-              Clear table (Takeout)
+              Clear table (takeaway)
             </Btn>
           )}
           <Btn variant="quiet" onClick={onClose}>

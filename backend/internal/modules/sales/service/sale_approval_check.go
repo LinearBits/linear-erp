@@ -34,6 +34,9 @@ func (s *DefaultService) CheckSaleApproval(ctx context.Context, req types.Proces
 
 	// A token in the request would be spent; what is asked is what is needed.
 	req.DiscountApprovalToken = ""
+	// The service charge comes after the discount is decided and needs no
+	// approval; left out, asking never adds the company's service charge product.
+	req.OrderType, req.ServiceCharge = "", nil
 	p, ctx, err := s.parseSaleParams(ctx, req)
 	if err != nil {
 		return nil, err
@@ -78,11 +81,13 @@ func (s *DefaultService) checkSaleStock(ctx context.Context, p saleParams) error
 		if item.ProductID == "" || item.Quantity <= 0 {
 			continue
 		}
-		items = append(items, plugincaps.StockItem{
-			ProductID: item.ProductID, VariantID: item.VariantID,
-			WarehouseID: stringutil.FirstNonEmpty(item.WarehouseID, warehouse),
-			Delta:       -item.Quantity, MovementType: "sale",
-		})
+		for _, part := range saleLineParts(item) {
+			items = append(items, plugincaps.StockItem{
+				ProductID: part.ProductID, VariantID: part.VariantID,
+				WarehouseID: stringutil.FirstNonEmpty(part.WarehouseID, warehouse),
+				Delta:       -part.Quantity, MovementType: "sale",
+			})
+		}
 	}
 	err = port.CheckSaleStock(ctx, plugincaps.StockUpdateRequest{TenantID: p.TenantID, CompanyID: p.CompanyID, Items: items})
 	var refused *apperr.AppError

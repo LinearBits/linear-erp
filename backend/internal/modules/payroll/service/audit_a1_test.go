@@ -45,7 +45,7 @@ func TestPayslipLinesAlwaysSumToGrossAndNet(t *testing.T) {
 	period := mustPeriod(t, "2026-10-01", "2026-10-31")
 	for _, decimals := range []int{0, 2, 3} {
 		var emps []map[string]any
-		leave := unpaidLeave{approved: map[string]map[time.Time]string{}, deducted: map[string]map[time.Time]deductedLeaveDay{}}
+		leave := approvedLeave{approved: map[string]map[time.Time]string{}, deducted: map[string]map[time.Time]deductedLeaveDay{}}
 		for i := 0; i < 400; i++ {
 			id := "e" + string(rune('a'+i%26)) + string(rune('a'+(i/26)%26))
 			emp := map[string]any{"id": id, "full_name": id, "employment_status": "active", "salary": 3000 + float64(i)*137.37}

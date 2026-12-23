@@ -22,8 +22,9 @@ import { LoadFailed } from '@erp/components/HubParts';
 import { ErpEmpty, ErpStack } from '@erp/components/PageKit';
 import { PanelBoundary } from '@erp/components/PanelBoundary';
 import { RefreshButton } from '@erp/components/RefreshButton';
+import { RecordActions, RecordTab, useRecordTabs } from '@erp/components/RecordExtensions';
 import { Segments } from '@erp/components/Segments';
-import { holdsStock, productTab, PRODUCT_TABS, type ProductTab } from '../lib/product';
+import { holdsStock, isBundle, productTab, PRODUCT_TABS } from '../lib/product';
 import {
   ProductFigures,
   ProductPager,
@@ -33,6 +34,7 @@ import {
 } from './ProductDetailHeader';
 import { ProductMovementsTab } from './ProductMovementsTab';
 import { ProductOverviewTab } from './ProductOverviewTab';
+import { ProductPartsTab } from './ProductPartsTab';
 import { ProductPricingTab } from './ProductPricingTab';
 import { ProductStockTab } from './ProductStockTab';
 import { ProductSuppliersTab } from './ProductSuppliersTab';
@@ -40,6 +42,7 @@ import { ProductVariantsTab } from './ProductVariantsTab';
 
 const PRODUCT_FIELDS = [
   'id',
+  'custom_fields',
   'name',
   'sku',
   'barcode',
@@ -63,6 +66,8 @@ const PRODUCT_FIELDS = [
   'brand_id',
   'supplier_id',
   'available_in_pos',
+  'requires_age_verification',
+  'min_age',
   'lead_time_days',
   'updated_at',
 ];
@@ -70,6 +75,7 @@ const PRODUCT_FIELDS = [
 /** The reads behind the tab panels, by key prefix: Refresh re-reads the open one too. */
 const panelReads = (id: string) => [
   `entity:Product:history:${id}`,
+  `product-parts:${id}`,
   `entity:StockLevel:product:${id}`,
   `entity:StockMovement:product:${id}:`,
   `entity:ProductVariant:of:${id}:`,
@@ -89,7 +95,8 @@ export default function ProductDetailPage() {
   const { id = '' } = useParams<{ id: string }>();
   const navigate = useNavigate();
   const [rawTab, setTabParam] = useQueryParam('tab', '');
-  const tab = productTab(rawTab);
+  const addedTabs = useRecordTabs('Product');
+  const tab = addedTabs.find((t) => t.value === rawTab)?.value ?? productTab(rawTab);
   const can = useErpCan();
   const currency = useErpCurrency();
   const enabled = useErpBootstrap().data?.enabledModules;
@@ -151,7 +158,7 @@ export default function ProductDetailPage() {
     variantCount.reload();
     for (const prefix of panelReads(id)) invalidateErpResources(prefix);
   };
-  const setTab = (next: ProductTab) => setTabParam(next, { push: true });
+  const setTab = (next: string) => setTabParam(next, { push: true });
 
   if (product.error && !p) {
     return (
@@ -209,14 +216,21 @@ export default function ProductDetailPage() {
     if (target)
       void navigate(`${erpModulePath('catalog', `products/${target}`)}${tab ? `?tab=${tab}` : ''}`);
   };
-  const tabs = PRODUCT_TABS.filter((t) =>
-    t.value === 'stock' ? stockVisible : t.value === 'movements' ? movementsVisible : true,
-  ).map((t) =>
-    t.value === 'variants' && variantCount.data !== undefined
-      ? { ...t, count: variantCount.data }
-      : t,
-  );
-  const activeTab: ProductTab = tabs.some((t) => t.value === tab) ? tab : '';
+  const tabs: readonly { value: string; label: string; count?: number }[] = [
+    ...PRODUCT_TABS.filter((t) =>
+      t.value === 'stock'
+        ? stockVisible
+        : t.value === 'movements'
+          ? movementsVisible
+          : t.value !== 'parts' || stocked || isBundle(p),
+    ).map((t) =>
+      t.value === 'variants' && variantCount.data !== undefined
+        ? { ...t, count: variantCount.data }
+        : t,
+    ),
+    ...addedTabs,
+  ];
+  const activeTab = tabs.some((t) => t.value === tab) ? tab : '';
   const tabLabel = tabs.find((t) => t.value === activeTab)?.label ?? 'Overview';
 
   return (
@@ -250,6 +264,7 @@ export default function ProductDetailPage() {
               Adjust stock
             </ButtonLink>
           )}
+          <RecordActions entity="Product" record={p} onChanged={reload} />
           <RefreshButton
             loading={product.loading || stats.loading}
             onClick={reload}
@@ -316,12 +331,16 @@ export default function ProductDetailPage() {
           {activeTab === 'variants' && (
             <ProductVariantsTab product={p} currency={currency} showStock={stockVisible} />
           )}
+          {activeTab === 'parts' && (
+            <ProductPartsTab key={id} product={p} currency={currency} showStock={showStock} />
+          )}
           {activeTab === 'stock' && (
             <ProductStockTab product={p} hasVariants={(variantCount.data ?? 0) > 0} />
           )}
           {activeTab === 'movements' && <ProductMovementsTab product={p} />}
           {activeTab === 'suppliers' && <ProductSuppliersTab product={p} currency={currency} />}
           {activeTab === 'pricing' && <ProductPricingTab product={p} currency={currency} />}
+          <RecordTab entity="Product" record={p} tab={activeTab} onChanged={reload} />
         </PanelBoundary>
       </ErpStack>
     </ErpPage>

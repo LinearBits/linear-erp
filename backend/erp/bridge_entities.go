@@ -25,8 +25,6 @@ const (
 	maxERPRecordLimit     = 50
 )
 
-// mcpBlockedEntities excludes security, identity, credential, session, and
-// platform-control entities from MCP even for tenant owners or admins.
 type erpEntitySession struct {
 	ws        WorkspaceSummary
 	companyID string
@@ -83,9 +81,12 @@ func (r *Runtime) openERPEntitySession(
 	if targetCompany == "" {
 		return nil, &erpcontract.ClientError{Status: 400, Message: "companyId is required for this workspace"}
 	}
-	cl, err := r.resolveTenantSessionClaims(ctx, profileID, verifiedEmail, ws.TenantID, targetCompany)
+	cl, err := r.resolveTenantSessionClaims(ctx, profileID, verifiedEmail, ws.TenantID, targetCompany, erpcontract.SignInFrom(ctx).At)
 	if err != nil {
 		return nil, toMCPClientError(err)
+	}
+	if err := r.checkHostAccess(ctx, cl.TenantID, cl.UserID); err != nil {
+		return nil, err
 	}
 	scoped := memberScope(ctx, cl)
 	if silent {

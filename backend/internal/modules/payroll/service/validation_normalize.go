@@ -1,8 +1,10 @@
 package service
 
 import (
+	"slices"
 	"strings"
 
+	payrolltypes "github.com/LinearBits/linear-erp/internal/modules/payroll/types"
 	"github.com/LinearBits/linear-erp/internal/pkg/conv"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 )
@@ -80,6 +82,34 @@ func normalizeSalaryComponentActive(data map[string]any) error {
 	return nil
 }
 
+// normalizeStatutoryCode checks which scheme a component belongs to by law.
+// Blank is none (stored as NULL).
+func normalizeStatutoryCode(data map[string]any) error {
+	raw, ok := data["statutory_code"]
+	if !ok {
+		return nil
+	}
+	code := strings.ToLower(strings.TrimSpace(conv.AsString(raw)))
+	if code == "" {
+		data["statutory_code"] = nil
+		return nil
+	}
+	if !slices.Contains(payrolltypes.StatutoryCodes, code) {
+		return apperr.Validation("statutory_code must be one of " + strings.Join(payrolltypes.StatutoryCodes, ", ") + ", or blank")
+	}
+	data["statutory_code"] = code
+	return refuseStatutoryEarning(data)
+}
+
+// refuseStatutoryEarning keeps the code to what goes to an authority: an
+// earning is the employee's own.
+func refuseStatutoryEarning(data map[string]any) error {
+	if data["component_type"] == "earning" && strings.TrimSpace(conv.AsString(data["statutory_code"])) != "" {
+		return apperr.Validation("a statutory scheme belongs to a deduction or an employer contribution, not to an earning")
+	}
+	return nil
+}
+
 // normalizeDeductBeforeTax checks deduct_before_tax. A new employee social
 // insurance deduction that does not say is deducted before tax: in Egypt the
 // employee's share reduces taxable pay.
@@ -92,7 +122,8 @@ func normalizeDeductBeforeTax(data map[string]any, create bool) error {
 		return nil
 	}
 	if create {
-		data["deduct_before_tax"] = data["component_type"] == "deduction" && isSocialInsuranceName(conv.AsString(data["name"]))
+		data["deduct_before_tax"] = data["component_type"] == "deduction" &&
+			(data["statutory_code"] == "social_insurance" || isSocialInsuranceName(conv.AsString(data["name"])))
 	}
 	return nil
 }

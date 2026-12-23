@@ -1,6 +1,7 @@
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useAppRuntime } from '@/lib/runtime/RuntimeContext';
+import { LIVE_QUERY } from '@erp-platform/api/liveQuery';
 import {
   DownloadIcon,
   LockIcon,
@@ -72,6 +73,7 @@ export default function PosTerminalPage() {
   const [terminal, setTerminal] = useState<PairedTerminal | null>(null);
   const [cashiers, setCashiers] = useState<readonly TerminalCashier[]>([]);
   const [quickPinEnabled, setQuickPinEnabled] = useState(false);
+  const [clockEnabled, setClockEnabled] = useState(false);
   const [offlineReadyIds, setOfflineReadyIds] = useState<ReadonlySet<string>>(() => new Set());
   const [lastCashierId, setLastCashierId] = useState('');
   const [loadingCashiers, setLoadingCashiers] = useState(false);
@@ -109,6 +111,7 @@ export default function PosTerminalPage() {
         const roster = await fetchTerminalRoster();
         setCashiers(roster.cashiers);
         setQuickPinEnabled(roster.quickPinEnabled);
+        setClockEnabled(roster.clockEnabled);
         setFromDevice(false);
         if (target) {
           void keepTill(target, roster.cashiers);
@@ -158,13 +161,11 @@ export default function PosTerminalPage() {
             verified: null as PairedTerminal | null,
             offlineTill: till && known.length > 0 ? till : null,
             offlineKnown: known,
-            error:
-              till && known.length > 0 ? null : errorText(err, 'Could not reach the server.'),
+            error: till && known.length > 0 ? null : errorText(err, 'Could not reach the server.'),
           };
         }
       },
-      retry: false,
-      staleTime: Infinity,
+      ...LIVE_QUERY,
     },
     runtime.queryClient,
   );
@@ -251,7 +252,7 @@ export default function PosTerminalPage() {
       queryKey: ['erp', 'pos', 'idle-minutes', registerId],
       queryFn: ({ signal }) => fetchIdleMinutes(registerId, signal),
       enabled: unlocked && Boolean(registerId),
-      retry: false,
+      ...LIVE_QUERY,
     },
     runtime.queryClient,
   );
@@ -430,6 +431,7 @@ export default function PosTerminalPage() {
           onSignedIn={signedIn}
           offlineUnlock={(input) => unlockOffline(terminal, input)}
           quickPinEnabled={quickPinEnabled}
+          clockEnabled={clockEnabled}
           offline={!online || fromDevice}
           offlineReadyIds={offlineReadyIds}
           lastCashierId={lastCashierId}

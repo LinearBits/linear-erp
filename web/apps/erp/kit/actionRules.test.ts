@@ -57,12 +57,19 @@ describe('notViewersOwn', () => {
     expect(offered({ employee_id: '' }, { ...me, employeeIds: [''] })).toBe(true);
   });
 
-  it('lets a platform administrator decide their own under the shared rule', () => {
+  it('offers administrators their own under the shared rule', () => {
     const shared = action(notSelfApproved('Not yours'));
     expect(actionAvailable(shared, { submitted_by: 'u-me' }, me)).toBe(false);
     expect(
       actionAvailable(shared, { submitted_by: 'u-me' }, { ...me, roles: ['platform_admin'] }),
     ).toBe(true);
+    // Whether nobody else could is the server's to know.
+    expect(
+      actionAvailable(shared, { submitted_by: 'u-me' }, { ...me, roles: ['company_admin'] }),
+    ).toBe(true);
+    expect(actionAvailable(shared, { submitted_by: 'u-me' }, { ...me, roles: ['manager'] })).toBe(
+      false,
+    );
   });
 });
 

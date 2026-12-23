@@ -18,6 +18,7 @@ import (
 	"github.com/LinearBits/linear-erp/internal/platform/logging"
 	"github.com/LinearBits/linear-erp/internal/platform/observability"
 	"github.com/LinearBits/linear-erp/internal/platform/store"
+	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 )
 
 type PostgresRepository struct {
@@ -345,6 +346,33 @@ func (r *PostgresRepository) ListInteractions(
 	return customertypes.ListResult[customertypes.CustomerInteraction]{Items: items, Total: total}, nil
 }
 
+// CollectionContacts implements CustomerRepository.
+func (r *PostgresRepository) CollectionContacts(ctx context.Context, tenantID, companyID string, customerIDs []string, perCustomer int) ([]customertypes.CustomerInteraction, error) {
+	ctx = r.ReadCtx(ctx)
+	if err := r.ResolveScope(ctx, &tenantID, &companyID); err != nil {
+		return nil, err
+	}
+	rows, err := r.Querier(ctx).Query(ctx, `
+		SELECT c.entity_id, c.channel, c.collection_outcome, to_char(c.promised_date, 'YYYY-MM-DD'),
+			COALESCE(c.body, ''), COALESCE(c.performed_by_name, ''), c.created_at
+		FROM (
+			SELECT i.*, row_number() OVER (PARTITION BY i.entity_id ORDER BY i.created_at DESC, i.id) AS place
+			FROM customer_interactions i
+			WHERE i.tenant_id = $1::uuid AND i.company_id = $2 AND i.entity_type = 'customer' AND i.entity_id = ANY($3::text[])
+				AND i.collection_outcome IS NOT NULL AND i.deleted_at IS NULL
+		) c
+		WHERE c.place <= $4
+		ORDER BY c.created_at DESC, c.id`, tenantID, companyID, customerIDs, perCustomer)
+	if err != nil {
+		return nil, apperr.Wrap("list contacts about late payment", err)
+	}
+	return pgx.CollectRows(rows, func(row pgx.CollectableRow) (customertypes.CustomerInteraction, error) {
+		var c customertypes.CustomerInteraction
+		err := row.Scan(&c.EntityID, &c.Channel, &c.CollectionOutcome, &c.PromisedDate, &c.Body, &c.PerformedByName, &c.CreatedAt)
+		return c, err
+	})
+}
+
 // DeleteInteraction soft-deletes a single interaction.
 func (r *PostgresRepository) DeleteInteraction(ctx context.Context, tenantID, companyID, id string) error {
 	if err := r.ResolveScope(ctx, &tenantID, &companyID); err != nil {
@@ -361,4 +389,13 @@ func (r *PostgresRepository) DeleteInteraction(ctx context.Context, tenantID, co
 		return apperr.Wrap("customer delete interaction", err)
 	}
 	return nil
+}
+
+// CustomerPageOpen reports whether the company's customer page is open.
+func (r *PostgresRepository) CustomerPageOpen(ctx context.Context) (bool, error) {
+	scope := tenant.FromContext(ctx)
+	var open bool
+	err := db.Querier(ctx, r.Pool).QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM customer_pages WHERE tenant_id = $1 AND company_id = $2 AND is_open)`,
+		scope.TenantID, scope.CompanyID).Scan(&open)
+	return open, err
 }

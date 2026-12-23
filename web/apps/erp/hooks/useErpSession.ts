@@ -2,11 +2,8 @@ import { useCallback, useSyncExternalStore } from 'react';
 import { canAccessPermission, type PermissionMap } from '@linearbits/sdk';
 import { setCompanyTimeZone } from '@erp/kit/days';
 import '@erp/platform/rbacAliases';
-import {
-  fetchErpBootstrap,
-  type ErpBootstrap,
-  type ErpBootstrapCompany,
-} from '@erp-platform/api/client';
+import { fetchErpBootstrap } from '@erp-platform/api/client';
+import type { ErpBootstrap, ErpBootstrapCompany } from '@erp-platform/api/bootstrap';
 import {
   getErpSessionState,
   subscribeErpSession,

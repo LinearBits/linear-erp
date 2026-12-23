@@ -7,6 +7,7 @@ import (
 	"sync"
 
 	"github.com/LinearBits/linear-erp/internal/platform/entitypolicy"
+	"github.com/LinearBits/linear-erp/internal/platform/extensions"
 	"github.com/LinearBits/linear-erp/internal/platform/logging"
 )
 
@@ -21,8 +22,9 @@ var (
 // to their respective CRUD service implementations. This allows generic handlers
 // to find and use module-specific business logic.
 type ServiceRegistry struct {
-	services map[string]Service
-	mu       sync.RWMutex
+	services   map[string]Service
+	extensions *extensions.Registry
+	mu         sync.RWMutex
 }
 
 // NewServiceRegistry creates a new, empty ServiceRegistry.
@@ -30,6 +32,21 @@ func NewServiceRegistry() *ServiceRegistry {
 	return &ServiceRegistry{
 		services: make(map[string]Service),
 	}
+}
+
+// SetExtensions gives the registry the hooks for entities that have no service
+// of their own and are written through a generic one.
+func (r *ServiceRegistry) SetExtensions(registry *extensions.Registry) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.extensions = registry
+}
+
+// Extensions returns the hooks set by SetExtensions.
+func (r *ServiceRegistry) Extensions() *extensions.Registry {
+	r.mu.RLock()
+	defer r.mu.RUnlock()
+	return r.extensions
 }
 
 var defaultRegistry = NewServiceRegistry()

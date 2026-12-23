@@ -52,7 +52,7 @@ func TestRoleAssignmentDirectoryPaginatesGroupsWithinScope(t *testing.T) {
 			id text PRIMARY KEY, tenant_id uuid, company_id text, role_id text, role_type text,
 			auth_user_id text, status text, is_active boolean DEFAULT true, is_default boolean DEFAULT false,
 			created_at timestamptz DEFAULT NOW(), deleted_at timestamptz, approval_note text,
-			valid_from timestamptz, expires_at timestamptz
+			valid_from timestamptz, expires_at timestamptz, warehouse_ids text[] NOT NULL DEFAULT '{}'
 		);
 		INSERT INTO users VALUES
 			('early-user', '11111111-1111-1111-1111-111111111111', 'Dina Jones', 'hidden%dina@example.invalid', NULL),

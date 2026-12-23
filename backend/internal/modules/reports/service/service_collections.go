@@ -9,6 +9,8 @@ import (
 	"golang.org/x/sync/errgroup"
 
 	"github.com/LinearBits/linear-erp/internal/modules/reports/types"
+	"github.com/LinearBits/linear-erp/internal/pkg/collections"
+	"github.com/LinearBits/linear-erp/internal/platform/collectionsettings"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/logging"
 	"github.com/LinearBits/linear-erp/internal/platform/observability"
@@ -27,50 +29,51 @@ const (
 )
 
 // CollectionsRequest is the payload of getCollectionsWorklist. Left out, the
-// worklist holds the 50 heaviest accounts under the default policy.
+// worklist holds the 50 heaviest accounts under the company's policy.
 type CollectionsRequest struct {
 	TenantID  string `json:"tenant_id,omitempty"`
 	CompanyID string `json:"company_id,omitempty"`
 	// Limit caps the accounts listed (1 to 200).
 	Limit int `json:"limit"`
 	// Policy sets the days past due at which each stage starts: each from 1
-	// to 365 and later than the stage before it.
-	Policy *CollectionPolicy `json:"policy"`
+	// to 365 and later than the stage before it. Left out, the company's own
+	// (Settings > Late payments).
+	Policy *collections.Policy `json:"policy"`
 }
 
-func (r CollectionsRequest) policy() (CollectionPolicy, error) {
+func (r CollectionsRequest) policy(company collections.Policy) (collections.Policy, error) {
 	if r.Policy == nil {
-		return DefaultCollectionPolicy(), nil
+		return company, nil
 	}
 	p := *r.Policy
-	steps := []int{p.ReminderDays, p.SecondNoticeDays, p.FinalNoticeDays, p.EscalateDays}
-	for i, days := range steps {
-		if days < 1 || days > 365 {
-			return p, apperr.Validation("each collection stage must start from 1 to 365 days past due")
-		}
-		if i > 0 && days <= steps[i-1] {
-			return p, apperr.Validation("each collection stage must start later than the one before it")
-		}
+	if !p.Valid() {
+		return p, apperr.Validation("each collection stage must start from 1 to 365 days past due, and later than the one before it")
 	}
 	return p, nil
 }
 
 // CollectionEntry is one account of the worklist with who the customer is.
 type CollectionEntry struct {
-	CollectionAccount
+	collections.Account
 	Name  string `json:"name"`
 	Email string `json:"email"`
 	Phone string `json:"phone"`
 	// OverCreditLimit: the customer buys on credit and owes more than their
 	// limit.
 	OverCreditLimit bool `json:"over_credit_limit"`
+	// LastNotice is the last reminder emailed to the customer and LastContact
+	// the last call or message about late payment in their log.
+	LastNotice  *plugincaps.CollectionNotice  `json:"last_notice,omitempty"`
+	LastContact *plugincaps.CollectionContact `json:"last_contact,omitempty"`
 }
 
 // CollectionsWorklist is who to chase for payment, in order.
 type CollectionsWorklist struct {
-	AsOf    string            `json:"as_of"`
-	Policy  CollectionPolicy  `json:"policy"`
-	Summary CollectionSummary `json:"summary"`
+	AsOf    string              `json:"as_of"`
+	Policy  collections.Policy  `json:"policy"`
+	Summary collections.Summary `json:"summary"`
+	// Automatic: the company has reminders emailed by themselves.
+	Automatic bool `json:"automatic"`
 	// Accounts are the customers with something past due, the heaviest first,
 	// cut to the limit.
 	Accounts []CollectionEntry `json:"accounts"`
@@ -79,18 +82,14 @@ type CollectionsWorklist struct {
 }
 
 // GetCollectionsWorklist ranks the customers with receivables past due (see
-// BuildCollections) from the open items finance has now, on the company's
+// collections.Build) from the open items finance has now, on the company's
 // calendar, with each customer's contact details and whether they are over
-// their credit limit. It names the stage each account has reached; it sends
-// nothing.
+// their credit limit, the last reminder they were sent and the last call about
+// it. It names the stage each account has reached; it sends nothing.
 func (s *DefaultReportService) GetCollectionsWorklist(ctx context.Context, req CollectionsRequest) (*CollectionsWorklist, error) {
 	ctx, span := observability.StartServiceSpan(ctx, "service.DefaultReportService.GetCollectionsWorklist")
 	defer span.End()
 	if err := s.requireCompanyWideScope(ctx); err != nil {
-		return nil, err
-	}
-	policy, err := req.policy()
-	if err != nil {
 		return nil, err
 	}
 	limit := req.Limit
@@ -105,6 +104,14 @@ func (s *DefaultReportService) GetCollectionsWorklist(ctx context.Context, req C
 	if err != nil {
 		return nil, logging.LogAndReturn(ctx, "reports.collections.scope_resolve_failed", fmt.Errorf("resolve report scope: %w", err))
 	}
+	settings, err := collectionsettings.Load(ctx, s.repo, resolved.CompanyID)
+	if err != nil {
+		return nil, logging.LogAndReturn(ctx, "reports.collections.settings_failed", fmt.Errorf("late payment settings: %w", err))
+	}
+	policy, err := req.policy(settings.Policy)
+	if err != nil {
+		return nil, err
+	}
 	loc := s.companyLocation(ctx, resolved.CompanyID)
 	now := time.Now().In(loc)
 	today := calendarDay(now, loc)
@@ -112,35 +119,50 @@ func (s *DefaultReportService) GetCollectionsWorklist(ctx context.Context, req C
 	if err != nil {
 		return nil, logging.LogAndReturn(ctx, "reports.collections.open_items_failed", fmt.Errorf("receivable open items: %w", err))
 	}
-	docs := make([]OpenDoc, 0, len(items))
+	docs := make([]collections.Doc, 0, len(items))
 	for _, it := range items {
-		doc := OpenDoc{ID: it.ID, Number: it.Number, PartyID: it.PartyID, Amount: it.Amount}
-		if !it.Date.IsZero() {
-			doc.Date = documentDay(it.Date, loc)
-		}
-		if !it.DueDate.IsZero() {
-			doc.Due = documentDay(it.DueDate, loc)
-		}
-		if doc.Date.IsZero() && doc.Due.IsZero() {
-			// A document with no date at all is due now.
-			doc.Date = today
-		}
-		docs = append(docs, doc)
+		docs = append(docs, collections.NewDoc(it.ID, it.Number, it.PartyID, it.Date, it.DueDate, it.Amount, loc, today))
 	}
 	_, decimals := s.companyAging(ctx, resolved.CompanyID)
-	accounts, summary := BuildCollections(docs, today, policy, collectionInvoicesPerAccount, decimals)
+	accounts, summary := collections.Build(docs, today, policy, collectionInvoicesPerAccount, decimals)
 	out := &CollectionsWorklist{
-		AsOf: today.Format(time.DateOnly), Policy: policy, Summary: summary,
+		AsOf: today.Format(time.DateOnly), Policy: policy, Summary: summary, Automatic: settings.Automatic,
 		Accounts: make([]CollectionEntry, 0, min(limit, len(accounts))),
 	}
 	if len(accounts) > limit {
 		accounts, out.Truncated = accounts[:limit], true
 	}
 	for _, account := range accounts {
-		out.Accounts = append(out.Accounts, CollectionEntry{CollectionAccount: account})
+		out.Accounts = append(out.Accounts, CollectionEntry{Account: account})
 	}
 	s.nameAccounts(ctx, out.Accounts)
+	if err := s.addCollectionActivity(ctx, resolved.TenantID, resolved.CompanyID, out.Accounts); err != nil {
+		return nil, logging.LogAndReturn(ctx, "reports.collections.activity_failed", fmt.Errorf("reminders sent: %w", err))
+	}
 	return out, nil
+}
+
+// addCollectionActivity adds the last reminder and the last contact of each
+// account's customer.
+func (s *DefaultReportService) addCollectionActivity(ctx context.Context, tenantID, companyID string, accounts []CollectionEntry) error {
+	ids := make([]string, 0, len(accounts))
+	for _, account := range accounts {
+		if account.PartyID != "" {
+			ids = append(ids, account.PartyID)
+		}
+	}
+	if len(ids) == 0 {
+		return nil
+	}
+	activity, err := s.financeLookup.CollectionActivity(ctx, tenantID, companyID, ids)
+	if err != nil {
+		return err
+	}
+	for i := range accounts {
+		last := activity[accounts[i].PartyID]
+		accounts[i].LastNotice, accounts[i].LastContact = last.Notice, last.Contact
+	}
+	return nil
 }
 
 // nameAccounts fills in who each account's customer is, a few at a time. A

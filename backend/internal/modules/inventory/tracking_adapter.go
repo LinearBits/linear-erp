@@ -23,20 +23,13 @@ const insertSerialSQL = `INSERT INTO serial_numbers (
 				) VALUES (gen_random_uuid()::text, $1::uuid, $2, $3, NULLIF($4, ''), $5, $6, 'available',
 					NULLIF($7, ''), $8, jsonb_build_object('goods_receipt_id', $9::text), NULLIF($10, ''))`
 
-const upsertBatchSQL = `INSERT INTO batches (id, tenant_id, company_id, product_id, batch_number, expiry_date, quantity, status, created_by_id)
-			VALUES (gen_random_uuid()::text, $1::uuid, $2, $3, $4, NULLIF($5, '')::date, $6, 'active', NULLIF($7, ''))
-			ON CONFLICT (tenant_id, company_id, product_id, batch_number) WHERE deleted_at IS NULL
-			DO UPDATE SET quantity = COALESCE(batches.quantity, 0) + EXCLUDED.quantity, status = 'active',
-				expiry_date = COALESCE(batches.expiry_date, EXCLUDED.expiry_date), updated_at = NOW()
-			RETURNING COALESCE(to_char(expiry_date, 'YYYY-MM-DD'), '')`
-
 type inventoryTrackingPort struct {
 	pool     db.Pool
 	products service.StockFactsSource
 }
 
 // NewInventoryTrackingPort loads product tracking flags (catalog's, through
-// products) and records serials/batches.
+// products) and records serials.
 func NewInventoryTrackingPort(pool db.Pool, products service.StockFactsSource) plugincaps.InventoryTrackingPort {
 	return &inventoryTrackingPort{pool: pool, products: products}
 }
@@ -120,18 +113,6 @@ func (p *inventoryTrackingPort) RecordTracking(ctx context.Context, tenantID, co
 				}
 				return fmt.Errorf("register serial number: %w", err)
 			}
-		}
-		if l.BatchNumber == "" {
-			continue
-		}
-		var storedExpiry string
-		if err := q.QueryRow(ctx, upsertBatchSQL,
-			tenantID, companyID, l.ProductID, l.BatchNumber, l.ExpiryDate, l.Quantity, userID,
-		).Scan(&storedExpiry); err != nil {
-			return fmt.Errorf("add to batch %s: %w", l.BatchNumber, err)
-		}
-		if l.ExpiryDate != "" && storedExpiry != l.ExpiryDate {
-			return apperr.Conflict(fmt.Sprintf("batch %s already expires on %s, not %s", l.BatchNumber, storedExpiry, l.ExpiryDate))
 		}
 	}
 	return nil

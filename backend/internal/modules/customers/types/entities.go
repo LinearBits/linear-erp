@@ -35,8 +35,10 @@ type Customer struct {
 	// StoreCreditBalance is store credit the store owes the customer; only the
 	// store_credit tender spends it and it never offsets AccountBalance.
 	StoreCreditBalance float64 `json:"store_credit_balance" db:"store_credit_balance"`
-	CreditLimit        float64 `json:"credit_limit"      db:"credit_limit"`
-	AllowCredit        bool    `json:"allow_credit"      db:"allow_credit"`
+	// MergedIntoID is the customer this card was joined to; only a merge sets it.
+	MergedIntoID string  `json:"merged_into_id,omitempty" db:"merged_into_id"`
+	CreditLimit  float64 `json:"credit_limit"      db:"credit_limit"`
+	AllowCredit  bool    `json:"allow_credit"      db:"allow_credit"`
 	// RequestedCreditLimit is a credit limit change waiting for approval.
 	RequestedCreditLimit *float64 `json:"requested_credit_limit,omitempty" db:"requested_credit_limit"`
 	Tags                 []string `json:"tags"              db:"tags"`
@@ -68,17 +70,23 @@ type CustomerTransaction struct {
 // Direction is "inbound" (contact initiated), "outbound" (staff initiated), or
 // "internal" (staff-to-staff note about the contact).
 type CustomerInteraction struct {
-	ID                 string     `json:"id"                       db:"id"`
-	TenantID           string     `json:"tenant_id"                db:"tenant_id"`
-	CompanyID          string     `json:"company_id"               db:"company_id"`
-	EntityType         string     `json:"entity_type"              db:"entity_type"`
-	EntityID           string     `json:"entity_id"                db:"entity_id"`
-	Channel            string     `json:"channel"                  db:"channel"`
-	Direction          string     `json:"direction"                db:"direction"`
-	Subject            string     `json:"subject"                  db:"subject"`
-	Body               string     `json:"body"                     db:"body"`
-	Outcome            string     `json:"outcome"                  db:"outcome"`
-	FollowUpAt         *time.Time `json:"follow_up_at,omitempty"   db:"follow_up_at"`
+	ID         string     `json:"id"                       db:"id"`
+	TenantID   string     `json:"tenant_id"                db:"tenant_id"`
+	CompanyID  string     `json:"company_id"               db:"company_id"`
+	EntityType string     `json:"entity_type"              db:"entity_type"`
+	EntityID   string     `json:"entity_id"                db:"entity_id"`
+	Channel    string     `json:"channel"                  db:"channel"`
+	Direction  string     `json:"direction"                db:"direction"`
+	Subject    string     `json:"subject"                  db:"subject"`
+	Body       string     `json:"body"                     db:"body"`
+	Outcome    string     `json:"outcome"                  db:"outcome"`
+	FollowUpAt *time.Time `json:"follow_up_at,omitempty"   db:"follow_up_at"`
+	// FollowedUpAt is when somebody did it.
+	FollowedUpAt *time.Time `json:"followed_up_at,omitempty" db:"followed_up_at"`
+	// What came of a contact about late payment, and the day (YYYY-MM-DD) the
+	// customer promised to pay.
+	CollectionOutcome  *string    `json:"collection_outcome,omitempty" db:"collection_outcome"`
+	PromisedDate       *string    `json:"promised_date,omitempty"  db:"promised_date"`
 	PerformedBy        string     `json:"performed_by"             db:"performed_by"`
 	PerformedByName    string     `json:"performed_by_name"        db:"performed_by_name"`
 	SharedWithCustomer bool       `json:"shared_with_customer"     db:"shared_with_customer"`

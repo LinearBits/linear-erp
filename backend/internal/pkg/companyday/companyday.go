@@ -51,6 +51,15 @@ func Date(t time.Time, loc *time.Location) time.Time {
 	return time.Date(y, m, d, 0, 0, 0, 0, time.UTC)
 }
 
+// OfDocument is the calendar date of a document's date. Date pickers store a
+// calendar date as midnight UTC, which is taken as that date as it is.
+func OfDocument(t time.Time, loc *time.Location) time.Time {
+	if u := t.UTC(); u.Hour() == 0 && u.Minute() == 0 && u.Second() == 0 && u.Nanosecond() == 0 {
+		return u
+	}
+	return Date(t, loc)
+}
+
 // Today is now's calendar date for the company (see Date).
 func Today(ctx context.Context, reader CompanyReader, companyID string, now time.Time) time.Time {
 	return Date(now, Location(ctx, reader, companyID))
@@ -59,4 +68,21 @@ func Today(ctx context.Context, reader CompanyReader, companyID string, now time
 // TodayString is Today as YYYY-MM-DD.
 func TodayString(ctx context.Context, reader CompanyReader, companyID string, now time.Time) string {
 	return Today(ctx, reader, companyID, now).Format(time.DateOnly)
+}
+
+// Over reports whether a calendar day (a DATE column: a time, or text that
+// starts YYYY-MM-DD) is before today. No day, or one that cannot be read, is
+// never over.
+func Over(day any, today time.Time) bool {
+	d := Date(conv.ToTime(day), time.UTC)
+	return !conv.ToTime(day).IsZero() && d.Before(Date(today, time.UTC))
+}
+
+// End is the instant a calendar day ends for a company in loc.
+func End(day time.Time, loc *time.Location) time.Time {
+	if loc == nil {
+		loc = time.UTC
+	}
+	y, m, d := day.Date()
+	return time.Date(y, m, d+1, 0, 0, 0, 0, loc)
 }

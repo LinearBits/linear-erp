@@ -5,13 +5,13 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"slices"
 	"strings"
 	"time"
 
 	"golang.org/x/crypto/bcrypt"
 
 	"github.com/LinearBits/linear-erp/internal/modules/auth/types" //nolint:depguard
-	"github.com/LinearBits/linear-erp/internal/pkg/conv"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/identity"
 	"github.com/LinearBits/linear-erp/internal/platform/logging"
@@ -63,6 +63,14 @@ var approverTierRoles = map[string]bool{
 	"admin":          true,
 	"manager":        true,
 	"supervisor":     true,
+}
+
+// rolesSatisfyApproverFilter reports whether any role the person holds carries
+// the approver authority of roleSatisfiesApproverFilter.
+func rolesSatisfyApproverFilter(roles []string, approverRoleFilter string) bool {
+	return slices.ContainsFunc(roles, func(role string) bool {
+		return roleSatisfiesApproverFilter(role, approverRoleFilter)
+	})
 }
 
 // roleSatisfiesApproverFilter reports whether the given role meets the approver
@@ -125,7 +133,7 @@ func (s *Service) VerifyManagerCredentials(
 	authUserID := manager.ID
 
 	// 4. Check that the authenticated user has POS access at all
-	if err := s.checkPOSRoleAccess(ctx, authUserID); err != nil {
+	if err := s.checkPOSRoleAccess(ctx, authUserID, req.RegisterID); err != nil {
 		logging.InfraEvent(ctx, slog.LevelWarn, "pos.role_access.denied",
 			slog.String("module", "auth"),
 			slog.String("operation", "VerifyManagerCredentials"),
@@ -141,18 +149,16 @@ func (s *Service) VerifyManagerCredentials(
 	// "manager_only". The default "approver" filter must also reject roles
 	// that lack approval authority (cashier/sales_rep/inventory_*), so a
 	// cashier's email+password is never accepted as a valid approver.
-	role, roleErr := s.userRepo.GetEffectiveRoleForUser(ctx, authUserID)
-	if roleErr != nil || !roleSatisfiesApproverFilter(role, req.ApproverRoleFilter) {
-		return types.AuthActionResponse{}, apperr.Forbidden(
-			"insufficient_role: a manager or supervisor role is required to approve this action",
-		)
+	roles, elsewhere, roleErr := s.approverRoles(ctx, authUserID, req.RegisterID)
+	if roleErr != nil || !rolesSatisfyApproverFilter(roles, req.ApproverRoleFilter) {
+		return types.AuthActionResponse{}, refuseApprover(elsewhere)
 	}
 
 	// 6. Look up linked employee record for company matching and response enrichment
 	employee := s.findEmployeeWithFallback(ctx, map[string]any{"user_id": authUserID})
 	// As for a PIN approval: someone who no longer works here (left, on
 	// leave, suspended) approves nothing, whatever their login still allows.
-	if employee != nil && !identity.EmploymentWorksTill(conv.AsString(employee["employment_status"])) {
+	if employee != nil && !identity.EmployeeWorksTill(ctx, s.crud, employee, time.Now()) {
 		return types.AuthActionResponse{}, apperr.Forbidden("insufficient_role: the approver is not an active employee of this company")
 	}
 	if employee != nil && req.CompanyID != "" {

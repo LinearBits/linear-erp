@@ -215,7 +215,7 @@ func (s *DefaultService) RefundExchangeCredit(ctx context.Context, req RefundExc
 			return err
 		}
 
-		journalStatus, err := s.postExchangeRefundJournal(txCtx, companyID, returnID, number, d, earlier, left, tenders)
+		journalStatus, err := s.postExchangeRefundJournal(txCtx, companyID, returnID, number, registerID, d, earlier, left, tenders)
 		if err != nil {
 			return err
 		}
@@ -342,7 +342,7 @@ func (s *DefaultService) shrinkExchangeCreditPayment(
 // the return's own journal.
 func (s *DefaultService) postExchangeRefundJournal(
 	ctx context.Context,
-	companyID, returnID, number string,
+	companyID, returnID, number, registerID string,
 	decimals, sequence int,
 	amount float64,
 	tenders []returnRefundTender,
@@ -365,6 +365,7 @@ func (s *DefaultService) postExchangeRefundJournal(
 		ReferenceID:     returnID,
 		ReferenceNumber: number,
 		JournalType:     "return",
+		CostSource:      plugincaps.CostSource{RegisterID: registerID},
 	}
 	out, err := s.submitJournal(ctx, types.JournalSourceReturn, sourceID, number, req, false)
 	if err != nil {

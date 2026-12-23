@@ -73,7 +73,7 @@ func (p *payrollRunPort) approvePayrollRun(ctx context.Context, req payrolltypes
 		return payrolltypes.PayrollRunResult{}, false, err
 	}
 	// Approving a run that pays yourself is approving your own pay.
-	if paid, err := p.approverIsPaidOnRun(ctx, crud, req.CompanyID, approver, allSlips); err != nil {
+	if paid, err := p.approverIsPaidOnRun(ctx, req.CompanyID, approver, allSlips); err != nil {
 		return payrolltypes.PayrollRunResult{}, false, err
 	} else if paid {
 		if err := p.soleApproverError(ctx); err != nil {
@@ -112,8 +112,12 @@ func (p *payrollRunPort) finalizeApproval(ctx context.Context, req payrolltypes.
 		return payrolltypes.PayrollRunResult{}, apperr.Validation("payroll run has no payslips to approve; cancel it instead")
 	}
 
+	costs, err := departmentCosts(ctx, crud, p.pool, req.TenantID, req.CompanyID, run, payslips, totals)
+	if err != nil {
+		return payrolltypes.PayrollRunResult{}, err
+	}
 	journalEntryID := ""
-	if lines := accrualLines(totals); len(lines) > 0 {
+	if lines := accrualLines(totals, costs); len(lines) > 0 {
 		entry := plugincaps.JournalEntryRequest{
 			CompanyID:       req.CompanyID,
 			Description:     "Payroll run " + firstNonEmpty(conv.FirstString(run, "run_number"), req.PayrollRunID),
@@ -124,16 +128,24 @@ func (p *payrollRunPort) finalizeApproval(ctx context.Context, req payrolltypes.
 			ReferenceNumber: conv.FirstString(run, "run_number"),
 			JournalType:     "payroll",
 		}
-		if payDate, err := time.Parse("2006-01-02", dateOnly(run["pay_date"])); err == nil {
-			entry.Date = payDate
+		booked := bookingDate(run)
+		if date, err := time.Parse(time.DateOnly, booked); err == nil {
+			entry.Date = date
 		}
 		posted, err := p.postJournal(ctx, entry, "payroll journal")
 		if err != nil {
-			return payrolltypes.PayrollRunResult{}, err
+			return payrolltypes.PayrollRunResult{}, explainClosedPeriod(err, booked)
 		}
 		journalEntryID = posted
 	}
 
+	bookedOn, err := time.Parse(time.DateOnly, bookingDate(run))
+	if err != nil {
+		bookedOn = time.Now().UTC()
+	}
+	if err := p.recoverLoans(ctx, req.CompanyID, req.PayrollRunID, bookedOn, totals.advanceRecovered, decimals); err != nil {
+		return payrolltypes.PayrollRunResult{}, err
+	}
 	if err := accrueLiabilities(ctx, crud, req.TenantID, req.CompanyID, totals); err != nil {
 		return payrolltypes.PayrollRunResult{}, err
 	}
@@ -192,7 +204,13 @@ func (p *payrollRunPort) finalizeApproval(ctx context.Context, req payrolltypes.
 // soleApproverError allows an owner or tenant admin to approve their own run
 // only when no other user of the company may approve payroll.
 func (p *payrollRunPort) soleApproverError(ctx context.Context) error {
-	refused := apperr.Forbidden("a payroll run must be approved by someone other than the user who ran it")
+	return p.soleApprover(ctx, "a payroll run must be approved by someone other than the user who ran it")
+}
+
+// soleApprover refuses, with refusal, a decision on the caller's own record
+// unless they are the owner or tenant admin nobody else can stand in for.
+func (p *payrollRunPort) soleApprover(ctx context.Context, refusal string) error {
+	refused := apperr.Forbidden(refusal)
 	scope := tenant.FromContext(ctx)
 	if !isOwnerOrTenantAdmin(scope.Role) && !isOwnerOrTenantAdmin(scope.BaseRoleType) {
 		return refused
@@ -215,17 +233,10 @@ func (p *payrollRunPort) soleApproverError(ctx context.Context) error {
 
 // approverIsPaidOnRun reports whether one of the run's payslips is the
 // approver's own (an employee of the company linked to the approving user).
-func (p *payrollRunPort) approverIsPaidOnRun(ctx context.Context, crud plugincaps.CRUDPort, companyID, approver string, slips []map[string]any) (bool, error) {
-	own := map[string]bool{}
-	if id := strings.TrimSpace(tenant.FromContext(ctx).EmployeeID); id != "" {
-		own[id] = true
-	}
-	employees, _, err := crud.List(ctx, "Employee", map[string]any{"company_id": companyID, "user_id": approver, "__skip_total": true}, 10, 0)
+func (p *payrollRunPort) approverIsPaidOnRun(ctx context.Context, companyID, approver string, slips []map[string]any) (bool, error) {
+	own, err := p.ownEmployeeIDs(ctx, companyID, approver)
 	if err != nil {
 		return false, err
-	}
-	for _, e := range employees {
-		own[conv.FirstString(e, "id")] = true
 	}
 	for _, slip := range slips {
 		if own[conv.FirstString(slip, "employee_id")] {

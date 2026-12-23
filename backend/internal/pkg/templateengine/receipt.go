@@ -42,9 +42,12 @@ var receiptLabels = map[string]map[string]string{
 		"product_unavailable": "Product unavailable", "walk_in": "Walk-in customer",
 		"date_format": "Jan 2, 2006 15:04",
 		"tender_cash": "Cash", "tender_card": "Card", "tender_store_credit": "Store credit",
-		"tender_account_credit": "Account credit", "tender_gift_card": "Gift card",
+		"tender_account_credit": "On account", "tender_gift_card": "Gift card",
 		"tender_loyalty": "Loyalty", "tender_exchange_credit": "Exchange credit",
 		"tender_mobile": "Mobile", "tender_bank_transfer": "Bank transfer",
+		"tender_mobile_payment": "Mobile wallet", "tender_check": "Cheque",
+		"order_type": "Order", "order_dine_in": "Dine in", "order_takeaway": "Takeaway", "order_delivery": "Delivery",
+		"service_charge": "Service charge", "serial_numbers": "Serial no.",
 	},
 	"ar": {
 		"receipt": "إيصال", "tax_invoice": "فاتورة ضريبية", "copy": "نسخة", "voided": "ملغاة",
@@ -59,6 +62,10 @@ var receiptLabels = map[string]map[string]string{
 		"tender_account_credit": "على الحساب", "tender_gift_card": "بطاقة هدية",
 		"tender_loyalty": "نقاط الولاء", "tender_exchange_credit": "رصيد استبدال",
 		"tender_mobile": "محفظة إلكترونية", "tender_bank_transfer": "تحويل بنكي",
+		"tender_mobile_payment": "محفظة إلكترونية", "tender_check": "شيك",
+		"tender_loyalty_points": "نقاط الولاء",
+		"order_type":            "نوع الطلب", "order_dine_in": "داخل المطعم", "order_takeaway": "سفري", "order_delivery": "توصيل",
+		"service_charge": "رسوم الخدمة", "serial_numbers": "الرقم التسلسلي",
 	},
 }
 
@@ -199,7 +206,7 @@ func receiptMoney(amount any, currency, label, sign string, _ *raymond.Options) 
 	if !ok {
 		return raymond.SafeString(raymond.Escape(fmt.Sprintf("%v %s", amount, currency)))
 	}
-	figure := sign + formatNumber(val, money.Decimals(currency))
+	figure := sign + money.Text(val, money.Decimals(currency))
 	if label == "" {
 		return raymond.SafeString(raymond.Escape(strings.TrimSpace(figure + " " + strings.ToUpper(strings.TrimSpace(currency)))))
 	}
@@ -309,6 +316,7 @@ const StandardReceipt = `<!DOCTYPE html>
   <div class="receipt-row"><span>{{labels.invoice}}</span><span dir="ltr">{{document.number}}</span></div>
   <div class="receipt-row"><span>{{labels.date}}</span><span dir="ltr">{{formatDate document.date document.date_format}}</span></div>
   {{#unless document.hide_cashier}}{{#if document.cashier}}<div class="receipt-row"><span>{{labels.cashier}}</span><span>{{document.cashier}}</span></div>{{/if}}{{/unless}}
+  {{#if document.order_type}}<div class="receipt-row"><span>{{labels.order_type}}</span><span>{{document.order_type}}</span></div>{{/if}}
   {{#unless document.hide_customer}}{{#if party.name}}<div class="receipt-row"><span>{{labels.customer}}</span><span>{{party.name}}</span></div>{{/if}}
   {{#if party.tax_id}}<div class="receipt-row"><span>{{labels.customer_tax_id}}</span><span>{{party.tax_id}}</span></div>{{/if}}{{/unless}}
 </div>

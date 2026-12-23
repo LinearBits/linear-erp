@@ -5,6 +5,7 @@ import (
 	"errors"
 	"strings"
 
+	"github.com/LinearBits/linear-erp/internal/modules/auth/access"
 	"github.com/LinearBits/linear-erp/internal/modules/auth/types" //nolint:depguard
 	"github.com/LinearBits/linear-erp/internal/pkg/conv"
 	"github.com/LinearBits/linear-erp/internal/platform/db"
@@ -12,7 +13,6 @@ import (
 	"github.com/LinearBits/linear-erp/internal/platform/identity"
 	"github.com/LinearBits/linear-erp/internal/platform/logging"
 	"github.com/LinearBits/linear-erp/internal/platform/rolelevel"
-	"github.com/LinearBits/linear-erp/internal/platform/stringutil"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 )
 
@@ -49,9 +49,10 @@ func (s *Service) tillPerson(ctx context.Context, scope tenant.Scope, employeeID
 	return employee, account, nil
 }
 
-// roleInCompany is the role the account holds in the caller's company, or
-// across the whole workspace.
-func (s *Service) roleInCompany(ctx context.Context, scope tenant.Scope, account *types.User) (string, error) {
+// tillRoleInCompany is the role the account works the till with in the caller's
+// company: the strongest it holds there, or across the whole workspace, that
+// opens a till. Without one it is the strongest role held, "" for none.
+func (s *Service) tillRoleInCompany(ctx context.Context, scope tenant.Scope, account *types.User) (string, error) {
 	held, err := s.userRepo.GetRoleForCompany(ctx, account.ID, strings.TrimSpace(scope.CompanyID))
 	if err == nil && held == nil {
 		held, err = s.userRepo.GetResolvedRoleIdentity(tenant.WithScope(ctx, scope), account.ID)
@@ -62,10 +63,16 @@ func (s *Service) roleInCompany(ctx context.Context, scope tenant.Scope, account
 	if err != nil {
 		return "", logging.LogInfraErrorAndReturn(ctx, "auth.pos_staff.role_failed", "auth.service", "get_role_for_company", err)
 	}
-	if held == nil {
+	grants := held.Grants()
+	for _, g := range grants {
+		if identity.RoleWorksTill(g.Base()) {
+			return g.Base(), nil
+		}
+	}
+	if len(grants) == 0 {
 		return "", nil
 	}
-	return stringutil.FirstNonEmpty(strings.TrimSpace(held.BaseRoleType), strings.TrimSpace(held.RoleType)), nil
+	return grants[0].Base(), nil
 }
 
 // errRoleFromAccount refuses a till role for a person whose ERP account decides
@@ -80,7 +87,7 @@ func errRoleFromAccount(role string) error {
 // account. An account whose role works a till keeps that role there; any other
 // lets the person in as a cashier.
 func (s *Service) admitMember(ctx context.Context, scope tenant.Scope, member *types.User, posRole string, access map[string]any) error {
-	role, err := s.roleInCompany(ctx, scope, member)
+	role, err := s.tillRoleInCompany(ctx, scope, member)
 	if err != nil {
 		return err
 	}
@@ -169,13 +176,13 @@ func (s *Service) tillRoleChange(ctx context.Context, resolved tenant.ResolvedSc
 		return "", nil
 	}
 	if !account.PosOnly {
-		role, err := s.roleInCompany(ctx, resolved.Scope, account)
+		role, err := s.tillRoleInCompany(ctx, resolved.Scope, account)
 		if err != nil {
 			return "", err
 		}
 		return "", errRoleFromAccount(role)
 	}
-	if !rolelevel.CanAssign(tenant.PolicyRole(resolved.Role), accountRole) {
+	if !rolelevel.CanAssign(tenant.PolicyRole(access.GrantingRole(ctx)), accountRole) {
 		return "", types.ErrCannotAssignRole
 	}
 	return posRole, nil
@@ -199,7 +206,7 @@ func (s *Service) RemovePosStaff(ctx context.Context, req types.RemovePosStaffRe
 		"allowed_warehouse_ids": []string{}, "allowed_register_ids": []string{},
 	}
 	if account != nil && !account.PosOnly {
-		role, err := s.roleInCompany(ctx, resolved.Scope, account)
+		role, err := s.tillRoleInCompany(ctx, resolved.Scope, account)
 		if err != nil {
 			return err
 		}

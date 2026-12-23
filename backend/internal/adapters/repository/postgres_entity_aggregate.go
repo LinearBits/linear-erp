@@ -22,7 +22,7 @@ func (r *PostgresEntityRepository) Count(ctx context.Context, entity string, fil
 	}
 	filters = normalizeAndScopeEntityFilters(ctx, entity, filters)
 
-	table, err := r.resolveTable(entity)
+	table, err := r.resolveReadTable(entity)
 	if err != nil {
 		return 0, err
 	}
@@ -66,11 +66,14 @@ func (r *PostgresEntityRepository) prepareSum(ctx context.Context, entity, colum
 	}
 	filters = normalizeAndScopeEntityFilters(ctx, entity, filters)
 	filters = entitypolicy.ApplyDefaultArchivedFilter(entity, filters)
-	table, err := r.resolveTable(entity)
+	table, err := r.resolveReadTable(entity)
 	if err != nil {
 		return "", nil, err
 	}
 	r.dropUnknownFilterColumns(ctx, table, filters)
+	if err := r.readCustomFilters(ctx, entity, filters); err != nil {
+		return "", nil, err
+	}
 	whereSQL, args, err := buildWhereClauseForEntity(entity, filters, 1)
 	if err != nil {
 		return "", nil, err
@@ -100,7 +103,7 @@ func (r *PostgresEntityRepository) MaxUpdatedAt(
 	}
 	filters = normalizeAndScopeEntityFilters(ctx, entity, filters)
 	filters = entitypolicy.ApplyDefaultArchivedFilter(entity, filters)
-	table, err := r.resolveTable(entity)
+	table, err := r.resolveReadTable(entity)
 	if err != nil {
 		return nil, err
 	}
@@ -111,6 +114,9 @@ func (r *PostgresEntityRepository) MaxUpdatedAt(
 		return nil, nil
 	}
 	r.dropUnknownFilterColumns(ctx, table, filters)
+	if err := r.readCustomFilters(ctx, entity, filters); err != nil {
+		return nil, err
+	}
 	whereSQL, args, err := buildWhereClauseForEntity(entity, filters, 1)
 	if err != nil {
 		return nil, err

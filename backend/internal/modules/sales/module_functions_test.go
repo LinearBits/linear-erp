@@ -17,15 +17,16 @@ import (
 func TestSalesManifestFunctionsMatchRegistry(t *testing.T) {
 	reg := functions.NewRegistry()
 	repo := crud.NewCRUDPort(testutil.NewMockEntityRepository())
-	svc := service.NewService(depstest.Complete(pluginkit.ServiceDeps{CRUD: repo,
+	deps := depstest.Complete(pluginkit.ServiceDeps{CRUD: repo,
 		Registry: func() pluginkit.ServiceRegistry {
 			r := pluginkit.NewServiceRegistry()
 			return r
 		}(),
 		EventBus: events.NewBus(),
-	}))
+	})
+	svc := service.NewService(deps)
 
-	service.RegisterFunctions(reg, svc)
+	NewModule(svc, deps).RegisterFunctions(reg)
 	bus := commands.NewBus(nil)
 	commandRegistry := pluginkit.NewServiceRegistry()
 	commandRegistry.Register(plugincaps.CapSalesCheckout, NewCheckoutPort(svc))

@@ -37,9 +37,12 @@ import { ShareSheet } from './ShareSheet';
 
 const WORKFLOW = { id: 'w1', name: 'Invoice reminders' };
 
+/** Lets a read finish and the screen show it. */
+const settle = () => act(() => new Promise<void>((done) => setTimeout(done, 5)));
+
 async function renderSheet() {
   render(<ShareSheet workflow={WORKFLOW} onClose={() => undefined} />);
-  await act(async () => {});
+  await settle();
 }
 
 afterEach(() => {
@@ -69,6 +72,7 @@ describe('ShareSheet', () => {
     await act(async () => {
       fireEvent.click(within(alert).getByRole('button', { name: 'Try again' }));
     });
+    await settle();
     expect(mocks.getSharing).toHaveBeenCalledTimes(2);
     expect(screen.getByRole('list', { name: 'People with access' })).toBeTruthy();
   });
@@ -92,6 +96,7 @@ describe('ShareSheet', () => {
     await act(async () => {
       answer(SETTINGS);
     });
+    await settle();
     expect(add.getAttribute('aria-busy')).toBeNull();
     expect((email as HTMLInputElement).value).toBe('');
   });
@@ -117,6 +122,7 @@ describe('ShareSheet', () => {
     await act(async () => {
       answer(SETTINGS);
     });
+    await settle();
     expect(document.activeElement).toBe(email);
   });
 
@@ -129,8 +135,26 @@ describe('ShareSheet', () => {
     await act(async () => {
       fireEvent.click(remove);
     });
+    await settle();
     expect(mocks.removeShareMember).toHaveBeenCalledWith('w1', 'u1');
     expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Remove Bo Chen' }));
+  });
+
+  it('shows what was saved, then reads afresh when it is opened again', async () => {
+    mocks.getSharing.mockResolvedValueOnce(SETTINGS);
+    mocks.removeShareMember.mockResolvedValue({ ...SETTINGS, members: [SETTINGS.members[1]!] });
+    const view = render(<ShareSheet workflow={WORKFLOW} onClose={() => undefined} />);
+    await settle();
+    fireEvent.click(screen.getByRole('button', { name: 'Remove Ana Ruiz' }));
+    await settle();
+    expect(screen.queryByText('Ana Ruiz')).toBeNull();
+    view.rerender(<ShareSheet workflow={null} onClose={() => undefined} />);
+    await settle();
+    mocks.getSharing.mockResolvedValueOnce({ ...SETTINGS, members: [] });
+    view.rerender(<ShareSheet workflow={WORKFLOW} onClose={() => undefined} />);
+    await settle();
+    expect(mocks.getSharing).toHaveBeenCalledTimes(2);
+    expect(screen.queryByText('Bo Chen')).toBeNull();
   });
 
   // The server refuses both to anyone without workflows:manage.

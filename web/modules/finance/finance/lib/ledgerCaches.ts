@@ -2,6 +2,7 @@
 export const LEDGER_CACHES = [
   'entity:JournalEntry:',
   'entity:TransactionLedger:',
+  'fn:getJournalSchedules:',
   'fn:getTrialBalance:',
   'fn:getProfitLoss:',
   'fn:getBalanceSheet:',

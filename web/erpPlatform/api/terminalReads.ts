@@ -17,6 +17,7 @@ const KEPT_FUNCTIONS: ReadonlySet<string> = new Set([
   'getPosTerminalConfig',
   'getPosInitData',
   'getSaleTaxRates',
+  'listSalespeople',
   'resolvePosRegisterContext',
 ]);
 

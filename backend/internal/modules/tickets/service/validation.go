@@ -9,6 +9,7 @@ import (
 	"github.com/LinearBits/linear-erp/internal/platform/docnumber"
 	"github.com/LinearBits/linear-erp/internal/platform/entityplugin"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
+	"github.com/LinearBits/linear-erp/internal/platform/mailqueue"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 )
 
@@ -35,6 +36,9 @@ func NormalizeTicketCreate(_ context.Context, data map[string]any) error {
 		return err
 	}
 	if err := normalizePriority(data); err != nil {
+		return err
+	}
+	if err := normalizeContactEmail(data); err != nil {
 		return err
 	}
 	if err := requireOpenOnCreate(data); err != nil {
@@ -64,6 +68,9 @@ func NormalizeTicketUpdate(_ context.Context, data map[string]any) error {
 	if err := normalizePriority(data); err != nil {
 		return err
 	}
+	if err := normalizeContactEmail(data); err != nil {
+		return err
+	}
 	// A lifecycle persist includes the new status. Generic writes have already
 	// had status stripped, so accepting a known status here does not open a bypass.
 	return entityplugin.NormalizeStatusRule(data, ticketStatusRule, true)
@@ -80,6 +87,22 @@ func requireOpenOnCreate(data map[string]any) error {
 	if status != "" && status != "open" {
 		return apperr.Validation("ticket status must be open on create; use lifecycle actions to advance")
 	}
+	return nil
+}
+
+// normalizeContactEmail keeps contact_email one address replies can go to, or
+// empty.
+func normalizeContactEmail(data map[string]any) error {
+	raw, ok := data["contact_email"]
+	if !ok {
+		return nil
+	}
+	typed := strings.TrimSpace(conv.AsString(raw))
+	address := mailqueue.ValidAddress(typed)
+	if typed != "" && address == "" {
+		return apperr.Validation("the contact email is not a valid address")
+	}
+	data["contact_email"] = address
 	return nil
 }
 

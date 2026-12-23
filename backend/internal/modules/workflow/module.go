@@ -147,7 +147,7 @@ func (m *WorkflowModule) wire() {
 		repo := NewRepository(m.deps.DB)
 		secrets := buildSecrets(m.deps.Config)
 		email := buildEmailService(m.deps.EmailSvc)
-		crypto := NewSecretCrypto(m.deps.Config.EncryptionKey)
+		crypto := NewSecretCrypto(m.deps.Config.EncryptionKey, m.deps.Config.EncryptionKeysPrevious...)
 		// The AI capability's proxy also takes full text requests.
 		aiText, _ := pluginkit.AIFromRegistry(m.deps.Registry).(plugincaps.AITextPort)
 		m.svc = NewService(ServiceDeps{

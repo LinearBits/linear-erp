@@ -1,14 +1,19 @@
 import { forwardRef, type CSSProperties, type ReactNode } from 'react';
+import type { OrderDeposits } from '@erp/kit/deposits';
 import type { ErpRecord } from '@erp/kit/entity';
 import { formatMoney, formatQuantity } from '@erp/kit/format';
+import { QrSvg } from '@erp/components/QrSvg';
 import {
   documentLines,
   documentNumber,
   documentTotals,
+  num,
+  pricesIncludeTax,
   statusOptionOf,
   text,
   type DocumentSpec,
 } from '../lib/documents';
+import { askedDeposit } from '../lib/deposits';
 import { mediumDay, paymentTermsLabel } from '../lib/format';
 
 /**
@@ -86,7 +91,10 @@ const S = {
   },
 } satisfies Record<string, CSSProperties>;
 
-interface PaperCompany {
+/** The sheet's styles, for the other papers printed the same way. */
+export { MUTED, RULE, S as PAPER };
+
+export interface PaperCompany {
   readonly name: string;
   readonly legalName: string;
   readonly lines: readonly string[];
@@ -117,7 +125,13 @@ export function paperCompany(
   };
 }
 
-function Meta({ label, children }: { readonly label: string; readonly children: ReactNode }) {
+export function Meta({
+  label,
+  children,
+}: {
+  readonly label: string;
+  readonly children: ReactNode;
+}) {
   if (!children) return null;
   return (
     <div style={{ textAlign: 'end' }}>
@@ -150,6 +164,31 @@ function TotalRow({
   );
 }
 
+/** The sender on a printed document: logo, name, address and tax id. */
+export function CompanyBlock({ company }: { readonly company: PaperCompany }) {
+  return (
+    <div style={{ minWidth: 0 }}>
+      {company.logoUrl && (
+        <img
+          src={company.logoUrl}
+          alt=""
+          style={{ maxHeight: 44, maxWidth: 160, objectFit: 'contain', marginBottom: 8 }}
+        />
+      )}
+      <p style={S.company}>{company.name}</p>
+      {company.legalName && company.legalName !== company.name && (
+        <p style={S.small}>{company.legalName}</p>
+      )}
+      {company.lines.map((line, index) => (
+        <p key={index} style={S.small}>
+          {line}
+        </p>
+      ))}
+      {company.taxId && <p style={S.small}>{`Tax ID ${company.taxId}`}</p>}
+    </div>
+  );
+}
+
 export const DocumentPaper = forwardRef<
   HTMLDivElement,
   {
@@ -159,12 +198,19 @@ export const DocumentPaper = forwardRef<
     /** The customer record, for the bill-to block of quotations and orders. */
     readonly customer: ErpRecord | null;
     readonly currency: string | undefined;
+    /** What an order or a quotation holds, when the reader may see payments. */
+    readonly deposits?: OrderDeposits | undefined;
+    /** The text of the QR code beside the totals; none when the company prints none. */
+    readonly qr?: string | undefined;
   }
->(function DocumentPaper({ spec, record, company, customer, currency }, ref) {
+>(function DocumentPaper({ spec, record, company, customer, currency, deposits, qr }, ref) {
   const code = text(record['currency']) || currency;
   const money = (value: number) => formatMoney(value, code);
   const lines = documentLines(record);
   const totals = documentTotals(spec, record);
+  const asked =
+    spec.kind === 'order' || spec.kind === 'quotation' ? askedDeposit(record, currency) : 0;
+  const received = deposits ? deposits.held + deposits.paid : 0;
   const status = statusOptionOf(spec, record).value;
   const stamp =
     status === 'draft'
@@ -191,6 +237,7 @@ export const DocumentPaper = forwardRef<
     customer && text(customer['tax_id']) ? `Tax ID ${text(customer['tax_id'])}` : '',
   ].filter(Boolean);
   const showDiscount = lines.some((line) => line.discount > 0);
+  const taxInPrice = pricesIncludeTax(lines);
   const notes = [text(record['terms']), text(record['terms_and_conditions'])].filter(Boolean);
   const paymentTerms = paymentTermsLabel(record['payment_terms']);
   const reference = text(record['reference']);
@@ -203,25 +250,7 @@ export const DocumentPaper = forwardRef<
         </div>
       )}
       <div style={S.row}>
-        <div style={{ minWidth: 0 }}>
-          {company.logoUrl && (
-            <img
-              src={company.logoUrl}
-              alt=""
-              style={{ maxHeight: 44, maxWidth: 160, objectFit: 'contain', marginBottom: 8 }}
-            />
-          )}
-          <p style={S.company}>{company.name}</p>
-          {company.legalName && company.legalName !== company.name && (
-            <p style={S.small}>{company.legalName}</p>
-          )}
-          {company.lines.map((line, index) => (
-            <p key={index} style={S.small}>
-              {line}
-            </p>
-          ))}
-          {company.taxId && <p style={S.small}>{`Tax ID ${company.taxId}`}</p>}
-        </div>
+        <CompanyBlock company={company} />
         <div style={{ display: 'flex', flexDirection: 'column', gap: 6, alignItems: 'flex-end' }}>
           <p style={S.docTitle}>{spec.title}</p>
           <Meta label="Number">{documentNumber(spec, record) || 'Not numbered yet'}</Meta>
@@ -258,9 +287,11 @@ export const DocumentPaper = forwardRef<
           <tr>
             <th style={{ ...S.th, width: '44%' }}>Item</th>
             <th style={{ ...S.th, ...S.num }}>Qty</th>
-            <th style={{ ...S.th, ...S.num }}>Unit price</th>
+            <th style={{ ...S.th, ...S.num }}>
+              {taxInPrice ? 'Unit price incl. tax' : 'Unit price'}
+            </th>
             {showDiscount && <th style={{ ...S.th, ...S.num }}>Discount</th>}
-            <th style={{ ...S.th, ...S.num }}>Amount</th>
+            <th style={{ ...S.th, ...S.num }}>{taxInPrice ? 'Before tax' : 'Amount'}</th>
           </tr>
         </thead>
         <tbody>
@@ -301,6 +332,11 @@ export const DocumentPaper = forwardRef<
         </tbody>
       </table>
 
+      {qr && (
+        <div style={{ float: 'inline-start', marginTop: 14 }}>
+          <QrSvg value={qr} size={113} label="Seller, tax number, time, total and tax" />
+        </div>
+      )}
       <table style={S.totals}>
         <tbody>
           <TotalRow label="Subtotal" value={money(totals.subtotal)} />
@@ -309,6 +345,22 @@ export const DocumentPaper = forwardRef<
           )}
           <TotalRow label="Tax" value={money(totals.tax)} />
           <TotalRow label="Total" value={money(totals.total)} strong />
+          {asked > 0 && (
+            <TotalRow
+              label={
+                num(record['deposit_percent']) > 0
+                  ? `Deposit asked (${num(record['deposit_percent'])}%)`
+                  : 'Deposit asked'
+              }
+              value={money(asked)}
+            />
+          )}
+          {deposits && received > 0 && (
+            <>
+              <TotalRow label="Received" value={`−${money(received)}`} />
+              <TotalRow label="Left to pay" value={money(deposits.left_to_pay)} strong />
+            </>
+          )}
           {totals.paid !== null && totals.paid > 0 && spec.kind === 'invoice' && (
             <TotalRow label="Paid" value={`−${money(totals.paid)}`} />
           )}
@@ -319,7 +371,9 @@ export const DocumentPaper = forwardRef<
       </table>
 
       {(notes.length > 0 || text(record['notes'])) && (
-        <div style={{ marginTop: 28, borderTop: `1px solid ${RULE}`, paddingTop: 10 }}>
+        <div
+          style={{ clear: 'both', marginTop: 28, borderTop: `1px solid ${RULE}`, paddingTop: 10 }}
+        >
           {text(record['notes']) && (
             <>
               <p style={S.label}>{spec.kind === 'credit-note' ? 'Reason' : 'Notes'}</p>
@@ -339,7 +393,7 @@ export const DocumentPaper = forwardRef<
         </div>
       )}
       <p
-        style={{ ...S.small, marginTop: 28, textAlign: 'center' }}
+        style={{ ...S.small, clear: 'both', marginTop: 28, textAlign: 'center' }}
       >{`Thank you for your business — ${company.name}`}</p>
     </div>
   );

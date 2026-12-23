@@ -4,15 +4,12 @@ import (
 	"context"
 	"errors"
 	"testing"
-	"time"
 
 	"github.com/LinearBits/linear-erp/internal/modules/auth/types"
 
 	"golang.org/x/crypto/bcrypt"
 
-	platformauth "github.com/LinearBits/linear-erp/internal/platform/authcore"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
-	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 )
 
 type stubSessionLockout struct {
@@ -99,50 +96,6 @@ func TestCheckLockout_BlocksWhenLocked(t *testing.T) {
 	if err == nil {
 		t.Fatal("expected lockout error")
 	}
-}
-
-func TestSwitchActiveRole(t *testing.T) {
-	jwtMgr := platformauth.NewJWTManager("test-secret-test-secret-test-1234", time.Hour)
-	hash, _ := bcrypt.GenerateFromPassword([]byte("pass"), bcrypt.DefaultCost)
-	user := &types.User{ID: "u1", Email: "u@example.com", PasswordHash: string(hash), TenantID: "t1"}
-
-	t.Run("requires authentication", func(t *testing.T) {
-		svc := newTestService(Deps{JWT: jwtMgr})
-		_, err := svc.SwitchActiveRole(context.Background(), "cashier")
-		if err == nil {
-			t.Fatal("expected unauthorized")
-		}
-	})
-
-	t.Run("requires role_type", func(t *testing.T) {
-		svc := newTestService(Deps{JWT: jwtMgr})
-		ctx := tenant.WithScope(context.Background(), tenant.Scope{TenantID: "t1", UserID: "u1"})
-		_, err := svc.SwitchActiveRole(ctx, "  ")
-		if err == nil {
-			t.Fatal("expected validation error")
-		}
-	})
-
-	t.Run("forbidden when role not assigned", func(t *testing.T) {
-		svc := newTestService(Deps{
-			JWT: jwtMgr,
-			Users: &fakeUserRepo{findByID: func(_ context.Context, userID string) (*types.User, error) {
-				if userID == user.ID {
-					return user, nil
-				}
-				return nil, errors.New("missing")
-			}},
-			Roles: &fakeRoles{findActiveUserRole: func(_ context.Context, _, _, _, _ string) (map[string]any, error) {
-				return nil, nil
-			}},
-		})
-		ctx := tenant.WithScope(context.Background(), tenant.Scope{TenantID: "t1", UserID: "u1"})
-		_, err := svc.SwitchActiveRole(ctx, "manager")
-		if err == nil {
-			t.Fatal("expected forbidden")
-		}
-	})
-
 }
 
 func TestPersistCurrentSessionRole(t *testing.T) {

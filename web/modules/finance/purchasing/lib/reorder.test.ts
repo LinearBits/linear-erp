@@ -1,193 +1,144 @@
 import { describe, expect, it } from 'vitest';
 import {
-  orderDay,
-  buildSuggestions,
   draftLines,
   groupBySupplier,
+  groupTransfers,
   hasEdits,
-  incomingByItem,
   isCovered,
   linesTotal,
-  orderQuantity,
+  lowItems,
+  toSuggestion,
   visibleGroups,
-  type Suggestion,
+  type PlannedPurchase,
+  type PlannedTransfer,
 } from './reorder';
 
-describe('reorder suggestions', () => {
-  it('sizes an order from the reorder quantity, max stock, or twice the level, less what is coming', () => {
-    const base = { onHand: 2, threshold: 10, onOrder: 0, reorderQuantity: 0, maxStock: 0 };
-    expect(orderQuantity({ ...base, reorderQuantity: 24 })).toBe(24);
-    expect(orderQuantity({ ...base, onHand: -20, reorderQuantity: 24 })).toBe(30);
-    expect(orderQuantity({ ...base, maxStock: 50 })).toBe(48);
-    expect(orderQuantity(base)).toBe(18);
-    expect(orderQuantity({ ...base, onOrder: 5 })).toBe(13);
-    expect(orderQuantity({ ...base, onOrder: 40 })).toBe(0);
-    expect(orderQuantity({ ...base, threshold: 0.5, onHand: 0.2 })).toBe(1);
+const MUG: PlannedPurchase = {
+  product_id: 'p1',
+  name: 'Mug',
+  supplier_id: 's1',
+  on_hand: 2,
+  threshold: 10,
+  on_order: 0,
+  quantity: 18,
+  unit_cost: 3,
+  listed: false,
+};
+const COLA: PlannedPurchase = {
+  ...MUG,
+  product_id: 'p2',
+  product_variant_id: 'v2',
+  name: 'Cola',
+  variant_name: '1 L',
+  warehouse_id: 'north',
+  quantity: 24,
+  unit_cost: 2.0833,
+  listed: true,
+  unit_of_measure: 'Case',
+  units_per_pack: 12,
+  pack_quantity: 2,
+  pack_price: 25,
+};
+const none = { unpicked: new Set<string>(), quantities: {}, costs: {} };
+const [mug, cola] = [toSuggestion(MUG), toSuggestion(COLA)];
+
+describe('reorder plan', () => {
+  it('counts and prices an item in the packs its supplier sells', () => {
+    expect(mug).toMatchObject({ key: '|p1|', quantity: 18, unitCost: 3, pack: null });
+    expect(cola).toMatchObject({
+      key: 'north|p2|v2',
+      quantity: 2,
+      unitCost: 25,
+      pack: { unit: 'Case', size: 12 },
+    });
+    expect(toSuggestion({ ...MUG, unit_cost: 0, cost_hidden: true }).unitCost).toBeNull();
   });
 
-  it('counts only what open orders still bring', () => {
-    const incoming = incomingByItem(
-      [
-        { id: 'l1', purchase_order_id: 'o1', product_id: 'p1', quantity: 10, received_quantity: 4 },
-        { id: 'l2', purchase_order_id: 'o2', product_id: 'p1', quantity: 99 },
-        {
-          id: 'l3',
-          purchase_order_id: 'o1',
-          product_id: 'p2',
-          product_variant_id: 'v1',
-          quantity: 3,
-        },
-      ],
-      new Set(['o1']),
-    );
-    expect(incoming.get('p1|')).toBe(6);
-    expect(incoming.get('p2|v1')).toBe(3);
-  });
-
-  it('builds suggestions and groups them by usual supplier', () => {
-    const products = new Map([
-      [
-        'p1',
-        { id: 'p1', supplier_id: 's1', cost_price: 4, reorder_quantity: 12, lead_time_days: 5 },
-      ],
-      ['p2', { id: 'p2', supplier_id: '', cost_price: 7 }],
-      ['p3', { id: 'p3', supplier_id: 's1', cost_price: 1 }],
-    ]);
-    const variants = new Map([['v1', { id: 'v1', cost_price: 8, reorder_quantity: 6 }]]);
-    const list = buildSuggestions(
-      [
-        { product_id: 'p1', name: 'Mug', sku: 'MUG', on_hand: 1, threshold: 5 },
-        {
-          product_id: 'p2',
-          variant_id: 'v1',
-          name: 'Tee',
-          variant_name: 'M',
-          sku: 'T-M',
-          on_hand: 0,
-          threshold: 2,
-        },
-        { product_id: 'p3', name: 'Pen', sku: 'PEN', on_hand: 0, threshold: 50 },
-      ],
-      products,
-      variants,
-      new Map([['p1|', 2]]),
-    );
-    expect(list.map((s) => [s.key, s.quantity, s.unitCost, s.supplierId])).toEqual([
-      ['p1|', 10, 4, 's1'],
-      ['p2|v1', 6, 8, ''],
-      ['p3|', 100, 1, 's1'],
-    ]);
-    const groups = groupBySupplier(list);
-    expect(groups.map((g) => [g.supplierId, g.suggestions.map((s) => s.productId)])).toEqual([
-      ['s1', ['p3', 'p1']],
-      ['', ['p2']],
+  it('makes one group for each supplier and warehouse, those without a supplier last', () => {
+    const nobody = toSuggestion({ ...MUG, product_id: 'p9', supplier_id: undefined });
+    const short = toSuggestion({ ...MUG, product_id: 'p3', name: 'Bowl', on_hand: 0 });
+    const groups = groupBySupplier([nobody, mug, cola, short]);
+    expect(groups.map((g) => [g.key, g.suggestions.map((s) => s.name)])).toEqual([
+      ['s1|', ['Bowl', 'Mug']],
+      ['s1|north', ['Cola']],
+      ['|', ['Mug']],
     ]);
   });
 
-  it('drafts lines for the picked items, with edited quantities and costs', () => {
-    const list = buildSuggestions(
-      [
-        { product_id: 'p1', name: 'Mug', sku: 'MUG', on_hand: 1, threshold: 5 },
-        {
-          product_id: 'p2',
-          variant_id: 'v1',
-          name: 'Tee',
-          variant_name: 'M',
-          sku: '',
-          on_hand: 0,
-          threshold: 2,
-        },
-      ],
-      new Map([['p1', { id: 'p1', cost_price: 4 }]]),
-      new Map(),
-      new Map(),
-    );
-    const withLeadTimes = list.map((s, i) => ({ ...s, leadTimeDays: i === 0 ? 3 : 7 }));
-    expect(
-      draftLines(withLeadTimes, new Set(['p1|', 'p2|v1']), { 'p2|v1': '0' }, {}).leadTimeDays,
-    ).toBe(3);
-    expect(draftLines(withLeadTimes, new Set(['p1|']), {}, {}).leadTimeDays).toBe(3);
-    expect(
-      draftLines(list, new Set(['p1|', 'p2|v1']), { 'p2|v1': '0' }, { 'p1|': '3.5' }).lines,
-    ).toEqual([{ product_id: 'p1', description: 'Mug', quantity: 9, unit_price: 3.5 }]);
-    expect(draftLines(list, new Set(['p2|v1']), {}, {}).lines).toEqual([
+  it('sends packs and their price, never a rounded price for one piece', () => {
+    const { lines } = draftLines([mug, cola], none, 's1');
+    expect(lines).toEqual([
+      { product_id: 'p1', supplier_id: 's1', description: 'Mug', quantity: 18, unit_price: 3 },
       {
         product_id: 'p2',
-        product_variant_id: 'v1',
-        description: 'Tee · M',
-        quantity: 4,
-        unit_price: 0,
+        product_variant_id: 'v2',
+        warehouse_id: 'north',
+        supplier_id: 's1',
+        description: 'Cola · 1 L',
+        unit_of_measure: 'Case',
+        pack_quantity: 2,
+        pack_price: 25,
       },
     ]);
-  });
-});
-
-describe('reorder view', () => {
-  const item = (key: string, onOrder: number, quantity: number, supplierId = 's1'): Suggestion => ({
-    key,
-    productId: key,
-    variantId: '',
-    name: key,
-    variantName: '',
-    sku: '',
-    onHand: 0,
-    threshold: 5,
-    onOrder,
-    quantity,
-    unitCost: 1,
-    supplierId,
-    leadTimeDays: 0,
+    expect(linesTotal(lines)).toBe(104);
   });
 
-  it('spots items open orders already cover', () => {
-    expect(isCovered(item('a', 10, 0))).toBe(true);
-    expect(isCovered(item('a', 2, 3))).toBe(false);
-    expect(isCovered(item('a', 0, 0))).toBe(false);
+  it('takes what was typed, leaves out what was unticked, and names what is wrong', () => {
+    const typed = { ...none, quantities: { [mug.key]: '20' }, costs: { [mug.key]: '0' } };
+    expect(draftLines([mug], typed, 's1').lines[0]).toMatchObject({ quantity: 20, unit_price: 0 });
+    expect(draftLines([mug], { ...none, unpicked: new Set([mug.key]) }, 's1').lines).toEqual([]);
+    expect(draftLines([mug], { ...none, quantities: { [mug.key]: '0' } }, 's1').lines).toEqual([]);
+    for (const value of ['', '-1', 'x']) {
+      expect(draftLines([mug], { ...none, quantities: { [mug.key]: value } }, 's1').error).toBe(
+        'Enter a quantity of zero or more for Mug.',
+      );
+      expect(draftLines([mug], { ...none, costs: { [mug.key]: value } }, 's1').error).toBe(
+        'Enter a cost of zero or more for Mug.',
+      );
+    }
+  });
+
+  it('leaves a cost the viewer may not see to the server, unless they type one', () => {
+    const hidden = toSuggestion({ ...MUG, unit_cost: 0, cost_hidden: true });
+    expect(draftLines([hidden], none, 's1')).toEqual({
+      lines: [{ product_id: 'p1', supplier_id: 's1', description: 'Mug', quantity: 18 }],
+    });
+    const typed = draftLines([hidden], { ...none, costs: { [hidden.key]: '4' } }, 's1');
+    expect(typed.lines[0]?.unit_price).toBe(4);
   });
 
   it('hides covered rows and the groups they empty', () => {
-    const groups = [
-      { supplierId: 's1', suggestions: [item('a', 10, 0), item('b', 0, 4)] },
-      { supplierId: 's2', suggestions: [item('c', 6, 0, 's2')] },
-    ];
-    expect(visibleGroups(groups, true).map(({ rows }) => rows.map((r) => r.key))).toEqual([
-      ['a', 'b'],
-      ['c'],
-    ]);
-    expect(
-      visibleGroups(groups, false).map(({ group, rows }) => [
-        group.supplierId,
-        rows.map((r) => r.key),
-      ]),
-    ).toEqual([['s1', ['b']]]);
+    const covered = toSuggestion({ ...COLA, on_order: 30, quantity: 0, pack_quantity: 0 });
+    expect(isCovered(covered)).toBe(true);
+    const groups = groupBySupplier([mug, covered]);
+    expect(visibleGroups(groups, true)).toHaveLength(2);
+    expect(visibleGroups(groups, false).map(({ group }) => group.key)).toEqual(['s1|']);
   });
 
   it('notices edits to lines not drafted yet', () => {
-    const list = [item('a', 0, 4), item('b', 0, 2, 's2')];
-    const none = new Set<string>();
-    expect(hasEdits(list, none, {}, {}, none)).toBe(false);
-    expect(hasEdits(list, none, { a: '4' }, { b: '1' }, none)).toBe(false);
-    expect(hasEdits(list, none, { a: '6' }, {}, none)).toBe(true);
-    expect(hasEdits(list, none, {}, { b: '1.5' }, none)).toBe(true);
-    expect(hasEdits(list, new Set(['a']), {}, {}, none)).toBe(true);
-    expect(hasEdits(list, none, { a: '6' }, {}, new Set(['s1']))).toBe(false);
-    expect(hasEdits([item('c', 9, 0)], new Set(['c']), {}, {}, none)).toBe(false);
+    expect(hasEdits([mug], none, new Set())).toBe(false);
+    const typed = { ...none, quantities: { [mug.key]: '5' } };
+    expect(hasEdits([mug], typed, new Set())).toBe(true);
+    expect(hasEdits([mug], typed, new Set(['s1|']))).toBe(false);
+    expect(hasEdits([mug], { ...none, unpicked: new Set([mug.key]) }, new Set())).toBe(true);
   });
 
-  it('totals the drafted lines', () => {
-    expect(
-      linesTotal([
-        { product_id: 'p1', description: 'Mug', quantity: 3, unit_price: 2.5 },
-        { product_id: 'p2', description: 'Tee', quantity: 2, unit_price: 4 },
-      ]),
-    ).toBe(15.5);
-    expect(linesTotal([])).toBe(0);
+  it('makes one transfer of what one warehouse sends another, and counts each low item once', () => {
+    const move: PlannedTransfer = {
+      from_warehouse_id: 'main',
+      to_warehouse_id: 'north',
+      product_id: 'p1',
+      name: 'Mug',
+      on_hand: 0,
+      threshold: 5,
+      spare: 9,
+      quantity: 6,
+    };
+    const transfers = [move, { ...move, product_id: 'p4' }, { ...move, to_warehouse_id: 'south' }];
+    expect(groupTransfers(transfers).map((g) => [g.from, g.to, g.items.length])).toEqual([
+      ['main', 'north', 2],
+      ['main', 'south', 1],
+    ]);
+    expect(lowItems({ transfers, purchases: [MUG, COLA] })).toBe(3);
   });
-});
-
-it('dates reorders in the company timezone with the same UTC fallback as purchasing', () => {
-  const now = new Date('2026-01-10T23:30:00Z');
-  expect(orderDay(now, 'Africa/Cairo')).toBe('2026-01-11');
-  expect(orderDay(now, 'America/Chicago')).toBe('2026-01-10');
-  expect(orderDay(now, 'invalid')).toBe('2026-01-10');
 });

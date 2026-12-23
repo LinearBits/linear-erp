@@ -46,6 +46,10 @@ export interface PlatformPlan {
   readonly included_modules: readonly string[];
   readonly is_active: boolean;
   readonly display_order: number;
+  /** How much of a workspace the plan covers; null is no limit. */
+  readonly people_limit?: number | null;
+  readonly company_limit?: number | null;
+  readonly till_limit?: number | null;
 }
 
 interface PlatformBackgroundJob {
@@ -57,9 +61,49 @@ interface PlatformBackgroundJob {
   readonly critical?: boolean;
   readonly panicked?: boolean;
   readonly health?: string;
+  /** How the last recorded run ended: running, ok, failed or interrupted. */
+  readonly lastResult?: string;
+  readonly lastSuccess?: string;
+  readonly nextRun?: string;
+  readonly attempts?: number;
+  readonly canRun?: boolean;
+}
+
+export interface PlatformOperationsBacklog {
+  readonly count: number;
+  readonly items?: readonly {
+    readonly id: string;
+    readonly label: string;
+    readonly since: string;
+  }[];
+}
+
+/** How old the newest good database backup is, and how the last try ended. */
+export interface PlatformBackup {
+  /** Missing when no good backup has ever reported to this server. */
+  readonly lastGoodAt?: string;
+  /** The copy was restored once to check it. */
+  readonly readBack: boolean;
+  readonly sizeBytes: number;
+  readonly location?: string;
+  readonly lastError?: string;
+  readonly limitHours: number;
+  readonly late: boolean;
+}
+
+/** What has stopped in some workspace and waits for a person. */
+export interface PlatformOperations {
+  readonly deadLetters: PlatformOperationsBacklog;
+  readonly journalRequests: PlatformOperationsBacklog;
+  readonly failedJobs: PlatformOperationsBacklog;
+  readonly oldestEventSeconds: number;
+  readonly auditRowsLost: number;
+  readonly backup?: PlatformBackup;
+  readonly unavailable?: readonly string[];
 }
 
 interface PlatformSystemHealth {
+  readonly operations?: PlatformOperations;
   readonly status?: string;
   readonly database?: string;
   readonly redis?: string;
@@ -305,6 +349,11 @@ export async function fetchPlatformSystemHealth(
     },
   );
   return res ?? {};
+}
+
+/** Starts a scheduled background job now. It answers before the job has finished. */
+export async function runPlatformJob(job: string): Promise<void> {
+  await callErpPlatformFunction('platformRunJob', { job });
 }
 
 export async function fetchPlatformAccessRows(

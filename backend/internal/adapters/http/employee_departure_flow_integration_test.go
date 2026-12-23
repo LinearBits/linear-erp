@@ -81,7 +81,8 @@ func TestEmployeeDepartureReschedulesThroughLastWorkingDay(t *testing.T) {
 	repo := crud.NewCRUDPort(repository.NewPostgresEntityRepository(db))
 	pending := outbox.NewPostgresOutbox(db)
 	deps := httpTestDepsWith(repo, pluginkit.ServiceDeps{Config: testutil.Config(), DB: db, TxMgr: txMgr, Outbox: pending})
-	crud.Register("Employee", hrservice.NewService(deps).Employees())
+	people := hrservice.NewService(deps)
+	crud.Register("Employee", people.Employees())
 	scheduler := schedservice.New(deps)
 	bus := events.NewBus()
 	scheduler.RegisterSubscribers(bus)
@@ -120,13 +121,35 @@ func TestEmployeeDepartureReschedulesThroughLastWorkingDay(t *testing.T) {
 			t.Fatalf("shift status %q, want %q: %v", status, want, err)
 		}
 	}
+	assertEmployee := func(employment, leaving string) {
+		t.Helper()
+		var gotEmployment, gotLeaving string
+		if err := db.QueryRow(ctx, `SELECT employment_status, COALESCE(leaving_status, '') FROM employees WHERE id = $1`, employeeID).
+			Scan(&gotEmployment, &gotLeaving); err != nil || gotEmployment != employment || gotLeaving != leaving {
+			t.Fatalf("employee is %q leaving %q, want %q leaving %q: %v", gotEmployment, gotLeaving, employment, leaving, err)
+		}
+	}
+	// They work until the day itself, and are off the roster after it.
 	patch(map[string]any{"employment_status": "resigned", "termination_date": day.Format(time.DateOnly)})
-	deliver(events.EmployeeTerminated)
+	assertEmployee("active", "resigned")
+	deliver(events.EmployeeTerminationDateChanged)
 	assertStatus(before, "published")
 	assertStatus(last, "published")
 	assertStatus(after, "cancelled")
 
+	if _, err := db.Exec(ctx, `DELETE FROM event_outbox WHERE company_id = $1`, companyID); err != nil {
+		t.Fatal(err)
+	}
 	patch(map[string]any{"termination_date": earlier.Format(time.DateOnly)})
+	hours := hrservice.NewEmploymentDayJob(db, people, nil)
+	if err := hours.RunAt(ctx, earlier.Add(23*time.Hour)); err != nil {
+		t.Fatal(err)
+	}
+	assertEmployee("active", "resigned")
+	if err := hours.RunAt(ctx, day); err != nil {
+		t.Fatal(err)
+	}
+	assertEmployee("resigned", "")
 	archive := doFunctionPostIT(t, handler, "/Employee/"+employeeID+"/archive", map[string]any{})
 	if archive.Code != http.StatusOK {
 		t.Fatalf("archive employee before the outbox delivers: HTTP %d %s", archive.Code, archive.Body.String())

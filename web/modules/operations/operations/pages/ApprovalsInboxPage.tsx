@@ -1,7 +1,14 @@
 import { useMemo, useRef, useState, type ReactNode } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { InboxIcon, LayoutListIcon, ListFilterIcon, PanelRightIcon, Rows3Icon } from 'lucide-react';
-import { chromeText, cn, Skeleton, useToast } from '@linearbits/sdk/ui';
+import {
+  InboxIcon,
+  LayoutListIcon,
+  ListFilterIcon,
+  PanelRightIcon,
+  Rows3Icon,
+  UserCheckIcon,
+} from 'lucide-react';
+import { Btn, chromeText, cn, Skeleton, useToast } from '@linearbits/sdk/ui';
 import { erpModulePath } from '@erp/erpPaths';
 import { formatDateTime, showingOf } from '@erp/kit/format';
 import { callErpFunction } from '@erp-platform/api/client';
@@ -38,7 +45,9 @@ import { InboxKpis } from '../ui/InboxKpis';
 import { InboxOverview } from '../ui/InboxOverview';
 import { RefreshFailed } from '../ui/PanelParts';
 import { RequestCard } from '../ui/RequestCard';
-import { useInboxReads, WAITING_SIZE } from '../ui/useInboxReads';
+import { StandInNotice } from '../ui/StandInNotice';
+import { StandInSheet } from '../ui/StandInSheet';
+import { useInboxReads, useStandIns, WAITING_SIZE } from '../ui/useInboxReads';
 
 const APPROVALS_LIST = erpModulePath('operations', 'approvals');
 
@@ -131,6 +140,8 @@ export default function ApprovalsInboxPage() {
   };
 
   const { waiting, decided, mine } = useInboxReads(canView, box);
+  const stands = useStandIns(canApprove);
+  const [standInParam, setStandInParam] = useQueryParam('stand-in', '');
 
   const waitingAll = useMemo(() => toRequests(waiting.data?.items, now, true), [waiting.data, now]);
   // Requests the viewer sent (or whose stage they approved) wait for someone else.
@@ -239,6 +250,8 @@ export default function ApprovalsInboxPage() {
       compact={compact}
       review={review}
       canDecide={canDecide && !notTheirs.has(request.id)}
+      forSomebodyElse={canDecide && notTheirs.has(request.id)}
+      decidesFor={stands.data?.people.find((p) => p.id === request.decidesFor)?.name}
       rejecting={rejection?.id === request.id}
       reason={rejection?.id === request.id ? rejection.reason : ''}
       setReason={(reason) => setRejection({ id: request.id, reason })}
@@ -269,6 +282,15 @@ export default function ApprovalsInboxPage() {
             onClick={reloadAll}
             updatedAt={reads.map((read) => read.updatedAt ?? null)}
           />
+          {canApprove && (
+            <Btn
+              variant="quiet"
+              icon={<UserCheckIcon className="size-3.5" />}
+              onClick={() => setStandInParam('open')}
+            >
+              Stand-ins
+            </Btn>
+          )}
           <ButtonLink
             to={`${APPROVALS_LIST}?view=table${type ? `&f.entity_type=${encodeURIComponent(type)}&status=all` : ''}`}
             variant="quiet"
@@ -280,6 +302,11 @@ export default function ApprovalsInboxPage() {
       }
     >
       <ErpStack>
+        <StandInNotice
+          list={stands.data}
+          userId={viewer.userId ?? ''}
+          onOpen={() => setStandInParam('open')}
+        />
         {canView &&
           (waiting.data ? (
             <>
@@ -451,6 +478,14 @@ export default function ApprovalsInboxPage() {
           </ErpStack>
         </InboxLayout>
       </ErpStack>
+      {canApprove && (
+        <StandInSheet
+          open={standInParam !== ''}
+          onClose={() => setStandInParam(null)}
+          stands={stands}
+          userId={viewer.userId ?? ''}
+        />
+      )}
     </ErpPage>
   );
 }

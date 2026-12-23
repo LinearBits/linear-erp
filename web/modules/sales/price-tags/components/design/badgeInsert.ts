@@ -1,3 +1,5 @@
+import { createRuntimeToken } from '@/lib/runtime/appRuntimeTypes';
+import { currentAppRuntime } from '@/lib/runtime/currentAppRuntime';
 import type { LabelNodeShape, Mm } from '../../types';
 import { AD_BLOCKS, buildAdBlock, type AdBlockKind, type BlockContext } from '../../lib/adBlocks';
 import { buildBadge, getBadge, type BadgeId, type BadgeLanguage } from '../../lib/badges';
@@ -8,26 +10,27 @@ export type CreateInsert =
   | { kind: 'block'; id: AdBlockKind; message: string }
   | { kind: 'badge'; id: BadgeId; message: string };
 
-const CREATE_INSERT_EVENT = 'erp:pt-create-insert';
+type InsertListener = (insert: CreateInsert) => void;
+
+const INSERT_LISTENERS_TOKEN = createRuntimeToken<Set<InsertListener>>(
+  'erp:price-tags:create-inserts',
+);
+
+const insertListeners = () =>
+  currentAppRuntime().get(INSERT_LISTENERS_TOKEN, () => new Set<InsertListener>());
 
 /**
  * Hears every insert, so a drop on the canvas gets the same announcement and
  * "added" tick in the panel as a click.
  */
-export function subscribeCreateInserts(listener: (insert: CreateInsert) => void): () => void {
-  if (typeof window === 'undefined') return () => undefined;
-  const onEvent = (event: Event) => {
-    listener((event as CustomEvent<CreateInsert>).detail);
-  };
-  window.addEventListener(CREATE_INSERT_EVENT, onEvent);
-  return () => {
-    window.removeEventListener(CREATE_INSERT_EVENT, onEvent);
-  };
+export function subscribeCreateInserts(listener: InsertListener): () => void {
+  const listeners = insertListeners();
+  listeners.add(listener);
+  return () => void listeners.delete(listener);
 }
 
 function announceInsert(insert: CreateInsert): void {
-  if (typeof window === 'undefined') return;
-  window.dispatchEvent(new CustomEvent<CreateInsert>(CREATE_INSERT_EVENT, { detail: insert }));
+  for (const listener of [...insertListeners()]) listener(insert);
 }
 
 /**

@@ -1,3 +1,5 @@
+import type { OrderType } from './tableService';
+
 /** A booked sale as the till shows it once payment completes. */
 export interface SaleReceipt {
   readonly saleId: string;
@@ -15,7 +17,10 @@ export interface SaleReceipt {
     /** What a line sold by weight, volume, or length is measured in. */
     readonly unit?: string | undefined;
     readonly amount: number;
+    readonly serviceCharge?: boolean | undefined;
   }[];
+  /** How the order was served, on a till that serves tables. */
+  readonly orderType?: OrderType | undefined;
   readonly customer: string;
   readonly warnings: readonly string[];
   /** Taken without a connection: kept on this device, with no number until it is sent. */

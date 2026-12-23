@@ -39,7 +39,7 @@ var liabilityNames = map[string]string{
 func runLiabilities(t payrollAmounts) map[string]float64 {
 	return map[string]float64{
 		payrolltypes.LiabilityIncomeTax:  t.tax,
-		payrolltypes.LiabilityDeductions: money.Round(t.deductions-t.benefits, t.decimals),
+		payrolltypes.LiabilityDeductions: t.withheld(),
 		payrolltypes.LiabilityBenefits:   money.Round(t.benefits+t.employer, t.decimals),
 
 		payrolltypes.LiabilityEmployerContributions: t.contributions,

@@ -195,7 +195,7 @@ func (r *PostgresEntityRepository) QueryEntityData(
 	if err := validateReadScope(entityKey, tenant.FromContext(ctx)); err != nil {
 		return err
 	}
-	table, err := r.resolveTable(entity)
+	table, err := r.resolveReadTable(entity)
 	if err != nil {
 		return err
 	}
@@ -203,7 +203,8 @@ func (r *PostgresEntityRepository) QueryEntityData(
 	if err != nil {
 		return err
 	}
-	sortClause := r.resolveSortClause(ctx, table, compiled.params.Sort, "id ASC", "", true)
+	sortClause, sortArgs := r.resolveSortClause(ctx, table, compiled.params.Sort, "id ASC", "", true, len(compiled.args)+1)
+	compiled.args = append(compiled.args, sortArgs...)
 
 	colList, err := r.resolveFilterColumnList(ctx, entityKey, table, compiled.columnProjection)
 	if err != nil {
@@ -275,7 +276,7 @@ func (r *PostgresEntityRepository) CountEntity(
 	if err := validateReadScope(normalizeEntityKey(entity), tenant.FromContext(ctx)); err != nil {
 		return 0, err
 	}
-	table, err := r.resolveTable(entity)
+	table, err := r.resolveReadTable(entity)
 	if err != nil {
 		return 0, err
 	}

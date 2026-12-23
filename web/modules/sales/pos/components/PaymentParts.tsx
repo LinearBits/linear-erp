@@ -4,7 +4,11 @@ import {
   CheckCircle2Icon,
   CreditCardIcon,
   GiftIcon,
+  LandmarkIcon,
+  NotebookPenIcon,
   RepeatIcon,
+  ScrollTextIcon,
+  SmartphoneIcon,
   SparklesIcon,
   WalletIcon,
 } from 'lucide-react';
@@ -18,13 +22,14 @@ import { lineQuantityLabel } from '../lib/measured';
 import { printOfflineReceipt } from '../lib/offlineReceipt';
 import { verifyGiftCard, type VerifiedGiftCard } from '../lib/posApi';
 import type { TenderEntry } from '../lib/tender';
+import type { Method } from '../lib/tillMethods';
 import { PrintedReceipt } from './PrintedReceipt';
 import { errorText } from '../lib/errors';
 import { taxIsIncluded, type SaleReceipt } from '../lib/receiptTypes';
 
 export type { SaleReceipt };
 
-export type Method = 'cash' | 'card' | 'gift_card' | 'loyalty' | 'store_credit' | 'exchange_credit';
+export type { Method };
 
 export const METHOD_ICON: Readonly<Record<Method, ReactNode>> = {
   cash: <BanknoteIcon className="size-3.5" />,
@@ -33,6 +38,10 @@ export const METHOD_ICON: Readonly<Record<Method, ReactNode>> = {
   loyalty: <SparklesIcon className="size-3.5" />,
   store_credit: <WalletIcon className="size-3.5" />,
   exchange_credit: <RepeatIcon className="size-3.5" />,
+  mobile_payment: <SmartphoneIcon className="size-3.5" />,
+  bank_transfer: <LandmarkIcon className="size-3.5" />,
+  check: <ScrollTextIcon className="size-3.5" />,
+  account_credit: <NotebookPenIcon className="size-3.5" />,
 };
 
 export type TipSelection = 0 | 10 | 15 | 20 | 'custom';

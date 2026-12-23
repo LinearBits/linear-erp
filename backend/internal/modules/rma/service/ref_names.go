@@ -4,6 +4,7 @@ import (
 	"context"
 	"strings"
 
+	"github.com/LinearBits/linear-erp/internal/pkg/companyday"
 	"github.com/LinearBits/linear-erp/internal/pkg/conv"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
@@ -17,9 +18,17 @@ func (s *Service) NormalizeItemCreate(ctx context.Context, data map[string]any) 
 	return s.fillLineProduct(ctx, data)
 }
 
-// NormalizeRequestCreate names a new request's customer (see fillRequestCustomer).
+// NormalizeRequestCreate names a new request's customer (see
+// fillRequestCustomer), dates it today unless it names its day, and numbers it
+// when it has no number.
 func (s *Service) NormalizeRequestCreate(ctx context.Context, data map[string]any) error {
-	return s.fillRequestCustomer(ctx, data)
+	if err := s.fillRequestCustomer(ctx, data); err != nil {
+		return err
+	}
+	if data != nil && (data["requested_at"] == nil || data["requested_at"] == "") {
+		data["requested_at"] = companyday.TodayString(ctx, s.deps.CRUD, tenant.FromContext(ctx).CompanyID, s.deps.Now(ctx))
+	}
+	return s.assignRequestNumber(ctx, data)
 }
 
 // NormalizeRequestUpdate renames a request whose customer changes; a decided

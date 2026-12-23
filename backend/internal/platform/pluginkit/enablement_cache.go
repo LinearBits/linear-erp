@@ -26,7 +26,7 @@ const DefaultEnablementCacheTTL = 15 * time.Second
 // large multi-tenant deployments.
 const DefaultEnablementCacheMaxSize = 5000
 
-// EnablementInvalidatePubSubChannel is the Redis pub/sub channel name used to
+// EnablementInvalidatePubSubChannel is the channel name used to
 // broadcast enablement cache invalidations across server instances. Every
 // instance that writes an enablement toggle MUST publish to this channel so all
 // replicas flush their stale cached data within the next read cycle.
@@ -278,13 +278,7 @@ func (c *CachingEnablementReader) Invalidate(tenantID string) {
 	c.group.Forget(tenantID)
 }
 
-// InvalidationSubscriber subscribes to a Redis pub/sub channel and calls
-// Invalidate on any published tenant ID. Run it in a goroutine during startup
-// to propagate enablement toggle invalidations across multiple server instances.
-//
-// Usage:
-//
-//	go StartInvalidationSubscriber(ctx, rdb, cachingReader, slogger)
+// InvalidationPublisher tells the other server processes to call Invalidate.
 type InvalidationPublisher interface {
 	Publish(ctx context.Context, channel, message string) error
 }
@@ -320,34 +314,4 @@ func PublishInvalidation(ctx context.Context, pub InvalidationPublisher, tenantI
 		slog.String("tenant_id", tenantID),
 	)
 	return fmt.Errorf("plugin enablement: failed to publish invalidation for tenant %q: %w", tenantID, err)
-}
-
-// InvalidationSubscriberFunc is a function that subscribes to Redis pub/sub
-// and calls Invalidate on received messages. Implementations are in infra_redis.go
-// to avoid importing redis from the plugin package.
-type InvalidationSubscriberFunc func(ctx context.Context, channel string, onMsg func(tenantID string))
-
-// StartInvalidationSubscriber listens on EnablementInvalidatePubSubChannel and
-// invalidates cache entries as they arrive. It blocks until ctx is cancelled.
-// log is optional (pass nil to disable logging).
-func StartInvalidationSubscriber(
-	ctx context.Context,
-	subscribe InvalidationSubscriberFunc,
-	cache *CachingEnablementReader,
-	log *slog.Logger,
-) {
-	if subscribe == nil || cache == nil {
-		return
-	}
-	subscribe(ctx, EnablementInvalidatePubSubChannel, func(tenantID string) {
-		if tenantID == "" {
-			return
-		}
-		cache.Invalidate(tenantID)
-		if log != nil {
-			log.DebugContext(ctx, "plugin enablement cache invalidated via pub/sub",
-				slog.String("tenant_id", tenantID),
-			)
-		}
-	})
 }

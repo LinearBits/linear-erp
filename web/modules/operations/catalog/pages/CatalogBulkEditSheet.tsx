@@ -15,6 +15,8 @@ import { countOf } from '@erp/kit/format';
 import { str } from '@erp/kit/supplyStock';
 import { callErpFunction } from '@erp-platform/api/client';
 import { invalidateErpResources } from '@erp-platform/api/useErpResource';
+import { useCustomFieldDraft } from '@erp/hooks/useCustomFieldDraft';
+import { CustomFieldInputs } from '@erp/components/CustomFields';
 import { focusFirstInvalid } from '@erp/components/ErpFormError';
 import { ErpStack } from '@erp/components/PageKit';
 import { Sheet } from '@erp/components/Sheet';
@@ -45,7 +47,9 @@ export function CatalogBulkEditSheet({
   const [category, setCategory] = useState('');
   const [active, setActive] = useState<Flag>('');
   const [pos, setPos] = useState<Flag>('');
+  const [age, setAge] = useState('');
   const [tax, setTax] = useState('');
+  const custom = useCustomFieldDraft('Product', { change: true });
   const [busy, setBusy] = useState(false);
   const [attempt, setAttempt] = useState(0);
   const formId = useId();
@@ -54,7 +58,13 @@ export function CatalogBulkEditSheet({
   const count = chosen.length;
   const taxRate = taxRateOf(tax);
   const dirty =
-    category !== '' || active !== '' || pos !== '' || tax !== '' || count !== products.length;
+    category !== '' ||
+    active !== '' ||
+    pos !== '' ||
+    age !== '' ||
+    tax !== '' ||
+    custom.dirty ||
+    count !== products.length;
   const { guard, prompt } = useUnsavedChanges(dirty);
   const close = () => guard(onClose);
 
@@ -73,7 +83,10 @@ export function CatalogBulkEditSheet({
     if (category) updates['category_id'] = category;
     if (active) updates['is_active'] = active === 'true';
     if (pos) updates['available_in_pos'] = pos === 'true';
+    if (age) updates['requires_age_verification'] = age !== 'none';
+    if (age && age !== 'none') updates['min_age'] = Number(age);
     if (taxRate.rate !== null) updates['tax_rate'] = taxRate.rate;
+    Object.assign(updates, custom.values());
     if (Object.keys(updates).length === 0) {
       toast.push('Pick at least one field to update.', 'info');
       return;
@@ -199,6 +212,20 @@ export function CatalogBulkEditSheet({
             </Field>
           </div>
           <Field
+            label="Buyer’s age"
+            hint="The till asks the cashier to look at an ID before selling these."
+          >
+            <select className={INPUT_CLS} value={age} onChange={(e) => setAge(e.target.value)}>
+              <option value="">No change</option>
+              <option value="none">Do not check</option>
+              {['16', '18', '21'].map((years) => (
+                <option key={years} value={years}>
+                  {`${years} or older`}
+                </option>
+              ))}
+            </select>
+          </Field>
+          <Field
             label="Tax rate (%)"
             hint="Leave blank to keep existing tax rates."
             error={attempt > 0 && taxRate.error ? taxRate.error : undefined}
@@ -214,6 +241,15 @@ export function CatalogBulkEditSheet({
               placeholder="e.g. 15"
             />
           </Field>
+          {custom.fields.length > 0 && (
+            <fieldset className="m-0 flex min-w-0 flex-col gap-1 border-0 p-0">
+              <legend className="mb-1 p-0">
+                <Label>Your own fields</Label>
+              </legend>
+              <CustomFieldInputs custom={custom} framed={false} />
+              <Hint>Leave one blank to keep what each product has.</Hint>
+            </fieldset>
+          )}
         </ErpStack>
       </Sheet>
       {prompt}

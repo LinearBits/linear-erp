@@ -100,6 +100,20 @@ func (s *DefaultService) recordClosedPeriodOverride(ctx context.Context, tenantI
 	day := postingDateParam(postingDate)
 	logging.LogAuditTrail(ctx, "finance.fiscal_period.closed_period_override", "FiscalPeriod",
 		periodID, "post_into_closed_period", slog.String("posting_date", day))
+	if err := s.recordAudit(ctx, tenantID, companyID, "FiscalPeriod", periodID, "post_into_closed_period", map[string]any{
+		"posting_date":  day,
+		"period_name":   crud.Stringify(out["period_name"]),
+		"period_status": crud.Stringify(out["period_status"]),
+		"reason":        crud.Stringify(out["reason"]),
+	}); err != nil {
+		return fmt.Errorf("record closed fiscal period override: %w", err)
+	}
+	return nil
+}
+
+// recordAudit writes who did what to a record to the audit log, in the
+// caller's transaction, so the entry exists exactly when the change commits.
+func (s *DefaultService) recordAudit(ctx context.Context, tenantID, companyID, entityType, entityID, action string, metadata map[string]any) error {
 	actor := tenant.FromContext(ctx).UserID
 	if actor == "" {
 		actor = "system"
@@ -108,19 +122,14 @@ func (s *DefaultService) recordClosedPeriodOverride(ctx context.Context, tenantI
 		"id":          uuid.NewString(),
 		"tenant_id":   tenantID,
 		"company_id":  companyID,
-		"entity_type": "FiscalPeriod",
-		"entity_id":   periodID,
-		"action":      "post_into_closed_period",
+		"entity_type": entityType,
+		"entity_id":   entityID,
+		"action":      action,
 		"actor_id":    actor,
-		"metadata": map[string]any{
-			"posting_date":  day,
-			"period_name":   crud.Stringify(out["period_name"]),
-			"period_status": crud.Stringify(out["period_status"]),
-			"reason":        crud.Stringify(out["reason"]),
-		},
-		"created_at": time.Now(),
+		"metadata":    metadata,
+		"created_at":  time.Now(),
 	}); err != nil {
-		return fmt.Errorf("record closed fiscal period override: %w", err)
+		return fmt.Errorf("write audit log: %w", err)
 	}
 	return nil
 }

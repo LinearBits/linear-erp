@@ -2,7 +2,8 @@
  * Typed module settings: `system_settings` rows of one category, read with
  * `getModuleSettings` and written with `saveModuleSettings`. Each schema
  * mirrors the Go validator that owns the category (salessettings,
- * reportsettings, workflowsettings, hrsettings, taxsettings, inventorysettings),
+ * reportsettings, workflowsettings, hrsettings, taxsettings, collectionsettings,
+ * bookingsettings, membershipsettings, inventorysettings),
  * so the form offers exactly the keys, options and bounds the server accepts,
  * and a key never saved shows the server's default. The schemas themselves
  * live in `commerceSettings.ts` and `backOfficeSettings.ts`.
@@ -14,7 +15,13 @@ import {
   REPORTS_SETTINGS,
   WORKFLOW_SETTINGS,
 } from './backOfficeSettings';
-import { SALES_SETTINGS, TAX_SETTINGS } from './commerceSettings';
+import {
+  BOOKINGS_SETTINGS,
+  COLLECTIONS_SETTINGS,
+  MEMBERSHIPS_SETTINGS,
+  SALES_SETTINGS,
+  TAX_SETTINGS,
+} from './commerceSettings';
 import type { ModuleSettingsSchema, SettingField, SettingValue } from './settingsSchemaTypes';
 
 export { RECEIVING_SETTINGS } from './commerceSettings';
@@ -23,10 +30,13 @@ export type { ModuleSettingsSchema, SettingField, SettingValue };
 export const MODULE_SETTINGS: readonly ModuleSettingsSchema[] = [
   SALES_SETTINGS,
   TAX_SETTINGS,
+  COLLECTIONS_SETTINGS,
   HR_SETTINGS,
   PAYROLL_SETTINGS,
   REPORTS_SETTINGS,
   WORKFLOW_SETTINGS,
+  BOOKINGS_SETTINGS,
+  MEMBERSHIPS_SETTINGS,
 ];
 
 export function findModuleSettings(category: string): ModuleSettingsSchema | undefined {
@@ -88,6 +98,7 @@ export function coerceSettingValue(field: SettingField, raw: unknown): SettingVa
     case 'text':
     case 'longtext':
     case 'warehouse':
+    case 'income-account':
       return typeof value === 'string'
         ? value.trim()
         : typeof value === 'number'
@@ -169,6 +180,7 @@ export function parseSettingInput(
         ? { error: `${field.label}: at most ${field.maxLength} characters.` }
         : { value: text };
     case 'warehouse':
+    case 'income-account':
       return { value: text };
   }
 }
@@ -212,6 +224,8 @@ export function describeSetting(field: SettingField, value: SettingValue): strin
       return field.unit ? `${value} ${field.unit}` : String(value);
     case 'warehouse':
       return value === '' ? 'Company default' : 'A chosen warehouse';
+    case 'income-account':
+      return value === '' ? 'None' : 'A chosen account';
     case 'time':
       return value === '' ? 'Off' : String(value);
     default:

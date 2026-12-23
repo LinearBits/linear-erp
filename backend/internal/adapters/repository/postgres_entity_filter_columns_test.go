@@ -171,8 +171,8 @@ func TestResolveListColumns_DecisionColumnsStayOnDefaultProjection(t *testing.T)
 		"id", "product_variant_id", "quantity", "quantity_reserved", "quantity_on_hand", "quantity_available",
 	}, "product_variant_id", "quantity_on_hand", "quantity_reserved", "quantity_available")
 	assertIncluded(t, "userrole", []string{
-		"id", "is_active", "status", "is_default", "valid_from", "expires_at",
-	}, "status", "is_default", "valid_from", "expires_at")
+		"id", "is_active", "status", "is_default", "valid_from", "expires_at", "warehouse_ids",
+	}, "status", "is_default", "valid_from", "expires_at", "warehouse_ids")
 }
 
 func TestResolveLockedListColumns_DefaultsToFullRow(t *testing.T) {

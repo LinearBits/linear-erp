@@ -97,6 +97,7 @@ vi.mock('@erp-platform/api/client', () => ({
   fetchEntitiesById: () => Promise.resolve([]),
 }));
 vi.mock('@erp/hooks/useErpSession', () => ({
+  useErpBootstrap: () => ({ data: undefined }),
   useErpCan: () => (permission: string) => !denied.has(permission),
   useErpCurrency: () => 'USD',
   useErpCompany: () => ({ name: 'Acme' }),
@@ -226,6 +227,7 @@ afterEach(() => {
   cleanup();
   reads.clear();
   asked.clear();
+  denied.clear();
   called.length = 0;
   state.failing = null;
   state.refused = null;
@@ -282,6 +284,39 @@ describe('AttendancePage', () => {
     );
     expect(titles).toContain(`${dayLongLabel(first(5))}: Weekend`);
     expect(titles).not.toContain(`${dayLongLabel(first(0))}: Weekend`);
+  });
+});
+
+describe('AttendancePage timesheets', () => {
+  it('does not ask for them for somebody who may open neither timesheets nor payroll', () => {
+    state.modules.add('timesheets');
+    for (const permission of ['timesheets:view', 'payroll_runs:view']) denied.add(permission);
+    show(<AttendancePage />);
+    expect([...asked].join(' ')).not.toContain('not-on-timesheet');
+  });
+
+  it('lists the hours a sent timesheet does not have, with what to do', () => {
+    state.modules.add('timesheets');
+    reads.set('entity:Attendance:not-on-timesheet', [
+      {
+        attendanceId: 'a9',
+        employeeId: 'e1',
+        employeeName: 'Hana',
+        day: '2026-06-08',
+        attendanceHours: 10,
+        paidHours: 8,
+        timesheetId: 't1',
+        timesheetStatus: 'approved',
+        paid: false,
+        hourly: true,
+      },
+    ]);
+    show(<AttendancePage />);
+    const table = screen.getByRole('table', { name: 'Hours the timesheet does not have' });
+    expect(table.textContent).toContain('Hana');
+    expect(screen.getByRole('link', { name: 'Reopen it' }).getAttribute('href')).toContain(
+      'record=t1',
+    );
   });
 });
 
@@ -578,6 +613,59 @@ describe('HrSettingsPage', () => {
     const grace = screen.getByRole('spinbutton', { name: 'Late grace (min)' });
     const hint = document.getElementById(grace.getAttribute('aria-describedby') ?? '');
     expect(hint?.textContent).toContain('counts as late');
+  });
+
+  it('ships without end-of-service steps, and sends the ones the company adds', async () => {
+    show(<HrSettingsPage />);
+    expect(screen.getByText('No steps: no end-of-service pay is worked out.')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Add a step' }));
+    fireEvent.change(screen.getByRole('spinbutton', { name: 'Pay for each year, step 1' }), {
+      target: { value: '12' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Add a step' }));
+    fireEvent.change(screen.getByRole('spinbutton', { name: 'Years of service, step 2' }), {
+      target: { value: '5' },
+    });
+    fireEvent.change(screen.getByRole('combobox', { name: 'Paid in, step 2' }), {
+      target: { value: 'months' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Save HR settings' }));
+    await waitFor(() => expect(called.map((c) => c.name)).toContain('updateHRSettings'));
+    expect(called.find((c) => c.name === 'updateHRSettings')?.body).toEqual({
+      end_of_service_tiers: [
+        { from_years: 0, amount: 12, unit: 'days' },
+        { from_years: 5, amount: 0, unit: 'months' },
+      ],
+    });
+  });
+
+  it('pays no overtime and docks nobody until told to, then sends only what was set', async () => {
+    show(<HrSettingsPage />);
+    expect(screen.queryByLabelText('Overtime rate (times)')).toBeNull();
+    expect(screen.queryByText('What being late costs')).toBeNull();
+    const set = (field: HTMLElement, value: string) =>
+      fireEvent.change(field, { target: { value } });
+    fireEvent.click(screen.getByRole('switch', { name: 'Pay overtime' }));
+    set(screen.getByRole('spinbutton', { name: 'Rate on public holidays (times)' }), '2');
+    expect(screen.queryByLabelText(/Hours in a month of salary/)).toBeNull();
+    set(screen.getByLabelText(/Salaried staff get overtime from/), '2027-01-01');
+    set(screen.getByLabelText(/Hours in a month of salary/), '208');
+    set(screen.getByLabelText(/Absence comes off salaries from/), '2027-01-01');
+    set(screen.getByLabelText(/Lateness comes off salaries from/), '2027-02-01');
+    fireEvent.click(screen.getByRole('button', { name: 'Add a late step' }));
+    set(screen.getByRole('spinbutton', { name: 'Minutes late, step 1' }), '15');
+    set(screen.getByRole('spinbutton', { name: 'Percent of a day, step 1' }), '25');
+    fireEvent.click(screen.getByRole('button', { name: 'Save HR settings' }));
+    await waitFor(() => expect(called.map((c) => c.name)).toContain('updateHRSettings'));
+    expect(called.find((c) => c.name === 'updateHRSettings')?.body).toEqual({
+      overtime_enabled: true,
+      overtime_holiday_multiplier: 2,
+      overtime_salaried_from: '2027-01-01',
+      overtime_month_hours: 208,
+      absence_deduction_from: '2027-01-01',
+      late_deduction_from: '2027-02-01',
+      late_deduction_steps: [{ from_minutes: 15, day_percent: 25 }],
+    });
   });
 
   it('offers a retry when the settings could not load', () => {

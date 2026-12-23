@@ -28,9 +28,11 @@ func (s *DefaultService) accountHasLedgerLines(ctx context.Context, row map[stri
 }
 
 // accountSubtypeTypes is the account type each chart subtype belongs to (the
-// standard chart's pairs): an expense account cannot be an "accounts_payable".
+// standard chart's pairs, and the company credit card no standard chart
+// opens): an expense account cannot be an "accounts_payable".
 var accountSubtypeTypes = func() map[string]string {
-	out := make(map[string]string, len(standardChart))
+	out := make(map[string]string, len(standardChart)+1)
+	out["credit_card"] = "liability"
 	for _, a := range standardChart {
 		out[a.Subtype] = a.Type
 	}

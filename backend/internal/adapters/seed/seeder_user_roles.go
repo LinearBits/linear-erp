@@ -157,7 +157,7 @@ func runUserRolesSeed(ctx context.Context, db *pgxpool.Pool, seedDataDir, profil
 			stmt := upsertQ
 			if isInsertOnlyRecord(r) {
 				stmt = insertOnlyQ
-			} else if err := clearConflictingUserRoles(ctx, tx, id, authUserID, tenantID, companyID, isDefault); err != nil {
+			} else if err := clearConflictingUserRoles(ctx, tx, id, authUserID, tenantID, companyID, roleType, isDefault); err != nil {
 				return err
 			}
 
@@ -202,35 +202,21 @@ func runUserRolesSeed(ctx context.Context, db *pgxpool.Pool, seedDataDir, profil
 	return nil
 }
 
-func clearConflictingUserRoles(ctx context.Context, tx pgx.Tx, id, authUserID string, tenantID, companyID any, isDefault bool) error {
+// clearConflictingUserRoles removes another row that gives the user the same
+// built-in role in the same company, workspace or platform, which the unique
+// index would refuse beside the seeded one. The user's other roles stay.
+func clearConflictingUserRoles(ctx context.Context, tx pgx.Tx, id, authUserID string, tenantID, companyID any, roleType string, isDefault bool) error {
 	if authUserID == "" {
 		return nil
 	}
-	switch {
-	case companyID != nil:
-		if _, err := tx.Exec(
-			ctx,
-			`DELETE FROM user_roles WHERE auth_user_id = $1 AND company_id = $2 AND id != $3`,
-			authUserID, companyID, id,
-		); err != nil {
-			return fmt.Errorf("cleanup stale company role for id=%s: %w", id, err)
-		}
-	case tenantID != nil:
-		if _, err := tx.Exec(
-			ctx,
-			`DELETE FROM user_roles WHERE auth_user_id = $1 AND tenant_id = $2 AND company_id IS NULL AND id != $3`,
-			authUserID, tenantID, id,
-		); err != nil {
-			return fmt.Errorf("cleanup stale tenant role for id=%s: %w", id, err)
-		}
-	default:
-		if _, err := tx.Exec(
-			ctx,
-			`DELETE FROM user_roles WHERE auth_user_id = $1 AND tenant_id IS NULL AND company_id IS NULL AND id != $2`,
-			authUserID, id,
-		); err != nil {
-			return fmt.Errorf("cleanup stale global role for id=%s: %w", id, err)
-		}
+	if _, err := tx.Exec(
+		ctx,
+		`DELETE FROM user_roles
+		 WHERE auth_user_id = $1 AND tenant_id IS NOT DISTINCT FROM $2::uuid AND company_id IS NOT DISTINCT FROM $3
+		   AND LOWER(role_type) = LOWER($4) AND NULLIF(role_id, '') IS NULL AND id <> $5`,
+		authUserID, tenantID, companyID, roleType, id,
+	); err != nil {
+		return fmt.Errorf("cleanup stale role for id=%s: %w", id, err)
 	}
 
 	if !isDefault {

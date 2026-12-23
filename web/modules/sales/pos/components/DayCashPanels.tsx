@@ -23,8 +23,13 @@ export function DayCashPanels({
   const tenders = [
     { key: 'cash', name: 'Cash', value: summary.tenders.cash },
     { key: 'card', name: 'Card', value: summary.tenders.card },
-    { key: 'mobile', name: 'Mobile', value: summary.tenders.mobile },
-    { key: 'other', name: 'Other', value: summary.tenders.other },
+    { key: 'mobile', name: 'Mobile wallet', value: summary.tenders.mobile },
+    {
+      key: 'other',
+      name: 'Other',
+      detail: 'Bank transfers, cheques, on account, credit, gift cards and points',
+      value: summary.tenders.other,
+    },
   ];
   const largest = Math.max(...tenders.map((t) => t.value), 0);
   return (
@@ -44,6 +49,7 @@ export function DayCashPanels({
             rows={tenders.map((t) => ({
               key: t.key,
               name: t.name,
+              detail: t.detail,
               value: money(t.value),
               share: largest > 0 ? t.value / largest : 0,
             }))}

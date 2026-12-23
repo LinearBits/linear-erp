@@ -8,15 +8,16 @@ import (
 // buildPlatformEmailService constructs the shared transactional email service.
 // When externalSend is provided and ERP SMTP/Resend env settings are absent,
 // outbound mail delegates directly to the host Pad mail service.
-func buildPlatformEmailService(cfg platformcfg.Config, externalSend platformemail.ExternalSendFunc) *platformemail.Service {
+func buildPlatformEmailService(cfg platformcfg.Config, externalSend platformemail.ExternalSendFunc, externalMessage platformemail.ExternalMessageFunc) *platformemail.Service {
 	return platformemail.NewService(platformemail.NewDeliverer(platformemail.Config{
-		Host:             cfg.SMTPHost,
-		Port:             cfg.SMTPPort,
-		User:             cfg.SMTPUser,
-		Pass:             cfg.SMTPPass,
-		From:             cfg.SMTPFrom,
-		ResendAPIKey:     cfg.ResendAPIKey,
-		ExternalSendFunc: externalSend,
+		Host:                cfg.SMTPHost,
+		Port:                cfg.SMTPPort,
+		User:                cfg.SMTPUser,
+		Pass:                cfg.SMTPPass,
+		From:                cfg.SMTPFrom,
+		ResendAPIKey:        cfg.ResendAPIKey,
+		ExternalSendFunc:    externalSend,
+		ExternalMessageFunc: externalMessage,
 	}))
 }
 

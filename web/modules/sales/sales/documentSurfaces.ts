@@ -1,9 +1,13 @@
 import { defineEntitySurface, type ErpEntityField } from '@erp/kit/entity';
+import { SALESPERSON, SALES_PAYMENT_TERMS } from './lib/composerFields';
+import { deliveryPaperLines } from './lib/deliveries';
+import { ORDER_PAYMENT_STATUSES } from './lib/deposits';
 import { documentLines } from './lib/documents';
 import {
   CREDIT_NOTE_ACTIONS,
   INVOICE_ACTIONS,
   QUOTATION_ACTIONS,
+  SALES_DELIVERY_ACTIONS,
   SALES_ORDER_ACTIONS,
 } from './actions';
 import {
@@ -11,6 +15,7 @@ import {
   INVOICE_SOURCES,
   INVOICE_STATUSES,
   QUOTATION_STATUSES,
+  SALES_DELIVERY_STATUSES,
   SALES_ORDER_STATUSES,
 } from './statuses';
 
@@ -35,10 +40,31 @@ const documentItems: ErpEntityField = {
   },
 };
 
+const deliveryItems: ErpEntityField = {
+  key: 'items',
+  label: 'Goods',
+  type: 'json',
+  column: false,
+  form: false,
+  readOnly: true,
+  rows: {
+    noun: 'line',
+    fields: [
+      { key: 'name', label: 'Item', type: 'text' },
+      { key: 'quantity', label: 'Qty', type: 'number' },
+      { key: 'units', label: 'Units', type: 'text' },
+    ],
+    toRow: (item) => {
+      const [line] = deliveryPaperLines({ items: [item] });
+      return line ? { name: line.name, quantity: line.quantity, units: line.units } : {};
+    },
+  },
+};
+
 /**
  * The sales documents' lists: quotations, orders, invoices, and credit notes.
- * Their line items are written only by the ERP's document editors, so the
- * tables are read-only here and each row opens its document page.
+ * Their line items are written only by the document composer, so the tables
+ * are read-only here and each row opens its document page.
  */
 export const DOCUMENT_SURFACES = [
   defineEntitySurface({
@@ -47,6 +73,7 @@ export const DOCUMENT_SURFACES = [
     title: 'Quotations',
     noun: 'Quotation',
     recordPage: 'quotation',
+    createPage: 'compose?type=quotation',
     description: 'Prices offered to customers, until they accept, decline, or let them expire.',
     resource: 'quotations',
     titleField: 'quotation_number',
@@ -73,6 +100,8 @@ export const DOCUMENT_SURFACES = [
       { key: 'subtotal', label: 'Subtotal', type: 'money', column: false },
       { key: 'discount_amount', label: 'Discount', type: 'money', column: false },
       { key: 'tax_amount', label: 'Tax', type: 'money', column: false },
+      { key: 'deposit_percent', label: 'Deposit asked (%)', type: 'number', column: false },
+      { key: 'deposit_amount', label: 'Deposit asked', type: 'money', column: false },
       { key: 'currency', label: 'Currency', type: 'text', column: false },
       {
         key: 'sales_order_id',
@@ -81,6 +110,7 @@ export const DOCUMENT_SURFACES = [
         refEntity: 'SalesOrder',
         column: false,
       },
+      { ...SALESPERSON, column: false },
       { key: 'terms', label: 'Terms', type: 'longtext', column: false },
       { key: 'notes', label: 'Notes', type: 'longtext', column: false },
     ],
@@ -91,6 +121,7 @@ export const DOCUMENT_SURFACES = [
     title: 'Sales orders',
     noun: 'Sales order',
     recordPage: 'order',
+    createPage: 'compose?type=order',
     description: 'Orders customers have placed, from confirmation to invoice.',
     resource: 'sales_orders',
     titleField: 'order_number',
@@ -119,11 +150,36 @@ export const DOCUMENT_SURFACES = [
         column: true,
         options: SALES_ORDER_STATUSES,
       },
+      {
+        key: 'payment_status',
+        label: 'Paid',
+        type: 'enum',
+        column: true,
+        readOnly: true,
+        options: ORDER_PAYMENT_STATUSES,
+      },
+      { key: 'has_backorder', label: 'Waiting for stock', type: 'boolean', column: false },
       documentItems,
       { key: 'subtotal', label: 'Subtotal', type: 'money', column: false },
       { key: 'discount_amount', label: 'Discount', type: 'money', column: false },
       { key: 'tax_amount', label: 'Tax', type: 'money', column: false },
-      { key: 'payment_terms', label: 'Payment terms', type: 'text', column: false },
+      { key: 'deposit_percent', label: 'Deposit asked (%)', type: 'number', column: false },
+      { key: 'deposit_amount', label: 'Deposit asked', type: 'money', column: false },
+      {
+        key: 'payment_terms',
+        label: 'Payment terms',
+        type: 'enum',
+        column: false,
+        options: SALES_PAYMENT_TERMS,
+      },
+      {
+        key: 'warehouse_id',
+        label: 'Ships from',
+        type: 'ref',
+        refEntity: 'Warehouse',
+        column: false,
+      },
+      { ...SALESPERSON, column: false },
       {
         key: 'quotation_id',
         label: 'From quotation',
@@ -144,11 +200,73 @@ export const DOCUMENT_SURFACES = [
     ],
   }),
   defineEntitySurface({
+    id: 'deliveries',
+    entity: 'SalesDelivery',
+    title: 'Deliveries',
+    noun: 'Delivery',
+    recordPage: 'delivery',
+    description:
+      'Goods sent for sales orders, from pick list to signed delivery note. Start one from its order.',
+    resource: 'salesdelivery',
+    titleField: 'delivery_number',
+    defaultSort: '-created_at',
+    searchFields: ['delivery_number', 'order_number', 'customer_name', 'tracking_number'],
+    statusTabs: ['draft', 'dispatched', 'delivered', 'cancelled'],
+    initialStatus: '',
+    invalidates: ['entity:SalesOrder:', 'entity:StockLevel:', 'sales:', 'inventory:'],
+    actions: SALES_DELIVERY_ACTIONS,
+    fields: [
+      { key: 'delivery_number', label: 'Delivery #', type: 'text', column: true },
+      { key: 'order_number', label: 'Order #', type: 'text', column: true },
+      { key: 'customer_name', label: 'Customer', type: 'text', column: true },
+      { key: 'created_at', label: 'Created', type: 'date', column: true },
+      { key: 'dispatched_at', label: 'Sent', type: 'date', column: true },
+      {
+        key: 'status',
+        label: 'Status',
+        type: 'enum',
+        column: true,
+        options: SALES_DELIVERY_STATUSES,
+      },
+      { key: 'carrier', label: 'Carrier', type: 'text', column: true },
+      { key: 'tracking_number', label: 'Tracking number', type: 'text', column: true },
+      deliveryItems,
+      {
+        key: 'sales_order_id',
+        label: 'Sales order',
+        type: 'ref',
+        refEntity: 'SalesOrder',
+        column: false,
+      },
+      {
+        key: 'customer_id',
+        label: 'Customer record',
+        type: 'ref',
+        refEntity: 'Customer',
+        column: false,
+      },
+      {
+        key: 'warehouse_id',
+        label: 'Ships from',
+        type: 'ref',
+        refEntity: 'Warehouse',
+        column: false,
+      },
+      { key: 'ship_to', label: 'Deliver to', type: 'longtext', column: false },
+      { key: 'delivered_at', label: 'Received', type: 'datetime', column: false },
+      { key: 'received_by', label: 'Received by', type: 'text', column: false },
+      { key: 'cancelled_at', label: 'Cancelled', type: 'datetime', column: false },
+      { key: 'cancel_reason', label: 'Why it was cancelled', type: 'longtext', column: false },
+      { key: 'notes', label: 'Notes', type: 'longtext', column: false },
+    ],
+  }),
+  defineEntitySurface({
     id: 'invoices',
     entity: 'Invoice',
     title: 'Invoices',
     noun: 'Invoice',
     recordPage: 'invoice',
+    createPage: 'compose?type=invoice',
     description: 'Sales invoices, what each customer still owes, and when it falls due.',
     resource: 'invoices',
     titleField: 'invoice_number',
@@ -191,6 +309,14 @@ export const DOCUMENT_SURFACES = [
       { key: 'currency', label: 'Currency', type: 'text', column: false },
       { key: 'payment_terms', label: 'Payment terms', type: 'text', column: false },
       { key: 'reference', label: 'Reference', type: 'text', column: false },
+      { ...SALESPERSON, column: false },
+      {
+        key: 'cost_center_id',
+        label: 'Cost center',
+        type: 'ref',
+        refEntity: 'CostCenter',
+        column: false,
+      },
       {
         key: 'sales_order_id',
         label: 'Sales order',
@@ -199,6 +325,13 @@ export const DOCUMENT_SURFACES = [
         column: false,
       },
       { key: 'sale_id', label: 'Till sale', type: 'ref', refEntity: 'Sale', column: false },
+      {
+        key: 'is_opening',
+        label: 'Opening balance',
+        type: 'boolean',
+        column: false,
+        readOnly: true,
+      },
       { key: 'issued_at', label: 'Issued', type: 'datetime', column: false },
       { key: 'paid_at', label: 'Paid on', type: 'datetime', column: false },
       { key: 'void_reason', label: 'Void reason', type: 'text', column: false },

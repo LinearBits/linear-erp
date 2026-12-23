@@ -12,6 +12,7 @@ import (
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/observability"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
+	"github.com/LinearBits/linear-erp/internal/platform/pluginkit"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 )
 
@@ -343,6 +344,10 @@ func derefDay(s *string) string {
 func (s *Service) PlanReplenishment(ctx context.Context, req ReplenishmentRequest) (*ReplenishmentPlan, error) {
 	ctx, span := observability.StartServiceSpan(ctx, "service.Service.PlanReplenishment")
 	defer span.End()
+	// The plan prices every line at the product's cost.
+	if !plugincaps.SeesProductCost(ctx, pluginkit.AuthorizationFromRegistry(s.deps.Registry)) {
+		return nil, plugincaps.ErrProductCostHidden
+	}
 	out, err := s.planReplenishment(ctx, req)
 	if err != nil {
 		observability.RecordSpanError(span, err)

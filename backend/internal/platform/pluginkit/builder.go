@@ -1,5 +1,7 @@
 package pluginkit
 
+import "github.com/LinearBits/linear-erp/internal/platform/extensions"
+
 // ManifestBuilder is a fluent builder for [Manifest]. Use [New] to create one.
 // Build panics if the assembled manifest fails Validate — plugin declarations
 // are programmer-time invariants, not runtime errors.
@@ -200,6 +202,15 @@ func (b *ManifestBuilder) Publishes(events ...string) *ManifestBuilder {
 // Subscribes declares domain events this plugin handles.
 func (b *ManifestBuilder) Subscribes(events ...string) *ManifestBuilder {
 	b.m.Events.Subscribes = append(b.m.Events.Subscribes, events...)
+	return b
+}
+
+// Extends declares that this plugin acts when another plugin's entity is
+// written, at each given point. See [extensions].
+func (b *ManifestBuilder) Extends(entity string, points ...extensions.Point) *ManifestBuilder {
+	for _, point := range points {
+		b.m.Extends = append(b.m.Extends, extensions.Declaration{Entity: entity, Point: point})
+	}
 	return b
 }
 

@@ -48,7 +48,17 @@ export function createWedgeDetector({
 }
 
 export type ScanMatch =
-  | { readonly kind: 'product'; readonly productId: string; readonly variantId: string | null }
+  | {
+      readonly kind: 'product';
+      readonly productId: string;
+      readonly variantId: string | null;
+      /** The code is the serial number of one unit of it. */
+      readonly serial?: string | undefined;
+      /** The pack whose barcode it was: the scan sells all it holds. */
+      readonly pack?: { readonly name: string; readonly units: number } | undefined;
+    }
+  /** The serial number of a unit that is not in stock. */
+  | { readonly kind: 'serial_out'; readonly serial: string; readonly status: string }
   | { readonly kind: 'customer'; readonly customerId: string; readonly label: string }
   | { readonly kind: 'giftcard'; readonly code: string }
   | { readonly kind: 'coupon'; readonly code: string }
@@ -87,9 +97,15 @@ export function parseScaleBarcode(code: string): ScaleBarcode | null {
   };
 }
 
+const packOf = (row: Record<string, unknown>) => {
+  const units = Number(row['pack_units'] ?? 0);
+  return units > 0 ? { pack: { name: String(row['pack_name'] ?? 'Pack'), units } } : {};
+};
+
 /**
  * `lookupBarcode` → what the till does with a scan: sell the product or
- * variant, attach the customer, apply a coupon, or start a gift card payment.
+ * variant (the very unit when a serial number was scanned), attach the
+ * customer, apply a coupon, or start a gift card payment.
  */
 export function scanMatchOf(response: unknown, code: string): ScanMatch {
   const res = (response ?? {}) as Record<string, unknown>;
@@ -101,11 +117,30 @@ export function scanMatchOf(response: unknown, code: string): ScanMatch {
       kind: 'product',
       productId: variant['product_id'],
       variantId: String(variant['entityId'] ?? '') || null,
+      ...packOf(variant),
     };
   }
   const product = rows.find((m) => m['entityType'] === 'product');
   if (product && typeof product['entityId'] === 'string') {
-    return { kind: 'product', productId: product['entityId'], variantId: null };
+    return {
+      kind: 'product',
+      productId: product['entityId'],
+      variantId: null,
+      ...packOf(product),
+    };
+  }
+  const unit = rows.find((m) => m['entityType'] === 'serial');
+  if (unit && typeof unit['product_id'] === 'string') {
+    const serial = String(unit['label'] ?? code).trim() || code;
+    const status = String(unit['sublabel'] ?? '').toLowerCase();
+    if (status !== 'available') return { kind: 'serial_out', serial, status };
+    const variantId = typeof unit['variant_id'] === 'string' ? unit['variant_id'] : '';
+    return {
+      kind: 'product',
+      productId: unit['product_id'],
+      variantId: variantId || null,
+      serial,
+    };
   }
   const customer = rows.find((m) => m['entityType'] === 'customer');
   if (customer && typeof customer['entityId'] === 'string') {
@@ -119,4 +154,19 @@ export function scanMatchOf(response: unknown, code: string): ScanMatch {
   const coupon = rows.find((m) => m['entityType'] === 'coupon');
   if (coupon) return { kind: 'coupon', code: String(coupon['label'] ?? code).trim() || code };
   return { kind: 'none' };
+}
+
+const SERIAL_OUT: Readonly<Record<string, string>> = {
+  sold: 'was already sold',
+  reserved: 'is kept for another order',
+  returned: 'came back and is not for sale yet',
+  in_repair: 'is out for repair',
+  in_transit: 'is on its way between warehouses',
+  retired: 'is retired',
+  written_off: 'was written off',
+};
+
+/** Why a scanned serial number cannot be sold. */
+export function serialOutText(match: { readonly serial: string; readonly status: string }): string {
+  return `Serial number ${match.serial} ${SERIAL_OUT[match.status] ?? 'is not in stock'}.`;
 }

@@ -284,3 +284,15 @@ func TestVariantSKUMustBeUniqueWithinTheCompany(t *testing.T) {
 		t.Fatalf("variant should keep its own normalized SKU: %v, %v", patch, err)
 	}
 }
+
+func TestProductMinAge(t *testing.T) {
+	for _, tc := range []struct {
+		age any
+		ok  bool
+	}{{nil, true}, {0.0, true}, {18.0, true}, {21, true}, {-1.0, false}, {17.5, false}, {120.0, false}} {
+		data := map[string]any{"name": "Beer", "requires_age_verification": true, "min_age": tc.age}
+		if err := productOnCreate(context.Background(), data); (err == nil) != tc.ok {
+			t.Errorf("min_age %v: err = %v, want ok %v", tc.age, err, tc.ok)
+		}
+	}
+}

@@ -38,6 +38,9 @@ type StockUpdateItem struct {
 	// SerialNumbers are the units a serial-tracked line moves; the movement
 	// records them, so a serial's history lists it.
 	SerialNumbers []string
+	// Batches are the units of each batch a batch-tracked line moves; they add
+	// up to its quantity, and move with it (see plugincaps.StockItem).
+	Batches []plugincaps.StockBatch
 }
 
 // AtomicStockUpdateRequest is an in-process, transactional multi-line stock
@@ -50,10 +53,14 @@ type AtomicStockUpdateRequest struct {
 	RequireEmptyStockHistory bool      `json:"-"`
 	OpeningBatchNumber       string    `json:"-"`
 	MovedAt                  time.Time `json:"-"`
-	MovementType             string
-	Reason                   string
-	ReferenceType            string
-	ReferenceID              string
+	// HappenedAt: see plugincaps.StockUpdateRequest.
+	HappenedAt time.Time `json:"-"`
+	// SerialsLocked says the transaction has locked every serial the lines name.
+	SerialsLocked bool `json:"-"`
+	MovementType  string
+	Reason        string
+	ReferenceType string
+	ReferenceID   string
 	// ReferenceNumber is the document's number (ADJ-0001, an invoice number):
 	// the movements store it so the movement list can be searched by it.
 	ReferenceNumber string
@@ -79,6 +86,10 @@ type AdjustStockRequest struct {
 	// in or out of; ExpiryDate is used when an increase registers it.
 	BatchNumber string `json:"batch_number,omitempty"`
 	ExpiryDate  string `json:"expiry_date,omitempty"`
+	// SourceType and SourceID name the document whose returned goods the
+	// adjustment takes out. Only the server sets them.
+	SourceType string `json:"-"`
+	SourceID   string `json:"-"`
 }
 
 // StockTransferActionRequest names the transfer a lifecycle action
@@ -156,6 +167,28 @@ type GetInventoryHubStatsResponse struct {
 	StatsIncomplete bool `json:"stats_incomplete,omitempty"`
 }
 
+// SaveWarehouseLevelsRequest sets what warehouses want of one item: a
+// variant, or a product (which counts for its variants without levels of
+// their own).
+type SaveWarehouseLevelsRequest struct {
+	ProductID string           `json:"product_id"`
+	VariantID string           `json:"product_variant_id,omitempty"`
+	Levels    []WarehouseLevel `json:"levels"`
+}
+
+// WarehouseLevel is what one warehouse wants of an item: the level it is
+// reordered at there, the most it holds, and its bin.
+type WarehouseLevel struct {
+	WarehouseID   string   `json:"warehouse_id"`
+	ReorderLevel  *float64 `json:"reorder_level,omitempty"`
+	MaxStockLevel *float64 `json:"max_stock_level,omitempty"`
+	BinLocation   string   `json:"bin_location,omitempty"`
+}
+
+type SaveWarehouseLevelsResponse struct {
+	Saved int `json:"saved"`
+}
+
 // GetLowStockItemsRequest asks for the company's low-stock sellable items.
 type GetLowStockItemsRequest struct {
 	// Limit caps the items returned (default 10, at most 500); Count is always the full count.
@@ -178,6 +211,10 @@ type LowStockItem struct {
 	SKU         string  `json:"sku"`
 	OnHand      float64 `json:"on_hand"`
 	Threshold   float64 `json:"threshold"`
+	// WarehouseID is the warehouse OnHand and Threshold are of, when it is
+	// low by its own level while the company as a whole is not.
+	WarehouseID   string `json:"warehouse_id,omitempty"`
+	WarehouseName string `json:"warehouse_name,omitempty"`
 	// LowItems is, on a ByProduct row, how many of the product's items are low.
 	LowItems int64 `json:"low_items,omitempty"`
 }
@@ -211,6 +248,7 @@ type StockLevelResponse struct {
 
 type AdjustStockResponse struct {
 	ID      string `json:"id"`
+	Number  string `json:"adjustment_number,omitempty"`
 	Success bool   `json:"success"`
 	// Status is posted, or pending_approval for an adjustment above the
 	// user's limit that waits for its approval request.
@@ -276,9 +314,15 @@ type CreateStockTransferLine struct {
 // AllocateLandedCostsRequest spreads freight, duty and other costs of a goods
 // receipt over its lines and capitalises them into the products' cost.
 type AllocateLandedCostsRequest struct {
+	// ID is the client's id for the landed cost (a UUID), kept across retries:
+	// a retry of one already recorded returns it instead of a second. A receipt
+	// takes a further landed cost only under an id of its own.
+	ID               string           `json:"id,omitempty"`
 	GoodsReceiptID   string           `json:"goods_receipt_id"`
 	AllocationMethod string           `json:"allocation_method,omitempty"` // by_value (default), by_quantity, by_weight, by_volume
 	Costs            []LandedCostLine `json:"costs"`
+	// BillReference is the number of the carrier's or customs bill.
+	BillReference string `json:"bill_reference,omitempty"`
 }
 
 type LandedCostLine struct {
@@ -304,10 +348,39 @@ type LandedCostAllocation struct {
 	Capitalized       bool    `json:"capitalized"`
 }
 
+// ReverseLandedCostRequest takes an allocated landed cost back out of the books.
+type ReverseLandedCostRequest struct {
+	ID     string `json:"id"`
+	Reason string `json:"reason"`
+}
+
+type ReverseLandedCostResponse struct {
+	ID        string  `json:"id"`
+	Status    string  `json:"status"`
+	TotalCost float64 `json:"total_cost"`
+	// FromStock left the value of the stock still on hand; FromCostOfSales is
+	// the rest, of goods already sold.
+	FromStock       float64 `json:"from_stock"`
+	FromCostOfSales float64 `json:"from_cost_of_sales"`
+}
+
 // ListRefusedStockPostingsRequest lists the company's open refused stock postings.
 type ListRefusedStockPostingsRequest struct{}
 
 // RefusedStockPostingRequest names one refused stock posting.
 type RefusedStockPostingRequest struct {
 	ID string `json:"id"`
+	// WarehouseID is where a retry takes the goods from, or puts them back,
+	// when the document names no warehouse.
+	WarehouseID string `json:"warehouse_id,omitempty"`
+	// Lines are the units a retry moves, in place of what the document names.
+	Lines []RefusedStockLineUnits `json:"lines,omitempty"`
+}
+
+// RefusedStockLineUnits names the units of one line of the document, counted
+// from 0.
+type RefusedStockLineUnits struct {
+	Line          int                     `json:"line"`
+	SerialNumbers []string                `json:"serial_numbers,omitempty"`
+	Batches       []plugincaps.StockBatch `json:"batches,omitempty"`
 }

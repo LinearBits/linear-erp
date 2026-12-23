@@ -76,13 +76,14 @@ func (s *postgresGoodsReceiptStore) LockPurchaseOrder(ctx context.Context, scope
 	po := purchaseOrderHead{
 		ID: head.ID, Status: head.Status, Currency: head.Currency,
 		SupplierID: head.SupplierID, SupplierName: head.SupplierName, OrderNumber: head.OrderNumber,
-		PaymentTerms: head.PaymentTerms,
+		PaymentTerms: head.PaymentTerms, WarehouseID: head.WarehouseID,
 	}
 	out := make([]orderLine, 0, len(lines))
 	for _, l := range lines {
 		out = append(out, orderLine{
 			ID: l.ID, ProductID: l.ProductID, VariantID: l.VariantID, Description: l.Description,
 			Ordered: l.Ordered, Received: l.Received, UnitCost: l.UnitCost, BillUnitPrice: l.BillUnitPrice,
+			Unit: l.Unit, UnitsPerPack: l.UnitsPerPack,
 		})
 	}
 	return po, out, nil
@@ -304,7 +305,7 @@ func (s *postgresGoodsReceiptStore) ProductTracking(ctx context.Context, scope r
 		return nil, err
 	}
 	for k, t := range flags {
-		out[productKey{ProductID: k.ProductID, VariantID: k.VariantID}] = lineTracking{Serial: t.Serial, Batch: t.Batch}
+		out[productKey{ProductID: k.ProductID, VariantID: k.VariantID}] = lineTracking{Serial: t.Serial, Batch: t.Batch, Name: t.Name}
 	}
 	return out, nil
 }
@@ -323,8 +324,7 @@ func (s *postgresGoodsReceiptStore) RecordTracking(ctx context.Context, scope re
 	capLines := make([]plugincaps.InventoryTrackingLine, 0, len(lines))
 	for _, l := range lines {
 		capLines = append(capLines, plugincaps.InventoryTrackingLine{
-			ProductID: l.ProductID, VariantID: l.VariantID, WarehouseID: l.WarehouseID,
-			Quantity: l.Quantity, SerialNumbers: l.SerialNumbers, BatchNumber: l.BatchNumber, ExpiryDate: l.ExpiryDate,
+			ProductID: l.ProductID, VariantID: l.VariantID, WarehouseID: l.WarehouseID, SerialNumbers: l.SerialNumbers,
 		})
 	}
 	return s.tracking.RecordTracking(ctx, scope.TenantID, scope.CompanyID, scope.UserID, plugincaps.InventoryTrackingHead{

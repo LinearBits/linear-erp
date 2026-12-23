@@ -20,10 +20,13 @@ const TARGETS: Readonly<Record<string, SourceTarget>> = {
   payroll_run: { module: 'payroll', surface: 'runs', noun: 'Payroll run' },
   payment: { module: 'finance', surface: 'payments', noun: 'Payment' },
   payment_void: { module: 'finance', surface: 'payments', noun: 'Voided payment' },
+  fund_transfer: { module: 'finance', surface: 'transfers', noun: 'Transfer' },
   expense: { module: 'finance', surface: 'expenses', noun: 'Expense' },
   fixed_asset: { module: 'assets', surface: 'register', noun: 'Fixed asset' },
   depreciation_entry: { module: 'assets', surface: 'depreciation', noun: 'Depreciation' },
   commission_entry: { module: 'commissions', surface: 'entries', noun: 'Commission' },
+  sales_delivery: { module: 'sales', surface: 'deliveries', noun: 'Delivery' },
+  sales_delivery_return: { module: 'sales', surface: 'deliveries', noun: 'Cancelled delivery' },
   sales_order: { module: 'sales', surface: 'orders', noun: 'Sales order' },
   customer: { module: 'customers', surface: 'directory', noun: 'Customer' },
 };
@@ -50,6 +53,15 @@ export function sourceDocumentLink(
     return {
       label: 'Journal',
       to: `${erpModulePath('finance', 'journal-entry')}?id=${encodeURIComponent(id)}`,
+    };
+  }
+  if (type === 'opening_balance') {
+    return { label: 'Opening balances', to: erpModulePath('finance', 'opening-balances') };
+  }
+  if (type === 'intercompany_payment') {
+    return {
+      label: 'Payment between companies',
+      to: erpModulePath('finance', 'between-companies'),
     };
   }
   const target = TARGETS[type];

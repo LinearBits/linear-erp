@@ -79,6 +79,13 @@ func (s *stubUserRepo) GetRoleForCompany(_ context.Context, _, companyID string)
 	return nil, nil
 }
 
+func (s *stubUserRepo) GetRolesForCompany(_ context.Context, _, companyID string) ([]plugincaps.CompanyRole, error) {
+	if rt := s.companyRoleTypes[companyID]; rt != "" {
+		return []plugincaps.CompanyRole{{RoleType: rt}}, nil
+	}
+	return nil, nil
+}
+
 func (s *stubUserRepo) GetUserCompaniesForJWT(_ context.Context, _ string) ([]claims.CompanyClaim, error) {
 	return nil, nil
 }

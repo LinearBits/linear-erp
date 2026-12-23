@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   BarChart3Icon,
+  CalendarClockIcon,
   Grid3x3Icon,
   LandmarkIcon,
   LayoutGridIcon,
@@ -55,6 +56,7 @@ const LIBRARY_VIEWS = [
 const LIBRARY_ICONS: Readonly<Record<string, LucideIcon>> = {
   sales: BarChart3Icon,
   pivot: Grid3x3Icon,
+  schedules: CalendarClockIcon,
   audit: ScrollTextIcon,
   advisors: ShieldCheckIcon,
   'trial-balance': LandmarkIcon,

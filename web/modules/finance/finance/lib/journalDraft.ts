@@ -10,6 +10,8 @@ export interface JournalLineDraft {
   readonly key: string;
   readonly account_id: string;
   readonly description: string;
+  /** The branch, department or project the line belongs to; empty for none. */
+  readonly cost_center_id: string;
   /** As typed; empty is zero. */
   readonly debit: string;
   readonly credit: string;
@@ -25,6 +27,7 @@ export interface JournalHeaderDraft {
 export interface JournalViewRow {
   readonly key: string;
   readonly accountId: string;
+  readonly costCenterId: string;
   readonly memo: string;
   readonly debit: number;
   readonly credit: number;
@@ -88,6 +91,7 @@ export function emptyLine(): JournalLineDraft {
     key: `line-${crypto.randomUUID()}`,
     account_id: '',
     description: '',
+    cost_center_id: '',
     debit: '',
     credit: '',
   };
@@ -128,6 +132,7 @@ export function journalSignature(
       .filter((line) => !isBlankLine(line))
       .map((line) => [
         line.account_id,
+        line.cost_center_id,
         line.description.trim(),
         line.debit.trim(),
         line.credit.trim(),
@@ -155,6 +160,7 @@ export function journalContent(
       .filter((line) => !isBlankLine(line))
       .map((line) => [
         line.account_id,
+        line.cost_center_id,
         line.description.trim(),
         minor(parseAmount(line.debit) ?? 0, decimals),
         minor(parseAmount(line.credit) ?? 0, decimals),
@@ -293,6 +299,7 @@ export function entriesPayload(
         ...(account ? { account_name: account.name, account_type: account.type } : {}),
         debit,
         credit,
+        ...(line.cost_center_id ? { cost_center_id: line.cost_center_id } : {}),
         ...(line.description.trim() ? { description: line.description.trim() } : {}),
       };
     });
@@ -320,6 +327,7 @@ export function linesFromEntries(entries: unknown): JournalLineDraft[] {
       return {
         ...emptyLine(),
         account_id: text(raw['account_id']).trim(),
+        cost_center_id: text(raw['cost_center_id']).trim(),
         description: text(raw['description']) || text(raw['notes']),
         debit: debit > 0 ? String(debit) : '',
         credit: credit > 0 ? String(credit) : '',
@@ -341,6 +349,7 @@ export function journalViewRows(
       .map((l, i) => ({
         key: typeof l['id'] === 'string' ? l['id'] : String(i),
         accountId: str(l['account_id']),
+        costCenterId: str(l['cost_center_id']),
         memo: str(l['notes']) || str(l['description']),
         debit: finite(l['debit']),
         credit: finite(l['credit']),
@@ -350,6 +359,7 @@ export function journalViewRows(
   return linesFromEntries(entries).map((l) => ({
     key: l.key,
     accountId: l.account_id,
+    costCenterId: l.cost_center_id,
     memo: l.description,
     debit: Number(l.debit) || 0,
     credit: Number(l.credit) || 0,

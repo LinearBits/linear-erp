@@ -19,7 +19,7 @@ import (
 var blindSummaryFigures = []string{
 	"expected_cash", "expected_cash_source",
 	"total_sales", "total_tax", "total_refunds", "net_sales", "refunds_by_tender",
-	"total_cash", "total_card", "total_mobile", "total_other", "total_unallocated",
+	"total_cash", "total_card", "total_mobile", "total_other", "total_unallocated", "takings_by_tender", "other_payments_by_tender",
 	"variance_reason_threshold", "variance_approval_threshold",
 }
 

@@ -20,7 +20,8 @@ import (
 var lowStockSampleSQL = productfields.LowStockProductsCTE(6) + `
 	SELECT COUNT(*) OVER (), json_build_object(
 		'id', p.product_id, 'variant_id', p.variant_id, 'name', p.name, 'variant_name', p.variant_name,
-		'sku', p.sku, 'stock_quantity', p.on_hand, 'threshold', p.threshold, 'low_items', p.low_items)
+		'sku', p.sku, 'stock_quantity', p.on_hand, 'threshold', p.threshold, 'low_items', p.low_items,
+		'warehouse_name', (SELECT w.name FROM warehouses w WHERE w.id = p.warehouse_id AND w.tenant_id = $1))
 	FROM low_products p
 	WHERE $5::bool OR p.product_id = ANY($4::text[])
 	ORDER BY p.on_hand ASC, p.name ASC, p.product_id ASC

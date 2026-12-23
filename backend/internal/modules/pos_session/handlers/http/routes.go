@@ -69,6 +69,7 @@ func (h *Routes) MountPublic(r chi.Router) {
 	r.Post("/pos/sessions/cashier-login", h.handleCashierLogin)
 	r.Post("/pos/sessions/cashier-logout", h.handleCashierLogout)
 	r.Post("/pos/sessions/cashier-refresh", h.handleCashierRefresh)
+	r.Post("/pos/sessions/clock", h.handleStaffClock)
 
 	// Device Link claim (public — the pairing token IS the auth)
 	r.Post("/auth/device-link/claim", h.handleClaimDeviceLink)
@@ -157,6 +158,24 @@ func (h *Routes) handleCashierLogin(w http.ResponseWriter, r *http.Request) {
 	// Refresh the device cookie with the rotated token.
 	if resp.DeviceToken != "" {
 		setDeviceTokenCookie(w, resp.DeviceToken, h.deviceCookieTTL(resp.DeviceExpiresAt))
+	}
+	platformhttp.RespondJSON(w, http.StatusOK, resp)
+}
+
+func (h *Routes) handleStaffClock(w http.ResponseWriter, r *http.Request) {
+	logging.SetRequestLogTarget(r.Context(), "pos_session", "staff_clock")
+
+	var req postypes.StaffClockRequest
+	if err := platformhttp.DecodeJSONStrict(r, &req); err != nil {
+		platformhttp.RespondError(w, r, err)
+		return
+	}
+	req.DeviceToken = readDeviceTokenFromRequest(r)
+	req.Fingerprint = readDeviceFingerprintFromRequest(r)
+	resp, err := h.svc.ClockStaff(r.Context(), req, clientIP(r))
+	if err != nil {
+		platformhttp.RespondError(w, r, err)
+		return
 	}
 	platformhttp.RespondJSON(w, http.StatusOK, resp)
 }

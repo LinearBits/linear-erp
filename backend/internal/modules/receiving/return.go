@@ -3,6 +3,7 @@ package receiving
 import (
 	"context"
 	"fmt"
+	"maps"
 	"math"
 	"slices"
 	"strings"
@@ -12,6 +13,7 @@ import (
 	"github.com/LinearBits/linear-erp/internal/pkg/companyday"
 	"github.com/LinearBits/linear-erp/internal/pkg/conv"
 	"github.com/LinearBits/linear-erp/internal/pkg/money"
+	"github.com/LinearBits/linear-erp/internal/pkg/packs"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
 )
@@ -156,7 +158,7 @@ func (r *receiver) ReturnToSupplier(ctx context.Context, req receivingtypes.Retu
 			// What the receipt accrued for the line, as it was posted; the
 			// last units back take what is left of it, so a line returned in
 			// parts clears exactly its accrual.
-			accrued := money.Round(line.Quantity*line.UnitCost*rate, decimals)
+			accrued := money.Round(line.amount()*rate, decimals)
 			if money.Round(line.ReturnedQuantity+picks[i].Quantity, money.MaxDecimals) >= money.Round(line.Quantity, money.MaxDecimals) {
 				picks[i].Value = money.Round(accrued-line.ReturnedValue, decimals)
 			} else {
@@ -355,6 +357,7 @@ func (r *receiver) postReturnStockAndJournal(ctx context.Context, scope receiptS
 		if i, ok := index[key]; ok {
 			items[i].Delta = money.Round(items[i].Delta-p.Quantity, money.MaxDecimals)
 			items[i].SerialNumbers = append(items[i].SerialNumbers, p.SerialNumbers...)
+			items[i].Batches = append(items[i].Batches, l.batches(p.Quantity)...)
 			continue
 		}
 		index[key] = len(items)
@@ -365,7 +368,7 @@ func (r *receiver) postReturnStockAndJournal(ctx context.Context, scope receiptS
 			ProductID: l.ProductID, VariantID: l.VariantID, WarehouseID: key.warehouseID,
 			Delta: -p.Quantity, MovementType: supplierReturnMovementType,
 			ReferenceID: returnID, ReferenceNumber: rec.Number,
-			SerialNumbers: slices.Clone(p.SerialNumbers),
+			SerialNumbers: slices.Clone(p.SerialNumbers), Batches: l.batches(p.Quantity),
 		})
 	}
 	stock, err := r.inventory.AtomicStockUpdate(ctx, plugincaps.StockUpdateRequest{
@@ -390,6 +393,7 @@ func (r *receiver) postReturnStockAndJournal(ctx context.Context, scope receiptS
 		ReferenceID:   returnID,
 		Date:          returnedAt,
 		Lines:         journal,
+		CostSource:    stockCostSource(items),
 	})
 	return err
 }
@@ -457,15 +461,16 @@ func (r *receiver) settleReturnBill(ctx context.Context, scope receiptScope, req
 	}
 	var items []map[string]any
 	for _, p := range picks {
-		item := billItemFor(bill.Items, rec.Lines, p.Line)
-		if item == nil {
+		at := billItemFor(bill.Items, rec.Lines, p.Line)
+		if at < 0 {
 			return "", "", apperr.Conflict(fmt.Sprintf("the receipt's bill has no line for receipt line %d", p.Line+1))
 		}
-		unit := conv.ToFloat64(item["unit_price"])
+		unit := conv.ToFloat64(bill.Items[at]["unit_price"])
 		items = append(items, map[string]any{
 			"product_id": rec.Lines[p.Line].ProductID, "variant_id": rec.Lines[p.Line].VariantID,
 			"product_name": rec.Lines[p.Line].ProductName, "quantity": p.Quantity,
 			"unit_price": unit, "discount": 0, "subtotal": money.Round(unit*p.Quantity, decimals),
+			"credited_invoice_line": at,
 		})
 	}
 	note := supplierCreditNote{
@@ -481,18 +486,19 @@ func (r *receiver) settleReturnBill(ctx context.Context, scope receiptScope, req
 	return "", note.ID, nil
 }
 
-// billItemFor is the bill line of receipt line i: the bill lists the receipt's
+// billItemFor is the place of receipt line i on the bill, -1 when it is not
+// billed: the bill lists the receipt's
 // lines in order, less the lines an earlier return took off a draft bill whole
 // (lines carry what went back before this return), else the first line of the
 // same product and variant.
-func billItemFor(items []map[string]any, lines []receiptLine, i int) map[string]any {
+func billItemFor(items []map[string]any, lines []receiptLine, i int) int {
 	l := lines[i]
 	matches := func(it map[string]any) bool {
 		return conv.AsString(it["product_id"]) == l.ProductID &&
 			firstNonBlank(conv.AsString(it["variant_id"]), conv.AsString(it["product_variant_id"])) == l.VariantID
 	}
 	if len(items) == len(lines) && matches(items[i]) {
-		return items[i]
+		return i
 	}
 	kept, at := 0, -1
 	for j, other := range lines {
@@ -504,14 +510,9 @@ func billItemFor(items []map[string]any, lines []receiptLine, i int) map[string]
 		}
 	}
 	if len(items) == kept && at >= 0 && at < kept && matches(items[at]) {
-		return items[at]
+		return at
 	}
-	for _, it := range items {
-		if matches(it) {
-			return it
-		}
-	}
-	return nil
+	return slices.IndexFunc(items, matches)
 }
 
 // billWithoutReturned is the draft bill's lines less the returned quantities.
@@ -524,17 +525,20 @@ func billWithoutReturned(items []map[string]any, lines []receiptLine, picks []re
 		}
 	}
 	for _, p := range picks {
-		item := billItemFor(out, lines, p.Line)
-		if item == nil {
+		at := billItemFor(out, lines, p.Line)
+		if at < 0 {
 			return nil, apperr.Conflict(fmt.Sprintf("the receipt's bill has no line for receipt line %d", p.Line+1))
 		}
+		item := out[at]
 		qty := money.Round(conv.ToFloat64(item["quantity"])-p.Quantity, money.MaxDecimals)
 		if qty < 0 {
 			return nil, apperr.Conflict("the receipt's bill bills fewer units than are sent back; correct the bill first")
 		}
 		unit := conv.ToFloat64(item["unit_price"])
+		stored := maps.Clone(item)
 		item["quantity"] = qty
 		item["subtotal"] = unit * qty
+		packs.Carry(stored, item, qty)
 		delete(item, "line_total")
 	}
 	kept := out[:0]

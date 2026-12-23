@@ -12,10 +12,12 @@ import {
   FileQuestion,
   Fingerprint,
   Grid3x3,
+  Hammer,
   PackageOpen,
   PackagePlus,
   Receipt,
   RefreshCcw,
+  ShoppingBasket,
   SlidersHorizontal,
   TrendingUp,
   TriangleAlert,
@@ -57,6 +59,20 @@ const menus: readonly ErpModuleMenu[] = [
         permission: 'purchaseorder:create',
         icon: RefreshCcw,
         backendModules: ['inventory'],
+      },
+      {
+        path: 'new-request',
+        title: 'New purchase request',
+        permission: 'purchaserequest:create',
+        nav: false,
+        icon: ShoppingBasket,
+      },
+      {
+        path: 'request',
+        title: 'Purchase request',
+        permission: 'purchaserequest:view',
+        nav: false,
+        icon: ShoppingBasket,
       },
       {
         path: 'scorecards',
@@ -113,6 +129,24 @@ const menus: readonly ErpModuleMenu[] = [
         allowCreate: true,
       },
       {
+        id: 'supplier-prices',
+        title: 'Supplier prices',
+        description:
+          'What each supplier charges. New order lines take the price for their quantity and day.',
+        noun: 'Supplier price',
+        resource: 'purchaseorder',
+        allowCreate: true,
+      },
+      {
+        id: 'requests',
+        title: 'Purchase requests',
+        description:
+          'What people asked for. Anyone in the shop asks; a buyer turns the request into orders.',
+        noun: 'Purchase request',
+        resource: 'purchaserequest',
+        createPage: 'new-request',
+      },
+      {
         id: 'rfqs',
         title: 'Requests for quotation',
         description:
@@ -155,6 +189,7 @@ const menus: readonly ErpModuleMenu[] = [
         permission: 'stocklevel:edit',
         icon: SlidersHorizontal,
       },
+      { path: 'make', title: 'Make items', permission: 'stocklevel:view', icon: Hammer },
       {
         path: 'new-transfer',
         title: 'New transfer',
@@ -168,6 +203,13 @@ const menus: readonly ErpModuleMenu[] = [
         icon: ClipboardCheck,
       },
       {
+        path: 'count/:id',
+        title: 'Count sheet',
+        permission: 'stockcount:create',
+        nav: false,
+        icon: ClipboardCheck,
+      },
+      {
         path: 'counts/:id',
         title: 'Stock count',
         permission: 'stockcount:view',
@@ -175,6 +217,7 @@ const menus: readonly ErpModuleMenu[] = [
         icon: ClipboardCheck,
       },
       { path: 'expiry', title: 'Expiry', permission: 'batch:view', icon: CalendarClock },
+      { path: 'batch-trace', title: 'Trace a batch', permission: 'batch:view', icon: Boxes },
       {
         path: 'serial-trace',
         title: 'Trace a serial number',
@@ -244,12 +287,22 @@ const menus: readonly ErpModuleMenu[] = [
         resource: 'stockadjustment',
       },
       {
+        id: 'levels',
+        title: 'Levels and bins',
+        description:
+          'When each warehouse is low on an item, how much it wants at most, and the shelf it keeps it on. An item not listed follows its own reorder level.',
+        noun: 'Level',
+        resource: 'stocklevel',
+        allowCreate: true,
+      },
+      {
         id: 'transfers',
         title: 'Stock transfers',
         description:
           'Stock moving between warehouses: shipped out of one, received into the other.',
         noun: 'Transfer',
         resource: 'stocktransfer',
+        createPage: 'new-transfer',
       },
       {
         id: 'transfer-items',
@@ -271,9 +324,10 @@ const menus: readonly ErpModuleMenu[] = [
         id: 'counts',
         title: 'Stock counts',
         description:
-          'Physical counts of a warehouse. Approving a finished count posts its differences to stock.',
+          'Physical counts of a warehouse, counted by one person or several. Approving a finished count posts its differences to stock.',
         noun: 'Stock count',
         resource: 'stockcount',
+        createPage: 'count',
       },
       {
         id: 'warehouses',
@@ -295,7 +349,7 @@ const menus: readonly ErpModuleMenu[] = [
         id: 'batches',
         title: 'Batches',
         description:
-          'Lots recorded by goods receipts, with what is left and when they expire. Only the expiry date is edited here.',
+          'Lots recorded by goods receipts, with what is left and when they expire. Trace one to see who sent it and who received it.',
         noun: 'Batch',
         resource: 'batch',
       },

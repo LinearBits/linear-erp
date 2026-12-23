@@ -84,11 +84,31 @@ func (s *DefaultService) journalBeforeCreate(ctx context.Context, data map[strin
 	for _, f := range journalVoidStamps {
 		delete(data, f)
 	}
+	delete(data, "recurring_last_amount")
+	if err := checkDraftReversalDay(data); err != nil {
+		return err
+	}
 	decimals, err := s.draftJournalDecimals(ctx, data)
 	if err != nil {
 		return err
 	}
 	return setDraftJournalTotals(data, decimals)
+}
+
+// checkDraftReversalDay: a draft may carry the day it reverses once posted.
+func checkDraftReversalDay(doc map[string]any) error {
+	if !dateValueProvided(doc["auto_reverse_on"]) {
+		return nil
+	}
+	day := parseJournalDate(doc["auto_reverse_on"])
+	if day.IsZero() {
+		return apperr.Validation("invalid auto_reverse_on")
+	}
+	date, err := journalDocDate(doc)
+	if err != nil {
+		return err
+	}
+	return checkAutoReverseDay(day, date)
 }
 
 // journalIsSystemPosting reports whether a journal was posted automatically
@@ -126,6 +146,7 @@ func (s *DefaultService) journalBeforeUpdate(ctx context.Context, id string, mer
 			return apperr.Conflict("a posted journal cannot be edited; reverse it with a new journal")
 		}
 		keepJournalServerFields(old, merged)
+		merged["auto_reverse_on"] = old["auto_reverse_on"]
 		if newStatus == oldStatus {
 			return nil
 		}
@@ -158,6 +179,9 @@ func (s *DefaultService) journalBeforeUpdate(ctx context.Context, id string, mer
 		return apperr.Validation(fmt.Sprintf("a draft journal cannot become %s", newStatus))
 	}
 	keepJournalServerFields(old, merged)
+	if err := checkDraftReversalDay(merged); err != nil {
+		return err
+	}
 	decimals, err := s.draftJournalDecimals(ctx, old)
 	if err != nil {
 		return err
@@ -178,10 +202,32 @@ func (s *DefaultService) journalNormalizeUpdate(ctx context.Context, patch map[s
 	for _, f := range journalVoidStamps {
 		delete(patch, f)
 	}
-	if lowerStatus(patch["status"]) == "voided" {
+	switch lowerStatus(patch["status"]) {
+	case "voided":
 		patch["voided"], patch["voided_at"] = true, time.Now()
 		patch["voided_by_id"] = tenant.FromContext(ctx).UserID
+		patch["is_recurring"] = false
+	case "cancelled":
+		patch["is_recurring"] = false
 	}
+	// The last copy's amount goes with the lines it was worked out from.
+	delete(patch, "recurring_last_amount")
+	if _, ok := patch["entries"]; !ok {
+		return nil
+	}
+	patch["recurring_last_amount"] = nil
+	// New lines carry their totals with them: an update writes only the fields
+	// its patch names, so the draft kept the totals of its first save.
+	lines, err := journalLinesFromEntries(patch["entries"])
+	if err != nil {
+		return err
+	}
+	var debit, credit float64
+	for _, l := range lines {
+		debit += l.Debit
+		credit += l.Credit
+	}
+	patch["total_debit"], patch["total_credit"] = debit, credit
 	return nil
 }
 
@@ -190,6 +236,9 @@ func (s *DefaultService) journalNormalizeUpdate(ctx context.Context, patch map[s
 func keepJournalServerFields(old, merged map[string]any) {
 	for _, f := range journalServerFields {
 		merged[f] = old[f]
+	}
+	if !journalContentChanged(old, merged) {
+		merged["recurring_last_amount"] = old["recurring_last_amount"]
 	}
 }
 
@@ -216,10 +265,7 @@ func (s *DefaultService) markJournalLinesVoided(ctx context.Context, journalID s
 	}
 	// A statement line matched to one of them is unmatched again: the ledger
 	// line no longer counts, so the statement line is not reconciled.
-	if err := s.financeRepo.ClearBankStatementMatchesOfJournal(ctx, scope.TenantID, scope.CompanyID, journalID); err != nil {
-		return fmt.Errorf("unmatch bank statement lines: %w", err)
-	}
-	return nil
+	return s.unmatchLinesOfJournal(ctx, tenant.ResolvedScope{Scope: scope}, journalID)
 }
 
 // journalLines are all ledger lines of a journal.

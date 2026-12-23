@@ -22,7 +22,7 @@ This repository holds the ERP's Go backend, React screens, data add-ons and mach
 
 ## Features
 
-- <img src="docs/showcase/store.svg" width="22" height="22" alt=""> **Run a checkout.** Open a [till](web/modules/sales/pos), take split payments, apply [promotions](web/modules/sales/promotions), redeem [gift cards](web/modules/customers/giftcards) and [loyalty points](web/modules/customers/loyalty), and handle [returns](web/modules/sales/returns). The till keeps selling when the server cannot be reached, then sends those sales when it reconnects.
+- <img src="docs/showcase/store.svg" width="22" height="22" alt=""> **Run a checkout.** Open a [till](web/modules/sales/pos), take split payments in cash, by card, wallet, bank transfer or cheque, or on account, apply [promotions](web/modules/sales/promotions), redeem [gift cards](web/modules/customers/giftcards) and [loyalty points](web/modules/customers/loyalty), and handle [returns](web/modules/sales/returns). The till keeps selling when the server cannot be reached, then sends those sales when it reconnects.
 - <img src="docs/showcase/box.svg" width="22" height="22" alt=""> **Keep stock moving.** Connect the [catalog](web/modules/operations/catalog), [purchase orders](web/modules/finance/purchasing), [warehouses](web/modules/operations/inventory) and [replenishment planning](web/modules/finance/budgeting).
 - <img src="docs/showcase/chart.svg" width="22" height="22" alt=""> **Review the numbers.** Work with [journals, statements and bank reconciliation](web/modules/finance/finance), [tax](web/modules/finance/tax), [fixed assets](web/modules/finance/assets) and [reports](web/modules/overview/reports).
 - <img src="docs/showcase/people.svg" width="22" height="22" alt=""> **Plan the team.** Connect [recruitment](web/modules/people/recruitment), [shifts](web/modules/people/scheduling), [timesheets](web/modules/people/timesheets), [payroll](web/modules/people/payroll) and [reviews](web/modules/people/performance).
@@ -94,7 +94,7 @@ flowchart LR
   browser["Browser<br>shell and modules"] -->|"/api/v1"| api["LinearBits API"]
   api --> contract["erpcontract<br>Runtime"]
   contract --> runtime["ERP runtime<br>session, tenant, role"]
-  runtime --> modules["55 backend modules<br>in 8 suites"]
+  runtime --> modules["56 backend modules<br>in 8 suites"]
   modules --> db[("PostgreSQL<br>row-level security")]
   addons["Add-ons"] -->|"generated data"| modules
   ml["ML service<br>separate process"] --> db
@@ -106,7 +106,7 @@ Modules never import one another. They cooperate through declared capabilities, 
 
 ## Modules
 
-The web app has 45 modules in 8 suites: 7 business suites and the platform kernel, which is always present. Behind them are 55 backend modules. The [backend guide](backend/README.md#modules) lists those.
+The web app has 45 modules in 8 suites: 7 business suites and the platform kernel, which is always present. Behind them are 56 backend modules. The [backend guide](backend/README.md#modules) lists those.
 
 A module appears for a member when the build includes its suite, the workspace has it turned on and the member's role allows it.
 
@@ -132,7 +132,7 @@ A module appears for a member when the build includes its suite, the workspace h
 
 | Module | What it covers |
 | --- | --- |
-| [Inventory](web/modules/operations/inventory) | Warehouses, what is on hand in each, and every movement of stock in and out. |
+| [Inventory](web/modules/operations/inventory) | Warehouses, what is on hand in each, every movement of stock in and out, and making items from their parts. |
 | [Purchasing](web/modules/finance/purchasing) | Suppliers and their contracts, purchase orders, and requests for quotation. |
 
 </details>
@@ -155,9 +155,9 @@ A module appears for a member when the build includes its suite, the workspace h
 | Module | What it covers |
 | --- | --- |
 | [Benefits](web/modules/people/benefits) | Benefit plans and the employees enrolled in them. |
-| [Commissions](web/modules/sales/commissions) | What each salesperson earns on their sales, from accrual to payout. |
+| [Commissions](web/modules/sales/commissions) | What each salesperson earns on till sales and invoices, from approval to payout on its own or with payroll. |
 | [HR](web/modules/people/hr) | Employees, departments, leave, attendance, and public holidays. |
-| [Payroll](web/modules/people/payroll) | Pay runs, payslips, salary components, and income-tax bands. |
+| [Payroll](web/modules/people/payroll) | Pay runs, payslips, one-off pay items, sales commission, salary components, and income-tax bands. |
 | [Performance](web/modules/people/performance) | Employee goals and periodic performance reviews. |
 | [Recruitment](web/modules/people/recruitment) | Open roles, the hiring pipeline, interviews, and every candidate. |
 | [Staff scheduling](web/modules/people/scheduling) | Staff rotas and the shifts employees work. |
@@ -172,13 +172,13 @@ A module appears for a member when the build includes its suite, the workspace h
 
 | Module | What it covers |
 | --- | --- |
-| [Bookings](web/modules/customers/bookings) | Appointments with customers, the services they book, and the calendar of the day. |
+| [Bookings](web/modules/customers/bookings) | Appointments with customers, the services they book, the calendar of the day, and the fee or refund when one is cancelled. |
 | [Collaboration](web/modules/workspace/collaboration) | Tasks and projects the team works through, and the notifications sent to you. |
 | [Customers](web/modules/customers/customers) | Customer contacts, account balances, and credit terms. |
 | [Events](web/modules/operations/events) | Events and their sessions, the tickets on sale for each, and the box office at the door. |
 | [Knowledge](web/modules/workspace/knowledge) | The team's knowledge base: articles written, reviewed, and published for everyone. |
-| [Memberships](web/modules/customers/memberships) | Customers enrolled in a membership tier, and the tiers with their discounts. |
-| [Reservations](web/modules/customers/reservations) | Table bookings, the floor they fill, and the areas and tables the floor has. |
+| [Memberships](web/modules/customers/memberships) | Customers enrolled in a membership tier, and the tiers with their discounts and prices. Selling or renewing a membership raises its invoice. |
+| [Reservations](web/modules/customers/reservations) | Table bookings, the floor they fill, the areas and tables the floor has, and the deposits held for large parties. |
 | [Subscriptions](web/modules/sales/subscriptions) | Recurring billing: what each customer subscribes to, what it costs, and when it bills next. |
 | [Support](web/modules/operations/support) | Help-desk tickets and customer cases, worked to resolution, with the articles that answer common questions. |
 
@@ -214,7 +214,7 @@ A module appears for a member when the build includes its suite, the workspace h
 | Module | What it covers |
 | --- | --- |
 | [Docs library](web/modules/workspace/docs) | Linear ERP documentation: its architecture and every backend module. |
-| [People and access](web/modules/workspace/access) | Who can open this workspace and with which role, its companies, usage, billing, and security. |
+| [People and access](web/modules/workspace/access) | Who can open this workspace and with which roles, its companies, usage, billing, and security. |
 | [Settings](web/modules/workspace/settings) | How the business is set up: apps, company, finance, stock, till and module rules. |
 
 </details>
@@ -259,7 +259,7 @@ These are the settings you are most likely to need. [Configuration](docs/CONFIGU
 
 | Path | Contents |
 | --- | --- |
-| [`backend/`](backend/README.md) | The Go module `github.com/LinearBits/linear-erp`: runtime, 55 modules, commands and quality checks |
+| [`backend/`](backend/README.md) | The Go module `github.com/LinearBits/linear-erp`: runtime, 56 modules, commands and quality checks |
 | [`web/apps/erp/`](web/apps/erp/README.md) | ERP shell, routing, page kit and shared components (`@erp`) |
 | [`web/erpPlatform/`](web/README.md#platform-console) | Operator console at `/admin/erp`, plus the ERP API client and session store (`@erp-platform`) |
 | [`web/modules/`](web/README.md#modules) | The 45 modules, one folder each, as `<domain>/<id>` |

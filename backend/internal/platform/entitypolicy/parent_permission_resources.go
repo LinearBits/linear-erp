@@ -25,16 +25,37 @@ var parentPermissionResources = map[string][]string{
 	"payrolltaxbracket":       {"payrollrun"},
 	"payslipline":             {"payrollrun"},
 	"payrollleaveday":         {"payrollrun"},
+	"payrollpaidday":          {"payrollrun"},
+	"payrollpayitem":          {"payrollrun"},
 	"payrollliability":        {"payrollrun"},
 	"payrollremittance":       {"payrollrun"},
+	// Payments of a tax return are recorded and listed with the returns.
+	"taxpayment": {"taxreport"},
+	// Withholding rates are kept with the returns that declare the tax; every
+	// role reads them, to pick a supplier's or customer's.
+	"withholdingtype": {"taxreport", "tax"},
+	// Opening balances are the books' first entries.
+	"openingbalance":      {"journalentry"},
+	"payrollpayment":      {"payrollrun"},
+	"employeeloan":        {"payrollrun"},
+	"employeeloanentry":   {"payrollrun"},
+	"finalsettlement":     {"payrollrun"},
+	"finalsettlementline": {"payrollrun"},
 	// Budget lines are maintained under their budget.
 	"budgetline": {"budget"},
 	// An article's saved versions are its history, kept under the article.
 	"documentversion": {"document"},
 	// RFQs and vendor quotations are part of the purchase-order flow.
-	"rfq":              {"purchaseorder"},
-	"vendorquotation":  {"purchaseorder"},
+	"rfq":             {"purchaseorder"},
+	"vendorquotation": {"purchaseorder"},
+	// Whoever buys sees what was asked for.
+	"purchaserequest":  {"purchaseorder"},
 	"stockreservation": {"stocklevel"},
+	// Where an item lies and when it is reordered is kept with its stock.
+	"productwarehousesetting": {"stocklevel"},
+	// What a supplier charges is a buyer's figure: seeing the supplier
+	// (vendor:view, which every role has) does not open it.
+	"vendoritem": {"purchaseorder"},
 	// Cash-transaction reasons and hospitality modifiers/KDS tickets are managed within POS.
 	"cashtransactionreason": {"pos"},
 	"posmodifiergroup":      {"pos"},
@@ -44,6 +65,10 @@ var parentPermissionResources = map[string][]string{
 	// Cashier ledger lines are listed from POS and from transaction reports.
 	// Generic writes are rejected; these parents only open list/view.
 	"cashierledger": {"pos", "report"},
+	// A transfer between own accounts is a journal with a form.
+	"fundtransfer": {"journalentry"},
+	"banksignoff":  {"journalentry"},
+	"bankrule":     {"journalentry"},
 	// Journal lines are append-only and listed on the transaction report.
 	"transactionledger":      {"report"},
 	"workflowexecution":      {"workflow"},
@@ -53,6 +78,7 @@ var parentPermissionResources = map[string][]string{
 	"tasktemplate":           {"task"},
 	"templatepartial":        {"template"},
 	"subscriptionplan":       {"customersubscriptions"},
+	"recurringinvoice":       {"invoice"},
 	"webhookdeliveryqueue":   {"systemsetting"},
 	"webhooklog":             {"systemsetting"},
 	"companysettings":        {"systemsetting"},

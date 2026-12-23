@@ -2,19 +2,21 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ErpApiError } from '@erp-platform/api/http';
 
 const api = vi.hoisted(() => ({
-  upload: vi.fn<(file: Blob, name: string, signal?: AbortSignal) => Promise<unknown>>(),
+  send: vi.fn<(path: string, file: Blob, name: string) => Promise<unknown>>(),
   request: vi.fn<(path: string, options: unknown) => Promise<unknown>>(),
   list: vi.fn<(entity: string, params: unknown) => Promise<unknown>>(),
   create: vi.fn<(entity: string, record: unknown) => Promise<unknown>>(),
-  update: vi.fn<(entity: string, id: string, record: unknown) => Promise<unknown>>(),
+  attach: vi.fn<(entity: string, id: string, file: File) => Promise<unknown>>(),
 }));
 
 vi.mock('@erp-platform/api/client', () => ({
-  uploadErpFile: (file: Blob, name: string, signal?: AbortSignal) => api.upload(file, name, signal),
+  sendErpFile: (path: string, file: Blob, name: string) => api.send(path, file, name),
   erpRequest: (path: string, options: unknown) => api.request(path, options),
   listEntities: (entity: string, params: unknown) => api.list(entity, params),
   createEntity: (entity: string, record: unknown) => api.create(entity, record),
-  updateEntity: (entity: string, id: string, record: unknown) => api.update(entity, id, record),
+}));
+vi.mock('@erp-platform/api/attachments', () => ({
+  addAttachment: (entity: string, id: string, file: File) => api.attach(entity, id, file),
 }));
 
 import {
@@ -81,67 +83,29 @@ describe('fileProblem', () => {
 });
 
 describe('readBill', () => {
-  it('stores the document, then has it read by its key', async () => {
-    const stored = {
-      key: 't/c/abc.pdf',
-      url: '/files/abc.pdf?sig=1',
-      filename: 'bill.pdf',
-      size: 9,
-    };
-    const reading = { bill: paper, checks: [] };
-    api.upload.mockResolvedValue(stored);
-    api.request.mockImplementation((path) =>
-      Promise.resolve(
-        path === '/api/v1/ai/assistant' ? { data: { available: true } } : { data: reading },
-      ),
-    );
-    const file = new File(['%PDF-1.7'], 'bill.pdf');
+  const file = new File(['%PDF-1.7'], 'bill.pdf');
+  const reading = { bill: paper, checks: [] };
 
-    await expect(readBill(file)).resolves.toEqual({ file: stored, reading });
-    expect(api.upload.mock.calls[0]?.slice(0, 2)).toEqual([file, 'bill.pdf']);
-    expect(api.request.mock.calls[1]?.[0]).toBe('/api/v1/ai/bill');
-    expect(api.request.mock.calls[1]?.[1]).toMatchObject({
-      method: 'POST',
-      read: true,
-      body: { file_key: 't/c/abc.pdf' },
-    });
-  });
-
-  it('does not ask for a reading when the upload fails', async () => {
+  it('sends the document to be read and stores it nowhere', async () => {
     api.request.mockResolvedValue({ data: { available: true } });
-    api.upload.mockRejectedValue(new ErpApiError('this file type is not allowed', 422));
-    await expect(readBill(new File(['x'], 'bill.pdf'))).rejects.toThrow(
-      'this file type is not allowed',
-    );
+    api.send.mockResolvedValue(reading);
+    await expect(readBill(file)).resolves.toEqual(reading);
+    expect(api.send.mock.calls).toEqual([['/api/v1/ai/bill/files', file, 'bill.pdf']]);
     expect(api.request.mock.calls.map((call) => call[0])).toEqual(['/api/v1/ai/assistant']);
   });
 
-  it('stores nothing on a server that cannot read documents', async () => {
+  it('sends nothing to a server that cannot read documents', async () => {
     api.request.mockResolvedValue({ data: { available: false, reason: 'not_configured' } });
-    await expect(readBill(new File(['x'], 'bill.pdf'))).rejects.toThrow(
-      'Reading bills is not set up on this server.',
-    );
-    expect(api.upload).not.toHaveBeenCalled();
+    await expect(readBill(file)).rejects.toThrow('Reading bills is not set up on this server.');
+    expect(api.send).not.toHaveBeenCalled();
   });
 
   it('still tries when it cannot ask, or when only the assistant is closed to the role', async () => {
-    const stored = { key: 't/c/a.pdf', url: '/files/a.pdf', filename: 'bill.pdf', size: 1 };
-    api.upload.mockResolvedValue(stored);
-    api.request.mockImplementation((path) =>
-      path === '/api/v1/ai/assistant'
-        ? Promise.reject(new ErpApiError('offline', 503))
-        : Promise.resolve({ data: { bill: paper, checks: [] } }),
-    );
-    await expect(readBill(new File(['x'], 'bill.pdf'))).resolves.toMatchObject({ file: stored });
-
-    api.request.mockImplementation((path) =>
-      Promise.resolve(
-        path === '/api/v1/ai/assistant'
-          ? { data: { available: false, reason: 'no_access' } }
-          : { data: { bill: paper, checks: [] } },
-      ),
-    );
-    await expect(readBill(new File(['x'], 'bill.pdf'))).resolves.toMatchObject({ file: stored });
+    api.send.mockResolvedValue(reading);
+    api.request.mockRejectedValueOnce(new ErpApiError('offline', 503));
+    await expect(readBill(file)).resolves.toEqual(reading);
+    api.request.mockResolvedValueOnce({ data: { available: false, reason: 'no_access' } });
+    await expect(readBill(file)).resolves.toEqual(reading);
   });
 });
 
@@ -161,7 +125,9 @@ describe('draftOf', () => {
           quantity: '10',
           unitPrice: '120.5',
           discount: '5',
-          landedCost: false,
+          taxRate: '',
+          booking: null,
+          costCenterId: '',
         },
         // Priced only by its amount: one unit at that amount.
         {
@@ -169,10 +135,20 @@ describe('draftOf', () => {
           quantity: '1',
           unitPrice: '95',
           discount: '',
-          landedCost: false,
+          taxRate: '',
+          booking: null,
+          costCenterId: '',
         },
         // A price without a quantity is one unit.
-        { description: 'Pens', quantity: '1', unitPrice: '3', discount: '', landedCost: false },
+        {
+          description: 'Pens',
+          quantity: '1',
+          unitPrice: '3',
+          discount: '',
+          taxRate: '',
+          booking: null,
+          costCenterId: '',
+        },
       ],
     });
   });
@@ -188,7 +164,17 @@ describe('emptyDraft', () => {
       currency: '',
       notes: '',
       pricesIncludeTax: 'company',
-      lines: [{ description: '', quantity: '1', unitPrice: '', discount: '', landedCost: false }],
+      lines: [
+        {
+          description: '',
+          quantity: '1',
+          unitPrice: '',
+          discount: '',
+          taxRate: '',
+          booking: null,
+          costCenterId: '',
+        },
+      ],
     });
     expect(draftProblems(emptyDraft('2026-12-09'))).toEqual([
       'Choose the supplier.',
@@ -210,7 +196,15 @@ describe('draftProblems', () => {
         billDate: '',
         currency: 'E£',
         lines: [
-          { description: ' ', quantity: '0', unitPrice: 'ten', discount: '-1', landedCost: false },
+          {
+            description: ' ',
+            quantity: '0',
+            unitPrice: 'ten',
+            discount: '-1',
+            taxRate: '140',
+            booking: null,
+            costCenterId: '',
+          },
         ],
       }),
     );
@@ -222,6 +216,7 @@ describe('draftProblems', () => {
       'Line 1 needs a quantity above zero.',
       'Line 1 needs a price.',
       'Line 1 has a discount that is not an amount.',
+      'Line 1 has a tax rate that is not between 0 and 100.',
     ]);
     expect(draftProblems(draft({ lines: [] }))).toEqual(['Add at least one line.']);
     expect(draftProblems(draft({ dueDate: '2026-11-01' }))).toEqual([
@@ -258,13 +253,44 @@ describe('billPayload', () => {
     expect(payload['notes']).toBe('Purchase order PO-77. Terms: Net 30');
   });
 
-  it('marks only a landed-cost line as one', () => {
+  it('says where each line is booked and the tax rate it states', () => {
     const base = draft();
-    const lines = base.lines.map((line, i) => (i === 1 ? { ...line, landedCost: true } : line));
+    const bookings = ['account:a-1', 'landed', 'asset:computers'];
+    const lines = base.lines.map((line, i) => ({
+      ...line,
+      booking: bookings[i] ?? null,
+      taxRate: i === 0 ? '0' : '',
+    }));
     expect(billPayload({ ...base, lines }, 'EGP')['items']).toEqual([
-      { description: 'A4 paper', quantity: 10, unit_price: 120.5, discount: 5 },
+      {
+        description: 'A4 paper',
+        quantity: 10,
+        unit_price: 120.5,
+        discount: 5,
+        tax_rate: 0,
+        account_id: 'a-1',
+      },
       { description: 'Delivery', quantity: 1, unit_price: 95, landed_cost: true },
-      { description: 'Pens', quantity: 1, unit_price: 3 },
+      {
+        description: 'Pens',
+        quantity: 1,
+        unit_price: 3,
+        fixed_asset: true,
+        asset_category: 'computers',
+      },
+    ]);
+  });
+
+  it('books lines left alone as the supplier’s last bill was', () => {
+    const last = [
+      { description: 'delivery', booking: 'category:transport' },
+      { description: 'toner', booking: 'account:a-9' },
+    ];
+    const items = billPayload(draft(), 'EGP', last)['items'];
+    expect(items).toMatchObject([
+      { description: 'A4 paper', expense_category: 'transport' },
+      { description: 'Delivery', expense_category: 'transport' },
+      { description: 'Pens', expense_category: 'transport' },
     ]);
   });
 
@@ -344,31 +370,26 @@ describe('findDuplicate', () => {
 });
 
 describe('saveBill', () => {
-  it('saves the bill, then attaches the document', async () => {
+  const file = new File(['%PDF-1.7'], 'bill.pdf');
+
+  it('saves the bill, then keeps the document with it', async () => {
     api.create.mockResolvedValue({ id: 'b-9', subtotal: 1300, tax: 182, total: 1482 });
-    api.update.mockResolvedValue({ id: 'b-9' });
-    await expect(saveBill({ invoice_type: 'purchase' }, '/files/abc.pdf?sig=1')).resolves.toEqual({
+    api.attach.mockResolvedValue({ id: 'f-1' });
+    await expect(saveBill({ invoice_type: 'purchase' }, file)).resolves.toEqual({
       id: 'b-9',
       subtotal: 1300,
       tax: 182,
       total: 1482,
       attached: true,
     });
-    expect(api.create.mock.calls[0]).toEqual(['Invoice', { invoice_type: 'purchase' }]);
-    expect(api.update.mock.calls[0]).toEqual([
-      'Invoice',
-      'b-9',
-      { attachments: ['/files/abc.pdf?sig=1'] },
-    ]);
+    expect(api.create.mock.calls).toEqual([['Invoice', { invoice_type: 'purchase' }]]);
+    expect(api.attach.mock.calls).toEqual([['Invoice', 'b-9', file]]);
   });
 
   it('keeps the bill when the document cannot be attached, and says so', async () => {
     api.create.mockResolvedValue({ id: 'b-9', total: 10 });
-    api.update.mockRejectedValue(new ErpApiError('attachments is not editable', 409));
-    await expect(saveBill({}, '/files/abc.pdf')).resolves.toMatchObject({
-      id: 'b-9',
-      attached: false,
-    });
+    api.attach.mockRejectedValue(new ErpApiError('this record already holds 50 files', 409));
+    await expect(saveBill({}, file)).resolves.toMatchObject({ id: 'b-9', attached: false });
   });
 
   it('attaches nothing to a bill entered by hand', async () => {
@@ -380,13 +401,13 @@ describe('saveBill', () => {
       total: 57,
       attached: false,
     });
-    expect(api.update).not.toHaveBeenCalled();
+    expect(api.attach).not.toHaveBeenCalled();
   });
 
   it('fails when the bill itself is refused', async () => {
     api.create.mockRejectedValue(new ErpApiError('currency EGP is not enabled', 422));
-    await expect(saveBill({}, '/files/abc.pdf')).rejects.toThrow('currency EGP is not enabled');
-    expect(api.update).not.toHaveBeenCalled();
+    await expect(saveBill({}, file)).rejects.toThrow('currency EGP is not enabled');
+    expect(api.attach).not.toHaveBeenCalled();
   });
 });
 

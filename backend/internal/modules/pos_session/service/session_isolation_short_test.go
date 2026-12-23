@@ -133,7 +133,7 @@ func TestCashierLogin_RefusedWhenTillUnboundMidLogin(t *testing.T) {
 	if err := svc.store.BumpDeviceEpoch(ctx, device.ID); err != nil {
 		t.Fatal(err)
 	}
-	_, err := svc.issueTillSessionToken(ctx, device, 0, "user-1", "", types.RoleCashier)
+	_, err := svc.issueTillSessionToken(ctx, device, 0, "user-1", &types.PinRecord{RoleTier: "cashier"})
 	if apperr.HTTPStatus(err) != http.StatusUnauthorized {
 		t.Fatalf("session issued at a till unbound mid-login: %v", err)
 	}

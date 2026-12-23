@@ -1,7 +1,7 @@
 import type { ErpActionInput, ErpEntityAction, ErpRecord } from '@erp/kit/entity';
 import { callErpFunction } from '@erp-platform/api/client';
 import { ReasonRequired } from '@erp/components/entityActions';
-import { notViewersOwn, type ActionGate } from '@erp/kit/actionRules';
+import { allGates, notViewersOwn, type ActionGate } from '@erp/kit/actionRules';
 import type { EntriesResponse, EntryResult } from './lib/approval';
 
 const SELF_APPROVAL = 'self_approval_reason_required';
@@ -62,6 +62,15 @@ const NOT_OWN: ActionGate = notViewersOwn(
   "You can't approve, pay or void your own commission",
 );
 
+/** A payslip pays an entry on a pay item: the item is cancelled before anything else happens to it. */
+const NOT_IN_PAYROLL: ActionGate = {
+  when: (record) => !record['payroll_item_id'],
+  whenFields: ['payroll_item_id'],
+  unavailableReason: 'Payroll is paying it. Cancel its pay item first',
+};
+
+const NOT_OWN_OR_IN_PAYROLL = allGates(NOT_OWN, NOT_IN_PAYROLL);
+
 /** Approve / mark paid / void: they post the accrual, payment, and reversal journals. */
 export const ENTRY_ACTIONS: readonly ErpEntityAction[] = [
   {
@@ -80,7 +89,7 @@ export const ENTRY_ACTIONS: readonly ErpEntityAction[] = [
     confirm: 'Records the commission as paid from the cash drawer.',
     run: markPaid('cash'),
     done: 'Commission marked paid',
-    ...NOT_OWN,
+    ...NOT_OWN_OR_IN_PAYROLL,
   },
   {
     id: 'pay-bank',
@@ -89,7 +98,7 @@ export const ENTRY_ACTIONS: readonly ErpEntityAction[] = [
     confirm: 'Records the commission as paid from the bank.',
     run: markPaid('bank'),
     done: 'Commission marked paid',
-    ...NOT_OWN,
+    ...NOT_OWN_OR_IN_PAYROLL,
   },
   {
     id: 'void',
@@ -100,6 +109,6 @@ export const ENTRY_ACTIONS: readonly ErpEntityAction[] = [
     reason: { label: 'Void reason (optional)' },
     run: voidEntry,
     done: 'Commission voided',
-    ...NOT_OWN,
+    ...NOT_OWN_OR_IN_PAYROLL,
   },
 ];

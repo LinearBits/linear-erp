@@ -40,10 +40,9 @@ func (r *Repository) AuditLogs(ctx context.Context, tenantID string, actions []s
 		SELECT to_jsonb(a) || jsonb_build_object(
 		  'user_email', COALESCE(NULLIF(a.user_email, ''), u.email),
 		  'user_name', COALESCE(NULLIF(a.user_name, ''), u.full_name))
-		FROM audit_logs a
+		FROM audit_log_history a
 		LEFT JOIN users u ON u.id::text = a.actor_id
-		WHERE a.deleted_at IS NULL
-		  AND ($1::uuid IS NULL OR a.tenant_id = $1)
+		WHERE ($1::uuid IS NULL OR a.tenant_id = $1)
 		  AND (COALESCE(cardinality($2::text[]), 0) = 0 OR a.action = ANY($2))
 		  AND ($3::timestamptz IS NULL OR a.created_at >= $3)
 		  AND ($5::timestamptz IS NULL OR (a.created_at, a.id::text) < ($5::timestamptz, $6::text))
@@ -258,33 +257,4 @@ func (r *Repository) missingOrSystemTenant(ctx context.Context, tenantID string)
 		return apperr.Validation("the system workspace cannot be suspended or deleted")
 	}
 	return apperr.NotFound("Tenant", tenantID)
-}
-
-// DeleteTenant soft-deletes a live tenant after checking the typed name, and
-// returns the tenant's name.
-func (r *Repository) DeleteTenant(ctx context.Context, tenantID, confirmationName string) (string, error) {
-	var name string
-	err := r.db.QueryRow(ctx, `
-		UPDATE tenants SET deleted_at = NOW(), is_active = FALSE, updated_at = NOW()
-		WHERE id = $1 AND deleted_at IS NULL AND COALESCE(is_system, FALSE) = FALSE
-		  AND BTRIM(name) = BTRIM($2::text)
-		RETURNING name`, tenantID, confirmationName).Scan(&name)
-	if err == nil {
-		return name, nil
-	}
-	if !errors.Is(err, pgx.ErrNoRows) {
-		return "", err
-	}
-	var system bool
-	err = r.db.QueryRow(ctx, `SELECT name, COALESCE(is_system, FALSE) FROM tenants WHERE id = $1 AND deleted_at IS NULL`, tenantID).Scan(&name, &system)
-	if errors.Is(err, pgx.ErrNoRows) {
-		return "", apperr.NotFound("Tenant", tenantID)
-	}
-	if err != nil {
-		return "", err
-	}
-	if system {
-		return "", apperr.Validation("the system workspace cannot be suspended or deleted")
-	}
-	return "", apperr.BadRequest("confirmation name does not match the tenant name")
 }

@@ -24,6 +24,7 @@ vi.mock('../lib/terminalAuth', () => ({
   fetchTerminalRoster: async () => ({
     cashiers: await fetchTerminalCashiers(),
     quickPinEnabled: false,
+    clockEnabled: false,
   }),
   cashierPinLogin: (...args: unknown[]) => cashierPinLogin(...args),
   cashierLogout: (...args: unknown[]) => cashierLogout(...args),
@@ -374,6 +375,7 @@ describe('PosTerminalPage', () => {
       await screen.findByTestId('mock-sell-page');
       await act(async () => new Promise((resolve) => setTimeout(resolve, 400)));
       first.unmount();
+      await act(async () => new Promise((resolve) => setTimeout(resolve, 5)));
       vi.clearAllMocks();
       verifyTerminal.mockRejectedValue(down());
       fetchTerminalCashiers.mockRejectedValue(down());
@@ -417,6 +419,7 @@ describe('PosTerminalPage', () => {
       expect(await screen.findByPlaceholderText('1234 5678')).toBeTruthy();
       await act(async () => new Promise((resolve) => setTimeout(resolve, 100)));
       unmount();
+      await act(async () => new Promise((resolve) => setTimeout(resolve, 5)));
       verifyTerminal.mockRejectedValue(down());
       render(<PosTerminalPage />);
       expect(await screen.findByText('This till cannot reach the server')).toBeTruthy();

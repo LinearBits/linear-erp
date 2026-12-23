@@ -107,8 +107,8 @@ func (a pendingStockAdjustment) postingPayload(current any) map[string]any {
 	return raw
 }
 
-// postStockAdjustment moves the adjustment's stock, applies
-// its serials or batch, books its value and publishes stock.adjusted, in the
+// postStockAdjustment moves the adjustment's stock with its batch, applies
+// its serials, books its value and publishes stock.adjusted, in the
 // caller's transaction.
 func (s *DefaultService) postStockAdjustment(ctx context.Context, resolved tenant.ResolvedScope, adj pendingStockAdjustment) error {
 	tracked := adj.trackedMove()
@@ -126,6 +126,7 @@ func (s *DefaultService) postStockAdjustment(ctx context.Context, resolved tenan
 		WarehouseID:    adj.warehouseID,
 		QuantityChange: adj.delta(),
 		SerialNumbers:  tracked.serials,
+		Batches:        tracked.batches(),
 	}}
 	if adj.openingUnitCost != nil {
 		lines[0].UnitCost, lines[0].UnitCostProvided = *adj.openingUnitCost, true
@@ -156,8 +157,10 @@ func (s *DefaultService) postStockAdjustment(ctx context.Context, resolved tenan
 	if len(lines) == 0 {
 		return apperr.Validation("this product does not track inventory, so it has no stock to adjust")
 	}
-	if err := s.applyTrackedMove(ctx, resolved, tracking, tracked, "Stock adjustment "+adj.number, time.Now()); err != nil {
-		return err
+	if tracking.serial {
+		if err := s.adjustSerials(ctx, resolved, tracked, "Stock adjustment "+adj.number, time.Now()); err != nil {
+			return err
+		}
 	}
 	if err := s.postStockAdjustmentJournal(ctx, resolved, "stock-adjustment:"+adj.id, "stock_adjustment", adj.id,
 		adjustmentCounterAccount(adj.adjustmentType), "Stock adjustment "+adj.number, lines, moved.ValuationChanges); err != nil {

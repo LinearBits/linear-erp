@@ -1,5 +1,6 @@
 import type { jsPDF } from 'jspdf';
 import type { AppRuntime } from '@/lib/runtime/appRuntimeTypes';
+import { currentAppRuntime } from '@/lib/runtime/currentAppRuntime';
 import type {
   Frame,
   Mm,
@@ -114,7 +115,7 @@ function drawPrimitive(
   primitive: ResolvedPrimitive,
   ox: Mm,
   oy: Mm,
-  runtime?: AppRuntime,
+  runtime: AppRuntime = currentAppRuntime(),
 ): void {
   withRotation(doc, primitive.frame, ox, oy, () =>
     drawPrimitiveBody(doc, primitive, ox, oy, runtime),
@@ -126,7 +127,7 @@ function drawPrimitiveBody(
   primitive: ResolvedPrimitive,
   ox: Mm,
   oy: Mm,
-  runtime?: AppRuntime,
+  runtime: AppRuntime = currentAppRuntime(),
 ): void {
   switch (primitive.kind) {
     case 'text':
@@ -226,7 +227,7 @@ export function drawLabel(
   originX: Mm,
   originY: Mm,
   bleed: LabelBleed = NO_BLEED,
-  runtime?: AppRuntime,
+  runtime: AppRuntime = currentAppRuntime(),
 ): void {
   doc.saveGraphicsState();
   try {
@@ -338,7 +339,7 @@ export function drawLabelPage(
   doc: jsPDF,
   label: ResolvedLabel,
   page: LabelPage,
-  runtime?: AppRuntime,
+  runtime: AppRuntime = currentAppRuntime(),
 ): void {
   const t = page.transform;
   if (isIdentityAffine(t)) {

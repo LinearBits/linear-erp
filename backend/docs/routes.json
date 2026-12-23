@@ -25,11 +25,23 @@
   },
   {
     "method": "POST",
+    "pattern": "/api/v1/ai/bill/files"
+  },
+  {
+    "method": "POST",
     "pattern": "/api/v1/ai/chat"
   },
   {
     "method": "POST",
     "pattern": "/api/v1/ai/report"
+  },
+  {
+    "method": "POST",
+    "pattern": "/api/v1/attachments/{entityType}/{entityId}/files"
+  },
+  {
+    "method": "GET",
+    "pattern": "/api/v1/attachments/{id}/file"
   },
   {
     "method": "POST",
@@ -105,10 +117,6 @@
   },
   {
     "method": "POST",
-    "pattern": "/api/v1/auth/switch-role"
-  },
-  {
-    "method": "POST",
     "pattern": "/api/v1/billing/checkout"
   },
   {
@@ -174,6 +182,10 @@
   {
     "method": "POST",
     "pattern": "/api/v1/companies/{companyId}/api-keys"
+  },
+  {
+    "method": "GET",
+    "pattern": "/api/v1/companies/{companyId}/api-keys/scopes"
   },
   {
     "method": "DELETE",
@@ -592,6 +604,66 @@
     "pattern": "/api/v1/public/billing/webhooks/stripe"
   },
   {
+    "method": "GET",
+    "pattern": "/api/v1/public/booking-pages/{link}"
+  },
+  {
+    "method": "POST",
+    "pattern": "/api/v1/public/booking-pages/{link}"
+  },
+  {
+    "method": "GET",
+    "pattern": "/api/v1/public/booking-pages/{link}/times"
+  },
+  {
+    "method": "POST",
+    "pattern": "/api/v1/public/booking-visits/cancel"
+  },
+  {
+    "method": "POST",
+    "pattern": "/api/v1/public/booking-visits/move"
+  },
+  {
+    "method": "POST",
+    "pattern": "/api/v1/public/booking-visits/times"
+  },
+  {
+    "method": "POST",
+    "pattern": "/api/v1/public/booking-visits/view"
+  },
+  {
+    "method": "GET",
+    "pattern": "/api/v1/public/customer-pages/{link}"
+  },
+  {
+    "method": "POST",
+    "pattern": "/api/v1/public/customer-pages/{link}/send"
+  },
+  {
+    "method": "POST",
+    "pattern": "/api/v1/public/customer-visits/document"
+  },
+  {
+    "method": "POST",
+    "pattern": "/api/v1/public/customer-visits/leave"
+  },
+  {
+    "method": "POST",
+    "pattern": "/api/v1/public/customer-visits/open"
+  },
+  {
+    "method": "POST",
+    "pattern": "/api/v1/public/customer-visits/pdf"
+  },
+  {
+    "method": "POST",
+    "pattern": "/api/v1/public/customer-visits/ticket"
+  },
+  {
+    "method": "POST",
+    "pattern": "/api/v1/public/customer-visits/view"
+  },
+  {
     "method": "POST",
     "pattern": "/api/v1/public/demo-request"
   },
@@ -606,6 +678,26 @@
   {
     "method": "GET",
     "pattern": "/api/v1/public/interview-canvas/{token}/ws"
+  },
+  {
+    "method": "GET",
+    "pattern": "/api/v1/public/order-pages/{link}"
+  },
+  {
+    "method": "POST",
+    "pattern": "/api/v1/public/order-pages/{link}"
+  },
+  {
+    "method": "POST",
+    "pattern": "/api/v1/public/order-pages/{link}/quote"
+  },
+  {
+    "method": "POST",
+    "pattern": "/api/v1/public/order-visits/cancel"
+  },
+  {
+    "method": "POST",
+    "pattern": "/api/v1/public/order-visits/view"
   },
   {
     "method": "POST",
@@ -633,11 +725,51 @@
   },
   {
     "method": "POST",
+    "pattern": "/api/v1/public/pos/sessions/clock"
+  },
+  {
+    "method": "POST",
     "pattern": "/api/v1/public/public-settings"
   },
   {
     "method": "POST",
+    "pattern": "/api/v1/public/shared-documents/answer"
+  },
+  {
+    "method": "POST",
+    "pattern": "/api/v1/public/shared-documents/pdf"
+  },
+  {
+    "method": "POST",
+    "pattern": "/api/v1/public/shared-documents/view"
+  },
+  {
+    "method": "POST",
+    "pattern": "/api/v1/public/stop-emails"
+  },
+  {
+    "method": "POST",
+    "pattern": "/api/v1/public/stop-emails/view"
+  },
+  {
+    "method": "GET",
+    "pattern": "/api/v1/public/stop-emails/{secret}"
+  },
+  {
+    "method": "POST",
+    "pattern": "/api/v1/public/stop-emails/{secret}"
+  },
+  {
+    "method": "GET",
+    "pattern": "/api/v1/public/system/privacy-copies/{tenant}/{company}/{id}"
+  },
+  {
+    "method": "POST",
     "pattern": "/api/v1/public/system/web-vitals"
+  },
+  {
+    "method": "GET",
+    "pattern": "/api/v1/public/system/workspace-exports/{id}"
   },
   {
     "method": "GET",

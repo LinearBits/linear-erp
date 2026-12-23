@@ -76,4 +76,19 @@ describe('ClockCard', () => {
     expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull();
     expect(screen.queryByRole('alert')).toBeNull();
   });
+
+  it('says when the day is not on the timesheet that was already sent', async () => {
+    callErpFunction.mockResolvedValue({
+      clocked_in: false,
+      attendance: {
+        work_date: '2026-12-02',
+        clock_in: '2026-12-02T08:00:00Z',
+        clock_out: '2026-12-02T16:00:00Z',
+        status: 'present',
+        timesheet_locked_id: 't1',
+      },
+    });
+    card();
+    expect(await screen.findByText(/Not on your timesheet/)).toBeTruthy();
+  });
 });

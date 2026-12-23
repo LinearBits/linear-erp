@@ -19,13 +19,13 @@ type Config struct {
 	AppName            string
 	AppBaseDomain      string
 	MaxOwnedWorkspaces int
-	HTTPPort          string
-	MTLSEnabled       bool
-	MTLSCertFile      string
-	MTLSKeyFile       string
-	MTLSClientCAFile  string
-	SPIFFETrustDomain string
-	ShutdownTimeout   time.Duration
+	HTTPPort           string
+	MTLSEnabled        bool
+	MTLSCertFile       string
+	MTLSKeyFile        string
+	MTLSClientCAFile   string
+	SPIFFETrustDomain  string
+	ShutdownTimeout    time.Duration
 	// ShutdownReadinessDelay is how long /readyz fails before the HTTP drain.
 	ShutdownReadinessDelay time.Duration
 	LogLevel               string
@@ -79,19 +79,22 @@ type Config struct {
 	// --- Auth ---
 	// EncryptionKey (APP_ENCRYPTION_KEY) is the 32-byte root of every
 	// at-rest secret key and non-JWT signing key; see package secretbox.
-	EncryptionKey         []byte
-	CORSOrigins           []string
-	JWTSecret             string
-	JWTPrivateKey         string
-	JWTPublicKey          string
-	JWTPrivateKeyPrevious string
-	JWTPublicKeyPrevious  string
-	JWTSecretPrevious     string // optional; when set with JWTKeyID*, enables HS256 key rotation
-	FilesSigningKey       string // optional; signs public file URLs (falls back to JWT_SECRET)
-	JWTKeyID              string // kid for JWT_SECRET (new tokens)
-	JWTKeyIDPrevious      string // kid for JWT_SECRET_PREVIOUS
-	JWTExpiryHours        int
-	FunctionRateLimitRPM  map[string]int // optional per-function /functions/{fn} overrides (req/min)
+	EncryptionKey []byte
+	// EncryptionKeysPrevious (APP_ENCRYPTION_KEY_PREVIOUS) are the keys that
+	// still open what EncryptionKey did not seal, while the key is replaced.
+	EncryptionKeysPrevious [][]byte
+	CORSOrigins            []string
+	JWTSecret              string
+	JWTPrivateKey          string
+	JWTPublicKey           string
+	JWTPrivateKeyPrevious  string
+	JWTPublicKeyPrevious   string
+	JWTSecretPrevious      string // optional; when set with JWTKeyID*, enables HS256 key rotation
+	FilesSigningKey        string // optional; signs public file URLs (falls back to JWT_SECRET)
+	JWTKeyID               string // kid for JWT_SECRET (new tokens)
+	JWTKeyIDPrevious       string // kid for JWT_SECRET_PREVIOUS
+	JWTExpiryHours         int
+	FunctionRateLimitRPM   map[string]int // optional per-function /functions/{fn} overrides (req/min)
 
 	// --- Rate limiting ---
 	RateLimitPerMin int
@@ -156,8 +159,10 @@ type Config struct {
 	LogDevConsoleShrink           bool
 
 	// --- Storage ---
-	FileUploadDir     string
-	FileUploadMaxMB   int64
+	FileUploadDir   string
+	FileUploadMaxMB int64
+	// AttachmentMaxMB bounds one file kept with a record.
+	AttachmentMaxMB   int64
 	StorageProvider   string
 	S3Region          string
 	S3Bucket          string
@@ -175,6 +180,12 @@ type Config struct {
 	SMTPPass     string
 	SMTPFrom     string
 	ResendAPIKey string
+
+	// WorkspaceMailDailyLimit is how many mails a workspace may send in a day
+	// from the installation's address; 0 is no limit.
+	WorkspaceMailDailyLimit int
+	// MailReservedSenderNames are names a workspace may not send under from it.
+	MailReservedSenderNames []string
 
 	// ErrorTypeBaseURL prefixes the RFC 7807 problem `type` URI of API errors.
 	ErrorTypeBaseURL string
@@ -246,10 +257,19 @@ type Config struct {
 	SoftDeleteRetentionDays int
 	BackupDir               string
 	BackupRetentionDays     int
-	ArchivalEnabled         bool
-	ArchivalInterval        time.Duration
-	ArchivalRetentionDays   int
-	ArchivalTables          string
+	// BackupMaxAge is how old the newest good backup may be before the app warns.
+	BackupMaxAge time.Duration
+	// SingleUnit is a server that is one shop's own install (SINGLE_UNIT).
+	SingleUnit            bool
+	ArchivalEnabled       bool
+	ArchivalInterval      time.Duration
+	ArchivalRetentionDays int
+	ArchivalTables        string
+
+	// --- Workspace copies and deleted workspaces ---
+	WorkspaceErasureEnabled    bool
+	WorkspaceDeletionGraceDays int
+	WorkspaceExportKeepDays    int
 
 	// --- Backup off-site upload (optional) ---
 	BackupS3Region          string

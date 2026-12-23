@@ -10,6 +10,7 @@ import (
 	"github.com/LinearBits/linear-erp/internal/platform/db"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
+	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 	"github.com/LinearBits/linear-erp/internal/testutil"
 	"github.com/LinearBits/linear-erp/internal/testutil/depstest"
 )
@@ -94,6 +95,29 @@ func TestCompleteBookingBillsItOnce(t *testing.T) {
 	till := appointment(t, repo, "ap-till")
 	if err := svc.CompleteBooking(ctx, till); err != nil || till["invoice_id"] != nil || invoices.calls != 1 {
 		t.Fatalf("booking billed at the till: %v %+v calls %d", err, till, invoices.calls)
+	}
+}
+
+// The invoice names the visit by the company's clock, as the customer's
+// confirmation does.
+func TestBookingInvoiceNamesTheVisitInTheCompanysTime(t *testing.T) {
+	svc, repo, invoices := bookingFixture(t)
+	repo.Seed("Company", map[string]any{"id": "c-1", "tenant_id": "t-1", "timezone": "Africa/Cairo"})
+	for entity, id := range map[string]string{"Appointment": "ap-1", "BookingService": "svc-cut"} {
+		row, err := repo.Get(context.Background(), entity, id)
+		if err != nil {
+			t.Fatal(err)
+		}
+		row["tenant_id"], row["company_id"] = "t-1", "c-1"
+		repo.Seed(entity, row)
+	}
+	ctx := tenant.WithScope(txContext(), tenant.Scope{TenantID: "t-1", CompanyID: "c-1"})
+	if err := svc.CompleteBooking(ctx, appointment(t, repo, "ap-1")); err != nil {
+		t.Fatal(err)
+	}
+	line := invoices.got["items"].([]any)[0].(map[string]any)
+	if got, want := line["description"], "Booking: Haircut on 20 Dec 2026 12:00"; got != want {
+		t.Fatalf("line = %q, want %q", got, want)
 	}
 }
 

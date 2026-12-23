@@ -12,6 +12,7 @@ import (
 const (
 	CapHRAccounts  = "hr.accounts"
 	CapHRTillStaff = "hr.till_staff"
+	CapHRTillClock = "hr.till_clock"
 )
 
 // ---------------------------------------------------------------------------
@@ -83,6 +84,8 @@ type AccountEmployment struct {
 	ID               string
 	CompanyID        string
 	EmploymentStatus string
+	// Over is set once the record's last working day has passed.
+	Over bool
 }
 
 // ---------------------------------------------------------------------------
@@ -90,7 +93,7 @@ type AccountEmployment struct {
 // ---------------------------------------------------------------------------
 
 // TillStaffRecord is an employee record that may sign in at a till: live,
-// active and linked to a user account. PINHash is the bcrypt hash of the POS
+// active, linked to a user account, and not past its last working day. PINHash is the bcrypt hash of the POS
 // PIN; it never leaves the server. A field the record leaves unset is "",
 // except EmploymentStatus, which is then "active".
 type TillStaffRecord struct {
@@ -106,6 +109,9 @@ type TillStaffRecord struct {
 	AllowedWarehouseIDs []string   `json:"allowed_warehouse_ids,omitempty"`
 	AllowedRegisterIDs  []string   `json:"allowed_register_ids,omitempty"`
 	LastPOSLoginAt      *time.Time `json:"last_pos_login_at,omitempty"`
+	// AccessEndsAt is when the last working day of somebody who is leaving
+	// ends for the company; nil for everyone else.
+	AccessEndsAt *time.Time `json:"access_ends_at,omitempty"`
 }
 
 // TillStaffQuery selects the till staff of a tenant, narrowed to one company
@@ -123,8 +129,32 @@ type HRTillStaffPort interface {
 	// badgeID in the company; "" when there is none.
 	UserIDByBadge(ctx context.Context, tenantID, companyID, badgeID string) (string, error)
 	// UserIDByPINFingerprint returns the account linked to the live employee
-	// whose company-scoped PIN fingerprint matches; "" when there is none.
-	UserIDByPINFingerprint(ctx context.Context, tenantID, companyID, fingerprint string) (string, error)
+	// whose company-scoped PIN fingerprint is one of fingerprints (one PIN
+	// under each server key); "" when there is none, or more than one.
+	UserIDByPINFingerprint(ctx context.Context, tenantID, companyID string, fingerprints []string) (string, error)
 	// RecordTillSignIn notes that the employee signed in at a till now.
 	RecordTillSignIn(ctx context.Context, tenantID, employeeID string) error
+}
+
+// ---------------------------------------------------------------------------
+// hr.till_clock
+// ---------------------------------------------------------------------------
+
+// TillClock clocks an employee in ("in") or out ("out") at a register. The
+// caller has proved who the person is, and ctx carries their scope.
+type TillClock struct {
+	EmployeeID string
+	RegisterID string
+	Action     string
+}
+
+// TillClocked is the shift the clock opened or closed.
+type TillClocked struct {
+	ClockIn  time.Time
+	ClockOut *time.Time
+}
+
+// HRTillClockPort is provided by hr.
+type HRTillClockPort interface {
+	ClockAtTill(ctx context.Context, req TillClock) (TillClocked, error)
 }

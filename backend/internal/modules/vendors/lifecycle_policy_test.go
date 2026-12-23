@@ -33,6 +33,9 @@ func TestGenericWriteStartsVendorsActive(t *testing.T) {
 
 func TestVendorsAreArchivedNotVoided(t *testing.T) {
 	for _, e := range vendorstypes.PluginSpec().Entities {
+		if e.Name == vendorstypes.EntityVendorItem {
+			continue // a price is ended by its date, or deleted
+		}
 		if e.PolicyFlags&pluginkit.FlagVoidable != 0 || e.PolicyFlags&pluginkit.FlagArchivable == 0 {
 			t.Fatalf("%s must be archivable and not voidable (flags %b)", e.Name, e.PolicyFlags)
 		}

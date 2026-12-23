@@ -132,11 +132,9 @@ func LoadEmbedded(opts EmbeddedOptions) (Config, error) {
 	if strings.TrimSpace(raw.EncryptionKey) == "" {
 		return Config{}, fmt.Errorf("APP_ENCRYPTION_KEY is required in %s (generate with: openssl rand -hex 32)", cfg.AppEnv)
 	}
-	key, err := parseEncryptionKey(raw.EncryptionKey)
-	if err != nil {
+	if err := cfg.setEncryptionKeys(&raw); err != nil {
 		return Config{}, err
 	}
-	cfg.EncryptionKey = key
 
 	// In unified mode Redis remains optional unless REDIS_REQUIRED=true is
 	// explicitly set in the environment (Redis is still used automatically when
@@ -169,6 +167,13 @@ func EmbeddedAppBaseURL(appURL string) string {
 		return ""
 	}
 	return base + "/erp"
+}
+
+// WebOrigin is the site people open this installation at, for links in mail to
+// people outside it; the pages of the ERP start with /erp there. AppBaseURL
+// already ends in /erp inside the host app. It is "" without an app address.
+func (c Config) WebOrigin() string {
+	return strings.TrimSuffix(strings.TrimRight(strings.TrimSpace(c.AppBaseURL), "/"), "/erp")
 }
 
 // FindMigrationsDir returns explicit when it is set, else the first

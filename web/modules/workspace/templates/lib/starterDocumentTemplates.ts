@@ -191,6 +191,7 @@ export const STARTER_DOCUMENT_TEMPLATES: readonly StarterDocumentTemplate[] = [
   {{#if document.payment_terms}}<span>Payment terms: {{document.payment_terms}}</span>{{/if}}
 </div>
 {{#if party.name}}{{> party_address}}{{/if}}
+{{> delivery_address}}
 {{> line_items_table}}
 {{> document_totals}}
 <div class="notes"><strong>Receiving instructions</strong><br/>Please quote {{document.number}} on all packing slips and invoices.{{#if document.notes}} {{document.notes}}{{/if}}</div>

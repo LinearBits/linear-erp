@@ -5,9 +5,11 @@ export const STOCK_TARGETS: readonly ImportTarget[] = [
   {
     id: 'products',
     entity: 'Product',
+    match: ['sku', 'barcode', 'name'],
     label: 'Products',
     one: 'product',
-    description: 'The catalogue, without categories or brands (set them after).',
+    description:
+      'The catalogue, without categories, brands or suppliers. Import products in Catalog sets those too.',
     resource: 'product',
     backendModules: ['catalog'],
     list: ['catalog', 'products'],
@@ -48,6 +50,24 @@ export const STOCK_TARGETS: readonly ImportTarget[] = [
         type: 'number',
         aliases: ['reorder level', 'min stock', 'minimum stock'],
       },
+      {
+        key: 'reorder_quantity',
+        label: 'Reorder quantity',
+        type: 'number',
+        aliases: ['reorder qty', 'order quantity'],
+      },
+      {
+        key: 'max_stock_level',
+        label: 'Most to keep',
+        type: 'number',
+        aliases: ['max stock', 'maximum stock', 'max stock level'],
+      },
+      {
+        key: 'lead_time_days',
+        label: 'Lead time in days',
+        type: 'integer',
+        aliases: ['lead time', 'lead time days'],
+      },
       { key: 'manufacturer', label: 'Manufacturer', type: 'text', aliases: ['maker'] },
       { key: 'description', label: 'Description', type: 'text' },
     ],
@@ -55,6 +75,7 @@ export const STOCK_TARGETS: readonly ImportTarget[] = [
   {
     id: 'categories',
     entity: 'Category',
+    match: ['code', 'name'],
     label: 'Product categories',
     one: 'product category',
     description: 'Groups the catalogue is browsed by.',
@@ -77,6 +98,7 @@ export const STOCK_TARGETS: readonly ImportTarget[] = [
   {
     id: 'brands',
     entity: 'Brand',
+    match: ['code', 'name'],
     label: 'Brands',
     one: 'brand',
     description: 'Makers of the products you sell.',
@@ -99,6 +121,7 @@ export const STOCK_TARGETS: readonly ImportTarget[] = [
   {
     id: 'warehouses',
     entity: 'Warehouse',
+    match: ['code', 'name'],
     label: 'Warehouses',
     one: 'warehouse',
     description: 'Places stock is kept.',

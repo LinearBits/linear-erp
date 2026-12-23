@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Btn, chromeText, cn, Field, INPUT_CLS } from '@linearbits/sdk/ui';
 import { useAppRuntime } from '@/lib/runtime/RuntimeContext';
+import { LIVE_QUERY } from '@erp-platform/api/liveQuery';
 import { callErpFunction } from '@erp-platform/api/client';
 import { RefPicker } from '@erp/components/RefPicker';
 import { Segments } from '@erp/components/Segments';
@@ -19,7 +20,7 @@ type Mode = 'remote' | 'pin';
 
 type Remote =
   | { readonly kind: 'idle' | 'sending' | 'expired' | 'cancelled' | 'stopped' }
-  | { readonly kind: 'waiting'; readonly id: string; readonly attempt: number }
+  | { readonly kind: 'waiting'; readonly id: string }
   | { readonly kind: 'rejected'; readonly by: string };
 
 const MODES: readonly { readonly value: Mode; readonly label: string }[] = [
@@ -67,7 +68,6 @@ export function PettyCashApproval({
 
   const { queryClient } = useAppRuntime();
   const waitingId = remote.kind === 'waiting' ? remote.id : null;
-  const waitingAttempt = remote.kind === 'waiting' ? remote.attempt : 0;
 
   const pollQuery = useQuery(
     {
@@ -75,43 +75,46 @@ export function PettyCashApproval({
       queryFn: async () =>
         remoteOutcome(await callErpFunction('claimPosRemoteApproval', { id: waitingId })),
       enabled: Boolean(waitingId),
-      retry: false,
-      refetchInterval: () => pollDelayMs(waitingAttempt),
+      // The first look comes after the first delay: nobody answers at once.
+      initialData: remoteOutcome(null),
+      ...LIVE_QUERY,
+      refetchInterval: ({ state }) => pollDelayMs(state.dataUpdateCount + state.errorUpdateCount),
       refetchIntervalInBackground: true,
     },
     queryClient,
   );
 
   useEffect(() => {
-    if (remote.kind !== 'waiting') return;
-    if (pollQuery.data) {
-      const outcome = pollQuery.data;
-      setError(null);
-      if (outcome.status !== 'pending') openRequest.current = null;
-      if (outcome.status === 'approved' && outcome.token) {
-        setRemote({ kind: 'idle' });
-        approved.current(outcome.token);
-      } else if (outcome.status === 'rejected') {
-        setRemote({ kind: 'rejected', by: outcome.decidedBy });
-      } else if (outcome.status === 'expired' || outcome.status === 'cancelled') {
-        setRemote({ kind: outcome.status });
-      } else {
-        setRemote({ ...remote, attempt: remote.attempt + 1 });
-      }
+    if (!waitingId) return;
+    if (pollQuery.isError) {
+      const final = claimIsFinal(pollQuery.error);
+      setError(
+        messageOf(
+          pollQuery.error,
+          final
+            ? 'The request can no longer be collected.'
+            : 'Lost touch with the server; still waiting.',
+        ),
+      );
+      if (!final) return;
+      openRequest.current = null;
+      setRemote({ kind: 'stopped' });
       return;
     }
-    if (pollQuery.isError) {
-      const err = pollQuery.error;
-      if (claimIsFinal(err)) {
-        openRequest.current = null;
-        setError(messageOf(err, 'The request can no longer be collected.'));
-        setRemote({ kind: 'stopped' });
-        return;
-      }
-      setError(messageOf(err, 'Lost touch with the server; still waiting.'));
-      setRemote({ ...remote, attempt: remote.attempt + 1 });
+    const outcome = pollQuery.data;
+    if (!outcome) return;
+    setError(null);
+    if (outcome.status === 'pending') return;
+    openRequest.current = null;
+    if (outcome.status === 'approved' && outcome.token) {
+      setRemote({ kind: 'idle' });
+      approved.current(outcome.token);
+    } else if (outcome.status === 'rejected') {
+      setRemote({ kind: 'rejected', by: outcome.decidedBy });
+    } else if (outcome.status === 'expired' || outcome.status === 'cancelled') {
+      setRemote({ kind: outcome.status });
     }
-  }, [remote, pollQuery.data, pollQuery.isError, pollQuery.error, pollQuery.dataUpdatedAt, pollQuery.errorUpdatedAt]);
+  }, [waitingId, pollQuery.data, pollQuery.isError, pollQuery.error]);
 
   const cancelOnServer = (id: string) =>
     void callErpFunction('claimPosRemoteApproval', { id, cancel: true }).catch(() => undefined);
@@ -144,7 +147,7 @@ export function PettyCashApproval({
         return;
       }
       if (!id) throw new Error('The request was not recorded. Try again.');
-      setRemote({ kind: 'waiting', id, attempt: 0 });
+      setRemote({ kind: 'waiting', id });
     } catch (err) {
       if (!mounted.current) return;
       setRemote({ kind: 'idle' });
@@ -169,6 +172,7 @@ export function PettyCashApproval({
           employee_id: employeeId,
           pin: pin.trim(),
           approver_role_filter: 'approver',
+          ...(registerId ? { register_id: registerId } : {}),
           ...pettyApprovalTarget(need),
         }),
       );

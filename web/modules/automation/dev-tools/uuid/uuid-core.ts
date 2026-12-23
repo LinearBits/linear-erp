@@ -211,14 +211,22 @@ function mintWith(
   v7: (nowMs?: number) => string,
 ): string | null {
   switch (version) {
-    case 'v1': return v1(options.nowMs);
-    case 'v3': return uuidV3(options.namespace ?? NAMESPACES[0].uuid, options.name ?? '');
-    case 'v4': return uuidV4();
-    case 'v5': return uuidV5(options.namespace ?? NAMESPACES[0].uuid, options.name ?? '');
-    case 'v6': return v6(options.nowMs);
-    case 'v7': return v7(options.nowMs);
-    case 'nil': return NIL_UUID;
-    case 'max': return MAX_UUID;
+    case 'v1':
+      return v1(options.nowMs);
+    case 'v3':
+      return uuidV3(options.namespace ?? NAMESPACES[0].uuid, options.name ?? '');
+    case 'v4':
+      return uuidV4();
+    case 'v5':
+      return uuidV5(options.namespace ?? NAMESPACES[0].uuid, options.name ?? '');
+    case 'v6':
+      return v6(options.nowMs);
+    case 'v7':
+      return v7(options.nowMs);
+    case 'nil':
+      return NIL_UUID;
+    case 'max':
+      return MAX_UUID;
   }
 }
 

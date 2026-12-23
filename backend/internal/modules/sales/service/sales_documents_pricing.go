@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"github.com/LinearBits/linear-erp/internal/pkg/conv"
+	"github.com/LinearBits/linear-erp/internal/pkg/packs"
 	"github.com/LinearBits/linear-erp/internal/platform/docpricing"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
@@ -25,6 +26,7 @@ type salesDocumentLine struct {
 	Subtotal      float64 `json:"subtotal"`
 	TaxAmount     float64 `json:"tax_amount"`
 	UnitOfMeasure string  `json:"unit_of_measure,omitempty"`
+	packs.Fields
 }
 
 // priceSalesDocument validates the document's lines and derives the line
@@ -43,6 +45,7 @@ func priceSalesDocument(ctx context.Context, doc map[string]any, pricing docpric
 			ProductID: strings.TrimSpace(l.ProductID), VariantID: l.VariantID,
 			Quantity: l.Quantity, UnitPrice: l.UnitPrice, Discount: l.Discount, DiscountType: l.DiscountType,
 		}
+		inputs[i].PackQuantity, inputs[i].PackPrice = l.Terms()
 	}
 	discount := 0.0
 	if raw := doc["discount_amount"]; raw != nil {

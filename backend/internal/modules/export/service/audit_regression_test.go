@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/LinearBits/linear-erp/internal/modules/export/types"
+	"github.com/LinearBits/linear-erp/internal/pkg/csvcell"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 )
 
@@ -75,11 +76,11 @@ func TestExportNonAlignedRowLimitFailsIncompleteStream(t *testing.T) {
 
 func TestCSVFormulaInjectionAfterLeadingWhitespace(t *testing.T) {
 	for _, value := range []string{" =SUM(1,1)", "\n@SUM(1,1)", "\t +cmd", "\r\n-foo"} {
-		if got := csvSafeCell(value); got != "'"+value {
+		if got := csvcell.Safe(value); got != "'"+value {
 			t.Errorf("formula escaped to %q", got)
 		}
 	}
-	if got := csvSafeCell(" -12.5"); got != " -12.5" {
+	if got := csvcell.Safe(" -12.5"); got != " -12.5" {
 		t.Fatalf("numeric value corrupted: %q", got)
 	}
 }

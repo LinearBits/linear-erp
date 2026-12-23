@@ -10,9 +10,12 @@ import (
 
 	"github.com/google/uuid"
 
+	postgres "github.com/LinearBits/linear-erp/internal/adapters/repository/postgres"
+	"github.com/LinearBits/linear-erp/internal/platform/config"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/functions"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
+	"github.com/LinearBits/linear-erp/internal/platform/workspacedata"
 	"github.com/LinearBits/linear-erp/internal/testutil"
 )
 
@@ -28,10 +31,15 @@ func TestPlatformFunctions(t *testing.T) {
 	if _, err := admin.Exec(ctx, `INSERT INTO tenants (id, name) VALUES ($1, 'Doomed Co')`, tenantID); err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { _, _ = admin.Exec(context.Background(), `DELETE FROM tenants WHERE id = $1`, tenantID) })
+	t.Cleanup(func() {
+		_, _ = admin.Exec(context.Background(), `DELETE FROM workspace_deletions WHERE tenant_id = $1`, tenantID)
+		_, _ = admin.Exec(context.Background(), `DELETE FROM tenants WHERE id = $1`, tenantID)
+	})
 
 	reg := functions.NewRegistry()
-	RegisterFunctions(reg, testutil.OpenIntegrationRLSDBPool(t, ctx), nil, nil)
+	pool := testutil.OpenIntegrationRLSDBPool(t, ctx)
+	cfg := config.Config{WorkspaceDeletionGraceDays: 30, WorkspaceExportKeepDays: 7, FileUploadDir: t.TempDir()}
+	RegisterFunctions(reg, pool, nil, nil, workspacedata.New(cfg, pool, postgres.NewTxManager(pool)))
 	call := func(ctx context.Context, name string, payload any) (any, error) {
 		raw, _ := json.Marshal(payload)
 		return reg.Dispatch(ctx, name, raw)
@@ -121,5 +129,50 @@ func TestPlatformFunctions(t *testing.T) {
 	}
 	if _, err := call(operator, "platformDeleteTenant", map[string]string{"tenant_id": tenantID, "confirmation_name": "Doomed Co"}); !apperr.IsNotFound(err) {
 		t.Fatalf("second delete: %v", err)
+	}
+
+	one := map[string]any{"tenant_id": tenantID}
+	hold := map[string]any{"tenant_id": tenantID, "hold": true, "reason": "Court order"}
+	for name, payload := range map[string]any{
+		"getPlatformDeletedWorkspaces": struct{}{}, "getPlatformDeletedWorkspaceContents": one,
+		"platformRestoreTenant": one, "platformHoldWorkspaceErasure": hold,
+	} {
+		if _, err := call(tenantAdmin, name, payload); !apperr.IsForbidden(err) {
+			t.Fatalf("tenant admin called %s: %v", name, err)
+		}
+	}
+	if _, err := call(operator, "platformHoldWorkspaceErasure", map[string]any{"tenant_id": tenantID, "hold": true}); !apperr.IsBadRequest(err) {
+		t.Fatalf("hold without a reason: %v", err)
+	}
+	if _, err := call(operator, "platformHoldWorkspaceErasure", hold); err != nil {
+		t.Fatalf("hold: %v", err)
+	}
+	found := func() *workspacedata.Deletion {
+		t.Helper()
+		list, err := call(operator, "getPlatformDeletedWorkspaces", struct{}{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, d := range list.(deletedWorkspacesResponse).Workspaces {
+			if d.TenantID == tenantID {
+				return &d
+			}
+		}
+		return nil
+	}
+	if d := found(); d == nil || !d.OnHold || d.HoldReason != "Court order" || d.Status != "deleted" {
+		t.Fatalf("deleted workspace = %+v", d)
+	}
+	if _, err := call(operator, "platformRestoreTenant", one); err != nil {
+		t.Fatalf("restore: %v", err)
+	}
+	if d := found(); d != nil {
+		t.Fatalf("a restored workspace is still listed: %+v", d)
+	}
+	if row := summaryOf(); row["is_active"] != true {
+		t.Fatalf("restored tenant = %v", row)
+	}
+	if _, err := call(operator, "platformRestoreTenant", one); !apperr.IsNotFound(err) {
+		t.Fatalf("second restore: %v", err)
 	}
 }

@@ -310,6 +310,7 @@ func (s *Service) resolveTenantAndRoleForRefresh(
 		identity.CompanyID = ri.CompanyID
 		identity.BaseRoleType = ri.BaseRoleType
 		identity.RoleID = ri.RoleID
+		identity.WarehouseIDs, identity.Others = ri.WarehouseIDs, ri.Others
 	}
 	if identity.Role == "" {
 		return nil, logging.LogDomainErrorAndReturn(

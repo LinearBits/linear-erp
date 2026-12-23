@@ -9,9 +9,10 @@ import { invalidateErpResources } from '@erp-platform/api/useErpResource';
 import { useErpCan, useErpRole } from '@erp/hooks/useErpSession';
 import { ErpFormError, focusFirstInvalid } from '@erp/components/ErpFormError';
 import { ErpStack } from '@erp/components/PageKit';
-import { canGrantRole, resourceLabel, roleLabel } from '../roles';
+import { canGrantRole, roleLabel } from '../roles';
+import { resourceLabel } from '../lib/permissionAreas';
 import {
-  diffGrants,
+  addedGrants,
   grantActions,
   grantFor,
   templateEntries,
@@ -22,16 +23,15 @@ import { errorText } from '../lib/format';
 import { areaCount, type RoleTemplate } from '../lib/roleTemplates';
 import { DetailList } from '../ui/DetailList';
 import { GrantList } from '../ui/GrantList';
+import { PairWarning } from '../ui/PairWarning';
 
 const WITHHELD_SHOWN = 6;
 
 function ChangeList({
   title,
-  change,
   changes,
 }: {
   readonly title: string;
-  readonly change: 'added' | 'removed';
   readonly changes: readonly GrantChange[];
 }) {
   if (changes.length === 0) return null;
@@ -40,7 +40,7 @@ function ChangeList({
       <h4 className={cn(chromeText.xs, 'font-semibold tracking-wide text-ink3 uppercase')}>
         {`${title} · ${formatCount(changes.length)}`}
       </h4>
-      <GrantList lines={changes} change={change} label={title} />
+      <GrantList lines={changes} change="added" label={title} />
     </section>
   );
 }
@@ -143,6 +143,10 @@ function CreateFromTemplate({
         {split.withheld.length > 0 &&
           ` ${formatCount(split.withheld.length)} ${plural(split.withheld.length, 'is', 'are')} left out because your own role does not hold them: ${withheld}${split.withheld.length > WITHHELD_SHOWN ? '…' : ''}.`}
       </p>
+      <PairWarning
+        who="Whoever holds this role"
+        question={{ base_role_type: template.baseRole, permissions: split.entries }}
+      />
       <div className="flex flex-wrap justify-end gap-2">
         <Btn variant="ghost" size="sm" disabled={busy} onClick={onCancel}>
           Cancel
@@ -163,7 +167,7 @@ function CreateFromTemplate({
 }
 
 /**
- * A template's facts, what it changes against its base role, and everything it
+ * A template's facts, what it adds to its base role, and everything it
  * grants. `onDirtyChange` reports a half-filled new role; `guard` asks before
  * Cancel drops it (the sheet around it guards its own close).
  */
@@ -187,7 +191,7 @@ export function RoleTemplateDetail({
     onDirtyChange(false);
     setCreating(false);
   };
-  const diff = useMemo(() => (base ? diffGrants(base, template.index) : null), [base, template]);
+  const added = useMemo(() => (base ? addedGrants(base, template.index) : null), [base, template]);
   const lines = useMemo(
     () =>
       [...template.index.keys()]
@@ -242,19 +246,19 @@ export function RoleTemplateDetail({
       {template.baseRole && (
         <ErpStack as="section" tight>
           <h3 className={cn(chromeText.sm, 'font-semibold text-ink')}>
-            {`Compared with ${roleLabel(template.baseRole)}`}
+            {`On top of ${roleLabel(template.baseRole)}`}
           </h3>
-          {baseLoading && !diff ? (
+          <p className="text-ink3">
+            {`A role made from this keeps everything ${roleLabel(template.baseRole)} allows. To take something away, open the role once it is made.`}
+          </p>
+          {baseLoading && !added ? (
             <Skeleton className="h-16 w-full" />
-          ) : !diff ? (
+          ) : !added ? (
             <p className="text-ink3">The base role’s grants could not be read.</p>
-          ) : diff.added.length === 0 && diff.removed.length === 0 ? (
-            <p className="text-ink3">It grants exactly what its base role grants.</p>
+          ) : added.length === 0 ? (
+            <p className="text-ink3">It adds nothing to its base role.</p>
           ) : (
-            <>
-              <ChangeList title="Adds" change="added" changes={diff.added} />
-              <ChangeList title="Leaves out" change="removed" changes={diff.removed} />
-            </>
+            <ChangeList title="Adds" changes={added} />
           )}
         </ErpStack>
       )}

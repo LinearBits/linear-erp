@@ -2,7 +2,8 @@ import type { ReactNode } from 'react';
 import { Btn, chromeText, cn, Field, focusRing, TextInput } from '@linearbits/sdk/ui';
 import { countOf, formatCount } from '@erp/kit/format';
 import { pressPad } from '../lib/keypad';
-import { pointsValue, quickCash } from '../lib/tender';
+import { isReferenced, pointsValue, quickCash, REFERENCE_MISSING } from '../lib/tender';
+import { paysTheRest, type TillAccount, type TillMethod } from '../lib/tillMethods';
 import { NumberPad } from './NumberPad';
 import { METHOD_ICON, type Method } from './PaymentParts';
 
@@ -12,7 +13,7 @@ export function MethodPicker({
   value,
   onChange,
 }: {
-  readonly methods: readonly { readonly value: Method; readonly label: string }[];
+  readonly methods: readonly TillMethod[];
   readonly value: Method;
   readonly onChange: (method: Method) => void;
 }) {
@@ -28,11 +29,12 @@ export function MethodPicker({
           key={option.value}
           type="button"
           aria-pressed={option.value === value}
+          disabled={option.offline}
           onClick={() => onChange(option.value)}
           className={cn(
             chromeText.sm,
             focusRing,
-            'flex min-h-12 touch-manipulation items-center justify-center gap-2 rounded-[var(--radius)] border px-2 font-medium transition-colors motion-reduce:transition-none',
+            'flex min-h-12 touch-manipulation items-center justify-center gap-2 rounded-[var(--radius)] border px-2 font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-50 motion-reduce:transition-none',
             option.value === value
               ? 'border-[var(--eh-ink)] bg-[var(--eh-soft)] text-ink'
               : 'border-edge bg-panel text-ink2 hover:border-[var(--eh-ink)] hover:text-ink',
@@ -53,6 +55,10 @@ const AMOUNT_LABEL: Record<AmountMethod, string> = {
   card: 'Amount on the card',
   store_credit: 'Store credit to apply',
   exchange_credit: 'Exchange credit to apply',
+  mobile_payment: 'Amount in the wallet',
+  bank_transfer: 'Amount transferred',
+  check: 'Amount on the cheque',
+  account_credit: 'Amount to charge',
 };
 
 const ADD_LABEL: Record<AmountMethod, string> = {
@@ -60,6 +66,24 @@ const ADD_LABEL: Record<AmountMethod, string> = {
   card: 'Add card',
   store_credit: 'Apply credit',
   exchange_credit: 'Apply exchange',
+  mobile_payment: 'Add wallet payment',
+  bank_transfer: 'Add transfer',
+  check: 'Add cheque',
+  account_credit: 'Add to account',
+};
+
+const REFERENCE_FIELD: Partial<Record<AmountMethod, { label: string; placeholder: string }>> = {
+  card: { label: 'Terminal reference', placeholder: 'Approval code' },
+  mobile_payment: { label: 'Transaction number', placeholder: 'From the wallet message' },
+  bank_transfer: { label: 'Transfer reference', placeholder: 'From the bank message' },
+  check: { label: 'Cheque number', placeholder: 'On the cheque' },
+};
+
+const BEFORE_COMPLETING: Partial<Record<AmountMethod, string>> = {
+  card: 'Charge the card on its terminal first, then complete the sale here.',
+  mobile_payment: 'Check the money reached the shop’s wallet, then complete the sale here.',
+  bank_transfer: 'Check the money reached the shop’s bank account, then complete the sale here.',
+  check: 'Check the name, the date and the amount on the cheque, then complete the sale here.',
 };
 
 /**
@@ -74,6 +98,7 @@ export function AmountForm({
   suggested,
   decimals,
   balance,
+  account = null,
   money,
   onAmount,
   onReference,
@@ -81,19 +106,22 @@ export function AmountForm({
 }: {
   readonly method: AmountMethod;
   readonly amount: string;
-  /** The card terminal's approval code. */
+  /** The card terminal's approval code, or the wallet, transfer or cheque number. */
   readonly reference: string;
   readonly suggested: number;
   readonly decimals: number;
   /** What the customer's credit still holds, for the ways that spend one. */
   readonly balance?: ReactNode;
+  /** What the customer owes and may still charge, when paying on account. */
+  readonly account?: TillAccount | null | undefined;
   readonly money: (n: number) => string;
   readonly onAmount: (change: (current: string) => string) => void;
   readonly onReference: (reference: string) => void;
   /** Adds this part of a split payment. */
   readonly onAdd: () => void;
 }) {
-  const simple = method === 'cash' || method === 'card';
+  const simple = paysTheRest(method);
+  const referenceField = REFERENCE_FIELD[method];
   return (
     <form
       className="flex flex-col gap-2"
@@ -103,7 +131,7 @@ export function AmountForm({
       }}
     >
       {balance && <p className={cn(chromeText.sm, 'text-ink2')}>{balance}</p>}
-      <div className={cn('grid gap-2', method === 'card' ? 'grid-cols-2' : 'grid-cols-1')}>
+      <div className={cn('grid gap-2', referenceField ? 'grid-cols-2' : 'grid-cols-1')}>
         <Field
           label={AMOUNT_LABEL[method]}
           hint={simple ? undefined : 'Leave empty for what is left.'}
@@ -121,11 +149,15 @@ export function AmountForm({
             }}
           />
         </Field>
-        {method === 'card' && (
-          <Field label="Terminal reference">
+        {referenceField && (
+          <Field
+            label={referenceField.label}
+            required={isReferenced(method)}
+            hint={isReferenced(method) && !reference.trim() ? REFERENCE_MISSING[method] : undefined}
+          >
             <TextInput
               value={reference}
-              placeholder="Approval code"
+              placeholder={referenceField.placeholder}
               className="h-14"
               autoComplete="off"
               onChange={(e) => onReference(e.target.value)}
@@ -152,6 +184,27 @@ export function AmountForm({
                   {i === 0 ? `Exact ${money(value)}` : money(value)}
                 </Btn>
               ))
+            ) : method === 'account_credit' && account ? (
+              <dl
+                aria-label="Customer account"
+                className={cn(
+                  chromeText.sm,
+                  'm-0 grid grid-cols-[1fr_auto] content-center gap-x-3 gap-y-1.5 rounded-[var(--radius)] bg-panel2 p-3',
+                )}
+              >
+                {(
+                  [
+                    ['Owes now', account.owes],
+                    ['Credit limit', account.limit],
+                    ['Can still charge', account.left],
+                  ] as const
+                ).map(([label, value]) => (
+                  <div key={label} className="contents">
+                    <dt className="text-ink3">{label}</dt>
+                    <dd className="erp-num m-0 font-medium text-ink">{money(value)}</dd>
+                  </div>
+                ))}
+              </dl>
             ) : (
               <p
                 className={cn(
@@ -159,7 +212,7 @@ export function AmountForm({
                   'm-0 grid place-items-center rounded-[var(--radius)] bg-panel2 p-3 text-center text-ink2',
                 )}
               >
-                Charge the card on its terminal first, then complete the sale here.
+                {BEFORE_COMPLETING[method]}
               </p>
             )}
           </div>

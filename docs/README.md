@@ -10,12 +10,14 @@ Every document in this repository, grouped by what you want to do.
 | [Architecture](ARCHITECTURE.md) | Understand the runtime contract, suites, tenancy, web layers and checks |
 | [Development](DEVELOPMENT.md) | Set up a workspace, run tests, add a module or link the ERP into a backend |
 | [Configuration](CONFIGURATION.md) | Look up a setting or a startup error |
+| [December 2026 upgrade](UPGRADE_2026_12.md) | Deploy this release to a server that already has workspaces |
 
 ## Work on a part of the suite
 
 | Document | Covers |
 | --- | --- |
-| [Backend](../backend/README.md) | The Go module: layout, the 55 modules, commands and boundaries |
+| [Backend](../backend/README.md) | The Go module: layout, the 56 modules, commands and boundaries |
+| [Audit log](archival.md) | How long entries are kept, why they cannot be changed, and the archive |
 | [Web](../web/README.md) | The React code: layout, the 45 modules and the operator console |
 | [ERP app](../web/apps/erp/README.md) | The shell, sessions, module manifests and the page kit |
 | [Shared contracts](../packages/erp-shared/README.md) | Permission aliases and route paths that both sides must match |

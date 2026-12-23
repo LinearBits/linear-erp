@@ -1,13 +1,15 @@
 import { useRef, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { ShieldCheckIcon } from 'lucide-react';
-import { Chip, chromeText, cn } from '@linearbits/sdk/ui';
+import { Chip, chromeText, cn, focusRing } from '@linearbits/sdk/ui';
+import { erpModulePath } from '@erp/erpPaths';
 import type { ErpRecord } from '@erp/kit/entity';
 import { showingOf } from '@erp/kit/format';
 import { listEntities } from '@erp-platform/api/client';
 import { useErpResource } from '@erp-platform/api/useErpResource';
 import { useQueryText } from '@erp/hooks/useQueryParam';
 import { DataTable, type DataTableColumn } from '@erp/components/DataTable';
-import { ErpPage } from '@erp/components/ErpPage';
+import { ErpPage, ErpPanel } from '@erp/components/ErpPage';
 import { useFocusRescue } from '@erp/components/focusRescue';
 import { LoadFailed, noMatchesEmpty, SearchField } from '@erp/components/HubParts';
 import { ErpStack, ErpToolbar } from '@erp/components/PageKit';
@@ -15,7 +17,7 @@ import { useListCursor } from '@erp/components/pageKeys';
 import { RefreshButton } from '@erp/components/RefreshButton';
 import { Sheet } from '@erp/components/Sheet';
 import { useUnsavedChanges } from '@erp/components/UnsavedChanges';
-import { roleLabel } from '../roles';
+import { COMPANY_ROLES, roleLabel } from '../roles';
 import { isSystemRole, roleName, text } from '../lib/roleRecords';
 import { usePageParam } from '../lib/urlParams';
 import { ListPager } from '../ui/ListPager';
@@ -70,9 +72,9 @@ const COLUMNS: readonly DataTableColumn<ErpRecord>[] = [
 const roleKey = (role: ErpRecord, i = 0) => String(role.id ?? i);
 
 /**
- * Access → Roles: the workspace's built-in and custom roles, with permission
- * editing and deletion for custom roles. The search and page live in the URL;
- * `j`/`k` and Enter open a role.
+ * Access → Roles: the workspace's custom roles, with permission editing and
+ * deletion, and below them the built-in roles every company can give. The
+ * search and page live in the URL; `j`/`k` and Enter open a role.
  */
 export default function RolesPage() {
   const [draft, setDraft, applied] = useQueryText('q', { resets: ['page'] });
@@ -157,7 +159,19 @@ export default function RolesPage() {
                       title: 'No role matches that search',
                       hint: 'Try another role name.',
                     })
-                  : { icon: <ShieldCheckIcon />, title: 'No roles yet' }
+                  : {
+                      icon: <ShieldCheckIcon />,
+                      title: 'No custom roles yet',
+                      hint: 'The built-in roles below suit most shops. Make your own when none of them fits.',
+                      action: (
+                        <Link
+                          to={erpModulePath('access', 'role-templates')}
+                          className={cn(focusRing, chromeText.sm, 'text-[var(--eh-ink)] underline')}
+                        >
+                          Start from a template
+                        </Link>
+                      ),
+                    }
               }
             />
           </div>
@@ -169,6 +183,27 @@ export default function RolesPage() {
           label="Role pages"
           onPageChange={setPage}
         />
+        {!q && page === 1 && roles.data && !rows.some(isSystemRole) && (
+          <ErpPanel title="Built-in roles" count={COMPANY_ROLES.length} padded landmark>
+            <dl className="m-0 grid gap-x-4 gap-y-3 sm:grid-cols-2">
+              {COMPANY_ROLES.map((role) => (
+                <div key={role.value} className="min-w-0">
+                  <dt className={cn(chromeText.sm, 'font-medium text-ink')}>{role.label}</dt>
+                  <dd className={cn(chromeText.xs, 'm-0 text-ink3')}>{role.hint}</dd>
+                </div>
+              ))}
+            </dl>
+            <p className={cn(chromeText.xs, 'mt-3 mb-0 text-ink3')}>
+              These cannot be changed.{' '}
+              <Link
+                to={erpModulePath('access', 'matrix')}
+                className={cn(focusRing, 'text-[var(--eh-ink)] underline')}
+              >
+                See everything each one allows
+              </Link>
+            </p>
+          </ErpPanel>
+        )}
       </ErpStack>
       <Sheet
         open={open !== null}

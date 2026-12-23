@@ -11,9 +11,13 @@ import { FieldInput } from '@erp/components/EntityForm';
 import { focusFirstInvalid } from '@erp/components/ErpFormError';
 import { ErpPage, ErpPanel } from '@erp/components/ErpPage';
 import { ErpStack, SplitView } from '@erp/components/PageKit';
-import { useErpCan } from '@erp/hooks/useErpSession';
+import { useErpCan, useErpCurrency } from '@erp/hooks/useErpSession';
+import { formatMoney } from '@erp/kit/format';
+import { num } from '../lib/statements';
+import { TAX_RETURN_TYPES, taxReturnType } from '../lib/taxFiling';
 import { Notice } from '../ui/Notice';
 import { TaxReturnPreview } from '../ui/TaxReturnPreview';
+import { WithholdingReturnPreview } from '../ui/WithholdingReturnPreview';
 
 const FIELDS: readonly ErpEntityField[] = [
   {
@@ -21,14 +25,22 @@ const FIELDS: readonly ErpEntityField[] = [
     label: 'Return',
     type: 'enum',
     required: true,
-    options: [
-      { value: 'vat_return', label: 'VAT return' },
-      { value: 'sales_tax', label: 'Sales tax' },
-    ],
+    options: TAX_RETURN_TYPES,
   },
   { key: 'period_start', label: 'From', type: 'date', required: true },
   { key: 'period_end', label: 'To', type: 'date', required: true },
+  {
+    key: 'due_date',
+    label: 'Pay by',
+    type: 'date',
+    hint: 'The day your tax authority wants the return paid. Leave empty if you do not know it yet.',
+  },
 ];
+
+interface GeneratedReturn {
+  readonly adjustment_output_tax?: number | string | undefined;
+  readonly adjustment_input_tax?: number | string | undefined;
+}
 
 function lastMonth(): { readonly start: string; readonly end: string } {
   const end = addDays(monthStart(localIsoDay()), -1);
@@ -38,29 +50,34 @@ function lastMonth(): { readonly start: string; readonly end: string } {
 /**
  * Computes a tax return for a period from the ledger (`generateTaxReport`) and
  * saves it as a draft. Generating a period again refreshes its draft; a filed
- * return is never regenerated.
+ * return is never regenerated. Tax posted into periods already filed is added
+ * to the return, so it is declared once.
  */
 export default function GenerateTaxReturnPage() {
   const toast = useToast();
   const can = useErpCan();
+  const currency = useErpCurrency();
   const navigate = useNavigate();
   const errorId = useId();
   // `?type=&start=&end=` (from the tax compliance calendar) fills the form in.
   const [params] = useSearchParams();
   const [draft, setDraft] = useState<Readonly<Record<string, string>>>(() => {
     const { start, end } = lastMonth();
-    const type = params.get('type');
     const from = params.get('start') ?? '';
     const to = params.get('end') ?? '';
     const linked = isIsoDay(from) && isIsoDay(to) && from <= to;
     return {
-      report_type: type === 'sales_tax' ? 'sales_tax' : 'vat_return',
+      report_type: taxReturnType(params.get('type')),
       period_start: linked ? from : start,
       period_end: linked ? to : end,
+      due_date: '',
     };
   });
   const [error, setError] = useState<string | null>(null);
-  const [rangeError, setRangeError] = useState<{ readonly message: string } | null>(null);
+  const [rangeError, setRangeError] = useState<{
+    readonly field: string;
+    readonly message: string;
+  } | null>(null);
   const [saving, setSaving] = useState(false);
   const formRef = useRef<HTMLFormElement>(null);
   const returnsPath = erpModulePath('finance', 'tax-returns');
@@ -74,20 +91,32 @@ export default function GenerateTaxReturnPage() {
     const start = draft['period_start'] ?? '';
     const end = draft['period_end'] ?? '';
     if (start > end) {
-      setRangeError({ message: 'The period starts after it ends.' });
+      setRangeError({ field: 'period_end', message: 'The period starts after it ends.' });
+      return;
+    }
+    const due = draft['due_date'] ?? '';
+    if (due && due < end) {
+      setRangeError({ field: 'due_date', message: 'The due date is before the period ends.' });
       return;
     }
     setSaving(true);
     setError(null);
     setRangeError(null);
     try {
-      await callErpFunction('generateTaxReport', {
+      const report = await callErpFunction<GeneratedReturn>('generateTaxReport', {
         report_type: draft['report_type'],
         period_start: start,
         period_end: end,
+        ...(due ? { due_date: due } : {}),
       });
       invalidateErpResources('entity:TaxReport:');
-      toast.push('Tax return generated as a draft', 'success');
+      const adjusted = num(report?.adjustment_output_tax) - num(report?.adjustment_input_tax);
+      toast.push(
+        adjusted === 0
+          ? 'Tax return generated as a draft'
+          : `Tax return generated as a draft, with ${formatMoney(adjusted, currency)} from periods already filed`,
+        'success',
+      );
       void navigate(returnsPath);
     } catch (err) {
       setError(
@@ -113,8 +142,9 @@ export default function GenerateTaxReturnPage() {
           <Field
             key={field.key}
             label={field.label}
-            required
-            error={field.key === 'period_end' ? rangeError?.message : undefined}
+            required={field.required}
+            hint={field.hint}
+            error={field.key === rangeError?.field ? rangeError.message : undefined}
           >
             <FieldInput
               field={field}
@@ -143,15 +173,22 @@ export default function GenerateTaxReturnPage() {
       icon={FileSpreadsheetIcon}
       eyebrow="Finance"
       title="Generate tax return"
-      description="Output tax on sales and invoices less input tax on bills, for one period, saved as a draft return."
+      description="The tax of one period, worked out from the ledger and saved as a draft return: VAT or sales tax, or the tax you deducted from suppliers."
     >
       {can('taxreport:view') ? (
         <SplitView
           inspectorTitle="Preview"
           width="26rem"
-          inspectorResetKeys={[draft['period_start'], draft['period_end']]}
+          inspectorResetKeys={[draft['report_type'], draft['period_start'], draft['period_end']]}
           inspector={
-            <TaxReturnPreview from={draft['period_start'] ?? ''} to={draft['period_end'] ?? ''} />
+            draft['report_type'] === 'withholding' ? (
+              <WithholdingReturnPreview
+                from={draft['period_start'] ?? ''}
+                to={draft['period_end'] ?? ''}
+              />
+            ) : (
+              <TaxReturnPreview from={draft['period_start'] ?? ''} to={draft['period_end'] ?? ''} />
+            )
           }
         >
           {form}

@@ -13,6 +13,8 @@ import (
 	"github.com/LinearBits/linear-erp/internal/pkg/templateengine"
 	"github.com/LinearBits/linear-erp/internal/platform/crud"
 	"github.com/LinearBits/linear-erp/internal/platform/db"
+	"github.com/LinearBits/linear-erp/internal/platform/documents"
+	"github.com/LinearBits/linear-erp/internal/platform/email"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/logging"
 	"github.com/LinearBits/linear-erp/internal/platform/observability"
@@ -32,10 +34,10 @@ const (
 	receiptFormatEmail = "email"
 )
 
-// receiptMailer sends a rendered receipt (the shared email service).
+// receiptMailer sends a rendered receipt or document (the shared email service).
 type receiptMailer interface {
 	Available() bool
-	SendRaw(ctx context.Context, to, subject, htmlBody string) error
+	SendAsCompany(ctx context.Context, message email.Message) error
 }
 
 // SaleReceiptRequest names the sale whose receipt is shown or printed.
@@ -170,6 +172,7 @@ func (s *DefaultService) EmailSaleReceipt(ctx context.Context, req EmailSaleRece
 	}
 	out := &EmailSaleReceiptResponse{Status: "sent", To: to}
 	var receiptID, saleID, subject, html string
+	var seller documents.Party
 	err = s.withTx(ctx, func(txCtx context.Context, _ db.Tx) error {
 		repo := s.Repo()
 		saleRow, err := s.lockReceiptSale(txCtx, repo, req.SaleID)
@@ -197,12 +200,19 @@ func (s *DefaultService) EmailSaleReceipt(ctx context.Context, req EmailSaleRece
 		saleID, html = crud.Stringify(saleRow["id"]), body
 		subject = conv.AsString(templateengine.ReceiptLabels(req.Language)["receipt"]) + " " + saleDocumentNumber(saleRow)
 		out.ReceiptType, out.CopyNumber = issued.kind, issued.copyNumber
+		company, err := repo.Get(txCtx, "Company", crud.Stringify(saleRow["company_id"]))
+		if err != nil && !apperr.IsNotFound(err) {
+			return err
+		}
+		seller = documents.SellerParty(company)
 		return nil
 	})
 	if err != nil {
 		return nil, err
 	}
-	if sendErr := s.mailer.SendRaw(ctx, to, subject, html); sendErr != nil {
+	if sendErr := s.mailer.SendAsCompany(ctx, email.Message{
+		To: []string{to}, FromName: seller.Name, ReplyTo: seller.Email, Subject: subject, HTML: html,
+	}); sendErr != nil {
 		logging.InfraEvent(ctx, slog.LevelError, "sales.receipt.email_failed",
 			slog.String("sale_id", saleID), logging.ErrorAttr(sendErr))
 		// Nothing was sent, so nothing stays recorded: the next attempt is
@@ -215,7 +225,7 @@ func (s *DefaultService) EmailSaleReceipt(ctx context.Context, req EmailSaleRece
 			logging.InfraEvent(ctx, slog.LevelError, "sales.receipt.email_record_not_removed",
 				slog.String("sale_id", saleID), slog.String("receipt_id", receiptID), logging.ErrorAttr(txErr))
 		}
-		return nil, apperr.Internal("email delivery failed", sendErr)
+		return nil, email.DeliveryFailed(sendErr)
 	}
 	return out, nil
 }

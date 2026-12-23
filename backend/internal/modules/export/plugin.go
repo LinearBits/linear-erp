@@ -6,8 +6,8 @@ import (
 )
 
 var exportManifest = pluginkit.New("export").
-	Title("Data Export").
-	Description("On-demand export of entity data to CSV or JSON.").
+	Title("Data Import and Export").
+	Description("Export of entity data to CSV or JSON, and imports from a file that the server runs and can undo.").
 	MountAtRoot().
 	EnabledByDefault().
 	CatalogStatus("production").
@@ -15,7 +15,9 @@ var exportManifest = pluginkit.New("export").
 		pluginkit.Capability(plugincaps.CapAuthorization),
 	).
 	EntityWithListPolicy("importhistory", "import_histories", pluginkit.FlagStandardIsolation, nil, []string{"import_date", "completed_at"}).
-	WithEntityLifecycle([]string{"pending", "in_progress", "completed", "partial", "failed", "cancelled", "rolled_back"}, "pending", nil).
+	WithEntityLifecycle([]string{"draft", "pending", "in_progress", "completed", "partial", "failed", "cancelled", "rolling_back", "rolled_back"}, "pending", nil).
+	Functions("addImportRows", "cancelImport", "checkImport", "createImport", "getImport", "startImport", "undoImport").
+	PersonalData(personalData...).
 	Routes("/export").
 	Build()
 

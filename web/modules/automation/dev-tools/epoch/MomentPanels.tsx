@@ -3,7 +3,7 @@ import {
   AlarmClockIcon,
   BellIcon,
   BellOffIcon,
-  BookmarkIcon as BookmarkIcon,
+  BookmarkIcon,
   PlusIcon,
   Trash2Icon,
 } from 'lucide-react';

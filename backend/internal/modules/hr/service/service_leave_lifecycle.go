@@ -42,7 +42,10 @@ func (s *DefaultService) lockLeave(ctx context.Context, id string) (leaveRecord,
 	if len(rows) == 0 || scope.CompanyID == "" || conv.AsString(rows[0]["company_id"]) != scope.CompanyID {
 		return leaveRecord{}, apperr.NotFound("LeaveRequest", id)
 	}
-	row := rows[0]
+	return leaveRecordOf(rows[0])
+}
+
+func leaveRecordOf(row map[string]any) (leaveRecord, error) {
 	rec := leaveRecord{
 		id:          conv.AsString(row["id"]),
 		employeeID:  strings.TrimSpace(conv.AsString(row["employee_id"])),
@@ -51,6 +54,7 @@ func (s *DefaultService) lockLeave(ctx context.Context, id string) (leaveRecord,
 	}
 	rec.start, _ = mapDate(row, "start_date")
 	rec.end, _ = mapDate(row, "end_date")
+	var err error
 	if rec.deducted, err = parseDeductedDays(row["deducted_days"]); err != nil {
 		return leaveRecord{}, err
 	}

@@ -14,6 +14,8 @@ type Service interface {
 	// IssueStoreCredit and RedeemStoreCredit are the store-credit ledger
 	// (plugincaps.CustomerCreditPort).
 	plugincaps.CustomerCreditPort
+	// Contacts about late payment, logged and read by finance.
+	plugincaps.CollectionContactsPort
 	ListCustomersTyped(ctx context.Context, req types.ListCustomersRequest) (*types.ListCustomersResponse, error)
 	GetCustomerTyped(ctx context.Context, req types.GetCustomerRequest) (*types.CustomerResponse, error)
 	// GetCustomerVisible is GetCustomerTyped for an API caller: fields the
@@ -25,6 +27,8 @@ type Service interface {
 	Segments() crud.Service
 	Groups() crud.Service
 	Transactions() crud.Service
+	Enquiries() crud.Service
+	Campaigns() crud.Service
 
 	// CRM Interactions
 	LogInteraction(ctx context.Context, req types.LogInteractionRequest) (*types.InteractionResponse, error)

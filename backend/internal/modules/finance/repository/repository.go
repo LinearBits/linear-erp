@@ -35,6 +35,8 @@ type LedgerSourceRow struct {
 	Source    string
 	Debit     float64
 	Credit    float64
+	// Cost is, for expenses, what else their journals charged beside these lines.
+	Cost float64
 }
 
 type FinanceRepository interface {
@@ -80,6 +82,14 @@ type FinanceRepository interface {
 	ControlAccountBalanceAsOf(ctx context.Context, tenantID, companyID, accountID string, asOf time.Time) (float64, error)
 	// ControlAccountRevaluationAsOf is the part of that balance posted by foreign-currency revaluation.
 	ControlAccountRevaluationAsOf(ctx context.Context, tenantID, companyID, accountID string, asOf time.Time) (float64, error)
+	// BilledOnAccount is what a bill and the credit notes against it put on an
+	// account, less what cancelling them took off.
+	BilledOnAccount(ctx context.Context, tenantID, companyID, accountID, billID string) (float64, error)
+	// OpeningStockBooked is the opening stock value on inventory accounts;
+	// JournalsDatedThrough counts the posted journals dated up to a day that do
+	// not post to opening balance equity.
+	OpeningStockBooked(ctx context.Context, tenantID, companyID, equityAccountID string, accountIDs []string) (map[string]float64, error)
+	JournalsDatedThrough(ctx context.Context, tenantID, companyID, equityAccountID string, day time.Time) (int, error)
 	OpenItems(ctx context.Context, tenantID, companyID, side string, asOf time.Time) ([]financetypes.OpenItemRow, error)
 	// PartyOpenItems is OpenItems of one customer or supplier.
 	PartyOpenItems(ctx context.Context, tenantID, companyID, side, partyID string, asOf time.Time) ([]financetypes.OpenItemRow, error)
@@ -99,6 +109,7 @@ type FinanceRepository interface {
 	CreditRefundAllocationsOf(ctx context.Context, tenantID, companyID, refundID string) ([]financetypes.CreditRefundAllocation, error)
 	VoidCreditRefundAllocations(ctx context.Context, tenantID, companyID, refundID string) ([]financetypes.CreditRefundAllocation, error)
 	RefundablePaymentIDs(ctx context.Context, tenantID, companyID, side, partyID string) ([]string, error)
+	DepositRepository
 	// CustomerStatementReturnIDs are the returns credited to the customer's
 	// invoices; CustomerStatementLines numbers their moves from returnNumbers.
 	CustomerStatementReturnIDs(ctx context.Context, tenantID, companyID, customerID string) ([]string, error)
@@ -109,15 +120,12 @@ type FinanceRepository interface {
 	LatestExchangeRate(ctx context.Context, tenantID, companyID, from, to string, date time.Time) (float64, time.Time, bool, error)
 	GetPaymentByID(ctx context.Context, tenantID, companyID, paymentID string) (*financetypes.Payment, error)
 
-	// Bank reconciliation: statement lines imported per bank or cash account,
-	// matched to the posted ledger lines on it.
-	InsertBankStatementLines(ctx context.Context, tenantID, companyID string, lines []financetypes.BankStatementLine) (int, error)
-	BankStatementLines(ctx context.Context, tenantID, companyID, accountID string, from, to time.Time) ([]financetypes.BankStatementLine, error)
-	LockBankStatementLine(ctx context.Context, tenantID, companyID, id string) (*financetypes.BankStatementLine, error)
-	SetBankStatementMatch(ctx context.Context, tenantID, companyID, id, ledgerID, userID string) error
-	ClearBankStatementMatchesOfJournal(ctx context.Context, tenantID, companyID, journalID string) error
-	BankLedgerLines(ctx context.Context, tenantID, companyID, accountID string, from, to time.Time) ([]financetypes.BankLedgerLine, error)
-	BankLedgerLine(ctx context.Context, tenantID, companyID, accountID, ledgerID string) (*financetypes.BankLedgerLine, error)
+	BankRepository
+	CostCenterRepository
+	WithholdingRepository
+	CollectionNoticeRepository
+	IntercompanyRepository
+	EInvoiceRepository
 	UpdatePaymentStatus(ctx context.Context, tenantID, companyID, paymentID, status, reason string, voided bool, voidedByID string) error
 	// AggregateFinanceMetrics returns dashboard finance KPIs in a single scoped SQL pass
 	// instead of paginating entire Invoice/Payment/PurchaseOrder/Customer tables in Go.

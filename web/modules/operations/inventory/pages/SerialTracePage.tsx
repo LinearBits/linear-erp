@@ -23,6 +23,7 @@ const SERIAL_FIELDS = [
   'batch_id',
   'purchase_order_id',
   'sale_id',
+  'invoice_id',
   'warranty_start',
   'warranty_end',
   'notes',
@@ -32,7 +33,7 @@ const SERIAL_FIELDS = [
 /**
  * `/erp/inventory/serial-trace?serial=`: look a unit up by its serial number
  * (typed or scanned) and follow it: product, where it is, the order that
- * brought it, the sale that took it, its warranty, and every stock movement
+ * brought it, the sale or invoice that took it, its warranty, and every stock movement
  * that carried it.
  */
 export default function SerialTracePage() {

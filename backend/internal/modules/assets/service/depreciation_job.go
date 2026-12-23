@@ -8,6 +8,7 @@ import (
 	assetstypes "github.com/LinearBits/linear-erp/internal/modules/assets/types"
 	"github.com/LinearBits/linear-erp/internal/platform/db"
 	"github.com/LinearBits/linear-erp/internal/platform/logging"
+	"github.com/LinearBits/linear-erp/internal/platform/pluginkit"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 )
 
@@ -62,7 +63,7 @@ func (j *DepreciationJob) RunDaily(ctx context.Context) error {
 	}
 	var posted, failed int
 	for _, c := range companies {
-		if j.pluginEnabled != nil && (!j.pluginEnabled(ctx, c.tenantID, assetstypes.PluginSpec().ID) || !j.pluginEnabled(ctx, c.tenantID, "finance")) {
+		if !pluginkit.CompanyHasApps(ctx, j.pluginEnabled, c.tenantID, c.companyID, assetstypes.PluginSpec().ID, "finance") {
 			continue
 		}
 		scoped := tenant.WithScope(ctx, tenant.Scope{TenantID: c.tenantID, CompanyID: c.companyID})

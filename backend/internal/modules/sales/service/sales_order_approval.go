@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"math"
+	"slices"
 	"strings"
 	"time"
 
@@ -123,13 +124,16 @@ func (s *DefaultService) salesOrderApprovalReasons(ctx context.Context, order ma
 			if err != nil {
 				return nil, err
 			}
-			limits.MaxDiscountPercent = posRules.DiscountCap(limits.DiscountTier, limits.MaxDiscountPercent)
+			limits.MaxDiscountPercent = limits.DiscountCap(posRules.DiscountCap)
 			// As at the till: the order's discount, or its largest line
 			// discount when that is the steeper one.
 			pct := math.Max(discount/gross*100, maxLinePct)
 			overCap := money.ToMinor(discount, d) > money.ToMinor(gross*limits.MaxDiscountPercent/100, d) ||
 				maxLinePct > limits.MaxDiscountPercent+discountPctEpsilon
-			if overCap && !EvaluateSalesDiscountApprovalStrict(ctx, pct, role, conv.ToFloat64(order["total"])).AutoApprove {
+			autoApproved := slices.ContainsFunc(limits.RolesOr(role), func(held string) bool {
+				return EvaluateSalesDiscountApprovalStrict(ctx, pct, tenant.PolicyRole(held), conv.ToFloat64(order["total"])).AutoApprove
+			})
+			if overCap && !autoApproved {
 				reasons = append(reasons, fmt.Sprintf("a %s%% discount is above your %s%% limit", percentText(pct), percentText(limits.MaxDiscountPercent)))
 			}
 		}
@@ -272,6 +276,16 @@ func (s *DefaultService) salesOrderLinesBelowMinPrice(ctx context.Context, lines
 	return out, nil
 }
 
+// lockCustomer locks the customer for the rest of the caller's transaction,
+// if there is one.
+func (s *DefaultService) lockCustomer(ctx context.Context, id string) error {
+	if db.TxFromContext(ctx) == nil {
+		return nil
+	}
+	_, _, err := s.Repo().ListForUpdate(ctx, "Customer", map[string]any{"id": id, "__skip_total": true}, 1, 0)
+	return err
+}
+
 // salesOrderCreditReason is set when the order takes a customer with a credit
 // limit past it, through sales.credit_check: what they owe, plus their other
 // confirmed orders not invoiced yet (an order's invoice skips the limit, so a
@@ -283,10 +297,8 @@ func (s *DefaultService) salesOrderCreditReason(ctx context.Context, order map[s
 	if customerID == "" || s.customerLookup == nil {
 		return "", nil
 	}
-	if db.TxFromContext(ctx) != nil {
-		if _, _, err := s.Repo().ListForUpdate(ctx, "Customer", map[string]any{"id": customerID}, 1, 0); err != nil {
-			return "", err
-		}
+	if err := s.lockCustomer(ctx, customerID); err != nil {
+		return "", err
 	}
 	customer, err := s.customerLookup.GetCustomer(ctx, customerID)
 	if err != nil || customer == nil {
@@ -373,7 +385,7 @@ func (s *DefaultService) applySalesOrderApprovalOutcome(ctx context.Context, ord
 		}
 		patch = map[string]any{"status": salesOrderPending, "approval_note": "Sent back: " + reason}
 	}
-	if err := s.salesOrderStockMove(ctx, order, salesOrderPendingApproval, conv.AsString(patch["status"])); err != nil {
+	if err := s.salesOrderStockMove(ctx, order, patch, salesOrderPendingApproval, conv.AsString(patch["status"])); err != nil {
 		return err
 	}
 	moved, err := port.Update(ctx, entitySalesOrder, orderID, patch)

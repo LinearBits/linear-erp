@@ -1,5 +1,6 @@
 import { useEffect } from 'react';
-import type { AppRuntime } from '@/lib/runtime/appRuntimeTypes';
+import { createRuntimeToken, type AppRuntime } from '@/lib/runtime/appRuntimeTypes';
+import { currentAppRuntime } from '@/lib/runtime/currentAppRuntime';
 import { useAppRuntime } from '@/lib/runtime/RuntimeContext';
 import {
   copyElementsToClipboard,
@@ -47,20 +48,18 @@ export function isFocusModeShortcut(event: ShortcutKeyEvent): boolean {
 // controls and the print sheet keep native focus navigation.
 const CANVAS_FOCUS_SCOPE = '.label-node, .react-flow__node, .react-flow__renderer';
 
-const LAST_IN_CANVAS_ATTR = 'data-pt-last-in-canvas';
+const LAST_INTERACTION_TOKEN = createRuntimeToken<{ inCanvas: boolean | null }>(
+  'erp:price-tags:last-interaction',
+);
+
+const lastInteraction = () =>
+  currentAppRuntime().get(LAST_INTERACTION_TOKEN, () => ({ inCanvas: null }));
 
 // Clicking a canvas element leaves focus on the body, and so does clicking
 // plain text in a panel; where the last press or focus landed tells them apart.
 export function noteInteractionTarget(target: EventTarget | null): void {
-  if (typeof document === 'undefined') return;
-  if (target instanceof Element) {
-    document.documentElement.setAttribute(
-      LAST_IN_CANVAS_ATTR,
-      target.closest(CANVAS_FOCUS_SCOPE) !== null ? '1' : '0',
-    );
-  } else {
-    document.documentElement.removeAttribute(LAST_IN_CANVAS_ATTR);
-  }
+  lastInteraction().inCanvas =
+    target instanceof Element ? target.closest(CANVAS_FOCUS_SCOPE) !== null : null;
 }
 
 const trackInteraction = (event: Event) => noteInteractionTarget(event.target);
@@ -68,11 +67,8 @@ const trackInteraction = (event: Event) => noteInteractionTarget(event.target);
 function isCanvasFocusTarget(target: EventTarget | null): boolean {
   if (target instanceof Element && target.tagName !== 'BODY' && target.tagName !== 'HTML')
     return target.closest(CANVAS_FOCUS_SCOPE) !== null;
-  if (typeof document !== 'undefined') {
-    const last = document.documentElement.getAttribute(LAST_IN_CANVAS_ATTR);
-    if (last === '1') return true;
-    if (last === '0') return false;
-  }
+  const { inCanvas } = lastInteraction();
+  if (inCanvas !== null) return inCanvas;
   return typeof document === 'undefined' || document.querySelector('.element-layer') !== null;
 }
 

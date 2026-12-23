@@ -20,9 +20,17 @@ const field = (category: string, key: string): SettingField =>
 
 describe('module settings schemas', () => {
   it('covers each category saveModuleSettings accepts, with unique keys', () => {
-    expect(MODULE_SETTINGS.map((s) => s.category).sort()).toEqual(
-      ['hr', 'payroll', 'reports', 'sales', 'tax', 'workflow'].sort(),
-    );
+    expect(MODULE_SETTINGS.map((s) => s.category).sort()).toEqual([
+      'bookings',
+      'collections',
+      'hr',
+      'memberships',
+      'payroll',
+      'reports',
+      'sales',
+      'tax',
+      'workflow',
+    ]);
     for (const schema of MODULE_SETTINGS) {
       const keys = schemaFields(schema).map((f) => f.key);
       expect(new Set(keys).size).toBe(keys.length);
@@ -81,6 +89,10 @@ describe('module settings schemas', () => {
     expect(parseSettingInput(field('tax', 'purchase_prices_include_tax'), true)).toEqual({
       value: true,
     });
+    expect(field('tax', 'tax_on_deposits')).toMatchObject({
+      defaultValue: false,
+      hint: expect.stringContaining('ask your accountant'),
+    });
   });
 
   it('saves only changed keys as JSON text with their type', () => {
@@ -103,6 +115,11 @@ describe('module settings schemas', () => {
     expect(describeSetting(field('sales', 'credit_check_invoices'), false)).toBe('Off');
     expect(describeSetting(field('sales', 'quotation_validity_days'), 14)).toBe('14 days');
     expect(describeSetting(field('sales', 'default_warehouse_id'), '')).toBe('Company default');
+    expect(describeSetting(field('sales', 'layaway_keep_account_id'), '')).toBe('None');
+    expect(describeSetting(field('sales', 'layaway_keep_account_id'), 'a1')).toBe(
+      'A chosen account',
+    );
+    expect(describeSetting(field('sales', 'layaway_keep_percent'), 0)).toBe('Nothing');
     expect(describeSetting(field('sales', 'gift_card_validity_months'), 0)).toBe('Never');
     expect(describeSetting(field('sales', 'gift_card_validity_months'), 24)).toBe('24 months');
     expect(describeSetting(field('sales', 'gift_card_auto_breakage'), true)).toBe('On');

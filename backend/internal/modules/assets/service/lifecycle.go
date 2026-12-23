@@ -20,8 +20,8 @@ import (
 // AcquireAssetRequest capitalises a draft fixed asset (acquireAsset).
 type AcquireAssetRequest struct {
 	ID string `json:"id"`
-	// PaymentMethod is "bank" (paid now, the default) or "credit" (bought on
-	// account: accounts payable).
+	// PaymentMethod is "bank" (paid now), the default. An asset bought on credit
+	// is bought by its supplier's bill, which books what is owed to whom.
 	PaymentMethod string `json:"payment_method,omitempty"`
 }
 
@@ -71,8 +71,8 @@ func (s *Service) post(txCtx context.Context, req plugincaps.JournalEntryRequest
 
 // AcquireAsset capitalises a draft (or pending) fixed asset at its purchase
 // cost, in one transaction with the asset row locked: Dr fixed assets / Cr
-// bank (paid) or accounts payable (on credit), dated the purchase date; the
-// asset becomes active with a book value equal to its cost.
+// bank, dated the purchase date; the asset becomes active with a book value
+// equal to its cost.
 func (s *Service) AcquireAsset(ctx context.Context, req AcquireAssetRequest) (map[string]any, error) {
 	ctx, span := observability.StartServiceSpan(ctx, "service.Service.AcquireAsset")
 	defer span.End()
@@ -80,13 +80,12 @@ func (s *Service) AcquireAsset(ctx context.Context, req AcquireAssetRequest) (ma
 	if err != nil {
 		return nil, err
 	}
-	credit := "bank"
 	switch strings.ToLower(strings.TrimSpace(req.PaymentMethod)) {
 	case "", "bank":
 	case "credit":
-		credit = "accounts_payable"
+		return nil, apperr.Validation("a fixed asset bought on credit is entered as its supplier's bill: book the bill line to this asset, and the bill puts it in use and owes the supplier")
 	default:
-		return nil, apperr.Validation(`payment_method must be "bank" or "credit"`)
+		return nil, apperr.Validation(`payment_method must be "bank"`)
 	}
 	var out map[string]any
 	err = s.txMgr.WithTx(ctx, func(txCtx context.Context, _ db.Tx) error {
@@ -124,9 +123,10 @@ func (s *Service) AcquireAsset(ctx context.Context, req AcquireAssetRequest) (ma
 			ReferenceID:     req.ID,
 			ReferenceNumber: conv.AsString(asset["asset_code"]),
 			JournalType:     "fixed_asset",
+			CostSource:      plugincaps.CostSource{CostCenterID: conv.AsString(asset["cost_center_id"])},
 			Lines: []plugincaps.JournalLine{
 				{AccountID: "fixed_asset", Debit: cost, Description: "Fixed asset " + name},
-				{AccountID: credit, Credit: cost, Description: "Paid for fixed asset " + name},
+				{AccountID: "bank", Credit: cost, Description: "Paid for fixed asset " + name},
 			},
 		})
 		if err != nil {
@@ -226,6 +226,7 @@ func (s *Service) DisposeAsset(ctx context.Context, req DisposeAssetRequest) (ma
 			ReferenceID:     req.ID,
 			ReferenceNumber: conv.AsString(asset["asset_code"]),
 			JournalType:     "fixed_asset",
+			CostSource:      plugincaps.CostSource{CostCenterID: conv.AsString(asset["cost_center_id"])},
 			Lines:           lines,
 		})
 		if err != nil {

@@ -56,6 +56,9 @@ const (
 	// card or another non-cash tender (resource = the sale, amount = the
 	// non-cash part paid out in cash).
 	ActionCashRefund = "cash_refund"
+	// ActionRefundDeposit lets a till pay back money held for a sales order, a
+	// quotation or a layaway (resource = the document, amount = the refund).
+	ActionRefundDeposit = "refund_deposit"
 	// ActionApplyDiscount lets a cashier ring one sale on a session with a
 	// manual discount above their role's cap (resource = the cashier session,
 	// amount = the sale's manual discount).
@@ -109,8 +112,8 @@ type Claims struct {
 }
 
 var (
-	mu  sync.RWMutex
-	key []byte
+	mu   sync.RWMutex
+	keys [][]byte // the one to sign with first
 
 	ErrNoKey   = errors.New("approval signing key is not configured")
 	ErrInvalid = errors.New("approval token is invalid")
@@ -126,30 +129,43 @@ var (
 )
 
 // SetSigningSecret derives the HMAC key from server secret material. It is
-// called once at boot; an empty secret leaves tokens disabled (fail closed).
-func SetSigningSecret(secret string) {
+// called once at boot; an empty secret leaves tokens disabled (fail closed). A
+// token signed with a previous secret, by a server that has not been restarted
+// with the new one yet, is accepted too.
+func SetSigningSecret(secret string, previous ...string) {
 	mu.Lock()
 	defer mu.Unlock()
+	keys = nil
 	if strings.TrimSpace(secret) == "" {
-		key = nil
 		return
 	}
-	mac := hmac.New(sha256.New, []byte(secret))
-	mac.Write([]byte("linearbits/approval-token/v1"))
-	key = mac.Sum(nil)
+	for _, s := range append([]string{secret}, previous...) {
+		mac := hmac.New(sha256.New, []byte(s))
+		mac.Write([]byte("linearbits/approval-token/v1"))
+		keys = append(keys, mac.Sum(nil))
+	}
 }
 
-func signingKey() []byte {
+func signingKeys() [][]byte {
 	mu.RLock()
 	defer mu.RUnlock()
-	return key
+	return keys
+}
+
+func signedByAny(keys [][]byte, body string, sig []byte) bool {
+	for _, k := range keys {
+		if hmac.Equal(sig, sign(k, body)) {
+			return true
+		}
+	}
+	return false
 }
 
 // Issue mints a token for an approver that the caller has already verified,
 // bound to the action (and resource/amount) the approver was shown.
 func Issue(approverUserID, tenantID, companyID string, b Binding, now time.Time) (string, error) {
-	k := signingKey()
-	if k == nil {
+	k := signingKeys()
+	if len(k) == 0 {
 		return "", ErrNoKey
 	}
 	if strings.TrimSpace(approverUserID) == "" || normalizeAction(b.Action) == "" {
@@ -174,14 +190,14 @@ func Issue(approverUserID, tenantID, companyID string, b Binding, now time.Time)
 		return "", err
 	}
 	body := base64.RawURLEncoding.EncodeToString(payload)
-	return body + "." + base64.RawURLEncoding.EncodeToString(sign(k, body)), nil
+	return body + "." + base64.RawURLEncoding.EncodeToString(sign(k[0], body)), nil
 }
 
 // Verify checks the signature, expiry and tenant/company binding and returns
 // the approver the token was minted for.
 func Verify(token, tenantID, companyID string, now time.Time) (Claims, error) {
-	k := signingKey()
-	if k == nil {
+	k := signingKeys()
+	if len(k) == 0 {
 		return Claims{}, ErrNoKey
 	}
 	body, sig, ok := strings.Cut(strings.TrimSpace(token), ".")
@@ -189,7 +205,7 @@ func Verify(token, tenantID, companyID string, now time.Time) (Claims, error) {
 		return Claims{}, ErrInvalid
 	}
 	gotSig, err := base64.RawURLEncoding.DecodeString(sig)
-	if err != nil || !hmac.Equal(gotSig, sign(k, body)) {
+	if err != nil || !signedByAny(k, body, gotSig) {
 		return Claims{}, ErrInvalid
 	}
 	raw, err := base64.RawURLEncoding.DecodeString(body)

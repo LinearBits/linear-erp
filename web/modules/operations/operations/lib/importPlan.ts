@@ -14,7 +14,7 @@ export function normalizeHeader(header: string): string {
   return header
     .toLowerCase()
     .replace(/\(.*?\)/g, ' ')
-    .replace(/[^a-z0-9%]+/g, ' ')
+    .replace(/[^\p{L}\p{M}\p{N}%]+/gu, ' ')
     .trim();
 }
 
@@ -113,6 +113,14 @@ export function coerceCell(field: ImportField, raw: string): unknown {
       if (!valid) throw new Error(`${field.label} "${text}" is not a date like 2026-01-31.`);
       return text;
     }
+    case 'choice': {
+      const value = field.choiceOf?.(text);
+      if (value === undefined)
+        throw new Error(
+          `${field.label} "${text}" is not one of: ${(field.choices ?? []).join(', ')}.`,
+        );
+      return value;
+    }
     default:
       return text;
   }
@@ -171,13 +179,6 @@ export function unmappedRequired(
   mapping: ColumnMapping,
 ): ImportField[] {
   return fields.filter((f) => f.required && mappedColumn(mapping, f.key) === null);
-}
-
-export function chunk<T>(items: readonly T[], size: number): T[][] {
-  if (!Number.isSafeInteger(size) || size < 1) throw new RangeError('Invalid batch size.');
-  const out: T[][] = [];
-  for (let i = 0; i < items.length; i += size) out.push(items.slice(i, i + size));
-  return out;
 }
 
 /** A template file: the headers and one example row. */

@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import {
   BadgeCheckIcon,
+  BanknoteIcon,
   CalendarClockIcon,
   FilePlus2Icon,
   FileSpreadsheetIcon,
@@ -11,7 +12,7 @@ import {
 import { Btn, chromeText, cn, useToast } from '@linearbits/sdk/ui';
 import { localIsoDay } from '@erp/kit/days';
 import { collectPages } from '@erp/kit/collectPages';
-import { formatCount, formatMoney } from '@erp/kit/format';
+import { countOf, formatCount, formatMoney } from '@erp/kit/format';
 import { callErpFunction, listEntities } from '@erp-platform/api/client';
 import { invalidateErpResources } from '@erp-platform/api/useErpResource';
 import { useReviewResource } from '@erp/components/useReviewResource';
@@ -23,6 +24,7 @@ import { ErpPage } from '@erp/components/ErpPage';
 import { KpiRow, LoadFailed } from '@erp/components/HubParts';
 import { ErpSection, ErpStack, ErpToolbar } from '@erp/components/PageKit';
 import { RefreshButton } from '@erp/components/RefreshButton';
+import { ScheduleReportLink } from '@erp/components/ScheduleReportLink';
 import { Segments } from '@erp/components/Segments';
 import { StatTile } from '@erp/components/charts/StatParts';
 import { financePath } from '../lib/links';
@@ -35,13 +37,17 @@ import {
   filingPeriods,
   filingRows,
   filingSummary,
+  taxReturnType,
   type FilingFrequency,
   type FilingRow,
   type FilingState,
   type TaxReturn,
   type TaxReturnType,
 } from '../lib/taxFiling';
+import { TAX_DUE_FIELDS, taxDueRows, taxDueTotals, type TaxDueReturn } from '../lib/taxDue';
+import type { WithholdingReport } from '../lib/withholding';
 import { filingColumns } from '../ui/filingColumns';
+import { TaxDueSection } from '../ui/TaxDueSection';
 import { statementPayload } from '../ui/useStatement';
 import { useUrlParams } from '../ui/useUrlParams';
 
@@ -58,21 +64,13 @@ interface TaxSummary {
   readonly purchase_invoice_count?: number;
 }
 
-const RETURN_FIELDS = [
-  'id',
-  'report_code',
-  'report_type',
-  'period_start',
-  'period_end',
-  'net_tax',
-  'status',
-];
 const PAST_PERIODS: Readonly<Record<FilingFrequency, number>> = { quarterly: 4, monthly: 6 };
 
 /**
  * The tax filing calendar: the period in progress with the tax it has built
  * up so far (`getTaxSummary`), and each finished period with its return
- * (generated from the ledger, filed, accepted) and what to do next.
+ * (generated from the ledger, filed, accepted) and what to do next. Filed
+ * returns with money still to move are listed above it, with their payments.
  */
 export default function TaxCompliancePage() {
   const toast = useToast();
@@ -81,7 +79,8 @@ export default function TaxCompliancePage() {
   const money = (value: number) => formatMoney(value, currency);
   const [params, set] = useUrlParams();
   const today = localIsoDay();
-  const type: TaxReturnType = params.get('type') === 'sales_tax' ? 'sales_tax' : 'vat_return';
+  const type = taxReturnType(params.get('type'));
+  const withholding = type === 'withholding';
   const [busy, setBusy] = useState<string | null>(null);
   const status = STATES.find((state) => state === params.get('status')) ?? 'all';
 
@@ -119,7 +118,7 @@ export default function TaxCompliancePage() {
           sort: '-period_end',
           page,
           size,
-          fields: RETURN_FIELDS,
+          fields: [...TAX_DUE_FIELDS],
           signal,
         }),
       );
@@ -130,6 +129,26 @@ export default function TaxCompliancePage() {
       return result.items as unknown as readonly TaxReturn[];
     },
   );
+  // What is unpaid is listed whatever the tax, period or frequency above.
+  const filed = useReviewResource<readonly TaxDueReturn[]>(
+    'entity:TaxReport:tax-due',
+    async (signal) => {
+      const result = await collectPages((page, size) =>
+        listEntities('TaxReport', {
+          filter: { status: { $in: ['submitted', 'approved'] } },
+          sort: '-period_end',
+          page,
+          size,
+          fields: [...TAX_DUE_FIELDS],
+          signal,
+        }),
+      );
+      if (result.truncated) throw new Error('Only part of the filed returns loaded.');
+      return result.items as unknown as readonly TaxDueReturn[];
+    },
+  );
+  const dueRows = useMemo(() => taxDueRows(filed.data ?? [], today), [filed.data, today]);
+  const dueTotals = useMemo(() => taxDueTotals(dueRows), [dueRows]);
   const rows = useMemo(
     () => filingRows(periods, returns.data ?? [], type, today),
     [periods, returns.data, type, today],
@@ -140,11 +159,21 @@ export default function TaxCompliancePage() {
   );
   const visible = status === 'all' ? rows : rows.filter((row) => row.state === status);
   const open = periods[0];
-  const accruing = useReviewResource<TaxSummary>(
-    open ? `fn:getTaxSummary:${open.start}:${today}` : null,
+  const summaryOf = useReviewResource<TaxSummary>(
+    open && !withholding ? `fn:getTaxSummary:${open.start}:${today}` : null,
     (signal) =>
       callErpFunction<TaxSummary>('getTaxSummary', statementPayload(open?.start, today), signal),
   );
+  const deducted = useReviewResource<WithholdingReport>(
+    open && withholding ? `fn:getWithholdingReport:supplier:${open.start}:${today}` : null,
+    (signal) =>
+      callErpFunction<WithholdingReport>(
+        'getWithholdingReport',
+        { side: 'supplier', ...statementPayload(open?.start, today) },
+        signal,
+      ),
+  );
+  const accruing = withholding ? deducted : summaryOf;
 
   const move = async (row: FilingRow, fn: 'submitTaxReport' | 'approveTaxReport') => {
     const id = row.taxReturn?.id;
@@ -175,6 +204,7 @@ export default function TaxCompliancePage() {
 
   const columns = filingColumns({
     money,
+    today,
     canGenerate: canGenerate && ready,
     canFile: canFile && ready,
     busy,
@@ -182,14 +212,15 @@ export default function TaxCompliancePage() {
     onMove: (row, fn) => void move(row, fn),
   });
 
-  const t = accruing.data;
+  const t = summaryOf.data;
+  const soFar = withholding ? deducted.data?.withheld : t && num(t.net_tax_liability);
 
   return (
     <ErpPage
       icon={FileSpreadsheetIcon}
       eyebrow="Finance"
       title="Tax compliance"
-      description="Each filing period with its return: generate it from the ledger once the period ends, file it, and record it accepted."
+      description="Each filing period with its return: generate it from the ledger once the period ends, file it, record it accepted, and record its payment."
       actions={
         <>
           {canGenerate && (
@@ -205,11 +236,13 @@ export default function TaxCompliancePage() {
           <ButtonLink size="sm" variant="quiet" to={financePath('tax-returns')}>
             All returns
           </ButtonLink>
+          <ScheduleReportLink report="tax_summary" />
           <RefreshButton
-            updatedAt={[returns.updatedAt, ...(open ? [accruing.updatedAt] : [])]}
-            loading={returns.loading || accruing.loading}
+            updatedAt={[returns.updatedAt, filed.updatedAt, ...(open ? [accruing.updatedAt] : [])]}
+            loading={returns.loading || filed.loading || accruing.loading}
             onClick={() => {
               returns.reload();
+              filed.reload();
               accruing.reload();
               setting.reload();
             }}
@@ -266,6 +299,14 @@ export default function TaxCompliancePage() {
             onRetry={returns.reload}
           />
         )}
+        {filed.error && filed.data && (
+          <RefreshFailed
+            quiet
+            what="the tax still to pay"
+            error={filed.error}
+            onRetry={filed.reload}
+          />
+        )}
         {accruing.error && (
           <RefreshFailed
             quiet
@@ -275,20 +316,23 @@ export default function TaxCompliancePage() {
           />
         )}
         {returns.loading && !returns.data ? (
-          <KpiStripSkeleton count={5} />
+          <KpiStripSkeleton count={6} />
         ) : returns.error && !returns.data ? null : (
           <KpiRow label="Tax compliance summary" busy={returns.loading || accruing.loading}>
             <StatTile
               icon={SigmaIcon}
-              label={open ? `Net tax so far, ${open.label}` : 'Net tax so far'}
-              value={t ? money(num(t.net_tax_liability)) : accruing.error ? '—' : '…'}
+              label={`${withholding ? 'Tax deducted' : 'Net tax'} so far${open ? `, ${open.label}` : ''}`}
+              value={soFar === undefined ? (accruing.error ? '—' : '…') : money(soFar)}
               hint={
-                t
-                  ? `${money(num(t.output_tax_collected))} collected less ${money(num(t.input_tax_paid))} paid`
-                  : accruing.error
-                    ? 'Tax summary unavailable'
-                    : undefined
+                withholding
+                  ? 'Held back from suppliers and owed to the tax authority'
+                  : t
+                    ? `${money(num(t.output_tax_collected))} collected less ${money(num(t.input_tax_paid))} paid`
+                    : accruing.error
+                      ? 'Tax summary unavailable'
+                      : undefined
               }
+              to={withholding ? financePath('withholding-tax') : undefined}
             />
             <StatTile
               icon={CalendarClockIcon}
@@ -309,12 +353,41 @@ export default function TaxCompliancePage() {
               value={formatCount(summary.awaitingAcceptance)}
             />
             <StatTile
+              icon={BanknoteIcon}
+              label="Tax to pay"
+              value={filed.data ? money(dueTotals.toPay) : filed.error ? '—' : '…'}
+              tone={dueTotals.overdue > 0 ? 'bad' : dueTotals.toPay > 0 ? 'warn' : 'neutral'}
+              hint={
+                dueTotals.overdue > 0
+                  ? `${countOf(dueTotals.overdue, 'return')} past the due date`
+                  : dueTotals.toReceive > 0
+                    ? `${money(dueTotals.toReceive)} to be refunded`
+                    : 'On filed returns'
+              }
+            />
+            <StatTile
               icon={PercentIcon}
               label={`Filed in ${today.slice(0, 4)}`}
               value={money(summary.filedThisYear)}
               hint="Net tax on filed and accepted returns"
             />
           </KpiRow>
+        )}
+
+        {filed.error && !filed.data ? (
+          <LoadFailed
+            title="Could not load the tax still to pay"
+            error={filed.error}
+            onRetry={filed.reload}
+          />
+        ) : (
+          <TaxDueSection
+            rows={dueRows}
+            loading={filed.loading}
+            failed={filed.error !== null}
+            money={money}
+            canPay={canFile && can('payment:create') && !!filed.data && !filed.loading}
+          />
         )}
 
         {returns.error && !returns.data ? (

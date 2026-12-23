@@ -15,19 +15,19 @@ import (
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 )
 
-// RegisterSubscribers takes a terminated employee off every roster.
+// RegisterSubscribers takes an employee who has left, or whose last working day
+// is set, off every roster after that day, also while scheduling is off: the
+// rosters are there again when it is switched on.
 func (s *Service) RegisterSubscribers(bus *events.Bus) {
-	bus.Subscribe(events.EmployeeTerminated, "scheduling.employee_terminated",
-		events.WithSubscriberPluginGate("scheduling", s.deps.PluginEnabled, s.OnEmployeeTerminated))
-	bus.Subscribe(events.EmployeeTerminationDateChanged, "scheduling.employee_termination_date_changed",
-		events.WithSubscriberPluginGate("scheduling", s.deps.PluginEnabled, s.OnEmployeeTerminated))
+	bus.Subscribe(events.EmployeeTerminated, "scheduling.employee_terminated", s.OnEmployeeTerminated)
+	bus.Subscribe(events.EmployeeTerminationDateChanged, "scheduling.employee_termination_date_changed", s.OnEmployeeTerminated)
 }
 
 // OnEmployeeTerminated removes work after the employee's final company
 // calendar day: their termination date, else the company day the departure
 // happened on. It keeps shifts that have started by the time it runs (a
 // departure recorded after the last day does not rewrite past rosters) and
-// ignores stale departures delivered after a rehire.
+// ignores stale departures delivered after a rehire, which clears the date.
 func (s *Service) OnEmployeeTerminated(ctx context.Context, evt events.Event) error {
 	employeeID := strings.TrimSpace(evt.EntityID)
 	companyID := strings.TrimSpace(evt.CompanyID)
@@ -52,8 +52,9 @@ func (s *Service) OnEmployeeTerminated(ctx context.Context, evt events.Event) er
 		if conv.AsString(employee["tenant_id"]) != evt.TenantID || conv.AsString(employee["company_id"]) != companyID {
 			return nil
 		}
+		lastDay, dateErr := entityplugin.ParseDateOnly(employee["termination_date"], "termination_date")
 		status := strings.ToLower(strings.TrimSpace(conv.AsString(employee["employment_status"])))
-		if status != "terminated" && status != "resigned" {
+		if status != "terminated" && status != "resigned" && dateErr != nil {
 			return nil
 		}
 		zone, err := companyTimezone(ctx, port)
@@ -64,8 +65,7 @@ func (s *Service) OnEmployeeTerminated(ctx context.Context, evt events.Event) er
 		if err != nil {
 			return err
 		}
-		lastDay, err := entityplugin.ParseDateOnly(employee["termination_date"], "termination_date")
-		if err != nil {
+		if dateErr != nil {
 			lastDay = departed.In(location)
 		}
 		cutoff := time.Date(lastDay.Year(), lastDay.Month(), lastDay.Day()+1, 0, 0, 0, 0, location)

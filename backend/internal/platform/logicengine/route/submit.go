@@ -47,7 +47,10 @@ func SubmitEntityApproval(
 	if err != nil {
 		return nil, err
 	}
-	requesters := compactRequesterIDs(append([]string{tenant.FromContext(ctx).UserID}, requesterIDs...))
+	requesters, err := approvalchain.WithKeyOwners(ctx, compactRequesterIDs(append([]string{tenant.FromContext(ctx).UserID}, requesterIDs...)))
+	if err != nil {
+		return nil, err
+	}
 	if existing != nil {
 		// An approval chain outranks the approval.route rule. While a chain
 		// covers the record, a resubmission keeps the request its approvers

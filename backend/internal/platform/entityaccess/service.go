@@ -14,6 +14,7 @@ import (
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/pagination"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
+	"github.com/LinearBits/linear-erp/internal/platform/pluginkit"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 )
 
@@ -33,6 +34,13 @@ type Service struct {
 // services resolves the CRUD service of an entity.
 func New(repo plugincaps.CRUDPort, txMgr db.TxManager, auth plugincaps.AuthorizationPort, services *Resolver) *Service {
 	return &Service{repo: repo, txMgr: txMgr, auth: auth, services: services}
+}
+
+// FromDeps returns the entity-access service a module opens other modules'
+// records with.
+func FromDeps(deps pluginkit.ServiceDeps) *Service {
+	return New(deps.CRUD, deps.TxMgr, pluginkit.AuthorizationFromRegistry(deps.Registry),
+		NewResolver(crud.DefaultRegistry(), deps.CRUD, deps.EventBus, deps.Redis, deps.Outbox, deps.TxMgr))
 }
 
 // ServiceFor returns the CRUD service that serves entity.
@@ -95,11 +103,18 @@ func foreignTenantRow(ctx context.Context, entity string, row map[string]any) bo
 	return strings.TrimSpace(fmt.Sprint(row["id"])) != scope.TenantID
 }
 
-// CheckWrittenRow refuses a create or update whose resulting row falls
-// outside the caller's data scope; returned inside the write transaction, it
-// rolls the write back.
-func (s *Service) CheckWrittenRow(ctx context.Context, entity string, row map[string]any) error {
-	if !s.InScope(ctx, entity, row) {
+// InScopeFor reports whether row is inside the caller's data scope for action:
+// a role that reads the whole company does not let its holder change records
+// that another of their roles lets them change only as their own.
+func (s *Service) InScopeFor(ctx context.Context, entity string, row map[string]any, action string) bool {
+	return s.InScope(plugincaps.WithRecordAction(ctx, action), entity, row)
+}
+
+// CheckWrittenRow refuses a create or update (action) whose resulting row
+// falls outside the caller's data scope; returned inside the write
+// transaction, it rolls the write back.
+func (s *Service) CheckWrittenRow(ctx context.Context, entity string, row map[string]any, action string) error {
+	if !s.InScopeFor(ctx, entity, row, action) {
 		return apperr.Forbidden("the record would fall outside your data scope")
 	}
 	return nil
@@ -149,13 +164,21 @@ func (s *Service) ScopeFilters(ctx context.Context, entity string, filters map[s
 }
 
 // ScopeColumns lists the columns InScope reads off a row for this caller: the
-// keys of its data-scope filter and, for an owner filter, the other columns a
-// table may record its owner in. A list has to select them for its rows to
+// columns of its data-scope filter and, for an owner filter, the other columns
+// a table may record its owner in. A list has to select them for its rows to
 // pass the check. It is empty for a caller who sees every row.
 func (s *Service) ScopeColumns(ctx context.Context, entity string) []string {
-	scope := s.auth.ApplyDataScopeToFilters(ctx, entity, map[string]any{})
-	columns := slices.Sorted(maps.Keys(scope))
-	if _, own := scope["created_by"]; own {
+	var columns []string
+	for key, value := range s.auth.ApplyDataScopeToFilters(ctx, entity, map[string]any{}) {
+		if alternatives, ok := value.(entitypolicy.RowAlternatives); ok {
+			columns = append(columns, alternatives.Columns()...)
+			continue
+		}
+		columns = append(columns, key)
+	}
+	slices.Sort(columns)
+	columns = slices.Compact(columns)
+	if slices.Contains(columns, "created_by") {
 		columns = append(columns, "created_by_id", "user_id")
 	}
 	return columns
@@ -215,7 +238,7 @@ func (s *Service) Create(ctx context.Context, entity string, data map[string]any
 			return apperr.Wrap("entity create "+entity, err)
 		}
 		created = row
-		return s.CheckWrittenRow(ctx, entity, row)
+		return s.CheckWrittenRow(ctx, entity, row, plugincaps.ActionCreate)
 	})
 	if err != nil {
 		return nil, err
@@ -246,7 +269,7 @@ func (s *Service) UpdateIf(ctx context.Context, entity, id string, patch map[str
 				return err
 			}
 		}
-		existing, err := s.lockedRow(ctx, svc, entity, id)
+		existing, err := s.lockedRow(ctx, svc, entity, id, plugincaps.ActionEdit)
 		if err != nil {
 			return err
 		}
@@ -260,7 +283,7 @@ func (s *Service) UpdateIf(ctx context.Context, entity, id string, patch map[str
 		if err != nil {
 			return err
 		}
-		return s.CheckWrittenRow(ctx, entity, updated)
+		return s.CheckWrittenRow(ctx, entity, updated, plugincaps.ActionEdit)
 	})
 	if err != nil {
 		return nil, err
@@ -273,7 +296,7 @@ func (s *Service) UpdateIf(ctx context.Context, entity, id string, patch map[str
 func (s *Service) Delete(ctx context.Context, entity, id string) error {
 	svc := s.ServiceFor(entity)
 	return s.InTx(ctx, func(ctx context.Context) error {
-		existing, err := s.lockedRow(ctx, svc, entity, id)
+		existing, err := s.lockedRow(ctx, svc, entity, id, plugincaps.ActionDelete)
 		if err != nil {
 			return err
 		}
@@ -303,10 +326,10 @@ func (s *Service) CheckImportBatchDelete(ctx context.Context, entity string, row
 	return nil
 }
 
-// lockedRow locks and returns the stored row a write is about to change,
-// refusing one outside the caller's data scope. It must run inside the write's
+// lockedRow locks and returns the stored row a write (action) is about to
+// change, refusing one outside the caller's data scope for it. It must run inside the write's
 // transaction.
-func (s *Service) lockedRow(ctx context.Context, svc crud.Service, entity, id string) (map[string]any, error) {
+func (s *Service) lockedRow(ctx context.Context, svc crud.Service, entity, id, action string) (map[string]any, error) {
 	if err := s.LockForWrite(ctx, entity, []string{id}); err != nil {
 		return nil, err
 	}
@@ -314,7 +337,7 @@ func (s *Service) lockedRow(ctx context.Context, svc crud.Service, entity, id st
 	if err != nil {
 		return nil, err
 	}
-	if !s.InScope(ctx, entity, existing) {
+	if !s.InScopeFor(ctx, entity, existing, action) {
 		return nil, apperr.Forbidden("record outside data scope")
 	}
 	return existing, nil

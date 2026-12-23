@@ -5,13 +5,16 @@ import {
   FilterIcon,
   KanbanSquareIcon,
   PackageSearchIcon,
+  ShapesIcon,
   ShoppingCartIcon,
   TagsIcon,
   TrendingUpIcon,
+  TruckIcon,
 } from 'lucide-react';
 import { defineModule } from '@linearbits/sdk';
 import { DOCUMENT_SURFACES } from './documentSurfaces';
 import { PRICING_SURFACES } from './pricingSurfaces';
+import { recurringSurface } from './recurringSurface';
 
 /**
  * Sales (linear-erp `domains/sales`). Quotations, orders, and invoices carry
@@ -51,6 +54,14 @@ export default defineModule({
       icon: FileTextIcon,
       nav: false,
       load: () => import('./pages/OrderDocumentPage'),
+    },
+    {
+      path: 'delivery',
+      title: 'Delivery',
+      permission: 'salesdelivery:view',
+      icon: TruckIcon,
+      nav: false,
+      load: () => import('./pages/DeliveryPage'),
     },
     {
       path: 'invoice',
@@ -105,6 +116,14 @@ export default defineModule({
       load: () => import('./pages/AudiencesPage'),
     },
     {
+      path: 'segment',
+      title: 'Customer segment',
+      permission: 'customer_segments:view',
+      icon: ShapesIcon,
+      nav: false,
+      load: () => import('./pages/SegmentPage'),
+    },
+    {
       path: 'price-list',
       title: 'Price list products',
       permission: 'price_lists:view',
@@ -113,5 +132,5 @@ export default defineModule({
       load: () => import('./pages/PriceListItemsPage'),
     },
   ],
-  entities: [...DOCUMENT_SURFACES, ...PRICING_SURFACES],
+  entities: [...DOCUMENT_SURFACES, recurringSurface, ...PRICING_SURFACES],
 });

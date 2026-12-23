@@ -1,4 +1,6 @@
 import JSZip from 'jszip';
+import { customChoiceOf } from '@erp/kit/customFields';
+import type { ErpEntityField } from '@erp/kit/entity';
 
 export type ProductImportFieldKey =
   | ''
@@ -11,9 +13,19 @@ export type ProductImportFieldKey =
   | 'initial_stock'
   | 'warehouse_name'
   | 'unit_of_measure'
+  | 'item_code'
+  | 'item_code_list'
   | 'reorder_level'
+  | 'reorder_quantity'
+  | 'max_stock_level'
+  | 'supplier_name'
+  | 'lead_time_days'
+  | 'track_serial_numbers'
+  | 'track_batches'
+  | 'allow_negative_stock'
   | 'image_url'
-  | 'description';
+  | 'description'
+  | `custom_fields.${string}`;
 
 export interface ProductImportFieldOption {
   readonly key: ProductImportFieldKey;
@@ -31,7 +43,16 @@ export const PRODUCT_IMPORT_FIELDS: readonly ProductImportFieldOption[] = [
   { key: 'initial_stock', label: 'Opening stock qty' },
   { key: 'warehouse_name', label: 'Location / Warehouse' },
   { key: 'unit_of_measure', label: 'Unit of measure' },
+  { key: 'item_code', label: 'Classification code' },
+  { key: 'item_code_list', label: 'List of that code (hs, cpv, unspsc, other)' },
   { key: 'reorder_level', label: 'Reorder level' },
+  { key: 'reorder_quantity', label: 'Reorder quantity' },
+  { key: 'max_stock_level', label: 'Most to keep' },
+  { key: 'supplier_name', label: 'Supplier name or code' },
+  { key: 'lead_time_days', label: 'Lead time in days' },
+  { key: 'track_serial_numbers', label: 'Track serial numbers (yes/no)' },
+  { key: 'track_batches', label: 'Track batches (yes/no)' },
+  { key: 'allow_negative_stock', label: 'Sell when out of stock (yes/no)' },
   { key: 'image_url', label: 'Image URL' },
   { key: 'description', label: 'Description' },
 ];
@@ -47,9 +68,20 @@ export interface ProductImportItemPayload {
   readonly warehouse_name?: string;
   readonly stock_by_location?: Readonly<Record<string, number>>;
   readonly unit_of_measure?: string;
+  readonly item_code?: string;
+  readonly item_code_list?: string;
   readonly reorder_level?: number;
+  readonly reorder_quantity?: number;
+  readonly max_stock_level?: number;
+  readonly supplier_name?: string;
+  readonly lead_time_days?: number;
+  readonly track_serial_numbers?: boolean;
+  readonly track_batches?: boolean;
+  readonly allow_negative_stock?: boolean;
   readonly image_url?: string;
   readonly description?: string;
+  /** The company's own fields, by their key. */
+  readonly custom_fields?: Readonly<Record<string, unknown>>;
 }
 
 export interface ProductImportRowOutcome {
@@ -77,11 +109,36 @@ export interface ProductImportResult {
 }
 
 export const PRODUCT_TEMPLATE_CSV = [
-  'name,sku,barcode,category,price,cost_price,initial_stock,location,unit,reorder_level,image_url',
-  'Arabica Espresso Beans 1kg,COF-ESP-001,6220001000011,Beverages,24.50,14.00,40,Main Store,bag,10,',
-  'Cold Brew Bottle 330ml,COF-CB-002,6220001000028,Beverages,4.75,2.10,120,Main Store,bottle,24,',
-  'Ceramic Pour-Over Dripper,EQP-DRP-003,6220001000035,Equipment,38.00,19.50,15,Main Store,piece,5,',
+  'name,sku,barcode,category,price,cost_price,initial_stock,location,unit,reorder_level,reorder_quantity,lead_time_days,image_url',
+  'Arabica Espresso Beans 1kg,COF-ESP-001,6220001000011,Beverages,24.50,14.00,40,Main Store,bag,10,40,7,',
+  'Cold Brew Bottle 330ml,COF-CB-002,6220001000028,Beverages,4.75,2.10,120,Main Store,bottle,24,120,3,',
+  'Ceramic Pour-Over Dripper,EQP-DRP-003,6220001000035,Equipment,38.00,19.50,15,Main Store,piece,5,10,21,',
 ].join('\n');
+
+const csvCell = (text: string) => (/[",\n]/.test(text) ? `"${text.replaceAll('"', '""')}"` : text);
+
+/** The template with a column for each of the company's own product fields. */
+export function productTemplateCsv(own: readonly ErpEntityField[]): string {
+  if (own.length === 0) return PRODUCT_TEMPLATE_CSV;
+  const [header = '', ...rows] = PRODUCT_TEMPLATE_CSV.split('\n');
+  return [
+    [header, ...own.map((field) => csvCell(field.label))].join(','),
+    ...rows.map((row) => row + ','.repeat(own.length)),
+  ].join('\n');
+}
+
+/** What a column can be: a product's fields, then the company's own ones. */
+export function productImportFields(
+  own: readonly ErpEntityField[],
+): readonly ProductImportFieldOption[] {
+  return [
+    ...PRODUCT_IMPORT_FIELDS,
+    ...own.map(({ key, label, required }) => ({
+      key: key as ProductImportFieldKey,
+      label: required ? `${label} (required)` : label,
+    })),
+  ];
+}
 
 const HEADER_ALIASES: Readonly<Record<string, ProductImportFieldKey>> = {
   name: 'name',
@@ -122,9 +179,31 @@ const HEADER_ALIASES: Readonly<Record<string, ProductImportFieldKey>> = {
   unit: 'unit_of_measure',
   uom: 'unit_of_measure',
   unitofmeasure: 'unit_of_measure',
+  classificationcode: 'item_code',
+  hscode: 'item_code',
+  tariffcode: 'item_code',
+  itemcodelist: 'item_code_list',
+  codelist: 'item_code_list',
   reorder: 'reorder_level',
   reorderlevel: 'reorder_level',
   minstock: 'reorder_level',
+  reorderqty: 'reorder_quantity',
+  reorderquantity: 'reorder_quantity',
+  maxstock: 'max_stock_level',
+  maxstocklevel: 'max_stock_level',
+  maximumstock: 'max_stock_level',
+  supplier: 'supplier_name',
+  suppliername: 'supplier_name',
+  suppliercode: 'supplier_name',
+  vendor: 'supplier_name',
+  leadtime: 'lead_time_days',
+  leadtimedays: 'lead_time_days',
+  serialtracked: 'track_serial_numbers',
+  trackserials: 'track_serial_numbers',
+  trackserialnumbers: 'track_serial_numbers',
+  batchtracked: 'track_batches',
+  trackbatches: 'track_batches',
+  allownegativestock: 'allow_negative_stock',
   image: 'image_url',
   imageurl: 'image_url',
   photo: 'image_url',
@@ -133,7 +212,7 @@ const HEADER_ALIASES: Readonly<Record<string, ProductImportFieldKey>> = {
 };
 
 function normalizeHeader(header: string): string {
-  return header.toLowerCase().replace(/[^a-z0-9]/g, '');
+  return header.toLowerCase().replace(/[^\p{L}\p{M}\p{N}]/gu, '');
 }
 
 /**
@@ -145,11 +224,21 @@ export function locationStockColumnOf(header: string): string | null {
   return match?.[1]?.trim() || null;
 }
 
-export function autoMapProductHeaders(headers: readonly string[]): ProductImportFieldKey[] {
+export function autoMapProductHeaders(
+  headers: readonly string[],
+  own: readonly ErpEntityField[] = [],
+): ProductImportFieldKey[] {
+  const named = (header: string) =>
+    own.find(
+      ({ key, label }) =>
+        normalizeHeader(label) === header ||
+        normalizeHeader(key.slice(key.indexOf('.') + 1)) === header,
+    )?.key as ProductImportFieldKey | undefined;
   const used = new Set<ProductImportFieldKey>();
   return headers.map((header) => {
     if (locationStockColumnOf(header)) return '';
-    const candidate = HEADER_ALIASES[normalizeHeader(header)] ?? '';
+    const name = normalizeHeader(header);
+    const candidate = (name && named(name)) || HEADER_ALIASES[name] || '';
     if (!candidate || used.has(candidate)) return '';
     used.add(candidate);
     return candidate;
@@ -278,13 +367,78 @@ function parseOptionalNumber(raw: string): number | undefined {
   return Number.isFinite(num) ? num : Number.NaN;
 }
 
+const NUMBER_FIELDS: ReadonlySet<ProductImportFieldKey> = new Set([
+  'price',
+  'cost_price',
+  'initial_stock',
+  'reorder_level',
+  'reorder_quantity',
+  'max_stock_level',
+  'lead_time_days',
+]);
+const YES_NO_FIELDS: ReadonlySet<ProductImportFieldKey> = new Set([
+  'track_serial_numbers',
+  'track_batches',
+  'allow_negative_stock',
+]);
+/** Column names that say which list their code is from. */
+const HS_HEADERS = new Set(['hscode', 'tariffcode']);
+const YES = new Set(['yes', 'y', 'true', '1', 'on']);
+const NO = new Set(['no', 'n', 'false', '0', 'off']);
+
+function ownCellProblem(field: ErpEntityField, raw: string): string {
+  if (field.type === 'number') return Number.isNaN(parseOptionalNumber(raw)) ? 'a number' : '';
+  if (field.type === 'date') return /^\d{4}-\d{2}-\d{2}$/.test(raw) ? '' : 'a date like 2026-01-31';
+  if (field.type === 'enum' && customChoiceOf(field, raw) === undefined)
+    return `one of: ${(field.options ?? []).map((option) => option.label).join(', ')}`;
+  return '';
+}
+
+function ownCellValue(field: ErpEntityField, raw: string): unknown {
+  if (field.type === 'number') return parseOptionalNumber(raw);
+  return field.type === 'enum' ? customChoiceOf(field, raw) : raw;
+}
+
+/** The cells that cannot be read as their column's kind, in words. */
+export function unreadableCells(
+  headers: readonly string[],
+  rows: readonly (readonly string[])[],
+  mapping: readonly ProductImportFieldKey[],
+  own: readonly ErpEntityField[] = [],
+): string[] {
+  const label = new Map(PRODUCT_IMPORT_FIELDS.map((f) => [f.key, f.label]));
+  const ownBy = new Map(own.map((field) => [field.key, field]));
+  return rows.flatMap((row, r) =>
+    headers.flatMap((_, idx) => {
+      const field = mapping[idx] ?? '';
+      const raw = (row[idx] ?? '').trim();
+      if (!raw) return [];
+      const mine = ownBy.get(field);
+      if (mine) {
+        const problem = ownCellProblem(mine, raw);
+        return problem ? [`Row ${r + 1}, ${mine.label}: "${raw}" is not ${problem}.`] : [];
+      }
+      const what =
+        NUMBER_FIELDS.has(field) && Number.isNaN(parseOptionalNumber(raw))
+          ? 'a number'
+          : YES_NO_FIELDS.has(field) && !YES.has(raw.toLowerCase()) && !NO.has(raw.toLowerCase())
+            ? 'yes or no'
+            : '';
+      return what ? [`Row ${r + 1}, ${label.get(field)}: "${raw}" is not ${what}.`] : [];
+    }),
+  );
+}
+
 export function buildProductImportItems(
   headers: readonly string[],
   rows: readonly (readonly string[])[],
   mapping: readonly ProductImportFieldKey[],
+  own: readonly ErpEntityField[] = [],
 ): ProductImportItemPayload[] {
+  const ownBy = new Map(own.map((field) => [field.key, field]));
   return rows.map((row) => {
     const item: Record<string, unknown> = {};
+    const custom: Record<string, unknown> = {};
     const stockByLocation: Record<string, number> = {};
 
     headers.forEach((header, idx) => {
@@ -298,19 +452,22 @@ export function buildProductImportItems(
       }
       const field = mapping[idx];
       if (!field) return;
-      if (
-        field === 'price' ||
-        field === 'cost_price' ||
-        field === 'initial_stock' ||
-        field === 'reorder_level'
-      ) {
+      const mine = ownBy.get(field);
+      if (mine) {
+        custom[field.slice(field.indexOf('.') + 1)] = ownCellValue(mine, rawValue);
+      } else if (NUMBER_FIELDS.has(field)) {
         const num = parseOptionalNumber(rawValue);
         if (num !== undefined) item[field] = num;
+      } else if (YES_NO_FIELDS.has(field)) {
+        item[field] = YES.has(rawValue.toLowerCase());
       } else {
         item[field] = rawValue;
+        if (field === 'item_code' && HS_HEADERS.has(normalizeHeader(header)))
+          item['item_code_list'] ??= 'hs';
       }
     });
 
+    if (Object.keys(custom).length > 0) item['custom_fields'] = custom;
     if (Object.keys(stockByLocation).length > 0) {
       item['stock_by_location'] = stockByLocation;
     }

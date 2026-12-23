@@ -167,7 +167,8 @@ func ErrorTrackerActive() bool {
 	return sentryActive.Load()
 }
 
-// ReportPanic reports a recovered panic to Sentry when configured. The caller owns logging.
+// ReportPanic reports a recovered panic to Sentry when configured, or to the
+// embedding host. The caller owns logging.
 func ReportPanic(ctx context.Context, panicValue any, attrs map[string]string) {
 	if sentryActive.Load() {
 		hub := sentryHubForContext(ctx)
@@ -176,10 +177,13 @@ func ReportPanic(ctx context.Context, panicValue any, attrs map[string]string) {
 			scope.SetLevel(sentry.LevelFatal)
 		})
 		_ = hub.RecoverWithContext(ctx, panicValue)
+		return
 	}
+	reportPanicToHost(ctx, panicValue, attrs)
 }
 
-// ReportError reports err to Sentry when configured. The caller owns logging.
+// ReportError reports err to Sentry when configured, or to the embedding host.
+// The caller owns logging.
 func ReportError(ctx context.Context, err error, attrs map[string]string) {
 	if err == nil {
 		return
@@ -190,7 +194,9 @@ func ReportError(ctx context.Context, err error, attrs map[string]string) {
 			enrichSentryScope(scope, attrs, ctx)
 		})
 		hub.CaptureException(err)
+		return
 	}
+	reportErrorToHost(ctx, err, attrs)
 }
 
 // FlushErrorTracker waits briefly for outbound Sentry reports; no-op when Sentry is disabled.

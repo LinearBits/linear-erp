@@ -340,7 +340,7 @@ func (s *DefaultService) closeSession(ctx context.Context, sessionID string, in 
 			if err != nil {
 				return fmt.Errorf("create cash movement: %w", err)
 			}
-			if err := s.postSessionVariance(txCtx, current.CompanyID, sessionID, res.variance, now); err != nil {
+			if err := s.postSessionVariance(txCtx, current.CompanyID, sessionID, res.registerID, res.variance, now); err != nil {
 				return err
 			}
 			movementID := crud.Stringify(movement["id"])

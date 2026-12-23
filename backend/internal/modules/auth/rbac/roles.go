@@ -6,6 +6,7 @@ import (
 	"log/slog"
 	"strings"
 
+	"github.com/LinearBits/linear-erp/internal/modules/auth/access"
 	authtypes "github.com/LinearBits/linear-erp/internal/modules/auth/types"
 	"github.com/LinearBits/linear-erp/internal/pkg/conv"
 	platformauth "github.com/LinearBits/linear-erp/internal/platform/authcore"
@@ -58,15 +59,18 @@ func (s *Service) ValidateSecurityAction(
 	}
 	// A user with no role in the tenant may do nothing (the check fails closed).
 	role := ""
-	var roleID, baseRoleType string
+	resource, rbacAction := securityActionToPermission(action)
+	allowed := false
 	if identity != nil && identity.RoleType != "" {
 		role = identity.RoleType
-		roleID = identity.RoleID
-		baseRoleType = identity.BaseRoleType
+		// Any of the person's roles that allows the action is enough.
+		for _, g := range identity.Grants() {
+			if platformauth.CheckPermissionForRole(ctx, g.Role, g.RoleID, g.BaseRoleType, resource, rbacAction) {
+				allowed, role = true, g.Role
+				break
+			}
+		}
 	}
-
-	resource, rbacAction := securityActionToPermission(action)
-	allowed := platformauth.CheckPermissionForRole(ctx, role, roleID, baseRoleType, resource, rbacAction)
 
 	result := map[string]any{
 		"valid":   allowed,
@@ -92,7 +96,7 @@ func (s *Service) BulkUpdateUserRoles(
 	if err != nil {
 		return authtypes.AuthActionResponse{}, err
 	}
-	callerRole := resolved.Role
+	callerRole := access.GrantingRole(ctx)
 
 	var updated int
 	var failed []map[string]any
@@ -115,6 +119,10 @@ func (s *Service) BulkUpdateUserRoles(
 				failed,
 				map[string]any{"user_id": userID, "role": role, "error": authtypes.ErrCannotAssignRole.Error()},
 			)
+			continue
+		}
+		if err := refuseOwnRoles(ctx, userID); err != nil {
+			failed = append(failed, map[string]any{"user_id": userID, "role": role, "error": bulkRoleFailureMessage(ctx, userID, err)})
 			continue
 		}
 		user, cached := userCache[userID]
@@ -239,7 +247,7 @@ func (s *Service) assignTenantAdmin(ctx context.Context, userID string, bootstra
 		return authtypes.AuthActionResponse{}, apperr.Validation("tenant context required for tenant admin assignment")
 	}
 
-	if !bootstrap && !rolelevel.CanGrant(resolved.Role, "tenant_admin") {
+	if !bootstrap && !rolelevel.CanGrant(access.GrantingRole(ctx), "tenant_admin") {
 		return authtypes.AuthActionResponse{}, authtypes.ErrCannotAssignRole
 	}
 
@@ -293,7 +301,7 @@ func (s *Service) assignTenantAdmin(ctx context.Context, userID string, bootstra
 			// Replacing another workspace-wide grant (an owner's) is a change,
 			// not a new grant: it needs a rank above it.
 			if !bootstrap && userRoleAssignmentActive(existingRole) &&
-				!rolelevel.CanAssign(resolved.Role, normalizeRoleType(conv.AsString(existingRole["role_type"]))) {
+				!rolelevel.CanAssign(access.GrantingRole(ctx), normalizeRoleType(conv.AsString(existingRole["role_type"]))) {
 				return authtypes.AuthActionResponse{}, authtypes.ErrCannotAssignRole
 			}
 			resultStatus = "updated"

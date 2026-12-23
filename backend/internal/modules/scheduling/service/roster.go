@@ -55,8 +55,8 @@ func (s rosterScope) filter(filters map[string]any) map[string]any {
 // not read and nobody's absence is disclosed.
 func (s *Service) rosterAccess(ctx context.Context) (leave bool, err error) {
 	authz := pluginkit.AuthorizationFromRegistry(s.deps.Registry)
-	if plugincaps.DataScopeType(ctx, authz) == "own" {
-		return false, apperr.Forbidden("the roster is not available to roles limited to their own records")
+	if plugincaps.SeesPartOfCompany(ctx, authz, "shift") {
+		return false, apperr.Forbidden("the roster is not available to roles limited to part of the company's records")
 	}
 	quiet := plugincaps.WithSilentPermissionCheck(ctx)
 	return authz.CheckPermission(quiet, "leaverequest", plugincaps.ActionView) == nil ||

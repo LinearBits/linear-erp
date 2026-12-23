@@ -1,6 +1,6 @@
 # @linearbits/erp-shared
 
-Generated tables that the ERP's web app and its Go backend must agree on. The LinearBits host mounts this folder as `@linearbits/erp-shared`. It has no `package.json` and is not published.
+Tables that the ERP's web app and its Go backend must agree on. The LinearBits host mounts this folder as `@linearbits/erp-shared`. It has no `package.json` and is not published.
 
 | File | Contents | Checked against |
 | --- | --- | --- |
@@ -15,7 +15,7 @@ Generated tables that the ERP's web app and its Go backend must agree on. The Li
 
 ## Changing them
 
-The scripts named in the file headers are not in this repository. Treat the files as fixed contracts. When a permission resource, action or seeded page changes on the server, update the matching entries here in the same change, then run both checks from the repository root:
+The files are maintained by hand; the scripts they were first generated from are not in this repository. Treat them as fixed contracts. When a permission resource, action or seeded page changes on the server, update the matching entries here in the same change, then run both checks from the repository root:
 
 ```bash
 make backend-arch

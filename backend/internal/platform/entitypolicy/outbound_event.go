@@ -21,7 +21,7 @@ var outboundSecretKeys = map[string]bool{
 	"pin": true, "otp": true, "pwd": true, "jwt": true, "sessionid": true, "salt": true,
 	"ssn": true, "socialsecuritynumber": true, "socialsecurity": true, "socialinsurancenumber": true,
 	"nationalid": true, "nationalidnumber": true, "nationalidentitynumber": true,
-	"passportnumber": true, "passportno": true,
+	"passportnumber": true, "passportno": true, "idnumber": true,
 	"bankaccount": true, "bankaccountnumber": true, "bankaccountno": true, "iban": true, "routingnumber": true,
 	"cardnumber": true, "creditcardnumber": true, "pan": true, "cvc": true, "cvv": true, "cvv2": true,
 	"pincode": true, "badgeid": true,
@@ -52,12 +52,15 @@ var outboundPayrollKeys = map[string]bool{
 	"benefitdeductionpretax": true, "benefitdeductionposttax": true,
 	"employerbenefitcontribution": true, "employercontributions": true,
 	"amount": true, "rate": true, "maxbase": true,
+	"principal": true, "installmentamount": true, "outstanding": true,
+	"monthpay": true, "daypay": true, "totalpay": true,
 }
 
 var outboundPayrollEntities = map[string]bool{
 	"payslip": true, "payrollrun": true, "payslipline": true, "salarycomponent": true,
-	"employeesalarycomponent": true, "payrollliability": true, "payrollremittance": true,
-	"payrollleaveday": true, "payrolltaxbracket": true,
+	"employeesalarycomponent": true, "payrollliability": true, "payrollremittance": true, "payrollpayment": true, "employeeloan": true, "employeeloanentry": true,
+	"payrollleaveday": true, "payrollpaidday": true, "payrolltaxbracket": true, "payrollpayitem": true,
+	"finalsettlement": true, "finalsettlementline": true,
 }
 
 var outboundEmployeeKeys = func() map[string]bool {
@@ -131,6 +134,11 @@ func outboundMap(m map[string]any, in outboundContext) map[string]any {
 	out := make(map[string]any, len(m))
 	for k, v := range m {
 		nk := outboundKey(k)
+		// Fields a company added to its employees hold what it likes about a
+		// person, so none of them leaves unchecked.
+		if in.employee && k == "custom_fields" {
+			continue
+		}
 		if isOutboundSecretKey(k) || outboundPayKeys[nk] ||
 			(in.employee && outboundEmployeeKeys[nk]) || (in.payroll && outboundPayrollKeys[nk]) {
 			continue

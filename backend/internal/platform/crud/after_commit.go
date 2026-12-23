@@ -5,6 +5,7 @@ import (
 
 	platformauth "github.com/LinearBits/linear-erp/internal/platform/authcore"
 	"github.com/LinearBits/linear-erp/internal/platform/db"
+	"github.com/LinearBits/linear-erp/internal/platform/extensions"
 )
 
 // afterCommit runs fn once the transaction of ctx has committed, or at once
@@ -17,6 +18,14 @@ func afterCommit(ctx context.Context, fn func(context.Context)) {
 		return
 	}
 	fn(ctx)
+}
+
+// extendAfterCommit runs the hooks other modules declared for after this write.
+func (s *CRUDService) extendAfterCommit(ctx context.Context, w extensions.Write) {
+	if !s.extensions.Has(w.Entity, extensions.After) {
+		return
+	}
+	afterCommit(ctx, func(ctx context.Context) { s.extensions.After(ctx, w) })
 }
 
 // publishRBACInvalidationAfterCommit drops every replica's role, policy and

@@ -7,6 +7,7 @@ import (
 
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
 	"github.com/LinearBits/linear-erp/internal/platform/pluginkit"
+	"github.com/LinearBits/linear-erp/internal/testutil/authztest"
 	"github.com/LinearBits/linear-erp/internal/testutil/depstest"
 )
 
@@ -16,6 +17,12 @@ type openItemsLookup struct {
 	items []plugincaps.FinanceOpenItem
 	side  string
 	asOf  time.Time
+	// activity is what was sent to each late payer and what they said.
+	activity map[string]plugincaps.CollectionActivity
+}
+
+func (l *openItemsLookup) CollectionActivity(context.Context, string, string, []string) (map[string]plugincaps.CollectionActivity, error) {
+	return l.activity, nil
 }
 
 func (l *openItemsLookup) OpenItems(_ context.Context, _, _, side string, asOf time.Time) ([]plugincaps.FinanceOpenItem, error) {
@@ -26,6 +33,7 @@ func (l *openItemsLookup) OpenItems(_ context.Context, _, _, side string, asOf t
 func agingService(lookup *openItemsLookup, company ...map[string]any) ReportService {
 	reg := pluginkit.NewServiceRegistry()
 	reg.Register(plugincaps.CapFinanceLookup, lookup)
+	reg.Register(plugincaps.CapAuthorization, authztest.RealAuthorizationPort())
 	repo := newMockRepo()
 	if len(company) > 0 {
 		repo.seed("Company", company...)

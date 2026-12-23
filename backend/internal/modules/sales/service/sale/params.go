@@ -52,19 +52,31 @@ type Params struct {
 	LateSale bool
 	// CartTabID is the POS cart tab the sale was rung up in; its stock holds
 	// are consumed first (plugincaps.POSHoldReference).
-	CartTabID    string
-	CashierID    string
-	CashierName  string
+	CartTabID   string
+	CashierID   string
+	CashierName string
+	// SalesRepID is the employee named as having sold it; empty, the cashier did.
+	SalesRepID   string
 	AmountToAcct decimal.Decimal
 	TipAmount    decimal.Decimal
 	// Tenders are the server-resolved tender lines (net of change) summing to
 	// Total+TipAmount; nil until resolveSaleTenders runs.
 	Tenders []Tender
 	// CashNet / CardNet are the drawer-cash and card portions of Tenders.
-	CashNet       decimal.Decimal
-	CardNet       decimal.Decimal
-	WarehouseID   string
-	Notes         string
+	CashNet     decimal.Decimal
+	CardNet     decimal.Decimal
+	WarehouseID string
+	Notes       string
+	// VerifiedAge is the age the cashier checked the buyer to have; AgeCheck
+	// is what the sale records of it, set only when a product needs the check.
+	VerifiedAge int
+	AgeCheck    *types.SaleAgeCheck
+	// OrderType is dine_in, takeaway, delivery or empty; ServiceCharge is the
+	// charge the till took on it, checked by serviceChargeFor.
+	OrderType     string
+	ServiceCharge decimal.Decimal
+	// OnlineOrderID is the online order the sale takes the money for.
+	OnlineOrderID string
 	AppliedPromos []byte
 	// LogicApplied are the published rules that decided the sale, recorded
 	// server-side while it is checked; never read from the request.

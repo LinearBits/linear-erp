@@ -131,7 +131,7 @@ function TemplateCard({
 
 /**
  * `/erp/access/role-templates`: starting points for custom roles (`RoleTemplate`),
- * each compared with the built-in role it is based on. A template grants
+ * each with what it adds to the built-in role it is based on. A template grants
  * nothing by itself; "Create a role" makes a custom role with its grants
  * (`createCustomRole`), minus any the creator's own role does not hold.
  */

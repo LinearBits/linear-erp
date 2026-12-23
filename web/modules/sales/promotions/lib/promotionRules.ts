@@ -32,6 +32,7 @@ export interface RulesDraft {
   readonly productIds: readonly string[];
   readonly categoryIds: readonly string[];
   readonly customerGroupIds: readonly string[];
+  readonly customerSegmentIds: readonly string[];
 }
 
 const TYPES: readonly PromotionType[] = [
@@ -99,6 +100,7 @@ export function draftFromPromotion(record: ErpRecord): RulesDraft {
     productIds: idsOf(record['product_ids']),
     categoryIds: idsOf(record['category_ids']),
     customerGroupIds: idsOf(record['customer_group_ids']),
+    customerSegmentIds: idsOf(record['customer_segment_ids']),
   };
 }
 
@@ -210,6 +212,7 @@ export function rulesPayload(draft: RulesDraft): RulesResult {
   payload['product_ids'] = draft.appliesTo === 'products' ? [...draft.productIds] : [];
   payload['category_ids'] = draft.appliesTo === 'categories' ? [...draft.categoryIds] : [];
   payload['customer_group_ids'] = [...draft.customerGroupIds];
+  payload['customer_segment_ids'] = [...draft.customerSegmentIds];
   return { ok: true, payload };
 }
 
@@ -245,6 +248,9 @@ export function describeRule(
   );
   if (draft.customerGroupIds.length > 0) {
     lines.push(`For ${countOf(draft.customerGroupIds.length, 'customer group')} only`);
+  }
+  if (draft.customerSegmentIds.length > 0) {
+    lines.push(`For customers in ${countOf(draft.customerSegmentIds.length, 'segment')} only`);
   }
   return lines;
 }

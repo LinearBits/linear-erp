@@ -365,6 +365,10 @@ func (s *DefaultService) GetSessionSummaryFromPayload(ctx context.Context, sessi
 	if err != nil {
 		return nil, s.LogInfraError(ctx, "session.summary.sales_ledger", err)
 	}
+	otherPayments, err := s.sessionOtherPayments(ctx, sessionMap, sessionID)
+	if err != nil {
+		return nil, s.LogInfraError(ctx, "session.summary.other_payments", err)
+	}
 	var totalCash, totalCard, totalMobile, totalOther, totalUnallocated, cashIn, cashOut float64
 	totalRefunds, refundTenders, err := sessionReturnRefunds(sessionID, returns)
 	if err != nil {
@@ -411,25 +415,30 @@ func (s *DefaultService) GetSessionSummaryFromPayload(ctx context.Context, sessi
 	// is: sales net of voids, returns refunded on the session, and every
 	// drawer movement type.
 	summary := map[string]any{
-		"session_id":             sessionID,
-		"source":                 "backend_ledger",
-		"opening_balance":        roundSnapshotMoney(conv.ToFloat64(sessionMap["opening_balance"])),
-		"total_sales":            roundSnapshotMoney(totalSales),
-		"total_tax":              roundSnapshotMoney(totalTax),
-		"total_refunds":          roundSnapshotMoney(totalRefunds),
-		"net_sales":              roundSnapshotMoney(totalSales - totalRefunds),
-		"refunds_by_tender":      refundTenders,
-		"returns_count":          len(returns),
-		"total_transactions":     int(txnCount),
-		"total_cash":             roundSnapshotMoney(totalCash),
-		"total_card":             roundSnapshotMoney(totalCard),
-		"total_mobile":           roundSnapshotMoney(totalMobile),
-		"total_other":            roundSnapshotMoney(totalOther),
-		"total_unallocated":      roundSnapshotMoney(totalUnallocated),
-		"cash_in":                roundSnapshotMoney(cashIn),
-		"cash_out":               roundSnapshotMoney(cashOut),
-		"cash_movements_by_type": movementTotals,
-		"cash_movements":         reconciledMovements,
+		"session_id":         sessionID,
+		"source":             "backend_ledger",
+		"opening_balance":    roundSnapshotMoney(conv.ToFloat64(sessionMap["opening_balance"])),
+		"total_sales":        roundSnapshotMoney(totalSales),
+		"total_tax":          roundSnapshotMoney(totalTax),
+		"total_refunds":      roundSnapshotMoney(totalRefunds),
+		"net_sales":          roundSnapshotMoney(totalSales - totalRefunds),
+		"refunds_by_tender":  refundTenders,
+		"returns_count":      len(returns),
+		"total_transactions": int(txnCount),
+		"total_cash":         roundSnapshotMoney(totalCash),
+		"total_card":         roundSnapshotMoney(totalCard),
+		"total_mobile":       roundSnapshotMoney(totalMobile),
+		"total_other":        roundSnapshotMoney(totalOther),
+		"total_unallocated":  roundSnapshotMoney(totalUnallocated),
+		"takings_by_tender":  roundedTenders(tenders),
+		// What the card machine and the bank also saw of this shift: deposits,
+		// payments on account and money put on a customer's credit, less what
+		// was given back. Its cash is in cash_in and cash_out.
+		"other_payments_by_tender": roundedTenders(otherPayments),
+		"cash_in":                  roundSnapshotMoney(cashIn),
+		"cash_out":                 roundSnapshotMoney(cashOut),
+		"cash_movements_by_type":   movementTotals,
+		"cash_movements":           reconciledMovements,
 		// expected_cash is the drawer figure the close reconciles against
 		// (opening + cash takings + cash in − cash out). Clients display this
 		// instead of re-deriving it from totals that mix tenders and voids.

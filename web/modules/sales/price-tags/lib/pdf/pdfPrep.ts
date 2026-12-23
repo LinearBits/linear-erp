@@ -1,5 +1,6 @@
 import type { jsPDF } from 'jspdf';
 import type { AppRuntime } from '@/lib/runtime/appRuntimeTypes';
+import { currentAppRuntime } from '@/lib/runtime/currentAppRuntime';
 import type { Mm, ProjectSettings, ResolvedLabel, ResolvedPrimitive } from '../../types';
 import { importChunk } from '../chunkLoad';
 import { fontFaceCss, registerPdfFonts } from '../fontLoader';
@@ -29,7 +30,7 @@ export function orientationFor(widthMm: Mm, heightMm: Mm): PageOrientation {
 export async function resolveLabelsForExport(
   items: readonly SheetItem[],
   settings: ProjectSettings,
-  runtime?: AppRuntime,
+  runtime: AppRuntime = currentAppRuntime(),
 ): Promise<ResolvedLabel[]> {
   const resolveAll = () => items.map((item) => resolveLabel(item.data, item.product, { settings }));
   await loadFonts(labelFontRequests(resolveAll()), undefined, runtime);
@@ -113,7 +114,7 @@ export async function openPdf(
   resolved: ResolvedLabel[],
   widthMm: Mm,
   heightMm: Mm,
-  runtime?: AppRuntime,
+  runtime: AppRuntime = currentAppRuntime(),
 ): Promise<jsPDF> {
   const { jsPDF } = await importChunk(() => import('jspdf'));
   bindPdfBidiEngine(jsPDF, runtime);

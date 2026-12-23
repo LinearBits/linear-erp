@@ -7,6 +7,7 @@ import (
 
 	"github.com/LinearBits/linear-erp/internal/pkg/conv"
 	"github.com/LinearBits/linear-erp/internal/pkg/money"
+	"github.com/LinearBits/linear-erp/internal/pkg/packs"
 	"github.com/LinearBits/linear-erp/internal/pkg/validate"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
@@ -28,7 +29,8 @@ func listPurchaseOrderItems(ctx context.Context, port plugincaps.CRUDPort, poID 
 }
 
 // purchaseOrderLineFrozenFields cannot change on a line of an approved order.
-var purchaseOrderLineFrozenFields = []string{"purchase_order_id", "product_id", "product_variant_id", "quantity", "unit_price", "discount_amount", "line_total", "tax_amount"}
+var purchaseOrderLineFrozenFields = []string{"purchase_order_id", "product_id", "product_variant_id", "quantity", "unit_price", "discount_amount", "line_total", "tax_amount",
+	packs.FieldQuantity, packs.FieldSize, packs.FieldPrice}
 
 // normalizeLine validates a line's quantity, price and discount (compared in
 // the order currency's minor units).
@@ -54,7 +56,7 @@ func normalizeLine(line map[string]any, decimals int) error {
 		return apperr.Validation("purchase order line unit price cannot be negative")
 	case !discountOK:
 		return apperr.Validation("purchase order line discount must be a finite number")
-	case math.IsInf(qty*price, 0):
+	case math.IsInf(packs.Gross(line), 0):
 		return apperr.Validation("purchase order line amount exceeds the supported range")
 	case !validate.NumericFitsScale(qty, 10, 4):
 		return apperr.Validation("purchase order line quantity supports at most four decimal places and must fit the supported range")
@@ -64,7 +66,7 @@ func normalizeLine(line map[string]any, decimals int) error {
 		return apperr.Validation("purchase order line discount supports at most four decimal places and must fit the supported range")
 	case !validate.NumericFitsScale(purchaseOrderLineNet(line, decimals), 10, 4):
 		return apperr.Validation("purchase order line total exceeds the supported range")
-	case discount < 0 || money.ToMinor(discount, decimals) > money.ToMinor(qty*price, decimals):
+	case discount < 0 || money.ToMinor(discount, decimals) > money.ToMinor(packs.Gross(line), decimals):
 		return apperr.Validation("purchase order line discount must be between zero and the line amount")
 	}
 	return nil
@@ -176,6 +178,27 @@ func (h purchaseOrderHooks) normalizeLineCreate(ctx context.Context, data map[st
 	if purchaseOrderLocked(conv.AsString(po["status"])) {
 		return apperr.Validation("lines cannot be added to a purchase order once it is submitted; have it rejected to rework it")
 	}
+	if data[packs.FieldQuantity] != nil && data[packs.FieldPrice] == nil && conv.ToFloat64(data["unit_price"]) != 0 {
+		return apperr.Validation("a line ordered in packs needs the price of a pack").WithDetails(map[string]any{"field": packs.FieldPrice})
+	}
+	sent := conv.ToFloat64(data["quantity"])
+	pack, err := h.packLine(ctx, data)
+	if err != nil {
+		return err
+	}
+	if pack.Used() {
+		if err := pack.CheckUnits(sent); err != nil {
+			return err
+		}
+	}
+	if err := h.applySupplierPrice(ctx, po, data, pack); err != nil {
+		return err
+	}
+	if pack.Used() {
+		if err := pricePackLine(data, pack); err != nil {
+			return err
+		}
+	}
 	decimals, err := documentDecimals(ctx, h.port, po, "")
 	if err != nil {
 		return err
@@ -228,6 +251,9 @@ func (h purchaseOrderHooks) normalizeLineUpdate(ctx context.Context, id string, 
 		if f, changed := firstChangedField(patch, current, purchaseOrderLineFrozenFields); changed {
 			return apperr.Validation(f + " of a submitted or approved purchase order line cannot be changed")
 		}
+		if _, changed := firstChangedField(patch, current, []string{packs.FieldUnit}); changed && current[packs.FieldQuantity] != nil {
+			return apperr.Validation("the pack of a submitted or approved purchase order line cannot be changed")
+		}
 		return nil
 	}
 	if v, ok := patch["purchase_order_id"]; ok && !sameValue(v, current["purchase_order_id"]) {
@@ -239,6 +265,9 @@ func (h purchaseOrderHooks) normalizeLineUpdate(ctx context.Context, id string, 
 	}
 	for k, v := range patch {
 		merged[k] = v
+	}
+	if err := h.repackLine(ctx, current, patch, merged); err != nil {
+		return err
 	}
 	decimals, err := documentDecimals(ctx, h.port, po, "")
 	if err != nil {

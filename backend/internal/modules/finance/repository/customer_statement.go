@@ -152,6 +152,20 @@ SELECT kind, id, number, day, due_day, amount FROM (
 	JOIN invoices i ON i.id = a.invoice_id AND i.tenant_id = a.tenant_id AND i.company_id = a.company_id
 	LEFT JOIN unnest($7::text[], $8::text[]) AS r(id, return_number) ON r.id = a.source_id
 	WHERE a.tenant_id = $1::uuid AND a.company_id = $2 AND i.customer_id = $3 AND a.source_type = 'return' AND a.voided_at IS NOT NULL
+	UNION ALL
+	SELECT 'deposit', p.id, COALESCE(p.payment_number, ''), a.allocated_on, a.created_at, NULL::date,
+	       (-a.amount * COALESCE(NULLIF(i.exchange_rate, 0), 1))::float8
+	FROM invoice_allocations a
+	JOIN invoices i ON i.id = a.invoice_id AND i.tenant_id = a.tenant_id AND i.company_id = a.company_id
+	JOIN payments p ON p.id = a.source_id AND p.tenant_id = a.tenant_id AND p.company_id = a.company_id
+	WHERE a.tenant_id = $1::uuid AND a.company_id = $2 AND i.customer_id = $3 AND a.source_type = 'payment' AND p.payment_type = 'customer_deposit'
+	UNION ALL
+	SELECT 'deposit_void', p.id, COALESCE(p.payment_number, ''), (a.voided_at AT TIME ZONE $6)::date, a.voided_at, NULL::date,
+	       (a.amount * COALESCE(NULLIF(i.exchange_rate, 0), 1))::float8
+	FROM invoice_allocations a
+	JOIN invoices i ON i.id = a.invoice_id AND i.tenant_id = a.tenant_id AND i.company_id = a.company_id
+	JOIN payments p ON p.id = a.source_id AND p.tenant_id = a.tenant_id AND p.company_id = a.company_id
+	WHERE a.tenant_id = $1::uuid AND a.company_id = $2 AND i.customer_id = $3 AND a.source_type = 'payment' AND p.payment_type = 'customer_deposit' AND a.voided_at IS NOT NULL
 ) moves
 WHERE day BETWEEN $4::date AND $5::date AND abs(amount) > 0.00005
 ORDER BY day, at, number, id`

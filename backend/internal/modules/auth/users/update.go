@@ -20,6 +20,7 @@ import (
 	"github.com/LinearBits/linear-erp/internal/pkg/pgerr"
 	"github.com/LinearBits/linear-erp/internal/platform/db"
 	platformemail "github.com/LinearBits/linear-erp/internal/platform/email"
+	"github.com/LinearBits/linear-erp/internal/platform/entitlements"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/logging"
 	"github.com/LinearBits/linear-erp/internal/platform/rolelevel"
@@ -187,7 +188,7 @@ func (s *Service) UpdateUser(
 	}
 	if roleType := strings.TrimSpace(req.RoleType); roleType != "" && !strings.EqualFold(roleType, user.RoleType) &&
 		!(roleHeld && strings.EqualFold(roleType, strings.TrimSpace(req.Role))) &&
-		!rolelevel.CanAssign(resolvedScope.Role, roleType) {
+		!rolelevel.CanAssign(access.GrantingRole(ctx), roleType) {
 		return nil, apperr.Forbidden(types.ErrCannotAssignRole.Error())
 	}
 	// The employee editor re-sends the current pos_role on every save; only a
@@ -195,7 +196,7 @@ func (s *Service) UpdateUser(
 	// nothing, as in the HR employee save.
 	if posRole := sentPOSRole(req); posRole != "" &&
 		!strings.EqualFold(posRole, s.currentEmployeePOSRole(ctx, user.EmployeeID)) &&
-		!rolelevel.CanAssign(resolvedScope.Role, posRole) {
+		!rolelevel.CanAssign(access.GrantingRole(ctx), posRole) {
 		return nil, apperr.Forbidden(types.ErrCannotAssignRole.Error())
 	}
 
@@ -207,7 +208,7 @@ func (s *Service) UpdateUser(
 	// save refused later (email taken, weak password, employee already linked)
 	// must not leave the new role behind.
 	grantRole := req.Role != "" && !roleHeld
-	if grantRole && !rolelevel.CanAssign(resolvedScope.Role, req.Role) {
+	if grantRole && !rolelevel.CanAssign(access.GrantingRole(ctx), req.Role) {
 		return nil, apperr.Forbidden(types.ErrCannotAssignRole.Error())
 	}
 
@@ -298,13 +299,16 @@ func (s *Service) UpdateUser(
 
 	failedStep := "update_user"
 	if err := s.txMgr.WithTx(ctx, func(txCtx context.Context, _ db.Tx) error {
-		if grantRole {
-			if err := s.roles.EnsureUserRole(txCtx, userID, req.Role, user.TenantID, roleCompanyID); err != nil {
-				failedStep = "ensure_user_role"
-				return err
+		// Reopening an account, like giving one a role, takes a place of the plan.
+		if err := entitlements.AdmitPeople(txCtx, user.TenantID, func() error {
+			if grantRole {
+				if err := s.roles.EnsureUserRole(txCtx, userID, req.Role, user.TenantID, roleCompanyID); err != nil {
+					failedStep = "ensure_user_role"
+					return err
+				}
 			}
-		}
-		if err := s.userRepo.Update(txCtx, user); err != nil {
+			return s.userRepo.Update(txCtx, user)
+		}); err != nil {
 			return err
 		}
 		// The employee link moves with the account in one commit: a link

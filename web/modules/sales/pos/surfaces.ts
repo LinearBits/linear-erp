@@ -2,6 +2,7 @@ import { defineEntitySurface, type ErpFieldOption } from '@erp/kit/entity';
 import { callForRecord } from '@erp/components/entityActions';
 import { notViewersOwn } from '@erp/kit/actionRules';
 import { forceCloseTill } from './lib/posApi';
+import { ORDER_TYPES } from './lib/tableService';
 
 /**
  * linear-erp `domains/pos` back office: sessions, sales, cash movements, and
@@ -31,9 +32,13 @@ const TENDERS: readonly ErpFieldOption[] = [
   { value: 'split', label: 'Split' },
   { value: 'account_credit', label: 'On account' },
   { value: 'store_credit', label: 'Store credit' },
+  { value: 'mobile_payment', label: 'Mobile wallet' },
   { value: 'bank_transfer', label: 'Bank transfer' },
+  { value: 'check', label: 'Cheque' },
   { value: 'credit', label: 'Credit' },
 ];
+
+const ORDER_TYPE_OPTIONS: readonly ErpFieldOption[] = ORDER_TYPES.map((type) => ({ ...type }));
 
 const MOVEMENT_TYPES: readonly ErpFieldOption[] = [
   { value: 'cash_in', label: 'Paid in', tone: 'good' },
@@ -135,6 +140,14 @@ export const salesSurface = defineEntitySurface({
     { key: 'total', label: 'Total', type: 'money', column: true },
     { key: 'status', label: 'Status', type: 'enum', column: true, options: SALE_STATUS },
     { key: 'invoice_number', label: 'Invoice', type: 'text', column: false },
+    {
+      key: 'order_type',
+      label: 'Order type',
+      type: 'enum',
+      column: false,
+      options: ORDER_TYPE_OPTIONS,
+    },
+    { key: 'sales_rep_id', label: 'Sold by', type: 'ref', refEntity: 'Employee', column: false },
     { key: 'register_id', label: 'Register', type: 'ref', refEntity: 'Register', column: false },
     { key: 'subtotal', label: 'Subtotal', type: 'money', column: false },
     { key: 'discount', label: 'Discount', type: 'money', column: false },

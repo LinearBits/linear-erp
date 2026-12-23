@@ -1,42 +1,65 @@
 import { useMemo } from 'react';
-import { CheckCircle2Icon, FileSpreadsheetIcon, TriangleAlertIcon, UploadIcon } from 'lucide-react';
-import { Btn } from '@linearbits/sdk/ui';
-import { countOf, formatCount, showingOf } from '@erp/kit/format';
+import {
+  CheckCircle2Icon,
+  FileSpreadsheetIcon,
+  PencilLineIcon,
+  TriangleAlertIcon,
+  UploadIcon,
+} from 'lucide-react';
+import { Btn, chromeText, cn, Meter } from '@linearbits/sdk/ui';
+import { countOf, formatCount, formatList, showingOf } from '@erp/kit/format';
 import { DataTable, type DataTableColumn } from '@erp/components/DataTable';
+import { ErpFormError } from '@erp/components/ErpFormError';
 import { KpiRow } from '@erp/components/HubParts';
-import { ErpSection, ErpToolbar } from '@erp/components/PageKit';
+import { ErpSection, ErpStack, ErpToolbar } from '@erp/components/PageKit';
 import { StatTile } from '@erp/components/charts/StatParts';
 import type { ImportTarget } from '../lib/importCatalog';
 import { mappedColumn, type ColumnMapping, type ImportPlan } from '../lib/importPlan';
+import { notesOf, rowsLeft, type ImportRun, type UploadProgress } from '../lib/importRun';
 import { IssueTable } from './ImportOutcome';
 
 const PREVIEW_ROWS = 8;
 
+/** Where the check of the file stands: being uploaded and checked, checked, or broken off. */
+export type FileCheck =
+  | { readonly state: 'working'; readonly progress: UploadProgress }
+  | { readonly state: 'failed'; readonly error: string }
+  | { readonly state: 'ready'; readonly run: ImportRun };
+
 /**
- * Step three of the import: how many rows are ready and how many have
- * problems, the first ready rows as they will be sent, and the go button.
+ * Step three of the import: what the server would do with each row, the first
+ * ones that go in as they will be saved, and the go button.
  */
 export function ImportCheck({
   target,
   fileName,
-  rowsInFile,
   mapping,
   plan,
+  check,
+  starting,
+  startError,
   onBack,
+  onRetry,
   onStart,
 }: {
   readonly target: ImportTarget;
   readonly fileName: string;
-  readonly rowsInFile: number;
   readonly mapping: ColumnMapping;
   readonly plan: ImportPlan;
+  readonly check: FileCheck;
+  readonly starting: boolean;
+  readonly startError: string | null;
   readonly onBack: () => void;
+  readonly onRetry: () => void;
   readonly onStart: () => void;
 }) {
+  const run = check.state === 'ready' ? check.run : null;
   const columns = useMemo<DataTableColumn<Record<string, unknown>>[]>(
     () =>
       target.fields
-        .filter((f) => mappedColumn(mapping, f.key) !== null)
+        .filter(
+          (f) => mappedColumn(mapping, f.key) !== null && !run?.ignored_fields.includes(f.key),
+        )
         .map((field) => {
           const numeric = field.type === 'number' || field.type === 'integer';
           return {
@@ -50,42 +73,118 @@ export function ImportCheck({
             },
           };
         }),
-    [target.fields, mapping],
+    [target.fields, mapping, run],
   );
-  const ready = plan.records.length;
-  const previewed = Math.min(PREVIEW_ROWS, ready);
+  const goingIn = useMemo(() => {
+    const out = new Set(
+      (run?.notes ?? []).filter((n) => n.status !== 'to_update').map((n) => n.line),
+    );
+    return plan.records.filter((_record, i) => !out.has(plan.lines[i] ?? -1));
+  }, [plan, run]);
 
+  const back = (
+    <Btn variant="quiet" disabled={starting} onClick={onBack}>
+      Back to columns
+    </Btn>
+  );
+
+  if (!run) {
+    const progress = check.state === 'working' ? check.progress : null;
+    const doing = progress?.doing === 'sending' ? 'Uploading the rows…' : 'Checking the rows…';
+    return (
+      <ErpStack>
+        {check.state === 'failed' && <ErpFormError>{check.error}</ErpFormError>}
+        {progress && (
+          <ErpSection id="file-check" title={doing} collapsible={false} padded>
+            <ErpStack tight role="status">
+              <Meter
+                value={progress.total ? progress.done / progress.total : 0}
+                max={1}
+                height={8}
+                label={doing}
+              />
+              <p className={cn(chromeText.sm, 'text-ink2 tabular-nums')}>
+                {`${formatCount(progress.done)} of ${countOf(progress.total, 'row')}. Nothing is imported yet.`}
+              </p>
+            </ErpStack>
+          </ErpSection>
+        )}
+        <ErpToolbar
+          label="Next step"
+          end={
+            <>
+              {back}
+              {check.state === 'failed' && (
+                <Btn variant="primary" onClick={onRetry}>
+                  Check again
+                </Btn>
+              )}
+            </>
+          }
+        />
+      </ErpStack>
+    );
+  }
+
+  const { counts } = run;
+  const ready = rowsLeft(run);
+  const ignored = run.ignored_fields.map(
+    (key) => target.fields.find((f) => f.key === key)?.label ?? key,
+  );
   return (
     <>
+      {startError && <ErpFormError>{startError}</ErpFormError>}
       <KpiRow label="Import check" essential>
         <StatTile
           label="Rows in file"
-          value={formatCount(rowsInFile)}
+          value={formatCount(run.total)}
           hint={fileName}
           icon={FileSpreadsheetIcon}
         />
         <StatTile
-          label="Ready"
-          value={formatCount(ready)}
-          hint="Will be imported"
+          label="To add"
+          value={formatCount(counts.to_create)}
+          hint={`New ${target.label.toLowerCase()}`}
           icon={CheckCircle2Icon}
           tone="good"
         />
+        {run.on_match === 'update' ? (
+          <StatTile
+            label="To change"
+            value={formatCount(counts.to_update)}
+            hint={
+              counts.skipped > 0 ? `${formatCount(counts.skipped)} more skipped` : 'Already there'
+            }
+            icon={PencilLineIcon}
+          />
+        ) : (
+          <StatTile
+            label="Skipped"
+            value={formatCount(counts.skipped)}
+            hint="Already there"
+            icon={PencilLineIcon}
+          />
+        )}
         <StatTile
           label="With problems"
-          value={formatCount(plan.issues.length)}
+          value={formatCount(counts.refused)}
           hint="Left out, listed below"
           icon={TriangleAlertIcon}
-          tone={plan.issues.length ? 'warn' : undefined}
+          tone={counts.refused ? 'warn' : undefined}
         />
       </KpiRow>
+      {ignored.length > 0 && (
+        <p role="note" className={cn(chromeText.sm, 'text-warn')}>
+          {`Your role cannot fill in ${formatList(ignored)}, so ${ignored.length === 1 ? 'that column is' : 'those columns are'} left out.`}
+        </p>
+      )}
       <ErpSection
         id="ready-rows"
-        title="Ready rows"
+        title="Rows that go in"
         count={ready}
         description={
-          ready > previewed
-            ? `${showingOf(previewed, ready, 'row')}: the first ones, as they will be sent.`
+          ready > PREVIEW_ROWS
+            ? `${showingOf(PREVIEW_ROWS, ready, 'row')}: the first ones, as they will be saved.`
             : undefined
         }
         landmark
@@ -93,33 +192,31 @@ export function ImportCheck({
         <DataTable
           label="Rows to import"
           columns={columns}
-          rows={plan.records.slice(0, PREVIEW_ROWS)}
-          rowKey={(_row, i) => String(plan.lines[i] ?? i)}
+          rows={goingIn.slice(0, PREVIEW_ROWS)}
+          rowKey={(_row, i) => String(i)}
           empty={{
             icon: <TriangleAlertIcon />,
-            title: 'No row is ready',
-            hint: 'Fix the problems below in the file and upload it again.',
+            title: 'No row goes in',
+            hint: 'See the reasons below, fix the file and upload it again.',
           }}
         />
       </ErpSection>
-      {plan.issues.length > 0 && (
-        <IssueTable
-          id="check-issues"
-          title="Rows left out"
-          label="Rows with problems"
-          issues={plan.issues}
-        />
-      )}
+      <IssueTable id="check-issues" title="Rows left out" issues={notesOf(run, 'refused')} />
+      <IssueTable
+        id="check-changes"
+        title="Records that change"
+        issues={notesOf(run, 'to_update')}
+      />
+      <IssueTable id="check-skipped" title="Rows skipped" issues={notesOf(run, 'skipped')} />
       <ErpToolbar
         label="Next step"
         end={
           <>
-            <Btn variant="quiet" onClick={onBack}>
-              Back to columns
-            </Btn>
+            {back}
             <Btn
               variant="primary"
               disabled={ready === 0}
+              loading={starting}
               icon={<UploadIcon className="size-3.5" />}
               onClick={onStart}
             >

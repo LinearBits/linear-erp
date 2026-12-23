@@ -96,6 +96,11 @@ export function ClockCard() {
                   <TimeOfDay value={state.clockIn} /> – <TimeOfDay value={state.clockOut} />
                   {` · ${hoursText(workedHours({ clockIn: state.clockIn, clockOut: state.clockOut }))}`}
                 </p>
+                {state.notOnTimesheet && (
+                  <p className={cn(chromeText.xs, 'text-ink2')}>
+                    Not on your timesheet: it was already sent. Ask your manager to reopen it.
+                  </p>
+                )}
               </>
             ) : (
               <>

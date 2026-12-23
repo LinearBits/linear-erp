@@ -27,6 +27,27 @@ type DeadLetterRow struct {
 	FailureReason string
 }
 
+// NewestOpenDeadLetters returns the newest events nobody has replayed or
+// discarded, without their payload.
+func (o *PostgresOutbox) NewestOpenDeadLetters(ctx context.Context, limit int) ([]DeadLetterRow, error) {
+	rows, err := typedrepo.Querier(ctx, o.db).Query(tenant.BypassContext(ctx), `
+		SELECT id::text, event_type, tenant_id::text, failed_at FROM `+outboxDeadTable+`
+		WHERE acknowledged_at IS NULL ORDER BY failed_at DESC, id LIMIT $1`, limit)
+	if err != nil {
+		return nil, annotateOutboxErr(err)
+	}
+	defer rows.Close()
+	var out []DeadLetterRow
+	for rows.Next() {
+		var row DeadLetterRow
+		if err := rows.Scan(&row.ID, &row.EventType, &row.TenantID, &row.FailedAt); err != nil {
+			return nil, err
+		}
+		out = append(out, row)
+	}
+	return out, rows.Err()
+}
+
 // ListDeadLetters returns rows from event_outbox_dead. When unackedOnly is true,
 // only rows with NULL acknowledged_at are returned.
 func (o *PostgresOutbox) ListDeadLetters(ctx context.Context, limit int, unackedOnly bool) ([]DeadLetterRow, error) {

@@ -1,4 +1,5 @@
 import {
+  ArrowLeftRightIcon,
   BanknoteIcon,
   BellRingIcon,
   BookOpenTextIcon,
@@ -8,6 +9,7 @@ import {
   CalendarClockIcon,
   CoinsIcon,
   CreditCardIcon,
+  DoorOpenIcon,
   FileBarChartIcon,
   FileScanIcon,
   FileSpreadsheetIcon,
@@ -20,12 +22,14 @@ import {
   NotebookPenIcon,
   ReceiptIcon,
   ReceiptTextIcon,
+  RepeatIcon,
   ScaleIcon,
   ScanSearchIcon,
   TrendingUpIcon,
   WavesIcon,
 } from 'lucide-react';
 import { defineModule } from '@linearbits/sdk';
+import { bankRulesSurface, signOffsSurface, transfersSurface } from './cashSurfaces';
 import { accountsSurface, journalsSurface, ledgerSurface } from './ledgerSurfaces';
 import { billsSurface, expensesSurface, paymentsSurface } from './moneySurfaces';
 import {
@@ -34,8 +38,11 @@ import {
   exchangeRatesSurface,
   fiscalPeriodsSurface,
   taxEntriesSurface,
+  withholdingTypesSurface,
+  taxPaymentsSurface,
   taxReturnsSurface,
 } from './setupSurfaces';
+import { supplierCreditsSurface } from './supplierCreditsSurface';
 
 /** Finance (linear-erp `domains/finance`; backend plugin `finance`, module code `accounting`). */
 export default defineModule({
@@ -90,6 +97,14 @@ export default defineModule({
       permission: 'invoice:create',
       icon: FileScanIcon,
       load: () => import('./pages/ReadBillPage'),
+    },
+    {
+      path: 'supplier-credit',
+      title: 'Enter a supplier credit note',
+      permission: 'invoice:create',
+      icon: ReceiptTextIcon,
+      nav: false,
+      load: () => import('./pages/SupplierCreditPage'),
     },
     {
       path: 'bill-matching',
@@ -171,6 +186,20 @@ export default defineModule({
       load: () => import('./pages/JournalEntryPage'),
     },
     {
+      path: 'recurring-journals',
+      title: 'Repeating journals',
+      permission: 'journalentry:view',
+      icon: RepeatIcon,
+      load: () => import('./pages/RecurringJournalsPage'),
+    },
+    {
+      path: 'opening-balances',
+      title: 'Opening balances',
+      permission: 'journalentry:view',
+      icon: DoorOpenIcon,
+      load: () => import('./pages/OpeningBalancesPage'),
+    },
+    {
       path: 'period-close',
       title: 'Period close',
       permission: 'fiscalperiod:view',
@@ -192,11 +221,38 @@ export default defineModule({
       load: () => import('./pages/CurrencyPage'),
     },
     {
+      path: 'companies-together',
+      title: 'Companies together',
+      permission: 'journalentry:view',
+      icon: Building2Icon,
+      // Opened from Financial statements by who works in several companies.
+      nav: false,
+      load: () => import('./pages/ConsolidatedPage'),
+    },
+    {
+      path: 'between-companies',
+      title: 'Between companies',
+      permission: 'journalentry:view',
+      icon: Building2Icon,
+      // Opened from Financial statements by who works in several companies.
+      nav: false,
+      load: () => import('./pages/BetweenCompaniesPage'),
+    },
+    {
       path: 'cost-center-spend',
-      title: 'Spend by cost center',
+      title: 'Profit by cost center',
+      permission: 'journalentry:view',
+      icon: NetworkIcon,
+      load: () => import('./pages/CostCenterProfitPage'),
+    },
+    {
+      path: 'cost-center-defaults',
+      title: 'Where sales and stock are booked',
       permission: 'costcenter:view',
       icon: NetworkIcon,
-      load: () => import('./pages/CostCenterSpendPage'),
+      // Opened from Cost centers and Profit by cost center.
+      nav: false,
+      load: () => import('./pages/CostCenterDefaultsPage'),
     },
     {
       path: 'bank-reconciliation',
@@ -206,11 +262,27 @@ export default defineModule({
       load: () => import('./pages/BankReconciliationPage'),
     },
     {
+      path: 'bank-sign-off',
+      title: 'Sign off a statement',
+      permission: 'journalentry:view',
+      icon: LandmarkIcon,
+      // Opened from the bank reconciliation and Signed-off statements.
+      nav: false,
+      load: () => import('./pages/BankSignOffPage'),
+    },
+    {
       path: 'tax-compliance',
       title: 'Tax compliance',
       permission: 'taxreport:view',
       icon: CalendarCheckIcon,
       load: () => import('./pages/TaxCompliancePage'),
+    },
+    {
+      path: 'withholding-tax',
+      title: 'Withholding tax',
+      permission: 'taxreport:view',
+      icon: ReceiptTextIcon,
+      load: () => import('./pages/WithholdingTaxPage'),
     },
     {
       path: 'billing-history',
@@ -236,6 +308,15 @@ export default defineModule({
       load: () => import('./pages/RecordPaymentPage'),
     },
     {
+      path: 'transfer-money',
+      title: 'Transfer money',
+      permission: 'journalentry:create',
+      icon: ArrowLeftRightIcon,
+      // Opened from Transfers, the overview and the bank reconciliation.
+      nav: false,
+      load: () => import('./pages/TransferMoneyPage'),
+    },
+    {
       path: 'generate-tax-return',
       title: 'Generate tax return',
       permission: 'taxreport:create',
@@ -248,13 +329,19 @@ export default defineModule({
     journalsSurface,
     ledgerSurface,
     paymentsSurface,
+    transfersSurface,
+    signOffsSurface,
+    bankRulesSurface,
     billsSurface,
+    supplierCreditsSurface,
     expensesSurface,
     costCentersSurface,
     currenciesSurface,
     exchangeRatesSurface,
     fiscalPeriodsSurface,
     taxReturnsSurface,
+    taxPaymentsSurface,
     taxEntriesSurface,
+    withholdingTypesSurface,
   ],
 });

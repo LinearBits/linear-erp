@@ -31,6 +31,11 @@ type Config struct {
 	From             string
 	ResendAPIKey     string
 	ExternalSendFunc ExternalSendFunc
+	// ExternalMessageFunc is the host's sender for full messages; it is used
+	// only together with ExternalSendFunc.
+	ExternalMessageFunc ExternalMessageFunc
+	// Dial opens the connection to the mail server; nil dials Host directly.
+	Dial func(ctx context.Context, network, address string) (net.Conn, error)
 }
 
 type Sender struct {
@@ -96,7 +101,7 @@ func (s *Sender) Send(ctx context.Context, to, subject, htmlBody string) error {
 func (s *Sender) SendMessage(ctx context.Context, message Message) (string, error) {
 	ctx = logging.WithOperation(ctx, "email", "SendMessage")
 	if err := message.validate(); err != nil {
-		return "", logging.LogInfraErrorAndReturn(ctx, "email.message.invalid", "email.smtp", "validate", err)
+		return "", logging.LogInfraErrorAndReturn(ctx, "email.message.invalid", "email.smtp", "validate", permanent(err))
 	}
 	if !s.Available() {
 		return "", ErrNotConfigured
@@ -116,7 +121,7 @@ func (s *Sender) SendMessage(ctx context.Context, message Message) (string, erro
 // deliver composes the message once and sends it, retrying transient SMTP
 // failures. Every attempt carries the same Message-ID.
 func (s *Sender) deliver(ctx context.Context, message Message) (string, error) {
-	messageID, err := newMessageID(s.cfg.From)
+	messageID, err := newMessageID(s.cfg.From, message.IdempotencyKey)
 	if err != nil {
 		return "", logging.LogInfraErrorAndReturn(ctx, "email.compose.failed", "email.smtp", "message_id", err)
 	}
@@ -136,6 +141,9 @@ func (s *Sender) deliver(ctx context.Context, message Message) (string, error) {
 	})
 	if err != nil {
 		logging.LogInfraFailure(ctx, "email.send.failed", "email.Sender.Send", "retry_exhausted", err)
+		if isSMTPRejection(err) {
+			err = permanent(err)
+		}
 		return "", err
 	}
 	return messageID, nil
@@ -182,16 +190,17 @@ func (s *Sender) sendOnce(ctx context.Context, recipients []string, raw []byte) 
 
 	// Use TLS: port 465 = implicit TLS; 587 = STARTTLS after plain connect.
 	// net.Dialer.DialContext respects the deadline during the TCP/TLS handshake.
-	var conn net.Conn
-	var err error
-	dialer := &net.Dialer{Deadline: deadline}
-	if s.cfg.Port == 465 {
-		conn, err = tls.DialWithDialer(dialer, "tcp", addr, &tls.Config{
-			ServerName: s.cfg.Host,
-			MinVersion: tls.VersionTLS12,
-		})
-	} else {
-		conn, err = dialer.DialContext(dialCtx, "tcp", addr)
+	dial := s.cfg.Dial
+	if dial == nil {
+		dial = (&net.Dialer{Deadline: deadline}).DialContext
+	}
+	conn, err := dial(dialCtx, "tcp", addr)
+	if err == nil && s.cfg.Port == 465 {
+		secure := tls.Client(conn, &tls.Config{ServerName: s.cfg.Host, MinVersion: tls.VersionTLS12})
+		if err = secure.HandshakeContext(dialCtx); err != nil {
+			conn.Close()
+		}
+		conn = secure
 	}
 	if err != nil {
 		return logging.LogInfraErrorAndReturn(ctx, "email.dial.failed", "email.smtp", "dial", err)
@@ -221,7 +230,7 @@ func (s *Sender) sendOnce(ctx context.Context, recipients []string, raw []byte) 
 			}
 		} else if !isLoopbackHost(s.cfg.Host) {
 			return logging.LogInfraErrorAndReturn(ctx, "email.starttls.unavailable", "email.smtp", "starttls",
-				fmt.Errorf("smtp server %s does not offer STARTTLS", s.cfg.Host))
+				fmt.Errorf("smtp server %s: %w", s.cfg.Host, errNoEncryption))
 		}
 	}
 

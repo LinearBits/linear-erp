@@ -5,9 +5,12 @@ import (
 	"log/slog"
 	"time"
 
+	"github.com/LinearBits/linear-bits/shared/safe"
+
 	"github.com/LinearBits/linear-erp/internal/domain/events"
 	"github.com/LinearBits/linear-erp/internal/modules/auth/authevents"
 	"github.com/LinearBits/linear-erp/internal/modules/auth/credentials"
+	"github.com/LinearBits/linear-erp/internal/modules/auth/duties"
 	"github.com/LinearBits/linear-erp/internal/modules/auth/mfa"
 	"github.com/LinearBits/linear-erp/internal/modules/auth/preferences"
 	"github.com/LinearBits/linear-erp/internal/modules/auth/rbac"
@@ -22,7 +25,6 @@ import (
 	"github.com/LinearBits/linear-erp/internal/platform/pluginkit"
 	"github.com/LinearBits/linear-erp/internal/platform/resilience"
 	"github.com/LinearBits/linear-erp/internal/platform/secretbox"
-	"github.com/LinearBits/linear-bits/shared/safe"
 )
 
 // drainTimeout caps how long [Services.Drain] waits for background work.
@@ -36,6 +38,7 @@ type Services struct {
 	Session     *session.Service
 	MFA         *mfa.Service
 	RBAC        *rbac.Service
+	Duties      *duties.Service
 	Preferences *preferences.Service
 
 	// UserCRUD serves the generic User entity (with auth's create/update hooks).
@@ -59,7 +62,7 @@ type LoginLockout interface {
 	RecordSuccess(ctx context.Context, email string)
 }
 
-// RateLimiter limits repeated actions such as role switches and MFA attempts.
+// RateLimiter limits repeated actions such as MFA attempts.
 type RateLimiter interface {
 	Allow(ctx context.Context, key string, limit int, window time.Duration) (bool, error)
 }
@@ -167,8 +170,7 @@ func NewServices(deps pluginkit.ServiceDeps, userRepo authrepo.UserRepository, o
 	s.MFA = mfa.NewService(mfa.Deps{
 		Users:       userRepo,
 		Preferences: s.Preferences,
-		Secrets:     secretbox.New(deps.Config.EncryptionKey, "mfa-secrets"),
-		RateLimiter: o.rateLimiter,
+		Secrets:     secretbox.NewWithRotation(deps.Config.EncryptionKey, deps.Config.EncryptionKeysPrevious, "mfa-secrets"),
 		Steps:       o.totpSteps,
 		Audit:       auditWriter,
 	})
@@ -178,10 +180,10 @@ func NewServices(deps pluginkit.ServiceDeps, userRepo authrepo.UserRepository, o
 		CRUD:            crudPort,
 		Users:           userRepo,
 		TxMgr:           deps.TxMgr,
-		RateLimiter:     o.rateLimiter,
 		Audit:           auditWriter,
 		Tokens:          deps.JWT,
 	})
+	s.Duties = duties.New(deps.DB, deps.TxMgr, crudPort)
 	s.Session = session.NewService(session.Deps{
 		JWT:          deps.JWT,
 		RefreshStore: o.refreshStore,
@@ -220,7 +222,7 @@ func NewServices(deps pluginkit.ServiceDeps, userRepo authrepo.UserRepository, o
 		HR:            hrLookup,
 		Registry:      deps.Registry,
 
-		PINFingerprintKey: secretbox.DeriveKey(deps.Config.EncryptionKey, credentials.PINFingerprintPurpose),
+		PINFingerprintKeys: secretbox.DeriveKeys(deps.Config.EncryptionKey, deps.Config.EncryptionKeysPrevious, credentials.PINFingerprintPurpose),
 	})
 	s.Users = users.NewService(users.Deps{
 		Users:         userRepo,

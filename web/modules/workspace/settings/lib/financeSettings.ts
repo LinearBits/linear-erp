@@ -1,3 +1,5 @@
+import { DEFAULT_DOCUMENT_CURRENCIES } from '@erp/kit/formDefaults';
+
 /**
  * Settings → Finance. Two stores back it:
  * - the company row: `fiscal_year_start`, `fx_rate_max_age_days`,
@@ -39,7 +41,6 @@ export const BUDGET_MODES = [
 export type BillTerms = (typeof BILL_TERMS)[number]['value'];
 export type BudgetMode = (typeof BUDGET_MODES)[number]['value'];
 
-export const DEFAULT_DOCUMENT_CURRENCIES = ['EGP', 'USD', 'EUR', 'GBP', 'SAR', 'AED'] as const;
 const DEFAULT_AGING_BUCKETS = [30, 60, 90] as const;
 const DEFAULT_FX_AGE = 31;
 const DEFAULT_GRACE_DAYS = 7;
@@ -57,6 +58,7 @@ export interface FinanceForm {
   readonly documentCurrencies: readonly string[];
   readonly budgetEnforcement: BudgetMode;
   readonly subscriptionGraceDays: number;
+  readonly subscriptionEmailInvoices: boolean;
 }
 
 type Row = Readonly<Record<string, unknown>> | null | undefined;
@@ -147,6 +149,7 @@ export function readFinanceForm(company: Row): FinanceForm {
     budgetEnforcement: settings['budget_enforcement'] === 'block' ? 'block' : 'warn',
     subscriptionGraceDays:
       wholeIn(settings['subscription_grace_days'], 0, 3650) ?? DEFAULT_GRACE_DAYS,
+    subscriptionEmailInvoices: settings['subscription_email_invoices'] === true,
   };
 }
 
@@ -169,6 +172,7 @@ export function buildFinanceUpdate(
   );
   settings['budget_enforcement'] = form.budgetEnforcement;
   settings['subscription_grace_days'] = form.subscriptionGraceDays;
+  settings['subscription_email_invoices'] = form.subscriptionEmailInvoices;
   return {
     fiscal_year_start: form.fiscalYearStart,
     fx_rate_max_age_days: form.fxRateMaxAgeDays,

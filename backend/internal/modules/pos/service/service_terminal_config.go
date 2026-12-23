@@ -18,7 +18,8 @@ type PosTerminalConfigResponse struct {
 	Config map[string]any `json:"config"`
 	// CompanySettings are the Settings → POS values the till applies itself
 	// (the server enforces them too): the manual discount cap of each till
-	// tier the company set and the payment methods the company takes.
+	// tier the company set, the payment methods the company takes, the
+	// service charge and the kitchen printers.
 	CompanySettings map[string]any `json:"company_settings"`
 }
 
@@ -38,11 +39,24 @@ func tillCompanySettings(rules posSettings) map[string]any {
 	}
 	return map[string]any{
 		"max_discount_pct": caps,
-		// Settings → POS payment methods; checkout refuses the others too.
+		// Settings → POS payment methods. Checkout refuses cash, card and the
+		// credits when they are off; a wallet, bank transfer or cheque that is
+		// off has no button, but an API caller may still send one.
 		"accepted_tenders": map[string]any{
 			"cash": rules.AcceptCash, "card": rules.AcceptCard,
 			"store_credit": rules.AcceptStoreCredit, "account_credit": rules.AcceptAccountCredit,
+			"mobile_payment": rules.OfferMobilePayment, "bank_transfer": rules.OfferBankTransfer,
+			"check": rules.OfferCheck,
 		},
+		// The charge the till adds to an order of these types; checkout works
+		// out the same one (serviceChargeFor) and refuses another.
+		"service_charge": map[string]any{
+			"pct": rules.ServiceCharge.Pct, "taxed": rules.ServiceCharge.Taxed,
+			"order_types": rules.ServiceCharge.OrderTypes(),
+		},
+		// Where each kitchen station's tickets print, for the stations that do.
+		"kitchen_printers":     rules.KitchenPrinters.ByStation(),
+		"kitchen_paper_narrow": rules.KitchenPaperNarrow,
 	}
 }
 

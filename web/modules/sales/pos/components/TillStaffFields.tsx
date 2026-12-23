@@ -1,8 +1,6 @@
 import { Field, INPUT_CLS, TextInput } from '@linearbits/sdk/ui';
-import { pickRecordLabel, type ErpRecord } from '@erp/kit/entity';
 import { pinDigits, posPinProblem } from '@erp/kit/posPin';
-import { listEntities } from '@erp-platform/api/client';
-import { useErpResource } from '@erp-platform/api/useErpResource';
+import { PlaceList, placesOf, useCompanyLocations, type Place } from '@erp/components/PlaceList';
 import type { TillRole } from '../lib/tillStaff';
 import { useRegisters } from '../lib/usePos';
 
@@ -70,70 +68,21 @@ export function TillRoleField({
   );
 }
 
-export interface Place {
-  readonly id: string;
-  readonly name: string;
-}
-
 /** The registers and locations a person may be limited to. */
 export function useTillPlaces(): {
   readonly registers: readonly Place[];
   readonly locations: readonly Place[];
 } {
   const registers = useRegisters();
-  const warehouses = useErpResource('entity:Warehouse:pos-staff-scope', (signal) =>
-    listEntities('Warehouse', { size: 100, sort: 'name', fields: ['id', 'name', 'code'], signal }),
-  );
-  const places = (items: readonly ErpRecord[] | undefined) =>
-    (items ?? []).map((row) => ({ id: String(row.id), name: pickRecordLabel(row) }));
-  return { registers: places(registers.data?.items), locations: places(warehouses.data?.items) };
+  return {
+    registers: placesOf(registers.data?.items),
+    locations: useCompanyLocations().locations,
+  };
 }
 
 export interface PlaceDraft {
   readonly registerIds: readonly string[];
   readonly warehouseIds: readonly string[];
-}
-
-function PlaceList({
-  legend,
-  everywhere,
-  places,
-  picked,
-  onChange,
-}: {
-  readonly legend: string;
-  readonly everywhere: string;
-  readonly places: readonly Place[];
-  readonly picked: readonly string[];
-  readonly onChange: (ids: readonly string[]) => void;
-}) {
-  // With a single place there is nothing to choose, unless a limit is already set.
-  if (places.length < 2 && picked.length === 0) return null;
-  return (
-    <fieldset className="space-y-2">
-      <legend className="text-xs font-medium text-ink2">{legend}</legend>
-      <p className="text-xs text-ink3">
-        {picked.length === 0 ? everywhere : 'Only the ones ticked.'}
-      </p>
-      <div className="grid gap-1.5 sm:grid-cols-2">
-        {places.map(({ id, name }) => (
-          <label
-            key={id}
-            className="flex min-h-11 items-center gap-2 rounded-[var(--radius)] border border-edge bg-panel2 px-2.5 py-2 text-xs text-ink sm:min-h-0"
-          >
-            <input
-              type="checkbox"
-              checked={picked.includes(id)}
-              onChange={() =>
-                onChange(picked.includes(id) ? picked.filter((p) => p !== id) : [...picked, id])
-              }
-            />
-            <span className="truncate">{name}</span>
-          </label>
-        ))}
-      </div>
-    </fieldset>
-  );
 }
 
 /** Where a person may work; nothing ticked is everywhere. */

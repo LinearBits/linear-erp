@@ -8,6 +8,7 @@ import (
 	"github.com/LinearBits/linear-erp/internal/domain/events"
 	"github.com/LinearBits/linear-erp/internal/platform/audit"
 	"github.com/LinearBits/linear-erp/internal/platform/db"
+	"github.com/LinearBits/linear-erp/internal/platform/extensions"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
 )
 
@@ -135,6 +136,8 @@ type CRUDService struct {
 	rdb      *redis.Client
 	outbox   events.OutboxWriter
 	txMgr    db.TxManager
+	// extensions runs the hooks other modules declared on this entity.
+	extensions *extensions.Registry
 }
 
 // Config returns the EntityConfig for this service. Callers can use

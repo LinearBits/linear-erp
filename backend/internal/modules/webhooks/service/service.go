@@ -94,7 +94,7 @@ func NewService(deps pluginkit.ServiceDeps) types.WebhookService {
 		eventBus:      deps.EventBus,
 		client:        SafeHTTPClient(deliveryTimeout),
 		workerStop:    make(chan struct{}),
-		crypto:        newSecretCrypto(deps.Config.EncryptionKey),
+		crypto:        newSecretCrypto(deps.Config.EncryptionKey, deps.Config.EncryptionKeysPrevious...),
 		breakers:      newBreakerRegistry(),
 		repo:          repository.New(deps.DB),
 		pluginEnabled: deps.PluginEnabled,

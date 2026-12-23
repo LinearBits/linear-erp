@@ -141,4 +141,3 @@ func (s *DefaultService) userDisplayName(ctx context.Context, userID string) str
 	}
 	return ""
 }
-

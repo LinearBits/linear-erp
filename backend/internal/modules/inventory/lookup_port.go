@@ -173,6 +173,12 @@ func (p stockPort) PostOpeningStock(ctx context.Context, req plugincaps.OpeningS
 
 var _ plugincaps.OpeningStockPort = stockPort{}
 
+func (p stockPort) TakeOutReturnedGoods(ctx context.Context, req plugincaps.ReturnedGoodsRequest) ([]plugincaps.ReturnedGoodsAdjustment, error) {
+	return p.svc.TakeOutReturnedGoods(ctx, req)
+}
+
+var _ plugincaps.ReturnedGoodsPort = stockPort{}
+
 // movedSerials is a line's serials as its movement records them: trimmed,
 // without blanks.
 func movedSerials(serials []string) []string {
@@ -193,6 +199,12 @@ func (p stockPort) CheckSaleStock(ctx context.Context, req plugincaps.StockUpdat
 
 var _ plugincaps.SaleStockPort = stockPort{}
 
+func (p stockPort) PickBatches(ctx context.Context, req plugincaps.StockUpdateRequest) ([][]plugincaps.StockBatch, error) {
+	return p.svc.PickBatches(ctx, stockUpdateItems(req.Items))
+}
+
+var _ plugincaps.BatchPickPort = stockPort{}
+
 func stockUpdateItems(lines []plugincaps.StockItem) []types.StockUpdateItem {
 	items := make([]types.StockUpdateItem, 0, len(lines))
 	for _, it := range lines {
@@ -208,6 +220,7 @@ func stockUpdateItems(lines []plugincaps.StockItem) []types.StockUpdateItem {
 			UnitCostProvided: it.UnitCostProvided,
 			ReservationRef:   it.ReservationRef,
 			SerialNumbers:    movedSerials(it.SerialNumbers),
+			Batches:          it.Batches,
 		})
 	}
 	return items
@@ -220,6 +233,8 @@ func (p stockPort) AtomicStockUpdate(ctx context.Context, req plugincaps.StockUp
 		Items:            stockUpdateItems(req.Items),
 		MeasureValuation: req.MeasureValuation,
 		MovedAt:          req.MovedAt,
+		HappenedAt:       req.HappenedAt,
+		SerialsLocked:    true,
 	})
 	if err != nil {
 		return plugincaps.StockUpdateResult{}, err

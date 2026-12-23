@@ -108,6 +108,9 @@ func paymentApprovalRecord(paymentType any) string {
 	if rs, ok := refundSideOfPayment(paymentType); ok {
 		return rs.approvalRecord
 	}
+	if lowerStatus(paymentType) == types.PaymentTypeDepositRefund {
+		return approvalchain.RecordCustomerRefund
+	}
 	return approvalchain.RecordSupplierPayment
 }
 
@@ -121,10 +124,10 @@ func refundSideOf(side string) (refundSide, error) {
 	return refundSide{}, apperr.Validation(`side must be "receivable" (a customer's credit) or "payable" (a supplier's)`)
 }
 
-// isRefundPaymentType reports a refund of a credit balance.
+// isRefundPaymentType reports a refund of a credit balance or of a deposit.
 func isRefundPaymentType(paymentType string) bool {
 	switch lowerStatus(paymentType) {
-	case types.PaymentTypeCustomerRefund, types.PaymentTypeSupplierRefund:
+	case types.PaymentTypeCustomerRefund, types.PaymentTypeSupplierRefund, types.PaymentTypeDepositRefund:
 		return true
 	}
 	return false

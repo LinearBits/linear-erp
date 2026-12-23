@@ -88,6 +88,18 @@ func goodsReceiptLandedCostLines(gr map[string]any) ([]landedCostLine, error) {
 		if value <= 0 {
 			value = qty * unitCost
 		}
+		// What went back to the supplier carries no cost of getting here.
+		returned, err := receiptLineNumber(item, "returned_quantity", false)
+		if err != nil {
+			return nil, err
+		}
+		if returned > 0 {
+			kept := money.Round(qty-returned, money.MaxDecimals)
+			if kept <= 0 {
+				continue
+			}
+			value, qty = value*kept/qty, kept
+		}
 		weight, err := receiptLineNumber(item, "weight", false)
 		if err != nil {
 			return nil, err

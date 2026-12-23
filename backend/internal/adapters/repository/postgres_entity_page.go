@@ -35,7 +35,7 @@ func (r *PostgresEntityRepository) QueryEntityPage(
 	if err := validateReadScope(entityKey, tenant.FromContext(ctx)); err != nil {
 		return plugincaps.QueryPageResult{}, err
 	}
-	table, err := r.resolveTable(entity)
+	table, err := r.resolveReadTable(entity)
 	if err != nil {
 		return plugincaps.QueryPageResult{}, err
 	}
@@ -48,7 +48,7 @@ func (r *PostgresEntityRepository) QueryEntityPage(
 	if err != nil {
 		return plugincaps.QueryPageResult{}, err
 	}
-	sortClause := r.resolveSortClause(ctx, table, compiled.params.Sort, "id ASC", "", true)
+	sortClause, sortArgs := r.resolveSortClause(ctx, table, compiled.params.Sort, "id ASC", "", true, len(compiled.args)+1)
 
 	if compiled.grouped {
 		hasCol := r.tableHasColumn(ctx, table, compiled.groupBy)
@@ -127,13 +127,12 @@ func (r *PostgresEntityRepository) QueryEntityPage(
 			return plugincaps.QueryPageResult{}, fmt.Errorf("no columns available for %s", entity)
 		}
 
-		dataArgs := append([]any{}, compiled.args...)
+		dataArgs := append(append([]any{}, compiled.args...), sortArgs...)
 		dataArgs = append(dataArgs, result.GroupOrder)
 		groupKeysArg := len(dataArgs)
 		dataArgs = append(dataArgs, pg.limit)
-		groupItemSortClause := r.resolveSortClause(ctx, table, compiled.params.Sort, "id ASC", "s.", true)
-		groupRankSortClause := r.resolveSortClause(ctx, table, compiled.params.Sort, "id ASC", "", true)
-		dataSQL := groupedItemsSQL(cols, groupExpr, table, compiled.whereSQL, groupKeysArg, groupItemSortClause, groupRankSortClause)
+		groupItemSortClause, _ := r.resolveSortClause(ctx, table, compiled.params.Sort, "id ASC", "s.", true, len(compiled.args)+1)
+		dataSQL := groupedItemsSQL(cols, groupExpr, table, compiled.whereSQL, groupKeysArg, groupItemSortClause, sortClause)
 		dataRows, err := q.Query(ctx, dataSQL, dataArgs...)
 		if err != nil {
 			return logQueryPageFailure(ctx, "db.entity.query_page.grouped.data_query_failed", "data_query", entityKey, err)
@@ -205,7 +204,7 @@ func (r *PostgresEntityRepository) QueryEntityPage(
 		return plugincaps.QueryPageResult{}, fmt.Errorf("no columns available for %s", entity)
 	}
 
-	dataArgs := append([]any{}, compiled.args...)
+	dataArgs := append(append([]any{}, compiled.args...), sortArgs...)
 	dataArgs = append(dataArgs, pg.limit, pg.offset)
 	if compiled.params.IncludeTotal {
 		dataSQL := fmt.Sprintf(

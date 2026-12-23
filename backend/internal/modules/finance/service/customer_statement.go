@@ -30,6 +30,8 @@ var statementKindLabels = map[string]string{
 	"return_void":      "Return credit reversed",
 	"refund":           "Refund to customer",
 	"refund_void":      "Refund voided",
+	"deposit":          "Deposit used",
+	"deposit_void":     "Deposit given back",
 }
 
 // CustomerStatement is the customer's account from one day to another in
@@ -106,10 +108,14 @@ func (s *DefaultService) CustomerStatement(ctx context.Context, customerID, from
 		return nil, err
 	}
 
+	addresses, err := pluginkit.InvoiceAddresses(ctx, s.deps.Registry, customerID, crud.Stringify(customer["email"]))
+	if err != nil {
+		return nil, err
+	}
 	out := &plugincaps.FinanceCustomerStatement{
 		CustomerID:    customerID,
 		CustomerName:  crud.Stringify(customer["full_name"]),
-		CustomerEmail: strings.TrimSpace(crud.Stringify(customer["email"])),
+		CustomerEmail: strings.Join(addresses, ", "),
 		Currency:      base,
 		Decimals:      d,
 		From:          fromDay.Format(time.DateOnly),

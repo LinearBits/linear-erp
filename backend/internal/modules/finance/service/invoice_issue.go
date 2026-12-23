@@ -69,6 +69,9 @@ func (s *DefaultService) issueInvoice(ctx context.Context, doc map[string]any, k
 	if err := s.checkSalesInvoiceMinPrice(ctx, doc, kind); err != nil {
 		return err
 	}
+	if err := s.fillInvoiceCostCenter(ctx, doc); err != nil {
+		return err
+	}
 	if !dateValueProvided(doc["issued_at"]) {
 		doc["issued_at"] = now.UTC()
 	}

@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"github.com/LinearBits/linear-erp/internal/modules/auth/types"
+	"github.com/LinearBits/linear-erp/internal/platform/entitlements"
 	"github.com/LinearBits/linear-erp/internal/platform/logging"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 )
@@ -56,7 +57,7 @@ func (s *Service) syncLoginUserRole(ctx context.Context, identity *Identity, use
 	if existing != nil {
 		return
 	}
-	if err := s.roles.EnsureUserRole(ctx, user.ID, role, tenantID, companyID); err != nil {
+	if err := s.roles.EnsureUserRole(entitlements.Unlimited(ctx), user.ID, role, tenantID, companyID); err != nil {
 		logging.InfraEvent(
 			ctx,
 			slog.LevelWarn,

@@ -71,7 +71,7 @@ func TestSubscriptionWriteGateMakesAnEndedWorkspaceReadOnly(t *testing.T) {
 		{http.MethodDelete, "/api/v1/entities/Customer/c1"},
 		{http.MethodPost, "/api/v1/functions/processSaleTransaction"},
 		// Only the registry's read-only flag opens a function, not its name.
-		{http.MethodPost, "/api/v1/functions/checkRoleSwitchRateLimit"},
+		{http.MethodPost, "/api/v1/functions/checkCreditLimit"},
 		{http.MethodPost, "/api/v1/companies/c1/invitations"},
 	}
 	for _, c := range refused {

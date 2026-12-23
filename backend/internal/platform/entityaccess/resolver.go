@@ -70,7 +70,8 @@ func (r *Resolver) Service(entity string) crud.Service {
 	// A generic service publishes the generic record events (entity.created,
 	// entity.updated, entity.status_changed): an entity's own events are
 	// configured on the service its module registers.
-	svc := crud.NewCRUDService(crud.EntityConfigFor(entity, "generic"), r.repo, r.eventBus, r.rdb, r.outbox, r.txMgr)
+	svc := crud.NewCRUDService(crud.EntityConfigFor(entity, "generic"), r.repo, r.eventBus, r.rdb, r.outbox, r.txMgr).
+		WithExtensions(r.registry.Extensions())
 	r.generic[key] = svc
 	return svc
 }

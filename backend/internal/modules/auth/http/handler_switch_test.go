@@ -10,7 +10,7 @@ import (
 	authhttp "github.com/LinearBits/linear-erp/internal/modules/auth/http"
 )
 
-// A company or role switch continues the session with a new refresh token. A
+// A company switch continues the session with a new refresh token. A
 // browser gets it only as the HttpOnly cookie (SEC-018): in the body, script on
 // the page could read it. The native app gets it in the body and no cookie.
 func TestSwitchHandlers_RefreshTokenDelivery(t *testing.T) {
@@ -27,13 +27,6 @@ func TestSwitchHandlers_RefreshTokenDelivery(t *testing.T) {
 			body:    map[string]string{"company_id": "c1"},
 			handle:  func(h *authhttp.AuthHandler) http.HandlerFunc { return h.HandleSwitchCompany },
 			refresh: "switched-refresh",
-		},
-		{
-			name:    "switch role",
-			path:    "/auth/switch-role",
-			body:    map[string]string{"role_type": "manager"},
-			handle:  func(h *authhttp.AuthHandler) http.HandlerFunc { return h.HandleSwitchActiveRole },
-			refresh: "switched-role-refresh",
 		},
 	}
 	for _, tc := range cases {

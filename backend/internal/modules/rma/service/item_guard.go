@@ -13,12 +13,14 @@ import (
 
 // decidedRmaStatuses end a request's review: its lines are what was approved
 // or rejected.
-var decidedRmaStatuses = map[string]bool{"approved": true, "rejected": true}
+var decidedRmaStatuses = map[string]bool{
+	rmatypes.StatusApproved: true, rmatypes.StatusRejected: true, rmatypes.StatusReceived: true, rmatypes.StatusClosed: true,
+}
 
 // rmaItemFrozenFields say what a line returns. They cannot change once the
 // request is decided; the line's condition, disposition and status record
 // the inspection and stay editable.
-var rmaItemFrozenFields = []string{"rma_request_id", "product_id", "quantity", "unit_price", "line_total"}
+var rmaItemFrozenFields = []string{"rma_request_id", "product_id", "product_variant_id", "quantity", "unit_price", "line_total"}
 
 // RmaItemConfig wires the generic RmaItem writes: the payload normalizers,
 // and the rule that a decided request keeps the lines it was decided on.
@@ -84,12 +86,19 @@ func (s *Service) guardItemUpdate(ctx context.Context, id string, merged map[str
 		return err
 	}
 	if decidedRmaStatuses[status] {
+		if status == rmatypes.StatusClosed {
+			return apperr.Conflict("lines of a closed RMA request cannot be changed")
+		}
 		for _, f := range rmaItemFrozenFields {
 			if !sameRmaItemValue(merged[f], stored[f]) {
 				return apperr.Conflict(f + " of a line cannot change once its RMA request is " + status)
 			}
 		}
 		return nil
+	}
+	// Another product is another line of the sale or invoice, or none of them.
+	if !sameRmaItemValue(merged["product_id"], stored["product_id"]) || !sameRmaItemValue(merged["product_variant_id"], stored["product_variant_id"]) {
+		merged["source_line"] = nil
 	}
 	// A line moved to another request joins it as a new line would.
 	if conv.AsString(merged["rma_request_id"]) != conv.AsString(stored["rma_request_id"]) {

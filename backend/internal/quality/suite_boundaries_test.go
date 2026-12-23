@@ -14,6 +14,7 @@ import (
 	"testing"
 
 	"github.com/LinearBits/linear-erp/internal/platform/app"
+	"github.com/LinearBits/linear-erp/internal/platform/entitypolicy"
 	"github.com/LinearBits/linear-erp/internal/platform/pluginkit"
 	"github.com/LinearBits/linear-erp/internal/suites"
 	"github.com/LinearBits/linear-erp/internal/suites/ownership"
@@ -184,6 +185,27 @@ func TestSuiteBoundaries_NoCrossSuiteRequiresOrDependsOn(t *testing.T) {
 }
 
 var sqlTableClauseRe = regexp.MustCompile(`(?i)\b(?:FROM|JOIN|INTO|UPDATE)\s+([a-z_][a-z0-9_]*)\b`)
+
+// TestSuiteBoundaries_ExtendsNameARealEntity: a module extends another
+// module's record by name only, so a name nobody owns would never run.
+func TestSuiteBoundaries_ExtendsNameARealEntity(t *testing.T) {
+	if err := app.BootstrapPluginsForTest(); err != nil {
+		t.Fatalf("bootstrap plugins: %v", err)
+	}
+	owners := make(map[string]string)
+	for _, m := range pluginkit.All() {
+		for _, entity := range m.Entities {
+			owners[entitypolicy.NormalizeEntity(entity.Name)] = m.ID
+		}
+	}
+	for _, m := range pluginkit.All() {
+		for _, extension := range m.Extends {
+			if owner := owners[extension.Entity]; owner == "" || owner == m.ID {
+				t.Errorf("%s extends %q, which belongs to %q; name a record of another module", m.ID, extension.Entity, owner)
+			}
+		}
+	}
+}
 
 // knownCrossSuiteRawSQL baselines existing cross-suite table touches in shared Postgres SQL
 // so new cross-suite raw SQL queries are rejected unless routed through plugincaps/outbox.

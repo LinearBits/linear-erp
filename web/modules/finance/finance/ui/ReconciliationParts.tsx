@@ -26,6 +26,7 @@ export function StatementImportPreview({
   accountName,
   importing,
   money,
+  onSwap,
   onCancel,
   onImport,
 }: {
@@ -33,6 +34,8 @@ export function StatementImportPreview({
   readonly accountName: string;
   readonly importing: boolean;
   readonly money: (value: number) => string;
+  /** Turns money in into money out and back, for files that list charges as positive. */
+  readonly onSwap: () => void;
   readonly onCancel: () => void;
   readonly onImport: () => void;
 }) {
@@ -71,6 +74,9 @@ export function StatementImportPreview({
           <>
             <Btn variant="ghost" onClick={onCancel} disabled={importing}>
               Cancel
+            </Btn>
+            <Btn variant="quiet" onClick={onSwap} disabled={importing}>
+              Swap money in and out
             </Btn>
             <Btn variant="primary" onClick={onImport} loading={importing}>
               {importing ? 'Importing…' : `Import to ${accountName || 'the account'}`}

@@ -125,6 +125,9 @@
           "format": "date-time",
           "type": "string"
         },
+        "booked_online": {
+          "type": "boolean"
+        },
         "booker_profile_id": {
           "format": "uuid",
           "type": "string"
@@ -132,7 +135,25 @@
         "booking_origin": {
           "type": "string"
         },
+        "cancellation_document_id": {
+          "type": "string"
+        },
+        "cancellation_fee": {
+          "type": "number"
+        },
+        "cancellation_note": {
+          "type": "string"
+        },
         "cancellation_reason": {
+          "type": "string"
+        },
+        "cancellation_refund_percent": {
+          "type": "number"
+        },
+        "cancellation_settled_by": {
+          "type": "string"
+        },
+        "cancellation_status": {
           "type": "string"
         },
         "cancelled_at": {
@@ -210,6 +231,9 @@
           "format": "date-time",
           "type": "string"
         },
+        "online_request_id": {
+          "type": "string"
+        },
         "owner_profile_id": {
           "format": "uuid",
           "type": "string"
@@ -217,6 +241,7 @@
         "price": {
           "type": "number"
         },
+        "raw_payload": {},
         "sale_id": {
           "type": "string"
         },
@@ -510,8 +535,22 @@
           "format": "date-time",
           "type": "string"
         },
+        "clock_in_register_id": {
+          "type": "string",
+          "x-ref-entity": "register"
+        },
+        "clock_in_source": {
+          "type": "string"
+        },
         "clock_out": {
           "format": "date-time",
+          "type": "string"
+        },
+        "clock_out_register_id": {
+          "type": "string",
+          "x-ref-entity": "register"
+        },
+        "clock_out_source": {
           "type": "string"
         },
         "company_id": {
@@ -552,6 +591,10 @@
           "format": "uuid",
           "type": "string",
           "x-ref-entity": "tenant"
+        },
+        "timesheet_locked_id": {
+          "type": "string",
+          "x-ref-entity": "timesheet"
         },
         "updated_at": {
           "format": "date-time",
@@ -919,6 +962,167 @@
       ],
       "type": "object"
     },
+    "Entity_Bankrule": {
+      "description": "Entity record for bankrule",
+      "properties": {
+        "account_id": {
+          "type": "string",
+          "x-ref-entity": "account"
+        },
+        "company_id": {
+          "type": "string",
+          "x-ref-entity": "company"
+        },
+        "created_at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "created_by": {
+          "type": "string"
+        },
+        "created_by_id": {
+          "type": "string"
+        },
+        "deleted_at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "direction": {
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        },
+        "is_active": {
+          "type": "boolean"
+        },
+        "match_text": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "note": {
+          "type": "string"
+        },
+        "raw_payload": {},
+        "target_account_id": {
+          "type": "string",
+          "x-ref-entity": "account"
+        },
+        "tenant_id": {
+          "format": "uuid",
+          "type": "string"
+        },
+        "updated_at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "version": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "match_text",
+        "target_account_id"
+      ],
+      "type": "object"
+    },
+    "Entity_Banksignoff": {
+      "description": "Entity record for banksignoff",
+      "properties": {
+        "account_id": {
+          "type": "string",
+          "x-ref-entity": "account"
+        },
+        "book_balance": {
+          "type": "number"
+        },
+        "closing_balance": {
+          "type": "number"
+        },
+        "company_id": {
+          "type": "string",
+          "x-ref-entity": "company"
+        },
+        "completed_at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "completed_by_id": {
+          "type": "string"
+        },
+        "created_at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "earlier_ledger_ids": {
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        },
+        "notes": {
+          "type": "string"
+        },
+        "opening_balance": {
+          "type": "number"
+        },
+        "outstanding": {},
+        "outstanding_total": {
+          "type": "number"
+        },
+        "period_start": {
+          "format": "date",
+          "type": "string"
+        },
+        "reopen_reason": {
+          "type": "string"
+        },
+        "reopened_at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "reopened_by_id": {
+          "type": "string"
+        },
+        "statement_date": {
+          "format": "date",
+          "type": "string"
+        },
+        "statement_lines": {
+          "type": "integer"
+        },
+        "statement_total": {
+          "type": "number"
+        },
+        "status": {
+          "type": "string"
+        },
+        "tenant_id": {
+          "format": "uuid",
+          "type": "string"
+        },
+        "updated_at": {
+          "format": "date-time",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "account_id",
+        "period_start",
+        "statement_date",
+        "opening_balance",
+        "closing_balance",
+        "statement_total",
+        "book_balance",
+        "outstanding_total"
+      ],
+      "type": "object"
+    },
     "Entity_Batch": {
       "description": "Entity record for batch",
       "properties": {
@@ -972,7 +1176,8 @@
           "default": "active",
           "enum": [
             "active",
-            "depleted"
+            "depleted",
+            "on_hold"
           ],
           "type": "string"
         },
@@ -2165,11 +2370,22 @@
         "created_by_id": {
           "type": "string"
         },
+        "credit_note_id": {
+          "type": "string",
+          "x-ref-entity": "invoice"
+        },
         "deleted_at": {
           "format": "date-time",
           "type": "string"
         },
         "description": {
+          "type": "string"
+        },
+        "earn_on": {
+          "type": "string"
+        },
+        "earned_date": {
+          "format": "date",
           "type": "string"
         },
         "employee_id": {
@@ -2179,8 +2395,15 @@
         "entry_type": {
           "type": "string"
         },
+        "event_key": {
+          "type": "string"
+        },
         "id": {
           "type": "string"
+        },
+        "invoice_id": {
+          "type": "string",
+          "x-ref-entity": "invoice"
         },
         "logic_rule_id": {
           "type": "string"
@@ -2203,6 +2426,10 @@
         },
         "payment_reference": {
           "type": "string"
+        },
+        "payroll_item_id": {
+          "type": "string",
+          "x-ref-entity": "payrollpayitem"
         },
         "raw_payload": {},
         "return_id": {
@@ -2291,6 +2518,9 @@
           "type": "string"
         },
         "description": {
+          "type": "string"
+        },
+        "earn_on": {
           "type": "string"
         },
         "effective_from": {
@@ -2622,6 +2852,9 @@
         "id": {
           "type": "string"
         },
+        "kind": {
+          "type": "string"
+        },
         "name": {
           "type": "string"
         },
@@ -2887,6 +3120,10 @@
         "allow_credit": {
           "type": "boolean"
         },
+        "anonymized_at": {
+          "format": "date-time",
+          "type": "string"
+        },
         "archive_reason": {
           "type": "string"
         },
@@ -2947,6 +3184,7 @@
         "credit_limit": {
           "type": "number"
         },
+        "custom_fields": {},
         "custom_offers": {},
         "customer_category": {
           "type": "string"
@@ -3025,6 +3263,14 @@
         },
         "loyalty_tier": {
           "type": "string"
+        },
+        "merged_at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "merged_into_id": {
+          "type": "string",
+          "x-ref-entity": "customer"
         },
         "mobile": {
           "type": "string"
@@ -3130,11 +3376,227 @@
         },
         "whatsapp": {
           "type": "string"
+        },
+        "withholding_type_id": {
+          "type": "string",
+          "x-ref-entity": "withholdingtype"
         }
       },
       "required": [
         "id",
         "full_name"
+      ],
+      "type": "object"
+    },
+    "Entity_Customercampaign": {
+      "description": "Entity record for customercampaign",
+      "properties": {
+        "button_label": {
+          "type": "string"
+        },
+        "button_url": {
+          "type": "string"
+        },
+        "company_id": {
+          "type": "string"
+        },
+        "created_at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "created_by": {
+          "type": "string"
+        },
+        "created_by_id": {
+          "type": "string"
+        },
+        "deleted_at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "finished_at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        },
+        "is_sample": {
+          "type": "boolean"
+        },
+        "message": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "people_count": {
+          "type": "integer"
+        },
+        "segment_id": {
+          "type": "string",
+          "x-ref-entity": "customersegment"
+        },
+        "sent_count": {
+          "type": "integer"
+        },
+        "started_at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "started_by_id": {
+          "type": "string"
+        },
+        "status": {
+          "default": "draft",
+          "enum": [
+            "draft",
+            "sending",
+            "sent",
+            "stopped"
+          ],
+          "type": "string"
+        },
+        "subject": {
+          "type": "string"
+        },
+        "tenant_id": {
+          "format": "uuid",
+          "type": "string"
+        },
+        "updated_at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "version": {
+          "type": "integer"
+        },
+        "waiting_for": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "name"
+      ],
+      "type": "object"
+    },
+    "Entity_Customerenquiry": {
+      "description": "Entity record for customerenquiry",
+      "properties": {
+        "archive_reason": {
+          "type": "string"
+        },
+        "archived": {
+          "type": "boolean"
+        },
+        "archived_at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "archived_by_id": {
+          "type": "string"
+        },
+        "closed_at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "company_id": {
+          "type": "string"
+        },
+        "created_at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "created_by": {
+          "type": "string"
+        },
+        "created_by_id": {
+          "type": "string"
+        },
+        "customer_id": {
+          "type": "string",
+          "x-ref-entity": "customer"
+        },
+        "deleted_at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "email": {
+          "type": "string"
+        },
+        "expected_value": {
+          "type": "number"
+        },
+        "id": {
+          "type": "string"
+        },
+        "is_sample": {
+          "type": "boolean"
+        },
+        "lost_reason": {
+          "type": "string"
+        },
+        "next_step": {
+          "type": "string"
+        },
+        "next_step_on": {
+          "format": "date",
+          "type": "string"
+        },
+        "notes": {
+          "type": "string"
+        },
+        "organisation": {
+          "type": "string"
+        },
+        "owner_id": {
+          "type": "string"
+        },
+        "person_name": {
+          "type": "string"
+        },
+        "phone": {
+          "type": "string"
+        },
+        "quotation_id": {
+          "type": "string"
+        },
+        "quotation_number": {
+          "type": "string"
+        },
+        "source": {
+          "type": "string"
+        },
+        "status": {
+          "default": "new",
+          "enum": [
+            "new",
+            "contacted",
+            "quoted",
+            "won",
+            "lost"
+          ],
+          "type": "string"
+        },
+        "tenant_id": {
+          "format": "uuid",
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        },
+        "updated_at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "version": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "id",
+        "title"
       ],
       "type": "object"
     },
@@ -3231,6 +3693,9 @@
         "channel": {
           "type": "string"
         },
+        "collection_outcome": {
+          "type": "string"
+        },
         "company_id": {
           "type": "string",
           "x-ref-entity": "company"
@@ -3270,6 +3735,13 @@
           "format": "date-time",
           "type": "string"
         },
+        "followed_up_at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "followed_up_by": {
+          "type": "string"
+        },
         "id": {
           "type": "string"
         },
@@ -3284,6 +3756,10 @@
           "type": "string"
         },
         "performed_by_name": {
+          "type": "string"
+        },
+        "promised_date": {
+          "format": "date",
           "type": "string"
         },
         "shared_with_customer": {
@@ -3379,8 +3855,23 @@
         "name": {
           "type": "string"
         },
+        "next_refresh_at": {
+          "format": "date-time",
+          "type": "string"
+        },
         "raw_payload": {},
         "recommended_actions": {},
+        "refresh_problem": {
+          "type": "string"
+        },
+        "refreshed_at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "rules": {},
+        "rules_match": {
+          "type": "string"
+        },
         "status": {
           "default": "active",
           "enum": [
@@ -3471,6 +3962,9 @@
         "description": {
           "type": "string"
         },
+        "email_invoices": {
+          "type": "string"
+        },
         "id": {
           "type": "string"
         },
@@ -3485,6 +3979,9 @@
           "format": "date",
           "type": "string"
         },
+        "payment_terms": {
+          "type": "string"
+        },
         "plan_id": {
           "type": "string",
           "x-ref-entity": "subscriptionplan"
@@ -3492,6 +3989,7 @@
         "plan_name": {
           "type": "string"
         },
+        "raw_payload": {},
         "started_at": {
           "format": "date-time",
           "type": "string"
@@ -4278,6 +4776,16 @@
         "address": {
           "type": "string"
         },
+        "allowed_register_ids": {
+          "type": "string"
+        },
+        "allowed_warehouse_ids": {
+          "type": "string"
+        },
+        "anonymized_at": {
+          "format": "date-time",
+          "type": "string"
+        },
         "archive_reason": {
           "type": "string"
         },
@@ -4323,6 +4831,7 @@
         "created_by_id": {
           "type": "string"
         },
+        "custom_fields": {},
         "date_of_birth": {
           "format": "date",
           "type": "string"
@@ -4397,6 +4906,9 @@
           "format": "date-time",
           "type": "string"
         },
+        "leaving_status": {
+          "type": "string"
+        },
         "manager_id": {
           "type": "string",
           "x-ref-entity": "employee"
@@ -4408,6 +4920,9 @@
           "type": "string"
         },
         "notes": {
+          "type": "string"
+        },
+        "overtime_pay": {
           "type": "string"
         },
         "personal_email": {
@@ -4493,6 +5008,275 @@
       ],
       "type": "object"
     },
+    "Entity_Employeedocument": {
+      "description": "Entity record for employeedocument",
+      "properties": {
+        "company_id": {
+          "type": "string",
+          "x-ref-entity": "company"
+        },
+        "created_at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "created_by_id": {
+          "type": "string"
+        },
+        "deleted_at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "doc_type": {
+          "type": "string"
+        },
+        "employee_id": {
+          "type": "string",
+          "x-ref-entity": "employee"
+        },
+        "expires_on": {
+          "format": "date",
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        },
+        "id_number": {
+          "type": "string"
+        },
+        "issued_on": {
+          "format": "date",
+          "type": "string"
+        },
+        "notes": {
+          "type": "string"
+        },
+        "rejection_reason": {
+          "type": "string"
+        },
+        "status": {
+          "default": "pending",
+          "enum": [
+            "pending",
+            "verified",
+            "rejected"
+          ],
+          "type": "string"
+        },
+        "tenant_id": {
+          "format": "uuid",
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        },
+        "updated_at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "updated_by_id": {
+          "type": "string"
+        },
+        "verified_at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "verified_by_id": {
+          "type": "string"
+        },
+        "version": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "id",
+        "employee_id",
+        "doc_type"
+      ],
+      "type": "object"
+    },
+    "Entity_Employeeloan": {
+      "description": "Entity record for employeeloan",
+      "properties": {
+        "approved_at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "approved_by": {
+          "type": "string"
+        },
+        "company_id": {
+          "type": "string",
+          "x-ref-entity": "company"
+        },
+        "created_at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "created_by_id": {
+          "type": "string"
+        },
+        "decision_note": {
+          "type": "string"
+        },
+        "deleted_at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "employee_id": {
+          "type": "string",
+          "x-ref-entity": "employee"
+        },
+        "first_deduction_date": {
+          "format": "date",
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        },
+        "installment_amount": {
+          "type": "number"
+        },
+        "journal_id": {
+          "type": "string"
+        },
+        "kind": {
+          "type": "string"
+        },
+        "outstanding": {
+          "type": "number"
+        },
+        "paid_out_on": {
+          "format": "date",
+          "type": "string"
+        },
+        "payment_account_id": {
+          "type": "string"
+        },
+        "payment_method": {
+          "type": "string"
+        },
+        "payment_reference": {
+          "type": "string"
+        },
+        "principal": {
+          "type": "number"
+        },
+        "reason": {
+          "type": "string"
+        },
+        "status": {
+          "default": "requested",
+          "enum": [
+            "requested",
+            "approved",
+            "active",
+            "settled",
+            "written_off",
+            "rejected",
+            "cancelled"
+          ],
+          "type": "string"
+        },
+        "tenant_id": {
+          "format": "uuid",
+          "type": "string"
+        },
+        "updated_at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "updated_by_id": {
+          "type": "string"
+        },
+        "version": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "id",
+        "employee_id",
+        "principal",
+        "installment_amount",
+        "first_deduction_date"
+      ],
+      "type": "object"
+    },
+    "Entity_Employeeloanentry": {
+      "description": "Entity record for employeeloanentry",
+      "properties": {
+        "amount": {
+          "type": "number"
+        },
+        "company_id": {
+          "type": "string",
+          "x-ref-entity": "company"
+        },
+        "created_at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "created_by_id": {
+          "type": "string"
+        },
+        "entry_date": {
+          "format": "date",
+          "type": "string"
+        },
+        "entry_type": {
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        },
+        "journal_id": {
+          "type": "string"
+        },
+        "loan_id": {
+          "type": "string",
+          "x-ref-entity": "employeeloan"
+        },
+        "pay_item_id": {
+          "type": "string",
+          "x-ref-entity": "payrollpayitem"
+        },
+        "payment_account_id": {
+          "type": "string"
+        },
+        "payment_method": {
+          "type": "string"
+        },
+        "payroll_run_id": {
+          "type": "string",
+          "x-ref-entity": "payrollrun"
+        },
+        "reason": {
+          "type": "string"
+        },
+        "reference": {
+          "type": "string"
+        },
+        "reverses_entry_id": {
+          "type": "string",
+          "x-ref-entity": "employeeloanentry"
+        },
+        "tenant_id": {
+          "format": "uuid",
+          "type": "string"
+        },
+        "updated_at": {
+          "format": "date-time",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "loan_id",
+        "entry_type",
+        "amount",
+        "entry_date"
+      ],
+      "type": "object"
+    },
     "Entity_Employeesalarycomponent": {
       "description": "Entity record for employeesalarycomponent",
       "properties": {
@@ -4518,6 +5302,10 @@
           "type": "string",
           "x-ref-entity": "employee"
         },
+        "ends_on": {
+          "format": "date",
+          "type": "string"
+        },
         "id": {
           "type": "string"
         },
@@ -4533,6 +5321,10 @@
         "salary_component_id": {
           "type": "string",
           "x-ref-entity": "salarycomponent"
+        },
+        "starts_on": {
+          "format": "date",
+          "type": "string"
         },
         "tenant_id": {
           "format": "uuid",
@@ -4554,6 +5346,73 @@
         "id",
         "salary_component_id",
         "employee_id"
+      ],
+      "type": "object"
+    },
+    "Entity_Employmentcontract": {
+      "description": "Entity record for employmentcontract",
+      "properties": {
+        "company_id": {
+          "type": "string",
+          "x-ref-entity": "company"
+        },
+        "contract_type": {
+          "type": "string"
+        },
+        "created_at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "created_by_id": {
+          "type": "string"
+        },
+        "deleted_at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "employee_id": {
+          "type": "string",
+          "x-ref-entity": "employee"
+        },
+        "ends_on": {
+          "format": "date",
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        },
+        "notes": {
+          "type": "string"
+        },
+        "notice_days": {
+          "type": "integer"
+        },
+        "reference": {
+          "type": "string"
+        },
+        "starts_on": {
+          "format": "date",
+          "type": "string"
+        },
+        "tenant_id": {
+          "format": "uuid",
+          "type": "string"
+        },
+        "updated_at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "updated_by_id": {
+          "type": "string"
+        },
+        "version": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "id",
+        "employee_id",
+        "starts_on"
       ],
       "type": "object"
     },
@@ -5015,6 +5874,10 @@
           "type": "string",
           "x-ref-entity": "company"
         },
+        "cost_center_id": {
+          "type": "string",
+          "x-ref-entity": "costcenter"
+        },
         "created_at": {
           "format": "date-time",
           "type": "string"
@@ -5062,6 +5925,15 @@
           ],
           "type": "string"
         },
+        "supplier_id": {
+          "type": "string"
+        },
+        "supplier_name": {
+          "type": "string"
+        },
+        "tax_amount": {
+          "type": "number"
+        },
         "tenant_id": {
           "format": "uuid",
           "type": "string",
@@ -5076,6 +5948,176 @@
         "id",
         "amount",
         "category"
+      ],
+      "type": "object"
+    },
+    "Entity_Finalsettlement": {
+      "description": "Entity record for finalsettlement",
+      "properties": {
+        "approved_at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "approved_by": {
+          "type": "string"
+        },
+        "cancel_reason": {
+          "type": "string"
+        },
+        "cancelled_at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "cancelled_by": {
+          "type": "string"
+        },
+        "company_id": {
+          "type": "string",
+          "x-ref-entity": "company"
+        },
+        "created_at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "currency": {
+          "type": "string"
+        },
+        "day_pay": {
+          "type": "number"
+        },
+        "employee_id": {
+          "type": "string",
+          "x-ref-entity": "employee"
+        },
+        "id": {
+          "type": "string"
+        },
+        "last_day": {
+          "format": "date",
+          "type": "string"
+        },
+        "leaving_as": {
+          "type": "string"
+        },
+        "month_pay": {
+          "type": "number"
+        },
+        "notes": {
+          "type": "string"
+        },
+        "prepared_at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "prepared_by": {
+          "type": "string"
+        },
+        "service_start": {
+          "format": "date",
+          "type": "string"
+        },
+        "service_years": {
+          "type": "number"
+        },
+        "status": {
+          "default": "draft",
+          "enum": [
+            "draft",
+            "approved",
+            "cancelled"
+          ],
+          "type": "string"
+        },
+        "tenant_id": {
+          "format": "uuid",
+          "type": "string"
+        },
+        "total_deductions": {
+          "type": "number"
+        },
+        "total_pay": {
+          "type": "number"
+        },
+        "updated_at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "version": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "id",
+        "employee_id",
+        "service_start",
+        "last_day",
+        "leaving_as",
+        "service_years",
+        "month_pay",
+        "day_pay",
+        "currency",
+        "prepared_by"
+      ],
+      "type": "object"
+    },
+    "Entity_Finalsettlementline": {
+      "description": "Entity record for finalsettlementline",
+      "properties": {
+        "amount": {
+          "type": "number"
+        },
+        "company_id": {
+          "type": "string",
+          "x-ref-entity": "company"
+        },
+        "created_at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "days": {
+          "type": "number"
+        },
+        "detail": {
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        },
+        "is_taxable": {
+          "type": "boolean"
+        },
+        "leave_type_id": {
+          "type": "string",
+          "x-ref-entity": "leavetype"
+        },
+        "leave_year": {
+          "type": "integer"
+        },
+        "line_type": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "settlement_id": {
+          "type": "string",
+          "x-ref-entity": "finalsettlement"
+        },
+        "sort_order": {
+          "type": "integer"
+        },
+        "tenant_id": {
+          "format": "uuid",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "settlement_id",
+        "sort_order",
+        "line_type",
+        "name",
+        "amount"
       ],
       "type": "object"
     },
@@ -5193,6 +6235,10 @@
           "type": "string",
           "x-ref-entity": "company"
         },
+        "cost_center_id": {
+          "type": "string",
+          "x-ref-entity": "costcenter"
+        },
         "created_at": {
           "format": "date-time",
           "type": "string"
@@ -5200,6 +6246,7 @@
         "current_value": {
           "type": "number"
         },
+        "custom_fields": {},
         "deleted_at": {
           "format": "date-time",
           "type": "string"
@@ -5231,6 +6278,12 @@
           "type": "string"
         },
         "raw_payload": {},
+        "source_invoice_id": {
+          "type": "string"
+        },
+        "source_invoice_line": {
+          "type": "integer"
+        },
         "status": {
           "default": "draft",
           "enum": [
@@ -5255,7 +6308,10 @@
         }
       },
       "required": [
-        "id"
+        "id",
+        "asset_code",
+        "name",
+        "category"
       ],
       "type": "object"
     },
@@ -5504,6 +6560,109 @@
         "period_start",
         "period_end",
         "product_id"
+      ],
+      "type": "object"
+    },
+    "Entity_Fundtransfer": {
+      "description": "Entity record for fundtransfer",
+      "properties": {
+        "amount": {
+          "type": "number"
+        },
+        "company_id": {
+          "type": "string",
+          "x-ref-entity": "company"
+        },
+        "created_at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "created_by_id": {
+          "type": "string"
+        },
+        "currency": {
+          "type": "string"
+        },
+        "fee_account_id": {
+          "type": "string",
+          "x-ref-entity": "account"
+        },
+        "fee_amount": {
+          "type": "number"
+        },
+        "from_account_id": {
+          "type": "string",
+          "x-ref-entity": "account"
+        },
+        "id": {
+          "type": "string"
+        },
+        "journal_id": {
+          "type": "string",
+          "x-ref-entity": "journalentry"
+        },
+        "kind": {
+          "type": "string"
+        },
+        "notes": {
+          "type": "string"
+        },
+        "received_amount": {
+          "type": "number"
+        },
+        "received_currency": {
+          "type": "string"
+        },
+        "reference": {
+          "type": "string"
+        },
+        "status": {
+          "type": "string"
+        },
+        "tenant_id": {
+          "format": "uuid",
+          "type": "string"
+        },
+        "to_account_id": {
+          "type": "string",
+          "x-ref-entity": "account"
+        },
+        "transfer_date": {
+          "format": "date",
+          "type": "string"
+        },
+        "transfer_number": {
+          "type": "string"
+        },
+        "updated_at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "void_journal_id": {
+          "type": "string",
+          "x-ref-entity": "journalentry"
+        },
+        "void_reason": {
+          "type": "string"
+        },
+        "voided_at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "voided_by_id": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "transfer_number",
+        "transfer_date",
+        "from_account_id",
+        "to_account_id",
+        "amount",
+        "currency",
+        "received_amount",
+        "received_currency"
       ],
       "type": "object"
     },
@@ -5913,6 +7072,9 @@
         "archived_by_id": {
           "type": "string"
         },
+        "attempts": {
+          "type": "integer"
+        },
         "company_id": {
           "type": "string",
           "x-ref-entity": "company"
@@ -5936,6 +7098,9 @@
         },
         "deleted_at": {
           "format": "date-time",
+          "type": "string"
+        },
+        "entity": {
           "type": "string"
         },
         "entity_label": {
@@ -5966,7 +7131,20 @@
         "is_sample": {
           "type": "boolean"
         },
+        "kept_records": {
+          "type": "integer"
+        },
+        "last_run_at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "match_field": {
+          "type": "string"
+        },
         "metadata": {},
+        "on_match": {
+          "type": "string"
+        },
         "processed_records": {
           "type": "integer"
         },
@@ -5974,19 +7152,30 @@
           "type": "number"
         },
         "raw_payload": {},
+        "request_key": {
+          "type": "string"
+        },
+        "skipped_records": {
+          "type": "integer"
+        },
         "started_at": {
           "format": "date-time",
+          "type": "string"
+        },
+        "started_by_id": {
           "type": "string"
         },
         "status": {
           "default": "pending",
           "enum": [
+            "draft",
             "pending",
             "in_progress",
             "completed",
             "partial",
             "failed",
             "cancelled",
+            "rolling_back",
             "rolled_back"
           ],
           "type": "string"
@@ -6005,9 +7194,26 @@
         "total_records": {
           "type": "integer"
         },
+        "undo_until": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "undone_at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "undone_by_id": {
+          "type": "string"
+        },
+        "undone_records": {
+          "type": "integer"
+        },
         "updated_at": {
           "format": "date-time",
           "type": "string"
+        },
+        "updated_records": {
+          "type": "integer"
         },
         "version": {
           "type": "integer"
@@ -6034,6 +7240,10 @@
           "type": "string",
           "x-ref-entity": "company"
         },
+        "cost_center_id": {
+          "type": "string",
+          "x-ref-entity": "costcenter"
+        },
         "created_at": {
           "format": "date-time",
           "type": "string"
@@ -6051,6 +7261,7 @@
         "currency": {
           "type": "string"
         },
+        "custom_fields": {},
         "customer_address": {
           "type": "string"
         },
@@ -6107,6 +7318,9 @@
         "invoice_type": {
           "type": "string"
         },
+        "is_opening": {
+          "type": "boolean"
+        },
         "is_sample": {
           "type": "boolean"
         },
@@ -6120,6 +7334,10 @@
         "items": {},
         "notes": {
           "type": "string"
+        },
+        "opening_balance_id": {
+          "type": "string",
+          "x-ref-entity": "openingbalance"
         },
         "paid_at": {
           "format": "date-time",
@@ -6152,6 +7370,10 @@
         "sales_order_id": {
           "type": "string",
           "x-ref-entity": "salesorder"
+        },
+        "sales_rep_id": {
+          "type": "string",
+          "x-ref-entity": "employee"
         },
         "service_period_end": {
           "format": "date",
@@ -6585,6 +7807,10 @@
     "Entity_Journalentry": {
       "description": "Entity record for journalentry",
       "properties": {
+        "auto_reverse_on": {
+          "format": "date",
+          "type": "string"
+        },
         "company_id": {
           "type": "string",
           "x-ref-entity": "company"
@@ -6649,12 +7875,18 @@
           "type": "string"
         },
         "raw_payload": {},
+        "recurring_auto_post": {
+          "type": "boolean"
+        },
         "recurring_end_date": {
           "format": "date",
           "type": "string"
         },
         "recurring_frequency": {
           "type": "string"
+        },
+        "recurring_last_amount": {
+          "type": "number"
         },
         "recurring_next_date": {
           "format": "date",
@@ -6674,6 +7906,9 @@
           "type": "string"
         },
         "reference_type": {
+          "type": "string"
+        },
+        "schedule_problem": {
           "type": "string"
         },
         "status": {
@@ -6780,6 +8015,9 @@
         "archived_by_id": {
           "type": "string"
         },
+        "bill_reference": {
+          "type": "string"
+        },
         "company_id": {
           "type": "string",
           "x-ref-entity": "company"
@@ -6803,6 +8041,16 @@
           "type": "string"
         },
         "raw_payload": {},
+        "reversal_reason": {
+          "type": "string"
+        },
+        "reversed_at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "reversed_by_id": {
+          "type": "string"
+        },
         "status": {
           "type": "string"
         },
@@ -7099,6 +8347,9 @@
         "is_sample": {
           "type": "boolean"
         },
+        "leaving_payout": {
+          "type": "string"
+        },
         "min_notice_days": {
           "type": "integer"
         },
@@ -7338,6 +8589,9 @@
         "archived_by_id": {
           "type": "string"
         },
+        "block_archive_with_points": {
+          "type": "boolean"
+        },
         "company_id": {
           "type": "string",
           "x-ref-entity": "company"
@@ -7386,6 +8640,9 @@
         "updated_at": {
           "format": "date-time",
           "type": "string"
+        },
+        "welcome_points": {
+          "type": "number"
         }
       },
       "required": [
@@ -7620,8 +8877,17 @@
         "name": {
           "type": "string"
         },
+        "period_months": {
+          "type": "integer"
+        },
         "points_required": {
           "type": "number"
+        },
+        "price": {
+          "type": "number"
+        },
+        "product_id": {
+          "type": "string"
         },
         "status": {
           "type": "string"
@@ -7851,6 +9117,75 @@
       },
       "required": [
         "id"
+      ],
+      "type": "object"
+    },
+    "Entity_Openingbalance": {
+      "description": "Entity record for openingbalance",
+      "properties": {
+        "company_id": {
+          "type": "string",
+          "x-ref-entity": "company"
+        },
+        "created_at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "created_by_id": {
+          "type": "string"
+        },
+        "cutover_date": {
+          "format": "date",
+          "type": "string"
+        },
+        "documents": {},
+        "id": {
+          "type": "string"
+        },
+        "journal_id": {
+          "type": "string",
+          "x-ref-entity": "journalentry"
+        },
+        "lines": {},
+        "posted_at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "posted_by_id": {
+          "type": "string"
+        },
+        "reversal_journal_id": {
+          "type": "string",
+          "x-ref-entity": "journalentry"
+        },
+        "reverse_reason": {
+          "type": "string"
+        },
+        "reversed_at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "reversed_by_id": {
+          "type": "string"
+        },
+        "revision": {
+          "type": "integer"
+        },
+        "status": {
+          "type": "string"
+        },
+        "tenant_id": {
+          "format": "uuid",
+          "type": "string"
+        },
+        "updated_at": {
+          "format": "date-time",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "cutover_date"
       ],
       "type": "object"
     },
@@ -8106,6 +9441,9 @@
           "format": "date-time",
           "type": "string"
         },
+        "payment_account_id": {
+          "type": "string"
+        },
         "payment_method": {
           "type": "string"
         },
@@ -8174,6 +9512,26 @@
         },
         "voided_by_id": {
           "type": "string"
+        },
+        "withholding_amount": {
+          "type": "number"
+        },
+        "withholding_base": {
+          "type": "number"
+        },
+        "withholding_certificate_date": {
+          "format": "date",
+          "type": "string"
+        },
+        "withholding_certificate_number": {
+          "type": "string"
+        },
+        "withholding_rate": {
+          "type": "number"
+        },
+        "withholding_type_id": {
+          "type": "string",
+          "x-ref-entity": "withholdingtype"
         }
       },
       "required": [
@@ -8213,6 +9571,9 @@
           "type": "string",
           "x-ref-entity": "leaverequest"
         },
+        "minutes": {
+          "type": "integer"
+        },
         "payroll_run_id": {
           "type": "string",
           "x-ref-entity": "payrollrun"
@@ -8220,6 +9581,9 @@
         "payslip_id": {
           "type": "string",
           "x-ref-entity": "payslip"
+        },
+        "reason": {
+          "type": "string"
         },
         "refunded_in_run_id": {
           "type": "string",
@@ -8284,6 +9648,271 @@
       ],
       "type": "object"
     },
+    "Entity_Payrollpaidday": {
+      "description": "Entity record for payrollpaidday",
+      "properties": {
+        "amount": {
+          "type": "number"
+        },
+        "company_id": {
+          "type": "string",
+          "x-ref-entity": "company"
+        },
+        "created_at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "employee_id": {
+          "type": "string",
+          "x-ref-entity": "employee"
+        },
+        "hours": {
+          "type": "number"
+        },
+        "id": {
+          "type": "string"
+        },
+        "kind": {
+          "type": "string"
+        },
+        "leave_request_id": {
+          "type": "string",
+          "x-ref-entity": "leaverequest"
+        },
+        "paid_day": {
+          "format": "date",
+          "type": "string"
+        },
+        "payroll_run_id": {
+          "type": "string",
+          "x-ref-entity": "payrollrun"
+        },
+        "payslip_id": {
+          "type": "string",
+          "x-ref-entity": "payslip"
+        },
+        "recovered_in_run_id": {
+          "type": "string",
+          "x-ref-entity": "payrollrun"
+        },
+        "status": {
+          "type": "string"
+        },
+        "tenant_id": {
+          "format": "uuid",
+          "type": "string"
+        },
+        "updated_at": {
+          "format": "date-time",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "employee_id",
+        "kind",
+        "paid_day",
+        "hours",
+        "amount",
+        "payroll_run_id",
+        "payslip_id"
+      ],
+      "type": "object"
+    },
+    "Entity_Payrollpayitem": {
+      "description": "Entity record for payrollpayitem",
+      "properties": {
+        "amount": {
+          "type": "number"
+        },
+        "approved_at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "approved_by": {
+          "type": "string"
+        },
+        "books_to": {
+          "type": "string"
+        },
+        "company_id": {
+          "type": "string",
+          "x-ref-entity": "company"
+        },
+        "correction_date": {
+          "format": "date",
+          "type": "string"
+        },
+        "correction_hours": {
+          "type": "number"
+        },
+        "created_at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "created_by_id": {
+          "type": "string"
+        },
+        "deleted_at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "effective_date": {
+          "format": "date",
+          "type": "string"
+        },
+        "employee_id": {
+          "type": "string",
+          "x-ref-entity": "employee"
+        },
+        "id": {
+          "type": "string"
+        },
+        "is_taxable": {
+          "type": "boolean"
+        },
+        "kind": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "paid_in_run_id": {
+          "type": "string",
+          "x-ref-entity": "payrollrun"
+        },
+        "payslip_id": {
+          "type": "string",
+          "x-ref-entity": "payslip"
+        },
+        "reason": {
+          "type": "string"
+        },
+        "source_id": {
+          "type": "string"
+        },
+        "source_line": {
+          "type": "integer"
+        },
+        "source_type": {
+          "type": "string"
+        },
+        "split_from_id": {
+          "type": "string",
+          "x-ref-entity": "payrollpayitem"
+        },
+        "status": {
+          "default": "draft",
+          "enum": [
+            "draft",
+            "approved",
+            "in_run",
+            "cancelled"
+          ],
+          "type": "string"
+        },
+        "tenant_id": {
+          "format": "uuid",
+          "type": "string"
+        },
+        "updated_at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "updated_by_id": {
+          "type": "string"
+        },
+        "version": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "id",
+        "employee_id",
+        "name",
+        "amount",
+        "effective_date"
+      ],
+      "type": "object"
+    },
+    "Entity_Payrollpayment": {
+      "description": "Entity record for payrollpayment",
+      "properties": {
+        "amount": {
+          "type": "number"
+        },
+        "company_id": {
+          "type": "string",
+          "x-ref-entity": "company"
+        },
+        "created_at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "created_by_id": {
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        },
+        "journal_id": {
+          "type": "string"
+        },
+        "kind": {
+          "type": "string"
+        },
+        "method": {
+          "type": "string"
+        },
+        "payment_account_id": {
+          "type": "string"
+        },
+        "payment_date": {
+          "format": "date",
+          "type": "string"
+        },
+        "payroll_run_id": {
+          "type": "string",
+          "x-ref-entity": "payrollrun"
+        },
+        "payslip_count": {
+          "type": "integer"
+        },
+        "payslip_id": {
+          "type": "string",
+          "x-ref-entity": "payslip"
+        },
+        "reason": {
+          "type": "string"
+        },
+        "reference": {
+          "type": "string"
+        },
+        "returns_payment_id": {
+          "type": "string",
+          "x-ref-entity": "payrollpayment"
+        },
+        "tenant_id": {
+          "format": "uuid",
+          "type": "string"
+        },
+        "updated_at": {
+          "format": "date-time",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "payroll_run_id",
+        "kind",
+        "method",
+        "amount",
+        "payment_date",
+        "payment_account_id",
+        "payslip_count"
+      ],
+      "type": "object"
+    },
     "Entity_Payrollremittance": {
       "description": "Entity record for payrollremittance",
       "properties": {
@@ -8345,6 +9974,10 @@
     "Entity_Payrollrun": {
       "description": "Entity record for payrollrun",
       "properties": {
+        "accrual_date": {
+          "format": "date",
+          "type": "string"
+        },
         "approved_at": {
           "format": "date-time",
           "type": "string"
@@ -8396,6 +10029,9 @@
         "payment_journal_id": {
           "type": "string"
         },
+        "pays_hourly_leave": {
+          "type": "boolean"
+        },
         "period_end": {
           "format": "date",
           "type": "string"
@@ -8407,12 +10043,16 @@
         "run_number": {
           "type": "string"
         },
+        "run_type": {
+          "type": "string"
+        },
         "status": {
           "default": "processing",
           "enum": [
             "processing",
             "calculated",
             "approved",
+            "partially_paid",
             "paid",
             "error",
             "cancelled"
@@ -8519,6 +10159,9 @@
     "Entity_Payslip": {
       "description": "Entity record for payslip",
       "properties": {
+        "advance_recovered": {
+          "type": "number"
+        },
         "base_salary": {
           "type": "number"
         },
@@ -8528,9 +10171,15 @@
         "benefit_deduction_pre_tax": {
           "type": "number"
         },
+        "commission_pay": {
+          "type": "number"
+        },
         "company_id": {
           "type": "string",
           "x-ref-entity": "company"
+        },
+        "cost_recovered": {
+          "type": "number"
         },
         "created_at": {
           "format": "date-time",
@@ -8559,14 +10208,31 @@
         "gross_pay": {
           "type": "number"
         },
+        "hourly_rate": {
+          "type": "number"
+        },
         "id": {
           "type": "string"
+        },
+        "is_hourly": {
+          "type": "boolean"
         },
         "net_pay": {
           "type": "number"
         },
         "notes": {
           "type": "string"
+        },
+        "one_off_taxable": {
+          "type": "number"
+        },
+        "paid_on": {
+          "format": "date",
+          "type": "string"
+        },
+        "payroll_payment_id": {
+          "type": "string",
+          "x-ref-entity": "payrollpayment"
         },
         "payroll_run_id": {
           "type": "string",
@@ -9028,6 +10694,9 @@
           "type": "string"
         },
         "notes": {
+          "type": "string"
+        },
+        "order_type": {
           "type": "string"
         },
         "ready_at": {
@@ -9631,6 +11300,7 @@
         "created_by_id": {
           "type": "string"
         },
+        "custom_fields": {},
         "default_price_list_id": {
           "type": "string",
           "x-ref-entity": "pricelist"
@@ -9680,6 +11350,12 @@
           "type": "boolean"
         },
         "isbn": {
+          "type": "string"
+        },
+        "item_code": {
+          "type": "string"
+        },
+        "item_code_list": {
           "type": "string"
         },
         "lead_time_days": {
@@ -10048,6 +11724,63 @@
       ],
       "type": "object"
     },
+    "Entity_Productwarehousesetting": {
+      "description": "Entity record for productwarehousesetting",
+      "properties": {
+        "bin_location": {
+          "type": "string"
+        },
+        "company_id": {
+          "type": "string",
+          "x-ref-entity": "company"
+        },
+        "created_at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "created_by_id": {
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        },
+        "max_stock_level": {
+          "type": "number"
+        },
+        "product_id": {
+          "type": "string",
+          "x-ref-entity": "product"
+        },
+        "product_variant_id": {
+          "type": "string",
+          "x-ref-entity": "productvariant"
+        },
+        "reorder_level": {
+          "type": "number"
+        },
+        "tenant_id": {
+          "format": "uuid",
+          "type": "string"
+        },
+        "updated_at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "updated_by_id": {
+          "type": "string"
+        },
+        "warehouse_id": {
+          "type": "string",
+          "x-ref-entity": "warehouse"
+        }
+      },
+      "required": [
+        "id",
+        "warehouse_id",
+        "product_id"
+      ],
+      "type": "object"
+    },
     "Entity_Project": {
       "description": "Entity record for project",
       "properties": {
@@ -10078,6 +11811,7 @@
           "format": "date-time",
           "type": "string"
         },
+        "custom_fields": {},
         "deleted_at": {
           "format": "date-time",
           "type": "string"
@@ -10175,6 +11909,7 @@
           "type": "integer"
         },
         "customer_group_ids": {},
+        "customer_segment_ids": {},
         "description": {
           "type": "string"
         },
@@ -10283,6 +12018,7 @@
         "currency": {
           "type": "string"
         },
+        "custom_fields": {},
         "deleted_at": {
           "format": "date-time",
           "type": "string"
@@ -10372,6 +12108,10 @@
         },
         "voided_by_id": {
           "type": "string"
+        },
+        "warehouse_id": {
+          "type": "string",
+          "x-ref-entity": "warehouse"
         }
       },
       "required": [
@@ -10414,6 +12154,12 @@
         "line_total": {
           "type": "number"
         },
+        "pack_price": {
+          "type": "number"
+        },
+        "pack_quantity": {
+          "type": "number"
+        },
         "product_id": {
           "type": "string",
           "x-ref-entity": "product"
@@ -10433,6 +12179,9 @@
         "received_quantity": {
           "type": "number"
         },
+        "supplier_sku": {
+          "type": "string"
+        },
         "tax_amount": {
           "type": "number"
         },
@@ -10447,6 +12196,9 @@
         "unit_price": {
           "type": "number"
         },
+        "units_per_pack": {
+          "type": "number"
+        },
         "updated_at": {
           "format": "date-time",
           "type": "string"
@@ -10455,6 +12207,76 @@
       "required": [
         "id",
         "purchase_order_id"
+      ],
+      "type": "object"
+    },
+    "Entity_Purchaserequest": {
+      "description": "Entity record for purchaserequest",
+      "properties": {
+        "company_id": {
+          "type": "string",
+          "x-ref-entity": "company"
+        },
+        "created_at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "created_by_id": {
+          "type": "string"
+        },
+        "decided_at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "decided_by": {
+          "type": "string"
+        },
+        "decision_reason": {
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        },
+        "items": {},
+        "needed_by": {
+          "format": "date",
+          "type": "string"
+        },
+        "notes": {
+          "type": "string"
+        },
+        "request_number": {
+          "type": "string"
+        },
+        "status": {
+          "default": "submitted",
+          "enum": [
+            "submitted",
+            "ordered",
+            "declined",
+            "cancelled"
+          ],
+          "type": "string"
+        },
+        "tenant_id": {
+          "format": "uuid",
+          "type": "string"
+        },
+        "updated_at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "updated_by_id": {
+          "type": "string"
+        },
+        "warehouse_id": {
+          "type": "string",
+          "x-ref-entity": "warehouse"
+        }
+      },
+      "required": [
+        "id",
+        "request_number"
       ],
       "type": "object"
     },
@@ -10496,6 +12318,12 @@
           "format": "date-time",
           "type": "string"
         },
+        "deposit_amount": {
+          "type": "number"
+        },
+        "deposit_percent": {
+          "type": "number"
+        },
         "discount_amount": {
           "type": "number"
         },
@@ -10519,6 +12347,10 @@
         "sales_order_id": {
           "type": "string",
           "x-ref-entity": "salesorder"
+        },
+        "sales_rep_id": {
+          "type": "string",
+          "x-ref-entity": "employee"
         },
         "status": {
           "default": "draft",
@@ -10800,6 +12632,130 @@
       ],
       "type": "object"
     },
+    "Entity_Recurringinvoice": {
+      "description": "Entity record for recurringinvoice",
+      "properties": {
+        "anchor_day": {
+          "type": "integer"
+        },
+        "auto_email": {
+          "type": "boolean"
+        },
+        "auto_issue": {
+          "type": "boolean"
+        },
+        "company_id": {
+          "type": "string",
+          "x-ref-entity": "company"
+        },
+        "created_at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "created_by_id": {
+          "type": "string"
+        },
+        "currency": {
+          "type": "string"
+        },
+        "customer_id": {
+          "type": "string",
+          "x-ref-entity": "customer"
+        },
+        "customer_name": {
+          "type": "string"
+        },
+        "deleted_at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "discount": {
+          "type": "number"
+        },
+        "end_date": {
+          "format": "date",
+          "type": "string"
+        },
+        "frequency": {
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        },
+        "items": {},
+        "last_invoice_id": {
+          "type": "string"
+        },
+        "last_run_on": {
+          "format": "date",
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "next_date": {
+          "format": "date",
+          "type": "string"
+        },
+        "notes": {
+          "type": "string"
+        },
+        "payment_terms": {
+          "type": "string"
+        },
+        "problem": {
+          "type": "string"
+        },
+        "reference": {
+          "type": "string"
+        },
+        "sales_rep_id": {
+          "type": "string",
+          "x-ref-entity": "employee"
+        },
+        "source_invoice_id": {
+          "type": "string"
+        },
+        "status": {
+          "default": "active",
+          "enum": [
+            "active",
+            "paused",
+            "ended"
+          ],
+          "type": "string"
+        },
+        "tenant_id": {
+          "format": "uuid",
+          "type": "string"
+        },
+        "terms": {
+          "type": "string"
+        },
+        "updated_at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "updated_by_id": {
+          "type": "string"
+        },
+        "version": {
+          "type": "integer"
+        },
+        "warehouse_id": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "customer_id",
+        "next_date",
+        "frequency",
+        "items"
+      ],
+      "type": "object"
+    },
     "Entity_Register": {
       "description": "Entity record for register",
       "properties": {
@@ -10954,6 +12910,9 @@
           "type": "string",
           "x-ref-entity": "company"
         },
+        "contact_email": {
+          "type": "string"
+        },
         "contact_phone": {
           "type": "string"
         },
@@ -10967,6 +12926,24 @@
         "customer_id": {
           "type": "string",
           "x-ref-entity": "customer"
+        },
+        "deposit_amount": {
+          "type": "number"
+        },
+        "deposit_move_id": {
+          "type": "string"
+        },
+        "deposit_note": {
+          "type": "string"
+        },
+        "deposit_payment_id": {
+          "type": "string"
+        },
+        "deposit_request_key": {
+          "type": "string"
+        },
+        "deposit_status": {
+          "type": "string"
         },
         "description": {
           "type": "string"
@@ -11005,6 +12982,9 @@
           "format": "uuid",
           "type": "string",
           "x-ref-entity": "tenant"
+        },
+        "turn_minutes": {
+          "type": "integer"
         },
         "updated_at": {
           "format": "date-time",
@@ -11289,7 +13269,14 @@
         "product_name": {
           "type": "string"
         },
+        "product_variant_id": {
+          "type": "string"
+        },
         "quantity": {
+          "type": "number"
+        },
+        "received": {},
+        "received_quantity": {
           "type": "number"
         },
         "rma_request_id": {
@@ -11298,6 +13285,9 @@
         },
         "sku": {
           "type": "string"
+        },
+        "source_line": {
+          "type": "integer"
         },
         "status": {
           "type": "string"
@@ -11356,6 +13346,16 @@
         "archived_by_id": {
           "type": "string"
         },
+        "close_reason": {
+          "type": "string"
+        },
+        "closed_at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "closed_by_id": {
+          "type": "string"
+        },
         "company_id": {
           "type": "string",
           "x-ref-entity": "company"
@@ -11365,6 +13365,18 @@
           "type": "string"
         },
         "created_by_id": {
+          "type": "string"
+        },
+        "credit_note_id": {
+          "type": "string"
+        },
+        "credit_note_number": {
+          "type": "string"
+        },
+        "credited_total": {
+          "type": "number"
+        },
+        "currency": {
           "type": "string"
         },
         "customer_id": {
@@ -11380,13 +13392,30 @@
         "id": {
           "type": "string"
         },
+        "invoice_id": {
+          "type": "string"
+        },
         "name": {
           "type": "string"
         },
         "priority": {
           "type": "string"
         },
+        "raw_payload": {},
         "reason": {
+          "type": "string"
+        },
+        "received_at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "received_by_id": {
+          "type": "string"
+        },
+        "refund_payment_id": {
+          "type": "string"
+        },
+        "refund_payment_number": {
           "type": "string"
         },
         "rejected_at": {
@@ -11396,11 +13425,38 @@
         "rejection_reason": {
           "type": "string"
         },
+        "replacement_order_id": {
+          "type": "string"
+        },
+        "replacement_order_number": {
+          "type": "string"
+        },
         "request_number": {
           "type": "string"
         },
         "requested_at": {
           "format": "date-time",
+          "type": "string"
+        },
+        "resolution": {
+          "type": "string"
+        },
+        "restocking_fee": {
+          "type": "number"
+        },
+        "restocking_fee_percent": {
+          "type": "number"
+        },
+        "return_id": {
+          "type": "string"
+        },
+        "return_number": {
+          "type": "string"
+        },
+        "sale_id": {
+          "type": "string"
+        },
+        "source_number": {
           "type": "string"
         },
         "status": {
@@ -11409,7 +13465,9 @@
             "draft",
             "submitted",
             "approved",
-            "rejected"
+            "rejected",
+            "received",
+            "closed"
           ],
           "type": "string"
         },
@@ -11680,6 +13738,9 @@
         "component_type": {
           "type": "string"
         },
+        "counts_for_leaving": {
+          "type": "boolean"
+        },
         "created_at": {
           "format": "date-time",
           "type": "string"
@@ -11692,6 +13753,10 @@
           "type": "string"
         },
         "description": {
+          "type": "string"
+        },
+        "ends_on": {
+          "format": "date",
           "type": "string"
         },
         "id": {
@@ -11711,6 +13776,13 @@
         },
         "rate": {
           "type": "number"
+        },
+        "starts_on": {
+          "format": "date",
+          "type": "string"
+        },
+        "statutory_code": {
+          "type": "string"
         },
         "tenant_id": {
           "format": "uuid",
@@ -11798,6 +13870,9 @@
         "notes": {
           "type": "string"
         },
+        "order_type": {
+          "type": "string"
+        },
         "payment_method": {
           "type": "string"
         },
@@ -11818,6 +13893,10 @@
         },
         "sale_number": {
           "type": "string"
+        },
+        "sales_rep_id": {
+          "type": "string",
+          "x-ref-entity": "employee"
         },
         "session_id": {
           "type": "string",
@@ -12013,6 +14092,106 @@
       ],
       "type": "object"
     },
+    "Entity_Salesdelivery": {
+      "description": "Entity record for salesdelivery",
+      "properties": {
+        "cancel_reason": {
+          "type": "string"
+        },
+        "cancelled_at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "cancelled_by_id": {
+          "type": "string"
+        },
+        "carrier": {
+          "type": "string"
+        },
+        "company_id": {
+          "type": "string",
+          "x-ref-entity": "company"
+        },
+        "created_at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "created_by_id": {
+          "type": "string"
+        },
+        "customer_id": {
+          "type": "string"
+        },
+        "customer_name": {
+          "type": "string"
+        },
+        "delivered_at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "delivery_number": {
+          "type": "string"
+        },
+        "dispatched_at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "dispatched_by_id": {
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        },
+        "items": {},
+        "notes": {
+          "type": "string"
+        },
+        "order_number": {
+          "type": "string"
+        },
+        "received_by": {
+          "type": "string"
+        },
+        "sales_order_id": {
+          "type": "string",
+          "x-ref-entity": "salesorder"
+        },
+        "ship_to": {
+          "type": "string"
+        },
+        "status": {
+          "default": "draft",
+          "enum": [
+            "draft",
+            "dispatched",
+            "delivered",
+            "cancelled"
+          ],
+          "type": "string"
+        },
+        "tenant_id": {
+          "format": "uuid",
+          "type": "string"
+        },
+        "tracking_number": {
+          "type": "string"
+        },
+        "updated_at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "warehouse_id": {
+          "type": "string",
+          "x-ref-entity": "warehouse"
+        }
+      },
+      "required": [
+        "id",
+        "delivery_number",
+        "sales_order_id"
+      ],
+      "type": "object"
+    },
     "Entity_Salesorder": {
       "description": "Entity record for salesorder",
       "properties": {
@@ -12040,6 +14219,7 @@
         "created_by_id": {
           "type": "string"
         },
+        "custom_fields": {},
         "customer_id": {
           "type": "string",
           "x-ref-entity": "customer"
@@ -12055,8 +14235,17 @@
           "format": "date-time",
           "type": "string"
         },
+        "deposit_amount": {
+          "type": "number"
+        },
+        "deposit_percent": {
+          "type": "number"
+        },
         "discount_amount": {
           "type": "number"
+        },
+        "has_backorder": {
+          "type": "boolean"
         },
         "id": {
           "type": "string"
@@ -12103,7 +14292,8 @@
         },
         "raw_payload": {},
         "sales_rep_id": {
-          "type": "string"
+          "type": "string",
+          "x-ref-entity": "employee"
         },
         "status": {
           "default": "pending",
@@ -12160,6 +14350,10 @@
         },
         "voided_by_id": {
           "type": "string"
+        },
+        "warehouse_id": {
+          "type": "string",
+          "x-ref-entity": "warehouse"
         }
       },
       "required": [
@@ -12308,7 +14502,13 @@
           "format": "date-time",
           "type": "string"
         },
+        "delivery_id": {
+          "type": "string"
+        },
         "id": {
+          "type": "string"
+        },
+        "invoice_id": {
           "type": "string"
         },
         "notes": {
@@ -12609,6 +14809,12 @@
         "reason": {
           "type": "string"
         },
+        "source_id": {
+          "type": "string"
+        },
+        "source_type": {
+          "type": "string"
+        },
         "status": {
           "default": "posted",
           "enum": [
@@ -12676,6 +14882,10 @@
           "type": "string",
           "x-ref-entity": "company"
         },
+        "completed_at": {
+          "format": "date-time",
+          "type": "string"
+        },
         "count_number": {
           "type": "string"
         },
@@ -12712,6 +14922,7 @@
         "notes": {
           "type": "string"
         },
+        "part": {},
         "raw_payload": {},
         "status": {
           "default": "draft",
@@ -12750,13 +14961,24 @@
     "Entity_Stockcountitem": {
       "description": "Entity record for stockcountitem",
       "properties": {
+        "added": {
+          "type": "boolean"
+        },
         "batch_id": {
           "type": "string",
           "x-ref-entity": "batch"
         },
+        "batches": {},
         "company_id": {
           "type": "string",
           "x-ref-entity": "company"
+        },
+        "counted_at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "counted_by": {
+          "type": "string"
         },
         "counted_quantity": {
           "type": "number"
@@ -12772,6 +14994,7 @@
           "format": "date-time",
           "type": "string"
         },
+        "differences": {},
         "expected_quantity": {
           "type": "number"
         },
@@ -12787,6 +15010,9 @@
         "notes": {
           "type": "string"
         },
+        "pack_quantity": {
+          "type": "number"
+        },
         "product_id": {
           "type": "string",
           "x-ref-entity": "product"
@@ -12796,6 +15022,7 @@
           "x-ref-entity": "productvariant"
         },
         "raw_payload": {},
+        "serial_numbers": {},
         "stock_count_id": {
           "type": "string",
           "x-ref-entity": "stockcount"
@@ -12804,6 +15031,12 @@
           "format": "uuid",
           "type": "string",
           "x-ref-entity": "tenant"
+        },
+        "unit_of_measure": {
+          "type": "string"
+        },
+        "units_per_pack": {
+          "type": "number"
         },
         "updated_at": {
           "format": "date-time",
@@ -13531,6 +15764,7 @@
         "priority": {
           "type": "string"
         },
+        "raw_payload": {},
         "resolution": {
           "type": "string"
         },
@@ -14055,9 +16289,108 @@
       ],
       "type": "object"
     },
+    "Entity_Taxpayment": {
+      "description": "Entity record for taxpayment",
+      "properties": {
+        "amount": {
+          "type": "number"
+        },
+        "company_id": {
+          "type": "string",
+          "x-ref-entity": "company"
+        },
+        "created_at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "created_by_id": {
+          "type": "string"
+        },
+        "direction": {
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        },
+        "journal_id": {
+          "type": "string",
+          "x-ref-entity": "journalentry"
+        },
+        "payment_account_id": {
+          "type": "string",
+          "x-ref-entity": "account"
+        },
+        "payment_date": {
+          "format": "date",
+          "type": "string"
+        },
+        "reference": {
+          "type": "string"
+        },
+        "reversal_journal_id": {
+          "type": "string",
+          "x-ref-entity": "journalentry"
+        },
+        "reverse_reason": {
+          "type": "string"
+        },
+        "reversed_at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "reversed_by_id": {
+          "type": "string"
+        },
+        "status": {
+          "type": "string"
+        },
+        "tax_report_id": {
+          "type": "string",
+          "x-ref-entity": "taxreport"
+        },
+        "tenant_id": {
+          "format": "uuid",
+          "type": "string"
+        },
+        "updated_at": {
+          "format": "date-time",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "tax_report_id",
+        "direction",
+        "amount",
+        "payment_date",
+        "payment_account_id",
+        "reference",
+        "journal_id"
+      ],
+      "type": "object"
+    },
     "Entity_Taxreport": {
       "description": "Entity record for taxreport",
       "properties": {
+        "adjustment_input_tax": {
+          "type": "number"
+        },
+        "adjustment_output_tax": {
+          "type": "number"
+        },
+        "amount_due": {
+          "type": "number"
+        },
+        "amount_paid": {
+          "type": "number"
+        },
+        "approved_at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "approved_by_id": {
+          "type": "string"
+        },
         "archive_reason": {
           "type": "string"
         },
@@ -14083,11 +16416,25 @@
           "format": "date-time",
           "type": "string"
         },
+        "due_date": {
+          "format": "date",
+          "type": "string"
+        },
         "id": {
           "type": "string"
         },
+        "input_tax_due": {
+          "type": "number"
+        },
         "net_tax": {
           "type": "number"
+        },
+        "output_tax_due": {
+          "type": "number"
+        },
+        "paid_at": {
+          "format": "date-time",
+          "type": "string"
         },
         "period_end": {
           "format": "date-time",
@@ -14098,13 +16445,35 @@
           "type": "string"
         },
         "raw_payload": {},
+        "reopen_reason": {
+          "type": "string"
+        },
         "report_code": {
           "type": "string"
         },
         "report_type": {
           "type": "string"
         },
+        "settlement_account_id": {
+          "type": "string",
+          "x-ref-entity": "account"
+        },
+        "settlement_date": {
+          "format": "date",
+          "type": "string"
+        },
+        "settlement_journal_id": {
+          "type": "string",
+          "x-ref-entity": "journalentry"
+        },
         "status": {
+          "type": "string"
+        },
+        "submitted_at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "submitted_by_id": {
           "type": "string"
         },
         "tax_collected": {
@@ -14120,6 +16489,9 @@
           "format": "uuid",
           "type": "string",
           "x-ref-entity": "tenant"
+        },
+        "times_filed": {
+          "type": "integer"
         },
         "total_purchases": {
           "type": "number"
@@ -14456,6 +16828,9 @@
         "archived_at": {
           "format": "date-time",
           "type": "string"
+        },
+        "audit_retention_days": {
+          "type": "integer"
         },
         "code": {
           "type": "string"
@@ -14900,6 +17275,7 @@
         "rating": {
           "type": "integer"
         },
+        "raw_payload": {},
         "reference": {
           "type": "string"
         },
@@ -15041,6 +17417,12 @@
         },
         "email_sent_at": {
           "format": "date-time",
+          "type": "string"
+        },
+        "email_status": {
+          "type": "string"
+        },
+        "email_to": {
           "type": "string"
         },
         "id": {
@@ -15322,7 +17704,18 @@
           "format": "date",
           "type": "string"
         },
+        "raw_payload": {},
         "rejection_reason": {
+          "type": "string"
+        },
+        "reopen_reason": {
+          "type": "string"
+        },
+        "reopened_at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "reopened_by_id": {
           "type": "string"
         },
         "status": {
@@ -15824,6 +18217,10 @@
           "type": "string",
           "x-ref-entity": "company"
         },
+        "cost_center_id": {
+          "type": "string",
+          "x-ref-entity": "costcenter"
+        },
         "created_at": {
           "format": "date-time",
           "type": "string"
@@ -16198,6 +18595,9 @@
           "type": "string"
         },
         "pos_config": {},
+        "pos_only": {
+          "type": "boolean"
+        },
         "pos_pin_hash": {
           "type": "string"
         },
@@ -16387,6 +18787,9 @@
         },
         "version": {
           "type": "integer"
+        },
+        "warehouse_ids": {
+          "type": "string"
         }
       },
       "required": [
@@ -16494,6 +18897,9 @@
     "Entity_Vendor": {
       "description": "Entity record for vendor",
       "properties": {
+        "address": {
+          "type": "string"
+        },
         "archived": {
           "type": "boolean"
         },
@@ -16504,11 +18910,23 @@
         "archived_by_id": {
           "type": "string"
         },
+        "bank_account_number": {
+          "type": "string"
+        },
+        "bank_name": {
+          "type": "string"
+        },
+        "city": {
+          "type": "string"
+        },
         "company_id": {
           "type": "string",
           "x-ref-entity": "company"
         },
         "contact_name": {
+          "type": "string"
+        },
+        "country": {
           "type": "string"
         },
         "created_at": {
@@ -16524,10 +18942,14 @@
         "current_balance": {
           "type": "number"
         },
+        "custom_fields": {},
         "description": {
           "type": "string"
         },
         "email": {
+          "type": "string"
+        },
+        "iban": {
           "type": "string"
         },
         "id": {
@@ -16542,6 +18964,9 @@
         "phone": {
           "type": "string"
         },
+        "registration_number": {
+          "type": "string"
+        },
         "status": {
           "default": "active",
           "enum": [
@@ -16551,6 +18976,15 @@
             "pending",
             "suspended"
           ],
+          "type": "string"
+        },
+        "swift": {
+          "type": "string"
+        },
+        "tax_id": {
+          "type": "string"
+        },
+        "tax_treatment": {
           "type": "string"
         },
         "tenant_id": {
@@ -16580,6 +19014,10 @@
         },
         "voided_by_id": {
           "type": "string"
+        },
+        "withholding_type_id": {
+          "type": "string",
+          "x-ref-entity": "withholdingtype"
         }
       },
       "required": [
@@ -16682,6 +19120,88 @@
       "required": [
         "id",
         "name"
+      ],
+      "type": "object"
+    },
+    "Entity_Vendoritem": {
+      "description": "Entity record for vendoritem",
+      "properties": {
+        "company_id": {
+          "type": "string",
+          "x-ref-entity": "company"
+        },
+        "created_at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "created_by_id": {
+          "type": "string"
+        },
+        "currency": {
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        },
+        "lead_time_days": {
+          "type": "integer"
+        },
+        "min_quantity": {
+          "type": "number"
+        },
+        "notes": {
+          "type": "string"
+        },
+        "product_id": {
+          "type": "string",
+          "x-ref-entity": "product"
+        },
+        "product_variant_id": {
+          "type": "string",
+          "x-ref-entity": "productvariant"
+        },
+        "supplier_sku": {
+          "type": "string"
+        },
+        "tenant_id": {
+          "format": "uuid",
+          "type": "string"
+        },
+        "unit_of_measure": {
+          "type": "string"
+        },
+        "unit_price": {
+          "type": "number"
+        },
+        "units_per_pack": {
+          "type": "number"
+        },
+        "updated_at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "updated_by_id": {
+          "type": "string"
+        },
+        "valid_from": {
+          "format": "date",
+          "type": "string"
+        },
+        "valid_to": {
+          "format": "date",
+          "type": "string"
+        },
+        "vendor_id": {
+          "type": "string",
+          "x-ref-entity": "vendor"
+        }
+      },
+      "required": [
+        "id",
+        "vendor_id",
+        "product_id",
+        "unit_price",
+        "currency"
       ],
       "type": "object"
     },
@@ -17038,6 +19558,70 @@
         "attempt",
         "error_message",
         "duration_ms"
+      ],
+      "type": "object"
+    },
+    "Entity_Withholdingtype": {
+      "description": "Entity record for withholdingtype",
+      "properties": {
+        "applies_to": {
+          "type": "string"
+        },
+        "code": {
+          "type": "string"
+        },
+        "company_id": {
+          "type": "string",
+          "x-ref-entity": "company"
+        },
+        "created_at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "created_by": {
+          "type": "string"
+        },
+        "created_by_id": {
+          "type": "string"
+        },
+        "deleted_at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        },
+        "is_active": {
+          "type": "boolean"
+        },
+        "minimum_amount": {
+          "type": "number"
+        },
+        "name": {
+          "type": "string"
+        },
+        "rate": {
+          "type": "number"
+        },
+        "raw_payload": {},
+        "tenant_id": {
+          "format": "uuid",
+          "type": "string"
+        },
+        "updated_at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "version": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "id",
+        "code",
+        "name",
+        "applies_to",
+        "rate"
       ],
       "type": "object"
     },

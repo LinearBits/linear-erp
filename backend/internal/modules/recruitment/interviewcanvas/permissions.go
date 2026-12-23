@@ -49,6 +49,7 @@ func (h *Handler) authorizeInterviewer(ctx context.Context, caller *claims.Claim
 		TenantID: caller.TenantID, CompanyID: caller.CompanyID, UserID: caller.UserID,
 		Role: caller.Role, RoleID: caller.RoleID, BaseRoleType: caller.BaseRoleType,
 		EmployeeID: caller.EmployeeID, CustomerID: caller.CustomerID,
+		Held: tenant.Held(caller.WarehouseIDs, caller.OtherRoles),
 	})
 	if err := h.authz.CheckPermission(ctx, interviewPermissionResource, plugincaps.ActionEdit); err != nil {
 		return ctx, err

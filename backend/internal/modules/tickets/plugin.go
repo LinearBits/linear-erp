@@ -7,4 +7,4 @@ import (
 	"github.com/LinearBits/linear-erp/internal/platform/entityplugin"
 )
 
-var pluginManifest = entityplugin.BuildPromotedManifest(ticketstypes.PluginSpec())
+var pluginManifest = entityplugin.BuildPromotedManifest(ticketstypes.PluginSpec()).WithPersonalData(personalData...).WithCustomerRecords(customerRecords...)

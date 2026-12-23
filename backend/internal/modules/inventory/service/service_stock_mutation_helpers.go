@@ -25,11 +25,12 @@ import (
 
 // stockMovementTypes are the movements the stock path records, each moved by
 // the document flow that journals its value (sales, returns, voids, goods
-// receipts, adjustments and counts, transfers). true marks the inbound types
-// whose unit cost blends into the weighted-average cost: a receipt at its
-// cost, and stock coming back (a return, a void reversal, a transfer
-// arriving or cancelled in transit) at the cost it left at, which is what
-// their journals move.
+// receipts, adjustments and counts, transfers, items made from their parts).
+// true marks the inbound types whose unit cost blends into the
+// weighted-average cost: a receipt at its cost, a made item at the cost of its
+// parts, and stock coming back (a return, a void reversal, a transfer
+// arriving or cancelled in transit, the parts of an undone item) at the cost
+// it left at, which is what their journals move.
 // Without a cost the movement re-enters at the current average.
 var stockMovementTypes = map[string]bool{
 	"sale":              false,
@@ -41,6 +42,10 @@ var stockMovementTypes = map[string]bool{
 	"void_reversal":     true,
 	"transfer_in":       true,
 	"transfer_rollback": true,
+	assemblyUse:         false,
+	assemblyMake:        true,
+	assemblyUnmake:      false,
+	assemblyReturn:      true,
 }
 
 func movementBlendsCost(movementType string) bool {
@@ -100,6 +105,9 @@ func stockMovementWrite(movement types.StockMovement) plugincaps.EntityWrite {
 		"quantity":      movement.Quantity,
 		"moved_at":      movement.MovedAt,
 	}
+	if !movement.HappenedAt.IsZero() {
+		payload["raw_payload"] = map[string]any{"happened_at": movement.HappenedAt.UTC().Format(time.RFC3339Nano)}
+	}
 	if movement.VariantID != "" {
 		payload["product_variant_id"] = movement.VariantID
 	}
@@ -125,7 +133,11 @@ func stockMovementWrite(movement types.StockMovement) plugincaps.EntityWrite {
 	if movement.SerialNumber != "" {
 		payload["serial_number"] = movement.SerialNumber
 	}
+	if movement.BatchID != "" {
+		payload["batch_id"] = movement.BatchID
+	}
 	zeroCostRecorded := (movement.MovementType == "goods_receipt" && movement.Quantity > 0) || movement.MovementType == "adjustment"
+	zeroCostRecorded = zeroCostRecorded || assemblyMovements[movement.MovementType]
 	transferMovement := movement.MovementType == "transfer_out" || movement.MovementType == "transfer_in" || movement.MovementType == "transfer_rollback"
 	if movement.UnitCost != 0 || zeroCostRecorded || transferMovement {
 		payload["unit_cost"] = movement.UnitCost
@@ -203,6 +215,7 @@ func stockMutationCommands(req types.AtomicStockUpdateRequest) ([]stockMutationC
 			ReferenceNumber:  stringutil.FirstNonEmpty(item.ReferenceNumber, req.ReferenceNumber),
 			ReservationRef:   item.ReservationRef,
 			SerialNumbers:    item.SerialNumbers,
+			Batches:          item.Batches,
 		})
 	}
 	return cmds, nil
@@ -232,10 +245,11 @@ func mergeStockMutationCommands(cmds []stockMutationCommand) ([]stockMutationCom
 			}
 			out = append(out, cmd)
 			out[i].Delta = 0
-			out[i].SerialNumbers = nil
+			out[i].SerialNumbers, out[i].Batches = nil, nil
 		}
 		out[i].Delta += cmd.Delta
 		out[i].SerialNumbers = append(out[i].SerialNumbers, cmd.SerialNumbers...)
+		out[i].Batches = append(out[i].Batches, cmd.Batches...)
 		if cmd.Delta > 0 && (cmd.UnitCostProvided || cmd.UnitCost > 0 || cmd.MovementType == "goods_receipt") {
 			inboundValue[i] += cmd.Delta * cmd.UnitCost
 			inboundQty[i] += cmd.Delta
@@ -367,6 +381,8 @@ func lockStockReferences(ctx context.Context, tenantID string, cmds []stockMutat
 var styleStockExemptMovements = map[string]bool{
 	"void_reversal":  true,
 	"return_restock": true,
+	assemblyUnmake:   true,
+	assemblyReturn:   true,
 }
 
 // requireVariantForStyles refuses a stock line that names a product with

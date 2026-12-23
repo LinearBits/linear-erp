@@ -184,6 +184,7 @@ func New(cfg platformcfg.Config) (application *Application, err error) {
 		}
 		return m
 	}
+	platformadmin.SetHealthProbes(healthProbes(stack.operations, infra.RDB))
 	platformadmin.SetBackgroundJobsLister(func() []platformadmin.BackgroundJobSnapshot {
 		return platformadmin.Snapshots(jobRunner.Status(), jobHealth.Statuses())
 	})

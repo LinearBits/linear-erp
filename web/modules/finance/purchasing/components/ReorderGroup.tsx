@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useRef } from 'react';
 import { Link } from 'react-router-dom';
 import { ClipboardPlusIcon, PackageCheckIcon, TruckIcon } from 'lucide-react';
 import { Btn, Chip, chromeText, cn, Field, focusRing, INPUT_CLS } from '@linearbits/sdk/ui';
@@ -13,10 +13,14 @@ import { RefPicker } from '@erp/components/RefPicker';
 import {
   draftLines,
   isCovered,
+  isPicked,
   linesTotal,
+  suggestionLabel,
+  type ReorderEdits,
   type Suggestion,
   type SupplierGroup,
 } from '../lib/reorder';
+import { supplierProblem } from '../lib/supplierProblem';
 import { PanelLink } from './parts';
 
 /** A draft purchase order raised from one supplier group. */
@@ -30,7 +34,8 @@ const HEAD = cn(chromeText.xs, CELL, 'font-medium text-ink3');
 
 /**
  * One supplier's low-stock items: tick, size and price each line, then draft
- * them as one purchase order. `rows` are the lines shown; the draft always
+ * them as one purchase order for one warehouse. An item the supplier sells in
+ * packs is counted and priced in those. `rows` are the lines shown; the draft always
  * takes the whole group's ticked lines. An item open orders already cover
  * cannot be ticked: nothing more of it is to be ordered.
  */
@@ -38,14 +43,15 @@ export function ReorderGroup({
   group,
   rows,
   vendor,
+  warehouseName,
   currency,
-  picked,
-  quantities,
-  costs,
+  edits,
+  chosen,
   drafted,
   error,
   busy,
   blocked,
+  onChoose,
   onPick,
   onQuantity,
   onCost,
@@ -55,10 +61,12 @@ export function ReorderGroup({
   readonly group: SupplierGroup;
   readonly rows: readonly Suggestion[];
   readonly vendor: ErpRecord | undefined;
+  /** The warehouse the order is delivered to; blank when it names none. */
+  readonly warehouseName: string;
   readonly currency: string | undefined;
-  readonly picked: ReadonlySet<string>;
-  readonly quantities: Readonly<Record<string, string>>;
-  readonly costs: Readonly<Record<string, string>>;
+  readonly edits: ReorderEdits;
+  /** The supplier picked for items without a usual one. */
+  readonly chosen: string;
   readonly drafted: Drafted | undefined;
   /** Why drafting this group's order failed. */
   readonly error: string | null;
@@ -66,31 +74,28 @@ export function ReorderGroup({
   readonly busy: boolean;
   /** Another group's order is being drafted; one draft runs at a time. */
   readonly blocked: boolean;
+  readonly onChoose: (supplierId: string) => void;
   readonly onPick: (key: string, on: boolean) => void;
   readonly onQuantity: (key: string, value: string) => void;
   readonly onCost: (key: string, value: string) => void;
-  readonly onDraft: (supplierId: string, group: SupplierGroup) => void;
+  readonly onDraft: () => void;
   /** Item names link to their product only when the viewer may open it. */
   readonly canOpenProduct: boolean;
 }) {
-  const [chosen, setChosen] = useState('');
   const footerRef = useRef<HTMLDivElement>(null);
   const resultRef = useRef<HTMLParagraphElement>(null);
   useFocusRescue(footerRef, { fallback: resultRef });
   const supplierId = group.supplierId || chosen;
-  const { lines, error: inputError } = draftLines(group.suggestions, picked, quantities, costs);
+  const { lines, error: inputError } = draftLines(group.suggestions, edits, supplierId);
   const total = linesTotal(lines);
-  const code = currency;
-  // Orders go only to active suppliers that are not archived.
-  const supplierStatus = str(vendor?.['status']).toLowerCase();
-  const unorderable =
-    vendor !== undefined && (supplierStatus !== 'active' || vendor['archived'] === true);
-  const title = group.supplierId ? str(vendor?.['name']) || 'Supplier' : 'No usual supplier';
+  const problem = supplierProblem(vendor);
+  const supplierName = group.supplierId ? str(vendor?.['name']) || 'Supplier' : 'No usual supplier';
+  const title = warehouseName ? `${supplierName}, for ${warehouseName}` : supplierName;
   const locked = Boolean(drafted);
 
   return (
     <ErpSection
-      id={`supplier-${group.supplierId || 'none'}`}
+      id={`supplier-${group.key}`}
       remember={false}
       title={title}
       icon={TruckIcon}
@@ -125,7 +130,7 @@ export function ReorderGroup({
               label="Supplier"
               required
               value={chosen}
-              onChange={setChosen}
+              onChange={onChoose}
             />
           </Field>
         </div>
@@ -151,7 +156,7 @@ export function ReorderGroup({
                 Order
               </th>
               <th scope="col" className={cn(HEAD, 'erp-num w-28')}>
-                Unit cost
+                Cost each
               </th>
               <th scope="col" className={cn(HEAD, 'erp-num')}>
                 Line
@@ -160,10 +165,10 @@ export function ReorderGroup({
           </thead>
           <tbody>
             {rows.map((s) => {
-              const on = picked.has(s.key);
-              const qty = quantities[s.key] ?? String(s.quantity);
-              const cost = costs[s.key] ?? String(s.unitCost);
-              const label = `${s.name}${s.variantName ? ` · ${s.variantName}` : ''}`;
+              const on = isPicked(s, edits);
+              const qty = edits.quantities[s.key] ?? String(s.quantity);
+              const cost = edits.costs[s.key] ?? String(s.unitCost ?? '');
+              const label = suggestionLabel(s);
               const covered = isCovered(s);
               return (
                 <tr
@@ -237,6 +242,11 @@ export function ReorderGroup({
                       disabled={!on || locked}
                       onChange={(e) => onQuantity(s.key, e.target.value)}
                     />
+                    {s.pack && (
+                      <span className={cn(chromeText.xs, 'block text-ink3')}>
+                        {`${s.pack.unit} of ${formatQuantity(s.pack.size)}`}
+                      </span>
+                    )}
                   </td>
                   <td className="px-[var(--erp-cell-x,0.625rem)] py-1 text-end">
                     <input
@@ -244,15 +254,21 @@ export function ReorderGroup({
                       min={0}
                       step="any"
                       inputMode="decimal"
-                      aria-label={`Unit cost of ${label}`}
+                      aria-label={`Cost of ${label}`}
+                      placeholder={s.unitCost === null ? 'Usual' : undefined}
                       className={cn(INPUT_CLS, 'w-24 text-end tabular-nums')}
                       value={cost}
                       disabled={!on || locked}
                       onChange={(e) => onCost(s.key, e.target.value)}
                     />
+                    {s.listed && cost === String(s.unitCost ?? '') && (
+                      <span className={cn(chromeText.xs, 'block text-ink3')}>Supplier’s price</span>
+                    )}
                   </td>
                   <td className={cn(chromeText.sm, CELL, 'erp-num text-ink')}>
-                    {on ? formatMoney((Number(qty) || 0) * (Number(cost) || 0), code) : '—'}
+                    {on && cost !== ''
+                      ? formatMoney((Number(qty) || 0) * (Number(cost) || 0), currency)
+                      : '—'}
                   </td>
                 </tr>
               );
@@ -290,9 +306,7 @@ export function ReorderGroup({
         ) : (
           <>
             <span className={cn(chromeText.xs, 'me-auto text-ink3 tabular-nums')}>
-              {unorderable
-                ? `This supplier is ${supplierStatus === 'suspended' ? 'suspended' : 'not active'}; order from another or activate it first.`
-                : `${countOf(lines.length, 'line')} · ${formatMoney(total, code)}`}
+              {problem || `${countOf(lines.length, 'line')} · ${formatMoney(total, currency)}`}
             </span>
             <Btn
               variant="primary"
@@ -300,9 +314,11 @@ export function ReorderGroup({
               className="min-h-8"
               data-print="hide"
               loading={busy}
-              disabled={blocked || !currency || lines.length === 0 || !supplierId || unorderable}
+              disabled={
+                blocked || !currency || lines.length === 0 || !supplierId || Boolean(problem)
+              }
               icon={<ClipboardPlusIcon className="size-3.5" />}
-              onClick={() => onDraft(supplierId, group)}
+              onClick={onDraft}
             >
               Draft purchase order
             </Btn>

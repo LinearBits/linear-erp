@@ -26,6 +26,11 @@ const (
 	// ErrCodeSubscriptionInactive refuses a change in a workspace whose
 	// subscription has ended: it is read-only until renewed.
 	ErrCodeSubscriptionInactive = 1111
+	// ErrCodeSignInMethodNotAllowed and ErrCodeSignInTooOld refuse a person whose
+	// sign-in the workspace does not accept: signing in again (another way, or
+	// just again) lets them in.
+	ErrCodeSignInMethodNotAllowed = 1120
+	ErrCodeSignInTooOld           = 1121
 )
 
 // Validation 2000-2099.

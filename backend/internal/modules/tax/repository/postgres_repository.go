@@ -4,18 +4,14 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"log/slog"
 	"sync"
 	"time"
-
-	"github.com/redis/go-redis/v9"
 
 	"github.com/LinearBits/linear-erp/internal/adapters/repository/postgres"
 
 	"github.com/LinearBits/linear-erp/internal/modules/tax/types"
 	"github.com/LinearBits/linear-erp/internal/platform/db"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
-	"github.com/LinearBits/linear-erp/internal/platform/logging"
 	"github.com/LinearBits/linear-erp/internal/platform/pagination"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
@@ -40,42 +36,30 @@ type cachedRules struct {
 
 type postgresRepository struct {
 	pool            db.Pool
-	rdb             *redis.Client // nil in single-instance / Redis-unavailable deployments
 	cacheMu         sync.RWMutex
 	cacheGeneration uint64
 	zoneCache       sync.Map // key: "{tenantID}:{companyID}" → cachedZone
 	rulesCache      sync.Map // key: "{tenantID}:{companyID}:{zoneID}" → cachedRules
 }
 
-// NewPostgresRepository creates the tax repository.  Pass rdb to enable
-// cross-replica cache invalidation via Redis pub/sub; nil is safe (TTL-only).
-func NewPostgresRepository(pool db.Pool, rdb *redis.Client) types.Repository {
-	r := &postgresRepository{pool: pool, rdb: rdb}
+// NewPostgresRepository creates the tax repository.
+func NewPostgresRepository(pool db.Pool) types.Repository {
+	r := &postgresRepository{pool: pool}
 	plugincaps.RegisterTaxCacheInvalidator(r.InvalidateTaxCache)
 	return r
 }
 
-// publishInvalidation notifies all replicas (including this one via the
-// subscriber) to evict tax cache entries for the given tenant.
-func (r *postgresRepository) publishInvalidation(ctx context.Context, tenantID string) {
-	if r.rdb == nil || tenantID == "" {
-		return
-	}
-	if err := r.rdb.Publish(ctx, plugincaps.TaxCacheInvalidationChannel, tenantID).Err(); err != nil {
-		logging.InfraEvent(ctx, slog.LevelWarn, "tax_cache.publish_invalidation_failed",
-			slog.String("tenant_id", tenantID),
-			logging.ErrorAttr(err),
-		)
-	}
-}
-
-// InvalidateTaxCache removes all cached entries for the given tenant.
+// InvalidateTaxCache removes all cached entries for the given tenant, or for
+// every one when it is empty.
 // Called after successful zone/rule CRUD to ensure subsequent reads reflect DB state.
 func (r *postgresRepository) InvalidateTaxCache(tenantID string) {
 	r.cacheMu.Lock()
 	defer r.cacheMu.Unlock()
 	r.cacheGeneration++
 	prefix := tenantID + ":"
+	if tenantID == "" {
+		prefix = ""
+	}
 	r.zoneCache.Range(func(k, _ any) bool {
 		if key, ok := k.(string); ok {
 			if len(key) >= len(prefix) && key[:len(prefix)] == prefix {
@@ -95,13 +79,13 @@ func (r *postgresRepository) InvalidateTaxCache(tenantID string) {
 }
 
 // EvictTenantCache drops the tenant's cached zones/rules here and on every
-// other replica (via Redis pub/sub when configured).
-func (r *postgresRepository) EvictTenantCache(ctx context.Context, tenantID string) {
+// other server process.
+func (r *postgresRepository) EvictTenantCache(_ context.Context, tenantID string) {
 	if tenantID == "" {
 		return
 	}
 	r.InvalidateTaxCache(tenantID)
-	r.publishInvalidation(ctx, tenantID)
+	plugincaps.BroadcastTaxCacheInvalidation(tenantID)
 }
 
 func (r *postgresRepository) GetDefaultZone(ctx context.Context, tenantID, companyID string) (*types.TaxZone, error) {
@@ -223,6 +207,33 @@ func (r *postgresRepository) GetRulesByZone(ctx context.Context, tenantID, compa
 		r.cacheMu.RUnlock()
 	}
 	return cloneTaxRules(rules), nil
+}
+
+const pastRulesSQL = `
+	SELECT in_force_from, in_force_until, rules
+	FROM (
+		SELECT in_force_from, rules, LEAD(in_force_from) OVER (ORDER BY in_force_from) AS in_force_until
+		FROM tax_rate_history
+		WHERE tenant_id = $1 AND company_id = $2
+	) charged
+	WHERE in_force_from <= $4 AND in_force_until > $3
+	ORDER BY in_force_from DESC
+	LIMIT 100`
+
+func (r *postgresRepository) GetPastRules(ctx context.Context, tenantID, companyID string, since, until time.Time) ([]types.PastRules, error) {
+	rows, err := r.pool.Query(postgres.ReadQueryCtx(ctx, r.pool), pastRulesSQL, tenantID, companyID, since, until)
+	if err != nil {
+		return nil, apperr.Wrap("tax get past rules", err)
+	}
+	out, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (types.PastRules, error) {
+		var past types.PastRules
+		err := row.Scan(&past.From, &past.Until, &past.Rules)
+		return past, err
+	})
+	if err != nil {
+		return nil, apperr.Wrap("tax read past rules", err)
+	}
+	return out, nil
 }
 
 func cloneTaxZone(z *types.TaxZone) *types.TaxZone {

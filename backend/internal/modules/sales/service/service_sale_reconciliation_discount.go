@@ -82,7 +82,7 @@ func (s *DefaultService) enforceSaleDiscountAuthority(
 			ctx, "sales.discount.pos_settings_failed", "sales.service", "check_discount_limits", err,
 		)
 	}
-	limits.MaxDiscountPercent = posRules.DiscountCap(limits.DiscountTier, limits.MaxDiscountPercent)
+	limits.MaxDiscountPercent = limits.DiscountCap(posRules.DiscountCap)
 
 	// A line below its product's minimum price always needs a manager.
 	if len(floorBreaches) == 0 {
@@ -94,8 +94,10 @@ func (s *DefaultService) enforceSaleDiscountAuthority(
 		// Over the cap: the tenant's published discount-approval logic may
 		// approve it; otherwise a manager approves this sale's manual discount
 		// with an approval token bound to the session and the amount.
-		if EvaluateSalesDiscountApprovalStrict(ctx, discountPct, role, p.Total.InexactFloat64()).AutoApprove {
-			return "", nil
+		for _, held := range limits.RolesOr(role) {
+			if EvaluateSalesDiscountApprovalStrict(ctx, discountPct, tenant.PolicyRole(held), p.Total.InexactFloat64()).AutoApprove {
+				return "", nil
+			}
 		}
 	}
 	return s.consumeDiscountApproval(ctx, p, posRules, serverSubtotal, effectiveDiscount, discountPct, limits.MaxDiscountPercent, floorBreaches)
@@ -189,7 +191,7 @@ func (s *DefaultService) consumeDiscountApproval(ctx context.Context, p salePara
 		selfMessage: "you cannot approve your own discount", deniedMessage: denied,
 		refuse: func(msg string) error { return refuse("approval_refused", msg) },
 		check: func(limits plugincaps.RoleLimits) error {
-			maximum := posRules.DiscountCap(limits.DiscountTier, limits.MaxDiscountPercent)
+			maximum := limits.DiscountCap(posRules.DiscountCap)
 			if !withinDiscountCap(p, subtotal, amount, maximum) || pct > maximum+discountPctEpsilon {
 				return refuse("approval_refused", denied)
 			}

@@ -29,17 +29,20 @@ func presenceScopeKey(tenantID, companyID string) string {
 
 // tenantPresenceSnapshot returns a slice of all currently-tracked users for a (tenant, company).
 func (h *WSHub) tenantPresenceSnapshot(tenantID, companyID string) []UserPresence {
-	raw, ok := h.tenantPresenceStore.Load(presenceScopeKey(tenantID, companyID))
-	if !ok {
-		return nil
+	m := map[string]UserPresence{}
+	if raw, ok := h.tenantPresenceStore.Load(presenceScopeKey(tenantID, companyID)); ok {
+		if here, ok := raw.(map[string]UserPresence); ok {
+			m = here
+		}
 	}
-	m, ok := raw.(map[string]UserPresence)
-	if !ok {
-		return nil
-	}
-	out := make([]UserPresence, 0, len(m))
+	var out []UserPresence
 	for _, p := range m {
 		out = append(out, p)
+	}
+	for _, p := range h.remote.in(presenceScope{tenantID: tenantID, companyID: companyID}) {
+		if _, here := m[p.User.UserID]; !here {
+			out = append(out, p.User)
+		}
 	}
 	return out
 }
@@ -74,13 +77,10 @@ func (h *WSHub) TrackUser(tenantID, companyID, userID string, p UserPresence) {
 	}
 	updated[userID] = p
 	h.tenantPresenceStore.Store(key, updated)
-	users := make([]UserPresence, 0, len(updated))
-	for _, u := range updated {
-		users = append(users, u)
-	}
 	h.presenceMu.Unlock()
 
-	h.broadcastPresenceUsers(tenantID, companyID, users)
+	h.broadcastPresenceUsers(tenantID, companyID, h.tenantPresenceSnapshot(tenantID, companyID))
+	h.sharePresence(tenantID, companyID, p, false)
 }
 
 // RemoveUser removes a user's presence state for a (tenant, company) and broadcasts the updated list.
@@ -113,13 +113,10 @@ func (h *WSHub) RemoveUser(tenantID, companyID, userID string) {
 	} else {
 		h.tenantPresenceStore.Store(key, updated)
 	}
-	users := make([]UserPresence, 0, len(updated))
-	for _, u := range updated {
-		users = append(users, u)
-	}
 	h.presenceMu.Unlock()
 
-	h.broadcastPresenceUsers(tenantID, companyID, users)
+	h.broadcastPresenceUsers(tenantID, companyID, h.tenantPresenceSnapshot(tenantID, companyID))
+	h.sharePresence(tenantID, companyID, UserPresence{UserID: userID}, true)
 }
 
 func (h *WSHub) broadcastPresenceUsers(tenantID, companyID string, users []UserPresence) {

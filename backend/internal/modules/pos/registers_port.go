@@ -37,3 +37,16 @@ func (p *registersPort) RegisterWarehouse(ctx context.Context, tenantID, company
 	}
 	return warehouseID, true, nil
 }
+
+func (p *registersPort) RegistersIn(ctx context.Context, tenantID, companyID string, warehouseIDs []string) ([]string, error) {
+	if p == nil || p.pool == nil || len(warehouseIDs) == 0 {
+		return nil, nil
+	}
+	rows, err := postgres.Querier(ctx, p.pool).Query(ctx, `SELECT id FROM registers
+		WHERE tenant_id::text = $1 AND company_id = $2 AND warehouse_id = ANY($3::text[]) AND deleted_at IS NULL`,
+		tenantID, companyID, warehouseIDs)
+	if err != nil {
+		return nil, err
+	}
+	return pgx.CollectRows(rows, pgx.RowTo[string])
+}

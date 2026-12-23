@@ -9,6 +9,7 @@ import {
 } from 'react';
 import { Undo2Icon } from 'lucide-react';
 import { cn, Field, focusRing, INPUT_CLS, TextArea, TextInput } from '@linearbits/sdk/ui';
+import { isCustomFieldKey } from '@erp-platform/api/customFields';
 import {
   coerceFormValue,
   isFieldEditable,
@@ -336,7 +337,9 @@ export function EntityForm({
   // An edit sends only what changed, so a field the form never loaded can't be blanked.
   const submit = (event: FormEvent) => {
     event.preventDefault();
-    const payload: Record<string, unknown> = {};
+    // Named even when empty, so the server asks for the ones that are required.
+    const payload: Record<string, unknown> =
+      isNew && fields.some((field) => isCustomFieldKey(field.key)) ? { custom_fields: {} } : {};
     try {
       for (const field of fields) {
         const raw = draft[field.key];

@@ -150,6 +150,38 @@ export function buildSettingsIndex(): SettingsEntry[] {
       { needs: [], permission: 'plugins:view', focusable: false },
     ),
     ...plain(
+      'own-fields',
+      'Your own fields',
+      'Your own fields',
+      S('own-fields'),
+      [
+        {
+          label: 'Your own fields',
+          hint: 'What your forms ask that the standard ones do not.',
+          keywords: 'custom fields extra columns attributes properties',
+        },
+      ],
+      { needs: [], permission: 'customfield:manage', focusable: false },
+    ),
+    ...plain(
+      'email',
+      'Company email',
+      'Your own mail server',
+      S('email'),
+      [
+        {
+          label: 'Your own mail server',
+          hint: 'Send receipts, invoices and campaigns from your own address.',
+          keywords: 'smtp email sender from address password port gmail outlook',
+        },
+        {
+          label: 'Campaign mails a day',
+          keywords: 'marketing newsletter limit',
+        },
+      ],
+      { needs: [], permission: 'settings:configure', focusable: false },
+    ),
+    ...plain(
       'setup',
       'Getting started',
       'Set-up steps',
@@ -330,6 +362,20 @@ export function buildSettingsIndex(): SettingsEntry[] {
         { label: 'Require a device fingerprint', keywords: 'pos device' },
       ],
       { needs: [['pos']], permission: 'pos:manage', focusable: false },
+    ),
+    ...plain(
+      'privacy',
+      'Privacy requests',
+      'Privacy rules',
+      A('privacy'),
+      [
+        {
+          label: 'Years invoices and payslips keep the name',
+          keywords: 'privacy gdpr erase delete customer personal data',
+        },
+        { label: 'Days to answer a request', keywords: 'privacy gdpr subject access' },
+      ],
+      { ...owner, permission: 'privacyrequest:configure' },
     ),
     ...plain(
       'sso',

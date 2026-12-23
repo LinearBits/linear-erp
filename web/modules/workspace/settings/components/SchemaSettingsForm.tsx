@@ -20,6 +20,7 @@ import { useSettingsNavigationGuard } from '@erp/hooks/useErpConfiguration';
 import {
   changedSettingValues,
   currentSettingValues,
+  describeSetting,
   parseSettingInput,
   schemaFields,
   settingInputValue,
@@ -107,6 +108,9 @@ function SettingControl({
         </Field>
       );
     case 'warehouse':
+    case 'income-account': {
+      const account = field.type === 'income-account';
+      const empty = account ? 'None' : 'Company default';
       return (
         <div className="flex flex-col gap-1">
           <span id={id} className={cn(chromeText.xs, 'font-medium text-ink2')}>
@@ -117,17 +121,18 @@ function SettingControl({
               disabled
               aria-labelledby={id}
               aria-describedby={field.hint ? `${id}-hint` : undefined}
-              value={value ? 'A chosen warehouse' : 'Company default'}
+              value={value ? describeSetting(field, value) : empty}
               readOnly
             />
           ) : (
             <RefPicker
-              entity="Warehouse"
+              entity={account ? 'Account' : 'Warehouse'}
+              {...(account ? { filter: { account_type: 'revenue', is_active: true } } : {})}
               name={field.key}
               label={field.label}
               value={String(value)}
               onChange={(next) => onChange(next)}
-              placeholder="Company default"
+              placeholder={empty}
               aria-describedby={field.hint ? `${id}-hint` : undefined}
             />
           )}
@@ -138,6 +143,7 @@ function SettingControl({
           )}
         </div>
       );
+    }
     default:
       return (
         <Field label={labelWithUnit(field)} {...help}>

@@ -29,6 +29,7 @@ import (
 // adjustment moves when it is approved, so it is locked with them.
 var stockAdjustmentLedgerFields = []string{
 	"adjustment_number", "product_id", "product_variant_id", "warehouse_id", "adjustment_type", "quantity", "performed_by", "approved_by", "status", "raw_payload",
+	"source_type", "source_id",
 }
 
 // assignStockAdjustmentNumber gives an adjustment without a number the

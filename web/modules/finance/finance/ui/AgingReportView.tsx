@@ -23,6 +23,7 @@ import { KpiRow, LoadFailed, noMatchesEmpty } from '@erp/components/HubParts';
 import { useListCursor } from '@erp/components/pageKeys';
 import { ErpGrid, ErpSection, ErpStack, ErpSwitch, ErpToolbar } from '@erp/components/PageKit';
 import { RefreshButton } from '@erp/components/RefreshButton';
+import { ScheduleReportLink } from '@erp/components/ScheduleReportLink';
 import { ReportCsvButton } from '@erp/components/ReportCsvButton';
 import { StatTile } from '@erp/components/charts/StatParts';
 import { useScreenPref } from '@erp/hooks/useScreenPref';
@@ -179,6 +180,7 @@ export function AgingReportView({ side }: { readonly side: OpenItemSide }) {
             ]}
             disabled={shown.length === 0}
           />
+          <ScheduleReportLink report={side === 'receivable' ? 'ar_aging' : 'ap_aging'} />
           <RefreshButton
             loading={report.loading || openItems.loading}
             onClick={reload}

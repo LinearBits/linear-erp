@@ -4,6 +4,7 @@ import (
 	"context"
 
 	"github.com/LinearBits/linear-erp/internal/modules/system/repository"
+	"github.com/LinearBits/linear-erp/internal/platform/entitlements"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
 	"github.com/LinearBits/linear-erp/internal/platform/pluginkit"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
@@ -26,8 +27,16 @@ func (s *DefaultService) provisionCompanyDefaults(ctx context.Context, tenantID,
 		return err
 	}
 	if ok {
-		if err := registers.CreateDefaultRegister(ctx, company, warehouseID); err != nil {
+		// A plan with no till left still opens the company: its first till is
+		// then added when one is free.
+		free, err := entitlements.TillFree(ctx, tenantID, companyID, registers)
+		if err != nil {
 			return err
+		}
+		if free {
+			if err := registers.CreateDefaultRegister(ctx, company, warehouseID); err != nil {
+				return err
+			}
 		}
 	}
 	scope := tenant.FromContext(ctx)

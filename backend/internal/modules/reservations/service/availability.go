@@ -8,21 +8,19 @@ import (
 	"strings"
 	"time"
 
+	reservationstypes "github.com/LinearBits/linear-erp/internal/modules/reservations/types"
 	"github.com/LinearBits/linear-erp/internal/pkg/conv"
 	"github.com/LinearBits/linear-erp/internal/platform/crud"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/pagination"
+	"github.com/LinearBits/linear-erp/internal/platform/pluginkit"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 )
-
-// reservationSlot is how long a booking occupies its table: two bookings for
-// the same table layout conflict when their times are closer than this.
-const reservationSlot = 2 * time.Hour
 
 var reservationHoldingStatuses = []string{"pending", "draft", "scheduled", "confirmed"}
 
 // reservationOccupyingStatuses are the bookings counted against a table: a
-// seated party (completed) still sits at its table for the rest of its slot,
+// seated party (completed) still sits at its table for the rest of its time,
 // so seating one does not free the table for the next booking.
 var reservationOccupyingStatuses = append(slices.Clone(reservationHoldingStatuses), "completed")
 
@@ -41,7 +39,7 @@ func reservationHoldsTable(status string) bool {
 
 // checkTableAvailability rejects a booking whose party does not fit the
 // table layout's seat capacity, or whose table layout is already fully booked
-// (table_count tables, at least one) within the booking slot.
+// (table_count tables, at least one) at any moment the party would sit there.
 func (s *Service) checkTableAvailability(ctx context.Context, id string, data map[string]any) error {
 	if data == nil {
 		return nil
@@ -75,10 +73,12 @@ func (s *Service) checkTableAvailability(ctx context.Context, id string, data ma
 	if !ok {
 		return nil
 	}
+	until := at.Add(turnOf(data))
 	filters := map[string]any{
-		"table_layout_id":  tableID,
-		"status":           map[string]any{"$in": reservationOccupyingStatuses},
-		"reservation_time": map[string]any{"$gt": at.Add(-reservationSlot), "$lt": at.Add(reservationSlot)},
+		"table_layout_id": tableID,
+		"status":          map[string]any{"$in": reservationOccupyingStatuses},
+		// The longest turn: a party that sat down before that has left.
+		"reservation_time": map[string]any{"$gt": at.Add(-maxTurn), "$lt": until},
 	}
 	if scope := tenant.FromContext(ctx); scope.CompanyID != "" {
 		filters["company_id"] = scope.CompanyID
@@ -89,33 +89,42 @@ func (s *Service) checkTableAvailability(ctx context.Context, id string, data ma
 	if err != nil {
 		return err
 	}
-	starts := make([]time.Time, 0, len(rows))
+	var starts, ends []time.Time
 	for _, row := range rows {
 		if conv.AsString(row["id"]) == id {
 			continue
 		}
-		other, ok := reservationTime(row["reservation_time"])
-		if ok {
-			if gap := other.Sub(at); gap >= reservationSlot || gap <= -reservationSlot {
-				continue
-			}
-		} else {
-			other = at
+		start, end := at, until
+		if other, ok := reservationTime(row["reservation_time"]); ok {
+			start, end = other, other.Add(turnOf(row))
 		}
-		starts = append(starts, other)
+		if !start.Before(until) || !end.After(at) {
+			continue
+		}
+		if start.Before(at) {
+			start = at
+		}
+		starts, ends = append(starts, start), append(ends, end)
 	}
-	tables := max(1, int(conv.ToFloat64(table["table_count"])))
-	slices.SortFunc(starts, time.Time.Compare)
-	firstActive := 0
-	for i, start := range starts {
-		for !starts[firstActive].Add(reservationSlot).After(start) {
-			firstActive++
-		}
-		if i-firstActive+1 >= tables {
-			return apperr.Conflict("the table is already booked around that time")
-		}
+	if mostAtOnce(starts, ends) >= max(1, int(conv.ToFloat64(table["table_count"]))) {
+		return apperr.Conflict("the table is already booked around that time")
 	}
 	return nil
+}
+
+// mostAtOnce is how many parties sit at the same moment at most. One that
+// leaves makes room for one that arrives right then.
+func mostAtOnce(starts, ends []time.Time) int {
+	slices.SortFunc(starts, time.Time.Compare)
+	slices.SortFunc(ends, time.Time.Compare)
+	most, left := 0, 0
+	for i, start := range starts {
+		for !ends[left].After(start) {
+			left++
+		}
+		most = max(most, i+1-left)
+	}
+	return most
 }
 
 func reservationTime(v any) (time.Time, bool) {
@@ -143,7 +152,53 @@ func (s *Service) BeforeCreateReservation(ctx context.Context, data map[string]a
 	if err := s.validateReservationCompletion(ctx, data); err != nil {
 		return err
 	}
+	for _, field := range reservationstypes.ServerFields {
+		delete(data, field)
+	}
+	if err := s.applySeating(ctx, maps.Clone(data), data); err != nil {
+		return err
+	}
 	return s.checkTableAvailability(ctx, conv.AsString(data["id"]), data)
+}
+
+// PrepareReservationUpdate adds to patch what the company's seating rule says
+// about the reservation as it will be, and what becomes of its deposit when the
+// guest sits down. The row is locked.
+func (s *Service) PrepareReservationUpdate(ctx context.Context, stored, patch map[string]any) error {
+	if stored == nil {
+		return nil
+	}
+	if !crud.IsLifecyclePersist(ctx) {
+		for _, field := range reservationstypes.ServerFields {
+			delete(patch, field)
+		}
+	}
+	merged := maps.Clone(stored)
+	maps.Copy(merged, patch)
+	if depositStatus(stored) == depositHeld && !sameSlotValue(stored["customer_id"], merged["customer_id"]) {
+		return apperr.Validation("The deposit belongs to the customer who paid it. Undo or return it before choosing another.").
+			WithDetails(map[string]any{"field": "customer_id", "reason": "deposit_held"})
+	}
+	if strings.EqualFold(conv.AsString(merged["status"]), "completed") && !strings.EqualFold(conv.AsString(stored["status"]), "completed") {
+		switch depositStatus(merged) {
+		case depositDue:
+			patch["deposit_status"], patch["deposit_amount"] = nil, nil
+		case depositHeld:
+			// With Sales off it stays held, and can be returned once it is on.
+			if _, on, err := pluginkit.ResolveOptional(ctx, s.deps.Registry, pluginkit.VisitDepositsCapability); err != nil {
+				return err
+			} else if on {
+				patch["deposit_status"] = depositUsed
+			}
+		}
+		return nil
+	}
+	for _, field := range []string{"table_layout_id", "reservation_time", "party_size"} {
+		if v, ok := patch[field]; ok && !sameSlotValue(v, stored[field]) {
+			return s.applySeating(ctx, merged, patch)
+		}
+	}
+	return nil
 }
 
 // An update is checked as the stored booking with the patch applied, so moving
@@ -161,6 +216,11 @@ func (s *Service) BeforeUpdateReservation(ctx context.Context, id string, data m
 	}
 	if !crud.IsLifecyclePersist(ctx) {
 		if err := refuseGenericReservationStatus(data, stored); err != nil {
+			return err
+		}
+	}
+	if depositStatus(stored) == depositHeld && depositStatus(data) == depositUsed {
+		if err := s.useDeposit(ctx, stored); err != nil {
 			return err
 		}
 	}
@@ -200,12 +260,17 @@ func (s *Service) BeforeUpdateReservation(ctx context.Context, id string, data m
 
 // AfterReservationLifecycle checks a restored booking that has not ended
 // against its table: while it was archived the availability check skipped
-// it, so its slot may have been booked since.
+// it, so its slot may have been booked since. One whose deposit is still held
+// is not put away: nobody would find the money again.
 func (s *Service) AfterReservationLifecycle(ctx context.Context, id, action string, row map[string]any) error {
 	if action != crud.LifecycleRestore {
+		if depositStatus(row) == depositHeld {
+			return apperr.Validation("A deposit is held for this reservation. Cancel it and return or keep the deposit first.").
+				WithDetails(map[string]any{"reason": "deposit_held"})
+		}
 		return nil
 	}
-	if at, ok := reservationTime(row["reservation_time"]); ok && !at.Add(reservationSlot).After(s.deps.Now(ctx)) {
+	if at, ok := reservationTime(row["reservation_time"]); ok && !at.Add(turnOf(row)).After(s.deps.Now(ctx)) {
 		return nil
 	}
 	return s.checkTableAvailability(ctx, id, row)

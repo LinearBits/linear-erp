@@ -148,7 +148,8 @@ describe('RunPayrollPage', () => {
       fireEvent.click(screen.getByRole('button', { name: 'Next month' }));
       expect(value(/^Period start/)).toBe('2024-02-01');
       expect(value(/^Period end/)).toBe('2024-02-29');
-      expect(value(/^Pay date/)).toBe('2024-02-29');
+      // Blank: the pay day in HR settings decides.
+      expect(value(/^Pay date/)).toBe('');
       expect(
         screen
           .getByRole('link', { name: 'Review existing run for this period' })
@@ -156,7 +157,6 @@ describe('RunPayrollPage', () => {
       ).toContain('id=run-2');
       fireEvent.click(screen.getByRole('button', { name: 'Last month' }));
       expect(value(/^Period start/)).toBe('2023-12-01');
-      expect(value(/^Pay date/)).toBe('2023-12-31');
       expect(screen.queryByText('Review existing run for this period')).toBeNull();
       expect(callErpFunction).not.toHaveBeenCalled();
     } finally {
@@ -199,12 +199,23 @@ describe('RunPayrollPage', () => {
     );
   });
 
+  it('leaves the pay date to the pay day setting when none is typed', async () => {
+    state.recent = { data: { items: [], total: 0 }, error: null, loading: false };
+    vi.mocked(callErpFunction).mockResolvedValue({ run_number: 'PR-0003', status: 'calculated' });
+    render(page());
+    expect(screen.getByText('Blank: your usual pay day')).toBeTruthy();
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Calculate run' }));
+    });
+    expect(vi.mocked(callErpFunction).mock.calls[0]?.[1]).not.toHaveProperty('pay_date');
+  });
+
   it('leaves the calculate form out for a viewer who cannot create runs', () => {
     state.can = false;
     state.recent = { data: { items: RUNS, total: 2 }, error: null, loading: false };
     render(page());
     expect(screen.queryByRole('button', { name: 'Calculate run' })).toBeNull();
-    expect(screen.queryByRole('group', { name: 'Fill pay period and pay date' })).toBeNull();
+    expect(screen.queryByRole('group', { name: 'Fill pay period' })).toBeNull();
     expect(screen.queryByLabelText(/^Period start/)).toBeNull();
     expect(screen.getByText('You can view payroll runs')).toBeTruthy();
     expect(screen.getByRole('table', { name: 'Recent payroll runs' })).toBeTruthy();

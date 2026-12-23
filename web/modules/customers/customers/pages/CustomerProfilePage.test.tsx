@@ -3,7 +3,9 @@ import type { ReactNode } from 'react';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { MemoryRouter, useLocation } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { AwardIcon } from 'lucide-react';
 import { DEFAULT_ERP_PREFS, updateErpPrefs } from '@erp/hooks/useErpPrefs';
+import { ErpRegistryContext } from '@erp/components/registryContext';
 
 const answers: Record<string, unknown> = {
   'entity:Customer:record:': {
@@ -72,6 +74,7 @@ vi.mock('../lib/customerApi', () => ({
   emailStatement: vi.fn(),
 }));
 vi.mock('@erp/hooks/useErpSession', () => ({
+  useErpBootstrap: () => ({ data: undefined }),
   useErpCan: () => () => true,
   useErpCurrency: () => 'USD',
 }));
@@ -110,6 +113,26 @@ function renderProfile(search: string) {
   );
 }
 
+const added = (slot: 'panel' | 'tab' | 'action', title: string) => ({
+  id: slot,
+  slot,
+  entity: 'Customer',
+  title,
+  load: async () => ({ default: () => <p>{`${title} body`}</p> }),
+});
+const WARRANTY = {
+  id: 'warranty',
+  title: 'Warranty',
+  description: 'Warranties.',
+  icon: AwardIcon,
+  category: 'Customers',
+  recordExtensions: [
+    added('panel', 'Warranties'),
+    added('tab', 'Claims'),
+    added('action', 'New claim'),
+  ],
+} as const;
+
 const where = () => screen.getByRole('status', { name: 'Location' }).textContent;
 const startLogging = () => {
   const [opener] = screen.getAllByRole('button', { name: 'Log interaction' });
@@ -147,6 +170,25 @@ describe('CustomerProfilePage', () => {
     fireEvent.keyDown(document.body, { key: 'j' });
     fireEvent.keyDown(document.body, { key: 'Enter' });
     expect(where()).toBe('/erp/sales/order?id=o1');
+  });
+
+  it('gives another module its panel, its tab in the address, and its action', async () => {
+    const registry = { modules: [WARRANTY], enabledModules: undefined, can: () => true };
+    render(
+      <MemoryRouter initialEntries={['/erp/customers/profile?id=c1']}>
+        <ErpRegistryContext.Provider value={registry}>
+          <CustomerProfilePage />
+          <Where />
+        </ErpRegistryContext.Provider>
+      </MemoryRouter>,
+    );
+    expect(await screen.findByText('Warranties body')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'New claim' }));
+    expect(await screen.findByText('New claim body')).toBeTruthy();
+    fireEvent.click(segment('Claims'));
+    expect(where()).toBe('/erp/customers/profile?id=c1&tab=warranty-tab');
+    expect(await screen.findByText('Claims body')).toBeTruthy();
+    expect(screen.queryByText('Warranties body')).toBeNull();
   });
 
   it('offers a way back when an activity filter hides everything', () => {

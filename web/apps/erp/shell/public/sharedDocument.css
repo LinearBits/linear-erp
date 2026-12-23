@@ -1,0 +1,51 @@
+/*
+ * A document's lines on a phone: the item over its numbers, each with the name
+ * of its column. The sheet's own styles are inline, for its print frame, so
+ * these have to outrank them.
+ */
+@media screen and (max-width: 40rem) {
+  .erp-shared-paper {
+    padding: 1rem !important;
+  }
+
+  .erp-shared-facts {
+    text-align: start !important;
+  }
+
+  .erp-shared-lines thead {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .erp-shared-lines tr {
+    display: block;
+    padding-block: 0.5rem;
+    border-block-end: 1px solid #e3e3e3;
+  }
+
+  .erp-shared-lines tbody td {
+    display: flex;
+    justify-content: space-between;
+    gap: 1rem;
+    padding: 1px 0 !important;
+    border: 0 !important;
+  }
+
+  .erp-shared-lines tbody td:first-child {
+    display: block;
+    font-weight: 600;
+  }
+
+  .erp-shared-lines tbody td[data-blank] {
+    display: none;
+  }
+
+  .erp-shared-lines tbody td:not(:first-child)::before {
+    content: attr(data-label);
+    color: #5f5f5f;
+    white-space: normal;
+  }
+}

@@ -1,5 +1,6 @@
 import type { jsPDF } from 'jspdf';
 import { createRuntimeToken, type AppRuntime } from '@/lib/runtime/appRuntimeTypes';
+import { currentAppRuntime } from '@/lib/runtime/currentAppRuntime';
 import type { FontToken, FontWeight, ResolvedLabel } from '../types';
 import { cssFontFileFor, getFont, pdfFontFileFor } from './fonts';
 
@@ -48,8 +49,11 @@ export function fontFetchMessage(ttfPath: string, cause: unknown): string {
   return `Couldn’t load the font ${file}${status}. Check your connection and try the export again; exporting without it would change how the text looks.`;
 }
 
-export async function loadFontBase64(ttfPath: string, runtime?: AppRuntime): Promise<string> {
-  const cache = runtime?.get(FONT_BASE64_TOKEN, () => new Map());
+export async function loadFontBase64(
+  ttfPath: string,
+  runtime: AppRuntime = currentAppRuntime(),
+): Promise<string> {
+  const cache = runtime.get(FONT_BASE64_TOKEN, () => new Map());
   let pending = cache?.get(ttfPath);
   if (!pending) {
     pending = (async () => {

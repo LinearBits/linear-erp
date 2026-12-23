@@ -46,6 +46,28 @@ const PosTerminalPage = lazy(() =>
 const PosCustomerScreenPage = lazy(() =>
   import('@erp/shell/ErpWorkspaceShell').then((m) => ({ default: m.PosCustomerScreenRoute })),
 );
+const BookingGuestPage = lazy(() =>
+  import('@erp/shell/public/BookingGuestPage').then((m) => ({ default: m.BookingGuestPage })),
+);
+const OrderGuestPage = lazy(() =>
+  import('@erp/shell/public/OrderGuestPage').then((m) => ({ default: m.OrderGuestPage })),
+);
+const OrderVisitPage = lazy(() =>
+  import('@erp/shell/public/OrderVisitPage').then((m) => ({ default: m.OrderVisitPage })),
+);
+const StopEmailsPage = lazy(() =>
+  import('@erp/shell/public/StopEmailsPage').then((m) => ({ default: m.StopEmailsPage })),
+);
+
+const SharedDocumentPage = lazy(() =>
+  import('@erp/shell/public/SharedDocumentPage').then((m) => ({ default: m.SharedDocumentPage })),
+);
+const CustomerOwnPage = lazy(() =>
+  import('@erp/shell/public/CustomerOwnPage').then((m) => ({ default: m.CustomerOwnPage })),
+);
+const BookingVisitPage = lazy(() =>
+  import('@erp/shell/public/BookingVisitPage').then((m) => ({ default: m.BookingVisitPage })),
+);
 const AcceptInvitePage = lazy(() =>
   import('@erp/shell/public/GuestFlowsPages').then((m) => ({ default: m.AcceptInvitePage })),
 );
@@ -65,7 +87,7 @@ function ShellLoading() {
       role="status"
       data-route-skeleton=""
     >
-      Loading Linear ERP…
+      Loading…
     </div>
   );
 }
@@ -166,6 +188,62 @@ export function ErpRouterShell() {
             }
           />
         ))}
+        <Route
+          path="/erp/book/manage"
+          element={
+            <GuestFlow feature="Online booking">
+              <BookingVisitPage />
+            </GuestFlow>
+          }
+        />
+        <Route
+          path="/erp/stop-emails"
+          element={
+            <GuestFlow feature="Stop these emails">
+              <StopEmailsPage />
+            </GuestFlow>
+          }
+        />
+        <Route
+          path="/erp/book/:link"
+          element={
+            <GuestFlow feature="Online booking">
+              <BookingGuestPage />
+            </GuestFlow>
+          }
+        />
+        <Route
+          path="/erp/order/status"
+          element={
+            <GuestFlow feature="Online ordering">
+              <OrderVisitPage />
+            </GuestFlow>
+          }
+        />
+        <Route
+          path="/erp/order/:link"
+          element={
+            <GuestFlow feature="Online ordering">
+              <OrderGuestPage />
+            </GuestFlow>
+          }
+        />
+        <Route
+          path="/erp/shared"
+          element={
+            <GuestFlow feature="Documents sent to customers">
+              <SharedDocumentPage />
+            </GuestFlow>
+          }
+        />
+        <Route
+          path="/erp/my/:link"
+          element={
+            <GuestFlow feature="Customer page">
+              <CustomerOwnPage />
+            </GuestFlow>
+          }
+        />
         <Route
           path={ERP_PATHS.acceptInvite}
           element={

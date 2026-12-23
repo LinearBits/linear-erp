@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { PrinterIcon, StickyNoteIcon, XIcon } from 'lucide-react';
+import { PrinterIcon, StickyNoteIcon } from 'lucide-react';
 import { Btn, chromeText, cn, Field, TextInput } from '@linearbits/sdk/ui';
 import { formatMoney } from '@erp/kit/format';
 import { ErpFormError } from '@erp/components/ErpFormError';
@@ -11,26 +11,27 @@ import { printerManager } from '../lib/hardware/printerManager';
 import type { IssuedGiftCard } from '../lib/giftCardSale';
 import type { TillTenders } from '../lib/posApi';
 import {
+  isReferenced,
   maxPointsFor,
   POINTS_NOT_REDEEMABLE,
   pointsRedeemable,
   pointsValue,
+  REFERENCE_MISSING,
   summarizeTenders,
-  tenderLines,
   type TenderEntry,
   type TenderSummary,
 } from '../lib/tender';
+import { paysTheRest, tillMethods, type Method, type TillAccount } from '../lib/tillMethods';
 import {
   GiftCardForm,
-  METHOD_ICON,
   nextTenderId,
   ReceiptView,
   TipPicker,
-  type Method,
   type SaleReceipt,
   type TipSelection,
 } from './PaymentParts';
 import { IssuedGiftCards } from './GiftCardSale';
+import { PaymentFigures, PaymentList } from './PaymentTotals';
 import { AmountForm, MethodPicker, PointsForm } from './TenderForms';
 
 export interface TillLoyalty {
@@ -41,6 +42,9 @@ export interface TillLoyalty {
 }
 
 const EXCHANGE_ENTRY = 'exchange';
+
+const OFFLINE_PAYMENTS =
+  'No connection. On account, store credit, gift cards and points need one, because the server holds the balance. Cash, cards, wallets, bank transfers and cheques still work.';
 
 /**
  * Takes payment for a sale: any mix of cash, card, gift cards, and loyalty
@@ -58,6 +62,8 @@ export function PaymentSheet({
   loyalty,
   storeCreditBalance = 0,
   exchangeCredit = null,
+  account = null,
+  online = true,
   accepted,
   tips = true,
   initialAmount,
@@ -90,6 +96,10 @@ export function PaymentSheet({
       }
     | null
     | undefined;
+  /** What the customer owes and may still charge; null when they may not buy on account. */
+  readonly account?: TillAccount | null | undefined;
+  /** Without a connection, balances the server holds cannot pay. */
+  readonly online?: boolean | undefined;
   readonly accepted: TillTenders;
   /** Whether the till takes tips (the Tips app is on). */
   readonly tips?: boolean | undefined;
@@ -124,24 +134,21 @@ export function PaymentSheet({
   readonly onRetry?: (() => void) | undefined;
 }) {
   const money = (n: number) => formatMoney(n, currency || undefined);
-  const methods: { value: Method; label: string }[] = [
-    ...(accepted.cash ? [{ value: 'cash' as const, label: 'Cash' }] : []),
-    ...(accepted.card ? [{ value: 'card' as const, label: 'Card' }] : []),
-    ...(accepted.storeCredit !== false && hasCustomer && storeCreditBalance > 0
-      ? [{ value: 'store_credit' as const, label: 'Store credit' }]
-      : []),
-    ...(exchangeCredit && exchangeCredit.amount > 0
-      ? [{ value: 'exchange_credit' as const, label: 'Exchange' }]
-      : []),
-    ...(accepted.giftCard !== false ? [{ value: 'gift_card' as const, label: 'Gift card' }] : []),
-    ...(hasCustomer && loyalty && loyalty.points > 0 && pointsRedeemable(loyalty.rate)
-      ? [{ value: 'loyalty' as const, label: 'Points' }]
-      : []),
-  ];
+  const methods = tillMethods({
+    accepted,
+    hasCustomer,
+    storeCredit: storeCreditBalance,
+    exchangeCredit: exchangeCredit?.amount ?? 0,
+    account,
+    points: loyalty?.points ?? 0,
+    pointsRate: loyalty?.rate ?? 0,
+    online,
+  });
+  const usable = methods.filter((m) => !m.offline);
   const pointsIdle =
     hasCustomer && !!loyalty && loyalty.points > 0 && !pointsRedeemable(loyalty.rate);
   const [method, setMethod] = useState<Method>(
-    methods.find((m) => m.value === initialMethod)?.value ?? methods[0]?.value ?? 'gift_card',
+    usable.find((m) => m.value === initialMethod)?.value ?? usable[0]?.value ?? 'gift_card',
   );
   // Goods brought back pay for the new ones first: the shopper is never asked for it again.
   const [entries, setEntries] = useState<readonly TenderEntry[]>(() => {
@@ -203,7 +210,12 @@ export function PaymentSheet({
   const storedRoom = roundMoney(
     Math.max(
       0,
-      total - summary.giftCards - summary.loyalty - summary.storeCredit - summary.exchangeCredit,
+      total -
+        summary.giftCards -
+        summary.loyalty -
+        summary.storeCredit -
+        summary.exchangeCredit -
+        summary.account,
     ),
     decimals,
   );
@@ -223,6 +235,19 @@ export function PaymentSheet({
   const exchangeRemaining = exchangeCredit
     ? roundMoney(Math.max(0, exchangeCredit.amount - summary.exchangeCredit), decimals)
     : 0;
+  const accountRemaining = roundMoney(
+    Math.max(0, (account?.left ?? 0) - summary.account),
+    decimals,
+  );
+  /** The most this way can still pay: left empty, the amount is this. */
+  const suggested =
+    method === 'store_credit'
+      ? Math.min(leftForStored, creditRemaining)
+      : method === 'exchange_credit'
+        ? Math.min(leftForStored, exchangeRemaining)
+        : method === 'account_credit'
+          ? Math.min(leftForStored, accountRemaining)
+          : left;
 
   const add = (entry: TenderEntry) => {
     setEntries((list) => [...list, entry]);
@@ -244,13 +269,10 @@ export function PaymentSheet({
         amount: pointsValue(n, loyalty.rate, decimals),
       });
     }
-    const defaultAmt =
-      method === 'store_credit'
-        ? Math.min(leftForStored, creditRemaining)
-        : method === 'exchange_credit'
-          ? Math.min(leftForStored, exchangeRemaining)
-          : left;
-    const value = amount.trim() === '' ? defaultAmt : parseAmount(amount, decimals);
+    if (method === 'account_credit' && accountRemaining <= 0) {
+      return setProblem('This customer has used all of their credit limit.');
+    }
+    const value = amount.trim() === '' ? suggested : parseAmount(amount, decimals);
     if (value === null || value <= 0) return setProblem('Enter an amount above zero.');
     if (method === 'store_credit') {
       if (value > creditRemaining) {
@@ -286,18 +308,33 @@ export function PaymentSheet({
       if (value > left) return setProblem(`A card can take at most ${money(left)}.`);
       return add({ id: nextTenderId(), method: 'card', amount: value, reference });
     }
+    if (method === 'account_credit') {
+      if (value > accountRemaining) {
+        return setProblem(`The credit limit leaves only ${money(accountRemaining)}.`);
+      }
+      if (value > leftForStored) {
+        return setProblem(`The account can take at most ${money(leftForStored)}.`);
+      }
+      return add({ id: nextTenderId(), method, amount: value, balance: account?.left ?? 0 });
+    }
+    if (isReferenced(method)) {
+      if (!reference.trim()) return setProblem(REFERENCE_MISSING[method]);
+      if (value > left) return setProblem(`This payment can take at most ${money(left)}.`);
+      return add({ id: nextTenderId(), method, amount: value, reference });
+    }
     add({ id: nextTenderId(), method: 'cash', amount: value });
   };
 
-  // Cash or a card for the rest needs no "Add" first: what is typed (or, left empty, what is
+  // Most ways to pay the rest need no "Add" first: what is typed (or, left empty, what is
   // left to pay) is taken as the last payment when the sale is completed.
-  const simple = method === 'cash' || method === 'card';
-  const typedAmount = amount.trim() === '' ? left : parseAmount(amount, decimals);
+  const typedAmount = amount.trim() === '' ? suggested : parseAmount(amount, decimals);
   const last: TenderEntry | null =
-    simple && left > 0 && typedAmount !== null && typedAmount > 0
-      ? method === 'card'
-        ? { id: 'last', method: 'card', amount: typedAmount, reference }
-        : { id: 'last', method: 'cash', amount: typedAmount }
+    paysTheRest(method) && left > 0 && typedAmount !== null && typedAmount > 0
+      ? method === 'card' || isReferenced(method)
+        ? { id: 'last', method, amount: typedAmount, reference }
+        : method === 'account_credit'
+          ? { id: 'last', method, amount: typedAmount, balance: accountRemaining }
+          : { id: 'last', method: 'cash', amount: typedAmount }
       : null;
   const settled = last ? [...entries, last] : entries;
   const final = last ? summarizeTenders(dueTotal, settled, decimals, money, total) : summary;
@@ -427,28 +464,7 @@ export function PaymentSheet({
           inert={unsettled || undefined}
           className="flex flex-col gap-3 outline-none"
         >
-          <dl className="m-0 grid grid-cols-2 gap-2">
-            {[
-              ['Paid', money(shown.paid), 'text-ink2'],
-              shown.change > 0
-                ? ['Change due', money(shown.change), 'text-good']
-                : [
-                    'Left to pay',
-                    money(shown.outstanding),
-                    shown.outstanding > 0 ? 'text-ink' : 'text-good',
-                  ],
-            ].map(([label, value, tone]) => (
-              <div
-                key={label}
-                className="rounded-[var(--radius)] border border-edge bg-panel2 px-3 py-2"
-              >
-                <dt className={cn(chromeText.xs, 'text-ink3')}>{label}</dt>
-                <dd className={cn('m-0 text-2xl leading-tight font-semibold tabular-nums', tone)}>
-                  {value}
-                </dd>
-              </div>
-            ))}
-          </dl>
+          <PaymentFigures shown={shown} money={money} />
           {shownError && <ErpFormError>{shownError}</ErpFormError>}
           {approval}
           {final.problems
@@ -458,38 +474,15 @@ export function PaymentSheet({
                 {p}
               </p>
             ))}
-          {entries.length > 0 && (
-            <ul
-              aria-label="Payments"
-              className="flex flex-col divide-y divide-edge rounded-[var(--radius)] border border-edge"
-            >
-              {tenderLines(entries).map((t, i) => {
-                const entry = entries[i];
-                return (
-                  <li key={entry?.id ?? i} className="flex items-center gap-2 px-2.5 py-1.5">
-                    <span aria-hidden="true" className="text-[var(--eh-ink)]">
-                      {entry ? METHOD_ICON[entry.method] : null}
-                    </span>
-                    <span className={cn(chromeText.sm, 'min-w-0 flex-1 truncate text-ink')}>
-                      {t.label}
-                    </span>
-                    <span className={cn(chromeText.sm, 'erp-num text-ink')}>{money(t.amount)}</span>
-                    <Btn
-                      size="xs"
-                      variant="quiet"
-                      aria-label={`Remove ${t.label}`}
-                      icon={<XIcon className="size-3" />}
-                      disabled={busy}
-                      onClick={() => {
-                        setEntries((list) => list.filter((e) => e.id !== entry?.id));
-                        if (body.current) focusLanding(body.current);
-                      }}
-                    />
-                  </li>
-                );
-              })}
-            </ul>
-          )}
+          <PaymentList
+            entries={entries}
+            busy={busy}
+            money={money}
+            onRemove={(id) => {
+              setEntries((list) => list.filter((e) => e.id !== id));
+              if (body.current) focusLanding(body.current);
+            }}
+          />
           {(left > 0 || entries.length === 0) && (
             <>
               <div className="flex flex-col gap-3">
@@ -499,9 +492,15 @@ export function PaymentSheet({
                   onChange={(next) => {
                     setMethod(next);
                     setAmount('');
+                    setReference('');
                     setProblem(null);
                   }}
                 />
+                {methods.some((m) => m.offline) && (
+                  <p role="status" className={cn(chromeText.xs, 'm-0 text-ink2')}>
+                    {OFFLINE_PAYMENTS}
+                  </p>
+                )}
                 {pointsIdle && (
                   <p className={cn(chromeText.xs, 'text-ink3')}>{POINTS_NOT_REDEEMABLE}</p>
                 )}
@@ -531,13 +530,8 @@ export function PaymentSheet({
                     method={method}
                     amount={amount}
                     reference={reference}
-                    suggested={
-                      method === 'store_credit'
-                        ? Math.min(left, creditRemaining)
-                        : method === 'exchange_credit'
-                          ? Math.min(left, exchangeRemaining)
-                          : left
-                    }
+                    suggested={suggested}
+                    account={account}
                     decimals={decimals}
                     balance={
                       method === 'store_credit' ? (

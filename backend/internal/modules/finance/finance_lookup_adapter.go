@@ -118,6 +118,39 @@ func (p *financeLookupPort) AggregateLedgers(
 	return out, nil
 }
 
+func (p *financeLookupPort) AggregateLedgersByCostCenter(
+	ctx context.Context,
+	tenantID, companyID, dateFrom, dateTo string,
+) ([]plugincaps.FinanceCostCenterLedgerRow, error) {
+	rows, err := p.financeRepo.AggregateLedgersByCostCenter(ctx, tenantID, companyID, dateFrom, dateTo)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]plugincaps.FinanceCostCenterLedgerRow, 0, len(rows))
+	for _, row := range rows {
+		out = append(out, plugincaps.FinanceCostCenterLedgerRow{
+			CostCenterID: row.CostCenterID,
+			FinanceLedgerAggregateRow: plugincaps.FinanceLedgerAggregateRow{
+				AccountID: row.AccountID, AccountCode: row.AccountCode, AccountName: row.AccountName,
+				AccountType: row.AccountType, AccountSubtype: row.AccountSubtype, Debit: row.Debit, Credit: row.Credit,
+			},
+		})
+	}
+	return out, nil
+}
+
+func (p *financeLookupPort) CostCenters(ctx context.Context, tenantID, companyID string) ([]plugincaps.FinanceCostCenter, error) {
+	centers, err := p.financeRepo.CostCenters(ctx, tenantID, companyID)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]plugincaps.FinanceCostCenter, len(centers))
+	for i, c := range centers {
+		out[i] = plugincaps.FinanceCostCenter(c)
+	}
+	return out, nil
+}
+
 func (p *financeLookupPort) AggregateLedgerSources(
 	ctx context.Context,
 	tenantID, companyID, dateFrom, dateTo string,
@@ -134,6 +167,14 @@ func (p *financeLookupPort) AggregateLedgerSources(
 	return out, nil
 }
 
+func (p *financeLookupPort) ExchangeRateOn(ctx context.Context, tenantID, companyID, from, to string, day time.Time) (float64, time.Time, bool, error) {
+	return p.financeRepo.LatestExchangeRate(ctx, tenantID, companyID, from, to, day)
+}
+
+func (p *financeLookupPort) CollectionActivity(ctx context.Context, tenantID, companyID string, customerIDs []string) (map[string]plugincaps.CollectionActivity, error) {
+	return p.svc.CollectionActivity(ctx, tenantID, companyID, customerIDs)
+}
+
 func (p *financeLookupPort) OpenItems(ctx context.Context, tenantID, companyID, side string, asOf time.Time) ([]plugincaps.FinanceOpenItem, error) {
 	items, err := p.financeRepo.OpenItems(ctx, tenantID, companyID, side, asOf)
 	if err != nil {
@@ -147,3 +188,22 @@ func (p *financeLookupPort) OpenItems(ctx context.Context, tenantID, companyID, 
 }
 
 var _ plugincaps.FinanceLookupPort = (*financeLookupPort)(nil)
+
+func (p *financeLookupPort) IntercompanyLedger(ctx context.Context, tenantID, companyID, dateFrom, dateTo string) ([]plugincaps.FinanceIntercompanyRow, error) {
+	rows, err := financeservice.IntercompanyLedger(ctx, p.financeRepo, p.crud, tenantID, companyID, dateFrom, dateTo)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]plugincaps.FinanceIntercompanyRow, len(rows))
+	for i, row := range rows {
+		out[i] = plugincaps.FinanceIntercompanyRow{
+			PartnerCompanyID: row.PartnerCompanyID, Class: row.Class, Currency: row.Currency,
+			Account: plugincaps.FinanceLedgerAggregateRow{
+				AccountID: row.AccountID, AccountCode: row.AccountCode, AccountName: row.AccountName,
+				AccountType: row.AccountType, AccountSubtype: row.AccountSubtype,
+			},
+			Amount: row.Amount, DocumentAmount: row.DocumentAmount,
+		}
+	}
+	return out, nil
+}

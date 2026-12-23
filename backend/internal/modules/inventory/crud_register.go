@@ -21,4 +21,5 @@ func RegisterCRUDServices(binder pluginkit.EntityCRUDBinder, svc service.Service
 	binder.Register("LandedCost", svc.LandedCosts())
 	binder.Register("StockTransferItem", svc.StockTransferItems())
 	binder.Register("StockCountItem", svc.StockCountItems())
+	binder.Register("ProductWarehouseSetting", svc.WarehouseLevels())
 }

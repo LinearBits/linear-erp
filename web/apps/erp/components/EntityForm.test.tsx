@@ -23,6 +23,40 @@ const surface: ErpEntitySurface = {
 };
 
 describe('EntityForm', () => {
+  it('names the company’s own fields on a new record even when all are left empty', () => {
+    const own: ErpEntitySurface = {
+      ...surface,
+      fields: [
+        { key: 'name', label: 'Name', type: 'text' },
+        { key: 'custom_fields.area', label: 'Delivery area', type: 'text' },
+      ],
+    };
+    const save = vi.fn();
+    const { container, rerender } = render(
+      <EntityForm key="new" formId="contact" surface={own} record={null} onSubmit={save} />,
+    );
+    fireEvent.submit(container.querySelector('form')!);
+    expect(save).toHaveBeenLastCalledWith({ custom_fields: {} });
+    fireEvent.change(screen.getByRole('textbox', { name: 'Delivery area' }), {
+      target: { value: 'North' },
+    });
+    fireEvent.submit(container.querySelector('form')!);
+    expect(save).toHaveBeenLastCalledWith({ custom_fields: {}, 'custom_fields.area': 'North' });
+
+    rerender(
+      <EntityForm
+        key="edit"
+        formId="contact"
+        surface={own}
+        record={{ id: 'c1', name: 'Ana', 'custom_fields.area': 'North' }}
+        onSubmit={save}
+      />,
+    );
+    fireEvent.change(screen.getByRole('textbox', { name: 'Name' }), { target: { value: 'Bo' } });
+    fireEvent.submit(container.querySelector('form')!);
+    expect(save).toHaveBeenLastCalledWith({ name: 'Bo' });
+  });
+
   it('preserves field order and locks while allowing a single edit to be undone', () => {
     const save = vi.fn();
     const changed = vi.fn();

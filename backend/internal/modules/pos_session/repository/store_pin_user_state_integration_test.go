@@ -55,17 +55,18 @@ func TestPINLoginRefusesAccountsThatMayNotSignIn(t *testing.T) {
 			id text PRIMARY KEY, user_id text, tenant_id text, company_id text, full_name text,
 			pos_role text, pos_pin_hash text, badge_id text, employment_status text,
 			allowed_warehouse_ids text[] NOT NULL DEFAULT '{}'::text[],
-			allowed_register_ids text[] NOT NULL DEFAULT '{}'::text[], last_pos_login_at timestamptz,
+			allowed_register_ids text[] NOT NULL DEFAULT '{}'::text[], last_pos_login_at timestamptz, termination_date date, leaving_status text,
 			deleted_at timestamptz
 		);
 		CREATE TABLE user_roles (
 			id text PRIMARY KEY, auth_user_id text, tenant_id text, company_id text,
 			role_type text, base_role_type text, is_active boolean DEFAULT true, status text,
-			valid_from timestamptz, expires_at timestamptz, deleted_at timestamptz, role_id text
+			valid_from timestamptz, expires_at timestamptz, deleted_at timestamptz, role_id text, warehouse_ids text[] NOT NULL DEFAULT '{}',
+			created_at timestamptz DEFAULT NOW()
 		);
 		CREATE TABLE roles (id text PRIMARY KEY, name text, deleted_at timestamptz);
 		CREATE TABLE companies (
-			id text PRIMARY KEY, tenant_id text, is_active boolean DEFAULT true,
+			id text PRIMARY KEY, tenant_id text, timezone text, is_active boolean DEFAULT true,
 			archived boolean DEFAULT false, deleted_at timestamptz
 		);
 		INSERT INTO companies (id, tenant_id) VALUES ('c1', 't1');
@@ -75,9 +76,13 @@ func TestPINLoginRefusesAccountsThatMayNotSignIn(t *testing.T) {
 			('u-suspended', 't1', 'Suspended', 'suspended', true),
 			('u-locked', 't1', 'Locked', 'Locked', true),
 			('u-off', 't1', 'Switched off', 'active', false),
+			('u-left', 't1', 'Last day was yesterday', 'active', true),
+			('u-notice', 't1', 'Last day is ahead', 'active', true),
 			('u-viewer', 't1', 'Viewer', 'active', true);
 		INSERT INTO employees (id, user_id, tenant_id, company_id, pos_role, pos_pin_hash, employment_status)
 		SELECT 'e-' || id, id, 't1', 'c1', CASE WHEN id = 'u-viewer' THEN 'viewer' ELSE 'cashier' END, 'hash', 'active' FROM users;
+		UPDATE employees SET termination_date = (now() AT TIME ZONE 'UTC')::date + CASE user_id WHEN 'u-left' THEN -1 ELSE 2 END
+		WHERE user_id IN ('u-left', 'u-notice');
 	`); err != nil {
 		t.Fatal(err)
 	}
@@ -86,10 +91,11 @@ func TestPINLoginRefusesAccountsThatMayNotSignIn(t *testing.T) {
 	store.Staff = func(context.Context) (plugincaps.HRTillStaffPort, bool, error) { return identity.New(pool), true, nil }
 	for userID, want := range map[string]bool{
 		"u-ok": true, "u-null": true, "u-suspended": false, "u-locked": false, "u-off": false,
+		"u-left": false, "u-notice": true,
 		// A viewer with a PIN is no till staff.
 		"u-viewer": false,
 	} {
-		pin, err := store.LoadPin(ctx, "t1", "c1", userID)
+		pin, err := store.LoadPin(ctx, "t1", "c1", userID, "")
 		if err != nil {
 			t.Fatalf("LoadPin(%s): %v", userID, err)
 		}
@@ -101,7 +107,7 @@ func TestPINLoginRefusesAccountsThatMayNotSignIn(t *testing.T) {
 	if _, err := pool.Exec(ctx, `UPDATE companies SET archived = true WHERE id = 'c1'`); err != nil {
 		t.Fatal(err)
 	}
-	if pin, err := store.LoadPin(ctx, "t1", "c1", "u-ok"); err != nil || pin != nil {
+	if pin, err := store.LoadPin(ctx, "t1", "c1", "u-ok", ""); err != nil || pin != nil {
 		t.Fatalf("LoadPin in an archived company = %v, %v; want no PIN", pin, err)
 	}
 	if _, err := pool.Exec(ctx, `UPDATE companies SET archived = false WHERE id = 'c1'`); err != nil {
@@ -115,8 +121,11 @@ func TestPINLoginRefusesAccountsThatMayNotSignIn(t *testing.T) {
 	roster := map[string]bool{}
 	for _, item := range bundle {
 		roster[item.UserID] = true
+		if ends := item.AccessEndsAt != 0; ends != (item.UserID == "u-notice") {
+			t.Errorf("%s: access ends at %d", item.UserID, item.AccessEndsAt)
+		}
 	}
-	if len(roster) != 2 || !roster["u-ok"] || !roster["u-null"] {
-		t.Fatalf("cashier roster = %v, want only u-ok and u-null", roster)
+	if len(roster) != 3 || !roster["u-ok"] || !roster["u-null"] || !roster["u-notice"] {
+		t.Fatalf("cashier roster = %v, want only u-ok, u-null and u-notice", roster)
 	}
 }

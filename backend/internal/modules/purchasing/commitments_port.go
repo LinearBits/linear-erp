@@ -40,7 +40,7 @@ const openOrdersWhereSQL = `po.tenant_id = $1::uuid AND po.company_id = $2 AND p
 
 // poLineValueSQL derives the line value from the same pricing terms used by
 // purchasing and receiving; stored line_total may be stale.
-const poLineValueSQL = `GREATEST(poi.quantity * poi.unit_price - COALESCE(poi.discount_amount, 0), 0)`
+const poLineValueSQL = `GREATEST(COALESCE(poi.pack_quantity * poi.pack_price, poi.quantity * poi.unit_price) - COALESCE(poi.discount_amount, 0), 0)`
 
 func orderDateParam(t *time.Time) *string {
 	if t == nil || t.IsZero() {

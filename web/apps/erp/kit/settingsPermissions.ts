@@ -7,19 +7,25 @@ const MODULE_SETTINGS_READ: Readonly<Record<string, readonly string[]>> = {
   hr: ['employees:view'],
   payroll: ['payroll:view'],
   tax: ['tax:view', 'taxrule:view'],
+  collections: ['invoice:view', 'accounting:view'],
   purchasing: ['purchasing:view'],
   reports: ['reports:view', 'dashboard:view'],
   workflow: ['workflows:view'],
+  bookings: ['appointment:view', 'reservation:view'],
+  memberships: ['member:view'],
 };
 
 export const MODULE_SETTINGS_BACKEND_MODULES = {
   sales: ['sales'],
   tax: ['tax', 'finance'],
+  collections: ['finance'],
   purchasing: ['purchasing', 'receiving'],
   hr: ['hr'],
   payroll: ['payroll'],
   reports: ['reports', 'dashboard'],
   workflow: ['workflow'],
+  bookings: ['bookings', 'reservations'],
+  memberships: ['memberships'],
 } as const;
 
 export function moduleSettingsBackendModules(category: string): readonly string[] | undefined {

@@ -14,9 +14,9 @@ import (
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
 
-	"github.com/LinearBits/linear-erp/internal/suites"
-	ownership "github.com/LinearBits/linear-erp/internal/platform/suiteownership"
 	"github.com/LinearBits/linear-bits/shared/safe"
+	ownership "github.com/LinearBits/linear-erp/internal/platform/suiteownership"
+	"github.com/LinearBits/linear-erp/internal/suites"
 )
 
 // lockKey serializes reconcilers across replicas booting together.
@@ -289,9 +289,11 @@ WHERE d.datname = current_database() AND s.setrole = 0 AND cfg LIKE 'search_path
 // repinFunctions widens every function whose search_path is pinned to
 // "pg_catalog, public" (SECURITY DEFINER helpers) to the suite schemas too, so
 // the tables they read are found after a move. The schemas are writable only
-// by their owner, so the pin stays safe.
+// by their owner, so the pin stays safe. pg_temp comes last by name: left out,
+// Postgres looks there first, and any session could put a table of its own in
+// front of the one the function reads.
 func repinFunctions(ctx context.Context, tx pgx.Tx) ([]string, error) {
-	want := "pg_catalog, " + suites.SearchPath()
+	want := "pg_catalog, " + suites.SearchPath() + ", pg_temp"
 	rows, err := tx.Query(ctx, `
 SELECT p.oid::regprocedure::text, cfg
 FROM pg_proc p

@@ -6,7 +6,7 @@ import { recordPaymentPath } from './links';
  * receivables past due, the money that has waited longest first.
  */
 
-type CollectionStage =
+export type CollectionStage =
   | 'current'
   | 'grace'
   | 'reminder'
@@ -29,6 +29,24 @@ export interface OverdueDoc {
   readonly amount: number;
 }
 
+/** The last reminder emailed to a customer. */
+export interface LastNotice {
+  readonly stage: NoticeStage;
+  readonly automatic: boolean;
+  readonly at: string;
+}
+
+/** A call or message about late payment in the customer's log. */
+export interface CollectionContact {
+  readonly customer_id: string;
+  readonly channel: string;
+  readonly outcome: ContactOutcome;
+  readonly promised_date?: string;
+  readonly note?: string;
+  readonly by?: string;
+  readonly at: string;
+}
+
 export interface CollectionAccount {
   readonly party_id: string;
   readonly name: string;
@@ -47,6 +65,8 @@ export interface CollectionAccount {
   readonly stage: CollectionStage;
   readonly weight: number;
   readonly invoices: readonly OverdueDoc[];
+  readonly last_notice?: LastNotice | undefined;
+  readonly last_contact?: CollectionContact | undefined;
 }
 
 export interface StageTotal {
@@ -72,6 +92,76 @@ export interface CollectionsWorklist {
   readonly summary: CollectionSummary;
   readonly accounts: readonly CollectionAccount[];
   readonly truncated: boolean;
+  /** The company has reminders emailed by themselves. */
+  readonly automatic: boolean;
+}
+
+/** The stages a customer is written to at, mildest first. */
+export const NOTICE_STAGES = ['reminder', 'second_notice', 'final_notice'] as const;
+export type NoticeStage = (typeof NOTICE_STAGES)[number];
+
+/** What came of a call or message, as the server keeps it. */
+export const CONTACT_OUTCOMES = [
+  ['promised', 'Promised to pay'],
+  ['disputed', 'Says the invoice is wrong'],
+  ['no_answer', 'No answer'],
+  ['other', 'Something else'],
+] as const;
+export type ContactOutcome = (typeof CONTACT_OUTCOMES)[number][0];
+
+export const CONTACT_CHANNELS = [
+  ['call', 'Phone call'],
+  ['whatsapp', 'WhatsApp'],
+  ['sms', 'Text message'],
+  ['email', 'Email'],
+  ['visit', 'Visit'],
+  ['other', 'Other'],
+] as const;
+
+/** An invoice a reminder asks for, in its own currency. */
+interface NoticeTotal {
+  readonly currency: string;
+  readonly overdue: number;
+  readonly credits: number;
+  readonly invoices: readonly OverdueDoc[];
+}
+
+/** The reminder as it would go out (`previewCollectionNotice`). */
+export interface NoticeDraft {
+  readonly customer_id: string;
+  readonly customer_name: string;
+  readonly stage: NoticeStage;
+  readonly days_overdue: number;
+  readonly to: string;
+  readonly subject: string;
+  readonly message: string;
+  readonly totals: readonly NoticeTotal[];
+  readonly email_ready: boolean;
+}
+
+/** A reminder kept in the customer's history (`getCollectionHistory`). */
+export interface CollectionNotice {
+  readonly id: string;
+  readonly stage: NoticeStage;
+  readonly to_email: string;
+  readonly message: string;
+  readonly automatic: boolean;
+  readonly status: 'sending' | 'sent' | 'failed';
+  readonly sent_at?: string;
+  readonly created_at: string;
+}
+
+export interface CollectionHistory {
+  readonly notices: readonly CollectionNotice[];
+  readonly contacts: readonly CollectionContact[];
+}
+
+export interface HistoryLine {
+  readonly key: string;
+  readonly at: string;
+  readonly title: string;
+  readonly detail: string;
+  readonly problem: boolean;
 }
 
 type Tone = 'good' | 'accent' | 'warn' | 'bad' | 'muted';
@@ -105,6 +195,66 @@ const STAGES: Readonly<
 
 export function stageCopy(stage: string) {
   return STAGES[stage as CollectionStage] ?? { label: stage, action: '', tone: 'muted' as const };
+}
+
+const NOTICE_STATUS: Readonly<Record<CollectionNotice['status'], string>> = {
+  sent: '',
+  failed: ' was not delivered',
+  sending: ' may not have been delivered',
+};
+
+/** What came of a contact, with the day promised when there is one. */
+export function outcomeLabel(
+  contact: Pick<CollectionContact, 'outcome' | 'promised_date'>,
+  day: (iso: string) => string,
+): string {
+  const label = CONTACT_OUTCOMES.find(([value]) => value === contact.outcome)?.[1] ?? 'Contacted';
+  return contact.promised_date ? `${label} by ${day(contact.promised_date)}` : label;
+}
+
+/** The newest of the last reminder and the last contact, for the worklist. */
+export function lastTouch(
+  account: Pick<CollectionAccount, 'last_notice' | 'last_contact'>,
+  day: (iso: string) => string,
+): { readonly at: string; readonly text: string } | null {
+  const { last_notice: notice, last_contact: contact } = account;
+  if (contact && (!notice || Date.parse(contact.at) >= Date.parse(notice.at))) {
+    return { at: contact.at, text: outcomeLabel(contact, day) };
+  }
+  return notice ? { at: notice.at, text: `${stageCopy(notice.stage).label} sent` } : null;
+}
+
+/** The reminders and the contacts as one list, newest first. */
+export function historyLines(
+  history: CollectionHistory,
+  day: (iso: string) => string,
+): HistoryLine[] {
+  const channel = (value: string) =>
+    CONTACT_CHANNELS.find(([code]) => code === value)?.[1] ?? 'Contact';
+  return [
+    ...history.notices.map((notice) => ({
+      key: notice.id,
+      at: notice.sent_at ?? notice.created_at,
+      title: `${stageCopy(notice.stage).label}${NOTICE_STATUS[notice.status]}`,
+      detail: [notice.to_email, notice.automatic ? 'Sent automatically' : 'Sent by a person']
+        .filter(Boolean)
+        .join(' · '),
+      problem: notice.status !== 'sent',
+    })),
+    ...history.contacts.map((contact, index) => ({
+      key: `contact-${contact.at}-${index}`,
+      at: contact.at,
+      title: outcomeLabel(contact, day),
+      detail: [channel(contact.channel), contact.by, contact.note].filter(Boolean).join(' · '),
+      problem: contact.outcome === 'disputed',
+    })),
+  ].sort((a, b) => Date.parse(b.at) - Date.parse(a.at));
+}
+
+/** The stage to offer for an account: the last one is written as a final notice. */
+export function noticeStageFor(stage: string): NoticeStage {
+  if (stage === 'escalate') return 'final_notice';
+  return NOTICE_STAGES.find((s) => s === stage) ?? 'reminder';
 }
 
 /** The stages with overdue accounts in them, mildest first. */

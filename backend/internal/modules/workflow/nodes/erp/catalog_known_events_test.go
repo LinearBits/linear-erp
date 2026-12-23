@@ -16,7 +16,7 @@ import (
 // TestStudioContractFixture writes), with a label, a sentence and a sample
 // trigger event for each entry.
 func TestKnownEventsCountBaseline(t *testing.T) {
-	const expected = 129
+	const expected = 132
 	if len(KnownEvents) != expected {
 		t.Fatalf("KnownEvents count = %d, want %d (regenerate the studio contract fixture and add the studio label, sentence and sample)", len(KnownEvents), expected)
 	}
@@ -134,23 +134,25 @@ const (
 // an event to KnownEvents means adding its emit site here, and for an event a
 // CRUD service is merely configured with, the write path that reaches it.
 var knownEventEmitSites = map[events.Type]emitSite{
-	events.SaleCreated:         {file: "modules/sales/service/service_sale_core.go"},
-	events.SaleVoided:          {file: "modules/sales/service/service_impl_void.go"},
-	events.SaleDiscountApplied: {file: "modules/sales/service/service_sale_core.go"},
-	events.ReturnCompleted:     {file: "modules/sales/service/service_return_process_replay.go"},
-	events.RmaSubmitted:        {file: rmaModule, reach: rmaActions},
-	events.RmaApproved:         {file: rmaModule, reach: rmaActions},
-	events.RmaRejected:         {file: rmaModule, reach: rmaActions},
-	events.PromotionLaunched:   {file: promotionsService, reach: "promotion status transitions to active update the row through the Promotion CRUD service"},
-	events.PromotionPaused:     {file: promotionsService, reach: "promotion status transitions to paused update the row through the Promotion CRUD service"},
-	events.PromotionExpired:    {file: promotionsService, reach: "promotion status transitions to expired update the row through the Promotion CRUD service"},
-	events.PromotionCancelled:  {file: promotionsService, reach: "promotion status transitions to cancelled update the row through the Promotion CRUD service"},
-	events.SupportCaseCreated:  {file: supportModule, reach: entityAPICreates},
-	events.SupportCaseResolved: {file: supportModule, reach: "support case status transitions to resolved update the row through the SupportCase CRUD service"},
-	events.SupportCaseClosed:   {file: supportModule, reach: "support case status transitions to closed update the row through the SupportCase CRUD service"},
-	events.TicketCreated:       {file: ticketsModule, reach: entityAPICreates},
-	events.TicketResolved:      {file: ticketsModule, reach: "ticket status transitions to resolved update the row through the Ticket CRUD service"},
-	events.TicketClosed:        {file: ticketsModule, reach: "ticket status transitions to closed update the row through the Ticket CRUD service"},
+	events.SaleCreated:            {file: "modules/sales/service/service_sale_core.go"},
+	events.SaleVoided:             {file: "modules/sales/service/service_impl_void.go"},
+	events.SaleDiscountApplied:    {file: "modules/sales/service/service_sale_core.go"},
+	events.ReturnCompleted:        {file: "modules/sales/service/service_return_process_replay.go"},
+	events.RmaSubmitted:           {file: rmaModule, reach: rmaActions},
+	events.RmaApproved:            {file: rmaModule, reach: rmaActions},
+	events.RmaRejected:            {file: rmaModule, reach: rmaActions},
+	events.PromotionLaunched:      {file: promotionsService, reach: "promotion status transitions to active update the row through the Promotion CRUD service"},
+	events.PromotionPaused:        {file: promotionsService, reach: "promotion status transitions to paused update the row through the Promotion CRUD service"},
+	events.PromotionExpired:       {file: promotionsService, reach: "promotion status transitions to expired update the row through the Promotion CRUD service"},
+	events.PromotionCancelled:     {file: promotionsService, reach: "promotion status transitions to cancelled update the row through the Promotion CRUD service"},
+	events.SupportCaseCreated:     {file: supportModule, reach: entityAPICreates},
+	events.SupportCaseResolved:    {file: supportModule, reach: "support case status transitions to resolved update the row through the SupportCase CRUD service"},
+	events.SupportCaseClosed:      {file: supportModule, reach: "support case status transitions to closed update the row through the SupportCase CRUD service"},
+	events.TicketCreated:          {file: ticketsModule, reach: entityAPICreates},
+	events.TicketResolved:         {file: ticketsModule, reach: "ticket status transitions to resolved update the row through the Ticket CRUD service"},
+	events.TicketClosed:           {file: ticketsModule, reach: "ticket status transitions to closed update the row through the Ticket CRUD service"},
+	events.TicketSLABreached:      {file: "platform/jobs/erp_monitors_sla.go"},
+	events.SupportCaseSLABreached: {file: "platform/jobs/erp_monitors_sla.go"},
 
 	events.StockUpdated:           {file: "modules/inventory/service/service_stock_core_atomic.go"},
 	events.StockAdjusted:          {file: "modules/inventory/service/stock_adjustment_approval.go"},
@@ -167,7 +169,7 @@ var knownEventEmitSites = map[events.Type]emitSite{
 	events.BillApproved:      {file: "modules/finance/service/invoice_bill_approval.go"},
 	events.BillPaid:          {file: "modules/finance/service/invoice_bill_approval.go"},
 	events.CreditNoteIssued:  {file: "modules/finance/service/invoice_bill_approval.go"},
-	events.AccountReconciled: {file: "modules/finance/service/bank_reconciliation.go"},
+	events.AccountReconciled: {file: "modules/finance/service/bank_match.go"},
 	events.PaymentFailed: {
 		file:  financeServices,
 		reach: "an edit of an unposted payment through the entity API may set status failed (entitypolicy payment rule) and is updated by this service",
@@ -176,9 +178,10 @@ var knownEventEmitSites = map[events.Type]emitSite{
 		file:  financeServices,
 		reach: "an edit of an unposted payment through the entity API may set status refunded (entitypolicy payment rule) and is updated by this service",
 	},
-	events.InvoiceCreated: {file: "modules/finance/service/invoice_bill_approval.go"},
-	events.InvoicePaid:    {file: "modules/finance/service/invoice_bill_approval.go"},
-	events.InvoiceOverdue: {file: erpMonitors},
+	events.InvoiceCreated:       {file: "modules/finance/service/invoice_bill_approval.go"},
+	events.InvoicePaid:          {file: "modules/finance/service/invoice_bill_approval.go"},
+	events.InvoiceOverdue:       {file: erpMonitors},
+	events.InvoiceBecameOverdue: {file: erpMonitors},
 	events.InvoiceVoided: {
 		file:  financeServices,
 		reach: "the sale void voids the sale's invoices through the raw port and publishes the status move with crud.PublishStatusChange (sales/service/service_impl_void.go voidSaleInvoices)",

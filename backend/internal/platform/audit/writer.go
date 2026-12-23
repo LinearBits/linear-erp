@@ -8,6 +8,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"github.com/LinearBits/linear-erp/internal/platform/db"
 	"github.com/LinearBits/linear-erp/internal/platform/entitystore"
 	"github.com/LinearBits/linear-erp/internal/platform/logging"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
@@ -27,7 +28,8 @@ type ChangeSet struct {
 type Entry struct {
 	EntityType       string         `json:"entity_type"`
 	EntityID         string         `json:"entity_id"`
-	Action           string         `json:"action"` // create, update, delete
+	EntityName       string         `json:"entity_name,omitempty"` // what people call the record
+	Action           string         `json:"action"`                // create, update, delete
 	TenantID         string         `json:"tenant_id"`
 	CompanyID        string         `json:"company_id"`
 	UserID           string         `json:"user_id"`
@@ -36,6 +38,7 @@ type Entry struct {
 	ImpersonatorRole string         `json:"impersonator_role,omitempty"`
 	RequestID        string         `json:"request_id"`
 	IPAddress        string         `json:"ip_address,omitempty"`
+	Severity         string         `json:"severity,omitempty"` // "" or SeverityHigh
 	Changes          []ChangeSet    `json:"changes,omitempty"`
 	Metadata         map[string]any `json:"metadata,omitempty"`
 	Timestamp        time.Time      `json:"timestamp"`
@@ -94,7 +97,9 @@ func (w *AsyncWriter) WriteCreate(ctx context.Context, entityType, entityID stri
 // sensitive fields (passwords, tokens, PII) are never written verbatim.
 func (w *AsyncWriter) WriteUpdate(ctx context.Context, entityType, entityID string, before, after map[string]any) {
 	entry := w.baseEntry(ctx, entityType, entityID, "update")
-	entry.Changes = computeDiff(redactSensitive(before), redactSensitive(after))
+	// Compared as written: two redacted values are equal, and a changed bank
+	// account would go unrecorded. persist redacts the values it keeps.
+	entry.Changes = computeDiff(before, after)
 	if len(entry.Changes) == 0 {
 		return
 	}
@@ -122,6 +127,12 @@ func (w *AsyncWriter) Write(ctx context.Context, entityType, entityID, action st
 }
 
 func (w *AsyncWriter) baseEntry(ctx context.Context, entityType, entityID, action string) Entry {
+	return NewEntry(ctx, entityType, entityID, action)
+}
+
+// NewEntry is an entry for what the caller of ctx is doing now, with nothing
+// recorded of the change yet.
+func NewEntry(ctx context.Context, entityType, entityID, action string) Entry {
 	scope := tenant.FromContext(ctx)
 	tenantID := logging.TenantIDFromContext(ctx)
 	if tenantID == "" {
@@ -188,6 +199,12 @@ func (w *AsyncWriter) persist(ctx context.Context, entry Entry) {
 		"ip_address":        entry.IPAddress,
 		"created_at":        entry.Timestamp,
 	}
+	if entry.EntityName != "" {
+		payload["entity_name"] = entry.EntityName
+	}
+	if entry.Severity != "" {
+		payload["severity"] = entry.Severity
+	}
 	if entry.TenantID != "" {
 		payload["tenant_id"] = entry.TenantID
 	}
@@ -211,15 +228,31 @@ func (w *AsyncWriter) persist(ctx context.Context, entry Entry) {
 		}
 	}
 
-	if ok := w.sink.Submit(WorkItem{
-		Payload:   payload,
-		TenantID:  entry.TenantID,
-		CompanyID: entry.CompanyID,
-		UserID:    entry.UserID,
-		RequestID: entry.RequestID,
-	}); !ok {
-		logSubmitDrop(ctx, entry.EntityType, w.sink.Stats())
+	submit := func() {
+		if ok := w.sink.Submit(WorkItem{
+			Payload:   payload,
+			TenantID:  entry.TenantID,
+			CompanyID: entry.CompanyID,
+			UserID:    entry.UserID,
+			RequestID: entry.RequestID,
+		}); !ok {
+			logSubmitDrop(ctx, entry.EntityType, w.sink.Stats())
+		}
 	}
+	if ctx.Value(onlyCommittedKey{}) != nil && db.AfterCommit(ctx, submit) {
+		return
+	}
+	submit()
+}
+
+type onlyCommittedKey struct{}
+
+// OnlyCommitted returns a context whose entries are written once the
+// transaction they belong to has committed. An entry is normally written when
+// the change is made, so one for a change that is rolled back stays: a caller
+// that tries a change to see whether it would work needs this.
+func OnlyCommitted(ctx context.Context) context.Context {
+	return context.WithValue(ctx, onlyCommittedKey{}, true)
 }
 
 // hasRequiredAuditScope returns true when the entry carries enough scope to be

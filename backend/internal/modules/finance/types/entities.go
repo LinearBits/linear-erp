@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
 	"github.com/LinearBits/linear-erp/internal/platform/store"
 
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
@@ -12,25 +13,27 @@ import (
 
 type Invoice struct {
 	store.BaseModel
-	InvoiceNumber  string          `json:"invoice_number"         db:"invoice_number"`
-	InvoiceType    string          `json:"invoice_type"           db:"invoice_type"`
-	SaleID         string          `json:"sale_id"                db:"sale_id"`
-	GoodsReceiptID string          `json:"goods_receipt_id"       db:"goods_receipt_id"`
-	CustomerID     string          `json:"customer_id"            db:"customer_id"`
-	CustomerName   string          `json:"customer_name"          db:"customer_name"`
-	SupplierID     string          `json:"supplier_id"            db:"supplier_id"`
-	SupplierName   string          `json:"supplier_name"          db:"supplier_name"`
-	Status         string          `json:"status"                 db:"status"`
-	PaymentStatus  string          `json:"payment_status"         db:"payment_status"`
-	PaymentMethod  string          `json:"payment_method"         db:"payment_method"`
-	Currency       string          `json:"currency"               db:"currency"`
-	Subtotal       float64         `json:"subtotal"               db:"subtotal"`
-	Tax            float64         `json:"tax"                    db:"tax"`
-	Discount       float64         `json:"discount"               db:"discount"`
-	Total          float64         `json:"total"                  db:"total"`
-	AmountPaid     float64         `json:"amount_paid"            db:"amount_paid"`
-	BalanceDue     float64         `json:"balance_due"            db:"balance_due"`
-	Items          json.RawMessage `json:"items"                  db:"items"`
+	InvoiceNumber  string `json:"invoice_number"         db:"invoice_number"`
+	InvoiceType    string `json:"invoice_type"           db:"invoice_type"`
+	SaleID         string `json:"sale_id"                db:"sale_id"`
+	GoodsReceiptID string `json:"goods_receipt_id"       db:"goods_receipt_id"`
+	CustomerID     string `json:"customer_id"            db:"customer_id"`
+	CustomerName   string `json:"customer_name"          db:"customer_name"`
+	SupplierID     string `json:"supplier_id"            db:"supplier_id"`
+	SupplierName   string `json:"supplier_name"          db:"supplier_name"`
+	// SalesRepID is the employee who sold it: they earn its commission.
+	SalesRepID    string          `json:"sales_rep_id,omitempty" db:"sales_rep_id"`
+	Status        string          `json:"status"                 db:"status"`
+	PaymentStatus string          `json:"payment_status"         db:"payment_status"`
+	PaymentMethod string          `json:"payment_method"         db:"payment_method"`
+	Currency      string          `json:"currency"               db:"currency"`
+	Subtotal      float64         `json:"subtotal"               db:"subtotal"`
+	Tax           float64         `json:"tax"                    db:"tax"`
+	Discount      float64         `json:"discount"               db:"discount"`
+	Total         float64         `json:"total"                  db:"total"`
+	AmountPaid    float64         `json:"amount_paid"            db:"amount_paid"`
+	BalanceDue    float64         `json:"balance_due"            db:"balance_due"`
+	Items         json.RawMessage `json:"items"                  db:"items"`
 	// TaxBreakdown is the per-component multi-rate tax breakdown
 	// ([]finance.TaxBreakdownItem) carried over from the originating sale (B-022).
 	// It is not a typed DB column — db:"-" routes it into the invoices.raw_payload
@@ -82,15 +85,24 @@ type Payment struct {
 	SupplierID      string     `json:"supplier_id"            db:"supplier_id"`
 	PaymentMethod   string     `json:"payment_method"         db:"payment_method"`
 	BankAccount     string     `json:"bank_account"           db:"bank_account"`
-	Direction       string     `json:"direction"              db:"direction"`
-	Status          string     `json:"status"                 db:"status"`
-	Currency        string     `json:"currency"               db:"currency"`
-	Amount          float64    `json:"amount"                 db:"amount"`
-	Tags            []string   `json:"tags"                   db:"tags"`
-	Notes           string     `json:"notes"                  db:"notes"`
-	VoidedAt        *time.Time `json:"voided_at,omitempty"    db:"voided_at"`
-	VoidedByID      string     `json:"voided_by_id,omitempty" db:"voided_by_id"`
-	VoidReason      string     `json:"void_reason,omitempty"  db:"void_reason"`
+	// PaymentAccountID is the chart account the money goes into or comes out
+	// of. Empty: the posting account of the payment method.
+	PaymentAccountID string `json:"payment_account_id,omitempty" db:"payment_account_id"`
+	Direction        string `json:"direction"              db:"direction"`
+	Status           string `json:"status"                 db:"status"`
+	Currency         string `json:"currency"               db:"currency"`
+	// Amount is what the payment settles. WithholdingAmount of it was deducted
+	// as tax and did not move as cash.
+	Amount            float64    `json:"amount"                 db:"amount"`
+	WithholdingTypeID string     `json:"withholding_type_id,omitempty" db:"withholding_type_id"`
+	WithholdingRate   float64    `json:"withholding_rate,omitempty"    db:"withholding_rate"`
+	WithholdingBase   float64    `json:"withholding_base,omitempty"    db:"withholding_base"`
+	WithholdingAmount float64    `json:"withholding_amount,omitempty"  db:"withholding_amount"`
+	Tags              []string   `json:"tags"                   db:"tags"`
+	Notes             string     `json:"notes"                  db:"notes"`
+	VoidedAt          *time.Time `json:"voided_at,omitempty"    db:"voided_at"`
+	VoidedByID        string     `json:"voided_by_id,omitempty" db:"voided_by_id"`
+	VoidReason        string     `json:"void_reason,omitempty"  db:"void_reason"`
 }
 
 type ChartOfAccounts struct {
@@ -131,6 +143,8 @@ type Journal struct {
 	VoidedAt        *time.Time      `json:"voided_at,omitempty"    db:"voided_at"`
 	VoidedByID      string          `json:"voided_by_id,omitempty" db:"voided_by_id"`
 	VoidReason      string          `json:"void_reason,omitempty"  db:"void_reason"`
+	// CostSource is where the entry comes from (see plugincaps.CostSource).
+	CostSource plugincaps.CostSource `json:"-" db:"-"`
 }
 
 // InvoiceAllocation settles part of an invoice or bill with a payment, a
@@ -224,6 +238,9 @@ type TransactionLedger struct {
 	Status          string   `json:"status"           db:"status"`
 	Tags            []string `json:"tags"             db:"tags"`
 	Notes           string   `json:"notes"            db:"notes"`
+	CostCenterID    string   `json:"cost_center_id,omitempty" db:"cost_center_id"`
+	// CostSource is where the line comes from, until it has a cost center.
+	CostSource plugincaps.CostSource `json:"-" db:"-"`
 }
 
 type Currency struct {
@@ -252,6 +269,19 @@ type BankStatementLine struct {
 	MatchedAt     *time.Time `json:"matched_at,omitempty"`
 	MatchedBy     string     `json:"matched_by,omitempty"`
 	CreatedBy     string     `json:"-"`
+	// Matches are all the ledger lines it is matched to; their amounts add up
+	// to Amount. LedgerID is the first.
+	Matches []BankStatementMatch `json:"matches,omitempty"`
+}
+
+// BankStatementMatch is one ledger line a statement line is matched to.
+// Difference marks the line the match itself posted: a fee, interest.
+type BankStatementMatch struct {
+	LedgerID      string  `json:"ledger_id"`
+	JournalID     string  `json:"journal_id"`
+	JournalNumber string  `json:"journal_number"`
+	Amount        float64 `json:"amount"`
+	Difference    bool    `json:"difference,omitempty"`
 }
 
 // BankLedgerLine is a posted ledger line on a bank or cash account: Amount is
@@ -267,6 +297,11 @@ type BankLedgerLine struct {
 	Reference     string    `json:"reference"`
 	Amount        float64   `json:"amount"`
 	MatchedLineID string    `json:"matched_line_id,omitempty"`
+	// DocumentID groups a posting with its reversal. Offset marks an unmatched
+	// line that others of its document cancel out (a payment and its void):
+	// nothing is expected on the statement for it.
+	DocumentID string `json:"-"`
+	Offset     bool   `json:"offset,omitempty"`
 }
 
 // UnmarshalJSON reads journal_date as the database returns it (a DATE,

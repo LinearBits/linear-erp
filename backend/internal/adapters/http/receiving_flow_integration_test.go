@@ -270,6 +270,11 @@ func TestReceivingHTTPFlow(t *testing.T) {
 			tenantID, companyID, product, lot).Scan(&rows, &qty, &status, &expiry); err != nil || rows != 1 || qty != 5 || status != "active" || expiry != "2030-06-30" {
 			t.Fatalf("batch = %d rows, qty %v, %s, %s (%v); want one active row of 5 expiring 2030-06-30", rows, qty, status, expiry, err)
 		}
+		var placed float64
+		if err := db.QueryRow(ctx, `SELECT COALESCE(SUM(p.quantity), 0)::float8 FROM batch_stock p JOIN batches b ON b.id = p.batch_id
+			WHERE b.product_id = $1 AND p.warehouse_id = $2`, product, testutil.ReceivingWarehouseID).Scan(&placed); err != nil || placed != 5 {
+			t.Fatalf("batch units in the receiving warehouse = %v (%v), want 5", placed, err)
+		}
 	})
 
 	t.Run("goods sent back come off the draft bill, or are credited once the bill is issued", func(t *testing.T) {
@@ -348,6 +353,10 @@ func TestReceivingHTTPFlow(t *testing.T) {
 		if err := db.QueryRow(ctx, `SELECT invoice_type, COALESCE(credited_invoice_id, '') FROM invoices WHERE id = $1`, creditID).Scan(&noteType, &credited); err != nil ||
 			noteType != "purchase_credit_note" || credited != secondBill {
 			t.Fatalf("credit note %s: %s crediting %s (%v)", creditID, noteType, credited, err)
+		}
+		var creditedLine string
+		if err := db.QueryRow(ctx, `SELECT COALESCE(items->0->>'credited_invoice_line', '') FROM invoices WHERE id = $1`, creditID).Scan(&creditedLine); err != nil || creditedLine != "0" {
+			t.Fatalf("the credit note's line credits bill line %q (%v), want 0", creditedLine, err)
 		}
 		if status, _, total := billOf(creditID); status != "draft" || total != 5 {
 			t.Fatalf("credit note: %s, %v", status, total)

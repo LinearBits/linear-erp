@@ -5,6 +5,7 @@ import type { ErpRecord } from '@erp/kit/entity';
 import { formatMoney, formatPercent } from '@erp/kit/format';
 import { marginPercent, num, str } from '@erp/kit/supplyStock';
 import { listEntities } from '@erp-platform/api/client';
+import { useFieldShown } from '@erp/hooks/useRoleView';
 import { useErpResource } from '@erp-platform/api/useErpResource';
 import { ErpPanel } from '@erp/components/ErpPage';
 import { ErpGrid, ErpSection } from '@erp/components/PageKit';
@@ -59,19 +60,24 @@ function PricesPanel({
   const price = num(product['price']);
   const cost = num(product['cost_price']);
   const margin = marginPercent(price, cost);
+  const shown = useFieldShown();
   const taxRate = num(product['tax_rate']);
   return (
     <ErpPanel title="Prices">
       <dl className="m-0 divide-y divide-edge px-3 py-1 tabular-nums">
         <DetailRow label="Selling price">{formatMoney(price, currency)}</DetailRow>
-        <DetailRow label="Cost">{moneyOrDash(cost, currency)}</DetailRow>
-        <DetailRow label="Margin">
-          {margin === null ? (
-            '—'
-          ) : (
-            <span className={MARGIN_TEXT[marginTone(margin)]}>{formatMargin(margin)}</span>
-          )}
-        </DetailRow>
+        {shown('product', 'cost_price') && (
+          <>
+            <DetailRow label="Cost">{moneyOrDash(cost, currency)}</DetailRow>
+            <DetailRow label="Margin">
+              {margin === null ? (
+                '—'
+              ) : (
+                <span className={MARGIN_TEXT[marginTone(margin)]}>{formatMargin(margin)}</span>
+              )}
+            </DetailRow>
+          </>
+        )}
         <DetailRow label="List price (MSRP)">
           {moneyOrDash(num(product['msrp']), currency)}
         </DetailRow>

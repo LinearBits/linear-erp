@@ -7,12 +7,13 @@ import (
 
 var pluginManifest = pluginkit.New("platformadmin").
 	Title("Platform Admin").
-	Description("Cross-tenant operator functions: system health, tenant counts and tenant deletion.").
+	Description("Cross-tenant operator functions: system health, background jobs, tenant counts, and tenant deletion, restore and erasure.").
 	Core().
 	// The tenant list's employee counts, when HR runs.
 	Uses(pluginkit.Capability(plugincaps.CapHRAccounts)).
 	Perm("platform_admin", "view", "admin").
-	Functions("getSystemHealth", "getPlatformTenants", "getPlatformAuditLogs", "getPlatformAccessRows", "platformDeleteTenant", "platformSetTenantActive").
+	Functions("getSystemHealth", "getPlatformTenants", "getPlatformAuditLogs", "getPlatformAccessRows", "platformDeleteTenant", "platformSetTenantActive", "platformRunJob",
+		"getPlatformDeletedWorkspaces", "getPlatformDeletedWorkspaceContents", "platformRestoreTenant", "platformHoldWorkspaceErasure").
 	Build()
 
 // Manifest satisfies pluginkit.Plugin.

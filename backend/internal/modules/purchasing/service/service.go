@@ -29,6 +29,7 @@ func newServiceWithNumber(deps pluginkit.ServiceDeps, number func(context.Contex
 		port:    deps.CRUD,
 		tax:     pluginkit.TaxCalculationFromRegistry(deps.Registry),
 		catalog: pluginkit.CatalogLookupFromRegistry(deps.Registry),
+		vendors: pluginkit.NewPort(deps.Registry, pluginkit.VendorLookupCapability),
 		number:  number,
 	}
 

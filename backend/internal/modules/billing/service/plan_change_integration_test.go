@@ -39,7 +39,7 @@ func TestPlanDowngradeSuspendsModulesTheNewPlanLacks(t *testing.T) {
 		       'purchasing','receiving','workflow','auth','catalog','billing','pos_session','vendors',
 		       'invitations','dashboard','core_dashboard','coderevision','settings','onboarding','core','hr','reports',
 		       'payroll','collaboration','knowledge','ai','apikeys','edge_functions','export','observability',
-		       'platformadmin','system','templates','webhooks')
+		       'platformadmin','system','templates','webhooks','attachments')
 		   ORDER BY code LIMIT 2) m`).Scan(&shared, &proOnly); err != nil || shared == proOnly {
 		t.Skipf("need two optional modules: %v", err)
 	}

@@ -10,6 +10,10 @@ import (
 	"github.com/LinearBits/linear-erp/internal/platform/logging"
 )
 
+// MinWorkspaceGraceDays is the shortest time a deleted workspace is kept. The
+// database holds the same floor (workspace_deletions_grace_check).
+const MinWorkspaceGraceDays = 7
+
 func logConfigValidateErr(event, step string, err error) error {
 	ctx := logging.RootContext("config", "validate")
 	logging.InfraEvent(
@@ -54,11 +58,16 @@ func (c Config) validateCommonConstraints() error {
 		{"OUTBOX_POLL_INTERVAL_MS", c.OutboxPollIntervalMs},
 		{"OUTBOX_BATCH_SIZE", c.OutboxBatchSize},
 		{"OUTBOX_RETENTION_HOURS", c.OutboxRetentionHours},
+		{"WORKSPACE_EXPORT_KEEP_DAYS", c.WorkspaceExportKeepDays},
 	}
 	for _, check := range positiveInts {
 		if check.val <= 0 {
 			return fmt.Errorf("%s must be positive, got %d", check.name, check.val)
 		}
+	}
+
+	if c.WorkspaceDeletionGraceDays < MinWorkspaceGraceDays || c.WorkspaceDeletionGraceDays > 365 {
+		return fmt.Errorf("WORKSPACE_DELETION_GRACE_DAYS must be between %d and 365, got %d", MinWorkspaceGraceDays, c.WorkspaceDeletionGraceDays)
 	}
 
 	// Table-driven non-negative-int checks.
@@ -74,6 +83,7 @@ func (c Config) validateCommonConstraints() error {
 		{"FILE_RETENTION_DAYS", c.FileRetentionDays},
 		{"SOFT_DELETE_RETENTION_DAYS", c.SoftDeleteRetentionDays},
 		{"BACKUP_RETENTION_DAYS", c.BackupRetentionDays},
+		{"WORKSPACE_MAIL_DAILY_LIMIT", c.WorkspaceMailDailyLimit},
 	}
 	for _, check := range nonNegativeInts {
 		if check.val < 0 {
@@ -95,6 +105,7 @@ func (c Config) validateCommonConstraints() error {
 		{"DB_CONNECT_TIMEOUT_SECONDS", c.DBConnectTimeout},
 		{"POS_DEVICE_TTL_DAYS", c.POSDeviceTTL},
 		{"POS_SESSION_TTL_MINUTES", c.POSSessionTTL},
+		{"BACKUP_MAX_AGE_HOURS", c.BackupMaxAge},
 	}
 	for _, check := range positiveDurations {
 		if check.val <= 0 {
@@ -145,6 +156,9 @@ func (c Config) validateCommonConstraints() error {
 
 	if c.FileUploadMaxMB <= 0 {
 		return fmt.Errorf("FILE_UPLOAD_MAX_MB must be positive, got %d", c.FileUploadMaxMB)
+	}
+	if c.AttachmentMaxMB <= 0 {
+		return fmt.Errorf("ATTACHMENT_MAX_MB must be positive, got %d", c.AttachmentMaxMB)
 	}
 	if c.ExportMaxRows < 0 {
 		return fmt.Errorf("EXPORT_MAX_ROWS must be non-negative (0 = unlimited), got %d", c.ExportMaxRows)

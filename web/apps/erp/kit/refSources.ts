@@ -1,4 +1,5 @@
 import { createRuntimeToken, type AppRuntime } from '@/lib/runtime/appRuntimeTypes';
+import { currentAppRuntime } from '@/lib/runtime/currentAppRuntime';
 import { callErpFunction } from '@erp-platform/api/client';
 import type { ErpRecord } from './entity';
 
@@ -63,8 +64,11 @@ export function registerRefSource(name: string, source: RefSource, runtime: AppR
 }
 
 /** The source registered under `name`, if any; else the field reads the entity `name`. */
-export function refSource(name: string, runtime?: AppRuntime): RefSource | undefined {
-  const custom = runtime?.get(REF_SOURCES_TOKEN, () => new Map()).get(name);
+export function refSource(
+  name: string,
+  runtime: AppRuntime = currentAppRuntime(),
+): RefSource | undefined {
+  const custom = runtime.get(REF_SOURCES_TOKEN, () => new Map()).get(name);
   if (custom) return custom;
   return Object.hasOwn(BUILTIN_REF_SOURCES, name) ? BUILTIN_REF_SOURCES[name] : undefined;
 }

@@ -26,6 +26,8 @@ var pluginManifest = pluginkit.New("giftcards").
 	WithEntityReadOnly().
 	Routes("/giftcards").
 	Provides(pluginkit.Capability(plugincaps.CapGiftCard)).
+	PersonalData(personalData...).
+	CustomerRecords(customerRecords...).
 	Build()
 
 func (m *Module) Manifest() pluginkit.Manifest { return pluginManifest }

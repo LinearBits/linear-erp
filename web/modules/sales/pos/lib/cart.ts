@@ -1,4 +1,6 @@
+import type { LinePicks } from '@erp/kit/trackingPicks';
 import { roundMoney, type TaxSettings } from './checkout';
+import type { PackTier } from './packTiers';
 
 /**
  * The till's cart and its discounts, priced the way checkout reconciles a
@@ -37,6 +39,9 @@ export interface CartModifier {
   readonly priceDelta: number;
 }
 
+/** How a line's units are told apart (`lineTracking.ts`). */
+export type LineTracks = 'serial' | 'batch';
+
 export interface CartLine {
   readonly key: string;
   readonly productId: string;
@@ -49,7 +54,11 @@ export interface CartLine {
   readonly tax: TaxSettings | null;
   /** The catalog price when it was added: what the line sells for while the server is out of reach. */
   readonly listPrice?: number | undefined;
+  /** Its packs with their own price, for pricing a pack while the server is out of reach. */
+  readonly packTiers?: readonly PackTier[] | undefined;
   readonly discount?: LineDiscount | null | undefined;
+  /** The age a buyer must have, for a product that needs an age check. */
+  readonly minAge?: number | undefined;
   /** The cashier's note on the line (prints under it on the receipt). */
   readonly note?: string | undefined;
   /** Hospitality modifiers with verified server price deltas. */
@@ -67,6 +76,10 @@ export interface CartLine {
   readonly appointmentId?: string | undefined;
   /** The booking's price, charged instead of the catalog price, as the server does. */
   readonly bookingPrice?: number | undefined;
+  /** Set when its units have serial numbers or batches to choose from. */
+  readonly tracks?: LineTracks | undefined;
+  /** The serial numbers or batches chosen by hand. */
+  readonly picks?: LinePicks | undefined;
 }
 
 export function cartLineSignatureKey(
@@ -196,6 +209,10 @@ export interface CartTotals {
   readonly discount: number;
   /** What a cart discount can come off: the discountable lines after their own discounts. */
   readonly discountable?: number | undefined;
+  /** What an order at a table (or the types the company chose) adds, and the tax on it. */
+  readonly serviceCharge?:
+    | { readonly pct: number; readonly amount: number; readonly tax: number }
+    | undefined;
   readonly tax: number;
   readonly total: number;
 }
@@ -207,9 +224,15 @@ export function cartTotals(
     readonly decimals: number;
     readonly pricesIncludeTax: boolean;
     readonly promoDiscount?: number | undefined;
+    /** A percentage of the goods after every discount, gift card value left out (`serviceChargeFor`). */
+    readonly serviceCharge?: { readonly pct: number; readonly taxRate: number } | null | undefined;
   },
 ): CartTotals {
-  const { decimals, pricesIncludeTax, promoDiscount = 0 } = pricing;
+  const { decimals, pricesIncludeTax, promoDiscount = 0, serviceCharge } = pricing;
+  const taxOn = (net: number, rate: number) =>
+    rate > 0
+      ? roundMoney(Math.max(0, net * (rate / (pricesIncludeTax ? 100 + rate : 100))), decimals)
+      : 0;
   const gross = lines.map((line) =>
     toMinor(roundMoney(line.quantity * line.unitPrice, decimals), decimals),
   );
@@ -257,9 +280,7 @@ export function cartTotals(
   const out = lines.map((line, i) => {
     const netMinor = (gross[i] ?? 0) - (own[i] ?? 0) - (shares[i] ?? 0);
     const net = fromMinor(netMinor, decimals);
-    const base = pricesIncludeTax ? 100 + line.taxRate : 100;
-    const tax =
-      line.taxRate > 0 ? roundMoney(Math.max(0, net * (line.taxRate / base)), decimals) : 0;
+    const tax = taxOn(net, line.taxRate);
     taxMinor += toMinor(tax, decimals);
     return {
       gross: fromMinor(gross[i] ?? 0, decimals),
@@ -270,7 +291,15 @@ export function cartTotals(
     };
   });
   const discountMinor = ownMinor + orderDiscountMinor;
-  const totalMinor = subtotalMinor - discountMinor + (pricesIncludeTax ? 0 : taxMinor);
+  const goodsMinor = left - orderDiscountMinor;
+  const charge =
+    serviceCharge && serviceCharge.pct > 0
+      ? roundMoney((fromMinor(goodsMinor, decimals) * serviceCharge.pct) / 100, decimals)
+      : 0;
+  const chargeTax = taxOn(charge, serviceCharge?.taxRate ?? 0);
+  taxMinor += toMinor(chargeTax, decimals);
+  const totalMinor =
+    subtotalMinor - discountMinor + toMinor(charge, decimals) + (pricesIncludeTax ? 0 : taxMinor);
   return {
     lines: out,
     subtotal: fromMinor(subtotalMinor, decimals),
@@ -279,6 +308,9 @@ export function cartTotals(
     ...(promoMinor > 0 ? { promoDiscount: fromMinor(promoMinor, decimals) } : {}),
     discount: fromMinor(discountMinor, decimals),
     discountable: fromMinor(left, decimals),
+    ...(serviceCharge && charge > 0
+      ? { serviceCharge: { pct: serviceCharge.pct, amount: charge, tax: chargeTax } }
+      : {}),
     tax: fromMinor(taxMinor, decimals),
     total: fromMinor(totalMinor, decimals),
   };
@@ -322,6 +354,12 @@ export function discountBadge(
 
 const roundQty = (q: number) => Math.round(q * 1000) / 1000;
 
+/** The picks of two lines that become one. Batches chosen by hand no longer add up, so they go. */
+function joinPicks(a: LinePicks | undefined, b: LinePicks | undefined): LinePicks | undefined {
+  const serials = [...new Set([...(a?.serials ?? []), ...(b?.serials ?? [])])];
+  return serials.length > 0 ? { serials, batches: null } : undefined;
+}
+
 /** Adds `quantity` of a product to the cart, or increments a line already there. */
 export function addToCart(
   lines: readonly CartLine[],
@@ -330,7 +368,11 @@ export function addToCart(
 ): readonly CartLine[] {
   const qty = roundQty(quantity);
   return lines.some((l) => l.key === line.key)
-    ? lines.map((l) => (l.key === line.key ? { ...l, quantity: roundQty(l.quantity + qty) } : l))
+    ? lines.map((l) => {
+        if (l.key !== line.key) return l;
+        const picks = line.picks ? joinPicks(l.picks, line.picks) : l.picks;
+        return { ...l, quantity: roundQty(l.quantity + qty), ...(picks ? { picks } : {}) };
+      })
     : [...lines, { ...line, quantity: qty }];
 }
 
@@ -368,7 +410,8 @@ export function replaceCartLine(
   const twin = next.key === oldKey ? undefined : lines.find((l) => l.key === next.key);
   if (!twin) return lines.map((l) => (l.key === oldKey ? next : l));
   const fired = roundQty((twin.firedQuantity ?? 0) + (next.firedQuantity ?? 0));
-  const { firedQuantity: _fired, ...merged } = next;
+  const { firedQuantity: _fired, picks: _picks, ...merged } = next;
+  const picks = joinPicks(twin.picks, next.picks);
   return lines
     .filter((l) => l.key !== oldKey)
     .map((l) =>
@@ -377,6 +420,7 @@ export function replaceCartLine(
             ...merged,
             quantity: roundQty(twin.quantity + next.quantity),
             ...(fired > 0 ? { firedQuantity: fired } : {}),
+            ...(picks ? { picks } : {}),
           }
         : l,
     );

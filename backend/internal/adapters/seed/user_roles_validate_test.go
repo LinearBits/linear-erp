@@ -50,13 +50,20 @@ func TestValidateUserRoleDuplicateDefaults(t *testing.T) {
 func TestValidateUserRoleDuplicateScopes(t *testing.T) {
 	err := validateUserRoleDuplicateScopes([]map[string]any{
 		{"id": "ur1", "auth_user_id": "u1", "company_id": "c1", "role_type": "cashier"},
-		{"id": "ur2", "auth_user_id": "u1", "company_id": "c1", "role_type": "manager"},
+		{"id": "ur2", "auth_user_id": "u1", "company_id": "c1", "role_type": "Cashier"},
 	})
 	if err == nil {
 		t.Fatal("expected duplicate scope error")
 	}
 	if !strings.Contains(err.Error(), "duplicate scope") {
 		t.Fatalf("unexpected error: %v", err)
+	}
+	if err := validateUserRoleDuplicateScopes([]map[string]any{
+		{"id": "ur1", "auth_user_id": "u1", "company_id": "c1", "role_type": "cashier"},
+		{"id": "ur2", "auth_user_id": "u1", "company_id": "c1", "role_type": "accountant"},
+		{"id": "ur3", "auth_user_id": "u1", "company_id": "c2", "role_type": "cashier"},
+	}); err != nil {
+		t.Fatalf("several roles in one company should be accepted: %v", err)
 	}
 }
 

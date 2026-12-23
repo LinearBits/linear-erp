@@ -12,7 +12,8 @@ import {
 import { humanize } from '@erp/kit/entity';
 import { callErpFunction } from '@erp-platform/api/client';
 import { invalidateErpResources, useErpResource } from '@erp-platform/api/useErpResource';
-import { useErpCompany } from '@erp/hooks/useErpSession';
+import { sessionRoleNames } from '@erp/kit/roleAccess';
+import { useErpBootstrap, useErpCompany } from '@erp/hooks/useErpSession';
 import { ErpFormError } from '@erp/components/ErpFormError';
 import { ErpPage } from '@erp/components/ErpPage';
 import { KpiRow, LoadFailed } from '@erp/components/HubParts';
@@ -164,7 +165,11 @@ export default function MyProfilePage() {
   const name = str(u?.['full_name']) || e?.fullName || 'You';
   const email = str(u?.['email']) || e?.email || '';
   const photo = e?.photoUrl || str(u?.['avatar_url']);
-  const role = str(u?.['role_type']) || str(u?.['base_role_type']);
+  const session = useErpBootstrap().data;
+  const roles = sessionRoleNames(
+    session?.roles,
+    session?.role || str(u?.['role_type']) || str(u?.['base_role_type']),
+  );
   const status = str(u?.['status']);
 
   return (
@@ -290,7 +295,11 @@ export default function MyProfilePage() {
         <KpiRow label="Account summary" busy={user.loading || employee.loading}>
           {u ? (
             <>
-              <StatTile label="Role" value={role ? humanize(role) : '—'} hint="In this workspace" />
+              <StatTile
+                label={roles.length > 1 ? 'Roles' : 'Role'}
+                value={roles.join(', ') || '—'}
+                hint="In this company"
+              />
               <StatTile label="Last sign-in" value={when(u['last_login_at'], 'datetime')} />
               <StatTile label="Member since" value={when(u['created_at'], 'date')} />
             </>

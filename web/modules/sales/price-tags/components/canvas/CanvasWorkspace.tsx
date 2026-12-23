@@ -368,56 +368,56 @@ function Workspace({ focusMode, focusNodeId, onFocusedNode }: WorkspaceProps) {
                 store.addElements(targetId, pasted);
               },
             },
-          {
-            id: 'blank',
-            label: 'New blank shelf label here',
-            icon: SquarePlusIcon,
-            dividerBefore: true,
-            onSelect: () => startBlank(BLANK_DESIGN_PRESETS[0].sizeId, dropAt),
-          },
-          {
-            id: 'templates',
-            label: 'Browse templates',
-            icon: LayoutTemplateIcon,
-            onSelect: openTemplates,
-          },
-          {
-            id: 'fit',
-            label: 'Fit all designs',
-            hint: formatShortcut('shift+1', PLATFORM),
-            icon: MaximizeIcon,
-            dividerBefore: true,
-            disabled: noDesigns,
-            title: noDesigns ? 'No designs on the canvas yet' : undefined,
-            onSelect: fitAll,
-          },
-          {
-            id: 'zoom-100',
-            label: 'Zoom to 100%',
-            hint: formatShortcut('shift+0', PLATFORM),
-            icon: RotateCcwIcon,
-            onSelect: resetZoom,
-          },
-          {
-            id: 'select-all',
-            label: 'Select all designs',
-            hint: formatShortcut('mod+a', PLATFORM),
-            icon: SquareDashedMousePointerIcon,
-            disabled: noDesigns,
-            title: noDesigns ? 'No designs on the canvas yet' : undefined,
-            onSelect: () =>
-              handleNodesChange(
-                store.nodes.map((node) => ({
-                  id: node.id,
-                  type: 'select',
-                  selected: true,
-                })),
-              ),
-          },
-        ],
-      },
-      runtime,
-    );
+            {
+              id: 'blank',
+              label: 'New blank shelf label here',
+              icon: SquarePlusIcon,
+              dividerBefore: true,
+              onSelect: () => startBlank(BLANK_DESIGN_PRESETS[0].sizeId, dropAt),
+            },
+            {
+              id: 'templates',
+              label: 'Browse templates',
+              icon: LayoutTemplateIcon,
+              onSelect: openTemplates,
+            },
+            {
+              id: 'fit',
+              label: 'Fit all designs',
+              hint: formatShortcut('shift+1', PLATFORM),
+              icon: MaximizeIcon,
+              dividerBefore: true,
+              disabled: noDesigns,
+              title: noDesigns ? 'No designs on the canvas yet' : undefined,
+              onSelect: fitAll,
+            },
+            {
+              id: 'zoom-100',
+              label: 'Zoom to 100%',
+              hint: formatShortcut('shift+0', PLATFORM),
+              icon: RotateCcwIcon,
+              onSelect: resetZoom,
+            },
+            {
+              id: 'select-all',
+              label: 'Select all designs',
+              hint: formatShortcut('mod+a', PLATFORM),
+              icon: SquareDashedMousePointerIcon,
+              disabled: noDesigns,
+              title: noDesigns ? 'No designs on the canvas yet' : undefined,
+              onSelect: () =>
+                handleNodesChange(
+                  store.nodes.map((node) => ({
+                    id: node.id,
+                    type: 'select',
+                    selected: true,
+                  })),
+                ),
+            },
+          ],
+        },
+        runtime,
+      );
     },
     [fitAll, openTemplates, resetZoom, runtime, screenToFlowPosition, startBlank],
   );

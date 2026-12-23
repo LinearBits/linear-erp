@@ -10,36 +10,38 @@ import (
 
 	"github.com/LinearBits/linear-erp/internal/modules/reports/types"
 	"github.com/LinearBits/linear-erp/internal/pkg/money"
+	"github.com/LinearBits/linear-erp/internal/pkg/taxreturn"
 	"github.com/LinearBits/linear-erp/internal/platform/crud"
 	"github.com/LinearBits/linear-erp/internal/platform/db"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 )
 
-// taxReportTypes are the returns the tax summary computes: output tax on
-// sales and invoices less input tax on bills.
-var taxReportTypes = map[string]bool{"vat_return": true, "sales_tax": true}
+// taxReportTypes are the returns the ledger computes: output tax on sales and
+// invoices less input tax on bills, and the tax deducted from supplier payments.
+var taxReportTypes = map[string]bool{"vat_return": true, "sales_tax": true, taxreturn.Withholding: true}
 
 // GenerateTaxReportRequest asks for a tax return over a period (YYYY-MM-DD).
 type GenerateTaxReportRequest struct {
 	ReportType  string `json:"report_type"`
 	PeriodStart string `json:"period_start"`
 	PeriodEnd   string `json:"period_end"`
-}
-
-// TaxReportRequest names a tax return (submitTaxReport, approveTaxReport).
-type TaxReportRequest struct {
-	ID string `json:"id"`
+	// DueDate is the day the tax authority wants the return paid, optional.
+	// Left out when a draft is generated again, the draft keeps its own.
+	DueDate string `json:"due_date"`
 }
 
 // GenerateTaxReport computes a tax return for a period from the ledger (the
 // tax summary) and saves it as a draft TaxReport; generating again replaces a
 // draft's figures. A period already submitted or approved is not generated
-// again. The figures are never typed in.
+// again. The figures are never typed in. What the return declares is the
+// period's own tax plus the tax posted into earlier filed periods since they
+// were filed (see earlierPeriodAdjustments). Finance files, settles and pays
+// the return (submitTaxReport, payTaxReturn).
 func (s *DefaultReportService) GenerateTaxReport(ctx context.Context, req GenerateTaxReportRequest) (map[string]any, error) {
 	reportType := strings.TrimSpace(req.ReportType)
 	if !taxReportTypes[reportType] {
-		return nil, apperr.Validation("report_type must be vat_return or sales_tax")
+		return nil, apperr.Validation("report_type must be vat_return, sales_tax or withholding")
 	}
 	start, err := time.Parse("2006-01-02", strings.TrimSpace(req.PeriodStart))
 	if err != nil {
@@ -48,6 +50,13 @@ func (s *DefaultReportService) GenerateTaxReport(ctx context.Context, req Genera
 	end, err := time.Parse("2006-01-02", strings.TrimSpace(req.PeriodEnd))
 	if err != nil || end.Before(start) {
 		return nil, apperr.Validation("period_end must be a YYYY-MM-DD date on or after period_start")
+	}
+	dueDate := strings.TrimSpace(req.DueDate)
+	if dueDate != "" {
+		due, err := time.Parse(time.DateOnly, dueDate)
+		if err != nil || due.Before(end) {
+			return nil, apperr.Validation("due_date must be a YYYY-MM-DD date on or after period_end")
+		}
 	}
 	resolved, err := tenant.ResolveScope(ctx, "", "")
 	if err != nil {
@@ -73,17 +82,12 @@ func (s *DefaultReportService) GenerateTaxReport(ctx context.Context, req Genera
 				return apperr.Conflict(fmt.Sprintf("the %s for %s to %s is already %s", reportType, from, to, status))
 			}
 		}
-		summary, err := s.GetTaxSummary(txCtx, types.ReportRequest{TenantID: resolved.TenantID, CompanyID: resolved.CompanyID, DateFrom: from, DateTo: to})
+		figures, err := s.taxReturnFigures(txCtx, resolved, reportType, start, end)
 		if err != nil {
 			return err
 		}
-		figures := map[string]any{
-			"total_sales":     summary.TotalRevenue,
-			"taxable_sales":   summary.TaxableSales,
-			"tax_collected":   summary.OutputTaxCollected,
-			"total_purchases": money.Round(summary.TaxablePurchases+summary.ExemptPurchases, money.MaxDecimals),
-			"tax_paid":        summary.InputTaxPaid,
-			"net_tax":         summary.NetTaxLiability,
+		if dueDate != "" {
+			figures["due_date"] = dueDate
 		}
 		if len(rows) == 1 {
 			out, err = s.repo.Update(txCtx, "TaxReport", crud.Stringify(rows[0]["id"]), figures)
@@ -110,49 +114,35 @@ func (s *DefaultReportService) GenerateTaxReport(ctx context.Context, req Genera
 	return out, nil
 }
 
-// SubmitTaxReport marks a draft return as filed; its figures are final.
-func (s *DefaultReportService) SubmitTaxReport(ctx context.Context, req TaxReportRequest) (map[string]any, error) {
-	return s.moveTaxReport(ctx, req.ID, "draft", "submitted")
-}
-
-// ApproveTaxReport records that a filed return was accepted.
-func (s *DefaultReportService) ApproveTaxReport(ctx context.Context, req TaxReportRequest) (map[string]any, error) {
-	return s.moveTaxReport(ctx, req.ID, "submitted", "approved")
-}
-
-func (s *DefaultReportService) moveTaxReport(ctx context.Context, id, from, to string) (map[string]any, error) {
-	id = strings.TrimSpace(id)
-	if id == "" {
-		return nil, apperr.Validation("id is required")
+// taxReturnFigures are what a return declares, read from the ledger.
+func (s *DefaultReportService) taxReturnFigures(ctx context.Context, resolved tenant.ResolvedScope, reportType string, start, end time.Time) (map[string]any, error) {
+	from, to := start.Format(time.DateOnly), end.Format(time.DateOnly)
+	if reportType == taxreturn.Withholding {
+		return s.withholdingFigures(ctx, resolved, start, end)
 	}
-	resolved, err := tenant.ResolveScope(ctx, "", "")
+	summary, err := s.GetTaxSummary(ctx, types.ReportRequest{TenantID: resolved.TenantID, CompanyID: resolved.CompanyID, DateFrom: from, DateTo: to})
 	if err != nil {
 		return nil, err
 	}
-	var out map[string]any
-	err = s.withTx(ctx, func(txCtx context.Context) error {
-		rows, _, err := s.repo.ListForUpdate(txCtx, "TaxReport", map[string]any{
-			"id": id, "tenant_id": resolved.TenantID, "company_id": resolved.CompanyID, "__skip_total": true,
-		}, 1, 0)
-		if err != nil {
-			return err
-		}
-		if len(rows) == 0 {
-			return apperr.NotFound("TaxReport", id)
-		}
-		if status := strings.ToLower(crud.Stringify(rows[0]["status"])); status != from {
-			return apperr.Conflict(fmt.Sprintf("only a %s tax report can become %s (it is %s)", from, to, status))
-		}
-		out, err = s.repo.Update(txCtx, "TaxReport", id, map[string]any{"status": to})
-		return err
-	})
+	decimals := s.companyDecimals(ctx, resolved.CompanyID)
+	adjustOutput, adjustInput, err := s.earlierPeriodAdjustments(ctx, resolved, start, decimals)
 	if err != nil {
 		return nil, err
 	}
-	return out, nil
-}
+	outputDue := money.Round(summary.OutputTaxCollected+adjustOutput, decimals)
+	inputDue := money.Round(summary.InputTaxPaid+adjustInput, decimals)
+	return map[string]any{
+		"total_sales":     summary.TotalRevenue,
+		"taxable_sales":   summary.TaxableSales,
+		"tax_collected":   summary.OutputTaxCollected,
+		"total_purchases": money.Round(summary.TaxablePurchases+summary.ExemptPurchases, money.MaxDecimals),
+		"tax_paid":        summary.InputTaxPaid,
+		"net_tax":         summary.NetTaxLiability,
 
-// withTx runs fn in a transaction.
-func (s *DefaultReportService) withTx(ctx context.Context, fn func(context.Context) error) error {
-	return s.deps.TxMgr.WithTx(ctx, func(txCtx context.Context, _ db.Tx) error { return fn(txCtx) })
+		"adjustment_output_tax": adjustOutput,
+		"adjustment_input_tax":  adjustInput,
+		"output_tax_due":        outputDue,
+		"input_tax_due":         inputDue,
+		"amount_due":            money.Round(outputDue-inputDue, decimals),
+	}, nil
 }

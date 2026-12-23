@@ -4,13 +4,16 @@ import "context"
 
 // Admissions (ticketing) and bookings are sold two ways: rung up at the till
 // as a sale line, or billed on a sales invoice (a direct invoice, an invoiced
-// sales order, the box office or a completed booking). Both documents call
+// sales order, the box office or a completed booking). A membership is sold
+// and renewed on a sales invoice. The documents call
 // the same source billing ports in their own transaction, so each unit of a
 // line is fulfilled once: a ticket records the sale or invoice line unit it
 // was issued for, and a booking the one sale or invoice that billed it.
 const (
 	CapTicketBilling  = "ticketing.source_billing"
 	CapBookingBilling = "bookings.source_billing"
+
+	CapMembershipBilling = "memberships.source_billing"
 )
 
 // Billing source document types.
@@ -33,13 +36,15 @@ type BillingSource struct {
 }
 
 // BillingLine is one line of the source document. A line names what it bills
-// (TicketTypeID, AppointmentID) or sells a product a ticket type is sold as.
+// (TicketTypeID, AppointmentID, MembershipPeriodID) or sells a product a
+// ticket type is sold as.
 type BillingLine struct {
-	Line          int
-	ProductID     string
-	TicketTypeID  string
-	AppointmentID string
-	Quantity      float64
+	Line               int
+	ProductID          string
+	TicketTypeID       string
+	AppointmentID      string
+	MembershipPeriodID string
+	Quantity           float64
 	// UnitNet is the line's net amount per unit, before tax.
 	UnitNet float64
 }
@@ -63,9 +68,18 @@ type BillingReversal struct {
 	ProductID string
 	// AppointmentID is the booking the reversed line billed, if any.
 	AppointmentID string
+	// MembershipPeriodID is the membership period the reversed line billed, if
+	// any.
+	MembershipPeriodID string
 	// Quantity is how many units; 0 takes every unit.
 	Quantity float64
-	Reason   string
+	// Net is what a credit note line gives back, before tax: a line may be
+	// credited in part. 0 when the whole document is taken back.
+	Net float64
+	// Left is what of a booking's line stands once this is done: credited in
+	// part, the booking stays billed.
+	Left   float64
+	Reason string
 	// Ref names the return, credit note or void that took the units back.
 	Ref string
 }

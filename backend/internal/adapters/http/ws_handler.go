@@ -7,7 +7,10 @@ import (
 	"strings"
 	"time"
 
+	"github.com/golang-jwt/jwt/v5"
 	"github.com/gorilla/websocket"
+
+	"github.com/LinearBits/linear-bits/shared/safe"
 
 	"github.com/LinearBits/linear-erp/internal/adapters/repository/dbgen"
 	platformauth "github.com/LinearBits/linear-erp/internal/platform/authcore"
@@ -15,7 +18,6 @@ import (
 	platformhttp "github.com/LinearBits/linear-erp/internal/platform/http"
 	"github.com/LinearBits/linear-erp/internal/platform/logging"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
-	"github.com/LinearBits/linear-bits/shared/safe"
 )
 
 func logWSRemoteWarn(ctx context.Context, event, remoteAddr string) {
@@ -164,7 +166,7 @@ func HandleWebSocket(
 	queries *dbgen.Queries,
 	corsOrigins []string,
 ) http.HandlerFunc {
-	return HandleWebSocketWithSession(hub, jwtMgr, queries, corsOrigins, nil)
+	return HandleWebSocketWithSession(hub, jwtMgr, queries, corsOrigins, nil, nil)
 }
 
 // HandleWebSocketWithSession upgrades the connection to WebSocket using either
@@ -176,6 +178,7 @@ func HandleWebSocketWithSession(
 	queries *dbgen.Queries,
 	corsOrigins []string,
 	sessionResolver platformhttp.SessionClaimsResolver,
+	security platformhttp.TenantSecuritySource,
 ) http.HandlerFunc {
 	upgrader := websocket.Upgrader{
 		ReadBufferSize:  1024,
@@ -263,6 +266,15 @@ func HandleWebSocketWithSession(
 			platformhttp.RespondError(w, r, tenant.MissingTenantScopeError("websocket"))
 			return
 		}
+		// So does the middleware that asks the workspace's own rules.
+		endsAt, securityErr := platformhttp.AdmitSocket(ctx, security, r, claims, tenantID)
+		if securityErr != nil {
+			platformhttp.RespondError(w, r, securityErr)
+			return
+		}
+		if !endsAt.IsZero() && (claims.ExpiresAt == nil || endsAt.Before(claims.ExpiresAt.Time)) {
+			claims.ExpiresAt = jwt.NewNumericDate(endsAt)
+		}
 		companyID := resolveWSCompanyID(scope, claims, r)
 		// A ticket handshake reaches here with no tenant in the request scope;
 		// the access query reads companies and user_roles under RLS, which
@@ -287,11 +299,14 @@ func HandleWebSocketWithSession(
 			return
 		}
 		ctx = tenant.WithScope(ctx, tenant.Scope{
-			TenantID:  tenantID,
-			CompanyID: companyID,
-			UserID:    claims.UserID,
-			Role:      claims.Role,
-		})
+			TenantID:     tenantID,
+			CompanyID:    companyID,
+			UserID:       claims.UserID,
+			Role:         claims.Role,
+			BaseRoleType: claims.BaseRoleType,
+			RoleID:       claims.RoleID,
+			Held:         tenant.Held(claims.WarehouseIDs, claims.OtherRoles),
+		}.Behind(claims.Person))
 		ctx = logging.WithTenantID(ctx, tenantID)
 		ctx = logging.WithCompanyID(ctx, companyID)
 		ctx = logging.WithUserID(ctx, claims.UserID)

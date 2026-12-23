@@ -7,18 +7,21 @@ import { usePageShortcuts } from '@erp/components/pageKeys';
 import { formatMoney } from '@erp/kit/format';
 import { SalesDocumentView } from './SalesDocumentView';
 
-const { reload, doc, invoke, printElement, updateEntity, denied, linkedReads } = vi.hoisted(() => ({
-  denied: new Set<string>(),
-  linkedReads: [] as string[],
-  reload: vi.fn(),
-  invoke: vi.fn(),
-  updateEntity: vi.fn<() => Promise<unknown>>(),
-  doc: {
-    data: undefined as Record<string, unknown> | undefined,
-    error: 'Not found' as string | null,
-  },
-  printElement: vi.fn(),
-}));
+const { reload, doc, invoke, printElement, updateEntity, denied, linkedReads, qr } = vi.hoisted(
+  () => ({
+    qr: { text: '' },
+    denied: new Set<string>(),
+    linkedReads: [] as string[],
+    reload: vi.fn(),
+    invoke: vi.fn(),
+    updateEntity: vi.fn<() => Promise<unknown>>(),
+    doc: {
+      data: undefined as Record<string, unknown> | undefined,
+      error: 'Not found' as string | null,
+    },
+    printElement: vi.fn(),
+  }),
+);
 
 vi.mock('@erp-platform/api/client', () => ({
   callErpFunction: invoke,
@@ -33,6 +36,8 @@ vi.mock('@erp-platform/api/useErpResource', () => ({
     if (key?.startsWith('sales:doc-links:')) linkedReads.push(key);
     if (key?.includes(':sales-doc:'))
       return { ...doc, loading: false, reload, updatedAt: Date.now() };
+    if (key?.startsWith('sales:invoice-qr:'))
+      return { data: { text: qr.text }, error: null, loading: false, reload: vi.fn() };
     const data = key?.startsWith('entity:Warehouse:pick:')
       ? { items: [{ id: 'west', name: 'West warehouse' }], total: 1 }
       : key === 'entity:Warehouse:label:west'
@@ -68,9 +73,14 @@ vi.mock('@erp-platform/api/useErpResource', () => ({
   },
 }));
 vi.mock('@erp/hooks/useErpSession', () => ({
+  useErpSession: () => ({ status: 'idle' }),
+  useErpBootstrap: () => ({ data: undefined }),
   useErpCan: () => (permission: string) => !denied.has(permission),
   useErpCompany: () => ({ id: 'co-1', name: 'Linear' }),
   useErpCurrency: () => 'USD',
+}));
+vi.mock('@erp/hooks/useRefLabels', () => ({
+  useRefLabels: () => new Map([['e7', 'Mona Adel']]),
 }));
 vi.mock('@erp/components/ErpPage', () => ({
   ErpPage: ({ actions, children }: { actions?: ReactNode; children: ReactNode }) => (
@@ -112,6 +122,61 @@ afterEach(() => {
 });
 
 describe('SalesDocumentView', () => {
+  it('prints the QR code only where the server has one for the invoice', () => {
+    doc.error = null;
+    doc.data = {
+      id: 'inv-1',
+      invoice_number: 'INV-1',
+      invoice_type: 'sales',
+      customer_name: 'Acme',
+      status: 'sent',
+      total: 114,
+      items: [{ product_name: 'Desk', quantity: 1, unit_price: 100 }],
+    };
+    const page = () => (
+      <MemoryRouter initialEntries={['/erp/sales/invoice?id=inv-1']}>
+        <SalesDocumentView kind="invoice" />
+      </MemoryRouter>
+    );
+    const code = { name: 'Seller, tax number, time, total and tax' };
+    const view = render(page());
+    expect(screen.queryByRole('img', code)).toBeNull();
+    qr.text = 'AQROaWxl';
+    view.rerender(page());
+    expect(screen.getByRole('img', code)).toBeTruthy();
+    qr.text = '';
+  });
+
+  it('opens a draft to edit and any document to copy, as the role allows', () => {
+    doc.error = null;
+    doc.data = {
+      id: 'so-1',
+      order_number: 'SO-1',
+      customer_name: 'Acme',
+      status: 'pending',
+      total: 50,
+      items: [{ product_id: 'p', product_name: 'Desk', quantity: 1, unit_price: 50 }],
+    };
+    const page = () => (
+      <MemoryRouter initialEntries={['/erp/sales/order?id=so-1']}>
+        <SalesDocumentView kind="order" />
+      </MemoryRouter>
+    );
+    const view = render(page());
+    expect(screen.getByRole('link', { name: 'Edit' }).getAttribute('href')).toBe(
+      '/erp/sales/compose?type=order&id=so-1',
+    );
+    expect(screen.getByRole('link', { name: 'Duplicate' }).getAttribute('href')).toBe(
+      '/erp/sales/compose?type=order&copy=so-1',
+    );
+    doc.data = { ...doc.data, status: 'confirmed' };
+    view.rerender(page());
+    expect(screen.queryByRole('link', { name: 'Edit' })).toBeNull();
+    denied.add('sales_orders:create');
+    view.rerender(page());
+    expect(screen.queryByRole('link', { name: 'Duplicate' })).toBeNull();
+  });
+
   it('removes linked reads and retires pending steps on access changes', () => {
     doc.error = null;
     doc.data = {
@@ -368,6 +433,24 @@ describe('SalesDocumentView', () => {
     expect(screen.queryByText(/has nothing more you can do here/)).toBeNull();
   });
 
+  it('names who sold it, and nobody when the document does not', () => {
+    doc.error = null;
+    const page = (salesRepId?: string) => {
+      doc.data = { id: 'q-9', quotation_number: 'Q-9', status: 'sent', total: 80, items: [] };
+      if (salesRepId) doc.data['sales_rep_id'] = salesRepId;
+      return render(
+        <MemoryRouter initialEntries={['/erp/sales/quotation?id=q-9']}>
+          <SalesDocumentView kind="quotation" />
+        </MemoryRouter>,
+      );
+    };
+    page('e7');
+    expect(screen.getByText('Mona Adel')).toBeTruthy();
+    cleanup();
+    page();
+    expect(screen.queryByText('Salesperson')).toBeNull();
+  });
+
   it('issues a credit note for part of a paid invoice, then opens it', async () => {
     doc.error = null;
     doc.data = {
@@ -397,6 +480,9 @@ describe('SalesDocumentView', () => {
         <SalesDocumentView kind="invoice" />
         <Where />
       </MemoryRouter>,
+    );
+    expect(screen.getByRole('link', { name: 'Ask for a return' }).getAttribute('href')).toBe(
+      '/erp/returns/new?invoice=inv-5',
     );
     fireEvent.click(screen.getByRole('button', { name: 'Issue credit note' }));
     const sheet = screen.getByRole('dialog', { name: 'Issue credit note' });
@@ -448,6 +534,7 @@ describe('SalesDocumentView', () => {
       </MemoryRouter>,
     );
     expect(screen.queryByRole('button', { name: 'Issue credit note' })).toBeNull();
+    expect(screen.queryByRole('link', { name: 'Ask for a return' })).toBeNull();
   });
 
   it('shows the document as the customer sees it, and prints it with p', () => {

@@ -19,6 +19,14 @@ func TestPayrollEntityRepositoryMapping(t *testing.T) {
 		payrolltypes.EntityPayrollRemittance: "payroll_remittances",
 		payrolltypes.EntitySalaryComponent:   "salary_components",
 		payrolltypes.EntityPayrollTaxBracket: "payroll_tax_brackets",
+		payrolltypes.EntityPayrollPayItem:    "payroll_pay_items",
+		payrolltypes.EntityPayrollPaidDay:    "payroll_paid_days",
+		payrolltypes.EntityPayrollPayment:    "payroll_payments",
+		payrolltypes.EntityEmployeeLoan:      "employee_loans",
+		payrolltypes.EntityEmployeeLoanEntry: "employee_loan_entries",
+
+		payrolltypes.EntityFinalSettlement:     "final_settlements",
+		payrolltypes.EntityFinalSettlementLine: "final_settlement_lines",
 
 		payrolltypes.EntityEmployeeSalaryComponent: "employee_salary_components",
 	}

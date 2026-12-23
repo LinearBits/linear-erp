@@ -591,10 +591,10 @@ describe('element menu lock wording', () => {
       return null;
     };
     renderToStaticMarkup(
-      createElement(
-        RuntimeProvider,
-        { runtime, children: createElement(ReactFlowProvider, null, createElement(Probe)) },
-      ),
+      createElement(RuntimeProvider, {
+        runtime,
+        children: createElement(ReactFlowProvider, null, createElement(Probe)),
+      }),
     );
     const hit = findHit(layer, element.id);
     if (!hit?.props.onContextMenu) throw new Error('No hit box to right-click');

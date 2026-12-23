@@ -2,8 +2,10 @@ import { invalidateErpResources } from '@erp-platform/api/useErpResource';
 
 const PURCHASING_PREFIXES = [
   'entity:PurchaseOrder',
+  'entity:PurchaseRequest:',
   'entity:RFQ:',
   'entity:VendorQuotation:',
+  'entity:VendorItem:',
   'purchasing:',
 ];
 

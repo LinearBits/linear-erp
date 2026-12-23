@@ -38,10 +38,10 @@ func (s *Store) ResolveUserIDByBadge(ctx context.Context, tenantID, companyID, b
 
 // ResolveUserIDByPINFingerprint looks up the user_id whose company-scoped PIN
 // fingerprint matches (HR's, through hr.till_staff). Returns ("", nil) when
-// not found, when company or fingerprint is empty, or when HR is unavailable.
-func (s *Store) ResolveUserIDByPINFingerprint(ctx context.Context, tenantID, companyID, fingerprint string) (string, error) {
+// not found, when company or fingerprints are empty, or when HR is unavailable.
+func (s *Store) ResolveUserIDByPINFingerprint(ctx context.Context, tenantID, companyID string, fingerprints []string) (string, error) {
 	ctx = postgres.ReadQueryCtx(ctx, s.Db)
-	if fingerprint == "" || companyID == "" || s.Staff == nil {
+	if len(fingerprints) == 0 || companyID == "" || s.Staff == nil {
 		return "", nil
 	}
 	staff, ok, err := s.Staff(ctx)
@@ -51,7 +51,7 @@ func (s *Store) ResolveUserIDByPINFingerprint(ctx context.Context, tenantID, com
 	if !ok {
 		return "", nil
 	}
-	userID, err := staff.UserIDByPINFingerprint(ctx, tenantID, companyID, fingerprint)
+	userID, err := staff.UserIDByPINFingerprint(ctx, tenantID, companyID, fingerprints)
 	if err != nil {
 		return "", fmt.Errorf("pos: resolve pin fingerprint: %w", err)
 	}
@@ -65,7 +65,8 @@ func (s *Store) LoadCashierBundle(ctx context.Context, tenantID, companyID strin
 // LoadCashierBundleForRegister loads the eligible PIN-enrolled cashiers for a
 // specific terminal register & location (warehouse). Staff with non-empty
 // allowed_warehouse_ids or allowed_register_ids are excluded when the terminal
-// does not match their assignment.
+// does not match their assignment, and a role limited to other branches does not
+// count.
 func (s *Store) LoadCashierBundleForRegister(ctx context.Context, tenantID, companyID, warehouseID, registerID string) ([]types.CashierBundleItem, error) {
 	ctx = postgres.ReadQueryCtx(ctx, s.Db)
 	staff, err := s.tillStaff(ctx, plugincaps.TillStaffQuery{TenantID: tenantID, CompanyID: strings.TrimSpace(companyID)})
@@ -91,7 +92,17 @@ func (s *Store) LoadCashierBundleForRegister(ctx context.Context, tenantID, comp
 			return []types.CashierBundleItem{}, nil
 		}
 	}
-	staffJSON, err := json.Marshal(staff)
+	accessEnds := map[string]int64{}
+	for _, rec := range staff {
+		if rec.AccessEndsAt != nil {
+			accessEnds[rec.ID] = rec.AccessEndsAt.Unix()
+		}
+	}
+	var till *string
+	if warehouseID != "" || registerID != "" {
+		till = &warehouseID
+	}
+	staffJSON, err := json.Marshal(staffAtTill(staff, till))
 	if err != nil {
 		return nil, fmt.Errorf("pos: cashier bundle staff: %w", err)
 	}
@@ -176,6 +187,8 @@ func (s *Store) LoadCashierBundleForRegister(ctx context.Context, tenantID, comp
 				RoleName:   row.roleName,
 				BadgeIDs:   []string{},
 				UpdatedAt:  updatedAt.Unix(),
+
+				AccessEndsAt: accessEnds[employeeID],
 			}
 			itemsByUser[userID] = entry
 			order = append(order, userID)

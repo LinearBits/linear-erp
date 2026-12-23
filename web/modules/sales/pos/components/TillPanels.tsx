@@ -7,8 +7,11 @@ import { Sheet } from '@erp/components/Sheet';
 import { listOfflineEntries, unsyncedCount } from '../lib/offlineQueue';
 import { OfflineQueueSheet } from './OfflineQueueSheet';
 import { PrintedReceipt } from './PrintedReceipt';
+import type { TillTenders } from '../lib/posApi';
+import type { TillOrderRef } from '../lib/tillOrders';
 import { ReturnSheet, type ExchangeCreditSelection } from './ReturnSheet';
 import { ShiftReportSheet } from './ShiftReportSheet';
+import { TillOrdersSheet } from './TillOrdersSheet';
 import { CashSheet, CloseTillSheet } from './TillSheets';
 
 /** A drawer or back-office panel opened from the till's menus. */
@@ -22,7 +25,13 @@ export type TillPanel =
   | { readonly kind: 'close' }
   | { readonly kind: 'x-report' }
   | { readonly kind: 'last-receipt' }
-  | { readonly kind: 'offline-queue' };
+  | { readonly kind: 'offline-queue' }
+  /** Orders to take money for and goods set aside; opens on `start` right after it was made. */
+  | {
+      readonly kind: 'orders';
+      readonly start?: TillOrderRef | undefined;
+      readonly startPaid?: string | undefined;
+    };
 
 const TILL_PANELS: ReadonlySet<string> = new Set([
   'return',
@@ -31,6 +40,7 @@ const TILL_PANELS: ReadonlySet<string> = new Set([
   'x-report',
   'last-receipt',
   'offline-queue',
+  'orders',
 ] satisfies TillPanel['kind'][]);
 
 export function isTillPanel(panel: { readonly kind: string }): panel is TillPanel {
@@ -85,6 +95,8 @@ export function TillPanels({
   panel,
   session,
   currency,
+  accepted,
+  online = true,
   lastSaleId,
   onStartExchange,
   onClose,
@@ -94,6 +106,9 @@ export function TillPanels({
   readonly panel: TillPanel;
   readonly session: ErpRecord;
   readonly currency: string;
+  /** The ways the shop takes money at the till. */
+  readonly accepted?: TillTenders | null | undefined;
+  readonly online?: boolean | undefined;
   readonly lastSaleId: string;
   readonly onStartExchange?: ((credit: ExchangeCreditSelection) => void) | undefined;
   readonly onClose: () => void;
@@ -128,6 +143,17 @@ export function TillPanels({
           <PrintedReceipt saleId={lastSaleId} />
         </Sheet>
       ) : null;
+    case 'orders':
+      return (
+        <TillOrdersSheet
+          session={session}
+          accepted={accepted}
+          online={online}
+          start={panel.start}
+          startPaid={panel.startPaid}
+          onClose={onClose}
+        />
+      );
     case 'offline-queue':
       return (
         <OfflineQueueSheet session={session} onClose={onClose} onCountChange={onOfflineCount} />

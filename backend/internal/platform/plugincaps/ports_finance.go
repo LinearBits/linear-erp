@@ -30,6 +30,47 @@ type FinanceLedgerAggregateRow struct {
 	Credit         float64 `json:"credit"`
 }
 
+// Classes of what a company's books hold about a sister company, each set
+// against the other company's class named beside it.
+const (
+	IntercompanyReceivable = "receivable" // payable
+	IntercompanyPayable    = "payable"
+	IntercompanySales      = "sales" // purchases
+	IntercompanyPurchases  = "purchases"
+	IntercompanyDueFrom    = "due_from" // due_to
+	IntercompanyDueTo      = "due_to"
+)
+
+// FinanceIntercompanyRow is what one account of a company holds about another
+// company of the workspace: Amount is debit less credit in the company's
+// currency, and DocumentAmount, with the same sign, what the documents behind
+// it say in Currency.
+type FinanceIntercompanyRow struct {
+	PartnerCompanyID string
+	Class            string
+	Currency         string
+	Account          FinanceLedgerAggregateRow // without its amounts
+	Amount           float64
+	DocumentAmount   float64
+}
+
+// FinanceCostCenter is a branch, department or project the ledger is split by.
+type FinanceCostCenter struct {
+	ID       string `json:"id"`
+	Code     string `json:"code"`
+	Name     string `json:"name"`
+	Kind     string `json:"kind"`
+	ParentID string `json:"parent_id,omitempty"`
+	Active   bool   `json:"active"`
+}
+
+// FinanceCostCenterLedgerRow is one account's totals in one cost center ("" is
+// unassigned).
+type FinanceCostCenterLedgerRow struct {
+	FinanceLedgerAggregateRow
+	CostCenterID string `json:"cost_center_id"`
+}
+
 // FinanceLedgerSourceRow is one account's debit/credit totals from one kind
 // of source document: the journal's reference type ("sale", "return", ...),
 // or for an invoice journal the invoice's type ("sales", "credit_note",
@@ -39,6 +80,9 @@ type FinanceLedgerSourceRow struct {
 	Source    string  `json:"source"`
 	Debit     float64 `json:"debit"`
 	Credit    float64 `json:"credit"`
+	// Cost is, for expenses, what else their journals charged beside these
+	// lines: the net cost the tax on their receipts was paid on.
+	Cost float64 `json:"cost,omitempty"`
 }
 
 // FinanceInvoiceInfo is a lightweight invoice record for cross-module reads.
@@ -68,6 +112,20 @@ type FinanceOpenItem struct {
 	ForeignAmount float64 `json:"foreign_amount"`
 }
 
+// CollectionNotice is a reminder emailed to a customer about late payment.
+type CollectionNotice struct {
+	Stage     string    `json:"stage"`
+	Automatic bool      `json:"automatic"`
+	At        time.Time `json:"at"`
+}
+
+// CollectionActivity is the last reminder sent to a customer and the last
+// contact with them about late payment.
+type CollectionActivity struct {
+	Notice  *CollectionNotice
+	Contact *CollectionContact
+}
+
 // Subledger sides for OpenItems.
 const (
 	SubledgerReceivable = "receivable"
@@ -86,15 +144,31 @@ type FinanceLookupPort interface {
 	CountInvoices(ctx context.Context, tenantID, companyID string) (int64, error)
 	// AggregateLedgers returns SUM(debit)/SUM(credit) per account for financial reports.
 	AggregateLedgers(ctx context.Context, tenantID, companyID, dateFrom, dateTo string) ([]FinanceLedgerAggregateRow, error)
+	// IntercompanyLedger is what the posted lines AggregateLedgers sums hold
+	// about the company's sister companies.
+	IntercompanyLedger(ctx context.Context, tenantID, companyID, dateFrom, dateTo string) ([]FinanceIntercompanyRow, error)
+	// AggregateLedgersByCostCenter is AggregateLedgers split by cost center;
+	// per account the rows total what AggregateLedgers reports.
+	AggregateLedgersByCostCenter(ctx context.Context, tenantID, companyID, dateFrom, dateTo string) ([]FinanceCostCenterLedgerRow, error)
+	// CostCenters lists the company's cost centers, those no longer used among
+	// them as inactive.
+	CostCenters(ctx context.Context, tenantID, companyID string) ([]FinanceCostCenter, error)
 	// AggregateLedgerSources sums the given accounts' posted lines over the
 	// window per account and source document kind; per account they total
 	// what AggregateLedgers reports.
 	AggregateLedgerSources(ctx context.Context, tenantID, companyID, dateFrom, dateTo string, accountIDs []string) ([]FinanceLedgerSourceRow, error)
 	// OpenItems lists the receivable or payable open items as of asOf.
 	OpenItems(ctx context.Context, tenantID, companyID, side string, asOf time.Time) ([]FinanceOpenItem, error)
+	// CollectionActivity returns, by customer, the last reminder and contact
+	// about late payment.
+	CollectionActivity(ctx context.Context, tenantID, companyID string, customerIDs []string) (map[string]CollectionActivity, error)
 	// PostingAccounts returns the company's posting profile: posting symbol
 	// ("sales_tax_payable", "input_tax", ...) to account id, set symbols only.
 	PostingAccounts(ctx context.Context, tenantID, companyID string) (map[string]string, error)
+	// ExchangeRateOn returns what one unit of from is worth in to under the
+	// company's rates in force on day, and the day that rate is from; found is
+	// false when it has none.
+	ExchangeRateOn(ctx context.Context, tenantID, companyID, from, to string, day time.Time) (rate float64, rateDay time.Time, found bool, err error)
 	// ListCurrencies returns scoped currency rows for validation and display.
 	ListCurrencies(ctx context.Context, filters map[string]any, limit int) ([]map[string]any, error)
 }
@@ -110,6 +184,8 @@ type JournalLine struct {
 	Debit       float64 `json:"debit" db:"debit"`
 	Credit      float64 `json:"credit" db:"credit"`
 	Description string  `json:"description" db:"description"`
+	// CostSource overrides the entry's for this line.
+	CostSource CostSource `json:"cost_source,omitzero"`
 }
 
 // JournalEntryRequest is a request to post a journal entry to the general ledger.
@@ -129,6 +205,9 @@ type JournalEntryRequest struct {
 	ReferenceID     string
 	ReferenceNumber string
 	JournalType     string // optional: "sale", "payment", "depreciation"...
+	// CostSource is where the entry comes from, which decides the cost center
+	// its lines are booked to.
+	CostSource CostSource `json:",omitzero"`
 }
 
 // JournalPostResult is the outcome of a journal posting attempt.
@@ -256,6 +335,10 @@ type TaxCalculationPort interface {
 	// price includes tax.
 	LineTaxes(ctx context.Context, lines []LineTaxInput) ([]LineTax, error)
 
+	// PastLineTaxes is LineTaxes at each set of rates the company charged
+	// between since and until and no longer charges, the latest first.
+	PastLineTaxes(ctx context.Context, lines []LineTaxInput, since, until time.Time) ([]PastLineTaxes, error)
+
 	// TaxRates is the effective rate a line pays with no rate of its own: the
 	// default for a product without a tax category, and one per category that
 	// has rules of its own. The POS taxes its cart lines with it.
@@ -278,6 +361,13 @@ type TaxCalculationPort interface {
 	// VoidTaxEntriesForEntity voids every applied TaxEntry of a document (e.g. a
 	// voided sale), joining the caller's transaction when ctx carries one.
 	VoidTaxEntriesForEntity(ctx context.Context, entityType, entityID, reason string) error
+}
+
+// PastLineTaxes is the tax on each line at rates that were in force from From
+// to Until.
+type PastLineTaxes struct {
+	From, Until time.Time
+	Lines       []LineTax
 }
 
 // LineTaxInput is one priced line: its net after discounts and the product's

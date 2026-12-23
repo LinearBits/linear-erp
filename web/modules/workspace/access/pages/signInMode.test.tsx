@@ -89,6 +89,15 @@ beforeEach(() => {
       trustProviderEmail: false,
     },
     'access:security:mfa': 'admins',
+    'access:security:sign-in': {
+      methods: [],
+      maxHours: 0,
+      longestHours: 720,
+      offered: ['password', 'google'],
+      paused: false,
+      yourMethod: 'google',
+      yourSignedInAt: new Date().toISOString(),
+    },
     'access:security:allowlist:t-1': { allowedCidrs: [], enforceOnWeb: false, enforceOnApi: false },
     'access:person:u-2': { id: 'u-2', email: 'grace@acme.io', full_name: 'Grace' },
   };
@@ -128,6 +137,9 @@ describe('LinearBits sign-in mode', () => {
     expect(screen.getByText(/two-step sign-in policy \(Admins\) is saved/)).toBeTruthy();
     expect(screen.queryByText('Who must use two-step sign-in')).toBeNull();
     expect(screen.getByText('Address allow-list')).toBeTruthy();
+    expect(
+      screen.getByRole('group', { name: 'Ways to sign in that open the workspace' }),
+    ).toBeTruthy();
     expect(screen.getByRole('link', { name: 'Your LinearBits account security' })).toBeTruthy();
   });
 
@@ -176,6 +188,7 @@ describe('standalone workspace sign-in', () => {
     renderAt(<SecurityPage />);
     expect(screen.queryByText(MANAGED)).toBeNull();
     expect(screen.getByText('Who must use two-step sign-in')).toBeTruthy();
+    expect(screen.queryByText('Ways to sign in that open the workspace')).toBeNull();
     cleanup();
 
     renderAt(<PersonPage />, '/person/u-2', '/person/:userId');

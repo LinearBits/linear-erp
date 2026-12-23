@@ -41,9 +41,6 @@ func (nopSessions) IssueRefreshSession(context.Context, string, string, string, 
 func (nopSessions) SwitchCompany(context.Context, string) (*authtypes.LoginResult, error) {
 	return nil, nil
 }
-func (nopSessions) SwitchActiveRole(context.Context, string) (*authtypes.LoginResult, error) {
-	return nil, nil
-}
 func (nopSessions) WorkspaceDisplayName(context.Context, string) string { return "" }
 func (nopSessions) ResolveSessionIdleTimeout(context.Context, string) authtypes.SessionIdlePolicy {
 	return authtypes.SessionIdlePolicy{}

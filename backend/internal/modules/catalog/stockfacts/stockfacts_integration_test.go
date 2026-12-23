@@ -61,6 +61,9 @@ func TestStockFactsPostgres(t *testing.T) {
 	if !flags[cameraKey].Serial || flags[cameraKey].Batch || !flags[shirtKey].Batch || flags[shirtKey].Serial {
 		t.Fatalf("tracking flags = %+v", flags)
 	}
+	if flags[cameraKey].Name != "Camera" || flags[shirtKey].Name != "Shirt" {
+		t.Fatalf("product names = %+v", flags)
+	}
 	if _, found := flags[elsewhereKey]; found || len(flags) != 2 {
 		t.Fatalf("another company's product was answered: %+v", flags)
 	}

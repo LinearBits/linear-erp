@@ -14,6 +14,9 @@ import (
 const (
 	invoiceStockDocInvoice    = "invoice"
 	invoiceStockDocCreditNote = "credit_note"
+	invoiceStockDocDelivery   = "delivery"
+	// A layaway's sales order: what its bundles were made of when set aside.
+	invoiceStockDocSetAside = "set_aside"
 )
 
 // claimInvoiceStockDocument serializes the stock operations of one invoice or

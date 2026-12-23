@@ -108,15 +108,18 @@ describe('busy finance buttons keep focus', () => {
       <MatchCell
         key="cell"
         line={line}
-        matched={undefined}
         candidates={[]}
         suggested={undefined}
         picked=""
+        rule={undefined}
         pending
+        signedOff={false}
         canWrite
         money={money}
         onPick={() => undefined}
         onMatch={() => undefined}
+        onPostByRule={() => undefined}
+        onMore={() => undefined}
         onUnmatch={() => undefined}
       />,
     ]);
@@ -137,6 +140,7 @@ describe('busy finance buttons keep focus', () => {
         accountName="Main bank"
         importing
         money={money}
+        onSwap={() => undefined}
         onCancel={() => undefined}
         onImport={() => undefined}
       />,

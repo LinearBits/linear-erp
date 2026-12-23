@@ -52,6 +52,41 @@ describe('splitCheckItems', () => {
     expect(served).toBe(cents(totals.total));
   });
 
+  it.each([false, true])(
+    'shares the service charge by what each seat ordered, to the cent (tax in prices: %s)',
+    (pricesIncludeTax) => {
+      const lines = [
+        line('Soup', 1, { seatNumber: 1 }),
+        line('Fish', 1, { seatNumber: 2 }),
+        line('Cake', 1, { seatNumber: 3 }),
+      ];
+      const totals = cartTotals(
+        [10.1, 10.1, 10.1].map((unitPrice) => ({ quantity: 1, unitPrice, taxRate: 5 })),
+        null,
+        { decimals: 2, pricesIncludeTax, serviceCharge: { pct: 10, taxRate: 5 } },
+      );
+      const items =
+        splitCheckItems(lines, totals, { ...RATES, defaultRate: 5, pricesIncludeTax }, false) ?? [];
+      const shares = items.filter((item) => item.name === 'Service charge');
+      expect(shares.map((share) => share.seat_number)).toEqual([1, 2, 3]);
+      const cents = (n: number) => Math.round(n * 100);
+      expect(shares.reduce((sum, share) => sum + cents(share.unit_price), 0)).toBe(
+        cents(totals.serviceCharge?.amount ?? 0),
+      );
+      // As `splitCheckBySeat` taxes each item.
+      const tax = (item: (typeof items)[number]) =>
+        Math.round(
+          (cents(item.unit_price) * item.tax_rate) / (pricesIncludeTax ? 100 + item.tax_rate : 100),
+        );
+      expect(items.reduce((sum, item) => sum + tax(item), 0)).toBe(cents(totals.tax));
+      const total = items.reduce(
+        (sum, item) => sum + cents(item.unit_price) + (pricesIncludeTax ? 0 : tax(item)),
+        0,
+      );
+      expect(total).toBe(cents(totals.total));
+    },
+  );
+
   it('taxes nothing for an exempt customer, and waits for a priced cart', () => {
     const lines = [line('Soup', 1)];
     const totals = cartTotals([{ quantity: 1, unitPrice: 10, taxRate: 0 }], null, {

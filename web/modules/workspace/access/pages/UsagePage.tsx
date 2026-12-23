@@ -4,7 +4,7 @@ import { chromeText, cn, EmptyState, Skeleton } from '@linearbits/sdk/ui';
 import { countOf, formatCount } from '@erp/kit/format';
 import { shareOfMax } from '@erp/kit/salesAnalytics';
 import { plural } from '@/lib/utils/plural';
-import { useErpResource } from '@erp-platform/api/useErpResource';
+import { invalidateErpResources, useErpResource } from '@erp-platform/api/useErpResource';
 import { useErpBootstrap, useErpCan, useErpCompanyId } from '@erp/hooks/useErpSession';
 import { ErpPage } from '@erp/components/ErpPage';
 import { ErpColumns, ErpSection, ErpStack, ErpSwitch } from '@erp/components/PageKit';
@@ -14,6 +14,7 @@ import { BreakdownList, StatTile, StatTileSkeleton } from '@erp/components/chart
 import { KpiRow, LoadFailed } from '@erp/components/HubParts';
 import { listInvitations } from '../api';
 import { countMembers, countRecords } from '../workspace';
+import { PlanUsage } from '../ui/PlanUsage';
 
 /** Record types counted, each shown only when its app is on and the viewer may read it. */
 const RECORD_TYPES: readonly {
@@ -70,7 +71,7 @@ function breakdownRows(rows: readonly Counted[]) {
 
 /**
  * `/erp/access/usage` (linear-erp `CompanyHubUsage`): the workspace's people,
- * companies, and records. Plans limit apps, not counts, so no quota is shown.
+ * companies and tills next to what its plan covers, and the records it holds.
  */
 export default function UsagePage() {
   const can = useErpCan();
@@ -135,6 +136,7 @@ export default function UsagePage() {
   );
 
   const reload = () => {
+    invalidateErpResources('access:usage:plan');
     members.reload();
     invites.reload();
     records.reload();
@@ -145,7 +147,7 @@ export default function UsagePage() {
       icon={ChartAreaIcon}
       eyebrow="Workspace"
       title="Usage"
-      description="Who uses the workspace and how much it holds. Plans limit which apps are on, not how many records you keep."
+      description="Who uses the workspace and how much it holds. A plan can limit people, companies and tills, never how many records you keep."
       actions={
         <RefreshButton
           loading={records.loading || members.loading}
@@ -159,6 +161,7 @@ export default function UsagePage() {
       }
     >
       <ErpStack>
+        <PlanUsage />
         <KpiRow
           label="Usage at a glance"
           className="xl:grid-cols-5"

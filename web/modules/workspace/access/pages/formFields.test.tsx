@@ -54,6 +54,7 @@ import BillingPage from './BillingPage';
 import { AssignRoleSheet } from './AssignRoleSheet';
 import { EditAssignmentSheet } from './EditAssignmentSheet';
 import { PasswordResetSheet } from './PasswordResetSheet';
+import { parseRoleSettings } from '../lib/roleRules';
 import { RoleDetail } from './RoleDetail';
 import SecurityPage from './SecurityPage';
 import SsoPage from './SsoPage';
@@ -175,10 +176,7 @@ describe('Load failures inside sheets and strips', () => {
     );
     expect(screen.getByRole('alert').textContent).toMatch(/^Could not load its permissions\. Nope/);
     expect(screen.getByRole('button', { name: 'Try again' })).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Edit permissions' })).toHaveProperty(
-      'disabled',
-      true,
-    );
+    expect(screen.getByRole('button', { name: 'Edit the role' })).toHaveProperty('disabled', true);
   });
 
   it('puts a compact row in place of the delivery figures and names a failed webhook lookup', () => {
@@ -281,6 +279,7 @@ describe('Form errors and unsaved changes', () => {
       validFrom: '2026-01-05',
       expiresAt: '',
       note: '',
+      warehouseIds: [],
     };
     render(
       <MemoryRouter>
@@ -337,10 +336,15 @@ describe('Form errors and unsaved changes', () => {
   });
 
   it('reports an edited permission draft, keeps focus in the list, and guards Cancel', async () => {
-    mocks.fixtures['access:role:r-9'] = [
-      { resource: 'invoices', actions: ['view'] },
-      { resource: 'products', actions: ['view'] },
-    ];
+    mocks.fixtures['access:role:r-9'] = {
+      lines: [],
+      settings: parseRoleSettings({
+        permissions: [
+          { resource: 'invoice', action: 'view', granted: true },
+          { resource: 'product', action: 'view', granted: true },
+        ],
+      }),
+    };
     const onDirtyChange = vi.fn();
     const guard = vi.fn();
     render(
@@ -354,20 +358,18 @@ describe('Form errors and unsaved changes', () => {
         />
       </MemoryRouter>,
     );
-    fireEvent.click(screen.getByRole('button', { name: 'Edit permissions' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Edit the role' }));
     expect(onDirtyChange).toHaveBeenLastCalledWith(false);
-    const removeInvoices = screen.getByRole('button', { name: 'Remove invoices:view' });
+    const removeInvoices = screen.getByRole('button', { name: 'Remove Invoices' });
     removeInvoices.focus();
     fireEvent.click(removeInvoices);
     expect(onDirtyChange).toHaveBeenLastCalledWith(true);
     await waitFor(() =>
-      expect(document.activeElement).toBe(
-        screen.getByRole('button', { name: 'Remove products:view' }),
-      ),
+      expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Remove Products' })),
     );
-    fireEvent.click(screen.getByRole('button', { name: 'Remove products:view' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Remove Products' }));
     await waitFor(() =>
-      expect(document.activeElement).toBe(screen.getByRole('textbox', { name: 'Resource' })),
+      expect(document.activeElement).toBe(screen.getByRole('combobox', { name: 'Area' })),
     );
     fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
     expect(guard).toHaveBeenCalledTimes(1);

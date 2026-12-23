@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react';
 import { countOf } from '@erp/kit/format';
 import type { ErpRecord } from '@erp/kit/entity';
+import { linePicksText } from '@erp/kit/trackingPicks';
 import { callErpFunction } from '@erp-platform/api/client';
 import { ErpApiError } from '@erp-platform/api/http';
 import { invalidateErpResources } from '@erp-platform/api/useErpResource';
@@ -10,11 +11,18 @@ import {
   saleBlocked,
   type ApprovalNeed,
 } from '../lib/approval';
-import { itemsInCart, type CartDiscount, type CartLine, type CartTotals } from '../lib/cart';
-import { newIdempotencyKey } from '../lib/checkout';
+import {
+  itemsInCart,
+  type CartDiscount,
+  type CartLine,
+  type CartTotals,
+  type LineTracks,
+} from '../lib/cart';
+import { newIdempotencyKey, roundMoney } from '../lib/checkout';
 import { isGiftCardLine, issuedGiftCards, type IssuedGiftCard } from '../lib/giftCardSale';
 import { saleTickets } from '../lib/receiptTypes';
 import { printerManager } from '../lib/hardware/printerManager';
+import type { OnlineOrderRef } from '../lib/parked';
 import {
   captureOfflineQueueScope,
   isLikelyOfflineError,
@@ -33,6 +41,8 @@ import {
   type TenderEntry,
   type TenderSummary,
 } from '../lib/tender';
+import { serviceChargeLabel, type OrderType } from '../lib/tableService';
+import { needsServerBalance } from '../lib/tillMethods';
 import { useHoldIdleLock } from '../lib/useIdleLock';
 import { useAttemptKey } from '../lib/usePos';
 import { errorText } from '../lib/errors';
@@ -57,6 +67,8 @@ const NOTHING_PAID: TenderSummary = {
   exchangeCredit: 0,
   cash: 0,
   card: 0,
+  referenced: 0,
+  account: 0,
   paid: 0,
   outstanding: 0,
   change: 0,
@@ -75,11 +87,6 @@ const NOTHING_PAID: TenderSummary = {
  * The cards it issued come back with their PINs in `issuedCards`, held in
  * memory for the receipt screen only (never on the receipt, the queue or disk).
  */
-/** Tenders spent from a balance the server holds: a sale paid with one cannot wait offline. */
-function needsServerBalance(entry: TenderEntry): boolean {
-  return entry.method !== 'cash' && entry.method !== 'card';
-}
-
 export function useCheckout({
   session,
   registerId,
@@ -96,9 +103,16 @@ export function useCheckout({
   decimals,
   money,
   shortOfStock = false,
+  unitsOf,
+  verifiedAge = 0,
+  orderType,
+  salesRepId = '',
+  onlineOrder = null,
   kitchen,
   onCompleted,
   onRefused,
+  onAgeNeeded,
+  onTrackingNeeded,
   onSavedOffline,
 }: {
   readonly session: ErpRecord | null;
@@ -117,12 +131,28 @@ export function useCheckout({
   readonly money: (n: number) => string;
   /** The cart holds more of something than the till last saw in stock. */
   readonly shortOfStock?: boolean | undefined;
+  /** The serial numbers or batches a line takes, as the request carries them. */
+  readonly unitsOf?: ((line: CartLine) => Readonly<Record<string, unknown>>) | undefined;
+  /** The age the cashier checked the buyer to have, when a line needs it. */
+  readonly verifiedAge?: number | undefined;
+  /** How the order is served; none on a till that serves no tables. */
+  readonly orderType?: OrderType | undefined;
+  /** Who sold the order; empty is the cashier. */
+  readonly salesRepId?: string | undefined;
+  /** The online order this sale pays for. */
+  readonly onlineOrder?: OnlineOrderRef | null | undefined;
   /** A hospitality order's tickets and table, kept with a sale that is queued offline. */
   readonly kitchen?: KitchenSettlement | undefined;
   /** Invoked once a sale is booked on the server with its confirmed `saleId`. */
   readonly onCompleted?: ((saleId: string) => void) | undefined;
   /** The server refused the sale: read prices and tax again for the next try. */
   readonly onRefused: () => void;
+  /** The server asks for the buyer's age on products this till did not know of. */
+  readonly onAgeNeeded?: ((productIds: readonly string[], minAge: number) => void) | undefined;
+  /** The server asks for the units of products this till did not know are tracked. */
+  readonly onTrackingNeeded?:
+    | ((productIds: readonly string[], tracks: LineTracks) => void)
+    | undefined;
   /** The sale went to the offline queue: the till moves on to the next shopper. */
   readonly onSavedOffline: () => void;
 }) {
@@ -158,7 +188,11 @@ export function useCheckout({
       ? buildCheckoutPayload({
           session,
           customer: customerId ? { id: customerId, name: customerName || 'Customer' } : null,
-          lines: lines.map((line, i) => ({ line, unitPrice: units[i] ?? 0 })),
+          lines: lines.map((line, i) => ({
+            line,
+            unitPrice: units[i] ?? 0,
+            units: unitsOf?.(line),
+          })),
           totals,
           currency,
           decimals,
@@ -169,6 +203,10 @@ export function useCheckout({
           couponCode,
           couponDiscount,
           notes,
+          verifiedAge,
+          orderType,
+          salesRepId,
+          onlineOrderId: onlineOrder?.id,
           formatAmount: money,
           idempotencyKey: '',
         })
@@ -226,6 +264,7 @@ export function useCheckout({
     const given = heldRef.current;
     const tokens = given ? { [given.need.tokenField]: given.token, ...approvals } : approvals;
     const saleNotes = [
+      onlineOrder ? `Online order ${onlineOrder.number}` : '',
       cartDiscount?.reason.trim() ? `Cart discount: ${cartDiscount.reason.trim()}` : '',
       notes.trim(),
     ]
@@ -244,22 +283,40 @@ export function useCheckout({
     const taken = (): SaleReceipt => ({
       saleId: '',
       invoiceNumber: '',
-      subtotal: totals.subtotal,
+      subtotal: roundMoney(totals.subtotal + (totals.serviceCharge?.amount ?? 0), decimals),
       discount: totals.discount,
       tax: totals.tax,
       ...(tipAmount > 0 ? { tip: tipAmount } : {}),
       total: totals.total,
       tenders: tenderLines(entries),
       change: summary.change,
-      lines: lines.map((l, i) => ({
-        name:
-          l.modifiers && l.modifiers.length > 0
-            ? `${l.name} (${l.modifiers.map((m) => `+${m.name}`).join(', ')})`
-            : l.name,
-        quantity: l.quantity,
-        ...(l.unit ? { unit: l.unit } : {}),
-        amount: totals.lines[i]?.gross ?? 0,
-      })),
+      lines: [
+        ...lines.map((l, i) => ({
+          name: [
+            l.modifiers && l.modifiers.length > 0
+              ? `${l.name} (${l.modifiers.map((m) => `+${m.name}`).join(', ')})`
+              : l.name,
+            linePicksText({ serial_numbers: unitsOf?.(l)['serial_numbers'] }),
+          ]
+            .filter(Boolean)
+            .join(' · '),
+          quantity: l.quantity,
+          ...(l.unit ? { unit: l.unit } : {}),
+          amount: totals.lines[i]?.gross ?? 0,
+        })),
+        // The server books the charge as a line of its own, so the receipt lists it as one.
+        ...(totals.serviceCharge
+          ? [
+              {
+                name: serviceChargeLabel(totals.serviceCharge.pct),
+                quantity: 1,
+                serviceCharge: true,
+                amount: totals.serviceCharge.amount,
+              },
+            ]
+          : []),
+      ],
+      ...(orderType ? { orderType } : {}),
       customer: customerName || 'Walk-in customer',
       warnings: [],
     });
@@ -331,10 +388,11 @@ export function useCheckout({
         err.status !== 408 &&
         err.status !== 429;
       const message = errorText(err, 'The sale was not completed.');
-      const reason =
+      const details =
         err instanceof ErpApiError && err.details && typeof err.details === 'object'
-          ? (err.details as Record<string, unknown>)['reason']
-          : null;
+          ? (err.details as Record<string, unknown>)
+          : {};
+      const reason = details['reason'];
       // A refusal booked nothing: reprice for the next try. Otherwise the sale may have
       // been booked, and only the same request (same key) can safely find out.
       const need = refused ? approvalNeedFrom(err) : null;
@@ -369,16 +427,35 @@ export function useCheckout({
             : message,
         );
         onRefused();
+        if (reason === 'age_verification_required' && Array.isArray(details['product_ids'])) {
+          onAgeNeeded?.(details['product_ids'].map(String), Number(details['min_age']) || 0);
+        }
+        const tracks = details['tracks'];
+        if (
+          reason === 'tracking_required' &&
+          (tracks === 'serial' || tracks === 'batch') &&
+          Array.isArray(details['product_ids'])
+        ) {
+          onTrackingNeeded?.(details['product_ids'].map(String), tracks);
+        }
+      } else if (scope && isLikelyOfflineError(err) && lines.some((line) => line.tracks)) {
+        setPayError(
+          'The connection dropped. Goods with serial numbers or batches are sold only online: retry once the till is back online, or take them off the sale.',
+        );
       } else if (scope && isLikelyOfflineError(err) && lines.some(isGiftCardLine)) {
         // The server issues and loads the cards: a sale that sells one cannot wait offline.
         setPayError(
           'The connection dropped. Gift cards are sold only online: retry once the till is back online, or take the gift card off the sale.',
         );
-      } else if (scope && isLikelyOfflineError(err) && entries.some(needsServerBalance)) {
+      } else if (
+        scope &&
+        isLikelyOfflineError(err) &&
+        entries.some((e) => needsServerBalance(e.method))
+      ) {
         // The card or account balance is only checked when the sale books: a queued sale
         // could spend the same balance twice. The key stays, so a retry never books twice.
         setPayError(
-          'The connection dropped. A gift card, points or credit payment needs the server: take cash or card instead, or retry once back online.',
+          'The connection dropped. A gift card, points, store credit or on-account payment needs the server: take cash or card instead, or retry once back online.',
         );
       } else if (scope && isLikelyOfflineError(err)) {
         try {

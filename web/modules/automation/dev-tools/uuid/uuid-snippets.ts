@@ -1,10 +1,5 @@
 import type { CodeLanguage } from '../shared/code-languages';
-import {
-  createUuidGenerator,
-  uuidV4,
-  type UuidGenerator,
-  type UuidVersion,
-} from './uuid-core';
+import { createUuidGenerator, uuidV4, type UuidGenerator, type UuidVersion } from './uuid-core';
 
 export function formatTimestamp(ms: number) {
   if (!Number.isFinite(ms) || Math.abs(ms) > 8640000000000000) return 'out of range';

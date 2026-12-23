@@ -280,6 +280,16 @@ func TestClassify_BillingWebhookSignatureProbeIsPass(t *testing.T) {
 	}
 }
 
+func TestClassify_OnlyADocumentedRedirectMayBeAPage(t *testing.T) {
+	page := Result{StatusCode: http.StatusSeeOther, Body: []byte(`<a href="/erp">See Other</a>.`)}
+	if outcome, detail := Classify(Operation{DocumentedStatuses: map[int]bool{http.StatusSeeOther: true}}, page); outcome != OutcomePass {
+		t.Errorf("Classify(documented 303) = %s %q, want PASS", outcome, detail)
+	}
+	if outcome, _ := Classify(Operation{DocumentedStatuses: map[int]bool{http.StatusOK: true}}, page); outcome != OutcomeHard {
+		t.Errorf("Classify(undocumented 303 page) = %s, want HARD", outcome)
+	}
+}
+
 func TestClassify_500IsHard(t *testing.T) {
 	op := Operation{DocumentedStatuses: map[int]bool{}}
 	outcome, _ := Classify(op, Result{StatusCode: http.StatusInternalServerError})
@@ -488,6 +498,7 @@ func TestAllowsNonJSONResponse_InfraAndWebSocket(t *testing.T) {
 		{"/metrics", true},
 		{"/api/v1/health", true},
 		{"/api/v1/ws", true},
+		{"/api/v1/workflow/tenants/{tenantId}/events/stream", true},
 		{"/api/v1/entities/account", false},
 	}
 	for _, c := range cases {

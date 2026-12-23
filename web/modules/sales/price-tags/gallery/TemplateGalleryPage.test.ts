@@ -66,15 +66,15 @@ const noop = () => undefined;
 
 function render(banner?: ReactNode, mode?: 'templates' | 'labels'): string {
   return renderToStaticMarkup(
-    createElement(
-      RuntimeProvider,
-      { runtime, children: createElement(TemplateGalleryPage, {
+    createElement(RuntimeProvider, {
+      runtime,
+      children: createElement(TemplateGalleryPage, {
         banner,
         mode,
         onBackToEditor: noop,
         onUseTemplate: noop,
-      }) },
-    ),
+      }),
+    }),
   );
 }
 

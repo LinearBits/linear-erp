@@ -57,6 +57,25 @@ it('swaps the whole order, leaving nothing of the last one', () => {
   });
 });
 
+it('lets go of an online order once its cart is emptied, so the next sale does not finish it', () => {
+  const { result } = renderHook(useOrderInHand);
+  const onlineOrder = { id: 'o1', number: 'WEB-7', total: 220 };
+  act(() => result.current.replace({ ...parked, onlineOrder }));
+  expect(result.current.onlineOrder).toEqual(onlineOrder);
+  act(() => result.current.setLines([line('rice')]));
+  expect(result.current.onlineOrder).toEqual(onlineOrder);
+  act(() => result.current.setLines([]));
+  act(() => result.current.setLines([line('rice')]));
+  expect(result.current.onlineOrder).toBeNull();
+
+  act(() => result.current.replace({ ...parked, onlineOrder }));
+  act(() => result.current.releaseOnlineOrder());
+  expect(result.current).toMatchObject({ onlineOrder: null, lines: parked.lines });
+  act(() => result.current.replace({ ...parked, onlineOrder }));
+  act(() => result.current.replace(parked));
+  expect(result.current.onlineOrder).toBeNull();
+});
+
 it('acts on the last line until one is picked, and on none once that one is gone', () => {
   const { result } = renderHook(useOrderInHand);
   const selected = () => result.current.selected?.key;

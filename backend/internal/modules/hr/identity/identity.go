@@ -6,14 +6,16 @@ package identity
 
 import (
 	"context"
-	"errors"
 	"fmt"
+	"slices"
 	"strings"
+	"time"
 
 	"github.com/google/uuid"
-	"github.com/jackc/pgx/v5"
 
 	"github.com/LinearBits/linear-erp/internal/adapters/repository/postgres"
+	"github.com/LinearBits/linear-erp/internal/modules/hr/types"
+	"github.com/LinearBits/linear-erp/internal/pkg/companyday"
 	"github.com/LinearBits/linear-erp/internal/platform/db"
 	platformidentity "github.com/LinearBits/linear-erp/internal/platform/identity"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
@@ -24,11 +26,33 @@ import (
 // any.
 type Port struct {
 	pool db.Pool
+	now  func() time.Time
 }
 
 // New returns the employee identity port over pool.
 func New(pool db.Pool) *Port {
-	return &Port{pool: pool}
+	return &Port{pool: pool, now: time.Now}
+}
+
+// companyTimezoneSQL reads the timezone of the employee's company. The last
+// working day is compared in Go: a name PostgreSQL does not know would fail
+// the whole query.
+const companyTimezoneSQL = `COALESCE((SELECT c.timezone FROM companies c
+		WHERE c.id = employees.company_id AND c.tenant_id = employees.tenant_id), '')`
+
+// employmentEnd is when the last working day ends for the company (nil without
+// one), and whether that has passed. As for the job that ends employments, an
+// old day nobody marked as a departure says nothing: they stayed, or the record
+// is untidy, and a person decides.
+func (p *Port) employmentEnd(lastDay *time.Time, leaving bool, timezone string) (*time.Time, bool) {
+	if lastDay == nil {
+		return nil, false
+	}
+	end := companyday.End(*lastDay, companyday.LocationNamed(timezone))
+	if !leaving && p.now().After(end.AddDate(0, 0, types.UnmarkedLastDayDays)) {
+		return nil, false
+	}
+	return &end, !p.now().Before(end)
 }
 
 var (
@@ -144,7 +168,7 @@ func (p *Port) EnsureOwnerEmployee(ctx context.Context, owner plugincaps.OwnerEm
 // AccountEmployments implements plugincaps.HRAccountsPort.
 func (p *Port) AccountEmployments(ctx context.Context, tenantID, userID, linkedEmployeeID string) ([]plugincaps.AccountEmployment, error) {
 	rows, err := postgres.Querier(ctx, p.pool).Query(ctx, `
-		SELECT id, COALESCE(company_id, ''), LOWER(COALESCE(employment_status, 'active'))
+		SELECT id, COALESCE(company_id, ''), LOWER(COALESCE(employment_status, 'active')), termination_date, leaving_status IS NOT NULL, `+companyTimezoneSQL+`
 		FROM employees
 		WHERE tenant_id = $1::uuid AND deleted_at IS NULL AND NOT COALESCE(archived, false)
 			AND (user_id = NULLIF($2, '') OR id = NULLIF($3, ''))
@@ -156,9 +180,13 @@ func (p *Port) AccountEmployments(ctx context.Context, tenantID, userID, linkedE
 	var out []plugincaps.AccountEmployment
 	for rows.Next() {
 		var e plugincaps.AccountEmployment
-		if err := rows.Scan(&e.ID, &e.CompanyID, &e.EmploymentStatus); err != nil {
+		var lastDay *time.Time
+		var leaving bool
+		var timezone string
+		if err := rows.Scan(&e.ID, &e.CompanyID, &e.EmploymentStatus, &lastDay, &leaving, &timezone); err != nil {
 			return nil, fmt.Errorf("list account employments: %w", err)
 		}
+		_, e.Over = p.employmentEnd(lastDay, leaving, timezone)
 		out = append(out, e)
 	}
 	if err := rows.Err(); err != nil {
@@ -172,7 +200,8 @@ var tillStaffSQL = `
 		COALESCE(full_name, ''), COALESCE(pos_role, ''), COALESCE(pos_pin_hash, ''),
 		COALESCE(badge_id, ''), COALESCE(employment_status, 'active'),
 		COALESCE(allowed_warehouse_ids, '{}'::text[]),
-		COALESCE(allowed_register_ids, '{}'::text[]), last_pos_login_at
+		COALESCE(allowed_register_ids, '{}'::text[]), last_pos_login_at,
+		termination_date, leaving_status IS NOT NULL, ` + companyTimezoneSQL + `
 	FROM employees
 	WHERE tenant_id = $1 AND deleted_at IS NULL AND COALESCE(user_id, '') <> ''
 		AND ` + platformidentity.EmploymentWorksTillSQL("employment_status") + `
@@ -191,8 +220,15 @@ func (p *Port) TillStaff(ctx context.Context, q plugincaps.TillStaffQuery) ([]pl
 	var out []plugincaps.TillStaffRecord
 	for rows.Next() {
 		var r plugincaps.TillStaffRecord
-		if err := rows.Scan(&r.ID, &r.UserID, &r.TenantID, &r.CompanyID, &r.FullName, &r.POSRole, &r.PINHash, &r.BadgeID, &r.EmploymentStatus, &r.AllowedWarehouseIDs, &r.AllowedRegisterIDs, &r.LastPOSLoginAt); err != nil {
+		var lastDay *time.Time
+		var leaving bool
+		var timezone string
+		if err := rows.Scan(&r.ID, &r.UserID, &r.TenantID, &r.CompanyID, &r.FullName, &r.POSRole, &r.PINHash, &r.BadgeID, &r.EmploymentStatus, &r.AllowedWarehouseIDs, &r.AllowedRegisterIDs, &r.LastPOSLoginAt, &lastDay, &leaving, &timezone); err != nil {
 			return nil, fmt.Errorf("list till staff: %w", err)
+		}
+		var over bool
+		if r.AccessEndsAt, over = p.employmentEnd(lastDay, leaving, timezone); over {
+			continue
 		}
 		out = append(out, r)
 	}
@@ -219,41 +255,54 @@ func (p *Port) RecordTillSignIn(ctx context.Context, tenantID, employeeID string
 // signs no one in: only a working employee's badge resolves, as on the till
 // roster (TillStaff).
 func (p *Port) UserIDByBadge(ctx context.Context, tenantID, companyID, badgeID string) (string, error) {
-	if badgeID == "" || companyID == "" {
-		return "", nil
-	}
-	ctx = postgres.ReadQueryCtx(ctx, p.pool)
-	var userID string
-	err := postgres.Querier(ctx, p.pool).QueryRow(ctx, `SELECT COALESCE(user_id,'')
-		FROM employees
-		WHERE badge_id = $1 AND tenant_id = $2 AND company_id = $3 AND deleted_at IS NULL
-			AND NOT COALESCE(archived, false)
-			AND `+platformidentity.EmploymentWorksTillSQL("employment_status")+`
-		LIMIT 1`, badgeID, tenantID, companyID).Scan(&userID)
-	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
-		return "", err
-	}
-	return userID, nil
+	return p.workingUserID(ctx, "badge_id", tenantID, companyID, []string{badgeID})
 }
 
 // UserIDByPINFingerprint implements plugincaps.HRTillStaffPort. PIN
 // fingerprints are unique per company among working employees
 // (employees_pos_pin_fingerprint_uidx); a leaver's fingerprint is cleared on
 // exit and filtered here as well.
-func (p *Port) UserIDByPINFingerprint(ctx context.Context, tenantID, companyID, fingerprint string) (string, error) {
-	if fingerprint == "" || companyID == "" {
+func (p *Port) UserIDByPINFingerprint(ctx context.Context, tenantID, companyID string, fingerprints []string) (string, error) {
+	return p.workingUserID(ctx, "pos_pin_fingerprint", tenantID, companyID, fingerprints)
+}
+
+// workingUserID is the account of the working employee whose credential column
+// holds one of values: their status works a till and their last working day, if
+// any, has not passed. Two people matching is nobody: a credential that does not
+// say who it is signs no one in.
+func (p *Port) workingUserID(ctx context.Context, column, tenantID, companyID string, values []string) (string, error) {
+	values = slices.DeleteFunc(slices.Clone(values), func(v string) bool { return v == "" })
+	if len(values) == 0 || companyID == "" {
 		return "", nil
 	}
 	ctx = postgres.ReadQueryCtx(ctx, p.pool)
-	var userID string
-	err := postgres.Querier(ctx, p.pool).QueryRow(ctx, `SELECT COALESCE(user_id,'')
+	rows, err := postgres.Querier(ctx, p.pool).Query(ctx, `SELECT COALESCE(user_id,''), termination_date, leaving_status IS NOT NULL, `+companyTimezoneSQL+`
 		FROM employees
-		WHERE pos_pin_fingerprint = $1 AND tenant_id = $2 AND company_id = $3 AND deleted_at IS NULL
+		WHERE `+column+` = ANY($1::text[]) AND tenant_id = $2 AND company_id = $3 AND deleted_at IS NULL
 			AND NOT COALESCE(archived, false)
 			AND `+platformidentity.EmploymentWorksTillSQL("employment_status")+`
-		LIMIT 1`, fingerprint, tenantID, companyID).Scan(&userID)
-	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+		LIMIT $4`, values, tenantID, companyID, len(values)+1)
+	if err != nil {
 		return "", err
 	}
-	return userID, nil
+	defer rows.Close()
+	found, people := "", 0
+	for rows.Next() {
+		var userID, timezone string
+		var lastDay *time.Time
+		var leaving bool
+		if err := rows.Scan(&userID, &lastDay, &leaving, &timezone); err != nil {
+			return "", err
+		}
+		if _, over := p.employmentEnd(lastDay, leaving, timezone); !over {
+			found, people = userID, people+1
+		}
+	}
+	if err := rows.Err(); err != nil {
+		return "", err
+	}
+	if people > 1 {
+		return "", nil
+	}
+	return found, nil
 }

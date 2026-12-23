@@ -208,10 +208,11 @@ describe('PublicCustomerSignupPage', () => {
     expect(await screen.findByText('Onboarding wizard')).toBeTruthy();
   });
 
-  it('explains customer-portal access for a business link', async () => {
-    mocks.accountId = 'pad-1';
+  it('tells a customer of a business that they need no account', () => {
     renderAt('/customer-signup?company=c-1');
-    await waitFor(() => expect(screen.getByText('You are signed in as ada@acme.io')).toBeTruthy());
-    expect(screen.queryByText('Onboarding wizard')).toBeNull();
+    expect(screen.getByRole('heading', { name: 'You need no account' })).toBeTruthy();
+    expect(screen.getByText(/customer page/)).toBeTruthy();
+    expect(mocks.openAuthDialog).not.toHaveBeenCalled();
+    expect(screen.queryByRole('button', { name: 'Create LinearBits account' })).toBeNull();
   });
 });

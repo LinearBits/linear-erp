@@ -2,21 +2,23 @@ package erp
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"net/http"
 	"strings"
 
-	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
+
+	"github.com/LinearBits/linear-bits/shared/erpcontract"
 
 	invservice "github.com/LinearBits/linear-erp/internal/modules/invitations/service"
 	invtypes "github.com/LinearBits/linear-erp/internal/modules/invitations/types"
 	"github.com/LinearBits/linear-erp/internal/platform/db"
+	"github.com/LinearBits/linear-erp/internal/platform/entitlements"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
 	"github.com/LinearBits/linear-erp/internal/platform/pluginkit"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
-	"github.com/LinearBits/linear-bits/shared/erpcontract"
 )
 
 // ErrInvitationNotFound covers an invitation that does not exist, is not
@@ -174,24 +176,26 @@ func (a invitationAcceptance) accept(ctx context.Context, req AcceptInvitationRe
 		if q == nil {
 			return fmt.Errorf("erp accept invitation: no transaction")
 		}
-		var role, invitedBy string
+		inv := invtypes.Invitation{ID: invitationID, TenantID: tenantID, CompanyID: companyID}
+		var roles []byte
 		err := q.QueryRow(txCtx, `
-			SELECT COALESCE(role, ''), COALESCE(invited_by, '')
+			SELECT COALESCE(role, ''), COALESCE(invited_by, ''), roles
 			  FROM company_invitations
 			 WHERE id = $1 AND tenant_id = $2::uuid AND lower(email) = $3
 			   AND status = 'pending' AND deleted_at IS NULL AND expires_at > now()
-			 FOR UPDATE`, invitationID, tenantID, email).Scan(&role, &invitedBy)
+			 FOR UPDATE`, invitationID, tenantID, email).Scan(&inv.Role, &inv.InvitedBy, &roles)
 		if errors.Is(err, pgx.ErrNoRows) {
 			return ErrInvitationNotFound
 		}
 		if err != nil {
 			return fmt.Errorf("erp lock invitation: %w", err)
 		}
+		if err := json.Unmarshal(roles, &inv.Roles); err != nil {
+			return fmt.Errorf("erp read invitation roles: %w", err)
+		}
 		// An inviter demoted or removed since cannot have an earlier
 		// invitation grant what they no longer could.
-		if !invservice.InviterMayStillGrant(txCtx, a.inviters, &invtypes.Invitation{
-			ID: invitationID, TenantID: tenantID, CompanyID: companyID, Role: role, InvitedBy: invitedBy,
-		}) {
+		if !invservice.InviterMayStillGrant(txCtx, a.inviters, a.users, &inv) {
 			return &ClientError{Status: http.StatusForbidden, Message: "The person who invited you can no longer grant this role. Ask for a new invitation."}
 		}
 
@@ -214,7 +218,7 @@ func (a invitationAcceptance) accept(ctx context.Context, req AcceptInvitationRe
 				TenantID:         tenantID,
 				CompanyID:        companyID,
 				FullName:         memberName(req.DisplayName, email),
-				Role:             role,
+				Roles:            inv.GivenRoles(),
 				LinearBitsMember: true,
 			})
 			if err != nil {
@@ -233,9 +237,8 @@ func (a invitationAcceptance) accept(ctx context.Context, req AcceptInvitationRe
 				return &ClientError{Status: http.StatusConflict, Message: "This email's account in the workspace belongs to another LinearBits account. Ask the workspace owner to invite the email you sign in with."}
 			}
 			// They may have been added to the company since the invitation
-			// went out: granting the invitation's role would replace the one
-			// they hold now (and its validity window), as the invitations
-			// module's own accept refuses to.
+			// went out: their roles are then changed under People, not added to
+			// by an old invitation, as the invitations module's own accept refuses to.
 			member, err := a.users.IsCompanyMember(txCtx, userID, companyID)
 			if err != nil {
 				return fmt.Errorf("erp check company membership: %w", err)
@@ -243,12 +246,7 @@ func (a invitationAcceptance) accept(ctx context.Context, req AcceptInvitationRe
 			if member {
 				return &ClientError{Status: http.StatusConflict, Message: "You are already a member of this company. Open it from your workspaces."}
 			}
-			if err := a.users.AddCompanyAccess(txCtx, plugincaps.UserCompanyAccessWrite{
-				ID:        uuid.NewString(),
-				UserID:    userID,
-				CompanyID: companyID,
-				RoleType:  role,
-			}); err != nil {
+			if err := invservice.GiveRoles(txCtx, a.users, userID, &inv); err != nil {
 				return err
 			}
 		}
@@ -271,6 +269,9 @@ func (a invitationAcceptance) accept(ctx context.Context, req AcceptInvitationRe
 		res = AcceptInvitationResult{ERPUserID: userID, TenantID: tenantID, CompanyID: companyID}
 		return nil
 	})
+	if entitlements.IsLimit(err) {
+		return nil, &ClientError{Status: http.StatusConflict, Message: invservice.NoRoomMessage}
+	}
 	if err != nil {
 		return nil, err
 	}

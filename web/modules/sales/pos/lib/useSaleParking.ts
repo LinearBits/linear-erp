@@ -8,6 +8,7 @@ import { captureOfflineQueueScope, isLikelyOfflineError, scopeIsCurrent } from '
 import {
   parkedServerId,
   withServerParked,
+  type OnlineOrderRef,
   type ParkedCart,
   type ParkedExchangeCredit,
   type ParkedTable,
@@ -19,6 +20,7 @@ import {
   listServerParkedOrders,
   markServerParkedOrderRecalled,
 } from './posRegisterApi';
+import type { OrderType } from './tableService';
 import { useParkedCarts } from './useTillDevice';
 
 interface SaleInHand {
@@ -31,6 +33,9 @@ interface SaleInHand {
   readonly exchangeCredit?: ParkedExchangeCredit | null | undefined;
   readonly table?: ParkedTable | null | undefined;
   readonly ticketIds?: readonly string[] | undefined;
+  readonly orderType?: OrderType | undefined;
+  readonly salesRepId?: string | undefined;
+  readonly onlineOrder?: OnlineOrderRef | null | undefined;
 }
 
 export function useSaleParking({
@@ -79,6 +84,9 @@ export function useSaleParking({
     ...(sale.exchangeCredit ? { exchangeCredit: sale.exchangeCredit } : {}),
     ...(sale.table ? { table: sale.table } : {}),
     ...(sale.ticketIds && sale.ticketIds.length > 0 ? { ticketIds: sale.ticketIds } : {}),
+    ...(sale.orderType ? { orderType: sale.orderType } : {}),
+    ...(sale.salesRepId ? { salesRepId: sale.salesRepId } : {}),
+    ...(sale.onlineOrder ? { onlineOrder: sale.onlineOrder } : {}),
   });
   const working = (value: boolean) => {
     busyRef.current = value;
@@ -253,6 +261,22 @@ export function useSaleParking({
     );
   };
 
+  /** Puts a cart that was not parked here in hand; the sale in hand is parked. False when it cannot be. */
+  const bring = (cart: ParkedCart): boolean => {
+    if (busyRef.current || waitForKitchen()) return false;
+    const replacement = sale.lines.length > 0 ? inHand() : null;
+    if (replacement && !parked.park(replacement)) {
+      toast.push(
+        'Could not keep the current sale. Resume a parked cart or free browser storage, then retry.',
+        'warn',
+      );
+      return false;
+    }
+    onRestore(cart);
+    if (replacement) toast.push('The sale you had is parked', 'success');
+    return true;
+  };
+
   const dropRemote = async (selected: ParkedCart) => {
     let current: () => boolean;
     try {
@@ -296,5 +320,5 @@ export function useSaleParking({
       report(new Error('Could not update the saved carts. The cart remains saved.'));
   };
 
-  return { carts, park, resume, drop, busy };
+  return { carts, park, resume, bring, drop, busy };
 }

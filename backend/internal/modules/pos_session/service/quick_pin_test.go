@@ -25,8 +25,13 @@ func (f *quickPinStaffFake) UserIDByBadge(context.Context, string, string, strin
 	return "", nil
 }
 
-func (f *quickPinStaffFake) UserIDByPINFingerprint(_ context.Context, tenantID, companyID, fp string) (string, error) {
-	return f.byFP[tenantID+"|"+companyID+"|"+fp], nil
+func (f *quickPinStaffFake) UserIDByPINFingerprint(_ context.Context, tenantID, companyID string, fps []string) (string, error) {
+	for _, fp := range fps {
+		if userID := f.byFP[tenantID+"|"+companyID+"|"+fp]; userID != "" {
+			return userID, nil
+		}
+	}
+	return "", nil
 }
 
 func (f *quickPinStaffFake) RecordTillSignIn(context.Context, string, string) error { return nil }
@@ -36,7 +41,7 @@ func TestCashierLogin_QuickPinOnly(t *testing.T) {
 	defer mr.Close()
 
 	key := secretbox.DeriveKey([]byte("0123456789abcdef0123456789abcdef"), platformidentity.PINFingerprintPurpose)
-	svc.pinFingerprintKey = key
+	svc.pinFingerprintKeys = [][]byte{key}
 
 	pinHash, err := bcrypt.GenerateFromPassword([]byte("4821"), bcrypt.MinCost)
 	if err != nil {
@@ -50,14 +55,14 @@ func TestCashierLogin_QuickPinOnly(t *testing.T) {
 			},
 		}, true, nil
 	}
-	svc.loadPin = func(_ context.Context, tenantID, companyID, userID string) (*types.PinRecord, error) {
+	svc.loadPin = func(_ context.Context, till *types.DeviceRecord, userID string) (*types.PinRecord, error) {
 		if userID != "cashier-1" {
 			return nil, nil
 		}
 		return &types.PinRecord{
 			UserID:     "cashier-1",
 			EmployeeID: "emp-1",
-			TenantID:   tenantID,
+			TenantID:   till.TenantID,
 			RoleTier:   "cashier",
 			PinHash:    string(pinHash),
 		}, nil
@@ -101,7 +106,7 @@ func TestCashierLogin_QuickPinOnly(t *testing.T) {
 func TestCashierLogin_QuickPinDisabledWithoutKey(t *testing.T) {
 	svc, mr := newServiceForTest(t)
 	defer mr.Close()
-	svc.pinFingerprintKey = nil
+	svc.pinFingerprintKeys = nil
 
 	bind, err := svc.BindDevice(adminCtx(), testTenantID, "admin-1", types.BindDeviceRequest{
 		RegisterID: "reg-1",
@@ -163,20 +168,20 @@ func TestCashierLogin_QuickPinSuccessesDoNotLockTheTill(t *testing.T) {
 // PIN-only sign-in at it.
 func quickPinTill(t *testing.T, svc *service) func(pin string) error {
 	t.Helper()
-	svc.pinFingerprintKey = secretbox.DeriveKey([]byte("0123456789abcdef0123456789abcdef"), platformidentity.PINFingerprintPurpose)
+	svc.pinFingerprintKeys = secretbox.DeriveKeys([]byte("0123456789abcdef0123456789abcdef"), nil, platformidentity.PINFingerprintPurpose)
 	pinHash, err := bcrypt.GenerateFromPassword([]byte("4821"), bcrypt.MinCost)
 	if err != nil {
 		t.Fatalf("hash pin: %v", err)
 	}
-	fp := platformidentity.PINFingerprint(svc.pinFingerprintKey, testTenantID, "4821")
+	fp := platformidentity.PINFingerprint(svc.pinFingerprintKeys[0], testTenantID, "4821")
 	svc.store.Staff = func(context.Context) (plugincaps.HRTillStaffPort, bool, error) {
 		return &quickPinStaffFake{byFP: map[string]string{testTenantID + "|" + testCompanyID + "|" + fp: "cashier-1"}}, true, nil
 	}
-	svc.loadPin = func(_ context.Context, tenantID, _, userID string) (*types.PinRecord, error) {
+	svc.loadPin = func(_ context.Context, till *types.DeviceRecord, userID string) (*types.PinRecord, error) {
 		if userID != "cashier-1" {
 			return nil, nil
 		}
-		return &types.PinRecord{UserID: userID, EmployeeID: "emp-1", TenantID: tenantID, RoleTier: "cashier", PinHash: string(pinHash)}, nil
+		return &types.PinRecord{UserID: userID, EmployeeID: "emp-1", TenantID: till.TenantID, RoleTier: "cashier", PinHash: string(pinHash)}, nil
 	}
 	bind, err := svc.BindDevice(adminCtx(), testTenantID, "admin-1", types.BindDeviceRequest{
 		RegisterID: "reg-1",
@@ -188,5 +193,26 @@ func quickPinTill(t *testing.T, svc *service) func(pin string) error {
 	return func(pin string) error {
 		_, err := svc.CashierLogin(context.Background(), types.CashierLoginRequest{DeviceToken: bind.DeviceToken, PIN: pin}, "127.0.0.1")
 		return err
+	}
+}
+
+// A PIN set before the server key was replaced still opens the till while the
+// old key is listed as a previous one, and no longer once it is not.
+func TestCashierLogin_QuickPinKeepsWorkingWhileTheKeyIsReplaced(t *testing.T) {
+	svc, mr := newServiceForTest(t)
+	defer mr.Close()
+	signIn := quickPinTill(t, svc)
+	oldKey, newKey := []byte("0123456789abcdef0123456789abcdef"), []byte("fedcba9876543210fedcba9876543210")
+
+	svc.pinFingerprintKeys = secretbox.DeriveKeys(newKey, [][]byte{oldKey}, platformidentity.PINFingerprintPurpose)
+	if err := signIn("4821"); err != nil {
+		t.Fatalf("a PIN stored under the previous key: %v", err)
+	}
+	if err := signIn("9999"); err == nil {
+		t.Fatal("a wrong PIN was accepted")
+	}
+	svc.pinFingerprintKeys = secretbox.DeriveKeys(newKey, nil, platformidentity.PINFingerprintPurpose)
+	if err := signIn("4821"); err == nil {
+		t.Fatal("a PIN under a key the server no longer has was accepted")
 	}
 }

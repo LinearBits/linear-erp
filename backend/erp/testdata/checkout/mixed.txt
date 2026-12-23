@@ -1,3 +1,5 @@
+== batch_stock
+{"batch_id":"<batch>","company_id":"<company>","created_at":"<time>","id":"<uuid>","quantity":99996.0000,"tenant_id":"<tenant>","updated_at":"<time>","warehouse_id":"<warehouse>"}
 == batches
 {"batch_number":"LOT-1","company_id":"<company>","created_at":"<time>","id":"<batch>","product_id":"<product-15>","quantity":99996.0000,"status":"active","tenant_id":"<tenant>","updated_at":"<time>"}
 == cashier_sessions
@@ -29,7 +31,7 @@
 {"entity":"<product-15>","payload":{"_actor_id":"<cashier-user>","available_after":99996,"entity_type":"Product","movement_type":"sale","name":"Checkout product-15","product_id":"<product-15>","quantity_after":99996,"quantity_before":99998,"quantity_change":-2,"reference_id":"<sale>","reference_type":"sale","warehouse_id":"<warehouse>"},"type":"stock.updated","version":1}
 {"entity":"<product-16>","payload":{"_actor_id":"<cashier-user>","available_after":99998,"entity_type":"Product","movement_type":"sale","name":"Checkout product-16","product_id":"<product-16>","quantity_after":99998,"quantity_before":99999,"quantity_change":-1,"reference_id":"<sale>","reference_type":"sale","warehouse_id":"<warehouse>"},"type":"stock.updated","version":1}
 {"entity":"<product-18>","payload":{"_actor_id":"<cashier-user>","available_after":99998,"entity_type":"Product","movement_type":"sale","name":"Checkout product-18","product_id":"<product-18>","quantity_after":99998,"quantity_before":99999,"quantity_change":-1,"reference_id":"<sale>","reference_type":"sale","warehouse_id":"<warehouse>"},"type":"stock.updated","version":1}
-{"dedup":"<sale>.sale.created.<uuid>","entity":"<sale>","payload":{"_actor_id":"<cashier-user>","cashier_name":"Cara Cashier","checkout":true,"company_id":"<company>","currency":"USD","customer_id":"<customer>","customer_name":"Regular Customer","discount":3.6,"employee_id":"<cashier-employee>","entity_name":"Sale","entity_type":"Sale","invoice_number":"INV-000002","net_amount":638.4,"payment_method":"split","register_id":"<register>","sale_number":"INV-000002","session_id":"<session>","subtotal":642,"tax":63.84,"tip_amount":3,"total":702.24},"type":"sale.created","version":1}
+{"dedup":"<sale>.sale.created.<uuid>","entity":"<sale>","payload":{"_actor_id":"<cashier-user>","cashier_name":"Cara Cashier","checkout":true,"company_id":"<company>","currency":"USD","customer_id":"<customer>","customer_name":"Regular Customer","discount":3.6,"employee_id":"<cashier-employee>","entity_name":"Sale","entity_type":"Sale","invoice_number":"INV-000002","net_amount":638.4,"payment_method":"split","register_id":"<register>","sale_number":"INV-000002","sales_rep_id":"","session_id":"<session>","subtotal":642,"tax":63.84,"tip_amount":3,"total":702.24},"type":"sale.created","version":1}
 == idempotency_records
 {"company_id":"<company>","created_at":"<time>","created_by":"<cashier-user>","created_by_id":"<cashier-user>","id":"<uuid>","key":"discard-offline-sale:checkout-<uuid>","response_payload":{"sale_id":"<sale>"},"tenant_id":"<tenant>","updated_at":"<time>","version":1}
 == invoices
@@ -94,7 +96,10 @@
 {"company_id":"<company>","created_at":"<time>","id":"<stock-18>","is_active":true,"product_id":"<product-18>","quantity_available":99998.0000,"quantity_on_hand":99998.0000,"tenant_id":"<tenant>","updated_at":"<time>","version":3,"warehouse_id":"<warehouse>"}
 {"company_id":"<company>","created_at":"<time>","id":"<stock-variant-blue>","is_active":true,"product_id":"<product-13>","product_variant_id":"<variant-blue>","quantity_available":99996.0000,"quantity_on_hand":99996.0000,"tenant_id":"<tenant>","updated_at":"<time>","version":3,"warehouse_id":"<warehouse>"}
 {"company_id":"<company>","created_at":"<time>","id":"<stock-variant-red>","is_active":true,"product_id":"<product-13>","product_variant_id":"<variant-red>","quantity_available":99998.0000,"quantity_on_hand":99998.0000,"tenant_id":"<tenant>","updated_at":"<time>","version":3,"warehouse_id":"<warehouse>"}
+== stock_movement_batches
+{"batch_id":"<batch>","company_id":"<company>","created_at":"<time>","id":"<uuid>","quantity":-2.0000,"stock_movement_id":"<uuid>","tenant_id":"<tenant>","updated_at":"<time>"}
 == stock_movements
+{"batch_id":"<batch>","company_id":"<company>","created_at":"<time>","created_by":"<cashier-user>","created_by_id":"<cashier-user>","id":"<uuid>","moved_at":"<time>","movement_type":"sale","product_id":"<product-15>","product_name":"Checkout product-15","quantity":-2.0000,"reference_id":"<sale>","reference_number":"INV-000002","reference_type":"sale","tenant_id":"<tenant>","total_value":-8.0000,"unit_cost":4.0000,"updated_at":"<time>","version":1,"warehouse_id":"<warehouse>","warehouse_name":"Shop floor"}
 {"company_id":"<company>","created_at":"<time>","created_by":"<cashier-user>","created_by_id":"<cashier-user>","id":"<uuid>","moved_at":"<time>","movement_type":"sale","product_id":"<product-01>","product_name":"Checkout product-01","quantity":-3.0000,"reference_id":"<sale>","reference_number":"INV-000002","reference_type":"sale","tenant_id":"<tenant>","total_value":-12.0000,"unit_cost":4.0000,"updated_at":"<time>","version":1,"warehouse_id":"<warehouse>","warehouse_name":"Shop floor"}
 {"company_id":"<company>","created_at":"<time>","created_by":"<cashier-user>","created_by_id":"<cashier-user>","id":"<uuid>","moved_at":"<time>","movement_type":"sale","product_id":"<product-02>","product_name":"Checkout product-02","quantity":-3.0000,"reference_id":"<sale>","reference_number":"INV-000002","reference_type":"sale","tenant_id":"<tenant>","total_value":-12.0000,"unit_cost":4.0000,"updated_at":"<time>","version":1,"warehouse_id":"<warehouse>","warehouse_name":"Shop floor"}
 {"company_id":"<company>","created_at":"<time>","created_by":"<cashier-user>","created_by_id":"<cashier-user>","id":"<uuid>","moved_at":"<time>","movement_type":"sale","product_id":"<product-03>","product_name":"Checkout product-03","quantity":-1.0000,"reference_id":"<sale>","reference_number":"INV-000002","reference_type":"sale","tenant_id":"<tenant>","total_value":-4.0000,"unit_cost":4.0000,"updated_at":"<time>","version":1,"warehouse_id":"<warehouse>","warehouse_name":"Shop floor"}
@@ -110,7 +115,6 @@
 {"company_id":"<company>","created_at":"<time>","created_by":"<cashier-user>","created_by_id":"<cashier-user>","id":"<uuid>","moved_at":"<time>","movement_type":"sale","product_id":"<product-13>","product_name":"variant-blue","product_variant_id":"<variant-blue>","quantity":-2.0000,"reference_id":"<sale>","reference_number":"INV-000002","reference_type":"sale","tenant_id":"<tenant>","total_value":-18.0000,"unit_cost":9.0000,"updated_at":"<time>","version":1,"warehouse_id":"<warehouse>","warehouse_name":"Shop floor"}
 {"company_id":"<company>","created_at":"<time>","created_by":"<cashier-user>","created_by_id":"<cashier-user>","id":"<uuid>","moved_at":"<time>","movement_type":"sale","product_id":"<product-13>","product_name":"variant-red","product_variant_id":"<variant-red>","quantity":-1.0000,"reference_id":"<sale>","reference_number":"INV-000002","reference_type":"sale","tenant_id":"<tenant>","total_value":-9.0000,"unit_cost":9.0000,"updated_at":"<time>","version":1,"warehouse_id":"<warehouse>","warehouse_name":"Shop floor"}
 {"company_id":"<company>","created_at":"<time>","created_by":"<cashier-user>","created_by_id":"<cashier-user>","id":"<uuid>","moved_at":"<time>","movement_type":"sale","product_id":"<product-14>","product_name":"Checkout product-14","quantity":-1.0000,"reference_id":"<sale>","reference_number":"INV-000002","reference_type":"sale","serial_number":"<serial>","tenant_id":"<tenant>","total_value":-4.0000,"unit_cost":4.0000,"updated_at":"<time>","version":1,"warehouse_id":"<warehouse>","warehouse_name":"Shop floor"}
-{"company_id":"<company>","created_at":"<time>","created_by":"<cashier-user>","created_by_id":"<cashier-user>","id":"<uuid>","moved_at":"<time>","movement_type":"sale","product_id":"<product-15>","product_name":"Checkout product-15","quantity":-2.0000,"reference_id":"<sale>","reference_number":"INV-000002","reference_type":"sale","tenant_id":"<tenant>","total_value":-8.0000,"unit_cost":4.0000,"updated_at":"<time>","version":1,"warehouse_id":"<warehouse>","warehouse_name":"Shop floor"}
 {"company_id":"<company>","created_at":"<time>","created_by":"<cashier-user>","created_by_id":"<cashier-user>","id":"<uuid>","moved_at":"<time>","movement_type":"sale","product_id":"<product-16>","product_name":"Checkout product-16","quantity":-1.0000,"reference_id":"<sale>","reference_number":"INV-000002","reference_type":"sale","tenant_id":"<tenant>","total_value":-4.0000,"unit_cost":4.0000,"updated_at":"<time>","version":1,"warehouse_id":"<warehouse>","warehouse_name":"Shop floor"}
 {"company_id":"<company>","created_at":"<time>","created_by":"<cashier-user>","created_by_id":"<cashier-user>","id":"<uuid>","moved_at":"<time>","movement_type":"sale","product_id":"<product-18>","product_name":"Checkout product-18","quantity":-1.0000,"reference_id":"<sale>","reference_number":"INV-000002","reference_type":"sale","tenant_id":"<tenant>","total_value":-4.0000,"unit_cost":4.0000,"updated_at":"<time>","version":1,"warehouse_id":"<warehouse>","warehouse_name":"Shop floor"}
 == tax_entries
@@ -136,8 +140,6 @@ update sales sale
 insert sale_items
 FOR UPDATE serial_numbers [<company> <serial> <tenant>]
 update serial_numbers sale
-FOR UPDATE batches [LOT-1 <company> <product-15> <tenant>]
-update batches batch
 advisory lock stock-ref:<tenant>:sale:<sale>
 FOR UPDATE stock_levels [<company> <product-09> <tenant> <warehouse>]
 FOR UPDATE stock_levels [<company> <product-13> <variant-blue> <tenant> <warehouse>]
@@ -192,6 +194,9 @@ advisory lock wac:<tenant>:<product-12>:
 advisory lock wac:<tenant>:<product-14>:
 advisory lock wac:<tenant>:<product-07>:
 advisory lock wac:<tenant>:<product-03>:
+FOR UPDATE batches [LOT-1 <company> <product-15> <tenant>]
+update batches batch
+insert batch_stock
 update stock_levels stock-12
 insert stock_movements
 update stock_levels stock-11
@@ -228,6 +233,7 @@ update stock_levels stock-16
 insert stock_movements
 update stock_levels stock-18
 insert stock_movements
+insert stock_movement_batches
 insert event_outbox
 FOR UPDATE promotions [false <company> <promotion> <tenant>]
 insert sale_promotion_claims

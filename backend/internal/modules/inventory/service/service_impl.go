@@ -30,6 +30,7 @@ type DefaultService struct {
 	stockTransfers   *crud.CompositeService
 	stockCounts      *crud.CompositeService
 	batches          *crud.CompositeService
+	warehouseLevels  crud.Service
 	txMgr            db.TxManager
 	catalogSnap      plugincaps.CatalogProductSnapshotPort
 	catalogLookup    plugincaps.CatalogLookupPort
@@ -229,6 +230,7 @@ func NewService(deps pluginkit.ServiceDeps) Service {
 		landedCosts:      newLandedCostService(deps),
 		transferItems:    newEngineLineService("StockTransferItem", "a transfer line is written when the transfer ships or is received", deps),
 		countItems:       newEngineLineService("StockCountItem", "a count line is written when the count is saved or approved", deps),
+		warehouseLevels:  newWarehouseLevelService(deps),
 		finance:          finance,
 		auth:             pluginkit.AuthorizationFromRegistry(deps.Registry),
 		adjustmentNumber: func(ctx context.Context, tenantID, companyID string) (string, error) {
@@ -327,13 +329,24 @@ func (s *DefaultService) AllocateLandedCosts(
 ) (*types.AllocateLandedCostsResponse, error) {
 	out, err := traceCall(ctx, "AllocateLandedCosts", req, s.landedCost.AllocateLandedCosts)
 	if err == nil {
-		// The allocation raised average costs: the hub's cached stock value
-		// is stale.
-		if resolved, scopeErr := tenant.ResolveScope(ctx, "", ""); scopeErr == nil {
-			s.invalidateHubStatsCache(ctx, resolved.TenantID, resolved.CompanyID)
-		}
+		s.landedCostsChanged(ctx)
 	}
 	return out, err
+}
+
+func (s *DefaultService) ReverseLandedCost(ctx context.Context, req types.ReverseLandedCostRequest) (*types.ReverseLandedCostResponse, error) {
+	out, err := traceCall(ctx, "ReverseLandedCost", req, s.landedCost.ReverseLandedCost)
+	if err == nil {
+		s.landedCostsChanged(ctx)
+	}
+	return out, err
+}
+
+// landedCostsChanged drops the hub's cached stock value: average costs moved.
+func (s *DefaultService) landedCostsChanged(ctx context.Context) {
+	if resolved, err := tenant.ResolveScope(ctx, "", ""); err == nil {
+		s.invalidateHubStatsCache(ctx, resolved.TenantID, resolved.CompanyID)
+	}
 }
 
 // refuseWarehouseInUse refuses to take a warehouse out of use (archive,

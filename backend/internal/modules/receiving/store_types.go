@@ -11,6 +11,8 @@ import (
 type purchaseOrderHead struct {
 	ID, Status, Currency, SupplierID, SupplierName, OrderNumber string
 	PaymentTerms                                                string
+	// WarehouseID is the warehouse the order is for, when it names one.
+	WarehouseID string
 }
 
 // orderLine is a locked purchase order line; UnitCost is its net value (after
@@ -20,6 +22,8 @@ type orderLine struct {
 	ID, ProductID, VariantID, Description string
 	Ordered, Received, UnitCost           float64
 	BillUnitPrice                         float64
+	Unit                                  string
+	UnitsPerPack                          float64
 }
 
 // Name labels the line in messages.
@@ -110,7 +114,7 @@ type goodsReceiptStore interface {
 	// the company.
 	ExistingSerials(ctx context.Context, scope receiptScope, serials []string) ([]string, error)
 	// RecordTracking registers the lines' serial numbers (available, in the
-	// line's warehouse) and adds their batch quantities to the batches.
+	// line's warehouse).
 	RecordTracking(ctx context.Context, scope receiptScope, head receiptHead, lines []receiptLine) error
 	// PrepareQuickReceipt resolves the warehouse: the request's, else the
 	// register's, else defaultWarehouse (the company's receiving warehouse).
@@ -122,8 +126,7 @@ type goodsReceiptStore interface {
 	// ReturnReceipt is the number (else id) of another receipt of the
 	// company that recorded the return, "" when none did.
 	ReturnReceipt(ctx context.Context, scope receiptScope, returnID, exceptReceiptID string) (string, error)
-	// ReturnTracking marks returned serials returned and takes returned
-	// quantities out of their batches.
+	// ReturnTracking marks returned serials returned.
 	ReturnTracking(ctx context.Context, scope receiptScope, returnID string, moves []returnTrackingMove) error
 	ReturnPurchaseOrderReceipt(ctx context.Context, scope receiptScope, purchaseOrderID string, returned map[string]float64) (string, error)
 	ReceiptBill(ctx context.Context, scope receiptScope, receiptID string) (receiptBillDoc, bool, error)

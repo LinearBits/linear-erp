@@ -55,7 +55,7 @@ func (a *roleAccess) CheckPermission(_ context.Context, resource, action string)
 	return nil
 }
 
-func (a *roleAccess) DataScopeType(context.Context) string { return a.scope }
+func (a *roleAccess) DataScopeType(context.Context, string) string { return a.scope }
 
 // newFixture seeds a draft schedule "sch-draft" (Jun 1-7 2026, UTC), a
 // published one "sch-pub", a cancelled one "sch-cancel" and three employees.
@@ -585,6 +585,21 @@ func TestOnEmployeeTerminated_CancelsFutureShifts(t *testing.T) {
 		if got := f.get(t, "Shift", id)["status"]; got != want {
 			t.Fatalf("shift %s status = %v, want %s", id, got, want)
 		}
+	}
+}
+
+func TestDepartureLeavesTheRosterAlsoWhileSchedulingIsOff(t *testing.T) {
+	f := newFixture(t)
+	if _, err := f.repo.Update(f.ctx, "Employee", "emp-1", map[string]any{"employment_status": "terminated"}); err != nil {
+		t.Fatal(err)
+	}
+	f.seedShift("future", "sch-pub", "emp-1", "published", "2026-06-05T09:00:00Z", "2026-06-05T17:00:00Z")
+	f.svc.deps.PluginEnabled = func(context.Context, string, string) (bool, error) { return false, nil }
+	bus := events.NewBus()
+	f.svc.RegisterSubscribers(bus)
+	bus.Publish(context.Background(), events.Event{Type: events.EmployeeTerminated, TenantID: tTenant, CompanyID: tCompany, EntityID: "emp-1", Timestamp: fixedNow})
+	if got := f.get(t, "Shift", "future")["status"]; got != "cancelled" {
+		t.Fatalf("shift of somebody who left is %v once scheduling is on again", got)
 	}
 }
 

@@ -195,7 +195,10 @@ describe('ticket thread', () => {
   });
 
   it('counts the first visible reply only', () => {
-    expect(firstReplyAt(comments)).toBe(Date.parse('2026-11-28T09:30:00Z'));
-    expect(firstReplyAt([comments[1]!])).toBeNull();
+    expect(firstReplyAt({}, comments)).toBe(Date.parse('2026-11-28T09:30:00Z'));
+    expect(firstReplyAt({}, [comments[1]!])).toBeNull();
+    expect(firstReplyAt({ first_response_at: '2026-11-28T08:45:00Z' }, comments)).toBe(
+      Date.parse('2026-11-28T08:45:00Z'),
+    );
   });
 });

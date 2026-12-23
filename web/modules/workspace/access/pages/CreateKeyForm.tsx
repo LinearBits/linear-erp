@@ -1,17 +1,23 @@
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import { chromeText, cn, Field, TextInput } from '@linearbits/sdk/ui';
-import { invalidateErpResources } from '@erp-platform/api/useErpResource';
+import { invalidateErpResources, useErpResource } from '@erp-platform/api/useErpResource';
 import { ErpFormError, focusFirstInvalid } from '@erp/components/ErpFormError';
-import { API_KEY_SCOPES, createApiKey } from '../api';
+import { formatCount } from '@erp/kit/format';
+import { createApiKey, loadKeyScopes } from '../api';
+import { API_KEY_SETS, areaScopes, type KeyAreaChoice } from '../lib/apiKeyAreas';
 import { errorText } from '../lib/format';
+import { KeyAreas } from '../ui/KeyAreas';
 
 const DEFAULT_SCOPES: readonly string[] = ['read:sales'];
 
-type Invalid = { readonly field: 'name' | 'scopes' | 'expires'; readonly message: string } | null;
+type Invalid = {
+  readonly field: 'name' | 'scopes' | 'expires' | 'limit';
+  readonly message: string;
+} | null;
 
 /**
- * Creates an API key (`createApiKey`): its name, what it may do, and an
- * optional last day. `onDirtyChange` reports a filled-in form, so the sheet
+ * Creates an API key (`createApiKey`): its name, what it may do, and optionally
+ * its last day and a budget of requests. `onDirtyChange` reports a filled-in form, so the sheet
  * around it can ask before it closes.
  */
 export function CreateKeyForm({
@@ -31,12 +37,20 @@ export function CreateKeyForm({
   const scopesErrorId = useId();
   const [name, setName] = useState('');
   const [scopes, setScopes] = useState<readonly string[]>(DEFAULT_SCOPES);
+  const [areas, setAreas] = useState<KeyAreaChoice>({});
   const [expires, setExpires] = useState('');
+  const [limit, setLimit] = useState('');
+  const offered = useErpResource(`access:api-key-scopes:${companyId}`, (signal) =>
+    loadKeyScopes(companyId, signal),
+  );
+  const most = offered.data?.requests_a_minute ?? 0;
   const [invalid, setInvalid] = useState<Invalid>(null);
   const [error, setError] = useState<string | null>(null);
   const dirty =
     name.trim() !== '' ||
     expires !== '' ||
+    limit !== '' ||
+    Object.keys(areas).length > 0 ||
     scopes.length !== DEFAULT_SCOPES.length ||
     scopes.some((s) => !DEFAULT_SCOPES.includes(s));
 
@@ -52,17 +66,24 @@ export function CreateKeyForm({
   const submit = async (event: FormEvent) => {
     event.preventDefault();
     if (!name.trim()) return reject('name', 'Name the key after what uses it.');
-    if (scopes.length === 0) return reject('scopes', 'Choose at least one thing the key may do.');
+    const all = [...scopes, ...areaScopes(areas)];
+    if (all.length === 0) return reject('scopes', 'Choose at least one thing the key may do.');
     const expiresAt = expires ? new Date(`${expires}T23:59:59`) : null;
     if (expiresAt && expiresAt.getTime() <= Date.now())
       return reject('expires', 'The expiry date must be in the future.');
+    const perMinute = Number(limit);
+    if (limit !== '' && !(Number.isInteger(perMinute) && perMinute > 0))
+      return reject('limit', 'Enter a whole number of requests, or leave it empty.');
+    if (most > 0 && perMinute > most)
+      return reject('limit', `The server allows one key ${formatCount(most)} a minute.`);
     setInvalid(null);
     setError(null);
     onBusy(true);
     try {
       const created = await createApiKey(companyId, {
         name: name.trim(),
-        scopes,
+        scopes: all,
+        ...(limit === '' ? {} : { perMinute }),
         ...(expiresAt ? { expiresAt: expiresAt.toISOString() } : {}),
       });
       invalidateErpResources('access:api-keys');
@@ -110,7 +131,7 @@ export function CreateKeyForm({
             *
           </span>
         </legend>
-        {API_KEY_SCOPES.map((scope) => (
+        {API_KEY_SETS.map((scope) => (
           <label
             key={scope.value}
             className={cn(chromeText.sm, 'flex items-center gap-2 text-ink')}
@@ -142,6 +163,39 @@ export function CreateKeyForm({
           </p>
         )}
       </fieldset>
+      {offered.error ? (
+        <p role="status" className={cn(chromeText.xs, 'text-ink3')}>
+          Could not load the single kinds of record. The choices above still work.
+        </p>
+      ) : (
+        <KeyAreas
+          areas={offered.data?.areas ?? []}
+          choice={areas}
+          onChange={(next) => {
+            setAreas(next);
+            if (scopesInvalid) setInvalid(null);
+          }}
+        />
+      )}
+      <Field
+        label="Requests a minute"
+        hint={
+          most > 0
+            ? `Leave empty for the server’s limit, ${formatCount(most)}.`
+            : 'Leave empty for no limit of its own.'
+        }
+        error={invalid?.field === 'limit' ? invalid.message : null}
+      >
+        <TextInput
+          inputMode="numeric"
+          autoComplete="off"
+          value={limit}
+          onChange={(e) => {
+            setLimit(e.target.value.trim());
+            if (invalid?.field === 'limit') setInvalid(null);
+          }}
+        />
+      </Field>
       <Field
         label="Expires"
         hint="Leave empty for a key that does not expire."

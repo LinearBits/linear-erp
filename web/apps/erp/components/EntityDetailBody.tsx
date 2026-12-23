@@ -1,4 +1,4 @@
-import { useId, useState } from 'react';
+import { useId, useMemo, useState } from 'react';
 import {
   ChevronDownIcon,
   CopyIcon,
@@ -11,14 +11,22 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 import { chromeText, cn, focusRing, useToast } from '@linearbits/sdk/ui';
+import { isCustomFieldKey } from '@erp-platform/api/customFields';
+import { invalidateErpResources } from '@erp-platform/api/useErpResource';
 import { type ErpEntityAction, type ErpEntitySurface, type ErpRecord } from '@erp/kit/entity';
 import { duplicateSeed } from '@erp/kit/entityViews';
 import { ArchivedRibbon } from './ArchivedRibbon';
+import { CustomFieldsSection } from './CustomFields';
+import { AttachmentsPanel } from './AttachmentsPanel';
+import { CustomerMessages } from './CustomerMessages';
 import { CopyableIdPill } from './DetailRow';
 import { EditPaginationBar } from './EditPaginationBar';
+import { EInvoiceSection } from './EInvoiceSection';
 import { EntityRevisionsPanel } from './EntityRevisions';
 import type { FieldValueContext } from './FieldValue';
+import { RecordActions, RecordPanels } from './RecordExtensions';
 import { RecordProperties } from './RecordProperties';
+import { SisterDocument } from './SisterDocument';
 import { RecordLogicDecisionHints } from './RecordLogicDecisionHints';
 import { RelatedRecords } from './RelatedRecords';
 import { EntitySmartButtons } from './SmartButtonsBar';
@@ -61,6 +69,15 @@ function readSheetExtrasOpen(): boolean {
   } catch {
     return false;
   }
+}
+
+/** The document addresses some records carry (`attachments`), web addresses only. */
+function linkedDocuments(record: ErpRecord): readonly string[] {
+  const urls = record['attachments'];
+  if (!Array.isArray(urls)) return [];
+  return urls.filter(
+    (u): u is string => typeof u === 'string' && /^(https?:\/\/|\/(?!\/))/i.test(u.trim()),
+  );
 }
 
 export interface SheetPagination {
@@ -126,6 +143,16 @@ export function EntityDetailBody({
       // Ignore storage restrictions
     }
   };
+
+  // A record with no edit form (a confirmed order, an issued bill) still takes the company's own fields.
+  const ownFieldsApart = !surface.allowEdit;
+  const properties = useMemo<ErpEntitySurface>(
+    () =>
+      ownFieldsApart
+        ? { ...surface, fields: surface.fields.filter((field) => !isCustomFieldKey(field.key)) }
+        : surface,
+    [ownFieldsApart, surface],
+  );
 
   const pipeline = !recordLoading
     ? buildEntityStatusPipeline({
@@ -213,19 +240,71 @@ export function EntityDetailBody({
       {!recordLoading && <RecordLogicDecisionHints record={openRecord} />}
 
       {typeof openRecord.id === 'string' && !recordLoading && (
-        <EntitySmartButtons entity={surface.entity} id={openRecord.id} />
+        <>
+          <EntitySmartButtons entity={surface.entity} id={openRecord.id} />
+          <div className="mb-2 flex flex-wrap gap-1.5 empty:hidden">
+            <RecordActions entity={surface.entity} record={openRecord} />
+          </div>
+        </>
       )}
 
       <RecordProperties
         key={openRecord.id}
-        surface={surface}
+        surface={properties}
         record={openRecord}
         context={context}
         loading={recordLoading}
       />
 
+      {ownFieldsApart && !recordLoading && (
+        <CustomFieldsSection
+          entity={surface.entity}
+          record={openRecord}
+          permission={`${surface.resource}:edit`}
+          className="mt-2"
+        />
+      )}
+
+      {!recordLoading && (
+        <RecordPanels entity={surface.entity} record={openRecord} tabs className="mt-2" />
+      )}
+
+      {surface.entity === 'Invoice' && typeof openRecord.id === 'string' && !recordLoading && (
+        <>
+          <SisterDocument
+            id={openRecord.id}
+            credit={String(openRecord['invoice_type'] ?? '').includes('credit')}
+            className="mt-2"
+          />
+          <EInvoiceSection
+            id={openRecord.id}
+            type={String(openRecord['invoice_type'] ?? '')}
+            status={String(openRecord['status'] ?? '')}
+            customerId={String(openRecord['customer_id'] ?? '')}
+            className="mt-2"
+          />
+        </>
+      )}
+
+      {typeof openRecord.id === 'string' && !recordLoading && (
+        <CustomerMessages entity={surface.entity} id={openRecord.id} />
+      )}
+
       {typeof openRecord.id === 'string' && !recordLoading && (
         <div className="mt-2 space-y-1.5 border-t border-edge/60 pt-2">
+          <AttachmentsPanel
+            key={`files-${openRecord.id}`}
+            entity={surface.entity}
+            recordId={openRecord.id}
+            links={linkedDocuments(openRecord)}
+            onChanged={() => invalidateErpResources(`entity:${surface.entity}:`)}
+            {...(surface.entity === 'Expense' && {
+              title: 'Receipts',
+              kind: 'receipt',
+              addLabel: 'Add receipt',
+              emptyText: 'No receipt is kept with this expense yet.',
+            })}
+          />
           <div>
             <button
               tabIndex={0}

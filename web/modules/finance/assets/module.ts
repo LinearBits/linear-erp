@@ -1,16 +1,14 @@
 import { Building2Icon, LayoutDashboardIcon } from 'lucide-react';
 import { callForRecord } from '@erp/components/entityActions';
-import { defineEntitySurface, type ErpRecord } from '@erp/kit/entity';
+import { ASSET_CATEGORIES } from '@erp/kit/assetCategories';
+import { defineEntitySurface } from '@erp/kit/entity';
+import { withFieldLink } from '@erp/kit/fieldLinks';
+import { erpModulePath } from '@erp/erpPaths';
 import { defineModule } from '@linearbits/sdk';
 import { callErpFunction } from '@erp-platform/api/client';
 import { ASSET_CATEGORY_STARTERS, FIXED_ASSET_PRESETS } from './lib/assetPresets';
 import { SELL_ASSET } from './lib/disposal';
-import { ASSET_CATEGORIES, DEPRECIATION_METHODS } from './options';
-
-function acquire(paymentMethod: 'bank' | 'credit') {
-  return (record: ErpRecord) =>
-    callErpFunction('acquireAsset', { id: record.id, payment_method: paymentMethod });
-}
+import { DEPRECIATION_METHODS } from './options';
 
 const UNCAPITALISED = ['draft', 'pending'];
 const DRAFT_ONLY = ['draft'];
@@ -62,18 +60,11 @@ export default defineModule({
           id: 'acquire',
           label: 'Capitalise (paid)',
           from: ['draft', 'pending'],
-          confirm: 'Books the asset at its purchase cost, paid from the bank, and puts it in use.',
-          run: acquire('bank'),
-          done: 'Asset capitalised',
-        },
-        {
-          id: 'acquire-credit',
-          label: 'Capitalise on credit',
-          from: ['draft', 'pending'],
           confirm:
-            'Books the asset at its purchase cost, owed to the supplier, and puts it in use.',
-          run: acquire('credit'),
-          done: 'Asset capitalised on credit',
+            'Books the asset at its purchase cost, paid from the bank, and puts it in use. Bought on credit? Enter the supplier’s bill instead, and book its line to this asset.',
+          run: (record) =>
+            callErpFunction('acquireAsset', { id: record.id, payment_method: 'bank' }),
+          done: 'Asset capitalised',
         },
         {
           id: 'write-off',
@@ -135,6 +126,15 @@ export default defineModule({
           ],
         },
         {
+          key: 'cost_center_id',
+          label: 'Cost center',
+          type: 'ref',
+          refEntity: 'CostCenter',
+          refFilter: { status: 'active' },
+          column: false,
+          hint: 'Its depreciation is booked to this branch, department or project.',
+        },
+        {
           key: 'useful_life_months',
           label: 'Useful life (months)',
           type: 'integer',
@@ -150,6 +150,22 @@ export default defineModule({
           defaultValue: 'straight_line',
           options: METHODS,
         },
+        withFieldLink(
+          {
+            key: 'source_invoice_id',
+            label: 'Bought on bill',
+            type: 'text',
+            column: false,
+            readOnly: true,
+          },
+          (record) =>
+            typeof record['source_invoice_id'] === 'string' && record['source_invoice_id']
+              ? {
+                  to: `${erpModulePath('finance', 'bills')}?record=${encodeURIComponent(record['source_invoice_id'])}`,
+                  label: 'Open the supplier bill',
+                }
+              : null,
+        ),
         {
           // disposeAsset stores the disposal date (midnight UTC): as a time it
           // would read as the day before west of UTC.

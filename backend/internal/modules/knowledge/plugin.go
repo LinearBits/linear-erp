@@ -32,6 +32,8 @@ var knowledgeManifest = pluginkit.New("knowledge").
 	EntityWithListPolicy("documentversion", "document_versions", pluginkit.FlagStandardIsolation, []string{"document_id"}, nil).
 	// Editing an article also takes its edit lock (documentLocking).
 	Perm("document", "edit").
+	PersonalData(personalData...).
+	CustomerRecords(customerRecords...).
 	Build()
 
 func (m *Module) Manifest() pluginkit.Manifest { return knowledgeManifest }

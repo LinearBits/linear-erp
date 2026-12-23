@@ -2,7 +2,9 @@ import {
   BoxesIcon,
   CompassIcon,
   LandmarkIcon,
+  ListPlusIcon,
   ListTreeIcon,
+  MailIcon,
   PuzzleIcon,
   SettingsIcon,
   Settings2Icon,
@@ -21,6 +23,7 @@ import {
 } from '@erp/kit/formDefaults';
 import { updateEntity } from '@erp-platform/api/client';
 import { defineModule } from '@linearbits/sdk';
+import { ownsWorkspace } from './lib/workspaceOwner';
 
 /**
  * Settings (linear-erp `domains/settings`): the hub of every settings area
@@ -65,6 +68,20 @@ export default defineModule({
       permission: 'plugins:view',
       icon: PuzzleIcon,
       load: () => import('./pages/AppsPage'),
+    },
+    {
+      path: 'own-fields',
+      title: 'Your own fields',
+      permission: 'customfield:manage',
+      icon: ListPlusIcon,
+      load: () => import('./pages/OwnFieldsPage'),
+    },
+    {
+      path: 'email',
+      title: 'Company email',
+      permission: 'settings:configure',
+      icon: MailIcon,
+      load: () => import('./pages/CompanyEmailPage'),
     },
     {
       path: 'finance',
@@ -302,10 +319,3 @@ export default defineModule({
     }),
   ],
 });
-
-/** Roles the server lets add, archive and reopen companies (`IsTenantAdminRole`). */
-const WORKSPACE_OWNER_ROLES = new Set(['owner', 'admin', 'tenant_admin', 'platform_admin']);
-
-function ownsWorkspace(roles: readonly string[] | undefined): boolean {
-  return (roles ?? []).some((role) => WORKSPACE_OWNER_ROLES.has(role.trim().toLowerCase()));
-}

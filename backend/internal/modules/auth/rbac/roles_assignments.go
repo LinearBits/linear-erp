@@ -2,7 +2,6 @@ package rbac
 
 import (
 	"context"
-	"fmt"
 	"strings"
 	"time"
 
@@ -13,6 +12,8 @@ import (
 	"github.com/LinearBits/linear-erp/internal/pkg/conv"
 	"github.com/LinearBits/linear-erp/internal/pkg/pgerr"
 	platformauth "github.com/LinearBits/linear-erp/internal/platform/authcore"
+	"github.com/LinearBits/linear-erp/internal/platform/db"
+	"github.com/LinearBits/linear-erp/internal/platform/entitlements"
 	"github.com/LinearBits/linear-erp/internal/platform/entitypolicy/rowpolicy"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/logging"
@@ -32,10 +33,8 @@ func (s *Service) GetUserRoles(
 	}
 
 	callerRole := strings.ToLower(strings.TrimSpace(resolved.Role))
-	if !tenant.IsPlatformAdminRole(callerRole) {
-		if _, ok := getUserRolesAllowedTypes[callerRole]; !ok {
-			return nil, apperr.Forbidden("insufficient permissions to list user roles")
-		}
+	if !tenant.IsPlatformAdminRole(callerRole) && !resolved.HasRole(mayListUserRoles) {
+		return nil, apperr.Forbidden("insufficient permissions to list user roles")
 	}
 
 	userID := req.UserID
@@ -57,6 +56,10 @@ func (s *Service) GetUserRoles(
 	if err != nil {
 		return nil, apperr.Internal("get user roles", err)
 	}
+	names, err := s.customRoleNames(ctx, roles)
+	if err != nil {
+		return nil, err
+	}
 	result := make([]authtypes.UserRoleRecord, 0, len(roles))
 	for _, role := range roles {
 		roleTenantID := strings.TrimSpace(conv.AsString(role["tenant_id"]))
@@ -76,6 +79,11 @@ func (s *Service) GetUserRoles(
 			CompanyID: roleCompanyID,
 			IsActive:  conv.ToBool(role["is_active"]),
 			IsDefault: conv.ToBool(role["is_default"]),
+			RoleID:    conv.AsString(role["role_id"]),
+			RoleName:  names[conv.AsString(role["role_id"])],
+			Status:    conv.AsString(role["status"]),
+
+			WarehouseIDs: conv.AsStringList(role["warehouse_ids"]),
 		})
 	}
 
@@ -95,60 +103,63 @@ func (s *Service) AssignUserRole(
 	return authtypes.AuthActionResponse{Success: true, Data: assignmentResponse(mutation.assignment)}, nil
 }
 
-func (s *Service) validateAssignableRoleID(ctx context.Context, roleID, roleType, tenantID, companyID string) error {
-	if roleID == "" {
-		return nil
+// customRoleNames names the custom roles the assignment rows refer to, by id.
+func (s *Service) customRoleNames(ctx context.Context, assignments []map[string]any) (map[string]string, error) {
+	var ids []any
+	names := map[string]string{}
+	for _, row := range assignments {
+		id := strings.TrimSpace(conv.AsString(row["role_id"]))
+		if _, seen := names[id]; id != "" && !seen {
+			names[id] = ""
+			ids = append(ids, id)
+		}
 	}
-	role, err := s.crud.Get(ctx, "Role", roleID)
-	if err != nil || role == nil {
-		return apperr.NotFound("role", roleID)
+	if len(ids) == 0 {
+		return names, nil
 	}
-	if active, exists := role["is_active"]; exists && !conv.ToBool(active) {
-		return apperr.NotFound("role", roleID)
+	res := pagination.Resolve(1, 100)
+	roles, _, err := s.crud.List(ctx, "Role", map[string]any{"id": map[string]any{"$in": ids}}, res.Size, res.Offset)
+	if err != nil {
+		return nil, apperr.Internal("name the roles of a user", err)
 	}
-	if conv.ToBool(role["archived"]) {
-		return apperr.NotFound("role", roleID)
+	for _, role := range roles {
+		names[conv.AsString(role["id"])] = strings.TrimSpace(conv.AsString(role["name"]))
 	}
-	if deletedAt, exists := role["deleted_at"]; exists && deletedAt != nil && strings.TrimSpace(conv.AsString(deletedAt)) != "" {
-		return apperr.NotFound("role", roleID)
-	}
-
-	roleTenantID := strings.TrimSpace(conv.AsString(role["tenant_id"]))
-	isGlobalSystemRole := roleTenantID == "" && conv.ToBool(role["is_system_role"])
-	if roleTenantID != tenantID && !isGlobalSystemRole {
-		return apperr.NotFound("role", roleID)
-	}
-	roleCompanyID := strings.TrimSpace(conv.AsString(role["company_id"]))
-	if roleCompanyID != "" && roleCompanyID != companyID {
-		return apperr.NotFound("role", roleID)
-	}
-
-	baseRoleType := strings.TrimSpace(conv.AsString(role["base_role_type"]))
-	if baseRoleType == "" {
-		baseRoleType = strings.TrimSpace(conv.AsString(role["role_code"]))
-	}
-	if baseRoleType == "" || normalizeRoleType(baseRoleType) != roleType {
-		return apperr.Validation("role_id does not match role_type")
-	}
-	return s.validateAssignerHoldsRoleGrants(ctx, role)
+	return names, nil
 }
 
-// CheckRoleSwitchRateLimit uses a sliding-window rate limiter.
-func (s *Service) CheckRoleSwitchRateLimit(
-	ctx context.Context,
-	req authtypes.CheckRoleSwitchRateLimitRequest,
-) (authtypes.AuthActionResponse, error) {
-	key := fmt.Sprintf("auth:role_switch:%s", req.UserID)
-	allowed, err := s.rateLimiter.Allow(ctx, key, rateLimitThreshold, rateLimitWindow)
+// ChangeUserRole turns one role of the person in the caller's company into
+// toRole. fromRole names which one; it may be empty when they have only one.
+func (s *Service) ChangeUserRole(ctx context.Context, userID, fromRole, toRole, tenantID string) (authtypes.AuthActionResponse, error) {
+	none := authtypes.AuthActionResponse{}
+	resolved, err := platformauth.VerifyAccess(ctx, "accesscontrol", platformauth.ActionManage, tenantID, "")
 	if err != nil {
-		return authtypes.AuthActionResponse{}, apperr.Internal("role switch rate limit", err)
+		return none, err
 	}
-	if !allowed {
-		return authtypes.AuthActionResponse{}, apperr.RateLimited(
-			fmt.Sprintf("Too many role switches. Limit is %d per %v", rateLimitThreshold, rateLimitWindow),
-		)
+	if strings.TrimSpace(toRole) == "" {
+		return none, apperr.Validation("to_role is required")
 	}
-	return authtypes.AuthActionResponse{Success: true, Data: map[string]any{"allowed": true}}, nil
+	filters := map[string]any{"auth_user_id": userID, "tenant_id": resolved.TenantID}
+	if fromRole = strings.TrimSpace(fromRole); fromRole != "" {
+		filters["role_type"] = normalizeRoleType(fromRole)
+	}
+	rows, _, err := s.crud.List(ctx, "UserRole", filters, maxRoleAssignmentRows, 0)
+	if err != nil {
+		return none, err
+	}
+	to := normalizeRoleType(toRole)
+	row, several := assignmentToReuse(rows, resolved.TenantID, resolved.CompanyID, to)
+	switch {
+	case several:
+		return none, errSeveralRoles()
+	case row != nil:
+		return s.UpdateUserRoleAssignment(ctx, authtypes.UpdateUserRoleAssignmentRequest{
+			AssignmentID: conv.AsString(row["id"]), RoleType: &to,
+		})
+	case fromRole != "":
+		return none, apperr.NotFoundMsg("this person does not have that role in this company")
+	}
+	return s.AssignUserRole(ctx, authtypes.AssignUserRoleRequest{UserID: userID, RoleType: to, TenantID: resolved.TenantID})
 }
 
 // FindActiveUserRole returns the user's role row of roleType that is in
@@ -179,7 +190,10 @@ func (s *Service) FindActiveUserRole(ctx context.Context, userID, tenantID, comp
 	return nil, nil
 }
 
-// EnsureUserRole creates or updates a user_roles row for the given user.
+// EnsureUserRole makes roleType the user's one role in the company (or
+// workspace): the first role is created, a single other one is changed to it.
+// Somebody with several roles keeps them, and the caller is told to choose
+// which one to change.
 func (s *Service) EnsureUserRole(ctx context.Context, userID, roleType, tenantID, companyID string) error {
 	return s.ensureUserRole(ctx, userID, roleType, "", tenantID, companyID, false)
 }
@@ -214,10 +228,21 @@ func (s *Service) ensureUserRole(
 	}
 	mutationCtx := rowpolicy.WithGovernedMutation(ctx, "UserRole")
 
+	// Somebody a branch manager adds works in that manager's branches.
+	branches, limited := callerBranches(ctx)
+	if !limited {
+		branches = []string{}
+	} else if len(branches) == 0 {
+		return apperr.Forbidden("your own role covers no branch, so you cannot give roles")
+	}
+
 	// reassign moves the user's assignment for this tenant and company to
 	// roleType; it reports false when the user has none there.
 	reassign := func(rows []map[string]any) (bool, error) {
-		r := assignmentToReuse(rows, tenantID, companyID)
+		r, several := assignmentToReuse(rows, tenantID, companyID, roleType)
+		if several {
+			return true, errSeveralRoles()
+		}
 		if r == nil {
 			return false, nil
 		}
@@ -230,16 +255,30 @@ func (s *Service) ensureUserRole(
 		if !callerCanMutateExistingRole(ctx, prevRole) {
 			return true, authtypes.ErrCannotAssignRole
 		}
+		if limited {
+			if !userRoleAdministrativelyActive(r) {
+				r["warehouse_ids"] = branches
+			}
+			if err := refuseWiderBranches(ctx, rowBranches(r)); err != nil {
+				return true, err
+			}
+		}
 		updates := map[string]any{
 			"role_type": roleType, "base_role_type": roleType,
 			"is_active": true, "status": "active", "valid_from": nil, "expires_at": nil,
+		}
+		if !userRoleAdministrativelyActive(r) {
+			updates["warehouse_ids"] = branches
 		}
 		if setRoleID {
 			updates["role_id"] = nullableRoleID(roleID)
 		} else if !sameRole {
 			updates["role_id"] = nil
 		}
-		if _, err := repo.Update(mutationCtx, "UserRole", rid, updates); err != nil {
+		if err := s.withinPlan(mutationCtx, tenantID, func(ctx context.Context) error {
+			_, err := repo.Update(ctx, "UserRole", rid, updates)
+			return err
+		}); err != nil {
 			return true, err
 		}
 		if !sameRole {
@@ -274,6 +313,7 @@ func (s *Service) ensureUserRole(
 		"is_active":      true,
 		"is_default":     isDefault,
 		"status":         "active",
+		"warehouse_ids":  branches,
 	}
 	if setRoleID && roleID != "" {
 		payload["role_id"] = roleID
@@ -284,10 +324,13 @@ func (s *Service) ensureUserRole(
 	if companyID != "" {
 		payload["company_id"] = companyID
 	}
-	if _, err = repo.Create(mutationCtx, "UserRole", payload); err != nil {
+	if err = s.withinPlan(mutationCtx, tenantID, func(ctx context.Context) error {
+		_, err := repo.Create(ctx, "UserRole", payload)
+		return err
+	}); err != nil {
 		// A concurrent request can create the same row between the lookup
 		// and this insert (unique violation); retry as an update.
-		if pgerr.IsUniqueConflict(err) {
+		if pgerr.IsUniqueConflict(err) && !entitlements.IsLimit(err) {
 			if refreshed, _, listErr := repo.List(ctx, "UserRole", map[string]any{"auth_user_id": userID}, res.Size, res.Offset); listErr == nil {
 				if found, updateErr := reassign(refreshed); found {
 					return updateErr
@@ -301,21 +344,48 @@ func (s *Service) ensureUserRole(
 	return nil
 }
 
-// assignmentToReuse picks the user's row for a tenant and company: the
-// administratively active one (only one may be active there), else the first
-// revoked or pending one, which is reactivated.
-func assignmentToReuse(rows []map[string]any, tenantID, companyID string) map[string]any {
-	var first map[string]any
+// withinPlan runs write, which gives somebody a role, in a transaction that is
+// refused when the workspace's plan covers no more people.
+func (s *Service) withinPlan(ctx context.Context, tenantID string, write func(context.Context) error) error {
+	return s.withTx(ctx, func(txCtx context.Context, _ db.Tx) error {
+		return entitlements.AdmitPeople(txCtx, tenantID, func() error { return write(txCtx) })
+	})
+}
+
+// assignmentToReuse picks the user's row for a tenant and company to become
+// roleType: the active one that already is, else the only active one, else the
+// first revoked or pending one, which is reactivated. several is true when the
+// user has more than one active role there and none is roleType.
+func assignmentToReuse(rows []map[string]any, tenantID, companyID, roleType string) (reuse map[string]any, several bool) {
+	var active, idle map[string]any
 	for _, row := range rows {
 		if conv.AsString(row["tenant_id"]) != tenantID || conv.AsString(row["company_id"]) != companyID {
 			continue
 		}
-		if userRoleAdministrativelyActive(row) {
-			return row
+		if !userRoleAdministrativelyActive(row) {
+			if idle == nil {
+				idle = row
+			}
+			continue
 		}
-		if first == nil {
-			first = row
+		if strings.EqualFold(strings.TrimSpace(conv.AsString(row["role_type"])), roleType) && userRoleAssignmentActive(row) {
+			return row, false
+		}
+		several = active != nil
+		if active == nil {
+			active = row
 		}
 	}
-	return first
+	if several {
+		return nil, true
+	}
+	if active != nil {
+		return active, false
+	}
+	return idle, false
+}
+
+func errSeveralRoles() error {
+	return apperr.Conflict("this person has several roles in this company; change them one by one under Access → People").
+		WithDetails(map[string]any{"field": "role", "reason": "several_roles"})
 }

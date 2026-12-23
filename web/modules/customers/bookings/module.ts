@@ -1,7 +1,8 @@
-import { CalendarCheckIcon, CalendarDaysIcon } from 'lucide-react';
+import { CalendarCheckIcon, CalendarDaysIcon, GlobeIcon } from 'lucide-react';
 import { defineEntitySurface } from '@erp/kit/entity';
 import { defineModule } from '@linearbits/sdk';
 import { APPOINTMENT_ACTIONS } from './actions';
+import { CANCELLATION_STATUS } from './lib/cancellation';
 import { APPOINTMENT_STATUS } from './statuses';
 
 const SERVICE_STATUS = [
@@ -31,6 +32,13 @@ export default defineModule({
       icon: CalendarDaysIcon,
       permission: 'appointments:view',
       load: () => import('./pages/BookingsPage'),
+    },
+    {
+      path: 'online',
+      title: 'Online booking',
+      icon: GlobeIcon,
+      permission: 'bookingservices:view',
+      load: () => import('./pages/OnlineBookingPage'),
     },
   ],
   entities: [
@@ -85,6 +93,21 @@ export default defineModule({
         },
         { key: 'name', label: 'Title', type: 'text', column: false, placeholder: 'e.g. Fitting' },
         { key: 'contact_phone', label: 'Phone', type: 'phone', column: false },
+        {
+          key: 'invitee_email',
+          label: 'Email',
+          type: 'email',
+          column: false,
+          hint: 'Where confirmations and reminders go. Leave empty to use the customer’s own address.',
+        },
+        {
+          key: 'booked_online',
+          label: 'Booked online',
+          type: 'boolean',
+          column: false,
+          readOnly: true,
+          hint: 'The customer made it on your booking page.',
+        },
         { key: 'description', label: 'Notes', type: 'longtext', column: false },
         {
           key: 'cancellation_reason',
@@ -99,6 +122,15 @@ export default defineModule({
           type: 'datetime',
           column: false,
           readOnly: true,
+        },
+        {
+          key: 'cancellation_status',
+          label: 'Fee or refund',
+          type: 'enum',
+          column: false,
+          readOnly: true,
+          options: CANCELLATION_STATUS,
+          hint: 'What your cancellation rule asks for a cancelled appointment. Settle it on the bookings calendar.',
         },
         { key: 'no_show_at', label: 'Missed', type: 'datetime', column: false, readOnly: true },
         {

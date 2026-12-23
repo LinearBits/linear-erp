@@ -13,6 +13,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/LinearBits/linear-erp/internal/platform/customfields"
 	"github.com/LinearBits/linear-erp/internal/platform/entityaccess"
 	"github.com/LinearBits/linear-erp/internal/platform/entitypolicy"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
@@ -237,6 +238,9 @@ func clientFilterFields(ctx context.Context, filters map[string]any) []string {
 		// that may not read salary may not filter on its JSON copy either.
 		if jsonKey = strings.Trim(strings.TrimSpace(jsonKey), "'"); isPath && jsonKey != "" {
 			fields = append(fields, jsonKey)
+			if field == customfields.Column {
+				fields = append(fields, customfields.Prefix+jsonKey)
+			}
 		}
 	}
 	return fields
@@ -343,6 +347,11 @@ func validateSortParam(entity, sort string) error {
 		// Strip leading +/- direction prefix before identifier check.
 		token = strings.TrimLeft(token, "+-")
 		token = strings.TrimSpace(token)
+		if _, custom := customfields.KeyOf(token); custom {
+			if _, takes := customfields.RecordName(entity); takes {
+				continue
+			}
+		}
 		if token == "" || !safeIdentifier.MatchString(token) {
 			return apperr.BadRequest(fmt.Sprintf("invalid sort field: %q", part))
 		}

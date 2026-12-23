@@ -43,7 +43,7 @@ func (r *PostgresEntityRepository) SearchFiltered(
 	if err := validateReadScope(normalizeEntityKey(entity), tenant.FromContext(ctx)); err != nil {
 		return nil, err
 	}
-	table, err := r.resolveTable(entity)
+	table, err := r.resolveReadTable(entity)
 	if err != nil {
 		return nil, err
 	}
@@ -307,7 +307,7 @@ func (r *PostgresEntityRepository) searchPageQueryParts(
 	if err := validateReadScope(normalizeEntityKey(entity), tenant.FromContext(ctx)); err != nil {
 		return "", "", nil, 0, 0, err
 	}
-	table, err := r.resolveTable(entity)
+	table, err := r.resolveReadTable(entity)
 	if err != nil {
 		return "", "", nil, 0, 0, err
 	}

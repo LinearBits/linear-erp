@@ -4,6 +4,7 @@ import (
 	"context"
 	"time"
 
+	"github.com/LinearBits/linear-erp/internal/modules/finance/service"
 	"github.com/LinearBits/linear-erp/internal/modules/finance/types"
 	financetypes "github.com/LinearBits/linear-erp/internal/modules/finance/types" //nolint:depguard
 	"github.com/LinearBits/linear-erp/internal/platform/crud"
@@ -11,21 +12,27 @@ import (
 )
 
 type mockFinanceService struct {
-	crud.Service
+	service.Service
+}
+
+func (m *mockFinanceService) NameInvoiceUnits(context.Context, string, string, string, []plugincaps.InvoiceLineUnits) error {
+	return nil
 }
 
 func (m *mockFinanceService) BaseCurrencyRate(context.Context, plugincaps.BaseCurrencyRateRequest) (plugincaps.BaseCurrencyRate, error) {
 	return plugincaps.BaseCurrencyRate{Rate: 1}, nil
 }
 
-func (m *mockFinanceService) Journals() crud.Service      { return m }
-func (m *mockFinanceService) Accounts() crud.Service      { return m }
-func (m *mockFinanceService) Invoices() crud.Service      { return m }
-func (m *mockFinanceService) Payments() crud.Service      { return m }
-func (m *mockFinanceService) Budgets() crud.Service       { return m }
-func (m *mockFinanceService) Currencies() crud.Service    { return m }
-func (m *mockFinanceService) ExchangeRates() crud.Service { return m }
-func (m *mockFinanceService) FiscalPeriods() crud.Service { return m }
+func (m *mockFinanceService) Journals() crud.Service         { return m }
+func (m *mockFinanceService) Accounts() crud.Service         { return m }
+func (m *mockFinanceService) Invoices() crud.Service         { return m }
+func (m *mockFinanceService) Payments() crud.Service         { return m }
+func (m *mockFinanceService) Budgets() crud.Service          { return m }
+func (m *mockFinanceService) Currencies() crud.Service       { return m }
+func (m *mockFinanceService) ExchangeRates() crud.Service    { return m }
+func (m *mockFinanceService) BankRules() crud.Service        { return m }
+func (m *mockFinanceService) WithholdingTypes() crud.Service { return m }
+func (m *mockFinanceService) FiscalPeriods() crud.Service    { return m }
 
 func (m *mockFinanceService) ProcessInvoiceAccounting(ctx context.Context, req financetypes.ProcessInvoiceAccountingRequest) (*financetypes.AccountingResponse, error) {
 	return &financetypes.AccountingResponse{}, nil
@@ -73,6 +80,33 @@ func (m *mockFinanceService) CustomerStatement(context.Context, string, string, 
 func (m *mockFinanceService) ApplyPaymentToOpenInvoices(context.Context, financetypes.ApplyPaymentToOpenInvoicesRequest) (*financetypes.ApplyPaymentToOpenInvoicesResponse, error) {
 	return &financetypes.ApplyPaymentToOpenInvoicesResponse{}, nil
 }
+func (m *mockFinanceService) TransferFunds(context.Context, financetypes.TransferFundsRequest) (*financetypes.FundTransfer, error) {
+	return nil, nil
+}
+func (m *mockFinanceService) MatchBankStatementLines(context.Context, financetypes.MatchBankStatementLinesRequest) (*financetypes.BankStatementLine, error) {
+	return &financetypes.BankStatementLine{}, nil
+}
+func (m *mockFinanceService) RemoveBankStatementLines(context.Context, financetypes.RemoveBankStatementLinesRequest) (*financetypes.RemoveBankStatementLinesResult, error) {
+	return &financetypes.RemoveBankStatementLinesResult{}, nil
+}
+func (m *mockFinanceService) GetBankSignOff(context.Context, financetypes.BankSignOffRequest) (*financetypes.BankSignOffPreview, error) {
+	return &financetypes.BankSignOffPreview{}, nil
+}
+func (m *mockFinanceService) CompleteBankSignOff(context.Context, financetypes.BankSignOffRequest) (*financetypes.BankSignOff, error) {
+	return &financetypes.BankSignOff{}, nil
+}
+func (m *mockFinanceService) ReopenBankSignOff(context.Context, financetypes.ReopenBankSignOffRequest) (*financetypes.BankSignOff, error) {
+	return &financetypes.BankSignOff{}, nil
+}
+func (m *mockFinanceService) GetUnsettledCardSales(context.Context, financetypes.UnsettledCardSalesRequest) (*financetypes.UnsettledCardSales, error) {
+	return &financetypes.UnsettledCardSales{}, nil
+}
+func (m *mockFinanceService) SettleCardClearing(context.Context, financetypes.SettleCardClearingRequest) (*financetypes.FundTransfer, error) {
+	return &financetypes.FundTransfer{}, nil
+}
+func (m *mockFinanceService) VoidFundTransfer(context.Context, financetypes.VoidFundTransferRequest) (*financetypes.FundTransfer, error) {
+	return nil, nil
+}
 func (m *mockFinanceService) ImportBankStatement(context.Context, financetypes.ImportBankStatementRequest) (*financetypes.ImportBankStatementResult, error) {
 	return nil, nil
 }
@@ -119,6 +153,12 @@ func (m *mockFinanceService) ReimburseExpense(ctx context.Context, req financety
 func (m *mockFinanceService) RecordPettyCashExpense(context.Context, financetypes.RecordPettyCashExpenseRequest) (map[string]any, error) {
 	return map[string]any{}, nil
 }
+func (m *mockFinanceService) CreateSupplierCreditNote(context.Context, financetypes.SupplierCreditNoteRequest) (*financetypes.SupplierCreditNoteResult, error) {
+	return nil, nil
+}
+func (m *mockFinanceService) PreviewSupplierCreditNote(context.Context, financetypes.PreviewSupplierCreditNoteRequest) (*financetypes.SupplierCreditPreview, error) {
+	return nil, nil
+}
 func (m *mockFinanceService) RecordPaidExpense(context.Context, financetypes.RecordPaidExpenseRequest) (map[string]any, error) {
 	return map[string]any{}, nil
 }
@@ -135,6 +175,30 @@ func (m *mockFinanceService) LockFiscalPeriod(context.Context, financetypes.Fisc
 func (m *mockFinanceService) PostJournal(context.Context, financetypes.PostJournalRequest) (*financetypes.AccountingResponse, error) {
 	return nil, nil
 }
+func (m *mockFinanceService) SetJournalRecurrence(context.Context, financetypes.SetJournalRecurrenceRequest) (*financetypes.JournalScheduleView, error) {
+	return nil, nil
+}
+
+func (m *mockFinanceService) StopJournalRecurrence(context.Context, financetypes.StopJournalRecurrenceRequest) (*financetypes.JournalScheduleView, error) {
+	return nil, nil
+}
+
+func (m *mockFinanceService) SetJournalReversalDate(context.Context, financetypes.SetJournalReversalDateRequest) (*financetypes.JournalScheduleView, error) {
+	return nil, nil
+}
+
+func (m *mockFinanceService) GetJournalSchedules(context.Context, struct{}) (*financetypes.JournalSchedules, error) {
+	return nil, nil
+}
+
+func (m *mockFinanceService) PostScheduledCopy(context.Context, financetypes.ScheduledJournal) (bool, error) {
+	return false, nil
+}
+
+func (m *mockFinanceService) ReverseScheduledJournal(context.Context, financetypes.ScheduledJournal) (bool, error) {
+	return false, nil
+}
+
 func (m *mockFinanceService) ReverseJournal(context.Context, financetypes.ReverseJournalRequest) (*financetypes.AccountingResponse, error) {
 	return &financetypes.AccountingResponse{Success: true}, nil
 }
@@ -151,6 +215,46 @@ func (m *mockFinanceService) GetPostingAccounts(context.Context, map[string]any)
 func (m *mockFinanceService) SetPostingAccount(context.Context, financetypes.SetPostingAccountRequest) (map[string]any, error) {
 	return nil, nil
 }
+func (m *mockFinanceService) SubmitTaxReport(context.Context, financetypes.TaxReportRequest) (map[string]any, error) {
+	return nil, nil
+}
+
+func (m *mockFinanceService) ApproveTaxReport(context.Context, financetypes.TaxReportRequest) (map[string]any, error) {
+	return nil, nil
+}
+
+func (m *mockFinanceService) ReopenTaxReport(context.Context, financetypes.ReopenTaxReportRequest) (map[string]any, error) {
+	return nil, nil
+}
+
+func (m *mockFinanceService) PayTaxReturn(context.Context, financetypes.PayTaxReturnRequest) (*financetypes.TaxPaymentResult, error) {
+	return nil, nil
+}
+
+func (m *mockFinanceService) ReverseTaxPayment(context.Context, financetypes.ReverseTaxPaymentRequest) (*financetypes.TaxPaymentResult, error) {
+	return nil, nil
+}
+
+func (m *mockFinanceService) GetOpeningBalances(context.Context, struct{}) (*financetypes.OpeningBalances, error) {
+	return nil, nil
+}
+
+func (m *mockFinanceService) SaveOpeningBalances(context.Context, financetypes.SaveOpeningBalancesRequest) (*financetypes.OpeningBalances, error) {
+	return nil, nil
+}
+
+func (m *mockFinanceService) DiscardOpeningBalances(context.Context, financetypes.DiscardOpeningBalancesRequest) (*financetypes.OpeningBalances, error) {
+	return nil, nil
+}
+
+func (m *mockFinanceService) PostOpeningBalances(context.Context, financetypes.PostOpeningBalancesRequest) (*financetypes.OpeningBalances, error) {
+	return nil, nil
+}
+
+func (m *mockFinanceService) ReverseOpeningBalances(context.Context, financetypes.ReverseOpeningBalancesRequest) (*financetypes.OpeningBalances, error) {
+	return nil, nil
+}
+
 func (m *mockFinanceService) RecognizeDueRevenue(context.Context, string, string, time.Time) (int, error) {
 	return 0, nil
 }

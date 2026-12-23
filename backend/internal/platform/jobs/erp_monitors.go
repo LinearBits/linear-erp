@@ -3,12 +3,15 @@ package jobs
 import (
 	"context"
 	"log/slog"
+	"maps"
+	"strconv"
 	"strings"
 	"time"
 
 	"github.com/LinearBits/linear-erp/internal/domain/events"
 	"github.com/LinearBits/linear-erp/internal/pkg/companyday"
 	"github.com/LinearBits/linear-erp/internal/pkg/conv"
+	"github.com/LinearBits/linear-erp/internal/pkg/money"
 	dbpkg "github.com/LinearBits/linear-erp/internal/platform/db"
 	"github.com/LinearBits/linear-erp/internal/platform/entitystore"
 	"github.com/LinearBits/linear-erp/internal/platform/logging"
@@ -130,10 +133,15 @@ func overdueDedupKey(eventType events.Type, companyID, entityID string, now time
 	return string(eventType) + "|" + companyID + "|" + entityID + "|" + now.UTC().Format(time.DateOnly)
 }
 
+// becameOverdueDays is how many days past its due day an invoice is still
+// announced as newly overdue, so a day without a run misses none. It is
+// shorter than the outbox keeps the key that makes the announcement once.
+const becameOverdueDays = 3
+
 // unpaidInvoiceStatuses are the posted invoice statuses that still await payment.
 var unpaidInvoiceStatuses = []string{"sent", "partially_paid", "overdue"}
 
-// RunERPMonitors scans overdue invoices and tasks, emitting domain events. Budget
+// RunERPMonitors scans overdue invoices and tasks and late tickets, emitting domain events. Budget
 // warnings are raised by the budget check of the document that spends.
 // pluginEnabled, when non-nil, is called before each domain-specific scan to skip it when the
 // owning plugin is disabled for that tenant. Pass nil to run all scans unconditionally (tests).
@@ -192,6 +200,11 @@ func RunERPMonitors(ctx context.Context, repo entitystore.EntityRepository, txs 
 					if isPluginEnabled(scoped, tid, "finance") {
 						hadFailures = scanOverdueInvoices(scoped, repo, pub, loc) || hadFailures
 					}
+					for _, desk := range supportDesks {
+						if isPluginEnabled(scoped, tid, desk.plugin) {
+							hadFailures = scanSLABreaches(scoped, repo, pub, desk, time.Now()) || hadFailures
+						}
+					}
 					if isPluginEnabled(scoped, tid, "promotions") {
 						hadFailures = scanExpiredPromotions(scoped, repo, txs, pub, loc) || hadFailures
 					}
@@ -222,30 +235,6 @@ func RunERPMonitors(ctx context.Context, repo entitystore.EntityRepository, txs 
 	return hadFailures
 }
 
-// dueDayPassed reports whether the calendar day of due, read in the company's
-// time zone, is before the company's today. An invoice due today is not
-// overdue until the day is over where the company is.
-func dueDayPassed(due, now time.Time, loc *time.Location) bool {
-	return companyday.Date(due, loc).Before(companyday.Date(now, loc))
-}
-
-// taskPastDue reports whether a task's due time has passed. A due value with no
-// time of day (midnight, in UTC or in the company's zone) names a day: the task
-// is overdue once that day is over for the company. Any other value is an instant.
-func taskPastDue(due, now time.Time, loc *time.Location) bool {
-	if loc == nil {
-		loc = time.UTC
-	}
-	atMidnight := func(t time.Time) bool {
-		h, m, sec := t.Clock()
-		return h == 0 && m == 0 && sec == 0
-	}
-	if atMidnight(due.UTC()) || atMidnight(due.In(loc)) {
-		return dueDayPassed(due, now, loc)
-	}
-	return due.Before(now)
-}
-
 // listPastDue returns every row matching filters whose dateField is before now,
 // with the named columns. The day rules (dueDayPassed, taskPastDue) only hold for
 // a date in the past, so the rows left out could not pass them.
@@ -271,14 +260,15 @@ func listPastDue(
 }
 
 // scanOverdueInvoices emits invoice.overdue for every unpaid invoice whose due
-// day has passed on the company's calendar (loc), once per record and company day.
+// day has passed on the company's calendar (loc), once per record and company
+// day, and invoice.became_overdue once when that day has just passed.
 func scanOverdueInvoices(ctx context.Context, repo entitystore.EntityRepository, pub *DomainEventPublisher, loc *time.Location) bool {
 	sc := tenant.FromContext(ctx)
 	now := time.Now()
 	today := companyday.Date(now, loc)
 	rows, err := listPastDue(ctx, repo, "Invoice", "due_at", now,
 		map[string]any{"status": map[string]any{"$in": unpaidInvoiceStatuses}},
-		"total", "invoice_type", "invoice_number", "customer_name", "balance_due", "customer_id", "supplier_id")
+		"total", "invoice_type", "invoice_number", "customer_name", "balance_due", "customer_id", "supplier_id", "currency")
 	if err != nil {
 		logging.InfraEvent(
 			ctx, slog.LevelWarn, "job.erp_monitors.list_invoices_failed",
@@ -300,18 +290,32 @@ func scanOverdueInvoices(ctx context.Context, repo entitystore.EntityRepository,
 			// A credit note is owed to the customer (or by the supplier): nothing to collect.
 			continue
 		}
-		overdue = append(overdue, overdueEvent(sc, events.InvoiceOverdue, id, "Invoice", now, today, map[string]any{
-			"due_date": due.Format(time.RFC3339),
-			"amount":   conv.ToFloat64(row["total"]),
+		currency := conv.AsString(row["currency"])
+		amountText := func(v any) string {
+			return strings.TrimSpace(currency + " " + strconv.FormatFloat(conv.ToFloat64(v), 'f', money.Decimals(currency), 64))
+		}
+		dueDay := companyday.OfDocument(due, loc)
+		payload := map[string]any{
+			"due_date":      due.Format(time.RFC3339),
+			"due_date_text": dueDay.Format("2 Jan 2006"),
+			"amount":        conv.ToFloat64(row["total"]),
+			"amount_text":   amountText(row["total"]),
+			"currency":      currency,
 			// A supplier bill (purchase) is overdue to pay, an invoice
 			// to collect.
-			"invoice_type":   conv.AsString(row["invoice_type"]),
-			"invoice_number": conv.AsString(row["invoice_number"]),
-			"customer_name":  conv.AsString(row["customer_name"]),
-			"balance_due":    conv.ToFloat64(row["balance_due"]),
-			"customer_id":    conv.AsString(row["customer_id"]),
-			"supplier_id":    conv.AsString(row["supplier_id"]),
-		}))
+			"invoice_type":     conv.AsString(row["invoice_type"]),
+			"invoice_number":   conv.AsString(row["invoice_number"]),
+			"customer_name":    conv.AsString(row["customer_name"]),
+			"balance_due":      conv.ToFloat64(row["balance_due"]),
+			"balance_due_text": amountText(row["balance_due"]),
+			"customer_id":      conv.AsString(row["customer_id"]),
+			"supplier_id":      conv.AsString(row["supplier_id"]),
+		}
+		overdue = append(overdue, overdueEvent(sc, events.InvoiceOverdue, id, "Invoice", now, today, payload))
+		if today.Sub(dueDay) <= becameOverdueDays*24*time.Hour {
+			// Keyed by the due day: a new due date that passes is announced again.
+			overdue = append(overdue, overdueEvent(sc, events.InvoiceBecameOverdue, id, "Invoice", now, dueDay, maps.Clone(payload)))
+		}
 	}
 	return !pub.publishAll(ctx, overdue)
 }

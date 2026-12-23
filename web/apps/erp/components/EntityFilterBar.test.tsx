@@ -34,6 +34,8 @@ const FIELDS: readonly ErpEntityField[] = [
     ],
   },
   { key: 'urgent', label: 'Urgent', type: 'boolean' },
+  { key: 'custom_fields.area', label: 'Delivery area', type: 'text' },
+  { key: 'custom_fields.floor', label: 'Floor', type: 'number' },
   {
     key: 'role_id',
     label: 'Custom role',
@@ -141,5 +143,29 @@ describe('EntityFilterChips focus', () => {
     focus(clear);
     fireEvent.click(clear);
     expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Fallback' }));
+  });
+});
+
+describe('filters on the company’s own fields', () => {
+  const pick = (name: RegExp) => {
+    fireEvent.click(screen.getByTitle('Filter the list'));
+    fireEvent.click(screen.getByRole('button', { name }));
+  };
+
+  it('looks for a text and takes a range of numbers', () => {
+    render(<Filters initial={{}} />);
+    pick(/Delivery area/);
+    const text = screen.getByRole('textbox', { name: /Delivery area/ });
+    fireEvent.change(text, { target: { value: 'North' } });
+    fireEvent.submit(text.closest('form')!);
+    const chips = screen.getByRole('list', { name: 'Active filters' });
+    expect(chips.textContent).toContain('Delivery areacontainsNorth');
+
+    pick(/Floor/);
+    fireEvent.change(screen.getByRole('spinbutton', { name: /From/ }), { target: { value: '2' } });
+    const to = screen.getByRole('spinbutton', { name: /To/ });
+    fireEvent.change(to, { target: { value: '5' } });
+    fireEvent.submit(to.closest('form')!);
+    expect(chips.textContent).toContain('2 to 5');
   });
 });

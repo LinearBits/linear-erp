@@ -20,8 +20,8 @@ import (
 // posts the mirror of the accrual journal on the reversal date, takes the
 // run's withholdings back off payroll's liabilities (refused when they were
 // remitted meanwhile), cancels the payslips and frees the period, the
-// timesheet hours and the unpaid leave days for a corrected run. A paid run
-// is corrected by the next run instead.
+// timesheet hours, the pay items and the unpaid leave days for a corrected
+// run. A paid run is corrected with a pay item in the next run instead.
 func (p *payrollRunPort) ReversePayrollRun(ctx context.Context, req payrolltypes.ReversePayrollRunRequest) (payrolltypes.ReversePayrollRunResult, error) {
 	if err := runScope(ctx, &req.TenantID, &req.CompanyID, &req.PayrollRunID); err != nil {
 		return payrolltypes.ReversePayrollRunResult{}, err
@@ -50,8 +50,10 @@ func (p *payrollRunPort) ReversePayrollRun(ctx context.Context, req payrolltypes
 		}
 		switch status {
 		case runApproved:
+		case runPartlyPaid:
+			return apperr.Validation("some employees of this run were paid already. Record their payments as failed if the money came back, or add a pay item to correct the run in the next one")
 		case runPaid:
-			return apperr.Validation("a paid payroll run cannot be reversed; correct it in the next run")
+			return apperr.Validation("a paid payroll run cannot be reversed; add a pay item to correct it in the next run")
 		default:
 			return apperr.Validation(fmt.Sprintf("payroll run status %q cannot be reversed; only approved runs can be (cancel a run that is not approved)", status))
 		}
@@ -82,7 +84,7 @@ func (p *payrollRunPort) ReversePayrollRun(ctx context.Context, req payrolltypes
 		if err := releaseLiabilities(txCtx, crud, req.TenantID, req.CompanyID, totals); err != nil {
 			return err
 		}
-		if lines := accrualLines(totals); len(lines) > 0 {
+		if lines := accrualLines(totals, []departmentCost{{amounts: totals}}); len(lines) > 0 {
 			for i := range lines {
 				lines[i].Debit, lines[i].Credit = lines[i].Credit, lines[i].Debit
 			}
@@ -97,6 +99,7 @@ func (p *payrollRunPort) ReversePayrollRun(ctx context.Context, req payrolltypes
 				ReferenceID:     req.PayrollRunID,
 				ReferenceNumber: conv.FirstString(run, "run_number"),
 				JournalType:     "payroll",
+				CostSource:      plugincaps.CostSource{Reverses: "payroll-run:" + req.PayrollRunID},
 			}, "payroll reversal journal")
 			if err != nil {
 				return err
@@ -106,6 +109,9 @@ func (p *payrollRunPort) ReversePayrollRun(ctx context.Context, req payrolltypes
 			if _, err := crud.Update(txCtx, "Payslip", conv.FirstString(slip, "id"), map[string]any{"status": "cancelled"}); err != nil {
 				return err
 			}
+		}
+		if err := p.restoreLoans(txCtx, req.CompanyID, req.PayrollRunID, date, totals.advanceRecovered, "Payroll run reversed", decimals); err != nil {
+			return err
 		}
 		if err := releaseRunInputs(txCtx, p.pool, crud, req.CompanyID, req.PayrollRunID); err != nil {
 			return err
@@ -132,11 +138,11 @@ func (p *payrollRunPort) ReversePayrollRun(ctx context.Context, req payrolltypes
 }
 
 // defaultReversalDate dates a reversal nobody dated: today for the company,
-// but never before the accrual it mirrors (a run is approved ahead of its pay
-// date, the date its accrual is posted on; a reversal dated earlier would
-// leave the ledger with negative payroll cost until then).
+// but never before the accrual it mirrors (a run is approved ahead of the day
+// its cost is booked on; a reversal dated earlier would leave the ledger with
+// negative payroll cost until then).
 func defaultReversalDate(run map[string]any, today time.Time) time.Time {
-	if accrued, err := time.Parse(time.DateOnly, dateOnly(run["pay_date"])); err == nil && accrued.After(today) {
+	if accrued, err := time.Parse(time.DateOnly, bookingDate(run)); err == nil && accrued.After(today) {
 		return accrued
 	}
 	return today

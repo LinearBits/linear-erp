@@ -27,6 +27,10 @@ type registerLookup struct {
 	found     bool
 }
 
+func (registerLookup) RegistersIn(context.Context, string, string, []string) ([]string, error) {
+	return nil, nil
+}
+
 func (r registerLookup) RegisterWarehouse(context.Context, string, string, string) (string, bool, error) {
 	return r.warehouse, r.found, nil
 }

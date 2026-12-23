@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useState } from 'react';
 import {
-  BookmarkIcon as BookmarkIcon,
+  BookmarkIcon,
   CalculatorIcon,
   DnaIcon,
   FlaskConicalIcon,
-  HistoryIcon as HistoryIcon,
+  HistoryIcon,
   ListChecksIcon,
   Settings2Icon,
 } from 'lucide-react';

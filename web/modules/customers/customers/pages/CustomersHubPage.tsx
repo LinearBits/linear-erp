@@ -1,6 +1,16 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { PieChartIcon, SparklesIcon, TagsIcon, UserPlusIcon, UsersIcon } from 'lucide-react';
+import {
+  CalendarClockIcon,
+  GlobeIcon,
+  MergeIcon,
+  MessageCircleQuestionIcon,
+  PieChartIcon,
+  SparklesIcon,
+  TagsIcon,
+  UserPlusIcon,
+  UsersIcon,
+} from 'lucide-react';
 import { chromeText, cn, EmptyState, Skeleton } from '@linearbits/sdk/ui';
 import { erpModulePath } from '@erp/erpPaths';
 import { dayMediumLabel, localIsoDay } from '@erp/kit/days';
@@ -29,6 +39,7 @@ import {
   ROW_LINK,
   RowsSkeleton,
 } from '../components/ListParts';
+import { DoublesSheet } from '../components/DoublesSheet';
 import { TopCustomers } from '../components/TopCustomers';
 import { countRecords } from '../lib/customerApi';
 import { monthStart, num, text } from '../lib/customer360';
@@ -46,6 +57,7 @@ export default function CustomersHubPage() {
   const since = monthStart(today);
 
   const [topReadAt, setTopReadAt] = useState<number | null>(null);
+  const [doubles, setDoubles] = useState(false);
   const counts = useErpResource(`entity:Customer:hub-counts:${since}`, async (signal) => {
     const [all, fresh, vip, blocked] = await Promise.all([
       countRecords('Customer', {}, signal),
@@ -151,19 +163,45 @@ export default function CustomersHubPage() {
                 icon: PieChartIcon,
                 to: erpModulePath('customers', 'insights'),
               },
+              ...(can('customerenquiry:view')
+                ? [
+                    {
+                      id: 'enquiries',
+                      label: 'Enquiries',
+                      icon: MessageCircleQuestionIcon,
+                      to: erpModulePath('customers', 'enquiries'),
+                    },
+                    {
+                      id: 'follow-ups',
+                      label: 'Follow-ups',
+                      icon: CalendarClockIcon,
+                      to: erpModulePath('customers', 'follow-ups'),
+                    },
+                  ]
+                : []),
               ...(segmentsOn
                 ? [{ id: 'segments', label: 'Segments', icon: SparklesIcon, to: segmentsPath }]
                 : []),
               ...(groupsOn
                 ? [{ id: 'groups', label: 'Groups', icon: TagsIcon, to: groupsPath }]
                 : []),
-              ...(can('customers:create')
+              ...(can('customers:edit')
                 ? [
                     {
                       id: 'portal',
-                      label: 'Customer portal',
-                      icon: UserPlusIcon,
+                      label: 'Customer page',
+                      icon: GlobeIcon,
                       to: erpModulePath('customers', 'portal'),
+                    },
+                  ]
+                : []),
+              ...(can('customers:archive')
+                ? [
+                    {
+                      id: 'doubles',
+                      label: 'Find duplicates',
+                      icon: MergeIcon,
+                      onClick: () => setDoubles(true),
                     },
                   ]
                 : []),
@@ -416,6 +454,7 @@ export default function CustomersHubPage() {
           )}
         </ErpColumns>
       </ErpStack>
+      {doubles && <DoublesSheet onClose={() => setDoubles(false)} />}
     </ErpPage>
   );
 }

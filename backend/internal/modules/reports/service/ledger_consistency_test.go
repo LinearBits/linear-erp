@@ -294,6 +294,8 @@ func TestGetTaxSummary_BreakdownReconcilesToLedger(t *testing.T) {
 	vat("vat_out", 6, 0, "sale")         // ... voided
 	vat("vat_out", 3, 0, "return")       // POS return on S-1
 	vat("vat_out", 14, 0, "credit_note") // credit note on INV-1
+	vat("vat_out", 0, 8, "deposit")      // deposit whose tax is due now ...
+	vat("vat_out", 3, 0, "deposit")      // ... partly invoiced
 	vat("vat_out", 2, 0, "manual")       // manual correction
 	vat("vat_in", 70, 0, "purchase")     // bill
 	vat("vat_in", 5, 0, "expense")       // expense
@@ -311,16 +313,16 @@ func TestGetTaxSummary_BreakdownReconcilesToLedger(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !near(tax.OutputTaxCollected, 136) || !near(tax.InputTaxPaid, 74) || !near(tax.NetTaxLiability, 62) {
-		t.Fatalf("headline = out %v in %v net %v, want 136/74/62", tax.OutputTaxCollected, tax.InputTaxPaid, tax.NetTaxLiability)
+	if !near(tax.OutputTaxCollected, 141) || !near(tax.InputTaxPaid, 74) || !near(tax.NetTaxLiability, 67) {
+		t.Fatalf("headline = out %v in %v net %v, want 141/74/67", tax.OutputTaxCollected, tax.InputTaxPaid, tax.NetTaxLiability)
 	}
-	if !near(tax.InvoiceTaxCollected, 155) || !near(tax.CreditNoteTax, 17) || !near(tax.OtherOutputTax, -2) {
-		t.Errorf("output lines = sales %v, returns %v, other %v; want 155/17/-2", tax.InvoiceTaxCollected, tax.CreditNoteTax, tax.OtherOutputTax)
+	if !near(tax.InvoiceTaxCollected, 155) || !near(tax.CreditNoteTax, 17) || !near(tax.DepositTax, 5) || !near(tax.OtherOutputTax, -2) {
+		t.Errorf("output lines = sales %v, returns %v, deposits %v, other %v; want 155/17/5/-2", tax.InvoiceTaxCollected, tax.CreditNoteTax, tax.DepositTax, tax.OtherOutputTax)
 	}
 	if !near(tax.InvoiceTaxPaid, 75) || !near(tax.OtherInputTax, -1) {
 		t.Errorf("input lines = purchases %v, other %v; want 75/-1", tax.InvoiceTaxPaid, tax.OtherInputTax)
 	}
-	if !near(tax.InvoiceTaxCollected-tax.CreditNoteTax+tax.OtherOutputTax, tax.OutputTaxCollected) ||
+	if !near(tax.InvoiceTaxCollected-tax.CreditNoteTax+tax.DepositTax+tax.OtherOutputTax, tax.OutputTaxCollected) ||
 		!near(tax.InvoiceTaxPaid+tax.OtherInputTax, tax.InputTaxPaid) {
 		t.Errorf("tax lines do not add up to the headline: %+v", tax)
 	}

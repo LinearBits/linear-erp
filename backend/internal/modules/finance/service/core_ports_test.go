@@ -2,6 +2,7 @@ package service
 
 import (
 	"context"
+	"time"
 
 	financerepo "github.com/LinearBits/linear-erp/internal/modules/finance/repository"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
@@ -47,6 +48,10 @@ func (noBudgets) BudgetLinesForYear(context.Context, string, string, int) ([]plu
 // tax entries to record or void.
 type noTaxRules struct {
 	plugincaps.TaxCalculationPort
+}
+
+func (noTaxRules) PastLineTaxes(_ context.Context, _ []plugincaps.LineTaxInput, _, _ time.Time) ([]plugincaps.PastLineTaxes, error) {
+	return nil, nil
 }
 
 func (noTaxRules) LineTaxes(_ context.Context, lines []plugincaps.LineTaxInput) ([]plugincaps.LineTax, error) {

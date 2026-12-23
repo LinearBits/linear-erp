@@ -51,7 +51,7 @@ func TestPlatformTenantsCountEmployeesThroughHR(t *testing.T) {
 	employeeCount := func(capabilities pluginkit.ServiceRegistry) any {
 		t.Helper()
 		reg := functions.NewRegistry()
-		RegisterFunctions(reg, rls, nil, capabilities)
+		RegisterFunctions(reg, rls, nil, capabilities, nil)
 		list, err := reg.Dispatch(operator, "getPlatformTenants", []byte(`{}`))
 		if err != nil {
 			t.Fatalf("operator tenant list: %v", err)

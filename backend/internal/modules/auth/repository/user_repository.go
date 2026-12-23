@@ -5,6 +5,8 @@ import (
 
 	"github.com/LinearBits/linear-erp/internal/modules/auth/types"
 	"github.com/LinearBits/linear-erp/internal/platform/authcore/claims"
+	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
+	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 )
 
 // UserRepository defines persistence for users and user-company access.
@@ -52,6 +54,8 @@ type UserRepository interface {
 	) ([]types.User, int64, error)
 	// GetEffectiveRoleForUser returns the highest-privilege role for the user from user_roles (auth_user_id) only.
 	GetEffectiveRoleForUser(ctx context.Context, userID string) (string, error)
+	// GetEffectiveRolesForUser returns the types of all of them, strongest first.
+	GetEffectiveRolesForUser(ctx context.Context, userID string) ([]string, error)
 	// GetResolvedRoleIdentity returns the full role identity (role_type, base_role_type, company_id, role_id)
 	// for enriched JWT claims. Returns nil when no active role is found.
 	GetResolvedRoleIdentity(ctx context.Context, userID string) (*ResolvedRoleIdentity, error)
@@ -60,6 +64,9 @@ type UserRepository interface {
 	// GetRoleForCompany returns the role identity for a specific user + company combination.
 	// Used by switch-company to issue a correctly scoped token.
 	GetRoleForCompany(ctx context.Context, userID, companyID string) (*ResolvedRoleIdentity, error)
+	// GetRolesForCompany returns every role the user acts under there,
+	// strongest first, the ones covering every company included.
+	GetRolesForCompany(ctx context.Context, userID, companyID string) ([]plugincaps.CompanyRole, error)
 	// ResolveTenantForUser returns the tenant_id from the user's most recent active user_roles record.
 	// Used as a fallback when the user row itself has a NULL tenant_id.
 	ResolveTenantForUser(ctx context.Context, userID string) (string, error)
@@ -95,10 +102,23 @@ type UserRepository interface {
 }
 
 // ResolvedRoleIdentity holds the full role context resolved from user_roles,
-// used to populate enriched JWT claims.
+// used to populate enriched JWT claims. Its own fields are the strongest role.
 type ResolvedRoleIdentity struct {
 	RoleType     string
 	BaseRoleType string
 	CompanyID    string
 	RoleID       string
+	// WarehouseIDs limits this role to these branches; empty means all.
+	WarehouseIDs []string
+	// Others are the further roles held there, strongest first.
+	Others []tenant.RoleGrant
+}
+
+// Grants are all the roles of the identity, strongest first.
+func (ri *ResolvedRoleIdentity) Grants() []tenant.RoleGrant {
+	if ri == nil {
+		return nil
+	}
+	main := tenant.RoleGrant{Role: ri.RoleType, RoleID: ri.RoleID, BaseRoleType: ri.BaseRoleType, WarehouseIDs: ri.WarehouseIDs}
+	return tenant.GrantsIn(main, ri.Others, ri.CompanyID)
 }

@@ -87,6 +87,17 @@ func (e *unavailableError) Unwrap() []error {
 // A capability that is not registered resolves to the same unavailable error
 // as a disabled provider: the providing module is not running in this process.
 func Resolve[T any](ctx context.Context, reg ServiceRegistry, capability string) (T, error) {
+	return resolve[T](ctx, reg, capability, false)
+}
+
+// ResolveToUndo is Resolve for taking back or finishing what the providing app
+// did before: it answers also while the app is switched off, because nothing
+// asks again when it is switched on. Never use it to start something new.
+func ResolveToUndo[T any](ctx context.Context, reg ServiceRegistry, capability string) (T, error) {
+	return resolve[T](ctx, reg, capability, true)
+}
+
+func resolve[T any](ctx context.Context, reg ServiceRegistry, capability string, alsoOff bool) (T, error) {
 	var zero T
 	if reg == nil {
 		return zero, apperr.Internal(fmt.Sprintf("capability %q: no service registry", capability), nil)
@@ -103,7 +114,7 @@ func Resolve[T any](ctx context.Context, reg ServiceRegistry, capability string)
 			)
 			return zero, fmt.Errorf("capability %q: %w", capability, err)
 		}
-		if gate := h.enablementGate.Load(); gate != nil {
+		if gate := h.enablementGate.Load(); gate != nil && !alsoOff {
 			if err := (*gate)(ctx, capability); err != nil {
 				if errors.Is(err, ErrProviderDisabled) {
 					return zero, &unavailableError{capability: capability, detail: "provider disabled"}
@@ -218,23 +229,36 @@ var (
 	SystemLookupCapability           = CapabilityRef[plugincaps.SystemLookupPort](plugincaps.CapSystemLookup)
 	HRLookupCapability               = CapabilityRef[plugincaps.HRLookupPort](plugincaps.CapHRLookup)
 	HRCalendarCapability             = CapabilityRef[plugincaps.HRCalendarPort](plugincaps.CapHRCalendar)
+	HRAttendanceCapability           = CapabilityRef[plugincaps.HRAttendancePort](plugincaps.CapHRAttendance)
+	HRLeavingCapability              = CapabilityRef[plugincaps.HRLeavingPort](plugincaps.CapHRLeaving)
+	CommissionPayrollCapability      = CapabilityRef[plugincaps.CommissionPayrollPort](plugincaps.CapCommissionPayroll)
 	ReportsGenerationCapability      = CapabilityRef[plugincaps.ReportsGenerationPort](plugincaps.CapReportsGeneration)
 	WebhooksDeliveryCapability       = CapabilityRef[plugincaps.WebhooksDeliveryPort](plugincaps.CapWebhooksDelivery)
 	InventoryStockCapability         = CapabilityRef[plugincaps.InventoryPort](plugincaps.CapInventoryStock)
 	InvoiceStockCapability           = CapabilityRef[plugincaps.InvoiceStockPort](plugincaps.CapInvoiceStock)
+	InvoiceUnitsCapability           = CapabilityRef[plugincaps.InvoiceUnitsPort](plugincaps.CapInvoiceUnits)
 	SalesOrderStockCapability        = CapabilityRef[plugincaps.SalesOrderStockPort](plugincaps.CapSalesOrderStock)
+	OrderQuotesCapability            = CapabilityRef[plugincaps.OrderQuotePort](plugincaps.CapOrderQuotes)
+	OnlineOrdersCapability           = CapabilityRef[plugincaps.OnlineOrderSalesPort](plugincaps.CapOnlineOrders)
 	TicketBillingCapability          = CapabilityRef[plugincaps.SourceBillingPort](plugincaps.CapTicketBilling)
 	BookingBillingCapability         = CapabilityRef[plugincaps.SourceBillingPort](plugincaps.CapBookingBilling)
+	MembershipBillingCapability      = CapabilityRef[plugincaps.SourceBillingPort](plugincaps.CapMembershipBilling)
+	MembershipTiersCapability        = CapabilityRef[plugincaps.MembershipTiersPort](plugincaps.CapMembershipTiers)
 	InventoryLookupCapability        = CapabilityRef[plugincaps.InventoryLookupPort](plugincaps.CapInventoryLookup)
 	POSSessionOpsCapability          = CapabilityRef[plugincaps.POSSessionOpsPort](plugincaps.CapPOSSessionOps)
 	SalesPolicyCapability            = CapabilityRef[plugincaps.SalesPolicyPort](plugincaps.CapSalesPolicy)
 	SalesCheckoutCapability          = CapabilityRef[plugincaps.SalesCheckoutPort](plugincaps.CapSalesCheckout)
+	VisitDepositsCapability          = CapabilityRef[plugincaps.VisitDepositsPort](plugincaps.CapVisitDeposits)
+	BookingRefundsCapability         = CapabilityRef[plugincaps.BookingRefundsPort](plugincaps.CapBookingRefunds)
 	ReturnsProcessCapability         = CapabilityRef[plugincaps.ReturnsProcessPort](plugincaps.CapReturnsProcess)
+	ReturnSettlementCapability       = CapabilityRef[plugincaps.ReturnSettlementPort](plugincaps.CapReturnSettlement)
 	WorkflowCapability               = CapabilityRef[plugincaps.WorkflowExecutePort](plugincaps.CapWorkflow)
 	FinancePostCapability            = CapabilityRef[plugincaps.FinancePostPort](plugincaps.CapFinancePost)
 	JournalRequestsCapability        = CapabilityRef[plugincaps.JournalRequestsPort](plugincaps.CapJournalRequests)
 	FinanceLookupCapability          = CapabilityRef[plugincaps.FinanceLookupPort](plugincaps.CapFinanceLookup)
 	FinanceReceivablesCapability     = CapabilityRef[plugincaps.FinanceReceivablesPort](plugincaps.CapFinanceReceivables)
+	DepositHoldingCapability         = CapabilityRef[plugincaps.DepositHoldingPort](plugincaps.CapDepositHolding)
+	OrderDepositsCapability          = CapabilityRef[plugincaps.OrderDepositsPort](plugincaps.CapOrderDeposits)
 	CurrencyExchangeCapability       = CapabilityRef[plugincaps.CurrencyExchangePort](plugincaps.CapCurrencyExchange)
 	TaxCalculationCapability         = CapabilityRef[plugincaps.TaxCalculationPort](plugincaps.CapTaxCalculation)
 	SalesLoyaltyCapability           = CapabilityRef[plugincaps.SalesLoyaltyPort](plugincaps.CapSalesLoyalty)

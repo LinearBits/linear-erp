@@ -4,7 +4,7 @@ import {
   DownloadIcon,
   ImagePlusIcon,
   LayoutGridIcon,
-  ListIcon as ListIcon,
+  ListIcon,
   PackageIcon,
   PlusIcon,
   Rows3Icon,

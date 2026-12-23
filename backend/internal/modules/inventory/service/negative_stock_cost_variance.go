@@ -59,6 +59,7 @@ func (s *DefaultService) postNegativeStockCostVariance(ctx context.Context, scop
 		ReferenceType: cmd.ReferenceType,
 		ReferenceID:   cmd.ReferenceID,
 		Lines:         lines,
+		CostSource:    plugincaps.CostSource{WarehouseID: cmd.WarehouseID},
 	})
 	return err
 }

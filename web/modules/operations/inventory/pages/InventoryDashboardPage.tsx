@@ -29,6 +29,7 @@ import { str } from '@erp/kit/supplyStock';
 import { callErpFunction, listEntities } from '@erp-platform/api/client';
 import { useErpResource } from '@erp-platform/api/useErpResource';
 import { useErpCan, useErpCurrency } from '@erp/hooks/useErpSession';
+import { useOwnBranches } from '@erp/hooks/useRoleView';
 import { useQueryParam } from '@erp/hooks/useQueryParam';
 import { useScreenPref } from '@erp/hooks/useScreenPref';
 import { StatTile } from '@erp/components/charts/StatParts';
@@ -124,7 +125,10 @@ export default function InventoryDashboardPage() {
   const [range, setRange] = useScreenPref<DashboardRange>('range', '14', {
     allowed: RANGE_VALUES,
   });
-  const [warehouseId, setWarehouseId] = useQueryParam('warehouse', '');
+  const [chosenWarehouse, setWarehouseId] = useQueryParam('warehouse', '');
+  const ownBranches = useOwnBranches();
+  // The server totals one branch at a time for somebody held to several.
+  const warehouseId = chosenWarehouse || (ownBranches.length > 1 ? (ownBranches[0] ?? '') : '');
   const [pickedWarehouse, setPickedWarehouse] = useState(false);
   const [allShortcutsOpen, setAllShortcutsOpen] = useScreenPref<boolean>('shortcutsAll', false);
   const canSeeWarehouses = can('warehouse:view');
@@ -184,7 +188,11 @@ export default function InventoryDashboardPage() {
                   setPickedWarehouse(true);
                 }}
               >
-                <option value="">All warehouses</option>
+                {ownBranches.length < 2 && (
+                  <option value="">
+                    {ownBranches.length === 1 ? 'Your warehouse' : 'All warehouses'}
+                  </option>
+                )}
                 {warehouseId && !selectedWarehouse && (
                   <option value={warehouseId}>{warehouseLabel}</option>
                 )}
@@ -289,7 +297,9 @@ export default function InventoryDashboardPage() {
           </KpiRow>
         )}
 
-        {can('stocklevel:view') && <RefusedStockPanel canEdit={can('stocklevel:edit')} />}
+        {can('stocklevel:view') && ownBranches.length === 0 && (
+          <RefusedStockPanel canEdit={can('stocklevel:edit')} />
+        )}
 
         {links.length > 0 && (
           <ErpSection

@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { CheckCircle2Icon } from 'lucide-react';
+import { CheckCircle2Icon, FileQuestionIcon } from 'lucide-react';
 import { chromeText, cn, EmptyState, Skeleton } from '@linearbits/sdk/ui';
 import { erpModulePath } from '@erp/erpPaths';
 import type { ErpRecord } from '@erp/kit/entity';
@@ -9,17 +9,21 @@ import { ButtonLink } from '@erp/components/ButtonLink';
 import { LoadFailed } from '@erp/components/CommerceBlocks';
 import { ErpStack } from '@erp/components/PageKit';
 import { Sheet } from '@erp/components/Sheet';
-import { parseErrorLog, recordText } from '../lib/importMonitor';
+import { parseErrorLog, recordText, runsOnServer } from '../lib/importMonitor';
+import { ImportOutcome } from './ImportOutcome';
 
-/** The rows an import left out, read from its `error_log` when the sheet opens. */
+/**
+ * One import: how it went, the rows it left out, and the way to undo it. One
+ * the browser ran, before the server did, only has the rows left out in its
+ * `error_log`.
+ */
 export function ImportLogSheet({
-  record,
+  id,
   onClose,
 }: {
-  readonly record: ErpRecord | null;
+  readonly id: string;
   readonly onClose: () => void;
 }) {
-  const id = record?.id;
   const log = useErpResource(
     id ? `entity:ImportHistory:log:${id}` : null,
     async (signal) =>
@@ -27,18 +31,27 @@ export function ImportLogSheet({
         await listEntities('ImportHistory', {
           size: 1,
           filter: { id },
-          fields: ['id', 'error_log'],
+          fields: [
+            'id',
+            'file_name',
+            'entity_label',
+            'entity',
+            'successful_records',
+            'failed_records',
+            'error_log',
+          ],
           signal,
         })
       ).items[0] ?? null,
   );
+  const record: ErpRecord | null = log.data ?? null;
   const errors = useMemo(() => parseErrorLog(log.data?.['error_log']), [log.data]);
 
   return (
     <Sheet
-      open={record !== null}
+      open={id !== ''}
       onClose={onClose}
-      title={record ? `Rows left out of ${recordText(record, 'file_name') || 'the import'}` : ''}
+      title={(record && recordText(record, 'file_name')) || 'Import'}
       subtitle={record ? recordText(record, 'entity_label') : undefined}
       footer={
         id ? (
@@ -51,13 +64,21 @@ export function ImportLogSheet({
       }
     >
       {log.error && !log.data ? (
-        <LoadFailed what="the log" error={log.error} onRetry={log.reload} />
-      ) : log.loading && !log.data ? (
-        <ErpStack tight role="status" aria-label="Loading the log">
+        <LoadFailed what="the import" error={log.error} onRetry={log.reload} />
+      ) : log.data === undefined ? (
+        <ErpStack tight role="status" aria-label="Loading the import">
           {[0, 1, 2, 3].map((i) => (
             <Skeleton key={i} className="h-4 w-full" />
           ))}
         </ErpStack>
+      ) : record === null ? (
+        <EmptyState
+          icon={<FileQuestionIcon />}
+          title="This import is not there"
+          hint="It may have been deleted."
+        />
+      ) : runsOnServer(record) ? (
+        <ImportOutcome id={id} record={record} />
       ) : errors.length === 0 ? (
         <EmptyState
           icon={<CheckCircle2Icon />}

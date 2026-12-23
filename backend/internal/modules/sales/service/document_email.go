@@ -1,30 +1,27 @@
 package service
 
 import (
-	"bytes"
 	"context"
-	"html/template"
 	"log/slog"
-	"math"
-	"strconv"
+	"slices"
 	"strings"
-	"time"
 
 	"github.com/LinearBits/linear-erp/internal/pkg/conv"
 	"github.com/LinearBits/linear-erp/internal/platform/crud"
 	"github.com/LinearBits/linear-erp/internal/platform/db"
-	"github.com/LinearBits/linear-erp/internal/platform/docpricing"
+	"github.com/LinearBits/linear-erp/internal/platform/documents"
+	"github.com/LinearBits/linear-erp/internal/platform/email"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/logging"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
 	"github.com/LinearBits/linear-erp/internal/platform/pluginkit"
-	"github.com/LinearBits/linear-erp/internal/platform/salessettings"
 )
 
 // EmailSalesDocumentRequest sends one quotation, sales order or issued sales
 // invoice (or credit note) to the customer, or a customer's statement
-// (document "statement", ID the customer, over PeriodFrom..PeriodTo). To
-// defaults to the customer's email address.
+// (document "statement", ID the customer, over PeriodFrom..PeriodTo). To holds
+// one or more addresses and defaults to the people who get the customer's
+// invoices (for an invoice or a statement), else to the customer's own address.
 type EmailSalesDocumentRequest struct {
 	Document   string `json:"document"`
 	ID         string `json:"id"`
@@ -40,27 +37,14 @@ type EmailSalesDocumentResponse struct {
 	To             string `json:"to"`
 	Number         string `json:"number"`
 	DocumentStatus string `json:"document_status"`
+	// NotDelivered are the addresses the mail server refused while it took others.
+	NotDelivered string `json:"not_delivered,omitempty"`
 }
 
-// emailedDocument is what differs between the documents that can be emailed.
-type emailedDocument struct {
-	entity, permission, title, numberField, dateField, discountField, taxField string
-}
-
-var emailedDocuments = map[string]emailedDocument{
-	"quotation":   {entityQuotation, "quotation", "Quotation", "quotation_number", "created_at", "discount_amount", "tax_amount"},
-	"sales_order": {entitySalesOrder, "salesorder", "Sales order", "order_number", "order_date", "discount_amount", "tax_amount"},
-	"invoice":     {"Invoice", "invoice", "Invoice", "invoice_number", "invoice_date", "discount", "tax"},
-}
-
-// EmailSalesDocument renders the document as HTML and sends it. Emailing a
+// EmailSalesDocument sends the document as an email with its PDF. Emailing a
 // draft quotation is sending it: the quotation becomes sent once the mail has
 // gone (when the caller may edit quotations), so a failed send changes
 // nothing. A draft invoice has no number yet and is not sent.
-//
-// The mail goes out between two short transactions, never inside one: a slow
-// mail server used to hold the document's row lock (and a pooled connection)
-// for the whole send, so a payment or a confirmation of it waited.
 func (s *DefaultService) EmailSalesDocument(ctx context.Context, req EmailSalesDocumentRequest) (*EmailSalesDocumentResponse, error) {
 	id := strings.TrimSpace(req.ID)
 	if strings.TrimSpace(req.Document) == "statement" {
@@ -70,7 +54,7 @@ func (s *DefaultService) EmailSalesDocument(ctx context.Context, req EmailSalesD
 		req.ID = id
 		return s.emailCustomerStatement(ctx, req)
 	}
-	doc, ok := emailedDocuments[strings.TrimSpace(req.Document)]
+	doc, ok := paperKinds[strings.TrimSpace(req.Document)]
 	if !ok {
 		return nil, apperr.Validation("document must be quotation, sales_order, invoice or statement")
 	}
@@ -86,11 +70,81 @@ func (s *DefaultService) EmailSalesDocument(ctx context.Context, req EmailSalesD
 	if s.mailer == nil || !s.mailer.Available() {
 		return nil, apperr.NotImplemented("Email delivery is not configured")
 	}
-	out := &EmailSalesDocumentResponse{Status: "sent"}
-	var subject, html string
-	var sentRevision time.Time
-	sendsDraftQuotation := false
-	// The document as it stands under its row lock: checked and rendered.
+	typed := strings.TrimSpace(req.To) != ""
+	letter, err := s.draftDocumentEmail(ctx, doc, id, documentMail{to: req.To}, func(ctx context.Context, row map[string]any) bool {
+		return authz.PassesDataScope(plugincaps.WithRecordAction(ctx, plugincaps.ActionEdit), doc.entity, row)
+	})
+	if err != nil {
+		return nil, err
+	}
+	if typed {
+		var alsoPrinted []string
+		if letter.attachXML {
+			alsoPrinted = plugincaps.EInvoiceCustomerFields
+		}
+		if err := s.checkReadsPaper(ctx, doc, letter.row, alsoPrinted...); err != nil {
+			s.dropMailLink(ctx, letter.link)
+			return nil, err
+		}
+	}
+	var reached []string
+	if doc.entity == "Invoice" {
+		reached, err = s.sendInvoiceByHand(ctx, letter)
+	} else {
+		reached, err = s.sendDocumentEmail(ctx, letter, "")
+	}
+	if len(reached) == 0 {
+		s.dropMailLink(ctx, letter.link)
+		return nil, err
+	}
+	out := &EmailSalesDocumentResponse{Status: "sent", Number: letter.paper.Number, DocumentStatus: letter.status()}
+	out.addressed(letter.to, reached, func(to string) string {
+		if typed {
+			return to
+		}
+		return plugincaps.ShownCustomerEmail(ctx, authz, to)
+	})
+	if doc.entity == entityQuotation && out.DocumentStatus == quotationDraft {
+		s.markQuotationSent(ctx, letter, out)
+	}
+	return out, nil
+}
+
+// addressed says who got the mail and who did not, as shown lets the caller read it.
+func (r *EmailSalesDocumentResponse) addressed(to, reached []string, shown func(string) string) {
+	r.To = shown(strings.Join(reached, ", "))
+	missed := slices.DeleteFunc(slices.Clone(to), func(address string) bool { return slices.Contains(reached, address) })
+	r.NotDelivered = shown(strings.Join(missed, ", "))
+}
+
+// documentEmail is a document ready to send: as it stood under its row lock,
+// checked and rendered.
+type documentEmail struct {
+	kind          paperKind
+	row           map[string]any
+	paper         *paper
+	to            []string
+	subject, html string
+	// link opens the document from the email; nil while links are off.
+	link *mailLink
+	// attachXML sends the electronic form of an invoice beside its PDF.
+	attachXML bool
+}
+
+// documentMail is where a document goes: to, or where the customer has such
+// documents sent when that is empty. key names an email that is tried until it
+// goes, "" one that is sent once.
+type documentMail struct{ to, key string }
+
+func (l *documentEmail) id() string     { return conv.AsString(l.row["id"]) }
+func (l *documentEmail) status() string { return strings.ToLower(conv.AsString(l.row["status"])) }
+
+// draftDocumentEmail reads the document under its row lock, checks that it may
+// be sent and renders its email. may is
+// whether the caller's roles let them act on this document; nil for a send the
+// company set up, which no person makes.
+func (s *DefaultService) draftDocumentEmail(ctx context.Context, doc paperKind, id string, mail documentMail, may func(ctx context.Context, row map[string]any) bool) (*documentEmail, error) {
+	out := &documentEmail{kind: doc}
 	err := s.withTx(ctx, func(txCtx context.Context, _ db.Tx) error {
 		port := s.Repo()
 		locked, _, err := port.ListForUpdate(txCtx, doc.entity, map[string]any{"id": id}, 1, 0)
@@ -100,20 +154,16 @@ func (s *DefaultService) EmailSalesDocument(ctx context.Context, req EmailSalesD
 		if len(locked) == 0 {
 			return apperr.NotFound(doc.entity, id)
 		}
-		row := locked[0]
-		status := strings.ToLower(conv.AsString(row["status"]))
-		title := doc.title
-		if doc.entity == "Invoice" {
-			switch conv.AsString(row["invoice_type"]) {
-			case "sales":
-			case "credit_note":
-				title = "Credit note"
-			default:
-				return apperr.Validation("only a customer invoice or credit note can be emailed")
-			}
-			if status == "draft" {
-				return apperr.Conflict("issue the invoice before emailing it")
-			}
+		out.row = locked[0]
+		if may != nil && !may(txCtx, out.row) {
+			return apperr.Forbidden("record outside data scope")
+		}
+		status := out.status()
+		if err := checkSalesDocument(doc, out.row); err != nil {
+			return err
+		}
+		if doc.entity == "Invoice" && status == "draft" {
+			return apperr.Conflict("issue the invoice before emailing it")
 		}
 		if status == "cancelled" || status == "voided" {
 			return apperr.Conflict("a " + status + " document is not emailed")
@@ -123,44 +173,113 @@ func (s *DefaultService) EmailSalesDocument(ctx context.Context, req EmailSalesD
 				return apperr.Conflict("the quotation's validity period has ended")
 			}
 			if status == quotationDraft {
-				if err := checkQuotationReady(txCtx, port, row, s.deps.Now(txCtx)); err != nil {
+				if err := checkQuotationReady(txCtx, port, out.row, s.deps.Now(txCtx)); err != nil {
 					return err
 				}
 			}
 		}
-		to := strings.TrimSpace(req.To)
+		to := strings.TrimSpace(mail.to)
 		if to == "" {
-			to, err = s.customerEmail(txCtx, conv.AsString(row["customer_id"]))
+			to, err = s.customerAddresses(txCtx, conv.AsString(out.row["customer_id"]), doc.entity == "Invoice")
 			if err != nil {
 				return err
 			}
 		}
-		if to, err = receiptRecipient(to); err != nil {
+		if out.to, err = documentRecipients(to); err != nil {
 			return err
 		}
-		body, number, err := s.renderSalesDocumentEmail(txCtx, doc, title, row)
+		if out.paper, err = s.paperOf(txCtx, doc, out.row); err != nil {
+			return err
+		}
+		out.attachXML = out.paper.attachXML
+		// Emailing a draft quotation is sending it.
+		out.paper.Mark = ""
+		out.subject = strings.TrimSpace(out.paper.Title + " " + out.paper.Number)
+		if out.paper.Seller.Name != "" {
+			out.subject = out.paper.Seller.Name + ": " + out.subject
+		}
+		link, err := s.documentLink(txCtx, doc.document(), out.row)
 		if err != nil {
 			return err
 		}
-		out.To, out.Number, out.DocumentStatus = to, number, status
-		subject, html = title+" "+number, body
-		sendsDraftQuotation = doc.entity == entityQuotation && status == quotationDraft
-		sentRevision = conv.ToTime(row["updated_at"])
-		return nil
+		if out.link, err = s.linkForMail(txCtx, link, strings.Join(out.to, ", "), mail.key); err != nil {
+			return err
+		}
+		body := documents.Email{Totals: out.paper.settled}
+		if out.link != nil {
+			body.Button, body.Until = out.link.email.Button, out.link.email.Until
+		}
+		out.html, err = out.paper.HTML(body)
+		return err
 	})
 	if err != nil {
 		return nil, err
 	}
-	if err := s.mailer.SendRaw(ctx, out.To, subject, html); err != nil {
+	return out, nil
+}
+
+// sendDocumentEmail sends the email with the document's PDF and returns the
+// addresses it went to. key names the email, so that asking for the same one
+// again does not send it twice.
+//
+// The mail goes out between two short transactions, never inside one: a slow
+// mail server used to hold the document's row lock (and a pooled connection)
+// for the whole send, so a payment or a confirmation of it waited.
+func (s *DefaultService) sendDocumentEmail(ctx context.Context, letter *documentEmail, key string) ([]string, error) {
+	pdf, err := s.sentCopy(ctx, letter.kind, letter.row)
+	if err != nil {
+		return nil, err
+	}
+	firstTime := pdf == nil
+	if firstTime {
+		if pdf, err = s.drawPaper(ctx, letter.paper); err != nil {
+			return nil, err
+		}
+	}
+	attachments := []email.Attachment{pdf.Attachment()}
+	if letter.attachXML {
+		file, err := s.electronicInvoice(ctx, letter.id(), firstTime)
+		if err != nil {
+			return nil, err
+		}
+		attachments = append(attachments, email.Attachment{Filename: file.Name, ContentType: file.ContentType, Content: file.Content})
+	}
+	reached, err := email.SendEach(ctx, s.mailer.SendAsCompany, email.Message{
+		FromName: letter.paper.Seller.Name, ReplyTo: letter.paper.Seller.Email,
+		Subject: letter.subject, HTML: letter.html, Attachments: attachments, IdempotencyKey: key,
+	}, letter.to)
+	if err != nil {
 		logging.InfraEvent(ctx, slog.LevelError, "sales.document.email_failed",
-			slog.String("document", req.Document), slog.String("id", id), logging.ErrorAttr(err))
-		return nil, apperr.Internal("email delivery failed", err)
+			slog.String("document", letter.kind.title), slog.String("id", letter.id()),
+			slog.Int("addresses", len(letter.to)), slog.Int("reached", len(reached)), logging.ErrorAttr(err))
+		err = email.DeliveryFailed(err)
 	}
-	if !sendsDraftQuotation {
-		return out, nil
+	if len(reached) > 0 && letter.kind.entity == "Invoice" {
+		s.keepSentInvoice(context.WithoutCancel(ctx), letter.id(), pdf)
 	}
-	// The quotation went out: it is sent, unless someone moved it on meanwhile.
-	err = s.withTx(ctx, func(txCtx context.Context, _ db.Tx) error {
+	return reached, err
+}
+
+// electronicInvoice is the XML that goes out with the invoice. The company
+// asked for it on every one, so an invoice that has none is not sent.
+func (s *DefaultService) electronicInvoice(ctx context.Context, invoiceID string, firstTime bool) (*plugincaps.EInvoiceFile, error) {
+	maker, ok, err := pluginkit.ResolveOptional(ctx, s.deps.Registry, pluginkit.EInvoiceCapability)
+	if err != nil {
+		return nil, err
+	}
+	if !ok {
+		return nil, apperr.Conflict("Invoices are emailed with their electronic form, and Finance, which makes it, is switched off")
+	}
+	return maker.EInvoiceFile(ctx, invoiceID, firstTime)
+}
+
+// markQuotationSent moves the draft quotation that went out to sent, unless
+// someone moved it on meanwhile. The customer has it either way: a status that
+// cannot move is logged rather than failing a send that happened, because a
+// retry would mail it twice.
+func (s *DefaultService) markQuotationSent(ctx context.Context, letter *documentEmail, out *EmailSalesDocumentResponse) {
+	id, revision := letter.id(), conv.ToTime(letter.row["updated_at"])
+	err := s.withTx(ctx, func(txCtx context.Context, _ db.Tx) error {
 		port := s.Repo()
 		locked, _, err := port.ListForUpdate(txCtx, entityQuotation, map[string]any{"id": id}, 1, 0)
 		if err != nil || len(locked) == 0 {
@@ -171,7 +290,7 @@ func (s *DefaultService) EmailSalesDocument(ctx context.Context, req EmailSalesD
 			out.DocumentStatus = status
 			return nil
 		}
-		if !conv.ToTime(row["updated_at"]).Equal(sentRevision) {
+		if !conv.ToTime(row["updated_at"]).Equal(revision) {
 			return nil
 		}
 		sent, err := port.Update(txCtx, entityQuotation, id, map[string]any{"status": "sent"})
@@ -185,16 +304,14 @@ func (s *DefaultService) EmailSalesDocument(ctx context.Context, req EmailSalesD
 		return nil
 	})
 	if err != nil {
-		// The customer has the quotation; only its status did not move. Say
-		// so in the log and answer with the status it still has rather than
-		// fail a send that happened (a retry would mail it twice).
 		logging.InfraEvent(ctx, slog.LevelError, "sales.document.email_status_failed",
-			slog.String("document", req.Document), slog.String("id", id), logging.ErrorAttr(err))
+			slog.String("document", letter.kind.title), slog.String("id", id), logging.ErrorAttr(err))
 	}
-	return out, nil
 }
 
-func (s *DefaultService) customerEmail(ctx context.Context, customerID string) (string, error) {
+// customerAddresses is where the document's customer is written to: for an
+// invoice the people who get their invoices, else the customer's own address.
+func (s *DefaultService) customerAddresses(ctx context.Context, customerID string, invoices bool) (string, error) {
 	if strings.TrimSpace(customerID) == "" || s.customerLookup == nil {
 		return "", apperr.Validation("the document has no customer; enter an address to send it to")
 	}
@@ -202,154 +319,24 @@ func (s *DefaultService) customerEmail(ctx context.Context, customerID string) (
 	if err != nil {
 		return "", err
 	}
-	if customer == nil || strings.TrimSpace(customer.Email) == "" {
-		return "", apperr.Validation("the customer has no email address; enter one to send it to")
-	}
-	return customer.Email, nil
-}
-
-type emailLine struct {
-	Name, Quantity, Price, Discount, Amount string
-}
-
-type emailTotal struct {
-	Label, Amount string
-	Strong        bool
-}
-
-type emailView struct {
-	Company, Title, Number, Customer, CustomerTaxID, Date, Due, DueLabel string
-	Lines                                                                []emailLine
-	Totals                                                               []emailTotal
-	Notes                                                                string
-	// Terms are the quotation's terms; Footer the company's invoice footer
-	// (Settings > Sales & CRM).
-	Terms, Footer string
-}
-
-var salesDocumentEmailTemplate = template.Must(template.New("doc").Parse(`<!doctype html>
-<html><body style="font-family:Arial,Helvetica,sans-serif;color:#111;font-size:13px;margin:0;padding:24px">
-<div style="max-width:640px;margin:0 auto">
-<p style="margin:0;color:#555">{{.Company}}</p>
-<h2 style="margin:4px 0 12px;font-size:18px">{{.Title}} {{.Number}}</h2>
-<p style="margin:0 0 12px">{{if .Customer}}To: {{.Customer}}<br>{{end}}{{if .CustomerTaxID}}Tax ID: {{.CustomerTaxID}}<br>{{end}}Date: {{.Date}}{{if .Due}}<br>{{.DueLabel}}: {{.Due}}{{end}}</p>
-<table style="width:100%;border-collapse:collapse" cellpadding="6">
-<tr style="background:#f3f4f6;text-align:left"><th>Item</th><th style="text-align:right">Qty</th><th style="text-align:right">Price</th><th style="text-align:right">Discount</th><th style="text-align:right">Amount</th></tr>
-{{range .Lines}}<tr style="border-bottom:1px solid #e5e7eb"><td>{{.Name}}</td><td style="text-align:right">{{.Quantity}}</td><td style="text-align:right">{{.Price}}</td><td style="text-align:right">{{.Discount}}</td><td style="text-align:right">{{.Amount}}</td></tr>
-{{end}}</table>
-<table style="width:100%;margin-top:12px" cellpadding="4">
-{{range .Totals}}<tr><td style="text-align:right;width:80%">{{if .Strong}}<b>{{.Label}}</b>{{else}}{{.Label}}{{end}}</td><td style="text-align:right">{{if .Strong}}<b>{{.Amount}}</b>{{else}}{{.Amount}}{{end}}</td></tr>
-{{end}}</table>
-{{if .Notes}}<p style="margin-top:16px;white-space:pre-wrap;color:#555">{{.Notes}}</p>{{end}}
-{{if .Terms}}<p style="margin:16px 0 4px;font-weight:bold">Terms</p><p style="margin:0;white-space:pre-wrap;color:#555">{{.Terms}}</p>{{end}}
-{{if .Footer}}<p style="margin-top:24px;padding-top:12px;border-top:1px solid #e5e7eb;white-space:pre-wrap;color:#555;font-size:12px">{{.Footer}}</p>{{end}}
-</div></body></html>`))
-
-// renderSalesDocumentEmail renders the document's lines and totals as stored
-// (the server priced and taxed them), in the company's money decimals.
-func (s *DefaultService) renderSalesDocumentEmail(ctx context.Context, doc emailedDocument, title string, row map[string]any) (string, string, error) {
-	companyID := conv.AsString(row["company_id"])
-	company, err := s.Repo().Get(ctx, "Company", companyID)
-	if err != nil {
-		return "", "", err
-	}
-	currency := strings.TrimSpace(conv.AsString(row["currency"]))
-	if currency == "" {
-		currency = strings.TrimSpace(conv.AsString(company["currency"]))
-	}
-	// The document's own currency sets its decimals (KWD has three).
-	pricing, err := docpricing.CompanyPricing(ctx, s.Repo(), companyID, currency)
-	if err != nil {
-		return "", "", err
-	}
-	d := pricing.Decimals
-	money := func(v float64) string { return strings.TrimSpace(currency + " " + strconv.FormatFloat(v, 'f', d, 64)) }
-	lines, err := decodeSalesDocumentLines(row["items"])
-	if err != nil {
-		return "", "", err
-	}
-	number := strings.TrimSpace(conv.AsString(row[doc.numberField]))
-	view := emailView{
-		Company:  conv.AsString(company["name"]),
-		Title:    title,
-		Number:   number,
-		Customer: conv.AsString(row["customer_name"]),
-		Date:     emailDate(row[doc.dateField]),
-		Notes:    strings.TrimSpace(conv.AsString(row["notes"])),
-	}
-	if customerID := strings.TrimSpace(conv.AsString(row["customer_id"])); customerID != "" {
-		customer, err := s.Repo().Get(ctx, "Customer", customerID)
-		if err != nil && !apperr.IsNotFound(err) {
-			return "", "", err
-		}
-		view.CustomerTaxID = strings.TrimSpace(conv.AsString(customer["tax_id"]))
-	}
-	if doc.entity == "Invoice" {
-		view.Due, view.DueLabel = emailDate(row["due_at"]), "Due"
-		settings, err := salessettings.Load(ctx, s.Repo(), companyID)
-		if err != nil {
-			return "", "", err
-		}
-		view.Footer = settings.InvoiceFooter
-	} else if doc.entity == entityQuotation {
-		view.Due, view.DueLabel = emailDate(row["valid_until"]), "Valid until"
-		view.Terms = strings.TrimSpace(conv.AsString(row["terms"]))
-	} else if doc.entity == entitySalesOrder {
-		view.Terms = strings.TrimSpace(conv.AsString(row["terms_and_conditions"]))
-	}
-	for _, l := range lines {
-		discount := ""
-		if l.Discount > 0 {
-			discount = money(l.Discount)
-			if strings.EqualFold(strings.TrimSpace(l.DiscountType), "percent") {
-				discount = strconv.FormatFloat(l.Discount, 'f', -1, 64) + "%"
+	var to []string
+	if customer != nil {
+		if to = []string{strings.TrimSpace(customer.Email)}; invoices {
+			if to, err = pluginkit.InvoiceAddresses(ctx, s.deps.Registry, customerID, customer.Email); err != nil {
+				return "", err
 			}
 		}
-		view.Lines = append(view.Lines, emailLine{
-			Name:     l.ProductName,
-			Quantity: strconv.FormatFloat(l.Quantity, 'f', -1, 64),
-			Price:    money(l.UnitPrice),
-			Discount: discount,
-			Amount:   money(l.Subtotal),
-		})
 	}
-	// The stored subtotal is already less the header discount (docpricing):
-	// show the lines' amount, then the discount, so the rows add up to the total.
-	discount := conv.ToFloat64(row[doc.discountField])
-	view.Totals = append(view.Totals, emailTotal{Label: "Subtotal", Amount: money(conv.ToFloat64(row["subtotal"]) + math.Max(discount, 0))})
-	if discount > 0 {
-		view.Totals = append(view.Totals, emailTotal{Label: "Discount", Amount: "-" + money(discount)})
+	if all := strings.Join(to, ", "); all != "" {
+		return all, nil
 	}
-	view.Totals = append(view.Totals,
-		emailTotal{Label: "Tax", Amount: money(conv.ToFloat64(row[doc.taxField]))},
-		emailTotal{Label: "Total", Amount: money(conv.ToFloat64(row["total"])), Strong: true})
-	if doc.entity == "Invoice" && title == "Invoice" {
-		view.Totals = append(view.Totals,
-			emailTotal{Label: "Paid", Amount: money(conv.ToFloat64(row["amount_paid"]))},
-			emailTotal{Label: "Balance due", Amount: money(conv.ToFloat64(row["balance_due"])), Strong: true})
-	}
-	var buf bytes.Buffer
-	if err := salesDocumentEmailTemplate.Execute(&buf, view); err != nil {
-		return "", "", apperr.Internal("render document email", err)
-	}
-	return buf.String(), number, nil
+	return "", apperr.Validation("the customer has no email address; enter one to send it to")
 }
 
-func emailDate(v any) string {
-	switch t := v.(type) {
-	case time.Time:
-		return t.Format("2 Jan 2006")
-	case *time.Time:
-		if t != nil {
-			return t.Format("2 Jan 2006")
-		}
-	case string:
-		for _, layout := range []string{time.RFC3339Nano, "2006-01-02"} {
-			if parsed, err := time.Parse(layout, t); err == nil {
-				return parsed.Format("2 Jan 2006")
-			}
-		}
-		return t
+func documentRecipients(raw string) ([]string, error) {
+	to, err := email.Addresses(raw)
+	if err != nil {
+		return nil, apperr.Validation(err.Error())
 	}
-	return ""
+	return to, nil
 }

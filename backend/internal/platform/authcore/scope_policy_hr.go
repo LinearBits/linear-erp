@@ -1,11 +1,5 @@
 package authcore
 
-import (
-	"context"
-
-	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
-)
-
 // hrOwnRecordEntities are an employee's own leave and time records. Every
 // staff role that opens the staff directory (employee:view) reaches them
 // through their parent resource (entitypolicy.ParentPermissionResources), so
@@ -18,12 +12,9 @@ var hrOwnRecordEntities = map[string]bool{
 	"timelog":                true,
 }
 
-// managesPeoplesLeaveAndTime reports whether the caller handles other
-// people's leave and time: a grant on the record's own resource, HR editing
+// managesPeoplesLeaveAndTime reports whether a role handles other people's
+// leave and time: a grant on the record's own resource, HR editing
 // (employee:edit) or deciding leave (leaverequest:approve).
-func managesPeoplesLeaveAndTime(ctx context.Context, canon string) bool {
-	silent := plugincaps.WithSilentPermissionCheck(ctx)
-	return CheckPermission(silent, canon, ActionView) == nil ||
-		CheckPermission(silent, "employee", ActionEdit) == nil ||
-		CheckPermission(silent, "leaverequest", ActionApprove) == nil
+func managesPeoplesLeaveAndTime(canon string, can func(string, Action) bool) bool {
+	return can(canon, ActionView) || can("employee", ActionEdit) || can("leaverequest", ActionApprove)
 }

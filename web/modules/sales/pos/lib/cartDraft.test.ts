@@ -19,6 +19,8 @@ const draft: CartDraft = {
   exchangeCredit: { amount: 40, returnId: 'ret-1', originalSaleId: 's-0', returnNumber: 'RET-1' },
   table: { label: 'T4', guestCount: 2 },
   ticketIds: ['k1'],
+  orderType: 'takeaway',
+  onlineOrder: { id: 'o1', number: 'WEB-7', total: 220 },
 };
 const empty: CartDraft = { lines: [], discount: null, customerId: '', couponCode: '' };
 
@@ -34,6 +36,8 @@ describe('parseCartDraft', () => {
       exchangeCredit: draft.exchangeCredit,
       table: { label: 'T4', guestCount: 2 },
       ticketIds: ['k1'],
+      orderType: 'takeaway',
+      onlineOrder: draft.onlineOrder,
     });
   });
 
