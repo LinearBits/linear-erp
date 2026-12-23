@@ -1,4 +1,5 @@
 import type { ErpRecord } from '@erp/kit/entity';
+import { formatQuantity } from '@erp/kit/format';
 import { num, str } from '@erp/kit/supplyStock';
 import { listEntities } from '@erp-platform/api/client';
 import { recordsById } from './stockNames';
@@ -9,11 +10,36 @@ export interface ReviewLine {
   readonly name: string;
   readonly variant: string;
   readonly sku: string;
-  /** Null on a blind count shown to someone who cannot approve it. */
+  /** Null while it is counted, and on a blind count shown to someone who cannot approve it. */
   readonly expected: number | null;
-  readonly counted: number;
+  /** Null when nobody counted the line: its stock stays as it is. */
+  readonly counted: number | null;
   readonly variance: number | null;
   readonly cost: number;
+  /** Found by a counter where the books had none. */
+  readonly added: boolean;
+  /** Which serial numbers or batches make the difference, in words. */
+  readonly units: readonly string[];
+}
+
+interface UnitDifference {
+  readonly serials_missing?: readonly string[];
+  readonly serials_found?: readonly string[];
+  readonly batches?: readonly { readonly batch_number: string; readonly quantity: number }[];
+}
+
+/** The serial numbers and batches behind a difference, in words. */
+export function unitWords(value: unknown): string[] {
+  if (!value || typeof value !== 'object') return [];
+  const { serials_missing = [], serials_found = [], batches = [] } = value as UnitDifference;
+  return [
+    ...(serials_missing.length > 0 ? [`Missing: ${serials_missing.join(', ')}`] : []),
+    ...(serials_found.length > 0 ? [`Found: ${serials_found.join(', ')}`] : []),
+    ...batches.map(
+      (b) =>
+        `Batch ${b.batch_number}: ${b.quantity > 0 ? '+' : '−'}${formatQuantity(Math.abs(b.quantity))}`,
+    ),
+  ];
 }
 
 /** How much a line's difference matters: its size, weighted by cost when known. */
@@ -42,7 +68,8 @@ export function varianceTotals(lines: readonly ReviewLine[]): {
 /**
  * A count item with its product and variant: the variant's name loses the
  * product prefix it repeats, its SKU and cost win over the product's, and a
- * line without expected quantity or variance is a blind one.
+ * line without expected quantity or variance is a blind one, or not compared
+ * with the books yet.
  */
 export function toReviewLine(
   row: ErpRecord,
@@ -51,7 +78,7 @@ export function toReviewLine(
 ): ReviewLine {
   const name = str(product?.['name']) || 'Product unavailable';
   const variantName = str(variant?.['name']);
-  const hidden = row['expected_quantity'] === undefined && row['variance'] === undefined;
+  const hidden = row['expected_quantity'] == null && row['variance'] == null;
   return {
     id: String(row.id),
     name,
@@ -60,23 +87,27 @@ export function toReviewLine(
       : variantName,
     sku: str(variant?.['sku']) || str(product?.['sku']),
     expected: hidden ? null : num(row['expected_quantity']),
-    counted: num(row['counted_quantity']),
+    counted: row['counted_quantity'] == null ? null : num(row['counted_quantity']),
     variance: hidden ? null : num(row['variance']),
     cost: num(variant?.['cost_price']) || num(product?.['cost_price']),
+    added: row['added'] === true,
+    units: unitWords(row['differences']),
   };
 }
 
+/** The most pages of 1,000 lines read, against an answer that never ends. */
+const MAX_PAGES = 100;
+
 /**
- * Every line of a count with its product and variant names and costs: up to
- * 5,000, as many as a count sheet can record (25 pages of 200), so the
+ * Every line of a count with its product and variant names and costs, so the
  * review's totals cover what approval posts.
  */
 export async function loadReviewLines(countId: string, signal: AbortSignal): Promise<ReviewLine[]> {
   const rows: ErpRecord[] = [];
-  for (let page = 1; page <= 25; page += 1) {
+  for (let page = 1; page <= MAX_PAGES; page += 1) {
     const res = await listEntities('StockCountItem', {
       page,
-      size: 200,
+      size: 1000,
       filter: { stock_count_id: countId },
       fields: [
         'id',
@@ -85,6 +116,8 @@ export async function loadReviewLines(countId: string, signal: AbortSignal): Pro
         'expected_quantity',
         'counted_quantity',
         'variance',
+        'differences',
+        'added',
       ],
       signal,
     });

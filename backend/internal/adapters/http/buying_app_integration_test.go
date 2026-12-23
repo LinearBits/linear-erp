@@ -31,6 +31,7 @@ import (
 	vendorsmodule "github.com/LinearBits/linear-erp/internal/modules/vendors"
 	vendorsservice "github.com/LinearBits/linear-erp/internal/modules/vendors/service"
 	platformauth "github.com/LinearBits/linear-erp/internal/platform/authcore"
+	"github.com/LinearBits/linear-erp/internal/platform/callscope"
 	"github.com/LinearBits/linear-erp/internal/platform/crud"
 	"github.com/LinearBits/linear-erp/internal/platform/functions"
 	platformhttp "github.com/LinearBits/linear-erp/internal/platform/http"
@@ -106,6 +107,7 @@ func newBuyingApp(t *testing.T) *buyingApp {
 	a.entities = adaptershttp.NewEntityHandler(port, tx, nil, outbox.NewPostgresOutbox(db), authztest.RealAuthorizationPort()).WithRegistry(reg).Routes()
 
 	fns := functions.NewRegistry()
+	fns.SetCallGuard(callscope.Guard(repo))
 	catalogservice.RegisterFunctions(fns, catalogservice.NewService(deps))
 	vendorsservice.RegisterFunctions(fns, vendors)
 	purchasingservice.RegisterFunctions(fns, a.purchasing)

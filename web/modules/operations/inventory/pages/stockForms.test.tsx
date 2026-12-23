@@ -19,24 +19,6 @@ const fixtures = (): Record<string, Read> => ({
     data: { items: [{ id: 'sl1', product_id: 'p1', quantity_available: 2 }], total: 1 },
     error: null,
   },
-  'entity:StockLevel:inventory-count-sheet:': {
-    data: {
-      lines: [
-        { key: 'p1|', productId: 'p1', variantId: '', expected: 5, unit: '' },
-        { key: 'p2|', productId: 'p2', variantId: '', expected: 2, unit: '' },
-      ],
-      asOf: '2026-12-01T10:00:00Z',
-      complete: true,
-    },
-    error: null,
-  },
-  'entity:Product:inventory-count-names:': {
-    data: new Map([
-      ['p1|', { name: 'Bolt', variant: '', sku: 'B', bin: 'A-3', codes: ['111'], packs: [] }],
-      ['p2|', { name: 'Nut', variant: '', sku: 'N', bin: '', codes: [], packs: [] }],
-    ]),
-    error: null,
-  },
   'entity:PurchaseOrder:receivable': {
     data: {
       items: [
@@ -163,7 +145,6 @@ import { invalidateErpResources } from '@erp-platform/api/useErpResource';
 import { listEntities } from '@erp-platform/api/client';
 import AdjustStockPage from './AdjustStockPage';
 import NewTransferPage from './NewTransferPage';
-import CountSheetPage from './CountSheetPage';
 import ReceiveOrderPage from './ReceiveOrderPage';
 import QuickReceivePage from './QuickReceivePage';
 
@@ -457,49 +438,6 @@ describe('NewTransferPage', () => {
     type('From warehouse', 'w1');
     fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
     expect(screen.getByRole('alertdialog', { name: 'Discard changes?' })).toBeTruthy();
-  });
-});
-
-describe('CountSheetPage', () => {
-  const url = '/erp/inventory/count?warehouse=w1';
-
-  it('lists the lines and gets them back after a search finds none', () => {
-    show(CountSheetPage, url);
-    expect(screen.getByRole('textbox', { name: 'Counted Bolt' })).toBeTruthy();
-    fireEvent.change(screen.getByRole('searchbox', { name: 'Find a line' }), {
-      target: { value: 'zzz' },
-    });
-    expect(screen.getByText('No line matches “zzz”')).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: 'Show every line' }));
-    expect(screen.getByRole('textbox', { name: 'Counted Nut' })).toBeTruthy();
-  });
-
-  it('asks before leaving a count that has quantities in it', () => {
-    show(CountSheetPage, url);
-    fireEvent.change(screen.getByRole('textbox', { name: 'Counted Bolt' }), {
-      target: { value: '3' },
-    });
-    fireEvent.click(screen.getByRole('link', { name: 'Stock counts' }));
-    const ask = screen.getByRole('alertdialog', { name: 'Leave the count?' });
-    expect(where()).toBe(url);
-    fireEvent.click(within(ask).getByRole('button', { name: 'Discard changes' }));
-    expect(where()).toBe('/erp/inventory/counts');
-  });
-
-  it('asks before leaving notes that were not recorded', () => {
-    show(CountSheetPage, url);
-    type('Notes', 'Top shelf damp');
-    fireEvent.click(screen.getByRole('link', { name: 'Stock counts' }));
-    const ask = screen.getByRole('alertdialog', { name: 'Leave the count?' });
-    expect(within(ask).getByText('The notes you wrote have not been recorded.')).toBeTruthy();
-    expect(where()).toBe(url);
-  });
-
-  it('keeps the kind of count and the view in the address', () => {
-    show(CountSheetPage, `${url}&type=cycle_count&view=uncounted`);
-    expect(screen.getByRole('button', { name: /Cycle count/, pressed: true })).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: /Full count/ }));
-    expect(where()).toBe(`${url}&view=uncounted`);
   });
 });
 

@@ -16,6 +16,7 @@ export function CountCell({
   raw,
   units,
   packs,
+  disabled = false,
   inputRef,
   onEntry,
   onPacks,
@@ -28,6 +29,7 @@ export function CountCell({
   readonly raw: string;
   readonly units: readonly ItemUnit[];
   readonly packs: PackCount | undefined;
+  readonly disabled?: boolean;
   readonly inputRef: Ref<HTMLInputElement>;
   readonly onEntry: (value: string) => void;
   readonly onPacks: (packs: PackCount) => void;
@@ -54,6 +56,7 @@ export function CountCell({
           invalid && 'border-bad',
         )}
         value={value}
+        disabled={disabled}
         placeholder="—"
         onChange={(e) => onChange(e.target.value)}
         onKeyDown={onKeyDown}
@@ -79,7 +82,7 @@ export function CountCell({
       ) : (
         field('Counted', raw, onEntry, { ref: inputRef, wide: true })
       )}
-      {units.length > 0 && (
+      {units.length > 0 && !disabled && (
         <UnitSelect
           label={`Count ${label} in`}
           className="w-auto max-w-40"

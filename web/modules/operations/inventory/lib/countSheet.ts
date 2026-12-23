@@ -1,11 +1,10 @@
 import type { ItemUnit } from '@erp/kit/itemUnits';
-import { num, str } from '@erp/kit/supplyStock';
 
 /**
- * The stock count sheet: one line per product and variant a warehouse holds,
- * what the books expect, what was counted, and the difference. The server
- * (`createStockCount`) re-reads the expected quantity as of the sheet's
- * snapshot, so the variance shown here is what approval posts.
+ * The lines of a stock count: one per product and variant, what the books
+ * expect, what was counted, and the difference. The server works the
+ * difference out again when the count is finished, as of the time each line
+ * was counted.
  */
 
 export type CountType = 'full_count' | 'cycle_count' | 'spot_check';
@@ -14,7 +13,7 @@ export const COUNT_TYPES: readonly { value: CountType; label: string; hint: stri
   {
     value: 'full_count',
     label: 'Full count',
-    hint: 'Every line is counted; an item not found is counted as 0.',
+    hint: 'Every line is counted. You decide at the end what happens to lines left blank.',
   },
   {
     value: 'cycle_count',
@@ -41,30 +40,7 @@ export interface CountLine {
   readonly unit: string;
 }
 
-const lineKey = (productId: string, variantId: string) => `${productId}|${variantId}`;
-
-/**
- * `getWarehouseStock` items as count lines, one per product and variant
- * (rows for the same pair are summed), in the order given.
- */
-export function countLines(items: readonly Record<string, unknown>[]): CountLine[] {
-  const out = new Map<string, CountLine>();
-  for (const item of items) {
-    const productId = str(item['product_id']);
-    if (!productId) continue;
-    const variantId = str(item['variant_id']) || str(item['product_variant_id']);
-    const key = lineKey(productId, variantId);
-    const current = out.get(key);
-    out.set(key, {
-      key,
-      productId,
-      variantId,
-      expected: roundQty((current?.expected ?? 0) + num(item['quantity_on_hand'])),
-      unit: current?.unit || str(item['uom']),
-    });
-  }
-  return [...out.values()];
-}
+export const lineKey = (productId: string, variantId: string) => `${productId}|${variantId}`;
 
 /** Four decimals, as the server stores quantities. */
 function roundQty(value: number): number {
@@ -189,57 +165,6 @@ export function filterCountLines(
     }
     return !needle || labelOf(line).toLowerCase().includes(needle);
   });
-}
-
-export interface CountItem {
-  readonly product_id: string;
-  readonly product_variant_id?: string;
-  readonly counted_quantity: number;
-  /** When the line was entered: the server expects the stock the books held then. */
-  readonly counted_at?: string;
-  /** What of it was counted in packs, and the pieces outside them. */
-  readonly unit_of_measure?: string;
-  readonly pack_quantity?: number;
-  readonly loose_quantity?: number;
-}
-
-/**
- * The lines `createStockCount` takes. A full count needs every line counted;
- * a cycle count or spot check sends only the lines filled in, at least one.
- * An error names the first line at fault (`key`) so the sheet can focus it.
- */
-export function buildCountItems(
-  lines: readonly CountLine[],
-  entries: Entries,
-  type: CountType,
-  countedAt: Readonly<Record<string, string>> = {},
-  packsOf: (key: string) => Partial<CountItem> = () => ({}),
-): { readonly items: CountItem[] } | { readonly error: string; readonly key?: string } {
-  const items: CountItem[] = [];
-  for (const line of lines) {
-    const value = parseCounted(entries[line.key]);
-    if (value === null) {
-      return { error: 'A count must be zero or more, with at most 4 decimals.', key: line.key };
-    }
-    if (value === undefined) {
-      if (type === 'full_count') {
-        return {
-          error: 'A full count counts every line: enter 0 for what is not on the shelf.',
-          key: line.key,
-        };
-      }
-      continue;
-    }
-    items.push({
-      product_id: line.productId,
-      ...(line.variantId ? { product_variant_id: line.variantId } : {}),
-      counted_quantity: value,
-      ...packsOf(line.key),
-      ...(countedAt[line.key] ? { counted_at: countedAt[line.key] } : {}),
-    });
-  }
-  if (items.length === 0) return { error: 'Count at least one line.' };
-  return { items };
 }
 
 interface Scannable {

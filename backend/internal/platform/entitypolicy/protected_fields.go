@@ -117,7 +117,7 @@ var protectedFieldRules = map[string][]protectedFieldRule{
 	"promotion": {{fields: []string{"current_uses"}, createStrip: true}},
 	// Who approved a stock count, and when, is recorded by approveStockCount
 	// with the variance journal.
-	"stockcount": {{fields: []string{"approved_by", "approved_at"}, createStrip: true}},
+	"stockcount": {{fields: []string{"approved_by", "approved_at", "completed_at", "part"}, createStrip: true}},
 	"coupon":     {{fields: []string{"current_uses"}, createStrip: true}},
 	// Only a platform connector may report sync health; none exists yet.
 	// The billing schedule is set before activation; afterwards only the

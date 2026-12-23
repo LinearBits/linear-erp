@@ -58,6 +58,7 @@ func RegisterFunctions(registry *functions.Registry, svc Service) {
 	functions.RegisterTyped(registry, "createStockCount", func(ctx context.Context, req types.CreateStockCountRequest) (any, error) {
 		return svc.CreateStockCount(ctx, req)
 	}, functions.WithPermission("stockcount", plugincaps.ActionCreate))
+	registerCountSheetFunctions(registry, svc)
 	functions.RegisterTyped(registry, "approveStockCount", func(ctx context.Context, req types.ApproveStockCountRequest) (any, error) {
 		return svc.ApproveStockCount(ctx, req)
 	}, functions.WithPermission("stockcount", plugincaps.ActionEdit),
@@ -144,4 +145,29 @@ type refusedStockPostings interface {
 	ListRefusedStockPostings(context.Context, types.ListRefusedStockPostingsRequest) ([]RefusedStockPosting, error)
 	RetryRefusedStockPosting(context.Context, types.RefusedStockPostingRequest) (*RefusedStockPosting, error)
 	DismissRefusedStockPosting(context.Context, types.RefusedStockPostingRequest) (*RefusedStockPosting, error)
+}
+
+// registerCountSheetFunctions registers a count that is worked on over time
+// (stock_count_sheet.go). Counting and finishing are the grant of recording a
+// count; sending one back to counting takes it from its approver, so it is the
+// grant of deciding one.
+func registerCountSheetFunctions(registry *functions.Registry, svc Service) {
+	functions.RegisterTyped(registry, "startStockCount", func(ctx context.Context, req types.StartStockCountRequest) (any, error) {
+		return svc.StartStockCount(ctx, req)
+	}, functions.WithPermission("stockcount", plugincaps.ActionCreate))
+	functions.RegisterTyped(registry, "saveStockCountLines", func(ctx context.Context, req types.SaveStockCountLinesRequest) (any, error) {
+		return svc.SaveStockCountLines(ctx, req)
+	}, functions.WithPermission("stockcount", plugincaps.ActionCreate))
+	functions.RegisterTyped(registry, "completeStockCount", func(ctx context.Context, req types.CompleteStockCountRequest) (any, error) {
+		return svc.CompleteStockCount(ctx, req)
+	}, functions.WithPermission("stockcount", plugincaps.ActionCreate))
+	functions.RegisterTyped(registry, "reopenStockCount", func(ctx context.Context, req types.ReopenStockCountRequest) (any, error) {
+		return svc.ReopenStockCount(ctx, req)
+	}, functions.WithPermission("stockcount", plugincaps.ActionEdit))
+	functions.RegisterTyped(registry, "getStockCountSheet", func(ctx context.Context, req types.GetStockCountSheetRequest) (any, error) {
+		return svc.GetStockCountSheet(ctx, req)
+	}, functions.WithPermission("stockcount", plugincaps.ActionView), functions.WithReadOnly())
+	functions.RegisterTyped(registry, "getStockCountUnits", func(ctx context.Context, req types.GetStockCountUnitsRequest) (any, error) {
+		return svc.GetStockCountUnits(ctx, req)
+	}, functions.WithPermission("stockcount", plugincaps.ActionView), functions.WithReadOnly())
 }

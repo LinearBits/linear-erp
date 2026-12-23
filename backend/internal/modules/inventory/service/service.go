@@ -85,6 +85,13 @@ type Service interface {
 
 	// Stock counts
 	CreateStockCount(ctx context.Context, req types.CreateStockCountRequest) (*types.CreateStockCountResponse, error)
+	// A count worked on over time (stock_count_sheet.go).
+	StartStockCount(ctx context.Context, req types.StartStockCountRequest) (*types.StartStockCountResponse, error)
+	SaveStockCountLines(ctx context.Context, req types.SaveStockCountLinesRequest) (*types.SaveStockCountLinesResponse, error)
+	CompleteStockCount(ctx context.Context, req types.CompleteStockCountRequest) (*types.CompleteStockCountResponse, error)
+	ReopenStockCount(ctx context.Context, req types.ReopenStockCountRequest) (*types.ReopenStockCountResponse, error)
+	GetStockCountSheet(ctx context.Context, req types.GetStockCountSheetRequest) (*types.GetStockCountSheetResponse, error)
+	GetStockCountUnits(ctx context.Context, req types.GetStockCountUnitsRequest) (*types.GetStockCountUnitsResponse, error)
 	ApproveStockCount(ctx context.Context, req types.ApproveStockCountRequest) (*types.ApproveStockCountResponse, error)
 	CancelStockCount(ctx context.Context, req types.CancelStockCountRequest) (*types.CancelStockCountResponse, error)
 	GetWarehouseStock(ctx context.Context, req types.GetWarehouseStockRequest) (*types.GetWarehouseStockResponse, error)

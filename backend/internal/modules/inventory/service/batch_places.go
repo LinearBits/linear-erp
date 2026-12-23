@@ -192,6 +192,21 @@ func drawPlaces(at batchPlace) []batchPlace {
 	return slices.Compact(places) // without a variant they come in equal pairs
 }
 
+// claim takes up to need units from those of the batch whose variant or
+// warehouse was never recorded: a count found them on this shelf, so they are
+// the units the batch already has, not more of it.
+func (p *batchPlaces) claim(at batchPlace, need float64) float64 {
+	claimed := 0.0
+	for _, place := range drawPlaces(at)[1:] {
+		units := min(money.Round(need-claimed, money.MaxDecimals), p.units[place])
+		if units > 0 {
+			p.add(place, -units)
+			claimed = money.Round(claimed+units, money.MaxDecimals)
+		}
+	}
+	return claimed
+}
+
 // draw is what each place gives a line that takes up to need units: its own
 // places, then other warehouses that have more of the product's batches on
 // record than goods on hand, as far as this one has goods no batch accounts

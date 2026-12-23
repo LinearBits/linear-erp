@@ -1,3 +1,4 @@
+import { erpModulePath } from '@erp/erpPaths';
 import type { ErpActionInput, ErpEntityField, ErpFieldOption, ErpRecord } from '@erp/kit/entity';
 import { invalidateErpResources } from '@erp-platform/api/useErpResource';
 import { callForRecord } from '@erp/components/entityActions';
@@ -49,6 +50,20 @@ const STOCK_PREFIXES = [
 
 export function refreshStock(): void {
   for (const prefix of STOCK_PREFIXES) invalidateErpResources(prefix);
+}
+
+/**
+ * Opens an inventory page from a record action, which gets no navigate handle
+ * (React Router follows popstate). The promise never settles: on settling, the
+ * table would close the record sheet, and that navigates back over the move.
+ */
+export function openInventoryPage(pathOf: (id: string) => string) {
+  return (record: ErpRecord): Promise<never> => {
+    const id = encodeURIComponent(String(record.id ?? ''));
+    window.history.pushState({}, '', erpModulePath('inventory', pathOf(id)));
+    window.dispatchEvent(new PopStateEvent('popstate'));
+    return new Promise<never>(() => undefined);
+  };
 }
 
 /** A transfer or count command (`shipStockTransfer`…) by its id key; stock screens re-read after it. */

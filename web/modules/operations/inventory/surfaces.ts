@@ -1,22 +1,11 @@
-import { erpModulePath } from '@erp/erpPaths';
 import { defineEntitySurface, type ErpRecord } from '@erp/kit/entity';
 import { callErpFunction } from '@erp-platform/api/client';
 import { COUNTRY_OPTIONS } from '@erp/kit/formDefaults';
-import { PRODUCT_REF, VARIANT_REF, WAREHOUSE_REF } from './fields';
+import { openInventoryPage, PRODUCT_REF, VARIANT_REF, WAREHOUSE_REF } from './fields';
 
-/**
- * An action that moves the app router to an inventory page for the record
- * (React Router follows popstate). The promise never settles: on settling, the
- * table would close the record sheet, and that navigates back over the move.
- */
-const openPage =
-  (page: string, param: string) =>
-  (record: ErpRecord): Promise<never> => {
-    const id = encodeURIComponent(String(record.id ?? ''));
-    window.history.pushState({}, '', `${erpModulePath('inventory', page)}?${param}=${id}`);
-    window.dispatchEvent(new PopStateEvent('popstate'));
-    return new Promise<never>(() => undefined);
-  };
+/** An action that opens an inventory page with the record's id in its address. */
+const openPage = (page: string, param: string) =>
+  openInventoryPage((id) => `${page}?${param}=${id}`);
 
 const setBatchHold =
   (hold: boolean) => (record: ErpRecord, input: { readonly reason?: string | undefined }) =>

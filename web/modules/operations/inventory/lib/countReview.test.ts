@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { toReviewLine, varianceTotals, weightOf, type ReviewLine } from './countReview';
+import { toReviewLine, unitWords, varianceTotals, weightOf, type ReviewLine } from './countReview';
 
 const line = (patch: Partial<ReviewLine>): ReviewLine => ({
   id: 'l1',
@@ -10,6 +10,8 @@ const line = (patch: Partial<ReviewLine>): ReviewLine => ({
   counted: 10,
   variance: 0,
   cost: 0,
+  added: false,
+  units: [],
   ...patch,
 });
 
@@ -27,6 +29,8 @@ describe('count review lines', () => {
       counted: 3,
       variance: -2,
       cost: 6,
+      added: false,
+      units: [],
     });
   });
 
@@ -52,6 +56,29 @@ describe('count review lines', () => {
     expect(toReviewLine(row, { id: 'p', name: 'Mug' }, { id: 'v', name: 'Large' }).variant).toBe(
       'Large',
     );
+  });
+
+  it('tells a line nobody counted from one counted as none', () => {
+    const none = { id: 'i4', expected_quantity: 3, counted_quantity: 0, variance: -3 };
+    expect(toReviewLine(none, undefined, undefined).counted).toBe(0);
+    expect(
+      toReviewLine({ id: 'i5', counted_quantity: null, added: false }, undefined, undefined)
+        .counted,
+    ).toBeNull();
+  });
+
+  it('says which serial numbers and batches make a difference', () => {
+    expect(
+      unitWords({
+        serials_missing: ['S1', 'S2'],
+        serials_found: ['S9'],
+        batches: [
+          { batch_number: 'B1', quantity: -2 },
+          { batch_number: 'B2', quantity: 1.5 },
+        ],
+      }),
+    ).toEqual(['Missing: S1, S2', 'Found: S9', 'Batch B1: −2', 'Batch B2: +1.5']);
+    expect(unitWords(null)).toEqual([]);
   });
 
   it('weighs a difference by its cost, or by units without one', () => {

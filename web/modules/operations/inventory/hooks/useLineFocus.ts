@@ -23,8 +23,15 @@ export function useLineFocus(visible: readonly { readonly key: string }[]) {
 
   const moveFrom = (key: string, step: 1 | -1) => {
     const index = visible.findIndex((l) => l.key === key);
-    const next = visible[index + step];
-    if (next) focusLine(next.key);
+    if (index < 0) return;
+    // A line counted by its serial numbers or batches has no input: go past it.
+    for (let i = index + step; i >= 0 && i < visible.length; i += step) {
+      const next = visible[i]?.key ?? '';
+      if (inputs.current.has(next)) {
+        focusLine(next);
+        return;
+      }
+    }
   };
 
   const onKeyDown = (event: KeyboardEvent<HTMLInputElement>, key: string) => {

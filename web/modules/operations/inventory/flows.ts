@@ -1,7 +1,14 @@
 import { notAwaitingApproval } from '@erp/kit/actionRules';
 import { defineEntitySurface } from '@erp/kit/entity';
 import { callErpFunction } from '@erp-platform/api/client';
-import { PRODUCT_REF, refreshStock, stockCommand, VARIANT_REF, WAREHOUSE_REF } from './fields';
+import {
+  openInventoryPage,
+  PRODUCT_REF,
+  refreshStock,
+  stockCommand,
+  VARIANT_REF,
+  WAREHOUSE_REF,
+} from './fields';
 
 /** Stock transfers (linear-erp `StockTransfers`): created on the New transfer page, then shipped and received here. */
 export const transfersSurface = defineEntitySurface({
@@ -63,14 +70,14 @@ export const transfersSurface = defineEntitySurface({
   ],
 });
 
-/** Stock counts (linear-erp `StockCounts`): entered on the count sheet (`count`), reviewed line by line on `counts/:id`, approved here or there. */
+/** Stock counts (linear-erp `StockCounts`): started on `count`, counted on the shared sheet `count/:id`, reviewed line by line on `counts/:id`, approved here or there. */
 export const countsSurface = defineEntitySurface({
   id: 'counts',
   entity: 'StockCount',
   title: 'Stock counts',
   noun: 'Stock count',
   description:
-    'Physical counts of a warehouse. Approving a finished count posts its differences to stock.',
+    'Physical counts of a warehouse, counted by one person or several. Approving a finished count posts its differences to stock.',
   resource: 'stockcount',
   titleField: 'count_number',
   defaultSort: '-created_at',
@@ -110,6 +117,21 @@ export const countsSurface = defineEntitySurface({
     { key: 'notes', label: 'Notes', type: 'longtext', column: false },
   ],
   actions: [
+    {
+      id: 'continue-counting',
+      label: 'Continue counting',
+      from: ['in_progress'],
+      permission: 'stockcount:create',
+      run: openInventoryPage((id) => `count/${id}`),
+      done: 'Opening the count sheet',
+    },
+    {
+      id: 'review-lines',
+      label: 'See the lines',
+      permission: 'stockcount:view',
+      run: openInventoryPage((id) => `counts/${id}`),
+      done: 'Opening the count',
+    },
     {
       id: 'approve',
       label: 'Approve',

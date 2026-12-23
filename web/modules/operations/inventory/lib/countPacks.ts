@@ -1,5 +1,5 @@
 import { unitsIn, type ItemUnit } from '@erp/kit/itemUnits';
-import { parseCounted, type Entries } from './countSheet';
+import { parseCounted } from './countSheet';
 
 /** A line counted in packs, with the pieces found outside them, as typed. */
 export interface PackCount {
@@ -39,11 +39,4 @@ export function packCountFields(count: PackCount | undefined): Record<string, un
     pack_quantity: packs,
     loose_quantity: parseCounted(count.loose) ?? 0,
   };
-}
-
-/** The pack counts that still say what their line's entry does, once blanks were filled. */
-export function enteredPackCounts(counts: PackCounts, entries: Entries): PackCounts {
-  return Object.fromEntries(
-    Object.entries(counts).filter(([key]) => parseCounted(entries[key]) !== undefined),
-  );
 }
