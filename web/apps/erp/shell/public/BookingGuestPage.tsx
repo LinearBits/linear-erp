@@ -30,7 +30,7 @@ import {
   visitDay,
   visitTime,
 } from './bookingParts';
-import { useErpPageTitle } from './PublicSiteFrame';
+import { useCompanyPageTitle } from './CompanyPage';
 
 export function BookingGuestPage() {
   const { link = '' } = useParams();
@@ -41,7 +41,7 @@ function BookingDesk({ link }: { readonly link: string }) {
   const [page, setPage] = useState<PublicBookingPage | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [booked, setBooked] = useState<BookingVisit | null>(null);
-  useErpPageTitle(page ? `Book with ${page.company.name}` : 'Book online');
+  useCompanyPageTitle('Book online', page?.company.name);
 
   useEffect(() => {
     const ctrl = new AbortController();

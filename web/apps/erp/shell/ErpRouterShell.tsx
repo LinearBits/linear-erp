@@ -49,6 +49,9 @@ const PosCustomerScreenPage = lazy(() =>
 const BookingGuestPage = lazy(() =>
   import('@erp/shell/public/BookingGuestPage').then((m) => ({ default: m.BookingGuestPage })),
 );
+const SharedDocumentPage = lazy(() =>
+  import('@erp/shell/public/SharedDocumentPage').then((m) => ({ default: m.SharedDocumentPage })),
+);
 const BookingVisitPage = lazy(() =>
   import('@erp/shell/public/BookingVisitPage').then((m) => ({ default: m.BookingVisitPage })),
 );
@@ -185,6 +188,14 @@ export function ErpRouterShell() {
           element={
             <GuestFlow feature="Online booking">
               <BookingGuestPage />
+            </GuestFlow>
+          }
+        />
+        <Route
+          path="/erp/shared"
+          element={
+            <GuestFlow feature="Documents sent to customers">
+              <SharedDocumentPage />
             </GuestFlow>
           }
         />

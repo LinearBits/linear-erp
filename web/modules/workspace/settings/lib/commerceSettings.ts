@@ -78,6 +78,36 @@ export const SALES_SETTINGS: ModuleSettingsSchema = {
       ],
     },
     {
+      title: 'Links for customers',
+      fields: [
+        {
+          key: 'share_links_enabled',
+          label: 'Let customers open documents by a link',
+          type: 'boolean',
+          defaultValue: false,
+          hint: 'Emails of quotations, orders, invoices, credit notes and statements then carry a link, and you can make one to send yourself. Anyone who has the link can open that one document. A customer can accept or decline a quotation there. Turning this off stops every link at once.',
+        },
+        {
+          key: 'share_link_days',
+          label: 'A link works for',
+          type: 'integer',
+          defaultValue: 30,
+          min: 1,
+          max: 365,
+          unit: 'days',
+          hint: 'Longer when the invoice is due or the quotation ends later than that.',
+        },
+        {
+          key: 'payment_instructions',
+          label: 'How to pay',
+          type: 'longtext',
+          defaultValue: '',
+          maxLength: 2000,
+          hint: 'Shown with an invoice or statement that is still to be paid: your bank, account number and anything the customer should write with the payment.',
+        },
+      ],
+    },
+    {
       title: 'Credit control',
       fields: [
         {

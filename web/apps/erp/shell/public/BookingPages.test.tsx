@@ -1,5 +1,4 @@
 // @vitest-environment happy-dom
-import { type ReactNode } from 'react';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
@@ -17,10 +16,6 @@ const api = vi.hoisted(() => ({
   cancelBookingVisit: vi.fn(),
 }));
 vi.mock('@erp/platform/bookingApi', () => api);
-vi.mock('./PublicSiteFrame', () => ({
-  PublicSiteFrame: ({ children }: { children: ReactNode }) => children,
-  useErpPageTitle: () => undefined,
-}));
 
 const company = { name: 'Nile Barber', phone: '555 0100', time_zone: 'Africa/Cairo' };
 const nine = '2027-03-01T09:00:00+02:00';
@@ -85,6 +80,7 @@ it('books a free time and hands over the link to change it', async () => {
   fireEvent.click(screen.getByRole('button', { name: 'Book this time' }));
 
   await screen.findByRole('heading', { name: 'You are booked' });
+  expect(document.title).toBe('Book online · Nile Barber');
   const [link, body] = api.bookVisit.mock.calls[0] as [string, BookingRequest];
   expect(link).toBe('abcdefghijkl');
   expect(body).toMatchObject({ service_id: 's1', start: nine, name: 'Nour', website: '' });

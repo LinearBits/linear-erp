@@ -16,6 +16,7 @@ import { ButtonLink } from '@erp/components/ButtonLink';
 import { DownloadPdfButton } from '@erp/components/DownloadPdfButton';
 import { RecordAutomationsButton } from '@erp/components/EntityAutomations';
 import { RecordActions } from '@erp/components/RecordExtensions';
+import { ShareLinkButton } from '@erp/components/ShareLinkButton';
 import type { DocumentSpec } from '../lib/documents';
 import { isCopyable, isEditable, type DocKind } from '../lib/orderComposer';
 import { EmailDocumentButton } from './EmailDocument';
@@ -114,6 +115,9 @@ export function DocumentButtons({
         record={record}
       />
       {mayEmail && <EmailDocumentButton spec={spec} id={id} draft={draft} />}
+      {!draft && (
+        <ShareLinkButton document={spec.emailDocument} id={id} title={title} canShare={mayEmail} />
+      )}
       {mayRepeat && <RepeatInvoiceButton record={record} />}
       {paymentPath && (
         <ButtonLink to={paymentPath} variant="primary" icon={<BanknoteIcon className="size-3.5" />}>

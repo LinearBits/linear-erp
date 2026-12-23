@@ -1,4 +1,4 @@
-import { sendJson, unwrapData } from '@erp-platform/api/http';
+import { callPublicPage } from './publicPageApi';
 
 /* The public booking page (`/api/v1/public/booking-pages/:link`) and one
  * customer's booking (`/api/v1/public/booking-visits/*`, by the token in their
@@ -60,21 +60,10 @@ export interface BookingRequest {
   readonly website: string;
 }
 
-const page = (link: string) => `/api/v1/public/booking-pages/${encodeURIComponent(link)}`;
-
-async function answer<T>(
-  path: string,
-  init: { readonly body?: unknown; readonly signal?: AbortSignal | undefined } = {},
-): Promise<T> {
-  const { data } = await sendJson<unknown>(path, {
-    ...(init.body === undefined ? {} : { method: 'POST', body: init.body }),
-    signal: init.signal,
-  });
-  return unwrapData<T>(data);
-}
+const page = (link: string) => `booking-pages/${encodeURIComponent(link)}`;
 
 export const fetchBookingPage = (link: string, signal?: AbortSignal) =>
-  answer<PublicBookingPage>(page(link), { signal });
+  callPublicPage<PublicBookingPage>(page(link), { signal });
 
 export const fetchBookingTimes = (
   link: string,
@@ -83,25 +72,25 @@ export const fetchBookingTimes = (
   days: number,
   signal?: AbortSignal,
 ) =>
-  answer<readonly BookingDay[]>(
+  callPublicPage<readonly BookingDay[]>(
     `${page(link)}/times?${new URLSearchParams({ service_id: service, from, days: String(days) })}`,
     { signal },
   );
 
 export const bookVisit = (link: string, body: BookingRequest) =>
-  answer<BookingVisit>(page(link), { body });
+  callPublicPage<BookingVisit>(page(link), { body });
 
 export const fetchBookingVisit = (token: string, signal?: AbortSignal) =>
-  answer<BookingVisit>('/api/v1/public/booking-visits/view', { body: { token }, signal });
+  callPublicPage<BookingVisit>('booking-visits/view', { body: { token }, signal });
 
 export const fetchMoveTimes = (token: string, from: string, days: number, signal?: AbortSignal) =>
-  answer<readonly BookingDay[]>('/api/v1/public/booking-visits/times', {
+  callPublicPage<readonly BookingDay[]>('booking-visits/times', {
     body: { token, from, days },
     signal,
   });
 
 export const moveBookingVisit = (token: string, start: string) =>
-  answer<BookingVisit>('/api/v1/public/booking-visits/move', { body: { token, start } });
+  callPublicPage<BookingVisit>('booking-visits/move', { body: { token, start } });
 
 export const cancelBookingVisit = (token: string) =>
-  answer<BookingVisit>('/api/v1/public/booking-visits/cancel', { body: { token } });
+  callPublicPage<BookingVisit>('booking-visits/cancel', { body: { token } });

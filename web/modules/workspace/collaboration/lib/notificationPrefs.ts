@@ -131,8 +131,14 @@ export const NOTIFICATION_CATEGORIES: readonly NotificationCategory[] = [
   },
   {
     id: 'sales',
-    label: 'Invoices',
+    label: 'Quotations and invoices',
     rows: [
+      {
+        id: 'quotation_answer',
+        label: 'A customer answered a quotation online',
+        description: 'When a customer accepts or declines a quotation through a link you sent.',
+        typeIds: ['quotation_answer'],
+      },
       {
         id: 'invoice_email',
         label: 'Invoices that were not emailed',
