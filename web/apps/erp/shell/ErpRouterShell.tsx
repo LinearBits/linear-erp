@@ -74,7 +74,7 @@ function ShellLoading() {
       role="status"
       data-route-skeleton=""
     >
-      Loading Linear ERP…
+      Loading…
     </div>
   );
 }
