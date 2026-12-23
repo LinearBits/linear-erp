@@ -22,6 +22,8 @@ var reportsManifest = pluginkit.New("reports").
 	).
 	Uses(
 		pluginkit.Capability(plugincaps.CapBudgeting),
+		// Consolidated statements check their reader in every company they add up.
+		pluginkit.Capability(plugincaps.CapCompanyActing),
 		pluginkit.Capability(plugincaps.CapCatalogLookup),
 		// The collections worklist names the customers it lists.
 		pluginkit.Capability(plugincaps.CapCustomerLookup),
@@ -33,6 +35,8 @@ var reportsManifest = pluginkit.New("reports").
 		"getTrialBalance",
 		"getBalanceSheet",
 		"getProfitLoss",
+		"getProfitLossByCostCenter",
+		"getConsolidatedStatements",
 		"getCashFlow",
 		"getCashForecast",
 		"getCollectionsWorklist",

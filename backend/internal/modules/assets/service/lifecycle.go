@@ -123,6 +123,7 @@ func (s *Service) AcquireAsset(ctx context.Context, req AcquireAssetRequest) (ma
 			ReferenceID:     req.ID,
 			ReferenceNumber: conv.AsString(asset["asset_code"]),
 			JournalType:     "fixed_asset",
+			CostSource:      plugincaps.CostSource{CostCenterID: conv.AsString(asset["cost_center_id"])},
 			Lines: []plugincaps.JournalLine{
 				{AccountID: "fixed_asset", Debit: cost, Description: "Fixed asset " + name},
 				{AccountID: "bank", Credit: cost, Description: "Paid for fixed asset " + name},
@@ -225,6 +226,7 @@ func (s *Service) DisposeAsset(ctx context.Context, req DisposeAssetRequest) (ma
 			ReferenceID:     req.ID,
 			ReferenceNumber: conv.AsString(asset["asset_code"]),
 			JournalType:     "fixed_asset",
+			CostSource:      plugincaps.CostSource{CostCenterID: conv.AsString(asset["cost_center_id"])},
 			Lines:           lines,
 		})
 		if err != nil {

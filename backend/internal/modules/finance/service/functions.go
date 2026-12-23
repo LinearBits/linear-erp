@@ -42,6 +42,11 @@ func RegisterFunctions(registry *functions.Registry, svc Service) {
 		functions.WithPermission("account", plugincaps.ActionView), functions.WithReadOnly())
 	functions.RegisterTyped(registry, "setPostingAccount", svc.SetPostingAccount,
 		functions.WithPermission("account", plugincaps.ActionEdit))
+	// The warehouses and tills whose postings go to each cost center.
+	functions.RegisterTyped(registry, "getCostCenterDefaults", svc.GetCostCenterDefaults,
+		functions.WithPermission("costcenter", plugincaps.ActionView), functions.WithReadOnly())
+	functions.RegisterTyped(registry, "setCostCenterDefault", svc.SetCostCenterDefault,
+		functions.WithPermission("costcenter", plugincaps.ActionEdit))
 	functions.RegisterTyped(
 		registry,
 		"reverseJournal",
@@ -164,8 +169,24 @@ func RegisterFunctions(registry *functions.Registry, svc Service) {
 		functions.WithPermission("taxreport", plugincaps.ActionEdit), functions.WithWholeCompany())
 	functions.RegisterTyped(registry, "payTaxReturn", svc.PayTaxReturn,
 		functions.WithPermission("taxreport", plugincaps.ActionEdit), functions.WithWholeCompany())
+	functions.RegisterTyped(registry, "getPaymentWithholding", svc.GetPaymentWithholding,
+		functions.WithPermission("payment", plugincaps.ActionView), functions.WithReadOnly())
+	functions.RegisterTyped(registry, "recordWithholdingCertificate", svc.RecordWithholdingCertificate,
+		functions.WithPermission("payment", plugincaps.ActionEdit))
+	functions.RegisterTyped(registry, "getWithholdingReport", svc.GetWithholdingReport,
+		functions.WithPermission("taxreport", plugincaps.ActionView), functions.WithReadOnly(), functions.WithWholeCompany())
 	functions.RegisterTyped(registry, "reverseTaxPayment", svc.ReverseTaxPayment,
 		functions.WithPermission("taxreport", plugincaps.ActionEdit), functions.WithWholeCompany())
+	// Chasing late payers: reading what is owed is invoice:view, writing to the
+	// customer or in their log is invoice:edit.
+	functions.RegisterTyped(registry, "previewCollectionNotice", svc.PreviewCollectionNotice,
+		functions.WithPermission("invoice", plugincaps.ActionView), functions.WithReadOnly(), functions.WithWholeCompany())
+	functions.RegisterTyped(registry, "sendCollectionNotice", svc.SendCollectionNotice,
+		functions.WithPermission("invoice", plugincaps.ActionEdit), functions.WithWholeCompany())
+	functions.RegisterTyped(registry, "logCollectionContact", svc.LogCollectionContact,
+		functions.WithPermission("invoice", plugincaps.ActionEdit), functions.WithWholeCompany())
+	functions.RegisterTyped(registry, "getCollectionHistory", svc.GetCollectionHistory,
+		functions.WithPermission("invoice", plugincaps.ActionView), functions.WithReadOnly(), functions.WithWholeCompany())
 	// Opening balances: posting the documents among them also needs
 	// invoice:create.
 	functions.RegisterTyped(registry, "getOpeningBalances", svc.GetOpeningBalances,

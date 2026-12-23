@@ -61,6 +61,7 @@ type DefaultService struct {
 	currencies    *crud.BaseService[types.Currency]
 	exchangeRates *crud.BaseService[map[string]any]
 	bankRules     *crud.BaseService[map[string]any]
+	withholdings  *crud.BaseService[map[string]any]
 	fiscalPeriods *crud.BaseService[map[string]any]
 	authz         plugincaps.AuthorizationPort
 	budgeting     plugincaps.BudgetingPort
@@ -76,6 +77,8 @@ type DefaultService struct {
 	invoiceStock plugincaps.InvoiceStockPort
 	taxCalc      plugincaps.TaxCalculationPort
 	catalog      plugincaps.CatalogLookupPort
+	// registers says which warehouse a till stands in, for its cost center.
+	registers func(context.Context) (plugincaps.POSRegistersPort, error)
 }
 
 // NewService constructs a finance [DefaultService] with double-entry accounting
@@ -271,6 +274,7 @@ func NewService(deps pluginkit.ServiceDeps, financeRepo financerepo.FinanceRepos
 		),
 		exchangeRates: newExchangeRateService(deps),
 		bankRules:     newBankRuleService(deps, func() *DefaultService { return svc }),
+		withholdings:  newWithholdingTypeService(deps, func() *DefaultService { return svc }),
 		fiscalPeriods: newFiscalPeriodService(deps),
 		authz:         pluginkit.AuthorizationFromRegistry(deps.Registry),
 		budgeting:     pluginkit.BudgetingFromRegistry(deps.Registry),
@@ -282,6 +286,7 @@ func NewService(deps pluginkit.ServiceDeps, financeRepo financerepo.FinanceRepos
 		invoiceStock:  stockpost.DeferringInvoiceStock(deps.Registry, deps.Outbox),
 		taxCalc:       pluginkit.TaxCalculationFromRegistry(deps.Registry),
 		catalog:       pluginkit.CatalogLookupFromRegistry(deps.Registry),
+		registers:     pluginkit.NewPort(deps.Registry, pluginkit.POSRegistersCapability).Resolve,
 	}
 
 	approvalchain.RegisterOutcome(approvalchain.RecordExpense, svc.applyExpenseChainOutcome)

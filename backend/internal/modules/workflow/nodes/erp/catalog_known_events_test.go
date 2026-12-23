@@ -16,7 +16,7 @@ import (
 // TestStudioContractFixture writes), with a label, a sentence and a sample
 // trigger event for each entry.
 func TestKnownEventsCountBaseline(t *testing.T) {
-	const expected = 129
+	const expected = 130
 	if len(KnownEvents) != expected {
 		t.Fatalf("KnownEvents count = %d, want %d (regenerate the studio contract fixture and add the studio label, sentence and sample)", len(KnownEvents), expected)
 	}
@@ -176,9 +176,10 @@ var knownEventEmitSites = map[events.Type]emitSite{
 		file:  financeServices,
 		reach: "an edit of an unposted payment through the entity API may set status refunded (entitypolicy payment rule) and is updated by this service",
 	},
-	events.InvoiceCreated: {file: "modules/finance/service/invoice_bill_approval.go"},
-	events.InvoicePaid:    {file: "modules/finance/service/invoice_bill_approval.go"},
-	events.InvoiceOverdue: {file: erpMonitors},
+	events.InvoiceCreated:       {file: "modules/finance/service/invoice_bill_approval.go"},
+	events.InvoicePaid:          {file: "modules/finance/service/invoice_bill_approval.go"},
+	events.InvoiceOverdue:       {file: erpMonitors},
+	events.InvoiceBecameOverdue: {file: erpMonitors},
 	events.InvoiceVoided: {
 		file:  financeServices,
 		reach: "the sale void voids the sale's invoices through the raw port and publishes the status move with crud.PublishStatusChange (sales/service/service_impl_void.go voidSaleInvoices)",

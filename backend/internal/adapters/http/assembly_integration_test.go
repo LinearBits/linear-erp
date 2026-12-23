@@ -180,6 +180,11 @@ func TestUndoMadeItemsAfterSalesIntegration(t *testing.T) {
 	s.must("what a set is made of", s.madeOf(set, part(s.tea, 2), part(s.mug, 1), part(s.honey, 1.5)))
 	s.receive(inventorytypes.StockUpdateItem{ProductID: set, QuantityChange: 4, UnitCost: 2})
 	s.book(8)
+	branch := uuid.NewString()
+	_, err = s.db.Exec(s.ctx, `WITH center AS (INSERT INTO cost_centers (id, tenant_id, company_id, code, name, kind, status) VALUES ($1, $2, $3, 'BR', 'Branch', 'branch', 'active') RETURNING id)
+		INSERT INTO cost_center_defaults (tenant_id, company_id, source_type, source_id, cost_center_id) SELECT $2, $3, 'warehouse', $4, id FROM center`,
+		branch, s.tenantID, s.companyID, s.shelf)
+	s.must("the shop's own cost center", err)
 	made, err := s.make(set, 2)
 	s.must("make two", err)
 	s.holds("four bought, two made", set, 6, 4.1667)
@@ -193,6 +198,12 @@ func TestUndoMadeItemsAfterSalesIntegration(t *testing.T) {
 	s.stock("undone", 10, 6, 8, 3, 5)
 	if gain := s.ledger("adjustments", "5200"); gain != -8.67 {
 		t.Fatalf("inventory adjustments = %v, want the 17 the parts cost less 2 × 4.1667", gain)
+	}
+	var center string
+	s.must("cost center of the adjustment", s.db.QueryRow(s.ctx, `SELECT COALESCE(l.cost_center_id, '') FROM transaction_ledgers l
+		JOIN chart_of_accounts a ON a.id = l.account_id WHERE l.company_id = $1 AND a.account_code = '5200'`, s.companyID).Scan(&center))
+	if center != branch {
+		t.Fatalf("the adjustment is booked to cost center %q, want the warehouse's", center)
 	}
 
 	made, err = s.make(set, 1)

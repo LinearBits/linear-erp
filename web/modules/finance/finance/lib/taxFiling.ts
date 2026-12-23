@@ -23,7 +23,7 @@ export function filingFrequencyOrDefault(value: unknown): FilingFrequency {
   return text === 'monthly' ? 'monthly' : 'quarterly';
 }
 
-export type TaxReturnType = 'vat_return' | 'sales_tax';
+export type TaxReturnType = 'vat_return' | 'sales_tax' | 'withholding';
 
 export const TAX_RETURN_TYPES: readonly {
   readonly value: TaxReturnType;
@@ -31,7 +31,13 @@ export const TAX_RETURN_TYPES: readonly {
 }[] = [
   { value: 'vat_return', label: 'VAT return' },
   { value: 'sales_tax', label: 'Sales tax' },
+  { value: 'withholding', label: 'Withholding tax' },
 ];
+
+/** The return a link asks for (`?type=`), a VAT return unless it names another. */
+export function taxReturnType(value: string | null): TaxReturnType {
+  return TAX_RETURN_TYPES.find((type) => type.value === value)?.value ?? 'vat_return';
+}
 
 export interface TaxReturn {
   readonly id: string;

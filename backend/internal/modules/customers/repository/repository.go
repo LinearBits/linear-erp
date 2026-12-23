@@ -27,6 +27,9 @@ type CustomerRepository interface {
 
 	// --- Interaction log ---
 
+	// CollectionContacts lists up to perCustomer contacts about late payment of
+	// each customer, newest first.
+	CollectionContacts(ctx context.Context, tenantID, companyID string, customerIDs []string, perCustomer int) ([]customerstypes.CustomerInteraction, error)
 	// ListInteractions returns interactions for the given entity, newest first.
 	ListInteractions(
 		ctx context.Context,

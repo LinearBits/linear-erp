@@ -85,6 +85,16 @@ func (m *FinanceModule) RegisterJobs(jdeps pluginkit.BackgroundJobDeps, register
 			jobs.RunDailyAt(ctx, pool, "revenue-recognition", jobs.AdvisoryLockKeyRevenueRecognition, 45*time.Minute, revenue.RunDaily)
 		},
 	})
+	reminders := service.NewCollectionRemindersJob(pool, m.svc, enabledFn)
+	register(pluginkit.BackgroundJobSpec{
+		Name: "collection-reminders",
+		Run: func(ctx context.Context) {
+			// Hourly on one replica: emails late payers for the companies that
+			// asked for it, each in its own working day.
+			jobs.RunPeriodicLocked(ctx, pool, "collection-reminders", jobs.AdvisoryLockKeyCollectionReminders, time.Hour,
+				"job.collection_reminders.loop_started", "job.collection_reminders.loop_stopped", reminders.Run)
+		},
+	})
 	ledger := m.journalRequests()
 	register(pluginkit.BackgroundJobSpec{
 		Name: "journal-request-retry",

@@ -472,7 +472,7 @@ func (s *DefaultService) postInvoiceCOGS(ctx context.Context, scope tenant.Resol
 	if reverse {
 		desc, key = "Cost of goods sold reversed, void of invoice "+number, "invoice-cogs-void:"+invoiceID
 	}
-	return s.postCOGSJournal(ctx, scope, invoiceID, number, values, ids, total, sent, decimals, reverse, desc, key, documentPostingDate(invoice, reverse))
+	return s.postCOGSJournal(ctx, scope, invoiceID, number, conv.AsString(invoice["cost_center_id"]), values, ids, total, sent, decimals, reverse, desc, key, documentPostingDate(invoice, reverse))
 }
 
 // documentPostingDate dates a document's cost journal on the document's date,
@@ -502,11 +502,12 @@ func documentPostingDate(doc map[string]any, void bool) time.Time {
 
 // postCOGSJournal books total between cost of goods sold and the products'
 // inventory accounts, and delivered between it and goods delivered, not
-// invoiced (reverse: back into them), once per dedupe key.
+// invoiced (reverse: back into them), once per dedupe key, in the cost center
+// of the document its revenue is in.
 func (s *DefaultService) postCOGSJournal(
 	ctx context.Context,
 	scope tenant.ResolvedScope,
-	documentID, documentNumber string,
+	documentID, documentNumber, costCenterID string,
 	values []plugincaps.ProductValue,
 	ids []string,
 	total, delivered float64,
@@ -530,6 +531,7 @@ func (s *DefaultService) postCOGSJournal(
 		ReferenceNumber: documentNumber,
 		Date:            date,
 		Lines:           withDeliveredGoods(invoiceCOGSLines(values, accounts, total, decimals, reverse, desc), delivered, decimals, reverse, desc),
+		CostSource:      plugincaps.CostSource{CostCenterID: costCenterID},
 	})
 	return err
 }

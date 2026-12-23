@@ -20,8 +20,10 @@ import {
   expenseTaxProblem,
   NO_EXPENSE_SUPPLIER,
 } from './ExpenseSupplierFields';
+import { CostCenterSelect } from './CostCenterSelect';
 import { Notice } from './Notice';
 import { PettyCashApproval } from './PettyCashApproval';
+import { useCostCenters } from './useCostCenters';
 
 export type DirectExpenseMode = 'paid' | 'petty';
 
@@ -95,6 +97,8 @@ export function DirectExpenseSheet({
   const [sessionId, setSessionId] = useState('');
   const autoSessionPicked = useRef(false);
   const [notes, setNotes] = useState('');
+  const [costCenterId, setCostCenterId] = useState('');
+  const { centers } = useCostCenters(mode === 'paid');
   // The approval the server asked for, and the amount and session it was asked for.
   const [asked, setAsked] = useState<{
     readonly need: PettyApprovalNeed;
@@ -177,6 +181,7 @@ export function DirectExpenseSheet({
     setReference('');
     setSupplier(NO_EXPENSE_SUPPLIER);
     setNotes('');
+    setCostCenterId('');
     autoSessionPicked.current = false;
     onClose();
   };
@@ -214,6 +219,7 @@ export function DirectExpenseSheet({
           payment_method: method,
           reference_number: reference.trim() || undefined,
           ...expenseSupplierDetails(supplier),
+          cost_center_id: costCenterId || undefined,
           notes: notes.trim() || undefined,
         };
         await callErpFunction('recordPaidExpense', {
@@ -250,6 +256,7 @@ export function DirectExpenseSheet({
       setReference('');
       setSupplier(NO_EXPENSE_SUPPLIER);
       setNotes('');
+      setCostCenterId('');
       onClose();
     } catch (err) {
       const wanted = mode === 'petty' && canAskApproval ? pettyApprovalNeed(err) : null;
@@ -436,6 +443,11 @@ export function DirectExpenseSheet({
               setSupplier(next);
             }}
           />
+          {mode === 'paid' && centers.length > 0 && (
+            <Field label="Cost center">
+              <CostCenterSelect centers={centers} value={costCenterId} onChange={setCostCenterId} />
+            </Field>
+          )}
           <Field label="Reference number">
             <TextInput
               value={reference}

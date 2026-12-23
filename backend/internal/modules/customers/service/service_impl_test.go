@@ -182,6 +182,10 @@ type stubCustRepo struct {
 	returns           map[string]map[string]any
 }
 
+func (r *stubCustRepo) CollectionContacts(context.Context, string, string, []string, int) ([]types.CustomerInteraction, error) {
+	return nil, nil
+}
+
 func (s *stubCustRepo) AcquireCreditIdempotencyLock(context.Context, string, string, string, string) error {
 	return nil
 }

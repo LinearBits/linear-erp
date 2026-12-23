@@ -192,4 +192,85 @@ describe('order composer drafts', () => {
     ]);
     expect(currencyChoices({ settings: '{}' }, 'EGP', 'EGP')).toContain('SAR');
   });
+
+  describe('a line in packs', () => {
+    const cases = {
+      ...order,
+      discount_amount: 0,
+      items: [
+        {
+          product_id: 'cola',
+          product_name: 'Cola',
+          quantity: 24,
+          unit_price: 2.0833,
+          unit_of_measure: 'Case',
+          units_per_pack: 12,
+          pack_quantity: 2,
+          pack_price: 25,
+          discount: 10,
+          discount_type: 'percent',
+          batches: [{ batch_number: 'B1', quantity: 24 }],
+        },
+      ],
+    };
+    const items = (payload: Record<string, unknown>) =>
+      (payload['items'] as readonly Record<string, unknown>[])[0]!;
+
+    it('is edited in its packs, at the price of one', () => {
+      const draft = draftFromRecord('SalesOrder', cases, false, 'EGP');
+      const line = draft.lines[0]!;
+      expect(line).toMatchObject({ quantity: 2, unitPrice: 25, unit: { name: 'Case', units: 12 } });
+      expect(lineAmount(line)).toBe(45);
+      expect(updatePayload('SalesOrder', draft, draft)).toEqual({});
+
+      const more = { ...draft, lines: [{ ...line, quantity: 3 }] };
+      expect(draftSignature(more)).not.toBe(draftSignature(draft));
+      expect(items(updatePayload('SalesOrder', draft, more))).toEqual({
+        product_id: 'cola',
+        product_name: 'Cola',
+        product_variant_id: undefined,
+        unit_of_measure: 'Case',
+        units_per_pack: 12,
+        pack_quantity: 3,
+        pack_price: 25,
+        quantity: 36,
+        discount: 10,
+        discount_type: 'percent',
+      });
+    });
+
+    it('keeps the units chosen for it while the quantity stays', () => {
+      const draft = draftFromRecord('SalesOrder', cases, false, 'EGP');
+      const cheaper = { ...draft, lines: [{ ...draft.lines[0]!, unitPrice: 20 }] };
+      expect(items(updatePayload('SalesOrder', draft, cheaper))['batches']).toHaveLength(1);
+    });
+
+    it('leaves nothing of the pack when it goes back to single units', () => {
+      const draft = draftFromRecord('SalesOrder', cases, false, 'EGP');
+      const single = {
+        ...draft,
+        lines: [{ ...draft.lines[0]!, unit: null, quantity: 5, unitPrice: 2 }],
+      };
+      const saved = items(updatePayload('SalesOrder', draft, single));
+      expect(saved).toMatchObject({ quantity: 5, unit_price: 2 });
+      for (const key of ['unit_of_measure', 'units_per_pack', 'pack_quantity', 'pack_price'])
+        expect(saved).not.toHaveProperty(key);
+    });
+
+    it('is copied in the pack it was agreed in; another size is left to the server', () => {
+      const copy = draftFromRecord('Quotation', cases, true, 'EGP');
+      expect(items(createPayload('Quotation', copy))).toMatchObject({
+        pack_quantity: 2,
+        units_per_pack: 12,
+        quantity: 24,
+      });
+      const repicked = {
+        ...copy,
+        lines: [{ ...copy.lines[0]!, unit: { name: 'Case', units: 24 } }],
+      };
+      const sent = items(createPayload('Quotation', repicked));
+      expect(sent).toMatchObject({ pack_quantity: 2, quantity: 48 });
+      expect(sent).not.toHaveProperty('units_per_pack');
+    });
+  });
 });

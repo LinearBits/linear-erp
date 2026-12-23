@@ -50,5 +50,6 @@ func (m *CustomersModule) RegisterCapabilities(registry pluginkit.ServiceRegistr
 		pluginkit.BindCapability(plugincaps.CapCustomerCredit, plugincaps.CustomerCreditPort(m.svc)),
 		pluginkit.BindCapability(plugincaps.CapCustomerSignup, accountsport.New(m.deps.DB)),
 		pluginkit.BindCapability(plugincaps.CapCustomerLoyaltyMirror, accountsport.New(m.deps.DB)),
+		pluginkit.BindCapability(plugincaps.CapCollectionContacts, plugincaps.CollectionContactsPort(m.svc)),
 	)
 }

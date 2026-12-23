@@ -87,6 +87,8 @@ func (p *postPort) PostJournalEntry(ctx context.Context, req plugincaps.JournalE
 		Debit      float64 `json:"debit"`
 		Credit     float64 `json:"credit"`
 		Notes      string  `json:"notes"`
+
+		CostSource plugincaps.CostSource `json:"cost_source,omitzero"`
 	}
 	lines := make([]entryLine, len(req.Lines))
 	var unresolved []string
@@ -121,6 +123,7 @@ func (p *postPort) PostJournalEntry(ctx context.Context, req plugincaps.JournalE
 			Debit:      money.Round(line.Debit, money.MaxDecimals),
 			Credit:     money.Round(line.Credit, money.MaxDecimals),
 			Notes:      line.Description,
+			CostSource: line.CostSource,
 		}
 	}
 	if len(unresolved) > 0 {
@@ -187,6 +190,7 @@ func (p *postPort) PostJournalEntry(ctx context.Context, req plugincaps.JournalE
 		ReferenceNumber: req.ReferenceNumber,
 		DedupeKey:       req.DedupeKey,
 		JournalType:     journalType,
+		CostSource:      req.CostSource,
 	}
 	if !req.Date.IsZero() {
 		createReq.JournalDate = req.Date.Format(time.RFC3339)

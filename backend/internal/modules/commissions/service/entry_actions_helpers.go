@@ -110,7 +110,11 @@ func accrualReversalJournal(ctx context.Context, e entryView, now time.Time, dec
 	if e.Status != "approved" {
 		return nil
 	}
-	return commissionJournal(ctx, e, now, decimals, "commission-void:", "Commission accrual reversed", acctCommissionsPayable, acctCommissionExpense)
+	reversal := commissionJournal(ctx, e, now, decimals, "commission-void:", "Commission accrual reversed", acctCommissionsPayable, acctCommissionExpense)
+	if reversal != nil {
+		reversal.CostSource.Reverses = "commission-approve:" + e.ID
+	}
+	return reversal
 }
 
 // commissionJournal moves the entry amount, rounded to the currency's
@@ -136,6 +140,7 @@ func commissionJournal(ctx context.Context, e entryView, now time.Time, decimals
 		ReferenceID:   e.ID,
 		JournalType:   "commission",
 		DedupeKey:     dedupePrefix + e.ID,
+		CostSource:    plugincaps.CostSource{EmployeeID: e.EmployeeID},
 	}
 }
 

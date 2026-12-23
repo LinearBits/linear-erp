@@ -15,6 +15,7 @@ import (
 	"github.com/LinearBits/linear-erp/internal/modules/finance/types" //nolint:depguard
 	"github.com/LinearBits/linear-erp/internal/pkg/conv"
 	"github.com/LinearBits/linear-erp/internal/pkg/invoicekind"
+	"github.com/LinearBits/linear-erp/internal/pkg/money"
 	"github.com/LinearBits/linear-erp/internal/pkg/paymentflow"
 	"github.com/LinearBits/linear-erp/internal/pkg/tender"
 	"github.com/LinearBits/linear-erp/internal/platform/crud"
@@ -120,8 +121,14 @@ func (s *DefaultService) ProcessPaymentAccounting(
 		// A payment applied to an invoice relieves the receivable/payable at
 		// the rate the invoice was booked at; the difference from the cash
 		// value at today's rate is a realized exchange gain or loss.
-		cashAmount := fx.toBase(amount)
-		counterAmount := cashAmount
+		// Tax deducted at source settles like cash but goes to its own account.
+		settledAmount := fx.toBase(amount)
+		cashAmount := settledAmount
+		if payment.WithholdingAmount > 0 {
+			cashAmount = fx.toBase(money.Round(amount-payment.WithholdingAmount, money.MaxDecimals))
+		}
+		withheldAmount := fx.roundBase(settledAmount - cashAmount)
+		counterAmount := settledAmount
 		// A customer receipt settles the customer's open invoices: the one it
 		// names first (up to its balance), then the rest oldest due first;
 		// what is left stays on the account as a credit.
@@ -166,7 +173,7 @@ func (s *DefaultService) ProcessPaymentAccounting(
 				// is credited at the payment's rate.
 				counterAmount = fx.roundBase(fx.roundBase((paidBefore+take)*rate) - fx.roundBase(paidBefore*rate))
 				if take < amount {
-					counterAmount = fx.roundBase(counterAmount + cashAmount - fx.toBase(take))
+					counterAmount = fx.roundBase(counterAmount + settledAmount - fx.toBase(take))
 				}
 			}
 		}
@@ -205,7 +212,22 @@ func (s *DefaultService) ProcessPaymentAccounting(
 			cashEntry.Notes += " (" + payment.ReferenceNumber + ")"
 		}
 		ledgerEntries := []types.TransactionLedger{cashEntry, counterEntry}
-		if diff := fx.roundBase((cashEntry.Debit + counterEntry.Debit) - (cashEntry.Credit + counterEntry.Credit)); diff != 0 {
+		if payment.WithholdingAmount > 0 {
+			withheld, err := s.withholdingEntry(txCtx, tenantID, companyID, payment, isDisbursement, withheldAmount)
+			if err != nil {
+				return err
+			}
+			ledgerEntries = append(ledgerEntries, withheld)
+			if err := s.numberWithholdingCertificate(txCtx, tenantID, companyID, payment, isDisbursement, postingDate); err != nil {
+				return err
+			}
+		}
+		var debits, credits float64
+		for _, e := range ledgerEntries {
+			debits += e.Debit
+			credits += e.Credit
+		}
+		if diff := fx.roundBase(debits - credits); diff != 0 {
 			fxAccount, err := s.postingAccount(txCtx, tenantID, companyID, "exchange_gain_loss")
 			if err != nil {
 				return err
@@ -270,7 +292,7 @@ func (s *DefaultService) ProcessPaymentAccounting(
 			"direction": payment.Direction, "amount": amount, "currency": payment.Currency,
 			"payment_method": payment.PaymentMethod, "customer_id": payment.CustomerID, "supplier_id": payment.SupplierID,
 			"reference_type": payment.ReferenceType, "reference_id": payment.ReferenceID,
-			"reference_number": payment.ReferenceNumber,
+			"reference_number": payment.ReferenceNumber, "withholding_amount": payment.WithholdingAmount,
 		}); err != nil {
 			return fmt.Errorf("publish payment posted event: %w", err)
 		}

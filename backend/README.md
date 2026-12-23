@@ -101,7 +101,7 @@ Schema `finance`, 4 modules.
 | --- | --- | --- |
 | [`assets`](internal/modules/assets) | Fixed Assets | Fixed asset register with depreciation schedules posted to the ledger. An asset bought on credit is put in use by its supplier's bill. |
 | [`budgeting`](internal/modules/budgeting) | Budget Planning | Budget lines per account and period, checked against actual spend. |
-| [`finance`](internal/modules/finance) | Finance | Journal entries, including ones that repeat or reverse themselves, accounts receivable/payable, payments, transfers between own accounts, bank reconciliation (posted differences, card payouts, bank rules, signed-off statements), budgets, opening balances, and tax returns with their filing, payment and refund. A supplier bill line is booked to an expense category, an account, landed cost or a fixed asset, and can carry its own tax rate; an expense can name its supplier and the tax included. A supplier's credit against a bill (`createSupplierCreditNote`) is capped per line, carries the line's tax and is booked back where the line was; what it credits of a landed cost already added to stock under the bill's number is a purchase price difference. |
+| [`finance`](internal/modules/finance) | Finance | Journal entries, including ones that repeat or reverse themselves, accounts receivable/payable, payments, transfers between own accounts, bank reconciliation (posted differences, card payouts, bank rules, signed-off statements), budgets, opening balances, tax returns with their filing, payment and refund, and tax deducted at source: from a supplier's payment, with a numbered certificate and a return of its own, or by a customer (`getPaymentWithholding`, `getWithholdingReport`; the company enters every rate). Late payers are written to from the collections worklist (`sendCollectionNotice`), once a day at each stage, or by an hourly job when the company turns that on in the `collections` settings (off by default, `platform/collectionsettings`); every email is a `collection_notices` row. A ledger line can carry a cost center (a branch, a department or a project): chosen by hand on a journal, bill, invoice or expense, else taken from the till, the warehouse or the department (`setCostCenterDefault`; one place, `service/cost_center.go`, resolves it for every module's posting through `plugincaps.CostSource`). A supplier bill line is booked to an expense category, an account, landed cost or a fixed asset, and can carry its own tax rate; an expense can name its supplier and the tax included. A supplier's credit against a bill (`createSupplierCreditNote`) is capped per line, carries the line's tax and is booked back where the line was; what it credits of a landed cost already added to stock under the bill's number is a purchase price difference. |
 | [`tax`](internal/modules/tax) | Tax Engine | Tax rates and zones that price tax on sales, purchases and the till. `tax_rate_history` keeps the rates a company charged before, so a sale a till made offline is booked at the rate of its time. |
 
 ### People and HR
@@ -129,7 +129,7 @@ Schema `crm_ops`, 11 modules.
 | --- | --- | --- |
 | [`bookings`](internal/modules/bookings) | Appointment Bookings | Bookable services and the customer appointments made for them. |
 | [`collaboration`](internal/modules/collaboration) | Collaboration | Tasks, task templates and comments on any record, with mentions and pins. |
-| [`customers`](internal/modules/customers) | Customers | Customer profiles, groups, segments and contact management. |
+| [`customers`](internal/modules/customers) | Customers | Customer profiles, groups, segments and contact management. The contact log also holds what a late payer said and the day they promised to pay. |
 | [`events`](internal/modules/events) | Event Management | Events and their sessions, from draft to published and completed. |
 | [`knowledge`](internal/modules/knowledge) | Knowledge Base | Knowledge base articles with review, version history and reading-list bookmarks. |
 | [`memberships`](internal/modules/memberships) | Member Management | Membership tiers and the customers enrolled in them. |
@@ -147,7 +147,7 @@ Schema `analytics`, 3 modules.
 | --- | --- | --- |
 | [`dashboard`](internal/modules/dashboard) | Dashboard | KPI widgets, sales charts and top-product metrics for the home dashboard. |
 | [`export`](internal/modules/export) | Data Export | On-demand export of entity data to CSV or JSON. |
-| [`reports`](internal/modules/reports) | Reports | Scheduled and on-demand business reports with configurable filters and layouts. |
+| [`reports`](internal/modules/reports) | Reports | Scheduled and on-demand business reports with configurable filters and layouts, and the profit and loss by cost center (`getProfitLossByCostCenter`). `getConsolidatedStatements` puts the profit and loss and the trial balance of several companies side by side with their sum, for a caller who may read the statements of each (`plugincaps.CompanyActingPort`); it takes no inter-company balance out. |
 
 ### Automation and AI
 

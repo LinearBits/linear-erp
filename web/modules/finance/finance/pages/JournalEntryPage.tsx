@@ -46,6 +46,7 @@ import { JournalScheduleFields, JournalScheduleSection, SpreadFields } from '../
 import { Notice } from '../ui/Notice';
 import { PanelSkeleton } from '../ui/ReportParts';
 import { useAccounts } from '../ui/useAccounts';
+import { useCostCenters } from '../ui/useCostCenters';
 import { useJournalActions } from '../ui/useJournalActions';
 import { useJournalSchedule } from '../ui/useJournalSchedule';
 
@@ -57,7 +58,15 @@ const MANUAL_TYPES = [
   { value: 'adjustment', label: 'Adjustment' },
 ] as const;
 const NO_PROBLEMS: ReadonlyMap<string, string> = new Map();
-const LEDGER_FIELDS = ['account_id', 'debit', 'credit', 'notes', 'description', 'transaction_date'];
+const LEDGER_FIELDS = [
+  'account_id',
+  'cost_center_id',
+  'debit',
+  'credit',
+  'notes',
+  'description',
+  'transaction_date',
+];
 
 const text = (record: ErpRecord | undefined, key: string): string => {
   const value = record?.[key];
@@ -92,6 +101,7 @@ export default function JournalEntryPage() {
   const canWrite = can('journalentry:create');
 
   const accounts = useAccounts();
+  const costCenters = useCostCenters();
   const journal = useErpResource<ErpRecord>(
     journalId ? `entity:JournalEntry:record:${journalId}` : null,
     (signal) => getEntity('JournalEntry', journalId, signal),
@@ -415,6 +425,7 @@ export default function JournalEntryPage() {
                 accountGroups={grouped}
                 inactive={refs.inactive}
                 accountLabel={accountLabel}
+                costCenters={costCenters.centers}
                 problems={touched ? problemsByLine : NO_PROBLEMS}
                 totals={totals}
                 decimals={decimals}
@@ -492,6 +503,7 @@ export default function JournalEntryPage() {
                 postedAt={status === 'posted' ? text(journal.data, 'posted_at') : undefined}
                 loading={ledger.loading}
                 accountLabel={accountLabel}
+                costCenterLabel={costCenters.labelOf}
                 money={money}
               />
               <JournalScheduleSection

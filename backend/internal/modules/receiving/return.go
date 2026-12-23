@@ -393,6 +393,7 @@ func (r *receiver) postReturnStockAndJournal(ctx context.Context, scope receiptS
 		ReferenceID:   returnID,
 		Date:          returnedAt,
 		Lines:         journal,
+		CostSource:    stockCostSource(items),
 	})
 	return err
 }

@@ -216,6 +216,7 @@ func (s *DefaultService) postDeliveredGoods(ctx context.Context, scope tenant.Re
 		CompanyID: scope.CompanyID, Description: desc, DedupeKey: key,
 		ReferenceType: deliveryStockReference, ReferenceID: deliveryID, ReferenceNumber: number,
 		Date: time.Time{}, Lines: lines,
+		CostSource: plugincaps.CostSource{WarehouseID: conv.AsString(delivery["warehouse_id"])},
 	})
 	return err
 }

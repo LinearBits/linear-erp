@@ -114,7 +114,7 @@ func (p keyedPayments) recorded(ctx context.Context, id string, data map[string]
 func samePaymentRequest(stored, sent map[string]any) bool {
 	for _, field := range []string{
 		"payment_type", "payment_method", "reference_type", "reference_id",
-		"customer_id", "supplier_id", "currency", "bank_account",
+		"customer_id", "supplier_id", "currency", "bank_account", "withholding_type_id",
 	} {
 		want := strings.TrimSpace(crud.Stringify(sent[field]))
 		if want != "" && !strings.EqualFold(want, strings.TrimSpace(crud.Stringify(stored[field]))) {
@@ -122,6 +122,9 @@ func samePaymentRequest(stored, sent map[string]any) bool {
 		}
 	}
 	if conv.ToFloat64(sent["amount"]) != conv.ToFloat64(stored["amount"]) {
+		return false
+	}
+	if want, ok := conv.AsFloat64(sent["withholding_amount"]); ok && want != conv.ToFloat64(stored["withholding_amount"]) {
 		return false
 	}
 	return !dateValueProvided(sent["paid_at"]) ||

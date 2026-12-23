@@ -150,6 +150,9 @@ const PROFIT_LOSS: readonly LineSpec<ProfitLoss>[] = [
   { key: 'net-profit', label: 'Net profit', kind: 'total', get: (s) => s.net_profit },
 ];
 
+/** The profit and loss lines, in the order of the statement. */
+export const PROFIT_LOSS_ORDER: readonly string[] = PROFIT_LOSS.map((line) => line.key);
+
 export function profitLossLines(
   current: ProfitLoss,
   previous?: ProfitLoss | null,

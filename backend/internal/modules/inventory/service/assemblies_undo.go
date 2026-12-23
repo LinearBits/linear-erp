@@ -131,6 +131,7 @@ func (s *DefaultService) undoMadeItems(ctx context.Context, tx pgx.Tx, resolved 
 	if err := s.postAssemblyJournal(ctx, resolved, assemblyJournal{
 		key: "stock-assembly-undo:" + made.ID, reference: assemblyUndoReference, id: made.ID, number: made.Number,
 		description: fmt.Sprintf("Undid %s %s (%s)", plainQuantity(made.Quantity), made.Name, made.Number),
+		warehouseID: made.WarehouseID,
 		parts:       parts, partsValue: total, finished: made.ProductID, finishedValue: value,
 	}); err != nil {
 		return err

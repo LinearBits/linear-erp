@@ -138,7 +138,7 @@ func (s *DefaultService) DepositStoreCredit(
 		}
 		out.PaymentID = paymentID
 		out.StoreCreditBalance = res.BalanceAfter
-		out.JournalID, err = s.postStoreCreditDepositJournal(txCtx, companyID, paymentID, method, amount)
+		out.JournalID, err = s.postStoreCreditDepositJournal(txCtx, companyID, paymentID, method, strings.TrimSpace(req.RegisterID), amount)
 		if err != nil {
 			return err
 		}
@@ -206,7 +206,7 @@ func (s *DefaultService) fillReplayedStoreCredit(ctx context.Context, customerID
 // both accounts).
 func (s *DefaultService) postStoreCreditDepositJournal(
 	ctx context.Context,
-	companyID, paymentID, method string,
+	companyID, paymentID, method, registerID string,
 	amount decimal.Decimal,
 ) (string, error) {
 	if !amount.IsPositive() {
@@ -225,5 +225,6 @@ func (s *DefaultService) postStoreCreditDepositJournal(
 		ReferenceType: "payment",
 		ReferenceID:   paymentID,
 		JournalType:   "payment",
+		CostSource:    plugincaps.CostSource{RegisterID: registerID},
 	})
 }

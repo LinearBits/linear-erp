@@ -8,7 +8,11 @@ import (
 	financetypes "github.com/LinearBits/linear-erp/internal/modules/finance/types"
 )
 
-type NoOp struct{ bankNoOp }
+type NoOp struct {
+	bankNoOp
+	costCentersNoOp
+	collectionNoticesNoOp
+}
 
 func (r NoOp) CompanyBaseCurrency(_ context.Context, _, _ string) (string, error) {
 	return "", nil

@@ -15,6 +15,8 @@ var authManifest = pluginkit.New("auth").
 		pluginkit.Capability(plugincaps.CapUserWrite),
 		pluginkit.Capability(plugincaps.CapOIDCConfig),
 		pluginkit.Capability(plugincaps.CapAuthService),
+		// Consolidated reports check their reader in every company they add up.
+		pluginkit.Capability(plugincaps.CapCompanyActing),
 	).
 	Requires(
 		pluginkit.Capability(plugincaps.CapSystemLookup),

@@ -18,7 +18,7 @@ import (
 // nothing is posted for them.
 func (s *DefaultService) postSettlementJournal(
 	ctx context.Context,
-	companyID, paymentID, method string,
+	companyID, paymentID, method, registerID string,
 	amount decimal.Decimal,
 ) (string, error) {
 	if !amount.IsPositive() {
@@ -37,6 +37,7 @@ func (s *DefaultService) postSettlementJournal(
 		ReferenceType: "payment",
 		ReferenceID:   paymentID,
 		JournalType:   "payment",
+		CostSource:    plugincaps.CostSource{RegisterID: registerID},
 	})
 }
 

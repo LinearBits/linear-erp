@@ -12,7 +12,7 @@ func TestPaymentFlow(t *testing.T) {
 	if got := SQLIsOutflow("p"); got != "(p.direction = 'out')" {
 		t.Fatalf("sql = %s", got)
 	}
-	if got := SQLAmount("p"); got != "(COALESCE(p.amount, 0) * CASE WHEN p.exchange_rate > 0 THEN p.exchange_rate ELSE 1 END)" {
+	if got := SQLAmount("p"); got != "((COALESCE(p.amount, 0) - COALESCE(p.withholding_amount, 0)) * CASE WHEN p.exchange_rate > 0 THEN p.exchange_rate ELSE 1 END)" {
 		t.Fatalf("sql amount differs from Amount: %s", got)
 	}
 }

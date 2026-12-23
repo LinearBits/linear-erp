@@ -27,6 +27,8 @@ var customersManifest = pluginkit.New("customers").
 		// The store signup's email check and loyalty's points copy.
 		pluginkit.Capability(plugincaps.CapCustomerSignup),
 		pluginkit.Capability(plugincaps.CapCustomerLoyaltyMirror),
+		// Calls and promises about late payment, logged from Collections.
+		pluginkit.Capability(plugincaps.CapCollectionContacts),
 	).
 	PermSet("customer").
 	PermSet("customergroup").

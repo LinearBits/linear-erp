@@ -42,6 +42,7 @@
     "gift_card.issued",
     "gift_card.redeemed",
     "goods_receipt.posted",
+    "invoice.became_overdue",
     "invoice.created",
     "invoice.overdue",
     "invoice.paid",

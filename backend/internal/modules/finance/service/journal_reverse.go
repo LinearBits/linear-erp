@@ -137,6 +137,9 @@ func (s *DefaultService) prepareDraftJournal(txCtx context.Context, resolved ten
 	if err := s.validateJournalAccounts(txCtx, resolved.TenantID, resolved.CompanyID, lines); err != nil {
 		return preparedJournal{}, err
 	}
+	if err := s.checkLineCostCenters(txCtx, resolved.TenantID, resolved.CompanyID, lines); err != nil {
+		return preparedJournal{}, err
+	}
 	postingDate, err := journalDocDate(draft)
 	if err != nil {
 		return preparedJournal{}, err

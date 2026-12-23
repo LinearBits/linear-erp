@@ -58,12 +58,16 @@ func (s *DefaultService) draftAsset(ctx context.Context, resolved tenant.Resolve
 
 // putBillAssetsInUse puts the fixed assets an issued bill buys on the
 // register, in its posting transaction.
-func (s *DefaultService) putBillAssetsInUse(ctx context.Context, resolved tenant.ResolvedScope, billID, billNumber string, bought time.Time, assets []codedAmount) error {
+func (s *DefaultService) putBillAssetsInUse(ctx context.Context, resolved tenant.ResolvedScope, billID, billNumber, costCenterID string, bought time.Time, assets []codedAmount) error {
 	for _, a := range assets {
 		patch := map[string]any{
 			"status": "active", "acquired_at": time.Now().UTC(), "purchase_date": bought,
 			"purchase_cost": a.Amount, "current_value": a.Amount,
 			"source_invoice_id": billID, "source_invoice_line": a.Asset.Index,
+		}
+		// The asset's depreciation goes to the cost center that bought it.
+		if center := firstNonEmptyString(a.CostCenterID, costCenterID); center != "" {
+			patch["cost_center_id"] = center
 		}
 		if a.Asset.AssetID != "" {
 			if _, err := s.draftAsset(ctx, resolved, a.Asset.AssetID, true); err != nil {

@@ -13,9 +13,18 @@ interface Attempt {
 
 type Payload = Readonly<Record<string, unknown>>;
 
-/** The details without the time of day, which the form fills in anew on a reload. */
+/**
+ * The details without the time of day, which the form fills in anew on a
+ * reload, or the tax worked out for the payment, which its own posting can
+ * change. The server refuses the same payment with another tax.
+ */
 function detailsOf(payload: Payload): string {
-  return JSON.stringify({ ...payload, paid_at: String(payload['paid_at'] ?? '').slice(0, 10) });
+  return JSON.stringify({
+    ...payload,
+    paid_at: String(payload['paid_at'] ?? '').slice(0, 10),
+    withholding_base: undefined,
+    withholding_amount: undefined,
+  });
 }
 
 function read(): Attempt | null {

@@ -11,6 +11,7 @@ import (
 	"github.com/LinearBits/linear-erp/internal/pkg/conv"
 	"github.com/LinearBits/linear-erp/internal/pkg/inventorysettings"
 	"github.com/LinearBits/linear-erp/internal/pkg/possettings"
+	"github.com/LinearBits/linear-erp/internal/platform/collectionsettings"
 	"github.com/LinearBits/linear-erp/internal/platform/crud"
 	"github.com/LinearBits/linear-erp/internal/platform/db"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
@@ -67,6 +68,11 @@ var moduleSettingsAccessByCategory = map[string]moduleSettingsAccess{
 	"payroll": {
 		read:  []modulePermission{{"payroll", plugincaps.ActionView}},
 		write: []modulePermission{{"payroll", plugincaps.ActionConfigure}},
+	},
+	// Late payments: how customers who owe money are reminded.
+	collectionsettings.Category: {
+		read:  []modulePermission{{"invoice", plugincaps.ActionView}, {"accounting", plugincaps.ActionView}},
+		write: []modulePermission{{"accounting", plugincaps.ActionConfigure}},
 	},
 	"tax": {
 		read:  []modulePermission{{"tax", plugincaps.ActionView}, {"taxrule", plugincaps.ActionView}},
@@ -178,7 +184,7 @@ func RegisterModuleSettingsFunctions(registry *functions.Registry, authz pluginc
 // Any other category would store rows nothing reads.
 var savedSettingsCategories = map[string]bool{
 	"sales": true, "inventory": true, "purchasing": true, "pos": true, "workflow": true,
-	"reports": true, "hr": true, "payroll": true, "tax": true,
+	"reports": true, "hr": true, "payroll": true, "tax": true, collectionsettings.Category: true,
 }
 
 func normalizeSettingsCategory(raw string) (string, error) {
@@ -343,6 +349,9 @@ func (f moduleSettingsFunctions) save(ctx context.Context, req SaveModuleSetting
 		if err := checkBatchBarcodePrefixes(category, existing, req.Values); err != nil {
 			return err
 		}
+		if err := checkBatchReminderDays(category, existing, req.Values); err != nil {
+			return err
+		}
 		ctx = context.WithValue(ctx, batchPrefixesChecked{}, true)
 		svc := f.service()
 		for _, value := range switchesOnFirst(req.Values) {
@@ -413,6 +422,22 @@ func checkBatchDrawerTenders(category string, existing []map[string]any, values 
 		return apperr.Validation(possettings.ErrNoDrawerTender.Error())
 	}
 	return nil
+}
+
+// checkBatchReminderDays refuses a save that leaves a reminder to late payers
+// starting no later than the one before it.
+func checkBatchReminderDays(category string, existing []map[string]any, values []ModuleSettingValue) error {
+	if category != collectionsettings.Category {
+		return nil
+	}
+	saved := make(map[string]any, len(existing)+len(values))
+	for _, row := range existing {
+		saved[strings.TrimSpace(conv.AsString(row["setting_key"]))] = row["setting_value"]
+	}
+	for _, v := range values {
+		saved[strings.TrimSpace(v.Key)] = v.Value
+	}
+	return collectionsettings.ValidateDays(saved)
 }
 
 // checkBatchBarcodePrefixes refuses an inventory save after which the

@@ -1,6 +1,7 @@
 import { callForRecord } from '@erp/components/entityActions';
 import { defineEntitySurface } from '@erp/kit/entity';
 import { EXCHANGE_RATE_SOURCE_OPTIONS, ISO_CURRENCY_OPTIONS } from '@erp/kit/formDefaults';
+import { COST_CENTER_KINDS } from './lib/costCenterOptions';
 import { TAX_RETURN_TYPES } from './lib/taxFiling';
 
 export const costCentersSurface = defineEntitySurface({
@@ -8,7 +9,8 @@ export const costCentersSurface = defineEntitySurface({
   entity: 'CostCenter',
   title: 'Cost centers',
   noun: 'Cost center',
-  description: 'The departments and projects expenses are allocated to.',
+  description:
+    'The branches, departments and projects income and costs are split by. Choose the tills and warehouses of each from Profit by cost center.',
   resource: 'costcenter',
   titleField: 'name',
   defaultSort: 'code',
@@ -19,6 +21,14 @@ export const costCentersSurface = defineEntitySurface({
   fields: [
     { key: 'code', label: 'Code', type: 'text', required: true, column: true },
     { key: 'name', label: 'Name', type: 'text', required: true, column: true },
+    {
+      key: 'kind',
+      label: 'Kind',
+      type: 'enum',
+      column: true,
+      defaultValue: 'department',
+      options: COST_CENTER_KINDS,
+    },
     { key: 'parent_id', label: 'Part of', type: 'ref', refEntity: 'CostCenter', column: true },
     {
       key: 'status',
@@ -30,6 +40,7 @@ export const costCentersSurface = defineEntitySurface({
         { value: 'active', label: 'Active', tone: 'good' },
         { value: 'inactive', label: 'Inactive' },
       ],
+      hint: 'An inactive cost center takes no new postings.',
     },
   ],
 });
@@ -445,5 +456,62 @@ export const currenciesSurface = defineEntitySurface({
     },
     { key: 'is_active', label: 'Active', type: 'boolean', column: true, defaultValue: true },
     { key: 'is_system', label: 'Built in', type: 'boolean', column: false, readOnly: true },
+  ],
+});
+
+/** Taxes deducted from a payment at source. The company enters every rate. */
+export const withholdingTypesSurface = defineEntitySurface({
+  id: 'withholding-types',
+  entity: 'WithholdingType',
+  title: 'Withholding types',
+  noun: 'Withholding type',
+  description:
+    'Taxes you keep back from suppliers, or customers keep back from you, each with the rate your tax authority sets. Put one on a supplier or customer and their payments use it.',
+  resource: 'withholdingtype',
+  titleField: 'name',
+  defaultSort: 'code',
+  searchFields: ['code', 'name'],
+  allowCreate: true,
+  allowEdit: true,
+  allowDelete: true,
+  invalidates: ['fn:getPaymentWithholding:'],
+  fields: [
+    { key: 'code', label: 'Code', type: 'text', required: true, column: true },
+    {
+      key: 'name',
+      label: 'Name',
+      type: 'text',
+      required: true,
+      column: true,
+      placeholder: 'Professional services',
+    },
+    {
+      key: 'applies_to',
+      label: 'Deducted',
+      type: 'enum',
+      required: true,
+      column: true,
+      defaultValue: 'supplier',
+      options: [
+        { value: 'supplier', label: 'By you, from suppliers' },
+        { value: 'customer', label: 'By customers, from you' },
+      ],
+    },
+    {
+      key: 'rate',
+      label: 'Rate (%)',
+      type: 'number',
+      required: true,
+      column: true,
+      hint: 'Percent of the amount before VAT.',
+    },
+    {
+      key: 'minimum_amount',
+      label: 'Smallest amount',
+      type: 'money',
+      column: true,
+      hint: 'No tax is deducted from a bill below this, before VAT. Leave empty for no minimum.',
+    },
+    { key: 'is_active', label: 'In use', type: 'boolean', column: true, defaultValue: true },
   ],
 });

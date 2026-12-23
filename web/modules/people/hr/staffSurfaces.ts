@@ -209,6 +209,13 @@ export const departmentsSurface = defineEntitySurface({
     },
     { key: 'manager_id', label: 'Manager', type: 'ref', refEntity: 'Employee', column: true },
     { key: 'budget', label: 'Annual budget', type: 'money', column: true },
+    {
+      key: 'cost_center',
+      label: 'Cost center code',
+      type: 'text',
+      column: false,
+      hint: 'A cost center from Finance. Pay and expenses of this department are booked to it.',
+    },
     { key: 'is_active', label: 'Active', type: 'boolean', column: true, defaultValue: true },
     { key: 'description', label: 'Description', type: 'longtext', column: false },
   ],

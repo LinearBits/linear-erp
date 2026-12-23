@@ -168,7 +168,7 @@ func (e *LandedCostEngine) ReverseLandedCost(ctx context.Context, req types.Reve
 			lines = append(lines, plugincaps.JournalLine{AccountID: "cost_of_goods_sold", Credit: out.FromCostOfSales, Description: "Landed cost of goods already sold"})
 		}
 		lines = append(lines, plugincaps.JournalLine{AccountID: "landed_cost_clearing", Debit: money.Round(out.TotalCost, decimals), Description: "Landed cost clearing"})
-		return e.postLandedCostJournal(ctx, resolved, receipt, "landed-cost-reversal:"+id, "Reversed landed costs of goods receipt ", lines)
+		return e.postLandedCostJournal(ctx, resolved, receipt, "landed-cost-reversal:"+id, "landed-cost:"+id, "Reversed landed costs of goods receipt ", lines)
 	})
 	if err != nil {
 		return nil, err

@@ -34,8 +34,9 @@ func SQLIsOutflow(alias string) string {
 	return "(" + column(alias, "direction") + " = '" + Out + "')"
 }
 
-// SQLAmount is the SQL form of Amount over a payments row.
+// SQLAmount is the SQL form of Amount over a payments row: what it settles
+// less the tax deducted from it, which did not move as cash.
 func SQLAmount(alias string) string {
 	rate := column(alias, "exchange_rate")
-	return "(COALESCE(" + column(alias, "amount") + ", 0) * CASE WHEN " + rate + " > 0 THEN " + rate + " ELSE 1 END)"
+	return "((COALESCE(" + column(alias, "amount") + ", 0) - COALESCE(" + column(alias, "withholding_amount") + ", 0)) * CASE WHEN " + rate + " > 0 THEN " + rate + " ELSE 1 END)"
 }

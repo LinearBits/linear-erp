@@ -139,6 +139,13 @@ const (
 	FundTransferPrefix = "TRF"
 )
 
+// WithholdingCertificateSeries numbers the certificates a company gives its
+// suppliers for the tax it deducted from their payments (WHT-000042).
+const (
+	WithholdingCertificateSeries = "withholding_certificate"
+	WithholdingCertificatePrefix = "WHT"
+)
+
 // CustomerSeries numbers a company's customers (CUS-000042), whether staff,
 // the till or the store's signup created them.
 const (

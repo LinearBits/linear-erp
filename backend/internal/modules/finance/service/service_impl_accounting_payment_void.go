@@ -343,14 +343,15 @@ func (s *DefaultService) reversalLinesForJournal(ctx context.Context, tenantID, 
 			note = fallbackNote
 		}
 		out = append(out, types.TransactionLedger{
-			AccountID:   crud.Stringify(r["account_id"]),
-			AccountType: crud.Stringify(r["account_type"]),
-			CustomerID:  crud.Stringify(r["customer_id"]),
-			SupplierID:  crud.Stringify(r["supplier_id"]),
-			Debit:       credit,
-			Credit:      debit,
-			Status:      "posted",
-			Notes:       note,
+			AccountID:    crud.Stringify(r["account_id"]),
+			AccountType:  crud.Stringify(r["account_type"]),
+			CustomerID:   crud.Stringify(r["customer_id"]),
+			SupplierID:   crud.Stringify(r["supplier_id"]),
+			CostCenterID: crud.Stringify(r["cost_center_id"]),
+			Debit:        credit,
+			Credit:       debit,
+			Status:       "posted",
+			Notes:        note,
 		})
 	}
 	return out, nil

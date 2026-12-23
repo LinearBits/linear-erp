@@ -444,6 +444,7 @@ func (j *journalRequests) reversalLines(ctx context.Context, tenantID, companyID
 			desc := crud.Stringify(conv.FirstNonNil(l["description"], l["notes"]))
 			out = append(out, plugincaps.JournalLine{
 				AccountID: crud.Stringify(l["account_id"]), Debit: credit, Credit: debit, Description: prefix + desc,
+				CostSource: plugincaps.CostSource{CostCenterID: crud.Stringify(l["cost_center_id"])},
 			})
 		}
 		if len(rows) < page {

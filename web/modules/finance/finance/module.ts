@@ -38,6 +38,7 @@ import {
   exchangeRatesSurface,
   fiscalPeriodsSurface,
   taxEntriesSurface,
+  withholdingTypesSurface,
   taxPaymentsSurface,
   taxReturnsSurface,
 } from './setupSurfaces';
@@ -220,11 +221,29 @@ export default defineModule({
       load: () => import('./pages/CurrencyPage'),
     },
     {
+      path: 'companies-together',
+      title: 'Companies together',
+      permission: 'journalentry:view',
+      icon: Building2,
+      // Opened from Financial statements by who works in several companies.
+      nav: false,
+      load: () => import('./pages/ConsolidatedPage'),
+    },
+    {
       path: 'cost-center-spend',
-      title: 'Spend by cost center',
+      title: 'Profit by cost center',
+      permission: 'journalentry:view',
+      icon: Network,
+      load: () => import('./pages/CostCenterProfitPage'),
+    },
+    {
+      path: 'cost-center-defaults',
+      title: 'Where sales and stock are booked',
       permission: 'costcenter:view',
       icon: Network,
-      load: () => import('./pages/CostCenterSpendPage'),
+      // Opened from Cost centers and Profit by cost center.
+      nav: false,
+      load: () => import('./pages/CostCenterDefaultsPage'),
     },
     {
       path: 'bank-reconciliation',
@@ -248,6 +267,13 @@ export default defineModule({
       permission: 'taxreport:view',
       icon: CalendarCheck,
       load: () => import('./pages/TaxCompliancePage'),
+    },
+    {
+      path: 'withholding-tax',
+      title: 'Withholding tax',
+      permission: 'taxreport:view',
+      icon: ReceiptText,
+      load: () => import('./pages/WithholdingTaxPage'),
     },
     {
       path: 'billing-history',
@@ -307,5 +333,6 @@ export default defineModule({
     taxReturnsSurface,
     taxPaymentsSurface,
     taxEntriesSurface,
+    withholdingTypesSurface,
   ],
 });

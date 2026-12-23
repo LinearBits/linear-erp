@@ -1,5 +1,5 @@
 import type { ErpEntityAction, ErpEntityField, ErpRecord } from '@erp/kit/entity';
-import { callForRecord, saveStatus } from '@erp/components/entityActions';
+import { callForRecord, costCenterAction, saveStatus } from '@erp/components/entityActions';
 import { callErpFunction } from '@erp-platform/api/client';
 
 /** Quotation steps: the statuses are ordinary saves, conversion is a server function. */
@@ -166,6 +166,7 @@ export const INVOICE_ACTIONS: readonly ErpEntityAction[] = [
     run: saveStatus('Invoice', 'sent'),
     done: 'Invoice issued',
   },
+  costCenterAction('Invoice'),
   {
     id: 'cancel',
     label: 'Cancel',

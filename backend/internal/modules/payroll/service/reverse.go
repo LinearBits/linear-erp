@@ -84,7 +84,7 @@ func (p *payrollRunPort) ReversePayrollRun(ctx context.Context, req payrolltypes
 		if err := releaseLiabilities(txCtx, crud, req.TenantID, req.CompanyID, totals); err != nil {
 			return err
 		}
-		if lines := accrualLines(totals); len(lines) > 0 {
+		if lines := accrualLines(totals, []departmentCost{{amounts: totals}}); len(lines) > 0 {
 			for i := range lines {
 				lines[i].Debit, lines[i].Credit = lines[i].Credit, lines[i].Debit
 			}
@@ -99,6 +99,7 @@ func (p *payrollRunPort) ReversePayrollRun(ctx context.Context, req payrolltypes
 				ReferenceID:     req.PayrollRunID,
 				ReferenceNumber: conv.FirstString(run, "run_number"),
 				JournalType:     "payroll",
+				CostSource:      plugincaps.CostSource{Reverses: "payroll-run:" + req.PayrollRunID},
 			}, "payroll reversal journal")
 			if err != nil {
 				return err

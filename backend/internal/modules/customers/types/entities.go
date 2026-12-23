@@ -68,17 +68,21 @@ type CustomerTransaction struct {
 // Direction is "inbound" (contact initiated), "outbound" (staff initiated), or
 // "internal" (staff-to-staff note about the contact).
 type CustomerInteraction struct {
-	ID                 string     `json:"id"                       db:"id"`
-	TenantID           string     `json:"tenant_id"                db:"tenant_id"`
-	CompanyID          string     `json:"company_id"               db:"company_id"`
-	EntityType         string     `json:"entity_type"              db:"entity_type"`
-	EntityID           string     `json:"entity_id"                db:"entity_id"`
-	Channel            string     `json:"channel"                  db:"channel"`
-	Direction          string     `json:"direction"                db:"direction"`
-	Subject            string     `json:"subject"                  db:"subject"`
-	Body               string     `json:"body"                     db:"body"`
-	Outcome            string     `json:"outcome"                  db:"outcome"`
-	FollowUpAt         *time.Time `json:"follow_up_at,omitempty"   db:"follow_up_at"`
+	ID         string     `json:"id"                       db:"id"`
+	TenantID   string     `json:"tenant_id"                db:"tenant_id"`
+	CompanyID  string     `json:"company_id"               db:"company_id"`
+	EntityType string     `json:"entity_type"              db:"entity_type"`
+	EntityID   string     `json:"entity_id"                db:"entity_id"`
+	Channel    string     `json:"channel"                  db:"channel"`
+	Direction  string     `json:"direction"                db:"direction"`
+	Subject    string     `json:"subject"                  db:"subject"`
+	Body       string     `json:"body"                     db:"body"`
+	Outcome    string     `json:"outcome"                  db:"outcome"`
+	FollowUpAt *time.Time `json:"follow_up_at,omitempty"   db:"follow_up_at"`
+	// What came of a contact about late payment, and the day (YYYY-MM-DD) the
+	// customer promised to pay.
+	CollectionOutcome  *string    `json:"collection_outcome,omitempty" db:"collection_outcome"`
+	PromisedDate       *string    `json:"promised_date,omitempty"  db:"promised_date"`
 	PerformedBy        string     `json:"performed_by"             db:"performed_by"`
 	PerformedByName    string     `json:"performed_by_name"        db:"performed_by_name"`
 	SharedWithCustomer bool       `json:"shared_with_customer"     db:"shared_with_customer"`

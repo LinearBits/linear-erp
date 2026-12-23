@@ -14,8 +14,10 @@ import { ErpStack, SplitView } from '@erp/components/PageKit';
 import { useErpCan, useErpCurrency } from '@erp/hooks/useErpSession';
 import { formatMoney } from '@erp/kit/format';
 import { num } from '../lib/statements';
+import { TAX_RETURN_TYPES, taxReturnType } from '../lib/taxFiling';
 import { Notice } from '../ui/Notice';
 import { TaxReturnPreview } from '../ui/TaxReturnPreview';
+import { WithholdingReturnPreview } from '../ui/WithholdingReturnPreview';
 
 const FIELDS: readonly ErpEntityField[] = [
   {
@@ -23,10 +25,7 @@ const FIELDS: readonly ErpEntityField[] = [
     label: 'Return',
     type: 'enum',
     required: true,
-    options: [
-      { value: 'vat_return', label: 'VAT return' },
-      { value: 'sales_tax', label: 'Sales tax' },
-    ],
+    options: TAX_RETURN_TYPES,
   },
   { key: 'period_start', label: 'From', type: 'date', required: true },
   { key: 'period_end', label: 'To', type: 'date', required: true },
@@ -64,12 +63,11 @@ export default function GenerateTaxReturnPage() {
   const [params] = useSearchParams();
   const [draft, setDraft] = useState<Readonly<Record<string, string>>>(() => {
     const { start, end } = lastMonth();
-    const type = params.get('type');
     const from = params.get('start') ?? '';
     const to = params.get('end') ?? '';
     const linked = isIsoDay(from) && isIsoDay(to) && from <= to;
     return {
-      report_type: type === 'sales_tax' ? 'sales_tax' : 'vat_return',
+      report_type: taxReturnType(params.get('type')),
       period_start: linked ? from : start,
       period_end: linked ? to : end,
       due_date: '',
@@ -175,15 +173,22 @@ export default function GenerateTaxReturnPage() {
       icon={FileSpreadsheet}
       eyebrow="Finance"
       title="Generate tax return"
-      description="Output tax on sales and invoices less input tax on bills, for one period, saved as a draft return."
+      description="The tax of one period, worked out from the ledger and saved as a draft return: VAT or sales tax, or the tax you deducted from suppliers."
     >
       {can('taxreport:view') ? (
         <SplitView
           inspectorTitle="Preview"
           width="26rem"
-          inspectorResetKeys={[draft['period_start'], draft['period_end']]}
+          inspectorResetKeys={[draft['report_type'], draft['period_start'], draft['period_end']]}
           inspector={
-            <TaxReturnPreview from={draft['period_start'] ?? ''} to={draft['period_end'] ?? ''} />
+            draft['report_type'] === 'withholding' ? (
+              <WithholdingReturnPreview
+                from={draft['period_start'] ?? ''}
+                to={draft['period_end'] ?? ''}
+              />
+            ) : (
+              <TaxReturnPreview from={draft['period_start'] ?? ''} to={draft['period_end'] ?? ''} />
+            )
           }
         >
           {form}

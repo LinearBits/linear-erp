@@ -126,6 +126,15 @@ export default defineModule({
           ],
         },
         {
+          key: 'cost_center_id',
+          label: 'Cost center',
+          type: 'ref',
+          refEntity: 'CostCenter',
+          refFilter: { status: 'active' },
+          column: false,
+          hint: 'Its depreciation is booked to this branch, department or project.',
+        },
+        {
           key: 'useful_life_months',
           label: 'Useful life (months)',
           type: 'integer',

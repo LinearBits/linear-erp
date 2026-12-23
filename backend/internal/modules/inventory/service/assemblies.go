@@ -202,6 +202,7 @@ func (s *DefaultService) makeItems(
 	if err := s.postAssemblyJournal(ctx, resolved, assemblyJournal{
 		key: "stock-assembly:" + id, reference: assemblyReference, id: id, number: number,
 		description: fmt.Sprintf("Made %s %s (%s)", plainQuantity(finished.delta), name, number),
+		warehouseID: finished.warehouseID,
 		parts:       parts, partsValue: total, finished: finished.productID, finishedValue: total, made: true,
 	}); err != nil {
 		return nil, err
@@ -371,6 +372,7 @@ func stockLineMove(line types.StockUpdateItem) trackedMove {
 
 type assemblyJournal struct {
 	key, reference, id, number, description string
+	warehouseID                             string
 	parts                                   []types.StockUpdateItem
 	partsValue                              float64
 	finished                                string
@@ -413,6 +415,7 @@ func (s *DefaultService) postAssemblyJournal(ctx context.Context, resolved tenan
 	_, err = plugincaps.PostJournalSideEffect(ctx, s.finance, plugincaps.JournalSideEffectConfig{
 		CompanyID: resolved.CompanyID, Description: j.description, DedupeKey: j.key,
 		ReferenceType: j.reference, ReferenceID: j.id, ReferenceNumber: j.number, Lines: lines,
+		CostSource: plugincaps.CostSource{WarehouseID: j.warehouseID},
 	})
 	return err
 }

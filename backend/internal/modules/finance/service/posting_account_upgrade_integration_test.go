@@ -53,14 +53,14 @@ func TestUpgradeMapsOnlyItsOwnPostingAccounts(t *testing.T) {
 			exec(`INSERT INTO posting_accounts (tenant_id, company_id, symbol, account_id) VALUES ($1::uuid, $2, $3, $4)`, tenantID, companyID, symbol, id)
 		}
 		for code, name := range own {
-			account(code, name, map[string]string{"1150": "asset", "1230": "asset", "2210": "liability"}[code])
+			account(code, name, map[string]string{"1150": "asset", "1230": "asset", "2210": "liability", "1260": "asset", "2220": "liability"}[code])
 		}
 		return companyID
 	}
 	plain := company(nil)
-	custom := company(map[string]string{"1150": "Undeposited cheques", "2210": "Customs duty payable", "1230": "Goods on consignment"})
+	custom := company(map[string]string{"1150": "Undeposited cheques", "2210": "Customs duty payable", "1230": "Goods on consignment", "1260": "Deposits paid", "2220": "Rates payable"})
 
-	for _, name := range []string{"20261222160100_erp_tax_return_settlement.sql", "20261222190500_erp_employee_loans.sql", "20261223010200_erp_sales_deliveries.sql"} {
+	for _, name := range []string{"20261222160100_erp_tax_return_settlement.sql", "20261222190500_erp_employee_loans.sql", "20261223010200_erp_sales_deliveries.sql", "20261223050200_erp_withholding_tax.sql"} {
 		migration, err := os.ReadFile(filepath.Join(schemasql.MigrationsDir(), name))
 		if err != nil {
 			t.Fatal(err)
@@ -78,7 +78,10 @@ func TestUpgradeMapsOnlyItsOwnPostingAccounts(t *testing.T) {
 		}
 		return code
 	}
-	for symbol, code := range map[string]string{"tax_settlement": "2210", "employee_advances_receivable": "1150", "goods_delivered_not_invoiced": "1230"} {
+	for symbol, code := range map[string]string{
+		"tax_settlement": "2210", "employee_advances_receivable": "1150", "goods_delivered_not_invoiced": "1230",
+		"withholding_tax_receivable": "1260", "withholding_tax_payable": "2220",
+	} {
 		if got := mapped(plain, symbol); got != code {
 			t.Errorf("%s is mapped to %q, want the new account %s", symbol, got, code)
 		}

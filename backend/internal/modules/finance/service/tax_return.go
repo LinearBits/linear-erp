@@ -41,7 +41,7 @@ func (s *DefaultService) SubmitTaxReport(ctx context.Context, req types.TaxRepor
 			return nil, apperr.Conflict(fmt.Sprintf("only a draft tax report can become submitted (it is %s)", status))
 		}
 		id, period := crud.Stringify(report["id"]), taxReportPeriod(report)
-		if err := s.refuseFiledOverlap(txCtx, resolved, id, period); err != nil {
+		if err := s.refuseFiledOverlap(txCtx, resolved, report, period); err != nil {
 			return nil, err
 		}
 		if err := s.refuseStaleAdjustment(txCtx, resolved, report); err != nil {
@@ -106,7 +106,7 @@ func (s *DefaultService) ReopenTaxReport(ctx context.Context, req types.ReopenTa
 			return nil, apperr.Conflict("This return has payments on it. Take them back first, then reopen it.")
 		}
 		id, period := crud.Stringify(report["id"]), taxReportPeriod(report)
-		filed, err := s.filedTaxReports(txCtx, resolved)
+		filed, err := s.filedTaxReports(txCtx, resolved, crud.Stringify(report["report_type"]))
 		if err != nil {
 			return nil, err
 		}
@@ -192,13 +192,15 @@ func declaredTax(report map[string]any, decimals int) (output, input float64) {
 	return money.Round(conv.ToFloat64(report[outputField]), decimals), money.Round(conv.ToFloat64(report[inputField]), decimals)
 }
 
-// filedTaxReports lists the company's returns whose tax was settled.
-func (s *DefaultService) filedTaxReports(ctx context.Context, resolved tenant.ResolvedScope) ([]map[string]any, error) {
+// filedTaxReports lists the company's returns of a tax that were settled.
+func (s *DefaultService) filedTaxReports(ctx context.Context, resolved tenant.ResolvedScope, reportType string) ([]map[string]any, error) {
 	reports, err := s.taxReports(ctx, resolved)
 	if err != nil {
 		return nil, err
 	}
-	return slices.DeleteFunc(reports, func(row map[string]any) bool { return conv.ToTime(row["submitted_at"]).IsZero() }), nil
+	return slices.DeleteFunc(reports, func(row map[string]any) bool {
+		return conv.ToTime(row["submitted_at"]).IsZero() || !taxreturn.SameTax(crud.Stringify(row["report_type"]), reportType)
+	}), nil
 }
 
 func (s *DefaultService) taxReports(ctx context.Context, resolved tenant.ResolvedScope) ([]map[string]any, error) {
@@ -219,15 +221,22 @@ func (s *DefaultService) taxReports(ctx context.Context, resolved tenant.Resolve
 }
 
 // refuseFiledOverlap refuses to file a return over days another filed return
-// covers: both would declare the same tax and clear it twice.
-func (s *DefaultService) refuseFiledOverlap(ctx context.Context, resolved tenant.ResolvedScope, id string, period taxreturn.Period) error {
-	filed, err := s.filedTaxReports(ctx, resolved)
+// covers: both would declare the same tax and clear it twice. A withholding
+// return declares everything held back up to its last day, so none is filed
+// for a period before one that already was.
+func (s *DefaultService) refuseFiledOverlap(ctx context.Context, resolved tenant.ResolvedScope, report map[string]any, period taxreturn.Period) error {
+	id, reportType := crud.Stringify(report["id"]), crud.Stringify(report["report_type"])
+	filed, err := s.filedTaxReports(ctx, resolved, reportType)
 	if err != nil {
 		return err
 	}
 	for _, other := range filed {
-		if crud.Stringify(other["id"]) != id && taxReportPeriod(other).Overlaps(period) {
+		switch covered := taxReportPeriod(other); {
+		case crud.Stringify(other["id"]) == id:
+		case covered.Overlaps(period):
 			return apperr.Conflict(fmt.Sprintf("Return %s already covers part of this period. Tax can be on one filed return only.", crud.Stringify(other["report_code"])))
+		case reportType == taxreturn.Withholding && covered.Start.After(period.End):
+			return apperr.Conflict(fmt.Sprintf("Return %s is for a later period and already declares what was deducted before it.", crud.Stringify(other["report_code"])))
 		}
 	}
 	return nil
@@ -236,9 +245,12 @@ func (s *DefaultService) refuseFiledOverlap(ctx context.Context, resolved tenant
 // refuseStaleAdjustment refuses to file a draft that declares tax of an earlier
 // period when that period's return was reopened or filed again after the draft
 // was worked out, or the return of a later period was filed: that return may
-// declare the same tax itself now.
+// declare the same tax itself now. A withholding return always counts on what
+// the earlier ones declared.
 func (s *DefaultService) refuseStaleAdjustment(ctx context.Context, resolved tenant.ResolvedScope, report map[string]any) error {
-	if conv.ToFloat64(report["adjustment_output_tax"]) == 0 && conv.ToFloat64(report["adjustment_input_tax"]) == 0 {
+	reportType := crud.Stringify(report["report_type"])
+	if reportType != taxreturn.Withholding &&
+		conv.ToFloat64(report["adjustment_output_tax"]) == 0 && conv.ToFloat64(report["adjustment_input_tax"]) == 0 {
 		return nil
 	}
 	reports, err := s.taxReports(ctx, resolved)
@@ -247,7 +259,8 @@ func (s *DefaultService) refuseStaleAdjustment(ctx context.Context, resolved ten
 	}
 	workedOut := conv.ToTime(report["updated_at"])
 	for _, other := range reports {
-		if crud.Stringify(other["id"]) == crud.Stringify(report["id"]) || conv.ToInt(other["times_filed"]) == 0 {
+		if crud.Stringify(other["id"]) == crud.Stringify(report["id"]) || conv.ToInt(other["times_filed"]) == 0 ||
+			!taxreturn.SameTax(crud.Stringify(other["report_type"]), reportType) {
 			continue
 		}
 		changed := conv.ToTime(other["submitted_at"])
@@ -273,13 +286,19 @@ func (s *DefaultService) postTaxSettlement(
 	if err != nil {
 		return nil, err
 	}
-	taxAccounts, err := s.PostingAccounts(ctx, resolved.TenantID, resolved.CompanyID, []string{"sales_tax_payable", "input_tax"})
+	outputSymbol, outputNote := "sales_tax_payable", "Tax collected on return "
+	symbols := []string{outputSymbol, "input_tax"}
+	if crud.Stringify(report["report_type"]) == taxreturn.Withholding {
+		outputSymbol, outputNote = withholdingPayableAccount, "Tax deducted from suppliers on return "
+		symbols = []string{outputSymbol}
+	}
+	taxAccounts, err := s.PostingAccounts(ctx, resolved.TenantID, resolved.CompanyID, symbols)
 	if err != nil {
 		return nil, err
 	}
 	for _, account := range taxAccounts {
 		if account == settlement {
-			return nil, apperr.Validation("Tax due on filed returns needs an account of its own, not the sales tax or input tax account (Settings, Finance, Default accounts).")
+			return nil, apperr.Validation("Tax due on filed returns needs an account of its own, not one the tax is collected on (Settings, Finance, Default accounts).")
 		}
 	}
 	date, err := s.reversalPostingDate(ctx, resolved.TenantID, resolved.CompanyID, period.End)
@@ -296,7 +315,7 @@ func (s *DefaultService) postTaxSettlement(
 		debit   float64
 		note    string
 	}{
-		{"sales_tax_payable", output, "Tax collected on return " + code},
+		{outputSymbol, output, outputNote + code},
 		{"input_tax", -input, "Tax paid on return " + code},
 		{settlement, input - output, "Tax due on return " + code},
 	} {
@@ -323,7 +342,7 @@ func (s *DefaultService) postTaxSettlement(
 	if payload == nil {
 		payload = map[string]any{}
 	}
-	payload[taxreturn.OutputAccountKey], payload[taxreturn.InputAccountKey] = taxAccounts["sales_tax_payable"], taxAccounts["input_tax"]
+	payload[taxreturn.OutputAccountKey], payload[taxreturn.InputAccountKey] = taxAccounts[outputSymbol], taxAccounts["input_tax"]
 	return map[string]any{
 		"settlement_journal_id": journalID, "settlement_account_id": settlement, "settlement_date": date.Format(time.DateOnly),
 		"raw_payload": payload,

@@ -181,7 +181,7 @@ func (s *DefaultService) SettleCustomerDue(
 			return logging.LogInfraErrorAndReturn(txCtx, "sales.customer_due.transaction_create_failed", "sales.service", "settle", err)
 		}
 
-		journalID, err = s.postSettlementJournal(txCtx, companyID, paymentID, paymentMethod, amount)
+		journalID, err = s.postSettlementJournal(txCtx, companyID, paymentID, paymentMethod, req.RegisterID, amount)
 		if err != nil {
 			return err
 		}

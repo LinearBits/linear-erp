@@ -163,6 +163,7 @@ describe('draftOf', () => {
           discount: '5',
           taxRate: '',
           booking: null,
+          costCenterId: '',
         },
         // Priced only by its amount: one unit at that amount.
         {
@@ -172,6 +173,7 @@ describe('draftOf', () => {
           discount: '',
           taxRate: '',
           booking: null,
+          costCenterId: '',
         },
         // A price without a quantity is one unit.
         {
@@ -181,6 +183,7 @@ describe('draftOf', () => {
           discount: '',
           taxRate: '',
           booking: null,
+          costCenterId: '',
         },
       ],
     });
@@ -198,7 +201,15 @@ describe('emptyDraft', () => {
       notes: '',
       pricesIncludeTax: 'company',
       lines: [
-        { description: '', quantity: '1', unitPrice: '', discount: '', taxRate: '', booking: null },
+        {
+          description: '',
+          quantity: '1',
+          unitPrice: '',
+          discount: '',
+          taxRate: '',
+          booking: null,
+          costCenterId: '',
+        },
       ],
     });
     expect(draftProblems(emptyDraft('2026-12-09'))).toEqual([
@@ -228,6 +239,7 @@ describe('draftProblems', () => {
             discount: '-1',
             taxRate: '140',
             booking: null,
+            costCenterId: '',
           },
         ],
       }),

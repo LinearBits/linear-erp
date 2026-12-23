@@ -7,6 +7,8 @@ import {
   type LastBooking,
 } from '../lib/billBooking';
 import { EMPTY_LINE, type DraftLine } from '../lib/billReader';
+import type { CostCenterRef } from '../lib/costCenterOptions';
+import { CostCenterSelect } from './CostCenterSelect';
 
 /** A bill's lines: what was bought, at what price and tax rate, and where each one is booked. */
 export function BillLines({
@@ -14,6 +16,7 @@ export function BillLines({
   last,
   groups,
   note,
+  costCenters,
   taxed,
   onChange,
 }: {
@@ -21,6 +24,8 @@ export function BillLines({
   readonly last: LastBooking;
   readonly groups: readonly BookingGroup[];
   readonly note: string;
+  /** Empty for a company without cost centers. */
+  readonly costCenters: readonly CostCenterRef[];
   /** False when the supplier charges no tax: a line then has no rate to give. */
   readonly taxed: boolean;
   readonly onChange: (lines: readonly DraftLine[]) => void;
@@ -106,6 +111,16 @@ export function BillLines({
                     ))}
                   </select>
                 </Field>
+                {(costCenters.length > 0 || line.costCenterId) && (
+                  <Field label="Cost center" className="col-span-2">
+                    <CostCenterSelect
+                      aria-label={`${name} cost center`}
+                      centers={costCenters}
+                      value={line.costCenterId}
+                      onChange={(costCenterId) => change(index, { costCenterId })}
+                    />
+                  </Field>
+                )}
               </div>
             </li>
           );

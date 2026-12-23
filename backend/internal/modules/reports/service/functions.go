@@ -33,6 +33,22 @@ func RegisterFunctions(registry *functions.Registry, svc ReportService) {
 	)
 	functions.RegisterTyped(
 		registry,
+		"getProfitLossByCostCenter",
+		svc.GetProfitLossByCostCenter,
+		functions.WithPermission("journalentry", plugincaps.ActionView),
+		functions.WithReadOnly(),
+	)
+
+	functions.RegisterTyped(
+		registry,
+		"getConsolidatedStatements",
+		svc.GetConsolidatedStatements,
+		functions.WithPermission("journalentry", plugincaps.ActionView),
+		functions.WithReadOnly(),
+		functions.WithWholeCompany(),
+	)
+	functions.RegisterTyped(
+		registry,
 		"getCashFlow",
 		svc.GetCashFlow,
 		functions.WithPermission("journalentry", plugincaps.ActionView),

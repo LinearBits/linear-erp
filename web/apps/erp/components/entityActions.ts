@@ -46,6 +46,25 @@ export function archiveRecordAction(entity: string, noun: string): ErpEntityActi
   };
 }
 
+/** Books a draft document's income or cost to a branch, a department or a project. */
+export function costCenterAction(entity: string): ErpEntityAction {
+  return {
+    id: 'cost-center',
+    label: 'Set cost center',
+    from: ['draft'],
+    input: {
+      key: 'cost_center_id',
+      label: 'Cost center',
+      type: 'ref',
+      refEntity: 'CostCenter',
+      refFilter: { status: 'active' },
+      required: true,
+    },
+    run: (record, input) => updateEntity(entity, recordId(record), { cost_center_id: input.value }),
+    done: 'Cost center set',
+  };
+}
+
 /**
  * What to tell the user an action did. A save the server turned into an
  * approval request (a credit limit, discount or minimum-price hold) says so.

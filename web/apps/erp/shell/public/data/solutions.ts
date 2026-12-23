@@ -62,7 +62,7 @@ export const PUBLIC_SOLUTIONS: PublicSolutionDefinition[] = [
     subtitle: 'Stock transfers and reporting across sites',
     description:
       'Manage stores, warehouses, and offices together. Control access by company and compare results across locations.',
-    highlights: ['Company access', 'Stock transfers', 'Consolidated reports'],
+    highlights: ['Company access', 'Stock transfers', 'Combined company reports'],
     moduleIds: ['inventory', 'analytics', 'hr'],
     screen: 'stock',
     sections: [
@@ -72,7 +72,7 @@ export const PUBLIC_SOLUTIONS: PublicSolutionDefinition[] = [
       },
       {
         title: 'Location reports',
-        body: 'Compare results across all locations or review a single site in detail.',
+        body: 'See profit by branch, or put several companies side by side with their totals. Amounts between your own companies are not taken out.',
       },
     ],
   },

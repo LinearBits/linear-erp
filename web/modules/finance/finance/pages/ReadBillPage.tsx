@@ -41,6 +41,7 @@ import { BillLines } from '../ui/BillLines';
 import { BillSupplierNotes } from '../ui/BillSupplierNotes';
 import { useBillSupplier } from '../ui/useBillSupplier';
 import { useBookingGroups } from '../ui/useBookingGroups';
+import { useCostCenters } from '../ui/useCostCenters';
 
 interface Read {
   readonly reading: BillReading;
@@ -134,7 +135,9 @@ export default function ReadBillPage() {
 
   const bill = read?.reading.bill;
   const supplier = useBillSupplier(draft?.supplierId ?? '');
-  const { groups, note } = useBookingGroups(draft !== null && (!bill || bill.is_bill));
+  const enteringBill = draft !== null && (!bill || bill.is_bill);
+  const { groups, note } = useBookingGroups(enteringBill);
+  const costCenters = useCostCenters(enteringBill);
   const last = usableBookings(supplier?.last ?? [], groups);
   // Once there is a form, an empty currency means the company's own: that
   // is what the bill is saved in.
@@ -404,6 +407,7 @@ export default function ReadBillPage() {
                   last={last}
                   groups={groups}
                   note={note}
+                  costCenters={costCenters.centers}
                   taxed={supplier?.chargesTax !== false}
                   onChange={(lines) => change({ lines })}
                 />

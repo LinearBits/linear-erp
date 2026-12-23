@@ -27,6 +27,14 @@ func IsSettlement(source string) bool {
 	return false
 }
 
+// Withholding is the type of return that declares tax deducted from supplier
+// payments. The other types declare sales tax.
+const Withholding = "withholding"
+
+// SameTax reports two return types that declare the same tax, which a period
+// is filed for once.
+func SameTax(a, b string) bool { return (a == Withholding) == (b == Withholding) }
+
 // OutputAccountKey and InputAccountKey name, in a filed return's raw_payload,
 // the output- and input-tax accounts it was settled on. The company may map
 // its tax to other accounts later; what the return declared stays on these.
