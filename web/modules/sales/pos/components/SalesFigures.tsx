@@ -1,4 +1,4 @@
-import { Ban, ShoppingCart, Wallet } from 'lucide-react';
+import { BanIcon, ShoppingCartIcon, WalletIcon } from 'lucide-react';
 import { EmptyState, Skeleton } from '@linearbits/sdk/ui';
 import { erpModulePath } from '@erp/erpPaths';
 import { countOf, formatCount, formatMoney } from '@erp/kit/format';
@@ -50,27 +50,27 @@ export function SalesFigures({
               label="Takings"
               value={formatMoney(f.summary.takings, currency)}
               hint={f.capped ? `Latest ${countOf(READ_PAGE * READ_PAGES, 'sale')}` : 'Less refunds'}
-              icon={Wallet}
+              icon={WalletIcon}
               tone="good"
             />
-            <StatTile label="Sales" value={formatCount(f.summary.sales)} icon={ShoppingCart} />
+            <StatTile label="Sales" value={formatCount(f.summary.sales)} icon={ShoppingCartIcon} />
             <StatTile label="Average sale" value={formatMoney(f.summary.average, currency)} />
             <StatTile
               label="Voided"
               value={formatCount(f.voided)}
-              icon={Ban}
+              icon={BanIcon}
               tone={f.voided > 0 ? 'warn' : 'neutral'}
               to={`${erpModulePath('pos', 'sales')}?period=${period}&status=voided`}
             />
           </KpiStrip>
         )}
-        <ErpSection id="paid-by" title="Paid by" icon={Wallet} padded resetKeys={[period]}>
+        <ErpSection id="paid-by" title="Paid by" icon={WalletIcon} padded resetKeys={[period]}>
           {!f ? (
             <Skeleton className="h-16 w-full" ariaLabel="Loading the payment split" />
           ) : f.summary.tenders.length === 0 ? (
             <EmptyState
               className="py-3"
-              icon={<Wallet />}
+              icon={<WalletIcon />}
               title="No sales in this period"
               hint="The split by payment method shows once a sale completes."
             />

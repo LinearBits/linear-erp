@@ -5,7 +5,6 @@ import { fetchEntitiesById } from '@erp-platform/api/client';
 import { useErpResource } from '@erp-platform/api/useErpResource';
 import { erpPermissionGate, useErpBootstrap, useErpSession } from './useErpSession';
 
-const EMPTY: ReadonlyMap<string, string> = new Map();
 const REF_BATCH_SIZE = 100;
 
 export function refLabelPlan(fields: readonly ErpEntityField[], rows: readonly ErpRecord[]) {
@@ -83,12 +82,13 @@ export function useRefLabels(
   const gate = erpPermissionGate(session, bootstrap.data);
   const plan = refLabelPlan(fields, rows);
   const planKey = plan.length ? JSON.stringify(plan) : '';
+  const emptyLabels = useMemo<ReadonlyMap<string, string>>(() => new Map(), []);
   const { allowedPlan, allowedKey, deniedLabels } = useMemo(() => {
     if (!planKey) {
       return {
         allowedPlan: [] as typeof plan,
         allowedKey: null as string | null,
-        deniedLabels: EMPTY,
+        deniedLabels: emptyLabels,
       };
     }
     const parsed = JSON.parse(planKey) as [string, string[]][];
@@ -96,11 +96,11 @@ export function useRefLabels(
       return {
         allowedPlan: [] as typeof plan,
         allowedKey: null as string | null,
-        deniedLabels: EMPTY,
+        deniedLabels: emptyLabels,
       };
     }
     if (gate === 'all') {
-      return { allowedPlan: parsed, allowedKey: `refs:${planKey}`, deniedLabels: EMPTY };
+      return { allowedPlan: parsed, allowedKey: `refs:${planKey}`, deniedLabels: emptyLabels };
     }
     const allowed: (typeof plan)[number][] = [];
     let denied: Map<string, string> | null = null;
@@ -116,13 +116,13 @@ export function useRefLabels(
     return {
       allowedPlan: allowed,
       allowedKey: allowed.length ? `refs:${JSON.stringify(allowed)}` : null,
-      deniedLabels: denied ?? EMPTY,
+      deniedLabels: denied ?? emptyLabels,
     };
-  }, [gate, planKey]);
+  }, [emptyLabels, gate, planKey]);
   const { data } = useErpResource(allowedKey, (signal) => loadRefLabels(allowedPlan, signal));
   return useMemo(() => {
-    if (deniedLabels.size === 0) return data ?? EMPTY;
+    if (deniedLabels.size === 0) return data ?? emptyLabels;
     if (!data || data.size === 0) return deniedLabels;
     return new Map([...deniedLabels, ...data]);
-  }, [data, deniedLabels]);
+  }, [data, deniedLabels, emptyLabels]);
 }

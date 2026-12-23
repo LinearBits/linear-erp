@@ -1,4 +1,4 @@
-import { Banknote, CalendarClock, GraduationCap, Star } from 'lucide-react';
+import { BanknoteIcon, CalendarClockIcon, GraduationCapIcon, StarIcon } from 'lucide-react';
 import { dayRangeLabel, localIsoDay } from '@erp/kit/days';
 import { countOf, formatCount, formatDate, formatMoney } from '@erp/kit/format';
 import { useErpCurrency } from '@erp/hooks/useErpSession';
@@ -50,7 +50,7 @@ export function MyNumbers() {
                 : '…'
           }
           hint={next ? `${timeText(next.start)}–${timeText(next.end)}` : 'Next two weeks'}
-          icon={CalendarClock}
+          icon={CalendarClockIcon}
         />
       )}
       {on('payroll') && (
@@ -64,7 +64,7 @@ export function MyNumbers() {
                 : '…'
           }
           hint={last ? dayRangeLabel(last.start, last.end) : `No payslips in ${year}`}
-          icon={Banknote}
+          icon={BanknoteIcon}
         />
       )}
       {on('performance') && (
@@ -73,7 +73,7 @@ export function MyNumbers() {
           value={reviews.data ? formatCount(toRead) : '…'}
           hint="Approved, waiting for you"
           tone={toRead ? 'warn' : 'neutral'}
-          icon={Star}
+          icon={StarIcon}
         />
       )}
       {on('training') && (
@@ -84,7 +84,7 @@ export function MyNumbers() {
             alerts?.expiring ? `${formatCount(alerts.expiring)} expiring soon` : 'Overdue courses'
           }
           tone={alerts?.overdue ? 'bad' : 'neutral'}
-          icon={GraduationCap}
+          icon={GraduationCapIcon}
         />
       )}
     </KpiRow>

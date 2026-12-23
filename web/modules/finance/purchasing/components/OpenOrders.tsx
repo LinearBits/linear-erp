@@ -1,6 +1,6 @@
 import { useDeferredValue, useMemo, useState, type ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { ClipboardList, List, SquareKanban } from 'lucide-react';
+import { ClipboardListIcon, ListIcon, SquareKanbanIcon } from 'lucide-react';
 import { announce, Btn, Chip, chromeText, cn, EmptyState } from '@linearbits/sdk/ui';
 import { isoDayOf } from '@erp/kit/days';
 import type { ErpRecord } from '@erp/kit/entity';
@@ -31,8 +31,8 @@ import { OrderCard, orderPath, type OrderContext } from './OrderCard';
 const ORDER_VIEWS = ['board', 'list'] as const;
 type OrderView = (typeof ORDER_VIEWS)[number];
 const VIEW_OPTIONS = [
-  { value: 'board', label: 'Board by stage', icon: SquareKanban },
-  { value: 'list', label: 'List', icon: List },
+  { value: 'board', label: 'Board by stage', icon: SquareKanbanIcon },
+  { value: 'list', label: 'List', icon: ListIcon },
 ] as const;
 const TOTAL_LABEL = cn(chromeText.xs, 'text-start font-semibold text-ink3');
 
@@ -266,7 +266,7 @@ export function OpenOrders({
         ) : loaded && orders.length === 0 ? (
           <div className="rounded-[var(--radius)] border border-dashed border-edge2 bg-panel">
             <EmptyState
-              icon={<ClipboardList />}
+              icon={<ClipboardListIcon />}
               title="No open purchase orders"
               hint="Award a quotation or raise an order from low stock; it moves across this board to received."
               action={emptyAction}
@@ -278,7 +278,7 @@ export function OpenOrders({
           ) : (
             <div className="rounded-[var(--radius)] border border-dashed border-edge2 bg-panel">
               <EmptyState
-                icon={<ClipboardList />}
+                icon={<ClipboardListIcon />}
                 title="No late orders"
                 hint="Every open order is on time."
                 action={

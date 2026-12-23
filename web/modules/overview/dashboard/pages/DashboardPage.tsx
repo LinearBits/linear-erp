@@ -1,15 +1,15 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react';
 import {
-  BarChart3,
-  Boxes,
-  Check,
-  FilePlus2,
-  LayoutDashboard,
-  Move,
-  PackagePlus,
-  Settings2,
-  ShieldAlert,
-  ShoppingCart,
+  BarChart3Icon,
+  BoxesIcon,
+  CheckIcon,
+  FilePlus2Icon,
+  LayoutDashboardIcon,
+  MoveIcon,
+  PackagePlusIcon,
+  Settings2Icon,
+  ShieldAlertIcon,
+  ShoppingCartIcon,
 } from 'lucide-react';
 import { Btn, chromeText, cn, LiveButton, ProgressRingSvg, Skeleton } from '@linearbits/sdk/ui';
 import { KpiStripSkeleton } from '@erp/components/CommerceBlocks';
@@ -101,7 +101,7 @@ function ArrangeHint() {
         'flex flex-wrap items-center gap-2 rounded-[var(--radius)] border border-border-default bg-surface-100 px-3 py-2 text-foreground-light',
       )}
     >
-      <Move aria-hidden="true" className="size-4 shrink-0 text-accent" strokeWidth={1.5} />
+      <MoveIcon aria-hidden="true" className="size-4 shrink-0 text-accent" strokeWidth={1.5} />
       Drag a widget by its bar to move it, or use its arrows. S, M and L set its width. Hidden
       widgets come back from Customise.
     </p>
@@ -208,7 +208,7 @@ export default function DashboardPage() {
           {
             id: 'sell',
             label: 'Open till',
-            icon: ShoppingCart,
+            icon: ShoppingCartIcon,
             to: erpModulePath('pos', 'sell'),
             primary: true,
           },
@@ -219,7 +219,7 @@ export default function DashboardPage() {
           {
             id: 'doc',
             label: 'New document',
-            icon: FilePlus2,
+            icon: FilePlus2Icon,
             to: erpModulePath('sales', 'compose'),
           },
         ]
@@ -229,7 +229,7 @@ export default function DashboardPage() {
           {
             id: 'product',
             label: 'Add product',
-            icon: PackagePlus,
+            icon: PackagePlusIcon,
             to: `${erpModulePath('catalog', 'products')}?new=1`,
           },
         ]
@@ -239,18 +239,18 @@ export default function DashboardPage() {
           {
             id: 'adjust',
             label: 'Adjust stock',
-            icon: Boxes,
+            icon: BoxesIcon,
             to: erpModulePath('inventory', 'adjust'),
           },
         ]
       : []),
     ...(on(['reports']) && can('reports:view')
-      ? [{ id: 'reports', label: 'Reports', icon: BarChart3, to: erpModulePath('reports', '') }]
+      ? [{ id: 'reports', label: 'Reports', icon: BarChart3Icon, to: erpModulePath('reports', '') }]
       : []),
     {
       id: 'advisors',
       label: 'Advisors',
-      icon: ShieldAlert,
+      icon: ShieldAlertIcon,
       to: erpModulePath('dashboard', 'advisors'),
     },
   ];
@@ -286,7 +286,7 @@ export default function DashboardPage() {
   const hiddenCount = layout.hidden.length;
   return (
     <ErpPage
-      icon={LayoutDashboard}
+      icon={LayoutDashboardIcon}
       eyebrow="Overview"
       title="Dashboard"
       description="Takings, best sellers and what needs attention for the open company, arranged your way."
@@ -353,7 +353,13 @@ export default function DashboardPage() {
                 <Btn
                   variant={arranging ? 'primary' : 'quiet'}
                   size="sm"
-                  icon={arranging ? <Check className="size-3.5" /> : <Move className="size-3.5" />}
+                  icon={
+                    arranging ? (
+                      <CheckIcon className="size-3.5" />
+                    ) : (
+                      <MoveIcon className="size-3.5" />
+                    )
+                  }
                   aria-pressed={arranging}
                   onClick={() => setArranging(!arranging)}
                   disabled={shown.length === 0}
@@ -363,7 +369,7 @@ export default function DashboardPage() {
                 <Btn
                   variant="quiet"
                   size="sm"
-                  icon={<Settings2 className="size-3.5" />}
+                  icon={<Settings2Icon className="size-3.5" />}
                   onClick={() => setCustomising(true)}
                   aria-label={
                     hiddenCount > 0

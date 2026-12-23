@@ -1,5 +1,5 @@
 import { useId, useState } from 'react';
-import { Pencil, Trash2 } from 'lucide-react';
+import { PencilIcon, Trash2Icon } from 'lucide-react';
 import { Btn, chromeText, cn, Skeleton, useToast } from '@linearbits/sdk/ui';
 import type { ErpRecord } from '@erp/kit/entity';
 import { callErpFunction, getEntity } from '@erp-platform/api/client';
@@ -167,7 +167,7 @@ export function RoleDetail({
             <Btn
               size="sm"
               variant="quiet"
-              icon={<Pencil className="size-3.5" />}
+              icon={<PencilIcon className="size-3.5" />}
               disabled={!settings}
               onClick={() => {
                 setActionError(null);
@@ -181,7 +181,7 @@ export function RoleDetail({
             <Btn
               size="sm"
               variant="danger"
-              icon={<Trash2 className="size-3.5" />}
+              icon={<Trash2Icon className="size-3.5" />}
               disabled={deleting}
               onClick={() => setConfirmDelete(true)}
             >

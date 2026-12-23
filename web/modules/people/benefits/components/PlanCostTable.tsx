@@ -1,6 +1,6 @@
 import { useMemo, useRef } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { ShieldCheck } from 'lucide-react';
+import { ShieldCheckIcon } from 'lucide-react';
 import { announce, chromeText, cn, focusRing } from '@linearbits/sdk/ui';
 import { humanize } from '@erp/kit/entity';
 import { countOf, formatCount, formatMoney } from '@erp/kit/format';
@@ -155,7 +155,7 @@ export function PlanCostTable({
   return (
     <ErpSection
       title="Monthly cost by plan"
-      icon={ShieldCheck}
+      icon={ShieldCheckIcon}
       landmark
       count={ready && canEnrollments ? rows.length : undefined}
       resetKeys={[rows]}
@@ -185,13 +185,13 @@ export function PlanCostTable({
         empty={
           !canEnrollments
             ? {
-                icon: <ShieldCheck />,
+                icon: <ShieldCheckIcon />,
                 title: 'Enrollments are not visible to you',
                 hint: 'Costs come from enrollments, which your role cannot read.',
               }
             : hiddenAll
               ? noMatchesEmpty({
-                  icon: <ShieldCheck />,
+                  icon: <ShieldCheckIcon />,
                   title: 'No plan has active enrollments',
                   hint: 'Turn on “Unenrolled plans” to list every plan.',
                   clearLabel: 'Show unenrolled plans',
@@ -199,7 +199,7 @@ export function PlanCostTable({
                   focusAfterClear: switchRef,
                 })
               : {
-                  icon: <ShieldCheck />,
+                  icon: <ShieldCheckIcon />,
                   title: 'No plans yet',
                   hint: 'Add a benefit plan and activate it to start enrolling employees.',
                   action: canCreatePlan ? (

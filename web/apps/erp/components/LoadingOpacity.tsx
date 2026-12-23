@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { Loader2 } from 'lucide-react';
+import { Loader2Icon } from 'lucide-react';
 import { cn } from '@linearbits/sdk/ui';
 
 /**
@@ -37,7 +37,10 @@ export function LoadingOpacity({
           className="pointer-events-none absolute inset-0 flex items-center justify-center"
         >
           <span className="inline-flex items-center gap-1.5 rounded-full border border-edge bg-panel/95 px-2.5 py-1 text-xs font-medium text-ink2 shadow-sm">
-            <Loader2 aria-hidden="true" className="size-3.5 animate-spin text-[var(--eh-ink)]" />
+            <Loader2Icon
+              aria-hidden="true"
+              className="size-3.5 animate-spin text-[var(--eh-ink)]"
+            />
             <span>{label}</span>
           </span>
         </div>

@@ -1,12 +1,12 @@
 import { useCallback, useEffect, useState } from 'react';
 import {
-  Bookmark as BookmarkIcon,
-  Calculator,
-  Dna,
-  FlaskConical,
-  History as HistoryIcon,
-  ListChecks,
-  Settings2,
+  BookmarkIcon,
+  CalculatorIcon,
+  DnaIcon,
+  FlaskConicalIcon,
+  HistoryIcon,
+  ListChecksIcon,
+  Settings2Icon,
 } from 'lucide-react';
 import {
   hexToken,
@@ -39,12 +39,12 @@ import {
 
 export const SIDEBAR_PANELS = [
   { id: 'pins', label: 'Pinned IDs', icon: BookmarkIcon },
-  { id: 'validator', label: 'Batch validator', icon: ListChecks },
-  { id: 'namespace', label: 'Namespace lab', icon: FlaskConical },
-  { id: 'collision', label: 'Collision odds', icon: Calculator },
-  { id: 'altids', label: 'Beyond UUID', icon: Dna },
+  { id: 'validator', label: 'Batch validator', icon: ListChecksIcon },
+  { id: 'namespace', label: 'Namespace lab', icon: FlaskConicalIcon },
+  { id: 'collision', label: 'Collision odds', icon: CalculatorIcon },
+  { id: 'altids', label: 'Beyond UUID', icon: DnaIcon },
   { id: 'history', label: 'Mint history', icon: HistoryIcon },
-  { id: 'settings', label: 'Settings & data', icon: Settings2 },
+  { id: 'settings', label: 'Settings & data', icon: Settings2Icon },
 ] as const;
 
 export type PanelId = (typeof SIDEBAR_PANELS)[number]['id'];

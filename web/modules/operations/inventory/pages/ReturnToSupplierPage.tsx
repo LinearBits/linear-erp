@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
-import { CheckCircle2, PackageCheck, Undo2 } from 'lucide-react';
+import { CheckCircle2Icon, PackageCheckIcon, Undo2Icon } from 'lucide-react';
 import {
   Btn,
   Chip,
@@ -295,7 +295,7 @@ export default function ReturnToSupplierPage() {
   if (!receiptId) {
     body = (
       <EmptyState
-        icon={<Undo2 />}
+        icon={<Undo2Icon />}
         title="Choose a goods receipt to return from"
         hint="Open a posted goods receipt and choose Return to supplier."
         action={
@@ -324,7 +324,7 @@ export default function ReturnToSupplierPage() {
             role="status"
             className={cn(chromeText.sm, 'flex items-center gap-2 text-good outline-none')}
           >
-            <CheckCircle2 aria-hidden="true" className="size-4" />
+            <CheckCircle2Icon aria-hidden="true" className="size-4" />
             {`${formatMoney(num(result.value), currency)} of goods from ${result.receipt_number || str(current['receipt_number']) || 'this receipt'} went back to the supplier.`}
           </p>
           <p className={cn(chromeText.sm, 'text-ink2')}>
@@ -355,7 +355,7 @@ export default function ReturnToSupplierPage() {
   } else if (!posted || open.length === 0) {
     body = (
       <EmptyState
-        icon={<PackageCheck />}
+        icon={<PackageCheckIcon />}
         title={
           posted
             ? 'Everything on this receipt has gone back'
@@ -528,7 +528,7 @@ export default function ReturnToSupplierPage() {
 
   return (
     <ErpPage
-      icon={Undo2}
+      icon={Undo2Icon}
       eyebrow="Inventory"
       title="Return to supplier"
       description="Send received goods back to the supplier. The stock leaves, and the receipt’s draft bill is reduced or a draft credit note is raised."

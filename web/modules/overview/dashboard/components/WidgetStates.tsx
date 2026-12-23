@@ -1,4 +1,4 @@
-import { CalendarX } from 'lucide-react';
+import { CalendarXIcon } from 'lucide-react';
 import { Btn, EmptyState, Skeleton } from '@linearbits/sdk/ui';
 import { LoadFailed } from '@erp/components/HubParts';
 
@@ -38,7 +38,7 @@ export function NoSalesInPeriod({
 }) {
   return (
     <EmptyState
-      icon={<CalendarX />}
+      icon={<CalendarXIcon />}
       title="No sales in this period"
       hint="Try a longer period, or check back after the next sale."
       action={

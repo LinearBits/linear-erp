@@ -1,4 +1,12 @@
-import { CircleCheck, LayoutGrid, List, Package, Tag, Tags, TriangleAlert } from 'lucide-react';
+import {
+  CircleCheckIcon,
+  LayoutGridIcon,
+  ListIcon,
+  PackageIcon,
+  TagIcon,
+  TagsIcon,
+  TriangleAlertIcon,
+} from 'lucide-react';
 import { chromeText, cn, INPUT_CLS } from '@linearbits/sdk/ui';
 import type { ErpRecord } from '@erp/kit/entity';
 import { formatCount } from '@erp/kit/format';
@@ -21,8 +29,8 @@ export const CATALOG_VIEWS = ['grid', 'list'] as const;
 export type CatalogFilter = 'status' | 'category' | 'type' | 'sort';
 type CatalogView = (typeof CATALOG_VIEWS)[number];
 const VIEW_OPTIONS = [
-  { value: 'grid', label: 'Cards', icon: LayoutGrid },
-  { value: 'list', label: 'List', icon: List },
+  { value: 'grid', label: 'Cards', icon: LayoutGridIcon },
+  { value: 'list', label: 'List', icon: ListIcon },
 ] as const;
 
 /** A count tile's figure, or a dash while it is unknown (not loaded, or failed). */
@@ -54,20 +62,20 @@ export function CatalogSummary({
     <StudioStatBar
       label="Catalog summary"
       items={[
-        { id: 'products', label: 'Products', value: figure(total.data), icon: Package },
+        { id: 'products', label: 'Products', value: figure(total.data), icon: PackageIcon },
         {
           id: 'active',
           label: 'Active',
           value: figure(active.data),
           hint: inactiveCount !== undefined ? `${formatCount(inactiveCount)} off` : undefined,
           tone: 'good',
-          icon: CircleCheck,
+          icon: CircleCheckIcon,
         },
         {
           id: 'categories',
           label: 'Categories',
           value: figure(categories.data),
-          icon: Tags,
+          icon: TagsIcon,
         },
         showStock
           ? {
@@ -76,9 +84,9 @@ export function CatalogSummary({
               value: low.data ? formatCount(lowCount) : '—',
               hint: lowCount > 0 ? 'Reorder' : 'Healthy',
               tone: lowCount > 0 ? 'warn' : 'good',
-              icon: TriangleAlert,
+              icon: TriangleAlertIcon,
             }
-          : { id: 'on-sale', label: 'On sale', value: figure(active.data), icon: Tag },
+          : { id: 'on-sale', label: 'On sale', value: figure(active.data), icon: TagIcon },
       ]}
     />
   );
@@ -134,7 +142,7 @@ export function CatalogToolbar({
             onChange={(next) => onFilter('status', next)}
           />
           <label className="flex items-center gap-1">
-            <Tags aria-hidden="true" className="size-3.5 text-ink3" />
+            <TagsIcon aria-hidden="true" className="size-3.5 text-ink3" />
             <span className="sr-only">Category</span>
             <select
               className={cn(INPUT_CLS, 'w-auto max-w-48')}

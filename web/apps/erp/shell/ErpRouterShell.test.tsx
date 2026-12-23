@@ -65,7 +65,11 @@ vi.mock('@/platform/session/authContext', () => {
   };
 });
 vi.mock('@/shell/auth/AuthButton', () => ({
-  AuthButton: () => <button type="button">Account menu</button>,
+  AuthButton: () => (
+    <button tabIndex={0} type="button">
+      Account menu
+    </button>
+  ),
 }));
 vi.mock('@/platform/config/useSiteConfigFeatures', () => ({
   useFeatureFlag: () => true,

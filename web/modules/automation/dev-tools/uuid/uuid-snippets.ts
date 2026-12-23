@@ -1,5 +1,5 @@
 import type { CodeLanguage } from '../shared/code-languages';
-import { uuidV1, uuidV4, uuidV6, uuidV7, type UuidVersion } from './uuid-core';
+import { createUuidGenerator, uuidV4, type UuidGenerator, type UuidVersion } from './uuid-core';
 
 export function formatTimestamp(ms: number) {
   if (!Number.isFinite(ms) || Math.abs(ms) > 8640000000000000) return 'out of range';
@@ -17,9 +17,19 @@ export function formatBulkLine(uuid: string, options: BulkOptions) {
   return value;
 }
 
-export function mintBulk(version: UuidVersion, count: number): string[] {
+export function mintBulk(
+  version: UuidVersion,
+  count: number,
+  instance: UuidGenerator = createUuidGenerator(),
+): string[] {
   const generator =
-    version === 'v1' ? uuidV1 : version === 'v6' ? uuidV6 : version === 'v7' ? uuidV7 : uuidV4;
+    version === 'v1'
+      ? instance.uuidV1
+      : version === 'v6'
+        ? instance.uuidV6
+        : version === 'v7'
+          ? instance.uuidV7
+          : uuidV4;
   return Array.from({ length: count }, () => generator());
 }
 

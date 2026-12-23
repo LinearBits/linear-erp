@@ -1,6 +1,6 @@
 import { useDeferredValue, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { PackageSearch, TrendingUp } from 'lucide-react';
+import { PackageSearchIcon, TrendingUpIcon } from 'lucide-react';
 import {
   Btn,
   chromeText,
@@ -140,7 +140,7 @@ export default function CogsReportPage() {
 
   return (
     <ErpPage
-      icon={TrendingUp}
+      icon={TrendingUpIcon}
       eyebrow="Inventory"
       title="Cost of goods sold"
       description="What the goods you sold cost you, per product, at the cost each sale took them out of stock. Returns and voided sales are netted off."
@@ -376,7 +376,7 @@ export default function CogsReportPage() {
                       hint: 'Clear the search or category.',
                     })
                   : {
-                      icon: <PackageSearch />,
+                      icon: <PackageSearchIcon />,
                       title: 'Nothing sold in this period',
                       hint: 'Sales at the till or on invoices show here with their cost.',
                     }

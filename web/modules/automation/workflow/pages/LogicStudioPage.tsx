@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { CheckCircle2, Plus, Rocket, Sliders } from 'lucide-react';
+import { CheckCircle2Icon, PlusIcon, RocketIcon, SlidersIcon } from 'lucide-react';
 import { Btn, cn, Field, INPUT_CLS } from '@linearbits/sdk/ui';
 import { ErpPage } from '@erp/components/ErpPage';
 import { useFocusRescue } from '@erp/components/focusRescue';
@@ -156,7 +156,7 @@ export default function LogicStudioPage() {
 
   return (
     <ErpPage
-      icon={Sliders}
+      icon={SlidersIcon}
       eyebrow="Workflows"
       title="Rules & decision tables"
       description="Author decision tables and decision trees, trace the path a scenario takes, simulate or execute business rules, toggle rule switches, inspect executions, and restore rule revisions."
@@ -166,7 +166,7 @@ export default function LogicStudioPage() {
             <Btn
               variant="ghost"
               disabled={actions.busy}
-              icon={<Plus aria-hidden="true" className="size-3.5" />}
+              icon={<PlusIcon aria-hidden="true" className="size-3.5" />}
               onClick={() => guard(() => actions.setCreateCustomOpen(true))}
             >
               New custom table
@@ -176,7 +176,7 @@ export default function LogicStudioPage() {
             variant="ghost"
             disabled={(actions.busy && actions.running !== 'validate') || !selectedKey}
             loading={actions.running === 'validate'}
-            icon={<CheckCircle2 aria-hidden="true" className="size-3.5" />}
+            icon={<CheckCircle2Icon aria-hidden="true" className="size-3.5" />}
             onClick={actions.validate}
           >
             Validate
@@ -186,7 +186,7 @@ export default function LogicStudioPage() {
               variant="primary"
               disabled={(actions.busy && actions.running !== 'publish') || !selectedKey}
               loading={actions.running === 'publish'}
-              icon={<Rocket aria-hidden="true" className="size-3.5" />}
+              icon={<RocketIcon aria-hidden="true" className="size-3.5" />}
               onClick={() => actions.setPublishOpen(true)}
             >
               Publish

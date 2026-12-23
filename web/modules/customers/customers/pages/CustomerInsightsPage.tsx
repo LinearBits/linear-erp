@@ -1,6 +1,13 @@
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { HeartHandshake, PieChart, Repeat, Sparkles, UserRoundX, Users } from 'lucide-react';
+import {
+  HeartHandshakeIcon,
+  PieChartIcon,
+  RepeatIcon,
+  SparklesIcon,
+  UserRoundXIcon,
+  UsersIcon,
+} from 'lucide-react';
 import { Chip, chromeText, cn, focusRing } from '@linearbits/sdk/ui';
 import { dayLongLabel } from '@erp/kit/days';
 import { formatCount, formatMoney } from '@erp/kit/format';
@@ -196,7 +203,7 @@ export default function CustomerInsightsPage() {
 
   return (
     <ErpPage
-      icon={Sparkles}
+      icon={SparklesIcon}
       eyebrow="Customers"
       title="Customer insights"
       description="Who your best customers are, and who is slipping away."
@@ -243,7 +250,7 @@ export default function CustomerInsightsPage() {
                   label="Customers who bought"
                   value={formatCount(summary.customers)}
                   hint={`${money(summary.spent)} spent, ${money(summary.average_order)} an order`}
-                  icon={Users}
+                  icon={UsersIcon}
                 />
                 <StatTile
                   label="Came back"
@@ -253,14 +260,14 @@ export default function CustomerInsightsPage() {
                       ? `${formatCount(summary.repeat)} bought again, typically ${rhythmLabel(summary.typical_gap_days)}`
                       : 'Nobody has bought twice yet'
                   }
-                  icon={Repeat}
+                  icon={RepeatIcon}
                 />
                 <StatTile
                   label="Best fifth of customers"
                   value={`${summary.top_fifth_share.toFixed(0)}%`}
                   hint={concentrationNote(summary)}
                   tone={summary.top_fifth_share >= 80 ? 'warn' : 'neutral'}
-                  icon={PieChart}
+                  icon={PieChartIcon}
                 />
                 <StatTile
                   label="Takings in doubt"
@@ -271,7 +278,7 @@ export default function CustomerInsightsPage() {
                       : 'Everyone is buying on rhythm'
                   }
                   tone={summary.at_risk_customers ? 'warn' : 'good'}
-                  icon={UserRoundX}
+                  icon={UserRoundXIcon}
                 />
               </>
             ) : (
@@ -326,7 +333,7 @@ export default function CustomerInsightsPage() {
                   insights.win_back.length > 0 && query.trim()
                     ? noMatch
                     : {
-                        icon: <HeartHandshake />,
+                        icon: <HeartHandshakeIcon />,
                         title: 'Nobody to win back',
                         hint: 'Every customer who bought in this window is still buying on rhythm.',
                       }
@@ -339,7 +346,7 @@ export default function CustomerInsightsPage() {
                 columns={segmentColumns}
                 rows={segments}
                 rowKey={segmentKey}
-                empty={{ icon: <PieChart />, title: 'No purchases in this window' }}
+                empty={{ icon: <PieChartIcon />, title: 'No purchases in this window' }}
               />
             </ErpPanel>
             <ErpPanel title="Best customers">
@@ -352,7 +359,7 @@ export default function CustomerInsightsPage() {
                   insights.best.length > 0 && query.trim()
                     ? noMatch
                     : {
-                        icon: <Sparkles />,
+                        icon: <SparklesIcon />,
                         title: 'No champions yet',
                         hint: 'Customers who buy lately, often and a lot will show here.',
                       }

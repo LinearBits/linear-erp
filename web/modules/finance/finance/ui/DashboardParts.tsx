@@ -1,14 +1,14 @@
 import { Link } from 'react-router-dom';
 import {
-  BookOpenText,
-  CalendarCheck2,
-  CheckCircle2,
-  FileBarChart,
-  Landmark,
-  ListTree,
-  NotebookPen,
-  Scale,
-  Wallet,
+  BookOpenTextIcon,
+  CalendarCheck2Icon,
+  CheckCircle2Icon,
+  FileBarChartIcon,
+  LandmarkIcon,
+  ListTreeIcon,
+  NotebookPenIcon,
+  ScaleIcon,
+  WalletIcon,
   type LucideIcon,
 } from 'lucide-react';
 import { chromeText, cn, focusRing } from '@linearbits/sdk/ui';
@@ -43,7 +43,7 @@ export function AllClear({ children }: { readonly children: string }) {
         'm-0 flex items-center gap-2 p-[var(--erp-panel-pad,0.75rem)] text-ink3',
       )}
     >
-      <CheckCircle2 aria-hidden="true" className="size-4 text-good" />
+      <CheckCircle2Icon aria-hidden="true" className="size-4 text-good" />
       {children}
     </p>
   );
@@ -226,56 +226,56 @@ const SHORTCUTS: readonly {
   {
     path: 'statements',
     permission: 'journalentry:view',
-    icon: FileBarChart,
+    icon: FileBarChartIcon,
     title: 'Financial statements',
     hint: 'Profit and loss, balance sheet, cash flow',
   },
   {
     path: 'chart-of-accounts',
     permission: 'account:view',
-    icon: ListTree,
+    icon: ListTreeIcon,
     title: 'Account tree',
     hint: 'Every account under its parent, with balances',
   },
   {
     path: 'journal-entry',
     permission: 'journalentry:view',
-    icon: NotebookPen,
+    icon: NotebookPenIcon,
     title: 'New journal',
     hint: 'Debit and credit lines, checked as you type',
   },
   {
     path: 'period-close',
     permission: 'fiscalperiod:view',
-    icon: CalendarCheck2,
+    icon: CalendarCheck2Icon,
     title: 'Period close',
     hint: 'What is loose before a month is closed',
   },
   {
     path: 'bank-reconciliation',
     permission: 'journalentry:view',
-    icon: Landmark,
+    icon: LandmarkIcon,
     title: 'Bank reconciliation',
     hint: 'Match statement lines to the ledger',
   },
   {
     path: 'account-ledger',
     permission: 'journalentry:view',
-    icon: BookOpenText,
+    icon: BookOpenTextIcon,
     title: 'Account ledger',
     hint: "Any account's postings with a running balance",
   },
   {
     path: 'trial-balance',
     permission: 'journalentry:view',
-    icon: Scale,
+    icon: ScaleIcon,
     title: 'Trial balance',
     hint: 'Debits against credits',
   },
   {
     path: 'tax-compliance',
     permission: 'taxreport:view',
-    icon: Wallet,
+    icon: WalletIcon,
     title: 'Tax compliance',
     hint: 'Returns due, filed, and accepted',
   },

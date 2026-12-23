@@ -5,21 +5,22 @@ import { fetchRegisterStockLevels, type ProductStock } from './posRegisterApi';
 const FRESH_MS = 60_000;
 /** A page of products and its cart fit one request; more are asked for in several. */
 const PRODUCTS_PER_READ = 100;
+const REFRESH_STOCK_EVENT = 'erp:pos-refresh-register-stock';
 
 interface Level {
   readonly stock: ProductStock;
   readonly at: number;
 }
 
-const NONE: ReadonlyMap<string, Level> = new Map();
-const watchers = new Set<(productIds: readonly string[] | undefined) => void>();
-
 /**
  * Reads the stock the till shows for these products again, after a sale or a
  * return moved it; every product it shows when none are named.
  */
 export function refreshRegisterStock(productIds?: readonly string[]): void {
-  for (const watcher of watchers) watcher(productIds);
+  if (typeof window === 'undefined') return;
+  window.dispatchEvent(
+    new CustomEvent<readonly string[] | undefined>(REFRESH_STOCK_EVENT, { detail: productIds }),
+  );
 }
 
 /**
@@ -33,8 +34,12 @@ export function useRegisterStock(
   shown: readonly string[],
   inCart: readonly string[],
 ) {
-  const [state, setState] = useState({ warehouseId, levels: NONE });
-  const levels = state.warehouseId === warehouseId ? state.levels : NONE;
+  const emptyLevels = useMemo<ReadonlyMap<string, Level>>(() => new Map(), []);
+  const [state, setState] = useState<{
+    readonly warehouseId: string;
+    readonly levels: ReadonlyMap<string, Level>;
+  }>(() => ({ warehouseId, levels: emptyLevels }));
+  const levels = state.warehouseId === warehouseId ? state.levels : emptyLevels;
   const levelsRef = useRef(levels);
   levelsRef.current = levels;
   /** The latest read asked for each product: an earlier one that ends later is dropped. */
@@ -54,7 +59,7 @@ export function useRegisterStock(
       for (const id of mine) asked.current.delete(id);
       if (controller.signal.aborted || mine.length === 0) return;
       setState((current) => {
-        const next = new Map(current.warehouseId === warehouseId ? current.levels : NONE);
+        const next = new Map(current.warehouseId === warehouseId ? current.levels : undefined);
         for (const id of mine) {
           const stock = found?.get(id);
           if (stock) next.set(id, { stock, at: Date.now() });
@@ -92,7 +97,8 @@ export function useRegisterStock(
   }, [read, shownKey, cartKey]);
 
   useEffect(() => {
-    const refresh = (productIds: readonly string[] | undefined) => {
+    const onRefresh = (event: Event) => {
+      const productIds = (event as CustomEvent<readonly string[] | undefined>).detail;
       const known = [...new Set([...levelsRef.current.keys(), ...wantedRef.current])];
       const isBundle = (id: string) => levelsRef.current.get(id)?.stock.bundle === true;
       // A bundle moves its parts, and what is left of a part changes how many
@@ -104,8 +110,8 @@ export function useRegisterStock(
       for (let i = 0; i < due.length; i += PRODUCTS_PER_READ)
         void read(due.slice(i, i + PRODUCTS_PER_READ));
     };
-    watchers.add(refresh);
-    return () => void watchers.delete(refresh);
+    window.addEventListener(REFRESH_STOCK_EVENT, onRefresh);
+    return () => window.removeEventListener(REFRESH_STOCK_EVENT, onRefresh);
   }, [read]);
 
   return useMemo(() => {

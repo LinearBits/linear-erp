@@ -1,5 +1,5 @@
 import { useNavigate } from 'react-router-dom';
-import { Copy, FileCode2, LayoutTemplate } from 'lucide-react';
+import { CopyIcon, FileCode2Icon, LayoutTemplateIcon } from 'lucide-react';
 import { useMemo } from 'react';
 import {
   Btn,
@@ -44,7 +44,7 @@ export default function StandardLayoutPage() {
 
   return (
     <ErpPage
-      icon={FileCode2}
+      icon={FileCode2Icon}
       eyebrow="Templates"
       title="Standard layout"
       description="What documents print with when the company has no template of its own. Copy it into a new template to change it."
@@ -57,14 +57,14 @@ export default function StandardLayoutPage() {
           />
           <Btn
             variant="ghost"
-            icon={<LayoutTemplate className="size-3.5" />}
+            icon={<LayoutTemplateIcon className="size-3.5" />}
             onClick={() => void navigate(erpModulePath('templates', 'documents'))}
           >
             Document templates
           </Btn>
           <Btn
             variant="primary"
-            icon={<Copy className="size-3.5" />}
+            icon={<CopyIcon className="size-3.5" />}
             disabled={!content}
             onClick={() => void copy()}
           >
@@ -102,7 +102,7 @@ export default function StandardLayoutPage() {
               </div>
             ) : !content ? (
               <EmptyState
-                icon={<FileCode2 />}
+                icon={<FileCode2Icon />}
                 title="The server returned no standard layout."
                 action={
                   <Btn variant="ghost" onClick={layout.reload}>

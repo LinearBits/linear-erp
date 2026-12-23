@@ -1,4 +1,4 @@
-import { ChevronDown, Ellipsis } from 'lucide-react';
+import { ChevronDownIcon, EllipsisIcon } from 'lucide-react';
 import { chromeText, cn, SidebarRowIcon, sidebarRowClass } from '@linearbits/sdk/ui';
 
 interface RailGroup {
@@ -51,6 +51,7 @@ export function OtherAppsToggle({
     : `Show ${count} other ${count === 1 ? 'app' : 'apps'}`;
   return (
     <button
+      tabIndex={0}
       type="button"
       aria-label={label}
       aria-expanded={expanded}
@@ -64,14 +65,14 @@ export function OtherAppsToggle({
         !collapsed && 'w-full',
       )}
     >
-      <SidebarRowIcon icon={Ellipsis} />
+      <SidebarRowIcon icon={EllipsisIcon} />
       {!collapsed && (
         <>
           <span className="min-w-0 flex-1 truncate text-start">
             {expanded ? 'Hide other apps' : 'Other apps'}
           </span>
           {!expanded && <span className={cn(chromeText.xs, 'tabular-nums')}>{count}</span>}
-          <ChevronDown
+          <ChevronDownIcon
             aria-hidden="true"
             className={cn(
               'size-3 shrink-0 transition-transform motion-reduce:transition-none',

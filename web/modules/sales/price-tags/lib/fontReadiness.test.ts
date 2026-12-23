@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { createAppRuntime } from '@/lib/runtime/createAppRuntime';
 
 type FontReadiness = typeof import('./fontReadiness');
 
@@ -37,7 +38,15 @@ function fakeFontFaceSet() {
 async function freshModule(document?: object): Promise<FontReadiness> {
   vi.resetModules();
   if (document) vi.stubGlobal('document', document);
-  return import('./fontReadiness');
+  const mod = await import('./fontReadiness');
+  const runtime = createAppRuntime();
+  return {
+    ...mod,
+    isFontReady: (font, text, rt = runtime) => mod.isFontReady(font, text, rt),
+    loadFonts: (requests, timeoutMs, rt = runtime) => mod.loadFonts(requests, timeoutMs, rt),
+    getFontsVersion: (rt = runtime) => mod.getFontsVersion(rt),
+    subscribeFonts: (listener, rt = runtime) => mod.subscribeFonts(listener, rt),
+  };
 }
 
 const settleTimers = () => new Promise((resolve) => setTimeout(resolve, 10));

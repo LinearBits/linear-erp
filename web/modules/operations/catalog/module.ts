@@ -1,4 +1,12 @@
-import { LayoutGrid, ListChecks, Package, Shapes, Tag, Upload, Wand2 } from 'lucide-react';
+import {
+  LayoutGridIcon,
+  ListChecksIcon,
+  PackageIcon,
+  ShapesIcon,
+  TagIcon,
+  UploadIcon,
+  Wand2Icon,
+} from 'lucide-react';
 import { defineEntitySurface, type ErpEntityField } from '@erp/kit/entity';
 import { defineModule } from '@linearbits/sdk';
 import { CATEGORY_STARTERS, PACKAGE_STARTERS, PRODUCT_PRESETS } from './lib/catalogPresets';
@@ -56,7 +64,7 @@ export default defineModule({
   title: 'Catalog',
   description:
     'Products and their variants, with the categories, brands, units, and attributes that describe them.',
-  icon: Package,
+  icon: PackageIcon,
   category: 'Operations',
   order: 20,
   backendModules: ['catalog'],
@@ -65,7 +73,7 @@ export default defineModule({
       path: '',
       title: 'Catalog',
       permission: 'product:view',
-      icon: LayoutGrid,
+      icon: LayoutGridIcon,
       load: () => import('./pages/CatalogHubPage'),
     },
     {
@@ -73,49 +81,49 @@ export default defineModule({
       title: 'Product',
       permission: 'product:view',
       nav: false,
-      icon: Package,
+      icon: PackageIcon,
       load: () => import('./pages/ProductDetailPage'),
     },
     {
       path: 'labels',
       title: 'Labels',
       permission: 'product:view',
-      icon: Tag,
+      icon: TagIcon,
       load: () => import('./pages/LabelsPage'),
     },
     {
       path: 'generate-variants',
       title: 'Generate variants',
       permission: 'productvariant:create',
-      icon: Wand2,
+      icon: Wand2Icon,
       load: () => import('./pages/VariantGeneratorPage'),
     },
     {
       path: 'attribute-templates',
       title: 'Attribute templates',
       permission: 'productattribute:create',
-      icon: Shapes,
+      icon: ShapesIcon,
       load: () => import('./pages/AttributeTemplatesPage'),
     },
     {
       path: 'attribute-values',
       title: 'Attribute values',
       permission: 'productattribute:view',
-      icon: ListChecks,
+      icon: ListChecksIcon,
       load: () => import('./pages/AttributeValuesPage'),
     },
     {
       path: 'import',
       title: 'Import products',
       permission: 'product:create',
-      icon: Upload,
+      icon: UploadIcon,
       load: () => import('./pages/ProductImportPage'),
     },
     {
       path: 'variant-import',
       title: 'Import variants',
       permission: 'productvariant:create',
-      icon: Upload,
+      icon: UploadIcon,
       load: () => import('./pages/VariantImportPage'),
     },
   ],

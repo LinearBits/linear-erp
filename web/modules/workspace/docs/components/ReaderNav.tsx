@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom';
-import { ChevronLeft, ChevronRight } from 'lucide-react';
+import { ChevronLeftIcon, ChevronRightIcon } from 'lucide-react';
 import { chromeText, cn, focusRing } from '@linearbits/sdk/ui';
 import { ErpGrid } from '@erp/components/PageKit';
 import { docEntry, sectionDocs } from '../lib/catalogIndex';
@@ -18,7 +18,7 @@ function PagerCard({
 }) {
   const entry = id ? docEntry(id) : undefined;
   if (!entry) return <span className="hidden sm:block" />;
-  const Icon = direction === 'previous' ? ChevronLeft : ChevronRight;
+  const Icon = direction === 'previous' ? ChevronLeftIcon : ChevronRightIcon;
   return (
     <Link
       to={docsPaths.doc(entry.id)}
@@ -73,7 +73,7 @@ export function DocBreadcrumbs({ id }: { readonly id: string }) {
         </li>
         {section && (
           <li className="flex items-center gap-1">
-            <ChevronRight aria-hidden="true" className="size-3 rtl:-scale-x-100" />
+            <ChevronRightIcon aria-hidden="true" className="size-3 rtl:-scale-x-100" />
             {first ? (
               <Link to={docsPaths.doc(first)} className={CRUMB_LINK}>
                 {section.label}
@@ -85,7 +85,7 @@ export function DocBreadcrumbs({ id }: { readonly id: string }) {
         )}
         {ancestorKeys(id).map((key) => (
           <li key={key} className="flex items-center gap-1">
-            <ChevronRight aria-hidden="true" className="size-3 rtl:-scale-x-100" />
+            <ChevronRightIcon aria-hidden="true" className="size-3 rtl:-scale-x-100" />
             {categoryLabel(key.split('/').pop() ?? key)}
           </li>
         ))}

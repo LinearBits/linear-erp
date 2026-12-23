@@ -1,6 +1,6 @@
 import { useId, useState, type ReactNode } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { ChevronRight } from 'lucide-react';
+import { ChevronRightIcon } from 'lucide-react';
 import { chromeText, cn, focusRing, INPUT_CLS, RADIUS_CTRL } from '@linearbits/sdk/ui';
 import { PanelBoundary } from '@erp/components/PanelBoundary';
 import { countOf, formatCount } from '@erp/kit/format';
@@ -52,6 +52,7 @@ function TreeNodes({
         return (
           <li key={node.key}>
             <button
+              tabIndex={0}
               type="button"
               aria-expanded={expanded}
               onClick={() => toggle(node.key)}
@@ -62,7 +63,7 @@ function TreeNodes({
                 'flex w-full items-center gap-1 px-2 py-1 text-start font-medium text-ink hover:bg-panel2',
               )}
             >
-              <ChevronRight
+              <ChevronRightIcon
                 aria-hidden="true"
                 className={cn(
                   'size-3.5 shrink-0 text-ink3 transition-transform motion-reduce:transition-none rtl:-scale-x-100',

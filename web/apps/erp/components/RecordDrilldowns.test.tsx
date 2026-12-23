@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
-import { FileText } from 'lucide-react';
+import { FileTextIcon } from 'lucide-react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { resetErpResourcesForTests } from '@erp-platform/api/useErpResource';
 import { erpRequest, listEntities } from '@erp-platform/api/client';
@@ -19,7 +19,7 @@ vi.mock('./ErpRegistry', () => ({
     entity === 'Customer'
       ? [
           {
-            module: { title: 'Sales', id: 'sales', category: 'Sales', icon: FileText },
+            module: { title: 'Sales', id: 'sales', category: 'Sales', icon: FileTextIcon },
             surface: {
               title: 'Orders',
               id: 'orders',

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { CalendarPlus, ClipboardList, Link2, Trash2, X } from 'lucide-react';
+import { CalendarPlusIcon, ClipboardListIcon, Link2Icon, Trash2Icon, XIcon } from 'lucide-react';
 import { FIELDS, MACROS } from './cron';
 import { useFocusRescue } from '@erp/components/focusRescue';
 import { useMounted } from './use-mounted';
@@ -151,7 +151,7 @@ export default function LibrarySidebar(props: LibrarySidebarProps) {
           onClick={onClose}
           tabIndex={open ? 0 : -1}
         >
-          <X size={16} aria-hidden="true" />
+          <XIcon size={16} aria-hidden="true" />
           <span className="sr-only">Close the library</span>
         </button>
       </header>
@@ -166,7 +166,7 @@ export default function LibrarySidebar(props: LibrarySidebarProps) {
               onClick={onShare}
               tabIndex={open ? 0 : -1}
             >
-              <Link2 size={14} aria-hidden="true" /> Copy share link
+              <Link2Icon size={14} aria-hidden="true" /> Copy share link
             </button>
             <button
               type="button"
@@ -175,7 +175,7 @@ export default function LibrarySidebar(props: LibrarySidebarProps) {
               disabled={!canExport}
               tabIndex={open ? 0 : -1}
             >
-              <CalendarPlus size={14} aria-hidden="true" /> Download .ics of next runs
+              <CalendarPlusIcon size={14} aria-hidden="true" /> Download .ics of next runs
             </button>
             <button
               type="button"
@@ -185,7 +185,7 @@ export default function LibrarySidebar(props: LibrarySidebarProps) {
               title={copyRunsBlocked ? copyRunsBlockedTitle : undefined}
               tabIndex={open ? 0 : -1}
             >
-              <ClipboardList size={14} aria-hidden="true" /> Copy next runs as text
+              <ClipboardListIcon size={14} aria-hidden="true" /> Copy next runs as text
             </button>
           </div>
         </section>
@@ -233,7 +233,7 @@ export default function LibrarySidebar(props: LibrarySidebarProps) {
                     onClick={() => remove(s.expr)}
                     tabIndex={open ? 0 : -1}
                   >
-                    <Trash2 size={13} aria-hidden="true" />
+                    <Trash2Icon size={13} aria-hidden="true" />
                     <span className="sr-only">Delete {s.name}</span>
                   </button>
                 </li>

@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import type { JSX } from 'react';
-import { Image as ImageIcon, ImagePlus, Minus, Plus } from 'lucide-react';
+import { ImageIcon, ImagePlusIcon, MinusIcon, PlusIcon } from 'lucide-react';
 import type { CurrencyCode, Product } from '../../types';
 import { useProjectStore } from '../../store/projectStore';
 import {
@@ -109,6 +109,7 @@ export function MultiBuyFields({
               )}
             </span>
             <button
+              tabIndex={0}
               type="button"
               className="button button--small"
               onClick={() => updateProduct(product.id, { multiBuy: undefined })}
@@ -156,11 +157,12 @@ export function PrintCopiesField({ product }: { product: Product }): JSX.Element
             type="button"
             className="copies-field__step"
             aria-label="One fewer copy"
+            tabIndex={0}
             {...tooltipProps('One fewer copy')}
             aria-disabled={current <= 1}
             onClick={() => step(-1)}
           >
-            <Minus size={13} aria-hidden="true" />
+            <MinusIcon size={13} aria-hidden="true" />
           </button>
           <input
             ref={inputRef}
@@ -198,15 +200,17 @@ export function PrintCopiesField({ product }: { product: Product }): JSX.Element
             type="button"
             className="copies-field__step"
             aria-label="One more copy"
+            tabIndex={0}
             {...tooltipProps('One more copy')}
             aria-disabled={current >= MAX_PRINT_COPIES}
             onClick={() => step(1)}
           >
-            <Plus size={13} aria-hidden="true" />
+            <PlusIcon size={13} aria-hidden="true" />
           </button>
         </div>
         {own !== undefined ? (
           <button
+            tabIndex={0}
             type="button"
             className="products-panel__text-button"
             onClick={() => {
@@ -263,6 +267,7 @@ export function ProductPhotoField({ product }: { product: Product }): JSX.Elemen
           {photo ? <img src={photo} alt="" /> : <ImageIcon size={14} />}
         </span>
         <button
+          tabIndex={working ? -1 : 0}
           ref={chooseRef}
           type="button"
           className="button button--small"
@@ -274,11 +279,12 @@ export function ProductPhotoField({ product }: { product: Product }): JSX.Elemen
           aria-describedby={error ? `${baseId}-error` : undefined}
           onClick={() => inputRef.current?.click()}
         >
-          <ImagePlus size={13} aria-hidden="true" />
+          <ImagePlusIcon size={13} aria-hidden="true" />
           {working ? 'Preparing photo…' : photo ? 'Replace…' : 'Add photo…'}
         </button>
         {photo && !working ? (
           <button
+            tabIndex={0}
             type="button"
             className="products-panel__text-button"
             aria-label="Remove product photo"

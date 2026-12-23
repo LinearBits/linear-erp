@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom';
-import { BookOpenText, ChevronDown, ChevronRight, Pencil } from 'lucide-react';
+import { BookOpenTextIcon, ChevronDownIcon, ChevronRightIcon, PencilIcon } from 'lucide-react';
 import { Chip, chromeText, cn, focusRing } from '@linearbits/sdk/ui';
 import { formatCount } from '@erp/kit/format';
 import type { TreeRow } from '../lib/accountTree';
@@ -13,7 +13,7 @@ const ICON_LINK = cn(
 );
 
 function Chevron({ expanded }: { readonly expanded: boolean }) {
-  const Icon = expanded ? ChevronDown : ChevronRight;
+  const Icon = expanded ? ChevronDownIcon : ChevronRightIcon;
   return <Icon aria-hidden="true" className={cn('size-3.5', !expanded && 'rtl:-scale-x-100')} />;
 }
 
@@ -74,6 +74,7 @@ export function AccountTreeTable({
               >
                 <th scope="rowgroup" colSpan={3} className={cn(CELL, 'text-start')}>
                   <button
+                    tabIndex={!canToggle ? -1 : 0}
                     type="button"
                     onClick={() => onToggle(`type:${row.group.type}`)}
                     disabled={!canToggle}
@@ -112,6 +113,7 @@ export function AccountTreeTable({
                   <span className="flex min-w-0 items-center gap-1.5">
                     {row.node.children.length > 0 ? (
                       <button
+                        tabIndex={!canToggle ? -1 : 0}
                         type="button"
                         aria-label={`${row.expanded ? 'Collapse' : 'Expand'} ${row.node.name}`}
                         onClick={() => onToggle(row.node.id)}
@@ -163,7 +165,7 @@ export function AccountTreeTable({
                       title="Ledger"
                       className={ICON_LINK}
                     >
-                      <BookOpenText aria-hidden="true" className="size-3.5" />
+                      <BookOpenTextIcon aria-hidden="true" className="size-3.5" />
                     </Link>
                     <Link
                       to={recordPath('finance', 'accounts', row.node.id)}
@@ -171,7 +173,7 @@ export function AccountTreeTable({
                       title="Open"
                       className={ICON_LINK}
                     >
-                      <Pencil aria-hidden="true" className="size-3.5" />
+                      <PencilIcon aria-hidden="true" className="size-3.5" />
                     </Link>
                   </span>
                 </td>

@@ -1,4 +1,4 @@
-import { Filter } from 'lucide-react';
+import { FilterIcon } from 'lucide-react';
 import type { Product, ShowWhen } from '../../types';
 import {
   SHOW_WHEN_FIELDS,
@@ -46,7 +46,7 @@ export function ShowWhenBadge({ rule, off }: { rule: ShowWhen; off: boolean }): 
       className={`inspector-rule-badge${off ? ' is-off' : ''}`}
       title={off ? `Not printed for this product. ${description}` : description}
     >
-      <Filter size={9} strokeWidth={2.5} aria-hidden="true" />
+      <FilterIcon size={9} strokeWidth={2.5} aria-hidden="true" />
       {showWhenLabel(rule)}
       <span className="sr-only">
         {off ? ', not printed for this product' : ', printed for this product'}

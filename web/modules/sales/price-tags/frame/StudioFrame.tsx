@@ -1,5 +1,6 @@
 import {
   Suspense,
+  useCallback,
   useEffect,
   useLayoutEffect,
   useRef,
@@ -9,6 +10,7 @@ import {
 } from 'react';
 import { Navigate, useNavigate } from 'react-router-dom';
 import type { LucideIcon } from 'lucide-react';
+import { useAppRuntime } from '@/lib/runtime/RuntimeContext';
 import { ErpPage } from '@erp/components/ErpPage';
 import { useErpPrefsSlice } from '@erp/hooks/useErpPrefs';
 import { HeaderSlotContext } from '../components/app/AppHeader';
@@ -61,39 +63,44 @@ export function StudioFrame({
   scroll?: boolean | undefined;
   children: (banner: ReactNode) => ReactNode;
 }) {
+  const runtime = useAppRuntime();
   const navigate = useNavigate();
   const [redirect] = useState<AppPage | null>(() => {
-    notePage(page);
-    const fresh = bootStudio();
+    notePage(page, runtime);
+    const fresh = bootStudio(runtime);
     return fresh
       ? bootRedirect(page, window.location.search, useProjectStore.getState().nodes.length)
       : null;
   });
   const [slot, setSlot] = useState<HTMLElement | null>(null);
   const routeRef = useRef<HTMLDivElement>(null);
+  const subscribeConflict = useCallback(
+    (listener: () => void) => subscribeConflictState(listener, runtime),
+    [runtime],
+  );
+  const getConflictSnapshot = useCallback(() => conflictState(runtime), [runtime]);
   const { conflict, keepFailed } = useSyncExternalStore(
-    subscribeConflictState,
-    conflictState,
-    conflictState,
+    subscribeConflict,
+    getConflictSnapshot,
+    getConflictSnapshot,
   );
 
   useLayoutEffect(() => {
     const go = (to: string, options?: { replace?: boolean }) => {
       void navigate(to, options);
     };
-    setNavigator(go);
-    return () => setNavigator(null);
-  }, [navigate]);
+    return setNavigator(go, runtime);
+  }, [navigate, runtime]);
 
   useEffect(() => installGlobalErrorHandlers({ session: null }), []);
 
   useLayoutEffect(() => {
     // Away from the editor a tab with nothing unsaved just follows the other
     // tab before the banner could paint; one with unsaved work shows it.
-    const autosave = studioAutosave();
+    const autosave = studioAutosave(runtime);
     if (!conflict || page === 'editor' || !autosave?.isClean()) return;
     autosave.reloadStored();
-  }, [conflict, page]);
+  }, [conflict, page, runtime]);
 
   useLayoutEffect(() => {
     const route = routeRef.current;
@@ -106,7 +113,7 @@ export function StudioFrame({
     return () => observer.disconnect();
   }, []);
 
-  useEffect(() => () => studioAutosave()?.flush(), []);
+  useEffect(() => () => studioAutosave(runtime)?.flush(), [runtime]);
 
   if (redirect) return <Navigate to={routeHref(redirect)} replace />;
 
@@ -121,11 +128,11 @@ export function StudioFrame({
       kind={conflict.kind}
       keepFailed={keepFailed}
       onReload={() => {
-        resolveConflict('reload', () => navigateTo('home'));
+        resolveConflict('reload', () => navigateTo('home', undefined, runtime), runtime);
         focusPage();
       }}
       onKeepMine={() => {
-        if (resolveConflict('keep', () => undefined)) focusPage();
+        if (resolveConflict('keep', () => undefined, runtime)) focusPage();
       }}
     />
   ) : (

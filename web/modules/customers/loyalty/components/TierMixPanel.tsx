@@ -1,4 +1,4 @@
-import { Layers } from 'lucide-react';
+import { LayersIcon } from 'lucide-react';
 import { EmptyState, Skeleton } from '@linearbits/sdk/ui';
 import { formatCount } from '@erp/kit/format';
 import { BreakdownList } from '@erp/components/charts/StatParts';
@@ -23,7 +23,7 @@ export function TierMixPanel({
   return (
     <ErpSection
       title="Members by tier"
-      icon={Layers}
+      icon={LayersIcon}
       count={state.loading || state.error ? undefined : accounts}
       description={tiers.length > 0 ? note : undefined}
       padded

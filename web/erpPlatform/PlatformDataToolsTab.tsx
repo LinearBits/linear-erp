@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Database, Download, Package, Search } from 'lucide-react';
+import { DatabaseIcon, DownloadIcon, PackageIcon, SearchIcon } from 'lucide-react';
 import {
   Btn,
   Chip,
@@ -204,7 +204,7 @@ export function PlatformDataToolsTab() {
                 {...(isPlatformEntityName(entityName)
                   ? { disabled: browseBusy || !allowed, title: undefined }
                   : ownerControl(isOwner, browseBusy || !allowed))}
-                icon={<Search className="size-3.5" />}
+                icon={<SearchIcon className="size-3.5" />}
                 onClick={() => void handleBrowse()}
               >
                 {browseBusy ? 'Querying…' : 'Inspect records'}
@@ -217,7 +217,7 @@ export function PlatformDataToolsTab() {
                   : isPlatformEntityName(entityName)
                     ? manageControl(canManage, exportBusy || !allowed)
                     : ownerControl(isOwner, exportBusy || !allowed))}
-                icon={<Download className="size-3.5" />}
+                icon={<DownloadIcon className="size-3.5" />}
                 onClick={() => void handleExport()}
               >
                 {exportBusy ? 'Exporting…' : `Export ${exportFormat.toUpperCase()}`}
@@ -235,7 +235,7 @@ export function PlatformDataToolsTab() {
               <li key={pack.id} className="flex flex-col gap-1 px-4 py-3">
                 <div className="flex items-center justify-between gap-2">
                   <span className={cn(chromeText.sm, 'font-semibold text-ink')}>
-                    <Package aria-hidden="true" className="me-1.5 inline size-3.5 text-ink3" />
+                    <PackageIcon aria-hidden="true" className="me-1.5 inline size-3.5 text-ink3" />
                     {pack.name}
                   </span>
                   <Chip tone="accent">
@@ -277,7 +277,7 @@ export function PlatformDataToolsTab() {
         />
         {browseBusy || error ? null : rows.length === 0 ? (
           <EmptyState
-            icon={<Database />}
+            icon={<DatabaseIcon />}
             title={active ? 'No records found' : 'No records loaded yet'}
             hint={
               active
@@ -324,6 +324,7 @@ export function PlatformDataToolsTab() {
                         <td key={col} className="max-w-xs truncate px-3 py-1.5 text-ink2">
                           {col === columns[0] ? (
                             <button
+                              tabIndex={0}
                               type="button"
                               aria-haspopup="dialog"
                               aria-label={`Inspect record ${idx + 1}`}

@@ -1,5 +1,5 @@
 import { useRef } from 'react';
-import { AlertTriangle, Landmark } from 'lucide-react';
+import { AlertTriangleIcon, LandmarkIcon } from 'lucide-react';
 import { Btn, chromeText, cn, Field, focusRing, INPUT_CLS, Skeleton } from '@linearbits/sdk/ui';
 import { countOf, formatList } from '@erp/kit/format';
 import type { ErpResource } from '@erp-platform/api/useErpResource';
@@ -49,7 +49,7 @@ export function BankFileSection({
   return (
     <ErpSection
       title="Bank file"
-      icon={Landmark}
+      icon={LandmarkIcon}
       padded
       actions={
         file ? (
@@ -73,7 +73,7 @@ export function BankFileSection({
           end={
             <Btn
               size="sm"
-              icon={<Landmark className="size-3.5" />}
+              icon={<LandmarkIcon className="size-3.5" />}
               onClick={() => {
                 landOnFile(bodyRef);
                 onPrepare();
@@ -126,7 +126,7 @@ export function BankFileSection({
                     'flex items-start gap-2 rounded-[var(--radius)] border border-warn bg-warnbg px-2.5 py-2 text-warn',
                   )}
                 >
-                  <AlertTriangle aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
+                  <AlertTriangleIcon aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
                   {`${countOf(file.withoutAccount.length, 'employee')} without a bank account, paid another way: ${formatList(
                     file.withoutAccount.map((t) => `${t.name} (${money(t.amount)})`),
                   )}.`}
@@ -138,7 +138,7 @@ export function BankFileSection({
                 rows={file.transfers}
                 rowKey={(t, i) => `${t.employeeId}-${i}`}
                 empty={{
-                  icon: <Landmark />,
+                  icon: <LandmarkIcon />,
                   title: 'No transfers',
                   hint: 'Nobody here is still owed money by bank, or their records have no bank account.',
                 }}

@@ -4,6 +4,8 @@ import {
   createModuleStateStore,
   readAccountLocalItem,
 } from '@/lib/persistence/moduleState';
+import { createRuntimeToken, type AppRuntime } from '@/lib/runtime/appRuntimeTypes';
+import { useAppRuntime } from '@/lib/runtime/RuntimeContext';
 import { currentAccountSession, subscribeAccountSession } from '@/lib/session/accountSession';
 import { useErpSession } from '@erp/hooks/useErpSession';
 import {
@@ -18,13 +20,23 @@ import {
 const ERP_DASHBOARD_CLOUD_EXTENSION = 'erp-dashboard';
 const stateStore = createModuleStateStore(ERP_DASHBOARD_CLOUD_EXTENSION);
 
-/**
- * The viewer's dashboard arrangement for the open workspace, kept in this
- * browser. Tabs stay in step through the `storage` event.
- */
+interface DashboardLayoutStore {
+  readonly cache: Map<string, { raw: string | null; layout: DashboardLayout }>;
+  readonly listeners: Set<() => void>;
+}
 
-const cache = new Map<string, { raw: string | null; layout: DashboardLayout }>();
-const listeners = new Set<() => void>();
+const DASHBOARD_LAYOUT_TOKEN = createRuntimeToken<DashboardLayoutStore>('erp:dashboard-layout');
+
+function getStore(runtime: AppRuntime): DashboardLayoutStore {
+  return runtime.get(DASHBOARD_LAYOUT_TOKEN, (rt) => {
+    const store: DashboardLayoutStore = { cache: new Map(), listeners: new Set() };
+    rt.onAccountReset(() => {
+      store.cache.clear();
+      for (const listener of store.listeners) listener();
+    });
+    return store;
+  });
+}
 
 function localStore(): Storage | null {
   try {
@@ -46,32 +58,30 @@ function readStored(key: string): string | null {
   }
 }
 
-function snapshot(baseKey: string, accountId: string | null): DashboardLayout {
+function snapshot(
+  store: DashboardLayoutStore,
+  baseKey: string,
+  accountId: string | null,
+): DashboardLayout {
   const key = accountLocalKey(baseKey, accountId);
   const raw = readLocal(baseKey, accountId);
-  const hit = cache.get(key);
+  const hit = store.cache.get(key);
   if (hit && hit.raw === raw) return hit.layout;
   const layout = parseDashboardLayout(raw);
-  cache.set(key, { raw, layout });
+  store.cache.set(key, { raw, layout });
   return layout;
 }
 
-function subscribe(listener: () => void) {
-  listeners.add(listener);
-  const onStorage = (event: StorageEvent) => {
-    if (event.key?.startsWith(DASHBOARD_LAYOUT_PREFIX)) listener();
-  };
-  window.addEventListener('storage', onStorage);
-  return () => {
-    listeners.delete(listener);
-    window.removeEventListener('storage', onStorage);
-  };
-}
-
+/**
+ * The viewer's dashboard arrangement for the open workspace, kept in this
+ * browser. Tabs stay in step through the `storage` event.
+ */
 export function useDashboardLayout(): readonly [
   DashboardLayout,
   (change: (layout: DashboardLayout) => DashboardLayout) => void,
 ] {
+  const runtime = useAppRuntime();
+  const store = getStore(runtime);
   const session = useErpSession();
   const accountId = useSyncExternalStore(
     subscribeAccountSession,
@@ -92,35 +102,50 @@ export function useDashboardLayout(): readonly [
       const raw = serializeDashboardLayout(parsed);
       try {
         window.localStorage.setItem(key, raw);
-        cache.set(key, { raw, layout: parsed });
+        store.cache.set(key, { raw, layout: parsed });
       } catch {
-        cache.set(key, { raw: readLocal(baseKey, hydratedAccountId), layout: parsed });
+        store.cache.set(key, { raw: readLocal(baseKey, hydratedAccountId), layout: parsed });
       }
-      for (const listener of listeners) listener();
+      for (const listener of store.listeners) listener();
     });
-  }, [baseKey, cloudKey]);
+  }, [store, baseKey, cloudKey]);
+
+  const subscribe = useCallback(
+    (listener: () => void) => {
+      store.listeners.add(listener);
+      const onStorage = (event: StorageEvent) => {
+        if (event.key?.startsWith(DASHBOARD_LAYOUT_PREFIX)) listener();
+      };
+      window.addEventListener('storage', onStorage);
+      return () => {
+        store.listeners.delete(listener);
+        window.removeEventListener('storage', onStorage);
+      };
+    },
+    [store],
+  );
 
   const layout = useSyncExternalStore(
     subscribe,
-    () => snapshot(baseKey, accountId),
+    () => snapshot(store, baseKey, accountId),
     () => DEFAULT_DASHBOARD_LAYOUT,
   );
   const update = useCallback(
     (change: (layout: DashboardLayout) => DashboardLayout) => {
       const key = accountLocalKey(baseKey, accountId);
-      const next = change(snapshot(baseKey, accountId));
+      const next = change(snapshot(store, baseKey, accountId));
       const raw = serializeDashboardLayout(next);
       try {
         window.localStorage.setItem(key, raw);
-        cache.set(key, { raw, layout: next });
+        store.cache.set(key, { raw, layout: next });
       } catch {
         // Private mode or a full quota: keep the change for this tab only.
-        cache.set(key, { raw: readLocal(baseKey, accountId), layout: next });
+        store.cache.set(key, { raw: readLocal(baseKey, accountId), layout: next });
       }
       stateStore.scheduleWrite(cloudKey, next);
-      for (const listener of listeners) listener();
+      for (const listener of store.listeners) listener();
     },
-    [baseKey, accountId, cloudKey],
+    [store, baseKey, accountId, cloudKey],
   );
   return [layout, update] as const;
 }

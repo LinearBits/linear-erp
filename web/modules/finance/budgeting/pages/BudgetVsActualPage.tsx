@@ -1,13 +1,13 @@
 import { useCallback, useDeferredValue, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
-  AlertTriangle,
-  Gauge,
-  ListOrdered,
-  PiggyBank,
-  ShoppingCart,
-  Target,
-  Wallet,
+  AlertTriangleIcon,
+  GaugeIcon,
+  ListOrderedIcon,
+  PiggyBankIcon,
+  ShoppingCartIcon,
+  TargetIcon,
+  WalletIcon,
 } from 'lucide-react';
 import { announce } from '@linearbits/sdk/ui';
 import { countOf, currencyMinorUnits, formatCount, formatMoney } from '@erp/kit/format';
@@ -130,7 +130,7 @@ export default function BudgetVsActualPage() {
 
   return (
     <ErpPage
-      icon={PiggyBank}
+      icon={PiggyBankIcon}
       eyebrow="Budgeting"
       title="Budget against actual"
       description="Each approved budget line against what the ledger shows for its account over its period, and what purchase orders have committed."
@@ -234,38 +234,38 @@ export default function BudgetVsActualPage() {
           <PanelBoundary what="the budget figures" resetKeys={[year]}>
             <KpiRow label="Budget summary" busy={report.loading}>
               <StatTile
-                icon={Target}
+                icon={TargetIcon}
                 label="Budgeted"
                 value={money(summary.budgeted)}
                 hint={countOf(lines.length, 'line')}
               />
               <StatTile
-                icon={Wallet}
+                icon={WalletIcon}
                 label="Actual"
                 value={money(summary.actual)}
                 hint="Posted to the ledger"
               />
               <StatTile
-                icon={ShoppingCart}
+                icon={ShoppingCartIcon}
                 label="On order"
                 value={money(summary.encumbered)}
                 hint="Approved purchase orders"
               />
               <StatTile
-                icon={PiggyBank}
+                icon={PiggyBankIcon}
                 label="Left"
                 value={money(summary.available)}
                 tone={summary.available < 0 ? 'bad' : 'good'}
               />
               <StatTile
-                icon={Gauge}
+                icon={GaugeIcon}
                 label="Used"
                 value={percent(summary.usedPct)}
                 tone={summary.usedPct > 100 ? 'bad' : summary.usedPct >= 90 ? 'warn' : 'neutral'}
                 hint="Actual and on order over budgeted"
               />
               <StatTile
-                icon={AlertTriangle}
+                icon={AlertTriangleIcon}
                 label="Lines over budget"
                 value={formatCount(summary.over)}
                 tone={summary.over > 0 ? 'bad' : 'neutral'}
@@ -278,7 +278,7 @@ export default function BudgetVsActualPage() {
         <ErpSection
           id="lines"
           title="Budget lines"
-          icon={ListOrdered}
+          icon={ListOrderedIcon}
           landmark
           count={report.data ? shown.length : undefined}
           description={note}
@@ -330,7 +330,7 @@ export default function BudgetVsActualPage() {
                 empty={
                   lines.length === 0
                     ? {
-                        icon: <PiggyBank />,
+                        icon: <PiggyBankIcon />,
                         title: `No approved budget lines for ${year}`,
                         hint: 'Approve a budget and its lines; approved and locked lines are compared with the ledger here.',
                         action: (

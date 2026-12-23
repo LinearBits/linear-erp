@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowRight, ScrollText } from 'lucide-react';
+import { ArrowRightIcon, ScrollTextIcon } from 'lucide-react';
 import { chromeText, cn, EmptyState, focusRing, Skeleton } from '@linearbits/sdk/ui';
 import type { ErpRecord } from '@erp/kit/entity';
 import { formatDateTime } from '@erp/kit/format';
@@ -153,7 +153,7 @@ function EntryDetail({ entry }: { readonly entry: ErpRecord }) {
             )}
           >
             Open the {recordTypeLabel(entry['entity_type']).toLowerCase()}
-            <ArrowRight aria-hidden="true" className="size-3.5 rtl:-scale-x-100" />
+            <ArrowRightIcon aria-hidden="true" className="size-3.5 rtl:-scale-x-100" />
           </Link>
         )}
       </DetailSection>
@@ -291,7 +291,7 @@ export function EntryInspector({ id }: { readonly id: string | null }) {
     return (
       <EmptyState
         className="py-8"
-        icon={<ScrollText />}
+        icon={<ScrollTextIcon />}
         title="No entry open"
         hint="Pick an entry in the log to see who did it and each field before and after."
       />

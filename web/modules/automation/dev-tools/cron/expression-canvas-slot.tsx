@@ -1,5 +1,5 @@
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
-import { ensureReactFlowCssLoaded } from '@/styles/ensureWorkspaceCss';
+import { ensureReactFlowCssLoaded } from '@/shell/erpHostSeam';
 import { PanelBoundary } from '@erp/components/PanelBoundary';
 import { FIELDS } from './cron';
 import { useMounted } from './use-mounted';

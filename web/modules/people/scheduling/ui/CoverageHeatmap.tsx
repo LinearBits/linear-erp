@@ -1,4 +1,4 @@
-import { Clock } from 'lucide-react';
+import { ClockIcon } from 'lucide-react';
 import { chromeText, cn } from '@linearbits/sdk/ui';
 import { dayAxisLabel } from '@erp/kit/days';
 import { countOf, formatCount, hourLabel } from '@erp/kit/format';
@@ -34,7 +34,7 @@ export function CoverageHeatmap({
   return (
     <ErpSection
       title="Cover by hour"
-      icon={Clock}
+      icon={ClockIcon}
       landmark
       padded
       keepDescription

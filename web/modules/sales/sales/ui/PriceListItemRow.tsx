@@ -1,4 +1,4 @@
-import { Plus, Trash2 } from 'lucide-react';
+import { PlusIcon, Trash2Icon } from 'lucide-react';
 import { Btn, chromeText, cn, Field, TextInput } from '@linearbits/sdk/ui';
 import { formatChange, formatQuantity } from '@erp/kit/format';
 import {
@@ -96,7 +96,7 @@ export function PriceListItemRow({
             <Btn
               size="xs"
               variant="ghost"
-              icon={<Plus className="size-3" />}
+              icon={<PlusIcon className="size-3" />}
               aria-label={`Add a quantity break to ${name || 'this product'}`}
               onClick={() =>
                 onEdit({
@@ -118,7 +118,7 @@ export function PriceListItemRow({
               variant="quiet"
               aria-label={`Remove ${name || 'product'}`}
               title={`Remove ${name || 'product'}`}
-              icon={<Trash2 className="size-3" />}
+              icon={<Trash2Icon className="size-3" />}
               onClick={onRemove}
             />
           </div>
@@ -160,7 +160,7 @@ export function PriceListItemRow({
                     data-print="hide"
                     aria-label="Remove this break"
                     title="Remove this break"
-                    icon={<Trash2 className="size-3" />}
+                    icon={<Trash2Icon className="size-3" />}
                     onClick={() => onEdit({ tiers: row.tiers.filter((t) => t.key !== tier.key) })}
                   />
                 )}

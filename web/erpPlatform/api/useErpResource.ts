@@ -1,4 +1,7 @@
 import { useCallback, useEffect, useRef, useSyncExternalStore } from 'react';
+import { createRuntimeToken, type AppRuntime } from '@/lib/runtime/appRuntimeTypes';
+import { currentAppRuntime } from '@/lib/runtime/currentAppRuntime';
+import { useAppRuntime } from '@/lib/runtime/RuntimeContext';
 import { subscribeAccountSession } from '@/lib/session/accountSession';
 import {
   currentAccountScope,
@@ -40,59 +43,35 @@ const EMPTY: Entry = {
 
 const FRESH_MS = 60_000;
 const MAX_ENTRIES = 400;
-const entries = new Map<string, Entry>();
-const inflight = new Map<string, AbortController>();
-const stale = new Set<string>();
-const listeners = new Map<string, Set<() => void>>();
 
-let observedAccountScope = currentAccountScope();
-
-function dropAll(): void {
-  for (const controller of inflight.values()) controller.abort();
-  inflight.clear();
-  entries.clear();
-  stale.clear();
+interface ErpResourceStore {
+  readonly entries: Map<string, Entry>;
+  readonly inflight: Map<string, AbortController>;
+  readonly stale: Set<string>;
+  readonly listeners: Map<string, Set<() => void>>;
+  observedAccountScope: string;
 }
 
-function syncAccountScope(): void {
-  const nextScope = currentAccountScope();
-  if (nextScope === observedAccountScope) return;
-  observedAccountScope = nextScope;
-  dropAll();
+const ERP_RESOURCE_TOKEN = createRuntimeToken<ErpResourceStore>('erp:resource-cache');
+
+function dropAll(store: ErpResourceStore): void {
+  for (const controller of store.inflight.values()) controller.abort();
+  store.inflight.clear();
+  store.entries.clear();
+  store.stale.clear();
 }
 
-/**
- * Test-only: forgets every cached read (aborting reads in flight), so a test
- * of a first load, or a first-load failure, need not run first in its file.
- */
-export function resetErpResourcesForTests(): void {
-  observedAccountScope = currentAccountScope();
-  dropAll();
-  for (const set of listeners.values()) {
+function notifyAll(store: ErpResourceStore): void {
+  for (const set of store.listeners.values()) {
     for (const listener of set) listener();
   }
 }
 
-function subscribeAccountScope(listener: () => void): () => void {
-  syncAccountScope();
-  return subscribeAccountSession(() => {
-    syncAccountScope();
-    listener();
-  });
-}
-
-function subscribeWorkspaceScope(listener: () => void): () => void {
-  const unsubscribeAccount = subscribeAccountScope(listener);
-  const unsubscribeWorkspace = subscribeErpSession(listener);
-  return () => {
-    unsubscribeAccount();
-    unsubscribeWorkspace();
-  };
-}
-
-function currentWorkspaceScope(): string {
-  const selection = currentSelection();
-  return `${currentAccountScope()}/${currentSessionScope()}/${selection?.tenantId ?? '-'}/${selection?.companyId ?? '-'}`;
+function syncAccountScope(store: ErpResourceStore): void {
+  const nextScope = currentAccountScope();
+  if (nextScope === store.observedAccountScope) return;
+  store.observedAccountScope = nextScope;
+  dropAll(store);
 }
 
 function keyOf(full: string): string {
@@ -100,20 +79,73 @@ function keyOf(full: string): string {
 }
 
 /** Drops the oldest unwatched entries once the cache outgrows its cap. */
-function evict(): void {
-  if (entries.size <= MAX_ENTRIES) return;
-  const idle = [...entries.entries()]
-    .filter(([full]) => !listeners.get(full)?.size && !inflight.has(full))
+function evict(store: ErpResourceStore): void {
+  if (store.entries.size <= MAX_ENTRIES) return;
+  const idle = [...store.entries.entries()]
+    .filter(([full]) => !store.listeners.get(full)?.size && !store.inflight.has(full))
     .sort(([, a], [, b]) => a.at - b.at);
-  for (const [full] of idle.slice(0, entries.size - MAX_ENTRIES)) {
-    entries.delete(full);
-    stale.delete(full);
+  for (const [full] of idle.slice(0, store.entries.size - MAX_ENTRIES)) {
+    store.entries.delete(full);
+    store.stale.delete(full);
   }
 }
 
-function write(full: string, entry: Entry): void {
-  entries.set(full, entry);
-  for (const listener of listeners.get(full) ?? []) listener();
+function write(store: ErpResourceStore, full: string, entry: Entry): void {
+  store.entries.set(full, entry);
+  for (const listener of store.listeners.get(full) ?? []) listener();
+}
+
+function cancelRead(store: ErpResourceStore, full: string): boolean {
+  const controller = store.inflight.get(full);
+  if (!controller) return false;
+  store.inflight.delete(full);
+  controller.abort();
+  return true;
+}
+
+function invalidateStore(store: ErpResourceStore, prefixes: readonly string[]): void {
+  for (const full of store.entries.keys()) {
+    const key = keyOf(full);
+    if (!key.startsWith('refs:') && !prefixes.some((prefix) => key.startsWith(prefix))) continue;
+    store.stale.add(full);
+    cancelRead(store, full);
+    const current = store.entries.get(full);
+    if (current) write(store, full, { ...current });
+  }
+}
+
+function getStore(runtime: AppRuntime): ErpResourceStore {
+  return runtime.get(ERP_RESOURCE_TOKEN, (rt) => {
+    const store: ErpResourceStore = {
+      entries: new Map(),
+      inflight: new Map(),
+      stale: new Set(),
+      listeners: new Map(),
+      observedAccountScope: currentAccountScope(),
+    };
+    rt.onAccountReset(() => {
+      store.observedAccountScope = currentAccountScope();
+      dropAll(store);
+      notifyAll(store);
+    });
+    return store;
+  });
+}
+
+/**
+ * Test-only: forgets every cached read (aborting reads in flight), so a test
+ * of a first load, or a first-load failure, need not run first in its file.
+ */
+export function resetErpResourcesForTests(runtime: AppRuntime = currentAppRuntime()): void {
+  const store = getStore(runtime);
+  store.observedAccountScope = currentAccountScope();
+  dropAll(store);
+  notifyAll(store);
+}
+
+function currentWorkspaceScope(): string {
+  const selection = currentSelection();
+  return `${currentAccountScope()}/${currentSessionScope()}/${selection?.tenantId ?? '-'}/${selection?.companyId ?? '-'}`;
 }
 
 function statusOf(err: unknown): number | null {
@@ -121,21 +153,17 @@ function statusOf(err: unknown): number | null {
   return typeof status === 'number' && status > 0 ? status : null;
 }
 
-function cancelRead(full: string): boolean {
-  const controller = inflight.get(full);
-  if (!controller) return false;
-  inflight.delete(full);
-  controller.abort();
-  return true;
-}
-
-function start<T>(full: string, load: (signal: AbortSignal) => Promise<T>): void {
-  if (inflight.has(full)) return;
-  stale.delete(full);
+function start<T>(
+  store: ErpResourceStore,
+  full: string,
+  load: (signal: AbortSignal) => Promise<T>,
+): void {
+  if (store.inflight.has(full)) return;
+  store.stale.delete(full);
   const controller = new AbortController();
-  inflight.set(full, controller);
-  const previous = entries.get(full);
-  write(full, {
+  store.inflight.set(full, controller);
+  const previous = store.entries.get(full);
+  write(store, full, {
     data: previous?.data,
     error: null,
     loading: true,
@@ -147,10 +175,10 @@ function start<T>(full: string, load: (signal: AbortSignal) => Promise<T>): void
   const request = (async () => load(controller.signal))();
   void request.then(
     (data) => {
-      if (inflight.get(full) !== controller) return;
-      inflight.delete(full);
+      if (store.inflight.get(full) !== controller) return;
+      store.inflight.delete(full);
       const now = Date.now();
-      write(full, {
+      write(store, full, {
         data,
         error: null,
         loading: false,
@@ -159,18 +187,18 @@ function start<T>(full: string, load: (signal: AbortSignal) => Promise<T>): void
         lastError: null,
         lastErrorStatus: null,
       });
-      evict();
+      evict(store);
     },
     (err: unknown) => {
-      if (inflight.get(full) !== controller) return;
-      inflight.delete(full);
+      if (store.inflight.get(full) !== controller) return;
+      store.inflight.delete(full);
       if (controller.signal.aborted) return;
       const message =
         err instanceof Error && err.message ? err.message : 'Could not load this data.';
       const status = statusOf(err);
       const retained =
         status === 401 || status === 403 || status === 404 || status === 410 ? undefined : previous;
-      write(full, {
+      write(store, full, {
         data: retained?.data,
         error: message,
         errorStatus: status,
@@ -180,7 +208,7 @@ function start<T>(full: string, load: (signal: AbortSignal) => Promise<T>): void
         lastError: message,
         lastErrorStatus: status,
       });
-      evict();
+      evict(store);
     },
   );
 }
@@ -236,51 +264,65 @@ export function useErpResource<T>(
     readonly keepPrevious?: string | undefined;
   } = {},
 ): ErpResource<T> {
+  const runtime = useAppRuntime();
+  const store = getStore(runtime);
   const unscoped = options.unscoped === true;
-  const getScope = unscoped ? currentAccountScope : currentWorkspaceScope;
-  const scope = useSyncExternalStore(
-    unscoped ? subscribeAccountScope : subscribeWorkspaceScope,
-    getScope,
-    getScope,
+  const subscribeScope = useCallback(
+    (listener: () => void) => {
+      syncAccountScope(store);
+      const unsubscribeAccount = subscribeAccountSession(() => {
+        syncAccountScope(store);
+        listener();
+      });
+      if (unscoped) return unsubscribeAccount;
+      const unsubscribeWorkspace = subscribeErpSession(listener);
+      return () => {
+        unsubscribeAccount();
+        unsubscribeWorkspace();
+      };
+    },
+    [store, unscoped],
   );
+  const getScope = unscoped ? currentAccountScope : currentWorkspaceScope;
+  const scope = useSyncExternalStore(subscribeScope, getScope, getScope);
   const full = key === null ? null : `${scope}|*|${key}`;
   const loadRef = useRef(load);
   loadRef.current = load;
   const subscribe = useCallback(
     (listener: () => void) => {
       if (!full) return () => undefined;
-      let set = listeners.get(full);
-      if (!set) listeners.set(full, (set = new Set()));
+      let set = store.listeners.get(full);
+      if (!set) store.listeners.set(full, (set = new Set()));
       set.add(listener);
       return () => {
         set.delete(listener);
         if (set.size === 0) {
-          listeners.delete(full);
-          if (cancelRead(full)) stale.add(full);
-          evict();
+          store.listeners.delete(full);
+          if (cancelRead(store, full)) store.stale.add(full);
+          evict(store);
         }
       };
     },
-    [full],
+    [store, full],
   );
   const entry = useSyncExternalStore(
     subscribe,
-    () => (full ? (entries.get(full) ?? EMPTY) : EMPTY),
+    () => (full ? (store.entries.get(full) ?? EMPTY) : EMPTY),
     () => EMPTY,
   );
   useEffect(() => {
     if (!full) return;
-    const current = entries.get(full);
-    if (current && !current.loading && Date.now() - current.at > FRESH_MS) stale.add(full);
-    if (!entries.has(full) || stale.has(full)) start(full, load);
+    const current = store.entries.get(full);
+    if (current && !current.loading && Date.now() - current.at > FRESH_MS) store.stale.add(full);
+    if (!store.entries.has(full) || store.stale.has(full)) start(store, full, load);
     // `load` is keyed by `key`: a new closure for the same key is the same read.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [full, entry]);
+  }, [store, full, entry]);
   const reload = useCallback(() => {
     if (!full) return;
-    cancelRead(full);
-    start(full, loadRef.current);
-  }, [full]);
+    cancelRead(store, full);
+    start(store, full, loadRef.current);
+  }, [store, full]);
   const group = options.keepPrevious;
   const answered = useRef<HeldAnswer | null>(null);
   const failed = entry.error !== null || entry.lastError !== null;
@@ -318,12 +360,12 @@ export function useErpResource<T>(
  * their next mount.
  */
 export function invalidateErpResources(...prefixes: readonly string[]): void {
-  for (const full of entries.keys()) {
-    const key = keyOf(full);
-    if (!key.startsWith('refs:') && !prefixes.some((prefix) => key.startsWith(prefix))) continue;
-    stale.add(full);
-    cancelRead(full);
-    const current = entries.get(full);
-    if (current) write(full, { ...current });
-  }
+  invalidateStore(getStore(currentAppRuntime()), prefixes);
+}
+
+export function invalidateErpResourcesInRuntime(
+  runtime: AppRuntime,
+  ...prefixes: readonly string[]
+): void {
+  invalidateStore(getStore(runtime), prefixes);
 }

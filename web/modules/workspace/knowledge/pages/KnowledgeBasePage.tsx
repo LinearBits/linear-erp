@@ -1,6 +1,6 @@
 import { useMemo, useState, type ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { BookOpen, FileText, Star } from 'lucide-react';
+import { BookOpenIcon, FileTextIcon, StarIcon } from 'lucide-react';
 import {
   Btn,
   chromeText,
@@ -159,7 +159,7 @@ export default function KnowledgeBasePage() {
   } else if (rows.length === 0 && showSaved) {
     listBody = (
       <EmptyState
-        icon={<Star />}
+        icon={<StarIcon />}
         title="No saved articles"
         hint="Open an article and press the star to keep it here."
         action={
@@ -172,7 +172,7 @@ export default function KnowledgeBasePage() {
   } else if (rows.length === 0) {
     listBody = (
       <EmptyState
-        icon={<FileText />}
+        icon={<FileTextIcon />}
         title="No published articles yet"
         hint="Write an article and submit it for review; it appears here once approved."
         {...(canWrite
@@ -200,6 +200,7 @@ export default function KnowledgeBasePage() {
                 type="button"
                 disabled={!id}
                 aria-current={active ? 'true' : undefined}
+                tabIndex={!id ? -1 : 0}
                 {...(id ? rowProps(id) : {})}
                 onClick={() => {
                   setActiveKey(id);
@@ -259,12 +260,12 @@ export default function KnowledgeBasePage() {
       </div>
     );
   } else {
-    reader = <EmptyState icon={<BookOpen />} title="Choose an article to read it." />;
+    reader = <EmptyState icon={<BookOpenIcon />} title="Choose an article to read it." />;
   }
 
   return (
     <ErpPage
-      icon={BookOpen}
+      icon={BookOpenIcon}
       eyebrow="Knowledge"
       title="Knowledge base"
       description="Articles your team wrote and a reviewer approved, for everyone in the workspace to read."

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Banknote, Printer } from 'lucide-react';
+import { BanknoteIcon, PrinterIcon } from 'lucide-react';
 import { Btn, chromeText, cn, EmptyState, focusRing, Skeleton } from '@linearbits/sdk/ui';
 import { dayRangeLabel, localIsoDay } from '@erp/kit/days';
 import { formatMoney } from '@erp/kit/format';
@@ -73,7 +73,7 @@ export function MyPayslipsPanel({ name }: { readonly name: string }) {
       ) : data.payslips.length === 0 ? (
         <EmptyState
           className="py-4"
-          icon={<Banknote />}
+          icon={<BanknoteIcon />}
           title={`No payslips in ${year}`}
           hint="A payslip shows here once its payroll run is approved."
         />
@@ -87,6 +87,7 @@ export function MyPayslipsPanel({ name }: { readonly name: string }) {
             {data.payslips.map((slip) => (
               <li key={slip.id}>
                 <button
+                  tabIndex={0}
                   type="button"
                   onClick={() => setOpen(slip)}
                   className={cn(
@@ -113,7 +114,7 @@ export function MyPayslipsPanel({ name }: { readonly name: string }) {
         title="Payslip"
         subtitle={period}
         footer={
-          <Btn variant="primary" icon={<Printer className="size-3.5" />} onClick={print}>
+          <Btn variant="primary" icon={<PrinterIcon className="size-3.5" />} onClick={print}>
             Print or save as PDF
           </Btn>
         }

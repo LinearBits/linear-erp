@@ -1,14 +1,14 @@
 import { memo, useMemo, useState } from 'react';
 import type { NodeProps } from '@xyflow/react';
 import {
-  ImagePlus,
-  Link2Off,
-  Package,
-  PenLine,
-  Trash2,
-  TriangleAlert,
-  Undo2,
-  X,
+  ImagePlusIcon,
+  Link2OffIcon,
+  PackageIcon,
+  PenLineIcon,
+  Trash2Icon,
+  TriangleAlertIcon,
+  Undo2Icon,
+  XIcon,
 } from 'lucide-react';
 import type { LabelData } from '../../types';
 import { PanelBoundary } from '@erp/components/PanelBoundary';
@@ -89,22 +89,24 @@ function BrokenLabelNode({
       <div className="label-node__broken">
         <RegionFallback name="design" error={error} retry={retry} compact>
           <button
+            tabIndex={!canUndo ? -1 : 0}
             type="button"
             className="button button--small"
             disabled={!canUndo}
             title={canUndo ? 'Undo the last change' : 'There is nothing left to undo here'}
             onClick={() => useProjectStore.getState().undo()}
           >
-            <Undo2 size={14} aria-hidden="true" />
+            <Undo2Icon size={14} aria-hidden="true" />
             Undo
           </button>
           <button
+            tabIndex={0}
             type="button"
             className="button button--small button--danger"
             title="Remove this design from the canvas"
             onClick={() => useProjectStore.getState().deleteNodes([id])}
           >
-            <Trash2 size={14} aria-hidden="true" />
+            <Trash2Icon size={14} aria-hidden="true" />
             Delete
           </button>
         </RegionFallback>
@@ -265,7 +267,7 @@ function LabelNodeBody({ id, data, selected }: NodeProps) {
       <div className="label-node__title" aria-hidden="true">
         {editing ? (
           <span className="label-node__editing" title="Press Esc to finish editing">
-            <PenLine size={10} strokeWidth={2.25} />
+            <PenLineIcon size={10} strokeWidth={2.25} />
             Editing
           </span>
         ) : null}
@@ -288,7 +290,7 @@ function LabelNodeBody({ id, data, selected }: NodeProps) {
               className="label-node__badge"
               title={`Linked to ${product.name}${product.sku ? ` · SKU ${product.sku}` : ''}`}
             >
-              <Package size={10} strokeWidth={2.25} />
+              <PackageIcon size={10} strokeWidth={2.25} />
               <span className="label-node__badge-text">{product.sku ? product.sku : 'Linked'}</span>
             </span>
           ) : null}
@@ -297,7 +299,7 @@ function LabelNodeBody({ id, data, selected }: NodeProps) {
               className="label-node__badge label-node__badge--missing"
               title="The product linked to this design was removed. Bind another product in the inspector."
             >
-              <Link2Off size={10} strokeWidth={2.25} />
+              <Link2OffIcon size={10} strokeWidth={2.25} />
               <span className="label-node__badge-text">Missing product</span>
             </span>
           ) : null}
@@ -306,7 +308,7 @@ function LabelNodeBody({ id, data, selected }: NodeProps) {
               className="label-node__warning"
               title={`${warningSummary(warningCount)}:\n${resolved.warnings.join('\n')}`}
             >
-              <TriangleAlert size={10} strokeWidth={2.25} />
+              <TriangleAlertIcon size={10} strokeWidth={2.25} />
               {warningCount}
             </span>
           ) : null}
@@ -316,7 +318,7 @@ function LabelNodeBody({ id, data, selected }: NodeProps) {
       {dropActive ? (
         <div className="label-node__drop-target">
           <div className="label-node__drop-card">
-            <ImagePlus size={18} strokeWidth={1.75} aria-hidden="true" />
+            <ImagePlusIcon size={18} strokeWidth={1.75} aria-hidden="true" />
             <strong>Drop to add</strong>
             <span>Photo, design block or badge</span>
           </div>
@@ -327,6 +329,7 @@ function LabelNodeBody({ id, data, selected }: NodeProps) {
       ) : null}
       {dropError ? (
         <button
+          tabIndex={0}
           type="button"
           className="label-node__drop-error nodrag"
           role="alert"
@@ -338,7 +341,7 @@ function LabelNodeBody({ id, data, selected }: NodeProps) {
           }}
         >
           <span>{dropError}</span>
-          <X size={12} strokeWidth={2} aria-hidden="true" />
+          <XIcon size={12} strokeWidth={2} aria-hidden="true" />
         </button>
       ) : null}
     </div>

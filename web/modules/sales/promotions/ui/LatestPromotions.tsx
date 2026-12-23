@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Layers, List, Plus, Rows3 } from 'lucide-react';
+import { LayersIcon, ListIcon, PlusIcon, Rows3Icon } from 'lucide-react';
 import { chromeText, cn, EmptyState, Skeleton } from '@linearbits/sdk/ui';
 import { erpModulePath } from '@erp/erpPaths';
 import { isoDayOf } from '@erp/kit/days';
@@ -53,18 +53,18 @@ export function LatestPromotions({
   const hiddenOnly = rows.length > 0 && shown.length === 0;
   const empty = hiddenOnly
     ? noMatchesEmpty({
-        icon: <Layers />,
+        icon: <LayersIcon />,
         title: 'No running promotions',
         hint: 'The latest promotions have all expired or been cancelled.',
         clearLabel: 'Show ended',
         onClear: () => setHideEnded(false),
       })
     : {
-        icon: <Layers />,
+        icon: <LayersIcon />,
         title: 'No promotions yet',
         hint: 'Create one, then set its tiers and who it is for under its rules.',
         action: newPath && (
-          <ButtonLink to={newPath} size="xs" icon={<Plus className="size-3" />}>
+          <ButtonLink to={newPath} size="xs" icon={<PlusIcon className="size-3" />}>
             New promotion
           </ButtonLink>
         ),
@@ -102,7 +102,7 @@ export function LatestPromotions({
   return (
     <ErpSection
       title="Latest promotions"
-      icon={Layers}
+      icon={LayersIcon}
       landmark
       resetKeys={[view, hideEnded]}
       actions={
@@ -113,8 +113,8 @@ export function LatestPromotions({
             value={view}
             onChange={setView}
             options={[
-              { value: 'list', label: 'List', icon: List },
-              { value: 'table', label: 'Table', icon: Rows3 },
+              { value: 'list', label: 'List', icon: ListIcon },
+              { value: 'table', label: 'Table', icon: Rows3Icon },
             ]}
           />
           <SeeAll to={erpModulePath('promotions', 'all')}>All promotions</SeeAll>

@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { ArrowRightLeft, Check, X } from 'lucide-react';
+import { ArrowRightLeftIcon, CheckIcon, XIcon } from 'lucide-react';
 import { Chip, chromeText, cn } from '@linearbits/sdk/ui';
 import type { ErpRecord } from '@erp/kit/entity';
 import { formatMoney, formatPercent, formatQuantity } from '@erp/kit/format';
@@ -169,7 +169,7 @@ export function VariantCompareSheet({
       <div className="flex flex-col gap-3">
         <div className="flex flex-wrap items-center justify-between gap-2 rounded-[var(--radius)] border border-edge bg-panel2/50 px-3 py-2">
           <span className={cn(chromeText.xs, 'inline-flex items-center gap-1.5 text-ink2')}>
-            <ArrowRightLeft aria-hidden="true" className="size-3.5 text-[var(--eh-ink)]" />
+            <ArrowRightLeftIcon aria-hidden="true" className="size-3.5 text-[var(--eh-ink)]" />
             <span>
               {diffCount} of {allRows.length} properties differ
             </span>
@@ -229,9 +229,9 @@ export function VariantCompareSheet({
                         <Chip tone={val === 'Active' ? 'good' : 'default'} icon={null}>
                           <span className="inline-flex items-center gap-1">
                             {val === 'Active' ? (
-                              <Check aria-hidden="true" className="size-3" />
+                              <CheckIcon aria-hidden="true" className="size-3" />
                             ) : (
-                              <X aria-hidden="true" className="size-3" />
+                              <XIcon aria-hidden="true" className="size-3" />
                             )}
                             {val}
                           </span>

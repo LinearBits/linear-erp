@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Check, Eye, Plus, Sparkles } from 'lucide-react';
+import { CheckIcon, EyeIcon, PlusIcon, SparklesIcon } from 'lucide-react';
 import { Btn, Chip, chromeText, cn, useToast } from '@linearbits/sdk/ui';
 import { createEntity } from '@erp-platform/api/client';
 import { invalidateErpResources } from '@erp-platform/api/useErpResource';
@@ -137,7 +137,7 @@ export function StarterTemplatesSection({
           <Btn
             size="sm"
             variant="quiet"
-            icon={<Sparkles className="size-3.5" />}
+            icon={<SparklesIcon className="size-3.5" />}
             loading={busyId === '__defaults__'}
             disabled={busyId !== null}
             onClick={() => void installMissingDefaults()}
@@ -167,7 +167,7 @@ export function StarterTemplatesSection({
                 <Btn
                   size="sm"
                   variant="quiet"
-                  icon={<Eye className="size-3.5" />}
+                  icon={<EyeIcon className="size-3.5" />}
                   onClick={() =>
                     onPreview({
                       kind: tpl.category,
@@ -181,7 +181,7 @@ export function StarterTemplatesSection({
                 </Btn>
                 {isAdded ? (
                   <Chip tone="good">
-                    <Check aria-hidden="true" className="me-1 inline size-3" />
+                    <CheckIcon aria-hidden="true" className="me-1 inline size-3" />
                     Installed
                   </Chip>
                 ) : (
@@ -189,7 +189,7 @@ export function StarterTemplatesSection({
                     <Btn
                       size="sm"
                       variant="quiet"
-                      icon={<Plus className="size-3.5" />}
+                      icon={<PlusIcon className="size-3.5" />}
                       loading={busyId === tpl.id}
                       disabled={busyId !== null}
                       onClick={() => void installTemplate(tpl)}

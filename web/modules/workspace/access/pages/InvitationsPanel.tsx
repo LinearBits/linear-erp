@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import { MailPlus } from 'lucide-react';
+import { MailPlusIcon } from 'lucide-react';
 import { Btn, Chip, useToast } from '@linearbits/sdk/ui';
 import { invalidateErpResources, useErpResource } from '@erp-platform/api/useErpResource';
 import { DataTable, type DataTableColumn } from '@erp/components/DataTable';
@@ -157,7 +157,7 @@ export function InvitationsPanel({
   return (
     <ErpSection
       title={LABEL}
-      icon={MailPlus}
+      icon={MailPlusIcon}
       count={invitations.data ? rows.length : undefined}
       description="People can join from their invitation link or their workspace list. Renewing a link replaces the earlier one."
     >

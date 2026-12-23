@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
-import { Info } from 'lucide-react';
+import { InfoIcon } from 'lucide-react';
 import { countOf } from '@erp/kit/format';
 import { gridToExpression, rampStep, type Cell, type Check as AuditCheck } from './cron';
 import type { Schedule } from './useSchedule';
@@ -354,7 +354,7 @@ export function WhenItFires({
 
         {stale ? (
           <p className="stale-badge">
-            <Info size={12} aria-hidden="true" />
+            <InfoIcon size={12} aria-hidden="true" />
             Showing your last valid schedule
           </p>
         ) : null}

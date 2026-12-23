@@ -1,5 +1,5 @@
 import { memo, useEffect, useId, useMemo, useState } from 'react';
-import { Check } from 'lucide-react';
+import { CheckIcon } from 'lucide-react';
 import type { LabelData, LabelNodeShape, ProjectSettings } from '../../types';
 import {
   BADGE_LANGUAGES,
@@ -130,6 +130,7 @@ export function BadgesSection({
               return (
                 <li key={badge.id}>
                   <button
+                    tabIndex={!activeNode ? -1 : 0}
                     type="button"
                     className={`design-panel__badge${dragging === badge.id ? ' is-dragging' : ''}${isAdded ? ' is-added' : ''}`}
                     draggable={Boolean(activeNode)}
@@ -155,7 +156,7 @@ export function BadgesSection({
                     <BadgeArt id={badge.id} language={language} settings={settings} />
                     <span className="design-panel__badge-name">{badge.name}</span>
                     {isAdded ? (
-                      <Check
+                      <CheckIcon
                         className="design-panel__badge-added"
                         size={13}
                         strokeWidth={3}

@@ -1,4 +1,4 @@
-import { Plus } from 'lucide-react';
+import { PlusIcon } from 'lucide-react';
 import { Btn, chromeText, cn, RADIUS_SHELL } from '@linearbits/sdk/ui';
 import { modKeyLabel } from '../ui/keys';
 import { canvasHintBody } from './canvasHelpers';
@@ -56,7 +56,7 @@ export function CanvasHint({
         <Btn
           variant="primary"
           className={cn('self-center', paletteShown && 'md:hidden')}
-          icon={<Plus aria-hidden="true" className="size-3.5" />}
+          icon={<PlusIcon aria-hidden="true" className="size-3.5" />}
           onClick={onAddStep}
         >
           Add step

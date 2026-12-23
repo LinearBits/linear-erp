@@ -1,4 +1,4 @@
-import { Coins, Package } from 'lucide-react';
+import { CoinsIcon, PackageIcon } from 'lucide-react';
 import { chromeText, cn, EmptyState, Skeleton } from '@linearbits/sdk/ui';
 import { countOf, formatCount, formatQuantity } from '@erp/kit/format';
 import { LoadFailed } from '@erp/components/HubParts';
@@ -31,7 +31,7 @@ export function DayMixPanels({
       <ErpSection
         id="top-items"
         title="Top items"
-        icon={Package}
+        icon={PackageIcon}
         count={mix.topItems.length > 0 ? mix.topItems.length : undefined}
         padded
         resetKeys={resetKeys}
@@ -48,7 +48,7 @@ export function DayMixPanels({
         ) : mix.topItems.length === 0 ? (
           <EmptyState
             className="py-3"
-            icon={<Package />}
+            icon={<PackageIcon />}
             title="No item sold on these tills"
             hint="Pick another day or register."
           />
@@ -74,7 +74,7 @@ export function DayMixPanels({
       <ErpSection
         id="sales-by-payment-method"
         title="Sales by payment method"
-        icon={Coins}
+        icon={CoinsIcon}
         padded
         resetKeys={resetKeys}
       >
@@ -90,7 +90,7 @@ export function DayMixPanels({
         ) : mix.byMethod.length === 0 ? (
           <EmptyState
             className="py-3"
-            icon={<Coins />}
+            icon={<CoinsIcon />}
             title="No sale yet"
             hint="Each payment method’s sales show here once a till closes with sales."
           />

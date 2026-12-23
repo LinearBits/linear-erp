@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom';
-import { ArrowRight } from 'lucide-react';
+import { ArrowRightIcon } from 'lucide-react';
 import { Chip, chromeText, cn, focusRing, Meter, Skeleton } from '@linearbits/sdk/ui';
 import type { useListCursor } from '@erp/components/pageKeys';
 import { textOf } from '../lib/records';
@@ -29,7 +29,7 @@ export function PriorityDot({ priority }: { readonly priority: SupportPriority }
 export function AssignedTo({ name }: { readonly name: string }) {
   return (
     <span className="inline-flex min-w-0 items-center gap-1">
-      <ArrowRight aria-hidden="true" className="size-3 shrink-0 rtl:-scale-x-100" />
+      <ArrowRightIcon aria-hidden="true" className="size-3 shrink-0 rtl:-scale-x-100" />
       <span className="sr-only">Assigned to </span>
       <span className="truncate">{name}</span>
     </span>

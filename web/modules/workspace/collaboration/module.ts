@@ -1,10 +1,10 @@
 import {
-  Bell,
-  FolderKanban,
-  KanbanSquare,
-  LayoutDashboard,
-  SlidersHorizontal,
-  Users,
+  BellIcon,
+  FolderKanbanIcon,
+  KanbanSquareIcon,
+  LayoutDashboardIcon,
+  SlidersHorizontalIcon,
+  UsersIcon,
 } from 'lucide-react';
 import { defineEntitySurface } from '@erp/kit/entity';
 import { TASK_CATEGORY_OPTIONS } from '@erp/kit/formDefaults';
@@ -72,7 +72,7 @@ export default defineModule({
   suite: 'crm-ops',
   title: 'Collaboration',
   description: 'Tasks and projects the team works through, and the notifications sent to you.',
-  icon: Users,
+  icon: UsersIcon,
   category: 'Workspace',
   order: 10,
   backendModules: [],
@@ -81,13 +81,13 @@ export default defineModule({
     {
       path: '',
       title: 'Overview',
-      icon: LayoutDashboard,
+      icon: LayoutDashboardIcon,
       load: () => import('./pages/CollaborationHubPage'),
     },
     {
       path: 'board',
       title: 'Work board',
-      icon: KanbanSquare,
+      icon: KanbanSquareIcon,
       permission: 'tasks:view',
       backendModules: ['collaboration'],
       load: () => import('./pages/WorkBoardPage'),
@@ -95,7 +95,7 @@ export default defineModule({
     {
       path: 'project',
       title: 'Project',
-      icon: FolderKanban,
+      icon: FolderKanbanIcon,
       permission: 'projects:view',
       nav: false,
       backendModules: ['timesheets'],
@@ -104,14 +104,14 @@ export default defineModule({
     {
       path: 'notifications',
       title: 'Notifications',
-      icon: Bell,
+      icon: BellIcon,
       permission: 'notifications:view',
       load: () => import('./pages/NotificationsPage'),
     },
     {
       path: 'notification-preferences',
       title: 'Notification preferences',
-      icon: SlidersHorizontal,
+      icon: SlidersHorizontalIcon,
       load: () => import('./pages/NotificationPreferencesPage'),
     },
   ],

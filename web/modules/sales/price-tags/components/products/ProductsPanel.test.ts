@@ -236,8 +236,8 @@ describe('product list', () => {
       expect(tags![index]).not.toContain('title=');
       return tags![index];
     };
-    expect(tag('products-panel__icon-button', 0)).toContain(
-      'aria-label="Add product" data-tip="Add product"',
+    expect(tag('products-panel__icon-button', 0)).toMatch(
+      /aria-label="Add product"(?: tabindex="0")? data-tip="Add product"/,
     );
     expect(tag('products-panel__icon-button', 3)).toContain(
       'data-tip="Export products as CSV, Excel or JSON…"',
@@ -414,7 +414,7 @@ describe('product photo controls', () => {
     expect(html).toContain('aria-label="Replace product photo"');
     expect(html).toContain('Replace…');
     expect(html).toMatch(
-      /<button type="button" class="products-panel__text-button" aria-label="Remove product photo">Remove<\/button>/,
+      /<button(?: tabindex="0")? type="button" class="products-panel__text-button" aria-label="Remove product photo">Remove<\/button>/,
     );
   });
 
@@ -450,7 +450,7 @@ describe('product photo controls', () => {
     const withPhoto = render({ ...RICE, imageSrc: PHOTO });
     expect(withPhoto).toContain('Using the photo for Basmati Rice.');
     expect(withPhoto).toMatch(
-      /<button type="button" class="lp-note__action">Remove product photo<\/button>/,
+      /<button(?: tabindex="0")? type="button" class="lp-note__action">Remove product photo<\/button>/,
     );
     expect(render(RICE)).not.toContain('Remove product photo');
   });

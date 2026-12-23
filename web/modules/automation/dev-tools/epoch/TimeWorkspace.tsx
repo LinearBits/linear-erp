@@ -1,5 +1,13 @@
 import { useCallback, useMemo, useState, type ComponentType } from 'react';
-import { Check, FileText, Keyboard, Pause, Play, Puzzle, Search } from 'lucide-react';
+import {
+  CheckIcon,
+  FileTextIcon,
+  KeyboardIcon,
+  PauseIcon,
+  PlayIcon,
+  PuzzleIcon,
+  SearchIcon,
+} from 'lucide-react';
 import { APP_SHELL, defineBoard, type BoardOrder } from '../shared/board';
 import { CommandPalette } from '../shared/CommandPalette';
 import { ShortcutsDialog } from '../shared/ShortcutsDialog';
@@ -161,7 +169,7 @@ export default function TimeWorkspace({ Frame = BareFrame }: { readonly Frame?: 
         keyshortcuts="K"
         onClick={() => setPaletteOpen(true)}
       >
-        <Search size={16} />
+        <SearchIcon size={16} />
       </ToolIconButton>
       <ToolIconButton
         label="Copy a text summary of this moment"
@@ -169,7 +177,7 @@ export default function TimeWorkspace({ Frame = BareFrame }: { readonly Frame?: 
         onClick={epoch.copySummary}
         className="max-[620px]:hidden"
       >
-        {epoch.copied === 'summary' ? <Check size={16} /> : <FileText size={16} />}
+        {epoch.copied === 'summary' ? <CheckIcon size={16} /> : <FileTextIcon size={16} />}
       </ToolIconButton>
       <ToolIconButton
         label="Show keyboard shortcuts"
@@ -178,7 +186,7 @@ export default function TimeWorkspace({ Frame = BareFrame }: { readonly Frame?: 
         onClick={() => setShortcutsOpen((value) => !value)}
         className="max-[620px]:hidden"
       >
-        <Keyboard size={16} />
+        <KeyboardIcon size={16} />
       </ToolIconButton>
       <ToolIconButton
         label={allDocked ? 'Scatter the puzzle pieces' : 'Snap the puzzle back together'}
@@ -187,7 +195,7 @@ export default function TimeWorkspace({ Frame = BareFrame }: { readonly Frame?: 
         keyshortcuts="A"
         tone={allDocked ? 'quiet' : 'accent'}
       >
-        <Puzzle size={16} />
+        <PuzzleIcon size={16} />
       </ToolIconButton>
       <ToolTextButton
         className="live-button"
@@ -195,7 +203,11 @@ export default function TimeWorkspace({ Frame = BareFrame }: { readonly Frame?: 
         onClick={epoch.toggleLive}
         keyshortcuts="L"
       >
-        {live ? <Pause size={14} fill="currentColor" /> : <Play size={14} fill="currentColor" />}
+        {live ? (
+          <PauseIcon size={14} fill="currentColor" />
+        ) : (
+          <PlayIcon size={14} fill="currentColor" />
+        )}
         {live ? 'Live' : 'Paused'}
       </ToolTextButton>
     </ToolActions>

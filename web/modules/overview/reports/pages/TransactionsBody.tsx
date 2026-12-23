@@ -1,5 +1,11 @@
 import { Link } from 'react-router-dom';
-import { ArrowDownLeft, ArrowUpRight, BookOpenText, ListOrdered, Scale } from 'lucide-react';
+import {
+  ArrowDownLeftIcon,
+  ArrowUpRightIcon,
+  BookOpenTextIcon,
+  ListOrderedIcon,
+  ScaleIcon,
+} from 'lucide-react';
 import { chromeText, cn, focusRing } from '@linearbits/sdk/ui';
 import { erpModulePath } from '@erp/erpPaths';
 import { dayLongLabel, dayRangeLabel } from '@erp/kit/days';
@@ -47,7 +53,7 @@ export function TransactionsBody({
   if (view.lines.length === 0) {
     return (
       <EmptyPanel
-        icon={<BookOpenText />}
+        icon={<BookOpenTextIcon />}
         title="Nothing posted in this range"
         hint="Ledger lines appear when journals are posted: sales, bills, payroll and manual journals. Pick a longer range."
         action={
@@ -75,27 +81,27 @@ export function TransactionsBody({
       <KpiRow label="Ledger totals">
         <StatTile
           label="Ledger lines"
-          icon={ListOrdered}
+          icon={ListOrderedIcon}
           value={formatCount(view.lines.length)}
           hint={countOf(view.journals, 'journal')}
           spark={days > 1 ? view.daily.map((p) => p.count) : undefined}
         />
         <StatTile
           label="Debits"
-          icon={ArrowUpRight}
+          icon={ArrowUpRightIcon}
           value={money(view.debit)}
           hint="Posted in the range"
           spark={days > 1 ? view.daily.map((p) => p.value) : undefined}
         />
         <StatTile
           label="Credits"
-          icon={ArrowDownLeft}
+          icon={ArrowDownLeftIcon}
           value={money(view.credit)}
           hint="Posted in the range"
         />
         <StatTile
           label="Balance check"
-          icon={Scale}
+          icon={ScaleIcon}
           value={balanced ? 'Balanced' : money(Math.abs(view.difference))}
           hint={
             balanced

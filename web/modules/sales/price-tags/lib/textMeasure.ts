@@ -1,3 +1,4 @@
+import { once } from '@/lib/utils/pureMemo';
 import type { FontToken, FontWeight, Mm, Pt } from '../types';
 import { getFontsVersion, isFontReady } from './fontReadiness';
 import { containsArabic, getFont } from './fonts';
@@ -242,13 +243,9 @@ export function createCanvasMeasurer(): TextMeasurer {
   };
 }
 
-let sharedMeasurer: TextMeasurer | null = null;
-
-export function defaultMeasurer(): TextMeasurer {
-  if (sharedMeasurer) return sharedMeasurer;
-  sharedMeasurer = typeof document === 'undefined' ? approximateMeasurer : createCanvasMeasurer();
-  return sharedMeasurer;
-}
+export const defaultMeasurer = once((): TextMeasurer =>
+  typeof document === 'undefined' ? approximateMeasurer : createCanvasMeasurer(),
+);
 
 export interface WrapResult {
   lines: string[];

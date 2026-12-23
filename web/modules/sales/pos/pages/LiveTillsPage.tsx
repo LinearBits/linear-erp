@@ -1,13 +1,13 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
-  Activity,
-  BarChart3,
-  CloudOff,
-  Monitor,
-  ShoppingCart,
-  Store,
-  Users,
-  Wallet,
+  ActivityIcon,
+  BarChart3Icon,
+  CloudOffIcon,
+  MonitorIcon,
+  ShoppingCartIcon,
+  StoreIcon,
+  UsersIcon,
+  WalletIcon,
 } from 'lucide-react';
 import { Btn, chromeText, cn, EmptyState, LiveButton, Skeleton } from '@linearbits/sdk/ui';
 import { erpModulePath } from '@erp/erpPaths';
@@ -165,7 +165,7 @@ export default function LiveTillsPage() {
 
   return (
     <ErpPage
-      icon={Monitor}
+      icon={MonitorIcon}
       eyebrow="Point of sale"
       title="Live tills"
       description="Every register and its open shift, with today’s takings. Refreshes every 30 seconds while this tab is in view."
@@ -177,11 +177,11 @@ export default function LiveTillsPage() {
           >
             {staleError ? (
               <>
-                <CloudOff aria-hidden="true" className="size-3.5" />
+                <CloudOffIcon aria-hidden="true" className="size-3.5" />
                 {`Could not refresh (${staleError})`}
               </>
             ) : (
-              <Activity aria-hidden="true" className="size-3.5 text-good" />
+              <ActivityIcon aria-hidden="true" className="size-3.5 text-good" />
             )}
           </span>
           <LiveButton live={live} label={live ? 'Live (30s)' : 'Paused'} onToggle={setLive} />
@@ -197,7 +197,7 @@ export default function LiveTillsPage() {
             <StatTile
               label="Open tills"
               value={boardFailed ? '—' : `${formatCount(open)} of ${formatCount(board.length)}`}
-              icon={Store}
+              icon={StoreIcon}
               tone={open > 0 ? 'good' : 'neutral'}
               to={erpModulePath('pos', 'tills')}
             />
@@ -212,7 +212,7 @@ export default function LiveTillsPage() {
                     ? `Latest ${countOf(READ_PAGE * READ_PAGES, 'sale')}`
                     : 'Less refunds'
                 }
-                icon={Wallet}
+                icon={WalletIcon}
                 tone="good"
                 spark={hours.length > 1 ? hours.map((h) => h.amount) : undefined}
                 to={erpModulePath('pos', 'sales')}
@@ -222,7 +222,7 @@ export default function LiveTillsPage() {
               <StatTile
                 label="Sales today"
                 value={sales.data ? formatCount(summary.sales) : salesFailed ? '—' : '…'}
-                icon={ShoppingCart}
+                icon={ShoppingCartIcon}
               />
             )}
             {salesAllowed && (
@@ -239,7 +239,7 @@ export default function LiveTillsPage() {
         <ErpSection
           id="registers"
           title="Registers"
-          icon={Store}
+          icon={StoreIcon}
           count={loading || boardFailed ? undefined : visibleBoard.length}
           landmark
           padded
@@ -275,7 +275,7 @@ export default function LiveTillsPage() {
           ) : visibleBoard.length === 0 ? (
             <EmptyState
               className="py-10"
-              icon={<Store />}
+              icon={<StoreIcon />}
               title={board.length === 0 ? 'No registers yet' : 'No till is open'}
               hint={
                 board.length === 0
@@ -318,7 +318,7 @@ export default function LiveTillsPage() {
             <ErpSection
               id="takings-by-hour"
               title="Takings by hour"
-              icon={BarChart3}
+              icon={BarChart3Icon}
               padded
               resetKeys={[today]}
             >
@@ -338,7 +338,7 @@ export default function LiveTillsPage() {
             <ErpSection
               id="cashiers-today"
               title="Cashiers today"
-              icon={Users}
+              icon={UsersIcon}
               padded
               resetKeys={[today]}
             >
@@ -354,7 +354,7 @@ export default function LiveTillsPage() {
               ) : cashiers.length === 0 ? (
                 <EmptyState
                   className="py-4"
-                  icon={<Users />}
+                  icon={<UsersIcon />}
                   title="No sales yet today"
                   hint="Each cashier’s takings show here once they ring up a sale."
                 />

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { UtensilsCrossed } from 'lucide-react';
+import { UtensilsCrossedIcon } from 'lucide-react';
 import { Btn, Chip, chromeText, cn, Field, Skeleton, TextInput } from '@linearbits/sdk/ui';
 import { pickRecordLabel } from '@erp/kit/entity';
 import { listEntities } from '@erp-platform/api/client';
@@ -102,6 +102,7 @@ export function TableFloorPanel({
                 const cap = Number(tbl['seat_capacity']) || 0;
                 return (
                   <button
+                    tabIndex={0}
                     key={id || label}
                     type="button"
                     aria-pressed={isSelected}
@@ -118,7 +119,7 @@ export function TableFloorPanel({
                   >
                     <span className="flex w-full items-center justify-between gap-1">
                       <span className={cn(chromeText.sm, 'font-semibold text-ink')}>{label}</span>
-                      <UtensilsCrossed aria-hidden="true" className="size-3.5 text-ink3" />
+                      <UtensilsCrossedIcon aria-hidden="true" className="size-3.5 text-ink3" />
                     </span>
                     <span className={cn(chromeText.xs, 'text-ink3')}>
                       {cap > 0 ? `${cap} seats` : 'Table'}

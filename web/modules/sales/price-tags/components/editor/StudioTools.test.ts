@@ -101,7 +101,7 @@ describe('studio toast host', () => {
     showStudioToast('error', 'The browser didn’t allow copying.');
     const error = renderToStaticMarkup(createElement(StudioToastHost));
     expect(error).toContain('data-tone="error"');
-    expect(error).toContain('aria-label="Dismiss message" data-tip="Dismiss"');
+    expect(error).toMatch(/aria-label="Dismiss message"(?: tabindex="0")? data-tip="Dismiss"/);
     expect(error).not.toContain('title=');
     expect(error).not.toContain('aria-busy');
   });
@@ -178,8 +178,8 @@ describe('shortcut reference', () => {
     const markup = renderToStaticMarkup(
       createElement(ShortcutDialog, { open: true, onClose: () => {} }),
     );
-    expect(markup).toContain(
-      'aria-label="Close keyboard shortcuts" data-tip="Close" data-tip-shortcut="Esc" aria-keyshortcuts="Escape"',
+    expect(markup).toMatch(
+      /aria-label="Close keyboard shortcuts"(?: tabindex="0")? data-tip="Close" data-tip-shortcut="Esc" aria-keyshortcuts="Escape"/,
     );
   });
 });

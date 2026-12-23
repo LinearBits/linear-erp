@@ -1,3 +1,5 @@
+import { createRuntimeToken, type AppRuntime } from '@/lib/runtime/appRuntimeTypes';
+import { currentAppRuntime } from '@/lib/runtime/currentAppRuntime';
 import { erpModulePath } from '@erp/erpPaths';
 import { parseEditorDeepLink } from '../editor/editorChrome';
 
@@ -81,51 +83,115 @@ export function pageTitle(page: AppPage, projectName?: string): string {
   return `${name || PAGE_NAMES[page]} — ${APP_NAME}`;
 }
 
-let currentPage: AppPage | null = null;
-let lastPage: AppPage | null = null;
+type RouterNavigate = (to: string, options?: { replace?: boolean }) => void;
+
+interface AppNavState {
+  currentPage: AppPage | null;
+  lastPage: AppPage | null;
+  routerNavigate: RouterNavigate | null;
+}
+
+const APP_NAV_TOKEN = createRuntimeToken<AppNavState>('erp:price-tags:navigation');
+const NAVIGATE_EVENT = 'erp:pt-navigate';
+
+interface NavigateEventDetail {
+  readonly page: AppPage;
+  readonly target: string;
+  readonly replace: boolean;
+}
+
+function getNavState(runtime: AppRuntime): AppNavState {
+  return runtime.get(APP_NAV_TOKEN, () => ({
+    currentPage: null,
+    lastPage: null,
+    routerNavigate: null,
+  }));
+}
 
 /** Records the studio page now showing; the one before it becomes previousPage(). */
-export function notePage(page: AppPage): void {
-  if (page === currentPage) return;
-  lastPage = currentPage;
-  currentPage = page;
+export function notePage(page: AppPage, runtime: AppRuntime = currentAppRuntime()): void {
+  const state = getNavState(runtime);
+  if (page === state.currentPage) return;
+  state.lastPage = state.currentPage;
+  state.currentPage = page;
 }
 
 /** The studio page the user was on before the current one, if any. */
-export function previousPage(): AppPage | null {
-  return lastPage;
+export function previousPage(runtime: AppRuntime = currentAppRuntime()): AppPage | null {
+  return getNavState(runtime).lastPage;
 }
-
-type RouterNavigate = (to: string, options?: { replace?: boolean }) => void;
-
-let routerNavigate: RouterNavigate | null = null;
 
 /** The ERP router's navigate, registered while a studio page is mounted. */
-export function setNavigator(next: RouterNavigate | null): void {
-  routerNavigate = next;
+export function setNavigator(
+  next: RouterNavigate | null,
+  runtime: AppRuntime = currentAppRuntime(),
+): () => void {
+  if (runtime) getNavState(runtime).routerNavigate = next;
+  if (!next || typeof window === 'undefined' || typeof window.addEventListener !== 'function') {
+    return () => undefined;
+  }
+  const onNavigate = (event: Event) => {
+    const detail = (event as CustomEvent<NavigateEventDetail>).detail;
+    if (!detail) return;
+    notePage(detail.page, runtime);
+    next(detail.target, detail.replace ? { replace: true } : {});
+    event.preventDefault();
+  };
+  window.addEventListener(NAVIGATE_EVENT, onNavigate);
+  return () => {
+    if (getNavState(runtime).routerNavigate === next) {
+      getNavState(runtime).routerNavigate = null;
+    }
+    window.removeEventListener(NAVIGATE_EVENT, onNavigate);
+  };
 }
 
-function go(page: AppPage, search: string | undefined, replace: boolean) {
+function go(
+  page: AppPage,
+  search: string | undefined,
+  replace: boolean,
+  runtime: AppRuntime = currentAppRuntime(),
+) {
   const here = `${window.location.pathname}${window.location.search}`;
   const target = routeHref(page, search);
   if (!replace && here === target) return;
-  notePage(page);
-  if (routerNavigate) {
-    routerNavigate(target, replace ? { replace: true } : {});
+  notePage(page, runtime);
+  const nav = getNavState(runtime).routerNavigate;
+  if (nav) {
+    nav(target, replace ? { replace: true } : {});
     return;
+  }
+  if (
+    typeof window !== 'undefined' &&
+    typeof window.dispatchEvent === 'function' &&
+    typeof CustomEvent === 'function'
+  ) {
+    const event = new CustomEvent<NavigateEventDetail>(NAVIGATE_EVENT, {
+      detail: { page, target, replace },
+      cancelable: true,
+    });
+    if (!window.dispatchEvent(event)) return;
   }
   if (replace) window.history.replaceState(window.history.state, '', target);
   else window.history.pushState({}, '', target);
   window.dispatchEvent(new PopStateEvent('popstate'));
 }
 
-export function navigateTo(page: AppPage, search?: string): void {
-  go(page, search, false);
+export function navigateTo(
+  page: AppPage,
+  search?: string,
+  runtime: AppRuntime = currentAppRuntime(),
+): void {
+  go(page, search, false, runtime);
 }
 
 /** Like navigateTo, but replaces the history entry so Back skips it. */
-export function replaceRoute(page: AppPage, search?: string): void {
-  go(page, search, true);
+export function replaceRoute(
+  page: AppPage,
+  search?: string,
+  runtime: AppRuntime = currentAppRuntime(),
+): void {
+  go(page, search, true, runtime);
 }
 
 /** True for a plain primary click that the router should handle itself. */

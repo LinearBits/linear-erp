@@ -3,6 +3,8 @@ import {
   type AccountCloudWriteOutcome,
 } from '@/lib/persistence/accountCloudStorage';
 import { accountLocalKey, createModuleStateStore } from '@/lib/persistence/moduleState';
+import { createRuntimeToken, type AppRuntime } from '@/lib/runtime/appRuntimeTypes';
+import { currentAppRuntime } from '@/lib/runtime/currentAppRuntime';
 import { currentAccountSession } from '@/lib/session/accountSession';
 import { readJson, writeJson } from '../lib/storage';
 import type { ProjectDoc, ProjectSummary } from '../types';
@@ -108,36 +110,6 @@ function setPending(accountId: string, id: string, pending: boolean): void {
 
 export type LocalOnlyReason = 'too-large' | 'full';
 
-const localOnly = new Map<string, LocalOnlyReason | 'dismissed'>();
-const localOnlyListeners = new Set<() => void>();
-
-function noteLocalOnly(id: string, reason: LocalOnlyReason | null): void {
-  // One notice a project: a dismissed one stays so until the project syncs again.
-  if (localOnly.has(id) === (reason !== null)) return;
-  if (reason === null) localOnly.delete(id);
-  else localOnly.set(id, reason);
-  for (const listener of localOnlyListeners) listener();
-}
-
-/** Why a project stays on this device only, until the user dismisses the notice. */
-export function localOnlyReason(id: string): LocalOnlyReason | null {
-  const reason = localOnly.get(id);
-  return reason === undefined || reason === 'dismissed' ? null : reason;
-}
-
-export function dismissLocalOnly(id: string): void {
-  if (localOnlyReason(id) === null) return;
-  localOnly.set(id, 'dismissed');
-  for (const listener of localOnlyListeners) listener();
-}
-
-export function subscribeLocalOnly(listener: () => void): () => void {
-  localOnlyListeners.add(listener);
-  return () => {
-    localOnlyListeners.delete(listener);
-  };
-}
-
 interface Upload {
   /** The latest saved copy. */
   doc: ProjectDoc;
@@ -152,20 +124,92 @@ interface Upload {
   retries: number;
 }
 
-const uploads = new Map<string, Upload>();
-const lastOpened = new Map<string, string>();
+interface ProjectCloudState {
+  readonly localOnly: Map<string, LocalOnlyReason | 'dismissed'>;
+  readonly localOnlyListeners: Set<() => void>;
+  readonly uploads: Map<string, Upload>;
+  readonly lastOpened: Map<string, string>;
+}
 
-function send(accountId: string, upload: Upload): void {
+const PROJECT_CLOUD_TOKEN = createRuntimeToken<ProjectCloudState>('erp:price-tags:project-cloud');
+
+function getCloudState(runtime: AppRuntime): ProjectCloudState {
+  return runtime.get(PROJECT_CLOUD_TOKEN, (rt) => {
+    const state: ProjectCloudState = {
+      localOnly: new Map(),
+      localOnlyListeners: new Set(),
+      uploads: new Map(),
+      lastOpened: new Map(),
+    };
+    rt.onAccountReset(() => {
+      const hadNotice = state.localOnly.size > 0;
+      state.localOnly.clear();
+      state.uploads.clear();
+      state.lastOpened.clear();
+      if (hadNotice) {
+        for (const listener of state.localOnlyListeners) listener();
+      }
+    });
+    return state;
+  });
+}
+
+function noteLocalOnly(
+  id: string,
+  reason: LocalOnlyReason | null,
+  state: ProjectCloudState | null,
+): void {
+  if (!state) return;
+  // One notice a project: a dismissed one stays so until the project syncs again.
+  if (state.localOnly.has(id) === (reason !== null)) return;
+  if (reason === null) state.localOnly.delete(id);
+  else state.localOnly.set(id, reason);
+  for (const listener of state.localOnlyListeners) listener();
+}
+
+/** Why a project stays on this device only, until the user dismisses the notice. */
+export function localOnlyReason(
+  id: string,
+  runtime: AppRuntime = currentAppRuntime(),
+): LocalOnlyReason | null {
+  const reason = getCloudState(runtime).localOnly.get(id);
+  return reason === undefined || reason === 'dismissed' ? null : reason;
+}
+
+export function dismissLocalOnly(id: string, runtime: AppRuntime = currentAppRuntime()): void {
+  if (localOnlyReason(id, runtime) === null) return;
+  const state = getCloudState(runtime);
+  state.localOnly.set(id, 'dismissed');
+  for (const listener of state.localOnlyListeners) listener();
+}
+
+export function subscribeLocalOnly(
+  listener: () => void,
+  runtime: AppRuntime = currentAppRuntime(),
+): () => void {
+  const { localOnlyListeners } = getCloudState(runtime);
+  localOnlyListeners.add(listener);
+  return () => {
+    localOnlyListeners.delete(listener);
+  };
+}
+
+function send(accountId: string, upload: Upload, state: ProjectCloudState | null): void {
   const { doc } = upload;
   const wait = Math.max(0, upload.dueAt - Date.now());
   scheduleAccountCloudWrite(EXTENSION, `project.${doc.meta.id}`, doc, wait, (_stored, outcome) =>
-    settle(accountId, upload, doc, outcome),
+    settle(accountId, upload, doc, outcome, state),
   );
 }
 
-function queueUpload(accountId: string, doc: ProjectDoc, listed: () => boolean): void {
+function queueUpload(
+  accountId: string,
+  doc: ProjectDoc,
+  listed: () => boolean,
+  state: ProjectCloudState | null,
+): void {
   const key = `${accountId}:${doc.meta.id}`;
-  const upload: Upload = uploads.get(key) ?? {
+  const upload: Upload = state?.uploads.get(key) ?? {
     doc,
     listed,
     dueAt: 0,
@@ -173,7 +217,7 @@ function queueUpload(accountId: string, doc: ProjectDoc, listed: () => boolean):
     writes: writesFor(doc),
     retries: 0,
   };
-  uploads.set(key, upload);
+  state?.uploads.set(key, upload);
   Object.assign(upload, { doc, listed, retries: 0 });
   const now = Date.now();
   if (upload.dueAt <= now) {
@@ -185,7 +229,7 @@ function queueUpload(accountId: string, doc: ProjectDoc, listed: () => boolean):
     );
   }
   setPending(accountId, doc.meta.id, true);
-  send(accountId, upload);
+  send(accountId, upload, state);
 }
 
 function settle(
@@ -193,12 +237,13 @@ function settle(
   upload: Upload,
   doc: ProjectDoc,
   outcome: AccountCloudWriteOutcome,
+  state: ProjectCloudState | null,
 ): void {
   const { id } = doc.meta;
   if (currentAccountSession().accountId !== accountId) return;
   if (!upload.listed()) {
     // Deleted here while it was on its way up, so what landed comes down again.
-    if (outcome === 'stored') eraseCloudProject(id);
+    if (outcome === 'stored') eraseCloudProjectWithState(id, state);
     return;
   }
   const latest = upload.doc === doc;
@@ -208,10 +253,10 @@ function settle(
     upload.retries += 1;
     upload.startedAt = upload.dueAt;
     upload.dueAt = Date.now() + wait;
-    send(accountId, upload);
+    send(accountId, upload, state);
     return;
   }
-  if (latest) noteLocalOnly(id, outcome === 'stored' ? null : outcome);
+  if (latest) noteLocalOnly(id, outcome === 'stored' ? null : outcome, state);
   // A project too large to send cost nothing, so its next save need not wait long.
   upload.writes = outcome === 'too-large' ? 0 : writesFor(doc);
   if (outcome !== 'stored') return;
@@ -228,24 +273,27 @@ export function uploadProject(
   doc: ProjectDoc,
   listedBefore: ProjectSummary[],
   listed: () => boolean,
+  runtime: AppRuntime = currentAppRuntime(),
 ): void {
   const { accountId } = currentAccountSession();
   if (!accountId) return;
+  const state = getCloudState(runtime);
   cloudIndex(accountId, listedBefore);
-  queueUpload(accountId, doc, listed);
-  if (lastOpened.get(accountId) === doc.meta.id) return;
-  lastOpened.set(accountId, doc.meta.id);
+  queueUpload(accountId, doc, listed, state);
+  if (state && state.lastOpened.get(accountId) === doc.meta.id) return;
+  state?.lastOpened.set(accountId, doc.meta.id);
   cloud.scheduleWrite('last-project.v1', doc.meta.id);
 }
 
 /** Sends what is waiting as the page is left. */
-export function flushCloudUploads(): void {
+export function flushCloudUploads(runtime: AppRuntime = currentAppRuntime()): void {
+  const state = getCloudState(runtime);
   const { accountId } = currentAccountSession();
   const now = Date.now();
-  for (const [key, upload] of uploads) {
+  for (const [key, upload] of state.uploads) {
     if (!accountId || !key.startsWith(`${accountId}:`) || upload.dueAt <= now) continue;
     upload.dueAt = Math.max(now, upload.startedAt + upload.writes * REFILL_PER_WRITE_MS);
-    send(accountId, upload);
+    send(accountId, upload, state);
   }
 }
 
@@ -260,15 +308,19 @@ export function unlistCloudProject(id: string, listedBefore: ProjectSummary[]): 
   );
 }
 
-/** Deletes a project's document from the cloud, with any upload of it still waiting. */
-export function eraseCloudProject(id: string): void {
+function eraseCloudProjectWithState(id: string, state: ProjectCloudState | null): void {
   const { accountId } = currentAccountSession();
   if (accountId) {
-    uploads.delete(`${accountId}:${id}`);
+    state?.uploads.delete(`${accountId}:${id}`);
     setPending(accountId, id, false);
   }
-  noteLocalOnly(id, null);
+  noteLocalOnly(id, null, state);
   void cloud.deleteCloud(`project.${id}`);
+}
+
+/** Deletes a project's document from the cloud, with any upload of it still waiting. */
+export function eraseCloudProject(id: string, runtime: AppRuntime = currentAppRuntime()): void {
+  eraseCloudProjectWithState(id, getCloudState(runtime));
 }
 
 export interface CloudProjectHost {
@@ -289,6 +341,7 @@ function resumeUploads(
   host: CloudProjectHost,
   accountId: string,
   remoteIndex: ProjectSummary[],
+  state: ProjectCloudState | null,
 ): void {
   const listed = (id: string) => host.listProjects(accountId).some((entry) => entry.id === id);
   for (const id of idList(PENDING_KEY, accountId)) {
@@ -297,7 +350,7 @@ function resumeUploads(
     if (!doc || (remote && remote.updatedAt > doc.meta.updatedAt)) {
       setPending(accountId, id, false);
     } else {
-      queueUpload(accountId, doc, () => listed(id));
+      queueUpload(accountId, doc, () => listed(id), state);
     }
   }
 }
@@ -306,12 +359,16 @@ function resumeUploads(
  * Brings the account's projects from other devices into this browser, once
  * per sign-in. Returns the function that stops it.
  */
-export function hydrateCloudProjects(host: CloudProjectHost): () => void {
+export function hydrateCloudProjects(
+  host: CloudProjectHost,
+  runtime: AppRuntime = currentAppRuntime(),
+): () => void {
+  const state = getCloudState(runtime);
   return cloud.hydrate<unknown>(INDEX, (remote, accountId) => {
     const remoteIndex = host.normalizeIndex(remote);
     rememberCloudIndex(accountId, remoteIndex);
     writeJson(accountLocalKey(CLOUD_SENT_KEY, accountId), JSON.stringify(remoteIndex));
-    resumeUploads(host, accountId, remoteIndex);
+    resumeUploads(host, accountId, remoteIndex, state);
     const stillSignedIn = () => currentAccountSession().accountId === accountId;
     const listedAtStart = new Map(host.listProjects(accountId).map((entry) => [entry.id, entry]));
     const toFetch = remoteIndex.filter((entry) => {

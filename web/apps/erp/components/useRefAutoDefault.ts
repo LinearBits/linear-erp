@@ -1,4 +1,5 @@
 import { useEffect, useEffectEvent, useRef } from 'react';
+import { useAppRuntime } from '@/lib/runtime/RuntimeContext';
 import type { ErpRecord, ErpRefAutoSelect } from '@erp/kit/entity';
 import { refSource } from '@erp/kit/refSources';
 import { listEntities } from '@erp-platform/api/client';
@@ -53,10 +54,11 @@ export function useRefAutoDefault({
   readonly autoSelect?: ErpRefAutoSelect | undefined;
   readonly onChange: (id: string) => void;
 }): { readonly markUserCleared: () => void } {
+  const runtime = useAppRuntime();
   const clearedRef = useRef(false);
   const appliedRef = useRef(false);
   const filterKey = filter ? JSON.stringify(filter) : '';
-  const source = refSource(entity);
+  const source = refSource(entity, runtime);
   const enabled = Boolean(autoSelect) && value === '' && !clearedRef.current && !appliedRef.current;
 
   const candidates = useErpResource(

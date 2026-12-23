@@ -1,4 +1,4 @@
-import { Wrench } from 'lucide-react';
+import { WrenchIcon } from 'lucide-react';
 import { defineModule } from '@linearbits/sdk';
 import { TOOLS } from './shared/tools';
 
@@ -11,7 +11,7 @@ export default defineModule({
   suite: 'automation',
   title: 'Developer tools',
   description: 'Cron expression builder, epoch/timestamp converter, and UUID/GUID forge.',
-  icon: Wrench,
+  icon: WrenchIcon,
   category: 'Automation',
   order: 30,
   scope: 'both',
@@ -20,7 +20,7 @@ export default defineModule({
     {
       path: '',
       title: 'Developer tools',
-      icon: Wrench,
+      icon: WrenchIcon,
       load: () => import('./pages/DevToolsHubPage'),
     },
     {

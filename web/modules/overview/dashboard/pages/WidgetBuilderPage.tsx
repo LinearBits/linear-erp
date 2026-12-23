@@ -1,6 +1,6 @@
 import { useMemo, useState, type FormEvent, type ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { ArrowLeft, Play, Save, SearchX, Wand2 } from 'lucide-react';
+import { ArrowLeftIcon, PlayIcon, SaveIcon, SearchXIcon, Wand2Icon } from 'lucide-react';
 import {
   announce,
   Btn,
@@ -234,7 +234,7 @@ export default function WidgetBuilderPage() {
   } else if (editMissing) {
     editState = (
       <EmptyState
-        icon={<SearchX />}
+        icon={<SearchXIcon />}
         title="Widget not found"
         hint="It may have been removed, or it belongs to another surface. Open it again from the designer."
         action={
@@ -254,14 +254,14 @@ export default function WidgetBuilderPage() {
 
   return (
     <ErpPage
-      icon={Wand2}
+      icon={Wand2Icon}
       eyebrow="Dashboard"
       title={instanceId ? 'Edit widget' : 'Widget builder'}
       description="Author custom KPI metrics, charts, alert lists, and quick-navigation widgets backed by live ERP queries."
       actions={
         <ButtonLink
           to={backPath}
-          icon={<ArrowLeft aria-hidden="true" className="size-3.5 rtl:-scale-x-100" />}
+          icon={<ArrowLeftIcon aria-hidden="true" className="size-3.5 rtl:-scale-x-100" />}
           onClick={(event) => {
             const newTab =
               event.button !== 0 ||
@@ -371,7 +371,7 @@ export default function WidgetBuilderPage() {
                 <Btn
                   type="button"
                   variant="ghost"
-                  icon={<Play className="size-3.5" />}
+                  icon={<PlayIcon className="size-3.5" />}
                   disabled={!tenantId}
                   loading={previewing}
                   onClick={() => void handlePreview()}
@@ -381,7 +381,7 @@ export default function WidgetBuilderPage() {
                 <Btn
                   type="submit"
                   variant="primary"
-                  icon={<Save className="size-3.5" />}
+                  icon={<SaveIcon className="size-3.5" />}
                   disabled={!canConfigure || !tenantId}
                   loading={busy}
                 >

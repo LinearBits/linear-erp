@@ -24,6 +24,9 @@ const DOC: WorkflowDocument = {
   edges: [],
 };
 
+/** Lets a read finish and the hook show it. */
+const settle = () => act(() => new Promise<void>((done) => setTimeout(done, 5)));
+
 function deferred<T>() {
   let resolve!: (value: T) => void;
   const promise = new Promise<T>((done) => {
@@ -39,6 +42,18 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe('workflow designer reads', () => {
+  it('reads a workflow again on return, instead of showing the copy from before a save', async () => {
+    mocks.getWorkflow.mockResolvedValueOnce(DOC).mockResolvedValueOnce({ ...DOC, name: 'Renamed' });
+    const first = renderHook(() => useWorkflowDocument('w1', 1));
+    await settle();
+    first.unmount();
+    await settle();
+    const second = renderHook(() => useWorkflowDocument('w1', 1));
+    expect(second.result.current.load.status).toBe('loading');
+    await settle();
+    expect(second.result.current.load).toMatchObject({ status: 'ready', doc: { name: 'Renamed' } });
+  });
+
   it('does not open the previous workflow when its stylesheet finishes after navigation', async () => {
     const css = deferred<void>();
     const next = deferred<WorkflowDocument>();
@@ -51,8 +66,10 @@ describe('workflow designer reads', () => {
     rerender({ id: 'w2' });
     expect(firstSignal.aborted).toBe(true);
     await act(async () => css.resolve());
+    await settle();
     expect(result.current.load.status).toBe('loading');
     await act(async () => next.resolve({ ...DOC, id: 'w2', name: 'Purchase reminders' }));
+    await settle();
     expect(result.current.load).toEqual({
       status: 'ready',
       doc: { ...DOC, id: 'w2', name: 'Purchase reminders' },
@@ -70,6 +87,7 @@ describe('workflow designer reads', () => {
     expect(result.current.load.status).toBe('loading');
     expect(mocks.getWorkflow).toHaveBeenCalledTimes(2);
     await act(async () => next.resolve({ ...DOC, name: 'Other workspace workflow' }));
+    await settle();
     expect(result.current.load).toEqual({
       status: 'ready',
       doc: { ...DOC, name: 'Other workspace workflow' },
@@ -89,6 +107,7 @@ describe('workflow designer reads', () => {
     expect(firstSignal.aborted).toBe(true);
     await act(async () => retry.resolve({ ...DOC, name: 'Fresh version' }));
     await act(async () => first.resolve(DOC));
+    await settle();
     expect(result.current.load).toEqual({
       status: 'ready',
       doc: { ...DOC, name: 'Fresh version' },

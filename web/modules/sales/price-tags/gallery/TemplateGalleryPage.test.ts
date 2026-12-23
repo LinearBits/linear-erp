@@ -1,6 +1,9 @@
 import { createElement, isValidElement, type ReactElement, type ReactNode } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { createAppRuntime } from '@/lib/runtime/createAppRuntime';
+import type { AppRuntime } from '@/lib/runtime/appRuntimeTypes';
+import { RuntimeProvider } from '@/lib/runtime/RuntimeContext';
 import { formatDate, formatDateTime } from '@erp/kit/format';
 import { navigateTo, replaceRoute } from '../components/app/appNavigation';
 import { TEMPLATES, LABEL_TEMPLATES, getTemplate } from '@linearbits/label-templates';
@@ -52,7 +55,10 @@ afterAll(() => {
   delete (globalThis as { PopStateEvent?: unknown }).PopStateEvent;
 });
 
+let runtime: AppRuntime;
+
 beforeEach(() => {
+  runtime = createAppRuntime();
   media.phone = false;
 });
 
@@ -60,36 +66,39 @@ const noop = () => undefined;
 
 function render(banner?: ReactNode, mode?: 'templates' | 'labels'): string {
   return renderToStaticMarkup(
-    createElement(TemplateGalleryPage, {
-      banner,
-      mode,
-      onBackToEditor: noop,
-      onUseTemplate: noop,
+    createElement(RuntimeProvider, {
+      runtime,
+      children: createElement(TemplateGalleryPage, {
+        banner,
+        mode,
+        onBackToEditor: noop,
+        onUseTemplate: noop,
+      }),
     }),
   );
 }
 
 describe('gallery header', () => {
   it('offers Back to studio only when the studio opened the gallery', () => {
-    replaceRoute('home');
-    navigateTo('templates');
+    replaceRoute('home', undefined, runtime);
+    navigateTo('templates', undefined, runtime);
     expect(render()).not.toContain('Back to studio');
 
-    navigateTo('editor');
-    navigateTo('templates');
+    navigateTo('editor', undefined, runtime);
+    navigateTo('templates', undefined, runtime);
     expect(render()).toContain('Back to studio');
   });
 });
 
 describe('gallery tooltips', () => {
   it('gives icon controls the shared tooltip, keeping names as native titles', () => {
-    navigateTo('editor');
-    navigateTo('templates');
+    navigateTo('editor', undefined, runtime);
+    navigateTo('templates', undefined, runtime);
     const html = render();
     expect(html).toMatch(
       /aria-label="Favourite [^"]+" data-tip="Add to favourites" data-tip-shortcut="F" aria-keyshortcuts="F"/,
     );
-    expect(html).toContain('aria-label="Back to studio" data-tip="Back to studio"');
+    expect(html).toMatch(/aria-label="Back to studio"(?: tabindex="0")? data-tip="Back to studio"/);
     expect(html).toContain('data-tip="Comfortable — larger previews"');
     expect(html).toContain('data-tip="Compact — more templates per row"');
     expect(html).not.toMatch(/<button[^>]*title=/);
@@ -184,8 +193,8 @@ describe('saved template card', () => {
     );
 
   it('confirms with the shared solid danger button', () => {
-    expect(card(true)).toContain(
-      '<button type="button" class="button button--small button--primary button--danger">Delete</button>',
+    expect(card(true)).toMatch(
+      /<button(?: tabindex="0")? type="button" class="button button--small button--primary button--danger">Delete<\/button>/,
     );
   });
 

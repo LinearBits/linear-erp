@@ -116,6 +116,78 @@ export function broadcastAutomationChange(kind: AutomationChangeKind, id?: strin
 }
 
 /**
+ * Opens an authenticated fetch SSE stream for automation catalog changes from
+ * another backend replica.
+ */
+function startAutomationEventStream(
+  selection: { readonly tenantId: string; readonly companyId?: string | undefined },
+  onEvent: (ev: AutomationChangeEvent) => void,
+): () => void {
+  const controller = new AbortController();
+  let reconnectTimer: ReturnType<typeof setTimeout> | null = null;
+  let disposed = false;
+
+  const connect = async (attempt: number) => {
+    if (disposed || typeof fetch === 'undefined') return;
+    const bearer = currentTerminalBearerToken();
+    try {
+      const res = await fetch(
+        apiUrl(`/api/v1/workflow/tenants/${encodeURIComponent(selection.tenantId)}/events/stream`),
+        {
+          method: 'GET',
+          credentials: 'include',
+          headers: {
+            Accept: 'text/event-stream',
+            'X-API-Version': 'v1',
+            'X-Tenant-ID': selection.tenantId,
+            ...(selection.companyId ? { 'X-Company-ID': selection.companyId } : {}),
+            ...(bearer ? { Authorization: `Bearer ${bearer}` } : {}),
+          },
+          signal: controller.signal,
+        },
+      );
+      if (!res.ok || !res.body) throw new Error(`SSE ${res.status}`);
+      const reader = res.body.getReader();
+      const decoder = new TextDecoder();
+      let buffer = '';
+      while (!disposed) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        buffer += decoder.decode(value, { stream: true });
+        const chunks = buffer.split('\n\n');
+        buffer = chunks.pop() ?? '';
+        for (const chunk of chunks) {
+          const dataLine = chunk.split('\n').find((line) => line.startsWith('data:'));
+          if (!dataLine) continue;
+          try {
+            const ev = JSON.parse(dataLine.slice(5).trim()) as AutomationChangeEvent;
+            if (ev?.kind) onEvent(ev);
+          } catch {
+            // Ignore malformed heartbeat/event lines.
+          }
+        }
+      }
+    } catch {
+      // Reconnect below unless unmounted.
+    }
+    if (!disposed) {
+      const delay = Math.min(30_000, 1000 * 2 ** Math.min(attempt, 5));
+      reconnectTimer = setTimeout(() => {
+        void connect(attempt + 1);
+      }, delay);
+    }
+  };
+
+  void connect(0);
+
+  return () => {
+    disposed = true;
+    controller.abort();
+    if (reconnectTimer) clearTimeout(reconnectTimer);
+  };
+}
+
+/**
  * Invalidates cached automation catalogs when rules, decision tables,
  * workflows, edge functions, or modules change in this tab, another tab, or
  * another backend replica (via authenticated fetch SSE).
@@ -155,69 +227,9 @@ export function useAutomationChangeSync(onEvent?: (ev: AutomationChangeEvent) =>
       };
     }
 
-    const controller = new AbortController();
-    let reconnectTimer: ReturnType<typeof setTimeout> | null = null;
-    let disposed = false;
-
-    const connect = async (attempt: number) => {
-      if (disposed || typeof fetch === 'undefined') return;
-      const bearer = currentTerminalBearerToken();
-      try {
-        const res = await fetch(
-          apiUrl(
-            `/api/v1/workflow/tenants/${encodeURIComponent(selection.tenantId)}/events/stream`,
-          ),
-          {
-            method: 'GET',
-            credentials: 'include',
-            headers: {
-              Accept: 'text/event-stream',
-              'X-API-Version': 'v1',
-              'X-Tenant-ID': selection.tenantId,
-              ...(selection.companyId ? { 'X-Company-ID': selection.companyId } : {}),
-              ...(bearer ? { Authorization: `Bearer ${bearer}` } : {}),
-            },
-            signal: controller.signal,
-          },
-        );
-        if (!res.ok || !res.body) throw new Error(`SSE ${res.status}`);
-        const reader = res.body.getReader();
-        const decoder = new TextDecoder();
-        let buffer = '';
-        while (!disposed) {
-          const { done, value } = await reader.read();
-          if (done) break;
-          buffer += decoder.decode(value, { stream: true });
-          const chunks = buffer.split('\n\n');
-          buffer = chunks.pop() ?? '';
-          for (const chunk of chunks) {
-            const dataLine = chunk.split('\n').find((line) => line.startsWith('data:'));
-            if (!dataLine) continue;
-            try {
-              const ev = JSON.parse(dataLine.slice(5).trim()) as AutomationChangeEvent;
-              if (ev?.kind) invalidateFor(ev);
-            } catch {
-              // Ignore malformed heartbeat/event lines.
-            }
-          }
-        }
-      } catch {
-        // Reconnect below unless unmounted.
-      }
-      if (!disposed) {
-        const delay = Math.min(30_000, 1000 * 2 ** Math.min(attempt, 5));
-        reconnectTimer = setTimeout(() => {
-          void connect(attempt + 1);
-        }, delay);
-      }
-    };
-
-    void connect(0);
-
+    const stopStream = startAutomationEventStream(selection, invalidateFor);
     return () => {
-      disposed = true;
-      controller.abort();
-      if (reconnectTimer) clearTimeout(reconnectTimer);
+      stopStream();
       bc?.close();
     };
   }, [onEvent]);

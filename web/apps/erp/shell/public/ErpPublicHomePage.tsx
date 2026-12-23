@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom';
-import { ArrowRight, Layers } from 'lucide-react';
+import { ArrowRightIcon, LayersIcon } from 'lucide-react';
 import { openAuthDialog } from '@/platform/session/authDialogStore';
 import { ERP_PATHS } from '@erp/erpPaths';
 import { ErpLiveWorkflowDemo } from './ErpLiveWorkflowDemo';
@@ -28,7 +28,7 @@ export function PublicHomePage({ embedded = false }: { readonly embedded?: boole
         <div className="lb-landing__container lb-hero-grid">
           <div>
             <p className="lb-eyebrow">
-              <Layers className="size-3.5" aria-hidden="true" />
+              <LayersIcon className="size-3.5" aria-hidden="true" />
               <span>Linear ERP · Open ERP</span>
             </p>
             <h1 id="erp-hero-title" className="lb-hero-title">
@@ -47,7 +47,7 @@ export function PublicHomePage({ embedded = false }: { readonly embedded?: boole
                 <>
                   <Link to={ERP_PATHS.workspace} className="lb-btn lb-btn--primary">
                     <span>Open ERP Workspace</span>
-                    <ArrowRight className="size-4" aria-hidden="true" />
+                    <ArrowRightIcon className="size-4" aria-hidden="true" />
                   </Link>
                   {action && (
                     <Link to={action.to} className="lb-btn lb-btn--ghost">
@@ -58,12 +58,13 @@ export function PublicHomePage({ embedded = false }: { readonly embedded?: boole
               ) : (
                 <>
                   <button
+                    tabIndex={0}
                     type="button"
                     onClick={() => openAuthDialog({ tab: 'login', source: 'erp-home-hero' })}
                     className="lb-btn lb-btn--primary"
                   >
                     <span>Sign in to Linear ERP</span>
-                    <ArrowRight className="size-4" aria-hidden="true" />
+                    <ArrowRightIcon className="size-4" aria-hidden="true" />
                   </button>
                   {action && (
                     <Link to={action.to} className="lb-btn lb-btn--ghost">

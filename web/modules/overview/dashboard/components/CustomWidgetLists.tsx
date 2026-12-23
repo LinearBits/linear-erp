@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom';
-import { AlertTriangle, ArrowUpRight, Compass, List } from 'lucide-react';
+import { AlertTriangleIcon, ArrowUpRightIcon, CompassIcon, ListIcon } from 'lucide-react';
 import { Chip, EmptyState, chromeText, cn, focusRing } from '@linearbits/sdk/ui';
 import { ErpGrid } from '@erp/components/PageKit';
 import { formatCount, formatDate, formatMoney } from '@erp/kit/format';
@@ -51,7 +51,7 @@ export function NavigationWidgetBody({ widget }: { readonly widget: WidgetInstan
   if (entries.length === 0) {
     return (
       <EmptyState
-        icon={<Compass />}
+        icon={<CompassIcon />}
         title="No destinations configured"
         hint="Add quick links or navigation cards in the Dashboard Designer."
       />
@@ -89,7 +89,7 @@ export function NavigationWidgetBody({ widget }: { readonly widget: WidgetInstan
                   </span>
                 )}
               </span>
-              <ArrowUpRight
+              <ArrowUpRightIcon
                 aria-hidden="true"
                 className="size-3.5 shrink-0 text-[var(--eh-ink)] rtl:-scale-x-100"
               />
@@ -141,7 +141,7 @@ export function RecordListBody({
   if (displayRows.length === 0) {
     return (
       <EmptyState
-        icon={alerts ? <AlertTriangle /> : <List />}
+        icon={alerts ? <AlertTriangleIcon /> : <ListIcon />}
         title={alerts ? 'No active alerts' : 'No matching records'}
         hint={`No ${entity || 'records'} matched this widget filter.`}
       />

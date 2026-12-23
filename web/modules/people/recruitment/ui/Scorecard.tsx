@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { Plus, Save, Star, X } from 'lucide-react';
+import { PlusIcon, SaveIcon, StarIcon, XIcon } from 'lucide-react';
 import {
   Btn,
   chromeText,
@@ -67,6 +67,7 @@ function Criterion({
             const lit = criterion.score >= score;
             return (
               <button
+                tabIndex={!editable ? -1 : 0}
                 key={score}
                 type="button"
                 disabled={!editable}
@@ -82,7 +83,7 @@ function Criterion({
                   editable && 'hover:bg-[var(--eh-soft)]',
                 )}
               >
-                <Star aria-hidden="true" className={cn('size-3.5', lit && 'fill-current')} />
+                <StarIcon aria-hidden="true" className={cn('size-3.5', lit && 'fill-current')} />
               </button>
             );
           })}
@@ -92,6 +93,7 @@ function Criterion({
         </span>
         {editable && (
           <button
+            tabIndex={0}
             type="button"
             aria-label={`Remove ${criterion.label}`}
             onClick={onRemove}
@@ -101,7 +103,7 @@ function Criterion({
               'grid size-6 place-items-center text-ink3 hover:bg-panel2 hover:text-ink',
             )}
           >
-            <X aria-hidden="true" className="size-3.5" />
+            <XIcon aria-hidden="true" className="size-3.5" />
           </button>
         )}
       </div>
@@ -231,7 +233,7 @@ export function Scorecard({
             type="submit"
             size="sm"
             variant="ghost"
-            icon={<Plus className="size-3.5" />}
+            icon={<PlusIcon className="size-3.5" />}
             disabled={!label.trim()}
           >
             Add
@@ -259,7 +261,7 @@ export function Scorecard({
           <Btn
             variant="primary"
             size="sm"
-            icon={<Save className="size-3.5" />}
+            icon={<SaveIcon className="size-3.5" />}
             loading={busy}
             disabled={!dirty}
             onClick={() => void save()}

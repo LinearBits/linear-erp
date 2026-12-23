@@ -1,5 +1,5 @@
 import { useState, type MouseEvent } from 'react';
-import { MailWarning, X } from 'lucide-react';
+import { MailWarningIcon, XIcon } from 'lucide-react';
 import { Admonition, Btn, chromeText, cn, focusRing, Notice } from '@linearbits/sdk/ui';
 import { platformAuthRequest } from '@linearbits/shared/api/client';
 import { navigateToAppUrl, pagePath } from '@/lib/navigation/appRoute';
@@ -78,6 +78,7 @@ export function ErpEmailGateNotice({
     <span className="font-semibold">Sent — check your inbox, then try again.</span>
   ) : (
     <button
+      tabIndex={0}
       type="button"
       disabled={resend === 'sending'}
       onClick={sendActivation}
@@ -94,7 +95,7 @@ export function ErpEmailGateNotice({
         type="warning"
         flush
         role="status"
-        icon={<MailWarning aria-hidden="true" className="size-3.5" />}
+        icon={<MailWarningIcon aria-hidden="true" className="size-3.5" />}
         title={`${title}.`}
         description={
           <>
@@ -107,6 +108,7 @@ export function ErpEmailGateNotice({
           <>
             {primary}
             <button
+              tabIndex={0}
               type="button"
               onClick={onRetry}
               className={cn(
@@ -117,6 +119,7 @@ export function ErpEmailGateNotice({
               Try again
             </button>
             <button
+              tabIndex={0}
               type="button"
               onClick={() => setDismissed(true)}
               aria-label="Dismiss"
@@ -125,7 +128,7 @@ export function ErpEmailGateNotice({
                 'grid size-6 place-items-center rounded text-ink3 hover:bg-panel2 hover:text-ink',
               )}
             >
-              <X aria-hidden="true" className="size-3.5" />
+              <XIcon aria-hidden="true" className="size-3.5" />
             </button>
           </>
         }

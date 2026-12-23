@@ -1,4 +1,4 @@
-import { CalendarRange } from 'lucide-react';
+import { CalendarRangeIcon } from 'lucide-react';
 import { chromeText, cn } from '@linearbits/sdk/ui';
 import { dayMediumLabel } from '@erp/kit/days';
 import { formatMoney } from '@erp/kit/format';
@@ -35,7 +35,7 @@ export function DeferredRevenue({ enabled }: { readonly enabled: boolean }) {
   return (
     <ErpSection
       title="Deferred revenue"
-      icon={CalendarRange}
+      icon={CalendarRangeIcon}
       padded
       actions={
         <span className={cn(chromeText.xs, 'erp-num text-ink3')}>

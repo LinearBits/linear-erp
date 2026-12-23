@@ -1,5 +1,8 @@
-import { useSyncExternalStore } from 'react';
+import { useCallback, useSyncExternalStore } from 'react';
 import { accountLocalKey, readAccountLocalItem } from '@/lib/persistence/moduleState';
+import { createRuntimeToken, type AppRuntime } from '@/lib/runtime/appRuntimeTypes';
+import { currentAppRuntime } from '@/lib/runtime/currentAppRuntime';
+import { useAppRuntime } from '@/lib/runtime/RuntimeContext';
 
 export type GridStyle = 'dots' | 'lines' | 'hidden';
 
@@ -63,42 +66,70 @@ export const GRID_STYLE_LABELS: Record<GridStyle, string> = {
   hidden: 'Grid off',
 };
 
-// The control strip and Quick actions both change these, so they live here
-// rather than in the canvas, and read the same values while the canvas is
-// unmounted behind the print sheet.
-let current: CanvasPreferences | null = null;
-const listeners = new Set<() => void>();
+interface CanvasPreferencesStore {
+  current: CanvasPreferences | null;
+  readonly listeners: Set<() => void>;
+}
 
-export function getCanvasPreferences(): CanvasPreferences {
-  current ??= loadCanvasPreferences();
-  return current;
+const CANVAS_PREFERENCES_TOKEN = createRuntimeToken<CanvasPreferencesStore>(
+  'erp:price-tags:canvas-preferences',
+);
+
+function getStore(runtime: AppRuntime): CanvasPreferencesStore {
+  return runtime.get(CANVAS_PREFERENCES_TOKEN, (rt) => {
+    const state: CanvasPreferencesStore = { current: null, listeners: new Set() };
+    rt.onAccountReset(() => {
+      state.current = null;
+      for (const listener of state.listeners) listener();
+    });
+    return state;
+  });
+}
+
+export function getCanvasPreferences(runtime: AppRuntime = currentAppRuntime()): CanvasPreferences {
+  const state = getStore(runtime);
+  state.current ??= loadCanvasPreferences();
+  return state.current;
 }
 
 export function updateCanvasPreferences(
   update: (preferences: CanvasPreferences) => CanvasPreferences,
+  runtime: AppRuntime = currentAppRuntime(),
 ): void {
-  const next = update(getCanvasPreferences());
-  if (next === current) return;
-  current = next;
+  const before = getCanvasPreferences(runtime);
+  const next = update(before);
+  if (next === before) return;
   try {
     window.localStorage.setItem(accountLocalKey(CANVAS_PREFERENCES_KEY), JSON.stringify(next));
   } catch {
     // Blocked or full storage: the preference still holds for this visit.
   }
-  for (const listener of listeners) listener();
+  const store = getStore(runtime);
+  store.current = next;
+  for (const listener of [...store.listeners]) listener();
 }
 
-function subscribeCanvasPreferences(listener: () => void): () => void {
-  listeners.add(listener);
+function subscribeCanvasPreferences(runtime: AppRuntime, listener: () => void): () => void {
+  const store = getStore(runtime);
+  const onStorage = (event: StorageEvent) => {
+    if (event.key !== accountLocalKey(CANVAS_PREFERENCES_KEY)) return;
+    store.current = null;
+    listener();
+  };
+  store.listeners.add(listener);
+  window.addEventListener('storage', onStorage);
   return () => {
-    listeners.delete(listener);
+    store.listeners.delete(listener);
+    window.removeEventListener('storage', onStorage);
   };
 }
 
 export function useCanvasPreferences(): CanvasPreferences {
-  return useSyncExternalStore(
-    subscribeCanvasPreferences,
-    getCanvasPreferences,
-    getCanvasPreferences,
+  const runtime = useAppRuntime();
+  const subscribe = useCallback(
+    (listener: () => void) => subscribeCanvasPreferences(runtime, listener),
+    [runtime],
   );
+  const read = () => getCanvasPreferences(runtime);
+  return useSyncExternalStore(subscribe, read, read);
 }

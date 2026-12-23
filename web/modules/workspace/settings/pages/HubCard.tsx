@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
-import { ChevronRight, type LucideIcon } from 'lucide-react';
+import { ChevronRightIcon, type LucideIcon } from 'lucide-react';
 import { chromeText, cn, focusRing } from '@linearbits/sdk/ui';
 
 export type HubLayout = 'cards' | 'list';
@@ -26,7 +26,7 @@ export function HubCard({
   readonly summary?: ReactNode;
 }) {
   const chevron = (
-    <ChevronRight
+    <ChevronRightIcon
       aria-hidden="true"
       className="size-4 shrink-0 text-ink3 transition-transform group-hover:translate-x-0.5 motion-reduce:transition-none rtl:-scale-x-100 rtl:group-hover:-translate-x-0.5"
     />

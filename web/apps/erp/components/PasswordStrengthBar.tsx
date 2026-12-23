@@ -1,4 +1,4 @@
-import { Check } from 'lucide-react';
+import { CheckIcon } from 'lucide-react';
 import { chromeText, cn } from '@linearbits/sdk/ui';
 
 export type PasswordStrengthLevel = 'empty' | 'weak' | 'fair' | 'good' | 'strong';
@@ -110,7 +110,7 @@ export function PasswordStrengthBar({
                   : 'border-edge bg-panel2/60 text-ink3',
               )}
             >
-              {rule.met && <Check aria-hidden="true" className="size-2.5" strokeWidth={3} />}
+              {rule.met && <CheckIcon aria-hidden="true" className="size-2.5" strokeWidth={3} />}
               <span>{rule.label}</span>
             </li>
           ))}

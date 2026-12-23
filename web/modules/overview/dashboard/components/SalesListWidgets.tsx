@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom';
-import { PackageSearch, ReceiptText, Wallet } from 'lucide-react';
+import { PackageSearchIcon, ReceiptTextIcon, WalletIcon } from 'lucide-react';
 import { Chip, chromeText, cn, EmptyState, focusRing } from '@linearbits/sdk/ui';
 import { hueForName } from '@linearbits/sdk';
 import { erpModulePath } from '@erp/erpPaths';
@@ -54,7 +54,7 @@ export function BestSellersWidget({ ctx, span }: SalesWidgetProps) {
         />
       ) : (
         <EmptyState
-          icon={<PackageSearch />}
+          icon={<PackageSearchIcon />}
           title="No products sold"
           hint="Products sold in this period are ranked here."
         />
@@ -136,7 +136,7 @@ export function TendersWidget({ ctx, span }: SalesWidgetProps) {
         </ErpStack>
       ) : (
         <EmptyState
-          icon={<Wallet />}
+          icon={<WalletIcon />}
           title="No payments taken"
           hint="Cash, card and other tenders taken in this period appear here."
         />
@@ -199,7 +199,7 @@ export function LatestSalesWidget({ ctx, span }: SalesWidgetProps) {
     >
       {view.recentSales.length === 0 ? (
         <EmptyState
-          icon={<ReceiptText />}
+          icon={<ReceiptTextIcon />}
           title="No sales to show"
           hint="The latest sales you can view appear here."
         />

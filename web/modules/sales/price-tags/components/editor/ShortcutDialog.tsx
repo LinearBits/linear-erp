@@ -1,6 +1,6 @@
 import { Fragment, useEffect, useId } from 'react';
 import type { JSX } from 'react';
-import { X } from 'lucide-react';
+import { XIcon } from 'lucide-react';
 import { useModalDialog } from '../../hooks/useModalDialog';
 import { tooltipProps } from '../app/useTooltip';
 import { SHORTCUT_GROUPS, detectShortcutPlatform, formatShortcut } from './editorChrome';
@@ -48,9 +48,10 @@ export function ShortcutDialog({
             className="dialog__close"
             onClick={onClose}
             aria-label="Close keyboard shortcuts"
+            tabIndex={0}
             {...tooltipProps('Close', 'esc')}
           >
-            <X size={18} />
+            <XIcon size={18} />
           </button>
         </div>
         <div className="dialog__body shortcut-dialog__grid">
@@ -79,7 +80,7 @@ export function ShortcutDialog({
           <span className="dialog__hint">
             Press <kbd>?</kbd> anywhere on the canvas to open this list.
           </span>
-          <button type="button" className="button" onClick={onClose}>
+          <button tabIndex={0} type="button" className="button" onClick={onClose}>
             Done
           </button>
         </div>

@@ -1,6 +1,6 @@
 import { useDeferredValue, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Calculator, PackageSearch, X } from 'lucide-react';
+import { CalculatorIcon, PackageSearchIcon, XIcon } from 'lucide-react';
 import {
   Btn,
   Chip,
@@ -181,7 +181,7 @@ export default function ValuationReportPage() {
 
   return (
     <ErpPage
-      icon={Calculator}
+      icon={CalculatorIcon}
       eyebrow="Inventory"
       title="Stock valuation"
       description="Stock on hand in each warehouse, valued at the costing method your cost of goods sold posts with."
@@ -304,6 +304,7 @@ export default function ValuationReportPage() {
                     return (
                       <li key={w.id}>
                         <button
+                          tabIndex={0}
                           type="button"
                           aria-pressed={active}
                           onClick={() => setWarehouseId(active ? '' : w.id)}
@@ -371,7 +372,7 @@ export default function ValuationReportPage() {
                       variant="quiet"
                       size="xs"
                       aria-label={`Show every warehouse, not only ${warehouseName}`}
-                      icon={<X className="size-3.5" />}
+                      icon={<XIcon className="size-3.5" />}
                       onClick={() => setWarehouseId('')}
                     >
                       {warehouseName}
@@ -449,7 +450,7 @@ export default function ValuationReportPage() {
                       hint: 'Clear a filter to see more.',
                     })
                   : {
-                      icon: <PackageSearch />,
+                      icon: <PackageSearchIcon />,
                       title: day ? 'No stock on this day' : 'No stock to value yet',
                       hint: day
                         ? 'Nothing was in a warehouse when this day ended.'

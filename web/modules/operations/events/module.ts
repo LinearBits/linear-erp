@@ -1,4 +1,4 @@
-import { CalendarDays, Ticket } from 'lucide-react';
+import { CalendarDaysIcon, TicketIcon } from 'lucide-react';
 import { defineEntitySurface, type ErpActionInput, type ErpRecord } from '@erp/kit/entity';
 import { ISO_CURRENCY_OPTIONS } from '@erp/kit/formDefaults';
 import { defineModule } from '@linearbits/sdk';
@@ -26,7 +26,7 @@ export default defineModule({
   title: 'Events',
   description:
     'Events and their sessions, the tickets on sale for each, and the box office at the door.',
-  icon: CalendarDays,
+  icon: CalendarDaysIcon,
   category: 'Operations',
   order: 50,
   backendModules: ['events', 'ticketing'],
@@ -35,7 +35,7 @@ export default defineModule({
       path: 'box-office',
       title: 'Box office',
       permission: 'issuedtickets:view',
-      icon: Ticket,
+      icon: TicketIcon,
       backendModules: ['ticketing'],
       load: () => import('./pages/BoxOfficePage'),
     },

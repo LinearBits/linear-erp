@@ -4,10 +4,9 @@ import {
   type ErpFormPreset,
   type ErpRecord,
 } from '@erp/kit/entity';
-import { registerRefSource } from '@erp/kit/refSources';
 import { saveStatus } from '@erp/components/entityActions';
 import { updateEntity } from '@erp-platform/api/client';
-import { membersById, searchMembers } from './lib/members';
+import { membersById } from './lib/members';
 import { taskMovePatch } from './lib/workBoard';
 
 function taskId(record: ErpRecord): string {
@@ -23,12 +22,9 @@ function moveTask(status: 'completed' | 'todo') {
 /**
  * The people a task can be assigned to: the company's members, read with the
  * right to assign (`tasks:assign`), so the picker needs no `users:view`.
+ * Registered as a built-in ref source in `@erp/kit/refSources`.
  */
 const ASSIGNEES = 'AssignableMember';
-registerRefSource(ASSIGNEES, {
-  search: (query, size, signal) => searchMembers('listAssignableMembers', query, size, signal),
-  byIds: (ids, signal) => membersById('listAssignableMembers', ids, signal),
-});
 
 /** The server checks the assignee is an active member and saves their name with them. */
 async function assignTask(record: ErpRecord, input: ErpActionInput) {

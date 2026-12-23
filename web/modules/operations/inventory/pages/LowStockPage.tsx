@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { AlertTriangle, ClipboardPlus, PackageCheck } from 'lucide-react';
+import { AlertTriangleIcon, ClipboardPlusIcon, PackageCheckIcon } from 'lucide-react';
 import { Btn, Chip, chromeText, cn } from '@linearbits/sdk/ui';
 import { erpModulePath } from '@erp/erpPaths';
 import { formatCount, formatQuantity } from '@erp/kit/format';
@@ -176,7 +176,7 @@ export default function LowStockPage() {
 
   return (
     <ErpPage
-      icon={AlertTriangle}
+      icon={AlertTriangleIcon}
       eyebrow="Inventory"
       title="Low stock"
       description="Products with a sellable item at or below its reorder level, over every warehouse or in one with a level of its own. Set levels on the product."
@@ -185,7 +185,7 @@ export default function LowStockPage() {
           {can('purchaseorder:create') && (
             <ButtonLink
               to={erpModulePath('purchasing', 'reorder')}
-              icon={<ClipboardPlus className="size-3.5" />}
+              icon={<ClipboardPlusIcon className="size-3.5" />}
             >
               Draft purchase orders
             </ButtonLink>
@@ -193,7 +193,7 @@ export default function LowStockPage() {
           {!can('purchaseorder:create') && can('purchaserequest:create') && (
             <ButtonLink
               to={erpModulePath('purchasing', 'new-request')}
-              icon={<ClipboardPlus className="size-3.5" />}
+              icon={<ClipboardPlusIcon className="size-3.5" />}
             >
               Ask for stock
             </ButtonLink>
@@ -266,7 +266,7 @@ export default function LowStockPage() {
             empty={
               outOnly && items.length > 0
                 ? {
-                    icon: <PackageCheck />,
+                    icon: <PackageCheckIcon />,
                     title: 'Nothing is out of stock',
                     hint: `Every low ${noun} still has some on hand.`,
                     action: (
@@ -276,7 +276,7 @@ export default function LowStockPage() {
                     ),
                   }
                 : {
-                    icon: <PackageCheck />,
+                    icon: <PackageCheckIcon />,
                     title: 'Nothing is running low',
                     hint: 'Every tracked item is above its reorder level.',
                   }

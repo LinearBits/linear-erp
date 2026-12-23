@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { CalendarDays, Gauge, Ticket, UserCheck, XCircle } from 'lucide-react';
+import { CalendarDaysIcon, GaugeIcon, TicketIcon, UserCheckIcon, XCircleIcon } from 'lucide-react';
 import {
   announce,
   chromeText,
@@ -65,6 +65,7 @@ function EventCard({ row, onPick }: { readonly row: ErpRecord; readonly onPick: 
   return (
     <li>
       <button
+        tabIndex={0}
         type="button"
         onClick={onPick}
         className={cn(
@@ -173,7 +174,7 @@ export default function BoxOfficePage() {
 
   return (
     <ErpPage
-      icon={Ticket}
+      icon={TicketIcon}
       eyebrow="Events"
       title="Box office"
       description="Pick the event at the door: how full it is, who has come in, its sessions, and the till for tickets."
@@ -257,7 +258,7 @@ export default function BoxOfficePage() {
             ) : eventRows.length === 0 ? (
               <EmptyState
                 className="py-4"
-                icon={<CalendarDays />}
+                icon={<CalendarDaysIcon />}
                 title="No event on sale or under way"
                 hint="Schedule or publish an event to sell tickets for it here."
                 {...(can('events:view')
@@ -303,7 +304,7 @@ export default function BoxOfficePage() {
               <>
                 <KpiRow label="Event figures" busy={tickets.loading || types.loading}>
                   <StatTile
-                    icon={Ticket}
+                    icon={TicketIcon}
                     label="Sold"
                     value={
                       att.capacity > 0
@@ -321,7 +322,7 @@ export default function BoxOfficePage() {
                     to={ticketsHref}
                   />
                   <StatTile
-                    icon={UserCheck}
+                    icon={UserCheckIcon}
                     label="Checked in"
                     value={formatCount(att.checkedIn)}
                     hint={
@@ -333,7 +334,7 @@ export default function BoxOfficePage() {
                     to={`${ticketsHref}&status=checked_in`}
                   />
                   <StatTile
-                    icon={Gauge}
+                    icon={GaugeIcon}
                     label="Places left"
                     value={formatCount(placesLeft)}
                     hint="On sale across its ticket types"
@@ -341,7 +342,7 @@ export default function BoxOfficePage() {
                     to={`${typesPath}?f.event_id=${encodeURIComponent(eventId)}`}
                   />
                   <StatTile
-                    icon={XCircle}
+                    icon={XCircleIcon}
                     label="Voided"
                     value={formatCount(att.voided)}
                     hint="Places put back on sale"
@@ -367,7 +368,7 @@ export default function BoxOfficePage() {
             ) : (
               <EmptyState
                 className="py-6"
-                icon={<CalendarDays />}
+                icon={<CalendarDaysIcon />}
                 title="No event picked"
                 hint="Pick an event to follow its sessions."
               />

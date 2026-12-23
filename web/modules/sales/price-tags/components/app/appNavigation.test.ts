@@ -1,4 +1,6 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { createAppRuntime } from '@/lib/runtime/createAppRuntime';
+import type { AppRuntime } from '@/lib/runtime/appRuntimeTypes';
 import {
   PAGE_LABELS,
   PAGE_NAMES,
@@ -16,8 +18,14 @@ import {
   setNavigator,
 } from './appNavigation';
 
+let runtime: AppRuntime;
+
+beforeEach(() => {
+  runtime = createAppRuntime();
+});
+
 afterEach(() => {
-  setNavigator(null);
+  setNavigator(null, runtime);
   vi.unstubAllGlobals();
 });
 
@@ -110,9 +118,9 @@ describe('navigation', () => {
       location: { pathname: '/erp/price-tags', search: '' },
     });
     const navigate = vi.fn();
-    setNavigator(navigate);
-    navigateTo('editor', '?open=brand');
-    replaceRoute('templates');
+    setNavigator(navigate, runtime);
+    navigateTo('editor', '?open=brand', runtime);
+    replaceRoute('templates', undefined, runtime);
     expect(navigate.mock.calls).toEqual([
       ['/erp/price-tags/editor?open=brand', {}],
       ['/erp/price-tags/templates', { replace: true }],
@@ -124,17 +132,17 @@ describe('navigation', () => {
       location: { pathname: '/erp/price-tags/editor', search: '' },
     });
     const navigate = vi.fn();
-    setNavigator(navigate);
-    navigateTo('editor');
+    setNavigator(navigate, runtime);
+    navigateTo('editor', undefined, runtime);
     expect(navigate).not.toHaveBeenCalled();
   });
 
   it('remembers the page before the current one', () => {
-    notePage('editor');
-    notePage('templates');
-    expect(previousPage()).toBe('editor');
-    notePage('templates');
-    expect(previousPage()).toBe('editor');
+    notePage('editor', runtime);
+    notePage('templates', runtime);
+    expect(previousPage(runtime)).toBe('editor');
+    notePage('templates', runtime);
+    expect(previousPage(runtime)).toBe('editor');
   });
 });
 

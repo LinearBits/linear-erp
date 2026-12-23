@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 import { Link } from 'react-router-dom';
-import { PackageSearch, ShieldCheck } from 'lucide-react';
+import { PackageSearchIcon, ShieldCheckIcon } from 'lucide-react';
 import { Chip, chromeText, cn, EmptyState, focusRing, Meter } from '@linearbits/sdk/ui';
 import { hueForCategory } from '@linearbits/sdk';
 import { erpModulePath } from '@erp/erpPaths';
@@ -42,7 +42,7 @@ export function AttentionWidget({
       {run ? (
         run.findings.length === 0 ? (
           <EmptyState
-            icon={<ShieldCheck />}
+            icon={<ShieldCheckIcon />}
             title="All clear"
             hint="No overdue invoices, stuck payroll, lapsing contracts or waiting approvals."
           />
@@ -84,7 +84,7 @@ export function LowStockWidget({ span }: { readonly span: WidgetSpan }) {
       {view ? (
         view.rows.length === 0 ? (
           <EmptyState
-            icon={<PackageSearch />}
+            icon={<PackageSearchIcon />}
             title="Nothing to reorder"
             hint="Every tracked product is above its reorder level."
           />

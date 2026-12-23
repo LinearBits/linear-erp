@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { Copy } from 'lucide-react';
+import { CopyIcon } from 'lucide-react';
 import {
   Btn,
   chromeText,
@@ -183,7 +183,7 @@ export function BatchCodesSheet({
             <div className="flex flex-wrap gap-1.5">
               <Btn
                 variant="ghost"
-                icon={<Copy className="size-3.5" />}
+                icon={<CopyIcon className="size-3.5" />}
                 onClick={() => {
                   void navigator.clipboard?.writeText(made.join('\n')).then(
                     () => toast.push('Codes copied', 'success'),

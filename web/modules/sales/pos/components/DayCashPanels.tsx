@@ -1,4 +1,4 @@
-import { Scale, Wallet } from 'lucide-react';
+import { ScaleIcon, WalletIcon } from 'lucide-react';
 import { chromeText, cn, Skeleton } from '@linearbits/sdk/ui';
 import { ErpSection } from '@erp/components/PageKit';
 import { BreakdownList } from '@erp/components/charts/StatParts';
@@ -37,7 +37,7 @@ export function DayCashPanels({
       <ErpSection
         id="takings-by-tender"
         title="Takings by tender"
-        icon={Wallet}
+        icon={WalletIcon}
         padded
         resetKeys={resetKeys}
       >
@@ -59,7 +59,7 @@ export function DayCashPanels({
       <ErpSection
         id="counted-drawers"
         title="Counted drawers"
-        icon={Scale}
+        icon={ScaleIcon}
         padded
         resetKeys={resetKeys}
       >

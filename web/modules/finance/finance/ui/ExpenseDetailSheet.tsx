@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom';
-import { FileText } from 'lucide-react';
+import { FileTextIcon } from 'lucide-react';
 import { Chip, chromeText, cn, focusRing, SkeletonText } from '@linearbits/sdk/ui';
 import { dayMediumLabel } from '@erp/kit/days';
 import type { ErpRecord } from '@erp/kit/entity';
@@ -146,7 +146,7 @@ export function ExpenseDetailSheet({
                         />
                       ) : (
                         <span className="grid h-36 place-items-center text-ink3">
-                          <FileText aria-hidden="true" className="size-8" />
+                          <FileTextIcon aria-hidden="true" className="size-8" />
                         </span>
                       )}
                       <span className={cn(chromeText.xs, 'truncate text-ink2')}>

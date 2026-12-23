@@ -1,5 +1,12 @@
 import { memo, useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowRight, ChevronLeft, ChevronRight, Clock3, Sparkles, Star } from 'lucide-react';
+import {
+  ArrowRightIcon,
+  ChevronLeftIcon,
+  ChevronRightIcon,
+  Clock3Icon,
+  SparklesIcon,
+  StarIcon,
+} from 'lucide-react';
 import { formatDateTime } from '@erp/kit/format';
 import type { ProjectSettings } from '../types';
 import { tooltipProps } from '../components/app/useTooltip';
@@ -32,10 +39,13 @@ import type { JSX } from 'react';
 const PREVIEW_W = 164;
 const PREVIEW_H = 112;
 
-const REASONS: Record<SuggestionReason, { label: string; icon: typeof Star; className: string }> = {
-  favorite: { label: 'Favourite', icon: Star, className: 'is-favorite' },
-  recent: { label: 'Recently used', icon: Clock3, className: 'is-recent' },
-  featured: { label: 'Featured', icon: Sparkles, className: 'is-featured' },
+const REASONS: Record<
+  SuggestionReason,
+  { label: string; icon: typeof StarIcon; className: string }
+> = {
+  favorite: { label: 'Favourite', icon: StarIcon, className: 'is-favorite' },
+  recent: { label: 'Recently used', icon: Clock3Icon, className: 'is-recent' },
+  featured: { label: 'Featured', icon: SparklesIcon, className: 'is-featured' },
 };
 
 function templateMeta(template: LabelTemplate): string {
@@ -111,21 +121,23 @@ function RailControls({
         type="button"
         className="dash-icon-button dash-icon-button--outlined"
         aria-label={`Scroll ${label} back`}
+        tabIndex={edges.start ? -1 : 0}
         {...tooltipProps('Previous')}
         disabled={edges.start}
         onClick={() => scrollBy(-1)}
       >
-        <ChevronLeft size={16} strokeWidth={2} aria-hidden="true" className="pt-flip-rtl" />
+        <ChevronLeftIcon size={16} strokeWidth={2} aria-hidden="true" className="pt-flip-rtl" />
       </button>
       <button
         type="button"
         className="dash-icon-button dash-icon-button--outlined"
         aria-label={`Scroll ${label} forward`}
+        tabIndex={edges.end ? -1 : 0}
         {...tooltipProps('Next')}
         disabled={edges.end}
         onClick={() => scrollBy(1)}
       >
-        <ChevronRight size={16} strokeWidth={2} aria-hidden="true" className="pt-flip-rtl" />
+        <ChevronRightIcon size={16} strokeWidth={2} aria-hidden="true" className="pt-flip-rtl" />
       </button>
     </div>
   );
@@ -164,7 +176,7 @@ export const TemplatesForYou = memo(function TemplatesForYou({
           <RailControls label="templates" edges={edges} scrollBy={scrollBy} />
           <a className="dash-link" {...appLink('templates')}>
             All templates
-            <ArrowRight size={14} strokeWidth={2} aria-hidden="true" className="pt-flip-rtl" />
+            <ArrowRightIcon size={14} strokeWidth={2} aria-hidden="true" className="pt-flip-rtl" />
           </a>
         </div>
       </div>
@@ -297,7 +309,7 @@ export function MyTemplates({
           <RailControls label="my templates" edges={edges} scrollBy={scrollBy} />
           <a className="dash-link" {...appLink('templates', customTemplateGallerySearch())}>
             Manage
-            <ArrowRight size={14} strokeWidth={2} aria-hidden="true" className="pt-flip-rtl" />
+            <ArrowRightIcon size={14} strokeWidth={2} aria-hidden="true" className="pt-flip-rtl" />
           </a>
         </div>
       </div>

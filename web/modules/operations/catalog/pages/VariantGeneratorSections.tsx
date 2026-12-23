@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { Grid3x3, List, Plus, Wand2 } from 'lucide-react';
+import { Grid3x3Icon, ListIcon, PlusIcon, Wand2Icon } from 'lucide-react';
 import {
   Btn,
   chromeText,
@@ -25,8 +25,8 @@ import { CombinationList, MatrixGrid } from '../ui/VariantMatrix';
 
 const COMBO_VIEWS = ['matrix', 'list'] as const;
 const COMBO_VIEW_OPTIONS = [
-  { value: 'matrix', label: 'Matrix', icon: Grid3x3 },
-  { value: 'list', label: 'List with SKUs', icon: List },
+  { value: 'matrix', label: 'Matrix', icon: Grid3x3Icon },
+  { value: 'list', label: 'List with SKUs', icon: ListIcon },
 ] as const;
 
 export interface Failure {
@@ -85,7 +85,7 @@ export function AddOptionSection({
             size="sm"
             type="submit"
             disabled={!name.trim() || parseValueList(values).length === 0}
-            icon={<Plus className="size-3.5" />}
+            icon={<PlusIcon className="size-3.5" />}
           >
             Add option
           </Btn>
@@ -198,7 +198,7 @@ export function CombinationsSection({
         />
       ) : combos.length === 0 ? (
         <EmptyState
-          icon={<Wand2 />}
+          icon={<Wand2Icon />}
           title="Pick some values"
           hint="Each value you pick under an option multiplies the variants: 3 sizes × 2 colours make 6."
         />
@@ -244,7 +244,7 @@ export function CombinationsSection({
               variant="primary"
               loading={busy}
               disabled={toCreateCount === 0 || !canCreate}
-              icon={<Wand2 className="size-3.5" />}
+              icon={<Wand2Icon className="size-3.5" />}
               onClick={onCreate}
             >
               {`Create ${countOf(toCreateCount, 'variant')}`}

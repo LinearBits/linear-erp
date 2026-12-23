@@ -8,7 +8,7 @@ import {
   useState,
   type ReactNode,
 } from 'react';
-import { Redo2, Undo2, X } from 'lucide-react';
+import { Redo2Icon, Undo2Icon, XIcon } from 'lucide-react';
 import { chromeText, cn, focusRing } from '@linearbits/sdk/ui';
 import { invalidateErpResources } from '@erp-platform/api/useErpResource';
 
@@ -46,8 +46,6 @@ const NOOP_UNDO: ErpUndoContextValue = {
 };
 
 const ErpUndoContext = createContext<ErpUndoContextValue>(NOOP_UNDO);
-
-let seq = 0;
 
 function isTypingElement(target: EventTarget | null): boolean {
   if (!(target instanceof HTMLElement)) return false;
@@ -87,7 +85,7 @@ export function ErpUndoProvider({ children }: { readonly children: ReactNode }) 
 
   const pushUndo = useCallback(
     (action: UndoableErpAction): string => {
-      const id = `undo-${++seq}`;
+      const id = `undo-${crypto.randomUUID()}`;
       const entry: StoredUndoAction = {
         ...action,
         id,
@@ -226,6 +224,7 @@ export function ErpUndoProvider({ children }: { readonly children: ReactNode }) 
           </span>
           {!activeItem.undone ? (
             <button
+              tabIndex={busyId === activeItem.id ? -1 : 0}
               type="button"
               disabled={busyId === activeItem.id}
               onClick={() => void triggerUndo(activeItem.id)}
@@ -234,11 +233,12 @@ export function ErpUndoProvider({ children }: { readonly children: ReactNode }) 
                 'inline-flex shrink-0 items-center gap-1 rounded border border-[var(--eh-line)] bg-[var(--eh-soft)] px-2 py-1 font-semibold text-[var(--eh-ink)] hover:bg-[var(--eh-soft-2)] disabled:opacity-50',
               )}
             >
-              <Undo2 aria-hidden="true" className="size-3.5" />
+              <Undo2Icon aria-hidden="true" className="size-3.5" />
               {busyId === activeItem.id ? 'Undoing…' : 'Undo'}
             </button>
           ) : activeItem.redo ? (
             <button
+              tabIndex={busyId === activeItem.id ? -1 : 0}
               type="button"
               disabled={busyId === activeItem.id}
               onClick={() => void triggerRedo(activeItem.id)}
@@ -247,11 +247,12 @@ export function ErpUndoProvider({ children }: { readonly children: ReactNode }) 
                 'inline-flex shrink-0 items-center gap-1 rounded border border-[var(--eh-line)] bg-[var(--eh-soft)] px-2 py-1 font-semibold text-[var(--eh-ink)] hover:bg-[var(--eh-soft-2)] disabled:opacity-50',
               )}
             >
-              <Redo2 aria-hidden="true" className="size-3.5" />
+              <Redo2Icon aria-hidden="true" className="size-3.5" />
               {busyId === activeItem.id ? 'Redoing…' : 'Redo'}
             </button>
           ) : null}
           <button
+            tabIndex={0}
             type="button"
             aria-label="Dismiss undo notice"
             onClick={() => dismissUndo(activeItem.id)}
@@ -260,7 +261,7 @@ export function ErpUndoProvider({ children }: { readonly children: ReactNode }) 
               'grid size-6 shrink-0 place-items-center rounded text-ink3 hover:bg-panel2 hover:text-ink',
             )}
           >
-            <X aria-hidden="true" className="size-3.5" />
+            <XIcon aria-hidden="true" className="size-3.5" />
           </button>
         </div>
       )}

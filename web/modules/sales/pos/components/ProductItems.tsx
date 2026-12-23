@@ -58,6 +58,7 @@ export function ResultButton({
   return (
     <li>
       <button
+        tabIndex={disabled ? -1 : 0}
         type="button"
         title={[title, detail].filter(Boolean).join(' · ')}
         disabled={disabled}
@@ -149,6 +150,7 @@ export function ProductTile({
   return (
     <li className="min-w-0">
       <button
+        tabIndex={disabled ? -1 : 0}
         type="button"
         disabled={disabled}
         onClick={onClick}

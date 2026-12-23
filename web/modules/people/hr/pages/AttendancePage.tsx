@@ -1,13 +1,13 @@
 import { useMemo } from 'react';
 import {
-  AlarmClock,
-  CalendarClock,
-  CalendarX2,
-  CircleSlash,
-  Clock,
-  ListChecks,
-  Percent,
-  UserCheck,
+  AlarmClockIcon,
+  CalendarClockIcon,
+  CalendarX2Icon,
+  CircleSlashIcon,
+  ClockIcon,
+  ListChecksIcon,
+  PercentIcon,
+  UserCheckIcon,
 } from 'lucide-react';
 import { Btn, cn, EmptyState, INPUT_CLS, Notice, Skeleton } from '@linearbits/sdk/ui';
 import { erpModulePath } from '@erp/erpPaths';
@@ -151,7 +151,7 @@ export default function AttendancePage() {
 
   return (
     <ErpPage
-      icon={CalendarClock}
+      icon={CalendarClockIcon}
       eyebrow="HR"
       title="Time clock"
       description="Clock in and out, and see the month for everyone: who came in, who was late, who was away, and the days nobody recorded."
@@ -184,37 +184,37 @@ export default function AttendancePage() {
               <StatTile
                 label="Clocked in now"
                 value={recent.data ? formatCount(clockedInNow) : recent.error ? '—' : '…'}
-                icon={UserCheck}
+                icon={UserCheckIcon}
                 hint={month === today.slice(0, 7) ? 'Open time-clock shifts' : 'Right now'}
               />
               <StatTile
                 label="Attendance"
                 value={rate === null ? '—' : formatPercent(rate, 0)}
-                icon={Percent}
+                icon={PercentIcon}
                 hint="Of working days recorded or missed"
                 tone={rate !== null && rate < 90 ? 'warn' : 'neutral'}
               />
               <StatTile
                 label="Late arrivals"
                 value={formatCount(totals.late)}
-                icon={AlarmClock}
+                icon={AlarmClockIcon}
                 tone={totals.late > 0 ? 'warn' : 'neutral'}
               />
               <StatTile
                 label="Absences"
                 value={formatCount(totals.absent)}
-                icon={CircleSlash}
+                icon={CircleSlashIcon}
                 tone={totals.absent > 0 ? 'bad' : 'neutral'}
                 to={`${erpModulePath('hr', 'attendance')}?f.status=absent`}
               />
               <StatTile
                 label="Not recorded"
                 value={formatCount(totals.unrecorded)}
-                icon={CalendarX2}
+                icon={CalendarX2Icon}
                 hint="Past working days, no clock or leave"
                 tone={totals.unrecorded > 0 ? 'warn' : 'neutral'}
               />
-              <StatTile label="Hours logged" value={hoursText(totals.hours)} icon={Clock} />
+              <StatTile label="Hours logged" value={hoursText(totals.hours)} icon={ClockIcon} />
             </KpiRow>
           )}
         </ErpColumns>
@@ -289,7 +289,7 @@ export default function AttendancePage() {
             ) : rows.length === 0 && show === 'issues' && grid.rows.length > 0 ? (
               <EmptyState
                 className="py-8"
-                icon={<ListChecks />}
+                icon={<ListChecksIcon />}
                 title="Nothing to follow up"
                 hint="Nobody was late, absent, or missed a clock this month."
                 action={
@@ -308,7 +308,7 @@ export default function AttendancePage() {
             ) : rows.length === 0 ? (
               <EmptyState
                 className="py-8"
-                icon={<ListChecks />}
+                icon={<ListChecksIcon />}
                 title="No staff to show"
                 hint="Add employees to see their month here."
                 action={

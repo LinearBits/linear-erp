@@ -4,6 +4,7 @@ import { getAdminUrl } from '@/lib/adminUrl';
 import { navigateToAppUrl } from '@/lib/navigation/appRoute';
 import { filterModulesForProductMode, productModeForPathname } from '@/lib/navigation/productMode';
 import { useAppPathname, useAppSearch } from '@/lib/navigation/useAppLocation';
+import { useAppRuntime } from '@/lib/runtime/RuntimeContext';
 import {
   setPlatformPaletteCommands,
   type PlatformPaletteCommand,
@@ -34,6 +35,7 @@ import { isErpOnlyHref, opensOutsideErp, screenCreateHref, searchScreens } from 
  * the workspace is a command too, so any of them is one search away.
  */
 export function PlatformPaletteSync() {
+  const runtime = useAppRuntime();
   const pathname = useAppPathname();
   const search = useAppSearch();
   const productMode = productModeForPathname(pathname, search);
@@ -259,8 +261,8 @@ export function PlatformPaletteSync() {
   ]);
 
   useEffect(() => {
-    setPlatformPaletteCommands(commands);
-  }, [commands]);
+    setPlatformPaletteCommands(commands, runtime);
+  }, [commands, runtime]);
 
   return null;
 }

@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { CalendarClock, Users } from 'lucide-react';
+import { CalendarClockIcon, UsersIcon } from 'lucide-react';
 import { Btn, chromeText, cn, EmptyState, focusRing, Skeleton } from '@linearbits/sdk/ui';
 import { fieldTone, formatFieldValue, type ErpRecord } from '@erp/kit/entity';
 import { formatCount } from '@erp/kit/format';
@@ -42,6 +42,7 @@ function BookingRow({
   return (
     <li>
       <button
+        tabIndex={0}
         type="button"
         onClick={() => typeof record.id === 'string' && onOpen(record.id)}
         className={cn(
@@ -69,7 +70,7 @@ function BookingRow({
           className={cn(chromeText.xs, 'erp-num flex items-center gap-0.5 text-ink2')}
           aria-label={`Party of ${party}`}
         >
-          <Users aria-hidden="true" className="size-3" />
+          <UsersIcon aria-hidden="true" className="size-3" />
           {formatCount(party)}
         </span>
       </button>
@@ -140,7 +141,7 @@ export function DayBookings({
         />
       ) : bookings.length === 0 ? (
         <EmptyState
-          icon={<CalendarClock />}
+          icon={<CalendarClockIcon />}
           title="No bookings this day."
           {...(newHref
             ? {

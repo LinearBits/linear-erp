@@ -1,5 +1,5 @@
 import type { ButtonHTMLAttributes } from 'react';
-import { Download } from 'lucide-react';
+import { DownloadIcon } from 'lucide-react';
 import { Btn } from '@linearbits/sdk/ui';
 import { csvFileName, toCsv } from '@erp/kit/csv';
 
@@ -56,7 +56,7 @@ export function ReportCsvButton({
     <Btn
       {...buttonProps}
       variant="quiet"
-      icon={<Download className="size-3.5" />}
+      icon={<DownloadIcon className="size-3.5" />}
       disabled={disabled}
       title={tooltip}
       onClick={download}

@@ -1,5 +1,5 @@
 import type { ReactNode, Ref } from 'react';
-import { PackageSearch, ShoppingCart } from 'lucide-react';
+import { PackageSearchIcon, ShoppingCartIcon } from 'lucide-react';
 import { chromeText, cn, focusRing } from '@linearbits/sdk/ui';
 import { formatCount } from '@erp/kit/format';
 import { useWholeWindow } from './WholeWindow';
@@ -87,7 +87,7 @@ export function RegisterScreen({
           onClick={() => onView('products')}
           className={tab(view === 'products')}
         >
-          <PackageSearch aria-hidden="true" className="size-4 shrink-0" />
+          <PackageSearchIcon aria-hidden="true" className="size-4 shrink-0" />
           Products
         </button>
         <button
@@ -97,7 +97,7 @@ export function RegisterScreen({
           onClick={() => onView('order')}
           className={tab(view === 'order')}
         >
-          <ShoppingCart aria-hidden="true" className="size-4 shrink-0" />
+          <ShoppingCartIcon aria-hidden="true" className="size-4 shrink-0" />
           Order {formatCount(count)}
           {amount && (
             <strong

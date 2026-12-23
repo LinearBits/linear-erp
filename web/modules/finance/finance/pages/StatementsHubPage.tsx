@@ -1,16 +1,16 @@
 import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import {
-  ArrowRight,
-  BookOpenText,
+  ArrowRightIcon,
+  BookOpenTextIcon,
   Building2Icon,
-  FileBarChart,
-  FileSpreadsheet,
-  Hourglass,
-  PiggyBank,
-  Scale,
-  TrendingUp,
-  Waves,
+  FileBarChartIcon,
+  FileSpreadsheetIcon,
+  HourglassIcon,
+  PiggyBankIcon,
+  ScaleIcon,
+  TrendingUpIcon,
+  WavesIcon,
   type LucideIcon,
 } from 'lucide-react';
 import { areBackendCodesEnabled } from '@linearbits/sdk';
@@ -100,7 +100,7 @@ function ReportCard({
             <span className={cn(chromeText.sm, 'block font-semibold text-ink')}>{title}</span>
             <span className={cn(chromeText.xs, 'block text-ink3')}>{description}</span>
           </span>
-          <ArrowRight
+          <ArrowRightIcon
             aria-hidden="true"
             className="mt-0.5 size-3.5 shrink-0 text-ink3 transition-transform group-hover:translate-x-0.5 rtl:-scale-x-100 rtl:group-hover:-translate-x-0.5 group-hover:text-[var(--eh-ink,var(--accent))] motion-reduce:transition-none"
           />
@@ -189,7 +189,7 @@ export default function StatementsHubPage() {
 
   return (
     <ErpPage
-      icon={FileBarChart}
+      icon={FileBarChartIcon}
       eyebrow="Finance"
       title="Financial statements"
       description="Every finance report with its headline figure for the period. Open one for the full statement."
@@ -223,7 +223,7 @@ export default function StatementsHubPage() {
         {!anyReport ? (
           <ErpEmpty
             className="py-3"
-            icon={<FileBarChart />}
+            icon={<FileBarChartIcon />}
             title="No finance report is open to you"
             hint="Reports need access to journals, invoices, budgets, or tax returns. Ask a finance administrator."
           />
@@ -233,7 +233,7 @@ export default function StatementsHubPage() {
               <>
                 <ReportCard
                   to={financePath('profit-loss', query)}
-                  icon={TrendingUp}
+                  icon={TrendingUpIcon}
                   title="Profit and loss"
                   description="Revenue less cost of sales and expenses"
                   value={pl.data ? money(num(pl.data.net_profit)) : undefined}
@@ -247,7 +247,7 @@ export default function StatementsHubPage() {
                 />
                 <ReportCard
                   to={financePath('balance-sheet', range ? { as_of: range.to } : {})}
-                  icon={Scale}
+                  icon={ScaleIcon}
                   title="Balance sheet"
                   description="What the company owns and owes"
                   value={bs.data ? money(num(bs.data.total_assets)) : undefined}
@@ -260,7 +260,7 @@ export default function StatementsHubPage() {
                 />
                 <ReportCard
                   to={financePath('cash-flow', query)}
-                  icon={Waves}
+                  icon={WavesIcon}
                   title="Cash flow"
                   description="Cash from operations, investing, financing"
                   value={cf.data ? money(num(cf.data.closing_cash)) : undefined}
@@ -274,7 +274,7 @@ export default function StatementsHubPage() {
                 />
                 <ReportCard
                   to={financePath('trial-balance', query)}
-                  icon={FileSpreadsheet}
+                  icon={FileSpreadsheetIcon}
                   title="Trial balance"
                   description="Every account's debits against credits"
                   value={tb.data ? money(num(tb.data.total_debit)) : undefined}
@@ -289,7 +289,7 @@ export default function StatementsHubPage() {
               <>
                 <ReportCard
                   to={financePath('ar-aging', range ? { as_of: range.to } : {})}
-                  icon={Hourglass}
+                  icon={HourglassIcon}
                   title="Receivables aging"
                   description="Customer balances by days past due"
                   value={ar.data ? money(num(ar.data.total_outstanding)) : undefined}
@@ -299,7 +299,7 @@ export default function StatementsHubPage() {
                 />
                 <ReportCard
                   to={financePath('ap-aging', range ? { as_of: range.to } : {})}
-                  icon={Hourglass}
+                  icon={HourglassIcon}
                   title="Payables aging"
                   description="Supplier balances by days past due"
                   value={ap.data ? money(num(ap.data.total_outstanding)) : undefined}
@@ -312,7 +312,7 @@ export default function StatementsHubPage() {
             {canJournals && (
               <ReportCard
                 to={financePath('account-ledger', query)}
-                icon={BookOpenText}
+                icon={BookOpenTextIcon}
                 title="Account ledger"
                 description="One account's postings with a running balance"
               />
@@ -336,7 +336,7 @@ export default function StatementsHubPage() {
             {canBudget && (
               <ReportCard
                 to={`${erpModulePath('budgeting', 'budget-vs-actual')}?year=${year}`}
-                icon={PiggyBank}
+                icon={PiggyBankIcon}
                 title="Budget against actual"
                 description={`Budget lines of ${year} against the ledger`}
                 value={budget.data ? money(spendingTotals(budget.data).actual) : undefined}
@@ -352,7 +352,7 @@ export default function StatementsHubPage() {
             {canTax && (
               <ReportCard
                 to={financePath('tax-compliance')}
-                icon={FileSpreadsheet}
+                icon={FileSpreadsheetIcon}
                 title="Tax compliance"
                 description="Returns to generate, file, and have accepted"
               />

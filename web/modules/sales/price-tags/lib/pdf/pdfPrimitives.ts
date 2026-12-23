@@ -1,4 +1,6 @@
 import type { jsPDF } from 'jspdf';
+import type { AppRuntime } from '@/lib/runtime/appRuntimeTypes';
+import { currentAppRuntime } from '@/lib/runtime/currentAppRuntime';
 import type {
   Frame,
   Mm,
@@ -108,14 +110,28 @@ export function drawImagePrimitive(doc: jsPDF, p: ResolvedImagePrimitive, ox: Mm
   }
 }
 
-function drawPrimitive(doc: jsPDF, primitive: ResolvedPrimitive, ox: Mm, oy: Mm): void {
-  withRotation(doc, primitive.frame, ox, oy, () => drawPrimitiveBody(doc, primitive, ox, oy));
+function drawPrimitive(
+  doc: jsPDF,
+  primitive: ResolvedPrimitive,
+  ox: Mm,
+  oy: Mm,
+  runtime: AppRuntime = currentAppRuntime(),
+): void {
+  withRotation(doc, primitive.frame, ox, oy, () =>
+    drawPrimitiveBody(doc, primitive, ox, oy, runtime),
+  );
 }
 
-function drawPrimitiveBody(doc: jsPDF, primitive: ResolvedPrimitive, ox: Mm, oy: Mm): void {
+function drawPrimitiveBody(
+  doc: jsPDF,
+  primitive: ResolvedPrimitive,
+  ox: Mm,
+  oy: Mm,
+  runtime: AppRuntime = currentAppRuntime(),
+): void {
   switch (primitive.kind) {
     case 'text':
-      withOpacity(doc, primitive.opacity, () => drawTextPrimitive(doc, primitive, ox, oy));
+      withOpacity(doc, primitive.opacity, () => drawTextPrimitive(doc, primitive, ox, oy, runtime));
       return;
     case 'rect': {
       const path: ShapePath = (dx, dy, style) =>
@@ -179,7 +195,9 @@ function drawPrimitiveBody(doc: jsPDF, primitive: ResolvedPrimitive, ox: Mm, oy:
       withOpacity(doc, primitive.opacity, () => drawImagePrimitive(doc, primitive, ox, oy));
       return;
     case 'modules':
-      withOpacity(doc, primitive.opacity, () => drawModulesPrimitive(doc, primitive, ox, oy));
+      withOpacity(doc, primitive.opacity, () =>
+        drawModulesPrimitive(doc, primitive, ox, oy, runtime),
+      );
       return;
   }
 }
@@ -209,6 +227,7 @@ export function drawLabel(
   originX: Mm,
   originY: Mm,
   bleed: LabelBleed = NO_BLEED,
+  runtime: AppRuntime = currentAppRuntime(),
 ): void {
   doc.saveGraphicsState();
   try {
@@ -271,7 +290,7 @@ export function drawLabel(
     for (const primitive of resolved.primitives) {
       const grown = bled ? bleedArtworkFrame(primitive, resolved, bleed) : null;
       if (grown && primitive.kind === 'rect') drawBledRect(doc, primitive, grown, originX, originY);
-      else drawPrimitive(doc, primitive, originX, originY);
+      else drawPrimitive(doc, primitive, originX, originY, runtime);
     }
 
     if (resolved.punchHole) {
@@ -316,10 +335,15 @@ export function drawLabel(
  * coordinates and one cm operator turns and scales the lot, so rotated
  * primitives, clips and shadings stay exactly as they draw unplaced.
  */
-export function drawLabelPage(doc: jsPDF, label: ResolvedLabel, page: LabelPage): void {
+export function drawLabelPage(
+  doc: jsPDF,
+  label: ResolvedLabel,
+  page: LabelPage,
+  runtime: AppRuntime = currentAppRuntime(),
+): void {
   const t = page.transform;
   if (isIdentityAffine(t)) {
-    drawLabel(doc, label, 0, 0);
+    drawLabel(doc, label, 0, 0, NO_BLEED, runtime);
     return;
   }
   // The transform maps y-down mm; PDF space is y-up points on this page.
@@ -329,6 +353,6 @@ export function drawLabelPage(doc: jsPDF, label: ResolvedLabel, page: LabelPage)
   doc.setCurrentTransformationMatrix(
     doc.Matrix(t.a, -t.b, -t.c, t.d, (t.c * h + t.e) * k, (h - t.d * h - t.f) * k),
   );
-  drawLabel(doc, label, 0, 0);
+  drawLabel(doc, label, 0, 0, NO_BLEED, runtime);
   doc.restoreGraphicsState();
 }

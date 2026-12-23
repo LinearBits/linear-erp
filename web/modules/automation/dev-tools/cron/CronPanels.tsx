@@ -1,15 +1,15 @@
 import type { RefObject } from 'react';
 import {
-  ArrowRight,
-  Check,
-  ChevronDown,
-  CircleCheck,
-  CircleX,
-  Copy,
-  Info,
-  PanelRight,
-  RotateCcw,
-  TriangleAlert,
+  ArrowRightIcon,
+  CheckIcon,
+  ChevronDownIcon,
+  CircleCheckIcon,
+  CircleXIcon,
+  CopyIcon as Copy,
+  InfoIcon,
+  PanelRightIcon,
+  RotateCcwIcon,
+  TriangleAlertIcon,
 } from 'lucide-react';
 import { countOf } from '@erp/kit/format';
 import { relativeTime, TARGETS, type Check as AuditCheck, type Target } from './cron';
@@ -61,7 +61,7 @@ export function CronControls({
               </option>
             ))}
           </select>
-          <ChevronDown size={14} aria-hidden="true" />
+          <ChevronDownIcon size={14} aria-hidden="true" />
         </label>
         <label className="select-wrap">
           <span className="sr-only">Schedule timezone</span>
@@ -73,9 +73,10 @@ export function CronControls({
               </option>
             ))}
           </select>
-          <ChevronDown size={14} aria-hidden="true" />
+          <ChevronDownIcon size={14} aria-hidden="true" />
         </label>
         <button
+          tabIndex={0}
           ref={libraryToggleRef}
           className="icon-btn library-toggle"
           type="button"
@@ -84,11 +85,11 @@ export function CronControls({
           title="Library"
           onClick={onToggleLibrary}
         >
-          <PanelRight size={16} aria-hidden="true" />
+          <PanelRightIcon size={16} aria-hidden="true" />
           <span className="sr-only">{libraryOpen ? 'Close' : 'Open'} the library</span>
         </button>
-        <button className="icon-btn" type="button" title="Reset" onClick={onReset}>
-          <RotateCcw size={16} aria-hidden="true" />
+        <button tabIndex={0} className="icon-btn" type="button" title="Reset" onClick={onReset}>
+          <RotateCcwIcon size={16} aria-hidden="true" />
           <span className="sr-only">Reset to the default schedule</span>
         </button>
       </div>
@@ -97,7 +98,7 @@ export function CronControls({
 }
 
 function CopyIcon({ done }: { readonly done: boolean }) {
-  return done ? <Check size={15} aria-hidden="true" /> : <Copy size={15} aria-hidden="true" />;
+  return done ? <CheckIcon size={15} aria-hidden="true" /> : <Copy size={15} aria-hidden="true" />;
 }
 
 /** Under the expression: whether it fires, when next, and the three copy buttons. */
@@ -140,11 +141,11 @@ export function ExpressionActions({
           className={`chip ${status.kind === 'fires' ? 'is-ok' : status.kind === 'never' ? 'is-warn' : 'is-err'}`}
         >
           {status.kind === 'fires' ? (
-            <CircleCheck size={12} aria-hidden="true" />
+            <CircleCheckIcon size={12} aria-hidden="true" />
           ) : status.kind === 'never' ? (
-            <TriangleAlert size={12} aria-hidden="true" />
+            <TriangleAlertIcon size={12} aria-hidden="true" />
           ) : (
-            <CircleX size={12} aria-hidden="true" />
+            <CircleXIcon size={12} aria-hidden="true" />
           )}
           {status.label}
         </span>
@@ -161,6 +162,7 @@ export function ExpressionActions({
 
       <div className="copy-row" data-print="hide">
         <button
+          tabIndex={snippetBlocked ? -1 : 0}
           className={`copy-btn is-primary ${copied === 'expression' ? 'is-done' : ''} ${copyFailed ? 'is-failed' : ''}`}
           type="button"
           disabled={snippetBlocked}
@@ -171,6 +173,7 @@ export function ExpressionActions({
           Expression
         </button>
         <button
+          tabIndex={deployTzMismatch ? -1 : 0}
           className={`copy-btn ${copied === 'line' ? 'is-done' : ''}`}
           type="button"
           disabled={deployTzMismatch}
@@ -181,6 +184,7 @@ export function ExpressionActions({
           Crontab line
         </button>
         <button
+          tabIndex={snippetBlocked || deployTzMismatch ? -1 : 0}
           className={`copy-btn ${copied === 'snippet' ? 'is-done' : ''}`}
           type="button"
           disabled={snippetBlocked || deployTzMismatch}
@@ -219,7 +223,7 @@ export function AuditPanel({
       <div className="audit">
         {flagged.length === 0 ? (
           <p className="audit-clean">
-            <CircleCheck size={14} aria-hidden="true" />
+            <CircleCheckIcon size={14} aria-hidden="true" />
             All {countOf(checks.length, 'check')} pass.
           </p>
         ) : (
@@ -227,11 +231,11 @@ export function AuditPanel({
             {flagged.map((check) => (
               <div className={`audit-row is-${check.level}`} key={check.id}>
                 {check.level === 'error' ? (
-                  <CircleX size={14} aria-hidden="true" />
+                  <CircleXIcon size={14} aria-hidden="true" />
                 ) : check.level === 'unchecked' ? (
-                  <Info size={14} aria-hidden="true" />
+                  <InfoIcon size={14} aria-hidden="true" />
                 ) : (
-                  <TriangleAlert size={14} aria-hidden="true" />
+                  <TriangleAlertIcon size={14} aria-hidden="true" />
                 )}
                 <div>
                   <p className="audit-title">{check.title}</p>
@@ -240,12 +244,17 @@ export function AuditPanel({
                     <div className="audit-actions">
                       {check.show?.grid?.length ? (
                         <button
+                          tabIndex={0}
                           className="audit-show"
                           type="button"
                           onClick={() => onShowEvidence(check)}
                         >
                           Show me{' '}
-                          <ArrowRight size={12} aria-hidden="true" className="rtl:-scale-x-100" />
+                          <ArrowRightIcon
+                            size={12}
+                            aria-hidden="true"
+                            className="rtl:-scale-x-100"
+                          />
                         </button>
                       ) : null}
                       {check.source ? (
@@ -336,7 +345,13 @@ export function NextRunsPanel({
         ) : null}
       </div>
       {runs.length > 12 && !showAll ? (
-        <button className="ledger-more" type="button" onClick={onShowAll} data-print="hide">
+        <button
+          tabIndex={0}
+          className="ledger-more"
+          type="button"
+          onClick={onShowAll}
+          data-print="hide"
+        >
           Show all {countOf(runs.length, 'run')}
         </button>
       ) : null}
@@ -360,6 +375,7 @@ export function PresetsBand({
       <div className="presets">
         {PRESETS.map((preset) => (
           <button
+            tabIndex={0}
             key={preset.expression}
             type="button"
             className={`preset ${expression === preset.expression ? 'is-active' : ''}`}

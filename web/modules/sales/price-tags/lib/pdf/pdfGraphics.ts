@@ -107,8 +107,6 @@ function shapeStyle(hasFill: boolean, hasStroke: boolean): 'F' | 'S' | 'FD' | nu
   return null;
 }
 
-let gradientSeq = 0;
-
 /**
  * jsPDF only exposes addShadingPattern in advanced API mode, so the
  * registration is fenced off and the painting stays in compatibility mode.
@@ -127,7 +125,7 @@ export function registerGradient(
   });
   const k = doc.internal.scaleFactor;
   const pageHeight = doc.internal.pageSize.getHeight();
-  const key = `pricetag-gradient-${(gradientSeq += 1)}`;
+  const key = `pricetag-gradient-${crypto.randomUUID()}`;
   const from = colorRgb(gradient.from) ?? [255, 255, 255];
   const to = colorRgb(gradient.to) ?? [255, 255, 255];
   doc.advancedAPI(() => {

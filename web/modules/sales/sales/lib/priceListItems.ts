@@ -25,10 +25,8 @@ export interface ItemDraft {
   readonly tiers: readonly TierDraft[];
 }
 
-let seq = 0;
 export function nextKey(prefix: string): string {
-  seq += 1;
-  return `${prefix}${seq}`;
+  return `${prefix}-${crypto.randomUUID()}`;
 }
 
 const str = (value: unknown): string => {

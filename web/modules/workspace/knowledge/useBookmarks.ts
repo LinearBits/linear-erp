@@ -4,6 +4,8 @@ import {
   createModuleStateStore,
   readAccountLocalItem,
 } from '@/lib/persistence/moduleState';
+import { createRuntimeToken, type AppRuntime } from '@/lib/runtime/appRuntimeTypes';
+import { useAppRuntime } from '@/lib/runtime/RuntimeContext';
 import { currentAccountSession, subscribeAccountSession } from '@/lib/session/accountSession';
 import { useErpSession } from '@erp/hooks/useErpSession';
 import { BOOKMARKS_PREFIX, bookmarksKey, parseBookmarks, toggleBookmark } from './lib/bookmarks';
@@ -11,14 +13,24 @@ import { BOOKMARKS_PREFIX, bookmarksKey, parseBookmarks, toggleBookmark } from '
 const ERP_KNOWLEDGE_CLOUD_EXTENSION = 'erp-knowledge';
 const stateStore = createModuleStateStore(ERP_KNOWLEDGE_CLOUD_EXTENSION);
 
-/**
- * The reader's saved articles for the open workspace and company, in this
- * browser; tabs stay in step through the `storage` event.
- */
+interface BookmarksStore {
+  readonly cache: Map<string, { raw: string | null; list: readonly string[] }>;
+  readonly listeners: Set<() => void>;
+}
 
 const NONE: readonly string[] = [];
-const cache = new Map<string, { raw: string | null; list: readonly string[] }>();
-const listeners = new Set<() => void>();
+const BOOKMARKS_TOKEN = createRuntimeToken<BookmarksStore>('erp:knowledge-bookmarks');
+
+function getStore(runtime: AppRuntime): BookmarksStore {
+  return runtime.get(BOOKMARKS_TOKEN, (rt) => {
+    const store: BookmarksStore = { cache: new Map(), listeners: new Set() };
+    rt.onAccountReset(() => {
+      store.cache.clear();
+      for (const listener of store.listeners) listener();
+    });
+    return store;
+  });
+}
 
 function localStore(): Storage | null {
   try {
@@ -32,29 +44,27 @@ function readLocal(baseKey: string, accountId: string | null): string | null {
   return readAccountLocalItem(localStore(), baseKey, accountId);
 }
 
-function snapshot(baseKey: string, accountId: string | null): readonly string[] {
+function snapshot(
+  store: BookmarksStore,
+  baseKey: string,
+  accountId: string | null,
+): readonly string[] {
   const key = accountLocalKey(baseKey, accountId);
   const raw = readLocal(baseKey, accountId);
-  const hit = cache.get(key);
+  const hit = store.cache.get(key);
   if (hit && hit.raw === raw) return hit.list;
   const list = parseBookmarks(raw);
-  cache.set(key, { raw, list });
+  store.cache.set(key, { raw, list });
   return list;
 }
 
-function subscribe(listener: () => void) {
-  listeners.add(listener);
-  const onStorage = (event: StorageEvent) => {
-    if (event.key?.startsWith(BOOKMARKS_PREFIX)) listener();
-  };
-  window.addEventListener('storage', onStorage);
-  return () => {
-    listeners.delete(listener);
-    window.removeEventListener('storage', onStorage);
-  };
-}
-
+/**
+ * The reader's saved articles for the open workspace and company, in this
+ * browser; tabs stay in step through the `storage` event.
+ */
 export function useBookmarks(): readonly [readonly string[], (id: string) => void] {
+  const runtime = useAppRuntime();
+  const store = getStore(runtime);
   const session = useErpSession();
   const accountId = useSyncExternalStore(
     subscribeAccountSession,
@@ -73,41 +83,56 @@ export function useBookmarks(): readonly [readonly string[], (id: string) => voi
       );
       if (remoteList.length === 0) return;
       const key = accountLocalKey(baseKey, hydratedAccountId);
-      const localList = snapshot(baseKey, hydratedAccountId);
+      const localList = snapshot(store, baseKey, hydratedAccountId);
       const merged = [...new Set([...localList, ...remoteList])];
       if (merged.length === localList.length) return;
       const raw = JSON.stringify(merged);
       try {
         window.localStorage.setItem(key, raw);
-        cache.set(key, { raw, list: merged });
+        store.cache.set(key, { raw, list: merged });
       } catch {
-        cache.set(key, { raw: readLocal(baseKey, hydratedAccountId), list: merged });
+        store.cache.set(key, { raw: readLocal(baseKey, hydratedAccountId), list: merged });
       }
-      for (const listener of listeners) listener();
+      for (const listener of store.listeners) listener();
     });
-  }, [baseKey, cloudKey]);
+  }, [store, baseKey, cloudKey]);
+
+  const subscribe = useCallback(
+    (listener: () => void) => {
+      store.listeners.add(listener);
+      const onStorage = (event: StorageEvent) => {
+        if (event.key?.startsWith(BOOKMARKS_PREFIX)) listener();
+      };
+      window.addEventListener('storage', onStorage);
+      return () => {
+        store.listeners.delete(listener);
+        window.removeEventListener('storage', onStorage);
+      };
+    },
+    [store],
+  );
 
   const list = useSyncExternalStore(
     subscribe,
-    () => snapshot(baseKey, accountId),
+    () => snapshot(store, baseKey, accountId),
     () => NONE,
   );
   const toggle = useCallback(
     (id: string) => {
       const key = accountLocalKey(baseKey, accountId);
-      const next = toggleBookmark(snapshot(baseKey, accountId), id);
+      const next = toggleBookmark(snapshot(store, baseKey, accountId), id);
       const raw = JSON.stringify(next);
       try {
         window.localStorage.setItem(key, raw);
-        cache.set(key, { raw, list: next });
+        store.cache.set(key, { raw, list: next });
       } catch {
         // Private mode or a full quota: keep the change for this tab only.
-        cache.set(key, { raw: readLocal(baseKey, accountId), list: next });
+        store.cache.set(key, { raw: readLocal(baseKey, accountId), list: next });
       }
       stateStore.scheduleWrite(cloudKey, next);
-      for (const listener of listeners) listener();
+      for (const listener of store.listeners) listener();
     },
-    [baseKey, accountId, cloudKey],
+    [store, baseKey, accountId, cloudKey],
   );
   return [list, toggle] as const;
 }

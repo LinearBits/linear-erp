@@ -1,6 +1,13 @@
 import { useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { AlertTriangle, CalendarDays, Clock, Hourglass, Users, Wallet } from 'lucide-react';
+import {
+  AlertTriangleIcon,
+  CalendarDaysIcon,
+  ClockIcon,
+  HourglassIcon,
+  UsersIcon,
+  WalletIcon,
+} from 'lucide-react';
 import { chromeText, cn, Field, Meter, TextInput } from '@linearbits/sdk/ui';
 import { dayMediumLabel, isIsoDay, localIsoDay } from '@erp/kit/days';
 import { currencyMinorUnits, formatCount, formatMoney, formatPercent } from '@erp/kit/format';
@@ -147,7 +154,7 @@ export function AgingReportView({ side }: { readonly side: OpenItemSide }) {
 
   return (
     <ErpPage
-      icon={Hourglass}
+      icon={HourglassIcon}
       eyebrow="Finance"
       title={copy.title}
       description={copy.description}
@@ -222,19 +229,19 @@ export function AgingReportView({ side }: { readonly side: OpenItemSide }) {
         ) : (
           <KpiRow label={`${copy.title} summary`} busy={report.loading || openItems.loading}>
             <StatTile
-              icon={Wallet}
+              icon={WalletIcon}
               label="Outstanding"
               value={money(outstanding)}
               hint={dayMediumLabel(asOf)}
             />
             <StatTile
-              icon={Clock}
+              icon={ClockIcon}
               label="Not yet due"
               value={money(columnTotals[0] ?? 0)}
               tone="good"
             />
             <StatTile
-              icon={AlertTriangle}
+              icon={AlertTriangleIcon}
               label="Past due"
               value={money(overdue)}
               tone={overdue > 0.005 ? 'bad' : 'neutral'}
@@ -245,12 +252,12 @@ export function AgingReportView({ side }: { readonly side: OpenItemSide }) {
               }
             />
             <StatTile
-              icon={CalendarDays}
+              icon={CalendarDaysIcon}
               label={`Over ${limits[limits.length - 1] ?? 90} days`}
               value={money(oldest)}
               tone={oldest > 0.005 ? 'bad' : 'neutral'}
             />
-            <StatTile icon={Users} label={`${copy.party}s`} value={formatCount(rows.length)} />
+            <StatTile icon={UsersIcon} label={`${copy.party}s`} value={formatCount(rows.length)} />
           </KpiRow>
         )}
 
@@ -324,7 +331,7 @@ export function AgingReportView({ side }: { readonly side: OpenItemSide }) {
                         clearLabel: 'Show every balance',
                       })
                     : {
-                        icon: <Users />,
+                        icon: <UsersIcon />,
                         title: copy.empty,
                         hint: 'Pick another day, or check back once documents are issued.',
                       }

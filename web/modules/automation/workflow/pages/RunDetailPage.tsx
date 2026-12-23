@@ -1,6 +1,13 @@
 import { useCallback, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { ArrowLeft, CircleStop, Info, PlayCircle, RotateCcw, Workflow } from 'lucide-react';
+import {
+  ArrowLeftIcon,
+  CircleStopIcon,
+  InfoIcon,
+  PlayCircleIcon,
+  RotateCcwIcon,
+  WorkflowIcon,
+} from 'lucide-react';
 import { Btn, chromeText, cn, EmptyState, Notice, useToast } from '@linearbits/sdk/ui';
 import { erpModulePath } from '@erp/erpPaths';
 import { ButtonLink } from '@erp/components/ButtonLink';
@@ -126,7 +133,7 @@ export default function RunDetailPage() {
     <ButtonLink
       to={erpModulePath('workflow', 'executions')}
       variant="quiet"
-      icon={<ArrowLeft aria-hidden="true" className="size-3.5 rtl:-scale-x-100" />}
+      icon={<ArrowLeftIcon aria-hidden="true" className="size-3.5 rtl:-scale-x-100" />}
     >
       All runs
     </ButtonLink>
@@ -134,7 +141,7 @@ export default function RunDetailPage() {
 
   if (!run) {
     return (
-      <ErpPage icon={PlayCircle} eyebrow="Runs" title="Workflow run" actions={back} fill>
+      <ErpPage icon={PlayCircleIcon} eyebrow="Runs" title="Workflow run" actions={back} fill>
         {resource.error ? (
           <div className="flex flex-1 items-center justify-center p-8">
             <LoadFailed
@@ -164,7 +171,7 @@ export default function RunDetailPage() {
 
   return (
     <ErpPage
-      icon={PlayCircle}
+      icon={PlayCircleIcon}
       eyebrow="Runs"
       title={name}
       description={`${runHeadline(run.mode)}, ${started ? `started ${started}` : 'not started yet'}.`}
@@ -175,7 +182,7 @@ export default function RunDetailPage() {
             <ButtonLink
               to={erpModulePath('workflow', `canvas/${encodeURIComponent(run.workflowId)}`)}
               variant="quiet"
-              icon={<Workflow aria-hidden="true" className="size-3.5" />}
+              icon={<WorkflowIcon aria-hidden="true" className="size-3.5" />}
             >
               Open workflow
             </ButtonLink>
@@ -184,7 +191,7 @@ export default function RunDetailPage() {
           {mayRun && canCancelRun(run.status) && (
             <Btn
               variant="ghost"
-              icon={<CircleStop aria-hidden="true" className="size-3.5" />}
+              icon={<CircleStopIcon aria-hidden="true" className="size-3.5" />}
               disabled={busy !== null}
               loading={busy === 'cancel'}
               onClick={() => setConfirmCancel(true)}
@@ -197,7 +204,7 @@ export default function RunDetailPage() {
               {failed && run.mode !== 'event' && (
                 <Btn
                   variant="ghost"
-                  icon={<RotateCcw aria-hidden="true" className="size-3.5" />}
+                  icon={<RotateCcwIcon aria-hidden="true" className="size-3.5" />}
                   disabled={busy !== null && busy !== 'retry-failed'}
                   loading={busy === 'retry-failed'}
                   onClick={() => void retry(run, 'failed')}
@@ -208,7 +215,7 @@ export default function RunDetailPage() {
               <Btn
                 ref={retryRef}
                 variant="primary"
-                icon={<RotateCcw aria-hidden="true" className="size-3.5" />}
+                icon={<RotateCcwIcon aria-hidden="true" className="size-3.5" />}
                 disabled={busy !== null && busy !== 'retry'}
                 loading={busy === 'retry'}
                 onClick={() => void retry(run, 'start')}
@@ -299,7 +306,7 @@ export default function RunDetailPage() {
           {steps.length === 0 ? (
             <EmptyState
               className="py-8"
-              icon={<Info />}
+              icon={<InfoIcon />}
               title={live ? 'The run has not reported a step yet.' : 'This run reported no steps.'}
               action={
                 !live && run.workflowId ? (

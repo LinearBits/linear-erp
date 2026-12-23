@@ -7,7 +7,7 @@ import './cron.css';
 import { isValidZone } from '../epoch/time-extras';
 import { isTypingTarget } from '@erp/components/pageKeys';
 import { PanelBoundary } from '@erp/components/PanelBoundary';
-import { Check, TriangleAlert } from 'lucide-react';
+import { CheckIcon, TriangleAlertIcon } from 'lucide-react';
 import {
   bumpToken,
   FIELDS,
@@ -269,12 +269,12 @@ export default function CronStudio({ Frame = BareFrame }: { readonly Frame?: Too
           <div className="wrap">
             {deployTzMismatch ? (
               <p className="tz-note is-err">
-                <TriangleAlert size={12} aria-hidden="true" />
+                <TriangleAlertIcon size={12} aria-hidden="true" />
                 Preview uses {zone}; copy is blocked until you select {DEPLOY_TZ} (deploy timezone).
               </p>
             ) : tzDelta ? (
               <p className="tz-note">
-                <TriangleAlert size={12} aria-hidden="true" />
+                <TriangleAlertIcon size={12} aria-hidden="true" />
                 {tzDelta}
               </p>
             ) : null}
@@ -370,7 +370,7 @@ export default function CronStudio({ Frame = BareFrame }: { readonly Frame?: Too
           <div className="toast" role="status" aria-live="polite" data-print="hide">
             {toast ? (
               <>
-                <Check size={15} aria-hidden="true" />
+                <CheckIcon size={15} aria-hidden="true" />
                 {toast}
               </>
             ) : null}

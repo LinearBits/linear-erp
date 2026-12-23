@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react';
-import { Code2, Play } from 'lucide-react';
+import { Code2Icon, PlayIcon } from 'lucide-react';
 import { announce, Btn, useToast } from '@linearbits/sdk/ui';
 import { createEntity, deleteEntity, listEntities, updateEntity } from '@erp-platform/api/client';
 import { invalidateErpResources, useErpResource } from '@erp-platform/api/useErpResource';
@@ -225,7 +225,7 @@ export default function EdgeFunctionsPage() {
 
   return (
     <ErpPage
-      icon={Code2}
+      icon={Code2Icon}
       eyebrow="Automation"
       title="Edge functions studio"
       description="Author, version, and invoke custom JavaScript handlers directly inside the unified ERP runtime."
@@ -247,7 +247,7 @@ export default function EdgeFunctionsPage() {
               variant="primary"
               loading={runner.running}
               disabled={!target}
-              icon={<Play className="size-3.5" />}
+              icon={<PlayIcon className="size-3.5" />}
               onClick={() => void invoke()}
             >
               Invoke

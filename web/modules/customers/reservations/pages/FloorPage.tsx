@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { LayoutGrid, List, Radio } from 'lucide-react';
+import { LayoutGridIcon, ListIcon, RadioIcon } from 'lucide-react';
 import { Btn, chromeText, cn, Notice, TextInput } from '@linearbits/sdk/ui';
 import { erpModulePath } from '@erp/erpPaths';
 import { addDays, dayLongLabel, isIsoDay, localIsoDay } from '@erp/kit/days';
@@ -60,8 +60,8 @@ const TIME_PARAM = /^\d{2}:\d{2}$/;
 
 const FLOOR_VIEWS: readonly FloorView[] = ['tables', 'list'];
 const FLOOR_VIEW_OPTIONS = [
-  { value: 'tables', label: 'Tables', icon: LayoutGrid },
-  { value: 'list', label: 'List', icon: List },
+  { value: 'tables', label: 'Tables', icon: LayoutGridIcon },
+  { value: 'list', label: 'List', icon: ListIcon },
 ] as const;
 
 const SHEET_FIELDS: readonly ErpEntityField[] = [
@@ -191,7 +191,7 @@ export default function FloorPage() {
 
   return (
     <ErpPage
-      icon={LayoutGrid}
+      icon={LayoutGridIcon}
       eyebrow="Reservations"
       title="Floor plan"
       description="Which tables are free at a time, and the day's bookings. A booking holds one table of its layout for as long as your seating rule gives the party, or two hours."
@@ -229,7 +229,7 @@ export default function FloorPage() {
                   )}
                   title="Follows the clock and re-reads bookings every minute."
                 >
-                  <Radio aria-hidden="true" className="size-3" />
+                  <RadioIcon aria-hidden="true" className="size-3" />
                   Live · {formatTime(now)}
                 </span>
               ) : (

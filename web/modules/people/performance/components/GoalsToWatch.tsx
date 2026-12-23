@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { Link } from 'react-router-dom';
-import { Flag } from 'lucide-react';
+import { FlagIcon } from 'lucide-react';
 import {
   announce,
   Btn,
@@ -146,7 +146,7 @@ export function GoalsToWatch({
   return (
     <ErpSection
       title="Goals to watch"
-      icon={Flag}
+      icon={FlagIcon}
       landmark
       count={loaded ? watch.length : undefined}
       resetKeys={[watch]}
@@ -175,7 +175,7 @@ export function GoalsToWatch({
           />
           {watch.length === 0 ? (
             <EmptyState
-              icon={<Flag />}
+              icon={<FlagIcon />}
               title="No active goals"
               hint="Set a goal and activate it to track it here."
               action={

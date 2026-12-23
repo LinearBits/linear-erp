@@ -1,9 +1,9 @@
 import {
-  CalendarCheck,
-  CalendarClock,
-  CalendarX2,
-  Clock,
-  UserX,
+  CalendarCheckIcon,
+  CalendarClockIcon,
+  CalendarX2Icon,
+  ClockIcon,
+  UserXIcon,
   type LucideIcon,
 } from 'lucide-react';
 import { formatCount, formatPercent } from '@erp/kit/format';
@@ -31,20 +31,20 @@ function statTiles(stats: BookingStats, view: CalendarView, isToday: boolean): r
       label: totalLabel(view, isToday),
       value: formatCount(stats.total),
       hint: `${formatCount(stats.confirmed)} confirmed`,
-      icon: CalendarCheck,
+      icon: CalendarCheckIcon,
     },
     {
       label: 'To confirm',
       value: formatCount(stats.unconfirmed),
       hint: 'Draft or scheduled',
-      icon: CalendarClock,
+      icon: CalendarClockIcon,
       ...(stats.unconfirmed > 0 ? { tone: 'warn' as const } : {}),
     },
     {
       label: 'Still to come',
       value: formatCount(stats.upcoming),
       hint: 'Open and not started',
-      icon: Clock,
+      icon: ClockIcon,
     },
     {
       label: 'No-shows',
@@ -53,14 +53,14 @@ function statTiles(stats: BookingStats, view: CalendarView, isToday: boolean): r
         stats.noShowRate === null
           ? 'None due yet'
           : `${formatPercent(stats.noShowRate * 100, 0)} of visits due`,
-      icon: UserX,
+      icon: UserXIcon,
       ...(stats.noShow > 0 ? { tone: 'bad' as const } : {}),
     },
     {
       label: 'Cancelled',
       value: formatCount(stats.cancelled),
       hint: `${formatCount(stats.completed)} completed`,
-      icon: CalendarX2,
+      icon: CalendarX2Icon,
     },
   ];
 }

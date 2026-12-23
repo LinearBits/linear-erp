@@ -1,6 +1,12 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ExternalLink, Play, RefreshCw, Sparkles, Workflow } from 'lucide-react';
+import {
+  ExternalLinkIcon,
+  PlayIcon,
+  RefreshCwIcon,
+  SparklesIcon,
+  WorkflowIcon,
+} from 'lucide-react';
 import { Btn, Chip, chromeText, cn, EmptyState, useToast } from '@linearbits/sdk/ui';
 import { erpModulePath } from '@erp/erpPaths';
 import type { ErpRecord } from '@erp/kit/entity';
@@ -143,7 +149,7 @@ export function EntityAutomationsSheet({
         <>
           <Btn
             variant="quiet"
-            icon={<RefreshCw className="size-3.5" />}
+            icon={<RefreshCwIcon className="size-3.5" />}
             onClick={() => {
               workflows.reload();
               rules.reload();
@@ -156,7 +162,7 @@ export function EntityAutomationsSheet({
             to={erpModulePath('workflow')}
             className="inline-flex h-8 items-center gap-1.5 rounded-[var(--radius)] border border-edge bg-panel px-3 text-xs font-medium text-ink hover:bg-panel2"
           >
-            <Workflow className="size-3.5" aria-hidden="true" />
+            <WorkflowIcon className="size-3.5" aria-hidden="true" />
             Open Workflows
           </Link>
         </>
@@ -177,7 +183,7 @@ export function EntityAutomationsSheet({
           ) : (workflows.data ?? []).length === 0 ? (
             <EmptyState
               className="py-5"
-              icon={<Workflow />}
+              icon={<WorkflowIcon />}
               title={`No workflows target ${entity}`}
               hint="Create an event-driven workflow in Automation → Workflows to react to changes here."
             />
@@ -200,7 +206,7 @@ export function EntityAutomationsSheet({
                         size="xs"
                         variant="ghost"
                         disabled={runningId === wf.id}
-                        icon={<Play className="size-3" />}
+                        icon={<PlayIcon className="size-3" />}
                         onClick={() => void runWorkflow(wf)}
                       >
                         Run
@@ -210,7 +216,7 @@ export function EntityAutomationsSheet({
                       to={workflowDesignerPath(wf.id)}
                       className="inline-flex h-7 items-center gap-1 rounded-[var(--radius)] border border-edge bg-panel2 px-2 text-xs text-ink2 hover:text-ink"
                     >
-                      <ExternalLink className="size-3" aria-hidden="true" />
+                      <ExternalLinkIcon className="size-3" aria-hidden="true" />
                       Edit
                     </Link>
                   </div>
@@ -268,7 +274,7 @@ export function EntityAutomationsSheet({
                       )}
                       className="inline-flex h-7 shrink-0 items-center gap-1 rounded-[var(--radius)] border border-edge bg-panel2 px-2 text-xs text-ink2 hover:text-ink"
                     >
-                      <Sparkles className="size-3" aria-hidden="true" />
+                      <SparklesIcon className="size-3" aria-hidden="true" />
                       Open rule
                     </Link>
                   </li>
@@ -312,7 +318,7 @@ export function EntityAutomationsSheet({
                       to={ruleStudioPath(rule.key)}
                       className="inline-flex h-7 items-center gap-1 rounded-[var(--radius)] border border-edge bg-panel2 px-2 text-xs text-ink2 hover:text-ink"
                     >
-                      <Sparkles className="size-3" aria-hidden="true" />
+                      <SparklesIcon className="size-3" aria-hidden="true" />
                       Rules Studio
                     </Link>
                   </li>
@@ -402,7 +408,7 @@ export function RecordAutomationsButton({
     <>
       <Btn
         variant="ghost"
-        icon={<Workflow aria-hidden="true" className="size-3.5" />}
+        icon={<WorkflowIcon aria-hidden="true" className="size-3.5" />}
         title="Workflows, business rules and runs for this record"
         onClick={() => setOpen(true)}
       >

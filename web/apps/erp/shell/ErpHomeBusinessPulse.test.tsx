@@ -2,7 +2,13 @@
  * @vitest-environment happy-dom
  */
 import { cleanup, render, screen } from '@testing-library/react';
-import { Boxes, Coins, LayoutDashboard, ShoppingCart, Users } from 'lucide-react';
+import {
+  BoxesIcon,
+  CoinsIcon,
+  LayoutDashboardIcon,
+  ShoppingCartIcon,
+  UsersIcon,
+} from 'lucide-react';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { PlatformModule } from '@linearbits/sdk';
@@ -41,32 +47,32 @@ const MODULES: PlatformModule[] = [
     id: 'dashboard',
     title: 'Dashboard',
     category: 'Overview',
-    icon: LayoutDashboard,
+    icon: LayoutDashboardIcon,
   } as unknown as PlatformModule,
   {
     id: 'sales',
     title: 'Sales',
     category: 'Sales',
-    icon: ShoppingCart,
+    icon: ShoppingCartIcon,
     entities: [{ id: 'orders', label: 'Orders', title: 'Orders', fields: [] }],
   } as unknown as PlatformModule,
   {
     id: 'inventory',
     title: 'Inventory',
     category: 'Operations',
-    icon: Boxes,
+    icon: BoxesIcon,
   } as unknown as PlatformModule,
   {
     id: 'finance',
     title: 'Finance',
     category: 'Finance',
-    icon: Coins,
+    icon: CoinsIcon,
   } as unknown as PlatformModule,
   {
     id: 'customers',
     title: 'Customers',
     category: 'Customers',
-    icon: Users,
+    icon: UsersIcon,
   } as unknown as PlatformModule,
 ];
 

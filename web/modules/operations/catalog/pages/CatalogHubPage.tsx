@@ -1,6 +1,15 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Layers, Package, PackageSearch, Plus, Table2, Tag, Tags, Upload } from 'lucide-react';
+import {
+  LayersIcon,
+  PackageIcon,
+  PackageSearchIcon,
+  PlusIcon,
+  Table2Icon,
+  TagIcon,
+  TagsIcon,
+  UploadIcon,
+} from 'lucide-react';
 import { Btn, chromeText, cn, Pager, Skeleton } from '@linearbits/sdk/ui';
 import { erpModulePath } from '@erp/erpPaths';
 import { formatCount, showingOf } from '@erp/kit/format';
@@ -167,7 +176,7 @@ export default function CatalogHubPage() {
   };
 
   const empty = {
-    icon: <PackageSearch />,
+    icon: <PackageSearchIcon />,
     title: 'The catalog is empty',
     hint: 'Add your first product in the table view; it appears here with its price and stock.',
     ...(can('product:create')
@@ -175,7 +184,7 @@ export default function CatalogHubPage() {
           action: (
             <ButtonLink
               to={`${erpModulePath('catalog', 'products')}?new=1`}
-              icon={<Plus aria-hidden="true" className="size-3.5" />}
+              icon={<PlusIcon aria-hidden="true" className="size-3.5" />}
             >
               Add a product
             </ButtonLink>
@@ -186,7 +195,7 @@ export default function CatalogHubPage() {
 
   return (
     <ErpPage
-      icon={Package}
+      icon={PackageIcon}
       eyebrow="Catalog"
       title="Catalog"
       description="Everything you sell or stock, at a glance: price, what is on hand, and whether it is on sale."
@@ -196,7 +205,7 @@ export default function CatalogHubPage() {
             <Btn
               size="sm"
               variant="quiet"
-              icon={<Layers className="size-3.5" />}
+              icon={<LayersIcon className="size-3.5" />}
               onClick={() => setBulkOpen(true)}
             >
               {`Bulk edit (${formatCount(ids.length)})`}
@@ -204,21 +213,21 @@ export default function CatalogHubPage() {
           )}
           <ButtonLink
             to={erpModulePath('catalog', 'products')}
-            icon={<Table2 aria-hidden="true" className="size-3.5" />}
+            icon={<Table2Icon aria-hidden="true" className="size-3.5" />}
           >
             Table view
           </ButtonLink>
           <ButtonLink
             to={`${erpModulePath('catalog', 'labels')}${ids.length ? `?ids=${ids.slice(0, 50).join(',')}` : ''}`}
             title="Print labels for the products on this page"
-            icon={<Tag aria-hidden="true" className="size-3.5" />}
+            icon={<TagIcon aria-hidden="true" className="size-3.5" />}
           >
             Labels
           </ButtonLink>
           <ButtonLink
             to={erpModulePath('price-tags', 'products')}
             title="Design price tags, shelf signs, and retail promotions in PriceTag Studio"
-            icon={<Tags aria-hidden="true" className="size-3.5" />}
+            icon={<TagsIcon aria-hidden="true" className="size-3.5" />}
           >
             PriceTag Studio
           </ButtonLink>
@@ -231,7 +240,7 @@ export default function CatalogHubPage() {
             <ButtonLink
               to={erpModulePath('catalog', 'import')}
               title="Bulk upload products from CSV or Excel"
-              icon={<Upload aria-hidden="true" className="size-3.5" />}
+              icon={<UploadIcon aria-hidden="true" className="size-3.5" />}
             >
               Import
             </ButtonLink>

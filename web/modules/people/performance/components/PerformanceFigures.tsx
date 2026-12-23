@@ -1,4 +1,4 @@
-import { ClipboardCheck, Flag, Gauge, Hourglass, Star } from 'lucide-react';
+import { ClipboardCheckIcon, FlagIcon, GaugeIcon, HourglassIcon, StarIcon } from 'lucide-react';
 import { countOf, formatCount, formatDecimal, formatPercent } from '@erp/kit/format';
 import { KpiStripSkeleton } from '@erp/components/CommerceBlocks';
 import { StatTile, StatTileSkeleton } from '@erp/components/charts/StatParts';
@@ -40,7 +40,7 @@ export function PerformanceFigures({
             label="Active goals"
             value={formatCount(goals.byStatus.active)}
             hint={`${formatCount(goals.byStatus.draft)} in draft`}
-            icon={Flag}
+            icon={FlagIcon}
             to={`${goalsPath}?status=active`}
           />
           <StatTile
@@ -48,7 +48,7 @@ export function PerformanceFigures({
             value={formatCount(goals.overdue)}
             hint="Active past their due date"
             tone={goals.overdue > 0 ? 'bad' : 'neutral'}
-            icon={Hourglass}
+            icon={HourglassIcon}
             to={`${goalsPath}?status=active&sort=due_date`}
           />
           <StatTile
@@ -64,7 +64,7 @@ export function PerformanceFigures({
             }
             hint={`${formatCount(goals.byStatus.completed)} completed of live goals`}
             tone={goals.completionRate !== null ? 'good' : 'neutral'}
-            icon={Gauge}
+            icon={GaugeIcon}
             to={`${goalsPath}?status=completed`}
           />
         </>
@@ -79,7 +79,7 @@ export function PerformanceFigures({
               value={formatCount(reviews.awaiting)}
               hint={year ? `Reviews ending ${year}` : 'Submitted reviews'}
               tone={reviews.awaiting > 0 ? 'warn' : 'neutral'}
-              icon={ClipboardCheck}
+              icon={ClipboardCheckIcon}
               to={`${reviewsPath}?status=submitted`}
             />
             <StatTile
@@ -88,7 +88,7 @@ export function PerformanceFigures({
                 reviews.scores.average === null ? '—' : formatDecimal(reviews.scores.average, 1)
               }
               hint={`Out of 5, from ${countOf(reviews.scores.scored, 'scored review')}`}
-              icon={Star}
+              icon={StarIcon}
             />
           </>
         ) : (

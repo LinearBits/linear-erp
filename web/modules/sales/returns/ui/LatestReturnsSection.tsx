@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { List, RotateCcw, Rows3 } from 'lucide-react';
+import { ListIcon, RotateCcwIcon, Rows3Icon } from 'lucide-react';
 import { Btn, chromeText, cn, EmptyState, focusRing, Skeleton } from '@linearbits/sdk/ui';
 import { erpModulePath } from '@erp/erpPaths';
 import type { ErpRecord } from '@erp/kit/entity';
@@ -83,14 +83,14 @@ export function LatestReturnsSection({
   const hiddenOnly = rows.length > 0 && shown.length === 0;
   const empty = hiddenOnly
     ? noMatchesEmpty({
-        icon: <RotateCcw />,
+        icon: <RotateCcwIcon />,
         title: 'No standing returns in this window',
         hint: 'Every return in this window was voided.',
         clearLabel: 'Show voided returns',
         onClear: () => onShowVoided(true),
       })
     : {
-        icon: <RotateCcw />,
+        icon: <RotateCcwIcon />,
         title: 'No returns in this window',
         hint: 'Returns are rung up at the till against the original sale.',
         action: onWiden && (
@@ -136,7 +136,7 @@ export function LatestReturnsSection({
   return (
     <ErpSection
       title="Latest returns"
-      icon={RotateCcw}
+      icon={RotateCcwIcon}
       count={count}
       resetKeys={[...(resetKeys ?? []), view, showVoided]}
       description="An invoice’s page lists the credit notes raised against it and the returns of its sale."
@@ -149,8 +149,8 @@ export function LatestReturnsSection({
             value={view}
             onChange={setView}
             options={[
-              { value: 'list', label: 'List', icon: List },
-              { value: 'table', label: 'Table', icon: Rows3 },
+              { value: 'list', label: 'List', icon: ListIcon },
+              { value: 'table', label: 'Table', icon: Rows3Icon },
             ]}
           />
           <SeeAll to={REFUNDS}>All returns</SeeAll>

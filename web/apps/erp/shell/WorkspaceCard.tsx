@@ -1,5 +1,12 @@
 import { useState } from 'react';
-import { ArrowRight, Building2, Check, Copy, ExternalLink, MonitorSmartphone } from 'lucide-react';
+import {
+  ArrowRightIcon,
+  Building2Icon,
+  CheckIcon,
+  CopyIcon,
+  ExternalLinkIcon,
+  MonitorSmartphoneIcon,
+} from 'lucide-react';
 import { Btn, Chip, chromeText, cn, Field, INPUT_CLS } from '@linearbits/sdk/ui';
 import type { ErpWorkspaceSelection } from '@erp-platform/api/session';
 import { humanize } from '@erp/kit/entity';
@@ -78,7 +85,7 @@ export function WorkspaceCard({
             aria-hidden="true"
             className="grid size-9 shrink-0 place-items-center rounded-[var(--radius)] border border-border-default bg-surface-75 text-xs font-medium text-foreground-light"
           >
-            {initials || <Building2 className="size-4" strokeWidth={1.5} />}
+            {initials || <Building2Icon className="size-4" strokeWidth={1.5} />}
           </span>
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-1.5">
@@ -108,13 +115,18 @@ export function WorkspaceCard({
             </p>
           </div>
           <button
+            tabIndex={0}
             type="button"
             onClick={() => void copyId()}
             title="Copy workspace ID"
             aria-label={`Copy ID for ${workspace.tenantName}`}
             className="grid size-7 shrink-0 place-items-center rounded-[var(--radius)] text-foreground-lighter transition-colors hover:bg-surface-200 hover:text-foreground"
           >
-            {copied ? <Check className="size-3.5 text-accent" /> : <Copy className="size-3.5" />}
+            {copied ? (
+              <CheckIcon className="size-3.5 text-accent" />
+            ) : (
+              <CopyIcon className="size-3.5" />
+            )}
           </button>
         </header>
         {companyHosts.length > 0 && (
@@ -133,6 +145,7 @@ export function WorkspaceCard({
                   )}
                 >
                   <button
+                    tabIndex={0}
                     type="button"
                     onClick={() => onOpen({ tenantId: workspace.tenantId, companyId: c.id })}
                     className="flex min-w-0 flex-1 items-center gap-2 text-start font-medium text-foreground"
@@ -152,7 +165,7 @@ export function WorkspaceCard({
                       className="inline-flex shrink-0 items-center gap-1 font-mono text-[11px] text-foreground-light transition-colors hover:text-accent-text hover:underline"
                     >
                       {url.replace(/^https?:\/\//, '')}
-                      <ExternalLink aria-hidden="true" className="size-3" />
+                      <ExternalLinkIcon aria-hidden="true" className="size-3" />
                     </a>
                   )}
                 </li>
@@ -219,7 +232,7 @@ export function WorkspaceCard({
         <Btn
           variant={active ? 'primary' : 'quiet'}
           className="erp-directory__open"
-          icon={<ArrowRight className="size-3.5" />}
+          icon={<ArrowRightIcon className="size-3.5" />}
           onClick={() =>
             onOpen({
               tenantId: workspace.tenantId,
@@ -238,7 +251,7 @@ export function WorkspaceCard({
             href={ownAddress(companyHost, ERP_PATHS.posTerminal) ?? ERP_PATHS.posTerminal}
             className="inline-flex h-7 items-center gap-1 rounded-[var(--radius)] border border-border-control bg-control px-2.5 text-xs font-medium text-foreground-light transition-colors hover:border-border-control-hover hover:bg-surface-100 hover:text-foreground"
           >
-            <MonitorSmartphone aria-hidden="true" className="size-3.5" strokeWidth={1.5} />
+            <MonitorSmartphoneIcon aria-hidden="true" className="size-3.5" strokeWidth={1.5} />
             POS Terminal
           </a>
         )}

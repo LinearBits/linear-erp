@@ -1,6 +1,6 @@
 import { useDeferredValue, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { BookOpen, GraduationCap, Sparkles, Users } from 'lucide-react';
+import { BookOpenIcon, GraduationCapIcon, SparklesIcon, UsersIcon } from 'lucide-react';
 import { Btn, chromeText, cn } from '@linearbits/sdk/ui';
 import { collectPages } from '@erp/kit/collectPages';
 import { localIsoDay } from '@erp/kit/days';
@@ -216,14 +216,14 @@ export default function TrainingHubPage() {
 
   return (
     <ErpPage
-      icon={GraduationCap}
+      icon={GraduationCapIcon}
       eyebrow="Training"
       title="Training hub"
       description="The course catalog with each course’s enrollments, and the training that is late or about to lapse."
       actions={
         <>
           {canCreateCourse && (
-            <Btn icon={<Sparkles className="size-3.5" />} onClick={() => setImportOpen(true)}>
+            <Btn icon={<SparklesIcon className="size-3.5" />} onClick={() => setImportOpen(true)}>
               Import from Linear Learn
             </Btn>
           )}
@@ -272,7 +272,7 @@ export default function TrainingHubPage() {
         <ErpGrid as="nav" min="16rem" fit label="Training screens">
           <HubLink
             to={coursesPath()}
-            icon={BookOpen}
+            icon={BookOpenIcon}
             title="Courses"
             hint="Onboarding, compliance, skills, and more"
             meta={courses.data ? formatCount(courseRows.length) : undefined}
@@ -280,7 +280,7 @@ export default function TrainingHubPage() {
           {canEnrollments && (
             <HubLink
               to={enrollmentsPath()}
-              icon={Users}
+              icon={UsersIcon}
               title="Enrollments"
               hint="Who is assigned what, and by when"
               meta={enrollments.data ? formatCount(enrollmentRows.length) : undefined}

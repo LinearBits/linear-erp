@@ -247,7 +247,11 @@ describe('save as template focus', () => {
   });
 
   const SAVE_BUTTON =
-    '<button type="button" class="button button--small design-panel__save-template"';
+    /<button(?: tabindex="(?:0|-1)")? type="button" class="button button--small design-panel__save-template"/;
+  const SAVE_BUTTON_FOCUSED =
+    /<button(?: tabindex="(?:0|-1)")? type="button" class="button button--small design-panel__save-template" autofocus="">/;
+  const SAVE_BUTTON_IDLE =
+    /<button(?: tabindex="(?:0|-1)")? type="button" class="button button--small design-panel__save-template">/;
   const open = (tree: ReactNode) => find(tree, button('Save as template'))!.props.onClick!();
   const form = (tree: ReactNode) => find(tree, (element) => element.type === 'form')!;
   const submit = (tree: ReactNode) => form(tree).props.onSubmit!({ preventDefault() {} });
@@ -262,7 +266,7 @@ describe('save as template focus', () => {
 
   it('gives the button back its focus after Escape or Cancel', () => {
     const opened = workPanel([open]);
-    expect(opened).not.toContain(SAVE_BUTTON);
+    expect(opened).not.toMatch(SAVE_BUTTON);
     expect(opened).toMatch(/<input autofocus=""[^>]*value="Label A"/);
 
     const stopPropagation = vi.fn();
@@ -275,14 +279,14 @@ describe('save as template focus', () => {
         onKeyDown!({ key: 'Escape', stopPropagation });
       },
     ]);
-    expect(escaped).toContain(`${SAVE_BUTTON} autofocus="">`);
+    expect(escaped).toMatch(SAVE_BUTTON_FOCUSED);
     // The phone drawer around the panel stays open.
     expect(stopPropagation).toHaveBeenCalledOnce();
 
     const cancelled = workPanel([open, (tree) => find(tree, button('Cancel'))!.props.onClick!()]);
-    expect(cancelled).toContain(`${SAVE_BUTTON} autofocus="">`);
+    expect(cancelled).toMatch(SAVE_BUTTON_FOCUSED);
     // Nothing asks for focus while the panel simply opens.
-    expect(workPanel([])).toContain(`${SAVE_BUTTON}>`);
+    expect(workPanel([])).toMatch(SAVE_BUTTON_IDLE);
   });
 
   it.each([
@@ -300,7 +304,7 @@ describe('save as template focus', () => {
         find(twinNote(tree).props.action, button(choice))!.props.onClick!();
       },
     ]);
-    expect(html).toContain(`${SAVE_BUTTON} autofocus="">`);
+    expect(html).toMatch(SAVE_BUTTON_FOCUSED);
     expect(html).toContain(note);
     expect(listCustomTemplates(storage).map((entry) => entry.name)).toEqual(
       choice === 'Replace' ? ['Label A'] : ['Label A copy', 'label a'],
@@ -320,7 +324,7 @@ describe('save as template focus', () => {
     ]);
     expect(field.focus).toHaveBeenCalledOnce();
     expect(dismissed).not.toContain('already exists');
-    expect(dismissed).not.toContain(SAVE_BUTTON);
+    expect(dismissed).not.toMatch(SAVE_BUTTON);
 
     storage.failWrites = true;
     const failed = workPanel([
@@ -333,7 +337,7 @@ describe('save as template focus', () => {
     ]);
     expect(field.focus).toHaveBeenCalledTimes(2);
     expect(failed).toContain('There is no room left in browser storage.');
-    expect(failed).not.toContain(SAVE_BUTTON);
+    expect(failed).not.toMatch(SAVE_BUTTON);
   });
 });
 
@@ -347,8 +351,8 @@ describe('panel notes', () => {
         children: 'Too big',
       }),
     );
-    expect(html).toContain(
-      '<button type="button" class="lp-note__dismiss" aria-label="Dismiss message" data-tip="Dismiss">',
+    expect(html).toMatch(
+      /<button(?: tabindex="0")? type="button" class="lp-note__dismiss" aria-label="Dismiss message"(?: tabindex="0")? data-tip="Dismiss">/,
     );
   });
 });

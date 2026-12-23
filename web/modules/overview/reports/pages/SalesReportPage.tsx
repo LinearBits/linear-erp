@@ -1,5 +1,5 @@
 import { useMemo, useState, type ReactNode } from 'react';
-import { BarChart3, PackageSearch } from 'lucide-react';
+import { BarChart3Icon, PackageSearchIcon } from 'lucide-react';
 import { chromeText, cn, EmptyState, Field, INPUT_CLS } from '@linearbits/sdk/ui';
 import { callErpFunction, listEntities } from '@erp-platform/api/client';
 import { DataTable, type DataTableColumn, type SortValue } from '@erp/components/DataTable';
@@ -192,7 +192,7 @@ function ReportBody({
 
       {!view.active ? (
         <EmptyPanel
-          icon={<BarChart3 />}
+          icon={<BarChart3Icon />}
           title={`No sales between ${windowLabel}`}
           hint="Pick another range. Sales and returns booked at the till or in Sales are counted here."
         />
@@ -325,7 +325,7 @@ function ReportBody({
               rowKey={(p, i) => p.id || `${p.name}-${i}`}
               sort={productSort}
               onSort={setProductSort}
-              empty={{ icon: <PackageSearch />, title: 'No products sold' }}
+              empty={{ icon: <PackageSearchIcon />, title: 'No products sold' }}
             />
           </ErpSection>
 
@@ -475,7 +475,7 @@ export default function SalesReportPage() {
   if (!reportWindow) {
     body = (
       <EmptyPanel
-        icon={<BarChart3 />}
+        icon={<BarChart3Icon />}
         title="Pick a range to run the report"
         hint="Choose a preset above, or enter both days of a custom range and run it."
       />
@@ -496,7 +496,7 @@ export default function SalesReportPage() {
 
   return (
     <ErpPage
-      icon={BarChart3}
+      icon={BarChart3Icon}
       eyebrow="Reports"
       title="Sales report"
       description="Sales, returns and takings by hour, day or week across locations, registers, categories, tenders, products and cashiers."

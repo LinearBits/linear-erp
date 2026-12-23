@@ -1,4 +1,6 @@
 import type { jsPDF, TextOptionsLight } from 'jspdf';
+import { createRuntimeToken, type AppRuntime } from '@/lib/runtime/appRuntimeTypes';
+import { currentAppRuntime } from '@/lib/runtime/currentAppRuntime';
 import type {
   FontToken,
   Mm,
@@ -44,20 +46,33 @@ interface RunMetrics {
 }
 
 type PairKerning = NonNullable<TextMeasurer['kerningEm']>;
+type BidiEngineClass = new (options: TextOptionsLight) => {
+  doBidiReorder(text: string, visualToLogical: number[]): string;
+};
+interface PdfTextState {
+  boundKerning: PairKerning | null | undefined;
+  bidiEngineClass: BidiEngineClass | null;
+  glyphProbeDoc: Promise<jsPDF> | null;
+}
+const PDF_TEXT_TOKEN = createRuntimeToken<PdfTextState>('erp:price-tags:pdf-text');
+const getPdfTextState = (runtime: AppRuntime): PdfTextState =>
+  runtime.get(PDF_TEXT_TOKEN, () => ({
+    boundKerning: undefined,
+    bidiEngineClass: null,
+    glyphProbeDoc: null,
+  }));
 
-let boundKerning: PairKerning | null | undefined;
-
-/**
- * The pair kerning PDF text is placed with: tests bind a table, null sets
- * text unkerned, and undefined returns to the screen's own, read through the
- * measurer the layout uses (none outside a browser).
- */
-export function bindPdfKerning(kerning: PairKerning | null | undefined): void {
-  boundKerning = kerning;
+/** Tests bind a table; null sets text unkerned; undefined uses the screen's measurer. */
+export function bindPdfKerning(
+  kerning: PairKerning | null | undefined,
+  runtime: AppRuntime = currentAppRuntime(),
+): void {
+  if (runtime) getPdfTextState(runtime).boundKerning = kerning;
 }
 
-function pdfKerning(): PairKerning | null {
-  if (boundKerning !== undefined) return boundKerning;
+function pdfKerning(runtime: AppRuntime = currentAppRuntime()): PairKerning | null {
+  const bound = getPdfTextState(runtime).boundKerning;
+  if (bound !== undefined) return bound;
   const measurer = defaultMeasurer();
   return measurer.kerningEm?.bind(measurer) ?? null;
 }
@@ -122,21 +137,30 @@ function drawKernedText(
   content![last] = `${content![last]!.slice(0, shown.index)}[<${array}>] TJ\nET`;
 }
 
-interface BidiEngine {
-  doBidiReorder(text: string, visualToLogical: number[]): string;
-}
-
-type BidiEngineClass = new (options: TextOptionsLight) => BidiEngine;
-
-let bidiEngineClass: BidiEngineClass | null = null;
-
 /**
  * jsPDF keeps its bidi engine on the class, out of a document's reach. Marks
  * lifted out of shaped Arabic need it to find where their base glyph lands.
  */
-export function bindPdfBidiEngine(jsPDFClass: unknown): void {
-  bidiEngineClass =
+export function bindPdfBidiEngine(
+  jsPDFClass: unknown,
+  runtime: AppRuntime = currentAppRuntime(),
+): void {
+  const engine =
     (jsPDFClass as { __bidiEngine__?: BidiEngineClass | undefined }).__bidiEngine__ ?? null;
+  if (runtime) getPdfTextState(runtime).bidiEngineClass = engine;
+}
+
+function bidiEngineFor(
+  doc: jsPDF,
+  runtime: AppRuntime = currentAppRuntime(),
+): BidiEngineClass | null {
+  if (runtime) {
+    const bound = getPdfTextState(runtime).bidiEngineClass;
+    if (bound) return bound;
+  }
+  return (
+    (doc.constructor as { __bidiEngine__?: BidiEngineClass | undefined }).__bidiEngine__ ?? null
+  );
 }
 
 /**
@@ -150,13 +174,15 @@ function drawPdfMarks(
   x: Mm,
   y: Mm,
   emMm: Mm,
+  runtime: AppRuntime = currentAppRuntime(),
 ): void {
   if (shaped.marks.length === 0) return;
   const visualToLogical: number[] = [];
-  const visual = bidiEngineClass
-    ? new bidiEngineClass(options).doBidiReorder(shaped.text, visualToLogical)
+  const BidiEngineCtor = bidiEngineFor(doc, runtime);
+  const visual = BidiEngineCtor
+    ? new BidiEngineCtor(options).doBidiReorder(shaped.text, visualToLogical)
     : shaped.text;
-  if (!bidiEngineClass) {
+  if (!BidiEngineCtor) {
     for (let i = 0; i < visual.length; i += 1) {
       visualToLogical.push(options.isInputRtl ? visual.length - 1 - i : i);
     }
@@ -228,6 +254,7 @@ export function drawTextPrimitive(
   p: ResolvedTextPrimitive & ShadowBaked,
   ox: Mm,
   oy: Mm,
+  runtime: AppRuntime = currentAppRuntime(),
 ): void {
   const font = getFont(p.fontToken);
   const realItalic = p.italic && docHasStyle(doc, font.pdfFamily, pdfFontStyle(p.weight, true));
@@ -282,7 +309,7 @@ export function drawTextPrimitive(
 
   // Latin runs are placed at the screen's kerned offsets; Cairo's shaping
   // already carries the kerning of Arabic, and an RTL run keeps jsPDF's bidi.
-  const kerning = pdfKerning();
+  const kerning = pdfKerning(runtime);
   const kernRun = (run: TextRun, rtl: boolean, shaped: PdfShapedText): number[] | null =>
     rtl || shaped.marks.length > 0 || containsArabic(shaped.text)
       ? null
@@ -342,10 +369,18 @@ export function drawTextPrimitive(
             renderingMode: 'stroke',
           };
           drawKernedText(doc, shaped.text, x + offsetX, y + offsetY, strokeOptions, kerns);
-          drawPdfMarks(doc, shaped, strokeOptions, x + offsetX, y + offsetY, ptToMm(sizePt));
+          drawPdfMarks(
+            doc,
+            shaped,
+            strokeOptions,
+            x + offsetX,
+            y + offsetY,
+            ptToMm(sizePt),
+            runtime,
+          );
         }
         drawKernedText(doc, shaped.text, x + offsetX, y + offsetY, options, kerns);
-        drawPdfMarks(doc, shaped, options, x + offsetX, y + offsetY, ptToMm(sizePt));
+        drawPdfMarks(doc, shaped, options, x + offsetX, y + offsetY, ptToMm(sizePt), runtime);
       });
       if (run.strikethrough && widthMm > 0) {
         // Chrome's line-through on the run: a tenth of its em thick, centred
@@ -417,6 +452,7 @@ export function drawModulesPrimitive(
   p: ResolvedModulesPrimitive,
   ox: Mm,
   oy: Mm,
+  runtime: AppRuntime = currentAppRuntime(),
 ): void {
   if (p.error) return;
   const bg = colorRgb(p.background);
@@ -456,7 +492,7 @@ export function drawModulesPrimitive(
         sizePt: p.caption.sizePt,
         letterSpacing: 0,
       },
-      pdfKerning(),
+      pdfKerning(runtime),
     );
     const rowMm =
       doc.getTextWidth(p.caption.text) +
@@ -539,26 +575,21 @@ export function labelDropsCharacters(doc: jsPDF, label: ResolvedLabel): boolean 
   return false;
 }
 
-let glyphProbeDoc: Promise<jsPDF> | null = null;
-
-/**
- * Loads the faces these labels print with into a document kept for the
- * session, and returns a check for labels that would lose characters in a
- * PDF, so an export can say so before anything is downloaded.
- */
+/** Loads the faces these labels print with and returns a dropped-character check. */
 export async function pdfGlyphCheck(
   labels: readonly ResolvedLabel[],
+  runtime: AppRuntime = currentAppRuntime(),
 ): Promise<(label: ResolvedLabel) => boolean> {
-  glyphProbeDoc ??= importChunk(() => import('jspdf')).then(
-    ({ jsPDF }) => new jsPDF({ unit: 'mm', compress: true }),
-  );
-  let doc: jsPDF;
-  try {
-    doc = await glyphProbeDoc;
-  } catch (error) {
-    glyphProbeDoc = null;
+  const createDoc = () =>
+    importChunk(() => import('jspdf')).then(
+      ({ jsPDF }) => new jsPDF({ unit: 'mm', compress: true }),
+    );
+  const state = getPdfTextState(runtime);
+  const pending = state ? (state.glyphProbeDoc ??= createDoc()) : createDoc();
+  const doc = await pending.catch((error) => {
+    if (state) state.glyphProbeDoc = null;
     throw error;
-  }
+  });
   await registerPdfFonts(doc, collectFontTokens([...labels]), collectItalicFontTokens([...labels]));
   return (label) => labelDropsCharacters(doc, label);
 }

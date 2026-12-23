@@ -7,9 +7,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/google/uuid"
-	"github.com/jackc/pgx/v5"
-
+	recruitmentservice "github.com/LinearBits/linear-erp/internal/modules/recruitment/service"
 	recruitmenttypes "github.com/LinearBits/linear-erp/internal/modules/recruitment/types"
 	"github.com/LinearBits/linear-erp/internal/pkg/companyday"
 	"github.com/LinearBits/linear-erp/internal/platform/crud"
@@ -81,63 +79,34 @@ func (r *Runtime) UpsertJobsPosting(ctx context.Context, p JobsPostingMirror) (s
 			day := companyday.TodayString(txCtx, r.app.ModuleServices().Deps.CRUD, p.CompanyID, *p.Posted)
 			posted = &day
 		}
-		var inserted bool
-		var before map[string]any
-		var previous, storedCompany string
-		err := q.QueryRow(txCtx, `
-			SELECT id, status, company_id FROM job_postings
-			 WHERE tenant_id = $1::uuid AND external_source = $2 AND external_id = $3
-			 FOR UPDATE`, p.TenantID, JobsExternalSource, externalID).Scan(&postingID, &previous, &storedCompany)
-		switch {
-		case errors.Is(err, pgx.ErrNoRows):
-			postingID = uuid.NewString()
-			tag, err := q.Exec(txCtx, `
-				INSERT INTO job_postings (
-				  id, tenant_id, company_id, name, description, status, department, location,
-				  employment_type, salary_min, salary_max, currency, posted_date,
-				  external_source, external_id, created_at, updated_at)
-				VALUES ($1, $2::uuid, $3, $4, NULLIF($5, ''), $6, NULLIF($7, ''), NULLIF($8, ''),
-				  NULLIF($9, ''), $10, $11, $12, $13::date, $14, $15, now(), now())
-				ON CONFLICT (tenant_id, external_source, external_id)
-				  WHERE external_source IS NOT NULL AND external_id IS NOT NULL
-				DO NOTHING`,
-				postingID, p.TenantID, p.CompanyID, p.Title, p.Description, status, p.Department, p.Location,
-				erpEmploymentType(p.EmploymentType), p.SalaryMin, p.SalaryMax, currency, posted,
-				JobsExternalSource, externalID)
-			if err != nil {
-				return fmt.Errorf("erp mirror job posting: %w", err)
-			}
-			if tag.RowsAffected() == 0 {
-				return fmt.Errorf("erp mirror job posting: a concurrent mirror won; retry")
-			}
-			inserted = true
-		case err != nil:
-			return fmt.Errorf("erp load mirrored job posting: %w", err)
-		default:
-			if storedCompany != p.CompanyID {
-				return fmt.Errorf("erp: the Jobs posting is already mirrored into another company")
-			}
-			before = map[string]any{"status": previous}
-			if _, err := q.Exec(txCtx, `
-				UPDATE job_postings
-				   SET name = $2, description = NULLIF($3, ''), status = $4, department = NULLIF($5, ''),
-				       location = NULLIF($6, ''), employment_type = NULLIF($7, ''), salary_min = $8,
-				       salary_max = $9, currency = $10, posted_date = COALESCE($11::date, posted_date),
-				       updated_at = now()
-				 WHERE id = $1`,
-				postingID, p.Title, p.Description, status, p.Department, p.Location,
-				erpEmploymentType(p.EmploymentType), p.SalaryMin, p.SalaryMax, currency, posted); err != nil {
-				return fmt.Errorf("erp update mirrored job posting: %w", err)
-			}
+		res, err := recruitmentservice.UpsertMirroredJobPosting(txCtx, q, recruitmentservice.MirroredPostingParams{
+			TenantID:       p.TenantID,
+			CompanyID:      p.CompanyID,
+			Title:          p.Title,
+			Description:    p.Description,
+			Status:         status,
+			Department:     p.Department,
+			Location:       p.Location,
+			EmploymentType: erpEmploymentType(p.EmploymentType),
+			SalaryMin:      p.SalaryMin,
+			SalaryMax:      p.SalaryMax,
+			Currency:       currency,
+			Posted:         posted,
+			ExternalSource: JobsExternalSource,
+			ExternalID:     externalID,
+		})
+		if err != nil {
+			return err
 		}
+		postingID = res.PostingID
 		row := map[string]any{
 			"id": postingID, "tenant_id": p.TenantID, "company_id": p.CompanyID, "name": p.Title,
 			"status": status, "external_source": JobsExternalSource, "external_id": externalID,
 		}
-		if inserted {
+		if res.Inserted {
 			return crud.PublishCreated(txCtx, recruitmenttypes.EntityJobPosting, postingID, row)
 		}
-		return crud.PublishStatusChange(txCtx, recruitmenttypes.EntityJobPosting, postingID, before, row)
+		return crud.PublishStatusChange(txCtx, recruitmenttypes.EntityJobPosting, postingID, map[string]any{"status": res.PreviousStatus}, row)
 	})
 	if err != nil {
 		return "", err
@@ -175,68 +144,39 @@ func (r *Runtime) UpsertJobsApplication(ctx context.Context, a JobsApplicationMi
 		result = JobsApplicationMirrorResult{}
 		q := db.TxFromContext(txCtx)
 		appliedDate := companyday.TodayString(txCtx, r.app.ModuleServices().Deps.CRUD, a.CompanyID, applied)
-		var postingID string
-		err := q.QueryRow(txCtx, `
-			SELECT id FROM job_postings
-			 WHERE tenant_id = $1::uuid AND external_source = $2 AND external_id = $3 AND company_id = $4`,
-			a.TenantID, JobsExternalSource, strings.TrimSpace(a.PostingExternalID), a.CompanyID).Scan(&postingID)
-		if errors.Is(err, pgx.ErrNoRows) {
+		res, err := recruitmentservice.UpsertMirroredJobApplication(txCtx, q, recruitmentservice.MirroredApplicationParams{
+			TenantID:          a.TenantID,
+			CompanyID:         a.CompanyID,
+			PostingExternalID: strings.TrimSpace(a.PostingExternalID),
+			Name:              name,
+			Status:            status,
+			Email:             email,
+			ApplicantURL:      a.ApplicantURL,
+			AppliedDate:       appliedDate,
+			ExternalSource:    JobsExternalSource,
+			ExternalID:        externalID,
+		})
+		if errors.Is(err, recruitmentservice.ErrMirroredPostingNotFound) {
 			return ErrJobsPostingNotMirrored
 		}
 		if err != nil {
-			return fmt.Errorf("erp load mirrored posting: %w", err)
+			return err
 		}
-
-		applicationID := uuid.NewString()
-		tag, err := q.Exec(txCtx, `
-			INSERT INTO job_applications (
-			  id, tenant_id, company_id, name, status, job_posting_id, candidate_name,
-			  candidate_email, resume_url, applied_date, external_source, external_id,
-			  created_at, updated_at)
-			SELECT $1, $2::uuid, p.company_id, $4, $5, p.id, $4, $6, NULLIF($7, ''), $8::date, $9, $10, now(), now()
-			  FROM job_postings p WHERE p.id = $3
-			ON CONFLICT (tenant_id, external_source, external_id)
-			  WHERE external_source IS NOT NULL AND external_id IS NOT NULL
-			DO NOTHING`,
-			applicationID, a.TenantID, postingID, name, status, email, a.ApplicantURL, appliedDate,
-			JobsExternalSource, externalID)
-		if err != nil {
-			return fmt.Errorf("erp mirror job application: %w", err)
-		}
-		if tag.RowsAffected() == 1 {
-			result = JobsApplicationMirrorResult{ApplicationID: applicationID, Status: status, Created: true}
-			return crud.PublishCreated(txCtx, recruitmenttypes.EntityJobApplication, applicationID, map[string]any{
-				"id": applicationID, "tenant_id": a.TenantID, "company_id": a.CompanyID, "status": status,
-				"job_posting_id": postingID, "external_source": JobsExternalSource, "external_id": externalID,
+		if res.Created {
+			result = JobsApplicationMirrorResult{ApplicationID: res.ApplicationID, Status: res.Status, Created: true}
+			return crud.PublishCreated(txCtx, recruitmenttypes.EntityJobApplication, res.ApplicationID, map[string]any{
+				"id": res.ApplicationID, "tenant_id": a.TenantID, "company_id": a.CompanyID, "status": res.Status,
+				"job_posting_id": res.PostingID, "external_source": JobsExternalSource, "external_id": externalID,
 			})
 		}
-
-		var stored, storedPosting, storedCompany string
-		if err := q.QueryRow(txCtx, `
-			SELECT id, status, job_posting_id, company_id FROM job_applications
-			 WHERE tenant_id = $1::uuid AND external_source = $2 AND external_id = $3
-			 FOR UPDATE`, a.TenantID, JobsExternalSource, externalID).Scan(&applicationID, &stored, &storedPosting, &storedCompany); err != nil {
-			return fmt.Errorf("erp load mirrored application: %w", err)
-		}
-		if storedPosting != postingID || storedCompany != a.CompanyID {
-			return fmt.Errorf("erp: the Jobs submission is already mirrored for another posting")
-		}
-		result = JobsApplicationMirrorResult{ApplicationID: applicationID, Status: stored}
-		if stored == recruitmenttypes.ApplicationHired {
+		result = JobsApplicationMirrorResult{ApplicationID: res.ApplicationID, Status: res.Status}
+		if res.AlreadyHired {
 			return nil
 		}
-		if _, err := q.Exec(txCtx, `
-			UPDATE job_applications
-			   SET name = $2, candidate_name = $2, candidate_email = $3, resume_url = NULLIF($4, ''),
-			       status = $5, updated_at = now()
-			 WHERE id = $1`, applicationID, name, email, a.ApplicantURL, status); err != nil {
-			return fmt.Errorf("erp update mirrored application: %w", err)
-		}
-		result.Status = status
-		return crud.PublishStatusChange(txCtx, recruitmenttypes.EntityJobApplication, applicationID,
-			map[string]any{"status": stored},
+		return crud.PublishStatusChange(txCtx, recruitmenttypes.EntityJobApplication, res.ApplicationID,
+			map[string]any{"status": res.PreviousStatus},
 			map[string]any{
-				"id": applicationID, "tenant_id": a.TenantID, "company_id": a.CompanyID, "status": status,
+				"id": res.ApplicationID, "tenant_id": a.TenantID, "company_id": a.CompanyID, "status": res.Status,
 				"external_source": JobsExternalSource, "external_id": externalID,
 			})
 	})
@@ -265,24 +205,7 @@ func (r *Runtime) hiredJobsApplications(ctx context.Context, tenantID, companyID
 		return []string{}, nil
 	}
 	scoped := tenant.WithScope(ctx, tenant.Scope{TenantID: tenantID, CompanyID: companyID})
-	rows, err := r.app.DBPool().Query(scoped, `
-		SELECT external_id FROM job_applications
-		 WHERE tenant_id = $1::uuid AND external_source = $2 AND external_id = ANY($3::text[])
-		   AND status = 'hired' AND ($4 = '' OR company_id = $4)
-		 ORDER BY external_id`, tenantID, JobsExternalSource, externalIDs, companyID)
-	if err != nil {
-		return nil, fmt.Errorf("erp hired jobs applications: %w", err)
-	}
-	defer rows.Close()
-	out := make([]string, 0)
-	for rows.Next() {
-		var id string
-		if err := rows.Scan(&id); err != nil {
-			return nil, err
-		}
-		out = append(out, id)
-	}
-	return out, rows.Err()
+	return recruitmentservice.ListHiredMirroredApplications(scoped, r.app.DBPool(), tenantID, companyID, JobsExternalSource, externalIDs)
 }
 
 // JobsApplicationForEvent resolves an ERP record event to the Jobs submission
@@ -300,15 +223,10 @@ func (r *Runtime) JobsApplicationCompanyForEvent(ctx context.Context, tenantID, 
 	}
 	scoped := tenant.WithScope(ctx, tenant.Scope{TenantID: tenantID})
 	var status string
-	err = r.app.DBPool().QueryRow(scoped, `
-		SELECT external_id, company_id, status FROM job_applications
-		 WHERE tenant_id = $1::uuid AND id = $2 AND external_source = $3`,
-		tenantID, strings.TrimSpace(entityID), JobsExternalSource).Scan(&externalID, &companyID, &status)
-	if errors.Is(err, pgx.ErrNoRows) {
-		return "", "", false, nil
-	}
-	if err != nil {
-		return "", "", false, fmt.Errorf("erp load mirrored application: %w", err)
+	var found bool
+	externalID, companyID, status, found, err = recruitmentservice.LookupMirroredJobApplication(scoped, r.app.DBPool(), tenantID, strings.TrimSpace(entityID), JobsExternalSource)
+	if err != nil || !found {
+		return "", "", false, err
 	}
 	return externalID, companyID, status == recruitmenttypes.ApplicationHired, nil
 }

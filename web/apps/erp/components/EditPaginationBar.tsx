@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { ChevronLeft, ChevronRight } from 'lucide-react';
+import { ChevronLeftIcon, ChevronRightIcon } from 'lucide-react';
 import { chromeText, cn, focusRing, RADIUS_CTRL } from '@linearbits/sdk/ui';
 import type { ErpRecord } from '@erp/kit/entity';
 import { isTypingTarget } from './pageKeys';
@@ -97,6 +97,7 @@ export function EditPaginationBar({
       )}
     >
       <button
+        tabIndex={disabled || !hasPrev ? -1 : 0}
         type="button"
         aria-label="Previous record"
         title="Previous record (Alt+←)"
@@ -105,7 +106,7 @@ export function EditPaginationBar({
         onClick={onPrev}
         className={btnClass}
       >
-        <ChevronLeft aria-hidden="true" className="size-3.5 rtl:-scale-x-100" />
+        <ChevronLeftIcon aria-hidden="true" className="size-3.5 rtl:-scale-x-100" />
       </button>
       <span
         className={cn(chromeText.xs, 'px-1.5 font-medium text-ink2 tabular-nums')}
@@ -114,6 +115,7 @@ export function EditPaginationBar({
         {currentIndex + 1} / {total}
       </span>
       <button
+        tabIndex={disabled || !hasNext ? -1 : 0}
         type="button"
         aria-label="Next record"
         title="Next record (Alt+→)"
@@ -122,7 +124,7 @@ export function EditPaginationBar({
         onClick={onNext}
         className={btnClass}
       >
-        <ChevronRight aria-hidden="true" className="size-3.5 rtl:-scale-x-100" />
+        <ChevronRightIcon aria-hidden="true" className="size-3.5 rtl:-scale-x-100" />
       </button>
     </div>
   );

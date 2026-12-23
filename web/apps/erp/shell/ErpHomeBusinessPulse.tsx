@@ -1,12 +1,12 @@
 import { useMemo } from 'react';
 import {
-  Activity,
-  Boxes,
-  HandCoins,
-  PackageSearch,
-  ShoppingCart,
-  TrendingUp,
-  Users,
+  ActivityIcon,
+  BoxesIcon,
+  HandCoinsIcon,
+  PackageSearchIcon,
+  ShoppingCartIcon,
+  TrendingUpIcon,
+  UsersIcon,
 } from 'lucide-react';
 import { areBackendCodesEnabled } from '@linearbits/sdk';
 import { erpModulePath } from '@erp/erpPaths';
@@ -145,7 +145,7 @@ export default function ErpHomeBusinessPulse({
 
     const list: Array<{
       readonly key: string;
-      readonly icon: typeof TrendingUp;
+      readonly icon: typeof TrendingUpIcon;
       readonly href: string;
       readonly label: string;
       readonly value: string;
@@ -158,7 +158,7 @@ export default function ErpHomeBusinessPulse({
       const avgOrder = num(kpi?.average_order);
       list.push({
         key: 'revenue',
-        icon: TrendingUp,
+        icon: TrendingUpIcon,
         href: salesHref,
         label: '30-day revenue',
         value: kpi || metrics?.revenue !== undefined ? formatMoney(revenue, currency) : '—',
@@ -177,7 +177,7 @@ export default function ErpHomeBusinessPulse({
       const pending = num(metrics?.pending_orders);
       list.push({
         key: 'open-orders',
-        icon: ShoppingCart,
+        icon: ShoppingCartIcon,
         href: ordersHref,
         label: 'Open orders',
         value: metrics ? formatCount(pending) : '—',
@@ -193,7 +193,7 @@ export default function ErpHomeBusinessPulse({
       const lowStock = num(metrics?.low_stock_count);
       list.push({
         key: 'low-stock',
-        icon: lowStock > 0 ? PackageSearch : Boxes,
+        icon: lowStock > 0 ? PackageSearchIcon : BoxesIcon,
         href: inventoryHref,
         label: 'Low stock items',
         value: metrics ? formatCount(lowStock) : '—',
@@ -205,7 +205,7 @@ export default function ErpHomeBusinessPulse({
       const moneyCurrency = receivables?.currency ?? currency;
       list.push({
         key: 'receivables',
-        icon: HandCoins,
+        icon: HandCoinsIcon,
         href: financeHref,
         label: 'Receivables',
         value: receivables ? formatMoney(receivables.unpaid, moneyCurrency) : '—',
@@ -223,7 +223,7 @@ export default function ErpHomeBusinessPulse({
       const customers = num(metrics?.total_customers);
       list.push({
         key: 'customers',
-        icon: Users,
+        icon: UsersIcon,
         href: customersHref,
         label: 'Customers',
         value: metrics ? formatCount(customers) : '—',
@@ -255,7 +255,7 @@ export default function ErpHomeBusinessPulse({
       id="erp-home-business-pulse-heading"
       title="Business pulse"
       category="Overview"
-      icon={Activity}
+      icon={ActivityIcon}
       href={headerHref}
       action="Open Dashboard"
     >

@@ -39,6 +39,7 @@ export function AppointmentChip({
   const time = startTime(record);
   return (
     <button
+      tabIndex={0}
       type="button"
       onClick={() => onOpen(record)}
       aria-label={`${time}, ${who}${service ? `, ${service}` : ''}, ${status}`}

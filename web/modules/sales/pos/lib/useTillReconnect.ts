@@ -64,21 +64,22 @@ export function useTillReconnect({
   useRetries(waitingLocked, async () => onServerBack());
 }
 
+function startCatalogRefresh(): () => void {
+  const stop = new AbortController();
+  const refresh = () => void downloadPosCatalog(stop.signal).catch(() => undefined);
+  refresh();
+  const companyId = currentSelection()?.companyId;
+  if (companyId) void companyDetails(companyId).catch(() => undefined);
+  const timer = window.setInterval(refresh, CATALOG_REFRESH_MS / 6);
+  window.addEventListener('online', refresh);
+  return () => {
+    stop.abort();
+    window.clearInterval(timer);
+    window.removeEventListener('online', refresh);
+  };
+}
+
 /** Keeps the whole catalog, and what receipts say about the shop, on the device while the till has a connection. */
 export function useKeptCatalog(on: boolean): void {
-  useEffect(() => {
-    if (!on) return undefined;
-    const stop = new AbortController();
-    const refresh = () => void downloadPosCatalog(stop.signal).catch(() => undefined);
-    refresh();
-    const companyId = currentSelection()?.companyId;
-    if (companyId) void companyDetails(companyId).catch(() => undefined);
-    const timer = window.setInterval(refresh, CATALOG_REFRESH_MS / 6);
-    window.addEventListener('online', refresh);
-    return () => {
-      stop.abort();
-      window.clearInterval(timer);
-      window.removeEventListener('online', refresh);
-    };
-  }, [on]);
+  useEffect(() => (on ? startCatalogRefresh() : undefined), [on]);
 }

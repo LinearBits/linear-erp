@@ -86,12 +86,9 @@ export function groupAccountRefs(
   return [...groups.entries()].sort(([a], [b]) => rank(a) - rank(b) || a.localeCompare(b));
 }
 
-let nextKey = 0;
-
 export function emptyLine(): JournalLineDraft {
-  nextKey += 1;
   return {
-    key: `line-${nextKey}`,
+    key: `line-${crypto.randomUUID()}`,
     account_id: '',
     description: '',
     cost_center_id: '',

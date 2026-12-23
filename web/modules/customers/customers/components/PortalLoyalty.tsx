@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Gift, Sparkles } from 'lucide-react';
+import { GiftIcon, SparklesIcon } from 'lucide-react';
 import { Btn, Chip, chromeText, cn, Skeleton, useToast } from '@linearbits/sdk/ui';
 import { pickRecordLabel, type ErpRecord } from '@erp/kit/entity';
 import { countOf } from '@erp/kit/format';
@@ -124,7 +124,7 @@ export function PortalLoyalty({
         <ErpSection
           id="loyalty-balance"
           title="Loyalty balance"
-          icon={Sparkles}
+          icon={SparklesIcon}
           padded
           resetKeys={[customerId]}
         >
@@ -146,7 +146,7 @@ export function PortalLoyalty({
                   </p>
                   <p className={cn(chromeText.xs, 'text-ink3')}>Available to redeem</p>
                 </div>
-                <Chip tone={tierBadgeTone(tier)} icon={<Sparkles className="size-3" />}>
+                <Chip tone={tierBadgeTone(tier)} icon={<SparklesIcon className="size-3" />}>
                   {tier}
                 </Chip>
               </div>
@@ -162,7 +162,7 @@ export function PortalLoyalty({
           label="Loyalty rewards"
           resource={rewards}
           columns={columns}
-          empty={{ icon: <Gift />, title: 'No loyalty rewards configured' }}
+          empty={{ icon: <GiftIcon />, title: 'No loyalty rewards configured' }}
           collapsible
         />
       </ErpColumns>

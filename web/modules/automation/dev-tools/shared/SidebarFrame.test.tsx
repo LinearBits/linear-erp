@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { useState } from 'react';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
-import { Bookmark, ListChecks } from 'lucide-react';
+import { BookmarkIcon, ListChecksIcon } from 'lucide-react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('@/lib/telemetry/crashReporter', () => ({ reportCrash: vi.fn() }));
@@ -9,8 +9,8 @@ vi.mock('@/lib/telemetry/crashReporter', () => ({ reportCrash: vi.fn() }));
 import { SidebarFrame } from './SidebarShell';
 
 const PANELS = [
-  { id: 'bookmarks', label: 'Bookmarks', icon: Bookmark },
-  { id: 'batch', label: 'Batch converter', icon: ListChecks },
+  { id: 'bookmarks', label: 'Bookmarks', icon: BookmarkIcon },
+  { id: 'batch', label: 'Batch converter', icon: ListChecksIcon },
 ] as const;
 
 type PanelId = (typeof PANELS)[number]['id'];

@@ -1,70 +1,66 @@
+import { createRuntimeToken } from '@/lib/runtime/appRuntimeTypes';
+import { currentAppRuntime } from '@/lib/runtime/currentAppRuntime';
+
 export interface CanvasFocusRequest {
   nodeId: string;
   /** Element whose canvas hit box takes keyboard focus once the design is in view. */
   elementId?: string | undefined;
 }
 
-type Listener = (request: CanvasFocusRequest) => void;
+/** View commands Quick actions sends the design canvas. */
+export type CanvasCommand = 'fit-all' | 'zoom-selected' | 'zoom-100';
 
-const listeners = new Set<Listener>();
-let pending: CanvasFocusRequest | null = null;
+type Listener<T> = (message: T) => void;
+
+/** Messages for the mounted canvas; the latest one waits when none is mounted. */
+interface Mailbox<T> {
+  readonly listeners: Set<Listener<T>>;
+  pending: T | null;
+}
+
+const newMailbox = <T>(): Mailbox<T> => ({ listeners: new Set(), pending: null });
+
+const FOCUS_TOKEN = createRuntimeToken<Mailbox<CanvasFocusRequest>>('erp:price-tags:canvas-focus');
+const COMMAND_TOKEN = createRuntimeToken<Mailbox<CanvasCommand>>('erp:price-tags:canvas-command');
+
+const focusBox = () => currentAppRuntime().get(FOCUS_TOKEN, () => newMailbox());
+const commandBox = () => currentAppRuntime().get(COMMAND_TOKEN, () => newMailbox());
+
+function send<T>(box: Mailbox<T>, message: T): void {
+  box.pending = box.listeners.size === 0 ? message : null;
+  for (const listener of [...box.listeners]) listener(message);
+}
+
+function receive<T>(box: Mailbox<T>, listener: Listener<T>): () => void {
+  box.listeners.add(listener);
+  const waiting = box.pending;
+  box.pending = null;
+  if (waiting !== null) listener(waiting);
+  return () => void box.listeners.delete(listener);
+}
 
 /**
  * Asks the design canvas to bring a design into view. A request made while no
  * canvas is mounted (the print sheet is showing) waits for the next one.
  */
 export function requestCanvasFocus(request: CanvasFocusRequest): void {
-  if (listeners.size === 0) {
-    pending = request;
-    return;
-  }
-  pending = null;
-  for (const listener of listeners) listener(request);
+  send(focusBox(), request);
 }
 
-export function subscribeCanvasFocus(listener: Listener): () => void {
-  listeners.add(listener);
-  if (pending) {
-    const request = pending;
-    pending = null;
-    listener(request);
-  }
-  return () => {
-    listeners.delete(listener);
-  };
+export function subscribeCanvasFocus(listener: Listener<CanvasFocusRequest>): () => void {
+  return receive(focusBox(), listener);
 }
-
-/** View commands Quick actions sends the design canvas. */
-export type CanvasCommand = 'fit-all' | 'zoom-selected' | 'zoom-100';
-
-type CommandListener = (command: CanvasCommand) => void;
-
-const commandListeners = new Set<CommandListener>();
-let pendingCommand: CanvasCommand | null = null;
 
 /**
  * Asks the design canvas to change its view. Like a focus request, one made
  * while the print sheet is showing waits for the canvas to mount.
  */
 export function requestCanvasCommand(command: CanvasCommand): void {
-  if (commandListeners.size === 0) {
-    pendingCommand = command;
-    return;
-  }
-  pendingCommand = null;
-  for (const listener of commandListeners) listener(command);
+  send(commandBox(), command);
 }
 
-export function subscribeCanvasCommand(listener: CommandListener): () => void {
-  commandListeners.add(listener);
-  if (pendingCommand) {
-    const command = pendingCommand;
-    pendingCommand = null;
-    listener(command);
-  }
-  return () => {
-    commandListeners.delete(listener);
-  };
+export function subscribeCanvasCommand(listener: Listener<CanvasCommand>): () => void {
+  return receive(commandBox(), listener);
 }
 
 export function focusElementHit(elementId: string): void {

@@ -1,4 +1,4 @@
-import { CheckCircle2 } from 'lucide-react';
+import { CheckCircle2Icon } from 'lucide-react';
 import { chromeText, cn, focusRing } from '@linearbits/sdk/ui';
 import { JsonBlock } from '../ui/JsonBlock';
 import { branchLabel, KIND_LABEL, type DecisionGraph, type GraphNodeKind } from './graph';
@@ -73,7 +73,7 @@ export function TraceSteps({
               <span className={cn(chromeText.xs, 'w-5 shrink-0 text-end font-mono text-ink3')}>
                 {index + 1}
               </span>
-              <CheckCircle2 aria-hidden="true" className="size-3.5 shrink-0 text-good" />
+              <CheckCircle2Icon aria-hidden="true" className="size-3.5 shrink-0 text-good" />
               <span className={cn(chromeText.sm, 'min-w-0 truncate font-medium text-ink')}>
                 {step.name || step.nodeId}
               </span>
@@ -94,6 +94,7 @@ export function TraceSteps({
             >
               {onPick ? (
                 <button
+                  tabIndex={0}
                   type="button"
                   className={cn(
                     focusRing,

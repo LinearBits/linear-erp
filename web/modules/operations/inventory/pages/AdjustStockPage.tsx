@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { SlidersHorizontal } from 'lucide-react';
+import { SlidersHorizontalIcon } from 'lucide-react';
 import { Btn, chromeText, cn, Field, INPUT_CLS, TextInput, useToast } from '@linearbits/sdk/ui';
 import { erpModulePath } from '@erp/erpPaths';
 import { pickRecordLabel } from '@erp/kit/entity';
@@ -202,7 +202,7 @@ export default function AdjustStockPage() {
 
   return (
     <ErpPage
-      icon={SlidersHorizontal}
+      icon={SlidersHorizontalIcon}
       eyebrow="Inventory"
       title="Adjust stock"
       description="Add stock or write it off by hand. Physical recounts go through stock counts instead."

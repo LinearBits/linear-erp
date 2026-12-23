@@ -1,3 +1,4 @@
+import { once } from '@/lib/utils/pureMemo';
 import {
   ARABIC_DECIMAL,
   ARABIC_THOUSANDS,
@@ -137,16 +138,15 @@ function caseLocale(locale: string): string | undefined {
   }
 }
 
-let segmenter: Intl.Segmenter | null | undefined;
+const getSegmenter = once((): Intl.Segmenter | null =>
+  typeof Intl.Segmenter === 'function'
+    ? new Intl.Segmenter(undefined, { granularity: 'grapheme' })
+    : null,
+);
 
 function graphemes(text: string): string[] {
-  if (segmenter === undefined) {
-    segmenter =
-      typeof Intl.Segmenter === 'function'
-        ? new Intl.Segmenter(undefined, { granularity: 'grapheme' })
-        : null;
-  }
-  return segmenter ? Array.from(segmenter.segment(text), (part) => part.segment) : Array.from(text);
+  const seg = getSegmenter();
+  return seg ? Array.from(seg.segment(text), (part) => part.segment) : Array.from(text);
 }
 
 function titleCase(text: string, locale: string | undefined): string {

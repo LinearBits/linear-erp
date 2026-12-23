@@ -1,11 +1,29 @@
+import { createRuntimeToken, type AppRuntime } from '@/lib/runtime/appRuntimeTypes';
 import type { LabelElement, Mm } from '../types';
 import { duplicateElement } from './elementFactory';
 import { frameBounds } from './snapping';
 
 const DEFAULT_PASTE_OFFSET_MM = 3;
 
-let elements: LabelElement[] = [];
-let pasteCount = 0;
+interface ElementClipboardState {
+  elements: LabelElement[];
+  pasteCount: number;
+}
+
+const ELEMENT_CLIPBOARD_TOKEN = createRuntimeToken<ElementClipboardState>(
+  'erp:price-tags:element-clipboard',
+);
+
+function getClipboard(runtime: AppRuntime): ElementClipboardState {
+  return runtime.get(ELEMENT_CLIPBOARD_TOKEN, (rt) => {
+    const state: ElementClipboardState = { elements: [], pasteCount: 0 };
+    rt.onAccountReset(() => {
+      state.elements = [];
+      state.pasteCount = 0;
+    });
+    return state;
+  });
+}
 
 function cloneElement(source: LabelElement): LabelElement {
   const frame = { ...source.frame };
@@ -41,21 +59,26 @@ function cloneElement(source: LabelElement): LabelElement {
   }
 }
 
-export function copyElementsToClipboard(selected: LabelElement[]): number {
-  elements = selected.map(cloneElement);
-  pasteCount = 0;
-  return elements.length;
+export function copyElementsToClipboard(selected: LabelElement[], runtime: AppRuntime): number {
+  const clipboard = getClipboard(runtime);
+  clipboard.elements = selected.map(cloneElement);
+  clipboard.pasteCount = 0;
+  return clipboard.elements.length;
 }
 
-export function hasElementsOnClipboard(): boolean {
-  return elements.length > 0;
+export function hasElementsOnClipboard(runtime: AppRuntime): boolean {
+  return getClipboard(runtime).elements.length > 0;
 }
 
-export function pasteElementsFromClipboard(offsetMm = DEFAULT_PASTE_OFFSET_MM): LabelElement[] {
-  if (elements.length === 0) return [];
-  pasteCount += 1;
-  const offset = offsetMm * pasteCount;
-  return elements.map((element) => duplicateElement(cloneElement(element), offset));
+export function pasteElementsFromClipboard(
+  runtime: AppRuntime,
+  offsetMm = DEFAULT_PASTE_OFFSET_MM,
+): LabelElement[] {
+  const clipboard = getClipboard(runtime);
+  if (clipboard.elements.length === 0) return [];
+  clipboard.pasteCount += 1;
+  const offset = offsetMm * clipboard.pasteCount;
+  return clipboard.elements.map((element) => duplicateElement(cloneElement(element), offset));
 }
 
 /**
@@ -67,7 +90,9 @@ export function pasteElementsFromClipboardAt(
   point: { xMm: Mm; yMm: Mm },
   labelWidthMm: Mm,
   labelHeightMm: Mm,
+  runtime: AppRuntime,
 ): LabelElement[] {
+  const { elements } = getClipboard(runtime);
   if (elements.length === 0) return [];
   const { minX, maxX, minY, maxY } = frameBounds(elements.map((element) => element.frame));
   const shift = (centre: Mm, min: Mm, max: Mm, labelSize: Mm): Mm => {

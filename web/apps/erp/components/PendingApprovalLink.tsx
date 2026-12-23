@@ -1,4 +1,4 @@
-import { Hourglass } from 'lucide-react';
+import { HourglassIcon } from 'lucide-react';
 import { chromeText, cn } from '@linearbits/sdk/ui';
 import { pendingApprovalOf } from '@erp/kit/actionRules';
 import type { ErpRecord } from '@erp/kit/entity';
@@ -26,7 +26,7 @@ export function PendingApprovalLink({
   if (!approval) return null;
   const path = pendingApprovalPath(approval, can('approvalworkflow:view'));
   const label = approval.canDecide && path ? 'Decide in Approvals' : 'Waiting for approval';
-  const icon = <Hourglass aria-hidden="true" className="size-3.5" />;
+  const icon = <HourglassIcon aria-hidden="true" className="size-3.5" />;
   if (!path)
     return (
       <span

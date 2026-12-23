@@ -55,8 +55,6 @@ export function dropTitleRows(table: ImportTable): ImportTable {
   };
 }
 
-const NONE: ReadonlySet<number> = new Set();
-
 /** Trailing columns no row fills, which a sheet's used range often over-reports. */
 function usedWidth(rows: readonly string[][]): number {
   let width = 0;
@@ -97,7 +95,7 @@ export function tableToParsed(
     }),
     rowNumbers: data.map((entry) => entry.rowNumber),
     ...(table.numeric
-      ? { numeric: data.map((entry) => table.numeric?.[entry.index] ?? NONE) }
+      ? { numeric: data.map((entry) => table.numeric?.[entry.index] ?? new Set<number>()) }
       : {}),
     delimiter: ',',
     error: headers.length === 0 ? emptyMessage : null,

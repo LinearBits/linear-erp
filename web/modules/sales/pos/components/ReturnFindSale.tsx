@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { ReceiptText, Search } from 'lucide-react';
+import { ReceiptTextIcon, SearchIcon } from 'lucide-react';
 import {
   Btn,
   chromeText,
@@ -43,6 +43,7 @@ function SaleRow({
   return (
     <li>
       <button
+        tabIndex={0}
         type="button"
         onClick={onPick}
         className={cn(
@@ -50,7 +51,7 @@ function SaleRow({
           'flex min-h-10 w-full items-center gap-3 rounded-md px-3 py-2 text-start hover:bg-panel2',
         )}
       >
-        <ReceiptText aria-hidden="true" className="size-4 shrink-0 text-ink3" />
+        <ReceiptTextIcon aria-hidden="true" className="size-4 shrink-0 text-ink3" />
         <span className="min-w-0 flex-1">
           <span className={cn(chromeText.sm, 'block truncate font-mono text-ink')}>
             {String(sale['sale_number'] ?? sale['invoice_number'] ?? 'Sale')}
@@ -128,7 +129,7 @@ export function FindSale({
             onChange={(e) => setText(e.target.value)}
           />
         </Field>
-        <Btn variant="primary" type="submit" icon={<Search className="size-3.5" />}>
+        <Btn variant="primary" type="submit" icon={<SearchIcon className="size-3.5" />}>
           Find
         </Btn>
       </form>
@@ -155,7 +156,7 @@ export function FindSale({
       ) : rows.length === 0 ? (
         <EmptyState
           className="py-6"
-          icon={<ReceiptText />}
+          icon={<ReceiptTextIcon />}
           title={query ? 'No sale has that number' : 'No sale on this till yet'}
           hint="The number is printed at the top of the receipt."
         />

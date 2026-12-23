@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 import { Link } from 'react-router-dom';
-import { History, PenLine, Star } from 'lucide-react';
+import { HistoryIcon, PenLineIcon, StarIcon } from 'lucide-react';
 import {
   Chip,
   chromeText,
@@ -83,6 +83,7 @@ export function ArticleView({
           </h2>
           <div data-print="hide" className="flex shrink-0 items-start gap-2">
             <button
+              tabIndex={0}
               type="button"
               aria-pressed={saved}
               aria-label={saved ? 'Remove from saved articles' : 'Save this article'}
@@ -90,7 +91,7 @@ export function ArticleView({
               onClick={onToggleSave}
               className={cn(ICON_BUTTON, saved ? 'text-warn' : 'text-ink3 hover:text-ink')}
             >
-              <Star aria-hidden="true" className={cn('size-4', saved && 'fill-current')} />
+              <StarIcon aria-hidden="true" className={cn('size-4', saved && 'fill-current')} />
             </button>
             {canEdit && (
               <>
@@ -100,11 +101,11 @@ export function ArticleView({
                   aria-label="Version history"
                   className={cn(ICON_BUTTON, 'text-ink3 hover:text-ink')}
                 >
-                  <History aria-hidden="true" className="size-4" />
+                  <HistoryIcon aria-hidden="true" className="size-4" />
                 </Link>
                 <ButtonLink
                   to={editorPath(id)}
-                  icon={<PenLine aria-hidden="true" className="size-3.5" />}
+                  icon={<PenLineIcon aria-hidden="true" className="size-3.5" />}
                   className="shrink-0"
                 >
                   Edit

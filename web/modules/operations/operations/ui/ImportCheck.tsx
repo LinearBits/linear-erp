@@ -1,5 +1,11 @@
 import { useMemo } from 'react';
-import { CheckCircle2, FileSpreadsheet, PencilLineIcon, TriangleAlert, Upload } from 'lucide-react';
+import {
+  CheckCircle2Icon,
+  FileSpreadsheetIcon,
+  PencilLineIcon,
+  TriangleAlertIcon,
+  UploadIcon,
+} from 'lucide-react';
 import { Btn, chromeText, cn, Meter } from '@linearbits/sdk/ui';
 import { countOf, formatCount, formatList, showingOf } from '@erp/kit/format';
 import { DataTable, type DataTableColumn } from '@erp/components/DataTable';
@@ -133,13 +139,13 @@ export function ImportCheck({
           label="Rows in file"
           value={formatCount(run.total)}
           hint={fileName}
-          icon={FileSpreadsheet}
+          icon={FileSpreadsheetIcon}
         />
         <StatTile
           label="To add"
           value={formatCount(counts.to_create)}
           hint={`New ${target.label.toLowerCase()}`}
-          icon={CheckCircle2}
+          icon={CheckCircle2Icon}
           tone="good"
         />
         {run.on_match === 'update' ? (
@@ -163,7 +169,7 @@ export function ImportCheck({
           label="With problems"
           value={formatCount(counts.refused)}
           hint="Left out, listed below"
-          icon={TriangleAlert}
+          icon={TriangleAlertIcon}
           tone={counts.refused ? 'warn' : undefined}
         />
       </KpiRow>
@@ -189,7 +195,7 @@ export function ImportCheck({
           rows={goingIn.slice(0, PREVIEW_ROWS)}
           rowKey={(_row, i) => String(i)}
           empty={{
-            icon: <TriangleAlert />,
+            icon: <TriangleAlertIcon />,
             title: 'No row goes in',
             hint: 'See the reasons below, fix the file and upload it again.',
           }}
@@ -211,7 +217,7 @@ export function ImportCheck({
               variant="primary"
               disabled={ready === 0}
               loading={starting}
-              icon={<Upload className="size-3.5" />}
+              icon={<UploadIcon className="size-3.5" />}
               onClick={onStart}
             >
               {`Import ${countOf(ready, 'row')}`}

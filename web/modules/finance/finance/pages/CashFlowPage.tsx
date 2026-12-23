@@ -1,5 +1,11 @@
 import { useMemo } from 'react';
-import { ArrowLeftRight, Building2, Coins, Landmark, Waves } from 'lucide-react';
+import {
+  ArrowLeftRightIcon,
+  Building2Icon,
+  CoinsIcon,
+  LandmarkIcon,
+  WavesIcon,
+} from 'lucide-react';
 import { formatMoney } from '@erp/kit/format';
 import { useErpCurrency } from '@erp/hooks/useErpSession';
 import { KpiStripSkeleton } from '@erp/components/CommerceBlocks';
@@ -62,7 +68,7 @@ export default function CashFlowPage() {
 
   return (
     <ErpPage
-      icon={Waves}
+      icon={WavesIcon}
       eyebrow="Finance"
       title="Cash flow"
       description="Where cash came from and went over a period: operations, investing, and financing, from posted journals."
@@ -92,12 +98,12 @@ export default function CashFlowPage() {
         ) : (
           <KpiRow label="Cash flow summary" busy={current.loading}>
             <StatTile
-              icon={Coins}
+              icon={CoinsIcon}
               label="Cash at the start"
               value={money(num(flow.opening_cash))}
             />
             <StatTile
-              icon={ArrowLeftRight}
+              icon={ArrowLeftRightIcon}
               label="From operations"
               value={money(num(flow.operating?.total))}
               tone={num(flow.operating?.total) < 0 ? 'bad' : 'good'}
@@ -105,13 +111,17 @@ export default function CashFlowPage() {
               changeNote={changeNote}
             />
             <StatTile
-              icon={Building2}
+              icon={Building2Icon}
               label="Investing"
               value={money(num(flow.investing?.total))}
             />
-            <StatTile icon={Landmark} label="Financing" value={money(num(flow.financing?.total))} />
             <StatTile
-              icon={Waves}
+              icon={LandmarkIcon}
+              label="Financing"
+              value={money(num(flow.financing?.total))}
+            />
+            <StatTile
+              icon={WavesIcon}
               label="Cash at the end"
               value={money(num(flow.closing_cash))}
               hint={`${num(flow.net_cash_change) >= 0 ? 'Up' : 'Down'} ${money(Math.abs(num(flow.net_cash_change)))}`}

@@ -1,5 +1,5 @@
 import { Link, useParams } from 'react-router-dom';
-import { ChevronRight, SlidersHorizontal } from 'lucide-react';
+import { ChevronRightIcon, SlidersHorizontalIcon } from 'lucide-react';
 import { chromeText, cn, EmptyState, focusRing } from '@linearbits/sdk/ui';
 import { ButtonLink } from '@erp/components/ButtonLink';
 import { ErpPage } from '@erp/components/ErpPage';
@@ -33,7 +33,7 @@ function LinkRows({ links }: { readonly links: readonly ConfigurationLink[] }) {
                 </span>
               )}
             </span>
-            <ChevronRight
+            <ChevronRightIcon
               aria-hidden="true"
               className="size-4 shrink-0 text-ink3 rtl:-scale-x-100"
             />
@@ -69,7 +69,7 @@ export default function AppConfigurationPage() {
 
   return (
     <ErpPage
-      icon={app?.icon ?? SlidersHorizontal}
+      icon={app?.icon ?? SlidersHorizontalIcon}
       title={app ? `${app.title} configuration` : 'App configuration'}
       description={
         appId ? undefined : 'Find company settings and setup records for the apps you can use.'
@@ -97,7 +97,7 @@ export default function AppConfigurationPage() {
         </ErpStack>
       ) : appId || !apps.length ? (
         <EmptyState
-          icon={<SlidersHorizontal />}
+          icon={<SlidersHorizontalIcon />}
           title={appId ? 'App configuration is unavailable' : 'No app configuration available'}
           hint="Configuration depends on which apps are enabled and what your role can access."
         />

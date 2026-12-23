@@ -60,6 +60,7 @@ export function ProductPages({
       <Pager page={current} pageCount={pageCount} onPageChange={jump} label="Product pages" />
       {canSelectAll && (
         <button
+          tabIndex={0}
           type="button"
           className="button button--small"
           onClick={() => onSelectAll(results.map((row) => row.id))}

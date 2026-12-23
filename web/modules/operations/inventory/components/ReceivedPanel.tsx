@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react';
-import { AlertTriangle, CheckCircle2 } from 'lucide-react';
+import { AlertTriangleIcon, CheckCircle2Icon } from 'lucide-react';
 import { Btn, chromeText, cn } from '@linearbits/sdk/ui';
 import { erpModulePath } from '@erp/erpPaths';
 import { useErpCan } from '@erp/hooks/useErpSession';
@@ -39,7 +39,7 @@ export function ReceivedPanel({
           tabIndex={-1}
           className={cn(chromeText.sm, 'flex items-center gap-2 text-good outline-none')}
         >
-          <CheckCircle2 aria-hidden="true" className="size-4" />
+          <CheckCircle2Icon aria-hidden="true" className="size-4" />
           {message}
         </p>
         {warnings && warnings.length > 0 && (
@@ -50,7 +50,7 @@ export function ReceivedPanel({
           >
             {warnings.map((warning) => (
               <li key={warning} className={cn(chromeText.xs, 'flex items-center gap-1.5')}>
-                <AlertTriangle aria-hidden="true" className="size-3.5 shrink-0" />
+                <AlertTriangleIcon aria-hidden="true" className="size-3.5 shrink-0" />
                 <span>{warning}</span>
               </li>
             ))}

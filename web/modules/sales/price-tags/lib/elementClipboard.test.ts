@@ -1,4 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
+import { createAppRuntime } from '@/lib/runtime/createAppRuntime';
+import type { AppRuntime } from '@/lib/runtime/appRuntimeTypes';
 import type { ShapeElement } from '../types';
 import { createElement } from './elementFactory';
 import {
@@ -8,8 +10,11 @@ import {
   pasteElementsFromClipboardAt,
 } from './elementClipboard';
 
+let runtime: AppRuntime;
+
 beforeEach(() => {
-  copyElementsToClipboard([]);
+  runtime = createAppRuntime();
+  copyElementsToClipboard([], runtime);
 });
 
 describe('elementClipboard', () => {
@@ -26,12 +31,12 @@ describe('elementClipboard', () => {
     const originalX = text.frame.xMm;
     const originalColor = text.style.color;
 
-    expect(copyElementsToClipboard([text, shape])).toBe(2);
+    expect(copyElementsToClipboard([text, shape], runtime)).toBe(2);
     text.frame.xMm = 99;
     text.style.color = '#ffffff';
 
-    const first = pasteElementsFromClipboard();
-    const second = pasteElementsFromClipboard();
+    const first = pasteElementsFromClipboard(runtime);
+    const second = pasteElementsFromClipboard(runtime);
     expect(first.map((element) => element.type)).toEqual(['text', 'shape']);
     expect(first[0]!.id).not.toBe(text.id);
     expect(second[0]!.id).not.toBe(first[0]!.id);
@@ -45,16 +50,16 @@ describe('elementClipboard', () => {
       labelWidthMm: 60,
       labelHeightMm: 30,
     });
-    copyElementsToClipboard([element]);
-    pasteElementsFromClipboard();
-    copyElementsToClipboard([element]);
+    copyElementsToClipboard([element], runtime);
+    pasteElementsFromClipboard(runtime);
+    copyElementsToClipboard([element], runtime);
 
-    expect(pasteElementsFromClipboard()[0]!.frame.xMm).toBe(element.frame.xMm + 3);
+    expect(pasteElementsFromClipboard(runtime)[0]!.frame.xMm).toBe(element.frame.xMm + 3);
   });
 
   it('stays empty until elements are copied', () => {
-    expect(hasElementsOnClipboard()).toBe(false);
-    expect(pasteElementsFromClipboard()).toEqual([]);
+    expect(hasElementsOnClipboard(runtime)).toBe(false);
+    expect(pasteElementsFromClipboard(runtime)).toEqual([]);
   });
 });
 
@@ -68,9 +73,9 @@ describe('pasteElementsFromClipboardAt', () => {
   });
 
   it('centres the pasted group on the requested point', () => {
-    copyElementsToClipboard([shapeAt(2, 2, 10, 4), shapeAt(14, 8, 6, 6)]);
+    copyElementsToClipboard([shapeAt(2, 2, 10, 4), shapeAt(14, 8, 6, 6)], runtime);
 
-    const pasted = pasteElementsFromClipboardAt({ xMm: 30, yMm: 15 }, 60, 30);
+    const pasted = pasteElementsFromClipboardAt({ xMm: 30, yMm: 15 }, 60, 30, runtime);
 
     expect(pasted.map((element) => element.frame)).toEqual([
       { xMm: 21, yMm: 9, wMm: 10, hMm: 4 },
@@ -80,31 +85,31 @@ describe('pasteElementsFromClipboardAt', () => {
   });
 
   it('pulls a group that fits back inside the label near an edge', () => {
-    copyElementsToClipboard([shapeAt(2, 2, 10, 4)]);
+    copyElementsToClipboard([shapeAt(2, 2, 10, 4)], runtime);
 
-    const [pasted] = pasteElementsFromClipboardAt({ xMm: 58, yMm: 1 }, 60, 30);
+    const [pasted] = pasteElementsFromClipboardAt({ xMm: 58, yMm: 1 }, 60, 30, runtime);
 
     expect(pasted!.frame).toEqual({ xMm: 50, yMm: 0, wMm: 10, hMm: 4 });
   });
 
   it('centres a group larger than the label without clamping it', () => {
-    copyElementsToClipboard([shapeAt(0, 0, 80, 4)]);
+    copyElementsToClipboard([shapeAt(0, 0, 80, 4)], runtime);
 
-    const [pasted] = pasteElementsFromClipboardAt({ xMm: 30, yMm: 15 }, 60, 30);
+    const [pasted] = pasteElementsFromClipboardAt({ xMm: 30, yMm: 15 }, 60, 30, runtime);
 
     expect(pasted!.frame.xMm).toBe(-10);
   });
 
   it('leaves the keyboard paste cascade where it was', () => {
     const shape = shapeAt(2, 2, 10, 4);
-    copyElementsToClipboard([shape]);
-    pasteElementsFromClipboardAt({ xMm: 30, yMm: 15 }, 60, 30);
+    copyElementsToClipboard([shape], runtime);
+    pasteElementsFromClipboardAt({ xMm: 30, yMm: 15 }, 60, 30, runtime);
 
-    expect(pasteElementsFromClipboard()[0]!.frame.xMm).toBe(5);
+    expect(pasteElementsFromClipboard(runtime)[0]!.frame.xMm).toBe(5);
   });
 
   it('returns nothing while the clipboard is empty', () => {
-    expect(pasteElementsFromClipboardAt({ xMm: 1, yMm: 1 }, 60, 30)).toEqual([]);
+    expect(pasteElementsFromClipboardAt({ xMm: 1, yMm: 1 }, 60, 30, runtime)).toEqual([]);
   });
 });
 
@@ -123,12 +128,12 @@ describe('path shapes on the clipboard', () => {
         { x: 0, y: 1 },
       ],
     };
-    copyElementsToClipboard([wedge]);
+    copyElementsToClipboard([wedge], runtime);
     wedge.vertices?.splice(0, 1, { x: 0.5, y: 0.5 });
     if (wedge.vertices) wedge.vertices[1]!.x = 0.25;
     if (wedge.gradient) wedge.gradient.from = '#000000';
 
-    const [pasted] = pasteElementsFromClipboard();
+    const [pasted] = pasteElementsFromClipboard(runtime);
     expect(pasted!.id).not.toBe('wedge');
     expect(pasted).toMatchObject({
       shape: 'path',
@@ -147,8 +152,8 @@ describe('path shapes on the clipboard', () => {
       ...createElement('shape', { labelWidthMm: 60, labelHeightMm: 30 }),
       showWhen: { when: 'has', field: 'multiBuy' },
     } as ShapeElement;
-    copyElementsToClipboard([shape]);
-    const [pasted] = pasteElementsFromClipboard();
+    copyElementsToClipboard([shape], runtime);
+    const [pasted] = pasteElementsFromClipboard(runtime);
     expect(pasted!.showWhen).toEqual({ when: 'has', field: 'multiBuy' });
     expect(pasted!.showWhen).not.toBe(shape.showWhen);
   });

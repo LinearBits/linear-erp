@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowRight, Building2, CheckCircle2 } from 'lucide-react';
+import { ArrowRightIcon, Building2Icon, CheckCircle2Icon } from 'lucide-react';
 import { Btn, Field, INPUT_CLS, Notice, TextInput, useToast } from '@linearbits/sdk/ui';
 import {
   CountryFields,
@@ -118,7 +118,7 @@ export function TenantOnboardingPage() {
 
   return (
     <GuestAccessPanel
-      icon={Building2}
+      icon={Building2Icon}
       label="Workspace setup"
       wide
       title={selfServeBlocked ? 'Access Linear ERP' : 'Launch your Linear ERP workspace'}
@@ -164,7 +164,7 @@ export function TenantOnboardingPage() {
               to={ERP_PATHS.workspaces}
               className="inline-flex items-center gap-2 rounded-[var(--radius)] bg-accent px-4 py-2 text-sm font-semibold text-accent-ink"
             >
-              Open workspaces <ArrowRight className="size-4" />
+              Open workspaces <ArrowRightIcon className="size-4" />
             </Link>
             <Link
               to={`${ERP_PATHS.home}#demo`}
@@ -180,7 +180,7 @@ export function TenantOnboardingPage() {
             role="status"
             className="flex items-center gap-2 rounded-[var(--radius)] border border-good/40 bg-goodbg px-4 py-3 text-sm text-good"
           >
-            <CheckCircle2 className="size-4 shrink-0" />
+            <CheckCircle2Icon className="size-4 shrink-0" />
             Workspace "{storeName}" is live!
           </div>
           {(() => {
@@ -220,7 +220,7 @@ export function TenantOnboardingPage() {
               }
               className="inline-flex items-center gap-2 rounded-[var(--radius)] bg-accent px-5 py-2.5 text-sm font-semibold text-accent-ink"
             >
-              Enter workspace <ArrowRight className="size-4" />
+              Enter workspace <ArrowRightIcon className="size-4" />
             </Link>
             {canCreate && (
               <Btn
@@ -289,7 +289,7 @@ export function TenantOnboardingPage() {
             </div>
             {hostStatus?.available && (
               <p role="status" className="flex items-center gap-1.5 text-sm text-good">
-                <CheckCircle2 aria-hidden="true" className="size-4 shrink-0" />
+                <CheckCircle2Icon aria-hidden="true" className="size-4 shrink-0" />
                 {hostStatus.checked} is available
               </p>
             )}

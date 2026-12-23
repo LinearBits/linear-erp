@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState } from 'react';
-import { Copy, Download, FolderOpen, Pencil, Trash2 } from 'lucide-react';
+import { CopyIcon, DownloadIcon, FolderOpenIcon, PencilIcon, Trash2Icon } from 'lucide-react';
 import { formatDateTime } from '@erp/kit/format';
 import type { ProjectDoc, ProjectSummary } from '../types';
 import { listProjects } from '../store/persistence';
@@ -144,6 +144,7 @@ export function ProjectCard({
           ) : (
             <h3 className="dash-project__title" id={titleId} dir="auto">
               <button
+                tabIndex={0}
                 ref={(element) => {
                   openRef.current = element;
                   registerOpen?.(element);
@@ -170,32 +171,32 @@ export function ProjectCard({
               {
                 id: 'open',
                 label: 'Open in studio',
-                icon: <FolderOpen size={15} strokeWidth={1.9} />,
+                icon: <FolderOpenIcon size={15} strokeWidth={1.9} />,
                 onSelect: () => onOpen(summary.id),
               },
               {
                 id: 'duplicate',
                 label: 'Duplicate',
-                icon: <Copy size={15} strokeWidth={1.9} />,
+                icon: <CopyIcon size={15} strokeWidth={1.9} />,
                 onSelect: fromMenuButton(onDuplicate),
               },
               {
                 id: 'rename',
                 label: 'Rename',
-                icon: <Pencil size={15} strokeWidth={1.9} />,
+                icon: <PencilIcon size={15} strokeWidth={1.9} />,
                 hint: 'F2',
                 onSelect: startRename,
               },
               {
                 id: 'export',
                 label: 'Export project file',
-                icon: <Download size={15} strokeWidth={1.9} />,
+                icon: <DownloadIcon size={15} strokeWidth={1.9} />,
                 onSelect: fromMenuButton(onExport),
               },
               {
                 id: 'delete',
                 label: 'Delete…',
-                icon: <Trash2 size={15} strokeWidth={1.9} />,
+                icon: <Trash2Icon size={15} strokeWidth={1.9} />,
                 danger: true,
                 onSelect: () => setConfirming(true),
               },
@@ -226,7 +227,7 @@ export function ProjectCard({
           }}
         >
           <span className="dash-project__confirm-icon" aria-hidden="true">
-            <Trash2 size={18} strokeWidth={1.9} />
+            <Trash2Icon size={18} strokeWidth={1.9} />
           </span>
           <p className="dash-project__confirm-title" id={confirmTitleId}>
             Delete “<bdi>{summary.name}</bdi>”?
@@ -240,6 +241,7 @@ export function ProjectCard({
           </p>
           <div className="dash-project__confirm-actions">
             <button
+              tabIndex={0}
               ref={cancelRef}
               type="button"
               className="button button--small"
@@ -248,6 +250,7 @@ export function ProjectCard({
               Cancel
             </button>
             <button
+              tabIndex={0}
               type="button"
               className="button button--small button--primary button--danger"
               onClick={() => {

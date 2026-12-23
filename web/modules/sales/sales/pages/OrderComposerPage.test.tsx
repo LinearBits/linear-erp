@@ -95,7 +95,12 @@ vi.mock('@erp/components/RefPicker', () => ({
     inputRef?: (input: HTMLInputElement | null) => void;
   }) =>
     entity === 'Customer' ? (
-      <button type="button" aria-label="Pick customer" onClick={() => onChange('customer')}>
+      <button
+        tabIndex={0}
+        type="button"
+        aria-label="Pick customer"
+        onClick={() => onChange('customer')}
+      >
         Pick customer
       </button>
     ) : (

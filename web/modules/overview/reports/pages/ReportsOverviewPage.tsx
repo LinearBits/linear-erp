@@ -1,19 +1,19 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
-  BarChart3,
-  CalendarClock,
-  Grid3x3,
-  Landmark,
-  LayoutGrid,
-  List,
-  Lock,
-  PackageX,
-  Receipt,
-  ScrollText,
-  ShieldCheck,
-  Star,
-  Wallet,
+  BarChart3Icon,
+  CalendarClockIcon,
+  Grid3x3Icon,
+  LandmarkIcon,
+  LayoutGridIcon,
+  ListIcon,
+  LockIcon,
+  PackageXIcon,
+  ReceiptIcon,
+  ScrollTextIcon,
+  ShieldCheckIcon,
+  StarIcon,
+  WalletIcon,
   type LucideIcon,
 } from 'lucide-react';
 import { chromeText, cn, EmptyState, focusRing } from '@linearbits/sdk/ui';
@@ -49,20 +49,20 @@ import { FinanceArea, InventoryArea, PeopleArea, SalesArea, useHubReads } from '
 
 const LIBRARY_MODES = ['cards', 'list'] as const;
 const LIBRARY_VIEWS = [
-  { value: 'cards', label: 'Cards', icon: LayoutGrid },
-  { value: 'list', label: 'List', icon: List },
+  { value: 'cards', label: 'Cards', icon: LayoutGridIcon },
+  { value: 'list', label: 'List', icon: ListIcon },
 ] as const;
 
 const LIBRARY_ICONS: Readonly<Record<string, LucideIcon>> = {
-  sales: BarChart3,
-  pivot: Grid3x3,
-  schedules: CalendarClock,
-  audit: ScrollText,
-  advisors: ShieldCheck,
-  'trial-balance': Landmark,
-  'low-stock': PackageX,
-  'end-of-day': Receipt,
-  'payroll-runs': Wallet,
+  sales: BarChart3Icon,
+  pivot: Grid3x3Icon,
+  schedules: CalendarClockIcon,
+  audit: ScrollTextIcon,
+  advisors: ShieldCheckIcon,
+  'trial-balance': LandmarkIcon,
+  'low-stock': PackageXIcon,
+  'end-of-day': ReceiptIcon,
+  'payroll-runs': WalletIcon,
 };
 
 /** `/erp/reports`: headline reports across sales, money owed, stock and payroll, and every report screen. */
@@ -108,7 +108,7 @@ export default function ReportsOverviewPage() {
 
   return (
     <ErpPage
-      icon={BarChart3}
+      icon={BarChart3Icon}
       eyebrow="Reports"
       title="Reports overview"
       description="Headline reports across sales, money owed, stock and payroll. Every figure opens the report behind it."
@@ -140,7 +140,7 @@ export default function ReportsOverviewPage() {
         ) : (
           <EmptyState
             className="py-10"
-            icon={<Lock />}
+            icon={<LockIcon />}
             title="No headline reports for your role"
             hint="Sales, money owed, stock and payroll figures need report, stock or payroll access."
           />
@@ -189,7 +189,7 @@ export default function ReportsOverviewPage() {
                       (a, b) => Number(pinnedIds.includes(b.id)) - Number(pinnedIds.includes(a.id)),
                     )
                     .map((report) => {
-                      const Icon = LIBRARY_ICONS[report.id] ?? BarChart3;
+                      const Icon = LIBRARY_ICONS[report.id] ?? BarChart3Icon;
                       const pinned = pinnedIds.includes(report.id);
                       return (
                         <li
@@ -236,7 +236,7 @@ export default function ReportsOverviewPage() {
                               pinned && 'text-accent-text',
                             )}
                           >
-                            <Star
+                            <StarIcon
                               aria-hidden="true"
                               className="size-3.5"
                               fill={pinned ? 'currentColor' : 'none'}

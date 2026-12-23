@@ -1,6 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { CheckCheck, ClipboardCheck, Inbox, PanelRight, Table2 } from 'lucide-react';
+import {
+  CheckCheckIcon,
+  ClipboardCheckIcon,
+  InboxIcon,
+  PanelRightIcon,
+  Table2Icon,
+} from 'lucide-react';
 import { Btn, chromeText, cn } from '@linearbits/sdk/ui';
 import { collectPages } from '@erp/kit/collectPages';
 import { dayRangeLabel } from '@erp/kit/days';
@@ -184,7 +190,7 @@ export default function TimesheetApprovalsPage() {
 
   return (
     <ErpPage
-      icon={ClipboardCheck}
+      icon={ClipboardCheckIcon}
       eyebrow="Timesheets"
       title="Approvals"
       description="Submitted timesheets week by week, with their hours. Approved hours pay hourly staff in the next payroll run."
@@ -193,7 +199,7 @@ export default function TimesheetApprovalsPage() {
           {actionable.length > 0 && (
             <Btn
               variant="primary"
-              icon={<CheckCheck className="size-3.5" />}
+              icon={<CheckCheckIcon className="size-3.5" />}
               disabled={busy || working !== null}
               onClick={() => {
                 armFocus(() => queueRef.current?.querySelector<HTMLElement>('[data-row-key]'));
@@ -216,15 +222,25 @@ export default function TimesheetApprovalsPage() {
           label="Timesheets quick actions"
           actions={
             [
-              { id: 'weekly', label: 'Weekly grid', icon: Table2, to: '/erp/timesheets/weekly' },
-              { id: 'all', label: 'All timesheets', icon: Inbox, to: '/erp/timesheets/timesheets' },
+              {
+                id: 'weekly',
+                label: 'Weekly grid',
+                icon: Table2Icon,
+                to: '/erp/timesheets/weekly',
+              },
+              {
+                id: 'all',
+                label: 'All timesheets',
+                icon: InboxIcon,
+                to: '/erp/timesheets/timesheets',
+              },
               {
                 id: 'entries',
                 label: 'Entries',
-                icon: ClipboardCheck,
+                icon: ClipboardCheckIcon,
                 to: '/erp/timesheets/entries',
               },
-              { id: 'payroll', label: 'Run payroll', icon: CheckCheck, to: '/erp/payroll/run' },
+              { id: 'payroll', label: 'Run payroll', icon: CheckCheckIcon, to: '/erp/payroll/run' },
             ] satisfies StudioQuickAction[]
           }
         />
@@ -330,8 +346,8 @@ export default function TimesheetApprovalsPage() {
                         setLayout(value);
                       }}
                       options={[
-                        { value: 'review', label: 'Review', icon: PanelRight },
-                        { value: 'table', label: 'Table', icon: Table2 },
+                        { value: 'review', label: 'Review', icon: PanelRightIcon },
+                        { value: 'table', label: 'Table', icon: Table2Icon },
                       ]}
                     />
                   </>
@@ -341,7 +357,7 @@ export default function TimesheetApprovalsPage() {
               <ErpSection
                 id="submitted-timesheets"
                 title="Submitted timesheets"
-                icon={Inbox}
+                icon={InboxIcon}
                 count={sheets.data ? shown.length : undefined}
                 resetKeys={[week, query, hideChained, sort]}
                 description={

@@ -1,6 +1,6 @@
 import { useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { KeyRound, ShieldCheck, Users, Webhook } from 'lucide-react';
+import { KeyRoundIcon, ShieldCheckIcon, UsersIcon, WebhookIcon } from 'lucide-react';
 import { Btn, Chip, chromeText, cn } from '@linearbits/sdk/ui';
 import { showingOf } from '@erp/kit/format';
 import { callErpFunction } from '@erp-platform/api/client';
@@ -162,7 +162,7 @@ export default function PeoplePage() {
 
   return (
     <ErpPage
-      icon={Users}
+      icon={UsersIcon}
       eyebrow="People and access"
       title="People"
       description="Everyone who can open this company, and what they can do."
@@ -185,31 +185,31 @@ export default function PeoplePage() {
               {
                 id: 'roles',
                 label: 'Roles',
-                icon: ShieldCheck,
+                icon: ShieldCheckIcon,
                 to: erpModulePath('access', 'roles'),
               },
               {
                 id: 'matrix',
                 label: 'Permission matrix',
-                icon: ShieldCheck,
+                icon: ShieldCheckIcon,
                 to: erpModulePath('access', 'matrix'),
               },
               {
                 id: 'sessions',
                 label: 'Sessions',
-                icon: Users,
+                icon: UsersIcon,
                 to: erpModulePath('access', 'sessions'),
               },
               {
                 id: 'keys',
                 label: 'API keys',
-                icon: KeyRound,
+                icon: KeyRoundIcon,
                 to: erpModulePath('access', 'api-keys'),
               },
               {
                 id: 'webhooks',
                 label: 'Webhooks',
-                icon: Webhook,
+                icon: WebhookIcon,
                 to: erpModulePath('access', 'webhooks'),
               },
               ...(can('pos:manage')
@@ -217,7 +217,7 @@ export default function PeoplePage() {
                     {
                       id: 'till-staff',
                       label: 'Till staff',
-                      icon: Users,
+                      icon: UsersIcon,
                       to: erpModulePath('pos', 'staff'),
                     },
                   ]
@@ -273,7 +273,7 @@ export default function PeoplePage() {
                       hint: 'Try another name or email.',
                     })
                   : {
-                      icon: <Users />,
+                      icon: <UsersIcon />,
                       title: 'No one here yet',
                       hint: 'Invite the people you work with.',
                       ...(canAdd

@@ -48,6 +48,7 @@ export function IconButton({
 }) {
   return (
     <button
+      tabIndex={disabled ? -1 : 0}
       type="button"
       aria-label={label}
       title={label}
@@ -87,6 +88,7 @@ export function SpanPicker({
     >
       {WIDGET_SPANS.map((option) => (
         <button
+          tabIndex={0}
           key={option.value}
           type="button"
           aria-pressed={value === option.value}

@@ -1,4 +1,4 @@
-import { Coins, Send } from 'lucide-react';
+import { CoinsIcon, SendIcon } from 'lucide-react';
 import { defineEntitySurface } from '@erp/kit/entity';
 import { defineModule } from '@linearbits/sdk';
 
@@ -11,7 +11,7 @@ export default defineModule({
   suite: 'people',
   title: 'Tips',
   description: 'Tips taken at checkout, owed to each cashier until paid out.',
-  icon: Coins,
+  icon: CoinsIcon,
   category: 'Sales',
   order: 40,
   pages: [
@@ -19,7 +19,7 @@ export default defineModule({
       path: '',
       title: 'Pay out tips',
       permission: 'tip_entries:view',
-      icon: Send,
+      icon: SendIcon,
       load: () => import('./pages/TipPayoutPage'),
     },
     {
@@ -27,7 +27,7 @@ export default defineModule({
       title: 'Pay out tips',
       permission: 'tip_entries:view',
       nav: false,
-      icon: Send,
+      icon: SendIcon,
       load: () => import('./pages/TipPayoutPage'),
     },
   ],

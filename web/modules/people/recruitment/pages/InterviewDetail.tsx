@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
-import { Check, ClipboardCopy, ExternalLink } from 'lucide-react';
+import { CheckIcon, ClipboardCopyIcon, ExternalLinkIcon } from 'lucide-react';
 import { Btn, chromeText, cn, focusRing, Skeleton } from '@linearbits/sdk/ui';
 import { formatCount, formatDecimal } from '@erp/kit/format';
 import { useErpResource } from '@erp-platform/api/useErpResource';
@@ -26,7 +26,9 @@ function CopyGuestLink({ token }: { readonly token: string }) {
     <Btn
       variant="quiet"
       size="xs"
-      icon={copied ? <Check className="size-3.5" /> : <ClipboardCopy className="size-3.5" />}
+      icon={
+        copied ? <CheckIcon className="size-3.5" /> : <ClipboardCopyIcon className="size-3.5" />
+      }
       onClick={copy}
     >
       {copied ? 'Copied link' : 'Copy guest link'}
@@ -107,7 +109,7 @@ export function InterviewDetail({
           to={interviewRoomLink(s.id)}
           onClick={leaveTo(interviewRoomLink(s.id))}
           variant="primary"
-          icon={<ExternalLink className="size-3.5" aria-hidden="true" />}
+          icon={<ExternalLinkIcon className="size-3.5" aria-hidden="true" />}
         >
           Open live room
         </ButtonLink>

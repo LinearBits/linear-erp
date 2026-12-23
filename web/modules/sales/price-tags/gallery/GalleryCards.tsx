@@ -1,5 +1,5 @@
 import { type KeyboardEvent as ReactKeyboardEvent, type ReactNode, useMemo } from 'react';
-import { BookmarkPlus, Check, Star, Trash2 } from 'lucide-react';
+import { BookmarkPlusIcon, CheckIcon, StarIcon, Trash2Icon } from 'lucide-react';
 import { Timestamp } from '@erp/components/Timestamp';
 import { formatDate } from '@erp/kit/format';
 import type { ProjectSettings } from '../types';
@@ -139,7 +139,7 @@ export function CustomTemplateCard({
           <span className="template-card__foot">
             <span className="template-card__tags">
               <span className="template-tag template-tag--saved">
-                <BookmarkPlus size={11} aria-hidden="true" /> Mine
+                <BookmarkPlusIcon size={11} aria-hidden="true" /> Mine
               </span>
               <span className="template-tag">
                 {formatSizeMm(template.size.widthMm, template.size.heightMm)}
@@ -156,7 +156,7 @@ export function CustomTemplateCard({
         {...tooltipProps(`Delete ${template.name}`)}
         onClick={onAskDelete}
       >
-        <Trash2 size={15} aria-hidden="true" />
+        <Trash2Icon size={15} aria-hidden="true" />
       </button>
       {confirming ? (
         <div
@@ -173,6 +173,7 @@ export function CustomTemplateCard({
           <p>Delete this saved template? Designs already made from it stay.</p>
           <div className="template-card__confirm-actions">
             <button
+              tabIndex={0}
               type="button"
               className="button button--small"
               onClick={onCancelDelete}
@@ -181,6 +182,7 @@ export function CustomTemplateCard({
               Keep
             </button>
             <button
+              tabIndex={0}
               type="button"
               className="button button--small button--primary button--danger"
               onClick={onConfirmDelete}
@@ -253,7 +255,7 @@ export function TemplateCard({
             </span>
             {active ? (
               <span className="template-card__check" aria-hidden="true">
-                <Check size={11} strokeWidth={3} />
+                <CheckIcon size={11} strokeWidth={3} />
               </span>
             ) : null}
           </span>
@@ -300,7 +302,7 @@ export function TemplateCard({
         onClick={onToggleFavorite}
         onAnimationEnd={onPopEnd}
       >
-        <Star size={15} aria-hidden="true" />
+        <StarIcon size={15} aria-hidden="true" />
       </button>
     </article>
   );

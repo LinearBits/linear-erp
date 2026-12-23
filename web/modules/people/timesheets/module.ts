@@ -1,4 +1,4 @@
-import { CalendarDays, ClipboardCheck, Clock } from 'lucide-react';
+import { CalendarDaysIcon, ClipboardCheckIcon, ClockIcon } from 'lucide-react';
 import { callForRecord } from '@erp/components/entityActions';
 import { allGates, notAwaitingApproval, notSelfApproved } from '@erp/kit/actionRules';
 import { defineEntitySurface } from '@erp/kit/entity';
@@ -17,7 +17,7 @@ export default defineModule({
   suite: 'people',
   title: 'Timesheets',
   description: 'Hours worked per pay period, submitted and approved for payroll.',
-  icon: Clock,
+  icon: ClockIcon,
   category: 'People',
   order: 30,
   pages: [
@@ -25,14 +25,14 @@ export default defineModule({
       path: 'weekly',
       title: 'Weekly grid',
       permission: 'timesheet_entries:view',
-      icon: CalendarDays,
+      icon: CalendarDaysIcon,
       load: () => import('./pages/WeeklyTimesheetPage'),
     },
     {
       path: 'approvals',
       title: 'Approvals',
       permission: 'timesheets:approve',
-      icon: ClipboardCheck,
+      icon: ClipboardCheckIcon,
       load: () => import('./pages/TimesheetApprovalsPage'),
     },
   ],

@@ -1,12 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
 import {
-  Bell,
-  BellOff,
-  Mail,
-  MessageSquare,
-  SlidersHorizontal,
-  Wallet,
-  Workflow,
+  BellIcon,
+  BellOffIcon,
+  MailIcon,
+  MessageSquareIcon,
+  SlidersHorizontalIcon,
+  WalletIcon,
+  WorkflowIcon,
   type LucideIcon,
 } from 'lucide-react';
 import { chromeText, cn, Skeleton, useToast } from '@linearbits/sdk/ui';
@@ -39,9 +39,9 @@ import { errorText } from '../lib/records';
 const ME_PATH = '/api/v1/auth/me';
 
 const CATEGORY_ICONS: Readonly<Record<string, LucideIcon>> = {
-  workflows: Workflow,
-  team: MessageSquare,
-  pay: Wallet,
+  workflows: WorkflowIcon,
+  team: MessageSquareIcon,
+  pay: WalletIcon,
 };
 
 const ALL_ROWS = NOTIFICATION_CATEGORIES.flatMap((c) => c.rows);
@@ -96,14 +96,14 @@ export default function NotificationPreferencesPage() {
 
   return (
     <ErpPage
-      icon={SlidersHorizontal}
+      icon={SlidersHorizontalIcon}
       eyebrow="Collaboration"
       title="Notification preferences"
       description="Choose what reaches you in the app and by email. Each switch saves at once."
       actions={
         <ButtonLink
           to={erpModulePath('collaboration', 'notifications')}
-          icon={<Bell className="size-3.5" />}
+          icon={<BellIcon className="size-3.5" />}
         >
           Inbox
         </ButtonLink>
@@ -144,7 +144,7 @@ export default function NotificationPreferencesPage() {
                   : 'bg-[var(--eh-soft,var(--panel2))] text-[var(--eh-ink,var(--accent))]',
               )}
             >
-              <BellOff className="size-4" />
+              <BellOffIcon className="size-4" />
             </span>
             <ErpSwitch
               className="min-w-0 flex-1 items-center"
@@ -179,9 +179,9 @@ export default function NotificationPreferencesPage() {
                   aria-live="polite"
                 >
                   {channel === 'email' ? (
-                    <Mail aria-hidden="true" className="size-3.5" />
+                    <MailIcon aria-hidden="true" className="size-3.5" />
                   ) : (
-                    <Bell aria-hidden="true" className="size-3.5" />
+                    <BellIcon aria-hidden="true" className="size-3.5" />
                   )}
                   {`${activeChannel.description} ${formatCount(onCount)} of ${formatCount(ALL_ROWS.length)} on.`}
                 </p>
@@ -198,7 +198,7 @@ export default function NotificationPreferencesPage() {
                   key={category.id}
                   title={category.label}
                   landmark
-                  icon={CATEGORY_ICONS[category.id] ?? Bell}
+                  icon={CATEGORY_ICONS[category.id] ?? BellIcon}
                   description={`${formatCount(rowsOn)} of ${formatCount(category.rows.length)} on`}
                   actions={
                     <ErpSwitch

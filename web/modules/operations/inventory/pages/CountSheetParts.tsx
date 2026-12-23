@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { Equal, PackagePlusIcon, ScanLine } from 'lucide-react';
+import { EqualIcon, PackagePlusIcon, ScanLineIcon } from 'lucide-react';
 import { Btn, chromeText, cn, EmptyState, INPUT_CLS, Meter } from '@linearbits/sdk/ui';
 import { countOf, formatCount, formatQuantity } from '@erp/kit/format';
 import { StatTile } from '@erp/components/charts/StatParts';
@@ -265,7 +265,7 @@ export function CountSheetToolbar({
               onScan();
             }}
           >
-            <ScanLine
+            <ScanLineIcon
               aria-hidden="true"
               className="pointer-events-none absolute start-2.5 top-1/2 size-3.5 -translate-y-1/2 text-ink3"
             />
@@ -295,7 +295,7 @@ export function CountSheetToolbar({
             <Btn
               variant="ghost"
               size="sm"
-              icon={<Equal className="size-3.5" />}
+              icon={<EqualIcon className="size-3.5" />}
               disabled={summary.counted + summary.invalid === summary.lines}
               onClick={onFillBlanks}
             >

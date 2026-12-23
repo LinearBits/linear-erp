@@ -11,7 +11,13 @@ import {
   type ReactNode,
 } from 'react';
 import { createPortal } from 'react-dom';
-import { Check, ChevronDown, FolderOpen, PanelsTopLeft, Search } from 'lucide-react';
+import {
+  CheckIcon,
+  ChevronDownIcon,
+  FolderOpenIcon,
+  PanelsTopLeftIcon,
+  SearchIcon,
+} from 'lucide-react';
 import { cn, focusRing } from '@linearbits/sdk/ui';
 import { navigateToAppUrl } from '@/lib/navigation/appRoute';
 import { useAppPathname } from '@/lib/navigation/useAppLocation';
@@ -281,6 +287,7 @@ function SectionMenu({
   return (
     <>
       <button
+        tabIndex={0}
         ref={triggerRef}
         type="button"
         className={cn(
@@ -300,7 +307,7 @@ function SectionMenu({
         }}
       >
         {children}
-        <ChevronDown aria-hidden="true" className="app-context__caret size-3.5" />
+        <ChevronDownIcon aria-hidden="true" className="app-context__caret size-3.5" />
       </button>
       {typeof document !== 'undefined' &&
         createPortal(
@@ -331,7 +338,7 @@ function SectionMenu({
               )}
               {searchable && (
                 <div className="app-context-menu__filter">
-                  <Search className="size-4 shrink-0" aria-hidden="true" />
+                  <SearchIcon className="size-4 shrink-0" aria-hidden="true" />
                   <input
                     ref={searchRef}
                     type="search"
@@ -354,7 +361,7 @@ function SectionMenu({
               <ul id={`${panelId}-links`} className="app-context-menu__list">
                 {filtered.map((section) => {
                   const active = section.href === current;
-                  const SectionIcon = section.icon ?? PanelsTopLeft;
+                  const SectionIcon = section.icon ?? PanelsTopLeftIcon;
                   return (
                     <li key={section.href}>
                       <a
@@ -371,7 +378,7 @@ function SectionMenu({
                           <SectionIcon className="size-3.5" />
                         </span>
                         <span className="min-w-0 flex-1 truncate">{section.label}</span>
-                        {active && <Check aria-hidden="true" className="size-3.5 shrink-0" />}
+                        {active && <CheckIcon aria-hidden="true" className="size-3.5 shrink-0" />}
                       </a>
                     </li>
                   );
@@ -452,7 +459,7 @@ export function AppContextSections({ onOpen = navigateToAppUrl }: { readonly onO
     >
       <ul ref={listRef} className="app-context-tabs__list">
         {tabs.map((section) => {
-          const SectionIcon = section.icon ?? PanelsTopLeft;
+          const SectionIcon = section.icon ?? PanelsTopLeftIcon;
           return (
             <li key={section.href}>
               <a
@@ -470,7 +477,7 @@ export function AppContextSections({ onOpen = navigateToAppUrl }: { readonly onO
         {tools.length > 0 && (
           <li>
             <SectionMenu app={app} sections={tools} current={current} onOpen={onOpen} tools>
-              <FolderOpen aria-hidden="true" className="app-context-tabs__icon" />
+              <FolderOpenIcon aria-hidden="true" className="app-context-tabs__icon" />
               {TOOLS_LABEL}
             </SectionMenu>
           </li>

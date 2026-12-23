@@ -1,6 +1,6 @@
 import { memo } from 'react';
 import { Handle, Position, type Node, type NodeProps, type NodeTypes } from '@xyflow/react';
-import { Building2 } from 'lucide-react';
+import { Building2Icon } from 'lucide-react';
 import { cn, nodeText, RADIUS_SHELL } from '@linearbits/sdk/ui';
 import { humanize } from '@erp/kit/entity';
 import { countOf } from '@erp/kit/format';
@@ -127,7 +127,7 @@ const DepartmentNode = memo(function DepartmentNode({ data, selected }: NodeProp
           RADIUS_SHELL,
         )}
       >
-        <Building2 className="size-4" />
+        <Building2Icon className="size-4" />
       </span>
       <span className="min-w-0 flex-1">
         <span className={cn(nodeText.sm, 'block truncate font-semibold')}>{department?.name}</span>

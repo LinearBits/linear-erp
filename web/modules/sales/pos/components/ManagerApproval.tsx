@@ -1,6 +1,10 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { Loader2, ShieldCheck } from 'lucide-react';
+import { useQuery } from '@tanstack/react-query';
+import { Loader2Icon, ShieldCheckIcon } from 'lucide-react';
 import { Btn, chromeText, cn, Field, INPUT_CLS, RADIUS_SHELL } from '@linearbits/sdk/ui';
+import { createRuntimeToken, type AppRuntime } from '@/lib/runtime/appRuntimeTypes';
+import { useAppRuntime } from '@/lib/runtime/RuntimeContext';
+import { LIVE_QUERY } from '@erp-platform/api/liveQuery';
 import type { ErpRecord } from '@erp/kit/entity';
 import { callErpFunction } from '@erp-platform/api/client';
 import { ErpFormError } from '@erp/components/ErpFormError';
@@ -27,7 +31,6 @@ type Remote =
       readonly kind: 'waiting';
       readonly id: string;
       readonly sentAt: number;
-      readonly attempt: number;
     }
   | { readonly kind: 'rejected'; readonly by: string; readonly why: string }
   | { readonly kind: 'expired' }
@@ -38,14 +41,29 @@ const MODES: readonly { value: Mode; label: string }[] = [
   { value: 'pin', label: 'Manager PIN' },
 ];
 
-/** The way last used on this till: a refused approval asks again the same way. */
-let lastMode: Mode = 'remote';
+interface ManagerApprovalStore {
+  /** The way last used on this till: a refused approval asks again the same way. */
+  lastMode: Mode;
+  /** The requests this till still has out, to take back when nobody is left to use the answer. */
+  readonly openRequests: Set<string>;
+}
 
-/** The requests this till still has out, to take back when nobody is left to use the answer. */
-const openRequests = new Set<string>();
+const MANAGER_APPROVAL_TOKEN = createRuntimeToken<ManagerApprovalStore>('erp:pos-manager-approval');
+
+function getApprovalStore(runtime: AppRuntime): ManagerApprovalStore {
+  return runtime.get(MANAGER_APPROVAL_TOKEN, (rt) => {
+    const state: ManagerApprovalStore = { lastMode: 'remote', openRequests: new Set() };
+    rt.onAccountReset(() => {
+      state.lastMode = 'remote';
+      state.openRequests.clear();
+    });
+    return state;
+  });
+}
 
 /** Withdraws every request still waiting (the till is locked or its page closed). */
-export function withdrawTillRequests(): void {
+export function withdrawTillRequests(runtime: AppRuntime): void {
+  const { openRequests } = getApprovalStore(runtime);
   for (const id of openRequests) {
     void callErpFunction('claimPosRemoteApproval', { id, cancel: true }, undefined, {
       keepalive: true,
@@ -76,7 +94,9 @@ export function ManagerApproval({
   /** Called with the token; the caller retries the step with it. */
   readonly onApproved: (token: string) => void;
 }) {
-  const [mode, setMode] = useState<Mode>(lastMode);
+  const runtime = useAppRuntime();
+  const store = getApprovalStore(runtime);
+  const [mode, setMode] = useState<Mode>(() => store.lastMode);
   const [remote, setRemote] = useState<Remote>({ kind: 'idle' });
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -91,41 +111,44 @@ export function ManagerApproval({
   const lostTouch = useRef(false);
 
   // Poll the request until a manager answers, it runs out, or the cashier withdraws it.
+  const pollQuery = useQuery(
+    {
+      queryKey: ['erp', 'pos', 'remote-approval', waitingId],
+      queryFn: async () =>
+        remoteOutcome(await callErpFunction('claimPosRemoteApproval', { id: waitingId })),
+      enabled: Boolean(waitingId),
+      // The first look comes after the first delay: nobody answers at once.
+      initialData: remoteOutcome(null),
+      ...LIVE_QUERY,
+      refetchInterval: ({ state }) => pollDelayMs(state.dataUpdateCount + state.errorUpdateCount),
+      refetchIntervalInBackground: true,
+    },
+    runtime.queryClient,
+  );
+
   useEffect(() => {
-    if (remote.kind !== 'waiting') return;
-    let live = true;
-    const poll = async () => {
-      try {
-        const outcome = remoteOutcome(
-          await callErpFunction('claimPosRemoteApproval', { id: remote.id }),
-        );
-        if (!live) return;
-        if (lostTouch.current) {
-          lostTouch.current = false;
-          setError(null);
-        }
-        if (outcome.status !== 'pending') openRequests.delete(remote.id);
-        if (outcome.status === 'approved' && outcome.token) {
-          setRemote({ kind: 'idle' });
-          approvedRef.current(outcome.token);
-        } else if (outcome.status === 'rejected')
-          setRemote({ kind: 'rejected', by: outcome.decidedBy, why: outcome.reason });
-        else if (outcome.status === 'expired') setRemote({ kind: 'expired' });
-        else if (outcome.status === 'cancelled') setRemote({ kind: 'cancelled' });
-        else setRemote({ ...remote, attempt: remote.attempt + 1 });
-      } catch (err) {
-        if (!live) return;
-        lostTouch.current = true;
-        setError(errorText(err, 'Lost touch with the server; still waiting.'));
-        setRemote({ ...remote, attempt: remote.attempt + 1 });
-      }
-    };
-    const timer = window.setTimeout(() => void poll(), pollDelayMs(remote.attempt));
-    return () => {
-      live = false;
-      window.clearTimeout(timer);
-    };
-  }, [remote]);
+    if (!waitingId) return;
+    if (pollQuery.isError) {
+      lostTouch.current = true;
+      setError(errorText(pollQuery.error, 'Lost touch with the server; still waiting.'));
+      return;
+    }
+    const outcome = pollQuery.data;
+    if (!outcome) return;
+    if (lostTouch.current) {
+      lostTouch.current = false;
+      setError(null);
+    }
+    if (outcome.status === 'pending') return;
+    store.openRequests.delete(waitingId);
+    if (outcome.status === 'approved' && outcome.token) {
+      setRemote({ kind: 'idle' });
+      approvedRef.current(outcome.token);
+    } else if (outcome.status === 'rejected')
+      setRemote({ kind: 'rejected', by: outcome.decidedBy, why: outcome.reason });
+    else if (outcome.status === 'expired') setRemote({ kind: 'expired' });
+    else if (outcome.status === 'cancelled') setRemote({ kind: 'cancelled' });
+  }, [waitingId, store, pollQuery.data, pollQuery.isError, pollQuery.error]);
 
   useEffect(() => {
     if (!waitingId) return;
@@ -135,12 +158,13 @@ export function ManagerApproval({
   // A request nobody can use any more leaves the managers' list: this panel is
   // the only one asking, so its request is the till's only one.
   useEffect(() => {
-    window.addEventListener('pagehide', withdrawTillRequests);
+    const onHide = () => withdrawTillRequests(runtime);
+    window.addEventListener('pagehide', onHide);
     return () => {
-      window.removeEventListener('pagehide', withdrawTillRequests);
-      withdrawTillRequests();
+      window.removeEventListener('pagehide', onHide);
+      withdrawTillRequests(runtime);
     };
-  }, []);
+  }, [runtime]);
 
   const send = async () => {
     setError(null);
@@ -159,9 +183,9 @@ export function ManagerApproval({
       );
       const id = typeof res?.['id'] === 'string' ? res['id'] : '';
       if (!id) throw new Error('The request was not recorded. Try again.');
-      openRequests.add(id);
+      store.openRequests.add(id);
       setNow(Date.now());
-      setRemote({ kind: 'waiting', id, sentAt: Date.now(), attempt: 0 });
+      setRemote({ kind: 'waiting', id, sentAt: Date.now() });
     } catch (err) {
       setRemote({ kind: 'idle' });
       setError(errorText(err, 'The request was not sent.'));
@@ -170,7 +194,7 @@ export function ManagerApproval({
 
   const withdraw = () => {
     if (remote.kind !== 'waiting') return;
-    withdrawTillRequests();
+    withdrawTillRequests(runtime);
     setRemote({ kind: 'cancelled' });
   };
 
@@ -211,7 +235,7 @@ export function ManagerApproval({
     >
       <header className="flex items-start gap-2.5">
         <span aria-hidden="true" className="erp-chip erp-chip--solid size-8">
-          <ShieldCheck aria-hidden="true" className="size-4" />
+          <ShieldCheckIcon aria-hidden="true" className="size-4" />
         </span>
         <div className="min-w-0 flex-1">
           <h3 className={cn(chromeText.sm, 'font-semibold text-ink')}>
@@ -235,7 +259,7 @@ export function ManagerApproval({
         options={MODES}
         value={mode}
         onChange={(next) => {
-          lastMode = next;
+          store.lastMode = next;
           setMode(next);
           setError(null);
         }}
@@ -245,7 +269,7 @@ export function ManagerApproval({
       {mode === 'remote' &&
         (remote.kind === 'waiting' ? (
           <div className="flex flex-wrap items-center gap-2" aria-live="polite">
-            <Loader2
+            <Loader2Icon
               aria-hidden="true"
               className="size-4 animate-spin text-[var(--eh-ink)] motion-reduce:animate-none"
             />

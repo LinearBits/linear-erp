@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { Clock, Play, Plus, Square, Trash2 } from 'lucide-react';
+import { ClockIcon, PlayIcon, PlusIcon, SquareIcon, Trash2Icon } from 'lucide-react';
 import {
   Btn,
   chromeText,
@@ -129,7 +129,7 @@ export function TimeTracker({ taskId }: { readonly taskId: string }) {
         <span
           className={cn(chromeText.xs, 'inline-flex items-center gap-1.5 font-medium text-ink2')}
         >
-          <Clock aria-hidden="true" className="size-3.5 text-[var(--eh-ink)]" />
+          <ClockIcon aria-hidden="true" className="size-3.5 text-[var(--eh-ink)]" />
           <span>Total logged</span>
           <strong className="font-semibold text-ink tabular-nums">
             {totalHours.toFixed(2).replace(/\.00$/, '')}h
@@ -152,7 +152,7 @@ export function TimeTracker({ taskId }: { readonly taskId: string }) {
               <Btn
                 size="xs"
                 variant="ghost"
-                icon={<Play className="size-3" />}
+                icon={<PlayIcon className="size-3" />}
                 onClick={() => {
                   setElapsedSec(0);
                   setRunningSince(Date.now());
@@ -164,7 +164,7 @@ export function TimeTracker({ taskId }: { readonly taskId: string }) {
               <Btn
                 size="xs"
                 variant="danger"
-                icon={<Square className="size-3" />}
+                icon={<SquareIcon className="size-3" />}
                 onClick={stopTimer}
               >
                 Stop & fill
@@ -205,7 +205,7 @@ export function TimeTracker({ taskId }: { readonly taskId: string }) {
             variant="primary"
             loading={saving}
             disabled={!hours || Number(hours) <= 0}
-            icon={<Plus className="size-3.5" />}
+            icon={<PlusIcon className="size-3.5" />}
           >
             Log
           </Btn>
@@ -250,6 +250,7 @@ export function TimeTracker({ taskId }: { readonly taskId: string }) {
                 </div>
                 {canDelete && (
                   <button
+                    tabIndex={busyId === id ? -1 : 0}
                     type="button"
                     disabled={busyId === id}
                     aria-label="Remove time entry"
@@ -259,7 +260,7 @@ export function TimeTracker({ taskId }: { readonly taskId: string }) {
                       'grid size-6 shrink-0 place-items-center rounded text-ink3 hover:bg-badbg hover:text-bad disabled:opacity-50',
                     )}
                   >
-                    <Trash2 aria-hidden="true" className="size-3.5" />
+                    <Trash2Icon aria-hidden="true" className="size-3.5" />
                   </button>
                 )}
               </li>

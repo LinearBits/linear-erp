@@ -1,6 +1,6 @@
 import { useId } from 'react';
 import { Link } from 'react-router-dom';
-import { CalendarClock } from 'lucide-react';
+import { CalendarClockIcon } from 'lucide-react';
 import { chromeText, cn, focusRing } from '@linearbits/sdk/ui';
 import type { ErpRecord } from '@erp/kit/entity';
 import { formatCount } from '@erp/kit/format';
@@ -88,7 +88,7 @@ export function PipelineCard({
             date.tone === 'bad' ? 'text-bad' : date.tone === 'warn' ? 'text-warn' : 'text-ink3',
           )}
         >
-          {date.tone && <CalendarClock aria-hidden="true" className="size-3" />}
+          {date.tone && <CalendarClockIcon aria-hidden="true" className="size-3" />}
           {date.label}
         </span>
       )}

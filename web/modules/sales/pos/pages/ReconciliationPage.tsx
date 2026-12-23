@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Scale } from 'lucide-react';
+import { ScaleIcon } from 'lucide-react';
 import { chromeText, cn, Field, INPUT_CLS } from '@linearbits/sdk/ui';
 import { erpModulePath } from '@erp/erpPaths';
 import { addDays, dayMediumLabel, dayRangeLabel } from '@erp/kit/days';
@@ -220,7 +220,7 @@ export default function ReconciliationPage() {
 
   return (
     <ErpPage
-      icon={Scale}
+      icon={ScaleIcon}
       eyebrow="Point of sale"
       title="Reconciliation history"
       description="Each till close: the cash the server expected in the drawer, what was counted, and the difference. A close without a count is never read as a count of zero."
@@ -327,7 +327,7 @@ export default function ReconciliationPage() {
           <ErpSection
             id="till-closes"
             title="Till closes"
-            icon={Scale}
+            icon={ScaleIcon}
             count={snapshots.data ? shown.length : undefined}
             landmark
             resetKeys={[span, filter, registerId, sort]}
@@ -367,7 +367,7 @@ export default function ReconciliationPage() {
                       },
                     })
                   : {
-                      icon: <Scale />,
+                      icon: <ScaleIcon />,
                       title: 'No till closes in this window',
                       hint: 'Each close saves a snapshot here, from Open tills or a paired terminal.',
                     }

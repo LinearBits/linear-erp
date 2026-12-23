@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { ArrowRightLeft, Copy, Tag, Wand2 } from 'lucide-react';
+import { ArrowRightLeftIcon, CopyIcon, TagIcon, Wand2Icon } from 'lucide-react';
 import { Btn, Chip, chromeText, cn, useToast } from '@linearbits/sdk/ui';
 import { erpModulePath } from '@erp/erpPaths';
 import type { ErpRecord } from '@erp/kit/entity';
@@ -176,7 +176,7 @@ export function ProductVariantsTab({
                   variant="quiet"
                   disabled={duplicatingId !== null && duplicatingId !== vid}
                   aria-busy={duplicatingId === vid || undefined}
-                  icon={<Copy className="size-3" />}
+                  icon={<CopyIcon className="size-3" />}
                   onClick={() => void handleDuplicate(vid)}
                 >
                   {duplicatingId === vid ? 'Cloning…' : 'Duplicate'}
@@ -206,7 +206,7 @@ export function ProductVariantsTab({
               <Btn
                 size="sm"
                 variant="ghost"
-                icon={<ArrowRightLeft className="size-3.5" />}
+                icon={<ArrowRightLeftIcon className="size-3.5" />}
                 onClick={() => setCompareOpen(true)}
               >
                 {selectedVariants.length >= 2
@@ -217,7 +217,7 @@ export function ProductVariantsTab({
             {canCreate && (
               <ButtonLink
                 to={`${erpModulePath('catalog', 'generate-variants')}?product=${encodeURIComponent(id)}`}
-                icon={<Wand2 aria-hidden="true" className="size-3.5" />}
+                icon={<Wand2Icon aria-hidden="true" className="size-3.5" />}
               >
                 Generate variants
               </ButtonLink>
@@ -225,7 +225,7 @@ export function ProductVariantsTab({
             {rows.length > 0 && (
               <ButtonLink
                 to={`${erpModulePath('catalog', 'labels')}?ids=${encodeURIComponent(id)}`}
-                icon={<Tag aria-hidden="true" className="size-3.5" />}
+                icon={<TagIcon aria-hidden="true" className="size-3.5" />}
               >
                 Print labels
               </ButtonLink>
@@ -261,7 +261,7 @@ export function ProductVariantsTab({
               : undefined
           }
           empty={{
-            icon: <Wand2 />,
+            icon: <Wand2Icon />,
             title: 'No variants',
             hint: 'Sizes, colours and other versions each get their own SKU and stock. Generate them from attributes.',
           }}

@@ -3,7 +3,7 @@
  */
 import { useState } from 'react';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { Gauge } from 'lucide-react';
+import { GaugeIcon } from 'lucide-react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ArrangeCell } from './ArrangeCell';
 
@@ -14,7 +14,7 @@ function renderCell(onMove = vi.fn()) {
     <ArrangeCell
       id="revenue"
       title="Net revenue"
-      icon={Gauge}
+      icon={GaugeIcon}
       span="wide"
       first={false}
       last={false}
@@ -34,7 +34,7 @@ function MovingCell() {
     <ArrangeCell
       id="revenue"
       title="Net revenue"
-      icon={Gauge}
+      icon={GaugeIcon}
       span="wide"
       first={false}
       last={last}

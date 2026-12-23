@@ -1,5 +1,12 @@
 import { useMemo } from 'react';
-import { CalendarDays, Check, Copy, Hourglass, ListChecks, Users } from 'lucide-react';
+import {
+  CalendarDaysIcon,
+  CheckIcon,
+  CopyIcon,
+  HourglassIcon,
+  ListChecksIcon,
+  UsersIcon,
+} from 'lucide-react';
 import { countOf, showingOf } from '@erp/kit/format';
 import { PanelShell, SIDEBAR_BUTTON, SIDEBAR_FIELD as FIELD } from '../shared/SidebarShell';
 import {
@@ -55,7 +62,7 @@ export function BatchPanel({
     };
   }, [input]);
   return (
-    <PanelShell title="Batch converter" icon={ListChecks} onClose={onClose}>
+    <PanelShell title="Batch converter" icon={ListChecksIcon} onClose={onClose}>
       <textarea
         className={`${FIELD} h-24 resize-none py-2 font-mono text-[11px]`}
         value={input}
@@ -68,12 +75,13 @@ export function BatchPanel({
       <div className="mt-2 flex items-center justify-between">
         <span className="text-[10px] text-ink3">{showingOf(results.length, total, 'line')}</span>
         <button
+          tabIndex={!results.length ? -1 : 0}
           className={SIDEBAR_BUTTON}
           type="button"
           onClick={() => onCopy(batchCsv(results), 'batch-csv')}
           disabled={!results.length}
         >
-          {copied === 'batch-csv' ? <Check size={13} /> : <Copy size={13} />} Copy as CSV
+          {copied === 'batch-csv' ? <CheckIcon size={13} /> : <CopyIcon size={13} />} Copy as CSV
         </button>
       </div>
       <ul className="mt-2 grid max-h-[260px] gap-1 overflow-y-auto">
@@ -125,13 +133,14 @@ export function MeetingPanel({
     [validZones, moment, workStart, workEnd],
   );
   return (
-    <PanelShell title="Meeting planner" icon={Users} onClose={onClose}>
+    <PanelShell title="Meeting planner" icon={UsersIcon} onClose={onClose}>
       <p className="text-[11px] text-ink3">
         Pick up to 4 cities to compare working hours ({workStart}:00–{workEnd}:00 local).
       </p>
       <div className="mt-2 grid grid-cols-2 gap-1.5">
         {allZones.map((entry) => (
           <button
+            tabIndex={0}
             key={entry.id}
             type="button"
             className={`truncate rounded-lg border px-2 py-1.5 text-start text-[11px] font-semibold transition ${picked.includes(entry.id) ? 'border-[var(--eh-line)] bg-[var(--eh-soft)] text-[var(--eh-ink)]' : 'border-edge bg-panel2 text-ink3'}`}
@@ -216,7 +225,7 @@ export function AgePanel({
     return computeDuration(a, b);
   }, [from, to]);
   return (
-    <PanelShell title="Age & duration" icon={Hourglass} onClose={onClose}>
+    <PanelShell title="Age & duration" icon={HourglassIcon} onClose={onClose}>
       <div className="grid gap-2">
         <label className={DATE_LABEL}>
           From
@@ -237,6 +246,7 @@ export function AgePanel({
           />
         </label>
         <button
+          tabIndex={0}
           className={SIDEBAR_BUTTON}
           type="button"
           onClick={() => {
@@ -284,7 +294,7 @@ export function BizDaysPanel({
     return countBusinessDays(a, b, new Set());
   }, [from, to]);
   return (
-    <PanelShell title="Business days" icon={CalendarDays} onClose={onClose}>
+    <PanelShell title="Business days" icon={CalendarDaysIcon} onClose={onClose}>
       <div className="grid gap-2">
         <label className={DATE_LABEL}>
           From

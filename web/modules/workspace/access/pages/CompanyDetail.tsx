@@ -1,4 +1,4 @@
-import { ArrowRightLeft, PencilLine } from 'lucide-react';
+import { ArrowRightLeftIcon, PencilLineIcon } from 'lucide-react';
 import { Btn, Chip, chromeText, cn, focusRing, RADIUS_SHELL } from '@linearbits/sdk/ui';
 import { erpModulePath } from '@erp/erpPaths';
 import type { ErpRecord } from '@erp/kit/entity';
@@ -126,14 +126,18 @@ export function CompanyDetail({
       />
       <div className="flex flex-wrap gap-2">
         {canSwitch && !current && (
-          <Btn variant="primary" icon={<ArrowRightLeft className="size-3.5" />} onClick={onSwitch}>
+          <Btn
+            variant="primary"
+            icon={<ArrowRightLeftIcon className="size-3.5" />}
+            onClick={onSwitch}
+          >
             Switch to this company
           </Btn>
         )}
         {can('companies:update') && id && (
           <ButtonLink
             to={`${erpModulePath('settings', 'companies')}?record=${encodeURIComponent(id)}`}
-            icon={<PencilLine className="size-3.5" />}
+            icon={<PencilLineIcon className="size-3.5" />}
           >
             Edit profile
           </ButtonLink>

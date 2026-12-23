@@ -1,5 +1,8 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { Copy, Link2, Trash2, UserPlus } from 'lucide-react';
+import { useRef, useState, type FormEvent } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { CopyIcon, Link2Icon, Trash2Icon, UserPlusIcon } from 'lucide-react';
+import { useAppRuntime } from '@/lib/runtime/RuntimeContext';
+import { LIVE_QUERY } from '@erp-platform/api/liveQuery';
 import {
   Btn,
   chromeText,
@@ -55,26 +58,37 @@ export function ShareSheet({
   const toast = useToast();
   // The server lets only workflow managers make a workflow public or turn its link on.
   const mayPublish = useErpCan()('workflows:manage');
-  const [loaded, setLoaded] = useState<{
-    readonly id: string;
-    readonly settings: ShareSettings;
-  } | null>(null);
   const [saveError, setSaveError] = useState<{
     readonly id: string;
     readonly message: string;
   } | null>(null);
-  const [failed, setFailed] = useState<{ readonly id: string; readonly message: string } | null>(
-    null,
-  );
   const [attempt, setAttempt] = useState(0);
   const [busy, setBusy] = useState(false);
   const [adding, setAdding] = useState(false);
   const [email, setEmail] = useState('');
   const [role, setRole] = useState<ShareRole>('viewer');
   const [lifetime, setLifetime] = useState<LinkLifetime>('7d');
+  const { queryClient } = useAppRuntime();
   const id = workflow?.id ?? '';
-  const settings = loaded?.id === id ? loaded.settings : null;
-  const loadError = failed?.id === id ? failed.message : null;
+  const sharingKey = ['erp', 'workflow', 'sharing', id, attempt];
+  const sharingQuery = useQuery(
+    {
+      queryKey: sharingKey,
+      queryFn: ({ signal }) => getSharing(id, signal),
+      enabled: Boolean(id),
+      ...LIVE_QUERY,
+    },
+    queryClient,
+  );
+  const settings = sharingQuery.data ?? null;
+  const [openId, setOpenId] = useState(id);
+  if (openId !== id) {
+    setOpenId(id);
+    setSaveError(null);
+  }
+  const loadError = sharingQuery.isError
+    ? errorMessage(sharingQuery.error, 'Could not read the sharing.')
+    : null;
   const error = saveError?.id === id ? saveError.message : null;
   const peopleRef = useRef<HTMLUListElement>(null);
   const peopleHeading = useRef<HTMLHeadingElement>(null);
@@ -82,29 +96,13 @@ export function ShareSheet({
   const addRef = useRef<HTMLButtonElement>(null);
   useFocusRescue(peopleRef, { fallback: peopleHeading });
 
-  useEffect(() => {
-    if (!id) return;
-    const controller = new AbortController();
-    setLoaded(null);
-    setSaveError(null);
-    setFailed(null);
-    getSharing(id, controller.signal).then(
-      (next) => setLoaded({ id, settings: next }),
-      (err: unknown) => {
-        if (!controller.signal.aborted)
-          setFailed({ id, message: errorMessage(err, 'Could not read the sharing.') });
-      },
-    );
-    return () => controller.abort();
-  }, [id, attempt]);
-
   const apply = async (change: () => Promise<ShareSettings>, done?: string): Promise<boolean> => {
     const target = id;
     setBusy(true);
     setSaveError(null);
     try {
       const next = await change();
-      setLoaded((prev) => (prev && prev.id !== target ? prev : { id: target, settings: next }));
+      if (queryClient.getQueryState(sharingKey)) queryClient.setQueryData(sharingKey, next);
       if (done) toast.push(done, 'success');
       return true;
     } catch (err) {
@@ -194,7 +192,7 @@ export function ShareSheet({
               className="rounded-[var(--radius)] border border-[var(--eh-line)] bg-[var(--eh-soft)] p-3"
             >
               <h3 className={cn(chromeText.sm, 'flex items-center gap-1.5 font-semibold text-ink')}>
-                <Link2 aria-hidden="true" className="size-4 text-[var(--eh-ink)]" />
+                <Link2Icon aria-hidden="true" className="size-4 text-[var(--eh-ink)]" />
                 Read-only link
               </h3>
               {settings.linkEnabled ? (
@@ -209,7 +207,7 @@ export function ShareSheet({
                       />
                       <Btn
                         variant="ghost"
-                        icon={<Copy aria-hidden="true" className="size-3.5" />}
+                        icon={<CopyIcon aria-hidden="true" className="size-3.5" />}
                         onClick={() => void copy()}
                       >
                         Copy
@@ -304,7 +302,7 @@ export function ShareSheet({
                 ref={addRef}
                 type="submit"
                 variant="primary"
-                icon={<UserPlus aria-hidden="true" className="size-3.5" />}
+                icon={<UserPlusIcon aria-hidden="true" className="size-3.5" />}
                 loading={adding}
                 disabled={(busy && !adding) || !email.trim()}
               >
@@ -347,6 +345,7 @@ export function ShareSheet({
                           <option value="editor">Editor</option>
                         </select>
                         <button
+                          tabIndex={busy ? -1 : 0}
                           type="button"
                           data-row-key={member.userId}
                           aria-label={`Remove ${member.name}`}
@@ -364,7 +363,7 @@ export function ShareSheet({
                             'grid size-7 place-items-center text-ink3 hover:bg-panel2 hover:text-bad disabled:opacity-40',
                           )}
                         >
-                          <Trash2 aria-hidden="true" className="size-3.5" />
+                          <Trash2Icon aria-hidden="true" className="size-3.5" />
                         </button>
                       </>
                     )}

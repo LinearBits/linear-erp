@@ -1,5 +1,5 @@
 import { useId, type ReactNode } from 'react';
-import { History } from 'lucide-react';
+import { HistoryIcon } from 'lucide-react';
 import { Btn, chromeText, cn, INPUT_CLS } from '@linearbits/sdk/ui';
 import { formatCount, formatList } from '@erp/kit/format';
 import { ErpSection, ErpToolbar } from '@erp/components/PageKit';
@@ -64,7 +64,7 @@ export function ColumnMapper({
             'flex flex-wrap items-center gap-2 border-b border-edge bg-[var(--eh-soft)] px-[var(--erp-cell-x,0.75rem)] py-1.5 text-ink2',
           )}
         >
-          <History aria-hidden="true" className="size-3.5 text-[var(--eh-ink)]" />
+          <HistoryIcon aria-hidden="true" className="size-3.5 text-[var(--eh-ink)]" />
           {`${formatCount(recalled.length)} ${recalled.length === 1 ? 'column is' : 'columns are'} matched the way you did last time for ${target.label.toLowerCase()}.`}
           <Btn size="xs" variant="quiet" onClick={onForget}>
             Forget and match again

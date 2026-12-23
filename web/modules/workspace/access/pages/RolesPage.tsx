@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ShieldCheck } from 'lucide-react';
+import { ShieldCheckIcon } from 'lucide-react';
 import { Chip, chromeText, cn, focusRing } from '@linearbits/sdk/ui';
 import { erpModulePath } from '@erp/erpPaths';
 import type { ErpRecord } from '@erp/kit/entity';
@@ -109,7 +109,7 @@ export default function RolesPage() {
 
   return (
     <ErpPage
-      icon={ShieldCheck}
+      icon={ShieldCheckIcon}
       eyebrow="People and access"
       title="Roles"
       description="What each role lets a person see and do. Give people a role from People."
@@ -160,7 +160,7 @@ export default function RolesPage() {
                       hint: 'Try another role name.',
                     })
                   : {
-                      icon: <ShieldCheck />,
+                      icon: <ShieldCheckIcon />,
                       title: 'No custom roles yet',
                       hint: 'The built-in roles below suit most shops. Make your own when none of them fits.',
                       action: (

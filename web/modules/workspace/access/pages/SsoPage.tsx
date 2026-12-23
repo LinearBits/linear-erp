@@ -1,4 +1,4 @@
-import { Fingerprint, KeySquare } from 'lucide-react';
+import { FingerprintIcon, KeySquareIcon } from 'lucide-react';
 import { chromeText, cn, Skeleton } from '@linearbits/sdk/ui';
 import { formatCount } from '@erp/kit/format';
 import { KpiStripSkeleton } from '@erp/components/CommerceBlocks';
@@ -30,7 +30,7 @@ function WorkspaceSsoPage() {
 
   return (
     <ErpPage
-      icon={KeySquare}
+      icon={KeySquareIcon}
       eyebrow="Workspace"
       title="Single sign-on"
       description="Let people sign in to the workspace directly with their company identity provider. Opening it from LinearBits keeps using your LinearBits account."
@@ -87,7 +87,7 @@ function WorkspaceSsoPage() {
             )}
             <SettingsSection
               title="Identity provider"
-              icon={Fingerprint}
+              icon={FingerprintIcon}
               description="An OpenID Connect provider: its issuer, client and the email domains it may sign in."
             >
               {!s ? (
@@ -121,7 +121,7 @@ function LinearBitsSsoPage() {
   const saved = s && (s.enabled || s.issuer || s.clientId);
   return (
     <ErpPage
-      icon={KeySquare}
+      icon={KeySquareIcon}
       eyebrow="Workspace"
       title="Single sign-on"
       description="People open this workspace with their LinearBits account."

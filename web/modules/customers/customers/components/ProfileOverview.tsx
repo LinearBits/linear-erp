@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { BadgeCheck, Contact, ReceiptText } from 'lucide-react';
+import { BadgeCheckIcon, ContactIcon, ReceiptTextIcon } from 'lucide-react';
 import { chromeText, cn, Skeleton } from '@linearbits/sdk/ui';
 import { pickRecordLabel, type ErpRecord } from '@erp/kit/entity';
 import type { ErpResource } from '@erp-platform/api/useErpResource';
@@ -41,7 +41,7 @@ function DetailsSection({ record }: { readonly record: ErpRecord }) {
     <ErpSection
       id="details"
       title="Details"
-      icon={Contact}
+      icon={ContactIcon}
       actions={<ErpSwitch label="Hide empty" checked={hideEmpty} onChange={setHideEmpty} />}
     >
       <ErpGrid as="dl" min="11rem" className="p-[var(--erp-panel-pad,0.75rem)]">
@@ -71,7 +71,7 @@ function MembershipSection({
   readonly membership: ErpResource<Membership | null>;
 }) {
   return (
-    <ErpSection id="membership" title="Membership" icon={BadgeCheck} level={3} flush padded>
+    <ErpSection id="membership" title="Membership" icon={BadgeCheckIcon} level={3} flush padded>
       {membership.error ? (
         <LoadFailed
           bare
@@ -164,7 +164,7 @@ export function ProfileOverview({
         main
       )}
       <p className={cn(chromeText.xs, 'flex items-center gap-1 text-ink3')}>
-        <ReceiptText aria-hidden="true" className="size-3.5" />
+        <ReceiptTextIcon aria-hidden="true" className="size-3.5" />
         Balances are the server’s; orders, invoices, and sales open on their own screens.
       </p>
     </ErpStack>

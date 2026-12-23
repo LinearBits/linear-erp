@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { ArrowLeftRight, History, Sparkles, TrendingUp } from 'lucide-react';
+import { ArrowLeftRightIcon, HistoryIcon, SparklesIcon, TrendingUpIcon } from 'lucide-react';
 import { Btn, chromeText, cn, EmptyState, Skeleton } from '@linearbits/sdk/ui';
 import { erpModulePath } from '@erp/erpPaths';
 import type { ErpRecord } from '@erp/kit/entity';
@@ -71,7 +71,7 @@ export function PointsTrendPanel({
   return (
     <ErpSection
       title="Points awarded per day"
-      icon={TrendingUp}
+      icon={TrendingUpIcon}
       padded
       landmark
       resetKeys={[windowLabel]}
@@ -93,7 +93,7 @@ export function PointsTrendPanel({
       ) : (
         <EmptyState
           className="py-8"
-          icon={<Sparkles />}
+          icon={<SparklesIcon />}
           title="No points awarded in this window"
           hint="Sales to enrolled customers earn points at checkout. Try a longer window."
         />
@@ -118,7 +118,7 @@ export function SourcesPanel({
   return (
     <ErpSection
       title="Earned and spent by source"
-      icon={ArrowLeftRight}
+      icon={ArrowLeftRightIcon}
       count={state.loading || state.error ? undefined : sources.length}
       padded
       resetKeys={[windowLabel]}
@@ -197,7 +197,7 @@ export function ActivityPanel({
   return (
     <ErpSection
       title="Latest points activity"
-      icon={History}
+      icon={HistoryIcon}
       landmark
       padded
       resetKeys={[windowLabel, showVoided]}

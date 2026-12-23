@@ -12,7 +12,7 @@ import {
   type Ref,
   type RefObject,
 } from 'react';
-import { Loader2, Plus, X } from 'lucide-react';
+import { Loader2Icon, PlusIcon, XIcon } from 'lucide-react';
 import {
   chromeText,
   cn,
@@ -21,6 +21,7 @@ import {
   RADIUS_CTRL,
   RADIUS_SHELL,
 } from '@linearbits/sdk/ui';
+import { useAppRuntime } from '@/lib/runtime/RuntimeContext';
 import {
   labelFields,
   pickRecordLabel,
@@ -270,8 +271,9 @@ export function RefPicker({
     return () => window.clearTimeout(timer);
   }, [text]);
 
+  const runtime = useAppRuntime();
   const filterKey = filter ? JSON.stringify(filter) : '';
-  const source = refSource(entity);
+  const source = refSource(entity, runtime);
   const searchFields = useEntitySearchFields(entity);
   const creatable = useCreatableEntitySurface(allowCreate && !source ? entity : undefined);
   const results = useErpResource(
@@ -399,6 +401,7 @@ export function RefPicker({
       />
       {value && !open && !required && (
         <button
+          tabIndex={0}
           type="button"
           aria-label={`Clear ${accessibleName.toLowerCase()}`}
           className={cn(
@@ -412,7 +415,7 @@ export function RefPicker({
             inputRef.current?.focus();
           }}
         >
-          <X aria-hidden="true" className="size-3.5" />
+          <XIcon aria-hidden="true" className="size-3.5" />
         </button>
       )}
       {open && (
@@ -432,7 +435,7 @@ export function RefPicker({
               className={cn(chromeText.xs, 'flex items-center gap-2 px-3 py-2 text-ink3')}
             >
               {results.loading && (
-                <Loader2
+                <Loader2Icon
                   aria-hidden="true"
                   className="size-3.5 animate-spin motion-reduce:animate-none"
                 />
@@ -463,6 +466,7 @@ export function RefPicker({
           {creatable && (
             <div className="mt-1 border-t border-border-muted px-1 pt-1">
               <button
+                tabIndex={0}
                 type="button"
                 onMouseDown={(e) => e.preventDefault()}
                 onClick={() => {
@@ -476,7 +480,7 @@ export function RefPicker({
                   'flex w-full items-center gap-1.5 rounded px-2 py-1.5 text-left font-medium text-[var(--eh-ink)] hover:bg-[var(--eh-soft)]',
                 )}
               >
-                <Plus aria-hidden="true" className="size-3.5 shrink-0" />
+                <PlusIcon aria-hidden="true" className="size-3.5 shrink-0" />
                 <span className="truncate">
                   {text.trim() ? `Create “${text.trim()}”` : `New ${entityNoun(entity)}`}
                 </span>

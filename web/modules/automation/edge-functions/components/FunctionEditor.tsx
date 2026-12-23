@@ -1,5 +1,5 @@
 import type { FormEvent, Ref } from 'react';
-import { Copy, FileCode2, Save, Sparkles, Trash2 } from 'lucide-react';
+import { CopyIcon, FileCode2Icon, SaveIcon, SparklesIcon, Trash2Icon } from 'lucide-react';
 import { Btn, Chip, chromeText, cn, Field, TextArea, TextInput } from '@linearbits/sdk/ui';
 import { ErpSection, ErpStack, ErpSwitch, ErpToolbar } from '@erp/components/PageKit';
 import { countOf } from '@erp/kit/format';
@@ -42,7 +42,7 @@ export function FunctionEditor({
     <ErpSection
       id="editor"
       title={draft.id ? `Editor · ${draft.name}` : 'New edge function'}
-      icon={FileCode2}
+      icon={FileCode2Icon}
       padded
       landmark
       resetKeys={[draft.id]}
@@ -56,14 +56,19 @@ export function FunctionEditor({
             )}
             {canManage && draft.id && (
               <>
-                <Btn size="xs" variant="quiet" icon={<Copy className="size-3" />} onClick={onClone}>
+                <Btn
+                  size="xs"
+                  variant="quiet"
+                  icon={<CopyIcon className="size-3" />}
+                  onClick={onClone}
+                >
                   Clone
                 </Btn>
                 {onDelete && (
                   <Btn
                     size="xs"
                     variant="danger"
-                    icon={<Trash2 className="size-3" />}
+                    icon={<Trash2Icon className="size-3" />}
                     onClick={onDelete}
                   >
                     Delete
@@ -81,7 +86,7 @@ export function FunctionEditor({
           start={
             <>
               <span className={cn(chromeText.xs, 'flex items-center gap-1 text-ink3')}>
-                <Sparkles className="size-3" aria-hidden="true" />
+                <SparklesIcon className="size-3" aria-hidden="true" />
                 Starters:
               </span>
               {STARTER_TEMPLATES.map((template) => (
@@ -147,7 +152,7 @@ export function FunctionEditor({
           <Btn
             type="submit"
             variant="primary"
-            icon={<Save className="size-3.5" />}
+            icon={<SaveIcon className="size-3.5" />}
             loading={saving}
             disabled={!draft.name.trim()}
             aria-keyshortcuts="Meta+S Control+S"

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Check, Copy } from 'lucide-react';
+import { CheckIcon, CopyIcon } from 'lucide-react';
 import { announce, chromeText, cn, focusRing, RADIUS_CTRL } from '@linearbits/sdk/ui';
 import { prettyJson } from '../lib/runTimeline';
 
@@ -20,6 +20,7 @@ export function JsonBlock({ label, value }: { readonly label: string; readonly v
   return (
     <div className={cn(RADIUS_CTRL, 'relative border border-edge bg-panel2')}>
       <button
+        tabIndex={0}
         type="button"
         onClick={copy}
         aria-label={copied ? `${label} copied` : `Copy ${label.toLowerCase()}`}
@@ -30,9 +31,9 @@ export function JsonBlock({ label, value }: { readonly label: string; readonly v
         )}
       >
         {copied ? (
-          <Check aria-hidden="true" className="size-3.5 text-good" />
+          <CheckIcon aria-hidden="true" className="size-3.5 text-good" />
         ) : (
-          <Copy aria-hidden="true" className="size-3.5" />
+          <CopyIcon aria-hidden="true" className="size-3.5" />
         )}
       </button>
       <pre

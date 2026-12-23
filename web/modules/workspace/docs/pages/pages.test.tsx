@@ -21,7 +21,7 @@ function Probe() {
   return (
     <>
       <span data-testid="address">{location.search}</span>
-      <button type="button" onClick={() => void navigate(-1)}>
+      <button tabIndex={0} type="button" onClick={() => void navigate(-1)}>
         Go back
       </button>
       <ul aria-label="Page shortcuts">

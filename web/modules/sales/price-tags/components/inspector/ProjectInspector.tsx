@@ -1,5 +1,5 @@
 import { Fragment, useEffect, useMemo, useState } from 'react';
-import { HardDrive, Plus, TriangleAlert } from 'lucide-react';
+import { HardDriveIcon, PlusIcon, TriangleAlertIcon } from 'lucide-react';
 import { formatDecimal } from '@erp/kit/format';
 import { countLabel as plural } from '@/lib/utils/plural';
 import type { ProjectSettings, ProjectSummary } from '../../types';
@@ -388,6 +388,7 @@ export function ProjectInspector(): JSX.Element {
         </ul>
         {rows.length > VISIBLE_PROJECTS && (
           <button
+            tabIndex={0}
             type="button"
             className="project-rows__more"
             aria-expanded={showAll}
@@ -412,11 +413,12 @@ export function ProjectInspector(): JSX.Element {
           {notice?.text}
         </p>
         <button
+          tabIndex={0}
           type="button"
           className="button button--small project-rows__new"
           onClick={createProject}
         >
-          <Plus size={14} aria-hidden="true" />
+          <PlusIcon size={14} aria-hidden="true" />
           New project
         </button>
       </InspectorSection>
@@ -434,7 +436,7 @@ export function ProjectInspector(): JSX.Element {
       >
         {saveFailed && (
           <div className="project-alert" role="alert">
-            <TriangleAlert size={14} aria-hidden="true" />
+            <TriangleAlertIcon size={14} aria-hidden="true" />
             <p>
               Couldn't save — browser storage may be full. Export a project file or delete old
               projects to avoid losing work.
@@ -443,7 +445,7 @@ export function ProjectInspector(): JSX.Element {
         )}
         <div className="storage-card">
           <div className="storage-card__head">
-            <HardDrive size={14} aria-hidden="true" />
+            <HardDriveIcon size={14} aria-hidden="true" />
             <span>Browser storage</span>
             <span className="storage-card__value">
               {formatUsage(usageBytes)} <span>of ~5 MB</span>

@@ -1,3 +1,5 @@
+import { once } from '@/lib/utils/pureMemo';
+
 export const STORAGE_PREFIX = 'lb.erp.price-tags';
 
 /** The share of browser storage the app budgets for, in estimateUsageBytes units. */
@@ -30,28 +32,21 @@ export function storageNote(level: StorageLevel): string {
 
 const PROBE_KEY = `${STORAGE_PREFIX}.probe`;
 
-let availableMemo: boolean | null = null;
-
 /**
  * Whether localStorage can be read at all. Browsers that block storage throw
  * from the property itself; a full quota only blocks writes, so this must not
  * probe with one — reading has to keep working when the origin is full, or
  * saved projects look as though they vanished.
  */
-export function storageAvailable(): boolean {
-  if (availableMemo !== null) return availableMemo;
-  if (typeof window === 'undefined') {
-    availableMemo = false;
-    return false;
-  }
+export const storageAvailable = once((): boolean => {
+  if (typeof window === 'undefined') return false;
   try {
     window.localStorage.getItem(PROBE_KEY);
-    availableMemo = true;
+    return true;
   } catch {
-    availableMemo = false;
+    return false;
   }
-  return availableMemo;
-}
+});
 
 /**
  * Whether a write would land right now. Deliberately unmemoised: quota frees

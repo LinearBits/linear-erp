@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { CreditCard, ExternalLink, Receipt, Sparkles } from 'lucide-react';
+import { CreditCardIcon, ExternalLinkIcon, ReceiptIcon, SparklesIcon } from 'lucide-react';
 import {
   Btn,
   chromeText,
@@ -111,7 +111,7 @@ export default function BillingPage() {
 
   return (
     <ErpPage
-      icon={Receipt}
+      icon={ReceiptIcon}
       eyebrow="Workspace"
       title="Billing"
       description="Your plan and subscription, invoices, and the card on file. Manage them in the secure billing portal."
@@ -131,7 +131,7 @@ export default function BillingPage() {
           {canManage && customer.data && (
             <Btn
               variant="primary"
-              icon={<ExternalLink className="size-3.5" />}
+              icon={<ExternalLinkIcon className="size-3.5" />}
               loading={opening}
               onClick={() => void openPortal()}
             >
@@ -240,7 +240,7 @@ export default function BillingPage() {
 
             <ErpSection
               title="Invoices"
-              icon={Receipt}
+              icon={ReceiptIcon}
               count={invoices.data?.length}
               description={`Up to the latest ${INVOICES_SHOWN}.`}
               landmark
@@ -260,7 +260,7 @@ export default function BillingPage() {
                   rowKey={(inv, i) => inv.id || String(i)}
                   loading={invoices.loading && !invoices.data}
                   empty={{
-                    icon: <Receipt />,
+                    icon: <ReceiptIcon />,
                     title: 'No invoices yet',
                     hint: 'Invoices appear here after the first billing period.',
                   }}
@@ -269,7 +269,13 @@ export default function BillingPage() {
             </ErpSection>
 
             <ErpColumns template="minmax(0, 1.4fr) minmax(0, 1fr)">
-              <ErpSection title="Plans" icon={Sparkles} count={plans.data?.length} padded landmark>
+              <ErpSection
+                title="Plans"
+                icon={SparklesIcon}
+                count={plans.data?.length}
+                padded
+                landmark
+              >
                 {plans.error && !plans.data ? (
                   <LoadFailed
                     bare
@@ -281,7 +287,7 @@ export default function BillingPage() {
                   <Skeleton className="h-28 w-full" ariaLabel="Loading plans" />
                 ) : plans.data.length === 0 ? (
                   <EmptyState
-                    icon={<Sparkles />}
+                    icon={<SparklesIcon />}
                     title="No plans listed"
                     hint="Plans on offer appear here once billing is set up."
                   />
@@ -289,7 +295,7 @@ export default function BillingPage() {
                   <PlanCards plans={plans.data} currentCode={sub?.planCode} />
                 )}
               </ErpSection>
-              <ErpSection title="Billing contact" icon={CreditCard} padded landmark>
+              <ErpSection title="Billing contact" icon={CreditCardIcon} padded landmark>
                 {customer.error && !customer.data ? (
                   <LoadFailed
                     bare
@@ -301,7 +307,7 @@ export default function BillingPage() {
                   <Skeleton className="h-24 w-full" ariaLabel="Loading the billing contact" />
                 ) : customer.data === null ? (
                   <EmptyState
-                    icon={<CreditCard />}
+                    icon={<CreditCardIcon />}
                     title="No billing account yet"
                     hint="One is created with the first subscription."
                   />

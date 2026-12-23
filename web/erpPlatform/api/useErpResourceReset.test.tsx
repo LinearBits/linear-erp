@@ -3,7 +3,7 @@ import { renderHook, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { resetErpResourcesForTests, useErpResource } from './useErpResource';
 
-beforeEach(resetErpResourcesForTests);
+beforeEach(() => resetErpResourcesForTests());
 
 describe('resetErpResourcesForTests', () => {
   it('loads a read that later tests in the file reuse', async () => {

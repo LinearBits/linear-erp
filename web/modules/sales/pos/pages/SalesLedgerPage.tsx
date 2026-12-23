@@ -1,5 +1,5 @@
 import { useEffect, useMemo } from 'react';
-import { Receipt } from 'lucide-react';
+import { ReceiptIcon } from 'lucide-react';
 import { chromeText, cn, Pager } from '@linearbits/sdk/ui';
 import type { ErpRecord } from '@erp/kit/entity';
 import { formatDate, formatDateTime, formatMoney, formatTime, showingOf } from '@erp/kit/format';
@@ -180,7 +180,7 @@ export default function SalesLedgerPage() {
 
   return (
     <ErpPage
-      icon={Receipt}
+      icon={ReceiptIcon}
       eyebrow="Point of sale"
       title="Sales"
       description="Every sale rung up on a till, by company day. Open one for its receipt; a completed sale with no returns can be voided."
@@ -295,7 +295,7 @@ export default function SalesLedgerPage() {
           <ErpSection
             id="till-sales"
             title="Till sales"
-            icon={Receipt}
+            icon={ReceiptIcon}
             count={list.data?.total}
             landmark
             resetKeys={[period, status, q, page]}
@@ -317,7 +317,7 @@ export default function SalesLedgerPage() {
                       onClear: clearFilters,
                     })
                   : {
-                      icon: <Receipt />,
+                      icon: <ReceiptIcon />,
                       title: period === 'today' ? 'No sales yet today' : 'No sales in this period',
                       hint: 'Sales rung up on a till appear here as they complete.',
                     }

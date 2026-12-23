@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { ClipboardList } from 'lucide-react';
+import { ClipboardListIcon } from 'lucide-react';
 import {
   Btn,
   chromeText,
@@ -101,7 +101,7 @@ export default function NewPurchaseOrderPage() {
     }
   }
   return (
-    <ErpPage icon={ClipboardList} eyebrow="Purchasing" title="New purchase order">
+    <ErpPage icon={ClipboardListIcon} eyebrow="Purchasing" title="New purchase order">
       <form onSubmit={(event) => void submit(event)}>
         <fieldset disabled={busy} className="erp-draft-form min-w-0">
           <div className="erp-draft-frame">
@@ -150,6 +150,7 @@ export default function NewPurchaseOrderPage() {
                         const active = expected === targetDate;
                         return (
                           <button
+                            tabIndex={0}
                             key={chip.days}
                             type="button"
                             aria-pressed={active}
@@ -201,6 +202,7 @@ export default function NewPurchaseOrderPage() {
                       const active = notes.trim() === tpl.text;
                       return (
                         <button
+                          tabIndex={0}
                           key={tpl.id}
                           type="button"
                           aria-pressed={active}

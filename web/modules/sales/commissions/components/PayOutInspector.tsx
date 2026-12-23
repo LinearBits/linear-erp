@@ -1,4 +1,4 @@
-import { Banknote } from 'lucide-react';
+import { BanknoteIcon } from 'lucide-react';
 import { chromeText, cn, EmptyState, Skeleton } from '@linearbits/sdk/ui';
 import type { ErpResource } from '@erp-platform/api/useErpResource';
 import { LoadFailed } from '@erp/components/CommerceBlocks';
@@ -49,7 +49,7 @@ export function PayOutInspector({
       ) : rows.length === 0 ? (
         <EmptyState
           className="py-6"
-          icon={<Banknote />}
+          icon={<BanknoteIcon />}
           title="Nothing waiting to be paid"
           hint={
             withPayroll

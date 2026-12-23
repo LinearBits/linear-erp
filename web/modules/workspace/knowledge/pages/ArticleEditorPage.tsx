@@ -9,7 +9,7 @@ import {
 } from 'react';
 import { flushSync } from 'react-dom';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { History, PenLine, Save } from 'lucide-react';
+import { HistoryIcon, PenLineIcon, SaveIcon } from 'lucide-react';
 import { Btn, Skeleton, useToast } from '@linearbits/sdk/ui';
 import type { ErpRecord } from '@erp/kit/entity';
 import { createEntity, getEntity, updateEntity } from '@erp-platform/api/client';
@@ -78,7 +78,7 @@ export default function ArticleEditorPage() {
 
   if (id && !article.data) {
     return (
-      <ErpPage icon={PenLine} eyebrow="Knowledge" title="Article">
+      <ErpPage icon={PenLineIcon} eyebrow="Knowledge" title="Article">
         {article.error ? (
           <LoadFailed
             title="This article could not open"
@@ -314,7 +314,7 @@ function ArticleEditor({
 
   return (
     <ErpPage
-      icon={PenLine}
+      icon={PenLineIcon}
       eyebrow="Knowledge"
       title={id ? draft.title || 'Untitled article' : 'New article'}
       description="Write in Markdown or with the block buttons; the preview shows it the way readers will. Each save keeps the text it replaces."
@@ -323,7 +323,7 @@ function ArticleEditor({
           {id && (
             <Btn
               variant={showHistory ? 'primary' : 'ghost'}
-              icon={<History className="size-3.5" />}
+              icon={<HistoryIcon className="size-3.5" />}
               aria-pressed={showHistory}
               onClick={() => setHistory(!showHistory)}
             >
@@ -333,7 +333,7 @@ function ArticleEditor({
           {mayWrite && (
             <Btn
               variant="primary"
-              icon={<Save className="size-3.5" />}
+              icon={<SaveIcon className="size-3.5" />}
               loading={saving}
               disabled={!!id && !dirty}
               aria-keyshortcuts="Meta+S Control+S"

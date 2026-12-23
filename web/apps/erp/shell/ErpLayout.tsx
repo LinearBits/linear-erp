@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
-import { Megaphone, Minimize2, X } from 'lucide-react';
+import { MegaphoneIcon, Minimize2Icon, XIcon } from 'lucide-react';
 import { PlatformHostProvider } from '@linearbits/sdk';
 import { BannerStack, BannerStackProvider, chromeText, cn, focusRing } from '@linearbits/sdk/ui';
 import { useMediaQuery } from '@/lib/utils/useMediaQuery';
@@ -231,7 +231,7 @@ export function ErpLayout({ children }: { readonly children: ReactNode }) {
               )}
             >
               <div className="flex min-w-0 flex-1 items-start gap-2">
-                <Megaphone aria-hidden="true" className="mt-0.5 size-3.5 shrink-0" />
+                <MegaphoneIcon aria-hidden="true" className="mt-0.5 size-3.5 shrink-0" />
                 <div className="flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-0.5 break-words">
                   <span className="min-w-0 font-semibold">{item.title}</span>
                   {item.message && <span className="min-w-0 text-ink2">{item.message}</span>}
@@ -248,6 +248,7 @@ export function ErpLayout({ children }: { readonly children: ReactNode }) {
                 </div>
               </div>
               <button
+                tabIndex={0}
                 type="button"
                 aria-label={`Dismiss announcement ${item.title}`}
                 onClick={() => setDismissedAnnouncementIds((prev) => [...prev, item.id])}
@@ -256,7 +257,7 @@ export function ErpLayout({ children }: { readonly children: ReactNode }) {
                   'grid size-7 shrink-0 place-items-center rounded text-ink3 hover:bg-surface-200 hover:text-ink',
                 )}
               >
-                <X aria-hidden="true" className="size-3.5" />
+                <XIcon aria-hidden="true" className="size-3.5" />
               </button>
             </div>
           ))}
@@ -275,6 +276,7 @@ export function ErpLayout({ children }: { readonly children: ReactNode }) {
       <ErpChordHud pending={navChords.pending} chords={navChords.chords} />
       {prefs.focusMode && (
         <button
+          tabIndex={0}
           type="button"
           onClick={() => updateErpPrefs((p) => ({ ...p, focusMode: false }))}
           aria-keyshortcuts="Shift+F"
@@ -284,7 +286,7 @@ export function ErpLayout({ children }: { readonly children: ReactNode }) {
             'erp-focus-exit fixed bottom-[max(1rem,env(safe-area-inset-bottom))] start-4 z-40 inline-flex items-center gap-1.5 rounded-full border border-border-overlay bg-overlay px-3 py-2 font-medium text-ink shadow-theme-lg transition-colors hover:border-border-control-hover',
           )}
         >
-          <Minimize2 aria-hidden="true" className="size-3.5" />
+          <Minimize2Icon aria-hidden="true" className="size-3.5" />
           Leave focus mode
         </button>
       )}

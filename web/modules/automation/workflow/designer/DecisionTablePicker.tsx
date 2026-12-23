@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Copy, Sparkles } from 'lucide-react';
+import { CopyIcon, SparklesIcon } from 'lucide-react';
 import { Btn, Chip, Field, Hint, TextInput, useToast } from '@linearbits/sdk/ui';
 import { useErpResource } from '@erp-platform/api/useErpResource';
 import { ButtonLink } from '@erp/components/ButtonLink';
@@ -210,7 +210,7 @@ export function DecisionTablePicker({
               <Btn
                 size="xs"
                 variant="ghost"
-                icon={<Sparkles aria-hidden="true" className="size-3" />}
+                icon={<SparklesIcon aria-hidden="true" className="size-3" />}
                 onClick={() => onFillSample(sampleTableInput(selected))}
               >
                 Fill input keys
@@ -220,7 +220,7 @@ export function DecisionTablePicker({
               <Btn
                 size="xs"
                 variant="quiet"
-                icon={<Copy aria-hidden="true" className="size-3" />}
+                icon={<CopyIcon aria-hidden="true" className="size-3" />}
                 onClick={copyCondition}
               >
                 Copy branch condition

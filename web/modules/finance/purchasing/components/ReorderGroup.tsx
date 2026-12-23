@@ -1,6 +1,6 @@
 import { useRef } from 'react';
 import { Link } from 'react-router-dom';
-import { ClipboardPlus, PackageCheck, Truck } from 'lucide-react';
+import { ClipboardPlusIcon, PackageCheckIcon, TruckIcon } from 'lucide-react';
 import { Btn, Chip, chromeText, cn, Field, focusRing, INPUT_CLS } from '@linearbits/sdk/ui';
 import { erpModulePath } from '@erp/erpPaths';
 import type { ErpRecord } from '@erp/kit/entity';
@@ -98,7 +98,7 @@ export function ReorderGroup({
       id={`supplier-${group.key}`}
       remember={false}
       title={title}
-      icon={Truck}
+      icon={TruckIcon}
       count={group.suggestions.length}
       description={
         rows.length < group.suggestions.length
@@ -295,7 +295,7 @@ export function ReorderGroup({
               'm-0 flex flex-wrap items-center gap-2 rounded-sm text-ink',
             )}
           >
-            <PackageCheck aria-hidden="true" className="size-4 text-good" />
+            <PackageCheckIcon aria-hidden="true" className="size-4 text-good" />
             {`Draft ${drafted.number || 'order'} created.`}
             <PanelLink
               to={`${erpModulePath('purchasing', 'order')}?id=${encodeURIComponent(drafted.id)}`}
@@ -317,7 +317,7 @@ export function ReorderGroup({
               disabled={
                 blocked || !currency || lines.length === 0 || !supplierId || Boolean(problem)
               }
-              icon={<ClipboardPlus className="size-3.5" />}
+              icon={<ClipboardPlusIcon className="size-3.5" />}
               onClick={onDraft}
             >
               Draft purchase order

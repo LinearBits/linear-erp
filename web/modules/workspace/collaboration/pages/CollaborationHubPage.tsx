@@ -1,12 +1,12 @@
 import { Link } from 'react-router-dom';
 import {
-  AlarmClock,
-  Bell,
-  CheckSquare,
-  FolderKanban,
-  KanbanSquare,
-  ListTodo,
-  Users,
+  AlarmClockIcon,
+  BellIcon,
+  CheckSquareIcon,
+  FolderKanbanIcon,
+  KanbanSquareIcon,
+  ListTodoIcon,
+  UsersIcon,
 } from 'lucide-react';
 import { chromeText, cn, EmptyState, focusRing, Meter } from '@linearbits/sdk/ui';
 import { erpModulePath } from '@erp/erpPaths';
@@ -30,7 +30,6 @@ import { tasksSurface } from '../tasks';
 import { ListSkeleton } from '../ui/ListSkeleton';
 import { Avatar } from '../ui/taskParts';
 
-const NO_REFS: ReadonlyMap<string, string> = new Map();
 const OPEN_TASKS = { status: { $in: ['todo', 'in_progress', 'review'] } };
 
 const TASK_STATUS = fieldIn(tasksSurface.fields, 'status');
@@ -80,7 +79,7 @@ export default function CollaborationHubPage() {
   const openTasks = tasks.data?.items ?? [];
   const liveProjects = projects.data?.items ?? [];
   const overdue = openTasks.filter((t) => dueInfo(t)?.tone === 'bad').length;
-  const ctx = { refLabels: NO_REFS, fallbackCurrency: currency };
+  const ctx = { refLabels: new Map<string, string>(), fallbackCurrency: currency };
   const figures = [...(tasksOn ? [tasks, done] : []), ...(projectsOn ? [projects] : []), unread];
   const showKpis = useErpPrefsSlice((p) => p.showKpis);
   const figuresLoading = figures.some((r) => r.loading);
@@ -98,7 +97,7 @@ export default function CollaborationHubPage() {
   const dueNext = (
     <ErpSection
       title="Due next"
-      icon={ListTodo}
+      icon={ListTodoIcon}
       description="Open tasks, soonest due first."
       landmark
       count={tasks.data ? openTasks.length : undefined}
@@ -115,7 +114,7 @@ export default function CollaborationHubPage() {
       ) : openTasks.length === 0 ? (
         <EmptyState
           className="py-8"
-          icon={<ListTodo />}
+          icon={<ListTodoIcon />}
           title="No open tasks"
           hint="Tasks the team adds appear here, soonest due first."
           {...(can('tasks:create')
@@ -168,7 +167,7 @@ export default function CollaborationHubPage() {
   const projectsSection = (
     <ErpSection
       title="Live projects"
-      icon={FolderKanban}
+      icon={FolderKanbanIcon}
       description="Planning, active or on hold, newest first."
       landmark
       count={projects.data ? liveProjects.length : undefined}
@@ -185,7 +184,7 @@ export default function CollaborationHubPage() {
       ) : liveProjects.length === 0 ? (
         <EmptyState
           className="py-8"
-          icon={<FolderKanban />}
+          icon={<FolderKanbanIcon />}
           title="No live projects"
           hint="Projects in planning, active or on hold appear here."
           {...(can('projects:create')
@@ -243,7 +242,7 @@ export default function CollaborationHubPage() {
 
   return (
     <ErpPage
-      icon={Users}
+      icon={UsersIcon}
       eyebrow="Collaboration"
       title="Team hub"
       description="Open work by due date, live projects, and what was sent to you."
@@ -253,7 +252,7 @@ export default function CollaborationHubPage() {
             <ButtonLink
               to={erpModulePath('collaboration', 'board')}
               variant="primary"
-              icon={<KanbanSquare className="size-3.5" />}
+              icon={<KanbanSquareIcon className="size-3.5" />}
             >
               Open work board
             </ButtonLink>
@@ -261,7 +260,7 @@ export default function CollaborationHubPage() {
           <ButtonLink
             to={erpModulePath('collaboration', 'notifications')}
             variant="ghost"
-            icon={<Bell className="size-3.5" />}
+            icon={<BellIcon className="size-3.5" />}
           >
             Notifications
           </ButtonLink>
@@ -282,21 +281,21 @@ export default function CollaborationHubPage() {
               <>
                 <StatTile
                   label="Open tasks"
-                  icon={ListTodo}
+                  icon={ListTodoIcon}
                   value={tasks.data ? formatCount(tasks.data.total) : '—'}
                   hint="To do, in progress or in review"
                   to={erpModulePath('collaboration', 'board')}
                 />
                 <StatTile
                   label="Overdue soonest"
-                  icon={AlarmClock}
+                  icon={AlarmClockIcon}
                   value={tasks.data ? formatCount(overdue) : '—'}
                   hint="Of the next eight due"
                   tone={overdue > 0 ? 'bad' : 'neutral'}
                 />
                 <StatTile
                   label="Completed"
-                  icon={CheckSquare}
+                  icon={CheckSquareIcon}
                   value={done.data ? formatCount(done.data.total) : '—'}
                   hint="Tasks done"
                   tone="good"
@@ -307,7 +306,7 @@ export default function CollaborationHubPage() {
             {projectsOn && (
               <StatTile
                 label="Live projects"
-                icon={FolderKanban}
+                icon={FolderKanbanIcon}
                 value={projects.data ? formatCount(projects.data.total) : '—'}
                 hint="Planning, active or on hold"
                 to={erpModulePath('collaboration', 'projects')}
@@ -315,7 +314,7 @@ export default function CollaborationHubPage() {
             )}
             <StatTile
               label="Unread"
-              icon={Bell}
+              icon={BellIcon}
               value={unread.data ? formatCount(unread.data.total) : '—'}
               hint="Notifications for you"
               tone={(unread.data?.total ?? 0) > 0 ? 'warn' : 'neutral'}
@@ -336,7 +335,7 @@ export default function CollaborationHubPage() {
           <ErpGrid as="nav" min="14rem" fit label="Collaboration screens">
             {tasksOn && (
               <HubLink
-                icon={KanbanSquare}
+                icon={KanbanSquareIcon}
                 title="Work board"
                 hint="Tasks by stage or by person, for one project or all."
                 to={erpModulePath('collaboration', 'board')}
@@ -344,7 +343,7 @@ export default function CollaborationHubPage() {
             )}
             {projectsOn && (
               <HubLink
-                icon={FolderKanban}
+                icon={FolderKanbanIcon}
                 title="Projects"
                 hint="Each with its tasks, progress and calendar."
                 to={erpModulePath('collaboration', 'projects')}
@@ -352,7 +351,7 @@ export default function CollaborationHubPage() {
             )}
             {tasksOn && (
               <HubLink
-                icon={CheckSquare}
+                icon={CheckSquareIcon}
                 title="All tasks"
                 hint="The full list, with search and filters."
                 to={erpModulePath('collaboration', 'tasks')}

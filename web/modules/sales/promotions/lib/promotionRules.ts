@@ -77,10 +77,8 @@ function idsOf(value: unknown): readonly string[] {
   return out;
 }
 
-let tierSeq = 0;
 export function newTier(minAmount = '', percentage = ''): TierDraft {
-  tierSeq += 1;
-  return { key: `t${tierSeq}`, minAmount, percentage };
+  return { key: `t-${crypto.randomUUID()}`, minAmount, percentage };
 }
 
 /** The editor's starting point, from the stored promotion. */

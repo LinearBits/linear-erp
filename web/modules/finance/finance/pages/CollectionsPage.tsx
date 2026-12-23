@@ -1,14 +1,14 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
-  BellRing,
-  CalendarX,
-  CircleCheck,
-  Hourglass,
+  BellRingIcon,
+  CalendarXIcon,
+  CircleCheckIcon,
+  HourglassIcon,
   MailIcon,
   PhoneCallIcon,
-  Users,
-  Wallet,
+  UsersIcon,
+  WalletIcon,
 } from 'lucide-react';
 import { Btn, Chip, chromeText, cn, focusRing } from '@linearbits/sdk/ui';
 import { erpModulePath } from '@erp/erpPaths';
@@ -205,7 +205,7 @@ export default function CollectionsPage() {
 
   return (
     <ErpPage
-      icon={BellRing}
+      icon={BellRingIcon}
       eyebrow="Finance"
       title="Collections"
       description="Who to chase for payment first."
@@ -242,13 +242,13 @@ export default function CollectionsPage() {
                       : `${money(summary.outstanding)} owed, none of it late`
                   }
                   tone={summary.overdue ? 'warn' : 'good'}
-                  icon={Wallet}
+                  icon={WalletIcon}
                 />
                 <StatTile
                   label="Customers to chase"
                   value={formatCount(summary.overdue_accounts)}
                   hint={`Of ${formatCount(summary.accounts)} who owe something`}
-                  icon={Users}
+                  icon={UsersIcon}
                 />
                 <StatTile
                   label="Typical delay"
@@ -256,7 +256,7 @@ export default function CollectionsPage() {
                     summary.overdue ? daysLabel(Math.round(summary.average_days_overdue)) : '—'
                   }
                   hint="Days overdue, weighted by the money"
-                  icon={Hourglass}
+                  icon={HourglassIcon}
                 />
                 <StatTile
                   label="Furthest along"
@@ -274,7 +274,7 @@ export default function CollectionsPage() {
                       : 'No account is past due'
                   }
                   tone={stages.some((s) => s.stage === 'escalate') ? 'bad' : 'neutral'}
-                  icon={CalendarX}
+                  icon={CalendarXIcon}
                 />
               </>
             ) : (
@@ -297,7 +297,7 @@ export default function CollectionsPage() {
               onRowActivate={(account) => setOpen(account.party_id)}
               activeKey={open ?? undefined}
               empty={{
-                icon: <CircleCheck />,
+                icon: <CircleCheckIcon />,
                 title: 'Nobody to chase',
                 hint: 'No customer has an invoice past its due day.',
               }}
@@ -379,7 +379,7 @@ export default function CollectionsPage() {
               columns={docColumns}
               rows={openAccount.invoices}
               rowKey={docKey}
-              empty={{ icon: <CircleCheck />, title: 'No overdue invoices' }}
+              empty={{ icon: <CircleCheckIcon />, title: 'No overdue invoices' }}
             />
             {openAccount.overdue_docs > openAccount.invoices.length && (
               <p className={cn(chromeText.xs, 'm-0 text-ink3')}>

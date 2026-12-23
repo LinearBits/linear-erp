@@ -1,5 +1,5 @@
 import { useId, useState } from 'react';
-import { ChevronDown } from 'lucide-react';
+import { ChevronDownIcon } from 'lucide-react';
 import { chromeText, cn, focusRing, Skeleton } from '@linearbits/sdk/ui';
 import {
   formatFieldValue,
@@ -74,13 +74,17 @@ export function RecordProperties({
       </dl>
       {mayCollapse && (
         <button
+          tabIndex={0}
           type="button"
           aria-expanded={showEmpty}
           aria-controls={id}
           className={cn(chromeText.xs, focusRing, 'erp-record-properties__toggle')}
           onClick={() => setShowEmpty(!showEmpty)}
         >
-          <ChevronDown className={cn('size-3.5', showEmpty && 'rotate-180')} aria-hidden="true" />
+          <ChevronDownIcon
+            className={cn('size-3.5', showEmpty && 'rotate-180')}
+            aria-hidden="true"
+          />
           {showEmpty ? 'Hide' : 'Show'} {emptyCount} empty {emptyCount === 1 ? 'field' : 'fields'}
         </button>
       )}

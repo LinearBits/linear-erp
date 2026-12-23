@@ -35,7 +35,7 @@ describe('ProjectCard', () => {
     expect(html).toContain(`title="Open “${name}” in the studio · F2 to rename"`);
     // The icon-only menu button uses the shared tooltip instead.
     expect(html).toMatch(
-      /class="dash-icon-button dash-menu__trigger" aria-label="Actions for [^"]+" data-tip="More actions"/,
+      /class="dash-icon-button dash-menu__trigger" aria-label="Actions for [^"]+"(?: tabindex="0")? data-tip="More actions"/,
     );
     expect(html.match(/title=/g)).toHaveLength(2);
   });

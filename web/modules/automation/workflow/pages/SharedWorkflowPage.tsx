@@ -1,5 +1,5 @@
 import { useParams } from 'react-router-dom';
-import { Eye, Link2Off } from 'lucide-react';
+import { EyeIcon, Link2OffIcon } from 'lucide-react';
 import { chromeText, cn, EmptyState, RADIUS_CTRL } from '@linearbits/sdk/ui';
 import { erpModulePath } from '@erp/erpPaths';
 import { ErpLoading } from '@erp/components/ErpLoading';
@@ -30,10 +30,10 @@ export default function SharedWorkflowPage() {
 
   if (!view) {
     return (
-      <ErpPage icon={Eye} eyebrow="Workflows" title="Shared workflow">
+      <ErpPage icon={EyeIcon} eyebrow="Workflows" title="Shared workflow">
         {shared.error && linkDead(shared.errorStatus) ? (
           <EmptyState
-            icon={<Link2Off />}
+            icon={<Link2OffIcon />}
             title="This link does not open a workflow"
             hint="It may have been turned off, have expired, or the workflow is no longer public. Ask whoever shared it for a new link."
             action={
@@ -57,7 +57,7 @@ export default function SharedWorkflowPage() {
 
   return (
     <ErpPage
-      icon={Eye}
+      icon={EyeIcon}
       eyebrow="Shared workflow"
       title={view.name}
       description={view.description || 'Shared read only. Nothing here can be changed or run.'}
@@ -65,7 +65,7 @@ export default function SharedWorkflowPage() {
       <div className="mx-auto flex w-full max-w-2xl flex-col gap-1">
         {view.steps.length === 0 ? (
           <EmptyState
-            icon={<Eye />}
+            icon={<EyeIcon />}
             title="This workflow has no steps yet"
             action={
               <ButtonLink to={erpModulePath('workflow')} variant="ghost">

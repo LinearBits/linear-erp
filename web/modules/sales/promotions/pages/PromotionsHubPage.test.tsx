@@ -63,7 +63,7 @@ vi.mock('@erp-platform/api/client', () => ({
 vi.mock('@erp/components/RefPicker', () => ({
   RefPicker: ({ entity, onChange }: { entity: string; onChange: (id: string) => void }) =>
     entity === 'Product' ? (
-      <button type="button" onClick={() => onChange('product-1')}>
+      <button tabIndex={0} type="button" onClick={() => onChange('product-1')}>
         Choose product
       </button>
     ) : null,

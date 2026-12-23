@@ -1,4 +1,4 @@
-import { Clock, GitBranch, Hourglass, Inbox } from 'lucide-react';
+import { ClockIcon, GitBranchIcon, HourglassIcon, InboxIcon } from 'lucide-react';
 import { erpModulePath } from '@erp/erpPaths';
 import { countOf, formatCount } from '@erp/kit/format';
 import { StatTile } from '@erp/components/charts/StatParts';
@@ -37,27 +37,27 @@ export function ApprovalKpis({
         value={formatCount(waiting)}
         hint={countOf(weeks, 'week')}
         tone={waiting > 0 ? 'warn' : 'neutral'}
-        icon={Inbox}
+        icon={InboxIcon}
         to={`${erpModulePath('timesheets', 'timesheets')}?status=submitted`}
       />
       <StatTile
         label={weekChosen ? 'Hours this week' : 'Hours waiting'}
         value={hoursShown === null ? '—' : hoursLabel(hoursShown)}
         hint={`${countOf(shown, 'timesheet')} shown`}
-        icon={Clock}
+        icon={ClockIcon}
       />
       <StatTile
         label="Oldest waiting"
         value={waitDays === null ? '—' : countOf(waitDays, 'day')}
         hint="Since it was submitted"
         tone={waitDays !== null && waitDays > 7 ? 'bad' : 'neutral'}
-        icon={Hourglass}
+        icon={HourglassIcon}
       />
       <StatTile
         label="On approval chains"
         value={onChains === undefined ? '…' : onChains === null ? '—' : formatCount(onChains)}
         hint="Decided by the chain’s approvers"
-        icon={GitBranch}
+        icon={GitBranchIcon}
       />
     </KpiRow>
   );

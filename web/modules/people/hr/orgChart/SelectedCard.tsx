@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom';
-import { ArrowUpRight, Building2, UserRound } from 'lucide-react';
+import { ArrowUpRightIcon, Building2Icon, UserRoundIcon } from 'lucide-react';
 import { chromeText, cn, focusRing, RADIUS_CTRL, RADIUS_SHELL } from '@linearbits/sdk/ui';
 import { humanize } from '@erp/kit/entity';
 import { countOf, formatCount } from '@erp/kit/format';
@@ -43,7 +43,7 @@ export function SelectedCard({
             'grid size-8 shrink-0 place-items-center bg-[var(--eh-soft)] text-[var(--eh-ink)]',
           )}
         >
-          {person ? <UserRound className="size-4" /> : <Building2 className="size-4" />}
+          {person ? <UserRoundIcon className="size-4" /> : <Building2Icon className="size-4" />}
         </span>
         <div className="min-w-0 flex-1">
           <h2 className={cn(chromeText.sm, 'truncate font-semibold text-ink')}>
@@ -67,6 +67,7 @@ export function SelectedCard({
             <dd className="m-0 truncate">
               {manager ? (
                 <button
+                  tabIndex={0}
                   type="button"
                   onClick={() => onSelect(manager.id)}
                   className={cn(focusRing, 'font-medium text-[var(--eh-ink)] hover:underline')}
@@ -94,7 +95,7 @@ export function SelectedCard({
           )}
         >
           {person ? 'Open employee record' : 'Open department'}
-          <ArrowUpRight aria-hidden="true" className="size-3.5 rtl:-scale-x-100" />
+          <ArrowUpRightIcon aria-hidden="true" className="size-3.5 rtl:-scale-x-100" />
         </Link>
       )}
     </section>

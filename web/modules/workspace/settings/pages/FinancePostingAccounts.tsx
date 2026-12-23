@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { FolderTree, Link2 } from 'lucide-react';
+import { FolderTreeIcon, Link2Icon } from 'lucide-react';
 import {
   Chip,
   chromeText,
@@ -205,13 +205,13 @@ export function PostingAccountsPanel({
           </ErpStack>
         ) : rows.length === 0 ? (
           <EmptyState
-            icon={<Link2 />}
+            icon={<Link2Icon />}
             title="No posting profile yet"
             hint="Load the standard chart of accounts to fill the default accounts."
             action={
               <ButtonLink
                 to={erpModulePath('finance', 'accounts')}
-                icon={<FolderTree className="size-3.5" />}
+                icon={<FolderTreeIcon className="size-3.5" />}
               >
                 Open the chart of accounts
               </ButtonLink>

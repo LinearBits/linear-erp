@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { ListChecks, Plus, Shapes, X } from 'lucide-react';
+import { ListChecksIcon, PlusIcon, ShapesIcon, XIcon } from 'lucide-react';
 import { Btn, chromeText, cn, INPUT_CLS, Skeleton, useToast } from '@linearbits/sdk/ui';
 import { erpModulePath } from '@erp/erpPaths';
 import { collectPages } from '@erp/kit/collectPages';
@@ -117,7 +117,7 @@ function AttributeValuesCard({
                 size="xs"
                 aria-label={`Remove ${v.value}`}
                 disabled={busy}
-                icon={<X className="size-3" />}
+                icon={<XIcon className="size-3" />}
                 onClick={() => setValues(values.filter((other) => other !== v))}
               />
             )}
@@ -149,7 +149,7 @@ function AttributeValuesCard({
               size="xs"
               type="submit"
               disabled={busy || typed.trim() === ''}
-              icon={<Plus className="size-3.5" />}
+              icon={<PlusIcon className="size-3.5" />}
             >
               Add
             </Btn>
@@ -203,14 +203,14 @@ export default function AttributeValuesPage() {
   const rows = attributes.data?.items ?? [];
   return (
     <ErpPage
-      icon={ListChecks}
+      icon={ListChecksIcon}
       eyebrow="Catalog"
       title="Attribute values"
       description="The values each attribute offers, such as its sizes or colours. Variants are built from them."
       actions={
         <ButtonLink
           to={erpModulePath('catalog', 'attribute-templates')}
-          icon={<Shapes aria-hidden="true" className="size-3.5" />}
+          icon={<ShapesIcon aria-hidden="true" className="size-3.5" />}
         >
           Attribute templates
         </ButtonLink>
@@ -230,7 +230,7 @@ export default function AttributeValuesPage() {
           )
         ) : rows.length === 0 ? (
           <ErpEmpty
-            icon={<ListChecks />}
+            icon={<ListChecksIcon />}
             title="No attributes yet"
             hint="Add one from a template, or under All attributes."
           />

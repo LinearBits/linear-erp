@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { probeBackend } from '@/lib/network/backendStatus';
+import { useAppRuntime } from '@/lib/runtime/RuntimeContext';
 import {
   getClockSkewState,
+  listenForClockSkewEvents,
   subscribeClockSkew,
   type ClockSkewSnapshot,
 } from '@erp-platform/api/clockSkew';
@@ -44,6 +46,7 @@ export interface ErpResilienceState {
  * state for the ERP operational resilience strip.
  */
 export function useErpResilience(): ErpResilienceState {
+  const runtime = useAppRuntime();
   const [isOnline, setIsOnline] = useState<boolean>(() =>
     typeof navigator === 'undefined' ? true : navigator.onLine !== false,
   );
@@ -51,7 +54,14 @@ export function useErpResilience(): ErpResilienceState {
   const [reconnectedRecently, setReconnectedRecently] = useState(false);
   const [clockSkewDismissed, setClockSkewDismissed] = useState<boolean>(readDismissed);
 
-  const clockSkew = useSyncExternalStore(subscribeClockSkew, getClockSkewState, getClockSkewState);
+  const subscribeSkew = useCallback(
+    (listener: () => void) => subscribeClockSkew(listener, runtime),
+    [runtime],
+  );
+  const getSkewSnapshot = useCallback(() => getClockSkewState(runtime), [runtime]);
+  const clockSkew = useSyncExternalStore(subscribeSkew, getSkewSnapshot, getSkewSnapshot);
+
+  useEffect(() => listenForClockSkewEvents(runtime), [runtime]);
 
   useEffect(() => {
     if (typeof window === 'undefined') return undefined;
@@ -87,7 +97,7 @@ export function useErpResilience(): ErpResilienceState {
   const retryConnection = useCallback(async (): Promise<boolean> => {
     setCheckingConnection(true);
     try {
-      const reachable = await probeBackend();
+      const reachable = await probeBackend(runtime);
       if (reachable) {
         setIsOnline(true);
         setReconnectedRecently(true);
@@ -103,7 +113,7 @@ export function useErpResilience(): ErpResilienceState {
     } finally {
       setCheckingConnection(false);
     }
-  }, []);
+  }, [runtime]);
 
   const dismissClockSkew = useCallback(() => {
     writeDismissed();

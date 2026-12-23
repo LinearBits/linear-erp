@@ -7,7 +7,15 @@ import {
   type NodeProps,
   type NodeTypes,
 } from '@xyflow/react';
-import { Braces, CheckCircle2, GitFork, LogIn, LogOut, Table2, TriangleAlert } from 'lucide-react';
+import {
+  BracesIcon,
+  CheckCircle2Icon,
+  GitForkIcon,
+  LogInIcon,
+  LogOutIcon,
+  Table2Icon,
+  TriangleAlertIcon,
+} from 'lucide-react';
 import { cn, nodeText, RADIUS_CTRL, RADIUS_SHELL } from '@linearbits/sdk/ui';
 import { HANDLE_DOT_CLASS } from '@linearbits/design/canvasMetrics';
 import { branchLabel, KIND_LABEL, nodeSummary, type GraphNode, type GraphNodeKind } from './graph';
@@ -24,12 +32,12 @@ export interface StepCardData extends Record<string, unknown> {
 
 export type StepCard = Node<StepCardData, 'step'>;
 
-const ICONS: Readonly<Record<GraphNodeKind, typeof Table2>> = {
-  request: LogIn,
-  response: LogOut,
-  switch: GitFork,
-  table: Table2,
-  expression: Braces,
+const ICONS: Readonly<Record<GraphNodeKind, typeof Table2Icon>> = {
+  request: LogInIcon,
+  response: LogOutIcon,
+  switch: GitForkIcon,
+  table: Table2Icon,
+  expression: BracesIcon,
 };
 
 const TILE: Readonly<Record<GraphNodeKind, string>> = {
@@ -102,13 +110,13 @@ const StepCardNode = memo(function StepCardNode({ id, data, selected }: NodeProp
           </span>
         </span>
         {ran && (
-          <CheckCircle2
+          <CheckCircle2Icon
             aria-label="Ran in the last scenario"
             className="size-4 shrink-0 text-good"
           />
         )}
         {problem && !ran && (
-          <TriangleAlert aria-label={problem} className="size-4 shrink-0 text-warn" />
+          <TriangleAlertIcon aria-label={problem} className="size-4 shrink-0 text-warn" />
         )}
       </header>
       <p className={cn(nodeText.xs, 'line-clamp-2 px-3 pb-3 font-mono break-all text-ink2')}>

@@ -1,5 +1,6 @@
-import { useSyncExternalStore } from 'react';
-import { CloudOff } from 'lucide-react';
+import { useCallback, useSyncExternalStore, type JSX } from 'react';
+import { CloudOffIcon } from 'lucide-react';
+import { useAppRuntime } from '@/lib/runtime/RuntimeContext';
 import {
   dismissLocalOnly,
   localOnlyReason,
@@ -8,7 +9,6 @@ import {
 } from '../../store/projectCloud';
 import { useProjectStore } from '../../store/projectStore';
 import './tabConflictBanner.css';
-import type { JSX } from 'react';
 
 const COPY: Record<LocalOnlyReason, string> = {
   'too-large': 'This project is saved on this device only because it is too large to sync.',
@@ -17,19 +17,26 @@ const COPY: Record<LocalOnlyReason, string> = {
 
 /** Says, until dismissed, that the open project could not be stored in the cloud. */
 export function LocalOnlyNotice(): JSX.Element | null {
+  const runtime = useAppRuntime();
   const id = useProjectStore((state) => state.meta.id);
-  const reason = useSyncExternalStore(
-    subscribeLocalOnly,
-    () => localOnlyReason(id),
-    () => null,
+  const subscribe = useCallback(
+    (listener: () => void) => subscribeLocalOnly(listener, runtime),
+    [runtime],
   );
+  const getSnapshot = useCallback(() => localOnlyReason(id, runtime), [id, runtime]);
+  const reason = useSyncExternalStore(subscribe, getSnapshot, () => null);
   if (!reason) return null;
   return (
     <div className="tab-conflict" role="status">
-      <CloudOff size={16} aria-hidden="true" className="tab-conflict__icon" />
+      <CloudOffIcon size={16} aria-hidden="true" className="tab-conflict__icon" />
       <p className="tab-conflict__body">{COPY[reason]}</p>
       <div className="tab-conflict__actions">
-        <button type="button" className="button button--small" onClick={() => dismissLocalOnly(id)}>
+        <button
+          tabIndex={0}
+          type="button"
+          className="button button--small"
+          onClick={() => dismissLocalOnly(id, runtime)}
+        >
           Dismiss
         </button>
       </div>

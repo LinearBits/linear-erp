@@ -1,4 +1,4 @@
-import { Check, Clock3, Siren, X } from 'lucide-react';
+import { CheckIcon, Clock3Icon, SirenIcon, XIcon } from 'lucide-react';
 import { chromeText, cn } from '@linearbits/sdk/ui';
 import { formatDateTime } from '@erp/kit/format';
 import { ToneDot } from '@erp/components/ToneDot';
@@ -36,9 +36,9 @@ export function ChainProgress({
         const due = dueText(stage, now);
         const Icon =
           stage.state === 'done'
-            ? Check
+            ? CheckIcon
             : stage.state === 'rejected' || stage.state === 'cancelled'
-              ? X
+              ? XIcon
               : null;
         return (
           <li
@@ -101,9 +101,9 @@ export function ChainProgress({
                   )}
                 >
                   {stage.escalated ? (
-                    <Siren role="img" aria-label="Escalated" className="size-3" />
+                    <SirenIcon role="img" aria-label="Escalated" className="size-3" />
                   ) : (
-                    <Clock3 aria-hidden="true" className="size-3" />
+                    <Clock3Icon aria-hidden="true" className="size-3" />
                   )}
                   <time dateTime={stage.dueAt} title={formatDateTime(stage.dueAt)}>
                     {due}

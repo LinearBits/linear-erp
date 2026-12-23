@@ -1,7 +1,7 @@
 import { createContext, useContext } from 'react';
 import type { JSX, MouseEvent, ReactNode } from 'react';
 import { createPortal } from 'react-dom';
-import { Plus } from 'lucide-react';
+import { PlusIcon } from 'lucide-react';
 import { isPlainClick, navigateTo, routeHref } from './appNavigation';
 import type { AppPage } from './appNavigation';
 import { tooltipProps } from './useTooltip';
@@ -69,7 +69,7 @@ export function AppHeader({
         {...tooltipProps('New design — start from a template')}
         onClick={follow('templates')}
       >
-        <Plus size={16} aria-hidden="true" />
+        <PlusIcon size={16} aria-hidden="true" />
         <span className="app-header__cta-label">New design</span>
       </a>
     </div>

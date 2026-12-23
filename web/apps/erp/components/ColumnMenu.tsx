@@ -1,5 +1,5 @@
 import { useState, type DragEvent } from 'react';
-import { ArrowDown, ArrowUp, GripVertical, Pin, RotateCcw } from 'lucide-react';
+import { ArrowDownIcon, ArrowUpIcon, GripVerticalIcon, PinIcon, RotateCcwIcon } from 'lucide-react';
 import { chromeText, cn, focusRing, INPUT_CLS } from '@linearbits/sdk/ui';
 import type { ErpEntityField } from '@erp/kit/entity';
 
@@ -146,7 +146,7 @@ export function ColumnMenu({
               )}
             >
               {canReorder && (
-                <GripVertical
+                <GripVerticalIcon
                   aria-hidden="true"
                   className="size-3 shrink-0 cursor-grab text-ink3"
                 />
@@ -170,6 +170,7 @@ export function ColumnMenu({
               {canReorder && (
                 <span className="inline-flex shrink-0 items-center">
                   <button
+                    tabIndex={0}
                     type="button"
                     disabled={index === 0}
                     onClick={() => move(field.key, index - 1)}
@@ -180,9 +181,10 @@ export function ColumnMenu({
                       'rounded p-0.5 text-ink3 hover:bg-panel hover:text-ink disabled:opacity-30',
                     )}
                   >
-                    <ArrowUp aria-hidden="true" className="size-3" />
+                    <ArrowUpIcon aria-hidden="true" className="size-3" />
                   </button>
                   <button
+                    tabIndex={0}
                     type="button"
                     disabled={index === matching.length - 1}
                     onClick={() => move(field.key, index + 1)}
@@ -193,11 +195,12 @@ export function ColumnMenu({
                       'rounded p-0.5 text-ink3 hover:bg-panel hover:text-ink disabled:opacity-30',
                     )}
                   >
-                    <ArrowDown aria-hidden="true" className="size-3" />
+                    <ArrowDownIcon aria-hidden="true" className="size-3" />
                   </button>
                 </span>
               )}
               <button
+                tabIndex={!shown ? -1 : 0}
                 type="button"
                 disabled={!shown}
                 aria-pressed={pinned}
@@ -210,7 +213,7 @@ export function ColumnMenu({
                   pinned ? 'text-[var(--eh-ink)]' : 'text-ink3 hover:text-ink',
                 )}
               >
-                <Pin aria-hidden="true" className="size-3" />
+                <PinIcon aria-hidden="true" className="size-3" />
               </button>
             </li>
           );
@@ -225,6 +228,7 @@ export function ColumnMenu({
         <div className="flex items-center justify-between gap-2 border-t border-border-muted pt-1">
           {hasHiddenColumns ? (
             <button
+              tabIndex={0}
               type="button"
               onClick={onShowAll}
               className={cn(
@@ -240,6 +244,7 @@ export function ColumnMenu({
           )}
           {hasCustomLayout && (
             <button
+              tabIndex={0}
               type="button"
               onClick={onResetLayout}
               className={cn(
@@ -248,7 +253,7 @@ export function ColumnMenu({
                 'inline-flex items-center gap-1 rounded px-1.5 py-1 text-ink3 hover:bg-surface-200 hover:text-ink',
               )}
             >
-              <RotateCcw aria-hidden="true" className="size-3" />
+              <RotateCcwIcon aria-hidden="true" className="size-3" />
               Reset
             </button>
           )}

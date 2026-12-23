@@ -1,5 +1,5 @@
 import type { Ref } from 'react';
-import { AlertTriangle } from 'lucide-react';
+import { AlertTriangleIcon } from 'lucide-react';
 import { Chip, chromeText, cn, INPUT_CLS, Skeleton } from '@linearbits/sdk/ui';
 import { formatCount, formatList } from '@erp/kit/format';
 import { LoadFailed } from '@erp/components/HubParts';
@@ -66,7 +66,7 @@ export function MarkupEditor({
           <ul aria-label="References to check" className="flex flex-col gap-0.5">
             {problems.map((p) => (
               <li key={p.token} className={cn(chromeText.xs, 'flex items-start gap-1.5 text-warn')}>
-                <AlertTriangle aria-hidden="true" className="mt-0.5 size-3 shrink-0" />
+                <AlertTriangleIcon aria-hidden="true" className="mt-0.5 size-3 shrink-0" />
                 <span>
                   <code className="font-mono">{p.token}</code> {p.message}
                 </span>

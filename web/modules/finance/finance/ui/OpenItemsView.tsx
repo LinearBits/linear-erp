@@ -1,6 +1,14 @@
 import { useDeferredValue, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { BarChart3, Banknote, FileText, HandCoins, Receipt, Users, X } from 'lucide-react';
+import {
+  BarChart3Icon,
+  BanknoteIcon,
+  FileTextIcon,
+  HandCoinsIcon,
+  ReceiptIcon,
+  UsersIcon,
+  XIcon,
+} from 'lucide-react';
 import { Btn, chromeText, cn, useToast } from '@linearbits/sdk/ui';
 import { localIsoDay } from '@erp/kit/days';
 import { countOf, currencyMinorUnits, formatMoney } from '@erp/kit/format';
@@ -220,7 +228,7 @@ export function OpenItemsView({ side }: { readonly side: OpenItemSide }) {
 
   return (
     <ErpPage
-      icon={side === 'receivable' ? HandCoins : Receipt}
+      icon={side === 'receivable' ? HandCoinsIcon : ReceiptIcon}
       eyebrow="Finance"
       title={copy.title}
       description={copy.description}
@@ -230,7 +238,7 @@ export function OpenItemsView({ side }: { readonly side: OpenItemSide }) {
             size="sm"
             variant="quiet"
             to={financePath(copy.agingPath)}
-            icon={<BarChart3 className="size-3.5" />}
+            icon={<BarChart3Icon className="size-3.5" />}
           >
             Aging report
           </ButtonLink>
@@ -239,7 +247,7 @@ export function OpenItemsView({ side }: { readonly side: OpenItemSide }) {
               size="sm"
               variant="primary"
               to={recordPaymentPath(side)}
-              icon={<Banknote className="size-3.5" />}
+              icon={<BanknoteIcon className="size-3.5" />}
             >
               Record payment
             </ButtonLink>
@@ -351,7 +359,7 @@ export function OpenItemsView({ side }: { readonly side: OpenItemSide }) {
                 <Btn
                   size="xs"
                   variant="quiet"
-                  icon={<X className="size-3" />}
+                  icon={<XIcon className="size-3" />}
                   onClick={() => setParty(null)}
                   aria-label="Clear, show every party"
                   data-print="hide"
@@ -389,7 +397,7 @@ export function OpenItemsView({ side }: { readonly side: OpenItemSide }) {
                           onClear: clearFilters,
                         })
                       : {
-                          icon: <Users />,
+                          icon: <UsersIcon />,
                           title: copy.empty,
                           hint: 'Balances appear once invoices or bills are issued.',
                         }
@@ -424,7 +432,7 @@ export function OpenItemsView({ side }: { readonly side: OpenItemSide }) {
                           onClear: clearFilters,
                         })
                       : {
-                          icon: <FileText />,
+                          icon: <FileTextIcon />,
                           title: copy.empty,
                           hint: 'Open invoices, bills, credit notes, and unapplied payments are listed here.',
                         }

@@ -7,7 +7,7 @@ import {
   type ReactNode,
   type RefObject,
 } from 'react';
-import { MoreHorizontal } from 'lucide-react';
+import { MoreHorizontalIcon } from 'lucide-react';
 import { tooltipProps } from '../components/app/useTooltip';
 
 interface MenuItem {
@@ -91,6 +91,7 @@ export function CardMenu({
         type="button"
         className="dash-icon-button dash-menu__trigger"
         aria-label={label}
+        tabIndex={0}
         {...tooltipProps('More actions')}
         aria-haspopup="menu"
         aria-expanded={open}
@@ -103,7 +104,7 @@ export function CardMenu({
           }
         }}
       >
-        <MoreHorizontal size={16} strokeWidth={2} aria-hidden="true" />
+        <MoreHorizontalIcon size={16} strokeWidth={2} aria-hidden="true" />
       </button>
       {open ? (
         <div

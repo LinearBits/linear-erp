@@ -1,4 +1,4 @@
-import { Building2, LayoutDashboard } from 'lucide-react';
+import { Building2Icon, LayoutDashboardIcon } from 'lucide-react';
 import { callForRecord } from '@erp/components/entityActions';
 import { ASSET_CATEGORIES } from '@erp/kit/assetCategories';
 import { defineEntitySurface } from '@erp/kit/entity';
@@ -26,7 +26,7 @@ export default defineModule({
   title: 'Fixed assets',
   description:
     'The asset register, asset categories, depreciation schedules, and the depreciation they posted.',
-  icon: Building2,
+  icon: Building2Icon,
   category: 'Finance',
   order: 40,
   backendModules: ['assets'],
@@ -35,7 +35,7 @@ export default defineModule({
       path: '',
       title: 'Overview',
       permission: 'fixedasset:view',
-      icon: LayoutDashboard,
+      icon: LayoutDashboardIcon,
       load: () => import('./pages/AssetsHubPage'),
     },
   ],

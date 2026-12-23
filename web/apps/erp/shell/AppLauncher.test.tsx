@@ -2,7 +2,7 @@
  * @vitest-environment happy-dom
  */
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
-import { BookOpen, BriefcaseBusiness, Coins, ScanText } from 'lucide-react';
+import { BookOpenIcon, BriefcaseBusinessIcon, CoinsIcon, ScanTextIcon } from 'lucide-react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { PlatformModule } from '@linearbits/sdk';
 import { parseErpPrefs, updateErpPrefs } from '@erp/hooks/useErpPrefs';
@@ -44,7 +44,7 @@ const PRACTICE: LauncherApp = {
   id: 'learn-practice',
   title: 'Practice',
   category: 'Learning',
-  icon: BookOpen,
+  icon: BookOpenIcon,
   hue: 'violet',
   href: '/learn/plans',
   roots: ['/erp/learn-practice', '/learn/plans'],
@@ -55,7 +55,7 @@ const JOBS: LauncherApp = {
   id: 'career-jobs',
   title: 'Jobs',
   category: 'Career',
-  icon: BriefcaseBusiness,
+  icon: BriefcaseBusinessIcon,
   hue: 'sky',
   href: '/jobs',
   roots: ['/erp/career-jobs', '/jobs'],
@@ -66,7 +66,7 @@ const RESUME: LauncherApp = {
   id: 'resume-parser',
   title: 'Résumé Parser',
   category: 'Career',
-  icon: ScanText,
+  icon: ScanTextIcon,
   hue: 'sky',
   href: '/erp/resume-parser',
   roots: ['/erp/resume-parser'],
@@ -78,7 +78,7 @@ const FINANCE: LauncherApp = {
   title: 'Finance',
   description: 'Ledgers, invoices and payments',
   category: 'Finance',
-  icon: Coins,
+  icon: CoinsIcon,
   hue: 'emerald',
   href: '/erp/finance',
   roots: ['/erp/finance'],
@@ -88,7 +88,7 @@ const FINANCE: LauncherApp = {
 const APPS: LauncherApp[] = [PRACTICE, JOBS, RESUME, FINANCE];
 
 function module(id: string, category: string, extra: Partial<PlatformModule> = {}): PlatformModule {
-  return { id, title: id, category, icon: Coins, ...extra } as PlatformModule;
+  return { id, title: id, category, icon: CoinsIcon, ...extra } as PlatformModule;
 }
 
 const viewer: LauncherViewer = {
@@ -429,7 +429,7 @@ describe('AppLauncherGrid', () => {
         locked={{
           reason: 'disabled',
           href: '/erp/settings/apps',
-          apps: [{ id: 'tips', title: 'Tips', category: 'Sales', icon: Coins, hue: 'orange' }],
+          apps: [{ id: 'tips', title: 'Tips', category: 'Sales', icon: CoinsIcon, hue: 'orange' }],
         }}
       />,
     );
@@ -446,7 +446,9 @@ describe('AppLauncherGrid', () => {
         locked={{
           reason: 'workspace',
           href: '/erp/workspaces',
-          apps: [{ id: 'sales', title: 'Sales', category: 'Sales', icon: Coins, hue: 'orange' }],
+          apps: [
+            { id: 'sales', title: 'Sales', category: 'Sales', icon: CoinsIcon, hue: 'orange' },
+          ],
         }}
       />,
     );

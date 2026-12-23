@@ -1,6 +1,13 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowUpCircle, CheckCircle2, MessagesSquare, Pencil, Ticket, XCircle } from 'lucide-react';
+import {
+  ArrowUpCircleIcon,
+  CheckCircle2Icon,
+  MessagesSquareIcon,
+  PencilIcon,
+  TicketIcon,
+  XCircleIcon,
+} from 'lucide-react';
 import {
   Btn,
   Chip,
@@ -76,7 +83,11 @@ const STATUS: Readonly<
   closed: { label: 'Closed', tone: 'muted' },
 };
 
-const STEP_ICON = { escalate: ArrowUpCircle, resolve: CheckCircle2, close: XCircle } as const;
+const STEP_ICON = {
+  escalate: ArrowUpCircleIcon,
+  resolve: CheckCircle2Icon,
+  close: XCircleIcon,
+} as const;
 const STEP_TARGET = { escalate: 'pending', resolve: 'resolved', close: 'closed' } as const;
 
 /**
@@ -166,12 +177,12 @@ export default function TicketPage() {
 
   if (!id || (!record && ticket.error)) {
     return (
-      <ErpPage icon={Ticket} eyebrow="Support" title="Ticket">
+      <ErpPage icon={TicketIcon} eyebrow="Support" title="Ticket">
         {id ? (
           <LoadFailed title="This ticket could not load" error={ticket.error} onRetry={refresh} />
         ) : (
           <EmptyState
-            icon={<Ticket />}
+            icon={<TicketIcon />}
             title="No ticket picked"
             hint="Open a ticket from the desk, the queue or the tickets list."
             action={
@@ -186,7 +197,7 @@ export default function TicketPage() {
   }
   if (!record) {
     return (
-      <ErpPage icon={Ticket} eyebrow="Support" title="Ticket">
+      <ErpPage icon={TicketIcon} eyebrow="Support" title="Ticket">
         <ErpLoading label="Loading the ticket" />
       </ErpPage>
     );
@@ -256,7 +267,7 @@ export default function TicketPage() {
           'flex items-center gap-1.5 border-t border-edge px-[var(--erp-panel-pad,0.75rem)] py-2',
         )}
       >
-        <MessagesSquare aria-hidden="true" className="size-3.5 text-ink3" />
+        <MessagesSquareIcon aria-hidden="true" className="size-3.5 text-ink3" />
         <Link to={commentsLink} className={cn(focusRing, 'text-[var(--eh-ink)] hover:underline')}>
           Every comment on this ticket
         </Link>
@@ -266,7 +277,7 @@ export default function TicketPage() {
 
   return (
     <ErpPage
-      icon={Ticket}
+      icon={TicketIcon}
       eyebrow="Support"
       title={textOf(record, 'subject') || 'Untitled ticket'}
       description={[
@@ -303,7 +314,7 @@ export default function TicketPage() {
             <ButtonLink
               to={`${erpModulePath('support', 'tickets')}?record=${encodeURIComponent(id)}`}
               variant="ghost"
-              icon={<Pencil className="size-3.5" />}
+              icon={<PencilIcon className="size-3.5" />}
             >
               Details
             </ButtonLink>

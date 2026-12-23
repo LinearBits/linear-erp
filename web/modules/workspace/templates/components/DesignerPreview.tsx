@@ -1,4 +1,10 @@
-import { AlertTriangle, CheckCircle2, Loader2, Monitor, Smartphone } from 'lucide-react';
+import {
+  AlertTriangleIcon,
+  CheckCircle2Icon,
+  Loader2Icon,
+  MonitorIcon,
+  SmartphoneIcon,
+} from 'lucide-react';
 import { Btn, chromeText, cn, EmptyState } from '@linearbits/sdk/ui';
 import { ErpFormError } from '@erp/components/ErpFormError';
 import { ErpSection } from '@erp/components/PageKit';
@@ -26,22 +32,26 @@ export function DesignerPreview({
   readonly onWidth: (width: PreviewWidth) => void;
   readonly onRender: () => void;
 }) {
-  const WidthIcon = width === 'page' ? Monitor : Smartphone;
+  const WidthIcon = width === 'page' ? MonitorIcon : SmartphoneIcon;
   return (
     <ErpSection
       title="Preview"
       actions={
         <>
           {preview.busy ? (
-            <Loader2
+            <Loader2Icon
               role="img"
               aria-label="Rendering"
               className="size-3.5 animate-spin text-ink3 motion-reduce:animate-none"
             />
           ) : preview.error ? (
-            <AlertTriangle role="img" aria-label="Did not render" className="size-3.5 text-bad" />
+            <AlertTriangleIcon
+              role="img"
+              aria-label="Did not render"
+              className="size-3.5 text-bad"
+            />
           ) : preview.html ? (
-            <CheckCircle2 role="img" aria-label="Rendered" className="size-3.5 text-good" />
+            <CheckCircle2Icon role="img" aria-label="Rendered" className="size-3.5 text-good" />
           ) : null}
           <Segments
             label="Preview width"

@@ -9,6 +9,7 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 
+	hrservice "github.com/LinearBits/linear-erp/internal/modules/hr/service"
 	platformauth "github.com/LinearBits/linear-erp/internal/platform/authcore"
 	"github.com/LinearBits/linear-erp/internal/platform/identity"
 )
@@ -40,19 +41,6 @@ const detachPadProfileSQL = `
 	       updated_at = $3
 	 WHERE ` + closingMemberAccountsSQL + `
 	 RETURNING u.id::text`
-
-// releaseClosedEmployeesSQL frees the HR records of retired accounts ($1) so
-// a returning person's new account links to them again. The record keeps
-// its history but loses the till PIN and badge: an employee with no account
-// signs in to the till on those alone.
-const releaseClosedEmployeesSQL = `
-	UPDATE employees
-	   SET user_id = NULL,
-	       pos_pin_hash = NULL,
-	       pos_pin_fingerprint = NULL,
-	       badge_id = NULL,
-	       updated_at = $2
-	 WHERE user_id = ANY($1::text[])`
 
 // workspacesLeftWithoutAdminSQL names the workspaces where a closing member's
 // accounts hold the only workspace-wide admin grant while someone else still
@@ -176,7 +164,7 @@ func detachPadProfileAccounts(ctx context.Context, q detachQuerier, padProfile a
 	}
 	rows.Close()
 	if len(ids) > 0 {
-		if _, err := q.Exec(ctx, releaseClosedEmployeesSQL, ids, now); err != nil {
+		if err := hrservice.ReleaseClosedEmployees(ctx, q, ids, now); err != nil {
 			return nil, fmt.Errorf("erp detach release employees: %w", err)
 		}
 	}

@@ -1,4 +1,5 @@
 // Which calendar days a parsed schedule runs on (crontab(5) day rules).
+import { memoizePure } from '@/lib/utils/pureMemo';
 
 /** The parts of a parsed field these rules read (a FieldParse from ./cron). */
 type DayField = {
@@ -32,22 +33,16 @@ export function dayMatches(
   return daysOred(fields) ? domHit || dowHit : domHit && dowHit;
 }
 
-const zoneDayFormats = new Map<string, Intl.DateTimeFormat>();
-
-function zoneDayFormat(tz: string): Intl.DateTimeFormat {
-  let format = zoneDayFormats.get(tz);
-  if (!format) {
-    format = new Intl.DateTimeFormat('en-US', {
+const zoneDayFormat = memoizePure(
+  (tz: string) =>
+    new Intl.DateTimeFormat('en-US', {
       timeZone: tz,
       year: 'numeric',
       month: 'numeric',
       day: 'numeric',
       weekday: 'short',
-    });
-    zoneDayFormats.set(tz, format);
-  }
-  return format;
-}
+    }),
+);
 
 export function dayQualifies(fields: DayFields, date: Date, tz: string) {
   const parts = zoneDayFormat(tz).formatToParts(date);

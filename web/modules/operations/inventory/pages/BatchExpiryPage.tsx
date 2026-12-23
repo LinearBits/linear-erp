@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { CalendarClock, PackageCheck } from 'lucide-react';
+import { CalendarClockIcon, PackageCheckIcon } from 'lucide-react';
 import { Btn, Chip, chromeText, cn, focusRing, INPUT_CLS, Skeleton } from '@linearbits/sdk/ui';
 import { erpModulePath } from '@erp/erpPaths';
 import { dayRangeLabel, dayShortLabel, localIsoDay, addDays } from '@erp/kit/days';
@@ -234,7 +234,7 @@ export default function BatchExpiryPage() {
 
   return (
     <ErpPage
-      icon={CalendarClock}
+      icon={CalendarClockIcon}
       eyebrow="Inventory"
       title="Expiry"
       description="Batches by expiry date: sell, move or write off what expires first."
@@ -379,7 +379,7 @@ export default function BatchExpiryPage() {
               onRowActivate={openBatch}
               activeKey={activeKey}
               empty={{
-                icon: <PackageCheck />,
+                icon: <PackageCheckIcon />,
                 title:
                   filter === 'soon'
                     ? 'Nothing expires in the next 30 days'

@@ -41,7 +41,7 @@ vi.mock('@erp/hooks/useErpSession', () => ({
 }));
 vi.mock('@erp/components/RefPicker', () => ({
   RefPicker: ({ onChange }: { onChange: (id: string) => void }) => (
-    <button type="button" onClick={() => onChange('p2')}>
+    <button tabIndex={0} type="button" onClick={() => onChange('p2')}>
       Pick a product
     </button>
   ),

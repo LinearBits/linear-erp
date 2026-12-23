@@ -1,11 +1,13 @@
 // @vitest-environment happy-dom
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
-import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, describe, expect, it, vi, beforeEach } from 'vitest';
 import { usePageShortcuts } from '@erp/components/pageKeys';
 import { DEFAULT_ERP_PREFS, updateErpPrefs } from '@erp/hooks/useErpPrefs';
 import { detectShortcutPlatform } from '../components/editor/editorChrome';
 import { emptyDoc, sampleProducts } from '../store/defaults';
+import { currentAppRuntime } from '@/lib/runtime/currentAppRuntime';
+import { bootStudio } from '../frame/studioSession';
 import { useProjectStore } from '../store/projectStore';
 import DashboardPage from './DashboardPage';
 import EditorPage from './EditorPage';
@@ -68,6 +70,7 @@ beforeAll(() => {
   })) as typeof window.matchMedia;
 });
 
+beforeEach(() => window.localStorage.clear());
 afterEach(cleanup);
 
 function LocationProbe() {
@@ -77,6 +80,8 @@ function LocationProbe() {
 const locationSearch = () => screen.getByTestId('location').textContent;
 
 function addDesign() {
+  // The first page of a visit loads the saved project; it must not replace this design.
+  bootStudio(currentAppRuntime());
   useProjectStore.getState().addLabel({
     name: 'Test label',
     templateId: 'tpl:blue',

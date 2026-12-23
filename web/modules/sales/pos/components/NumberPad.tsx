@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { Delete } from 'lucide-react';
+import { DeleteIcon } from 'lucide-react';
 import { chromeText, cn, focusRing } from '@linearbits/sdk/ui';
 import type { PadKey } from '../lib/keypad';
 
@@ -52,7 +52,7 @@ export function NumberPad({
             onClick={() => onKey(key)}
           >
             {key === 'back' ? (
-              <Delete aria-hidden="true" className="size-4 rtl:-scale-x-100" />
+              <DeleteIcon aria-hidden="true" className="size-4 rtl:-scale-x-100" />
             ) : (
               key
             )}

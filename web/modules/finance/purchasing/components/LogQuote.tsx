@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
-import { Plus } from 'lucide-react';
+import { PlusIcon } from 'lucide-react';
 import {
   Btn,
   chromeText,
@@ -125,7 +125,7 @@ export function LogQuote({
       domId={LOG_QUOTE_ANCHOR}
       landmark
       title="Log a quote"
-      icon={Plus}
+      icon={PlusIcon}
       count={suppliers.length}
       description="Suppliers still to reply; enter the unit price they quoted for each line."
       padded
@@ -231,7 +231,7 @@ export function LogQuote({
             type="submit"
             className="min-h-8"
             loading={saving}
-            icon={<Plus className="size-3.5" />}
+            icon={<PlusIcon className="size-3.5" />}
           >
             Log quote
           </Btn>

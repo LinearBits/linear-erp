@@ -1,5 +1,5 @@
 import { useCallback, useId, useMemo, useState } from 'react';
-import { BadgePercent } from 'lucide-react';
+import { BadgePercentIcon } from 'lucide-react';
 import { countOf } from '@erp/kit/format';
 import type { Product } from '../../types';
 import { usePopoverDismiss } from '../../hooks/usePopoverDismiss';
@@ -99,7 +99,7 @@ export function AdjustPricesPopover({
       aria-labelledby={`${baseId}-title`}
     >
       <p id={`${baseId}-title`} className="generate-popover__title">
-        <BadgePercent size={13} aria-hidden="true" />
+        <BadgePercentIcon size={13} aria-hidden="true" />
         Adjust prices
         <span className="price-adjust__count">{targets.length} selected</span>
       </p>
@@ -269,10 +269,16 @@ export function AdjustPricesPopover({
       </div>
 
       <div className="generate-popover__buttons">
-        <button type="button" className="button button--small" onClick={() => onDone(null)}>
+        <button
+          tabIndex={0}
+          type="button"
+          className="button button--small"
+          onClick={() => onDone(null)}
+        >
           Cancel
         </button>
         <button
+          tabIndex={0}
           type="button"
           className="button button--small button--primary"
           disabled={changed === 0}

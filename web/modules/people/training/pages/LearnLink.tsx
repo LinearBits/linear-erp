@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { ExternalLink } from 'lucide-react';
+import { ExternalLinkIcon } from 'lucide-react';
 import { cn, focusRing } from '@linearbits/sdk/ui';
 import { navigateToAppUrl } from '@/lib/navigation/appRoute';
 
@@ -29,7 +29,7 @@ export function LearnLink({
       )}
     >
       {children}
-      <ExternalLink aria-hidden="true" className="size-3 rtl:-scale-x-100" />
+      <ExternalLinkIcon aria-hidden="true" className="size-3 rtl:-scale-x-100" />
     </a>
   );
 }

@@ -1,16 +1,16 @@
 import { memo, type MouseEvent, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import {
-  AlertTriangle,
-  CheckSquare,
-  Code2,
-  ExternalLink,
-  Flame,
-  Info,
-  Lightbulb,
-  Link2,
-  NotebookPen,
-  Square,
+  AlertTriangleIcon,
+  CheckSquareIcon,
+  Code2Icon,
+  ExternalLinkIcon,
+  FlameIcon,
+  InfoIcon,
+  LightbulbIcon,
+  Link2Icon,
+  NotebookPenIcon,
+  SquareIcon,
   type LucideIcon,
 } from 'lucide-react';
 import { cn, focusRing } from '@linearbits/sdk/ui';
@@ -109,7 +109,7 @@ function renderInlines(nodes: readonly Inline[], ctx: ViewCtx): ReactNode[] {
               className={LINK_CLASS}
             >
               {children}
-              <ExternalLink
+              <ExternalLinkIcon
                 aria-hidden="true"
                 className="ms-0.5 inline size-3 align-[-1px] opacity-70"
               />
@@ -139,15 +139,23 @@ const ADMONITIONS: Readonly<
     { readonly label: string; readonly icon: LucideIcon; readonly tone: string }
   >
 > = {
-  note: { label: 'Note', icon: NotebookPen, tone: 'border-edge2 bg-panel2 [--adm:var(--text-2)]' },
-  tip: { label: 'Tip', icon: Lightbulb, tone: 'border-good/40 bg-goodbg [--adm:var(--good)]' },
-  info: { label: 'Info', icon: Info, tone: 'border-accent/40 bg-accentbg [--adm:var(--accent)]' },
+  note: {
+    label: 'Note',
+    icon: NotebookPenIcon,
+    tone: 'border-edge2 bg-panel2 [--adm:var(--text-2)]',
+  },
+  tip: { label: 'Tip', icon: LightbulbIcon, tone: 'border-good/40 bg-goodbg [--adm:var(--good)]' },
+  info: {
+    label: 'Info',
+    icon: InfoIcon,
+    tone: 'border-accent/40 bg-accentbg [--adm:var(--accent)]',
+  },
   warning: {
     label: 'Warning',
-    icon: AlertTriangle,
+    icon: AlertTriangleIcon,
     tone: 'border-warn/40 bg-warnbg [--adm:var(--warn)]',
   },
-  danger: { label: 'Danger', icon: Flame, tone: 'border-bad/40 bg-badbg [--adm:var(--bad)]' },
+  danger: { label: 'Danger', icon: FlameIcon, tone: 'border-bad/40 bg-badbg [--adm:var(--bad)]' },
 };
 
 const ALIGN_CLASS: Readonly<Record<'left' | 'center' | 'right', string>> = {
@@ -170,7 +178,7 @@ function ListItemView({ item, ctx }: { readonly item: ListItem; readonly ctx: Vi
     </>
   );
   if (item.checked === undefined) return <li className="ps-1 marker:text-ink3">{body}</li>;
-  const Box = item.checked ? CheckSquare : Square;
+  const Box = item.checked ? CheckSquareIcon : SquareIcon;
   return (
     <li className="flex list-none items-start gap-2">
       <Box
@@ -207,7 +215,7 @@ function HeadingView({
             ctx.onAnchor(block.id);
           }}
         >
-          <Link2 aria-hidden="true" className="size-[0.8em]" />
+          <Link2Icon aria-hidden="true" className="size-[0.8em]" />
         </a>
       )}
     </Tag>
@@ -338,7 +346,7 @@ function renderBlocks(blocks: readonly Block[], ctx: ViewCtx): ReactNode[] {
             className="my-4 rounded-[var(--radius)] border border-dashed border-edge2 bg-panel2 px-4 py-3"
           >
             <p className="flex items-center gap-1.5 text-[length:var(--fs-sm,13px)] font-semibold text-ink2">
-              <Code2 aria-hidden="true" className="size-4" />
+              <Code2Icon aria-hidden="true" className="size-4" />
               Interactive MDX content
             </p>
             <p className="mt-1 mb-2 text-[length:var(--fs-sm,13px)] text-ink3">

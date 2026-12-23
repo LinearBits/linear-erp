@@ -173,7 +173,11 @@ describe('small options', () => {
           {
             id: 'waiting',
             title: 'Waiting',
-            empty: <button type="button">Clear filter</button>,
+            empty: (
+              <button tabIndex={0} type="button">
+                Clear filter
+              </button>
+            ),
           },
           { id: 'approved', title: 'Approved' },
           { id: 'rejected', title: 'Rejected', empty: 'None turned down' },
@@ -218,7 +222,9 @@ describe('print parameters', () => {
         start={
           <form role="search" aria-label="Audit search">
             <SearchField label="Search the audit log" value="bo" onChange={vi.fn()} />
-            <button type="submit">Search</button>
+            <button tabIndex={0} type="submit">
+              Search
+            </button>
           </form>
         }
       />,
@@ -423,7 +429,11 @@ describe('PanelBoundary focusOnCrash', () => {
   let broken = true;
   function Game() {
     if (broken) throw new Error('game exploded');
-    return <button type="button">Play</button>;
+    return (
+      <button tabIndex={0} type="button">
+        Play
+      </button>
+    );
   }
 
   beforeEach(() => {
@@ -462,7 +472,7 @@ describe('PanelBoundary focusOnCrash', () => {
         fallback={(retry) => (
           <p>
             Lost the round.{' '}
-            <button type="button" onClick={retry}>
+            <button tabIndex={0} type="button" onClick={retry}>
               Deal again
             </button>
           </p>
@@ -503,7 +513,7 @@ describe('useFocusRescue and a disabled control', () => {
     return (
       <section ref={section}>
         <ul ref={list} tabIndex={-1} aria-label="Owed" className="outline-none" />
-        <button type="button" disabled={!owed} onClick={() => arm(list)}>
+        <button tabIndex={!owed ? -1 : 0} type="button" disabled={!owed} onClick={() => arm(list)}>
           Remit
         </button>
       </section>
@@ -532,7 +542,7 @@ describe('useFocusRescue and a disabled control', () => {
   it('catches a control a child disabled, through the container’s observer', async () => {
     function Child({ owed }: { readonly owed: boolean }) {
       return (
-        <button type="button" disabled={!owed}>
+        <button tabIndex={!owed ? -1 : 0} type="button" disabled={!owed}>
           Remit
         </button>
       );
@@ -574,7 +584,9 @@ describe('rescueFocus options and landings', () => {
   it('passes focus options through and rings a landing until it blurs', async () => {
     render(
       <div tabIndex={-1} aria-label="Rail" className="outline-none">
-        <button type="button">Seat</button>
+        <button tabIndex={0} type="button">
+          Seat
+        </button>
       </div>,
     );
     const rail = screen.getByLabelText('Rail');
@@ -588,7 +600,11 @@ describe('rescueFocus options and landings', () => {
   });
 
   it('never marks a real control', () => {
-    render(<button type="button">Save</button>);
+    render(
+      <button tabIndex={0} type="button">
+        Save
+      </button>,
+    );
     const save = screen.getByRole('button', { name: 'Save' });
     focusLanding(save);
     expect(active()).toBe(save);
@@ -655,7 +671,7 @@ describe('“Updated …” beside a refused read', () => {
       return (
         <>
           <UpdatedAt at={[figures.updatedAt, readTimeOf(tasks)]} />
-          <button type="button" onClick={tasks.reload}>
+          <button tabIndex={0} type="button" onClick={tasks.reload}>
             Reload tasks
           </button>
         </>

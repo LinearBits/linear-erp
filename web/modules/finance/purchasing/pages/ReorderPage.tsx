@@ -1,5 +1,5 @@
 import { useMemo, useRef, useState } from 'react';
-import { ClipboardPlusIcon, PackageCheck, RefreshCcw } from 'lucide-react';
+import { ClipboardPlusIcon, PackageCheckIcon, RefreshCcwIcon } from 'lucide-react';
 import { Btn, chromeText, cn, EmptyState, Skeleton, useToast } from '@linearbits/sdk/ui';
 import { erpModulePath } from '@erp/erpPaths';
 import { countOf, formatCount, formatMoney } from '@erp/kit/format';
@@ -148,7 +148,7 @@ export default function ReorderPage() {
 
   return (
     <ErpPage
-      icon={RefreshCcw}
+      icon={RefreshCcwIcon}
       eyebrow="Purchasing"
       title="Reorder suggestions"
       description="What is running low, what another warehouse can send, and what to order from whom."
@@ -225,7 +225,7 @@ export default function ReorderPage() {
           <div className="rounded-[var(--radius)] border border-dashed border-edge2 bg-panel">
             <EmptyState
               className="py-12"
-              icon={<PackageCheck />}
+              icon={<PackageCheckIcon />}
               title="Nothing needs reordering"
               hint="Every tracked item is above its reorder level. Set levels on a product, or for each warehouse on its Stock tab."
               action={
@@ -267,7 +267,7 @@ export default function ReorderPage() {
             {suggestions.length > 0 && shownGroups.length === 0 ? (
               <div className="rounded-[var(--radius)] border border-dashed border-edge2 bg-panel">
                 <EmptyState
-                  icon={<PackageCheck />}
+                  icon={<PackageCheckIcon />}
                   title="Everything low is already on order"
                   hint="Show the items already on order to review them."
                   action={

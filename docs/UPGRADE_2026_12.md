@@ -1,6 +1,6 @@
 # Upgrading to the December 2026 ERP release
 
-This release adds 94 ERP migrations and changes how several parts of the ERP behave. Read this page before you deploy it to a server that already has workspaces.
+This release adds 93 ERP migrations and changes how several parts of the ERP behave. Read this page before you deploy it to a server that already has workspaces.
 
 ## Before the deploy
 

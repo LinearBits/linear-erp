@@ -1,13 +1,13 @@
 import { useEffect, useRef, type ReactNode } from 'react';
 import {
   BarcodeIcon,
-  ChefHat,
-  Minus,
-  Percent,
-  Plus,
-  Scale,
-  StickyNote,
-  Trash2,
+  ChefHatIcon,
+  MinusIcon,
+  PercentIcon,
+  PlusIcon,
+  ScaleIcon,
+  StickyNoteIcon,
+  Trash2Icon,
 } from 'lucide-react';
 import { chromeText, cn, focusRing } from '@linearbits/sdk/ui';
 import { formatQuantity } from '@erp/kit/format';
@@ -190,7 +190,7 @@ export function OrderLine({
                 <LineButton
                   label={`Amount of ${line.name}`}
                   text="Amount"
-                  icon={<Scale aria-hidden="true" className="size-3.5" />}
+                  icon={<ScaleIcon aria-hidden="true" className="size-3.5" />}
                   onClick={onMeasure}
                 />
               )
@@ -198,12 +198,12 @@ export function OrderLine({
                 <>
                   <LineButton
                     label={`One less ${line.name}`}
-                    icon={<Minus aria-hidden="true" className="size-4" />}
+                    icon={<MinusIcon aria-hidden="true" className="size-4" />}
                     onClick={() => (line.quantity > 1 ? onQuantity(line.quantity - 1) : onRemove())}
                   />
                   <LineButton
                     label={`One more ${line.name}`}
-                    icon={<Plus aria-hidden="true" className="size-4" />}
+                    icon={<PlusIcon aria-hidden="true" className="size-4" />}
                     onClick={() => onQuantity(line.quantity + 1)}
                   />
                 </>
@@ -219,25 +219,25 @@ export function OrderLine({
           <LineButton
             label={`Discount on ${line.name}`}
             text="Discount"
-            icon={<Percent aria-hidden="true" className="size-3.5" />}
+            icon={<PercentIcon aria-hidden="true" className="size-3.5" />}
             onClick={() => onEdit('discount')}
           />
           <LineButton
             label={`Note on ${line.name}`}
             text="Note"
-            icon={<StickyNote aria-hidden="true" className="size-3.5" />}
+            icon={<StickyNoteIcon aria-hidden="true" className="size-3.5" />}
             onClick={() => onEdit('note')}
           />
           {hospitality && onModifiers && (
             <LineButton
               label={`Modifiers for ${line.name}`}
-              icon={<ChefHat aria-hidden="true" className="size-4" />}
+              icon={<ChefHatIcon aria-hidden="true" className="size-4" />}
               onClick={onModifiers}
             />
           )}
           <LineButton
             label={`Remove ${line.name}`}
-            icon={<Trash2 aria-hidden="true" className="size-4" />}
+            icon={<Trash2Icon aria-hidden="true" className="size-4" />}
             className="ms-auto text-bad"
             onClick={onRemove}
           />

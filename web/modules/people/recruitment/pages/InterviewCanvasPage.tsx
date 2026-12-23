@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { MonitorPlay, Save } from 'lucide-react';
+import { MonitorPlayIcon, SaveIcon } from 'lucide-react';
 import {
   Btn,
   chromeText,
@@ -106,7 +106,7 @@ function InterviewCanvasWorkspace({
 
   return (
     <ErpPage
-      icon={MonitorPlay}
+      icon={MonitorPlayIcon}
       eyebrow="Live interview room"
       title={session.title}
       description="Collaborate with the candidate in real time while keeping your notes, question checklist, and rubric scorecard private."
@@ -158,7 +158,7 @@ function InterviewCanvasWorkspace({
                     variant="primary"
                     size="sm"
                     loading={savingCanvas}
-                    icon={<Save className="size-3.5" />}
+                    icon={<SaveIcon className="size-3.5" />}
                     onClick={() => void saveCanvas()}
                   >
                     Save snapshot
@@ -217,9 +217,9 @@ export default function InterviewCanvasPage() {
 
   if (!sessionId) {
     return (
-      <ErpPage icon={MonitorPlay} eyebrow="Recruitment" title="Interview room">
+      <ErpPage icon={MonitorPlayIcon} eyebrow="Recruitment" title="Interview room">
         <EmptyState
-          icon={<MonitorPlay />}
+          icon={<MonitorPlayIcon />}
           title="Missing interview session ID"
           hint="Open a room from the interviews list."
           action={
@@ -240,7 +240,7 @@ export default function InterviewCanvasPage() {
   }
   if (session.error && !session.data) {
     return (
-      <ErpPage icon={MonitorPlay} eyebrow="Recruitment" title="Interview room">
+      <ErpPage icon={MonitorPlayIcon} eyebrow="Recruitment" title="Interview room">
         <LoadFailed
           title="Interview room could not load"
           error={session.error}
@@ -251,7 +251,7 @@ export default function InterviewCanvasPage() {
   }
   if (!session.data) {
     return (
-      <ErpPage icon={MonitorPlay} eyebrow="Recruitment" title="Loading interview room…">
+      <ErpPage icon={MonitorPlayIcon} eyebrow="Recruitment" title="Loading interview room…">
         <ErpStack>
           <Skeleton className="h-12 w-full" />
           <Skeleton className="h-96 w-full" />

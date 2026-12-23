@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
-import { Mail } from 'lucide-react';
+import { MailIcon } from 'lucide-react';
 import { chromeText, cn, focusRing } from '@linearbits/sdk/ui';
 import { dayShortLabel } from '@erp/kit/days';
 import { applicationLink } from '../lib/links';
@@ -35,7 +35,7 @@ export function PipelineCard({
       <span className={cn(chromeText.xs, 'truncate text-ink2')}>{opening}</span>
       {!compact && app.email && (
         <span className={cn(chromeText.xs, 'flex min-w-0 items-center gap-1 text-ink3')}>
-          <Mail aria-hidden="true" className="size-3 shrink-0" />
+          <MailIcon aria-hidden="true" className="size-3 shrink-0" />
           <span className="truncate">{app.email}</span>
         </span>
       )}

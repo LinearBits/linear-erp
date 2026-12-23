@@ -8,7 +8,7 @@ import { act, cleanup, fireEvent, render, screen, within } from '@testing-librar
 import { useRef, useState } from 'react';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { Inbox } from 'lucide-react';
+import { InboxIcon } from 'lucide-react';
 import { Btn, cn, DataTable, Field, Hint, TextInput } from '@linearbits/sdk/ui';
 import { resetAccountCloudStorageForTests } from '@/lib/persistence/accountCloudStorage';
 import { resetAccountSessionForTests } from '@/lib/session/accountSession';
@@ -88,7 +88,7 @@ describe('NoMatches overrides', () => {
         query="acme"
         title="No section matches"
         hint="Try the SKU or barcode, or scan the item."
-        icon={<Inbox data-testid="inbox" />}
+        icon={<InboxIcon data-testid="inbox" />}
         action={<a href="/ask">Ask a question</a>}
         onClear={vi.fn()}
       />,
@@ -114,7 +114,9 @@ describe('focus after Clear', () => {
     return (
       <section>
         <h2>
-          <button type="button">Customers</button>
+          <button tabIndex={0} type="button">
+            Customers
+          </button>
         </h2>
         <SearchField label="Search customers" value={query} onChange={setQuery} />
         <DataTable
@@ -149,7 +151,9 @@ describe('focus after Clear', () => {
       return (
         <section>
           <h2>
-            <button type="button">Deals</button>
+            <button tabIndex={0} type="button">
+              Deals
+            </button>
           </h2>
           {hidden ? <NoMatches onClear={() => setHidden(false)} /> : <p>Deal rows</p>}
         </section>
@@ -175,7 +179,7 @@ describe('focus after Clear', () => {
       const target = useRef<HTMLButtonElement>(null);
       return (
         <>
-          <button ref={target} type="button">
+          <button tabIndex={0} ref={target} type="button">
             Filters
           </button>
           {hidden && <NoMatches onClear={() => setHidden(false)} focusAfterClear={target} />}
@@ -243,7 +247,7 @@ describe('PanelBoundary round 5', () => {
     const [crash, setCrash] = useState(false);
     if (crash && broken) throw new Error('exploded');
     return (
-      <button type="button" onClick={() => setCrash(true)}>
+      <button tabIndex={0} type="button" onClick={() => setCrash(true)}>
         {label}
       </button>
     );
@@ -279,7 +283,7 @@ describe('PanelBoundary round 5', () => {
       <PanelBoundary
         fallback={(retry) => (
           <div className="col-span-2">
-            <button type="button" onClick={retry}>
+            <button tabIndex={0} type="button" onClick={retry}>
               Reload widget
             </button>
           </div>
@@ -303,7 +307,9 @@ describe('PanelBoundary round 5', () => {
     render(
       <div>
         <PanelBoundary what="the first">
-          <button type="button">First panel</button>
+          <button tabIndex={0} type="button">
+            First panel
+          </button>
         </PanelBoundary>
         <PanelBoundary what="the second">
           <Flaky label="Second panel" />
@@ -363,7 +369,7 @@ describe('useUnsavedChanges labels', () => {
       });
       return (
         <>
-          <button type="button" onClick={() => guard(submit)}>
+          <button tabIndex={0} type="button" onClick={() => guard(submit)}>
             Submit
           </button>
           {prompt}

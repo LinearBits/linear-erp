@@ -1,6 +1,6 @@
 import { useId, useMemo, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { CornerDownLeft, Search } from 'lucide-react';
+import { CornerDownLeftIcon, SearchIcon } from 'lucide-react';
 import { chromeText, cn, focusRing } from '@linearbits/sdk/ui';
 import { SearchField } from '@erp/components/HubParts';
 import { useQueryText } from '@erp/hooks/useQueryParam';
@@ -249,7 +249,7 @@ export function SettingsResults({
                   active ? 'bg-[var(--eh-soft)]' : 'hover:bg-panel2',
                 )}
               >
-                <Search aria-hidden="true" className="size-3.5 shrink-0 text-ink3" />
+                <SearchIcon aria-hidden="true" className="size-3.5 shrink-0 text-ink3" />
                 <span className="min-w-0 flex-1">
                   <span className={cn(chromeText.sm, 'block truncate font-medium text-ink')}>
                     <Highlight text={entry.label} query={query} />
@@ -267,7 +267,7 @@ export function SettingsResults({
                       'flex shrink-0 items-center gap-1 text-[var(--eh-ink)]',
                     )}
                   >
-                    Open <CornerDownLeft className="size-3" />
+                    Open <CornerDownLeftIcon className="size-3" />
                   </span>
                 )}
               </Link>

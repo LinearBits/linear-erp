@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { ArrowUpRight } from 'lucide-react';
+import { ArrowUpRightIcon } from 'lucide-react';
 import { Btn, Notice, Skeleton } from '@linearbits/sdk/ui';
 import { useRefLabels } from '@erp/hooks/useRefLabels';
 import {
@@ -105,7 +105,7 @@ export function EntityReview({
             <h2 className="min-w-0 text-base font-semibold text-ink">{recordTitle(row)}</h2>
             <Btn
               size="sm"
-              icon={<ArrowUpRight className="size-3.5" />}
+              icon={<ArrowUpRightIcon className="size-3.5" />}
               onClick={() => onOpenDetail(row)}
             >
               Open {nounInSentence(surface.noun)}

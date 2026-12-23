@@ -1,4 +1,10 @@
-import { FileText, LifeBuoy, ScrollText, ShoppingBag, Store } from 'lucide-react';
+import {
+  FileTextIcon,
+  LifeBuoyIcon,
+  ScrollTextIcon,
+  ShoppingBagIcon,
+  StoreIcon,
+} from 'lucide-react';
 import { erpModulePath } from '@erp/erpPaths';
 import type { ErpRecord } from '@erp/kit/entity';
 import { formatMoney } from '@erp/kit/format';
@@ -69,7 +75,7 @@ export function CustomerDocuments({
           fields={['id', 'order_number', 'order_date', 'delivery_date', 'status', 'total']}
           recordPath={salesDocumentPath('order')}
           seeAll={inSales('orders', customerId)}
-          empty={{ icon: <ShoppingBag />, title: 'No orders yet' }}
+          empty={{ icon: <ShoppingBagIcon />, title: 'No orders yet' }}
           columns={[
             { key: 'order_number', header: 'Order', render: (r) => text(r['order_number']) || '—' },
             date('order_date', 'Ordered'),
@@ -103,7 +109,7 @@ export function CustomerDocuments({
           ]}
           recordPath={salesDocumentPath('invoice')}
           seeAll={inSales('invoices', customerId)}
-          empty={{ icon: <FileText />, title: 'No invoices yet' }}
+          empty={{ icon: <FileTextIcon />, title: 'No invoices yet' }}
           columns={[
             {
               key: 'invoice_number',
@@ -150,7 +156,7 @@ export function CustomerDocuments({
           ]}
           recordPath={salesDocumentPath('quotation')}
           seeAll={inSales('quotations', customerId)}
-          empty={{ icon: <ScrollText />, title: 'No quotations yet' }}
+          empty={{ icon: <ScrollTextIcon />, title: 'No quotations yet' }}
           columns={[
             {
               key: 'quotation_number',
@@ -182,7 +188,7 @@ export function CustomerDocuments({
             to: `${erpModulePath('pos', 'sales')}?q=${encodeURIComponent(name)}`,
             label: 'In Point of sale',
           }}
-          empty={{ icon: <Store />, title: 'No till sales yet' }}
+          empty={{ icon: <StoreIcon />, title: 'No till sales yet' }}
           columns={[
             { key: 'sale_number', header: 'Sale', render: (r) => text(r['sale_number']) || '—' },
             date('sale_date', 'Date'),
@@ -215,7 +221,7 @@ export function CustomerDocuments({
           fields={['id', 'ticket_number', 'subject', 'priority', 'status', 'created_at']}
           recordPath={recordSheetPath('support', 'tickets')}
           empty={{
-            icon: <LifeBuoy />,
+            icon: <LifeBuoyIcon />,
             title: 'No tickets',
             hint: 'Help-desk requests from this customer appear here.',
           }}

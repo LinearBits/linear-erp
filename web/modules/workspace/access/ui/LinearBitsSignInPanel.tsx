@@ -1,6 +1,6 @@
 import type { MouseEvent, ReactNode } from 'react';
 import { Link } from 'react-router-dom';
-import { UserRoundCheck } from 'lucide-react';
+import { UserRoundCheckIcon } from 'lucide-react';
 import { chromeText, cn, focusRing } from '@linearbits/sdk/ui';
 import { navigateToAppUrl, pagePath } from '@/lib/navigation/appRoute';
 import { erpModulePath } from '@erp/erpPaths';
@@ -31,7 +31,7 @@ export function LinearBitsSignInPanel({
   return (
     <ErpSection
       title="Signed in with LinearBits"
-      icon={UserRoundCheck}
+      icon={UserRoundCheckIcon}
       padded
       landmark
       bodyClassName={cn(chromeText.sm, 'flex flex-col gap-2 text-ink2')}

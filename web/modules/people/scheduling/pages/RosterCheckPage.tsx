@@ -1,12 +1,12 @@
 import { useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import {
-  CalendarCheck,
-  Clock,
-  ShieldAlert,
-  ShieldCheck,
-  UserRoundSearch,
-  Users,
+  CalendarCheckIcon,
+  ClockIcon,
+  ShieldAlertIcon,
+  ShieldCheckIcon,
+  UserRoundSearchIcon,
+  UsersIcon,
 } from 'lucide-react';
 import { Btn, Chip, chromeText, cn, EmptyState, INPUT_CLS, useToast } from '@linearbits/sdk/ui';
 import { useErpCan } from '@erp/hooks/useErpSession';
@@ -253,7 +253,7 @@ export default function RosterCheckPage() {
 
   return (
     <ErpPage
-      icon={CalendarCheck}
+      icon={CalendarCheckIcon}
       eyebrow="Staff scheduling"
       title="Roster check"
       description="Rest, hours and leave across a schedule, and who can cover a shift."
@@ -310,7 +310,7 @@ export default function RosterCheckPage() {
         )}
         {schedules.data && schedules.data.length === 0 && (
           <EmptyState
-            icon={<CalendarCheck />}
+            icon={<CalendarCheckIcon />}
             title="No schedules yet"
             hint="Create a schedule and add its shifts; the check runs on any schedule that is not cancelled."
           />
@@ -343,16 +343,24 @@ export default function RosterCheckPage() {
                       : 'Every shift is within the rules'
                   }
                   tone={totals.breaches ? 'warn' : 'good'}
-                  icon={totals.breaches ? ShieldAlert : ShieldCheck}
+                  icon={totals.breaches ? ShieldAlertIcon : ShieldCheckIcon}
                 />
                 <StatTile
                   label="People affected"
                   value={String(totals.affected)}
                   hint={`Of ${totals.people} rostered`}
-                  icon={Users}
+                  icon={UsersIcon}
                 />
-                <StatTile label="Shifts" value={String(check.data.shifts)} icon={CalendarCheck} />
-                <StatTile label="Hours rostered" value={hoursText(check.data.hours)} icon={Clock} />
+                <StatTile
+                  label="Shifts"
+                  value={String(check.data.shifts)}
+                  icon={CalendarCheckIcon}
+                />
+                <StatTile
+                  label="Hours rostered"
+                  value={hoursText(check.data.hours)}
+                  icon={ClockIcon}
+                />
               </>
             ) : (
               <>
@@ -373,7 +381,7 @@ export default function RosterCheckPage() {
                 rows={check.data.violations}
                 rowKey={violationKey}
                 empty={{
-                  icon: <ShieldCheck />,
+                  icon: <ShieldCheckIcon />,
                   title: 'Nothing to fix',
                   hint: 'Rest, hours, days in a row and leave all hold for this schedule.',
                 }}
@@ -385,7 +393,7 @@ export default function RosterCheckPage() {
                 columns={LOAD_COLUMNS}
                 rows={check.data.employees}
                 rowKey={loadKey}
-                empty={{ icon: <Users />, title: 'No shifts in this schedule yet' }}
+                empty={{ icon: <UsersIcon />, title: 'No shifts in this schedule yet' }}
               />
             </ErpPanel>
           </>
@@ -431,7 +439,7 @@ export default function RosterCheckPage() {
                 columns={candidateColumns}
                 rows={ranking.candidates}
                 rowKey={candidateKey}
-                empty={{ icon: <UserRoundSearch />, title: 'No one else to ask' }}
+                empty={{ icon: <UserRoundSearchIcon />, title: 'No one else to ask' }}
               />
             </>
           )}

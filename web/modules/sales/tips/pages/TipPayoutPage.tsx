@@ -1,5 +1,5 @@
 import { useMemo, useRef } from 'react';
-import { CalendarClock, Coins, Receipt, Users } from 'lucide-react';
+import { CalendarClockIcon, CoinsIcon, ReceiptIcon, UsersIcon } from 'lucide-react';
 import { chromeText, cn, EmptyState, Notice, Skeleton } from '@linearbits/sdk/ui';
 import { erpModulePath } from '@erp/erpPaths';
 import { dayMediumLabel } from '@erp/kit/days';
@@ -133,7 +133,7 @@ export default function TipPayoutPage() {
 
   return (
     <ErpPage
-      icon={Coins}
+      icon={CoinsIcon}
       eyebrow="Tips"
       title="Pay out tips"
       description="Tips each cashier took at checkout and is still owed. Pay a person out from a till or the bank, or work out a pool by hours or points."
@@ -184,17 +184,25 @@ export default function TipPayoutPage() {
             {unpaid.data ? (
               <KpiStrip label="Tip figures" busy={unpaid.loading}>
                 <StatTile
-                  icon={Coins}
+                  icon={CoinsIcon}
                   label="Owed"
                   value={money(summary.total)}
                   hint={`Up to ${dayMediumLabel(upTo) || upTo}`}
                   tone={summary.total > 0 ? 'warn' : 'neutral'}
                   to={`${entriesPath}?f.status=unpaid`}
                 />
-                <StatTile icon={Users} label="People owed" value={formatCount(summary.people)} />
-                <StatTile icon={Receipt} label="Unpaid tips" value={formatCount(summary.tips)} />
                 <StatTile
-                  icon={CalendarClock}
+                  icon={UsersIcon}
+                  label="People owed"
+                  value={formatCount(summary.people)}
+                />
+                <StatTile
+                  icon={ReceiptIcon}
+                  label="Unpaid tips"
+                  value={formatCount(summary.tips)}
+                />
+                <StatTile
+                  icon={CalendarClockIcon}
                   label="Oldest unpaid"
                   value={dayMediumLabel(summary.oldest) || '—'}
                 />
@@ -230,7 +238,7 @@ export default function TipPayoutPage() {
                   id="who-is-owed"
                   domId={OWED_SECTION}
                   title="Who is owed"
-                  icon={Users}
+                  icon={UsersIcon}
                   landmark
                   resetKeys={[upTo]}
                   count={unpaid.data ? owed.length : undefined}
@@ -256,7 +264,7 @@ export default function TipPayoutPage() {
                   ) : owed.length === 0 ? (
                     <EmptyState
                       className="py-8"
-                      icon={<Coins />}
+                      icon={<CoinsIcon />}
                       title="Nobody is owed tips"
                       hint="Tips appear here when a sale takes one at checkout."
                       action={<ButtonLink to={entriesPath}>Tip entries</ButtonLink>}

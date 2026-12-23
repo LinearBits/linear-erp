@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { HandCoins, ReceiptText } from 'lucide-react';
+import { HandCoinsIcon, ReceiptTextIcon } from 'lucide-react';
 import { Btn, chromeText, cn } from '@linearbits/sdk/ui';
 import type { CollectedPages } from '@erp/kit/collectPages';
 import type { ErpRecord } from '@erp/kit/entity';
@@ -116,7 +116,7 @@ export function LiabilityActivity({
       <ErpSection
         id="runs-booked"
         title={`Runs booked · ${scopeLabel}`}
-        icon={ReceiptText}
+        icon={ReceiptTextIcon}
         landmark
         description="Approved runs and what each added to the liabilities."
         count={runs.data ? scopedRuns.length : undefined}
@@ -148,7 +148,7 @@ export function LiabilityActivity({
               if (typeof r.id === 'string') void navigate(runDetailPath(r.id));
             }}
             empty={{
-              icon: <ReceiptText />,
+              icon: <ReceiptTextIcon />,
               title: 'No runs approved',
               hint: `Nothing was added to the liabilities in ${scopeLabel}.`,
             }}
@@ -169,7 +169,7 @@ export function LiabilityActivity({
       <ErpSection
         id="remittances"
         title={`Remittances · ${scopeLabel}`}
-        icon={HandCoins}
+        icon={HandCoinsIcon}
         landmark
         description="Payments of the liabilities, each posted to the ledger."
         count={remittances.data ? scopedRemits.length : undefined}
@@ -195,7 +195,7 @@ export function LiabilityActivity({
                 void navigate(`${REMITTANCES_PATH}?record=${encodeURIComponent(r.id)}`);
             }}
             empty={{
-              icon: <HandCoins />,
+              icon: <HandCoinsIcon />,
               title: 'Nothing remitted',
               hint: remitFromTiles
                 ? 'Remit an outstanding liability from its tile above.'

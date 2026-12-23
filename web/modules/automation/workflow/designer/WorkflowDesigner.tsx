@@ -1,6 +1,6 @@
 import { useCallback, useMemo, useRef, useState } from 'react';
 import { Controls, Panel, ReactFlow, useReactFlow, type Edge } from '@xyflow/react';
-import { Workflow } from 'lucide-react';
+import { WorkflowIcon } from 'lucide-react';
 import { useToast } from '@linearbits/sdk/ui';
 import { CanvasDotBackground } from '@/lib/canvas/canvasDotGrid';
 import { ErpPage } from '@erp/components/ErpPage';
@@ -355,7 +355,7 @@ export function WorkflowDesigner({
 
   return (
     <ErpPage
-      icon={Workflow}
+      icon={WorkflowIcon}
       eyebrow="Workflows"
       title={name.trim() || 'Untitled workflow'}
       fill

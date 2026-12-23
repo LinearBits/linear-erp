@@ -1,5 +1,5 @@
 import { useMemo, useRef, useState, type ReactNode } from 'react';
-import { LayoutGrid, List, Puzzle, Settings2 } from 'lucide-react';
+import { LayoutGridIcon, ListIcon, PuzzleIcon, Settings2Icon } from 'lucide-react';
 import { Btn, Chip, chromeText, cn, EmptyState, Skeleton, useToast } from '@linearbits/sdk/ui';
 import { erpRequest } from '@erp-platform/api/client';
 import { unwrapData } from '@erp-platform/api/http';
@@ -33,8 +33,8 @@ const STATE_NAMES: Record<AppState, string> = {
 type AppsLayout = 'list' | 'grid';
 const LAYOUTS = ['list', 'grid'] as const satisfies readonly AppsLayout[];
 const LAYOUT_OPTIONS = [
-  { value: 'list', label: 'List', icon: List },
-  { value: 'grid', label: 'Cards', icon: LayoutGrid },
+  { value: 'list', label: 'List', icon: ListIcon },
+  { value: 'grid', label: 'Cards', icon: LayoutGridIcon },
 ] as const;
 
 function AppRow({
@@ -97,7 +97,7 @@ function AppRow({
             <ButtonLink
               to={path}
               aria-label={`Configure ${app.title}`}
-              icon={<Settings2 aria-hidden="true" className="size-3.5" />}
+              icon={<Settings2Icon aria-hidden="true" className="size-3.5" />}
             >
               Configure
             </ButtonLink>
@@ -262,7 +262,7 @@ export default function AppsPage() {
 
   return (
     <ErpPage
-      icon={Puzzle}
+      icon={PuzzleIcon}
       eyebrow="Settings"
       title="Apps"
       description={`Manage app availability and open configuration for ${scope}.`}
@@ -325,6 +325,7 @@ export default function AppsPage() {
           >
             {APP_STATES.map((key) => (
               <button
+                tabIndex={0}
                 key={key}
                 type="button"
                 aria-pressed={state === key}
@@ -378,7 +379,7 @@ export default function AppsPage() {
         ) : visibleGroups.length === 0 ? (
           <ErpSection>
             <EmptyState
-              icon={<Puzzle />}
+              icon={<PuzzleIcon />}
               title="No apps to show"
               hint="Refresh to read the catalogue again."
               action={

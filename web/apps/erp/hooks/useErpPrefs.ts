@@ -1,10 +1,13 @@
-import { useSyncExternalStore } from 'react';
+import { useCallback, useSyncExternalStore } from 'react';
 import {
   DEFAULT_SIDEBAR_BEHAVIOR,
   isSidebarBehavior,
   type SidebarBehavior,
 } from '@linearbits/sdk/ui';
 import { createModuleStateStore } from '@/lib/persistence/moduleState';
+import { createRuntimeToken, type AppRuntime } from '@/lib/runtime/appRuntimeTypes';
+import { currentAppRuntime } from '@/lib/runtime/currentAppRuntime';
+import { useAppRuntime } from '@/lib/runtime/RuntimeContext';
 import { currentAccountSession, subscribeAccountSession } from '@/lib/session/accountSession';
 
 const ERP_PREFS_CLOUD_EXTENSION = 'erp-prefs';
@@ -238,68 +241,74 @@ export function parseErpPrefs(raw: string | null): ErpPrefs {
   }
 }
 
-let currentAccountId = currentAccountSession().accountId;
-let current: ErpPrefs | null = null;
-const listeners = new Set<() => void>();
-let stopAccountSubscription: (() => void) | null = null;
-let stopCloudHydration: (() => void) | null = null;
-let listeningStorage = false;
-
-function notifyListeners(): void {
-  for (const listener of listeners) listener();
+interface ErpPrefsStore {
+  accountId: string | null;
+  current: ErpPrefs | null;
+  readonly listeners: Set<() => void>;
+  stopSources: (() => void) | null;
 }
 
-function syncAccountScope(): void {
-  const nextAccountId = currentAccountSession().accountId;
-  if (nextAccountId === currentAccountId) return;
-  currentAccountId = nextAccountId;
-  current = null;
+const ERP_PREFS_TOKEN = createRuntimeToken<ErpPrefsStore>('erp:prefs');
+
+function notify(store: ErpPrefsStore): void {
+  for (const listener of [...store.listeners]) listener();
 }
 
-function applyRemoteErpPrefs(remote: unknown, accountId: string): void {
-  if (currentAccountSession().accountId !== accountId) return;
-  const parsed = parseErpPrefs(typeof remote === 'string' ? remote : JSON.stringify(remote));
-  const localRaw = (() => {
-    try {
-      return window.localStorage.getItem(prefsStorageKey(accountId));
-    } catch {
-      return null;
-    }
-  })();
-  const local = parseErpPrefs(localRaw);
-  const merged: ErpPrefs = localRaw ? mergeErpPrefs(local, parsed) : parsed;
-  const serialized = JSON.stringify(merged);
-  if (serialized === localRaw) return;
-  current = merged;
+function getPrefsStore(runtime: AppRuntime): ErpPrefsStore {
+  return runtime.get(ERP_PREFS_TOKEN, (rt) => {
+    const store: ErpPrefsStore = {
+      accountId: currentAccountSession().accountId,
+      current: null,
+      listeners: new Set(),
+      stopSources: null,
+    };
+    rt.onAccountReset(() => {
+      store.accountId = currentAccountSession().accountId;
+      store.current = null;
+      notify(store);
+    });
+    return store;
+  });
+}
+
+function syncAccountScope(store: ErpPrefsStore): boolean {
+  const accountId = currentAccountSession().accountId;
+  if (accountId === store.accountId) return false;
+  store.accountId = accountId;
+  store.current = null;
+  return true;
+}
+
+function readStored(accountId: string | null): string | null {
+  try {
+    return window.localStorage.getItem(prefsStorageKey(accountId));
+  } catch {
+    return null;
+  }
+}
+
+function writeStored(accountId: string | null, serialized: string): void {
   try {
     window.localStorage.setItem(prefsStorageKey(accountId), serialized);
   } catch {
-    // Ignore quota errors in private mode.
+    // Private mode or a full quota: the change still holds for this tab.
   }
-  notifyListeners();
-}
-
-function handleWindowStorage(event: StorageEvent): void {
-  syncAccountScope();
-  if (event.key !== prefsStorageKey(currentAccountId)) return;
-  current = parseErpPrefs(event.newValue);
-  notifyListeners();
 }
 
 /** The current preferences; the same object until a change. */
-export function readErpPrefs(): ErpPrefs {
-  syncAccountScope();
-  if (current) return current;
-  try {
-    current = parseErpPrefs(window.localStorage.getItem(prefsStorageKey(currentAccountId)));
-  } catch {
-    current = DEFAULTS;
-  }
-  return current;
+export function readErpPrefs(runtime: AppRuntime = currentAppRuntime()): ErpPrefs {
+  const store = getPrefsStore(runtime);
+  syncAccountScope(store);
+  store.current ??= parseErpPrefs(readStored(store.accountId));
+  return store.current;
 }
 
-export function updateErpPrefs(change: (prefs: ErpPrefs) => ErpPrefs): void {
-  const before = readErpPrefs();
+export function updateErpPrefs(
+  change: (prefs: ErpPrefs) => ErpPrefs,
+  runtime: AppRuntime = currentAppRuntime(),
+): void {
+  const store = getPrefsStore(runtime);
+  const before = readErpPrefs(runtime);
   let changed = change(before);
   if (changed === before) return;
   // Keep legacy `railCollapsed` writes and `sidebarBehavior` writes mutually coherent.
@@ -321,62 +330,81 @@ export function updateErpPrefs(change: (prefs: ErpPrefs) => ErpPrefs): void {
   const next: ErpPrefs = onlyRecents
     ? changed
     : { ...changed, updatedAt: Math.max(Date.now(), before.updatedAt + 1) };
-  current = next;
-  try {
-    window.localStorage.setItem(prefsStorageKey(currentAccountId), JSON.stringify(next));
-  } catch {
-    // Private mode or a full quota: the change still holds for this tab.
-  }
+  store.current = next;
+  writeStored(store.accountId, JSON.stringify(next));
   stateStore.scheduleWrite(ERP_PREFS_CLOUD_KEY, next);
-  notifyListeners();
+  notify(store);
+}
+
+function applyRemoteErpPrefs(store: ErpPrefsStore, remote: unknown, accountId: string): void {
+  if (currentAccountSession().accountId !== accountId) return;
+  syncAccountScope(store);
+  const parsed = parseErpPrefs(typeof remote === 'string' ? remote : JSON.stringify(remote));
+  const localRaw = readStored(accountId);
+  const merged: ErpPrefs = localRaw ? mergeErpPrefs(parseErpPrefs(localRaw), parsed) : parsed;
+  const serialized = JSON.stringify(merged);
+  if (serialized === localRaw) return;
+  store.current = merged;
+  writeStored(accountId, serialized);
+  notify(store);
+}
+
+function listenToSources(store: ErpPrefsStore): () => void {
+  const stopAccount = subscribeAccountSession(() => {
+    if (syncAccountScope(store)) notify(store);
+  });
+  const stopCloud = stateStore.hydrate(ERP_PREFS_CLOUD_KEY, (remote, accountId) =>
+    applyRemoteErpPrefs(store, remote, accountId),
+  );
+  const onStorage = (event: StorageEvent) => {
+    syncAccountScope(store);
+    if (event.key !== prefsStorageKey(store.accountId)) return;
+    store.current = parseErpPrefs(event.newValue);
+    notify(store);
+  };
+  if (typeof window !== 'undefined') window.addEventListener('storage', onStorage);
+  return () => {
+    stopAccount();
+    stopCloud();
+    if (typeof window !== 'undefined') window.removeEventListener('storage', onStorage);
+  };
 }
 
 /** Listens for preference changes (this tab, other tabs, account switches, cloud sync). */
-export function subscribeErpPrefs(listener: () => void) {
-  listeners.add(listener);
-  if (!stopAccountSubscription) {
-    stopAccountSubscription = subscribeAccountSession(() => {
-      const nextAccountId = currentAccountSession().accountId;
-      if (nextAccountId === currentAccountId) return;
-      currentAccountId = nextAccountId;
-      current = null;
-      notifyListeners();
-    });
-  }
-  if (!stopCloudHydration) {
-    stopCloudHydration = stateStore.hydrate(ERP_PREFS_CLOUD_KEY, applyRemoteErpPrefs);
-  }
-  if (!listeningStorage && typeof window !== 'undefined') {
-    window.addEventListener('storage', handleWindowStorage);
-    listeningStorage = true;
-  }
+export function subscribeErpPrefs(
+  listener: () => void,
+  runtime: AppRuntime = currentAppRuntime(),
+): () => void {
+  const store = getPrefsStore(runtime);
+  store.listeners.add(listener);
+  store.stopSources ??= listenToSources(store);
   return () => {
-    listeners.delete(listener);
-    if (listeners.size === 0) {
-      stopAccountSubscription?.();
-      stopAccountSubscription = null;
-      stopCloudHydration?.();
-      stopCloudHydration = null;
-      if (listeningStorage && typeof window !== 'undefined') {
-        window.removeEventListener('storage', handleWindowStorage);
-        listeningStorage = false;
-      }
-    }
+    store.listeners.delete(listener);
+    if (store.listeners.size > 0) return;
+    store.stopSources?.();
+    store.stopSources = null;
   };
 }
 
 export function useErpPrefs(): ErpPrefs {
-  return useSyncExternalStore(subscribeErpPrefs, readErpPrefs, () => DEFAULTS);
+  return useErpPrefsSlice(allPrefs);
 }
+
+const allPrefs = (prefs: ErpPrefs): ErpPrefs => prefs;
 
 /**
  * One slice of the prefs; the component re-renders only when that slice
  * changes. `select` must return a primitive or a reference the store keeps.
  */
 export function useErpPrefsSlice<T>(select: (prefs: ErpPrefs) => T): T {
+  const runtime = useAppRuntime();
+  const subscribe = useCallback(
+    (listener: () => void) => subscribeErpPrefs(listener, runtime),
+    [runtime],
+  );
   return useSyncExternalStore(
-    subscribeErpPrefs,
-    () => select(readErpPrefs()),
+    subscribe,
+    () => select(readErpPrefs(runtime)),
     () => select(DEFAULTS),
   );
 }

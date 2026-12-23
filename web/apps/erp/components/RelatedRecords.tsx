@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom';
-import { ChevronRight, Network, RefreshCw } from 'lucide-react';
+import { ChevronRightIcon, NetworkIcon, RefreshCwIcon } from 'lucide-react';
 import { chromeText, cn, focusRing, RADIUS_CTRL, Skeleton } from '@linearbits/sdk/ui';
 import type { RelatedSurface } from '@erp/kit/entityViews';
 import { hueForCategory } from '@linearbits/sdk';
@@ -51,13 +51,14 @@ function RelatedLink({ related, id }: { readonly related: RelatedSurface; readon
             {total === undefined ? '–' : total.toLocaleString()}
           </span>
         )}
-        <ChevronRight
+        <ChevronRightIcon
           aria-hidden="true"
           className="size-3.5 text-ink3 transition-transform group-hover:translate-x-0.5"
         />
       </Link>
       {count.lastError && (
         <button
+          tabIndex={count.loading ? -1 : 0}
           type="button"
           aria-label={`Retry ${surface.title} count`}
           title={`Retry ${surface.title} count`}
@@ -71,7 +72,7 @@ function RelatedLink({ related, id }: { readonly related: RelatedSurface; readon
             'inline-flex size-9 shrink-0 items-center justify-center rounded text-ink2 hover:bg-panel2',
           )}
         >
-          <RefreshCw
+          <RefreshCwIcon
             aria-hidden="true"
             className={cn('size-3.5', count.loading && 'motion-safe:animate-spin')}
           />
@@ -91,7 +92,7 @@ export function RelatedRecords({ entity, id }: { readonly entity: string; readon
   if (related.length === 0)
     return (
       <p className={cn(chromeText.sm, 'flex items-center gap-2 py-3 text-ink3')}>
-        <Network aria-hidden="true" className="size-4" />
+        <NetworkIcon aria-hidden="true" className="size-4" />
         No related lists are available for this record.
       </p>
     );

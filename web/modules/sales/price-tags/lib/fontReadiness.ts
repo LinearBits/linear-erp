@@ -1,3 +1,5 @@
+import { createRuntimeToken, type AppRuntime } from '@/lib/runtime/appRuntimeTypes';
+import { currentAppRuntime } from '@/lib/runtime/currentAppRuntime';
 import type { ResolvedLabel } from '../types';
 import { getFont } from './fonts';
 
@@ -10,11 +12,28 @@ import { getFont } from './fonts';
 
 type Listener = () => void;
 
-let version = 0;
-const listeners = new Set<Listener>();
-/** Requested loads by font and script; `true` once the load has settled. */
-const loads = new Map<string, boolean>();
-let flushQueued = false;
+const FONTS_SETTLED_EVENT = 'erp:pt-fonts-settled';
+
+interface FontReadinessState {
+  version: number;
+  readonly listeners: Set<Listener>;
+  /** Requested loads by font and script; `true` once the load has settled. */
+  readonly loads: Map<string, boolean>;
+  flushQueued: boolean;
+}
+
+const FONT_READINESS_TOKEN = createRuntimeToken<FontReadinessState>(
+  'erp:price-tags:font-readiness',
+);
+
+function getReadinessState(runtime: AppRuntime): FontReadinessState {
+  return runtime.get(FONT_READINESS_TOKEN, () => ({
+    version: 0,
+    listeners: new Set(),
+    loads: new Map(),
+    flushQueued: false,
+  }));
+}
 
 function fontFaceSet(): FontFaceSet | null {
   if (typeof document === 'undefined') return null;
@@ -36,43 +55,65 @@ function scriptKey(text: string): string {
   return [...blocks].sort((a, b) => a - b).join(',');
 }
 
-function flush() {
-  flushQueued = false;
-  version += 1;
-  for (const listener of [...listeners]) listener();
+function notifyWindowSettled(): void {
+  if (typeof window !== 'undefined' && typeof CustomEvent === 'function') {
+    window.dispatchEvent(new CustomEvent(FONTS_SETTLED_EVENT));
+  }
 }
 
-function settle(key: string) {
-  loads.set(key, true);
-  if (flushQueued) return;
-  flushQueued = true;
-  setTimeout(flush, 0);
+function flush(state?: FontReadinessState): void {
+  if (state) {
+    state.flushQueued = false;
+    state.version += 1;
+    for (const listener of [...state.listeners]) listener();
+  }
+  notifyWindowSettled();
+}
+
+function settle(key: string, state: FontReadinessState): void {
+  state.loads.set(key, true);
+  if (state.flushQueued) return;
+  state.flushQueued = true;
+  setTimeout(() => flush(state), 0);
 }
 
 /**
  * True when `font` (a CSS font shorthand) can render `text` with its real
  * faces, or never will: without a font loading API, or after its load failed.
  */
-export function isFontReady(font: string, text: string): boolean {
+export function isFontReady(
+  font: string,
+  text: string,
+  runtime: AppRuntime = currentAppRuntime(),
+): boolean {
   const fonts = fontFaceSet();
   if (!fonts) return true;
+  const state = getReadinessState(runtime);
   const key = `${font}|${scriptKey(text)}`;
-  const settled = loads.get(key);
+  const settled = state?.loads.get(key);
   if (settled) return true;
   try {
     if (fonts.check(font, text)) return true;
   } catch {
     return true;
   }
+  if (!state) {
+    try {
+      fonts.load(font, text).then(notifyWindowSettled, notifyWindowSettled);
+    } catch {
+      // Ignore unparseable font shorthand or rejected loads.
+    }
+    return false;
+  }
   if (settled === undefined) {
-    loads.set(key, false);
+    state.loads.set(key, false);
     try {
       fonts.load(font, text).then(
-        () => settle(key),
-        () => settle(key),
+        () => settle(key, state),
+        () => settle(key, state),
       );
     } catch {
-      settle(key);
+      settle(key, state);
     }
   }
   return false;
@@ -122,6 +163,7 @@ export function labelFontRequests(labels: readonly ResolvedLabel[]): FontRequest
 export async function loadFonts(
   requests: readonly FontRequest[],
   timeoutMs = EXPORT_FONT_TIMEOUT_MS,
+  runtime: AppRuntime = currentAppRuntime(),
 ): Promise<void> {
   const fonts = fontFaceSet();
   if (!fonts) return;
@@ -151,17 +193,28 @@ export async function loadFonts(
   } finally {
     clearTimeout(timer);
   }
-  flush();
+  flush(getReadinessState(runtime));
 }
 
 /** Bumps whenever faces that a measurement was waiting on have settled. */
-export function getFontsVersion(): number {
-  return version;
+export function getFontsVersion(runtime: AppRuntime = currentAppRuntime()): number {
+  return getReadinessState(runtime).version;
 }
 
-export function subscribeFonts(listener: Listener): () => void {
-  listeners.add(listener);
+export function subscribeFonts(
+  listener: Listener,
+  runtime: AppRuntime = currentAppRuntime(),
+): () => void {
+  const state = getReadinessState(runtime);
+  state?.listeners.add(listener);
+  const onSettled = () => {
+    if (state) state.version += 1;
+    listener();
+  };
+  const listening = typeof window !== 'undefined' && typeof window.addEventListener === 'function';
+  if (listening) window.addEventListener(FONTS_SETTLED_EVENT, onSettled);
   return () => {
-    listeners.delete(listener);
+    state?.listeners.delete(listener);
+    if (listening) window.removeEventListener(FONTS_SETTLED_EVENT, onSettled);
   };
 }

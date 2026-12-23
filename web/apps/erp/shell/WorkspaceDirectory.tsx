@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import { LayoutGrid, List, X } from 'lucide-react';
+import { LayoutGridIcon, ListIcon, XIcon } from 'lucide-react';
 import { Btn, INPUT_CLS, TextInput, chromeText, cn } from '@linearbits/sdk/ui';
 import type { ErpWorkspaceSelection } from '@erp-platform/api/session';
 import type { ErpWorkspaceSummary } from '@erp/platform/bridgeApi';
@@ -81,7 +81,7 @@ export function WorkspaceDirectory({
             {workspaces.length} {workspaces.length === 1 ? 'workspace' : 'workspaces'}
           </span>
           {query && (
-            <Btn variant="ghost" icon={<X className="size-3.5" />} onClick={clear}>
+            <Btn variant="ghost" icon={<XIcon className="size-3.5" />} onClick={clear}>
               Clear search
             </Btn>
           )}
@@ -107,11 +107,12 @@ export function WorkspaceDirectory({
               >
                 {(
                   [
-                    ['Cards', LayoutGrid, false],
-                    ['List', List, true],
+                    ['Cards', LayoutGridIcon, false],
+                    ['List', ListIcon, true],
                   ] as const
                 ).map(([label, Icon, value]) => (
                   <button
+                    tabIndex={0}
                     key={label}
                     type="button"
                     title={label}

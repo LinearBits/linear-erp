@@ -1,4 +1,4 @@
-import { LayoutDashboard } from 'lucide-react';
+import { LayoutDashboardIcon } from 'lucide-react';
 import type { ErpModuleMenu } from '@erp/kit/moduleMenu';
 import { currentLauncherAppId, type LauncherApp, type LauncherScreen } from './launcherApps';
 
@@ -33,7 +33,7 @@ export function appSections(
   const landing = landingScreen ?? {
     label: landingPage?.title ?? 'Overview',
     href: app.href,
-    icon: landingPage?.icon ?? LayoutDashboard,
+    icon: landingPage?.icon ?? LayoutDashboardIcon,
   };
   const seen = new Set<string>();
   return [landing, ...app.screens].filter((section) => {

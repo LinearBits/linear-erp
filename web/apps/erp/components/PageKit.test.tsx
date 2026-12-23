@@ -3,7 +3,7 @@
  */
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
-import { LayoutGrid, List } from 'lucide-react';
+import { LayoutGridIcon, ListIcon } from 'lucide-react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { resetAccountCloudStorageForTests } from '@/lib/persistence/accountCloudStorage';
 import { resetAccountSessionForTests } from '@/lib/session/accountSession';
@@ -181,8 +181,8 @@ describe('toggles', () => {
           value={mode}
           onChange={setMode}
           options={[
-            { value: 'list', label: 'List', icon: List },
-            { value: 'grid', label: 'Grid', icon: LayoutGrid },
+            { value: 'list', label: 'List', icon: ListIcon },
+            { value: 'grid', label: 'Grid', icon: LayoutGridIcon },
           ]}
         />
         <p>Mode: {mode}</p>
@@ -400,7 +400,15 @@ describe('kit options', () => {
   it('marks a bottom-sticky toolbar and passes attributes through stacks and columns', () => {
     render(
       <>
-        <ErpToolbar label="Save bar" sticky="bottom" end={<button type="button">Save</button>} />
+        <ErpToolbar
+          label="Save bar"
+          sticky="bottom"
+          end={
+            <button tabIndex={0} type="button">
+              Save
+            </button>
+          }
+        />
         <ErpStack as="section" aria-label="Rules">
           <p>Rule</p>
         </ErpStack>
@@ -463,7 +471,7 @@ describe('kit options, edge cases', () => {
     function Jump() {
       const expand = useExpandSection();
       return (
-        <button type="button" onClick={() => expand('quotes', 'quotes-anchor')}>
+        <button tabIndex={0} type="button" onClick={() => expand('quotes', 'quotes-anchor')}>
           Log a quote
         </button>
       );
