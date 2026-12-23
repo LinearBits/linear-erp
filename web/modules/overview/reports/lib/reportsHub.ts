@@ -162,6 +162,15 @@ export const REPORT_LIBRARY: readonly ReportLink[] = [
     category: 'Overview',
   },
   {
+    id: 'schedules',
+    title: 'Email schedules',
+    description: 'Reports that go out by email at set times, to the people you choose.',
+    to: erpModulePath('reports', 'schedules'),
+    permission: 'reports:view',
+    backendModules: ['reports'],
+    category: 'Overview',
+  },
+  {
     id: 'audit',
     title: 'Audit log',
     description: 'Who changed what and when, with the before and after of every field.',

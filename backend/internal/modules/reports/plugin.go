@@ -11,7 +11,7 @@ var reportsManifest = pluginkit.New("reports").
 	MountAtRoot().
 	EnabledByDefault().
 	CatalogStatus("production").
-	PermSet("report").
+	PermSet("report", "view", "create", "edit", "delete", "export").
 	Perm("invoice", "view").
 	Perm("journalentry", "view").
 	Perm("budget", "view").
@@ -47,6 +47,12 @@ var reportsManifest = pluginkit.New("reports").
 		"getBudgetVsActual",
 		"getTaxSummary",
 		"generateTaxReport",
+		"listReportSchedules",
+		"listReportScheduleRuns",
+		"saveReportSchedule",
+		"setReportScheduleActive",
+		"deleteReportSchedule",
+		"sendReportSchedule",
 	).
 	Build()
 

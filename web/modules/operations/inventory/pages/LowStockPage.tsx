@@ -17,6 +17,7 @@ import { LoadFailed } from '@erp/components/HubParts';
 import { useListCursor } from '@erp/components/pageKeys';
 import { ErpStack, ErpSwitch, ErpToolbar } from '@erp/components/PageKit';
 import { RefreshButton } from '@erp/components/RefreshButton';
+import { ScheduleReportLink } from '@erp/components/ScheduleReportLink';
 import { Segments } from '@erp/components/Segments';
 import {
   isOutOfStock,
@@ -181,6 +182,7 @@ export default function LowStockPage() {
               Draft purchase orders
             </ButtonLink>
           )}
+          <ScheduleReportLink report="low_stock" />
           <RefreshButton
             loading={resource.loading}
             onClick={resource.reload}

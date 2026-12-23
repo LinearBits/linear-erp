@@ -79,6 +79,8 @@ var tableOwners = map[string]string{
 	"migration_000094_promotion_rows_backup":       "promotions",
 	"migration_000094_promotion_schema_state":      "promotions",
 	"interview_canvas_sessions":                    "recruitment",
+	"report_schedule_runs":                         "reports",
+	"report_schedules":                             "reports",
 	"approval_token_nonces":                        "system",
 	"code_revisions":                               "system",
 	"document_locks":                               "system",

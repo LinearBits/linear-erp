@@ -25,6 +25,7 @@ vi.mock('../ui/useStatement', () => ({
 vi.mock('@erp/hooks/useErpSession', () => ({
   useErpCan: () => () => true,
   useErpCurrency: () => 'USD',
+  useErpBootstrap: () => ({ data: undefined }),
 }));
 vi.mock('@erp/components/ErpPage', () => ({
   ErpPage: ({

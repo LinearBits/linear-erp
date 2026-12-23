@@ -33,6 +33,7 @@ var bypassContextPackages = map[string]string{
 	"internal/platform/jobs":      "retention, archival and cleanup sweeps",
 	"internal/platform/mailqueue": "outbound email worker's claim; each mail is then handled in its own tenant",
 	// Lookups keyed by a credential before any tenant is known.
+	"internal/modules/reports/schedules":           "finds the report schedules due in every tenant; each one then runs in its own",
 	"internal/modules/bookings/online":             "public booking page by its link, booking by its customer's link",
 	"internal/modules/apikeys/repository":          "API key verify by hash",
 	"internal/modules/auth/credentials":            "token store expiry sweep",

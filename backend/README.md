@@ -147,7 +147,7 @@ Schema `analytics`, 3 modules.
 | --- | --- | --- |
 | [`dashboard`](internal/modules/dashboard) | Dashboard | KPI widgets, sales charts and top-product metrics for the home dashboard. |
 | [`export`](internal/modules/export) | Data Export | On-demand export of entity data to CSV or JSON. |
-| [`reports`](internal/modules/reports) | Reports | Scheduled and on-demand business reports with configurable filters and layouts. |
+| [`reports`](internal/modules/reports) | Reports | Statements, aging, stock value, tax and transaction reports, and the schedules that email one to chosen addresses (Reports > Email schedules). A schedule shows what the person who saved it last may read, checked again at every run. |
 
 ### Automation and AI
 

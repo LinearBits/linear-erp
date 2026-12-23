@@ -208,7 +208,7 @@ func (t fieldValuesTool) Execute(ctx context.Context, input json.RawMessage) ([]
 		return nil, err
 	}
 	defer release()
-	result, err := t.access.call(ctx, reportValuesFunction, map[string]any{
+	result, err := t.access.Call(ctx, reportValuesFunction, map[string]any{
 		"dataset": asked.Dataset, "field": asked.Field, "limit": reportValuesShown,
 	})
 	if err != nil {
@@ -299,7 +299,7 @@ func (t runReportTool) Execute(ctx context.Context, input json.RawMessage) ([]an
 		return nil, err
 	}
 	defer release()
-	result, err := t.access.call(ctx, reportRunFunction, spec)
+	result, err := t.access.Call(ctx, reportRunFunction, spec)
 	if err != nil {
 		t.made.record(input, reportRun{})
 		return nil, errors.New(lookupFailure(err))
@@ -417,14 +417,14 @@ func (s *defaultService) reportDatasets(ctx context.Context) ([]plannerDataset, 
 		"reason": "no_access", "feature": "ai",
 	})
 	for _, function := range []string{reportDatasetsFunction, reportRunFunction} {
-		if err := s.erp.check(ctx, function); err != nil {
+		if err := s.erp.Check(ctx, function); err != nil {
 			if status := apperr.HTTPStatus(err); status == http.StatusForbidden || status == http.StatusNotFound {
 				return nil, noAccess
 			}
 			return nil, err
 		}
 	}
-	result, err := s.erp.call(ctx, reportDatasetsFunction, nil)
+	result, err := s.erp.Call(ctx, reportDatasetsFunction, nil)
 	if err != nil {
 		return nil, err
 	}

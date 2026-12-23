@@ -7,6 +7,7 @@ import { ErpPage } from '@erp/components/ErpPage';
 import { KpiRow, LoadFailed } from '@erp/components/HubParts';
 import { ErpColumns, ErpSection, ErpStack, ErpSwitch, ErpToolbar } from '@erp/components/PageKit';
 import { RefreshButton } from '@erp/components/RefreshButton';
+import { ScheduleReportLink } from '@erp/components/ScheduleReportLink';
 import { ReportCsvButton } from '@erp/components/ReportCsvButton';
 import { Segments } from '@erp/components/Segments';
 import { useErpResource } from '@erp-platform/api/useErpResource';
@@ -509,6 +510,7 @@ export default function SalesReportPage() {
               rows={() => csvRows}
             />
           )}
+          <ScheduleReportLink report="sales" />
           <RefreshButton
             loading={resource.loading}
             onClick={resource.reload}

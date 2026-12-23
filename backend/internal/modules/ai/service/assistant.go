@@ -75,7 +75,7 @@ func (s *defaultService) offeredTopics(ctx context.Context) []assistantTopic {
 	// caller has no access to; a lookup that is run is checked aloud.
 	probe := plugincaps.WithSilentPermissionCheck(ctx)
 	for _, topic := range assistantTopics {
-		if s.erp.check(probe, topic.function) == nil {
+		if s.erp.Check(probe, topic.function) == nil {
 			offered = append(offered, topic)
 		}
 	}
@@ -294,7 +294,7 @@ func (l lookup) Execute(ctx context.Context, input json.RawMessage) ([]anthropic
 		return nil, err
 	}
 	defer release()
-	result, err := l.access.call(ctx, l.topic.function, l.topic.payload(asked))
+	result, err := l.access.Call(ctx, l.topic.function, l.topic.payload(asked))
 	if err != nil {
 		failure := lookupFailure(err)
 		l.log.record(l.topic.name, input, lookupOutcome{failure: failure})

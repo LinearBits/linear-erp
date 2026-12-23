@@ -1,0 +1,355 @@
+import { useEffect, useState } from 'react';
+import { CalendarClock, History, Pencil, Plus, Send, Trash2 } from 'lucide-react';
+import {
+  Btn,
+  chromeText,
+  Chip,
+  cn,
+  EmptyState,
+  Notice,
+  Skeleton,
+  useToast,
+} from '@linearbits/sdk/ui';
+import { callErpFunction } from '@erp-platform/api/client';
+import { useErpResource } from '@erp-platform/api/useErpResource';
+import { useErpCan } from '@erp/hooks/useErpSession';
+import { ErpPage } from '@erp/components/ErpPage';
+import { LoadFailed } from '@erp/components/HubParts';
+import { ErpSection, ErpStack, ErpSwitch } from '@erp/components/PageKit';
+import { RefreshButton } from '@erp/components/RefreshButton';
+import { ConfirmDialog } from '@erp/components/Sheet';
+import { Timestamp } from '@erp/components/Timestamp';
+import { countOf } from '@erp/kit/format';
+import {
+  draftFrom,
+  newDraft,
+  onItsWay,
+  reportLabel,
+  whenLabel,
+  type ReportChoice,
+  type Schedule,
+  type ScheduleDraft,
+  type SchedulesPageData,
+} from '../lib/schedules';
+import { RunOutcome, ScheduleRunsSheet } from '../ui/ScheduleRuns';
+import { ScheduleSheet } from '../ui/ScheduleSheet';
+import { useQueryPatch } from '../useReportParams';
+
+const RECHECK_MS = 3000;
+const NEW = 'new';
+
+const said = (err: unknown, fallback: string) =>
+  err instanceof Error && err.message ? err.message : fallback;
+
+function ScheduleRow({
+  schedule,
+  reports,
+  canEdit,
+  emailReady,
+  busy,
+  onActive,
+  onSend,
+  onEdit,
+  onHistory,
+  onDelete,
+}: {
+  readonly schedule: Schedule;
+  readonly reports: readonly ReportChoice[];
+  readonly canEdit: boolean;
+  readonly emailReady: boolean;
+  readonly busy: boolean;
+  readonly onActive: (active: boolean) => void;
+  readonly onSend: () => void;
+  readonly onEdit: () => void;
+  readonly onHistory: () => void;
+  readonly onDelete: () => void;
+}) {
+  const { name } = schedule;
+  return (
+    <li className="space-y-1.5 px-[var(--erp-panel-pad,0.75rem)] py-3">
+      <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-1.5">
+        <div className="min-w-0 flex-1 basis-60">
+          <h3 className={cn(chromeText.sm, 'm-0 flex flex-wrap items-center gap-2 text-ink')}>
+            <span className="min-w-0 break-words font-semibold">{name}</span>
+            {!schedule.active && (
+              <Chip tone="muted" icon={null}>
+                Paused
+              </Chip>
+            )}
+          </h3>
+          <p className={cn(chromeText.sm, 'm-0 text-ink2')}>{reportLabel(schedule, reports)}</p>
+          <p className={cn(chromeText.xs, 'm-0 text-ink3')}>
+            {`${whenLabel(schedule)} (${schedule.time_zone})`}
+            {schedule.next_run_at && (
+              <>
+                {' · next '}
+                <Timestamp value={schedule.next_run_at} className="tabular-nums" />
+              </>
+            )}
+          </p>
+          <p className={cn(chromeText.xs, 'm-0 break-all text-ink3')} title="Who gets the email">
+            {`To ${schedule.recipients.join(', ')}`}
+          </p>
+          {schedule.runs_as && (
+            <p className={cn(chromeText.xs, 'm-0 text-ink3')}>
+              {`Shows what ${schedule.runs_as} may see`}
+            </p>
+          )}
+        </div>
+        {canEdit && (
+          <ErpSwitch
+            label="On"
+            accessibleLabel={`On: send ${name} on schedule`}
+            checked={schedule.active}
+            disabled={busy}
+            onChange={onActive}
+          />
+        )}
+      </div>
+      {schedule.last_run && <RunOutcome run={schedule.last_run} />}
+      <div className="flex flex-wrap items-center gap-1.5">
+        {canEdit && (
+          <>
+            <Btn
+              size="xs"
+              variant="quiet"
+              disabled={busy || !emailReady}
+              icon={<Send aria-hidden="true" className="size-3" />}
+              aria-label={`Send ${name} now`}
+              onClick={onSend}
+            >
+              Send now
+            </Btn>
+            <Btn
+              size="xs"
+              variant="quiet"
+              disabled={busy}
+              icon={<Pencil aria-hidden="true" className="size-3" />}
+              aria-label={`Change ${name}`}
+              onClick={onEdit}
+            >
+              Change
+            </Btn>
+          </>
+        )}
+        <Btn
+          size="xs"
+          variant="quiet"
+          icon={<History aria-hidden="true" className="size-3" />}
+          aria-label={`Past emails of ${name}`}
+          onClick={onHistory}
+        >
+          Past emails
+        </Btn>
+        {canEdit && (
+          <Btn
+            size="xs"
+            variant="quiet"
+            disabled={busy}
+            icon={<Trash2 aria-hidden="true" className="size-3" />}
+            aria-label={`Delete ${name}`}
+            onClick={onDelete}
+          >
+            Delete
+          </Btn>
+        )}
+      </div>
+    </li>
+  );
+}
+
+type Asked =
+  | { readonly what: 'send'; readonly schedule: Schedule; readonly requestId: string }
+  | { readonly what: 'delete'; readonly schedule: Schedule };
+
+/**
+ * `/erp/reports/schedules`: reports the company sends by email at set times.
+ * `?new=<report>` opens a new schedule of that report (each report screen
+ * links here). A schedule shows what the person who saved it last may see.
+ */
+export default function SchedulesPage() {
+  const can = useErpCan();
+  const canEdit = can('reports:export');
+  const toast = useToast();
+  const [params, update] = useQueryPatch();
+  const page = useErpResource('fn:listReportSchedules:', (signal) =>
+    callErpFunction<SchedulesPageData>('listReportSchedules', {}, signal),
+  );
+  const { data, reload, updatedAt } = page;
+  const [editing, setEditing] = useState<ScheduleDraft | null>(null);
+  const [history, setHistory] = useState<Schedule | null>(null);
+  const [asked, setAsked] = useState<Asked | null>(null);
+  const [busy, setBusy] = useState(false);
+  const linked = params.get(NEW);
+  const canAdd = canEdit && (data?.reports.length ?? 0) > 0;
+
+  const sending = data?.schedules.some((s) => onItsWay(s.last_run, Date.now())) === true;
+  useEffect(() => {
+    if (!sending) return undefined;
+    const timer = window.setTimeout(reload, RECHECK_MS);
+    return () => window.clearTimeout(timer);
+  }, [sending, updatedAt, reload]);
+
+  const add = (report: string | null) => {
+    if (data) setEditing(newDraft(crypto.randomUUID(), report, data));
+  };
+  useEffect(() => {
+    if (linked === null || !data) return;
+    if (canAdd) setEditing(newDraft(crypto.randomUUID(), linked, data));
+    update({ [NEW]: null });
+  }, [linked, data, canAdd, update]);
+
+  const act = async (work: () => Promise<unknown>, done: string, failed: string) => {
+    setBusy(true);
+    try {
+      await work();
+      toast.push(done, 'success');
+      setAsked(null);
+    } catch (err) {
+      toast.push(said(err, failed), 'error');
+    } finally {
+      setBusy(false);
+      reload();
+    }
+  };
+
+  const setActive = (schedule: Schedule, active: boolean) =>
+    void act(
+      () => callErpFunction('setReportScheduleActive', { id: schedule.id, active }),
+      active ? `${schedule.name} is on.` : `${schedule.name} is paused.`,
+      'Could not change the schedule.',
+    );
+
+  const confirmed = () => {
+    if (asked?.what === 'send')
+      void act(
+        () =>
+          callErpFunction('sendReportSchedule', {
+            id: asked.schedule.id,
+            request_id: asked.requestId,
+          }),
+        `${asked.schedule.name} is on its way.`,
+        'Could not send the report.',
+      );
+    if (asked?.what === 'delete')
+      void act(
+        () => callErpFunction('deleteReportSchedule', { id: asked.schedule.id }),
+        'Schedule deleted.',
+        'Could not delete the schedule.',
+      );
+  };
+
+  const addButton = canAdd && (
+    <Btn
+      variant="primary"
+      icon={<Plus aria-hidden="true" className="size-3.5" />}
+      onClick={() => add(null)}
+    >
+      New schedule
+    </Btn>
+  );
+
+  return (
+    <ErpPage
+      icon={CalendarClock}
+      eyebrow="Reports"
+      title="Email schedules"
+      description="Reports that go out by email at set times, to the people you choose."
+      actions={
+        <>
+          {addButton}
+          <RefreshButton loading={page.loading} onClick={reload} updatedAt={updatedAt} />
+        </>
+      }
+    >
+      {!data && page.error ? (
+        <LoadFailed title="Could not load the schedules." error={page.error} onRetry={reload} />
+      ) : !data ? (
+        <Skeleton className="h-56 w-full max-w-4xl" />
+      ) : (
+        <ErpStack className="max-w-4xl">
+          {!data.email_ready && (
+            <Notice
+              badge="Email is off"
+              badgeTone="warning"
+              title="Nothing can be sent yet"
+              description="Email is not set up on this server. You can prepare schedules; they go out once whoever runs the server sets up email."
+            />
+          )}
+          {data.schedules.length === 0 ? (
+            <EmptyState
+              className="py-10"
+              icon={<CalendarClock />}
+              title="No email schedules yet"
+              hint={
+                canAdd
+                  ? 'Pick a report, who gets it and when. For example yesterday’s sales, every morning at 7.'
+                  : 'Somebody who may export reports can set one up.'
+              }
+              action={addButton || undefined}
+            />
+          ) : (
+            <ErpSection
+              title="Schedules"
+              description={`${countOf(data.schedules.filter((s) => s.active).length, 'schedule')} on`}
+              count={data.schedules.length}
+              landmark
+            >
+              <ul className="m-0 list-none divide-y divide-edge/60 p-0">
+                {data.schedules.map((schedule) => (
+                  <ScheduleRow
+                    key={schedule.id}
+                    schedule={schedule}
+                    reports={data.reports}
+                    canEdit={canEdit}
+                    emailReady={data.email_ready}
+                    busy={busy}
+                    onActive={(active) => setActive(schedule, active)}
+                    onSend={() =>
+                      setAsked({ what: 'send', schedule, requestId: crypto.randomUUID() })
+                    }
+                    onEdit={() => setEditing(draftFrom(schedule))}
+                    onHistory={() => setHistory(schedule)}
+                    onDelete={() => setAsked({ what: 'delete', schedule })}
+                  />
+                ))}
+              </ul>
+            </ErpSection>
+          )}
+        </ErpStack>
+      )}
+      {editing && data && (
+        <ScheduleSheet
+          key={editing.id}
+          start={editing}
+          page={data}
+          onClose={() => setEditing(null)}
+          onSaved={() => {
+            setEditing(null);
+            reload();
+          }}
+        />
+      )}
+      {history && <ScheduleRunsSheet schedule={history} onClose={() => setHistory(null)} />}
+      <ConfirmDialog
+        open={asked !== null}
+        title={
+          asked?.what === 'delete'
+            ? `Delete ${asked.schedule.name}?`
+            : `Send ${asked?.schedule.name ?? 'the report'} now?`
+        }
+        body={
+          asked?.what === 'delete'
+            ? 'It stops going out and its list of past emails is removed. Emails already sent stay with the people who got them.'
+            : `It goes to ${asked?.schedule.recipients.join(', ') ?? ''} at once. The schedule itself does not change.`
+        }
+        confirmLabel={asked?.what === 'delete' ? 'Delete' : 'Send now'}
+        cancelLabel="Cancel"
+        tone={asked?.what === 'delete' ? 'danger' : 'primary'}
+        busy={busy}
+        onConfirm={confirmed}
+        onClose={() => setAsked(null)}
+      />
+    </ErpPage>
+  );
+}

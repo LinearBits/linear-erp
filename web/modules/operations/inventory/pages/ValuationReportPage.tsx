@@ -28,6 +28,7 @@ import { ErpPage } from '@erp/components/ErpPage';
 import { KpiRow, LoadFailed, noMatchesEmpty, SearchField } from '@erp/components/HubParts';
 import { ErpStack, ErpToolbar, SplitView } from '@erp/components/PageKit';
 import { RefreshButton } from '@erp/components/RefreshButton';
+import { ScheduleReportLink } from '@erp/components/ScheduleReportLink';
 import { ReportCsvButton } from '@erp/components/ReportCsvButton';
 import { Segments } from '@erp/components/Segments';
 import {
@@ -185,11 +186,14 @@ export default function ValuationReportPage() {
       title="Stock valuation"
       description="Stock on hand in each warehouse, valued at the costing method your cost of goods sold posts with."
       actions={
-        <RefreshButton
-          loading={report.loading}
-          onClick={report.reload}
-          updatedAt={report.updatedAt}
-        />
+        <>
+          <ScheduleReportLink report="inventory_valuation" />
+          <RefreshButton
+            loading={report.loading}
+            onClick={report.reload}
+            updatedAt={report.updatedAt}
+          />
+        </>
       }
     >
       <ErpStack>

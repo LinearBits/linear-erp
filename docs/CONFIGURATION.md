@@ -93,7 +93,7 @@ Whether members may create their own workspaces is a host feature flag, `erp_sel
 | `FILE_UPLOAD_DIR` | `./uploads` | Where local uploads go. |
 | `FILE_UPLOAD_MAX_MB` | `50` | Largest upload. |
 | `OUTBOX_POLL_INTERVAL_MS` | `5000` | How often queued domain events are delivered. |
-| `SCHEDULED_REPORTS_ENABLED` | `false` | Emails a report on a schedule. Needs `SCHEDULED_REPORTS_TENANT_ID` and `SCHEDULED_REPORTS_RECIPIENTS`. |
+| `SCHEDULED_REPORTS_ENABLED` | `false` | Emails one report of one company to fixed addresses, as a readable email with its tables as CSV files. Needs `SCHEDULED_REPORTS_TENANT_ID` and `SCHEDULED_REPORTS_RECIPIENTS`. Companies set up their own schedules in the app (Reports > Email schedules), which need only outbound email. |
 | `AUDIT_RETENTION_DAYS` | `2557` | How long audit entries are kept, 7 years by default and never less than 365 days. A workspace can choose its own period. See [Audit log](archival.md). |
 | `ARCHIVAL_ENABLED` | `false` | Moves old rows of the tables named in `ARCHIVAL_TABLES` to archive tables. The audit log screen still shows them. |
 | `ARCHIVAL_TABLES` | `audit_logs` | Tables to archive. Each needs a `<table>_archive` table. |

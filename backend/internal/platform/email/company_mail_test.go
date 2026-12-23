@@ -13,18 +13,19 @@ func TestCompanyMailRendersBothBodies(t *testing.T) {
 		Company: "Nile <Repairs>", Heading: "TKT-000001: Till drawer", Intro: []string{"Hello Mona,"},
 		Details: []MailDetail{{Label: "When", Value: "Mon 4 Jan"}},
 		Message: "Fixed.\n<script>alert(1)</script>",
-		Table: &MailTable{
+		Tables: []MailTable{{
+			Title:   "Who owes",
 			Columns: []MailColumn{{Label: "Customer"}, {Label: "Owed", Numeric: true}},
 			Rows:    []MailRow{{Cells: []string{"Mona", "12.50"}}, {Cells: []string{"Total", "12.50"}, Strong: true}},
 			Note:    "2 rows",
-		},
+		}},
 		Button: MailButton{Label: "Change it", URL: "https://example.test/b?t=1&x=2"},
 		Footer: []string{"Sent for Nile Repairs"},
 	}.Render()
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, want := range []string{"Nile &lt;Repairs&gt;", "&lt;script&gt;", `href="https://example.test/b?t=1&amp;x=2"`, "text-align:right", "2 rows"} {
+	for _, want := range []string{"Nile &lt;Repairs&gt;", "&lt;script&gt;", `href="https://example.test/b?t=1&amp;x=2"`, "text-align:right", "2 rows", "Who owes</h2>"} {
 		if !strings.Contains(html, want) {
 			t.Errorf("html is missing %q", want)
 		}
@@ -32,7 +33,7 @@ func TestCompanyMailRendersBothBodies(t *testing.T) {
 	if strings.Contains(html, "<script>") {
 		t.Error("the message is not escaped")
 	}
-	for _, want := range []string{"Hello Mona,", "When: Mon 4 Jan", "Fixed.\n<script>", "Mona | 12.50", "Change it: https://example.test/b?t=1&x=2"} {
+	for _, want := range []string{"Hello Mona,", "When: Mon 4 Jan", "Fixed.\n<script>", "Who owes\n\nCustomer | Owed\nMona | 12.50", "Change it: https://example.test/b?t=1&x=2"} {
 		if !strings.Contains(text, want) {
 			t.Errorf("text is missing %q in:\n%s", want, text)
 		}
