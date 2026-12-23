@@ -19,13 +19,13 @@ type Config struct {
 	AppName            string
 	AppBaseDomain      string
 	MaxOwnedWorkspaces int
-	HTTPPort          string
-	MTLSEnabled       bool
-	MTLSCertFile      string
-	MTLSKeyFile       string
-	MTLSClientCAFile  string
-	SPIFFETrustDomain string
-	ShutdownTimeout   time.Duration
+	HTTPPort           string
+	MTLSEnabled        bool
+	MTLSCertFile       string
+	MTLSKeyFile        string
+	MTLSClientCAFile   string
+	SPIFFETrustDomain  string
+	ShutdownTimeout    time.Duration
 	// ShutdownReadinessDelay is how long /readyz fails before the HTTP drain.
 	ShutdownReadinessDelay time.Duration
 	LogLevel               string
@@ -250,6 +250,11 @@ type Config struct {
 	ArchivalInterval        time.Duration
 	ArchivalRetentionDays   int
 	ArchivalTables          string
+
+	// --- Workspace copies and deleted workspaces ---
+	WorkspaceErasureEnabled    bool
+	WorkspaceDeletionGraceDays int
+	WorkspaceExportKeepDays    int
 
 	// --- Backup off-site upload (optional) ---
 	BackupS3Region          string

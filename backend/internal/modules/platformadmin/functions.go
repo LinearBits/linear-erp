@@ -20,6 +20,7 @@ import (
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
 	"github.com/LinearBits/linear-erp/internal/platform/pluginkit"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
+	"github.com/LinearBits/linear-erp/internal/platform/workspacedata"
 )
 
 // platformOnly wraps a handler with a hard platform-operator gate. The
@@ -101,7 +102,7 @@ func activeEmployeeCounts(ctx context.Context, capabilities pluginkit.ServiceReg
 
 // RegisterFunctions registers the platform operator functions. capabilities
 // resolves the optional ports the tenant list reads (nil: none).
-func RegisterFunctions(registry *functions.Registry, db appdb.Pool, auditWriter audit.Writer, capabilities pluginkit.ServiceRegistry) {
+func RegisterFunctions(registry *functions.Registry, db appdb.Pool, auditWriter audit.Writer, capabilities pluginkit.ServiceRegistry, workspaces *workspacedata.Service) {
 	repo := repository.NewRepository(db)
 
 	functions.RegisterTyped(registry, "getPlatformAccessRows",
@@ -237,9 +238,8 @@ func RegisterFunctions(registry *functions.Registry, db appdb.Pool, auditWriter 
 	)
 
 	// platformDeleteTenant soft-deletes a workspace: its users are refused on
-	// their next request. Its data stays: the nightly retention purge skips a
-	// tenant row other tables still reference, and nothing else removes it. Its
-	// code, host and users' emails stay reserved.
+	// their next request. Its owner, or an operator, can bring it back; what
+	// happens to its data after that time is in deleted_workspaces.go.
 	functions.RegisterTyped(registry, "platformDeleteTenant",
 		platformOnly(func(ctx context.Context, req deleteTenantRequest) (any, error) {
 			tenantID, err := tenantIDParam(ctx, req.TenantID)
@@ -251,22 +251,15 @@ func RegisterFunctions(registry *functions.Registry, db appdb.Pool, auditWriter 
 			if strings.TrimSpace(req.ConfirmationName) == "" {
 				return nil, apperr.Validation("type the tenant's name to confirm the delete")
 			}
-			name, err := repo.DeleteTenant(tenant.BypassContext(ctx), tenantID, req.ConfirmationName)
+			_, restoreUntil, err := workspaces.Delete(tenant.BypassContext(ctx), tenantID, req.ConfirmationName, tenant.FromContext(ctx).UserID)
 			if err != nil {
 				return nil, err
 			}
-			platformhttp.InvalidateTenantCache(tenantID)
-			authcore.ForgetTenantUserStatus(tenantID)
-			authcore.DisconnectTenantWS(tenantID)
-			authcore.PublishRBACPolicyInvalidation(tenant.WithScope(ctx, tenant.Scope{TenantID: tenantID}), "")
-			if auditWriter != nil {
-				auditWriter.Write(ctx, "Tenant", tenantID, "tenant_deleted", map[string]any{
-					"name":       name,
-					"deleted_by": tenant.FromContext(ctx).UserID,
-				})
-			}
-			return map[string]any{"success": true}, nil
+			workspacedata.ApplyToSessions(ctx, tenantID, true)
+			return map[string]any{"success": true, "restore_until": restoreUntil}, nil
 		}),
 		functions.WithPermission("platform_admin", plugincaps.ActionAdmin),
 	)
+
+	registerDeletedWorkspaces(registry, workspaces)
 }

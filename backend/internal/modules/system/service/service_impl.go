@@ -18,6 +18,7 @@ import (
 	"github.com/LinearBits/linear-erp/internal/platform/pluginkit"
 	"github.com/LinearBits/linear-erp/internal/platform/secretbox"
 	"github.com/LinearBits/linear-erp/internal/platform/sms"
+	"github.com/LinearBits/linear-erp/internal/platform/workspacedata"
 )
 
 // DefaultService is the production implementation of the system [types.Service].
@@ -41,6 +42,8 @@ type DefaultService struct {
 	// registry resolves the optional cross-suite ports (employee records,
 	// provisioning defaults, customer records) per call.
 	registry pluginkit.ServiceRegistry
+	// workspaces copies, closes and restores whole workspaces.
+	workspaces *workspacedata.Service
 }
 
 // NewService constructs a system [DefaultService].
@@ -61,6 +64,7 @@ func NewService(deps pluginkit.ServiceDeps, authSvc plugincaps.AuthServicePort, 
 		eventBus:         deps.EventBus,
 		outbox:           deps.Outbox,
 		registry:         deps.Registry,
+		workspaces:       workspacedata.New(deps.Config, deps.DB, deps.TxMgr),
 		smsSvc: sms.NewService(sms.Config{
 			AccountSID: deps.Config.TwilioAccountSID,
 			AuthToken:  deps.Config.TwilioAuthToken,

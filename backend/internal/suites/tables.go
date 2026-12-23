@@ -90,6 +90,8 @@ var tableOwners = map[string]string{
 	"tenant_erp_security":                          "system",
 	"tenant_plugin_settings":                       "system",
 	"tenant_settings":                              "system",
+	"workspace_deletions":                          "system",
+	"workspace_exports":                            "system",
 	"plugin_webhook_dead_letters":                  "webhooks",
 	"logic_bundle_templates":                       "workflow",
 	"logic_executions":                             "workflow",

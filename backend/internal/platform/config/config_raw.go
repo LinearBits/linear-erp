@@ -175,6 +175,9 @@ type configRaw struct {
 	ArchivalIntervalHours         int    `env:"ARCHIVAL_INTERVAL_HOURS"            envDefault:"24"`
 	ArchivalRetentionDays         int    `env:"ARCHIVAL_RETENTION_DAYS"            envDefault:"365"`
 	ArchivalTables                string `env:"ARCHIVAL_TABLES"                    envDefault:"audit_logs"`
+	WorkspaceErasureEnabled       bool   `env:"WORKSPACE_ERASURE_ENABLED"          envDefault:"false"`
+	WorkspaceDeletionGraceDays    int    `env:"WORKSPACE_DELETION_GRACE_DAYS"      envDefault:"30"`
+	WorkspaceExportKeepDays       int    `env:"WORKSPACE_EXPORT_KEEP_DAYS"         envDefault:"7"`
 	BackupS3Region                string `env:"BACKUP_S3_REGION"                   envDefault:""`
 	BackupS3Bucket                string `env:"BACKUP_S3_BUCKET"                   envDefault:""`
 	BackupS3Prefix                string `env:"BACKUP_S3_PREFIX"                   envDefault:"backups/"`
@@ -394,6 +397,10 @@ func (raw *configRaw) asConfig() Config {
 		ArchivalInterval:        time.Duration(raw.ArchivalIntervalHours) * time.Hour,
 		ArchivalRetentionDays:   raw.ArchivalRetentionDays,
 		ArchivalTables:          raw.ArchivalTables,
+
+		WorkspaceErasureEnabled:    raw.WorkspaceErasureEnabled,
+		WorkspaceDeletionGraceDays: raw.WorkspaceDeletionGraceDays,
+		WorkspaceExportKeepDays:    raw.WorkspaceExportKeepDays,
 
 		BackupS3Region:          raw.BackupS3Region,
 		BackupS3Bucket:          raw.BackupS3Bucket,

@@ -71,7 +71,7 @@ func TestPlatformAccessRows(t *testing.T) {
 		}
 	}
 	reg := functions.NewRegistry()
-	RegisterFunctions(reg, testutil.OpenIntegrationRLSDBPool(t, ctx), nil, nil)
+	RegisterFunctions(reg, testutil.OpenIntegrationRLSDBPool(t, ctx), nil, nil, nil)
 	call := func(scope tenant.Scope, request accessRowsRequest) ([]map[string]any, error) {
 		raw, _ := json.Marshal(request)
 		result, err := reg.Dispatch(tenant.WithScope(ctx, scope), "getPlatformAccessRows", raw)

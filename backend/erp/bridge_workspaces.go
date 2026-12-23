@@ -103,6 +103,20 @@ type workspaceAccount struct {
 // (see AcceptInvitationForEmail); an older account without a tenant of its
 // own is found through its grants.
 func (r *Runtime) workspaceAccounts(ctx context.Context, email, tenantID string, profileID *string) ([]workspaceAccount, error) {
+	return r.accountsInWorkspaces(ctx, email, tenantID, profileID, workspaceIsOpen)
+}
+
+const (
+	workspaceIsOpen = `t.deleted_at IS NULL AND t.is_active = true AND COALESCE(t.archived, false) = false`
+	// workspaceCanBeRestored: its owner can still bring it back.
+	workspaceCanBeRestored = `t.deleted_at IS NOT NULL AND EXISTS (
+			SELECT 1 FROM workspace_deletions d
+			 WHERE d.tenant_id = t.id AND d.status = 'deleted' AND d.erase_after > now())`
+)
+
+// accountsInWorkspaces is workspaceAccounts for the workspaces that match
+// which, a condition on tenants t.
+func (r *Runtime) accountsInWorkspaces(ctx context.Context, email, tenantID string, profileID *string, which string) ([]workspaceAccount, error) {
 	normalized := normalizeEmail(email)
 	if r == nil || r.app == nil || r.app.DBPool() == nil || normalized == "" {
 		return nil, nil
@@ -152,9 +166,7 @@ func (r *Runtime) workspaceAccounts(ctx context.Context, email, tenantID string,
 		       ma.profile_linked
 		  FROM member_accounts ma
 		  JOIN tenants t ON t.id = ma.tenant_id
-		 WHERE t.deleted_at IS NULL
-		   AND t.is_active = true
-		   AND COALESCE(t.archived, false) = false
+		 WHERE `+which+`
 		   AND COALESCE(t.tenant_type, 'organization') <> 'system'
 		   AND ($2::uuid IS NULL OR t.id = $2::uuid)
 		 ORDER BY t.id, ($4 AND ma.profile_linked) DESC, ma.created_at ASC`, normalized, onlyTenant, padProfile, profileID != nil)

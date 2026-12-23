@@ -18,6 +18,7 @@ import (
 	"github.com/LinearBits/linear-erp/internal/modules/ai/types"
 	"github.com/LinearBits/linear-erp/internal/platform/config"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
+	"github.com/LinearBits/linear-erp/internal/platform/storage"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 )
 
@@ -31,6 +32,7 @@ type memoryFiles struct {
 
 func (m *memoryFiles) Upload(context.Context, string, io.Reader, string) error { return nil }
 func (m *memoryFiles) Delete(context.Context, string) error                    { return nil }
+func (m *memoryFiles) List(context.Context, string) ([]storage.Object, error)  { return nil, nil }
 func (m *memoryFiles) Download(_ context.Context, key string) (io.ReadCloser, error) {
 	m.read = append(m.read, key)
 	if m.down {

@@ -80,7 +80,7 @@ var systemManifest = pluginkit.New("system").
 	PermSet("approvalworkflow", "approve").
 	PermSet("settings", "view", "configure").
 	PermSet("tenant", "admin").
-	Functions("checkTenantHostAvailability", "decideApprovalRequest", "deleteTenantSsoConfig", "deleteTenantWorkspace", "documentLocking", "getModuleSettings", "getMyApprovalRequests", "getPendingApprovals", "getPlatformIntegrationStatus", "getTenantSsoConfig", "getTenantWorkspacePolicies", "provisionNewTenant", "publicRegisterCustomer", "saveModuleSettings", "updateTenantSsoConfig", "updateTenantWorkspacePolicies").
+	Functions("checkTenantHostAvailability", "decideApprovalRequest", "deleteTenantSsoConfig", "deleteTenantWorkspace", "documentLocking", "getModuleSettings", "getMyApprovalRequests", "getPendingApprovals", "getPlatformIntegrationStatus", "getTenantSsoConfig", "getTenantWorkspacePolicies", "getWorkspaceExportLink", "listWorkspaceExports", "provisionNewTenant", "publicRegisterCustomer", "requestWorkspaceExport", "saveModuleSettings", "updateTenantSsoConfig", "updateTenantWorkspacePolicies").
 	Routes("/system").
 	Publishes("company.provisioned").
 	Build()

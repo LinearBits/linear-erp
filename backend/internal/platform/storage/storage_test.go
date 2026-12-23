@@ -49,3 +49,32 @@ func TestLocalStorage_RejectsEscapingKeys(t *testing.T) {
 		}
 	}
 }
+
+func TestLocalStorageListsOneFolder(t *testing.T) {
+	s := NewLocalStorage(t.TempDir())
+	ctx := context.Background()
+	for _, key := range []string{"shop/a.txt", "shop/deep/b.txt", "shop-2/c.txt", "other/d.txt"} {
+		if err := s.Upload(ctx, key, strings.NewReader("hello"), "text/plain"); err != nil {
+			t.Fatal(err)
+		}
+	}
+	found, err := s.List(ctx, "shop/")
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := map[string]int64{}
+	for _, object := range found {
+		got[object.Key] = object.Size
+	}
+	if len(got) != 2 || got["shop/a.txt"] != 5 || got["shop/deep/b.txt"] != 5 {
+		t.Fatalf("List = %v, want the two files of shop alone", got)
+	}
+	if found, err := s.List(ctx, "nobody/"); err != nil || len(found) != 0 {
+		t.Fatalf("a folder that does not exist = %v, %v", found, err)
+	}
+	for _, prefix := range []string{"", "/", "shop", "../", "shop/../other/"} {
+		if found, err := s.List(ctx, prefix); err == nil {
+			t.Errorf("List(%q) = %v, want an error", prefix, found)
+		}
+	}
+}

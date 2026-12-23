@@ -259,32 +259,3 @@ func (r *Repository) missingOrSystemTenant(ctx context.Context, tenantID string)
 	}
 	return apperr.NotFound("Tenant", tenantID)
 }
-
-// DeleteTenant soft-deletes a live tenant after checking the typed name, and
-// returns the tenant's name.
-func (r *Repository) DeleteTenant(ctx context.Context, tenantID, confirmationName string) (string, error) {
-	var name string
-	err := r.db.QueryRow(ctx, `
-		UPDATE tenants SET deleted_at = NOW(), is_active = FALSE, updated_at = NOW()
-		WHERE id = $1 AND deleted_at IS NULL AND COALESCE(is_system, FALSE) = FALSE
-		  AND BTRIM(name) = BTRIM($2::text)
-		RETURNING name`, tenantID, confirmationName).Scan(&name)
-	if err == nil {
-		return name, nil
-	}
-	if !errors.Is(err, pgx.ErrNoRows) {
-		return "", err
-	}
-	var system bool
-	err = r.db.QueryRow(ctx, `SELECT name, COALESCE(is_system, FALSE) FROM tenants WHERE id = $1 AND deleted_at IS NULL`, tenantID).Scan(&name, &system)
-	if errors.Is(err, pgx.ErrNoRows) {
-		return "", apperr.NotFound("Tenant", tenantID)
-	}
-	if err != nil {
-		return "", err
-	}
-	if system {
-		return "", apperr.Validation("the system workspace cannot be suspended or deleted")
-	}
-	return "", apperr.BadRequest("confirmation name does not match the tenant name")
-}

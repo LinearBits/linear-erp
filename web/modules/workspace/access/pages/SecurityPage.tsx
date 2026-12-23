@@ -17,6 +17,7 @@ import { canDeleteWorkspace, isWorkspaceOwner, MFA_OPTIONS } from '../workspaceA
 import { useErpAuthMode } from '../authMode';
 import { LinearBitsSignInPanel } from '../ui/LinearBitsSignInPanel';
 import { DangerZoneSection } from './SecurityDangerZone';
+import { WorkspaceCopySection } from './SecurityWorkspaceCopy';
 import { AllowlistSection, MfaSection } from './SecuritySignInSections';
 import { PosSection } from './SecurityTillSection';
 import { LogRetentionSection } from './SecurityLogSection';
@@ -24,7 +25,8 @@ import { LogRetentionSection } from './SecurityLogSection';
 /**
  * `/erp/access/security` (linear-erp workspace Security and settings
  * security): two-step sign-in, the address allow-list, till security, and how
- * long the audit log is kept.
+ * long the audit log is kept. The owner also takes a copy of the workspace here,
+ * or deletes it.
  * Only a workspace owner changes how the whole workspace signs in.
  */
 export default function SecurityPage() {
@@ -158,8 +160,13 @@ export default function SecurityPage() {
         )}
         {showPos && <PosSection canEdit={owner} />}
         <LogRetentionSection canEdit={owner && can('settings:configure')} />
-        {canDeleteWorkspace(role) && can('settings:configure') && currentWorkspace?.tenantName && (
-          <DangerZoneSection workspaceName={currentWorkspace.tenantName} />
+        {canDeleteWorkspace(role) && can('settings:configure') && (
+          <>
+            <WorkspaceCopySection />
+            {currentWorkspace?.tenantName && (
+              <DangerZoneSection workspaceName={currentWorkspace.tenantName} />
+            )}
+          </>
         )}
         <AuditLinks />
       </ErpStack>

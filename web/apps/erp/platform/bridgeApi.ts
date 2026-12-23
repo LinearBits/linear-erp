@@ -63,9 +63,18 @@ export interface ErpWorkspaceInvitation {
   readonly expiresAt: string;
 }
 
+/** A workspace this account owned and deleted, which it can still bring back. */
+export interface ErpDeletedWorkspace {
+  readonly tenantId: string;
+  readonly tenantName: string;
+  readonly deletedAt: string;
+  readonly restoreUntil: string;
+}
+
 export interface ErpWorkspacesResponse {
   readonly workspaces: readonly ErpWorkspaceSummary[];
   readonly invitations: readonly ErpWorkspaceInvitation[];
+  readonly deletedWorkspaces?: readonly ErpDeletedWorkspace[] | undefined;
   readonly canCreateWorkspace: boolean;
   readonly ownedWorkspaceCount?: number | undefined;
   readonly maxOwnedWorkspaces?: number | undefined;
@@ -150,6 +159,7 @@ export async function fetchErpWorkspaces(signal?: AbortSignal): Promise<ErpWorks
   return {
     workspaces: Array.isArray(data?.workspaces) ? data.workspaces : [],
     invitations: Array.isArray(data?.invitations) ? data.invitations : [],
+    deletedWorkspaces: Array.isArray(data?.deletedWorkspaces) ? data.deletedWorkspaces : [],
     canCreateWorkspace: data?.canCreateWorkspace === true,
     ownedWorkspaceCount:
       typeof data?.ownedWorkspaceCount === 'number' ? data.ownedWorkspaceCount : undefined,
@@ -253,6 +263,18 @@ export async function acceptErpInvitation(
   );
   if (!data?.tenantId) throw new Error('The invitation could not be accepted.');
   return { tenantId: data.tenantId, companyId: data.companyId ?? '' };
+}
+
+/** Brings a deleted workspace back. `lostHost` is the web address another workspace took meanwhile. */
+export async function restoreErpWorkspace(
+  tenantId: string,
+): Promise<{ tenantId: string; lostHost?: string | undefined }> {
+  const { data } = await sendJson<{ tenantId?: string; lostHost?: string } | null>(
+    '/api/erp/workspaces/restore',
+    { method: 'POST', body: { tenantId } },
+  );
+  if (!data?.tenantId) throw new Error('The workspace could not be restored.');
+  return { tenantId: data.tenantId, lostHost: data.lostHost };
 }
 
 /** An emailed invitation link, as the signed-in LinearBits account sees it. */

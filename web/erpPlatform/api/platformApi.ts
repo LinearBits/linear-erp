@@ -13,3 +13,4 @@ export {
 export * from './platformTenantApis';
 export * from './platformOpsApi';
 export * from './platformGovernanceApi';
+export * from './deletedWorkspacesApi';

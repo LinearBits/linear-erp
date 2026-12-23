@@ -1,6 +1,10 @@
 package types
 
-import "github.com/LinearBits/linear-erp/internal/platform/tenantsettings"
+import (
+	"time"
+
+	"github.com/LinearBits/linear-erp/internal/platform/tenantsettings"
+)
 
 // Workspace governance policies (tenant-scoped).
 
@@ -27,6 +31,8 @@ type DeleteTenantWorkspaceRequest struct {
 type DeleteTenantWorkspaceResponse struct {
 	Success bool   `json:"success"`
 	Message string `json:"message,omitempty"`
+	// RestoreUntil is when the owner can no longer bring the workspace back.
+	RestoreUntil time.Time `json:"restore_until"`
 }
 
 type TenantSsoConfigResponse = tenantsettings.TenantSsoConfigResponse

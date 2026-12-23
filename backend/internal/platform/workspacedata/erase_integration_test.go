@@ -1,0 +1,211 @@
+//go:build integration
+
+package workspacedata_test
+
+import (
+	"context"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/google/uuid"
+	"github.com/stretchr/testify/require"
+
+	"github.com/LinearBits/linear-erp/internal/adapters/repository/postgres"
+	_ "github.com/LinearBits/linear-erp/internal/modules/allimports"
+	"github.com/LinearBits/linear-erp/internal/platform/config"
+	"github.com/LinearBits/linear-erp/internal/platform/tenant"
+	"github.com/LinearBits/linear-erp/internal/platform/workspacedata"
+	"github.com/LinearBits/linear-erp/internal/testutil"
+)
+
+func workspaceConfig(t *testing.T) config.Config {
+	t.Helper()
+	cfg := testutil.Config()
+	cfg.FileUploadDir = t.TempDir()
+	cfg.JWTSecret = strings.Repeat("k", 32)
+	cfg.WorkspaceDeletionGraceDays, cfg.WorkspaceExportKeepDays = 30, 7
+	return cfg
+}
+
+func putFile(t *testing.T, root, key string) {
+	t.Helper()
+	path := filepath.Join(root, filepath.FromSlash(key))
+	require.NoError(t, os.MkdirAll(filepath.Dir(path), 0o755))
+	require.NoError(t, os.WriteFile(path, []byte("file "+key), 0o600))
+}
+
+// Making a database with rows in every table takes most of the time, so the
+// tests that need one share it.
+func TestWorkspaceData_OnRowsInEveryTable(t *testing.T) {
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
+	defer cancel()
+	db := newFilledDatabase(t, ctx)
+	t.Run("a copy holds every record and no secret", func(t *testing.T) { testCopy(t, ctx, db) })
+	t.Run("erasing takes one workspace and nothing of another", func(t *testing.T) { testErasure(t, ctx, db) })
+}
+
+// One workspace with rows in every table is erased. An active workspace, a
+// restored one, one that can still be restored, one on hold and the platform's
+// own hold rows in every table too, and keep each of them.
+func testErasure(t *testing.T, ctx context.Context, db *filledDatabase) {
+	_, err := db.Exec(ctx, `DELETE FROM admin_feedback_digest_settings`) // one row for the whole server
+	require.NoError(t, err)
+	gone := db.addWorkspace(t, ctx, "gone")
+	active := db.addWorkspace(t, ctx, "active")
+	restored := db.addWorkspace(t, ctx, "restored")
+	recent := db.addWorkspace(t, ctx, "recent")
+	held := db.addWorkspace(t, ctx, "held")
+	neighbours := []string{active, restored, recent, held, tenant.SystemTenantID}
+
+	cfg := workspaceConfig(t)
+	off := workspacedata.New(cfg, db, postgres.NewTxManager(db))
+	cfg.WorkspaceErasureEnabled = true
+	service := workspacedata.New(cfg, db, postgres.NewTxManager(db))
+
+	for _, tenantID := range append([]string{gone}, neighbours[:4]...) {
+		putFile(t, cfg.FileUploadDir, tenantID+"/c1/"+uuid.NewString()+".pdf")
+		putFile(t, cfg.FileUploadDir, "workspace-exports/"+tenantID+"/"+uuid.NewString()+".zip")
+	}
+	for tenantID, name := range map[string]string{gone: "gone", restored: "restored", recent: "recent", held: "held"} {
+		_, _, err := service.Delete(ctx, tenantID, name, "")
+		require.NoError(t, err)
+		if tenantID == recent {
+			continue
+		}
+		_, err = db.Exec(ctx, `UPDATE workspace_deletions SET deleted_at = now() - interval '31 days', erase_after = now() - interval '1 day' WHERE tenant_id = $1`, tenantID)
+		require.NoError(t, err)
+	}
+	_, err = service.Restore(ctx, restored, "", true)
+	require.ErrorContains(t, err, "time to restore", "the owner restored it after the time was over")
+	_, err = service.Restore(ctx, restored, "operator", false)
+	require.NoError(t, err)
+	require.NoError(t, service.Hold(ctx, held, "operator", true, "A court asked for the records"))
+
+	before := map[string]map[string]string{}
+	for _, tenantID := range neighbours {
+		before[tenantID] = db.fingerprints(t, ctx, tenantID)
+	}
+	hostBefore := db.hostFingerprints(t, ctx)
+	planned, err := service.Preview(ctx, gone)
+	require.NoError(t, err)
+	for _, table := range db.tables {
+		require.Positive(t, planned.Rows[table], "%s has no rows, so this proves nothing about it", table)
+	}
+	require.Equal(t, 2, planned.Files)
+
+	require.NoError(t, off.RunErasure(ctx))
+	still, err := service.Preview(ctx, gone)
+	require.NoError(t, err)
+	require.Equal(t, planned, still, "a server that was not told to erase removed something")
+
+	// A file store that cannot be reached stops it before it starts.
+	unreadable := cfg
+	unreadable.StorageProvider = "nowhere"
+	require.Error(t, workspacedata.New(unreadable, db, postgres.NewTxManager(db)).RunErasure(ctx))
+	still, err = service.Preview(ctx, gone)
+	require.NoError(t, err)
+	require.Equal(t, planned.Rows, still.Rows)
+
+	// A run that is stopped halfway goes on where it was.
+	stopped, stop := context.WithCancel(ctx)
+	go func() {
+		for stopped.Err() == nil {
+			var tables int
+			if err := db.QueryRow(ctx, `SELECT count(*) FROM workspace_deletions d, jsonb_object_keys(d.removed) WHERE d.tenant_id = $1`, gone).Scan(&tables); err == nil && tables > 20 {
+				stop()
+			}
+		}
+	}()
+	require.Error(t, service.RunErasure(stopped))
+	stop()
+	half, err := service.Preview(ctx, gone)
+	require.NoError(t, err)
+	require.Positive(t, half.Total)
+	require.Less(t, half.Total, planned.Total)
+	_, err = service.Restore(ctx, gone, "operator", false)
+	require.ErrorContains(t, err, "being erased", "half a workspace was restored")
+
+	require.NoError(t, service.RunErasure(ctx))
+	require.NoError(t, service.RunErasure(ctx), "a second run finds nothing to do")
+
+	left, err := service.Preview(ctx, gone)
+	require.NoError(t, err)
+	require.Zero(t, left.Total, "%v", left.Rows)
+	require.Zero(t, left.Files)
+	list, err := service.Deletions(ctx)
+	require.NoError(t, err)
+	require.Len(t, list, 3)
+	record := list[2]
+	require.Equal(t, gone, record.TenantID)
+	require.Equal(t, "erased", record.Status)
+	require.Equal(t, "Erased workspace", record.Name)
+	require.Equal(t, planned.Rows, record.Planned, "the plan was not written before anything was removed")
+	require.Equal(t, record.Planned, record.Removed, "what was removed is not what was planned")
+	require.Equal(t, 2, record.FilesRemoved)
+	var blank bool
+	require.NoError(t, db.QueryRow(ctx, `SELECT host IS NULL AND code IS NULL AND logo_url IS NULL AND settings = '{}' FROM tenants WHERE id = $1`, gone).Scan(&blank))
+	require.True(t, blank, "the workspace's own row still says whose it was")
+
+	for _, tenantID := range neighbours {
+		after := db.fingerprints(t, ctx, tenantID)
+		if tenantID == tenant.SystemTenantID {
+			// The erasure is recorded here: the erased audit log is gone.
+			require.NotEqual(t, before[tenantID]["audit_logs"], after["audit_logs"])
+			delete(before[tenantID], "audit_logs")
+			delete(after, "audit_logs")
+		}
+		require.Equal(t, before[tenantID], after, "workspace %s changed", tenantID)
+	}
+	require.Equal(t, hostBefore, db.hostFingerprints(t, ctx), "a table of the host changed")
+	for _, tenantID := range neighbours[:4] {
+		contents, err := service.Preview(ctx, tenantID)
+		require.NoError(t, err)
+		require.Equal(t, 2, contents.Files, "files of %s", tenantID)
+	}
+}
+
+// The database refuses to erase a workspace that is not marked as being
+// erased, whoever asks and whatever the server believes.
+func TestEraseWorkspaceRows_RefusesAWorkspaceThatIsNotDue(t *testing.T) {
+	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
+	defer cancel()
+	db := testutil.OpenIntegrationPool(t, ctx)
+	tenantID := uuid.NewString()
+	testutil.SeedIntegrationTenantAndCompany(ctx, t, db, tenantID, uuid.NewString(), "Erase guard", "Erase guard company")
+	t.Cleanup(func() {
+		_, _ = db.Exec(context.Background(), `DELETE FROM workspace_deletions WHERE tenant_id = $1`, tenantID)
+		_, _ = db.Exec(context.Background(), `UPDATE tenants SET deleted_at = now() WHERE id = $1`, tenantID)
+	})
+	erase := func(tables ...string) error {
+		_, err := db.Exec(ctx, `SELECT erase_workspace_rows($1, $2, 10)`, tenantID, tables)
+		return err
+	}
+	set := func(sql string) {
+		t.Helper()
+		_, err := db.Exec(ctx, sql, tenantID)
+		require.NoError(t, err)
+	}
+	const refused = "not due to be erased"
+	require.ErrorContains(t, erase("brands"), refused, "an active workspace")
+	set(`INSERT INTO workspace_deletions (tenant_id, status, deleted_at, erase_after, planned, erase_started_at)
+		VALUES ($1, 'erasing', now() - interval '10 days', now() - interval '1 day', '{}', now())`)
+	require.ErrorContains(t, erase("brands"), refused, "a workspace that is not deleted")
+	set(`UPDATE tenants SET deleted_at = now(), tenant_type = 'personal' WHERE id = $1`)
+	require.ErrorContains(t, erase("brands"), refused, "a member's personal workspace")
+	set(`UPDATE tenants SET tenant_type = 'organization' WHERE id = $1`)
+	set(`UPDATE workspace_deletions SET on_hold = true, hold_reason = 'dispute' WHERE tenant_id = $1`)
+	require.ErrorContains(t, erase("brands"), refused, "a workspace on hold")
+	set(`UPDATE workspace_deletions SET on_hold = false, erase_after = now() + interval '1 hour' WHERE tenant_id = $1`)
+	require.ErrorContains(t, erase("brands"), refused, "a workspace that can still be restored")
+	set(`UPDATE workspace_deletions SET erase_after = now() - interval '1 hour' WHERE tenant_id = $1`)
+	for _, name := range []string{"tenants", "workspace_deletions", "profiles", "interview_sessions", "schema_migrations", "companies; DROP TABLE x"} {
+		require.ErrorContains(t, erase(name), "does not hold the rows of a workspace", name)
+	}
+	require.NoError(t, erase("brands"))
+
+	_, err := db.Exec(ctx, `UPDATE workspace_deletions SET erase_after = deleted_at + interval '6 days' WHERE tenant_id = $1`, tenantID)
+	require.ErrorContains(t, err, "workspace_deletions_grace_check")
+}

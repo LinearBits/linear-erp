@@ -164,3 +164,27 @@ func (s *S3Storage) Delete(ctx context.Context, key string) error {
 	}
 	return nil
 }
+
+func (s *S3Storage) List(ctx context.Context, prefix string) ([]Object, error) {
+	folder, err := folderPrefix(prefix)
+	if err != nil {
+		return nil, err
+	}
+	pages := s3.NewListObjectsV2Paginator(s.client, &s3.ListObjectsV2Input{
+		Bucket: aws.String(s.bucket),
+		Prefix: aws.String(s.prefix + folder + "/"),
+	})
+	var out []Object
+	for pages.HasMorePages() {
+		page, err := pages.NextPage(ctx)
+		if err != nil {
+			err = fmt.Errorf("s3 list objects: %w", err)
+			logging.LogInfraFailure(ctx, "storage.s3.list_failed", "storage.S3Storage.List", "list_objects", err)
+			return nil, err
+		}
+		for _, object := range page.Contents {
+			out = append(out, Object{Key: strings.TrimPrefix(aws.ToString(object.Key), s.prefix), Size: aws.ToInt64(object.Size)})
+		}
+	}
+	return out, nil
+}

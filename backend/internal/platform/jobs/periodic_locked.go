@@ -31,6 +31,12 @@ const AdvisoryLockKeyGiftCardBreakage int64 = 0x6c62_6a6f_6210
 // AdvisoryLockKeyStockValueDays gates the recording of closing stock values.
 const AdvisoryLockKeyStockValueDays int64 = 0x6c62_6a6f_6217
 
+// AdvisoryLockKeyWorkspaceCopies gates the making of workspace copies.
+const AdvisoryLockKeyWorkspaceCopies int64 = 0x6c62_6a6f_6218
+
+// AdvisoryLockKeyWorkspaceErasure gates the erasure of deleted workspaces.
+const AdvisoryLockKeyWorkspaceErasure int64 = 0x6c62_6a6f_6219
+
 // RunPeriodicLocked is RunPeriodic whose ticks run on exactly one replica: each
 // tick takes the job's Postgres advisory lock (non-blocking) and is skipped on
 // the replicas that do not get it. With a nil db (tests) the lock is a no-op.
