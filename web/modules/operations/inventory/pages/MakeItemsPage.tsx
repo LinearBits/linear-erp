@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Hammer } from 'lucide-react';
+import { HammerIcon } from 'lucide-react';
 import { Btn, Chip, chromeText, cn, Pager } from '@linearbits/sdk/ui';
 import { erpModulePath } from '@erp/erpPaths';
 import { formatMoney, formatQuantity } from '@erp/kit/format';
@@ -135,7 +135,7 @@ export default function MakeItemsPage() {
 
   return (
     <ErpPage
-      icon={Hammer}
+      icon={HammerIcon}
       eyebrow="Inventory"
       title="Make items"
       description="Put finished items together from their parts. The parts leave stock, and the finished items come in at what the parts cost."
@@ -218,12 +218,12 @@ export default function MakeItemsPage() {
                     empty={
                       typed
                         ? {
-                            icon: <Hammer />,
+                            icon: <HammerIcon />,
                             title: 'No item to make has this name',
                             hint: 'Check the spelling, or open the product and fill in what it is made of.',
                           }
                         : {
-                            icon: <Hammer />,
+                            icon: <HammerIcon />,
                             title: 'Nothing to make yet',
                             hint: 'Open a product you keep in stock and list its parts under Made of. It then shows up here.',
                             action: can('product:view') ? (
@@ -264,7 +264,7 @@ export default function MakeItemsPage() {
                     loading={!made.data}
                     onRowActivate={setOpened}
                     empty={{
-                      icon: <Hammer />,
+                      icon: <HammerIcon />,
                       title: 'Nothing made here yet',
                       hint: 'What you make in this warehouse is listed here, and can be undone.',
                     }}

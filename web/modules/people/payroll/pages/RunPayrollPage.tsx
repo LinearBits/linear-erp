@@ -9,7 +9,7 @@ import {
   ListPlusIcon,
   PlayCircle,
   Users,
-  TableProperties,
+  TablePropertiesIcon,
 } from 'lucide-react';
 import { Button, chromeText, cn, focusRing, Notice } from '@linearbits/sdk/ui';
 import type { ErpEntityField, ErpRecord } from '@erp/kit/entity';
@@ -125,7 +125,7 @@ export default function RunPayrollPage() {
                     {
                       id: 'register',
                       label: 'Payroll register',
-                      icon: TableProperties,
+                      icon: TablePropertiesIcon,
                       to: REGISTER_PATH,
                     },
                   ]

@@ -3,7 +3,7 @@ import {
   CalendarCheck,
   CalendarClock,
   CalendarDays,
-  CalendarX2,
+  CalendarX2Icon,
   CircleUser,
   ClipboardCheck,
   Network,
@@ -65,7 +65,7 @@ export function PeopleScreens({
       {can('employeedocument:approve') && (
         <HubLink
           to={erpModulePath('hr', 'expiring')}
-          icon={CalendarX2}
+          icon={CalendarX2Icon}
           title="Coming up"
           hint="Permits, contracts and training that run out"
         />

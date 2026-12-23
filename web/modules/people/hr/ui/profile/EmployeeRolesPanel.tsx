@@ -1,4 +1,4 @@
-import { ShieldCheck } from 'lucide-react';
+import { ShieldCheckIcon } from 'lucide-react';
 import { Chip, chromeText, cn, Skeleton } from '@linearbits/sdk/ui';
 import { erpModulePath } from '@erp/erpPaths';
 import { heldRoleName } from '@erp/kit/roleAccess';
@@ -49,7 +49,7 @@ export function EmployeeRolesPanel({
   return (
     <ErpSection
       title="Roles"
-      icon={ShieldCheck}
+      icon={ShieldCheckIcon}
       description={`What ${name} may open and do. Several roles add up.`}
       padded
       actions={

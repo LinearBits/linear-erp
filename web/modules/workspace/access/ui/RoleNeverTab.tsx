@@ -1,5 +1,5 @@
 import { useMemo, useRef, useState, type FormEvent } from 'react';
-import { Plus } from 'lucide-react';
+import { PlusIcon } from 'lucide-react';
 import { announce, Btn, chromeText, cn, Field, INPUT_CLS } from '@linearbits/sdk/ui';
 import { actionLabel, permissionAreas } from '../lib/permissionAreas';
 import { NEVER_ACTIONS, neverLabel, type NeverRule, type RoleSettings } from '../lib/roleRules';
@@ -75,7 +75,7 @@ export function RoleNeverTab({
           variant="quiet"
           size="sm"
           disabled={disabled}
-          icon={<Plus className="size-3.5" />}
+          icon={<PlusIcon className="size-3.5" />}
         >
           Add
         </Btn>

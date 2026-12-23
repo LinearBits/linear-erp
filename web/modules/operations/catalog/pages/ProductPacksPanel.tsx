@@ -1,5 +1,5 @@
 import { useId, useState, type FormEvent } from 'react';
-import { Boxes, Plus, Trash2 } from 'lucide-react';
+import { BoxesIcon, PlusIcon, Trash2Icon } from 'lucide-react';
 import {
   Btn,
   chromeText,
@@ -82,7 +82,7 @@ export function ProductPacksPanel({
   return (
     <ErpSection
       title="Packs"
-      icon={Boxes}
+      icon={BoxesIcon}
       description="Cases, boxes or pallets it is bought, counted and sold in. Stock stays in single units."
       actions={
         variants.length > 0 ? (
@@ -204,7 +204,7 @@ function PacksForm({
     }
   };
   if (!canEdit && packs.length === 0 && fixed.length === 0)
-    return <EmptyState icon={<Boxes />} title="Sold in single units only" />;
+    return <EmptyState icon={<BoxesIcon />} title="Sold in single units only" />;
   return (
     <form onSubmit={(event) => void save(event)} aria-label="Packs">
       {fixed.length > 0 && (
@@ -214,7 +214,7 @@ function PacksForm({
       )}
       {packs.length === 0 ? (
         <EmptyState
-          icon={<Boxes />}
+          icon={<BoxesIcon />}
           title={variant ? 'No packs of its own' : 'No packs yet'}
           hint={
             variant
@@ -280,7 +280,7 @@ function PacksForm({
                     variant="quiet"
                     size="sm"
                     aria-label={`Remove ${pack.name || `pack ${index + 1}`}`}
-                    icon={<Trash2 className="size-3.5" />}
+                    icon={<Trash2Icon className="size-3.5" />}
                     onClick={() => change(packs.filter((p) => p.key !== pack.key))}
                   />
                 )}
@@ -304,7 +304,7 @@ function PacksForm({
           <Btn
             type="button"
             size="sm"
-            icon={<Plus className="size-3.5" />}
+            icon={<PlusIcon className="size-3.5" />}
             onClick={() => change([...packs, newPack()])}
           >
             Add a pack

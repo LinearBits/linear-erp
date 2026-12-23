@@ -5,8 +5,8 @@ import {
   CalendarX,
   CircleCheck,
   Hourglass,
-  Mail,
-  PhoneCall,
+  MailIcon,
+  PhoneCallIcon,
   Users,
   Wallet,
 } from 'lucide-react';
@@ -337,14 +337,14 @@ export default function CollectionsPage() {
             <>
               <Btn
                 variant="quiet"
-                icon={<PhoneCall className="size-3.5" />}
+                icon={<PhoneCallIcon className="size-3.5" />}
                 onClick={() => setWriting('contact')}
               >
                 Log a call or promise
               </Btn>
               <Btn
                 variant="primary"
-                icon={<Mail className="size-3.5" />}
+                icon={<MailIcon className="size-3.5" />}
                 onClick={() => setWriting('notice')}
               >
                 Send reminder

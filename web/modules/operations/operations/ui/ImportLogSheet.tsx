@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { CheckCircle2, FileQuestion } from 'lucide-react';
+import { CheckCircle2, FileQuestionIcon } from 'lucide-react';
 import { chromeText, cn, EmptyState, Skeleton } from '@linearbits/sdk/ui';
 import { erpModulePath } from '@erp/erpPaths';
 import type { ErpRecord } from '@erp/kit/entity';
@@ -73,7 +73,7 @@ export function ImportLogSheet({
         </ErpStack>
       ) : record === null ? (
         <EmptyState
-          icon={<FileQuestion />}
+          icon={<FileQuestionIcon />}
           title="This import is not there"
           hint="It may have been deleted."
         />

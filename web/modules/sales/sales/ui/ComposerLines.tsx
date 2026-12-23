@@ -1,4 +1,4 @@
-import { Plus, Trash2 } from 'lucide-react';
+import { PlusIcon, Trash2Icon } from 'lucide-react';
 import { Btn, chromeText, cn, Field, INPUT_CLS, TextInput } from '@linearbits/sdk/ui';
 import { formatQuantity } from '@erp/kit/format';
 import { packLabel } from '@erp/kit/itemUnits';
@@ -29,7 +29,7 @@ export function ComposerLines({
       count={lines.length}
       actions={
         locked ? undefined : (
-          <Btn size="xs" variant="ghost" icon={<Plus className="size-3" />} onClick={model.add}>
+          <Btn size="xs" variant="ghost" icon={<PlusIcon className="size-3" />} onClick={model.add}>
             Add line
           </Btn>
         )
@@ -218,7 +218,7 @@ function EditableLine({
         size="xs"
         variant="quiet"
         disabled={model.lines.length <= 1}
-        icon={<Trash2 className="size-3.5" />}
+        icon={<Trash2Icon className="size-3.5" />}
         onClick={() => model.remove(index)}
         aria-label={`Remove line ${index + 1}`}
         title="Remove line"

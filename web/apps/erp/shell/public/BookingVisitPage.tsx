@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useLocation } from 'react-router-dom';
-import { CalendarX } from 'lucide-react';
+import { CalendarXIcon } from 'lucide-react';
 import { Btn, Chip, EmptyState, Skeleton } from '@linearbits/sdk/ui';
 import { ErpFormError } from '@erp/components/ErpFormError';
 import { ConfirmDialog } from '@erp/components/Sheet';
@@ -61,7 +61,7 @@ function Visit({ token }: { readonly token: string }) {
     return (
       <BookingFrame title="Your booking">
         <EmptyState
-          icon={<CalendarX />}
+          icon={<CalendarXIcon />}
           title={missing}
           hint="Open the link in your newest email about this booking."
         />

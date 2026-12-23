@@ -1,11 +1,6 @@
-import type { EntityRecord, PermissionMap } from '@linearbits/sdk';
-import {
-  customFieldColumns,
-  gatherCustomFields,
-  readCustomFields,
-  spreadCustomFields,
-  type ErpCustomField,
-} from './customFields';
+import type { EntityRecord } from '@linearbits/sdk';
+import { readBootstrap, type ErpBootstrap } from './bootstrap';
+import { customFieldColumns, gatherCustomFields, spreadCustomFields } from './customFields';
 import { ErpApiError, sendForm, sendJson, unwrapData, type HttpOptions } from './http';
 import { keptFunction, keptRead } from './terminalReads';
 import {
@@ -482,127 +477,13 @@ export async function callErpFunction<T>(
   return keptFunction(name) ? keptRead(`${name}:${JSON.stringify(payload)}`, call) : call();
 }
 
-/* ── Bootstrap (`/api/v1/bootstrap/context`) ───────────────────────────── */
-
-export interface ErpBootstrapCompany {
-  readonly id: string;
-  readonly name: string;
-  readonly currency?: string | undefined;
-  /** IANA zone the company keeps its books in. */
-  readonly timezone?: string | undefined;
-  readonly isDefault: boolean;
-}
-
-export interface ErpBootstrapRole {
-  readonly role: string;
-  /** A custom role's own name; empty for a built-in role. */
-  readonly name: string;
-  /** The locations the role is limited to; empty is the whole company. */
-  readonly warehouseIds: readonly string[];
-}
-
-export interface ErpBootstrap {
-  /** Backend module codes enabled for this tenant (lowercase). */
-  readonly enabledModules: ReadonlySet<string>;
-  readonly companies: readonly ErpBootstrapCompany[];
-  /** The company the server works in for this session: the one opened, else the role's own. */
-  readonly companyId?: string | undefined;
-  readonly permissions: PermissionMap | null;
-  /** The role this session acts as in its workspace and company (`tenant_admin`, `manager`, …). */
-  readonly role: string | undefined;
-  /** Every role this session acts under, strongest first; their permissions add up. */
-  readonly roles?: readonly ErpBootstrapRole[] | undefined;
-  /** Fields the session's roles hide, by record type. */
-  readonly hiddenFields?: Readonly<Record<string, readonly string[]>> | undefined;
-  /** Fields they show and do not let change, by record type. */
-  readonly readOnlyFields?: Readonly<Record<string, readonly string[]>> | undefined;
-  /** The company's own fields in use, of every record type, in order. */
-  readonly customFields?: readonly ErpCustomField[] | undefined;
-  /** `linearbits` when the LinearBits session signs people in; `erp` on a standalone ERP. */
-  readonly authMode?: string | undefined;
-}
-
-/**
- * Plugin ids whose `modules.code` differs (backend/erp/internal/platform/pluginkit/module_codes.go).
- * The enabled set holds both spellings so a manifest may name either.
- */
-const PLUGIN_MODULE_CODES: Readonly<Record<string, string>> = {
-  finance: 'accounting',
-  dashboard: 'core_dashboard',
-  platform_admin_entities: 'platform_admin',
-  platformadmin: 'platform_admin',
-  knowledge: 'knowledge_management',
-};
-
-function asText(value: unknown): string | undefined {
-  return typeof value === 'string' && value.trim() ? value.trim() : undefined;
-}
-
-function bootstrapRoles(value: unknown): readonly ErpBootstrapRole[] {
-  if (!Array.isArray(value)) return [];
-  return (value as Record<string, unknown>[]).flatMap((entry) => {
-    const role = asText(entry?.['role']);
-    if (!role) return [];
-    const limits = entry['warehouseIds'];
-    return [
-      {
-        role,
-        name: asText(entry['name']) ?? '',
-        warehouseIds: Array.isArray(limits) ? limits.filter((id) => typeof id === 'string') : [],
-      },
-    ];
-  });
-}
-
-function bootstrapFields(value: unknown): Readonly<Record<string, readonly string[]>> {
-  if (!value || typeof value !== 'object') return {};
-  return Object.fromEntries(
-    Object.entries(value).map(([entity, fields]) => [entity, Array.isArray(fields) ? fields : []]),
-  );
-}
-
+/** What the signed-in session may open and do (`/api/v1/bootstrap/context`). */
 export async function fetchErpBootstrap(signal?: AbortSignal): Promise<ErpBootstrap> {
-  const raw = await keptRead('bootstrap', async () =>
-    unwrapData<Record<string, unknown> | null>(
-      await erpRequest('/api/v1/bootstrap/context', { signal, query: { surface: 'tenant' } }),
+  return readBootstrap(
+    await keptRead('bootstrap', async () =>
+      unwrapData<Record<string, unknown> | null>(
+        await erpRequest('/api/v1/bootstrap/context', { signal, query: { surface: 'tenant' } }),
+      ),
     ),
   );
-  const enabled = new Set<string>();
-  const plugins = raw?.['plugins'];
-  if (Array.isArray(plugins)) {
-    for (const entry of plugins as Record<string, unknown>[]) {
-      const code = asText(entry?.['id'])?.toLowerCase();
-      if (!code || entry['enabled'] === false) continue;
-      enabled.add(code);
-      const alias = PLUGIN_MODULE_CODES[code];
-      if (alias) enabled.add(alias);
-    }
-  }
-  const companies: ErpBootstrapCompany[] = [];
-  if (Array.isArray(raw?.['companies'])) {
-    for (const entry of raw['companies'] as Record<string, unknown>[]) {
-      const id = asText(entry['company_id']) ?? asText(entry['id']);
-      if (!id || entry['archived'] === true || entry['is_active'] === false) continue;
-      companies.push({
-        id,
-        name: asText(entry['company_name']) ?? asText(entry['name']) ?? 'Company',
-        currency: asText(entry['currency']),
-        timezone: asText(entry['timezone']),
-        isDefault: entry['is_default'] === true,
-      });
-    }
-  }
-  const perms = raw?.['effectivePermissions'];
-  return {
-    enabledModules: enabled,
-    companies,
-    companyId: asText(raw?.['companyId']),
-    permissions: perms && typeof perms === 'object' ? (perms as PermissionMap) : null,
-    role: asText(raw?.['role']),
-    roles: bootstrapRoles(raw?.['roles']),
-    hiddenFields: bootstrapFields(raw?.['hiddenFields']),
-    readOnlyFields: bootstrapFields(raw?.['readOnlyFields']),
-    customFields: readCustomFields(raw?.['customFields']),
-    authMode: asText(raw?.['authMode']),
-  };
 }

@@ -3,7 +3,7 @@ import type { ReactNode } from 'react';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { MemoryRouter, useLocation } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { Award } from 'lucide-react';
+import { AwardIcon } from 'lucide-react';
 import { DEFAULT_ERP_PREFS, updateErpPrefs } from '@erp/hooks/useErpPrefs';
 import { ErpRegistryContext } from '@erp/components/registryContext';
 
@@ -124,7 +124,7 @@ const WARRANTY = {
   id: 'warranty',
   title: 'Warranty',
   description: 'Warranties.',
-  icon: Award,
+  icon: AwardIcon,
   category: 'Customers',
   recordExtensions: [
     added('panel', 'Warranties'),

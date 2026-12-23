@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { CalendarClock } from 'lucide-react';
+import { CalendarClockIcon } from 'lucide-react';
 import { Btn, chromeText, cn, EmptyState, Skeleton, useToast } from '@linearbits/sdk/ui';
 import { callErpFunction } from '@erp-platform/api/client';
 import { invalidateErpResources, useErpResource } from '@erp-platform/api/useErpResource';
@@ -71,7 +71,7 @@ export function ChangesSection({
   return (
     <ErpSection
       title="Pay and job history"
-      icon={CalendarClock}
+      icon={CalendarClockIcon}
       description="Changes with the day they take effect, planned ones first."
       padded
       bodyClassName="flex flex-col gap-2"
@@ -106,7 +106,7 @@ export function ChangesSection({
       ) : changes.length === 0 ? (
         <EmptyState
           className="py-4"
-          icon={<CalendarClock />}
+          icon={<CalendarClockIcon />}
           title="No changes yet"
           hint="Raises, promotions and moves made here take effect on the day you choose."
         />

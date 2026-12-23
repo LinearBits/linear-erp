@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Save } from 'lucide-react';
+import { SaveIcon } from 'lucide-react';
 import { Btn, useToast } from '@linearbits/sdk/ui';
 import { callErpFunction } from '@erp-platform/api/client';
 import { ErpApiError } from '@erp-platform/api/http';
@@ -118,7 +118,7 @@ export function RoleEditor({
           size="sm"
           loading={saving}
           disabled={!dirty}
-          icon={<Save className="size-3.5" />}
+          icon={<SaveIcon className="size-3.5" />}
           onClick={() => void save()}
         >
           Save the role

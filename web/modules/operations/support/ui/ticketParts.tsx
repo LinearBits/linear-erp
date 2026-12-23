@@ -1,4 +1,4 @@
-import { AlertTriangle, Check, Clock3, Lock, MailX } from 'lucide-react';
+import { AlertTriangleIcon, CheckIcon, Clock3Icon, Lock, MailXIcon } from 'lucide-react';
 import { Btn, chromeText, cn, Meter } from '@linearbits/sdk/ui';
 import { hueForName, initialsOf } from '@linearbits/sdk';
 import { formatCount } from '@erp/kit/format';
@@ -34,10 +34,14 @@ export function SlaRow({ title, clock }: { readonly title: string; readonly cloc
 }
 
 const DELIVERY = {
-  queued: { icon: Clock3, tone: 'text-ink3', text: (to: string) => `Sending to ${to}` },
-  sent: { icon: Check, tone: 'text-good', text: (to: string) => `Emailed to ${to}` },
-  failed: { icon: AlertTriangle, tone: 'text-bad', text: (to: string) => `Not delivered to ${to}` },
-  not_sent: { icon: MailX, tone: 'text-warn', text: () => 'Not emailed' },
+  queued: { icon: Clock3Icon, tone: 'text-ink3', text: (to: string) => `Sending to ${to}` },
+  sent: { icon: CheckIcon, tone: 'text-good', text: (to: string) => `Emailed to ${to}` },
+  failed: {
+    icon: AlertTriangleIcon,
+    tone: 'text-bad',
+    text: (to: string) => `Not delivered to ${to}`,
+  },
+  not_sent: { icon: MailXIcon, tone: 'text-warn', text: () => 'Not emailed' },
 } as const;
 
 /** Whether a reply reached the customer, with a way to send it when it did not. */

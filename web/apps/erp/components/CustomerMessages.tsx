@@ -1,5 +1,12 @@
 import { useEffect } from 'react';
-import { AlertTriangle, Ban, Check, Clock3, Send, type LucideIcon } from 'lucide-react';
+import {
+  AlertTriangleIcon,
+  BanIcon,
+  CheckIcon,
+  Clock3Icon,
+  SendIcon,
+  type LucideIcon,
+} from 'lucide-react';
 import { chromeText, cn, Skeleton } from '@linearbits/sdk/ui';
 import { callErpFunction } from '@erp-platform/api/client';
 import { useErpResource } from '@erp-platform/api/useErpResource';
@@ -41,10 +48,10 @@ const MESSAGE: Readonly<Record<string, string>> = {
 const STATUS: Readonly<
   Record<CustomerMessage['status'], { icon: LucideIcon; tone: string; label: string }>
 > = {
-  queued: { icon: Send, tone: 'text-ink3', label: 'Sending' },
-  sent: { icon: Check, tone: 'text-good', label: 'Sent' },
-  failed: { icon: AlertTriangle, tone: 'text-bad', label: 'Not delivered' },
-  cancelled: { icon: Ban, tone: 'text-ink3', label: 'Not needed any more' },
+  queued: { icon: SendIcon, tone: 'text-ink3', label: 'Sending' },
+  sent: { icon: CheckIcon, tone: 'text-good', label: 'Sent' },
+  failed: { icon: AlertTriangleIcon, tone: 'text-bad', label: 'Not delivered' },
+  cancelled: { icon: BanIcon, tone: 'text-ink3', label: 'Not needed any more' },
 };
 
 const SENDING_RECHECK_MS = 3000;
@@ -53,7 +60,7 @@ const SENDING_SOON_MS = 2 * 60_000;
 function MessageRow({ message }: { readonly message: CustomerMessage }) {
   const waits = message.status === 'queued' && Date.parse(message.send_at) > Date.now();
   const meta = waits
-    ? { icon: Clock3, tone: 'text-ink3', label: 'Goes out' }
+    ? { icon: Clock3Icon, tone: 'text-ink3', label: 'Goes out' }
     : STATUS[message.status];
   const Icon = meta.icon;
   const at = message.status === 'sent' ? message.sent_at : waits ? message.send_at : null;

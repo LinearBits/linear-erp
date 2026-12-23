@@ -116,7 +116,7 @@ func TestEveryListAnswersForANarrowedRole(t *testing.T) {
 	// A record type with no column for who wrote it would leave such a role
 	// with nothing.
 	tables := map[string]string{
-		"customer": "customers", "goodsreceipt": "goods_receipts", "payment": "payments", "stockadjustment": "stock_adjustments",
+		"customer": "customers", "goodsreceipt": "goods_receipts", "payment": "payments", "purchaserequest": "purchase_requests", "salesdelivery": "sales_deliveries", "stockadjustment": "stock_adjustments",
 		"stockcount": "stock_counts", "stocktransfer": "stock_transfers", "timesheet": "timesheets",
 	}
 	for _, entity := range platformauth.OwnScopeRecords() {

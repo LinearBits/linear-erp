@@ -144,6 +144,7 @@ export function RunningImports({
                   <div className="flex flex-wrap items-center gap-2">
                     <button
                       type="button"
+                      tabIndex={0}
                       onClick={() => onOpen(record)}
                       className={cn(
                         chromeText.sm,

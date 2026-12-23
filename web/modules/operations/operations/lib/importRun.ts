@@ -114,9 +114,10 @@ export function uploadBatches(
 }
 
 function uploadRows(plan: ImportPlan): UploadRow[] {
-  const good = plan.records.map(
-    (record, i): UploadRow => ({ line: plan.lines[i] ?? i + 2, data: gatherCustomFields(record) }),
-  );
+  const good = plan.records.map((record, i): UploadRow => ({
+    line: plan.lines[i] ?? i + 2,
+    data: gatherCustomFields(record),
+  }));
   const bad = plan.issues.map((issue): UploadRow => ({
     line: issue.line,
     problem: issue.message,

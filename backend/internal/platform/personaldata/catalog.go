@@ -107,11 +107,35 @@ func tables(ctx context.Context, q dbpkg.DBTX, kind pluginkit.PersonKind) ([]per
 		}
 	}
 	for i := range list {
-		if list[i].OfRecords {
+		switch {
+		case list[i].OfRecords:
 			list[i].Where = onRecords(list, func(personalTable) string { return "true" })
+		case list[i].Record != "":
+			where, err := onRecord(list, list[i])
+			if err != nil {
+				return nil, err
+			}
+			list[i].Where = where
 		}
 	}
 	return list, nil
+}
+
+// sameEntity is a record type without the case and underscores its spellings
+// differ in.
+func sameEntity(name string) string { return strings.ToLower(strings.ReplaceAll(name, "_", "")) }
+
+// onRecord is the condition that finds the rows hanging on the person's records
+// of one kind.
+func onRecord(list []personalTable, on personalTable) (string, error) {
+	entities := workspacedata.EntityNames()
+	for _, t := range list {
+		if sameEntity(entities[t.Table]) == sameEntity(on.Record) && !t.OnlyNamed && !t.OfRecords {
+			return fmt.Sprintf(`t.%s IN (SELECT t.id::text FROM %s t WHERE t.tenant_id = $1 AND (%s))`,
+				pgx.Identifier{on.RecordColumn}.Sanitize(), t.quoted(), t.Match()), nil
+		}
+	}
+	return "", fmt.Errorf("personal data: %s hangs on %s, which nobody declares", on.Table, on.Record)
 }
 
 // onRecords is the condition that finds the rows of an OfRecords table that
@@ -128,10 +152,9 @@ func onRecords(list []personalTable, of func(t personalTable) string) string {
 		if narrowed = of(t); narrowed == "" {
 			continue
 		}
-		name := strings.ToLower(strings.ReplaceAll(entity, "_", ""))
 		conditions = append(conditions, fmt.Sprintf(
 			`(lower(replace(t.entity_type, '_', '')) = '%s' AND t.entity_id IN (SELECT t.id::text FROM %s t WHERE t.tenant_id = $1 AND (%s) AND (%s)))`,
-			name, t.quoted(), t.Match(), narrowed))
+			sameEntity(entity), t.quoted(), t.Match(), narrowed))
 	}
 	return strings.Join(conditions, " OR ")
 }

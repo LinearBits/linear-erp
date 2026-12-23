@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 import { Link } from 'react-router-dom';
-import { FileSpreadsheet, LockIcon, TableProperties, Users } from 'lucide-react';
+import { FileSpreadsheetIcon, LockIcon, TablePropertiesIcon, UsersIcon } from 'lucide-react';
 import { chromeText, cn, EmptyState, focusRing } from '@linearbits/sdk/ui';
 import { erpModulePath } from '@erp/erpPaths';
 import { dayRangeLabel } from '@erp/kit/days';
@@ -50,7 +50,7 @@ export default function PayrollRegisterPage() {
   const can = useErpCan();
   if (!can('employeecompensation:view'))
     return (
-      <ErpPage icon={TableProperties} eyebrow="Payroll" title="Payroll register">
+      <ErpPage icon={TablePropertiesIcon} eyebrow="Payroll" title="Payroll register">
         <EmptyState
           icon={<LockIcon />}
           title="Pay details are hidden"
@@ -128,7 +128,7 @@ function Register() {
 
   return (
     <ErpPage
-      icon={TableProperties}
+      icon={TablePropertiesIcon}
       eyebrow="Payroll"
       title="Payroll register"
       description="What every employee was paid, deducted and owes, with their tax and insurance numbers: the figures for the monthly returns."
@@ -151,6 +151,7 @@ function Register() {
                 {register?.from && <span>{dayRangeLabel(register.from, register.to)}</span>}
                 <button
                   type="button"
+                  tabIndex={0}
                   className={cn(LINK, 'cursor-pointer')}
                   data-print="hide"
                   onClick={() => setRunParam(null)}
@@ -250,7 +251,7 @@ function Register() {
               )}
             <ErpSection
               title={viewLabel}
-              icon={Users}
+              icon={UsersIcon}
               landmark
               padded
               count={register ? rows.length : undefined}
@@ -316,7 +317,7 @@ function Register() {
                   rowKey={(row) => row.id}
                   loading={resource.loading && !register}
                   empty={{
-                    icon: <FileSpreadsheet />,
+                    icon: <FileSpreadsheetIcon />,
                     title: run ? 'This run has no payslips' : `No payslips issued for ${period}`,
                     hint: 'Payslips count once their run is approved.',
                     action: (

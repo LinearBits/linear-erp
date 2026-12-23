@@ -1,5 +1,5 @@
 import { useRef, type RefObject } from 'react';
-import { X } from 'lucide-react';
+import { XIcon } from 'lucide-react';
 import { announce, chromeText, cn, focusRing, RADIUS_CTRL } from '@linearbits/sdk/ui';
 import { useFocusRescue } from '@erp/components/focusRescue';
 
@@ -60,7 +60,7 @@ export function RemovableList({
             aria-label={`Remove ${item.label}`}
             title={`Remove ${item.label}`}
           >
-            <X className="size-3.5" aria-hidden="true" />
+            <XIcon className="size-3.5" aria-hidden="true" />
           </button>
         </li>
       ))}

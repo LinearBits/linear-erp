@@ -1,5 +1,5 @@
 import { useMemo, useState, type FormEvent } from 'react';
-import { ExternalLink, Globe, Link2, RefreshCcw, Save } from 'lucide-react';
+import { ExternalLinkIcon, GlobeIcon, Link2Icon, RefreshCcwIcon, SaveIcon } from 'lucide-react';
 import {
   Btn,
   chromeText,
@@ -153,7 +153,7 @@ export default function OnlineBookingPage() {
 
   return (
     <ErpPage
-      icon={Globe}
+      icon={GlobeIcon}
       eyebrow="Bookings"
       title="Online booking"
       description="A page of your own where customers book an appointment. It shows your services and free times, never who else is booked."
@@ -197,7 +197,7 @@ export default function OnlineBookingPage() {
                       'inline-flex items-center gap-1 text-accent hover:underline',
                     )}
                   >
-                    <ExternalLink aria-hidden="true" className="size-3" />
+                    <ExternalLinkIcon aria-hidden="true" className="size-3" />
                     Open it
                   </a>
                 )}
@@ -205,7 +205,7 @@ export default function OnlineBookingPage() {
                   <Btn
                     size="xs"
                     variant="quiet"
-                    icon={<RefreshCcw aria-hidden="true" className="size-3" />}
+                    icon={<RefreshCcwIcon aria-hidden="true" className="size-3" />}
                     onClick={() => setReplacing(true)}
                   >
                     New link
@@ -214,7 +214,7 @@ export default function OnlineBookingPage() {
               </div>
             ) : (
               <p className={cn(chromeText.sm, 'm-0 inline-flex items-center gap-1.5 text-ink3')}>
-                <Link2 aria-hidden="true" className="size-3.5" />
+                <Link2Icon aria-hidden="true" className="size-3.5" />
                 The page gets its link when you save it.
               </p>
             )}
@@ -368,7 +368,7 @@ export default function OnlineBookingPage() {
                 variant="primary"
                 disabled={!dirty}
                 loading={saving}
-                icon={<Save aria-hidden="true" className="size-3.5" />}
+                icon={<SaveIcon aria-hidden="true" className="size-3.5" />}
               >
                 Save
               </Btn>

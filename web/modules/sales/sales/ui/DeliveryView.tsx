@@ -1,6 +1,6 @@
 import { useRef, useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
-import { Pencil, Printer, Truck } from 'lucide-react';
+import { PencilIcon, PrinterIcon, TruckIcon } from 'lucide-react';
 import { Btn, chromeText, cn, focusRing, Skeleton, useToast } from '@linearbits/sdk/ui';
 import { erpModulePath } from '@erp/erpPaths';
 import { actionConfirmTitle } from '@erp/kit/actionRules';
@@ -59,7 +59,7 @@ export function DeliveryView() {
   if (!id) {
     return (
       <OpenRecordPage
-        icon={Truck}
+        icon={TruckIcon}
         title="Delivery"
         description="Open a delivery to print its pick list or delivery note, or to take its next step. Start a new one from its sales order."
         entity="SalesDelivery"
@@ -127,7 +127,7 @@ function DeliveryScreen({ id }: { readonly id: string }) {
 
   if (!delivery) {
     return (
-      <ErpPage icon={Truck} eyebrow="Sales" title="Delivery">
+      <ErpPage icon={TruckIcon} eyebrow="Sales" title="Delivery">
         {read.error ? (
           <LoadFailed
             title="Could not load this delivery."
@@ -184,7 +184,7 @@ function DeliveryScreen({ id }: { readonly id: string }) {
 
   return (
     <ErpPage
-      icon={Truck}
+      icon={TruckIcon}
       eyebrow="Delivery"
       title={number || 'Delivery'}
       description={[customer, orderNumber, status.label].filter(Boolean).join(' · ')}
@@ -193,7 +193,7 @@ function DeliveryScreen({ id }: { readonly id: string }) {
           {canEdit && status.value !== 'cancelled' && (
             <Btn
               variant="ghost"
-              icon={<Pencil className="size-3.5" />}
+              icon={<PencilIcon className="size-3.5" />}
               onClick={() => setEditing(true)}
             >
               Edit
@@ -201,7 +201,7 @@ function DeliveryScreen({ id }: { readonly id: string }) {
           )}
           <Btn
             variant="ghost"
-            icon={<Printer className="size-3.5" />}
+            icon={<PrinterIcon className="size-3.5" />}
             aria-keyshortcuts="p"
             onClick={print}
           >

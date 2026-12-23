@@ -1,5 +1,5 @@
 import { useMemo, useRef, useState, type FormEvent } from 'react';
-import { Boxes, Plus } from 'lucide-react';
+import { BoxesIcon, PlusIcon } from 'lucide-react';
 import { Btn, chromeText, cn, EmptyState, Field, INPUT_CLS, useToast } from '@linearbits/sdk/ui';
 import { erpModulePath } from '@erp/erpPaths';
 import { pickRecordLabel, type ErpRecord } from '@erp/kit/entity';
@@ -129,7 +129,7 @@ function PartsForm({
         {error && <ErpFormError>{error}</ErpFormError>}
         {parts.length === 0 ? (
           <EmptyState
-            icon={<Boxes />}
+            icon={<BoxesIcon />}
             title={sizeName ? `${sizeName} uses the product’s parts` : 'No parts yet'}
             hint={
               sizeName
@@ -173,7 +173,7 @@ function PartsForm({
             <Btn
               type="button"
               variant="ghost"
-              icon={<Plus className="size-3.5" />}
+              icon={<PlusIcon className="size-3.5" />}
               disabled={saving}
               onClick={add}
             >

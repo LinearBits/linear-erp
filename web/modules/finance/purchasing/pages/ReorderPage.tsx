@@ -1,5 +1,5 @@
 import { useMemo, useRef, useState } from 'react';
-import { ClipboardPlus, PackageCheck, RefreshCcw } from 'lucide-react';
+import { ClipboardPlusIcon, PackageCheck, RefreshCcw } from 'lucide-react';
 import { Btn, chromeText, cn, EmptyState, Skeleton, useToast } from '@linearbits/sdk/ui';
 import { erpModulePath } from '@erp/erpPaths';
 import { countOf, formatCount, formatMoney } from '@erp/kit/format';
@@ -160,7 +160,7 @@ export default function ReorderPage() {
               size="sm"
               loading={busy === ALL}
               disabled={(busy !== null && busy !== ALL) || !currency}
-              icon={<ClipboardPlus className="size-3.5" />}
+              icon={<ClipboardPlusIcon className="size-3.5" />}
               onClick={() => void draft(ALL, orderable)}
             >
               {`Draft all ${formatCount(orderable.length)} orders`}

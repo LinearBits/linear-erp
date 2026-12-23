@@ -1,4 +1,4 @@
-import { Building2, LogOut, MonitorSmartphone, Plus, ShieldCheck } from 'lucide-react';
+import { Building2, LogOut, MonitorSmartphone, PlusIcon, ShieldCheck } from 'lucide-react';
 import { Btn, Chip, chromeText, cn, EmptyState, Skeleton } from '@linearbits/sdk/ui';
 import { DataTable, type DataTableColumn } from '@erp/components/DataTable';
 import { LoadFailed } from '@erp/components/HubParts';
@@ -137,7 +137,7 @@ export function PersonRolesSection({
   readonly onAdd?: (() => void) | undefined;
 }) {
   const add = onAdd && (
-    <Btn size="xs" variant="quiet" icon={<Plus className="size-3.5" />} onClick={onAdd}>
+    <Btn size="xs" variant="quiet" icon={<PlusIcon className="size-3.5" />} onClick={onAdd}>
       Add a role
     </Btn>
   );

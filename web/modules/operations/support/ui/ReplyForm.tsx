@@ -1,5 +1,5 @@
 import { useId, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
-import { Lock, Mail, MessageSquare, Send } from 'lucide-react';
+import { LockIcon, MailIcon, MessageSquare, Send } from 'lucide-react';
 import { Btn, chromeText, cn, Field, TextArea, useToast } from '@linearbits/sdk/ui';
 import { createEntity } from '@erp-platform/api/client';
 import { invalidateErpResources } from '@erp-platform/api/useErpResource';
@@ -102,9 +102,9 @@ export function ReplyForm({
         )}
       >
         {internal ? (
-          <Lock aria-hidden="true" className="size-3 shrink-0" />
+          <LockIcon aria-hidden="true" className="size-3 shrink-0" />
         ) : (
-          <Mail aria-hidden="true" className="size-3 shrink-0" />
+          <MailIcon aria-hidden="true" className="size-3 shrink-0" />
         )}
         <span className="min-w-0 break-words">{whoGetsIt(internal, target)}</span>
       </p>

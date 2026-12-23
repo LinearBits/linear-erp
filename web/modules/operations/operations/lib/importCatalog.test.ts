@@ -73,6 +73,8 @@ describe('import catalog', () => {
     expect(without).toContain('nationality');
     expect(without).not.toContain('tax_id');
     expect(without).not.toContain('social_security_number');
+  });
+
   it('recognises a record that is already there by the fields the server allows', () => {
     expect(serverMatch.size).toBe(IMPORT_TARGETS.length);
     for (const target of IMPORT_TARGETS) {

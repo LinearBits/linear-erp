@@ -60,8 +60,8 @@ var personalData = []pluginkit.PersonalTable{
 	},
 	{
 		Table: "invoice_emails", Of: pluginkit.PersonCustomer, Label: "Invoices sent by email",
-		Where: "t.invoice_id IN (SELECT i.id FROM invoices i WHERE i.tenant_id = $1 AND i.customer_id = $2)",
-		Set:   map[string]string{"sent_to": "CASE WHEN t.state = 'sent' THEN '' END"},
+		Record: "Invoice", RecordColumn: "invoice_id",
+		Set: map[string]string{"sent_to": "CASE WHEN t.state = 'sent' THEN '' END"},
 	},
 	{
 		Table: "recurring_invoices", Of: pluginkit.PersonCustomer, Label: "Recurring invoices",

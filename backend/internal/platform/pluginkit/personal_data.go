@@ -56,6 +56,9 @@ type PersonalTable struct {
 	// and entity_id: files, emails. Those on a person's records are the person's,
 	// and those on a Document stay as long as the name on it.
 	OfRecords bool
+	// Record and RecordColumn do the same for a table that hangs on one kind of
+	// record, which may be another module's: the entity, and the column with its id.
+	Record, RecordColumn string
 	// OnlyNamed marks records about something else that carry the person's name:
 	// it is replaced, and the record is not part of the person's copy.
 	OnlyNamed bool
@@ -137,6 +140,9 @@ func validateManifestPersonalData(m Manifest) error {
 			if p.Set[column] == "" {
 				return fail("say what stands in " + column + " once the file is gone")
 			}
+		}
+		if (p.Record == "") != (p.RecordColumn == "") || (p.Record != "" && p.Where != "") {
+			return fail("name the record and the column with its id, and no other condition")
 		}
 		if p.OfRecords && (p.Where != "" || p.Document != "" || p.Person || p.OnlyNamed) {
 			return fail("rows of other records are found and kept by those records")

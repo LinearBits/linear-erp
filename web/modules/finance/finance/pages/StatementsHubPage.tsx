@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import {
   ArrowRight,
   BookOpenText,
-  Building2,
+  Building2Icon,
   FileBarChart,
   FileSpreadsheet,
   Hourglass,
@@ -320,7 +320,7 @@ export default function StatementsHubPage() {
             {canJournals && (bootstrap?.companies ?? []).length > 1 && (
               <ReportCard
                 to={financePath('companies-together', query)}
-                icon={Building2}
+                icon={Building2Icon}
                 title="Companies together"
                 description="Profit and loss and trial balance of your companies, added up"
               />

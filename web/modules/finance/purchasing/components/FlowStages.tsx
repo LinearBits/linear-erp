@@ -5,7 +5,7 @@ import {
   FileQuestion,
   FileText,
   PackageCheck,
-  ShoppingBasket,
+  ShoppingBasketIcon,
   Truck,
   type LucideIcon,
 } from 'lucide-react';
@@ -35,7 +35,7 @@ interface FlowStage {
 const STAGES: readonly FlowStage[] = [
   {
     id: 'requests',
-    icon: ShoppingBasket,
+    icon: ShoppingBasketIcon,
     label: 'Requests waiting',
     hint: 'Asked for, not ordered',
     to: erpModulePath('purchasing', 'requests'),

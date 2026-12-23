@@ -217,6 +217,7 @@ export function PlatformDeletedWorkspaces() {
                 <li key={row.id} className="flex flex-wrap items-center gap-2 px-3 py-2 text-sm">
                   <button
                     type="button"
+                    tabIndex={0}
                     aria-haspopup="dialog"
                     className={cn(focusRing, 'erp-directory-trigger font-medium text-ink')}
                     onClick={() => setSelectedId(row.id)}

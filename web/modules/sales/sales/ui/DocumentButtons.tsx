@@ -1,5 +1,13 @@
 import type { ReactNode, Ref } from 'react';
-import { Banknote, Copy, FileMinus, FileText, Pencil, Printer, Truck } from 'lucide-react';
+import {
+  BanknoteIcon,
+  CopyIcon,
+  FileMinusIcon,
+  FileTextIcon,
+  PencilIcon,
+  PrinterIcon,
+  TruckIcon,
+} from 'lucide-react';
 import { Btn } from '@linearbits/sdk/ui';
 import { erpModulePath } from '@erp/erpPaths';
 import type { ErpEntityAction, ErpRecord } from '@erp/kit/entity';
@@ -75,7 +83,7 @@ export function DocumentButtons({
         <ButtonLink
           to={composerPath(spec, 'id', id)}
           variant="ghost"
-          icon={<Pencil className="size-3.5" />}
+          icon={<PencilIcon className="size-3.5" />}
         >
           Edit
         </ButtonLink>
@@ -84,14 +92,14 @@ export function DocumentButtons({
         <ButtonLink
           to={composerPath(spec, 'copy', id)}
           variant="ghost"
-          icon={<Copy className="size-3.5" />}
+          icon={<CopyIcon className="size-3.5" />}
         >
           Duplicate
         </ButtonLink>
       )}
       <Btn
         variant="ghost"
-        icon={<Printer className="size-3.5" />}
+        icon={<PrinterIcon className="size-3.5" />}
         aria-keyshortcuts="p"
         onClick={onPrint}
       >
@@ -108,14 +116,14 @@ export function DocumentButtons({
       {mayEmail && <EmailDocumentButton spec={spec} id={id} draft={draft} />}
       {mayRepeat && <RepeatInvoiceButton record={record} />}
       {paymentPath && (
-        <ButtonLink to={paymentPath} variant="primary" icon={<Banknote className="size-3.5" />}>
+        <ButtonLink to={paymentPath} variant="primary" icon={<BanknoteIcon className="size-3.5" />}>
           Record payment
         </ButtonLink>
       )}
       {onDeliver && (
         <Btn
           variant="ghost"
-          icon={<Truck className="size-3.5" />}
+          icon={<TruckIcon className="size-3.5" />}
           disabled={busy}
           onClick={onDeliver}
         >
@@ -125,7 +133,7 @@ export function DocumentButtons({
       {canInvoicePart && (
         <Btn
           variant="ghost"
-          icon={<FileText className="size-3.5" />}
+          icon={<FileTextIcon className="size-3.5" />}
           disabled={busy}
           onClick={onInvoicePart}
         >
@@ -135,7 +143,7 @@ export function DocumentButtons({
       {canCredit && (
         <Btn
           variant="ghost"
-          icon={<FileMinus className="size-3.5" />}
+          icon={<FileMinusIcon className="size-3.5" />}
           disabled={busy}
           onClick={onCredit}
         >

@@ -51,6 +51,7 @@ const action = panel({
       <div role="dialog">
         <button
           type="button"
+          tabIndex={0}
           onClick={() => {
             onChanged();
             onClose();

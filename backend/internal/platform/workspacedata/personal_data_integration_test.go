@@ -27,6 +27,7 @@ import (
 	"github.com/LinearBits/linear-erp/internal/platform/storage"
 	"github.com/LinearBits/linear-erp/internal/platform/suiteownership"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
+	"github.com/LinearBits/linear-erp/internal/platform/workspacedata"
 )
 
 // personLooking finds the columns that name a customer or an employee or hold
@@ -166,6 +167,10 @@ func givePerson(t *testing.T, ctx context.Context, db *filledDatabase, tenantID 
 			set(d.Table, "entity_type = $3, entity_id = $4", map[pluginkit.PersonKind]string{pluginkit.PersonCustomer: "Customer", pluginkit.PersonEmployee: "Employee"}[kind], p.id)
 			continue
 		}
+		if d.Record != "" {
+			set(d.Table, pgx.Identifier{d.RecordColumn}.Sanitize()+" = $3", rowID(db, tenantID, tableOf(d.Record), 0))
+			continue
+		}
 		for _, m := range matchedByPerson.FindAllStringSubmatch(d.Match(), -1) {
 			if strings.HasSuffix(m[1], "_target_id") {
 				set(d.Table, "entity_type = $3, entity_id = $4", string(kind), p.id) // the target columns follow these
@@ -183,7 +188,6 @@ func givePerson(t *testing.T, ctx context.Context, db *filledDatabase, tenantID 
 		set("parked_orders", "customer = jsonb_build_object('id', $3::text, 'name', 'cart of ' || $3::text)", p.id)
 		set("comments", "entity_type = 'customer'")
 		set("tasks", "linked_entity_type = 'Customer'")
-		set("invoice_emails", "invoice_id = $3", rowID(db, tenantID, "invoices", 0))
 		// The first message of the outbox is about the booking; its id is a counter.
 		_, err = conn.Exec(ctx, `UPDATE calendly_booking_outbox SET booking_id = $2::uuid, delivered_at = now()
 			WHERE id = (SELECT min(id) FROM calendly_booking_outbox WHERE tenant_id = $1)`, tenantID, rowID(db, tenantID, "appointments", 0))
@@ -197,6 +201,15 @@ func givePerson(t *testing.T, ctx context.Context, db *filledDatabase, tenantID 
 	_, err = conn.Exec(ctx, `UPDATE user_roles SET is_active = false WHERE tenant_id = $1`, tenantID)
 	require.NoError(t, err)
 	return p
+}
+
+func tableOf(entity string) string {
+	for table, name := range workspacedata.EntityNames() {
+		if strings.EqualFold(name, entity) {
+			return table
+		}
+	}
+	return ""
 }
 
 // rowsOf reads every row of a workspace as JSON, by table and id.

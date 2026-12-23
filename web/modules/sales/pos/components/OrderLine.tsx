@@ -1,5 +1,14 @@
 import { useEffect, useRef, type ReactNode } from 'react';
-import { Barcode, ChefHat, Minus, Percent, Plus, Scale, StickyNote, Trash2 } from 'lucide-react';
+import {
+  BarcodeIcon,
+  ChefHat,
+  Minus,
+  Percent,
+  Plus,
+  Scale,
+  StickyNote,
+  Trash2,
+} from 'lucide-react';
 import { chromeText, cn, focusRing } from '@linearbits/sdk/ui';
 import { formatQuantity } from '@erp/kit/format';
 import { discountBadge, type CartLine } from '../lib/cart';
@@ -203,7 +212,7 @@ export function OrderLine({
             <LineButton
               label={`${line.tracks === 'serial' ? 'Serial numbers' : 'Batches'} of ${line.name}`}
               text={line.tracks === 'serial' ? 'Serials' : 'Batches'}
-              icon={<Barcode aria-hidden="true" className="size-3.5" />}
+              icon={<BarcodeIcon aria-hidden="true" className="size-3.5" />}
               onClick={tracking.onChoose}
             />
           )}

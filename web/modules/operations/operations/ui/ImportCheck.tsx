@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { CheckCircle2, FileSpreadsheet, PencilLine, TriangleAlert, Upload } from 'lucide-react';
+import { CheckCircle2, FileSpreadsheet, PencilLineIcon, TriangleAlert, Upload } from 'lucide-react';
 import { Btn, chromeText, cn, Meter } from '@linearbits/sdk/ui';
 import { countOf, formatCount, formatList, showingOf } from '@erp/kit/format';
 import { DataTable, type DataTableColumn } from '@erp/components/DataTable';
@@ -149,14 +149,14 @@ export function ImportCheck({
             hint={
               counts.skipped > 0 ? `${formatCount(counts.skipped)} more skipped` : 'Already there'
             }
-            icon={PencilLine}
+            icon={PencilLineIcon}
           />
         ) : (
           <StatTile
             label="Skipped"
             value={formatCount(counts.skipped)}
             hint="Already there"
-            icon={PencilLine}
+            icon={PencilLineIcon}
           />
         )}
         <StatTile
