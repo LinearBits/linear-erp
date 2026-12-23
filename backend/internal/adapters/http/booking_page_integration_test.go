@@ -6,6 +6,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"slices"
@@ -465,4 +466,79 @@ func TestBookingPageOffersNobodyWhoLeft(t *testing.T) {
 	if got := w.freeTimes(p.link, p.service, w.inDays(2, 0)); len(got) != 0 {
 		t.Errorf("times with nobody left: %v", got)
 	}
+}
+
+// A guest types the address the shop writes to. Neither booking and calling
+// off again nor moving one visit about fills somebody's mailbox, however many
+// network addresses the guest has.
+func TestAGuestCannotFillSomebodysMailbox(t *testing.T) {
+	w := bookingsWorld(t, true)
+	p := w.openPage(1)
+	ip := 0
+	send := func(path string, body map[string]any) (int, map[string]any) {
+		ip++
+		code, data, raw := w.visit(fmt.Sprintf("10.1.0.%d", ip), http.MethodPost, path, body)
+		if code != http.StatusOK && code != http.StatusConflict {
+			t.Fatalf("%s: %d %s", path, code, raw)
+		}
+		w.deliver() // the worker sends a mail as soon as it is queued
+		w.now = w.now.Add(time.Second)
+		return code, data
+	}
+	token := ""
+	for range 12 {
+		code, booked := send("/booking-pages/"+p.link, guest(p, w.inDays(3, 9), "victim@example.com"))
+		if code != http.StatusOK {
+			break
+		}
+		token = booked["token"].(string)
+		send("/booking-visits/cancel", map[string]any{"token": token})
+	}
+	_, booked := send("/booking-pages/"+p.link, guest(p, w.inDays(4, 9), "other@example.com"))
+	for i := range 20 {
+		send("/booking-visits/move", map[string]any{"token": booked["token"], "start": w.inDays(4, 9+i%2).Format(time.RFC3339)})
+	}
+	for _, address := range []string{"victim@example.com", "other@example.com"} {
+		if n := len(w.box.To(address)); n > 12 {
+			t.Errorf("%s was sent %d mails", address, n)
+		}
+	}
+	if code, _ := send("/booking-pages/"+p.link, guest(p, w.inDays(5, 9), "somebody@example.com")); code != http.StatusOK {
+		t.Errorf("another customer cannot book: %d", code)
+	}
+	if code, _ := send("/booking-visits/cancel", map[string]any{"token": booked["token"]}); code != http.StatusOK {
+		t.Errorf("a visit that can no longer be moved cannot be called off: %d", code)
+	}
+}
+
+// A workspace that was deleted or switched off takes no bookings and writes to
+// nobody, and does both again once it is back.
+func TestAClosedWorkspaceHasNoBookingPage(t *testing.T) {
+	w := bookingsWorld(t, true)
+	p := w.openPage(1)
+	_, booked, _ := w.visit("10.0.0.1", http.MethodPost, "/booking-pages/"+p.link, guest(p, w.inDays(2, 9), "nour@example.com"))
+	for name, state := range map[string][2]string{
+		"a deleted workspace":       {`UPDATE tenants SET deleted_at = now(), is_active = false WHERE id = $1`, `UPDATE tenants SET deleted_at = NULL, is_active = true WHERE id = $1`},
+		"a suspended workspace":     {`UPDATE tenants SET is_active = false WHERE id = $1`, `UPDATE tenants SET is_active = true WHERE id = $1`},
+		"a company switched off":    {`UPDATE companies SET is_active = false WHERE tenant_id = $1`, `UPDATE companies SET is_active = true WHERE tenant_id = $1`},
+		"a company that was closed": {`UPDATE companies SET deleted_at = now() WHERE tenant_id = $1`, `UPDATE companies SET deleted_at = NULL WHERE tenant_id = $1`},
+	} {
+		w.exec(state[0], w.tenantID)
+		if code, _, raw := w.visit("10.0.0.2", http.MethodGet, "/booking-pages/"+p.link, nil); code != http.StatusNotFound {
+			t.Errorf("%s shows its page: %d %s", name, code, raw)
+		}
+		if code, _, raw := w.visit("10.0.0.2", http.MethodPost, "/booking-visits/view", map[string]any{"token": booked["token"]}); code != http.StatusNotFound {
+			t.Errorf("%s shows a visit: %d %s", name, code, raw)
+		}
+		w.deliver()
+		if n := len(w.box.To("nour@example.com")); n != 0 {
+			t.Errorf("%s sent %d mails", name, n)
+		}
+		w.exec(state[1], w.tenantID)
+	}
+	if code, _, raw := w.visit("10.0.0.2", http.MethodGet, "/booking-pages/"+p.link, nil); code != http.StatusOK {
+		t.Fatalf("the workspace is back: %d %s", code, raw)
+	}
+	w.deliver()
+	w.wantMails("nour@example.com", "Your appointment on "+dayText(w.inDays(2, 9)))
 }

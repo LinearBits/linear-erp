@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"github.com/LinearBits/linear-erp/internal/pkg/conv"
+	"github.com/LinearBits/linear-erp/internal/platform/customfields"
 	"github.com/LinearBits/linear-erp/internal/platform/entitypolicy"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
@@ -49,14 +50,54 @@ func (s *Service) Open(ctx context.Context, entity, id string) (map[string]any, 
 func (s *Service) ShowsAll(ctx context.Context, entity string, row map[string]any) bool {
 	shown := s.Readable(ctx, entity, row)
 	for field, value := range row {
-		if _, ok := shown[field]; !ok && value != nil && !alwaysRestricted(field) {
+		kept, ok := shown[field]
+		if !ok && value != nil && !alwaysRestricted(entity, field) {
+			return false
+		}
+		if field == customfields.Column && ok && holdsMore(value, kept) {
 			return false
 		}
 	}
 	return true
 }
 
-func alwaysRestricted(field string) bool {
-	return slices.Contains(entitypolicy.VendorBankFields, field) || slices.Contains(entitypolicy.CredentialFields, field) ||
-		slices.Contains(entitypolicy.EmployeeCompensationFields, field)
+// ShowsFields is ShowsAll for the named fields of a record: what a document
+// prints of the customer or supplier it is for.
+func (s *Service) ShowsFields(ctx context.Context, entity string, row map[string]any, fields []string) bool {
+	printed := make(map[string]any, len(fields))
+	for _, field := range fields {
+		if value := row[field]; strings.TrimSpace(conv.AsString(value)) != "" {
+			printed[field] = value
+		}
+	}
+	return s.ShowsAll(ctx, entity, printed)
+}
+
+// holdsMore reports whether values has a filled field that shown is without.
+func holdsMore(values, shown any) bool {
+	all, _ := values.(map[string]any)
+	kept, _ := shown.(map[string]any)
+	for key, value := range all {
+		if _, ok := kept[key]; !ok && value != nil {
+			return true
+		}
+	}
+	return false
+}
+
+// alwaysRestricted are the fields of the entity the platform itself keeps from
+// most roles. Another entity's field of the same name is not one: a customer's
+// tax number is hidden only where a role says so.
+func alwaysRestricted(entity, field string) bool {
+	switch entitypolicy.NormalizeEntity(entity) {
+	case "vendor":
+		if slices.Contains(entitypolicy.VendorBankFields, field) {
+			return true
+		}
+	case "employee":
+		if slices.Contains(entitypolicy.EmployeeCompensationFields, field) {
+			return true
+		}
+	}
+	return slices.Contains(entitypolicy.CredentialFields, field)
 }

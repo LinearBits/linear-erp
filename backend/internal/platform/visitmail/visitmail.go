@@ -21,6 +21,7 @@ import (
 	"github.com/LinearBits/linear-erp/internal/platform/email"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/mailqueue"
+	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
 	"github.com/LinearBits/linear-erp/internal/platform/pluginkit"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 )
@@ -65,7 +66,15 @@ const (
 // follow within this time gets none; the customer was just told.
 const reminderSpacing = 2 * time.Hour
 
-func (d Desk) kind(message string) string { return d.Noun + "_" + message }
+func (d Desk) kind(message string) string { return kindOf(d.Noun, message) }
+
+func kindOf(noun, message string) string { return noun + "_" + message }
+
+// AnswerKinds are the queue's kinds of the mails that answer a change to a
+// booking: every mail but the reminder.
+func AnswerKinds(noun string) []string {
+	return []string{kindOf(noun, msgConfirmation), kindOf(noun, msgChange), kindOf(noun, msgCancellation)}
+}
 
 // key names one mail of a visit. The start is part of it: a mail about another
 // time is another mail.
@@ -279,10 +288,11 @@ func (d Desk) remind(ctx context.Context, row map[string]any, v Visit, before ti
 	return err
 }
 
-// linkLike is a name that a mail reader would turn into a link. A stranger on
-// the booking page types both the name and the address, so such a name is not
-// repeated: the company's mail must not carry somebody's advertisement.
-var linkLike = regexp.MustCompile(`(?i)[/\\<>@]|\.[a-z]{2,}`)
+// linkLike is a name that a mail reader would turn into a link, in any script,
+// or that carries a telephone number. A stranger on the booking page types both
+// the name and the address, so such a name is not repeated: the company's mail
+// must not carry somebody's advertisement.
+var linkLike = regexp.MustCompile(`(?i)[/\\<>@]|\.[a-z]{2,}|[\p{L}\p{N}]{2,}[.。．｡]\p{L}{2,}|(?:\p{Nd}[\s().+-]*){6,}`)
 
 func (d Desk) write(ctx context.Context, message string, row map[string]any, v Visit) (mailqueue.Mail, error) {
 	company, err := mailqueue.LoadCompany(ctx, d.Deps.CRUD, tenant.FromContext(ctx).CompanyID)
@@ -381,5 +391,11 @@ func (d Desk) MessagesOf(ctx context.Context, req OfRecord) (*Messages, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &Messages{On: on, To: v.Email, Messages: sent}, nil
+	out := &Messages{On: on, To: v.Email, Messages: sent}
+	authz := pluginkit.AuthorizationFromRegistry(d.Deps.Registry)
+	out.To = plugincaps.ShownCustomerEmail(ctx, authz, out.To)
+	for i := range sent {
+		sent[i].To = plugincaps.ShownCustomerEmail(ctx, authz, sent[i].To)
+	}
+	return out, nil
 }

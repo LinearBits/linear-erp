@@ -431,6 +431,25 @@ func TestStaffDates_RemindedOncePerReminderDay(t *testing.T) {
 	require.NotZero(t, f.rlsCount("staff_date_reminders", f.tenantID))
 }
 
+// A suspended HR manager keeps their role, and a notice can be emailed: they are
+// not told of the staff's papers any more. Nobody is in a deleted workspace.
+func TestStaffDates_NotToldToAClosedAccountOrWorkspace(t *testing.T) {
+	f := newPapersFlow(t)
+	f.add(f.hr, "EmployeeDocument", map[string]any{"employee_id": f.staff.EmployeeID, "doc_type": "passport", "expires_on": "2026-12-10"})
+	f.exec(`UPDATE users SET status = 'suspended' WHERE id = $1`, f.hr.UserID)
+	f.exec(`UPDATE tenants SET deleted_at = now() WHERE id::text = $1`, f.tenantID)
+	everywhere := func() {
+		require.NoError(t, f.papers.RemindEveryCompany(f.ctx, testutil.OpenIntegrationRLSDBPool(t, f.ctx),
+			func(_ context.Context, tenantID, _ string) bool { return tenantID == f.tenantID }))
+	}
+	everywhere()
+	require.Empty(t, f.notes(f.staff), "a deleted workspace")
+	f.exec(`UPDATE tenants SET deleted_at = NULL WHERE id::text = $1`, f.tenantID)
+	everywhere()
+	require.Len(t, f.notes(f.staff), 1)
+	require.Empty(t, f.notes(f.hr), "a suspended account")
+}
+
 func TestStaffDates_ManyInOneNotification(t *testing.T) {
 	f := newPapersFlow(t)
 	for i := range 7 {

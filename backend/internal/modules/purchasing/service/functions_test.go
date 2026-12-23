@@ -185,6 +185,10 @@ type allowAll struct{ authztest.DenyAll }
 
 func (allowAll) CheckPermission(context.Context, string, string) error { return nil }
 
+func (allowAll) StripReadRestrictedFields(_ context.Context, _ string, item map[string]any) map[string]any {
+	return item
+}
+
 type repoVendors struct {
 	plugincaps.VendorLookupPort
 	repo *testutil.MockEntityRepository

@@ -20,11 +20,13 @@ import (
 )
 
 // Limits on what one page takes, on top of the per-address request limits:
-// how many visits one email address may have ahead, and how many bookings a
-// page takes in an hour. A visitor who hits one is asked to call, without
-// being told which.
+// how many visits one email address may have ahead, how many mails a day the
+// page may cause to one address (whoever types it need not own it), and how
+// many bookings a page takes in an hour. A visitor who hits one is asked to
+// call, without being told which.
 const (
 	maxPerAddress = 5
+	maxMailsADay  = 10
 	maxPerHour    = 60
 	maxTimesDays  = 14
 )

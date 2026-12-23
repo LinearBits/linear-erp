@@ -102,6 +102,11 @@ func SellerParty(company map[string]any) Party {
 	return p
 }
 
+// VendorFields are what VendorParty prints of a supplier's record.
+var VendorFields = []string{
+	"legal_name", "name", "address", "city", "state", "postal_code", "country", "phone", "email", "tax_id", "registration_number",
+}
+
 // VendorParty is a supplier's block.
 func VendorParty(label string, vendor map[string]any) Party {
 	field := fieldOf(vendor)
@@ -110,6 +115,11 @@ func VendorParty(label string, vendor map[string]any) Party {
 	p.add(joined(field("phone"), field("email")))
 	p.addNumbers(field)
 	return p
+}
+
+// CustomerFields are what CustomerParty prints of a customer's record.
+var CustomerFields = []string{
+	"full_name", "billing_address", "address", "billing_city", "shipping_city", "billing_country", "phone", "email", "tax_id", "registration_number",
 }
 
 // CustomerParty is the customer's block. What the document recorded about them

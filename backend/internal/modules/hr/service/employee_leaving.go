@@ -2,6 +2,7 @@ package service
 
 import (
 	"context"
+	"errors"
 	"strings"
 	"time"
 
@@ -11,6 +12,8 @@ import (
 	"github.com/LinearBits/linear-erp/internal/platform/db"
 	"github.com/LinearBits/linear-erp/internal/platform/entityplugin"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
+	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
+	"github.com/LinearBits/linear-erp/internal/platform/pluginkit"
 )
 
 type endEmploymentNowKey struct{}
@@ -27,6 +30,9 @@ func endingEmploymentNow(ctx context.Context) context.Context {
 // (leaving_status); their login, PIN and badge then work through that day, and
 // EndDueEmployments ends the employment after it. Clearing the last day of
 // somebody still working keeps them on.
+//
+// Whoever plans the end must be allowed to close the login that ends with it:
+// the job that does so acts for nobody.
 //
 // It runs after the dates and statuses of the save are settled, and before the
 // till credentials are dropped and the login is closed.
@@ -53,6 +59,13 @@ func (s *DefaultService) deferLeaving(ctx context.Context, id string, data map[s
 	lastDay, hasLastDay := mapDate(stored, "termination_date")
 	if namesDate {
 		lastDay, hasLastDay = mapDate(data, "termination_date")
+	}
+	storedDay, hadLastDay := mapDate(stored, "termination_date")
+	if id != "" && !now && hasLastDay && (endsEmployment(status) || !hadLastDay || !lastDay.Equal(storedDay)) {
+		err := pluginkit.UserWriteFromRegistry(s.deps.Registry).CheckEmployeeLoginStatus(ctx, id, "terminated")
+		if err != nil && !errors.Is(err, plugincaps.ErrCapabilityUnavailable) {
+			return err
+		}
 	}
 	today := s.companyToday(ctx)
 	if namesStatus && endsEmployment(status) {
@@ -119,7 +132,7 @@ func (s *DefaultService) CloseEmployeeAccess(ctx context.Context, req types.Empl
 		if err := lockKey(txCtx, leaveRequestLockKey(id)); err != nil {
 			return err
 		}
-		employee, err := s.employeeInScope(txCtx, id)
+		employee, err := s.employeeForCaller(txCtx, id, plugincaps.ActionEdit)
 		if err != nil {
 			return err
 		}

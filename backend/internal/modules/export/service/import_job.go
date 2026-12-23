@@ -2,6 +2,7 @@ package service
 
 import (
 	"context"
+	"errors"
 	"log/slog"
 	"time"
 
@@ -10,6 +11,7 @@ import (
 	"github.com/LinearBits/linear-erp/internal/platform/audit"
 	dbpkg "github.com/LinearBits/linear-erp/internal/platform/db"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
+	"github.com/LinearBits/linear-erp/internal/platform/identity"
 	"github.com/LinearBits/linear-erp/internal/platform/logging"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
@@ -51,12 +53,13 @@ func (s *ImportService) RunDue(ctx context.Context) {
 
 func (s *ImportService) dueImports(ctx context.Context) ([]dueImport, error) {
 	rows, err := s.db.Query(tenant.BypassContext(ctx), `
-		SELECT id, tenant_id::text, company_id, COALESCE(CASE WHEN status = 'rolling_back' THEN undone_by_id ELSE started_by_id END, ''),
-		       status = 'rolling_back'
-		  FROM import_histories
-		 WHERE entity IS NOT NULL AND status IN ('pending', 'in_progress', 'rolling_back')
-		   AND (attempts = 0 OR last_run_at IS NULL OR last_run_at < $1::timestamptz - attempts * $2 * interval '1 second')
-		 ORDER BY last_run_at NULLS FIRST, id LIMIT $3`, s.now(), int(retryDelay.Seconds()), importsPerPass)
+		SELECT h.id, h.tenant_id::text, h.company_id, COALESCE(CASE WHEN h.status = 'rolling_back' THEN h.undone_by_id ELSE h.started_by_id END, ''),
+		       h.status = 'rolling_back'
+		  FROM import_histories h
+		  JOIN tenants t ON t.id = h.tenant_id AND t.deleted_at IS NULL AND COALESCE(t.is_active, true)
+		 WHERE h.entity IS NOT NULL AND h.status IN ('pending', 'in_progress', 'rolling_back')
+		   AND (h.attempts = 0 OR h.last_run_at IS NULL OR h.last_run_at < $1::timestamptz - h.attempts * $2 * interval '1 second')
+		 ORDER BY h.last_run_at NULLS FIRST, h.id LIMIT $3`, s.now(), int(retryDelay.Seconds()), importsPerPass)
 	if err != nil {
 		return nil, err
 	}
@@ -67,9 +70,13 @@ func (s *ImportService) dueImports(ctx context.Context) ([]dueImport, error) {
 // rights are read again each time, so an import ends when they lose them.
 func (s *ImportService) step(ctx context.Context, d dueImport) {
 	scoped := tenant.WithScope(ctx, tenant.Scope{TenantID: d.TenantID, CompanyID: d.CompanyID})
-	userCtx, err := plugincaps.ContextForUser(scoped, s.authz, plugincaps.AuthorizeRequest{UserID: d.UserID, TenantID: d.TenantID, CompanyID: d.CompanyID})
+	err := s.accountOpen(scoped, d.UserID)
 	if err == nil {
-		err = s.advance(audit.OnlyCommitted(userCtx), d)
+		var userCtx context.Context
+		userCtx, err = plugincaps.ContextForUser(scoped, s.authz, plugincaps.AuthorizeRequest{UserID: d.UserID, TenantID: d.TenantID, CompanyID: d.CompanyID})
+		if err == nil {
+			err = s.advance(audit.OnlyCommitted(userCtx), d)
+		}
 	}
 	if err == nil {
 		return
@@ -82,6 +89,22 @@ func (s *ImportService) step(ctx context.Context, d dueImport) {
 	if err := s.noteFailure(scoped, d.ID, refused, err); err != nil {
 		logging.InfraEvent(scoped, slog.LevelError, "imports.note_failed", slog.String("import_id", d.ID), logging.ErrorAttr(err))
 	}
+}
+
+// accountOpen refuses somebody who can no longer sign in: a suspended account
+// keeps its roles.
+func (s *ImportService) accountOpen(ctx context.Context, userID string) error {
+	var active *bool
+	var status string
+	err := s.db.QueryRow(ctx, `SELECT is_active, COALESCE(status, '') FROM users WHERE id = $1 AND tenant_id = $2 AND deleted_at IS NULL`,
+		userID, tenant.FromContext(ctx).TenantID).Scan(&active, &status)
+	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+		return err
+	}
+	if err != nil || !identity.AccountUsable(active, status) {
+		return apperr.Forbidden("the account that asked for this can no longer sign in")
+	}
+	return nil
 }
 
 func (s *ImportService) advance(ctx context.Context, d dueImport) error {
@@ -107,7 +130,7 @@ func (s *ImportService) advance(ctx context.Context, d dueImport) error {
 }
 
 func (s *ImportService) bringNext(ctx context.Context, run ImportRun) error {
-	if err := s.may(ctx, run.Entity, run.OnMatch); err != nil {
+	if err := s.may(ctx, run.Entity, run.OnMatch, run.MatchField); err != nil {
 		return err
 	}
 	rows, err := s.nextRows(ctx, run.ID, []string{rowToCreate, rowToUpdate}, false, rowsPerStep)

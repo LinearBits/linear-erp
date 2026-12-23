@@ -3,6 +3,8 @@ package authcore
 import (
 	"context"
 	"maps"
+
+	"github.com/LinearBits/linear-erp/internal/platform/customfields"
 )
 
 // hiddenAuditValue stands in for a value the reader's role does not show
@@ -36,8 +38,17 @@ func readableAuditEntry(ctx context.Context, entry map[string]any) map[string]an
 		names[name] = true
 	}
 	readable := StripReadRestrictedFields(ctx, audited, names)
-	if len(readable) == len(names) {
+	if _, custom := names[customfields.Column]; !custom && len(readable) == len(names) {
 		return entry
+	}
+	shown := func(name string, value any) any {
+		if _, ok := readable[name]; !ok {
+			return hiddenAuditValue
+		}
+		if name == customfields.Column {
+			return StripReadRestrictedFields(ctx, audited, map[string]any{name: value})[name]
+		}
+		return value
 	}
 	out := maps.Clone(entry)
 	kept := make([]any, len(changes))
@@ -47,13 +58,10 @@ func readableAuditEntry(ctx context.Context, entry map[string]any) map[string]an
 		if !ok {
 			continue
 		}
-		if _, shown := readable[scopeRecordString(change, "field")]; shown {
-			continue
-		}
 		change = maps.Clone(change)
 		for _, side := range []string{"old_value", "new_value"} {
 			if change[side] != nil {
-				change[side] = hiddenAuditValue
+				change[side] = shown(scopeRecordString(change, "field"), change[side])
 			}
 		}
 		kept[i] = change
@@ -61,10 +69,8 @@ func readableAuditEntry(ctx context.Context, entry map[string]any) map[string]an
 	out["changes"] = kept
 	if metadata != nil {
 		out["metadata"] = maps.Clone(metadata)
-		for name := range metadata {
-			if _, shown := readable[name]; !shown {
-				out["metadata"].(map[string]any)[name] = hiddenAuditValue
-			}
+		for name, value := range metadata {
+			out["metadata"].(map[string]any)[name] = shown(name, value)
 		}
 	}
 	return out

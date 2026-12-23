@@ -18,6 +18,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/LinearBits/linear-erp/internal/pkg/csvcell"
+	"github.com/LinearBits/linear-erp/internal/platform/customfields"
 	dbpkg "github.com/LinearBits/linear-erp/internal/platform/db"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/signedlink"
@@ -30,7 +31,8 @@ import (
 // origin.
 const PublicCopiesPath = "/api/v1/public/system/privacy-copies/"
 
-// Readable tells whether the caller may read a column of a record type. A role
+// Readable tells whether the caller may read columns of a record type, the
+// fields the company added among them (custom_fields.<key>). A role
 // that hides pay or bank details cannot take a copy that holds them.
 type Readable func(ctx context.Context, entity string, columns []string) bool
 
@@ -70,6 +72,15 @@ func (s *Service) CopyLink(ctx context.Context, id string, readable Readable) (l
 			columns := make([]string, 0, len(t.columns))
 			for _, c := range copiedColumns(t) {
 				columns = append(columns, c.Name)
+			}
+			if slices.Contains(columns, customfields.Column) {
+				added, err := customfields.Load(ctx, s.querier(ctx), entity)
+				if err != nil {
+					return err
+				}
+				for _, field := range added {
+					columns = append(columns, field.Name())
+				}
 			}
 			if !readable(ctx, entity, columns) {
 				return apperr.Forbidden("your role does not show you everything about this person, so you cannot take their copy; ask the workspace owner")

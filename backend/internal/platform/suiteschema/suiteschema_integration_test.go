@@ -21,9 +21,9 @@ import (
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/pluginkit"
 	"github.com/LinearBits/linear-erp/internal/platform/refguard"
+	ownership "github.com/LinearBits/linear-erp/internal/platform/suiteownership"
 	"github.com/LinearBits/linear-erp/internal/platform/suiteschema"
 	"github.com/LinearBits/linear-erp/internal/suites"
-	ownership "github.com/LinearBits/linear-erp/internal/platform/suiteownership"
 	"github.com/LinearBits/linear-erp/internal/testutil"
 )
 
@@ -166,6 +166,47 @@ func releaseAfterOneTimeout(ctx context.Context, pool *pgxpool.Pool, reader pgx.
 	return reader.Rollback(ctx)
 }
 
+// assertTempSchemaLast checks that no session can answer a definer function's
+// question with a temporary table of its own: Postgres looks in pg_temp first
+// unless the pin names it.
+func assertTempSchemaLast(t *testing.T, ctx context.Context, pool *pgxpool.Pool) {
+	t.Helper()
+	var open string
+	if err := pool.QueryRow(ctx, `SELECT COALESCE(string_agg(p.oid::regprocedure::text, ', ' ORDER BY 1), '')
+		FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
+		WHERE p.prosecdef AND n.nspname NOT IN ('pg_catalog', 'information_schema')
+		  AND NOT EXISTS (SELECT 1 FROM unnest(p.proconfig) cfg WHERE cfg ~ '^search_path=.*pg_temp"?$')`).Scan(&open); err != nil {
+		t.Fatal(err)
+	}
+	if open != "" {
+		t.Errorf("definer functions that read a caller's temporary tables: %s", open)
+	}
+	conn, err := pool.Acquire(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer conn.Release()
+	workspace := uuid.NewString()
+	for _, stmt := range []string{
+		`CREATE TEMP TABLE tenants AS SELECT '` + workspace + `'::uuid AS id, now() AS deleted_at, 'organization'::text AS tenant_type, false AS is_system`,
+		`CREATE TEMP TABLE workspace_deletions AS SELECT '` + workspace + `'::uuid AS tenant_id, 'erasing'::text AS status, false AS on_hold, now() - interval '1 day' AS erase_after`,
+	} {
+		if _, err := conn.Exec(ctx, stmt); err != nil {
+			t.Fatal(err)
+		}
+	}
+	var erasing bool
+	if err := conn.QueryRow(ctx, `SELECT public.workspace_is_being_erased($1)`, workspace).Scan(&erasing); err != nil {
+		t.Fatal(err)
+	}
+	if erasing {
+		t.Error("temporary tables made a workspace look due to be erased")
+	}
+	if _, err := conn.Exec(ctx, `DROP TABLE pg_temp.tenants, pg_temp.workspace_deletions`); err != nil {
+		t.Fatal(err)
+	}
+}
+
 func TestReconcileMovesEverySuiteAndBack(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Minute)
 	defer cancel()
@@ -298,6 +339,8 @@ func TestReconcileMovesEverySuiteAndBack(t *testing.T) {
 	if n := crossSuiteKeyCount(t, ctx, pool, owners); n != 0 {
 		t.Fatalf("%d cross-suite keys left after decoupling", n)
 	}
+
+	assertTempSchemaLast(t, ctx, pool)
 
 	// A new session resolves unqualified names through the database search_path.
 	fresh, err := pgxpool.New(ctx, dsn)

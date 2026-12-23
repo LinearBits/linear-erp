@@ -100,4 +100,8 @@ type UserWritePort interface {
 	// on-leave employee's login is deactivated and signed out, a returning
 	// employee's reactivated. A no-op when no account is linked.
 	SyncEmployeeLoginStatus(ctx context.Context, employeeID, employmentStatus string) error
+	// CheckEmployeeLoginStatus is SyncEmployeeLoginStatus without the change:
+	// it refuses a caller who may not make it now. For a change a job carries
+	// out later on nobody's behalf.
+	CheckEmployeeLoginStatus(ctx context.Context, employeeID, employmentStatus string) error
 }

@@ -107,6 +107,8 @@ func (s *DomainService) emailLockedOrder(ctx context.Context, po map[string]any,
 	}
 	if to == "" {
 		to = strings.TrimSpace(conv.AsString(supplier["email"]))
+	} else if err := s.checkReadsOrderPaper(ctx, po, supplier); err != nil {
+		return nil, err
 	}
 	if to == "" {
 		return nil, apperr.Validation("the supplier has no email address; add one or enter the address to send to")

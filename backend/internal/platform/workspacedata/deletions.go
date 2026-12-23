@@ -116,8 +116,15 @@ type Restored struct {
 	LostHost string `json:"lost_host,omitempty"`
 }
 
+// DeletedByMemberSQL holds for a row d of workspace_deletions that somebody of
+// the workspace itself deleted. Its owner may undo that, and not what an
+// operator of the platform did.
+const DeletedByMemberSQL = `EXISTS (SELECT 1 FROM users u WHERE u.id = d.deleted_by_id AND (u.tenant_id = d.tenant_id
+	OR EXISTS (SELECT 1 FROM user_roles r WHERE r.auth_user_id = u.id AND r.tenant_id = d.tenant_id)))`
+
 // Restore brings a deleted workspace back as it was. An owner can do it until
-// the grace period ends; an operator until erasing starts. The deletion record
+// the grace period ends, when it was deleted from inside; an operator until
+// erasing starts. The deletion record
 // is locked, so a restore and the start of an erasure cannot both happen.
 func (s *Service) Restore(ctx context.Context, tenantID, restoredBy string, asOwner bool) (Restored, error) {
 	out := Restored{TenantID: tenantID}
@@ -129,17 +136,19 @@ func (s *Service) Restore(ctx context.Context, tenantID, restoredBy string, asOw
 		}
 		var id, status, host string
 		var eraseAfter time.Time
-		var wasActive bool
+		var wasActive, byMember bool
 		err := q.QueryRow(ctx, `
-			SELECT d.id, d.status, d.erase_after, d.was_active, t.name, COALESCE(t.host, '')
+			SELECT d.id, d.status, d.erase_after, d.was_active, t.name, COALESCE(t.host, ''), `+DeletedByMemberSQL+`
 			  FROM workspace_deletions d JOIN tenants t ON t.id = d.tenant_id
 			 WHERE d.tenant_id = $1 AND d.status <> 'restored' AND t.deleted_at IS NOT NULL
-			 ORDER BY d.created_at DESC LIMIT 1 FOR UPDATE`, tenantID).Scan(&id, &status, &eraseAfter, &wasActive, &out.Name, &host)
+			 ORDER BY d.created_at DESC LIMIT 1 FOR UPDATE`, tenantID).Scan(&id, &status, &eraseAfter, &wasActive, &out.Name, &host, &byMember)
 		switch {
 		case errors.Is(err, pgx.ErrNoRows):
 			return apperr.NotFound("deleted workspace", tenantID)
 		case err != nil:
 			return err
+		case asOwner && !byMember:
+			return apperr.NotFound("deleted workspace", tenantID)
 		case status != "deleted":
 			return apperr.Conflict("the data of this workspace is being erased or is gone; it cannot be restored")
 		case asOwner && !s.now().Before(eraseAfter):

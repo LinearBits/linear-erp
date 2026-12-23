@@ -9,11 +9,14 @@ import (
 	"strings"
 	"time"
 
+	"github.com/jackc/pgx/v5"
+
 	"github.com/LinearBits/linear-erp/internal/adapters/repository/postgres"
 	"github.com/LinearBits/linear-erp/internal/modules/hr/types"
 	"github.com/LinearBits/linear-erp/internal/pkg/conv"
 	"github.com/LinearBits/linear-erp/internal/platform/crud"
 	"github.com/LinearBits/linear-erp/internal/platform/db"
+	"github.com/LinearBits/linear-erp/internal/platform/identity"
 	"github.com/LinearBits/linear-erp/internal/platform/logging"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
@@ -38,8 +41,8 @@ const (
 
 const companiesWithStaffSQL = `
 SELECT DISTINCT e.tenant_id::text, e.company_id::text FROM employees e
-JOIN tenants t ON t.id = e.tenant_id AND t.deleted_at IS NULL AND t.is_active
-JOIN companies c ON c.id = e.company_id AND c.tenant_id = e.tenant_id AND c.deleted_at IS NULL AND c.is_active
+JOIN tenants t ON t.id = e.tenant_id AND t.deleted_at IS NULL AND COALESCE(t.is_active, true)
+JOIN companies c ON c.id = e.company_id AND c.tenant_id = e.tenant_id AND c.deleted_at IS NULL AND COALESCE(c.is_active, true)
 WHERE e.deleted_at IS NULL AND NOT COALESCE(e.archived, false)
 	AND LOWER(COALESCE(e.employment_status, 'active')) NOT IN ('terminated', 'resigned')
 ORDER BY 1, 2`
@@ -192,8 +195,8 @@ func (s *StaffRecords) notifyHandlers(ctx context.Context, notes crud.Service, d
 	return nil
 }
 
-// companyUsers are the users with a role in the scoped company, or in all of
-// the tenant's.
+// companyUsers are the users who may sign in and have a role in the scoped
+// company, or in all of the tenant's.
 func (s *StaffRecords) companyUsers(ctx context.Context) ([]string, error) {
 	var users []string
 	for _, company := range []any{tenant.FromContext(ctx).CompanyID, nil} {
@@ -213,8 +216,14 @@ func (s *StaffRecords) companyUsers(ctx context.Context) ([]string, error) {
 			}
 		}
 	}
-	slices.Sort(users)
-	return users, nil
+	// A suspended account keeps its roles, and a notice can be emailed.
+	open, err := postgres.Querier(ctx, s.deps.DB).Query(ctx, `SELECT u.id::text FROM users u
+		WHERE u.tenant_id = $1::uuid AND u.id::text = ANY($2) AND u.deleted_at IS NULL AND `+identity.UsableAccountSQL("u")+` ORDER BY 1`,
+		tenant.FromContext(ctx).TenantID, users)
+	if err != nil {
+		return nil, fmt.Errorf("list the accounts in use: %w", err)
+	}
+	return pgx.CollectRows(open, pgx.RowTo[string])
 }
 
 type datesText struct{ title, message string }

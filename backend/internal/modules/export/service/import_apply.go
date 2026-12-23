@@ -157,9 +157,20 @@ func (s *ImportService) update(ctx context.Context, run ImportRun, row *importRo
 	if err != nil {
 		return err
 	}
-	was, patch := flat(existing), map[string]any{}
-	for field, value := range flat(s.access.Writable(ctx, run.Entity, maps.Clone(row.data), plugincaps.ActionEdit)) {
-		if current, known := was[field]; (known || isOwnField(field)) && !sameValue(current, value) {
+	data := flat(s.access.Writable(ctx, run.Entity, maps.Clone(row.data), plugincaps.ActionEdit))
+	was := flat(existing)
+	for field := range data {
+		if _, set := was[field]; !set && isOwnField(field) {
+			was[field] = nil
+		}
+	}
+	// A field the caller does not see is written whatever it holds: left out
+	// when it says the same, it would tell which guess is right.
+	shown := flat(s.access.Readable(ctx, run.Entity, nested(was)))
+	patch := map[string]any{}
+	for field, value := range data {
+		current, known := was[field]
+		if _, seen := shown[field]; known && (!seen || !sameValue(current, value)) {
 			patch[field] = value
 		}
 	}

@@ -21,6 +21,7 @@ import (
 
 	"github.com/LinearBits/linear-bits/shared/erpcontract"
 	typedrepo "github.com/LinearBits/linear-erp/internal/adapters/repository/postgres"
+	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 	"github.com/LinearBits/linear-erp/internal/platform/workspacedata"
 )
@@ -233,6 +234,42 @@ func TestWorkspaceErasureHold(t *testing.T) {
 	openWorkspace(ctx, t, rt, email, shop.TenantID)
 	require.NoError(t, workspaces.RunErasure(ctx))
 	openWorkspace(ctx, t, rt, email, shop.TenantID)
+}
+
+// A workspace the platform closed is not its owner's to open again: before a
+// deletion could be undone, the operator's was final.
+func TestAnOwnerDoesNotUndoAnOperatorsDeletion(t *testing.T) {
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
+	defer cancel()
+	t.Setenv("FILE_UPLOAD_DIR", t.TempDir())
+	rt, pool := openIntegrationRuntime(ctx, t)
+	owner, operator := uniqueEmail("closed"), uniqueEmail("operator")
+	shop, err := provision(ctx, rt, owner, "Closed Shop")
+	require.NoError(t, err)
+	home, err := provision(ctx, rt, operator, "Operators Own")
+	require.NoError(t, err)
+	var ownerID, operatorID string
+	require.NoError(t, pool.QueryRow(ctx, `SELECT id FROM users WHERE tenant_id = $1 AND email = $2`, shop.TenantID, owner).Scan(&ownerID))
+	require.NoError(t, pool.QueryRow(ctx, `SELECT id FROM users WHERE tenant_id = $1 AND email = $2`, home.TenantID, operator).Scan(&operatorID))
+	workspaces := rt.workspaceData()
+
+	for name, by := range map[string]string{"an operator": operatorID, "nobody known": ""} {
+		_, _, err = workspaces.Delete(tenant.BypassContext(ctx), shop.TenantID, "Closed Shop", by)
+		require.NoError(t, err)
+		deleted, err := rt.DeletedWorkspacesForProfile(ctx, uuid.NewString(), owner)
+		require.NoError(t, err)
+		require.Empty(t, deleted, "deleted by %s", name)
+		_, err = rt.RestoreWorkspaceForProfile(ctx, uuid.NewString(), owner, shop.TenantID)
+		require.ErrorIs(t, err, erpcontract.ErrDeletedWorkspaceNotFound, "deleted by %s", name)
+		_, err = workspaces.Restore(ctx, shop.TenantID, ownerID, true)
+		require.True(t, apperr.IsNotFound(err), "deleted by %s: %v", name, err)
+		_, err = workspaces.Restore(ctx, shop.TenantID, operatorID, false)
+		require.NoError(t, err, "the operator's own restore")
+	}
+	_, _, err = workspaces.Delete(tenant.BypassContext(ctx), shop.TenantID, "Closed Shop", ownerID)
+	require.NoError(t, err)
+	_, err = rt.RestoreWorkspaceForProfile(ctx, uuid.NewString(), owner, shop.TenantID)
+	require.NoError(t, err, "their own deletion")
 }
 
 func customersOf(ctx context.Context, t *testing.T, pool *pgxpool.Pool, tenantID string) int {

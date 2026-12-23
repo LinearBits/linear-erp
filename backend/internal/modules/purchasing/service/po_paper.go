@@ -28,11 +28,11 @@ func (s *DomainService) GetPurchaseOrderPDF(ctx context.Context, req PurchaseOrd
 	if err != nil {
 		return nil, err
 	}
-	if !s.records.ShowsAll(ctx, types.EntityPurchaseOrder, po) || !plugincaps.SeesProductCost(ctx, s.authz) {
-		return nil, apperr.Forbidden("Your role does not show everything on this order, so it cannot be downloaded.")
-	}
 	supplier, err := s.deps.CRUD.Get(ctx, "Vendor", conv.AsString(po["supplier_id"]))
 	if err != nil && !apperr.IsNotFound(err) {
+		return nil, err
+	}
+	if err := s.checkReadsOrderPaper(ctx, po, supplier); err != nil {
 		return nil, err
 	}
 	items, err := listPurchaseOrderItems(ctx, s.deps.CRUD, conv.AsString(po["id"]))
@@ -44,6 +44,16 @@ func (s *DomainService) GetPurchaseOrderPDF(ctx context.Context, req PurchaseOrd
 		return nil, err
 	}
 	return s.orderPaper(ctx, po, items, company, supplier).File()
+}
+
+// checkReadsOrderPaper refuses the order's paper to a caller whose roles hide
+// something it prints: of the order, its costs or its supplier.
+func (s *DomainService) checkReadsOrderPaper(ctx context.Context, po, supplier map[string]any) error {
+	if s.records.ShowsAll(ctx, types.EntityPurchaseOrder, po) && plugincaps.SeesProductCost(ctx, s.authz) &&
+		s.records.ShowsFields(ctx, "Vendor", supplier, documents.VendorFields) {
+		return nil
+	}
+	return apperr.Forbidden("Your role does not show everything on this order, so you cannot download it or send it to an address of your own.")
 }
 
 // orderPaper is the order's paper with the company's logo.

@@ -243,9 +243,14 @@ func (s *Service) booking(ctx context.Context, token string) (context.Context, s
 	return ctx, id, err
 }
 
+// scoped answers for a company that is open only: a deleted or suspended
+// workspace keeps its rows, and its links must not work meanwhile.
 func (s *Service) scoped(ctx context.Context, query, token string, notFound error, id *string) (context.Context, error) {
 	var tenantID, companyID, recordID string
-	err := s.deps.DB.QueryRow(tenant.BypassContext(ctx), query, token).Scan(&tenantID, &companyID, &recordID)
+	err := s.deps.DB.QueryRow(tenant.BypassContext(ctx), `SELECT l.tenant_id, l.company_id, l.record_id
+		FROM (`+query+`) AS l (tenant_id, company_id, record_id)
+		JOIN tenants t ON t.id::text = l.tenant_id AND t.deleted_at IS NULL AND COALESCE(t.is_active, true)
+		JOIN companies c ON c.id = l.company_id AND c.tenant_id = t.id AND c.deleted_at IS NULL AND COALESCE(c.is_active, true)`, token).Scan(&tenantID, &companyID, &recordID)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, notFound
 	}

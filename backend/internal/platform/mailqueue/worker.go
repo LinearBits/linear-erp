@@ -88,8 +88,8 @@ func (q *Queue) DeliverDue(ctx context.Context) (int, error) {
 
 // claim marks a batch of due mails as being sent. The rows belong to every
 // tenant, so it reads past row-level security; each one is then handled in the
-// scope of its own tenant and company. A company that is closed or suspended
-// keeps its mails waiting.
+// scope of its own tenant and company. The mails of a workspace or company that
+// is closed wait until it is open again, and expire.
 func (q *Queue) claim(ctx context.Context) ([]claimed, error) {
 	bypass := tenant.BypassContext(ctx)
 	now := q.now()
@@ -97,13 +97,13 @@ func (q *Queue) claim(ctx context.Context) ([]claimed, error) {
 	err := q.tx.WithTx(bypass, func(ctx context.Context, _ db.Tx) error {
 		out = nil
 		rows, err := db.Querier(ctx, q.pool).Query(ctx, `WITH due AS MATERIALIZED (
-				SELECT w.id FROM `+Table+` w
-				JOIN tenants t ON t.id = w.tenant_id AND t.deleted_at IS NULL AND t.is_active
-				JOIN companies c ON c.id = w.company_id AND c.tenant_id = w.tenant_id AND c.deleted_at IS NULL AND c.is_active
-				WHERE (w.status = 'queued' AND w.send_at <= $1) OR (w.status = 'sending' AND w.claimed_at < $2)
-				ORDER BY w.send_at
+				SELECT q.id FROM `+Table+` q
+				JOIN tenants t ON t.id = q.tenant_id AND t.deleted_at IS NULL AND COALESCE(t.is_active, true)
+				JOIN companies c ON c.id = q.company_id AND c.tenant_id = q.tenant_id AND c.deleted_at IS NULL AND COALESCE(c.is_active, true)
+				WHERE (q.status = 'queued' AND q.send_at <= $1) OR (q.status = 'sending' AND q.claimed_at < $2)
+				ORDER BY q.send_at
 				LIMIT $3
-				FOR UPDATE OF w SKIP LOCKED
+				FOR UPDATE OF q SKIP LOCKED
 			)
 			UPDATE `+Table+` m SET status = 'sending', claimed_at = $1, attempts = m.attempts + 1, updated_at = now()
 			FROM due WHERE m.id = due.id

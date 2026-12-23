@@ -229,4 +229,12 @@ func (p *userWriteProxy) SyncEmployeeLoginStatus(ctx context.Context, employeeID
 	return port.SyncEmployeeLoginStatus(ctx, employeeID, employmentStatus)
 }
 
+func (p *userWriteProxy) CheckEmployeeLoginStatus(ctx context.Context, employeeID, employmentStatus string) error {
+	port, err := p.resolve(ctx)
+	if err != nil {
+		return err
+	}
+	return port.CheckEmployeeLoginStatus(ctx, employeeID, employmentStatus)
+}
+
 var _ plugincaps.UserWritePort = (*userWriteProxy)(nil)

@@ -2,6 +2,7 @@ package types
 
 import (
 	"github.com/LinearBits/linear-erp/internal/platform/entityplugin"
+	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
 	"github.com/LinearBits/linear-erp/internal/platform/pluginkit"
 )
 
@@ -55,6 +56,7 @@ func PluginSpec() entityplugin.Spec {
 		Description:      "Helpdesk tickets and their comment threads",
 		CatalogStatus:    "promoted",
 		EnabledByDefault: false,
+		Requires:         []pluginkit.Capability{pluginkit.Capability(plugincaps.CapAuthorization)},
 		Entities: []entityplugin.EntitySpec{
 			{
 				Name:             EntityTicket,
