@@ -15,10 +15,11 @@ import (
 	"github.com/LinearBits/linear-erp/internal/pkg/companyday"
 	"github.com/LinearBits/linear-erp/internal/pkg/conv"
 	"github.com/LinearBits/linear-erp/internal/pkg/defaultwarehouse"
+	"github.com/LinearBits/linear-erp/internal/pkg/possettings"
+	"github.com/LinearBits/linear-erp/internal/platform/authcore"
 	"github.com/LinearBits/linear-erp/internal/platform/db"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/logging"
-	"github.com/LinearBits/linear-erp/internal/platform/mailqueue"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 )
@@ -39,6 +40,7 @@ const (
 
 var (
 	errOrderGone    = apperr.NotFoundMsg("This online order is not at this till.")
+	errNoShift      = apperr.Validation("Open your till before you deal with online orders.")
 	errOtherBranch  = apperr.Validation("This online order belongs to another branch.")
 	errNotForSale   = apperr.Validation("Accept the online order before you take its money.")
 	errAlreadyPaid  = apperr.Conflict("This online order was already paid at a till.")
@@ -99,14 +101,18 @@ func (s *Service) load(ctx context.Context, id string, lock bool) (*Order, error
 	return &o, nil
 }
 
-// TillRequest names an order and the till that asks. The call guard holds the
-// till to the caller's branches, and the order must belong to the till's.
+// TillRequest names an order, the till that deals with it and the session the
+// caller runs there: without a shift of their own nobody changes an order. The
+// call guard holds the till to the caller's branches, and the order must belong
+// to the till's.
 type TillRequest struct {
 	RegisterID string `json:"register_id"`
+	SessionID  string `json:"session_id"`
 	OrderID    string `json:"order_id"`
 }
 
-// ListRequest asks for the orders a till can take.
+// ListRequest asks for the orders a till can take. Without a till, before one is
+// open, it asks for those of every branch the caller works in.
 type ListRequest struct {
 	RegisterID string `json:"register_id"`
 }
@@ -115,15 +121,24 @@ type ListRequest struct {
 type OrderList struct {
 	// Open: the company takes online orders, so the till keeps looking for new
 	// ones.
-	Open   bool    `json:"open"`
-	Orders []Order `json:"orders"`
+	Open bool `json:"open"`
+	// PrepMinutes is how long an order usually takes.
+	PrepMinutes int     `json:"prep_minutes"`
+	Orders      []Order `json:"orders"`
 }
 
 // List returns the orders under way that this till can take, the oldest first.
 func (s *Service) List(ctx context.Context, req ListRequest) (*OrderList, error) {
-	branch, err := s.branchOf(ctx, req.RegisterID)
-	if err != nil {
-		return nil, err
+	// nil is every branch.
+	var branches []string
+	if strings.TrimSpace(req.RegisterID) != "" {
+		branch, err := s.branchOf(ctx, req.RegisterID)
+		if err != nil {
+			return nil, err
+		}
+		branches = []string{branch}
+	} else if ids, limited := authcore.BranchLimit(ctx, pluginID, plugincaps.ActionView); limited {
+		branches = append([]string{}, ids...)
 	}
 	page, err := s.companyPage(ctx, false)
 	if err != nil {
@@ -131,8 +146,8 @@ func (s *Service) List(ctx context.Context, req ListRequest) (*OrderList, error)
 	}
 	scope := tenant.FromContext(ctx)
 	rows, err := db.Querier(ctx, s.deps.DB).Query(ctx, `SELECT `+orderColumns+` FROM online_orders
-		WHERE tenant_id = $1 AND company_id = $2 AND finished_at IS NULL AND (warehouse_id IS NULL OR warehouse_id = $3)
-		ORDER BY created_at, id LIMIT $4`, scope.TenantID, scope.CompanyID, branch, maxListed)
+		WHERE tenant_id = $1 AND company_id = $2 AND finished_at IS NULL AND ($3::text[] IS NULL OR warehouse_id IS NULL OR warehouse_id = ANY($3))
+		ORDER BY created_at, id LIMIT $4`, scope.TenantID, scope.CompanyID, branches, maxListed)
 	if err != nil {
 		return nil, fmt.Errorf("list online orders: %w", err)
 	}
@@ -140,7 +155,11 @@ func (s *Service) List(ctx context.Context, req ListRequest) (*OrderList, error)
 	if err != nil {
 		return nil, fmt.Errorf("list online orders: %w", err)
 	}
-	return &OrderList{Open: page.takesOrders(ctx), Orders: append([]Order{}, orders...)}, nil
+	out := &OrderList{Open: page.takesOrders(ctx), Orders: append([]Order{}, orders...)}
+	if page != nil {
+		out.PrepMinutes = page.PrepMinutes
+	}
+	return out, nil
 }
 
 // branchOf is the branch a till sells from.
@@ -164,10 +183,21 @@ func (s *Service) branchOf(ctx context.Context, registerID string) (string, erro
 	return defaultwarehouse.ID(ctx, scope.CompanyID, s.inventory.ListWarehouses)
 }
 
-// decide locks the order for the till and runs do on it in one transaction.
+// decide locks the order for the till and runs do on it in one transaction. The
+// session is locked before the order, as a sale does.
 func (s *Service) decide(ctx context.Context, req TillRequest, action string, do func(ctx context.Context, q db.DBTX, o *Order) error) (*Order, error) {
+	if strings.TrimSpace(req.SessionID) == "" {
+		return nil, errNoShift
+	}
 	var out *Order
 	err := db.WithReadCommittedTx(ctx, s.deps.TxMgr, func(ctx context.Context, _ db.Tx) error {
+		session, err := s.till.AuthorizeSaleSession(ctx, req.SessionID, nil)
+		if err != nil {
+			return err
+		}
+		if session.RegisterID != strings.TrimSpace(req.RegisterID) {
+			return errNoShift
+		}
 		branch, err := s.branchOf(ctx, req.RegisterID)
 		if err != nil {
 			return err
@@ -196,7 +226,6 @@ func (s *Service) decide(ctx context.Context, req TillRequest, action string, do
 // AcceptRequest accepts an order at a till.
 type AcceptRequest struct {
 	TillRequest
-	SessionID string `json:"session_id"`
 	// Minutes until it is ready. An order for a later time is ready then when
 	// no minutes are given.
 	Minutes int `json:"minutes"`
@@ -252,20 +281,22 @@ func (s *Service) Accept(ctx context.Context, req AcceptRequest) (*Accepted, err
 func (s *Service) fire(ctx context.Context, req AcceptRequest, o *Order, readyAt time.Time) (map[string]any, error) {
 	scope := tenant.FromContext(ctx)
 	loc := companyday.Location(ctx, s.deps.CRUD, scope.CompanyID)
-	notes := "Ready by " + readyAt.In(loc).Format("15:04")
+	notes := []string{"Ready by " + readyAt.In(loc).Format("15:04"), o.GuestName}
+	if o.OrderType == possettings.OrderDelivery {
+		// The ticket is the paper that travels with the food.
+		notes = append(notes, o.Address, o.Phone)
+	}
 	if o.Note != "" {
-		notes += "\n" + o.Note
+		notes = append(notes, o.Note)
 	}
 	ticket := posservice.FireKitchenTicketRequest{
-		RegisterID: req.RegisterID, SessionID: req.SessionID, OrderType: o.OrderType, TableLabel: "Online " + o.Number, Notes: notes,
+		RegisterID: req.RegisterID, SessionID: req.SessionID, OrderType: o.OrderType, TableLabel: "Online " + o.Number, Notes: strings.Join(notes, "\n"),
 	}
-	if id := strings.TrimSpace(req.SessionID); id != "" {
-		session, err := s.deps.CRUD.Get(ctx, "CashierSession", id)
-		if err != nil {
-			return nil, err
-		}
-		ticket.FiredByName = conv.AsString(session["cashier_name"])
+	session, err := s.deps.CRUD.Get(ctx, "CashierSession", strings.TrimSpace(req.SessionID))
+	if err != nil {
+		return nil, err
 	}
+	ticket.FiredByName = conv.AsString(session["cashier_name"])
 	for _, l := range o.Lines {
 		if l.DeliveryFee {
 			continue
@@ -278,7 +309,7 @@ func (s *Service) fire(ctx context.Context, req AcceptRequest, o *Order, readyAt
 		}
 		ticket.Items = append(ticket.Items, item)
 	}
-	return s.kitchen.FireKitchenTicket(ctx, ticket)
+	return s.till.FireKitchenTicket(ctx, ticket)
 }
 
 // Ready tells the guest that the order can be collected or is on its way.
@@ -305,7 +336,7 @@ type DeclineRequest struct {
 // Decline calls off an order that is not paid: one the shop cannot make, or one
 // nobody collected. What the kitchen has of it is cancelled with it.
 func (s *Service) Decline(ctx context.Context, req DeclineRequest) (*Order, error) {
-	reason := mailqueue.SingleLine(req.Reason)
+	reason := oneLine(req.Reason)
 	if reason == "" || len([]rune(reason)) > maxReason {
 		return nil, apperr.Validation(fmt.Sprintf("tell the guest why, in at most %d characters", maxReason))
 	}
@@ -337,7 +368,7 @@ func (s *Service) cancelTicket(ctx context.Context, ticketID string) error {
 	if status := conv.AsString(ticket["status"]); status == "served" || status == "cancelled" {
 		return nil
 	}
-	_, err = s.kitchen.UpdateKitchenTicketStatus(ctx, posservice.KitchenTicketStatusRequest{TicketID: ticketID, Status: "cancelled"})
+	_, err = s.till.UpdateKitchenTicketStatus(ctx, posservice.KitchenTicketStatusRequest{TicketID: ticketID, Status: "cancelled"})
 	return err
 }
 

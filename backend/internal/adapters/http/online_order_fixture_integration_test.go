@@ -24,12 +24,14 @@ import (
 	"github.com/LinearBits/linear-erp/internal/platform/authcore"
 	"github.com/LinearBits/linear-erp/internal/platform/callscope"
 	"github.com/LinearBits/linear-erp/internal/platform/crud"
+	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/features"
 	"github.com/LinearBits/linear-erp/internal/platform/functions"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
 	"github.com/LinearBits/linear-erp/internal/platform/pluginkit"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 	"github.com/LinearBits/linear-erp/internal/testutil"
+	"github.com/LinearBits/linear-erp/internal/testutil/depstest"
 )
 
 // restaurant is a company with one open till, its table service on, and an
@@ -54,6 +56,16 @@ type restaurantFlags struct{ r *restaurant }
 
 func (f restaurantFlags) IsEnabled(_ context.Context, name string) bool { return f.r.flags[name] }
 
+// restaurantAuth lets a cashier do everything but manage somebody else's till.
+type restaurantAuth struct{ permissiveIntegrationAuthPort }
+
+func (restaurantAuth) CheckPermission(ctx context.Context, resource, action string) error {
+	if tenant.FromContext(ctx).Role == "cashier" && resource == "pos" && action == plugincaps.ActionAdmin {
+		return apperr.Forbidden("a cashier runs their own till")
+	}
+	return nil
+}
+
 func newRestaurant(t *testing.T) *restaurant {
 	t.Helper()
 	till := newTillFixture(t)
@@ -66,7 +78,8 @@ func newRestaurant(t *testing.T) *restaurant {
 	t.Cleanup(func() { features.RegisterCompanyFlags(nil) })
 
 	crudPort := crud.NewCRUDPort(repository.NewPostgresEntityRepository(r.app))
-	r.deps = httpTestDepsWith(crudPort, pluginkit.ServiceDeps{
+	r.deps = depstest.Complete(pluginkit.ServiceDeps{
+		CRUD: crudPort, Registry: newIntegrationRegistryAs(crudPort, restaurantAuth{}),
 		Config: testutil.Config(), DB: r.app, TxMgr: typedrepo.NewTxManager(r.app), Clock: commsClock{&r.commsWorld},
 		PluginEnabled: func(context.Context, string, string) (bool, error) { return !r.posOff, nil },
 	})
@@ -248,13 +261,13 @@ func (r *restaurant) guest(token string) map[string]any {
 }
 
 func (r *restaurant) at(order placed) map[string]any {
-	return map[string]any{"register_id": r.till.register, "order_id": order.id}
+	return map[string]any{"register_id": r.till.register, "session_id": r.till.session, "order_id": order.id}
 }
 
 func (r *restaurant) accept(order placed) map[string]any {
 	r.t.Helper()
 	body := r.at(order)
-	body["session_id"], body["minutes"] = r.till.session, 25
+	body["minutes"] = 25
 	return r.do("acceptOnlineOrder", body)
 }
 

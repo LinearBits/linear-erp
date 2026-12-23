@@ -3,6 +3,7 @@
 package http_test
 
 import (
+	"context"
 	"fmt"
 	"net/http"
 	"strings"
@@ -344,7 +345,7 @@ func TestOnlineOrderHoursAreTheCompanysOwn(t *testing.T) {
 	order["wanted_at"] = times[0]
 	sent := r.place(order)
 	body := r.at(sent)
-	body["session_id"], body["minutes"] = r.till.session, 0
+	body["minutes"] = 0
 	r.do("acceptOnlineOrder", body)
 	if got := r.guest(sent.token); got["ready_at"] != times[0] || got["wanted_at"] != times[0] {
 		t.Fatalf("an order for 13:00 = %v", got)
@@ -367,7 +368,7 @@ func TestOnlineOrderIsAcceptedOnceAndFollowed(t *testing.T) {
 
 	second, secondSession := r.secondTill(testutil.SaleFixtureWarehouseID)
 	bodies := []map[string]any{r.at(order), r.at(order)}
-	bodies[0]["session_id"], bodies[0]["minutes"] = r.till.session, 25
+	bodies[0]["minutes"] = 25
 	bodies[1]["register_id"], bodies[1]["session_id"], bodies[1]["minutes"] = second, secondSession, 40
 	errs := make([]error, 2)
 	var wg sync.WaitGroup
@@ -460,15 +461,17 @@ func TestOnlineOrderStaysInItsCompanyAndBranch(t *testing.T) {
 	// Another workspace, with a till of its own.
 	tenantID, companyID := uuid.NewString(), uuid.NewString()
 	testutil.SeedIntegrationTenantAndCompany(r.ctx, t, r.db, tenantID, companyID, "IT Other", "Other restaurant")
-	register := uuid.NewString()
+	register, session := uuid.NewString(), uuid.NewString()
 	r.exec(`INSERT INTO registers (id, tenant_id, company_id, name, status) VALUES ($1, $2, $3, 'Theirs', 'open')`, register, tenantID, companyID)
+	r.exec(`INSERT INTO cashier_sessions (id, tenant_id, company_id, register_id, status, opening_balance) VALUES ($1, $2, $3, $4, 'open', 0)`,
+		session, tenantID, companyID, register)
 	theirs := tenant.WithScope(r.ctx, tenant.Scope{TenantID: tenantID, CompanyID: companyID, UserID: "it-other", Role: "tenant_admin"})
 	list, err := r.ask(theirs, "listOnlineOrders", map[string]any{"register_id": register})
 	if err != nil || list["open"] != false || len(list["orders"].([]any)) != 0 {
 		t.Fatalf("another workspace sees %v, %v", list, err)
 	}
 	for _, name := range []string{"acceptOnlineOrder", "markOnlineOrderReady", "declineOnlineOrder"} {
-		body := map[string]any{"register_id": register, "order_id": order.id}
+		body := map[string]any{"register_id": register, "session_id": session, "order_id": order.id}
 		if name == "declineOnlineOrder" {
 			body["reason"] = "no"
 		}
@@ -608,5 +611,168 @@ func TestOnlineOrdersForgetTheirGuests(t *testing.T) {
 	}
 	if got := r.text(`SELECT total::float8::text FROM online_orders WHERE id = $1`, orders[0].id); got != "55" {
 		t.Fatalf("what was sold went too: %s", got)
+	}
+}
+
+// What a stranger types reaches a screen, a printer and a phone: it is stored as
+// plain text, and one phone number is one however its digits are written.
+func TestOnlineOrderTextFromStrangersIsCleaned(t *testing.T) {
+	r := newRestaurant(t)
+	body := r.basket("delivery", dish(r.soup, 1))
+	body["name"], body["address"], body["note"] = "Nour\x00 \x1bp0\u202eprivate", "12 Nile\x00 Street\r\nCairo", "Ring\x07 twice\nthen wait"
+	body["phone"] = "٠١٠٠ ٥٥٥ ٠١٩٩"
+	body["lines"].([]map[string]any)[0]["note"] = "no\x00 salt"
+	order := r.place(body)
+	got := r.text(`SELECT concat_ws('|', guest_name, phone, address, note, lines->0->>'note') FROM online_orders WHERE id = $1`, order.id)
+	if want := "Nour p0private|0100 555 0199|12 Nile Street\nCairo|Ring twice\nthen wait|no salt"; got != want {
+		t.Fatalf("stored %q, want %q", got, want)
+	}
+	for i, phone := range []string{"0100-555-0199", "۰۱۰۰۵۵۵۰۱۹۹", "٠١٠٠٥٥٥٠١٩٩"} {
+		again := r.basket("takeaway", dish(r.soup, 1))
+		again["phone"] = phone
+		if code, _, raw := r.send(fmt.Sprintf("10.4.0.%d", i+1), again); (i < 2) != (code == http.StatusOK) || (i == 2 && code != http.StatusConflict) {
+			t.Fatalf("order %d of one phone: %d %s", i+2, code, raw)
+		}
+	}
+	blank := r.basket("takeaway", dish(r.soup, 1))
+	blank["name"] = "\u202e\x00"
+	if code, _, raw := r.send("10.4.0.9", blank); code != http.StatusUnprocessableEntity {
+		t.Fatalf("a name of nothing: %d %s", code, raw)
+	}
+}
+
+// A browser that sends the same request to two restaurants has an order at each.
+func TestOnlineOrderRequestIsOnePerRestaurant(t *testing.T) {
+	r := newRestaurant(t)
+	body := r.basket("takeaway", dish(r.soup, 1))
+	first := r.place(body)
+	tenantID, companyID := uuid.NewString(), uuid.NewString()
+	testutil.SeedIntegrationTenantAndCompany(r.ctx, t, r.db, tenantID, companyID, "IT Other", "Other restaurant")
+	soup := uuid.NewString()
+	r.exec(`INSERT INTO products SELECT (jsonb_populate_record(p, jsonb_build_object('id', $2::text, 'tenant_id', $3::text, 'company_id', $4::text, 'category_id', NULL))).*
+		FROM products p WHERE id = $1`, r.soup, soup, tenantID, companyID)
+	theirs := map[string]any{}
+	for key, value := range r.page {
+		theirs[key] = value
+	}
+	theirs["category_ids"], theirs["product_ids"], theirs["delivery"], theirs["delivery_product_id"] = []string{}, []string{soup}, false, ""
+	page, err := r.ask(tenant.WithScope(r.ctx, tenant.Scope{TenantID: tenantID, CompanyID: companyID, UserID: "it-other", Role: "tenant_admin"}), "saveOnlineOrderPage", theirs)
+	if err != nil {
+		t.Fatal(err)
+	}
+	body["lines"] = []map[string]any{dish(soup, 1)}
+	code, second, raw := r.visit("10.5.0.1", http.MethodPost, "/order-pages/"+page["link"].(string), body)
+	if code != http.StatusOK || second["token"] == first.token || r.guest(second["token"].(string))["status"] != "new" || r.guest(first.token)["number"] != first.number {
+		t.Fatalf("the same request at another restaurant: %d %s", code, raw)
+	}
+}
+
+// An order the tills forgot does not keep its guest's details, and does not
+// stand in the way of that guest's next order.
+func TestOnlineOrderNobodyFinishedIsClosed(t *testing.T) {
+	r := newRestaurant(t)
+	untouched, accepted, recent := r.basket("delivery", dish(r.soup, 1)), r.basket("delivery", dish(r.soup, 1)), r.basket("delivery", dish(r.soup, 1))
+	for _, body := range []map[string]any{accepted, recent} {
+		body["phone"] = untouched["phone"]
+	}
+	orders := []placed{r.place(untouched), r.place(accepted), r.place(recent)}
+	r.accept(orders[1])
+	next := r.basket("delivery", dish(r.soup, 1))
+	next["phone"] = untouched["phone"]
+	if code, _, raw := r.send("10.2.0.1", next); code != http.StatusConflict {
+		t.Fatalf("a fourth order under way from one phone: %d %s", code, raw)
+	}
+	for _, o := range orders[:2] {
+		r.exec(`UPDATE online_orders SET created_at = now() - interval '3 days', updated_at = now() - interval '3 days' WHERE id = $1`, o.id)
+	}
+	if code, _, raw := r.send("10.2.0.2", next); code != http.StatusOK {
+		t.Fatalf("orders the tills forgot days ago keep the guest from ordering: %d %s", code, raw)
+	}
+
+	forget := func() {
+		t.Helper()
+		if err := online.ForgetGuests(tenant.BypassContext(r.ctx), r.app); err != nil {
+			t.Fatal(err)
+		}
+	}
+	forget()
+	if got := r.status(orders[0]) + r.status(orders[1]); got != "newaccepted" {
+		t.Fatalf("orders of some days ago were closed: %s", got)
+	}
+	for _, o := range orders[:2] {
+		r.exec(`UPDATE online_orders SET updated_at = now() - interval '91 days' WHERE id = $1`, o.id)
+	}
+	forget()
+	for _, o := range orders[:2] {
+		got := r.text(`SELECT concat_ws('/', o.status, (o.finished_at IS NOT NULL)::text, o.guest_name || o.phone || o.address || o.note, k.notes)
+			FROM online_orders o LEFT JOIN pos_kitchen_tickets k ON k.id = o.kitchen_ticket_id WHERE o.id = $1`, o.id)
+		if strings.TrimRight(got, "/") != "cancelled/true" {
+			t.Errorf("an order nobody touched for 90 days: %s", got)
+		}
+	}
+	if got := r.text(`SELECT status || '/' || guest_name FROM online_orders WHERE id = $1`, orders[2].id); got != "new/Nour Private" {
+		t.Errorf("a recent order: %s", got)
+	}
+
+	// One whose sale was voided after its guest was forgotten waits again, and is
+	// closed in its turn although there is nobody left to forget.
+	r.accept(orders[2])
+	sale, err := r.sell(r.sale(orders[2]))
+	if err != nil {
+		t.Fatal(err)
+	}
+	r.exec(`UPDATE online_orders SET finished_at = now() - interval '91 days' WHERE id = $1`, orders[2].id)
+	forget()
+	if _, err := r.till.services.sales.VoidSale(r.till.scoped, salestypes.VoidSaleRequest{SaleID: sale, Reason: "wrong card"}); err != nil {
+		t.Fatal(err)
+	}
+	r.exec(`UPDATE online_orders SET updated_at = now() - interval '91 days' WHERE id = $1`, orders[2].id)
+	forget()
+	if got := r.status(orders[2]); got != "cancelled" {
+		t.Errorf("a forgotten order whose sale was voided stays %s forever", got)
+	}
+}
+
+// Somebody at the till without a shift of their own sees what is waiting and
+// can change none of it.
+func TestOnlineOrdersWithoutAShiftAreOnlySeen(t *testing.T) {
+	r := newRestaurant(t)
+	order := r.place(r.basket("takeaway", dish(r.soup, 1)))
+	elsewhere := r.branch("Elsewhere")
+	cashier := tenant.WithScope(r.ctx, tenant.Scope{TenantID: r.tenantID, CompanyID: r.companyID, UserID: "it-no-shift", Role: "cashier"})
+	seen := func(ctx context.Context, body map[string]any) int {
+		t.Helper()
+		list, err := r.ask(ctx, "listOnlineOrders", body)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return len(list["orders"].([]any))
+	}
+	if n := seen(cashier, map[string]any{}); n != 1 {
+		t.Fatalf("a cashier without a till sees %d orders, want 1", n)
+	}
+	r.exec(`UPDATE online_orders SET warehouse_id = $2 WHERE id = $1`, order.id, elsewhere)
+	if n := seen(r.heldTo(testutil.SaleFixtureWarehouseID), map[string]any{}); n != 0 {
+		t.Fatalf("somebody held to one branch sees %d orders of another", n)
+	}
+	if n := seen(r.heldTo(elsewhere), map[string]any{}); n != 1 {
+		t.Fatalf("somebody held to the order's branch sees %d orders, want 1", n)
+	}
+	r.exec(`UPDATE online_orders SET warehouse_id = NULL WHERE id = $1`, order.id)
+
+	for _, name := range []string{"acceptOnlineOrder", "markOnlineOrderReady", "declineOnlineOrder"} {
+		for _, session := range []string{"", r.till.session} {
+			body := r.at(order)
+			body["session_id"] = session
+			if name == "declineOnlineOrder" {
+				body["reason"] = "No."
+			}
+			if _, err := r.ask(cashier, name, body); err == nil {
+				t.Errorf("%s without a shift (session %q): %v", name, session, err)
+			}
+		}
+	}
+	if got := r.status(order); got != "new" {
+		t.Fatalf("the order is %s", got)
 	}
 }

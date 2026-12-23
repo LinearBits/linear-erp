@@ -11,7 +11,6 @@ import (
 	"slices"
 	"strings"
 	"time"
-	"unicode"
 
 	"github.com/jackc/pgx/v5"
 
@@ -22,7 +21,6 @@ import (
 	"github.com/LinearBits/linear-erp/internal/platform/db"
 	"github.com/LinearBits/linear-erp/internal/platform/docnumber"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
-	"github.com/LinearBits/linear-erp/internal/platform/mailqueue"
 	"github.com/LinearBits/linear-erp/internal/platform/openinghours"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
 	"github.com/LinearBits/linear-erp/internal/platform/publicpage"
@@ -31,7 +29,8 @@ import (
 
 // Limits on what one page takes, on top of the per-address request limits: how
 // many orders one phone number may have under way, and how many a page takes in
-// an hour. A guest who hits one is asked to call, without being told which.
+// an hour. An order the tills left open for longer than two days no longer
+// counts as under way. A guest who hits one is asked to call, without being told which.
 const (
 	maxOpenPerPhone = 3
 	maxPerHour      = 60
@@ -60,78 +59,6 @@ var (
 	errFull    = apperr.Conflict("This page cannot take your order right now. Please call us.")
 	errReload  = apperr.Validation("Reload the page and try again.")
 )
-
-// LineRequest is what a guest puts in the basket. It carries no price.
-type LineRequest struct {
-	ProductID string   `json:"product_id"`
-	VariantID string   `json:"variant_id"`
-	Quantity  int      `json:"quantity"`
-	OptionIDs []string `json:"option_ids"`
-	Note      string   `json:"note"`
-}
-
-// QuoteRequest asks what a basket costs.
-type QuoteRequest struct {
-	OrderType string        `json:"order_type"`
-	Lines     []LineRequest `json:"lines"`
-}
-
-// Request is what a guest sends to order.
-type Request struct {
-	QuoteRequest
-	// Total is what the page showed. The order is refused when it costs
-	// something else by now.
-	Total float64 `json:"total"`
-	// WantedAt is one of the page's times; empty for as soon as possible.
-	WantedAt string `json:"wanted_at"`
-	Name     string `json:"name"`
-	Phone    string `json:"phone"`
-	Address  string `json:"address"`
-	Note     string `json:"note"`
-	// RequestID is made by the page once per order, so sending the form again
-	// returns the order it made.
-	RequestID string `json:"request_id"`
-	// Website is hidden on the page: a program fills it in, a person does not.
-	Website string `json:"website"`
-}
-
-func (r *Request) check() (*time.Time, error) {
-	r.Name, r.Phone, r.RequestID = mailqueue.SingleLine(r.Name), mailqueue.SingleLine(r.Phone), strings.TrimSpace(r.RequestID)
-	r.Address, r.Note = strings.TrimSpace(r.Address), strings.TrimSpace(r.Note)
-	n := len(digits(r.Phone))
-	switch {
-	case r.Website != "" || len(r.RequestID) < 32 || len(r.RequestID) > 64:
-		return nil, errReload
-	case r.Name == "" || len([]rune(r.Name)) > 100:
-		return nil, apperr.Validation("Enter your name.")
-	case n < 6 || n > 20 || len([]rune(r.Phone)) > 40:
-		return nil, apperr.Validation("Enter your phone number.")
-	case r.OrderType == possettings.OrderDelivery && (len([]rune(r.Address)) < 5 || len([]rune(r.Address)) > maxAddress):
-		return nil, apperr.Validation("Enter the address to deliver to.")
-	case len([]rune(r.Note)) > maxNote:
-		return nil, apperr.Validation(fmt.Sprintf("Keep the note under %d characters.", maxNote))
-	}
-	if r.OrderType != possettings.OrderDelivery {
-		r.Address = ""
-	}
-	if strings.TrimSpace(r.WantedAt) == "" {
-		return nil, nil
-	}
-	at, err := time.Parse(time.RFC3339, strings.TrimSpace(r.WantedAt))
-	if err != nil {
-		return nil, apperr.Validation("Choose a time.")
-	}
-	return &at, nil
-}
-
-func digits(s string) string {
-	return strings.Map(func(r rune) rune {
-		if unicode.IsDigit(r) {
-			return r
-		}
-		return -1
-	}, s)
-}
 
 // Modifier is a choice made on a line.
 type Modifier struct {
@@ -392,7 +319,7 @@ func (m *menu) line(asked LineRequest) (Line, error) {
 	if item == nil {
 		return Line{}, menuChanged("Something in your basket is no longer on the menu.")
 	}
-	line := Line{ProductID: item.ID, Name: item.Name, Quantity: asked.Quantity, Note: mailqueue.SingleLine(asked.Note)}
+	line := Line{ProductID: item.ID, Name: item.Name, Quantity: asked.Quantity, Note: oneLine(asked.Note)}
 	switch {
 	case item.SoldOut:
 		return Line{}, menuChanged(item.Name + " is sold out today.")
@@ -466,7 +393,7 @@ func (s *Service) Send(ctx context.Context, link string, req Request) (*Visit, e
 	scope := tenant.FromContext(ctx)
 	// The guest's link is made from the request the browser keeps, so the answer
 	// to a repeated request can give it again although only its hash is stored.
-	token := secretOf(req.RequestID)
+	token := secretOf(scope.CompanyID, req.RequestID)
 	var id string
 	err = db.WithReadCommittedTx(ctx, s.deps.TxMgr, func(ctx context.Context, _ db.Tx) error {
 		page, err := s.companyPage(ctx, true)
@@ -526,7 +453,7 @@ func (s *Service) checkLimits(ctx context.Context, q db.DBTX, phone string) erro
 	scope := tenant.FromContext(ctx)
 	var underWay, lately int
 	if err := q.QueryRow(ctx, `SELECT
-			count(*) FILTER (WHERE finished_at IS NULL AND regexp_replace(phone, '\D', '', 'g') = $3),
+			count(*) FILTER (WHERE finished_at IS NULL AND created_at > now() - interval '2 days' AND regexp_replace(phone, '\D', '', 'g') = $3),
 			count(*) FILTER (WHERE created_at > now() - interval '1 hour')
 		FROM online_orders WHERE tenant_id = $1 AND company_id = $2 AND (finished_at IS NULL OR created_at > now() - interval '1 hour')`,
 		scope.TenantID, scope.CompanyID, digits(phone)).Scan(&underWay, &lately); err != nil {
@@ -556,10 +483,10 @@ func (s *Service) insert(ctx context.Context, q db.DBTX, page *Page, req Request
 	return id, nil
 }
 
-// secretOf is the token of the order made by a request: only who made up the
-// request's id, at random, can work it out.
-func secretOf(requestID string) string {
-	sum := sha256.Sum256([]byte("online-order:" + requestID))
+// secretOf is the token of the order a request made at a company: only who made
+// up the request's id, at random, can work it out.
+func secretOf(companyID, requestID string) string {
+	sum := sha256.Sum256([]byte("online-order:" + companyID + ":" + requestID))
 	return base64.RawURLEncoding.EncodeToString(sum[:])
 }
 
