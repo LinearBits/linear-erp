@@ -365,7 +365,7 @@ func (s *DefaultService) GetSalesDocumentPDF(ctx context.Context, req DocumentPD
 		if err != nil {
 			return nil, err
 		}
-		doc, err := s.statementPaper(ctx, st)
+		doc, err := s.statementPaper(ctx, st, true)
 		if err != nil {
 			return nil, err
 		}
@@ -379,8 +379,8 @@ func (s *DefaultService) GetSalesDocumentPDF(ctx context.Context, req DocumentPD
 	if err != nil {
 		return nil, err
 	}
-	if !s.records.ShowsAll(ctx, doc.entity, row) {
-		return nil, apperr.Forbidden("Your role does not show everything on this document, so it cannot be downloaded.")
+	if err := s.checkReadsPaper(ctx, doc, row); err != nil {
+		return nil, err
 	}
 	if err := checkSalesDocument(doc, row); err != nil {
 		return nil, err
@@ -390,6 +390,23 @@ func (s *DefaultService) GetSalesDocumentPDF(ctx context.Context, req DocumentPD
 		return nil, err
 	}
 	return s.paperFile(ctx, doc, row, p)
+}
+
+// checkReadsPaper refuses the document to a caller whose roles hide something it
+// prints, of the record itself or of the customer it is for.
+func (s *DefaultService) checkReadsPaper(ctx context.Context, doc paperKind, row map[string]any) error {
+	shown := s.records.ShowsAll(ctx, doc.entity, row)
+	if customerID := strings.TrimSpace(conv.AsString(row["customer_id"])); shown && customerID != "" {
+		customer, err := s.Repo().Get(ctx, "Customer", customerID)
+		if err != nil && !apperr.IsNotFound(err) {
+			return err
+		}
+		shown = s.records.ShowsFields(ctx, "Customer", customer, documents.CustomerFields)
+	}
+	if !shown {
+		return apperr.Forbidden("Your role does not show everything on this document, so you cannot download it or send it to an address of your own.")
+	}
+	return nil
 }
 
 // paperFile is the document's PDF: the copy its customer was sent, else p. It
@@ -449,8 +466,9 @@ func (s *DefaultService) keepSentInvoice(ctx context.Context, invoiceID string, 
 	}
 }
 
-// statementPaper draws a customer's statement.
-func (s *DefaultService) statementPaper(ctx context.Context, st *plugincaps.FinanceCustomerStatement) (*documents.Document, error) {
+// statementPaper draws a customer's statement. For a reader of the company it
+// leaves out what their roles hide of the customer.
+func (s *DefaultService) statementPaper(ctx context.Context, st *plugincaps.FinanceCustomerStatement, forReader bool) (*documents.Document, error) {
 	companyID := tenant.FromContext(ctx).CompanyID
 	company, err := s.Repo().Get(ctx, "Company", companyID)
 	if err != nil {
@@ -459,6 +477,9 @@ func (s *DefaultService) statementPaper(ctx context.Context, st *plugincaps.Fina
 	customer, err := s.Repo().Get(ctx, "Customer", st.CustomerID)
 	if err != nil && !apperr.IsNotFound(err) {
 		return nil, err
+	}
+	if forReader && customer != nil {
+		customer = s.records.Readable(ctx, "Customer", customer)
 	}
 	d := statementDocument(st, company, customer)
 	d.Logo = s.logos.Of(ctx, tenant.FromContext(ctx).TenantID, conv.AsString(company["logo_url"]))

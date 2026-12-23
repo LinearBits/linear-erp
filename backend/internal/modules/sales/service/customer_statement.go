@@ -36,7 +36,7 @@ func (s *DefaultService) GetCustomerStatement(ctx context.Context, req CustomerS
 	if err != nil {
 		return nil, err
 	}
-	paper, err := s.statementPaper(ctx, st)
+	paper, err := s.statementPaper(ctx, st, true)
 	if err != nil {
 		return nil, err
 	}
@@ -44,7 +44,11 @@ func (s *DefaultService) GetCustomerStatement(ctx context.Context, req CustomerS
 	if err != nil {
 		return nil, err
 	}
-	return &CustomerStatementResponse{FinanceCustomerStatement: *st, HTML: html}, nil
+	out := &CustomerStatementResponse{FinanceCustomerStatement: *st, HTML: html}
+	if plugincaps.ShownCustomerEmail(ctx, s.auth, st.CustomerEmail) != st.CustomerEmail {
+		out.CustomerEmail = ""
+	}
+	return out, nil
 }
 
 func (s *DefaultService) customerStatement(ctx context.Context, req CustomerStatementRequest) (*plugincaps.FinanceCustomerStatement, error) {
@@ -95,7 +99,7 @@ func (s *DefaultService) emailCustomerStatement(ctx context.Context, req EmailSa
 	if to, err = receiptRecipient(to); err != nil {
 		return nil, err
 	}
-	paper, err := s.statementPaper(ctx, st)
+	paper, err := s.statementPaper(ctx, st, strings.TrimSpace(req.To) != "")
 	if err != nil {
 		return nil, err
 	}
@@ -117,6 +121,9 @@ func (s *DefaultService) emailCustomerStatement(ctx context.Context, req EmailSa
 		logging.InfraEvent(ctx, slog.LevelError, "sales.statement.email_failed",
 			slog.String("customer_id", req.ID), logging.ErrorAttr(err))
 		return nil, apperr.Internal("email delivery failed", err)
+	}
+	if strings.TrimSpace(req.To) == "" {
+		to = plugincaps.ShownCustomerEmail(ctx, authz, to)
 	}
 	return &EmailSalesDocumentResponse{Status: "sent", To: to, Number: st.From + ".." + st.To, DocumentStatus: "sent"}, nil
 }

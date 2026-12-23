@@ -11,6 +11,7 @@ import (
 	"github.com/LinearBits/linear-erp/internal/platform/crud"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/logging"
+	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 )
 
@@ -55,6 +56,7 @@ func (s *DefaultService) GetInvoiceEmail(ctx context.Context, req GetInvoiceEmai
 	if found.State != types.InvoiceEmailQueued {
 		found.NextAttemptAt = nil
 	}
+	found.SentTo = plugincaps.ShownCustomerEmail(ctx, s.auth, found.SentTo)
 	return found, nil
 }
 

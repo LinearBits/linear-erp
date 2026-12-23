@@ -52,6 +52,19 @@ func SeesProductCost(ctx context.Context, port AuthorizationPort) bool {
 	return shown
 }
 
+// ShownCustomerEmail is a customer's address as a page may name it: in words
+// for a caller whose roles hide it, who still learns that a mail went.
+func ShownCustomerEmail(ctx context.Context, port AuthorizationPort, address string) string {
+	const field = "email"
+	if port == nil || address == "" {
+		return address
+	}
+	if _, shown := port.StripReadRestrictedFields(ctx, "Customer", map[string]any{field: address})[field]; shown {
+		return address
+	}
+	return "the customer"
+}
+
 // ErrProductCostHidden refuses a report of product costs to such a caller.
 var ErrProductCostHidden = apperr.Forbidden("Your role does not show what products cost, so this report is not available to you.")
 

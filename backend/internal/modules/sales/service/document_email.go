@@ -66,11 +66,17 @@ func (s *DefaultService) EmailSalesDocument(ctx context.Context, req EmailSalesD
 	if s.mailer == nil || !s.mailer.Available() {
 		return nil, apperr.NotImplemented("Email delivery is not configured")
 	}
+	typed := strings.TrimSpace(req.To) != ""
 	letter, err := s.draftDocumentEmail(ctx, doc, id, req.To, func(ctx context.Context, row map[string]any) bool {
 		return authz.PassesDataScope(plugincaps.WithRecordAction(ctx, plugincaps.ActionEdit), doc.entity, row)
 	})
 	if err != nil {
 		return nil, err
+	}
+	if typed {
+		if err := s.checkReadsPaper(ctx, doc, letter.row); err != nil {
+			return nil, err
+		}
 	}
 	if doc.entity == "Invoice" {
 		err = s.sendInvoiceByHand(ctx, letter)
@@ -81,6 +87,9 @@ func (s *DefaultService) EmailSalesDocument(ctx context.Context, req EmailSalesD
 		return nil, err
 	}
 	out := &EmailSalesDocumentResponse{Status: "sent", To: letter.to, Number: letter.paper.Number, DocumentStatus: letter.status()}
+	if !typed {
+		out.To = plugincaps.ShownCustomerEmail(ctx, authz, out.To)
+	}
 	if doc.entity == entityQuotation && out.DocumentStatus == quotationDraft {
 		s.markQuotationSent(ctx, letter, out)
 	}

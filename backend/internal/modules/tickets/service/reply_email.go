@@ -13,6 +13,8 @@ import (
 	"github.com/LinearBits/linear-erp/internal/platform/email"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/mailqueue"
+	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
+	"github.com/LinearBits/linear-erp/internal/platform/pluginkit"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 )
 
@@ -80,7 +82,17 @@ func (s *Service) TicketReplyTarget(ctx context.Context, ticketID string) (*Repl
 	if err != nil {
 		return nil, err
 	}
+	target.To = s.shownAddress(ctx, ticket, target.To)
 	return &target, nil
+}
+
+// shownAddress is where a reply goes, as the caller's roles show it: an address
+// on the ticket itself is the ticket's, any other the customer's.
+func (s *Service) shownAddress(ctx context.Context, ticket map[string]any, to string) string {
+	if to == mailqueue.ValidAddress(conv.AsString(ticket["contact_email"])) {
+		return to
+	}
+	return plugincaps.ShownCustomerEmail(ctx, pluginkit.AuthorizationFromRegistry(s.deps.Registry), to)
 }
 
 // setReplyDelivery decides, before a new comment is stored, whether it is
@@ -225,7 +237,7 @@ func (s *Service) ResendTicketReply(ctx context.Context, commentID string) (map[
 		if err := s.setDelivery(ctx, commentID, emailQueued, "", target.To); err != nil {
 			return err
 		}
-		out = map[string]any{"id": commentID, "email_status": emailQueued, "email_to": target.To}
+		out = map[string]any{"id": commentID, "email_status": emailQueued, "email_to": s.shownAddress(ctx, ticket, target.To)}
 		return nil
 	})
 	return out, err

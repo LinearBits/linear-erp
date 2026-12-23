@@ -21,6 +21,7 @@ import (
 	"github.com/LinearBits/linear-erp/internal/platform/email"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/mailqueue"
+	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
 	"github.com/LinearBits/linear-erp/internal/platform/pluginkit"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 )
@@ -370,5 +371,11 @@ func (d Desk) MessagesOf(ctx context.Context, req OfRecord) (*Messages, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &Messages{On: on, To: v.Email, Messages: sent}, nil
+	out := &Messages{On: on, To: v.Email, Messages: sent}
+	authz := pluginkit.AuthorizationFromRegistry(d.Deps.Registry)
+	out.To = plugincaps.ShownCustomerEmail(ctx, authz, out.To)
+	for i := range sent {
+		sent[i].To = plugincaps.ShownCustomerEmail(ctx, authz, sent[i].To)
+	}
+	return out, nil
 }
