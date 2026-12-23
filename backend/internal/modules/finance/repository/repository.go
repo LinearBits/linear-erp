@@ -82,6 +82,9 @@ type FinanceRepository interface {
 	ControlAccountBalanceAsOf(ctx context.Context, tenantID, companyID, accountID string, asOf time.Time) (float64, error)
 	// ControlAccountRevaluationAsOf is the part of that balance posted by foreign-currency revaluation.
 	ControlAccountRevaluationAsOf(ctx context.Context, tenantID, companyID, accountID string, asOf time.Time) (float64, error)
+	// BilledOnAccount is what a bill and the credit notes against it put on an
+	// account, less what cancelling them took off.
+	BilledOnAccount(ctx context.Context, tenantID, companyID, accountID, billID string) (float64, error)
 	// OpeningStockBooked is the opening stock value on inventory accounts;
 	// JournalsDatedThrough counts the posted journals dated up to a day that do
 	// not post to opening balance equity.

@@ -288,6 +288,10 @@ func toMockFloat(v any) float64 {
 	return 0
 }
 
+func (r *Repository) BilledOnAccount(context.Context, string, string, string, string) (float64, error) {
+	return 0, nil
+}
+
 func (r *Repository) ControlAccountBalanceAsOf(context.Context, string, string, string, time.Time) (float64, error) {
 	return 0, nil
 }

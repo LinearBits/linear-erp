@@ -314,7 +314,10 @@ export function AllocateSheet({
                 {`This receipt already carries ${countOf(already.count, 'landed cost')}, ${money(already.total)} in all. What you enter here is added to it.`}
               </p>
             )}
-            <Field label="Bill number" hint="The carrier’s or customs bill, if you have it.">
+            <Field
+              label="Bill number"
+              hint="The carrier’s or customs bill, if you have it. A later credit on that bill is then booked correctly."
+            >
               <TextInput
                 value={draft.reference}
                 maxLength={200}

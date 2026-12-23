@@ -124,6 +124,29 @@ func (r *PostgresRepository) ControlAccountRevaluationAsOf(ctx context.Context, 
 	return v, err
 }
 
+// BilledOnAccount is what a bill and the credit notes against it put on an
+// account (debits less credits), less what cancelling them took off.
+func (r *PostgresRepository) BilledOnAccount(ctx context.Context, tenantID, companyID, accountID, billID string) (float64, error) {
+	if err := r.ResolveScope(ctx, &tenantID, &companyID); err != nil {
+		return 0, err
+	}
+	var v float64
+	err := r.Querier(ctx).QueryRow(ctx, `
+		WITH billed AS (
+			SELECT id FROM invoices
+			WHERE tenant_id = $1::uuid AND company_id = $2 AND (id = $4 OR credited_invoice_id = $4)
+		)
+		SELECT COALESCE(SUM(l.debit - l.credit), 0)::float8
+		FROM billed d
+		JOIN journals j ON j.tenant_id = $1::uuid AND j.company_id = $2
+		  AND j.dedupe_key IN ('invoice:' || d.id, 'invoice_void:' || d.id)
+		  AND j.deleted_at IS NULL AND lower(j.status) IN ('posted', 'reversed')
+		JOIN transaction_ledgers l ON l.journal_id = j.id AND l.tenant_id = $1::uuid AND l.company_id = $2
+		  AND l.account_id = $3 AND l.deleted_at IS NULL`,
+		tenantID, companyID, accountID, billID).Scan(&v)
+	return v, err
+}
+
 // A cancellation has an effective history only when the invoice was issued
 // and reversed. Drafts cancelled without a journal have no balance history.
 const invoiceReversalHistoryJoin = `
