@@ -5,6 +5,8 @@ import (
 	"fmt"
 	"log/slog"
 
+	"github.com/jackc/pgx/v5"
+
 	salesrepo "github.com/LinearBits/linear-erp/internal/modules/sales/repository"
 	"github.com/LinearBits/linear-erp/internal/platform/db"
 	"github.com/LinearBits/linear-erp/internal/platform/logging"
@@ -40,16 +42,21 @@ type QueuedInvoiceSender interface {
 const invoiceEmailsPerRun = 200
 
 // A company that is closed or suspended keeps its emails waiting.
-const dueInvoiceEmailsSQL = `
-SELECT e.tenant_id::text, e.company_id, e.invoice_id, e.state = 'sending'
+const dueInvoiceEmails = `
 FROM invoice_emails e
 JOIN tenants t ON t.id = e.tenant_id AND t.deleted_at IS NULL AND COALESCE(t.is_active, true)
 JOIN companies c ON c.id = e.company_id AND c.tenant_id = e.tenant_id
   AND c.deleted_at IS NULL AND COALESCE(c.is_active, true)
-WHERE (e.state = 'queued' AND e.next_attempt_at <= now())
-   OR (e.state = 'sending' AND e.updated_at <= now() - make_interval(secs => $1))
+WHERE ((e.state = 'queued' AND e.next_attempt_at <= now())
+   OR (e.state = 'sending' AND e.updated_at <= now() - make_interval(secs => $1)))`
+
+const (
+	dueInvoiceEmailTenantsSQL = `SELECT DISTINCT e.tenant_id::text` + dueInvoiceEmails
+	dueInvoiceEmailsSQL       = `SELECT e.tenant_id::text, e.company_id, e.invoice_id, e.state = 'sending'` + dueInvoiceEmails + `
+  AND e.tenant_id::text <> ALL($3::text[])
 ORDER BY e.next_attempt_at, e.id
 LIMIT $2`
+)
 
 // SendQueuedInvoices emails every company's queued invoices that are due, each
 // in its own company's scope. enabled, when set, skips tenants without sales.
@@ -60,7 +67,25 @@ func SendQueuedInvoices(ctx context.Context, pool db.Pool, sender QueuedInvoiceS
 		invoiceID string
 		cutOff    bool
 	}
-	rows, err := pool.Query(tenant.BypassContext(ctx), dueInvoiceEmailsSQL, invoiceEmailStale.Seconds(), invoiceEmailsPerRun)
+	// Tenants without sales are left out of the list: what they have waiting
+	// would fill it and hold up everybody else's.
+	off := []string{}
+	if enabled != nil {
+		rows, err := pool.Query(tenant.BypassContext(ctx), dueInvoiceEmailTenantsSQL, invoiceEmailStale.Seconds())
+		if err != nil {
+			return fmt.Errorf("list tenants with queued invoice emails: %w", err)
+		}
+		tenants, err := pgx.CollectRows(rows, pgx.RowTo[string])
+		if err != nil {
+			return fmt.Errorf("list tenants with queued invoice emails: %w", err)
+		}
+		for _, id := range tenants {
+			if !enabled(ctx, id, "sales") {
+				off = append(off, id)
+			}
+		}
+	}
+	rows, err := pool.Query(tenant.BypassContext(ctx), dueInvoiceEmailsSQL, invoiceEmailStale.Seconds(), invoiceEmailsPerRun, off)
 	if err != nil {
 		return fmt.Errorf("list queued invoice emails: %w", err)
 	}
@@ -80,9 +105,6 @@ func SendQueuedInvoices(ctx context.Context, pool db.Pool, sender QueuedInvoiceS
 	for _, d := range list {
 		if ctx.Err() != nil {
 			return ctx.Err()
-		}
-		if enabled != nil && !enabled(ctx, d.scope.TenantID, "sales") {
-			continue
 		}
 		send := sender.SendQueuedInvoice
 		if d.cutOff {

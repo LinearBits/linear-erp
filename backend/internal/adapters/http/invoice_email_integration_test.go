@@ -272,6 +272,23 @@ func TestInvoiceEmail_FailuresAreRetriedThenTold(t *testing.T) {
 	require.Empty(t, f.emailOf(down)["problem"])
 }
 
+// The emails of a workspace that switched sales off wait, and hold up nobody
+// else's however many they are.
+func TestInvoiceEmail_AWorkspaceWithoutSalesHoldsUpNobody(t *testing.T) {
+	f := newPDFFlow(t)
+	otherTenant, otherCompany := uuid.NewString(), uuid.NewString()
+	testutil.SeedIntegrationTenantAndCompany(f.ctx, t, f.owner, otherTenant, otherCompany, "Off", "Off")
+	f.exec(`INSERT INTO invoice_emails (tenant_id, company_id, invoice_id, next_attempt_at)
+		SELECT $1::uuid, $2, 'waiting-' || n, now() - interval '1 day' FROM generate_series(1, 200) n`, otherTenant, otherCompany)
+	f.queue(f.invoice("sales", "sent", f.customer("boss")), "boss")
+	f.runQueue()
+	require.Len(t, f.mail.all(), 1)
+	var waiting int
+	require.NoError(t, f.owner.QueryRow(f.ctx, `SELECT count(*) FROM invoice_emails WHERE tenant_id = $1::uuid AND state = 'queued'`, otherTenant).Scan(&waiting))
+	require.Equal(t, 200, waiting)
+	f.exec(`DELETE FROM invoice_emails WHERE tenant_id = $1::uuid`, otherTenant)
+}
+
 func TestInvoiceEmail_OtherTenantsSeeNothing(t *testing.T) {
 	f := newPDFFlow(t)
 	invoice := f.invoice("sales", "sent", f.customer("boss"))
