@@ -9,6 +9,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/LinearBits/linear-erp/internal/modules/sales/types"
 	"github.com/LinearBits/linear-erp/internal/pkg/companyday"
 	"github.com/LinearBits/linear-erp/internal/pkg/conv"
 	"github.com/LinearBits/linear-erp/internal/pkg/money"
@@ -100,7 +101,7 @@ func (s *DefaultService) paperOf(ctx context.Context, doc paperKind, row map[str
 	out.addFact(reference, text("reference"))
 	out.addFact("Payment terms", paymentTermsLabel(text("payment_terms")))
 
-	lines, err := paperLines(row["items"])
+	lines, err := paperLines(row["items"], saleRowPricesIncludeTax(row))
 	if err != nil {
 		return nil, err
 	}
@@ -159,8 +160,8 @@ func paymentTermsLabel(terms string) string {
 }
 
 // paperLine is a stored line of a document. Lines priced here carry subtotal
-// and tax_amount, a till invoice's carry line_total and tax_total, and lines
-// from before either only a quantity and a price.
+// and tax_amount, a till invoice's carry line_total, discount_total and
+// tax_total, and lines from before either only a quantity and a price.
 type paperLine struct {
 	Name, Detail, Discount, Unit string
 	Quantity, UnitPrice, Net     float64
@@ -168,7 +169,7 @@ type paperLine struct {
 	taxes                        []docpricing.RuleTax
 }
 
-func paperLines(raw any) ([]paperLine, error) {
+func paperLines(raw any, tillPricesIncludeTax bool) ([]paperLine, error) {
 	if raw == nil {
 		return nil, nil
 	}
@@ -212,6 +213,11 @@ func paperLines(raw any) ([]paperLine, error) {
 		if conv.ToFloat64(item[packs.FieldQuantity]) > 0 {
 			l.Quantity, l.Unit, l.UnitPrice = packs.Printed(item)
 		}
+		if item["line_total"] != nil && item["discount_total"] != nil && item["subtotal"] == nil {
+			l.listTillLine(item, tillPricesIncludeTax)
+			out = append(out, l)
+			continue
+		}
 		gross := packs.Amount(l.Quantity, l.UnitPrice)
 		if discount, _ := number("discount", "discount_total", "discount_amount"); discount > 0 {
 			l.discountAmount = discount
@@ -231,6 +237,25 @@ func paperLines(raw any) ([]paperLine, error) {
 		out = append(out, l)
 	}
 	return out, nil
+}
+
+// listTillLine gives a till sale's line the price that was asked. It is stored
+// as paid, after its share of every discount of the sale and before tax; the
+// document takes the discount off once, under the lines.
+func (l *paperLine) listTillLine(item map[string]any, pricesIncludeTax bool) {
+	l.Net = conv.ToFloat64(item["line_total"]) + conv.ToFloat64(item["discount_total"])
+	asked := l.Net
+	if pricesIncludeTax {
+		asked += conv.ToFloat64(item["tax_total"])
+	}
+	if l.Quantity > 0 {
+		l.UnitPrice = asked / l.Quantity
+	}
+	var taxes []types.SaleLineTax
+	_ = conv.ToStruct(item["taxes"], &taxes)
+	for _, t := range taxes {
+		l.taxes = append(l.taxes, docpricing.RuleTax{RuleID: t.RuleID, Name: t.Name, Rate: t.Rate, Amount: t.Amount})
+	}
 }
 
 // pickedUnits names the serial numbers and batches the line handed over.
