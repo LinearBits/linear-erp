@@ -158,7 +158,7 @@ func (r *receiver) ReturnToSupplier(ctx context.Context, req receivingtypes.Retu
 			// What the receipt accrued for the line, as it was posted; the
 			// last units back take what is left of it, so a line returned in
 			// parts clears exactly its accrual.
-			accrued := money.Round(line.Quantity*line.UnitCost*rate, decimals)
+			accrued := money.Round(line.amount()*rate, decimals)
 			if money.Round(line.ReturnedQuantity+picks[i].Quantity, money.MaxDecimals) >= money.Round(line.Quantity, money.MaxDecimals) {
 				picks[i].Value = money.Round(accrued-line.ReturnedValue, decimals)
 			} else {
