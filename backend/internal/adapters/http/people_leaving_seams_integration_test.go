@@ -243,3 +243,53 @@ func TestLeaverWithARaiseUnpaidDaysAndALoan(t *testing.T) {
 	require.EqualValues(t, 0, f.storedLoan(loan)["outstanding"])
 	require.Equal(t, 0, f.count(`SELECT count(*) FROM payroll_pay_items WHERE employee_id = $1 AND status = 'approved'`, mona))
 }
+
+// The cost of a month goes to the department somebody was in at the end of it,
+// also when they moved before the run was approved, or a move inside the month
+// has not taken effect yet.
+func TestPayrollCostStaysWithTheDepartmentOfThePeriod(t *testing.T) {
+	f := newPayrollFlow(t)
+	t.Cleanup(func() {
+		for _, table := range []string{"departments", "cost_centers"} {
+			_, _ = f.db.Exec(context.Background(), `DELETE FROM `+table+` WHERE tenant_id = $1`, f.tenantID)
+		}
+	})
+	department := func(code string) (id, center string) {
+		id, center = uuid.NewString(), uuid.NewString()
+		f.exec(`INSERT INTO cost_centers (id, tenant_id, company_id, code, name, kind, status) VALUES ($1, $2, $3, $4, $4, 'department', 'active')`, center, f.tenantID, f.companyID, code)
+		f.exec(`INSERT INTO departments (id, tenant_id, company_id, name, cost_center) VALUES ($1, $2, $3, $4, $4)`, id, f.tenantID, f.companyID, code)
+		return id, center
+	}
+	kitchen, kitchenCosts := department("KITCHEN")
+	counter, counterCosts := department("COUNTER")
+	office, officeCosts := department("OFFICE")
+	f.today("2026-06-20")
+	cook := f.employee("Cook", map[string]any{"salary": 3000, "department_id": kitchen})
+	newcomer := f.employee("Newcomer", map[string]any{"salary": 1000})
+	waiter := f.employee("Waiter", map[string]any{"salary": 2000, "department_id": counter})
+	move := func(who, from, to string) {
+		f.call(flowRunner, "changeEmployeeJob", map[string]any{"employee_id": who, "effective_from": from, "department_id": to, "reason": "Transfer"})
+	}
+	run := f.run(payJune)
+	move(waiter, "2026-06-28", office)
+	f.today("2026-07-02")
+	move(cook, "2026-07-01", counter)
+	move(newcomer, "2026-07-01", counter)
+	move(cook, "2026-07-02", office)
+	f.approveRun(run["id"])
+
+	rows, err := f.db.Query(f.ctx, `SELECT COALESCE(l.cost_center_id, ''), SUM(l.debit - l.credit)::float8 FROM transaction_ledgers l JOIN journals j ON j.id = l.journal_id
+		JOIN chart_of_accounts a ON a.id = l.account_id WHERE j.company_id = $1 AND j.dedupe_key = $2 AND a.account_type = 'expense' GROUP BY 1`, f.companyID, "payroll-run:"+run["id"].(string))
+	require.NoError(t, err)
+	defer rows.Close()
+	booked := map[string]float64{}
+	for rows.Next() {
+		var center string
+		var amount float64
+		require.NoError(t, rows.Scan(&center, &amount))
+		booked[center] = amount
+	}
+	require.NoError(t, rows.Err())
+	require.Equal(t, map[string]float64{kitchenCosts: 3000, officeCosts: 2000, "": 1000}, booked)
+	require.NotContains(t, booked, counterCosts)
+}

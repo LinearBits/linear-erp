@@ -112,7 +112,7 @@ func (p *payrollRunPort) finalizeApproval(ctx context.Context, req payrolltypes.
 		return payrolltypes.PayrollRunResult{}, apperr.Validation("payroll run has no payslips to approve; cancel it instead")
 	}
 
-	costs, err := departmentCosts(ctx, crud, req.CompanyID, payslips, totals)
+	costs, err := departmentCosts(ctx, crud, p.pool, req.TenantID, req.CompanyID, run, payslips, totals)
 	if err != nil {
 		return payrolltypes.PayrollRunResult{}, err
 	}
