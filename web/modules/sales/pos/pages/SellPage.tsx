@@ -6,9 +6,11 @@ import { useQueryParam } from '@erp/hooks/useQueryParam';
 import { useViewMode } from '@erp/hooks/useScreenPref';
 import { isTypingTarget } from '@erp/components/pageKeys';
 import { useUnsavedChanges } from '@erp/components/UnsavedChanges';
-import { AgeCheckSheet } from '../components/AgeCheckSheet';
+import { SaleAgeCheck } from '../components/AgeCheckSheet';
 import { CartPanel } from '../components/CartPanel';
-import { HospitalityBar } from '../components/HospitalityBar';
+import { OnlineOrdersButton, OnlineOrdersWaiting } from '../components/OnlineOrderNotes';
+import { OnlineOrdersSheet } from '../components/OnlineOrdersSheet';
+import { OrderHead } from '../components/OrderHead';
 import { ProductSearch } from '../components/ProductSearch';
 import { RegisterBar, type RegisterStation } from '../components/RegisterBar';
 import { RegisterScreen, type RegisterView } from '../components/RegisterScreen';
@@ -22,6 +24,7 @@ import { useKitchenOrder } from '../components/useKitchenOrder';
 import { useLineKeypad } from '../components/useLineKeypad';
 import { useLineRemoval } from '../components/useLineRemoval';
 import { useLineUnits } from '../components/useLineUnits';
+import { useOnlineOrders } from '../components/useOnlineOrders';
 import { useOrderInHand } from '../components/useOrderInHand';
 import { usePanelNotice } from '../components/usePanelNotice';
 import { useScanToSale, type ScannedItem } from '../components/useScanToSale';
@@ -36,7 +39,7 @@ import { addToCart, itemsInCart, markFired, setLineQuantity } from '../lib/cart'
 import { GIFT_CARDS_OFFLINE } from '../lib/giftCardSale';
 import { TRACKED_OFFLINE, withTracks } from '../lib/lineTracking';
 import { measuredUnit, quantitiesByProduct, sellsPastStock } from '../lib/measured';
-import { oftenSold, recordSold } from '../lib/oftenSold';
+import { recordSold, useOftenSold } from '../lib/oftenSold';
 import type { ParkedCart } from '../lib/parked';
 import { recordPosProductClick } from '../lib/posRegisterApi';
 import { cartLineOf } from '../lib/saleLine';
@@ -87,6 +90,8 @@ export default function SellPage({
   const [confirming, setConfirming] = useState<SellConfirming | null>(null);
   const [clearKey, setClearKey] = useState(0);
   const [offlinePendingCount, setOfflinePendingCount] = useOfflinePending(registerId);
+  const web = useOnlineOrders(registerId || (terminalRegisterId ?? ''), hospitalityMode && online);
+  const openOnlineOrders = () => setPanel({ kind: 'online-orders' });
   const kitchen = useKitchenOrder({
     enabled: hospitalityMode,
     session,
@@ -213,6 +218,7 @@ export default function SellPage({
     verifiedAge: age.verifiedAge,
     orderType: kitchen.orderType,
     salesRepId: order.salesRepId,
+    onlineOrder: order.onlineOrder,
     kitchen: hospitalityMode ? kitchen.settlement : undefined,
     onCompleted: (saleId) => {
       recordSold(
@@ -220,6 +226,7 @@ export default function SellPage({
         lines.filter((l) => !l.giftCard).map((l) => l.productId),
       );
       if (hospitalityMode) kitchen.settle(saleId);
+      if (order.onlineOrder) web.reload();
     },
     onRefused: () => {
       prices.reload();
@@ -240,20 +247,23 @@ export default function SellPage({
   });
   const { receipt, lastSaleId } = checkout;
   useUnsavedChanges(lines.length > 0 && receipt === null);
+  const sessionId = session ? String(session.id ?? '') : '';
+  const inHand = {
+    lines,
+    discount: order.discount,
+    customerId,
+    couponCode,
+    exchangeCredit,
+    table: kitchen.table,
+    ticketIds: kitchen.ticketIds,
+    orderType: kitchen.orderType,
+    salesRepId: order.salesRepId,
+    onlineOrder: order.onlineOrder,
+  };
   useCartDraft({
     registerId,
-    sessionId: session ? String(session.id ?? '') : '',
-    draft: {
-      lines,
-      discount: order.discount,
-      customerId,
-      couponCode,
-      exchangeCredit,
-      table: kitchen.table,
-      ticketIds: kitchen.ticketIds,
-      orderType: kitchen.orderType,
-      salesRepId: order.salesRepId,
-    },
+    sessionId,
+    draft: inHand,
     // A failed payment that may have booked is not kept: a reload would offer the
     // cart again under a new idempotency key and could book it twice.
     keep: receipt === null && !checkout.busy && !checkout.unsettled,
@@ -281,19 +291,11 @@ export default function SellPage({
 
   const parking = useSaleParking({
     registerId,
-    sessionId: session ? String(session.id ?? '') : '',
+    sessionId,
     sale: {
-      lines,
-      discount: order.discount,
-      customerId,
+      ...inHand,
       customerName: shopperName,
       total: (totals ?? estimate?.totals)?.total ?? 0,
-      couponCode,
-      exchangeCredit,
-      table: kitchen.table,
-      ticketIds: kitchen.ticketIds,
-      orderType: kitchen.orderType,
-      salesRepId: order.salesRepId,
     },
     onRestore: resumeCart,
     onClear: clearCart,
@@ -336,11 +338,7 @@ export default function SellPage({
     onPay: () => payment.open(),
     onPark: () => void parking.park(),
   });
-  // The usual products are read once per sale, so the tiles do not move while one is rung up.
-  const usual = useMemo(
-    () => (order.generation >= 0 ? oftenSold(registerId) : []),
-    [registerId, order.generation],
-  );
+  const usual = useOftenSold(registerId, order.generation);
   const overlays = (
     <>
       <SellPanels
@@ -391,6 +389,16 @@ export default function SellPage({
           setPanel({ kind: 'z-report', session: closed });
         }}
         onOfflineCount={setOfflinePendingCount}
+        onlineOrders={
+          <OnlineOrdersSheet
+            online={online}
+            web={web}
+            shift={sessionId ? { registerId, sessionId } : null}
+            parking={parking}
+            inHand={order.onlineOrder}
+            onClose={() => setPanel(null)}
+          />
+        }
       />
       <SellConfirm
         confirming={confirming}
@@ -400,17 +408,7 @@ export default function SellPage({
         onClear={clearCart}
         onClose={() => setConfirming(null)}
       />
-      {asksAge && (
-        <AgeCheckSheet
-          minAge={age.minAge}
-          items={age.items}
-          onConfirm={() => {
-            age.confirm();
-            focusSearch();
-          }}
-          onClose={age.putOffCheck}
-        />
-      )}
+      {asksAge && <SaleAgeCheck age={age} onConfirmed={focusSearch} />}
       {notice}
     </>
   );
@@ -431,6 +429,7 @@ export default function SellPage({
         paired={station !== undefined}
         onPick={till.pick}
       >
+        <OnlineOrdersWaiting web={web} onOpen={openOnlineOrders} />
         {overlays}
       </TillStart>
     );
@@ -462,7 +461,9 @@ export default function SellPage({
           detail={String(session['cashier_name'] ?? '').trim()}
           station={station}
           onExit={till.leave}
-          orderTitle={kitchen.table?.label || shopperName || 'This order'}
+          orderTitle={
+            kitchen.table?.label || order.onlineOrder?.number || shopperName || 'This order'
+          }
           orderCount={count}
           carts={parking.carts}
           money={money}
@@ -472,6 +473,7 @@ export default function SellPage({
           online={online}
           offlinePending={offlinePendingCount}
           onOfflineQueue={() => setPanel({ kind: 'offline-queue' })}
+          onlineOrders={<OnlineOrdersButton web={web} onOpen={openOnlineOrders} />}
           onReturn={can('pos:access') ? () => setPanel({ kind: 'return' }) : null}
           onOrders={can('pos:access') ? () => setPanel({ kind: 'orders' }) : null}
           onCash={
@@ -489,14 +491,13 @@ export default function SellPage({
       }
       above={
         hospitalityMode && (
-          <div className="border-b border-edge p-2">
-            <HospitalityBar
-              kitchen={kitchen}
-              hasLines={lines.length > 0}
-              onPickTable={() => setPanel({ kind: 'table-floor' })}
-              onSplitCheck={() => setPanel({ kind: 'split-check' })}
-            />
-          </div>
+          <OrderHead
+            kitchen={kitchen}
+            order={order}
+            total={priced ? shownTotal : undefined}
+            money={money}
+            onPanel={setPanel}
+          />
         )
       }
       products={

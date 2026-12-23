@@ -1,3 +1,5 @@
+import { useMemo } from 'react';
+
 /**
  * The products this browser rings up most on a register, so the till can put
  * them one tap away. Only a convenience: it is kept in local storage, and a
@@ -48,4 +50,9 @@ export function oftenSold(registerId: string, limit = 24): readonly string[] {
   return ranked(read(registerId))
     .slice(0, limit)
     .map(([id]) => id);
+}
+
+/** The usual products, read once per sale, so the tiles do not move while one is rung up. */
+export function useOftenSold(registerId: string, sale: number): readonly string[] {
+  return useMemo(() => (sale >= 0 ? oftenSold(registerId) : []), [registerId, sale]);
 }

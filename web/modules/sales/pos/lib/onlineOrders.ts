@@ -1,0 +1,162 @@
+import type { ErpFieldOption, ErpRecord } from '@erp/kit/entity';
+import { callErpFunction, fetchEntitiesById } from '@erp-platform/api/client';
+import { cartLineSignatureKey, type CartLine } from './cart';
+import { newIdempotencyKey } from './checkout';
+import type { ParkedCart } from './parked';
+import { POS_PRODUCT_FIELDS, POS_VARIANT_FIELDS } from './posCatalogReads';
+import { cartLineOf } from './saleLine';
+import type { OrderType } from './tableService';
+
+/**
+ * Orders guests send from the company's ordering page. The server prices them
+ * and decides who may deal with them; the till shows, answers, and takes their
+ * money through its ordinary cart. None of it works offline.
+ */
+
+export interface OnlineOrderLine {
+  readonly product_id: string;
+  readonly variant_id?: string | undefined;
+  readonly name: string;
+  readonly quantity: number;
+  readonly modifiers?:
+    | readonly { readonly id: string; readonly name: string; readonly price_delta: number }[]
+    | null
+    | undefined;
+  readonly note?: string | undefined;
+  readonly gross: number;
+  readonly delivery_fee?: boolean | undefined;
+}
+
+export interface OnlineOrder {
+  readonly id: string;
+  readonly number: string;
+  readonly status: string;
+  readonly order_type: OrderType;
+  readonly guest_name: string;
+  readonly phone: string;
+  readonly address?: string | undefined;
+  readonly note?: string | undefined;
+  readonly lines: readonly OnlineOrderLine[];
+  readonly currency: string;
+  readonly total: number;
+  readonly created_at: string;
+  readonly wanted_at?: string | undefined;
+  readonly ready_at?: string | undefined;
+  readonly kitchen_ticket_id?: string | undefined;
+}
+
+export interface OnlineOrderList {
+  /** The company takes online orders now. */
+  readonly open: boolean;
+  readonly prep_minutes: number;
+  readonly orders: readonly OnlineOrder[];
+}
+
+export const MAX_MINUTES = 600;
+export const MAX_REASON = 200;
+
+const STATUSES: Readonly<Record<string, ErpFieldOption>> = {
+  new: { value: 'new', label: 'New', tone: 'warn' },
+  accepted: { value: 'accepted', label: 'Being made', tone: 'accent' },
+  ready: { value: 'ready', label: 'Ready', tone: 'good' },
+};
+
+export function onlineOrderStatus(order: Pick<OnlineOrder, 'status'>): ErpFieldOption {
+  return STATUSES[order.status] ?? { value: order.status, label: order.status };
+}
+
+/** The orders one till can take; without a till, those of every branch the caller works in. */
+export function listOnlineOrders(
+  registerId: string,
+  signal?: AbortSignal,
+): Promise<OnlineOrderList> {
+  return callErpFunction<OnlineOrderList>('listOnlineOrders', { register_id: registerId }, signal);
+}
+
+/** The till that deals with an order, and the shift run on it. */
+export interface TillShift {
+  readonly registerId: string;
+  readonly sessionId: string;
+}
+
+const on = (shift: TillShift, order: OnlineOrder) => ({
+  register_id: shift.registerId,
+  session_id: shift.sessionId,
+  order_id: order.id,
+});
+
+/** Accepts an order and sends it to the kitchen. No minutes: ready at the time the guest asked for. */
+export function acceptOnlineOrder(shift: TillShift, order: OnlineOrder, minutes: number) {
+  return callErpFunction<{
+    readonly ticket: ErpRecord;
+    readonly items: readonly ErpRecord[] | null;
+  }>('acceptOnlineOrder', { ...on(shift, order), minutes });
+}
+
+export function declineOnlineOrder(shift: TillShift, order: OnlineOrder, reason: string) {
+  return callErpFunction('declineOnlineOrder', { ...on(shift, order), reason });
+}
+
+export function markOnlineOrderReady(shift: TillShift, order: OnlineOrder) {
+  return callErpFunction('markOnlineOrderReady', on(shift, order));
+}
+
+/**
+ * The order as a cart that was put aside: today's products with the options the
+ * guest chose, all of it already at the kitchen. The till prices it again.
+ */
+export async function cartOfOrder(order: OnlineOrder, registerId: string): Promise<ParkedCart> {
+  const variantIds = order.lines.flatMap((l) => (l.variant_id ? [l.variant_id] : []));
+  const [products, variants] = await Promise.all([
+    fetchEntitiesById(
+      'Product',
+      order.lines.map((l) => l.product_id),
+      undefined,
+      POS_PRODUCT_FIELDS,
+    ),
+    variantIds.length > 0
+      ? fetchEntitiesById('ProductVariant', variantIds, undefined, POS_VARIANT_FIELDS)
+      : [],
+  ]);
+  const lines = new Map<string, CartLine>();
+  for (const ordered of order.lines) {
+    const product = products.find((row) => row.id === ordered.product_id);
+    const variant = ordered.variant_id
+      ? variants.find((row) => row.id === ordered.variant_id)
+      : null;
+    if (!product || variant === undefined) {
+      throw new Error(
+        `${ordered.name} is no longer sold at this till. Ring the order up by hand, then cancel it here.`,
+      );
+    }
+    const modifiers = (ordered.modifiers ?? []).map((m) => ({
+      id: m.id,
+      name: m.name,
+      priceDelta: m.price_delta,
+    }));
+    const line: CartLine = {
+      ...cartLineOf({ product, variant, quantity: ordered.quantity }),
+      name: ordered.name,
+      ...(modifiers.length > 0 ? { modifiers } : {}),
+      ...(ordered.note ? { kitchenNotes: ordered.note } : {}),
+      firedQuantity: ordered.quantity,
+    };
+    const key = cartLineSignatureKey(line);
+    const same = lines.get(key);
+    const quantity = line.quantity + (same?.quantity ?? 0);
+    lines.set(key, { ...line, key, quantity, firedQuantity: quantity });
+  }
+  return {
+    id: newIdempotencyKey('cart'),
+    registerId,
+    label: '',
+    parkedAt: new Date().toISOString(),
+    customerId: '',
+    customerName: '',
+    lines: [...lines.values()],
+    discount: null,
+    orderType: order.order_type,
+    ...(order.kitchen_ticket_id ? { ticketIds: [order.kitchen_ticket_id] } : {}),
+    onlineOrder: { id: order.id, number: order.number, total: order.total },
+  };
+}

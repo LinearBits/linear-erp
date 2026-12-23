@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react';
 import type { CartDiscount, CartLine } from './cart';
 import {
   parseParked,
+  type OnlineOrderRef,
   type ParkedCart,
   type ParkedExchangeCredit,
   type ParkedTable,
@@ -26,6 +27,7 @@ export interface CartDraft {
   readonly ticketIds?: readonly string[] | undefined;
   readonly orderType?: OrderType | undefined;
   readonly salesRepId?: string | undefined;
+  readonly onlineOrder?: OnlineOrderRef | null | undefined;
 }
 
 export function cartDraftKey(registerId: string): string {
@@ -51,6 +53,7 @@ export function serializeCartDraft(
     ...(draft.ticketIds && draft.ticketIds.length > 0 ? { ticketIds: draft.ticketIds } : {}),
     ...(draft.orderType ? { orderType: draft.orderType } : {}),
     ...(draft.salesRepId ? { salesRepId: draft.salesRepId } : {}),
+    ...(draft.onlineOrder ? { onlineOrder: draft.onlineOrder } : {}),
   });
 }
 
@@ -114,6 +117,7 @@ export function useCartDraft({
     ticketIds,
     orderType,
     salesRepId,
+    onlineOrder,
   } = draft;
 
   useEffect(() => {
@@ -148,6 +152,7 @@ export function useCartDraft({
             ticketIds,
             orderType,
             salesRepId,
+            onlineOrder,
           }),
         );
       } else {
@@ -169,5 +174,6 @@ export function useCartDraft({
     ticketIds,
     orderType,
     salesRepId,
+    onlineOrder,
   ]);
 }

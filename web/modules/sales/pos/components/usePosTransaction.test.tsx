@@ -285,6 +285,22 @@ describe('POS transaction acknowledgement', () => {
     ]);
   });
 
+  it('names the online order a sale pays for', async () => {
+    const onlineOrder = { id: 'o1', number: 'WEB-7', total: 10 };
+    const { result } = renderHook(() => useCheckout({ ...saleProps(), onlineOrder }));
+    api.call.mockResolvedValueOnce({ sale_id: 'sale-1', total: 10 });
+    await act(() => result.current.complete(tenders, summary, 'Rush'));
+    expect(api.call.mock.calls[0]?.[1]).toMatchObject({
+      online_order_id: 'o1',
+      notes: 'Online order WEB-7 · Rush',
+    });
+    cleanup();
+    const plain = renderHook(() => useCheckout(saleProps()));
+    api.call.mockResolvedValueOnce({ sale_id: 'sale-2', total: 10 });
+    await act(() => plain.result.current.complete(tenders, summary, ''));
+    expect(api.call.mock.calls[1]?.[1]).not.toHaveProperty('online_order_id');
+  });
+
   it('queues a hospitality sale offline with the tickets and table it has to settle', async () => {
     const stored = new Map<string, string>();
     vi.stubGlobal('indexedDB', undefined);

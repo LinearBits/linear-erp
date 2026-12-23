@@ -198,6 +198,7 @@ export function RegisterBar({
   online,
   offlinePending,
   onOfflineQueue,
+  onlineOrders,
   onReturn,
   onOrders,
   onCash,
@@ -223,6 +224,8 @@ export function RegisterBar({
   readonly online: boolean;
   readonly offlinePending: number;
   readonly onOfflineQueue: () => void;
+  /** The way to the orders guests sent, on a till that gets them. */
+  readonly onlineOrders?: ReactNode;
   readonly onReturn: (() => void) | null;
   /** Money for sales orders, and goods set aside. */
   readonly onOrders: (() => void) | null;
@@ -392,6 +395,7 @@ export function RegisterBar({
             : 'Offline'}
         </Btn>
       )}
+      {onlineOrders}
       {onReturn && (
         <Btn
           variant="ghost"

@@ -1,7 +1,7 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useToast } from '@linearbits/sdk/ui';
 import { replaceCartLine, type CartDiscount, type CartLine } from '../lib/cart';
-import type { ParkedCart } from '../lib/parked';
+import type { OnlineOrderRef, ParkedCart } from '../lib/parked';
 import type { ExchangeCreditSelection } from './ReturnSheet';
 
 /**
@@ -19,7 +19,13 @@ export function useOrderInHand() {
   const [couponCode, setCouponCode] = useState('');
   const [salesRepId, setSalesRepId] = useState('');
   const [exchangeCredit, setExchangeCredit] = useState<ExchangeCreditSelection | null>(null);
+  const [onlineOrder, setOnlineOrder] = useState<OnlineOrderRef | null>(null);
   const [selectedKey, setSelectedKey] = useState<string | null>(null);
+  // Emptied by hand, the next sale is somebody else's: it must not finish the online order.
+  const empty = lines.length === 0;
+  useEffect(() => {
+    if (empty) setOnlineOrder(null);
+  }, [empty]);
   // Without a pick it is the last line rung up. Once the picked line is gone it is none, so
   // nothing typed next lands on another line.
   const selected =
@@ -39,6 +45,10 @@ export function useOrderInHand() {
     setSalesRepId,
     exchangeCredit,
     setExchangeCredit,
+    /** The online order this sale pays for. */
+    onlineOrder,
+    /** Sells what is in the cart as an ordinary sale; the online order stays open. */
+    releaseOnlineOrder: () => setOnlineOrder(null),
     selected,
     setSelectedKey,
     /** Puts a resumed cart in hand, or an empty order. */
@@ -50,6 +60,7 @@ export function useOrderInHand() {
       setCouponCode(cart?.couponCode ?? '');
       setSalesRepId(cart?.salesRepId ?? '');
       setExchangeCredit(cart?.exchangeCredit ?? null);
+      setOnlineOrder(cart?.onlineOrder ?? null);
       setSelectedKey(null);
     },
     /** An edited line can merge into another; the pick follows it. */

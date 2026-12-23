@@ -34,6 +34,14 @@ export interface ParkedExchangeCredit {
   readonly customerId?: string | undefined;
 }
 
+/** The online order a cart was made from, finished by the sale that pays for it. */
+export interface OnlineOrderRef {
+  readonly id: string;
+  readonly number: string;
+  /** What the guest was told it costs. */
+  readonly total: number;
+}
+
 export interface ParkedCart {
   readonly id: string;
   readonly registerId: string;
@@ -55,6 +63,7 @@ export interface ParkedCart {
   readonly orderType?: OrderType | undefined;
   /** Who sold the order, when that is not the cashier. */
   readonly salesRepId?: string | undefined;
+  readonly onlineOrder?: OnlineOrderRef | undefined;
   readonly server?:
     | {
         readonly state: 'pending' | 'confirmed';
@@ -222,6 +231,14 @@ function parseExchangeCredit(raw: unknown): ParkedExchangeCredit | undefined {
   };
 }
 
+function parseOnlineOrder(raw: unknown): OnlineOrderRef | undefined {
+  if (!raw || typeof raw !== 'object') return undefined;
+  const row = raw as Record<string, unknown>;
+  const id = text(row['id']);
+  const total = finite(row['total']);
+  return id && total !== null ? { id, number: text(row['number']), total } : undefined;
+}
+
 /**
  * What a parked order carries besides its lines, read from this
  * browser's copy or the server row's `order_context`; absent fields are left out.
@@ -230,7 +247,13 @@ export function parkedOrderContext(
   raw: unknown,
 ): Pick<
   ParkedCart,
-  'couponCode' | 'exchangeCredit' | 'table' | 'ticketIds' | 'orderType' | 'salesRepId'
+  | 'couponCode'
+  | 'exchangeCredit'
+  | 'table'
+  | 'ticketIds'
+  | 'orderType'
+  | 'salesRepId'
+  | 'onlineOrder'
 > {
   if (!raw || typeof raw !== 'object') return {};
   const row = raw as Readonly<Record<string, unknown>>;
@@ -242,6 +265,7 @@ export function parkedOrderContext(
     : [];
   const orderType = parseOrderType(row['orderType']);
   const salesRepId = text(row['salesRepId']).trim();
+  const onlineOrder = parseOnlineOrder(row['onlineOrder']);
   return {
     ...(couponCode ? { couponCode } : {}),
     ...(exchangeCredit ? { exchangeCredit } : {}),
@@ -249,6 +273,7 @@ export function parkedOrderContext(
     ...(ticketIds.length > 0 ? { ticketIds } : {}),
     ...(orderType ? { orderType } : {}),
     ...(salesRepId ? { salesRepId } : {}),
+    ...(onlineOrder ? { onlineOrder } : {}),
   };
 }
 
@@ -297,10 +322,11 @@ export function removeParked(list: readonly ParkedCart[], id: string): readonly 
   return list.filter((c) => c.id !== id);
 }
 
-/** A cashier-facing name: their label, else the table, else the customer, else the first item. */
+/** A cashier-facing name: their label, the table, the online order, the customer, or the first item. */
 export function parkedTitle(cart: ParkedCart): string {
   if (cart.label.trim()) return cart.label.trim();
   if (cart.table?.label.trim()) return cart.table.label.trim();
+  if (cart.onlineOrder) return `Online ${cart.onlineOrder.number}`;
   if (cart.customerName.trim()) return cart.customerName.trim();
   const first = cart.lines[0]?.name ?? 'Cart';
   return cart.lines.length > 1 ? `${first} + ${cart.lines.length - 1} more` : first;

@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { act, cleanup, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { MAX_PARKED, parkedStorageKey, type ParkedCart } from './parked';
+import { MAX_PARKED, parkedStorageKey, parkedTitle, type ParkedCart } from './parked';
 import { useSaleParking } from './useSaleParking';
 
 const api = vi.hoisted(() => ({
@@ -100,6 +100,40 @@ describe('parked sale preservation', () => {
     expect(input.onRestore).toHaveBeenCalledWith(
       expect.objectContaining({ couponCode: 'SAVE10', table, ticketIds: ['kt-1'] }),
     );
+  });
+
+  it('parks the online order a sale pays for, and puts one in hand without losing the sale', async () => {
+    const input = props();
+    const onlineOrder = { id: 'o1', number: 'WEB-7', total: 220 };
+    const { result, rerender } = renderHook(
+      (p: Parameters<typeof useSaleParking>[0]) => useSaleParking(p),
+      { initialProps: { ...input, sale: { ...input.sale, onlineOrder } } },
+    );
+    await act(() => result.current.park());
+    expect(result.current.carts[0]).toMatchObject({ onlineOrder });
+    expect(parkedTitle(result.current.carts[0]!)).toBe('Online WEB-7');
+
+    const next = { ...cart('web'), onlineOrder };
+    const bring = () => {
+      let done = false;
+      act(() => {
+        done = result.current.bring(next);
+      });
+      return done;
+    };
+    rerender({ ...input, kitchenBusy: true });
+    expect(bring()).toBe(false);
+    expect(input.onRestore).not.toHaveBeenCalled();
+    rerender(input);
+    expect(bring()).toBe(true);
+    expect(input.onRestore).toHaveBeenCalledExactlyOnceWith(next);
+    expect(result.current.carts).toHaveLength(2);
+
+    vi.spyOn(window.localStorage, 'setItem').mockImplementation(() => {
+      throw Error('Quota exceeded');
+    });
+    expect(bring()).toBe(false);
+    expect(input.onRestore).toHaveBeenCalledTimes(1);
   });
 
   it('keeps the exchange credit with the order it pays for', async () => {

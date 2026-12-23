@@ -274,6 +274,8 @@ export function buildCheckoutPayload(input: {
   readonly orderType?: OrderType | undefined;
   /** Who sold it, when that is not the cashier. */
   readonly salesRepId?: string | undefined;
+  /** The online order this sale pays for. */
+  readonly onlineOrderId?: string | undefined;
   readonly formatAmount: (n: number) => string;
   readonly idempotencyKey: string;
 }): Record<string, unknown> {
@@ -393,6 +395,7 @@ export function buildCheckoutPayload(input: {
     ...(input.verifiedAge ? { verified_age: input.verifiedAge } : {}),
     ...(input.orderType ? { order_type: input.orderType } : {}),
     ...(input.salesRepId ? { sales_rep_id: input.salesRepId } : {}),
+    ...(input.onlineOrderId ? { online_order_id: input.onlineOrderId } : {}),
     ...(input.orderType && totals.serviceCharge
       ? { service_charge: totals.serviceCharge.amount }
       : {}),

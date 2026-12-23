@@ -5,6 +5,7 @@ import { useErpCompany } from '@erp/hooks/useErpSession';
 import { Sheet } from '@erp/components/Sheet';
 import { latestBirthDate } from '../lib/ageCheck';
 import { businessDay } from '../lib/endOfDay';
+import type { useAgeCheck } from './useAgeCheck';
 
 /**
  * Asks the cashier to look at the buyer's ID. The birth date itself is never typed or
@@ -56,5 +57,26 @@ export function AgeCheckSheet({
         </p>
       </div>
     </Sheet>
+  );
+}
+
+/** The check the sale in hand waits for. */
+export function SaleAgeCheck({
+  age,
+  onConfirmed,
+}: {
+  readonly age: ReturnType<typeof useAgeCheck>;
+  readonly onConfirmed: () => void;
+}) {
+  return (
+    <AgeCheckSheet
+      minAge={age.minAge}
+      items={age.items}
+      onConfirm={() => {
+        age.confirm();
+        onConfirmed();
+      }}
+      onClose={age.putOffCheck}
+    />
   );
 }
