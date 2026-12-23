@@ -11,6 +11,17 @@ const failing = new Set<string>();
 const lastErrors = new Map<string, string>();
 const refused = new Set<string>();
 let waitingItems: Record<string, unknown>[] = [];
+const STAND_INS = 'operations:inbox:stand-ins';
+const NO_STAND_INS = {
+  today: '2026-12-24',
+  items: [] as Record<string, unknown>[],
+  people: [
+    { id: 'me', name: 'Amal', can_name_for: true },
+    { id: 'omar', name: 'Omar', can_name_for: false },
+  ],
+  record_types: ['purchase_order', 'expense'],
+};
+let standIns = NO_STAND_INS;
 const request = (id: string, type: string, createdAt = '2026-12-01T09:00:00Z') => ({
   id,
   entity_type: type,
@@ -32,6 +43,8 @@ vi.mock('@erp-platform/api/useErpResource', () => ({
   useErpResource: (key: string | null) => {
     const failed = key !== null && failing.has(key);
     const items = key === WAITING ? waitingItems : [];
+    if (key === STAND_INS)
+      return { data: standIns, error: null, loading: false, lastError: null, reload: vi.fn() };
     return {
       data:
         key && !failed
@@ -59,7 +72,7 @@ vi.mock('@erp/hooks/useErpSession', () => ({
   useErpCan: () => (permission: string) => !denied.has(permission),
 }));
 vi.mock('@erp/hooks/useErpActionContext', () => ({
-  useErpViewer: () => ({}),
+  useErpViewer: () => ({ userId: 'me' }),
   useActionAvailable: () => () => true,
 }));
 vi.mock('@erp/components/ErpPage', () => ({
@@ -111,6 +124,7 @@ afterEach(() => {
   denied.clear();
   reloads.clear();
   waitingItems = [];
+  standIns = NO_STAND_INS;
   decideCall.mockClear();
 });
 
@@ -129,6 +143,62 @@ function renderInbox(path: string) {
 }
 
 describe('ApprovalsInboxPage', () => {
+  it('names a stand-in for the days away', async () => {
+    renderInbox('/erp/operations/inbox');
+    fireEvent.click(screen.getByRole('button', { name: 'Stand-ins' }));
+    expect(where()).toContain('stand-in=');
+    fireEvent.click(screen.getByRole('button', { name: 'Name a stand-in' }));
+    expect(screen.queryByLabelText(/Who is away/)).toBeNull();
+    const save = () => fireEvent.click(screen.getByRole('button', { name: 'Name the stand-in' }));
+    save();
+    expect(screen.getByText('Choose who stands in.')).toBeTruthy();
+    fireEvent.change(screen.getByLabelText(/Who stands in/), { target: { value: 'omar' } });
+    fireEvent.change(screen.getByLabelText(/Last day/), { target: { value: '2027-01-03' } });
+    fireEvent.click(screen.getByLabelText('Purchase order'));
+    await act(async () => {
+      save();
+      await Promise.resolve();
+    });
+    expect(decideCall).toHaveBeenCalledWith('saveApprovalStandIn', {
+      approver_id: 'me',
+      stand_in_id: 'omar',
+      starts_on: '2026-12-24',
+      ends_on: '2027-01-03',
+      record_types: ['purchase_order'],
+    });
+  });
+
+  it('says for whom a request is decided, and hands a stand-in back', async () => {
+    standIns = {
+      ...NO_STAND_INS,
+      items: [
+        {
+          id: 's1',
+          approver_id: 'omar',
+          approver_name: 'Omar',
+          stand_in_id: 'me',
+          stand_in_name: 'Amal',
+          starts_on: '2026-12-20',
+          ends_on: '2026-12-30',
+          record_types: [],
+          state: 'active',
+          can_change: true,
+        },
+      ],
+    };
+    waitingItems = [{ ...request('a', 'expense'), decides_for: 'omar' }];
+    renderInbox('/erp/operations/inbox');
+    expect(screen.getByText('You decide this for Omar.')).toBeTruthy();
+    expect(screen.getByText(/^You decide for Omar until/)).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'See stand-ins' }));
+    expect(screen.queryByRole('button', { name: 'Change' })).toBeNull();
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Hand back now' }));
+      await Promise.resolve();
+    });
+    expect(decideCall).toHaveBeenCalledWith('endApprovalStandIn', { id: 's1' });
+  });
+
   it('shows a failed waiting read as the compact row in place of the figures', () => {
     failing.add(WAITING);
     renderInbox('/erp/operations/inbox?box=decided');

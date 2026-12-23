@@ -15,6 +15,8 @@ export interface InboxRequest {
   readonly status: string;
   readonly createdAt: string;
   readonly progress: ChainProgress | null;
+  /** The absent approver the viewer would decide it for, or ''. */
+  readonly decidesFor: string;
 }
 
 export type InboxBox = 'waiting' | 'decided' | 'mine';
@@ -38,6 +40,7 @@ function toRequest(row: ErpRecord, now: Date, withChain: boolean): InboxRequest 
     status: text(row['status']).toLowerCase() || 'pending',
     createdAt: text(row['created_at']),
     progress: withChain ? readChainProgress(row, now) : null,
+    decidesFor: text(row['decides_for']),
   };
 }
 

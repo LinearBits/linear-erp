@@ -1,7 +1,9 @@
 import { type ErpRecord } from '@erp/kit/entity';
 import { callErpFunction, listEntities } from '@erp-platform/api/client';
 import { useReviewResource } from '@erp/components/useReviewResource';
+import { useErpResource } from '@erp-platform/api/useErpResource';
 import { newestFirst, type InboxBox } from '../lib/approvalInbox';
+import type { StandInList } from '../lib/standIns';
 
 const FIELDS = [
   'id',
@@ -17,6 +19,13 @@ const FIELDS = [
   'updated_at',
 ];
 export const WAITING_SIZE = 100;
+
+/** Who decides for whom, for somebody who may decide requests. */
+export function useStandIns(canApprove: boolean) {
+  return useErpResource(canApprove ? 'operations:inbox:stand-ins' : null, (signal) =>
+    callErpFunction<StandInList>('listApprovalStandIns', {}, signal),
+  );
+}
 
 export function useInboxReads(canView: boolean, box: InboxBox) {
   const waiting = useReviewResource(canView ? 'operations:inbox:waiting' : null, (signal) =>

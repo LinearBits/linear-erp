@@ -54,6 +54,9 @@ function requesterIds(record: ErpRecord): readonly string[] {
     .filter(Boolean);
 }
 
+/** The absent approver the viewer would decide the request for, or ''. */
+export const decidesFor = (record: ErpRecord): string => text(record['decides_for']);
+
 /**
  * Whether the viewer may approve or reject the request: not one they sent
  * (unless the server marks it `can_self_approve`, nobody else being able to),
@@ -68,7 +71,10 @@ export function mayDecideApproval(record: ErpRecord, ctx: ErpActionContext): boo
     isChainRequest(record) &&
     listOf(record['approvals']).some((entry) => {
       const decision = objectOf(entry);
-      return text(decision['approver_user_id']) === userId && Number(decision['stage']) === stage;
+      return (
+        [decision['approver_user_id'], decision['on_behalf_of']].map(text).includes(userId) &&
+        Number(decision['stage']) === stage
+      );
     })
   );
 }
@@ -93,6 +99,7 @@ const DECIDE_FIELDS = [
   'current_level',
   'required_approvers',
   'can_self_approve',
+  'decides_for',
 ];
 
 /**
@@ -113,6 +120,7 @@ const DECISION_ROWS: EntityRows = {
       stage: d['level'] ?? d['stage'] ?? null,
       decision: text(d['decision']) || (d['approved_at'] ? 'approved' : ''),
       by: text(d['approver_user_id']) || text(d['approved_by']),
+      for: text(d['on_behalf_of']),
       at: text(d['decided_at']) || text(d['approved_at']),
       reason: text(d['reason']) || text(d['comment']),
     };
@@ -130,6 +138,7 @@ const DECISION_ROWS: EntityRows = {
       ],
     },
     { key: 'by', label: 'By', type: 'ref', refEntity: 'User' },
+    { key: 'for', label: 'Standing in for', type: 'ref', refEntity: 'User' },
     { key: 'at', label: 'When', type: 'datetime' },
     { key: 'reason', label: 'Reason', type: 'text' },
   ],

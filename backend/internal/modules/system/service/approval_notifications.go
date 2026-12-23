@@ -7,6 +7,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"time"
 	"unicode"
 
 	"github.com/LinearBits/linear-erp/internal/domain/events"
@@ -152,6 +153,8 @@ func (n approvalNotifier) notifyApprovers(ctx context.Context, e events.Event, a
 		if recipients, err = n.approverUsers(ctx, tokens, nil); err != nil {
 			return err
 		}
+	} else if recipients, err = approvalchain.WithStandIns(ctx, n.deps.DB, recipients, conv.AsString(e.Payload["record_type"]), requesters, time.Now()); err != nil {
+		return err
 	}
 	copy := n.approvalCopy(ctx, e.Payload)
 	if stage := conv.ToInt(e.Payload["stage"]); stage > 0 {
@@ -198,10 +201,28 @@ func (n approvalNotifier) onDecided(ctx context.Context, e events.Event) error {
 		copy.params["reason"] = reason
 	}
 	copy.params["status"] = status
-	return n.notify(ctx, e, recipients, map[string]any{
+	if err := n.notify(ctx, e, recipients, map[string]any{
 		"title":   copy.record + titleSuffix,
 		"message": message,
-	}, approvalCopyPrefix+kind+".title", copy.messageKey(reason), copy.params)
+	}, approvalCopyPrefix+kind+".title", copy.messageKey(reason), copy.params); err != nil {
+		return err
+	}
+	return n.tellStoodInFor(ctx, e, row, recipients, copy, titleSuffix, message)
+}
+
+// tellStoodInFor tells the approvers whose stand-in decided a stage how the
+// request ended.
+func (n approvalNotifier) tellStoodInFor(ctx context.Context, e events.Event, row map[string]any, told []string, copy approvalCopy, titleSuffix, message string) error {
+	var away []string
+	for _, entry := range approvalchain.History(row) {
+		if id := conv.AsString(entry[approvalchain.HistoryOnBehalfKey]); id != "" && !slices.Contains(told, id) && !slices.Contains(away, id) {
+			away = append(away, id)
+		}
+	}
+	return n.notify(ctx, e, away, map[string]any{
+		"title":   copy.record + titleSuffix,
+		"message": message + ". Your stand-in decided for you.",
+	}, "", "", nil)
 }
 
 // decidedBySystem reports whether the request's closing decision was the

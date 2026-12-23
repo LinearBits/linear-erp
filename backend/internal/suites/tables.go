@@ -96,6 +96,7 @@ var tableOwners = map[string]string{
 	"approval_token_nonces":                        "system",
 	"code_revisions":                               "system",
 	"custom_field_definitions":                     "system",
+	"approval_stand_ins":                           "system",
 	"document_locks":                               "system",
 	"document_sequences":                           "system",
 	"event_outbox":                                 "system",
