@@ -51,6 +51,24 @@ describe('sales documents', () => {
     expect(lines[2]).toMatchObject({ name: 'Lamp', detail: 'LMP', net: 20, tax: 2 });
   });
 
+  it('lists a discounted till line at the price asked, as its PDF does', () => {
+    const item = { name: 'A', quantity: 2, unit_price: 80, line_total: 160, discount_total: 40 };
+    const sale = { items: [item], subtotal: 200, discount: 40, tax: 16, total: 176 };
+    expect(documentLines(sale)[0]).toMatchObject({ unitPrice: 100, discount: 0, net: 200 });
+    expect(documentTotals(DOCUMENT_SPECS.invoice, sale)).toMatchObject({
+      subtotal: 200,
+      discount: 40,
+      total: 176,
+    });
+    const taxed = { ...item, quantity: 1, unit_price: 50, line_total: 50, discount_total: 45 };
+    const inclusive = { items: [{ ...taxed, tax_total: 5 }], subtotal: 100, discount: 45, tax: 5 };
+    expect(documentLines({ ...inclusive, total: 55 })[0]).toMatchObject({
+      unitPrice: 100,
+      discount: 0,
+      net: 95,
+    });
+  });
+
   it('accepts items stored as a JSON string', () => {
     expect(
       documentLines({ items: '[{"product_name":"A","quantity":1,"unit_price":3}]' }),
