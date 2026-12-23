@@ -177,7 +177,7 @@ export function SettleSheet({
         >
           {serverError && <ErpFormError>{serverError}</ErpFormError>}
           <p className={cn(chromeText.sm, 'text-ink2')}>
-            {`What arrived was sold for ${formatMoney(arrivedValue(items), source.currency)}, before discounts and tax.`}
+            {`At the price it was sold for, what arrived comes to ${formatMoney(arrivedValue(items), source.currency)}. Any discount on it is taken off when you settle.`}
           </p>
           <fieldset className="m-0 flex flex-col gap-2 border-0 p-0">
             <legend className={cn(chromeText.sm, 'mb-1.5 p-0 font-medium text-ink')}>

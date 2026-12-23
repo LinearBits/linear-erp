@@ -70,12 +70,12 @@ func TestNoticeWordingAndEmail(t *testing.T) {
 	}
 	company := &collectionCompany{name: "Cairo Foods", settings: collectionsettings.Defaults()}
 	text := noticeWording(draft, company)
-	if text.subject != "Second notice: payment due to Cairo Foods" || !strings.Contains(text.message, "EGP 1250.00 and KWD 5.000") || !strings.Contains(text.message, "20 days late") || strings.Contains(text.message, "{") {
+	if text.subject != "Second notice: payment due to Cairo Foods" || !strings.Contains(text.message, "EGP 1,250.00 and KWD 5.000") || !strings.Contains(text.message, "20 days late") || strings.Contains(text.message, "{") {
 		t.Fatalf("standard wording: %q\n%s", text.subject, text.message)
 	}
 	company.settings.Messages[collections.StageSecondNotice] = "Dear {customer}: {amount}."
 	draft.Message = noticeWording(draft, company).message
-	if draft.Message != "Dear Tea & <Sons>: EGP 1250.00 and KWD 5.000." {
+	if draft.Message != "Dear Tea & <Sons>: EGP 1,250.00 and KWD 5.000." {
 		t.Fatalf("own wording: %q", draft.Message)
 	}
 	html, err := renderNoticeEmail(draft, company)

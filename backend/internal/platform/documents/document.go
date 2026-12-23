@@ -12,6 +12,7 @@ import (
 
 	"github.com/LinearBits/linear-erp/internal/pkg/companyday"
 	"github.com/LinearBits/linear-erp/internal/pkg/conv"
+	"github.com/LinearBits/linear-erp/internal/pkg/money"
 	"github.com/LinearBits/linear-erp/internal/pkg/postal"
 	"github.com/LinearBits/linear-erp/internal/platform/email"
 	"github.com/LinearBits/linear-erp/internal/platform/mailqueue"
@@ -192,9 +193,9 @@ func joinedBy(sep string, values ...string) string {
 	return strings.Join(kept, sep)
 }
 
-// Amount writes v with its currency and that currency's decimals: "EGP 1250.00".
+// Amount writes v with its currency and that currency's decimals: "EGP 1,250.00".
 func Amount(currency string, v float64, decimals int) string {
-	return strings.TrimSpace(currency + " " + strconv.FormatFloat(v, 'f', decimals, 64))
+	return strings.TrimSpace(currency + " " + money.Text(v, decimals))
 }
 
 // Quantity writes v without trailing zeros, and its unit when it has one to

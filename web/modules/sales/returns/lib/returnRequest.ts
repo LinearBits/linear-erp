@@ -292,7 +292,7 @@ export function outcomeHint(outcome: Outcome, till: boolean): string {
   }
 }
 
-/** What arrived, at the price it was sold for: before discounts and tax. */
+/** What arrived, at its price on the document, which holds the tax when that document's prices do. */
 export function arrivedValue(items: readonly RequestItem[]): number {
   return items.reduce(
     (sum, item) => sum + item.received.reduce((n, part) => n + part.quantity, 0) * item.unitPrice,

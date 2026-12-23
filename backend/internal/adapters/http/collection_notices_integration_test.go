@@ -98,7 +98,7 @@ func TestCollectionNoticeIsSentOnceAndKept(t *testing.T) {
 	require.Equal(t, "second_notice", draft["stage"])
 	require.Equal(t, "ap@bakery.example", draft["to"])
 	require.Equal(t, true, draft["email_ready"])
-	require.Contains(t, draft["message"], "1140.00")
+	require.Contains(t, draft["message"], "1,140.00")
 	totals := draft["totals"].([]any)
 	require.Len(t, totals, 1)
 	require.Len(t, totals[0].(map[string]any)["invoices"], 1, "an invoice not yet due is not asked for")
@@ -118,7 +118,7 @@ func TestCollectionNoticeIsSentOnceAndKept(t *testing.T) {
 	require.Equal(t, "ap@bakery.example", mailer.sent[0].to)
 	require.Equal(t, "Your late invoice", mailer.sent[0].subject)
 	require.Contains(t, mailer.sent[0].html, "please pay.")
-	require.Contains(t, mailer.sent[0].html, "1140.00")
+	require.Contains(t, mailer.sent[0].html, "1,140.00")
 	if _, err := send(nil); !apperr.IsConflict(err) {
 		t.Fatalf("the same notice again today = %v, want refused", err)
 	}

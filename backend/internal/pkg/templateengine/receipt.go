@@ -206,7 +206,7 @@ func receiptMoney(amount any, currency, label, sign string, _ *raymond.Options) 
 	if !ok {
 		return raymond.SafeString(raymond.Escape(fmt.Sprintf("%v %s", amount, currency)))
 	}
-	figure := sign + formatNumber(val, money.Decimals(currency))
+	figure := sign + money.Text(val, money.Decimals(currency))
 	if label == "" {
 		return raymond.SafeString(raymond.Escape(strings.TrimSpace(figure + " " + strings.ToUpper(strings.TrimSpace(currency)))))
 	}

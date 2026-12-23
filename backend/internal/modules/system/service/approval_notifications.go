@@ -12,6 +12,7 @@ import (
 
 	"github.com/LinearBits/linear-erp/internal/domain/events"
 	"github.com/LinearBits/linear-erp/internal/pkg/conv"
+	"github.com/LinearBits/linear-erp/internal/pkg/money"
 	"github.com/LinearBits/linear-erp/internal/platform/approvalchain"
 	"github.com/LinearBits/linear-erp/internal/platform/crud"
 	"github.com/LinearBits/linear-erp/internal/platform/db"
@@ -485,11 +486,11 @@ func approvalAmountLabel(recordType string, amount float64, currency string) str
 	case amountKindHours:
 		return countLabel(amount, "hour")
 	}
-	money := groupThousands(fmt.Sprintf("%.2f", amount))
+	text := money.Text(amount, 2)
 	if currency = strings.TrimSpace(currency); currency != "" {
-		return currency + " " + money
+		return currency + " " + text
 	}
-	return money
+	return text
 }
 
 func countLabel(n float64, unit string) string {
@@ -498,27 +499,6 @@ func countLabel(n float64, unit string) string {
 		unit += "s"
 	}
 	return s + " " + unit
-}
-
-// groupThousands puts commas in the whole part of "1234567.50".
-func groupThousands(s string) string {
-	whole, frac, _ := strings.Cut(s, ".")
-	sign := ""
-	if strings.HasPrefix(whole, "-") {
-		sign, whole = "-", whole[1:]
-	}
-	var b strings.Builder
-	for i, r := range whole {
-		if i > 0 && (len(whole)-i)%3 == 0 {
-			b.WriteByte(',')
-		}
-		b.WriteRune(r)
-	}
-	out := sign + b.String()
-	if frac != "" {
-		out += "." + frac
-	}
-	return out
 }
 
 // humanizeRecordType names a record type as a sentence-case phrase:

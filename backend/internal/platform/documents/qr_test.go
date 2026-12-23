@@ -43,13 +43,13 @@ func TestPDFDrawsTheCodeBesideTheTotals(t *testing.T) {
 		long.QR = d.QR
 		pages := render(t, long)
 		for _, page := range pages {
-			if strings.Contains(page, "Subtotal") != strings.Contains(page, "EGP 1425.00") {
+			if strings.Contains(page, "Subtotal") != strings.Contains(page, "EGP 1,425.00") {
 				t.Fatalf("%d lines part the sums", lines)
 			}
 		}
 	}
 	d.QR = strings.Repeat("x", 4000)
-	if unfit := render(t, d); !strings.Contains(unfit[0], "EGP 1425.00") {
+	if unfit := render(t, d); !strings.Contains(unfit[0], "EGP 1,425.00") {
 		t.Fatal("a code that holds too much costs the document")
 	}
 }

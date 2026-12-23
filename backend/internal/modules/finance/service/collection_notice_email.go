@@ -9,6 +9,7 @@ import (
 
 	"github.com/LinearBits/linear-erp/internal/modules/finance/types"
 	"github.com/LinearBits/linear-erp/internal/pkg/collections"
+	"github.com/LinearBits/linear-erp/internal/pkg/money"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 )
 
@@ -76,7 +77,7 @@ func noticeWording(draft *types.CollectionNoticeDraft, company *collectionCompan
 }
 
 func noticeMoney(total types.CollectionNoticeTotal, v float64) string {
-	return total.Currency + " " + strconv.FormatFloat(v, 'f', total.Decimals, 64)
+	return total.Currency + " " + money.Text(v, total.Decimals)
 }
 
 type noticeEmailTable struct {

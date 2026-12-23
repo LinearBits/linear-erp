@@ -28,7 +28,7 @@ func invoice(lines int) *Document {
 		Facts: []Fact{{"Date", "2 Dec 2026"}, {"Due", "1 Jan 2027"}},
 		Lines: Table{Columns: []Column{{Title: "Item"}, {Title: "Qty", Number: true}, {Title: "Unit price", Number: true}, {Title: "Amount", Number: true}}},
 		Totals: []Total{
-			{Label: "Subtotal", Amount: "EGP 1250.00"}, {Label: "Tax 14%", Amount: "EGP 175.00"}, {Label: "Total", Amount: "EGP 1425.00", Strong: true},
+			{Label: "Subtotal", Amount: "EGP 1,250.00"}, {Label: "Tax 14%", Amount: "EGP 175.00"}, {Label: "Total", Amount: "EGP 1,425.00", Strong: true},
 		},
 		Sections: []Section{
 			{"Notes", "Deliver to the side door before 10:00."},
@@ -64,7 +64,7 @@ func TestPDFShowsWhatTheDocumentSays(t *testing.T) {
 	for _, want := range []string{
 		"Nile Coffee", "شركة النيل للقهوة", "Tax ID: 312-445-678", "Reg. No: 88210", "INV-0042", "Draft", "2 Dec 2026",
 		"مطعم الأصدقاء", "Tax ID: 900-1", "Espresso beans 1 kg", "SKU-004", "EGP 50.00",
-		"EGP 1250.00", "Tax 14%", "EGP 175.00", "EGP 1425.00", "Deliver to the side door before 10:00.", "Thank you for your business", "Page 1 of 1",
+		"EGP 1,250.00", "Tax 14%", "EGP 175.00", "EGP 1,425.00", "Deliver to the side door before 10:00.", "Thank you for your business", "Page 1 of 1",
 	} {
 		if !strings.Contains(pages[0], want) {
 			t.Errorf("the paper lacks %q", want)
@@ -106,7 +106,7 @@ func TestPDFBreaksPagesBetweenRows(t *testing.T) {
 		}
 	}
 	sums := pages[slices.IndexFunc(pages, func(p string) bool { return strings.Contains(p, "Subtotal") })]
-	for _, want := range []string{"EGP 1250.00", "EGP 175.00", "EGP 1425.00"} {
+	for _, want := range []string{"EGP 1,250.00", "EGP 175.00", "EGP 1,425.00"} {
 		if !strings.Contains(sums, want) {
 			t.Errorf("the sums are parted: their page lacks %q", want)
 		}
@@ -117,7 +117,7 @@ func TestPDFBreaksPagesBetweenRows(t *testing.T) {
 func TestPDFNeverPartsTheSums(t *testing.T) {
 	for rows := 8; rows < 32; rows++ {
 		for _, page := range render(t, invoice(rows)) {
-			if strings.Contains(page, "EGP 1250.00") != strings.Contains(page, "EGP 1425.00") {
+			if strings.Contains(page, "EGP 1,250.00") != strings.Contains(page, "EGP 1,425.00") {
 				t.Fatalf("with %d rows the total is on another page than the subtotal", rows)
 			}
 		}
@@ -206,7 +206,7 @@ func TestHTMLShowsTheSameAndEscapes(t *testing.T) {
 	}
 	for _, want := range []string{
 		"Your invoice is attached.", "Nile Coffee", "Tax ID: 312-445-678", "Tax ID: 900-1", "Invoice INV-0042", "Beans &lt;script&gt;",
-		"EGP 1425.00", "Balance due", "EGP 25.00", "الدفع خلال 30", "Thank you for your business",
+		"EGP 1,425.00", "Balance due", "EGP 25.00", "الدفع خلال 30", "Thank you for your business",
 	} {
 		if !strings.Contains(html, want) {
 			t.Errorf("the email lacks %q", want)
