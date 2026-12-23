@@ -1,11 +1,5 @@
-import {
-  createEntity,
-  erpRequest,
-  listEntities,
-  updateEntity,
-  uploadErpFile,
-  type ErpUploadedFile,
-} from '@erp-platform/api/client';
+import { createEntity, erpRequest, listEntities, sendErpFile } from '@erp-platform/api/client';
+import { addAttachment } from '@erp-platform/api/attachments';
 import type { ErpEntityField } from '@erp/kit/entity';
 import { ErpApiError, unwrapData } from '@erp-platform/api/http';
 import { bookingFields, suggestedBooking, type Booking, type LastBooking } from './billBooking';
@@ -75,7 +69,7 @@ export function fileProblem(file: { readonly name: string; readonly size: number
   return null;
 }
 
-/** Whether this server can read documents at all: asked before a file is stored for nothing. */
+/** Whether this server can read documents at all: asked before a file is sent for nothing. */
 async function readerSetUp(signal?: AbortSignal): Promise<boolean> {
   try {
     const status = unwrapData<{ readonly reason?: string }>(
@@ -88,24 +82,14 @@ async function readerSetUp(signal?: AbortSignal): Promise<boolean> {
   }
 }
 
-/** Stores the document in the workspace and has it read. Nothing is saved as a bill. */
-export async function readBill(
-  file: File,
-  signal?: AbortSignal,
-): Promise<{ readonly file: ErpUploadedFile; readonly reading: BillReading }> {
+/** Has a document read. It is not stored: `saveBill` keeps it with the bill. */
+export async function readBill(file: File, signal?: AbortSignal): Promise<BillReading> {
   if (!(await readerSetUp(signal))) throw new Error('Reading bills is not set up on this server.');
-  const stored = await uploadErpFile(file, file.name, signal);
-  const reading = unwrapData<BillReading>(
-    await erpRequest('/api/v1/ai/bill', {
-      method: 'POST',
-      body: { file_key: stored.key },
-      read: true,
-      signal,
-      // Reading a long scan takes longer than the default request timeout.
-      timeoutMs: 120_000,
-    }),
-  );
-  return { file: stored, reading };
+  return sendErpFile<BillReading>('/api/v1/ai/bill/files', file, file.name, {
+    signal,
+    // Sending a long scan and reading it takes longer than the default request timeout.
+    timeoutMs: 240_000,
+  });
 }
 
 /** A bill line being edited: what the ERP prices a line from. */
@@ -387,12 +371,12 @@ const figure = (value: unknown) =>
  */
 export async function saveBill(
   payload: Record<string, unknown>,
-  documentUrl?: string,
+  document?: File,
 ): Promise<SavedBill> {
   const created = await createEntity('Invoice', payload);
   if (typeof created.id !== 'string') throw new ErpApiError('The bill was not saved.', 0);
-  const attached = documentUrl
-    ? await updateEntity('Invoice', created.id, { attachments: [documentUrl] }).then(
+  const attached = document
+    ? await addAttachment('Invoice', created.id, document).then(
         () => true,
         () => false,
       )

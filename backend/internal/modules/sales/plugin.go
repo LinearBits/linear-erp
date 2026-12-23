@@ -17,6 +17,7 @@ var salesManifest = pluginkit.New("sales").
 		pluginkit.Capability(plugincaps.CapSalesCheckout),
 		pluginkit.Capability(plugincaps.CapSalesLookup),
 		pluginkit.Capability(plugincaps.CapSalesReporting),
+		pluginkit.Capability(plugincaps.CapInvoiceEmails),
 	).
 	Requires(
 		pluginkit.Capability(plugincaps.CapAuthorization),
@@ -51,6 +52,8 @@ var salesManifest = pluginkit.New("sales").
 		// A till sale of a ticket type or a booking bills it with that app.
 		pluginkit.Capability(plugincaps.CapTicketBilling),
 		pluginkit.Capability(plugincaps.CapBookingBilling),
+		// The copy of an invoice its customer was sent is kept with it.
+		pluginkit.Capability(plugincaps.CapAttachments),
 	).
 	// Stock that arrives, or that a cancelled order frees, is set aside for the
 	// oldest sales order waiting for it.
@@ -136,6 +139,16 @@ var salesManifest = pluginkit.New("sales").
 		pluginkit.StatusTransition{From: "sent", To: "cancelled"},
 		pluginkit.StatusTransition{From: "accepted", To: "cancelled"},
 	).
+	// The dates, the last invoice and what went wrong are the server's.
+	EntityWithRestrictedFieldsAndListPolicy("recurringinvoice", "recurring_invoices", pluginkit.FlagStandardIsolation|pluginkit.FlagSoftDeletable,
+		[]string{"customer_name", "anchor_day", "source_invoice_id", "last_invoice_id", "last_run_on", "problem"},
+		[]string{"customer_id", "source_invoice_id"}, []string{"next_date"}).
+	WithEntityLifecycle([]string{"active", "paused", "ended"}, "active", []string{"name", "customer_id", "frequency", "next_date", "items"},
+		pluginkit.StatusTransition{From: "active", To: "paused"},
+		pluginkit.StatusTransition{From: "paused", To: "active"},
+		pluginkit.StatusTransition{From: "active", To: "ended"},
+		pluginkit.StatusTransition{From: "paused", To: "ended"},
+	).
 	// The till parks an order, then retrieves it or voids it. Retrieved and
 	// voided stay final so the order cannot return to the parked list.
 	EntityWithListPolicy("parkedorder", "parked_orders", pluginkit.FlagStandardIsolation, []string{"register_id"}, nil).
@@ -214,6 +227,9 @@ var salesManifest = pluginkit.New("sales").
 		"emailSaleReceipt",
 		"emailSalesDocument",
 		"getCustomerStatement",
+		"getSalesDocumentPdf",
+		"getInvoiceEmail",
+		"makeInvoiceRecurring",
 		"previewReceiptTemplate",
 		"getSalesOrderMetrics",
 		"getQuotationMetrics",

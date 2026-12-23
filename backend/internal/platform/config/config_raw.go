@@ -107,6 +107,7 @@ type configRaw struct {
 	LogDevConsoleShrink           bool   `env:"LOG_DEV_CONSOLE_SHRINK"             envDefault:"true"`
 	FileUploadDir                 string `env:"FILE_UPLOAD_DIR"                    envDefault:"./uploads"`
 	FileUploadMaxMB               int64  `env:"FILE_UPLOAD_MAX_MB"                 envDefault:"50"`
+	AttachmentMaxMB               int64  `env:"ATTACHMENT_MAX_MB"                  envDefault:"20"`
 	StorageProvider               string `env:"STORAGE_PROVIDER"                   envDefault:"local"`
 	S3Region                      string `env:"S3_REGION"                          envDefault:"us-east-1"`
 	S3Bucket                      string `env:"S3_BUCKET"                          envDefault:""`
@@ -317,6 +318,7 @@ func (raw *configRaw) asConfig() Config {
 
 		FileUploadDir:     raw.FileUploadDir,
 		FileUploadMaxMB:   raw.FileUploadMaxMB,
+		AttachmentMaxMB:   raw.AttachmentMaxMB,
 		StorageProvider:   raw.StorageProvider,
 		S3Region:          raw.S3Region,
 		S3Bucket:          raw.S3Bucket,

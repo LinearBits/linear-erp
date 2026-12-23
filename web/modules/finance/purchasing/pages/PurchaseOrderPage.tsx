@@ -11,6 +11,7 @@ import {
   useToast,
 } from '@linearbits/sdk/ui';
 import { ButtonLink } from '@erp/components/ButtonLink';
+import { DownloadPdfButton } from '@erp/components/DownloadPdfButton';
 import { ErpFormError } from '@erp/components/ErpFormError';
 import { CustomFieldsSection } from '@erp/components/CustomFields';
 import { RecordActions, RecordPanels } from '@erp/components/RecordExtensions';
@@ -216,6 +217,7 @@ function OrderScreen({ id }: { readonly id: string }) {
       actions={
         <>
           <RecordActions entity="PurchaseOrder" record={po} />
+          <DownloadPdfButton document="purchase_order" id={id} />
           <RecordAutomationsButton
             entity="PurchaseOrder"
             recordId={id}

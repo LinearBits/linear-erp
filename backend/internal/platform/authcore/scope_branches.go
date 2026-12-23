@@ -64,6 +64,7 @@ var branchEntities = map[string]branchColumns{
 	"transactionledger":       {register: "register_id"},
 	"productwarehousesetting": {warehouse: []string{"warehouse_id"}},
 	"purchaserequest":         {warehouse: []string{"warehouse_id"}, owned: true},
+	"recurringinvoice":        {warehouse: []string{"warehouse_id"}, owned: true},
 }
 
 // grantBranches are the branches a role is held to. limited is false for a

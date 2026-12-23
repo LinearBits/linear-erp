@@ -9,6 +9,7 @@ import (
 	"github.com/LinearBits/linear-erp/internal/modules/sales/service"
 	"github.com/LinearBits/linear-erp/internal/platform/pluginkit"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
+	"github.com/LinearBits/linear-erp/internal/testutil/depstest"
 )
 
 type toppedUp struct {
@@ -26,7 +27,7 @@ func (s *toppedUp) TopUpBackorders(ctx context.Context, companyID, productID str
 func TestFreedStockTopsUpWaitingOrders(t *testing.T) {
 	svc := &toppedUp{}
 	bus := events.NewBus()
-	NewModule(svc, pluginkit.ServiceDeps{}).RegisterSubscribers(bus)
+	NewModule(svc, depstest.Complete(pluginkit.ServiceDeps{})).RegisterSubscribers(bus)
 	for _, ev := range []events.Event{
 		{Type: events.StockUpdated, Payload: map[string]any{"product_id": "p1", "quantity_change": 5.0}},
 		{Type: events.StockUpdated, Payload: map[string]any{"product_id": "p1", "quantity_change": -5.0}},

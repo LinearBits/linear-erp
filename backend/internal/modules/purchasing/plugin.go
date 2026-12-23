@@ -61,7 +61,7 @@ var purchasingManifest = pluginkit.New("purchasing").
 		[]string{"warehouse_id", "needed_by"}, []string{"needed_by"}).
 	WithEntityLifecycle([]string{"submitted", "ordered", "declined", "cancelled"}, "submitted", nil).
 	Provides(plugincaps.CapPurchasingLookup, plugincaps.CapPurchasingReceive, plugincaps.CapPurchasingCommitments).
-	Functions("approvePurchaseOrder", "awardRfq", "getPurchaseOrderMetrics", "getPurchaseOrderApproveOutcomes", "emailPurchaseOrder",
+	Functions("approvePurchaseOrder", "awardRfq", "getPurchaseOrderMetrics", "getPurchaseOrderApproveOutcomes", "emailPurchaseOrder", "getPurchaseOrderPdf",
 		"getReorderPlan", "draftReorderOrders", "orderPurchaseRequest", "decidePurchaseRequest").
 	Requires(plugincaps.CapVendorLookup).
 	Build()

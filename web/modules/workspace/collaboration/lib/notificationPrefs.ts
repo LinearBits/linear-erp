@@ -85,6 +85,39 @@ export const NOTIFICATION_CATEGORIES: readonly NotificationCategory[] = [
       },
     ],
   },
+  {
+    id: 'sales',
+    label: 'Invoices',
+    rows: [
+      {
+        id: 'invoice_email',
+        label: 'Invoices that were not emailed',
+        description:
+          'When an invoice of a subscription or recurring invoice you set up could not be sent to its customer.',
+        typeIds: ['invoice_email'],
+      },
+      {
+        id: 'recurring_invoice',
+        label: 'Recurring invoices that were not made',
+        description:
+          'When an invoice you set to repeat is due and could not be made, with the reason.',
+        typeIds: ['recurring_invoice'],
+      },
+    ],
+  },
+  {
+    id: 'staff',
+    label: 'Staff documents',
+    rows: [
+      {
+        id: 'staff_dates',
+        label: 'Dates that come up',
+        description:
+          'Before a permit, contract, probation period or training certificate runs out: yours, and your staff’s if you check their documents.',
+        typeIds: ['staff_dates'],
+      },
+    ],
+  },
 ];
 
 /** Types that email unless turned off (system `emailByDefault`). */

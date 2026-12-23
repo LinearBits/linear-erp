@@ -55,6 +55,10 @@ func RegisterFunctions(registry *functions.Registry, svc *DomainService) {
 			ActionKey: "action", Actions: []string{"submit", "approve", "reject", "send", "cancel", "close"},
 		}),
 	)
+	functions.RegisterTyped(registry, "getPurchaseOrderPdf", svc.GetPurchaseOrderPDF,
+		functions.WithPermission("purchaseorder", plugincaps.ActionView),
+		functions.WithReadOnly(),
+	)
 	// emailPurchaseOrder sends an approved order to its supplier (and marks
 	// it sent); the service checks purchaseorder:edit.
 	functions.RegisterTyped(registry, "emailPurchaseOrder", svc.EmailPurchaseOrder,

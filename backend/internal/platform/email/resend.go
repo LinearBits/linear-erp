@@ -43,10 +43,14 @@ func (t resendStatusTransport) RoundTrip(req *http.Request) (*http.Response, err
 // timeout). Every attempt carries the same idempotency key, so a call that
 // did reach Resend before the connection dropped is not sent twice. A 4xx
 // (bad address, unverified sender) is final. SMTP sends retry the same way.
-func (s *ResendSender) sendWithRetry(ctx context.Context, request *resend.SendEmailRequest) (*resend.SendEmailResponse, error) {
-	key, err := newIdempotencyKey()
-	if err != nil {
-		return nil, err
+// key is the caller's name for the email; without one the attempts share a new
+// key.
+func (s *ResendSender) sendWithRetry(ctx context.Context, request *resend.SendEmailRequest, key string) (*resend.SendEmailResponse, error) {
+	var err error
+	if key == "" {
+		if key, err = newIdempotencyKey(); err != nil {
+			return nil, err
+		}
 	}
 	var (
 		sent   *resend.SendEmailResponse
@@ -138,7 +142,7 @@ func (s *ResendSender) Send(ctx context.Context, to, subject, htmlBody string) e
 		To:      []string{to},
 		Subject: subject,
 		Html:    htmlBody,
-	})
+	}, "")
 	if err != nil {
 		return logging.LogInfraErrorAndReturn(ctx, "email.resend.failed", "email.resend", "send", err)
 	}
@@ -184,7 +188,7 @@ func (s *ResendSender) SendMessage(ctx context.Context, message Message) (string
 
 	sendCtx, cancel := context.WithTimeout(ctx, resendSendTimeout)
 	defer cancel()
-	sent, err := s.sendWithRetry(sendCtx, request)
+	sent, err := s.sendWithRetry(sendCtx, request, message.IdempotencyKey)
 	if err != nil {
 		return "", logging.LogInfraErrorAndReturn(ctx, "email.resend.failed", "email.resend", "send", err)
 	}

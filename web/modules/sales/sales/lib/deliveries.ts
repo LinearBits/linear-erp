@@ -1,6 +1,7 @@
 import { erpModulePath } from '@erp/erpPaths';
 import { countOf, formatQuantity } from '@erp/kit/format';
 import type { ErpFieldOption, ErpRecord } from '@erp/kit/entity';
+import { packLabel, packsOfLine } from '@erp/kit/itemUnits';
 import { linePicksText } from '@erp/kit/trackingPicks';
 import { callErpFunction } from '@erp-platform/api/client';
 import { invalidateErpResources } from '@erp-platform/api/useErpResource';
@@ -222,15 +223,20 @@ export function deliveryPaperLines(record: ErpRecord): readonly DeliveryPaperLin
   return shipLines(record).map((line) => {
     const item = (rawItems(record['items'])[line.index] ?? {}) as Record<string, unknown>;
     const description = text(item['description']);
+    const packed = packsOfLine(item);
     return {
       key: String(line.index),
       name: line.name,
-      detail: [text(item['sku']), description && description !== line.name ? description : '']
+      detail: [
+        text(item['sku']),
+        description && description !== line.name ? description : '',
+        packed ? `${formatQuantity(packed.count)} ${packLabel(packed.unit)}` : '',
+      ]
         .filter(Boolean)
         .join(' · '),
       units: linePicksText(item),
       quantity: line.quantity,
-      unit: text(item['unit_of_measure']),
+      unit: packed ? '' : text(item['unit_of_measure']),
     };
   });
 }

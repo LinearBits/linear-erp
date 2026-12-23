@@ -96,29 +96,42 @@ export interface ErpUploadedFile {
 const UPLOAD_TIMEOUT_MS = 120_000;
 
 /**
- * Stores a file in the open workspace (`POST /api/v1/files`: pictures, PDFs
- * and the other types the server allows). The server names it; `filename`
- * only carries the extension it checks the content against.
+ * Sends one file to `path` in the open workspace, as the multipart field
+ * `file`. The server checks its content against the extension of `filename`.
  */
-export async function uploadErpFile(
+export async function sendErpFile<T>(
+  path: string,
   file: Blob,
   filename: string,
-  signal?: AbortSignal,
-): Promise<ErpUploadedFile> {
+  options: Pick<HttpOptions, 'query' | 'signal' | 'timeoutMs'> = {},
+): Promise<T> {
   const seq = currentSessionSeq();
   const selection = currentSelection();
   if (!selection) throw new ErpApiError('Open an ERP workspace first.', 401);
   const form = new FormData();
   form.append('file', file, filename);
-  const result = await sendForm<unknown>('/api/v1/files', form, {
-    headers: erpHeaders(selection, {}, null),
-    signal,
+  const result = await sendForm<unknown>(path, form, {
     timeoutMs: UPLOAD_TIMEOUT_MS,
+    ...options,
+    headers: erpHeaders(selection, {}, null),
   });
   if (currentSessionSeq() !== seq) {
     throw new ErpApiError('The workspace changed. Reload to see its data.', 0, 'workspace_changed');
   }
-  return unwrapData<ErpUploadedFile>(result.data);
+  return unwrapData<T>(result.data);
+}
+
+/**
+ * Stores a file in the open workspace (`POST /api/v1/files`: pictures, PDFs
+ * and the other types the server allows) at an address anyone who has it can
+ * open. A document about a record is kept with it instead (`addAttachment`).
+ */
+export function uploadErpFile(
+  file: Blob,
+  filename: string,
+  signal?: AbortSignal,
+): Promise<ErpUploadedFile> {
+  return sendErpFile<ErpUploadedFile>('/api/v1/files', file, filename, { signal });
 }
 
 /**

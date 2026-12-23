@@ -11,6 +11,8 @@ import (
 	"github.com/LinearBits/linear-erp/internal/platform/approvalchain"
 	"github.com/LinearBits/linear-erp/internal/platform/crud"
 	"github.com/LinearBits/linear-erp/internal/platform/db"
+	"github.com/LinearBits/linear-erp/internal/platform/documents"
+	"github.com/LinearBits/linear-erp/internal/platform/entityaccess"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/journalpost"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
@@ -54,6 +56,12 @@ type DefaultService struct {
 	// receiptEngine renders the shared standard receipt; mailer sends it.
 	receiptEngine templateengine.Engine
 	mailer        receiptMailer
+	// invoiceEmails keeps where each invoice's email stands; nil without a
+	// database.
+	invoiceEmails *salesrepo.InvoiceEmails
+	// records opens the document a PDF is asked of; logos reads the logo on it.
+	records *entityaccess.Service
+	logos   *documents.Logos
 	// orderInvoiceCreator builds the issued invoice for InvoiceSalesOrder.
 	// Production uses the registered Invoice service. Tests set this so they
 	// do not touch the process-wide CRUD registry.
@@ -140,6 +148,9 @@ func newService(deps pluginkit.ServiceDeps, salesRepo saleStore) *DefaultService
 		posOps:           pluginkit.POSSessionOpsFromRegistry(deps.Registry),
 		auth:             pluginkit.AuthorizationFromRegistry(deps.Registry),
 		receiptEngine:    templateengine.NewHandlebarsEngine(templateengine.NewPartialRegistry()),
+		records:          entityaccess.FromDeps(deps),
+		logos:            documents.NewLogos(deps.Config),
+		invoiceEmails:    salesrepo.NewInvoiceEmails(deps.DB, deps.TxMgr),
 	}
 	if deps.EmailSvc != nil {
 		svc.mailer = deps.EmailSvc

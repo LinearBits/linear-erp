@@ -13,6 +13,7 @@ import {
 import { defineModule } from '@linearbits/sdk';
 import { DOCUMENT_SURFACES } from './documentSurfaces';
 import { PRICING_SURFACES } from './pricingSurfaces';
+import { recurringSurface } from './recurringSurface';
 
 /**
  * Sales (linear-erp `domains/sales`). Quotations, orders, and invoices carry
@@ -122,5 +123,5 @@ export default defineModule({
       load: () => import('./pages/PriceListItemsPage'),
     },
   ],
-  entities: [...DOCUMENT_SURFACES, ...PRICING_SURFACES],
+  entities: [...DOCUMENT_SURFACES, recurringSurface, ...PRICING_SURFACES],
 });

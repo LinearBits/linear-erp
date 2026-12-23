@@ -12,6 +12,8 @@ import { ErpSection } from '@erp/components/PageKit';
 import { text, type DocumentSpec, type DocumentTotals, type PaymentState } from '../lib/documents';
 import { linkedRecordNumber, linkedRecordPath, type LinkQuery } from '../lib/documentLinks';
 import { mediumDay, percent } from '../lib/format';
+import { InvoiceEmailState } from './EmailDocument';
+import { RepeatInvoiceState } from './RepeatInvoice';
 
 export interface LinkedGroup {
   readonly query: LinkQuery;
@@ -179,6 +181,9 @@ export function DocumentInspector({
           )}
         </Block>
       )}
+
+      {spec.entity === 'Invoice' && status.value !== 'draft' && <InvoiceEmailState id={id} />}
+      {spec.kind === 'invoice' && <RepeatInvoiceState id={id} />}
 
       <Block title="Customer">
         {customerId && canOpenCustomer ? (

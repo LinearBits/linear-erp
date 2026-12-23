@@ -44,10 +44,11 @@ var bypassContextPackages = map[string]string{
 	"internal/modules/platformadmin":               "platform operator console",
 	// Scheduled scans that span tenants; each write runs in its own tenant.
 	"internal/modules/assets/service":                   "depreciation scan",
+	"internal/modules/attachments/repository":           "scan of removed files to delete",
 	"internal/modules/finance":                          "journal request retry scan",
 	"internal/modules/finance/repository":               "recurring journal and revenue recognition scans",
 	"internal/modules/giftcards/service":                "gift card breakage scan",
-	"internal/modules/hr/service":                       "planned employee changes and last working days scan",
+	"internal/modules/hr/service":                       "planned employee changes, last working days and staff date reminder scans",
 	"internal/modules/inventory/repository":             "reservation expiry and closing stock value scans",
 	"internal/modules/purchasing/repository":            "companies that draft reorders daily (ids only)",
 	"internal/modules/sales/service":                    "quotation expiry scan",

@@ -1,4 +1,5 @@
 import { MODULE_SETTINGS_BACKEND_MODULES } from '@erp/kit/settingsPermissions';
+import { CUSTOMER_PAYMENT_TERMS } from '@erp/kit/paymentTerms';
 import { opts } from './selectOptions';
 import type { ModuleSettingsSchema } from './settingsSchemaTypes';
 
@@ -22,15 +23,7 @@ export const SALES_SETTINGS: ModuleSettingsSchema = {
           type: 'select',
           defaultValue: 'net_30',
           hint: 'When neither the invoice, its order nor the customer names terms.',
-          options: opts([
-            ['immediate', 'Due on receipt'],
-            ['net_7', 'Net 7'],
-            ['net_15', 'Net 15'],
-            ['net_30', 'Net 30'],
-            ['net_45', 'Net 45'],
-            ['net_60', 'Net 60'],
-            ['net_90', 'Net 90'],
-          ]),
+          options: CUSTOMER_PAYMENT_TERMS,
         },
         {
           key: 'order_invoice_status',

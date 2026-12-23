@@ -40,6 +40,8 @@ export interface HttpOptions {
   readonly timeoutMs?: number | undefined;
   /** Read a successful answer as text (a CSV export), not JSON. */
   readonly text?: boolean | undefined;
+  /** Read a successful answer as bytes (a file), not JSON. */
+  readonly blob?: boolean | undefined;
   /** Finishes sending after the page is closed. */
   readonly keepalive?: boolean | undefined;
 }
@@ -155,6 +157,13 @@ async function send<T>(
   try {
     observeServerDateHeader(res.headers.get('Date'));
     if (res.status === 204) return { status: res.status, data: null as T };
+    if (options.blob && res.ok) {
+      const blob = await res.blob().catch((err: unknown) => {
+        if (options.signal?.aborted) throw err;
+        throw new ErpApiError(NETWORK_ERROR_MESSAGE, 0);
+      });
+      return { status: res.status, data: blob as T };
+    }
     let body: unknown = null;
     try {
       const raw = await res.text();

@@ -81,7 +81,7 @@ func wireModuleServicesWithOptions(
 	features.RegisterCompanyFlags(features.NewCompanyFlags(entityRepo))
 	features.UseTxManager(txMgr)
 
-	emailSvc := buildPlatformEmailService(cfg, opts.ExternalMailSender)
+	emailSvc := buildPlatformEmailService(cfg, opts.ExternalMailSender, opts.ExternalFileMailer)
 
 	rwPool := db.NewReadWritePool(dbPool, readPool)
 	wireSetupAdminTenantGuard(dbPool)

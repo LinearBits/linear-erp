@@ -118,4 +118,21 @@ describe('a delivery’s lines', () => {
     expect(JSON.stringify(printed)).not.toContain('99');
     expect(deliverySize(delivery)).toBe('1 line, 2 units');
   });
+
+  it('counts goods sold in packs in single units, and says how many packs that is', () => {
+    const [line] = deliveryPaperLines({
+      id: 'd1',
+      items: [
+        {
+          product_id: 'cola',
+          product_name: 'Cola',
+          quantity: 24,
+          unit_of_measure: 'Case',
+          units_per_pack: 12,
+          pack_quantity: 2,
+        },
+      ],
+    });
+    expect(line).toMatchObject({ quantity: 24, unit: '', detail: '2 Case of 12' });
+  });
 });

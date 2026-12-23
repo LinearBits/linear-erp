@@ -1,14 +1,17 @@
 import type { ReactNode, Ref } from 'react';
-import { Banknote, Copy, FileMinus, FileText, Mail, Pencil, Printer, Truck } from 'lucide-react';
+import { Banknote, Copy, FileMinus, FileText, Pencil, Printer, Truck } from 'lucide-react';
 import { Btn } from '@linearbits/sdk/ui';
 import { erpModulePath } from '@erp/erpPaths';
 import type { ErpEntityAction, ErpRecord } from '@erp/kit/entity';
 import { useErpCan } from '@erp/hooks/useErpSession';
 import { ButtonLink } from '@erp/components/ButtonLink';
+import { DownloadPdfButton } from '@erp/components/DownloadPdfButton';
 import { RecordAutomationsButton } from '@erp/components/EntityAutomations';
 import { RecordActions } from '@erp/components/RecordExtensions';
 import type { DocumentSpec } from '../lib/documents';
 import { isCopyable, isEditable, type DocKind } from '../lib/orderComposer';
+import { EmailDocumentButton } from './EmailDocument';
+import { RepeatInvoiceButton } from './RepeatInvoice';
 
 /** The composer for a saved document: to change it, or to start a new one from it. */
 function composerPath(spec: DocumentSpec, mode: 'id' | 'copy', id: string): string {
@@ -30,8 +33,9 @@ export function DocumentButtons({
   canCredit,
   onDeliver,
   onPrint,
-  onEmail,
-  emailing,
+  mayEmail,
+  mayRepeat,
+  draft,
   onInvoicePart,
   onCredit,
   onAction,
@@ -51,8 +55,10 @@ export function DocumentButtons({
   /** Sends goods of an order; null when none are left to send or the role may not. */
   readonly onDeliver: (() => void) | null;
   readonly onPrint: () => void;
-  readonly onEmail: (() => void) | null;
-  readonly emailing: boolean;
+  readonly mayEmail: boolean;
+  /** May set the invoice to repeat. */
+  readonly mayRepeat: boolean;
+  readonly draft: boolean;
   readonly onInvoicePart: () => void;
   readonly onCredit: () => void;
   readonly onAction: (action: ErpEntityAction) => void;
@@ -91,6 +97,7 @@ export function DocumentButtons({
       >
         Print
       </Btn>
+      <DownloadPdfButton document={spec.emailDocument} id={id} />
       <RecordActions entity={spec.entity} record={record} />
       <RecordAutomationsButton
         entity={spec.entity}
@@ -98,16 +105,8 @@ export function DocumentButtons({
         recordLabel={title}
         record={record}
       />
-      {(onEmail || emailing) && (
-        <Btn
-          variant="ghost"
-          icon={<Mail className="size-3.5" />}
-          disabled={!onEmail}
-          onClick={() => onEmail?.()}
-        >
-          Email
-        </Btn>
-      )}
+      {mayEmail && <EmailDocumentButton spec={spec} id={id} draft={draft} />}
+      {mayRepeat && <RepeatInvoiceButton record={record} />}
       {paymentPath && (
         <ButtonLink to={paymentPath} variant="primary" icon={<Banknote className="size-3.5" />}>
           Record payment

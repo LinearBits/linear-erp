@@ -36,6 +36,7 @@ type RenewalJob struct {
 	txMgr         db.TxManager
 	invoices      func() InvoiceCreator
 	invoiceReads  func(context.Context) (plugincaps.FinanceDocumentsPort, error)
+	invoiceEmails func(context.Context) (plugincaps.InvoiceEmailPort, bool, error)
 	pluginEnabled func(ctx context.Context, tenantID, pluginID string) bool
 	now           func() time.Time
 }
@@ -58,6 +59,27 @@ func NewRenewalJob(
 func (j *RenewalJob) WithInvoiceReads(resolve func(context.Context) (plugincaps.FinanceDocumentsPort, error)) *RenewalJob {
 	j.invoiceReads = resolve
 	return j
+}
+
+// WithInvoiceEmails sets how the job asks for an invoice to be emailed, which
+// sales does (sales.invoice_emails, resolved per call). Without it, or while
+// sales is off, invoices are issued and not emailed.
+func (j *RenewalJob) WithInvoiceEmails(resolve func(context.Context) (plugincaps.InvoiceEmailPort, bool, error)) *RenewalJob {
+	j.invoiceEmails = resolve
+	return j
+}
+
+// queueInvoiceEmail asks for the invoice to be emailed once this renewal has
+// committed.
+func (j *RenewalJob) queueInvoiceEmail(ctx context.Context, sub *lockedSubscription, invoiceID string) error {
+	if !sub.EmailInvoices || j.invoiceEmails == nil {
+		return nil
+	}
+	emails, ok, err := j.invoiceEmails(ctx)
+	if err != nil || !ok {
+		return err
+	}
+	return emails.QueueInvoiceEmail(ctx, plugincaps.InvoiceEmailRequest{InvoiceID: invoiceID, NotifyUserID: sub.CreatedBy})
 }
 
 // financeDocuments resolves finance's invoice reads, or nil when finance is
@@ -236,6 +258,12 @@ type lockedSubscription struct {
 	// revenue over the period it bills, anything else books it on the
 	// invoice date.
 	RevenueRecognition string
+	// PaymentTerms are the terms its invoices fall due by; blank means on the
+	// day they are issued.
+	PaymentTerms string
+	// EmailInvoices is the subscription's own choice, or else the company's.
+	EmailInvoices bool
+	CreatedBy     string
 }
 
 // lockSubscriptionSQL locks the subscription row and reads the company
@@ -247,7 +275,10 @@ SELECT s.status, s.billing_cycle, s.amount::float8,
 	COALESCE(s.name, ''), COALESCE(s.subscription_number, ''), s.next_billing_date,
 	s.billing_anchor, s.current_period_start, s.current_period_end,
 	COALESCE(c.timezone, ''), COALESCE(c.settings ->> 'subscription_grace_days', ''),
-	COALESCE(p.revenue_recognition, '')` + activeRenewalScopeSQL + `
+	COALESCE(p.revenue_recognition, ''), COALESCE(s.payment_terms, ''),
+	CASE s.email_invoices WHEN 'yes' THEN true WHEN 'no' THEN false
+		ELSE COALESCE(c.settings ->> 'subscription_email_invoices', '') = 'true' END,
+	COALESCE(s.created_by_id, '')` + activeRenewalScopeSQL + `
 LEFT JOIN subscription_plans p ON p.id = s.plan_id AND p.tenant_id = s.tenant_id
   AND (p.company_id IS NULL OR p.company_id = s.company_id)
 WHERE s.id = $1 AND s.tenant_id = $2::uuid AND s.company_id = $3
@@ -287,7 +318,7 @@ func (j *RenewalJob) ProcessSubscription(ctx context.Context, id, tenantID, comp
 			err = rows.Scan(&sub.Status, &sub.BillingCycle, &sub.Amount, &sub.Currency, &sub.CustomerID,
 				&sub.CustomerName, &sub.PlanName, &sub.Name, &sub.SubscriptionNumber, &sub.NextBilling,
 				&sub.BillingAnchor, &sub.CurrentPeriodStart, &sub.CurrentPeriodEnd,
-				&sub.Timezone, &sub.GraceDays, &sub.RevenueRecognition)
+				&sub.Timezone, &sub.GraceDays, &sub.RevenueRecognition, &sub.PaymentTerms, &sub.EmailInvoices, &sub.CreatedBy)
 		}
 		rows.Close()
 		if err == nil {
@@ -371,6 +402,9 @@ func (j *RenewalJob) ProcessSubscription(ctx context.Context, id, tenantID, comp
 				if err != nil {
 					return err
 				}
+				if err := j.queueInvoiceEmail(txCtx, &sub, invoiceID); err != nil {
+					return err
+				}
 				lastInvoiceID = invoiceID
 				issued++
 			}
@@ -451,9 +485,10 @@ func issueRenewalInvoice(
 	return invoiceID, nil
 }
 
-// renewalInvoicePayload is an issued sales invoice for one period, dated and
-// due on the day it is issued (a caught-up period is billed today, not on its
-// past start date).
+// renewalInvoicePayload is an issued sales invoice for one period, dated on the
+// day it is issued (a caught-up period is billed today, not on its past start
+// date). It is due the same day, unless the subscription has payment terms:
+// finance then sets the due date from them.
 func renewalInvoicePayload(subscriptionID string, sub *lockedSubscription, period billingPeriod, issued time.Time) map[string]any {
 	label := sub.PlanName
 	if label == "" {
@@ -482,6 +517,10 @@ func renewalInvoicePayload(subscriptionID string, sub *lockedSubscription, perio
 			"quantity":     1,
 			"unit_price":   sub.Amount,
 		}},
+	}
+	if sub.PaymentTerms != "" {
+		delete(payload, "due_at")
+		payload["payment_terms"] = sub.PaymentTerms
 	}
 	if sub.CustomerName != "" {
 		payload["customer_name"] = sub.CustomerName

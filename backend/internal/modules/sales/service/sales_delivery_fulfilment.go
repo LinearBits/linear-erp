@@ -8,6 +8,7 @@ import (
 
 	"github.com/LinearBits/linear-erp/internal/pkg/conv"
 	"github.com/LinearBits/linear-erp/internal/pkg/orderbilling"
+	"github.com/LinearBits/linear-erp/internal/pkg/packs"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
 )
@@ -117,7 +118,7 @@ func (s *DefaultService) GetSalesOrderFulfilment(ctx context.Context, req GetSal
 		line := SalesOrderFulfilmentLine{
 			Line: i, ProductID: conv.AsString(item["product_id"]),
 			ProductVariantID: conv.AsString(conv.FirstNonNil(item["variant_id"], item["product_variant_id"])),
-			Name:             orderbilling.LineName(item, i), SKU: conv.AsString(item["sku"]), UnitOfMeasure: conv.AsString(item["unit_of_measure"]),
+			Name:             orderbilling.LineName(item, i), SKU: conv.AsString(item["sku"]), UnitOfMeasure: packs.OwnUnit(item),
 			Ordered: conv.ToFloat64(item["quantity"]), Delivered: conv.ToFloat64(item[orderbilling.DeliveredField]),
 			ShippedWithInvoices: orderbilling.ShippedByInvoices(item), Invoiced: conv.ToFloat64(item[orderbilling.InvoicedField]),
 			DeliveredNotInvoiced: orderbilling.DeliveredNotInvoiced(item), Picking: plan.planned[i],

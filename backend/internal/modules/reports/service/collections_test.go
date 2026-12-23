@@ -142,7 +142,9 @@ func TestGetCollectionsWorklist_CompanyPolicyAndLastContact(t *testing.T) {
 	for key, value := range map[string]string{"automatic_reminders": "true", "reminder_days": "2", "second_notice_days": "9"} {
 		repo.seed("SystemSetting", map[string]any{"id": key, "company_id": "company-test", "category": "collections", "setting_key": key, "setting_value": value})
 	}
-	got, err := NewService(depstest.Complete(pluginkit.ServiceDeps{CRUD: repo, Registry: reg})).GetCollectionsWorklist(testCtx(), CollectionsRequest{})
+	svc := NewService(depstest.Complete(pluginkit.ServiceDeps{CRUD: repo, Registry: reg}))
+	svc.(*DefaultReportService).authz = authztest.RealAuthorizationPort()
+	got, err := svc.GetCollectionsWorklist(testCtx(), CollectionsRequest{})
 	if err != nil {
 		t.Fatal(err)
 	}

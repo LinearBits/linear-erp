@@ -78,6 +78,7 @@ var parentPermissionResources = map[string][]string{
 	"tasktemplate":           {"task"},
 	"templatepartial":        {"template"},
 	"subscriptionplan":       {"customersubscriptions"},
+	"recurringinvoice":       {"invoice"},
 	"webhookdeliveryqueue":   {"systemsetting"},
 	"webhooklog":             {"systemsetting"},
 	"companysettings":        {"systemsetting"},

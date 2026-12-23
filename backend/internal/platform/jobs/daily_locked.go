@@ -36,6 +36,20 @@ const AdvisoryLockKeyRevenueRecognition int64 = 0x6c62_6a6f_6211
 // AdvisoryLockKeyReorderDrafts gates the daily drafting of purchase orders for
 // what is running low.
 const AdvisoryLockKeyReorderDrafts int64 = 0x6c62_6a6f_6218
+// AdvisoryLockKeyAttachmentPurge gates the daily deletion of the bytes of files
+// removed from records a while ago.
+const AdvisoryLockKeyAttachmentPurge int64 = 0x6c62_6a6f_6280
+
+// AdvisoryLockKeyStaffDateReminders gates the daily reminders of employees'
+// documents, contracts, probation periods and training that run out.
+const AdvisoryLockKeyStaffDateReminders int64 = 0x6c62_6a6f_6281
+
+// AdvisoryLockKeyRecurringInvoices gates the daily creation of the invoices
+// that repeat.
+const AdvisoryLockKeyRecurringInvoices int64 = 0x6c62_6a6f_6282
+
+// AdvisoryLockKeyInvoiceEmails gates sending the invoices queued for email.
+const AdvisoryLockKeyInvoiceEmails int64 = 0x6c62_6a6f_6283
 
 // dailyLockHold is how long the replica that ran a periodic job keeps its
 // advisory lock after the tick (holdTickLock), so the others skip that tick.

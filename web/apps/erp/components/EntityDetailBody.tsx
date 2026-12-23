@@ -16,6 +16,7 @@ import { type ErpEntityAction, type ErpEntitySurface, type ErpRecord } from '@er
 import { duplicateSeed } from '@erp/kit/entityViews';
 import { ArchivedRibbon } from './ArchivedRibbon';
 import { CustomFieldsSection } from './CustomFields';
+import { AttachmentsPanel } from './AttachmentsPanel';
 import { CopyableIdPill } from './DetailRow';
 import { EditPaginationBar } from './EditPaginationBar';
 import { EntityRevisionsPanel } from './EntityRevisions';
@@ -63,6 +64,15 @@ function readSheetExtrasOpen(): boolean {
   } catch {
     return false;
   }
+}
+
+/** The document addresses some records carry (`attachments`), web addresses only. */
+function linkedDocuments(record: ErpRecord): readonly string[] {
+  const urls = record['attachments'];
+  if (!Array.isArray(urls)) return [];
+  return urls.filter(
+    (u): u is string => typeof u === 'string' && /^(https?:\/\/|\/(?!\/))/i.test(u.trim()),
+  );
 }
 
 export interface SheetPagination {
@@ -256,6 +266,18 @@ export function EntityDetailBody({
 
       {typeof openRecord.id === 'string' && !recordLoading && (
         <div className="mt-2 space-y-1.5 border-t border-edge/60 pt-2">
+          <AttachmentsPanel
+            key={openRecord.id}
+            entity={surface.entity}
+            recordId={openRecord.id}
+            links={linkedDocuments(openRecord)}
+            {...(surface.entity === 'Expense' && {
+              title: 'Receipts',
+              kind: 'receipt',
+              addLabel: 'Add receipt',
+              emptyText: 'No receipt is kept with this expense yet.',
+            })}
+          />
           <div>
             <button
               type="button"

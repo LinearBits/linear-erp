@@ -10,6 +10,7 @@ import (
 	"github.com/LinearBits/linear-erp/internal/platform/entityplugin"
 	"github.com/LinearBits/linear-erp/internal/platform/functions"
 	"github.com/LinearBits/linear-erp/internal/platform/jobs"
+	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
 	"github.com/LinearBits/linear-erp/internal/platform/pluginkit"
 )
 
@@ -58,6 +59,9 @@ func NewModule(deps pluginkit.ServiceDeps) *Module {
 			}, deps.IsPluginEnabled)
 			if deps.Registry != nil {
 				renewals.WithInvoiceReads(pluginkit.NewPort(deps.Registry, pluginkit.FinanceDocumentsCapability).Resolve)
+				renewals.WithInvoiceEmails(func(ctx context.Context) (plugincaps.InvoiceEmailPort, bool, error) {
+					return pluginkit.ResolveOptional(ctx, deps.Registry, pluginkit.InvoiceEmailCapability)
+				})
 			}
 			register(pluginkit.BackgroundJobSpec{
 				Name: "subscription-renewals",

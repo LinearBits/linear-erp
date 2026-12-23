@@ -65,6 +65,8 @@ func managerEntityGrants() map[string]map[Action]bool {
 		"payslip":              viewExport,
 		"employeecompensation": viewOnly,
 		"leaverequest":         {ActionView: true, ActionApprove: true},
+		"employeedocument":     {ActionView: true, ActionCreate: true, ActionEdit: true, ActionDelete: true, ActionApprove: true},
+		"employmentcontract":   withDelete,
 		"timesheets":           crudApprove,
 		"timesheetentries":     crudNoLifecycle,
 		"shifts":               createEdit,
@@ -141,7 +143,7 @@ func managerEntityGrants() map[string]map[Action]bool {
 // no user:view: a caller reads their own account without it, and the user
 // directory (emails, last sign-in) is for the roles that manage people.
 func sessionInfraView() map[string]map[Action]bool {
-	return map[string]map[Action]bool{
+	return mergePermissions(ownStaffPapers(), map[string]map[Action]bool{
 		"module":              {ActionView: true},
 		"tenantmodule":        {ActionView: true},
 		"plugins":             {ActionView: true},
@@ -158,7 +160,7 @@ func sessionInfraView() map[string]map[Action]bool {
 		"pricelist":           {ActionView: true},
 		// ai:view is the assistant chat (POST /ai/chat), open to every business role.
 		"ai": {ActionView: true},
-	}
+	})
 }
 
 // mergeActions returns a copy of base with the given extra actions added (set to true).
@@ -173,6 +175,16 @@ func mergeActions(base map[Action]bool, extra ...Action) map[Action]bool {
 		out[act] = true
 	}
 	return out
+}
+
+// ownStaffPapers lets everyone on staff keep their own identity papers and
+// read their own contract. ownRecordsOnly holds a role without
+// employeedocument:approve to the caller's own.
+func ownStaffPapers() map[string]map[Action]bool {
+	return map[string]map[Action]bool{
+		"employeedocument":   {ActionView: true, ActionCreate: true, ActionEdit: true},
+		"employmentcontract": {ActionView: true},
+	}
 }
 
 // withOwnExpenseClaims adds expense self-service to a staff role: file and

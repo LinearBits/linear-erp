@@ -3,6 +3,7 @@ import {
   CalendarCheck,
   CalendarClock,
   CalendarDays,
+  CalendarX2,
   CircleUser,
   ClipboardCheck,
   Network,
@@ -59,6 +60,14 @@ export function PeopleScreens({
           title="Leave approvals"
           hint="Decide leave with balances in view"
           meta={waiting === undefined ? undefined : formatCount(waiting)}
+        />
+      )}
+      {can('employeedocument:approve') && (
+        <HubLink
+          to={erpModulePath('hr', 'expiring')}
+          icon={CalendarX2}
+          title="Coming up"
+          hint="Permits, contracts and training that run out"
         />
       )}
       <HubLink

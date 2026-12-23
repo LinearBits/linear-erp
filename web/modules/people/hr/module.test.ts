@@ -6,6 +6,8 @@ describe('hr module', () => {
     expect(hr.entities?.map((surface) => surface.id)).toEqual([
       'employees',
       'departments',
+      'documents',
+      'contracts',
       'leave-requests',
       'leave-balances',
       'leave-adjustments',

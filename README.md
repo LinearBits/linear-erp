@@ -94,7 +94,7 @@ flowchart LR
   browser["Browser<br>shell and modules"] -->|"/api/v1"| api["LinearBits API"]
   api --> contract["erpcontract<br>Runtime"]
   contract --> runtime["ERP runtime<br>session, tenant, role"]
-  runtime --> modules["55 backend modules<br>in 8 suites"]
+  runtime --> modules["56 backend modules<br>in 8 suites"]
   modules --> db[("PostgreSQL<br>row-level security")]
   addons["Add-ons"] -->|"generated data"| modules
   ml["ML service<br>separate process"] --> db
@@ -106,7 +106,7 @@ Modules never import one another. They cooperate through declared capabilities, 
 
 ## Modules
 
-The web app has 45 modules in 8 suites: 7 business suites and the platform kernel, which is always present. Behind them are 55 backend modules. The [backend guide](backend/README.md#modules) lists those.
+The web app has 45 modules in 8 suites: 7 business suites and the platform kernel, which is always present. Behind them are 56 backend modules. The [backend guide](backend/README.md#modules) lists those.
 
 A module appears for a member when the build includes its suite, the workspace has it turned on and the member's role allows it.
 
@@ -259,7 +259,7 @@ These are the settings you are most likely to need. [Configuration](docs/CONFIGU
 
 | Path | Contents |
 | --- | --- |
-| [`backend/`](backend/README.md) | The Go module `github.com/LinearBits/linear-erp`: runtime, 55 modules, commands and quality checks |
+| [`backend/`](backend/README.md) | The Go module `github.com/LinearBits/linear-erp`: runtime, 56 modules, commands and quality checks |
 | [`web/apps/erp/`](web/apps/erp/README.md) | ERP shell, routing, page kit and shared components (`@erp`) |
 | [`web/erpPlatform/`](web/README.md#platform-console) | Operator console at `/admin/erp`, plus the ERP API client and session store (`@erp-platform`) |
 | [`web/modules/`](web/README.md#modules) | The 45 modules, one folder each, as `<domain>/<id>` |

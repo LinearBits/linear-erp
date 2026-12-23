@@ -13,6 +13,8 @@ const AREA_LABELS: Readonly<Record<string, string>> = {
   cashmovement: 'Cash in and out',
   customfield: 'Your own fields',
   employeecompensation: 'Pay',
+  employeedocument: 'Staff documents',
+  employmentcontract: 'Employment contracts',
   endofdayreport: 'End of day',
   importhistory: 'Imports',
   journalentry: 'Journal entries',

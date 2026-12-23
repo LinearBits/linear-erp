@@ -21,7 +21,7 @@ var outboundSecretKeys = map[string]bool{
 	"pin": true, "otp": true, "pwd": true, "jwt": true, "sessionid": true, "salt": true,
 	"ssn": true, "socialsecuritynumber": true, "socialsecurity": true, "socialinsurancenumber": true,
 	"nationalid": true, "nationalidnumber": true, "nationalidentitynumber": true,
-	"passportnumber": true, "passportno": true,
+	"passportnumber": true, "passportno": true, "idnumber": true,
 	"bankaccount": true, "bankaccountnumber": true, "bankaccountno": true, "iban": true, "routingnumber": true,
 	"cardnumber": true, "creditcardnumber": true, "pan": true, "cvc": true, "cvv": true, "cvv2": true,
 	"pincode": true, "badgeid": true,

@@ -6,6 +6,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/LinearBits/linear-erp/internal/platform/email"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
 	"github.com/LinearBits/linear-erp/internal/testutil"
@@ -32,7 +33,10 @@ func (noTillAccessAuth) CheckPermission(_ context.Context, resource, action stri
 	return nil
 }
 
-type sentEmail struct{ to, subject, html string }
+type sentEmail struct {
+	to, subject, html string
+	files             []email.Attachment
+}
 
 type fakeReceiptMailer struct{ sent []sentEmail }
 
@@ -73,7 +77,12 @@ func (p *receiptPagedRowsCRUD) List(ctx context.Context, entity string, filters 
 func (*fakeReceiptMailer) Available() bool { return true }
 
 func (m *fakeReceiptMailer) SendRaw(_ context.Context, to, subject, html string) error {
-	m.sent = append(m.sent, sentEmail{to, subject, html})
+	m.sent = append(m.sent, sentEmail{to: to, subject: subject, html: html})
+	return nil
+}
+
+func (m *fakeReceiptMailer) SendWithFiles(_ context.Context, to, subject, html, _ string, files ...email.Attachment) error {
+	m.sent = append(m.sent, sentEmail{to: to, subject: subject, html: html, files: files})
 	return nil
 }
 

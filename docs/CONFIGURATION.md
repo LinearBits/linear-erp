@@ -92,6 +92,7 @@ Whether members may create their own workspaces is a host feature flag, `erp_sel
 | `STORAGE_PROVIDER` | `local` | `local` or `s3`. |
 | `FILE_UPLOAD_DIR` | `./uploads` | Where local uploads go. |
 | `FILE_UPLOAD_MAX_MB` | `50` | Largest upload. |
+| `ATTACHMENT_MAX_MB` | `20` | Largest file kept with a record. These files are stored under `private/`, have no public address, and are downloaded only by people who may open the record. |
 | `OUTBOX_POLL_INTERVAL_MS` | `5000` | How often queued domain events are delivered. |
 | `SCHEDULED_REPORTS_ENABLED` | `false` | Emails a report on a schedule. Needs `SCHEDULED_REPORTS_TENANT_ID` and `SCHEDULED_REPORTS_RECIPIENTS`. |
 | `AUDIT_RETENTION_DAYS` | `2557` | How long audit entries are kept, 7 years by default and never less than 365 days. A workspace can choose its own period. See [Audit log](archival.md). |

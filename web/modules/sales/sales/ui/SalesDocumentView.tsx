@@ -6,7 +6,7 @@ import { erpModulePath } from '@erp/erpPaths';
 import { localIsoDay } from '@erp/kit/days';
 import { coerceFormValue, type ErpEntityAction } from '@erp/kit/entity';
 import { formatMoney } from '@erp/kit/format';
-import { callErpFunction, getEntity } from '@erp-platform/api/client';
+import { getEntity } from '@erp-platform/api/client';
 import { invalidateErpResources } from '@erp-platform/api/useErpResource';
 import { useReviewResource } from '@erp/components/useReviewResource';
 import { useErpCan, useErpCompany, useErpCurrency } from '@erp/hooks/useErpSession';
@@ -111,8 +111,6 @@ function DocumentScreen({
   const [pendingStep, setPending] = useState<ErpEntityAction | null>(null);
   const [actionValue, setActionValue] = useState<string | boolean>('');
   const [actionError, setActionError] = useState<string | null>(null);
-  const [emailing, setEmailing] = useState(false);
-  const [confirmEmail, setConfirmEmail] = useState(false);
   const [running, setRunning] = useState<string | null>(null);
   const [crediting, setCrediting] = useState(false);
   const [invoicingPart, setInvoicingPart] = useState<'part' | 'all' | null>(null);
@@ -194,6 +192,12 @@ function DocumentScreen({
     can(`${spec.resource}:edit`) &&
     !['cancelled', 'voided'].includes(status.value) &&
     !(spec.entity === 'Invoice' && status.value === 'draft');
+  const mayRepeat =
+    !!status &&
+    spec.kind === 'invoice' &&
+    can('invoices:create') &&
+    !['cancelled', 'voided'].includes(status.value) &&
+    record?.['is_opening'] !== true;
   useEffect(() => {
     if (pendingStep && !pending) {
       setPending(null);
@@ -204,7 +208,6 @@ function DocumentScreen({
     if (!canInvoicePart && invoicingPart) setInvoicingPart(null);
     if (!shipsTracked && issuing) setIssuing(false);
     if (fulfilment.data && !canDeliver && delivering) setDelivering(false);
-    if (!mayEmail && confirmEmail) setConfirmEmail(false);
   }, [
     pendingStep,
     pending,
@@ -217,8 +220,6 @@ function DocumentScreen({
     fulfilment.data,
     canDeliver,
     delivering,
-    mayEmail,
-    confirmEmail,
   ]);
 
   if (!record || !status) {
@@ -298,24 +299,6 @@ function DocumentScreen({
     else void run(action);
   };
 
-  const email = async () => {
-    if (!mayEmail || emailing) return;
-    setEmailing(true);
-    try {
-      const result = await callErpFunction<{ to?: string } | null>('emailSalesDocument', {
-        document: spec.emailDocument,
-        id,
-      });
-      toast.push(result?.to ? `Sent to ${result.to}` : 'Sent to the customer', 'success');
-      setConfirmEmail(false);
-      invalidateErpResources(`entity:${spec.entity}:`);
-    } catch (err) {
-      toast.push(errorText(err, 'The email was not sent.'), 'error');
-    } finally {
-      setEmailing(false);
-    }
-  };
-
   return (
     <ErpPage
       icon={FileText}
@@ -335,8 +318,9 @@ function DocumentScreen({
           canCredit={canCredit}
           onDeliver={canDeliver ? () => setDelivering(true) : null}
           onPrint={print}
-          onEmail={mayEmail && !emailing ? () => setConfirmEmail(true) : null}
-          emailing={mayEmail && emailing}
+          mayEmail={mayEmail}
+          mayRepeat={mayRepeat}
+          draft={status.value === 'draft'}
           onInvoicePart={() => setInvoicingPart('part')}
           onCredit={() => setCrediting(true)}
           onAction={startAction}
@@ -502,20 +486,6 @@ function DocumentScreen({
         busy={busy}
         onConfirm={() => pending && void run(pending)}
         onClose={() => setPending(null)}
-      />
-      <ConfirmDialog
-        open={mayEmail && confirmEmail}
-        title={`Email this ${spec.title.toLowerCase()}?`}
-        body={
-          spec.kind === 'quotation' && status.value === 'draft'
-            ? 'Sends it to the customer’s email address on file, and marks the quotation as sent.'
-            : 'Sends it to the customer’s email address on file.'
-        }
-        confirmLabel="Send"
-        tone="primary"
-        busy={emailing}
-        onConfirm={() => void email()}
-        onClose={() => setConfirmEmail(false)}
       />
     </ErpPage>
   );

@@ -12,6 +12,7 @@ import (
 	"github.com/LinearBits/linear-erp/internal/pkg/conv"
 	"github.com/LinearBits/linear-erp/internal/pkg/money"
 	"github.com/LinearBits/linear-erp/internal/pkg/orderbilling"
+	"github.com/LinearBits/linear-erp/internal/pkg/packs"
 	"github.com/LinearBits/linear-erp/internal/platform/crud"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
@@ -106,11 +107,14 @@ func (p deliveryPlan) lines(asked []SalesDeliveryLine) ([]map[string]any, error)
 		}
 		seen[a.Line] = true
 		line := map[string]any{orderbilling.LineField: a.Line, "quantity": a.Quantity}
-		for _, field := range []string{"product_id", "product_name", "description", "sku", "unit_of_measure"} {
+		for _, field := range []string{"product_id", "product_name", "description", "sku"} {
 			if v := strings.TrimSpace(conv.AsString(item[field])); v != "" {
 				line[field] = v
 			}
 		}
+		packs.Carry(item, line, a.Quantity)
+		// Who packs the goods need not see what they sell for.
+		delete(line, packs.FieldPrice)
 		if v := strings.TrimSpace(conv.AsString(conv.FirstNonNil(item["variant_id"], item["product_variant_id"]))); v != "" {
 			line["product_variant_id"] = v
 		}

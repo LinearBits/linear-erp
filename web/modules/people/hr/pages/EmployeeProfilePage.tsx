@@ -51,13 +51,14 @@ import {
   PerformanceSection,
   ProfileBanner,
   ProfileOverview,
+  DocumentsSection,
   TrainingSection,
   useEnrollments,
   usePayslips,
   useReviews,
 } from '../ui/ProfileSections';
 
-type Tab = 'overview' | 'leave' | 'attendance' | 'pay' | 'performance' | 'training';
+type Tab = 'overview' | 'leave' | 'attendance' | 'pay' | 'performance' | 'training' | 'documents';
 
 /** The average review score, a dash without scores, or "…" while it loads (`undefined`). */
 const reviewScore = (score: number | null | undefined) =>
@@ -131,6 +132,7 @@ function Profile({ id }: { readonly id: string }) {
     reviews: on('performance') && can('performance_reviews:view'),
     goals: on('performance') && can('performance_goals:view'),
     training: on('training') && can('training_enrollments:view'),
+    papers: can('employeedocument:approve'),
     benefits: on('benefits') && can('benefit_enrollments:view'),
   };
   const addedTabs = useRecordTabs('Employee');
@@ -144,8 +146,9 @@ function Profile({ id }: { readonly id: string }) {
     if (show.reviews || show.goals) list.push({ value: 'performance', label: 'Performance' });
     if (show.training) list.push({ value: 'training', label: 'Training' });
     list.push(...addedTabs);
+    if (show.papers) list.push({ value: 'documents', label: 'Documents' });
     return list;
-  }, [show.pay, show.reviews, show.goals, show.training, addedTabs]);
+  }, [show.pay, show.reviews, show.goals, show.training, show.papers, addedTabs]);
   const current = tabs.find((t) => t.value === params.get('tab')) ?? tabs[0];
   const tab = current?.value ?? 'overview';
 
@@ -402,6 +405,7 @@ function Profile({ id }: { readonly id: string }) {
             )}
             {tab === 'training' && <TrainingSection employeeId={id} />}
             <RecordTab entity="Employee" record={record} tab={tab} onChanged={refresh} />
+            {tab === 'documents' && <DocumentsSection employeeId={id} />}
           </PanelBoundary>
         </ErpStack>
       )}

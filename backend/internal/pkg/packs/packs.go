@@ -139,6 +139,15 @@ func Printed(line map[string]any) (quantity float64, unit string, price float64)
 	return packed, unit, conv.ToFloat64(line[FieldPrice])
 }
 
+// OwnUnit is the unit a line's quantity counts, "" for a line in packs: its
+// unit_of_measure names the pack, and its quantity is in the product's unit.
+func OwnUnit(line map[string]any) string {
+	if conv.ToFloat64(line[FieldQuantity]) > 0 {
+		return ""
+	}
+	return strings.TrimSpace(conv.AsString(line[FieldUnit]))
+}
+
 // Clear takes a line out of packs, leaving its quantity in the product's unit.
 func Clear(line map[string]any) {
 	line[FieldQuantity], line[FieldSize], line[FieldPrice] = nil, nil, nil

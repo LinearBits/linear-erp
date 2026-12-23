@@ -1,7 +1,9 @@
 package ai
 
 import (
+	"bytes"
 	"context"
+	"mime/multipart"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -59,6 +61,42 @@ func TestBillRoute(t *testing.T) {
 	router.ServeHTTP(rec, req)
 	if rec.Code != http.StatusUnauthorized {
 		t.Fatalf("signed out: status %d, want 401", rec.Code)
+	}
+}
+
+// A bill sent with the request is read without being stored.
+func TestBillFileRoute(t *testing.T) {
+	svc := &mockBills{}
+	router := testRouter(assistantModule(svc))
+	post := func(name, content string, signedIn bool) *httptest.ResponseRecorder {
+		var buf bytes.Buffer
+		w := multipart.NewWriter(&buf)
+		part, _ := w.CreateFormFile("file", name)
+		_, _ = part.Write([]byte(content))
+		_ = w.Close()
+		req := httptest.NewRequest(http.MethodPost, "/ai/bill/files", &buf)
+		if signedIn {
+			req = aiTestRequest(http.MethodPost, "/ai/bill/files", buf.Bytes())
+		}
+		req.Header.Set("Content-Type", w.FormDataContentType())
+		rec := httptest.NewRecorder()
+		router.ServeHTTP(rec, req)
+		return rec
+	}
+	if rec := post("bill.pdf", "%PDF-1.4 x", true); rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), "Nile Paper") {
+		t.Fatalf("bill: %d %s", rec.Code, rec.Body.String())
+	}
+	if len(svc.asked) != 1 || svc.asked[0].FileName != "bill.pdf" || string(svc.asked[0].Document) != "%PDF-1.4 x" || svc.asked[0].FileKey != "" {
+		t.Fatalf("asked = %+v", svc.asked)
+	}
+	if rec := post("bill.pdf", "<html></html>", true); rec.Code != http.StatusUnprocessableEntity {
+		t.Fatalf("a page named as a PDF: %d", rec.Code)
+	}
+	if rec := post("bill.pdf", "%PDF-1.4 x", false); rec.Code != http.StatusUnauthorized {
+		t.Fatalf("signed out: %d", rec.Code)
+	}
+	if len(svc.asked) != 1 {
+		t.Fatalf("a refused request reached the reader: %+v", svc.asked)
 	}
 }
 

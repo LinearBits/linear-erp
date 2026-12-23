@@ -5,6 +5,8 @@ package http_test
 import (
 	"context"
 	"testing"
+
+	"github.com/LinearBits/linear-erp/internal/pkg/conv"
 )
 
 // madeOf lists what a product is made of, in place of what it was.
@@ -122,4 +124,37 @@ func TestABundleWaitsForItsScarcestPart(t *testing.T) {
 	f.run("send them", "createSalesDelivery", m{"sales_order_id": order, "dispatch_now": true})
 	f.wantStock("sent", crate, 0, 0)
 	f.wantStock("sent", lid, 0, 0)
+}
+
+// An order in cases is delivered and invoiced in single units. The delivery
+// says how many cases that is when it is a whole number of them, never what a
+// case sells for, and the invoice keeps the price of the case.
+func TestAnOrderInPacksIsDeliveredInUnits(t *testing.T) {
+	f := newTradeFixture(t, "PackDelivery")
+	cola := f.product("cola", 1, 100, nil)
+	line := orderLine(cola, 24, 0)
+	delete(line, "unit_price")
+	line["unit_of_measure"], line["units_per_pack"], line["pack_quantity"], line["pack_price"] = "Case", 12, 2, 25
+	order := f.order(true, nil, line)
+	f.wantStock("confirmed", cola, 100, 24)
+	if got := fulfilmentLine(f.fulfilment(order), 0); got["ordered"] != 24.0 || got["unit_of_measure"] != "" {
+		t.Fatalf("fulfilment = %v, want 24 of the product's own unit", got)
+	}
+	deliver := func(quantity float64) m {
+		t.Helper()
+		id := f.run("deliver", "createSalesDelivery", m{"sales_order_id": order, "dispatch_now": true, "lines": []any{m{"line": 0, "quantity": quantity}}})["delivery_id"]
+		return conv.ExtractItems(f.row("SalesDelivery", conv.AsString(id))["items"])[0].(map[string]any)
+	}
+	if got := deliver(12); got["quantity"] != 12.0 || got["pack_quantity"] != 1.0 || got["unit_of_measure"] != "Case" || got["pack_price"] != nil || got["unit_price"] != nil {
+		t.Fatalf("one case = %v", got)
+	}
+	if got := deliver(5); got["quantity"] != 5.0 || got["pack_quantity"] != nil || got["unit_of_measure"] != nil {
+		t.Fatalf("five cans = %v, want no case named", got)
+	}
+	invoice := f.row("Invoice", conv.AsString(f.run("invoice", "invoiceSalesOrder", m{"sales_order_id": order})["invoice_id"]))
+	billed := conv.ExtractItems(invoice["items"])[0].(map[string]any)
+	if conv.ToFloat64(billed["pack_quantity"]) != 2 || conv.ToFloat64(billed["pack_price"]) != 25 || conv.ToFloat64(invoice["subtotal"]) != 50 {
+		t.Fatalf("invoice = %v with %v, want 2 cases at 25", invoice["subtotal"], billed)
+	}
+	f.wantStock("invoiced", cola, 76, 0)
 }

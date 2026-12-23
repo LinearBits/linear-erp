@@ -3,6 +3,7 @@ package aihttp
 import (
 	"context"
 	"fmt"
+	"io"
 	"net/http"
 	"strings"
 	"unicode/utf8"
@@ -10,6 +11,7 @@ import (
 	aitypes "github.com/LinearBits/linear-erp/internal/modules/ai/types"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	platformhttp "github.com/LinearBits/linear-erp/internal/platform/http"
+	"github.com/LinearBits/linear-erp/internal/platform/logging"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
 )
 
@@ -41,6 +43,43 @@ func (h *Routes) WithBills(bills aitypes.BillReader) *Routes {
 	return h
 }
 
+// maxBillUploadBytes is the largest document sent to be read; the reader
+// refuses what a bill cannot be read from.
+const maxBillUploadBytes = 11 << 20
+
+// handleBillFile reads a bill off the multipart field "file". The document is
+// not stored: whoever saves the bill keeps the file with it.
+func (h *Routes) handleBillFile(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+	logging.SetRequestLogTarget(ctx, "ai", "bill")
+	resp, err := func() (*aitypes.BillExtractResponse, error) {
+		if platformhttp.UserFromContext(ctx) == nil {
+			return nil, apperr.Unauthorized("not authenticated")
+		}
+		if err := h.authz.CheckPermission(ctx, "ai", plugincaps.ActionView); err != nil {
+			return nil, err
+		}
+		if err := h.authz.CheckPermission(ctx, "invoice", plugincaps.ActionCreate); err != nil {
+			return nil, err
+		}
+		up, err := platformhttp.ReadUpload(w, r, maxBillUploadBytes)
+		if err != nil {
+			return nil, err
+		}
+		defer up.Close()
+		document, err := io.ReadAll(up.File)
+		if err != nil {
+			return nil, apperr.Internal("read upload", err)
+		}
+		return h.bills.ExtractBill(ctx, aitypes.BillExtractRequest{FileName: up.Name, Document: document})
+	}()
+	if err != nil {
+		platformhttp.RespondError(w, r, err)
+		return
+	}
+	platformhttp.RespondJSON(w, http.StatusOK, resp)
+}
+
 // maxReportQuestionBytes is the longest question a report is made from.
 const maxReportQuestionBytes = 2000
 
@@ -60,7 +99,8 @@ func NewRoutes(svc aitypes.Service, assistant aitypes.Assistant, authz plugincap
 // answers from the workspace's data: GET /assistant (whether it can answer
 // the caller, and about what) and POST /assistant (a question). With a report
 // planner it also registers POST /report: a report made from a question. With
-// a bill reader it registers POST /bill: a supplier bill read off an upload.
+// a bill reader it registers POST /bill: a supplier bill read off an upload,
+// and POST /bill/files: one read off the document sent with the request.
 func (h *Routes) Mount(r interface {
 	Get(string, http.HandlerFunc)
 	Post(string, http.HandlerFunc)
@@ -124,6 +164,7 @@ func (h *Routes) Mount(r interface {
 			}
 			return h.bills.ExtractBill(ctx, req)
 		}))
+		r.Post("/bill/files", h.handleBillFile)
 	}
 	r.Post("/chat", platformhttp.HandleJSON(platformhttp.HandleJSONOptions{
 		Resource: "ai", Action: plugincaps.ActionView,

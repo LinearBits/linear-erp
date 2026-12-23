@@ -24,13 +24,14 @@ import (
 const maxSMTPDeadline = 15 * time.Second
 
 type Config struct {
-	Host             string
-	Port             int
-	User             string
-	Pass             string
-	From             string
-	ResendAPIKey     string
-	ExternalSendFunc ExternalSendFunc
+	Host              string
+	Port              int
+	User              string
+	Pass              string
+	From              string
+	ResendAPIKey      string
+	ExternalSendFunc  ExternalSendFunc
+	ExternalFilesFunc ExternalFilesFunc
 }
 
 type Sender struct {

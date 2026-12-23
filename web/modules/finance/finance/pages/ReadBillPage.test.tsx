@@ -8,21 +8,25 @@ import { localIsoDay } from '@erp/kit/days';
 import type { BillReading, ExtractedBill } from '../lib/billReader';
 
 const api = vi.hoisted(() => ({
-  upload: vi.fn<(file: Blob, name: string) => Promise<unknown>>(),
+  send: vi.fn<(path: string, file: Blob, name: string) => Promise<unknown>>(),
   request: vi.fn<(path: string, options: unknown) => Promise<unknown>>(),
   list: vi.fn<(entity: string, params: unknown) => Promise<unknown>>(),
   create: vi.fn<(entity: string, record: Record<string, unknown>) => Promise<unknown>>(),
   update: vi.fn<(entity: string, id: string, record: unknown) => Promise<unknown>>(),
+  attach: vi.fn<(entity: string, id: string, file: File) => Promise<unknown>>(),
   get: vi.fn<(entity: string, id: string) => Promise<unknown>>(),
 }));
 
 vi.mock('@erp-platform/api/client', () => ({
-  uploadErpFile: (file: Blob, name: string) => api.upload(file, name),
+  sendErpFile: (path: string, file: Blob, name: string) => api.send(path, file, name),
   erpRequest: (path: string, options: unknown) => api.request(path, options),
   listEntities: (entity: string, params: unknown) => api.list(entity, params),
   createEntity: (entity: string, record: Record<string, unknown>) => api.create(entity, record),
   updateEntity: (entity: string, id: string, record: unknown) => api.update(entity, id, record),
   getEntity: (entity: string, id: string) => api.get(entity, id),
+}));
+vi.mock('@erp-platform/api/attachments', () => ({
+  addAttachment: (entity: string, id: string, file: File) => api.attach(entity, id, file),
 }));
 vi.mock('@erp/hooks/useErpSession', () => ({
   useErpBootstrap: () => ({ data: undefined }),
@@ -125,27 +129,24 @@ function choose(name = 'bill.pdf', size = 9) {
 }
 
 async function readIt() {
-  choose();
+  const file = choose();
   fireEvent.click(button('Read the bill'));
   await waitFor(() => expect(screen.getByLabelText('The bill to save')).toBeTruthy());
+  return file;
 }
 
 beforeEach(() => {
   for (const mock of Object.values(api)) mock.mockReset();
-  api.upload.mockResolvedValue({
-    key: 't/c/abc.pdf',
-    url: '/files/abc.pdf?sig=1',
-    filename: 'bill.pdf',
-    size: 9,
-  });
-  api.request.mockResolvedValue({ data: reading() });
+  api.send.mockResolvedValue(reading());
+  api.request.mockResolvedValue({ data: { available: true } });
   api.list.mockImplementation((entity) =>
     Promise.resolve(
       entity === 'Vendor' ? { items: [{ id: 'v-1', name: 'Nile Paper Co' }] } : { items: [] },
     ),
   );
   api.create.mockResolvedValue({ id: 'b-9', subtotal: 1300, tax: 182, total: 1482 });
-  api.update.mockResolvedValue({ id: 'b-9' });
+  api.update.mockResolvedValue({ id: 'v-1' });
+  api.attach.mockResolvedValue({ id: 'f-1' });
   api.get.mockImplementation((_entity, id) => Promise.resolve({ id, name: 'The supplier' }));
   invalidateErpResources('');
 });
@@ -172,9 +173,7 @@ describe('ReadBillPage', () => {
     expect(button('Enter it by hand').disabled).toBe(true);
     await waitFor(() => expect(screen.getByLabelText('The bill to save')).toBeTruthy());
 
-    expect(api.upload).toHaveBeenCalledWith(file, 'bill.pdf');
-    const asked = api.request.mock.calls.find((call) => call[0] === '/api/v1/ai/bill');
-    expect(asked?.[1]).toMatchObject({ body: { file_key: 't/c/abc.pdf' } });
+    expect(api.send.mock.calls).toEqual([['/api/v1/ai/bill/files', file, 'bill.pdf']]);
 
     const printed = within(screen.getByLabelText('As printed on the document'));
     expect(printed.getByText('Nile Paper Co. (tax no. 123-456)')).toBeTruthy();
@@ -195,7 +194,7 @@ describe('ReadBillPage', () => {
 
   it('saves the corrected reading as a draft bill and attaches the document', async () => {
     render(<ReadBillPage />);
-    await readIt();
+    const file = await readIt();
     fireEvent.change(field('Line 1 quantity'), { target: { value: '12' } });
     fireEvent.click(button('Add a line'));
     fireEvent.change(field('Line 3 description'), { target: { value: 'Pallet' } });
@@ -223,9 +222,7 @@ describe('ReadBillPage', () => {
         ],
       },
     ]);
-    expect(api.update).toHaveBeenCalledWith('Invoice', 'b-9', {
-      attachments: ['/files/abc.pdf?sig=1'],
-    });
+    expect(api.attach.mock.calls).toEqual([['Invoice', 'b-9', file]]);
 
     const saved = within(screen.getByLabelText('Draft bill saved'));
     expect(saved.getByText(/The ERP priced it at \$1,482\.00/)).toBeTruthy();
@@ -238,7 +235,7 @@ describe('ReadBillPage', () => {
 
   it('says when the ERP prices the bill differently from the document', async () => {
     api.create.mockResolvedValue({ id: 'b-9', subtotal: 1300, tax: 0, total: 1300 });
-    api.update.mockRejectedValue(new ErpApiError('no', 409));
+    api.attach.mockRejectedValue(new ErpApiError('no', 409));
     render(<ReadBillPage />);
     await readIt();
     fireEvent.click(button('Save as draft bill'));
@@ -296,15 +293,15 @@ describe('ReadBillPage', () => {
   });
 
   it('says so when the document is not a bill', async () => {
-    api.request.mockResolvedValue({
-      data: reading({
+    api.send.mockResolvedValue(
+      reading({
         ...paper,
         is_bill: false,
         document_kind: 'quotation',
         supplier_name: '',
         lines: [],
       }),
-    });
+    );
     render(<ReadBillPage />);
     choose();
     fireEvent.click(button('Read the bill'));
@@ -318,15 +315,9 @@ describe('ReadBillPage', () => {
   });
 
   it('explains a failed reading or save and keeps the form', async () => {
-    // The first reading fails; asking whether the reader is set up does not.
-    let failed = false;
-    api.request.mockImplementation((path) => {
-      if (path === '/api/v1/ai/bill' && !failed) {
-        failed = true;
-        return Promise.reject(new ErpApiError('raw', 400, undefined, { reason: 'not_configured' }));
-      }
-      return Promise.resolve({ data: reading() });
-    });
+    api.send.mockRejectedValueOnce(
+      new ErpApiError('raw', 400, undefined, { reason: 'not_configured' }),
+    );
     render(<ReadBillPage />);
     choose();
     fireEvent.click(button('Read the bill'));
@@ -361,7 +352,7 @@ describe('ReadBillPage', () => {
     expect(field('Line 1 quantity').value).toBe('1');
     expect(screen.queryByLabelText('Line 2 description')).toBeNull();
     expect(field('Prices include tax').value).toBe('company');
-    expect(api.upload).not.toHaveBeenCalled();
+    expect(api.send).not.toHaveBeenCalled();
     expect(api.request).not.toHaveBeenCalled();
 
     fireEvent.change(field('Supplier'), { target: { value: 'v-3' } });
@@ -390,7 +381,7 @@ describe('ReadBillPage', () => {
         items: [{ description: 'Sea freight', quantity: 1, unit_price: 400, landed_cost: true }],
       },
     ]);
-    expect(api.update).not.toHaveBeenCalled();
+    expect(api.attach).not.toHaveBeenCalled();
     const saved = within(screen.getByLabelText('Draft bill saved'));
     expect(saved.getByText(/The ERP priced it at \$1,482\.00/)).toBeTruthy();
     expect(saved.queryByText('Matches')).toBeNull();

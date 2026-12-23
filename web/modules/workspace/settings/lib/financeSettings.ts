@@ -58,6 +58,7 @@ export interface FinanceForm {
   readonly documentCurrencies: readonly string[];
   readonly budgetEnforcement: BudgetMode;
   readonly subscriptionGraceDays: number;
+  readonly subscriptionEmailInvoices: boolean;
 }
 
 type Row = Readonly<Record<string, unknown>> | null | undefined;
@@ -148,6 +149,7 @@ export function readFinanceForm(company: Row): FinanceForm {
     budgetEnforcement: settings['budget_enforcement'] === 'block' ? 'block' : 'warn',
     subscriptionGraceDays:
       wholeIn(settings['subscription_grace_days'], 0, 3650) ?? DEFAULT_GRACE_DAYS,
+    subscriptionEmailInvoices: settings['subscription_email_invoices'] === true,
   };
 }
 
@@ -170,6 +172,7 @@ export function buildFinanceUpdate(
   );
   settings['budget_enforcement'] = form.budgetEnforcement;
   settings['subscription_grace_days'] = form.subscriptionGraceDays;
+  settings['subscription_email_invoices'] = form.subscriptionEmailInvoices;
   return {
     fiscal_year_start: form.fiscalYearStart,
     fx_rate_max_age_days: form.fxRateMaxAgeDays,

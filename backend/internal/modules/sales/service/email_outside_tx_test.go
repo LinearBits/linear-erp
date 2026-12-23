@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/LinearBits/linear-erp/internal/platform/db"
+	"github.com/LinearBits/linear-erp/internal/platform/email"
 	"github.com/LinearBits/linear-erp/internal/testutil"
 )
 
@@ -40,6 +41,10 @@ func (m *txAwareMailer) SendRaw(ctx context.Context, _, _, _ string) error {
 		return m.duringSend()
 	}
 	return m.fail
+}
+
+func (m *txAwareMailer) SendWithFiles(ctx context.Context, to, subject, html, _ string, _ ...email.Attachment) error {
+	return m.SendRaw(ctx, to, subject, html)
 }
 
 func TestEmailSalesDocumentKeepsEditedQuoteAsDraft(t *testing.T) {
