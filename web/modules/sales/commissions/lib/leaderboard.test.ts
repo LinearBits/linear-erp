@@ -56,6 +56,25 @@ describe('commission leaderboard', () => {
     expect(effectiveRate(rows[1]!)).toBeCloseTo(5);
   });
 
+  it('counts an invoice as a sale and a credit note as a clawback', () => {
+    const [row] = leaderboard([
+      {
+        employee_id: 'a',
+        entry_type: 'invoice',
+        commission_amount: 30,
+        commission_base: 300,
+        status: 'approved',
+      },
+      {
+        employee_id: 'a',
+        entry_type: 'credit_clawback',
+        commission_amount: -10,
+        status: 'pending',
+      },
+    ]);
+    expect(row).toMatchObject({ earned: 30, base: 300, sales: 1, clawedBack: 10, net: 20 });
+  });
+
   it('adds amounts without float drift, and leaves a plain zero when entries cancel out', () => {
     const drift = [10.1, 20.2, 0.1, 0.2].map((commission_amount) => ({
       employee_id: 'a',

@@ -53,6 +53,8 @@ export interface ParkedCart {
   readonly ticketIds?: readonly string[] | undefined;
   /** Dine in, takeaway or delivery, on a till that serves tables. */
   readonly orderType?: OrderType | undefined;
+  /** Who sold the order, when that is not the cashier. */
+  readonly salesRepId?: string | undefined;
   readonly server?:
     | {
         readonly state: 'pending' | 'confirmed';
@@ -226,7 +228,10 @@ function parseExchangeCredit(raw: unknown): ParkedExchangeCredit | undefined {
  */
 export function parkedOrderContext(
   raw: unknown,
-): Pick<ParkedCart, 'couponCode' | 'exchangeCredit' | 'table' | 'ticketIds' | 'orderType'> {
+): Pick<
+  ParkedCart,
+  'couponCode' | 'exchangeCredit' | 'table' | 'ticketIds' | 'orderType' | 'salesRepId'
+> {
   if (!raw || typeof raw !== 'object') return {};
   const row = raw as Readonly<Record<string, unknown>>;
   const couponCode = text(row['couponCode']).trim();
@@ -236,12 +241,14 @@ export function parkedOrderContext(
     ? row['ticketIds'].filter((id): id is string => typeof id === 'string' && id !== '')
     : [];
   const orderType = parseOrderType(row['orderType']);
+  const salesRepId = text(row['salesRepId']).trim();
   return {
     ...(couponCode ? { couponCode } : {}),
     ...(exchangeCredit ? { exchangeCredit } : {}),
     ...(table ? { table } : {}),
     ...(ticketIds.length > 0 ? { ticketIds } : {}),
     ...(orderType ? { orderType } : {}),
+    ...(salesRepId ? { salesRepId } : {}),
   };
 }
 

@@ -113,6 +113,20 @@ describe('FinalSettlementPage', () => {
     expect(screen.getByText('Mona Ali')).toBeTruthy();
   });
 
+  it('shows commission still owed, and what pays it', () => {
+    show(settlement());
+    expect(screen.queryByText('Commission still owed')).toBeNull();
+    cleanup();
+    show(settlement({ commission_owed: 80 }));
+    expect(screen.getByText('Commission still owed')).toBeTruthy();
+    expect(screen.getByText('Pay it from the Commissions page')).toBeTruthy();
+    cleanup();
+    show(settlement({ commission_owed: 80, commission_with_payroll: true }));
+    expect(
+      screen.getByText('The final pay adds what was earned by the end of its period'),
+    ).toBeTruthy();
+  });
+
   it('says what is missing before it can be worked out', () => {
     show(null, 'Set the last working day on the employee first.');
     expect(screen.getByText('Set the last working day on the employee first.')).toBeTruthy();

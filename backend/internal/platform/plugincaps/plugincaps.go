@@ -51,6 +51,8 @@ const (
 	CapHRAttendance = "hr.attendance"
 	CapHRLeaving    = "hr.leaving"
 
+	CapCommissionPayroll = "commissions.payroll"
+
 	// Procurement & logistics capabilities
 	CapPurchasingLookup = "purchasing.lookup"
 	CapVendorLookup     = "vendors.lookup"

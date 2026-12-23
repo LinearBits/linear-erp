@@ -14,6 +14,7 @@ import (
 	"github.com/LinearBits/linear-erp/internal/platform/entityplugin"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/logging"
+	"github.com/LinearBits/linear-erp/internal/platform/salesperson"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 )
 
@@ -186,7 +187,7 @@ func recurringInvoicePayload(row map[string]any, today time.Time) map[string]any
 	if conv.ToBool(row["auto_issue"]) {
 		payload["status"], payload["issued_at"] = "sent", today
 	}
-	for _, field := range []string{"discount", "currency", "payment_terms", "reference", "notes", "terms", "warehouse_id", "created_by_id"} {
+	for _, field := range []string{"discount", "currency", "payment_terms", "reference", "notes", "terms", "warehouse_id", "created_by_id", salesperson.Field} {
 		if v := row[field]; v != nil && v != "" {
 			payload[field] = v
 		}

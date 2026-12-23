@@ -25,6 +25,7 @@ export interface CartDraft {
   readonly table?: ParkedTable | null | undefined;
   readonly ticketIds?: readonly string[] | undefined;
   readonly orderType?: OrderType | undefined;
+  readonly salesRepId?: string | undefined;
 }
 
 export function cartDraftKey(registerId: string): string {
@@ -49,6 +50,7 @@ export function serializeCartDraft(
     ...(draft.table ? { table: draft.table } : {}),
     ...(draft.ticketIds && draft.ticketIds.length > 0 ? { ticketIds: draft.ticketIds } : {}),
     ...(draft.orderType ? { orderType: draft.orderType } : {}),
+    ...(draft.salesRepId ? { salesRepId: draft.salesRepId } : {}),
   });
 }
 
@@ -102,8 +104,17 @@ export function useCartDraft({
   const keptUnder = useRef('');
   const restore = useRef(onRestore);
   restore.current = onRestore;
-  const { lines, discount, customerId, couponCode, exchangeCredit, table, ticketIds, orderType } =
-    draft;
+  const {
+    lines,
+    discount,
+    customerId,
+    couponCode,
+    exchangeCredit,
+    table,
+    ticketIds,
+    orderType,
+    salesRepId,
+  } = draft;
 
   useEffect(() => {
     if (!registerId || !sessionId) return;
@@ -136,6 +147,7 @@ export function useCartDraft({
             table,
             ticketIds,
             orderType,
+            salesRepId,
           }),
         );
       } else {
@@ -156,5 +168,6 @@ export function useCartDraft({
     table,
     ticketIds,
     orderType,
+    salesRepId,
   ]);
 }

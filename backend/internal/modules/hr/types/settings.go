@@ -58,6 +58,11 @@ type HRSettings struct {
 	EndOfServiceWholeYearsOnly bool                     `json:"end_of_service_whole_years"`
 	EndOfServiceTaxable        bool                     `json:"end_of_service_taxable"`
 
+	// Sales commission paid with payroll.
+	CommissionWithPayroll bool   `json:"commission_with_payroll"`
+	CommissionPayName     string `json:"commission_pay_name"`
+	CommissionTaxable     bool   `json:"commission_taxable"`
+
 	// Shown, edited on the company profile.
 	Timezone string `json:"timezone"`
 	Currency string `json:"currency"`
@@ -99,6 +104,10 @@ type UpdateHRSettingsRequest struct {
 	AbsenceDeductionFrom      *string                `json:"absence_deduction_from,omitempty"`
 	LateDeductionFrom         *string                `json:"late_deduction_from,omitempty"`
 	LateDeductionSteps        *[]hrsettings.LateStep `json:"late_deduction_steps,omitempty"`
+
+	CommissionWithPayroll *bool   `json:"commission_with_payroll,omitempty"`
+	CommissionPayName     *string `json:"commission_pay_name,omitempty"`
+	CommissionTaxable     *bool   `json:"commission_taxable,omitempty"`
 
 	LeavingMonthDays           *float64                  `json:"leaving_month_days,omitempty"`
 	LeavingLeaveTaxable        *bool                     `json:"leaving_leave_taxable,omitempty"`

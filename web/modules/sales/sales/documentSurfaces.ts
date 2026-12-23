@@ -1,5 +1,5 @@
 import { defineEntitySurface, type ErpEntityField } from '@erp/kit/entity';
-import { SALES_PAYMENT_TERMS } from './lib/composerFields';
+import { SALESPERSON, SALES_PAYMENT_TERMS } from './lib/composerFields';
 import { deliveryPaperLines } from './lib/deliveries';
 import { ORDER_PAYMENT_STATUSES } from './lib/deposits';
 import { documentLines } from './lib/documents';
@@ -109,6 +109,7 @@ export const DOCUMENT_SURFACES = [
         refEntity: 'SalesOrder',
         column: false,
       },
+      { ...SALESPERSON, column: false },
       { key: 'terms', label: 'Terms', type: 'longtext', column: false },
       { key: 'notes', label: 'Notes', type: 'longtext', column: false },
     ],
@@ -176,13 +177,7 @@ export const DOCUMENT_SURFACES = [
         refEntity: 'Warehouse',
         column: false,
       },
-      {
-        key: 'sales_rep_id',
-        label: 'Sales rep',
-        type: 'ref',
-        refEntity: 'Employee',
-        column: false,
-      },
+      { ...SALESPERSON, column: false },
       {
         key: 'quotation_id',
         label: 'From quotation',
@@ -311,6 +306,7 @@ export const DOCUMENT_SURFACES = [
       { key: 'currency', label: 'Currency', type: 'text', column: false },
       { key: 'payment_terms', label: 'Payment terms', type: 'text', column: false },
       { key: 'reference', label: 'Reference', type: 'text', column: false },
+      { ...SALESPERSON, column: false },
       {
         key: 'cost_center_id',
         label: 'Cost center',

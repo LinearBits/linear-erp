@@ -73,6 +73,9 @@ vi.mock('@erp/hooks/useErpSession', () => ({
   useErpCompany: () => ({ id: 'co-1', name: 'Linear' }),
   useErpCurrency: () => 'USD',
 }));
+vi.mock('@erp/hooks/useRefLabels', () => ({
+  useRefLabels: () => new Map([['e7', 'Mona Adel']]),
+}));
 vi.mock('@erp/components/ErpPage', () => ({
   ErpPage: ({ actions, children }: { actions?: ReactNode; children: ReactNode }) => (
     <main>
@@ -397,6 +400,24 @@ describe('SalesDocumentView', () => {
     );
     expect(screen.getByRole('link', { name: /Record payment/ })).toBeTruthy();
     expect(screen.queryByText(/has nothing more you can do here/)).toBeNull();
+  });
+
+  it('names who sold it, and nobody when the document does not', () => {
+    doc.error = null;
+    const page = (salesRepId?: string) => {
+      doc.data = { id: 'q-9', quotation_number: 'Q-9', status: 'sent', total: 80, items: [] };
+      if (salesRepId) doc.data['sales_rep_id'] = salesRepId;
+      return render(
+        <MemoryRouter initialEntries={['/erp/sales/quotation?id=q-9']}>
+          <SalesDocumentView kind="quotation" />
+        </MemoryRouter>,
+      );
+    };
+    page('e7');
+    expect(screen.getByText('Mona Adel')).toBeTruthy();
+    cleanup();
+    page();
+    expect(screen.queryByText('Salesperson')).toBeNull();
   });
 
   it('issues a credit note for part of a paid invoice, then opens it', async () => {

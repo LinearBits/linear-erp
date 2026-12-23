@@ -13,6 +13,7 @@ import (
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/logging"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
+	"github.com/LinearBits/linear-erp/internal/platform/salesperson"
 )
 
 // updateSessionTotals adds the sale to its session's running totals. A late
@@ -83,8 +84,9 @@ func (s *DefaultService) createSaleReceipt(ctx context.Context, repo plugincaps.
 // bindSaleSession ties the sale to the cashier session it is rung on. POS
 // locks the session and checks the caller may sell on it (its cashier or a
 // POS admin; open, or closed after an offline sale was queued); the session's
-// register and cashier (not client-sent ids) are the sale's, and the cashier
-// earns its commission and tips.
+// register and cashier (not client-sent ids) are the sale's. The cashier earns
+// its tips, and its commission unless the till named somebody else as the
+// salesperson.
 func (s *DefaultService) bindSaleSession(ctx context.Context, p saleParams) (saleParams, error) {
 	session, err := s.posLookup.AuthorizeSaleSession(ctx, p.SessionID, p.QueuedAt)
 	if err != nil {
@@ -102,6 +104,11 @@ func (s *DefaultService) bindSaleSession(ctx context.Context, p saleParams) (sal
 	p.CashierID = session.CashierID
 	if session.CashierName != "" {
 		p.CashierName = session.CashierName
+	}
+	if p.SalesRepID != "" {
+		if _, err := salesperson.Check(ctx, s.Repo(), p.TenantID, p.CompanyID, p.SalesRepID); err != nil {
+			return p, err
+		}
 	}
 	p.LateSale = session.Late
 	// Only a queue time the session accepted keeps the offline leniency.

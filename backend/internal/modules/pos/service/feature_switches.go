@@ -17,6 +17,7 @@ const (
 	posFlagDiscounts       = "pos_discounts"
 	posFlagCustomerDisplay = "pos_customer_display"
 	posFlagHospitalityMode = "pos_hospitality_mode"
+	posFlagSalesperson     = "pos_salesperson"
 )
 
 // PosFeatureSwitches are the till features of the company in scope. A nil
@@ -27,6 +28,7 @@ type PosFeatureSwitches struct {
 	Discounts       *bool `json:"discounts,omitempty"`
 	CustomerDisplay *bool `json:"customer_display,omitempty"`
 	HospitalityMode *bool `json:"hospitality_mode,omitempty"`
+	Salesperson     *bool `json:"salesperson,omitempty"`
 }
 
 type companyFlagWriter interface {
@@ -38,7 +40,7 @@ func (f PosFeatureSwitches) patch() map[string]bool {
 	for flag, v := range map[string]*bool{
 		posFlagGiftCards: f.GiftCards, posFlagReturns: f.Returns,
 		posFlagDiscounts: f.Discounts, posFlagCustomerDisplay: f.CustomerDisplay,
-		posFlagHospitalityMode: f.HospitalityMode,
+		posFlagHospitalityMode: f.HospitalityMode, posFlagSalesperson: f.Salesperson,
 	} {
 		if v != nil {
 			out[flag] = *v
@@ -52,7 +54,7 @@ func currentPosFeatureSwitches(ctx context.Context) *PosFeatureSwitches {
 	return &PosFeatureSwitches{
 		GiftCards: on(posFlagGiftCards), Returns: on(posFlagReturns),
 		Discounts: on(posFlagDiscounts), CustomerDisplay: on(posFlagCustomerDisplay),
-		HospitalityMode: on(posFlagHospitalityMode),
+		HospitalityMode: on(posFlagHospitalityMode), Salesperson: on(posFlagSalesperson),
 	}
 }
 

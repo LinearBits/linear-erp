@@ -272,6 +272,8 @@ export function buildCheckoutPayload(input: {
   readonly verifiedAge?: number | undefined;
   /** How the order is served, on a till that serves tables. */
   readonly orderType?: OrderType | undefined;
+  /** Who sold it, when that is not the cashier. */
+  readonly salesRepId?: string | undefined;
   readonly formatAmount: (n: number) => string;
   readonly idempotencyKey: string;
 }): Record<string, unknown> {
@@ -390,6 +392,7 @@ export function buildCheckoutPayload(input: {
     ...(input.notes?.trim() ? { notes: input.notes.trim() } : {}),
     ...(input.verifiedAge ? { verified_age: input.verifiedAge } : {}),
     ...(input.orderType ? { order_type: input.orderType } : {}),
+    ...(input.salesRepId ? { sales_rep_id: input.salesRepId } : {}),
     ...(input.orderType && totals.serviceCharge
       ? { service_charge: totals.serviceCharge.amount }
       : {}),

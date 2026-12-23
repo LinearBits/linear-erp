@@ -198,7 +198,7 @@ var financeManifest = pluginkit.New("finance").
 	).
 	EntityWithListPolicy("invoice", "invoices", pluginkit.FlagStandardIsolation, []string{
 		"supplier_id", "customer_id", "invoice_date", "due_at",
-		"invoice_number", "invoice_type", "sale_id", "sales_order_id", "credited_invoice_id",
+		"invoice_number", "invoice_type", "sale_id", "sales_order_id", "sales_rep_id", "credited_invoice_id",
 		"supplier_invoice_ref", "is_opening",
 	}, []string{"invoice_date", "due_at", "paid_at"}).
 	WithEntityLifecycle([]string{"draft", "sent", "partially_paid", "paid", "overdue", "voided", "cancelled"}, "draft", []string{"invoice_number", "total", "customer_id"},

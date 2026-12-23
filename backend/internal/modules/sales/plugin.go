@@ -77,7 +77,7 @@ var salesManifest = pluginkit.New("sales").
 	Perm("tax", "view").
 	Perm("journalentry", "view", "create").
 	EntityWithListPolicy("sale", "sales", pluginkit.FlagStandardIsolation|pluginkit.FlagVoidable, []string{
-		"customer_id", "register_id", "cashier_id", "sale_date",
+		"customer_id", "register_id", "cashier_id", "sales_rep_id", "sale_date",
 		"idempotency_key", "invoice_number", "session_id",
 	}, []string{"sale_date"}).
 	WithEntityLifecycle([]string{"pending", "completed", "cancelled", "voided", "refunded", "partially_refunded"}, "pending", []string{
@@ -95,7 +95,7 @@ var salesManifest = pluginkit.New("sales").
 	// and an order becomes invoiced only through invoiceSalesOrder.
 	EntityWithRestrictedFieldsAndListPolicy("salesorder", "sales_orders", pluginkit.FlagStandardIsolation,
 		[]string{"order_number", "subtotal", "total", "quotation_id", "converted_to_invoice", "converted_invoice_id", "approval_note", "has_backorder", "payment_status"},
-		[]string{"customer_id", "quotation_id", "has_backorder", "payment_status"}, []string{"order_date"}).
+		[]string{"customer_id", "sales_rep_id", "quotation_id", "has_backorder", "payment_status"}, []string{"order_date"}).
 	// A confirmation that needs approval waits as pending_approval; the
 	// decision confirms the order or sends it back to pending.
 	WithEntityLifecycle([]string{"pending", "pending_approval", "confirmed", "processing", "invoiced", "cancelled"}, "pending", []string{"customer_id"},
@@ -139,7 +139,7 @@ var salesManifest = pluginkit.New("sales").
 	WithEntityReadOnly().
 	EntityWithRestrictedFieldsAndListPolicy("quotation", "quotations", pluginkit.FlagStandardIsolation,
 		[]string{"quotation_number", "subtotal", "total", "sales_order_id"},
-		[]string{"customer_id"}, []string{"valid_until"}).
+		[]string{"customer_id", "sales_rep_id"}, []string{"valid_until"}).
 	WithEntityLifecycle([]string{"draft", "sent", "accepted", "rejected", "expired", "converted", "cancelled"}, "draft", []string{"customer_id"},
 		pluginkit.StatusTransition{From: "draft", To: "sent"},
 		pluginkit.StatusTransition{From: "sent", To: "accepted"},
@@ -202,6 +202,7 @@ var salesManifest = pluginkit.New("sales").
 	PermSet("receipttemplate", "view").
 	Functions(
 		"getSaleTaxRates",
+		"listSalespeople",
 		"getShopSetupStatus",
 		"checkSaleApproval",
 		"processSaleTransaction",

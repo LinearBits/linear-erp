@@ -19,6 +19,7 @@ import (
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
 	"github.com/LinearBits/linear-erp/internal/platform/pluginkit"
+	"github.com/LinearBits/linear-erp/internal/platform/salesperson"
 	"github.com/LinearBits/linear-erp/internal/platform/salessettings"
 )
 
@@ -172,6 +173,8 @@ func (s *DefaultService) invoiceOrder(ctx context.Context, req InvoiceSalesOrder
 			"notes":          order["notes"],
 			"sales_order_id": id,
 			"invoice_type":   "sales",
+			// Who sold the order earns its invoices.
+			salesperson.Field: order[salesperson.Field],
 			// Settings > Sales & CRM: issued at once (sent), or a draft to review.
 			"status": settings.OrderInvoiceStatus,
 		}

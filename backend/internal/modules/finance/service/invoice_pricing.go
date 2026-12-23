@@ -15,6 +15,7 @@ import (
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/itemunits"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
+	"github.com/LinearBits/linear-erp/internal/platform/salesperson"
 	"github.com/LinearBits/linear-erp/internal/platform/taxsettings"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 )
@@ -89,7 +90,7 @@ var invoiceLockedAfterIssueFields = []string{
 	"items", "discount", "currency", "invoice_type", "subtotal", "tax", "total",
 	"amount_paid", "balance_due", "payment_status", "invoice_number",
 	"customer_id", "supplier_id", "sales_order_id", "goods_receipt_id", "sale_id", "invoice_date", "issued_at", "due_at", "exchange_rate",
-	"credited_invoice_id", "cost_center_id",
+	"credited_invoice_id", "cost_center_id", salesperson.Field,
 }
 
 func invoiceLockedChanges(ctx context.Context, old, merged map[string]any, fields []string) []string {
@@ -162,6 +163,9 @@ func (s *DefaultService) invoiceNormalizeCreate(ctx context.Context, data map[st
 		return err
 	}
 	if err := s.invoiceCostCenter(ctx, data, kind); err != nil {
+		return err
+	}
+	if err := s.checkInvoiceSalesperson(ctx, data, data, kind); err != nil {
 		return err
 	}
 	if err := s.priceInvoice(ctx, data); err != nil {
@@ -289,6 +293,13 @@ func (s *DefaultService) invoiceNormalizeUpdate(ctx context.Context, id string, 
 	if err := s.checkCostCenters(ctx, conv.AsString(stored["tenant_id"]), conv.AsString(stored["company_id"]), conv.AsString(patch["cost_center_id"])); err != nil {
 		return err
 	}
+	kind, err := invoiceKindOf(merged)
+	if err != nil {
+		return err
+	}
+	if err := s.checkInvoiceSalesperson(ctx, merged, patch, kind); err != nil {
+		return err
+	}
 	if !touches && !statusChange && !linked {
 		return nil
 	}
@@ -296,10 +307,6 @@ func (s *DefaultService) invoiceNormalizeUpdate(ctx context.Context, id string, 
 		if err := s.checkDocumentCurrency(ctx, merged); err != nil {
 			return err
 		}
-	}
-	kind, err := invoiceKindOf(merged)
-	if err != nil {
-		return err
 	}
 	if err := s.priceInvoice(ctx, merged); err != nil {
 		return err

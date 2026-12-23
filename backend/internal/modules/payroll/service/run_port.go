@@ -143,6 +143,7 @@ func payslipAmounts(slip map[string]any, decimals int) (payrollAmounts, error) {
 	a.contributions = read("employer_contributions")
 	a.costRecovered = read("cost_recovered")
 	a.advanceRecovered = read("advance_recovered")
+	a.commission = read("commission_pay")
 	if invalid != "" {
 		return payrollAmounts{}, apperr.Validation("payslip " + conv.FirstString(slip, "id") + " has invalid " + invalid)
 	}
@@ -156,6 +157,9 @@ func payslipAmounts(slip map[string]any, decimals int) (payrollAmounts, error) {
 	if a.benefits < 0 || a.employer < 0 || a.contributions < 0 || money.ToMinor(a.benefits, decimals) > money.ToMinor(a.deductions, decimals) {
 		return a, apperr.Validation("payslip " + conv.FirstString(slip, "id") + " has benefit contributions that do not fit its deductions")
 	}
+	if money.ToMinor(a.commission, decimals) > money.ToMinor(a.gross, decimals) {
+		return a, apperr.Validation("payslip " + conv.FirstString(slip, "id") + " pays more commission than its gross pay")
+	}
 	if money.ToMinor(a.withheld(), decimals) < 0 {
 		return a, apperr.Validation("payslip " + conv.FirstString(slip, "id") + " takes back more pay than its deductions")
 	}
@@ -167,11 +171,14 @@ func payslipAmounts(slip map[string]any, decimals int) (payrollAmounts, error) {
 // employer's benefit contribution and contributions its statutory
 // contributions, costs on top of gross. costRecovered and advanceRecovered
 // are the deductions that lower payroll cost and that repay what employees
-// owe the company, part of deductions. decimals are the payroll currency's.
+// owe the company, part of deductions. commission is the part of gross that was
+// booked as a cost when the commission was approved. decimals are the payroll
+// currency's.
 type payrollAmounts struct {
 	gross, deductions, tax, net       float64
 	benefits, employer, contributions float64
 	costRecovered, advanceRecovered   float64
+	commission                        float64
 	decimals                          int
 }
 
@@ -190,7 +197,8 @@ func (t payrollAmounts) rounded() payrollAmounts {
 		benefits: money.Round(t.benefits, d), employer: money.Round(t.employer, d),
 		contributions: money.Round(t.contributions, d),
 		costRecovered: money.Round(t.costRecovered, d), advanceRecovered: money.Round(t.advanceRecovered, d),
-		decimals: d,
+		commission: money.Round(t.commission, d),
+		decimals:   d,
 	}
 }
 
@@ -201,7 +209,8 @@ func (t payrollAmounts) plus(a payrollAmounts) payrollAmounts {
 		net: t.net + a.net, benefits: t.benefits + a.benefits, employer: t.employer + a.employer,
 		contributions: t.contributions + a.contributions,
 		costRecovered: t.costRecovered + a.costRecovered, advanceRecovered: t.advanceRecovered + a.advanceRecovered,
-		decimals: t.decimals,
+		commission: t.commission + a.commission,
+		decimals:   t.decimals,
 	}
 }
 
@@ -220,9 +229,9 @@ func runPayslips(ctx context.Context, crud plugincaps.CRUDPort, companyID, runID
 	})
 }
 
-// accrualLines is the approval journal: Dr salaries (gross, less penalties and
-// pay taken back), employer benefit cost and employer statutory
-// contributions; Cr tax withheld, other deductions withheld, what employees
+// accrualLines is the approval journal: Dr salaries (gross, less penalties, pay
+// taken back and commission), the commission owed since it was approved,
+// employer benefit cost and employer statutory contributions; Cr tax withheld, other deductions withheld, what employees
 // repaid of their advances, benefit contributions owed to the providers
 // (employee and employer share), employer contributions owed to the authority
 // and net pay owed to employees. Balanced because every payslip's gross is its
@@ -239,17 +248,19 @@ func accrualLines(t payrollAmounts, costs []departmentCost) []plugincaps.Journal
 		account, description string
 		of                   func(payrollAmounts) float64
 	}{
-		{"payroll_expense", "Gross payroll", func(a payrollAmounts) float64 { return a.gross - a.costRecovered }},
+		{"payroll_expense", "Gross payroll", func(a payrollAmounts) float64 { return a.gross - a.costRecovered - a.commission }},
 		{"benefits_expense", "Employer benefit contributions", func(a payrollAmounts) float64 { return a.employer }},
 		{"employer_contributions_expense", "Employer statutory contributions", func(a payrollAmounts) float64 { return a.contributions }},
 	} {
 		for _, c := range costs {
-			if amount := money.Round(cost.of(c.amounts), t.decimals); amount > 0 {
-				lines = append(lines, plugincaps.JournalLine{AccountID: cost.account, Debit: amount, Description: cost.description,
+			// A penalty taken out of commission lowers salaries below nothing.
+			if amount := money.Round(cost.of(c.amounts), t.decimals); amount != 0 {
+				lines = append(lines, plugincaps.JournalLine{AccountID: cost.account, Debit: max(amount, 0), Credit: max(-amount, 0), Description: cost.description,
 					CostSource: plugincaps.CostSource{DepartmentID: c.departmentID}})
 			}
 		}
 	}
+	add("commissions_payable", t.commission, 0, "Commission paid with payroll")
 	add("payroll_tax_payable", 0, t.tax, "Payroll tax withheld")
 	add("payroll_deductions_payable", 0, t.withheld(), "Payroll deductions withheld")
 	add("employee_advances_receivable", 0, t.advanceRecovered, "Advances and loans repaid from pay")

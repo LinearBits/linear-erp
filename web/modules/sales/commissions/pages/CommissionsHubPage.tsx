@@ -71,7 +71,8 @@ const EMPLOYEE_REF: readonly ErpEntityField[] = [
 const isPending = (row: ErpRecord) => String(row['status'] ?? '').toLowerCase() === 'pending';
 const LEADERBOARD_ID = 'commission-leaderboard';
 const NO_COMMISSION = 'No commission in this window';
-const EARNS_AT_CHECKOUT = 'Sales by staff with a commission rule earn entries at checkout.';
+const HOW_IT_EARNS =
+  'Till sales by staff with a commission rule earn at checkout, and invoices when their rule says so.';
 
 async function loadEntries(from: string, signal: AbortSignal) {
   const rows: ErpRecord[] = [];
@@ -142,6 +143,9 @@ export default function CommissionsHubPage() {
     loadEntries(from, signal),
   );
   const owed = useErpResource('entity:CommissionEntry:hub-owed', loadOwed);
+  const payout = useErpResource('fn:getCommissionPayout:', (signal) =>
+    callErpFunction<{ readonly with_payroll?: boolean }>('getCommissionPayout', {}, signal),
+  );
   const rows = useMemo(() => leaderboard(entries.data?.rows ?? []), [entries.data]);
   const totals = useMemo(() => payoutTotals(rows, entries.data?.rows ?? []), [rows, entries.data]);
   const owedRows = useMemo(() => leaderboard(owed.data?.items ?? []), [owed.data]);
@@ -267,6 +271,7 @@ export default function CommissionsHubPage() {
               names={names}
               money={money}
               mayEdit={mayEdit}
+              withPayroll={payout.data?.with_payroll === true}
             />
           }
         >
@@ -327,7 +332,7 @@ export default function CommissionsHubPage() {
                     bare
                     icon={<Trophy />}
                     title={NO_COMMISSION}
-                    hint={EARNS_AT_CHECKOUT}
+                    hint={HOW_IT_EARNS}
                     clearLabel="Look back 12 months"
                     onClear={() => setSpan('365')}
                   />
@@ -336,7 +341,7 @@ export default function CommissionsHubPage() {
                     className="py-8"
                     icon={<Trophy />}
                     title={NO_COMMISSION}
-                    hint={EARNS_AT_CHECKOUT}
+                    hint={HOW_IT_EARNS}
                     action={
                       <ButtonLink to={erpModulePath('commissions', 'rules')}>
                         Commission rules

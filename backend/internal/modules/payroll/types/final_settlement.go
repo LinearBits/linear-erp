@@ -102,6 +102,10 @@ type Settlement struct {
 	// LoansOwed is what is still owed on loans and advances: the final pay run
 	// takes it off the same payslip.
 	LoansOwed float64 `json:"loans_owed"`
+	// CommissionOwed is approved commission not paid yet, and
+	// CommissionWithPayroll whether the final pay run pays it.
+	CommissionOwed        float64 `json:"commission_owed"`
+	CommissionWithPayroll bool    `json:"commission_with_payroll"`
 	// Changed says the employee's dates are no longer the ones it was worked
 	// out for.
 	Changed bool `json:"changed,omitempty"`

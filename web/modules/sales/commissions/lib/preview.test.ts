@@ -25,6 +25,21 @@ describe('previewBasis', () => {
     ).toBe('Tiers · Tier gold');
   });
 
+  it('says when an invoice earns, and when no rule counts invoices', () => {
+    const flat = {
+      rule_name: 'Reps',
+      commission_type: 'fixed_amount',
+      rate: 20,
+      earn_on: 'issued',
+    };
+    expect(previewBasis(flat, money, 'invoice')).toBe(
+      'Reps · $20.00 per invoice · earned when it is issued',
+    );
+    expect(previewBasis({ commission_amount: 0 }, money, 'invoice')).toBe(
+      'No active rule counts invoices for this person',
+    );
+  });
+
   it('falls back when no rule decided the amount', () => {
     expect(previewBasis({ commission_amount: 0 }, money)).toBe('Active commission rules applied');
   });

@@ -17,6 +17,7 @@ export function useOrderInHand() {
   const [discount, setDiscount] = useState<CartDiscount | null>(null);
   const [customerId, setCustomerId] = useState('');
   const [couponCode, setCouponCode] = useState('');
+  const [salesRepId, setSalesRepId] = useState('');
   const [exchangeCredit, setExchangeCredit] = useState<ExchangeCreditSelection | null>(null);
   const [selectedKey, setSelectedKey] = useState<string | null>(null);
   // Without a pick it is the last line rung up. Once the picked line is gone it is none, so
@@ -33,6 +34,9 @@ export function useOrderInHand() {
     customerId,
     couponCode,
     setCouponCode,
+    /** Who sold the order; empty is the cashier. */
+    salesRepId,
+    setSalesRepId,
     exchangeCredit,
     setExchangeCredit,
     selected,
@@ -44,6 +48,7 @@ export function useOrderInHand() {
       setDiscount(cart?.discount ?? null);
       setCustomerId(cart?.customerId ?? '');
       setCouponCode(cart?.couponCode ?? '');
+      setSalesRepId(cart?.salesRepId ?? '');
       setExchangeCredit(cart?.exchangeCredit ?? null);
       setSelectedKey(null);
     },

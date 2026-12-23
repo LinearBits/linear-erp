@@ -169,7 +169,7 @@ func PluginSpec() entityplugin.Spec {
 			{Resource: "payrollrun", Actions: []string{"view", "create", "approve", "edit"}},
 		},
 		Requires: []pluginkit.Capability{plugincaps.CapAuthorization, plugincaps.CapHRCalendar, plugincaps.CapHRLeaving},
-		Uses:     []pluginkit.Capability{plugincaps.CapFinancePost},
+		Uses:     []pluginkit.Capability{plugincaps.CapFinancePost, plugincaps.CapCommissionPayroll},
 		// payroll.payslips tells the kernel's notifications who a run paid.
 		Provides: []pluginkit.Capability{plugincaps.CapPayrollPayslips},
 		// A company provisioned in a country with a locale pack gets the

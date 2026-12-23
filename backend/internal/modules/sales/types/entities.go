@@ -12,13 +12,15 @@ import (
 
 type Sale struct {
 	store.BaseModel
-	SaleNumber        string          `json:"sale_number"               db:"sale_number"`
-	CustomerID        string          `json:"customer_id"               db:"customer_id"`
-	CustomerName      string          `json:"customer_name"             db:"customer_name"`
-	RegisterID        string          `json:"register_id"               db:"register_id"`
-	SessionID         string          `json:"session_id"                db:"session_id"`
-	CashierID         string          `json:"cashier_id"                db:"cashier_id"`
-	CashierName       string          `json:"cashier_name"              db:"cashier_name"`
+	SaleNumber   string `json:"sale_number"               db:"sale_number"`
+	CustomerID   string `json:"customer_id"               db:"customer_id"`
+	CustomerName string `json:"customer_name"             db:"customer_name"`
+	RegisterID   string `json:"register_id"               db:"register_id"`
+	SessionID    string `json:"session_id"                db:"session_id"`
+	CashierID    string `json:"cashier_id"                db:"cashier_id"`
+	CashierName  string `json:"cashier_name"              db:"cashier_name"`
+	// SalesRepID is the employee named as having sold it; empty, the cashier did.
+	SalesRepID        string          `json:"sales_rep_id,omitempty"    db:"sales_rep_id"`
 	Status            string          `json:"status"                    db:"status"`
 	PaymentMethod     string          `json:"payment_method"            db:"payment_method"`
 	PaymentDetails    json.RawMessage `json:"payment_details,omitempty" db:"-"`

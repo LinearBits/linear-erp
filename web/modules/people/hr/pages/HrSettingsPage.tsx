@@ -12,11 +12,12 @@ import { RefreshButton } from '@erp/components/RefreshButton';
 import { useUnsavedChanges } from '@erp/components/UnsavedChanges';
 import { errorText } from '../lib/errors';
 import { changedSettings, needsPayAnchor, settingsChanged } from '../lib/hrSettings';
+import { CommissionPaySettings, type CommissionPayValues } from '../ui/CommissionPaySettings';
 import { LeavingSettings, type LeavingValues } from '../ui/LeavingSettings';
 import { TimePaySettings, type TimePayValues } from '../ui/TimePaySettings';
 import { WeekendDaysField } from '../ui/WeekendDaysField';
 
-interface HRSettings extends LeavingValues, TimePayValues {
+interface HRSettings extends LeavingValues, TimePayValues, CommissionPayValues {
   readonly weekend_days?: readonly string[];
   readonly pay_frequency?: string;
   readonly pay_period_anchor?: string;
@@ -284,6 +285,8 @@ export default function HrSettingsPage() {
           </ErpSection>
 
           <TimePaySettings value={cur} disabled={!canEdit} onChange={set} />
+
+          <CommissionPaySettings value={cur} disabled={!canEdit} onChange={set} />
 
           <LeavingSettings value={cur} disabled={!canEdit} onChange={set} />
 

@@ -14,6 +14,7 @@ import { RegisterBar, type RegisterStation } from '../components/RegisterBar';
 import { RegisterScreen, type RegisterView } from '../components/RegisterScreen';
 import { SellConfirm, type SellConfirming } from '../components/SellConfirm';
 import { SellPanels, type SellPanel } from '../components/SellPanels';
+import { SoldByField } from '../components/SoldByField';
 import { TillStart } from '../components/TillPicker';
 import { AGE_ASKED, useAgeCheck } from '../components/useAgeCheck';
 import { useCheckout } from '../components/useCheckout';
@@ -67,8 +68,9 @@ export default function SellPage({
   const [category, setCategory] = useQueryParam('cat', '');
   const till = useTillInHand({ terminalRegisterId, onChanged: () => setCategory(null) });
   const { picked, colleague, session } = till;
+  const features = useTillFeatures(session ? String(session['register_id'] ?? '') : '');
   const { online, hospitalityMode, giftCardsOn, giftCardsKnown, tipsOn, bookingsOn, layawayOn } =
-    useTillFeatures(session ? String(session['register_id'] ?? '') : '');
+    features;
   useEffect(() => {
     void printerManager.reconnectSaved();
   }, []);
@@ -210,6 +212,7 @@ export default function SellPage({
     unitsOf: lineUnits.payloadOf,
     verifiedAge: age.verifiedAge,
     orderType: kitchen.orderType,
+    salesRepId: order.salesRepId,
     kitchen: hospitalityMode ? kitchen.settlement : undefined,
     onCompleted: (saleId) => {
       recordSold(
@@ -249,6 +252,7 @@ export default function SellPage({
       table: kitchen.table,
       ticketIds: kitchen.ticketIds,
       orderType: kitchen.orderType,
+      salesRepId: order.salesRepId,
     },
     // A failed payment that may have booked is not kept: a reload would offer the
     // cart again under a new idempotency key and could book it twice.
@@ -289,6 +293,7 @@ export default function SellPage({
       table: kitchen.table,
       ticketIds: kitchen.ticketIds,
       orderType: kitchen.orderType,
+      salesRepId: order.salesRepId,
     },
     onRestore: resumeCart,
     onClear: clearCart,
@@ -571,6 +576,16 @@ export default function SellPage({
           onBooking={bookingsOn && customerId ? () => setPanel({ kind: 'booking' }) : undefined}
           onSetAside={layawayOn ? () => setPanel({ kind: 'layaway' }) : undefined}
           giftCardBlocked={online ? null : GIFT_CARDS_OFFLINE}
+          soldBy={
+            features.asksSalesperson && (
+              <SoldByField
+                cashierId={String(session['cashier_id'] ?? '')}
+                cashierName={String(session['cashier_name'] ?? '').trim()}
+                value={order.salesRepId}
+                onChange={order.setSalesRepId}
+              />
+            )
+          }
           onPark={() => void parking.park()}
           onClear={() => setConfirming({ kind: 'clear' })}
           onPay={payment.open}

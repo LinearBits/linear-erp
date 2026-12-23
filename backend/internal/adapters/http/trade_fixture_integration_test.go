@@ -50,7 +50,8 @@ type tradeFixture struct {
 	warehouse, customer string
 }
 
-func newTradeFixture(t *testing.T, name string) *tradeFixture {
+// newTradeFixture seeds one; setup changes what its modules are built with.
+func newTradeFixture(t *testing.T, name string, setup ...func(*pluginkit.ServiceDeps)) *tradeFixture {
 	t.Helper()
 	pool, ctx, cancel := openFlowIntegrationDB(t)
 	t.Cleanup(cancel)
@@ -59,9 +60,11 @@ func newTradeFixture(t *testing.T, name string) *tradeFixture {
 	entityRepo := repository.NewPostgresEntityRepository(pool)
 	f.port = crud.NewCRUDPort(entityRepo)
 	txMgr := typedrepo.NewTxManager(pool)
-	f.deps = httpTestDepsWith(f.port, pluginkit.ServiceDeps{
-		Config: testutil.Config(), Audit: crud.NewRepoAuditWriter(entityRepo), TxMgr: txMgr, DB: pool,
-	})
+	base := pluginkit.ServiceDeps{Config: testutil.Config(), Audit: crud.NewRepoAuditWriter(entityRepo), TxMgr: txMgr, DB: pool}
+	for _, change := range setup {
+		change(&base)
+	}
+	f.deps = httpTestDepsWith(f.port, base)
 	f.finance = financeservice.NewService(f.deps, finrepo.NewRepository(pool))
 	registerIntegrationFinancePosting(f.deps.Registry, f.finance, f.port, pool, txMgr)
 	registerIntegrationCorePorts(f.deps)

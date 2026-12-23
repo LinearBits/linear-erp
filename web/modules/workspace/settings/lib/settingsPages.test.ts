@@ -197,6 +197,7 @@ describe('POS settings', () => {
       discounts: false,
       customer_display: false,
       hospitality_mode: false,
+      salesperson: false,
     });
     const view = readTerminalConfig({
       company_settings: {

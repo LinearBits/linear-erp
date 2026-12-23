@@ -125,6 +125,13 @@ func (s *Service) calculatePayrollRun(ctx context.Context, run payrollRunRef) er
 		return payrollInputError{"Benefit enrolments could not be loaded", err}
 	}
 
+	inputs.settings, err = hrsettings.Load(ctx, crudPort, companyID)
+	if err != nil {
+		return payrollInputError{"Payroll settings could not be loaded", err}
+	}
+	if err := s.claimCommission(ctx, tenantID, companyID, employees, period, inputs.settings.CommissionPay); err != nil {
+		return payrollInputError{"Approved commission could not be loaded", err}
+	}
 	inputs.payItems, err = duePayItems(ctx, crudPort, tenantID, companyID, period, leavingBy(employees, period.end))
 	if err != nil {
 		return payrollInputError{"Pay items could not be loaded", err}
@@ -137,10 +144,6 @@ func (s *Service) calculatePayrollRun(ctx context.Context, run payrollRunRef) er
 	inputs.ytd, err = payrollYearToDate(ctx, crudPort, tenantID, companyID, runID, period, inputs.decimals)
 	if err != nil {
 		return payrollInputError{"Year-to-date pay could not be loaded", err}
-	}
-	inputs.settings, err = hrsettings.Load(ctx, crudPort, companyID)
-	if err != nil {
-		return payrollInputError{"Payroll settings could not be loaded", err}
 	}
 	hours := timesheetHours{}
 	if !inputs.itemsOnly {
@@ -229,6 +232,7 @@ func (s *Service) calculatePayrollRun(ctx context.Context, run payrollRunRef) er
 				"one_off_taxable":               p.OneOffTaxable,
 				"cost_recovered":                p.CostRecovered,
 				"advance_recovered":             p.AdvanceRecovered,
+				"commission_pay":                p.CommissionPay,
 				"is_hourly":                     p.Hourly,
 				"hourly_rate":                   p.HourlyRate,
 				"status":                        "draft",

@@ -5,9 +5,11 @@ import (
 	"log/slog"
 	"maps"
 	"strings"
+	"time"
 
 	"github.com/LinearBits/linear-erp/internal/domain/events"
 	commissionstypes "github.com/LinearBits/linear-erp/internal/modules/commissions/types"
+	"github.com/LinearBits/linear-erp/internal/pkg/companyday"
 	"github.com/LinearBits/linear-erp/internal/pkg/conv"
 	"github.com/LinearBits/linear-erp/internal/pkg/money"
 	"github.com/LinearBits/linear-erp/internal/pkg/pgerr"
@@ -17,9 +19,9 @@ import (
 	"github.com/LinearBits/linear-erp/internal/platform/journalpost"
 	"github.com/LinearBits/linear-erp/internal/platform/logging"
 	"github.com/LinearBits/linear-erp/internal/platform/logicinvoke"
-	"github.com/LinearBits/linear-erp/internal/platform/observability"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
 	"github.com/LinearBits/linear-erp/internal/platform/pluginkit"
+	"github.com/LinearBits/linear-erp/internal/platform/salesperson"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 )
 
@@ -53,69 +55,24 @@ func (s *Service) companyDecimals(ctx context.Context) (int, error) {
 	return money.Decimals(currency), nil
 }
 
+// companyDay is at's calendar day for the scope's company, as a date column
+// holds it.
+func (s *Service) companyDay(ctx context.Context, at time.Time) string {
+	return companyday.TodayString(ctx, s.deps.CRUD, tenant.FromContext(ctx).CompanyID, at)
+}
+
 func (s *Service) withTx(ctx context.Context, fn func(ctx context.Context) error) error {
 	return s.deps.TxMgr.WithTx(ctx, func(txCtx context.Context, _ db.Tx) error {
 		return fn(txCtx)
 	})
 }
 
-// CalculateCommissionInput is the payload for calculateCommission.
-type CalculateCommissionInput struct {
-	EmployeeID   string  `json:"employee_id"`
-	SaleID       string  `json:"sale_id"`
-	SaleTotal    float64 `json:"sale_total"`
-	SalesChannel string  `json:"sales_channel"`
-}
-
-// CalculateCommission previews the commission for a pre-tax sale amount using
-// the same rules/logic precedence as materialized entries. A calculation that
-// fails is an error, not a preview of zero.
-func (s *Service) CalculateCommission(ctx context.Context, in CalculateCommissionInput) (map[string]any, error) {
-	ctx, span := observability.StartServiceSpan(ctx, "service.Service.CalculateCommission")
-	defer span.End()
-	decimals, err := s.companyDecimals(ctx)
-	var calc commissionCalc
-	if err == nil {
-		calc, err = s.calculate(ctx, commissionCalcInput{
-			EmployeeID:   in.EmployeeID,
-			SaleID:       in.SaleID,
-			SalesChannel: in.SalesChannel,
-			Base:         in.SaleTotal,
-			Decimals:     decimals,
-		})
-	}
-	if err != nil {
-		logging.InfraEvent(ctx, slog.LevelWarn, "commissions.calculate_failed",
-			logging.ErrorAttr(err),
-			slog.String(logging.FieldFailureLocation, "commissions.service.calculate_commission"),
-		)
-		return nil, err
-	}
-	out := map[string]any{
-		"commission_amount":  calc.Amount,
-		"tier":               calc.Tier,
-		"rule_id":            calc.LogicRuleID,
-		"commission_rule_id": calc.CommissionRuleID,
-		"used_logic":         calc.UsedLogic,
-		"source":             calc.Source,
-	}
-	// The applied CommissionRule, for the simulator: its name, its type and
-	// what it pays (a percent, or a fixed amount per sale). A tiered rule's
-	// rate is in its logic table, so it has none here.
-	if calc.CommissionRuleID != "" {
-		out["rule_name"] = calc.RuleName
-		out["commission_type"] = calc.RuleType
-		if calc.RuleType != commissionTypeTiered {
-			out["rate"] = calc.RuleRate
-		}
-	}
-	return out, nil
-}
-
 // RegisterSubscribers materializes commission entries from sales and reverses
-// them on sale void and return completion. Handler errors are reported to the
-// bus so the outbox redelivers; redeliveries are absorbed by the handlers'
-// lookups and the partial unique indexes on commission_entries (000453).
+// them on sale void and return completion, and keeps an invoice's entries what
+// the invoice and its credit notes make them (invoice_commission.go). Handler
+// errors are reported to the bus so the outbox redelivers; redeliveries are
+// absorbed by the handlers' lookups and the partial unique indexes on
+// commission_entries (000453).
 func (s *Service) RegisterSubscribers(bus *events.Bus) {
 	for evt, handler := range map[events.Type]events.Handler{
 		events.SaleCreated:     s.onSaleCreated,
@@ -123,6 +80,9 @@ func (s *Service) RegisterSubscribers(bus *events.Bus) {
 		events.ReturnCompleted: s.onReturnCompleted,
 	} {
 		bus.Subscribe(evt, "commissions.entries", events.WithSubscriberPluginGate("commissions", s.deps.PluginEnabled, handler))
+	}
+	for _, evt := range invoiceEvents {
+		bus.Subscribe(evt, "commissions.invoice_entries", events.WithSubscriberPluginGate("commissions", s.deps.PluginEnabled, s.onInvoiceChanged))
 	}
 }
 
@@ -155,7 +115,11 @@ func (s *Service) onSaleCreated(ctx context.Context, evt events.Event) error {
 	if !events.IsCheckoutSale(evt.Payload) {
 		return nil
 	}
-	employeeID := strings.TrimSpace(crud.Stringify(evt.Payload["employee_id"]))
+	// The cashier earns it, unless the till named somebody else as having sold it.
+	employeeID := strings.TrimSpace(crud.Stringify(evt.Payload[salesperson.Field]))
+	if employeeID == "" {
+		employeeID = strings.TrimSpace(crud.Stringify(evt.Payload["employee_id"]))
+	}
 	if employeeID == "" || evt.EntityID == "" {
 		return nil
 	}
@@ -232,12 +196,11 @@ func (s *Service) onSaleCreated(ctx context.Context, evt events.Event) error {
 		"status":            "pending",
 		"entry_type":        commissionstypes.EntryTypeSale,
 		"sale_id":           evt.EntityID,
+		"earned_date":       s.companyDay(ctx, evt.Timestamp),
 		"tenant_id":         scope.TenantID,
 		"company_id":        scope.CompanyID,
 	}
-	setIfNotEmpty(payload, "logic_tier", calc.Tier)
-	setIfNotEmpty(payload, "logic_rule_id", calc.LogicRuleID)
-	setIfNotEmpty(payload, "commission_rule_id", calc.CommissionRuleID)
+	calc.describe(payload)
 	if raw, ok := logicinvoke.PayloadWithDecisions(nil, decisions.List()); ok {
 		payload["raw_payload"] = raw
 	}
@@ -329,6 +292,7 @@ func (s *Service) onSaleVoided(ctx context.Context, evt events.Event) error {
 		return err
 	}
 	now := s.deps.Now(ctx)
+	today := s.companyDay(ctx, now)
 	err = s.withTx(ctx, func(txCtx context.Context) error {
 		entries, _, listErr := crudPort.ListForUpdate(txCtx, entityCommissionEntry, map[string]any{
 			"tenant_id":  scope.TenantID,
@@ -344,26 +308,12 @@ func (s *Service) onSaleVoided(ctx context.Context, evt events.Event) error {
 			byID[strings.TrimSpace(conv.AsString(row["id"]))] = row
 		}
 		for _, id := range plan.voidIDs {
-			row := byID[id]
-			if j := accrualReversalJournal(txCtx, entryFields(row), now, decimals); j != nil {
-				if postErr := s.postJournal(txCtx, *j); postErr != nil {
-					return postErr
-				}
-			}
-			before := maps.Clone(row)
-			voided, updErr := crudPort.Update(txCtx, entityCommissionEntry, id, voidPatch(now, "", reason))
-			if updErr != nil {
-				return updErr
-			}
-			if voided == nil {
-				voided = voidPatch(now, "", reason)
-			}
-			if err := crud.PublishStatusChange(txCtx, entityCommissionEntry, id, before, voided); err != nil {
+			if err := s.voidOpenEntry(txCtx, byID[id], now, decimals, reason); err != nil {
 				return err
 			}
 		}
 		for _, c := range plan.clawbacks {
-			payload := clawbackPayload(c, scope, commissionstypes.EntryTypeVoidClawback, "", reason)
+			payload := clawbackPayload(c, scope, today, commissionstypes.EntryTypeVoidClawback, "", reason)
 			created, createErr := crudPort.Create(txCtx, entityCommissionEntry, payload)
 			if createErr != nil {
 				return createErr
@@ -383,6 +333,26 @@ func (s *Service) onSaleVoided(ctx context.Context, evt events.Event) error {
 		return err
 	}
 	return nil
+}
+
+// voidOpenEntry voids a locked entry that is not paid, because of what happened
+// to its document, and reverses its accrual if it was approved.
+func (s *Service) voidOpenEntry(ctx context.Context, row map[string]any, now time.Time, decimals int, reason string) error {
+	e := entryFields(row)
+	if j := accrualReversalJournal(ctx, e, now, decimals); j != nil {
+		if err := s.postJournal(ctx, *j); err != nil {
+			return err
+		}
+	}
+	before, patch := maps.Clone(row), voidPatch(now, "", reason)
+	voided, err := s.deps.CRUD.Update(ctx, entityCommissionEntry, e.ID, patch)
+	if err != nil {
+		return err
+	}
+	if voided == nil {
+		voided = patch
+	}
+	return crud.PublishStatusChange(ctx, entityCommissionEntry, e.ID, before, voided)
 }
 
 func (s *Service) onReturnCompleted(ctx context.Context, evt events.Event) error {
@@ -430,6 +400,7 @@ func (s *Service) onReturnCompleted(ctx context.Context, evt events.Event) error
 	if num := strings.TrimSpace(crud.Stringify(ret["return_number"])); num != "" {
 		reason = "return " + num
 	}
+	today := s.companyDay(ctx, s.deps.Now(ctx))
 	daysSinceSale, returnReason := clawbackReturnContext(ctx, crudPort, saleID, ret, reason, s.deps.Now(ctx))
 	err = s.withTx(ctx, func(txCtx context.Context) error {
 		entries, _, listErr := crudPort.ListForUpdate(txCtx, entityCommissionEntry, map[string]any{
@@ -440,16 +411,14 @@ func (s *Service) onReturnCompleted(ctx context.Context, evt events.Event) error
 		if listErr != nil {
 			return listErr
 		}
-		entryStatus := make(map[string]string, len(entries))
+		settled := make(map[string]bool, len(entries))
 		for _, entry := range entries {
-			if id := strings.TrimSpace(crud.Stringify(entry["id"])); id != "" {
-				entryStatus[id] = strings.ToLower(strings.TrimSpace(crud.Stringify(entry["status"])))
-			}
+			e := entryFields(entry)
+			settled[e.ID] = e.Settled()
 		}
 		policyCtx, decisions := logicinvoke.WithDecisions(txCtx)
 		for _, c := range planReturnClawbacks(entries, returnID, returnNet, decimals) {
-			alreadyPaid := entryStatus[c.SourceEntryID] == "paid"
-			policy := evaluateCommissionClawbackPolicy(policyCtx, daysSinceSale, alreadyPaid, returnReason, -c.Amount)
+			policy := evaluateCommissionClawbackPolicy(policyCtx, daysSinceSale, settled[c.SourceEntryID], returnReason, -c.Amount)
 			if policy.usedLogic {
 				if !policy.allowed || policy.pct <= 0 {
 					continue
@@ -461,7 +430,7 @@ func (s *Service) onReturnCompleted(ctx context.Context, evt events.Event) error
 					}
 				}
 			}
-			payload := clawbackPayload(c, scope, commissionstypes.EntryTypeReturnClawback, returnID, reason)
+			payload := clawbackPayload(c, scope, today, commissionstypes.EntryTypeReturnClawback, returnID, reason)
 			if raw, ok := logicinvoke.PayloadWithDecisions(payload["raw_payload"], decisions.List()); ok {
 				payload["raw_payload"] = raw
 			}
@@ -510,6 +479,7 @@ func (s *Service) clawBackEarlierReturns(ctx context.Context, giftCards *giftCar
 	if err != nil {
 		return err
 	}
+	today := s.companyDay(ctx, s.deps.Now(ctx))
 	for _, row := range listed {
 		returnID := strings.TrimSpace(crud.Stringify(row["id"]))
 		if returnID == "" {
@@ -533,7 +503,7 @@ func (s *Service) clawBackEarlierReturns(ctx context.Context, giftCards *giftCar
 		}
 		net := netOfGiftCards(returnNetAmount(ret), returnedGiftCards, decimals)
 		for _, c := range planReturnClawbacks(entries, returnID, net, decimals) {
-			payload := clawbackPayload(c, scope, commissionstypes.EntryTypeReturnClawback, returnID, reason)
+			payload := clawbackPayload(c, scope, today, commissionstypes.EntryTypeReturnClawback, returnID, reason)
 			created, err := crudPort.Create(ctx, entityCommissionEntry, payload)
 			if err != nil {
 				return err
@@ -560,7 +530,7 @@ func rowInScope(row map[string]any, scope tenant.Scope) bool {
 	return true
 }
 
-func clawbackPayload(c commissionClawback, scope tenant.Scope, entryType, returnID, reason string) map[string]any {
+func clawbackPayload(c commissionClawback, scope tenant.Scope, day, entryType, returnID, reason string) map[string]any {
 	payload := map[string]any{
 		"employee_id":       c.EmployeeID,
 		"commission_amount": c.Amount,
@@ -569,6 +539,7 @@ func clawbackPayload(c commissionClawback, scope tenant.Scope, entryType, return
 		"sale_id":           c.SaleID,
 		"source_entry_id":   c.SourceEntryID,
 		"adjustment_reason": reason,
+		"earned_date":       day,
 		"tenant_id":         scope.TenantID,
 		"company_id":        scope.CompanyID,
 	}

@@ -36,7 +36,7 @@ const ABOUT: Readonly<Record<RunType, string>> = {
   regular:
     'Draft payslips are made for active, probation, and on-leave staff. Hourly staff are paid their approved timesheet hours and paid leave.',
   off_cycle:
-    'Pays the approved pay items that are due, and nothing else. The month’s salaries are paid by the regular run.',
+    'Pays the approved pay items that are due, and approved commission when payroll pays it. The month’s salaries are paid by the regular run.',
   final:
     'Pays people who left in this period on their own: salary to their last day, approved hours, and what is still due.',
 };

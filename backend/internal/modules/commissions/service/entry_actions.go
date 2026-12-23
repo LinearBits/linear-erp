@@ -178,6 +178,9 @@ func (s *Service) MarkCommissionEntriesPaid(ctx context.Context, in MarkCommissi
 		case e.Status != "approved":
 			return entryTransition{}, apperr.Conflict("only an approved commission entry can be marked paid (status: " + e.Status + ")")
 		}
+		if err := s.paidWithPayroll(ctx, e); err != nil {
+			return entryTransition{}, err
+		}
 		if err := s.ensureNotOwnCommission(ctx, row); err != nil {
 			return entryTransition{}, err
 		}
@@ -278,13 +281,15 @@ func (s *Service) VoidCommissionEntries(ctx context.Context, in VoidCommissionEn
 			return entryTransition{done: true}, nil
 		case e.Status == "paid":
 			return entryTransition{}, apperr.Conflict("a paid commission entry cannot be voided; enter a negative manual adjustment to take it back instead")
+		case e.PayrollItemID != "":
+			return entryTransition{}, apperr.Conflict("payroll is paying this commission: it is on a pay item. Cancel that pay item first, or enter a negative manual adjustment to take it back from a later payroll run")
 		case e.Status != "approved" && !isPendingStatus(e.Status):
 			return entryTransition{}, apperr.Conflict("commission entry cannot be voided (status: " + e.Status + ")")
 		}
 		if err := s.ensureNotOwnEntry(ctx, e.EmployeeID); err != nil {
 			return entryTransition{}, err
 		}
-		if err := s.voidReturnClawbacksOf(ctx, e, now, decimals, reason); err != nil {
+		if err := s.voidClawbacksOf(ctx, e, now, decimals, reason); err != nil {
 			return entryTransition{}, err
 		}
 		t := entryTransition{patch: voidPatch(now, tenant.FromContext(ctx).UserID, reason)}

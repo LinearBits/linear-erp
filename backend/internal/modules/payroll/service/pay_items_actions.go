@@ -172,6 +172,11 @@ func (p *payrollRunPort) CancelPayItem(ctx context.Context, req types.CancelPayI
 		if _, err := p.crud.Update(txCtx, types.EntityPayrollPayItem, req.ID, patch); err != nil {
 			return err
 		}
+		if conv.FirstString(row, "source_type") == types.PayItemSourceCommission {
+			if err := p.releaseCommission(txCtx, scope, req.ID); err != nil {
+				return err
+			}
+		}
 		out = types.CancelPayItemResult{Cancelled: true}
 		return crud.PublishStatusChange(txCtx, types.EntityPayrollPayItem, req.ID, row, patch)
 	})

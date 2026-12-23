@@ -2,11 +2,11 @@ import { LayoutDashboard, Percent } from 'lucide-react';
 import { defineEntitySurface } from '@erp/kit/entity';
 import { defineModule } from '@linearbits/sdk';
 import { ENTRY_ACTIONS } from './entryActions';
-import { ENTRY_STATUSES, ENTRY_TYPES, SALES_CHANNELS } from './statuses';
+import { EARN_ON, ENTRY_STATUSES, ENTRY_TYPES, PAID_FROM, SALES_CHANNELS } from './statuses';
 
 /**
- * Commissions (linear-erp `domains/commissions`). Sales and returns write the
- * entries; an entry created here is a manual adjustment and needs a reason.
+ * Commissions (linear-erp `domains/commissions`). Till sales, invoices, returns
+ * and credit notes write the entries; an entry created here is a manual adjustment and needs a reason.
  * Status moves only through approve / mark paid / void, which post the
  * journals, as row actions.
  */
@@ -62,11 +62,19 @@ export default defineModule({
         },
         {
           key: 'sale_id',
-          label: 'Sale',
+          label: 'Till sale',
           type: 'ref',
           refEntity: 'Sale',
           column: true,
           editableIn: ['pending'],
+        },
+        {
+          key: 'invoice_id',
+          label: 'Invoice',
+          type: 'ref',
+          refEntity: 'Invoice',
+          column: true,
+          readOnly: true,
         },
         {
           key: 'commission_amount',
@@ -86,6 +94,7 @@ export default defineModule({
           options: ENTRY_STATUSES,
         },
         { key: 'created_at', label: 'Date', type: 'date', column: true, readOnly: true },
+        { key: 'earned_date', label: 'Earned on', type: 'date', column: false, readOnly: true },
         {
           key: 'adjustment_reason',
           label: 'Adjustment reason',
@@ -93,6 +102,22 @@ export default defineModule({
           required: true,
           column: false,
           hint: 'Every entry entered by hand is an adjustment and needs a reason, such as the overpayment a negative amount corrects.',
+        },
+        {
+          key: 'credit_note_id',
+          label: 'Credit note',
+          type: 'ref',
+          refEntity: 'Invoice',
+          column: false,
+          readOnly: true,
+        },
+        {
+          key: 'earn_on',
+          label: 'Invoice earns',
+          type: 'enum',
+          column: false,
+          readOnly: true,
+          options: EARN_ON,
         },
         { key: 'name', label: 'Entry', type: 'text', column: false },
         { key: 'description', label: 'Notes', type: 'longtext', column: false },
@@ -113,7 +138,29 @@ export default defineModule({
         },
         { key: 'approved_at', label: 'Approved', type: 'datetime', column: false, readOnly: true },
         { key: 'paid_at', label: 'Paid', type: 'datetime', column: false, readOnly: true },
-        { key: 'payment_method', label: 'Paid from', type: 'text', column: false, readOnly: true },
+        {
+          key: 'payment_method',
+          label: 'Paid from',
+          type: 'enum',
+          column: false,
+          readOnly: true,
+          options: PAID_FROM,
+        },
+        {
+          key: 'payment_reference',
+          label: 'Payment reference',
+          type: 'text',
+          column: false,
+          readOnly: true,
+        },
+        {
+          key: 'payroll_item_id',
+          label: 'Payroll pay item',
+          type: 'ref',
+          refEntity: 'PayrollPayItem',
+          column: false,
+          readOnly: true,
+        },
         { key: 'void_reason', label: 'Void reason', type: 'text', column: false, readOnly: true },
       ],
     }),
@@ -151,7 +198,7 @@ export default defineModule({
           type: 'number',
           column: true,
           defaultValue: 0,
-          hint: 'A percent for percent of sale, an amount per sale for fixed amount. Tiered rules evaluate through the commissions.calculate decision table in Workflows.',
+          hint: 'A percent for percent of sale, an amount per sale or invoice for fixed amount. Tiered rules evaluate through the commissions.calculate decision table in Workflows.',
         },
         {
           key: 'effective_from',
@@ -180,7 +227,15 @@ export default defineModule({
           column: false,
           defaultValue: 'pos',
           options: SALES_CHANNELS,
-          hint: 'Sales are rung up at the till, so a rule pays on POS, or on every sale when left blank.',
+          hint: 'Left blank, the rule covers till sales, and invoices too when you say below when they earn.',
+        },
+        {
+          key: 'earn_on',
+          label: 'An invoice earns',
+          type: 'enum',
+          column: true,
+          options: EARN_ON,
+          hint: 'For invoices that name a salesperson. Left blank, invoices earn nothing by this rule. A till sale earns at checkout, and the invoice made from it earns nothing more.',
         },
         { key: 'description', label: 'Description', type: 'longtext', column: false },
       ],

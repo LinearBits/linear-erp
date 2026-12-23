@@ -139,6 +139,33 @@ export const PAYROLL_SETTINGS: ModuleSettingsSchema = {
       ],
     },
     {
+      title: 'Sales commission',
+      fields: [
+        {
+          key: 'commission_with_payroll',
+          label: 'Pay commission with payroll',
+          type: 'boolean',
+          defaultValue: false,
+          hint: 'On: each payroll run adds the commission approved for what was earned by the end of its period. Off: it is marked paid on the Commissions page.',
+        },
+        {
+          key: 'commission_pay_name',
+          label: 'Name of commission on the payslip',
+          type: 'text',
+          defaultValue: 'Sales commission',
+          maxLength: 120,
+          pattern: /\S/,
+          patternHint: 'a name',
+        },
+        {
+          key: 'commission_taxable',
+          label: 'Commission counts for income tax',
+          type: 'boolean',
+          defaultValue: true,
+        },
+      ],
+    },
+    {
       title: 'Overtime',
       fields: [
         {

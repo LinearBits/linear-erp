@@ -125,6 +125,7 @@ type Settings struct {
 
 	Leaving
 	TimePay
+	CommissionPay
 }
 
 // Defaults are the settings of a company that never saved any; they are how
@@ -140,6 +141,7 @@ func Defaults() Settings {
 		StandardDailyHours:   8,
 		HourlyHolidayPay:     HolidayPayOff,
 		Leaving:              leavingDefaults(),
+		CommissionPay:        commissionPayDefaults(),
 	}
 }
 
@@ -227,6 +229,7 @@ func (s *Settings) apply(category, key string, value any) {
 	default:
 		s.Leaving.apply(key, value)
 		s.TimePay.apply(key, value)
+		s.CommissionPay.apply(key, value)
 	}
 }
 
@@ -240,7 +243,7 @@ func CategoryOf(key string) string {
 		KeyEnforcePayPeriod, KeyStandardDailyHours, KeyHourlyHolidayPay, KeyStaffLoanRequests:
 		return CategoryPayroll
 	}
-	if isLeavingKey(key) || isTimePayKey(key) {
+	if isLeavingKey(key) || isTimePayKey(key) || isCommissionPayKey(key) {
 		return CategoryPayroll
 	}
 	return ""
@@ -299,6 +302,9 @@ func Validate(key string, value any) error {
 		if isTimePayKey(key) {
 			return validateTimePay(key, value)
 		}
+		if isCommissionPayKey(key) {
+			return validateCommissionPay(key, value)
+		}
 		return apperr.Validation(fmt.Sprintf("%q is not an HR or payroll setting", key))
 	}
 	return nil
@@ -319,10 +325,10 @@ func ValidateRow(category, key string, raw any) error {
 	return Validate(key, prefixAsText(key, DecodeValue(raw)))
 }
 
-// prefixAsText keeps a digits-only employee number prefix ("12", which
-// DecodeValue reads as a number) as the text it was saved as.
+// prefixAsText keeps a digits-only employee number prefix or payslip line ("12",
+// which DecodeValue reads as a number) as the text it was saved as.
 func prefixAsText(key string, value any) any {
-	if n, ok := value.(float64); ok && key == KeyEmployeeNumberPrefix {
+	if n, ok := value.(float64); ok && (key == KeyEmployeeNumberPrefix || key == KeyCommissionPayName) {
 		return strconv.FormatFloat(n, 'f', -1, 64)
 	}
 	return value

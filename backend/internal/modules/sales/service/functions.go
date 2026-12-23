@@ -20,6 +20,14 @@ func RegisterFunctions(registry *functions.Registry, svc Service) {
 			functions.WithPermission("tax", plugincaps.ActionView),
 			functions.WithReadOnly(),
 		)
+		// Names only: whoever sells may put the sale down to a colleague.
+		functions.RegisterTyped(
+			registry,
+			"listSalespeople",
+			def.ListSalespeople,
+			functions.WithPermission("sale", plugincaps.ActionCreate),
+			functions.WithReadOnly(),
+		)
 		functions.RegisterTyped(
 			registry,
 			"getShopSetupStatus",

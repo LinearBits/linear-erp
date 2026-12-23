@@ -220,6 +220,7 @@ var (
 	HRCalendarCapability             = CapabilityRef[plugincaps.HRCalendarPort](plugincaps.CapHRCalendar)
 	HRAttendanceCapability           = CapabilityRef[plugincaps.HRAttendancePort](plugincaps.CapHRAttendance)
 	HRLeavingCapability              = CapabilityRef[plugincaps.HRLeavingPort](plugincaps.CapHRLeaving)
+	CommissionPayrollCapability      = CapabilityRef[plugincaps.CommissionPayrollPort](plugincaps.CapCommissionPayroll)
 	ReportsGenerationCapability      = CapabilityRef[plugincaps.ReportsGenerationPort](plugincaps.CapReportsGeneration)
 	WebhooksDeliveryCapability       = CapabilityRef[plugincaps.WebhooksDeliveryPort](plugincaps.CapWebhooksDelivery)
 	InventoryStockCapability         = CapabilityRef[plugincaps.InventoryPort](plugincaps.CapInventoryStock)

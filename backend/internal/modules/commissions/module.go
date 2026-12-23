@@ -9,6 +9,7 @@ import (
 	"github.com/LinearBits/linear-erp/internal/platform/crud"
 	"github.com/LinearBits/linear-erp/internal/platform/entityplugin"
 	"github.com/LinearBits/linear-erp/internal/platform/functions"
+	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
 	"github.com/LinearBits/linear-erp/internal/platform/pluginkit"
 )
 
@@ -18,12 +19,15 @@ func init() {
 	})
 }
 
-type Module struct{ pluginkit.Plugin }
+type Module struct {
+	pluginkit.Plugin
+	payroll plugincaps.CommissionPayrollPort
+}
 
 func NewModule(deps pluginkit.ServiceDeps) *Module {
 	svc := commissionsservice.New(deps)
 	spec := commissionstypes.PluginSpec()
-	return &Module{Plugin: entityplugin.NewPromotedModule(deps, spec, pluginManifest, entityplugin.PromotedOptions{
+	return &Module{payroll: svc, Plugin: entityplugin.NewPromotedModule(deps, spec, pluginManifest, entityplugin.PromotedOptions{
 		Configurers: map[string]entityplugin.EntityConfigMutator{
 			commissionstypes.EntityCommissionRule: func(cfg *crud.EntityConfig) {
 				entityplugin.WithCreateUpdateNormalizers(
@@ -58,6 +62,13 @@ func NewModule(deps pluginkit.ServiceDeps) *Module {
 			svc.RegisterSubscribers(bus)
 		},
 	})}
+}
+
+// RegisterCapabilities publishes commissions.payroll.
+func (m *Module) RegisterCapabilities(registry pluginkit.ServiceRegistry, _ pluginkit.ModuleServices) {
+	pluginkit.RegisterCapabilityBindings(registry,
+		pluginkit.BindCapability(plugincaps.CapCommissionPayroll, m.payroll),
+	)
 }
 
 var _ pluginkit.Plugin = (*Module)(nil)

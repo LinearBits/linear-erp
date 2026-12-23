@@ -25,6 +25,7 @@ const money = (value: number) => `$${value}`;
 function show(
   owed: { data: unknown; error: string | null; reload: () => void },
   rows: readonly SellerRow[] = [],
+  withPayroll = false,
 ) {
   return render(
     <MemoryRouter>
@@ -34,6 +35,7 @@ function show(
         names={new Map([['emp-1', 'Ana Ruiz']])}
         money={money}
         mayEdit
+        withPayroll={withPayroll}
       />
     </MemoryRouter>,
   );
@@ -71,6 +73,19 @@ describe('PayOutInspector', () => {
     const list = screen.getByRole('list', { name: 'Approved commission by employee' });
     expect(within(list).getByText('$15 off next payout')).toBeTruthy();
     expect(within(list).queryByText('$-15')).toBeNull();
+  });
+
+  it('says payroll pays them, and offers no way to mark them paid, when the company chose that', () => {
+    const owed = { data: { items: [] }, error: null, reload: vi.fn() };
+    show(owed, [ROW]);
+    expect(screen.getByText(/^Mark entries paid in cash or by bank/)).toBeTruthy();
+    cleanup();
+    show(owed, [ROW], true);
+    expect(screen.getByText(/^Payroll pays these/)).toBeTruthy();
+    expect(screen.queryByText(/^Mark entries paid/)).toBeNull();
+    cleanup();
+    show(owed, [], true);
+    expect(screen.getByText(/until a payroll run pays them/)).toBeTruthy();
   });
 
   it('says nothing is waiting once the approved entries load empty', () => {

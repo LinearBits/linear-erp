@@ -13,12 +13,15 @@ export function PayOutInspector({
   names,
   money,
   mayEdit,
+  withPayroll,
 }: {
   readonly owed: Pick<ErpResource<unknown>, 'data' | 'error' | 'reload'>;
   readonly rows: readonly SellerRow[];
   readonly names: ReadonlyMap<string, string>;
   readonly money: (value: number) => string;
   readonly mayEdit: boolean;
+  /** The company pays commission with payroll, so nothing is marked paid here. */
+  readonly withPayroll: boolean;
 }) {
   if (owed.error && !owed.data) {
     return (
@@ -48,12 +51,23 @@ export function PayOutInspector({
           className="py-6"
           icon={<Banknote />}
           title="Nothing waiting to be paid"
-          hint="Approved entries wait here until they are marked paid."
+          hint={
+            withPayroll
+              ? 'Approved entries wait here until a payroll run pays them.'
+              : 'Approved entries wait here until they are marked paid.'
+          }
         />
       ) : (
         <OwedList rows={rows} names={names} money={money} />
       )}
-      {mayEdit && rows.length > 0 && (
+      {withPayroll && rows.length > 0 && (
+        <p className={cn(chromeText.xs, 'px-1.5 pt-1.5 text-ink3')}>
+          Payroll pays these: each run adds what was earned by the end of its period to the payslip.
+          Somebody who owes commission back waits until they earn more than that. HR settings say
+          how commission is paid.
+        </p>
+      )}
+      {mayEdit && !withPayroll && rows.length > 0 && (
         <p className={cn(chromeText.xs, 'px-1.5 pt-1.5 text-ink3')}>
           Mark entries paid in cash or by bank from the approved list; each posts its payment. A
           negative adjustment comes off the same employee’s payout: mark it paid together with the

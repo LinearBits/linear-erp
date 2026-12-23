@@ -5,12 +5,14 @@ import { chromeText, cn, focusRing, Meter, Skeleton } from '@linearbits/sdk/ui';
 import { erpModulePath } from '@erp/erpPaths';
 import type { ErpFieldOption, ErpRecord } from '@erp/kit/entity';
 import { countOf, formatMoney } from '@erp/kit/format';
+import { useRefLabels } from '@erp/hooks/useRefLabels';
 import { CustomFieldsSection } from '@erp/components/CustomFields';
 import { RecordPanels } from '@erp/components/RecordExtensions';
 import { QuotationAnswerSection } from '@erp/components/ShareLinkButton';
 import { StatusChip } from '@erp/components/CommerceBlocks';
 import { ErpSection } from '@erp/components/PageKit';
 import { text, type DocumentSpec, type DocumentTotals, type PaymentState } from '../lib/documents';
+import { SALESPERSON } from '../lib/composerFields';
 import { linkedRecordNumber, linkedRecordPath, type LinkQuery } from '../lib/documentLinks';
 import { mediumDay, percent } from '../lib/format';
 import { InvoiceEmailState } from './EmailDocument';
@@ -18,6 +20,7 @@ import { RepeatInvoiceState } from './RepeatInvoice';
 
 /** States a quotation is in once somebody answered it. */
 const ANSWERED = new Set(['accepted', 'rejected', 'converted']);
+const SOLD_BY = [SALESPERSON];
 
 export interface LinkedGroup {
   readonly query: LinkQuery;
@@ -120,6 +123,7 @@ export function DocumentInspector({
 }) {
   const customerId = text(record['customer_id']);
   const due = mediumDay(record['due_at']);
+  const salesperson = useRefLabels(SOLD_BY, [record]).get(text(record['sales_rep_id']));
   return (
     <div className="flex flex-col">
       <Block title="Summary">
@@ -132,6 +136,7 @@ export function DocumentInspector({
               <span title={source.reference || undefined}>{source.label}</span>
             </SideRow>
           )}
+          {salesperson && <SideRow label="Salesperson">{salesperson}</SideRow>}
           <SideRow label="Total">{money(totals.total)}</SideRow>
           {totals.discount > 0 && <SideRow label="Discount">{money(totals.discount)}</SideRow>}
           <SideRow label="Tax">{money(totals.tax)}</SideRow>

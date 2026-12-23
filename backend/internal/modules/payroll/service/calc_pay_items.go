@@ -110,6 +110,7 @@ type itemPay struct {
 	earnings, deductions            float64
 	taxable                         float64 // taxable earnings less deductions taken before tax
 	costRecovered, advanceRecovered float64
+	commission                      float64
 	earningLines, deductionLines    []types.PayslipLineDTO
 	takes                           []types.PayItemTakeDTO
 	carried                         []string
@@ -126,6 +127,9 @@ func earningItems(items []payItem, decimals int) itemPay {
 		p.earnings = money.Round(p.earnings+amount, decimals)
 		if it.taxable {
 			p.taxable = money.Round(p.taxable+amount, decimals)
+		}
+		if it.booksTo == types.PayItemBooksToCommission {
+			p.commission = money.Round(p.commission+amount, decimals)
 		}
 		p.earningLines = append(p.earningLines, types.PayslipLineDTO{Type: "earning", Name: it.name, Amount: amount, Taxable: it.taxable})
 		p.takes = append(p.takes, types.PayItemTakeDTO{ID: it.id, Amount: it.amount, Full: it.amount})

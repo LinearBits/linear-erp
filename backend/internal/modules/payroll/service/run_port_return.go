@@ -127,9 +127,18 @@ func (p *payrollRunPort) returnPayslipPayment(ctx context.Context, scope tenant.
 	if account == "" {
 		account = payrollCashAccount
 	}
+	reopened := []map[string]any{slip}
+	next := runPartlyPaid
+	if money.ToMinor(owed(slips.paid, decimals), decimals) == money.ToMinor(amount, decimals) {
+		// Nothing of the run is paid any more, payslips of nothing included.
+		reopened, next = slips.paid, runApproved
+	}
 	booked := date.Format(time.DateOnly)
 	if paidOn != "" && booked < paidOn {
 		return none, apperr.Validation("the money cannot come back before it was paid (" + paidOn + ")")
+	}
+	if err := p.unsettleCommission(ctx, scope, reopened); err != nil {
+		return none, err
 	}
 	journalID, err := p.postJournal(ctx, plugincaps.JournalEntryRequest{
 		CompanyID:   scope.CompanyID,
@@ -155,12 +164,6 @@ func (p *payrollRunPort) returnPayslipPayment(ctx context.Context, scope tenant.
 		"returns_payment_id": returns, "payslip_id": req.PayslipID, "reason": req.Reason, "created_by_id": scope.UserID,
 	}); err != nil {
 		return none, err
-	}
-	reopened := []map[string]any{slip}
-	next := runPartlyPaid
-	if money.ToMinor(owed(slips.paid, decimals), decimals) == money.ToMinor(amount, decimals) {
-		// Nothing of the run is paid any more, payslips of nothing included.
-		reopened, next = slips.paid, runApproved
 	}
 	if err := p.reopenPayslips(ctx, scope, runID, reopened); err != nil {
 		return none, err

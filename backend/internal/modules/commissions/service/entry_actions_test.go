@@ -302,6 +302,7 @@ func TestVoidCommissionEntries(t *testing.T) {
 			[]wantLine{{acctCommissionExpense, 4, 0}, {acctCommissionsPayable, 0, 4}}},
 		{"pending entry posts nothing", scopedEntry("e1", "sale", "pending", 10, nil), true, nil},
 		{"paid entry is refused", scopedEntry("e1", "sale", "paid", 10, nil), false, nil},
+		{"an entry payroll is paying is refused", scopedEntry("e1", "sale", "approved", 10, map[string]any{"payroll_item_id": "p1"}), false, nil},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {

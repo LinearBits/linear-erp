@@ -8,13 +8,19 @@ import (
 	"github.com/LinearBits/linear-erp/internal/pkg/conv"
 	"github.com/LinearBits/linear-erp/internal/platform/entitypolicy"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
+	"github.com/LinearBits/linear-erp/internal/platform/salesperson"
 	"github.com/LinearBits/linear-erp/internal/platform/salessettings"
 )
 
-// salesOrderReferenceFields are what a sales order names besides its
-// customer and lines: where it ships from, who sold it and what its invoices
-// fall due by.
-var salesOrderReferenceFields = []string{"warehouse_id", "sales_rep_id", "payment_terms"}
+// referenceFields are what the document names besides its customer and lines:
+// who sold it and, on an order, where it ships from and what its invoices fall
+// due by.
+func (d salesDocument) referenceFields() []string {
+	if d.entity == entitySalesOrder {
+		return []string{"warehouse_id", salesperson.Field, "payment_terms"}
+	}
+	return []string{salesperson.Field}
+}
 
 func anyKey(patch map[string]any, fields []string) bool {
 	for _, f := range fields {
@@ -25,15 +31,12 @@ func anyKey(patch map[string]any, fields []string) bool {
 	return false
 }
 
-// checkOrderReferences checks the reference fields patch changes on a sales
-// order (stored is nil for a new one). The warehouse is fixed once the
+// checkReferences checks the reference fields patch changes on a quotation or
+// a sales order (stored is nil for a new one). The warehouse is fixed once the
 // order's goods are set aside in it; the order's deliveries and invoices can
 // still name another.
-func (h salesDocumentHooks) checkOrderReferences(ctx context.Context, tenantID, companyID string, stored, patch map[string]any) error {
-	if h.doc.entity != entitySalesOrder {
-		return nil
-	}
-	changed := entitypolicy.ChangedFields(stored, patch, salesOrderReferenceFields)
+func (h salesDocumentHooks) checkReferences(ctx context.Context, tenantID, companyID string, stored, patch map[string]any) error {
+	changed := entitypolicy.ChangedFields(stored, patch, h.doc.referenceFields())
 	for _, field := range changed {
 		value := strings.TrimSpace(conv.AsString(patch[field]))
 		if field == "warehouse_id" && stored != nil {
@@ -52,8 +55,8 @@ func (h salesDocumentHooks) checkOrderReferences(ctx context.Context, tenantID, 
 			}); err != nil {
 				return err
 			}
-		case "sales_rep_id":
-			if err := h.checkOwnRow(ctx, "Employee", value, tenantID, companyID, "the sales rep must be an employee of this company", nil); err != nil {
+		case salesperson.Field:
+			if _, err := salesperson.Check(ctx, h.port(), tenantID, companyID, value); err != nil {
 				return err
 			}
 		case "payment_terms":
