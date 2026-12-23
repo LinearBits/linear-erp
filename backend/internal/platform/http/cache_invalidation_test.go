@@ -137,6 +137,34 @@ func TestAnotherServersInvalidationsApplyHere(t *testing.T) {
 	}
 }
 
+// Something another server said may have been about anything kept here.
+func TestAGapForgetsEverythingKept(t *testing.T) {
+	other := otherServer(t)
+	const suspended = "99999999-9999-9999-9999-999999999999"
+	now := time.Now()
+	subscriptionEndedCache.Set(now, suspended, false)
+	tenantLookupResults.store(suspended, true, now)
+	taxForgotten := make(chan string, 1)
+	plugincaps.RegisterTaxCacheInvalidator(func(tenantID string) { taxForgotten <- tenantID })
+	t.Cleanup(func() { plugincaps.RegisterTaxCacheInvalidator(nil) })
+
+	other.Tell("hello", "missed")
+	select {
+	case tenantID := <-taxForgotten:
+		if tenantID != "" {
+			t.Fatalf("only the tax rules of %q were read again", tenantID)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("the till goes on with tax rules that may have changed")
+	}
+	if _, cached := subscriptionEndedCache.Get(now, suspended); cached {
+		t.Fatal("a workspace that may have been suspended can still write")
+	}
+	if _, cached := tenantLookupResults.lookup(suspended, now); cached {
+		t.Fatal("a workspace that may have been deleted is still found")
+	}
+}
+
 // Role assignments publish without a role: the server that made the change must
 // stop letting the person in as well.
 func TestARemovedMembershipCountsAtOnceHere(t *testing.T) {

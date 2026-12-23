@@ -75,7 +75,10 @@ type Bus struct {
 	peers    map[string]time.Time
 	heard    bool // from another process, on this connection
 	stopped  bool
-	dropped  bool
+	dropped  bool // a message was lost, and the others do not know yet
+	// Until then a process not known yet may have spoken while this one, alone
+	// as far as it knew, had no connection.
+	unsureUntil time.Time
 }
 
 type envelope struct {
@@ -214,26 +217,43 @@ func (b *Bus) Tell(channel string, payload any) {
 	select {
 	case b.queue <- message:
 	default:
-		b.mu.Lock()
-		b.dropped = true
-		b.mu.Unlock()
+		b.lost()
 	}
 }
 
-func (b *Bus) sendNow(messages []string) {
+func (b *Bus) lost() {
+	b.mu.Lock()
+	b.dropped = true
+	b.mu.Unlock()
+}
+
+// announceLost tells the others that a message to them was lost, and reports
+// whether one was.
+func (b *Bus) announceLost() bool {
+	b.mu.Lock()
+	dropped := b.dropped
+	b.dropped = false
+	b.mu.Unlock()
+	if dropped {
+		b.greet(helloMissed)
+	}
+	return dropped
+}
+
+func (b *Bus) sendNow(messages []string) bool {
 	ctx, cancel := context.WithTimeout(logging.RootContext("cluster", "send"), sendTimeout)
 	defer cancel()
 	if err := b.transport.send(ctx, messages); err != nil {
 		logging.InfraEvent(ctx, slog.LevelWarn, "cluster.send_failed", slog.Int("messages", len(messages)), logging.ErrorAttr(err))
-		b.mu.Lock()
-		b.dropped = true
-		b.mu.Unlock()
+		return false
 	}
+	return true
 }
 
 func (b *Bus) greet(what string) {
-	if message, err := b.encode(helloChannel, what); err == nil {
-		b.sendNow([]string{message})
+	message, err := b.encode(helloChannel, what)
+	if err == nil && !b.sendNow([]string{message}) && what == helloMissed {
+		b.lost()
 	}
 }
 
@@ -246,8 +266,9 @@ func (b *Bus) Run(ctx context.Context) {
 	var senders sync.WaitGroup
 	safe.GoWG(ctx, &senders, "erp.cluster.send", b.sendQueue)
 	safe.GoWG(ctx, &senders, "erp.cluster.hello", b.keepGreeting)
+	again := false
 	for ctx.Err() == nil {
-		err := b.transport.receive(ctx, missedHellos*b.helloEvery, b.connected, b.deliver)
+		err := b.transport.receive(ctx, missedHellos*b.helloEvery, func() { b.connected(again); again = true }, b.deliver)
 		if ctx.Err() != nil {
 			break
 		}
@@ -270,15 +291,11 @@ func (b *Bus) sendQueue(ctx context.Context) {
 			}
 			return
 		case first := <-b.queue:
-			b.sendNow(b.takeBatch(first))
-			b.mu.Lock()
-			dropped := b.dropped && len(b.queue) == 0
-			if dropped {
-				b.dropped = false
+			if !b.sendNow(b.takeBatch(first)) {
+				b.lost()
 			}
-			b.mu.Unlock()
-			if dropped {
-				b.greet(helloMissed)
+			if len(b.queue) == 0 {
+				b.announceLost()
 			}
 		}
 	}
@@ -297,10 +314,13 @@ func (b *Bus) takeBatch(first string) []string {
 	return batch
 }
 
-func (b *Bus) connected() {
+func (b *Bus) connected(again bool) {
 	b.mu.Lock()
 	missed := b.heard
 	b.heard = false
+	if !missed && (again || time.Since(b.started) > settleTime) {
+		b.unsureUntil = time.Now().Add(missedHellos * b.helloEvery)
+	}
 	b.mu.Unlock()
 	b.greet(helloNew)
 	if missed {
@@ -327,7 +347,9 @@ func (b *Bus) keepGreeting(ctx context.Context) {
 		case <-ctx.Done():
 			return
 		case <-ticker.C:
-			b.greet(helloHere)
+			if !b.announceLost() {
+				b.greet(helloHere)
+			}
 			oldest := time.Now().Add(-missedHellos * b.helloEvery)
 			b.mu.RLock()
 			var gone []string
@@ -361,6 +383,10 @@ func (b *Bus) deliver(message string) {
 	_, known := b.peers[m.From]
 	b.peers[m.From] = time.Now()
 	b.heard = true
+	missed := hello == helloMissed || (!known && time.Now().Before(b.unsureUntil))
+	if missed {
+		b.unsureUntil = time.Time{}
+	}
 	handlers := append([]Handler{}, b.handlers[m.Channel]...)
 	joined := append([]func(){}, b.onJoin...)
 	b.mu.Unlock()
@@ -368,7 +394,7 @@ func (b *Bus) deliver(message string) {
 		// It cannot know this process until this process says something.
 		safe.GoFunc("erp.cluster.answer", func() { b.greet(helloHere) })
 	}
-	if hello == helloMissed {
+	if missed {
 		b.runGap()
 	}
 	if !known || hello == helloNew {

@@ -45,6 +45,8 @@ func ShareInvalidations(bus *cluster.Bus) {
 		forgetCompanyAccess("")
 		platformauth.ApplyRBACInvalidation(context.Background(), "")
 		platformauth.ForgetEveryUserStatus()
+		plugincaps.ForgetEveryTaxCache()
+		subscriptionEndedCache.RemoveWhere(func(string) bool { return true })
 		tenantLookupResults.clear()
 		hostTenantCache.RemoveWhereValue(func(map[string]any) bool { return true })
 	})
