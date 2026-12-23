@@ -134,6 +134,18 @@ func (s *DefaultService) returnedGoodsParts(ctx context.Context, scope tenant.Re
 	if came(line.ProductID, line.VariantID) {
 		return []plugincaps.ReturnedGoodsLine{line}, nil
 	}
+	if len(line.Parts) > 0 {
+		var out []plugincaps.ReturnedGoodsLine
+		for _, part := range line.Parts {
+			if came(part.ProductID, part.VariantID) {
+				out = append(out, plugincaps.ReturnedGoodsLine{
+					ProductID: part.ProductID, VariantID: part.VariantID, To: line.To,
+					Quantity: money.Round(part.Quantity*line.Quantity, money.MaxDecimals),
+				})
+			}
+		}
+		return out, nil
+	}
 	recorded, err := bundlesShippedBy(ctx, scope, invoiceStockDocCreditNote, documentID)
 	if err != nil {
 		return nil, err

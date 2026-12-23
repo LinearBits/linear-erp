@@ -182,7 +182,7 @@ func planSettlement(items []map[string]any, doc *plugincaps.ReturnDocument, stoc
 			if to != "" {
 				plan.leaving = append(plan.leaving, plugincaps.ReturnedGoodsLine{
 					ProductID: sold.ProductID, VariantID: sold.VariantID, Quantity: p.Quantity, To: to,
-					SerialNumbers: p.SerialNumbers, Batches: p.Batches,
+					SerialNumbers: p.SerialNumbers, Batches: p.Batches, Parts: sold.Parts,
 				})
 				plan.leavingFrom = append(plan.leavingFrom, [2]int{i, n})
 			}

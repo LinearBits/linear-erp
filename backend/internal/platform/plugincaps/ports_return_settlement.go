@@ -42,6 +42,9 @@ type ReturnSourceLine struct {
 	UnitPrice     float64      `json:"unit_price"`
 	SerialNumbers []string     `json:"serial_numbers,omitempty"`
 	Batches       []StockBatch `json:"batches,omitempty"`
+	// Parts are what one unit of a bundle was made of when it was sold at the
+	// till.
+	Parts []ProductPart `json:"-"`
 }
 
 // ReturnDocument is a sale or invoice as a return sees it. Outcomes are the

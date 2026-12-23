@@ -97,6 +97,26 @@ func TestReturnRequestOfATillSale(t *testing.T) {
 	f.wantStock("store credit", lamp, 8, 0)
 }
 
+// A set sold at the till is scrapped as what it was made of when it was sold,
+// whatever goes into it since.
+func TestReturnRequestOfASetSoldAtTheTill(t *testing.T) {
+	f := newTillRma(t, "RmaTillSet")
+	cup, tray := f.product("cup", 2, 20, nil), f.product("tray", 5, 10, nil)
+	set := f.create("Product", m{"name": "tea set", "sku": "SET", "product_type": "bundle", "price": 40})
+	f.madeOf(set, map[string]float64{cup: 4, tray: 1})
+	sale := f.sell(set, 2, 40)
+	f.madeOf(set, map[string]float64{cup: 1})
+	id, items := f.approved(m{"sale_id": sale}, m{"line": 0, "quantity": 2})
+	clerk := f.as(f.clerk)
+	clerk.run("receive", "receiveRmaRequest", m{"id": id, "lines": []any{arrived(items[0], rmaPart(1, "new", "restock", nil), rmaPart(1, "damaged", "scrap", nil))}})
+	clerk.run("refund it", "settleRmaRequest", m{"id": id, "outcome": "refund", "register_id": f.register, "session_id": f.session})
+	f.wantStock("one set back", cup, 16, 0)
+	f.wantStock("one set back", tray, 9, 0)
+	if f.accountNet("5200") != 13 {
+		t.Fatalf("scrapped = %v, want the 13 one set cost", f.accountNet("5200"))
+	}
+}
+
 // The return window is measured to the day the customer asked: goods that
 // take weeks to arrive are not late.
 func TestReturnRequestKeepsTheDayItWasAsked(t *testing.T) {
