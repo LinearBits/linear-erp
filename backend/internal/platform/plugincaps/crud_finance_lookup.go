@@ -94,6 +94,10 @@ func (p *CRUDFinanceLookup) AggregateLedgersByCostCenter(context.Context, string
 	return nil, errNotSupportedByCRUDLookup
 }
 
+func (p *CRUDFinanceLookup) IntercompanyLedger(context.Context, string, string, string, string) ([]FinanceIntercompanyRow, error) {
+	return nil, errNotSupportedByCRUDLookup
+}
+
 func (p *CRUDFinanceLookup) CostCenters(context.Context, string, string) ([]FinanceCostCenter, error) {
 	return nil, errNotSupportedByCRUDLookup
 }

@@ -17,7 +17,7 @@ func TestConsolidateKeepsDifferentAccountsWithOneCodeApart(t *testing.T) {
 	consolidate([][]plugincaps.FinanceLedgerAggregateRow{
 		{row("a1", "1000", "Cash", "asset", 100, 0), row("a2", "4000", "Sales", "revenue", 0, 100), row("a3", "1500", "Vans", "asset", 0, 0)},
 		{row("b1", "1000", "cash ", "asset", 0, 40), row("b2", "4000", "Fees", "revenue", 0, 10), row("b3", "5000", "Rent", "expense", 50, 0)},
-	}, &out)
+	}, nil, &out)
 
 	lines := map[string]types.ConsolidatedLine{}
 	for _, line := range out.TrialBalance {
@@ -31,4 +31,66 @@ func TestConsolidateKeepsDifferentAccountsWithOneCodeApart(t *testing.T) {
 	require.InDelta(t, 110, out.TotalCredit, 1e-9)
 	require.InDelta(t, 60, out.TotalProfitLoss.NetProfit, 1e-9)
 	require.InDelta(t, out.ProfitLoss[0].NetProfit+out.ProfitLoss[1].NetProfit, out.TotalProfitLoss.NetProfit, 1e-9)
+}
+
+func ledgerRow(code, name, kind string, amount float64) plugincaps.FinanceLedgerAggregateRow {
+	return plugincaps.FinanceLedgerAggregateRow{AccountID: code, AccountCode: code, AccountName: name, AccountType: kind, Debit: max(amount, 0), Credit: max(-amount, 0)}
+}
+
+func TestConsolidatedTotalsCountLinesTooSmallToShow(t *testing.T) {
+	var out types.ConsolidatedStatementsResponse
+	consolidate([][]plugincaps.FinanceLedgerAggregateRow{{
+		ledgerRow("1000", "Cash", "asset", 100.0049), ledgerRow("2000", "Loan", "liability", -100), ledgerRow("4000", "Rounding", "revenue", -0.0049),
+	}}, nil, &out)
+	require.Len(t, out.TrialBalance, 2)
+	require.InDelta(t, 100.0049, out.TotalDebit, 1e-9)
+	require.InDelta(t, out.TotalDebit, out.TotalCredit, 1e-9)
+}
+
+func about(partner, class, currency, code, name, kind string, amount, document float64) plugincaps.FinanceIntercompanyRow {
+	account := ledgerRow(code, name, kind, 0)
+	return plugincaps.FinanceIntercompanyRow{PartnerCompanyID: partner, Class: class, Currency: currency, Account: account, Amount: amount, DocumentAmount: document}
+}
+
+func TestEliminateTakesOutWhatBothCompaniesSay(t *testing.T) {
+	// a sold b 1,000 dollars of goods and b booked 800 of it; b's books are in
+	// a currency worth a fifth of a's, at a rate that has moved since.
+	var out types.ConsolidatedStatementsResponse
+	eliminated := eliminate([]companyBooks{
+		{id: "a", rate: 1, about: []plugincaps.FinanceIntercompanyRow{
+			about("b", plugincaps.IntercompanyReceivable, "USD", "1100", "Receivables", "asset", 1100, 1100),
+			about("b", plugincaps.IntercompanySales, "USD", "4000", "Sales", "revenue", -600, -1000),
+			about("b", plugincaps.IntercompanySales, "USD", "2300", "Deferred revenue", "liability", -400, 0),
+			about("c", plugincaps.IntercompanyReceivable, "USD", "1100", "Receivables", "asset", 7, 7),
+		}},
+		{id: "b", rate: 0.19, about: []plugincaps.FinanceIntercompanyRow{
+			about("a", plugincaps.IntercompanyPayable, "USD", "2100", "Payables", "liability", -5500, -1100),
+			about("a", plugincaps.IntercompanyPurchases, "USD", "5000", "Cost of goods", "expense", 4000, 800),
+		}},
+	}, &out)
+	require.Equal(t, 1, out.OutsideLinks)
+	require.Equal(t, []types.ConsolidatedMismatch{{
+		Kind: types.MismatchSales, CompanyID: "a", OtherCompanyID: "b", Currency: "USD", Amount: 1000, OtherAmount: 800, Difference: 200,
+	}}, out.Mismatches)
+
+	consolidate([][]plugincaps.FinanceLedgerAggregateRow{
+		{ledgerRow("1100", "Receivables", "asset", 1107), ledgerRow("4000", "Sales", "revenue", -600), ledgerRow("2300", "Deferred revenue", "liability", -400), ledgerRow("2200", "Tax", "liability", -107)},
+		{ledgerRow("2100", "Payables", "liability", -5500*0.19), ledgerRow("5000", "Cost of goods", "expense", 4000*0.19), ledgerRow("1160", "Input tax", "asset", 1500*0.19)},
+	}, eliminated, &out)
+	lines := map[string]types.ConsolidatedLine{}
+	var column float64
+	for _, line := range out.TrialBalance {
+		lines[line.Name] = line
+		column += line.Elimination
+	}
+	require.InDelta(t, 0, column, 1e-9)
+	require.InDelta(t, 7, lines["Receivables"].Total, 1e-9)
+	require.InDelta(t, 0, lines["Payables"].Total, 1e-9)
+	require.InDelta(t, 1100-5500*0.19, lines["Exchange difference on balances between companies"].Total, 1e-9)
+	require.InDelta(t, -600*0.2, lines["Sales"].Total, 1e-9, "a fifth of the sale is not in the other company's books")
+	require.InDelta(t, -400*0.2, lines["Deferred revenue"].Total, 1e-9)
+	require.InDelta(t, 0, lines["Cost of goods"].Total, 1e-9)
+	require.InDelta(t, out.TotalDebit, out.TotalCredit, 1e-9)
+	require.InDelta(t, 4000*0.19-800, lines["Exchange difference on sales between companies"].Total, 1e-9)
+	require.InDelta(t, 480, out.EliminationProfitLoss.TotalRevenue*-1, 1e-9)
 }

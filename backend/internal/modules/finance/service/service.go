@@ -55,6 +55,8 @@ type Service interface {
 	// Card sales waiting for the processor, and the payouts that settle them.
 	GetUnsettledCardSales(ctx context.Context, req types.UnsettledCardSalesRequest) (*types.UnsettledCardSales, error)
 	SettleCardClearing(ctx context.Context, req types.SettleCardClearingRequest) (*types.FundTransfer, error)
+	// Invoices and payments between the companies of one workspace.
+	IntercompanyService
 	// Transfers between the company's own accounts.
 	TransferFunds(ctx context.Context, req types.TransferFundsRequest) (*types.FundTransfer, error)
 	VoidFundTransfer(ctx context.Context, req types.VoidFundTransferRequest) (*types.FundTransfer, error)

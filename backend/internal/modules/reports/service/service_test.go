@@ -1004,3 +1004,7 @@ func TestListAll_MarksIncompleteWhenCapped(t *testing.T) {
 		t.Fatal("expected incomplete when row cap is reached")
 	}
 }
+
+func (*reportsFinanceLookupStub) IntercompanyLedger(context.Context, string, string, string, string) ([]plugincaps.FinanceIntercompanyRow, error) {
+	return nil, nil
+}

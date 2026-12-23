@@ -73,6 +73,16 @@ func (p TracedFinanceLookup) AggregateLedgersByCostCenter(ctx context.Context, t
 	return port.AggregateLedgersByCostCenter(ctx, tenantID, companyID, dateFrom, dateTo)
 }
 
+func (p TracedFinanceLookup) IntercompanyLedger(ctx context.Context, tenantID, companyID, dateFrom, dateTo string) ([]plugincaps.FinanceIntercompanyRow, error) {
+	ctx, span := observability.StartServiceSpan(ctx, "service.lazyFinanceLookupPort.IntercompanyLedger")
+	defer span.End()
+	port, err := p.Resolve(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return port.IntercompanyLedger(ctx, tenantID, companyID, dateFrom, dateTo)
+}
+
 func (p TracedFinanceLookup) CostCenters(ctx context.Context, tenantID, companyID string) ([]plugincaps.FinanceCostCenter, error) {
 	ctx, span := observability.StartServiceSpan(ctx, "service.lazyFinanceLookupPort.CostCenters")
 	defer span.End()

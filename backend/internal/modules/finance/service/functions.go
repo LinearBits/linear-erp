@@ -209,6 +209,26 @@ func RegisterFunctions(registry *functions.Registry, svc Service) {
 		functions.WithPermission("journalentry", plugincaps.ActionCreate))
 	functions.RegisterTyped(registry, "voidFundTransfer", svc.VoidFundTransfer,
 		functions.WithPermission("journalentry", plugincaps.ActionEdit))
+	// Between companies of one workspace. What is done in the other company is
+	// checked in the service with the caller's own roles there.
+	functions.RegisterTyped(registry, "getSisterCompanies", svc.GetSisterCompanies,
+		functions.WithPermission("account", plugincaps.ActionView), functions.WithReadOnly())
+	functions.RegisterTyped(registry, "setSisterCompany", svc.SetSisterCompany,
+		functions.WithPermission("account", plugincaps.ActionEdit), functions.WithWholeCompany())
+	functions.RegisterTyped(registry, "getSisterDocument", svc.GetSisterDocument,
+		functions.WithPermission("invoice", plugincaps.ActionView), functions.WithReadOnly())
+	functions.RegisterTyped(registry, "getSisterDocuments", svc.GetSisterDocuments,
+		functions.WithPermission("invoice", plugincaps.ActionView), functions.WithWholeCompany(), functions.WithReadOnly())
+	functions.RegisterTyped(registry, "draftSisterBill", svc.DraftSisterBill,
+		functions.WithPermission("invoice", plugincaps.ActionView), functions.WithWholeCompany())
+	functions.RegisterTyped(registry, "getSisterPaymentChoices", svc.GetSisterPaymentChoices,
+		functions.WithPermission("journalentry", plugincaps.ActionCreate), functions.WithWholeCompany(), functions.WithReadOnly())
+	functions.RegisterTyped(registry, "getSisterPayments", svc.GetSisterPayments,
+		functions.WithPermission("journalentry", plugincaps.ActionView), functions.WithWholeCompany(), functions.WithReadOnly())
+	functions.RegisterTyped(registry, "recordSisterPayment", svc.RecordSisterPayment,
+		functions.WithPermission("journalentry", plugincaps.ActionCreate), functions.WithWholeCompany())
+	functions.RegisterTyped(registry, "voidSisterPayment", svc.VoidSisterPayment,
+		functions.WithPermission("journalentry", plugincaps.ActionEdit), functions.WithWholeCompany())
 	// Bank reconciliation is accounting work: journal entry rights.
 	functions.RegisterTyped(registry, "importBankStatement", svc.ImportBankStatement,
 		functions.WithPermission("journalentry", plugincaps.ActionCreate), functions.WithWholeCompany())

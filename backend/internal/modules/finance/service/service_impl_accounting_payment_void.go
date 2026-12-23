@@ -187,6 +187,9 @@ func (s *DefaultService) VoidPaymentAccounting(
 		if !paymentVoidable(locked) {
 			return apperr.Conflict("sale, refund and gift-card payments are undone by their sale, return or card")
 		}
+		if err := s.refuseSisterPaymentVoid(txCtx, tenantID, companyID, paymentID); err != nil {
+			return err
+		}
 		refund := isRefundPaymentType(crud.Stringify(locked["payment_type"]))
 		if !refund {
 			// The money a refund paid back of this payment already left.

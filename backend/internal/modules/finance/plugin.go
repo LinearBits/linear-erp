@@ -7,7 +7,7 @@ import (
 
 var financeManifest = pluginkit.New("finance").
 	Title("Finance").
-	Description("Journal entries, including ones that repeat or reverse themselves, accounts receivable/payable, payments, transfers between own accounts, bank reconciliation, budgets, opening balances, tax returns with their filing, payment and refund, and tax withheld from suppliers and by customers.").
+	Description("Journal entries, including ones that repeat or reverse themselves, accounts receivable/payable, payments, transfers between own accounts, invoices and payments between the companies of one workspace, bank reconciliation, budgets, opening balances, tax returns with their filing, payment and refund, and tax withheld from suppliers and by customers.").
 	MountAtRoot().
 	EnabledByDefault().
 	Provides(
@@ -47,6 +47,8 @@ var financeManifest = pluginkit.New("finance").
 		pluginkit.Capability(plugincaps.CapBookingBilling),
 		// Calls and promises about late payment are kept in the customer's log.
 		pluginkit.Capability(plugincaps.CapCollectionContacts),
+		// What a person may do in another company of the workspace.
+		pluginkit.Capability(plugincaps.CapCompanyActing),
 	).
 	CatalogStatus("production").
 	Subscribes("company.provisioned", "finance.journal_post_requested", "finance.journal_reverse_requested").
@@ -234,6 +236,8 @@ var financeManifest = pluginkit.New("finance").
 		"createSupplierCreditNote", "previewSupplierCreditNote",
 		"applyCreditNote", "allocatePayment", "applyPaymentToOpenInvoices", "getSubledgerReconciliation", "getOpenItems",
 		"transferFunds", "voidFundTransfer",
+		"getSisterCompanies", "setSisterCompany", "getSisterDocument", "getSisterDocuments", "draftSisterBill",
+		"getSisterPaymentChoices", "getSisterPayments", "recordSisterPayment", "voidSisterPayment",
 		"getRefundableCredit", "refundCredit", "getRevenueSchedule",
 		"submitExpenseForApproval",
 		"submitTaxReport", "approveTaxReport", "reopenTaxReport", "payTaxReturn", "reverseTaxPayment",
