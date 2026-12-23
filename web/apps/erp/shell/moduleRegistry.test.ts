@@ -69,7 +69,7 @@ describe('ERP module registry', () => {
       for (const surface of module.entities ?? []) {
         for (const page of [surface.recordPage, surface.createPage]) {
           if (page !== undefined)
-            expect(paths, `${module.id}/${surface.id} → ${page}`).toContain(page);
+            expect(paths, `${module.id}/${surface.id} → ${page}`).toContain(page.split('?', 1)[0]);
         }
       }
     }

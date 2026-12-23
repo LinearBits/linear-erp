@@ -302,6 +302,7 @@ const menus: readonly ErpModuleMenu[] = [
           'Stock moving between warehouses: shipped out of one, received into the other.',
         noun: 'Transfer',
         resource: 'stocktransfer',
+        createPage: 'new-transfer',
       },
       {
         id: 'transfer-items',
@@ -326,6 +327,7 @@ const menus: readonly ErpModuleMenu[] = [
           'Physical counts of a warehouse, counted by one person or several. Approving a finished count posts its differences to stock.',
         noun: 'Stock count',
         resource: 'stockcount',
+        createPage: 'count',
       },
       {
         id: 'warehouses',

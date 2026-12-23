@@ -103,7 +103,8 @@ export function screenCreateHref(
   if (!surface || !can(`${surface.resource}:create`)) return undefined;
   if (!surface.createPage) return surface.allowCreate === true ? `${href}?new=1` : undefined;
   const page = erpModulePath(module.id, surface.createPage);
-  return savedScreenAvailable(module, page, can, enabled, canViewPage) ? page : undefined;
+  const pathname = page.split('?', 1)[0] ?? page;
+  return savedScreenAvailable(module, pathname, can, enabled, canViewPage) ? page : undefined;
 }
 
 function parentSegments(screen: ErpScreenRef): string[] {

@@ -92,6 +92,7 @@ export default defineModule({
       description: 'Requests to send goods back, from draft to refund, credit or replacement.',
       resource: 'rma_requests',
       titleField: 'request_number',
+      createPage: 'new',
       defaultSort: '-created_at',
       searchFields: ['request_number', 'customer_name', 'reason'],
       backendModules: ['rma'],

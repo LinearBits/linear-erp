@@ -410,6 +410,7 @@ const menus: readonly ErpModuleMenu[] = [
         description: 'Money received and paid out, with the invoice or sale each payment was for.',
         noun: 'Payment',
         resource: 'payment',
+        createPage: 'record-payment',
       },
       {
         id: 'transfers',

@@ -48,6 +48,7 @@ export const paymentsSurface = defineEntitySurface({
   description: 'Money received and paid out, with the invoice or sale each payment was for.',
   resource: 'payment',
   titleField: 'payment_number',
+  createPage: 'record-payment',
   defaultSort: '-paid_at',
   searchFields: ['payment_number', 'reference_number', 'customer_name', 'supplier_name'],
   allowEdit: true,

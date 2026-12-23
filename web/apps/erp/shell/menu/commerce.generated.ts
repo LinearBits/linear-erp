@@ -516,6 +516,7 @@ const menus: readonly ErpModuleMenu[] = [
         noun: 'RMA request',
         resource: 'rma_requests',
         allowCreate: true,
+        createPage: 'new',
         backendModules: ['rma'],
       },
       {
@@ -618,6 +619,7 @@ const menus: readonly ErpModuleMenu[] = [
         description: 'Prices offered to customers, until they accept, decline, or let them expire.',
         noun: 'Quotation',
         resource: 'quotations',
+        createPage: 'compose?type=quotation',
       },
       {
         id: 'orders',
@@ -625,6 +627,7 @@ const menus: readonly ErpModuleMenu[] = [
         description: 'Orders customers have placed, from confirmation to invoice.',
         noun: 'Sales order',
         resource: 'sales_orders',
+        createPage: 'compose?type=order',
       },
       {
         id: 'deliveries',
@@ -640,6 +643,7 @@ const menus: readonly ErpModuleMenu[] = [
         description: 'Sales invoices, what each customer still owes, and when it falls due.',
         noun: 'Invoice',
         resource: 'invoices',
+        createPage: 'compose?type=invoice',
       },
       {
         id: 'credit-notes',
