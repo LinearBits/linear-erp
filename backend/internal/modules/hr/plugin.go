@@ -1,6 +1,7 @@
 package hr
 
 import (
+	"github.com/LinearBits/linear-erp/internal/modules/hr/types"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
 	"github.com/LinearBits/linear-erp/internal/platform/pluginkit"
 )
@@ -29,6 +30,11 @@ var hrManifest = pluginkit.New("hr").
 	// Pay, bank and government-id fields of employees (view to read them on
 	// others' records, edit to set them).
 	Perm("employeecompensation", "view", "edit").
+	// Employees' documents: everyone on staff keeps their own (see
+	// authcore's ownRecordsOnly); approve is checking them and handling other
+	// people's, contracts included.
+	PermSet("employeedocument", "view", "create", "edit", "delete", "approve").
+	PermSet("employmentcontract", "view", "create", "edit", "delete").
 	// Reading review details and deciding a report's leave.
 	Perm("leaverequest", "view", "approve").
 	// Archived (only once terminated or resigned, see employeeArchivable):
@@ -66,7 +72,25 @@ var hrManifest = pluginkit.New("hr").
 	EntityWithListPolicy("timelog", "time_logs", pluginkit.FlagStandardIsolation, []string{"task_id", "employee_id"}, []string{"log_date"}).
 	// A leave type is paid or unpaid and grants a number of days. A save cannot invent a status.
 	EntityWithListPolicy("leavetype", "leave_types", pluginkit.FlagStandardIsolation, []string{"is_active", "is_paid"}, []string{"days_per_year"}).
+	// verifyEmployeeDocument and rejectEmployeeDocument check a document.
+	EntityWithRestrictedFieldsAndListPolicy(types.EntityEmployeeDocument, "employee_documents", pluginkit.FlagStandardIsolation|pluginkit.FlagSoftDeletable,
+		[]string{"status", "verified_by_id", "verified_at", "rejection_reason"},
+		[]string{"employee_id", "doc_type", "status", "expires_on"}, []string{"expires_on", "issued_on"}).
+	WithEntityLifecycle([]string{"pending", "verified", "rejected"}, "pending", []string{"employee_id", "doc_type"},
+		pluginkit.StatusTransition{From: "pending", To: "verified"},
+		pluginkit.StatusTransition{From: "pending", To: "rejected"},
+		pluginkit.StatusTransition{From: "rejected", To: "verified"},
+		pluginkit.StatusTransition{From: "verified", To: "rejected"},
+		pluginkit.StatusTransition{From: "rejected", To: "pending"},
+		pluginkit.StatusTransition{From: "verified", To: "pending"},
+	).
+	EntityWithListPolicy(types.EntityEmploymentContract, "employment_contracts", pluginkit.FlagStandardIsolation|pluginkit.FlagSoftDeletable,
+		[]string{"employee_id", "contract_type", "ends_on"}, []string{"starts_on", "ends_on"}).
+	WithEntityLifecycle(nil, "", []string{"employee_id", "starts_on"}).
 	Functions(
+		"verifyEmployeeDocument",
+		"rejectEmployeeDocument",
+		"getStaffDatesComingUp",
 		"createLeaveRequest",
 		"approveLeaveRequest",
 		"rejectLeaveRequest",

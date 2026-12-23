@@ -76,7 +76,7 @@ func employeeRole() *RolePermissions {
 	view := map[Action]bool{ActionView: true}
 	return &RolePermissions{
 		Name: "employee",
-		Permissions: map[string]map[Action]bool{
+		Permissions: mergePermissions(ownStaffPapers(), map[string]map[Action]bool{
 			"company":         view,
 			"companysettings": view,
 			"module":          view,
@@ -89,7 +89,7 @@ func employeeRole() *RolePermissions {
 			"knowledgebase":   view,
 			"kbbookmark":      view,
 			"ai":              view,
-		},
+		}),
 	}
 }
 

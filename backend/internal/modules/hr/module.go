@@ -1,9 +1,15 @@
 package hr
 
 import (
+	"context"
+	"time"
+
 	"github.com/LinearBits/linear-erp/internal/modules/hr/identity"
 	"github.com/LinearBits/linear-erp/internal/modules/hr/service"
+	"github.com/LinearBits/linear-erp/internal/modules/hr/types"
+	"github.com/LinearBits/linear-erp/internal/platform/db"
 	"github.com/LinearBits/linear-erp/internal/platform/functions"
+	"github.com/LinearBits/linear-erp/internal/platform/jobs"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
 	"github.com/LinearBits/linear-erp/internal/platform/pluginkit"
 )
@@ -13,7 +19,10 @@ type HRModule struct {
 	// identity serves the employees linked to user accounts (hr.accounts,
 	// hr.till_staff).
 	identity *identity.Port
-	crud     plugincaps.CRUDPort
+	// papers keeps employees' documents, contracts and expiry dates.
+	papers *service.StaffRecords
+	deps   pluginkit.ServiceDeps
+	crud   plugincaps.CRUDPort
 	pluginkit.NoOpMethods
 }
 
@@ -26,12 +35,16 @@ func init() {
 		_ = pluginkit.MustModuleServices(container, "hr")
 		svc := service.NewService(deps)
 		RegisterCRUDServices(deps.EntityCRUD, svc)
+		papers := service.NewStaffRecords(deps)
 		if deps.EntityCRUD != nil {
 			deps.EntityCRUD.Register("LeaveType", service.NewLeaveTypeService(deps))
+			deps.EntityCRUD.Register(types.EntityEmployeeDocument, papers.Documents())
+			deps.EntityCRUD.Register(types.EntityEmploymentContract, papers.Contracts())
 		}
 		mod := NewModule(svc)
 		mod.identity = identity.New(deps.DB)
 		mod.crud = deps.CRUD
+		mod.papers, mod.deps = papers, deps
 		return mod
 	})
 }
@@ -40,6 +53,36 @@ func (m *HRModule) Name() string { return "hr" }
 
 func (m *HRModule) RegisterFunctions(registry any) {
 	service.RegisterFunctions(functions.MustRegistry(registry, "hr"), m.svc)
+	if m.papers != nil {
+		service.RegisterStaffRecordFunctions(functions.MustRegistry(registry, "hr"), m.papers)
+	}
+}
+
+const staffDatesAt = 5 * time.Hour
+
+// RegisterJobs announces the staff dates that come up, once a day.
+func (m *HRModule) RegisterJobs(jdeps pluginkit.BackgroundJobDeps, register func(pluginkit.BackgroundJobSpec)) {
+	if m.papers == nil {
+		return
+	}
+	pool := jdeps.EffectivePool(m.deps.DB)
+	register(pluginkit.BackgroundJobSpec{
+		Name: "staff-date-reminders",
+		Run: func(ctx context.Context) {
+			jobs.RunDailyAt(ctx, pool, "staff-date-reminders", jobs.AdvisoryLockKeyStaffDateReminders, staffDatesAt, func(ctx context.Context) error {
+				return m.RemindStaffDates(ctx, pool)
+			})
+		},
+	})
+}
+
+// RemindStaffDates announces the staff dates that reached a reminder day.
+func (m *HRModule) RemindStaffDates(ctx context.Context, pool db.Pool) error {
+	var enabled func(ctx context.Context, tenantID, pluginID string) bool
+	if m.deps.PluginEnabled != nil {
+		enabled = m.deps.IsPluginEnabled
+	}
+	return m.papers.RemindEveryCompany(ctx, pool, enabled)
 }
 
 func (m *HRModule) RegisterCapabilities(registry pluginkit.ServiceRegistry, extensions pluginkit.ModuleServices) {

@@ -108,6 +108,7 @@ var payAmountFields = []string{
 // and the amounts of the payroll records.
 var privateFieldsByEntity = map[string]map[string]bool{
 	"employee":                fieldSet(entitypolicy.EmployeeCompensationFields),
+	"employeedocument":        fieldSet([]string{"id_number"}),
 	"vendor":                  fieldSet(entitypolicy.VendorBankFields),
 	"salarycomponent":         fieldSet(payAmountFields),
 	"employeesalarycomponent": fieldSet(payAmountFields),

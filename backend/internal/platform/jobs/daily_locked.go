@@ -33,6 +33,10 @@ const AdvisoryLockKeyRevenueRecognition int64 = 0x6c62_6a6f_6211
 // removed from records a while ago.
 const AdvisoryLockKeyAttachmentPurge int64 = 0x6c62_6a6f_6280
 
+// AdvisoryLockKeyStaffDateReminders gates the daily reminders of employees'
+// documents, contracts, probation periods and training that run out.
+const AdvisoryLockKeyStaffDateReminders int64 = 0x6c62_6a6f_6281
+
 // dailyLockHold is how long the replica that ran a periodic job keeps its
 // advisory lock after the tick (holdTickLock), so the others skip that tick.
 const dailyLockHold = 10 * time.Minute

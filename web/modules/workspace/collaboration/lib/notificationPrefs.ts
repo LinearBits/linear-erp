@@ -85,6 +85,19 @@ export const NOTIFICATION_CATEGORIES: readonly NotificationCategory[] = [
       },
     ],
   },
+  {
+    id: 'staff',
+    label: 'Staff documents',
+    rows: [
+      {
+        id: 'staff_dates',
+        label: 'Dates that come up',
+        description:
+          'Before a permit, contract, probation period or training certificate runs out: yours, and your staff’s if you check their documents.',
+        typeIds: ['staff_dates'],
+      },
+    ],
+  },
 ];
 
 /** Types that email unless turned off (system `emailByDefault`). */

@@ -84,12 +84,21 @@ func (s *Service) open(ctx context.Context, entityType, entityID string) (*recor
 	a.canEdit = entityaccess.CheckPermission(plugincaps.WithSilentPermissionCheck(ctx), s.authz, entityType, plugincaps.ActionEdit) == nil &&
 		entityaccess.CheckScope(ctx, entityType, true) == nil &&
 		s.records.InScopeFor(ctx, entityType, row, plugincaps.ActionEdit)
+	if checkedPaper(a) && entityaccess.CheckPermission(plugincaps.WithSilentPermissionCheck(ctx), s.authz, entityType, plugincaps.ActionApprove) != nil {
+		a.canEdit = false
+	}
 	if a.canEdit && !tenant.IsTenantAdminRole(scope.Role) && entitypolicy.CheckGenericDelete(entityType, row) != nil {
 		status := strings.ReplaceAll(strings.ToLower(strings.TrimSpace(conv.AsString(row["status"]))), "_", " ")
 		a.keep = "This record is " + status + ", so its files stay with it. An administrator can remove one added by mistake."
 	}
 	a.canRemove = a.canEdit && a.keep == ""
 	return a, nil
+}
+
+// checkedPaper reports an employee's document that was checked: its scan is what
+// was checked, so its owner no longer changes it.
+func checkedPaper(a *recordAccess) bool {
+	return a.entity == "employeedocument" && conv.AsString(a.row["status"]) == "verified"
 }
 
 func (s *Service) refusal(ctx context.Context, a *recordAccess) string {

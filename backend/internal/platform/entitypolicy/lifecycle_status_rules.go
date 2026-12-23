@@ -34,6 +34,11 @@ var lifecycleStatusRules = map[string]lifecycleStatusRule{
 	// rejectLeaveRequest and cancelLeaveRequest move it. A generic write
 	// cannot start or move one; the entity is read-only.
 	"leaverequest": {free: statusSet()},
+	// verifyEmployeeDocument and rejectEmployeeDocument check a document. A
+	// generic write leaves the status to the server, which asks for a new check
+	// when what the document says changed. One added by mistake is deleted in
+	// any status.
+	"employeedocument": {free: statusSet("pending"), removable: statusSet("verified", "rejected")},
 	// submitTimesheet, approveTimesheet, rejectTimesheet and reopenTimesheet
 	// move a timesheet.
 	// A rejected timesheet is resubmitted; a generic write may only keep a draft.

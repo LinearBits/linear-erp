@@ -54,6 +54,7 @@ const noRecordID = "00000000-0000-0000-0000-000000000000"
 // pay (employee_id is the session's employee). Companies: without
 // company:edit, the company the session is bound to. Leave and time records:
 // without authority over people's (see managesPeoplesLeaveAndTime), their
+// own. Identity papers and contracts: without employeedocument:approve, their
 // own. can answers for the one role being judged.
 func ownRecordsOnly(ctx context.Context, scope tenant.Scope, canon string, can func(string, Action) bool) (rowTest, bool) {
 	switch canon {
@@ -73,6 +74,13 @@ func ownRecordsOnly(ctx context.Context, scope tenant.Scope, canon string, can f
 		return rowTest{field: "created_by", also: []string{"created_by_id"}, values: []string{ownerValue(scope.UserID)}}, true
 	case "payslip":
 		if can("payrollrun", ActionView) {
+			return rowTest{}, false
+		}
+		return rowTest{field: "employee_id", values: []string{ownerValue(scope.EmployeeID)}}, true
+	case "employeedocument", "employmentcontract":
+		// Identity papers and contracts are read by whoever handles them and by
+		// the employee they are about.
+		if can("employeedocument", ActionApprove) {
 			return rowTest{}, false
 		}
 		return rowTest{field: "employee_id", values: []string{ownerValue(scope.EmployeeID)}}, true

@@ -32,6 +32,7 @@ var tableOwners = map[string]string{
 	"collab_boards":                                "collaboration",
 	"collab_room_bans":                             "collaboration",
 	"employee_certifications":                      "hr",
+	"staff_date_reminders":                         "hr",
 	"document_tombstones":                          "knowledge",
 	"admin_feedback_digest_deliveries":             "support",
 	"admin_feedback_digest_settings":               "support",

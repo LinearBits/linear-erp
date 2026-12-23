@@ -5,6 +5,20 @@ import (
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
 )
 
+// RegisterStaffRecordFunctions registers checking employees' documents and
+// the list of dates that come up. The documents and contracts themselves are
+// kept through the entity API.
+func RegisterStaffRecordFunctions(registry *functions.Registry, svc *StaffRecords) {
+	functions.RegisterTyped(registry, "verifyEmployeeDocument", svc.VerifyEmployeeDocument,
+		functions.WithPermission(documentResource, plugincaps.ActionApprove),
+		functions.WithLifecycle(functions.Lifecycle{Entity: "employeeDocument"}))
+	functions.RegisterTyped(registry, "rejectEmployeeDocument", svc.RejectEmployeeDocument,
+		functions.WithPermission(documentResource, plugincaps.ActionApprove),
+		functions.WithLifecycle(functions.Lifecycle{Entity: "employeeDocument", ReasonKey: "reason", ReasonRequired: true}))
+	functions.RegisterTyped(registry, "getStaffDatesComingUp", svc.GetStaffDatesComingUp,
+		functions.WithPermission(documentResource, plugincaps.ActionApprove), functions.WithReadOnly())
+}
+
 // RegisterFunctions maps the HR service methods to the function registry.
 func RegisterFunctions(registry *functions.Registry, svc Service) {
 	// Leave is self-service: an employee requests and withdraws their own

@@ -15,6 +15,7 @@ import { dayRangeLabel, localIsoDay } from '@erp/kit/days';
 import { humanize } from '@erp/kit/entity';
 import { countOf, formatCount, formatPercent, formatQuantity } from '@erp/kit/format';
 import { useErpResource } from '@erp-platform/api/useErpResource';
+import { useErpCan } from '@erp/hooks/useErpSession';
 import { ButtonLink } from '@erp/components/ButtonLink';
 import { ErpPage } from '@erp/components/ErpPage';
 import { ErpColumns, ErpSection, ErpStack } from '@erp/components/PageKit';
@@ -33,6 +34,8 @@ import {
   statusMix,
   type Person,
 } from '../lib/people';
+import { useStaffDates } from '../ui/documents/useStaffDocuments';
+import { ComingUpCard } from '../ui/hub/ComingUpCard';
 import { PeopleScreens } from '../ui/hub/PeopleScreens';
 import { ListSkeleton, PersonLine } from '../ui/hub/PersonLine';
 
@@ -58,6 +61,9 @@ export default function PeopleHubPage() {
     loadPendingLeave(PENDING_SHOWN, signal),
   );
 
+  const checksPapers = useErpCan()('employeedocument:approve');
+  const dates = useStaffDates(60, checksPapers);
+
   const people = useMemo(() => staff.data?.rows ?? [], [staff.data]);
   const byId = useMemo(() => new Map(people.map((p) => [p.id, p])), [people]);
   const nameOf = (id: string) => byId.get(id)?.name ?? 'Former employee';
@@ -82,6 +88,7 @@ export default function PeopleHubPage() {
     outToday.reload();
     pending.reload();
     leaveTypes.reload();
+    dates.reload();
   };
   const loading = staff.loading || departments.loading || outToday.loading || pending.loading;
   const staffFailed = Boolean(staff.error && !staff.data);
@@ -338,6 +345,8 @@ export default function PeopleHubPage() {
               </ul>
             )}
           </ErpSection>
+
+          {checksPapers && <ComingUpCard dates={dates} />}
 
           {!staffFailed && (
             <ErpSection

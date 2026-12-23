@@ -8,7 +8,7 @@ import (
 )
 
 // Staff who open the staff directory (employee:view) see only their own
-// leave requests, balances and time logs; managers, HR and admins see
+// leave requests, balances, time logs, documents and contracts; managers, HR and admins see
 // everyone's in their company.
 func TestLeaveAndTimeRecords_OwnUnlessManagingPeople(t *testing.T) {
 	cases := []struct {
@@ -27,7 +27,7 @@ func TestLeaveAndTimeRecords_OwnUnlessManagingPeople(t *testing.T) {
 		{"company_admin", false},
 		{"tenant_admin", false},
 	}
-	for _, entity := range []string{"LeaveRequest", "LeaveBalance", "LeaveBalanceAdjustment", "TimeLog"} {
+	for _, entity := range []string{"LeaveRequest", "LeaveBalance", "LeaveBalanceAdjustment", "TimeLog", "EmployeeDocument", "EmploymentContract"} {
 		for _, c := range cases {
 			t.Run(entity+"/"+c.role, func(t *testing.T) {
 				ctx := tenant.WithScope(context.Background(), tenant.Scope{UserID: "user-1", EmployeeID: "emp-1", Role: c.role, TenantID: "t1", CompanyID: "c1"})
