@@ -4,7 +4,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testi
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { DEFAULT_ERP_PREFS, updateErpPrefs } from '@erp/hooks/useErpPrefs';
-import { dayShortLabel } from '@erp/kit/days';
+import { addDays, dayShortLabel, localIsoDay } from '@erp/kit/days';
 import { formatDate } from '@erp/kit/format';
 
 const hub = {
@@ -47,7 +47,15 @@ vi.mock('@erp-platform/api/client', async (importOriginal) => ({
   listEntities,
 }));
 vi.mock('@erp/components/entityActions', () => ({ callForRecord: () => activateRun }));
-vi.mock('@erp/hooks/useErpSession', () => ({ useErpCan: () => () => true }));
+vi.mock('@erp/hooks/useErpSession', () => ({
+  useErpCan: () => () => true,
+  useErpBootstrap: () => ({ data: { enabledModules: new Set(['memberships', 'loyalty']) } }),
+}));
+vi.mock('../components/MembershipSaleSheet', () => ({
+  MembershipSaleSheet: ({ memberId }: { readonly memberId: string }) => (
+    <p>{`sheet ${memberId || 'new'}`}</p>
+  ),
+}));
 vi.mock('@erp/hooks/useRefLabels', () => ({ useRefLabels: () => new Map() }));
 vi.mock('@erp/components/ErpPage', () => ({
   ErpPage: ({
@@ -125,7 +133,7 @@ describe('MembershipsHubPage', () => {
     fireEvent.click(screen.getByRole('switch', { name: 'Empty tiers' }));
     expect(tierNames()).toEqual(['Silver', 'Gold', 'No tier']);
 
-    expect(screen.getByRole('button', { name: 'Activate' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: /^Activate/ })).toBeTruthy();
   });
 
   it('shows the tiers as a table with the points that reach each', () => {
@@ -247,7 +255,7 @@ describe('MembershipsHubPage', () => {
     read.data = { ...hub, pending: [hub.pending[0], bo], counts: { ...hub.counts, pending: 2 } };
     const { rerender } = renderHub();
     const pending = () => screen.getByRole('list', { name: 'Pending members' });
-    const first = within(pending()).getAllByRole('button', { name: 'Activate' })[0]!;
+    const first = within(pending()).getAllByRole('button', { name: /^Activate/ })[0]!;
     act(() => first.focus());
     fireEvent.click(first);
     await waitFor(() => expect(invalidate).toHaveBeenCalledTimes(1));
@@ -256,7 +264,7 @@ describe('MembershipsHubPage', () => {
     read.data = { ...hub, pending: [bo], counts: { ...hub.counts, pending: 1 } };
     rerender(hubTree());
     expect(document.activeElement).toBe(within(pending()).getByRole('link', { name: /Bo/ }));
-    const second = within(pending()).getByRole('button', { name: 'Activate' });
+    const second = within(pending()).getByRole('button', { name: /^Activate/ });
     act(() => second.focus());
     fireEvent.click(second);
     await waitFor(() => expect(invalidate).toHaveBeenCalledTimes(2));
@@ -272,7 +280,7 @@ describe('MembershipsHubPage', () => {
   it('keeps focus on Activate when an activation fails', async () => {
     activateRun.mockRejectedValueOnce(new Error('The server is away.'));
     renderHub();
-    const activateButton = screen.getByRole('button', { name: 'Activate' });
+    const activateButton = screen.getByRole('button', { name: /^Activate/ });
     act(() => activateButton.focus());
     fireEvent.click(activateButton);
     expect(activateButton.getAttribute('aria-busy')).toBe('true');
@@ -280,5 +288,27 @@ describe('MembershipsHubPage', () => {
     await waitFor(() => expect(activateButton.getAttribute('aria-busy')).toBeNull());
     expect(document.activeElement).toBe(activateButton);
     expect(invalidate).not.toHaveBeenCalled();
+  });
+});
+
+describe('MembershipsHubPage money', () => {
+  it('opens the sale from the page and the renewal from a member about to end', () => {
+    read.data = {
+      ...hub,
+      active: [
+        {
+          id: 'm2',
+          member_number: 'M-2',
+          name: 'Bo',
+          status: 'active',
+          expires_at: addDays(localIsoDay(), 3),
+        },
+      ],
+    };
+    renderHub();
+    fireEvent.click(screen.getByRole('button', { name: 'Renew Bo' }));
+    expect(screen.getByText('sheet m2')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Sell a membership' }));
+    expect(screen.getByText('sheet new')).toBeTruthy();
   });
 });

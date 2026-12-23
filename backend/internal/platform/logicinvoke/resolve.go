@@ -21,6 +21,11 @@ const (
 	SourceEmbed    Source = "embed"
 )
 
+// Own reports a rule somebody here wrote: the company's own revision, or the
+// workspace's. The platform's default row is the example they start from, so a
+// rule that costs customers money, or gives them some, acts only on this.
+func (s Source) Own() bool { return s == SourceCompany || s == SourceTenant }
+
 // Options configures a logic resolve call.
 type Options struct {
 	// RequireFeatureFlag when true applies LogicKeyFeatureFlags gating (default true).

@@ -366,3 +366,24 @@ export const BOOKINGS_SETTINGS: ModuleSettingsSchema = {
     },
   ],
 };
+
+export const MEMBERSHIPS_SETTINGS: ModuleSettingsSchema = {
+  category: 'memberships',
+  title: 'Memberships',
+  description: 'How loyalty points and membership tiers work together.',
+  backendModules: MODULE_SETTINGS_BACKEND_MODULES.memberships,
+  sections: [
+    {
+      title: 'Moving members up',
+      fields: [
+        {
+          key: 'move_up_by_points',
+          label: 'Move a member up when they earn the points for a higher tier',
+          type: 'boolean',
+          defaultValue: false,
+          hint: 'Counts all the points a customer ever earned against each tier. Nobody is moved down, and spending points changes nothing. A membership tier rule of your own decides instead of this.',
+        },
+      ],
+    },
+  ],
+};

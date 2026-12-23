@@ -22,8 +22,15 @@ func (s *Service) applyMembershipTransition(ctx context.Context, spanName string
 
 // ActivateMembership transitions a pending, inactive or suspended member to
 // active. A member is created active and only suspendMembership moves it, so
-// without "suspended" here a suspension could never be lifted.
+// without "suspended" here a suspension could never be lifted. One that ended,
+// or was never paid for, is renewed instead: switched on by hand it would give
+// the benefits for free until the next nightly check ended it again.
 func (s *Service) ActivateMembership(ctx context.Context, data map[string]any) error {
+	if data != nil && statusOf(data) != "active" {
+		if err := s.unpaid(ctx, data); err != nil {
+			return err
+		}
+	}
 	return s.applyMembershipTransition(ctx, "ActivateMembership", data, entityplugin.LifecycleTransition{
 		From:        []string{"pending", "inactive", "suspended"},
 		To:          "active",

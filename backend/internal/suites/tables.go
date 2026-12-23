@@ -76,6 +76,7 @@ var tableOwners = map[string]string{
 	"stock_value_days":                             "inventory",
 	"stock_value_positions":                        "inventory",
 	"company_invitations":                          "invitations",
+	"membership_periods":                           "memberships",
 	"platform_announcements":                       "platformadmin",
 	"platform_demo_requests":                       "platformadmin",
 	"platform_feature_flag_bundles":                "platformadmin",

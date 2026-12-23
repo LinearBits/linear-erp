@@ -29,7 +29,7 @@ type Use struct {
 var loose = map[string][]struct{ table, column, field string }{
 	"customers": {{"sales_deliveries", "customer_id", ""}},
 	"products": {
-		{"booking_services", "product_id", ""}, {"ticket_types", "product_id", ""},
+		{"booking_services", "product_id", ""}, {"ticket_types", "product_id", ""}, {"membership_tiers", "product_id", ""},
 		{"purchase_requests", "items", "product_id"}, {"recurring_invoices", "items", "product_id"},
 	},
 	"vendors":    {{"expenses", "supplier_id", ""}},

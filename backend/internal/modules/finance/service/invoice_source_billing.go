@@ -22,9 +22,9 @@ func invoiceBillingSource(row map[string]any) plugincaps.BillingSource {
 }
 
 // billInvoiceSources runs when an invoice is issued. A sales invoice issues
-// the event tickets and claims the bookings its lines sell (a till sale's
-// invoice does not: the sale did). A sales credit note gives back the tickets
-// and bookings of the invoice lines it credits.
+// the event tickets, claims the bookings and starts the membership periods its
+// lines sell (a till sale's invoice does not: the sale did). A sales credit
+// note gives back those of the invoice lines it credits.
 func (s *DefaultService) billInvoiceSources(ctx context.Context, kind invoicekind.Kind, row map[string]any) error {
 	if s.deps.Registry == nil {
 		return nil
@@ -46,7 +46,7 @@ func (s *DefaultService) billInvoiceSources(ctx context.Context, kind invoicekin
 }
 
 // unbillInvoiceSources runs when an issued invoice is voided: a sales
-// invoice gives back its tickets and bookings; a voided credit note takes
+// invoice gives back what its lines billed; a voided credit note takes
 // back what it gave (or refuses: a voided ticket can't be reinstated).
 func (s *DefaultService) unbillInvoiceSources(ctx context.Context, kind invoicekind.Kind, old map[string]any) error {
 	if s.deps.Registry == nil {
@@ -73,10 +73,18 @@ func (s *DefaultService) eachCreditedSourceLine(ctx context.Context, note map[st
 	if invoiceID == "" {
 		return nil
 	}
-	var credited []map[string]any
-	for _, raw := range conv.ExtractItems(note["items"]) {
-		if item, ok := raw.(map[string]any); ok && item["credited_invoice_line"] != nil {
-			credited = append(credited, item)
+	type creditedLine struct {
+		item map[string]any
+		net  float64
+	}
+	var credited []creditedLine
+	lines, err := sourcebilling.ItemLines(note["items"])
+	if err != nil {
+		return err
+	}
+	for i, raw := range conv.ExtractItems(note["items"]) {
+		if item, ok := raw.(map[string]any); ok && item["credited_invoice_line"] != nil && i < len(lines) {
+			credited = append(credited, creditedLine{item, lines[i].UnitNet * lines[i].Quantity})
 		}
 	}
 	if len(credited) == 0 {
@@ -90,15 +98,16 @@ func (s *DefaultService) eachCreditedSourceLine(ctx context.Context, note map[st
 	src := invoiceBillingSource(invoice)
 	ref := crud.Stringify(note["id"])
 	reason := "credit note " + crud.Stringify(note["invoice_number"])
-	for _, item := range credited {
-		idx, ok := conv.AsFloat64(item["credited_invoice_line"])
+	for _, c := range credited {
+		idx, ok := conv.AsFloat64(c.item["credited_invoice_line"])
 		if !ok || idx < 0 || int(idx) >= len(invoiceItems) {
 			continue
 		}
 		line := int(idx)
-		rev := plugincaps.BillingReversal{Line: &line, Quantity: conv.ToFloat64(item["quantity"]), Reason: reason, Ref: ref}
+		rev := plugincaps.BillingReversal{Line: &line, Quantity: conv.ToFloat64(c.item["quantity"]), Net: c.net, Reason: reason, Ref: ref}
 		if orig, ok := invoiceItems[line].(map[string]any); ok {
 			rev.AppointmentID = strings.TrimSpace(crud.Stringify(orig[sourcebilling.FieldAppointment]))
+			rev.MembershipPeriodID = strings.TrimSpace(crud.Stringify(orig[sourcebilling.FieldMembershipPeriod]))
 		}
 		if rev.Quantity <= 0 {
 			continue

@@ -49,9 +49,11 @@ var salesManifest = pluginkit.New("sales").
 		// invoiced or cancelled; a delivery takes its goods out.
 		pluginkit.Capability(plugincaps.CapSalesOrderStock),
 		pluginkit.Capability(plugincaps.CapReturnsProcess),
-		// A till sale of a ticket type or a booking bills it with that app.
+		// A till sale of a ticket type or a booking bills it with that app. A
+		// membership is sold on an invoice: the till refuses a line naming one.
 		pluginkit.Capability(plugincaps.CapTicketBilling),
 		pluginkit.Capability(plugincaps.CapBookingBilling),
+		pluginkit.Capability(plugincaps.CapMembershipBilling),
 		// The copy of an invoice its customer was sent is kept with it.
 		pluginkit.Capability(plugincaps.CapAttachments),
 	).

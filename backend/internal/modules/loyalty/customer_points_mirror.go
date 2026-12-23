@@ -21,3 +21,13 @@ func (m customerPointsMirror) MirrorLoyaltyBalance(ctx context.Context, balance 
 	}
 	return customers.MirrorLoyaltyBalance(ctx, balance)
 }
+
+// BalanceSaved lets memberships move the customer up a tier, where that app is
+// on.
+func (m customerPointsMirror) BalanceSaved(ctx context.Context, balance plugincaps.CustomerLoyaltyBalance) {
+	members, ok, err := pluginkit.ResolveOptional(ctx, m.registry, pluginkit.MembershipTiersCapability)
+	if err != nil || !ok {
+		return
+	}
+	members.CustomerPointsChanged(ctx, balance.TenantID, balance.CompanyID, balance.CustomerID)
+}

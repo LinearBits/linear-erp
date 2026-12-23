@@ -35,6 +35,8 @@ func allCapConstantValues() map[string]struct{} {
 		CapSalesOrderStock,
 		CapTicketBilling,
 		CapBookingBilling,
+		CapMembershipBilling,
+		CapMembershipTiers,
 		CapInventoryLookup,
 		CapSalesPolicy,
 		CapSalesLoyalty,

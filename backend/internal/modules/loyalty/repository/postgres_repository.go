@@ -26,6 +26,13 @@ type PointsMirror interface {
 	MirrorLoyaltyBalance(ctx context.Context, balance plugincaps.CustomerLoyaltyBalance) error
 }
 
+// BalanceWatcher is a PointsMirror that also tells whoever acts on a
+// customer's points (memberships) that they moved. It cannot fail the change:
+// that is already written.
+type BalanceWatcher interface {
+	BalanceSaved(ctx context.Context, balance plugincaps.CustomerLoyaltyBalance)
+}
+
 type rowScanner interface {
 	Scan(dest ...any) error
 }
@@ -67,6 +74,9 @@ func (r *postgresRepository) applyAccountChange(ctx context.Context, query strin
 	})
 	if err != nil {
 		return "", 0, err
+	}
+	if watcher, ok := r.mirror.(BalanceWatcher); ok {
+		watcher.BalanceSaved(ctx, balance)
 	}
 	return accountID, balance.TotalPoints, nil
 }

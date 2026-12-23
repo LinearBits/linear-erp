@@ -1,6 +1,6 @@
 // Package sourcebilling is how a till sale or a sales invoice bills the event
-// tickets and bookings on its lines, without depending on the ticketing or
-// bookings app being built or on. It calls each app's
+// tickets, bookings and memberships on its lines, without depending on the
+// app that keeps them being built or on. It calls each app's
 // plugincaps.SourceBillingPort in the caller's transaction. When an app is
 // off, a line that names what it bills (a ticket type, a booking) refuses the
 // document; a line of a product a ticket type is sold as sells as a plain
@@ -21,8 +21,9 @@ import (
 
 // Line fields a document line names what it bills with.
 const (
-	FieldTicketType  = "ticket_type_id"
-	FieldAppointment = "appointment_id"
+	FieldTicketType       = "ticket_type_id"
+	FieldAppointment      = "appointment_id"
+	FieldMembershipPeriod = "membership_period_id"
 )
 
 type app struct {
@@ -34,6 +35,7 @@ type app struct {
 var apps = []app{
 	{plugincaps.CapTicketBilling, "Event Ticketing", func(l plugincaps.BillingLine) bool { return l.TicketTypeID != "" }},
 	{plugincaps.CapBookingBilling, "Appointment Bookings", func(l plugincaps.BillingLine) bool { return l.AppointmentID != "" }},
+	{plugincaps.CapMembershipBilling, "Member Management", func(l plugincaps.BillingLine) bool { return l.MembershipPeriodID != "" }},
 }
 
 // ItemLines reads a document's stored items into billing lines, each with
@@ -51,11 +53,12 @@ func ItemLines(items any) ([]plugincaps.BillingLine, error) {
 			row, _ = raw[i].(map[string]any)
 		}
 		line := plugincaps.BillingLine{
-			Line:          i,
-			ProductID:     l.ProductID,
-			TicketTypeID:  strings.TrimSpace(conv.AsString(row[FieldTicketType])),
-			AppointmentID: strings.TrimSpace(conv.AsString(row[FieldAppointment])),
-			Quantity:      l.Quantity,
+			Line:               i,
+			ProductID:          l.ProductID,
+			TicketTypeID:       strings.TrimSpace(conv.AsString(row[FieldTicketType])),
+			AppointmentID:      strings.TrimSpace(conv.AsString(row[FieldAppointment])),
+			MembershipPeriodID: strings.TrimSpace(conv.AsString(row[FieldMembershipPeriod])),
+			Quantity:           l.Quantity,
 		}
 		if l.Quantity > 0 {
 			line.UnitNet = l.Net(4) / l.Quantity

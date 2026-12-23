@@ -19,11 +19,16 @@ import (
 
 func init() {
 	pluginkit.RegisterModule(pluginManifest, func(deps pluginkit.ServiceDeps, container any) pluginkit.Module {
-		repo := loyaltyrepo.NewPostgresRepository(deps.DB, customerPointsMirror{registry: deps.Registry})
-		svc := loyaltysvc.NewService(deps, repo)
+		svc := loyaltysvc.NewService(deps, NewRepository(deps))
 		RegisterCRUDServices(deps.EntityCRUD, svc)
 		return NewModule(deps, svc, loyaltysvc.NewDomain(deps))
 	})
+}
+
+// NewRepository is the points store that keeps the customer's own balance in
+// step and tells memberships when it moved.
+func NewRepository(deps pluginkit.ServiceDeps) loyaltytypes.Repository {
+	return loyaltyrepo.NewPostgresRepository(deps.DB, customerPointsMirror{registry: deps.Registry})
 }
 
 type Module struct {

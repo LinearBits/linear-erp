@@ -42,9 +42,10 @@ var financeManifest = pluginkit.New("finance").
 		pluginkit.Capability(plugincaps.CapSalesReporting),
 		// A sales order's stock holds follow its invoices (issued, voided).
 		pluginkit.Capability(plugincaps.CapSalesOrderStock),
-		// An invoice of a ticket type or a booking bills it with that app.
+		// An invoice of a ticket type, a booking or a membership bills it with that app.
 		pluginkit.Capability(plugincaps.CapTicketBilling),
 		pluginkit.Capability(plugincaps.CapBookingBilling),
+		pluginkit.Capability(plugincaps.CapMembershipBilling),
 		// Calls and promises about late payment are kept in the customer's log.
 		pluginkit.Capability(plugincaps.CapCollectionContacts),
 	).
