@@ -9,6 +9,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/stretchr/testify/require"
 
+	financetypes "github.com/LinearBits/linear-erp/internal/modules/finance/types"
 	"github.com/LinearBits/linear-erp/internal/platform/crud"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 )
@@ -298,4 +299,91 @@ func TestWithholdingIsGuarded(t *testing.T) {
 	report := other.mustCall("getWithholdingReport", map[string]any{"side": "supplier", "date_from": "2025-01-01", "date_to": "2025-12-31"})
 	require.Empty(t, report["rows"])
 	b.onlyTenantRows("withholding_types", other.tenantID)
+}
+
+// Instalments of a foreign bill at rates that do not divide evenly, each with
+// tax deducted: the report is what the account holds after every step, and
+// voiding them all takes each account back to where the bill left it.
+func TestWithholdingOnForeignInstalmentsAndTheirVoids(t *testing.T) {
+	b := newFinanceBooks(t, permissiveIntegrationAuthPort{})
+	for day, rate := range map[string]float64{"2025-01-01": 47.1357, "2025-01-20": 48.9731, "2025-01-25": 46.0009} {
+		b.exec(b.ctx, `INSERT INTO exchange_rates (id, tenant_id, company_id, from_currency, to_currency, rate, effective_date) VALUES ($1, $2, $3, 'EUR', 'USD', $4, $5)`,
+			uuid.NewString(), b.tenantID, b.companyID, rate, day)
+	}
+	kind := b.withholdingKind("supplier", 1.5, 0)
+	supplier := b.create("Vendor", map[string]any{"name": "Instalment Supplier", "tax_treatment": "not_registered"})
+	bill := b.issue("2025-01-05", 333.33, map[string]any{"invoice_type": "purchase", "supplier_id": supplier, "currency": "EUR"})
+	owed := b.balance("2000", "")
+	agree := func(step string) {
+		t.Helper()
+		report := b.mustCall("getWithholdingReport", map[string]any{"side": "supplier", "date_from": "2025-01-01", "date_to": "2099-12-31"})
+		require.InDelta(t, -b.balance("2220", ""), amount(report, "withheld"), 1e-9, step)
+		require.Zero(t, b.count(`SELECT count(*) FROM (SELECT 1 FROM transaction_ledgers WHERE tenant_id = $1 GROUP BY journal_id HAVING abs(sum(debit) - sum(credit)) > 0.000001) x`, b.tenantID), step)
+		rec, err := b.fin.GetSubledgerReconciliation(b.ctx, financetypes.SubledgerReconciliationRequest{})
+		b.must("reconcile", err)
+		// What is left of a foreign document is converted whole, so it may be a
+		// cent off the instalments converted one by one.
+		require.InDelta(t, 0, rec.Payable.Difference+rec.Receivable.Difference, 0.0101, "%s: %+v", step, rec)
+	}
+	var paid []string
+	for i, part := range []float64{111.11, 0.07, 99.99, 122.16} {
+		row := b.mustPay(map[string]any{
+			"payment_type": "disbursement", "amount": part, "currency": "EUR", "reference_type": "invoice", "reference_id": bill,
+			"paid_at": []string{"2025-01-20", "2025-01-20", "2025-01-25", "2025-01-25"}[i], "withholding_type_id": map[bool]any{true: nil, false: kind}[part < 1],
+		})
+		paid = append(paid, crud.Stringify(row["id"]))
+		agree("paid " + fmt.Sprint(part))
+	}
+	require.Equal(t, "paid", b.get("Invoice", bill)["status"])
+	b.wantBalance("paid", "2000", "", 0)
+	for _, id := range []string{paid[2], paid[0], paid[3], paid[1]} {
+		b.mustCall("voidPaymentAccounting", map[string]any{"payment_id": id, "reason": "wrong"})
+		agree("voided")
+	}
+	b.wantBalance("voided", "2000", "", owed)
+	for _, code := range []string{"2220", "1010", "6950"} {
+		b.wantBalance("voided", code, "", 0)
+	}
+	require.InDelta(t, 333.33, amount(b.get("Invoice", bill), "balance_due"), 1e-9)
+}
+
+// A customer pays more than a foreign invoice, less the tax it deducted. The
+// rest is refunded, and undoing both leaves only the invoice.
+func TestRefundOfAReceiptWithWithholding(t *testing.T) {
+	b := newFinanceBooks(t, permissiveIntegrationAuthPort{})
+	for day, rate := range map[string]float64{"2025-01-01": 47.1357, "2025-01-20": 48.9731, "2025-01-25": 46.0009} {
+		b.exec(b.ctx, `INSERT INTO exchange_rates (id, tenant_id, company_id, from_currency, to_currency, rate, effective_date) VALUES ($1, $2, $3, 'EUR', 'USD', $4, $5)`,
+			uuid.NewString(), b.tenantID, b.companyID, rate, day)
+	}
+	kind := b.withholdingKind("customer", 3, 0)
+	customer := b.create("Customer", map[string]any{"full_name": "Overpaid Customer", "tax_exempt": true})
+	invoice := b.issue("2025-01-05", 100, map[string]any{"customer_id": customer, "currency": "EUR"})
+	agree := func(step string) {
+		t.Helper()
+		report := b.mustCall("getWithholdingReport", map[string]any{"side": "customer", "date_from": "2025-01-01", "date_to": "2099-12-31"})
+		require.InDelta(t, b.balance("1260", ""), amount(report, "withheld"), 1e-9, step)
+		rec, err := b.fin.GetSubledgerReconciliation(b.ctx, financetypes.SubledgerReconciliationRequest{})
+		b.must("reconcile", err)
+		// What is left of a foreign document is converted whole, so it may be a
+		// cent off the instalments converted one by one.
+		require.InDelta(t, 0, rec.Payable.Difference+rec.Receivable.Difference, 0.0101, "%s: %+v", step, rec)
+	}
+	before := b.balance("1100", "")
+	receipt := b.mustPay(map[string]any{
+		"payment_type": "receipt", "amount": 133.33, "currency": "EUR", "reference_type": "invoice", "reference_id": invoice, "paid_at": "2025-01-20",
+		"withholding_type_id": kind,
+	})
+	require.InDelta(t, 4, amount(receipt, "withholding_amount"), 1e-9)
+	agree("received")
+	refund := b.mustCall("refundCredit", map[string]any{"side": "customer", "party_id": customer, "amount": 33.33, "currency": "EUR", "payment_account_id": "1010", "date": "2025-01-25", "idempotency_key": uuid.NewString()})
+	agree("refunded")
+	b.wantBalance("refunded", "1100", "", 0)
+	b.mustCall("voidPaymentAccounting", map[string]any{"payment_id": refund["payment_id"], "reason": "wrong"})
+	agree("refund voided")
+	b.mustCall("voidPaymentAccounting", map[string]any{"payment_id": receipt["id"], "reason": "wrong"})
+	agree("receipt voided")
+	b.wantBalance("voided", "1100", "", before)
+	for _, code := range []string{"1260", "1010", "6950"} {
+		b.wantBalance("voided", code, "", 0)
+	}
 }
