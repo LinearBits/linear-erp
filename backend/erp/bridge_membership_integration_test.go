@@ -17,6 +17,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/LinearBits/linear-erp/internal/platform/authcore/claims"
+	"github.com/LinearBits/linear-erp/internal/platform/crud"
 	"github.com/LinearBits/linear-erp/internal/testutil"
 )
 
@@ -36,6 +37,11 @@ func openIntegrationRuntimeOn(ctx context.Context, t *testing.T, pool *pgxpool.P
 	if os.Getenv("APP_ENCRYPTION_KEY") == "" {
 		t.Setenv("APP_ENCRYPTION_KEY", strings.Repeat("5a", 32))
 	}
+	// A process has one list of record services and the first runtime fills it, so
+	// each runtime here gets its own: another's would write to a closed pool.
+	registered := crud.DefaultRegistry()
+	crud.SetDefaultRegistryForTest(nil)
+	t.Cleanup(func() { crud.SetDefaultRegistryForTest(registered) })
 	rt, err := Open(ctx, Options{
 		AppEnv:           "development",
 		DatabaseURL:      dsn,
