@@ -16,6 +16,9 @@ type ReportService interface {
 	// GetProfitLossByCostCenter is GetProfitLoss split by cost center, what
 	// has none in a column of its own.
 	GetProfitLossByCostCenter(ctx context.Context, req types.ReportRequest) (*types.ProfitLossByCostCenterResponse, error)
+	// GetConsolidatedStatements is the trial balance and the profit and loss of
+	// several companies side by side with their sum.
+	GetConsolidatedStatements(ctx context.Context, req types.ConsolidatedStatementsRequest) (*types.ConsolidatedStatementsResponse, error)
 	GetCashFlow(ctx context.Context, req types.ReportRequest) (*types.CashFlowResponse, error)
 	// GetCashForecast projects cash week by week from the cash held today
 	// and the open receivables and payables.

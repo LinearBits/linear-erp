@@ -167,6 +167,10 @@ func (p *financeLookupPort) AggregateLedgerSources(
 	return out, nil
 }
 
+func (p *financeLookupPort) ExchangeRateOn(ctx context.Context, tenantID, companyID, from, to string, day time.Time) (float64, time.Time, bool, error) {
+	return p.financeRepo.LatestExchangeRate(ctx, tenantID, companyID, from, to, day)
+}
+
 func (p *financeLookupPort) CollectionActivity(ctx context.Context, tenantID, companyID string, customerIDs []string) (map[string]plugincaps.CollectionActivity, error) {
 	return p.svc.CollectionActivity(ctx, tenantID, companyID, customerIDs)
 }

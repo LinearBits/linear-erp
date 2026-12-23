@@ -28,7 +28,7 @@ import {
 } from '../lib/costCenters';
 import { financePath } from '../lib/links';
 import { rangeTitle } from '../lib/periods';
-import { CostCenterStatement, CostCenterTable } from '../ui/CostCenterTables';
+import { CostCenterTable, StatementColumns } from '../ui/CostCenterTables';
 import { PeriodControls } from '../ui/PeriodControls';
 import { PanelSkeleton } from '../ui/ReportParts';
 import { usePeriodRange } from '../ui/usePeriodRange';
@@ -230,7 +230,13 @@ export default function CostCenterProfitPage() {
               )}
             </ErpSection>
             {data && columns.length > 0 && (
-              <CostCenterStatement headers={headers} lines={statement} money={money} />
+              <StatementColumns
+                label="Statement by cost center"
+                description="Every column adds up to the company’s profit and loss."
+                headers={headers}
+                lines={statement}
+                money={money}
+              />
             )}
           </>
         )}

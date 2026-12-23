@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { Chip, chromeText, cn, focusRing, Meter } from '@linearbits/sdk/ui';
 import { formatPercent } from '@erp/kit/format';
@@ -154,25 +155,30 @@ export function CostCenterTable({
   );
 }
 
-/** The whole statement with a column per cost center with postings, the unassigned and the company. */
-export function CostCenterStatement({
+/** A whole statement with an amount per column: cost centers or companies. */
+export function StatementColumns({
+  title = 'Statement',
+  description,
+  label,
+  actions,
   headers,
   lines,
   money,
 }: {
+  readonly title?: string | undefined;
+  readonly description: string;
+  /** Names the table for a screen reader. */
+  readonly label: string;
+  readonly actions?: ReactNode;
   readonly headers: readonly string[];
   readonly lines: readonly SplitLine[];
   readonly money: (value: number) => string;
 }) {
   return (
-    <ErpSection
-      title="Statement"
-      description="Every column adds up to the company’s profit and loss."
-      landmark
-    >
+    <ErpSection title={title} description={description} actions={actions} landmark>
       <div className="overflow-x-auto">
         <table
-          aria-label="Statement by cost center"
+          aria-label={label}
           className="w-full"
           style={{ minWidth: `${14 + headers.length * 8}rem` }}
         >

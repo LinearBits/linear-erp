@@ -173,7 +173,7 @@ export interface SplitLine {
   readonly key: string;
   readonly label: string;
   readonly kind: StatementLine['kind'];
-  /** One amount per column, then the unassigned, then the company's. */
+  /** One amount per column, in the order of the statements. */
   readonly amounts: readonly (number | null)[];
 }
 
@@ -182,7 +182,11 @@ export function splitStatement(
   report: ProfitLossByCostCenter,
   columns: readonly CostCenterColumn[],
 ): SplitLine[] {
-  const statements = [...columns.map((c) => c.statement), report.unassigned, report.total];
+  return sideBySide([...columns.map((c) => c.statement), report.unassigned, report.total]);
+}
+
+/** Several profit and loss statements as one set of lines, an amount for each. */
+export function sideBySide(statements: readonly ProfitLoss[]): SplitLine[] {
   const amounts = new Map<string, Map<number, StatementLine>>();
   statements.forEach((statement, i) => {
     for (const line of profitLossLines(statement)) {
@@ -191,8 +195,8 @@ export function splitStatement(
       amounts.set(line.key, cells);
     }
   });
-  // Every line any column has: one that nets to zero for the company still
-  // shows what each cost center had on it.
+  // Every line any column has: one that nets to zero in the total still shows
+  // what each column had on it.
   return PROFIT_LOSS_ORDER.filter((key) => amounts.has(key)).map((key) => {
     const cells = amounts.get(key) ?? new Map<number, StatementLine>();
     const first = [...cells.values()][0] as StatementLine;

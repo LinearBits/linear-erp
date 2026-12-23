@@ -147,7 +147,7 @@ Schema `analytics`, 3 modules.
 | --- | --- | --- |
 | [`dashboard`](internal/modules/dashboard) | Dashboard | KPI widgets, sales charts and top-product metrics for the home dashboard. |
 | [`export`](internal/modules/export) | Data Export | On-demand export of entity data to CSV or JSON. |
-| [`reports`](internal/modules/reports) | Reports | Scheduled and on-demand business reports with configurable filters and layouts, and the profit and loss by cost center (`getProfitLossByCostCenter`). |
+| [`reports`](internal/modules/reports) | Reports | Scheduled and on-demand business reports with configurable filters and layouts, and the profit and loss by cost center (`getProfitLossByCostCenter`). `getConsolidatedStatements` puts the profit and loss and the trial balance of several companies side by side with their sum, for a caller who may read the statements of each (`plugincaps.CompanyActingPort`); it takes no inter-company balance out. |
 
 ### Automation and AI
 

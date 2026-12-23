@@ -23,6 +23,7 @@ var (
 	WorkflowOwnerCapability         = CapabilityRef[plugincaps.WorkflowOwnerPort](plugincaps.CapWorkflowOwner)
 	CustomerSignupCapability        = CapabilityRef[plugincaps.CustomerSignupPort](plugincaps.CapCustomerSignup)
 	CustomerLoyaltyMirrorCapability = CapabilityRef[plugincaps.CustomerLoyaltyMirrorPort](plugincaps.CapCustomerLoyaltyMirror)
+	CompanyActingCapability         = CapabilityRef[plugincaps.CompanyActingPort](plugincaps.CapCompanyActing)
 	CollectionContactsCapability    = CapabilityRef[plugincaps.CollectionContactsPort](plugincaps.CapCollectionContacts)
 	CatalogStockFactsCapability     = CapabilityRef[plugincaps.CatalogStockFactsPort](plugincaps.CapCatalogStockFacts)
 )

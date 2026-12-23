@@ -138,6 +138,10 @@ type FinanceLookupPort interface {
 	// PostingAccounts returns the company's posting profile: posting symbol
 	// ("sales_tax_payable", "input_tax", ...) to account id, set symbols only.
 	PostingAccounts(ctx context.Context, tenantID, companyID string) (map[string]string, error)
+	// ExchangeRateOn returns what one unit of from is worth in to under the
+	// company's rates in force on day, and the day that rate is from; found is
+	// false when it has none.
+	ExchangeRateOn(ctx context.Context, tenantID, companyID, from, to string, day time.Time) (rate float64, rateDay time.Time, found bool, err error)
 	// ListCurrencies returns scoped currency rows for validation and display.
 	ListCurrencies(ctx context.Context, filters map[string]any, limit int) ([]map[string]any, error)
 }

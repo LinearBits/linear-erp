@@ -191,6 +191,7 @@ func (m *AuthModule) RegisterCapabilities(registry pluginkit.ServiceRegistry, ex
 	pluginkit.RegisterCapabilityBindings(reg,
 		pluginkit.BindCapability(plugincaps.CapAuthorization,
 			capabilities.NewAuthorizationPort(crudPort, capabilities.NewAuthcorePermissionEngine())),
+		pluginkit.BindCapability(plugincaps.CapCompanyActing, capabilities.NewCompanyActingPort(crudPort)),
 		pluginkit.BindCapability(plugincaps.CapUserLookup, capabilities.NewUserLookupPort(m.svc.userRepo)),
 		pluginkit.BindCapability(plugincaps.CapUserWrite,
 			capabilities.NewUserWritePort(m.svc.userRepo, m.svc.Users, m.svc.Credentials, m.svc.RBAC)),
