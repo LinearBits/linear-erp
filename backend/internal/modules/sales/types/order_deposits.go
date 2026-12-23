@@ -37,6 +37,9 @@ type OrderDeposits struct {
 	CanTake     bool                 `json:"can_take"`
 	TakeRefusal string               `json:"take_refusal,omitempty"`
 	Deposits    []plugincaps.Deposit `json:"deposits"`
+	// Layaway is what was agreed when the goods were set aside at a till, nil
+	// for an ordinary order.
+	Layaway *Layaway `json:"layaway,omitempty"`
 }
 
 // TakeOrderDepositRequest takes money for a sales order or an accepted

@@ -35,7 +35,7 @@ func TestLoad_NothingSavedReadsTheDefaults(t *testing.T) {
 	}
 	if got != Defaults() || got.PaymentTerms != "net_30" || got.QuotationValidityDays != 30 ||
 		got.QuotationPrefix != "QT" || got.SalesOrderPrefix != "SO" || got.CreditLimitAction != "approval" ||
-		got.OrderInvoiceStatus != "sent" {
+		got.OrderInvoiceStatus != "sent" || got.Layaway || got.LayawayDays != 30 || got.LayawayKeepPercent != 0 {
 		t.Fatalf("defaults = %+v", got)
 	}
 }
@@ -52,6 +52,10 @@ func TestLoad_ReadsSavedValuesAndIgnoresGarbage(t *testing.T) {
 		row(KeyCreditCheckInvoices, `true`),
 		row(KeyGiftCardValidity, `"24"`),
 		row(KeyGiftCardAutoBreakage, `true`),
+		row(KeyLayaway, `true`),
+		row(KeyLayawayDays, `60`),
+		row(KeyLayawayKeepPercent, `10`),
+		row(KeyLayawayKeepAccountID, `"acc-1"`),
 		// Garbage keeps the default.
 		row(KeySalesOrderPrefix, `"S O!"`),
 		row(KeyCreditNoteWindowDays, `-4`),
@@ -63,7 +67,8 @@ func TestLoad_ReadsSavedValuesAndIgnoresGarbage(t *testing.T) {
 	if got.PaymentTerms != "net_60" || got.QuotationValidityDays != 14 || got.OverdueHoldDays != 10 ||
 		got.CreditLimitAction != "block" || got.OrderInvoiceStatus != "draft" || got.QuotationPrefix != "QUO" ||
 		got.InvoiceFooter != "Thank you" || !got.CreditCheckInvoices || got.SalesOrderPrefix != "SO" || got.CreditNoteWindowDays != 0 ||
-		got.GiftCardValidityMonths != 24 || !got.GiftCardAutoBreakage {
+		got.GiftCardValidityMonths != 24 || !got.GiftCardAutoBreakage ||
+		!got.Layaway || got.LayawayDays != 60 || got.LayawayFirstPercent != 20 || got.LayawayKeepPercent != 10 || got.LayawayKeepAccountID != "acc-1" {
 		t.Fatalf("loaded = %+v", got)
 	}
 }
@@ -84,6 +89,12 @@ func TestValidateRow_RefusesBadSalesValuesOnly(t *testing.T) {
 		{KeyGiftCardValidity, `-1`},
 		{KeyGiftCardValidity, `1.5`},
 		{KeyGiftCardAutoBreakage, `"on"`},
+		{KeyLayaway, `"yes"`},
+		{KeyLayawayDays, `0`},
+		{KeyLayawayDays, `731`},
+		{KeyLayawayFirstPercent, `101`},
+		{KeyLayawayKeepPercent, `-1`},
+		{KeyLayawayKeepAccountID, `7`},
 	}
 	for _, c := range bad {
 		if err := ValidateRow("sales", c.key, c.value); err == nil {
@@ -99,6 +110,11 @@ func TestValidateRow_RefusesBadSalesValuesOnly(t *testing.T) {
 		{KeyGiftCardValidity, `0`},
 		{KeyGiftCardValidity, `12`},
 		{KeyGiftCardAutoBreakage, `false`},
+		{KeyLayaway, `true`},
+		{KeyLayawayDays, `730`},
+		{KeyLayawayFirstPercent, `0`},
+		{KeyLayawayKeepPercent, `100`},
+		{KeyLayawayKeepAccountID, `""`},
 	}
 	for _, c := range good {
 		if err := ValidateRow("sales", c.key, c.value); err != nil {

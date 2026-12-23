@@ -140,3 +140,22 @@ func (s *DefaultService) MoveDeposits(ctx context.Context, from, to plugincaps.D
 	}
 	return nil
 }
+
+// DocumentsMoney is where each of the documents of one type stands, by id.
+func (s *DefaultService) DocumentsMoney(ctx context.Context, docType string, ids []string) (map[string]plugincaps.DocumentMoney, error) {
+	if len(ids) == 0 {
+		return nil, nil
+	}
+	d, err := s.depositScope(ctx)
+	if err != nil {
+		return nil, err
+	}
+	out, err := s.financeRepo.DocumentsMoney(ctx, d.tenantID, d.companyID, docType, ids)
+	if err != nil {
+		return nil, fmt.Errorf("deposits of documents: %w", err)
+	}
+	for id, m := range out {
+		out[id] = plugincaps.DocumentMoney{Held: d.round(m.Held), Settled: d.round(m.Settled)}
+	}
+	return out, nil
+}

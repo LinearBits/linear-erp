@@ -13,6 +13,8 @@ import (
 
 	adaptershttp "github.com/LinearBits/linear-erp/internal/adapters/http"
 	"github.com/LinearBits/linear-erp/internal/adapters/repository"
+	customersmodule "github.com/LinearBits/linear-erp/internal/modules/customers"
+	customersservice "github.com/LinearBits/linear-erp/internal/modules/customers/service"
 	reportstypes "github.com/LinearBits/linear-erp/internal/modules/reports/types"
 	salesservice "github.com/LinearBits/linear-erp/internal/modules/sales/service"
 	"github.com/LinearBits/linear-erp/internal/pkg/conv"
@@ -20,6 +22,7 @@ import (
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/functions"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
+	"github.com/LinearBits/linear-erp/internal/platform/pluginkit"
 	"github.com/LinearBits/linear-erp/internal/platform/taxsettings"
 	"github.com/LinearBits/linear-erp/internal/testutil"
 )
@@ -43,6 +46,19 @@ func (cashierAuthPort) RoleLimitsForUser(_ context.Context, req plugincaps.Autho
 	return plugincaps.RoleLimits{CanRefund: req.UserID == "boss", MaxRefundAmount: 30}, nil
 }
 
+// withCustomers is a registry whose customers are looked up by the real module.
+type withCustomers struct {
+	pluginkit.ServiceRegistry
+	lookup plugincaps.CustomerLookupPort
+}
+
+func (r withCustomers) Get(ctx context.Context, capability string) (any, error) {
+	if capability == plugincaps.CapCustomerLookup {
+		return r.lookup, nil
+	}
+	return r.ServiceRegistry.Get(ctx, capability)
+}
+
 // asCashier is the fixture with its sales functions called by a cashier.
 func (f *depositFixture) asCashier() *depositFixture {
 	f.t.Helper()
@@ -53,6 +69,7 @@ func (f *depositFixture) asCashier() *depositFixture {
 		f.must(name, err)
 		deps.Registry.Register(name, service)
 	}
+	deps.Registry = withCustomers{deps.Registry, customersmodule.NewCustomerLookupPort(customersservice.NewService(deps))}
 	registry := functions.NewRegistry()
 	salesservice.RegisterFunctions(registry, salesservice.NewService(deps))
 	fh, err := adaptershttp.NewFunctionHandlerWithDeps(adaptershttp.FunctionHandlerDeps{

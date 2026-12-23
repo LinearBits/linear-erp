@@ -5,6 +5,7 @@ import (
 
 	"github.com/LinearBits/linear-erp/internal/adapters/repository/postgres"
 	financetypes "github.com/LinearBits/linear-erp/internal/modules/finance/types"
+	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
 )
 
 // DepositRepository keeps what became of the money customers paid before the
@@ -18,6 +19,7 @@ type DepositRepository interface {
 	VoidInvoiceAllocation(ctx context.Context, tenantID, companyID, allocationID string) (*financetypes.InvoiceAllocation, error)
 	MoveDeposits(ctx context.Context, tenantID, companyID, fromType, fromID, toType, toID, toNumber string) error
 	OrderSettlement(ctx context.Context, tenantID, companyID, orderID string) (financetypes.OrderSettlement, error)
+	DocumentsMoney(ctx context.Context, tenantID, companyID, docType string, ids []string) (map[string]plugincaps.DocumentMoney, error)
 }
 
 const depositUseColumns = `id, deposit_id, kind, amount::float8, tax_amount::float8, used_on,
@@ -152,4 +154,41 @@ func (r *PostgresRepository) OrderSettlement(ctx context.Context, tenantID, comp
 		  AND COALESCE(invoice_type, 'sales') = 'sales' AND status IN ('sent', 'partially_paid', 'paid', 'overdue')`,
 		tenantID, companyID, orderID).Scan(&out.Invoices, &out.Invoiced, &out.Settled, &out.Due)
 	return out, err
+}
+
+// DocumentsMoney sums, by document, what its deposits still hold and what the
+// issued invoices of a sales order have settled.
+func (r *PostgresRepository) DocumentsMoney(ctx context.Context, tenantID, companyID, docType string, ids []string) (map[string]plugincaps.DocumentMoney, error) {
+	if err := r.ResolveScope(ctx, &tenantID, &companyID); err != nil {
+		return nil, err
+	}
+	rows, err := r.Querier(ctx).Query(ctx, `
+		SELECT d.id,
+			COALESCE((
+				SELECT SUM(p.amount - COALESCE((
+					SELECT SUM(u.amount) FROM deposit_uses u
+					WHERE u.tenant_id = p.tenant_id AND u.company_id = p.company_id AND u.deposit_id = p.id AND u.voided_at IS NULL), 0))
+				FROM payments p
+				WHERE p.tenant_id = $1::uuid AND p.company_id = $2 AND p.payment_type = 'customer_deposit'
+				  AND p.reference_type = $3 AND p.reference_id = d.id AND p.deleted_at IS NULL
+				  AND p.status = 'completed' AND p.voided_at IS NULL AND NOT COALESCE(p.voided, false)), 0)::float8,
+			COALESCE((
+				SELECT SUM(i.amount_paid) FROM invoices i
+				WHERE $3 = 'sales_order' AND i.tenant_id = $1::uuid AND i.company_id = $2 AND i.sales_order_id = d.id AND i.deleted_at IS NULL
+				  AND COALESCE(i.invoice_type, 'sales') = 'sales' AND i.status IN ('sent', 'partially_paid', 'paid', 'overdue')), 0)::float8
+		FROM unnest($4::text[]) AS d(id)`, tenantID, companyID, docType, ids)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := make(map[string]plugincaps.DocumentMoney, len(ids))
+	for rows.Next() {
+		var id string
+		var m plugincaps.DocumentMoney
+		if err := rows.Scan(&id, &m.Held, &m.Settled); err != nil {
+			return nil, err
+		}
+		out[id] = m
+	}
+	return out, rows.Err()
 }

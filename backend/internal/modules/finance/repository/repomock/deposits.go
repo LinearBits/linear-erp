@@ -4,6 +4,7 @@ import (
 	"context"
 
 	financetypes "github.com/LinearBits/linear-erp/internal/modules/finance/types"
+	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
 )
 
 // depositsNoOp is a company that never took a deposit.
@@ -37,4 +38,8 @@ func (depositsNoOp) MoveDeposits(context.Context, string, string, string, string
 
 func (depositsNoOp) OrderSettlement(context.Context, string, string, string) (financetypes.OrderSettlement, error) {
 	return financetypes.OrderSettlement{}, nil
+}
+
+func (depositsNoOp) DocumentsMoney(context.Context, string, string, string, []string) (map[string]plugincaps.DocumentMoney, error) {
+	return nil, nil
 }

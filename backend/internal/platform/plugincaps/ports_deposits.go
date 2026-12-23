@@ -165,11 +165,21 @@ type OrderMoney struct {
 	Settled  float64
 }
 
+// DocumentMoney is what the deposits of a document still hold and, for a sales
+// order, what of its issued invoices was settled.
+type DocumentMoney struct {
+	Held    float64
+	Settled float64
+}
+
 // OrderDepositsPort is DepositHoldingPort for the sales module.
 type OrderDepositsPort interface {
 	DepositHoldingPort
 	DocumentDeposits(ctx context.Context, owner DepositOwner) (*DocumentDeposits, error)
 	OrderMoney(ctx context.Context, orderID string) (OrderMoney, error)
+	// DocumentsMoney is where each of the documents of one type stands, by id,
+	// for a list of them.
+	DocumentsMoney(ctx context.Context, docType string, ids []string) (map[string]DocumentMoney, error)
 	// ApplyToOpenInvoices settles the order's issued, unpaid invoices with what
 	// its deposits hold, oldest invoice first.
 	ApplyToOpenInvoices(ctx context.Context, orderID string) error

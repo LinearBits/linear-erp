@@ -39,6 +39,11 @@ const (
 	KeyGiftCardValidity      = "gift_card_validity_months"
 	KeyGiftCardAutoBreakage  = "gift_card_auto_breakage"
 	KeyAllowBackorders       = "allow_backorders"
+	KeyLayaway               = "layaway"
+	KeyLayawayDays           = "layaway_days"
+	KeyLayawayFirstPercent   = "layaway_first_percent"
+	KeyLayawayKeepPercent    = "layaway_keep_percent"
+	KeyLayawayKeepAccountID  = "layaway_keep_account_id"
 )
 
 // DefaultPaymentTerms is what an invoice falls due by when neither the
@@ -84,6 +89,7 @@ const (
 	MaxTextLength            = 2000
 	MaxPrefixLength          = 10
 	MaxGiftCardValidity      = 120
+	MaxLayawayDays           = 730
 )
 
 // Settings are one company's Sales & CRM settings.
@@ -118,6 +124,17 @@ type Settings struct {
 	// what there is and waits for the rest, which is set aside for it when it
 	// arrives.
 	AllowBackorders bool
+	// Layaway: the till may set goods aside for a customer who pays for them in
+	// parts and collects them once they are paid in full.
+	Layaway bool
+	// LayawayDays is how long the customer has to pay, and LayawayFirstPercent
+	// the least part of the total that sets the goods aside.
+	LayawayDays         int
+	LayawayFirstPercent int
+	// LayawayKeepPercent of what was paid stays with the company when a layaway
+	// is cancelled, as income on LayawayKeepAccountID; 0 pays all of it back.
+	LayawayKeepPercent   int
+	LayawayKeepAccountID string
 }
 
 // Defaults are the settings of a company that never saved any; they are how
@@ -130,6 +147,8 @@ func Defaults() Settings {
 		SalesOrderPrefix:      "SO",
 		CreditLimitAction:     CreditActionApproval,
 		OrderInvoiceStatus:    OrderInvoiceSent,
+		LayawayDays:           30,
+		LayawayFirstPercent:   20,
 	}
 }
 
@@ -197,6 +216,16 @@ func (s *Settings) apply(key string, value any) {
 		s.GiftCardAutoBreakage = value.(bool)
 	case KeyAllowBackorders:
 		s.AllowBackorders = value.(bool)
+	case KeyLayaway:
+		s.Layaway = value.(bool)
+	case KeyLayawayDays:
+		s.LayawayDays, _ = intValue(value)
+	case KeyLayawayFirstPercent:
+		s.LayawayFirstPercent, _ = intValue(value)
+	case KeyLayawayKeepPercent:
+		s.LayawayKeepPercent, _ = intValue(value)
+	case KeyLayawayKeepAccountID:
+		s.LayawayKeepAccountID = strings.TrimSpace(value.(string))
 	}
 }
 
@@ -261,6 +290,20 @@ func Validate(key string, value any) error {
 	case KeyAllowBackorders:
 		if _, ok := value.(bool); !ok {
 			return apperr.Validation("confirming orders that wait for stock must be on or off")
+		}
+	case KeyLayaway:
+		if _, ok := value.(bool); !ok {
+			return apperr.Validation("setting goods aside at the till must be on or off")
+		}
+	case KeyLayawayDays:
+		return intInRange("time to pay for goods set aside", value, 1, MaxLayawayDays)
+	case KeyLayawayFirstPercent, KeyLayawayKeepPercent:
+		if n, ok := intValue(value); !ok || n < 0 || n > 100 {
+			return apperr.Validation("a percentage of goods set aside must be a whole number from 0 to 100")
+		}
+	case KeyLayawayKeepAccountID:
+		if !isText || len(strings.TrimSpace(text)) > 64 {
+			return apperr.Validation("the account for deposits kept must be an account id")
 		}
 	default:
 		return apperr.Validation(fmt.Sprintf("%q is not a Sales & CRM setting", key))

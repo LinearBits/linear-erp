@@ -57,7 +57,10 @@ var recordKeys = map[string]map[string]string{
 		"payment_id": "Payment", "invoice_id": "Invoice", "customer_id": "Customer",
 		"sales_order_id": "SalesOrder", "quotation_id": "Quotation",
 	},
-	"pos":           {"ticket_id": "POSKitchenTicket", "ticket_ids": "POSKitchenTicket"},
+	"pos": {
+		"ticket_id": "POSKitchenTicket", "ticket_ids": "POSKitchenTicket",
+		"sales_order_id": "SalesOrder", "quotation_id": "Quotation",
+	},
 	"purchaseorder": {"purchase_order_id": "PurchaseOrder", "purchase_order_ids": "PurchaseOrder", "receipt_id": "GoodsReceipt"},
 	"quotation":     {"quotation_id": "Quotation"},
 	"return":        {"return_id": "Return"},

@@ -244,6 +244,9 @@ func (s *DefaultService) dispatchDelivery(ctx context.Context, order, delivery m
 	if err := checkOrderDeliverable(order); err != nil {
 		return nil, err
 	}
+	if err := s.refuseUnpaidLayaway(ctx, order); err != nil {
+		return nil, err
+	}
 	items := deliveryItems(delivery)
 	if len(items) == 0 {
 		return nil, apperr.Validation("the delivery has no lines")

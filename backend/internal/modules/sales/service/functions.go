@@ -136,6 +136,7 @@ func RegisterFunctions(registry *functions.Registry, svc Service) {
 			functions.WithPermission("payment", plugincaps.ActionCreate),
 		)
 		registerDepositFunctions(registry, def)
+		registerTillOrderFunctions(registry, def)
 		functions.RegisterTyped(
 			registry,
 			"convertQuotation",
@@ -289,6 +290,20 @@ func registerDepositFunctions(registry *functions.Registry, svc *DefaultService)
 	functions.RegisterTyped(registry, "applyOrderDeposits", svc.ApplyOrderDeposits, take)
 	functions.RegisterTyped(registry, "returnKeptDeposit", svc.ReturnKeptDeposit,
 		functions.WithPermission("payment", plugincaps.ActionEdit))
+}
+
+// registerTillOrderFunctions registers what a till does with sales orders:
+// finding one to take money for, and goods set aside until they are paid for.
+func registerTillOrderFunctions(registry *functions.Registry, svc *DefaultService) {
+	till := functions.WithPermission("pos", plugincaps.ActionAccess)
+	functions.RegisterTyped(registry, "findTillOrders", svc.FindTillOrders, till, functions.WithReadOnly())
+	functions.RegisterTyped(registry, "getTillOrder", svc.GetTillOrder, till, functions.WithReadOnly())
+	functions.RegisterTyped(registry, "quoteLayaway", svc.QuoteLayaway, till, functions.WithReadOnly())
+	functions.RegisterTyped(registry, "createLayaway", svc.CreateLayaway, till)
+	functions.RegisterTyped(registry, "collectLayaway", svc.CollectLayaway, till)
+	functions.RegisterTyped(registry, "cancelLayaway", svc.CancelLayaway, till)
+	functions.RegisterTyped(registry, "changeLayawayDate", svc.ChangeLayawayDate,
+		functions.WithPermission("salesorder", plugincaps.ActionEdit))
 }
 
 // registerDeliveryFunctions registers the deliveries of sales orders. Making

@@ -26,6 +26,11 @@ var personalData = []pluginkit.PersonalTable{
 		},
 	},
 	{
+		Table: "layaways", Of: pluginkit.PersonCustomer, Label: "Goods set aside",
+		Where: "t.sales_order_id IN (SELECT o.id FROM sales_orders o WHERE o.tenant_id = $1 AND o.customer_id = $2)",
+		Clear: []string{"cancel_reason"},
+	},
+	{
 		Table: "quotations", Of: pluginkit.PersonCustomer, Label: "Quotations",
 		Names: []string{"customer_name"},
 		Clear: []string{"notes"},

@@ -143,6 +143,9 @@ func (s *DefaultService) orderDeposits(ctx context.Context, port plugincaps.Orde
 			return out, err
 		}
 		out.Invoiced, out.Paid = paid.Invoiced, paid.Settled
+		if out.Layaway, err = s.layawayOf(ctx, d); err != nil {
+			return out, err
+		}
 	}
 	received := out.Paid + out.Held
 	out.LeftToPay = money.Round(math.Max(out.Total-received, 0), d.decimals)
