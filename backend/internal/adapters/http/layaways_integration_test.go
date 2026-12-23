@@ -14,6 +14,9 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/LinearBits/linear-erp/internal/platform/approval"
+	"github.com/LinearBits/linear-erp/internal/platform/personaldata"
+	"github.com/LinearBits/linear-erp/internal/platform/pluginkit"
+	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 	"github.com/LinearBits/linear-erp/internal/testutil"
 )
 
@@ -209,6 +212,24 @@ func TestLayawayCancelled(t *testing.T) {
 	require.InDelta(t, -5, f.byAccount("kept")["4000"], 1e-9)
 	f.wantMoney("nothing owed", under, 0, 0, "unpaid")
 	f.wantStock("all back", f.lamp, 8, 0)
+
+	// The cashier's words about a customer go when the customer is erased, also
+	// where the money was kept for them.
+	said := func() float64 {
+		return f.number(`SELECT ((SELECT COUNT(*) FROM layaways WHERE tenant_id = $1 AND cancel_reason ILIKE '%her mind%')
+			+ (SELECT COUNT(*) FROM deposit_uses WHERE tenant_id = $1 AND reason ILIKE '%her mind%'))::float8`, f.tenantID)
+	}
+	require.Equal(t, 4.0, said())
+	owner := uuid.NewString()
+	f.exec(`INSERT INTO users (id, tenant_id, email, full_name, status) VALUES ($1, $2, $1 || '@example.test', 'Owner', 'active')`, owner, f.tenantID)
+	privacy := personaldata.New(testutil.Config(), f.db, f.deps.TxMgr, f.port)
+	asOwner := tenant.WithScope(f.ctx, tenant.Scope{TenantID: f.tenantID, CompanyID: f.companyID, UserID: owner, Role: "owner"})
+	request, err := privacy.Create(asOwner, personaldata.NewRequest{PersonKind: pluginkit.PersonCustomer, PersonID: f.customer, Kind: personaldata.KindErase})
+	f.must("ask to erase", err)
+	_, err = privacy.Erase(asOwner, request.ID, "")
+	f.must("erase", err)
+	require.Zero(t, said())
+	require.InDelta(t, -5, f.byAccount("erased")["4000"], 1e-9, "the books stay as they were")
 }
 
 // Two tills reach for the last goods, collect the same ones, or cancel what

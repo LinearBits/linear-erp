@@ -29,6 +29,12 @@ var personalData = []pluginkit.PersonalTable{
 		},
 	},
 	{
+		Table: "deposit_uses", Of: pluginkit.PersonCustomer, Label: "What became of deposits",
+		Record: "Payment", RecordColumn: "deposit_id",
+		// Money kept is never without a reason.
+		Set: map[string]string{"reason": "CASE WHEN t.kind = 'kept' THEN 'This person was erased.' END"},
+	},
+	{
 		Table: "transaction_ledgers", Of: pluginkit.PersonEmployee, Label: "Ledger lines from the till",
 		OnlyNamed: true,
 		Where:     "(t.cashier_id = $2 OR t.cashier_id = ANY ($3))",
