@@ -206,3 +206,40 @@ func TestLeaveStartsAgainAfterASettledLeaverIsRehired(t *testing.T) {
 	require.NotEqual(t, first["id"], second["id"])
 	require.Equal(t, map[string]any{"Unused leave: Yearly": 6.0, "Unused leave: Monthly": 3.0}, leaveDays(second), "September to November")
 }
+
+// Somebody who leaves in the month of a raise, with unpaid days and a loan: each
+// day is paid at the pay of that day, the settlement at the pay of the last one,
+// and the final run takes the whole loan.
+func TestLeaverWithARaiseUnpaidDaysAndALoan(t *testing.T) {
+	f := newPayrollFlow(t)
+	job := hrservice.NewEmploymentDayJob(f.db, f.people, nil)
+	f.today("2026-06-10")
+	f.leaverSettings()
+	annual := f.paidOutLeave("Annual", "balance", 24)
+	mona := f.employee("Mona", map[string]any{"salary": 3000, "hire_date": "2025-01-01"})
+	f.exec(`INSERT INTO leave_balances (id, tenant_id, company_id, employee_id, leave_type_id, year, balance, used_days) VALUES ($1, $2, $3, $4, $5, 2026, 6, 18)`,
+		uuid.NewString(), f.tenantID, f.companyID, mona, annual)
+	loan := f.lent(mona, 600, 100, "2026-06-30", "2026-06-10")
+	unpaid := f.leaveType("Unpaid", false)
+	f.exec(`INSERT INTO leave_requests (id, tenant_id, company_id, employee_id, leave_type_id, start_date, end_date, status) VALUES ($1, $2, $3, $4, $5, '2026-06-22', '2026-06-23', 'approved')`,
+		uuid.NewString(), f.tenantID, f.companyID, mona, unpaid)
+	f.call(flowRunner, "changeEmployeePay", map[string]any{"employee_id": mona, "effective_from": "2026-06-16", "salary": 3600, "reason": "Promotion"})
+	require.Equal(t, http.StatusOK, f.edit("Employee", mona, map[string]any{"employment_status": "resigned", "termination_date": "2026-06-24"}))
+
+	draft := f.call(flowRunner, "prepareFinalSettlement", map[string]any{"employee_id": mona})
+	require.EqualValues(t, 3600, draft["month_pay"], "the pay of the last day, planned or in force")
+	require.NoError(t, job.RunAt(f.ctx, f.today("2026-06-16")))
+	require.EqualValues(t, 3600, f.row(`SELECT salary FROM employees WHERE id = $1`, mona)["salary"])
+	f.call(flowApprover, "approveFinalSettlement", map[string]any{"id": draft["id"]})
+	require.NoError(t, job.RunAt(f.ctx, f.today("2026-06-25")))
+	require.Equal(t, "resigned", f.row(`SELECT employment_status FROM employees WHERE id = $1`, mona)["employment_status"])
+
+	run := f.run(june(map[string]any{"run_type": "final", "employee_ids": []string{mona}}))
+	slip := f.slip(run["id"], mona)
+	settled := draft["total_pay"].(float64)
+	require.InDelta(t, 1500+1080-327.27+settled, slip["gross_pay"], 0.001)
+	require.EqualValues(t, 600, slip["total_deductions"])
+	f.approveRun(run["id"])
+	require.EqualValues(t, 0, f.storedLoan(loan)["outstanding"])
+	require.Equal(t, 0, f.count(`SELECT count(*) FROM payroll_pay_items WHERE employee_id = $1 AND status = 'approved'`, mona))
+}
