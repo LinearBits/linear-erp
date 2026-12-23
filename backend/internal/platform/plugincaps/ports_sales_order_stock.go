@@ -56,6 +56,11 @@ type SalesOrderStockPort interface {
 	// ReleaseSalesOrderStock returns everything the order still holds to
 	// available stock.
 	ReleaseSalesOrderStock(ctx context.Context, orderID string) error
+	// LockSalesOrderStock locks the stock that changes when documentID, an
+	// invoice of the order or a delivery of it, brings its goods back and the
+	// order holds its lines again in warehouseID. The caller of both locks it
+	// first, with the order locked, so that all of it is taken in one order.
+	LockSalesOrderStock(ctx context.Context, order map[string]any, warehouseID, documentID string) error
 	// SalesOrderStock is, line by line, what the order still has to ship, what
 	// it has set aside of it, and what warehouseID (the company's default when
 	// empty) has free besides.

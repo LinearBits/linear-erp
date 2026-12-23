@@ -81,6 +81,9 @@ func (s *DefaultService) holdSalesOrderStock(ctx context.Context, order map[stri
 	reason := "Sales order " + strings.TrimSpace(conv.AsString(order["order_number"]))
 	now := time.Now()
 	err = s.withTx(ctx, func(txCtx context.Context, _ db.Tx) error {
+		if err := s.lockGoods(txCtx, scope, nil, lineKeys(lines, warehouseID)); err != nil {
+			return s.LogInfraError(txCtx, "sales_order_hold.lock", err)
+		}
 		for _, line := range lines {
 			if err := s.holdOrderLine(txCtx, scope, orderID, reason, warehouseID, line, mayWait, now); err != nil {
 				return err
@@ -192,6 +195,9 @@ func (s *DefaultService) ReleaseSalesOrderStock(ctx context.Context, orderID str
 		return err
 	}
 	err = s.withTx(ctx, func(txCtx context.Context, _ db.Tx) error {
+		if err := s.lockGoods(txCtx, scope, nil, holdKeys(holds)); err != nil {
+			return s.LogInfraError(txCtx, "sales_order_hold.lock", err)
+		}
 		for i := range holds {
 			h := holds[i]
 			if err := s.releaseReservation(txCtx, types.ReserveStockRequest{
@@ -360,6 +366,9 @@ func (s *DefaultService) trimSalesOrderHolds(ctx context.Context, scope tenant.R
 	}
 	if lines, _, err = s.expandBundles(ctx, scope, lines, nil, true); err != nil {
 		return err
+	}
+	if err := s.lockGoods(ctx, scope, nil, holdKeys(holds)); err != nil {
+		return s.LogInfraError(ctx, "sales_order_hold.lock", err)
 	}
 	open := map[types.StockKey]float64{}
 	for _, line := range lines {

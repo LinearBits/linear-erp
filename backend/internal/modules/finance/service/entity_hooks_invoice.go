@@ -175,14 +175,25 @@ func (s *DefaultService) reverseIssuedInvoice(ctx context.Context, id string, ol
 	// goods go back out.
 	switch kind := invoicekind.Classify(crud.Stringify(old["invoice_type"])); {
 	case kind == invoicekind.Sales && !invoiceIsPOSSale(old) && invoiceHasProductLines(old):
-		// The order before its stock, as its deliveries and invoices lock them.
-		if _, err := s.lockLinkedSalesOrder(ctx, old); err != nil {
+		// The order, the customer and then the stock, as the order's deliveries
+		// and invoices lock them.
+		order, err := s.lockLinkedSalesOrder(ctx, old)
+		if err != nil {
+			return err
+		}
+		if err := s.lockInvoiceCustomer(ctx, old); err != nil {
+			return err
+		}
+		if err := s.lockOrderStock(ctx, order, id); err != nil {
 			return err
 		}
 		if err := s.invoiceStock.RestockVoidedInvoice(ctx, old); err != nil {
 			return fmt.Errorf("restock cancelled invoice: %w", err)
 		}
 	case kind == invoicekind.SalesCredit && invoiceHasProductLines(old):
+		if err := s.lockInvoiceCustomer(ctx, old); err != nil {
+			return err
+		}
 		if err := s.invoiceStock.UnstockVoidedCreditNote(ctx, old); err != nil {
 			return fmt.Errorf("reverse returned goods of cancelled credit note: %w", err)
 		}

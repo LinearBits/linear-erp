@@ -322,15 +322,18 @@ func (s *DefaultService) returnDelivery(ctx context.Context, order, delivery map
 	if err != nil {
 		return err
 	}
+	warehouseID, err := s.orderWarehouse(ctx, order)
+	if err != nil {
+		return err
+	}
+	if err := port.LockSalesOrderStock(ctx, order, warehouseID, conv.AsString(delivery["id"])); err != nil {
+		return err
+	}
 	if err := port.ReturnSalesDelivery(ctx, delivery); err != nil {
 		return err
 	}
 	if status != salesOrderConfirmed && status != salesOrderProcessing {
 		return nil
-	}
-	warehouseID, err := s.orderWarehouse(ctx, order)
-	if err != nil {
-		return err
 	}
 	if err := port.HoldAvailableSalesOrderStock(ctx, order, warehouseID); err != nil {
 		return err

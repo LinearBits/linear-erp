@@ -324,6 +324,9 @@ func (s *DefaultService) IssueInvoiceStock(ctx context.Context, invoice map[stri
 			for i := range items {
 				items[i].ReservationRef = orderID
 			}
+			if err := s.lockOrderGoods(txCtx, scope, orderID, items); err != nil {
+				return err
+			}
 			if _, err := s.AtomicStockUpdate(txCtx, types.AtomicStockUpdateRequest{
 				TenantID: scope.TenantID, CompanyID: scope.CompanyID, Items: items,
 				MovementType: "sale", ReferenceType: invoiceStockReference, ReferenceID: invoiceID,

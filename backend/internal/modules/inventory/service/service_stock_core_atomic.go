@@ -3,7 +3,6 @@ package service
 import (
 	"context"
 	"fmt"
-	"maps"
 	"math"
 	"slices"
 	"sort"
@@ -19,7 +18,6 @@ import (
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/observability"
 	"github.com/LinearBits/linear-erp/internal/platform/pagination"
-	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 )
 
@@ -430,147 +428,4 @@ func (s *DefaultService) batchStockMovementAlreadyApplied(
 		}
 	}
 	return applied, nil
-}
-
-// batchLockStockLevels locks the stock rows the commands move (FOR UPDATE)
-// before anything reads them, so reservation holds are consumed against the
-// row as it stands. Missing rows take advisory locks before creation. Rows
-// that exist are locked in one round trip up to the next missing one, which
-// takes its advisory lock at its own place in the order.
-func (s *DefaultService) batchLockStockLevels(
-	ctx context.Context,
-	tenantID, companyID string,
-	cmds []stockMutationCommand,
-) (map[types.StockKey]*types.StockLevel, error) {
-	locked := make(map[types.StockKey]*types.StockLevel)
-	seen := make(map[types.StockKey]struct{}, len(cmds))
-	keys := make([]types.StockKey, 0, len(cmds))
-	for _, cmd := range cmds {
-		key := cmd.key()
-		if _, ok := seen[key]; ok {
-			continue
-		}
-		seen[key] = struct{}{}
-		keys = append(keys, key)
-	}
-	// Every batch takes row locks in the same order to avoid lock cycles.
-	sort.Slice(keys, func(i, j int) bool {
-		a, b := keys[i], keys[j]
-		if a.ProductID != b.ProductID {
-			return a.ProductID < b.ProductID
-		}
-		if a.WarehouseID != b.WarehouseID {
-			return a.WarehouseID < b.WarehouseID
-		}
-		return a.VariantID < b.VariantID
-	})
-	existing, err := s.existingStockLevels(ctx, tenantID, companyID, keys)
-	if err != nil {
-		return nil, fmt.Errorf("batch lock stock levels: %w", err)
-	}
-	for i := 0; i < len(keys); i++ {
-		run := i
-		for run < len(keys) && existing[keys[run]] {
-			run++
-		}
-		if run-i > 1 {
-			if err := s.lockExistingStockLevels(ctx, tenantID, companyID, keys[i:run], locked); err != nil {
-				return nil, fmt.Errorf("batch lock stock levels: %w", err)
-			}
-			i = run - 1
-			continue
-		}
-		key := keys[i]
-		level, err := s.lockStockLevel(ctx, tenantID, companyID, key)
-		if err != nil {
-			return nil, fmt.Errorf("batch lock stock levels: %w", err)
-		}
-		if level == nil {
-			if tx := db.TxFromContext(ctx); tx != nil {
-				identity := fmt.Sprintf("%q:%q:%q:%q:%q", tenantID, companyID, key.ProductID, key.WarehouseID, key.VariantID)
-				if _, err := tx.Exec(ctx, "SELECT pg_advisory_xact_lock(hashtextextended('stock-level:' || $1::text, 0))", identity); err != nil {
-					return nil, fmt.Errorf("lock missing stock level: %w", err)
-				}
-				level, err = s.lockStockLevel(ctx, tenantID, companyID, key)
-				if err != nil {
-					return nil, fmt.Errorf("recheck stock level after lock: %w", err)
-				}
-			}
-		}
-		if level != nil {
-			locked[key] = level
-		}
-	}
-	return locked, nil
-}
-
-// existingStockLevels says which of keys have a stock row, without locking
-// them; a row it misses is only locked by itself. Outside a transaction the
-// rows are not locked together, so it reads nothing.
-func (s *DefaultService) existingStockLevels(ctx context.Context, tenantID, companyID string, keys []types.StockKey) (map[types.StockKey]bool, error) {
-	if len(keys) < 2 || db.TxFromContext(ctx) == nil {
-		return nil, nil
-	}
-	products, variants, warehouses := map[string]struct{}{}, map[string]struct{}{}, map[string]struct{}{}
-	for _, key := range keys {
-		warehouses[key.WarehouseID] = struct{}{}
-		if key.VariantID != "" {
-			variants[key.VariantID] = struct{}{}
-		} else {
-			products[key.ProductID] = struct{}{}
-		}
-	}
-	var reads []plugincaps.EntityRead
-	read := func(column string, ids map[string]struct{}, filters map[string]any) {
-		if len(ids) == 0 {
-			return
-		}
-		filters["tenant_id"], filters["company_id"] = tenantID, companyID
-		filters["warehouse_id"] = map[string]any{"$in": slices.Sorted(maps.Keys(warehouses))}
-		filters[column] = map[string]any{"$in": slices.Sorted(maps.Keys(ids))}
-		filters["__fields"] = []string{"id", "product_id", "product_variant_id", "warehouse_id"}
-		reads = append(reads, plugincaps.EntityRead{Entity: "StockLevel", Filters: filters, Limit: int32(len(ids) * len(warehouses))})
-	}
-	read("product_id", products, map[string]any{"product_variant_id": nil})
-	read("product_variant_id", variants, map[string]any{})
-	found, err := plugincaps.ReadEach(ctx, s.Repo(), reads)
-	if err != nil {
-		return nil, err
-	}
-	existing := make(map[types.StockKey]bool, len(keys))
-	for _, result := range found {
-		for _, row := range result.Rows {
-			existing[types.StockKey{
-				ProductID:   conv.AsString(row["product_id"]),
-				VariantID:   conv.AsString(row["product_variant_id"]),
-				WarehouseID: conv.AsString(row["warehouse_id"]),
-			}] = true
-		}
-	}
-	return existing, nil
-}
-
-// lockExistingStockLevels locks the rows of keys in order into locked, in one
-// round trip.
-func (s *DefaultService) lockExistingStockLevels(ctx context.Context, tenantID, companyID string, keys []types.StockKey, locked map[types.StockKey]*types.StockLevel) error {
-	reads := make([]plugincaps.EntityRead, len(keys))
-	for i, key := range keys {
-		reads[i] = plugincaps.EntityRead{Entity: "StockLevel", Filters: stockLevelFilters(tenantID, companyID, key), Limit: 1, Lock: true}
-	}
-	found, err := plugincaps.ReadEach(ctx, s.Repo(), reads)
-	if err != nil {
-		return err
-	}
-	for i, key := range keys {
-		level, err := lockedStockLevel(key, found[i].Rows)
-		if err != nil {
-			return err
-		}
-		if level == nil {
-			// Its row was there a moment ago: read everything again.
-			return db.ErrStaleSnapshot
-		}
-		locked[key] = level
-	}
-	return nil
 }
