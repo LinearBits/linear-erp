@@ -122,7 +122,7 @@ describe('FinalSettlementPage', () => {
     expect(screen.getByText('Pay it from the Commissions page')).toBeTruthy();
     cleanup();
     show(settlement({ commission_owed: 80, commission_with_payroll: true }));
-    expect(screen.getByText('The final pay adds what was earned by its last day')).toBeTruthy();
+    expect(screen.getByText('The final pay adds what was earned by the end of its period')).toBeTruthy();
   });
 
   it('says what is missing before it can be worked out', () => {

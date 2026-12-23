@@ -343,7 +343,7 @@ function SettlementBody({
               settlement.commissionOwed < 0
                 ? 'More was taken back than earned'
                 : settlement.commissionWithPayroll
-                  ? 'The final pay adds what was earned by its last day'
+                  ? 'The final pay adds what was earned by the end of its period'
                   : 'Pay it from the Commissions page'
             }
             tone="warn"
