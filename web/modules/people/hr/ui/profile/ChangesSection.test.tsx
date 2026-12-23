@@ -128,6 +128,15 @@ describe('pay and job history', () => {
     expect(screen.getByText(/people who may see pay/)).toBeTruthy();
   });
 
+  it('leaves your own pay to somebody else', () => {
+    state.answer = { ...history, own_pay: true };
+    show();
+    expect(screen.queryByRole('button', { name: 'Change pay' })).toBeNull();
+    expect(screen.queryByRole('button', { name: /Cancel the pay change/ })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Change job' })).toBeTruthy();
+    expect(screen.getByText(/Somebody else changes your own pay/)).toBeTruthy();
+  });
+
   it('says so when the history cannot be read', () => {
     state.answer = undefined;
     state.error = 'Server down';
