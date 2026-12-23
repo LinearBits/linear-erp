@@ -206,7 +206,7 @@ func NormalizeLoyaltyProgramUpdate(_ context.Context, data map[string]any) error
 }
 
 func normalizeLoyaltyProgramRates(data map[string]any) error {
-	for _, field := range []string{"points_per_unit", "redemption_rate"} {
+	for _, field := range []string{"points_per_unit", "redemption_rate", "welcome_points"} {
 		value, present := data[field]
 		if !present || value == nil {
 			continue

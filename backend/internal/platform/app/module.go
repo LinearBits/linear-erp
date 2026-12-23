@@ -16,7 +16,6 @@ import (
 	_ "github.com/LinearBits/linear-erp/internal/platform/coderevision"
 	"github.com/LinearBits/linear-erp/internal/platform/crud"
 	"github.com/LinearBits/linear-erp/internal/platform/entityregistry"
-	"github.com/LinearBits/linear-erp/internal/platform/extensions"
 	"github.com/LinearBits/linear-erp/internal/platform/logging"
 )
 
@@ -47,9 +46,6 @@ type ModuleServices struct {
 	// and Cap* overflow registrations.
 	mu         sync.RWMutex
 	extensions map[string]any
-
-	// ExtensionRegistry manages dynamic interception and provider plugin slots.
-	ExtensionRegistry extensions.Registry
 }
 
 // builtinModuleServiceBindings is intentionally empty: all domain services
@@ -86,11 +82,6 @@ func (m *ModuleServices) RegisterExtension(name string, svc any) {
 // GetServiceRegistry returns the registry for capability-based DI.
 func (m *ModuleServices) GetServiceRegistry() any {
 	return m.ServiceRegistry
-}
-
-// GetExtensionRegistry returns the registry for invoking plugin extension slots.
-func (m *ModuleServices) GetExtensionRegistry() extensions.Registry {
-	return m.ExtensionRegistry
 }
 
 // GetExtension retrieves a named service. Built-in service names are served from

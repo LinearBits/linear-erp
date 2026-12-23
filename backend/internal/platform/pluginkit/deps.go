@@ -81,7 +81,8 @@ type ServiceDeps struct {
 	// TenantSecurity is the one tenant IP-allowlist store: the request pipeline
 	// enforces it and the system module edits it, sharing its cache.
 	TenantSecurity *erpsecurity.Store
-	Extensions     extensions.Registry // Central registry for invoking plugin extension slots
+	// Extensions runs the hooks other modules declared on a record's writes.
+	Extensions *extensions.Registry
 	// PluginEnabled reports whether a plugin is enabled for a tenant. Modules
 	// gate their event-bus subscribers and periodic jobs behind it so a
 	// disabled plugin produces no side effects. An error means enablement is
@@ -117,6 +118,13 @@ type Module interface {
 	RegisterRoutes(router any)      // Use any to avoid circular dependency with chi
 	RegisterPublicRoutes(router any)
 	RegisterSubscribers(bus *events.Bus)
+}
+
+// RecordExtender is an OPTIONAL interface a Module implements when its manifest
+// declares Extends. The composition root registers the hooks at startup and
+// refuses to start when they and the manifest differ.
+type RecordExtender interface {
+	RecordHooks() []extensions.Hook
 }
 
 // CapabilityRegistrar is implemented by modules that publish plugincaps ports at
@@ -225,7 +233,6 @@ type ModuleServices interface {
 	RegisterExtension(name string, svc any)
 	GetExtension(name string) (any, bool)
 	GetServiceRegistry() any
-	GetExtensionRegistry() extensions.Registry
 }
 
 // ModuleProvider is a factory function that modules implement to register themselves.

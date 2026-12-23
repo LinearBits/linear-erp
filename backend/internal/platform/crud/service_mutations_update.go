@@ -12,6 +12,7 @@ import (
 	"github.com/LinearBits/linear-erp/internal/platform/db"
 	"github.com/LinearBits/linear-erp/internal/platform/entitypolicy"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
+	"github.com/LinearBits/linear-erp/internal/platform/extensions"
 	"github.com/LinearBits/linear-erp/internal/platform/logging"
 )
 
@@ -145,6 +146,13 @@ func (s *CRUDService) Update(ctx context.Context, id string, input map[string]an
 		// The rollback marker is for hooks and the revision, not a column.
 		delete(data, "is_rollback")
 
+		extension := extensions.Write{
+			Entity: s.cfg.EntityName, Operation: extensions.Update, ID: id, Values: data,
+		}
+		if err := s.extensions.Before(txCtx, extension); err != nil {
+			return err
+		}
+
 		result, err = s.repo.Update(txCtx, s.cfg.EntityName, id, data)
 		if err != nil {
 			logMutationFailure(txCtx, "crud.update.repo_failed", "crud.service.Update", "repo_update", s.cfg.EntityName, id, err)
@@ -195,6 +203,7 @@ func (s *CRUDService) Update(ctx context.Context, id string, input map[string]an
 			}
 		}
 		publishRBACPolicyIfRoleEntity(txCtx, s.cfg.EntityName, id)
+		s.extendAfterCommit(txCtx, extension)
 
 		return nil
 	}

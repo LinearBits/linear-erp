@@ -26,6 +26,7 @@ import (
 	"regexp"
 	"strings"
 
+	"github.com/LinearBits/linear-erp/internal/platform/extensions"
 	"github.com/LinearBits/linear-erp/internal/platform/logging"
 )
 
@@ -177,6 +178,9 @@ type Manifest struct {
 	Permissions []Permission `json:"permissions,omitempty"`
 	Entities    []Entity     `json:"entities,omitempty"`
 	Events      Events       `json:"events,omitempty"`
+	// Extends lists the records of other modules this plugin acts on, and when.
+	// The module implements RecordExtender with one hook for each entry.
+	Extends []extensions.Declaration `json:"extends,omitempty"`
 
 	// Commands declares the command-bus operations this plugin contributes.
 	// Used for OpenAPI generation, auto-registration, and audit schema validation.
@@ -293,6 +297,10 @@ func (m Manifest) Validate() error {
 		return err
 	}
 	if err := validateManifestEvents(m); err != nil {
+		logManifestValidation("manifest.capability_invalid", err, m.ID)
+		return err
+	}
+	if err := validateManifestExtends(m); err != nil {
 		logManifestValidation("manifest.capability_invalid", err, m.ID)
 		return err
 	}

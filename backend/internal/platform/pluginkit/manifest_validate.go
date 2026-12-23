@@ -6,6 +6,8 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+
+	"github.com/LinearBits/linear-erp/internal/platform/extensions"
 )
 
 func allowedCatalogStatuses() []string {
@@ -180,6 +182,22 @@ func validateEntityFieldList(pluginID, entityName, fieldName string, fields []st
 			return fmt.Errorf("plugin %q: entity %q %s duplicate field %q", pluginID, entityName, fieldName, field)
 		}
 		seen[field] = struct{}{}
+	}
+	return nil
+}
+
+// validateManifestExtends checks the plugin's extension points. A plugin's own
+// entities have their own hooks (crud.EntityConfig).
+func validateManifestExtends(m Manifest) error {
+	if err := extensions.ValidateDeclarations(m.Extends); err != nil {
+		return fmt.Errorf("plugin %q: %w", m.ID, err)
+	}
+	for _, d := range m.Extends {
+		for _, entity := range m.Entities {
+			if normalizeEntityKey(entity.Name) == d.Entity {
+				return fmt.Errorf("plugin %q: extends its own entity %q; use the entity's own hooks", m.ID, d.Entity)
+			}
+		}
 	}
 	return nil
 }

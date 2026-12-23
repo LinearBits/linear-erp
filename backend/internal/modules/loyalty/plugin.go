@@ -1,6 +1,7 @@
 package loyalty
 
 import (
+	"github.com/LinearBits/linear-erp/internal/platform/extensions"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
 	"github.com/LinearBits/linear-erp/internal/platform/pluginkit"
 )
@@ -33,10 +34,14 @@ var pluginManifest = pluginkit.New("loyalty").
 	WithEntityLifecycle([]string{"draft", "active", "inactive"}, "active", []string{"name"}).
 	Functions("redeemReward").
 	Routes("/loyalty").
-	Subscribes("sale.created", "return.completed").
+	Subscribes("sale.created", "return.completed", "customer.created").
+	Extends(customerEntity, extensions.Before, extensions.After).
 	Provides(pluginkit.Capability(plugincaps.CapLoyaltyPoints), pluginkit.Capability(plugincaps.CapSalesLoyalty)).
 	Build()
 
 func (m *Module) Manifest() pluginkit.Manifest { return pluginManifest }
 
-var _ pluginkit.Plugin = (*Module)(nil)
+var (
+	_ pluginkit.Plugin         = (*Module)(nil)
+	_ pluginkit.RecordExtender = (*Module)(nil)
+)
