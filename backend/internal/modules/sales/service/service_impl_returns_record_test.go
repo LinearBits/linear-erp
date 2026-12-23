@@ -147,3 +147,29 @@ func TestGenericSaleWritesAreGuarded(t *testing.T) {
 		t.Fatalf("sale status changed to %v", sale["status"])
 	}
 }
+
+// The same product on two lines, one of them discounted, comes out of one
+// batch. A unit back from the second line leaves the first line's batch out,
+// so the till can still take the rest of it back.
+func TestReturnedBatchesStayOnTheLineTheyCameFrom(t *testing.T) {
+	batch := func(quantity float64) []any {
+		return []any{map[string]any{"batch_number": "H1", "quantity": quantity}}
+	}
+	sale := map[string]any{"currency": "USD", "items": []any{
+		map[string]any{"product_id": "honey", "quantity": 2.0, "batches": batch(2)},
+		map[string]any{"product_id": "honey", "quantity": 1.0, "batches": batch(1)},
+	}}
+	back := map[string]any{"total": 8.0, "items": []any{map[string]any{
+		"product_id": "honey", "quantity_returned": 1.0, "batches": batch(1),
+		"sale_lines": []any{map[string]any{"index": 1, "quantity": 1.0}},
+	}}}
+	update, err := saleReturnBookkeeping(sale, []map[string]any{back})
+	if err != nil {
+		t.Fatal(err)
+	}
+	lines := update["items"].([]any)
+	first, second := lines[0].(map[string]any), lines[1].(map[string]any)
+	if first["returned_batches"] != nil || second["returned_batches"] == nil {
+		t.Fatalf("batches back on the first line %v, on the second %v; want only the second", first["returned_batches"], second["returned_batches"])
+	}
+}

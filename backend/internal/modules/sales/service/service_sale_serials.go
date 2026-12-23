@@ -322,6 +322,8 @@ type soldLinePicks struct {
 	WarehouseID      string                `json:"warehouse_id"`
 	SerialNumbers    []string              `json:"serial_numbers"`
 	Batches          []types.SaleBatchPick `json:"batches"`
+	// SaleLines are the sale lines a return line took its units from.
+	SaleLines []plugincaps.ReturnSaleLineTake `json:"sale_lines"`
 }
 
 func (l soldLinePicks) key() string {

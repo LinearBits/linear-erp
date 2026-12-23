@@ -180,22 +180,36 @@ func recordReturnedUnits(lines, returns []map[string]any) {
 					}
 				}
 			}
+			// A return names the lines it took its units from; what it does not
+			// say comes off the first line that sold the batch.
+			named := make([]float64, len(sold))
+			for _, take := range back.SaleLines {
+				if take.Index >= 0 && take.Index < len(sold) {
+					named[take.Index] += take.Quantity
+				}
+			}
 			for _, pick := range back.Batches {
 				left := pick.Quantity
-				for i, line := range sold {
-					if line.key() != back.key() {
-						continue
-					}
-					for _, b := range line.Batches {
-						take := math.Min(left, b.Quantity-batches[i][b.BatchNumber])
-						if b.BatchNumber != pick.BatchNumber || take <= serialBatchEpsilon {
+				for _, own := range []bool{true, false} {
+					for i, line := range sold {
+						if line.key() != back.key() {
 							continue
 						}
-						if batches[i] == nil {
-							batches[i] = map[string]float64{}
+						for _, b := range line.Batches {
+							take := math.Min(left, b.Quantity-batches[i][b.BatchNumber])
+							if own {
+								take = math.Min(take, named[i])
+							}
+							if b.BatchNumber != pick.BatchNumber || take <= serialBatchEpsilon {
+								continue
+							}
+							if batches[i] == nil {
+								batches[i] = map[string]float64{}
+							}
+							batches[i][b.BatchNumber] += take
+							left -= take
+							named[i] -= take
 						}
-						batches[i][b.BatchNumber] += take
-						left -= take
 					}
 				}
 			}
