@@ -2,6 +2,7 @@ package service
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"math"
 	"strings"
@@ -94,7 +95,11 @@ func (s *DefaultService) applyDeposits(ctx context.Context, d depositScope, depo
 		if key != "" {
 			useKey = key + ":" + h.id
 		}
-		a, err := s.allocate(ctx, d.tenantID, d.companyID, inv, types.AllocationPayment, h.id, take, notBeforeInvoice(h.day, inv), useKey)
+		on, err := s.depositUseDay(ctx, d, h.day, inv)
+		if err != nil {
+			return err
+		}
+		a, err := s.allocate(ctx, d.tenantID, d.companyID, inv, types.AllocationPayment, h.id, take, on, useKey)
 		if err != nil {
 			return err
 		}
@@ -124,6 +129,21 @@ func (s *DefaultService) applyDeposits(ctx context.Context, d depositScope, depo
 		}
 	}
 	return nil
+}
+
+// depositUseDay is the day a deposit settles an invoice: the first day both were
+// there, or today when the books of that day are closed since.
+func (s *DefaultService) depositUseDay(ctx context.Context, d depositScope, taken time.Time, inv map[string]any) (time.Time, error) {
+	day := notBeforeInvoice(taken, inv)
+	closed, err := s.checkPostingPeriod(ctx, d.tenantID, d.companyID, day)
+	var refusal *apperr.AppError
+	switch {
+	case errors.As(err, &refusal) && refusal.Code == apperr.CodeValidation, err == nil && closed != nil:
+		return s.voidDay(ctx, d.companyID), nil
+	case err != nil:
+		return time.Time{}, err
+	}
+	return day, nil
 }
 
 // releaseLines take a use off what the company owes: the liability, and the tax

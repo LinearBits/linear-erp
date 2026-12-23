@@ -4,6 +4,7 @@ package http_test
 
 import (
 	"testing"
+	"time"
 
 	"github.com/google/uuid"
 	"github.com/stretchr/testify/require"
@@ -101,7 +102,6 @@ func TestCommissionOnAnInvoicePaidByItsDeposit(t *testing.T) {
 	invoice := conv.AsString(f.run("bill", "invoiceSalesOrder", m{"sales_order_id": order})["invoice_id"])
 	c.want("paid as issued", invoice, "invoice pending 10")
 	f.void("void a deposit", rest["deposit"].(m)["id"])
-	t.Log(f.invoiceState(invoice))
 	c.want("not paid any more", invoice, "invoice voided 10")
 	f.voidInvoice(invoice)
 	c.want("cancelled", invoice, "invoice voided 10")
@@ -120,4 +120,36 @@ func TestCommissionOnALayaway(t *testing.T) {
 	order := f.setAside("set aside", m{"amount": 100})
 	out := f.cashierTill.run("collect", "collectLayaway", f.atTill(order, nil))
 	c.want("collected", conv.AsString(out["invoice_id"]), "invoice pending 10")
+}
+
+// An older invoice of the order is owed again once its cheque bounces, after the
+// month was locked. The deposit held for the rest settles it today, and the next
+// invoice is not held up by the locked month.
+func TestDepositSettlesAnInvoiceOfALockedPeriod(t *testing.T) {
+	f := newDepositFixture(t, "Locked")
+	f.setting("order_invoice_status", `"draft"`)
+	day := func(n int) string { return time.Now().UTC().AddDate(0, 0, n).Format(time.DateOnly) }
+	crate := f.product("crate", 3, 40, nil)
+	order := f.order(true, nil, orderLine(crate, 20, 10))
+	older := conv.AsString(f.run("bill half", "invoiceSalesOrder", m{"sales_order_id": order, "lines": []any{m{"line": 0, "quantity": 10}}})["invoice_id"])
+	_, err := f.finance.Invoices().Update(f.scope, older, m{"invoice_date": day(-40), "status": "sent"})
+	f.must("issue", err)
+	cheque, err := f.finance.Payments().Create(f.scope, m{
+		"payment_type": "receipt", "customer_id": f.customer, "reference_type": "invoice", "reference_id": older, "status": "completed",
+		"amount": 100.0, "payment_method": "bank_transfer", "direction": "in", "paid_at": day(-39),
+	})
+	f.must("cheque", err)
+	f.take("for the rest", order, 60, m{"paid_on": day(-20)})
+	f.wantMoney("held", order, 60, 100, "partially_paid")
+	f.exec(`INSERT INTO fiscal_periods (id, tenant_id, company_id, name, start_date, end_date, status) VALUES ($1, $2, $3, 'Autumn', $4, $5, 'locked')`,
+		uuid.NewString(), f.tenantID, f.companyID, day(-60), day(-10))
+
+	f.void("bounced", cheque["id"])
+	rest := conv.AsString(f.run("bill the rest", "invoiceSalesOrder", m{"sales_order_id": order})["invoice_id"])
+	_, err = f.finance.Invoices().Update(f.scope, rest, m{"status": "sent"})
+	f.must("issue the rest", err)
+	_, paid, due := f.invoiceState(older)
+	require.Equal(t, []any{60.0, 40.0}, []any{paid, due}, "the oldest first")
+	f.wantMoney("used", order, 0, 60, "partially_paid")
+	require.Equal(t, day(0), f.text(`SELECT used_on::text FROM deposit_uses WHERE tenant_id = $1`, f.tenantID))
 }
