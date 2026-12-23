@@ -22,7 +22,7 @@ import { useErpCurrency } from '@erp/hooks/useErpSession';
 import { DeliveryAddress } from '../components/DeliveryAddress';
 import { DraftLines } from '../components/DraftLines';
 import { DraftReview } from '../components/DraftReview';
-import { useDraftLines } from '../components/useDraftLines';
+import { orderedValues, useDraftLines } from '../components/useDraftLines';
 import { getEntity } from '@erp-platform/api/client';
 import { useErpResource } from '@erp-platform/api/useErpResource';
 import { createPurchaseDraft } from '../lib/createPurchaseDraft';
@@ -80,8 +80,7 @@ export default function NewPurchaseOrderPage() {
         items: lines.map((line) => ({
           product_id: line.product,
           ...(line.variant ? { product_variant_id: line.variant } : {}),
-          quantity: Number(line.quantity),
-          unit_price: Number(line.price),
+          ...orderedValues(line),
         })),
       });
       refreshPurchasing();

@@ -5,6 +5,10 @@ import { RefPicker } from '@erp/components/RefPicker';
 import { collectPages } from '@erp/kit/collectPages';
 import { listEntities } from '@erp-platform/api/client';
 import { useErpResource } from '@erp-platform/api/useErpResource';
+import { UnitSelect, UnitsNote } from '@erp/components/UnitSelect';
+import { packValues, priceIn, useItemUnits } from '@erp/kit/itemUnits';
+import { listedPriceOf } from '../lib/supplierPrices';
+import { priceLabel } from './DraftLines';
 import { ListPriceNote } from './ListPriceNote';
 import { PanelFailed } from './parts';
 import { useSupplierPrices } from './useSupplierPrices';
@@ -27,11 +31,14 @@ export function AddOrderLine({
   const [product, setProduct] = useState('');
   const [variant, setVariant] = useState('');
   const [quantity, setQuantity] = useState('1');
+  const [unitName, setUnitName] = useState('');
   /** null follows the supplier's price list. */
   const [typed, setTyped] = useState<string | null>(null);
-  const prices = useSupplierPrices(supplier, currency, [{ product, variant, quantity }]);
+  const units = useItemUnits([{ product, variant }]);
+  const pack = units.unitOf(product, variant, unitName);
+  const prices = useSupplierPrices(supplier, currency, [{ product, variant, quantity, pack }]);
   const listed = prices.priceAt(0);
-  const price = typed ?? (listed ? String(listed.unit_price) : '');
+  const price = typed ?? (listed ? String(listedPriceOf(listed, pack)) : '');
   const variants = useErpResource(
     product ? `entity:ProductVariant:po-line:${product}` : null,
     (signal) =>
@@ -54,6 +61,7 @@ export function AddOrderLine({
     Number(quantity) > 0 &&
     price.trim() !== '' &&
     Number(price) >= 0 &&
+    (!unitName || pack !== null) &&
     (typed !== null || !prices.pending);
   const ready = Boolean(product && variants.data && (options.length === 0 || variant) && priced);
   const submit = (event: FormEvent) => {
@@ -62,8 +70,8 @@ export function AddOrderLine({
     onAdd(lineId, {
       product_id: product,
       ...(variant ? { product_variant_id: variant } : {}),
-      quantity: Number(quantity),
-      unit_price: Number(price),
+      ...packValues(Number(quantity), pack),
+      [pack ? 'pack_price' : 'unit_price']: Number(price),
     });
   };
   const amount = (label: string, value: string, set: (next: string) => void, min: string) => (
@@ -83,7 +91,7 @@ export function AddOrderLine({
     <form
       aria-label="Add a line"
       onSubmit={submit}
-      className="grid items-end gap-2 border-t border-edge p-[var(--erp-panel-pad,0.75rem)] sm:grid-cols-[minmax(10rem,2fr)_minmax(6rem,1fr)_minmax(7rem,1fr)_auto]"
+      className="grid items-start gap-2 border-t border-edge p-[var(--erp-panel-pad,0.75rem)] sm:grid-cols-[minmax(10rem,2fr)_minmax(6rem,1fr)_minmax(7rem,1fr)_auto]"
     >
       <div className="grid gap-2">
         <Field label="Product" required>
@@ -96,6 +104,7 @@ export function AddOrderLine({
             onChange={(next) => {
               setProduct(next);
               setVariant('');
+              setUnitName('');
               setTyped(null);
             }}
           />
@@ -106,7 +115,10 @@ export function AddOrderLine({
               className={cn(INPUT_CLS, 'erp-select')}
               required
               value={variant}
-              onChange={(e) => setVariant(e.target.value)}
+              onChange={(e) => {
+                setVariant(e.target.value);
+                setUnitName('');
+              }}
             >
               <option value="" disabled>
                 {active.length ? 'Choose a variant' : 'No active variants'}
@@ -127,14 +139,39 @@ export function AddOrderLine({
           />
         )}
       </div>
-      {amount('Quantity', quantity, setQuantity, '0.0001')}
-      {amount(currency ? `Unit price (${currency})` : 'Unit price', price, setTyped, '0')}
+      <div className="grid min-w-0 gap-1">
+        {amount('Quantity', quantity, setQuantity, '0.0001')}
+        <UnitSelect
+          label="Unit of the new line"
+          value={unitName}
+          units={units.unitsOf(product, variant)}
+          own={units.ownUnitOf(product, variant)}
+          onChange={(name) => {
+            if (typed !== null)
+              setTyped(priceIn(typed, pack, units.unitOf(product, variant, name)));
+            setUnitName(name);
+          }}
+        />
+        <UnitsNote
+          count={Number(quantity)}
+          unit={pack}
+          own={units.ownUnitOf(product, variant)}
+          className="mt-0"
+        />
+      </div>
+      {amount(priceLabel(pack, currency), price, setTyped, '0')}
       {listed && (
         <div className="sm:order-last sm:col-span-full">
-          <ListPriceNote listed={listed} typed={typed} onUse={() => setTyped(null)} />
+          <ListPriceNote listed={listed} unit={pack} typed={typed} onUse={() => setTyped(null)} />
         </div>
       )}
-      <Btn type="submit" size="sm" icon={<PlusIcon className="size-4" />} disabled={busy || !ready}>
+      <Btn
+        type="submit"
+        size="sm"
+        className="sm:mt-6"
+        icon={<PlusIcon className="size-4" />}
+        disabled={busy || !ready}
+      >
         {adding ? 'Adding…' : 'Add line'}
       </Btn>
     </form>

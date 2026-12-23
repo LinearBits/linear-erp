@@ -25,6 +25,7 @@ const LINK = cn(
 function detail(price: ListedPrice, today: string, variant: string): string {
   return [
     variant,
+    price.pack ? `each ${price.pack}` : '',
     price.from > 0 ? `for ${formatQuantity(price.from)} or more` : '',
     price.leadDays > 0 ? `${countOf(price.leadDays, 'day')} to deliver` : '',
     price.code ? `their code ${price.code}` : '',
@@ -182,7 +183,9 @@ export function SupplierPriceList({
                 )}
                 <Link
                   to={`${list}?record=${encodeURIComponent(price.id)}`}
-                  aria-label={`${name}, ${formatMoney(price.price, price.currency)}`}
+                  aria-label={[name, price.pack, formatMoney(price.price, price.currency)]
+                    .filter(Boolean)
+                    .join(', ')}
                   className={cn(
                     chromeText.sm,
                     focusRing,

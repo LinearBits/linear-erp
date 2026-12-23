@@ -15,7 +15,7 @@ const api = vi.hoisted(() => ({
   createEntity: vi.fn(),
   updateEntity: vi.fn(),
   deleteEntity: vi.fn(),
-  callErpFunction: vi.fn(async (): Promise<unknown> => ({ prices: [] })),
+  callErpFunction: vi.fn(async (_name: string): Promise<unknown> => ({ prices: [] })),
 }));
 const access = vi.hoisted(() => ({ edit: true }));
 vi.mock('@erp-platform/api/client', () => api);
@@ -275,9 +275,11 @@ describe('PurchaseOrderPage', () => {
 
   it('adds a line at the supplier’s price', async () => {
     serve(order('listed', 'draft'), [toner('l1')]);
-    api.callErpFunction.mockResolvedValueOnce({
-      prices: [{ unit_price: 7.25, currency: 'USD', min_quantity: 0 }],
-    });
+    api.callErpFunction.mockImplementation(async (name: string) =>
+      name === 'getItemUnits'
+        ? { items: [] }
+        : { prices: [{ unit_price: 7.25, currency: 'USD', min_quantity: 0 }] },
+    );
     renderPage('listed');
     const form = await screen.findByRole('form', { name: 'Add a line' });
     fireEvent.change(within(form).getByRole('textbox', { name: 'Product' }), {

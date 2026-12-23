@@ -32,8 +32,8 @@ const fixtures = (): Record<string, Read> => ({
   },
   'entity:Product:inventory-count-names:': {
     data: new Map([
-      ['p1|', { name: 'Bolt', variant: '', sku: 'B', codes: ['111'] }],
-      ['p2|', { name: 'Nut', variant: '', sku: 'N', codes: [] }],
+      ['p1|', { name: 'Bolt', variant: '', sku: 'B', codes: ['111'], packs: [] }],
+      ['p2|', { name: 'Nut', variant: '', sku: 'N', codes: [], packs: [] }],
     ]),
     error: null,
   },

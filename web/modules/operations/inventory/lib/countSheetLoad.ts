@@ -1,3 +1,4 @@
+import { catalogPacks, type ItemUnit } from '@erp/kit/itemUnits';
 import { str } from '@erp/kit/supplyStock';
 import { callErpFunction } from '@erp-platform/api/client';
 import { countLines, type CountLine } from './countSheet';
@@ -27,6 +28,8 @@ export interface LineInfo {
   readonly variant: string;
   readonly sku: string;
   readonly codes: readonly string[];
+  /** The packs it can be counted in. */
+  readonly packs: readonly ItemUnit[];
 }
 
 /** Every stocked line of a warehouse, read with the time it was read (`as_of`). */
@@ -65,13 +68,13 @@ export async function loadLineInfo(
     recordsById(
       'Product',
       lines.map((l) => l.productId),
-      ['id', 'name', 'sku', 'barcode', 'unit_of_measure'],
+      ['id', 'name', 'sku', 'barcode', 'unit_of_measure', 'packaging'],
       signal,
     ),
     recordsById(
       'ProductVariant',
       lines.map((l) => l.variantId),
-      ['id', 'name', 'sku', 'barcode'],
+      ['id', 'name', 'sku', 'barcode', 'packaging', 'additional_packages'],
       signal,
     ),
   ]);
@@ -91,6 +94,7 @@ export async function loadLineInfo(
         ? [str(v['barcode']), str(v['sku'])]
         : [str(p?.['barcode']), str(p?.['sku'])]
       ).filter(Boolean),
+      packs: catalogPacks(p, v),
     });
   }
   return out;

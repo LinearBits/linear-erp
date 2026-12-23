@@ -3,6 +3,7 @@ import { requiredAge } from './ageCheck';
 import type { CartLine } from './cart';
 import { taxSettingsOf } from './checkout';
 import { measuredUnit } from './measured';
+import { packTiersOf } from './packTiers';
 
 const catalogPrice = (raw: unknown): number | undefined => {
   if (raw == null || String(raw).trim() === '') return undefined;
@@ -31,6 +32,7 @@ export function cartLineOf({
   const categoryId = typeof rawCat === 'string' && rawCat.trim() ? rawCat.trim() : undefined;
   const unit = measuredUnit(product['unit_of_measure'])?.id;
   const listPrice = catalogPrice(variant?.['price']) ?? catalogPrice(product['price']);
+  const packTiers = packTiersOf(product, variant);
   const minAge = requiredAge(product);
   return {
     key: `${productId}:${variantId ?? ''}`,
@@ -43,6 +45,7 @@ export function cartLineOf({
     quantity: quantity > 0 ? quantity : 1,
     ...(unit ? { unit } : {}),
     ...(listPrice !== undefined ? { listPrice } : {}),
+    ...(packTiers.length > 0 ? { packTiers } : {}),
     ...(minAge ? { minAge } : {}),
     tax: taxSettingsOf(variant) ?? taxSettingsOf(product),
   };

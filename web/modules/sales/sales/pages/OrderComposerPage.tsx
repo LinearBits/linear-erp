@@ -23,6 +23,8 @@ import {
 import { formatMoney } from '@erp/kit/format';
 import { callErpFunction, createEntity, getEntity } from '@erp-platform/api/client';
 import { invalidateErpResources } from '@erp-platform/api/useErpResource';
+import { unitsIn, useItemUnits } from '@erp/kit/itemUnits';
+import { UnitSelect, UnitsNote } from '@erp/components/UnitSelect';
 import { useErpCan, useErpCurrency } from '@erp/hooks/useErpSession';
 import { ErpPage } from '@erp/components/ErpPage';
 import { PendingChangesBar } from '@erp/components/PendingChangesBar';
@@ -32,7 +34,14 @@ import { RefPicker } from '@erp/components/RefPicker';
 import { useUnsavedChanges } from '@erp/components/UnsavedChanges';
 import { documentPath, type DocumentKind } from '../lib/documents';
 import { errorText } from '../lib/format';
-import { draftSignature, lineAmount, newLine, type LineDraft } from '../lib/orderComposer';
+import {
+  draftSignature,
+  lineAmount,
+  newLine,
+  type LineDraft,
+  linePricing,
+  lineUnits,
+} from '../lib/orderComposer';
 import { ComposerVariantSelect } from '../ui/ComposerVariantSelect';
 
 type DocKind = 'Quotation' | 'SalesOrder' | 'Invoice';
@@ -119,6 +128,7 @@ export default function OrderComposerPage() {
   const quoteSeq = useRef(new Map<string, number>());
   const reasonId = useId();
   const requiresCatalogProduct = kind !== 'Invoice';
+  const units = useItemUnits(lines.map((l) => ({ product: l.productId, variant: l.variantId })));
   const hasValidLines = lines.every(
     (line) => line.productId || (!requiresCatalogProduct && line.description.trim()),
   );
@@ -162,7 +172,7 @@ export default function OrderComposerPage() {
         product_id: line.productId,
         ...(line.variantId ? { variant_id: line.variantId } : {}),
         ...(customer ? { customer_id: customer } : {}),
-        quantity: line.quantity > 0 ? line.quantity : 1,
+        quantity: line.quantity > 0 ? lineUnits(line) : 1,
         channel: 'sales_order',
       }).catch(() => null),
       line.productName
@@ -178,7 +188,9 @@ export default function OrderComposerPage() {
             : {
                 ...l,
                 ...(product ? { productName: String(product['name'] ?? '') } : {}),
-                ...(!l.manualPrice && Number.isFinite(unit) ? { unitPrice: unit } : {}),
+                ...(!l.manualPrice && Number.isFinite(unit)
+                  ? { unitPrice: line.unit ? unitsIn(unit, line.unit.units) : unit }
+                  : {}),
               },
         ),
       );
@@ -221,8 +233,7 @@ export default function OrderComposerPage() {
           product_id: line.productId || undefined,
           product_variant_id: line.variantId || undefined,
           [requiresCatalogProduct ? 'product_name' : 'description']: description || undefined,
-          quantity: line.quantity,
-          unit_price: line.unitPrice,
+          ...linePricing(line),
         };
       });
       const created = await createEntity(kind, {
@@ -320,7 +331,7 @@ export default function OrderComposerPage() {
                   key={line.id}
                   role="group"
                   aria-label={`Line ${index + 1}`}
-                  className="grid items-end gap-2 p-[var(--erp-panel-pad,0.75rem)] sm:grid-cols-[1.2fr_1.2fr_5rem_6rem_6.5rem_auto]"
+                  className="grid items-end gap-2 p-[var(--erp-panel-pad,0.75rem)] sm:grid-cols-[1.2fr_1.2fr_7rem_6.5rem_6.5rem_auto]"
                 >
                   <div className="flex min-w-0 flex-col gap-2">
                     <Field
@@ -344,6 +355,7 @@ export default function OrderComposerPage() {
                           changeLine(line, {
                             productId,
                             variantId: '',
+                            unit: null,
                             productName: '',
                             manualPrice: false,
                             ...(productId ? { description: '' } : {}),
@@ -355,7 +367,12 @@ export default function OrderComposerPage() {
                       <ComposerVariantSelect
                         productId={line.productId}
                         value={line.variantId}
-                        onChange={(variantId) => changeLine(line, { variantId })}
+                        onChange={(variantId) =>
+                          changeLine(line, {
+                            variantId,
+                            ...(line.unit ? { unit: null, manualPrice: false } : {}),
+                          })
+                        }
                       />
                     )}
                   </div>
@@ -379,8 +396,26 @@ export default function OrderComposerPage() {
                       value={line.quantity}
                       onValue={(quantity) => changeLine(line, { quantity })}
                     />
+                    <UnitSelect
+                      className="mt-1"
+                      label={`Unit of line ${index + 1}`}
+                      value={line.unit?.name ?? ''}
+                      units={units.unitsOf(line.productId, line.variantId)}
+                      own={units.ownUnitOf(line.productId, line.variantId)}
+                      onChange={(name) =>
+                        changeLine(line, {
+                          unit: units.unitOf(line.productId, line.variantId, name),
+                          manualPrice: false,
+                        })
+                      }
+                    />
+                    <UnitsNote
+                      count={line.quantity}
+                      unit={line.unit}
+                      own={units.ownUnitOf(line.productId, line.variantId)}
+                    />
                   </Field>
-                  <Field label="Unit price" dense>
+                  <Field label={line.unit ? `Price of one ${line.unit.name}` : 'Unit price'} dense>
                     <NumberBox
                       min="0"
                       className="text-end tabular-nums"

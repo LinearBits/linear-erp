@@ -48,7 +48,13 @@ export function createWedgeDetector({
 }
 
 export type ScanMatch =
-  | { readonly kind: 'product'; readonly productId: string; readonly variantId: string | null }
+  | {
+      readonly kind: 'product';
+      readonly productId: string;
+      readonly variantId: string | null;
+      /** The pack whose barcode it was: the scan sells all it holds. */
+      readonly pack?: { readonly name: string; readonly units: number } | undefined;
+    }
   | { readonly kind: 'customer'; readonly customerId: string; readonly label: string }
   | { readonly kind: 'giftcard'; readonly code: string }
   | { readonly kind: 'coupon'; readonly code: string }
@@ -87,6 +93,11 @@ export function parseScaleBarcode(code: string): ScaleBarcode | null {
   };
 }
 
+const packOf = (row: Record<string, unknown>) => {
+  const units = Number(row['pack_units'] ?? 0);
+  return units > 0 ? { pack: { name: String(row['pack_name'] ?? 'Pack'), units } } : {};
+};
+
 /**
  * `lookupBarcode` → what the till does with a scan: sell the product or
  * variant, attach the customer, apply a coupon, or start a gift card payment.
@@ -101,11 +112,17 @@ export function scanMatchOf(response: unknown, code: string): ScanMatch {
       kind: 'product',
       productId: variant['product_id'],
       variantId: String(variant['entityId'] ?? '') || null,
+      ...packOf(variant),
     };
   }
   const product = rows.find((m) => m['entityType'] === 'product');
   if (product && typeof product['entityId'] === 'string') {
-    return { kind: 'product', productId: product['entityId'], variantId: null };
+    return {
+      kind: 'product',
+      productId: product['entityId'],
+      variantId: null,
+      ...packOf(product),
+    };
   }
   const customer = rows.find((m) => m['entityType'] === 'customer');
   if (customer && typeof customer['entityId'] === 'string') {

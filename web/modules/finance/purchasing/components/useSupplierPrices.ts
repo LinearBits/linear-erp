@@ -1,13 +1,17 @@
 import { useErpResource } from '@erp-platform/api/useErpResource';
+import { unitsIn, type ItemUnit } from '@erp/kit/itemUnits';
 import { fetchSupplierPrices, type PricedItem, type SupplierPrice } from '../lib/supplierPrices';
 
 interface Line {
   readonly product: string;
   readonly variant: string;
   readonly quantity: string;
+  /** The pack `quantity` counts, when it is not the item's own unit. */
+  readonly pack?: ItemUnit | null | undefined;
 }
 
-const itemKey = (item: PricedItem) => `${item.product_id}|${item.product_variant_id ?? ''}`;
+const itemKey = (item: PricedItem) =>
+  `${item.product_id}|${item.product_variant_id ?? ''}|${item.unit_of_measure ?? ''}`;
 
 /** What `supplier` charges for each line, from their price list. */
 export function useSupplierPrices(
@@ -22,7 +26,8 @@ export function useSupplierPrices(
           supplier_id: supplier,
           product_id: line.product,
           ...(line.variant ? { product_variant_id: line.variant } : {}),
-          quantity,
+          quantity: line.pack ? unitsIn(quantity, line.pack.units) : quantity,
+          ...(line.pack ? { unit_of_measure: line.pack.name } : {}),
         }
       : null;
   });

@@ -26,6 +26,7 @@ export const POS_PRODUCT_FIELDS = [
   'available_in_pos',
   'image_url',
   'unit_of_measure',
+  'packaging',
   'requires_age_verification',
   'min_age',
 ];
@@ -41,6 +42,8 @@ export const POS_VARIANT_FIELDS = [
   'price',
   'tax_rate',
   'tax_category',
+  'packaging',
+  'additional_packages',
   'is_active',
 ];
 

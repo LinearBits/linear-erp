@@ -29,20 +29,35 @@ vi.mock('@erp-platform/api/client', () => ({
 }));
 vi.mock('@erp-platform/api/useErpResource', () => ({
   invalidateErpResources: vi.fn(),
-  useErpResource: (key: string) => ({
-    data: {
-      items:
-        key === 'entity:ProductVariant:composer:sole-product'
-          ? [{ id: 'variant', name: 'Blue' }]
-          : key.startsWith('entity:ProductVariant:')
-            ? [
-                { id: 'variant', name: 'Blue' },
-                { id: 'variant-2', name: 'Red' },
-              ]
-            : [],
-    },
-    error: null,
-  }),
+  useErpResource: (key: string | null) => {
+    if (key === null) return { data: undefined, error: null };
+    if (key.startsWith('entity:Product:units:'))
+      return {
+        data: new Map([
+          [
+            'boxed-product|',
+            { product_id: 'boxed-product', unit: 'Piece', units: [{ name: 'Box', units: 12 }] },
+          ],
+        ]),
+        error: null,
+      };
+    return {
+      data: {
+        items:
+          key === 'entity:ProductVariant:composer:sole-product'
+            ? [{ id: 'variant', name: 'Blue' }]
+            : key === 'entity:ProductVariant:composer:boxed-product'
+              ? []
+              : key.startsWith('entity:ProductVariant:')
+                ? [
+                    { id: 'variant', name: 'Blue' },
+                    { id: 'variant-2', name: 'Red' },
+                  ]
+                : [],
+      },
+      error: null,
+    };
+  },
 }));
 vi.mock('@erp/hooks/useErpSession', () => ({
   useErpCan: () => can,
@@ -161,6 +176,37 @@ describe('OrderComposerPage', () => {
     } else {
       expect(createEntity.mock.lastCall?.[1]).toHaveProperty('currency', 'USD');
     }
+  });
+
+  it('sells a line in packs at the price of a pack', async () => {
+    renderComposer();
+    fireEvent.change(screen.getByLabelText('Document type'), { target: { value: 'Quotation' } });
+    fireEvent.change(screen.getByRole('combobox', { name: 'Product' }), {
+      target: { value: 'boxed-product' },
+    });
+    fireEvent.change(screen.getByRole('combobox', { name: 'Unit of line 1' }), {
+      target: { value: 'Box' },
+    });
+    fireEvent.change(await screen.findByLabelText('Price of one Box'), {
+      target: { value: '100' },
+    });
+    fireEvent.change(screen.getByRole('spinbutton', { name: /^Qty/ }), {
+      target: { value: '2' },
+    });
+    fireEvent.change(screen.getByLabelText('Description'), { target: { value: 'Cola' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Create quotation' }));
+    await waitFor(() => expect(createEntity).toHaveBeenCalledOnce());
+    expect(createEntity.mock.lastCall?.[1]).toMatchObject({
+      items: [
+        {
+          product_id: 'boxed-product',
+          quantity: 24,
+          unit_of_measure: 'Box',
+          pack_quantity: 2,
+          pack_price: 100,
+        },
+      ],
+    });
   });
 
   it('keeps a decimal as it is typed, and takes the server price on a product pick', async () => {

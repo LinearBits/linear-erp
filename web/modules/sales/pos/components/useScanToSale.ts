@@ -1,6 +1,7 @@
 import { useEffect, useEffectEvent, useLayoutEffect, useRef } from 'react';
 import { useToast } from '@linearbits/sdk/ui';
 import { pickRecordLabel } from '@erp/kit/entity';
+import { packLabel } from '@erp/kit/itemUnits';
 import { getEntity } from '@erp-platform/api/client';
 import { currentSelection } from '@erp-platform/api/session';
 import { kgIn, lineQuantityLabel, measuredUnit } from '../lib/measured';
@@ -78,6 +79,8 @@ export function useScanToSale({
       );
     }
   }, [enabled, saleKey, toast]);
+  const sayPack = (pack: { readonly name: string; readonly units: number }, item: string) =>
+    toast.push(`Added ${packLabel(pack)} × ${item}`, 'success');
   /**
    * Resolves false when nothing has the code, or it names a product with
    * variants, and `quietMiss` holds then: the toast is skipped, so the search
@@ -108,9 +111,10 @@ export function useScanToSale({
         }
       }
       if (match.kind === 'product') {
+        const { pack } = match;
         const quantityOf = (product: Awaited<ReturnType<typeof getEntity>>) =>
           weighedKg === undefined
-            ? undefined
+            ? pack?.units
             : kgIn(measuredUnit(product['unit_of_measure']), weighedKg);
         if (match.variantId) {
           const [product, variant] = await Promise.all([
@@ -119,6 +123,7 @@ export function useScanToSale({
           ]);
           if (!isCurrent()) return true;
           onItem({ product, variant, quantity: quantityOf(product) });
+          if (pack) sayPack(pack, pickRecordLabel(variant));
           return true;
         }
         const [product, variants] = await Promise.all([
@@ -136,7 +141,9 @@ export function useScanToSale({
         }
         const quantity = quantityOf(product);
         onItem({ product, variant: null, quantity });
-        if (quantity !== undefined) {
+        if (pack) {
+          sayPack(pack, pickRecordLabel(product));
+        } else if (quantity !== undefined) {
           toast.push(
             `Added ${lineQuantityLabel({ quantity, unit: String(product['unit_of_measure'] ?? '') })} × ${pickRecordLabel(product)}`,
             'success',
@@ -184,13 +191,14 @@ export function useScanToSale({
             }
             const quantity =
               exact || !scale
-                ? undefined
+                ? hit.pack?.units
                 : kgIn(measuredUnit(hit.product['unit_of_measure']), scale.weightKg);
             onItem({
               product: hit.product,
               variant: hit.variant,
               ...(quantity === undefined ? {} : { quantity }),
             });
+            if (hit.pack) sayPack(hit.pack, name);
             return true;
           }
           if (catalog?.completeAt) {

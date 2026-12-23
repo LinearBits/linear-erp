@@ -2,6 +2,8 @@ import { useEffect, useRef, useState } from 'react';
 import { collectPages } from '@erp/kit/collectPages';
 import { listEntities } from '@erp-platform/api/client';
 import { useErpResource } from '@erp-platform/api/useErpResource';
+import { packValues, useItemUnits } from '@erp/kit/itemUnits';
+import { listedPriceOf } from '../lib/supplierPrices';
 import { useSupplierPrices } from './useSupplierPrices';
 
 const newLine = () => ({
@@ -9,6 +11,8 @@ const newLine = () => ({
   product: '',
   variant: '',
   quantity: '1',
+  /** The pack the quantity counts; '' for the product's own unit. */
+  unit: '',
   /** null follows the supplier's price list. */
   typed: null as string | null,
 });
@@ -23,10 +27,21 @@ export function useDraftLines(
   },
 ) {
   const [rows, setLines] = useState(() => [newLine()]);
-  const prices = useSupplierPrices(buyFrom.supplier, buyFrom.currency, rows);
-  const lines = rows.map((row, index) => {
+  const units = useItemUnits(kind === 'purchase' ? rows : []);
+  const packed = rows.map((row) => ({
+    ...row,
+    pack: units.unitOf(row.product, row.variant, row.unit),
+  }));
+  const prices = useSupplierPrices(buyFrom.supplier, buyFrom.currency, packed);
+  const lines = packed.map((row, index) => {
     const listed = prices.priceAt(index);
-    return { ...row, listed, price: row.typed ?? (listed ? String(listed.unit_price) : '') };
+    return {
+      ...row,
+      listed,
+      units: units.unitsOf(row.product, row.variant),
+      own: units.ownUnitOf(row.product, row.variant),
+      price: row.typed ?? (listed ? String(listedPriceOf(listed, row.pack)) : ''),
+    };
   });
   const [removed, setRemoved] = useState<{ line: DraftLine; index: number } | null>(null);
   const autoPicked = useRef(new Set<string>());
@@ -79,6 +94,7 @@ export function useDraftLines(
   const complete = (line: (typeof lines)[number]) => {
     if (
       !line.product ||
+      (line.unit && !line.pack) ||
       !variants.data ||
       variants.error ||
       !(Number(line.quantity) >= 0.0001) ||
@@ -146,3 +162,9 @@ export function useDraftLines(
 }
 
 export type DraftLinesState = ReturnType<typeof useDraftLines>;
+
+/** What a line of a purchase order sends for its quantity and price. */
+export const orderedValues = (line: DraftLinesState['lines'][number]): Record<string, unknown> => ({
+  ...packValues(Number(line.quantity), line.pack),
+  [line.pack ? 'pack_price' : 'unit_price']: Number(line.price),
+});

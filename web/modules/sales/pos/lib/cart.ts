@@ -1,4 +1,5 @@
 import { roundMoney, type TaxSettings } from './checkout';
+import type { PackTier } from './packTiers';
 
 /**
  * The till's cart and its discounts, priced the way checkout reconciles a
@@ -49,6 +50,8 @@ export interface CartLine {
   readonly tax: TaxSettings | null;
   /** The catalog price when it was added: what the line sells for while the server is out of reach. */
   readonly listPrice?: number | undefined;
+  /** Its packs with their own price, for pricing a pack while the server is out of reach. */
+  readonly packTiers?: readonly PackTier[] | undefined;
   readonly discount?: LineDiscount | null | undefined;
   /** The age a buyer must have, for a product that needs an age check. */
   readonly minAge?: number | undefined;

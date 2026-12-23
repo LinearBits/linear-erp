@@ -56,7 +56,11 @@ it.each(['purchase order', 'quick receipt'])(
           ? [{ id: 'line', product_id: product, quantity: 1, received_quantity: 0, unit_price: 25 }]
           : [],
     }));
-    api.callErpFunction.mockResolvedValue({ receipt_id: 'receipt', receipt_number: 'R-1' });
+    api.callErpFunction.mockImplementation(async (name: string) =>
+      name === 'getItemUnits' ? { items: [] } : { receipt_id: 'receipt', receipt_number: 'R-1' },
+    );
+    const postings = () =>
+      api.callErpFunction.mock.calls.filter(([name]) => name !== 'getItemUnits');
     const order = kind === 'purchase order';
     render(
       <MemoryRouter>
@@ -83,7 +87,7 @@ it.each(['purchase order', 'quick receipt'])(
     await screen.findByText('Checking serial and batch requirements…');
     expect(submit).toHaveProperty('disabled', true);
     fireEvent.click(submit);
-    expect(api.callErpFunction).not.toHaveBeenCalled();
+    expect(postings()).toEqual([]);
     await act(async () => resolve(facts));
     const serial = await screen.findByRole('textbox', { name: /serial numbers/i });
     fireEvent.change(serial, { target: { value: 'QA-SERIAL-1' } });
@@ -93,8 +97,8 @@ it.each(['purchase order', 'quick receipt'])(
       });
     expect(submit).toHaveProperty('disabled', false);
     fireEvent.submit(submit.closest('form')!);
-    await waitFor(() => expect(api.callErpFunction).toHaveBeenCalledTimes(1));
-    expect(api.callErpFunction.mock.calls[0]).toEqual([
+    await waitFor(() => expect(postings()).toHaveLength(1));
+    expect(postings()[0]).toEqual([
       order ? 'receivePurchaseOrder' : 'quickReceive',
       expect.objectContaining({
         lines: [expect.objectContaining({ quantity: 1, serial_numbers: ['QA-SERIAL-1'] })],
