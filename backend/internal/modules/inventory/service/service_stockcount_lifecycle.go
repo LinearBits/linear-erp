@@ -108,6 +108,9 @@ func (s *DefaultService) postStockCount(ctx context.Context, resolved tenant.Res
 		if err := s.refuseCountedLater(txCtx, resolved, countID, posting.lines, false); err != nil {
 			return err
 		}
+		if err := s.refuseLateEntries(txCtx, resolved, warehouseID, items, posting.lines); err != nil {
+			return err
+		}
 		if err := s.checkStockCountAdjustmentPolicy(txCtx, posting.judged, tenant.FromContext(txCtx).Role, limits); err != nil {
 			return err
 		}

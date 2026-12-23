@@ -105,6 +105,9 @@ func stockMovementWrite(movement types.StockMovement) plugincaps.EntityWrite {
 		"quantity":      movement.Quantity,
 		"moved_at":      movement.MovedAt,
 	}
+	if !movement.HappenedAt.IsZero() {
+		payload["raw_payload"] = map[string]any{"happened_at": movement.HappenedAt.UTC().Format(time.RFC3339Nano)}
+	}
 	if movement.VariantID != "" {
 		payload["product_variant_id"] = movement.VariantID
 	}

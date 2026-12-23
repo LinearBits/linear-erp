@@ -131,6 +131,7 @@ func (s *DefaultService) ProcessReturn(ctx context.Context, req ProcessReturnReq
 			req.RegisterID = ""
 		}
 		windowAsOf := returnWindowAsOf(session, time.Now().UTC())
+		madeAt := conv.ToTime(windowAsOf)
 		if req.AskedAt != nil && !req.AskedAt.After(time.Now()) {
 			windowAsOf = req.AskedAt
 		}
@@ -326,7 +327,7 @@ func (s *DefaultService) ProcessReturn(ctx context.Context, req ProcessReturnReq
 		if err := s.unbillReturnedItems(txCtx, saleRow, req.SaleID, returnID, req.Items); err != nil {
 			return err
 		}
-		if err := s.restockReturnLines(txCtx, tenantID, companyID, returnID, number, warehouseID, restock); err != nil {
+		if err := s.restockReturnLines(txCtx, tenantID, companyID, returnID, number, warehouseID, restock, madeAt); err != nil {
 			return err
 		}
 		refunds, err := s.payReturnRefund(txCtx, repo, returnPayout{

@@ -3,6 +3,7 @@ package service
 import (
 	"context"
 	"fmt"
+	"math"
 	"slices"
 	"strings"
 	"time"
@@ -10,8 +11,11 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/LinearBits/linear-erp/internal/modules/inventory/types"
+	"github.com/LinearBits/linear-erp/internal/pkg/companyday"
+	"github.com/LinearBits/linear-erp/internal/pkg/conv"
 	"github.com/LinearBits/linear-erp/internal/pkg/money"
 	"github.com/LinearBits/linear-erp/internal/platform/db"
+	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 )
 
@@ -32,6 +36,8 @@ type countedItem struct {
 	at  time.Time
 }
 
+const movedWhenSQL = `COALESCE((m.raw_payload->>'happened_at')::timestamptz, m.moved_at, m.created_at)`
+
 // movedSinceCountSQL says whether movement m moved goods after the shelf k was
 // counted. Another count's variances are left out: they corrected the books to
 // the shelf, they did not move goods, so a line counted after them expects
@@ -41,8 +47,9 @@ type countedItem struct {
 // entered: a receipt entered after the count but dated before it was already
 // on the shelf. A movement dated by day only (moved_at at the company's
 // midnight) on the count's own day cannot say whether it came before or after
-// the count, so for it the time it was entered decides.
-const movedSinceCountSQL = `(COALESCE(m.moved_at, m.created_at) > k.counted_at OR (m.moved_at = k.day_start AND m.created_at > k.counted_at))
+// the count, so for it the time it was entered decides. A sale made without a
+// connection moved when it was made (happened_at).
+const movedSinceCountSQL = `(` + movedWhenSQL + ` > k.counted_at OR (m.moved_at = k.day_start AND m.created_at > k.counted_at))
 	AND COALESCE(m.reference_type, '') NOT IN ('` + stockCountReference + `', '` + stockCountFoundReference + `', '` + stockCountMissingReference + `')`
 
 const stockAtCountSQL = `SELECT (
@@ -105,6 +112,46 @@ func stockAtCount(ctx context.Context, q db.DBTX, resolved tenant.ResolvedScope,
 	return out, nil
 }
 
+// refuseLateEntries refuses a count that would change the stock of an item of
+// which something moved before its shelf was counted and was entered after the
+// count was finished (a sale made without a connection, a receipt dated back):
+// the difference was worked out without it.
+func (s *DefaultService) refuseLateEntries(ctx context.Context, resolved tenant.ResolvedScope, warehouseID string, items []map[string]any, changes []types.StockUpdateItem) error {
+	tx := db.TxFromContext(ctx)
+	if tx == nil || len(changes) == 0 {
+		return nil
+	}
+	var counted []countedItem
+	var compared []float64
+	for _, item := range items {
+		key := types.StockKey{ProductID: conv.AsString(item["product_id"]), VariantID: conv.AsString(item["product_variant_id"]), WarehouseID: warehouseID}
+		at := conv.ToTime(item["counted_at"])
+		if !at.IsZero() && slices.ContainsFunc(changes, func(c types.StockUpdateItem) bool {
+			return c.ProductID == key.ProductID && c.VariantID == key.VariantID
+		}) {
+			counted, compared = append(counted, countedItem{key, at}), append(compared, conv.ToFloat64(item["expected_quantity"]))
+		}
+	}
+	held, err := stockAtCount(ctx, tx, resolved, counted, companyday.Location(ctx, s.deps.CRUD, resolved.CompanyID))
+	if err != nil {
+		return err
+	}
+	var late []string
+	for i, item := range counted {
+		if math.Abs(held[i]-compared[i]) > trackingEpsilon && !slices.Contains(late, item.key.ProductID) {
+			late = append(late, item.key.ProductID)
+		}
+	}
+	if len(late) == 0 {
+		return nil
+	}
+	names, _, err := s.countedNames(ctx, late)
+	if err != nil {
+		return err
+	}
+	return apperr.Conflict("Goods that moved before they were counted were entered after this count was finished: " + names + ". Send the count back to counting and finish it again.")
+}
+
 // countDayStart is the company's midnight on the day of at: where a movement
 // dated by day only (a backdated receipt or return) sits.
 func countDayStart(at time.Time, loc *time.Location) time.Time {
@@ -132,7 +179,7 @@ const (
 		WHERE m.tenant_id = $1::uuid AND m.company_id = $2 AND m.warehouse_id = $3 AND m.product_id = $4
 			AND COALESCE(m.product_variant_id, '') = $5 AND m.deleted_at IS NULL
 			AND COALESCE(m.serial_number, '') <> '' AND ` + movedSinceCountSQL + `
-		ORDER BY COALESCE(m.moved_at, m.created_at) DESC, m.created_at DESC, m.id DESC`
+		ORDER BY ` + movedWhenSQL + ` DESC, m.created_at DESC, m.id DESC`
 
 	batchesOfProductSQL = `SELECT id, batch_number, COALESCE(to_char(expiry_date, 'YYYY-MM-DD'), '') FROM batches
 		WHERE tenant_id = $1::uuid AND company_id = $2 AND product_id = $3 AND deleted_at IS NULL`

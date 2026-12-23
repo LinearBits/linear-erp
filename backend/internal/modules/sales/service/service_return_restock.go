@@ -4,6 +4,7 @@ import (
 	"context"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/LinearBits/linear-erp/internal/pkg/conv"
 	"github.com/LinearBits/linear-erp/internal/platform/crud"
@@ -63,8 +64,9 @@ func (s *DefaultService) trackedReturnLines(ctx context.Context, lines []returnC
 }
 
 // restockReturnLines puts resellable lines back into the sale's warehouse with
-// the canonical return_restock movement, at the cost they left stock at.
-func (s *DefaultService) restockReturnLines(ctx context.Context, tenantID, companyID, returnID, returnNumber, warehouseID string, lines []returnCostLine) error {
+// the canonical return_restock movement, at the cost they left stock at. madeAt
+// is when a return without a connection was made, zero for any other.
+func (s *DefaultService) restockReturnLines(ctx context.Context, tenantID, companyID, returnID, returnNumber, warehouseID string, lines []returnCostLine, madeAt time.Time) error {
 	if len(lines) == 0 {
 		return nil
 	}
@@ -93,9 +95,10 @@ func (s *DefaultService) restockReturnLines(ctx context.Context, tenantID, compa
 		})
 	}
 	_, err := s.inventoryWrite.AtomicStockUpdate(ctx, plugincaps.StockUpdateRequest{
-		TenantID:  tenantID,
-		CompanyID: companyID,
-		Items:     items,
+		TenantID:   tenantID,
+		CompanyID:  companyID,
+		Items:      items,
+		HappenedAt: madeAt,
 	})
 	return err
 }

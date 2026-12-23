@@ -196,24 +196,38 @@ func (s *DefaultService) refuseCountedLater(ctx context.Context, resolved tenant
 	if len(products) == 0 {
 		return nil
 	}
-	const named = 5
-	names := make([]string, 0, named)
-	for _, id := range products[:min(named, len(products))] {
+	names, them, err := s.countedNames(ctx, products)
+	if err != nil {
+		return err
+	}
+	was := "was"
+	if len(products) > 1 {
+		was = "were"
+	}
+	return apperr.Conflict(fmt.Sprintf("%s %s counted later in another stock count. Count %s again, or take %s off this count.", names, was, them, them))
+}
+
+// countedNames names a few of the products for a refusal, and says how it goes
+// on about them: "it" or "them".
+func (s *DefaultService) countedNames(ctx context.Context, products []string) (names, them string, err error) {
+	const most = 5
+	named := make([]string, 0, most)
+	for _, id := range products[:min(most, len(products))] {
 		product, err := s.productSnapshot(ctx, id)
 		if err != nil {
-			return err
+			return "", "", err
 		}
-		names = append(names, snapshotName(product.Name, id))
+		named = append(named, snapshotName(product.Name, id))
 	}
-	slices.Sort(names)
-	list, was, them := strings.Join(names, ", "), "was", "it"
+	slices.Sort(named)
+	names, them = strings.Join(named, ", "), "it"
 	if len(products) > 1 {
-		was, them = "were", "them"
+		them = "them"
 	}
-	if more := len(products) - len(names); more > 0 {
-		list += fmt.Sprintf(" and %d more", more)
+	if more := len(products) - len(named); more > 0 {
+		names += fmt.Sprintf(" and %d more", more)
 	}
-	return apperr.Conflict(fmt.Sprintf("%s %s counted later in another stock count. Count %s again, or take %s off this count.", list, was, them, them))
+	return names, them, nil
 }
 
 // refuseSupersededStockCount refuses to post a count whose variance lines

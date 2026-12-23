@@ -192,6 +192,9 @@ func (s *DefaultService) AtomicStockUpdate(
 			// Every other movement moves at the current average cost; the
 			// movement records it (sales and returns post COGS from it).
 			movement := newStockMovement(resolved.TenantID, resolved.CompanyID, cmd, movedAt)
+			if req.HappenedAt.Before(movedAt) {
+				movement.HappenedAt = req.HappenedAt
+			}
 			movement.ProductName = stockMovementItemName(productNames, cmd)
 			movement.WarehouseName = warehouseNames[cmd.WarehouseID]
 			if parts := batchParts[stockMovementDedupKey(cmd)]; len(parts) > 0 {

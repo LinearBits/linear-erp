@@ -53,6 +53,8 @@ type AtomicStockUpdateRequest struct {
 	RequireEmptyStockHistory bool      `json:"-"`
 	OpeningBatchNumber       string    `json:"-"`
 	MovedAt                  time.Time `json:"-"`
+	// HappenedAt: see plugincaps.StockUpdateRequest.
+	HappenedAt time.Time `json:"-"`
 	// SerialsLocked says the transaction has locked every serial the lines name.
 	SerialsLocked bool `json:"-"`
 	MovementType  string

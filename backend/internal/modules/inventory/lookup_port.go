@@ -233,6 +233,7 @@ func (p stockPort) AtomicStockUpdate(ctx context.Context, req plugincaps.StockUp
 		Items:            stockUpdateItems(req.Items),
 		MeasureValuation: req.MeasureValuation,
 		MovedAt:          req.MovedAt,
+		HappenedAt:       req.HappenedAt,
 		SerialsLocked:    true,
 	})
 	if err != nil {
