@@ -36,12 +36,22 @@ import {
 } from '../lib/documents';
 import { actionDoneText } from '@erp/components/entityActions';
 import { creditNoteBlock } from '../lib/creditNote';
+import {
+  deliveryPath,
+  fulfilmentKey,
+  hasFulfilment,
+  isDeliverable,
+  loadFulfilment,
+  refreshAfterDelivery,
+} from '../lib/deliveries';
 import { linkQueries } from '../lib/documentLinks';
 import { errorText, withArticle } from '../lib/format';
 import { LINK_PERMISSION, loadLinks } from '../lib/linkedDocuments';
+import { DeliverSheet } from './DeliverSheet';
 import { DocumentActionSheet } from './DocumentActionSheet';
 import { DocumentButtons } from './DocumentButtons';
 import { DocumentInspector } from './DocumentInspector';
+import { FulfilmentBlock } from './FulfilmentBlock';
 import { CreditNoteSheet } from './CreditNoteSheet';
 import { IssueInvoiceSheet } from './IssueInvoiceSheet';
 import { PartInvoiceSheet } from './PartInvoiceSheet';
@@ -107,6 +117,7 @@ function DocumentScreen({
   const [crediting, setCrediting] = useState(false);
   const [invoicingPart, setInvoicingPart] = useState<'part' | 'all' | null>(null);
   const [issuing, setIssuing] = useState(false);
+  const [delivering, setDelivering] = useState(false);
   const busy = running !== null;
 
   const doc = useReviewResource(`entity:${requested.entity}:sales-doc:${id}`, (signal) =>
@@ -136,6 +147,17 @@ function DocumentScreen({
       : null,
     (signal) => loadLinks(queries, signal),
   );
+  const fulfilment = useReviewResource(
+    record && spec.kind === 'order' && hasFulfilment(record) && can('salesdelivery:view')
+      ? fulfilmentKey(id)
+      : null,
+    (signal) => loadFulfilment(id, '', signal),
+  );
+  const canDeliver =
+    !!record &&
+    isDeliverable(record) &&
+    can('salesdelivery:create') &&
+    !!fulfilment.data?.lines.some((line) => line.to_deliver > 0);
   const print = () => {
     if (paperRef.current) printElement(paperRef.current, record ? documentTitle(spec, record) : '');
   };
@@ -181,6 +203,7 @@ function DocumentScreen({
     if (!canCredit && crediting) setCrediting(false);
     if (!canInvoicePart && invoicingPart) setInvoicingPart(null);
     if (!shipsTracked && issuing) setIssuing(false);
+    if (fulfilment.data && !canDeliver && delivering) setDelivering(false);
     if (!mayEmail && confirmEmail) setConfirmEmail(false);
   }, [
     pendingStep,
@@ -191,6 +214,9 @@ function DocumentScreen({
     invoicingPart,
     shipsTracked,
     issuing,
+    fulfilment.data,
+    canDeliver,
+    delivering,
     mayEmail,
     confirmEmail,
   ]);
@@ -229,6 +255,7 @@ function DocumentScreen({
   const refresh = () => {
     doc.reload();
     if (queries.length) links.reload();
+    if (spec.kind === 'order') fulfilment.reload();
   };
 
   const run = async (action: ErpEntityAction) => {
@@ -306,6 +333,7 @@ function DocumentScreen({
           paymentPath={canPay ? recordPaymentPath(record, payment.balance) : null}
           canInvoicePart={canInvoicePart}
           canCredit={canCredit}
+          onDeliver={canDeliver ? () => setDelivering(true) : null}
           onPrint={print}
           onEmail={mayEmail && !emailing ? () => setConfirmEmail(true) : null}
           emailing={mayEmail && emailing}
@@ -345,6 +373,12 @@ function DocumentScreen({
             links={links.data ?? null}
             linksLoading={links.loading}
             onRetryLinks={links.reload}
+            fulfilment={
+              spec.kind === 'order' &&
+              (fulfilment.data || fulfilment.loading || fulfilment.error) ? (
+                <FulfilmentBlock read={fulfilment} />
+              ) : undefined
+            }
             footer={
               actions.length === 0 && spec.actions.length > 0 && !canPay && !canCredit ? (
                 <EmptyState
@@ -405,6 +439,27 @@ function DocumentScreen({
             const invoiceId = text(result?.['invoice_id']);
             if (invoiceId && can('invoices:view'))
               void navigate(documentPath('invoice', invoiceId));
+          }}
+        />
+      )}
+      {canDeliver && delivering && (
+        <DeliverSheet
+          orderId={id}
+          subtitle={[text(record['order_number']), text(record['customer_name'])]
+            .filter(Boolean)
+            .join(' · ')}
+          canSend={can('salesdelivery:edit')}
+          onClose={() => setDelivering(false)}
+          onSaved={(saved) => {
+            setDelivering(false);
+            toast.push(
+              saved.status === 'draft'
+                ? `Pick list ${saved.delivery_number} saved`
+                : `Delivery ${saved.delivery_number} sent`,
+              'success',
+            );
+            refreshAfterDelivery();
+            void navigate(deliveryPath(saved.delivery_id));
           }}
         />
       )}

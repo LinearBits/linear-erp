@@ -24,7 +24,7 @@ var defaultListColumnsByEntity = map[string][]string{
 	},
 	"salesorder": {
 		"id", "tenant_id", "company_id", "order_number", "customer_id", "customer_name",
-		"order_date", "total", "status", "payment_status", "created_at", "updated_at",
+		"order_date", "total", "status", "payment_status", "has_backorder", "created_at", "updated_at",
 		// raw_payload carries the rule decisions (logic_applied) the detail shows.
 		"approval_note", "raw_payload",
 	},

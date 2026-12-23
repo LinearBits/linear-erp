@@ -25,6 +25,8 @@ const TARGETS: Readonly<Record<string, SourceTarget>> = {
   fixed_asset: { module: 'assets', surface: 'register', noun: 'Fixed asset' },
   depreciation_entry: { module: 'assets', surface: 'depreciation', noun: 'Depreciation' },
   commission_entry: { module: 'commissions', surface: 'entries', noun: 'Commission' },
+  sales_delivery: { module: 'sales', surface: 'deliveries', noun: 'Delivery' },
+  sales_delivery_return: { module: 'sales', surface: 'deliveries', noun: 'Cancelled delivery' },
   sales_order: { module: 'sales', surface: 'orders', noun: 'Sales order' },
   customer: { module: 'customers', surface: 'directory', noun: 'Customer' },
 };

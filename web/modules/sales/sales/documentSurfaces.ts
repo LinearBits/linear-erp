@@ -1,10 +1,12 @@
 import { defineEntitySurface, type ErpEntityField } from '@erp/kit/entity';
 import { SALES_PAYMENT_TERMS } from './lib/composerFields';
+import { deliveryPaperLines } from './lib/deliveries';
 import { documentLines } from './lib/documents';
 import {
   CREDIT_NOTE_ACTIONS,
   INVOICE_ACTIONS,
   QUOTATION_ACTIONS,
+  SALES_DELIVERY_ACTIONS,
   SALES_ORDER_ACTIONS,
 } from './actions';
 import {
@@ -12,6 +14,7 @@ import {
   INVOICE_SOURCES,
   INVOICE_STATUSES,
   QUOTATION_STATUSES,
+  SALES_DELIVERY_STATUSES,
   SALES_ORDER_STATUSES,
 } from './statuses';
 
@@ -32,6 +35,27 @@ const documentItems: ErpEntityField = {
     toRow: (item) => {
       const [line] = documentLines({ items: [item] });
       return line ? { name: line.name, quantity: line.quantity, net: line.net } : {};
+    },
+  },
+};
+
+const deliveryItems: ErpEntityField = {
+  key: 'items',
+  label: 'Goods',
+  type: 'json',
+  column: false,
+  form: false,
+  readOnly: true,
+  rows: {
+    noun: 'line',
+    fields: [
+      { key: 'name', label: 'Item', type: 'text' },
+      { key: 'quantity', label: 'Qty', type: 'number' },
+      { key: 'units', label: 'Units', type: 'text' },
+    ],
+    toRow: (item) => {
+      const [line] = deliveryPaperLines({ items: [item] });
+      return line ? { name: line.name, quantity: line.quantity, units: line.units } : {};
     },
   },
 };
@@ -120,6 +144,7 @@ export const DOCUMENT_SURFACES = [
         column: true,
         options: SALES_ORDER_STATUSES,
       },
+      { key: 'has_backorder', label: 'Waiting for stock', type: 'boolean', column: false },
       documentItems,
       { key: 'subtotal', label: 'Subtotal', type: 'money', column: false },
       { key: 'discount_amount', label: 'Discount', type: 'money', column: false },
@@ -162,6 +187,67 @@ export const DOCUMENT_SURFACES = [
       { key: 'approval_note', label: 'Approval note', type: 'longtext', column: false },
       { key: 'notes', label: 'Notes', type: 'longtext', column: false },
       { key: 'internal_notes', label: 'Internal notes', type: 'longtext', column: false },
+    ],
+  }),
+  defineEntitySurface({
+    id: 'deliveries',
+    entity: 'SalesDelivery',
+    title: 'Deliveries',
+    noun: 'Delivery',
+    recordPage: 'delivery',
+    description:
+      'Goods sent for sales orders, from pick list to signed delivery note. Start one from its order.',
+    resource: 'salesdelivery',
+    titleField: 'delivery_number',
+    defaultSort: '-created_at',
+    searchFields: ['delivery_number', 'order_number', 'customer_name', 'tracking_number'],
+    statusTabs: ['draft', 'dispatched', 'delivered', 'cancelled'],
+    initialStatus: '',
+    invalidates: ['entity:SalesOrder:', 'entity:StockLevel:', 'sales:', 'inventory:'],
+    actions: SALES_DELIVERY_ACTIONS,
+    fields: [
+      { key: 'delivery_number', label: 'Delivery #', type: 'text', column: true },
+      { key: 'order_number', label: 'Order #', type: 'text', column: true },
+      { key: 'customer_name', label: 'Customer', type: 'text', column: true },
+      { key: 'created_at', label: 'Created', type: 'date', column: true },
+      { key: 'dispatched_at', label: 'Sent', type: 'date', column: true },
+      {
+        key: 'status',
+        label: 'Status',
+        type: 'enum',
+        column: true,
+        options: SALES_DELIVERY_STATUSES,
+      },
+      { key: 'carrier', label: 'Carrier', type: 'text', column: true },
+      { key: 'tracking_number', label: 'Tracking number', type: 'text', column: true },
+      deliveryItems,
+      {
+        key: 'sales_order_id',
+        label: 'Sales order',
+        type: 'ref',
+        refEntity: 'SalesOrder',
+        column: false,
+      },
+      {
+        key: 'customer_id',
+        label: 'Customer record',
+        type: 'ref',
+        refEntity: 'Customer',
+        column: false,
+      },
+      {
+        key: 'warehouse_id',
+        label: 'Ships from',
+        type: 'ref',
+        refEntity: 'Warehouse',
+        column: false,
+      },
+      { key: 'ship_to', label: 'Deliver to', type: 'longtext', column: false },
+      { key: 'delivered_at', label: 'Received', type: 'datetime', column: false },
+      { key: 'received_by', label: 'Received by', type: 'text', column: false },
+      { key: 'cancelled_at', label: 'Cancelled', type: 'datetime', column: false },
+      { key: 'cancel_reason', label: 'Why it was cancelled', type: 'longtext', column: false },
+      { key: 'notes', label: 'Notes', type: 'longtext', column: false },
     ],
   }),
   defineEntitySurface({

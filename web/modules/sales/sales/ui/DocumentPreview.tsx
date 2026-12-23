@@ -30,6 +30,34 @@ function usePaperScale() {
   return { viewport, page, scale };
 }
 
+/** A printed sheet on screen, scaled to the space it has or at its own size. */
+export function PaperFrame({
+  actualSize = false,
+  children,
+}: {
+  readonly actualSize?: boolean | undefined;
+  readonly children: ReactNode;
+}) {
+  const { viewport, page, scale } = usePaperScale();
+  return (
+    <div
+      role="region"
+      aria-label="Print preview"
+      ref={viewport}
+      className={cn('min-w-0 overflow-x-auto overscroll-x-contain', focusRing)}
+      tabIndex={actualSize ? 0 : undefined}
+    >
+      <div
+        ref={page}
+        className="erp-document-preview__page"
+        style={{ zoom: actualSize ? 1 : scale }}
+      >
+        {children}
+      </div>
+    </div>
+  );
+}
+
 export function DocumentPreview({
   record,
   total,
@@ -42,7 +70,6 @@ export function DocumentPreview({
   children: ReactNode;
 }) {
   const [mode, setMode] = useState<PreviewMode>('fit');
-  const { viewport, page, scale } = usePaperScale();
   const [search, setSearch] = useState('');
   const searchRef = useRef<HTMLInputElement>(null);
   const lines = useMemo(() => documentLines(record), [record]);
@@ -68,21 +95,7 @@ export function DocumentPreview({
         </span>
       </div>
       <div hidden={mode === 'items'} className="erp-document-preview__paper">
-        <div
-          role="region"
-          aria-label="Print preview"
-          ref={viewport}
-          className={cn('min-w-0 overflow-x-auto overscroll-x-contain', focusRing)}
-          tabIndex={mode === 'actual' ? 0 : undefined}
-        >
-          <div
-            ref={page}
-            className="erp-document-preview__page"
-            style={{ zoom: mode === 'fit' ? scale : 1 }}
-          >
-            {children}
-          </div>
-        </div>
+        <PaperFrame actualSize={mode === 'actual'}>{children}</PaperFrame>
       </div>
       {mode === 'items' && (
         <div className={cn(chromeText.sm, 'min-w-0')}>

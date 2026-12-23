@@ -47,3 +47,23 @@ export function shipLines(invoice: ErpRecord): readonly ShipLine[] {
     ];
   });
 }
+
+/**
+ * A draft invoice's lines with only what issuing it takes out of stock:
+ * `delivered` is what its order's deliveries sent and no invoice billed yet,
+ * by order line. Lines of one order line share it, the first line first.
+ */
+export function linesToShip(
+  invoice: ErpRecord,
+  delivered: ReadonlyMap<number, number> = new Map(),
+): readonly ShipLine[] {
+  const left = new Map(delivered);
+  const items = rawItems(invoice['items']) as readonly Record<string, unknown>[];
+  return shipLines(invoice).map((line) => {
+    const orderLine = Number(items[line.index]?.['sales_order_line'] ?? -1);
+    const covered = Math.min(left.get(orderLine) ?? 0, line.quantity);
+    if (covered <= 0) return line;
+    left.set(orderLine, (left.get(orderLine) ?? 0) - covered);
+    return { ...line, quantity: Math.round((line.quantity - covered) * 1e4) / 1e4 };
+  });
+}

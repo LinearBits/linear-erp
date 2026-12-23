@@ -2,12 +2,16 @@ import { useState } from 'react';
 import { Btn, chromeText, cn } from '@linearbits/sdk/ui';
 import type { ErpRecord } from '@erp/kit/entity';
 import { formatQuantity } from '@erp/kit/format';
-import { updateEntity } from '@erp-platform/api/client';
+import { getEntity, updateEntity } from '@erp-platform/api/client';
+import { useErpResource } from '@erp-platform/api/useErpResource';
 import { ErpFormError } from '@erp/components/ErpFormError';
+import { LoadFailed } from '@erp/components/HubParts';
 import { Sheet } from '@erp/components/Sheet';
+import { useErpCan } from '@erp/hooks/useErpSession';
 import { rawItems, text } from '../lib/documents';
 import { errorText } from '../lib/format';
-import { shipLines } from '../lib/shipLines';
+import { orderInvoiceLines } from '../lib/orderInvoicing';
+import { linesToShip } from '../lib/shipLines';
 import { ShipLineUnits, ShipWarehouse, useShipUnits } from './ShipUnits';
 
 /**
@@ -29,11 +33,21 @@ export function IssueInvoiceSheet({
   const [attempted, setAttempted] = useState(false);
   const [serverError, setServerError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const lines = shipLines(invoice);
+  const can = useErpCan();
+  const orderId = text(invoice['sales_order_id']);
+  const order = useErpResource(
+    orderId && can('sales_orders:view') ? `entity:SalesOrder:issue:${orderId}` : null,
+    (signal) => getEntity('SalesOrder', orderId, signal),
+  );
+  const waiting = order.loading && !order.data;
+  const lines = linesToShip(
+    invoice,
+    new Map(orderInvoiceLines(order.data ?? {}).map((line) => [line.index, line.delivered])),
+  );
   const ship = useShipUnits(lines, warehouse);
 
   const issue = async () => {
-    if (busy) return;
+    if (busy || waiting || order.error) return;
     setAttempted(true);
     if (!ship.ready) return;
     setBusy(true);
@@ -75,7 +89,12 @@ export function IssueInvoiceSheet({
           <Btn variant="quiet" disabled={busy} onClick={onClose}>
             Cancel
           </Btn>
-          <Btn variant="primary" loading={busy} onClick={() => void issue()}>
+          <Btn
+            variant="primary"
+            loading={busy}
+            disabled={waiting || !!order.error}
+            onClick={() => void issue()}
+          >
             Issue
           </Btn>
         </>
@@ -84,20 +103,31 @@ export function IssueInvoiceSheet({
       <div className="flex flex-col gap-3">
         {serverError && <ErpFormError>{serverError}</ErpFormError>}
         {confirm && <p className={cn(chromeText.sm, 'text-ink2')}>{confirm}</p>}
+        {order.error && (
+          <LoadFailed
+            title="Could not load what this order already had delivered."
+            error={order.error}
+            onRetry={order.reload}
+          />
+        )}
         {ship.failed}
         {attempted && ship.notReady && <ErpFormError>{ship.notReady}</ErpFormError>}
-        <ShipWarehouse
-          value={warehouse}
-          missing={attempted && ship.needsWarehouse}
-          onChange={setWarehouse}
-        />
+        {ship.choosing && (
+          <ShipWarehouse
+            value={warehouse}
+            missing={attempted && ship.needsWarehouse}
+            onChange={setWarehouse}
+          />
+        )}
         <ul aria-label="Tracked lines" className="m-0 flex list-none flex-col gap-2 p-0">
           {[...ship.units.values()].map(({ line }) => (
             <li key={line.index} className="rounded-[var(--radius)] border border-edge p-2.5">
               <div className="flex items-baseline justify-between gap-2">
                 <p className={cn(chromeText.sm, 'truncate font-medium text-ink')}>{line.name}</p>
                 <p className={cn(chromeText.xs, 'shrink-0 text-ink2 tabular-nums')}>
-                  {`Quantity ${formatQuantity(line.quantity)}`}
+                  {line.quantity > 0
+                    ? `Quantity ${formatQuantity(line.quantity)}`
+                    : 'Already delivered'}
                 </p>
               </div>
               <ShipLineUnits ship={ship} index={line.index} attempted={attempted} />

@@ -1,5 +1,5 @@
 import type { ReactNode, Ref } from 'react';
-import { Banknote, Copy, FileMinus, FileText, Mail, Pencil, Printer } from 'lucide-react';
+import { Banknote, Copy, FileMinus, FileText, Mail, Pencil, Printer, Truck } from 'lucide-react';
 import { Btn } from '@linearbits/sdk/ui';
 import { erpModulePath } from '@erp/erpPaths';
 import type { ErpEntityAction, ErpRecord } from '@erp/kit/entity';
@@ -27,6 +27,7 @@ export function DocumentButtons({
   paymentPath,
   canInvoicePart,
   canCredit,
+  onDeliver,
   onPrint,
   onEmail,
   emailing,
@@ -46,6 +47,8 @@ export function DocumentButtons({
   readonly paymentPath: string | null;
   readonly canInvoicePart: boolean;
   readonly canCredit: boolean;
+  /** Sends goods of an order; null when none are left to send or the role may not. */
+  readonly onDeliver: (() => void) | null;
   readonly onPrint: () => void;
   readonly onEmail: (() => void) | null;
   readonly emailing: boolean;
@@ -107,6 +110,16 @@ export function DocumentButtons({
         <ButtonLink to={paymentPath} variant="primary" icon={<Banknote className="size-3.5" />}>
           Record payment
         </ButtonLink>
+      )}
+      {onDeliver && (
+        <Btn
+          variant="ghost"
+          icon={<Truck className="size-3.5" />}
+          disabled={busy}
+          onClick={onDeliver}
+        >
+          Deliver
+        </Btn>
       )}
       {canInvoicePart && (
         <Btn

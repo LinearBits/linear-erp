@@ -86,7 +86,10 @@ const S = {
   },
 } satisfies Record<string, CSSProperties>;
 
-interface PaperCompany {
+/** The sheet's styles, for the other papers printed the same way. */
+export { MUTED, RULE, S as PAPER };
+
+export interface PaperCompany {
   readonly name: string;
   readonly legalName: string;
   readonly lines: readonly string[];
@@ -117,7 +120,13 @@ export function paperCompany(
   };
 }
 
-function Meta({ label, children }: { readonly label: string; readonly children: ReactNode }) {
+export function Meta({
+  label,
+  children,
+}: {
+  readonly label: string;
+  readonly children: ReactNode;
+}) {
   if (!children) return null;
   return (
     <div style={{ textAlign: 'end' }}>
@@ -147,6 +156,31 @@ function TotalRow({
       <td style={{ ...cell, color: strong ? INK : MUTED }}>{label}</td>
       <td style={{ ...cell, ...S.num }}>{value}</td>
     </tr>
+  );
+}
+
+/** The sender on a printed document: logo, name, address and tax id. */
+export function CompanyBlock({ company }: { readonly company: PaperCompany }) {
+  return (
+    <div style={{ minWidth: 0 }}>
+      {company.logoUrl && (
+        <img
+          src={company.logoUrl}
+          alt=""
+          style={{ maxHeight: 44, maxWidth: 160, objectFit: 'contain', marginBottom: 8 }}
+        />
+      )}
+      <p style={S.company}>{company.name}</p>
+      {company.legalName && company.legalName !== company.name && (
+        <p style={S.small}>{company.legalName}</p>
+      )}
+      {company.lines.map((line, index) => (
+        <p key={index} style={S.small}>
+          {line}
+        </p>
+      ))}
+      {company.taxId && <p style={S.small}>{`Tax ID ${company.taxId}`}</p>}
+    </div>
   );
 }
 
@@ -203,25 +237,7 @@ export const DocumentPaper = forwardRef<
         </div>
       )}
       <div style={S.row}>
-        <div style={{ minWidth: 0 }}>
-          {company.logoUrl && (
-            <img
-              src={company.logoUrl}
-              alt=""
-              style={{ maxHeight: 44, maxWidth: 160, objectFit: 'contain', marginBottom: 8 }}
-            />
-          )}
-          <p style={S.company}>{company.name}</p>
-          {company.legalName && company.legalName !== company.name && (
-            <p style={S.small}>{company.legalName}</p>
-          )}
-          {company.lines.map((line, index) => (
-            <p key={index} style={S.small}>
-              {line}
-            </p>
-          ))}
-          {company.taxId && <p style={S.small}>{`Tax ID ${company.taxId}`}</p>}
-        </div>
+        <CompanyBlock company={company} />
         <div style={{ display: 'flex', flexDirection: 'column', gap: 6, alignItems: 'flex-end' }}>
           <p style={S.docTitle}>{spec.title}</p>
           <Meta label="Number">{documentNumber(spec, record) || 'Not numbered yet'}</Meta>

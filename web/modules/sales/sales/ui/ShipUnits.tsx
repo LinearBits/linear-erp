@@ -90,6 +90,8 @@ export function useShipUnits(lines: readonly ShipLine[], warehouseId: string) {
   return {
     units,
     tracked: tracked.length > 0,
+    /** Whether any tracked line still has units to choose. */
+    choosing: shipping.length > 0,
     needsWarehouse,
     failed: flags.failed,
     loadError: sellable.error,
@@ -108,18 +110,20 @@ export function useShipUnits(lines: readonly ShipLine[], warehouseId: string) {
 export function ShipWarehouse({
   value,
   missing,
+  hint = 'The serial numbers and batches below are the ones it holds.',
   onChange,
 }: {
   readonly value: string;
   /** Tracked goods ship and no warehouse was chosen. */
   readonly missing: boolean;
+  readonly hint?: string | undefined;
   readonly onChange: (id: string) => void;
 }) {
   return (
     <Field
       label={SHIP_FROM_WAREHOUSE.label}
       required
-      hint="The serial numbers and batches below are the ones it holds."
+      hint={hint}
       error={missing ? 'Choose the warehouse the goods ship from.' : undefined}
     >
       <RefPicker

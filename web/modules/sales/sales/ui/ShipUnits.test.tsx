@@ -7,13 +7,23 @@ import { CreditNoteSheet } from './CreditNoteSheet';
 import { IssueInvoiceSheet } from './IssueInvoiceSheet';
 import { PartInvoiceSheet } from './PartInvoiceSheet';
 
+// Its phone and 3 of its 5 milk were delivered and are not invoiced yet.
+const DELIVERED_ORDER = {
+  id: 'so-1',
+  items: [
+    { product_id: 'phone', product_name: 'Phone', quantity: 1, delivered_quantity: 1 },
+    { product_id: 'milk', product_name: 'Milk', quantity: 5, delivered_quantity: 3 },
+  ],
+};
+
 const { call, updateEntity } = vi.hoisted(() => ({ call: vi.fn(), updateEntity: vi.fn() }));
 const WAREHOUSE = { id: 'main', name: 'Main', is_active: true, is_default: true };
 
 vi.mock('@erp-platform/api/client', () => ({
   callErpFunction: call,
   updateEntity,
-  getEntity: () => Promise.resolve(WAREHOUSE),
+  getEntity: (entity: string) =>
+    Promise.resolve(entity === 'SalesOrder' ? DELIVERED_ORDER : WAREHOUSE),
   listEntities: () => Promise.resolve({ items: [WAREHOUSE], total: 1 }),
   fetchEntitiesById: (entity: string, ids: readonly string[]) =>
     Promise.resolve(
@@ -162,6 +172,58 @@ describe('choosing the serials and batches a document ships', () => {
         ],
       },
       'then',
+    );
+  });
+
+  it('bills delivered goods without choosing their units again', async () => {
+    const onCreated = vi.fn();
+    show(<PartInvoiceSheet order={DELIVERED_ORDER} onClose={vi.fn()} onCreated={onCreated} />);
+    const quantity = (name: string) =>
+      (screen.getByRole('textbox', { name: `Quantity to invoice, ${name}` }) as HTMLInputElement)
+        .value;
+    expect([quantity('Phone'), quantity('Milk')]).toEqual(['1', '3']);
+    await waitFor(() => expect(screen.queryByRole('checkbox', { name: 'P1' })).toBeNull());
+
+    fireEvent.click(screen.getByRole('button', { name: 'Everything open' }));
+    expect(quantity('Milk')).toBe('5');
+    // Only the 2 milk still in stock are chosen, from the earliest batch.
+    const batch = await screen.findByRole('textbox', { name: 'Quantity from batch M1, Milk' });
+    expect((batch as HTMLInputElement).value).toBe('2');
+    fireEvent.click(screen.getByRole('button', { name: 'Create invoice' }));
+    await waitFor(() => expect(onCreated).toHaveBeenCalled());
+    expect(call).toHaveBeenLastCalledWith('invoiceSalesOrder', {
+      sales_order_id: 'so-1',
+      warehouse_id: 'main',
+      lines: [
+        { line: 0, quantity: 1 },
+        { line: 1, quantity: 5, batches: [{ batch_number: 'M1', quantity: 2 }] },
+      ],
+    });
+  });
+
+  it('issues a draft that names other units than the ones delivered', async () => {
+    const onIssued = vi.fn();
+    show(
+      <IssueInvoiceSheet
+        invoice={{
+          id: 'inv-1',
+          sales_order_id: 'so-1',
+          warehouse_id: 'main',
+          items: [{ ...ITEMS[0], sales_order_line: 0, serial_numbers: ['P2'] }],
+        }}
+        confirm={undefined}
+        onClose={vi.fn()}
+        onIssued={onIssued}
+      />,
+    );
+    expect(await screen.findByText('Already delivered')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Issue' }));
+    await waitFor(() => expect(onIssued).toHaveBeenCalled());
+    expect(updateEntity).toHaveBeenCalledWith(
+      'Invoice',
+      'inv-1',
+      { status: 'sent', warehouse_id: 'main', items: [{ ...ITEMS[0], sales_order_line: 0 }] },
+      undefined,
     );
   });
 

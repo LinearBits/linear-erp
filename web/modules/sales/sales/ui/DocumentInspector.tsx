@@ -18,7 +18,8 @@ export interface LinkedGroup {
   readonly denied?: boolean;
 }
 
-function Block({
+/** One titled group in a document's side panel. */
+export function Block({
   title,
   actions,
   children,
@@ -41,7 +42,14 @@ function Block({
   );
 }
 
-function SideRow({ label, children }: { readonly label: string; readonly children: ReactNode }) {
+/** A label and its value in a `Block`. */
+export function SideRow({
+  label,
+  children,
+}: {
+  readonly label: string;
+  readonly children: ReactNode;
+}) {
   return (
     <div className="flex min-w-0 items-baseline justify-between gap-3">
       <dt className={cn(chromeText.xs, 'text-ink3')}>{label}</dt>
@@ -77,6 +85,7 @@ export function DocumentInspector({
   links,
   linksLoading,
   onRetryLinks,
+  fulfilment,
   footer,
 }: {
   readonly id: string;
@@ -94,6 +103,8 @@ export function DocumentInspector({
   readonly links: readonly LinkedGroup[] | null;
   readonly linksLoading: boolean;
   readonly onRetryLinks: () => void;
+  /** How far an order's goods have got. */
+  readonly fulfilment?: ReactNode;
   readonly footer?: ReactNode;
 }) {
   const customerId = text(record['customer_id']);
@@ -115,6 +126,8 @@ export function DocumentInspector({
           <SideRow label="Tax">{money(totals.tax)}</SideRow>
         </dl>
       </Block>
+
+      {fulfilment}
 
       {payment && (
         <Block

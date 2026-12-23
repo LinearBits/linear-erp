@@ -7,11 +7,19 @@ export interface OrderInvoiceLine {
   readonly ordered: number;
   readonly invoiced: number;
   readonly open: number;
+  /** Delivered and not invoiced: billed without leaving stock again. */
+  readonly delivered: number;
   readonly productId: string;
   readonly variantId: string;
 }
 
 const EPSILON = 0.00005;
+
+/** What an order line's deliveries sent that no invoice has billed (the server keeps both counts). */
+export function deliveredNotInvoiced(item: Readonly<Record<string, unknown>>): number {
+  const left = num(item['delivered_quantity']) - num(item['delivered_invoiced_quantity']);
+  return left < EPSILON ? 0 : Math.round(left * 1e4) / 1e4;
+}
 
 /** The order's lines with what is left to invoice (finance keeps `invoiced_quantity`). */
 export function orderInvoiceLines(order: Record<string, unknown>): readonly OrderInvoiceLine[] {
@@ -32,6 +40,7 @@ export function orderInvoiceLines(order: Record<string, unknown>): readonly Orde
       ordered,
       invoiced,
       open: open < EPSILON ? 0 : open,
+      delivered: deliveredNotInvoiced(item),
       productId: text(item['product_id']),
       variantId: text(item['product_variant_id']) || text(item['variant_id']),
     };
@@ -45,8 +54,9 @@ export function hasOpenLines(lines: readonly OrderInvoiceLine[]): boolean {
 
 /** A quantity error per line, by line index; empty when the draft can be sent. */
 export function checkPartDraft(
-  lines: readonly OrderInvoiceLine[],
+  lines: readonly Pick<OrderInvoiceLine, 'index' | 'open'>[],
   draft: Readonly<Record<number, string>>,
+  verb = 'invoice',
 ): { readonly lineErrors: Readonly<Record<number, string>>; readonly formError: string | null } {
   const lineErrors: Record<number, string> = {};
   let any = false;
@@ -57,7 +67,7 @@ export function checkPartDraft(
     if (!Number.isFinite(value) || value < 0)
       lineErrors[line.index] = 'Enter a quantity of 0 or more.';
     else if (value > line.open + EPSILON)
-      lineErrors[line.index] = `Only ${line.open} left to invoice.`;
+      lineErrors[line.index] = `Only ${line.open} left to ${verb}.`;
     else if (value > 0) any = true;
   }
   return {
@@ -92,5 +102,15 @@ export function partInvoiceRequest(
 export function fullPartDraft(lines: readonly OrderInvoiceLine[]): Record<number, string> {
   return Object.fromEntries(
     lines.map((line) => [line.index, line.open > 0 ? String(line.open) : '']),
+  );
+}
+
+/** What was delivered and not invoiced yet, on each line still open. */
+export function deliveredPartDraft(lines: readonly OrderInvoiceLine[]): Record<number, string> {
+  return Object.fromEntries(
+    lines.map((line) => {
+      const part = Math.min(line.open, line.delivered);
+      return [line.index, part > 0 ? String(part) : ''];
+    }),
   );
 }

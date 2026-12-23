@@ -37,9 +37,9 @@ export function DocumentActionSheet({
       footer={
         <>
           <Btn variant="quiet" disabled={busy} onClick={onClose}>
-            Cancel
+            {action.danger ? 'Keep it' : 'Cancel'}
           </Btn>
-          <Btn variant="primary" loading={busy} onClick={onRun}>
+          <Btn variant={action.danger ? 'danger' : 'primary'} loading={busy} onClick={onRun}>
             {action.label}
           </Btn>
         </>
