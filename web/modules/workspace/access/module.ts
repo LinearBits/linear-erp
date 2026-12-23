@@ -2,6 +2,7 @@ import {
   Activity,
   Building2,
   ChartArea,
+  ClipboardCheck,
   Grid3x3,
   KeyRound,
   KeySquare,
@@ -24,7 +25,8 @@ import { defineModule } from '@linearbits/sdk';
  * People and access (linear-erp `domains/hr` access hub, company hub and
  * workspace settings, and `domains/auth`): who can open the workspace and
  * with which role (people, role assignments, one page per member), the roles
- * themselves (permission matrix, role templates), signed-in sessions, API
+ * themselves (permission matrix, role templates), the access review with the
+ * permissions one person should not hold together, signed-in sessions, API
  * keys, webhooks and their delivery log, and workspace administration
  * (companies, usage, integrations, billing, security, single sign-on). Identity stays with LinearBits: a person
  * opens the workspace from their LinearBits account, matched by email.
@@ -75,6 +77,13 @@ export default defineModule({
       permission: 'roles:view',
       icon: Grid3x3,
       load: () => import('./pages/PermissionMatrixPage'),
+    },
+    {
+      path: 'review',
+      title: 'Access review',
+      permission: 'access_control:manage',
+      icon: ClipboardCheck,
+      load: () => import('./pages/AccessReviewPage'),
     },
     {
       path: 'role-templates',

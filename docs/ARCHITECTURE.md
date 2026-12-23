@@ -344,6 +344,12 @@ The server applies them to lists, counts, exports, dashboards and function calls
 - Nobody gives or edits a role that reaches further than the role that lets them do it.
 - A PIN sign-in at a till works by the till role of its tier (cashier, supervisor or manager). It keeps to the branches of the role that lets the person work that till, and the **Fields** and **Never allow** rules of the person's own roles hold there too.
 
+### Keeping duties apart
+
+[`auth/duties`](../backend/internal/modules/auth/duties) holds the pairs of permissions one person should not have together, such as adding a supplier and paying it. Every company starts with the pairs in `startingPairs`, which warn; an administrator switches one off or adds their own (**Access review**, then **Kept apart**). Whoever gives a role or writes one is warned, never stopped. The same page lists who holds which pair, and keeps each review an administrator signed off with the list as it was that day.
+
+Somebody who is away can name a stand-in for their approvals (**Approvals**, then **Stand-ins**). [`approvalchain`](../backend/internal/platform/approvalchain) lets the stand-in decide what waits for them between two days, and nothing else.
+
 ## Web structure
 
 The React code has no build of its own. The host mounts it through path aliases:

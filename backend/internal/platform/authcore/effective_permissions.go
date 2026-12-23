@@ -102,6 +102,15 @@ func GrantedActions(row map[string]bool) []string {
 	return out
 }
 
+// PermissionsAllow reads one permission out of a map EffectivePermissions made.
+func PermissionsAllow(permissions map[string]map[string]bool, resource string, action Action) bool {
+	row, named := permissions[NormalizeResource(resource)]
+	if !named {
+		row = permissions["*"]
+	}
+	return rowAllows(row, string(action))
+}
+
 func rowAllows(row map[string]bool, action string) bool {
 	if allowed, named := row[action]; named {
 		return allowed

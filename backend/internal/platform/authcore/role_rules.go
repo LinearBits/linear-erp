@@ -97,7 +97,7 @@ func NormalizeRoleRules(rules RoleRules) (RoleRules, error) {
 	slices.Sort(out.OwnRecords)
 	for _, rule := range rules.Fields {
 		rule.Resource, rule.Field = NormalizeResource(rule.Resource), strings.ToLower(strings.TrimSpace(rule.Field))
-		if !knownRuleResource(rule.Resource) {
+		if !KnownResource(rule.Resource) {
 			return out, ruleError("field_rules", fmt.Sprintf("%q is not a record type", rule.Resource))
 		}
 		if !ruleFieldPattern.MatchString(rule.Field) || fixedFields[rule.Field] {
@@ -120,7 +120,7 @@ func NormalizeRoleRules(rules RoleRules) (RoleRules, error) {
 			rule.Resource = NormalizeResource(rule.Resource)
 		}
 		action := NormalizeAction(strings.TrimSpace(rule.Action))
-		if rule.Resource != "*" && !knownRuleResource(rule.Resource) {
+		if rule.Resource != "*" && !KnownResource(rule.Resource) {
 			return out, ruleError("restrictions", fmt.Sprintf("%q is not a record type", rule.Resource))
 		}
 		if !slices.Contains(ruleActions, action) {
@@ -148,9 +148,9 @@ func sortRoleRules(rules *RoleRules) {
 	})
 }
 
-// knownRuleResource reports whether a rule on resource can match anything: a
+// KnownResource reports whether a rule on resource can match anything: a
 // name of the permission catalog, or a registered entity.
-func knownRuleResource(resource string) bool {
+func KnownResource(resource string) bool {
 	if resource == "" {
 		return false
 	}

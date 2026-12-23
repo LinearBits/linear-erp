@@ -9,6 +9,7 @@ import (
 	"github.com/LinearBits/linear-erp/internal/domain/events"
 	"github.com/LinearBits/linear-erp/internal/modules/auth/authevents"
 	"github.com/LinearBits/linear-erp/internal/modules/auth/credentials"
+	"github.com/LinearBits/linear-erp/internal/modules/auth/duties"
 	"github.com/LinearBits/linear-erp/internal/modules/auth/mfa"
 	"github.com/LinearBits/linear-erp/internal/modules/auth/preferences"
 	"github.com/LinearBits/linear-erp/internal/modules/auth/rbac"
@@ -36,6 +37,7 @@ type Services struct {
 	Session     *session.Service
 	MFA         *mfa.Service
 	RBAC        *rbac.Service
+	Duties      *duties.Service
 	Preferences *preferences.Service
 
 	// UserCRUD serves the generic User entity (with auth's create/update hooks).
@@ -180,6 +182,7 @@ func NewServices(deps pluginkit.ServiceDeps, userRepo authrepo.UserRepository, o
 		Audit:           auditWriter,
 		Tokens:          deps.JWT,
 	})
+	s.Duties = duties.New(deps.DB, deps.TxMgr, crudPort)
 	s.Session = session.NewService(session.Deps{
 		JWT:          deps.JWT,
 		RefreshStore: o.refreshStore,

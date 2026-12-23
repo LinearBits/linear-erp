@@ -16,6 +16,7 @@ import {
 } from '../lib/roleRules';
 import { RoleFieldsTab } from '../ui/RoleFieldsTab';
 import { RoleNeverTab } from '../ui/RoleNeverTab';
+import { PairWarning } from '../ui/PairWarning';
 import { RolePermissionsTab } from '../ui/RolePermissionsTab';
 import { RoleRecordsTab } from '../ui/RoleRecordsTab';
 
@@ -47,6 +48,7 @@ export function refreshRoles(): void {
 /** Changes what a custom role allows, whose records it reaches, and what it hides. */
 export function RoleEditor({
   roleId,
+  baseRoleType,
   baseLabel,
   settings,
   onSaved,
@@ -54,6 +56,7 @@ export function RoleEditor({
   onDirtyChange,
 }: {
   readonly roleId: string;
+  readonly baseRoleType: string;
   readonly baseLabel: string;
   readonly settings: RoleSettings;
   readonly onSaved: () => void;
@@ -112,6 +115,14 @@ export function RoleEditor({
       {tab === 'records' && <RoleRecordsTab {...shared} />}
       {tab === 'fields' && <RoleFieldsTab {...shared} />}
       {tab === 'never' && <RoleNeverTab {...shared} />}
+      <PairWarning
+        who="Whoever holds this role"
+        question={{
+          base_role_type: baseRoleType,
+          permissions: draft.permissions,
+          restrictions: draft.never,
+        }}
+      />
       <div className="flex flex-wrap items-center gap-2 border-t border-edge pt-2.5">
         <Btn
           variant="primary"

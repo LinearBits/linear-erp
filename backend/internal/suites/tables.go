@@ -13,6 +13,8 @@ var tableOwners = map[string]string{
 	"ai_usage_monthly":                             "ai",
 	"company_api_keys":                             "apikeys",
 	"record_attachments":                           "attachments",
+	"access_reviews":                               "auth",
+	"permission_pairs":                             "auth",
 	"auth_tokens":                                  "auth",
 	"auth_totp_used_steps":                         "auth",
 	"permissions":                                  "auth",

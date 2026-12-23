@@ -27,6 +27,7 @@ import {
   useRoleChoices,
   type RoleChoice,
 } from '../lib/roleChoices';
+import { PairWarning } from '../ui/PairWarning';
 import { BranchesField } from '../ui/RoleChecklist';
 
 export interface PersonOption {
@@ -281,6 +282,12 @@ export function AssignRoleSheet({
             {`Custom roles could not load. ${choices.customError}`}
           </p>
         )}
+        <PairWarning
+          who="They"
+          question={
+            open && target && chosen ? { user_id: target.id, roles: [roleGrant(chosen)] } : null
+          }
+        />
         <BranchesField
           picked={branches}
           needed={chosen?.needsBranches ?? false}

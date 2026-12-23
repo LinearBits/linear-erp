@@ -23,6 +23,7 @@ import {
 } from '../lib/roleRules';
 import { DetailList } from '../ui/DetailList';
 import { GrantList } from '../ui/GrantList';
+import { PairWarning } from '../ui/PairWarning';
 import { refreshRoles, RoleEditor } from './RoleEditor';
 
 interface RoleAccess {
@@ -193,6 +194,7 @@ export function RoleDetail({
       {editing && settings ? (
         <RoleEditor
           roleId={roleId}
+          baseRoleType={base}
           baseLabel={baseLabel}
           settings={settings}
           onDirtyChange={onDirtyChange}
@@ -217,7 +219,13 @@ export function RoleDetail({
               ))}
             </div>
           ) : settings ? (
-            <CustomGrants settings={settings} baseLabel={baseLabel} />
+            <>
+              <CustomGrants settings={settings} baseLabel={baseLabel} />
+              <PairWarning
+                who="Whoever holds this role"
+                question={{ roles: [{ role_type: base, role_id: roleId }] }}
+              />
+            </>
           ) : lines.length === 0 ? (
             <p className="text-ink3">
               A built-in role: its access is set by LinearBits and is the same in every workspace.
