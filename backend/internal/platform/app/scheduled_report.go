@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"maps"
 	"strings"
 	"time"
 
@@ -74,7 +75,9 @@ func (r *scheduledReportRunner) Run(ctx context.Context, cfg jobs.ScheduledRepor
 			AsOfDate:  dateTo,
 		})
 		if resp != nil {
-			data = map[string]any{"rows": resp.Data["rows"], "total_value": resp.TotalValue}
+			figures := map[string]any{"total_value": resp.TotalValue}
+			maps.Copy(figures, resp.Data)
+			data = figures
 		}
 	case "transaction_report":
 		var resp *plugincaps.TransactionReportResponse
@@ -84,7 +87,7 @@ func (r *scheduledReportRunner) Run(ctx context.Context, cfg jobs.ScheduledRepor
 			PeriodEnd:   dateTo,
 		})
 		if resp != nil {
-			data = map[string]any{"rows": resp.Transactions}
+			data = map[string]any{"rows": resp.Transactions, "incomplete": resp.Incomplete}
 		}
 	default:
 		err = fmt.Errorf("unknown scheduled report type %q", reportType)
