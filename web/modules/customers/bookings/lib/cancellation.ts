@@ -87,7 +87,9 @@ export function cancellationText(c: Cancellation): string {
       `${back} was given back on ${paper} ${c.settled_number ?? ''}`.trim() + `, of the ${billed}.`
     );
   }
-  if (c.billed > 0) return `Nothing is given back of the ${billed}.`;
+  if (c.billed > 0) {
+    return `${c.give_back > 0 ? `${back} was` : 'Nothing is'} given back of the ${billed}.`;
+  }
   return `The fee of ${keep} was let go.`;
 }
 
@@ -96,15 +98,17 @@ export function outcomes(c: Cancellation): readonly Outcome[] {
   if (c.status === 'waived') return c.settled_by ? [] : ['reopen'];
   if (c.status !== 'open' || !c.way) return [];
   if (c.way === 'fee_invoice') return ['apply', 'forgive'];
+  if (c.give_back <= 0) return ['apply', 'forgive'];
   return c.keep > 0 ? ['apply', 'forgive', 'close'] : ['apply', 'close'];
 }
 
 export function outcomeLabel(c: Cancellation, outcome: Outcome): string {
   switch (outcome) {
     case 'apply':
-      return c.way === 'fee_invoice'
-        ? `Charge ${formatMoney(c.keep, c.currency)}`
-        : `Give ${formatMoney(c.give_back, c.currency)} back`;
+      if (c.way === 'fee_invoice') return `Charge ${formatMoney(c.keep, c.currency)}`;
+      return c.give_back > 0
+        ? `Give ${formatMoney(c.give_back, c.currency)} back`
+        : `Keep ${formatMoney(c.keep, c.currency)}`;
     case 'forgive':
       return c.way === 'fee_invoice' ? 'Let the fee go' : 'Give all of it back';
     case 'close':
@@ -116,7 +120,8 @@ export function outcomeLabel(c: Cancellation, outcome: Outcome): string {
 
 /** Whether the decision pays money back at the till. */
 export function returnsAtTill(c: Cancellation, outcome: Outcome): boolean {
-  return c.way === 'sale_return' && (outcome === 'apply' || outcome === 'forgive');
+  if (c.way !== 'sale_return') return false;
+  return outcome === 'forgive' || (outcome === 'apply' && c.give_back > 0);
 }
 
 /** The permission a decision needs beyond editing the booking. */

@@ -57,7 +57,9 @@ func TestAfterCancellation(t *testing.T) {
 		{"its credit note voided", "waived", "fee_invoice", "i", 10, invoice, line, true, "settled"},
 		{"credited", "open", "", "", 5, invoice, line, false, "settled"},
 		{"credit note voided", "settled", "credit_note", "note", 5, invoice, line, true, "open"},
-		{"another credit note voided", "settled", "credit_note", "other", 5, invoice, line, true, unchanged},
+		{"another credit note voided", "settled", "credit_note", "other", 5, invoice, line, true, "open"},
+		{"credit note voided after nothing was left to give", "settled", "", "", 5, invoice, line, true, "open"},
+		{"credit note voided after it was closed by hand", "waived", "", "", 5, invoice, line, true, unchanged},
 		{"returned at the till", "open", "", "", 5, sale, line, false, "settled"},
 	}
 	for _, c := range cases {

@@ -109,7 +109,9 @@ func afterCancellation(appt map[string]any, field string, src plugincaps.Billing
 	switch {
 	case claim && kind == settledByFeeInvoice && cancellationStatus(appt) == cancellationWaived:
 		return map[string]any{"cancellation_status": cancellationSettled}
-	case claim && kind == settledByCreditNote && conv.AsString(appt["cancellation_document_id"]) == rev.Ref:
+	case claim && kind != settledByFeeInvoice && cancellationStatus(appt) == cancellationSettled:
+		// More of the document stands again than was decided, whichever of its
+		// credit notes went.
 		return map[string]any{"cancellation_status": cancellationOpen, "cancellation_settled_by": nil, "cancellation_document_id": nil, "cancellation_note": nil}
 	case claim:
 		return nil
@@ -235,7 +237,7 @@ func (s *Service) cancellation(ctx context.Context, appt map[string]any, lock bo
 	d := money.Decimals(doc.Currency)
 	keep := math.Min(doc.Net, math.Max(fee, doc.Net*(100-conv.ToFloat64(appt["cancellation_refund_percent"]))/100))
 	out.Currency, out.DocumentNumber, out.Billed = doc.Currency, doc.Number, doc.Net
-	out.GiveBack = money.Round(math.Max(0, math.Min(doc.Left, doc.Net-keep)), d)
+	out.GiveBack = money.Round(math.Max(0, doc.Left-keep), d)
 	out.Keep = money.Round(doc.Left-out.GiveBack, d)
 	if out.Status != cancellationOpen {
 		out.GiveBack, out.Keep = money.Round(doc.Net-doc.Left, d), doc.Left

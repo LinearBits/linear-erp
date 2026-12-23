@@ -28,7 +28,7 @@ function doneText(c: Cancellation, outcome: Outcome): string {
   if (outcome === 'reopen') return 'Open to decide again';
   if (outcome === 'close') return 'Nothing is given back';
   if (c.way === 'fee_invoice') return outcome === 'apply' ? 'Fee charged' : 'Fee let go';
-  return 'Given back';
+  return outcome === 'apply' && c.give_back <= 0 ? 'Kept' : 'Given back';
 }
 
 function SettleStep({
@@ -87,13 +87,15 @@ function SettleStep({
       aria-label={label}
       onSubmit={(e) => void submit(e)}
     >
-      {outcome === 'apply' && cancellation.way !== 'sale_return' && (
-        <p className={cn(chromeText.xs, 'm-0 text-ink3')}>
-          {cancellation.way === 'fee_invoice'
-            ? 'This sends the customer’s account an invoice with the fee, plus any tax you charge on it.'
-            : 'This issues a credit note. If the invoice was already paid, pay the credit back next.'}
-        </p>
-      )}
+      {outcome === 'apply' &&
+        (cancellation.way === 'fee_invoice' ||
+          (cancellation.way === 'credit_note' && cancellation.give_back > 0)) && (
+          <p className={cn(chromeText.xs, 'm-0 text-ink3')}>
+            {cancellation.way === 'fee_invoice'
+              ? 'This sends the customer’s account an invoice with the fee, plus any tax you charge on it.'
+              : 'This issues a credit note. If the invoice was already paid, pay the credit back next.'}
+          </p>
+        )}
       {returnsAtTill(cancellation, outcome) && (
         <>
           <OpenTillField

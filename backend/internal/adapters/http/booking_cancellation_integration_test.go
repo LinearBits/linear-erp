@@ -191,19 +191,19 @@ func TestBookingCancellation_FeeInvoice(t *testing.T) {
 	if again.SettledID == invoice || again.SettledID == "" {
 		t.Fatalf("charged on %q", again.SettledID)
 	}
-	note := f.credit(again.SettledID)
+	note := f.credit(again.SettledID, 25)
 	f.stored("fee credited", id, "waived", "fee_invoice")
 	f.void(note)
 	f.stored("credit voided", id, "settled", "fee_invoice")
 }
 
-func (f *cancellationFlow) credit(invoiceID string) string {
+func (f *cancellationFlow) credit(invoiceID string, amount float64) string {
 	f.t.Helper()
 	note, err := f.finance.Invoices().Create(f.scope, map[string]any{
 		"invoice_type": "credit_note", "status": "sent", "customer_id": f.guest, "credited_invoice_id": invoiceID,
-		"items": []any{map[string]any{"description": "Fee let go", "quantity": 1, "unit_price": 25, "credited_invoice_line": 0}},
+		"items": []any{map[string]any{"description": "Given back", "quantity": 1, "unit_price": amount, "credited_invoice_line": 0}},
 	})
-	f.must("credit the fee", err)
+	f.must("credit the line", err)
 	return conv.AsString(note["id"])
 }
 
@@ -249,6 +249,19 @@ func TestBookingCancellation_BilledGivesBackTheRest(t *testing.T) {
 	if n := f.count(`invoices WHERE invoice_type = 'credit_note'`); n != 1 {
 		t.Fatalf("%d credit notes", n)
 	}
+
+	// Someone gives 10 more back by hand and takes that back: what the rule
+	// keeps is still covered, so nothing more goes out.
+	extra := f.credit(invoice, 10)
+	f.stored("more given back", id, "settled", "credit_note")
+	f.void(extra)
+	f.stored("extra voided", id, "open", "")
+	if left := f.post("getBookingCancellation", map[string]any{"id": id}); left["give_back"] != 0.0 || left["keep"] != 60.0 {
+		t.Fatalf("after the extra note = %v", left)
+	}
+	_, err := f.settle(id, "apply", "")
+	f.must("settle with nothing left", err)
+	f.ledger("nothing more", map[string]float64{"1100": 60, "4300": 40})
 
 	f.void(conv.AsString(row["cancellation_document_id"]))
 	f.stored("credit note voided", id, "open", "")

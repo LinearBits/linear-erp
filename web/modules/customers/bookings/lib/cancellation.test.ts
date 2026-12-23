@@ -46,6 +46,9 @@ describe('what a cancellation costs', () => {
       }),
     ).toBe(`${usd(40)} was given back on credit note CN-1, of the ${usd(100)} billed on INV-1.`);
     expect(cancellationText({ ...done, status: 'settled' })).toBe(
+      `${usd(40)} was given back of the ${usd(100)} billed on INV-1.`,
+    );
+    expect(cancellationText({ ...done, give_back: 0, status: 'settled' })).toBe(
       `Nothing is given back of the ${usd(100)} billed on INV-1.`,
     );
     const { way: _fee, ...charged } = fee;
@@ -66,6 +69,10 @@ describe('what a cancellation costs', () => {
     expect(outcomes(fee)).toEqual(['apply', 'forgive']);
     expect(outcomes(billed)).toEqual(['apply', 'forgive', 'close']);
     expect(outcomes({ ...billed, keep: 0, give_back: 100 })).toEqual(['apply', 'close']);
+    const nothingLeft = { ...sold, keep: 100, give_back: 0 };
+    expect(outcomes(nothingLeft)).toEqual(['apply', 'forgive']);
+    expect(outcomeLabel(nothingLeft, 'apply')).toBe(`Keep ${usd(100)}`);
+    expect(settleRequest('a', nothingLeft, 'apply', form)).not.toHaveProperty('session_id');
     expect(outcomes({ ...fee, status: 'waived' })).toEqual(['reopen']);
     expect(outcomes({ ...fee, status: 'waived', settled_by: 'fee_invoice' })).toEqual([]);
     expect(outcomes({ ...fee, status: 'settled' })).toEqual([]);
