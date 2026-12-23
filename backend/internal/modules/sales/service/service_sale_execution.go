@@ -52,6 +52,7 @@ func (s *DefaultService) createSaleRecordTyped(
 		SessionID:      p.SessionID,
 		CashierID:      p.CashierID,
 		CashierName:    p.CashierName,
+		SalesRepID:     p.SalesRepID,
 		Notes:          p.Notes,
 		IdempotencyKey: p.IdempotencyKey,
 		RequestHash:    p.RequestHash,

@@ -33,6 +33,7 @@ interface SaleInHand {
   readonly table?: ParkedTable | null | undefined;
   readonly ticketIds?: readonly string[] | undefined;
   readonly orderType?: OrderType | undefined;
+  readonly salesRepId?: string | undefined;
 }
 
 export function useSaleParking({
@@ -82,6 +83,7 @@ export function useSaleParking({
     ...(sale.table ? { table: sale.table } : {}),
     ...(sale.ticketIds && sale.ticketIds.length > 0 ? { ticketIds: sale.ticketIds } : {}),
     ...(sale.orderType ? { orderType: sale.orderType } : {}),
+    ...(sale.salesRepId ? { salesRepId: sale.salesRepId } : {}),
   });
   const working = (value: boolean) => {
     busyRef.current = value;

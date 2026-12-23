@@ -19,9 +19,12 @@ type ProcessSaleRequest struct {
 	SessionID    string `json:"session_id"`
 	// QueuedAt is set by an offline terminal replaying a queued sale: a session
 	// that closed after this time still takes the sale, as a late sale.
-	QueuedAt       *time.Time         `json:"queued_at,omitempty"`
-	CartTabID      string             `json:"cart_tab_id,omitempty"`
-	CashierName    string             `json:"cashier_name"`
+	QueuedAt    *time.Time `json:"queued_at,omitempty"`
+	CartTabID   string     `json:"cart_tab_id,omitempty"`
+	CashierName string     `json:"cashier_name"`
+	// SalesRepID is the employee who sold it, when that is not the cashier:
+	// they earn its commission. Empty, the cashier does.
+	SalesRepID     string             `json:"sales_rep_id,omitempty"`
 	Items          []ProcessSaleItem  `json:"items"`
 	PaymentDetails SalePaymentDetails `json:"payment_details"`
 	SplitPayments  json.RawMessage    `json:"split_payments,omitempty"`

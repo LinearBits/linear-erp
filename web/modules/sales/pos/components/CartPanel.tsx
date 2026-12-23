@@ -114,6 +114,7 @@ export function CartPanel({
   onGiftCard,
   onBooking,
   giftCardBlocked = null,
+  soldBy,
   onPark,
   onClear,
   onPay,
@@ -185,6 +186,8 @@ export function CartPanel({
   readonly onBooking?: (() => void) | undefined;
   /** Why gift cards cannot be sold right now (the till is offline). */
   readonly giftCardBlocked?: string | null | undefined;
+  /** Asks who sold the order (`SoldByField`), on a till that does. */
+  readonly soldBy?: ReactNode;
   readonly onPark: () => void;
   readonly onClear: () => void;
   readonly onPay: (method?: PayWith) => void;
@@ -308,6 +311,7 @@ export function CartPanel({
             </Btn>
           </div>
         )}
+        {soldBy}
         {(exempt || loyalty || storeCreditBalance > 0) && (
           <p className={cn(chromeText.xs, 'flex flex-wrap items-center gap-x-3 gap-y-1 text-ink3')}>
             {exempt && <span>Tax exempt: no tax is charged.</span>}

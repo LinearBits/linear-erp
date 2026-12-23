@@ -29,6 +29,14 @@ const shipFrom: ErpEntityField = {
   refFilter: { is_active: true },
 };
 
+/** Who sold it: they earn its commission. */
+export const SALESPERSON: ErpEntityField = {
+  key: 'sales_rep_id',
+  label: 'Salesperson',
+  type: 'ref',
+  refEntity: 'Employee',
+};
+
 const FIELDS: Readonly<Record<DocKind, readonly ErpEntityField[]>> = {
   Quotation: [
     {
@@ -37,6 +45,7 @@ const FIELDS: Readonly<Record<DocKind, readonly ErpEntityField[]>> = {
       type: 'date',
       hint: 'Left empty on a new quotation, the usual validity from Settings.',
     },
+    { ...SALESPERSON, hint: 'Goes on to its order and invoices.' },
     {
       key: 'terms',
       label: 'Terms',
@@ -48,7 +57,7 @@ const FIELDS: Readonly<Record<DocKind, readonly ErpEntityField[]>> = {
     { key: 'delivery_date', label: 'Deliver by', type: 'date' },
     shipFrom,
     { ...paymentTerms },
-    { key: 'sales_rep_id', label: 'Sales rep', type: 'ref', refEntity: 'Employee' },
+    { ...SALESPERSON, hint: 'Goes on to its invoices.' },
     { key: 'terms_and_conditions', label: 'Terms', type: 'longtext' },
   ],
   Invoice: [
@@ -66,6 +75,7 @@ const FIELDS: Readonly<Record<DocKind, readonly ErpEntityField[]>> = {
       hint: 'Left empty, worked out from the payment terms.',
     },
     shipFrom,
+    { ...SALESPERSON, hint: 'Earns its commission. Fixed once the invoice is issued.' },
     { key: 'reference', label: 'Reference', type: 'text', hint: "The customer's order number." },
     { key: 'terms', label: 'Terms', type: 'longtext' },
   ],

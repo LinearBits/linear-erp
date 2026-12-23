@@ -12,6 +12,7 @@ import (
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
 	"github.com/LinearBits/linear-erp/internal/platform/pluginkit"
+	"github.com/LinearBits/linear-erp/internal/platform/salesperson"
 )
 
 // ConvertQuotationRequest converts an accepted quotation into a sales order.
@@ -81,6 +82,7 @@ func (s *DefaultService) ConvertQuotation(ctx context.Context, req ConvertQuotat
 			"notes":                q["notes"],
 			"terms_and_conditions": q["terms"],
 			"quotation_id":         id,
+			salesperson.Field:      q[salesperson.Field],
 			"order_date":           time.Now(),
 		})
 		if err != nil {

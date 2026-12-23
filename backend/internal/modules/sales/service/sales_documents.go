@@ -233,7 +233,7 @@ func (h salesDocumentHooks) normalizeCreate(ctx context.Context, data map[string
 		return err
 	}
 	data["customer_name"] = name
-	if err := h.checkOrderReferences(ctx, resolved.TenantID, resolved.CompanyID, nil, data); err != nil {
+	if err := h.checkReferences(ctx, resolved.TenantID, resolved.CompanyID, nil, data); err != nil {
 		return err
 	}
 	if err := h.price(ctx, resolved.CompanyID, data); err != nil {
@@ -296,7 +296,7 @@ func (h salesDocumentHooks) normalizeUpdate(ctx context.Context, id string, patc
 	}
 	_, termsChange := patch[termsField]
 	touches := anyKey(patch, salesDocumentPricedFields)
-	references := h.doc.entity == entitySalesOrder && anyKey(patch, salesOrderReferenceFields)
+	references := anyKey(patch, h.doc.referenceFields())
 	if !touches && !statusChange && !termsChange && !references {
 		return nil
 	}
@@ -311,7 +311,7 @@ func (h salesDocumentHooks) normalizeUpdate(ctx context.Context, id string, patc
 	}
 	stored := locked[0]
 	current := conv.AsString(stored["status"])
-	if err := h.checkOrderReferences(ctx, conv.AsString(stored["tenant_id"]), conv.AsString(stored["company_id"]), stored, patch); err != nil {
+	if err := h.checkReferences(ctx, conv.AsString(stored["tenant_id"]), conv.AsString(stored["company_id"]), stored, patch); err != nil {
 		return err
 	}
 	if termsChange && !h.doc.editable[current] {

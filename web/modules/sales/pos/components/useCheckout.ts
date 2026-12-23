@@ -105,6 +105,7 @@ export function useCheckout({
   unitsOf,
   verifiedAge = 0,
   orderType,
+  salesRepId = '',
   kitchen,
   onCompleted,
   onRefused,
@@ -134,6 +135,8 @@ export function useCheckout({
   readonly verifiedAge?: number | undefined;
   /** How the order is served; none on a till that serves no tables. */
   readonly orderType?: OrderType | undefined;
+  /** Who sold the order; empty is the cashier. */
+  readonly salesRepId?: string | undefined;
   /** A hospitality order's tickets and table, kept with a sale that is queued offline. */
   readonly kitchen?: KitchenSettlement | undefined;
   /** Invoked once a sale is booked on the server with its confirmed `saleId`. */
@@ -198,6 +201,7 @@ export function useCheckout({
           notes,
           verifiedAge,
           orderType,
+          salesRepId,
           formatAmount: money,
           idempotencyKey: '',
         })

@@ -147,6 +147,7 @@ export const salesSurface = defineEntitySurface({
       column: false,
       options: ORDER_TYPE_OPTIONS,
     },
+    { key: 'sales_rep_id', label: 'Sold by', type: 'ref', refEntity: 'Employee', column: false },
     { key: 'register_id', label: 'Register', type: 'ref', refEntity: 'Register', column: false },
     { key: 'subtotal', label: 'Subtotal', type: 'money', column: false },
     { key: 'discount', label: 'Discount', type: 'money', column: false },

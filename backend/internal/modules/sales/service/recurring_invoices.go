@@ -24,6 +24,7 @@ import (
 	"github.com/LinearBits/linear-erp/internal/platform/functions"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
 	"github.com/LinearBits/linear-erp/internal/platform/pluginkit"
+	"github.com/LinearBits/linear-erp/internal/platform/salesperson"
 	"github.com/LinearBits/linear-erp/internal/platform/salessettings"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 )
@@ -252,6 +253,14 @@ func (s *RecurringInvoices) check(ctx context.Context, stored, patch map[string]
 	}
 	if raw, sent := patch["warehouse_id"]; sent {
 		patch["warehouse_id"] = blankIsNil(strings.TrimSpace(conv.AsString(raw)))
+	}
+	if raw, sent := patch[salesperson.Field]; sent {
+		scope := tenant.FromContext(ctx)
+		id := strings.TrimSpace(conv.AsString(raw))
+		if _, err := salesperson.Check(ctx, s.deps.CRUD, scope.TenantID, scope.CompanyID, id); err != nil {
+			return err
+		}
+		patch[salesperson.Field] = blankIsNil(id)
 	}
 	return nil
 }
@@ -485,7 +494,7 @@ func (s *RecurringInvoices) MakeInvoiceRecurring(ctx context.Context, req types.
 	if strings.TrimSpace(req.Name) == "" {
 		data["name"] = invoice["customer_name"]
 	}
-	for _, field := range []string{"customer_id", "discount", "currency", "warehouse_id", "reference", "notes", "terms"} {
+	for _, field := range []string{"customer_id", "discount", "currency", "warehouse_id", "reference", "notes", "terms", salesperson.Field} {
 		data[field] = invoice[field]
 	}
 	if terms := conv.AsString(invoice["payment_terms"]); salessettings.IsPaymentTerms(terms) {

@@ -40,6 +40,7 @@ vi.mock('@erp/hooks/useErpSession', () => ({
   useErpCompany: () => ({ id: 'co-1', name: 'Linear' }),
   useErpCurrency: () => 'USD',
 }));
+vi.mock('@erp/hooks/useRefLabels', () => ({ useRefLabels: () => new Map() }));
 vi.mock('@erp/components/ErpPage', () => ({
   ErpPage: ({ actions, children }: { actions?: ReactNode; children: ReactNode }) => (
     <main>

@@ -13,25 +13,27 @@ import (
 
 type Invoice struct {
 	store.BaseModel
-	InvoiceNumber  string          `json:"invoice_number"         db:"invoice_number"`
-	InvoiceType    string          `json:"invoice_type"           db:"invoice_type"`
-	SaleID         string          `json:"sale_id"                db:"sale_id"`
-	GoodsReceiptID string          `json:"goods_receipt_id"       db:"goods_receipt_id"`
-	CustomerID     string          `json:"customer_id"            db:"customer_id"`
-	CustomerName   string          `json:"customer_name"          db:"customer_name"`
-	SupplierID     string          `json:"supplier_id"            db:"supplier_id"`
-	SupplierName   string          `json:"supplier_name"          db:"supplier_name"`
-	Status         string          `json:"status"                 db:"status"`
-	PaymentStatus  string          `json:"payment_status"         db:"payment_status"`
-	PaymentMethod  string          `json:"payment_method"         db:"payment_method"`
-	Currency       string          `json:"currency"               db:"currency"`
-	Subtotal       float64         `json:"subtotal"               db:"subtotal"`
-	Tax            float64         `json:"tax"                    db:"tax"`
-	Discount       float64         `json:"discount"               db:"discount"`
-	Total          float64         `json:"total"                  db:"total"`
-	AmountPaid     float64         `json:"amount_paid"            db:"amount_paid"`
-	BalanceDue     float64         `json:"balance_due"            db:"balance_due"`
-	Items          json.RawMessage `json:"items"                  db:"items"`
+	InvoiceNumber  string `json:"invoice_number"         db:"invoice_number"`
+	InvoiceType    string `json:"invoice_type"           db:"invoice_type"`
+	SaleID         string `json:"sale_id"                db:"sale_id"`
+	GoodsReceiptID string `json:"goods_receipt_id"       db:"goods_receipt_id"`
+	CustomerID     string `json:"customer_id"            db:"customer_id"`
+	CustomerName   string `json:"customer_name"          db:"customer_name"`
+	SupplierID     string `json:"supplier_id"            db:"supplier_id"`
+	SupplierName   string `json:"supplier_name"          db:"supplier_name"`
+	// SalesRepID is the employee who sold it: they earn its commission.
+	SalesRepID    string          `json:"sales_rep_id,omitempty" db:"sales_rep_id"`
+	Status        string          `json:"status"                 db:"status"`
+	PaymentStatus string          `json:"payment_status"         db:"payment_status"`
+	PaymentMethod string          `json:"payment_method"         db:"payment_method"`
+	Currency      string          `json:"currency"               db:"currency"`
+	Subtotal      float64         `json:"subtotal"               db:"subtotal"`
+	Tax           float64         `json:"tax"                    db:"tax"`
+	Discount      float64         `json:"discount"               db:"discount"`
+	Total         float64         `json:"total"                  db:"total"`
+	AmountPaid    float64         `json:"amount_paid"            db:"amount_paid"`
+	BalanceDue    float64         `json:"balance_due"            db:"balance_due"`
+	Items         json.RawMessage `json:"items"                  db:"items"`
 	// TaxBreakdown is the per-component multi-rate tax breakdown
 	// ([]finance.TaxBreakdownItem) carried over from the originating sale (B-022).
 	// It is not a typed DB column — db:"-" routes it into the invoices.raw_payload

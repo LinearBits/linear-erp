@@ -2,6 +2,7 @@ import { defineEntitySurface, type ErpEntityAction, type ErpEntityField } from '
 import { ISO_CURRENCY_OPTIONS } from '@erp/kit/formDefaults';
 import { CUSTOMER_PAYMENT_TERMS } from '@erp/kit/paymentTerms';
 import { saveStatus } from '@erp/components/entityActions';
+import { SALESPERSON } from './lib/composerFields';
 import { RECURRING_FREQUENCIES, RECURRING_STATUSES } from './lib/recurring';
 
 const RECURRING_ACTIONS: readonly ErpEntityAction[] = [
@@ -197,6 +198,7 @@ export const recurringSurface = defineEntitySurface({
       column: false,
       hint: 'For products in stock. Blank uses the default warehouse.',
     },
+    { ...SALESPERSON, column: false, hint: 'Earns the commission of each invoice.' },
     { key: 'reference', label: 'Reference', type: 'text', column: false },
     { key: 'notes', label: 'Notes', type: 'longtext', column: false },
     { key: 'terms', label: 'Terms', type: 'longtext', column: false },

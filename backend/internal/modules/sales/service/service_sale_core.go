@@ -159,6 +159,7 @@ func (s *DefaultService) parseSaleParams(
 		QueuedAt:              req.QueuedAt,
 		CartTabID:             strings.TrimSpace(req.CartTabID),
 		CashierName:           req.CashierName,
+		SalesRepID:            strings.TrimSpace(req.SalesRepID),
 		AmountToAcct:          req.AmountToAccount,
 		TipAmount:             req.TipAmount,
 		WarehouseID:           req.WarehouseID,
@@ -378,7 +379,7 @@ func (s *DefaultService) resolveSaleTendersChecked(ctx context.Context, repo plu
 }
 
 // saleCreatedPayload is the SaleCreated contract read by loyalty (customer_id,
-// net_amount) and commissions (employee_id, net_amount). net_amount is
+// net_amount) and commissions (sales_rep_id, else employee_id, net_amount). net_amount is
 // pre-tax, post-discount so rewards are not earned on tax collected.
 // saleDiscountPayload is what sale.discount.applied carries: the manual
 // discount, its share of the subtotal, and who approved it over the limit
@@ -419,6 +420,7 @@ func saleCreatedPayload(p saleParams) map[string]any {
 		"currency":       p.Currency,
 		"customer_id":    p.CustomerID,
 		"employee_id":    p.CashierID,
+		"sales_rep_id":   p.SalesRepID,
 		"register_id":    p.RegisterID,
 		"session_id":     p.SessionID,
 		"invoice_number": p.InvoiceNumber,

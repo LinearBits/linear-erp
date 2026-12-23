@@ -11,7 +11,8 @@ export type PosFeature =
   | 'returns'
   | 'discounts'
   | 'customer_display'
-  | 'hospitality_mode';
+  | 'hospitality_mode'
+  | 'salesperson';
 
 export const POS_FEATURES: readonly {
   readonly key: PosFeature;
@@ -31,6 +32,11 @@ export const POS_FEATURES: readonly {
     label: 'Hospitality & KDS mode',
     hint: 'Enable table floor plan, modifiers, coursing, split checks, and the Kitchen Display.',
   },
+  {
+    key: 'salesperson',
+    label: 'Ask who sold it',
+    hint: 'The till asks who sold each order. They earn its commission instead of the cashier.',
+  },
 ];
 
 export type PosFeatureSwitches = Readonly<Record<PosFeature, boolean>>;
@@ -49,6 +55,7 @@ export function readFeatureSwitches(payload: unknown): PosFeatureSwitches {
     discounts: row['discounts'] === true,
     customer_display: row['customer_display'] === true,
     hospitality_mode: row['hospitality_mode'] === true,
+    salesperson: row['salesperson'] === true,
   };
 }
 

@@ -285,7 +285,7 @@ describe('POS split tender', () => {
       serviceCharge: { pct: 10, taxRate: 0 },
     });
     const tenders: TenderEntry[] = [{ id: 'k', method: 'cash', amount: 22 }];
-    const request = (orderType?: 'dine_in' | 'takeaway') =>
+    const request = (orderType?: 'dine_in' | 'takeaway', salesRepId?: string) =>
       buildCheckoutPayload({
         session: { id: 's1', register_id: 'r1' },
         customer: null,
@@ -296,6 +296,7 @@ describe('POS split tender', () => {
         tenders,
         summary: summarizeTenders(totals.total, tenders, 2, usd),
         orderType,
+        salesRepId,
         formatAmount: usd,
         idempotencyKey: 'k1',
       });
@@ -309,6 +310,8 @@ describe('POS split tender', () => {
     expect(request('takeaway')).toMatchObject({ order_type: 'takeaway' });
     expect(request('takeaway')).not.toHaveProperty('service_charge');
     expect(request()).not.toHaveProperty('order_type');
+    expect(request(undefined, 'e7')).toMatchObject({ sales_rep_id: 'e7' });
+    expect(request(undefined, '')).not.toHaveProperty('sales_rep_id');
   });
 
   it('prints the kept reference beside its payment', () => {

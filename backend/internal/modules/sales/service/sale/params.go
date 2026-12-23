@@ -52,9 +52,11 @@ type Params struct {
 	LateSale bool
 	// CartTabID is the POS cart tab the sale was rung up in; its stock holds
 	// are consumed first (plugincaps.POSHoldReference).
-	CartTabID    string
-	CashierID    string
-	CashierName  string
+	CartTabID   string
+	CashierID   string
+	CashierName string
+	// SalesRepID is the employee named as having sold it; empty, the cashier did.
+	SalesRepID   string
 	AmountToAcct decimal.Decimal
 	TipAmount    decimal.Decimal
 	// Tenders are the server-resolved tender lines (net of change) summing to

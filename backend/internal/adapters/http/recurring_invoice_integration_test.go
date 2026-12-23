@@ -153,7 +153,9 @@ func TestRecurringInvoice_BillsEachDateOnce(t *testing.T) {
 	f := newRecurringFlow(t)
 	manager := f.scope("boss", "manager")
 	source := f.invoice("sales", "sent", f.customer("boss"))
-	f.exec(`UPDATE invoices SET payment_terms = 'net_15' WHERE id = $1`, source)
+	seller := uuid.NewString()
+	f.exec(`INSERT INTO employees (id, tenant_id, company_id, full_name) VALUES ($1, $2::uuid, $3, 'Tea Seller')`, seller, f.tenantID, f.company)
+	f.exec(`UPDATE invoices SET payment_terms = 'net_15', sales_rep_id = $2 WHERE id = $1`, source, seller)
 	ask := map[string]any{
 		"invoice_id": source, "name": "Tea service", "frequency": "monthly", "next_date": "2027-01-31", "end_date": "2027-04-30", "auto_email": true,
 	}
@@ -184,6 +186,9 @@ func TestRecurringInvoice_BillsEachDateOnce(t *testing.T) {
 	require.Equal(t, 2, f.invoices(), "an invoice without its record")
 	require.Equal(t, madeInvoice{ID: first[0].ID, Number: first[0].Number, Status: "sent", Date: "2027-01-31", Due: "2027-02-15", Owner: "boss", Total: first[0].Total}, first[0])
 	require.NotEmpty(t, first[0].Number)
+	var soldBy string
+	require.NoError(t, f.owner.QueryRow(f.ctx, `SELECT COALESCE(sales_rep_id, '') FROM invoices WHERE id = $1`, first[0].ID).Scan(&soldBy))
+	require.Equal(t, seller, soldBy, "who sold the invoice that repeats earns the next one")
 	require.GreaterOrEqual(t, first[0].Total, 100.0)
 	require.NotNil(t, saleJournalNet(f.ctx, t, f.owner, f.tenantID, f.company, "invoice:"+first[0].ID), "it is not in the books")
 	f.runQueue()

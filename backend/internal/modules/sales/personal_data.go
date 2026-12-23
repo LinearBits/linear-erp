@@ -8,7 +8,7 @@ var personalData = []pluginkit.PersonalTable{
 		Table: "sales", Of: pluginkit.PersonCustomer, Label: "Sales",
 		Names:    []string{"customer_name"},
 		Clear:    []string{"notes"},
-		Internal: []string{"cashier_name", "cashier_id"},
+		Internal: []string{"cashier_name", "cashier_id", "sales_rep_id"},
 	},
 	{
 		Table: "sales", Of: pluginkit.PersonEmployee, Label: "Sales the employee rang up",
@@ -20,15 +20,16 @@ var personalData = []pluginkit.PersonalTable{
 		Table: "sales_orders", Of: pluginkit.PersonCustomer, Label: "Sales orders",
 		Names:    []string{"customer_name"},
 		Clear:    []string{"notes", "internal_notes", "custom_fields"},
-		Internal: []string{"internal_notes"},
+		Internal: []string{"internal_notes", "sales_rep_id"},
 		Blockers: []pluginkit.PersonalBlocker{
 			{Where: "t.deleted_at IS NULL AND t.status IN ('pending', 'pending_approval', 'confirmed', 'processing')", Reason: "Sales orders still open: %d. Finish or cancel them first."},
 		},
 	},
 	{
 		Table: "quotations", Of: pluginkit.PersonCustomer, Label: "Quotations",
-		Names: []string{"customer_name"},
-		Clear: []string{"notes"},
+		Names:    []string{"customer_name"},
+		Clear:    []string{"notes"},
+		Internal: []string{"sales_rep_id"},
 	},
 	{
 		Table: "returns", Of: pluginkit.PersonCustomer, Label: "Returns",
@@ -65,9 +66,10 @@ var personalData = []pluginkit.PersonalTable{
 	},
 	{
 		Table: "recurring_invoices", Of: pluginkit.PersonCustomer, Label: "Recurring invoices",
-		Names: []string{"customer_name", "name"},
-		Clear: []string{"notes", "reference"},
-		Set:   map[string]string{"auto_email": "false"},
+		Names:    []string{"customer_name", "name"},
+		Clear:    []string{"notes", "reference"},
+		Set:      map[string]string{"auto_email": "false"},
+		Internal: []string{"sales_rep_id"},
 		Blockers: []pluginkit.PersonalBlocker{
 			{Where: "t.deleted_at IS NULL AND t.status IN ('active', 'paused')", Reason: "Recurring invoices still running: %d. End them first."},
 		},
