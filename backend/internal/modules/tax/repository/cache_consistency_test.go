@@ -90,3 +90,15 @@ func TestTransactionReadBypassesSharedTaxZoneCache(t *testing.T) {
 		t.Fatalf("transaction read entered shared cache: %+v", stored)
 	}
 }
+
+func TestInvalidationWithoutAWorkspaceDropsEveryTaxRule(t *testing.T) {
+	repo := &postgresRepository{}
+	repo.zoneCache.Store("tenant-1:company-1", cachedZone{expiresAt: time.Now().Add(time.Minute)})
+	repo.rulesCache.Store("tenant-2:company-1:zone", cachedRules{expiresAt: time.Now().Add(time.Minute)})
+	repo.InvalidateTaxCache("")
+	_, zone := repo.zoneCache.Load("tenant-1:company-1")
+	_, rules := repo.rulesCache.Load("tenant-2:company-1:zone")
+	if zone || rules {
+		t.Fatalf("still cached: zone %v, rules %v", zone, rules)
+	}
+}

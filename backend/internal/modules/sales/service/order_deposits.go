@@ -35,6 +35,15 @@ func orderDepositsPort(ctx context.Context, registry pluginkit.ServiceRegistry) 
 	return pluginkit.Resolve[plugincaps.OrderDepositsPort](ctx, registry, plugincaps.CapOrderDeposits)
 }
 
+// heldDepositsPort is orderDepositsPort for money a document holds already: it
+// stays the customer's also while Finance is off.
+func heldDepositsPort(ctx context.Context, registry pluginkit.ServiceRegistry) (plugincaps.OrderDepositsPort, error) {
+	if registry == nil {
+		return nil, fmt.Errorf("no registry: %w", plugincaps.ErrCapabilityUnavailable)
+	}
+	return pluginkit.ResolveToUndo[plugincaps.OrderDepositsPort](ctx, registry, plugincaps.CapOrderDeposits)
+}
+
 // depositsNeedFinance is the port for a function that takes or moves money.
 func (s *DefaultService) depositsNeedFinance(ctx context.Context) (plugincaps.OrderDepositsPort, error) {
 	port, err := orderDepositsPort(ctx, s.deps.Registry)
@@ -228,10 +237,9 @@ func (h salesDocumentHooks) normalizeDepositAsk(ctx context.Context, companyID s
 
 // refuseWithDeposits keeps a document that holds money from being cancelled:
 // the money is refunded or kept first, which is a decision somebody makes. A
-// refund that waits for approval counts as made. Without Finance no document
-// holds any.
+// refund that waits for approval counts as made.
 func (h salesDocumentHooks) refuseWithDeposits(ctx context.Context, row map[string]any, message string) error {
-	port, err := orderDepositsPort(ctx, h.deps.Registry)
+	port, err := heldDepositsPort(ctx, h.deps.Registry)
 	if errors.Is(err, plugincaps.ErrCapabilityUnavailable) {
 		return nil
 	}

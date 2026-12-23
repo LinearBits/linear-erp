@@ -73,16 +73,20 @@ func (s *Service) withTx(ctx context.Context, fn func(ctx context.Context) error
 // errors are reported to the bus so the outbox redelivers; redeliveries are
 // absorbed by the handlers' lookups and the partial unique indexes on
 // commission_entries (000453).
+//
+// While commissions is off nothing new earns, but what a sale or an invoice
+// earned before still follows it: a void or return that is skipped would leave
+// commission owed on it for good.
 func (s *Service) RegisterSubscribers(bus *events.Bus) {
 	for evt, handler := range map[events.Type]events.Handler{
-		events.SaleCreated:     s.onSaleCreated,
+		events.SaleCreated:     events.WithSubscriberPluginGate("commissions", s.deps.PluginEnabled, s.onSaleCreated),
 		events.SaleVoided:      s.onSaleVoided,
 		events.ReturnCompleted: s.onReturnCompleted,
 	} {
-		bus.Subscribe(evt, "commissions.entries", events.WithSubscriberPluginGate("commissions", s.deps.PluginEnabled, handler))
+		bus.Subscribe(evt, "commissions.entries", handler)
 	}
 	for _, evt := range invoiceEvents {
-		bus.Subscribe(evt, "commissions.invoice_entries", events.WithSubscriberPluginGate("commissions", s.deps.PluginEnabled, s.onInvoiceChanged))
+		bus.Subscribe(evt, "commissions.invoice_entries", s.onInvoiceChanged)
 	}
 }
 

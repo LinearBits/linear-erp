@@ -28,7 +28,7 @@ func BroadcastTaxCacheInvalidation(tenantID string) {
 }
 
 // RegisterTaxCacheInvalidator registers the process-local tax cache eviction
-// callback. The tax module calls this during repository wiring; the server
+// callback; it is called with "" to evict every workspace. The tax module calls this during repository wiring; the server
 // bus invokes InvalidateGlobalTaxCache without importing the tax module.
 func RegisterTaxCacheInvalidator(fn func(tenantID string)) {
 	taxCacheInvalidatorMu.Lock()
@@ -44,5 +44,16 @@ func InvalidateGlobalTaxCache(tenantID string) {
 	taxCacheInvalidatorMu.RUnlock()
 	if fn != nil && tenantID != "" {
 		fn(tenantID)
+	}
+}
+
+// ForgetEveryTaxCache evicts every workspace's tax cache entries on this
+// replica.
+func ForgetEveryTaxCache() {
+	taxCacheInvalidatorMu.RLock()
+	fn := taxCacheInvalidator
+	taxCacheInvalidatorMu.RUnlock()
+	if fn != nil {
+		fn("")
 	}
 }

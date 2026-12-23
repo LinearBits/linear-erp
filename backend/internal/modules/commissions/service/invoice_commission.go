@@ -44,6 +44,10 @@ func (s *Service) onInvoiceChanged(ctx context.Context, evt events.Event) error 
 	if evt.EntityID == "" || conv.AsString(evt.Payload["entity_type"]) != entityInvoice {
 		return nil
 	}
+	on, err := events.PluginEnabledForEvent(ctx, "commissions", s.deps.PluginEnabled, evt)
+	if err != nil {
+		return err
+	}
 	ctx = eventScopeContext(ctx, evt)
 	scope := tenant.FromContext(ctx)
 	id := evt.EntityID
@@ -57,7 +61,7 @@ func (s *Service) onInvoiceChanged(ctx context.Context, evt events.Event) error 
 	// The salesperson is fixed when an invoice is issued, so one that names
 	// nobody never earned anything either.
 	if err == nil && invoice != nil && invoiceSalesperson(invoice) != "" {
-		err = s.reconcileInvoice(ctx, scope, id)
+		err = s.reconcileInvoice(ctx, scope, id, on)
 	}
 	if err != nil {
 		logCommissionFailure(ctx, "commissions.invoice_failed", "on_invoice_changed", "reconcile", "", err)
@@ -114,7 +118,9 @@ type invoiceReconciliation struct {
 	gifts    *giftCardProducts
 }
 
-func (s *Service) reconcileInvoice(ctx context.Context, scope tenant.Scope, id string) error {
+// reconcileInvoice makes an invoice's entries what its documents say. With
+// commissions off (on is false) an invoice that never earned is left alone.
+func (s *Service) reconcileInvoice(ctx context.Context, scope tenant.Scope, id string, on bool) error {
 	decimals, err := s.companyDecimals(ctx)
 	if err != nil {
 		return err
@@ -136,7 +142,7 @@ func (s *Service) reconcileInvoice(ctx context.Context, scope tenant.Scope, id s
 		if r.invoice, err = s.deps.CRUD.Get(ctx, entityInvoice, id); err != nil {
 			return err
 		}
-		if r.rows, err = s.lockEntries(ctx, withFilter(own, "invoice_id", id)); err != nil {
+		if r.rows, err = s.lockEntries(ctx, withFilter(own, "invoice_id", id)); err != nil || !on && len(r.rows) == 0 {
 			return err
 		}
 		return r.run(ctx)

@@ -3,9 +3,10 @@
 // tenant. While their port resolves it is called in the caller's transaction,
 // as before. When it does not, the request goes on the transactional outbox
 // with the document that needs it, and inventory or POS applies it from there
-// (inventory.invoice_stock_requested, pos.register_cash_requested). A module
-// that is built but off for the tenant skips the event: that tenant keeps no
-// stock or drawer. Both sides are idempotent (invoice stock skips lines
+// (inventory.invoice_stock_requested, pos.register_cash_requested). A company
+// with inventory off keeps no stock, so a new invoice moves none there; what
+// left stock before still comes back, and an open drawer still gives the cash
+// it gave, or both would be wrong once the app is on again. Both sides are idempotent (invoice stock skips lines
 // already moved; a drawer movement carries an idempotency key), so a
 // redelivery moves nothing twice. The outbox delivers in creation order, but a
 // delivery that fails is retried later, so a void can, rarely, reach inventory
@@ -92,13 +93,19 @@ func (d *deferringInvoiceStock) call(ctx context.Context, op string, doc map[str
 	return nil
 }
 
+// DecodeInvoiceStock reads a deferred invoice stock request.
+func DecodeInvoiceStock(ev events.Event) (InvoiceStockRequest, error) {
+	var req InvoiceStockRequest
+	if ev.Type != EventInvoiceStockRequested {
+		return req, fmt.Errorf("stockpost: %s is not %s", ev.Type, EventInvoiceStockRequested)
+	}
+	return req, decode(ev, &req)
+}
+
 // ApplyInvoiceStock runs a deferred invoice stock request on inventory's port.
 func ApplyInvoiceStock(ctx context.Context, port plugincaps.InvoiceStockPort, ev events.Event) error {
-	if ev.Type != EventInvoiceStockRequested {
-		return fmt.Errorf("stockpost: %s is not %s", ev.Type, EventInvoiceStockRequested)
-	}
-	var req InvoiceStockRequest
-	if err := decode(ev, &req); err != nil {
+	req, err := DecodeInvoiceStock(ev)
+	if err != nil {
 		return err
 	}
 	switch req.Op {

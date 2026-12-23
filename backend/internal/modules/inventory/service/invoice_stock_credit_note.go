@@ -133,6 +133,25 @@ func (s *DefaultService) RestockCreditNote(ctx context.Context, note map[string]
 	})
 }
 
+// CreditsShippedGoods reports whether the invoice a credit note is against sent
+// goods out of stock, itself or by the deliveries it bills.
+func (s *DefaultService) CreditsShippedGoods(ctx context.Context, note map[string]any) (bool, error) {
+	invoiceID := creditedInvoiceID(note)
+	if invoiceID == "" {
+		return false, nil
+	}
+	scope, err := tenant.ResolveScope(ctx, conv.AsString(note["tenant_id"]), conv.AsString(note["company_id"]))
+	if err != nil {
+		return false, err
+	}
+	var moves []map[string]any
+	err = s.withTx(ctx, func(txCtx context.Context, _ db.Tx) error {
+		moves, err = s.shippedMovements(txCtx, scope, invoiceID)
+		return err
+	})
+	return len(moves) > 0, err
+}
+
 // UnstockVoidedCreditNote takes back out what RestockCreditNote returned when
 // the credit note is voided, and reverses its inventory journal. A void that
 // arrives before the restock it reverses records that, so the restock skips.

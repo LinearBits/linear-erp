@@ -98,7 +98,7 @@ func (s *DefaultService) ConvertQuotation(ctx context.Context, req ConvertQuotat
 		if err != nil {
 			return err
 		}
-		deposits, err := orderDepositsPort(txCtx, s.deps.Registry)
+		deposits, err := heldDepositsPort(txCtx, s.deps.Registry)
 		switch {
 		case errors.Is(err, plugincaps.ErrCapabilityUnavailable):
 		case err != nil:

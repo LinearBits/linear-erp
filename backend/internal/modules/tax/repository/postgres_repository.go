@@ -49,13 +49,17 @@ func NewPostgresRepository(pool db.Pool) types.Repository {
 	return r
 }
 
-// InvalidateTaxCache removes all cached entries for the given tenant.
+// InvalidateTaxCache removes all cached entries for the given tenant, or for
+// every one when it is empty.
 // Called after successful zone/rule CRUD to ensure subsequent reads reflect DB state.
 func (r *postgresRepository) InvalidateTaxCache(tenantID string) {
 	r.cacheMu.Lock()
 	defer r.cacheMu.Unlock()
 	r.cacheGeneration++
 	prefix := tenantID + ":"
+	if tenantID == "" {
+		prefix = ""
+	}
 	r.zoneCache.Range(func(k, _ any) bool {
 		if key, ok := k.(string); ok {
 			if len(key) >= len(prefix) && key[:len(prefix)] == prefix {

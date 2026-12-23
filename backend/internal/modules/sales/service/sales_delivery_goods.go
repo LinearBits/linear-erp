@@ -318,7 +318,7 @@ func (s *DefaultService) returnDelivery(ctx context.Context, order, delivery map
 	if order, err = s.saveOrderGoods(ctx, order, lines, status); err != nil {
 		return err
 	}
-	port, err := s.salesOrderStock(ctx)
+	port, err := s.heldOrderStock(ctx)
 	if errors.Is(err, plugincaps.ErrCapabilityUnavailable) {
 		return nil
 	}

@@ -100,3 +100,45 @@ VALUES ($1, $2::uuid, $3, $6, $7, $4, 'active', $1, $5)`, h.id+"-"+tenantID, ten
 		t.Fatalf("active holds = %d, want 1", active)
 	}
 }
+
+// Companies that switched inventory off keep their expired holds. However many
+// they are, they do not take the turn of a company that uses it.
+func TestReservationExpiryJobIsNotHeldUpByCompaniesWithInventoryOff(t *testing.T) {
+	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
+	defer cancel()
+	pool := testutil.OpenIntegrationPool(t, ctx)
+	off, on := uuid.MustParse("00000000-0000-4000-8000-"+uuid.NewString()[24:]).String(), "ffffffff-ffff-4fff-8fff-"+uuid.NewString()[24:]
+	for tenantID, companies := range map[string]int{off: reservationExpiryScopePage, on: 1} {
+		t.Cleanup(func() {
+			for _, table := range []string{"stock_reservations", "stock_levels", "warehouses", "products", "companies"} {
+				_, _ = pool.Exec(context.Background(), `DELETE FROM `+table+` WHERE tenant_id = $1::uuid`, tenantID)
+			}
+			_, _ = pool.Exec(context.Background(), `DELETE FROM tenants WHERE id = $1::uuid`, tenantID)
+		})
+		for _, sql := range []string{
+			`INSERT INTO tenants (id, name) SELECT $1::uuid, 'Expiry' WHERE $2::int > 0`,
+			`INSERT INTO companies (id, tenant_id, name, currency) SELECT $1 || '-' || n, $1::uuid, 'Co ' || n, 'USD' FROM generate_series(1, $2::int) n`,
+			`INSERT INTO products (id, tenant_id, company_id, name) SELECT 'p-' || $1 || '-' || n, $1::uuid, $1 || '-' || n, 'Widget' FROM generate_series(1, $2::int) n`,
+			`INSERT INTO warehouses (id, tenant_id, company_id, name, code) SELECT 'w-' || $1 || '-' || n, $1::uuid, $1 || '-' || n, 'Main', 'MAIN' FROM generate_series(1, $2::int) n`,
+			`INSERT INTO stock_levels (id, tenant_id, company_id, product_id, warehouse_id, quantity_on_hand, quantity_available, quantity_reserved)
+				SELECT 's-' || $1 || '-' || n, $1::uuid, $1 || '-' || n, 'p-' || $1 || '-' || n, 'w-' || $1 || '-' || n, 10, 9, 1 FROM generate_series(1, $2::int) n`,
+			`INSERT INTO stock_reservations (id, tenant_id, company_id, product_id, warehouse_id, quantity, status, reference_id, expires_at)
+				SELECT 'h-' || $1 || '-' || n, $1::uuid, $1 || '-' || n, 'p-' || $1 || '-' || n, 'w-' || $1 || '-' || n, 1, 'active', 'cart', now() - interval '1 hour' FROM generate_series(1, $2::int) n`,
+		} {
+			if _, err := pool.Exec(ctx, sql, tenantID, companies); err != nil {
+				t.Fatalf("%v\n%s", err, sql)
+			}
+		}
+	}
+	job := NewReservationExpiryJob(pool, func(_ context.Context, tenantID, _ string) bool { return tenantID != off })
+	if _, err := job.RunOnce(ctx); err != nil {
+		t.Fatal(err)
+	}
+	var held float64
+	if err := pool.QueryRow(ctx, `SELECT quantity_reserved::float8 FROM stock_levels WHERE tenant_id = $1::uuid`, on).Scan(&held); err != nil {
+		t.Fatal(err)
+	}
+	if held != 0 {
+		t.Fatalf("the company with inventory on still holds %v of an abandoned cart", held)
+	}
+}

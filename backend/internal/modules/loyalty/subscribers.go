@@ -308,6 +308,17 @@ func (m *Module) reverseEarlierReturns(ctx context.Context, tenantID, companyID,
 	}
 }
 
+// onSaleVoided takes back what a voided sale earned. With loyalty on the void
+// did so itself (the reversal is once per sale); with it off nobody could.
+func (m *Module) onSaleVoided(ctx context.Context, event events.Event) error {
+	customerID, companyID := strings.TrimSpace(crud.Stringify(event.Payload["customer_id"])), eventCompanyID(event)
+	if customerID == "" || companyID == "" || event.TenantID == "" || event.EntityID == "" {
+		return nil
+	}
+	ctx = tenant.WithScope(ctx, tenant.Scope{TenantID: event.TenantID, CompanyID: companyID})
+	return retryable(m.svc.ReverseSale(ctx, event.TenantID, customerID, event.EntityID))
+}
+
 func (m *Module) onReturnCompleted(ctx context.Context, event events.Event) error {
 	returnID := strings.TrimSpace(crud.Stringify(event.Payload["return_id"]))
 	if returnID == "" {

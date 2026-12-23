@@ -2,6 +2,7 @@ package cluster
 
 import (
 	"context"
+	"errors"
 	"strings"
 	"sync"
 	"testing"
@@ -155,6 +156,89 @@ func TestALostMessageIsAnnounced(t *testing.T) {
 	case <-gaps:
 	case <-time.After(10 * time.Second):
 		t.Fatal("the others were not told that a message was lost")
+	}
+}
+
+// flaky is a room whose connection the test cuts, for sending, receiving or both.
+type flaky struct {
+	*room
+	mu              sync.Mutex
+	noSend, noReach bool
+	cut             context.CancelFunc
+}
+
+func (f *flaky) set(noSend, noReach bool) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.noSend, f.noReach = noSend, noReach
+	if noReach && f.cut != nil {
+		f.cut()
+	}
+}
+
+func (f *flaky) send(ctx context.Context, messages []string) error {
+	f.mu.Lock()
+	off := f.noSend
+	f.mu.Unlock()
+	if off {
+		return errors.New("no connection")
+	}
+	return f.room.send(ctx, messages)
+}
+
+func (f *flaky) receive(ctx context.Context, silence time.Duration, ready func(), deliver func(string)) error {
+	f.mu.Lock()
+	if f.noReach {
+		f.mu.Unlock()
+		return errors.New("no connection")
+	}
+	ctx, f.cut = context.WithCancel(ctx)
+	f.mu.Unlock()
+	return f.room.receive(ctx, silence, ready, deliver)
+}
+
+// The announcement that a message was lost goes out over the connection that
+// lost it, so it is repeated until it went through.
+func TestALostMessageIsAnnouncedWhenTheConnectionIsBack(t *testing.T) {
+	r := &room{members: map[chan string]struct{}{}}
+	line := &flaky{room: r}
+	a, b := newBus(line, 20*time.Millisecond), newBus(r, time.Hour)
+	gaps := make(chan struct{}, 10)
+	b.OnGap(func() { gaps <- struct{}{} })
+	start(t, a)
+	start(t, b)
+	eventually(t, "the two do not see each other", func() bool { return peersOf(a) == 1 && peersOf(b) == 1 })
+	line.set(true, false)
+	a.Tell("x", "a sign-out")
+	time.Sleep(100 * time.Millisecond)
+	line.set(false, false)
+	select {
+	case <-gaps:
+	case <-time.After(3 * time.Second):
+		t.Fatal("the other server never hears that it missed a message")
+	}
+}
+
+// A server that was alone when it lost its connection has missed what another
+// one said that started meanwhile.
+func TestAServerThatStartedDuringAnOutageMayHaveBeenMissed(t *testing.T) {
+	r := &room{members: map[chan string]struct{}{}}
+	line := &flaky{room: r}
+	a, b := newBus(line, time.Hour), newBus(r, time.Hour)
+	gaps := make(chan struct{}, 10)
+	a.OnGap(func() { gaps <- struct{}{} })
+	start(t, a)
+	eventually(t, "a is not listening", func() bool { r.mu.Lock(); defer r.mu.Unlock(); return len(r.members) == 1 })
+	line.set(false, true)
+	eventually(t, "a is still listening", func() bool { r.mu.Lock(); defer r.mu.Unlock(); return len(r.members) == 0 })
+	start(t, b)
+	b.Tell("x", "a sign-out")
+	eventually(t, "b said nothing", func() bool { return len(b.queue) == 0 })
+	line.set(false, false)
+	select {
+	case <-gaps:
+	case <-time.After(2 * reconnectAfter):
+		t.Fatal("a goes on with what it knew before the outage")
 	}
 }
 

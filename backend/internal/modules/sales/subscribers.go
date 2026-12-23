@@ -15,13 +15,15 @@ type backorderToppers interface {
 
 // RegisterSubscribers sets stock aside for sales orders that wait for it, when
 // it arrives and when a cancelled order frees it. An order holds at most what
-// it has left to ship, so a redelivered event sets nothing aside twice.
+// it has left to ship, so a redelivered event sets nothing aside twice. Stock
+// that arrives while sales is off is set aside too: nothing asks again when it
+// is switched on.
 func (m *SalesModule) RegisterSubscribers(bus *events.Bus) {
 	if bus == nil {
 		return
 	}
 	for _, event := range []events.Type{events.StockUpdated, events.SalesOrderCancelled} {
-		bus.Subscribe(event, "sales.backorders", events.WithSubscriberPluginGate("sales", m.deps.PluginEnabled, m.onStockFreed))
+		bus.Subscribe(event, "sales.backorders", m.onStockFreed)
 	}
 }
 

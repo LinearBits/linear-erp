@@ -60,12 +60,15 @@ type commissionFlow struct {
 	seller, bolt   string
 	fns            http.Handler
 	everyEventSeen []events.Event
+	off            bool // the company switched commissions off
 }
 
 func newCommissionFlow(t *testing.T) *commissionFlow {
 	t.Helper()
 	f := &commissionFlow{outbox: &heldOutbox{}, bus: events.NewBus()}
-	f.tradeFixture = newTradeFixture(t, "Commission", func(deps *pluginkit.ServiceDeps) { deps.Outbox = f.outbox })
+	f.tradeFixture = newTradeFixture(t, "Commission", func(deps *pluginkit.ServiceDeps) {
+		deps.Outbox, deps.PluginEnabled = f.outbox, appSwitch("commissions", &f.off)
+	})
 	module := commissions.NewModule(f.deps)
 	module.RegisterRoutes(chi.NewRouter())
 	svc := commissionsservice.New(f.deps)
