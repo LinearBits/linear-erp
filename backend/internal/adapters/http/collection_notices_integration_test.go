@@ -236,6 +236,39 @@ func TestAutomaticRemindersFollowTheCompanysRules(t *testing.T) {
 	require.Equal(t, 3, b.count(`SELECT count(*) FROM audit_logs WHERE tenant_id = $1 AND action = 'collection_notice_sent'`, b.tenantID))
 }
 
+// A reminder that was cut off on its way, or that never got through, does not
+// end the reminders for its invoice: the next stage goes when it is due.
+func TestAutomaticRemindersGoOnAfterOneIsLost(t *testing.T) {
+	today := time.Now().UTC().Truncate(24 * time.Hour).Add(10 * time.Hour)
+	for name, lose := range map[string]func(b *financeBooks, mailer *noticeMailer){
+		"the server stopped": func(b *financeBooks, _ *noticeMailer) {
+			_, err := b.fin.SendDueReminders(context.Background(), b.tenantID, b.companyID, today)
+			b.must("the first reminder", err)
+			b.exec(b.ctx, `UPDATE collection_notices SET status = 'sending', sent_at = NULL, updated_at = now() - interval '1 hour' WHERE tenant_id = $1`, b.tenantID)
+		},
+		"every try failed": func(b *financeBooks, mailer *noticeMailer) {
+			mailer.switchOff(true)
+			for day := range 5 {
+				_, _ = b.fin.SendDueReminders(context.Background(), b.tenantID, b.companyID, today.AddDate(0, 0, day))
+			}
+			mailer.switchOff(false)
+			require.Equal(b.t, 3, b.count(`SELECT max(attempts) FROM collection_notices WHERE tenant_id = $1 AND status = 'failed'`, b.tenantID))
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			b, mailer, _ := newCollectionBooks(t, permissiveIntegrationAuthPort{})
+			b.collectionSetting("automatic_reminders", "true")
+			lose(b, mailer)
+			for _, step := range []struct{ day, want int }{{5, 0}, {16, 1}, {17, 0}, {60, 1}, {200, 0}} {
+				sent, err := b.fin.SendDueReminders(context.Background(), b.tenantID, b.companyID, today.AddDate(0, 0, step.day))
+				b.must(name, err)
+				require.Equal(t, step.want, sent, "day %d", step.day)
+			}
+			require.Equal(t, 1, b.count(`SELECT count(*) FROM collection_notices WHERE tenant_id = $1 AND stage = 'second_notice' AND status = 'sent'`, b.tenantID))
+		})
+	}
+}
+
 // The job reaches a company only in its own working day.
 func TestReminderJobKeepsToWorkingHours(t *testing.T) {
 	b, mailer, _ := newCollectionBooks(t, permissiveIntegrationAuthPort{})
