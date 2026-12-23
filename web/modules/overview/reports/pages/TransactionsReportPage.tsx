@@ -12,6 +12,7 @@ import { ErpPage } from '@erp/components/ErpPage';
 import { LoadFailed } from '@erp/components/HubParts';
 import { ErpColumns, ErpStack } from '@erp/components/PageKit';
 import { RefreshButton } from '@erp/components/RefreshButton';
+import { ScheduleReportLink } from '@erp/components/ScheduleReportLink';
 import { ReportCsvButton } from '@erp/components/ReportCsvButton';
 import { loadAccountRows } from '../data';
 import {
@@ -143,6 +144,7 @@ export default function TransactionsReportPage() {
             }
             disabled={!view || view.lines.length === 0}
           />
+          <ScheduleReportLink report="transaction_report" />
           <RefreshButton
             loading={resource.loading}
             onClick={resource.reload}

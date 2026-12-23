@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -20,7 +21,9 @@ type agingAsOfRecorder struct {
 
 func (r *agingAsOfRecorder) GenerateAgingReport(_ context.Context, req plugincaps.AgingReportRequest) (*plugincaps.AgingReportResponse, error) {
 	r.asOf = req.AsOfDate
-	return &plugincaps.AgingReportResponse{}, nil
+	return &plugincaps.AgingReportResponse{Data: map[string]any{
+		"buckets": map[string]float64{"current": 1250.5}, "bucket_order": []string{"current"}, "total_outstanding": 1250.5,
+	}}, nil
 }
 
 type companyZone string
@@ -49,16 +52,24 @@ func TestScheduledReportUsesCompanyDay(t *testing.T) {
 	}
 }
 
-type failingFirstSender struct{ tried []string }
+type failingFirstSender struct {
+	tried []string
+	last  platformemail.Message
+}
 
 func (s *failingFirstSender) Available() bool { return true }
 
-func (s *failingFirstSender) Send(_ context.Context, to, _, _ string) error {
-	s.tried = append(s.tried, to)
+func (s *failingFirstSender) Send(context.Context, string, string, string) error {
+	return errors.New("the report is sent as a structured message")
+}
+
+func (s *failingFirstSender) SendMessage(_ context.Context, m platformemail.Message) (string, error) {
+	s.tried = append(s.tried, m.To...)
+	s.last = m
 	if len(s.tried) == 1 {
-		return errors.New("mailbox unavailable")
+		return "", errors.New("mailbox unavailable")
 	}
-	return nil
+	return "id", nil
 }
 
 func TestScheduledReportReachesRecipientsAfterAFailedOne(t *testing.T) {
@@ -78,5 +89,11 @@ func TestScheduledReportReachesRecipientsAfterAFailedOne(t *testing.T) {
 	}
 	if want := []string{"gone@example.test", "owner@example.test"}; !slices.Equal(sender.tried, want) {
 		t.Fatalf("sent to %v, want %v", sender.tried, want)
+	}
+	if !strings.Contains(sender.last.Text, "Total owed: 1,250.50") || strings.Contains(sender.last.HTML, "bucket_order") {
+		t.Fatalf("the report is not readable:\n%s", sender.last.Text)
+	}
+	if len(sender.last.Attachments) != 1 || !strings.Contains(string(sender.last.Attachments[0].Content), "1250.50") {
+		t.Fatalf("attachments: %+v", sender.last.Attachments)
 	}
 }

@@ -24,6 +24,7 @@ import { ErpPage } from '@erp/components/ErpPage';
 import { KpiRow, LoadFailed } from '@erp/components/HubParts';
 import { ErpSection, ErpStack, ErpToolbar } from '@erp/components/PageKit';
 import { RefreshButton } from '@erp/components/RefreshButton';
+import { ScheduleReportLink } from '@erp/components/ScheduleReportLink';
 import { Segments } from '@erp/components/Segments';
 import { StatTile } from '@erp/components/charts/StatParts';
 import { financePath } from '../lib/links';
@@ -235,6 +236,7 @@ export default function TaxCompliancePage() {
           <ButtonLink size="sm" variant="quiet" to={financePath('tax-returns')}>
             All returns
           </ButtonLink>
+          <ScheduleReportLink report="tax_summary" />
           <RefreshButton
             updatedAt={[returns.updatedAt, filed.updatedAt, ...(open ? [accruing.updatedAt] : [])]}
             loading={returns.loading || filed.loading || accruing.loading}

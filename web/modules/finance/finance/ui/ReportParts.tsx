@@ -1,7 +1,9 @@
 import { Chip, cn, SkeletonText } from '@linearbits/sdk/ui';
 import { RefreshButton } from '@erp/components/RefreshButton';
+import { ScheduleReportLink } from '@erp/components/ScheduleReportLink';
 import { ReportCsvButton } from '@erp/components/ReportCsvButton';
 import { currencyMinorUnits } from '@erp/kit/format';
+import type { SchedulableReport } from '@erp/kit/reportSchedules';
 import { useErpCurrency } from '@erp/hooks/useErpSession';
 import { statementCsv, type StatementLine } from '../lib/statementLines';
 
@@ -56,8 +58,9 @@ export function PanelSkeleton({
   );
 }
 
-/** A statement's header actions: its lines as CSV, and a reload of both periods. */
+/** A statement's header actions: its lines as CSV, sending it by email, and a reload of both periods. */
 export function StatementActions({
+  report,
   title,
   lines,
   currentHeader,
@@ -66,6 +69,7 @@ export function StatementActions({
   onReload,
   updatedAt,
 }: {
+  readonly report: SchedulableReport;
   readonly title: string;
   readonly lines: readonly StatementLine[];
   readonly currentHeader: string;
@@ -86,6 +90,7 @@ export function StatementActions({
         rows={() => csv().rows}
         disabled={lines.length === 0}
       />
+      <ScheduleReportLink report={report} />
       <RefreshButton loading={loading} onClick={onReload} updatedAt={updatedAt} />
     </>
   );

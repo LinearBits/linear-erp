@@ -148,7 +148,7 @@ Schema `analytics`, 3 modules.
 | --- | --- | --- |
 | [`dashboard`](internal/modules/dashboard) | Dashboard | KPI widgets, sales charts and top-product metrics for the home dashboard. |
 | [`export`](internal/modules/export) | Data Import and Export | On-demand export of entity data to CSV or JSON, and imports from a file that the server checks, runs, continues and undoes. |
-| [`reports`](internal/modules/reports) | Reports | Scheduled and on-demand business reports with configurable filters and layouts, and the profit and loss by cost center (`getProfitLossByCostCenter`). `getConsolidatedStatements` puts the profit and loss and the trial balance of several companies side by side with their sum, for a caller who may read the statements of each (`plugincaps.CompanyActingPort`); it takes no inter-company balance out. |
+| [`reports`](internal/modules/reports) | Reports | Statements, aging, stock value, tax and transaction reports, and layouts, and the profit and loss by cost center (`getProfitLossByCostCenter`). `getConsolidatedStatements` puts the profit and loss and the trial balance of several companies side by side with their sum, for a caller who may read the statements of each (`plugincaps.CompanyActingPort`); it takes no inter-company balance out. the schedules that email one to chosen addresses (Reports > Email schedules). A schedule shows what the person who saved it last may read, checked again at every run. |
 
 ### Automation and AI
 

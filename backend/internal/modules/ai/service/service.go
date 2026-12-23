@@ -14,6 +14,7 @@ import (
 	"github.com/LinearBits/linear-erp/internal/modules/ai/types"
 	"github.com/LinearBits/linear-erp/internal/platform/config"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
+	"github.com/LinearBits/linear-erp/internal/platform/functionreader"
 	"github.com/LinearBits/linear-erp/internal/platform/logging"
 	"github.com/LinearBits/linear-erp/internal/platform/observability"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
@@ -21,6 +22,10 @@ import (
 	"github.com/LinearBits/linear-erp/internal/platform/storage"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 )
+
+// ERPAccess is how the assistant reads the ERP: as the signed-in user, through
+// read-only functions.
+type ERPAccess = functionreader.Reader
 
 type defaultService struct {
 	cfg    config.Config
@@ -49,7 +54,7 @@ type Option func(*defaultService)
 // WithERPAccess gives the assistant its read access to the ERP. Without it
 // the assistant has nothing to look up and answers nobody.
 func WithERPAccess(access ERPAccess) Option {
-	return func(s *defaultService) { s.erp = access.withDefaults() }
+	return func(s *defaultService) { s.erp = access.WithDefaults() }
 }
 
 // WithCompanyZone tells the service how to find the time zone of the company
@@ -89,7 +94,7 @@ func NewService(cfg config.Config, quota QuotaStore, opts ...Option) types.Servi
 		Timeout: time.Duration(cfg.AITimeoutSeconds) * time.Second,
 	}
 	svc := &defaultService{
-		erp:    ERPAccess{}.withDefaults(),
+		erp:    ERPAccess{}.WithDefaults(),
 		now:    time.Now,
 		zone:   func(context.Context) *time.Location { return time.UTC },
 		cfg:    cfg,

@@ -641,7 +641,7 @@ func TestERPAccessRefusesWhatTheFunctionsAPIWould(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			_, err := access.call(tc.ctx, tc.function, nil)
+			_, err := access.Call(tc.ctx, tc.function, nil)
 			if tc.status == 0 && err != nil {
 				t.Fatal(err)
 			}
@@ -655,7 +655,7 @@ func TestERPAccessRefusesWhatTheFunctionsAPIWould(t *testing.T) {
 	}
 
 	erp.disabled["reports"] = true
-	if _, err := access.call(tenantCtx(), "getARAgingReport", nil); apperr.ToErrorCode(err) != apperr.ErrCodePluginNotEnabled {
+	if _, err := access.Call(tenantCtx(), "getARAgingReport", nil); apperr.ToErrorCode(err) != apperr.ErrCodePluginNotEnabled {
 		t.Fatalf("err = %v, want plugin not enabled", err)
 	}
 }

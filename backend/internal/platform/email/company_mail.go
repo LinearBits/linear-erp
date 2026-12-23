@@ -20,7 +20,7 @@ type CompanyMail struct {
 	Message string
 	Outro   []string
 	Button  MailButton
-	Table   *MailTable
+	Tables  []MailTable
 	Footer  []string
 }
 
@@ -32,6 +32,8 @@ type MailButton struct{ Label, URL string }
 
 // MailTable is a small table of figures. Numeric columns are right-aligned.
 type MailTable struct {
+	// Title stands over the table; a mail with one table needs none.
+	Title   string
 	Columns []MailColumn
 	Rows    []MailRow
 	// Note stands under the table, such as "The first 200 of 940 rows".
@@ -64,7 +66,7 @@ var companyMailTemplate = template.Must(template.New("company_mail").Funcs(templ
   <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color:` + ColorCanvas + `">
     <tr>
       <td align="center" style="padding:32px 16px">
-        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:{{if .Table}}760{{else}}560{{end}}px;margin:0 auto">
+        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:{{if .Tables}}760{{else}}560{{end}}px;margin:0 auto">
           <tr>
             <td dir="auto" style="padding:0 4px 16px;font-size:15px;font-weight:600;color:` + ColorText + `">{{.Company}}</td>
           </tr>
@@ -76,7 +78,8 @@ var companyMailTemplate = template.Must(template.New("company_mail").Funcs(templ
                 {{range .Details}}<tr><td style="padding:4px 16px 4px 0;color:` + ColorFaint + `;font-size:13px;vertical-align:top;white-space:nowrap">{{.Label}}</td><td dir="auto" style="padding:4px 0;color:` + ColorText + `;font-size:14px;line-height:1.5">{{.Value}}</td></tr>
                 {{end}}</table>
               {{end}}{{if .Message}}<div dir="auto" style="margin:0 0 16px;color:` + ColorText + `;font-size:15px;line-height:1.6;white-space:pre-wrap;word-break:break-word">{{.Message}}</div>
-              {{end}}{{with .Table}}{{$columns := .Columns}}<table width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 16px;border-collapse:collapse">
+              {{end}}{{range .Tables}}{{$columns := .Columns}}{{if .Title}}<h2 dir="auto" style="margin:8px 0 4px;color:` + ColorText + `;font-size:15px;font-weight:600;line-height:1.4">{{.Title}}</h2>
+              {{end}}<table width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 16px;border-collapse:collapse">
                 <tr>{{range .Columns}}<th style="padding:6px 8px;border-bottom:2px solid ` + ColorBorder + `;color:` + ColorMuted + `;font-size:12px;font-weight:600;text-align:{{if .Numeric}}right{{else}}left{{end}}">{{.Label}}</th>{{end}}</tr>
                 {{range .Rows}}{{$strong := .Strong}}<tr>{{range $i, $cell := .Cells}}<td dir="auto" style="padding:6px 8px;border-bottom:1px solid ` + ColorBorder + `;color:` + ColorText + `;font-size:13px;{{if $strong}}font-weight:600;{{end}}text-align:{{if numeric $columns $i}}right;white-space:nowrap{{else}}left{{end}}">{{$cell}}</td>{{end}}</tr>
                 {{end}}</table>
@@ -121,18 +124,19 @@ func (m CompanyMail) text() string {
 	}
 	block(strings.Join(facts, "\n"))
 	block(m.Message)
-	if m.Table != nil {
-		lines := make([]string, 0, len(m.Table.Rows)+1)
-		labels := make([]string, 0, len(m.Table.Columns))
-		for _, c := range m.Table.Columns {
+	for _, t := range m.Tables {
+		block(t.Title)
+		lines := make([]string, 0, len(t.Rows)+1)
+		labels := make([]string, 0, len(t.Columns))
+		for _, c := range t.Columns {
 			labels = append(labels, c.Label)
 		}
 		lines = append(lines, strings.Join(labels, " | "))
-		for _, r := range m.Table.Rows {
+		for _, r := range t.Rows {
 			lines = append(lines, strings.Join(r.Cells, " | "))
 		}
 		block(strings.Join(lines, "\n"))
-		block(m.Table.Note)
+		block(t.Note)
 	}
 	if m.Button.URL != "" {
 		block(m.Button.Label + ": " + m.Button.URL)

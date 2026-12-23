@@ -77,6 +77,7 @@ export default function BalanceSheetPage() {
       description="What the company owns and owes on a day, and the equity between them, from posted journals."
       actions={
         <StatementActions
+          report="balance_sheet"
           title={`Balance sheet ${asOf}`}
           lines={lines}
           currentHeader={currentHeader}

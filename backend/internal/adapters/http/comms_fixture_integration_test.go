@@ -42,6 +42,7 @@ type commsWorld struct {
 	tenantID, companyID string
 	deps                pluginkit.ServiceDeps
 	bus                 *events.Bus
+	registry            *functions.Registry
 	box                 *mailbox.Box
 	api                 http.Handler
 	public              http.Handler
@@ -81,6 +82,7 @@ func newCommsWorld(t *testing.T, build ...func(pluginkit.ServiceDeps) pluginkit.
 	// Who may see and do what follows the roles seeded with member.
 	w.deps.Registry = newIntegrationRegistryAs(crudPort, authcap.NewAuthorizationPort(crudPort, authcap.NewAuthcorePermissionEngine()))
 	registry := functions.NewRegistry()
+	w.registry = registry
 	open := chi.NewRouter()
 	for _, b := range build {
 		module := b(w.deps)

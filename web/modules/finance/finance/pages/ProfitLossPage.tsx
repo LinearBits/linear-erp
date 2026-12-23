@@ -51,6 +51,7 @@ export default function ProfitLossPage() {
       description="Revenue less cost of sales and operating expenses over a period, from posted journals."
       actions={
         <StatementActions
+          report="profit_loss"
           title={`Profit and loss ${period.range.from} ${period.range.to}`}
           lines={lines}
           currentHeader={currentHeader}

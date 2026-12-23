@@ -18,7 +18,6 @@ type ScheduledReportsConfig struct {
 	Enabled    bool
 	Interval   time.Duration
 	ReportType string   // e.g. "profit_loss", "balance_sheet", "trial_balance"
-	Format     string   // output format: html, json, csv
 	Recipients []string // email addresses to receive the report
 	TenantID   string   // tenant scope for the report (required when enabled)
 	CompanyID  string   // optional company scope
