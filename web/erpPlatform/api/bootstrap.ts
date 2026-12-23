@@ -37,6 +37,14 @@ export interface ErpBootstrap {
   readonly customFields?: readonly ErpCustomField[] | undefined;
   /** `linearbits` when the LinearBits session signs people in; `erp` on a standalone ERP. */
   readonly authMode?: string | undefined;
+  /** Sent to the administrator of a shop's own install while its backups have stopped. */
+  readonly lateBackup?: ErpLateBackup | undefined;
+}
+
+export interface ErpLateBackup {
+  /** Missing when no good backup was ever made. */
+  readonly lastGoodAt?: string | undefined;
+  readonly lastError?: string | undefined;
 }
 
 /**
@@ -78,6 +86,12 @@ function bootstrapFields(value: unknown): Readonly<Record<string, readonly strin
   );
 }
 
+function lateBackup(value: unknown): ErpLateBackup | undefined {
+  if (!value || typeof value !== 'object') return undefined;
+  const raw = value as Record<string, unknown>;
+  return { lastGoodAt: asText(raw['lastGoodAt']), lastError: asText(raw['lastError']) };
+}
+
 /** Reads the answer of `/api/v1/bootstrap/context`. */
 export function readBootstrap(raw: Record<string, unknown> | null): ErpBootstrap {
   const enabled = new Set<string>();
@@ -117,5 +131,6 @@ export function readBootstrap(raw: Record<string, unknown> | null): ErpBootstrap
     readOnlyFields: bootstrapFields(raw?.['readOnlyFields']),
     customFields: readCustomFields(raw?.['customFields']),
     authMode: asText(raw?.['authMode']),
+    lateBackup: lateBackup(raw?.['lateBackup']),
   };
 }

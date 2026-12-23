@@ -90,7 +90,8 @@ func wireApplicationHTTPRouter(
 			withOutbox(core.eventOutbox).
 			withTenantToggleAllowList(cfg.TenantToggleablePlugins).
 			withModules(moduleRegistry.Modules()),
-		bootstrapHandler:       newBootstrapHandler(dbPool, services.Plugins, services.PluginEnabled, resolveUserCompanies(services)).withLinearBitsSignIn(embedded),
+		bootstrapHandler: newBootstrapHandler(dbPool, services.Plugins, services.PluginEnabled, resolveUserCompanies(services)).withLinearBitsSignIn(embedded).
+			withShopBackups(cfg),
 		pluginHost:             services.Plugins,
 		pluginEnablementReader: services.PluginEnabled,
 		moduleServices:         services,

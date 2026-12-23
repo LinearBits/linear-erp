@@ -74,6 +74,19 @@ export interface PlatformOperationsBacklog {
   }[];
 }
 
+/** How old the newest good database backup is, and how the last try ended. */
+export interface PlatformBackup {
+  /** Missing when no good backup has ever reported to this server. */
+  readonly lastGoodAt?: string;
+  /** The copy was restored once to check it. */
+  readonly readBack: boolean;
+  readonly sizeBytes: number;
+  readonly location?: string;
+  readonly lastError?: string;
+  readonly limitHours: number;
+  readonly late: boolean;
+}
+
 /** What has stopped in some workspace and waits for a person. */
 export interface PlatformOperations {
   readonly deadLetters: PlatformOperationsBacklog;
@@ -81,6 +94,7 @@ export interface PlatformOperations {
   readonly failedJobs: PlatformOperationsBacklog;
   readonly oldestEventSeconds: number;
   readonly auditRowsLost: number;
+  readonly backup?: PlatformBackup;
   readonly unavailable?: readonly string[];
 }
 

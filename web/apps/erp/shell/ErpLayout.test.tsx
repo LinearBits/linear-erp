@@ -9,7 +9,11 @@ import { connectErpWebSocket } from '@erp/platform/wsClient';
 import { ErpLayout, handleErpWsEvent } from './ErpLayout';
 
 const session = vi.hoisted(() => ({ current: { status: 'loading' } as Record<string, unknown> }));
-vi.mock('@erp/hooks/useErpSession', () => ({ useErpSession: () => session.current }));
+const bootstrap = vi.hoisted(() => ({ current: undefined as Record<string, unknown> | undefined }));
+vi.mock('@erp/hooks/useErpSession', () => ({
+  useErpSession: () => session.current,
+  useErpBootstrap: () => ({ data: bootstrap.current }),
+}));
 vi.mock('@erp/hooks/useErpHost', () => ({ usePlatformHostValue: () => ({}) }));
 vi.mock('@erp/platform/wsClient', () => ({ connectErpWebSocket: vi.fn() }));
 vi.mock('@erp-platform/api/platformApi', () => ({ fetchActiveAnnouncements: vi.fn() }));
@@ -112,6 +116,32 @@ describe('ErpLayout view shortcuts', () => {
     const before = document.documentElement.dataset['erpDensity'];
     pressShiftD();
     expect(document.documentElement.dataset['erpDensity']).not.toBe(before);
+  });
+});
+
+describe('ErpLayout backup warning', () => {
+  afterEach(() => {
+    bootstrap.current = undefined;
+  });
+
+  it('shows why the shop has no recent backup until it is hidden', () => {
+    bootstrap.current = {
+      lateBackup: {
+        lastGoodAt: '2026-12-19T23:30:00Z',
+        limitHours: 36,
+        lastError: 'the disk is full',
+      },
+    };
+    render(
+      <ErpLayout>
+        <p>Page</p>
+      </ErpLayout>,
+    );
+    const warning = screen.getByRole('alert');
+    expect(warning.textContent).toContain('The last good backup of this shop is from');
+    expect(warning.textContent).toContain('The last try failed: the disk is full.');
+    act(() => screen.getByRole('button', { name: /Hide the backup warning/ }).click());
+    expect(screen.queryByRole('alert')).toBeNull();
   });
 });
 

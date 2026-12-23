@@ -7,6 +7,7 @@ import (
 
 	"github.com/go-chi/chi/v5"
 
+	"github.com/LinearBits/linear-erp/internal/platform/backupstatus"
 	platformcfg "github.com/LinearBits/linear-erp/internal/platform/config"
 	platformhttp "github.com/LinearBits/linear-erp/internal/platform/http"
 	"github.com/LinearBits/linear-erp/internal/platform/jobs"
@@ -75,6 +76,7 @@ func buildHTTPStackWithMode(cfg platformcfg.Config, infra *Infra, core *applicat
 	draining := &atomic.Bool{}
 	operations := &operationsReader{
 		db: infra.JobsPool, outbox: core.eventOutbox, audit: core.auditPool, capabilities: services.ServiceRegistry,
+		backup: backupstatus.Reader{DB: infra.JobsPool, MaxAge: cfg.BackupMaxAge, Expected: cfg.SingleUnit},
 	}
 	router, jobHealth, impersonationAuditWriter, jobStatusesSlot, err := wireApplicationHTTPRouter(
 		cfg,

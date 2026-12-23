@@ -17,6 +17,7 @@ import { invalidateErpResources, useErpResource } from '@erp-platform/api/useErp
 import { fetchActiveAnnouncements } from '@erp-platform/api/platformApi';
 import { connectErpWebSocket, type ErpWsEvent } from '@erp/platform/wsClient';
 import { ErpChromeContext } from './erpChrome';
+import { ErpBackupNotice } from './ErpBackupNotice';
 import { ErpChordHud } from './ErpChordHud';
 import { ErpHeaderActions } from './ErpHeaderActions';
 import { ErpResilienceBanners } from './ErpResilienceBanners';
@@ -210,6 +211,7 @@ export function ErpLayout({ children }: { readonly children: ReactNode }) {
         </AppHeaderActions>
       )}
       <ErpResilienceBanners wsDisconnected={wsDisconnected} />
+      <ErpBackupNotice />
       {visibleAnnouncements.length > 0 && (
         <div className="flex shrink-0 flex-col gap-1 border-b border-border-default bg-surface-75 px-3 py-2 sm:px-4">
           {visibleAnnouncements.map((item) => (

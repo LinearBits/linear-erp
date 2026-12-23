@@ -104,6 +104,7 @@ func (c Config) validateCommonConstraints() error {
 		{"DB_CONNECT_TIMEOUT_SECONDS", c.DBConnectTimeout},
 		{"POS_DEVICE_TTL_DAYS", c.POSDeviceTTL},
 		{"POS_SESSION_TTL_MINUTES", c.POSSessionTTL},
+		{"BACKUP_MAX_AGE_HOURS", c.BackupMaxAge},
 	}
 	for _, check := range positiveDurations {
 		if check.val <= 0 {

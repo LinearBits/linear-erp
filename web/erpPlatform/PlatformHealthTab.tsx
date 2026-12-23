@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react';
 import { RefreshCw } from 'lucide-react';
 import { Btn, Chip, cn, focusRing, Sheet, TextInput, useToast } from '@linearbits/sdk/ui';
+import { formatRelativeTimestamp } from '@erp/components/TimestampInfo';
+import type { PlatformBackup } from './api/platformOpsApi';
 import { PlatformOperationsPanel } from './PlatformOperationsPanel';
 import { PlatformReadNotice, PlatformResults } from './PlatformResults';
 import { usePlatformRead } from './usePlatformRead';
@@ -70,6 +72,24 @@ function WorkerStatus({ job }: { job: Worker }) {
     <Chip tone={tone === 'neutral' ? 'muted' : tone}>
       {job.panicked ? 'panicked' : job.status || 'Unknown'}
     </Chip>
+  );
+}
+
+function BackupTile({ backup }: { backup: PlatformBackup }) {
+  const { lastGoodAt, lastError, late, location, readBack } = backup;
+  const checked = readBack ? 'Read back after it was made' : 'Not restored to check it';
+  const hint = lastError
+    ? `The last try failed: ${lastError}`
+    : lastGoodAt
+      ? [checked, location].filter(Boolean).join(' · ')
+      : 'No backup has reported to this server, so its age is not known';
+  return (
+    <StatTile
+      label="Newest good backup"
+      value={lastGoodAt ? formatRelativeTimestamp(new Date(lastGoodAt)) : 'Unknown'}
+      hint={hint}
+      tone={late ? 'bad' : lastGoodAt && !lastError ? 'good' : 'warn'}
+    />
   );
 }
 
@@ -158,6 +178,7 @@ export function PlatformHealthTab() {
           hint={attention?.length ? `Needs attention · ${attention.length}` : undefined}
           tone={attention?.length ? 'warn' : 'neutral'}
         />
+        {health.data?.operations?.backup && <BackupTile backup={health.data.operations.backup} />}
       </dl>
       {health.data?.operations && <PlatformOperationsPanel operations={health.data.operations} />}
       <ErpPanel

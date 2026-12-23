@@ -12,6 +12,8 @@ import (
 
 	authtypes "github.com/LinearBits/linear-erp/internal/modules/auth/types"
 	platformauth "github.com/LinearBits/linear-erp/internal/platform/authcore"
+	"github.com/LinearBits/linear-erp/internal/platform/backupstatus"
+	"github.com/LinearBits/linear-erp/internal/platform/config"
 	"github.com/LinearBits/linear-erp/internal/platform/customfields"
 	"github.com/LinearBits/linear-erp/internal/platform/db"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
@@ -35,6 +37,9 @@ type bootstrapHandler struct {
 	// linearBitsSignIn is set when ERP runs embedded in LinearBits, whose
 	// accounts are the only way to sign in.
 	linearBitsSignIn bool
+	// shopBackup is set on a shop's own install, whose administrator is told when
+	// the backups have stopped.
+	shopBackup *backupstatus.Reader
 }
 
 // Sign-in modes the bootstrap context reports as authMode: ERP's own
@@ -48,6 +53,32 @@ const (
 func (h *bootstrapHandler) withLinearBitsSignIn(on bool) *bootstrapHandler {
 	h.linearBitsSignIn = on
 	return h
+}
+
+// withShopBackups turns the backup warning on for a shop's own install. A hosted
+// server's backups are its operator's business, not a workspace's.
+func (h *bootstrapHandler) withShopBackups(cfg config.Config) *bootstrapHandler {
+	if cfg.SingleUnit {
+		h.shopBackup = &backupstatus.Reader{DB: h.pool, MaxAge: cfg.BackupMaxAge, Expected: true}
+	}
+	return h
+}
+
+// lateBackup is the backup a workspace administrator must do something about,
+// nil while there is nothing to do.
+func (h *bootstrapHandler) lateBackup(ctx context.Context) map[string]any {
+	if h.shopBackup == nil || !tenant.FromContext(ctx).HasRole(tenant.IsTenantAdminRole) {
+		return nil
+	}
+	status, err := h.shopBackup.Read(tenant.BypassContext(ctx))
+	if err != nil {
+		logging.LogInfraFailure(ctx, "server.boot.bootstrap_backup_query_failed", "app.bootstrapHandler.lateBackup", "query_backup_runs", err)
+		return nil
+	}
+	if !status.Late {
+		return nil
+	}
+	return map[string]any{"lastGoodAt": status.LastGoodAt, "limitHours": status.LimitHours, "lastError": status.LastError}
 }
 
 // authMode tells the shell which sign-in tools apply: in "linearbits" mode
@@ -196,6 +227,7 @@ func (h *bootstrapHandler) handleContext(w http.ResponseWriter, r *http.Request)
 		"roles":        bootstrapRoles(scope, userRoleRows),
 		"baseRoleType": scope.BaseRoleType,
 		"authMode":     h.authMode(),
+		"lateBackup":   h.lateBackup(ctx),
 		"companyId":    bootstrapCompanyID(scope),
 	})
 }

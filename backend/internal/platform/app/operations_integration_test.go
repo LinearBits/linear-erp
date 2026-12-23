@@ -18,6 +18,7 @@ import (
 
 	"github.com/LinearBits/linear-erp/internal/adapters/outbox"
 	"github.com/LinearBits/linear-erp/internal/platform/audit"
+	"github.com/LinearBits/linear-erp/internal/platform/backupstatus"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
 	"github.com/LinearBits/linear-erp/internal/platform/pluginkit"
 	"github.com/LinearBits/linear-erp/internal/testutil"
@@ -46,6 +47,7 @@ func TestOperationsSnapshotCoversEveryWorkspace(t *testing.T) {
 		}}))
 	reader := &operationsReader{
 		db: pool, outbox: outbox.NewPostgresOutbox(pool), audit: &audit.WorkerPool{}, capabilities: capabilities,
+		backup: backupstatus.Reader{DB: pool, MaxAge: 36 * time.Hour, Expected: true, Uptime: func() time.Duration { return 24 * time.Hour }},
 	}
 	before := reader.read(ctx)
 	if len(before.Unavailable) != 0 {
@@ -68,6 +70,10 @@ func TestOperationsSnapshotCoversEveryWorkspace(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
+	if _, err := owner.Exec(ctx, `INSERT INTO backup_runs (source, started_at, finished_at, ok) VALUES ('hosted', now(), now() - interval '40 hours', true)`); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _, _ = owner.Exec(ctx, `DELETE FROM backup_runs`) })
 	jobKey := "it-stopped-" + uuid.NewString()
 	if _, err := owner.Exec(ctx, `INSERT INTO job_runs (job_key, scheduled_for, started_at, finished_at, status, started_by, attempts, error)
 		VALUES ($1, now(), now(), now(), 'failed', 'manual', 1, 'no exchange rate')`, jobKey); err != nil {
@@ -114,6 +120,9 @@ func TestOperationsSnapshotCoversEveryWorkspace(t *testing.T) {
 	}
 	if ops.JournalRequests.Count != 1 || ops.JournalRequests.Items[0].Label != "sale in workspace t1" {
 		t.Fatalf("journal requests = %+v", ops.JournalRequests)
+	}
+	if ops.Backup.LastGoodAt == nil || !ops.Backup.Late || ops.Backup.LimitHours != 36 {
+		t.Fatalf("backup = %+v", ops.Backup)
 	}
 	if !slices.ContainsFunc(ops.FailedJobs.Items, func(i erpcontract.OperationsItem) bool { return i.Label == jobKey }) {
 		t.Fatalf("failed jobs = %+v", ops.FailedJobs)

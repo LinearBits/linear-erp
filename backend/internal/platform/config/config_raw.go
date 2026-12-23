@@ -170,6 +170,7 @@ type configRaw struct {
 	SoftDeleteRetentionDays       int    `env:"SOFT_DELETE_RETENTION_DAYS"         envDefault:"90"`
 	BackupDir                     string `env:"BACKUP_DIR"                         envDefault:"./backups"`
 	BackupRetentionDays           int    `env:"BACKUP_RETENTION_DAYS"              envDefault:"30"`
+	BackupMaxAgeHours             int    `env:"BACKUP_MAX_AGE_HOURS"               envDefault:"0"`
 	ArchivalEnabled               bool   `env:"ARCHIVAL_ENABLED"                   envDefault:"false"`
 	ArchivalIntervalHours         int    `env:"ARCHIVAL_INTERVAL_HOURS"            envDefault:"24"`
 	ArchivalRetentionDays         int    `env:"ARCHIVAL_RETENTION_DAYS"            envDefault:"365"`
@@ -378,6 +379,8 @@ func (raw *configRaw) asConfig() Config {
 		SoftDeleteRetentionDays: raw.SoftDeleteRetentionDays,
 		BackupDir:               raw.BackupDir,
 		BackupRetentionDays:     raw.BackupRetentionDays,
+		BackupMaxAge:            backupMaxAge(raw.BackupMaxAgeHours),
+		SingleUnit:              isSingleUnitMode(),
 		ArchivalEnabled:         raw.ArchivalEnabled,
 		ArchivalInterval:        time.Duration(raw.ArchivalIntervalHours) * time.Hour,
 		ArchivalRetentionDays:   raw.ArchivalRetentionDays,

@@ -14,6 +14,7 @@ import (
 	"github.com/LinearBits/linear-erp/internal/adapters/outbox"
 	"github.com/LinearBits/linear-erp/internal/modules/platformadmin"
 	platformaudit "github.com/LinearBits/linear-erp/internal/platform/audit"
+	"github.com/LinearBits/linear-erp/internal/platform/backupstatus"
 	dbpkg "github.com/LinearBits/linear-erp/internal/platform/db"
 	"github.com/LinearBits/linear-erp/internal/platform/jobs"
 	"github.com/LinearBits/linear-erp/internal/platform/logging"
@@ -37,6 +38,7 @@ type operationsReader struct {
 	outbox       *outbox.PostgresOutbox
 	audit        *platformaudit.WorkerPool
 	capabilities pluginkit.ServiceRegistry
+	backup       backupstatus.Reader
 }
 
 // read never fails as a whole: a part that cannot be read is named in
@@ -71,6 +73,10 @@ func (o *operationsReader) read(ctx context.Context) erpcontract.OperationsSnaps
 	})
 	part("journal_requests", func() (err error) {
 		out.JournalRequests, err = o.journalRequests(ctx)
+		return err
+	})
+	part("backup", func() (err error) {
+		out.Backup, err = o.backup.Read(ctx)
 		return err
 	})
 	part("jobs", func() error {

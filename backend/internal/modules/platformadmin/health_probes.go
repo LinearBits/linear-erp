@@ -55,5 +55,5 @@ const lateEventSeconds = 5 * 60
 
 func operationsNeedAttention(ops erpcontract.OperationsSnapshot) bool {
 	return ops.DeadLetters.Count > 0 || ops.JournalRequests.Count > 0 || ops.FailedJobs.Count > 0 ||
-		ops.OldestEventSeconds > lateEventSeconds || ops.AuditRowsLost > 0 || len(ops.Unavailable) > 0
+		ops.OldestEventSeconds > lateEventSeconds || ops.AuditRowsLost > 0 || ops.Backup.Late || len(ops.Unavailable) > 0
 }

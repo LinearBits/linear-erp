@@ -57,6 +57,16 @@ function problems(ops: PlatformOperations): Problem[] {
       advice: 'The database refused them. The server log has the reason.',
     });
   }
+  if (ops.backup?.late) {
+    const { lastGoodAt, lastError, limitHours } = ops.backup;
+    found.push({
+      key: 'backup',
+      title: lastGoodAt
+        ? `The newest good backup is from ${new Date(lastGoodAt).toLocaleString()}`
+        : 'There is no backup of this database',
+      advice: `It should be less than ${plural(limitHours, 'hour', 'hours')} old. ${lastError ? `The last try failed: ${lastError}.` : 'No later backup has reported to this server.'}`,
+    });
+  }
   if (ops.unavailable?.length) {
     found.push({
       key: 'unavailable',

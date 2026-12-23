@@ -101,6 +101,7 @@ Whether members may create their own workspaces is a host feature flag, `erp_sel
 | `ARCHIVAL_TABLES` | `audit_logs` | Tables to archive. Each needs a `<table>_archive` table. |
 | `ARCHIVAL_RETENTION_DAYS` | `365` | How old a row is before it moves. |
 | `ARCHIVAL_INTERVAL_HOURS` | `24` | How often rows are moved. |
+| `BACKUP_MAX_AGE_HOURS` | `36` on a shop's own install (`SINGLE_UNIT`), `192` elsewhere | How old the newest good backup may be before the app warns. The backups run outside the app and report to the `backup_runs` table. |
 | `SOFT_DELETE_RETENTION_DAYS` | `90` | How long soft-deleted rows are kept before they are purged. |
 | `WORKSPACE_EXPORT_KEEP_DAYS` | `7` | How long an owner can download a copy of the workspace before its file is removed. |
 | `WORKSPACE_DELETION_GRACE_DAYS` | `30` | How long an owner can restore a deleted workspace, from 7 to 365 days. A change counts for later deletions. |

@@ -393,6 +393,44 @@ describe('Stopped work', () => {
   });
 });
 
+describe('Backup age', () => {
+  const operations = {
+    deadLetters: { count: 0 },
+    journalRequests: { count: 0 },
+    failedJobs: { count: 0 },
+    oldestEventSeconds: 0,
+    auditRowsLost: 0,
+  };
+  const backup = { readBack: false, sizeBytes: 0, limitHours: 192, late: false };
+  const show = (value: object) => {
+    reads.set('platform:system-health', {
+      data: { operations: { ...operations, backup: { ...backup, ...value } } },
+    });
+    return render(<ErpPlatformConsole tab="health" />);
+  };
+
+  it('says how old the newest good backup is, and warns once it is late', () => {
+    const lastGoodAt = new Date(Date.now() - 3 * 86_400_000).toISOString();
+    const view = show({ lastGoodAt, readBack: true, location: '/Volumes/USB/nightly-1' });
+    expect(screen.getByText(/3 days ago/)).toBeTruthy();
+    expect(screen.getByText('Read back after it was made · /Volumes/USB/nightly-1')).toBeTruthy();
+    expect(screen.getByText('Nothing is stuck in any workspace.')).toBeTruthy();
+    view.unmount();
+    show({ lastGoodAt, late: true, limitHours: 36, lastError: 'the disk is full' });
+    expect(screen.getByText(/^The newest good backup is from/)).toBeTruthy();
+    expect(
+      screen.getByText(/less than 36 hours old\. The last try failed: the disk is full/),
+    ).toBeTruthy();
+  });
+
+  it('does not claim a backup is late when none has ever reported', () => {
+    show({});
+    expect(screen.getByText('Unknown')).toBeTruthy();
+    expect(screen.getByText(/so its age is not known/)).toBeTruthy();
+    expect(screen.getByText('Nothing is stuck in any workspace.')).toBeTruthy();
+  });
+});
+
 describe('Tenant modules', () => {
   it('reads only the selected tenant catalog and sends canonical plugin IDs for mutable modules', async () => {
     reads.set('platform:tenants', { data: tenants });

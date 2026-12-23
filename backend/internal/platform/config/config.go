@@ -251,10 +251,14 @@ type Config struct {
 	SoftDeleteRetentionDays int
 	BackupDir               string
 	BackupRetentionDays     int
-	ArchivalEnabled         bool
-	ArchivalInterval        time.Duration
-	ArchivalRetentionDays   int
-	ArchivalTables          string
+	// BackupMaxAge is how old the newest good backup may be before the app warns.
+	BackupMaxAge time.Duration
+	// SingleUnit is a server that is one shop's own install (SINGLE_UNIT).
+	SingleUnit            bool
+	ArchivalEnabled       bool
+	ArchivalInterval      time.Duration
+	ArchivalRetentionDays int
+	ArchivalTables        string
 
 	// --- Workspace copies and deleted workspaces ---
 	WorkspaceErasureEnabled    bool
