@@ -91,5 +91,6 @@ func AllTypedCapabilityNames() []string {
 		string(CustomerPapersCapability),
 		string(CustomerPointsCapability),
 		string(CustomerTicketsCapability),
+		string(EInvoiceCapability),
 	}
 }

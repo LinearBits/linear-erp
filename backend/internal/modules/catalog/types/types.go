@@ -195,6 +195,9 @@ type ProductImportItem struct {
 	TrackSerialNumbers *bool    `json:"track_serial_numbers,omitempty"`
 	TrackBatches       *bool    `json:"track_batches,omitempty"`
 	AllowNegativeStock *bool    `json:"allow_negative_stock,omitempty"`
+	// ItemCode is the product's code in the public list ItemCodeList names.
+	ItemCode     string `json:"item_code,omitempty"`
+	ItemCodeList string `json:"item_code_list,omitempty"`
 	// CustomFields are the values of the company's own product fields, by key.
 	CustomFields map[string]any `json:"custom_fields,omitempty"`
 }

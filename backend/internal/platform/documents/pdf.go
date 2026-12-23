@@ -376,8 +376,12 @@ func (p *paper) totals() {
 		sums[i] = s
 		height += s.height
 	}
+	if p.doc.QR != "" {
+		height = max(height, 10+qrSide)
+	}
 	p.room(height)
 	p.y += 10
+	below := p.qr(p.y)
 	x := pageWidth - margin - totalsWidth
 	for _, s := range sums {
 		top, colour := p.y+2, muted
@@ -389,6 +393,7 @@ func (p *paper) totals() {
 		p.draw(s.amount, x+totalsWidth*amountShare, top, totalsWidth*amountShare-cellGap, s.size, right, ink)
 		p.y += s.height
 	}
+	p.y = max(p.y, below)
 }
 
 func (p *paper) section(s Section) {

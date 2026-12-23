@@ -121,6 +121,12 @@ func (w *pdfWriter) box(x, y, width, height float64, colour rgb) {
 		num(x), num(pageHeight-y-height), num(width), num(height))
 }
 
+// fill paints a rectangle with its top left corner at x, y.
+func (w *pdfWriter) fill(x, y, width, height float64, colour rgb) {
+	fmt.Fprintf(w.page, "%s %s %s rg %s %s %s %s re f\n", num(colour.r), num(colour.g), num(colour.b),
+		num(x), num(pageHeight-y-height), num(width), num(height))
+}
+
 // image draws picture number i with its top left corner at x, y.
 func (w *pdfWriter) image(i int, x, y, width, height float64) {
 	fmt.Fprintf(w.page, "q %s 0 0 %s %s %s cm /I%d Do Q\n", num(width), num(height), num(x), num(pageHeight-y-height), i+1)

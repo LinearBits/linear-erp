@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"log/slog"
 	"math"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -65,6 +66,8 @@ type paper struct {
 	*documents.Document
 	settled []documents.Total
 	logoURL string
+	// attachXML: its email carries the electronic form too.
+	attachXML bool
 }
 
 // paperOf draws the document's lines and totals as stored (the server priced
@@ -109,7 +112,7 @@ func (s *DefaultService) paperOf(ctx context.Context, doc paperKind, row map[str
 		out.addFact(doc.dueLabel, documents.Day(row[doc.dueField], loc))
 	}
 	out.addFact(reference, text("reference"))
-	out.addFact("Payment terms", paymentTermsLabel(text("payment_terms")))
+	out.addFact("Payment terms", salessettings.PaymentTermsLabel(text("payment_terms")))
 
 	lines, err := paperLines(row["items"], saleRowPricesIncludeTax(row))
 	if err != nil {
@@ -139,7 +142,10 @@ func (s *DefaultService) paperOf(ctx context.Context, doc paperKind, row map[str
 		if err != nil {
 			return nil, err
 		}
-		out.Footer = settings.InvoiceFooter
+		out.Footer, out.attachXML = settings.InvoiceFooter, settings.EInvoiceAttach && !conv.ToBool(row["is_opening"])
+		if settings.InvoiceQR {
+			out.QR = invoiceQR(company, row, pricing.Decimals)
+		}
 	}
 	return out, nil
 }
@@ -166,16 +172,6 @@ func paperMark(status string) string {
 		return "Voided"
 	}
 	return ""
-}
-
-func paymentTermsLabel(terms string) string {
-	if days, ok := strings.CutPrefix(terms, "net_"); ok {
-		return "Net " + days
-	}
-	if terms == "immediate" {
-		return "Due on receipt"
-	}
-	return terms
 }
 
 // paperLine is a stored line of a document. Lines priced here carry subtotal
@@ -449,15 +445,16 @@ func (s *DefaultService) GetSalesDocumentPDF(ctx context.Context, req DocumentPD
 }
 
 // checkReadsPaper refuses the document to a caller whose roles hide something it
-// prints, of the record itself or of the customer it is for.
-func (s *DefaultService) checkReadsPaper(ctx context.Context, doc paperKind, row map[string]any) error {
+// prints, of the record itself or of the customer it is for; alsoPrinted are
+// customer fields that go out with it beyond its own.
+func (s *DefaultService) checkReadsPaper(ctx context.Context, doc paperKind, row map[string]any, alsoPrinted ...string) error {
 	shown := s.records.ShowsAll(ctx, doc.entity, row)
 	if customerID := strings.TrimSpace(conv.AsString(row["customer_id"])); shown && customerID != "" {
 		customer, err := s.Repo().Get(ctx, "Customer", customerID)
 		if err != nil && !apperr.IsNotFound(err) {
 			return err
 		}
-		shown = s.records.ShowsFields(ctx, "Customer", customer, documents.CustomerFields)
+		shown = s.records.ShowsFields(ctx, "Customer", customer, slices.Concat(documents.CustomerFields, alsoPrinted))
 	}
 	if !shown {
 		return apperr.Forbidden("Your role does not show everything on this document, so you cannot download it or send it to an address of your own.")
@@ -471,6 +468,10 @@ func (s *DefaultService) paperFile(ctx context.Context, doc paperKind, row map[s
 	if sent, err := s.sentCopy(ctx, doc, row); sent != nil || err != nil {
 		return sent, err
 	}
+	return s.drawPaper(ctx, p)
+}
+
+func (s *DefaultService) drawPaper(ctx context.Context, p *paper) (*documents.File, error) {
 	p.Logo = s.logos.Of(ctx, tenant.FromContext(ctx).TenantID, p.logoURL)
 	return p.File()
 }

@@ -325,6 +325,14 @@ export default function StatementsHubPage() {
                 description="Profit and loss and trial balance of your companies, added up"
               />
             )}
+            {canJournals && (bootstrap?.companies ?? []).length > 1 && (
+              <ReportCard
+                to={financePath('between-companies')}
+                icon={Building2Icon}
+                title="Between companies"
+                description="What your companies sell, owe and pay for each other"
+              />
+            )}
             {canBudget && (
               <ReportCard
                 to={`${erpModulePath('budgeting', 'budget-vs-actual')}?year=${year}`}

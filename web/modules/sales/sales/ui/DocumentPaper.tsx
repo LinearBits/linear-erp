@@ -2,6 +2,7 @@ import { forwardRef, type CSSProperties, type ReactNode } from 'react';
 import type { OrderDeposits } from '@erp/kit/deposits';
 import type { ErpRecord } from '@erp/kit/entity';
 import { formatMoney, formatQuantity } from '@erp/kit/format';
+import { QrSvg } from '@erp/components/QrSvg';
 import {
   documentLines,
   documentNumber,
@@ -199,8 +200,10 @@ export const DocumentPaper = forwardRef<
     readonly currency: string | undefined;
     /** What an order or a quotation holds, when the reader may see payments. */
     readonly deposits?: OrderDeposits | undefined;
+    /** The text of the QR code beside the totals; none when the company prints none. */
+    readonly qr?: string | undefined;
   }
->(function DocumentPaper({ spec, record, company, customer, currency, deposits }, ref) {
+>(function DocumentPaper({ spec, record, company, customer, currency, deposits, qr }, ref) {
   const code = text(record['currency']) || currency;
   const money = (value: number) => formatMoney(value, code);
   const lines = documentLines(record);
@@ -329,6 +332,11 @@ export const DocumentPaper = forwardRef<
         </tbody>
       </table>
 
+      {qr && (
+        <div style={{ float: 'inline-start', marginTop: 14 }}>
+          <QrSvg value={qr} size={113} label="Seller, tax number, time, total and tax" />
+        </div>
+      )}
       <table style={S.totals}>
         <tbody>
           <TotalRow label="Subtotal" value={money(totals.subtotal)} />
@@ -363,7 +371,9 @@ export const DocumentPaper = forwardRef<
       </table>
 
       {(notes.length > 0 || text(record['notes'])) && (
-        <div style={{ marginTop: 28, borderTop: `1px solid ${RULE}`, paddingTop: 10 }}>
+        <div
+          style={{ clear: 'both', marginTop: 28, borderTop: `1px solid ${RULE}`, paddingTop: 10 }}
+        >
           {text(record['notes']) && (
             <>
               <p style={S.label}>{spec.kind === 'credit-note' ? 'Reason' : 'Notes'}</p>
@@ -383,7 +393,7 @@ export const DocumentPaper = forwardRef<
         </div>
       )}
       <p
-        style={{ ...S.small, marginTop: 28, textAlign: 'center' }}
+        style={{ ...S.small, clear: 'both', marginTop: 28, textAlign: 'center' }}
       >{`Thank you for your business — ${company.name}`}</p>
     </div>
   );

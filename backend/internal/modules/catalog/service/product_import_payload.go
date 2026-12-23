@@ -5,7 +5,20 @@ import (
 
 	"github.com/LinearBits/linear-erp/internal/modules/catalog/types"
 	"github.com/LinearBits/linear-erp/internal/platform/customfields"
+	"github.com/LinearBits/linear-erp/internal/platform/itemcode"
 )
+
+// addImportItemCode puts a row's classification code in the payload. A row
+// that names only the list has none to say it of.
+func addImportItemCode(payload map[string]any, item types.ProductImportItem) {
+	if strings.TrimSpace(item.ItemCode) == "" {
+		return
+	}
+	payload[itemcode.FieldCode] = item.ItemCode
+	if strings.TrimSpace(item.ItemCodeList) != "" {
+		payload[itemcode.FieldList] = item.ItemCodeList
+	}
+}
 
 func buildProductImportPayload(item types.ProductImportItem, companyID, categoryID string, isCreate bool) map[string]any {
 	payload := map[string]any{
@@ -53,6 +66,7 @@ func buildProductImportPayload(item types.ProductImportItem, companyID, category
 		payload["reorder_level"] = *item.ReorderLevel
 	}
 	addImportBuying(payload, item)
+	addImportItemCode(payload, item)
 	if len(item.CustomFields) > 0 {
 		payload[customfields.Column] = item.CustomFields
 	}

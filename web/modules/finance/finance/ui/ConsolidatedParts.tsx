@@ -2,10 +2,18 @@ import { useState } from 'react';
 import { chromeText, cn, Field, TextInput } from '@linearbits/sdk/ui';
 import { ErpSection } from '@erp/components/PageKit';
 import { ReportCsvButton } from '@erp/components/ReportCsvButton';
-import type { ConsolidatedCompany, ConsolidatedStatements } from '../lib/consolidated';
+import {
+  MISMATCH_WORDS,
+  type ConsolidatedCompany,
+  type ConsolidatedStatements,
+} from '../lib/consolidated';
+import { formatMoney } from '@erp/kit/format';
 import { CELL, HEAD_CELL, NUM_HEAD } from './ReportParts';
 
 const NUM = cn(CELL, 'erp-num');
+
+/** The column of what the companies owe and sold each other, taken out of the sum. */
+export const BETWEEN_THEM = 'Between them';
 
 /** Which companies are added up. The last one ticked cannot be taken out. */
 export function CompanyChoice({
@@ -99,7 +107,8 @@ export function RateField({
 /** Every account with its balance in each company, and the debit or credit of them all. */
 export function ConsolidatedTrialBalance({
   report,
-  headers,
+  headers: names,
+  eliminated,
   title,
   decimals,
   money,
@@ -107,11 +116,16 @@ export function ConsolidatedTrialBalance({
   readonly report: ConsolidatedStatements;
   /** The names of the companies added up, in the order of the amounts. */
   readonly headers: readonly string[];
+  /** Shows a column for what is taken out between the companies. */
+  readonly eliminated: boolean;
   readonly title: string;
   readonly decimals: number;
   readonly money: (value: number) => string;
 }) {
-  const lines = report.trial_balance;
+  const headers = eliminated ? [...names, BETWEEN_THEM] : names;
+  const lines = report.trial_balance.map((line) =>
+    eliminated ? { ...line, amounts: [...line.amounts, line.elimination] } : line,
+  );
   const side = (value: number) => (value > 0 ? value : 0);
   return (
     <ErpSection
@@ -206,6 +220,68 @@ export function ConsolidatedTrialBalance({
               <td className={NUM}>{money(report.total_credit)}</td>
             </tr>
           </tfoot>
+        </table>
+      </div>
+    </ErpSection>
+  );
+}
+
+/** What two companies do not say the same about. The difference is still in the statements. */
+export function ConsolidatedMismatches({ report }: { readonly report: ConsolidatedStatements }) {
+  const names = new Map(report.companies.map((c) => [c.id, c.name] as const));
+  return (
+    <ErpSection
+      title="Does not match"
+      description="Two companies do not say the same about these, so the difference is still in the totals."
+      count={report.mismatches.length}
+      landmark
+    >
+      <div className="overflow-x-auto">
+        <table aria-label="Amounts that do not match" className="w-full min-w-[40rem]">
+          <thead>
+            <tr className={cn(chromeText.xs, 'border-b border-edge text-start text-ink3')}>
+              <th scope="col" className={HEAD_CELL}>
+                Company
+              </th>
+              <th scope="col" className={NUM_HEAD}>
+                Has
+              </th>
+              <th scope="col" className={HEAD_CELL}>
+                Other company
+              </th>
+              <th scope="col" className={NUM_HEAD}>
+                Has
+              </th>
+              <th scope="col" className={NUM_HEAD}>
+                Difference
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            {report.mismatches.map((m) => {
+              const words = MISMATCH_WORDS[m.kind];
+              return (
+                <tr
+                  key={`${m.kind}|${m.company_id}|${m.other_company_id}|${m.currency}`}
+                  className={cn(chromeText.sm, 'border-b border-edge last:border-0')}
+                >
+                  <th scope="row" className={cn(CELL, 'text-start font-normal text-ink')}>
+                    {names.get(m.company_id)}
+                    <span className={cn(chromeText.xs, 'block text-ink3')}>{words.title}</span>
+                  </th>
+                  <td className={NUM}>{formatMoney(m.amount, m.currency)}</td>
+                  <td className={cn(CELL, 'text-ink')}>
+                    {names.get(m.other_company_id)}
+                    <span className={cn(chromeText.xs, 'block text-ink3')}>{words.other}</span>
+                  </td>
+                  <td className={NUM}>{formatMoney(m.other_amount, m.currency)}</td>
+                  <td className={cn(NUM, 'font-medium text-ink')}>
+                    {formatMoney(m.difference, m.currency)}
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
         </table>
       </div>
     </ErpSection>

@@ -7,7 +7,7 @@ export interface DocumentPdf {
   readonly id: string;
 }
 
-interface PdfFile {
+interface ServerFile {
   readonly file_name: string;
   readonly content_type: string;
   /** Base64. */
@@ -16,10 +16,19 @@ interface PdfFile {
 
 /** Saves the document's PDF to the person's computer. */
 export async function downloadDocumentPdf({ document, id }: DocumentPdf): Promise<void> {
-  const file =
+  saveServerFile(
     document === 'purchase_order'
-      ? await callErpFunction<PdfFile>('getPurchaseOrderPdf', { purchase_order_id: id })
-      : await callErpFunction<PdfFile>('getSalesDocumentPdf', { document, id });
+      ? await callErpFunction<ServerFile>('getPurchaseOrderPdf', { purchase_order_id: id })
+      : await callErpFunction<ServerFile>('getSalesDocumentPdf', { document, id }),
+  );
+}
+
+/** Saves the electronic form (XML) that was made of an invoice or credit note. */
+export async function downloadEInvoice(invoiceId: string): Promise<void> {
+  saveServerFile(await callErpFunction<ServerFile>('getEInvoiceFile', { invoice_id: invoiceId }));
+}
+
+function saveServerFile(file: ServerFile) {
   const bytes = Uint8Array.from(atob(file.content), (char) => char.charCodeAt(0));
   saveBlob(new Blob([bytes], { type: file.content_type }), file.file_name);
 }

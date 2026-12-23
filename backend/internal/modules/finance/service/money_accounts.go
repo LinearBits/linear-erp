@@ -84,7 +84,7 @@ func (s *DefaultService) paymentMoneyAccount(ctx context.Context, tenantID, comp
 	if isDisbursement {
 		allowed, wrongKind = disbursementAccounts, "A supplier is paid from a cash, bank, card clearing or credit card account."
 	}
-	if !allowed.has(account) {
+	if !allowed.has(account) && !paysThroughSister(ctx, account) {
 		return nil, apperr.Validation(wrongKind).WithDetails(map[string]any{"field": "payment_account_id", "reason": "invalid"})
 	}
 	return account, nil

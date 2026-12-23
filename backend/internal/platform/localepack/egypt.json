@@ -70,6 +70,15 @@
       "parent": null
     },
     {
+      "code": "1180",
+      "nameEn": "Due from Sister Companies",
+      "nameAr": "مستحق من الشركات الشقيقة",
+      "type": "asset",
+      "subtype": "intercompany_receivable",
+      "system": true,
+      "parent": null
+    },
+    {
       "code": "1200",
       "nameEn": "Merchandise Inventory",
       "nameAr": "مخزون البضاعة",
@@ -255,6 +264,15 @@
       "nameAr": "مصروفات مستردة مستحقة للعاملين",
       "type": "liability",
       "subtype": "employee_payable",
+      "system": true,
+      "parent": null
+    },
+    {
+      "code": "2180",
+      "nameEn": "Due to Sister Companies",
+      "nameAr": "مستحق للشركات الشقيقة",
+      "type": "liability",
+      "subtype": "intercompany_payable",
       "system": true,
       "parent": null
     },
@@ -644,6 +662,10 @@
       "code": "1150"
     },
     {
+      "symbol": "intercompany_receivable",
+      "code": "1180"
+    },
+    {
       "symbol": "inventory",
       "code": "1200"
     },
@@ -718,6 +740,10 @@
     {
       "symbol": "employee_payable",
       "code": "2170"
+    },
+    {
+      "symbol": "intercompany_payable",
+      "code": "2180"
     },
     {
       "symbol": "sales_tax_payable",

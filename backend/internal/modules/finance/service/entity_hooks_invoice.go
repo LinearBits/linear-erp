@@ -132,6 +132,9 @@ func (s *DefaultService) lockInvoiceForWrite(ctx context.Context, id string) (ma
 }
 
 func (s *DefaultService) reverseIssuedInvoice(ctx context.Context, id string, old map[string]any, resolved tenant.ResolvedScope) error {
+	if err := s.withdrawCancelledEInvoice(ctx, resolved, id); err != nil {
+		return err
+	}
 	kind := invoicekind.Classify(crud.Stringify(old["invoice_type"]))
 	// An applied credit note's amount_paid is the part applied to invoices, not
 	// a payment. Give that back, then void. A payment applied to the note still

@@ -13,6 +13,8 @@ export type ProductImportFieldKey =
   | 'initial_stock'
   | 'warehouse_name'
   | 'unit_of_measure'
+  | 'item_code'
+  | 'item_code_list'
   | 'reorder_level'
   | 'reorder_quantity'
   | 'max_stock_level'
@@ -41,6 +43,8 @@ export const PRODUCT_IMPORT_FIELDS: readonly ProductImportFieldOption[] = [
   { key: 'initial_stock', label: 'Opening stock qty' },
   { key: 'warehouse_name', label: 'Location / Warehouse' },
   { key: 'unit_of_measure', label: 'Unit of measure' },
+  { key: 'item_code', label: 'Classification code' },
+  { key: 'item_code_list', label: 'List of that code (hs, cpv, unspsc, other)' },
   { key: 'reorder_level', label: 'Reorder level' },
   { key: 'reorder_quantity', label: 'Reorder quantity' },
   { key: 'max_stock_level', label: 'Most to keep' },
@@ -64,6 +68,8 @@ export interface ProductImportItemPayload {
   readonly warehouse_name?: string;
   readonly stock_by_location?: Readonly<Record<string, number>>;
   readonly unit_of_measure?: string;
+  readonly item_code?: string;
+  readonly item_code_list?: string;
   readonly reorder_level?: number;
   readonly reorder_quantity?: number;
   readonly max_stock_level?: number;
@@ -173,6 +179,11 @@ const HEADER_ALIASES: Readonly<Record<string, ProductImportFieldKey>> = {
   unit: 'unit_of_measure',
   uom: 'unit_of_measure',
   unitofmeasure: 'unit_of_measure',
+  classificationcode: 'item_code',
+  hscode: 'item_code',
+  tariffcode: 'item_code',
+  itemcodelist: 'item_code_list',
+  codelist: 'item_code_list',
   reorder: 'reorder_level',
   reorderlevel: 'reorder_level',
   minstock: 'reorder_level',
@@ -370,6 +381,8 @@ const YES_NO_FIELDS: ReadonlySet<ProductImportFieldKey> = new Set([
   'track_batches',
   'allow_negative_stock',
 ]);
+/** Column names that say which list their code is from. */
+const HS_HEADERS = new Set(['hscode', 'tariffcode']);
 const YES = new Set(['yes', 'y', 'true', '1', 'on']);
 const NO = new Set(['no', 'n', 'false', '0', 'off']);
 
@@ -449,6 +462,8 @@ export function buildProductImportItems(
         item[field] = YES.has(rawValue.toLowerCase());
       } else {
         item[field] = rawValue;
+        if (field === 'item_code' && HS_HEADERS.has(normalizeHeader(header)))
+          item['item_code_list'] ??= 'hs';
       }
     });
 

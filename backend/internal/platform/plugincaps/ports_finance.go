@@ -30,6 +30,30 @@ type FinanceLedgerAggregateRow struct {
 	Credit         float64 `json:"credit"`
 }
 
+// Classes of what a company's books hold about a sister company, each set
+// against the other company's class named beside it.
+const (
+	IntercompanyReceivable = "receivable" // payable
+	IntercompanyPayable    = "payable"
+	IntercompanySales      = "sales" // purchases
+	IntercompanyPurchases  = "purchases"
+	IntercompanyDueFrom    = "due_from" // due_to
+	IntercompanyDueTo      = "due_to"
+)
+
+// FinanceIntercompanyRow is what one account of a company holds about another
+// company of the workspace: Amount is debit less credit in the company's
+// currency, and DocumentAmount, with the same sign, what the documents behind
+// it say in Currency.
+type FinanceIntercompanyRow struct {
+	PartnerCompanyID string
+	Class            string
+	Currency         string
+	Account          FinanceLedgerAggregateRow // without its amounts
+	Amount           float64
+	DocumentAmount   float64
+}
+
 // FinanceCostCenter is a branch, department or project the ledger is split by.
 type FinanceCostCenter struct {
 	ID       string `json:"id"`
@@ -120,6 +144,9 @@ type FinanceLookupPort interface {
 	CountInvoices(ctx context.Context, tenantID, companyID string) (int64, error)
 	// AggregateLedgers returns SUM(debit)/SUM(credit) per account for financial reports.
 	AggregateLedgers(ctx context.Context, tenantID, companyID, dateFrom, dateTo string) ([]FinanceLedgerAggregateRow, error)
+	// IntercompanyLedger is what the posted lines AggregateLedgers sums hold
+	// about the company's sister companies.
+	IntercompanyLedger(ctx context.Context, tenantID, companyID, dateFrom, dateTo string) ([]FinanceIntercompanyRow, error)
 	// AggregateLedgersByCostCenter is AggregateLedgers split by cost center;
 	// per account the rows total what AggregateLedgers reports.
 	AggregateLedgersByCostCenter(ctx context.Context, tenantID, companyID, dateFrom, dateTo string) ([]FinanceCostCenterLedgerRow, error)

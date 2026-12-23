@@ -26,18 +26,44 @@ type ConsolidatedCompany struct {
 }
 
 // ConsolidatedLine is one account over the companies: debit less credit in each
-// included company, in their order, and in all of them.
+// included company, in their order, what is taken out between them, and in all
+// of them.
 type ConsolidatedLine struct {
 	Code    string    `json:"code"`
 	Name    string    `json:"name"`
 	Type    string    `json:"type"`
 	Amounts []float64 `json:"amounts"`
-	Total   float64   `json:"total"`
+	// Elimination is what is taken out because the companies owe or sold it to
+	// each other.
+	Elimination float64 `json:"elimination"`
+	Total       float64 `json:"total"`
+}
+
+// Kinds of what two companies say about each other.
+const (
+	MismatchInvoices = "invoices" // what one has to receive and the other to pay
+	MismatchSales    = "sales"    // what one sold and the other bought, before tax
+	MismatchPaidFor  = "paid_for" // what one paid for the other
+)
+
+// ConsolidatedMismatch is what two included companies do not say the same
+// about, in the currency of the documents. What both say is taken out of the
+// statements; the difference is still in them.
+type ConsolidatedMismatch struct {
+	Kind string `json:"kind"`
+	// CompanyID has the money to receive, sold, or paid; the other one owes it,
+	// bought, or was paid for.
+	CompanyID      string  `json:"company_id"`
+	OtherCompanyID string  `json:"other_company_id"`
+	Currency       string  `json:"currency"`
+	Amount         float64 `json:"amount"`
+	OtherAmount    float64 `json:"other_amount"`
+	Difference     float64 `json:"difference"`
 }
 
 // ConsolidatedStatementsResponse is the trial balance and the profit and loss
-// of several companies side by side with their sum. What the companies owe or
-// sold each other is not taken out.
+// of several companies side by side with their sum, less what the companies owe
+// and sold each other as far as both of them say so.
 type ConsolidatedStatementsResponse struct {
 	Currency  string                `json:"currency"`
 	Companies []ConsolidatedCompany `json:"companies"`
@@ -53,6 +79,12 @@ type ConsolidatedStatementsResponse struct {
 	// ProfitLoss holds one statement per included company, in their order.
 	ProfitLoss      []ProfitLossResponse `json:"profit_loss"`
 	TotalProfitLoss ProfitLossResponse   `json:"total_profit_loss"`
-	DateFrom        string               `json:"date_from"`
-	DateTo          string               `json:"date_to"`
+	// EliminationProfitLoss is what is taken out of the sum of the companies'.
+	EliminationProfitLoss ProfitLossResponse     `json:"elimination_profit_loss"`
+	Mismatches            []ConsolidatedMismatch `json:"mismatches"`
+	// OutsideLinks is how many times an included company holds something about
+	// a sister company that is not in the statements. It stays in them.
+	OutsideLinks int    `json:"outside_links"`
+	DateFrom     string `json:"date_from"`
+	DateTo       string `json:"date_to"`
 }

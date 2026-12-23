@@ -251,7 +251,10 @@ describe('POS ESC/POS hardware drivers', () => {
       totalWithVat: '15.500',
       vatTotal: '2.000',
     });
-    expect(tlv).toBeTruthy();
+    // The server prints the same on the A4 invoice (documents/qr_test.go).
+    expect(tlv).toBe(
+      'AQxBbCBOb29yIENhZmUCDzMxMDEyMzQ1NjcwMDAwMwMUMjAyNi0xMi0wNVQxMDowMDowMFoEBjE1LjUwMAUFMi4wMDA=',
+    );
     const rawTlv = atob(tlv);
     expect(rawTlv.charCodeAt(0)).toBe(1);
     expect(rawTlv).toContain('310123456700003');

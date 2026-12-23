@@ -124,6 +124,8 @@ type FinanceRepository interface {
 	CostCenterRepository
 	WithholdingRepository
 	CollectionNoticeRepository
+	IntercompanyRepository
+	EInvoiceRepository
 	UpdatePaymentStatus(ctx context.Context, tenantID, companyID, paymentID, status, reason string, voided bool, voidedByID string) error
 	// AggregateFinanceMetrics returns dashboard finance KPIs in a single scoped SQL pass
 	// instead of paginating entire Invoice/Payment/PurchaseOrder/Customer tables in Go.

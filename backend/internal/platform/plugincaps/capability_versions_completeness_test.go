@@ -116,6 +116,7 @@ func allCapConstantValues() map[string]struct{} {
 		CapCustomerPapers,
 		CapCustomerPoints,
 		CapCustomerTickets,
+		CapEInvoices,
 	}
 	out := make(map[string]struct{}, len(names))
 	for _, n := range names {

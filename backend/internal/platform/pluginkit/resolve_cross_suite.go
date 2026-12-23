@@ -35,6 +35,7 @@ var (
 	CustomerPapersCapability        = CapabilityRef[plugincaps.CustomerPapersPort](plugincaps.CapCustomerPapers)
 	CustomerPointsCapability        = CapabilityRef[plugincaps.CustomerPointsPort](plugincaps.CapCustomerPoints)
 	CustomerTicketsCapability       = CapabilityRef[plugincaps.CustomerTicketsPort](plugincaps.CapCustomerTickets)
+	EInvoiceCapability              = CapabilityRef[plugincaps.EInvoicePort](plugincaps.CapEInvoices)
 )
 
 // ResolveOptional resolves an optional (manifest Uses) capability for one

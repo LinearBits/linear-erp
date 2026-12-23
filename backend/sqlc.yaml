@@ -102,6 +102,8 @@ sql:
       - "../../linear-bits/backend/db/migrations/20261223170200_erp_access_review.sql"
       - "../../linear-bits/backend/db/migrations/20261223170300_erp_api_key_limits.sql"
       - "../../linear-bits/backend/db/migrations/20261223170400_erp_plan_limits.sql"
+      - "../../linear-bits/backend/db/migrations/20261223190100_erp_intercompany.sql"
+      - "../../linear-bits/backend/db/migrations/20261223190200_erp_einvoices.sql"
       # sqlc-only: drops tables whose names singularize onto another's struct.
       - "db/sqlc/schema/codegen_deduplicate.sql"
     queries: "db/sqlc/queries"

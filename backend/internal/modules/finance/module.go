@@ -152,5 +152,6 @@ func (m *FinanceModule) RegisterCapabilities(registry pluginkit.ServiceRegistry,
 		pluginkit.BindCapability(plugincaps.CapOrderDeposits, m.svc),
 		pluginkit.BindCapability(plugincaps.CapFinanceDocuments, finrepo.NewDocumentsPort(m.db)),
 		pluginkit.BindCapability(plugincaps.CapInvoiceUnits, m.svc),
+		pluginkit.BindCapability(plugincaps.CapEInvoices, m.svc),
 	)
 }

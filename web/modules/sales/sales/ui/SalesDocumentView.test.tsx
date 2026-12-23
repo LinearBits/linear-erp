@@ -7,18 +7,21 @@ import { usePageShortcuts } from '@erp/components/pageKeys';
 import { formatMoney } from '@erp/kit/format';
 import { SalesDocumentView } from './SalesDocumentView';
 
-const { reload, doc, invoke, printElement, updateEntity, denied, linkedReads } = vi.hoisted(() => ({
-  denied: new Set<string>(),
-  linkedReads: [] as string[],
-  reload: vi.fn(),
-  invoke: vi.fn(),
-  updateEntity: vi.fn<() => Promise<unknown>>(),
-  doc: {
-    data: undefined as Record<string, unknown> | undefined,
-    error: 'Not found' as string | null,
-  },
-  printElement: vi.fn(),
-}));
+const { reload, doc, invoke, printElement, updateEntity, denied, linkedReads, qr } = vi.hoisted(
+  () => ({
+    qr: { text: '' },
+    denied: new Set<string>(),
+    linkedReads: [] as string[],
+    reload: vi.fn(),
+    invoke: vi.fn(),
+    updateEntity: vi.fn<() => Promise<unknown>>(),
+    doc: {
+      data: undefined as Record<string, unknown> | undefined,
+      error: 'Not found' as string | null,
+    },
+    printElement: vi.fn(),
+  }),
+);
 
 vi.mock('@erp-platform/api/client', () => ({
   callErpFunction: invoke,
@@ -33,6 +36,8 @@ vi.mock('@erp-platform/api/useErpResource', () => ({
     if (key?.startsWith('sales:doc-links:')) linkedReads.push(key);
     if (key?.includes(':sales-doc:'))
       return { ...doc, loading: false, reload, updatedAt: Date.now() };
+    if (key?.startsWith('sales:invoice-qr:'))
+      return { data: { text: qr.text }, error: null, loading: false, reload: vi.fn() };
     const data = key?.startsWith('entity:Warehouse:pick:')
       ? { items: [{ id: 'west', name: 'West warehouse' }], total: 1 }
       : key === 'entity:Warehouse:label:west'
@@ -68,6 +73,7 @@ vi.mock('@erp-platform/api/useErpResource', () => ({
   },
 }));
 vi.mock('@erp/hooks/useErpSession', () => ({
+  useErpSession: () => ({ status: 'idle' }),
   useErpBootstrap: () => ({ data: undefined }),
   useErpCan: () => (permission: string) => !denied.has(permission),
   useErpCompany: () => ({ id: 'co-1', name: 'Linear' }),
@@ -116,6 +122,31 @@ afterEach(() => {
 });
 
 describe('SalesDocumentView', () => {
+  it('prints the QR code only where the server has one for the invoice', () => {
+    doc.error = null;
+    doc.data = {
+      id: 'inv-1',
+      invoice_number: 'INV-1',
+      invoice_type: 'sales',
+      customer_name: 'Acme',
+      status: 'sent',
+      total: 114,
+      items: [{ product_name: 'Desk', quantity: 1, unit_price: 100 }],
+    };
+    const page = () => (
+      <MemoryRouter initialEntries={['/erp/sales/invoice?id=inv-1']}>
+        <SalesDocumentView kind="invoice" />
+      </MemoryRouter>
+    );
+    const code = { name: 'Seller, tax number, time, total and tax' };
+    const view = render(page());
+    expect(screen.queryByRole('img', code)).toBeNull();
+    qr.text = 'AQROaWxl';
+    view.rerender(page());
+    expect(screen.getByRole('img', code)).toBeTruthy();
+    qr.text = '';
+  });
+
   it('opens a draft to edit and any document to copy, as the role allows', () => {
     doc.error = null;
     doc.data = {

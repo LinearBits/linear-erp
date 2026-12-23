@@ -66,9 +66,11 @@ func (s *Service) ShowsAll(ctx context.Context, entity string, row map[string]an
 func (s *Service) ShowsFields(ctx context.Context, entity string, row map[string]any, fields []string) bool {
 	printed := make(map[string]any, len(fields))
 	for _, field := range fields {
-		if value := row[field]; strings.TrimSpace(conv.AsString(value)) != "" {
-			printed[field] = value
+		value := row[field]
+		if text, ok := value.(string); value == nil || ok && strings.TrimSpace(text) == "" {
+			continue
 		}
+		printed[field] = value
 	}
 	return s.ShowsAll(ctx, entity, printed)
 }

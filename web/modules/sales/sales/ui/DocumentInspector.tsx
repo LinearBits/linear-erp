@@ -11,6 +11,8 @@ import { RecordPanels } from '@erp/components/RecordExtensions';
 import { QuotationAnswerSection } from '@erp/components/ShareLinkButton';
 import { StatusChip } from '@erp/components/CommerceBlocks';
 import { ErpSection } from '@erp/components/PageKit';
+import { EInvoiceSection } from '@erp/components/EInvoiceSection';
+import { SisterDocument } from '@erp/components/SisterDocument';
 import { text, type DocumentSpec, type DocumentTotals, type PaymentState } from '../lib/documents';
 import { SALESPERSON } from '../lib/composerFields';
 import { linkedRecordNumber, linkedRecordPath, type LinkQuery } from '../lib/documentLinks';
@@ -222,6 +224,16 @@ export function DocumentInspector({
           <p className={cn(chromeText.sm, 'text-ink3')}>No customer on this document.</p>
         )}
       </Block>
+
+      {spec.entity === 'Invoice' && <SisterDocument id={id} credit={spec.kind === 'credit-note'} />}
+      {spec.entity === 'Invoice' && (
+        <EInvoiceSection
+          id={id}
+          type={text(record['invoice_type'])}
+          status={status.value}
+          customerId={customerId}
+        />
+      )}
 
       <Block
         title="Linked documents"

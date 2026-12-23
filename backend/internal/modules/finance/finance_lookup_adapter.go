@@ -188,3 +188,22 @@ func (p *financeLookupPort) OpenItems(ctx context.Context, tenantID, companyID, 
 }
 
 var _ plugincaps.FinanceLookupPort = (*financeLookupPort)(nil)
+
+func (p *financeLookupPort) IntercompanyLedger(ctx context.Context, tenantID, companyID, dateFrom, dateTo string) ([]plugincaps.FinanceIntercompanyRow, error) {
+	rows, err := financeservice.IntercompanyLedger(ctx, p.financeRepo, p.crud, tenantID, companyID, dateFrom, dateTo)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]plugincaps.FinanceIntercompanyRow, len(rows))
+	for i, row := range rows {
+		out[i] = plugincaps.FinanceIntercompanyRow{
+			PartnerCompanyID: row.PartnerCompanyID, Class: row.Class, Currency: row.Currency,
+			Account: plugincaps.FinanceLedgerAggregateRow{
+				AccountID: row.AccountID, AccountCode: row.AccountCode, AccountName: row.AccountName,
+				AccountType: row.AccountType, AccountSubtype: row.AccountSubtype,
+			},
+			Amount: row.Amount, DocumentAmount: row.DocumentAmount,
+		}
+	}
+	return out, nil
+}

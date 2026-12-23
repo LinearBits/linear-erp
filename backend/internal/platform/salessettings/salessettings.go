@@ -47,6 +47,8 @@ const (
 	KeyLayawayFirstPercent   = "layaway_first_percent"
 	KeyLayawayKeepPercent    = "layaway_keep_percent"
 	KeyLayawayKeepAccountID  = "layaway_keep_account_id"
+	KeyInvoiceQR             = "invoice_qr"
+	KeyEInvoiceAttach        = "einvoice_attach"
 )
 
 // DefaultPaymentTerms is what an invoice falls due by when neither the
@@ -69,6 +71,17 @@ var PaymentTerms = map[string]int{
 func IsPaymentTerms(v string) bool {
 	_, ok := PaymentTerms[strings.TrimSpace(v)]
 	return ok
+}
+
+// PaymentTermsLabel is how stored terms read on a document: "Net 30".
+func PaymentTermsLabel(terms string) string {
+	if days, ok := strings.CutPrefix(terms, "net_"); ok {
+		return "Net " + days
+	}
+	if terms == "immediate" {
+		return "Due on receipt"
+	}
+	return terms
 }
 
 // Credit limit actions: an order past the customer's limit waits for
@@ -148,6 +161,12 @@ type Settings struct {
 	// is cancelled, as income on LayawayKeepAccountID; 0 pays all of it back.
 	LayawayKeepPercent   int
 	LayawayKeepAccountID string
+	// InvoiceQR: invoices and credit notes carry a QR code with the seller,
+	// its tax number, the time, the total and the tax.
+	InvoiceQR bool
+	// EInvoiceAttach: an emailed invoice or credit note has its electronic form
+	// attached beside the PDF.
+	EInvoiceAttach bool
 }
 
 // Defaults are the settings of a company that never saved any; they are how
@@ -246,6 +265,10 @@ func (s *Settings) apply(key string, value any) {
 		s.LayawayKeepPercent, _ = intValue(value)
 	case KeyLayawayKeepAccountID:
 		s.LayawayKeepAccountID = strings.TrimSpace(value.(string))
+	case KeyInvoiceQR:
+		s.InvoiceQR = value.(bool)
+	case KeyEInvoiceAttach:
+		s.EInvoiceAttach = value.(bool)
 	}
 }
 
@@ -330,6 +353,14 @@ func Validate(key string, value any) error {
 	case KeyLayawayKeepAccountID:
 		if !isText || len(strings.TrimSpace(text)) > 64 {
 			return apperr.Validation("the account for deposits kept must be an account id")
+		}
+	case KeyInvoiceQR:
+		if _, ok := value.(bool); !ok {
+			return apperr.Validation("the QR code on invoices must be on or off")
+		}
+	case KeyEInvoiceAttach:
+		if _, ok := value.(bool); !ok {
+			return apperr.Validation("attaching the electronic invoice must be on or off")
 		}
 	default:
 		return apperr.Validation(fmt.Sprintf("%q is not a Sales & CRM setting", key))

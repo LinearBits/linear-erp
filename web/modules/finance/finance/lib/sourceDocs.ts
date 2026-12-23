@@ -58,6 +58,12 @@ export function sourceDocumentLink(
   if (type === 'opening_balance') {
     return { label: 'Opening balances', to: erpModulePath('finance', 'opening-balances') };
   }
+  if (type === 'intercompany_payment') {
+    return {
+      label: 'Payment between companies',
+      to: erpModulePath('finance', 'between-companies'),
+    };
+  }
   const target = TARGETS[type];
   if (!target) return null;
   return {

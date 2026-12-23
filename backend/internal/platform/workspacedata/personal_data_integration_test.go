@@ -51,6 +51,7 @@ var notPersonal = map[string]string{
 	"coupon_redemptions":               onlyLinks,
 	"sale_promotion_claims":            onlyLinks,
 	"customer_balance_split_log":       onlyLinks,
+	"intercompany_partners":            onlyLinks,
 	"customer_balance_split_review":    onlyLinks,
 	"payroll_leave_days":               onlyLinks,
 	"payroll_paid_days":                onlyLinks,
@@ -344,8 +345,11 @@ func testPersonIsErased(t *testing.T, ctx context.Context, db *filledDatabase, k
 	require.Equal(t, before[legal][rowID(db, shop, legal, 0)][legalName], after[legal][rowID(db, shop, legal, 0)][legalName], "the law keeps this name for now")
 	_, err = db.Exec(ctx, `UPDATE `+legal+` SET `+legalDay+` = current_date - interval '8 years' WHERE tenant_id = $1`, shop)
 	require.NoError(t, err)
-	_, err = db.Exec(ctx, `UPDATE payments SET paid_at = current_date - interval '8 years' WHERE tenant_id = $1`, shop)
-	require.NoError(t, err)
+	alsoKept := map[string]string{"payments": "paid_at", "einvoice_documents": "document_date"}
+	for table, day := range alsoKept {
+		_, err = db.Exec(ctx, `UPDATE `+table+` SET `+day+` = current_date - interval '8 years' WHERE tenant_id = $1`, shop)
+		require.NoError(t, err)
+	}
 	_, err = db.Exec(ctx, `UPDATE privacy_requests SET finish_on = current_date WHERE id = $1`, request.ID)
 	require.NoError(t, err)
 	svc.RunDue(ctx)
@@ -408,7 +412,7 @@ func testPersonIsErased(t *testing.T, ctx context.Context, db *filledDatabase, k
 			}
 			slices.Sort(changed)
 			for _, column := range changed {
-				if table == legal && column == legalDay || table == "payments" && column == "paid_at" {
+				if table == legal && column == legalDay || alsoKept[table] == column {
 					continue
 				}
 				require.True(t, personal[table][column] && (id != rowID(db, shop, table, 1) || table == "record_attachments"), "%s.%s of %s changed, and it is not the person's data", table, column, id)

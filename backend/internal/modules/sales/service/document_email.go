@@ -78,7 +78,11 @@ func (s *DefaultService) EmailSalesDocument(ctx context.Context, req EmailSalesD
 		return nil, err
 	}
 	if typed {
-		if err := s.checkReadsPaper(ctx, doc, letter.row); err != nil {
+		var alsoPrinted []string
+		if letter.attachXML {
+			alsoPrinted = plugincaps.EInvoiceCustomerFields
+		}
+		if err := s.checkReadsPaper(ctx, doc, letter.row, alsoPrinted...); err != nil {
 			s.dropMailLink(ctx, letter.link)
 			return nil, err
 		}
@@ -123,11 +127,13 @@ type documentEmail struct {
 	subject, html string
 	// link opens the document from the email; nil while links are off.
 	link *mailLink
+	// attachXML sends the electronic form of an invoice beside its PDF.
+	attachXML bool
 }
 
 // documentMail is where a document goes: to, or where the customer has such
-// documents sent when that is empty. key names an email that is tried until it goes, "" one that
-// is sent once.
+// documents sent when that is empty. key names an email that is tried until it
+// goes, "" one that is sent once.
 type documentMail struct{ to, key string }
 
 func (l *documentEmail) id() string     { return conv.AsString(l.row["id"]) }
@@ -185,6 +191,7 @@ func (s *DefaultService) draftDocumentEmail(ctx context.Context, doc paperKind, 
 		if out.paper, err = s.paperOf(txCtx, doc, out.row); err != nil {
 			return err
 		}
+		out.attachXML = out.paper.attachXML
 		// Emailing a draft quotation is sending it.
 		out.paper.Mark = ""
 		out.subject = strings.TrimSpace(out.paper.Title + " " + out.paper.Number)
@@ -219,13 +226,27 @@ func (s *DefaultService) draftDocumentEmail(ctx context.Context, doc paperKind, 
 // mail server used to hold the document's row lock (and a pooled connection)
 // for the whole send, so a payment or a confirmation of it waited.
 func (s *DefaultService) sendDocumentEmail(ctx context.Context, letter *documentEmail, key string) ([]string, error) {
-	pdf, err := s.paperFile(ctx, letter.kind, letter.row, letter.paper)
+	pdf, err := s.sentCopy(ctx, letter.kind, letter.row)
 	if err != nil {
 		return nil, err
 	}
+	firstTime := pdf == nil
+	if firstTime {
+		if pdf, err = s.drawPaper(ctx, letter.paper); err != nil {
+			return nil, err
+		}
+	}
+	attachments := []email.Attachment{pdf.Attachment()}
+	if letter.attachXML {
+		file, err := s.electronicInvoice(ctx, letter.id(), firstTime)
+		if err != nil {
+			return nil, err
+		}
+		attachments = append(attachments, email.Attachment{Filename: file.Name, ContentType: file.ContentType, Content: file.Content})
+	}
 	reached, err := email.SendEach(ctx, s.mailer.SendAsCompany, email.Message{
 		FromName: letter.paper.Seller.Name, ReplyTo: letter.paper.Seller.Email,
-		Subject: letter.subject, HTML: letter.html, Attachments: []email.Attachment{pdf.Attachment()}, IdempotencyKey: key,
+		Subject: letter.subject, HTML: letter.html, Attachments: attachments, IdempotencyKey: key,
 	}, letter.to)
 	if err != nil {
 		logging.InfraEvent(ctx, slog.LevelError, "sales.document.email_failed",
@@ -237,6 +258,19 @@ func (s *DefaultService) sendDocumentEmail(ctx context.Context, letter *document
 		s.keepSentInvoice(context.WithoutCancel(ctx), letter.id(), pdf)
 	}
 	return reached, err
+}
+
+// electronicInvoice is the XML that goes out with the invoice. The company
+// asked for it on every one, so an invoice that has none is not sent.
+func (s *DefaultService) electronicInvoice(ctx context.Context, invoiceID string, firstTime bool) (*plugincaps.EInvoiceFile, error) {
+	maker, ok, err := pluginkit.ResolveOptional(ctx, s.deps.Registry, pluginkit.EInvoiceCapability)
+	if err != nil {
+		return nil, err
+	}
+	if !ok {
+		return nil, apperr.Conflict("Invoices are emailed with their electronic form, and Finance, which makes it, is switched off")
+	}
+	return maker.EInvoiceFile(ctx, invoiceID, firstTime)
 }
 
 // markQuotationSent moves the draft quotation that went out to sent, unless
