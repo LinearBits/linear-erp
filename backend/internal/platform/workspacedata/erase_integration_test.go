@@ -45,6 +45,39 @@ func TestWorkspaceData_OnRowsInEveryTable(t *testing.T) {
 	db := newFilledDatabase(t, ctx)
 	t.Run("a copy holds every record and no secret", func(t *testing.T) { testCopy(t, ctx, db) })
 	t.Run("erasing takes one workspace and nothing of another", func(t *testing.T) { testErasure(t, ctx, db) })
+	t.Run("a row written meanwhile goes too", func(t *testing.T) { testLateRow(t, ctx, db) })
+}
+
+// An event that was queued before the workspace was deleted sets up a posting
+// account just after those were erased, so the account it points at cannot go.
+func testLateRow(t *testing.T, ctx context.Context, db *filledDatabase) {
+	late := db.addWorkspace(t, ctx, "late")
+	cfg := workspaceConfig(t)
+	cfg.WorkspaceErasureEnabled = true
+	service := workspacedata.New(cfg, db, postgres.NewTxManager(db))
+	_, _, err := service.Delete(ctx, late, "late", "")
+	require.NoError(t, err)
+	_, err = db.Exec(ctx, `UPDATE workspace_deletions SET deleted_at = now() - interval '31 days', erase_after = now() - interval '1 day' WHERE tenant_id = $1`, late)
+	require.NoError(t, err)
+	_, err = db.Exec(ctx, `
+		CREATE TABLE late_rows AS SELECT p.*, false AS written FROM posting_accounts p WHERE tenant_id = '`+late+`' LIMIT 1;
+		CREATE FUNCTION write_late_row() RETURNS trigger LANGUAGE plpgsql AS $$
+		BEGIN
+			UPDATE late_rows SET written = true WHERE NOT written;
+			IF FOUND THEN
+				INSERT INTO posting_accounts (tenant_id, company_id, symbol, account_id) SELECT tenant_id, company_id, 'late', account_id FROM late_rows;
+			END IF;
+			RETURN NULL;
+		END $$;
+		CREATE TRIGGER write_late_row AFTER DELETE ON posting_accounts FOR EACH STATEMENT EXECUTE FUNCTION write_late_row();`)
+	require.NoError(t, err)
+	require.NoError(t, service.RunErasure(ctx))
+	var written bool
+	require.NoError(t, db.QueryRow(ctx, `SELECT written FROM late_rows`).Scan(&written))
+	require.True(t, written)
+	left, err := service.Preview(ctx, late)
+	require.NoError(t, err)
+	require.Zero(t, left.Total, "%v", left.Rows)
 }
 
 // One workspace with rows in every table is erased. An active workspace, a

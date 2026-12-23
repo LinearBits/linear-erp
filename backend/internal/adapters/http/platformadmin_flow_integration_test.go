@@ -28,7 +28,7 @@ func TestPlatformAdminHTTPFlow(t *testing.T) {
 
 		entityRepo := repository.NewPostgresEntityRepository(db)
 		registry := functions.NewRegistry()
-		platformadmin.RegisterFunctions(registry, db, nil, nil)
+		platformadmin.RegisterFunctions(registry, db, nil, nil, nil)
 
 		fh, err := adaptershttp.NewFunctionHandlerWithDeps(adaptershttp.FunctionHandlerDeps{
 			Repo:     entityRepo,
@@ -72,7 +72,7 @@ func TestPlatformAdminHTTPFlow(t *testing.T) {
 
 		entityRepo := repository.NewPostgresEntityRepository(db)
 		registry := functions.NewRegistry()
-		platformadmin.RegisterFunctions(registry, db, nil, nil)
+		platformadmin.RegisterFunctions(registry, db, nil, nil, nil)
 
 		fh, err := adaptershttp.NewFunctionHandlerWithDeps(adaptershttp.FunctionHandlerDeps{
 			Repo:     entityRepo,

@@ -148,7 +148,7 @@ export function ImportCheck({
             value={formatCount(counts.to_update)}
             hint={
               counts.skipped > 0
-                ? `${formatCount(counts.skipped)} more already up to date`
+                ? `${formatCount(counts.skipped)} more skipped`
                 : 'Already there'
             }
             icon={PencilLine}

@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
 
 	dbpkg "github.com/LinearBits/linear-erp/internal/platform/db"
 	"github.com/LinearBits/linear-erp/internal/platform/logging"
@@ -83,7 +84,13 @@ func (s *Service) erase(ctx context.Context, tenantID string) error {
 	}
 	order := eraseOrder(tables, refs)
 	for pass := 1; ; pass++ {
-		if err := s.eraseTables(ctx, tenantID, order); err != nil {
+		err := s.eraseTables(ctx, tenantID, order)
+		if pass < erasePasses && isStillPointedAt(err) {
+			// Such a late row points at one that is about to go: the next pass
+			// takes it first.
+			continue
+		}
+		if err != nil {
 			return err
 		}
 		left, total, err := countRows(ctx, s.db, tenantID, tables)
@@ -101,6 +108,11 @@ func (s *Service) erase(ctx context.Context, tenantID string) error {
 		return err
 	}
 	return s.finishErasure(ctx, tenantID)
+}
+
+func isStillPointedAt(err error) bool {
+	var refused *pgconn.PgError
+	return errors.As(err, &refused) && refused.Code == "23503"
 }
 
 // startErasure writes what is about to be removed, before anything is. It

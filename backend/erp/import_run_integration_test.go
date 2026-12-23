@@ -14,6 +14,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	exportservice "github.com/LinearBits/linear-erp/internal/modules/export/service"
+	"github.com/LinearBits/linear-erp/internal/platform/crud"
 )
 
 // importer drives imports of a shop over the API, with the job run by hand.
@@ -120,6 +121,11 @@ func (im *importer) undoAndRun(who, id string) map[string]any {
 }
 
 func TestFileImport(t *testing.T) {
+	// The services of the first server of a test run stay registered, and its
+	// audit log is closed by now.
+	registered := crud.DefaultRegistry()
+	crud.SetDefaultRegistryForTest(nil)
+	t.Cleanup(func() { crud.SetDefaultRegistryForTest(registered) })
 	ctx, cancel := context.WithTimeout(context.Background(), 8*time.Minute)
 	defer cancel()
 	till := openCheckoutShop(ctx, t)
