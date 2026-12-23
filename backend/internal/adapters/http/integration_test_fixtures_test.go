@@ -30,6 +30,7 @@ import (
 	taxrepo "github.com/LinearBits/linear-erp/internal/modules/tax/repository"
 	taxservice "github.com/LinearBits/linear-erp/internal/modules/tax/service"
 	"github.com/LinearBits/linear-erp/internal/platform/crud"
+	"github.com/LinearBits/linear-erp/internal/platform/db"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
 	"github.com/LinearBits/linear-erp/internal/platform/pluginkit"
 	"github.com/LinearBits/linear-erp/internal/testutil"
@@ -104,9 +105,12 @@ func seedCashierRegisterSession(ctx context.Context, t *testing.T, db *pgxpool.P
 
 // integrationTaxPort is the tax module's engine on the test database, so the
 // flows tax with the rules they configure (none: every line untaxed).
-func integrationTaxPort(db *pgxpool.Pool) plugincaps.TaxCalculationPort {
-	deps := httpTestDeps(crud.NewCRUDPort(repository.NewPostgresEntityRepository(db)))
-	return taxmodule.NewTaxCalculationPort(taxservice.NewService(deps, taxrepo.NewPostgresRepository(db, nil)), deps.CRUD)
+func integrationTaxPort(pool *pgxpool.Pool) plugincaps.TaxCalculationPort {
+	deps := httpTestDeps(crud.NewCRUDPort(repository.NewPostgresEntityRepository(pool)))
+	// As in production, a tax read inside a transaction is part of it; on the
+	// bare pool it would wait for a second connection.
+	repo := taxrepo.NewPostgresRepository(db.NewRLSPool(pool, db.WithBypassPool(pool)), nil)
+	return taxmodule.NewTaxCalculationPort(taxservice.NewService(deps, repo), deps.CRUD)
 }
 
 // integrationLoyaltyPointsPort is the loyalty module's points ledger on the

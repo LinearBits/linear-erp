@@ -147,7 +147,7 @@ func (s *DefaultService) tillOrder(ctx context.Context, port plugincaps.OrderDep
 	if err != nil {
 		return nil, err
 	}
-	return &types.TillOrder{Order: order, Lines: lines}, nil
+	return &types.TillOrder{Order: order, Lines: lines, WarehouseID: conv.AsString(d.row["warehouse_id"])}, nil
 }
 
 // lockLayaway opens a layaway for a step at a till, its order locked.

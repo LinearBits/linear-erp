@@ -104,6 +104,8 @@ type TillOrderRequest struct {
 type TillOrder struct {
 	Order OrderDeposits   `json:"order"`
 	Lines []TillOrderLine `json:"lines"`
+	// WarehouseID is where its goods are held.
+	WarehouseID string `json:"warehouse_id,omitempty"`
 }
 
 // CreateLayawayResponse is the layaway and the first payment taken for it.

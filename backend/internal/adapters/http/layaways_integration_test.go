@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
 	"github.com/stretchr/testify/require"
 
 	"github.com/LinearBits/linear-erp/internal/platform/approval"
@@ -156,7 +157,7 @@ func TestLayawayOfSerialGoods(t *testing.T) {
 	}
 	order := f.setAside("set aside", m{"lines": []any{m{"product_id": phone, "quantity": 1}}, "total": 40, "amount": 40})
 	opened := f.cashierTill.run("open", "getTillOrder", m{"register_id": f.register, "sales_order_id": order})
-	require.Equal(t, "serial", opened["lines"].([]any)[0].(m)["tracks"])
+	require.Equal(t, []any{"serial", f.warehouse}, []any{opened["lines"].([]any)[0].(m)["tracks"], opened["warehouse_id"]})
 	f.cashierTill.refused("which one", "collectLayaway", f.atTill(order, nil), "serial")
 	f.wantMoney("still held", order, 40, 0, "paid")
 	out := f.cashierTill.run("this one", "collectLayaway", f.atTill(order, m{"units": []any{m{"line": 0, "serial_numbers": []string{"SN-2"}}}}))
@@ -250,6 +251,59 @@ func TestLayawaysAtOnce(t *testing.T) {
 	third := f.setAside("third", m{"lines": []any{m{"product_id": f.lamp, "quantity": 1}}, "total": 25, "amount": 25})
 	require.Equal(t, 1, both(call("collectLayaway", f.atTill(third, nil)), call("cancelLayaway", f.cancel(third, "cash", f.approve(third, 25)))))
 	require.Zero(t, f.run("third", "getOrderDeposits", m{"sales_order_id": third})["held"])
+}
+
+// Setting goods aside and giving them back take their stock rows in id order,
+// as a sale does, however the goods are listed: while another sale has the
+// first row, neither already has the second.
+func TestLayawayTakesStockRowsInOrder(t *testing.T) {
+	f := newLayawayFixture(t, "Ordered")
+	first, second := f.lamp, f.product("shade", 5, 8, m{"price": 25})
+	if second < first {
+		first, second = second, first
+	}
+	row := func(tx pgx.Tx, product, wait string) error {
+		_, err := tx.Exec(f.ctx, `SELECT 1 FROM stock_levels WHERE tenant_id=$1 AND company_id=$2 AND product_id=$3 FOR UPDATE `+wait, f.tenantID, f.companyID, product)
+		return err
+	}
+	blocked := func(step string, call func() (int, m)) m {
+		tx, err := f.db.Begin(f.ctx)
+		require.NoError(t, err)
+		defer func() { _ = tx.Rollback(f.ctx) }()
+		require.NoError(t, row(tx, first, ""))
+		var pid int
+		require.NoError(t, tx.QueryRow(f.ctx, "SELECT pg_backend_pid()").Scan(&pid))
+		type answer struct {
+			code int
+			body m
+		}
+		done := make(chan answer, 1)
+		go func() {
+			code, body := call()
+			done <- answer{code, body}
+		}()
+		require.Eventually(t, func() bool {
+			var waiting bool
+			require.NoError(t, f.db.QueryRow(f.ctx, "SELECT EXISTS (SELECT 1 FROM pg_stat_activity WHERE $1 = ANY(pg_blocking_pids(pid)))", pid).Scan(&waiting))
+			return waiting
+		}, 4*time.Second, 10*time.Millisecond, "%s waits for the first row", step)
+		require.NoError(t, row(tx, second, "NOWAIT"), "%s already has the second row", step)
+		require.NoError(t, tx.Rollback(f.ctx))
+		got := <-done
+		require.Equal(t, http.StatusOK, got.code, "%s: %v", step, got.body)
+		return got.body
+	}
+	made := blocked("setting aside", func() (int, m) {
+		return f.cashierTill.post("createLayaway", f.ask(m{
+			"lines": []any{m{"product_id": second, "quantity": 1}, m{"product_id": first, "quantity": 1}}, "total": 50, "amount": 10,
+		}))
+	})
+	order := made["order"].(m)["sales_order_id"].(string)
+	cancel := f.cancel(order, "cash", f.approve(order, 10))
+	blocked("giving back", func() (int, m) { return f.cashierTill.post("cancelLayaway", cancel) })
+	f.wantStock("first back", first, 8, 0)
+	f.wantStock("second back", second, 8, 0)
+	require.Zero(t, f.drawer())
 }
 
 // The till finds what it can take money for by number, name or phone, the goods

@@ -81,6 +81,15 @@ func (s *DefaultService) holdSalesOrderStock(ctx context.Context, order map[stri
 	reason := "Sales order " + strings.TrimSpace(conv.AsString(order["order_number"]))
 	now := time.Now()
 	err = s.withTx(ctx, func(txCtx context.Context, _ db.Tx) error {
+		cmds := make([]stockMutationCommand, 0, len(lines))
+		for _, line := range lines {
+			cmds = append(cmds, stockMutationCommand{ProductID: line.ProductID, VariantID: line.VariantID, WarehouseID: warehouseID})
+		}
+		// Two orders of the same goods, listed the other way round, take their
+		// rows in one order.
+		if _, err := s.batchLockStockLevels(txCtx, scope.TenantID, scope.CompanyID, cmds); err != nil {
+			return err
+		}
 		for _, line := range lines {
 			if err := s.holdOrderLine(txCtx, scope, orderID, reason, warehouseID, line, mayWait, now); err != nil {
 				return err
@@ -192,6 +201,13 @@ func (s *DefaultService) ReleaseSalesOrderStock(ctx context.Context, orderID str
 		return err
 	}
 	err = s.withTx(ctx, func(txCtx context.Context, _ db.Tx) error {
+		cmds := make([]stockMutationCommand, 0, len(holds))
+		for i := range holds {
+			cmds = append(cmds, stockMutationCommand{ProductID: holds[i].ProductID, VariantID: holds[i].VariantID, WarehouseID: holds[i].WarehouseID})
+		}
+		if _, err := s.batchLockStockLevels(txCtx, scope.TenantID, scope.CompanyID, cmds); err != nil {
+			return err
+		}
 		for i := range holds {
 			h := holds[i]
 			if err := s.releaseReservation(txCtx, types.ReserveStockRequest{
