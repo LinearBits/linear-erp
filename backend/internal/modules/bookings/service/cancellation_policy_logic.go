@@ -92,10 +92,10 @@ func (s *Service) evaluateCancellationPolicy(ctx context.Context, data map[strin
 	if err != nil {
 		return err
 	}
-	cancelledByStaff := false
+	cancelledByStaff := cancelledByStaff(ctx)
 	if raw, set := data["cancelled_by_staff"]; set {
 		cancelledByStaff = conv.ToBool(raw)
-	} else {
+	} else if !cancelledByStaff {
 		// Legacy fallback only when an explicit customer portal caller cancels.
 		scope := tenant.FromContext(ctx)
 		cancelledByStaff = strings.EqualFold(scope.Role, "staff_override")
@@ -133,6 +133,11 @@ func (s *Service) evaluateCancellationPolicy(ctx context.Context, data map[strin
 	if len(policyOut) > 0 {
 		payload["cancellation_policy"] = policyOut
 		data["raw_payload"] = payload
+	}
+	// The example rule every company starts with asks for nothing: only a rule
+	// the company published does.
+	if r.Source.Own() {
+		return s.recordCancellationTerms(ctx, data, r.Output)
 	}
 	return nil
 }

@@ -42,11 +42,14 @@ func PluginSpec() entityplugin.Spec {
 				RequiredFields:  []string{"appointment_start"},
 				// The calendar loads a date range, so appointment_start must be a filter.
 				AllowedFilterFields: []string{
-					"customer_id", "service_id", "staff_id", "appointment_start", "invoice_id", "sale_id",
+					"customer_id", "service_id", "staff_id", "appointment_start", "invoice_id", "sale_id", "cancellation_status",
 				},
 				// The sale or invoice that billed the booking is set by billing only.
 				// A visitor's request id and link belong to the booking page.
-				RestrictedFields:  []string{"invoice_id", "sale_id", "billed_at", "booked_online", "online_request_id", "manage_token"},
+				RestrictedFields: []string{"invoice_id", "sale_id", "billed_at", "booked_online", "online_request_id", "manage_token",
+					// What the company's cancellation rule asks, and how it was settled.
+					"cancellation_status", "cancellation_fee", "cancellation_refund_percent",
+					"cancellation_settled_by", "cancellation_document_id", "cancellation_note"},
 				AllowedSortFields: []string{"appointment_start", "appointment_end"},
 				Transitions: []pluginkit.StatusTransition{
 					{From: "draft", To: "confirmed"},
@@ -72,6 +75,8 @@ func PluginSpec() entityplugin.Spec {
 			"markNoShow",
 			"completeBooking",
 			"billBooking",
+			"getBookingCancellation",
+			"settleBookingCancellation",
 			"listAppointmentMessages",
 			"getBookingPage",
 			"saveBookingPage",
@@ -81,7 +86,9 @@ func PluginSpec() entityplugin.Spec {
 		// confirmation, sees and changes that booking.
 		PublicRoutes: []string{"/booking-pages", "/booking-visits"},
 		Provides:     []pluginkit.Capability{pluginkit.Capability(plugincaps.CapBookingBilling)},
-		// The booking page offers no times on company holidays.
-		Uses: []pluginkit.Capability{pluginkit.Capability(plugincaps.CapHRCalendar)},
+		Requires:     []pluginkit.Capability{plugincaps.CapAuthorization},
+		// The booking page offers no times on company holidays. Sales gives back
+		// what a cancelled booking was billed.
+		Uses: []pluginkit.Capability{plugincaps.CapHRCalendar, plugincaps.CapBookingRefunds},
 	}
 }

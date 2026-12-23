@@ -1,7 +1,8 @@
-import { CalendarCheck, CalendarDays, Globe } from 'lucide-react';
+import { CalendarCheck, CalendarDays, Globe, ReceiptText } from 'lucide-react';
 import { defineEntitySurface } from '@erp/kit/entity';
 import { defineModule } from '@linearbits/sdk';
 import { APPOINTMENT_ACTIONS } from './actions';
+import { CANCELLATION_STATUS } from './lib/cancellation';
 import { APPOINTMENT_STATUS } from './statuses';
 
 const SERVICE_STATUS = [
@@ -38,6 +39,17 @@ export default defineModule({
       icon: Globe,
       permission: 'bookingservices:view',
       load: () => import('./pages/OnlineBookingPage'),
+    },
+  ],
+  recordExtensions: [
+    {
+      id: 'cancellation',
+      slot: 'panel',
+      entity: 'Appointment',
+      title: 'Cancellation fee and refund',
+      icon: ReceiptText,
+      permission: 'appointments:view',
+      load: () => import('./components/CancellationPanel'),
     },
   ],
   entities: [
@@ -121,6 +133,15 @@ export default defineModule({
           type: 'datetime',
           column: false,
           readOnly: true,
+        },
+        {
+          key: 'cancellation_status',
+          label: 'Fee or refund',
+          type: 'enum',
+          column: false,
+          readOnly: true,
+          options: CANCELLATION_STATUS,
+          hint: 'What your cancellation rule asks for a cancelled appointment.',
         },
         { key: 'no_show_at', label: 'Missed', type: 'datetime', column: false, readOnly: true },
         {

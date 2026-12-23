@@ -6,7 +6,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { DEFAULT_ERP_PREFS, updateErpPrefs } from '@erp/hooks/useErpPrefs';
 import { localIsoDay } from '@erp/kit/days';
 import { formatMoney } from '@erp/kit/format';
-import { APPOINTMENT_FIELDS, readCancellationPolicySummary } from '../statuses';
+import { APPOINTMENT_FIELDS } from '../statuses';
 
 const at = (day: string, time: string) => new Date(`${day}T${time}:00`).toISOString();
 
@@ -311,62 +311,65 @@ describe('BookingsPage', () => {
     expect(address()).toMatch(/appointments\?new=1$/);
   });
 
-  it('fetches raw_payload and price and shows cancellation policy details on cancelled appointments', () => {
-    expect(APPOINTMENT_FIELDS).toContain('raw_payload');
-    expect(APPOINTMENT_FIELDS).toContain('price');
-    expect(
-      readCancellationPolicySummary(
-        {
-          id: 'x',
-          raw_payload: JSON.stringify({
-            cancellation_policy: {
-              cancellation_fee: 0,
-              refund_percent: 100,
-              reason: 'staff_cancellation',
-            },
-          }),
-        },
-        'USD',
-      ),
-    ).toEqual({
-      badge: 'Staff cancellation',
-      summary: 'No fee · 100% refund',
-    });
-    expect(readCancellationPolicySummary({ id: 'y' }, 'USD')).toBeNull();
-
+  it('shows what a cancelled appointment owes under the company’s rule', () => {
+    expect(APPOINTMENT_FIELDS).toContain('cancellation_status');
     const cal = fixtures['entity:Appointment:calendar:'] as {
       items: Record<string, unknown>[];
-      total: number;
-      truncated: boolean;
     };
-    const origItems = cal.items;
-    cal.items = [
-      ...origItems,
-      {
-        id: 'c',
-        name: 'Consult',
-        status: 'cancelled',
-        appointment_start: at('2026-12-01', '14:00'),
-        raw_payload: {
-          cancellation_policy: {
-            cancellation_fee: 60,
-            refund_percent: 50,
-            reason: 'late_cancellation',
-          },
-        },
-      },
-    ];
-    cal.total = cal.items.length;
+    const plain = cal.items;
+    const cancelled = {
+      id: 'c',
+      name: 'Consult',
+      status: 'cancelled',
+      appointment_start: at('2026-12-01', '14:00'),
+    };
+    fixtures['bookings:cancellation:'] = {
+      status: 'open',
+      way: 'fee_invoice',
+      billed: 0,
+      keep: 60,
+      give_back: 0,
+      currency: 'USD',
+    };
     try {
+      cal.items = [...plain, cancelled];
+      renderAt('/erp/bookings?view=day&date=2026-12-01');
+      fireEvent.click(screen.getByRole('button', { name: /Consult/ }));
+      expect(screen.queryByText(/asks a fee/)).toBeNull();
+      cleanup();
+
+      cal.items = [...plain, { ...cancelled, cancellation_status: 'open' }];
       renderAt('/erp/bookings?view=day&date=2026-12-01');
       fireEvent.click(screen.getByRole('button', { name: /Consult/ }));
       const sheet = screen.getByTestId('quick-sheet');
-      expect(within(sheet).getByText('Cancellation policy')).toBeTruthy();
-      expect(within(sheet).getByText('Late cancellation')).toBeTruthy();
-      expect(within(sheet).getByText(`Fee ${formatMoney(60, 'USD')} · 50% refund`)).toBeTruthy();
+      expect(within(sheet).getByText(/asks a fee of/).textContent).toContain(
+        formatMoney(60, 'USD'),
+      );
     } finally {
-      cal.items = origItems;
-      cal.total = origItems.length;
+      cal.items = plain;
+      delete fixtures['bookings:cancellation:'];
+    }
+  });
+
+  it('lists the cancellations waiting for a decision', () => {
+    fixtures['entity:Appointment:cancellations-waiting'] = {
+      items: [
+        {
+          id: 'w1',
+          name: 'Colour',
+          status: 'cancelled',
+          appointment_start: at('2026-12-02', '14:00'),
+        },
+      ],
+      total: 12,
+    };
+    try {
+      renderAt('/erp/bookings?view=day&date=2026-12-01');
+      const link = screen.getByRole('link', { name: /Colour/ });
+      expect(link.getAttribute('href')).toContain('appointments?record=w1');
+      expect(screen.getByText('11 more')).toBeTruthy();
+    } finally {
+      delete fixtures['entity:Appointment:cancellations-waiting'];
     }
   });
 });

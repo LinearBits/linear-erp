@@ -172,7 +172,7 @@ A module appears for a member when the build includes its suite, the workspace h
 
 | Module | What it covers |
 | --- | --- |
-| [Bookings](web/modules/customers/bookings) | Appointments with customers, the services they book, and the calendar of the day. |
+| [Bookings](web/modules/customers/bookings) | Appointments with customers, the services they book, the calendar of the day, and the fee or refund when one is cancelled. |
 | [Collaboration](web/modules/workspace/collaboration) | Tasks and projects the team works through, and the notifications sent to you. |
 | [Customers](web/modules/customers/customers) | Customer contacts, account balances, and credit terms. |
 | [Events](web/modules/operations/events) | Events and their sessions, the tickets on sale for each, and the box office at the door. |

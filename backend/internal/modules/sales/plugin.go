@@ -18,6 +18,7 @@ var salesManifest = pluginkit.New("sales").
 		pluginkit.Capability(plugincaps.CapSalesLookup),
 		pluginkit.Capability(plugincaps.CapSalesReporting),
 		pluginkit.Capability(plugincaps.CapVisitDeposits),
+		pluginkit.Capability(plugincaps.CapBookingRefunds),
 		pluginkit.Capability(plugincaps.CapInvoiceEmails),
 	).
 	Requires(

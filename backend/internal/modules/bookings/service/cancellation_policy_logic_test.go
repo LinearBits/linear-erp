@@ -74,6 +74,7 @@ func TestCancelBookingResolvesServicePriceAndCustomerTier(t *testing.T) {
 		"status":            "confirmed",
 		"service_id":        "svc-1",
 		"customer_id":       "cust-1",
+		"currency":          "USD",
 		"appointment_start": now.Add(4 * time.Hour).Format(time.RFC3339),
 	}
 	if err := svc.CancelBooking(context.Background(), appt, "Customer delayed"); err != nil {
@@ -103,6 +104,7 @@ func TestCancelBookingResolvesServicePriceAndCustomerTier(t *testing.T) {
 		"status":            "confirmed",
 		"service_id":        "svc-1",
 		"price":             0.0,
+		"currency":          "USD",
 		"appointment_start": now.Add(4 * time.Hour).Format(time.RFC3339),
 	}
 	if err := svc.CancelBooking(context.Background(), freeAppt, "Complimentary"); err != nil {

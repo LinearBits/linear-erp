@@ -34,6 +34,7 @@ func AllTypedCapabilityNames() []string {
 		string(SalesPolicyCapability),
 		string(SalesCheckoutCapability),
 		string(VisitDepositsCapability),
+		string(BookingRefundsCapability),
 		string(ReturnsProcessCapability),
 		string(WorkflowCapability),
 		string(FinancePostCapability),
