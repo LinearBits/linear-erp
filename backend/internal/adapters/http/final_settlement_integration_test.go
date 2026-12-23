@@ -3,12 +3,15 @@
 package http_test
 
 import (
+	"fmt"
 	"net/http"
 	"sync"
 	"testing"
 
 	"github.com/google/uuid"
 	"github.com/stretchr/testify/require"
+
+	"github.com/LinearBits/linear-erp/internal/pkg/conv"
 )
 
 // leaverSettings are figures made up for the tests: the product ships none.
@@ -163,4 +166,67 @@ func TestFinalSettlementShipsWithoutFigures(t *testing.T) {
 	// Nobody settles their own leaving.
 	f.refused(account, "prepareFinalSettlement", who, http.StatusForbidden)
 	f.refused(account, "approveFinalSettlement", map[string]any{"id": draft["id"]}, http.StatusForbidden)
+}
+
+// One run pays a leaver's settlement and a raise from the middle of the month out of
+// two departments. Undoing it clears every account of every cost center, also
+// after the people moved to another department.
+func TestReversedPayrollClearsEveryCostCenter(t *testing.T) {
+	f := newPayrollFlow(t)
+	f.today("2026-06-20")
+	f.leaverSettings()
+	row := func(table string, columns map[string]any) string {
+		id := uuid.NewString()
+		names, marks, args := "id, tenant_id, company_id", "$1, $2, $3", []any{id, f.tenantID, f.companyID}
+		for name, value := range columns {
+			args = append(args, value)
+			names, marks = names+", "+name, marks+fmt.Sprintf(", $%d", len(args))
+		}
+		f.exec(`INSERT INTO `+table+` (`+names+`) VALUES (`+marks+`)`, args...)
+		return id
+	}
+	departments, centers := map[string]string{}, map[string]string{}
+	for _, name := range []string{"Shop", "Office", "Depot"} {
+		centers[name] = row("cost_centers", map[string]any{"code": name, "name": name, "status": "active"})
+		departments[name] = row("departments", map[string]any{"name": name, "cost_center": name})
+	}
+	mona := f.employee("Mona", map[string]any{"salary": 3333.33, "hire_date": "2024-07-01", "department_id": departments["Shop"]})
+	omar := f.employee("Omar", map[string]any{"salary": 2777.77, "department_id": departments["Office"]})
+	f.call(flowRunner, "changeEmployeePay", map[string]any{"employee_id": omar, "effective_from": "2026-06-12", "salary": 3111.11, "reason": "raise"})
+	f.exec(`UPDATE employees SET termination_date = '2026-06-17', leaving_status = 'resigned' WHERE id = $1`, mona)
+	settled := f.call(flowRunner, "prepareFinalSettlement", map[string]any{"employee_id": mona, "lines": []map[string]any{
+		{"line_type": "other_pay", "name": "Notice pay", "amount": 200.01}, {"line_type": "equipment", "name": "Phone", "amount": 33.34},
+	}})
+	f.call(flowApprover, "approveFinalSettlement", map[string]any{"id": settled["id"]})
+
+	run := f.run(map[string]any{"period_start": "2026-06-01", "period_end": "2026-06-30"})
+	f.approveRun(run["id"])
+	booked := func() map[string]float64 {
+		t.Helper()
+		out := map[string]float64{}
+		rows, err := f.db.Query(f.ctx, `SELECT regexp_replace(a.account_code, '^.*-', '') || ' ' || COALESCE(c.name, ''), round(sum(l.debit - l.credit), 2)::float8
+			FROM transaction_ledgers l JOIN journals j ON j.id = l.journal_id JOIN chart_of_accounts a ON a.id = l.account_id LEFT JOIN cost_centers c ON c.id = l.cost_center_id
+			WHERE j.company_id = $1 AND j.status IN ('posted', 'reversed') GROUP BY 1 HAVING abs(sum(l.debit - l.credit)) > 0.00001`, f.companyID)
+		require.NoError(t, err)
+		defer rows.Close()
+		for rows.Next() {
+			var key string
+			var net float64
+			require.NoError(t, rows.Scan(&key, &net))
+			out[key] = net
+		}
+		require.NoError(t, rows.Err())
+		return out
+	}
+	before := booked()
+	leaver, stayer := f.slip(run["id"], mona), f.slip(run["id"], omar)
+	require.InDelta(t, conv.ToFloat64(leaver["gross_pay"])-33.34, before["6000 Shop"], 0.001, "%v", before)
+	require.InDelta(t, conv.ToFloat64(stayer["gross_pay"]), before["6000 Office"], 0.001, "%v", before)
+	require.Zero(t, before["6000 "], "%v", before)
+
+	f.exec(`UPDATE employees SET department_id = $2 WHERE id = $1`, omar, departments["Depot"])
+	f.exec(`UPDATE cost_centers SET status = 'inactive' WHERE id = $1`, centers["Shop"])
+	f.call(flowApprover, "reversePayrollRun", map[string]any{"payroll_run_id": run["id"], "reason": "wrong month", "reversal_date": "2026-06-30"})
+	require.Empty(t, booked())
+	f.call(flowApprover, "cancelFinalSettlement", map[string]any{"id": settled["id"], "reason": "she stays"})
 }
