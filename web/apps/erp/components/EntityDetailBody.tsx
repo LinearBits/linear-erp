@@ -272,7 +272,7 @@ export function EntityDetailBody({
       {typeof openRecord.id === 'string' && !recordLoading && (
         <div className="mt-2 space-y-1.5 border-t border-edge/60 pt-2">
           <AttachmentsPanel
-            key={openRecord.id}
+            key={`files-${openRecord.id}`}
             entity={surface.entity}
             recordId={openRecord.id}
             links={linkedDocuments(openRecord)}
