@@ -49,7 +49,7 @@ const AdvisoryLockKeyFileImports int64 = 0x6c62_6a6f_621b
 
 // AdvisoryLockKeyReportSchedules gates the reports companies send on a
 // schedule of their own.
-const AdvisoryLockKeyReportSchedules int64 = 0x6c62_6a6f_6218
+const AdvisoryLockKeyReportSchedules int64 = 0x6c62_6a6f_6290
 
 // RunPeriodicLocked is RunPeriodic whose ticks run on exactly one replica: each
 // tick takes the job's Postgres advisory lock (non-blocking) and is skipped on
