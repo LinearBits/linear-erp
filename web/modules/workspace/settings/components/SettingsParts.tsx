@@ -1,6 +1,6 @@
 import { useRef, type ReactElement, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
-import { ChevronRight, Lock, Puzzle, type LucideIcon } from 'lucide-react';
+import { ChevronRightIcon, LockIcon, PuzzleIcon, type LucideIcon } from 'lucide-react';
 import { Btn, chromeText, cn, EmptyState, focusRing } from '@linearbits/sdk/ui';
 import { erpModulePath } from '@erp/erpPaths';
 import { useErpCan } from '@erp/hooks/useErpSession';
@@ -17,7 +17,7 @@ export function ReadOnlyNote({ children }: { readonly children: ReactNode }) {
         'flex items-center gap-2 rounded-[var(--radius)] border border-edge bg-panel2 px-3 py-2 text-ink2',
       )}
     >
-      <Lock aria-hidden="true" className="size-3.5 shrink-0 text-ink3" />
+      <LockIcon aria-hidden="true" className="size-3.5 shrink-0 text-ink3" />
       {children}
     </p>
   );
@@ -41,7 +41,10 @@ export function AppOffState({
       hint={hint}
       action={
         can('plugins:view') ? (
-          <ButtonLink to={erpModulePath('settings', 'apps')} icon={<Puzzle className="size-3.5" />}>
+          <ButtonLink
+            to={erpModulePath('settings', 'apps')}
+            icon={<PuzzleIcon className="size-3.5" />}
+          >
             Open Apps
           </ButtonLink>
         ) : undefined
@@ -107,7 +110,7 @@ export function SettingsLinkList({
                 {link.description}
               </span>
             </span>
-            <ChevronRight
+            <ChevronRightIcon
               aria-hidden="true"
               className="size-4 shrink-0 text-ink3 transition-transform group-hover:translate-x-0.5 motion-reduce:transition-none rtl:-scale-x-100 rtl:group-hover:-translate-x-0.5"
             />

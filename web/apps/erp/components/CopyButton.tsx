@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Check, Copy, X } from 'lucide-react';
+import { CheckIcon, CopyIcon, XIcon } from 'lucide-react';
 import { chromeText, cn, focusRing } from '@linearbits/sdk/ui';
 
 let lastAnnouncement = '';
@@ -100,6 +100,7 @@ export function CopyButton({
   return (
     <span className="erp-copy relative inline-flex shrink-0 items-center">
       <button
+        tabIndex={0}
         type="button"
         onClick={(event) => {
           event.stopPropagation();
@@ -120,11 +121,11 @@ export function CopyButton({
         )}
       >
         {state === 'copied' ? (
-          <Check aria-hidden="true" className="size-3.5 shrink-0" />
+          <CheckIcon aria-hidden="true" className="size-3.5 shrink-0" />
         ) : state === 'failed' ? (
-          <X aria-hidden="true" className="size-3.5 shrink-0" />
+          <XIcon aria-hidden="true" className="size-3.5 shrink-0" />
         ) : (
-          <Copy aria-hidden="true" className="size-3.5 shrink-0" />
+          <CopyIcon aria-hidden="true" className="size-3.5 shrink-0" />
         )}
         {text && <span>{state === 'copied' ? 'Copied' : text}</span>}
       </button>

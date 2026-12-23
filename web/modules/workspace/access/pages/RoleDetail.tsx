@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
-import { Pencil, Plus, Save, Trash2, X } from 'lucide-react';
+import { PencilIcon, PlusIcon, SaveIcon, Trash2Icon, XIcon } from 'lucide-react';
 import {
   announce,
   Btn,
@@ -213,7 +213,7 @@ export function RoleDetail({
             <Btn
               size="sm"
               variant="quiet"
-              icon={<Pencil className="size-3.5" />}
+              icon={<PencilIcon className="size-3.5" />}
               disabled={!permissions.data}
               onClick={startEditing}
             >
@@ -224,7 +224,7 @@ export function RoleDetail({
             <Btn
               size="sm"
               variant="danger"
-              icon={<Trash2 className="size-3.5" />}
+              icon={<Trash2Icon className="size-3.5" />}
               disabled={deleting}
               onClick={() => setConfirmDelete(true)}
             >
@@ -264,7 +264,7 @@ export function RoleDetail({
                 ))}
               </select>
             </Field>
-            <Btn type="submit" variant="quiet" size="sm" icon={<Plus className="size-3.5" />}>
+            <Btn type="submit" variant="quiet" size="sm" icon={<PlusIcon className="size-3.5" />}>
               Add
             </Btn>
           </form>
@@ -289,6 +289,7 @@ export function RoleDetail({
                       <span className="font-mono text-xs text-ink3">({key})</span>
                     </span>
                     <button
+                      tabIndex={0}
                       type="button"
                       onClick={() => removeGrant(grant)}
                       className={cn(
@@ -299,7 +300,7 @@ export function RoleDetail({
                       aria-label={`Remove ${key}`}
                       title={`Remove ${key}`}
                     >
-                      <X className="size-3.5" aria-hidden="true" />
+                      <XIcon className="size-3.5" aria-hidden="true" />
                     </button>
                   </li>
                 );
@@ -312,7 +313,7 @@ export function RoleDetail({
               variant="primary"
               size="sm"
               loading={saving}
-              icon={<Save className="size-3.5" />}
+              icon={<SaveIcon className="size-3.5" />}
               onClick={() => void savePermissions()}
             >
               Save permissions

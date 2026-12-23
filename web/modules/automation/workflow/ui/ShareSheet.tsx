@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { Copy, Link2, Trash2, UserPlus } from 'lucide-react';
+import { CopyIcon, Link2Icon, Trash2Icon, UserPlusIcon } from 'lucide-react';
 import {
   Btn,
   chromeText,
@@ -194,7 +194,7 @@ export function ShareSheet({
               className="rounded-[var(--radius)] border border-[var(--eh-line)] bg-[var(--eh-soft)] p-3"
             >
               <h3 className={cn(chromeText.sm, 'flex items-center gap-1.5 font-semibold text-ink')}>
-                <Link2 aria-hidden="true" className="size-4 text-[var(--eh-ink)]" />
+                <Link2Icon aria-hidden="true" className="size-4 text-[var(--eh-ink)]" />
                 Read-only link
               </h3>
               {settings.linkEnabled ? (
@@ -209,7 +209,7 @@ export function ShareSheet({
                       />
                       <Btn
                         variant="ghost"
-                        icon={<Copy aria-hidden="true" className="size-3.5" />}
+                        icon={<CopyIcon aria-hidden="true" className="size-3.5" />}
                         onClick={() => void copy()}
                       >
                         Copy
@@ -304,7 +304,7 @@ export function ShareSheet({
                 ref={addRef}
                 type="submit"
                 variant="primary"
-                icon={<UserPlus aria-hidden="true" className="size-3.5" />}
+                icon={<UserPlusIcon aria-hidden="true" className="size-3.5" />}
                 loading={adding}
                 disabled={(busy && !adding) || !email.trim()}
               >
@@ -347,6 +347,7 @@ export function ShareSheet({
                           <option value="editor">Editor</option>
                         </select>
                         <button
+                          tabIndex={busy ? -1 : 0}
                           type="button"
                           data-row-key={member.userId}
                           aria-label={`Remove ${member.name}`}
@@ -364,7 +365,7 @@ export function ShareSheet({
                             'grid size-7 place-items-center text-ink3 hover:bg-panel2 hover:text-bad disabled:opacity-40',
                           )}
                         >
-                          <Trash2 aria-hidden="true" className="size-3.5" />
+                          <Trash2Icon aria-hidden="true" className="size-3.5" />
                         </button>
                       </>
                     )}

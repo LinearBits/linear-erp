@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { Banknote } from 'lucide-react';
+import { BanknoteIcon } from 'lucide-react';
 import { Btn, Field, useToast } from '@linearbits/sdk/ui';
 import { erpModulePath } from '@erp/erpPaths';
 import { coerceFormValue, inputValueOf } from '@erp/kit/entity';
@@ -260,7 +260,7 @@ export default function RecordPaymentPage() {
 
   return (
     <ErpPage
-      icon={Banknote}
+      icon={BanknoteIcon}
       eyebrow="Finance"
       title="Payments & allocations"
       description="Record a new receipt or supplier disbursement, allocate an unapplied payment to an invoice, or apply a credit note."

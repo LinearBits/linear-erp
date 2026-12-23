@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { MonitorSmartphone } from 'lucide-react';
+import { MonitorSmartphoneIcon } from 'lucide-react';
 import { Navigate, useHref } from 'react-router-dom';
 import { Notice } from '@linearbits/sdk/ui';
 import { ERP_PATHS, erpModulePath } from '@erp/erpPaths';
@@ -44,7 +44,7 @@ export default function CustomerDisplayPage() {
 
   return (
     <ErpPage
-      icon={MonitorSmartphone}
+      icon={MonitorSmartphoneIcon}
       eyebrow="Point of sale"
       title="Customer display"
       description="Opens the shopper's screen in its own window. It follows the till on that register in this browser, so open it on the computer the till runs on."
@@ -79,7 +79,7 @@ export default function CustomerDisplayPage() {
           onRetry={registers.reload}
           onPick={openFor}
           empty={{
-            icon: <MonitorSmartphone />,
+            icon: <MonitorSmartphoneIcon />,
             title: 'No active registers',
             hint: 'A display follows the till ringing up on one register.',
             action: can('registers:create') ? (

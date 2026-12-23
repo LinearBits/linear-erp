@@ -7,7 +7,7 @@ import {
   type JSX,
   type KeyboardEvent as ReactKeyboardEvent,
 } from 'react';
-import { X } from 'lucide-react';
+import { XIcon } from 'lucide-react';
 import type { PageSizeId, ResolvedLabel, SheetConfig } from '../../types';
 import { getLabelSize } from '../../catalog/sizes';
 import { useModalDialog } from '../../hooks/useModalDialog';
@@ -450,9 +450,10 @@ export function ExportDialog({
             className="dialog__close export-dialog__close"
             onClick={onClose}
             aria-label="Close export"
+            tabIndex={0}
             {...tooltipProps('Close', 'esc')}
           >
-            <X size={18} aria-hidden="true" />
+            <XIcon size={18} aria-hidden="true" />
           </button>
         </div>
 

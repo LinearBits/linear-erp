@@ -1,4 +1,9 @@
-import { Briefcase, KanbanSquare, LayoutDashboard, MonitorPlay } from 'lucide-react';
+import {
+  BriefcaseIcon,
+  KanbanSquareIcon,
+  LayoutDashboardIcon,
+  MonitorPlayIcon,
+} from 'lucide-react';
 import { callForRecord, saveStatus } from '@erp/components/entityActions';
 import { defineEntitySurface, type ErpFormPreset } from '@erp/kit/entity';
 import { ISO_CURRENCY_OPTIONS } from '@erp/kit/formDefaults';
@@ -53,7 +58,7 @@ export default defineModule({
   suite: 'people',
   title: 'Recruitment',
   description: 'Open roles, the hiring pipeline, interviews, and every candidate.',
-  icon: Briefcase,
+  icon: BriefcaseIcon,
   category: 'People',
   order: 70,
   pages: [
@@ -61,21 +66,21 @@ export default defineModule({
       path: '',
       title: 'Recruitment hub',
       permission: 'job_applications:view',
-      icon: LayoutDashboard,
+      icon: LayoutDashboardIcon,
       load: () => import('./pages/RecruitmentHubPage'),
     },
     {
       path: 'pipeline',
       title: 'Pipeline',
       permission: 'job_applications:view',
-      icon: KanbanSquare,
+      icon: KanbanSquareIcon,
       load: () => import('./pages/PipelinePage'),
     },
     {
       path: 'interviews',
       title: 'Interviews',
       permission: 'job_applications:view',
-      icon: MonitorPlay,
+      icon: MonitorPlayIcon,
       load: () => import('./pages/InterviewsPage'),
     },
     {

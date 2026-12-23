@@ -1,6 +1,14 @@
 import { useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { AlarmClock, Gauge, Hourglass, Inbox, ListOrdered, Rows3, UserX } from 'lucide-react';
+import {
+  AlarmClockIcon,
+  GaugeIcon,
+  HourglassIcon,
+  InboxIcon,
+  ListOrderedIcon,
+  Rows3Icon,
+  UserXIcon,
+} from 'lucide-react';
 import { chromeText, cn, EmptyState } from '@linearbits/sdk/ui';
 import { erpModulePath } from '@erp/erpPaths';
 import { formatCount, formatPercent } from '@erp/kit/format';
@@ -67,8 +75,8 @@ const SHOW_FIRST = '[role="group"][aria-label="Show"] button';
 type QueueLayout = (typeof QUEUE_LAYOUTS)[number];
 
 const LAYOUT_OPTIONS: readonly ViewToggleOption<QueueLayout>[] = [
-  { value: 'lanes', label: 'Lanes by priority', icon: Rows3 },
-  { value: 'list', label: 'One list, due first', icon: ListOrdered },
+  { value: 'lanes', label: 'Lanes by priority', icon: Rows3Icon },
+  { value: 'list', label: 'One list, due first', icon: ListOrderedIcon },
 ];
 
 /**
@@ -136,9 +144,9 @@ export default function QueuePage() {
 
   if (!kind) {
     return (
-      <ErpPage icon={ListOrdered} eyebrow="Support" title="Queue">
+      <ErpPage icon={ListOrderedIcon} eyebrow="Support" title="Queue">
         <EmptyState
-          icon={<ListOrdered />}
+          icon={<ListOrderedIcon />}
           title="No support queue here"
           hint="Turn on help-desk tickets or customer cases for this workspace, or ask for access to them."
         />
@@ -170,7 +178,7 @@ export default function QueuePage() {
 
   return (
     <ErpPage
-      icon={ListOrdered}
+      icon={ListOrderedIcon}
       eyebrow="Support"
       title="Queue"
       description={`Open ${kind.label.toLowerCase()} by priority, the one closest to missing its resolution target first.`}
@@ -234,7 +242,7 @@ export default function QueuePage() {
             <KpiRow label="Queue figures" busy={active.loading || done.loading}>
               <StatTile
                 label="Open"
-                icon={Inbox}
+                icon={InboxIcon}
                 value={formatCount(totals.open)}
                 hint={
                   (active.data?.total ?? 0) > ACTIVE_LIMIT
@@ -245,28 +253,28 @@ export default function QueuePage() {
               />
               <StatTile
                 label="Past target"
-                icon={AlarmClock}
+                icon={AlarmClockIcon}
                 value={formatCount(totals.breached)}
                 hint="Resolution target missed"
                 tone={totals.breached > 0 ? 'bad' : 'good'}
               />
               <StatTile
                 label="Due soon"
-                icon={Hourglass}
+                icon={HourglassIcon}
                 value={formatCount(totals.dueSoon)}
                 hint="Under a quarter of the target left"
                 tone={totals.dueSoon > 0 ? 'warn' : 'neutral'}
               />
               <StatTile
                 label="Unassigned"
-                icon={UserX}
+                icon={UserXIcon}
                 value={formatCount(totals.unassigned)}
                 hint="Nobody on it yet"
                 tone={totals.unassigned > 0 ? 'warn' : 'neutral'}
               />
               <StatTile
                 label="Met target"
-                icon={Gauge}
+                icon={GaugeIcon}
                 value={metRate === null ? '—' : formatPercent(metRate, 0)}
                 hint={
                   done.error && !done.data
@@ -300,7 +308,7 @@ export default function QueuePage() {
         ) : settled && totals.open === 0 ? (
           <ErpEmpty
             className="py-7"
-            icon={<Inbox />}
+            icon={<InboxIcon />}
             title="The queue is clear"
             hint={`No open ${kind.label.toLowerCase()}. New requests land here by priority.`}
             action={
@@ -311,7 +319,7 @@ export default function QueuePage() {
           />
         ) : settled && nothingShown ? (
           <NoMatches
-            icon={<Inbox />}
+            icon={<InboxIcon />}
             title="Nothing matches this view"
             hint={VIEW_EMPTY[show]}
             clearLabel="Show everything open"

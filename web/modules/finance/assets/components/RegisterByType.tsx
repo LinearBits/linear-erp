@@ -1,5 +1,5 @@
 import { useMemo, useRef } from 'react';
-import { Building2, Layers } from 'lucide-react';
+import { Building2Icon, LayersIcon } from 'lucide-react';
 import { chromeText, cn, EmptyState, Meter } from '@linearbits/sdk/ui';
 import { humanize } from '@erp/kit/entity';
 import { countOf, formatCount, formatPercent } from '@erp/kit/format';
@@ -47,7 +47,7 @@ export function RegisterByType({
     <ErpSection
       id="register-by-type"
       title="Register by type"
-      icon={Layers}
+      icon={LayersIcon}
       landmark
       resetKeys={[showIdle]}
       count={summary.categories.length > 0 ? rows.length : undefined}
@@ -76,7 +76,7 @@ export function RegisterByType({
       ) : summary.categories.length === 0 ? (
         <EmptyState
           className="py-8"
-          icon={<Building2 />}
+          icon={<Building2Icon />}
           title="No assets yet"
           hint="Add what the company owns for the long term, then capitalise it to start depreciating."
           action={createTo ? <NewButton noun="asset" to={createTo} shortcut={false} /> : undefined}
@@ -84,7 +84,7 @@ export function RegisterByType({
       ) : rows.length === 0 ? (
         <NoMatches
           bare
-          icon={<Layers />}
+          icon={<LayersIcon />}
           title="No type has an asset in use"
           hint="Every type holds only drafts or disposed assets, which are hidden."
           clearLabel="Show types not in use"

@@ -1,5 +1,5 @@
 import type { MouseEventHandler } from 'react';
-import { Crosshair, ExternalLink, X } from 'lucide-react';
+import { CrosshairIcon, ExternalLinkIcon, XIcon } from 'lucide-react';
 import { Btn, chromeText, cn, focusRing, RADIUS_CTRL, RADIUS_SHELL } from '@linearbits/sdk/ui';
 import { ButtonLink } from '@erp/components/ButtonLink';
 import { erpModulePath } from '@erp/erpPaths';
@@ -51,6 +51,7 @@ export function TestRunPanel({
         <h2 className={cn(chromeText.sm, 'flex-1 font-semibold text-ink')}>Test run</h2>
         {run ? <RunStatusChip status={run.status} /> : <RunStatusChip status="submitted" />}
         <button
+          tabIndex={0}
           type="button"
           aria-label="Close the test run"
           onClick={onClose}
@@ -60,7 +61,7 @@ export function TestRunPanel({
             'grid size-7 place-items-center text-ink3 hover:bg-panel2 hover:text-ink',
           )}
         >
-          <X aria-hidden="true" className="size-3.5" />
+          <XIcon aria-hidden="true" className="size-3.5" />
         </button>
       </header>
       <p className="sr-only" role="status">
@@ -95,7 +96,7 @@ export function TestRunPanel({
           <Btn
             variant="ghost"
             size="xs"
-            icon={<Crosshair aria-hidden="true" className="size-3.5" />}
+            icon={<CrosshairIcon aria-hidden="true" className="size-3.5" />}
             onClick={() => onShowStep(failedId)}
           >
             Show failed step
@@ -110,7 +111,7 @@ export function TestRunPanel({
             onClick={leaveVia(runPath)}
           >
             Open run details
-            <ExternalLink aria-hidden="true" className="size-3" />
+            <ExternalLinkIcon aria-hidden="true" className="size-3" />
           </ButtonLink>
         )}
       </div>

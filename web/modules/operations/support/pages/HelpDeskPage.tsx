@@ -1,7 +1,7 @@
 import { useMemo, useRef, useState, type FormEvent } from 'react';
 import { flushSync } from 'react-dom';
 import { Link } from 'react-router-dom';
-import { BookOpen, HelpCircle, LifeBuoy, Send } from 'lucide-react';
+import { BookOpenIcon, HelpCircleIcon, LifeBuoyIcon, SendIcon } from 'lucide-react';
 import {
   announce,
   Btn,
@@ -163,7 +163,7 @@ export default function HelpDeskPage() {
 
   return (
     <ErpPage
-      icon={HelpCircle}
+      icon={HelpCircleIcon}
       eyebrow="Support"
       title="Help desk"
       description="Look for the answer first. If it is not written down yet, ask the team."
@@ -195,6 +195,7 @@ export default function HelpDeskPage() {
                 Nothing written matches.{' '}
                 {target && (
                   <button
+                    tabIndex={0}
                     type="button"
                     className={cn(
                       focusRing,
@@ -219,7 +220,7 @@ export default function HelpDeskPage() {
               <ErpSection
                 id="knowledge-base"
                 title={q ? 'Knowledge base' : 'Latest in the knowledge base'}
-                icon={BookOpen}
+                icon={BookOpenIcon}
                 count={docs.data?.total}
                 resetKeys={[q]}
               >
@@ -239,7 +240,7 @@ export default function HelpDeskPage() {
               <ErpSection
                 id="help-articles"
                 title={q ? 'Help articles' : 'Latest help articles'}
-                icon={LifeBuoy}
+                icon={LifeBuoyIcon}
                 count={articles.data?.total}
                 resetKeys={[q]}
               >
@@ -276,7 +277,7 @@ export default function HelpDeskPage() {
           <ErpSection
             id="ask-the-team"
             title={target ? `Ask the team · new ${target.noun.toLowerCase()}` : 'Ask the team'}
-            icon={Send}
+            icon={SendIcon}
             collapsible={false}
             padded
           >
@@ -357,7 +358,7 @@ export default function HelpDeskPage() {
                   type="submit"
                   variant="primary"
                   loading={busy}
-                  icon={<Send className="size-3.5" />}
+                  icon={<SendIcon className="size-3.5" />}
                 >
                   {busy ? 'Sending…' : 'Send request'}
                 </Btn>

@@ -1,4 +1,4 @@
-import { AlertTriangle, CheckCircle2, X, XCircle } from 'lucide-react';
+import { AlertTriangleIcon, CheckCircle2Icon, XIcon, XCircleIcon } from 'lucide-react';
 import { Btn, Chip, chromeText, cn } from '@linearbits/sdk/ui';
 import type { LintIssue, ValidationReport } from '../lib/logicStudio';
 
@@ -45,11 +45,11 @@ export function ValidationDiagnostics({
       <div className="flex items-start justify-between gap-2">
         <div className="flex items-center gap-2">
           {hasErrors ? (
-            <XCircle aria-hidden="true" className="size-4 shrink-0 text-bad" />
+            <XCircleIcon aria-hidden="true" className="size-4 shrink-0 text-bad" />
           ) : hasWarnings ? (
-            <AlertTriangle aria-hidden="true" className="size-4 shrink-0 text-warn" />
+            <AlertTriangleIcon aria-hidden="true" className="size-4 shrink-0 text-warn" />
           ) : (
-            <CheckCircle2 aria-hidden="true" className="size-4 shrink-0 text-good" />
+            <CheckCircle2Icon aria-hidden="true" className="size-4 shrink-0 text-good" />
           )}
           <span className={cn(chromeText.sm, 'font-semibold text-ink')}>
             {hasErrors
@@ -63,7 +63,7 @@ export function ValidationDiagnostics({
           size="xs"
           variant="quiet"
           aria-label="Dismiss validation diagnostics"
-          icon={<X aria-hidden="true" className="size-3.5" />}
+          icon={<XIcon aria-hidden="true" className="size-3.5" />}
           onClick={onDismiss}
         />
       </div>

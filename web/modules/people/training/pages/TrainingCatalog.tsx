@@ -1,5 +1,5 @@
 import type { RefObject } from 'react';
-import { BookOpen, LayoutGrid, Rows3 } from 'lucide-react';
+import { BookOpenIcon, LayoutGridIcon, Rows3Icon } from 'lucide-react';
 import { Btn, chromeText, cn, EmptyState, Skeleton } from '@linearbits/sdk/ui';
 import type { CollectedPages } from '@erp/kit/collectPages';
 import { countOf, showingOf } from '@erp/kit/format';
@@ -24,8 +24,8 @@ export type CourseView = 'active' | 'all';
 export type CatalogLayout = 'cards' | 'table';
 
 const LAYOUTS: readonly ViewToggleOption<CatalogLayout>[] = [
-  { value: 'cards', label: 'Cards', icon: LayoutGrid },
-  { value: 'table', label: 'Table', icon: Rows3 },
+  { value: 'cards', label: 'Cards', icon: LayoutGridIcon },
+  { value: 'table', label: 'Table', icon: Rows3Icon },
 ];
 export const LAYOUT_MODES = LAYOUTS.map((layout) => layout.value);
 
@@ -84,7 +84,7 @@ export function TrainingCatalog({
   readonly activeKey: string | null;
 }) {
   const emptyCatalog = {
-    icon: <BookOpen />,
+    icon: <BookOpenIcon />,
     title: view === 'active' ? 'No active courses' : 'No courses yet',
     hint: 'Add a course and activate it so employees can be enrolled.',
     action: canCreateCourse ? <NewButton noun="course" to={`${coursesPath()}?new=1`} /> : undefined,
@@ -94,7 +94,7 @@ export function TrainingCatalog({
     <ErpSection
       id="catalog"
       title="Catalog"
-      icon={BookOpen}
+      icon={BookOpenIcon}
       count={courses.data ? cards.length : undefined}
       resetKeys={[deferredQuery, view, layout, sort]}
       landmark

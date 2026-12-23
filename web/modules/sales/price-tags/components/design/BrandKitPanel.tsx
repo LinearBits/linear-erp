@@ -1,15 +1,15 @@
 import { useEffect, useId, useRef, useState, type DragEvent } from 'react';
 import {
-  AlertTriangle,
-  Check,
-  ChevronDown,
-  Image as ImageIcon,
-  ImagePlus,
-  Palette,
-  RotateCcw,
-  Sparkles,
-  Trash2,
-  Upload,
+  AlertTriangleIcon,
+  CheckIcon,
+  ChevronDownIcon,
+  ImageIcon as ImageIcon,
+  ImagePlusIcon,
+  PaletteIcon,
+  RotateCcwIcon,
+  SparklesIcon,
+  Trash2Icon,
+  UploadIcon,
 } from 'lucide-react';
 import { formatDecimal } from '@erp/kit/format';
 import type { LabelNodeShape } from '../../types';
@@ -231,7 +231,7 @@ export function BrandKitPanel({
       <summary className="brand-kit__summary">
         <span className="brand-kit__title">
           <span className="brand-kit__title-icon" aria-hidden="true">
-            <Palette size={15} />
+            <PaletteIcon size={15} />
           </span>
           <span>
             <strong>Brand kit</strong>
@@ -243,7 +243,7 @@ export function BrandKitPanel({
             <i key={field.id} style={{ background: palette[field.id] }} />
           ))}
         </span>
-        <ChevronDown className="brand-kit__chevron" size={15} aria-hidden="true" />
+        <ChevronDownIcon className="brand-kit__chevron" size={15} aria-hidden="true" />
       </summary>
       <div className="brand-kit__body">
         <label className="design-panel__field">
@@ -276,6 +276,7 @@ export function BrandKitPanel({
             <small>Transparent PNG</small>
           </span>
           <button
+            tabIndex={working ? -1 : 0}
             type="button"
             className="button button--small"
             onClick={() => logoInput.current?.click()}
@@ -285,7 +286,7 @@ export function BrandKitPanel({
               working ? 'Optimising logo' : settings.storeLogo ? 'Replace logo' : 'Upload logo'
             }
           >
-            <Upload size={13} aria-hidden="true" />
+            <UploadIcon size={13} aria-hidden="true" />
             {working ? 'Optimising…' : settings.storeLogo ? 'Replace' : 'Upload'}
           </button>
           {settings.storeLogo ? (
@@ -293,10 +294,11 @@ export function BrandKitPanel({
               type="button"
               className="brand-kit__icon-button"
               aria-label="Remove store logo"
+              tabIndex={0}
               {...tooltipProps('Remove store logo')}
               onClick={() => setSettings({ storeLogo: undefined })}
             >
-              <Trash2 size={13} />
+              <Trash2Icon size={13} />
             </button>
           ) : null}
         </div>
@@ -306,11 +308,12 @@ export function BrandKitPanel({
             <span id={`${baseId}-palette`}>Campaign colours</span>
             {isDefaultPalette ? null : (
               <button
+                tabIndex={0}
                 type="button"
                 className="brand-kit__reset"
                 onClick={() => setSettings({ brandColors: { ...DEFAULT_BRAND_PALETTE } })}
               >
-                <RotateCcw size={11} aria-hidden="true" />
+                <RotateCcwIcon size={11} aria-hidden="true" />
                 Reset
               </button>
             )}
@@ -347,9 +350,9 @@ export function BrandKitPanel({
                 <span className="brand-kit__ratio">{formatDecimal(check.ratio, 1)}:1</span>
                 <span className={`lp-chip lp-chip--${tone}`}>
                   {tone === 'green' ? (
-                    <Check size={10} strokeWidth={3} aria-hidden="true" />
+                    <CheckIcon size={10} strokeWidth={3} aria-hidden="true" />
                   ) : (
-                    <AlertTriangle size={10} aria-hidden="true" />
+                    <AlertTriangleIcon size={10} aria-hidden="true" />
                   )}
                   {check.grade}
                 </span>
@@ -366,6 +369,7 @@ export function BrandKitPanel({
 
         <div className="brand-kit__actions">
           <button
+            tabIndex={!target || !settings.storeLogo ? -1 : 0}
             type="button"
             className="button button--small"
             disabled={!target || !settings.storeLogo}
@@ -378,20 +382,21 @@ export function BrandKitPanel({
             }
             onClick={insertLogo}
           >
-            <ImagePlus size={13} aria-hidden="true" /> Insert logo
+            <ImagePlusIcon size={13} aria-hidden="true" /> Insert logo
           </button>
           <button
+            tabIndex={!target ? -1 : 0}
             type="button"
             className="button button--small button--primary"
             disabled={!target}
             title={target ? undefined : 'Select a design first'}
             onClick={applyPalette}
           >
-            <Sparkles size={13} aria-hidden="true" /> Apply colours
+            <SparklesIcon size={13} aria-hidden="true" /> Apply colours
           </button>
         </div>
         <p className="brand-kit__target" role="status" title={targetNote}>
-          {flash ? <Check size={12} aria-hidden="true" /> : null}
+          {flash ? <CheckIcon size={12} aria-hidden="true" /> : null}
           <span>{targetNote}</span>
         </p>
         <input

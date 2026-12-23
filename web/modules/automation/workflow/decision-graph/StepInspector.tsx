@@ -1,4 +1,4 @@
-import { ArrowDown, ArrowUp, Copy, Plus, Trash2 } from 'lucide-react';
+import { ArrowDownIcon, ArrowUpIcon, CopyIcon, PlusIcon, Trash2Icon } from 'lucide-react';
 import {
   Btn,
   chromeText,
@@ -47,6 +47,7 @@ function SchemaFieldChips({
       <span className={cn(chromeText.xs, 'text-ink3')}>{label}:</span>
       {fields.map((field) => (
         <button
+          tabIndex={0}
           key={field}
           type="button"
           onClick={() => {
@@ -61,7 +62,7 @@ function SchemaFieldChips({
             'inline-flex items-center gap-1 border border-edge bg-panel2 px-1.5 py-0.5 font-mono text-[11px] text-ink hover:border-accent hover:text-accent',
           )}
         >
-          <Copy aria-hidden="true" className="size-2.5 opacity-60" />
+          <CopyIcon aria-hidden="true" className="size-2.5 opacity-60" />
           {field}
         </button>
       ))}
@@ -105,7 +106,7 @@ export function StepInspector({
             variant="quiet"
             aria-label={`Delete ${step.name}`}
             title="Delete step"
-            icon={<Trash2 aria-hidden="true" className="size-3.5" />}
+            icon={<Trash2Icon aria-hidden="true" className="size-3.5" />}
             onClick={() => onDelete(step)}
           />
         )}
@@ -234,7 +235,7 @@ function SwitchFields({
                   variant="quiet"
                   aria-label={`Move branch ${index + 1} up`}
                   disabled={index === 0}
-                  icon={<ArrowUp aria-hidden="true" className="size-3" />}
+                  icon={<ArrowUpIcon aria-hidden="true" className="size-3" />}
                   onClick={() => move(index, -1)}
                 />
                 <Btn
@@ -242,7 +243,7 @@ function SwitchFields({
                   variant="quiet"
                   aria-label={`Move branch ${index + 1} down`}
                   disabled={index === step.branches.length - 1}
-                  icon={<ArrowDown aria-hidden="true" className="size-3" />}
+                  icon={<ArrowDownIcon aria-hidden="true" className="size-3" />}
                   onClick={() => move(index, 1)}
                 />
                 <Btn
@@ -250,7 +251,7 @@ function SwitchFields({
                   variant="quiet"
                   aria-label={`Remove branch ${index + 1}`}
                   disabled={step.branches.length === 1}
-                  icon={<Trash2 aria-hidden="true" className="size-3" />}
+                  icon={<Trash2Icon aria-hidden="true" className="size-3" />}
                   onClick={() => onRemoveBranch(step, branch.id)}
                 />
               </>
@@ -262,7 +263,7 @@ function SwitchFields({
         <Btn
           size="xs"
           variant="ghost"
-          icon={<Plus aria-hidden="true" className="size-3" />}
+          icon={<PlusIcon aria-hidden="true" className="size-3" />}
           onClick={add}
         >
           Add branch
@@ -330,7 +331,7 @@ function ExpressionFields({
                 variant="quiet"
                 aria-label={`Remove field ${index + 1}`}
                 disabled={step.rows.length === 1}
-                icon={<Trash2 aria-hidden="true" className="size-3" />}
+                icon={<Trash2Icon aria-hidden="true" className="size-3" />}
                 onClick={() =>
                   onChange({ ...step, rows: step.rows.filter((r) => r.id !== row.id) })
                 }
@@ -343,7 +344,7 @@ function ExpressionFields({
         <Btn
           size="xs"
           variant="ghost"
-          icon={<Plus aria-hidden="true" className="size-3" />}
+          icon={<PlusIcon aria-hidden="true" className="size-3" />}
           onClick={() =>
             onChange({
               ...step,

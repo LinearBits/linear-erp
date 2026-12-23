@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Check, Copy } from 'lucide-react';
+import { CheckIcon, CopyIcon } from 'lucide-react';
 import { announce, Btn, cn, INPUT_CLS } from '@linearbits/sdk/ui';
 
 /**
@@ -38,7 +38,13 @@ export function CopyValue({
         />
         <Btn
           variant="primary"
-          icon={copied === 'yes' ? <Check className="size-3.5" /> : <Copy className="size-3.5" />}
+          icon={
+            copied === 'yes' ? (
+              <CheckIcon className="size-3.5" />
+            ) : (
+              <CopyIcon className="size-3.5" />
+            )
+          }
           onClick={() => void copy()}
         >
           {copied === 'yes' ? 'Copied' : 'Copy'}

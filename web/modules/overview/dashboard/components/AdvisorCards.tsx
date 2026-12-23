@@ -1,15 +1,15 @@
 import { Link } from 'react-router-dom';
 import {
-  AlertTriangle,
-  ArrowRight,
-  ChevronRight,
-  Landmark,
-  Lightbulb,
-  OctagonAlert,
-  Package,
-  Receipt,
-  UserRound,
-  Users,
+  AlertTriangleIcon,
+  ArrowRightIcon,
+  ChevronRightIcon,
+  LandmarkIcon,
+  LightbulbIcon,
+  OctagonAlertIcon,
+  PackageIcon,
+  ReceiptIcon,
+  UserRoundIcon,
+  UsersIcon,
   type LucideIcon,
 } from 'lucide-react';
 import { Chip, chromeText, cn, focusRing } from '@linearbits/sdk/ui';
@@ -29,19 +29,19 @@ const SEVERITY: Readonly<
     { readonly label: string; readonly icon: LucideIcon; readonly bar: string }
   >
 > = {
-  critical: { label: 'Critical', icon: OctagonAlert, bar: 'bg-bad' },
-  warning: { label: 'Warning', icon: AlertTriangle, bar: 'bg-warn' },
-  info: { label: 'Suggestion', icon: Lightbulb, bar: 'bg-[var(--eh)]' },
+  critical: { label: 'Critical', icon: OctagonAlertIcon, bar: 'bg-bad' },
+  warning: { label: 'Warning', icon: AlertTriangleIcon, bar: 'bg-warn' },
+  info: { label: 'Suggestion', icon: LightbulbIcon, bar: 'bg-[var(--eh)]' },
 };
 
 const AREA_ICON: Partial<Record<PlatformCategory, LucideIcon>> = {
-  Learning: Lightbulb,
-  Career: UserRound,
-  Sales: Receipt,
-  Customers: Users,
-  Finance: Landmark,
-  People: UserRound,
-  Operations: Package,
+  Learning: LightbulbIcon,
+  Career: UserRoundIcon,
+  Sales: ReceiptIcon,
+  Customers: UsersIcon,
+  Finance: LandmarkIcon,
+  People: UserRoundIcon,
+  Operations: PackageIcon,
 };
 
 /** The keyboard cursor's marks on one finding: `data-active`, and the ref that keeps it on screen. */
@@ -60,7 +60,7 @@ export function AdvisorCard({
   readonly cursor?: CursorRowProps | undefined;
 }) {
   const severity = SEVERITY[finding.severity];
-  const AreaIcon = AREA_ICON[finding.area] ?? Lightbulb;
+  const AreaIcon = AREA_ICON[finding.area] ?? LightbulbIcon;
   return (
     <article
       {...cursor}
@@ -106,7 +106,7 @@ export function AdvisorCard({
                   {sample.label}
                 </span>
                 <span className={cn(chromeText.xs, 'shrink-0 text-ink3')}>{sample.detail}</span>
-                <ChevronRight
+                <ChevronRightIcon
                   aria-hidden="true"
                   className="size-3.5 shrink-0 text-ink3 group-hover:text-[var(--eh-ink)] rtl:-scale-x-100"
                 />
@@ -125,7 +125,7 @@ export function AdvisorCard({
           )}
         >
           {finding.link.label}
-          <ArrowRight aria-hidden="true" className="size-3.5 rtl:-scale-x-100" />
+          <ArrowRightIcon aria-hidden="true" className="size-3.5 rtl:-scale-x-100" />
         </Link>
       </footer>
     </article>
@@ -179,7 +179,7 @@ function AdvisorRow({
             </span>
           </>
         )}
-        <ChevronRight
+        <ChevronRightIcon
           aria-hidden="true"
           className="size-3.5 shrink-0 text-ink3 group-hover:text-[var(--eh-ink)] rtl:-scale-x-100"
         />

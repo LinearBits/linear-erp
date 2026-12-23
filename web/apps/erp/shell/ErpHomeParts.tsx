@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom';
-import { ArrowRight, type Clock } from 'lucide-react';
+import { ArrowRightIcon, type Clock } from 'lucide-react';
 import { chromeText, cn, focusRing } from '@linearbits/sdk/ui';
 import { hueForCategory } from '@linearbits/sdk';
 import type { ErpScreenRef } from '@erp/hooks/useErpPrefs';
@@ -46,7 +46,7 @@ export function ErpHomeModuleCard({
             {href ? `${screens}` : 'Off'}
           </span>
           {href && (
-            <ArrowRight
+            <ArrowRightIcon
               aria-hidden="true"
               className="size-3 shrink-0 text-foreground-lighter opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100 rtl:-scale-x-100"
             />
@@ -69,7 +69,7 @@ export function ErpHomeModuleCard({
         <span className={cn(chromeText.sm, 'flex items-center gap-1 font-medium text-foreground')}>
           <span className="truncate">{module.title}</span>
           {href && (
-            <ArrowRight
+            <ArrowRightIcon
               aria-hidden="true"
               className="size-3.5 shrink-0 text-foreground-lighter opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100 rtl:-scale-x-100"
             />

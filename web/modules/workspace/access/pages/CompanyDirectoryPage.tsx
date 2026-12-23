@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Building2, LayoutGrid, Table2 } from 'lucide-react';
+import { Building2Icon, LayoutGridIcon, Table2Icon } from 'lucide-react';
 import { chromeText, cn, EmptyState, Skeleton } from '@linearbits/sdk/ui';
 import { ERP_PATHS } from '@erp/erpPaths';
 import type { ErpRecord } from '@erp/kit/entity';
@@ -66,8 +66,8 @@ const FILTER_VALUES = FILTERS.map((f) => f.value);
 const VIEWS = ['cards', 'table'] as const;
 type DirectoryView = (typeof VIEWS)[number];
 const VIEW_OPTIONS = [
-  { value: 'cards', label: 'Cards', icon: LayoutGrid },
-  { value: 'table', label: 'Table', icon: Table2 },
+  { value: 'cards', label: 'Cards', icon: LayoutGridIcon },
+  { value: 'table', label: 'Table', icon: Table2Icon },
 ] as const;
 
 async function loadCompanies(signal: AbortSignal): Promise<ErpRecord[]> {
@@ -140,7 +140,7 @@ export default function CompanyDirectoryPage() {
 
   return (
     <ErpPage
-      icon={Building2}
+      icon={Building2Icon}
       eyebrow="Workspace"
       title="Company directory"
       description="Every company in this workspace: where it is, the currency its books are kept in, and who can open it."
@@ -256,7 +256,7 @@ export default function CompanyDirectoryPage() {
               all.length === 0 ? (
                 <ErpEmpty
                   className="py-5"
-                  icon={<Building2 />}
+                  icon={<Building2Icon />}
                   title="No companies yet"
                   hint="Companies are created when a workspace is set up."
                 />
@@ -306,7 +306,7 @@ export default function CompanyDirectoryPage() {
           />
         ) : companies.data ? (
           <EmptyState
-            icon={<Building2 />}
+            icon={<Building2Icon />}
             title="Company not found"
             hint="It may have been removed, or you cannot open it."
           />

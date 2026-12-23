@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { Plus, X } from 'lucide-react';
+import { PlusIcon, XIcon } from 'lucide-react';
 import {
   Btn,
   chromeText,
@@ -205,6 +205,7 @@ function BranchFields({
               />
             </Field>
             <button
+              tabIndex={0}
               type="button"
               aria-label={`Remove ${branchCaseLabel(c, index)}`}
               onClick={() => onChange({ cases: cases.filter((other) => other.id !== c.id) })}
@@ -214,14 +215,14 @@ function BranchFields({
                 'mb-1 grid size-7 shrink-0 place-items-center text-ink3 hover:bg-badbg hover:text-bad',
               )}
             >
-              <X aria-hidden="true" className="size-3.5" />
+              <XIcon aria-hidden="true" className="size-3.5" />
             </button>
           </li>
         ))}
       </ul>
       <Btn
         variant="ghost"
-        icon={<Plus aria-hidden="true" className="size-3.5" />}
+        icon={<PlusIcon aria-hidden="true" className="size-3.5" />}
         onClick={() =>
           onChange({ cases: [...cases, { id: nextCaseId(cases), label: '', match: '' }] })
         }

@@ -1,5 +1,5 @@
 import { useEffect, useId, useMemo, useRef, useState, type FormEvent } from 'react';
-import { UserPlus } from 'lucide-react';
+import { UserPlusIcon } from 'lucide-react';
 import {
   Btn,
   chromeText,
@@ -156,7 +156,7 @@ export function AssignRoleSheet({
             variant="primary"
             disabled={!person || !chosen}
             loading={busy}
-            icon={<UserPlus className="size-3.5" />}
+            icon={<UserPlusIcon className="size-3.5" />}
           >
             Give the role
           </Btn>
@@ -225,6 +225,7 @@ export function AssignRoleSheet({
                 {options.map((p) => (
                   <li key={p.id}>
                     <button
+                      tabIndex={0}
                       type="button"
                       onClick={() => {
                         setPerson(p);

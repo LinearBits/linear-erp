@@ -20,6 +20,7 @@ function Trigger({
   const { pushUndo } = useErpUndo();
   return (
     <button
+      tabIndex={0}
       type="button"
       onClick={() => pushUndo({ label: 'Moved order to Approved', undo: onUndo, redo: onRedo })}
     >

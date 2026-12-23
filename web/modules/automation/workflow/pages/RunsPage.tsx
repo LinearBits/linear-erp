@@ -1,6 +1,6 @@
 import { useCallback, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Activity } from 'lucide-react';
+import { ActivityIcon } from 'lucide-react';
 import { chromeText, cn, INPUT_CLS, Pager } from '@linearbits/sdk/ui';
 import { erpModulePath } from '@erp/erpPaths';
 import { LoadFailed as RefreshFailed } from '@erp/components/CommerceBlocks';
@@ -138,7 +138,7 @@ export default function RunsPage() {
 
   return (
     <ErpPage
-      icon={Activity}
+      icon={ActivityIcon}
       eyebrow="Workflows"
       title="Runs"
       description="Every time a workflow ran: what started it, how long it took, and where it stopped."
@@ -255,7 +255,7 @@ export default function RunsPage() {
                           onClear: clearFilters,
                         })
                       : {
-                          icon: <Activity />,
+                          icon: <ActivityIcon />,
                           title: 'No runs yet',
                           hint: `A run appears here each time a workflow that is on starts: by hand, on a schedule, on an ERP event, or from a webhook.${includeTest ? '' : ' Test runs show with Include test runs.'}`,
                           action: (

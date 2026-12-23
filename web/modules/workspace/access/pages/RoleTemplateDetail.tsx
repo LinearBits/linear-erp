@@ -1,5 +1,5 @@
 import { useEffect, useId, useMemo, useRef, useState, type FormEvent } from 'react';
-import { ShieldPlus } from 'lucide-react';
+import { ShieldPlusIcon } from 'lucide-react';
 import { Btn, chromeText, cn, Field, Skeleton, TextInput, useToast } from '@linearbits/sdk/ui';
 import { humanize } from '@erp/kit/entity';
 import { countOf, formatCount } from '@erp/kit/format';
@@ -153,7 +153,7 @@ function CreateFromTemplate({
           size="sm"
           disabled={split.entries.length === 0}
           loading={busy}
-          icon={<ShieldPlus className="size-3.5" />}
+          icon={<ShieldPlusIcon className="size-3.5" />}
         >
           Create the role
         </Btn>
@@ -233,7 +233,7 @@ export function RoleTemplateDetail({
             variant="primary"
             size="sm"
             className="self-start"
-            icon={<ShieldPlus className="size-3.5" />}
+            icon={<ShieldPlusIcon className="size-3.5" />}
             onClick={() => setCreating(true)}
           >
             Create a role from this template

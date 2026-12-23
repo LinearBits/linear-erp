@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom';
-import { Fingerprint, ShieldCheck } from 'lucide-react';
+import { FingerprintIcon, ShieldCheckIcon } from 'lucide-react';
 import { chromeText, cn, focusRing } from '@linearbits/sdk/ui';
 import { erpModulePath } from '@erp/erpPaths';
 import { formatCount, readTimeOf } from '@erp/kit/format';
@@ -46,7 +46,7 @@ export default function SecurityPage() {
 
   return (
     <ErpPage
-      icon={ShieldCheck}
+      icon={ShieldCheckIcon}
       eyebrow="Workspace"
       title="Security"
       description={
@@ -124,7 +124,7 @@ export default function SecurityPage() {
         </KpiRow>
         {!owner && (
           <p className={cn(chromeText.xs, 'flex items-center gap-1.5 text-ink3')}>
-            <Fingerprint aria-hidden="true" className="size-3.5" />
+            <FingerprintIcon aria-hidden="true" className="size-3.5" />
             You can read these settings. Ask the workspace owner to change them.
           </p>
         )}

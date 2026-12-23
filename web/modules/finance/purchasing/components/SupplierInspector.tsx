@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
-import { FileSignature, NotebookText, ReceiptText } from 'lucide-react';
+import { FileSignatureIcon, NotebookTextIcon, ReceiptTextIcon } from 'lucide-react';
 import { Chip, chromeText, cn, EmptyState, focusRing } from '@linearbits/sdk/ui';
 import { erpModulePath } from '@erp/erpPaths';
 import { isoDayOf } from '@erp/kit/days';
@@ -59,7 +59,7 @@ export function OpenBills({
   return (
     <ErpSection
       title="Open bills and credits"
-      icon={ReceiptText}
+      icon={ReceiptTextIcon}
       count={items && !error ? items.length : undefined}
       level={3}
       flush
@@ -71,7 +71,7 @@ export function OpenBills({
         <PanelSkeleton className="h-24" />
       ) : items.length === 0 ? (
         <EmptyState
-          icon={<ReceiptText />}
+          icon={<ReceiptTextIcon />}
           title="Nothing owed"
           hint="Every bill from this supplier is paid."
         />
@@ -147,7 +147,7 @@ export function SupplierContracts({
   return (
     <ErpSection
       title="Contracts"
-      icon={FileSignature}
+      icon={FileSignatureIcon}
       count={contracts && !error ? contracts.length : undefined}
       level={3}
       flush
@@ -158,7 +158,7 @@ export function SupplierContracts({
         <PanelSkeleton className="h-20" />
       ) : contracts.length === 0 ? (
         <EmptyState
-          icon={<FileSignature />}
+          icon={<FileSignatureIcon />}
           title="No contracts"
           hint="Agreed terms with this supplier list here."
           action={
@@ -219,7 +219,7 @@ export function SupplierContracts({
 /** Free-text notes kept on the supplier. */
 export function SupplierNotes({ text }: { readonly text: string }) {
   return (
-    <ErpSection title="Notes" icon={NotebookText} level={3} flush padded>
+    <ErpSection title="Notes" icon={NotebookTextIcon} level={3} flush padded>
       <p className={cn(chromeText.sm, 'm-0 whitespace-pre-line text-ink2')}>{text}</p>
     </ErpSection>
   );

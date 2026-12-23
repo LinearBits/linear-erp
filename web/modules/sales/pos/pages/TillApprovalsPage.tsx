@@ -1,6 +1,13 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { CheckCircle2, Clock, LayoutGrid, PanelRight, ShieldCheck, XCircle } from 'lucide-react';
+import {
+  CheckCircle2Icon,
+  ClockIcon,
+  LayoutGridIcon,
+  PanelRightIcon,
+  ShieldCheckIcon,
+  XCircleIcon,
+} from 'lucide-react';
 import {
   Btn,
   chromeText,
@@ -126,7 +133,7 @@ function RequestCard({
         </p>
       )}
       <p className={cn(chromeText.xs, 'flex items-center gap-1.5 text-ink3 tabular-nums')}>
-        <Clock aria-hidden="true" className="size-3" />
+        <ClockIcon aria-hidden="true" className="size-3" />
         {request.stale ? (
           'Expired: the cashier can ask again'
         ) : request.submittedAt !== null ? (
@@ -173,7 +180,7 @@ function RequestCard({
                 <Btn
                   size="sm"
                   variant="danger"
-                  icon={<XCircle className="size-3.5" />}
+                  icon={<XCircleIcon className="size-3.5" />}
                   loading={busy === 'reject'}
                   onClick={() => void decide('reject')}
                 >
@@ -193,7 +200,7 @@ function RequestCard({
                 <Btn
                   size="sm"
                   variant="good"
-                  icon={<CheckCircle2 className="size-3.5" />}
+                  icon={<CheckCircle2Icon className="size-3.5" />}
                   loading={busy === 'approve'}
                   onClick={() => void decide('approve')}
                 >
@@ -306,7 +313,7 @@ export default function TillApprovalsPage() {
 
   return (
     <ErpPage
-      icon={ShieldCheck}
+      icon={ShieldCheckIcon}
       eyebrow="Point of sale"
       title="Till approvals"
       description="What cashiers asked a manager for at the till. Approving sends it to that till alone, for exactly the amount shown."
@@ -356,8 +363,8 @@ export default function TillApprovalsPage() {
               <ViewToggle
                 label="Till approvals layout"
                 options={[
-                  { value: 'review', label: 'Review', icon: PanelRight },
-                  { value: 'cards', label: 'Cards', icon: LayoutGrid },
+                  { value: 'review', label: 'Review', icon: PanelRightIcon },
+                  { value: 'cards', label: 'Cards', icon: LayoutGridIcon },
                 ]}
                 value={layout}
                 onChange={setLayout}
@@ -383,7 +390,7 @@ export default function TillApprovalsPage() {
           <EmptyState
             icon={
               <span className="erp-chip erp-chip--solid size-11">
-                <ShieldCheck aria-hidden="true" className="size-5" />
+                <ShieldCheckIcon aria-hidden="true" className="size-5" />
               </span>
             }
             title="No till is waiting on a manager"

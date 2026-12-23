@@ -1,4 +1,4 @@
-import { FileCode2, LayoutTemplate, Library, Package } from 'lucide-react';
+import { FileCode2Icon, LayoutTemplateIcon, LibraryIcon, PackageIcon } from 'lucide-react';
 import { defineEntitySurface, type ErpRecord } from '@erp/kit/entity';
 import { defineModule } from '@linearbits/sdk';
 import { updateEntity } from '@erp-platform/api/client';
@@ -23,7 +23,7 @@ export default defineModule({
   suite: 'automation',
   title: 'Templates',
   description: 'The layouts invoices, quotations, sales orders and purchase orders print with.',
-  icon: LayoutTemplate,
+  icon: LayoutTemplateIcon,
   category: 'Workspace',
   order: 30,
   backendModules: ['templates'],
@@ -119,28 +119,28 @@ export default defineModule({
       path: 'designer',
       title: 'Designer',
       permission: 'templates:view',
-      icon: FileCode2,
+      icon: FileCode2Icon,
       load: () => import('./pages/DocumentDesignerPage'),
     },
     {
       path: 'catalog',
       title: 'Catalog',
       permission: 'templates:view',
-      icon: Library,
+      icon: LibraryIcon,
       load: () => import('./pages/TemplateCatalogPage'),
     },
     {
       path: 'packs',
       title: 'Industry packs',
       permission: 'plugins:view',
-      icon: Package,
+      icon: PackageIcon,
       load: () => import('./pages/IndustryPacksPage'),
     },
     {
       path: 'standard',
       title: 'Standard layout',
       permission: 'templates:view',
-      icon: FileCode2,
+      icon: FileCode2Icon,
       load: () => import('./pages/StandardLayoutPage'),
     },
   ],

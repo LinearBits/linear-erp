@@ -119,7 +119,7 @@ import LogicStudioPage from './LogicStudioPage';
 function GoTo({ to }: { readonly to: string }) {
   const navigate = useNavigate();
   return (
-    <button type="button" onClick={() => void navigate(to)}>
+    <button tabIndex={0} type="button" onClick={() => void navigate(to)}>
       Go elsewhere
     </button>
   );

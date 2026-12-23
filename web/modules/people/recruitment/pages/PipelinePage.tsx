@@ -1,6 +1,6 @@
 import { useDeferredValue, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { KanbanSquare, MonitorPlay } from 'lucide-react';
+import { KanbanSquareIcon, MonitorPlayIcon } from 'lucide-react';
 import {
   Btn,
   chromeText,
@@ -180,7 +180,7 @@ export default function PipelinePage() {
 
   return (
     <ErpPage
-      icon={KanbanSquare}
+      icon={KanbanSquareIcon}
       eyebrow="Recruitment"
       title="Pipeline"
       description="Every application by stage. Drag a card, or use its menu, to move a candidate on."
@@ -265,7 +265,7 @@ export default function PipelinePage() {
               />
             ) : (
               <EmptyState
-                icon={<KanbanSquare />}
+                icon={<KanbanSquareIcon />}
                 title={view === 'open' ? 'No active candidates' : 'No applications yet'}
                 hint="New applications land in Applied."
                 action={
@@ -317,7 +317,7 @@ export default function PipelinePage() {
                         variant="quiet"
                         size="xs"
                         className="self-start"
-                        icon={<MonitorPlay className="size-3" />}
+                        icon={<MonitorPlayIcon className="size-3" />}
                         loading={starting === app.id}
                         disabled={starting !== null && starting !== app.id}
                         onClick={() => void startInterview(app)}

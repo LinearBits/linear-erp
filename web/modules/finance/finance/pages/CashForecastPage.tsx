@@ -1,5 +1,11 @@
 import { useMemo } from 'react';
-import { Banknote, CalendarClock, Hourglass, TrendingDown, Wallet } from 'lucide-react';
+import {
+  BanknoteIcon,
+  CalendarClockIcon,
+  HourglassIcon,
+  TrendingDownIcon,
+  WalletIcon,
+} from 'lucide-react';
 import { Chip, chromeText, cn } from '@linearbits/sdk/ui';
 import { dayLongLabel } from '@erp/kit/days';
 import type { ErpEntityField, ErpRecord } from '@erp/kit/entity';
@@ -189,7 +195,7 @@ export default function CashForecastPage() {
 
   return (
     <ErpPage
-      icon={CalendarClock}
+      icon={CalendarClockIcon}
       eyebrow="Finance"
       title="Cash forecast"
       description="Cash over the coming weeks, from what is owed to you and what you owe."
@@ -243,7 +249,7 @@ export default function CashForecastPage() {
                   label="Cash today"
                   value={money(forecast.opening_cash)}
                   hint="Cash and bank accounts"
-                  icon={Wallet}
+                  icon={WalletIcon}
                   to={financePath('cash-flow')}
                 />
                 <StatTile
@@ -251,14 +257,14 @@ export default function CashForecastPage() {
                   value={money(forecast.lowest_cash)}
                   hint={shortfallNote(forecast)}
                   tone={forecastTone(forecast)}
-                  icon={TrendingDown}
+                  icon={TrendingDownIcon}
                   spark={forecast.weeks.map((week) => week.closing)}
                 />
                 <StatTile
                   label={`In ${forecast.weeks.length} weeks`}
                   value={money(forecast.closing_cash)}
                   hint={`${money(totals.receipts)} in, ${money(totals.payments)} out`}
-                  icon={Banknote}
+                  icon={BanknoteIcon}
                 />
                 <StatTile
                   label="Overdue from customers"
@@ -269,7 +275,7 @@ export default function CashForecastPage() {
                       : 'Nothing is past due'
                   }
                   tone={forecast.overdue_receivables ? 'warn' : 'neutral'}
-                  icon={Hourglass}
+                  icon={HourglassIcon}
                   to={financePath('ar-aging')}
                 />
               </>
@@ -291,7 +297,7 @@ export default function CashForecastPage() {
                 columns={weekColumns}
                 rows={forecast.weeks}
                 rowKey={weekKey}
-                empty={{ icon: <CalendarClock />, title: 'No weeks to show' }}
+                empty={{ icon: <CalendarClockIcon />, title: 'No weeks to show' }}
               />
               <p className={cn(chromeText.sm, 'mt-2 mb-0 text-ink3')}>
                 {later ? `${later} ` : ''}
@@ -307,7 +313,7 @@ export default function CashForecastPage() {
                 rows={forecast.largest}
                 rowKey={expectedKey}
                 empty={{
-                  icon: <Banknote />,
+                  icon: <BanknoteIcon />,
                   title: 'Nothing is owed either way',
                   hint: 'There are no open invoices or bills in these weeks.',
                 }}

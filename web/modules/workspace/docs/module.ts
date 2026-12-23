@@ -1,4 +1,4 @@
-import { BookOpen, LibraryBig, Search } from 'lucide-react';
+import { BookOpenIcon, LibraryBigIcon, SearchIcon } from 'lucide-react';
 import { defineModule } from '@linearbits/sdk';
 
 /**
@@ -13,7 +13,7 @@ export default defineModule({
   suite: 'kernel',
   title: 'Docs library',
   description: 'Linear ERP documentation: its architecture and every backend module.',
-  icon: LibraryBig,
+  icon: LibraryBigIcon,
   category: 'Workspace',
   order: 90,
   scope: 'both',
@@ -22,20 +22,20 @@ export default defineModule({
     {
       path: '',
       title: 'Docs library',
-      icon: LibraryBig,
+      icon: LibraryBigIcon,
       load: () => import('./pages/DocsHomePage'),
     },
     {
       path: 'read/*',
       title: 'Doc',
-      icon: BookOpen,
+      icon: BookOpenIcon,
       nav: false,
       load: () => import('./pages/DocReaderPage'),
     },
     {
       path: 'search',
       title: 'Search docs',
-      icon: Search,
+      icon: SearchIcon,
       load: () => import('./pages/DocsSearchPage'),
     },
   ],

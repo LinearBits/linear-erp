@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { FileQuestion, Plus, Trash2 } from 'lucide-react';
+import { FileQuestionIcon, PlusIcon, Trash2Icon } from 'lucide-react';
 import { Btn, Field, TextArea, TextInput, useToast } from '@linearbits/sdk/ui';
 import { ErpPage } from '@erp/components/ErpPage';
 import { ErpSection, ErpStack } from '@erp/components/PageKit';
@@ -72,7 +72,7 @@ export default function NewRfqPage() {
   }
 
   return (
-    <ErpPage icon={FileQuestion} eyebrow="Purchasing" title="New request for quotation">
+    <ErpPage icon={FileQuestionIcon} eyebrow="Purchasing" title="New request for quotation">
       <form onSubmit={(event) => void submit(event, false)}>
         <fieldset disabled={busy} className="erp-draft-form min-w-0">
           <div className="erp-draft-frame">
@@ -112,7 +112,7 @@ export default function NewRfqPage() {
                   <Btn
                     type="button"
                     size="sm"
-                    icon={<Plus className="size-4" />}
+                    icon={<PlusIcon className="size-4" />}
                     onClick={() => setSuppliers((current) => [...current, newSupplier()])}
                   >
                     Add supplier
@@ -145,7 +145,7 @@ export default function NewRfqPage() {
                       onClick={() =>
                         setSuppliers((current) => current.filter((s) => s.key !== supplier.key))
                       }
-                      icon={<Trash2 className="size-4" />}
+                      icon={<Trash2Icon className="size-4" />}
                     />
                   </div>
                 ))}

@@ -1,4 +1,10 @@
-import { ClipboardList, PackageCheck, ShoppingCart, Table2, Truck } from 'lucide-react';
+import {
+  ClipboardListIcon,
+  PackageCheckIcon,
+  ShoppingCartIcon,
+  Table2Icon,
+  TruckIcon,
+} from 'lucide-react';
 import { ErpPage } from '@erp/components/ErpPage';
 import { RefreshButton } from '@erp/components/RefreshButton';
 import { erpModulePath } from '@erp/erpPaths';
@@ -32,7 +38,7 @@ export default function PurchasingSettingsPage() {
       to: erpModulePath('purchasing', 'suppliers'),
       label: 'Suppliers',
       description: 'Manage the companies you buy from.',
-      icon: Truck,
+      icon: TruckIcon,
     });
   }
   if (has(['purchasing']) && can('purchaseorder:view')) {
@@ -40,7 +46,7 @@ export default function PurchasingSettingsPage() {
       to: erpModulePath('purchasing', 'orders'),
       label: 'Purchase orders',
       description: 'Review the orders these receiving rules apply to.',
-      icon: ClipboardList,
+      icon: ClipboardListIcon,
     });
   }
   if (has(['inventory', 'receiving']) && can('warehouse:view')) {
@@ -48,19 +54,19 @@ export default function PurchasingSettingsPage() {
       to: erpModulePath('inventory', 'warehouses'),
       label: 'Warehouses',
       description: 'Manage the destinations for incoming stock.',
-      icon: PackageCheck,
+      icon: PackageCheckIcon,
     });
   }
   links.push({
     to: `${erpModulePath('workflow', 'logic-studio')}?rule=purchasing.po_policy`,
     label: 'Purchasing decision tables',
     description: 'Edit PO spending thresholds, RFQ triggers and variance rules in Logic Studio.',
-    icon: Table2,
+    icon: Table2Icon,
   });
 
   return (
     <ErpPage
-      icon={ShoppingCart}
+      icon={ShoppingCartIcon}
       eyebrow="Settings"
       title="Purchasing settings"
       description="Set the default receiving warehouse, over-receipt limits and supplier bill rules."
@@ -82,7 +88,7 @@ export default function PurchasingSettingsPage() {
         </BusinessSettingsLayout>
       ) : (
         <AppOffState
-          icon={<ShoppingCart />}
+          icon={<ShoppingCartIcon />}
           title="Purchasing is off"
           hint="Turn on Purchasing in Apps to set its rules."
         />

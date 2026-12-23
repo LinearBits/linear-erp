@@ -1,15 +1,15 @@
 import { useRef, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import {
-  Building2,
-  History,
-  KeyRound,
-  Mail,
-  MonitorSmartphone,
-  ShieldCheck,
-  ShieldPlus,
-  UserCog,
-  UserRound,
+  Building2Icon,
+  HistoryIcon,
+  KeyRoundIcon,
+  MailIcon,
+  MonitorSmartphoneIcon,
+  ShieldCheckIcon,
+  ShieldPlusIcon,
+  UserCogIcon,
+  UserRoundIcon,
 } from 'lucide-react';
 import { Btn, Chip, chromeText, cn, Skeleton, useToast } from '@linearbits/sdk/ui';
 import { erpModulePath } from '@erp/erpPaths';
@@ -158,7 +158,7 @@ export default function PersonPage() {
 
   if (user.error && !user.data) {
     return (
-      <ErpPage icon={UserRound} eyebrow="People and access" title="Member">
+      <ErpPage icon={UserRoundIcon} eyebrow="People and access" title="Member">
         <LoadFailed title="This member could not load" error={user.error} onRetry={user.reload} />
       </ErpPage>
     );
@@ -206,7 +206,7 @@ export default function PersonPage() {
 
   return (
     <ErpPage
-      icon={UserRound}
+      icon={UserRoundIcon}
       eyebrow="People and access"
       title={user.data ? name : 'Member'}
       description={email || undefined}
@@ -216,7 +216,7 @@ export default function PersonPage() {
             <ButtonLink
               to={`${erpModulePath('reports', 'audit-log')}?q=${encodeURIComponent(email)}&period=30d`}
               variant="quiet"
-              icon={<History className="size-3.5" />}
+              icon={<HistoryIcon className="size-3.5" />}
             >
               What they did
             </ButtonLink>
@@ -225,7 +225,7 @@ export default function PersonPage() {
             <ButtonLink
               to={assignmentsLink}
               variant="quiet"
-              icon={<UserCog className="size-3.5" />}
+              icon={<UserCogIcon className="size-3.5" />}
             >
               Manage roles
             </ButtonLink>
@@ -235,7 +235,7 @@ export default function PersonPage() {
               variant="quiet"
               size="sm"
               loading={sendingReset}
-              icon={<Mail className="size-3.5" />}
+              icon={<MailIcon className="size-3.5" />}
               onClick={() => void sendReset()}
             >
               Send reset email
@@ -245,7 +245,7 @@ export default function PersonPage() {
             <Btn
               variant="quiet"
               size="sm"
-              icon={<KeyRound className="size-3.5" />}
+              icon={<KeyRoundIcon className="size-3.5" />}
               onClick={() => setResetOpen(true)}
             >
               Reset password
@@ -255,7 +255,7 @@ export default function PersonPage() {
             <Btn
               variant="quiet"
               size="sm"
-              icon={<ShieldPlus className="size-3.5" />}
+              icon={<ShieldPlusIcon className="size-3.5" />}
               onClick={() => setPromoteOpen(true)}
             >
               Make workspace admin
@@ -319,7 +319,7 @@ export default function PersonPage() {
             <StatTile
               label="Companies"
               value={companies.data ? formatCount(companyRows.length) : '—'}
-              icon={Building2}
+              icon={Building2Icon}
               hint={
                 companies.data
                   ? 'They can open'
@@ -335,7 +335,7 @@ export default function PersonPage() {
             <StatTile
               label="Active roles"
               value={roles.data ? formatCount(activeRoles) : '—'}
-              icon={ShieldCheck}
+              icon={ShieldCheckIcon}
               hint={
                 roles.data
                   ? `${formatCount(roleRows.length)} in all`
@@ -351,7 +351,7 @@ export default function PersonPage() {
             <StatTile
               label="Sign-in"
               value="LinearBits"
-              icon={KeyRound}
+              icon={KeyRoundIcon}
               hint="Their own LinearBits account"
             />
           ) : !canSessions || sessions.data || sessions.error ? (
@@ -359,7 +359,7 @@ export default function PersonPage() {
               <StatTile
                 label="Signed in on"
                 value={sessions.data ? formatCount(activeSessions.length) : '—'}
-                icon={MonitorSmartphone}
+                icon={MonitorSmartphoneIcon}
                 hint={
                   sessions.data ? 'Devices right now' : canSessions ? 'Could not load' : 'No access'
                 }
@@ -392,7 +392,7 @@ export default function PersonPage() {
         ) : (
           <ErpSection
             title="Companies they can open"
-            icon={Building2}
+            icon={Building2Icon}
             count={companies.data ? companyRows.length : undefined}
             landmark
           >

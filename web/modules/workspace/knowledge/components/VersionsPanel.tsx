@@ -1,5 +1,5 @@
 import { useDeferredValue, useMemo, useState } from 'react';
-import { History, RotateCcw } from 'lucide-react';
+import { HistoryIcon, RotateCcwIcon } from 'lucide-react';
 import {
   Btn,
   chromeText,
@@ -90,7 +90,7 @@ export function VersionsPanel({
         <Skeleton className="h-16" ariaLabel="Loading versions" />
       ) : versions.data && rows.length === 0 ? (
         <EmptyState
-          icon={<History />}
+          icon={<HistoryIcon />}
           title="No earlier versions yet"
           hint="Each save keeps the text it replaces here."
         />
@@ -108,6 +108,7 @@ export function VersionsPanel({
               return (
                 <li key={id}>
                   <button
+                    tabIndex={0}
                     type="button"
                     aria-pressed={active}
                     onClick={() => setOpen(active ? null : id)}
@@ -149,7 +150,7 @@ export function VersionsPanel({
           </div>
           <Btn
             variant="ghost"
-            icon={<RotateCcw className="size-3.5" />}
+            icon={<RotateCcwIcon className="size-3.5" />}
             onClick={() => (unsaved ? setConfirming(true) : restore())}
           >
             Put this version in the editor

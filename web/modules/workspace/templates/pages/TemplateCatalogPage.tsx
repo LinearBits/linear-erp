@@ -1,6 +1,13 @@
 import { useMemo, useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
-import { FileText, LayoutGrid, LayoutTemplate, List, Package, Puzzle } from 'lucide-react';
+import {
+  FileTextIcon,
+  LayoutGridIcon,
+  LayoutTemplateIcon,
+  ListIcon,
+  PackageIcon,
+  PuzzleIcon,
+} from 'lucide-react';
 import { chromeText, cn, focusRing, Skeleton } from '@linearbits/sdk/ui';
 import { erpModulePath } from '@erp/erpPaths';
 import { formatCount, formatDate, showingOf } from '@erp/kit/format';
@@ -52,8 +59,8 @@ type View = 'cards' | 'table';
 const KIND_FILTERS: readonly KindFilter[] = DOCUMENT_KINDS.map((k) => k.value);
 
 const VIEWS = [
-  { value: 'cards', label: 'By document type', icon: LayoutGrid },
-  { value: 'table', label: 'Every template', icon: List },
+  { value: 'cards', label: 'By document type', icon: LayoutGridIcon },
+  { value: 'table', label: 'Every template', icon: ListIcon },
 ] as const;
 const VIEW_VALUES: readonly View[] = VIEWS.map((v) => v.value);
 
@@ -257,7 +264,7 @@ export default function TemplateCatalogPage() {
         </ErpGrid>
         {limitNote && <p className={cn(chromeText.xs, 'text-ink3')}>{limitNote}</p>}
         {rows.length === 0 && (
-          <ErpEmpty icon={<FileText />} {...NO_TEMPLATES} action={<StandardLayoutLink />} />
+          <ErpEmpty icon={<FileTextIcon />} {...NO_TEMPLATES} action={<StandardLayoutLink />} />
         )}
       </>
     );
@@ -265,7 +272,7 @@ export default function TemplateCatalogPage() {
 
   return (
     <ErpPage
-      icon={LayoutTemplate}
+      icon={LayoutTemplateIcon}
       eyebrow="Templates"
       title="Template catalog"
       description="What each document prints with, the templates and partials the company keeps, and a live preview of any of them."
@@ -282,7 +289,7 @@ export default function TemplateCatalogPage() {
           <ButtonLink
             to={erpModulePath('templates', 'packs')}
             variant="primary"
-            icon={<Package aria-hidden="true" className="size-3.5" />}
+            icon={<PackageIcon aria-hidden="true" className="size-3.5" />}
           >
             Industry packs
           </ButtonLink>
@@ -372,7 +379,7 @@ export default function TemplateCatalogPage() {
                 failed={partials.error !== null}
                 onRowActivate={setPartial}
                 empty={{
-                  icon: <Puzzle />,
+                  icon: <PuzzleIcon />,
                   title: 'No partials yet',
                   hint: 'A partial is a block (a header, a totals table) several templates share.',
                   ...(canEditPartials

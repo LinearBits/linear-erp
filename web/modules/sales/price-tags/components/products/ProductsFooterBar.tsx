@@ -1,5 +1,5 @@
 import type { JSX, RefObject } from 'react';
-import { BadgePercent, Trash2, Wand2, X } from 'lucide-react';
+import { BadgePercentIcon, Trash2Icon, Wand2Icon, XIcon } from 'lucide-react';
 import { countOf, formatCount } from '@erp/kit/format';
 import { tooltipProps } from '../app/useTooltip';
 import { AdjustPricesPopover } from './AdjustPricesPopover';
@@ -64,7 +64,7 @@ export function ProductsFooterBar({
           <span className="lp-note__body">
             <span>{notice.text}</span>
             {historyTop === notice.snapshot ? (
-              <button type="button" className="lp-note__action" onClick={undoNotice}>
+              <button tabIndex={0} type="button" className="lp-note__action" onClick={undoNotice}>
                 Undo
               </button>
             ) : null}
@@ -73,10 +73,11 @@ export function ProductsFooterBar({
             type="button"
             className="lp-note__dismiss"
             aria-label="Dismiss message"
+            tabIndex={0}
             {...tooltipProps('Dismiss')}
             onClick={dismissNotice}
           >
-            <X size={12} aria-hidden="true" />
+            <XIcon size={12} aria-hidden="true" />
           </button>
         </div>
       ) : null}
@@ -118,6 +119,7 @@ export function ProductsFooterBar({
             <strong>{formatCount(selectedCount)}</strong> selected
           </span>
           <button
+            tabIndex={0}
             ref={adjustButtonRef}
             type="button"
             className="products-panel__selection-action"
@@ -128,31 +130,34 @@ export function ProductsFooterBar({
               setAdjustOpen((open) => !open);
             }}
           >
-            <BadgePercent size={14} aria-hidden="true" />
+            <BadgePercentIcon size={14} aria-hidden="true" />
             Adjust prices
           </button>
           <button
             type="button"
             className="products-panel__icon-button products-panel__icon-button--danger"
             aria-label={`Delete ${countOf(selectedCount, 'selected product')}`}
+            tabIndex={0}
             {...tooltipProps('Delete selected', 'del')}
             onClick={deleteFromBar}
           >
-            <Trash2 size={14} aria-hidden="true" />
+            <Trash2Icon size={14} aria-hidden="true" />
           </button>
           <button
             type="button"
             className="products-panel__icon-button"
             aria-label="Clear selection"
+            tabIndex={0}
             {...tooltipProps('Clear selection', 'esc')}
             onClick={clearSelectionFromBar}
           >
-            <X size={14} aria-hidden="true" />
+            <XIcon size={14} aria-hidden="true" />
           </button>
         </div>
       ) : null}
       {orderedCount > 0 ? (
         <button
+          tabIndex={0}
           type="button"
           className="button button--primary"
           disabled={Boolean(generateHint)}
@@ -163,7 +168,7 @@ export function ProductsFooterBar({
             setGenerateOpen((open) => !open);
           }}
         >
-          <Wand2 size={14} aria-hidden="true" />
+          <Wand2Icon size={14} aria-hidden="true" />
           {selectedCount > 0 ? `Generate tags for ${formatCount(selectedCount)}` : 'Generate tags'}
         </button>
       ) : null}

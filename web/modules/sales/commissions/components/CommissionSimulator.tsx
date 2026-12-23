@@ -1,5 +1,5 @@
 import { useId, useState, type FormEvent } from 'react';
-import { Calculator } from 'lucide-react';
+import { CalculatorIcon } from 'lucide-react';
 import { Btn, chromeText, cn, Field, TextInput, useToast } from '@linearbits/sdk/ui';
 import { callErpFunction } from '@erp-platform/api/client';
 import { ErpStack } from '@erp/components/PageKit';
@@ -58,7 +58,7 @@ export function CommissionSimulator({ money }: { readonly money: (value: number)
       <Btn
         size="sm"
         variant="quiet"
-        icon={<Calculator className="size-3.5" />}
+        icon={<CalculatorIcon className="size-3.5" />}
         onClick={() => {
           setResult(null);
           setOpen(true);

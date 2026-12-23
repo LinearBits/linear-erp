@@ -1,5 +1,5 @@
 import { useEffect, useMemo, type ReactNode, type RefObject } from 'react';
-import { Braces, Code2 } from 'lucide-react';
+import { BracesIcon, Code2Icon } from 'lucide-react';
 import { Chip, chromeText, cn, EmptyState, Skeleton } from '@linearbits/sdk/ui';
 import { LoadFailed as RefreshFailed } from '@erp/components/CommerceBlocks';
 import { LoadFailed, NoMatches, SearchField } from '@erp/components/HubParts';
@@ -94,7 +94,7 @@ export function FunctionList({
   } else if (functions.length === 0) {
     body = (
       <EmptyState
-        icon={<Code2 />}
+        icon={<Code2Icon />}
         title="No edge functions yet"
         hint={
           onCreate
@@ -131,6 +131,7 @@ export function FunctionList({
               <button
                 type="button"
                 data-fn-id={fn.id}
+                tabIndex={0}
                 {...rowProps(fn.id)}
                 aria-current={selected || undefined}
                 onClick={() => onSelect(fn)}
@@ -161,7 +162,7 @@ export function FunctionList({
   }
 
   return (
-    <ErpSection id="functions" title="Functions" icon={Braces} count={total} landmark>
+    <ErpSection id="functions" title="Functions" icon={BracesIcon} count={total} landmark>
       {functions.length > 0 && error && (
         <RefreshFailed
           quiet

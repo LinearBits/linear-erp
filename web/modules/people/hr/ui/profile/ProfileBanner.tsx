@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from 'react';
-import { IdCard, Mail, Phone } from 'lucide-react';
+import { IdCardIcon, MailIcon, PhoneIcon } from 'lucide-react';
 import { chromeText, cn, focusRing } from '@linearbits/sdk/ui';
 import { isoDayOf } from '@erp/kit/days';
 import type { ErpRecord } from '@erp/kit/entity';
@@ -71,17 +71,18 @@ export function ProfileBanner({
         <div className="flex flex-wrap gap-1.5">
           {email && (
             <ContactLink href={`mailto:${email}`}>
-              <Mail aria-hidden="true" />
+              <MailIcon aria-hidden="true" />
               Email
             </ContactLink>
           )}
           {phone && (
             <ContactLink href={`tel:${phone}`}>
-              <Phone aria-hidden="true" />
+              <PhoneIcon aria-hidden="true" />
               {phone}
             </ContactLink>
           )}
           <button
+            tabIndex={0}
             type="button"
             onClick={() => setBadgeOpen(true)}
             className={cn(
@@ -90,7 +91,7 @@ export function ProfileBanner({
               'inline-flex items-center gap-1 rounded border border-edge bg-panel px-2 py-1 font-medium text-ink2 hover:border-[var(--eh-line)] hover:text-ink [&>svg]:size-3.5',
             )}
           >
-            <IdCard aria-hidden="true" />
+            <IdCardIcon aria-hidden="true" />
             ID badge
           </button>
         </div>

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { ArrowRight, MailCheck, UserPlus } from 'lucide-react';
+import { ArrowRightIcon, MailCheckIcon, UserPlusIcon } from 'lucide-react';
 import { Btn, chromeText, cn, Notice, Skeleton, useToast } from '@linearbits/sdk/ui';
 import { useAuthOptional } from '@/platform/session/authContext';
 import { openAuthDialog } from '@/platform/session/authDialogStore';
@@ -48,7 +48,7 @@ const LINK_BUTTON_CLS =
 function WorkspacesLink() {
   return (
     <Link to={ERP_PATHS.workspaces} className={LINK_BUTTON_CLS}>
-      Open your workspaces <ArrowRight className="size-4" />
+      Open your workspaces <ArrowRightIcon className="size-4" />
     </Link>
   );
 }
@@ -251,7 +251,7 @@ function InviteForAccount({
       <Btn
         variant="primary"
         disabled={joining}
-        icon={<ArrowRight className="size-3.5" />}
+        icon={<ArrowRightIcon className="size-3.5" />}
         onClick={() => void join()}
       >
         {joining
@@ -268,7 +268,11 @@ export function AcceptInvitePage() {
   const account = usePadAccountId();
 
   return (
-    <GuestAccessPanel icon={MailCheck} label="Workspace invitation" title="Accept your invitation">
+    <GuestAccessPanel
+      icon={MailCheckIcon}
+      label="Workspace invitation"
+      title="Accept your invitation"
+    >
       {!token ? (
         <Notice
           className="mt-4"
@@ -315,7 +319,7 @@ export function PublicCustomerSignupPage() {
 
   return (
     <GuestAccessPanel
-      icon={UserPlus}
+      icon={UserPlusIcon}
       label={company ? 'Customer account' : 'Get started'}
       title={company ? 'Create your customer account' : 'Create your LinearBits account'}
     >
@@ -350,7 +354,7 @@ export function PublicCustomerSignupPage() {
           />
           <div className="flex flex-wrap gap-2">
             <Link to={ERP_PATHS.workspaces} className={LINK_BUTTON_CLS}>
-              Open your workspaces <ArrowRight className="size-4" />
+              Open your workspaces <ArrowRightIcon className="size-4" />
             </Link>
             <Link
               to={ERP_PATHS.onboarding}

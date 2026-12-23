@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 import { Link } from 'react-router-dom';
-import { Calculator, MapPin } from 'lucide-react';
+import { CalculatorIcon, MapPinIcon } from 'lucide-react';
 import { Chip, chromeText, cn, EmptyState, focusRing, Skeleton } from '@linearbits/sdk/ui';
 import './taxZones.css';
 import { showingOf } from '@erp/kit/format';
@@ -48,7 +48,7 @@ export function RatesByZone({
     <ErpSection
       id="rates-by-zone"
       title="Rates by zone"
-      icon={MapPin}
+      icon={MapPinIcon}
       count={zones.length > 0 ? shown.length : undefined}
       landmark
       resetKeys={[query]}
@@ -67,7 +67,7 @@ export function RatesByZone({
       ) : zones.length === 0 ? (
         <EmptyState
           className="py-8"
-          icon={<MapPin />}
+          icon={<MapPinIcon />}
           title="No tax zones yet"
           hint="Add the zone the company sells in, mark it as the default, then add its rates."
           action={createTo ? <NewButton noun="zone" to={createTo} shortcut={false} /> : undefined}
@@ -226,6 +226,7 @@ function ZoneTable({
                   <span className="font-semibold text-ink">{formatPercent(generalRate)}</span>
                   {onQuote && (
                     <button
+                      tabIndex={0}
                       type="button"
                       data-print="hide"
                       aria-label={`Quote tax in ${zone.name}`}
@@ -237,7 +238,7 @@ function ZoneTable({
                       )}
                       onClick={() => onQuote(zone.id)}
                     >
-                      <Calculator aria-hidden="true" className="size-3.5" />
+                      <CalculatorIcon aria-hidden="true" className="size-3.5" />
                       Quote
                     </button>
                   )}

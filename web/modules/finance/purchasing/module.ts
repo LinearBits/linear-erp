@@ -1,4 +1,10 @@
-import { Award, ClipboardList, FileQuestion, RefreshCcw, Truck } from 'lucide-react';
+import {
+  AwardIcon,
+  ClipboardListIcon,
+  FileQuestionIcon,
+  RefreshCcwIcon,
+  TruckIcon,
+} from 'lucide-react';
 import { callForRecord, saveStatus } from '@erp/components/entityActions';
 import { defineEntitySurface, type ErpRecord } from '@erp/kit/entity';
 import { ISO_CURRENCY_OPTIONS } from '@erp/kit/formDefaults';
@@ -30,7 +36,7 @@ export default defineModule({
   suite: 'supply',
   title: 'Purchasing',
   description: 'Suppliers and their contracts, purchase orders, and requests for quotation.',
-  icon: Truck,
+  icon: TruckIcon,
   category: 'Finance',
   order: 20,
   backendModules: ['purchasing', 'vendors'],
@@ -39,7 +45,7 @@ export default defineModule({
       path: '',
       title: 'Purchasing',
       permission: 'purchaseorder:view',
-      icon: ClipboardList,
+      icon: ClipboardListIcon,
       load: () => import('./pages/ProcurementHubPage'),
     },
     {
@@ -47,7 +53,7 @@ export default defineModule({
       title: 'New purchase order',
       permission: 'purchaseorder:create',
       nav: false,
-      icon: ClipboardList,
+      icon: ClipboardListIcon,
       load: () => import('./pages/NewPurchaseOrderPage'),
     },
     {
@@ -55,14 +61,14 @@ export default defineModule({
       title: 'Purchase order',
       permission: 'purchaseorder:view',
       nav: false,
-      icon: ClipboardList,
+      icon: ClipboardListIcon,
       load: () => import('./pages/PurchaseOrderPage'),
     },
     {
       path: 'reorder',
       title: 'Reorder suggestions',
       permission: 'purchaseorder:create',
-      icon: RefreshCcw,
+      icon: RefreshCcwIcon,
       backendModules: ['inventory'],
       load: () => import('./pages/ReorderPage'),
     },
@@ -70,7 +76,7 @@ export default defineModule({
       path: 'scorecards',
       title: 'Supplier scorecards',
       permission: 'purchaseorder:view',
-      icon: Award,
+      icon: AwardIcon,
       backendModules: ['reports'],
       load: () => import('./pages/VendorScorecardsPage'),
     },
@@ -79,7 +85,7 @@ export default defineModule({
       title: 'New request for quotation',
       permission: 'rfq:create',
       nav: false,
-      icon: FileQuestion,
+      icon: FileQuestionIcon,
       load: () => import('./pages/NewRfqPage'),
     },
     {
@@ -87,7 +93,7 @@ export default defineModule({
       title: 'Compare quotes',
       permission: 'rfq:view',
       nav: false,
-      icon: FileQuestion,
+      icon: FileQuestionIcon,
       load: () => import('./pages/RfqComparePage'),
     },
     {
@@ -95,7 +101,7 @@ export default defineModule({
       title: 'Supplier',
       permission: 'vendor:view',
       nav: false,
-      icon: Truck,
+      icon: TruckIcon,
       load: () => import('./pages/SupplierOverviewPage'),
     },
   ],

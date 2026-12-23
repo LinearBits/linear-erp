@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { useParams } from 'react-router-dom';
-import { HandCoins, Pencil, Truck } from 'lucide-react';
+import { HandCoinsIcon, PencilIcon, TruckIcon } from 'lucide-react';
 import { Btn, EmptyState, Skeleton } from '@linearbits/sdk/ui';
 import { erpModulePath } from '@erp/erpPaths';
 import { localIsoDay } from '@erp/kit/days';
@@ -169,7 +169,7 @@ export default function SupplierOverviewPage() {
 
   if (vendor.error && !vendor.data) {
     return (
-      <ErpPage icon={Truck} eyebrow="Purchasing" title="Supplier">
+      <ErpPage icon={TruckIcon} eyebrow="Purchasing" title="Supplier">
         <LoadFailed
           title="Could not load this supplier."
           error={vendor.error}
@@ -180,9 +180,9 @@ export default function SupplierOverviewPage() {
   }
   if (vendor.data === null) {
     return (
-      <ErpPage icon={Truck} eyebrow="Purchasing" title="Supplier not found">
+      <ErpPage icon={TruckIcon} eyebrow="Purchasing" title="Supplier not found">
         <EmptyState
-          icon={<Truck />}
+          icon={<TruckIcon />}
           title="This supplier was not found"
           hint="It may have been deleted, or belong to another company."
           action={
@@ -195,7 +195,7 @@ export default function SupplierOverviewPage() {
   const v = vendor.data;
   if (!v) {
     return (
-      <ErpPage icon={Truck} eyebrow="Purchasing" title="Supplier">
+      <ErpPage icon={TruckIcon} eyebrow="Purchasing" title="Supplier">
         <ErpStack role="status" aria-label="Loading the supplier">
           <Skeleton className="h-24" />
           <KpiStripSkeleton count={6} />
@@ -246,7 +246,7 @@ export default function SupplierOverviewPage() {
 
   return (
     <ErpPage
-      icon={Truck}
+      icon={TruckIcon}
       eyebrow="Purchasing · Supplier"
       title={name}
       description={str(v['vendor_code']) ? `Code ${str(v['vendor_code'])}` : undefined}
@@ -256,7 +256,7 @@ export default function SupplierOverviewPage() {
             <ButtonLink
               variant="quiet"
               to={`${erpModulePath('purchasing', 'suppliers')}?record=${encodeURIComponent(id)}`}
-              icon={<Pencil className="size-3.5" />}
+              icon={<PencilIcon className="size-3.5" />}
             >
               Edit
             </ButtonLink>
@@ -311,7 +311,7 @@ export default function SupplierOverviewPage() {
                         <Btn
                           size="sm"
                           variant="ghost"
-                          icon={<HandCoins className="size-3.5" />}
+                          icon={<HandCoinsIcon className="size-3.5" />}
                           onClick={() => setRefunding(true)}
                         >
                           Refund credit

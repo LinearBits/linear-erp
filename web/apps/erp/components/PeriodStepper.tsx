@@ -1,4 +1,4 @@
-import { ChevronLeft, ChevronRight } from 'lucide-react';
+import { ChevronLeftIcon, ChevronRightIcon } from 'lucide-react';
 import { chromeText, cn, focusRing, RADIUS_CTRL } from '@linearbits/sdk/ui';
 import { usePageKeys } from './pageKeys';
 
@@ -67,6 +67,7 @@ export function PeriodStepper({
       className="erp-stepper inline-flex min-w-0 items-center divide-x divide-edge/60 overflow-hidden rounded-[var(--radius)] border border-edge bg-panel"
     >
       <button
+        tabIndex={0}
         type="button"
         className={cn(
           STEP_CLS,
@@ -80,7 +81,7 @@ export function PeriodStepper({
           if (canStepBack) onStep(-1);
         }}
       >
-        <ChevronLeft aria-hidden="true" className="size-3.5 rtl:-scale-x-100" />
+        <ChevronLeftIcon aria-hidden="true" className="size-3.5 rtl:-scale-x-100" />
       </button>
       <span
         aria-live="polite"
@@ -114,6 +115,7 @@ export function PeriodStepper({
         <span className="truncate">{label}</span>
       </span>
       <button
+        tabIndex={0}
         type="button"
         className={cn(
           STEP_CLS,
@@ -127,9 +129,10 @@ export function PeriodStepper({
           if (canStepForward) onStep(1);
         }}
       >
-        <ChevronRight aria-hidden="true" className="size-3.5 rtl:-scale-x-100" />
+        <ChevronRightIcon aria-hidden="true" className="size-3.5 rtl:-scale-x-100" />
       </button>
       <button
+        tabIndex={0}
         type="button"
         onClick={onToday}
         aria-keyshortcuts={keyOf(KEYS.today)}

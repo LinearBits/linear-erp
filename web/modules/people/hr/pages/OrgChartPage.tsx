@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { ReactFlowProvider } from '@xyflow/react';
-import { Network, Users } from 'lucide-react';
+import { NetworkIcon, UsersIcon } from 'lucide-react';
 import { Chip, chromeText, cn, EmptyState, Skeleton } from '@linearbits/sdk/ui';
 import { ensureReactFlowCssLoaded } from '@/styles/ensureWorkspaceCss';
 import { erpModulePath } from '@erp/erpPaths';
@@ -94,7 +94,7 @@ export default function OrgChartPage() {
 
   return (
     <ErpPage
-      icon={Network}
+      icon={NetworkIcon}
       eyebrow="HR"
       title="Org chart"
       description="Reporting lines from each employee's manager, or departments with their staff. Edit a manager on the employee's record."
@@ -180,13 +180,13 @@ export default function OrgChartPage() {
         ) : people.length === 0 ? (
           <EmptyState
             className="py-16"
-            icon={<Users />}
+            icon={<UsersIcon />}
             title="No one on staff yet"
             hint="Add employees and set each one's manager to draw the chart."
             action={
               <ButtonLink
                 to={erpModulePath('hr', 'employees')}
-                icon={<Users className="size-3.5" />}
+                icon={<UsersIcon className="size-3.5" />}
               >
                 Go to Employees
               </ButtonLink>

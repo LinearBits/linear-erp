@@ -1,9 +1,9 @@
 import {
-  AlertTriangle,
-  Ban,
-  Grid3x3,
-  History,
-  MonitorSmartphone,
+  AlertTriangleIcon,
+  BanIcon,
+  Grid3x3Icon,
+  HistoryIcon,
+  MonitorSmartphoneIcon,
   type LucideIcon,
 } from 'lucide-react';
 import { erpModulePath } from '@erp/erpPaths';
@@ -25,35 +25,35 @@ const AUDIT = erpModulePath('reports', 'audit-log');
 const DOORS: readonly AuditDoor[] = [
   {
     to: `${AUDIT}?view=serious&period=30d`,
-    icon: AlertTriangle,
+    icon: AlertTriangleIcon,
     title: 'High-severity events',
     hint: 'The last 30 days',
     permission: 'audit_logs:view',
   },
   {
     to: `${AUDIT}?view=failed&period=7d`,
-    icon: Ban,
+    icon: BanIcon,
     title: 'Refused or failed actions',
     hint: 'The last 7 days',
     permission: 'audit_logs:view',
   },
   {
     to: `${AUDIT}?q=role&period=30d`,
-    icon: History,
+    icon: HistoryIcon,
     title: 'Role changes',
     hint: 'Who gave or took away access',
     permission: 'audit_logs:view',
   },
   {
     to: erpModulePath('access', 'sessions'),
-    icon: MonitorSmartphone,
+    icon: MonitorSmartphoneIcon,
     title: 'Who is signed in',
     hint: 'Sign out a lost device',
     permission: 'user_sessions:view',
   },
   {
     to: erpModulePath('access', 'matrix'),
-    icon: Grid3x3,
+    icon: Grid3x3Icon,
     title: 'Permission matrix',
     hint: 'What each role can do',
     permission: 'roles:view',
@@ -68,7 +68,7 @@ export function AuditLinks() {
   return (
     <ErpSection
       title="Review activity"
-      icon={History}
+      icon={HistoryIcon}
       description="Where a security review usually starts in the audit trail."
       padded
     >

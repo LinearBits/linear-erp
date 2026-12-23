@@ -78,6 +78,7 @@ export function PeopleRoleGrid({
                   <td key={role.key} className={GRID_CELL}>
                     {first && state ? (
                       <button
+                        tabIndex={0}
                         type="button"
                         onClick={() => onOpen(first)}
                         title={`${p.name} · ${role.label}: ${ASSIGNMENT_STATES[state].label}`}

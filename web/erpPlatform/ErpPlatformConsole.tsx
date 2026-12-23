@@ -1,5 +1,5 @@
 import { useCallback, useRef, useState, type FormEvent } from 'react';
-import { Megaphone, Play, Trash2 } from 'lucide-react';
+import { MegaphoneIcon, PlayIcon, Trash2Icon } from 'lucide-react';
 import {
   Btn,
   Chip,
@@ -270,7 +270,7 @@ export function ErpPlatformConsole({
                         size="xs"
                         variant="primary"
                         disabled={!canManage || pendingFor('platform:dlq', entry.id)}
-                        icon={<Play className="size-3" />}
+                        icon={<PlayIcon className="size-3" />}
                         onClick={() =>
                           void runMutation({
                             resource: 'platform:dlq',
@@ -287,7 +287,7 @@ export function ErpPlatformConsole({
                         size="xs"
                         variant="ghost"
                         disabled={!canManage || pendingFor('platform:dlq', entry.id)}
-                        icon={<Trash2 className="size-3" />}
+                        icon={<Trash2Icon className="size-3" />}
                         onClick={() =>
                           void runMutation({
                             resource: 'platform:dlq',
@@ -365,7 +365,7 @@ export function ErpPlatformConsole({
                     !announcementTitle.trim() ||
                     !announcementMessage.trim()
                   }
-                  icon={<Megaphone className="size-3.5" />}
+                  icon={<MegaphoneIcon className="size-3.5" />}
                 >
                   Publish
                 </Btn>
@@ -419,7 +419,7 @@ export function ErpPlatformConsole({
                         size="xs"
                         variant="ghost"
                         disabled={!canManage || pendingFor('platform:announcements', item.id)}
-                        icon={<Trash2 className="size-3" />}
+                        icon={<Trash2Icon className="size-3" />}
                         onClick={() =>
                           void runMutation({
                             resource: 'platform:announcements',

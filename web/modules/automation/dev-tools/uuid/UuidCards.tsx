@@ -1,5 +1,11 @@
 import { useMemo } from 'react';
-import { Braces, Code2, Fingerprint, ShieldCheck, Sparkles } from 'lucide-react';
+import {
+  BracesIcon,
+  Code2Icon,
+  FingerprintIcon,
+  ShieldCheckIcon,
+  SparklesIcon,
+} from 'lucide-react';
 import { CopyAction, PANEL } from '../shared/board';
 import { CardHeading } from '../shared/CardHeading';
 import { CODE_LANGUAGES } from '../shared/code-languages';
@@ -73,7 +79,7 @@ export function InspectCard({ uuid, onFocus }: UuidCardProps) {
         kind="compact"
         eyebrow="text-emerald-600 dark:text-emerald-400"
         step="02"
-        icon={<Fingerprint size={12} />}
+        icon={<FingerprintIcon size={12} />}
         lead="Next"
         action="Decode"
         title="Read its anatomy"
@@ -145,7 +151,7 @@ export function FormatsCard({ uuid, onFocus }: UuidCardProps) {
         kind="compact"
         eyebrow="text-accent-text"
         step="03"
-        icon={<Braces size={12} />}
+        icon={<BracesIcon size={12} />}
         lead="Take it"
         action="Copy"
         title="Copy any shape"
@@ -194,7 +200,7 @@ export function CodeCard({ uuid, onFocus }: UuidCardProps) {
         kind="compact"
         eyebrow="text-rose-600 dark:text-rose-400"
         step="05"
-        icon={<Code2 size={12} />}
+        icon={<Code2Icon size={12} />}
         lead="Finish"
         action="Ship"
         title="Drop it into code"
@@ -215,6 +221,7 @@ export function CodeCard({ uuid, onFocus }: UuidCardProps) {
       >
         {CODE_LANGUAGES.map((entry) => (
           <button
+            tabIndex={0}
             className={`min-h-7 shrink-0 rounded-lg px-2.5 text-[8px] font-bold transition max-[620px]:min-h-8 max-[620px]:flex-1 ${language === entry ? 'is-active bg-rose-500 text-white' : 'bg-panel2 text-ink3 hover:bg-rose-500 hover:text-white'}`}
             key={entry}
             onClick={() => {
@@ -233,7 +240,7 @@ export function CodeCard({ uuid, onFocus }: UuidCardProps) {
       </pre>
       <div className="horizon-card mt-2 grid grid-cols-[auto_minmax(0,1fr)_minmax(55px,.75fr)_auto] items-center gap-2 rounded-xl bg-rose-50 p-2 text-rose-500 dark:bg-rose-500/10 dark:text-rose-400">
         <span className="horizon-icon grid size-7 place-items-center rounded-lg bg-rose-500/10">
-          <ShieldCheck size={15} />
+          <ShieldCheckIcon size={15} />
         </span>
         <div>
           <strong className="block text-[9px] text-ink">Collision horizon</strong>
@@ -250,7 +257,7 @@ export function CodeCard({ uuid, onFocus }: UuidCardProps) {
             }}
           />
         </div>
-        <Sparkles size={14} />
+        <SparklesIcon size={14} />
       </div>
     </section>
   );

@@ -16,7 +16,7 @@ function Harness() {
   const tools = useKeptMounted(<Draft />);
   return (
     <>
-      <button type="button" onClick={() => setOpen(!open)}>
+      <button tabIndex={0} type="button" onClick={() => setOpen(!open)}>
         Toggle
       </button>
       {open && <aside aria-label="Inspector">{tools.slot}</aside>}

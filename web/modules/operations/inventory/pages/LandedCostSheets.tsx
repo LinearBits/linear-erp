@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
-import { CheckCircle2, Plus, Trash2 } from 'lucide-react';
+import { CheckCircle2Icon, PlusIcon, Trash2Icon } from 'lucide-react';
 import {
   Btn,
   chromeText,
@@ -256,7 +256,7 @@ export function AllocateSheet({
               tabIndex={-1}
               className={cn(chromeText.sm, 'flex items-center gap-2 text-good outline-none')}
             >
-              <CheckCircle2 aria-hidden="true" className="size-4" />
+              <CheckCircle2Icon aria-hidden="true" className="size-4" />
               {`${money(result.costs.reduce((s, c) => s + c.amount, 0) || total)} spread over ${countOf(result.allocations.length, 'line')}.`}
             </p>
             <AllocationTable detail={result} money={money} />
@@ -346,7 +346,7 @@ export function AllocateSheet({
                     variant="quiet"
                     aria-label={`Remove cost ${index + 1}`}
                     disabled={draft.lines.length === 1}
-                    icon={<Trash2 className="size-3.5" />}
+                    icon={<Trash2Icon className="size-3.5" />}
                     onClick={() => removeLine(line.key)}
                   />
                 </div>
@@ -356,7 +356,7 @@ export function AllocateSheet({
                   ref={addCostRef}
                   variant="ghost"
                   size="xs"
-                  icon={<Plus className="size-3.5" />}
+                  icon={<PlusIcon className="size-3.5" />}
                   onClick={addLine}
                 >
                   Add a cost

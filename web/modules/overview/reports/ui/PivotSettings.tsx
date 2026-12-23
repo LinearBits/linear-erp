@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { ArrowLeftRight } from 'lucide-react';
+import { ArrowLeftRightIcon } from 'lucide-react';
 import { Btn, Field } from '@linearbits/sdk/ui';
 import { hueForCategory, PLATFORM_CATEGORIES } from '@linearbits/sdk';
 import { ErpSection } from '@erp/components/PageKit';
@@ -74,7 +74,7 @@ export function PivotSettings({
         </Field>
         <Btn
           variant="ghost"
-          icon={<ArrowLeftRight className="size-3.5" />}
+          icon={<ArrowLeftRightIcon className="size-3.5" />}
           disabled={!colDim}
           onClick={() => colDim && update({ rows: colDim.id, cols: rowDim.id })}
           aria-label="Swap rows and columns"

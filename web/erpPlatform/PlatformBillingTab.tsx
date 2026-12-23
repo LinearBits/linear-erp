@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { Eye, Pencil, Plus } from 'lucide-react';
+import { EyeIcon, PencilIcon, PlusIcon } from 'lucide-react';
 import { Btn, Chip, Field, TextArea, TextInput, useToast } from '@linearbits/sdk/ui';
 import {
   fetchPlatformPlans,
@@ -112,7 +112,7 @@ export function PlatformBillingTab() {
           <Btn
             size="sm"
             variant="primary"
-            icon={<Plus className="size-3.5" />}
+            icon={<PlusIcon className="size-3.5" />}
             {...(canManage ? ownerControl(isOwner) : manageControl(canManage))}
             onClick={() => openEditor(EMPTY_PLAN, true)}
           >
@@ -190,7 +190,13 @@ export function PlatformBillingTab() {
                       <Btn
                         size="xs"
                         variant="ghost"
-                        icon={canEdit ? <Pencil className="size-3" /> : <Eye className="size-3" />}
+                        icon={
+                          canEdit ? (
+                            <PencilIcon className="size-3" />
+                          ) : (
+                            <EyeIcon className="size-3" />
+                          )
+                        }
                         aria-haspopup="dialog"
                         aria-label={`${canEdit ? 'Edit' : 'View'} ${plan.name}`}
                         onClick={() => openEditor(plan, false)}

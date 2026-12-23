@@ -1,4 +1,4 @@
-import { Download, Trash2, X } from 'lucide-react';
+import { DownloadIcon, Trash2Icon, XIcon } from 'lucide-react';
 import { nounInSentence } from '@erp/kit/entity';
 import { Btn, chromeText, cn, focusRing, ProgressRingSvg, RADIUS_SHELL } from '@linearbits/sdk/ui';
 import type { ErpEntityAction } from '@erp/kit/entity';
@@ -72,17 +72,28 @@ export function EntityBulkBar({
               {action.label}
             </Btn>
           ))}
-          <Btn size="xs" variant="ghost" icon={<Download className="size-3" />} onClick={onExport}>
+          <Btn
+            size="xs"
+            variant="ghost"
+            icon={<DownloadIcon className="size-3" />}
+            onClick={onExport}
+          >
             CSV
           </Btn>
           {canDelete && (
-            <Btn size="xs" variant="danger" icon={<Trash2 className="size-3" />} onClick={onDelete}>
+            <Btn
+              size="xs"
+              variant="danger"
+              icon={<Trash2Icon className="size-3" />}
+              onClick={onDelete}
+            >
               Delete
             </Btn>
           )}
         </div>
       )}
       <button
+        tabIndex={0}
         type="button"
         onClick={onClear}
         disabled={busy !== null}
@@ -92,7 +103,7 @@ export function EntityBulkBar({
           'grid size-6 place-items-center rounded text-ink3 hover:bg-surface-200 hover:text-ink disabled:opacity-50 pointer-coarse:size-11',
         )}
       >
-        <X aria-hidden="true" className="size-3.5" />
+        <XIcon aria-hidden="true" className="size-3.5" />
       </button>
     </div>
   );

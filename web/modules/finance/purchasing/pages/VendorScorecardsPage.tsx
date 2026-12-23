@@ -1,5 +1,11 @@
 import { useState } from 'react';
-import { Award, CircleCheck, Hourglass, ShieldAlert, Wallet } from 'lucide-react';
+import {
+  AwardIcon,
+  CircleCheckIcon,
+  HourglassIcon,
+  ShieldAlertIcon,
+  WalletIcon,
+} from 'lucide-react';
 import { Chip, chromeText, cn } from '@linearbits/sdk/ui';
 import { dayLongLabel } from '@erp/kit/days';
 import { formatCount, formatMoney, formatQuantity } from '@erp/kit/format';
@@ -139,7 +145,7 @@ export default function VendorScorecardsPage() {
 
   return (
     <ErpPage
-      icon={Award}
+      icon={AwardIcon}
       eyebrow="Purchasing"
       title="Supplier scorecards"
       description="How each supplier delivered, billed and passed inspection."
@@ -177,27 +183,27 @@ export default function VendorScorecardsPage() {
                   label="Suppliers scored"
                   value={formatCount(summary.scored)}
                   hint={`Of ${formatCount(summary.suppliers)} with an order or a receipt`}
-                  icon={Award}
+                  icon={AwardIcon}
                 />
                 <StatTile
                   label="Grade D"
                   value={formatCount(summary.grades.D ?? 0)}
                   hint="Scoring under 60"
                   tone={summary.grades.D ? 'bad' : 'good'}
-                  icon={ShieldAlert}
+                  icon={ShieldAlertIcon}
                 />
                 <StatTile
                   label="Orders overdue"
                   value={formatCount(summary.overdue_orders)}
                   hint="Past the promised day, still short"
                   tone={summary.overdue_orders ? 'warn' : 'neutral'}
-                  icon={Hourglass}
+                  icon={HourglassIcon}
                 />
                 <StatTile
                   label="Ordered"
                   value={money(summary.spend)}
                   hint={scorecards ? `Since ${dayLongLabel(scorecards.from)}` : undefined}
-                  icon={Wallet}
+                  icon={WalletIcon}
                 />
               </>
             ) : (
@@ -220,7 +226,7 @@ export default function VendorScorecardsPage() {
               onRowActivate={(card) => setOpen(card.supplier_id)}
               activeKey={open ?? undefined}
               empty={{
-                icon: <CircleCheck />,
+                icon: <CircleCheckIcon />,
                 title: 'No supplier to score',
                 hint: 'No purchase order was sent, and nothing was received, in this window.',
               }}

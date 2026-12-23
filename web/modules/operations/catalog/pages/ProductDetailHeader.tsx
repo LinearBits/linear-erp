@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { ChevronLeft, ChevronRight, Printer } from 'lucide-react';
+import { ChevronLeftIcon, ChevronRightIcon, PrinterIcon } from 'lucide-react';
 import { Btn, Chip, chromeText, cn } from '@linearbits/sdk/ui';
 import type { ErpRecord } from '@erp/kit/entity';
 import { countOf, formatCount, formatMoney, formatQuantity } from '@erp/kit/format';
@@ -50,7 +50,7 @@ export function ProductPager({
         size="xs"
         aria-label="Previous product"
         disabled={!nav.previous_id}
-        icon={<ChevronLeft className="size-3.5 rtl:-scale-x-100" />}
+        icon={<ChevronLeftIcon className="size-3.5 rtl:-scale-x-100" />}
         onClick={() => onGo(nav.previous_id)}
       />
       <span className={cn(chromeText.xs, 'tabular-nums text-ink3')}>
@@ -61,7 +61,7 @@ export function ProductPager({
         size="xs"
         aria-label="Next product"
         disabled={!nav.next_id}
-        icon={<ChevronRight className="size-3.5 rtl:-scale-x-100" />}
+        icon={<ChevronRightIcon className="size-3.5 rtl:-scale-x-100" />}
         onClick={() => onGo(nav.next_id)}
       />
     </span>
@@ -126,7 +126,7 @@ export function ProductSummary({
           <Btn
             size="xs"
             variant="ghost"
-            icon={<Printer className="size-3.5" />}
+            icon={<PrinterIcon className="size-3.5" />}
             onClick={() => setCardOpen(true)}
           >
             Print card

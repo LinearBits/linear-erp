@@ -11,10 +11,10 @@ describe('ScrollFade', () => {
   it('reveals an RTL status beyond the left edge and ignores explicitly non-current items', async () => {
     const filters = (active: boolean) => (
       <ScrollFade aria-label="Order status" style={{ direction: 'rtl' }}>
-        <button type="button" aria-current="false">
+        <button tabIndex={0} type="button" aria-current="false">
           All
         </button>
-        <button type="button" aria-current={active ? 'page' : 'false'}>
+        <button tabIndex={0} type="button" aria-current={active ? 'page' : 'false'}>
           Invoiced
         </button>
       </ScrollFade>
@@ -51,10 +51,12 @@ describe('ScrollFade', () => {
   it('renders an overflow scroll container with the erp-scroll-fade slot', () => {
     render(
       <ScrollFade aria-label="Status filters">
-        <button type="button" aria-pressed="true">
+        <button tabIndex={0} type="button" aria-pressed="true">
           All
         </button>
-        <button type="button">Active</button>
+        <button tabIndex={0} type="button">
+          Active
+        </button>
       </ScrollFade>,
     );
     const el = screen.getByLabelText('Status filters');

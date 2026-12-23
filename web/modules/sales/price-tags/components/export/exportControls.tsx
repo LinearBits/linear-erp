@@ -1,5 +1,5 @@
 import { useId, type ReactNode } from 'react';
-import { LayoutGrid } from 'lucide-react';
+import { LayoutGridIcon } from 'lucide-react';
 import type { ResolvedLabel } from '../../types';
 import { LabelCanvas } from '../label/LabelCanvas';
 import { previewScale } from './exportDialogModel';
@@ -29,6 +29,7 @@ export function Segment<T extends string | number>({
     <div className="export-segment" role="group" aria-label={label} title={title}>
       {options.map((option) => (
         <button
+          tabIndex={disabled ? -1 : 0}
           key={String(option.value)}
           type="button"
           className={option.value === value ? 'is-active' : undefined}
@@ -162,7 +163,7 @@ export function StageEmpty({ title, body }: { title: string; body: string }) {
   return (
     <div className="export-stage__empty">
       <span className="export-stage__empty-icon" aria-hidden="true">
-        <LayoutGrid size={20} />
+        <LayoutGridIcon size={20} />
       </span>
       <strong>{title}</strong>
       <span>{body}</span>

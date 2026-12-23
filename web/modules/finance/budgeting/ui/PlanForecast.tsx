@@ -1,4 +1,4 @@
-import { TrendingUp } from 'lucide-react';
+import { TrendingUpIcon } from 'lucide-react';
 import { Skeleton } from '@linearbits/sdk/ui';
 import type { ErpResource } from '@erp-platform/api/useErpResource';
 import { LoadFailed as RefreshFailed } from '@erp/components/CommerceBlocks';
@@ -24,7 +24,7 @@ export function PlanForecast({
   return (
     <ErpSection
       title="Forecast against actual"
-      icon={TrendingUp}
+      icon={TrendingUpIcon}
       landmark
       padded
       resetKeys={resetKeys}

@@ -1,4 +1,4 @@
-import { LayoutDashboard, Percent } from 'lucide-react';
+import { LayoutDashboardIcon, PercentIcon } from 'lucide-react';
 import { defineEntitySurface } from '@erp/kit/entity';
 import { COUNTRY_CODE_OPTIONS } from '@erp/kit/formDefaults';
 import { defineModule } from '@linearbits/sdk';
@@ -13,7 +13,7 @@ export default defineModule({
   suite: 'finance',
   title: 'Tax',
   description: 'Tax rates and the zones they apply in.',
-  icon: Percent,
+  icon: PercentIcon,
   category: 'Finance',
   order: 50,
   backendModules: ['tax'],
@@ -22,7 +22,7 @@ export default defineModule({
       path: '',
       title: 'Overview',
       permission: 'taxrule:view',
-      icon: LayoutDashboard,
+      icon: LayoutDashboardIcon,
       load: () => import('./pages/TaxHubPage'),
     },
   ],

@@ -97,6 +97,7 @@ export function PivotGrid({
                         <span className="text-ink3">·</span>
                       ) : onDrillCell ? (
                         <button
+                          tabIndex={0}
                           type="button"
                           onClick={() => onDrillCell(r, c)}
                           aria-label={`Inspect ${row.label} × ${table.cols[c]?.label ?? ''}: ${format(value)}`}
@@ -120,6 +121,7 @@ export function PivotGrid({
                     />
                     {total !== 0 && onDrillCell ? (
                       <button
+                        tabIndex={0}
                         type="button"
                         onClick={() => onDrillCell(r, null)}
                         aria-label={`Inspect ${row.label} total: ${format(total)}`}

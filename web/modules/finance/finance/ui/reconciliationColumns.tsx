@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom';
-import { Link2, Unlink } from 'lucide-react';
+import { Link2Icon, UnlinkIcon } from 'lucide-react';
 import { Btn, Chip, chromeText, cn, focusRing, INPUT_CLS } from '@linearbits/sdk/ui';
 import { dayMediumLabel } from '@erp/kit/days';
 import type { DataTableColumn } from '@erp/components/DataTable';
@@ -167,7 +167,7 @@ export function MatchCell({
           <Btn
             size="xs"
             variant="quiet"
-            icon={<Unlink className="size-3" />}
+            icon={<UnlinkIcon className="size-3" />}
             loading={pending}
             data-print="hide"
             onClick={onUnmatch}
@@ -220,7 +220,7 @@ export function MatchCell({
         <Btn
           size="xs"
           variant={suggested ? 'primary' : 'quiet'}
-          icon={<Link2 className="size-3" />}
+          icon={<Link2Icon className="size-3" />}
           disabled={!picked}
           loading={pending}
           onClick={() => onMatch(picked)}

@@ -1,4 +1,4 @@
-import { Download } from 'lucide-react';
+import { DownloadIcon } from 'lucide-react';
 import { Btn, chromeText, cn, Meter, Notice } from '@linearbits/sdk/ui';
 import { erpModulePath } from '@erp/erpPaths';
 import { countOf, formatCount, showingOf } from '@erp/kit/format';
@@ -138,7 +138,7 @@ export function ImportOutcome({
                 )}
                 {result.errors.length > 0 && (
                   <Btn
-                    icon={<Download className="size-3.5" />}
+                    icon={<DownloadIcon className="size-3.5" />}
                     onClick={() =>
                       downloadCsv(
                         `${target.label} import problems`,

@@ -1,5 +1,5 @@
 import type { KeyboardEvent as ReactKeyboardEvent, MutableRefObject } from 'react';
-import { ChevronLeft, ChevronRight } from 'lucide-react';
+import { ChevronLeftIcon, ChevronRightIcon } from 'lucide-react';
 import type { ResolvedLabel, SheetConfig } from '../../types';
 import type { LabelPrintSetup, resolveLabelPrinter } from '../../lib/labelPrinterSetup';
 import type { RasterFormat } from '../../lib/rasterFormat';
@@ -181,11 +181,12 @@ export function ExportDialogOutputSection({
                 type="button"
                 className="export-icon-button"
                 aria-label={`Previous ${metrics.pagerNoun}`}
+                tabIndex={0}
                 {...tooltipProps(`Previous ${metrics.pagerNoun}`)}
                 disabled={metrics.safePreviewPage === 0}
                 onClick={() => setPreviewPage(metrics.safePreviewPage - 1)}
               >
-                <ChevronLeft size={15} aria-hidden="true" className="pt-flip-rtl" />
+                <ChevronLeftIcon size={15} aria-hidden="true" className="pt-flip-rtl" />
               </button>
               <span aria-live="polite">
                 {`${metrics.pagerNoun === 'label' ? 'Label' : 'Page'} ${metrics.safePreviewPage + 1} of ${metrics.pageCount}`}
@@ -194,6 +195,7 @@ export function ExportDialogOutputSection({
                 type="button"
                 className="export-icon-button"
                 aria-label={`Next ${metrics.pagerNoun}`}
+                tabIndex={0}
                 {...tooltipProps(`Next ${metrics.pagerNoun}`)}
                 disabled={metrics.safePreviewPage >= metrics.pageCount - 1}
                 onClick={() => {
@@ -201,7 +203,7 @@ export function ExportDialogOutputSection({
                   setPreviewPage(metrics.safePreviewPage + 1);
                 }}
               >
-                <ChevronRight size={15} aria-hidden="true" className="pt-flip-rtl" />
+                <ChevronRightIcon size={15} aria-hidden="true" className="pt-flip-rtl" />
               </button>
             </div>
           ) : null}

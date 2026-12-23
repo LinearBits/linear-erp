@@ -1,5 +1,5 @@
 import { useMemo, type ReactNode } from 'react';
-import { ArrowDownRight, ArrowUpRight, FileBarChart } from 'lucide-react';
+import { ArrowDownRightIcon, ArrowUpRightIcon, FileBarChartIcon } from 'lucide-react';
 import { chromeText, cn } from '@linearbits/sdk/ui';
 import { formatChange, formatMoney } from '@erp/kit/format';
 import { DataTable, type DataTableColumn } from '@erp/components/DataTable';
@@ -17,7 +17,7 @@ function ChangeText({
   if (change === null || !Number.isFinite(change)) return <span className="text-ink3">—</span>;
   const up = change >= 0;
   const good = Math.abs(change) < 0.05 ? null : up !== costly;
-  const Icon = up ? ArrowUpRight : ArrowDownRight;
+  const Icon = up ? ArrowUpRightIcon : ArrowDownRightIcon;
   return (
     <span
       className={cn(
@@ -134,7 +134,7 @@ export function StatementTable({
         loading={loading}
         failed={failed}
         empty={{
-          icon: <FileBarChart />,
+          icon: <FileBarChartIcon />,
           title: 'Nothing posted in this period',
           hint: 'Lines appear once journals dated inside the period are posted.',
         }}

@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom';
-import { ExternalLink } from 'lucide-react';
+import { ExternalLinkIcon } from 'lucide-react';
 import { chromeText, cn, Field, focusRing, INPUT_CLS, TextInput } from '@linearbits/sdk/ui';
 import { dayMediumLabel } from '@erp/kit/days';
 import type { ErpFieldOption } from '@erp/kit/entity';
@@ -61,7 +61,7 @@ export function JournalMeta({
       )}
       {source && (
         <Link to={source.to} className={cn(LINK, 'inline-flex items-center gap-1')}>
-          <ExternalLink aria-hidden="true" className="size-3" />
+          <ExternalLinkIcon aria-hidden="true" className="size-3" />
           {source.label}
         </Link>
       )}

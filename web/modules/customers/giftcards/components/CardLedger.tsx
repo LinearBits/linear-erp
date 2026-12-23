@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom';
-import { ScrollText } from 'lucide-react';
+import { ScrollTextIcon } from 'lucide-react';
 import { chromeText, cn, focusRing, Skeleton } from '@linearbits/sdk/ui';
 import { erpModulePath } from '@erp/erpPaths';
 import type { ErpRecord } from '@erp/kit/entity';
@@ -89,7 +89,7 @@ export function CardLedger({
   return (
     <ErpStack as="section" tight aria-label="Card ledger">
       <h3 className={cn(chromeText.sm, 'flex items-center gap-1.5 font-semibold text-ink')}>
-        <ScrollText aria-hidden="true" className="size-3.5 text-ink3" />
+        <ScrollTextIcon aria-hidden="true" className="size-3.5 text-ink3" />
         Ledger
       </h3>
       {ledger.error ? (

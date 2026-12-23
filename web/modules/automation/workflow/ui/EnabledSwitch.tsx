@@ -24,6 +24,7 @@ export function EnabledSwitch({
   };
   return (
     <button
+      tabIndex={disabled ? -1 : 0}
       type="button"
       role="switch"
       aria-checked={enabled}

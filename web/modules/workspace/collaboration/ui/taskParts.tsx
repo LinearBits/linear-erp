@@ -1,4 +1,4 @@
-import { MessageSquare } from 'lucide-react';
+import { MessageSquareIcon } from 'lucide-react';
 import { Chip, chromeText, cn, focusRing } from '@linearbits/sdk/ui';
 import { hueForName, initialsOf } from '@linearbits/sdk';
 import type { ErpEntityField, ErpRecord } from '@erp/kit/entity';
@@ -132,6 +132,7 @@ export function CommentsButton({
 }) {
   return (
     <button
+      tabIndex={0}
       type="button"
       onClick={(e) => {
         e.stopPropagation();
@@ -146,7 +147,7 @@ export function CommentsButton({
         className,
       )}
     >
-      <MessageSquare aria-hidden="true" className="size-3.5" />
+      <MessageSquareIcon aria-hidden="true" className="size-3.5" />
     </button>
   );
 }

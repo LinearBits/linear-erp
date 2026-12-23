@@ -1,5 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { CheckCircle2, ListOrdered, Percent, Table2, Trophy } from 'lucide-react';
+import {
+  CheckCircle2Icon,
+  ListOrderedIcon,
+  PercentIcon,
+  Table2Icon,
+  TrophyIcon,
+} from 'lucide-react';
 import {
   Btn,
   chromeText,
@@ -60,8 +66,8 @@ const PAGE = 200;
 const PAGES = 5;
 type BoardView = 'ranked' | 'table';
 const BOARD_VIEWS: readonly ViewToggleOption<BoardView>[] = [
-  { value: 'ranked', label: 'Ranked list', icon: ListOrdered },
-  { value: 'table', label: 'Breakdown table', icon: Table2 },
+  { value: 'ranked', label: 'Ranked list', icon: ListOrderedIcon },
+  { value: 'table', label: 'Breakdown table', icon: Table2Icon },
 ];
 const BOARD_MODES = BOARD_VIEWS.map((v) => v.value);
 const EMPLOYEE_REF: readonly ErpEntityField[] = [
@@ -194,7 +200,7 @@ export default function CommissionsHubPage() {
 
   return (
     <ErpPage
-      icon={Percent}
+      icon={PercentIcon}
       eyebrow="Commissions"
       title="Commissions"
       description="Who earned the most, net of clawbacks, and what is waiting to be approved and paid out."
@@ -232,7 +238,7 @@ export default function CommissionsHubPage() {
                   size="sm"
                   variant="primary"
                   loading={approvingAll}
-                  icon={<CheckCircle2 className="size-3.5" />}
+                  icon={<CheckCircle2Icon className="size-3.5" />}
                   onClick={() => setConfirming(true)}
                 >
                   {approvingAll ? 'Approving…' : `Approve pending (${formatCount(pendingCount)})`}
@@ -272,7 +278,7 @@ export default function CommissionsHubPage() {
         >
           <ErpSection
             title="Leaderboard"
-            icon={Trophy}
+            icon={TrophyIcon}
             landmark
             domId={LEADERBOARD_ID}
             resetKeys={[span, boardView, showPayout]}
@@ -325,7 +331,7 @@ export default function CommissionsHubPage() {
                 ) : rows.length === 0 && span !== '365' ? (
                   <NoMatches
                     bare
-                    icon={<Trophy />}
+                    icon={<TrophyIcon />}
                     title={NO_COMMISSION}
                     hint={EARNS_AT_CHECKOUT}
                     clearLabel="Look back 12 months"
@@ -334,7 +340,7 @@ export default function CommissionsHubPage() {
                 ) : rows.length === 0 ? (
                   <EmptyState
                     className="py-8"
-                    icon={<Trophy />}
+                    icon={<TrophyIcon />}
                     title={NO_COMMISSION}
                     hint={EARNS_AT_CHECKOUT}
                     action={

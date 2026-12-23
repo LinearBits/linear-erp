@@ -1,14 +1,14 @@
 import { useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
-  Banknote,
-  CalendarCheck,
-  CalendarDays,
-  GraduationCap,
-  Network,
-  Pencil,
-  Star,
-  UserRound,
+  BanknoteIcon,
+  CalendarCheckIcon,
+  CalendarDaysIcon,
+  GraduationCapIcon,
+  NetworkIcon,
+  PencilIcon,
+  StarIcon,
+  UserRoundIcon,
 } from 'lucide-react';
 import { Field, Skeleton } from '@linearbits/sdk/ui';
 import { erpModulePath } from '@erp/erpPaths';
@@ -67,7 +67,7 @@ function PickEmployee() {
   const navigate = useNavigate();
   return (
     <ErpPage
-      icon={UserRound}
+      icon={UserRoundIcon}
       eyebrow="HR"
       title="Employee profile"
       description="One person in full: their job, leave, attendance, pay, reviews, and training."
@@ -186,7 +186,7 @@ function Profile({ id }: { readonly id: string }) {
 
   return (
     <ErpPage
-      icon={UserRound}
+      icon={UserRoundIcon}
       eyebrow="Employee profile"
       title={record ? name : 'Employee'}
       description={
@@ -209,7 +209,7 @@ function Profile({ id }: { readonly id: string }) {
           <ButtonLink
             to={`${erpModulePath('hr', 'org-chart')}?focus=${encodeURIComponent(id)}`}
             variant="quiet"
-            icon={<Network className="size-3.5" />}
+            icon={<NetworkIcon className="size-3.5" />}
           >
             Org chart
           </ButtonLink>
@@ -227,7 +227,7 @@ function Profile({ id }: { readonly id: string }) {
             <ButtonLink
               to={recordLink('employees', id)}
               variant="quiet"
-              icon={<Pencil className="size-3.5" />}
+              icon={<PencilIcon className="size-3.5" />}
             >
               Edit details
             </ButtonLink>
@@ -269,7 +269,7 @@ function Profile({ id }: { readonly id: string }) {
               label="Leave left"
               value={balances.data ? `${formatQuantity(leftDays)} d` : '…'}
               hint={balances.data ? `${formatQuantity(usedDays)} used this year` : undefined}
-              icon={CalendarDays}
+              icon={CalendarDaysIcon}
               to={`${profileLink(id)}&tab=leave`}
             />
             <StatTile
@@ -279,7 +279,7 @@ function Profile({ id }: { readonly id: string }) {
               }
               hint={monthLate ? `${formatCount(monthLate)} late` : 'Clocked days'}
               tone={monthLate ? 'warn' : 'neutral'}
-              icon={CalendarCheck}
+              icon={CalendarCheckIcon}
               to={`${profileLink(id)}&tab=attendance`}
             />
             {show.pay && (
@@ -296,7 +296,7 @@ function Profile({ id }: { readonly id: string }) {
                       : '…'
                 }
                 hint={latestSlip ? dayText(latestSlip['period_end']) : 'No payslips issued yet'}
-                icon={Banknote}
+                icon={BanknoteIcon}
                 to={`${profileLink(id)}&tab=pay`}
               />
             )}
@@ -307,7 +307,7 @@ function Profile({ id }: { readonly id: string }) {
                 hint={
                   reviews.data ? `${countOf(reviewScores.length, 'review')} · out of 5` : undefined
                 }
-                icon={Star}
+                icon={StarIcon}
                 to={`${profileLink(id)}&tab=performance`}
               />
             )}
@@ -320,7 +320,7 @@ function Profile({ id }: { readonly id: string }) {
                     : '…'
                 }
                 hint="Courses completed"
-                icon={GraduationCap}
+                icon={GraduationCapIcon}
                 to={`${profileLink(id)}&tab=training`}
               />
             )}

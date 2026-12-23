@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { List } from 'lucide-react';
+import { ListIcon } from 'lucide-react';
 import { chromeText, cn, focusRing, INPUT_CLS, RADIUS_CTRL, TextInput } from '@linearbits/sdk/ui';
 import type { ErpFieldOption } from '@erp/kit/entity';
 
@@ -50,6 +50,7 @@ export function SelectOrCustomInput({
           className="min-w-0 flex-1"
         />
         <button
+          tabIndex={0}
           type="button"
           onClick={() => setCustomMode(false)}
           title="Choose from predefined list"
@@ -60,7 +61,7 @@ export function SelectOrCustomInput({
             'inline-flex h-9 shrink-0 items-center gap-1 border border-edge bg-panel2 px-2.5 font-medium text-ink2 hover:text-ink',
           )}
         >
-          <List aria-hidden="true" className="size-3.5" />
+          <ListIcon aria-hidden="true" className="size-3.5" />
           <span>List</span>
         </button>
       </div>

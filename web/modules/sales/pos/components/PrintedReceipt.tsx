@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Mail, Printer, Send } from 'lucide-react';
+import { MailIcon, PrinterIcon, SendIcon } from 'lucide-react';
 import { Btn, chromeText, cn, Skeleton, TextInput, useToast } from '@linearbits/sdk/ui';
 import { getEntity, listEntities } from '@erp-platform/api/client';
 import { useErpResource } from '@erp-platform/api/useErpResource';
@@ -226,7 +226,7 @@ function PrintedReceiptBody({
         <Btn
           size="xs"
           variant="quiet"
-          icon={<Mail className="size-3" />}
+          icon={<MailIcon className="size-3" />}
           aria-expanded={showEmail}
           onClick={() => setShowEmail((v) => !v)}
         >
@@ -236,7 +236,7 @@ function PrintedReceiptBody({
           <Btn
             size="xs"
             variant="ghost"
-            icon={<Printer className="size-3" />}
+            icon={<PrinterIcon className="size-3" />}
             loading={printing}
             onClick={() => void printThermal()}
           >
@@ -246,7 +246,7 @@ function PrintedReceiptBody({
         <Btn
           size="xs"
           variant="ghost"
-          icon={<Printer className="size-3" />}
+          icon={<PrinterIcon className="size-3" />}
           loading={printing}
           onClick={() => void print()}
         >
@@ -276,7 +276,7 @@ function PrintedReceiptBody({
             size="xs"
             variant="primary"
             type="submit"
-            icon={<Send className="size-3" />}
+            icon={<SendIcon className="size-3" />}
             loading={sendingEmail}
             disabled={!emailTo.trim()}
           >

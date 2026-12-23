@@ -41,7 +41,11 @@ describe('ErpMenu and page keys', () => {
       <>
         <EditKey run={run} />
         <ErpMenu label="Download" icon={null}>
-          {() => <button type="button">PDF</button>}
+          {() => (
+            <button tabIndex={0} type="button">
+              PDF
+            </button>
+          )}
         </ErpMenu>
       </>,
     );
@@ -62,9 +66,15 @@ describe('ErpMenu and page keys', () => {
       <>
         <EditKey run={run} />
         <ErpMenu label="Download" icon={null}>
-          {() => <button type="button">PDF</button>}
+          {() => (
+            <button tabIndex={0} type="button">
+              PDF
+            </button>
+          )}
         </ErpMenu>
-        <button type="button">Next on the page</button>
+        <button tabIndex={0} type="button">
+          Next on the page
+        </button>
       </>,
     );
     fireEvent.click(screen.getByRole('button', { name: 'Download' }));
@@ -83,7 +93,11 @@ describe('ErpMenu and page keys', () => {
     render(
       <>
         <ErpMenu label="Download" icon={null}>
-          {() => <button type="button">PDF</button>}
+          {() => (
+            <button tabIndex={0} type="button">
+              PDF
+            </button>
+          )}
         </ErpMenu>
         <input aria-label="Note" onKeyDown={(event) => outer(event.key)} />
       </>,

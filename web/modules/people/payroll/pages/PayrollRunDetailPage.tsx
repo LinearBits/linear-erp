@@ -1,13 +1,13 @@
 import { useMemo, useRef, useState } from 'react';
 import {
-  Banknote,
-  Building2,
-  Calculator,
-  CircleDollarSign,
-  Landmark,
-  ReceiptText,
-  Scale,
-  Users,
+  BanknoteIcon,
+  Building2Icon,
+  CalculatorIcon,
+  CircleDollarSignIcon,
+  LandmarkIcon,
+  ReceiptTextIcon,
+  ScaleIcon,
+  UsersIcon,
 } from 'lucide-react';
 import { chromeText, cn, EmptyState, focusRing, Skeleton } from '@linearbits/sdk/ui';
 import type { ErpRecord } from '@erp/kit/entity';
@@ -95,7 +95,7 @@ function PickRun() {
   ];
   return (
     <RecordPicker
-      icon={Banknote}
+      icon={BanknoteIcon}
       title="Payroll run"
       description="One run in full: what it pays and withholds, its payslips, its bank file, and its next step."
       heading="Open a run"
@@ -107,7 +107,7 @@ function PickRun() {
       query={{ entity: 'PayrollRun', size: 12, sort: '-period_start', fields: PICK_FIELDS }}
       recordPath={runDetailPath}
       empty={{
-        icon: <Calculator />,
+        icon: <CalculatorIcon />,
         title: 'No payroll runs yet',
         hint: 'Calculate a pay period on Run payroll first.',
       }}
@@ -209,7 +209,7 @@ function RunDetail({ id }: { readonly id: string }) {
 
   return (
     <ErpPage
-      icon={Banknote}
+      icon={BanknoteIcon}
       eyebrow="Payroll run"
       title={record ? name : 'Payroll run'}
       description={
@@ -260,7 +260,7 @@ function RunDetail({ id }: { readonly id: string }) {
             )}
           >
             <span aria-hidden="true" className="erp-chip erp-chip--solid size-10">
-              <Banknote className="size-5" />
+              <BanknoteIcon className="size-5" />
             </span>
             <div className="min-w-0 flex-1">
               <p className="flex flex-wrap items-center gap-2">
@@ -307,23 +307,27 @@ function RunDetail({ id }: { readonly id: string }) {
             <StatTile
               label="Net pay"
               value={money(record['total_net'])}
-              icon={CircleDollarSign}
+              icon={CircleDollarSignIcon}
               tone="good"
             />
-            <StatTile label="Gross pay" value={money(record['total_gross'])} icon={Banknote} />
-            <StatTile label="Income tax" value={money(record['total_tax'])} icon={Landmark} />
-            <StatTile label="Deductions" value={money(record['total_deductions'])} icon={Scale} />
+            <StatTile label="Gross pay" value={money(record['total_gross'])} icon={BanknoteIcon} />
+            <StatTile label="Income tax" value={money(record['total_tax'])} icon={LandmarkIcon} />
+            <StatTile
+              label="Deductions"
+              value={money(record['total_deductions'])}
+              icon={ScaleIcon}
+            />
             <StatTile
               label="Employer cost"
               value={money(runEmployerCost(record))}
               hint="On top of gross pay"
-              icon={Building2}
+              icon={Building2Icon}
             />
             <StatTile
               label="Employees"
               value={formatCount(num(record['employee_count']))}
               hint={canSlips && slips.data ? countOf(live.length, 'payslip') : undefined}
-              icon={Users}
+              icon={UsersIcon}
             />
           </KpiStrip>
 
@@ -349,7 +353,7 @@ function RunDetail({ id }: { readonly id: string }) {
 
           {!canSlips && (
             <EmptyState
-              icon={<ReceiptText />}
+              icon={<ReceiptTextIcon />}
               title="Payslips are hidden"
               hint="Viewing payslips needs payslip access."
             />

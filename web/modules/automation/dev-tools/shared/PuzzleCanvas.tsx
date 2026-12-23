@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { Background, BackgroundVariant, Controls, ReactFlow } from '@xyflow/react';
-import { X } from 'lucide-react';
+import { XIcon } from 'lucide-react';
 import { PanelBoundary } from '@erp/components/PanelBoundary';
 import { FLOW_EDGE_TYPES, FLOW_NODE_TYPES, type BoardNode } from './board';
 import type { PuzzleBoard } from './usePuzzleBoard';
@@ -89,11 +89,12 @@ export function PuzzleCanvas({
       </div>
       {focusedId && (
         <button
+          tabIndex={0}
           className="focus-exit-chip nodrag absolute end-4 top-4 z-20 inline-flex h-9 items-center gap-1.5 rounded-full border border-edge bg-panel/95 px-3.5 text-[11px] font-bold text-ink2 shadow-lg backdrop-blur-xl transition hover:-translate-y-px"
           type="button"
           onClick={exitFocus}
         >
-          <X size={13} /> Exit focus{' '}
+          <XIcon size={13} /> Exit focus{' '}
           <kbd className="ms-1 rounded border border-edge px-1 text-[9px]">Esc</kbd>
         </button>
       )}

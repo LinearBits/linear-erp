@@ -1,6 +1,6 @@
 import { useRef, useState, type FormEvent } from 'react';
 import { flushSync } from 'react-dom';
-import { CheckCircle2, Hourglass } from 'lucide-react';
+import { CheckCircle2Icon, HourglassIcon } from 'lucide-react';
 import {
   Btn,
   Chip,
@@ -146,7 +146,7 @@ export function PendingRefundsSection({
       {listed && (
         <ErpSection
           title="Pending external refunds"
-          icon={Hourglass}
+          icon={HourglassIcon}
           count={data?.total ?? items.length}
           description="Refunds a card terminal or gateway has not paid back yet."
           landmark
@@ -157,7 +157,7 @@ export function PendingRefundsSection({
             {items.length === 0 ? (
               <EmptyState
                 className="py-5"
-                icon={<CheckCircle2 />}
+                icon={<CheckCircle2Icon />}
                 title="No refunds are waiting"
                 hint="Every external refund has been paid back or settled."
               />
@@ -195,7 +195,7 @@ export function PendingRefundsSection({
                           size="xs"
                           variant="quiet"
                           data-print="hide"
-                          icon={<CheckCircle2 className="size-3" />}
+                          icon={<CheckCircle2Icon className="size-3" />}
                           onClick={() => {
                             setManualRef('');
                             setManualNote('');

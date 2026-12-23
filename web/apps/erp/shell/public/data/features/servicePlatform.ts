@@ -1,21 +1,21 @@
 import {
-  BadgeCheck,
-  BarChart3,
-  BookOpen,
-  CalendarCheck,
-  CalendarClock,
-  ClipboardList,
-  Cpu,
-  FileText,
-  Headphones,
-  Layers,
-  LifeBuoy,
-  Plug,
-  Receipt,
-  Sparkles,
-  Ticket,
-  Workflow,
-  Zap,
+  BadgeCheckIcon,
+  BarChart3Icon,
+  BookOpenIcon,
+  CalendarCheckIcon,
+  CalendarClockIcon,
+  ClipboardListIcon,
+  CpuIcon,
+  FileTextIcon,
+  HeadphonesIcon,
+  LayersIcon,
+  LifeBuoyIcon,
+  PlugIcon,
+  ReceiptIcon,
+  SparklesIcon,
+  TicketIcon,
+  WorkflowIcon,
+  ZapIcon,
 } from 'lucide-react';
 import type { PublicFeatureDefinition } from './types';
 
@@ -26,7 +26,7 @@ export const SERVICE_PLATFORM_FEATURES: PublicFeatureDefinition[] = [
     summary: 'Track ticket deadlines by priority.',
     body: 'Each ticket gets a deadline based on its priority and service level agreement (SLA). Agents can check which tickets are nearing the deadline and escalate them.',
     category: 'service',
-    icon: LifeBuoy,
+    icon: LifeBuoyIcon,
     modules: ['support'],
     stage: 'ga',
     sections: [
@@ -56,7 +56,7 @@ export const SERVICE_PLATFORM_FEATURES: PublicFeatureDefinition[] = [
     summary: 'Keep customer replies and internal notes with each support ticket.',
     body: 'Review the conversation and previous decisions before replying or handing a ticket to another agent.',
     category: 'service',
-    icon: Headphones,
+    icon: HeadphonesIcon,
     modules: ['support'],
     stage: 'ga',
     sections: [
@@ -82,7 +82,7 @@ export const SERVICE_PLATFORM_FEATURES: PublicFeatureDefinition[] = [
     summary: 'Check orders, returns, and stock while reviewing a ticket.',
     body: 'Link a ticket to the customer’s order. Agents can review items and delivery details when answering questions about refunds or shipments.',
     category: 'service',
-    icon: Receipt,
+    icon: ReceiptIcon,
     modules: ['support'],
     stage: 'ga',
     sections: [
@@ -112,7 +112,7 @@ export const SERVICE_PLATFORM_FEATURES: PublicFeatureDefinition[] = [
     summary: 'Publish answers to common support questions.',
     body: 'Organize articles by topic so customers and agents can search them. Turn a resolved case into a guide for future requests.',
     category: 'service',
-    icon: BookOpen,
+    icon: BookOpenIcon,
     modules: ['knowledge', 'support'],
     stage: 'ga',
     sections: [
@@ -138,7 +138,7 @@ export const SERVICE_PLATFORM_FEATURES: PublicFeatureDefinition[] = [
     summary: 'Give developers versioned API references and integration guides.',
     body: 'Publish endpoint details, examples, and integration guides in the knowledge base. Update the reference when an API changes.',
     category: 'service',
-    icon: FileText,
+    icon: FileTextIcon,
     modules: ['knowledge'],
     stage: 'ga',
     sections: [
@@ -160,7 +160,7 @@ export const SERVICE_PLATFORM_FEATURES: PublicFeatureDefinition[] = [
     summary: 'Check available times and capacity before confirming a booking.',
     body: 'Set service capacity and table layouts so the booking calendar can show which tables, rooms, and time slots are available.',
     category: 'service',
-    icon: CalendarCheck,
+    icon: CalendarCheckIcon,
     modules: ['bookings'],
     stage: 'ga',
     sections: [
@@ -186,7 +186,7 @@ export const SERVICE_PLATFORM_FEATURES: PublicFeatureDefinition[] = [
     summary: 'Define the services customers can reserve, each with its own duration and resources.',
     body: 'Add each service to the booking catalog. Set how long it takes and which people, rooms, or equipment it requires.',
     category: 'service',
-    icon: CalendarClock,
+    icon: CalendarClockIcon,
     modules: ['bookings'],
     stage: 'ga',
     sections: [
@@ -216,7 +216,7 @@ export const SERVICE_PLATFORM_FEATURES: PublicFeatureDefinition[] = [
     summary: 'Manage events, ticket sales, and admission.',
     body: 'Create sessions, set prices for each ticket type, and track tickets from sale through check-in.',
     category: 'service',
-    icon: Ticket,
+    icon: TicketIcon,
     modules: ['bookings'],
     stage: 'ga',
     sections: [
@@ -242,7 +242,7 @@ export const SERVICE_PLATFORM_FEATURES: PublicFeatureDefinition[] = [
     summary: 'Choose which metrics each team or location sees.',
     body: 'Combine sales, inventory, finance, and HR data in charts and lists. Save a view for each role so store managers and finance teams can open different dashboards.',
     category: 'platform',
-    icon: BarChart3,
+    icon: BarChart3Icon,
     modules: ['analytics'],
     stage: 'ga',
     sections: [
@@ -264,7 +264,7 @@ export const SERVICE_PLATFORM_FEATURES: PublicFeatureDefinition[] = [
     summary: 'Group and filter transactions, then export or schedule reports.',
     body: 'Compare sales, inventory movements, and ledger entries by location or period. Save the report settings to reuse them at the next month-end close.',
     category: 'platform',
-    icon: FileText,
+    icon: FileTextIcon,
     modules: ['analytics'],
     stage: 'ga',
     sections: [
@@ -290,7 +290,7 @@ export const SERVICE_PLATFORM_FEATURES: PublicFeatureDefinition[] = [
     summary: 'Identify slow-moving items and excess inventory.',
     body: 'Compare stock movements across locations and review items flagged for unusual activity or long storage times. These alerts use rules. AI-assisted detection is planned.',
     category: 'platform',
-    icon: Sparkles,
+    icon: SparklesIcon,
     modules: ['analytics'],
     stage: 'beta',
     sections: [
@@ -316,7 +316,7 @@ export const SERVICE_PLATFORM_FEATURES: PublicFeatureDefinition[] = [
     summary: 'Use sales history to plan purchases and staffing.',
     body: 'Estimate demand by location using past sales and seasonal patterns. Review suggested order quantities and staffing needs as new sales data comes in.',
     category: 'platform',
-    icon: BarChart3,
+    icon: BarChart3Icon,
     modules: ['analytics'],
     stage: 'beta',
     sections: [
@@ -338,7 +338,7 @@ export const SERVICE_PLATFORM_FEATURES: PublicFeatureDefinition[] = [
     summary: 'Connect triggers, conditions, and actions on a canvas.',
     body: 'Start with an event in one module, then add steps in another. Set conditions to decide when each path runs.',
     category: 'platform',
-    icon: Workflow,
+    icon: WorkflowIcon,
     modules: ['workflow'],
     stage: 'ga',
     sections: [
@@ -360,7 +360,7 @@ export const SERVICE_PLATFORM_FEATURES: PublicFeatureDefinition[] = [
     summary: 'Start with a template for a recurring task.',
     body: 'Choose a template for a stock reminder or invoice follow-up. Make a copy, select the records it should use, and adjust the steps for your team.',
     category: 'platform',
-    icon: Layers,
+    icon: LayersIcon,
     modules: ['workflow'],
     stage: 'ga',
     sections: [
@@ -386,7 +386,7 @@ export const SERVICE_PLATFORM_FEATURES: PublicFeatureDefinition[] = [
     summary: 'Route requests by amount, role, or location.',
     body: 'Set the required approvers for each stage. Review who approved a request and when it moved to the next stage.',
     category: 'platform',
-    icon: BadgeCheck,
+    icon: BadgeCheckIcon,
     modules: ['workflow'],
     stage: 'ga',
     sections: [
@@ -412,7 +412,7 @@ export const SERVICE_PLATFORM_FEATURES: PublicFeatureDefinition[] = [
     summary: 'Review inputs, results, and errors for each workflow run.',
     body: 'Open a run to see what triggered it and which records it used. If it failed, check the result of each step to find where it stopped.',
     category: 'platform',
-    icon: ClipboardList,
+    icon: ClipboardListIcon,
     modules: ['workflow'],
     stage: 'ga',
     sections: [
@@ -438,7 +438,7 @@ export const SERVICE_PLATFORM_FEATURES: PublicFeatureDefinition[] = [
     summary: 'Notify external services when ERP records change.',
     body: 'Choose the events a service should receive and configure its webhook. Review delivery status and retry attempts for each notification.',
     category: 'platform',
-    icon: Zap,
+    icon: ZapIcon,
     modules: ['integrations', 'workflow'],
     stage: 'ga',
     sections: [
@@ -464,7 +464,7 @@ export const SERVICE_PLATFORM_FEATURES: PublicFeatureDefinition[] = [
     summary: 'Use documented endpoints and API keys to connect external applications.',
     body: 'Check the expected request and response for each endpoint. Set permissions for each API key according to the records its application needs.',
     category: 'platform',
-    icon: Plug,
+    icon: PlugIcon,
     modules: ['integrations'],
     stage: 'ga',
     sections: [
@@ -490,7 +490,7 @@ export const SERVICE_PLATFORM_FEATURES: PublicFeatureDefinition[] = [
     summary: 'Run custom server-side code in Linear ERP.',
     body: 'Deploy functions to transform data, apply business rules, or call external services. Linear ERP runs the functions within your workspace.',
     category: 'platform',
-    icon: Cpu,
+    icon: CpuIcon,
     modules: ['integrations'],
     stage: 'beta',
     sections: [

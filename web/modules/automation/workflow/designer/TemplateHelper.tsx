@@ -122,6 +122,7 @@ export function TemplateHelper({
   return (
     <div className={cn(RADIUS_CTRL, 'border border-edge bg-panel2/60')}>
       <button
+        tabIndex={0}
         type="button"
         onClick={() => setOpen((v) => !v)}
         className={cn(
@@ -146,6 +147,7 @@ export function TemplateHelper({
               <div className="flex flex-wrap gap-1">
                 {group.items.map((item) => (
                   <button
+                    tabIndex={0}
                     key={item.expr}
                     type="button"
                     title={item.expr}

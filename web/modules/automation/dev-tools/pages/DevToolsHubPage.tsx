@@ -1,4 +1,4 @@
-import { BookOpen, Wrench } from 'lucide-react';
+import { BookOpenIcon, WrenchIcon } from 'lucide-react';
 import { ErpPage } from '@erp/components/ErpPage';
 import { HubLink } from '@erp/components/HubParts';
 import { ErpGrid, ErpSection, ErpStack } from '@erp/components/PageKit';
@@ -37,14 +37,14 @@ function ToolLinks({
 export default function DevToolsHubPage() {
   return (
     <ErpPage
-      icon={Wrench}
+      icon={WrenchIcon}
       title="Developer tools"
       description="Everyday utilities for schedules, timestamps, and identifiers. They run entirely in your browser."
     >
       <ErpStack>
         <ErpSection
           title="Tools"
-          icon={Wrench}
+          icon={WrenchIcon}
           count={OPEN.length}
           description="Saved schedules, bookmarks, countdowns, pins, and history stay in this browser."
           padded
@@ -52,7 +52,7 @@ export default function DevToolsHubPage() {
         >
           <ToolLinks tools={OPEN} label="Developer tools" fit />
         </ErpSection>
-        <ErpSection title="Reference" icon={BookOpen} count={REFERENCE.length} padded landmark>
+        <ErpSection title="Reference" icon={BookOpenIcon} count={REFERENCE.length} padded landmark>
           <ToolLinks tools={REFERENCE} label="Reference guides" />
         </ErpSection>
       </ErpStack>

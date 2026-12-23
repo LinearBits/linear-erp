@@ -1,6 +1,15 @@
 import { useCallback, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Filter, LayoutGrid, Percent, Plus, Rows3, Shapes, Users, UsersRound } from 'lucide-react';
+import {
+  FilterIcon,
+  LayoutGridIcon,
+  PercentIcon,
+  PlusIcon,
+  Rows3Icon,
+  ShapesIcon,
+  UsersIcon,
+  UsersRoundIcon,
+} from 'lucide-react';
 import { EmptyState, Skeleton } from '@linearbits/sdk/ui';
 import { erpModulePath } from '@erp/erpPaths';
 import { countOf, formatCount, formatMoney, formatPercent, readTimeOf } from '@erp/kit/format';
@@ -112,12 +121,12 @@ export default function AudiencesPage() {
   const newGroupPath = `${erpModulePath('sales', 'customer-groups')}?new=1`;
   const newSegmentPath = `${erpModulePath('sales', 'customer-segments')}?new=1`;
   const newGroup = groupCreate ? (
-    <ButtonLink to={newGroupPath} icon={<Plus className="size-3.5" />}>
+    <ButtonLink to={newGroupPath} icon={<PlusIcon className="size-3.5" />}>
       New group
     </ButtonLink>
   ) : undefined;
   const newSegment = segmentCreate ? (
-    <ButtonLink to={newSegmentPath} icon={<Plus className="size-3.5" />}>
+    <ButtonLink to={newSegmentPath} icon={<PlusIcon className="size-3.5" />}>
       New segment
     </ButtonLink>
   ) : undefined;
@@ -125,14 +134,14 @@ export default function AudiencesPage() {
   const inactiveSegments = {
     onClear: showAll,
     clearLabel: 'Show inactive',
-    icon: <Shapes />,
+    icon: <ShapesIcon />,
     title: 'No active segments',
     hint: 'Every segment is inactive; show inactive segments to see them.',
   };
 
   return (
     <ErpPage
-      icon={Filter}
+      icon={FilterIcon}
       eyebrow="Sales"
       title="Groups and segments"
       description="Who gets a standing discount, and how customers cluster by what they buy."
@@ -184,7 +193,7 @@ export default function AudiencesPage() {
                 label="Active groups"
                 value={formatCount(activeGroups.length)}
                 hint={`${formatCount(groupRows.length)} in all`}
-                icon={UsersRound}
+                icon={UsersRoundIcon}
                 to={erpModulePath('sales', 'customer-groups')}
               />
             )}
@@ -201,14 +210,14 @@ export default function AudiencesPage() {
                     ? `${formatCount(outside)} in none`
                     : 'The customer total could not be read'
                 }
-                icon={Users}
+                icon={UsersIcon}
               />
             )}
             {groupsOn && (
               <StatTile
                 label="Best group discount"
                 value={formatPercent(bestDiscount, 2)}
-                icon={Percent}
+                icon={PercentIcon}
               />
             )}
             {segmentsOn && (
@@ -216,7 +225,7 @@ export default function AudiencesPage() {
                 label="Segments"
                 value={formatCount(segmentRows.length)}
                 hint={`${countOf(segmented, 'customer')} placed`}
-                icon={Shapes}
+                icon={ShapesIcon}
                 to={erpModulePath('sales', 'customer-segments')}
               />
             )}
@@ -242,7 +251,7 @@ export default function AudiencesPage() {
           {groupsOn && (
             <ErpSection
               title="Customer groups"
-              icon={UsersRound}
+              icon={UsersRoundIcon}
               count={groups.data ? shownGroups.length : undefined}
               actions={<SeeAll to={erpModulePath('sales', 'customer-groups')}>Manage</SeeAll>}
               bodyClassName="p-1.5"
@@ -262,7 +271,7 @@ export default function AudiencesPage() {
                 <NoMatches
                   onClear={showAll}
                   clearLabel="Show inactive"
-                  icon={<UsersRound />}
+                  icon={<UsersRoundIcon />}
                   title="No active customer groups"
                   hint="Every customer group is inactive; show inactive groups to see them."
                   bare
@@ -270,7 +279,7 @@ export default function AudiencesPage() {
               ) : shownGroups.length === 0 ? (
                 <EmptyState
                   className="py-6"
-                  icon={<UsersRound />}
+                  icon={<UsersRoundIcon />}
                   title="No customer groups"
                   hint="A group gives its members a standing discount; add one, then put customers in it."
                   action={newGroup}
@@ -294,7 +303,7 @@ export default function AudiencesPage() {
           {segmentsOn && (
             <ErpSection
               title="Segments"
-              icon={Shapes}
+              icon={ShapesIcon}
               count={segments.data ? shownSegments.length : undefined}
               actions={
                 <>
@@ -303,8 +312,8 @@ export default function AudiencesPage() {
                     value={segmentView}
                     onChange={setSegmentView}
                     options={[
-                      { value: 'cards', label: 'Cards', icon: LayoutGrid },
-                      { value: 'table', label: 'Table', icon: Rows3 },
+                      { value: 'cards', label: 'Cards', icon: LayoutGridIcon },
+                      { value: 'table', label: 'Table', icon: Rows3Icon },
                     ]}
                   />
                   <SeeAll to={erpModulePath('sales', 'customer-segments')}>Manage</SeeAll>
@@ -338,7 +347,7 @@ export default function AudiencesPage() {
                     segmentRows.length > 0
                       ? noMatchesEmpty(inactiveSegments)
                       : {
-                          icon: <Shapes />,
+                          icon: <ShapesIcon />,
                           title: 'No segments',
                           hint: 'Segments group customers by how they buy: their size and value show here.',
                           ...(newSegment ? { action: newSegment } : {}),
@@ -352,7 +361,7 @@ export default function AudiencesPage() {
               ) : shownSegments.length === 0 ? (
                 <EmptyState
                   className="py-6"
-                  icon={<Shapes />}
+                  icon={<ShapesIcon />}
                   title="No segments"
                   hint="Segments group customers by how they buy: their size and value show here."
                   action={newSegment}

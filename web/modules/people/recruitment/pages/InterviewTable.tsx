@@ -1,5 +1,5 @@
 import type { ComponentProps } from 'react';
-import { Link2, Link2Off } from 'lucide-react';
+import { Link2Icon, Link2OffIcon } from 'lucide-react';
 import { Btn, chromeText, cn } from '@linearbits/sdk/ui';
 import { formatDateTime, formatDecimal } from '@erp/kit/format';
 import { DataTable, type DataTableColumn } from '@erp/components/DataTable';
@@ -111,12 +111,12 @@ export function InterviewTable({
       render: (s) =>
         s.guestLinkEnabled ? (
           <span className="inline-flex items-center gap-1 text-ink2">
-            <Link2 aria-hidden="true" className="size-3.5 text-[var(--eh-ink)]" />
+            <Link2Icon aria-hidden="true" className="size-3.5 text-[var(--eh-ink)]" />
             On
           </span>
         ) : (
           <span className="inline-flex items-center gap-1 text-ink3">
-            <Link2Off aria-hidden="true" className="size-3.5" />
+            <Link2OffIcon aria-hidden="true" className="size-3.5" />
             Off
           </span>
         ),

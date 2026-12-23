@@ -9,7 +9,7 @@ import {
   type MouseEvent,
   type ReactNode,
 } from 'react';
-import { X } from 'lucide-react';
+import { XIcon } from 'lucide-react';
 import {
   cn,
   focusRing,
@@ -424,6 +424,7 @@ function WorkspaceDrawer({
         <div className="erp-rail__drawer-heading flex shrink-0 items-center justify-between gap-2 border-b border-border-default">
           <span className="text-sm font-semibold text-ink">Workspace navigation</span>
           <button
+            tabIndex={0}
             ref={closeButtonRef}
             type="button"
             aria-label="Close navigation menu"
@@ -434,7 +435,7 @@ function WorkspaceDrawer({
             )}
             onClick={close}
           >
-            <X aria-hidden="true" className="size-5" />
+            <XIcon aria-hidden="true" className="size-5" />
           </button>
         </div>
         {children(close)}

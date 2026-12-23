@@ -1,5 +1,5 @@
 import { Fragment, useMemo, useState, type ReactNode } from 'react';
-import { ChevronDown, ChevronRight } from 'lucide-react';
+import { ChevronDownIcon, ChevronRightIcon } from 'lucide-react';
 import { chromeText, cn, focusRing } from '@linearbits/sdk/ui';
 import { formatFieldValue, type ErpEntityField, type ErpRecord } from '@erp/kit/entity';
 import { formatGroupSubtotal, groupRecordsByField } from '@erp/kit/groupRows';
@@ -98,7 +98,7 @@ export function GroupedEntityTable({
         <tbody>
           {groups.map((group) => {
             const isCollapsed = collapsed.has(group.key);
-            const Chevron = isCollapsed ? ChevronRight : ChevronDown;
+            const Chevron = isCollapsed ? ChevronRightIcon : ChevronDownIcon;
             return (
               <Fragment key={group.key}>
                 <tr className="border-y border-edge/80 bg-panel2/55">
@@ -108,6 +108,7 @@ export function GroupedEntityTable({
                     className="px-[var(--erp-cell-x,0.75rem)] py-1.5 text-start"
                   >
                     <button
+                      tabIndex={0}
                       type="button"
                       aria-expanded={!isCollapsed}
                       onClick={() => toggleGroup(group.key)}

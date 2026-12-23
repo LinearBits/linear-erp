@@ -1,5 +1,5 @@
 import { useId, useState, type FormEvent } from 'react';
-import { CreditCard, Search } from 'lucide-react';
+import { CreditCardIcon, SearchIcon } from 'lucide-react';
 import { Btn, chromeText, cn, TextInput } from '@linearbits/sdk/ui';
 import { formatMoney } from '@erp/kit/format';
 import { ErpFormError } from '@erp/components/ErpFormError';
@@ -63,7 +63,7 @@ export function BalanceCheck({
         <Btn
           type="submit"
           variant="ghost"
-          icon={<Search className="size-3.5" />}
+          icon={<SearchIcon className="size-3.5" />}
           loading={busy}
           disabled={!code.trim()}
         >
@@ -85,7 +85,7 @@ export function BalanceCheck({
           <div className="erp-hero flex flex-col gap-2 rounded-[var(--radius)] border px-3 py-2.5">
             <div className="flex items-center gap-[var(--erp-gap,0.5rem)]">
               <span aria-hidden="true" className="erp-chip erp-chip--solid size-9">
-                <CreditCard className="size-4" />
+                <CreditCardIcon className="size-4" />
               </span>
               <div className="min-w-0 flex-1">
                 <p className={cn(chromeText.xs, 'truncate font-mono text-ink3')}>

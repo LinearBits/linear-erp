@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { Building2, Gauge, Landmark, Scale, Wallet } from 'lucide-react';
+import { Building2Icon, GaugeIcon, LandmarkIcon, ScaleIcon, WalletIcon } from 'lucide-react';
 import { chromeText, cn, Field, TextInput } from '@linearbits/sdk/ui';
 import { dayMediumLabel, isIsoDay, localIsoDay } from '@erp/kit/days';
 import { countOf, formatDecimal, formatList, formatMoney } from '@erp/kit/format';
@@ -71,7 +71,7 @@ export default function BalanceSheetPage() {
 
   return (
     <ErpPage
-      icon={Scale}
+      icon={ScaleIcon}
       eyebrow="Finance"
       title="Balance sheet"
       description="What the company owns and owes on a day, and the equity between them, from posted journals."
@@ -147,21 +147,21 @@ export default function BalanceSheetPage() {
         ) : (
           <KpiRow label="Balance sheet summary" busy={current.loading}>
             <StatTile
-              icon={Building2}
+              icon={Building2Icon}
               label="Total assets"
               value={money(num(sheet.total_assets))}
               change={change((s) => num(s.total_assets))}
               changeNote={changeNote}
             />
             <StatTile
-              icon={Landmark}
+              icon={LandmarkIcon}
               label="Total liabilities"
               value={money(num(sheet.total_liabilities))}
               change={change((s) => num(s.total_liabilities))}
               changeNote={changeNote}
             />
             <StatTile
-              icon={Wallet}
+              icon={WalletIcon}
               label="Equity"
               value={money(num(sheet.total_equity))}
               tone={num(sheet.total_equity) < 0 ? 'bad' : 'neutral'}
@@ -169,13 +169,13 @@ export default function BalanceSheetPage() {
               changeNote={changeNote}
             />
             <StatTile
-              icon={Scale}
+              icon={ScaleIcon}
               label="Working capital"
               value={money(num(sheet.total_current_assets) - num(sheet.total_current_liabilities))}
               hint="Current assets less current liabilities"
             />
             <StatTile
-              icon={Gauge}
+              icon={GaugeIcon}
               label="Current ratio"
               value={ratio === null ? '—' : formatDecimal(ratio, 2)}
               tone={ratio !== null && ratio < 1 ? 'warn' : 'neutral'}

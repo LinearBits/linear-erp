@@ -1,5 +1,5 @@
 import { useEffect, useSyncExternalStore } from 'react';
-import { CheckCircle2, CircleAlert, Loader2, X } from 'lucide-react';
+import { CheckCircle2Icon, CircleAlertIcon, Loader2Icon, XIcon } from 'lucide-react';
 import {
   STUDIO_TOAST_MS,
   dismissStudioToast,
@@ -10,9 +10,9 @@ import { tooltipProps } from '../app/useTooltip';
 import type { JSX } from 'react';
 
 const ICONS = {
-  working: Loader2,
-  success: CheckCircle2,
-  error: CircleAlert,
+  working: Loader2Icon,
+  success: CheckCircle2Icon,
+  error: CircleAlertIcon,
 } as const;
 
 export function StudioToastHost(): JSX.Element {
@@ -45,10 +45,11 @@ export function StudioToastHost(): JSX.Element {
               type="button"
               className="studio-toast__close"
               aria-label="Dismiss message"
+              tabIndex={0}
               {...tooltipProps('Dismiss')}
               onClick={() => dismissStudioToast(toast.id)}
             >
-              <X size={14} aria-hidden="true" />
+              <XIcon size={14} aria-hidden="true" />
             </button>
           ) : null}
         </div>

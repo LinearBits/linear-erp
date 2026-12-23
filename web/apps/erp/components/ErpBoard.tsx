@@ -7,7 +7,7 @@ import {
   type FocusEvent,
   type ReactNode,
 } from 'react';
-import { ChevronLeft, ChevronRight } from 'lucide-react';
+import { ChevronLeftIcon, ChevronRightIcon } from 'lucide-react';
 import {
   chromeText,
   cn,
@@ -129,6 +129,7 @@ function MoveTo({
         </select>
       </label>
       <button
+        tabIndex={!chosen ? -1 : 0}
         type="button"
         disabled={!chosen}
         className={cn(
@@ -350,6 +351,7 @@ export function ErpBoard<Item>({
               {folded ? (
                 <div className="flex flex-1 flex-col items-center gap-2 px-1 py-2">
                   <button
+                    tabIndex={0}
                     type="button"
                     onClick={() => toggleFoldColumn(column.id)}
                     aria-expanded={false}
@@ -360,7 +362,7 @@ export function ErpBoard<Item>({
                       'grid size-6 place-items-center rounded text-ink3 hover:bg-panel hover:text-ink pointer-coarse:size-11',
                     )}
                   >
-                    <ChevronRight aria-hidden="true" className="size-3.5 rtl:-scale-x-100" />
+                    <ChevronRightIcon aria-hidden="true" className="size-3.5 rtl:-scale-x-100" />
                   </button>
                   <span
                     aria-hidden="true"
@@ -407,6 +409,7 @@ export function ErpBoard<Item>({
                       {formatCount(cards.length)}
                     </span>
                     <button
+                      tabIndex={0}
                       type="button"
                       data-print="hide"
                       onClick={() => toggleFoldColumn(column.id)}
@@ -418,7 +421,7 @@ export function ErpBoard<Item>({
                         'grid size-5 shrink-0 place-items-center rounded text-ink3 hover:bg-panel hover:text-ink pointer-coarse:size-11',
                       )}
                     >
-                      <ChevronLeft aria-hidden="true" className="size-3 rtl:-scale-x-100" />
+                      <ChevronLeftIcon aria-hidden="true" className="size-3 rtl:-scale-x-100" />
                     </button>
                   </header>
                   {column.meta && (

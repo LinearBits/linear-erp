@@ -161,7 +161,9 @@ describe('FindReplaceDialog', () => {
     expect(locked).toContain(
       '1 match in 1 element. It is in a locked element, so Replace skips it.',
     );
-    expect(locked).toContain('<button type="button" class="button button--primary" disabled="">');
+    expect(locked).toMatch(
+      /<button(?: tabindex="(?:0|-1)")? type="button" class="button button--primary" disabled="">/,
+    );
     expect(render({ query: 'nights' })).not.toContain('disabled');
   });
 

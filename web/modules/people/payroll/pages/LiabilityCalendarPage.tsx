@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { CalendarClock, CalendarDays, Landmark } from 'lucide-react';
+import { CalendarClockIcon, CalendarDaysIcon, LandmarkIcon } from 'lucide-react';
 import { chromeText, cn, EmptyState, focusRing, Skeleton } from '@linearbits/sdk/ui';
 import { collectPages } from '@erp/kit/collectPages';
 import { countOf, formatMoney, monthLabel } from '@erp/kit/format';
@@ -173,7 +173,7 @@ export default function LiabilityCalendarPage() {
 
   return (
     <ErpPage
-      icon={CalendarClock}
+      icon={CalendarClockIcon}
       eyebrow="Payroll"
       title="Liabilities due"
       description="What payroll owes the tax office and benefit providers. Approving a run adds to it; remitting pays it over and posts the payment."
@@ -221,7 +221,7 @@ export default function LiabilityCalendarPage() {
         <ErpSection
           id="months"
           title={`Months of ${year}`}
-          icon={CalendarDays}
+          icon={CalendarDaysIcon}
           landmark
           padded
           description="Pick a month to narrow the runs and remittances below to it."
@@ -293,7 +293,7 @@ export default function LiabilityCalendarPage() {
         {!canRemit && totalOwed > 0 && (
           <EmptyState
             className="py-3"
-            icon={<Landmark />}
+            icon={<LandmarkIcon />}
             title="Remitting needs payroll payment access"
             hint="Someone who can pay payroll runs records remittances."
           />

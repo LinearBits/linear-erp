@@ -1,5 +1,13 @@
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
-import { Download, Lock, Maximize2, Minimize2, RefreshCw, Store, WifiOff } from 'lucide-react';
+import {
+  DownloadIcon,
+  LockIcon,
+  Maximize2Icon,
+  Minimize2Icon,
+  RefreshCwIcon,
+  StoreIcon,
+  WifiOffIcon,
+} from 'lucide-react';
 import { subscribeSessionUnauthorized } from '@linearbits/shared/api/sessionSignal';
 import { Btn, Chip, chromeText, cn, useToast } from '@linearbits/sdk/ui';
 import {
@@ -302,14 +310,14 @@ export default function PosTerminalPage() {
   const register = terminal?.registerName || '';
   const bar = (
     <>
-      <Store className="size-5 shrink-0 text-[var(--eh-ink)]" aria-hidden="true" />
+      <StoreIcon className="size-5 shrink-0 text-[var(--eh-ink)]" aria-hidden="true" />
       <span className="min-w-0 truncate text-base font-semibold text-ink">
         {register || hostInfo?.tenantName || 'Till'}
       </span>
       {(!online || fromDevice || awaiting) && (
         <Chip tone="warn" icon={null}>
           <span className="inline-flex items-center gap-1">
-            <WifiOff className="size-3" aria-hidden="true" /> Offline
+            <WifiOffIcon className="size-3" aria-hidden="true" /> Offline
           </span>
         </Chip>
       )}
@@ -318,7 +326,7 @@ export default function PosTerminalPage() {
         <Btn
           variant="quiet"
           className="min-h-10 pointer-coarse:min-h-11"
-          icon={<Download className="size-4" />}
+          icon={<DownloadIcon className="size-4" />}
           onClick={() => void handleInstall()}
         >
           Install as an app
@@ -328,7 +336,13 @@ export default function PosTerminalPage() {
         <Btn
           variant="quiet"
           className="min-h-10 pointer-coarse:min-h-11"
-          icon={full.active ? <Minimize2 className="size-4" /> : <Maximize2 className="size-4" />}
+          icon={
+            full.active ? (
+              <Minimize2Icon className="size-4" />
+            ) : (
+              <Maximize2Icon className="size-4" />
+            )
+          }
           onClick={full.toggle}
         >
           <span className="max-sm:sr-only">
@@ -344,7 +358,7 @@ export default function PosTerminalPage() {
           <Btn
             variant="ghost"
             className="min-h-10 pointer-coarse:min-h-11"
-            icon={<Lock className="size-4" />}
+            icon={<LockIcon className="size-4" />}
             onClick={() => void lock()}
           >
             Lock
@@ -371,7 +385,7 @@ export default function PosTerminalPage() {
           <Btn
             variant="primary"
             className="min-h-12 w-full"
-            icon={<RefreshCw className="size-4" />}
+            icon={<RefreshCwIcon className="size-4" />}
             onClick={retryBoot}
           >
             Try again

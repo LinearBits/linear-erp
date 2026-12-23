@@ -1,5 +1,5 @@
 import { useMemo, useRef, useState } from 'react';
-import { BookOpenText, CheckCheck, FileUp, Landmark } from 'lucide-react';
+import { BookOpenTextIcon, CheckCheckIcon, FileUpIcon, LandmarkIcon } from 'lucide-react';
 import { Btn, cn, Field, INPUT_CLS } from '@linearbits/sdk/ui';
 import type { ErpRecord } from '@erp/kit/entity';
 import { countOf, formatMoney } from '@erp/kit/format';
@@ -169,7 +169,7 @@ export default function BankReconciliationPage() {
 
   return (
     <ErpPage
-      icon={Landmark}
+      icon={LandmarkIcon}
       eyebrow="Finance"
       title="Bank reconciliation"
       description="Import a bank statement, then match each of its lines to the posted ledger line it is. What stays unmatched is the difference to explain."
@@ -188,7 +188,7 @@ export default function BankReconciliationPage() {
               />
               <Btn
                 variant="primary"
-                icon={<FileUp className="size-3.5" />}
+                icon={<FileUpIcon className="size-3.5" />}
                 onClick={() => fileRef.current?.click()}
                 disabled={actions.importing}
               >
@@ -232,7 +232,7 @@ export default function BankReconciliationPage() {
       ) : accounts.data && accountList.length === 0 ? (
         <ErpEmpty
           className="py-3"
-          icon={<Landmark />}
+          icon={<LandmarkIcon />}
           title="No bank or cash account"
           hint="Add an active asset account with the Cash & bank subtype in the chart of accounts, then reconcile it here."
           action={
@@ -315,7 +315,7 @@ export default function BankReconciliationPage() {
                       <Btn
                         size="xs"
                         variant="primary"
-                        icon={<CheckCheck className="size-3" />}
+                        icon={<CheckCheckIcon className="size-3" />}
                         disabled={busy.size > 0 && !actions.accepting}
                         loading={actions.accepting}
                         onClick={() => void actions.acceptAll()}
@@ -365,7 +365,7 @@ export default function BankReconciliationPage() {
                           clearLabel: 'Show all lines',
                         })
                       : {
-                          icon: <FileUp />,
+                          icon: <FileUpIcon />,
                           title: 'No statement lines in this period',
                           hint: canWrite
                             ? 'Import the bank statement as CSV: a date, a description, and an amount (or debit and credit columns).'
@@ -388,7 +388,7 @@ export default function BankReconciliationPage() {
                   loading={recon.loading}
                   failed={recon.error !== null}
                   empty={{
-                    icon: <BookOpenText />,
+                    icon: <BookOpenTextIcon />,
                     title: 'Nothing posted to this account in the period',
                     hint: 'Payments, expenses, and transfers through the account post here.',
                   }}

@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { ChevronDown, ChevronRight } from 'lucide-react';
+import { ChevronDownIcon, ChevronRightIcon } from 'lucide-react';
 import { chromeText, cn, focusRing } from '@linearbits/sdk/ui';
 import { CopyButton } from './CopyButton';
 
@@ -100,6 +100,7 @@ function JsonNode({
     return (
       <span>
         <button
+          tabIndex={0}
           type="button"
           onClick={() => setLocalExpanded((v) => !v)}
           aria-expanded={localExpanded}
@@ -109,9 +110,9 @@ function JsonNode({
           )}
         >
           {localExpanded ? (
-            <ChevronDown aria-hidden="true" className="size-3" />
+            <ChevronDownIcon aria-hidden="true" className="size-3" />
           ) : (
-            <ChevronRight aria-hidden="true" className="size-3" />
+            <ChevronRightIcon aria-hidden="true" className="size-3" />
           )}
           <span>{localExpanded ? '[' : `[… ${value.length}]`}</span>
         </button>
@@ -141,6 +142,7 @@ function JsonNode({
   return (
     <span>
       <button
+        tabIndex={0}
         type="button"
         onClick={() => setLocalExpanded((v) => !v)}
         aria-expanded={localExpanded}
@@ -150,9 +152,9 @@ function JsonNode({
         )}
       >
         {localExpanded ? (
-          <ChevronDown aria-hidden="true" className="size-3" />
+          <ChevronDownIcon aria-hidden="true" className="size-3" />
         ) : (
-          <ChevronRight aria-hidden="true" className="size-3" />
+          <ChevronRightIcon aria-hidden="true" className="size-3" />
         )}
         <span>{localExpanded ? '{' : `{… ${entries.length}}`}</span>
       </button>
@@ -214,6 +216,7 @@ export function JsonFormatter({
           {isComplex && (
             <>
               <button
+                tabIndex={0}
                 type="button"
                 onClick={() => setExpandAllToken((t) => t + 1)}
                 className={cn(
@@ -224,6 +227,7 @@ export function JsonFormatter({
                 Expand
               </button>
               <button
+                tabIndex={0}
                 type="button"
                 onClick={() => setCollapseAllToken((t) => t + 1)}
                 className={cn(

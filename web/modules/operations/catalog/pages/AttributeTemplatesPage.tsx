@@ -1,6 +1,6 @@
 import { useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Check, Plus, Shapes } from 'lucide-react';
+import { CheckIcon, PlusIcon, ShapesIcon } from 'lucide-react';
 import { Btn, Chip, chromeText, cn, focusRing, Skeleton, useToast } from '@linearbits/sdk/ui';
 import { erpModulePath } from '@erp/erpPaths';
 import { countOf, formatCount } from '@erp/kit/format';
@@ -100,7 +100,7 @@ export default function AttributeTemplatesPage() {
 
   return (
     <ErpPage
-      icon={Shapes}
+      icon={ShapesIcon}
       eyebrow="Catalog"
       title="Attribute templates"
       description="Start an attribute from a ready-made list of values. Its values then build variants."
@@ -136,7 +136,7 @@ export default function AttributeTemplatesPage() {
         <div ref={listRef} tabIndex={-1} className="outline-none">
           {shown.length === 0 ? (
             <ErpEmpty
-              icon={<Check />}
+              icon={<CheckIcon />}
               title="Every template is added"
               hint="Show the added ones again, or open Attribute values to change their values."
               action={
@@ -178,7 +178,7 @@ export default function AttributeTemplatesPage() {
                           to={`${erpModulePath('catalog', 'attributes')}?record=${encodeURIComponent(existingId)}`}
                           className={cn(focusRing, 'rounded-full')}
                         >
-                          <Chip tone="good" icon={<Check className="size-3" />}>
+                          <Chip tone="good" icon={<CheckIcon className="size-3" />}>
                             Added
                           </Chip>
                         </Link>
@@ -191,7 +191,7 @@ export default function AttributeTemplatesPage() {
                             (busy !== null && busy !== template.id) ||
                             !can('productattribute:create')
                           }
-                          icon={<Plus className="size-3.5" />}
+                          icon={<PlusIcon className="size-3.5" />}
                           onClick={() => void create(template)}
                         >
                           {busy === template.id ? 'Adding…' : 'Add'}

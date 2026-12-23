@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Mail, PackageOpen } from 'lucide-react';
+import { MailIcon, PackageOpenIcon } from 'lucide-react';
 import { Btn, chromeText, cn, focusRing, useToast } from '@linearbits/sdk/ui';
 import { erpModulePath } from '@erp/erpPaths';
 import { isoDayOf } from '@erp/kit/days';
@@ -108,7 +108,7 @@ export function OrderCard({
               variant="quiet"
               size="xs"
               loading={sending}
-              icon={<Mail className="size-3" />}
+              icon={<MailIcon className="size-3" />}
               onClick={() => void email()}
             >
               Email supplier
@@ -119,7 +119,7 @@ export function OrderCard({
               variant="quiet"
               size="xs"
               to={`${erpModulePath('inventory', 'receive')}?order=${encodeURIComponent(id)}`}
-              icon={<PackageOpen aria-hidden="true" className="size-3" />}
+              icon={<PackageOpenIcon aria-hidden="true" className="size-3" />}
             >
               Receive
             </ButtonLink>

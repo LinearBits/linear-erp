@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { LayoutGrid, LayoutTemplate, List } from 'lucide-react';
+import { LayoutGridIcon, LayoutTemplateIcon, ListIcon } from 'lucide-react';
 import { cn, EmptyState, RADIUS_SHELL, Skeleton, useToast } from '@linearbits/sdk/ui';
 import { erpModulePath } from '@erp/erpPaths';
 import { LoadFailed as RefreshFailed } from '@erp/components/CommerceBlocks';
@@ -49,8 +49,8 @@ const FILTER_VALUES: readonly TemplateFilter[] = FILTERS.map((f) => f.value);
 type TemplateView = 'cards' | 'list';
 const VIEWS: readonly TemplateView[] = ['cards', 'list'];
 const VIEW_OPTIONS: readonly ViewToggleOption<TemplateView>[] = [
-  { value: 'cards', label: 'Cards', icon: LayoutGrid },
-  { value: 'list', label: 'List', icon: List },
+  { value: 'cards', label: 'Cards', icon: LayoutGridIcon },
+  { value: 'list', label: 'List', icon: ListIcon },
 ];
 
 /** `/erp/workflow/templates`: starters to build a workflow from, opened in the designer. */
@@ -129,7 +129,7 @@ export default function TemplatesPage() {
 
   return (
     <ErpPage
-      icon={LayoutTemplate}
+      icon={LayoutTemplateIcon}
       eyebrow="Workflows"
       title="Templates"
       description="Start from a ready-made workflow, or install one from the LinearBits library into your workspace. Using a template creates a copy you can change; it starts off."
@@ -208,7 +208,7 @@ export default function TemplatesPage() {
         ) : shown.length === 0 ? (
           <EmptyState
             className="py-10"
-            icon={<LayoutTemplate />}
+            icon={<LayoutTemplateIcon />}
             title="No templates yet"
             hint="Templates your organization saves appear here, next to the built-in ones."
             action={<TextLink to={erpModulePath('workflow')}>Go to workflows</TextLink>}

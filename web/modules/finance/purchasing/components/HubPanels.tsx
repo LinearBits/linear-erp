@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { BarChart3, FileText, PackageCheck, Trophy } from 'lucide-react';
+import { BarChart3Icon, FileTextIcon, PackageCheckIcon, TrophyIcon } from 'lucide-react';
 import {
   Btn,
   Chip,
@@ -79,7 +79,7 @@ export function QuotesToAward({
   return (
     <ErpSection
       title={canAward ? 'Quotes to award' : 'Received quotes'}
-      icon={FileText}
+      icon={FileTextIcon}
       landmark
       count={loaded && !error ? groups.length : undefined}
       description={
@@ -100,7 +100,7 @@ export function QuotesToAward({
           <PanelSkeleton className="h-28" />
         ) : groups.length === 0 ? (
           <EmptyState
-            icon={<FileText />}
+            icon={<FileTextIcon />}
             title="No quotes waiting"
             hint="Quotations suppliers send back for an RFQ wait here to be compared and awarded."
             action={
@@ -181,7 +181,7 @@ export function QuotesToAward({
                               disabled={busy}
                               data-print="hide"
                               aria-label={`Award to ${supplierOf(q)}`}
-                              icon={<Trophy className="size-3" />}
+                              icon={<TrophyIcon className="size-3" />}
                               onClick={() => setAward(q)}
                             >
                               Award
@@ -239,7 +239,7 @@ export function TopSuppliers({
   return (
     <ErpSection
       title="Top suppliers"
-      icon={BarChart3}
+      icon={BarChart3Icon}
       count={loaded && !error ? top.length : undefined}
       description={loaded ? sampleNote : undefined}
       padded
@@ -319,7 +319,7 @@ export function LatestDeliveries({
   return (
     <ErpSection
       title="Latest deliveries"
-      icon={PackageCheck}
+      icon={PackageCheckIcon}
       count={receipts && !error ? receipts.length : undefined}
       description="The latest goods received against purchase orders."
       padded
@@ -331,7 +331,7 @@ export function LatestDeliveries({
         <Skeleton className="h-24" />
       ) : receipts.length === 0 ? (
         <EmptyState
-          icon={<PackageCheck />}
+          icon={<PackageCheckIcon />}
           title="Nothing received yet"
           hint="Goods received against purchase orders show here."
           action={
@@ -348,7 +348,7 @@ export function LatestDeliveries({
               className="flex items-center gap-2 rounded-[calc(var(--radius)-2px)] border border-edge bg-panel2 px-2.5 py-2"
             >
               <span aria-hidden="true" className="erp-chip size-7">
-                <PackageCheck className="size-3.5" />
+                <PackageCheckIcon className="size-3.5" />
               </span>
               <span className="min-w-0 flex-1">
                 <span className={cn(chromeText.sm, 'block truncate font-medium text-ink')}>

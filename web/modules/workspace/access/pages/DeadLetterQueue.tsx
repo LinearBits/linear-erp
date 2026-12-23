@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import { AlertTriangle, RotateCcw } from 'lucide-react';
+import { AlertTriangleIcon, RotateCcwIcon } from 'lucide-react';
 import { Btn, chromeText, cn, useToast } from '@linearbits/sdk/ui';
 import { callErpFunction } from '@erp-platform/api/client';
 import { useErpResource } from '@erp-platform/api/useErpResource';
@@ -71,7 +71,7 @@ export function DeadLetterQueue({
   return (
     <ErpSection
       title="Dead-letter queue"
-      icon={AlertTriangle}
+      icon={AlertTriangleIcon}
       count={deadLetters.data ? (deadLetters.data.total ?? deadItems.length) : undefined}
       description="Deliveries the ERP stopped retrying. Fix the receiving end, then retry."
       landmark
@@ -117,7 +117,7 @@ export function DeadLetterQueue({
                   disabled={retryingLogId !== null && retryingLogId !== item.id}
                   loading={retryingLogId === item.id}
                   aria-label={deadLetterRetryLabel(item)}
-                  icon={<RotateCcw className="size-3" />}
+                  icon={<RotateCcwIcon className="size-3" />}
                   onClick={() => item.id && void retryDeadLetter(item.id)}
                 >
                   Retry

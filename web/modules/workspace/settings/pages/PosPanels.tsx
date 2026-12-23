@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Monitor } from 'lucide-react';
+import { MonitorIcon } from 'lucide-react';
 import {
   Chip,
   chromeText,
@@ -202,14 +202,14 @@ export function TerminalConfigPanel({
           />
         ) : (
           <EmptyState
-            icon={<Monitor />}
+            icon={<MonitorIcon />}
             title="Register unavailable"
             hint="Choose a register from the current company."
           />
         )
       ) : !register ? (
         <EmptyState
-          icon={<Monitor />}
+          icon={<MonitorIcon />}
           title="No registers yet"
           hint="Add a register to see the settings its till loads."
           action={

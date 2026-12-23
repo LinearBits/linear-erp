@@ -14,7 +14,7 @@ import { CashSheet } from './TillSheets';
 
 vi.mock('./ApproverPicker', () => ({
   ApproverPicker: ({ onChange }: { onChange: (id: string) => void }) => (
-    <button type="button" onClick={() => onChange('emp-mona')}>
+    <button tabIndex={0} type="button" onClick={() => onChange('emp-mona')}>
       Mona
     </button>
   ),
@@ -538,7 +538,7 @@ function Till({ onClose }: { readonly onClose: () => void }) {
   return (
     <>
       {!open && (
-        <button type="button" onClick={() => setOpen(true)}>
+        <button tabIndex={0} type="button" onClick={() => setOpen(true)}>
           Return
         </button>
       )}

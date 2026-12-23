@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Activity, X } from 'lucide-react';
+import { ActivityIcon, XIcon } from 'lucide-react';
 import { Btn, chromeText, cn, EmptyState, Skeleton } from '@linearbits/sdk/ui';
 import { erpModulePath } from '@erp/erpPaths';
 import { dayAxisLabel, dayLongLabel, dayRangeLabel, daysBetween } from '@erp/kit/days';
@@ -215,7 +215,7 @@ export default function MovementFlowPage() {
 
   return (
     <ErpPage
-      icon={Activity}
+      icon={ActivityIcon}
       eyebrow="Inventory"
       title="Stock flow"
       description="How stock moved day by day: receipts, sales, transfers, returns and adjustments."
@@ -272,7 +272,7 @@ export default function MovementFlowPage() {
                 <Btn
                   variant="quiet"
                   size="xs"
-                  icon={<X className="size-3.5" />}
+                  icon={<XIcon className="size-3.5" />}
                   onClick={() => setProductId('')}
                 >
                   Every product
@@ -360,7 +360,7 @@ export default function MovementFlowPage() {
                     <Skeleton className="h-44" />
                   ) : rows.length === 0 ? (
                     <EmptyState
-                      icon={<Activity />}
+                      icon={<ActivityIcon />}
                       title="No stock moved in this period"
                       hint="Pick a longer period, or every product."
                       action={

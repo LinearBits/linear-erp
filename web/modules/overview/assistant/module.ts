@@ -1,4 +1,4 @@
-import { FileBarChart, Sparkles } from 'lucide-react';
+import { FileBarChartIcon, SparklesIcon } from 'lucide-react';
 import { defineModule } from '@linearbits/sdk';
 
 /**
@@ -15,7 +15,7 @@ export default defineModule({
   title: 'Assistant',
   description:
     'Ask about sales, cash, customers, stock and the ledger in plain words; answers come from your reports and say which ones.',
-  icon: Sparkles,
+  icon: SparklesIcon,
   category: 'Overview',
   order: 20,
   backendModules: ['ai'],
@@ -24,14 +24,14 @@ export default defineModule({
       path: '',
       title: 'Assistant',
       permission: 'ai:view',
-      icon: Sparkles,
+      icon: SparklesIcon,
       load: () => import('./pages/AssistantPage'),
     },
     {
       path: 'report',
       title: 'Reports in words',
       permission: 'ai:view',
-      icon: FileBarChart,
+      icon: FileBarChartIcon,
       load: () => import('./pages/ReportPage'),
     },
   ],

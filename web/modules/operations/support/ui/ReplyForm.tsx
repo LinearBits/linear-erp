@@ -1,5 +1,5 @@
 import { useId, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
-import { MessageSquare, Send } from 'lucide-react';
+import { MessageSquareIcon, SendIcon } from 'lucide-react';
 import { Btn, chromeText, cn, Field, TextArea, useToast } from '@linearbits/sdk/ui';
 import { createEntity } from '@erp-platform/api/client';
 import { invalidateErpResources } from '@erp-platform/api/useErpResource';
@@ -85,7 +85,13 @@ export function ReplyForm({ ticketId }: { readonly ticketId: string }) {
           type="submit"
           variant="primary"
           className="ms-auto"
-          icon={internal ? <MessageSquare className="size-3.5" /> : <Send className="size-3.5" />}
+          icon={
+            internal ? (
+              <MessageSquareIcon className="size-3.5" />
+            ) : (
+              <SendIcon className="size-3.5" />
+            )
+          }
           loading={sending}
           disabled={!body.trim()}
         >

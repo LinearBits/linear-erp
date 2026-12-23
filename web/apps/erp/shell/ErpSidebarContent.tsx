@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
-import { ChevronsDownUp, ChevronsUpDown, Home, LayoutGrid } from 'lucide-react';
+import { ChevronsDownUpIcon, ChevronsUpDownIcon, HomeIcon, LayoutGridIcon } from 'lucide-react';
 import {
   chromeText,
   cn,
@@ -308,6 +308,7 @@ export function ErpSidebarContent({
               <RailSearch {...searchProps} label="Find a screen" placeholder="Filter suites…" />
               {groups.length > 1 && (
                 <button
+                  tabIndex={0}
                   type="button"
                   aria-pressed={allFolded}
                   onClick={() =>
@@ -327,9 +328,9 @@ export function ErpSidebarContent({
                   )}
                 >
                   {allFolded ? (
-                    <ChevronsUpDown aria-hidden="true" className="size-3.5" />
+                    <ChevronsUpDownIcon aria-hidden="true" className="size-3.5" />
                   ) : (
-                    <ChevronsDownUp aria-hidden="true" className="size-3.5" />
+                    <ChevronsDownUpIcon aria-hidden="true" className="size-3.5" />
                   )}
                 </button>
               )}
@@ -405,7 +406,7 @@ export function ErpSidebarContent({
           <div className="flex flex-col gap-0.5">
             <RailLink
               label="Home"
-              icon={Home}
+              icon={HomeIcon}
               chord="h"
               href={ERP_PATHS.workspace}
               alias={ERP_PATHS.home}
@@ -418,7 +419,7 @@ export function ErpSidebarContent({
             {!isGuest && (
               <RailLink
                 label="Apps"
-                icon={LayoutGrid}
+                icon={LayoutGridIcon}
                 chord="a"
                 href={ERP_PATHS.apps}
                 exact

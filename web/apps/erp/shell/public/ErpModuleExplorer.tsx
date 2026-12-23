@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowRight, ArrowUpRight, Check, ChevronRight } from 'lucide-react';
+import { ArrowRightIcon, ArrowUpRightIcon, CheckIcon, ChevronRightIcon } from 'lucide-react';
 import { cn } from '@/lib/utils/cn';
 import { LandingSectionHeader } from '@/shell/landing/LandingPrimitives';
 import { ERP_PATHS } from '@erp/erpPaths';
@@ -30,7 +30,7 @@ export function ErpModuleExplorer() {
                 className="inline-flex items-center gap-1 text-sm font-semibold text-accent hover:underline"
               >
                 Full module catalog
-                <ArrowRight className="size-4" aria-hidden="true" />
+                <ArrowRightIcon className="size-4" aria-hidden="true" />
               </Link>
             }
           />
@@ -41,6 +41,7 @@ export function ErpModuleExplorer() {
             aria-label="Filter modules by domain"
           >
             <button
+              tabIndex={0}
               type="button"
               aria-pressed={category === 'all'}
               onClick={() => setCategory('all')}
@@ -55,6 +56,7 @@ export function ErpModuleExplorer() {
             </button>
             {PUBLIC_CATEGORIES.map((cat) => (
               <button
+                tabIndex={0}
                 key={cat.key}
                 type="button"
                 aria-pressed={category === cat.key}
@@ -90,7 +92,7 @@ export function ErpModuleExplorer() {
                           {mod.label}
                         </h3>
                       </span>
-                      <ArrowUpRight
+                      <ArrowUpRightIcon
                         className="size-3.5 shrink-0 text-foreground-lighter group-hover:text-accent"
                         aria-hidden="true"
                       />
@@ -100,7 +102,7 @@ export function ErpModuleExplorer() {
                   <ul className="flex flex-wrap gap-x-3 gap-y-1 border-t border-border-muted pt-2 text-[11px] text-foreground-light">
                     {mod.highlights.slice(0, 3).map((item) => (
                       <li key={item} className="inline-flex items-center gap-1">
-                        <Check className="size-3 shrink-0 text-accent" aria-hidden="true" />
+                        <CheckIcon className="size-3 shrink-0 text-accent" aria-hidden="true" />
                         <span>{item}</span>
                       </li>
                     ))}
@@ -140,7 +142,7 @@ export function ErpModuleExplorer() {
                       {sol.subtitle}
                     </p>
                   </div>
-                  <ChevronRight
+                  <ChevronRightIcon
                     className="mt-0.5 size-4 shrink-0 text-foreground-lighter group-hover:text-accent"
                     aria-hidden="true"
                   />

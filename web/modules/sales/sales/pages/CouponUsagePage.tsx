@@ -1,6 +1,14 @@
 import { useCallback, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { BadgePercent, Gauge, LineChart, Plus, Sparkles, Ticket, Wallet } from 'lucide-react';
+import {
+  BadgePercentIcon,
+  GaugeIcon,
+  LineChartIcon,
+  PlusIcon,
+  SparklesIcon,
+  TicketIcon,
+  WalletIcon,
+} from 'lucide-react';
 import { EmptyState, Skeleton } from '@linearbits/sdk/ui';
 import { erpModulePath } from '@erp/erpPaths';
 import { addDays, dayRangeLabel, localIsoDay } from '@erp/kit/days';
@@ -152,7 +160,7 @@ export default function CouponUsagePage() {
 
   return (
     <ErpPage
-      icon={BadgePercent}
+      icon={BadgePercentIcon}
       eyebrow="Sales"
       title="Coupon usage"
       description="Which codes are live, how close each is to its limit, and how often customers redeem them."
@@ -201,27 +209,27 @@ export default function CouponUsagePage() {
               label="Live codes"
               value={formatCount(byState.live)}
               hint={`${formatCount(byState.scheduled)} ${byState.scheduled === 1 ? 'starts' : 'start'} later`}
-              icon={Sparkles}
+              icon={SparklesIcon}
               tone="good"
             />
             <StatTile
               label="Redemptions"
               value={formatCount(redeemedTotal)}
               hint={windowLabel}
-              icon={Ticket}
+              icon={TicketIcon}
               spark={trend.length > 1 ? trend.map((p) => p.count) : undefined}
             />
             <StatTile
               label="Discount given"
               value={money(discountTotal)}
               hint={windowLabel}
-              icon={Wallet}
+              icon={WalletIcon}
             />
             <StatTile
               label="Near their limit"
               value={formatCount(nearCap)}
               hint="Live codes 80% used or more"
-              icon={Gauge}
+              icon={GaugeIcon}
               tone={nearCap > 0 ? 'warn' : 'neutral'}
             />
           </KpiStrip>
@@ -229,7 +237,7 @@ export default function CouponUsagePage() {
 
         <ErpSection
           title="Redemptions per day"
-          icon={LineChart}
+          icon={LineChartIcon}
           actions={<HeaderNote>{windowLabel}</HeaderNote>}
           padded
           landmark
@@ -256,7 +264,7 @@ export default function CouponUsagePage() {
           ) : (
             <EmptyState
               className="py-6"
-              icon={<Ticket />}
+              icon={<TicketIcon />}
               title="No coupons redeemed in this window"
               hint="A redemption is counted when checkout takes a code."
             />
@@ -360,7 +368,7 @@ export default function CouponUsagePage() {
                 filtered && rows.length > 0
                   ? noMatchesEmpty({
                       onClear: clearFilters,
-                      icon: <BadgePercent />,
+                      icon: <BadgePercentIcon />,
                       ...(show === 'all'
                         ? {
                             title: 'No codes redeemed in this window',
@@ -372,7 +380,7 @@ export default function CouponUsagePage() {
                           }),
                     })
                   : {
-                      icon: <BadgePercent />,
+                      icon: <BadgePercentIcon />,
                       title: 'No coupons yet',
                       hint: 'Add one under Coupons, or make a batch of codes.',
                       ...(mayCreate
@@ -380,7 +388,7 @@ export default function CouponUsagePage() {
                             action: (
                               <ButtonLink
                                 to={`${erpModulePath('sales', 'coupons')}?new=1`}
-                                icon={<Plus className="size-3.5" />}
+                                icon={<PlusIcon className="size-3.5" />}
                               >
                                 New coupon
                               </ButtonLink>

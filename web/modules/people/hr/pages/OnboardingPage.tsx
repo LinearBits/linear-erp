@@ -1,5 +1,11 @@
 import { useDeferredValue, useMemo } from 'react';
-import { ClipboardCheck, LayoutGrid, List, UserRound, Users } from 'lucide-react';
+import {
+  ClipboardCheckIcon,
+  LayoutGridIcon,
+  ListIcon,
+  UserRoundIcon,
+  UsersIcon,
+} from 'lucide-react';
 import { Chip, cn, EmptyState, Skeleton } from '@linearbits/sdk/ui';
 import { erpModulePath } from '@erp/erpPaths';
 import { addDays, localIsoDay } from '@erp/kit/days';
@@ -47,8 +53,8 @@ const FILTERS: readonly { readonly value: RosterFilter; readonly label: string }
 ];
 const LAYOUTS: readonly RosterLayout[] = ['list', 'grid'];
 const LAYOUT_OPTIONS: readonly ViewToggleOption<RosterLayout>[] = [
-  { value: 'list', label: 'List', icon: List },
-  { value: 'grid', label: 'Cards', icon: LayoutGrid },
+  { value: 'list', label: 'List', icon: ListIcon },
+  { value: 'grid', label: 'Cards', icon: LayoutGridIcon },
 ];
 const CHECKLIST_PANE = 'checklist';
 
@@ -152,7 +158,7 @@ export default function OnboardingPage() {
   ) : (
     <EmptyState
       className="py-12"
-      icon={<UserRound />}
+      icon={<UserRoundIcon />}
       title="Pick someone"
       hint="Choose a person from the staff list to see and work through their checklist."
     />
@@ -160,7 +166,7 @@ export default function OnboardingPage() {
 
   return (
     <ErpPage
-      icon={ClipboardCheck}
+      icon={ClipboardCheckIcon}
       eyebrow="HR"
       title="Onboarding"
       description="Everyone on staff, newest hires first, with their onboarding checklist. Pick a person to tick off or add steps."
@@ -291,7 +297,7 @@ export default function OnboardingPage() {
                       </div>
                     ) : roster.length === 0 ? (
                       <EmptyState
-                        icon={<Users />}
+                        icon={<UsersIcon />}
                         title="No one on staff"
                         hint="Add employees to start onboarding them."
                         action={

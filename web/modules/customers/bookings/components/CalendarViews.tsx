@@ -1,4 +1,4 @@
-import { CalendarSearch } from 'lucide-react';
+import { CalendarSearchIcon } from 'lucide-react';
 import { Btn, chromeText, cn, EmptyState, focusRing } from '@linearbits/sdk/ui';
 import { dayAxisLabel, dayLongLabel, dayOfMonthLabel, localHourOf } from '@erp/kit/days';
 import type { ErpRecord } from '@erp/kit/entity';
@@ -15,7 +15,7 @@ const START = 'appointment_start';
 function NothingShown({ onShowAll }: { readonly onShowAll: (() => void) | undefined }) {
   return (
     <EmptyState
-      icon={<CalendarSearch />}
+      icon={<CalendarSearchIcon />}
       title="No appointments to show"
       hint="Turn on free slots, or show all appointments."
       {...(onShowAll
@@ -139,6 +139,7 @@ export function WeekView({
         )}
       >
         <button
+          tabIndex={0}
           type="button"
           onClick={() => onOpenDay(day)}
           className={cn(

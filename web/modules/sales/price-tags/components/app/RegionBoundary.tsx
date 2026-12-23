@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { RotateCw, TriangleAlert } from 'lucide-react';
+import { RotateCwIcon, TriangleAlertIcon } from 'lucide-react';
 import { PanelBoundary } from '@erp/components/PanelBoundary';
 import './regionBoundary.css';
 import type { JSX } from 'react';
@@ -53,6 +53,7 @@ export function dialogFallback(
         >
           <RegionFallback name={`${name} dialog`} error={error} retry={retry}>
             <button
+              tabIndex={0}
               type="button"
               className="button button--small button--primary"
               autoFocus
@@ -128,7 +129,7 @@ export function RegionFallback({
 }): JSX.Element {
   return (
     <div className={`region-fallback${compact ? ' region-fallback--compact' : ''}`} role="alert">
-      <TriangleAlert
+      <TriangleAlertIcon
         size={compact ? 14 : 18}
         strokeWidth={2}
         className="region-fallback__icon"
@@ -143,12 +144,13 @@ export function RegionFallback({
       )}
       <div className="region-fallback__actions">
         <button
+          tabIndex={0}
           type="button"
           className="button button--small"
           onClick={retry}
           title="Draw this part of the studio again"
         >
-          <RotateCw size={14} aria-hidden="true" />
+          <RotateCwIcon size={14} aria-hidden="true" />
           Try again
         </button>
         {children}

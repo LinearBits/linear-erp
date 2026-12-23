@@ -1,6 +1,6 @@
 import { useParams } from 'react-router-dom';
 import { ReactFlowProvider } from '@xyflow/react';
-import { Workflow } from 'lucide-react';
+import { WorkflowIcon } from 'lucide-react';
 import { EmptyState, Skeleton } from '@linearbits/sdk/ui';
 import { erpModulePath } from '@erp/erpPaths';
 import { ErpPage } from '@erp/components/ErpPage';
@@ -31,7 +31,7 @@ export default function WorkflowDesignerPage() {
 
   const back = <TextLink to={erpModulePath('workflow')}>Back to workflows</TextLink>;
   return (
-    <ErpPage icon={Workflow} eyebrow="Workflows" title="Workflow designer" fill>
+    <ErpPage icon={WorkflowIcon} eyebrow="Workflows" title="Workflow designer" fill>
       <div className="flex flex-1 items-center justify-center p-8">
         {load.status === 'loading' ? (
           <div className="flex items-center gap-3" aria-busy="true">
@@ -47,7 +47,7 @@ export default function WorkflowDesignerPage() {
             className="w-full max-w-lg"
           />
         ) : (
-          <EmptyState icon={<Workflow />} title="This workflow does not exist" action={back} />
+          <EmptyState icon={<WorkflowIcon />} title="This workflow does not exist" action={back} />
         )}
       </div>
     </ErpPage>

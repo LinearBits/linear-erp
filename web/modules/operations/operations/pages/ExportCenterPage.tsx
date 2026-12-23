@@ -1,6 +1,6 @@
 import { useRef, useState, type FormEvent } from 'react';
 import { flushSync } from 'react-dom';
-import { Download, FileDown, SlidersHorizontal } from 'lucide-react';
+import { DownloadIcon, FileDownIcon, SlidersHorizontalIcon } from 'lucide-react';
 import {
   Btn,
   cn,
@@ -93,7 +93,7 @@ export default function ExportCenterPage() {
 
   return (
     <ErpPage
-      icon={FileDown}
+      icon={FileDownIcon}
       eyebrow="Operations"
       title="Export data"
       description="Download any list as CSV or JSON, with only the columns and rows you need."
@@ -110,7 +110,7 @@ export default function ExportCenterPage() {
         <ErpSection
           id="configure-export"
           title="Configure export"
-          icon={SlidersHorizontal}
+          icon={SlidersHorizontalIcon}
           description="Pick what to export and the format. Leave columns and filter blank for every column and row."
           landmark
           padded
@@ -188,7 +188,7 @@ export default function ExportCenterPage() {
                   type="submit"
                   variant="primary"
                   loading={busy}
-                  icon={<Download className="size-3.5" />}
+                  icon={<DownloadIcon className="size-3.5" />}
                 >
                   {busy ? 'Preparing download…' : 'Download export'}
                 </Btn>

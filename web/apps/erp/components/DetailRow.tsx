@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { Check, X } from 'lucide-react';
+import { CheckIcon, XIcon } from 'lucide-react';
 import { chromeText, cn } from '@linearbits/sdk/ui';
 import { CopyButton } from './CopyButton';
 
@@ -24,9 +24,9 @@ export function BooleanDot({
         )}
       >
         {value ? (
-          <Check className="size-2.5" strokeWidth={3.5} />
+          <CheckIcon className="size-2.5" strokeWidth={3.5} />
         ) : (
-          <X className="size-2.5" strokeWidth={3} />
+          <XIcon className="size-2.5" strokeWidth={3} />
         )}
       </span>
       <span className={cn(chromeText.xs, value ? 'font-medium text-ink' : 'text-ink3')}>

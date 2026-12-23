@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { CheckSquare, Square } from 'lucide-react';
+import { CheckSquareIcon, SquareIcon } from 'lucide-react';
 import { chromeText, cn } from '@linearbits/sdk/ui';
 import type { ArticleBlock } from './articleText';
 
@@ -47,9 +47,12 @@ export function ArticleBody({ blocks }: { readonly blocks: readonly ArticleBlock
               {item.kind === 'check' ? (
                 <span className="flex items-start gap-2">
                   {item.checked ? (
-                    <CheckSquare aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-good" />
+                    <CheckSquareIcon
+                      aria-hidden="true"
+                      className="mt-0.5 size-4 shrink-0 text-good"
+                    />
                   ) : (
-                    <Square aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-ink3" />
+                    <SquareIcon aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-ink3" />
                   )}
                   <span className={cn(item.checked && 'text-ink3 line-through')}>
                     <span className="sr-only">{item.checked ? 'Done: ' : 'To do: '}</span>

@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
-import { GraduationCap } from 'lucide-react';
+import { GraduationCapIcon } from 'lucide-react';
 import { Chip, chromeText, cn, focusRing, Meter, RADIUS_CTRL } from '@linearbits/sdk/ui';
 import { humanize } from '@erp/kit/entity';
 import { formatCount } from '@erp/kit/format';
@@ -65,7 +65,7 @@ function CourseCardItem({
             'grid size-8 shrink-0 place-items-center bg-[var(--eh-soft)] text-[var(--eh-ink)]',
           )}
         >
-          <GraduationCap className="size-4" />
+          <GraduationCapIcon className="size-4" />
         </span>
         <div className="min-w-0 flex-1">
           <CourseName card={card} className="block" />

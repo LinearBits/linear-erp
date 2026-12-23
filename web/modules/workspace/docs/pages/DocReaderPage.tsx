@@ -1,15 +1,15 @@
 import { useEffect, useMemo, useRef, useState, type Ref } from 'react';
 import { Navigate, useNavigate, useParams } from 'react-router-dom';
 import {
-  Bookmark,
-  BookOpen,
-  FileQuestion,
-  ListTree,
-  PanelLeftClose,
-  PanelLeftOpen,
-  PanelRightClose,
-  PanelRightOpen,
-  Search,
+  BookmarkIcon,
+  BookOpenIcon,
+  FileQuestionIcon,
+  ListTreeIcon,
+  PanelLeftCloseIcon,
+  PanelLeftOpenIcon,
+  PanelRightCloseIcon,
+  PanelRightOpenIcon,
+  SearchIcon,
   type LucideIcon,
 } from 'lucide-react';
 import {
@@ -86,6 +86,7 @@ function PaneButton({
 }) {
   return (
     <button
+      tabIndex={0}
       ref={ref}
       type="button"
       aria-label={label}
@@ -201,7 +202,7 @@ function Reader({ id }: { readonly id: string }) {
             size="sm"
             variant="ghost"
             className="lg:hidden"
-            icon={<ListTree aria-hidden="true" className="size-3.5" />}
+            icon={<ListTreeIcon aria-hidden="true" className="size-3.5" />}
             aria-expanded={showTree}
             aria-controls={TREE_ID}
             onClick={() => setTreeFor(showTree ? null : id)}
@@ -213,7 +214,7 @@ function Reader({ id }: { readonly id: string }) {
             variant="ghost"
             aria-pressed={bookmarked}
             icon={
-              <Bookmark
+              <BookmarkIcon
                 aria-hidden="true"
                 className={cn('size-3.5', bookmarked && 'fill-current')}
               />
@@ -227,7 +228,7 @@ function Reader({ id }: { readonly id: string }) {
               size="sm"
               loading={knowledge.publishing}
               disabled={!parsed}
-              icon={<BookOpen aria-hidden="true" className="size-3.5" />}
+              icon={<BookOpenIcon aria-hidden="true" className="size-3.5" />}
               onClick={publishToKnowledgeBase}
             >
               {knowledge.publishing ? 'Publishing…' : 'Add to Knowledge Base'}
@@ -236,7 +237,7 @@ function Reader({ id }: { readonly id: string }) {
           <ButtonLink
             to={docsPaths.search()}
             aria-keyshortcuts="/"
-            icon={<Search aria-hidden="true" className="size-3.5" />}
+            icon={<SearchIcon aria-hidden="true" className="size-3.5" />}
           >
             Search
           </ButtonLink>
@@ -264,7 +265,7 @@ function Reader({ id }: { readonly id: string }) {
               <PaneButton
                 ref={treeFocus.hideRef}
                 label={showTree ? 'Close contents' : 'Hide sidebar'}
-                icon={PanelLeftClose}
+                icon={PanelLeftCloseIcon}
                 expanded
                 controls={TREE_ID}
                 onClick={() => (showTree ? closeTree() : dockTree(false))}
@@ -280,7 +281,7 @@ function Reader({ id }: { readonly id: string }) {
             <PaneButton
               ref={treeFocus.showRef}
               label="Show sidebar"
-              icon={PanelLeftOpen}
+              icon={PanelLeftOpenIcon}
               expanded={false}
               controls={TREE_ID}
               onClick={() => dockTree(true)}
@@ -337,7 +338,7 @@ function Reader({ id }: { readonly id: string }) {
                         <PaneButton
                           ref={outlineFocus.hideRef}
                           label="Hide page outline"
-                          icon={PanelRightClose}
+                          icon={PanelRightCloseIcon}
                           expanded
                           controls={OUTLINE_ID}
                           onClick={() => showOutline(false)}
@@ -349,7 +350,7 @@ function Reader({ id }: { readonly id: string }) {
                     <PaneButton
                       ref={outlineFocus.showRef}
                       label="Show page outline"
-                      icon={PanelRightOpen}
+                      icon={PanelRightOpenIcon}
                       expanded={false}
                       onClick={() => showOutline(true)}
                       className="border border-edge bg-panel"
@@ -376,7 +377,7 @@ export default function DocReaderPage() {
       <ErpPage title="Doc not found">
         <div className="flex flex-1 items-center justify-center p-[calc(var(--erp-section-gap,1.25rem)*1.5)]">
           <EmptyState
-            icon={<FileQuestion />}
+            icon={<FileQuestionIcon />}
             title="There is no doc at this address"
             hint="It may have moved. Search the docs or start from the library."
             action={

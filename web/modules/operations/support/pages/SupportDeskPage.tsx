@@ -1,12 +1,12 @@
 import { useMemo } from 'react';
 import { Link } from 'react-router-dom';
 import {
-  AlarmClock,
-  ArrowUpCircle,
-  Flame,
-  Inbox,
-  LifeBuoy,
-  Timer,
+  AlarmClockIcon,
+  ArrowUpCircleIcon,
+  FlameIcon,
+  InboxIcon,
+  LifeBuoyIcon,
+  TimerIcon,
   type LucideIcon,
 } from 'lucide-react';
 import {
@@ -212,34 +212,34 @@ export default function SupportDeskPage() {
       label: 'Open',
       value: formatCount(stats.open),
       hint: 'Waiting for a first answer',
-      icon: Inbox,
+      icon: InboxIcon,
       tone: stats.open > 0 ? 'warn' : undefined,
     },
     {
       label: 'Escalated',
       value: formatCount(stats.escalated),
       hint: 'Handed up',
-      icon: ArrowUpCircle,
+      icon: ArrowUpCircleIcon,
     },
     {
       label: 'High or urgent',
       value: formatCount(stats.urgent),
       hint: 'Still open',
-      icon: Flame,
+      icon: FlameIcon,
       tone: stats.urgent > 0 ? 'bad' : undefined,
     },
     {
       label: 'Older than 2 days',
       value: formatCount(stats.stale),
       hint: 'Open or escalated',
-      icon: AlarmClock,
+      icon: AlarmClockIcon,
       tone: stats.stale > 0 ? 'bad' : undefined,
     },
     {
       label: 'Time to resolve',
       value: resolveTimeLabel(stats.medianResolveHours),
       hint: `Median of the latest ${formatCount(stats.resolved + stats.closed)} done`,
-      icon: Timer,
+      icon: TimerIcon,
       tone: 'good',
     },
   ];
@@ -257,9 +257,9 @@ export default function SupportDeskPage() {
 
   if (!kind) {
     return (
-      <ErpPage icon={LifeBuoy} eyebrow="Support" title="Support desk">
+      <ErpPage icon={LifeBuoyIcon} eyebrow="Support" title="Support desk">
         <EmptyState
-          icon={<LifeBuoy />}
+          icon={<LifeBuoyIcon />}
           title="No support desk here"
           hint="Turn on help-desk tickets or customer cases for this workspace, or ask for access to them."
         />
@@ -273,7 +273,7 @@ export default function SupportDeskPage() {
 
   return (
     <ErpPage
-      icon={LifeBuoy}
+      icon={LifeBuoyIcon}
       eyebrow="Support"
       title="Support desk"
       description={`${kind.label} by status. Drag a card, or use its Move menu, to escalate, resolve or close it.`}

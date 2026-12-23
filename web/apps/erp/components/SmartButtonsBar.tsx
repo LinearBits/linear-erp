@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
-import { ChevronRight, Ellipsis, type LucideIcon } from 'lucide-react';
+import { ChevronRightIcon, EllipsisIcon, type LucideIcon } from 'lucide-react';
 import { chromeText, cn, focusRing, RADIUS_CTRL, Skeleton } from '@linearbits/sdk/ui';
 import { hueForCategory } from '@linearbits/sdk';
 import type { RelatedSurface } from '@erp/kit/entityViews';
@@ -85,6 +85,7 @@ export function SmartButtonsBar({
         }
         return (
           <button
+            tabIndex={0}
             key={item.key}
             type="button"
             data-erp-hue={item.hue}
@@ -100,7 +101,7 @@ export function SmartButtonsBar({
         <ErpMenu
           label="More related screens"
           align="end"
-          icon={<Ellipsis aria-hidden="true" className="size-4" />}
+          icon={<EllipsisIcon aria-hidden="true" className="size-4" />}
           text={`+${overflow.length}`}
         >
           {(close) => (
@@ -125,10 +126,11 @@ export function SmartButtonsBar({
                             {item.value}
                           </span>
                         )}
-                        <ChevronRight aria-hidden="true" className="size-3 text-ink3" />
+                        <ChevronRightIcon aria-hidden="true" className="size-3 text-ink3" />
                       </Link>
                     ) : (
                       <button
+                        tabIndex={0}
                         type="button"
                         onClick={() => {
                           close();
@@ -236,7 +238,7 @@ export function EntitySmartButtons({
           <ErpMenu
             label="More related screens"
             align="end"
-            icon={<Ellipsis aria-hidden="true" className="size-4" />}
+            icon={<EllipsisIcon aria-hidden="true" className="size-4" />}
             text={`+${overflow.length}`}
           >
             {(close) => (
@@ -256,7 +258,7 @@ export function EntitySmartButtons({
                       >
                         <Icon aria-hidden="true" className="size-3.5 shrink-0 text-ink3" />
                         <span className="min-w-0 flex-1 truncate">{item.surface.title}</span>
-                        <ChevronRight aria-hidden="true" className="size-3 text-ink3" />
+                        <ChevronRightIcon aria-hidden="true" className="size-3 text-ink3" />
                       </Link>
                     </li>
                   );

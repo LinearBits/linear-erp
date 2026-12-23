@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import { Building2, Lock, SlidersHorizontal } from 'lucide-react';
+import { Building2Icon, LockIcon, SlidersHorizontalIcon } from 'lucide-react';
 import { EmptyState } from '@linearbits/sdk/ui';
 import { erpModulePath } from '@erp/erpPaths';
 import { useErpCan, useErpCompanyId } from '@erp/hooks/useErpSession';
@@ -47,32 +47,32 @@ export default function ModuleConfigPage() {
 
   return (
     <ErpPage
-      icon={SlidersHorizontal}
+      icon={SlidersHorizontalIcon}
       eyebrow="Settings"
       title={requested ? `${requested.title} settings` : 'Module settings'}
     >
       {!companyId ? (
         <EmptyState
-          icon={<Building2 />}
+          icon={<Building2Icon />}
           title="Choose a company"
           hint="Module settings apply to the company selected in your workspace."
         />
       ) : moduleCode && !requested ? (
         <EmptyState
-          icon={<SlidersHorizontal />}
+          icon={<SlidersHorizontalIcon />}
           title="Module settings not found"
           action={<ButtonLink to={configurationPath()}>Browse module settings</ButtonLink>}
         />
       ) : requested && !canReadModuleSettings(requested.category, can) ? (
         <EmptyState
-          icon={<Lock />}
+          icon={<LockIcon />}
           title="You don't have access to these settings"
           hint="Ask a workspace administrator for access to this configuration."
           action={<ButtonLink to={configurationPath()}>Browse module settings</ButtonLink>}
         />
       ) : requested ? (
         <AppOffState
-          icon={<SlidersHorizontal />}
+          icon={<SlidersHorizontalIcon />}
           title={`${requested.title} is disabled`}
           hint="Enable this app in your workspace to configure it."
         />
@@ -83,12 +83,12 @@ export default function ModuleConfigPage() {
             to: configurationPath(schema.category),
             label: schema.title,
             description: schema.description,
-            icon: SlidersHorizontal,
+            icon: SlidersHorizontalIcon,
           }))}
         />
       ) : (
         <AppOffState
-          icon={<SlidersHorizontal />}
+          icon={<SlidersHorizontalIcon />}
           title="No module settings available"
           hint="Available settings depend on the apps in your workspace and your role."
         />
@@ -115,7 +115,7 @@ function ModuleSettingsEditor({
 
   return (
     <ErpPage
-      icon={SlidersHorizontal}
+      icon={SlidersHorizontalIcon}
       eyebrow="Settings"
       title={`${schema.title} settings`}
       description={schema.description}

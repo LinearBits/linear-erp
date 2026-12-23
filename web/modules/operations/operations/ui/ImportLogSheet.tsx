@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { CheckCircle2 } from 'lucide-react';
+import { CheckCircle2Icon } from 'lucide-react';
 import { chromeText, cn, EmptyState, Skeleton } from '@linearbits/sdk/ui';
 import { erpModulePath } from '@erp/erpPaths';
 import type { ErpRecord } from '@erp/kit/entity';
@@ -60,7 +60,7 @@ export function ImportLogSheet({
         </ErpStack>
       ) : errors.length === 0 ? (
         <EmptyState
-          icon={<CheckCircle2 />}
+          icon={<CheckCircle2Icon />}
           title="No log kept"
           hint="This import saved no rows left out."
         />

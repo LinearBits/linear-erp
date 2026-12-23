@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { FilePlus2, KanbanSquare, ScrollText, Table2 } from 'lucide-react';
+import { FilePlus2Icon, KanbanSquareIcon, ScrollTextIcon, Table2Icon } from 'lucide-react';
 import { EmptyState, useToast } from '@linearbits/sdk/ui';
 import { erpModulePath } from '@erp/erpPaths';
 import { localIsoDay } from '@erp/kit/days';
@@ -167,7 +167,7 @@ export default function PipelinePage() {
 
   return (
     <ErpPage
-      icon={KanbanSquare}
+      icon={KanbanSquareIcon}
       eyebrow="Sales"
       title="Pipeline"
       description="Quotations and sales orders by stage. Drag a card, or pick a stage from its menu, to run that step; the server checks every move."
@@ -224,7 +224,7 @@ export default function PipelinePage() {
               <ButtonLink
                 to={erpModulePath('sales', spec.surface)}
                 variant="quiet"
-                icon={<Table2 className="size-3.5" />}
+                icon={<Table2Icon className="size-3.5" />}
               >
                 Table view
               </ButtonLink>
@@ -333,14 +333,14 @@ export default function PipelinePage() {
           <NoMatches
             onClear={() => setClosed('1', { push: true })}
             clearLabel="Show all stages"
-            icon={<ScrollText />}
+            icon={<ScrollTextIcon />}
             title={`No open ${noun}s`}
             hint={`Every ${noun} on the board is in a closed stage.`}
           />
         )}
         {!loading && !board.error && items.length === 0 && onBoard === 0 && (
           <EmptyState
-            icon={<ScrollText />}
+            icon={<ScrollTextIcon />}
             title={kind === 'quotations' ? 'No quotations yet' : 'No sales orders yet'}
             hint={
               kind === 'quotations'
@@ -353,7 +353,7 @@ export default function PipelinePage() {
                   <ButtonLink
                     to={erpModulePath('sales', 'compose')}
                     variant="primary"
-                    icon={<FilePlus2 className="size-3.5" />}
+                    icon={<FilePlus2Icon className="size-3.5" />}
                   >
                     New document
                   </ButtonLink>

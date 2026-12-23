@@ -126,7 +126,7 @@ describe('PanelBoundary', () => {
       const [on, setOn] = useState(false);
       if (on) throw new Error('chart exploded');
       return (
-        <button type="button" onClick={() => setOn(true)}>
+        <button tabIndex={0} type="button" onClick={() => setOn(true)}>
           Show chart
         </button>
       );
@@ -166,6 +166,7 @@ describe('PanelBoundary', () => {
       if (mode === 'text') return <p>Chart drawn</p>;
       return (
         <button
+          tabIndex={0}
           type="button"
           onClick={() => {
             mode = 'crash';
@@ -180,7 +181,9 @@ describe('PanelBoundary', () => {
       <section className="erp-section">
         <header className="erp-section__head">
           <h2>
-            <button type="button">Pipeline</button>
+            <button tabIndex={0} type="button">
+              Pipeline
+            </button>
           </h2>
         </header>
         <div className="erp-section__body">
@@ -222,7 +225,7 @@ describe('PanelBoundary', () => {
     render(
       <PanelBoundary
         fallback={(retry, error) => (
-          <button type="button" onClick={retry}>
+          <button tabIndex={0} type="button" onClick={retry}>
             {`Reload (${error.message})`}
           </button>
         )}

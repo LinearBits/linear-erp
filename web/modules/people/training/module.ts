@@ -1,4 +1,4 @@
-import { GraduationCap, LayoutDashboard } from 'lucide-react';
+import { GraduationCapIcon, LayoutDashboardIcon } from 'lucide-react';
 import { callForRecord, saveStatus } from '@erp/components/entityActions';
 import { defineEntitySurface } from '@erp/kit/entity';
 import { defineModule } from '@linearbits/sdk';
@@ -16,7 +16,7 @@ export default defineModule({
   suite: 'people',
   title: 'Training',
   description: 'Courses and the employees assigned to them.',
-  icon: GraduationCap,
+  icon: GraduationCapIcon,
   category: 'People',
   order: 60,
   pages: [
@@ -24,7 +24,7 @@ export default defineModule({
       path: '',
       title: 'Training hub',
       permission: 'training_courses:view',
-      icon: LayoutDashboard,
+      icon: LayoutDashboardIcon,
       load: () => import('./pages/TrainingHubPage'),
     },
   ],

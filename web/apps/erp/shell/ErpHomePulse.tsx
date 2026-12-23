@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { ArrowRight, type LucideIcon } from 'lucide-react';
+import { ArrowRightIcon, type LucideIcon } from 'lucide-react';
 import { hueForCategory } from '@linearbits/sdk';
 import { chromeText, cn, focusRing } from '@linearbits/sdk/ui';
 import { ErpGrid } from '@erp/components/PageKitLayout';
@@ -46,7 +46,7 @@ export function ErpHomePulse({
           )}
         >
           {action}
-          <ArrowRight aria-hidden="true" className="size-3.5 shrink-0 rtl:-scale-x-100" />
+          <ArrowRightIcon aria-hidden="true" className="size-3.5 shrink-0 rtl:-scale-x-100" />
         </ErpScreenLink>
       </header>
       <ErpGrid fit min="13rem" className="erp-home-pulse__grid">

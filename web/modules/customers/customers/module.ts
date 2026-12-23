@@ -1,4 +1,10 @@
-import { Globe, LayoutDashboard, Sparkles, UserRound, Users } from 'lucide-react';
+import {
+  GlobeIcon,
+  LayoutDashboardIcon,
+  SparklesIcon,
+  UserRoundIcon,
+  UsersIcon,
+} from 'lucide-react';
 import { defineEntitySurface } from '@erp/kit/entity';
 import { defineModule } from '@linearbits/sdk';
 import { INTERACTION_CHANNELS, INTERACTION_DIRECTIONS } from './lib/customer360';
@@ -13,7 +19,7 @@ export default defineModule({
   suite: 'crm-ops',
   title: 'Customers',
   description: 'Customer contacts, account balances, and credit terms.',
-  icon: Users,
+  icon: UsersIcon,
   category: 'Customers',
   order: 10,
   pages: [
@@ -21,21 +27,21 @@ export default defineModule({
       path: '',
       title: 'Overview',
       permission: 'customers:view',
-      icon: LayoutDashboard,
+      icon: LayoutDashboardIcon,
       load: () => import('./pages/CustomersHubPage'),
     },
     {
       path: 'insights',
       title: 'Customer insights',
       permission: 'customers:view',
-      icon: Sparkles,
+      icon: SparklesIcon,
       load: () => import('./pages/CustomerInsightsPage'),
     },
     {
       path: 'profile',
       title: 'Customer profile',
       permission: 'customers:view',
-      icon: UserRound,
+      icon: UserRoundIcon,
       nav: false,
       load: () => import('./pages/CustomerProfilePage'),
     },
@@ -43,7 +49,7 @@ export default defineModule({
       path: 'portal',
       title: 'Customer portal',
       permission: 'customers:view',
-      icon: Globe,
+      icon: GlobeIcon,
       load: () => import('./pages/CustomerPortalPage'),
     },
   ],

@@ -1,5 +1,5 @@
 import { useCallback, useDeferredValue, useMemo, useState } from 'react';
-import { CalendarRange, PiggyBank, Plus, Target } from 'lucide-react';
+import { CalendarRangeIcon, PiggyBankIcon, PlusIcon, TargetIcon } from 'lucide-react';
 import { announce, Chip, chromeText, cn, EmptyState } from '@linearbits/sdk/ui';
 import { localIsoDay } from '@erp/kit/days';
 import { countOf, currencyMinorUnits, formatMoney } from '@erp/kit/format';
@@ -125,7 +125,7 @@ export default function BudgetPlannerPage() {
 
   return (
     <ErpPage
-      icon={CalendarRange}
+      icon={CalendarRangeIcon}
       eyebrow="Budgeting"
       title="Budget planner"
       description="Plan a budget month by month for each account, then follow it against the posted books and a forecast of the year."
@@ -138,7 +138,7 @@ export default function BudgetPlannerPage() {
             size="sm"
             variant="quiet"
             to={budgetingPath('budget-vs-actual', `year=${year}`)}
-            icon={<Target className="size-3.5" />}
+            icon={<TargetIcon className="size-3.5" />}
           >
             Against actual
           </ButtonLink>
@@ -165,7 +165,7 @@ export default function BudgetPlannerPage() {
         <ErpStack>
           {budgetsStale}
           <ErpEmpty
-            icon={<PiggyBank />}
+            icon={<PiggyBankIcon />}
             title="No budgets yet"
             hint="Create a budget for a fiscal year, then plan its months here."
             action={
@@ -303,7 +303,7 @@ export default function BudgetPlannerPage() {
           <ErpSection
             id="plan"
             title={`Plan for ${year}`}
-            icon={CalendarRange}
+            icon={CalendarRangeIcon}
             landmark
             count={lines.data && accounts.data ? rows.length : undefined}
             description="A month holds one draft line per account; approved and locked lines are read only. Typing a yearly total spreads it evenly over the months."
@@ -349,7 +349,7 @@ export default function BudgetPlannerPage() {
             ) : rows.length === 0 ? (
               <EmptyState
                 className="py-8"
-                icon={<Plus />}
+                icon={<PlusIcon />}
                 title="Nothing planned for these accounts"
                 hint={
                   canCreate

@@ -1,11 +1,11 @@
-import { LayoutGrid } from 'lucide-react';
+import { LayoutGridIcon } from 'lucide-react';
 import { appLink } from '../../dashboard/navLink';
 
 export function EmptySheet() {
   return (
     <div className="sheet-preview__empty">
       <span className="sheet-preview__empty-icon" aria-hidden="true">
-        <LayoutGrid size={22} />
+        <LayoutGridIcon size={22} />
       </span>
       <h3>Nothing to print yet</h3>
       <p>

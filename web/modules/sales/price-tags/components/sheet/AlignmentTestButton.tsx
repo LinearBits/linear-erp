@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Crosshair, Loader2 } from 'lucide-react';
+import { CrosshairIcon, Loader2Icon } from 'lucide-react';
 import type { SheetConfig, SheetPreset } from '../../types';
 import { downloadBlob, timestampSuffix } from '../../lib/download';
 import { useProjectStore } from '../../store/projectStore';
@@ -79,6 +79,7 @@ export function AlignmentTestButton({
   return (
     <>
       <button
+        tabIndex={working ? -1 : 0}
         type="button"
         className={className}
         disabled={working}
@@ -87,9 +88,9 @@ export function AlignmentTestButton({
         onClick={() => void download()}
       >
         {working ? (
-          <Loader2 size={13} className="sheet-spin" aria-hidden="true" />
+          <Loader2Icon size={13} className="sheet-spin" aria-hidden="true" />
         ) : (
-          <Crosshair size={13} aria-hidden="true" />
+          <CrosshairIcon size={13} aria-hidden="true" />
         )}
         {label}
       </button>

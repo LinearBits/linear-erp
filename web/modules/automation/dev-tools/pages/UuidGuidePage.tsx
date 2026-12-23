@@ -1,4 +1,4 @@
-import { Fingerprint } from 'lucide-react';
+import { FingerprintIcon } from 'lucide-react';
 import { ButtonLink } from '@erp/components/ButtonLink';
 import { ErpPage } from '@erp/components/ErpPage';
 import { erpModulePath } from '@erp/erpPaths';
@@ -16,7 +16,7 @@ export default function UuidGuidePage() {
       actions={
         <ButtonLink
           to={erpModulePath(DEV_TOOLS_MODULE_ID, TOOLS.uuid.path)}
-          icon={<Fingerprint aria-hidden="true" className="size-3.5" />}
+          icon={<FingerprintIcon aria-hidden="true" className="size-3.5" />}
         >
           Open {TOOLS.uuid.title}
         </ButtonLink>

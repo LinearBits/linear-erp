@@ -1,4 +1,4 @@
-import { Copy } from 'lucide-react';
+import { CopyIcon } from 'lucide-react';
 import { Btn, Field, Hint, TextInput, useToast } from '@linearbits/sdk/ui';
 import { useErpResource } from '@erp-platform/api/useErpResource';
 import { ButtonLink } from '@erp/components/ButtonLink';
@@ -102,7 +102,7 @@ export function RulePicker({
               <Btn
                 size="xs"
                 variant="quiet"
-                icon={<Copy aria-hidden="true" className="size-3" />}
+                icon={<CopyIcon aria-hidden="true" className="size-3" />}
                 onClick={() => {
                   const snippet = branchCondition(rule, stepId ?? 'this step');
                   void navigator.clipboard?.writeText(snippet).then(

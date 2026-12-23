@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { ChartArea, Database, Users } from 'lucide-react';
+import { ChartAreaIcon, DatabaseIcon, UsersIcon } from 'lucide-react';
 import { chromeText, cn, EmptyState, Skeleton } from '@linearbits/sdk/ui';
 import { countOf, formatCount } from '@erp/kit/format';
 import { shareOfMax } from '@erp/kit/salesAnalytics';
@@ -142,7 +142,7 @@ export default function UsagePage() {
 
   return (
     <ErpPage
-      icon={ChartArea}
+      icon={ChartAreaIcon}
       eyebrow="Workspace"
       title="Usage"
       description="Who uses the workspace and how much it holds. Plans limit which apps are on, not how many records you keep."
@@ -220,7 +220,7 @@ export default function UsagePage() {
         <ErpColumns>
           <ErpSection
             title="Records by type"
-            icon={Database}
+            icon={DatabaseIcon}
             count={records.data ? counted.length : undefined}
             padded
             landmark
@@ -232,7 +232,7 @@ export default function UsagePage() {
           >
             {types.length === 0 ? (
               <EmptyState
-                icon={<Database />}
+                icon={<DatabaseIcon />}
                 title="Nothing to count"
                 hint="Your role reads none of the counted record types."
               />
@@ -267,7 +267,7 @@ export default function UsagePage() {
           </ErpSection>
           <ErpSection
             title="Members per company"
-            icon={Users}
+            icon={UsersIcon}
             count={
               companies.length > 1 && members.data !== undefined ? companyRows.length : undefined
             }
@@ -276,13 +276,13 @@ export default function UsagePage() {
           >
             {!canUsers ? (
               <EmptyState
-                icon={<Users />}
+                icon={<UsersIcon />}
                 title="Members are hidden"
                 hint="Counting people needs access to users."
               />
             ) : companies.length <= 1 ? (
               <EmptyState
-                icon={<Users />}
+                icon={<UsersIcon />}
                 title={members.data !== undefined ? countOf(members.data, 'member') : 'One company'}
                 hint="You can open only this company, so these are its members."
               />

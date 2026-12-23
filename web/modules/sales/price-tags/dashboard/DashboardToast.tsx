@@ -1,5 +1,5 @@
 import { useRef } from 'react';
-import { CheckCircle2, CircleAlert, X } from 'lucide-react';
+import { CheckCircle2Icon, CircleAlertIcon, XIcon } from 'lucide-react';
 import { tooltipProps } from '../components/app/useTooltip';
 import { restoreFocus } from '../hooks/useModalDialog';
 import type { DashboardToast, ToastTone } from './cardActions';
@@ -30,7 +30,7 @@ export function DashboardToastCard({
   onHoldChange,
 }: ToastProps & { toast: ShownToast }) {
   const cameFrom = useRef<HTMLElement | null>(null);
-  const ToastIcon = toast.tone === 'error' ? CircleAlert : CheckCircle2;
+  const ToastIcon = toast.tone === 'error' ? CircleAlertIcon : CheckCircle2Icon;
   return (
     <div
       className="dash-toast"
@@ -55,6 +55,7 @@ export function DashboardToastCard({
           type="button"
           className="dash-toast__close"
           aria-label="Dismiss message"
+          tabIndex={0}
           {...tooltipProps('Dismiss')}
           onClick={() => {
             const back = cameFrom.current;
@@ -63,7 +64,7 @@ export function DashboardToastCard({
             onDismiss();
           }}
         >
-          <X size={14} aria-hidden="true" />
+          <XIcon size={14} aria-hidden="true" />
         </button>
       ) : null}
     </div>

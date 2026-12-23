@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom';
-import { ListTodo } from 'lucide-react';
+import { ListTodoIcon } from 'lucide-react';
 import { chromeText, cn, focusRing } from '@linearbits/sdk/ui';
 import type { ErpRecord } from '@erp/kit/entity';
 import { formatPercent } from '@erp/kit/format';
@@ -123,7 +123,7 @@ export function TaskList({
 
   if (groups.length === 0) {
     const empty = {
-      icon: <ListTodo />,
+      icon: <ListTodoIcon />,
       title: 'No tasks match',
       hint: 'Change the filters above to see more of the work.',
     };

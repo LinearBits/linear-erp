@@ -1,13 +1,13 @@
 import { useId, useState } from 'react';
 import {
-  ChevronDown,
-  Copy,
-  Eye,
-  EyeOff,
-  Link2,
-  Network,
-  Printer,
-  Workflow,
+  ChevronDownIcon,
+  CopyIcon,
+  EyeIcon,
+  EyeOffIcon,
+  Link2Icon,
+  NetworkIcon,
+  PrinterIcon,
+  WorkflowIcon,
   type LucideIcon,
 } from 'lucide-react';
 import { chromeText, cn, focusRing, useToast } from '@linearbits/sdk/ui';
@@ -38,6 +38,7 @@ function SheetTool({
 }) {
   return (
     <button
+      tabIndex={0}
       type="button"
       aria-pressed={ariaPressed}
       onClick={onClick}
@@ -141,7 +142,7 @@ export function EntityDetailBody({
       <div className="erp-sheet-tools -mt-1 mb-2 flex flex-wrap items-center justify-between gap-1.5">
         <div className="inline-flex flex-wrap items-center gap-0.5 rounded-lg border border-edge/70 bg-panel2/55 p-0.5">
           <SheetTool
-            icon={Link2}
+            icon={Link2Icon}
             label="Copy link"
             onClick={() => {
               void navigator.clipboard
@@ -152,7 +153,7 @@ export function EntityDetailBody({
           />
           {mayCreateInForm && fullRecordHasData && (
             <SheetTool
-              icon={Copy}
+              icon={CopyIcon}
               label="Duplicate"
               onClick={() => {
                 const seed = duplicateSeed(surface, openRecord);
@@ -162,10 +163,10 @@ export function EntityDetailBody({
               }}
             />
           )}
-          <SheetTool icon={Printer} label="Print" onClick={() => window.print()} />
+          <SheetTool icon={PrinterIcon} label="Print" onClick={() => window.print()} />
           {typeof openRecord.id === 'string' && (
             <SheetTool
-              icon={Workflow}
+              icon={WorkflowIcon}
               label="Automations"
               onClick={() =>
                 onSetAutomationsTarget({
@@ -177,7 +178,7 @@ export function EntityDetailBody({
             />
           )}
           <SheetTool
-            icon={showExtras ? EyeOff : Eye}
+            icon={showExtras ? EyeOffIcon : EyeIcon}
             label={showExtras ? 'Hide related' : 'Related'}
             ariaPressed={showExtras}
             onClick={toggleExtras}
@@ -227,6 +228,7 @@ export function EntityDetailBody({
         <div className="mt-2 space-y-1.5 border-t border-edge/60 pt-2">
           <div>
             <button
+              tabIndex={0}
               type="button"
               onClick={toggleExtras}
               aria-expanded={showExtras}
@@ -238,10 +240,10 @@ export function EntityDetailBody({
               )}
             >
               <span className="inline-flex items-center gap-1.5">
-                <Network aria-hidden="true" className="size-3.5 text-[var(--eh-ink)]" />
+                <NetworkIcon aria-hidden="true" className="size-3.5 text-[var(--eh-ink)]" />
                 <span>Related records</span>
               </span>
-              <ChevronDown
+              <ChevronDownIcon
                 aria-hidden="true"
                 className={cn(
                   'size-3.5 transition-transform motion-reduce:transition-none',

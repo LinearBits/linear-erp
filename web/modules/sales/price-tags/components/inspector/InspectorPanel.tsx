@@ -1,4 +1,4 @@
-import { LayoutTemplate, MousePointerClick, SquareStack } from 'lucide-react';
+import { LayoutTemplateIcon, MousePointerClickIcon, SquareStackIcon } from 'lucide-react';
 import type { LabelNodeShape } from '../../types';
 import { useProjectStore } from '../../store/projectStore';
 import { detectShortcutPlatform, formatShortcut } from '../editor/editorChrome';
@@ -20,7 +20,7 @@ function NothingSelected({
   selectedCount: number;
 }) {
   const several = selectedCount > 1;
-  const Icon = several ? SquareStack : hasDesigns ? MousePointerClick : LayoutTemplate;
+  const Icon = several ? SquareStackIcon : hasDesigns ? MousePointerClickIcon : LayoutTemplateIcon;
   return (
     <div className="inspector-hint" role="note">
       <span className="inspector-hint__icon" aria-hidden="true">

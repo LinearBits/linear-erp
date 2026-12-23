@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
-import { CheckCircle2, Plus, Save, Trash2 } from 'lucide-react';
+import { CheckCircle2Icon, PlusIcon, SaveIcon, Trash2Icon } from 'lucide-react';
 import {
   Btn,
   chromeText,
@@ -154,7 +154,7 @@ export function InterviewerTools({
               variant="primary"
               size="sm"
               loading={savingNotes}
-              icon={<Save className="size-3.5" />}
+              icon={<SaveIcon className="size-3.5" />}
               onClick={() => void saveNotes()}
             >
               Save notes
@@ -182,7 +182,7 @@ export function InterviewerTools({
               type="submit"
               variant="primary"
               size="sm"
-              icon={<Plus className="size-3.5" />}
+              icon={<PlusIcon className="size-3.5" />}
               disabled={!newQuestion.trim()}
             >
               Add
@@ -191,7 +191,7 @@ export function InterviewerTools({
         )}
         {questions.length === 0 ? (
           <EmptyState
-            icon={<CheckCircle2 />}
+            icon={<CheckCircle2Icon />}
             title="No questions queued"
             hint="Add questions you plan to cover and check them off as you go."
             className="py-6"
@@ -225,6 +225,7 @@ export function InterviewerTools({
                 </span>
                 {canEdit && (
                   <button
+                    tabIndex={0}
                     type="button"
                     onClick={() => {
                       void saveQuestions(questions.filter((item) => item.id !== q.id));
@@ -237,7 +238,7 @@ export function InterviewerTools({
                     )}
                     aria-label={`Remove question "${q.prompt}"`}
                   >
-                    <Trash2 className="size-3.5" aria-hidden="true" />
+                    <Trash2Icon className="size-3.5" aria-hidden="true" />
                   </button>
                 )}
               </li>

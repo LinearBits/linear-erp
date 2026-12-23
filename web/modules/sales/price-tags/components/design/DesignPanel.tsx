@@ -9,15 +9,15 @@ import {
   type KeyboardEvent,
 } from 'react';
 import {
-  AlertCircle,
-  BookmarkPlus,
-  Check,
-  ChevronRight,
-  GripVertical,
-  LayoutTemplate,
-  Package,
-  Sparkles,
-  Tag,
+  AlertCircleIcon,
+  BookmarkPlusIcon,
+  CheckIcon,
+  ChevronRightIcon,
+  GripVerticalIcon,
+  LayoutTemplateIcon,
+  PackageIcon,
+  SparklesIcon,
+  TagIcon,
 } from 'lucide-react';
 import type { LabelNodeShape } from '../../types';
 import { AD_BLOCK_MIME, AD_BLOCKS, type AdBlockKind } from '../../lib/adBlocks';
@@ -207,7 +207,7 @@ export function DesignPanel({
         >
           {(['create', 'products'] as const).map((id) => {
             const selected = tab === id;
-            const Icon = id === 'create' ? Sparkles : Package;
+            const Icon = id === 'create' ? SparklesIcon : PackageIcon;
             return (
               <button
                 key={id}
@@ -258,14 +258,14 @@ export function DesignPanel({
         ) : (
           <>
             <section className="design-panel__hero" aria-labelledby={`${baseId}-hero`}>
-              <Tag
+              <TagIcon
                 className="design-panel__hero-mark"
                 size={96}
                 strokeWidth={1.25}
                 aria-hidden="true"
               />
               <span className="design-panel__eyebrow">
-                <Sparkles size={12} aria-hidden="true" />
+                <SparklesIcon size={12} aria-hidden="true" />
                 Retail creative studio
               </span>
               <h2 id={`${baseId}-hero`}>Build the whole design</h2>
@@ -303,18 +303,19 @@ export function DesignPanel({
               <section className="design-panel__section">
                 <div className="design-panel__offer-empty">
                   <span className="design-panel__offer-icon" aria-hidden="true">
-                    <Package size={16} />
+                    <PackageIcon size={16} />
                   </span>
                   <div>
                     <strong>Add editable offer details</strong>
                     <span>Bind a product to this design to control its name and prices.</span>
                     <button
+                      tabIndex={0}
                       type="button"
                       className="button button--small"
                       onClick={() => selectTab('products')}
                     >
                       Choose a product
-                      <ChevronRight size={13} aria-hidden="true" className="pt-flip-rtl" />
+                      <ChevronRightIcon size={13} aria-hidden="true" className="pt-flip-rtl" />
                     </button>
                   </div>
                 </div>
@@ -351,6 +352,7 @@ export function DesignPanel({
                   return (
                     <li key={block.id}>
                       <button
+                        tabIndex={!activeNode ? -1 : 0}
                         type="button"
                         className={`design-panel__block${draggingBlock === block.id ? ' is-dragging' : ''}${added ? ' is-added' : ''}`}
                         draggable={Boolean(activeNode)}
@@ -382,11 +384,11 @@ export function DesignPanel({
                         </span>
                         <span className="design-panel__block-end" aria-hidden="true">
                           {added ? (
-                            <Check className="design-panel__block-added" size={15} />
+                            <CheckIcon className="design-panel__block-added" size={15} />
                           ) : (
                             <>
                               <kbd className="design-panel__block-kbd">↵</kbd>
-                              <GripVertical className="design-panel__grip" size={15} />
+                              <GripVerticalIcon className="design-panel__grip" size={15} />
                             </>
                           )}
                         </span>
@@ -419,18 +421,19 @@ export function DesignPanel({
 
             <section className="design-panel__section design-panel__section--templates">
               <button
+                tabIndex={0}
                 type="button"
                 className="design-panel__template-link"
                 onClick={onOpenTemplates}
               >
                 <span className="design-panel__template-icon">
-                  <LayoutTemplate size={18} aria-hidden="true" />
+                  <LayoutTemplateIcon size={18} aria-hidden="true" />
                 </span>
                 <span className="design-panel__template-copy">
                   <strong>Browse ad templates</strong>
                   <small>Grocery, fashion, sale signs and price tags</small>
                 </span>
-                <ChevronRight
+                <ChevronRightIcon
                   className="design-panel__template-chevron"
                   size={16}
                   aria-hidden="true"
@@ -478,7 +481,7 @@ export function DesignPanel({
                     />
                     {templateForm.templateNameEmpty ? (
                       <small id={`${baseId}-tpl-error`} className="design-panel__field-error">
-                        <AlertCircle size={11} aria-hidden="true" />
+                        <AlertCircleIcon size={11} aria-hidden="true" />
                         Give the template a name.
                       </small>
                     ) : null}
@@ -490,6 +493,7 @@ export function DesignPanel({
                       action={
                         <>
                           <button
+                            tabIndex={0}
                             type="button"
                             className="lp-note__action"
                             onClick={() =>
@@ -499,6 +503,7 @@ export function DesignPanel({
                             Replace
                           </button>
                           <button
+                            tabIndex={0}
                             type="button"
                             className="lp-note__action"
                             onClick={() => templateForm.saveAsTemplate(null)}
@@ -513,6 +518,7 @@ export function DesignPanel({
                   ) : null}
                   <div className="design-panel__field-row">
                     <button
+                      tabIndex={0}
                       type="button"
                       className="button button--small"
                       onClick={templateForm.closeTemplateForm}
@@ -520,6 +526,7 @@ export function DesignPanel({
                       Cancel
                     </button>
                     <button
+                      tabIndex={templateForm.templateNameEmpty ? -1 : 0}
                       type="submit"
                       className="button button--small button--primary"
                       disabled={templateForm.templateNameEmpty}
@@ -530,13 +537,14 @@ export function DesignPanel({
                 </form>
               ) : (
                 <button
+                  tabIndex={!activeNode ? -1 : 0}
                   type="button"
                   className="button button--small design-panel__save-template"
                   disabled={!activeNode}
                   autoFocus={templateForm.focusSaveTemplate}
                   onClick={templateForm.openTemplateForm}
                 >
-                  <BookmarkPlus size={14} aria-hidden="true" />
+                  <BookmarkPlusIcon size={14} aria-hidden="true" />
                   Save as template
                 </button>
               )}
@@ -547,12 +555,13 @@ export function DesignPanel({
                   action={
                     templateForm.templateFeedback.tone === 'error' ? null : (
                       <button
+                        tabIndex={0}
                         type="button"
                         className="lp-note__action"
                         onClick={() => navigateTo('templates', '?filter=custom')}
                       >
                         Open My templates
-                        <ChevronRight size={12} aria-hidden="true" className="pt-flip-rtl" />
+                        <ChevronRightIcon size={12} aria-hidden="true" className="pt-flip-rtl" />
                       </button>
                     )
                   }

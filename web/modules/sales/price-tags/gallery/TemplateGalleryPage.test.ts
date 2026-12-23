@@ -89,7 +89,7 @@ describe('gallery tooltips', () => {
     expect(html).toMatch(
       /aria-label="Favourite [^"]+" data-tip="Add to favourites" data-tip-shortcut="F" aria-keyshortcuts="F"/,
     );
-    expect(html).toContain('aria-label="Back to studio" data-tip="Back to studio"');
+    expect(html).toMatch(/aria-label="Back to studio"(?: tabindex="0")? data-tip="Back to studio"/);
     expect(html).toContain('data-tip="Comfortable — larger previews"');
     expect(html).toContain('data-tip="Compact — more templates per row"');
     expect(html).not.toMatch(/<button[^>]*title=/);
@@ -184,8 +184,8 @@ describe('saved template card', () => {
     );
 
   it('confirms with the shared solid danger button', () => {
-    expect(card(true)).toContain(
-      '<button type="button" class="button button--small button--primary button--danger">Delete</button>',
+    expect(card(true)).toMatch(
+      /<button(?: tabindex="0")? type="button" class="button button--small button--primary button--danger">Delete<\/button>/,
     );
   });
 

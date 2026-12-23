@@ -1,5 +1,5 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
-import { ArrowLeft, ReceiptText } from 'lucide-react';
+import { ArrowLeftIcon, ReceiptTextIcon } from 'lucide-react';
 import { Btn, chromeText, cn, EmptyState, Field, Skeleton, TextInput } from '@linearbits/sdk/ui';
 import type { ErpRecord } from '@erp/kit/entity';
 import { formatMoney } from '@erp/kit/format';
@@ -346,7 +346,7 @@ export function ReturnSheet({
             <Btn
               variant="quiet"
               className="me-auto"
-              icon={<ArrowLeft className="size-3.5 rtl:-scale-x-100" />}
+              icon={<ArrowLeftIcon className="size-3.5 rtl:-scale-x-100" />}
               onClick={() => guard(reset)}
               disabled={busy}
             >
@@ -385,7 +385,7 @@ export function ReturnSheet({
           {exchangeApproval}
           <EmptyState
             className="py-8"
-            icon={<ReceiptText />}
+            icon={<ReceiptTextIcon />}
             title={
               exchangeCredits || exchange.paidOut
                 ? 'No goods left to bring back'

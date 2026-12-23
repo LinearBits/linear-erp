@@ -26,10 +26,14 @@ function Board({ keys, modal }: { readonly keys: BoardKeyHandlers; readonly moda
   useBoardKeys(keys);
   return (
     <>
-      <button id="board">Board</button>
+      <button tabIndex={0} id="board">
+        Board
+      </button>
       {modal ? (
         <div role="dialog" aria-modal="true">
-          <button id="inside">Close</button>
+          <button tabIndex={0} id="inside">
+            Close
+          </button>
         </div>
       ) : null}
     </>

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { Printer, Tag } from 'lucide-react';
+import { PrinterIcon, TagIcon } from 'lucide-react';
 import {
   announce,
   Btn,
@@ -124,7 +124,7 @@ export default function LabelsPage() {
 
   return (
     <ErpPage
-      icon={Tag}
+      icon={TagIcon}
       eyebrow="Catalog"
       title="Labels"
       description="Barcode and shelf labels for products and variants, printed on A4 label sheets or a label printer."
@@ -134,7 +134,7 @@ export default function LabelsPage() {
           size="sm"
           disabled={total === 0}
           aria-keyshortcuts={total > 0 ? 'p' : undefined}
-          icon={<Printer className="size-3.5" />}
+          icon={<PrinterIcon className="size-3.5" />}
           onClick={() => window.print()}
         >
           {total > 0 ? `Print ${countOf(total, 'label')}` : 'Print labels'}

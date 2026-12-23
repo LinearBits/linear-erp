@@ -5,7 +5,7 @@ import {
   useMemo,
   useRef,
 } from 'react';
-import { Check, Palette, Ruler } from 'lucide-react';
+import { CheckIcon, PaletteIcon, RulerIcon } from 'lucide-react';
 import type { LabelTemplate, TemplateTheme } from '@linearbits/label-templates';
 import { CUSTOM_SIZE_LIMITS, getLabelSize, groupSizes } from '../catalog/sizes';
 import { tooltipProps } from '../components/app/useTooltip';
@@ -43,7 +43,7 @@ export function SizeChooser({
   return (
     <div className="template-detail__section">
       <label className="template-detail__label" htmlFor={selectId}>
-        <Ruler size={14} aria-hidden="true" /> Size
+        <RulerIcon size={14} aria-hidden="true" /> Size
       </label>
       <select
         id={selectId}
@@ -143,7 +143,7 @@ export function ThemeSwatches({
   return (
     <div className="template-detail__section">
       <div className="template-detail__label" id={labelId}>
-        <Palette size={14} aria-hidden="true" /> Colourway
+        <PaletteIcon size={14} aria-hidden="true" /> Colourway
         <span className="template-detail__label-value">{activeTheme.name}</span>
       </div>
       <div className="template-detail__swatches" role="radiogroup" aria-labelledby={labelId}>
@@ -172,7 +172,7 @@ export function ThemeSwatches({
               onClick={() => onSelect(theme.id)}
               onKeyDown={(event) => handleKeyDown(event, index)}
             >
-              {checked ? <Check size={13} strokeWidth={3} /> : null}
+              {checked ? <CheckIcon size={13} strokeWidth={3} /> : null}
             </button>
           );
         })}

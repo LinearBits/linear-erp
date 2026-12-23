@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { ShieldOff, Trash2, UserCheck, UserX } from 'lucide-react';
+import { ShieldOffIcon, Trash2Icon, UserCheckIcon, UserXIcon } from 'lucide-react';
 import { Btn, useToast } from '@linearbits/sdk/ui';
 import { erpModulePath } from '@erp/erpPaths';
 import { callErpFunction } from '@erp-platform/api/client';
@@ -113,7 +113,7 @@ export function PersonAccountActions({
           <Btn
             variant="quiet"
             size="sm"
-            icon={<UserX className="size-3.5" />}
+            icon={<UserXIcon className="size-3.5" />}
             onClick={() => setPending('deactivate')}
           >
             Deactivate
@@ -122,7 +122,7 @@ export function PersonAccountActions({
           <Btn
             variant="quiet"
             size="sm"
-            icon={<UserCheck className="size-3.5" />}
+            icon={<UserCheckIcon className="size-3.5" />}
             onClick={() => setPending('reactivate')}
           >
             Reactivate
@@ -132,7 +132,7 @@ export function PersonAccountActions({
         <Btn
           variant="quiet"
           size="sm"
-          icon={<ShieldOff className="size-3.5" />}
+          icon={<ShieldOffIcon className="size-3.5" />}
           onClick={() => setPending('mfa')}
         >
           Reset two-step
@@ -142,7 +142,7 @@ export function PersonAccountActions({
         <Btn
           variant="quiet"
           size="sm"
-          icon={<Trash2 className="size-3.5" />}
+          icon={<Trash2Icon className="size-3.5" />}
           onClick={() => setPending('delete')}
         >
           Delete

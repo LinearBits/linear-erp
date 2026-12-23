@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { BookOpen } from 'lucide-react';
+import { BookOpenIcon } from 'lucide-react';
 import { EmptyState, Skeleton } from '@linearbits/sdk/ui';
 import type { ErpResource } from '@erp-platform/api/useErpResource';
 import { erpModulePath } from '@erp/erpPaths';
@@ -34,7 +34,7 @@ export function RuleCatalogGate({
     return (
       <EmptyState
         className="py-10"
-        icon={<BookOpen />}
+        icon={<BookOpenIcon />}
         title="No business rules to author"
         hint="This workspace runs no configurable rules yet."
         action={<TextLink to={erpModulePath('workflow', 'logic')}>Open the rule catalog</TextLink>}

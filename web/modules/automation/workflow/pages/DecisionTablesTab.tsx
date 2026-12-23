@@ -1,5 +1,5 @@
 import { useMemo, type Ref } from 'react';
-import { GitFork, Plus, Table2, Trash2 } from 'lucide-react';
+import { GitForkIcon, PlusIcon, Table2Icon, Trash2Icon } from 'lucide-react';
 import { Btn, Chip, chromeText, cn, EmptyState, focusRing } from '@linearbits/sdk/ui';
 import { ErpSection, SplitView } from '@erp/components/PageKit';
 import { DecisionGraphEditor } from '../decision-graph/DecisionGraphEditor';
@@ -109,7 +109,7 @@ export function DecisionTablesTab({
         {!tables || tables.length === 0 ? (
           <EmptyState
             className="py-6"
-            icon={<Table2 />}
+            icon={<Table2Icon />}
             title="No tables yet"
             hint="Build one in the visual grid, then create it."
           />
@@ -128,6 +128,7 @@ export function DecisionTablesTab({
                   )}
                 >
                   <button
+                    tabIndex={0}
                     type="button"
                     aria-pressed={current}
                     className={cn(focusRing, 'min-w-0 flex-1 rounded-sm text-start')}
@@ -141,7 +142,10 @@ export function DecisionTablesTab({
                         {TABLE_STATES[table.state].label}
                       </Chip>
                       {trees.has(table.id) && (
-                        <Chip tone="muted" icon={<GitFork aria-hidden="true" className="size-3" />}>
+                        <Chip
+                          tone="muted"
+                          icon={<GitForkIcon aria-hidden="true" className="size-3" />}
+                        >
                           Tree
                         </Chip>
                       )}
@@ -154,7 +158,7 @@ export function DecisionTablesTab({
                       aria-label={`Delete ${label}`}
                       title="Delete"
                       disabled={busy}
-                      icon={<Trash2 aria-hidden="true" className="size-3" />}
+                      icon={<Trash2Icon aria-hidden="true" className="size-3" />}
                       onClick={() => onDelete(table)}
                     />
                   )}
@@ -178,7 +182,7 @@ export function DecisionTablesTab({
               ref={newRef}
               size="xs"
               variant="ghost"
-              icon={<Plus aria-hidden="true" className="size-3" />}
+              icon={<PlusIcon aria-hidden="true" className="size-3" />}
               onClick={onNew}
             >
               New
@@ -187,7 +191,7 @@ export function DecisionTablesTab({
               <Btn
                 size="xs"
                 variant="ghost"
-                icon={<GitFork aria-hidden="true" className="size-3" />}
+                icon={<GitForkIcon aria-hidden="true" className="size-3" />}
                 onClick={onNewTree}
               >
                 New tree
@@ -218,7 +222,7 @@ export function DecisionTablesTab({
             <Btn
               size="xs"
               variant="ghost"
-              icon={<GitFork aria-hidden="true" className="size-3" />}
+              icon={<GitForkIcon aria-hidden="true" className="size-3" />}
               onClick={onToTree}
               title="Put this table in a decision tree, to add switches and more tables around it"
             >

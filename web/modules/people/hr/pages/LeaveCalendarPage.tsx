@@ -1,5 +1,5 @@
 import { useCallback, useMemo } from 'react';
-import { CalendarDays, Palmtree } from 'lucide-react';
+import { CalendarDaysIcon, PalmtreeIcon } from 'lucide-react';
 import { Btn, chromeText, cn, EmptyState, Skeleton } from '@linearbits/sdk/ui';
 import { dayLongLabel, dayRangeLabel, isIsoDay, localIsoDay } from '@erp/kit/days';
 import { countOf, formatCount, monthLabel, showingOf } from '@erp/kit/format';
@@ -103,7 +103,7 @@ export default function LeaveCalendarPage() {
 
   return (
     <ErpPage
-      icon={CalendarDays}
+      icon={CalendarDaysIcon}
       eyebrow="HR"
       title="Leave calendar"
       description="Who is off each day. Public holidays are shaded; pending requests show striped when included."
@@ -223,7 +223,7 @@ export default function LeaveCalendarPage() {
               ) : rows.length === 0 ? (
                 <EmptyState
                   className="py-12"
-                  icon={<Palmtree />}
+                  icon={<PalmtreeIcon />}
                   title={`Nobody is off ${period}`}
                   hint={
                     holidayDays.size > 0

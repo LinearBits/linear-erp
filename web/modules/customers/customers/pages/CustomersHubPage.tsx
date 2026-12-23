@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { PieChart, Sparkles, Tags, UserPlus, Users } from 'lucide-react';
+import { PieChartIcon, SparklesIcon, TagsIcon, UserPlusIcon, UsersIcon } from 'lucide-react';
 import { chromeText, cn, EmptyState, Skeleton } from '@linearbits/sdk/ui';
 import { erpModulePath } from '@erp/erpPaths';
 import { dayMediumLabel, localIsoDay } from '@erp/kit/days';
@@ -98,7 +98,7 @@ export default function CustomersHubPage() {
 
   return (
     <ErpPage
-      icon={Users}
+      icon={UsersIcon}
       eyebrow="Customers"
       title="Customers"
       description="Who your customers are, who joined this month, and who buys the most. Open anyone for their full profile."
@@ -144,23 +144,25 @@ export default function CustomersHubPage() {
           label="Customer shortcuts"
           actions={
             [
-              { id: 'dir', label: 'Directory', icon: Users, to: directory },
+              { id: 'dir', label: 'Directory', icon: UsersIcon, to: directory },
               {
                 id: 'insights',
                 label: 'Insights',
-                icon: PieChart,
+                icon: PieChartIcon,
                 to: erpModulePath('customers', 'insights'),
               },
               ...(segmentsOn
-                ? [{ id: 'segments', label: 'Segments', icon: Sparkles, to: segmentsPath }]
+                ? [{ id: 'segments', label: 'Segments', icon: SparklesIcon, to: segmentsPath }]
                 : []),
-              ...(groupsOn ? [{ id: 'groups', label: 'Groups', icon: Tags, to: groupsPath }] : []),
+              ...(groupsOn
+                ? [{ id: 'groups', label: 'Groups', icon: TagsIcon, to: groupsPath }]
+                : []),
               ...(can('customers:create')
                 ? [
                     {
                       id: 'portal',
                       label: 'Customer portal',
-                      icon: UserPlus,
+                      icon: UserPlusIcon,
                       to: erpModulePath('customers', 'portal'),
                     },
                   ]
@@ -188,7 +190,7 @@ export default function CustomersHubPage() {
                 id: 'all',
                 label: 'Customers',
                 value: formatCount(c.all),
-                icon: Users,
+                icon: UsersIcon,
                 to: directory,
               },
               {
@@ -196,14 +198,14 @@ export default function CustomersHubPage() {
                 label: 'New this month',
                 value: formatCount(c.fresh),
                 hint: dayMediumLabel(since),
-                icon: UserPlus,
+                icon: UserPlusIcon,
                 tone: c.fresh > 0 ? 'good' : 'neutral',
               },
               {
                 id: 'vip',
                 label: 'VIP',
                 value: formatCount(c.vip),
-                icon: Sparkles,
+                icon: SparklesIcon,
                 tone: c.vip > 0 ? 'accent' : 'neutral',
                 to: `${directory}?status=vip`,
               },
@@ -211,7 +213,7 @@ export default function CustomersHubPage() {
                 id: 'blocked',
                 label: 'Blocked',
                 value: formatCount(c.blocked),
-                icon: Users,
+                icon: UsersIcon,
                 tone: c.blocked > 0 ? 'bad' : 'neutral',
                 to: `${directory}?status=blocked`,
               },
@@ -225,7 +227,7 @@ export default function CustomersHubPage() {
           <ErpSection
             id="new-this-month"
             title="New this month"
-            icon={UserPlus}
+            icon={UserPlusIcon}
             count={c?.fresh}
             description="Newest first. Open anyone for their full profile."
             actions={<SeeAll to={directory}>All customers</SeeAll>}
@@ -244,7 +246,7 @@ export default function CustomersHubPage() {
             ) : newRows.length === 0 ? (
               <EmptyState
                 className="py-6"
-                icon={<UserPlus />}
+                icon={<UserPlusIcon />}
                 title="Nobody new yet this month"
                 hint="Customers added at the till or in the directory appear here."
                 action={
@@ -292,7 +294,7 @@ export default function CustomersHubPage() {
             <ErpSection
               id="segments"
               title="Segments"
-              icon={PieChart}
+              icon={PieChartIcon}
               count={segments.data?.total}
               description="Active segments, largest first."
               actions={<SeeAll to={segmentsPath}>Manage</SeeAll>}
@@ -310,7 +312,7 @@ export default function CustomersHubPage() {
               ) : segmentRows.length === 0 ? (
                 <EmptyState
                   className="py-4"
-                  icon={<PieChart />}
+                  icon={<PieChartIcon />}
                   title="No active segments"
                   hint="Segments group customers by behaviour, such as high value or lapsed."
                   action={
@@ -346,7 +348,7 @@ export default function CustomersHubPage() {
             <ErpSection
               id="groups"
               title="Groups"
-              icon={Tags}
+              icon={TagsIcon}
               count={groups.data?.total}
               description="Standing discounts for wholesale, staff, and other groups."
               actions={<SeeAll to={groupsPath}>Manage</SeeAll>}
@@ -364,7 +366,7 @@ export default function CustomersHubPage() {
               ) : groupRows.length === 0 ? (
                 <EmptyState
                   className="py-4"
-                  icon={<Tags />}
+                  icon={<TagsIcon />}
                   title="No customer groups"
                   hint="A group gives its customers a standing discount, such as wholesale."
                   action={

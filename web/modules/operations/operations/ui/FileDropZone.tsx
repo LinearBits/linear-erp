@@ -1,5 +1,5 @@
 import { useId, useState, type ChangeEvent, type DragEvent } from 'react';
-import { Download, Upload } from 'lucide-react';
+import { DownloadIcon, UploadIcon } from 'lucide-react';
 import { Btn, chromeText, cn } from '@linearbits/sdk/ui';
 import { ErpFormError } from '@erp/components/ErpFormError';
 import { ErpStack } from '@erp/components/PageKit';
@@ -42,7 +42,7 @@ export function FileDropZone({
             : 'border-edge bg-panel2',
         )}
       >
-        <Upload aria-hidden="true" className="size-6 text-[var(--eh,var(--accent))]" />
+        <UploadIcon aria-hidden="true" className="size-6 text-[var(--eh,var(--accent))]" />
         <span className={cn(chromeText.sm, 'font-medium text-ink')}>
           Drop a .csv file here, or choose one
         </span>
@@ -61,7 +61,12 @@ export function FileDropZone({
       </label>
       <p className={cn(chromeText.xs, 'flex flex-wrap items-center gap-2 text-ink3')}>
         Not sure of the columns?
-        <Btn size="xs" variant="ghost" icon={<Download className="size-3" />} onClick={onTemplate}>
+        <Btn
+          size="xs"
+          variant="ghost"
+          icon={<DownloadIcon className="size-3" />}
+          onClick={onTemplate}
+        >
           Download the template
         </Btn>
       </p>

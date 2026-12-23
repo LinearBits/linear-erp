@@ -1,4 +1,4 @@
-import { CalendarCheck, CalendarDays } from 'lucide-react';
+import { CalendarCheckIcon, CalendarDaysIcon } from 'lucide-react';
 import { defineEntitySurface } from '@erp/kit/entity';
 import { defineModule } from '@linearbits/sdk';
 import { APPOINTMENT_ACTIONS } from './actions';
@@ -20,7 +20,7 @@ export default defineModule({
   suite: 'crm-ops',
   title: 'Bookings',
   description: 'Appointments with customers, the services they book, and the calendar of the day.',
-  icon: CalendarCheck,
+  icon: CalendarCheckIcon,
   category: 'Customers',
   order: 30,
   backendModules: ['bookings'],
@@ -28,7 +28,7 @@ export default defineModule({
     {
       path: '',
       title: 'Calendar',
-      icon: CalendarDays,
+      icon: CalendarDaysIcon,
       permission: 'appointments:view',
       load: () => import('./pages/BookingsPage'),
     },

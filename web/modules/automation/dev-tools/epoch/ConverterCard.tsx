@@ -1,13 +1,13 @@
 import {
-  ArrowDownUp,
-  Check,
-  Copy,
-  History,
-  Link2,
-  Radio,
-  RotateCcw,
-  Wand2,
-  Zap,
+  ArrowDownUpIcon,
+  CheckIcon,
+  CopyIcon,
+  HistoryIcon,
+  Link2Icon,
+  RadioIcon,
+  RotateCcwIcon,
+  Wand2Icon,
+  ZapIcon,
 } from 'lucide-react';
 import { formatDate, formatTime } from '@erp/kit/format';
 import { PANEL, QUICK_BUTTON, SMALL_BUTTON } from '../shared/board';
@@ -45,7 +45,7 @@ export function ConverterCard({
         kind="hero"
         eyebrow="text-accent-text"
         step="01"
-        icon={<Zap size={12} fill="currentColor" />}
+        icon={<ZapIcon size={12} fill="currentColor" />}
         lead="Start here"
         action="Convert"
         title="Start with a moment."
@@ -53,21 +53,23 @@ export function ConverterCard({
       >
         <div className="flex shrink-0 items-center gap-1.5">
           <button
+            tabIndex={0}
             className="share-button nodrag grid size-9 place-items-center rounded-xl border border-edge bg-panel text-ink3 transition hover:-translate-y-px hover:border-[var(--eh)] hover:text-[var(--eh-ink)]"
             type="button"
             onClick={epoch.shareMoment}
             aria-label="Copy shareable link to this moment"
             title="Copy shareable link"
           >
-            {copied === 'share' ? <Check size={15} /> : <Link2 size={15} />}
+            {copied === 'share' ? <CheckIcon size={15} /> : <Link2Icon size={15} />}
           </button>
           <button
+            tabIndex={0}
             className="now-button nodrag inline-flex min-h-9 shrink-0 items-center justify-center gap-2 rounded-xl bg-ink px-3.5 text-[11px] font-bold text-bg shadow-lg shadow-ink/15 transition hover:-translate-y-px dark:bg-[var(--eh)]"
             type="button"
             onClick={epoch.setCurrent}
             aria-keyshortcuts="N"
           >
-            <Radio size={14} /> Use now
+            <RadioIcon size={14} /> Use now
           </button>
         </div>
       </CardHeading>
@@ -107,7 +109,7 @@ export function ConverterCard({
           className="swap-mark mb-2.5 grid size-8 place-items-center rounded-full border border-edge bg-panel text-accent-text max-[620px]:relative max-[620px]:z-10 max-[620px]:-my-3 max-[620px]:mx-auto max-[620px]:rotate-90"
           aria-hidden="true"
         >
-          <ArrowDownUp size={16} />
+          <ArrowDownUpIcon size={16} />
         </span>
 
         <div className="field-shell min-w-0 rounded-[14px] border border-edge bg-panel2 px-2.5 pb-2 pt-2 transition focus-within:border-[var(--eh)] focus-within:ring-4 focus-within:ring-[var(--eh-soft-2)]">
@@ -157,12 +159,13 @@ export function ConverterCard({
           {formatClock(moment, zone)}
         </time>
         <button
+          tabIndex={0}
           className="copy-primary inline-flex min-h-9 items-center justify-center gap-2 rounded-[var(--radius)] border border-border-brand bg-primary-solid px-3 text-xs font-medium text-primary-solid-foreground transition-colors hover:bg-primary-solid-hover active:scale-[0.98] max-[620px]:col-span-2"
           type="button"
           onClick={() => epoch.copy(epoch.iso, 'hero-iso')}
           aria-keyshortcuts="C"
         >
-          {copied === 'hero-iso' ? <Check size={15} /> : <Copy size={15} />}
+          {copied === 'hero-iso' ? <CheckIcon size={15} /> : <CopyIcon size={15} />}
           {copied === 'hero-iso' ? 'Copied' : 'Copy ISO'}
         </button>
       </div>
@@ -177,6 +180,7 @@ export function ConverterCard({
         </span>
         {QUICK_JUMPS.map(([label, amount]) => (
           <button
+            tabIndex={0}
             key={label}
             className={QUICK_BUTTON}
             type="button"
@@ -185,8 +189,8 @@ export function ConverterCard({
             {label}
           </button>
         ))}
-        <button className={QUICK_BUTTON} type="button" onClick={epoch.startOfDay}>
-          <RotateCcw size={14} /> Start of day
+        <button tabIndex={0} className={QUICK_BUTTON} type="button" onClick={epoch.startOfDay}>
+          <RotateCcwIcon size={14} /> Start of day
         </button>
       </div>
 
@@ -201,7 +205,7 @@ export function ConverterCard({
           className="grid size-8 shrink-0 place-items-center rounded-lg bg-accent/10 text-accent-text"
           aria-hidden="true"
         >
-          <Wand2 size={13} />
+          <Wand2Icon size={13} />
         </span>
         <input
           className={`h-8 w-full min-w-0 rounded-lg border bg-panel px-2.5 font-mono text-[11px] tabular-nums outline-none transition placeholder:font-sans placeholder:text-ink3 focus:border-[var(--eh)] ${epoch.naturalError ? 'border-bad' : 'border-edge'}`}
@@ -227,10 +231,11 @@ export function ConverterCard({
           aria-label="Recently used moments"
         >
           <span className="me-1 inline-flex shrink-0 items-center gap-1 font-sans text-[11px] uppercase tracking-[.04em] text-ink3">
-            <History size={11} /> Recent
+            <HistoryIcon size={11} /> Recent
           </span>
           {epoch.recents.map((entry) => (
             <button
+              tabIndex={0}
               className={`${SMALL_BUTTON} nodrag shrink-0 font-mono tabular-nums`}
               type="button"
               key={entry}

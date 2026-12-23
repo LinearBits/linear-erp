@@ -1,5 +1,5 @@
 import { useEffect, useId, useState, type ReactNode } from 'react';
-import { AlertCircle, AlertTriangle } from 'lucide-react';
+import { AlertCircleIcon, AlertTriangleIcon } from 'lucide-react';
 import type { CurrencyCode, Minor } from '../../types';
 import { useProjectStore } from '../../store/projectStore';
 import { parsePriceInput } from '../../lib/pricing';
@@ -15,7 +15,7 @@ export function FieldMessage({
   tone: 'error' | 'warning';
   children: ReactNode;
 }): JSX.Element {
-  const Icon = tone === 'error' ? AlertCircle : AlertTriangle;
+  const Icon = tone === 'error' ? AlertCircleIcon : AlertTriangleIcon;
   return (
     <small id={id} className={`lp-field-msg lp-field-msg--${tone}`}>
       <Icon size={11} aria-hidden="true" />

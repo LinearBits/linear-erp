@@ -1,10 +1,10 @@
 import { Fragment, type JSX, type RefObject } from 'react';
 import {
-  Crop,
-  MousePointerClick,
-  RectangleHorizontal,
-  RectangleVertical,
-  Scissors,
+  CropIcon,
+  MousePointerClickIcon,
+  RectangleHorizontalIcon,
+  RectangleVerticalIcon,
+  ScissorsIcon,
 } from 'lucide-react';
 import type { LabelNodeShape, PageSizeId, SheetConfig, SheetPreset } from '../../types';
 import { effectiveSheetScope, type SheetScope } from '../../lib/sheetItems';
@@ -140,7 +140,7 @@ export function SheetToolbar({
         </label>
         <div className="sheet-toolbar__segment" role="group" aria-label="Page orientation">
           {(['portrait', 'landscape'] as const).map((value) => {
-            const Icon = value === 'portrait' ? RectangleVertical : RectangleHorizontal;
+            const Icon = value === 'portrait' ? RectangleVerticalIcon : RectangleHorizontalIcon;
             const label = value === 'portrait' ? 'Portrait' : 'Landscape';
             return (
               <button
@@ -148,6 +148,7 @@ export function SheetToolbar({
                 type="button"
                 aria-pressed={orientation === value}
                 aria-label={label}
+                tabIndex={!autoGrid ? -1 : 0}
                 {...tooltipProps(autoGrid ? label : `${label} — fixed by the label sheet`)}
                 className={orientation === value ? 'is-active' : undefined}
                 disabled={!autoGrid}
@@ -296,6 +297,7 @@ export function SheetToolbar({
           />
         </label>
         <button
+          tabIndex={!canPickStart ? -1 : 0}
           ref={pickToggleRef}
           type="button"
           className={`sheet-toggle sheet-toggle--pick${pickingStart ? ' is-active' : ''}`}
@@ -304,7 +306,7 @@ export function SheetToolbar({
           title={pickBlockedReason ?? 'Click a label on page 1 to start printing there'}
           onClick={toggleChoosingStart}
         >
-          <MousePointerClick size={13} aria-hidden="true" />
+          <MousePointerClickIcon size={13} aria-hidden="true" />
           Choose label
         </button>
         <div
@@ -356,13 +358,14 @@ export function SheetToolbar({
 
       <div className="sheet-toolbar__toggles" role="group" aria-label="Print marks">
         <button
+          tabIndex={0}
           type="button"
           className={sheet.cropMarks ? 'sheet-toggle is-active' : 'sheet-toggle'}
           aria-pressed={sheet.cropMarks}
           title="Corner marks that show where to trim each design"
           onClick={() => setSheet({ cropMarks: !sheet.cropMarks })}
         >
-          <Crop size={13} aria-hidden="true" />
+          <CropIcon size={13} aria-hidden="true" />
           Crop marks
         </button>
         {sheet.cropMarks ? (
@@ -384,17 +387,19 @@ export function SheetToolbar({
           </label>
         ) : null}
         <button
+          tabIndex={0}
           type="button"
           className={sheet.cutLines ? 'sheet-toggle is-active' : 'sheet-toggle'}
           aria-pressed={sheet.cutLines}
           title="Full-length guides for a guillotine or paper trimmer"
           onClick={() => setSheet({ cutLines: !sheet.cutLines })}
         >
-          <Scissors size={13} aria-hidden="true" />
+          <ScissorsIcon size={13} aria-hidden="true" />
           Cut lines
         </button>
         {autoGrid ? (
           <button
+            tabIndex={0}
             type="button"
             className={sheet.centerOnPage ? 'sheet-toggle is-active' : 'sheet-toggle'}
             aria-pressed={sheet.centerOnPage}

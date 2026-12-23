@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { Boxes, HandCoins, ShoppingCart, Users } from 'lucide-react';
+import { BoxesIcon, HandCoinsIcon, ShoppingCartIcon, UsersIcon } from 'lucide-react';
 import { erpModulePath } from '@erp/erpPaths';
 import { dayRangeLabel, localIsoDay } from '@erp/kit/days';
 import { countOf, formatCount, formatMoney, formatPercent } from '@erp/kit/format';
@@ -78,7 +78,7 @@ export function SalesArea({
   return (
     <Area
       category="Sales"
-      icon={ShoppingCart}
+      icon={ShoppingCartIcon}
       title="Sales"
       meta={view ? `${dayRangeLabel(view.from, view.to)} · net of returns` : undefined}
       more={{ label: 'Sales report', to: salesReportPath(range) }}
@@ -139,7 +139,7 @@ export function FinanceArea({ resource }: { readonly resource: ErpResource<RawFi
   return (
     <Area
       category="Finance"
-      icon={HandCoins}
+      icon={HandCoinsIcon}
       title="Money owed"
       meta="Open sales invoices, as of today"
       more={{ label: 'Invoices', to: INVOICES_BY_DUE }}
@@ -198,7 +198,7 @@ export function InventoryArea({ resource }: { readonly resource: ErpResource<Raw
   return (
     <Area
       category="Operations"
-      icon={Boxes}
+      icon={BoxesIcon}
       title="Stock"
       meta={
         view?.incomplete
@@ -270,7 +270,7 @@ export function PeopleArea({
   return (
     <Area
       category="People"
-      icon={Users}
+      icon={UsersIcon}
       title="Payroll"
       meta={`${year} to date · issued payslips`}
       more={{ label: 'Payroll runs', to: erpModulePath('payroll', 'runs') }}

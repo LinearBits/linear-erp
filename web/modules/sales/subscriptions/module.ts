@@ -1,4 +1,4 @@
-import { LayoutDashboard, Repeat } from 'lucide-react';
+import { LayoutDashboardIcon, RepeatIcon } from 'lucide-react';
 import { defineEntitySurface, type ErpFormPreset } from '@erp/kit/entity';
 import { ISO_CURRENCY_OPTIONS } from '@erp/kit/formDefaults';
 import { defineModule } from '@linearbits/sdk';
@@ -60,7 +60,7 @@ export default defineModule({
   title: 'Subscriptions',
   description:
     'Recurring billing: what each customer subscribes to, what it costs, and when it bills next.',
-  icon: Repeat,
+  icon: RepeatIcon,
   category: 'Sales',
   order: 50,
   pages: [
@@ -68,7 +68,7 @@ export default defineModule({
       path: '',
       title: 'Overview',
       permission: 'customer_subscriptions:view',
-      icon: LayoutDashboard,
+      icon: LayoutDashboardIcon,
       load: () => import('./pages/SubscriptionsHubPage'),
     },
   ],

@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import { ShieldCheck } from 'lucide-react';
+import { ShieldCheckIcon } from 'lucide-react';
 import { Chip, chromeText, cn } from '@linearbits/sdk/ui';
 import type { ErpRecord } from '@erp/kit/entity';
 import { showingOf } from '@erp/kit/format';
@@ -107,7 +107,7 @@ export default function RolesPage() {
 
   return (
     <ErpPage
-      icon={ShieldCheck}
+      icon={ShieldCheckIcon}
       eyebrow="People and access"
       title="Roles"
       description="What each role lets a person see and do. Give people a role from People."
@@ -157,7 +157,7 @@ export default function RolesPage() {
                       title: 'No role matches that search',
                       hint: 'Try another role name.',
                     })
-                  : { icon: <ShieldCheck />, title: 'No roles yet' }
+                  : { icon: <ShieldCheckIcon />, title: 'No roles yet' }
               }
             />
           </div>

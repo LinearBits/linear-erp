@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { FileCode2, Save } from 'lucide-react';
+import { FileCode2Icon, SaveIcon } from 'lucide-react';
 import { Btn, cn, Field, INPUT_CLS, TextInput, useToast } from '@linearbits/sdk/ui';
 import { createEntity, getEntity, listEntities, updateEntity } from '@erp-platform/api/client';
 import { invalidateErpResources, useErpResource } from '@erp-platform/api/useErpResource';
@@ -217,7 +217,7 @@ export default function DocumentDesignerPage() {
 
   return (
     <ErpPage
-      icon={FileCode2}
+      icon={FileCode2Icon}
       eyebrow="Templates"
       title="Document designer"
       description="Write a print layout and see it filled with sample data as you type."
@@ -234,7 +234,7 @@ export default function DocumentDesignerPage() {
               variant="primary"
               loading={busy}
               disabled={!ready || !dirty || !name.trim() || !content.trim()}
-              icon={<Save className="size-3.5" />}
+              icon={<SaveIcon className="size-3.5" />}
               onClick={() => void save()}
               title="Save (⌘S)"
               aria-keyshortcuts="Meta+S Control+S"

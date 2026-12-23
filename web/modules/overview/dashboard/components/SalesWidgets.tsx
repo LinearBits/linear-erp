@@ -1,5 +1,12 @@
 import { useMemo } from 'react';
-import { LayoutGrid, PackageSearch, ReceiptText, ShoppingCart, Store, Wallet } from 'lucide-react';
+import {
+  LayoutGridIcon,
+  PackageSearchIcon,
+  ReceiptTextIcon,
+  ShoppingCartIcon,
+  StoreIcon,
+  WalletIcon,
+} from 'lucide-react';
 import { Chip, chromeText, cn, EmptyState } from '@linearbits/sdk/ui';
 import { erpModulePath } from '@erp/erpPaths';
 import { ButtonLink } from '@erp/components/ButtonLink';
@@ -80,7 +87,7 @@ export function NoSalesYet() {
     >
       <EmptyState
         className="py-10"
-        icon={<ShoppingCart />}
+        icon={<ShoppingCartIcon />}
         title="No sales yet"
         hint="Ring up a sale at the till or record one in Sales. Takings, best sellers and payment methods show up here as soon as the first sale is booked."
         action={
@@ -89,7 +96,7 @@ export function NoSalesYet() {
               {pos && (
                 <ButtonLink
                   to={erpModulePath('pos', 'sell')}
-                  icon={<Store aria-hidden="true" className="size-3.5" />}
+                  icon={<StoreIcon aria-hidden="true" className="size-3.5" />}
                 >
                   Open the till
                 </ButtonLink>
@@ -97,7 +104,7 @@ export function NoSalesYet() {
               {sales && (
                 <ButtonLink
                   to={erpModulePath('sales')}
-                  icon={<ReceiptText aria-hidden="true" className="size-3.5" />}
+                  icon={<ReceiptTextIcon aria-hidden="true" className="size-3.5" />}
                 >
                   Go to Sales
                 </ButtonLink>
@@ -134,7 +141,7 @@ export function KpiWidget({
           {view.salesVisible && (
             <StatTile
               label={view.netRevenueAvailable ? 'Net revenue' : 'Sales revenue'}
-              icon={Wallet}
+              icon={WalletIcon}
               value={money(view.revenue)}
               change={comparisons ? view.growth : undefined}
               changeNote={changeNote}
@@ -147,7 +154,7 @@ export function KpiWidget({
             <>
               <StatTile
                 label="Sales"
-                icon={ShoppingCart}
+                icon={ShoppingCartIcon}
                 value={formatCount(view.salesCount)}
                 hint={windowLabel}
                 change={comparisons ? compare?.countChange : undefined}
@@ -157,7 +164,7 @@ export function KpiWidget({
               />
               <StatTile
                 label="Average sale"
-                icon={ReceiptText}
+                icon={ReceiptTextIcon}
                 value={money(view.averageSale)}
                 hint="Per sale, before returns"
                 change={comparisons ? compare?.averageChange : undefined}
@@ -168,7 +175,7 @@ export function KpiWidget({
           {view.customersVisible && (
             <StatTile
               label="Customers"
-              icon={Store}
+              icon={StoreIcon}
               value={formatCount(view.customers)}
               hint="On file"
               to={
@@ -181,7 +188,7 @@ export function KpiWidget({
           {view.ordersVisible && (
             <StatTile
               label="Open orders"
-              icon={LayoutGrid}
+              icon={LayoutGridIcon}
               value={formatCount(view.pendingOrders)}
               hint="Pending, confirmed or in progress"
               to={
@@ -194,7 +201,7 @@ export function KpiWidget({
           {view.stockVisible && (
             <StatTile
               label="Low stock"
-              icon={PackageSearch}
+              icon={PackageSearchIcon}
               value={formatCount(view.lowStock)}
               hint={view.lowStock > 0 ? 'Products at or below reorder level' : 'Nothing to reorder'}
               tone={view.lowStock > 0 ? 'warn' : 'neutral'}
@@ -217,7 +224,7 @@ export function KpiWidget({
       )}
       {!view.salesVisible && (
         <div className="flex items-center gap-2 rounded-[var(--radius)] border border-edge bg-panel2 px-3 py-2">
-          <Wallet aria-hidden="true" className="size-4 shrink-0 text-ink3" />
+          <WalletIcon aria-hidden="true" className="size-4 shrink-0 text-ink3" />
           <p className={cn(chromeText.sm, 'text-ink2')}>
             Sales figures are unavailable for this workspace.
           </p>

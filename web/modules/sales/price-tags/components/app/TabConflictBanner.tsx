@@ -1,4 +1,4 @@
-import { CopyPlus, RotateCw, TriangleAlert } from 'lucide-react';
+import { CopyPlusIcon, RotateCwIcon, TriangleAlertIcon } from 'lucide-react';
 import type { TabConflictKind } from '../../store/persistence';
 import './tabConflictBanner.css';
 import type { JSX } from 'react';
@@ -28,7 +28,7 @@ export function TabConflictBanner({
   const copy = COPY[kind];
   return (
     <div className="tab-conflict" role="alert">
-      <TriangleAlert size={16} aria-hidden="true" className="tab-conflict__icon" />
+      <TriangleAlertIcon size={16} aria-hidden="true" className="tab-conflict__icon" />
       <p className="tab-conflict__body">
         <strong>{copy.title}</strong>{' '}
         <span>
@@ -36,12 +36,17 @@ export function TabConflictBanner({
         </span>
       </p>
       <div className="tab-conflict__actions">
-        <button type="button" className="button button--small" onClick={onReload}>
-          <RotateCw size={14} aria-hidden="true" />
+        <button tabIndex={0} type="button" className="button button--small" onClick={onReload}>
+          <RotateCwIcon size={14} aria-hidden="true" />
           Reload
         </button>
-        <button type="button" className="button button--small button--primary" onClick={onKeepMine}>
-          <CopyPlus size={14} aria-hidden="true" />
+        <button
+          tabIndex={0}
+          type="button"
+          className="button button--small button--primary"
+          onClick={onKeepMine}
+        >
+          <CopyPlusIcon size={14} aria-hidden="true" />
           Keep mine
         </button>
       </div>

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowLeft, FileUp, ListChecks } from 'lucide-react';
+import { ArrowLeftIcon, FileUpIcon, ListChecksIcon } from 'lucide-react';
 import { Btn, EmptyState } from '@linearbits/sdk/ui';
 import { erpModulePath } from '@erp/erpPaths';
 import { countOf, formatCount } from '@erp/kit/format';
@@ -223,14 +223,14 @@ export default function ImportWizardPage() {
       <ButtonLink
         to={erpModulePath('operations', 'import-monitor')}
         variant="quiet"
-        icon={<ListChecks className="size-3.5" />}
+        icon={<ListChecksIcon className="size-3.5" />}
       >
         Import monitor
       </ButtonLink>
       {target && step !== 'run' && (
         <Btn
           variant="ghost"
-          icon={<ArrowLeft className="size-3.5 rtl:-scale-x-100" />}
+          icon={<ArrowLeftIcon className="size-3.5 rtl:-scale-x-100" />}
           onClick={() => guard(() => choose(null))}
         >
           All imports
@@ -242,7 +242,7 @@ export default function ImportWizardPage() {
   if (!target) {
     return (
       <ErpPage
-        icon={FileUp}
+        icon={FileUpIcon}
         eyebrow="Operations"
         title="Import data"
         description="Bring records in from a spreadsheet saved as CSV. Each import is kept in the import history."
@@ -252,7 +252,7 @@ export default function ImportWizardPage() {
           <ImportStepper current="target" currentRef={stepRef} />
           {targets.length === 0 ? (
             <EmptyState
-              icon={<FileUp />}
+              icon={<FileUpIcon />}
               title="Nothing you can import here"
               hint="Importing needs permission to create the records, and their module turned on."
             />
@@ -267,7 +267,7 @@ export default function ImportWizardPage() {
 
   return (
     <ErpPage
-      icon={FileUp}
+      icon={FileUpIcon}
       eyebrow="Import data"
       title={`Import ${target.label.toLowerCase()}`}
       description={target.description}

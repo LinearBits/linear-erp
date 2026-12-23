@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom';
-import { Fingerprint } from 'lucide-react';
+import { FingerprintIcon } from 'lucide-react';
 import { Chip, chromeText, cn, EmptyState, focusRing, Skeleton } from '@linearbits/sdk/ui';
 import { erpModulePath } from '@erp/erpPaths';
 import { dayMediumLabel, localIsoDay } from '@erp/kit/days';
@@ -68,6 +68,7 @@ export function SerialPickList({
       {rows.map((row) => (
         <li key={String(row.id)}>
           <button
+            tabIndex={0}
             type="button"
             onClick={() => onPick(row)}
             className={cn(
@@ -173,7 +174,7 @@ export function Trace({ serial }: { readonly serial: ErpRecord }) {
         className="erp-band flex flex-wrap items-center gap-3 rounded-[var(--radius)] border p-[var(--erp-panel-pad,0.75rem)]"
       >
         <span aria-hidden="true" className="erp-chip erp-chip--solid size-10">
-          <Fingerprint className="size-5" />
+          <FingerprintIcon className="size-5" />
         </span>
         <div className="min-w-0 flex-1">
           <p className={cn(chromeText.sm, 'font-mono font-semibold text-ink')}>
@@ -219,7 +220,7 @@ export function Trace({ serial }: { readonly serial: ErpRecord }) {
         >
           {!can('stockmovement:view') ? (
             <EmptyState
-              icon={<Fingerprint />}
+              icon={<FingerprintIcon />}
               title="The stock ledger is not visible to your role"
             />
           ) : movements.error && !movements.data ? (

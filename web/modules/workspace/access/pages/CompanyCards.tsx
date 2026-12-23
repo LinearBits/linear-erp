@@ -1,4 +1,4 @@
-import { Globe2, MapPin, Star } from 'lucide-react';
+import { Globe2Icon, MapPinIcon, StarIcon } from 'lucide-react';
 import { Chip, chromeText, cn, focusRing, RADIUS_CTRL, RADIUS_SHELL } from '@linearbits/sdk/ui';
 import type { ErpRecord } from '@erp/kit/entity';
 import type { DataTableColumn } from '@erp/components/DataTable';
@@ -42,7 +42,7 @@ function CompanyBadge({
 
 function DefaultStar() {
   return (
-    <Star
+    <StarIcon
       role="img"
       aria-label="Default company"
       className="size-3.5 shrink-0 fill-current text-warn"
@@ -71,6 +71,7 @@ export function CompanyCard({
     <button
       type="button"
       onClick={onOpen}
+      tabIndex={0}
       {...cursor}
       className={cn(
         focusRing,
@@ -105,13 +106,13 @@ export function CompanyCard({
       <span className={cn(chromeText.xs, 'flex flex-wrap items-center gap-x-3 gap-y-1 text-ink2')}>
         {place && (
           <span className="inline-flex min-w-0 items-center gap-1">
-            <MapPin aria-hidden="true" className="size-3 shrink-0 text-ink3" />
+            <MapPinIcon aria-hidden="true" className="size-3 shrink-0 text-ink3" />
             <span className="truncate">{place}</span>
           </span>
         )}
         {zone && (
           <span className="inline-flex min-w-0 items-center gap-1">
-            <Globe2 aria-hidden="true" className="size-3 shrink-0 text-ink3" />
+            <Globe2Icon aria-hidden="true" className="size-3 shrink-0 text-ink3" />
             <span className="truncate">{zone}</span>
           </span>
         )}

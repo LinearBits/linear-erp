@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { Pencil, Trash2 } from 'lucide-react';
+import { PencilIcon, Trash2Icon } from 'lucide-react';
 import { Btn, chromeText, cn, Field, TextArea } from '@linearbits/sdk/ui';
 import { shortcutHint } from '@/lib/utils/keyboard';
 import {
@@ -205,7 +205,7 @@ export function EntityTableSheets({
                 <Btn
                   variant="danger"
                   className="mr-auto"
-                  icon={<Trash2 className="size-3.5" />}
+                  icon={<Trash2Icon className="size-3.5" />}
                   onClick={() => onRequestDelete(openRecord)}
                 >
                   Delete
@@ -215,7 +215,7 @@ export function EntityTableSheets({
               {canEditRecord(openRecord) && fullRecordHasData && (
                 <Btn
                   variant="primary"
-                  icon={<Pencil className="size-3.5" />}
+                  icon={<PencilIcon className="size-3.5" />}
                   onClick={() => {
                     onSetFormDirty(false, 0);
                     onSetSheet({ kind: 'form', record: openRecord });

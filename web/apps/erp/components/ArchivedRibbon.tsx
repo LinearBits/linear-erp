@@ -1,4 +1,4 @@
-import { Archive, Ban } from 'lucide-react';
+import { ArchiveIcon, BanIcon } from 'lucide-react';
 import { chromeText, cn } from '@linearbits/sdk/ui';
 import type { ErpRecord } from '@erp/kit/entity';
 import { Timestamp } from './Timestamp';
@@ -73,7 +73,7 @@ export function ArchivedBadge({
   readonly state: RecordInactiveState;
   readonly className?: string | undefined;
 }) {
-  const Icon = state.tone === 'bad' ? Ban : Archive;
+  const Icon = state.tone === 'bad' ? BanIcon : ArchiveIcon;
   return (
     <span
       className={cn(
@@ -106,7 +106,7 @@ export function ArchivedRibbon({
 }) {
   const state = getRecordInactiveState(record, statusField);
   if (!state) return null;
-  const Icon = state.tone === 'bad' ? Ban : Archive;
+  const Icon = state.tone === 'bad' ? BanIcon : ArchiveIcon;
   return (
     <div
       role="status"

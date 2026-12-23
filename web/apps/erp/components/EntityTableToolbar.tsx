@@ -1,16 +1,16 @@
 import { useId, type RefObject } from 'react';
 import {
-  Columns3,
-  KanbanSquare,
-  Layers,
-  LayoutGrid,
-  PanelRight,
-  Rows3,
-  Rows4,
-  Search,
-  Table2,
-  Workflow,
-  X,
+  Columns3Icon,
+  KanbanSquareIcon,
+  LayersIcon,
+  LayoutGridIcon,
+  PanelRightIcon,
+  Rows3Icon,
+  Rows4Icon,
+  SearchIcon,
+  Table2Icon,
+  WorkflowIcon,
+  XIcon,
 } from 'lucide-react';
 import { chromeText, cn, focusRing, INPUT_CLS } from '@linearbits/sdk/ui';
 import type { ErpEntityField, ErpEntitySurface, ErpRecord } from '@erp/kit/entity';
@@ -134,7 +134,7 @@ export function EntityTableToolbar({
           <label className="sr-only" htmlFor={searchId}>
             Search {surface.title}
           </label>
-          <Search
+          <SearchIcon
             aria-hidden="true"
             className="pointer-events-none absolute start-2.5 top-1/2 size-3.5 -translate-y-1/2 text-ink3"
           />
@@ -162,6 +162,7 @@ export function EntityTableToolbar({
           />
           {query || q ? (
             <button
+              tabIndex={0}
               type="button"
               aria-label="Clear record search"
               onClick={() => {
@@ -173,7 +174,7 @@ export function EntityTableToolbar({
                 'absolute end-0.5 top-1/2 grid size-8 -translate-y-1/2 place-items-center rounded text-ink3 hover:bg-surface-200 hover:text-ink',
               )}
             >
-              <X aria-hidden="true" className="size-4" />
+              <XIcon aria-hidden="true" className="size-4" />
             </button>
           ) : (
             <kbd
@@ -210,13 +211,14 @@ export function EntityTableToolbar({
             >
               {(
                 [
-                  ['table', 'Table', Table2],
-                  ['review', 'Review', PanelRight],
-                  ['cards', 'Cards', LayoutGrid],
-                  ...(hasBoard ? ([['board', 'Board', KanbanSquare]] as const) : []),
+                  ['table', 'Table', Table2Icon],
+                  ['review', 'Review', PanelRightIcon],
+                  ['cards', 'Cards', LayoutGridIcon],
+                  ...(hasBoard ? ([['board', 'Board', KanbanSquareIcon]] as const) : []),
                 ] as const
               ).map(([value, label, ModeIcon]) => (
                 <button
+                  tabIndex={0}
                   key={value}
                   type="button"
                   title={`${label} layout`}
@@ -239,7 +241,7 @@ export function EntityTableToolbar({
                     ? `Grouped by ${groupByFields.find((f) => f.key === groupBy)?.label ?? groupBy}`
                     : 'Group rows'
                 }
-                icon={<Layers aria-hidden="true" className="size-3.5" />}
+                icon={<LayersIcon aria-hidden="true" className="size-3.5" />}
                 text={
                   groupBy
                     ? `By ${groupByFields.find((f) => f.key === groupBy)?.label ?? groupBy}`
@@ -250,6 +252,7 @@ export function EntityTableToolbar({
                   <div className="flex w-48 flex-col gap-0.5">
                     <p className="heading-meta px-1.5 pb-1 text-foreground-lighter">Group by</p>
                     <button
+                      tabIndex={0}
                       type="button"
                       aria-pressed={groupBy === null}
                       onClick={() => {
@@ -267,6 +270,7 @@ export function EntityTableToolbar({
                     </button>
                     {groupByFields.map((field) => (
                       <button
+                        tabIndex={0}
                         key={field.key}
                         type="button"
                         aria-pressed={groupBy === field.key}
@@ -298,9 +302,9 @@ export function EntityTableToolbar({
                 label={`Row density: ${ERP_DENSITY_LABEL[prefs.density]}`}
                 icon={
                   prefs.density === 'compact' ? (
-                    <Rows3 aria-hidden="true" className="size-3.5" />
+                    <Rows3Icon aria-hidden="true" className="size-3.5" />
                   ) : (
-                    <Rows4 aria-hidden="true" className="size-3.5" />
+                    <Rows4Icon aria-hidden="true" className="size-3.5" />
                   )
                 }
               >
@@ -334,7 +338,7 @@ export function EntityTableToolbar({
             {mode === 'table' && allColumns.length > 1 && (
               <ErpMenu
                 label="Choose columns"
-                icon={<Columns3 aria-hidden="true" className="size-3.5" />}
+                icon={<Columns3Icon aria-hidden="true" className="size-3.5" />}
               >
                 {() => (
                   <ColumnMenu
@@ -369,13 +373,14 @@ export function EntityTableToolbar({
             )}
             <EntityStarterToolbarButton surface={surface} />
             <button
+              tabIndex={0}
               type="button"
               title="Automations and business rules for this entity"
               aria-label={`Automations for ${surface.title.toLowerCase()}`}
               onClick={onOpenAutomations}
               className="erp-tool inline-flex h-7 items-center gap-1 rounded-[calc(var(--radius)-2px)] border border-transparent bg-surface-100/80 px-2 text-[0.72rem] font-medium text-ink2 transition-colors hover:border-border-control hover:bg-surface-200 hover:text-ink focus-visible:ring-2 focus-visible:ring-accent/70 focus-visible:outline-none pointer-coarse:h-11"
             >
-              <Workflow aria-hidden="true" className="size-3.5" />
+              <WorkflowIcon aria-hidden="true" className="size-3.5" />
               <span className="max-sm:sr-only">Automations</span>
             </button>
             <DownloadResultsButton

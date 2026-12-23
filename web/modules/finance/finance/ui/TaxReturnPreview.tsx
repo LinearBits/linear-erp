@@ -1,4 +1,4 @@
-import { FileSpreadsheet } from 'lucide-react';
+import { FileSpreadsheetIcon } from 'lucide-react';
 import { chromeText, cn, EmptyState } from '@linearbits/sdk/ui';
 import { isIsoDay } from '@erp/kit/days';
 import { countOf, formatMoney } from '@erp/kit/format';
@@ -106,7 +106,7 @@ export function TaxReturnPreview({ from, to }: { readonly from: string; readonly
       {!valid ? (
         <EmptyState
           className="py-4"
-          icon={<FileSpreadsheet />}
+          icon={<FileSpreadsheetIcon />}
           title="Pick a period to preview its return."
           hint="Choose a start date on or before the end date."
         />

@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Coins, HandCoins, Users, Wallet } from 'lucide-react';
+import { CoinsIcon, HandCoinsIcon, UsersIcon, WalletIcon } from 'lucide-react';
 import { Btn, chromeText, cn, EmptyState, Field, Skeleton } from '@linearbits/sdk/ui';
 import { erpModulePath } from '@erp/erpPaths';
 import { addDays, dayMediumLabel, dayRangeLabel, isoDayOf } from '@erp/kit/days';
@@ -161,7 +161,7 @@ export default function TipsReportPage() {
 
   return (
     <ErpPage
-      icon={Coins}
+      icon={CoinsIcon}
       eyebrow="Point of sale"
       title="Tips report"
       description="Tips taken at the till, by employee, and what is still owed to each. Tips on voided sales are left out."
@@ -232,22 +232,22 @@ export default function TipsReportPage() {
                   ? `Latest ${countOf(READ_PAGE * READ_PAGES, 'tip')}`
                   : countOf(summary.entries, 'tip')
               }
-              icon={Coins}
+              icon={CoinsIcon}
               tone="good"
             />
             <StatTile
               label="Still owed"
               value={joined('unpaid')}
-              icon={HandCoins}
+              icon={HandCoinsIcon}
               tone={summary.currencies.some((c) => c.unpaid > 0) ? 'warn' : 'neutral'}
               to={erpModulePath('tips', 'entries')}
             />
-            <StatTile label="Paid out" value={joined('paid')} icon={Wallet} />
+            <StatTile label="Paid out" value={joined('paid')} icon={WalletIcon} />
             <StatTile
               label="Employees"
               value={formatCount(summary.employees)}
               hint={`${joined('perEmployee')} each on average`}
-              icon={Users}
+              icon={UsersIcon}
             />
           </KpiStrip>
         )}
@@ -272,7 +272,7 @@ export default function TipsReportPage() {
               ) : ranking.length === 0 ? (
                 <EmptyState
                   className="py-4"
-                  icon={<Users />}
+                  icon={<UsersIcon />}
                   title="No tips in this window"
                   hint="Widen the window to see earlier tips."
                 />
@@ -323,7 +323,7 @@ export default function TipsReportPage() {
             <ErpSection
               id="tip-entries"
               title="Tip entries"
-              icon={Coins}
+              icon={CoinsIcon}
               count={tips.data ? shown.length : undefined}
               landmark
               resetKeys={[span, paid, employeeId, sort]}
@@ -360,7 +360,7 @@ export default function TipsReportPage() {
                         },
                       })
                     : {
-                        icon: <Coins />,
+                        icon: <CoinsIcon />,
                         title: 'No tips here',
                         hint: 'A tip added at checkout is booked to the cashier who rang up the sale.',
                       }

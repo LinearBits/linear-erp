@@ -1,6 +1,6 @@
 import { useMemo, useRef, useState, type ReactNode } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { Inbox, LayoutList, ListFilter, PanelRight, Rows3 } from 'lucide-react';
+import { InboxIcon, LayoutListIcon, ListFilterIcon, PanelRightIcon, Rows3Icon } from 'lucide-react';
 import { chromeText, cn, Skeleton, useToast } from '@linearbits/sdk/ui';
 import { erpModulePath } from '@erp/erpPaths';
 import { formatDateTime, showingOf } from '@erp/kit/format';
@@ -51,9 +51,9 @@ const BOXES: readonly { value: InboxBox; label: string }[] = [
 
 const CARD_VIEWS = ['review', 'detailed', 'compact'] as const;
 const CARD_VIEW_OPTIONS = [
-  { value: 'review', label: 'Review', icon: PanelRight },
-  { value: 'detailed', label: 'Detailed cards', icon: LayoutList },
-  { value: 'compact', label: 'Compact cards', icon: Rows3 },
+  { value: 'review', label: 'Review', icon: PanelRightIcon },
+  { value: 'detailed', label: 'Detailed cards', icon: LayoutListIcon },
+  { value: 'compact', label: 'Compact cards', icon: Rows3Icon },
 ] as const;
 
 function InboxLayout({
@@ -258,7 +258,7 @@ export default function ApprovalsInboxPage() {
 
   return (
     <ErpPage
-      icon={Inbox}
+      icon={InboxIcon}
       eyebrow="Operations"
       title="Approvals inbox"
       description="Requests waiting for a decision, where each stands in its chain. j / k to move, a to approve, r to reject, o to open the record."
@@ -272,7 +272,7 @@ export default function ApprovalsInboxPage() {
           <ButtonLink
             to={`${APPROVALS_LIST}?view=table${type ? `&f.entity_type=${encodeURIComponent(type)}&status=all` : ''}`}
             variant="quiet"
-            icon={<ListFilter className="size-3.5" />}
+            icon={<ListFilterIcon className="size-3.5" />}
           >
             As a list
           </ButtonLink>

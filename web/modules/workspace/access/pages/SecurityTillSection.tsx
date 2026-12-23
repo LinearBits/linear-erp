@@ -1,5 +1,5 @@
 import { useId, useRef, useState, type FormEvent } from 'react';
-import { Store } from 'lucide-react';
+import { StoreIcon } from 'lucide-react';
 import { Btn, chromeText, cn, Field, TextArea, TextInput, useToast } from '@linearbits/sdk/ui';
 import { invalidateErpResources, useErpResource } from '@erp-platform/api/useErpResource';
 import { ErpFormError, focusFirstInvalid } from '@erp/components/ErpFormError';
@@ -156,7 +156,7 @@ export function PosSection({ canEdit }: { readonly canEdit: boolean }) {
   return (
     <SettingsSection
       title="Till security"
-      icon={Store}
+      icon={StoreIcon}
       description="How point-of-sale tills are paired to the workspace and how long they stay trusted."
     >
       {pos.error && !pos.data ? (

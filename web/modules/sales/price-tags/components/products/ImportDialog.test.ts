@@ -141,8 +141,8 @@ describe('ImportDialog shortcut hint', () => {
     expect(html).toMatch(
       /data-tip="Continue" data-tip-shortcut="(⌘↵|Ctrl\+Enter)" aria-keyshortcuts="(Meta|Control)\+Enter"/,
     );
-    expect(html).toContain(
-      'aria-label="Close product import" data-tip="Close" data-tip-shortcut="Esc"',
+    expect(html).toMatch(
+      /aria-label="Close product import"(?: tabindex="0")? data-tip="Close" data-tip-shortcut="Esc"/,
     );
     expect(html).not.toMatch(/<button[^>]*title=/);
   });

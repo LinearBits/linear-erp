@@ -1,5 +1,11 @@
 import { useState, type DragEvent, type ReactNode } from 'react';
-import { ArrowLeft, ArrowRight, EyeOff, GripVertical, type LucideIcon } from 'lucide-react';
+import {
+  ArrowLeftIcon,
+  ArrowRightIcon,
+  EyeOffIcon,
+  GripVerticalIcon,
+  type LucideIcon,
+} from 'lucide-react';
 import { chromeText, cn } from '@linearbits/sdk/ui';
 import { canResize, type DashboardWidgetId, type WidgetSpan } from '../lib/dashboardLayout';
 import { SPAN_CLASS } from './WidgetFrame';
@@ -86,7 +92,7 @@ export function ArrangeCell({
         data-print="hide"
         className="flex min-w-0 cursor-grab items-center gap-1.5 rounded-[calc(var(--radius)-2px)] bg-panel px-1.5 py-1 active:cursor-grabbing"
       >
-        <GripVertical aria-hidden="true" className="size-3.5 shrink-0 text-ink3" />
+        <GripVerticalIcon aria-hidden="true" className="size-3.5 shrink-0 text-ink3" />
         <Icon aria-hidden="true" className="size-3.5 shrink-0 text-[var(--eh-ink)]" />
         <span className={cn(chromeText.xs, 'min-w-0 flex-1 truncate font-semibold text-ink')}>
           {title}
@@ -94,7 +100,7 @@ export function ArrangeCell({
         {canResize(id) && <SpanPicker title={title} value={span} onChange={onResize} />}
         <IconButton
           label={`Move ${title} earlier`}
-          icon={ArrowLeft}
+          icon={ArrowLeftIcon}
           mirror
           control="move"
           disabled={first}
@@ -102,13 +108,13 @@ export function ArrangeCell({
         />
         <IconButton
           label={`Move ${title} later`}
-          icon={ArrowRight}
+          icon={ArrowRightIcon}
           mirror
           control="move"
           disabled={last}
           onClick={() => onMove(1)}
         />
-        <IconButton label={`Hide ${title}`} icon={EyeOff} control="hide" onClick={onHide} />
+        <IconButton label={`Hide ${title}`} icon={EyeOffIcon} control="hide" onClick={onHide} />
       </div>
       {/* A preview: its links and buttons wait until arranging is done. */}
       <div inert className="min-w-0 select-none">

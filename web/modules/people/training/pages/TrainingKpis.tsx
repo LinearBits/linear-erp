@@ -1,4 +1,11 @@
-import { AlarmClock, BookOpen, CalendarClock, CheckCircle2, PlayCircle, Users } from 'lucide-react';
+import {
+  AlarmClockIcon,
+  BookOpenIcon,
+  CalendarClockIcon,
+  CheckCircle2Icon,
+  PlayCircleIcon,
+  UsersIcon,
+} from 'lucide-react';
 import { formatCount } from '@erp/kit/format';
 import { StatTile, StatTileSkeleton } from '@erp/components/charts/StatParts';
 import { KpiStripSkeleton } from '@erp/components/CommerceBlocks';
@@ -32,7 +39,7 @@ export function TrainingKpis({
           label="Active courses"
           value={formatCount(courses.active)}
           hint={`${formatCount(courses.total)} in the catalog`}
-          icon={BookOpen}
+          icon={BookOpenIcon}
           to={`${coursesPath()}?status=active`}
         />
       ) : (
@@ -44,13 +51,13 @@ export function TrainingKpis({
             label="Enrolled"
             value={formatCount(summary.enrolled)}
             hint={`${formatCount(summary.counts.assigned)} not started`}
-            icon={Users}
+            icon={UsersIcon}
             to={`${enrollmentsPath()}?status=assigned`}
           />
           <StatTile
             label="In progress"
             value={formatCount(summary.counts.in_progress)}
-            icon={PlayCircle}
+            icon={PlayCircleIcon}
             to={`${enrollmentsPath()}?status=in_progress`}
           />
           <StatTile
@@ -58,7 +65,7 @@ export function TrainingKpis({
             value={percent(summary.completion)}
             hint={`${formatCount(summary.counts.completed)} completed`}
             tone={summary.completion !== null ? 'good' : 'neutral'}
-            icon={CheckCircle2}
+            icon={CheckCircle2Icon}
             to={`${enrollmentsPath()}?status=completed`}
           />
           <StatTile
@@ -66,7 +73,7 @@ export function TrainingKpis({
             value={formatCount(summary.overdue.length)}
             hint="Not finished by the due date"
             tone={summary.overdue.length > 0 ? 'bad' : 'neutral'}
-            icon={AlarmClock}
+            icon={AlarmClockIcon}
           />
           <StatTile
             label="Expiring in 30 days"
@@ -77,7 +84,7 @@ export function TrainingKpis({
                 : 'Completions to renew'
             }
             tone={summary.expiring.length > 0 ? 'warn' : 'neutral'}
-            icon={CalendarClock}
+            icon={CalendarClockIcon}
           />
         </>
       ) : (

@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 import { Link } from 'react-router-dom';
-import { Layers, List, Plus, Table2 } from 'lucide-react';
+import { LayersIcon, ListIcon, PlusIcon, Table2Icon } from 'lucide-react';
 import { Btn, chromeText, cn, EmptyState, focusRing, Meter, Skeleton } from '@linearbits/sdk/ui';
 import { erpModulePath } from '@erp/erpPaths';
 import type { ErpRecord } from '@erp/kit/entity';
@@ -29,8 +29,8 @@ const ORDER_OPTIONS = [
 type TierView = 'list' | 'table';
 const TIER_VIEWS: readonly TierView[] = ['list', 'table'];
 const TIER_VIEW_OPTIONS = [
-  { value: 'list', label: 'List', icon: List },
-  { value: 'table', label: 'Table', icon: Table2 },
+  { value: 'list', label: 'List', icon: ListIcon },
+  { value: 'table', label: 'Table', icon: Table2Icon },
 ] as const;
 
 function TierRow({ tier, list }: { readonly tier: TierShare; readonly list: string }) {
@@ -108,7 +108,7 @@ export function TierBreakdown({
         <Skeleton className="h-24 w-full" ariaLabel="Loading tiers" />
       ) : tiers.length === 0 ? (
         <EmptyState
-          icon={<Layers />}
+          icon={<LayersIcon />}
           title="No tiers yet"
           hint="Add tiers with their discount, then give members one."
           {...(can('membership_tiers:create')
@@ -117,7 +117,7 @@ export function TierBreakdown({
                   <ButtonLink
                     to={`${tiersPath}?new=1`}
                     variant="primary"
-                    icon={<Plus className="size-3.5" />}
+                    icon={<PlusIcon className="size-3.5" />}
                   >
                     New tier
                   </ButtonLink>

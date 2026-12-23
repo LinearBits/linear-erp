@@ -40,6 +40,7 @@ export function expenseListColumns({
       render: (e) => (
         <span className="flex min-w-0 flex-col leading-tight">
           <button
+            tabIndex={0}
             type="button"
             onClick={() => onOpen(e.id)}
             className={cn(
@@ -99,6 +100,7 @@ export function ExpenseCard({
 }) {
   return (
     <button
+      tabIndex={0}
       type="button"
       onClick={() => onOpen(e.id)}
       className={cn(focusRing, 'flex w-full flex-col gap-0.5 rounded text-start')}

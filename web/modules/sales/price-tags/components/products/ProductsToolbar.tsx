@@ -1,16 +1,16 @@
 import { useRef, type JSX, type RefObject } from 'react';
 import {
-  ArrowUpDown,
-  Download,
-  ImagePlus,
-  LayoutGrid,
-  List as ListIcon,
-  Package,
-  Plus,
-  Rows3,
-  Search,
-  Upload,
-  X,
+  ArrowUpDownIcon,
+  DownloadIcon,
+  ImagePlusIcon,
+  LayoutGridIcon,
+  ListIcon as ListIcon,
+  PackageIcon,
+  PlusIcon,
+  Rows3Icon,
+  SearchIcon,
+  UploadIcon,
+  XIcon,
   type LucideIcon,
 } from 'lucide-react';
 import { useSlashFocus } from '@erp/components/pageKeys';
@@ -30,8 +30,8 @@ const VIEW_MODES: ReadonlyArray<{
   icon: LucideIcon;
 }> = [
   { mode: 'list', label: 'List view', tip: 'List view', icon: ListIcon },
-  { mode: 'grid', label: 'Grid view', tip: 'Grid view — product cards', icon: LayoutGrid },
-  { mode: 'compact', label: 'Compact view', tip: 'Compact dense view', icon: Rows3 },
+  { mode: 'grid', label: 'Grid view', tip: 'Grid view — product cards', icon: LayoutGridIcon },
+  { mode: 'compact', label: 'Compact view', tip: 'Compact dense view', icon: Rows3Icon },
 ];
 
 /** The panel title and its icon actions: add, import, Catalog, photos, export. */
@@ -67,42 +67,46 @@ export function ProductsHeader({
           type="button"
           className="products-panel__icon-button"
           aria-label="Add product"
+          tabIndex={0}
           {...tooltipProps('Add product', addShortcut ? 'n' : undefined)}
           onClick={onAdd}
         >
-          <Plus size={15} aria-hidden="true" />
+          <PlusIcon size={15} aria-hidden="true" />
         </button>
         <button
           type="button"
           className="products-panel__icon-button"
           aria-label="Import CSV"
+          tabIndex={0}
           {...tooltipProps('Import CSV')}
           onClick={onImport}
         >
-          <Upload size={15} aria-hidden="true" />
+          <UploadIcon size={15} aria-hidden="true" />
         </button>
         {onImportCatalog ? (
           <button
             type="button"
             className="products-panel__icon-button"
             aria-label="Import from Catalog"
+            tabIndex={0}
             {...tooltipProps('Import from Catalog')}
             onClick={onImportCatalog}
           >
-            <Package size={15} aria-hidden="true" />
+            <PackageIcon size={15} aria-hidden="true" />
           </button>
         ) : null}
         <button
           type="button"
           className="products-panel__icon-button"
           aria-label="Match photos…"
+          tabIndex={!hasProducts ? -1 : 0}
           {...tooltipProps(
             hasProducts ? 'Match photos by barcode, SKU or name…' : 'Add products first',
           )}
           disabled={!hasProducts}
           onClick={() => photoInputRef.current?.click()}
         >
-          <ImagePlus size={15} aria-hidden="true" />
+          <ImagePlusIcon size={15} aria-hidden="true" />
         </button>
         <input
           ref={photoInputRef}
@@ -121,11 +125,12 @@ export function ProductsHeader({
           className="products-panel__icon-button"
           aria-label="Export products…"
           aria-expanded={exportOpen}
+          tabIndex={!hasProducts ? -1 : 0}
           {...tooltipProps('Export products as CSV, Excel or JSON…')}
           disabled={!hasProducts}
           onClick={onToggleExport}
         >
-          <Download size={15} aria-hidden="true" />
+          <DownloadIcon size={15} aria-hidden="true" />
         </button>
       </div>
     </div>
@@ -184,7 +189,7 @@ export function ProductsListControls({
     <>
       {slashFocus ? <SlashFocus input={searchRef} /> : null}
       <div className="products-panel__search">
-        <Search className="products-panel__search-icon" size={14} aria-hidden="true" />
+        <SearchIcon className="products-panel__search-icon" size={14} aria-hidden="true" />
         <input
           ref={searchRef}
           type="search"
@@ -214,10 +219,11 @@ export function ProductsListControls({
             type="button"
             className="products-panel__search-clear"
             aria-label="Clear search"
+            tabIndex={0}
             {...tooltipProps('Clear search', 'esc')}
             onClick={onClearSearch}
           >
-            <X size={13} aria-hidden="true" />
+            <XIcon size={13} aria-hidden="true" />
           </button>
         ) : slashFocus ? (
           <kbd className="products-panel__search-kbd" aria-hidden="true">
@@ -256,6 +262,7 @@ export function ProductsListControls({
               className={`products-panel__view-btn${viewMode === mode ? ' is-active' : ''}`}
               aria-label={label}
               aria-pressed={viewMode === mode}
+              tabIndex={0}
               {...tooltipProps(tip)}
               onClick={() => onViewModeChange(mode)}
             >
@@ -264,7 +271,7 @@ export function ProductsListControls({
           ))}
         </div>
         <label className="products-panel__sort">
-          <ArrowUpDown size={12} aria-hidden="true" />
+          <ArrowUpDownIcon size={12} aria-hidden="true" />
           <span className="lp-sr-only">Sort products</span>
           <select
             value={sort}

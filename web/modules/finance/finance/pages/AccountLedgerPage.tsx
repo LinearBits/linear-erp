@@ -1,12 +1,12 @@
 import { useMemo } from 'react';
 import {
-  ArrowDownLeft,
-  ArrowUpRight,
-  BookOpenText,
-  ListOrdered,
-  Scale,
-  Wallet,
-  X,
+  ArrowDownLeftIcon,
+  ArrowUpRightIcon,
+  BookOpenTextIcon,
+  ListOrderedIcon,
+  ScaleIcon,
+  WalletIcon,
+  XIcon,
 } from 'lucide-react';
 import { Btn, chromeText, cn, Field, INPUT_CLS } from '@linearbits/sdk/ui';
 import { addDays, dayMediumLabel } from '@erp/kit/days';
@@ -175,7 +175,7 @@ export default function AccountLedgerPage() {
 
   return (
     <ErpPage
-      icon={BookOpenText}
+      icon={BookOpenTextIcon}
       eyebrow="Finance"
       title={accountLabel ? `Ledger: ${accountLabel}` : 'Account ledger'}
       description="One account's posted lines over a period with the balance after each, on the account's normal side."
@@ -245,7 +245,7 @@ export default function AccountLedgerPage() {
                   <Btn
                     variant="quiet"
                     size="sm"
-                    icon={<X className="size-3.5" />}
+                    icon={<XIcon className="size-3.5" />}
                     onClick={() => setAccount('')}
                     className="mb-0.5"
                   >
@@ -292,7 +292,7 @@ export default function AccountLedgerPage() {
                 activeKey={cursor.activeKey}
                 onRowActivate={(row) => setAccount(row.account_id)}
                 empty={{
-                  icon: <ListOrdered />,
+                  icon: <ListOrderedIcon />,
                   title: period.problem ? 'Pick a valid period' : 'Nothing posted in this period',
                   hint: 'Pick an account above, or another period.',
                 }}
@@ -306,22 +306,30 @@ export default function AccountLedgerPage() {
             ) : ledgerError ? null : (
               <KpiRow label="Account ledger summary" busy={lines.loading || opening.loading}>
                 <StatTile
-                  icon={Wallet}
+                  icon={WalletIcon}
                   label="Opening balance"
                   value={money(ledger.opening)}
                   hint={range ? `Before ${dayMediumLabel(range.from)}` : undefined}
                 />
-                <StatTile icon={ArrowDownLeft} label="Debits" value={money(ledger.totalDebit)} />
-                <StatTile icon={ArrowUpRight} label="Credits" value={money(ledger.totalCredit)} />
                 <StatTile
-                  icon={Scale}
+                  icon={ArrowDownLeftIcon}
+                  label="Debits"
+                  value={money(ledger.totalDebit)}
+                />
+                <StatTile
+                  icon={ArrowUpRightIcon}
+                  label="Credits"
+                  value={money(ledger.totalCredit)}
+                />
+                <StatTile
+                  icon={ScaleIcon}
                   label="Closing balance"
                   value={money(ledger.closing)}
                   hint={range ? `On ${dayMediumLabel(range.to)}` : undefined}
                   tone={ledger.closing < 0 ? 'warn' : 'neutral'}
                 />
                 <StatTile
-                  icon={ListOrdered}
+                  icon={ListOrderedIcon}
                   label="Lines"
                   value={formatCount(ledger.rows.length)}
                   hint={`${side === 'debit' ? 'Debit' : 'Credit'}-side account`}
@@ -361,7 +369,7 @@ export default function AccountLedgerPage() {
                   loading={lines.loading || opening.loading}
                   failed={ledgerError !== null}
                   empty={{
-                    icon: <BookOpenText />,
+                    icon: <BookOpenTextIcon />,
                     title: 'No postings in this period',
                     hint: 'Pick a longer period, or another account.',
                   }}

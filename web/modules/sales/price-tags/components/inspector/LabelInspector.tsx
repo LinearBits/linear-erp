@@ -1,14 +1,14 @@
 import { useMemo, useState } from 'react';
 import {
-  Copy,
-  CopyPlus,
-  FlipHorizontal2,
-  Layers,
-  MousePointerClick,
-  PenLine,
-  SquareDashed,
-  Tag,
-  Trash2,
+  CopyIcon,
+  CopyPlusIcon,
+  FlipHorizontal2Icon,
+  LayersIcon,
+  MousePointerClickIcon,
+  PenLineIcon,
+  SquareDashedIcon,
+  TagIcon,
+  Trash2Icon,
 } from 'lucide-react';
 import type { LabelBackground, LabelSize, PunchHole } from '../../types';
 import { orderedProducts, useProjectStore } from '../../store/projectStore';
@@ -116,7 +116,7 @@ export function LabelInspector({ nodeId }: LabelInspectorProps): JSX.Element {
 
   if (!node)
     return (
-      <InspectorEmpty icon={<SquareDashed size={18} />} title="This design no longer exists">
+      <InspectorEmpty icon={<SquareDashedIcon size={18} />} title="This design no longer exists">
         It may have been deleted or undone. Pick another design on the canvas.
       </InspectorEmpty>
     );
@@ -173,7 +173,7 @@ export function LabelInspector({ nodeId }: LabelInspectorProps): JSX.Element {
   return (
     <div className="inspector">
       <InspectorHeader
-        icon={<Tag size={16} />}
+        icon={<TagIcon size={16} />}
         name={data.name}
         placeholder="Untitled design"
         nameLabel="Design name"
@@ -184,7 +184,7 @@ export function LabelInspector({ nodeId }: LabelInspectorProps): JSX.Element {
       />
 
       <div className="inspector-callout">
-        <MousePointerClick size={14} aria-hidden="true" />
+        <MousePointerClickIcon size={14} aria-hidden="true" />
         <div className="inspector-callout__body">
           {editing ? (
             <p>
@@ -197,11 +197,12 @@ export function LabelInspector({ nodeId }: LabelInspectorProps): JSX.Element {
                 images.
               </p>
               <button
+                tabIndex={0}
                 type="button"
                 className="button button--small"
                 onClick={() => setEditingLabel(nodeId)}
               >
-                <PenLine size={13} />
+                <PenLineIcon size={13} />
                 Edit elements
               </button>
             </>
@@ -299,7 +300,7 @@ export function LabelInspector({ nodeId }: LabelInspectorProps): JSX.Element {
         />
         <label className="field inspector__duplicate-size">
           <span>
-            <CopyPlus size={13} aria-hidden="true" />
+            <CopyPlusIcon size={13} aria-hidden="true" />
             Duplicate at size
           </span>
           <select value="" onChange={(event) => duplicateAtSize(event.target.value)}>
@@ -437,39 +438,43 @@ export function LabelInspector({ nodeId }: LabelInspectorProps): JSX.Element {
       <InspectorSection id="label.actions" title="Actions">
         <div className="inspector__actions">
           <button
+            tabIndex={0}
             type="button"
             className="button button--small"
             onClick={() => duplicateLabel(nodeId)}
           >
-            <Copy size={14} />
+            <CopyIcon size={14} />
             Duplicate
           </button>
           <button
+            tabIndex={0}
             type="button"
             className="button button--small button--danger"
             onClick={() => deleteNodes([nodeId])}
           >
-            <Trash2 size={14} />
+            <Trash2Icon size={14} />
             Delete
           </button>
         </div>
         <button
+          tabIndex={0}
           type="button"
           className="button button--small inspector__wide-button inspector__mirror-button"
           title={MIRROR_DESCRIPTION}
           onClick={() => mirrorLabel(nodeId)}
         >
-          <FlipHorizontal2 size={14} />
+          <FlipHorizontal2Icon size={14} />
           {MIRROR_LABEL}
         </button>
         {siblingCount > 0 && (
           <>
             <button
+              tabIndex={0}
               type="button"
               className="button button--small button--primary inspector__wide-button"
               onClick={() => applyDesignToSiblings(nodeId)}
             >
-              <Layers size={14} />
+              <LayersIcon size={14} />
               Apply this design to {formatNumber(siblingCount)} sibling{' '}
               {siblingCount === 1 ? 'design' : 'designs'}
             </button>

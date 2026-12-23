@@ -1,5 +1,5 @@
 import { useId } from 'react';
-import { SlidersHorizontal } from 'lucide-react';
+import { SlidersHorizontalIcon } from 'lucide-react';
 
 /** The dashboard blocks a viewer can show or hide. */
 interface DashboardBlocks {
@@ -33,7 +33,7 @@ export function CustomizeCard({
   return (
     <details className="dash-card dash-customize dash-o-customize">
       <summary className="dash-customize__summary">
-        <SlidersHorizontal size={14} strokeWidth={2} aria-hidden="true" />
+        <SlidersHorizontalIcon size={14} strokeWidth={2} aria-hidden="true" />
         Customize this dashboard
       </summary>
       <div className="dash-customize__rows" role="group" aria-label="Show on the dashboard">

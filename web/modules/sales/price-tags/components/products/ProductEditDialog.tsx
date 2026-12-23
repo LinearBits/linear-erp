@@ -6,21 +6,18 @@ import {
   useState,
   type KeyboardEvent as ReactKeyboardEvent,
 } from 'react';
-import { Copy, Image as ImageIcon, ImagePlus, Minus, Package, Plus, Trash2, X } from 'lucide-react';
+import { CopyIcon, ImageIcon, ImagePlusIcon, PackageIcon, Trash2Icon, XIcon } from 'lucide-react';
 import type { Product } from '../../types';
 import { useModalDialog } from '../../hooks/useModalDialog';
 import { useProjectStore } from '../../store/projectStore';
 import {
-  CURRENCIES,
   chargedPrice,
   discountPercent,
-  formatMoney,
   MIN_DEAL_QTY,
   multiBuySavings,
   savingsAmount,
 } from '../../lib/pricing';
 import { copiesFor } from '../../lib/sheetItems';
-import { clampPrintCopies, MAX_PRINT_COPIES } from '../../lib/sheetMath';
 import { importImageFile } from '../../lib/imageImport';
 import { tooltipProps } from '../app/useTooltip';
 import {
@@ -30,12 +27,9 @@ import {
   resolveCopiesDraft,
   resolveDealQty,
   resolvePackQty,
-  stepCopies,
-  UNIT_OPTIONS,
-  unitFromSelect,
 } from './productList';
-import { FieldMessage, PriceInput } from './PriceInput';
-import { OfferDateField } from './OfferDateField';
+import { FieldMessage } from './PriceInput';
+import { ProductEditPricingColumn } from './ProductEditPricingColumn';
 import { PHOTO_ACCEPT, photoFileProblem } from '../design/designPanelModel';
 import './products.css';
 import type { JSX } from 'react';
@@ -246,7 +240,7 @@ export function ProductEditDialog({
         <div className="dialog__header">
           <div className="product-edit-dialog__header-copy">
             <span className="product-edit-dialog__header-badge" aria-hidden="true">
-              <Package size={16} />
+              <PackageIcon size={16} />
             </span>
             <div>
               <h2 id={`${baseId}-dialog-title`}>
@@ -262,9 +256,10 @@ export function ProductEditDialog({
             className="dialog__close"
             onClick={onClose}
             aria-label="Close dialog"
+            tabIndex={0}
             {...tooltipProps('Close', 'esc')}
           >
-            <X size={18} aria-hidden="true" />
+            <XIcon size={18} aria-hidden="true" />
           </button>
         </div>
 
@@ -401,12 +396,13 @@ export function ProductEditDialog({
                   </span>
                   <div className="product-edit-dialog__photo-actions">
                     <button
+                      tabIndex={photoWorking ? -1 : 0}
                       type="button"
                       className="button button--small"
                       disabled={photoWorking}
                       onClick={() => photoInputRef.current?.click()}
                     >
-                      <ImagePlus size={14} aria-hidden="true" />
+                      <ImagePlusIcon size={14} aria-hidden="true" />
                       {photoWorking
                         ? 'Optimizing photo…'
                         : product.imageSrc
@@ -415,6 +411,7 @@ export function ProductEditDialog({
                     </button>
                     {product.imageSrc && !photoWorking ? (
                       <button
+                        tabIndex={0}
                         type="button"
                         className="button button--small button--subtle"
                         onClick={() => {
@@ -446,283 +443,55 @@ export function ProductEditDialog({
             </div>
 
             {/* Column 2: Pricing, Deals, Codes, Dates */}
-            <div className="product-edit-dialog__col">
-              <fieldset className="product-form__group">
-                <legend>
-                  Pricing &amp; Multi-Buy
-                  {discount !== null && saving !== null ? (
-                    <span className="lp-chip lp-chip--red">
-                      -{discount}% · saves {formatMoney(saving, currency, { locale })}
-                    </span>
-                  ) : null}
-                </legend>
-                <div className="field-row">
-                  <PriceInput
-                    label={`Price (${CURRENCIES[currency].code})`}
-                    minor={product.price}
-                    currency={currency}
-                    required
-                    warning={issues.price}
-                    onCommit={(minor) => {
-                      if (minor !== undefined) updateProduct(product.id, { price: minor });
-                    }}
-                  />
-                  <PriceInput
-                    label="Was price"
-                    minor={product.oldPrice}
-                    currency={currency}
-                    warning={issues.oldPrice}
-                    onCommit={(minor) => updateProduct(product.id, { oldPrice: minor })}
-                  />
-                </div>
-
-                <div className="field-row">
-                  <label className="field">
-                    <span>Pack Qty</span>
-                    <input
-                      type="number"
-                      min={0}
-                      step="any"
-                      placeholder="e.g. 500"
-                      value={packDraft}
-                      onChange={(e) => setPackDraft(e.target.value)}
-                      onFocus={() => setPackFocused(true)}
-                      onBlur={() => {
-                        setPackFocused(false);
-                        commitPackQty();
-                      }}
-                      onKeyDown={(e) => {
-                        if (e.key === 'Enter') commitPackQty();
-                      }}
-                    />
-                  </label>
-                  <label className="field">
-                    <span>Unit of Measure</span>
-                    <select
-                      value={product.unit ?? ''}
-                      onChange={(e) =>
-                        updateProduct(product.id, {
-                          unit: unitFromSelect(e.target.value),
-                        })
-                      }
-                    >
-                      <option value="">None</option>
-                      {UNIT_OPTIONS.map((u) => (
-                        <option key={u} value={u}>
-                          {u}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-                </div>
-
-                <div className={`deal-block${deal ? ' is-active' : ''}`}>
-                  <div className="field-row">
-                    <label className="field">
-                      <span>Multi-buy bundle qty</span>
-                      <input
-                        type="number"
-                        min={MIN_DEAL_QTY}
-                        step={1}
-                        value={dealQtyDraft}
-                        onChange={(e) => setDealQtyDraft(e.target.value)}
-                        onFocus={() => setDealQtyFocused(true)}
-                        onBlur={() => {
-                          setDealQtyFocused(false);
-                          commitDealQty();
-                        }}
-                        onKeyDown={(e) => {
-                          if (e.key === 'Enter') commitDealQty();
-                        }}
-                      />
-                    </label>
-                    <PriceInput
-                      label="Bundle price"
-                      minor={deal?.price}
-                      currency={currency}
-                      onCommit={(minor) => {
-                        if (minor !== undefined && minor > 0) {
-                          const currentQty =
-                            deal?.qty ?? resolveDealQty(dealQtyDraft, MIN_DEAL_QTY);
-                          updateProduct(product.id, {
-                            multiBuy: { ...deal, qty: currentQty, price: minor },
-                          });
-                        } else if (deal) {
-                          updateProduct(product.id, { multiBuy: undefined });
-                        }
-                      }}
-                    />
-                  </div>
-                  {deal && dealSavings !== null ? (
-                    <div className="deal-readout">
-                      <span>
-                        Saves <em>{formatMoney(dealSavings, currency, { locale })}</em>
-                      </span>
-                      <button
-                        type="button"
-                        className="button button--small button--subtle"
-                        onClick={() => updateProduct(product.id, { multiBuy: undefined })}
-                      >
-                        Remove deal
-                      </button>
-                    </div>
-                  ) : null}
-                </div>
-              </fieldset>
-
-              <fieldset className="product-form__group">
-                <legend>Inventory &amp; Print</legend>
-                <div className="field-row">
-                  <label className="field">
-                    <span>SKU</span>
-                    <input
-                      type="text"
-                      className="mono"
-                      autoComplete="off"
-                      spellCheck={false}
-                      placeholder="e.g. TSH-001"
-                      value={product.sku ?? ''}
-                      onChange={(e) =>
-                        updateProduct(product.id, {
-                          sku: e.target.value || undefined,
-                        })
-                      }
-                    />
-                  </label>
-                  <label className="field">
-                    <span>Barcode</span>
-                    <input
-                      type="text"
-                      className="mono"
-                      autoComplete="off"
-                      spellCheck={false}
-                      placeholder="e.g. 6221234567890"
-                      value={product.barcode ?? ''}
-                      aria-invalid={Boolean(issues.barcode)}
-                      aria-describedby={issues.barcode ? `${baseId}-barcode-err` : undefined}
-                      onChange={(e) =>
-                        updateProduct(product.id, {
-                          barcode: e.target.value || undefined,
-                        })
-                      }
-                    />
-                    {issues.barcode ? (
-                      <FieldMessage id={`${baseId}-barcode-err`} tone="error">
-                        {issues.barcode}
-                      </FieldMessage>
-                    ) : null}
-                  </label>
-                </div>
-
-                <div className="field-row">
-                  <div className="field copies-field">
-                    <label htmlFor={`${baseId}-copies-input`}>Print Copies (on sheet)</label>
-                    <div className="copies-field__row">
-                      <div className="copies-field__stepper" role="group" aria-label="Print copies">
-                        <button
-                          type="button"
-                          className="copies-field__step"
-                          aria-label="One fewer copy"
-                          disabled={currentCopies <= 1}
-                          onClick={() => {
-                            const next = stepCopies(product.copies, sheet.copiesPerProduct, -1);
-                            commitCopies(next);
-                          }}
-                        >
-                          <Minus size={13} aria-hidden="true" />
-                        </button>
-                        <input
-                          id={`${baseId}-copies-input`}
-                          type="number"
-                          min={1}
-                          max={MAX_PRINT_COPIES}
-                          step={1}
-                          placeholder={String(sheet.copiesPerProduct)}
-                          value={copiesDraft}
-                          onChange={(e) => {
-                            setCopiesDraft(e.target.value);
-                            const next = Number(e.target.value);
-                            if (
-                              e.target.value.trim() !== '' &&
-                              Number.isInteger(next) &&
-                              next === clampPrintCopies(next)
-                            ) {
-                              updateProduct(product.id, { copies: next });
-                            }
-                          }}
-                          onFocus={() => setCopiesFocused(true)}
-                          onBlur={() => {
-                            setCopiesFocused(false);
-                            commitCopies();
-                          }}
-                          onKeyDown={(e) => {
-                            if (e.key === 'Enter') commitCopies();
-                          }}
-                        />
-                        <button
-                          type="button"
-                          className="copies-field__step"
-                          aria-label="One more copy"
-                          disabled={currentCopies >= MAX_PRINT_COPIES}
-                          onClick={() => {
-                            const next = stepCopies(product.copies, sheet.copiesPerProduct, 1);
-                            commitCopies(next);
-                          }}
-                        >
-                          <Plus size={13} aria-hidden="true" />
-                        </button>
-                      </div>
-                      {product.copies !== undefined ? (
-                        <button
-                          type="button"
-                          className="products-panel__text-button"
-                          onClick={() => commitCopies(undefined)}
-                        >
-                          Use default ({sheet.copiesPerProduct})
-                        </button>
-                      ) : null}
-                    </div>
-                  </div>
-                </div>
-
-                <div className="field-row offer-dates">
-                  <OfferDateField
-                    key={`${product.id}-from`}
-                    label="Valid from"
-                    value={product.validFrom}
-                    locale={locale}
-                    onChange={(validFrom) => updateProduct(product.id, { validFrom })}
-                  />
-                  <OfferDateField
-                    key={`${product.id}-until`}
-                    label="Valid until"
-                    value={product.validUntil}
-                    locale={locale}
-                    describedBy={issues.validUntil ? `${baseId}-valid-err` : undefined}
-                    onChange={(validUntil) => updateProduct(product.id, { validUntil })}
-                  />
-                </div>
-                {issues.validUntil ? (
-                  <FieldMessage id={`${baseId}-valid-err`} tone="error">
-                    {issues.validUntil}
-                  </FieldMessage>
-                ) : null}
-              </fieldset>
-            </div>
+            <ProductEditPricingColumn
+              baseId={baseId}
+              product={product}
+              currency={currency}
+              locale={locale}
+              issues={issues}
+              discount={discount}
+              saving={saving}
+              dealSavings={dealSavings}
+              currentCopies={currentCopies}
+              defaultCopies={sheet.copiesPerProduct}
+              packDraft={packDraft}
+              dealQtyDraft={dealQtyDraft}
+              copiesDraft={copiesDraft}
+              onPackDraftChange={setPackDraft}
+              onPackFocusChange={setPackFocused}
+              onCommitPackQty={commitPackQty}
+              onDealQtyDraftChange={setDealQtyDraft}
+              onDealQtyFocusChange={setDealQtyFocused}
+              onCommitDealQty={commitDealQty}
+              onCopiesDraftChange={setCopiesDraft}
+              onCopiesFocusChange={setCopiesFocused}
+              onCommitCopies={commitCopies}
+              onUpdate={(patch) => updateProduct(product.id, patch)}
+            />
           </div>
         </div>
 
         <div className="dialog__footer product-edit-dialog__footer">
-          <button type="button" className="button button--subtle" onClick={handleDuplicate}>
-            <Copy size={14} aria-hidden="true" />
+          <button
+            tabIndex={0}
+            type="button"
+            className="button button--subtle"
+            onClick={handleDuplicate}
+          >
+            <CopyIcon size={14} aria-hidden="true" />
             Duplicate
           </button>
-          <button type="button" className="button button--danger" onClick={handleDelete}>
-            <Trash2 size={14} aria-hidden="true" />
+          <button
+            tabIndex={0}
+            type="button"
+            className="button button--danger"
+            onClick={handleDelete}
+          >
+            <Trash2Icon size={14} aria-hidden="true" />
             Delete
           </button>
           <div className="product-edit-dialog__footer-spacer" />
-          <button type="button" className="button button--primary" onClick={onClose}>
+          <button tabIndex={0} type="button" className="button button--primary" onClick={onClose}>
             Done
           </button>
         </div>

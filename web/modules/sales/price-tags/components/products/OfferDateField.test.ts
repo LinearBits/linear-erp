@@ -86,7 +86,9 @@ describe('OfferDateField', () => {
   it('shows an ISO day in a date input with how it prints', () => {
     const html = render('2026-09-18');
     expect(html).toMatch(/<input[^>]*type="date"[^>]*value="2026-09-18"/);
-    expect(html).toContain('aria-label="Type valid until as text" data-tip="Type text instead"');
+    expect(html).toMatch(
+      /aria-label="Type valid until as text"(?: tabindex="0")? data-tip="Type text instead"/,
+    );
     expect(html).not.toContain('title=');
     expect(html).toMatch(/aria-describedby="issue [^"]+"/);
     expect(html).toContain(`>Prints as ${formatOfferDate('2026-09-18', 'en-EG')}</small>`);
@@ -102,7 +104,9 @@ describe('OfferDateField', () => {
     const html = render('نهاية الأسبوع');
     expect(html).toMatch(/<input[^>]*type="text"[^>]*value="نهاية الأسبوع"/);
     expect(html).not.toContain('type="date"');
-    expect(html).toContain('aria-label="Pick valid until from a calendar" data-tip="Use a date"');
+    expect(html).toMatch(
+      /aria-label="Pick valid until from a calendar"(?: tabindex="0")? data-tip="Use a date"/,
+    );
     expect(html).toContain('Prints as typed');
     expect(html).toMatch(/aria-describedby="issue [^"]+"/);
   });

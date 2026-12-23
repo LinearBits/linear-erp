@@ -1,5 +1,5 @@
 import { useMemo, type ReactNode } from 'react';
-import { ClipboardList, Truck } from 'lucide-react';
+import { ClipboardListIcon, TruckIcon } from 'lucide-react';
 import { chromeText, cn, EmptyState } from '@linearbits/sdk/ui';
 import { erpModulePath } from '@erp/erpPaths';
 import { labelFields, pickRecordLabel, type ErpRecord } from '@erp/kit/entity';
@@ -186,7 +186,7 @@ export function ProductSuppliersTab({
           </div>
         ) : (
           <EmptyState
-            icon={<Truck />}
+            icon={<TruckIcon />}
             title="No usual supplier"
             hint="Set one on the product so reorders know who to ask."
           />
@@ -206,7 +206,7 @@ export function ProductSuppliersTab({
       >
         {!canSeeOrders ? (
           <EmptyState
-            icon={<ClipboardList />}
+            icon={<ClipboardListIcon />}
             title="Purchase orders are not visible to your role"
           />
         ) : lines.error || orders.error ? (
@@ -222,7 +222,7 @@ export function ProductSuppliersTab({
           <PanelSkeleton className="h-32" />
         ) : summary.length === 0 ? (
           <EmptyState
-            icon={<ClipboardList />}
+            icon={<ClipboardListIcon />}
             title="Never ordered yet"
             hint="Purchase orders that include this product summarise here by supplier."
           />

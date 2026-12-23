@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react';
-import { KeyRound, Link2 } from 'lucide-react';
+import { KeyRoundIcon, Link2Icon } from 'lucide-react';
 import { Btn, Field, TextInput, useToast } from '@linearbits/sdk/ui';
 import type { ErpRecord } from '@erp/kit/entity';
 import { pinDigits, posPinProblem } from '@erp/kit/posPin';
@@ -211,7 +211,7 @@ export function EmployeeAccessActions({
         <ButtonLink
           to={`${erpModulePath('pos', 'staff')}?person=${encodeURIComponent(employeeId)}`}
           variant="quiet"
-          icon={<KeyRound className="size-3.5" />}
+          icon={<KeyRoundIcon className="size-3.5" />}
         >
           Till access
         </ButtonLink>
@@ -220,7 +220,7 @@ export function EmployeeAccessActions({
         <Btn
           size="sm"
           variant="quiet"
-          icon={<KeyRound className="size-3.5" />}
+          icon={<KeyRoundIcon className="size-3.5" />}
           onClick={() => setSheet('pin')}
         >
           Set POS PIN
@@ -230,7 +230,7 @@ export function EmployeeAccessActions({
         <Btn
           size="sm"
           variant="quiet"
-          icon={<Link2 className="size-3.5" />}
+          icon={<Link2Icon className="size-3.5" />}
           onClick={() => setSheet('login')}
         >
           {userId ? 'Change login' : 'Link login'}

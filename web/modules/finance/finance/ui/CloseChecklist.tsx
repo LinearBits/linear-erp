@@ -1,6 +1,12 @@
 import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
-import { AlertTriangle, CheckCircle2, CircleDashed, XCircle, type LucideIcon } from 'lucide-react';
+import {
+  AlertTriangleIcon,
+  CheckCircle2Icon,
+  CircleDashedIcon,
+  XCircleIcon,
+  type LucideIcon,
+} from 'lucide-react';
 import { chromeText, cn, focusRing } from '@linearbits/sdk/ui';
 import { formatCount } from '@erp/kit/format';
 import type { CheckState, CloseCheck } from '../lib/periodClose';
@@ -8,10 +14,10 @@ import type { CheckState, CloseCheck } from '../lib/periodClose';
 const STATE_ICON: Readonly<
   Record<CheckState, { icon: LucideIcon; className: string; label: string }>
 > = {
-  ok: { icon: CheckCircle2, className: 'text-good', label: 'Done' },
-  warn: { icon: AlertTriangle, className: 'text-warn', label: 'Needs attention' },
-  bad: { icon: XCircle, className: 'text-bad', label: 'Problem' },
-  unknown: { icon: CircleDashed, className: 'text-ink3', label: 'Review' },
+  ok: { icon: CheckCircle2Icon, className: 'text-good', label: 'Done' },
+  warn: { icon: AlertTriangleIcon, className: 'text-warn', label: 'Needs attention' },
+  bad: { icon: XCircleIcon, className: 'text-bad', label: 'Problem' },
+  unknown: { icon: CircleDashedIcon, className: 'text-ink3', label: 'Review' },
 };
 
 /**

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
-import { CircleAlert } from 'lucide-react';
+import { CircleAlertIcon } from 'lucide-react';
 import { chromeText, cn } from '@linearbits/sdk/ui';
 
 const SHOWN_MS = 10_000;
@@ -37,7 +37,7 @@ export function usePanelNotice(panel: object | null): {
                   'flex max-w-md items-center gap-3 rounded-[var(--radius)] border border-warn bg-panel px-4 py-3 text-ink shadow-xl',
                 )}
               >
-                <CircleAlert aria-hidden="true" className="size-5 shrink-0 text-warn" />
+                <CircleAlertIcon aria-hidden="true" className="size-5 shrink-0 text-warn" />
                 {said.text}
               </p>
             </div>,

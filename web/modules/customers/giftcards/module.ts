@@ -1,4 +1,4 @@
-import { Gift } from 'lucide-react';
+import { GiftIcon } from 'lucide-react';
 import { defineEntitySurface } from '@erp/kit/entity';
 import { defineModule } from '@linearbits/sdk';
 import { GIFT_CARD_TRANSACTION_TYPES } from './lib/giftCards';
@@ -14,7 +14,7 @@ export default defineModule({
   suite: 'commerce',
   title: 'Gift cards',
   description: 'Gift cards sold or given, their balances, top ups, and every redemption.',
-  icon: Gift,
+  icon: GiftIcon,
   category: 'Customers',
   order: 40,
   pages: [
@@ -22,7 +22,7 @@ export default defineModule({
       path: '',
       title: 'Cards',
       permission: 'gift_cards:view',
-      icon: Gift,
+      icon: GiftIcon,
       load: () => import('./pages/GiftCardsPage'),
     },
   ],

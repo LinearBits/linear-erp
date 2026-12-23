@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Check, Search, Shield, X } from 'lucide-react';
+import { CheckIcon, SearchIcon, ShieldIcon, XIcon } from 'lucide-react';
 import { Chip, chromeText, cn, INPUT_CLS, Skeleton } from '@linearbits/sdk/ui';
 import {
   buildRoleAccessResources,
@@ -15,7 +15,7 @@ import { Segments } from './Segments';
 import { Sheet } from './Sheet';
 
 function ActionChip({ action, allowed }: { readonly action: string; readonly allowed: boolean }) {
-  const Icon = allowed ? Check : X;
+  const Icon = allowed ? CheckIcon : XIcon;
   return (
     <span
       className={cn(
@@ -67,7 +67,7 @@ function RoleAccessBody() {
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex min-w-0 items-center gap-2">
             <span className="erp-chip size-8 shrink-0" aria-hidden="true">
-              <Shield className="size-4" />
+              <ShieldIcon className="size-4" />
             </span>
             <div className="min-w-0">
               <p className={cn(chromeText.sm, 'truncate font-semibold text-ink')}>
@@ -95,7 +95,7 @@ function RoleAccessBody() {
 
       <div className="flex flex-wrap items-center gap-2">
         <div className="relative min-w-0 flex-1">
-          <Search
+          <SearchIcon
             aria-hidden="true"
             className="pointer-events-none absolute start-2.5 top-1/2 size-3.5 -translate-y-1/2 text-ink3"
           />

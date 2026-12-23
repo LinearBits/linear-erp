@@ -1,14 +1,14 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import type { KeyboardEvent as ReactKeyboardEvent, RefObject } from 'react';
 import {
-  CaseSensitive,
-  CornerDownLeft,
-  Replace,
-  ReplaceAll,
-  TextSearch,
-  Undo2,
-  WholeWord,
-  X,
+  CaseSensitiveIcon,
+  CornerDownLeftIcon,
+  ReplaceIcon,
+  ReplaceAllIcon,
+  TextSearchIcon,
+  Undo2Icon,
+  WholeWordIcon,
+  XIcon,
 } from 'lucide-react';
 import { findInNodes } from '../../lib/findReplace';
 import type { FindHit, FindOptions } from '../../lib/findReplace';
@@ -273,9 +273,10 @@ export function FindReplacePanel({
             className="dialog__close"
             onClick={onClose}
             aria-label="Close find and replace"
+            tabIndex={0}
             {...tooltipProps('Close', 'esc')}
           >
-            <X size={18} />
+            <XIcon size={18} />
           </button>
         </div>
         <div className="find-replace__form">
@@ -307,7 +308,7 @@ export function FindReplacePanel({
                   active={matchCase}
                   onClick={() => onMatchCaseChange(!matchCase)}
                 >
-                  <CaseSensitive size={16} />
+                  <CaseSensitiveIcon size={16} />
                 </IconButton>
                 <IconButton
                   title="Whole word"
@@ -315,7 +316,7 @@ export function FindReplacePanel({
                   active={wholeWord}
                   onClick={() => onWholeWordChange(!wholeWord)}
                 >
-                  <WholeWord size={16} />
+                  <WholeWordIcon size={16} />
                 </IconButton>
               </span>
             </span>
@@ -358,8 +359,13 @@ export function FindReplacePanel({
               {status}
             </p>
             {canUndo ? (
-              <button type="button" className="button button--small" onClick={undoReplace}>
-                <Undo2 size={14} />
+              <button
+                tabIndex={0}
+                type="button"
+                className="button button--small"
+                onClick={undoReplace}
+              >
+                <Undo2Icon size={14} />
                 Undo
               </button>
             ) : null}
@@ -375,7 +381,7 @@ export function FindReplacePanel({
           {query === '' ? (
             <div className="find-replace__empty">
               <span className="empty-state__icon" aria-hidden="true">
-                <TextSearch size={18} />
+                <TextSearchIcon size={18} />
               </span>
               <strong>Search text and barcode or QR values</strong>
               <span>
@@ -386,7 +392,7 @@ export function FindReplacePanel({
           ) : result.total === 0 ? (
             <div className="find-replace__empty">
               <span className="empty-state__icon" aria-hidden="true">
-                <TextSearch size={18} />
+                <TextSearchIcon size={18} />
               </span>
               <strong>{emptyCopy.title}</strong>
               <span>{emptyCopy.detail}</span>
@@ -452,15 +458,17 @@ export function FindReplacePanel({
                           </span>
                           <span className="find-replace__actions">
                             <button
+                              tabIndex={0}
                               type="button"
                               className="button button--small"
                               aria-label={`Go to ${name} in ${design.designName}`}
                               onClick={() => onGoTo(hit.nodeId, hit.elementId)}
                             >
-                              <CornerDownLeft size={14} aria-hidden="true" />
+                              <CornerDownLeftIcon size={14} aria-hidden="true" />
                               Go to
                             </button>
                             <button
+                              tabIndex={hit.locked ? -1 : 0}
                               type="button"
                               className="button button--small"
                               data-find-action="replace"
@@ -469,7 +477,7 @@ export function FindReplacePanel({
                               disabled={hit.locked}
                               onClick={() => replaceHit(hit, index)}
                             >
-                              <Replace size={14} aria-hidden="true" />
+                              <ReplaceIcon size={14} aria-hidden="true" />
                               Replace
                             </button>
                           </span>
@@ -491,16 +499,17 @@ export function FindReplacePanel({
         </div>
         <div className="dialog__footer">
           <span className="dialog__hint">Replace all is a single undo step.</span>
-          <button type="button" className="button" onClick={onClose}>
+          <button tabIndex={0} type="button" className="button" onClick={onClose}>
             Done
           </button>
           <button
+            tabIndex={!canReplaceAll ? -1 : 0}
             type="button"
             className="button button--primary"
             disabled={!canReplaceAll}
             onClick={replaceAll}
           >
-            <ReplaceAll size={15} aria-hidden="true" />
+            <ReplaceAllIcon size={15} aria-hidden="true" />
             Replace all
           </button>
         </div>

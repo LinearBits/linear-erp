@@ -1,4 +1,4 @@
-import { BarChart3, Mail, PackageCheck, Phone, UserRound } from 'lucide-react';
+import { BarChart3Icon, MailIcon, PackageCheckIcon, PhoneIcon, UserRoundIcon } from 'lucide-react';
 import { Chip, chromeText, cn, EmptyState, focusRing, Skeleton } from '@linearbits/sdk/ui';
 import type { ErpRecord } from '@erp/kit/entity';
 import { countOf, formatDate, formatMoney, monthLabel } from '@erp/kit/format';
@@ -49,19 +49,19 @@ export function SupplierBand({
         >
           {contact && (
             <span className="inline-flex items-center gap-1">
-              <UserRound aria-hidden="true" className="size-3.5 text-ink3" />
+              <UserRoundIcon aria-hidden="true" className="size-3.5 text-ink3" />
               {contact}
             </span>
           )}
           {email && (
             <a href={`mailto:${email}`} className={contactLink}>
-              <Mail aria-hidden="true" className="size-3.5 text-ink3" />
+              <MailIcon aria-hidden="true" className="size-3.5 text-ink3" />
               {email}
             </a>
           )}
           {phone && (
             <a href={`tel:${phone.replace(/[^\d+]/g, '')}`} className={contactLink}>
-              <Phone aria-hidden="true" className="size-3.5 text-ink3" />
+              <PhoneIcon aria-hidden="true" className="size-3.5 text-ink3" />
               {phone}
             </a>
           )}
@@ -92,7 +92,7 @@ export function MonthlySpend({
   return (
     <ErpSection
       title="Ordered per month"
-      icon={BarChart3}
+      icon={BarChart3Icon}
       description="The last six months, cancelled and rejected orders left out."
       padded
     >
@@ -102,7 +102,7 @@ export function MonthlySpend({
         <Skeleton className="h-32" />
       ) : months.every((mo) => mo.total === 0) ? (
         <EmptyState
-          icon={<BarChart3 />}
+          icon={<BarChart3Icon />}
           title="Nothing ordered in six months"
           hint="Orders raised with this supplier chart here by month."
         />
@@ -164,7 +164,7 @@ export function SupplierDeliveries({
   return (
     <ErpSection
       title="Deliveries"
-      icon={PackageCheck}
+      icon={PackageCheckIcon}
       count={receipts && !error ? receipts.length : undefined}
     >
       {error ? (
@@ -178,7 +178,7 @@ export function SupplierDeliveries({
         <PanelSkeleton className="h-24" />
       ) : !hasOrders ? (
         <EmptyState
-          icon={<PackageCheck />}
+          icon={<PackageCheckIcon />}
           title="Nothing received yet"
           hint="Goods received on orders from this supplier list here."
         />
@@ -186,7 +186,7 @@ export function SupplierDeliveries({
         <PanelSkeleton className="h-24" />
       ) : receipts.length === 0 ? (
         <EmptyState
-          icon={<PackageCheck />}
+          icon={<PackageCheckIcon />}
           title="Nothing received on their orders yet"
           hint="Receipts show here once their goods are booked in."
         />

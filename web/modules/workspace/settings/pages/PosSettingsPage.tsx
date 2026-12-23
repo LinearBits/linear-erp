@@ -1,16 +1,16 @@
 import { useMemo } from 'react';
 import {
-  Banknote,
-  CalendarCheck,
-  ChefHat,
-  ListPlus,
-  Monitor,
-  Package,
-  Receipt,
-  Smartphone,
-  Store,
-  Table2,
-  Users,
+  BanknoteIcon,
+  CalendarCheckIcon,
+  ChefHatIcon,
+  ListPlusIcon,
+  MonitorIcon,
+  PackageIcon,
+  ReceiptIcon,
+  SmartphoneIcon,
+  StoreIcon,
+  Table2Icon,
+  UsersIcon,
 } from 'lucide-react';
 import { Skeleton } from '@linearbits/sdk/ui';
 import { erpModulePath } from '@erp/erpPaths';
@@ -46,67 +46,67 @@ const LINKS: readonly SettingsLink[] = [
     to: erpModulePath('pos', 'registers'),
     label: 'Registers',
     description: 'Tills, their warehouse, price list and usual float.',
-    icon: Monitor,
+    icon: MonitorIcon,
   },
   {
     to: erpModulePath('pos', 'cash-reasons'),
     label: 'Cash in and out reasons',
     description: 'The reasons a cashier picks for a drop or a payout.',
-    icon: Banknote,
+    icon: BanknoteIcon,
   },
   {
     to: erpModulePath('pos', 'receipt-templates'),
     label: 'Receipt templates',
     description: 'Paper width and what each receipt prints.',
-    icon: Receipt,
+    icon: ReceiptIcon,
   },
   {
     to: erpModulePath('pos', 'modifier-groups'),
     label: 'Modifier groups',
     description: 'Hospitality add-on groups, required rules and choice limits.',
-    icon: ListPlus,
+    icon: ListPlusIcon,
   },
   {
     to: erpModulePath('pos', 'modifier-options'),
     label: 'Modifier options',
     description: 'Toppings, temperatures and extra prices inside modifier groups.',
-    icon: ListPlus,
+    icon: ListPlusIcon,
   },
   {
     to: erpModulePath('pos', 'kds'),
     label: 'Kitchen display',
     description: 'Station queue for kitchen, grill, bar and pastry orders.',
-    icon: ChefHat,
+    icon: ChefHatIcon,
   },
   {
     to: erpModulePath('pos', 'staff'),
     label: 'Till staff',
     description: 'Who can open the till: PINs, roles, badges and registers.',
-    icon: Users,
+    icon: UsersIcon,
   },
   {
     to: erpModulePath('pos', 'devices'),
     label: 'Devices',
     description: 'Pair, watch and secure till devices.',
-    icon: Smartphone,
+    icon: SmartphoneIcon,
   },
   {
     to: erpModulePath('pos', 'end-of-day'),
     label: 'End of day',
     description: 'The day’s takings and till differences.',
-    icon: CalendarCheck,
+    icon: CalendarCheckIcon,
   },
   {
     to: `${erpModulePath('workflow', 'logic-studio')}?rule=pos.checkout.validate`,
     label: 'POS decision tables',
     description: 'Edit checkout, return, session and overring decision tables in Logic Studio.',
-    icon: Table2,
+    icon: Table2Icon,
   },
   {
     to: erpModulePath('settings', 'inventory'),
     label: 'Selling below zero stock',
     description: 'Set in the Inventory settings.',
-    icon: Package,
+    icon: PackageIcon,
   },
 ];
 
@@ -144,7 +144,7 @@ export default function PosSettingsPage() {
 
   return (
     <ErpPage
-      icon={Store}
+      icon={StoreIcon}
       eyebrow="Settings"
       title="POS settings"
       description="What the till takes, when a cashier needs a manager, the returns policy and till features."
@@ -152,7 +152,7 @@ export default function PosSettingsPage() {
     >
       {!posOn ? (
         <AppOffState
-          icon={<Store />}
+          icon={<StoreIcon />}
           title="The till is off"
           hint="Turn on POS in Apps to set its rules."
         />

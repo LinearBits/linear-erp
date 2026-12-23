@@ -1,6 +1,14 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Eye, LayoutDashboard, Layers, Pencil, Plus, Trash2, Wand2 } from 'lucide-react';
+import {
+  EyeIcon,
+  LayoutDashboardIcon,
+  LayersIcon,
+  PencilIcon,
+  PlusIcon,
+  Trash2Icon,
+  Wand2Icon,
+} from 'lucide-react';
 import { Btn, Chip, chromeText, cn, focusRing, useToast } from '@linearbits/sdk/ui';
 import { formatCount } from '@erp/kit/format';
 import { invalidateErpResources, useErpResource } from '@erp-platform/api/useErpResource';
@@ -169,7 +177,7 @@ export default function DashboardDesignerPage() {
           <Btn
             size="xs"
             variant="ghost"
-            icon={<Eye className="size-3" />}
+            icon={<EyeIcon className="size-3" />}
             onClick={() => void preview.open(inst)}
           >
             Preview
@@ -179,14 +187,14 @@ export default function DashboardDesignerPage() {
               <ButtonLink
                 size="xs"
                 to={widgetBuilderPath(dashboardKey, { instance: inst.id })}
-                icon={<Pencil aria-hidden="true" className="size-3" />}
+                icon={<PencilIcon aria-hidden="true" className="size-3" />}
               >
                 Edit
               </ButtonLink>
               <Btn
                 size="xs"
                 variant="danger"
-                icon={<Trash2 className="size-3" />}
+                icon={<Trash2Icon className="size-3" />}
                 disabled={deletingId === inst.id}
                 onClick={() => setRemoving(inst)}
               >
@@ -201,7 +209,7 @@ export default function DashboardDesignerPage() {
 
   return (
     <ErpPage
-      icon={LayoutDashboard}
+      icon={LayoutDashboardIcon}
       eyebrow="Dashboard"
       title="Dashboard designer"
       description="Configure custom widget pools, dashboard templates, and default layouts by role across every ERP surface."
@@ -310,7 +318,7 @@ export default function DashboardDesignerPage() {
                           'inline-flex items-center gap-1 self-start rounded-[calc(var(--radius)-2px)] font-medium text-[var(--eh-ink)] hover:underline',
                         )}
                       >
-                        <Plus aria-hidden="true" className="size-3" />
+                        <PlusIcon aria-hidden="true" className="size-3" />
                         Build {wt.title}
                       </Link>
                     )}
@@ -344,14 +352,14 @@ export default function DashboardDesignerPage() {
                   onRowActivate={(row) => void preview.open(row)}
                   activeKey={activeKey}
                   empty={{
-                    icon: <Layers />,
+                    icon: <LayersIcon />,
                     title: 'No custom widgets on this surface',
                     hint: 'Use Widget builder to compose KPI tiles, time-series charts, entity lists, or quick links.',
                     ...(canConfigure && {
                       action: (
                         <ButtonLink
                           to={widgetBuilderPath(dashboardKey)}
-                          icon={<Wand2 aria-hidden="true" className="size-3.5" />}
+                          icon={<Wand2Icon aria-hidden="true" className="size-3.5" />}
                         >
                           Open the widget builder
                         </ButtonLink>

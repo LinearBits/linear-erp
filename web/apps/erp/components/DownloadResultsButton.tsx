@@ -1,5 +1,11 @@
 import { useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from 'react';
-import { ChevronDown, Download, FileCode2, FileSpreadsheet, FileText } from 'lucide-react';
+import {
+  ChevronDownIcon,
+  DownloadIcon,
+  FileCode2Icon,
+  FileSpreadsheetIcon,
+  FileTextIcon,
+} from 'lucide-react';
 import { chromeText, cn, focusRing } from '@linearbits/sdk/ui';
 
 export type ExportFormat = 'csv' | 'json' | 'tsv';
@@ -7,12 +13,12 @@ export type ExportFormat = 'csv' | 'json' | 'tsv';
 const FORMAT_META: Readonly<
   Record<
     ExportFormat,
-    { readonly label: string; readonly hint: string; readonly icon: typeof FileText }
+    { readonly label: string; readonly hint: string; readonly icon: typeof FileTextIcon }
   >
 > = {
-  csv: { label: 'CSV (.csv)', hint: 'Spreadsheet compatible', icon: FileSpreadsheet },
-  json: { label: 'JSON (.json)', hint: 'Structured records', icon: FileCode2 },
-  tsv: { label: 'TSV (.tsv)', hint: 'Tab-separated values', icon: FileText },
+  csv: { label: 'CSV (.csv)', hint: 'Spreadsheet compatible', icon: FileSpreadsheetIcon },
+  json: { label: 'JSON (.json)', hint: 'Structured records', icon: FileCode2Icon },
+  tsv: { label: 'TSV (.tsv)', hint: 'Tab-separated values', icon: FileTextIcon },
 };
 
 const FORMATS: readonly ExportFormat[] = ['csv', 'json', 'tsv'];
@@ -92,6 +98,7 @@ export function DownloadResultsButton({
       className="relative inline-flex items-center"
     >
       <button
+        tabIndex={disabled || busy ? -1 : 0}
         type="button"
         title="Export the filtered list as CSV"
         aria-label={`Export ${lower} as CSV`}
@@ -99,10 +106,11 @@ export function DownloadResultsButton({
         onClick={() => void onExport('csv')}
         className="erp-tool inline-flex h-7 items-center gap-1 rounded-s-[calc(var(--radius)-2px)] border border-transparent bg-panel/80 ps-2 pe-1.5 text-[0.72rem] font-medium text-ink2 hover:border-edge hover:text-ink focus-visible:ring-2 focus-visible:ring-accent/70 focus-visible:outline-none disabled:opacity-50 pointer-coarse:h-11"
       >
-        <Download aria-hidden="true" className="size-3.5" />
+        <DownloadIcon aria-hidden="true" className="size-3.5" />
         <span className="max-sm:sr-only">{busy ? 'Exporting…' : 'CSV'}</span>
       </button>
       <button
+        tabIndex={disabled || busy ? -1 : 0}
         ref={triggerRef}
         type="button"
         title="More export formats (CSV, JSON, TSV)"
@@ -113,7 +121,7 @@ export function DownloadResultsButton({
         onClick={() => setOpen((v) => !v)}
         className="erp-tool inline-flex h-7 items-center justify-center rounded-e-[calc(var(--radius)-2px)] border border-s-edge/60 border-transparent bg-panel/80 px-1 text-ink3 hover:border-edge hover:text-ink focus-visible:ring-2 focus-visible:ring-accent/70 focus-visible:outline-none disabled:opacity-50 pointer-coarse:h-11"
       >
-        <ChevronDown aria-hidden="true" className="size-3" />
+        <ChevronDownIcon aria-hidden="true" className="size-3" />
       </button>
 
       {open && (
@@ -129,6 +137,7 @@ export function DownloadResultsButton({
             const Icon = meta.icon;
             return (
               <button
+                tabIndex={0}
                 key={fmt}
                 type="button"
                 role="menuitem"

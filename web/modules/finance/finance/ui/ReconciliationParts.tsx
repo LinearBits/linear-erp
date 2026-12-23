@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { BookOpenText, ListChecks, Scale, Wallet } from 'lucide-react';
+import { BookOpenTextIcon, ListChecksIcon, ScaleIcon, WalletIcon } from 'lucide-react';
 import { Btn, Chip, chromeText, cn, Meter } from '@linearbits/sdk/ui';
 import { dayMediumLabel } from '@erp/kit/days';
 import { countOf, formatCount, formatPercent } from '@erp/kit/format';
@@ -157,33 +157,33 @@ export function ReconciliationKpis({
   return (
     <KpiRow label="Reconciliation summary" busy={busy}>
       <StatTile
-        icon={BookOpenText}
+        icon={BookOpenTextIcon}
         label="Book balance"
         value={money(Number(data.book_balance) || 0)}
         hint={`Ledger on ${dayMediumLabel(data.to)}`}
       />
       <StatTile
-        icon={Wallet}
+        icon={WalletIcon}
         label="Statement total"
         value={money(Number(data.statement_total) || 0)}
         hint={`${countOf(summary.statementLines, 'line')} in the period`}
       />
       <StatTile
-        icon={Scale}
+        icon={ScaleIcon}
         label="Unmatched on statement"
         value={money(Number(data.unmatched_statement) || 0)}
         hint={countOf(summary.unmatchedStatementLines, 'line')}
         tone={summary.unmatchedStatementLines > 0 ? 'warn' : 'good'}
       />
       <StatTile
-        icon={BookOpenText}
+        icon={BookOpenTextIcon}
         label="Unmatched in the books"
         value={money(Number(data.unmatched_ledger) || 0)}
         hint={countOf(summary.unmatchedLedgerLines, 'ledger line')}
         tone={summary.unmatchedLedgerLines > 0 ? 'warn' : 'good'}
       />
       <StatTile
-        icon={ListChecks}
+        icon={ListChecksIcon}
         label="Matched"
         value={formatCount(summary.matched)}
         hint={money(summary.matchedAmount)}

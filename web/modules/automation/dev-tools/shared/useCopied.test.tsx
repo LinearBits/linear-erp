@@ -13,7 +13,7 @@ import { useCopied } from './useCopied';
 function CopyButton() {
   const { copied, copy } = useCopied();
   return (
-    <button type="button" onClick={() => copy('value', 'hero')}>
+    <button tabIndex={0} type="button" onClick={() => copy('value', 'hero')}>
       {copied === 'hero' ? 'Copied' : 'Copy'}
     </button>
   );

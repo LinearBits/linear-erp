@@ -1,4 +1,4 @@
-import { Building2, LayoutDashboard } from 'lucide-react';
+import { Building2Icon, LayoutDashboardIcon } from 'lucide-react';
 import { defineEntitySurface, type ErpEntityAction } from '@erp/kit/entity';
 import { ISO_CURRENCY_OPTIONS } from '@erp/kit/formDefaults';
 import { callForRecord } from '@erp/components/entityActions';
@@ -33,7 +33,7 @@ export default defineModule({
   suite: 'commerce',
   title: 'B2B',
   description: 'Trade customers on contract terms, priced by their B2B tier.',
-  icon: Building2,
+  icon: Building2Icon,
   category: 'Sales',
   order: 30,
   pages: [
@@ -41,7 +41,7 @@ export default defineModule({
       path: '',
       title: 'Overview',
       permission: 'b2bcontract:view',
-      icon: LayoutDashboard,
+      icon: LayoutDashboardIcon,
       load: () => import('./pages/B2bHubPage'),
     },
   ],

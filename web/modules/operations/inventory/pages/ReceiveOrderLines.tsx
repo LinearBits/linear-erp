@@ -1,5 +1,5 @@
 import { useEffect, useId, useMemo, useRef, useState, type FormEvent } from 'react';
-import { PackageCheck } from 'lucide-react';
+import { PackageCheckIcon } from 'lucide-react';
 import {
   Btn,
   Chip,
@@ -217,7 +217,7 @@ export function OrderLines({
   if (open.length === 0) {
     return (
       <EmptyState
-        icon={<PackageCheck />}
+        icon={<PackageCheckIcon />}
         title="Everything on this order has arrived"
         hint="Every line is received in full."
       />
@@ -264,6 +264,7 @@ export function OrderLines({
         actions={
           <span className={cn(chromeText.xs, 'flex gap-2')}>
             <button
+              tabIndex={0}
               type="button"
               className={cn(focusRing, 'text-[var(--eh-ink,var(--accent))] hover:underline')}
               onClick={() => resetEntries(new Map())}
@@ -271,6 +272,7 @@ export function OrderLines({
               All that is due
             </button>
             <button
+              tabIndex={0}
               type="button"
               className={cn(focusRing, 'text-ink3 hover:text-ink hover:underline')}
               onClick={() =>

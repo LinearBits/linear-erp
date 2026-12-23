@@ -1,4 +1,4 @@
-import { ClipboardCheck } from 'lucide-react';
+import { ClipboardCheckIcon } from 'lucide-react';
 import { Btn, chromeText, cn, Field, TextArea, TextInput } from '@linearbits/sdk/ui';
 import { localIsoDay } from '@erp/kit/days';
 import { countOf } from '@erp/kit/format';
@@ -109,7 +109,7 @@ export function RecordCountPanel({
               variant="primary"
               disabled={!canRecord}
               loading={saving}
-              icon={<ClipboardCheck className="size-3.5" />}
+              icon={<ClipboardCheckIcon className="size-3.5" />}
               onClick={onRecord}
             >
               {saving ? 'Recording…' : 'Record count'}

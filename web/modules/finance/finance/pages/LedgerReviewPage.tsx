@@ -1,6 +1,12 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { CircleCheck, Hash, PenLine, ScanSearch, ShieldAlert } from 'lucide-react';
+import {
+  CircleCheckIcon,
+  HashIcon,
+  PenLineIcon,
+  ScanSearchIcon,
+  ShieldAlertIcon,
+} from 'lucide-react';
 import { Chip, chromeText, cn, focusRing } from '@linearbits/sdk/ui';
 import { dayLongLabel } from '@erp/kit/days';
 import { formatCount, formatMoney } from '@erp/kit/format';
@@ -238,7 +244,7 @@ export default function LedgerReviewPage() {
 
   return (
     <ErpPage
-      icon={ScanSearch}
+      icon={ScanSearchIcon}
       eyebrow="Finance"
       title="Ledger review"
       description="Posted journals worth a second look before the books are closed."
@@ -310,26 +316,26 @@ export default function LedgerReviewPage() {
                       .join(' · ') || 'Nothing stands out'
                   }
                   tone={summary.flagged ? 'warn' : 'good'}
-                  icon={ShieldAlert}
+                  icon={ShieldAlertIcon}
                 />
                 <StatTile
                   label="Journals read"
                   value={formatCount(summary.journals)}
                   hint={review ? `Since ${dayLongLabel(review.from)}` : undefined}
-                  icon={ScanSearch}
+                  icon={ScanSearchIcon}
                 />
                 <StatTile
                   label="Entered by hand"
                   value={formatCount(summary.manual)}
                   hint="The rest were written by sales, bills and runs"
-                  icon={PenLine}
+                  icon={PenLineIcon}
                 />
                 <StatTile
                   label="First digits"
                   value={digits.label}
                   hint={digits.hint}
                   tone={digits.tone === 'bad' ? 'bad' : digits.tone === 'warn' ? 'warn' : 'neutral'}
-                  icon={Hash}
+                  icon={HashIcon}
                 />
               </>
             ) : (
@@ -392,7 +398,7 @@ export default function LedgerReviewPage() {
                 }}
                 activeKey={open ?? (selected ? activeId : undefined)}
                 empty={{
-                  icon: <CircleCheck />,
+                  icon: <CircleCheckIcon />,
                   title: 'Nothing stands out',
                   hint: 'No journal of this window was posted twice, far out of line, or out of its time.',
                 }}
@@ -420,7 +426,7 @@ export default function LedgerReviewPage() {
               columns={DIGIT_COLUMNS}
               rows={review.benford.digits}
               rowKey={digitKey}
-              empty={{ icon: <Hash />, title: 'No amounts' }}
+              empty={{ icon: <HashIcon />, title: 'No amounts' }}
             />
           </ErpPanel>
         )}

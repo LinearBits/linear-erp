@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { CreditCard } from 'lucide-react';
+import { CreditCardIcon } from 'lucide-react';
 import { chromeText, cn, EmptyState, focusRing, Skeleton } from '@linearbits/sdk/ui';
 import type { ErpRecord } from '@erp/kit/entity';
 import { formatMoney } from '@erp/kit/format';
@@ -72,6 +72,7 @@ export function CardTiles({
           <li key={String(card.id ?? i)}>
             <button
               type="button"
+              tabIndex={0}
               {...rowProps?.(String(card.id ?? ''))}
               onClick={() => onOpen(card)}
               className={cn(
@@ -81,7 +82,7 @@ export function CardTiles({
             >
               <span className="flex w-full items-center gap-2">
                 <span aria-hidden="true" className="erp-chip erp-chip--solid size-7">
-                  <CreditCard className="size-3.5" />
+                  <CreditCardIcon className="size-3.5" />
                 </span>
                 <span className={cn(chromeText.sm, 'min-w-0 flex-1 truncate font-mono text-ink')}>
                   {String(card['card_number'] ?? '—')}

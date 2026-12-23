@@ -1,4 +1,4 @@
-import { AlarmClock, CheckCircle2, Clock, ListTodo } from 'lucide-react';
+import { AlarmClockIcon, CheckCircle2Icon, ClockIcon, ListTodoIcon } from 'lucide-react';
 import { Meter } from '@linearbits/sdk/ui';
 import { countOf, formatCount, formatPercent } from '@erp/kit/format';
 import { KpiStripSkeleton } from '@erp/components/CommerceBlocks';
@@ -36,7 +36,7 @@ export function ProjectFigures({
     <KpiRow label="Project figures" busy={busy}>
       <StatTile
         label="Work done"
-        icon={CheckCircle2}
+        icon={CheckCircle2Icon}
         value={percent === null ? UNKNOWN : formatPercent(percent, 0)}
         hint={
           failed
@@ -60,7 +60,7 @@ export function ProjectFigures({
       />
       <StatTile
         label="Open tasks"
-        icon={ListTodo}
+        icon={ListTodoIcon}
         value={failed ? UNKNOWN : formatCount(progress.open)}
         hint={
           failed
@@ -71,14 +71,14 @@ export function ProjectFigures({
       />
       <StatTile
         label="Overdue"
-        icon={AlarmClock}
+        icon={AlarmClockIcon}
         value={failed ? UNKNOWN : formatCount(progress.overdue)}
         hint={failed ? NOT_LOADED : 'Open past their due date'}
         tone={!failed && progress.overdue > 0 ? 'bad' : 'neutral'}
       />
       <StatTile
         label="Calendar"
-        icon={Clock}
+        icon={ClockIcon}
         value={timeline?.label ?? UNKNOWN}
         hint={
           elapsed !== null

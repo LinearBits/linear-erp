@@ -1,4 +1,4 @@
-import { BookmarkPlus, Clock, LayoutGrid, SearchX, Star } from 'lucide-react';
+import { BookmarkPlusIcon, ClockIcon, LayoutGridIcon, SearchXIcon, StarIcon } from 'lucide-react';
 import { countOf, formatCount } from '@erp/kit/format';
 import { GalleryEmptyState } from './GalleryCards';
 import { filterLabel } from './GalleryToolbar';
@@ -36,7 +36,7 @@ export function GalleryEmptyResults({
 }) {
   const showingCustom = filter === 'custom';
   const browseAllButton = (
-    <button type="button" className="button" onClick={() => onSearch('')}>
+    <button tabIndex={0} type="button" className="button" onClick={() => onSearch('')}>
       {isLabelsMode ? 'Browse all labels' : 'Browse all templates'}
     </button>
   );
@@ -45,12 +45,13 @@ export function GalleryEmptyResults({
     const elsewhere = searchFallbacks(counts, filter);
     return (
       <GalleryEmptyState
-        icon={<SearchX size={22} />}
+        icon={<SearchXIcon size={22} />}
         title={`No ${isLabelsMode ? 'labels' : 'templates'} match “${query}”`}
         actions={
           <>
             {elsewhere.all > 0 ? (
               <button
+                tabIndex={0}
                 type="button"
                 className="button button--primary"
                 onClick={() => onSelectFilter('all')}
@@ -60,6 +61,7 @@ export function GalleryEmptyResults({
             ) : null}
             {elsewhere.custom > 0 ? (
               <button
+                tabIndex={0}
                 type="button"
                 className={elsewhere.all > 0 ? 'button' : 'button button--primary'}
                 onClick={() => onSelectFilter('custom')}
@@ -67,7 +69,7 @@ export function GalleryEmptyResults({
                 Search my templates ({formatCount(elsewhere.custom)})
               </button>
             ) : null}
-            <button type="button" className="button" onClick={onClearSearch}>
+            <button tabIndex={0} type="button" className="button" onClick={onClearSearch}>
               Clear search
             </button>
           </>
@@ -87,6 +89,7 @@ export function GalleryEmptyResults({
             <span>Try</span>
             {suggestions.map((suggestion) => (
               <button
+                tabIndex={0}
                 key={suggestion}
                 type="button"
                 className="template-gallery__suggestion"
@@ -104,11 +107,16 @@ export function GalleryEmptyResults({
   if (showingCustom) {
     return (
       <GalleryEmptyState
-        icon={<BookmarkPlus size={22} />}
+        icon={<BookmarkPlusIcon size={22} />}
         title="No saved templates yet"
         actions={
           <>
-            <button type="button" className="button button--primary" onClick={onOpenStudio}>
+            <button
+              tabIndex={0}
+              type="button"
+              className="button button--primary"
+              onClick={onOpenStudio}
+            >
               Open the studio
             </button>
             {browseAllButton}
@@ -125,7 +133,7 @@ export function GalleryEmptyResults({
   if (filter === 'favorites') {
     return (
       <GalleryEmptyState
-        icon={<Star size={22} />}
+        icon={<StarIcon size={22} />}
         title="No favourites yet"
         actions={browseAllButton}
       >
@@ -138,7 +146,7 @@ export function GalleryEmptyResults({
   if (filter === 'recent') {
     return (
       <GalleryEmptyState
-        icon={<Clock size={22} />}
+        icon={<ClockIcon size={22} />}
         title="Nothing used yet"
         actions={browseAllButton}
       >
@@ -148,7 +156,7 @@ export function GalleryEmptyResults({
   }
   return (
     <GalleryEmptyState
-      icon={<LayoutGrid size={22} />}
+      icon={<LayoutGridIcon size={22} />}
       title={
         filter === 'arabic'
           ? 'No Arabic templates yet'

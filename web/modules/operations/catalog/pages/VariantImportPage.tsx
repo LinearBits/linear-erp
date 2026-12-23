@@ -1,6 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Barcode as BarcodeIcon, CheckCircle2, ShieldCheck, Tag, Upload } from 'lucide-react';
+import {
+  BarcodeIcon as BarcodeIcon,
+  CheckCircle2Icon,
+  ShieldCheckIcon,
+  TagIcon,
+  UploadIcon,
+} from 'lucide-react';
 import {
   Btn,
   Chip,
@@ -202,14 +208,14 @@ export default function VariantImportPage() {
 
   return (
     <ErpPage
-      icon={Upload}
+      icon={UploadIcon}
       eyebrow="Catalog"
       title="Import variants"
       description="Validate barcodes and import product variants transactionally from CSV, then print their barcode labels."
       actions={
         <ButtonLink
           to={labelsPath}
-          icon={<Tag aria-hidden="true" className="size-3.5" />}
+          icon={<TagIcon aria-hidden="true" className="size-3.5" />}
           onClick={(event) => {
             if (!dirty || !isPlainClick(event)) return;
             event.preventDefault();
@@ -298,7 +304,7 @@ export default function VariantImportPage() {
               tabIndex={-1}
               className="flex flex-wrap items-center gap-2 rounded-[var(--radius)] border border-edge bg-panel2 px-3 py-2 outline-none"
             >
-              <CheckCircle2 aria-hidden="true" className="size-4 text-good" />
+              <CheckCircle2Icon aria-hidden="true" className="size-4 text-good" />
               <Chip
                 tone="good"
                 icon={null}
@@ -330,7 +336,7 @@ export default function VariantImportPage() {
               variant="quiet"
               loading={checkingBarcodes}
               disabled={busy || parsedRows.length === 0}
-              icon={<ShieldCheck className="size-3.5" />}
+              icon={<ShieldCheckIcon className="size-3.5" />}
               onClick={() => void handleValidateBarcodes()}
             >
               {checkingBarcodes ? 'Validating…' : 'Validate barcodes'}
@@ -341,7 +347,7 @@ export default function VariantImportPage() {
               disabled={
                 busy || checkingBarcodes || !dirty || parsedRows.length === 0 || needsParent
               }
-              icon={<Upload className="size-3.5" />}
+              icon={<UploadIcon className="size-3.5" />}
               onClick={() => void handleImport()}
             >
               {busy ? 'Importing…' : `Import ${countOf(parsedRows.length, 'variant')}`}

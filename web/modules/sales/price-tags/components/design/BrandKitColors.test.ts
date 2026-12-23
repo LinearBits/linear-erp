@@ -80,9 +80,11 @@ describe('BrandKitPanel colours', () => {
       settings: { ...base.settings, storeLogo: 'data:image/png;base64,AAAA' },
     };
     const html = renderToStaticMarkup(createElement(BrandKitPanel, { target: null }));
-    expect(html).toContain('aria-label="Remove store logo" data-tip="Remove store logo"');
-    expect(html).toContain(
-      'aria-label="Primary: open colour picker" data-tip="Open colour picker"',
+    expect(html).toMatch(
+      /aria-label="Remove store logo"(?: tabindex="0")? data-tip="Remove store logo"/,
+    );
+    expect(html).toMatch(
+      /aria-label="Primary: open colour picker"(?: tabindex="0")? data-tip="Open colour picker"/,
     );
     expect(html).not.toMatch(/<(input|button)[^>]*class="brand-kit__icon-button"[^>]*title=/);
     expect(html).not.toMatch(/<input[^>]*type="color"[^>]*title=/);

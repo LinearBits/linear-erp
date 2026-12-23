@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowUpRight, Search } from 'lucide-react';
+import { ArrowUpRightIcon, SearchIcon } from 'lucide-react';
 import { chromeText, cn, focusRing, INPUT_CLS } from '@linearbits/sdk/ui';
 import { erpModulePath } from '@erp/erpPaths';
 import { formatCount, formatMoney } from '@erp/kit/format';
@@ -103,7 +103,7 @@ export function PivotDrilldownSheet({
         <div className="flex flex-col gap-3">
           <div className="flex flex-wrap items-center gap-2">
             <div className="relative min-w-0 flex-1">
-              <Search
+              <SearchIcon
                 aria-hidden="true"
                 className="pointer-events-none absolute start-2.5 top-1/2 size-3.5 -translate-y-1/2 text-ink3"
               />
@@ -201,7 +201,7 @@ export function PivotDrilldownSheet({
                               )}
                             >
                               <span>{label}</span>
-                              <ArrowUpRight aria-hidden="true" className="size-3 shrink-0" />
+                              <ArrowUpRightIcon aria-hidden="true" className="size-3 shrink-0" />
                             </Link>
                           ) : (
                             label

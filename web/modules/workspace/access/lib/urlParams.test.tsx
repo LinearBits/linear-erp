@@ -13,10 +13,10 @@ function Probe() {
   return (
     <>
       <output aria-label="Page">{page}</output>
-      <button type="button" onClick={() => setPage(4)}>
+      <button tabIndex={0} type="button" onClick={() => setPage(4)}>
         Page 4
       </button>
-      <button type="button" onClick={() => setPage(1)}>
+      <button tabIndex={0} type="button" onClick={() => setPage(1)}>
         Page 1
       </button>
       <output aria-label="Query">{location.search}</output>

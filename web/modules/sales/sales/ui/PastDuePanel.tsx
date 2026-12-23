@@ -1,4 +1,4 @@
-import { AlarmClock } from 'lucide-react';
+import { AlarmClockIcon } from 'lucide-react';
 import { EmptyState, Skeleton } from '@linearbits/sdk/ui';
 import type { ErpRecord } from '@erp/kit/entity';
 import type { EntityPage } from '@erp-platform/api/client';
@@ -41,7 +41,7 @@ export function PastDuePanel({
       ) : rows.length === 0 ? (
         <EmptyState
           className="py-6"
-          icon={<AlarmClock />}
+          icon={<AlarmClockIcon />}
           title="Nothing past due"
           hint="Every issued invoice is paid or still inside its terms."
         />

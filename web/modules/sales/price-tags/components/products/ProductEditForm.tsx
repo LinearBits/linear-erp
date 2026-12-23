@@ -1,6 +1,6 @@
 import { useEffect, useId, useMemo, useState } from 'react';
 import type { JSX } from 'react';
-import { Copy, Maximize2, Tag, Trash2 } from 'lucide-react';
+import { CopyIcon, Maximize2Icon, TagIcon, Trash2Icon } from 'lucide-react';
 import { countLabel } from '@/lib/utils/plural';
 import type { Product } from '../../types';
 import { useProjectStore } from '../../store/projectStore';
@@ -379,6 +379,7 @@ export function ProductEditForm({
 
       <div className="product-form__actions">
         <button
+          tabIndex={0}
           type="button"
           className="button button--small"
           disabled={tagTargets.length === 0}
@@ -392,25 +393,27 @@ export function ProductEditForm({
             setTagged(tagTargets.length);
           }}
         >
-          <Tag size={13} aria-hidden="true" />
+          <TagIcon size={13} aria-hidden="true" />
           {tagged !== null ? `Tagged ${countLabel(tagged, 'label')}` : 'Tag selected label'}
         </button>
         {onOpenDialog ? (
           <button
+            tabIndex={0}
             type="button"
             className="button button--small"
             title="Open all product fields in the full multi-column editor dialog"
             onClick={onOpenDialog}
           >
-            <Maximize2 size={13} aria-hidden="true" />
+            <Maximize2Icon size={13} aria-hidden="true" />
             Full dialog
           </button>
         ) : null}
-        <button type="button" className="button button--small" onClick={duplicate}>
-          <Copy size={13} aria-hidden="true" />
+        <button tabIndex={0} type="button" className="button button--small" onClick={duplicate}>
+          <CopyIcon size={13} aria-hidden="true" />
           Duplicate
         </button>
         <button
+          tabIndex={0}
           type="button"
           className="button button--small button--danger"
           onClick={() => {
@@ -418,7 +421,7 @@ export function ProductEditForm({
             onDeleted(product);
           }}
         >
-          <Trash2 size={13} aria-hidden="true" />
+          <Trash2Icon size={13} aria-hidden="true" />
           Delete
         </button>
       </div>

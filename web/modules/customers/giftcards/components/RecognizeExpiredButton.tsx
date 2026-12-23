@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Hourglass } from 'lucide-react';
+import { HourglassIcon } from 'lucide-react';
 import { Btn, useToast } from '@linearbits/sdk/ui';
 import { formatCount, formatMoney } from '@erp/kit/format';
 import { useErpCan } from '@erp/hooks/useErpSession';
@@ -65,7 +65,7 @@ export function RecognizeExpiredButton({
     <>
       <Btn
         variant="quiet"
-        icon={<Hourglass aria-hidden="true" className="size-3.5" />}
+        icon={<HourglassIcon aria-hidden="true" className="size-3.5" />}
         onClick={() => setOpen(true)}
       >
         Recognise expired balances

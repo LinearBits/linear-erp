@@ -5,7 +5,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testi
 import { useState } from 'react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { FileText } from 'lucide-react';
+import { FileTextIcon } from 'lucide-react';
 import {
   Btn,
   ConfirmDialog,
@@ -128,8 +128,17 @@ describe('SplitView escape', () => {
 
   it('leaves Escape from the main area alone, and hides from inside the inspector', () => {
     render(
-      <SplitView inspector={<button type="button">Edit</button>} inspectorTitle="Details">
-        <button type="button">Row</button>
+      <SplitView
+        inspector={
+          <button tabIndex={0} type="button">
+            Edit
+          </button>
+        }
+        inspectorTitle="Details"
+      >
+        <button tabIndex={0} type="button">
+          Row
+        </button>
       </SplitView>,
     );
     const row = screen.getByRole('button', { name: 'Row' });
@@ -154,7 +163,7 @@ describe('SplitView escape', () => {
       const [sheet, setSheet] = useState(false);
       return (
         <SplitView inspector={<p>Panel</p>} inspectorTitle="Details">
-          <button type="button" onClick={() => setSheet(true)}>
+          <button tabIndex={0} type="button" onClick={() => setSheet(true)}>
             Fund
           </button>
           <Sheet open={sheet} onClose={() => setSheet(false)} title="Fund card">
@@ -192,7 +201,11 @@ describe('page keys', () => {
     const run = vi.fn();
     function Keys({ on }: { readonly on: boolean }) {
       usePageKeys({ g: run, Enter: run }, on);
-      return <button type="button">Save</button>;
+      return (
+        <button tabIndex={0} type="button">
+          Save
+        </button>
+      );
     }
     const view = render(<Keys on={false} />);
     press('g');
@@ -271,7 +284,7 @@ describe('NewButton', () => {
       return (
         <>
           <NewButton noun="invoice" onClick={create} />
-          <button type="button" onClick={() => setConfirm(true)}>
+          <button tabIndex={0} type="button" onClick={() => setConfirm(true)}>
             Remove
           </button>
           <ConfirmDialog
@@ -352,10 +365,10 @@ describe('useUnsavedChanges', () => {
     const { guard, prompt } = useUnsavedChanges(dirty);
     return (
       <>
-        <button type="button" onClick={() => setDirty(true)}>
+        <button tabIndex={0} type="button" onClick={() => setDirty(true)}>
           Edit
         </button>
-        <button type="button" onClick={() => guard(onLeave)}>
+        <button tabIndex={0} type="button" onClick={() => guard(onLeave)}>
           Close
         </button>
         {prompt}
@@ -493,7 +506,7 @@ describe('right-to-left', () => {
             moduleId: 'invoices',
             moduleTitle: 'Invoicing',
             category: 'Finance',
-            icon: FileText,
+            icon: FileTextIcon,
             hue: 'indigo',
             path: '/erp/invoicing/aging',
             modulePath: '/erp/invoicing',

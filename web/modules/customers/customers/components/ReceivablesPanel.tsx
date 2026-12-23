@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Banknote, HandCoins, Mail, Wallet } from 'lucide-react';
+import { BanknoteIcon, HandCoinsIcon, MailIcon, WalletIcon } from 'lucide-react';
 import { Btn, chromeText, cn, Skeleton, useToast } from '@linearbits/sdk/ui';
 import { erpModulePath } from '@erp/erpPaths';
 import { formatMoney } from '@erp/kit/format';
@@ -69,7 +69,7 @@ export function ReceivablesPanel({ customerId }: { readonly customerId: string }
     <ErpSection
       id="receivables"
       title="Receivables"
-      icon={Wallet}
+      icon={WalletIcon}
       level={3}
       flush
       padded
@@ -131,7 +131,7 @@ export function ReceivablesPanel({ customerId }: { readonly customerId: string }
             {can('payment:create') && (
               <ButtonLink
                 to={`${erpModulePath('finance', 'record-payment')}?kind=receipt&party=${encodeURIComponent(customerId)}${st.balance > 0 ? `&amount=${roundMoney(st.balance, code)}` : ''}`}
-                icon={<Banknote className="size-3.5" />}
+                icon={<BanknoteIcon className="size-3.5" />}
               >
                 Record payment
               </ButtonLink>
@@ -140,7 +140,7 @@ export function ReceivablesPanel({ customerId }: { readonly customerId: string }
               <Btn
                 size="sm"
                 variant="ghost"
-                icon={<HandCoins className="size-3.5" />}
+                icon={<HandCoinsIcon className="size-3.5" />}
                 onClick={() => setRefunding(true)}
               >
                 Refund credit
@@ -150,7 +150,7 @@ export function ReceivablesPanel({ customerId }: { readonly customerId: string }
               <Btn
                 size="sm"
                 variant="ghost"
-                icon={<Mail className="size-3.5" />}
+                icon={<MailIcon className="size-3.5" />}
                 onClick={() => setConfirm(true)}
               >
                 Email statement

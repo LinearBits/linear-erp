@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom';
-import { Building2 } from 'lucide-react';
+import { Building2Icon } from 'lucide-react';
 import { Chip, chromeText, cn, focusRing } from '@linearbits/sdk/ui';
 import { countOf, formatCount } from '@erp/kit/format';
 import { DataTable, type SortValue } from '@erp/components/DataTable';
@@ -33,7 +33,7 @@ export function TeamTable({
       rowKey={(card) => card.id}
       sort={sort || undefined}
       onSort={onSort}
-      empty={{ icon: <Building2 />, title: 'No department matches' }}
+      empty={{ icon: <Building2Icon />, title: 'No department matches' }}
       columns={[
         {
           key: 'name',

@@ -1,6 +1,6 @@
 import { useEffect, useMemo } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { Grid3x3, PackageSearch, Warehouse } from 'lucide-react';
+import { Grid3x3Icon, PackageSearchIcon, WarehouseIcon } from 'lucide-react';
 import { Chip, chromeText, cn, focusRing, Pager, Skeleton } from '@linearbits/sdk/ui';
 import { erpModulePath } from '@erp/erpPaths';
 import { collectPages } from '@erp/kit/collectPages';
@@ -279,7 +279,7 @@ export default function StockMatrixPage() {
 
   return (
     <ErpPage
-      icon={Grid3x3}
+      icon={Grid3x3Icon}
       eyebrow="Inventory"
       title="Stock by warehouse"
       description="Every tracked item against every warehouse. Totals at or below the reorder level are flagged."
@@ -345,7 +345,7 @@ export default function StockMatrixPage() {
                 />
               )}
               <span className={cn(chromeText.xs, 'inline-flex items-center gap-1 text-ink3')}>
-                <Warehouse aria-hidden="true" className="size-3.5" />
+                <WarehouseIcon aria-hidden="true" className="size-3.5" />
                 {showingOf(
                   shownWarehouses.length,
                   warehouses.data?.total ?? warehouseRows.length,
@@ -435,12 +435,12 @@ export default function StockMatrixPage() {
                   })
                 : mode === 'low'
                   ? {
-                      icon: <PackageSearch />,
+                      icon: <PackageSearchIcon />,
                       title: 'Nothing is running low',
                       hint: 'Every tracked item is above its reorder level.',
                     }
                   : {
-                      icon: <PackageSearch />,
+                      icon: <PackageSearchIcon />,
                       title: 'No tracked items yet',
                       hint: 'Products that track stock appear here once they are in the catalog.',
                       ...(canOpenProduct

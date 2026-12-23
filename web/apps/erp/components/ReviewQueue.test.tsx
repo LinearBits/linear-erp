@@ -23,7 +23,11 @@ function Orders() {
         })}
         leading={(row) => <input type="checkbox" aria-label={`Tick ${row}`} />}
       >
-        {(row) => <button type="button">Open {row}</button>}
+        {(row) => (
+          <button tabIndex={0} type="button">
+            Open {row}
+          </button>
+        )}
       </ReviewQueue>
     </div>
   );

@@ -1,5 +1,5 @@
 import { useId, useState, type ReactNode } from 'react';
-import { Pin, PinOff, Rows3, Rows4, type LucideIcon } from 'lucide-react';
+import { PinIcon, PinOffIcon, Rows3Icon, Rows4Icon, type LucideIcon } from 'lucide-react';
 import {
   cn,
   focusRing,
@@ -39,9 +39,10 @@ function PinButton({ title }: { readonly title: string }) {
   if (!screen) return null;
   const scopeKey = erpPrefsScopeKey(session.status === 'ready' ? session.selection.tenantId : null);
   const pinned = (prefs.pinned[scopeKey] ?? []).some((item) => item.path === screen.path);
-  const Icon = pinned ? PinOff : Pin;
+  const Icon = pinned ? PinOffIcon : PinIcon;
   return (
     <button
+      tabIndex={0}
       type="button"
       aria-pressed={pinned}
       title={pinned ? 'Unpin from the sidebar' : 'Pin to the sidebar'}
@@ -113,6 +114,7 @@ export function ErpPage({
         tools={
           <>
             <button
+              tabIndex={0}
               type="button"
               aria-label={`Cycle density (currently ${ERP_DENSITY_LABEL[density]})`}
               title={`Density: ${ERP_DENSITY_LABEL[density]} (Shift D)`}
@@ -120,9 +122,9 @@ export function ErpPage({
               className={cn(HEADER_BUTTON, density === 'compact' && 'text-foreground')}
             >
               {density === 'compact' ? (
-                <Rows3 aria-hidden="true" className="size-4" />
+                <Rows3Icon aria-hidden="true" className="size-4" />
               ) : (
-                <Rows4 aria-hidden="true" className="size-4" />
+                <Rows4Icon aria-hidden="true" className="size-4" />
               )}
             </button>
             <ViewOptions registry={registry} />

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Calculator, UserPlus, X } from 'lucide-react';
+import { CalculatorIcon, UserPlusIcon, XIcon } from 'lucide-react';
 import {
   announce,
   Btn,
@@ -158,7 +158,7 @@ export function PoolCalculator({
   return (
     <ErpSection
       title="Pool calculator"
-      icon={Calculator}
+      icon={CalculatorIcon}
       count={roster.length}
       landmark
       padded
@@ -216,7 +216,7 @@ export function PoolCalculator({
         {roster.length === 0 ? (
           <EmptyState
             className="py-6"
-            icon={<Calculator />}
+            icon={<CalculatorIcon />}
             title="Nobody is in the pool"
             hint="Add the people who share it."
           />
@@ -311,7 +311,7 @@ export function PoolCalculator({
           </Field>
           <Btn
             variant="ghost"
-            icon={<UserPlus className="size-3.5" />}
+            icon={<UserPlusIcon className="size-3.5" />}
             disabled={!pool.adding || roster.some((m) => m.id === pool.adding)}
             onClick={add}
           >
@@ -381,7 +381,7 @@ function PoolRow({
           size="xs"
           variant="quiet"
           aria-label={`Take ${name ?? 'employee'} out of the pool`}
-          icon={<X className="size-3" />}
+          icon={<XIcon className="size-3" />}
           onClick={onRemove}
         />
       </td>

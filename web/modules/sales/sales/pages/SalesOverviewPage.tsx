@@ -1,5 +1,12 @@
 import { useMemo } from 'react';
-import { AlarmClock, ReceiptText, ScrollText, Target, TrendingUp, Users } from 'lucide-react';
+import {
+  AlarmClockIcon,
+  ReceiptTextIcon,
+  ScrollTextIcon,
+  TargetIcon,
+  TrendingUpIcon,
+  UsersIcon,
+} from 'lucide-react';
 import { EmptyState, Skeleton } from '@linearbits/sdk/ui';
 import { erpModulePath } from '@erp/erpPaths';
 import { addDays, dayRangeLabel, localIsoDay } from '@erp/kit/days';
@@ -137,7 +144,7 @@ export default function SalesOverviewPage() {
 
   return (
     <ErpPage
-      icon={TrendingUp}
+      icon={TrendingUpIcon}
       eyebrow="Sales"
       title="Sales overview"
       description="What is in the pipeline, how quotes become orders, invoices, and payments, and what customers still owe."
@@ -166,7 +173,7 @@ export default function SalesOverviewPage() {
                     {
                       id: 'new-doc',
                       label: 'New quote / order',
-                      icon: ScrollText,
+                      icon: ScrollTextIcon,
                       to: erpModulePath('sales', 'compose'),
                       primary: true,
                     },
@@ -177,7 +184,7 @@ export default function SalesOverviewPage() {
                     {
                       id: 'pos',
                       label: 'Open till',
-                      icon: ReceiptText,
+                      icon: ReceiptTextIcon,
                       to: erpModulePath('pos', 'sell'),
                     },
                   ]
@@ -187,7 +194,7 @@ export default function SalesOverviewPage() {
                     {
                       id: 'pipeline',
                       label: 'Pipeline',
-                      icon: Target,
+                      icon: TargetIcon,
                       to: erpModulePath('sales', 'pipeline'),
                     },
                   ]
@@ -197,7 +204,7 @@ export default function SalesOverviewPage() {
                     {
                       id: 'promising',
                       label: 'Order promising',
-                      icon: AlarmClock,
+                      icon: AlarmClockIcon,
                       to: erpModulePath('sales', 'promising'),
                     },
                   ]
@@ -207,7 +214,7 @@ export default function SalesOverviewPage() {
                     {
                       id: 'customers',
                       label: 'Customers',
-                      icon: Users,
+                      icon: UsersIcon,
                       to: erpModulePath('customers', ''),
                     },
                   ]
@@ -279,7 +286,7 @@ export default function SalesOverviewPage() {
             {invoicesOn && (
               <ErpSection
                 title="Invoiced"
-                icon={ReceiptText}
+                icon={ReceiptTextIcon}
                 actions={windowNote}
                 padded
                 landmark
@@ -306,7 +313,7 @@ export default function SalesOverviewPage() {
                 ) : (
                   <EmptyState
                     className="py-8"
-                    icon={<ReceiptText />}
+                    icon={<ReceiptTextIcon />}
                     title="Nothing invoiced in this window"
                     hint="Create an invoice from a confirmed order, or issue a draft invoice."
                     action={
@@ -328,7 +335,7 @@ export default function SalesOverviewPage() {
 
             <ErpSection
               title="Quote to cash"
-              icon={Target}
+              icon={TargetIcon}
               actions={windowNote}
               padded
               landmark
@@ -351,7 +358,7 @@ export default function SalesOverviewPage() {
           <ErpColumns>
             <ErpSection
               title="Top customers"
-              icon={Users}
+              icon={UsersIcon}
               count={billed.data ? leaders.length : undefined}
               actions={<SeeAll to={erpModulePath('customers', 'directory')}>All customers</SeeAll>}
               bodyClassName="p-1.5"
@@ -370,7 +377,7 @@ export default function SalesOverviewPage() {
               ) : leaders.length === 0 ? (
                 <EmptyState
                   className="py-6"
-                  icon={<Users />}
+                  icon={<UsersIcon />}
                   title="No billed customers in this window"
                   hint="Customers appear here once their invoices are issued."
                   action={
@@ -386,7 +393,7 @@ export default function SalesOverviewPage() {
 
             <ErpSection
               title="Past due"
-              icon={AlarmClock}
+              icon={AlarmClockIcon}
               count={unpaid.data ? overdueRows.length : undefined}
               actions={<SeeAll to={erpModulePath('finance', 'ar-aging')}>Receivables aging</SeeAll>}
               padded
@@ -408,7 +415,7 @@ export default function SalesOverviewPage() {
         <ErpColumns template={WIDE_LEFT}>
           <ErpSection
             title="Latest documents"
-            icon={ScrollText}
+            icon={ScrollTextIcon}
             count={
               latestLoading || (latest.length === 0 && latestFailed.length > 0)
                 ? undefined

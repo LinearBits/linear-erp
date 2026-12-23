@@ -98,8 +98,9 @@ describe('LayersPanel', () => {
   it('maps the store selection onto the rows and focuses the first selected row', () => {
     setState([design(stack)], ['back', 'price']);
     const html = render();
+    const grid = html.slice(html.indexOf('role="grid"'));
     expect(rowsOf(html).map((row) => row.selected)).toEqual(['false', 'true', 'true']);
-    expect(html.match(/tabindex="0"/g)).toHaveLength(1);
+    expect(grid.match(/tabindex="0"/g)).toHaveLength(1);
     expect(html).toMatch(
       /data-layer-id="price"[^>]*><div role="gridcell" data-column="0" class="layers-grid__name" tabindex="0"/,
     );
@@ -107,7 +108,8 @@ describe('LayersPanel', () => {
 
   it('puts the roving tab stop on the top row when nothing is selected', () => {
     const html = render();
-    expect(html.match(/tabindex="0"/g)).toHaveLength(1);
+    const grid = html.slice(html.indexOf('role="grid"'));
+    expect(grid.match(/tabindex="0"/g)).toHaveLength(1);
     expect(html).toMatch(
       /data-layer-id="front"[^>]*><div role="gridcell" data-column="0" class="layers-grid__name" tabindex="0"/,
     );
