@@ -38,6 +38,9 @@ func (s *DefaultService) GetProductQuickStats(ctx context.Context, productID str
 	inBranches := func(filters map[string]any) map[string]any { return filters }
 	if branches, limited := plugincaps.BranchLimit(ctx, s.authz, "stocklevel", plugincaps.ActionView); limited {
 		stats.BranchesOnly = true
+		if len(branches) == 0 {
+			return stats, nil
+		}
 		inBranches = func(filters map[string]any) map[string]any {
 			filters["warehouse_id"] = map[string]any{"$in": branches}
 			return filters
