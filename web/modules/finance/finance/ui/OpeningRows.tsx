@@ -147,6 +147,7 @@ export function RemoveRowButton({
   return (
     <button
       type="button"
+      tabIndex={0}
       title="Remove"
       aria-label={label}
       onClick={onClick}
