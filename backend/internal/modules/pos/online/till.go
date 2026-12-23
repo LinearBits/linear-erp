@@ -16,7 +16,6 @@ import (
 	"github.com/LinearBits/linear-erp/internal/pkg/conv"
 	"github.com/LinearBits/linear-erp/internal/pkg/defaultwarehouse"
 	"github.com/LinearBits/linear-erp/internal/pkg/possettings"
-	"github.com/LinearBits/linear-erp/internal/platform/authcore"
 	"github.com/LinearBits/linear-erp/internal/platform/db"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/logging"
@@ -137,7 +136,7 @@ func (s *Service) List(ctx context.Context, req ListRequest) (*OrderList, error)
 			return nil, err
 		}
 		branches = []string{branch}
-	} else if ids, limited := authcore.BranchLimit(ctx, pluginID, plugincaps.ActionView); limited {
+	} else if ids, limited := plugincaps.BranchLimit(ctx, s.auth, pluginID, plugincaps.ActionView); limited {
 		branches = append([]string{}, ids...)
 	}
 	page, err := s.companyPage(ctx, false)

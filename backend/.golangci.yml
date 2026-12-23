@@ -38,7 +38,7 @@ linters:
             - '**/internal/modules/finance/**/*.go'
             - '**/internal/modules/workflow/**/*.go'
             - '!**/internal/modules/workflow/logic/platform/permissions.go'
-            - '!**/internal/modules/workflow/handlers/core/ws.go'
+            - '!**/internal/modules/workflow/adapters/core/ws.go'
             - '**/internal/adapters/http/entity_handler.go'
             - '**/internal/adapters/http/entity_handler_crud.go'
             - '**/internal/adapters/http/entity_handler_list.go'
