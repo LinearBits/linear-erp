@@ -446,7 +446,7 @@ func TestBookingCancellation_PaidAtTheTill(t *testing.T) {
 		t.Fatalf("%d returns", n)
 	}
 	f.ledger("given back", map[string]float64{"1000": 60})
-	if done := f.post("getBookingCancellation", map[string]any{"id": id}); done["settled_number"] == nil {
+	if done := f.post("getBookingCancellation", map[string]any{"id": id}); done["settled_number"] == nil || done["give_back"] != 40.0 || done["keep"] != 60.0 {
 		t.Fatalf("done = %v", done)
 	}
 }

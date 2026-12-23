@@ -13,9 +13,10 @@ type BilledBooking struct {
 	Currency string
 	Line     int
 	// Net is what the line charged after its own discount, in the way the
-	// document's prices are written (with or without tax). Left is what no
-	// credit note or return took back yet.
-	Net, Left float64
+	// document's prices are written (with or without tax). Given is what credit
+	// notes and returns gave back of it, and Left what they still can: a return
+	// that kept a fee gave back less than the line and leaves nothing.
+	Net, Given, Left float64
 }
 
 // BookingRefund gives back GiveBack of the booking's line.
