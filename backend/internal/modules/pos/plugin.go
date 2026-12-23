@@ -22,11 +22,15 @@ var posManifest = pluginkit.New("pos").
 		pluginkit.Capability(plugincaps.CapPOSRegisters),
 		// A new company's first register (system provisioning).
 		pluginkit.Capability(plugincaps.CapPOSProvisioning),
+		// The till sale that pays for a guest's online order finishes it.
+		pluginkit.Capability(plugincaps.CapOnlineOrders),
 	).
 	Requires(
 		pluginkit.Capability(plugincaps.CapSalesPolicy),
 		pluginkit.Capability(plugincaps.CapCatalogLookup),
 		pluginkit.Capability(plugincaps.CapSalesPromotions),
+		// What a guest's online order costs is what the till would charge.
+		pluginkit.Capability(plugincaps.CapOrderQuotes),
 		pluginkit.Capability(plugincaps.CapAuthorization),
 		pluginkit.Capability(plugincaps.CapSystemLookup),
 		pluginkit.Capability(plugincaps.CapUserLookup),
@@ -131,6 +135,8 @@ var posManifest = pluginkit.New("pos").
 		"fireKitchenTicket", "updateKitchenTicketStatus", "bumpKitchenTicket",
 		"recallKitchenTicket", "getActiveKitchenTickets", "listTableChecks",
 		"splitCheckBySeat", "settleKitchenTickets", "printToShopPrinter",
+		"getOnlineOrderPage", "saveOnlineOrderPage", "replaceOnlineOrderLink",
+		"listOnlineOrders", "acceptOnlineOrder", "declineOnlineOrder", "markOnlineOrderReady",
 	).
 	Publishes("pos.session.opened", "pos.session.closed", "pos.session.force_closed",
 		"pos.session.variance_exceeded", "pos.cash.adjusted").

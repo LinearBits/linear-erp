@@ -21,6 +21,7 @@ import (
 	"github.com/LinearBits/linear-erp/internal/platform/bookingsettings"
 	"github.com/LinearBits/linear-erp/internal/platform/db"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
+	"github.com/LinearBits/linear-erp/internal/platform/openinghours"
 	"github.com/LinearBits/linear-erp/internal/platform/publicpage"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 )
@@ -99,7 +100,7 @@ func (s *Service) PageSettings(ctx context.Context) (*PageSettings, error) {
 // by ReplaceLink only.
 func (s *Service) SavePage(ctx context.Context, p Page) (*PageSettings, error) {
 	var err error
-	if p.Hours, err = checkHours(p.Hours); err != nil {
+	if p.Hours, err = openinghours.Check(p.Hours); err != nil {
 		return nil, err
 	}
 	p.Message = strings.TrimSpace(p.Message)

@@ -56,10 +56,7 @@ func (s *DefaultService) serviceChargeFor(ctx context.Context, repo plugincaps.C
 		}
 	}
 	goods = saleRound(p, goods)
-	var amount float64
-	if rule.AppliesTo(p.OrderType) {
-		amount = saleRound(p, goods*rule.Pct/100)
-	}
+	amount := serviceChargeOn(p, rule, p.OrderType, goods)
 	if saleMinor(p, claimed) != saleMinor(p, amount) {
 		if p.QueuedAt == nil {
 			decimals := int32(money.Decimals(p.Currency))

@@ -172,7 +172,11 @@ func Respond(w http.ResponseWriter, r *http.Request, data any, err error) {
 
 // Decode reads a small JSON body.
 func Decode(w http.ResponseWriter, r *http.Request, into any) error {
-	r.Body = http.MaxBytesReader(w, r.Body, maxBody)
+	return decode(w, r, into, maxBody)
+}
+
+func decode(w http.ResponseWriter, r *http.Request, into any, limit int64) error {
+	r.Body = http.MaxBytesReader(w, r.Body, limit)
 	if err := platformhttp.DecodeJSON(r, into); err != nil {
 		return apperr.Validation("Reload the page and try again.")
 	}
@@ -182,10 +186,16 @@ func Decode(w http.ResponseWriter, r *http.Request, into any) error {
 // Handler answers a request whose body is a T. target names it in the request
 // log.
 func Handler[T any](pluginID, target string, do func(r *http.Request, body T) (any, error)) http.HandlerFunc {
+	return HandlerUpTo(maxBody, pluginID, target, do)
+}
+
+// HandlerUpTo is Handler for a form that can be longer than a few fields: a
+// body of up to limit bytes.
+func HandlerUpTo[T any](limit int64, pluginID, target string, do func(r *http.Request, body T) (any, error)) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		logging.SetRequestLogTarget(r.Context(), pluginID, target)
 		var body T
-		if err := Decode(w, r, &body); err != nil {
+		if err := decode(w, r, &body, limit); err != nil {
 			Respond(w, r, nil, err)
 			return
 		}

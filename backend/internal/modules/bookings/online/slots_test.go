@@ -80,20 +80,3 @@ func TestSkippedHourIsNotOffered(t *testing.T) {
 		t.Fatalf("starts = %q", got)
 	}
 }
-
-func TestCheckHours(t *testing.T) {
-	for _, bad := range [][]Hours{
-		{{Day: 7, From: "09:00", To: "10:00"}},
-		{{Day: 1, From: "10:00", To: "09:00"}},
-		{{Day: 1, From: "9am", To: "10:00"}},
-		{{Day: 1, From: "09:00", To: "12:00"}, {Day: 1, From: "11:00", To: "13:00"}},
-	} {
-		if _, err := checkHours(bad); err == nil {
-			t.Errorf("%v accepted", bad)
-		}
-	}
-	got, err := checkHours([]Hours{{Day: 2, From: "09:00", To: "24:00"}, {Day: 1, From: "13:00", To: "17:00"}, {Day: 1, From: "09:00", To: "12:00"}})
-	if err != nil || got[0].From != "09:00" || got[2].Day != 2 {
-		t.Fatalf("hours = %v, %v", got, err)
-	}
-}
