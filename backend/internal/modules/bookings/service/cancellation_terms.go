@@ -240,7 +240,7 @@ func (s *Service) cancellation(ctx context.Context, appt map[string]any, lock bo
 	out.GiveBack = money.Round(math.Max(0, doc.Left-keep), d)
 	out.Keep = money.Round(doc.Left-out.GiveBack, d)
 	if out.Status != cancellationOpen {
-		out.GiveBack, out.Keep = money.Round(doc.Net-doc.Left, d), doc.Left
+		out.GiveBack, out.Keep = doc.Given, money.Round(doc.Net-doc.Given, d)
 		return out, nil
 	}
 	out.Way = settledByCreditNote

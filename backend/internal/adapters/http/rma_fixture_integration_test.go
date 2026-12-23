@@ -31,9 +31,17 @@ type rmaFixture struct {
 
 func newRmaFixture(t *testing.T, name string) *rmaFixture {
 	t.Helper()
-	f := &rmaFixture{tradeFixture: newTradeFixture(t, name)}
+	return withReturnRequests(newTradeFixture(t, name), name)
+}
+
+func withReturnRequests(trade *tradeFixture, name string) *rmaFixture {
+	t := trade.t
+	t.Helper()
+	f := &rmaFixture{tradeFixture: trade}
 	f.deps.Registry.Register(plugincaps.CapInventoryStock, inventorymodule.NewStockPort(f.inventory))
-	f.deps.Registry.Register(plugincaps.CapFinanceReceivables, financemodule.NewFinanceReceivablesPort(f.finance))
+	if !f.deps.Registry.Has(plugincaps.CapFinanceReceivables) {
+		f.deps.Registry.Register(plugincaps.CapFinanceReceivables, financemodule.NewFinanceReceivablesPort(f.finance))
+	}
 	f.deps.Registry.Register(plugincaps.CapReturnSettlement, f.sales.(plugincaps.ReturnSettlementPort))
 	registry := functions.NewRegistry()
 	module := rmamodule.NewModule(f.deps)

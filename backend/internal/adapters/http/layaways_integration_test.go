@@ -29,9 +29,14 @@ type layawayFixture struct {
 
 func newLayawayFixture(t *testing.T, name string) *layawayFixture {
 	t.Helper()
+	return withLayaways(newDepositFixture(t, name))
+}
+
+func withLayaways(shop *depositFixture) *layawayFixture {
+	shop.t.Helper()
 	approval.SetSigningSecret("layaway-approvals")
-	t.Cleanup(func() { approval.SetSigningSecret("") })
-	f := &layawayFixture{depositFixture: newDepositFixture(t, name)}
+	shop.t.Cleanup(func() { approval.SetSigningSecret("") })
+	f := &layawayFixture{depositFixture: shop}
 	f.setting("layaway", "true")
 	f.lamp = f.product("lamp", 10, 8, map[string]any{"price": 25})
 	f.cashierTill = f.asCashier()

@@ -45,9 +45,10 @@ func (s *DefaultService) BilledBooking(ctx context.Context, src plugincaps.Billi
 	if entity == "Sale" {
 		item, _ := conv.ExtractItems(doc["items"])[line].(map[string]any)
 		out.Net = money.Round(conv.ToFloat64(conv.FirstNonNil(item["line_total"], item["subtotal"], item["unit_price"])), d)
-		if out.Left, err = s.leftOfSaleLine(ctx, src.ID, line, out.Net); err != nil {
+		if out.Given, out.Left, err = s.returnedOfSaleLine(ctx, src.ID, line, out.Net); err != nil {
 			return nil, err
 		}
+		out.Given = money.Round(out.Given, d)
 		return out, nil
 	}
 	notes, err := listAllRows(ctx, s.Repo(), "Invoice", scopedFilters(tenant.FromContext(ctx), map[string]any{
@@ -59,6 +60,7 @@ func (s *DefaultService) BilledBooking(ctx context.Context, src plugincaps.Billi
 	}
 	credited := creditLinesOf(doc["items"], issuedCreditNotes(notes), d)[line]
 	out.Net, out.Left = money.FromMinor(credited.net, d), money.FromMinor(credited.leftNet(), d)
+	out.Given = money.FromMinor(credited.net-credited.leftNet(), d)
 	return out, nil
 }
 
@@ -85,14 +87,15 @@ func appointmentLine(items []any, appointmentID string) int {
 	return -1
 }
 
-// leftOfSaleLine is all of the line, or nothing once a return took it back: a
-// booking is one unit.
-func (s *DefaultService) leftOfSaleLine(ctx context.Context, saleID string, line int, net float64) (float64, error) {
+// returnedOfSaleLine is what a return gave back of the line, less the fee it
+// kept, and what is left to return: all of the line, or nothing once a return
+// took it back, as a booking is one unit.
+func (s *DefaultService) returnedOfSaleLine(ctx context.Context, saleID string, line int, net float64) (given, left float64, err error) {
 	returns, err := listAllRows(ctx, s.Repo(), "Return", scopedFilters(tenant.FromContext(ctx), map[string]any{
 		"sale_id": saleID, "__fields": []string{"id", "status", "items", "voided_at", "voided"},
 	}))
 	if err != nil {
-		return 0, err
+		return 0, 0, err
 	}
 	for _, ret := range returns {
 		if !strings.EqualFold(strings.TrimSpace(crud.Stringify(ret["status"])), plugincaps.ReturnStatusCompleted) || ret["voided_at"] != nil || conv.ToBool(ret["voided"]) {
@@ -102,16 +105,20 @@ func (s *DefaultService) leftOfSaleLine(ctx context.Context, saleID string, line
 			item, _ := raw.(map[string]any)
 			takes, _, err := plugincaps.DecodeReturnSaleLines(item)
 			if err != nil {
-				return 0, err
+				return 0, 0, err
 			}
 			for _, take := range takes {
-				if take.Index == line {
-					return 0, nil
+				if take.Index != line {
+					continue
 				}
+				if goods := conv.ToFloat64(item["line_refund"]); goods > 0 {
+					return net * conv.ToFloat64(item["subtotal"]) / goods, 0, nil
+				}
+				return net, 0, nil
 			}
 		}
 	}
-	return net, nil
+	return 0, net, nil
 }
 
 // RefundBooking gives back part of what a booking was billed: a credit note

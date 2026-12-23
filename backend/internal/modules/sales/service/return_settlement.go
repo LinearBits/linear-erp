@@ -14,6 +14,7 @@ import (
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
 	"github.com/LinearBits/linear-erp/internal/platform/pluginkit"
+	"github.com/LinearBits/linear-erp/internal/platform/salesperson"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 )
 
@@ -386,6 +387,14 @@ func (s *DefaultService) orderReplacement(ctx context.Context, req plugincaps.Re
 	}
 	if discount := credited["discount"]; discount != nil {
 		data["discount_amount"] = discount
+	}
+	// The credit note takes the salesperson's commission back, so the goods sold
+	// again are theirs too, unless they are no employee any more.
+	scope, seller := tenant.FromContext(ctx), crud.Stringify(plan.invoice[salesperson.Field])
+	if _, err := salesperson.Check(ctx, s.Repo(), scope.TenantID, scope.CompanyID, seller); err == nil {
+		data[salesperson.Field] = plan.invoice[salesperson.Field]
+	} else if apperr.ToCode(err) != apperr.CodeValidation {
+		return err
 	}
 	order, err := s.salesOrders.Create(ctx, data)
 	if err != nil {

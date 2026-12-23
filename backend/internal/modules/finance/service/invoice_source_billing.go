@@ -3,12 +3,14 @@ package service
 import (
 	"context"
 	"strings"
+	"sync"
 
 	"github.com/LinearBits/linear-erp/internal/pkg/conv"
 	"github.com/LinearBits/linear-erp/internal/pkg/invoicekind"
 	"github.com/LinearBits/linear-erp/internal/platform/crud"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
 	"github.com/LinearBits/linear-erp/internal/platform/sourcebilling"
+	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 )
 
 func invoiceBillingSource(row map[string]any) plugincaps.BillingSource {
@@ -38,7 +40,7 @@ func (s *DefaultService) billInvoiceSources(ctx context.Context, kind invoicekin
 		_, err = sourcebilling.Bill(ctx, s.deps.Registry, invoiceBillingSource(row), lines)
 		return err
 	case kind == invoicekind.SalesCredit:
-		return s.eachCreditedSourceLine(ctx, row, func(src plugincaps.BillingSource, rev plugincaps.BillingReversal) error {
+		return s.eachCreditedSourceLine(ctx, row, true, func(src plugincaps.BillingSource, rev plugincaps.BillingReversal) error {
 			return sourcebilling.Reverse(ctx, s.deps.Registry, src, rev)
 		})
 	}
@@ -59,7 +61,7 @@ func (s *DefaultService) unbillInvoiceSources(ctx context.Context, kind invoicek
 			Ref:    "void:invoice:" + crud.Stringify(old["id"]),
 		})
 	case kind == invoicekind.SalesCredit:
-		return s.eachCreditedSourceLine(ctx, old, func(src plugincaps.BillingSource, rev plugincaps.BillingReversal) error {
+		return s.eachCreditedSourceLine(ctx, old, false, func(src plugincaps.BillingSource, rev plugincaps.BillingReversal) error {
 			return sourcebilling.Undo(ctx, s.deps.Registry, src, rev)
 		})
 	}
@@ -67,8 +69,9 @@ func (s *DefaultService) unbillInvoiceSources(ctx context.Context, kind invoicek
 }
 
 // eachCreditedSourceLine calls fn for each credit note line naming the
-// invoice line it credits, with the invoice as the billing source.
-func (s *DefaultService) eachCreditedSourceLine(ctx context.Context, note map[string]any, fn func(plugincaps.BillingSource, plugincaps.BillingReversal) error) error {
+// invoice line it credits, with the invoice as the billing source. counts says
+// whether the note counts from now on (it is issued) or no more (voided).
+func (s *DefaultService) eachCreditedSourceLine(ctx context.Context, note map[string]any, counts bool, fn func(plugincaps.BillingSource, plugincaps.BillingReversal) error) error {
 	invoiceID := strings.TrimSpace(crud.Stringify(note["credited_invoice_id"]))
 	if invoiceID == "" {
 		return nil
@@ -95,6 +98,7 @@ func (s *DefaultService) eachCreditedSourceLine(ctx context.Context, note map[st
 		return err
 	}
 	invoiceItems := conv.ExtractItems(invoice["items"])
+	left := sync.OnceValues(func() ([]float64, error) { return s.uncreditedLines(ctx, invoice, note, counts) })
 	src := invoiceBillingSource(invoice)
 	ref := crud.Stringify(note["id"])
 	reason := "credit note " + crud.Stringify(note["invoice_number"])
@@ -112,9 +116,59 @@ func (s *DefaultService) eachCreditedSourceLine(ctx context.Context, note map[st
 		if rev.Quantity <= 0 {
 			continue
 		}
+		if rev.AppointmentID != "" {
+			nets, err := left()
+			if err != nil {
+				return err
+			}
+			rev.Left = nets[line]
+		}
 		if err := fn(src, rev); err != nil {
 			return err
 		}
 	}
 	return nil
+}
+
+// uncreditedLines is what each line of the invoice charged, less what its
+// issued credit notes took off it; note is one of them when counts is set.
+func (s *DefaultService) uncreditedLines(ctx context.Context, invoice, note map[string]any, counts bool) ([]float64, error) {
+	lines, err := sourcebilling.ItemLines(invoice["items"])
+	if err != nil {
+		return nil, err
+	}
+	left := make([]float64, len(lines))
+	for i, l := range lines {
+		left[i] = l.UnitNet * l.Quantity
+	}
+	resolved, err := tenant.ResolveScope(ctx, conv.AsString(invoice["tenant_id"]), conv.AsString(invoice["company_id"]))
+	if err != nil {
+		return nil, err
+	}
+	notes, err := s.creditNotesOf(ctx, resolved, conv.AsString(invoice["id"]))
+	if err != nil {
+		return nil, err
+	}
+	taken := [][]any{}
+	if counts {
+		taken = append(taken, conv.ExtractItems(note["items"]))
+	}
+	for _, other := range notes {
+		if conv.AsString(other["id"]) != conv.AsString(note["id"]) && creditCounts(conv.AsString(other["status"])) {
+			taken = append(taken, conv.ExtractItems(other["items"]))
+		}
+	}
+	for _, items := range taken {
+		credits, err := sourcebilling.ItemLines(items)
+		if err != nil {
+			return nil, err
+		}
+		for i, c := range credits {
+			row, _ := items[i].(map[string]any)
+			if at, ok := conv.AsFloat64(row["credited_invoice_line"]); ok && at >= 0 && int(at) < len(left) {
+				left[int(at)] -= c.UnitNet * c.Quantity
+			}
+		}
+	}
+	return left, nil
 }

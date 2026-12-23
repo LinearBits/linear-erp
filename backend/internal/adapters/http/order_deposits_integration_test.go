@@ -35,7 +35,13 @@ type depositFixture struct {
 
 func newDepositFixture(t *testing.T, name string) *depositFixture {
 	t.Helper()
-	f := &depositFixture{tradeFixture: newTradeFixture(t, name)}
+	return withDeposits(newTradeFixture(t, name))
+}
+
+// withDeposits lets a trading company take deposits.
+func withDeposits(trade *tradeFixture) *depositFixture {
+	trade.t.Helper()
+	f := &depositFixture{tradeFixture: trade}
 	f.deps.Registry.Register(plugincaps.CapOrderDeposits, f.finance)
 	f.deps.Registry.Register(plugincaps.CapDepositHolding, financemodule.NewDepositHoldingPort(f.finance))
 	f.deps.Registry.Register(plugincaps.CapFinanceReceivables, financemodule.NewFinanceReceivablesPort(f.finance))

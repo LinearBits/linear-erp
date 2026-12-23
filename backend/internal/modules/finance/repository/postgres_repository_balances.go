@@ -207,7 +207,8 @@ func ledgerWindowFilter(args []any, dateFrom, dateTo string) (string, []any, err
 // AggregateLedgers sums for those accounts. The journals of customer deposits
 // and their refunds are of the kind "deposit". An expense's or a deposit's
 // journal is the only record of what its tax was charged on, so that cost
-// (below zero for a deposit taken) comes along.
+// (below zero for a deposit taken) comes along. One refund can give back several
+// deposits, taxed or not, in one journal: their uses say which part was taxed.
 func (r *PostgresRepository) AggregateLedgerSources(
 	ctx context.Context,
 	tenantID, companyID, dateFrom, dateTo string,
@@ -231,7 +232,10 @@ func (r *PostgresRepository) AggregateLedgerSources(
 				THEN i.invoice_type WHEN p.id IS NOT NULL THEN 'deposit'
 				ELSE lower(COALESCE(j.reference_type, '')) END AS source,
 			COALESCE(SUM(tl.debit), 0), COALESCE(SUM(tl.credit), 0),
-			COALESCE(SUM(CASE WHEN lower(j.reference_type) = 'expense' OR p.id IS NOT NULL THEN (
+			COALESCE(SUM(CASE WHEN p.payment_type = 'deposit_refund' THEN (tl.debit - tl.credit) * (
+				SELECT SUM(u.amount - u.tax_amount) / SUM(u.tax_amount) FROM deposit_uses u
+				WHERE u.tenant_id = p.tenant_id AND u.company_id = p.company_id AND u.refund_id = p.id AND u.tax_amount > 0)
+			WHEN lower(j.reference_type) = 'expense' OR p.id IS NOT NULL THEN (
 				SELECT SUM(o.debit - o.credit) FROM transaction_ledgers o
 				WHERE o.tenant_id = tl.tenant_id AND o.journal_id = tl.journal_id AND o.id <> tl.id AND o.deleted_at IS NULL
 				  AND (o.debit > 0) = (tl.debit > 0)) END), 0)
