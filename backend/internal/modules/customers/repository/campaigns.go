@@ -338,17 +338,18 @@ func (r *PostgresRepository) HoldStopped(ctx context.Context, personID string) (
 }
 
 // CardsOfAddress are the customer and every other card of the company that says
-// yes to marketing under the customer's email address, or that of a card that
-// was joined to theirs.
-func (r *PostgresRepository) CardsOfAddress(ctx context.Context, customerID string) ([]string, error) {
+// yes to marketing under the customer's email address, that of a card that was
+// joined to theirs, or mailed, the address the mail went to.
+func (r *PostgresRepository) CardsOfAddress(ctx context.Context, customerID, mailed string) ([]string, error) {
 	scope := tenant.FromContext(ctx)
 	rows, err := db.Querier(ctx, r.Pool).Query(ctx, `
 		SELECT o.id FROM customers o
 		 WHERE o.tenant_id = $1 AND o.company_id = $2 AND (o.id = $3 OR (o.merged_into_id IS NULL AND COALESCE(o.consent_marketing, false)
 		   AND o.email <> '' AND o.deleted_at IS NULL AND lower(btrim(o.email)) IN (SELECT lower(btrim(c.email)) FROM customers c
-		         WHERE c.tenant_id = $1 AND c.company_id = $2 AND (c.id = $3 OR c.merged_into_id = $3) AND btrim(COALESCE(c.email, '')) <> '')))
+		         WHERE c.tenant_id = $1 AND c.company_id = $2 AND (c.id = $3 OR c.merged_into_id = $3) AND btrim(COALESCE(c.email, '')) <> ''
+		         UNION ALL SELECT NULLIF(lower(btrim($4)), ''))))
 		 ORDER BY o.id FOR UPDATE OF o`,
-		scope.TenantID, scope.CompanyID, customerID)
+		scope.TenantID, scope.CompanyID, customerID, mailed)
 	if err != nil {
 		return nil, err
 	}

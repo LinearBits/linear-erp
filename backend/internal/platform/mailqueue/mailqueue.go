@@ -283,6 +283,23 @@ func (q *Queue) StatusOf(ctx context.Context, dedupeKey string) (string, error) 
 	return status, nil
 }
 
+// AddressOf returns who one of the company's mails went to, "" when it was
+// never queued or is no longer kept.
+func (q *Queue) AddressOf(ctx context.Context, dedupeKey string) (string, error) {
+	scope := tenant.FromContext(ctx)
+	var address string
+	err := db.Querier(ctx, q.pool).QueryRow(ctx, `SELECT recipient FROM `+Table+`
+		WHERE tenant_id = $1 AND company_id = $2 AND dedupe_key = $3`,
+		scope.TenantID, scope.CompanyID, dedupeKey).Scan(&address)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return "", nil
+	}
+	if err != nil {
+		return "", fmt.Errorf("mailqueue: read a mail's address: %w", err)
+	}
+	return address, nil
+}
+
 func (q *Queue) wakeAfterCommit(ctx context.Context) {
 	notify := func() {
 		select {

@@ -405,6 +405,31 @@ func TestCampaign_EveryStopLinkWorksAfterAMerge(t *testing.T) {
 	require.Equal(t, 2.0, c.boss("getCampaignProgress", map[string]any{"campaign_id": id})["people"].(map[string]any)["sent"], "what went out does not change")
 }
 
+// The card has another address by the time its reader stops the mail. The no
+// still holds for the address that was written to.
+func TestCampaign_AStopCountsForTheAddressThatWasMailed(t *testing.T) {
+	c := newCampaignApp(t)
+	c.ownMail(0)
+	c.reader("Mona", "family@example.com", true)
+	c.reader("Omar", "family@example.com", true)
+	c.reader("Dina", "dina@example.com", true)
+	id := c.campaign(nil)
+	c.boss("startCampaign", map[string]any{"campaign_id": id})
+	c.tick()
+	require.Len(t, c.to("family@example.com"), 1)
+	c.exec(`UPDATE customers SET email = 'moved@example.com' WHERE email = 'family@example.com' AND id IN (SELECT customer_id FROM customer_campaign_people WHERE campaign_id = $1)`, id)
+
+	secret := stopLink.FindStringSubmatch(body(t, c.to("family@example.com")[0]))[1]
+	code, page := c.post("/stop-emails", `{"token":"`+secret+`"}`)
+	require.Equal(t, http.StatusOK, code, page)
+	next := c.campaign(nil)
+	c.boss("startCampaign", map[string]any{"campaign_id": next})
+	c.tick()
+	require.Len(t, c.to("dina@example.com"), 2)
+	require.Len(t, c.to("family@example.com"), 1)
+	require.Zero(t, len(c.to("moved@example.com")))
+}
+
 // Whoever reads an address said no on a card that was joined to another since.
 // A third card with that address is still not written to.
 func TestCampaign_ANoOfAJoinedCardStillCounts(t *testing.T) {
