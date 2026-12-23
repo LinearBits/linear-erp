@@ -310,6 +310,7 @@ const fields: ErpSuiteFields = {
       'number',
       'ticket_id',
       'author_id',
+      'email_status',
     ],
     tickettype: [
       'id',

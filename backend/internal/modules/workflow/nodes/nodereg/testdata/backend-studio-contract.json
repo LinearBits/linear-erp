@@ -504,6 +504,14 @@
       "deletable": true
     },
     {
+      "type": "EmployeeDocument",
+      "module": "hr",
+      "readable": true,
+      "creatable": true,
+      "updatable": true,
+      "deletable": true
+    },
+    {
       "type": "EmployeeLoan",
       "module": "payroll",
       "readable": true,
@@ -522,6 +530,14 @@
     {
       "type": "EmployeeSalaryComponent",
       "module": "payroll",
+      "readable": true,
+      "creatable": true,
+      "updatable": true,
+      "deletable": true
+    },
+    {
+      "type": "EmploymentContract",
+      "module": "hr",
       "readable": true,
       "creatable": true,
       "updatable": true,
@@ -558,6 +574,22 @@
       "creatable": true,
       "updatable": true,
       "deletable": true
+    },
+    {
+      "type": "FinalSettlement",
+      "module": "payroll",
+      "readable": true,
+      "creatable": false,
+      "updatable": false,
+      "deletable": false
+    },
+    {
+      "type": "FinalSettlementLine",
+      "module": "payroll",
+      "readable": true,
+      "creatable": false,
+      "updatable": false,
+      "deletable": false
     },
     {
       "type": "FiscalPeriod",
@@ -1016,6 +1048,14 @@
       "deletable": true
     },
     {
+      "type": "ProductWarehouseSetting",
+      "module": "inventory",
+      "readable": true,
+      "creatable": true,
+      "updatable": true,
+      "deletable": true
+    },
+    {
       "type": "Project",
       "module": "timesheets",
       "readable": true,
@@ -1048,6 +1088,14 @@
       "deletable": true
     },
     {
+      "type": "PurchaseRequest",
+      "module": "purchasing",
+      "readable": true,
+      "creatable": true,
+      "updatable": true,
+      "deletable": true
+    },
+    {
       "type": "Quotation",
       "module": "sales",
       "readable": true,
@@ -1073,6 +1121,14 @@
     },
     {
       "type": "ReceiptTemplate",
+      "module": "sales",
+      "readable": true,
+      "creatable": true,
+      "updatable": true,
+      "deletable": true
+    },
+    {
+      "type": "RecurringInvoice",
       "module": "sales",
       "readable": true,
       "creatable": true,
@@ -1169,6 +1225,14 @@
     },
     {
       "type": "SalePromotionClaim",
+      "module": "sales",
+      "readable": true,
+      "creatable": false,
+      "updatable": false,
+      "deletable": false
+    },
+    {
+      "type": "SalesDelivery",
       "module": "sales",
       "readable": true,
       "creatable": false,
@@ -1608,6 +1672,14 @@
       "deletable": false
     },
     {
+      "type": "WithholdingType",
+      "module": "finance",
+      "readable": true,
+      "creatable": true,
+      "updatable": true,
+      "deletable": true
+    },
+    {
       "type": "Workflow",
       "module": "workflow",
       "readable": true,
@@ -1693,13 +1765,17 @@
     "Document",
     "DocumentVersion",
     "Employee",
+    "EmployeeDocument",
     "EmployeeLoan",
     "EmployeeLoanEntry",
     "EmployeeSalaryComponent",
+    "EmploymentContract",
     "Event",
     "EventSession",
     "ExchangeRate",
     "Expense",
+    "FinalSettlement",
+    "FinalSettlementLine",
     "FiscalPeriod",
     "FixedAsset",
     "ForecastModel",
@@ -1753,14 +1829,17 @@
     "Product",
     "ProductAttribute",
     "ProductVariant",
+    "ProductWarehouseSetting",
     "Project",
     "Promotion",
     "PurchaseOrder",
     "PurchaseOrderItem",
+    "PurchaseRequest",
     "Quotation",
     "RFQ",
     "Receipt",
     "ReceiptTemplate",
+    "RecurringInvoice",
     "Register",
     "Reservation",
     "Return",
@@ -1770,6 +1849,7 @@
     "Sale",
     "SaleItem",
     "SalePromotionClaim",
+    "SalesDelivery",
     "SalesOrder",
     "Schedule",
     "SerialNumber",
@@ -1814,6 +1894,7 @@
     "VendorQuotation",
     "Warehouse",
     "Webhook",
+    "WithholdingType",
     "endofdaysnapshot"
   ],
   "recordActions": {
@@ -1891,6 +1972,15 @@
         "action": "activate"
       }
     ],
+    "EmployeeDocument": [
+      {
+        "action": "reject",
+        "reason": "required"
+      },
+      {
+        "action": "verify"
+      }
+    ],
     "EmployeeLoan": [
       {
         "action": "approve"
@@ -1946,6 +2036,15 @@
       },
       {
         "action": "submit"
+      }
+    ],
+    "FinalSettlement": [
+      {
+        "action": "approve"
+      },
+      {
+        "action": "cancel",
+        "reason": "required"
       }
     ],
     "FiscalPeriod": [
@@ -2175,6 +2274,18 @@
       },
       {
         "action": "submit"
+      }
+    ],
+    "SalesDelivery": [
+      {
+        "action": "cancel",
+        "reason": "optional"
+      },
+      {
+        "action": "confirm"
+      },
+      {
+        "action": "dispatch"
       }
     ],
     "SalesOrder": [

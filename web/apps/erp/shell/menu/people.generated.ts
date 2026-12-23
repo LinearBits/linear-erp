@@ -9,11 +9,13 @@ import {
   CalendarDays,
   CalendarPlus,
   CalendarRange,
+  CalendarX2,
   CirclePlay,
   CircleUser,
   ClipboardCheck,
   Clock,
   Coins,
+  DoorOpen,
   FileUp,
   GraduationCap,
   HandCoins,
@@ -27,6 +29,7 @@ import {
   Send,
   SlidersHorizontal,
   SquareKanban,
+  TableProperties,
   Target,
   UserRound,
   Users,
@@ -111,6 +114,12 @@ const menus: readonly ErpModuleMenu[] = [
         icon: UserRound,
       },
       {
+        path: 'expiring',
+        title: 'Coming up',
+        permission: 'employeedocument:approve',
+        icon: CalendarX2,
+      },
+      {
         path: 'settings',
         title: 'HR settings',
         permission: 'employees:view',
@@ -132,6 +141,24 @@ const menus: readonly ErpModuleMenu[] = [
         description: 'Organizational units, their managers, and annual budgets.',
         noun: 'Department',
         resource: 'departments',
+        allowCreate: true,
+      },
+      {
+        id: 'documents',
+        title: 'Staff documents',
+        description:
+          'Identity papers, permits and certificates, and the day each runs out. Without the right to check documents you see only your own.',
+        noun: 'Staff document',
+        resource: 'employeedocument',
+        allowCreate: true,
+      },
+      {
+        id: 'contracts',
+        title: 'Contracts',
+        description:
+          'Employment contracts and the day each ends. Keep the signed copy with the contract. Without the right to handle staff documents you see only your own.',
+        noun: 'Contract',
+        resource: 'employmentcontract',
         allowCreate: true,
       },
       {
@@ -219,6 +246,18 @@ const menus: readonly ErpModuleMenu[] = [
         icon: Clock,
       },
       {
+        path: 'register',
+        title: 'Payroll register',
+        permission: 'payroll_runs:view',
+        icon: TableProperties,
+      },
+      {
+        path: 'final-settlement',
+        title: 'Final settlement',
+        permission: 'payroll_runs:view',
+        icon: DoorOpen,
+      },
+      {
         path: 'year-summary',
         title: 'Year summary',
         permission: 'payroll_runs:view',
@@ -296,6 +335,14 @@ const menus: readonly ErpModuleMenu[] = [
         allowCreate: true,
       },
       {
+        id: 'settlements',
+        title: 'Final settlements',
+        description:
+          'What people who left were owed besides their last salary: unused leave, end of service, other pay, and what was taken off.',
+        noun: 'Final settlement',
+        resource: 'payroll_runs',
+      },
+      {
         id: 'salary-components',
         title: 'Salary components',
         description: 'Earnings, deductions, and employer contributions applied when payroll runs.',
@@ -337,9 +384,10 @@ const menus: readonly ErpModuleMenu[] = [
       },
       {
         id: 'leave-days',
-        title: 'Unpaid leave deductions',
-        description: 'Individual unpaid leave days deducted or refunded in payroll runs.',
-        noun: 'Payroll leave day',
+        title: 'Days taken off pay',
+        description:
+          'Unpaid leave, absences and late days payroll took off salaries, and the ones it gave back.',
+        noun: 'Day taken off pay',
         resource: 'payroll_runs',
         allowCreate: false,
       },

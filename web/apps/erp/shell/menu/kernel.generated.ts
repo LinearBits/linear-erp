@@ -14,6 +14,7 @@ import {
   Landmark,
   LayoutTemplate,
   LibraryBig,
+  ListPlus,
   ListTree,
   Lock,
   MonitorSmartphone,
@@ -29,6 +30,7 @@ import {
   Store,
   UserCog,
   UserRound,
+  UserRoundX,
   Users,
   Webhook,
 } from 'lucide-react';
@@ -93,6 +95,12 @@ const menus: readonly ErpModuleMenu[] = [
       { path: 'integrations', title: 'Integrations', permission: 'settings:view', icon: Plug },
       { path: 'billing', title: 'Billing', permission: 'billing:view', icon: Receipt },
       { path: 'security', title: 'Security', permission: 'settings:configure', icon: Lock },
+      {
+        path: 'privacy',
+        title: 'Privacy requests',
+        permission: 'privacyrequest:view',
+        icon: UserRoundX,
+      },
       { path: 'sso', title: 'Single sign-on', permission: 'settings:configure', icon: KeySquare },
     ],
     entities: [
@@ -154,6 +162,12 @@ const menus: readonly ErpModuleMenu[] = [
       { path: 'all', title: 'All settings', icon: ListTree },
       { path: 'getting-started', title: 'Getting started', icon: Compass },
       { path: 'apps', title: 'Apps', permission: 'plugins:view', icon: Puzzle },
+      {
+        path: 'own-fields',
+        title: 'Your own fields',
+        permission: 'customfield:manage',
+        icon: ListPlus,
+      },
       {
         path: 'finance',
         title: 'Finance',

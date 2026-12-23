@@ -36,6 +36,7 @@ import {
   Tag,
   Tags,
   TrendingUp,
+  Truck,
   Upload,
   Users,
   Wallet,
@@ -535,6 +536,13 @@ const menus: readonly ErpModuleMenu[] = [
         icon: FileText,
       },
       {
+        path: 'delivery',
+        title: 'Delivery',
+        permission: 'salesdelivery:view',
+        nav: false,
+        icon: Truck,
+      },
+      {
         path: 'invoice',
         title: 'Invoice',
         permission: 'invoices:view',
@@ -593,6 +601,14 @@ const menus: readonly ErpModuleMenu[] = [
         resource: 'sales_orders',
       },
       {
+        id: 'deliveries',
+        title: 'Deliveries',
+        description:
+          'Goods sent for sales orders, from pick list to signed delivery note. Start one from its order.',
+        noun: 'Delivery',
+        resource: 'salesdelivery',
+      },
+      {
         id: 'invoices',
         title: 'Invoices',
         description: 'Sales invoices, what each customer still owes, and when it falls due.',
@@ -605,6 +621,15 @@ const menus: readonly ErpModuleMenu[] = [
         description: 'Credits raised against sales invoices for returns and corrections.',
         noun: 'Credit note',
         resource: 'invoices',
+      },
+      {
+        id: 'recurring',
+        title: 'Recurring invoices',
+        description:
+          'Invoices that repeat, such as rent or a retainer: what each one bills, how often, and the next date.',
+        noun: 'Recurring invoice',
+        resource: 'invoices',
+        allowCreate: true,
       },
       {
         id: 'price-lists',

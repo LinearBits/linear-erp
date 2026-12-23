@@ -37,7 +37,10 @@ const menus: readonly ErpModuleMenu[] = [
     category: 'Customers',
     order: 30,
     backendModules: ['bookings'],
-    pages: [{ path: '', title: 'Calendar', permission: 'appointments:view', icon: CalendarDays }],
+    pages: [
+      { path: '', title: 'Calendar', permission: 'appointments:view', icon: CalendarDays },
+      { path: 'online', title: 'Online booking', permission: 'bookingservices:view', icon: Globe },
+    ],
     entities: [
       {
         id: 'appointments',

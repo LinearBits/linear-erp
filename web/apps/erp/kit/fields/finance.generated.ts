@@ -274,6 +274,21 @@ const fields: ErpSuiteFields = {
       'transaction_type',
       'account_id',
       'journal_id',
+      'cost_center_id',
+    ],
+    withholdingtype: [
+      'id',
+      'tenant_id',
+      'company_id',
+      'status',
+      'created_at',
+      'updated_at',
+      'deleted_at',
+      'archived',
+      'name',
+      'number',
+      'applies_to',
+      'is_active',
     ],
   },
   sort: {
@@ -311,6 +326,7 @@ const fields: ErpSuiteFields = {
       'debit',
       'credit',
     ],
+    withholdingtype: ['id', 'name', 'created_at', 'updated_at', 'code'],
   },
 };
 

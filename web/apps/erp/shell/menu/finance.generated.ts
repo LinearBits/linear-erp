@@ -296,9 +296,23 @@ const menus: readonly ErpModuleMenu[] = [
       },
       { path: 'currencies', title: 'Currencies', permission: 'exchangerate:view', icon: Coins },
       {
+        path: 'companies-together',
+        title: 'Companies together',
+        permission: 'journalentry:view',
+        nav: false,
+        icon: Building2,
+      },
+      {
         path: 'cost-center-spend',
-        title: 'Spend by cost center',
+        title: 'Profit by cost center',
+        permission: 'journalentry:view',
+        icon: Network,
+      },
+      {
+        path: 'cost-center-defaults',
+        title: 'Where sales and stock are booked',
         permission: 'costcenter:view',
+        nav: false,
         icon: Network,
       },
       {
@@ -319,6 +333,12 @@ const menus: readonly ErpModuleMenu[] = [
         title: 'Tax compliance',
         permission: 'taxreport:view',
         icon: CalendarCheck,
+      },
+      {
+        path: 'withholding-tax',
+        title: 'Withholding tax',
+        permission: 'taxreport:view',
+        icon: ReceiptText,
       },
       {
         path: 'billing-history',
@@ -440,7 +460,8 @@ const menus: readonly ErpModuleMenu[] = [
       {
         id: 'cost-centers',
         title: 'Cost centers',
-        description: 'The departments and projects expenses are allocated to.',
+        description:
+          'The branches, departments and projects income and costs are split by. Choose the tills and warehouses of each from Profit by cost center.',
         noun: 'Cost center',
         resource: 'costcenter',
         allowCreate: true,
@@ -494,6 +515,15 @@ const menus: readonly ErpModuleMenu[] = [
         noun: 'Tax entry',
         resource: 'taxentry',
         allowCreate: false,
+      },
+      {
+        id: 'withholding-types',
+        title: 'Withholding types',
+        description:
+          'Taxes you keep back from suppliers, or customers keep back from you, each with the rate your tax authority sets. Put one on a supplier or customer and their payments use it.',
+        noun: 'Withholding type',
+        resource: 'withholdingtype',
+        allowCreate: true,
       },
     ],
   },

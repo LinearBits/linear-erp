@@ -115,6 +115,15 @@
       "parent": null
     },
     {
+      "code": "1260",
+      "nameEn": "Withholding Tax Receivable",
+      "nameAr": "ضرائب خصم وتحصيل مدينة",
+      "type": "asset",
+      "subtype": "withholding_tax_receivable",
+      "system": true,
+      "parent": null
+    },
+    {
       "code": "1300",
       "nameEn": "Prepaid Expenses",
       "nameAr": "مصروفات مدفوعة مقدماً",
@@ -264,6 +273,15 @@
       "nameAr": "ضريبة القيمة المضافة المستحقة عن الإقرارات المقدمة",
       "type": "liability",
       "subtype": "tax_settlement",
+      "system": true,
+      "parent": null
+    },
+    {
+      "code": "2220",
+      "nameEn": "Withholding Tax Payable",
+      "nameAr": "ضريبة الخصم والتحصيل المستحقة",
+      "type": "liability",
+      "subtype": "withholding_tax_payable",
       "system": true,
       "parent": null
     },
@@ -646,6 +664,10 @@
       "code": "1250"
     },
     {
+      "symbol": "withholding_tax_receivable",
+      "code": "1260"
+    },
+    {
       "symbol": "fixed_asset",
       "code": "1500"
     },
@@ -704,6 +726,10 @@
     {
       "symbol": "tax_settlement",
       "code": "2210"
+    },
+    {
+      "symbol": "withholding_tax_payable",
+      "code": "2220"
     },
     {
       "symbol": "deferred_revenue",
