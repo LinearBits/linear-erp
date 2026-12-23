@@ -3,9 +3,12 @@
 package http_test
 
 import (
+	"bytes"
 	"context"
+	"encoding/json"
 	"fmt"
 	"net/http"
+	"net/http/httptest"
 	"regexp"
 	"slices"
 	"strings"
@@ -49,7 +52,9 @@ func newCustomerWorld(t *testing.T) *customerWorld {
 			d.Registry.Register(plugincaps.CapCustomerPapers, salesservice.NewService(d).(plugincaps.CustomerPapersPort))
 			loyalty := loyaltymodule.NewModule(d, loyaltyservice.NewService(d, loyaltyrepo.NewPostgresRepository(d.DB, nil)), loyaltyservice.NewDomain(d))
 			loyalty.RegisterCapabilities(d.Registry, nil)
-			return customersmodule.NewModule(d, customersservice.NewService(d))
+			customers := customersservice.NewService(d)
+			customersmodule.RegisterCRUDServices(d.EntityCRUD, customers)
+			return customersmodule.NewModule(d, customers)
 		},
 		func(d pluginkit.ServiceDeps) pluginkit.Module {
 			m := ticketsmodule.NewModule(d)
@@ -500,4 +505,49 @@ func TestCustomerPageStaffSendAndEnd(t *testing.T) {
 	w.call("sendCustomerPageLink", of)
 	w.deliver()
 	require.NotEmpty(t, state("failed")["mail_error"])
+}
+
+// The address on a card opens the customer's papers, so somebody who may not
+// see those does not choose it: not on the card, and not by joining the card to
+// one of their own.
+func TestCustomerPageAddressIsChosenByWhoMaySeeThePapers(t *testing.T) {
+	w := newCustomerWorld(t)
+	mona, own := w.customer(w.companyID, "Mona", "mona@example.com"), w.customer(w.companyID, "Clerk", "clerk@example.com")
+	w.invoice(mona, "INV-7", "sales", "sent", 114)
+	cards := []string{"customer:view", "customer:edit", "customer:archive"}
+	clerk := seedCustomRole(w.ctx, t, w.db, w.tenantID, `{}`, cards...)
+	desk := seedCustomRole(w.ctx, t, w.db, w.tenantID, `{}`, append(cards, "invoice:view", "salesorder:view", "sale:view")...)
+	send := func(role, method, path string, body map[string]any) (int, string) {
+		raw, err := json.Marshal(body)
+		require.NoError(t, err)
+		req := httptest.NewRequest(method, path, bytes.NewReader(raw)).WithContext(w.asRole(role))
+		req.Header.Set("Content-Type", "application/json")
+		rec := httptest.NewRecorder()
+		w.api.ServeHTTP(rec, req)
+		return rec.Code, rec.Body.String()
+	}
+	save := func(role string, fields map[string]any) (int, string) {
+		return send(role, http.MethodPatch, "/entities/Customer/"+mona, fields)
+	}
+	refused := func(code int, raw string) {
+		t.Helper()
+		require.Equal(t, http.StatusForbidden, code, raw)
+		require.Contains(t, raw, "opens the customer's own page")
+		require.Equal(t, "mona@example.com", w.text(`SELECT email FROM customers WHERE id = $1 AND NOT archived`, mona))
+	}
+
+	refused(save(clerk, map[string]any{"email": "clerk2@example.com"}))
+	refused(send(clerk, http.MethodPost, "/functions/mergeCustomers", map[string]any{"keep_id": own, "join_id": mona}))
+	code, raw := save(clerk, map[string]any{"phone": "+201001234567", "email": " Mona@Example.com"})
+	require.Equal(t, http.StatusOK, code, raw)
+
+	code, raw = save(desk, map[string]any{"email": "mona@work.example.com"})
+	require.Equal(t, http.StatusOK, code, raw)
+	_, _, raw = w.view(w.enter("mona@work.example.com"))
+	require.Contains(t, raw, "INV-7")
+
+	// With the page closed the address opens nothing.
+	w.call("saveCustomerPage", map[string]any{"open": false})
+	code, raw = save(clerk, map[string]any{"email": "mona@home.example.com"})
+	require.Equal(t, http.StatusOK, code, raw)
 }

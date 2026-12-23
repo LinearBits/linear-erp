@@ -225,6 +225,33 @@ func TestStandInKeepsToTheApproversRights(t *testing.T) {
 	w.refused(supervisor, "supervisor", "decideApprovalRequest", decide(waiting), "You are not one of")
 }
 
+// An approver whose own access stopped has nothing to hand over: however it was
+// stopped, their stand-in decides nothing, and nobody counts on them to decide.
+func TestStandInOfSomebodyWithoutAccessDecidesNothing(t *testing.T) {
+	w := newApprovalsWorld(t)
+	manager, supervisor := w.member("manager"), w.member("supervisor")
+	w.chain(`[{"name":"One","approver":{"type":"role","role":"manager"},"required_approvals":1}]`)
+	w.ok(manager, "manager", "saveApprovalStandIn", map[string]any{"stand_in_id": supervisor, "starts_on": w.day(0), "ends_on": w.day(1)})
+	for _, stop := range []struct{ what, by, back string }{
+		{"account switched off", `UPDATE users SET is_active = false WHERE id = $1`, `UPDATE users SET is_active = true WHERE id = $1`},
+		{"account suspended", `UPDATE users SET status = 'suspended' WHERE id = $1`, `UPDATE users SET status = 'active' WHERE id = $1`},
+		{"role suspended", `UPDATE user_roles SET status = 'suspended', is_active = false WHERE auth_user_id = $1`, `UPDATE user_roles SET status = 'active', is_active = true WHERE auth_user_id = $1`},
+		{"role not begun", `UPDATE user_roles SET valid_from = now() + interval '1 day' WHERE auth_user_id = $1`, `UPDATE user_roles SET valid_from = NULL WHERE auth_user_id = $1`},
+		{"role over", `UPDATE user_roles SET expires_at = now() - interval '1 day' WHERE auth_user_id = $1`, `UPDATE user_roles SET expires_at = NULL WHERE auth_user_id = $1`},
+	} {
+		_, request := w.creditRequest(w.member("company_admin"))
+		w.exec(stop.by, manager)
+		code, _, raw := w.as(supervisor, "supervisor", "decideApprovalRequest", map[string]any{"approval_id": request, "decision": approve})
+		if code == http.StatusOK {
+			t.Errorf("%s: their stand-in still decides: %s", stop.what, raw)
+		}
+		w.exec(stop.back, manager)
+		if code != http.StatusOK {
+			w.ok(supervisor, "supervisor", "decideApprovalRequest", map[string]any{"approval_id": request, "decision": approve})
+		}
+	}
+}
+
 // A question no chain routed waits for a role: a stand-in of somebody who holds
 // it answers, and never their own.
 func TestStandInAnswersARoleRequest(t *testing.T) {

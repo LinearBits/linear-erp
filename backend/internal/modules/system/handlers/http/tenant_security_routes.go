@@ -72,6 +72,8 @@ func (h *TenantSecurityRoutes) handlePut(w http.ResponseWriter, r *http.Request)
 		platformhttp.RespondError(w, r, apperr.Wrap("save tenant security", err))
 		return
 	}
+	// Live connections close and open again under the new list.
+	platformhttp.InvalidateTenantCache(tenantID)
 	settings, err := h.store.Get(r.Context(), tenantID)
 	if err != nil {
 		platformhttp.RespondError(w, r, apperr.Wrap("reload tenant security", err))

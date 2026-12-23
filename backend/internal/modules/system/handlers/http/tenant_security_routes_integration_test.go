@@ -6,6 +6,7 @@ import (
 	"context"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -13,6 +14,7 @@ import (
 	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
 
+	platformauth "github.com/LinearBits/linear-erp/internal/platform/authcore"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant/erpsecurity"
 	"github.com/LinearBits/linear-erp/internal/testutil"
@@ -52,6 +54,9 @@ func TestTenantSecurityRoutes(t *testing.T) {
 		return rec
 	}
 	path := "/tenants/" + tenantID + "/security/ip-allowlist"
+	var closed []string
+	platformauth.SetWSDisconnectTenant(func(id string) { closed = append(closed, id) })
+	t.Cleanup(func() { platformauth.SetWSDisconnectTenant(nil) })
 
 	if rec := call(http.MethodGet, "/tenants/"+otherTenant+"/security/ip-allowlist", "tenant_admin", ""); rec.Code != http.StatusForbidden {
 		t.Fatalf("reading another tenant: %d", rec.Code)
@@ -59,8 +64,16 @@ func TestTenantSecurityRoutes(t *testing.T) {
 	if rec := call(http.MethodPut, path, "tenant_admin", `{"allowed_cidrs":["198.51.100.0/24"],"enforce_on_web":true}`); rec.Code != http.StatusBadRequest && rec.Code != http.StatusUnprocessableEntity {
 		t.Fatalf("self-lockout save: %d %s", rec.Code, rec.Body.String())
 	}
+	if len(closed) != 0 {
+		t.Fatalf("a refused save closed the live connections of %v", closed)
+	}
 	if rec := call(http.MethodPut, path, "tenant_admin", `{"allowed_cidrs":["203.0.113.0/24"],"enforce_on_web":true}`); rec.Code != http.StatusOK {
 		t.Fatalf("save: %d %s", rec.Code, rec.Body.String())
+	}
+	// A live connection is asked for its address only when it opens, so the
+	// ones that were open before the list was saved close.
+	if !slices.Equal(closed, []string{tenantID}) {
+		t.Fatalf("saving the list closed the live connections of %v", closed)
 	}
 	rec := call(http.MethodGet, path, "tenant_admin", "")
 	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), "203.0.113.0/24") {

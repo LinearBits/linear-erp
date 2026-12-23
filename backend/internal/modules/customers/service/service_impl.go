@@ -111,6 +111,9 @@ func newService(deps pluginkit.ServiceDeps, custRepo customerStore) *DefaultServ
 			return saved(ctx, conv.AsString(data["id"]), data)
 		},
 		NormalizeUpdate: func(ctx context.Context, id string, data map[string]any) error {
+			if err := svc.guardPageAddress(ctx, id, data); err != nil {
+				return err
+			}
 			if err := svc.guardTaxExempt(ctx, id, data); err != nil {
 				return err
 			}

@@ -18,6 +18,7 @@ import (
 	"github.com/LinearBits/linear-erp/internal/platform/logging"
 	"github.com/LinearBits/linear-erp/internal/platform/observability"
 	"github.com/LinearBits/linear-erp/internal/platform/store"
+	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 )
 
 type PostgresRepository struct {
@@ -388,4 +389,13 @@ func (r *PostgresRepository) DeleteInteraction(ctx context.Context, tenantID, co
 		return apperr.Wrap("customer delete interaction", err)
 	}
 	return nil
+}
+
+// CustomerPageOpen reports whether the company's customer page is open.
+func (r *PostgresRepository) CustomerPageOpen(ctx context.Context) (bool, error) {
+	scope := tenant.FromContext(ctx)
+	var open bool
+	err := db.Querier(ctx, r.Pool).QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM customer_pages WHERE tenant_id = $1 AND company_id = $2 AND is_open)`,
+		scope.TenantID, scope.CompanyID).Scan(&open)
+	return open, err
 }
