@@ -58,6 +58,7 @@ var tableOwners = map[string]string{
 	"posting_accounts":                             "finance",
 	"revenue_schedule_lines":                       "finance",
 	"gift_card_pins":                               "giftcards",
+	"delivered_goods_costs":                        "inventory",
 	"batch_stock":                                  "inventory",
 	"invoice_stock_documents":                      "inventory",
 	"stock_movement_batches":                       "inventory",

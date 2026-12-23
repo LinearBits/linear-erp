@@ -113,6 +113,7 @@ it('names every area in words', () => {
   expect(areas.find((a) => a.value === 'stockcount')?.label).toBe('Stock counts');
   expect(areas.find((a) => a.value === 'category')?.label).toBe('Categories');
   expect(areas.find((a) => a.value === 'payrollrun')?.label).toBe('Payroll runs');
+  expect(areas.find((a) => a.value === 'salesdelivery')?.label).toBe('Sales deliveries');
   expect(areas.some((a) => a.value === 'serverlessfunction')).toBe(true);
   expect(new Set(areas.map((a) => a.value)).size).toBe(areas.length);
   expect(resourceLabel('invoices')).toBe('Invoices');

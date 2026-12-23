@@ -59,6 +59,7 @@ var recordKeys = map[string]map[string]string{
 	"quotation":     {"quotation_id": "Quotation"},
 	"return":        {"return_id": "Return"},
 	"sale":          {"sale_id": "Sale", "payment_id": "Payment"},
+	"salesdelivery": {"sales_order_id": "SalesOrder", "delivery_id": "SalesDelivery"},
 }
 
 // recordOwners are the records that carry no branch of their own but belong to

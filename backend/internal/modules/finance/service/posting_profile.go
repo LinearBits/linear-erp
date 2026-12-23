@@ -41,6 +41,7 @@ var postingSymbols = []postingSymbol{
 	{"inventory", "Inventory", "asset", "1200"},
 	{"raw_materials_inventory", "Raw materials inventory", "asset", "1210"},
 	{"finished_goods_inventory", "Finished goods inventory", "asset", "1220"},
+	{"goods_delivered_not_invoiced", "Goods delivered not invoiced", "asset", "1230"},
 	{"input_tax", "Input tax", "asset", "1250"},
 	{"fixed_asset", "Fixed assets", "asset", "1500"},
 	{"accumulated_depreciation", "Accumulated depreciation", "asset", "1510"},

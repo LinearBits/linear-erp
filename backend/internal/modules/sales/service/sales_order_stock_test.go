@@ -14,10 +14,32 @@ import (
 	"github.com/LinearBits/linear-erp/internal/testutil/depstest"
 )
 
-type orderStockCalls struct{ calls []string }
+type orderStockCalls struct {
+	calls []string
+	held  float64
+}
 
 func (o *orderStockCalls) HoldSalesOrderStock(_ context.Context, order map[string]any, _ string) error {
 	o.calls = append(o.calls, "hold "+conv.AsString(order["id"]))
+	return nil
+}
+
+func (o *orderStockCalls) HoldAvailableSalesOrderStock(_ context.Context, order map[string]any, _ string) error {
+	o.calls = append(o.calls, "hold available "+conv.AsString(order["id"]))
+	return nil
+}
+
+func (o *orderStockCalls) SalesOrderStock(context.Context, map[string]any, string) ([]plugincaps.SalesOrderLineStock, error) {
+	return []plugincaps.SalesOrderLineStock{{Stocked: true, ToShip: 5, Held: o.held}}, nil
+}
+
+func (o *orderStockCalls) ShipSalesDelivery(_ context.Context, delivery, _ map[string]any) error {
+	o.calls = append(o.calls, "ship "+conv.AsString(delivery["id"]))
+	return nil
+}
+
+func (o *orderStockCalls) ReturnSalesDelivery(_ context.Context, delivery map[string]any) error {
+	o.calls = append(o.calls, "return "+conv.AsString(delivery["id"]))
 	return nil
 }
 

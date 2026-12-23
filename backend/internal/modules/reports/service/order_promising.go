@@ -25,7 +25,9 @@ type PromiseSupply struct {
 // PromiseInput is what is known about one product on the day of asking.
 type PromiseInput struct {
 	Today time.Time
-	// OnHand is the stock held and Reserved the part of it already set aside.
+	// OnHand is the stock held and Reserved the part of it set aside for
+	// anything but the open orders: what a confirmed order holds is its own,
+	// and Demands already asks for it.
 	OnHand, Reserved float64
 	Demands          []PromiseDemand
 	Supplies         []PromiseSupply
@@ -66,7 +68,8 @@ type PromiseShortfall struct {
 
 // PromiseResult is one product's position against its open orders.
 type PromiseResult struct {
-	// Available is OnHand less Reserved; Committed the open order quantity;
+	// Available is OnHand less Reserved; Committed what the open orders still
+	// have to ship;
 	// Incoming what dated purchase orders will bring from today on.
 	Available float64 `json:"available"`
 	Committed float64 `json:"committed"`

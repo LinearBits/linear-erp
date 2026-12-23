@@ -116,6 +116,18 @@ export const SALES_SETTINGS: ModuleSettingsSchema = {
       ],
     },
     {
+      title: 'Orders and deliveries',
+      fields: [
+        {
+          key: 'allow_backorders',
+          label: 'Confirm orders that are short of stock',
+          type: 'boolean',
+          defaultValue: false,
+          hint: 'The order sets aside what there is and waits for the rest. Stock that arrives goes to the oldest waiting order first.',
+        },
+      ],
+    },
+    {
       title: 'Gift cards',
       fields: [
         {

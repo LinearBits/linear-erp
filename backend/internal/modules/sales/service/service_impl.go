@@ -27,6 +27,7 @@ type DefaultService struct {
 	coupons          *crud.BaseService[types.Coupon]
 	quotations       *crud.CompositeService
 	salesOrders      *crud.CompositeService
+	salesDeliveries  *crud.CompositeService
 	salesRepo        saleStore
 	metricsRepo      documentMetricsStore
 	txMgr            db.TxManager
@@ -151,6 +152,7 @@ func newService(deps pluginkit.ServiceDeps, salesRepo saleStore) *DefaultService
 		return resolved.FinalPrice.InexactFloat64(), nil
 	}
 	svc.quotations, svc.salesOrders = NewSalesDocumentServices(deps, catalogLookup, svc.taxCalc, svc.salesOrderConfirmGate, svc.salesOrderStockMove, svc.salesDocumentListPrice)
+	svc.salesDeliveries = newSalesDeliveryService(deps)
 	approvalchain.RegisterOutcome(approvalchain.RecordSalesOrder, svc.applySalesOrderApprovalOutcome)
 	return svc
 }
@@ -218,6 +220,12 @@ func (s *DefaultService) SaleReceipts() crud.Service {
 
 func (s *DefaultService) Quotations() crud.Service {
 	return s.quotations
+}
+
+// SalesDeliveries reads the deliveries of sales orders; their functions write
+// them.
+func (s *DefaultService) SalesDeliveries() crud.Service {
+	return s.salesDeliveries
 }
 
 func (s *DefaultService) SalesOrders() crud.Service {

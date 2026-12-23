@@ -24,6 +24,8 @@ const cogsReportRowCap = 5000
 // was relieved at (the cost its COGS journal posted), a void reversal or a
 // return restock brings it back, and voiding a credit note takes its restock
 // out again (an adjustment movement that re-posts the cost of goods sold).
+// Goods a delivery sent cost nothing until an invoice bills them, so their
+// movements are left out and delivered_goods_costs is read instead.
 func (s *DefaultService) GetCOGSReport(ctx context.Context, req types.GetCOGSReportRequest) (*types.GetCOGSReportResponse, error) {
 	ctx, span := observability.StartServiceSpan(ctx, "service.DefaultService.GetCOGSReport")
 	defer span.End()
@@ -47,21 +49,30 @@ func (s *DefaultService) GetCOGSReport(ctx context.Context, req types.GetCOGSRep
 	// A product's movements are one group (products have one name, SKU and
 	// category); catalog names them afterwards (catalog.stock_facts).
 	rows, err := pool.Query(readCtx, `
-		SELECT sm.product_id,
-			SUM(-sm.quantity)::float8,
-			SUM(-sm.quantity * COALESCE(sm.unit_cost, 0))::float8,
-			SUM(ROUND(SUM(-sm.quantity * COALESCE(sm.unit_cost, 0)), $7)) OVER ()::float8,
-			COUNT(*) OVER () > $5
-		FROM stock_movements sm
-		WHERE sm.tenant_id = $1 AND sm.company_id = $2 AND sm.deleted_at IS NULL
-			AND (sm.movement_type IN ('sale', 'void_reversal', 'return_restock')
-				OR (sm.movement_type = 'adjustment' AND sm.reference_type = $6))
-			AND ($3::timestamptz IS NULL OR sm.moved_at >= $3)
-			AND ($4::timestamptz IS NULL OR sm.moved_at < $4)
+		WITH sold AS (
+			SELECT sm.product_id, -sm.quantity AS units, -sm.quantity * COALESCE(sm.unit_cost, 0) AS cost
+			FROM stock_movements sm
+			WHERE sm.tenant_id = $1 AND sm.company_id = $2 AND sm.deleted_at IS NULL
+				AND (sm.movement_type IN ('sale', 'void_reversal', 'return_restock')
+					OR (sm.movement_type = 'adjustment' AND sm.reference_type = $6))
+				AND COALESCE(sm.reference_type, '') NOT IN ($8, $9)
+				AND ($3::timestamptz IS NULL OR sm.moved_at >= $3)
+				AND ($4::timestamptz IS NULL OR sm.moved_at < $4)
+			UNION ALL
+			SELECT d.product_id, d.quantity, d.amount
+			FROM delivered_goods_costs d
+			WHERE d.tenant_id = $1 AND d.company_id = $2
+				AND ($3::timestamptz IS NULL OR d.moved_at >= $3)
+				AND ($4::timestamptz IS NULL OR d.moved_at < $4)
+		)
+		SELECT product_id, SUM(units)::float8, SUM(cost)::float8,
+			SUM(ROUND(SUM(cost), $7)) OVER ()::float8, COUNT(*) OVER () > $5
+		FROM sold
 		GROUP BY 1
-		HAVING SUM(-sm.quantity) <> 0 OR SUM(-sm.quantity * COALESCE(sm.unit_cost, 0)) <> 0
-		ORDER BY 3 DESC, sm.product_id
-		LIMIT $5`, resolved.TenantID, resolved.CompanyID, from, to, cogsReportRowCap, creditNoteVoidStockReference, decimals)
+		HAVING SUM(units) <> 0 OR SUM(cost) <> 0
+		ORDER BY 3 DESC, product_id
+		LIMIT $5`, resolved.TenantID, resolved.CompanyID, from, to, cogsReportRowCap, creditNoteVoidStockReference, decimals,
+		deliveryStockReference, deliveryReturnStockReference)
 	if err != nil {
 		return nil, s.LogInfraError(ctx, "cogs_report.query", err)
 	}

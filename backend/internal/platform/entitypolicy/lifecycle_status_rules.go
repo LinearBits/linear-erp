@@ -299,6 +299,10 @@ var lifecycleStatusRules = map[string]lifecycleStatusRule{
 			"pending_approval": "This sales order is waiting for approval. Its approvers decide it in the Approvals inbox.",
 		},
 	},
+	// createSalesDelivery records a draft. dispatchSalesDelivery,
+	// confirmSalesDelivery and cancelSalesDelivery move it with its goods. The
+	// entity is read-only.
+	"salesdelivery": {free: statusSet()},
 	// A vendor contract is a catalog row. A save may set draft, active,
 	// expired, or terminated. A blank create becomes draft. Archive and void
 	// are flags, not statuses.

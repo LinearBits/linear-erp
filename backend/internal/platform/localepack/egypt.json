@@ -97,6 +97,15 @@
       "parent": null
     },
     {
+      "code": "1230",
+      "nameEn": "Goods Delivered Not Invoiced",
+      "nameAr": "بضائع مسلّمة لم تصدر فواتيرها",
+      "type": "asset",
+      "subtype": "goods_delivered_not_invoiced",
+      "system": true,
+      "parent": null
+    },
+    {
       "code": "1250",
       "nameEn": "Input VAT / Input Tax",
       "nameAr": "ضريبة المدخلات",
@@ -627,6 +636,10 @@
     {
       "symbol": "finished_goods_inventory",
       "code": "1220"
+    },
+    {
+      "symbol": "goods_delivered_not_invoiced",
+      "code": "1230"
     },
     {
       "symbol": "input_tax",

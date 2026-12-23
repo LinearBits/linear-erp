@@ -105,19 +105,24 @@ const recordPath = (module: string, page: string, id: string) =>
 const DOCUMENTS: Readonly<
   Record<
     string,
-    { readonly entity: 'Sale' | 'Return' | 'Invoice'; readonly href: (id: string) => string }
+    {
+      readonly entity: 'Sale' | 'Return' | 'Invoice' | 'SalesDelivery';
+      readonly href: (id: string) => string;
+    }
   >
 > = {
   sale: { entity: 'Sale', href: (id) => recordPath('pos', 'sales', id) },
   void_reversal: { entity: 'Sale', href: (id) => recordPath('pos', 'sales', id) },
   return_restock: { entity: 'Return', href: (id) => recordPath('returns', 'refunds', id) },
-  invoice: { entity: 'Invoice', href: (id) => invoicePath('invoice', id) },
-  invoice_void: { entity: 'Invoice', href: (id) => invoicePath('invoice', id) },
-  credit_note: { entity: 'Invoice', href: (id) => invoicePath('credit-note', id) },
-  credit_note_void: { entity: 'Invoice', href: (id) => invoicePath('credit-note', id) },
+  invoice: { entity: 'Invoice', href: (id) => salesPath('invoice', id) },
+  invoice_void: { entity: 'Invoice', href: (id) => salesPath('invoice', id) },
+  sales_delivery: { entity: 'SalesDelivery', href: (id) => salesPath('delivery', id) },
+  sales_delivery_return: { entity: 'SalesDelivery', href: (id) => salesPath('delivery', id) },
+  credit_note: { entity: 'Invoice', href: (id) => salesPath('credit-note', id) },
+  credit_note_void: { entity: 'Invoice', href: (id) => salesPath('credit-note', id) },
 };
 
-function invoicePath(page: string, id: string): string {
+function salesPath(page: string, id: string): string {
   return `${erpModulePath('sales', page)}?id=${encodeURIComponent(id)}`;
 }
 

@@ -377,7 +377,7 @@ func (s *DefaultService) applySalesOrderApprovalOutcome(ctx context.Context, ord
 		}
 		patch = map[string]any{"status": salesOrderPending, "approval_note": "Sent back: " + reason}
 	}
-	if err := s.salesOrderStockMove(ctx, order, salesOrderPendingApproval, conv.AsString(patch["status"])); err != nil {
+	if err := s.salesOrderStockMove(ctx, order, patch, salesOrderPendingApproval, conv.AsString(patch["status"])); err != nil {
 		return err
 	}
 	moved, err := port.Update(ctx, entitySalesOrder, orderID, patch)

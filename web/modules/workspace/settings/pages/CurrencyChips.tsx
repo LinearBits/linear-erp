@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { X } from 'lucide-react';
 import { Btn, chromeText, cn, focusRing, TextInput } from '@linearbits/sdk/ui';
-import { DEFAULT_DOCUMENT_CURRENCIES } from '../lib/financeSettings';
+import { DEFAULT_DOCUMENT_CURRENCIES } from '@erp/kit/formDefaults';
 
 export function CurrencyChips({
   base,

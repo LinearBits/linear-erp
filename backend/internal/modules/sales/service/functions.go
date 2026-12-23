@@ -59,6 +59,7 @@ func RegisterFunctions(registry *functions.Registry, svc Service) {
 			functions.WithPermission("salesorder", plugincaps.ActionView),
 			functions.WithReadOnly(),
 		)
+		registerDeliveryFunctions(registry, def)
 		functions.RegisterTyped(registry, "getQuotationMetrics",
 			func(ctx context.Context, _ struct{}) (map[string]any, error) {
 				snap, err := def.GetQuotationMetrics(ctx)
@@ -256,4 +257,22 @@ func RegisterFunctions(registry *functions.Registry, svc Service) {
 		functions.RegisterTyped(registry, "markPendingRefundManual", def.MarkPendingRefundManual,
 			functions.WithPermission("sale", plugincaps.ActionVoid), functions.WithWholeCompany())
 	}
+}
+
+// registerDeliveryFunctions registers the deliveries of sales orders. Making
+// one is a permission of its own (a sales rep prepares the pick list); sending,
+// changing and cancelling it is the warehouse's (salesdelivery:edit).
+func registerDeliveryFunctions(registry *functions.Registry, svc *DefaultService) {
+	edit := functions.WithPermission("salesdelivery", plugincaps.ActionEdit)
+	record := func(verb, reasonKey string) functions.RegistryOption {
+		return functions.WithLifecycle(functions.Lifecycle{Entity: "salesDelivery", Verb: verb, IDKey: "delivery_id", ReasonKey: reasonKey})
+	}
+	functions.RegisterTyped(registry, "getSalesOrderFulfilment", svc.GetSalesOrderFulfilment,
+		functions.WithPermission("salesdelivery", plugincaps.ActionView), functions.WithReadOnly())
+	functions.RegisterTyped(registry, "createSalesDelivery", svc.CreateSalesDelivery,
+		functions.WithPermission("salesdelivery", plugincaps.ActionCreate), functions.WithBranchChoice())
+	functions.RegisterTyped(registry, "updateSalesDelivery", svc.UpdateSalesDelivery, edit)
+	functions.RegisterTyped(registry, "dispatchSalesDelivery", svc.DispatchSalesDelivery, edit, record("dispatch", ""))
+	functions.RegisterTyped(registry, "confirmSalesDelivery", svc.ConfirmSalesDelivery, edit, record("confirm", ""))
+	functions.RegisterTyped(registry, "cancelSalesDelivery", svc.CancelSalesDelivery, edit, record("cancel", "reason"))
 }

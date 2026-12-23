@@ -160,6 +160,7 @@ export function recordTypeLabel(entityType: unknown): string {
 const RECORD_SURFACES: Readonly<Record<string, readonly [string, string]>> = {
   invoice: ['sales', 'invoices'],
   salesorder: ['sales', 'orders'],
+  salesdelivery: ['sales', 'deliveries'],
   quotation: ['sales', 'quotations'],
   sale: ['pos', 'sales'],
   customer: ['customers', 'directory'],

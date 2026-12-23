@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   checkPartDraft,
+  deliveredPartDraft,
   fullPartDraft,
   hasOpenLines,
   orderInvoiceLines,
@@ -43,5 +44,24 @@ describe('order invoicing', () => {
       lines: [{ line: 0, quantity: 2 }],
       warehouse_id: 'wh-1',
     });
+  });
+
+  it('starts from what was delivered and not invoiced', () => {
+    const lines = orderInvoiceLines({
+      items: [
+        {
+          quantity: 10,
+          invoiced_quantity: 2,
+          delivered_quantity: 6,
+          delivered_invoiced_quantity: 2,
+        },
+        { quantity: 3 },
+      ],
+    });
+    expect(lines.map((l) => l.delivered)).toEqual([4, 0]);
+    expect(deliveredPartDraft(lines)).toEqual({ 0: '4', 1: '' });
+    expect(checkPartDraft(lines, { 0: '9' }, 'deliver').lineErrors[0]).toBe(
+      'Only 8 left to deliver.',
+    );
   });
 });

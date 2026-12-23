@@ -8,6 +8,7 @@ import {
   ShoppingCart,
   Tags,
   TrendingUp,
+  Truck,
 } from 'lucide-react';
 import { defineModule } from '@linearbits/sdk';
 import { DOCUMENT_SURFACES } from './documentSurfaces';
@@ -51,6 +52,14 @@ export default defineModule({
       icon: FileText,
       nav: false,
       load: () => import('./pages/OrderDocumentPage'),
+    },
+    {
+      path: 'delivery',
+      title: 'Delivery',
+      permission: 'salesdelivery:view',
+      icon: Truck,
+      nav: false,
+      load: () => import('./pages/DeliveryPage'),
     },
     {
       path: 'invoice',

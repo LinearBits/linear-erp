@@ -19,6 +19,7 @@ var standardChart = []standardAccount{
 	{"1200", "Inventory", "asset", "inventory", true},
 	{"1210", "Raw Materials Inventory", "asset", "raw_materials_inventory", true},
 	{"1220", "Finished Goods Inventory", "asset", "finished_goods_inventory", true},
+	{"1230", "Goods Delivered Not Invoiced", "asset", "goods_delivered_not_invoiced", true},
 	{"1250", "Input VAT / Input Tax", "asset", "input_tax", true},
 	{"1300", "Prepaid Expenses", "asset", "prepaid_expense", false},
 	{"1500", "Fixed Assets", "asset", "fixed_asset", true},

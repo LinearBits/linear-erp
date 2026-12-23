@@ -4,16 +4,20 @@ import type { ErpRecord } from '@erp/kit/entity';
 import { formatQuantity } from '@erp/kit/format';
 import { callErpFunction } from '@erp-platform/api/client';
 import { ErpFormError } from '@erp/components/ErpFormError';
+import { Segments } from '@erp/components/Segments';
 import { Sheet } from '@erp/components/Sheet';
 import { text } from '../lib/documents';
 import { errorText } from '../lib/format';
 import {
   checkPartDraft,
+  deliveredPartDraft,
   fullPartDraft,
   orderInvoiceLines,
   partInvoiceRequest,
 } from '../lib/orderInvoicing';
 import { ShipLineUnits, ShipWarehouse, useShipUnits } from './ShipUnits';
+
+const PART_TITLE = 'Invoice part of the order';
 
 /**
  * "Invoice part" on a confirmed or processing sales order: each line's open
@@ -23,7 +27,7 @@ import { ShipLineUnits, ShipWarehouse, useShipUnits } from './ShipUnits';
  */
 export function PartInvoiceSheet({
   order,
-  title = 'Invoice part of the order',
+  title = PART_TITLE,
   onClose,
   onCreated,
 }: {
@@ -35,7 +39,13 @@ export function PartInvoiceSheet({
   const id = typeof order.id === 'string' ? order.id : '';
   const formId = useId();
   const lines = useMemo(() => orderInvoiceLines(order), [order]);
-  const [draft, setDraft] = useState<Record<number, string>>(() => fullPartDraft(lines));
+  const delivered = lines.some((line) => line.open > 0 && line.delivered > 0);
+  const [start, setStart] = useState<'delivered' | 'all'>(
+    delivered && title === PART_TITLE ? 'delivered' : 'all',
+  );
+  const [draft, setDraft] = useState<Record<number, string>>(() =>
+    start === 'delivered' ? deliveredPartDraft(lines) : fullPartDraft(lines),
+  );
   const [attempted, setAttempted] = useState(false);
   const [serverError, setServerError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -44,7 +54,11 @@ export function PartInvoiceSheet({
   const ship = useShipUnits(
     lines
       .filter((line) => line.open > 0)
-      .map((line) => ({ ...line, quantity: Number((draft[line.index] ?? '').trim()) || 0 })),
+      .map((line) => ({
+        ...line,
+        // What a delivery already sent is only billed.
+        quantity: Math.max((Number((draft[line.index] ?? '').trim()) || 0) - line.delivered, 0),
+      })),
     warehouse,
   );
 
@@ -92,11 +106,26 @@ export function PartInvoiceSheet({
         {serverError && <ErpFormError>{serverError}</ErpFormError>}
         {attempted && check.formError && <ErpFormError>{check.formError}</ErpFormError>}
         <p className={cn(chromeText.sm, 'text-ink2')}>
-          {`Lower a quantity to leave it for a later invoice.${ship.tracked ? '' : ' Stock items ship from the default or only active warehouse.'}`}
+          {`Lower a quantity to leave it for a later invoice.${ship.tracked ? '' : ` ${delivered ? 'What was delivered is only billed; other stock' : 'Stock'} items ship from the default or only active warehouse.`}`}
         </p>
+        {delivered && (
+          <Segments
+            label="Start from"
+            value={start}
+            onChange={(next) => {
+              setStart(next);
+              setDraft(next === 'delivered' ? deliveredPartDraft(lines) : fullPartDraft(lines));
+              setServerError(null);
+            }}
+            options={[
+              { value: 'delivered', label: 'What was delivered' },
+              { value: 'all', label: 'Everything open' },
+            ]}
+          />
+        )}
         {ship.failed}
         {attempted && ship.tracked && ship.notReady && <ErpFormError>{ship.notReady}</ErpFormError>}
-        {ship.tracked && (
+        {ship.choosing && (
           <ShipWarehouse
             value={warehouse}
             missing={attempted && ship.needsWarehouse}
@@ -109,7 +138,13 @@ export function PartInvoiceSheet({
               <div className="flex items-baseline justify-between gap-2">
                 <p className={cn(chromeText.sm, 'truncate font-medium text-ink')}>{line.name}</p>
                 <p className={cn(chromeText.xs, 'shrink-0 text-ink2 tabular-nums')}>
-                  {`Ordered ${formatQuantity(line.ordered)} · invoiced ${formatQuantity(line.invoiced)}`}
+                  {[
+                    `Ordered ${formatQuantity(line.ordered)}`,
+                    line.delivered > 0 ? `delivered ${formatQuantity(line.delivered)}` : '',
+                    `invoiced ${formatQuantity(line.invoiced)}`,
+                  ]
+                    .filter(Boolean)
+                    .join(' · ')}
                 </p>
               </div>
               {line.open <= 0 ? (

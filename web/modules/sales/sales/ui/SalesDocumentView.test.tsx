@@ -112,6 +112,36 @@ afterEach(() => {
 });
 
 describe('SalesDocumentView', () => {
+  it('opens a draft to edit and any document to copy, as the role allows', () => {
+    doc.error = null;
+    doc.data = {
+      id: 'so-1',
+      order_number: 'SO-1',
+      customer_name: 'Acme',
+      status: 'pending',
+      total: 50,
+      items: [{ product_id: 'p', product_name: 'Desk', quantity: 1, unit_price: 50 }],
+    };
+    const page = () => (
+      <MemoryRouter initialEntries={['/erp/sales/order?id=so-1']}>
+        <SalesDocumentView kind="order" />
+      </MemoryRouter>
+    );
+    const view = render(page());
+    expect(screen.getByRole('link', { name: 'Edit' }).getAttribute('href')).toBe(
+      '/erp/sales/compose?type=order&id=so-1',
+    );
+    expect(screen.getByRole('link', { name: 'Duplicate' }).getAttribute('href')).toBe(
+      '/erp/sales/compose?type=order&copy=so-1',
+    );
+    doc.data = { ...doc.data, status: 'confirmed' };
+    view.rerender(page());
+    expect(screen.queryByRole('link', { name: 'Edit' })).toBeNull();
+    denied.add('sales_orders:create');
+    view.rerender(page());
+    expect(screen.queryByRole('link', { name: 'Duplicate' })).toBeNull();
+  });
+
   it('removes linked reads and retires pending steps on access changes', () => {
     doc.error = null;
     doc.data = {

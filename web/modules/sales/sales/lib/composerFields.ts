@@ -1,0 +1,81 @@
+import type { ErpEntityField } from '@erp/kit/entity';
+import { SHIP_FROM_WAREHOUSE } from '../actions';
+import type { DocumentSpec } from './documents';
+
+type DocKind = DocumentSpec['entity'];
+
+/** The terms a customer document may fall due by (backend `salessettings.PaymentTerms`). */
+export const SALES_PAYMENT_TERMS = [
+  { value: 'immediate', label: 'Due on receipt' },
+  { value: 'net_7', label: 'Net 7' },
+  { value: 'net_15', label: 'Net 15' },
+  { value: 'net_30', label: 'Net 30' },
+  { value: 'net_45', label: 'Net 45' },
+  { value: 'net_60', label: 'Net 60' },
+  { value: 'net_90', label: 'Net 90' },
+] as const;
+
+const paymentTerms: ErpEntityField = {
+  key: 'payment_terms',
+  label: 'Payment terms',
+  type: 'enum',
+  options: SALES_PAYMENT_TERMS,
+  hint: "Left empty, the customer's own terms.",
+};
+
+const shipFrom: ErpEntityField = {
+  ...SHIP_FROM_WAREHOUSE,
+  hint: 'Left empty, the default warehouse.',
+  refFilter: { is_active: true },
+};
+
+const FIELDS: Readonly<Record<DocKind, readonly ErpEntityField[]>> = {
+  Quotation: [
+    {
+      key: 'valid_until',
+      label: 'Valid until',
+      type: 'date',
+      hint: 'Left empty on a new quotation, the usual validity from Settings.',
+    },
+    {
+      key: 'terms',
+      label: 'Terms',
+      type: 'longtext',
+      hint: 'Left empty on a new quotation, the standard terms from Settings.',
+    },
+  ],
+  SalesOrder: [
+    { key: 'delivery_date', label: 'Deliver by', type: 'date' },
+    shipFrom,
+    { ...paymentTerms },
+    { key: 'sales_rep_id', label: 'Sales rep', type: 'ref', refEntity: 'Employee' },
+    { key: 'terms_and_conditions', label: 'Terms', type: 'longtext' },
+  ],
+  Invoice: [
+    {
+      key: 'invoice_date',
+      label: 'Invoice date',
+      type: 'date',
+      hint: 'Left empty, the day it is issued.',
+    },
+    { ...paymentTerms },
+    {
+      key: 'due_at',
+      label: 'Due date',
+      type: 'date',
+      hint: 'Left empty, worked out from the payment terms.',
+    },
+    shipFrom,
+    { key: 'reference', label: 'Reference', type: 'text', hint: "The customer's order number." },
+    { key: 'terms', label: 'Terms', type: 'longtext' },
+  ],
+};
+
+/** What each document holds besides its customer, lines, discount and notes. */
+export const composerFields = (kind: DocKind): readonly ErpEntityField[] => FIELDS[kind];
+
+/** Who may pick a referenced record: a picker the role cannot search is left out. */
+export const FIELD_PERMISSION: Readonly<Record<string, string>> = {
+  warehouse_id: 'warehouse:view',
+  sales_rep_id: 'employees:view',
+};

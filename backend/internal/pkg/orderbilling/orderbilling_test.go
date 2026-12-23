@@ -64,3 +64,14 @@ func TestDiscountsAreShared(t *testing.T) {
 		t.Fatalf("closing invoice's share = %v, want the rest 7.73", got)
 	}
 }
+
+func TestToShipLeavesOutWhatIsInvoiced(t *testing.T) {
+	for _, tc := range []struct {
+		quantity, invoiced any
+		want               float64
+	}{{10, nil, 10}, {"10", "4", 6}, {10, 10, 0}, {10, 9.99999, 0}, {10, 12, 0}} {
+		if got := ToShip(map[string]any{"quantity": tc.quantity, InvoicedField: tc.invoiced}); got != tc.want {
+			t.Errorf("%v ordered, %v invoiced: %v to ship, want %v", tc.quantity, tc.invoiced, got, tc.want)
+		}
+	}
+}

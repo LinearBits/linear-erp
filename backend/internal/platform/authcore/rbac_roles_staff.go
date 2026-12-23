@@ -64,6 +64,7 @@ func salesRepRole() *RolePermissions {
 			"payment":          {ActionView: true, ActionCreate: true},
 			"return":           {ActionView: true, ActionCreate: true, ActionEdit: true},
 			"salesorder":       {ActionView: true, ActionCreate: true, ActionEdit: true},
+			"salesdelivery":    {ActionView: true, ActionCreate: true, ActionEdit: true},
 			"pos":              {ActionView: true, ActionEdit: true, ActionAccess: true},
 			"register":         {ActionView: true},
 			"cashiersession":   {ActionView: true, ActionCreate: true, ActionEdit: true},
@@ -111,7 +112,9 @@ func inventoryStaffRole() *RolePermissions {
 			"stockmovement":    crud,
 			"stockadjustment":  crud,
 			"stockcount":       crud,
-			"goodsreceipt":     crud,
+			// Picks and sends what sales prepared.
+			"salesdelivery": {ActionView: true, ActionEdit: true},
+			"goodsreceipt":  crud,
 			// The shop's stock clerk buys and receives stock: approving and
 			// receiving a purchase order are the two steps between draft and shelf.
 			"purchaseorder":   mergeActions(crud, ActionApprove, ActionReceive),
@@ -150,6 +153,7 @@ func inventoryClerkRole() *RolePermissions {
 			"productvariant": {ActionView: true, ActionEdit: true},
 			"stocklevel":     {ActionView: true, ActionCreate: true, ActionEdit: true, ActionExport: true},
 			"stockmovement":  {ActionView: true, ActionCreate: true, ActionEdit: true},
+			"salesdelivery":  {ActionView: true, ActionEdit: true},
 			"goodsreceipt":   {ActionView: true, ActionCreate: true, ActionEdit: true},
 			"task":           {ActionView: true, ActionCreate: true, ActionEdit: true},
 			"comment":        {ActionView: true, ActionCreate: true, ActionEdit: true, ActionDelete: true},
@@ -179,10 +183,12 @@ func accountantRole() *RolePermissions {
 			"hr":       {ActionView: true},
 			"employee": {ActionView: true},
 			"sale":     readExport,
-			"invoice":  {ActionView: true, ActionCreate: true, ActionEdit: true, ActionExport: true},
-			"payment":  {ActionView: true, ActionCreate: true, ActionEdit: true, ActionExport: true},
-			"return":   readExport,
-			"report":   {ActionView: true, ActionExport: true, ActionEdit: true},
+			// The ledger links a delivery's journal to it.
+			"salesdelivery": {ActionView: true},
+			"invoice":       {ActionView: true, ActionCreate: true, ActionEdit: true, ActionExport: true},
+			"payment":       {ActionView: true, ActionCreate: true, ActionEdit: true, ActionExport: true},
+			"return":        readExport,
+			"report":        {ActionView: true, ActionExport: true, ActionEdit: true},
 			// Note: ActionDelete intentionally withheld — TestAccountantCanonicalFinanceResources
 			// pins that accountants cannot delete GL/chart-of-accounts resources.
 			"account":          {ActionView: true, ActionCreate: true, ActionEdit: true, ActionExport: true},
@@ -255,6 +261,7 @@ func inventoryManagerRole() *RolePermissions {
 			"stockadjustment":  crud,
 			"stockcount":       mergeActions(crudWithDelete, ActionApprove),
 			"landedcost":       {ActionView: true, ActionCreate: true, ActionVoid: true},
+			"salesdelivery":    {ActionView: true, ActionCreate: true, ActionEdit: true},
 			"goodsreceipt":     crudWithDelete,
 			"purchaseorder":    mergeActions(crudWithDelete, ActionApprove, ActionReceive),
 			"rfq":              crudWithDelete,

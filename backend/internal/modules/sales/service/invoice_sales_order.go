@@ -64,7 +64,8 @@ type InvoiceSalesOrderResult struct {
 // order for what its issued invoices left open, or for the quantities asked
 // (orderbilling): each line at the order's price and its share of the line
 // and order discounts, the order discount's rest on the invoice that bills the
-// last of it. A warehouse is required when the company has more than one.
+// last of it. What the order's deliveries sent does not ship again; for the
+// rest a warehouse is required when the company has more than one.
 // Finance records the invoice on the order when it is issued (processing
 // while part is open, invoiced once all of it is billed). An order with a
 // draft invoice must issue or cancel it first. Calling it for an order with
@@ -133,13 +134,15 @@ func (s *DefaultService) InvoiceSalesOrder(ctx context.Context, req InvoiceSales
 		if err != nil {
 			return err
 		}
-		needsWarehouse, err := s.orderHasStockLines(txCtx, order, lines)
+		needsWarehouse, err := s.orderHasStockLines(txCtx, order, undeliveredLines(order["items"], lines))
 		if err != nil {
 			return err
 		}
 		requested := strings.TrimSpace(req.WarehouseID)
 		if needsWarehouse && requested == "" {
-			requested = s.activeDefaultWarehouse(txCtx, order, settings.DefaultWarehouseID)
+			if requested, err = s.orderWarehouse(txCtx, order); err != nil {
+				return err
+			}
 		}
 		warehouseID, err := s.invoiceShipWarehouse(txCtx, order, requested, needsWarehouse)
 		if err != nil {
@@ -218,12 +221,14 @@ type orderBilling struct {
 	discount float64
 	// latest is the order's latest issued invoice, draft its draft.
 	latest, draft map[string]any
+	// delivered names, by delivery, an issued invoice that bills its goods.
+	delivered map[string]string
 }
 
 // salesOrderBilling reads the order's invoices (cancelled and voided ones
 // aside): the issued ones bill it, a draft bills nothing yet.
 func (s *DefaultService) salesOrderBilling(ctx context.Context, order map[string]any) (orderBilling, error) {
-	var out orderBilling
+	out := orderBilling{delivered: map[string]string{}}
 	var err error
 	if out.lines, err = orderbilling.ParseLines(order["items"]); err != nil {
 		return out, err
@@ -261,6 +266,11 @@ func (s *DefaultService) salesOrderBilling(ctx context.Context, order map[string
 				return out, err
 			}
 			issued = append(issued, lines)
+			for _, line := range lines {
+				for _, part := range line.Deliveries {
+					out.delivered[part.DeliveryID] = conv.AsString(row["invoice_number"])
+				}
+			}
 			out.discount += math.Max(0, conv.ToFloat64(row["discount"]))
 			if out.latest == nil || conv.AsString(row["issued_at"]) > conv.AsString(out.latest["issued_at"]) {
 				out.latest = row
@@ -272,6 +282,23 @@ func (s *DefaultService) salesOrderBilling(ctx context.Context, order map[string
 	}
 	out.open = orderbilling.Remaining(out.lines, issued)
 	return out, nil
+}
+
+// undeliveredLines are the invoice lines that still take goods out of stock:
+// those that bill more than the order's deliveries sent and no invoice bills.
+func undeliveredLines(orderItems any, lines []map[string]any) []map[string]any {
+	items := conv.ExtractItems(orderItems)
+	out := make([]map[string]any, 0, len(lines))
+	for _, line := range lines {
+		if at, ok := deliveredLine(line, len(items)); ok {
+			item, _ := items[at].(map[string]any)
+			if conv.ToFloat64(line["quantity"]) <= orderbilling.DeliveredNotInvoiced(item)+deliveryQuantityEpsilon {
+				continue
+			}
+		}
+		out = append(out, line)
+	}
+	return out
 }
 
 // invoiceQuantities is how much of each order line the invoice bills: what
@@ -474,7 +501,7 @@ func (s *DefaultService) invoiceShipWarehouse(ctx context.Context, order map[str
 	}
 	switch len(rows) {
 	case 0:
-		return "", apperr.Validation("the company has no active warehouse to ship the invoice's goods from")
+		return "", apperr.Validation("the company has no active warehouse to ship the goods from")
 	case 1:
 		only := conv.AsString(rows[0]["id"])
 		if requested != "" && requested != only {
@@ -483,7 +510,7 @@ func (s *DefaultService) invoiceShipWarehouse(ctx context.Context, order map[str
 		return only, nil
 	}
 	if requested == "" {
-		return "", apperr.Validation("choose the warehouse the invoice's goods ship from")
+		return "", apperr.Validation("choose the warehouse the goods ship from")
 	}
 	warehouse, err := s.Repo().Get(ctx, "Warehouse", requested)
 	if err != nil {
@@ -506,8 +533,7 @@ func (s *DefaultService) salesOrderPaymentTerms(ctx context.Context, order map[s
 	return salessettings.ResolvePaymentTerms(ctx, s.Repo(), conv.AsString(order["company_id"]), conv.AsString(order["customer_id"]))
 }
 
-// activeDefaultWarehouse is the company's default ship-from warehouse
-// (Settings > Sales & CRM) when it is still an active warehouse of the
+// activeDefaultWarehouse is id when it is still an active warehouse of the
 // order's company, else "" (the order's invoice then needs one named when
 // the company has several).
 func (s *DefaultService) activeDefaultWarehouse(ctx context.Context, order map[string]any, id string) string {

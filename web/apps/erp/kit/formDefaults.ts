@@ -49,6 +49,9 @@ export function resolveDynamicDefault(
   }
 }
 
+/** What a company's documents may be in until it chooses (financesettings.DocumentCurrencies). */
+export const DEFAULT_DOCUMENT_CURRENCIES = ['EGP', 'USD', 'EUR', 'GBP', 'SAR', 'AED'] as const;
+
 export const ISO_CURRENCY_OPTIONS: readonly EntityFieldOption[] = [
   { value: 'USD', label: 'USD — US Dollar ($)' },
   { value: 'EUR', label: 'EUR — Euro (€)' },

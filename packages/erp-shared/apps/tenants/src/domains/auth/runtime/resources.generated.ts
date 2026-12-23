@@ -569,6 +569,8 @@ export const GENERATED_RESOURCE_ALIASES: Record<string, string> = {
   "tasks": "task",
   "salesorder": "salesorder",
   "sales_orders": "salesorder",
+  "sales_deliveries": "salesdelivery",
+  "sales_delivery": "salesdelivery",
   "sales_order": "salesorder",
   "productvariant": "productvariant",
   "product_variants": "productvariant",

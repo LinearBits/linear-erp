@@ -24,6 +24,7 @@ func viewerRole() *RolePermissions {
 			"pos":                 {ActionView: true, ActionAccess: true},
 			"sale":                view,
 			"salesorder":          view,
+			"salesdelivery":       view,
 			"invoice":             view,
 			"return":              view,
 			"customer":            view,

@@ -104,6 +104,57 @@ export const SALES_ORDER_ACTIONS: readonly ErpEntityAction[] = [
   },
 ];
 
+const DELIVERY_ID = { idKey: 'delivery_id' } as const;
+
+/** A delivery's steps. Sending takes its goods out of stock; cancelling puts them back. */
+export const SALES_DELIVERY_ACTIONS: readonly ErpEntityAction[] = [
+  {
+    id: 'send',
+    label: 'Mark sent',
+    from: ['draft'],
+    confirm:
+      'Takes the goods out of stock and counts them as delivered on the order. Its lines can no longer change.',
+    run: callForRecord('dispatchSalesDelivery', DELIVERY_ID),
+    done: 'Delivery sent',
+  },
+  {
+    id: 'received',
+    label: 'Mark received',
+    from: ['dispatched'],
+    input: {
+      key: 'received_by',
+      label: 'Received by',
+      type: 'text',
+      placeholder: 'Who signed for it',
+    },
+    run: (record, input) =>
+      callErpFunction('confirmSalesDelivery', {
+        delivery_id: record.id,
+        received_by: typeof input.value === 'string' ? input.value.trim() : '',
+      }),
+    done: 'Delivery received',
+  },
+  {
+    id: 'discard',
+    label: 'Cancel',
+    from: ['draft'],
+    danger: true,
+    confirm: 'The goods stay in stock and the order can be delivered again.',
+    run: callForRecord('cancelSalesDelivery', DELIVERY_ID),
+    done: 'Pick list cancelled',
+  },
+  {
+    id: 'cancel',
+    label: 'Cancel delivery',
+    from: ['dispatched', 'delivered'],
+    danger: true,
+    confirm: 'Puts its goods back in stock and back on the order, to be delivered again.',
+    reason: { label: 'Why is it cancelled?', required: true },
+    run: callForRecord('cancelSalesDelivery', DELIVERY_ID),
+    done: 'Delivery cancelled',
+  },
+];
+
 /** Issuing and cancelling are status saves the server journals; payments set the rest. */
 export const INVOICE_ACTIONS: readonly ErpEntityAction[] = [
   {

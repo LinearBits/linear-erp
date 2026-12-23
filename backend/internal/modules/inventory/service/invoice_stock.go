@@ -10,12 +10,14 @@ import (
 
 	"github.com/LinearBits/linear-erp/internal/modules/inventory/types"
 	"github.com/LinearBits/linear-erp/internal/pkg/conv"
+	"github.com/LinearBits/linear-erp/internal/pkg/defaultwarehouse"
 	"github.com/LinearBits/linear-erp/internal/pkg/money"
 	"github.com/LinearBits/linear-erp/internal/platform/catalogrow"
 	"github.com/LinearBits/linear-erp/internal/platform/db"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/pagination"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
+	"github.com/LinearBits/linear-erp/internal/platform/salessettings"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 )
 
@@ -73,10 +75,14 @@ func decodeInvoiceItems(raw any) ([]map[string]any, error) {
 }
 
 // invoiceItemLines sums the invoice's product lines per product, variant and
-// warehouse (the line's own, else the invoice's).
+// warehouse (the line's own, else the invoice's), less what deliveries of its
+// sales order already sent.
 func invoiceItemLines(invoice map[string]any) ([]invoiceStockLine, error) {
 	items, err := decodeInvoiceItems(invoice["items"])
 	if err != nil {
+		return nil, err
+	}
+	if items, err = itemsToShip(invoice, items); err != nil {
 		return nil, err
 	}
 	return stockLinesFromItems(items, strings.TrimSpace(conv.AsString(invoice["warehouse_id"])))
@@ -163,10 +169,11 @@ func (s *DefaultService) stockedInvoiceLines(ctx context.Context, companyID stri
 	return out, nil
 }
 
-// companyOnlyWarehouse is the warehouse a line ships from when neither it nor
-// its invoice names one: the company's only active warehouse. With several,
-// the invoice must say which.
-func (s *DefaultService) companyOnlyWarehouse(ctx context.Context, scope tenant.ResolvedScope) (string, error) {
+// invoiceDefaultWarehouse is the warehouse a line ships from when neither it
+// nor its invoice names one: the company's only active warehouse, else its
+// default ship-from warehouse (Settings, Sales & CRM), else the warehouse a
+// confirmed order's goods are set aside in.
+func (s *DefaultService) invoiceDefaultWarehouse(ctx context.Context, scope tenant.ResolvedScope) (string, error) {
 	rows, _, err := s.Repo().List(ctx, "Warehouse", map[string]any{
 		"tenant_id": scope.TenantID, "company_id": scope.CompanyID, "is_active": true, "__skip_total": true,
 	}, 2, 0)
@@ -179,7 +186,23 @@ func (s *DefaultService) companyOnlyWarehouse(ctx context.Context, scope tenant.
 	case 1:
 		return conv.AsString(rows[0]["id"]), nil
 	}
-	return "", apperr.Validation("choose the warehouse the invoice's goods ship from")
+	settings, err := salessettings.Load(ctx, s.Repo(), scope.CompanyID)
+	if err != nil {
+		return "", err
+	}
+	if settings.DefaultWarehouseID != "" {
+		chosen, _, err := s.Repo().List(ctx, "Warehouse", map[string]any{
+			"tenant_id": scope.TenantID, "company_id": scope.CompanyID, "is_active": true,
+			"id": settings.DefaultWarehouseID, "__skip_total": true,
+		}, 1, 0)
+		if err != nil {
+			return "", fmt.Errorf("load the default warehouse: %w", err)
+		}
+		if len(chosen) == 1 {
+			return settings.DefaultWarehouseID, nil
+		}
+	}
+	return defaultwarehouse.ID(ctx, scope.CompanyID, s.warehouses.List)
 }
 
 func (s *DefaultService) invoiceStockItems(ctx context.Context, scope tenant.ResolvedScope, lines []invoiceStockLine, direction float64) ([]types.StockUpdateItem, error) {
@@ -190,7 +213,7 @@ func (s *DefaultService) invoiceStockItems(ctx context.Context, scope tenant.Res
 		if warehouseID == "" {
 			if defaultWarehouse == "" {
 				var err error
-				defaultWarehouse, err = s.companyOnlyWarehouse(ctx, scope)
+				defaultWarehouse, err = s.invoiceDefaultWarehouse(ctx, scope)
 				if err != nil {
 					return nil, err
 				}
@@ -228,8 +251,10 @@ func (s *DefaultService) invoiceMovements(ctx context.Context, scope tenant.Reso
 // the product's average cost (recorded on the movement), under the product's
 // negative-stock rule, and Dr cost of goods sold / Cr inventory is posted
 // once. A line of a serial- or batch-tracked product names the serials or
-// batches it ships. A retry skips lines already issued and finds the journal
-// posted. An invoice whose void inventory applied first ships nothing.
+// batches it ships. What the order's deliveries sent does not leave again: the
+// journal moves its cost from goods delivered, not invoiced
+// (billDeliveredGoods). A retry skips lines already issued and finds the
+// journal posted. An invoice whose void inventory applied first ships nothing.
 func (s *DefaultService) IssueInvoiceStock(ctx context.Context, invoice map[string]any) error {
 	invoiceID := strings.TrimSpace(conv.AsString(invoice["id"]))
 	if invoiceID == "" {
@@ -246,6 +271,10 @@ func (s *DefaultService) IssueInvoiceStock(ctx context.Context, invoice map[stri
 		if voided, err := invoiceStockVoided(txCtx, scope, invoiceStockDocInvoice, invoiceID); err != nil || voided {
 			return err
 		}
+		delivered, err := s.billDeliveredGoods(txCtx, scope, invoice)
+		if err != nil {
+			return err
+		}
 		issued, err := s.invoiceMovements(txCtx, scope, invoiceStockReference, invoiceID)
 		if err != nil {
 			return err
@@ -256,8 +285,11 @@ func (s *DefaultService) IssueInvoiceStock(ctx context.Context, invoice map[stri
 				return err
 			}
 			lines, err := s.stockedInvoiceLines(txCtx, scope.CompanyID, parsed, false)
-			if err != nil || len(lines) == 0 {
+			if err != nil {
 				return err
+			}
+			if len(lines) == 0 {
+				return s.postInvoiceCOGS(txCtx, scope, invoice, nil, delivered, false)
 			}
 			items, err := s.invoiceStockItems(txCtx, scope, lines, -1)
 			if err != nil {
@@ -287,13 +319,14 @@ func (s *DefaultService) IssueInvoiceStock(ctx context.Context, invoice map[stri
 				return err
 			}
 		}
-		return s.postInvoiceCOGS(txCtx, scope, invoice, issued, false)
+		return s.postInvoiceCOGS(txCtx, scope, invoice, issued, delivered, false)
 	})
 }
 
 // RestockVoidedInvoice puts back what IssueInvoiceStock issued for the
 // invoice, at the cost it left at, and reverses its cost of goods sold, in
-// the void's transaction. A retry finds the restock recorded. A void that
+// the void's transaction. Goods a delivery sent stay with the customer, back to
+// delivered, not invoiced. A retry finds the restock recorded. A void that
 // arrives before the issue it reverses records that, so the issue skips.
 func (s *DefaultService) RestockVoidedInvoice(ctx context.Context, invoice map[string]any) error {
 	invoiceID := strings.TrimSpace(conv.AsString(invoice["id"]))
@@ -312,7 +345,14 @@ func (s *DefaultService) RestockVoidedInvoice(ctx context.Context, invoice map[s
 		if err != nil {
 			return err
 		}
+		delivered, err := s.unbillDeliveredGoods(txCtx, scope, invoice)
+		if err != nil {
+			return err
+		}
 		if len(issued) == 0 {
+			if len(delivered) > 0 {
+				return s.postInvoiceCOGS(txCtx, scope, invoice, nil, delivered, true)
+			}
 			return recordInvoiceStockVoid(txCtx, scope, invoiceStockDocInvoice, invoice, invoiceID)
 		}
 		items, reversed, err := s.reversalItems(txCtx, scope, issued, invoiceVoidStockReference, invoiceID, true)
@@ -332,7 +372,7 @@ func (s *DefaultService) RestockVoidedInvoice(ctx context.Context, invoice map[s
 				return err
 			}
 		}
-		return s.postInvoiceCOGS(txCtx, scope, invoice, issued, true)
+		return s.postInvoiceCOGS(txCtx, scope, invoice, issued, delivered, true)
 	})
 }
 
@@ -391,7 +431,7 @@ func invoiceCOGSLines(values []plugincaps.ProductValue, accounts map[string]stri
 	return append([]plugincaps.JournalLine{cogs}, plugincaps.InventoryJournalLines(values, accounts, total, decimals, false, desc)...)
 }
 
-func (s *DefaultService) postInvoiceCOGS(ctx context.Context, scope tenant.ResolvedScope, invoice map[string]any, issued []map[string]any, reverse bool) error {
+func (s *DefaultService) postInvoiceCOGS(ctx context.Context, scope tenant.ResolvedScope, invoice map[string]any, issued []map[string]any, delivered []deliveredGoods, reverse bool) error {
 	if s.finance == nil {
 		return nil
 	}
@@ -401,7 +441,8 @@ func (s *DefaultService) postInvoiceCOGS(ctx context.Context, scope tenant.Resol
 		return err
 	}
 	values, ids, total := invoiceCOGSValues(issued, decimals)
-	if total <= 0 {
+	sent := deliveredGoodsTotal(delivered, decimals)
+	if total <= 0 && sent <= 0 {
 		return nil
 	}
 	invoiceID := conv.AsString(invoice["id"])
@@ -410,7 +451,7 @@ func (s *DefaultService) postInvoiceCOGS(ctx context.Context, scope tenant.Resol
 	if reverse {
 		desc, key = "Cost of goods sold reversed, void of invoice "+number, "invoice-cogs-void:"+invoiceID
 	}
-	return s.postCOGSJournal(ctx, scope, invoiceID, number, values, ids, total, decimals, reverse, desc, key, documentPostingDate(invoice, reverse))
+	return s.postCOGSJournal(ctx, scope, invoiceID, number, values, ids, total, sent, decimals, reverse, desc, key, documentPostingDate(invoice, reverse))
 }
 
 // documentPostingDate dates a document's cost journal on the document's date,
@@ -439,14 +480,15 @@ func documentPostingDate(doc map[string]any, void bool) time.Time {
 }
 
 // postCOGSJournal books total between cost of goods sold and the products'
-// inventory accounts (reverse: back into inventory), once per dedupe key.
+// inventory accounts, and delivered between it and goods delivered, not
+// invoiced (reverse: back into them), once per dedupe key.
 func (s *DefaultService) postCOGSJournal(
 	ctx context.Context,
 	scope tenant.ResolvedScope,
 	documentID, documentNumber string,
 	values []plugincaps.ProductValue,
 	ids []string,
-	total float64,
+	total, delivered float64,
 	decimals int,
 	reverse bool,
 	desc, key string,
@@ -466,7 +508,7 @@ func (s *DefaultService) postCOGSJournal(
 		ReferenceID:     invoiceID,
 		ReferenceNumber: documentNumber,
 		Date:            date,
-		Lines:           invoiceCOGSLines(values, accounts, total, decimals, reverse, desc),
+		Lines:           withDeliveredGoods(invoiceCOGSLines(values, accounts, total, decimals, reverse, desc), delivered, decimals, reverse, desc),
 	})
 	return err
 }
