@@ -1,5 +1,12 @@
 import { useId, useRef, useState, type ChangeEvent, type FormEvent } from 'react';
-import { Download, FileText, ImageIcon, Link2, Paperclip, Trash2 } from 'lucide-react';
+import {
+  DownloadIcon,
+  FileTextIcon,
+  ImageIcon,
+  Link2Icon,
+  PaperclipIcon,
+  Trash2Icon,
+} from 'lucide-react';
 import {
   Btn,
   chromeText,
@@ -132,7 +139,7 @@ export function AttachmentsPanel({
           id={headingId}
           className={cn(chromeText.sm, 'flex items-center gap-1.5 font-medium text-ink2')}
         >
-          <Paperclip className="size-3.5" aria-hidden="true" />
+          <PaperclipIcon className="size-3.5" aria-hidden="true" />
           {title}
           {data && data.items.length > 0 ? ` (${data.items.length})` : ''}
         </h3>
@@ -195,7 +202,7 @@ export function AttachmentsPanel({
           ))}
           {links.map((url, i) => (
             <li key={url} className="flex items-center gap-2 px-2.5 py-1.5">
-              <Link2 className="size-4 shrink-0 text-ink3" aria-hidden="true" />
+              <Link2Icon className="size-4 shrink-0 text-ink3" aria-hidden="true" />
               <a
                 href={url}
                 target="_blank"
@@ -242,7 +249,7 @@ function FileRow({
   const [reason, setReason] = useState('');
   const [sending, setSending] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
-  const Icon = file.content_type.startsWith('image/') ? ImageIcon : FileText;
+  const Icon = file.content_type.startsWith('image/') ? ImageIcon : FileTextIcon;
   const added = [
     file.kind === 'issued' ? 'As issued' : '',
     fileSizeLabel(file.size_bytes),
@@ -292,7 +299,7 @@ function FileRow({
           variant="ghost"
           loading={busy}
           aria-label={`Download ${file.file_name}`}
-          icon={<Download className="size-3.5" />}
+          icon={<DownloadIcon className="size-3.5" />}
           onClick={onSave}
         />
         {canRemove && (
@@ -301,7 +308,7 @@ function FileRow({
             variant="ghost"
             aria-label={`Remove ${file.file_name}`}
             aria-expanded={removing}
-            icon={<Trash2 className="size-3.5" />}
+            icon={<Trash2Icon className="size-3.5" />}
             onClick={() => onAskRemove(!removing)}
           />
         )}

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
-import { Repeat } from 'lucide-react';
+import { RepeatIcon } from 'lucide-react';
 import {
   Btn,
   chromeText,
@@ -52,7 +52,7 @@ export function RepeatInvoiceButton({ record }: { readonly record: ErpRecord }) 
   if ((schedule.data === undefined && !schedule.error) || (schedule.data && !open)) return null;
   return (
     <>
-      <Btn variant="ghost" icon={<Repeat className="size-3.5" />} onClick={() => setOpen(true)}>
+      <Btn variant="ghost" icon={<RepeatIcon className="size-3.5" />} onClick={() => setOpen(true)}>
         Make recurring
       </Btn>
       {open && <RepeatInvoiceSheet record={record} onClose={() => setOpen(false)} />}

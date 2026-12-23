@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Download } from 'lucide-react';
+import { DownloadIcon } from 'lucide-react';
 import { Btn, useToast } from '@linearbits/sdk/ui';
 import { downloadDocumentPdf, type DocumentPdf } from '@erp-platform/api/documentPdf';
 import { errorText } from './useEntityTableParams';
@@ -31,7 +31,7 @@ export function DownloadPdfButton({
       variant="ghost"
       {...(size ? { size } : {})}
       loading={busy}
-      icon={<Download className="size-3.5" />}
+      icon={<DownloadIcon className="size-3.5" />}
       onClick={() => void download()}
     >
       {label}

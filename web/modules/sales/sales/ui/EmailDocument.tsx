@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Mail } from 'lucide-react';
+import { MailIcon } from 'lucide-react';
 import { Btn, chromeText, cn, useToast } from '@linearbits/sdk/ui';
 import { formatDateTime } from '@erp/kit/format';
 import { callErpFunction } from '@erp-platform/api/client';
@@ -46,7 +46,7 @@ export function EmailDocumentButton({
     <>
       <Btn
         variant="ghost"
-        icon={<Mail className="size-3.5" />}
+        icon={<MailIcon className="size-3.5" />}
         disabled={sending}
         onClick={() => setAsking(true)}
       >

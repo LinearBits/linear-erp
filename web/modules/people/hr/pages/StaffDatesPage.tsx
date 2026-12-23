@@ -1,4 +1,4 @@
-import { CalendarCheck2Icon, CalendarX2, FileText, ScrollText } from 'lucide-react';
+import { CalendarCheck2Icon, CalendarX2Icon, FileTextIcon, ScrollTextIcon } from 'lucide-react';
 import { EmptyState } from '@linearbits/sdk/ui';
 import { erpModulePath } from '@erp/erpPaths';
 import { countOf } from '@erp/kit/format';
@@ -47,7 +47,7 @@ export default function StaffDatesPage() {
   const soon = rows.filter((d) => d.daysLeft >= 0);
   return (
     <ErpPage
-      icon={CalendarX2}
+      icon={CalendarX2Icon}
       eyebrow="HR"
       title="Coming up"
       description="Staff documents, contracts, probation periods and training that run out. Reminders go out 60, 30 and 7 days before, and on the day."
@@ -56,14 +56,14 @@ export default function StaffDatesPage() {
           <ButtonLink
             to={erpModulePath('hr', 'documents')}
             variant="quiet"
-            icon={<FileText className="size-3.5" />}
+            icon={<FileTextIcon className="size-3.5" />}
           >
             Staff documents
           </ButtonLink>
           <ButtonLink
             to={erpModulePath('hr', 'contracts')}
             variant="quiet"
-            icon={<ScrollText className="size-3.5" />}
+            icon={<ScrollTextIcon className="size-3.5" />}
           >
             Contracts
           </ButtonLink>
