@@ -11,6 +11,7 @@ import (
 	"net/http"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/google/uuid"
 	"github.com/shopspring/decimal"
@@ -334,6 +335,23 @@ func TestInvoiceQR_IsPrintedWhereTheCompanyTurnsItOn(t *testing.T) {
 // in its lines, and the service charge is one more of them.
 func TestEInvoice_OfATillSale(t *testing.T) {
 	till := newTillFixture(t)
+	// The till's company is every till test's: the next one finds it as it was.
+	var began time.Time
+	var address, city, country, taxID *string
+	require.NoError(t, till.db.QueryRow(till.ctx, `SELECT clock_timestamp(), address, city, country, tax_id FROM companies WHERE id = $1`, till.companyID).
+		Scan(&began, &address, &city, &country, &taxID))
+	t.Cleanup(func() {
+		ctx := context.WithoutCancel(till.ctx)
+		for q, args := range map[string][]any{
+			`UPDATE companies SET address = $2, city = $3, country = $4, tax_id = $5 WHERE id = $1`:           {till.companyID, address, city, country, taxID},
+			`UPDATE products SET sku = sku || '-' || id WHERE company_id = $1 AND sku = 'SYS-SERVICE-CHARGE'`: {till.companyID},
+			`DELETE FROM tax_rate_history WHERE company_id = $1 AND in_force_from >= $2`:                      {till.companyID, began},
+		} {
+			if _, err := till.db.Exec(ctx, q, args...); err != nil {
+				t.Error(err)
+			}
+		}
+	})
 	seedSaleJournalChart(till.ctx, t, till.db, till.tenantID, till.companyID, []saleJournalAccount{
 		{"2200", "Sales Tax Payable", "liability", "sales_tax_payable"},
 		{"4110", "Service Charge Income", "revenue", "service_charge_revenue"},
