@@ -52,7 +52,11 @@ func (s *DefaultService) ShipSalesDelivery(ctx context.Context, delivery, order 
 		if err != nil {
 			return err
 		}
-		lines, bundles, err := s.expandBundles(txCtx, scope, lines, nil, false)
+		kept, err := s.setAsideBundles(txCtx, scope, conv.AsString(order["id"]))
+		if err != nil {
+			return err
+		}
+		lines, bundles, err := s.expandBundles(txCtx, scope, lines, kept, false)
 		if err != nil {
 			return err
 		}

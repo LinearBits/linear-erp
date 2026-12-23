@@ -310,6 +310,9 @@ func (s *DefaultService) setGoodsAside(ctx context.Context, plan *layawayPlan, f
 // holdWhatIsHere holds the order's stock and refuses goods the till's warehouse
 // does not have, also in a company that sells below zero.
 func holdWhatIsHere(ctx context.Context, port plugincaps.SalesOrderStockPort, order map[string]any, plan *layawayPlan) error {
+	if err := port.KeepSetAsideBundles(ctx, order); err != nil {
+		return err
+	}
 	if err := port.HoldSalesOrderStock(ctx, order, plan.warehouse); err != nil {
 		return err
 	}

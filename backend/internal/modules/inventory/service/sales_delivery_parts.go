@@ -37,7 +37,10 @@ func (s *DefaultService) SalesDeliveryParts(ctx context.Context, delivery map[st
 	}
 	var sent shippedBundles
 	if err := s.withTx(ctx, func(txCtx context.Context, _ db.Tx) error {
-		sent, err = bundlesShippedBy(txCtx, scope, invoiceStockDocDelivery, deliveryID)
+		if sent, err = bundlesShippedBy(txCtx, scope, invoiceStockDocDelivery, deliveryID); err != nil || len(sent) > 0 {
+			return err
+		}
+		sent, err = s.setAsideBundles(txCtx, scope, conv.AsString(delivery["sales_order_id"]))
 		return err
 	}); err != nil {
 		return nil, err

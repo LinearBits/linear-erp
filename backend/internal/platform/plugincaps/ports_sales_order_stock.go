@@ -63,6 +63,10 @@ type SalesOrderStockPort interface {
 	// Without a documentID it locks what the order holds and its lines, for a
 	// caller that books money before it lets go of the goods.
 	LockSalesOrderStock(ctx context.Context, order map[string]any, warehouseID, documentID string) error
+	// KeepSetAsideBundles records what the order's bundles are made of now. Its
+	// goods are put aside for the customer today, and handed over as they are,
+	// whatever a bundle is made of by then.
+	KeepSetAsideBundles(ctx context.Context, order map[string]any) error
 	// SalesOrderStock is, line by line, what the order still has to ship, what
 	// it has set aside of it, and what warehouseID (the company's default when
 	// empty) has free besides.

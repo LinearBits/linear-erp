@@ -175,6 +175,31 @@ func TestLayawayOfSerialGoods(t *testing.T) {
 	f.wantMoney("settled", order, 0, 40, "paid")
 }
 
+// A set is handed over as it was put aside, whatever goes into it since, also
+// after the invoice was voided. What it had is what comes back.
+func TestLayawayOfASetThatChanged(t *testing.T) {
+	f := newLayawayFixture(t, "Set")
+	cup, tray, spoon := f.product("cup", 2, 20, nil), f.product("tray", 5, 10, nil), f.product("spoon", 1, 0, nil)
+	set := f.create("Product", m{"name": "tea set", "sku": "SET", "product_type": "bundle", "price": 40})
+	f.madeOf(set, map[string]float64{cup: 4, tray: 1})
+	order := f.setAside("set aside", m{"lines": []any{m{"product_id": set, "quantity": 2}}, "total": 80, "amount": 80})
+	f.wantStock("held", cup, 20, 8)
+	f.madeOf(set, map[string]float64{cup: 1, spoon: 1})
+	opened := f.cashierTill.run("open", "getTillOrder", m{"register_id": f.register, "sales_order_id": order})
+	require.Equal(t, "open", opened["order"].(m)["layaway"].(m)["state"])
+	collected := func(step string) any {
+		out := f.cashierTill.run(step, "collectLayaway", f.atTill(order, nil))
+		f.wantStock(step, cup, 12, 0)
+		f.wantStock(step, tray, 8, 0)
+		f.wantStock(step, spoon, 0, 0)
+		return out["invoice_id"]
+	}
+	f.voidInvoice(collected("collected"))
+	f.wantStock("back, and held for the customer", cup, 20, 8)
+	f.wantStock("back, and held for the customer", tray, 10, 2)
+	collected("collected after all")
+}
+
 // A cancelled layaway puts the goods back on sale and pays everything back
 // unless the company keeps a part, which is the part agreed on the day the
 // goods were set aside.

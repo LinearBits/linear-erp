@@ -291,7 +291,12 @@ func (s *DefaultService) IssueInvoiceStock(ctx context.Context, invoice map[stri
 			if err != nil {
 				return err
 			}
-			parsed, bundles, err := s.expandBundles(txCtx, scope, parsed, nil, false)
+			orderID := strings.TrimSpace(conv.AsString(invoice["sales_order_id"]))
+			kept, err := s.setAsideBundles(txCtx, scope, orderID)
+			if err != nil {
+				return err
+			}
+			parsed, bundles, err := s.expandBundles(txCtx, scope, parsed, kept, false)
 			if err != nil {
 				return err
 			}
@@ -320,7 +325,6 @@ func (s *DefaultService) IssueInvoiceStock(ctx context.Context, invoice map[stri
 			}
 			// A sales order's invoice ships what the order set aside; finance
 			// releases what is left once the order is fully invoiced.
-			orderID := strings.TrimSpace(conv.AsString(invoice["sales_order_id"]))
 			for i := range items {
 				items[i].ReservationRef = orderID
 			}

@@ -42,7 +42,11 @@ func (s *DefaultService) LockSalesOrderStock(ctx context.Context, order map[stri
 		if err != nil {
 			return err
 		}
-		if lines, _, err = s.expandBundles(txCtx, scope, lines, nil, true); err != nil {
+		kept, err := s.setAsideBundles(txCtx, scope, conv.AsString(order["id"]))
+		if err != nil {
+			return err
+		}
+		if lines, _, err = s.expandBundles(txCtx, scope, lines, kept, true); err != nil {
 			return err
 		}
 		holds, err := s.salesOrderHolds(txCtx, scope, strings.TrimSpace(conv.AsString(order["id"])))
