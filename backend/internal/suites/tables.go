@@ -50,6 +50,7 @@ var tableOwners = map[string]string{
 	"customer_balance_split_log":                   "customers",
 	"customer_balance_split_review":                "customers",
 	"customer_consents":                            "customers",
+	"customer_contacts":                            "customers",
 	"dashboard_definitions":                        "dashboard",
 	"dashboard_widget_instances":                   "dashboard",
 	"dashboards":                                   "dashboard",

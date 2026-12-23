@@ -55,4 +55,10 @@ var personalData = []pluginkit.PersonalTable{
 	{
 		Table: "customer_consents", Of: pluginkit.PersonCustomer, Label: "Consent",
 	},
+	{
+		Table: "customer_contacts", Of: pluginkit.PersonCustomer, Label: "People to speak to at the customer",
+		Names: []string{"name"},
+		Clear: []string{"role", "phone"},
+		Set:   map[string]string{"email": "''", "gets_invoices": "false"},
+	},
 }

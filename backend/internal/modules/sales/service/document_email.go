@@ -3,6 +3,7 @@ package service
 import (
 	"context"
 	"log/slog"
+	"slices"
 	"strings"
 
 	"github.com/LinearBits/linear-erp/internal/pkg/conv"
@@ -18,8 +19,9 @@ import (
 
 // EmailSalesDocumentRequest sends one quotation, sales order or issued sales
 // invoice (or credit note) to the customer, or a customer's statement
-// (document "statement", ID the customer, over PeriodFrom..PeriodTo). To
-// defaults to the customer's email address.
+// (document "statement", ID the customer, over PeriodFrom..PeriodTo). To holds
+// one or more addresses and defaults to the people who get the customer's
+// invoices (for an invoice or a statement), else to the customer's own address.
 type EmailSalesDocumentRequest struct {
 	Document   string `json:"document"`
 	ID         string `json:"id"`
@@ -35,6 +37,8 @@ type EmailSalesDocumentResponse struct {
 	To             string `json:"to"`
 	Number         string `json:"number"`
 	DocumentStatus string `json:"document_status"`
+	// NotDelivered are the addresses the mail server refused while it took others.
+	NotDelivered string `json:"not_delivered,omitempty"`
 }
 
 // EmailSalesDocument sends the document as an email with its PDF. Emailing a
@@ -78,38 +82,51 @@ func (s *DefaultService) EmailSalesDocument(ctx context.Context, req EmailSalesD
 			return nil, err
 		}
 	}
+	var reached []string
 	if doc.entity == "Invoice" {
-		err = s.sendInvoiceByHand(ctx, letter)
+		reached, err = s.sendInvoiceByHand(ctx, letter)
 	} else {
-		err = s.sendDocumentEmail(ctx, letter, "")
+		reached, err = s.sendDocumentEmail(ctx, letter, "")
 	}
-	if err != nil {
+	if len(reached) == 0 {
 		return nil, err
 	}
-	out := &EmailSalesDocumentResponse{Status: "sent", To: letter.to, Number: letter.paper.Number, DocumentStatus: letter.status()}
-	if !typed {
-		out.To = plugincaps.ShownCustomerEmail(ctx, authz, out.To)
-	}
+	out := &EmailSalesDocumentResponse{Status: "sent", Number: letter.paper.Number, DocumentStatus: letter.status()}
+	out.addressed(letter.to, reached, func(to string) string {
+		if typed {
+			return to
+		}
+		return plugincaps.ShownCustomerEmail(ctx, authz, to)
+	})
 	if doc.entity == entityQuotation && out.DocumentStatus == quotationDraft {
 		s.markQuotationSent(ctx, letter, out)
 	}
 	return out, nil
 }
 
+// addressed says who got the mail and who did not, as shown lets the caller read it.
+func (r *EmailSalesDocumentResponse) addressed(to, reached []string, shown func(string) string) {
+	r.To = shown(strings.Join(reached, ", "))
+	missed := slices.DeleteFunc(slices.Clone(to), func(address string) bool { return slices.Contains(reached, address) })
+	r.NotDelivered = shown(strings.Join(missed, ", "))
+}
+
 // documentEmail is a document ready to send: as it stood under its row lock,
 // checked and rendered.
 type documentEmail struct {
-	kind              paperKind
-	row               map[string]any
-	paper             *paper
-	to, subject, html string
+	kind          paperKind
+	row           map[string]any
+	paper         *paper
+	to            []string
+	subject, html string
 }
 
 func (l *documentEmail) id() string     { return conv.AsString(l.row["id"]) }
 func (l *documentEmail) status() string { return strings.ToLower(conv.AsString(l.row["status"])) }
 
 // draftDocumentEmail reads the document under its row lock, checks that it may
-// be sent and renders its email. to defaults to the customer's address. may is
+// be sent and renders its email. to defaults to where the customer has such
+// documents sent. may is
 // whether the caller's roles let them act on this document; nil for a send the
 // company set up, which no person makes.
 func (s *DefaultService) draftDocumentEmail(ctx context.Context, doc paperKind, id, to string, may func(ctx context.Context, row map[string]any) bool) (*documentEmail, error) {
@@ -148,12 +165,12 @@ func (s *DefaultService) draftDocumentEmail(ctx context.Context, doc paperKind, 
 			}
 		}
 		if to = strings.TrimSpace(to); to == "" {
-			to, err = s.customerEmail(txCtx, conv.AsString(out.row["customer_id"]))
+			to, err = s.customerAddresses(txCtx, conv.AsString(out.row["customer_id"]), doc.entity == "Invoice")
 			if err != nil {
 				return err
 			}
 		}
-		if out.to, err = receiptRecipient(to); err != nil {
+		if out.to, err = documentRecipients(to); err != nil {
 			return err
 		}
 		if out.paper, err = s.paperOf(txCtx, doc, out.row); err != nil {
@@ -174,29 +191,32 @@ func (s *DefaultService) draftDocumentEmail(ctx context.Context, doc paperKind, 
 	return out, nil
 }
 
-// sendDocumentEmail sends the email with the document's PDF. key names the
-// email, so that asking for the same one again does not send it twice.
+// sendDocumentEmail sends the email with the document's PDF and returns the
+// addresses it went to. key names the email, so that asking for the same one
+// again does not send it twice.
 //
 // The mail goes out between two short transactions, never inside one: a slow
 // mail server used to hold the document's row lock (and a pooled connection)
 // for the whole send, so a payment or a confirmation of it waited.
-func (s *DefaultService) sendDocumentEmail(ctx context.Context, letter *documentEmail, key string) error {
+func (s *DefaultService) sendDocumentEmail(ctx context.Context, letter *documentEmail, key string) ([]string, error) {
 	pdf, err := s.paperFile(ctx, letter.kind, letter.row, letter.paper)
 	if err != nil {
-		return err
+		return nil, err
 	}
-	if err := s.mailer.SendAsCompany(ctx, email.Message{
-		To: []string{letter.to}, FromName: letter.paper.Seller.Name, ReplyTo: letter.paper.Seller.Email,
+	reached, err := email.SendEach(ctx, s.mailer.SendAsCompany, email.Message{
+		FromName: letter.paper.Seller.Name, ReplyTo: letter.paper.Seller.Email,
 		Subject: letter.subject, HTML: letter.html, Attachments: []email.Attachment{pdf.Attachment()}, IdempotencyKey: key,
-	}); err != nil {
+	}, letter.to)
+	if err != nil {
 		logging.InfraEvent(ctx, slog.LevelError, "sales.document.email_failed",
-			slog.String("document", letter.kind.title), slog.String("id", letter.id()), logging.ErrorAttr(err))
-		return apperr.Internal("email delivery failed", err)
+			slog.String("document", letter.kind.title), slog.String("id", letter.id()),
+			slog.Int("addresses", len(letter.to)), slog.Int("reached", len(reached)), logging.ErrorAttr(err))
+		err = apperr.Internal("email delivery failed", err)
 	}
-	if letter.kind.entity == "Invoice" {
+	if len(reached) > 0 && letter.kind.entity == "Invoice" {
 		s.keepSentInvoice(context.WithoutCancel(ctx), letter.id(), pdf)
 	}
-	return nil
+	return reached, err
 }
 
 // markQuotationSent moves the draft quotation that went out to sent, unless
@@ -235,7 +255,9 @@ func (s *DefaultService) markQuotationSent(ctx context.Context, letter *document
 	}
 }
 
-func (s *DefaultService) customerEmail(ctx context.Context, customerID string) (string, error) {
+// customerAddresses is where the document's customer is written to: for an
+// invoice the people who get their invoices, else the customer's own address.
+func (s *DefaultService) customerAddresses(ctx context.Context, customerID string, invoices bool) (string, error) {
 	if strings.TrimSpace(customerID) == "" || s.customerLookup == nil {
 		return "", apperr.Validation("the document has no customer; enter an address to send it to")
 	}
@@ -243,8 +265,24 @@ func (s *DefaultService) customerEmail(ctx context.Context, customerID string) (
 	if err != nil {
 		return "", err
 	}
-	if customer == nil || strings.TrimSpace(customer.Email) == "" {
-		return "", apperr.Validation("the customer has no email address; enter one to send it to")
+	var to []string
+	if customer != nil {
+		if to = []string{strings.TrimSpace(customer.Email)}; invoices {
+			if to, err = pluginkit.InvoiceAddresses(ctx, s.deps.Registry, customerID, customer.Email); err != nil {
+				return "", err
+			}
+		}
 	}
-	return customer.Email, nil
+	if all := strings.Join(to, ", "); all != "" {
+		return all, nil
+	}
+	return "", apperr.Validation("the customer has no email address; enter one to send it to")
+}
+
+func documentRecipients(raw string) ([]string, error) {
+	to, err := email.Addresses(raw)
+	if err != nil {
+		return nil, apperr.Validation(err.Error())
+	}
+	return to, nil
 }

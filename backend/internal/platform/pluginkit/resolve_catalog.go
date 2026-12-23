@@ -73,6 +73,7 @@ func AllTypedCapabilityNames() []string {
 		string(CustomerSignupCapability),
 		string(CustomerLoyaltyMirrorCapability),
 		string(CollectionContactsCapability),
+		string(InvoiceContactsCapability),
 		string(CompanyActingCapability),
 		string(CatalogStockFactsCapability),
 		string(AttachmentsCapability),

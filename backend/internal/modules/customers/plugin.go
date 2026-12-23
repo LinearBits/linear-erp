@@ -29,6 +29,8 @@ var customersManifest = pluginkit.New("customers").
 		pluginkit.Capability(plugincaps.CapCustomerLoyaltyMirror),
 		// Calls and promises about late payment, logged from Collections.
 		pluginkit.Capability(plugincaps.CapCollectionContacts),
+		// The people at a customer who are sent its invoices.
+		pluginkit.Capability(plugincaps.CapInvoiceContacts),
 	).
 	PermSet("customer").
 	PermSet("customergroup").
@@ -59,7 +61,8 @@ var customersManifest = pluginkit.New("customers").
 	EntityWithListPolicy("customerinteraction", "customer_interactions", pluginkit.FlagStandardIsolation, []string{
 		"entity_type", "entity_id",
 	}, nil).
-	Functions("getCustomer", "listInteractions", "logInteraction", "issueGoodwillStoreCredit", "getCustomerInsights", "listCustomerConsents", "recordCustomerConsent").
+	Functions("getCustomer", "listInteractions", "logInteraction", "issueGoodwillStoreCredit", "getCustomerInsights", "listCustomerConsents", "recordCustomerConsent",
+		"listCustomerContacts", "saveCustomerContact", "removeCustomerContact").
 	PersonalData(personalData...).
 	Build()
 

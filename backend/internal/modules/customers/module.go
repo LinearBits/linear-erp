@@ -13,15 +13,17 @@ import (
 // customer entities, their functions, and the lookup and store-credit
 // capabilities.
 type CustomersModule struct {
-	deps pluginkit.ServiceDeps
-	svc  service.Service
+	deps     pluginkit.ServiceDeps
+	svc      service.Service
+	contacts *service.Contacts
 	pluginkit.NoOpMethods
 }
 
 func NewModule(deps pluginkit.ServiceDeps, svc service.Service) *CustomersModule {
 	return &CustomersModule{
-		deps: deps,
-		svc:  svc,
+		deps:     deps,
+		svc:      svc,
+		contacts: service.NewContacts(deps, repository.NewRepository(deps.DB)),
 	}
 }
 
@@ -41,6 +43,7 @@ func (m *CustomersModule) RegisterFunctions(registry any) {
 	service.RegisterFunctions(reg, m.svc)
 	service.RegisterInsightFunctions(reg, service.NewInsights(m.deps))
 	service.RegisterConsentFunctions(reg, m.svc, repository.NewRepository(m.deps.DB), m.deps.TxMgr)
+	service.RegisterContactFunctions(reg, m.contacts)
 }
 
 // RegisterRoutes mounts nothing: customers is reached through its functions.
@@ -53,5 +56,6 @@ func (m *CustomersModule) RegisterCapabilities(registry pluginkit.ServiceRegistr
 		pluginkit.BindCapability(plugincaps.CapCustomerSignup, accountsport.New(m.deps.DB)),
 		pluginkit.BindCapability(plugincaps.CapCustomerLoyaltyMirror, accountsport.New(m.deps.DB)),
 		pluginkit.BindCapability(plugincaps.CapCollectionContacts, plugincaps.CollectionContactsPort(m.svc)),
+		pluginkit.BindCapability(plugincaps.CapInvoiceContacts, plugincaps.InvoiceContactsPort(m.contacts)),
 	)
 }

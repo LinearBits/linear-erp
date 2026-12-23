@@ -63,25 +63,26 @@ func (s *DefaultService) GetInvoiceEmail(ctx context.Context, req GetInvoiceEmai
 // sendInvoiceByHand sends an invoice a person asked to send. It holds the
 // invoice's email meanwhile, so the queue does not send it as well and a second
 // click finds it on its way.
-func (s *DefaultService) sendInvoiceByHand(ctx context.Context, letter *documentEmail) error {
+func (s *DefaultService) sendInvoiceByHand(ctx context.Context, letter *documentEmail) ([]string, error) {
 	if s.invoiceEmails == nil {
 		return s.sendDocumentEmail(ctx, letter, "")
 	}
 	before, ok, err := s.invoiceEmails.ClaimByHand(ctx, letter.id(), invoiceEmailStale)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	if !ok {
-		return apperr.Conflict("this invoice is being emailed right now; look again in a minute")
+		return nil, apperr.Conflict("this invoice is being emailed right now; look again in a minute")
 	}
 	// What came of the send is recorded even if the caller has gone away.
 	after := context.WithoutCancel(ctx)
-	if err := s.sendDocumentEmail(ctx, letter, ""); err != nil {
+	reached, err := s.sendDocumentEmail(ctx, letter, "")
+	if len(reached) == 0 {
 		s.logInvoiceEmail(after, letter.id(), s.invoiceEmails.PutBack(after, letter.id(), before))
-		return err
+		return nil, err
 	}
-	s.logInvoiceEmail(after, letter.id(), s.invoiceEmails.MarkSent(after, letter.id(), letter.to))
-	return nil
+	s.logInvoiceEmail(after, letter.id(), s.invoiceEmails.MarkSent(after, letter.id(), strings.Join(reached, ", ")))
+	return reached, err
 }
 
 func (s *DefaultService) logInvoiceEmail(ctx context.Context, invoiceID string, err error) {
@@ -105,14 +106,17 @@ func (s *DefaultService) SendQueuedInvoice(ctx context.Context, invoiceID string
 		return s.giveUpInvoiceEmail(after, claimed, invoiceEmailNoServer, 0)
 	}
 	letter, err := s.draftDocumentEmail(ctx, paperKinds["invoice"], invoiceID, "", nil)
+	var reached []string
 	if err == nil {
 		// The same key each time: a mail service that did take an earlier try
 		// does not send it twice.
-		err = s.sendDocumentEmail(ctx, letter, "invoice/"+tenant.FromContext(ctx).TenantID+"/"+invoiceID)
+		reached, err = s.sendDocumentEmail(ctx, letter, "invoice/"+tenant.FromContext(ctx).TenantID+"/"+invoiceID)
 	}
 	switch {
 	case err == nil:
-		return s.invoiceEmails.MarkSent(after, invoiceID, letter.to)
+		return s.invoiceEmails.MarkSent(after, invoiceID, strings.Join(reached, ", "))
+	case len(reached) > 0 && claimed.Attempts > len(invoiceEmailWaits):
+		return s.invoiceEmails.MarkSent(after, invoiceID, strings.Join(reached, ", "))
 	case apperr.IsClientStatus(err):
 		return s.giveUpInvoiceEmail(after, claimed, sentence(apperr.ClientMessage(err)), 0)
 	case claimed.Attempts > len(invoiceEmailWaits):

@@ -40,6 +40,8 @@ var salesManifest = pluginkit.New("sales").
 		pluginkit.Capability(plugincaps.CapCurrencyExchange),
 		pluginkit.Capability(plugincaps.CapCustomerLookup),
 		pluginkit.Capability(plugincaps.CapCustomerCredit),
+		// An invoice goes to the people chosen for a customer's invoices.
+		pluginkit.Capability(plugincaps.CapInvoiceContacts),
 		pluginkit.Capability(plugincaps.CapFinanceLookup),
 		pluginkit.Capability(plugincaps.CapInventoryLookup),
 		pluginkit.Capability(plugincaps.CapInventoryStock),

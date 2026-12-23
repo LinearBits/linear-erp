@@ -4,7 +4,6 @@ import (
 	"context"
 	"fmt"
 	"log/slog"
-	"net/mail"
 	"slices"
 	"sort"
 	"strings"
@@ -25,6 +24,7 @@ import (
 	"github.com/LinearBits/linear-erp/internal/platform/logging"
 	"github.com/LinearBits/linear-erp/internal/platform/mailqueue"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
+	"github.com/LinearBits/linear-erp/internal/platform/pluginkit"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 )
 
@@ -118,7 +118,9 @@ func (s *DefaultService) collectionDraft(ctx context.Context, company *collectio
 		draft.Stage = noticeStageFor(account.Stage)
 	}
 	if draft.To == "" {
-		draft.To = strings.TrimSpace(crud.Stringify(customer["email"]))
+		if draft.To, err = s.noticeRecipients(ctx, customer); err != nil {
+			return nil, nil, err
+		}
 	}
 	wording := noticeWording(draft, company)
 	draft.Subject, draft.Message = strings.TrimSpace(req.Subject), strings.TrimSpace(req.Message)
@@ -235,7 +237,7 @@ func (s *DefaultService) SendCollectionNotice(ctx context.Context, req types.Col
 	if notice.ToEmail == "" {
 		return nil, apperr.Validation("the customer has no email address; enter one to send it to").WithDetails(map[string]any{"field": "to"})
 	}
-	if notice.ToEmail, err = noticeAddress(notice.ToEmail); err != nil {
+	if notice.ToEmail, err = noticeAddresses(notice.ToEmail); err != nil {
 		return nil, err
 	}
 	if utf8.RuneCountInString(notice.Subject) > maxNoticeSubject || strings.ContainsAny(notice.Subject, "\r\n") {
@@ -259,12 +261,26 @@ func (s *DefaultService) SendCollectionNotice(ctx context.Context, req types.Col
 	return s.deliverNotice(ctx, company, draft, notice, claim)
 }
 
-func noticeAddress(raw string) (string, error) {
-	address, err := mail.ParseAddress(raw)
-	if err != nil || strings.ContainsAny(raw, "\r\n,;") {
-		return "", apperr.Validation("enter one valid email address").WithDetails(map[string]any{"field": "to"})
+func noticeAddresses(raw string) (string, error) {
+	to, err := email.Addresses(raw)
+	if err != nil {
+		return "", apperr.Validation(err.Error()).WithDetails(map[string]any{"field": "to"})
 	}
-	return address.Address, nil
+	return strings.Join(to, ", "), nil
+}
+
+// noticeRecipients is where the customer's reminders go. An address the caller's
+// role hides is left out, as collectionCustomer leaves out the customer's own.
+func (s *DefaultService) noticeRecipients(ctx context.Context, customer map[string]any) (string, error) {
+	to, err := pluginkit.InvoiceAddresses(ctx, s.deps.Registry, crud.Stringify(customer["id"]), crud.Stringify(customer["email"]))
+	if err != nil {
+		return "", err
+	}
+	joined := strings.Join(to, ", ")
+	if s.authz != nil && tenant.FromContext(ctx).UserID != "" && plugincaps.ShownCustomerEmail(ctx, s.authz, joined) != joined {
+		return "", nil
+	}
+	return joined, nil
 }
 
 // deliverNotice keeps the notice as being sent, sends it and says how it went.
@@ -272,6 +288,10 @@ func noticeAddress(raw string) (string, error) {
 // its key. The email goes out after the row is committed, so a server that
 // stops in between leaves a row that says so and no second email.
 func (s *DefaultService) deliverNotice(ctx context.Context, company *collectionCompany, draft *types.CollectionNoticeDraft, notice *types.CollectionNotice, claim func(context.Context, *types.CollectionNotice) error) (*types.CollectionNotice, error) {
+	addresses, err := email.Addresses(notice.ToEmail)
+	if err != nil {
+		return nil, apperr.Validation(err.Error())
+	}
 	html, err := renderNoticeEmail(draft, company)
 	if err != nil {
 		return nil, err
@@ -292,11 +312,11 @@ func (s *DefaultService) deliverNotice(ctx context.Context, company *collectionC
 	if err != nil {
 		return nil, err
 	}
-	sendErr := s.deps.EmailSvc.SendAsCompany(ctx, email.Message{
-		To: []string{notice.ToEmail}, FromName: company.name, ReplyTo: company.email, Subject: notice.Subject, HTML: html,
-	})
+	reached, sendErr := email.SendEach(ctx, s.deps.EmailSvc.SendAsCompany, email.Message{
+		FromName: company.name, ReplyTo: company.email, Subject: notice.Subject, HTML: html,
+	}, addresses)
 	notice.Status = types.NoticeSent
-	if sendErr != nil {
+	if len(reached) == 0 {
 		notice.Status = types.NoticeFailed
 	}
 	// The caller going away does not undo the email.
@@ -314,7 +334,10 @@ func (s *DefaultService) deliverNotice(ctx context.Context, company *collectionC
 	}
 	if sendErr != nil {
 		logging.InfraEvent(ctx, slog.LevelError, "finance.collection_notice.email_failed",
-			slog.String("notice_id", notice.ID), slog.String("customer_id", notice.CustomerID), logging.ErrorAttr(sendErr))
+			slog.String("notice_id", notice.ID), slog.String("customer_id", notice.CustomerID),
+			slog.Int("addresses", len(addresses)), slog.Int("reached", len(reached)), logging.ErrorAttr(sendErr))
+	}
+	if len(reached) == 0 {
 		return nil, apperr.Internal("email delivery failed", sendErr)
 	}
 	sentAt := time.Now()

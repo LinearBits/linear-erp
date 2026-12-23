@@ -89,14 +89,19 @@ func TestNoticeWordingAndEmail(t *testing.T) {
 	}
 }
 
-func TestNoticeAddress(t *testing.T) {
-	for _, bad := range []string{"nobody", "a@b.example, c@d.example", "a@b.example\r\nBcc: x@y.example"} {
-		if _, err := noticeAddress(bad); err == nil {
+func TestNoticeAddresses(t *testing.T) {
+	for _, bad := range []string{"", "nobody", "a@b.example, nobody", "a@b.example\r\nBcc: x@y.example"} {
+		if _, err := noticeAddresses(bad); err == nil {
 			t.Errorf("%q was accepted", bad)
 		}
 	}
-	if got, err := noticeAddress("Accounts <ap@bakery.example>"); err != nil || got != "ap@bakery.example" {
-		t.Errorf("a named address: %q, %v", got, err)
+	for given, want := range map[string]string{
+		"Accounts <ap@bakery.example>":            "ap@bakery.example",
+		"ap@bakery.example; owner@bakery.example": "ap@bakery.example, owner@bakery.example",
+	} {
+		if got, err := noticeAddresses(given); err != nil || got != want {
+			t.Errorf("%q: %q, %v", given, got, err)
+		}
 	}
 }
 

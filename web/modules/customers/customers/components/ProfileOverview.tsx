@@ -12,6 +12,7 @@ import { StatusChip } from '@erp/components/CommerceBlocks';
 import { LoadFailed } from '@erp/components/HubParts';
 import { ActivityTimeline } from './ActivityTimeline';
 import { ConsentSection } from './ConsentSection';
+import { ContactsSection } from './ContactsSection';
 import { InteractionsPanel } from './InteractionsPanel';
 import { ReceivablesPanel, useCustomerStatement } from './ReceivablesPanel';
 import { customerDetails, text } from '../lib/customer360';
@@ -130,6 +131,7 @@ export function ProfileOverview({
     <ErpStack>
       <DetailsSection record={record} />
       <CustomFieldsSection entity="Customer" record={record} permission="customers:edit" />
+      <ContactsSection customerId={customerId} record={record} />
       <ConsentSection customerId={customerId} record={record} />
       <ActivityTimeline customerId={customerId} limit={8} onSeeAll={onSeeAllActivity} />
       <InteractionsPanel

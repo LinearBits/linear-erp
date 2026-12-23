@@ -166,11 +166,14 @@ export function SendNoticeSheet({
               required
               error={checked && !words.to.trim() ? 'Enter an email address.' : undefined}
               hint={
-                draft.to ? undefined : 'This customer has no email address you can see. Enter one.'
+                draft.to
+                  ? 'Put a comma between several addresses.'
+                  : 'This customer has no email address you can see. Enter one.'
               }
             >
               <TextInput
                 type="email"
+                multiple
                 value={words.to}
                 autoComplete="off"
                 onChange={(e) => change({ to: e.target.value })}
