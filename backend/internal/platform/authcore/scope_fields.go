@@ -97,10 +97,14 @@ func hiddenByRoles(ctx context.Context, scope tenant.Scope, entityKey string, ac
 }
 
 // fieldRules are the role's rules on the fields of a record type for action: a
-// write is also held to the fields it shows but does not let change.
+// write is also held to the fields it shows but does not let change, and a read
+// to the copies of what it hides elsewhere.
 func (p *RolePolicy) fieldRules(canon string, action Action) map[string]bool {
 	hidden, readOnly := p.FieldPermissions[canon], p.FieldPermissions[canon+readOnlySuffix]
-	if len(readOnly) == 0 || (action != ActionCreate && action != ActionEdit) {
+	if action != ActionCreate && action != ActionEdit {
+		return p.withCopies(canon, hidden)
+	}
+	if len(readOnly) == 0 {
 		return hidden
 	}
 	merged := maps.Clone(readOnly)
@@ -245,6 +249,18 @@ func keptFields(ctx context.Context, action Action) map[string][]string {
 		return nil
 	}
 	named := map[string][]string{}
+	name := func(entity, field string) {
+		if !slices.Contains(named[entity], field) {
+			named[entity] = append(named[entity], field)
+		}
+	}
+	if action == ActionView {
+		for entity, copies := range copiedFields {
+			for field := range copies {
+				name(entity, field)
+			}
+		}
+	}
 	grants := scope.Grants()
 	if person, ok := scope.PersonScope(); ok {
 		grants = append(grants, person.Grants()...)
@@ -257,8 +273,8 @@ func keptFields(ctx context.Context, action Action) map[string][]string {
 		for key, fields := range policy.FieldPermissions {
 			entity := strings.TrimSuffix(key, readOnlySuffix)
 			for field, allowed := range fields {
-				if !allowed && !slices.Contains(named[entity], field) {
-					named[entity] = append(named[entity], field)
+				if !allowed {
+					name(entity, field)
 				}
 			}
 		}

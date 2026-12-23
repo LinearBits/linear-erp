@@ -88,6 +88,27 @@ func TestAHiddenCustomerAddressIsNotNamedByAnInvoice(t *testing.T) {
 	require.Equal(t, "mona@example.com", f.emailOf(invoice)["sent_to"])
 }
 
+// The supplier's address is not named by the answer to emailing an order either,
+// unless the person typed it.
+func TestAHiddenSupplierAddressIsNotNamedByAnOrder(t *testing.T) {
+	const address = "orders@acme.example"
+	f := newPDFFlow(t)
+	grants := []string{"purchaseorder:view", "purchaseorder:edit", "vendor:view"}
+	for hidden, names := range map[string]bool{`{"vendor":{"email":false}}`: false, `{"vendor":{"phone":false}}`: true} {
+		order := f.order()
+		f.exec(`UPDATE purchase_orders SET order_number = left(id, 8) WHERE id = $1`, order)
+		f.exec(`UPDATE vendors SET email = $2 WHERE tenant_id = $1`, f.tenantID, address)
+		buyer := f.scope("buyer", "employee")
+		buyer.RoleID = seedCustomRole(f.ctx, t, f.owner, f.tenantID, hidden, grants...)
+		before := len(f.mail.all())
+		code, sent := f.call(buyer, "emailPurchaseOrder", map[string]any{"purchase_order_id": order})
+		require.Equal(t, http.StatusOK, code, sent)
+		require.Len(t, f.mail.all(), before+1)
+		require.Equal(t, []string{address}, f.mail.all()[before].To)
+		require.Equal(t, names, strings.Contains(answers(t, sent, nil), address), "%s: %v", hidden, sent)
+	}
+}
+
 // A document's PDF prints who it is for: a role that hides one of those details
 // does not read it there.
 func TestADocumentDoesNotPrintAHiddenDetailOfItsParty(t *testing.T) {

@@ -91,6 +91,9 @@ func (s *DomainService) EmailPurchaseOrder(ctx context.Context, req EmailPurchas
 	if err != nil {
 		return nil, err
 	}
+	if to == "" && out != nil {
+		out.To = plugincaps.ShownVendorEmail(ctx, s.authz, out.To)
+	}
 	return out, nil
 }
 
