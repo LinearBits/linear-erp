@@ -4,6 +4,7 @@ package workspacedata_test
 
 import (
 	"context"
+	"errors"
 	"os"
 	"path/filepath"
 	"strings"
@@ -12,6 +13,7 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/stretchr/testify/require"
 
 	"github.com/LinearBits/linear-erp/internal/adapters/repository/postgres"
@@ -283,6 +285,37 @@ func TestEraseWorkspaceRows_RefusesAWorkspaceThatIsNotDue(t *testing.T) {
 
 	_, err := db.Exec(ctx, `UPDATE workspace_deletions SET erase_after = deleted_at + interval '6 days' WHERE tenant_id = $1`, tenantID)
 	require.ErrorContains(t, err, "workspace_deletions_grace_check")
+}
+
+// The functions that run as the owner of the tables ask their guards of the real
+// tables. A session looks through its own temporary tables first unless a
+// function says otherwise, so anyone who can run SQL as the server could put up
+// a record of a deletion, or of an approved request, that nobody made.
+func TestErasureGuards_ReadNoTemporaryTable(t *testing.T) {
+	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
+	defer cancel()
+	db := testutil.OpenIntegrationPool(t, ctx)
+	tenantID, companyID := uuid.NewString(), uuid.NewString()
+	testutil.SeedIntegrationTenantAndCompany(ctx, t, db, tenantID, companyID, "Active shop", "Active shop")
+	_, err := db.Exec(ctx, `INSERT INTO audit_logs (tenant_id, company_id, action, entity_name, entity_id, metadata) VALUES ($1, $2, 'void', 'Sale', 'sale-1', '{"reason":"told to"}')`, tenantID, companyID)
+	require.NoError(t, err)
+	for name, call := range map[string]string{
+		"erase": `CREATE TEMP TABLE workspace_deletions ON COMMIT DROP AS SELECT '` + tenantID + `'::uuid AS tenant_id, 'erasing' AS status, false AS on_hold, now() - interval '1 day' AS erase_after;
+			CREATE TEMP TABLE tenants ON COMMIT DROP AS SELECT '` + tenantID + `'::uuid AS id, now() AS deleted_at, 'organization' AS tenant_type, false AS is_system;
+			SELECT erase_workspace_rows('` + tenantID + `', ARRAY['audit_logs'], 10)`,
+		"redact": `SELECT set_config('app.tenant_id', '` + tenantID + `', true);
+			CREATE TEMP TABLE privacy_requests ON COMMIT DROP AS SELECT 'r' AS id, '` + tenantID + `'::uuid AS tenant_id, 'erase' AS kind, 'completed' AS status, 'sale-1' AS person_id;
+			SELECT redact_erased_person('r', ARRAY['sale-1'], ARRAY['reason'], ARRAY[]::text[], ARRAY[]::text[])`,
+	} {
+		tx, err := db.Begin(ctx)
+		require.NoError(t, err)
+		_, err = tx.Exec(ctx, call)
+		require.NoError(t, tx.Rollback(ctx))
+		var refused *pgconn.PgError
+		if !errors.As(err, &refused) || refused.Code != "42501" {
+			t.Errorf("%s believed a temporary table: %v", name, err)
+		}
+	}
 }
 
 // Removing a row makes the database look for rows that still point at it, in

@@ -289,9 +289,11 @@ WHERE d.datname = current_database() AND s.setrole = 0 AND cfg LIKE 'search_path
 // repinFunctions widens every function whose search_path is pinned to
 // "pg_catalog, public" (SECURITY DEFINER helpers) to the suite schemas too, so
 // the tables they read are found after a move. The schemas are writable only
-// by their owner, so the pin stays safe.
+// by their owner, and pg_temp goes last: left out, a session's own temporary
+// tables would come first, and a function that runs as the owner would take
+// its guards' answers from them.
 func repinFunctions(ctx context.Context, tx pgx.Tx) ([]string, error) {
-	want := "pg_catalog, " + suites.SearchPath()
+	want := "pg_catalog, " + suites.SearchPath() + ", pg_temp"
 	rows, err := tx.Query(ctx, `
 SELECT p.oid::regprocedure::text, cfg
 FROM pg_proc p
