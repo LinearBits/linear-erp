@@ -667,6 +667,10 @@ func (s *stubAuthServiceForFunctions) UpdateCustomRolePermissions(
 	return &types.CustomRoleResponse{}, nil
 }
 
+func (s *stubAuthServiceForFunctions) ListBuiltInRoles(context.Context) ([]types.BuiltInRole, error) {
+	return nil, nil
+}
+
 func (s *stubAuthServiceForFunctions) GetCustomRolePermissions(context.Context, string) (*types.CustomRoleResponse, error) {
 	return &types.CustomRoleResponse{}, nil
 }

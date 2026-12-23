@@ -31,7 +31,7 @@ import { refSource } from '@erp/kit/refSources';
 import { fetchEntitiesById, listEntities } from '@erp-platform/api/client';
 import { useErpResource } from '@erp-platform/api/useErpResource';
 import { usePageKeys } from './pageKeys';
-import { useCreatableEntitySurface } from './registryContext';
+import { useCreatableEntitySurface, useEntitySearchFields } from './registryContext';
 import { useRefAutoDefault } from './useRefAutoDefault';
 
 const LazyInlineCreateSheet = lazy(() =>
@@ -272,6 +272,7 @@ export function RefPicker({
 
   const filterKey = filter ? JSON.stringify(filter) : '';
   const source = refSource(entity);
+  const searchFields = useEntitySearchFields(entity);
   const creatable = useCreatableEntitySurface(allowCreate && !source ? entity : undefined);
   const results = useErpResource(
     open ? `entity:${entity}:pick:${filterKey}:${query}` : null,
@@ -283,6 +284,9 @@ export function RefPicker({
             size: RESULT_COUNT,
             countMode: 'pending',
             fields: labelFields(entity),
+            ...(searchFields
+              ? { searchFields: [...new Set([...searchFields, ...(labelFields(entity) ?? [])])] }
+              : {}),
             ...(filter ? { filter } : {}),
             signal,
           }),

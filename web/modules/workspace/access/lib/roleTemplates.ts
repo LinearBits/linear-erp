@@ -1,6 +1,7 @@
 import { humanize, type ErpRecord } from '@erp/kit/entity';
 import { listEntities } from '@erp-platform/api/client';
 import { roleLabel, summarizePermissions } from '../roles';
+import { loadBuiltInRoles } from './builtInRoles';
 import { indexGrants, type GrantIndex } from './permissionMatrix';
 import { text } from './roleRecords';
 
@@ -56,20 +57,8 @@ export async function loadTemplates(signal: AbortSignal): Promise<RoleTemplate[]
 
 /** Built-in roles' grants by role code, to compare a template with its base. */
 export async function loadBaseRoles(signal: AbortSignal): Promise<Map<string, GrantIndex>> {
-  const page = await listEntities('Role', {
-    page: 1,
-    size: 100,
-    fields: ['id', 'role_code', 'is_system_role', 'permissions'],
-    signal,
-  });
-  const out = new Map<string, GrantIndex>();
-  for (const r of page.items) {
-    const code = text(r['role_code']).toLowerCase();
-    if (r['is_system_role'] === true && code) {
-      out.set(code, indexGrants(summarizePermissions(r['permissions'])));
-    }
-  }
-  return out;
+  const roles = await loadBuiltInRoles(signal);
+  return new Map(roles.map((r) => [r.code, indexGrants(r.lines)]));
 }
 
 /** How many areas a grant index names (a whole-workspace `*` is not one). */

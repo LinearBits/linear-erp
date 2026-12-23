@@ -82,6 +82,25 @@ func rolePermissions(baseRoleType string, permissions []authtypes.CustomRolePerm
 	}
 }
 
+// builtInRoleTypes are the roles a company gives its people, most able first.
+var builtInRoleTypes = []string{
+	"company_admin", "manager", "supervisor", "accountant", "inventory_manager",
+	"cashier", "sales_rep", "inventory_staff", "employee", "viewer",
+}
+
+// ListBuiltInRoles returns the roles every company has and what each allows.
+// They are read from the policy the server enforces, not from stored rows.
+func (s *Service) ListBuiltInRoles(ctx context.Context) ([]authtypes.BuiltInRole, error) {
+	if err := platformauth.CheckPermission(ctx, "role", platformauth.ActionView); err != nil {
+		return nil, err
+	}
+	out := make([]authtypes.BuiltInRole, 0, len(builtInRoleTypes))
+	for _, role := range builtInRoleTypes {
+		out = append(out, authtypes.BuiltInRole{RoleType: role, Permissions: builtInPermissions(ctx, role)})
+	}
+	return out, nil
+}
+
 // builtInPermissions lists what a built-in role allows, by record type.
 func builtInPermissions(ctx context.Context, role string) map[string][]string {
 	out := map[string][]string{}

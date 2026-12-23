@@ -91,6 +91,7 @@ var authManifest = pluginkit.New("auth").
 		"deleteUser",
 		"getCustomRolePermissions",
 		"getMySessions",
+		"listBuiltInRoles",
 		"listCompanyUserSessions",
 		"listRoleAssignments",
 		"listUserAccessSummaries",

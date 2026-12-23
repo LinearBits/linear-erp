@@ -59,6 +59,13 @@ type RoleRestriction struct {
 	Action   string `json:"action"`
 }
 
+// BuiltInRole is one role every company can give, with what it allows by
+// record type.
+type BuiltInRole struct {
+	RoleType    string              `json:"role_type"`
+	Permissions map[string][]string `json:"permissions"`
+}
+
 // CustomRoleResponse is the response for custom role operations.
 type CustomRoleResponse struct {
 	RoleID       string                      `json:"role_id"`

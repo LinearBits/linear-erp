@@ -63,6 +63,7 @@ type RBAC interface {
 	UpdateCustomRolePermissions(ctx context.Context, req types.UpdateCustomRolePermissionsRequest) (*types.CustomRoleResponse, error)
 	GetCustomRolePermissions(ctx context.Context, roleID string) (*types.CustomRoleResponse, error)
 	DeleteCustomRole(ctx context.Context, roleID string) error
+	ListBuiltInRoles(ctx context.Context) ([]types.BuiltInRole, error)
 }
 
 // Sessions is the session tracking and revocation the functions call
