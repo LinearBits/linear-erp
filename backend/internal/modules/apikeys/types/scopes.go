@@ -3,9 +3,12 @@ package types
 import (
 	"fmt"
 	"strings"
+
+	"github.com/LinearBits/linear-erp/internal/platform/authcore"
 )
 
-// Known API key scopes (resource:action).
+// The scopes that cover several kinds of record at once. A key can also be
+// given one kind at a time (authcore.APIKeyAreas).
 const (
 	ScopeReadInventory  = "read:inventory"
 	ScopeWriteInventory = "write:inventory"
@@ -16,17 +19,7 @@ const (
 	ScopeReadReports    = "read:reports"
 )
 
-var knownScopes = map[string]struct{}{
-	ScopeReadInventory:  {},
-	ScopeWriteInventory: {},
-	ScopeReadSales:      {},
-	ScopeWriteSales:     {},
-	ScopeReadFinance:    {},
-	ScopeWriteFinance:   {},
-	ScopeReadReports:    {},
-}
-
-// scopePermissions maps each scope onto the RBAC resource/action a person
+// scopePermissions maps each of those onto the RBAC resource/action a person
 // must hold to grant it, and that the key's creator must keep holding for the
 // key to keep it.
 var scopePermissions = map[string][2]string{
@@ -39,10 +32,35 @@ var scopePermissions = map[string][2]string{
 	ScopeReadReports:    {"report", "view"},
 }
 
-// ScopePermission returns the resource and action behind scope.
-func ScopePermission(scope string) (resource, action string, ok bool) {
-	perm, ok := scopePermissions[strings.ToLower(strings.TrimSpace(scope))]
-	return perm[0], perm[1], ok
+// SetScopes lists the scopes that cover several kinds of record.
+func SetScopes() []string {
+	return []string{
+		ScopeReadSales, ScopeWriteSales, ScopeReadInventory, ScopeWriteInventory,
+		ScopeReadFinance, ScopeWriteFinance, ScopeReadReports,
+	}
+}
+
+// Scope is what one scope of a key stands for.
+type Scope struct {
+	// Permissions are the resource/action pairs its creator must hold.
+	Permissions [][2]string
+	// Whole is set for a scope over one kind of record: its creator must reach
+	// all of those records and every field (authcore.AreaBeyondCreator).
+	Whole bool
+}
+
+// ReadScope explains a scope, or reports that there is no such scope.
+func ReadScope(scope string) (Scope, bool) {
+	scope = strings.ToLower(strings.TrimSpace(scope))
+	if perm, ok := scopePermissions[scope]; ok {
+		return Scope{Permissions: [][2]string{perm}}, true
+	}
+	verb, resource, _ := strings.Cut(scope, ":")
+	area, ok := authcore.APIKeyAreaOf(resource)
+	if !ok || (verb != "read" && (verb != "write" || !area.Writes())) {
+		return Scope{}, false
+	}
+	return Scope{Permissions: area.Permissions(verb == "write"), Whole: true}, true
 }
 
 // ValidateScopes normalizes and validates scope strings.
@@ -57,7 +75,7 @@ func ValidateScopes(scopes []string) ([]string, error) {
 		if s == "" {
 			continue
 		}
-		if _, ok := knownScopes[s]; !ok {
+		if _, ok := ReadScope(s); !ok {
 			return nil, fmt.Errorf("unknown scope: %s", s)
 		}
 		if _, dup := seen[s]; dup {

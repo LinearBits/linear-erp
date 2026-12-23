@@ -29,7 +29,7 @@ func buildHandler(deps pluginkit.ServiceDeps) *apikeyshttp.Routes {
 	repo := apikeysrepo.NewRepository(deps.DB)
 	svc := service.NewService(repo)
 	auth := pluginkit.AuthorizationFromRegistry(deps.Registry)
-	return apikeyshttp.NewRoutes(svc, auth)
+	return apikeyshttp.NewRoutes(svc, auth).WithRequestsPerMinute(deps.Config.APIKeyRateLimitPerMin)
 }
 
 func init() {
@@ -45,6 +45,7 @@ func (m *APIKeysModule) RegisterRoutes(r any) {
 	h := buildHandler(m.deps)
 	router.Post("/companies/{companyId}/api-keys", h.HandleCreateAPIKey)
 	router.Get("/companies/{companyId}/api-keys", h.HandleListAPIKeys)
+	router.Get("/companies/{companyId}/api-keys/scopes", h.HandleListScopes)
 	router.Delete("/companies/{companyId}/api-keys/{keyId}", h.HandleDeleteAPIKey)
 	router.Post("/companies/{companyId}/api-keys/{keyId}/roll", h.HandleRollAPIKey)
 }

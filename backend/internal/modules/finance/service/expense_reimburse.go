@@ -62,10 +62,7 @@ func (s *DefaultService) ReimburseExpense(ctx context.Context, req types.Reimbur
 	if err != nil {
 		return nil, err
 	}
-	if err := entityplugin.RejectSelfApproval(ctx, expenseOwner(expense), "expense"); err != nil {
-		if apperr.IsForbidden(err) {
-			return nil, apperr.Forbidden("you cannot reimburse your own expense")
-		}
+	if err := refuseOwnReimbursement(ctx, expense); err != nil {
 		return nil, err
 	}
 	poster, err := pluginkit.ResolveCapability(ctx, s.deps.Registry, pluginkit.FinancePostCapability)
@@ -83,6 +80,9 @@ func (s *DefaultService) ReimburseExpense(ctx context.Context, req types.Reimbur
 		}
 		if len(rows) == 0 {
 			return apperr.NotFoundMsg("expense not found")
+		}
+		if err := refuseOwnReimbursement(txCtx, rows[0]); err != nil {
+			return err
 		}
 		locked := rows[0]
 		switch strings.ToLower(strings.TrimSpace(crud.Stringify(locked["status"]))) {
@@ -202,4 +202,12 @@ func (s *DefaultService) cashOrBankAccount(ctx context.Context, tenantID, compan
 		return nil, apperr.Validation(wrongKind)
 	}
 	return account, nil
+}
+
+func refuseOwnReimbursement(ctx context.Context, expense map[string]any) error {
+	err := entityplugin.RejectSelfApproval(ctx, expenseOwner(expense), "expense")
+	if err != nil && apperr.IsForbidden(err) {
+		return apperr.Forbidden("you cannot reimburse your own expense")
+	}
+	return err
 }

@@ -245,24 +245,10 @@ func kbReviewerRole() *RolePermissions {
 
 // apiKeyRole defines the restricted permissions for programmatic API key access.
 // API keys get business-data CRUD but no admin, manage, delete, or system access.
+// It is a ceiling: a key does only what its scopes name (CheckAPIScopePermission).
 func apiKeyRole() *RolePermissions {
 	return &RolePermissions{
-		Name: "api_key",
-		Permissions: mergePermissions(map[string]map[Action]bool{
-			"product":         {ActionView: true, ActionCreate: true, ActionEdit: true},
-			"productvariant":  {ActionView: true, ActionCreate: true, ActionEdit: true},
-			"customer":        {ActionView: true, ActionCreate: true, ActionEdit: true},
-			"sale":            {ActionView: true, ActionCreate: true},
-			"invoice":         {ActionView: true, ActionCreate: true},
-			"payment":         {ActionView: true, ActionCreate: true},
-			"return":          {ActionView: true},
-			"salesorder":      {ActionView: true, ActionCreate: true},
-			"purchaseorder":   {ActionView: true, ActionCreate: true},
-			"rfq":             {ActionView: true, ActionCreate: true},
-			"vendorquotation": {ActionView: true, ActionCreate: true},
-			"stocklevel":      {ActionView: true},
-			"stockmovement":   {ActionView: true},
-			"report":          {ActionView: true},
-		}, sessionInfraView()),
+		Name:        "api_key",
+		Permissions: mergePermissions(apiKeyAreaPermissions(), sessionInfraView()),
 	}
 }

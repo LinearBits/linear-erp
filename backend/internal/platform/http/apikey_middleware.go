@@ -14,9 +14,26 @@ import (
 
 type verifiedAPIKeyScopeContextKey struct{}
 
-// APIKeyVerifier verifies a raw API key and returns company/tenant context and scopes.
+// VerifiedAPIKey is a key that may be used now, and what it may do.
+type VerifiedAPIKey struct {
+	CompanyID, TenantID, KeyID string
+	Scopes                     []string
+	// RequestsPerMinute is the key's own budget; 0 leaves it the server's.
+	RequestsPerMinute int
+}
+
+// APIKeyVerifier verifies a raw API key.
 type APIKeyVerifier interface {
-	Verify(ctx context.Context, rawKey string) (companyID, tenantID, keyID string, scopes []string, err error)
+	Verify(ctx context.Context, rawKey string) (VerifiedAPIKey, error)
+}
+
+type apiKeyBudgetContextKey struct{}
+
+// APIKeyRequestsPerMinute is the budget the request's API key has of its own,
+// 0 when it has none.
+func APIKeyRequestsPerMinute(ctx context.Context) int {
+	n, _ := ctx.Value(apiKeyBudgetContextKey{}).(int)
+	return n
 }
 
 // APIKeyMiddleware authenticates requests using company API keys.
@@ -36,7 +53,7 @@ func APIKeyMiddleware(verifier APIKeyVerifier) func(http.Handler) http.Handler {
 
 			ctx := logging.WithOperation(r.Context(), "auth", "apikey.validate")
 
-			companyID, tenantID, keyID, scopes, err := verifier.Verify(ctx, rawKey)
+			key, err := verifier.Verify(ctx, rawKey)
 			if err != nil {
 				logging.InfraEvent(
 					ctx, slog.LevelWarn, "auth.apikey.validation_failed",
@@ -46,9 +63,9 @@ func APIKeyMiddleware(verifier APIKeyVerifier) func(http.Handler) http.Handler {
 				RespondError(w, r, apperr.Unauthorized("invalid API key"))
 				return
 			}
-			companyID = strings.TrimSpace(companyID)
-			tenantID = strings.TrimSpace(tenantID)
-			keyID = strings.TrimSpace(keyID)
+			companyID := strings.TrimSpace(key.CompanyID)
+			tenantID := strings.TrimSpace(key.TenantID)
+			keyID := strings.TrimSpace(key.KeyID)
 			if companyID == "" || tenantID == "" || keyID == "" {
 				logging.InfraEvent(
 					ctx, slog.LevelWarn, "auth.apikey.validation_failed",
@@ -86,7 +103,7 @@ func APIKeyMiddleware(verifier APIKeyVerifier) func(http.Handler) http.Handler {
 				CompanyID:    companyID,
 				Role:         "api_key",
 				BaseRoleType: "api_key",
-				APIScopes:    scopes,
+				APIScopes:    key.Scopes,
 			}
 
 			ctx = withAuthenticatedClaimsContext(ctx, apiClaims)
@@ -99,6 +116,7 @@ func APIKeyMiddleware(verifier APIKeyVerifier) func(http.Handler) http.Handler {
 			scope.BaseRoleType = apiClaims.BaseRoleType
 			ctx = tenant.WithScope(ctx, scope)
 			ctx = context.WithValue(ctx, verifiedAPIKeyScopeContextKey{}, companyAccessKey{userID: scope.UserID, tenantID: tenantID, companyID: companyID})
+			ctx = context.WithValue(ctx, apiKeyBudgetContextKey{}, key.RequestsPerMinute)
 
 			next.ServeHTTP(w, r.WithContext(ctx))
 		})

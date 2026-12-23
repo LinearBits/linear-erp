@@ -36,7 +36,12 @@ func DataScopeType(ctx context.Context, port AuthorizationPort, resource string)
 // empty resource asks about the permission the running function was opened
 // with.
 func SeesPartOfCompany(ctx context.Context, port AuthorizationPort, resource string) bool {
-	switch DataScopeType(ctx, port, resource) {
+	return PartOfCompany(DataScopeType(ctx, port, resource))
+}
+
+// PartOfCompany reports whether a record scope type covers less than the company.
+func PartOfCompany(scopeType string) bool {
+	switch scopeType {
 	case "", "all", "company", "customer":
 		return false
 	}

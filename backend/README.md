@@ -56,7 +56,7 @@ Schema `kernel`, 8 modules.
 
 | Module | Name | What it owns |
 | --- | --- | --- |
-| [`apikeys`](internal/modules/apikeys) | API Keys | Tenant API key issuance, rotation and revocation for programmatic access. |
+| [`apikeys`](internal/modules/apikeys) | API Keys | API keys: issue, rotate and revoke. A key is given sets of records or single kinds to read or write, never more than its creator holds, with an optional budget of requests a minute. |
 | [`attachments`](internal/modules/attachments) | Attachments | Private files kept with any business record, opened only by people who may open the record. |
 | [`auth`](internal/modules/auth) | Authentication & Authorization | User login, JWT sessions, MFA, OIDC/SSO, password management, roles and RBAC. A person can hold several roles in a company. A role can be held to some branches or to a person's own records, hide fields, and rule actions out. `auth/duties` keeps the permissions one person should not hold together (it warns, never blocks) and the reviews of who has access that an administrator signed off. |
 | [`billing`](internal/modules/billing) | Billing | Platform plans, Stripe checkout and portal, invoices, payment methods and Stripe webhooks. |

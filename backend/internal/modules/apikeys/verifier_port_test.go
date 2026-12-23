@@ -62,7 +62,8 @@ func TestVerifierBoundsScopesByCreatorsCurrentPermissions(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			v := NewVerifierAdapter(&verifyRepo{key: key}).WithAuthorization(tc.auth)
-			companyID, tenantID, keyID, scopes, err := v.Verify(context.Background(), "lb_x")
+			got, err := v.Verify(context.Background(), "lb_x")
+			scopes := got.Scopes
 			if tc.wantErr {
 				if err == nil {
 					t.Fatalf("want refusal, got scopes %v", scopes)
@@ -72,8 +73,8 @@ func TestVerifierBoundsScopesByCreatorsCurrentPermissions(t *testing.T) {
 			if err != nil {
 				t.Fatalf("Verify: %v", err)
 			}
-			if companyID != "c1" || tenantID != "t1" || keyID != "k1" {
-				t.Fatalf("scope = %s/%s/%s", companyID, tenantID, keyID)
+			if got.CompanyID != "c1" || got.TenantID != "t1" || got.KeyID != "k1" {
+				t.Fatalf("scope = %+v", got)
 			}
 			if tc.auth.request.UserID != "u1" || tc.auth.request.CompanyID != "c1" || tc.auth.request.TenantID != "t1" {
 				t.Fatalf("creator evaluated as %+v", tc.auth.request)
@@ -93,7 +94,7 @@ func TestVerifierBoundsScopesByCreatorsCurrentPermissions(t *testing.T) {
 func TestVerifierFailsClosedWithoutAuthorization(t *testing.T) {
 	creatorAuthorization.Store(nil)
 	key := &types.APIKey{ID: "k1", CompanyID: "c1", TenantID: "t1", CreatedBy: "u1", Scopes: []string{types.ScopeReadSales}}
-	if _, _, _, _, err := NewVerifierAdapter(&verifyRepo{key: key}).Verify(context.Background(), "lb_x"); err == nil {
+	if _, err := NewVerifierAdapter(&verifyRepo{key: key}).Verify(context.Background(), "lb_x"); err == nil {
 		t.Fatal("a key must not verify when its creator cannot be evaluated")
 	}
 }

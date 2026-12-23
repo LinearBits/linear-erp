@@ -22,9 +22,12 @@ type APIKey struct {
 	// When set and in the past, Verify returns an expiry error.
 	ExpiresAt  *time.Time `json:"expires_at,omitempty"`
 	LastUsedAt *time.Time `json:"last_used_at,omitempty"`
-	CreatedBy  string     `json:"created_by"`
-	CreatedAt  time.Time  `json:"created_at"`
-	UpdatedAt  time.Time  `json:"updated_at"`
+	// RateLimitPerMin is the key's own budget of requests a minute, nil for the
+	// server's.
+	RateLimitPerMin *int      `json:"rate_limit_per_min,omitempty"`
+	CreatedBy       string    `json:"created_by"`
+	CreatedAt       time.Time `json:"created_at"`
+	UpdatedAt       time.Time `json:"updated_at"`
 }
 
 // IsExpired reports whether the key has a non-nil ExpiresAt that is in the past.

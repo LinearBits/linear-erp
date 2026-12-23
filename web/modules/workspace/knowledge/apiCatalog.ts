@@ -44,6 +44,7 @@ export const API_ROUTES: readonly (readonly [method: string, path: string])[] = 
   ['POST', '/api/v1/code-revisions/{resourceType}/{resourceId}/submit'],
   ['GET', '/api/v1/companies/{companyId}/api-keys'],
   ['POST', '/api/v1/companies/{companyId}/api-keys'],
+  ['GET', '/api/v1/companies/{companyId}/api-keys/scopes'],
   ['DELETE', '/api/v1/companies/{companyId}/api-keys/{keyId}'],
   ['POST', '/api/v1/companies/{companyId}/api-keys/{keyId}/roll'],
   ['GET', '/api/v1/companies/{companyId}/invitations'],

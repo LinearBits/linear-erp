@@ -1,5 +1,6 @@
 import { erpRequest } from '@erp-platform/api/client';
 import { ErpApiError, unwrapData } from '@erp-platform/api/http';
+import type { KeyScopes } from './lib/apiKeyAreas';
 
 /**
  * The access REST endpoints that are not entities or functions: company
@@ -156,6 +157,8 @@ export interface ApiKey {
   readonly createdAt: string;
   readonly lastUsedAt: string;
   readonly expiresAt: string;
+  /** The key's own budget of requests a minute, 0 for the server's. */
+  readonly perMinute: number;
 }
 
 function readApiKey(row: Record<string, unknown>): ApiKey {
@@ -169,7 +172,14 @@ function readApiKey(row: Record<string, unknown>): ApiKey {
     createdAt: text(row['created_at']),
     lastUsedAt: text(row['last_used_at']),
     expiresAt: text(row['expires_at']),
+    perMinute: Number(row['rate_limit_per_min']) || 0,
   };
+}
+
+export async function loadKeyScopes(companyId: string, signal?: AbortSignal): Promise<KeyScopes> {
+  return unwrapData<KeyScopes>(
+    await erpRequest(companyPath(companyId, 'api-keys/scopes'), { signal }),
+  );
 }
 
 export function isKeyExpired(key: ApiKey): boolean {
@@ -190,7 +200,12 @@ function secretOf(row: Record<string, unknown>): string {
 
 export async function createApiKey(
   companyId: string,
-  input: { readonly name: string; readonly scopes: readonly string[]; readonly expiresAt?: string },
+  input: {
+    readonly name: string;
+    readonly scopes: readonly string[];
+    readonly expiresAt?: string;
+    readonly perMinute?: number;
+  },
 ): Promise<{ readonly key: ApiKey; readonly secret: string }> {
   const row = unwrapData<Record<string, unknown>>(
     await erpRequest(companyPath(companyId, 'api-keys'), {
@@ -199,6 +214,7 @@ export async function createApiKey(
         name: input.name,
         scopes: input.scopes,
         ...(input.expiresAt ? { expires_at: input.expiresAt } : {}),
+        ...(input.perMinute ? { rate_limit_per_min: input.perMinute } : {}),
       },
     }),
   );
@@ -218,19 +234,4 @@ export async function revokeApiKey(companyId: string, id: string): Promise<void>
   await erpRequest(companyPath(companyId, `api-keys/${encodeURIComponent(id)}`), {
     method: 'DELETE',
   });
-}
-
-/** API key scopes (`backend/erp/internal/modules/apikeys/types/scopes.go`). */
-export const API_KEY_SCOPES: readonly { readonly value: string; readonly label: string }[] = [
-  { value: 'read:sales', label: 'Read sales' },
-  { value: 'write:sales', label: 'Record sales' },
-  { value: 'read:inventory', label: 'Read stock' },
-  { value: 'write:inventory', label: 'Change stock' },
-  { value: 'read:finance', label: 'Read finance' },
-  { value: 'write:finance', label: 'Post to finance' },
-  { value: 'read:reports', label: 'Read reports' },
-];
-
-export function scopeLabel(scope: string): string {
-  return API_KEY_SCOPES.find((s) => s.value === scope)?.label ?? scope;
 }
