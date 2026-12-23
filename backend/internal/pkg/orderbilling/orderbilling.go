@@ -34,6 +34,9 @@ type Line struct {
 	Percent  bool
 	// OrderLine is the order line an invoice line names, or -1.
 	OrderLine int
+	// Deliveries is what an issued invoice line bills of goods the order's
+	// deliveries had already sent (BillDelivered).
+	Deliveries []DeliveredPart
 }
 
 // ParseLines reads document items.
@@ -64,6 +67,10 @@ func ParseLines(items any) ([]Line, error) {
 		}
 		if line.Discount == 0 {
 			line.Percent = false
+		}
+		var err error
+		if line.Deliveries, err = LineDeliveries(row); err != nil {
+			return nil, err
 		}
 		out = append(out, line)
 	}
@@ -215,13 +222,9 @@ func Remaining(order []Line, invoices [][]Line) []float64 {
 const InvoicedField = "invoiced_quantity"
 
 // ToShip is how much of an order line (a row of the order's items) still has
-// to leave stock.
+// to leave stock: what no delivery sent and no invoice shipped.
 func ToShip(item map[string]any) float64 {
-	open := conv.ToFloat64(item["quantity"]) - conv.ToFloat64(item[InvoicedField])
-	if open <= quantityEpsilon {
-		return 0
-	}
-	return open
+	return positive(conv.ToFloat64(item["quantity"]) - LeftStock(item))
 }
 
 // Closes reports whether nothing is left open.

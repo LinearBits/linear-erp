@@ -110,7 +110,7 @@ The packs' first outline named these bundles. The ERP cannot create them today, 
 
 - **POS profiles** (`pos.profile.retail.quick`, `pos.profile.fnb.cafe`, `pos.profile.wholesale.counter`). The ERP has no POS profile record: till behaviour comes from the company's POS settings and from each register's terminal configuration, which belongs to a register and an employee.
 - **Invoice and quotation layouts** (`doc.invoice.standard`, `doc.quotation.standard`). The ERP's standard layout already prints every invoice and quotation that has no template, so there is nothing to create.
-- **Delivery note** (`doc.delivery.note`). The ERP has no delivery note document.
+- **Delivery note layout** (`doc.delivery.note`). The ERP prints every delivery of a sales order in its standard layout and keeps no template for it, so there is nothing to create.
 - **Invoice-paid alert and order approval workflows** (`wf.invoice.paid.alert`, `wf.order.approval`). The ERP has no built-in workflow template for either, and a pack installs only built-in ones.
 - **Form configurations** (`form.invoice.sales`, `form.sales.order`, `form.quotation`). The ERP has no form configuration record.
 - **Layouts** (`layout.ar.clerk`). The ERP has no screen layout record.

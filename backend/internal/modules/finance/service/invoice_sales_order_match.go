@@ -21,9 +21,14 @@ import (
 // order line, at the order's price and line discount, within the quantity the
 // order's other issued invoices left; and its share of the order discount
 // (the rest of it on the invoice that leaves nothing open). Each line is
-// stamped with the order line it bills. The caller holds the order's lock
-// (rejectOpenSalesOrderInvoice), so two invoices cannot bill the same units.
+// stamped with the order line it bills and what it bills of goods the order's
+// deliveries already sent (stampDeliveredGoods). The caller holds the order's
+// lock (rejectOpenSalesOrderInvoice), so two invoices cannot bill the same
+// units.
 func (s *DefaultService) checkOrderInvoiceBillsOrder(ctx context.Context, doc map[string]any, kind invoicekind.Kind) error {
+	if err := clearDeliveredGoods(doc); err != nil {
+		return err
+	}
 	if kind != invoicekind.Sales {
 		return nil
 	}
@@ -78,7 +83,7 @@ func (s *DefaultService) checkOrderInvoiceBillsOrder(ctx context.Context, doc ma
 			line[orderbilling.LineField] = assigned[i]
 		}
 	}
-	return nil
+	return s.stampDeliveredGoods(ctx, order, doc, billed)
 }
 
 // issuedOrderInvoiceLines are the lines of the order's issued sales invoices

@@ -15,6 +15,7 @@ const rows: readonly (readonly [symbol: string, code: AccountCode])[] = [
   ['inventory', '1200'],
   ['raw_materials_inventory', '1210'],
   ['finished_goods_inventory', '1220'],
+  ['goods_delivered_not_invoiced', '1230'],
   ['input_tax', '1250'],
   ['fixed_asset', '1500'],
   ['accumulated_depreciation', '1510'],

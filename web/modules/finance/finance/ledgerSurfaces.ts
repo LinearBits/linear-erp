@@ -27,6 +27,7 @@ export const ACCOUNT_SUBTYPES: readonly ErpFieldOption[] = [
   { value: 'inventory', label: 'Inventory' },
   { value: 'raw_materials_inventory', label: 'Raw materials inventory' },
   { value: 'finished_goods_inventory', label: 'Finished goods inventory' },
+  { value: 'goods_delivered_not_invoiced', label: 'Goods delivered not invoiced' },
   { value: 'input_tax', label: 'Input tax' },
   { value: 'prepaid_expense', label: 'Prepaid expenses' },
   { value: 'fixed_asset', label: 'Fixed asset' },

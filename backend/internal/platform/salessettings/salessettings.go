@@ -38,6 +38,7 @@ const (
 	KeyCreditCheckInvoices   = "credit_check_invoices"
 	KeyGiftCardValidity      = "gift_card_validity_months"
 	KeyGiftCardAutoBreakage  = "gift_card_auto_breakage"
+	KeyAllowBackorders       = "allow_backorders"
 )
 
 // DefaultPaymentTerms is what an invoice falls due by when neither the
@@ -113,6 +114,10 @@ type Settings struct {
 	// GiftCardAutoBreakage: a daily run takes the value left on expired gift
 	// cards to gift card breakage income.
 	GiftCardAutoBreakage bool
+	// AllowBackorders: a sales order short of stock can be confirmed. It holds
+	// what there is and waits for the rest, which is set aside for it when it
+	// arrives.
+	AllowBackorders bool
 }
 
 // Defaults are the settings of a company that never saved any; they are how
@@ -190,6 +195,8 @@ func (s *Settings) apply(key string, value any) {
 		s.GiftCardValidityMonths, _ = intValue(value)
 	case KeyGiftCardAutoBreakage:
 		s.GiftCardAutoBreakage = value.(bool)
+	case KeyAllowBackorders:
+		s.AllowBackorders = value.(bool)
 	}
 }
 
@@ -250,6 +257,10 @@ func Validate(key string, value any) error {
 	case KeyGiftCardAutoBreakage:
 		if _, ok := value.(bool); !ok {
 			return apperr.Validation("recognising expired gift card balances automatically must be on or off")
+		}
+	case KeyAllowBackorders:
+		if _, ok := value.(bool); !ok {
+			return apperr.Validation("confirming orders that wait for stock must be on or off")
 		}
 	default:
 		return apperr.Validation(fmt.Sprintf("%q is not a Sales & CRM setting", key))

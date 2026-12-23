@@ -37,6 +37,7 @@ export interface RoleSettings {
 export const OWN_RECORD_AREAS = [
   'customer',
   'payment',
+  'salesdelivery',
   'goodsreceipt',
   'stockadjustment',
   'stockcount',

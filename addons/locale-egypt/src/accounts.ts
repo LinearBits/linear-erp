@@ -23,6 +23,7 @@ const rows = [
   ['1200', 'Merchandise Inventory', 'مخزون البضاعة', 'asset', 'inventory', true],
   ['1210', 'Raw Materials Inventory', 'مخزون المواد الخام', 'asset', 'raw_materials_inventory', true],
   ['1220', 'Finished Goods Inventory', 'مخزون الإنتاج التام', 'asset', 'finished_goods_inventory', true],
+  ['1230', 'Goods Delivered Not Invoiced', 'بضائع مسلّمة لم تصدر فواتيرها', 'asset', 'goods_delivered_not_invoiced', true],
   ['1250', 'Input VAT / Input Tax', 'ضريبة المدخلات', 'asset', 'input_tax', true],
   ['1300', 'Prepaid Expenses', 'مصروفات مدفوعة مقدماً', 'asset', 'prepaid_expense', false],
   ['1500', 'Fixed Assets', 'الأصول الثابتة', 'asset', 'fixed_asset', true],

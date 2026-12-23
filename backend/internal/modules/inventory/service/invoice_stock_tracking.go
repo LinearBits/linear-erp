@@ -69,8 +69,8 @@ func (s *DefaultService) checkDocumentPicks(ctx context.Context, items []types.S
 	return nil
 }
 
-// shippedWithoutPicks are the products the invoice shipped with no serial or
-// batch on record: from before invoices named them, or before the product was
+// shippedWithoutPicks are the products the invoice, or a delivery it bills,
+// shipped with no serial or batch on record: from before invoices named them, or before the product was
 // tracked.
 func (s *DefaultService) shippedWithoutPicks(ctx context.Context, scope tenant.ResolvedScope, invoiceID string) (map[types.StockKey]bool, error) {
 	if invoiceID == "" {
@@ -79,6 +79,21 @@ func (s *DefaultService) shippedWithoutPicks(ctx context.Context, scope tenant.R
 	moves, err := s.invoiceMovements(ctx, scope, invoiceStockReference, invoiceID)
 	if err != nil {
 		return nil, err
+	}
+	delivered, err := billedDeliveredGoods(ctx, scope, ofInvoice, invoiceID)
+	if err != nil {
+		return nil, err
+	}
+	for _, g := range delivered {
+		sent, err := s.invoiceMovements(ctx, scope, deliveryStockReference, g.deliveryID)
+		if err != nil {
+			return nil, err
+		}
+		for _, m := range sent {
+			if conv.AsString(m["product_id"]) == g.productID && conv.AsString(m["product_variant_id"]) == g.variantID {
+				moves = append(moves, m)
+			}
+		}
 	}
 	items, _, err := s.reversalItems(ctx, scope, moves, invoiceVoidStockReference, invoiceID, true)
 	if err != nil {

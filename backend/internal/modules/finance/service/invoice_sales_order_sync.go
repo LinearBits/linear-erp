@@ -15,7 +15,8 @@ import (
 
 // syncSalesOrderBilling records on the order what its issued invoices
 // (except exclude, an invoice being voided) bill: each line's invoiced
-// quantity, and the status: confirmed when none bills it, invoiced when they
+// quantity, how much of that its deliveries had sent, and the status:
+// confirmed when none bills it and nothing was delivered, invoiced when they
 // bill every line, processing in between. latest is the invoice just issued,
 // linked as the order's invoice. Once the order is fully invoiced its leftover
 // stock holds are released; rehold (a voided invoice) holds its open lines
@@ -33,20 +34,39 @@ func (s *DefaultService) syncSalesOrderBilling(ctx context.Context, order map[st
 	open := orderbilling.Remaining(lines, billed)
 	items := conv.ExtractItems(order["items"])
 	invoicedAny := len(billed) > 0
+	fromDeliveries := make([]float64, len(lines))
+	for _, invoice := range billed {
+		for _, line := range invoice {
+			if line.OrderLine >= 0 && line.OrderLine < len(lines) {
+				fromDeliveries[line.OrderLine] += orderbilling.TotalQuantity(line.Deliveries)
+			}
+		}
+	}
+	deliveredAny := false
 	for i, item := range items {
 		row, ok := item.(map[string]any)
 		if !ok || i >= len(lines) {
 			continue
 		}
 		row[orderbilling.InvoicedField] = lines[i].Quantity - open[i]
+		if conv.ToFloat64(row[orderbilling.DeliveredField]) > 0 {
+			deliveredAny = true
+			row[orderbilling.DeliveredInvoicedField] = fromDeliveries[i]
+		}
 	}
 	closes := orderbilling.Closes(open)
 	patch := map[string]any{"items": items}
 	switch {
 	case !invoicedAny:
 		patch["status"], patch["converted_to_invoice"], patch["converted_invoice_id"] = "confirmed", false, nil
+		if deliveredAny {
+			patch["status"] = "processing"
+		}
 	case closes:
 		patch["status"], patch["converted_to_invoice"] = "invoiced", true
+		if conv.ToBool(order["has_backorder"]) {
+			patch["has_backorder"] = false
+		}
 	default:
 		patch["status"], patch["converted_to_invoice"] = "processing", false
 	}
@@ -74,12 +94,26 @@ func (s *DefaultService) syncSalesOrderBilling(ctx context.Context, order map[st
 		held[k] = v
 	}
 	held["items"] = items
-	if own := strings.TrimSpace(conv.AsString(order["warehouse_id"])); own != "" {
-		return stock.HoldSalesOrderStock(ctx, held, own)
-	}
 	settings, err := salessettings.Load(ctx, s.Repo(), conv.AsString(order["company_id"]))
 	if err != nil {
 		return err
 	}
-	return stock.HoldSalesOrderStock(ctx, held, settings.DefaultWarehouseID)
+	warehouseID := strings.TrimSpace(conv.AsString(order["warehouse_id"]))
+	if warehouseID == "" {
+		warehouseID = settings.DefaultWarehouseID
+	}
+	if !settings.AllowBackorders {
+		return stock.HoldSalesOrderStock(ctx, held, warehouseID)
+	}
+	if err := stock.HoldAvailableSalesOrderStock(ctx, held, warehouseID); err != nil {
+		return err
+	}
+	waits, err := plugincaps.SalesOrderWaits(ctx, stock, held)
+	if err != nil {
+		return err
+	}
+	if _, err := s.Repo().Update(ctx, "SalesOrder", orderID, map[string]any{"has_backorder": waits}); err != nil {
+		return fmt.Errorf("record the sales order's backorder: %w", err)
+	}
+	return nil
 }

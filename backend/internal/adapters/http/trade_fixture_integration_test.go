@@ -76,6 +76,7 @@ func newTradeFixture(t *testing.T, name string) *tradeFixture {
 	f.sales = salesservice.NewService(f.deps)
 	crudRegistry.Register("SalesOrder", f.sales.SalesOrders())
 	crudRegistry.Register("Quotation", f.sales.Quotations())
+	crudRegistry.Register("SalesDelivery", f.sales.SalesDeliveries())
 	registry := functions.NewRegistry()
 	salesservice.RegisterFunctions(registry, f.sales)
 	fh, err := adaptershttp.NewFunctionHandlerWithDeps(adaptershttp.FunctionHandlerDeps{
@@ -228,4 +229,19 @@ func (f *tradeFixture) row(entity, id string) map[string]any {
 	row, err := f.port.Get(f.scope, entity, id)
 	f.must("read "+entity, err)
 	return row
+}
+
+// receiveBatches brings batches of a batch-tracked product into the fixture's
+// warehouse.
+func (f *tradeFixture) receiveBatches(product string, cost float64, batches map[string]float64) {
+	f.t.Helper()
+	item := inventorytypes.StockUpdateItem{ProductID: product, WarehouseID: f.warehouse, UnitCost: cost}
+	for number, quantity := range batches {
+		item.QuantityChange += quantity
+		item.Batches = append(item.Batches, plugincaps.StockBatch{BatchNumber: number, Quantity: quantity})
+	}
+	_, err := f.inventory.AtomicStockUpdate(f.scope, inventorytypes.AtomicStockUpdateRequest{
+		MovementType: "goods_receipt", ReferenceID: uuid.NewString(), Items: []inventorytypes.StockUpdateItem{item},
+	})
+	f.must("receive batches", err)
 }

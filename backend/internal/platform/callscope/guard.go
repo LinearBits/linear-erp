@@ -59,6 +59,7 @@ var recordKeys = map[string]map[string]string{
 	"quotation":     {"quotation_id": "Quotation"},
 	"return":        {"return_id": "Return"},
 	"sale":          {"sale_id": "Sale", "payment_id": "Payment"},
+	"salesdelivery": {"sales_order_id": "SalesOrder", "delivery_id": "SalesDelivery"},
 }
 
 // Guard returns the check every function call passes (functions.CallGuard).

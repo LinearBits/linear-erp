@@ -21,6 +21,7 @@ type Service interface {
 	SaleReceipts() crud.Service
 	Quotations() crud.Service
 	SalesOrders() crud.Service
+	SalesDeliveries() crud.Service
 	ParkedOrders() crud.Service
 	ConvertQuotation(ctx context.Context, req ConvertQuotationRequest) (*ConvertQuotationResult, error)
 	InvoiceSalesOrder(ctx context.Context, req InvoiceSalesOrderRequest) (*InvoiceSalesOrderResult, error)

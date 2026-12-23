@@ -274,6 +274,7 @@ func managerRole() *RolePermissions {
 			"payment":         crudWithVoid,
 			"return":          crudWithVoid,
 			"salesorder":      crud,
+			"salesdelivery":   {ActionView: true, ActionCreate: true, ActionEdit: true},
 			"receipttemplate": {ActionView: true},
 			"purchaseorder":   crud,
 			// Managers keep the suppliers they buy from, as they raise the POs.
@@ -371,6 +372,7 @@ func supervisorRole() *RolePermissions {
 			"payment":          {ActionView: true, ActionCreate: true},
 			"return":           {ActionView: true, ActionCreate: true, ActionEdit: true},
 			"salesorder":       {ActionView: true, ActionCreate: true, ActionEdit: true},
+			"salesdelivery":    {ActionView: true, ActionCreate: true, ActionEdit: true},
 			"stocklevel":       {ActionView: true},
 			"stockmovement":    {ActionView: true},
 			"employee":         {ActionView: true},

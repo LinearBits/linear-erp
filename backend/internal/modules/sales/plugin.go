@@ -42,16 +42,21 @@ var salesManifest = pluginkit.New("sales").
 		pluginkit.Capability(plugincaps.CapFinanceLookup),
 		pluginkit.Capability(plugincaps.CapInventoryLookup),
 		pluginkit.Capability(plugincaps.CapInventoryStock),
-		// A confirmed sales order holds its stock until it is invoiced or cancelled.
+		// A confirmed sales order holds its stock until it is delivered,
+		// invoiced or cancelled; a delivery takes its goods out.
 		pluginkit.Capability(plugincaps.CapSalesOrderStock),
 		pluginkit.Capability(plugincaps.CapReturnsProcess),
 		// A till sale of a ticket type or a booking bills it with that app.
 		pluginkit.Capability(plugincaps.CapTicketBilling),
 		pluginkit.Capability(plugincaps.CapBookingBilling),
 	).
+	// Stock that arrives, or that a cancelled order frees, is set aside for the
+	// oldest sales order waiting for it.
+	Subscribes("stock.updated", "sales_order.cancelled").
 	CatalogStatus("production").
 	PermSet("sale", "view", "create", "edit", "void").
 	PermSet("salesorder").
+	PermSet("salesdelivery", "view", "create", "edit").
 	Perm("payment", "create").
 	Perm("invoice", "view", "create").
 	Perm("tax", "view").
@@ -74,8 +79,8 @@ var salesManifest = pluginkit.New("sales").
 	// service's; a quotation becomes an order only through convertQuotation,
 	// and an order becomes invoiced only through invoiceSalesOrder.
 	EntityWithRestrictedFieldsAndListPolicy("salesorder", "sales_orders", pluginkit.FlagStandardIsolation,
-		[]string{"order_number", "subtotal", "total", "quotation_id", "converted_to_invoice", "converted_invoice_id", "approval_note"},
-		[]string{"customer_id", "quotation_id"}, []string{"order_date"}).
+		[]string{"order_number", "subtotal", "total", "quotation_id", "converted_to_invoice", "converted_invoice_id", "approval_note", "has_backorder"},
+		[]string{"customer_id", "quotation_id", "has_backorder"}, []string{"order_date"}).
 	// A confirmation that needs approval waits as pending_approval; the
 	// decision confirms the order or sends it back to pending.
 	WithEntityLifecycle([]string{"pending", "pending_approval", "confirmed", "processing", "invoiced", "cancelled"}, "pending", []string{"customer_id"},
@@ -89,6 +94,20 @@ var salesManifest = pluginkit.New("sales").
 		pluginkit.StatusTransition{From: "confirmed", To: "cancelled"},
 		pluginkit.StatusTransition{From: "processing", To: "cancelled"},
 	).
+	// A delivery of a sales order: a pick list while it is a draft, a delivery
+	// note once it is dispatched. The delivery functions write it with the
+	// order's delivered quantities and its stock.
+	EntityWithListPolicy("salesdelivery", "sales_deliveries", pluginkit.FlagStandardIsolation, []string{
+		"sales_order_id", "customer_id", "warehouse_id",
+	}, []string{"dispatched_at", "delivery_number"}).
+	WithEntityLifecycle([]string{"draft", "dispatched", "delivered", "cancelled"}, "draft", []string{"sales_order_id"},
+		pluginkit.StatusTransition{From: "draft", To: "dispatched"},
+		pluginkit.StatusTransition{From: "dispatched", To: "delivered"},
+		pluginkit.StatusTransition{From: "draft", To: "cancelled"},
+		pluginkit.StatusTransition{From: "dispatched", To: "cancelled"},
+		pluginkit.StatusTransition{From: "delivered", To: "cancelled"},
+	).
+	WithEntityReadOnly().
 	// A return is created completed by processReturn and is final: its refund
 	// and restock stand, and voiding it would free its units to be returned
 	// (and refunded) again.
@@ -180,6 +199,12 @@ var salesManifest = pluginkit.New("sales").
 		"depositStoreCredit",
 		"convertQuotation",
 		"invoiceSalesOrder",
+		"getSalesOrderFulfilment",
+		"createSalesDelivery",
+		"updateSalesDelivery",
+		"dispatchSalesDelivery",
+		"confirmSalesDelivery",
+		"cancelSalesDelivery",
 		"previewCreditNote",
 		"issueCreditNote",
 		"getSaleReceipt",

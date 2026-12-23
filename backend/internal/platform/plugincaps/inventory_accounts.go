@@ -20,6 +20,9 @@ const (
 	// debited when the supplier's bill for them is posted.
 	GoodsReceivedNotInvoicedAccount = "goods_received_not_invoiced"
 	PurchasePriceVarianceAccount    = "purchase_price_variance"
+	// GoodsDeliveredNotInvoicedAccount holds the cost of goods a delivery sent
+	// until the invoice that bills them moves it to cost of goods sold.
+	GoodsDeliveredNotInvoicedAccount = "goods_delivered_not_invoiced"
 	// OpeningBalanceEquityAccount is credited for opening stock.
 	OpeningBalanceEquityAccount = "opening_balance_equity"
 )

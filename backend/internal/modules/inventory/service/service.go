@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"github.com/LinearBits/linear-erp/internal/platform/crud"
+	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
 
 	"github.com/LinearBits/linear-erp/internal/modules/inventory/types"
 )
@@ -47,7 +48,11 @@ type Service interface {
 	UnstockVoidedCreditNote(ctx context.Context, note map[string]any) error
 	// Sales order stock holds (plugincaps.SalesOrderStockPort).
 	HoldSalesOrderStock(ctx context.Context, order map[string]any, warehouseID string) error
+	HoldAvailableSalesOrderStock(ctx context.Context, order map[string]any, warehouseID string) error
 	ReleaseSalesOrderStock(ctx context.Context, orderID string) error
+	SalesOrderStock(ctx context.Context, order map[string]any, warehouseID string) ([]plugincaps.SalesOrderLineStock, error)
+	ShipSalesDelivery(ctx context.Context, delivery, order map[string]any) error
+	ReturnSalesDelivery(ctx context.Context, delivery map[string]any) error
 	GetInventoryHubStats(ctx context.Context, req types.GetInventoryHubStatsRequest) (*types.GetInventoryHubStatsResponse, error)
 	// GetLowStockItems lists the sellable items (variants, or products without
 	// variants) at or below their reorder threshold.
