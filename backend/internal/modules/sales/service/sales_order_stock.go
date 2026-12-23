@@ -28,7 +28,11 @@ func (s *DefaultService) salesOrderStockMove(ctx context.Context, order, patch m
 	default:
 		return nil
 	}
-	port, err := s.salesOrderStock(ctx)
+	resolve := s.salesOrderStock
+	if to == salesOrderCancelled {
+		resolve = s.heldOrderStock
+	}
+	port, err := resolve(ctx)
 	if errors.Is(err, plugincaps.ErrCapabilityUnavailable) {
 		return nil
 	}
@@ -78,4 +82,13 @@ func (s *DefaultService) salesOrderStock(ctx context.Context) (plugincaps.SalesO
 		return nil, fmt.Errorf("no registry: %w", plugincaps.ErrCapabilityUnavailable)
 	}
 	return pluginkit.Resolve[plugincaps.SalesOrderStockPort](ctx, s.deps.Registry, plugincaps.CapSalesOrderStock)
+}
+
+// heldOrderStock is salesOrderStock for letting go of what an order holds and
+// taking back what it sent, also while the inventory app is off.
+func (s *DefaultService) heldOrderStock(ctx context.Context) (plugincaps.SalesOrderStockPort, error) {
+	if s.deps.Registry == nil {
+		return nil, fmt.Errorf("no registry: %w", plugincaps.ErrCapabilityUnavailable)
+	}
+	return pluginkit.ResolveToUndo[plugincaps.SalesOrderStockPort](ctx, s.deps.Registry, plugincaps.CapSalesOrderStock)
 }

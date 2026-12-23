@@ -76,7 +76,11 @@ func (s *DefaultService) syncSalesOrderBilling(ctx context.Context, order map[st
 	if _, err := s.Repo().Update(ctx, "SalesOrder", orderID, patch); err != nil {
 		return fmt.Errorf("record sales order invoicing: %w", err)
 	}
-	stock, err := s.salesOrderStock(ctx)
+	resolve := s.salesOrderStock
+	if closes {
+		resolve = s.heldOrderStock
+	}
+	stock, err := resolve(ctx)
 	if err != nil || stock == nil {
 		return err
 	}
@@ -142,6 +146,16 @@ func orderHoldWarehouse(order map[string]any, settings salessettings.Settings) s
 // inventory app.
 func (s *DefaultService) salesOrderStock(ctx context.Context) (plugincaps.SalesOrderStockPort, error) {
 	stock, err := pluginkit.Resolve[plugincaps.SalesOrderStockPort](ctx, s.deps.Registry, plugincaps.CapSalesOrderStock)
+	if errors.Is(err, plugincaps.ErrCapabilityUnavailable) {
+		return nil, nil
+	}
+	return stock, err
+}
+
+// heldOrderStock is salesOrderStock for letting go of what an order holds, also
+// while the inventory app is off.
+func (s *DefaultService) heldOrderStock(ctx context.Context) (plugincaps.SalesOrderStockPort, error) {
+	stock, err := pluginkit.ResolveToUndo[plugincaps.SalesOrderStockPort](ctx, s.deps.Registry, plugincaps.CapSalesOrderStock)
 	if errors.Is(err, plugincaps.ErrCapabilityUnavailable) {
 		return nil, nil
 	}

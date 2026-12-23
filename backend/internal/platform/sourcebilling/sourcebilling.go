@@ -10,7 +10,6 @@ package sourcebilling
 import (
 	"context"
 	"errors"
-	"fmt"
 	"strings"
 
 	"github.com/LinearBits/linear-erp/internal/pkg/conv"
@@ -117,20 +116,15 @@ func Undo(ctx context.Context, reg pluginkit.ServiceRegistry, src plugincaps.Bil
 }
 
 // each asks every app that is built in, on or off: what an app sold while it
-// was on has to end with the money that was given back, and nothing asks again
-// when it is switched on.
+// was on has to end with the money that was given back.
 func each(ctx context.Context, reg pluginkit.ServiceRegistry, fn func(plugincaps.SourceBillingPort) error) error {
 	for _, a := range apps {
-		svc, err := reg.Get(ctx, a.capability)
-		if errors.Is(err, pluginkit.ErrNotFound) {
+		port, err := pluginkit.ResolveToUndo[plugincaps.SourceBillingPort](ctx, reg, a.capability)
+		if errors.Is(err, plugincaps.ErrCapabilityUnavailable) {
 			continue
 		}
 		if err != nil {
-			return fmt.Errorf("capability %q: %w", a.capability, err)
-		}
-		port, ok := svc.(plugincaps.SourceBillingPort)
-		if !ok {
-			return apperr.Internal(fmt.Sprintf("capability %q is %T, not a source billing port", a.capability, svc), nil)
+			return err
 		}
 		if err := fn(port); err != nil {
 			return err

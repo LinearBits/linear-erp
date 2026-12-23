@@ -87,6 +87,17 @@ func (e *unavailableError) Unwrap() []error {
 // A capability that is not registered resolves to the same unavailable error
 // as a disabled provider: the providing module is not running in this process.
 func Resolve[T any](ctx context.Context, reg ServiceRegistry, capability string) (T, error) {
+	return resolve[T](ctx, reg, capability, false)
+}
+
+// ResolveToUndo is Resolve for taking back what the providing app did: it
+// answers also while the app is switched off, because nothing asks again when
+// it is switched on. Never use it for a step that makes something new.
+func ResolveToUndo[T any](ctx context.Context, reg ServiceRegistry, capability string) (T, error) {
+	return resolve[T](ctx, reg, capability, true)
+}
+
+func resolve[T any](ctx context.Context, reg ServiceRegistry, capability string, alsoOff bool) (T, error) {
 	var zero T
 	if reg == nil {
 		return zero, apperr.Internal(fmt.Sprintf("capability %q: no service registry", capability), nil)
@@ -103,7 +114,7 @@ func Resolve[T any](ctx context.Context, reg ServiceRegistry, capability string)
 			)
 			return zero, fmt.Errorf("capability %q: %w", capability, err)
 		}
-		if gate := h.enablementGate.Load(); gate != nil {
+		if gate := h.enablementGate.Load(); gate != nil && !alsoOff {
 			if err := (*gate)(ctx, capability); err != nil {
 				if errors.Is(err, ErrProviderDisabled) {
 					return zero, &unavailableError{capability: capability, detail: "provider disabled"}

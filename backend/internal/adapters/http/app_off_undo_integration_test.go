@@ -4,6 +4,7 @@ package http_test
 
 import (
 	"context"
+	"slices"
 	"testing"
 	"time"
 
@@ -29,6 +30,23 @@ import (
 
 func appSwitch(app string, off *bool) func(context.Context, string, string) (bool, error) {
 	return func(_ context.Context, _, id string) (bool, error) { return id != app || !*off, nil }
+}
+
+// capabilitiesOff makes capabilities answer as when the app behind them is
+// switched off, until the test ends.
+func capabilitiesOff(t *testing.T, off ...string) {
+	t.Helper()
+	host, err := pluginkit.NewHost(nil)
+	require.NoError(t, err)
+	host.SetEnablementGate(func(_ context.Context, capability string) error {
+		if slices.Contains(off, capability) {
+			return pluginkit.ErrProviderDisabled
+		}
+		return nil
+	})
+	before := pluginkit.ActiveHost()
+	pluginkit.SetActiveHost(host)
+	t.Cleanup(func() { pluginkit.SetActiveHost(before) })
 }
 
 func subscribeModule(t *testing.T, id string, deps pluginkit.ServiceDeps, bus *events.Bus) {
@@ -246,19 +264,31 @@ func TestMembershipsOffStillLoseTheDaysThatWerePaidBack(t *testing.T) {
 	f.must("sell", err)
 	f.member(t, sold.MemberID, "active", f.endAfter(f.today, 12))
 
-	host, err := pluginkit.NewHost(nil)
-	f.must("host", err)
-	host.SetEnablementGate(func(_ context.Context, capability string) error {
-		if capability == plugincaps.CapMembershipBilling {
-			return pluginkit.ErrProviderDisabled
-		}
-		return nil
-	})
-	before := pluginkit.ActiveHost()
-	pluginkit.SetActiveHost(host)
-	t.Cleanup(func() { pluginkit.SetActiveHost(before) })
-
+	capabilitiesOff(t, plugincaps.CapMembershipBilling)
 	_, err = f.finance.Invoices().Update(f.scope, sold.InvoiceID, map[string]any{"status": "voided"})
 	f.must("void", err)
 	f.member(t, sold.MemberID, "pending", "")
+}
+
+// Goods a sales order set aside or sent while inventory was on are let go of and
+// taken back when it is cancelled while inventory is off.
+func TestInventoryOffStillFreesAndTakesBackOrderStock(t *testing.T) {
+	f := newTradeFixture(t, "Order Stock Off")
+	crate := f.product("crate", 3, 10, nil)
+	aside := f.order(true, nil, orderLine(crate, 4, 10))
+	sent := f.order(true, nil, orderLine(crate, 3, 10))
+	delivery := f.run("send 3", "createSalesDelivery", m{"sales_order_id": sent, "dispatch_now": true})
+	f.wantStock("while inventory is on", crate, 7, 4)
+
+	capabilitiesOff(t, plugincaps.CapSalesOrderStock, plugincaps.CapInventoryStock, plugincaps.CapInvoiceStock)
+	_, err := f.sales.SalesOrders().Update(f.scope, aside, m{"status": "cancelled"})
+	f.must("cancel the order", err)
+	f.wantStock("an order was cancelled", crate, 7, 0)
+	f.run("take the delivery back", "cancelSalesDelivery", m{"delivery_id": delivery["delivery_id"], "reason": "refused at the door"})
+	f.wantStock("a delivery came back", crate, 10, 3)
+	f.books("a delivery came back", 0, 0, 0)
+	f.run("invoice the order", "invoiceSalesOrder", m{"sales_order_id": sent})
+	if _, held := f.stock(crate); held != 0 {
+		t.Fatalf("an invoiced order still holds %v", held)
+	}
 }
