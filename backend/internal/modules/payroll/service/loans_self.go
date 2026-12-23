@@ -111,6 +111,9 @@ func (s *Service) RequestLoan(ctx context.Context, req types.RequestLoanRequest)
 			return err
 		}
 		if recorded := findRow(stored, req.RequestID); recorded != nil {
+			if mapString(recorded, "status") == types.LoanRequested && !sameLoanTerms(recorded, loan) {
+				return apperr.Conflict("this request was sent before with other details; reload and check it")
+			}
 			*out = alreadyDone(recorded)
 			return nil
 		}
@@ -129,6 +132,15 @@ func (s *Service) RequestLoan(ctx context.Context, req types.RequestLoanRequest)
 		s.deps.Audit.Write(ctx, types.EntityEmployeeLoan, out.ID, "request", nil)
 	}
 	return out, nil
+}
+
+// sameLoanTerms compares two loans' terms, both already normalized.
+func sameLoanTerms(a, b map[string]any) bool {
+	first, _ := mapDate(a, "first_deduction_date")
+	second, _ := mapDate(b, "first_deduction_date")
+	return mapString(a, "kind") == mapString(b, "kind") && first.Equal(second) &&
+		conv.ToFloat64(a["principal"]) == conv.ToFloat64(b["principal"]) &&
+		conv.ToFloat64(a["installment_amount"]) == conv.ToFloat64(b["installment_amount"])
 }
 
 // WithdrawMyLoanRequest takes back the caller's own request while nobody has

@@ -126,6 +126,12 @@ func TestTransferFundsAndVoid(t *testing.T) {
 	if err := f.call(f.ctx, "transferFunds", req, nil); !apperr.IsConflict(err) {
 		t.Fatalf("the key of a transfer into another account: %v", err)
 	}
+	req["to_account_id"] = "1040"
+	for field, value := range map[string]any{"fee_account_id": "6500", "date": "2026-03-04", "reference": "ATM 15:10"} {
+		if err := f.call(f.ctx, "transferFunds", with(req, field, value), nil); !apperr.IsConflict(err) {
+			t.Fatalf("the key of a transfer with another %s: %v", field, err)
+		}
+	}
 
 	// The list a person reads: the transfer is there, for this company only.
 	rows, _, err := f.crud.List(f.ctx, "FundTransfer", map[string]any{"from_account_id": f.account("1010")}, 10, 0)

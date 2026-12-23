@@ -3,6 +3,7 @@ package service
 import (
 	"context"
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 
@@ -113,7 +114,7 @@ func (s *DefaultService) settleCardLines(ctx context.Context, scope tenant.Resol
 		return nil, fmt.Errorf("load transfer: %w", err)
 	}
 	if existing != nil {
-		return s.repeatedSettlement(ctx, scope, existing, payout)
+		return s.repeatedSettlement(ctx, scope, existing, payout, ledgerIDs)
 	}
 	if line != nil {
 		if line.LedgerID != "" {
@@ -173,21 +174,49 @@ func errCardLineSettled() error {
 }
 
 // repeatedSettlement answers a payout sent again under its idempotency key.
-func (s *DefaultService) repeatedSettlement(ctx context.Context, scope tenant.ResolvedScope, existing *types.FundTransfer, payout types.TransferFundsRequest) (*types.FundTransfer, error) {
+func (s *DefaultService) repeatedSettlement(ctx context.Context, scope tenant.ResolvedScope, existing *types.FundTransfer, payout types.TransferFundsRequest, ledgerIDs []string) (*types.FundTransfer, error) {
+	different := apperr.Conflict("idempotency_key already belongs to a different transfer")
 	decimals, err := s.ledgerDecimals(ctx, scope.TenantID, scope.CompanyID)
 	if err != nil {
 		return nil, err
 	}
-	same, err := namesAccount(ctx, s.Repo(), payout.ToAccountID, existing.ToAccountID)
+	accounts := [][2]string{{payout.ToAccountID, existing.ToAccountID}}
+	if existing.FeeAmount > 0 {
+		accounts = append(accounts, [2]string{payout.FeeAccountID, existing.FeeAccountID})
+	}
+	same, err := s.namesTransferAccounts(ctx, accounts...)
 	if err != nil {
 		return nil, err
 	}
-	if !same || existing.Kind != types.FundTransferKindCardSettlement ||
+	var date time.Time
+	if payout.Date != "" {
+		if date, err = time.Parse(time.DateOnly, payout.Date); err != nil {
+			return nil, apperr.Validation("date must be a YYYY-MM-DD date")
+		}
+	}
+	if !same || existing.Kind != types.FundTransferKindCardSettlement || !sameTransferText(existing, date, payout.Reference) ||
 		money.ToMinor(existing.Amount, decimals) != money.ToMinor(payout.Amount, decimals) {
-		return nil, apperr.Conflict("idempotency_key already belongs to a different transfer")
+		return nil, different
+	}
+	// Voiding a payout frees its card sales, so only a standing one names them.
+	if existing.Status == types.FundTransferPosted {
+		settled, err := s.financeRepo.CardSettlementLines(ctx, scope.TenantID, scope.CompanyID, existing.ID)
+		if err != nil {
+			return nil, fmt.Errorf("load settled card sales: %w", err)
+		}
+		if !sameIDs(settled, ledgerIDs) {
+			return nil, different
+		}
 	}
 	existing.AlreadyRecorded = true
 	return existing, nil
+}
+
+func sameIDs(a, b []string) bool {
+	a, b = slices.Clone(a), slices.Clone(b)
+	slices.Sort(a)
+	slices.Sort(b)
+	return slices.Equal(a, b)
 }
 
 // unsettledTotal is the card clearing account the lines are on and what they

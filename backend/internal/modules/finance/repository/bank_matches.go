@@ -237,6 +237,17 @@ func (r *PostgresRepository) InsertCardSettlementLines(ctx context.Context, tena
 	return err
 }
 
+// CardSettlementLines are the ledger lines a payout settled.
+func (r *PostgresRepository) CardSettlementLines(ctx context.Context, tenantID, companyID, transferID string) ([]string, error) {
+	if err := r.ResolveScope(ctx, &tenantID, &companyID); err != nil {
+		return nil, err
+	}
+	var ids []string
+	err := r.Querier(ctx).QueryRow(ctx, `SELECT COALESCE(array_agg(ledger_id), '{}') FROM card_settlement_lines
+		WHERE tenant_id = $1::uuid AND company_id = $2 AND transfer_id = $3`, tenantID, companyID, transferID).Scan(&ids)
+	return ids, err
+}
+
 // DeleteCardSettlementLines frees what a voided payout had settled.
 func (r *PostgresRepository) DeleteCardSettlementLines(ctx context.Context, tenantID, companyID, transferID string) error {
 	if err := r.ResolveScope(ctx, &tenantID, &companyID); err != nil {

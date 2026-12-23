@@ -94,12 +94,30 @@ func (in *fundTransferInput) inBase(base string) error {
 	return nil
 }
 
+// sameAs compares what a request sent again says with the transfer its key
+// recorded: the date and the reference only where it gives them.
 func (in fundTransferInput) sameAs(t *types.FundTransfer) bool {
 	minor := func(v float64, currency string) int64 { return money.ToMinor(v, money.Decimals(currency)) }
-	return t.Kind == in.kind && t.Currency == in.currency && t.ReceivedCurrency == in.receivedCurrency &&
+	return t.Kind == in.kind && sameTransferText(t, in.date, in.reference) && t.Currency == in.currency && t.ReceivedCurrency == in.receivedCurrency &&
 		minor(t.Amount, t.Currency) == minor(in.amount, in.currency) &&
 		minor(t.FeeAmount, t.Currency) == minor(in.fee, in.currency) &&
 		minor(t.ReceivedAmount, t.ReceivedCurrency) == minor(in.received, in.receivedCurrency)
+}
+
+func sameTransferText(t *types.FundTransfer, date time.Time, reference string) bool {
+	return (date.IsZero() || date.Format(time.DateOnly) == t.TransferDate.Format(time.DateOnly)) &&
+		(reference == "" || reference == t.Reference)
+}
+
+// namesTransferAccounts reports whether each account a repeated request names,
+// first of a pair, is the one the transfer was booked on.
+func (s *DefaultService) namesTransferAccounts(ctx context.Context, pairs ...[2]string) (bool, error) {
+	for _, pair := range pairs {
+		if same, err := namesAccount(ctx, s.Repo(), pair[0], pair[1]); err != nil || !same {
+			return false, err
+		}
+	}
+	return true, nil
 }
 
 // TransferFunds moves money between two of the company's own accounts: Dr the
@@ -161,16 +179,15 @@ func (s *DefaultService) recordFundTransfer(ctx context.Context, tenantID, compa
 		return nil, fmt.Errorf("load transfer: %w", err)
 	}
 	if existing != nil {
-		same := in.sameAs(existing)
-		for _, a := range [][2]string{{in.from, existing.FromAccountID}, {in.to, existing.ToAccountID}} {
-			if !same {
-				break
-			}
-			if same, err = namesAccount(ctx, s.Repo(), a[0], a[1]); err != nil {
-				return nil, err
-			}
+		accounts := [][2]string{{in.from, existing.FromAccountID}, {in.to, existing.ToAccountID}}
+		if in.fee > 0 {
+			accounts = append(accounts, [2]string{in.feeAccount, existing.FeeAccountID})
 		}
-		if !same {
+		same, err := s.namesTransferAccounts(ctx, accounts...)
+		if err != nil {
+			return nil, err
+		}
+		if !same || !in.sameAs(existing) {
 			return nil, apperr.Conflict("idempotency_key already belongs to a different transfer")
 		}
 		existing.AlreadyRecorded = true
