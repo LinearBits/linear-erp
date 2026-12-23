@@ -2,7 +2,9 @@ package quality
 
 import (
 	"os"
+	"path/filepath"
 	"regexp"
+	"slices"
 	"sort"
 	"strings"
 	"testing"
@@ -83,6 +85,42 @@ func migratedTables(t *testing.T) map[string]bool {
 				}
 			case 'd':
 				delete(tables, strings.ToLower(e.a))
+			}
+		}
+	}
+	for table := range hostMadeTables(t) {
+		tables[table] = true
+	}
+	return tables
+}
+
+// hostMadeTables are the tables a migration of the host creates in one of the
+// ERP's schemas. They hold workspace rows like any other table there, so a
+// module has to own them too.
+func hostMadeTables(t *testing.T) map[string]bool {
+	t.Helper()
+	ours := make(map[string]bool)
+	for _, f := range schemasql.Files(t) {
+		ours[filepath.Base(f)] = true
+	}
+	files, err := filepath.Glob(filepath.Join(schemasql.MigrationsDir(), "*.sql"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	sort.Strings(files)
+	tables := make(map[string]bool)
+	for _, f := range files {
+		if ours[filepath.Base(f)] {
+			continue
+		}
+		raw, err := os.ReadFile(f)
+		if err != nil {
+			t.Fatal(err)
+		}
+		sql := migrationLineComment.ReplaceAllString(string(raw), "")
+		for _, m := range migrationCreateTable.FindAllStringSubmatch(sql, -1) {
+			if schema := strings.ToLower(m[1]); schema != "public" && slices.Contains(suites.Schemas(), schema) {
+				tables[strings.ToLower(m[2])] = true
 			}
 		}
 	}
