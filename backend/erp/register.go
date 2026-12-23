@@ -21,4 +21,5 @@ func init() {
 		return err
 	})
 	erpcontract.RegisterPrivacyPlan(PrivacyPlan())
+	erpcontract.RegisterTenantDirectory(tenantDirectory{})
 }
