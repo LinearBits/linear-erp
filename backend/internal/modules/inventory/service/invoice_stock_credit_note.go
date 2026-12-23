@@ -159,6 +159,15 @@ func (s *DefaultService) UnstockVoidedCreditNote(ctx context.Context, note map[s
 		if len(restocked) == 0 {
 			return recordInvoiceStockVoid(txCtx, scope, invoiceStockDocCreditNote, note, noteID)
 		}
+		// What was scrapped of the goods comes back first, one adjustment and its
+		// journal at a time: all of them are locked before that.
+		goods := make([]types.StockUpdateItem, len(restocked))
+		for i, m := range restocked {
+			goods[i] = restockItemFromMovement(m, true)
+		}
+		if err := s.lockGoods(txCtx, scope, goods, nil); err != nil {
+			return err
+		}
 		if err := s.putBackReturnedGoods(txCtx, scope, noteID, "void of credit note "+conv.AsString(note["invoice_number"])); err != nil {
 			return err
 		}

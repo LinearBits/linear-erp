@@ -259,6 +259,9 @@ func (s *DefaultService) HoldDeposit(ctx context.Context, req plugincaps.HoldDep
 	id := uuid.NewSHA1(uuid.NameSpaceOID, []byte(d.tenantID+"|"+d.companyID+"|deposit|"+key)).String()
 	req.For, req.Amount, req.PaymentMethod = owner, amount, method
 
+	if err := s.lockCustomerBeforeJournal(ctx, req.CustomerID); err != nil {
+		return nil, err
+	}
 	var out *plugincaps.Deposit
 	err = s.withJournalPostingTx(ctx, func(txCtx context.Context, _ db.Tx) error {
 		existing, err := s.payments.Repo().Get(txCtx, "Payment", id)

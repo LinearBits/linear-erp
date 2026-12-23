@@ -43,14 +43,16 @@ type IDScopeWhereOptions struct {
 
 // EntityListOptions configures shared row_to_json list/count queries.
 type EntityListOptions struct {
-	WhereSQL       string
-	Args           []any
-	Columns        []string
-	OrderBy        string
-	Limit          int
-	Offset         int
-	IncludeTotal   bool
-	ForUpdate      bool
+	WhereSQL     string
+	Args         []any
+	Columns      []string
+	OrderBy      string
+	Limit        int
+	Offset       int
+	IncludeTotal bool
+	ForUpdate    bool
+	// KeepsKeys locks without waiting for rows that reference the locked ones.
+	KeepsKeys      bool
 	InitialCapHint int
 }
 
@@ -258,6 +260,9 @@ func (s *EntityStore) ListSQL(opts EntityListOptions) (string, error) {
 		lock := pgkit.LiteralSQL("")
 		if opts.ForUpdate {
 			lock = pgkit.LiteralSQL(" FOR UPDATE")
+			if opts.KeepsKeys {
+				lock = pgkit.LiteralSQL(" FOR NO KEY UPDATE")
+			}
 		}
 		colFrag := pgkit.LiteralSQL(colList)
 		if opts.IncludeTotal {

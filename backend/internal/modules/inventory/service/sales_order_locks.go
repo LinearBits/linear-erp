@@ -13,7 +13,7 @@ import (
 
 // LockSalesOrderStock locks the stock that changes when goods of an order come
 // back and the order holds its lines again (plugincaps.SalesOrderStockPort):
-// what documentID, an invoice or a delivery, took out of stock, what the order
+// what documentID, an invoice or a delivery if any, took out of stock, what the order
 // holds, and its lines where they would be held.
 func (s *DefaultService) LockSalesOrderStock(ctx context.Context, order map[string]any, warehouseID, documentID string) error {
 	scope, err := tenant.ResolveScope(ctx, conv.AsString(order["tenant_id"]), conv.AsString(order["company_id"]))
@@ -23,6 +23,9 @@ func (s *DefaultService) LockSalesOrderStock(ctx context.Context, order map[stri
 	return s.withTx(ctx, func(txCtx context.Context, _ db.Tx) error {
 		var goods []types.StockUpdateItem
 		for _, reference := range []string{invoiceStockReference, deliveryStockReference} {
+			if documentID == "" {
+				break
+			}
 			moves, err := s.invoiceMovements(txCtx, scope, reference, documentID)
 			if err != nil {
 				return err

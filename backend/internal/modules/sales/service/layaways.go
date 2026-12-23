@@ -220,6 +220,11 @@ func (s *DefaultService) makeLayaway(ctx context.Context, port plugincaps.OrderD
 	if collectBy > quote.CollectBy {
 		return nil, apperr.Validation("The last day to collect is at most " + quote.CollectBy + ".")
 	}
+	// The customer before the goods, as confirming an order locks them: the
+	// first payment changes their balance.
+	if err := s.lockCustomer(ctx, plan.till.CustomerID); err != nil {
+		return nil, err
+	}
 	order, err := s.setGoodsAside(ctx, plan, quote.FirstPayment, req.Notes)
 	if err != nil {
 		return nil, err

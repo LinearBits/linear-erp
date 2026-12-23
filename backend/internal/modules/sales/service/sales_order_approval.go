@@ -276,6 +276,16 @@ func (s *DefaultService) salesOrderLinesBelowMinPrice(ctx context.Context, lines
 	return out, nil
 }
 
+// lockCustomer locks the customer for the rest of the caller's transaction,
+// if there is one.
+func (s *DefaultService) lockCustomer(ctx context.Context, id string) error {
+	if db.TxFromContext(ctx) == nil {
+		return nil
+	}
+	_, _, err := s.Repo().ListForUpdate(ctx, "Customer", map[string]any{"id": id, "__skip_total": true}, 1, 0)
+	return err
+}
+
 // salesOrderCreditReason is set when the order takes a customer with a credit
 // limit past it, through sales.credit_check: what they owe, plus their other
 // confirmed orders not invoiced yet (an order's invoice skips the limit, so a
@@ -287,10 +297,8 @@ func (s *DefaultService) salesOrderCreditReason(ctx context.Context, order map[s
 	if customerID == "" || s.customerLookup == nil {
 		return "", nil
 	}
-	if db.TxFromContext(ctx) != nil {
-		if _, _, err := s.Repo().ListForUpdate(ctx, "Customer", map[string]any{"id": customerID}, 1, 0); err != nil {
-			return "", err
-		}
+	if err := s.lockCustomer(ctx, customerID); err != nil {
+		return "", err
 	}
 	customer, err := s.customerLookup.GetCustomer(ctx, customerID)
 	if err != nil || customer == nil {

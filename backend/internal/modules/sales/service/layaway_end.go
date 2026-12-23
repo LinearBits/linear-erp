@@ -2,6 +2,7 @@ package service
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"strings"
 
@@ -187,6 +188,15 @@ func (s *DefaultService) endLayaway(ctx context.Context, port plugincaps.OrderDe
 	}
 	if held.AwaitingRefund > 0 {
 		return apperr.Conflict("A refund of what was paid is waiting for approval. Settle it first.")
+	}
+	// The goods go back on sale after the money: they are locked before it, as a
+	// sale locks its goods before it books anything.
+	if stock, err := s.salesOrderStock(ctx); err == nil {
+		if err := stock.LockSalesOrderStock(ctx, d.row, conv.AsString(d.row["warehouse_id"]), ""); err != nil {
+			return err
+		}
+	} else if !errors.Is(err, plugincaps.ErrCapabilityUnavailable) {
+		return err
 	}
 	keep := money.Round(held.Held*layaway.KeepPercent/100, d.decimals)
 	if keep > 0 {
