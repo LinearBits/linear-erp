@@ -223,9 +223,18 @@ func (s *Service) times(ctx context.Context, o offer, day string, days int, exce
 }
 
 // fill reads what is taken between from and to: bookings (but not except),
-// approved leave and company holidays.
+// approved leave, the days after somebody's last one and company holidays.
+// Staff who left are taken off the offer.
 func (s *Service) fill(ctx context.Context, o *offer, from, to time.Time, except string) error {
 	scope := tenant.FromContext(ctx)
+	people, err := s.byID(ctx, "Employee", o.staff)
+	if err != nil {
+		return err
+	}
+	o.staff = slices.DeleteFunc(slices.Clone(o.staff), func(id string) bool { return people[id] == nil || !working(people[id]) })
+	if len(o.staff) == 0 {
+		return nil
+	}
 	rows, err := db.Querier(ctx, s.deps.DB).Query(ctx, `SELECT COALESCE(btrim(staff_id), ''), COALESCE(btrim(service_id), ''), appointment_start, appointment_end
 		FROM appointments
 		WHERE tenant_id = $1 AND company_id = $2 AND status IN ('scheduled', 'confirmed') AND id <> $3
@@ -258,6 +267,11 @@ func (s *Service) fill(ctx context.Context, o *offer, from, to time.Time, except
 			start: time.Date(first.Year(), first.Month(), first.Day(), 0, 0, 0, 0, o.loc),
 			end:   time.Date(last.Year(), last.Month(), last.Day()+1, 0, 0, 0, 0, o.loc),
 		})
+	}
+	for _, id := range o.staff {
+		if last := conv.ToTime(people[id]["termination_date"]); !last.IsZero() {
+			o.taken = append(o.taken, session{staff: id, start: time.Date(last.Year(), last.Month(), last.Day()+1, 0, 0, 0, 0, o.loc), end: to.AddDate(0, 0, 1)})
+		}
 	}
 	calendar, ok, err := pluginkit.ResolveOptional(ctx, s.deps.Registry, pluginkit.HRCalendarCapability)
 	if err != nil || !ok {

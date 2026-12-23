@@ -296,7 +296,7 @@ func (s *Service) Visit(ctx context.Context, token string) (*Booked, error) {
 }
 
 // movable is the offer a booking can be moved within: the same length, with
-// the same person when it has one.
+// the same person when it has one who still works here.
 func (s *Service) movable(ctx context.Context, v visitRow, page *Page) (offer, error) {
 	if _, move, why := s.allowed(ctx, v, page); !move {
 		if why == "" {
@@ -310,7 +310,13 @@ func (s *Service) movable(ctx context.Context, v visitRow, page *Page) (offer, e
 	}
 	o.length = v.end.Sub(v.start)
 	if v.staff != "" {
-		o.staff = []string{v.staff}
+		rows, err := s.byID(ctx, "Employee", []string{v.staff})
+		if err != nil {
+			return offer{}, err
+		}
+		if person := rows[v.staff]; person != nil && working(person) {
+			o.staff = []string{v.staff}
+		}
 	}
 	return o, nil
 }
