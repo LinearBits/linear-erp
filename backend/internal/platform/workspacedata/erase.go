@@ -38,6 +38,9 @@ func (s *Service) RunErasure(ctx context.Context) error {
 		return nil
 	}
 	bypass := tenant.BypassContext(ctx)
+	if err := s.recordUnrecorded(bypass, ""); err != nil {
+		return err
+	}
 	rows, err := s.db.Query(bypass, `
 		SELECT d.tenant_id::text
 		  FROM workspace_deletions d JOIN tenants t ON t.id = d.tenant_id

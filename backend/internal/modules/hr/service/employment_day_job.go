@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"strconv"
 	"time"
 
 	"github.com/LinearBits/linear-erp/internal/modules/hr/types"
@@ -44,13 +45,13 @@ ORDER BY c.effective_from, c.created_at, c.id`
 // A last day that nobody marked as a departure (leaving_status) ends the
 // employment only while it is recent: an older one is a record left untidy or a
 // contract that went on, and a person decides what it means (ProfileBanner).
-const dueLeaversSQL = `
+var dueLeaversSQL = `
 SELECT e.tenant_id::text, e.company_id, e.id, '', e.termination_date + 1, COALESCE(co.timezone, '')
 FROM employees e
 JOIN companies co ON co.id = e.company_id AND co.tenant_id = e.tenant_id AND co.deleted_at IS NULL
 WHERE e.termination_date IS NOT NULL AND e.termination_date < $1::date AND e.deleted_at IS NULL
 	AND e.employment_status NOT IN ('terminated', 'resigned')
-	AND (e.leaving_status IS NOT NULL OR e.termination_date >= $1::date - 8)
+	AND (e.leaving_status IS NOT NULL OR e.termination_date >= $1::date - ` + strconv.Itoa(types.UnmarkedLastDayDays+1) + `)
 ORDER BY e.termination_date, e.id`
 
 // NewEmploymentDayJob builds the job. pool must reach every tenant (the job
@@ -150,6 +151,9 @@ func (s *DefaultService) applyDueChange(ctx context.Context, d dueEmployment) er
 		}
 		if left, ok := mapDate(employee, "termination_date"); ok && change.EffectiveFrom > left.Format(time.DateOnly) {
 			return s.cancelChanges(txCtx, d.employeeID, change.ID, "", "the employee leaves before this day")
+		}
+		if err := s.refuseBeforeEarlierChange(txCtx, *change); err != nil {
+			return err
 		}
 		_, err = s.applyChange(txCtx, employee, *change)
 		return err

@@ -70,3 +70,41 @@ func TestLastWorkingDayEndsTillAccess(t *testing.T) {
 		require.Equal(t, !tc.works, jobs[0].Over)
 	}
 }
+
+// A last day of months ago that nobody marked as a departure is an old record
+// of somebody who stayed: the job leaves their employment alone, and the till
+// and their login do too.
+func TestAnOldUnmarkedLastDayDoesNotCloseTheTill(t *testing.T) {
+	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
+	defer cancel()
+	pool := testutil.OpenIntegrationPool(t, ctx)
+	tenantID, companyID, userID := uuid.NewString(), uuid.NewString(), uuid.NewString()
+	testutil.SeedIntegrationTenantAndCompany(ctx, t, pool, tenantID, companyID, "Stayed on", "Stayed on")
+	t.Cleanup(func() {
+		for _, table := range []string{"employees", "users", "companies"} {
+			_, _ = pool.Exec(context.Background(), `DELETE FROM `+table+` WHERE tenant_id = $1`, tenantID)
+		}
+		_, _ = pool.Exec(context.Background(), `DELETE FROM tenants WHERE id = $1`, tenantID)
+	})
+	_, err := pool.Exec(ctx, `INSERT INTO users (id, tenant_id, email, status) VALUES ($1, $2, $3, 'active')`, userID, tenantID, userID+"@example.test")
+	require.NoError(t, err)
+	_, err = pool.Exec(ctx, `INSERT INTO employees (id, tenant_id, company_id, user_id, full_name, employment_status, pos_role, badge_id, termination_date)
+		VALUES ($1, $2, $3, $4, 'Contract renewed', 'active', 'cashier', 'B-2', '2025-12-31')`, uuid.NewString(), tenantID, companyID, userID)
+	require.NoError(t, err)
+
+	port := New(pool)
+	for at, works := range map[string]bool{"2025-12-31T12:00:00Z": true, "2026-01-03T12:00:00Z": false, "2026-06-10T12:00:00Z": true} {
+		now, err := time.Parse(time.RFC3339, at)
+		require.NoError(t, err)
+		port.now = func() time.Time { return now }
+		roster, err := port.TillStaff(ctx, plugincaps.TillStaffQuery{TenantID: tenantID, CompanyID: companyID})
+		require.NoError(t, err)
+		require.Equal(t, works, len(roster) == 1, at)
+		byBadge, err := port.UserIDByBadge(ctx, tenantID, companyID, "B-2")
+		require.NoError(t, err)
+		require.Equal(t, works, byBadge == userID, at)
+		jobs, err := port.AccountEmployments(ctx, tenantID, userID, "")
+		require.NoError(t, err)
+		require.Equal(t, !works, jobs[0].Over, at)
+	}
+}

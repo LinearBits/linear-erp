@@ -92,6 +92,22 @@ func (s *Service) Delete(ctx context.Context, tenantID, confirmation, userID str
 	return name, eraseAfter, err
 }
 
+// recordUnrecorded gives a workspace that was deleted without a record (every
+// one, when tenantID is empty) its record: a server of the release before this
+// one deletes workspaces too while it is being replaced. The time to restore it
+// counts from now.
+func (s *Service) recordUnrecorded(ctx context.Context, tenantID string) error {
+	_, err := s.querier(ctx).Exec(ctx, `
+		INSERT INTO workspace_deletions (tenant_id, deleted_at, erase_after)
+		SELECT t.id, t.deleted_at, greatest(t.deleted_at, now()) + make_interval(hours => $2 * 24)
+		  FROM tenants t
+		 WHERE t.deleted_at IS NOT NULL AND ($1 = '' OR t.id::text = $1)
+		   AND t.tenant_type = 'organization' AND NOT COALESCE(t.is_system, false)
+		   AND NOT EXISTS (SELECT 1 FROM workspace_deletions d WHERE d.tenant_id = t.id AND d.status <> 'restored')
+		ON CONFLICT DO NOTHING`, tenantID, s.graceDays)
+	return err
+}
+
 // Restored is a workspace brought back. LostHost is the web address another
 // workspace took in the meantime: it comes back without one.
 type Restored struct {
@@ -108,6 +124,9 @@ func (s *Service) Restore(ctx context.Context, tenantID, restoredBy string, asOw
 	err := s.tx.WithTx(tenant.BypassContext(ctx), func(ctx context.Context, _ dbpkg.Tx) error {
 		q := s.querier(ctx)
 		out.LostHost = ""
+		if err := s.recordUnrecorded(ctx, tenantID); err != nil {
+			return err
+		}
 		var id, status, host string
 		var eraseAfter time.Time
 		var wasActive bool
@@ -190,6 +209,9 @@ func (s *Service) Hold(ctx context.Context, tenantID, operatorID string, hold bo
 // Deletions lists the deleted workspaces and the ones already erased, the next
 // to be erased first.
 func (s *Service) Deletions(ctx context.Context) ([]Deletion, error) {
+	if err := s.recordUnrecorded(tenant.BypassContext(ctx), ""); err != nil {
+		return nil, err
+	}
 	rows, err := s.db.Query(tenant.BypassContext(ctx), `
 		SELECT `+deletionColumns+`
 		  FROM workspace_deletions d JOIN tenants t ON t.id = d.tenant_id

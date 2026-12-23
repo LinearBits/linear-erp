@@ -101,6 +101,9 @@ func (s *DefaultService) scheduleChange(ctx context.Context, kind, employeeID, e
 		if day.After(s.companyToday(txCtx)) {
 			return nil
 		}
+		if err := s.refuseBeforeEarlierChange(txCtx, change); err != nil {
+			return err
+		}
 		change.Previous, err = s.applyChange(txCtx, employee, change)
 		change.Status = types.EmployeeChangeApplied
 		return err
@@ -138,6 +141,22 @@ func (s *DefaultService) checkChangeDay(ctx context.Context, employee map[string
 			return apperr.Conflict("a change for " + at + " is already planned; cancel it first")
 		case at >= day.Format(time.DateOnly) && c.Status == types.EmployeeChangeApplied:
 			return apperr.Conflict("a change from " + at + " already took effect; choose a later day, or correct the figure on the employee's record")
+		}
+	}
+	return nil
+}
+
+// refuseBeforeEarlierChange keeps changes of a kind taking effect in the order
+// of their days: one still held up would otherwise put its older values back
+// once it goes through, and the pay by date is worked out from that order.
+func (s *DefaultService) refuseBeforeEarlierChange(ctx context.Context, change types.EmployeeChange) error {
+	made, err := s.employeeChanges(ctx, change.EmployeeID)
+	if err != nil {
+		return err
+	}
+	for _, c := range slices.Backward(made) {
+		if c.Kind == change.Kind && c.Status == types.EmployeeChangeScheduled && c.EffectiveFrom < change.EffectiveFrom {
+			return apperr.Conflict("the change planned for " + c.EffectiveFrom + " has not taken effect yet; cancel it, or put right what holds it up")
 		}
 	}
 	return nil

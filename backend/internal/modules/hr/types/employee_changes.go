@@ -22,6 +22,10 @@ const (
 	EmployeeChangeCancelled = "cancelled"
 )
 
+// UnmarkedLastDayDays is how long a last working day that nobody marked as a
+// departure (leaving_status) still ends the employment by itself.
+const UnmarkedLastDayDays = 7
+
 // EmployeeRequest names one employee.
 type EmployeeRequest struct {
 	EmployeeID string `json:"employee_id"`

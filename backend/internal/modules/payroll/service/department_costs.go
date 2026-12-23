@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"github.com/LinearBits/linear-erp/internal/pkg/conv"
+	"github.com/LinearBits/linear-erp/internal/platform/db"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
 )
 
@@ -17,9 +18,9 @@ type departmentCost struct {
 }
 
 // departmentCosts splits a run's cost by the cost center its employees'
-// departments name. A run where none names one is a single cost, booked in one
-// line as before.
-func departmentCosts(ctx context.Context, crud plugincaps.CRUDPort, companyID string, slips []map[string]any, totals payrollAmounts) ([]departmentCost, error) {
+// departments on the last day of the run's period name. A run where none names
+// one is a single cost, booked in one line as before.
+func departmentCosts(ctx context.Context, crud plugincaps.CRUDPort, pool db.Pool, tenantID, companyID string, run map[string]any, slips []map[string]any, totals payrollAmounts) ([]departmentCost, error) {
 	whole := []departmentCost{{amounts: totals}}
 	departments, err := allRows(ctx, crud.List, "Department", map[string]any{"company_id": companyID})
 	if err != nil {
@@ -46,6 +47,9 @@ func departmentCosts(ctx context.Context, crud plugincaps.CRUDPort, companyID st
 	for _, e := range employees {
 		departmentOf[conv.FirstString(e, "id")] = conv.FirstString(e, "department_id")
 	}
+	if err := departmentsOn(ctx, pool, tenantID, companyID, payrollDate(run, "period_end"), departmentOf); err != nil {
+		return nil, err
+	}
 	var out []departmentCost
 	at := map[string]int{}
 	for _, slip := range slips {
@@ -67,4 +71,38 @@ func departmentCosts(ctx context.Context, crud plugincaps.CRUDPort, companyID st
 		out[i].amounts = out[i].amounts.plus(amounts)
 	}
 	return out, nil
+}
+
+// departmentChangesSQL is where each employee who moves on a date was on $3:
+// before the first move that took effect after it, or after the last planned one
+// up to it.
+const departmentChangesSQL = `
+SELECT DISTINCT ON (c.employee_id) c.employee_id,
+	COALESCE(CASE WHEN c.status = 'applied' THEN c.previous ELSE c.changes END ->> 'department_id', '')
+FROM employee_changes c
+WHERE c.tenant_id = $1::uuid AND c.company_id = $2 AND c.kind = 'job' AND c.source = 'dated' AND c.changes ? 'department_id'
+	AND ((c.status = 'applied' AND c.effective_from > $3::date) OR (c.status = 'scheduled' AND c.effective_from <= $3::date))
+ORDER BY c.employee_id, c.status, CASE WHEN c.status = 'applied' THEN c.effective_from - $3::date ELSE $3::date - c.effective_from END, c.created_at`
+
+// departmentsOn puts the department each employee was in on day over the one
+// they are in now.
+func departmentsOn(ctx context.Context, pool db.Pool, tenantID, companyID, day string, departmentOf map[string]string) error {
+	if pool == nil || day == "" {
+		return nil
+	}
+	rows, err := db.Querier(ctx, pool).Query(ctx, departmentChangesSQL, tenantID, companyID, day)
+	if err != nil {
+		return fmt.Errorf("list department changes: %w", err)
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var employee, department string
+		if err := rows.Scan(&employee, &department); err != nil {
+			return fmt.Errorf("list department changes: %w", err)
+		}
+		if _, paid := departmentOf[employee]; paid {
+			departmentOf[employee] = department
+		}
+	}
+	return rows.Err()
 }

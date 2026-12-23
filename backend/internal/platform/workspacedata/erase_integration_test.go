@@ -235,12 +235,60 @@ func TestEraseWorkspaceRows_RefusesAWorkspaceThatIsNotDue(t *testing.T) {
 	require.ErrorContains(t, erase("brands"), refused, "a workspace on hold")
 	set(`UPDATE workspace_deletions SET on_hold = false, erase_after = now() + interval '1 hour' WHERE tenant_id = $1`)
 	require.ErrorContains(t, erase("brands"), refused, "a workspace that can still be restored")
+	conn, err := db.Acquire(ctx)
+	require.NoError(t, err)
+	defer conn.Release()
+	defer func() { _, _ = conn.Exec(context.Background(), `DROP TABLE IF EXISTS pg_temp.workspace_deletions`) }()
+	_, err = conn.Exec(ctx, `CREATE TEMP TABLE workspace_deletions AS SELECT gen_random_uuid() AS tenant_id, 'erasing'::text AS status, false AS on_hold, now() - interval '1 hour' AS erase_after`)
+	require.NoError(t, err)
+	_, err = conn.Exec(ctx, `UPDATE pg_temp.workspace_deletions SET tenant_id = $1`, tenantID)
+	require.NoError(t, err)
+	_, err = conn.Exec(ctx, `SELECT erase_workspace_rows($1, '{brands}', 10)`, tenantID)
+	require.ErrorContains(t, err, refused, "a session cannot put a table of its own in front of the record")
 	set(`UPDATE workspace_deletions SET erase_after = now() - interval '1 hour' WHERE tenant_id = $1`)
 	for _, name := range []string{"tenants", "workspace_deletions", "profiles", "interview_sessions", "schema_migrations", "companies; DROP TABLE x"} {
 		require.ErrorContains(t, erase(name), "does not hold the rows of a workspace", name)
 	}
 	require.NoError(t, erase("brands"))
 
-	_, err := db.Exec(ctx, `UPDATE workspace_deletions SET erase_after = deleted_at + interval '6 days' WHERE tenant_id = $1`, tenantID)
+	_, err = db.Exec(ctx, `UPDATE workspace_deletions SET erase_after = deleted_at + interval '6 days' WHERE tenant_id = $1`, tenantID)
 	require.ErrorContains(t, err, "workspace_deletions_grace_check")
+}
+
+// While a release is rolled out the old server still deletes workspaces, and
+// knows of no deletion records.
+func TestDeletedWithoutARecord_CanBeRestoredAndIsErasedInTime(t *testing.T) {
+	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
+	defer cancel()
+	db := testutil.OpenIntegrationPool(t, ctx)
+	service := workspacedata.New(workspaceConfig(t), db, postgres.NewTxManager(db))
+	deleted := func(kind string) string {
+		id := uuid.NewString()
+		testutil.SeedIntegrationTenantAndCompany(ctx, t, db, id, uuid.NewString(), "Deleted by the old server", "A company")
+		_, err := db.Exec(ctx, `UPDATE tenants SET deleted_at = now(), is_active = false, tenant_type = $2 WHERE id = $1`, id, kind)
+		require.NoError(t, err)
+		t.Cleanup(func() {
+			_, _ = db.Exec(context.Background(), `DELETE FROM workspace_deletions WHERE tenant_id = $1`, id)
+			_, _ = db.Exec(context.Background(), `UPDATE tenants SET deleted_at = now() WHERE id = $1`, id)
+		})
+		return id
+	}
+	listed, restored, personal := deleted("organization"), deleted("organization"), deleted("personal")
+
+	_, err := service.Restore(ctx, restored, "", true)
+	require.NoError(t, err)
+	for range 2 {
+		list, err := service.Deletions(ctx)
+		require.NoError(t, err)
+		found := map[string]int{}
+		for _, d := range list {
+			found[d.TenantID]++
+			if d.TenantID == listed {
+				require.WithinDuration(t, time.Now().AddDate(0, 0, 30), d.EraseAfter, time.Hour)
+			}
+		}
+		require.Equal(t, 1, found[listed])
+		require.Zero(t, found[restored])
+		require.Zero(t, found[personal])
+	}
 }
