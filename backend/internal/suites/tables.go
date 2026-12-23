@@ -38,6 +38,7 @@ var tableOwners = map[string]string{
 	"product_feedback_screenshots":                 "support",
 	"notification_email_outbox":                    "system",
 	"notification_preferences":                     "system",
+	"outbound_emails":                              "system",
 	"migration_000097_pricing_graph_backup":        "catalog",
 	"noor_product_thumbnail_backups":               "catalog",
 	"product_barcodes":                             "catalog",

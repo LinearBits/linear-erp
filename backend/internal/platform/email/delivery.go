@@ -18,8 +18,14 @@ type deliverer interface {
 // ERP-specific SMTP/Resend settings are not separately configured.
 type ExternalSendFunc func(ctx context.Context, to, subject, htmlBody string) error
 
+// ExternalMessageFunc delivers a full message (one recipient, sender name,
+// reply-to, attachments, idempotency key) via the host mail service and returns
+// the provider's id. A host whose transport cannot carry those leaves it nil.
+type ExternalMessageFunc func(ctx context.Context, message Message) (string, error)
+
 type externalDeliverer struct {
-	send ExternalSendFunc
+	send        ExternalSendFunc
+	sendMessage ExternalMessageFunc
 }
 
 func (e externalDeliverer) Available() bool { return e.send != nil }
@@ -28,17 +34,20 @@ func (e externalDeliverer) Send(ctx context.Context, to, subject, htmlBody strin
 	return e.send(ctx, to, subject, htmlBody)
 }
 
-// SendMessage adapts simple structured messages (recipients, subject, HTML or
-// plain-text body) onto the host mail service so workflow emails work in
-// embedded deployments without duplicate SMTP/Resend credentials. Messages that
-// require CC, BCC, Reply-To, or attachments fail explicitly instead of silently
-// dropping fields.
+// SendMessage hands a message to the host mail service, so mail works in
+// embedded deployments without duplicate SMTP/Resend credentials. A host that
+// takes full messages gets them whole. Otherwise only the recipients, subject
+// and body cross the bridge, and a message that needs CC, BCC, Reply-To or
+// attachments fails instead of silently losing them.
 func (e externalDeliverer) SendMessage(ctx context.Context, message Message) (string, error) {
 	if e.send == nil {
 		return "", ErrNotConfigured
 	}
 	if len(message.To) == 0 {
 		return "", errors.New("email: at least one recipient is required")
+	}
+	if e.sendMessage != nil && len(message.Cc) == 0 && len(message.Bcc) == 0 {
+		return e.sendWhole(ctx, message)
 	}
 	if len(message.Cc) > 0 || len(message.Bcc) > 0 || len(message.Attachments) > 0 || strings.TrimSpace(message.ReplyTo) != "" {
 		return "", errors.New("email: host mail bridge does not support cc, bcc, reply-to, or attachments; configure SMTP or Resend for full email delivery")
@@ -63,6 +72,33 @@ func (e externalDeliverer) SendMessage(ctx context.Context, message Message) (st
 	return "host-mail", nil
 }
 
+// sendWhole sends message through the host's full-message sender, one mail per
+// recipient. The host decides the sending address; each recipient's mail has an
+// idempotency key of its own.
+func (e externalDeliverer) sendWhole(ctx context.Context, message Message) (string, error) {
+	if err := message.validate(); err != nil {
+		return "", permanent(err)
+	}
+	var (
+		lastID string
+		errs   []error
+	)
+	for _, recipient := range message.To {
+		one := message
+		one.To = []string{recipient}
+		if message.IdempotencyKey != "" && len(message.To) > 1 {
+			one.IdempotencyKey = message.IdempotencyKey + ":" + recipient
+		}
+		id, err := e.sendMessage(ctx, one)
+		if err != nil {
+			errs = append(errs, fmt.Errorf("send via host mail: %w", err))
+			continue
+		}
+		lastID = id
+	}
+	return lastID, errors.Join(errs...)
+}
+
 // NewDeliverer returns Resend HTTP delivery when ResendAPIKey is set, SMTP when
 // SMTP Host+From are set, or the host ExternalSendFunc when provided.
 func NewDeliverer(cfg Config) deliverer {
@@ -71,7 +107,7 @@ func NewDeliverer(cfg Config) deliverer {
 	}
 	smtpSender := NewSender(cfg)
 	if !smtpSender.Available() && cfg.ExternalSendFunc != nil {
-		return externalDeliverer{send: cfg.ExternalSendFunc}
+		return externalDeliverer{send: cfg.ExternalSendFunc, sendMessage: cfg.ExternalMessageFunc}
 	}
 	return smtpSender
 }

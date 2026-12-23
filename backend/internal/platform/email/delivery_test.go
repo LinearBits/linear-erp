@@ -39,3 +39,24 @@ func TestExternalDelivererSendMessage(t *testing.T) {
 		t.Fatal("expected error when attachments are passed to host mail bridge")
 	}
 }
+
+func TestHostBridgeSendsFullMessagesWhole(t *testing.T) {
+	var got []Message
+	host := externalDeliverer{
+		send: func(context.Context, string, string, string) error { t.Fatal("the plain sender was used"); return nil },
+		sendMessage: func(_ context.Context, m Message) (string, error) {
+			got = append(got, m)
+			return "id-1", nil
+		},
+	}
+	id, err := host.SendMessage(context.Background(), Message{
+		To: []string{"a@example.com"}, ReplyTo: "shop@example.com", FromName: "Shop", Subject: "Hi", Text: "Hello",
+		Attachments: []Attachment{{Filename: "a.csv", Content: []byte("x")}}, IdempotencyKey: "k",
+	})
+	if err != nil || id != "id-1" || len(got) != 1 {
+		t.Fatalf("id=%q err=%v got=%d", id, err, len(got))
+	}
+	if got[0].ReplyTo != "shop@example.com" || got[0].FromName != "Shop" || got[0].IdempotencyKey != "k" || len(got[0].Attachments) != 1 {
+		t.Fatalf("message lost fields: %#v", got[0])
+	}
+}

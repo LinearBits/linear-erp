@@ -40,9 +40,10 @@ type applicationBootCore struct {
 }
 
 type coreBootOptions struct {
-	SessionResolver    platformhttp.SessionClaimsResolver
-	ExternalMailSender platformemail.ExternalSendFunc
-	Embedded           bool
+	SessionResolver           platformhttp.SessionClaimsResolver
+	ExternalMailSender        platformemail.ExternalSendFunc
+	ExternalMailMessageSender platformemail.ExternalMessageFunc
+	Embedded                  bool
 }
 
 func wireApplicationBootCore(cfg platformcfg.Config, infra *Infra) (*applicationBootCore, error) {

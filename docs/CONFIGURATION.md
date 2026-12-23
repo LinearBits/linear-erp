@@ -103,6 +103,8 @@ Whether members may create their own workspaces is a host feature flag, `erp_sel
 
 When embedded, the ERP sends mail through the host's mail service if the host has one configured.
 
+Mail to a company's customers (such as ticket replies) waits in `outbound_emails` and leaves within seconds. A mail that fails is tried again for up to 48 hours. It goes out in the company's name from the configured sender address, and answers go to the email address on the company profile, so fill that in. Sent mail is removed from the table after 90 days.
+
 ## Assistant
 
 The assistant and other AI features stay unavailable until a provider key is set.

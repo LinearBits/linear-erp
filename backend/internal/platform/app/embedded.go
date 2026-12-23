@@ -24,11 +24,12 @@ import (
 // EmbeddedDeps supplies shared host Linear Pad infrastructure when running
 // ERP embedded inside the unified backend process.
 type EmbeddedDeps struct {
-	SharedDBPool       *pgxpool.Pool
-	SessionResolver    platformhttp.SessionClaimsResolver
-	ExternalMailSender platformemail.ExternalSendFunc
-	DomainEventHook    func(ctx context.Context, event events.Event)
-	ErrorReporter      observability.HostReporter
+	SharedDBPool              *pgxpool.Pool
+	SessionResolver           platformhttp.SessionClaimsResolver
+	ExternalMailSender        platformemail.ExternalSendFunc
+	ExternalMailMessageSender platformemail.ExternalMessageFunc
+	DomainEventHook           func(ctx context.Context, event events.Event)
+	ErrorReporter             observability.HostReporter
 }
 
 // NewEmbeddedWithDeps initializes the embedded ERP backend wired directly to
@@ -81,9 +82,10 @@ func NewEmbeddedWithDeps(ctx context.Context, cfg platformcfg.Config, edeps Embe
 	}
 
 	core, err := wireApplicationBootCoreWithOptions(cfg, infra, coreBootOptions{
-		SessionResolver:    edeps.SessionResolver,
-		ExternalMailSender: edeps.ExternalMailSender,
-		Embedded:           true,
+		SessionResolver:           edeps.SessionResolver,
+		ExternalMailSender:        edeps.ExternalMailSender,
+		ExternalMailMessageSender: edeps.ExternalMailMessageSender,
+		Embedded:                  true,
 	})
 	if err != nil {
 		return nil, fmt.Errorf("erp boot core: %w", err)

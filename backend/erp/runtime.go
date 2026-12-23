@@ -121,11 +121,12 @@ func Open(ctx context.Context, opts Options) (*Runtime, error) {
 	}
 
 	application, err := erpapp.NewEmbeddedWithDeps(ctx, cfg, erpapp.EmbeddedDeps{
-		SharedDBPool:       opts.SharedDBPool,
-		SessionResolver:    rt.resolveRequestSessionClaims,
-		ExternalMailSender: opts.ExternalMailSender,
-		DomainEventHook:    eventHook,
-		ErrorReporter:      observability.HostReporter{Error: opts.ReportError, Panic: opts.ReportPanic},
+		SharedDBPool:              opts.SharedDBPool,
+		SessionResolver:           rt.resolveRequestSessionClaims,
+		ExternalMailSender:        opts.ExternalMailSender,
+		ExternalMailMessageSender: hostMessageSender(opts.ExternalMailMessageSender),
+		DomainEventHook:           eventHook,
+		ErrorReporter:             observability.HostReporter{Error: opts.ReportError, Panic: opts.ReportPanic},
 	})
 	if err != nil {
 		if rt.unregisterRBAC != nil {
