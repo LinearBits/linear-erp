@@ -15,12 +15,14 @@ import (
 	"github.com/LinearBits/linear-erp/internal/platform/crud"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/logging"
+	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 )
 
 // Product types that keep no stock: work or time (service) and codes, files
-// or licences (digital). Inventory skips them on invoices as well.
-var stocklessProductTypes = map[string]bool{"service": true, "digital": true, "non_inventory": true}
+// or licences (digital), and bundles, whose parts are what is in stock.
+// Inventory skips them on invoices as well.
+var stocklessProductTypes = map[string]bool{"service": true, "digital": true, "non_inventory": true, plugincaps.ProductTypeBundle: true}
 
 // applyProductTypeDefaults fills what a product create leaves out the way the
 // new-product sheet does (frontend productTypeDefaults.ts): a standard
@@ -317,12 +319,13 @@ func (s *DefaultService) barcodeTaken(ctx context.Context, companyID, code strin
 	return false, nil
 }
 
-// defaultProductBarcode gives a single stocked item (not a variant style,
+// defaultProductBarcode gives a single item off the shelf (not a variant style,
 // not a service) created without any barcode an in-store EAN-13; the user
 // can replace it later.
 func (s *DefaultService) defaultProductBarcode(ctx context.Context, data map[string]any) error {
 	productType := conv.AsString(data["product_type"])
-	if productType == "variant" || stocklessProductTypes[productType] || strings.TrimSpace(crud.Stringify(data["barcode"])) != "" {
+	unscanned := stocklessProductTypes[productType] && productType != plugincaps.ProductTypeBundle
+	if productType == "variant" || unscanned || strings.TrimSpace(crud.Stringify(data["barcode"])) != "" {
 		return nil
 	}
 	if list, ok := data["barcodes"].([]any); ok && len(list) > 0 {

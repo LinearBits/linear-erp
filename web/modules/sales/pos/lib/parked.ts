@@ -1,6 +1,7 @@
 import type { TaxSettings } from './checkout';
 import type { CartDiscount, CartLine, CartModifier, GiftCardSale, LineDiscount } from './cart';
 import { GIFT_CARD_PRODUCT_ID, GIFT_CARD_TAX, normalizeCardNumber } from './giftCardSale';
+import { parsePicks } from './lineTracking';
 import { measuredUnit } from './measured';
 import { parseOrderType, type OrderType } from './tableService';
 
@@ -156,6 +157,9 @@ function parseLine(raw: unknown): CartLine | null {
   const bookingRaw = finite(row['bookingPrice']);
   const bookingPrice =
     appointmentId && bookingRaw !== null && bookingRaw > 0 ? bookingRaw : undefined;
+  const tracks =
+    row['tracks'] === 'serial' || row['tracks'] === 'batch' ? row['tracks'] : undefined;
+  const picks = tracks ? parsePicks(row['picks']) : undefined;
   return {
     key: text(row['key']) || `${productId}:${variantId ?? ''}`,
     productId,
@@ -177,6 +181,8 @@ function parseLine(raw: unknown): CartLine | null {
     ...(minAge !== null && minAge > 0 ? { minAge } : {}),
     ...(appointmentId ? { appointmentId, quantity: 1 } : {}),
     ...(bookingPrice !== undefined ? { bookingPrice } : {}),
+    ...(tracks ? { tracks } : {}),
+    ...(picks ? { picks } : {}),
   };
 }
 

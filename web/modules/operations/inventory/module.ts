@@ -8,6 +8,7 @@ import {
   ClipboardCheck,
   Fingerprint,
   Grid3x3,
+  Hammer,
   PackageOpen,
   PackagePlus,
   Receipt,
@@ -36,6 +37,7 @@ import { batchesSurface, receiptsSurface, serialsSurface, warehousesSurface } fr
  * order (or quick-received without one); a posted receipt's goods go back to
  * the supplier from `return-to-supplier?receipt=<id>`. Counts are entered on the count
  * sheet (`count`) and reviewed line by line before approval (`counts/:id`).
+ * `make` puts stocked items together from their parts.
  * Insight pages: warehouses side by side, the daily flow by movement type,
  * batch expiry, and a serial number's trace. The landing page is the stock dashboard; the reports read the valuation
  * and cost of goods sold. Labels print from the catalog (`/catalog/labels`).
@@ -84,6 +86,13 @@ export default defineModule({
       permission: 'stocklevel:edit',
       icon: SlidersHorizontal,
       load: () => import('./pages/AdjustStockPage'),
+    },
+    {
+      path: 'make',
+      title: 'Make items',
+      permission: 'stocklevel:view',
+      icon: Hammer,
+      load: () => import('./pages/MakeItemsPage'),
     },
     {
       path: 'new-transfer',
@@ -258,6 +267,10 @@ export default defineModule({
             { value: 'transfer_in', label: 'Transfer in', tone: 'good' },
             { value: 'transfer_rollback', label: 'Transfer cancelled', tone: 'neutral' },
             { value: 'adjustment', label: 'Adjustment', tone: 'warn' },
+            { value: 'assembly_use', label: 'Used to make items', tone: 'accent' },
+            { value: 'assembly_make', label: 'Made from parts', tone: 'good' },
+            { value: 'assembly_unmake', label: 'Making undone', tone: 'neutral' },
+            { value: 'assembly_return', label: 'Part put back', tone: 'neutral' },
           ],
         },
         { key: 'quantity', label: 'Quantity', type: 'number', column: true },

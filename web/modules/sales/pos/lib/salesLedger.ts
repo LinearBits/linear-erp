@@ -1,6 +1,7 @@
 import { addDays } from '@erp/kit/days';
 import type { ErpRecord } from '@erp/kit/entity';
 import { num } from '@erp/kit/salesAnalytics';
+import { linePicksText } from '@erp/kit/trackingPicks';
 import { measuredUnit } from './measured';
 
 /**
@@ -183,11 +184,14 @@ export function receiptLines(items: unknown, pricesIncludeTax = false): readonly
           .map((key) => (typeof item[key] === 'string' ? (item[key] as string).trim() : ''))
           .find(Boolean) ?? '';
       const variant = typeof item['variant_name'] === 'string' ? item['variant_name'].trim() : '';
+      // A warranty claim is checked against the serial number on the receipt.
+      const serials = linePicksText({ serial_numbers: item['serial_numbers'] });
+      const sold =
+        variant && !variant.toLowerCase().startsWith(name.toLowerCase())
+          ? `${name || 'Item'} · ${variant}`
+          : variant || name || 'Item';
       return {
-        name:
-          variant && !variant.toLowerCase().startsWith(name.toLowerCase())
-            ? `${name || 'Item'} · ${variant}`
-            : variant || name || 'Item',
+        name: serials ? `${sold} · ${serials}` : sold,
         quantity,
         unit: measuredUnit(item['unit_of_measure'])?.id,
         unitPrice,

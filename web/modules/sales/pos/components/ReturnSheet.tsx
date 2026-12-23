@@ -22,6 +22,7 @@ import {
   saleReturnable,
   saleTookCard,
   refundedThrough,
+  returnedUnitsError,
   validateReturnPayload,
   type RefundMethod,
   type ReturnCondition,
@@ -184,6 +185,7 @@ export function ReturnSheet({
             preview: preview.data,
             cardRefundConfirmed: needsCardConfirm && cardDone,
             tokens,
+            tracked: chosen.some((p) => lines.some((l) => l.index === p.index && !!l.units)),
           }),
         onSaved: onSavedOffline,
       }
@@ -235,6 +237,12 @@ export function ReturnSheet({
 
   const submit = (tokens?: Readonly<Record<string, string>>) => {
     if (!record || chosen.length === 0) return refund.setError('Choose what comes back.');
+    const unsettled = lines.flatMap((line) => {
+      const pick = chosen.find((p) => p.index === line.index);
+      const problem = pick && returnedUnitsError(line, pick);
+      return problem ? [`${line.name}: ${problem}`] : [];
+    });
+    if (unsettled[0]) return refund.setError(unsettled[0]);
     if (!reason.trim()) return fields.fail('reason', 'Say why the goods come back.');
     fields.clear();
     void refund.refund(

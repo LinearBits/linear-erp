@@ -1,3 +1,4 @@
+import type { LinePicks } from '@erp/kit/trackingPicks';
 import { roundMoney, type TaxSettings } from './checkout';
 
 /**
@@ -37,6 +38,9 @@ export interface CartModifier {
   readonly priceDelta: number;
 }
 
+/** How a line's units are told apart (`lineTracking.ts`). */
+export type LineTracks = 'serial' | 'batch';
+
 export interface CartLine {
   readonly key: string;
   readonly productId: string;
@@ -69,6 +73,10 @@ export interface CartLine {
   readonly appointmentId?: string | undefined;
   /** The booking's price, charged instead of the catalog price, as the server does. */
   readonly bookingPrice?: number | undefined;
+  /** Set when its units have serial numbers or batches to choose from. */
+  readonly tracks?: LineTracks | undefined;
+  /** The serial numbers or batches chosen by hand. */
+  readonly picks?: LinePicks | undefined;
 }
 
 export function cartLineSignatureKey(
@@ -343,6 +351,12 @@ export function discountBadge(
 
 const roundQty = (q: number) => Math.round(q * 1000) / 1000;
 
+/** The picks of two lines that become one. Batches chosen by hand no longer add up, so they go. */
+function joinPicks(a: LinePicks | undefined, b: LinePicks | undefined): LinePicks | undefined {
+  const serials = [...new Set([...(a?.serials ?? []), ...(b?.serials ?? [])])];
+  return serials.length > 0 ? { serials, batches: null } : undefined;
+}
+
 /** Adds `quantity` of a product to the cart, or increments a line already there. */
 export function addToCart(
   lines: readonly CartLine[],
@@ -351,7 +365,11 @@ export function addToCart(
 ): readonly CartLine[] {
   const qty = roundQty(quantity);
   return lines.some((l) => l.key === line.key)
-    ? lines.map((l) => (l.key === line.key ? { ...l, quantity: roundQty(l.quantity + qty) } : l))
+    ? lines.map((l) => {
+        if (l.key !== line.key) return l;
+        const picks = line.picks ? joinPicks(l.picks, line.picks) : l.picks;
+        return { ...l, quantity: roundQty(l.quantity + qty), ...(picks ? { picks } : {}) };
+      })
     : [...lines, { ...line, quantity: qty }];
 }
 
@@ -389,7 +407,8 @@ export function replaceCartLine(
   const twin = next.key === oldKey ? undefined : lines.find((l) => l.key === next.key);
   if (!twin) return lines.map((l) => (l.key === oldKey ? next : l));
   const fired = roundQty((twin.firedQuantity ?? 0) + (next.firedQuantity ?? 0));
-  const { firedQuantity: _fired, ...merged } = next;
+  const { firedQuantity: _fired, picks: _picks, ...merged } = next;
+  const picks = joinPicks(twin.picks, next.picks);
   return lines
     .filter((l) => l.key !== oldKey)
     .map((l) =>
@@ -398,6 +417,7 @@ export function replaceCartLine(
             ...merged,
             quantity: roundQty(twin.quantity + next.quantity),
             ...(fired > 0 ? { firedQuantity: fired } : {}),
+            ...(picks ? { picks } : {}),
           }
         : l,
     );

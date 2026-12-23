@@ -54,7 +54,7 @@ func (s *DefaultService) trackedReturnLines(ctx context.Context, lines []returnC
 			continue
 		}
 		switch strings.NewReplacer("-", "_", " ", "_").Replace(strings.ToLower(strings.TrimSpace(crud.Stringify(product["product_type"])))) {
-		case "service", "non_inventory", "digital", "gift_card", "giftcard", "gift_certificate":
+		case "service", "non_inventory", "digital", "gift_card", "giftcard", "gift_certificate", plugincaps.ProductTypeBundle:
 			continue
 		}
 		out = append(out, line)
@@ -170,14 +170,17 @@ func (s *DefaultService) returnWarehouse(ctx context.Context, saleRow map[string
 
 // buildReturnLines is the Return's items JSON (priced by the validation) and
 // the lines to put back in stock: each into the warehouse its sale line left
-// from (lineWarehouses), else warehouseID.
+// from (lineWarehouses), else warehouseID. A bundle goes back as the parts it
+// was sold as.
 func buildReturnLines(
 	reqItems []ProcessReturnItem,
 	validated []plugincaps.ValidatedReturnItem,
 	saleRow map[string]any,
+	priorReturns []map[string]any,
 	lineWarehouses map[string]string,
 	warehouseID string,
 ) ([]any, []returnCostLine) {
+	bundles := newBundleReturns(saleRow, priorReturns)
 	names := map[string]string{}
 	for _, raw := range conv.ExtractItems(saleRow["items"]) {
 		if m, ok := raw.(map[string]any); ok {
@@ -236,13 +239,19 @@ func buildReturnLines(
 		if len(in.Batches) > 0 {
 			line["batches"] = in.Batches
 		}
+		parts := bundles.take(v.ProductID, v.VariantID, v.Quantity)
+		if len(parts) > 0 {
+			line["components"] = parts
+		}
 		items = append(items, line)
-		if resellable {
+		if resellable && len(parts) > 0 {
+			restock = append(restock, restockLines(parts, v.Quantity, into)...)
+		} else if resellable {
 			restock = append(restock, returnCostLine{
 				ProductID: v.ProductID, VariantID: v.VariantID, Quantity: v.Quantity, SerialNumbers: in.SerialNumbers,
 				Batches: stockBatches(in.Batches), WarehouseID: into,
 			})
 		}
 	}
-	return items, restock
+	return items, mergeRestock(restock)
 }

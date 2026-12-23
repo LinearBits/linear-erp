@@ -47,7 +47,7 @@ var receiptLabels = map[string]map[string]string{
 		"tender_mobile": "Mobile", "tender_bank_transfer": "Bank transfer",
 		"tender_mobile_payment": "Mobile wallet", "tender_check": "Cheque",
 		"order_type": "Order", "order_dine_in": "Dine in", "order_takeaway": "Takeaway", "order_delivery": "Delivery",
-		"service_charge": "Service charge",
+		"service_charge": "Service charge", "serial_numbers": "Serial no.",
 	},
 	"ar": {
 		"receipt": "إيصال", "tax_invoice": "فاتورة ضريبية", "copy": "نسخة", "voided": "ملغاة",
@@ -65,7 +65,7 @@ var receiptLabels = map[string]map[string]string{
 		"tender_mobile_payment": "محفظة إلكترونية", "tender_check": "شيك",
 		"tender_loyalty_points": "نقاط الولاء",
 		"order_type":            "نوع الطلب", "order_dine_in": "داخل المطعم", "order_takeaway": "سفري", "order_delivery": "توصيل",
-		"service_charge": "رسوم الخدمة",
+		"service_charge": "رسوم الخدمة", "serial_numbers": "الرقم التسلسلي",
 	},
 }
 

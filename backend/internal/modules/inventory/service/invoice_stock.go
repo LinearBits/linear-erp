@@ -37,6 +37,9 @@ type invoiceStockLine struct {
 	VariantID   string
 	WarehouseID string
 	Quantity    float64
+	// bundled is how much of Quantity is inside bundles: the document names no
+	// batches for it.
+	bundled float64
 	documentPicks
 }
 
@@ -251,10 +254,11 @@ func (s *DefaultService) invoiceMovements(ctx context.Context, scope tenant.Reso
 // the product's average cost (recorded on the movement), under the product's
 // negative-stock rule, and Dr cost of goods sold / Cr inventory is posted
 // once. A line of a serial- or batch-tracked product names the serials or
-// batches it ships. What the order's deliveries sent does not leave again: the
-// journal moves its cost from goods delivered, not invoiced
-// (billDeliveredGoods). A retry skips lines already issued and finds the
-// journal posted. An invoice whose void inventory applied first ships nothing.
+// batches it ships; a bundle ships its parts. What the order's deliveries sent
+// does not leave again: the journal moves its cost from goods delivered, not
+// invoiced (billDeliveredGoods). A retry skips lines already issued and finds
+// the journal posted. An invoice whose void inventory applied first ships
+// nothing.
 func (s *DefaultService) IssueInvoiceStock(ctx context.Context, invoice map[string]any) error {
 	invoiceID := strings.TrimSpace(conv.AsString(invoice["id"]))
 	if invoiceID == "" {
@@ -284,6 +288,10 @@ func (s *DefaultService) IssueInvoiceStock(ctx context.Context, invoice map[stri
 			if err != nil {
 				return err
 			}
+			parsed, bundles, err := s.expandBundles(txCtx, scope, parsed, nil, false)
+			if err != nil {
+				return err
+			}
 			lines, err := s.stockedInvoiceLines(txCtx, scope.CompanyID, parsed, false)
 			if err != nil {
 				return err
@@ -294,6 +302,14 @@ func (s *DefaultService) IssueInvoiceStock(ctx context.Context, invoice map[stri
 			items, err := s.invoiceStockItems(txCtx, scope, lines, -1)
 			if err != nil {
 				return err
+			}
+			if len(bundles) > 0 {
+				if err := s.pickBundledBatches(txCtx, lines, items); err != nil {
+					return err
+				}
+				if err := recordShippedBundles(txCtx, scope, invoiceID, bundles); err != nil {
+					return err
+				}
 			}
 			if err := s.checkDocumentPicks(txCtx, items, nil); err != nil {
 				return err

@@ -101,4 +101,9 @@ func RegisterFunctions(registry *functions.Registry, svc Service) {
 		functions.WithPermission("product", plugincaps.ActionView),
 		functions.WithReadOnly(),
 	)
+
+	functions.RegisterTyped(registry, "getProductComponents", svc.GetProductComponents,
+		functions.WithPermission("product", plugincaps.ActionView), functions.WithReadOnly())
+	functions.RegisterTyped(registry, "setProductComponents", svc.SetProductComponents,
+		functions.WithPermission("product", plugincaps.ActionEdit))
 }

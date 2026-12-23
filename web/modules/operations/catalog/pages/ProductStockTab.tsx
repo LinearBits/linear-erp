@@ -350,7 +350,7 @@ export function NoStock({ stocked }: { readonly stocked: boolean }) {
         hint={
           stocked
             ? 'Ask a workspace admin for stock access.'
-            : 'Services and digital goods are sold without stock.'
+            : 'Services and digital goods are sold without stock. A bundle takes its parts from stock.'
         }
       />
     </ErpPanel>

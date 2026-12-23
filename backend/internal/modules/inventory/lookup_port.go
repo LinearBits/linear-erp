@@ -193,6 +193,12 @@ func (p stockPort) CheckSaleStock(ctx context.Context, req plugincaps.StockUpdat
 
 var _ plugincaps.SaleStockPort = stockPort{}
 
+func (p stockPort) PickBatches(ctx context.Context, req plugincaps.StockUpdateRequest) ([][]plugincaps.StockBatch, error) {
+	return p.svc.PickBatches(ctx, stockUpdateItems(req.Items))
+}
+
+var _ plugincaps.BatchPickPort = stockPort{}
+
 func stockUpdateItems(lines []plugincaps.StockItem) []types.StockUpdateItem {
 	items := make([]types.StockUpdateItem, 0, len(lines))
 	for _, it := range lines {

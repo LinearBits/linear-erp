@@ -146,7 +146,10 @@ type ProcessSaleItem struct {
 	SerialNumbers     []string        `json:"serial_numbers,omitempty"`
 	Batches           []SaleBatchPick `json:"batches,omitempty"`
 	ModifierOptionIDs []string        `json:"modifier_option_ids,omitempty"`
-	OpenPrice         bool            `json:"open_price,omitempty"`
+	// Components are what one unit of a bundle was made of when it was sold;
+	// the server fills them in, and they are what leaves stock.
+	Components []SaleComponent `json:"components,omitempty"`
+	OpenPrice  bool            `json:"open_price,omitempty"`
 	// AppointmentID charges a booking on the line: the sale bills it, so
 	// completing the booking raises no invoice.
 	AppointmentID string `json:"appointment_id,omitempty"`
@@ -161,6 +164,16 @@ type SaleLineTax struct {
 	Name   string  `json:"tax_name,omitempty"`
 	Rate   float64 `json:"tax_rate"`
 	Amount float64 `json:"tax_amount"`
+}
+
+// SaleComponent is a part of a bundle a line sells: how much of it one unit
+// takes, and the batches the whole line took it from.
+type SaleComponent struct {
+	ProductID string          `json:"product_id"`
+	VariantID string          `json:"variant_id,omitempty"`
+	Name      string          `json:"product_name,omitempty"`
+	Quantity  float64         `json:"quantity"`
+	Batches   []SaleBatchPick `json:"batches,omitempty"`
 }
 
 // SaleBatchPick is a quantity taken from (or returned to) one batch.

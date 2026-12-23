@@ -111,6 +111,16 @@ type SaleStockPort interface {
 	CheckSaleStock(ctx context.Context, req StockUpdateRequest) error
 }
 
+// BatchPickPort says which batches lines leaving stock would come from when
+// nobody chooses them: earliest expiry first, for the parts of a bundle. A
+// line that names its batches keeps them, and what it takes is not offered to
+// another. The answer is per line, nil for goods not tracked by batch; it
+// moves nothing. The inventory.stock provider implements it beside
+// InventoryPort.
+type BatchPickPort interface {
+	PickBatches(ctx context.Context, req StockUpdateRequest) ([][]StockBatch, error)
+}
+
 // ---------------------------------------------------------------------------
 // inventory.lookup
 // ---------------------------------------------------------------------------

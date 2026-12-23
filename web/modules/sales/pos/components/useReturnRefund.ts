@@ -82,7 +82,10 @@ export function useReturnRefund({
 
   const picksSignature = picks
     .filter((p) => p.quantity > 0)
-    .map((p) => `${p.index}:${p.quantity}:${p.condition}:${p.restock ? 1 : 0}:${p.reason}`)
+    .map(
+      (p) =>
+        `${p.index}:${p.quantity}:${p.condition}:${p.restock ? 1 : 0}:${p.reason}:${JSON.stringify(p.units ?? null)}`,
+    )
     .join('|');
 
   useEffect(() => {

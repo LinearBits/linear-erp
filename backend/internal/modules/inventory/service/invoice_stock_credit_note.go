@@ -65,6 +65,17 @@ func (s *DefaultService) RestockCreditNote(ctx context.Context, note map[string]
 			if err != nil {
 				return err
 			}
+			invoiceID := creditedInvoiceID(note)
+			shipped, err := bundlesShippedBy(txCtx, scope, invoiceID)
+			if err != nil {
+				return err
+			}
+			if err := recordCreditedInvoice(txCtx, scope, noteID, invoiceID); err != nil {
+				return err
+			}
+			if parsed, _, err = s.expandBundles(txCtx, scope, parsed, shipped, true); err != nil {
+				return err
+			}
 			lines, err := s.stockedInvoiceLines(txCtx, scope.CompanyID, parsed, true)
 			if err != nil || len(lines) == 0 {
 				return err
@@ -74,7 +85,10 @@ func (s *DefaultService) RestockCreditNote(ctx context.Context, note map[string]
 			if err != nil {
 				return err
 			}
-			unnamed, err := s.shippedWithoutPicks(txCtx, scope, creditedInvoiceID(note))
+			if err := s.returnBundledBatches(txCtx, scope, invoiceID, lines, items); err != nil {
+				return err
+			}
+			unnamed, err := s.shippedWithoutPicks(txCtx, scope, invoiceID)
 			if err != nil {
 				return err
 			}
@@ -89,7 +103,7 @@ func (s *DefaultService) RestockCreditNote(ctx context.Context, note map[string]
 			}); err != nil {
 				return err
 			}
-			if err := s.takeSerialsBackFromInvoice(txCtx, scope, items, creditedInvoiceID(note)); err != nil {
+			if err := s.takeSerialsBackFromInvoice(txCtx, scope, items, invoiceID); err != nil {
 				return err
 			}
 			if restocked, err = s.invoiceMovements(txCtx, scope, creditNoteStockReference, noteID); err != nil {

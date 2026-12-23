@@ -63,6 +63,9 @@ func productOnCreate(_ context.Context, data map[string]any) error {
 	if err := rejectNegativePrices(data, reorderFields); err != nil {
 		return err
 	}
+	if err := keepBundleUnstocked(nil, data); err != nil {
+		return err
+	}
 	if err := guardProductTracking(nil, data); err != nil {
 		return err
 	}
@@ -106,18 +109,27 @@ func (s *DefaultService) productOnUpdate(ctx context.Context, id string, data ma
 		}
 		data["inventory_account"] = acct
 	}
+	var stored map[string]any
+	if touchesTracking(data) {
+		var err error
+		if stored, err = s.repo.Get(ctx, "Product", id); err != nil {
+			return err
+		}
+		if err := keepBundleUnstocked(stored, data); err != nil {
+			return err
+		}
+	}
 	if err := s.guardStockFields(ctx, "Product", id, data, productStockBoundFields); err != nil {
 		return err
 	}
 	if err := s.guardStockTrackingType(ctx, id, data); err != nil {
 		return err
 	}
-	if touchesTracking(data) {
-		stored, err := s.repo.Get(ctx, "Product", id)
-		if err != nil {
+	if stored != nil {
+		if err := guardProductTracking(stored, data); err != nil {
 			return err
 		}
-		if err := guardProductTracking(stored, data); err != nil {
+		if err := s.guardPartUse(ctx, id, stored, data); err != nil {
 			return err
 		}
 	}
@@ -153,6 +165,11 @@ func (s *DefaultService) variantOnUpdate(ctx context.Context, id string, data ma
 		}
 		if err := s.guardVariantTracking(ctx, stored, data); err != nil {
 			return err
+		}
+		if turnedOn(stored, data, "track_serial_numbers") {
+			if err := s.refuseSerialPart(ctx, "component_variant_id", id); err != nil {
+				return err
+			}
 		}
 	}
 	if err := s.refuseVariantMoveOverProductStock(ctx, id, data); err != nil {

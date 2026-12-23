@@ -7,6 +7,7 @@ import {
   updateEntity,
 } from '@erp-platform/api/client';
 import { loadPages } from './loadPages';
+import { measuredUnit } from './measured';
 
 /**
  * A register's start-up reads (its context, init data, the POS users),
@@ -195,11 +196,16 @@ export async function createQuickCustomer(input: QuickCustomerInput): Promise<Er
   });
 }
 
-/** One product's on-hand counts in a warehouse; `total` is undefined when it keeps none there. */
+/**
+ * One product's on-hand counts in a warehouse; `total` is undefined when it
+ * keeps none there. A bundle keeps none anywhere: its counts are how many its
+ * parts are enough for.
+ */
 export interface ProductStock {
   /** Its own stock and that of its variants together. */
   readonly total: number | undefined;
   readonly variants: Readonly<Record<string, number>>;
+  readonly bundle?: boolean | undefined;
 }
 
 /**
@@ -233,7 +239,11 @@ export async function fetchRegisterStockLevels(
   const found = new Map(
     productIds.map((id) => [
       id,
-      { total: undefined as number | undefined, variants: {} as Record<string, number> },
+      {
+        total: undefined as number | undefined,
+        variants: {} as Record<string, number>,
+        bundle: false,
+      },
     ]),
   );
   for (const row of page.rows) {
@@ -245,5 +255,40 @@ export async function fetchRegisterStockLevels(
     if (typeof variantId === 'string' && variantId)
       stock.variants[variantId] = (stock.variants[variantId] ?? 0) + qty;
   }
+  const unstocked = productIds.filter((id) => !found.get(id)?.total);
+  for (const row of await bundleSupply(warehouseId, unstocked, signal)) {
+    const stock = found.get(row.product_id);
+    if (!stock) continue;
+    if (!stock.bundle) Object.assign(stock, { total: undefined, variants: {}, bundle: true });
+    const count = measuredUnit(row.unit_of_measure) ? row.available : Math.floor(row.available);
+    if (row.variant_id) stock.variants[row.variant_id] = count;
+    else if (!row.problem) stock.total = count;
+  }
+  for (const stock of found.values())
+    if (stock.bundle) stock.total ??= Math.max(0, ...Object.values(stock.variants));
   return found;
+}
+
+interface SupplyRow {
+  readonly product_id: string;
+  readonly variant_id: string;
+  readonly bundle: boolean;
+  readonly unit_of_measure: string;
+  readonly available: number;
+  readonly problem: string;
+}
+
+/** How many of these products can be sold from their parts; those that are not bundles are left out. */
+async function bundleSupply(
+  warehouseId: string,
+  productIds: readonly string[],
+  signal: AbortSignal,
+): Promise<readonly SupplyRow[]> {
+  if (productIds.length === 0) return [];
+  const found = await callErpFunction<{ readonly items?: readonly SupplyRow[] | null } | null>(
+    'getProductSupply',
+    { warehouse_id: warehouseId, product_ids: productIds },
+    signal,
+  ).catch(() => null);
+  return (found?.items ?? []).filter((row) => row.bundle);
 }

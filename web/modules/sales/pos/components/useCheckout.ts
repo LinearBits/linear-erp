@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react';
 import { countOf } from '@erp/kit/format';
 import type { ErpRecord } from '@erp/kit/entity';
+import { linePicksText } from '@erp/kit/trackingPicks';
 import { callErpFunction } from '@erp-platform/api/client';
 import { ErpApiError } from '@erp-platform/api/http';
 import { invalidateErpResources } from '@erp-platform/api/useErpResource';
@@ -10,7 +11,13 @@ import {
   saleBlocked,
   type ApprovalNeed,
 } from '../lib/approval';
-import { itemsInCart, type CartDiscount, type CartLine, type CartTotals } from '../lib/cart';
+import {
+  itemsInCart,
+  type CartDiscount,
+  type CartLine,
+  type CartTotals,
+  type LineTracks,
+} from '../lib/cart';
 import { newIdempotencyKey, roundMoney } from '../lib/checkout';
 import { isGiftCardLine, issuedGiftCards, type IssuedGiftCard } from '../lib/giftCardSale';
 import { saleTickets } from '../lib/receiptTypes';
@@ -95,12 +102,14 @@ export function useCheckout({
   decimals,
   money,
   shortOfStock = false,
+  unitsOf,
   verifiedAge = 0,
   orderType,
   kitchen,
   onCompleted,
   onRefused,
   onAgeNeeded,
+  onTrackingNeeded,
   onSavedOffline,
 }: {
   readonly session: ErpRecord | null;
@@ -119,6 +128,8 @@ export function useCheckout({
   readonly money: (n: number) => string;
   /** The cart holds more of something than the till last saw in stock. */
   readonly shortOfStock?: boolean | undefined;
+  /** The serial numbers or batches a line takes, as the request carries them. */
+  readonly unitsOf?: ((line: CartLine) => Readonly<Record<string, unknown>>) | undefined;
   /** The age the cashier checked the buyer to have, when a line needs it. */
   readonly verifiedAge?: number | undefined;
   /** How the order is served; none on a till that serves no tables. */
@@ -131,6 +142,10 @@ export function useCheckout({
   readonly onRefused: () => void;
   /** The server asks for the buyer's age on products this till did not know of. */
   readonly onAgeNeeded?: ((productIds: readonly string[], minAge: number) => void) | undefined;
+  /** The server asks for the units of products this till did not know are tracked. */
+  readonly onTrackingNeeded?:
+    | ((productIds: readonly string[], tracks: LineTracks) => void)
+    | undefined;
   /** The sale went to the offline queue: the till moves on to the next shopper. */
   readonly onSavedOffline: () => void;
 }) {
@@ -166,7 +181,11 @@ export function useCheckout({
       ? buildCheckoutPayload({
           session,
           customer: customerId ? { id: customerId, name: customerName || 'Customer' } : null,
-          lines: lines.map((line, i) => ({ line, unitPrice: units[i] ?? 0 })),
+          lines: lines.map((line, i) => ({
+            line,
+            unitPrice: units[i] ?? 0,
+            units: unitsOf?.(line),
+          })),
           totals,
           currency,
           decimals,
@@ -263,10 +282,14 @@ export function useCheckout({
       change: summary.change,
       lines: [
         ...lines.map((l, i) => ({
-          name:
+          name: [
             l.modifiers && l.modifiers.length > 0
               ? `${l.name} (${l.modifiers.map((m) => `+${m.name}`).join(', ')})`
               : l.name,
+            linePicksText({ serial_numbers: unitsOf?.(l)['serial_numbers'] }),
+          ]
+            .filter(Boolean)
+            .join(' · '),
           quantity: l.quantity,
           ...(l.unit ? { unit: l.unit } : {}),
           amount: totals.lines[i]?.gross ?? 0,
@@ -397,6 +420,18 @@ export function useCheckout({
         if (reason === 'age_verification_required' && Array.isArray(details['product_ids'])) {
           onAgeNeeded?.(details['product_ids'].map(String), Number(details['min_age']) || 0);
         }
+        const tracks = details['tracks'];
+        if (
+          reason === 'tracking_required' &&
+          (tracks === 'serial' || tracks === 'batch') &&
+          Array.isArray(details['product_ids'])
+        ) {
+          onTrackingNeeded?.(details['product_ids'].map(String), tracks);
+        }
+      } else if (scope && isLikelyOfflineError(err) && lines.some((line) => line.tracks)) {
+        setPayError(
+          'The connection dropped. Goods with serial numbers or batches are sold only online: retry once the till is back online, or take them off the sale.',
+        );
       } else if (scope && isLikelyOfflineError(err) && lines.some(isGiftCardLine)) {
         // The server issues and loads the cards: a sale that sells one cannot wait offline.
         setPayError(

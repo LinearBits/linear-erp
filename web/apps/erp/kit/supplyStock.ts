@@ -29,6 +29,10 @@ const MOVEMENT_TYPES: Readonly<Record<string, { label: string; tone: ErpTone }>>
   transfer_in: { label: 'Transfer in', tone: 'good' },
   transfer_rollback: { label: 'Transfer cancelled', tone: 'neutral' },
   adjustment: { label: 'Adjustment', tone: 'warn' },
+  assembly_use: { label: 'Used to make items', tone: 'accent' },
+  assembly_make: { label: 'Made from parts', tone: 'good' },
+  assembly_unmake: { label: 'Making undone', tone: 'neutral' },
+  assembly_return: { label: 'Part put back', tone: 'neutral' },
 };
 
 export function movementType(type: unknown): { label: string; tone: ErpTone } {

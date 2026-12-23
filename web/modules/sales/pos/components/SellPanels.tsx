@@ -1,5 +1,6 @@
 import { chromeText, cn } from '@linearbits/sdk/ui';
 import type { ErpRecord } from '@erp/kit/entity';
+import type { LinePicks } from '@erp/kit/trackingPicks';
 import { askNote } from '../lib/approval';
 import type { CartDiscount, CartLine } from '../lib/cart';
 import { measuredUnit } from '../lib/measured';
@@ -19,7 +20,9 @@ import { SplitCheckSheet } from './SplitCheckSheet';
 import { TableFloorPanel, type SelectedTable } from './TableFloorPanel';
 import { ShiftReportSheet } from './ShiftReportSheet';
 import { isTillPanel, PanelGuard, TillPanels, type TillPanel } from './TillPanels';
+import { UnitsSheet } from './UnitsSheet';
 import type { useCheckout } from './useCheckout';
+import type { useLineUnits } from './useLineUnits';
 import type { ScannedItem } from './useScanToSale';
 import { WeightSheet } from './WeightSheet';
 
@@ -44,6 +47,8 @@ export type SellPanel =
   | { readonly kind: 'weigh'; readonly item: ScannedItem }
   | { readonly kind: 'weigh-line'; readonly key: string }
   | { readonly kind: 'modifiers'; readonly key: string }
+  /** The serial numbers or batches a line takes. */
+  | { readonly kind: 'units'; readonly key: string }
   | { readonly kind: 'cart-discount' }
   | { readonly kind: 'gift-card' }
   | { readonly kind: 'booking' }
@@ -84,6 +89,8 @@ export function SellPanels({
   onLineRemove,
   onWeighed,
   onQuantity,
+  units,
+  onPicks,
   stockOf,
   onCartDiscount,
   online = true,
@@ -115,6 +122,9 @@ export function SellPanels({
   /** Adds a product sold by weight, now that its weight is known. */
   readonly onWeighed?: ((item: ScannedItem, quantity: number) => void) | undefined;
   readonly onQuantity?: ((key: string, quantity: number) => void) | undefined;
+  /** The serial numbers and batches the lines take. */
+  readonly units?: ReturnType<typeof useLineUnits> | undefined;
+  readonly onPicks?: ((key: string, picks: LinePicks) => void) | undefined;
   readonly stockOf?:
     | ((line: Pick<CartLine, 'productId' | 'variantId'>) => number | undefined)
     | undefined;
@@ -137,7 +147,7 @@ export function SellPanels({
 }) {
   const {
     totals,
-    units,
+    units: unitPrices,
     currency,
     decimals,
     exempt,
@@ -152,6 +162,7 @@ export function SellPanels({
   const editing = panel?.kind === 'line' ? lines.find((l) => l.key === panel.key) : undefined;
   const modEditing =
     panel?.kind === 'modifiers' ? lines.find((l) => l.key === panel.key) : undefined;
+  const unitsLine = panel?.kind === 'units' ? lines.find((l) => l.key === panel.key) : undefined;
   const weighing = panel?.kind === 'weigh' ? cartLineOf(panel.item) : undefined;
   const weighingUnit = measuredUnit(weighing?.unit);
   const reweighed =
@@ -221,7 +232,7 @@ export function SellPanels({
       {editing && (
         <LineSheet
           line={editing}
-          unitPrice={units[lines.indexOf(editing)]}
+          unitPrice={unitPrices[lines.indexOf(editing)]}
           session={session}
           currency={currency}
           decimals={decimals}
@@ -259,7 +270,7 @@ export function SellPanels({
         <WeightSheet
           name={reweighed.name}
           unit={reweighedUnit}
-          unitPrice={units[lines.indexOf(reweighed)]}
+          unitPrice={unitPrices[lines.indexOf(reweighed)]}
           quantity={reweighed.quantity}
           inStock={stockOf?.(reweighed)}
           currency={currency}
@@ -275,12 +286,15 @@ export function SellPanels({
       {modEditing && (
         <ModifierSheet
           line={modEditing}
-          unitPrice={units[lines.indexOf(modEditing)]}
+          unitPrice={unitPrices[lines.indexOf(modEditing)]}
           currency={currency}
           decimals={decimals}
           onSave={(next) => onLineChange(modEditing.key, next)}
           onClose={close}
         />
+      )}
+      {unitsLine && units && onPicks && (
+        <UnitsSheet line={unitsLine} units={units} onPicks={onPicks} onClose={close} />
       )}
       {panel?.kind === 'table-floor' && onSelectTable && onClearTable && (
         <TableFloorPanel

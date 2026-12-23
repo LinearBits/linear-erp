@@ -387,6 +387,45 @@ describe('POS transaction acknowledgement', () => {
     expect(api.call.mock.calls[1]?.[1].idempotency_key).toBe(firstKey);
   });
 
+  it('sends the units a tracked line takes, prints them, and asks for those the server misses', async () => {
+    const onTrackingNeeded = vi.fn();
+    const { result, rerender } = renderHook((props) => useCheckout(props), {
+      initialProps: { ...saleProps(), onTrackingNeeded, unitsOf: () => ({}) },
+    });
+    api.call.mockRejectedValueOnce(
+      new ErpApiError('Product is sold by serial number', 400, 'validation', {
+        reason: 'tracking_required',
+        tracks: 'serial',
+        product_ids: ['p1'],
+      }),
+    );
+    await act(() => result.current.complete(tenders, summary, ''));
+    expect(onTrackingNeeded).toHaveBeenCalledWith(['p1'], 'serial');
+    rerender({
+      ...saleProps(),
+      onTrackingNeeded,
+      unitsOf: () => ({ serial_numbers: ['SN-1'] }),
+    });
+    api.call.mockResolvedValueOnce({ sale_id: 'sale-1', total: 10 });
+    await act(() => result.current.complete(tenders, summary, ''));
+    expect(api.call.mock.calls[1]?.[1].items).toMatchObject([
+      { product_id: 'p1', serial_numbers: ['SN-1'] },
+    ]);
+    expect(result.current.receipt?.lines[0]?.name).toBe('Product · Serial SN-1');
+  });
+
+  it('never queues tracked goods offline: a dropped connection says so and keeps the key', async () => {
+    const props = saleProps();
+    const { result } = renderHook(() =>
+      useCheckout({ ...props, lines: [{ ...props.lines[0]!, tracks: 'serial' }] }),
+    );
+    api.call.mockRejectedValueOnce(new TypeError('Failed to fetch'));
+    await act(() => result.current.complete(tenders, summary, ''));
+    expect(result.current.payError).toMatch(/serial numbers or batches are sold only online/);
+    expect(props.onSavedOffline).not.toHaveBeenCalled();
+    expect(result.current.unsettled).toBe(true);
+  });
+
   it("shows a new card's PIN once, from memory: not on the receipt, in storage, or after the next sale", async () => {
     const stored = new Map<string, string>();
     vi.stubGlobal('localStorage', {

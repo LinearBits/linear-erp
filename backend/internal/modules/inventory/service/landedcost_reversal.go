@@ -305,7 +305,12 @@ func (e *LandedCostEngine) stockLeftSince(ctx context.Context, resolved tenant.R
 		quantity := conv.ToFloat64(movement["quantity"])
 		before := roundScale4(onHand - quantity)
 		switch movement["movement_type"] {
-		case "transfer_out", "transfer_in", "transfer_rollback", "void_reversal", "return_restock":
+		case "transfer_out", "transfer_in", "transfer_rollback", "void_reversal", "return_restock", assemblyReturn:
+		case assemblyUnmake:
+			// The made units leave without the share they took on.
+			if onHand > 0 {
+				perUnit *= before / onHand
+			}
 		default:
 			if quantity > 0 && before <= 0 {
 				perUnit = 0

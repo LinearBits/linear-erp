@@ -209,6 +209,28 @@ func TestGetSaleReceipt_WeighedGoodsSayTheirUnit(t *testing.T) {
 	}
 }
 
+func TestGetSaleReceipt_NamesTheSerialNumbersSold(t *testing.T) {
+	h, _ := newReceiptHarness(t, permissiveAuthPort{})
+	ctx := testutil.ScopedContext(t, "t1", "c1", "u1", "manager")
+	sale := listRows(t, h, "Sale", map[string]any{"id": "s1"})[0]
+	sale["items"] = []any{map[string]any{
+		"product_id": "p1", "product_name": "Phone", "quantity": 2, "unit_price": 50, "line_total": 100,
+		"notes": "Blue case", "serial_numbers": []any{"SN-1", "SN-2"},
+	}}
+	for language, want := range map[string]string{
+		"en": "Blue case · Serial no. SN-1, SN-2",
+		"ar": "Blue case · الرقم التسلسلي SN-1, SN-2",
+	} {
+		html, err := h.svc.renderSaleReceipt(ctx, h.svc.Repo(), sale, issuedReceipt{language: language})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !strings.Contains(html, want) {
+			t.Errorf("%s receipt lacks %q", language, want)
+		}
+	}
+}
+
 func TestGetSaleReceipt_SellerDetailsAndNothingIssued(t *testing.T) {
 	h, _ := newReceiptHarness(t, permissiveAuthPort{})
 	ctx := testutil.ScopedContext(t, "t1", "c1", "u1", "manager")

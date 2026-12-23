@@ -42,6 +42,8 @@ var salesManifest = pluginkit.New("sales").
 		pluginkit.Capability(plugincaps.CapFinanceLookup),
 		pluginkit.Capability(plugincaps.CapInventoryLookup),
 		pluginkit.Capability(plugincaps.CapInventoryStock),
+		// What the bundles on a sale are made of.
+		pluginkit.Capability(plugincaps.CapCatalogStockFacts),
 		// A confirmed sales order holds its stock until it is delivered,
 		// invoiced or cancelled; a delivery takes its goods out.
 		pluginkit.Capability(plugincaps.CapSalesOrderStock),

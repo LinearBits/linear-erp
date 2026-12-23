@@ -4,10 +4,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { fetchRegisterStockLevels } from './posRegisterApi';
 import { refreshRegisterStock, useRegisterStock } from './useRegisterStock';
 
-const api = vi.hoisted(() => ({ list: vi.fn() }));
+const api = vi.hoisted(() => ({ list: vi.fn(), call: vi.fn() }));
 vi.mock('@erp-platform/api/client', () => ({
   listEntities: api.list,
-  callErpFunction: vi.fn(),
+  callErpFunction: api.call,
   createEntity: vi.fn(),
   getEntity: vi.fn(),
   updateEntity: vi.fn(),
@@ -37,6 +37,7 @@ beforeEach(() => {
     const hasMore = p.page * p.size < hits.length;
     return { items, total: hits.length, page: p.page, size: p.size, hasMore };
   });
+  api.call.mockReset().mockResolvedValue({ items: [] });
   rows = Array.from({ length: 3000 }, (_, i) => [`p${i}`, null, i]);
 });
 afterEach(() => vi.useRealTimers());
@@ -118,6 +119,60 @@ describe('useRegisterStock', () => {
     rerender({ warehouse: 'w2', shown: ['p7'], cart: [] });
     expect(result.current.byProduct).toEqual({});
     await waitFor(() => expect(result.current.byProduct['p7']).toBe(70));
+  });
+
+  it('counts a bundle by its parts, and again when a part or the bundle is sold', async () => {
+    rows = [['tea', null, 10]];
+    const supply = (available: number) => ({
+      items: [
+        { product_id: 'box', variant_id: '', bundle: true, unit_of_measure: '', available },
+        { product_id: 'cake', variant_id: '', bundle: false, unit_of_measure: '', available: 2 },
+      ],
+    });
+    api.call.mockResolvedValue(supply(5.3333));
+    const { result } = render(['box', 'tea', 'cake'], []);
+    await waitFor(() => expect(result.current.byProduct).toEqual({ box: 5, tea: 10 }));
+    expect(api.call.mock.calls[0]?.slice(0, 2)).toEqual([
+      'getProductSupply',
+      { warehouse_id: 'w1', product_ids: ['box', 'cake'] },
+    ]);
+    expect(result.current.stockOf({ productId: 'box', variantId: 'large' })).toBe(5);
+    expect(result.current.stockOf({ productId: 'tea', variantId: 'green' })).toBeUndefined();
+
+    rows = [['tea', null, 9]];
+    api.call.mockResolvedValue(supply(4.5));
+    act(() => refreshRegisterStock(['tea']));
+    await waitFor(() => expect(result.current.byProduct).toEqual({ box: 4, tea: 9 }));
+    rows = [['tea', null, 7]];
+    api.call.mockResolvedValue(supply(3.5));
+    act(() => refreshRegisterStock(['box']));
+    await waitFor(() => expect(result.current.byProduct).toEqual({ box: 3, tea: 7 }));
+  });
+
+  it('gives a bundle with no parts none to sell, and a size its own count', async () => {
+    rows = [];
+    api.call.mockResolvedValue({
+      items: [
+        {
+          product_id: 'box',
+          variant_id: '',
+          bundle: true,
+          available: 0,
+          problem: 'has no parts yet',
+        },
+        { product_id: 'box', variant_id: 'large', bundle: true, available: 3, problem: '' },
+        {
+          product_id: 'empty',
+          variant_id: '',
+          bundle: true,
+          available: 0,
+          problem: 'has no parts yet',
+        },
+      ],
+    });
+    const { result } = render(['box', 'empty']);
+    await waitFor(() => expect(result.current.byProduct).toEqual({ box: 3, empty: 0 }));
+    expect(result.current.byVariant).toEqual({ large: 3 });
   });
 
   it('reads a count older than a minute again when the cart changes', async () => {

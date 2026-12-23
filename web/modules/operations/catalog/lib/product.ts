@@ -10,16 +10,25 @@ export const PRODUCT_TYPES = [
   { value: 'variant', label: 'Has variants' },
   { value: 'service', label: 'Service' },
   { value: 'digital', label: 'Digital' },
+  { value: 'bundle', label: 'Bundle or recipe' },
 ] as const;
 
 export function productTypeLabel(type: unknown): string {
   return PRODUCT_TYPES.find((t) => t.value === type)?.label ?? 'Standard';
 }
 
-/** Products that hold stock: services and digital goods do not. */
+const NO_STOCK_TYPES: readonly string[] = ['service', 'digital', 'bundle'];
+
+/** Products that hold stock: services and digital goods do not, and a bundle's parts do. */
 export function holdsStock(product: ErpRecord): boolean {
-  const type = str(product['product_type']);
-  return product['track_inventory'] !== false && type !== 'service' && type !== 'digital';
+  return (
+    product['track_inventory'] !== false && !NO_STOCK_TYPES.includes(str(product['product_type']))
+  );
+}
+
+/** One priced thing sold from its parts: a gift box, a combo, a recipe. */
+export function isBundle(product: ErpRecord): boolean {
+  return str(product['product_type']) === 'bundle';
 }
 
 export type PricingMode = 'same' | 'extra' | 'fixed';
@@ -312,6 +321,7 @@ export function purchasesBySupplier(
 export const PRODUCT_TABS = [
   { value: '', label: 'Overview' },
   { value: 'variants', label: 'Variants' },
+  { value: 'parts', label: 'Made of' },
   { value: 'stock', label: 'Stock' },
   { value: 'movements', label: 'Movements' },
   { value: 'suppliers', label: 'Suppliers' },

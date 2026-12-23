@@ -393,7 +393,7 @@ func planImportStock(
 	if item.TrackInventory != nil {
 		track = *item.TrackInventory
 	}
-	if strings.EqualFold(strings.TrimSpace(item.ProductType), "service") || strings.EqualFold(strings.TrimSpace(item.ProductType), "digital") {
+	if stocklessProductTypes[strings.ToLower(strings.TrimSpace(item.ProductType))] {
 		track = false
 	}
 
@@ -485,7 +485,7 @@ func buildProductImportPayload(item types.ProductImportItem, companyID, category
 		payload["track_inventory"] = *item.TrackInventory
 	} else if isCreate {
 		pt := strings.ToLower(strings.TrimSpace(item.ProductType))
-		payload["track_inventory"] = pt != "service" && pt != "digital"
+		payload["track_inventory"] = !stocklessProductTypes[pt]
 	}
 	if item.AvailableInPOS != nil {
 		payload["available_in_pos"] = *item.AvailableInPOS

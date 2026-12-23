@@ -522,6 +522,7 @@ export function useTillPricing({
     warehouseId,
     stockByProduct: stock.byProduct,
     stockByVariant: stock.byVariant,
+    stockOf: stock.stockOf,
     customerName: customerId && customer.data ? pickRecordLabel(customer.data) : '',
     storeCreditBalance,
     /** What the customer owes and may still charge, or null when they may not buy on account. */

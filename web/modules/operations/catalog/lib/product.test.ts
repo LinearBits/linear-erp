@@ -45,6 +45,8 @@ describe('catalog product helpers', () => {
     expect(holdsStock({ product_type: 'standard' })).toBe(true);
     expect(holdsStock({ product_type: 'service' })).toBe(false);
     expect(holdsStock({ track_inventory: false })).toBe(false);
+    expect(holdsStock({ product_type: 'bundle', track_inventory: true })).toBe(false);
+    expect(productTypeLabel('bundle')).toBe('Bundle or recipe');
     expect(productTypeLabel('variant')).toBe('Has variants');
     expect(productTypeLabel('odd')).toBe('Standard');
   });
