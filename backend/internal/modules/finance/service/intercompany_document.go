@@ -445,9 +445,11 @@ func sisterBillItems(lines []invoiceLine, invoice map[string]any, decimals int) 
 // sisterTaxRate is the rate the seller charged on a line, all its taxes
 // together.
 func sisterTaxRate(l invoiceLine) float64 {
-	var rate float64
-	for _, t := range l.Taxes {
-		rate += t.Rate
+	rate := l.ChargedRate
+	if rate == 0 {
+		for _, t := range l.Taxes {
+			rate += t.Rate
+		}
 	}
 	if rate == 0 && l.TaxAmount > 0 && l.Subtotal > 0 {
 		rate = math.Round(l.TaxAmount/l.Subtotal*1e4) / 100

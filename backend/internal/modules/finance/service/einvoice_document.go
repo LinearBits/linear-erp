@@ -187,6 +187,10 @@ func einvoiceLine(item, product map[string]any, d int) (line einvoice.Line, aske
 	tax := conv.ToFloat64(conv.FirstNonNil(item["tax_amount"], item["tax_total"]))
 	line.Tax = money.ToMinor(tax, d)
 	line.Taxes = splitTaxes(item, d)
+	// A till keeps the rate as the line's tax_rate.
+	if rate := conv.ToFloat64(conv.FirstNonNil(item["charged_rate"], item["tax_rate"])); line.Taxes == nil && rate > 0 && line.Tax > 0 {
+		line.Taxes = []einvoice.Tax{{Rate: rate, Amount: line.Tax}}
+	}
 
 	if till = item["line_total"] != nil && item["discount_total"] != nil && item["subtotal"] == nil; till {
 		line.Net = money.ToMinor(conv.ToFloat64(item["line_total"]), d)
