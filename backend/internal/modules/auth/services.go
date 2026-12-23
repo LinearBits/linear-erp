@@ -167,7 +167,7 @@ func NewServices(deps pluginkit.ServiceDeps, userRepo authrepo.UserRepository, o
 	s.MFA = mfa.NewService(mfa.Deps{
 		Users:       userRepo,
 		Preferences: s.Preferences,
-		Secrets:     secretbox.New(deps.Config.EncryptionKey, "mfa-secrets"),
+		Secrets:     secretbox.NewWithRotation(deps.Config.EncryptionKey, deps.Config.EncryptionKeysPrevious, "mfa-secrets"),
 		Steps:       o.totpSteps,
 		Audit:       auditWriter,
 	})
@@ -218,7 +218,7 @@ func NewServices(deps pluginkit.ServiceDeps, userRepo authrepo.UserRepository, o
 		HR:            hrLookup,
 		Registry:      deps.Registry,
 
-		PINFingerprintKey: secretbox.DeriveKey(deps.Config.EncryptionKey, credentials.PINFingerprintPurpose),
+		PINFingerprintKeys: secretbox.DeriveKeys(deps.Config.EncryptionKey, deps.Config.EncryptionKeysPrevious, credentials.PINFingerprintPurpose),
 	})
 	s.Users = users.NewService(users.Deps{
 		Users:         userRepo,

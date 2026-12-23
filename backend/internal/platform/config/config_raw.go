@@ -1,14 +1,11 @@
 package config
 
 import (
-	"encoding/hex"
 	"fmt"
 	"strings"
 	"time"
 
 	"github.com/caarlos0/env/v11"
-
-	"github.com/LinearBits/linear-erp/internal/platform/secretbox"
 )
 
 // configRaw maps environment variables to scalar types (github.com/caarlos0/env/v11).
@@ -144,6 +141,7 @@ type configRaw struct {
 	OIDCProviderLabel             string `env:"OIDC_PROVIDER_LABEL"                envDefault:"SSO"`
 	OIDCTrustProviderEmail        bool   `env:"OIDC_TRUST_PROVIDER_EMAIL"          envDefault:"false"`
 	EncryptionKey                 string `env:"APP_ENCRYPTION_KEY"`
+	EncryptionKeysPrevious        string `env:"APP_ENCRYPTION_KEY_PREVIOUS"`
 	TavilyAPIKey                  string `env:"TAVILY_API_KEY"                     envDefault:""`
 	DiscordBotToken               string `env:"DISCORD_BOT_TOKEN"                  envDefault:""`
 	TelegramBotToken              string `env:"TELEGRAM_BOT_TOKEN"                 envDefault:""`
@@ -198,25 +196,10 @@ func parseConfigFromEnv() (Config, error) {
 		return Config{}, fmt.Errorf("env parse: %w", err)
 	}
 	cfg := raw.asConfig()
-	key, err := parseEncryptionKey(raw.EncryptionKey)
-	if err != nil {
+	if err := cfg.setEncryptionKeys(&raw); err != nil {
 		return Config{}, err
 	}
-	cfg.EncryptionKey = key
 	return cfg, nil
-}
-
-// parseEncryptionKey decodes APP_ENCRYPTION_KEY: 32 random bytes as 64 hex
-// characters (openssl rand -hex 32). Every environment requires it.
-func parseEncryptionKey(raw string) ([]byte, error) {
-	if raw == "" {
-		return nil, fmt.Errorf("APP_ENCRYPTION_KEY is required (generate with: openssl rand -hex 32)")
-	}
-	key, err := hex.DecodeString(raw)
-	if err != nil || len(key) != secretbox.KeySize {
-		return nil, fmt.Errorf("APP_ENCRYPTION_KEY must be %d bytes as %d hex characters (openssl rand -hex 32)", secretbox.KeySize, 2*secretbox.KeySize)
-	}
-	return key, nil
 }
 
 func (raw *configRaw) asConfig() Config {

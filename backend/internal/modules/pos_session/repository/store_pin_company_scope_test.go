@@ -104,7 +104,7 @@ func (f *fakeTillStaff) UserIDByBadge(_ context.Context, tenantID, companyID, ba
 	return f.badgeUserID, nil
 }
 
-func (f *fakeTillStaff) UserIDByPINFingerprint(_ context.Context, _, _, _ string) (string, error) {
+func (f *fakeTillStaff) UserIDByPINFingerprint(context.Context, string, string, []string) (string, error) {
 	return "", nil
 }
 

@@ -86,8 +86,8 @@ func (s *service) identifyAtTill(
 	// Fast PIN-only quick sign-in: locate the unique company-scoped employee
 	// via the keyed HMAC fingerprint, guarded by a per-device attempt limit.
 	if userID == "" {
-		fp := platformidentity.PINFingerprint(s.pinFingerprintKey, tenantID, trimmedPIN)
-		if fp == "" {
+		fingerprints := platformidentity.PINFingerprints(s.pinFingerprintKeys, tenantID, trimmedPIN)
+		if len(fingerprints) == 0 {
 			return nil, apperr.BadRequest("one of user_id or badge_id is required")
 		}
 		if err := s.store.BeginPINAttempt(ctx, tenantID, devicePINKey); err != nil {
@@ -97,7 +97,7 @@ func (s *service) identifyAtTill(
 			_ = logPOSSessionError(ctx, "pos_session.login.device_attempt_count_failed", operation, "begin_device_pin_attempt", err)
 			return nil, apperr.ServiceUnavailable("PIN login is temporarily unavailable")
 		}
-		resolvedUID, resolveErr := s.store.ResolveUserIDByPINFingerprint(ctx, tenantID, device.CompanyID, fp)
+		resolvedUID, resolveErr := s.store.ResolveUserIDByPINFingerprint(ctx, tenantID, device.CompanyID, fingerprints)
 		if resolveErr != nil {
 			return nil, logPOSSessionError(ctx, "pos_session.pin.resolve_failed", operation, "resolve_pin_fingerprint", resolveErr)
 		}

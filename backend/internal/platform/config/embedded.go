@@ -132,11 +132,9 @@ func LoadEmbedded(opts EmbeddedOptions) (Config, error) {
 	if strings.TrimSpace(raw.EncryptionKey) == "" {
 		return Config{}, fmt.Errorf("APP_ENCRYPTION_KEY is required in %s (generate with: openssl rand -hex 32)", cfg.AppEnv)
 	}
-	key, err := parseEncryptionKey(raw.EncryptionKey)
-	if err != nil {
+	if err := cfg.setEncryptionKeys(&raw); err != nil {
 		return Config{}, err
 	}
-	cfg.EncryptionKey = key
 
 	// In unified mode Redis remains optional unless REDIS_REQUIRED=true is
 	// explicitly set in the environment (Redis is still used automatically when

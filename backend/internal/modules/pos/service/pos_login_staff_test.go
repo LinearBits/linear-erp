@@ -187,7 +187,7 @@ func (tillStaffPINs) UserIDByBadge(context.Context, string, string, string) (str
 	return "", nil
 }
 
-func (tillStaffPINs) UserIDByPINFingerprint(context.Context, string, string, string) (string, error) {
+func (tillStaffPINs) UserIDByPINFingerprint(context.Context, string, string, []string) (string, error) {
 	return "", nil
 }
 

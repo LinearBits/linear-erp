@@ -54,7 +54,7 @@ func TestLastWorkingDayEndsTillAccess(t *testing.T) {
 		byBadge, err := port.UserIDByBadge(ctx, tenantID, companyID, "B-1")
 		require.NoError(t, err)
 		require.Equal(t, want, byBadge, tc.at)
-		byPIN, err := port.UserIDByPINFingerprint(ctx, tenantID, companyID, "fp-1")
+		byPIN, err := port.UserIDByPINFingerprint(ctx, tenantID, companyID, []string{"fp-under-the-new-key", "fp-1"})
 		require.NoError(t, err)
 		require.Equal(t, want, byPIN, tc.at)
 		roster, err := port.TillStaff(ctx, plugincaps.TillStaffQuery{TenantID: tenantID, CompanyID: companyID})

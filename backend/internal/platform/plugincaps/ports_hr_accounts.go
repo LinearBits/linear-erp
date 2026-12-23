@@ -129,8 +129,9 @@ type HRTillStaffPort interface {
 	// badgeID in the company; "" when there is none.
 	UserIDByBadge(ctx context.Context, tenantID, companyID, badgeID string) (string, error)
 	// UserIDByPINFingerprint returns the account linked to the live employee
-	// whose company-scoped PIN fingerprint matches; "" when there is none.
-	UserIDByPINFingerprint(ctx context.Context, tenantID, companyID, fingerprint string) (string, error)
+	// whose company-scoped PIN fingerprint is one of fingerprints (one PIN
+	// under each server key); "" when there is none, or more than one.
+	UserIDByPINFingerprint(ctx context.Context, tenantID, companyID string, fingerprints []string) (string, error)
 	// RecordTillSignIn notes that the employee signed in at a till now.
 	RecordTillSignIn(ctx context.Context, tenantID, employeeID string) error
 }

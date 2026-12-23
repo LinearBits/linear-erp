@@ -462,8 +462,11 @@ func (s *Service) ChangeEmployeePINDirect(ctx context.Context, employeeID, curre
 		)
 	}
 	var fingerprint any
-	if fp := pinFingerprint(s.pinKey, tenant.FromContext(ctx).TenantID, newPIN); fp != "" {
-		fingerprint = fp
+	if fps := identity.PINFingerprints(s.pinKeys, tenant.FromContext(ctx).TenantID, newPIN); len(fps) > 0 {
+		fingerprint = fps[0]
+		if err := s.refusePINUnderOlderKey(ctx, employeeID, fps[1:]); err != nil {
+			return err
+		}
 	}
 	updated, err := s.crud.Update(ctx, "Employee", employeeID, map[string]any{
 		"pos_pin_hash":        string(hash),

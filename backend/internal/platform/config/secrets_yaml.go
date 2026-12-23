@@ -22,9 +22,10 @@ var yamlKeyToEnv = map[string]string{
 	"database_url":      "DATABASE_URL",
 
 	// Auth
-	"jwt_secret":          "JWT_SECRET",
-	"jwt_secret_previous": "JWT_SECRET_PREVIOUS",
-	"app_encryption_key":  "APP_ENCRYPTION_KEY",
+	"jwt_secret":                  "JWT_SECRET",
+	"jwt_secret_previous":         "JWT_SECRET_PREVIOUS",
+	"app_encryption_key":          "APP_ENCRYPTION_KEY",
+	"app_encryption_key_previous": "APP_ENCRYPTION_KEY_PREVIOUS",
 
 	// Redis
 	"redis_password": "REDIS_PASSWORD",

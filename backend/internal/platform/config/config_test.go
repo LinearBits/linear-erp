@@ -583,6 +583,30 @@ func TestLoadRequiresEncryptionKey(t *testing.T) {
 	}
 }
 
+func TestPreviousEncryptionKeys(t *testing.T) {
+	old, older := strings.Repeat("ab", 32), strings.Repeat("cd", 32)
+	load := func(previous string) (Config, error) {
+		clearEnv(t)
+		t.Setenv("JWT_SECRET", "test-secret")
+		t.Setenv("APP_ENCRYPTION_KEY_PREVIOUS", previous)
+		return Load()
+	}
+	cfg, err := load(" " + old + ", " + older + " ,")
+	if err != nil || len(cfg.EncryptionKeysPrevious) != 2 || cfg.EncryptionKeysPrevious[0][0] != 0xab {
+		t.Fatalf("two previous keys: got %d, err=%v", len(cfg.EncryptionKeysPrevious), err)
+	}
+	if cfg, err = load(""); err != nil || len(cfg.EncryptionKeysPrevious) != 0 {
+		t.Fatalf("none: got %d, err=%v", len(cfg.EncryptionKeysPrevious), err)
+	}
+	for name, raw := range map[string]string{
+		"not hex": "nope", "too short": "abab", "the current key again": testEncryptionKeyHex, "one twice": old + "," + old,
+	} {
+		if _, err := load(raw); err == nil || !strings.Contains(err.Error(), "APP_ENCRYPTION_KEY_PREVIOUS") {
+			t.Errorf("%s: err = %v, want a refusal that names the setting", name, err)
+		}
+	}
+}
+
 func TestLoadRequiresDatabaseURL(t *testing.T) {
 	os.Clearenv()
 	t.Setenv("APP_ENV", "development")

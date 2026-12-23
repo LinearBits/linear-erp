@@ -6,13 +6,12 @@ package identity
 
 import (
 	"context"
-	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 
 	"github.com/google/uuid"
-	"github.com/jackc/pgx/v5"
 
 	"github.com/LinearBits/linear-erp/internal/adapters/repository/postgres"
 	"github.com/LinearBits/linear-erp/internal/modules/hr/types"
@@ -256,42 +255,54 @@ func (p *Port) RecordTillSignIn(ctx context.Context, tenantID, employeeID string
 // signs no one in: only a working employee's badge resolves, as on the till
 // roster (TillStaff).
 func (p *Port) UserIDByBadge(ctx context.Context, tenantID, companyID, badgeID string) (string, error) {
-	return p.workingUserID(ctx, "badge_id", tenantID, companyID, badgeID)
+	return p.workingUserID(ctx, "badge_id", tenantID, companyID, []string{badgeID})
 }
 
 // UserIDByPINFingerprint implements plugincaps.HRTillStaffPort. PIN
 // fingerprints are unique per company among working employees
 // (employees_pos_pin_fingerprint_uidx); a leaver's fingerprint is cleared on
 // exit and filtered here as well.
-func (p *Port) UserIDByPINFingerprint(ctx context.Context, tenantID, companyID, fingerprint string) (string, error) {
-	return p.workingUserID(ctx, "pos_pin_fingerprint", tenantID, companyID, fingerprint)
+func (p *Port) UserIDByPINFingerprint(ctx context.Context, tenantID, companyID string, fingerprints []string) (string, error) {
+	return p.workingUserID(ctx, "pos_pin_fingerprint", tenantID, companyID, fingerprints)
 }
 
 // workingUserID is the account of the working employee whose credential column
-// holds value: their status works a till and their last working day, if any,
-// has not passed.
-func (p *Port) workingUserID(ctx context.Context, column, tenantID, companyID, value string) (string, error) {
-	if value == "" || companyID == "" {
+// holds one of values: their status works a till and their last working day, if
+// any, has not passed. Two people matching is nobody: a credential that does not
+// say who it is signs no one in.
+func (p *Port) workingUserID(ctx context.Context, column, tenantID, companyID string, values []string) (string, error) {
+	values = slices.DeleteFunc(slices.Clone(values), func(v string) bool { return v == "" })
+	if len(values) == 0 || companyID == "" {
 		return "", nil
 	}
 	ctx = postgres.ReadQueryCtx(ctx, p.pool)
-	var userID, timezone string
-	var lastDay *time.Time
-	var leaving bool
-	err := postgres.Querier(ctx, p.pool).QueryRow(ctx, `SELECT COALESCE(user_id,''), termination_date, leaving_status IS NOT NULL, `+companyTimezoneSQL+`
+	rows, err := postgres.Querier(ctx, p.pool).Query(ctx, `SELECT COALESCE(user_id,''), termination_date, leaving_status IS NOT NULL, `+companyTimezoneSQL+`
 		FROM employees
-		WHERE `+column+` = $1 AND tenant_id = $2 AND company_id = $3 AND deleted_at IS NULL
+		WHERE `+column+` = ANY($1::text[]) AND tenant_id = $2 AND company_id = $3 AND deleted_at IS NULL
 			AND NOT COALESCE(archived, false)
 			AND `+platformidentity.EmploymentWorksTillSQL("employment_status")+`
-		LIMIT 1`, value, tenantID, companyID).Scan(&userID, &lastDay, &leaving, &timezone)
+		LIMIT $4`, values, tenantID, companyID, len(values)+1)
 	if err != nil {
-		if errors.Is(err, pgx.ErrNoRows) {
-			return "", nil
-		}
 		return "", err
 	}
-	if _, over := p.employmentEnd(lastDay, leaving, timezone); over {
+	defer rows.Close()
+	found, people := "", 0
+	for rows.Next() {
+		var userID, timezone string
+		var lastDay *time.Time
+		var leaving bool
+		if err := rows.Scan(&userID, &lastDay, &leaving, &timezone); err != nil {
+			return "", err
+		}
+		if _, over := p.employmentEnd(lastDay, leaving, timezone); !over {
+			found, people = userID, people+1
+		}
+	}
+	if err := rows.Err(); err != nil {
+		return "", err
+	}
+	if people > 1 {
 		return "", nil
 	}
-	return userID, nil
+	return found, nil
 }

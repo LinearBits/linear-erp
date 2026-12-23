@@ -8,9 +8,10 @@ type SecretCrypto struct {
 	box *secretbox.Box
 }
 
-// NewSecretCrypto builds the helper from the application encryption key.
-func NewSecretCrypto(appKey []byte) *SecretCrypto {
-	return &SecretCrypto{box: secretbox.New(appKey, "workflow-secrets")}
+// NewSecretCrypto builds the helper from the application encryption key and the
+// keys it replaces, which still open what they sealed.
+func NewSecretCrypto(appKey []byte, previousKeys ...[]byte) *SecretCrypto {
+	return &SecretCrypto{box: secretbox.NewWithRotation(appKey, previousKeys, "workflow-secrets")}
 }
 
 // Encrypt seals plaintext for companyID.

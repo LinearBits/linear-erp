@@ -38,10 +38,10 @@ func (s *Store) ResolveUserIDByBadge(ctx context.Context, tenantID, companyID, b
 
 // ResolveUserIDByPINFingerprint looks up the user_id whose company-scoped PIN
 // fingerprint matches (HR's, through hr.till_staff). Returns ("", nil) when
-// not found, when company or fingerprint is empty, or when HR is unavailable.
-func (s *Store) ResolveUserIDByPINFingerprint(ctx context.Context, tenantID, companyID, fingerprint string) (string, error) {
+// not found, when company or fingerprints are empty, or when HR is unavailable.
+func (s *Store) ResolveUserIDByPINFingerprint(ctx context.Context, tenantID, companyID string, fingerprints []string) (string, error) {
 	ctx = postgres.ReadQueryCtx(ctx, s.Db)
-	if fingerprint == "" || companyID == "" || s.Staff == nil {
+	if len(fingerprints) == 0 || companyID == "" || s.Staff == nil {
 		return "", nil
 	}
 	staff, ok, err := s.Staff(ctx)
@@ -51,7 +51,7 @@ func (s *Store) ResolveUserIDByPINFingerprint(ctx context.Context, tenantID, com
 	if !ok {
 		return "", nil
 	}
-	userID, err := staff.UserIDByPINFingerprint(ctx, tenantID, companyID, fingerprint)
+	userID, err := staff.UserIDByPINFingerprint(ctx, tenantID, companyID, fingerprints)
 	if err != nil {
 		return "", fmt.Errorf("pos: resolve pin fingerprint: %w", err)
 	}

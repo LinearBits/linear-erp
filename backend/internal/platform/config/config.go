@@ -79,19 +79,22 @@ type Config struct {
 	// --- Auth ---
 	// EncryptionKey (APP_ENCRYPTION_KEY) is the 32-byte root of every
 	// at-rest secret key and non-JWT signing key; see package secretbox.
-	EncryptionKey         []byte
-	CORSOrigins           []string
-	JWTSecret             string
-	JWTPrivateKey         string
-	JWTPublicKey          string
-	JWTPrivateKeyPrevious string
-	JWTPublicKeyPrevious  string
-	JWTSecretPrevious     string // optional; when set with JWTKeyID*, enables HS256 key rotation
-	FilesSigningKey       string // optional; signs public file URLs (falls back to JWT_SECRET)
-	JWTKeyID              string // kid for JWT_SECRET (new tokens)
-	JWTKeyIDPrevious      string // kid for JWT_SECRET_PREVIOUS
-	JWTExpiryHours        int
-	FunctionRateLimitRPM  map[string]int // optional per-function /functions/{fn} overrides (req/min)
+	EncryptionKey []byte
+	// EncryptionKeysPrevious (APP_ENCRYPTION_KEY_PREVIOUS) are the keys that
+	// still open what EncryptionKey did not seal, while the key is replaced.
+	EncryptionKeysPrevious [][]byte
+	CORSOrigins            []string
+	JWTSecret              string
+	JWTPrivateKey          string
+	JWTPublicKey           string
+	JWTPrivateKeyPrevious  string
+	JWTPublicKeyPrevious   string
+	JWTSecretPrevious      string // optional; when set with JWTKeyID*, enables HS256 key rotation
+	FilesSigningKey        string // optional; signs public file URLs (falls back to JWT_SECRET)
+	JWTKeyID               string // kid for JWT_SECRET (new tokens)
+	JWTKeyIDPrevious       string // kid for JWT_SECRET_PREVIOUS
+	JWTExpiryHours         int
+	FunctionRateLimitRPM   map[string]int // optional per-function /functions/{fn} overrides (req/min)
 
 	// --- Rate limiting ---
 	RateLimitPerMin int

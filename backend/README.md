@@ -176,6 +176,7 @@ Prepare the native library first with `make backend-native` from the repository 
 | `gen-entity-schemas` | Writes `docs/entity-schemas.json` from a migrated database. |
 | `outbox-dlq` | Lists or replays domain events that could not be delivered: `--list`, `--replay <id>`, `--replay-all`. |
 | `script-runner` | Runs one tenant script in its own process, so a script that uses too much memory cannot stop the API. |
+| `rekey-secrets` | Seals stored secrets and till PINs under a new `APP_ENCRYPTION_KEY`. Counts only, until `--apply`. Runbook: the host's [key rotation](https://github.com/LinearBits/linear-bits/blob/main/docs/SECRETS_ENCRYPTION_KEY_ROTATION.md#erp-key). |
 | `mcp` | A Model Context Protocol server for inspecting a local database. Read-only unless `MCP_ALLOW_WRITES=1`. |
 | `healthcheck` | Calls `/healthz` on the local port. Used by container health checks. |
 | `check-module-symmetry` | Compares each module with the layout expected of its tier in `internal/platform/symmetry/module_tiers.json`. |

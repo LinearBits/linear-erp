@@ -176,7 +176,7 @@ func (s *service) CashierBundle(ctx context.Context, deviceToken string, clientI
 		TenantID:        device.TenantID,
 		IssuedAt:        time.Now().Unix(),
 		TTLSeconds:      int64((7 * 24 * time.Hour).Seconds()),
-		QuickPinEnabled: len(s.pinFingerprintKey) > 0,
+		QuickPinEnabled: len(s.pinFingerprintKeys) > 0,
 		ClockEnabled:    clockEnabled,
 		Cashiers:        items,
 	}, nil

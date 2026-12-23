@@ -191,3 +191,31 @@ func TestConsumeSecondPerson(t *testing.T) {
 		}
 	}
 }
+
+// Two servers of one deployment run different keys for a moment while the key
+// is replaced: an approval given at one must hold at the other.
+func TestApprovalSignedUnderAPreviousSecret(t *testing.T) {
+	t.Cleanup(func() { SetSigningSecret("test-secret") })
+	now := time.Now()
+	SetSigningSecret("old")
+	token, err := Issue("mgr", "t1", "c1", Binding{Action: ActionVoidSale}, now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	SetSigningSecret("new")
+	if _, err := Verify(token, "t1", "c1", now); !errors.Is(err, ErrInvalid) {
+		t.Fatalf("a secret the server does not have: err = %v, want ErrInvalid", err)
+	}
+	SetSigningSecret("new", "old")
+	if _, err := Verify(token, "t1", "c1", now); err != nil {
+		t.Fatalf("a token under the previous secret: %v", err)
+	}
+	fresh, err := Issue("mgr", "t1", "c1", Binding{Action: ActionVoidSale}, now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	SetSigningSecret("new")
+	if _, err := Verify(fresh, "t1", "c1", now); err != nil {
+		t.Fatalf("new tokens are signed with the current secret: %v", err)
+	}
+}
