@@ -122,6 +122,8 @@ type StockAdjustment struct {
 	PerformedBy      string   `json:"performed_by"       db:"performed_by"`
 	ApprovedBy       string   `json:"approved_by"        db:"approved_by"`
 	Tags             []string `json:"tags"               db:"tags"`
+	SourceType       string   `json:"source_type"        db:"source_type"`
+	SourceID         string   `json:"source_id"          db:"source_id"`
 }
 
 type GoodsReceipt struct {

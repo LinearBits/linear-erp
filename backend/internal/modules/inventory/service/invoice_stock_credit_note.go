@@ -141,6 +141,9 @@ func (s *DefaultService) UnstockVoidedCreditNote(ctx context.Context, note map[s
 		if len(restocked) == 0 {
 			return recordInvoiceStockVoid(txCtx, scope, invoiceStockDocCreditNote, note, noteID)
 		}
+		if err := s.putBackReturnedGoods(txCtx, scope, noteID, "void of credit note "+conv.AsString(note["invoice_number"])); err != nil {
+			return err
+		}
 		items, reversed, err := s.reversalItems(txCtx, scope, restocked, creditNoteVoidStockReference, noteID, false)
 		if err != nil {
 			return err

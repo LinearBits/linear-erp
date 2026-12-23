@@ -53,6 +53,9 @@ type Service interface {
 	// below zero on hand (plugincaps.SaleStockPort); it moves nothing.
 	CheckSaleStock(ctx context.Context, req types.AtomicStockUpdateRequest) error
 	AdjustStock(ctx context.Context, req types.AdjustStockRequest) (*types.AdjustStockResponse, error)
+	// TakeOutReturnedGoods scraps or sends back to the supplier what a return
+	// put in stock (plugincaps.ReturnedGoodsPort).
+	TakeOutReturnedGoods(ctx context.Context, req plugincaps.ReturnedGoodsRequest) ([]plugincaps.ReturnedGoodsAdjustment, error)
 	// Web sales invoice stock (plugincaps.InvoiceStockPort).
 	IssueInvoiceStock(ctx context.Context, invoice map[string]any) error
 	RestockVoidedInvoice(ctx context.Context, invoice map[string]any) error

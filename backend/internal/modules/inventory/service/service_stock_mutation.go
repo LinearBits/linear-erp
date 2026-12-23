@@ -77,6 +77,9 @@ func (s *DefaultService) AdjustStock(ctx context.Context, req types.AdjustStockR
 		if req.UnitCost != nil {
 			data["unit_cost"] = *req.UnitCost
 		}
+		if req.SourceID != "" {
+			data["source_type"], data["source_id"] = req.SourceType, req.SourceID
+		}
 		row, createErr = s.adjustments.Create(txCtx, data)
 		return createErr
 	})
@@ -85,7 +88,7 @@ func (s *DefaultService) AdjustStock(ctx context.Context, req types.AdjustStockR
 	}
 	s.invalidateHubStatsCache(ctx, resolved.TenantID, resolved.CompanyID)
 	return &types.AdjustStockResponse{
-		ID: id, Success: true, Status: conv.AsString(row["status"]), ApprovedBy: conv.AsString(row["approved_by"]),
+		ID: id, Number: conv.AsString(row["adjustment_number"]), Success: true, Status: conv.AsString(row["status"]), ApprovedBy: conv.AsString(row["approved_by"]),
 	}, nil
 }
 
@@ -97,7 +100,7 @@ func (s *DefaultService) recordedAdjustment(ctx context.Context, resolved tenant
 		return nil, err
 	}
 	return &types.AdjustStockResponse{
-		ID: id, Success: true, Status: conv.AsString(rows[0]["status"]), ApprovedBy: conv.AsString(rows[0]["approved_by"]),
+		ID: id, Number: conv.AsString(rows[0]["adjustment_number"]), Success: true, Status: conv.AsString(rows[0]["status"]), ApprovedBy: conv.AsString(rows[0]["approved_by"]),
 	}, nil
 }
 

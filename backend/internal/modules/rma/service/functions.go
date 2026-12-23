@@ -34,6 +34,21 @@ func RegisterFunctions(registry *functions.Registry, svc *Service) {
 		functions.WithPermission("rmarequest", plugincaps.ActionEdit),
 		functions.WithLifecycle(functions.Lifecycle{Entity: "rmaRequest", ReasonKey: "reason", ReasonRequired: true}),
 	)
+	edit := functions.WithPermission("rmarequest", plugincaps.ActionEdit)
+	record := func(verb, reasonKey string) functions.RegistryOption {
+		return functions.WithLifecycle(functions.Lifecycle{Entity: "rmaRequest", Verb: verb, ReasonKey: reasonKey, ReasonRequired: reasonKey != ""})
+	}
+	// The sale or invoice itself is shown to whoever may see it (the sales app
+	// checks that), and settling needs the rights of the documents it makes.
+	functions.RegisterTyped(registry, "getRmaSource", svc.GetRmaSource,
+		functions.WithPermission("rmarequest", plugincaps.ActionView), functions.WithReadOnly())
+	functions.RegisterTyped(registry, "createRmaFromDocument", svc.CreateFromDocument,
+		functions.WithPermission("rmarequest", plugincaps.ActionCreate))
+	functions.RegisterTyped(registry, "linkRmaDocument", svc.LinkDocument, edit)
+	functions.RegisterTyped(registry, "receiveRmaRequest", svc.Receive, edit)
+	functions.RegisterTyped(registry, "settleRmaRequest", svc.Settle, edit)
+	functions.RegisterTyped(registry, "closeRmaRequest", svc.Close, edit, record("close", "reason"))
+	functions.RegisterTyped(registry, "reopenRmaRequest", svc.Reopen, edit, record("reopen", "reason"))
 }
 
 func persistRmaRequestAction(
