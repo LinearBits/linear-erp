@@ -58,6 +58,7 @@ var reportsManifest = pluginkit.New("reports").
 		"deleteReportSchedule",
 		"sendReportSchedule",
 	).
+	PersonalData(personalData...).
 	Build()
 
 func (m *Module) Manifest() pluginkit.Manifest { return reportsManifest }

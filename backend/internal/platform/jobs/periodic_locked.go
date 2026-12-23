@@ -46,6 +46,7 @@ const AdvisoryLockKeyPrivacyErasures int64 = 0x6c62_6a6f_621a
 
 // AdvisoryLockKeyFileImports gates the running and undoing of file imports.
 const AdvisoryLockKeyFileImports int64 = 0x6c62_6a6f_621b
+
 // AdvisoryLockKeyReportSchedules gates the reports companies send on a
 // schedule of their own.
 const AdvisoryLockKeyReportSchedules int64 = 0x6c62_6a6f_6218
