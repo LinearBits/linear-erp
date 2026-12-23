@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { Send } from 'lucide-react';
+import { SendIcon } from 'lucide-react';
 import { Btn, Field, INPUT_CLS, Notice, TextArea, TextInput, useToast } from '@linearbits/sdk/ui';
 import { countOf } from '@erp/kit/format';
 import { callErpFunction, listEntities } from '@erp-platform/api/client';
@@ -203,7 +203,7 @@ export function PayoutForm({
           variant="primary"
           loading={busy}
           disabled={!row && !busy}
-          icon={<Send className="size-3.5" />}
+          icon={<SendIcon className="size-3.5" />}
         >
           {busy
             ? 'Paying…'

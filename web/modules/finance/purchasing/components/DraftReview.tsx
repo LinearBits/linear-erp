@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { CheckCircle2, ClipboardList } from 'lucide-react';
+import { CheckCircle2Icon, ClipboardListIcon } from 'lucide-react';
 import { ErpSection } from '@erp/components/PageKit';
 import { dayMediumLabel } from '@erp/kit/days';
 import { formatCount, formatMoney } from '@erp/kit/format';
@@ -30,7 +30,7 @@ export function DraftReview({
   const showSubtotal = ready && currency && Number.isFinite(subtotal);
   return (
     <aside className="erp-draft-review" aria-label="Draft review">
-      <ErpSection padded title="Draft review" icon={ready ? CheckCircle2 : ClipboardList}>
+      <ErpSection padded title="Draft review" icon={ready ? CheckCircle2Icon : ClipboardListIcon}>
         <dl className="erp-draft-summary" aria-live="polite">
           <div>
             <dt>Lines ready</dt>

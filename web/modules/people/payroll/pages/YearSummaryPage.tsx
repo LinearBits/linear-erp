@@ -1,6 +1,11 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { CalendarRange, FileSpreadsheet, PanelRightOpen, Users } from 'lucide-react';
+import {
+  CalendarRangeIcon,
+  FileSpreadsheetIcon,
+  PanelRightOpenIcon,
+  UsersIcon,
+} from 'lucide-react';
 import { chromeText, cn, focusRing, Meter } from '@linearbits/sdk/ui';
 import { erpModulePath } from '@erp/erpPaths';
 import { countOf, formatCount, formatMoney, formatPercent } from '@erp/kit/format';
@@ -89,6 +94,7 @@ export default function YearSummaryPage() {
         render: (row) => (
           <div className="flex items-center gap-2">
             <button
+              tabIndex={0}
               type="button"
               aria-label={`Inspect pay for ${row.name}`}
               aria-haspopup="dialog"
@@ -100,7 +106,7 @@ export default function YearSummaryPage() {
               )}
               onClick={() => setInspected(row)}
             >
-              <PanelRightOpen aria-hidden="true" className="size-4" />
+              <PanelRightOpenIcon aria-hidden="true" className="size-4" />
             </button>
             {row.employeeId && canOpenEmployee ? (
               <Link
@@ -165,7 +171,7 @@ export default function YearSummaryPage() {
 
   return (
     <ErpPage
-      icon={CalendarRange}
+      icon={CalendarRangeIcon}
       eyebrow="Payroll"
       title="Payroll year summary"
       description="Finalized and paid payslips whose period ends in the year, per employee: the figures for year-end tax statements."
@@ -249,7 +255,7 @@ export default function YearSummaryPage() {
             )}
             <ErpSection
               title="Employee totals"
-              icon={Users}
+              icon={UsersIcon}
               landmark
               padded
               count={summary ? rows.length : undefined}
@@ -307,7 +313,7 @@ export default function YearSummaryPage() {
                   sort={sort}
                   onSort={(next) => setSort(next ?? '-gross')}
                   empty={{
-                    icon: <FileSpreadsheet />,
+                    icon: <FileSpreadsheetIcon />,
                     title: `No payslips issued in ${year}`,
                     hint: 'Payslips count once their run is approved. Run payroll for a period to see it here.',
                     action: (

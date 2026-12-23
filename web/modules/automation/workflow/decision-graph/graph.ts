@@ -125,11 +125,9 @@ function kept(raw: Record<string, unknown>, keys: ReadonlySet<string>) {
   return Object.keys(rest).length > 0 ? { extra: rest } : {};
 }
 
-let seq = 0;
 /** A fresh id for a node, branch, row or edge. */
 export function freshId(prefix: string): string {
-  seq += 1;
-  return `${prefix}_${Date.now().toString(36)}${seq.toString(36)}`;
+  return `${prefix}_${crypto.randomUUID()}`;
 }
 
 function without(content: unknown, keys: ReadonlySet<string>): Record<string, unknown> {

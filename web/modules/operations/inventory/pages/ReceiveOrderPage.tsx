@@ -1,5 +1,5 @@
 import { useCallback, useRef, useState } from 'react';
-import { PackageCheck, PackageOpen } from 'lucide-react';
+import { PackageCheckIcon, PackageOpenIcon } from 'lucide-react';
 import {
   Btn,
   Chip,
@@ -110,7 +110,7 @@ export default function ReceiveOrderPage() {
 
   return (
     <ErpPage
-      icon={PackageOpen}
+      icon={PackageOpenIcon}
       eyebrow="Inventory"
       title="Receive a purchase order"
       description="Count in what arrived against an approved order. Receiving writes the goods receipt, adds the stock at the order’s prices, and drafts the supplier bill."
@@ -208,7 +208,7 @@ export default function ReceiveOrderPage() {
           />
         ) : current && !receivable ? (
           <EmptyState
-            icon={<PackageCheck />}
+            icon={<PackageCheckIcon />}
             title={
               status === 'received' || status === 'closed'
                 ? 'This order is complete'

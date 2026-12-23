@@ -6,10 +6,8 @@ import type { WorkflowEdge, WorkflowNode } from '../lib/types';
 
 /** The designer's pure helpers: ids, the stored viewport, pruning, and toast wording. */
 
-let edgeSeq = 0;
 export function nextEdgeId(): string {
-  edgeSeq += 1;
-  return `e_${Date.now().toString(36)}_${edgeSeq}`;
+  return `e_${crypto.randomUUID()}`;
 }
 
 /** The viewport saved with the graph, when it is a usable one. */

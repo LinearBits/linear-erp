@@ -1,4 +1,4 @@
-import { Activity, AlertCircle, CheckCircle2 } from 'lucide-react';
+import { ActivityIcon, AlertCircleIcon, CheckCircle2Icon } from 'lucide-react';
 import { Chip, chromeText, cn, EmptyState } from '@linearbits/sdk/ui';
 import { ErpSection } from '@erp/components/PageKit';
 import { Timestamp } from '@erp/components/Timestamp';
@@ -34,7 +34,7 @@ export function ExecutionsTab({
         {!executions || executions.length === 0 ? (
           <EmptyState
             className="py-8"
-            icon={<Activity />}
+            icon={<ActivityIcon />}
             title="No executions recorded yet"
             hint="Evaluations from checkout, workflows, and live Execute runs appear here once recorded."
           />
@@ -48,9 +48,12 @@ export function ExecutionsTab({
                     <summary className="flex cursor-pointer list-none flex-wrap items-center justify-between gap-2">
                       <div className="flex min-w-0 flex-wrap items-center gap-2">
                         {failed ? (
-                          <AlertCircle aria-hidden="true" className="size-3.5 shrink-0 text-bad" />
+                          <AlertCircleIcon
+                            aria-hidden="true"
+                            className="size-3.5 shrink-0 text-bad"
+                          />
                         ) : (
-                          <CheckCircle2
+                          <CheckCircle2Icon
                             aria-hidden="true"
                             className="size-3.5 shrink-0 text-good"
                           />

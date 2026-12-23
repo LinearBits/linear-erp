@@ -60,7 +60,7 @@ function Runs({ zone, copy }: { readonly zone: string; readonly copy: (text: str
         showAll={false}
         onShowAll={() => undefined}
       />
-      <button type="button" onClick={exports.copyRunsList}>
+      <button tabIndex={0} type="button" onClick={exports.copyRunsList}>
         Copy runs
       </button>
     </>

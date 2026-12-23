@@ -580,7 +580,7 @@ describe('SheetPreview toolbar', () => {
   it('says why a label sheet locks the orientation, once', () => {
     const html = renderPreview({ presetId: 'a4-3x7-63x38' });
     expect(html).toMatch(
-      /<button[^>]*aria-label="Landscape" data-tip="Landscape — fixed by the label sheet"[^>]*disabled=""/,
+      /<button[^>]*aria-label="Landscape"(?: tabindex="(?:0|-1)")? data-tip="Landscape — fixed by the label sheet"[^>]*disabled=""/,
     );
     const segment = /<div class="sheet-toolbar__segment"[^>]*>/.exec(html);
     expect(segment?.[0]).toContain('aria-label="Page orientation"');

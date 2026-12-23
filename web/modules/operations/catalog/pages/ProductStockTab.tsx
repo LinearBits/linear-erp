@@ -1,6 +1,6 @@
 import { useMemo, useRef } from 'react';
 import { Link } from 'react-router-dom';
-import { ListChecks, PackageOpen, SlidersHorizontal } from 'lucide-react';
+import { ListChecksIcon, PackageOpenIcon, SlidersHorizontalIcon } from 'lucide-react';
 import { Chip, chromeText, cn, EmptyState, focusRing, Meter } from '@linearbits/sdk/ui';
 import { erpModulePath } from '@erp/erpPaths';
 import type { ErpRecord } from '@erp/kit/entity';
@@ -57,14 +57,14 @@ export function StockByWarehousePanel({ product }: { readonly product: ErpRecord
         <PanelSkeleton className="h-28" />
       ) : rows.length === 0 ? (
         <EmptyState
-          icon={<PackageOpen />}
+          icon={<PackageOpenIcon />}
           title="No stock recorded yet"
           hint="Receive it on a purchase order or post opening stock with an adjustment."
           action={
             can('stocklevel:edit') ? (
               <ButtonLink
                 to={erpModulePath('inventory', 'adjust')}
-                icon={<SlidersHorizontal aria-hidden="true" className="size-3.5" />}
+                icon={<SlidersHorizontalIcon aria-hidden="true" className="size-3.5" />}
               >
                 Adjust stock
               </ButtonLink>
@@ -316,7 +316,7 @@ function StockWorkPanel({ product }: { readonly product: ErpRecord }) {
     <ErpPanel title="Stock work" count={allowed.length} className="lg:col-span-2">
       {allowed.length === 0 ? (
         <EmptyState
-          icon={<ListChecks />}
+          icon={<ListChecksIcon />}
           title="No stock work open to your role"
           hint="Ask a workspace admin for inventory access to adjust, count or move stock."
         />

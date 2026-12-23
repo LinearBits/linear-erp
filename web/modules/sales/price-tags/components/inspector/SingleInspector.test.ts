@@ -362,7 +362,7 @@ describe('effect summaries', () => {
       grayscale: 0,
     };
     const reset = (html: string) =>
-      /<button type="button" class="button button--small"( disabled="")?>[^]*?Reset<\/button>/.exec(
+      /<button(?: tabindex="(?:0|-1)")? type="button" class="button button--small"( disabled="")?>[^]*?Reset<\/button>/.exec(
         html,
       );
     expect(reset(render(element('i', 'image')))?.[1]).toBeDefined();

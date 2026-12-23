@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { cleanup, render, screen } from '@testing-library/react';
-import { Package } from 'lucide-react';
+import { PackageIcon } from 'lucide-react';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import './base';
@@ -33,7 +33,7 @@ describe('StudioFrame', () => {
     vi.spyOn(console, 'error').mockImplementation(() => undefined);
     render(
       <MemoryRouter basename="/erp" initialEntries={['/erp/price-tags/products']}>
-        <StudioFrame page="products" icon={Package}>
+        <StudioFrame page="products" icon={PackageIcon}>
           {() => <Broken />}
         </StudioFrame>
       </MemoryRouter>,

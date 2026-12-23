@@ -1000,7 +1000,11 @@ describe('CogsReportPage', () => {
       `/erp/inventory/cogs?range=custom&from=${from}&to=${to}`;
     function Back() {
       const navigate = useNavigate();
-      return <button onClick={() => void navigate(-1)}>Back</button>;
+      return (
+        <button tabIndex={0} onClick={() => void navigate(-1)}>
+          Back
+        </button>
+      );
     }
     render(
       <MemoryRouter

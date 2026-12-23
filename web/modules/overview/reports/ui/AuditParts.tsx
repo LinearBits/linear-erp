@@ -1,4 +1,4 @@
-import { ShieldAlert } from 'lucide-react';
+import { ShieldAlertIcon } from 'lucide-react';
 import { Chip, chromeText, cn } from '@linearbits/sdk/ui';
 import type { ErpRecord, ErpTone } from '@erp/kit/entity';
 import { formatDateTime } from '@erp/kit/format';
@@ -94,7 +94,7 @@ export function auditColumns(exactTimes: boolean, now: Date): DataTableColumn<Er
               )}
             </span>
             {auditText(row['impersonator_id']) && (
-              <ShieldAlert
+              <ShieldAlertIcon
                 role="img"
                 aria-label="Impersonated"
                 className="size-3.5 shrink-0 text-warn"

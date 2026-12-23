@@ -1,6 +1,6 @@
 import { lazy, Suspense, useEffect, useState } from 'react';
 import type { JSX, ReactNode } from 'react';
-import { Download, PenTool, Printer } from 'lucide-react';
+import { DownloadIcon, PenToolIcon, PrinterIcon } from 'lucide-react';
 import { AppHeader } from '../app/AppHeader';
 import { navigateTo } from '../app/appNavigation';
 import { PanelBoundary } from '@erp/components/PanelBoundary';
@@ -54,29 +54,32 @@ export function PrintWorkspace({ banner }: { banner?: ReactNode | undefined }): 
             <button
               type="button"
               className="button button--small"
+              tabIndex={0}
               {...tooltipProps('Open the studio')}
               onClick={() => navigateTo('editor')}
             >
-              <PenTool size={14} aria-hidden="true" />
+              <PenToolIcon size={14} aria-hidden="true" />
               <span>Studio</span>
             </button>
             <button
               type="button"
               className="button button--small"
               disabled={!hasDesigns}
+              tabIndex={!hasDesigns ? -1 : 0}
               {...tooltipProps('Print the label sheet', 'mod+p')}
               onClick={() => setExportIntent('print')}
             >
-              <Printer size={14} aria-hidden="true" />
+              <PrinterIcon size={14} aria-hidden="true" />
               <span>Print…</span>
             </button>
             <button
+              tabIndex={!hasDesigns ? -1 : 0}
               type="button"
               className="button button--small"
               disabled={!hasDesigns}
               onClick={() => setExportIntent(undefined)}
             >
-              <Download size={14} aria-hidden="true" />
+              <DownloadIcon size={14} aria-hidden="true" />
               <span>Export…</span>
             </button>
           </>

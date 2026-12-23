@@ -1,18 +1,18 @@
 import {
-  ArrowRight,
-  Building2,
-  CheckCircle2,
-  Circle,
-  CircleHelp,
-  Compass,
-  Landmark,
-  PackagePlus,
-  PartyPopper,
-  Puzzle,
-  Settings,
-  ShoppingCart,
-  UserPlus,
-  Warehouse,
+  ArrowRightIcon,
+  Building2Icon,
+  CheckCircle2Icon,
+  CircleIcon,
+  CircleHelpIcon,
+  CompassIcon,
+  LandmarkIcon,
+  PackagePlusIcon,
+  PartyPopperIcon,
+  PuzzleIcon,
+  SettingsIcon,
+  ShoppingCartIcon,
+  UserPlusIcon,
+  WarehouseIcon,
   type LucideIcon,
 } from 'lucide-react';
 import { chromeText, cn, EmptyState, Meter, Skeleton } from '@linearbits/sdk/ui';
@@ -31,14 +31,14 @@ import type { ChecklistItem, StepId } from '../lib/gettingStarted';
 import { useSetupChecklist } from '../useSetupChecklist';
 
 const STEP_ICON: Record<StepId, LucideIcon> = {
-  profile: Building2,
-  apps: Puzzle,
-  product: PackagePlus,
-  stock: Warehouse,
-  customer: UserPlus,
-  accounts: Landmark,
-  sale: ShoppingCart,
-  team: UserPlus,
+  profile: Building2Icon,
+  apps: PuzzleIcon,
+  product: PackagePlusIcon,
+  stock: WarehouseIcon,
+  customer: UserPlusIcon,
+  accounts: LandmarkIcon,
+  sale: ShoppingCartIcon,
+  team: UserPlusIcon,
 };
 
 function stepPath(id: StepId, companyId: string | undefined, salePath: 'pos' | 'invoice'): string {
@@ -77,7 +77,7 @@ function StepRow({
 }) {
   const Icon = STEP_ICON[item.id];
   const done = item.done === true;
-  const Status = done ? CheckCircle2 : item.done === null ? CircleHelp : Circle;
+  const Status = done ? CheckCircle2Icon : item.done === null ? CircleHelpIcon : CircleIcon;
   return (
     <li
       className={cn(
@@ -124,7 +124,7 @@ function StepRow({
         {!done && (
           <ButtonLink to={to} size="xs" variant={next ? 'primary' : 'ghost'} data-print="hide">
             {item.actionLabel}
-            <ArrowRight aria-hidden="true" className="size-3.5 rtl:-scale-x-100" />
+            <ArrowRightIcon aria-hidden="true" className="size-3.5 rtl:-scale-x-100" />
           </ButtonLink>
         )}
       </div>
@@ -150,7 +150,7 @@ export default function GettingStartedPage() {
 
   return (
     <ErpPage
-      icon={Compass}
+      icon={CompassIcon}
       eyebrow="Settings"
       title="Getting started"
       description="The first steps to get your business ready. Each ticks itself as soon as it is done."
@@ -241,7 +241,7 @@ export default function GettingStartedPage() {
                 className="flex items-center gap-3 rounded-[var(--radius)] border border-good/40 bg-goodbg px-3 py-2"
                 role="status"
               >
-                <PartyPopper aria-hidden="true" className="size-5 text-good" />
+                <PartyPopperIcon aria-hidden="true" className="size-5 text-good" />
                 <p className={cn(chromeText.sm, 'text-ink')}>
                   Your essential setup steps are complete.
                 </p>
@@ -249,13 +249,13 @@ export default function GettingStartedPage() {
             )}
             {items.length === 0 ? (
               <EmptyState
-                icon={<Compass />}
+                icon={<CompassIcon />}
                 title="There are no set-up steps for your role"
                 hint="An owner or admin sets up the business."
                 action={
                   <ButtonLink
                     to={erpModulePath('settings')}
-                    icon={<Settings className="size-3.5" />}
+                    icon={<SettingsIcon className="size-3.5" />}
                   >
                     Open the settings overview
                   </ButtonLink>

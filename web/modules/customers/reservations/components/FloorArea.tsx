@@ -1,4 +1,4 @@
-import { LayoutGrid, Plus } from 'lucide-react';
+import { LayoutGridIcon, PlusIcon } from 'lucide-react';
 import { Btn, EmptyState, Skeleton } from '@linearbits/sdk/ui';
 import { formatTime } from '@erp/kit/format';
 import { ButtonLink } from '@erp/components/ButtonLink';
@@ -77,7 +77,7 @@ export function FloorArea({
         <LoadFailed title="Could not load the floor." error={error} onRetry={onRetry} />
       ) : layouts.length === 0 ? (
         <EmptyState
-          icon={<LayoutGrid />}
+          icon={<LayoutGridIcon />}
           title="No table layouts yet"
           hint="Add the areas of the floor and how many tables each has."
           {...(newLayoutHref
@@ -86,7 +86,7 @@ export function FloorArea({
                   <ButtonLink
                     to={newLayoutHref}
                     variant="primary"
-                    icon={<Plus className="size-3.5" />}
+                    icon={<PlusIcon className="size-3.5" />}
                   >
                     New table layout
                   </ButtonLink>
@@ -96,7 +96,7 @@ export function FloorArea({
         />
       ) : shown.length === 0 ? (
         <EmptyState
-          icon={<LayoutGrid />}
+          icon={<LayoutGridIcon />}
           title="Every table layout is inactive."
           hint="Inactive layouts are hidden."
           action={

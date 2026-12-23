@@ -1,4 +1,10 @@
-import { BarChart3, BookOpenText, Grid3x3, LayoutDashboard, ScrollText } from 'lucide-react';
+import {
+  BarChart3Icon,
+  BookOpenTextIcon,
+  Grid3x3Icon,
+  LayoutDashboardIcon,
+  ScrollTextIcon,
+} from 'lucide-react';
 import { defineModule } from '@linearbits/sdk';
 
 /**
@@ -16,7 +22,7 @@ export default defineModule({
   title: 'Reports',
   description:
     'Headline reports, sales and ledger transactions over any range of company days, a pivot builder, and the audit trail of who changed what.',
-  icon: BarChart3,
+  icon: BarChart3Icon,
   category: 'Overview',
   order: 10,
   backendModules: ['reports'],
@@ -25,21 +31,21 @@ export default defineModule({
       path: '',
       title: 'Overview',
       permission: 'reports:view',
-      icon: LayoutDashboard,
+      icon: LayoutDashboardIcon,
       load: () => import('./pages/ReportsOverviewPage'),
     },
     {
       path: 'sales',
       title: 'Sales report',
       permission: 'reports:view',
-      icon: BarChart3,
+      icon: BarChart3Icon,
       load: () => import('./pages/SalesReportPage'),
     },
     {
       path: 'transactions',
       title: 'Transactions',
       permission: 'journalentry:view',
-      icon: BookOpenText,
+      icon: BookOpenTextIcon,
       backendModules: ['accounting'],
       load: () => import('./pages/TransactionsReportPage'),
     },
@@ -47,14 +53,14 @@ export default defineModule({
       path: 'pivot',
       title: 'Pivot builder',
       permission: 'reports:view',
-      icon: Grid3x3,
+      icon: Grid3x3Icon,
       load: () => import('./pages/PivotPage'),
     },
     {
       path: 'audit-log',
       title: 'Audit log',
       permission: 'audit_logs:view',
-      icon: ScrollText,
+      icon: ScrollTextIcon,
       load: () => import('./pages/AuditLogPage'),
     },
   ],

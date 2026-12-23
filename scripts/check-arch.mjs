@@ -183,6 +183,9 @@ if (addonViolations.length > 0) {
   isSizeExempt: (rel) => rel.endsWith('.generated.ts'),
   checkFile,
   fileSize: { ratchet: FILE_SIZE_RATCHET, maxLines: MAX_PRODUCTION_FILE_LINES },
+  serverState: {
+    baselineFile: path.join(SCRIPTS_DIR, 'serverStateRatchet.json'),
+  },
   frozenImports: [
     {
       name: 'host-internal',

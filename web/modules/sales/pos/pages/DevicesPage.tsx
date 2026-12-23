@@ -1,5 +1,11 @@
 import { useMemo, useRef, useState } from 'react';
-import { ExternalLink, Link2, MonitorSmartphone, Unlink, Users } from 'lucide-react';
+import {
+  ExternalLinkIcon,
+  Link2Icon,
+  MonitorSmartphoneIcon,
+  UnlinkIcon,
+  UsersIcon,
+} from 'lucide-react';
 import { Btn, Chip, chromeText, cn, useToast } from '@linearbits/sdk/ui';
 import { humanize, type ErpEntityField } from '@erp/kit/entity';
 import { erpModulePath } from '@erp/erpPaths';
@@ -136,7 +142,7 @@ export default function DevicesPage() {
               <Btn
                 size="xs"
                 variant="danger"
-                icon={<Unlink className="size-3" />}
+                icon={<UnlinkIcon className="size-3" />}
                 data-print="hide"
                 onClick={() => setUnpairing(d)}
               >
@@ -150,7 +156,7 @@ export default function DevicesPage() {
 
   return (
     <ErpPage
-      icon={MonitorSmartphone}
+      icon={MonitorSmartphoneIcon}
       eyebrow="Point of sale"
       title="Device pairing"
       description="Terminals paired to a register. Cashiers sign in on a paired terminal with their PIN."
@@ -164,7 +170,7 @@ export default function DevicesPage() {
           <ButtonLink
             to={erpModulePath('pos', 'staff')}
             variant="quiet"
-            icon={<Users className="size-3.5" />}
+            icon={<UsersIcon className="size-3.5" />}
           >
             Till staff
           </ButtonLink>
@@ -177,13 +183,13 @@ export default function DevicesPage() {
               'inline-flex items-center gap-1.5 rounded-[var(--radius)] border border-edge bg-panel px-3 py-1.5 font-medium text-ink hover:bg-panel2',
             )}
           >
-            <ExternalLink className="size-3.5" aria-hidden="true" />
+            <ExternalLinkIcon className="size-3.5" aria-hidden="true" />
             Open POS terminal
           </a>
           {mayManage && (
             <Btn
               variant="primary"
-              icon={<Link2 className="size-3.5" />}
+              icon={<Link2Icon className="size-3.5" />}
               aria-keyshortcuts={pairKey ? 'n' : undefined}
               onClick={() => setPairing(true)}
             >
@@ -253,7 +259,7 @@ export default function DevicesPage() {
           <ErpSection
             id="paired-terminals"
             title="Paired terminals"
-            icon={MonitorSmartphone}
+            icon={MonitorSmartphoneIcon}
             count={devices.data ? filteredRows.length : undefined}
             landmark
           >
@@ -265,7 +271,7 @@ export default function DevicesPage() {
               loading={devices.loading}
               failed={devices.error !== null}
               empty={{
-                icon: <MonitorSmartphone />,
+                icon: <MonitorSmartphoneIcon />,
                 title: 'No terminal is paired',
                 hint: 'Pair a terminal to a register with a one-time code.',
                 ...(mayManage
@@ -274,7 +280,7 @@ export default function DevicesPage() {
                         <Btn
                           size="xs"
                           variant="primary"
-                          icon={<Link2 className="size-3" />}
+                          icon={<Link2Icon className="size-3" />}
                           onClick={() => setPairing(true)}
                         >
                           Pair a terminal

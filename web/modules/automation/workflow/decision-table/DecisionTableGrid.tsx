@@ -1,5 +1,12 @@
 import { useId, useState } from 'react';
-import { AlertTriangle, ArrowDown, ArrowUp, Plus, Table2, Trash2 } from 'lucide-react';
+import {
+  AlertTriangleIcon,
+  ArrowDownIcon,
+  ArrowUpIcon,
+  PlusIcon,
+  Table2Icon,
+  Trash2Icon,
+} from 'lucide-react';
 import { Btn, Chip, chromeText, cn, focusRing, INPUT_CLS, TextInput } from '@linearbits/sdk/ui';
 import { ErpStack, ErpToolbar } from '@erp/components/PageKit';
 import type { LintIssue } from '../lib/logicStudio';
@@ -100,7 +107,7 @@ function AddColumn({
       <Btn
         size="xs"
         variant="ghost"
-        icon={<Plus aria-hidden="true" className="size-3" />}
+        icon={<PlusIcon aria-hidden="true" className="size-3" />}
         onClick={add}
       >
         {side === 'input' ? 'Input' : 'Output'}
@@ -139,12 +146,13 @@ function ColumnHeader({
         </span>
         {removable && (
           <button
+            tabIndex={0}
             type="button"
             aria-label={`Remove ${side} column ${col}`}
             className={cn(focusRing, 'rounded-sm p-0.5 text-ink3 hover:text-bad')}
             onClick={onRemove}
           >
-            <Trash2 aria-hidden="true" className="size-3" />
+            <Trash2Icon aria-hidden="true" className="size-3" />
           </button>
         )}
       </div>
@@ -212,7 +220,7 @@ export function DecisionTableGrid({
           <Btn
             size="xs"
             variant="primary"
-            icon={<Plus aria-hidden="true" className="size-3" />}
+            icon={<PlusIcon aria-hidden="true" className="size-3" />}
             onClick={() => onChange({ ...doc, rules: [...doc.rules, emptyRule(doc)] })}
           >
             Add rule row
@@ -271,7 +279,7 @@ export function DecisionTableGrid({
                   colSpan={doc.inputs.length + doc.outputs.length + 3}
                   className="px-4 py-6 text-center text-ink3"
                 >
-                  <Table2 className="mx-auto mb-1 size-5 opacity-60" aria-hidden="true" />
+                  <Table2Icon className="mx-auto mb-1 size-5 opacity-60" aria-hidden="true" />
                   No rules yet — click "Add rule row" or pick a starter above.
                 </td>
               </tr>
@@ -303,7 +311,7 @@ export function DecisionTableGrid({
                       {issues.length > 0 && (
                         <>
                           <span title={issueSummary}>
-                            <AlertTriangle
+                            <AlertTriangleIcon
                               aria-hidden="true"
                               className={cn(
                                 'me-1 inline-block size-3',
@@ -417,7 +425,7 @@ export function DecisionTableGrid({
                           variant="quiet"
                           aria-label={`Move row ${idx + 1} up`}
                           disabled={idx === 0}
-                          icon={<ArrowUp aria-hidden="true" className="size-3" />}
+                          icon={<ArrowUpIcon aria-hidden="true" className="size-3" />}
                           onClick={() => moveRule(idx, -1)}
                         />
                         <Btn
@@ -425,14 +433,14 @@ export function DecisionTableGrid({
                           variant="quiet"
                           aria-label={`Move row ${idx + 1} down`}
                           disabled={idx === doc.rules.length - 1}
-                          icon={<ArrowDown aria-hidden="true" className="size-3" />}
+                          icon={<ArrowDownIcon aria-hidden="true" className="size-3" />}
                           onClick={() => moveRule(idx, 1)}
                         />
                         <Btn
                           size="xs"
                           variant="quiet"
                           aria-label={`Delete row ${idx + 1}`}
-                          icon={<Trash2 aria-hidden="true" className="size-3" />}
+                          icon={<Trash2Icon aria-hidden="true" className="size-3" />}
                           onClick={() =>
                             onChange({ ...doc, rules: doc.rules.filter((r) => r.id !== row.id) })
                           }

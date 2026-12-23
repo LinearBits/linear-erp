@@ -7,7 +7,7 @@ import {
   type NodeProps,
   type NodeTypes,
 } from '@xyflow/react';
-import { Check, Copy } from 'lucide-react';
+import { CheckIcon, CopyIcon } from 'lucide-react';
 import { BLEED, PuzzleEdge, PuzzlePanel, type Joint, type JointSide } from './puzzle';
 
 /** Card chrome shared by the epoch and UUID puzzle boards. */
@@ -298,13 +298,14 @@ export function CopyAction({
   const active = copied === id;
   return (
     <button
+      tabIndex={0}
       className={`copy-action nodrag ${COPY_BUTTON}`}
       type="button"
       onClick={() => onCopy(value, id)}
       aria-label={active ? `${label} copied` : `Copy ${label}`}
       title={active ? 'Copied' : `Copy ${label}`}
     >
-      {active ? <Check size={14} /> : <Copy size={14} />}
+      {active ? <CheckIcon size={14} /> : <CopyIcon size={14} />}
     </button>
   );
 }

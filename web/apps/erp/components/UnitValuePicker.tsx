@@ -1,5 +1,5 @@
 import { lazy, Suspense, useMemo, useState } from 'react';
-import { Plus } from 'lucide-react';
+import { PlusIcon } from 'lucide-react';
 import { chromeText, cn, focusRing, INPUT_CLS, RADIUS_CTRL } from '@linearbits/sdk/ui';
 import type { ErpFieldOption } from '@erp/kit/entity';
 import { STANDARD_UNIT_OPTIONS } from '@erp/kit/formDefaults';
@@ -119,6 +119,7 @@ export function UnitValuePicker({
       </div>
       {creatable && !disabled && (
         <button
+          tabIndex={0}
           type="button"
           onClick={() => setCreating(true)}
           title="Create custom unit of measure"
@@ -130,7 +131,7 @@ export function UnitValuePicker({
             'inline-flex h-9 shrink-0 items-center gap-1 border border-edge bg-panel2 px-2.5 font-medium text-ink2 hover:border-[var(--eh-line)] hover:text-[var(--eh-ink)]',
           )}
         >
-          <Plus aria-hidden="true" className="size-3.5" />
+          <PlusIcon aria-hidden="true" className="size-3.5" />
           <span className="max-sm:sr-only">New unit</span>
         </button>
       )}

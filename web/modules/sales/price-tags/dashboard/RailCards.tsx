@@ -1,26 +1,26 @@
 import { useId, useState, type DragEvent, type RefObject } from 'react';
 import {
-  AlertCircle,
-  AlertTriangle,
-  BadgePercent,
-  BookmarkPlus,
-  CalendarClock,
-  Check,
-  ChevronDown,
-  FileImage,
-  FileJson,
-  FlipHorizontal2,
-  FolderKanban,
-  Images,
-  Languages,
-  Layers,
-  LayoutTemplate,
-  Package,
-  Palette,
-  Receipt,
-  Replace,
-  ShieldCheck,
-  Upload,
+  AlertCircleIcon,
+  AlertTriangleIcon,
+  BadgePercentIcon,
+  BookmarkPlusIcon,
+  CalendarClockIcon,
+  CheckIcon,
+  ChevronDownIcon,
+  FileImageIcon,
+  FileJsonIcon,
+  FlipHorizontal2Icon,
+  FolderKanbanIcon,
+  ImagesIcon,
+  LanguagesIcon,
+  LayersIcon,
+  LayoutTemplateIcon,
+  PackageIcon,
+  PaletteIcon,
+  ReceiptIcon,
+  ReplaceIcon,
+  ShieldCheckIcon,
+  UploadIcon,
 } from 'lucide-react';
 import { countOf, formatCount } from '@erp/kit/format';
 import type { ProjectSettings } from '../types';
@@ -44,10 +44,10 @@ export function WorkspaceOverview({ summary }: { summary: WorkspaceSummary }) {
   // rather than leaving the meter to imply everything is well.
   const unwritable = !summary.writable;
   const stats = [
-    { label: 'Projects', value: summary.projects, icon: FolderKanban },
-    { label: 'Designs', value: summary.designs, icon: LayoutTemplate },
-    { label: 'Products', value: summary.products, icon: Package },
-    { label: 'Saved templates', value: summary.templates, icon: BookmarkPlus },
+    { label: 'Projects', value: summary.projects, icon: FolderKanbanIcon },
+    { label: 'Designs', value: summary.designs, icon: LayoutTemplateIcon },
+    { label: 'Products', value: summary.products, icon: PackageIcon },
+    { label: 'Saved templates', value: summary.templates, icon: BookmarkPlusIcon },
   ];
   return (
     <section className="dash-card dash-o-workspace" aria-labelledby="dash-workspace-title">
@@ -93,7 +93,7 @@ export function WorkspaceOverview({ summary }: { summary: WorkspaceSummary }) {
         </div>
         {unwritable ? (
           <p className="dash-storage__note" role="alert">
-            <AlertTriangle size={13} strokeWidth={2.2} aria-hidden="true" />
+            <AlertTriangleIcon size={13} strokeWidth={2.2} aria-hidden="true" />
             {summary.projects > 0
               ? 'Browser storage is full. Your saved projects are safe and still open, but changes can’t be saved until you free up space — export a project as a file, then delete it here.'
               : 'This browser can’t save right now — its storage is full or blocked. You can still design and export your work as a file, but nothing is kept after you close the tab.'}
@@ -101,7 +101,7 @@ export function WorkspaceOverview({ summary }: { summary: WorkspaceSummary }) {
         ) : (
           <p className="dash-storage__note">
             {summary.usageLevel === 'ok' ? null : (
-              <AlertTriangle size={13} strokeWidth={2.2} aria-hidden="true" />
+              <AlertTriangleIcon size={13} strokeWidth={2.2} aria-hidden="true" />
             )}
             {storageNote(summary.usageLevel)}
           </p>
@@ -133,7 +133,7 @@ export function BrandKitCard({ settings, onEdit }: { settings: ProjectSettings; 
         </h2>
         {configured ? (
           <span className="dash-pill dash-pill--ok">
-            <Check size={11} strokeWidth={3} aria-hidden="true" />
+            <CheckIcon size={11} strokeWidth={3} aria-hidden="true" />
             Set up
           </span>
         ) : (
@@ -180,8 +180,8 @@ export function BrandKitCard({ settings, onEdit }: { settings: ProjectSettings; 
           </li>
         ))}
       </ul>
-      <button type="button" className="button button--small" onClick={onEdit}>
-        <Palette size={14} strokeWidth={2} aria-hidden="true" />
+      <button tabIndex={0} type="button" className="button button--small" onClick={onEdit}>
+        <PaletteIcon size={14} strokeWidth={2} aria-hidden="true" />
         Edit brand kit
       </button>
     </section>
@@ -244,7 +244,7 @@ export function ImportProjectCard({
       }}
     >
       <span className="dash-drop__icon" aria-hidden="true">
-        <FileJson size={20} strokeWidth={1.8} />
+        <FileJsonIcon size={20} strokeWidth={1.8} />
       </span>
       <h2 id="dash-import-title" className="dash-card__title">
         {dragging ? 'Drop to open' : 'Import a project file'}
@@ -254,12 +254,13 @@ export function ImportProjectCard({
         studio.
       </p>
       <button
+        tabIndex={busy ? -1 : 0}
         type="button"
         className="button button--small"
         disabled={busy}
         onClick={() => inputRef.current?.click()}
       >
-        <Upload size={14} strokeWidth={2} aria-hidden="true" />
+        <UploadIcon size={14} strokeWidth={2} aria-hidden="true" />
         {busy ? 'Opening…' : 'Choose file'}
       </button>
       <input
@@ -275,7 +276,7 @@ export function ImportProjectCard({
       />
       {error ? (
         <p className="dash-drop__error" role="alert">
-          <AlertCircle size={14} strokeWidth={2.2} aria-hidden="true" />
+          <AlertCircleIcon size={14} strokeWidth={2.2} aria-hidden="true" />
           {error}
         </p>
       ) : null}
@@ -288,52 +289,52 @@ export function ImportProjectCard({
 /** The latest pass: the retail production features, most visible first. */
 const HIGHLIGHTS = [
   {
-    icon: BadgePercent,
+    icon: BadgePercentIcon,
     title: 'Adjust prices in bulk',
     copy: 'Raise, lower or mark down a whole selection in one undo step.',
   },
   {
-    icon: Images,
+    icon: ImagesIcon,
     title: 'Match product photos',
     copy: 'Drop a batch of shots; barcode, SKU or name finds each product.',
   },
   {
-    icon: ShieldCheck,
+    icon: ShieldCheckIcon,
     title: 'Campaign preflight',
     copy: '17 checks for prices, barcodes, expired offers and Arabic text.',
   },
   {
-    icon: Languages,
+    icon: LanguagesIcon,
     title: 'Bilingual badges',
     copy: 'HALAL, NEW, Ramadan and Eid blocks in English, Arabic or both.',
   },
   {
-    icon: Layers,
+    icon: LayersIcon,
     title: 'Layers panel',
     copy: 'Rename, lock, hide and reorder elements from one list.',
   },
   {
-    icon: Replace,
+    icon: ReplaceIcon,
     title: 'Find and replace',
     copy: 'Change wording in one design or across every design.',
   },
   {
-    icon: FlipHorizontal2,
+    icon: FlipHorizontal2Icon,
     title: 'Mirror layout (RTL)',
     copy: 'Flip a design for Arabic copy; photos and codes stay unflipped.',
   },
   {
-    icon: Receipt,
+    icon: ReceiptIcon,
     title: 'VAT and Gulf currencies',
     copy: 'VAT notes and pre-VAT prices, plus QAR, BHD and OMR.',
   },
   {
-    icon: CalendarClock,
+    icon: CalendarClockIcon,
     title: 'Offer dates',
     copy: 'Valid-from, valid-until and days-left tokens, Hijri included.',
   },
   {
-    icon: FileImage,
+    icon: FileImageIcon,
     title: 'JPEG and WebP export',
     copy: 'Lighter files for web and social, with a quality slider.',
   },
@@ -372,6 +373,7 @@ export function WhatsNew({ expanded, onToggle }: { expanded: boolean; onToggle()
           ))}
         </ul>
         <button
+          tabIndex={0}
           type="button"
           className="dash-more__button"
           aria-expanded={expanded}
@@ -379,7 +381,7 @@ export function WhatsNew({ expanded, onToggle }: { expanded: boolean; onToggle()
           onClick={onToggle}
         >
           {expanded ? 'Show fewer' : `Show all ${HIGHLIGHTS.length} updates`}
-          <ChevronDown
+          <ChevronDownIcon
             size={15}
             strokeWidth={2}
             aria-hidden="true"

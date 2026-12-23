@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { CalendarClock, ListChecks } from 'lucide-react';
+import { CalendarClockIcon, ListChecksIcon } from 'lucide-react';
 import { chromeText, cn, EmptyState, Skeleton } from '@linearbits/sdk/ui';
 import type { ErpRecord } from '@erp/kit/entity';
 import { formatCount } from '@erp/kit/format';
@@ -33,7 +33,7 @@ export function LoggedEntries({
   if (!sheetChosen) {
     return (
       <EmptyState
-        icon={<ListChecks />}
+        icon={<ListChecksIcon />}
         title="No timesheet chosen"
         hint="Select a timesheet to see the hours already logged on it."
       />
@@ -59,7 +59,7 @@ export function LoggedEntries({
   if (rows.length === 0) {
     return (
       <EmptyState
-        icon={<CalendarClock />}
+        icon={<CalendarClockIcon />}
         title="Nothing logged yet"
         hint={
           locked

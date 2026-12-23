@@ -2,7 +2,7 @@
  * @vitest-environment happy-dom
  */
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { FileText } from 'lucide-react';
+import { FileTextIcon } from 'lucide-react';
 import { Link, MemoryRouter, useNavigate } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { defineEntitySurface } from '@linearbits/sdk';
@@ -73,10 +73,10 @@ function HistoryLinks() {
     <>
       <Link to="?record=o1">First record link</Link>
       <Link to="?record=o2">Second record link</Link>
-      <button type="button" onClick={() => void navigate(-1)}>
+      <button tabIndex={0} type="button" onClick={() => void navigate(-1)}>
         Back in history
       </button>
-      <button type="button" onClick={() => void navigate(1)}>
+      <button tabIndex={0} type="button" onClick={() => void navigate(1)}>
         Forward in history
       </button>
     </>
@@ -88,7 +88,7 @@ function renderPage(surface = deletable, initial = '/') {
     <MemoryRouter initialEntries={[initial]}>
       <a href="#elsewhere">Elsewhere</a>
       <HistoryLinks />
-      <EntityTablePage surface={surface} moduleTitle="Sales" icon={FileText} />
+      <EntityTablePage surface={surface} moduleTitle="Sales" icon={FileTextIcon} />
     </MemoryRouter>,
   );
 }

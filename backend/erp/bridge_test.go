@@ -7,6 +7,8 @@ import (
 	"slices"
 	"strings"
 	"testing"
+
+	trainingservice "github.com/LinearBits/linear-erp/internal/modules/training/service"
 )
 
 func TestClientErrorAndPermissionsHash(t *testing.T) {
@@ -66,12 +68,12 @@ func TestSelectSearchCompanies_PrioritizesDefaultAndCaps(t *testing.T) {
 }
 
 func TestLearnLinkedProfileIDsQuery_UsesUnionAndKeysetLimit(t *testing.T) {
-	if strings.Contains(learnLinkedProfileIDsQuery, "u.employee_id = emp.id OR emp.user_id = u.id") {
+	if strings.Contains(trainingservice.LearnLinkedProfileIDsQuery, "u.employee_id = emp.id OR emp.user_id = u.id") {
 		t.Fatal("LearnLinkedProfileIDs must not use index-defeating OR join")
 	}
 	for _, want := range []string{"UNION", "u.employee_id = emp.id", "u.id = emp.user_id", "u.pad_profile_id::text > $2::text", "LIMIT $3"} {
-		if !strings.Contains(learnLinkedProfileIDsQuery, want) {
-			t.Fatalf("learnLinkedProfileIDsQuery missing %q", want)
+		if !strings.Contains(trainingservice.LearnLinkedProfileIDsQuery, want) {
+			t.Fatalf("LearnLinkedProfileIDsQuery missing %q", want)
 		}
 	}
 }

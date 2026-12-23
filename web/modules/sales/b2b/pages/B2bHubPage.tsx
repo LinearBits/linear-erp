@@ -1,14 +1,14 @@
 import { useMemo } from 'react';
 import {
-  AlarmClock,
-  BarChart3,
-  Building2,
-  CalendarRange,
-  FileSignature,
-  Layers,
-  Plus,
-  Table2,
-  Wallet,
+  AlarmClockIcon,
+  BarChart3Icon,
+  Building2Icon,
+  CalendarRangeIcon,
+  FileSignatureIcon,
+  LayersIcon,
+  PlusIcon,
+  Table2Icon,
+  WalletIcon,
 } from 'lucide-react';
 import { Btn, chromeText, cn, EmptyState, Skeleton } from '@linearbits/sdk/ui';
 import { erpModulePath } from '@erp/erpPaths';
@@ -68,8 +68,8 @@ const HORIZON_VALUES = HORIZONS.map((h) => h.value);
 
 type TermsView = 'bars' | 'table';
 const TERMS_VIEWS: readonly ViewToggleOption<TermsView>[] = [
-  { value: 'bars', label: 'Bars by month', icon: BarChart3 },
-  { value: 'table', label: 'Table by month', icon: Table2 },
+  { value: 'bars', label: 'Bars by month', icon: BarChart3Icon },
+  { value: 'table', label: 'Table by month', icon: Table2Icon },
 ];
 const TERMS_MODES = TERMS_VIEWS.map((v) => v.value);
 
@@ -173,7 +173,7 @@ export default function B2bHubPage() {
 
   return (
     <ErpPage
-      icon={Building2}
+      icon={Building2Icon}
       eyebrow="B2B"
       title="Trade customers"
       description="Active contracts, when their terms end, and the tier pricing behind them."
@@ -204,7 +204,7 @@ export default function B2bHubPage() {
                   label="Active contracts"
                   value={formatCount(data.data.activeTotal)}
                   hint={countOf(drafts, 'draft')}
-                  icon={FileSignature}
+                  icon={FileSignatureIcon}
                   to={`${list}?status=active`}
                 />
                 <StatTile
@@ -217,21 +217,21 @@ export default function B2bHubPage() {
                         ? `Latest ${SAMPLE} active contracts`
                         : 'Across active contracts'
                   }
-                  icon={Wallet}
+                  icon={WalletIcon}
                   tone="good"
                 />
                 <StatTile
                   label="To renew now"
                   value={formatCount(soonCount)}
                   hint="Ended, or ending within 30 days"
-                  icon={AlarmClock}
+                  icon={AlarmClockIcon}
                   tone={soonCount > 0 ? 'warn' : 'neutral'}
                 />
                 <StatTile
                   label="Tiers"
                   value={formatCount(tiers.filter((t) => t.active).length)}
                   hint={tiers.length ? `Up to ${formatPercent(deepest, 2)} off` : undefined}
-                  icon={Layers}
+                  icon={LayersIcon}
                   to={tiersPath}
                 />
               </KpiStrip>
@@ -239,7 +239,7 @@ export default function B2bHubPage() {
 
             <ErpSection
               title="Terms ending, next 12 months"
-              icon={CalendarRange}
+              icon={CalendarRangeIcon}
               landmark
               padded
               resetKeys={[termsView]}
@@ -257,7 +257,7 @@ export default function B2bHubPage() {
               ) : contracts.length === 0 ? (
                 <EmptyState
                   className="py-5"
-                  icon={<FileSignature />}
+                  icon={<FileSignatureIcon />}
                   title="No active contracts"
                   hint="A contract counts here once it is activated."
                   action={
@@ -285,7 +285,7 @@ export default function B2bHubPage() {
             <ErpColumns>
               <ErpSection
                 title="Renew next"
-                icon={AlarmClock}
+                icon={AlarmClockIcon}
                 landmark
                 resetKeys={[within, renewAll]}
                 count={data.data ? ending.length : undefined}
@@ -308,7 +308,7 @@ export default function B2bHubPage() {
                   ) : ending.length === 0 && within !== '180' ? (
                     <NoMatches
                       bare
-                      icon={<AlarmClock />}
+                      icon={<AlarmClockIcon />}
                       title={`No terms end in the next ${within} days`}
                       hint=""
                       clearLabel="Look 180 days ahead"
@@ -317,7 +317,7 @@ export default function B2bHubPage() {
                   ) : ending.length === 0 ? (
                     <EmptyState
                       className="py-5"
-                      icon={<AlarmClock />}
+                      icon={<AlarmClockIcon />}
                       title={`No terms end in the next ${within} days`}
                     />
                   ) : (
@@ -355,7 +355,7 @@ export default function B2bHubPage() {
 
               <ErpSection
                 title="Tier pricing"
-                icon={Layers}
+                icon={LayersIcon}
                 landmark
                 resetKeys={[showInactive]}
                 count={data.data ? shownTiers.length : undefined}
@@ -376,12 +376,15 @@ export default function B2bHubPage() {
                 ) : tiers.length === 0 ? (
                   <EmptyState
                     className="py-5"
-                    icon={<Layers />}
+                    icon={<LayersIcon />}
                     title="No B2B tiers"
                     hint="A tier sets a trade customer’s discount and minimum order."
                     action={
                       can('b2btier:create') ? (
-                        <ButtonLink to={`${tiersPath}?new=1`} icon={<Plus className="size-3.5" />}>
+                        <ButtonLink
+                          to={`${tiersPath}?new=1`}
+                          icon={<PlusIcon className="size-3.5" />}
+                        >
                           New tier
                         </ButtonLink>
                       ) : undefined
@@ -390,7 +393,7 @@ export default function B2bHubPage() {
                 ) : shownTiers.length === 0 ? (
                   <NoMatches
                     bare
-                    icon={<Layers />}
+                    icon={<LayersIcon />}
                     title="No active B2B tiers"
                     hint="Turn on inactive tiers to see the rest."
                     clearLabel="Show inactive tiers"

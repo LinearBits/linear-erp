@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
-import { Award, BadgeCheck, Contact, ReceiptText } from 'lucide-react';
+import { AwardIcon, BadgeCheckIcon, ContactIcon, ReceiptTextIcon } from 'lucide-react';
 import { chromeText, cn, EmptyState, focusRing, Skeleton } from '@linearbits/sdk/ui';
 import { erpModulePath } from '@erp/erpPaths';
 import { pickRecordLabel, type ErpRecord } from '@erp/kit/entity';
@@ -40,7 +40,7 @@ function DetailsSection({ record }: { readonly record: ErpRecord }) {
     <ErpSection
       id="details"
       title="Details"
-      icon={Contact}
+      icon={ContactIcon}
       actions={<ErpSwitch label="Hide empty" checked={hideEmpty} onChange={setHideEmpty} />}
     >
       <ErpGrid as="dl" min="11rem" className="p-[var(--erp-panel-pad,0.75rem)]">
@@ -76,7 +76,7 @@ function LoyaltySection({
     <ErpSection
       id="loyalty"
       title="Loyalty"
-      icon={Award}
+      icon={AwardIcon}
       level={3}
       flush
       padded
@@ -126,7 +126,7 @@ function LoyaltySection({
       ) : (
         <EmptyState
           className="py-4"
-          icon={<Award />}
+          icon={<AwardIcon />}
           title="Not enrolled"
           hint="Enrol the customer under Loyalty accounts to start earning points."
         />
@@ -141,7 +141,7 @@ function MembershipSection({
   readonly membership: ErpResource<Membership | null>;
 }) {
   return (
-    <ErpSection id="membership" title="Membership" icon={BadgeCheck} level={3} flush padded>
+    <ErpSection id="membership" title="Membership" icon={BadgeCheckIcon} level={3} flush padded>
       {membership.error ? (
         <LoadFailed
           bare
@@ -230,7 +230,7 @@ export function ProfileOverview({
         main
       )}
       <p className={cn(chromeText.xs, 'flex items-center gap-1 text-ink3')}>
-        <ReceiptText aria-hidden="true" className="size-3.5" />
+        <ReceiptTextIcon aria-hidden="true" className="size-3.5" />
         Balances are the server’s; orders, invoices, and sales open on their own screens.
       </p>
     </ErpStack>

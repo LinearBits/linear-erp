@@ -1,6 +1,12 @@
 import { useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { LayoutDashboard, LayoutGrid, List, Lock, ShieldCheck } from 'lucide-react';
+import {
+  LayoutDashboardIcon,
+  LayoutGridIcon,
+  ListIcon,
+  LockIcon,
+  ShieldCheckIcon,
+} from 'lucide-react';
 import { Btn, chromeText, cn, EmptyState, Skeleton } from '@linearbits/sdk/ui';
 import { erpModulePath } from '@erp/erpPaths';
 import { countOf, formatCount, formatList } from '@erp/kit/format';
@@ -38,9 +44,9 @@ const VIEW_MODES = ['cards', 'list'] as const;
 type FindingsView = (typeof VIEW_MODES)[number];
 
 const VIEW_OPTIONS = [
-  { value: 'cards', label: 'Cards', icon: LayoutGrid },
-  { value: 'list', label: 'List', icon: List },
-] as const satisfies readonly { value: FindingsView; label: string; icon: typeof List }[];
+  { value: 'cards', label: 'Cards', icon: LayoutGridIcon },
+  { value: 'list', label: 'List', icon: ListIcon },
+] as const satisfies readonly { value: FindingsView; label: string; icon: typeof ListIcon }[];
 
 const CARD_MIN = '26rem';
 
@@ -97,13 +103,13 @@ export default function AdvisorsPage() {
     body = (
       <EmptyState
         className="py-12"
-        icon={<Lock />}
+        icon={<LockIcon />}
         title="No checks for your role"
         hint="Advisors look at stock, invoices, payroll, contracts and approvals. Your role can see none of them in this workspace."
         action={
           <ButtonLink
             to={erpModulePath('dashboard')}
-            icon={<LayoutDashboard aria-hidden="true" className="size-3.5" />}
+            icon={<LayoutDashboardIcon aria-hidden="true" className="size-3.5" />}
           >
             Back to the dashboard
           </ButtonLink>
@@ -187,7 +193,7 @@ export default function AdvisorsPage() {
         {total === 0 ? (
           <ErpEmpty
             className="py-7"
-            icon={<ShieldCheck />}
+            icon={<ShieldCheckIcon />}
             title="All clear"
             hint={`${countOf(run.ran, 'check')} ran and found nothing to act on. Advisors re-check whenever you open this page.`}
             action={
@@ -198,7 +204,7 @@ export default function AdvisorsPage() {
           />
         ) : shown.length === 0 ? (
           <NoMatches
-            icon={<ShieldCheck />}
+            icon={<ShieldCheckIcon />}
             title={`No ${filterNoun}`}
             hint="Pick another severity to see the rest."
             onClear={() => setFilter('all')}
@@ -241,7 +247,7 @@ export default function AdvisorsPage() {
 
   return (
     <ErpPage
-      icon={ShieldCheck}
+      icon={ShieldCheckIcon}
       eyebrow="Dashboard"
       title="Advisors"
       description="Rule-based checks across stock, invoices, payroll, contracts and approvals: what needs a look today, most severe first."

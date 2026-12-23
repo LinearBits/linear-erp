@@ -1,6 +1,13 @@
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowRight, Database, LayoutGrid, LayoutTemplate, List, Plus } from 'lucide-react';
+import {
+  ArrowRightIcon,
+  DatabaseIcon,
+  LayoutGridIcon,
+  LayoutTemplateIcon,
+  ListIcon,
+  PlusIcon,
+} from 'lucide-react';
 import { Chip, chromeText, cn, focusRing, Skeleton } from '@linearbits/sdk/ui';
 import { erpModulePath } from '@erp/erpPaths';
 import {
@@ -78,7 +85,7 @@ function SurfaceTile({
           aria-hidden="true"
           className="grid size-7 shrink-0 place-items-center rounded-[var(--radius)] border border-border-default bg-surface-75 text-foreground-light"
         >
-          <Database className="size-3.5" strokeWidth={1.5} />
+          <DatabaseIcon className="size-3.5" strokeWidth={1.5} />
         </span>
         <div className="min-w-0 flex-1">
           <Link
@@ -117,7 +124,7 @@ function SurfaceTile({
                 'relative z-[1] grid size-6 place-items-center rounded-[var(--radius)] border border-border-control bg-control text-foreground-light transition-colors hover:border-border-control-hover hover:bg-surface-100 hover:text-foreground pointer-coarse:size-11',
               )}
             >
-              <Plus aria-hidden="true" className="size-3.5" />
+              <PlusIcon aria-hidden="true" className="size-3.5" />
             </Link>
           )}
         </div>
@@ -174,7 +181,7 @@ function SurfaceTile({
             'relative z-[1] inline-flex items-center gap-1 self-start rounded-[var(--radius)] border border-border-control bg-control px-2 py-0.5 font-medium text-foreground-light transition-colors hover:border-border-control-hover hover:bg-surface-100 hover:text-foreground',
           )}
         >
-          <Plus aria-hidden="true" className="size-3" />
+          <PlusIcon aria-hidden="true" className="size-3" />
           New {nounInSentence(surface.noun)}
         </Link>
       )}
@@ -327,6 +334,7 @@ export function ModuleHub({ module }: { readonly module: PlatformModule }) {
             className="inline-flex items-center gap-0.5 rounded-lg border border-border-default bg-surface-75 p-0.5"
           >
             <button
+              tabIndex={0}
               type="button"
               aria-pressed={compactTiles}
               onClick={() => setTileMode(true)}
@@ -337,10 +345,11 @@ export function ModuleHub({ module }: { readonly module: PlatformModule }) {
                 compactTiles ? 'bg-surface-100 text-ink shadow-xs' : 'text-ink3 hover:text-ink',
               )}
             >
-              <List aria-hidden="true" className="size-3.5" />
+              <ListIcon aria-hidden="true" className="size-3.5" />
               <span>Compact</span>
             </button>
             <button
+              tabIndex={0}
               type="button"
               aria-pressed={!compactTiles}
               onClick={() => setTileMode(false)}
@@ -351,7 +360,7 @@ export function ModuleHub({ module }: { readonly module: PlatformModule }) {
                 !compactTiles ? 'bg-surface-100 text-ink shadow-xs' : 'text-ink3 hover:text-ink',
               )}
             >
-              <LayoutGrid aria-hidden="true" className="size-3.5" />
+              <LayoutGridIcon aria-hidden="true" className="size-3.5" />
               <span>Detailed</span>
             </button>
           </div>
@@ -363,7 +372,7 @@ export function ModuleHub({ module }: { readonly module: PlatformModule }) {
           <section aria-label="Tools">
             <ul className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,12.5rem),1fr))] gap-1.5">
               {pages.map((screen) => {
-                const Icon = screen.page?.icon ?? LayoutTemplate;
+                const Icon = screen.page?.icon ?? LayoutTemplateIcon;
                 return (
                   <li key={screen.to}>
                     <ErpScreenLink
@@ -384,7 +393,7 @@ export function ModuleHub({ module }: { readonly module: PlatformModule }) {
                       >
                         {screen.label}
                       </span>
-                      <ArrowRight aria-hidden="true" className="size-3.5 text-ink3" />
+                      <ArrowRightIcon aria-hidden="true" className="size-3.5 text-ink3" />
                     </ErpScreenLink>
                   </li>
                 );

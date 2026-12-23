@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { ArrowLeft, PackageX, Wand2 } from 'lucide-react';
+import { ArrowLeftIcon, PackageXIcon, Wand2Icon } from 'lucide-react';
 import { announce, Btn, Field, Skeleton, useToast } from '@linearbits/sdk/ui';
 import { erpModulePath } from '@erp/erpPaths';
 import { countOf, formatCount } from '@erp/kit/format';
@@ -267,7 +267,7 @@ function VariantGenerator() {
   if (!productId) {
     return (
       <ErpPage
-        icon={Wand2}
+        icon={Wand2Icon}
         eyebrow="Catalog"
         title="Generate variants"
         description="Pick sizes, colours and other options; every combination becomes a variant with its own SKU."
@@ -291,14 +291,14 @@ function VariantGenerator() {
 
   return (
     <ErpPage
-      icon={Wand2}
+      icon={Wand2Icon}
       eyebrow="Catalog"
       title="Generate variants"
       description="Pick the values to combine. Every new combination becomes a variant; ones the product has are skipped."
       actions={
         <ButtonLink
           to={productPath}
-          icon={<ArrowLeft aria-hidden="true" className="size-3.5 rtl:-scale-x-100" />}
+          icon={<ArrowLeftIcon aria-hidden="true" className="size-3.5 rtl:-scale-x-100" />}
           onClick={(event) => {
             if (!dirty || !isPlainClick(event)) return;
             event.preventDefault();
@@ -321,7 +321,7 @@ function VariantGenerator() {
         {product.data === null && (
           <ErpEmpty
             className="py-3"
-            icon={<PackageX />}
+            icon={<PackageXIcon />}
             title="This product was not found"
             hint="It may have been deleted. Pick another product."
             action={

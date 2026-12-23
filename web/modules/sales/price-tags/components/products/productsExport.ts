@@ -1,4 +1,4 @@
-import { FileJson, FileSpreadsheet, FileText, type LucideIcon } from 'lucide-react';
+import { FileJsonIcon, FileSpreadsheetIcon, FileTextIcon, type LucideIcon } from 'lucide-react';
 import { orderedProducts, useProjectStore } from '../../store/projectStore';
 import type { CurrencyCode, Product } from '../../types';
 import { productsToCsv } from '../../lib/csvImport';
@@ -18,19 +18,19 @@ export const PRODUCTS_EXPORT_FORMATS: ReadonlyArray<{
     id: 'csv',
     label: 'CSV',
     detail: 'Opens anywhere · one row per product',
-    icon: FileText,
+    icon: FileTextIcon,
   },
   {
     id: 'xlsx',
     label: 'Excel workbook',
     detail: 'Prices as numbers, codes kept as text',
-    icon: FileSpreadsheet,
+    icon: FileSpreadsheetIcon,
   },
   {
     id: 'json',
     label: 'JSON',
     detail: 'For scripts and other systems',
-    icon: FileJson,
+    icon: FileJsonIcon,
   },
 ];
 

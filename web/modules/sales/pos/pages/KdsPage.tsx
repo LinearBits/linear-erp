@@ -1,5 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
-import { ChefHat, Check, Maximize2, Minimize2, RotateCcw, X } from 'lucide-react';
+import {
+  ChefHatIcon,
+  CheckIcon,
+  Maximize2Icon,
+  Minimize2Icon,
+  RotateCcwIcon,
+  XIcon,
+} from 'lucide-react';
 import { Btn, Chip, chromeText, cn, EmptyState, Skeleton, useToast } from '@linearbits/sdk/ui';
 import { formatTime } from '@erp/kit/format';
 import { invalidateErpResources, useErpResource } from '@erp-platform/api/useErpResource';
@@ -88,7 +95,7 @@ export default function KdsPage() {
   return (
     <div className={fullscreen ? 'fixed inset-0 z-40 overflow-y-auto bg-canvas p-3' : 'contents'}>
       <ErpPage
-        icon={ChefHat}
+        icon={ChefHatIcon}
         eyebrow="Point of sale"
         title="Kitchen display"
         description="Live kitchen tickets fired from hospitality registers: bump dishes as they cook, mark ready, or recall."
@@ -102,7 +109,11 @@ export default function KdsPage() {
             <Btn
               variant={fullscreen ? 'primary' : 'quiet'}
               icon={
-                fullscreen ? <Minimize2 className="size-3.5" /> : <Maximize2 className="size-3.5" />
+                fullscreen ? (
+                  <Minimize2Icon className="size-3.5" />
+                ) : (
+                  <Maximize2Icon className="size-3.5" />
+                )
               }
               onClick={() => setFullscreen((v) => !v)}
             >
@@ -154,7 +165,7 @@ export default function KdsPage() {
             <Skeleton className="h-48 w-full" ariaLabel="Loading kitchen tickets" />
           ) : rows.length === 0 ? (
             <EmptyState
-              icon={<ChefHat />}
+              icon={<ChefHatIcon />}
               title="No active kitchen tickets"
               hint="Orders fired to the kitchen from a hospitality till appear here automatically."
             />
@@ -234,7 +245,7 @@ export default function KdsPage() {
                         <Btn
                           size="xs"
                           variant="primary"
-                          icon={<Check className="size-3.5" />}
+                          icon={<CheckIcon className="size-3.5" />}
                           disabled={busy}
                           onClick={() =>
                             void act(
@@ -251,7 +262,7 @@ export default function KdsPage() {
                         <Btn
                           size="xs"
                           variant="quiet"
-                          icon={<RotateCcw className="size-3.5" />}
+                          icon={<RotateCcwIcon className="size-3.5" />}
                           disabled={busy}
                           onClick={() =>
                             void act(
@@ -268,7 +279,7 @@ export default function KdsPage() {
                         <Btn
                           size="xs"
                           variant="quiet"
-                          icon={<X className="size-3.5" />}
+                          icon={<XIcon className="size-3.5" />}
                           disabled={busy}
                           onClick={() =>
                             void act(

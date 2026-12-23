@@ -8,7 +8,7 @@ import {
   type FormEvent,
 } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Calculator, Pencil, Tags } from 'lucide-react';
+import { CalculatorIcon, PencilIcon, TagsIcon } from 'lucide-react';
 import { announce, Btn, EmptyState, Field, Skeleton, useToast } from '@linearbits/sdk/ui';
 import { erpModulePath } from '@erp/erpPaths';
 import { pickRecordLabel } from '@erp/kit/entity';
@@ -57,7 +57,7 @@ export default function PriceListItemsPage() {
   if (!id) {
     return (
       <OpenRecordPage
-        icon={Tags}
+        icon={TagsIcon}
         title="Price list products"
         description="Open a price list to set its product prices and quantity breaks."
         entity="PriceList"
@@ -137,7 +137,7 @@ function Editor({ id }: { readonly id: string }) {
 
   if (!record) {
     return (
-      <ErpPage icon={Tags} eyebrow="Price list" title="Price list">
+      <ErpPage icon={TagsIcon} eyebrow="Price list" title="Price list">
         {list.error ? (
           <LoadFailed
             title="Could not load this price list."
@@ -232,7 +232,7 @@ function Editor({ id }: { readonly id: string }) {
 
   return (
     <ErpPage
-      icon={Tags}
+      icon={TagsIcon}
       eyebrow="Price list"
       title={text(record['name']) || 'Price list'}
       description={[
@@ -249,7 +249,7 @@ function Editor({ id }: { readonly id: string }) {
           <Btn
             size="sm"
             variant="quiet"
-            icon={<Calculator className="size-3.5" />}
+            icon={<CalculatorIcon className="size-3.5" />}
             onClick={() => setSimOpen(true)}
           >
             Simulate price
@@ -267,7 +267,7 @@ function Editor({ id }: { readonly id: string }) {
             <ButtonLink
               to={detailsPath}
               variant="quiet"
-              icon={<Pencil className="size-3.5" />}
+              icon={<PencilIcon className="size-3.5" />}
               onClick={(event) => {
                 const newTab =
                   event.button !== 0 ||
@@ -333,12 +333,12 @@ function Editor({ id }: { readonly id: string }) {
         />
         {error && <ErpFormError id={errorId}>{error.error}</ErpFormError>}
 
-        <ErpSection title="Products and prices" icon={Tags} count={current.length} landmark>
+        <ErpSection title="Products and prices" icon={TagsIcon} count={current.length} landmark>
           <form ref={formRef} id={formId} onSubmit={(e) => void save(e)}>
             {current.length === 0 ? (
               <EmptyState
                 className="py-8"
-                icon={<Tags />}
+                icon={<TagsIcon />}
                 title="No products on this list"
                 hint="Add a product below; checkout charges its list price to customers on this list."
               />

@@ -1,6 +1,6 @@
 import { type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
-import { Layers, type LucideIcon } from 'lucide-react';
+import { LayersIcon, type LucideIcon } from 'lucide-react';
 import { chromeText, cn, focusRing } from '@linearbits/sdk/ui';
 import { ERP_PATHS } from '@erp/erpPaths';
 import { PublicSiteFrame } from './PublicSiteFrame';
@@ -34,7 +34,7 @@ export function GuestAccessPanel({
           to={ERP_PATHS.home}
         >
           <span className="grid size-7 place-items-center rounded-md bg-accent/10 text-accent">
-            <Layers className="size-4" aria-hidden="true" />
+            <LayersIcon className="size-4" aria-hidden="true" />
           </span>
           Linear ERP
         </Link>

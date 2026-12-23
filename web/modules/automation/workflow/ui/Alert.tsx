@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { TriangleAlert } from 'lucide-react';
+import { TriangleAlertIcon } from 'lucide-react';
 import { chromeText, cn, RADIUS_CTRL } from '@linearbits/sdk/ui';
 
 /** An inline error (announced) or warning line with its icon. */
@@ -20,7 +20,7 @@ export function Alert({
         tone === 'bad' ? 'bg-badbg text-bad' : 'bg-warnbg text-warn',
       )}
     >
-      <TriangleAlert aria-hidden="true" className="mt-0.5 size-3.5 shrink-0" />
+      <TriangleAlertIcon aria-hidden="true" className="mt-0.5 size-3.5 shrink-0" />
       <span className="min-w-0">{children}</span>
     </p>
   );

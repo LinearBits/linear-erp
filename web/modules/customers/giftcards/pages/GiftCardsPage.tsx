@@ -1,5 +1,11 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Gift, LayoutGrid, ScrollText, ShoppingCart, Table2 } from 'lucide-react';
+import {
+  GiftIcon,
+  LayoutGridIcon,
+  ScrollTextIcon,
+  ShoppingCartIcon,
+  Table2Icon,
+} from 'lucide-react';
 import { Btn, chromeText, cn, Pager, useToast } from '@linearbits/sdk/ui';
 import { erpModulePath } from '@erp/erpPaths';
 import { localIsoDay } from '@erp/kit/days';
@@ -56,8 +62,8 @@ type Reveal = {
 
 type CardsView = 'table' | 'cards';
 const VIEWS: readonly ViewToggleOption<CardsView>[] = [
-  { value: 'table', label: 'Table', icon: Table2 },
-  { value: 'cards', label: 'Cards', icon: LayoutGrid },
+  { value: 'table', label: 'Table', icon: Table2Icon },
+  { value: 'cards', label: 'Cards', icon: LayoutGridIcon },
 ];
 const VIEW_MODES = VIEWS.map((view) => view.value);
 const STATUS_OPTIONS = [
@@ -116,7 +122,7 @@ export default function GiftCardsPage() {
     setPage(null);
   };
   const empty: CardsEmpty = {
-    icon: <Gift />,
+    icon: <GiftIcon />,
     title: 'No gift cards yet',
     hint: mayIssue
       ? 'Issue one here, or sell one at the till.'
@@ -171,7 +177,7 @@ export default function GiftCardsPage() {
 
   return (
     <ErpPage
-      icon={Gift}
+      icon={GiftIcon}
       eyebrow="Gift cards"
       title="Gift cards"
       description="Cards sold or given, what is still owed on them, and every top up. A card’s value moves only through its ledger."
@@ -180,7 +186,7 @@ export default function GiftCardsPage() {
           <ButtonLink
             to={erpModulePath('giftcards', 'ledger')}
             variant="quiet"
-            icon={<ScrollText aria-hidden="true" className="size-3.5" />}
+            icon={<ScrollTextIcon aria-hidden="true" className="size-3.5" />}
           >
             Ledger
           </ButtonLink>
@@ -227,7 +233,7 @@ export default function GiftCardsPage() {
                     {
                       id: 'issue',
                       label: 'Issue gift card',
-                      icon: Gift,
+                      icon: GiftIcon,
                       onClick: issue,
                       primary: true,
                     },
@@ -236,7 +242,7 @@ export default function GiftCardsPage() {
               {
                 id: 'ledger',
                 label: 'Gift card ledger',
-                icon: ScrollText,
+                icon: ScrollTextIcon,
                 to: erpModulePath('giftcards', 'ledger'),
               },
               ...(can('sale:create')
@@ -244,7 +250,7 @@ export default function GiftCardsPage() {
                     {
                       id: 'till',
                       label: 'Sell at till',
-                      icon: ShoppingCart,
+                      icon: ShoppingCartIcon,
                       to: erpModulePath('pos', 'sell'),
                     },
                   ]
@@ -304,7 +310,7 @@ export default function GiftCardsPage() {
             <ErpSection
               id="cards"
               title="Cards"
-              icon={Gift}
+              icon={GiftIcon}
               count={list.data?.total}
               collapsible={false}
               landmark

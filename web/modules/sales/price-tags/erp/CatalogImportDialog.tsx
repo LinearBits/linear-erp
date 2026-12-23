@@ -1,6 +1,13 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import type { JSX } from 'react';
-import { ChevronLeft, ChevronRight, LoaderCircle, Package, Search, X } from 'lucide-react';
+import {
+  ChevronLeftIcon,
+  ChevronRightIcon,
+  LoaderCircleIcon,
+  PackageIcon,
+  SearchIcon,
+  XIcon,
+} from 'lucide-react';
 import type { ErpRecord } from '@erp/kit/entity';
 import { formatCount, formatMoney } from '@erp/kit/format';
 import { num, str } from '@erp/kit/supplyStock';
@@ -179,7 +186,7 @@ export function CatalogImportDialog({
         <div className="dialog__header">
           <div className="catalog-import__heading">
             <span className="catalog-import__badge" aria-hidden="true">
-              <Package size={16} />
+              <PackageIcon size={16} />
             </span>
             <div>
               <h2 id={`${baseId}-title`}>Import from Catalog</h2>
@@ -195,15 +202,16 @@ export function CatalogImportDialog({
             className="dialog__close"
             onClick={onClose}
             aria-label="Close dialog"
+            tabIndex={0}
             {...tooltipProps('Close', 'esc')}
           >
-            <X size={18} aria-hidden="true" />
+            <XIcon size={18} aria-hidden="true" />
           </button>
         </div>
 
         <div className="dialog__body catalog-import__body">
           <label className="catalog-import__search">
-            <Search size={14} aria-hidden="true" />
+            <SearchIcon size={14} aria-hidden="true" />
             <span className="sr-only">Search the Catalog</span>
             <input
               ref={searchRef}
@@ -221,6 +229,7 @@ export function CatalogImportDialog({
                 <>
                   {' '}
                   <button
+                    tabIndex={0}
                     type="button"
                     className="button"
                     disabled={busy !== null}
@@ -236,13 +245,13 @@ export function CatalogImportDialog({
           {list.error && !list.data ? (
             <div className="catalog-import__state" role="alert">
               <p>{list.error}</p>
-              <button type="button" className="button" onClick={list.reload}>
+              <button tabIndex={0} type="button" className="button" onClick={list.reload}>
                 Try again
               </button>
             </div>
           ) : list.loading && !list.data ? (
             <div className="catalog-import__state" role="status">
-              <LoaderCircle size={18} className="catalog-import__spin" aria-hidden="true" />
+              <LoaderCircleIcon size={18} className="catalog-import__spin" aria-hidden="true" />
               <p>Reading the Catalog…</p>
             </div>
           ) : rows.length === 0 ? (
@@ -254,6 +263,7 @@ export function CatalogImportDialog({
               </p>
               {query ? (
                 <button
+                  tabIndex={0}
                   type="button"
                   className="button"
                   onClick={() => {
@@ -354,45 +364,49 @@ export function CatalogImportDialog({
           )}
           <div className="catalog-import__pager">
             <button
+              tabIndex={0}
               type="button"
               className="products-panel__icon-button"
               aria-label="Previous page"
               disabled={page <= 1 || busy !== null}
               onClick={() => setPage((current) => Math.max(1, current - 1))}
             >
-              <ChevronLeft size={15} aria-hidden="true" className="pt-flip-rtl" />
+              <ChevronLeftIcon size={15} aria-hidden="true" className="pt-flip-rtl" />
             </button>
             <button
+              tabIndex={0}
               type="button"
               className="products-panel__icon-button"
               aria-label="Next page"
               disabled={page >= pages || busy !== null}
               onClick={() => setPage((current) => Math.min(pages, current + 1))}
             >
-              <ChevronRight size={15} aria-hidden="true" className="pt-flip-rtl" />
+              <ChevronRightIcon size={15} aria-hidden="true" className="pt-flip-rtl" />
             </button>
           </div>
           <button
+            tabIndex={0}
             type="button"
             className="button"
             disabled={total === 0 || busy !== null}
             onClick={() => void run('all')}
           >
             {busy === 'all' ? (
-              <LoaderCircle size={14} className="catalog-import__spin" aria-hidden="true" />
+              <LoaderCircleIcon size={14} className="catalog-import__spin" aria-hidden="true" />
             ) : null}
             {total > CATALOG_IMPORT_CAP
               ? `Import first ${formatCount(CATALOG_IMPORT_CAP)}`
               : `Import all ${formatCount(total)}`}
           </button>
           <button
+            tabIndex={0}
             type="button"
             className="button button--primary"
             disabled={picked.size === 0 || busy !== null}
             onClick={() => void run('picked')}
           >
             {busy === 'picked' ? (
-              <LoaderCircle size={14} className="catalog-import__spin" aria-hidden="true" />
+              <LoaderCircleIcon size={14} className="catalog-import__spin" aria-hidden="true" />
             ) : null}
             {picked.size > 0 ? `Import ${formatCount(picked.size)} picked` : 'Import picked'}
           </button>

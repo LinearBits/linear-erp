@@ -1,5 +1,5 @@
 import { useEffect, type Ref } from 'react';
-import { Trash2 } from 'lucide-react';
+import { Trash2Icon } from 'lucide-react';
 import { Btn, chromeText, cn, Field, INPUT_CLS, TextInput } from '@linearbits/sdk/ui';
 import { pickRecordLabel } from '@erp/kit/entity';
 import { formatMoney, formatQuantity } from '@erp/kit/format';
@@ -127,7 +127,7 @@ export function QuickLineRow({
           variant="quiet"
           aria-label={`Remove ${label.toLowerCase()}`}
           disabled={!canRemove}
-          icon={<Trash2 className="size-3.5" />}
+          icon={<Trash2Icon className="size-3.5" />}
           onClick={onRemove}
         />
       </div>

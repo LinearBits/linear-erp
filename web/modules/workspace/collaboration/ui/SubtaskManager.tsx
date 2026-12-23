@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react';
-import { CheckCircle2, Circle, Plus, Trash2 } from 'lucide-react';
+import { CheckCircle2Icon, CircleIcon, PlusIcon, Trash2Icon } from 'lucide-react';
 import {
   Btn,
   chromeText,
@@ -129,7 +129,7 @@ export function SubtaskManager({ parentTaskId }: { readonly parentTaskId: string
             variant="primary"
             loading={creating}
             disabled={!title.trim()}
-            icon={<Plus className="size-3.5" />}
+            icon={<PlusIcon className="size-3.5" />}
           >
             Add
           </Btn>
@@ -158,10 +158,11 @@ export function SubtaskManager({ parentTaskId }: { readonly parentTaskId: string
             const id = recordId(row);
             const done = text(row, 'status').toLowerCase() === 'completed';
             const label = text(row, 'title') || 'Untitled subtask';
-            const Icon = done ? CheckCircle2 : Circle;
+            const Icon = done ? CheckCircle2Icon : CircleIcon;
             return (
               <li key={id} className="flex items-center gap-2 px-2.5 py-2">
                 <button
+                  tabIndex={!canEdit || busyId === id ? -1 : 0}
                   type="button"
                   disabled={!canEdit || busyId === id}
                   aria-pressed={done}
@@ -186,6 +187,7 @@ export function SubtaskManager({ parentTaskId }: { readonly parentTaskId: string
                 </span>
                 {canDelete && (
                   <button
+                    tabIndex={busyId === id ? -1 : 0}
                     type="button"
                     disabled={busyId === id}
                     aria-label={`Remove subtask ${label}`}
@@ -195,7 +197,7 @@ export function SubtaskManager({ parentTaskId }: { readonly parentTaskId: string
                       'grid size-6 shrink-0 place-items-center rounded text-ink3 hover:bg-badbg hover:text-bad disabled:opacity-50',
                     )}
                   >
-                    <Trash2 aria-hidden="true" className="size-3.5" />
+                    <Trash2Icon aria-hidden="true" className="size-3.5" />
                   </button>
                 )}
               </li>

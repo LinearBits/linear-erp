@@ -1,12 +1,12 @@
 import {
-  Building2,
-  CalendarCheck,
-  CalendarClock,
-  CalendarDays,
-  CircleUser,
-  ClipboardCheck,
-  Network,
-  Users,
+  Building2Icon,
+  CalendarCheckIcon,
+  CalendarClockIcon,
+  CalendarDaysIcon,
+  CircleUserIcon,
+  ClipboardCheckIcon,
+  NetworkIcon,
+  UsersIcon,
 } from 'lucide-react';
 import { erpModulePath } from '@erp/erpPaths';
 import { formatCount } from '@erp/kit/format';
@@ -29,25 +29,25 @@ export function PeopleScreens({
     <OverviewLinks label="People screens">
       <HubLink
         to={erpModulePath('hr', 'org-chart')}
-        icon={Network}
+        icon={NetworkIcon}
         title="Org chart"
         hint="Reporting lines and departments"
       />
       <HubLink
         to={erpModulePath('hr', 'leave-calendar')}
-        icon={CalendarDays}
+        icon={CalendarDaysIcon}
         title="Leave calendar"
         hint="Who is out, week by week"
       />
       <HubLink
         to={erpModulePath('hr', 'onboarding')}
-        icon={ClipboardCheck}
+        icon={ClipboardCheckIcon}
         title="Onboarding"
         hint="New hires and their checklists"
       />
       <HubLink
         to={erpModulePath('hr', 'employees')}
-        icon={Users}
+        icon={UsersIcon}
         title="Employees"
         hint="Every record, searchable"
         meta={staffCount === undefined ? undefined : formatCount(staffCount)}
@@ -55,7 +55,7 @@ export function PeopleScreens({
       {can('leave_requests:approve') && (
         <HubLink
           to={erpModulePath('hr', 'approvals')}
-          icon={CalendarCheck}
+          icon={CalendarCheckIcon}
           title="Leave approvals"
           hint="Decide leave with balances in view"
           meta={waiting === undefined ? undefined : formatCount(waiting)}
@@ -63,20 +63,20 @@ export function PeopleScreens({
       )}
       <HubLink
         to={erpModulePath('hr', 'time-clock')}
-        icon={CalendarClock}
+        icon={CalendarClockIcon}
         title="Time clock"
         hint="Clock in, and the month's attendance"
       />
       <HubLink
         to={erpModulePath('hr', 'teams')}
-        icon={Building2}
+        icon={Building2Icon}
         title="Teams"
         hint="Departments, managers, headcount"
         meta={departmentCount === undefined ? undefined : formatCount(departmentCount)}
       />
       <HubLink
         to={erpModulePath('hr', 'me')}
-        icon={CircleUser}
+        icon={CircleUserIcon}
         title="Me"
         hint="Your leave, pay, shifts, and training"
       />

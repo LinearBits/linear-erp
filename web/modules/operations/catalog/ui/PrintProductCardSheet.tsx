@@ -1,5 +1,5 @@
 import { useRef } from 'react';
-import { Printer } from 'lucide-react';
+import { PrinterIcon } from 'lucide-react';
 import { Btn, Chip, chromeText, cn } from '@linearbits/sdk/ui';
 import type { ErpRecord } from '@erp/kit/entity';
 import { formatMoney } from '@erp/kit/format';
@@ -50,7 +50,7 @@ export function PrintProductCardSheet({
           </Btn>
           <Btn
             variant="primary"
-            icon={<Printer className="size-3.5" />}
+            icon={<PrinterIcon className="size-3.5" />}
             onClick={() => {
               if (cardRef.current) printElement(cardRef.current, `${name} — Product card`);
             }}

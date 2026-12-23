@@ -57,7 +57,7 @@ function Search() {
 function LinkToRefund() {
   const navigate = useNavigate();
   return (
-    <button type="button" onClick={() => void navigate('/erp/support/help?q=refund')}>
+    <button tabIndex={0} type="button" onClick={() => void navigate('/erp/support/help?q=refund')}>
       Search for refunds
     </button>
   );

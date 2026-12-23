@@ -1,5 +1,5 @@
 import { useEffect, useId, useMemo, useRef, useState, type FormEvent } from 'react';
-import { MessageSquare, Send } from 'lucide-react';
+import { MessageSquareIcon, SendIcon } from 'lucide-react';
 import { announce, Btn, chromeText, cn, EmptyState, useToast } from '@linearbits/sdk/ui';
 import type { ErpRecord } from '@erp/kit/entity';
 import { createEntity, deleteEntity, listEntities, updateEntity } from '@erp-platform/api/client';
@@ -325,7 +325,7 @@ export function RecordCommentsPanel({
               variant="primary"
               loading={submitting}
               disabled={!draft.trim()}
-              icon={<Send className="size-3" />}
+              icon={<SendIcon className="size-3" />}
             >
               Post comment
             </Btn>
@@ -339,7 +339,7 @@ export function RecordCommentsPanel({
         !comments.error && (
           <EmptyState
             className="py-5"
-            icon={<MessageSquare />}
+            icon={<MessageSquareIcon />}
             title="No comments yet"
             {...(mayCreate ? { hint: 'Leave the first update above.' } : {})}
           />
@@ -400,7 +400,7 @@ export function RecordCommentsPanel({
     <ErpSection
       id={`${entityType}-discussion`}
       title={title}
-      icon={MessageSquare}
+      icon={MessageSquareIcon}
       {...(ordered.length > 0 ? { count: ordered.length } : {})}
       padded
       level={level}

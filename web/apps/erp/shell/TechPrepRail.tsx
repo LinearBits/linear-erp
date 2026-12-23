@@ -1,25 +1,25 @@
 import type { ReactNode } from 'react';
 import {
-  Banknote,
-  BellRing,
-  Bot,
-  Brain,
-  Briefcase,
-  Building2,
-  CalendarCheck2,
-  CalendarClock,
-  Code2,
-  Compass,
-  Cpu,
-  FileText,
-  Home,
-  Inbox,
-  Kanban,
-  ListChecks,
-  Network,
-  PenTool,
-  Search,
-  Settings,
+  BanknoteIcon,
+  BellRingIcon,
+  BotIcon,
+  BrainIcon,
+  BriefcaseIcon,
+  Building2Icon,
+  CalendarCheck2Icon,
+  CalendarClockIcon,
+  Code2Icon,
+  CompassIcon,
+  CpuIcon,
+  FileTextIcon,
+  HomeIcon,
+  InboxIcon,
+  KanbanIcon,
+  ListChecksIcon,
+  NetworkIcon,
+  PenToolIcon,
+  SearchIcon,
+  SettingsIcon,
   type LucideIcon,
 } from 'lucide-react';
 import {
@@ -84,7 +84,7 @@ const TECH_PREP_CORE_ITEMS: readonly TrackNavItem[] = [
     label: 'Dashboard',
     href: '/learn',
     exact: true,
-    icon: Home,
+    icon: HomeIcon,
     hue: 'teal',
   },
   {
@@ -92,7 +92,7 @@ const TECH_PREP_CORE_ITEMS: readonly TrackNavItem[] = [
     chord: 'f',
     label: 'Full-Stack Hub',
     href: '/learn/tech',
-    icon: Cpu,
+    icon: CpuIcon,
     hue: 'cyan',
   },
   {
@@ -101,7 +101,7 @@ const TECH_PREP_CORE_ITEMS: readonly TrackNavItem[] = [
     label: 'DSA & Coding',
     href: '/learn/studio',
     alias: '/workspace',
-    icon: Code2,
+    icon: Code2Icon,
     hue: 'cyan',
   },
   {
@@ -109,13 +109,20 @@ const TECH_PREP_CORE_ITEMS: readonly TrackNavItem[] = [
     chord: 's',
     label: 'System Design',
     href: '/learn/map/design',
-    icon: Network,
+    icon: NetworkIcon,
     hue: 'indigo',
   },
 ];
 
 const TECH_PREP_STUDY_ITEMS: readonly TrackNavItem[] = [
-  { id: 'courses', chord: 'c', label: 'Courses', href: '/learn/map', icon: Compass, hue: 'cyan' },
+  {
+    id: 'courses',
+    chord: 'c',
+    label: 'Courses',
+    href: '/learn/map',
+    icon: CompassIcon,
+    hue: 'cyan',
+  },
   {
     id: 'company-prep',
     chord: 'o',
@@ -123,7 +130,7 @@ const TECH_PREP_STUDY_ITEMS: readonly TrackNavItem[] = [
     href: '/learn/plans?practiceView=companies',
     alias: '/company-prep',
     isActive: isCompanyPrepActive,
-    icon: Building2,
+    icon: Building2Icon,
     hue: 'indigo',
   },
   {
@@ -133,7 +140,7 @@ const TECH_PREP_STUDY_ITEMS: readonly TrackNavItem[] = [
     href: '/learn/plans?practiceView=sets',
     aliases: ['/learn/dojo', '/learn/dojo/duel', '/learn/dojo/quiz'],
     isActive: isPlansDojosActive,
-    icon: ListChecks,
+    icon: ListChecksIcon,
     hue: 'teal',
   },
   {
@@ -150,7 +157,7 @@ const TECH_PREP_STUDY_ITEMS: readonly TrackNavItem[] = [
       '/learn/scenes',
       '/learn/memory-alphabet',
     ],
-    icon: Brain,
+    icon: BrainIcon,
     hue: 'purple',
   },
 ];
@@ -162,7 +169,7 @@ const CAREER_TRACK_ITEMS: readonly TrackNavItem[] = [
     label: 'Home',
     href: '/jobs',
     exact: true,
-    icon: Home,
+    icon: HomeIcon,
     hue: 'teal',
   },
   {
@@ -171,7 +178,7 @@ const CAREER_TRACK_ITEMS: readonly TrackNavItem[] = [
     label: 'Pipeline',
     href: '/jobs/pipeline',
     exact: true,
-    icon: Kanban,
+    icon: KanbanIcon,
     hue: 'teal',
   },
   {
@@ -179,7 +186,7 @@ const CAREER_TRACK_ITEMS: readonly TrackNavItem[] = [
     chord: 'u',
     label: 'Follow-ups',
     href: '/jobs/pipeline/follow-ups',
-    icon: BellRing,
+    icon: BellRingIcon,
     hue: 'teal',
   },
   {
@@ -187,7 +194,7 @@ const CAREER_TRACK_ITEMS: readonly TrackNavItem[] = [
     chord: 'i',
     label: 'Inbox',
     href: '/jobs/pipeline/inbox',
-    icon: Inbox,
+    icon: InboxIcon,
     hue: 'teal',
   },
   {
@@ -195,7 +202,7 @@ const CAREER_TRACK_ITEMS: readonly TrackNavItem[] = [
     chord: 'v',
     label: 'Interviews',
     href: '/jobs/pipeline/interviews',
-    icon: CalendarClock,
+    icon: CalendarClockIcon,
     hue: 'teal',
   },
   {
@@ -203,7 +210,7 @@ const CAREER_TRACK_ITEMS: readonly TrackNavItem[] = [
     chord: 's',
     label: 'Scheduler',
     href: '/jobs/pipeline/scheduler',
-    icon: CalendarCheck2,
+    icon: CalendarCheck2Icon,
     hue: 'amber',
   },
   {
@@ -211,7 +218,7 @@ const CAREER_TRACK_ITEMS: readonly TrackNavItem[] = [
     chord: 'k',
     label: 'Work search',
     href: '/jobs/work-search',
-    icon: ListChecks,
+    icon: ListChecksIcon,
     hue: 'teal',
   },
 ];
@@ -222,7 +229,7 @@ const CAREER_FIND_ITEMS: readonly TrackNavItem[] = [
     chord: 'f',
     label: 'Find jobs',
     href: '/jobs/search',
-    icon: Search,
+    icon: SearchIcon,
     hue: 'teal',
   },
   {
@@ -230,7 +237,7 @@ const CAREER_FIND_ITEMS: readonly TrackNavItem[] = [
     chord: 'c',
     label: 'Companies',
     href: '/jobs/companies',
-    icon: Building2,
+    icon: Building2Icon,
     hue: 'teal',
   },
   {
@@ -238,7 +245,7 @@ const CAREER_FIND_ITEMS: readonly TrackNavItem[] = [
     chord: 'm',
     label: 'Comp Lab',
     href: '/jobs/market',
-    icon: Banknote,
+    icon: BanknoteIcon,
     hue: 'teal',
   },
 ];
@@ -250,7 +257,7 @@ const CAREER_APPLY_ITEMS: readonly TrackNavItem[] = [
     label: 'Résumés',
     href: '/jobs/resumes',
     aliases: ['/jobs/resume-parser', '/jobs/resume-parser/templates'],
-    icon: FileText,
+    icon: FileTextIcon,
     hue: 'teal',
   },
   {
@@ -258,7 +265,7 @@ const CAREER_APPLY_ITEMS: readonly TrackNavItem[] = [
     chord: 'a',
     label: 'AI Apply',
     href: '/jobs/apply/ai',
-    icon: Bot,
+    icon: BotIcon,
     hue: 'indigo',
   },
   {
@@ -266,7 +273,7 @@ const CAREER_APPLY_ITEMS: readonly TrackNavItem[] = [
     chord: 'w',
     label: 'Writing Kit',
     href: '/jobs/apply/profile',
-    icon: PenTool,
+    icon: PenToolIcon,
     hue: 'indigo',
   },
 ];
@@ -277,7 +284,7 @@ const CAREER_MORE_ITEMS: readonly TrackNavItem[] = [
     chord: 'e',
     label: 'Employers',
     href: '/jobs/employer',
-    icon: Briefcase,
+    icon: BriefcaseIcon,
     hue: 'indigo',
   },
   {
@@ -285,7 +292,7 @@ const CAREER_MORE_ITEMS: readonly TrackNavItem[] = [
     chord: 't',
     label: 'Settings',
     href: '/jobs/settings',
-    icon: Settings,
+    icon: SettingsIcon,
     hue: 'teal',
   },
 ];

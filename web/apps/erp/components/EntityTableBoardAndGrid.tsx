@@ -1,5 +1,5 @@
 import { useRef, useState, type ReactNode } from 'react';
-import { Plus, type LucideIcon } from 'lucide-react';
+import { PlusIcon, type LucideIcon } from 'lucide-react';
 import { Btn, chromeText, cn, Notice, useToast } from '@linearbits/sdk/ui';
 import {
   isFieldEditable,
@@ -289,6 +289,7 @@ export function EntityTableBoardAndGrid({
             renderCard={(record) => (
               <>
                 <button
+                  tabIndex={0}
                   type="button"
                   onClick={() => onOpenDetail(record)}
                   className={cn(
@@ -431,7 +432,7 @@ export function EntityTableBoardAndGrid({
                             action: (
                               <Btn
                                 variant="primary"
-                                icon={<Plus className="size-3.5" />}
+                                icon={<PlusIcon className="size-3.5" />}
                                 onClick={onOpenCreate}
                               >
                                 New {nounInSentence(surface.noun)}

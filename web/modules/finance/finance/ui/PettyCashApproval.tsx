@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import { Btn, chromeText, cn, Field, INPUT_CLS } from '@linearbits/sdk/ui';
+import { useAppRuntime } from '@/lib/runtime/RuntimeContext';
 import { callErpFunction } from '@erp-platform/api/client';
 import { RefPicker } from '@erp/components/RefPicker';
 import { Segments } from '@erp/components/Segments';
@@ -63,45 +65,53 @@ export function PettyCashApproval({
   const openRequest = useRef<string | null>(null);
   openRequest.current = remote.kind === 'waiting' ? remote.id : null;
 
+  const { queryClient } = useAppRuntime();
+  const waitingId = remote.kind === 'waiting' ? remote.id : null;
+  const waitingAttempt = remote.kind === 'waiting' ? remote.attempt : 0;
+
+  const pollQuery = useQuery(
+    {
+      queryKey: ['erp', 'petty-cash', 'remote-approval', waitingId],
+      queryFn: async () =>
+        remoteOutcome(await callErpFunction('claimPosRemoteApproval', { id: waitingId })),
+      enabled: Boolean(waitingId),
+      retry: false,
+      refetchInterval: () => pollDelayMs(waitingAttempt),
+      refetchIntervalInBackground: true,
+    },
+    queryClient,
+  );
+
   useEffect(() => {
     if (remote.kind !== 'waiting') return;
-    let live = true;
-    const poll = async () => {
-      try {
-        const outcome = remoteOutcome(
-          await callErpFunction('claimPosRemoteApproval', { id: remote.id }),
-        );
-        if (!live) return;
-        setError(null);
-        if (outcome.status !== 'pending') openRequest.current = null;
-        if (outcome.status === 'approved' && outcome.token) {
-          setRemote({ kind: 'idle' });
-          approved.current(outcome.token);
-        } else if (outcome.status === 'rejected') {
-          setRemote({ kind: 'rejected', by: outcome.decidedBy });
-        } else if (outcome.status === 'expired' || outcome.status === 'cancelled') {
-          setRemote({ kind: outcome.status });
-        } else {
-          setRemote({ ...remote, attempt: remote.attempt + 1 });
-        }
-      } catch (err) {
-        if (!live) return;
-        if (claimIsFinal(err)) {
-          openRequest.current = null;
-          setError(messageOf(err, 'The request can no longer be collected.'));
-          setRemote({ kind: 'stopped' });
-          return;
-        }
-        setError(messageOf(err, 'Lost touch with the server; still waiting.'));
+    if (pollQuery.data) {
+      const outcome = pollQuery.data;
+      setError(null);
+      if (outcome.status !== 'pending') openRequest.current = null;
+      if (outcome.status === 'approved' && outcome.token) {
+        setRemote({ kind: 'idle' });
+        approved.current(outcome.token);
+      } else if (outcome.status === 'rejected') {
+        setRemote({ kind: 'rejected', by: outcome.decidedBy });
+      } else if (outcome.status === 'expired' || outcome.status === 'cancelled') {
+        setRemote({ kind: outcome.status });
+      } else {
         setRemote({ ...remote, attempt: remote.attempt + 1 });
       }
-    };
-    const timer = window.setTimeout(() => void poll(), pollDelayMs(remote.attempt));
-    return () => {
-      live = false;
-      window.clearTimeout(timer);
-    };
-  }, [remote]);
+      return;
+    }
+    if (pollQuery.isError) {
+      const err = pollQuery.error;
+      if (claimIsFinal(err)) {
+        openRequest.current = null;
+        setError(messageOf(err, 'The request can no longer be collected.'));
+        setRemote({ kind: 'stopped' });
+        return;
+      }
+      setError(messageOf(err, 'Lost touch with the server; still waiting.'));
+      setRemote({ ...remote, attempt: remote.attempt + 1 });
+    }
+  }, [remote, pollQuery.data, pollQuery.isError, pollQuery.error, pollQuery.dataUpdatedAt, pollQuery.errorUpdatedAt]);
 
   const cancelOnServer = (id: string) =>
     void callErpFunction('claimPosRemoteApproval', { id, cancel: true }).catch(() => undefined);

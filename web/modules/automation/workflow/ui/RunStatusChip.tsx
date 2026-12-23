@@ -1,4 +1,4 @@
-import { Loader2 } from 'lucide-react';
+import { Loader2Icon } from 'lucide-react';
 import { Chip } from '@linearbits/sdk/ui';
 import { runPresentation, stepPresentation } from '../lib/runs';
 
@@ -17,7 +17,10 @@ export function RunStatusChip({
       tone={shown.tone}
       icon={
         spinning ? (
-          <Loader2 aria-hidden="true" className="size-3 animate-spin motion-reduce:animate-none" />
+          <Loader2Icon
+            aria-hidden="true"
+            className="size-3 animate-spin motion-reduce:animate-none"
+          />
         ) : null
       }
     >

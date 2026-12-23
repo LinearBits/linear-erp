@@ -1,4 +1,4 @@
-import { Percent, Plus, Trash2 } from 'lucide-react';
+import { PercentIcon, PlusIcon, Trash2Icon } from 'lucide-react';
 import { Btn, chromeText, cn, Field, TextInput } from '@linearbits/sdk/ui';
 import { ErpFormError } from '@erp/components/ErpFormError';
 import { ErpGrid, ErpSection } from '@erp/components/PageKit';
@@ -96,7 +96,7 @@ function TierEditor({
                 <Btn
                   variant="quiet"
                   aria-label={`Remove tier ${index + 1}`}
-                  icon={<Trash2 className="size-3.5" />}
+                  icon={<Trash2Icon className="size-3.5" />}
                   onClick={() => set({ tiers: draft.tiers.filter((t) => t.key !== tier.key) })}
                 />
               )}
@@ -109,7 +109,7 @@ function TierEditor({
           <Btn
             size="xs"
             variant="ghost"
-            icon={<Plus className="size-3" />}
+            icon={<PlusIcon className="size-3" />}
             onClick={() => set({ tiers: [...draft.tiers, nextTier(draft.tiers)] })}
           >
             Add tier
@@ -161,7 +161,7 @@ export function DiscountSection({
     <ErpSection
       id="discount"
       title="Discount"
-      icon={Percent}
+      icon={PercentIcon}
       resetKeys={[draft]}
       padded
       bodyClassName="flex flex-col gap-3"

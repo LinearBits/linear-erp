@@ -817,8 +817,10 @@ describe('export dialog preview pager', () => {
     const html = renderDialog();
     expect(html).toContain('aria-label="Preview labels"');
     expect(html).toContain('<span aria-live="polite">Label 1 of 3</span>');
-    expect(html).toContain('aria-label="Previous label" data-tip="Previous label"');
-    expect(html).toContain('aria-label="Next label" data-tip="Next label"');
+    expect(html).toMatch(
+      /aria-label="Previous label"(?: tabindex="(?:0|-1)")? data-tip="Previous label"/,
+    );
+    expect(html).toMatch(/aria-label="Next label"(?: tabindex="(?:0|-1)")? data-tip="Next label"/);
     expect(html).not.toContain('Page 1 of 3');
   });
 
@@ -832,7 +834,7 @@ describe('export dialog preview pager', () => {
     };
     const html = renderDialog();
     expect(html).toContain('<span aria-live="polite">Page 1 of 2</span>');
-    expect(html).toContain('aria-label="Next page" data-tip="Next page"');
+    expect(html).toMatch(/aria-label="Next page"(?: tabindex="(?:0|-1)")? data-tip="Next page"/);
   });
 });
 

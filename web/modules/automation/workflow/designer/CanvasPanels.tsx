@@ -1,12 +1,12 @@
 import { MiniMap, Panel, type Node } from '@xyflow/react';
 import {
-  Keyboard,
-  Map as MapIcon,
-  Network,
-  PanelLeftClose,
-  PanelLeftOpen,
-  Plus,
-  Settings2,
+  KeyboardIcon,
+  MapIcon as MapIcon,
+  NetworkIcon,
+  PanelLeftCloseIcon,
+  PanelLeftOpenIcon,
+  PlusIcon,
+  Settings2Icon,
 } from 'lucide-react';
 import { Btn, cn, RADIUS_CTRL } from '@linearbits/sdk/ui';
 import type { WorkflowNodeKind } from '../lib/types';
@@ -85,7 +85,7 @@ export function CanvasPanels({
           <Btn
             variant="primary"
             className={cn(showPalette && 'md:hidden')}
-            icon={<Plus aria-hidden="true" className="size-3.5" />}
+            icon={<PlusIcon aria-hidden="true" className="size-3.5" />}
             onClick={onAddStep}
           >
             Add step
@@ -95,7 +95,7 @@ export function CanvasPanels({
           variant="ghost"
           size="xs"
           className="md:hidden"
-          icon={<Settings2 aria-hidden="true" className="size-3.5" />}
+          icon={<Settings2Icon aria-hidden="true" className="size-3.5" />}
           aria-expanded={workflowSettingsOpen}
           onClick={onWorkflowSettings}
         >
@@ -113,9 +113,9 @@ export function CanvasPanels({
             title={paletteShown ? 'Hide the step palette' : 'Show the step palette'}
             icon={
               paletteShown ? (
-                <PanelLeftClose aria-hidden="true" className="size-3.5 rtl:-scale-x-100" />
+                <PanelLeftCloseIcon aria-hidden="true" className="size-3.5 rtl:-scale-x-100" />
               ) : (
-                <PanelLeftOpen aria-hidden="true" className="size-3.5 rtl:-scale-x-100" />
+                <PanelLeftOpenIcon aria-hidden="true" className="size-3.5 rtl:-scale-x-100" />
               )
             }
             onClick={onTogglePalette}
@@ -135,7 +135,7 @@ export function CanvasPanels({
           <Btn
             variant="ghost"
             size="xs"
-            icon={<Network aria-hidden="true" className="size-3.5" />}
+            icon={<NetworkIcon aria-hidden="true" className="size-3.5" />}
             onClick={onTidy}
           >
             Tidy up
@@ -147,7 +147,7 @@ export function CanvasPanels({
           aria-label="Keyboard shortcuts"
           aria-keyshortcuts="?"
           title="Keyboard shortcuts (?)"
-          icon={<Keyboard aria-hidden="true" className="size-3.5" />}
+          icon={<KeyboardIcon aria-hidden="true" className="size-3.5" />}
           onClick={onShortcuts}
         />
       </Panel>

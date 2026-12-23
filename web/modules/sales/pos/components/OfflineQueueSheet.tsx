@@ -1,5 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { AlertTriangle, CheckCircle2, CloudOff, RefreshCw, Trash2, Wifi } from 'lucide-react';
+import { useAppRuntime } from '@/lib/runtime/RuntimeContext';
+import {
+  AlertTriangleIcon,
+  CheckCircle2Icon,
+  CloudOffIcon,
+  RefreshCwIcon,
+  Trash2Icon,
+  WifiIcon,
+} from 'lucide-react';
 import {
   Btn,
   Chip,
@@ -64,6 +72,7 @@ export function OfflineQueueSheet({
   readonly onClose: () => void;
   readonly onCountChange?: ((pendingAndConflict: number) => void) | undefined;
 }) {
+  const runtime = useAppRuntime();
   const toast = useToast();
   const registerId = String(session['register_id'] ?? '');
   const sessionId = String(session.id ?? '');
@@ -134,7 +143,7 @@ export function OfflineQueueSheet({
     setSyncing(true);
     setError(null);
     try {
-      const res = await syncOfflineEntries(registerId || undefined);
+      const res = await syncOfflineEntries(registerId || undefined, runtime);
       await reload();
       if (res.synced > 0) {
         invalidateSaleReads();
@@ -262,7 +271,7 @@ export function OfflineQueueSheet({
           </Btn>
           <Btn
             variant="primary"
-            icon={<RefreshCw className="size-3.5" />}
+            icon={<RefreshCwIcon className="size-3.5" />}
             loading={syncing}
             disabled={pendingCount === 0}
             onClick={() => void syncAll()}
@@ -280,9 +289,9 @@ export function OfflineQueueSheet({
         <div className="flex flex-wrap items-center justify-between gap-2 rounded-[var(--radius)] border border-edge bg-panel2 px-3 py-2">
           <span className={cn(chromeText.sm, 'flex items-center gap-2 text-ink')}>
             {online ? (
-              <Wifi className="size-4 text-good" aria-hidden="true" />
+              <WifiIcon className="size-4 text-good" aria-hidden="true" />
             ) : (
-              <CloudOff className="size-4 text-warn" aria-hidden="true" />
+              <CloudOffIcon className="size-4 text-warn" aria-hidden="true" />
             )}
             {online ? 'Connected' : 'No connection: kept on this device'}
           </span>
@@ -294,7 +303,7 @@ export function OfflineQueueSheet({
         {entries.length === 0 ? (
           <EmptyState
             className="py-8"
-            icon={<CheckCircle2 />}
+            icon={<CheckCircle2Icon />}
             title="Nothing was taken offline"
             hint="If the connection drops during a sale or a refund, the till keeps it here and sends it once, when the connection is back."
           />
@@ -330,7 +339,7 @@ export function OfflineQueueSheet({
                 </div>
                 {entry.lastError && (online || entry.status !== 'pending') && (
                   <p className={cn(chromeText.xs, 'flex items-start gap-1.5 text-bad')}>
-                    <AlertTriangle className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
+                    <AlertTriangleIcon className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
                     {entry.lastError}
                   </p>
                 )}
@@ -339,7 +348,7 @@ export function OfflineQueueSheet({
                     <Btn
                       size="xs"
                       variant="ghost"
-                      icon={<RefreshCw className="size-3" />}
+                      icon={<RefreshCwIcon className="size-3" />}
                       disabled={syncing || resolving !== null}
                       onClick={() => void sendAgain(entry)}
                     >
@@ -372,7 +381,7 @@ export function OfflineQueueSheet({
                       <Btn
                         size="xs"
                         variant="quiet"
-                        icon={<Trash2 className="size-3" />}
+                        icon={<Trash2Icon className="size-3" />}
                         onClick={() => void removeOfflineEntry(entry.id).then(reload).then(refocus)}
                       >
                         Clear from list

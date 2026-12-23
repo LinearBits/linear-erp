@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { FileSpreadsheet } from 'lucide-react';
+import { FileSpreadsheetIcon } from 'lucide-react';
 import { Btn, Field, useToast } from '@linearbits/sdk/ui';
 import { erpModulePath } from '@erp/erpPaths';
 import { addDays, isIsoDay, localIsoDay, monthStart } from '@erp/kit/days';
@@ -140,7 +140,7 @@ export default function GenerateTaxReturnPage() {
 
   return (
     <ErpPage
-      icon={FileSpreadsheet}
+      icon={FileSpreadsheetIcon}
       eyebrow="Finance"
       title="Generate tax return"
       description="Output tax on sales and invoices less input tax on bills, for one period, saved as a draft return."

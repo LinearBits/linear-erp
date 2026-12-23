@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { LayoutTemplate } from 'lucide-react';
+import { LayoutTemplateIcon } from 'lucide-react';
 import { Btn, Field, TextInput, useToast } from '@linearbits/sdk/ui';
 import { saveTemplatePartial } from '@erp-platform/api/platformApi';
 import { invalidateErpResources } from '@erp-platform/api/useErpResource';
@@ -74,7 +74,7 @@ export function PartialForm({ count }: { readonly count: number }) {
             <Btn
               type="submit"
               variant="ghost"
-              icon={<LayoutTemplate className="size-3.5" />}
+              icon={<LayoutTemplateIcon className="size-3.5" />}
               loading={saving}
               disabled={!name.trim() || !body.trim()}
             >

@@ -127,7 +127,7 @@ function Search() {
   return (
     <>
       <output data-testid="search">{useLocation().search}</output>
-      <button type="button" onClick={() => void navigate(-1)}>
+      <button tabIndex={0} type="button" onClick={() => void navigate(-1)}>
         Go back
       </button>
     </>

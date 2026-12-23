@@ -1,5 +1,5 @@
 import type { FormEvent } from 'react';
-import { Pencil, Pin, Trash2 } from 'lucide-react';
+import { PencilIcon, PinIcon, Trash2Icon } from 'lucide-react';
 import { Btn, Chip, chromeText, cn, focusRing } from '@linearbits/sdk/ui';
 import type { ErpRecord } from '@erp/kit/entity';
 import { Timestamp } from '@erp/components/Timestamp';
@@ -82,7 +82,7 @@ export function CommentRow({
           />
           {edited && <span className={cn(chromeText.xs, 'text-ink3')}>(edited)</span>}
           {pinned && (
-            <Chip tone="accent" icon={<Pin className="size-2.5" />}>
+            <Chip tone="accent" icon={<PinIcon className="size-2.5" />}>
               Pinned
             </Chip>
           )}
@@ -98,7 +98,7 @@ export function CommentRow({
               aria-label={pinned ? 'Unpin comment' : 'Pin comment'}
               title={pinned ? 'Unpin comment' : 'Pin comment'}
             >
-              <Pin className="size-3" />
+              <PinIcon className="size-3" />
             </Btn>
           )}
           {mayEdit && isAuthor && !editing && (
@@ -111,7 +111,7 @@ export function CommentRow({
               aria-label="Edit comment"
               title="Edit comment"
             >
-              <Pencil className="size-3" />
+              <PencilIcon className="size-3" />
             </Btn>
           )}
           {mayDelete && isAuthor && (
@@ -123,7 +123,7 @@ export function CommentRow({
               aria-label="Delete comment"
               title="Delete comment"
             >
-              <Trash2 className="size-3" />
+              <Trash2Icon className="size-3" />
             </Btn>
           )}
         </div>

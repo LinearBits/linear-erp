@@ -1,5 +1,5 @@
 import { useId } from 'react';
-import { Layers } from 'lucide-react';
+import { LayersIcon } from 'lucide-react';
 import { chromeText, cn, EmptyState, Skeleton } from '@linearbits/sdk/ui';
 import { humanize } from '@erp/kit/entity';
 import { formatCount } from '@erp/kit/format';
@@ -65,7 +65,7 @@ export function EnrollmentMix({
   if (ready && summary.activeEnrollments === 0) {
     return (
       <EmptyState
-        icon={<Layers />}
+        icon={<LayersIcon />}
         title="No active enrollments"
         hint="Enroll employees in an active plan to see the mix by plan type and coverage level."
         action={

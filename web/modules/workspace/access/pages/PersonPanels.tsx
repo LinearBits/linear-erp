@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom';
-import { Building2, LogOut, MonitorSmartphone, ShieldCheck } from 'lucide-react';
+import { Building2Icon, LogOutIcon, MonitorSmartphoneIcon, ShieldCheckIcon } from 'lucide-react';
 import { Btn, Chip, chromeText, cn, EmptyState, focusRing, Skeleton } from '@linearbits/sdk/ui';
 import { DataTable, type DataTableColumn } from '@erp/components/DataTable';
 import { LoadFailed } from '@erp/components/HubParts';
@@ -56,7 +56,7 @@ export function CompanyAccessList({
   if (hidden) {
     return (
       <EmptyState
-        icon={<Building2 />}
+        icon={<Building2Icon />}
         title="Their companies are not visible to your role"
         hint="A workspace owner or admin sees which companies a member can open."
         className="py-6"
@@ -83,7 +83,7 @@ export function CompanyAccessList({
   if (rows.length === 0) {
     return (
       <EmptyState
-        icon={<Building2 />}
+        icon={<Building2Icon />}
         title="No company yet"
         hint="Give them a role in a company to let them in."
         className="py-6"
@@ -127,7 +127,7 @@ export function PersonRolesSection({
   return (
     <ErpSection
       title="Role assignments"
-      icon={ShieldCheck}
+      icon={ShieldCheckIcon}
       count={data.loaded ? data.rows.length : undefined}
       landmark
       actions={
@@ -155,7 +155,7 @@ export function PersonRolesSection({
           rowKey={(row) => row.key}
           loading={data.loading}
           empty={{
-            icon: <ShieldCheck />,
+            icon: <ShieldCheckIcon />,
             title: 'No role assignments',
             action: (
               <Link
@@ -223,7 +223,7 @@ export function PersonSessionsSection({
   return (
     <ErpSection
       title="Sessions"
-      icon={MonitorSmartphone}
+      icon={MonitorSmartphoneIcon}
       count={data.loaded ? data.rows.length : undefined}
       landmark
       actions={
@@ -231,7 +231,7 @@ export function PersonSessionsSection({
           <Btn
             size="xs"
             variant="danger"
-            icon={<LogOut className="size-3.5" />}
+            icon={<LogOutIcon className="size-3.5" />}
             onClick={() => onSignOut(active)}
           >
             Sign out everywhere
@@ -253,7 +253,7 @@ export function PersonSessionsSection({
           rows={data.rows}
           rowKey={(row, i) => row.id ?? String(i)}
           loading={data.loading}
-          empty={{ icon: <MonitorSmartphone />, title: 'No sessions in this company' }}
+          empty={{ icon: <MonitorSmartphoneIcon />, title: 'No sessions in this company' }}
         />
       )}
     </ErpSection>

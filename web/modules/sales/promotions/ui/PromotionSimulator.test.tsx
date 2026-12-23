@@ -9,7 +9,7 @@ const callErpFunction = vi.hoisted(() => vi.fn());
 vi.mock('@erp-platform/api/client', () => ({ callErpFunction }));
 vi.mock('@erp/components/RefPicker', () => ({
   RefPicker: ({ entity, onChange }: { entity: string; onChange: (id: string) => void }) => (
-    <button type="button" onClick={() => onChange('p1')}>
+    <button tabIndex={0} type="button" onClick={() => onChange('p1')}>
       Select {entity}
     </button>
   ),

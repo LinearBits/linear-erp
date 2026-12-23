@@ -1,6 +1,6 @@
 import { useId } from 'react';
 import { Link } from 'react-router-dom';
-import { CheckCircle2, Equal, Plus, Trash2 } from 'lucide-react';
+import { CheckCircle2Icon, EqualIcon, PlusIcon, Trash2Icon } from 'lucide-react';
 import { Btn, Chip, chromeText, cn, focusRing, INPUT_CLS, TextInput } from '@linearbits/sdk/ui';
 import { countOf, formatDate } from '@erp/kit/format';
 import { ErpSection } from '@erp/components/PageKit';
@@ -186,6 +186,7 @@ export function JournalLinesEditor({
                   <td className={CELL}>
                     <span className="flex justify-end gap-0.5">
                       <button
+                        tabIndex={0}
                         type="button"
                         title="Balance the journal on this line"
                         aria-label={`Balance the journal on ${label.toLowerCase()}`}
@@ -196,9 +197,10 @@ export function JournalLinesEditor({
                         }}
                         className={cn(LINE_BUTTON, 'hover:bg-panel2 hover:text-ink')}
                       >
-                        <Equal aria-hidden="true" className="size-3.5" />
+                        <EqualIcon aria-hidden="true" className="size-3.5" />
                       </button>
                       <button
+                        tabIndex={0}
                         type="button"
                         title="Remove line"
                         aria-label={`Remove ${label.toLowerCase()}`}
@@ -206,7 +208,7 @@ export function JournalLinesEditor({
                         onClick={() => onRemove(line.key)}
                         className={cn(LINE_BUTTON, 'hover:bg-badbg hover:text-bad')}
                       >
-                        <Trash2 aria-hidden="true" className="size-3.5" />
+                        <Trash2Icon aria-hidden="true" className="size-3.5" />
                       </button>
                     </span>
                   </td>
@@ -217,7 +219,12 @@ export function JournalLinesEditor({
           <tfoot>
             <tr className={cn(chromeText.sm, 'border-t border-edge2 bg-panel2')}>
               <td className={CELL}>
-                <Btn size="xs" variant="quiet" icon={<Plus className="size-3" />} onClick={onAdd}>
+                <Btn
+                  size="xs"
+                  variant="quiet"
+                  icon={<PlusIcon className="size-3" />}
+                  onClick={onAdd}
+                >
                   Add line
                 </Btn>
               </td>
@@ -343,7 +350,7 @@ export function JournalLinesView({
             'm-0 flex items-center gap-1.5 border-t border-edge px-3 py-1.5 text-ink3',
           )}
         >
-          <CheckCircle2 aria-hidden="true" className="size-3.5 text-good" />
+          <CheckCircle2Icon aria-hidden="true" className="size-3.5 text-good" />
           Posted {formatDate(postedAt)}. A posted journal is changed only by reversing it.
         </p>
       )}

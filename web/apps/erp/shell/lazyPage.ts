@@ -1,7 +1,9 @@
 import { lazy, type ComponentType, type LazyExoticComponent } from 'react';
 import type { ModulePage } from '@linearbits/sdk';
 
-const lazyPages = new WeakMap<ModulePage, LazyExoticComponent<ComponentType>>();
+const LAZY_COMPONENT = Symbol('erp.lazyPage');
+
+type CachedPage = ModulePage & { [LAZY_COMPONENT]?: LazyExoticComponent<ComponentType> };
 
 /**
  * The page's lazy component, made once per page. React keeps a lazy
@@ -10,7 +12,8 @@ const lazyPages = new WeakMap<ModulePage, LazyExoticComponent<ComponentType>>();
  * boundary resets imports it again instead of failing forever.
  */
 export function lazyPage(page: ModulePage): LazyExoticComponent<ComponentType> {
-  let component = lazyPages.get(page);
+  const cachedPage = page as CachedPage;
+  let component = cachedPage[LAZY_COMPONENT];
   if (!component) {
     const load = page.load;
     if (!load) {
@@ -18,11 +21,16 @@ export function lazyPage(page: ModulePage): LazyExoticComponent<ComponentType> {
     }
     component = lazy(() =>
       load().catch((error: unknown) => {
-        if (lazyPages.get(page) === component) lazyPages.delete(page);
+        if (cachedPage[LAZY_COMPONENT] === component) delete cachedPage[LAZY_COMPONENT];
         throw error;
       }),
     );
-    lazyPages.set(page, component);
+    Object.defineProperty(cachedPage, LAZY_COMPONENT, {
+      value: component,
+      configurable: true,
+      enumerable: false,
+      writable: true,
+    });
   }
   return component;
 }

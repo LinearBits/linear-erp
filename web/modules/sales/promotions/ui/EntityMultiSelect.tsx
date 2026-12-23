@@ -1,5 +1,5 @@
 import { useId, useState } from 'react';
-import { X } from 'lucide-react';
+import { XIcon } from 'lucide-react';
 import { chromeText, cn, focusRing } from '@linearbits/sdk/ui';
 import { labelFields, pickRecordLabel } from '@erp/kit/entity';
 import { fetchEntitiesById } from '@erp-platform/api/client';
@@ -63,6 +63,7 @@ export function EntityMultiSelect({
               >
                 <span className="truncate">{name}</span>
                 <button
+                  tabIndex={disabled ? -1 : 0}
                   type="button"
                   disabled={disabled}
                   aria-label={`Remove ${name}`}
@@ -72,7 +73,7 @@ export function EntityMultiSelect({
                     'grid size-4 place-items-center rounded-full hover:bg-panel',
                   )}
                 >
-                  <X aria-hidden="true" className="size-3" />
+                  <XIcon aria-hidden="true" className="size-3" />
                 </button>
               </li>
             );

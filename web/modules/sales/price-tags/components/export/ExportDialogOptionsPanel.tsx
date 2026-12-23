@@ -1,5 +1,5 @@
 import type { RefObject } from 'react';
-import { Upload } from 'lucide-react';
+import { UploadIcon } from 'lucide-react';
 import type { PageSizeId, SheetConfig, SheetPreset, LabelNodeShape } from '../../types';
 import { DIGITAL_SIZES } from '../../catalog/digitalSizes';
 import type { LabelPrintSetup, resolveLabelPrinter } from '../../lib/labelPrinterSetup';
@@ -296,6 +296,7 @@ export function ExportDialogOptionsPanel({
                   const active = entry.id === digitalSize.id;
                   return (
                     <button
+                      tabIndex={0}
                       key={entry.id}
                       type="button"
                       className={`export-channel${active ? ' is-active' : ''}`}
@@ -384,11 +385,12 @@ export function ExportDialogOptionsPanel({
               re-import on any device.
             </p>
             <button
+              tabIndex={0}
               type="button"
               className="button button--small export-import"
               onClick={() => importInputRef.current?.click()}
             >
-              <Upload size={14} aria-hidden="true" /> Import project…
+              <UploadIcon size={14} aria-hidden="true" /> Import project…
             </button>
             <input
               ref={importInputRef}

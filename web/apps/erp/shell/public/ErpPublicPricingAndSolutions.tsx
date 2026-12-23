@@ -1,5 +1,5 @@
 import { Link, useParams } from 'react-router-dom';
-import { ArrowRight, Check, Layers } from 'lucide-react';
+import { ArrowRightIcon, CheckIcon, LayersIcon } from 'lucide-react';
 import { Chip, chromeText, cn, EmptyState } from '@linearbits/sdk/ui';
 import { openAuthDialog } from '@/platform/session/authDialogStore';
 import { ERP_PATHS } from '@erp/erpPaths';
@@ -35,7 +35,7 @@ export function PublicPricingPage() {
         <div className="lb-landing__container space-y-10">
           <div className="max-w-2xl">
             <p className="lb-eyebrow">
-              <Layers className="size-3.5" aria-hidden="true" />
+              <LayersIcon className="size-3.5" aria-hidden="true" />
               <span>Linear ERP plans</span>
             </p>
             <h1 id="erp-pricing-title" className="lb-section-title mt-2">
@@ -83,7 +83,7 @@ export function PublicPricingPage() {
                   <ul className="mt-4 flex-1 space-y-2 text-sm text-foreground-light">
                     {tier.features.map((f) => (
                       <li key={f} className="flex items-center gap-2">
-                        <Check className="size-4 shrink-0 text-accent" aria-hidden="true" />
+                        <CheckIcon className="size-4 shrink-0 text-accent" aria-hidden="true" />
                         <span>{f}</span>
                       </li>
                     ))}
@@ -98,7 +98,7 @@ export function PublicPricingPage() {
                         )}
                       >
                         <span>{signedInLabel}</span>
-                        <ArrowRight className="size-3.5" aria-hidden="true" />
+                        <ArrowRightIcon className="size-3.5" aria-hidden="true" />
                       </Link>
                     ) : action ? (
                       <Link
@@ -259,7 +259,7 @@ export function PublicSolutionPage() {
               <p className="text-sm leading-relaxed text-foreground-light">{sol.description}</p>
               <div className="flex flex-wrap gap-2 pt-2">
                 {sol.highlights.map((h) => (
-                  <Chip key={h} tone="good" icon={<Check className="size-3" />}>
+                  <Chip key={h} tone="good" icon={<CheckIcon className="size-3" />}>
                     {h}
                   </Chip>
                 ))}
@@ -271,10 +271,11 @@ export function PublicSolutionPage() {
                 {signedIn ? (
                   <Link to={ERP_PATHS.workspace} className="lb-btn lb-btn--primary lb-btn--sm">
                     <span>Open ERP Workspace</span>
-                    <ArrowRight className="size-3.5" aria-hidden="true" />
+                    <ArrowRightIcon className="size-3.5" aria-hidden="true" />
                   </Link>
                 ) : (
                   <button
+                    tabIndex={0}
                     type="button"
                     onClick={() =>
                       openAuthDialog({ tab: 'login', source: `erp-solution-${sol.slug}` })
@@ -282,7 +283,7 @@ export function PublicSolutionPage() {
                     className="lb-btn lb-btn--primary lb-btn--sm"
                   >
                     <span>Sign in to Linear ERP</span>
-                    <ArrowRight className="size-3.5" aria-hidden="true" />
+                    <ArrowRightIcon className="size-3.5" aria-hidden="true" />
                   </button>
                 )}
               </div>

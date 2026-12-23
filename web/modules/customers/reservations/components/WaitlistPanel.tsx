@@ -1,5 +1,5 @@
 import { useId, useRef, useState, type FormEvent } from 'react';
-import { Clock, Hourglass, UserPlus, Users } from 'lucide-react';
+import { ClockIcon, HourglassIcon, UserPlusIcon, UsersIcon } from 'lucide-react';
 import {
   Btn,
   chromeText,
@@ -69,6 +69,7 @@ function WaitingRow({
     <li data-row-key={id} className="flex flex-col gap-1.5 px-2 py-1.5">
       <div className="flex items-center gap-2">
         <button
+          tabIndex={0}
           type="button"
           onClick={() => id && onOpen(id)}
           className={cn(
@@ -80,7 +81,7 @@ function WaitingRow({
           {name}
         </button>
         <span className={cn(chromeText.xs, 'erp-num flex items-center gap-0.5 text-ink2')}>
-          <Users aria-hidden="true" className="size-3" />
+          <UsersIcon aria-hidden="true" className="size-3" />
           {formatCount(waiting.party)}
         </span>
         <span
@@ -94,7 +95,7 @@ function WaitingRow({
                 : 'text-ink3',
           )}
         >
-          <Clock aria-hidden="true" className="size-3" />
+          <ClockIcon aria-hidden="true" className="size-3" />
           {waitedLabel(waiting.waitedMinutes)}
         </span>
       </div>
@@ -255,7 +256,7 @@ export function WaitlistPanel({
                 type="submit"
                 variant="ghost"
                 loading={busy}
-                icon={<UserPlus className="size-3" />}
+                icon={<UserPlusIcon className="size-3" />}
               >
                 Add
               </Btn>
@@ -265,7 +266,7 @@ export function WaitlistPanel({
         {waiting.length === 0 ? (
           <EmptyState
             className="py-4"
-            icon={<Hourglass />}
+            icon={<HourglassIcon />}
             title="Nobody is waiting."
             hint="Add a walk-in party when the floor is full."
           />

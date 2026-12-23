@@ -1,5 +1,5 @@
 import type { Ref } from 'react';
-import { CheckSquare, Clock3, Siren } from 'lucide-react';
+import { CheckSquareIcon, Clock3Icon, SirenIcon } from 'lucide-react';
 import { erpModulePath } from '@erp/erpPaths';
 import { formatCount, formatDate } from '@erp/kit/format';
 import { KpiRow } from '@erp/components/HubParts';
@@ -26,21 +26,21 @@ export function InboxKpis({
       <StatTile
         label="Waiting"
         value={formatCount(total)}
-        icon={CheckSquare}
+        icon={CheckSquareIcon}
         hint={`${formatCount(summary.chained)} through a chain`}
         to={erpModulePath('operations', 'inbox')}
       />
       <StatTile
         label="Overdue"
         value={formatCount(summary.overdue)}
-        icon={Clock3}
+        icon={Clock3Icon}
         tone={summary.overdue > 0 ? 'bad' : 'good'}
         hint="Past their stage’s time limit"
       />
       <StatTile
         label="Escalated"
         value={formatCount(summary.escalated)}
-        icon={Siren}
+        icon={SirenIcon}
         tone={summary.escalated > 0 ? 'warn' : 'neutral'}
         hint="Now also open to the escalation"
       />

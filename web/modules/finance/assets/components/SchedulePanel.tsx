@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 import { Link } from 'react-router-dom';
-import { CalendarClock, LineChart, Table2 } from 'lucide-react';
+import { CalendarClockIcon, LineChartIcon, Table2Icon } from 'lucide-react';
 import { chromeText, cn, EmptyState, focusRing, INPUT_CLS } from '@linearbits/sdk/ui';
 import { erpModulePath } from '@erp/erpPaths';
 import type { ErpRecord } from '@erp/kit/entity';
@@ -29,8 +29,8 @@ import { CELL, HEAD_ROW, RowsSkeleton } from './ListParts';
 type ProjectionView = 'chart' | 'table';
 const PROJECTION_MODES: readonly ProjectionView[] = ['chart', 'table'];
 const PROJECTION_VIEWS: readonly ViewToggleOption<ProjectionView>[] = [
-  { value: 'chart', label: 'Book value chart', icon: LineChart },
-  { value: 'table', label: 'Month by month', icon: Table2 },
+  { value: 'chart', label: 'Book value chart', icon: LineChartIcon },
+  { value: 'table', label: 'Month by month', icon: Table2Icon },
 ];
 const METHOD_LABELS = new Map(DEPRECIATION_METHODS.map((o) => [o.value, o.label]));
 const INLINE_LINK = cn(focusRing, 'rounded font-medium text-[var(--eh-ink)] hover:underline');
@@ -117,7 +117,7 @@ export function SchedulePanel({
     <ErpSection
       id="depreciation-schedule"
       title="Depreciation schedule"
-      icon={CalendarClock}
+      icon={CalendarClockIcon}
       description="One schedule month by month: the months posted, then the charges still to come until salvage."
       landmark
       padded
@@ -136,7 +136,7 @@ export function SchedulePanel({
         ) : !schedule ? (
           <EmptyState
             className="py-8"
-            icon={<CalendarClock />}
+            icon={<CalendarClockIcon />}
             title="No depreciation schedules"
             hint="Add a schedule for a capitalised asset and activate it; the period-end run posts it each month."
             action={

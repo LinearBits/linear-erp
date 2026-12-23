@@ -1,4 +1,4 @@
-import { LayoutDashboard, Percent } from 'lucide-react';
+import { LayoutDashboardIcon, PercentIcon } from 'lucide-react';
 import { defineEntitySurface } from '@erp/kit/entity';
 import { defineModule } from '@linearbits/sdk';
 import { ENTRY_ACTIONS } from './entryActions';
@@ -15,7 +15,7 @@ export default defineModule({
   suite: 'people',
   title: 'Commissions',
   description: 'What each salesperson earns on their sales, from accrual to payout.',
-  icon: Percent,
+  icon: PercentIcon,
   category: 'Sales',
   order: 70,
   pages: [
@@ -23,7 +23,7 @@ export default defineModule({
       path: '',
       title: 'Overview',
       permission: 'commission_entries:view',
-      icon: LayoutDashboard,
+      icon: LayoutDashboardIcon,
       load: () => import('./pages/CommissionsHubPage'),
     },
   ],

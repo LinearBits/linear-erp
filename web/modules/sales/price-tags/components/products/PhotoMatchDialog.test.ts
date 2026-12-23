@@ -75,8 +75,8 @@ describe('PhotoMatchDialog', () => {
     ]);
     expect(html).toContain('role="dialog"');
     expect(html).toContain('Match product photos');
-    expect(html).toContain(
-      'aria-label="Close photo matching" data-tip="Close" data-tip-shortcut="Esc"',
+    expect(html).toMatch(
+      /aria-label="Close photo matching"(?: tabindex="0")? data-tip="Close" data-tip-shortcut="Esc"/,
     );
     expect(html).toContain('2 of 3 matched');
     expect(html).toContain('1 not matched');

@@ -1,47 +1,47 @@
 import { chromeText, cn, focusRing, INPUT_CLS } from '@linearbits/sdk/ui';
 import {
-  Blocks,
-  Building2,
-  CalendarDays,
-  CreditCard,
-  Database,
-  Flag,
-  HeartPulse,
-  LayoutTemplate,
-  MailWarning,
-  Megaphone,
-  ScrollText,
-  ShieldCheck,
-  Users,
+  BlocksIcon,
+  Building2Icon,
+  CalendarDaysIcon,
+  CreditCardIcon,
+  DatabaseIcon,
+  FlagIcon,
+  HeartPulseIcon,
+  LayoutTemplateIcon,
+  MailWarningIcon,
+  MegaphoneIcon,
+  ScrollTextIcon,
+  ShieldCheckIcon,
+  UsersIcon,
 } from 'lucide-react';
 
 const SECTIONS = [
   {
     title: 'Workspace access',
     tabs: [
-      { value: 'tenants', label: 'Tenants', icon: Building2 },
-      { value: 'users', label: 'Users', icon: Users },
-      { value: 'governance', label: 'Audit & RBAC', icon: ShieldCheck },
+      { value: 'tenants', label: 'Tenants', icon: Building2Icon },
+      { value: 'users', label: 'Users', icon: UsersIcon },
+      { value: 'governance', label: 'Audit & RBAC', icon: ShieldCheckIcon },
     ],
   },
   {
     title: 'Configuration',
     tabs: [
-      { value: 'billing', label: 'Billing & Plans', icon: CreditCard },
-      { value: 'plugins', label: 'Tenant Modules', icon: Blocks },
-      { value: 'flags', label: 'Feature Flags', icon: Flag },
-      { value: 'templates', label: 'Templates & Config', icon: LayoutTemplate },
-      { value: 'tools', label: 'Data & Packs', icon: Database },
+      { value: 'billing', label: 'Billing & Plans', icon: CreditCardIcon },
+      { value: 'plugins', label: 'Tenant Modules', icon: BlocksIcon },
+      { value: 'flags', label: 'Feature Flags', icon: FlagIcon },
+      { value: 'templates', label: 'Templates & Config', icon: LayoutTemplateIcon },
+      { value: 'tools', label: 'Data & Packs', icon: DatabaseIcon },
     ],
   },
   {
     title: 'Operations',
     tabs: [
-      { value: 'logs', label: 'Logs Console', icon: ScrollText },
-      { value: 'dlq', label: 'DLQ', icon: MailWarning },
-      { value: 'announcements', label: 'Announcements', icon: Megaphone },
-      { value: 'demos', label: 'Demo requests', icon: CalendarDays },
-      { value: 'health', label: 'Health & DB', icon: HeartPulse },
+      { value: 'logs', label: 'Logs Console', icon: ScrollTextIcon },
+      { value: 'dlq', label: 'DLQ', icon: MailWarningIcon },
+      { value: 'announcements', label: 'Announcements', icon: MegaphoneIcon },
+      { value: 'demos', label: 'Demo requests', icon: CalendarDaysIcon },
+      { value: 'health', label: 'Health & DB', icon: HeartPulseIcon },
     ],
   },
 ] as const;
@@ -96,6 +96,7 @@ export function PlatformSections({
             <div className="flex flex-wrap gap-0.5">
               {tabs.map((tab) => (
                 <button
+                  tabIndex={0}
                   key={tab.value}
                   type="button"
                   aria-current={tab.value === value ? 'page' : undefined}

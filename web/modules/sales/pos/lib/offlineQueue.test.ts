@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { createAppRuntime } from '@/lib/runtime/createAppRuntime';
 import { ErpApiError } from '@erp-platform/api/http';
 import * as erpClient from '@erp-platform/api/client';
 import {
@@ -294,8 +295,9 @@ describe('POS offline queue', () => {
       return { sale_id: 's-conc', invoice_number: 'INV-CONC' };
     });
 
-    const p1 = syncOfflineEntries('reg-1');
-    const p2 = syncOfflineEntries('reg-1');
+    const runtime = createAppRuntime();
+    const p1 = syncOfflineEntries('reg-1', runtime);
+    const p2 = syncOfflineEntries('reg-1', runtime);
     expect(p2).toBe(p1);
     release();
     const [r1, r2] = await Promise.all([p1, p2]);

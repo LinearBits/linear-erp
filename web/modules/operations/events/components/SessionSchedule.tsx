@@ -1,6 +1,6 @@
 import { useId, useRef } from 'react';
 import { Link } from 'react-router-dom';
-import { CalendarDays } from 'lucide-react';
+import { CalendarDaysIcon } from 'lucide-react';
 import { Btn, chromeText, cn, EmptyState, focusRing, Skeleton } from '@linearbits/sdk/ui';
 import { erpModulePath } from '@erp/erpPaths';
 import { dayLongLabel } from '@erp/kit/days';
@@ -87,7 +87,7 @@ export function SessionSchedule({
       ) : days.length === 0 && schedule.length > 0 ? (
         <EmptyState
           className="py-6"
-          icon={<CalendarDays />}
+          icon={<CalendarDaysIcon />}
           title="No session still to come"
           hint="Every session of this event has finished or been cancelled."
           action={
@@ -105,7 +105,7 @@ export function SessionSchedule({
       ) : days.length === 0 ? (
         <EmptyState
           className="py-6"
-          icon={<CalendarDays />}
+          icon={<CalendarDaysIcon />}
           title="No session in this event"
           hint="Add talks, shows, or time slots in Sessions."
           {...(canAddSession

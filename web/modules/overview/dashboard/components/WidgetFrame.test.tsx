@@ -14,7 +14,7 @@ function LongerPeriodOffer() {
   const [crashed, setCrashed] = useState(false);
   if (crashed) throw new Error('Unreadable period');
   return (
-    <button type="button" onClick={() => setCrashed(true)}>
+    <button tabIndex={0} type="button" onClick={() => setCrashed(true)}>
       Show 90 days
     </button>
   );

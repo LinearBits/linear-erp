@@ -1,5 +1,12 @@
 import { useMemo } from 'react';
-import { ClipboardList, FilePlus2, Plus, RefreshCcw, Star, Truck } from 'lucide-react';
+import {
+  ClipboardListIcon,
+  FilePlus2Icon,
+  PlusIcon,
+  RefreshCcwIcon,
+  StarIcon,
+  TruckIcon,
+} from 'lucide-react';
 import { useToast } from '@linearbits/sdk/ui';
 import { erpModulePath } from '@erp/erpPaths';
 import { localIsoDay } from '@erp/kit/days';
@@ -308,19 +315,27 @@ export default function ProcurementHubPage() {
 
   return (
     <ErpPage
-      icon={ClipboardList}
+      icon={ClipboardListIcon}
       eyebrow="Purchasing"
       title="Purchasing"
       description="From request for quotation to goods on the shelf: what needs approving, sending, awarding and receiving."
       actions={
         <>
           {canCreateOrder && (
-            <ButtonLink variant="primary" to={newOrderPath} icon={<Plus className="size-3.5" />}>
+            <ButtonLink
+              variant="primary"
+              to={newOrderPath}
+              icon={<PlusIcon className="size-3.5" />}
+            >
               New purchase order
             </ButtonLink>
           )}
           {canReorder && (
-            <ButtonLink variant="quiet" to={reorderPath} icon={<RefreshCcw className="size-3.5" />}>
+            <ButtonLink
+              variant="quiet"
+              to={reorderPath}
+              icon={<RefreshCcwIcon className="size-3.5" />}
+            >
               Reorder suggestions
             </ButtonLink>
           )}
@@ -342,7 +357,7 @@ export default function ProcurementHubPage() {
                     {
                       id: 'new-po',
                       label: 'New purchase order',
-                      icon: Plus,
+                      icon: PlusIcon,
                       to: newOrderPath,
                       primary: true,
                     },
@@ -353,7 +368,7 @@ export default function ProcurementHubPage() {
                     {
                       id: 'reorder',
                       label: 'Reorder suggestions',
-                      icon: RefreshCcw,
+                      icon: RefreshCcwIcon,
                       to: reorderPath,
                     },
                   ]
@@ -363,7 +378,7 @@ export default function ProcurementHubPage() {
                     {
                       id: 'new-rfq',
                       label: 'New RFQ',
-                      icon: FilePlus2,
+                      icon: FilePlus2Icon,
                       to: erpModulePath('purchasing', 'new-rfq'),
                     },
                   ]
@@ -373,7 +388,7 @@ export default function ProcurementHubPage() {
                     {
                       id: 'scorecards',
                       label: 'Scorecards',
-                      icon: Star,
+                      icon: StarIcon,
                       to: erpModulePath('purchasing', 'scorecards'),
                     },
                   ]
@@ -383,7 +398,7 @@ export default function ProcurementHubPage() {
                     {
                       id: 'suppliers',
                       label: 'Suppliers',
-                      icon: Truck,
+                      icon: TruckIcon,
                       to: erpModulePath('purchasing', 'suppliers'),
                     },
                   ]

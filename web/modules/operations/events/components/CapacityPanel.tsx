@@ -1,4 +1,4 @@
-import { Gauge } from 'lucide-react';
+import { GaugeIcon } from 'lucide-react';
 import { chromeText, cn, EmptyState, Skeleton } from '@linearbits/sdk/ui';
 import { formatCount } from '@erp/kit/format';
 import { ButtonLink } from '@erp/components/ButtonLink';
@@ -110,7 +110,7 @@ export function CapacityPanel({
       ) : empty ? (
         <EmptyState
           className="py-4"
-          icon={<Gauge />}
+          icon={<GaugeIcon />}
           title="This event has no ticket type yet"
           hint="A ticket type sets the price and the places on sale."
           {...(addTypeHref

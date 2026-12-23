@@ -1,6 +1,12 @@
 import { useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Activity, LayoutTemplate, Share2, Trash2, Workflow } from 'lucide-react';
+import {
+  ActivityIcon,
+  LayoutTemplateIcon,
+  Share2Icon,
+  Trash2Icon,
+  WorkflowIcon,
+} from 'lucide-react';
 import { Btn, Chip, chromeText, cn, ProgressRingSvg, useToast } from '@linearbits/sdk/ui';
 import { erpModulePath } from '@erp/erpPaths';
 import { ButtonLink } from '@erp/components/ButtonLink';
@@ -217,7 +223,7 @@ export default function WorkflowListPage() {
               size="xs"
               aria-label={`Share ${row.name}`}
               title="Share"
-              icon={<Share2 aria-hidden="true" className="size-3.5" />}
+              icon={<Share2Icon aria-hidden="true" className="size-3.5" />}
               onClick={(event) => {
                 event.stopPropagation();
                 setSharing(row);
@@ -230,7 +236,7 @@ export default function WorkflowListPage() {
               size="xs"
               aria-label={`Delete ${row.name}`}
               title="Delete"
-              icon={<Trash2 aria-hidden="true" className="size-3.5" />}
+              icon={<Trash2Icon aria-hidden="true" className="size-3.5" />}
               onClick={(event) => {
                 event.stopPropagation();
                 setPendingDelete(row);
@@ -244,7 +250,7 @@ export default function WorkflowListPage() {
 
   return (
     <ErpPage
-      icon={Workflow}
+      icon={WorkflowIcon}
       eyebrow="Automation"
       title="Workflows"
       description="Automations that run on ERP events, on a schedule, or when a webhook is called. New workflows start off."
@@ -253,14 +259,14 @@ export default function WorkflowListPage() {
           <ButtonLink
             to={erpModulePath('workflow', 'executions')}
             variant="quiet"
-            icon={<Activity aria-hidden="true" className="size-3.5" />}
+            icon={<ActivityIcon aria-hidden="true" className="size-3.5" />}
           >
             View runs
           </ButtonLink>
           <ButtonLink
             to={erpModulePath('workflow', 'templates')}
             variant="quiet"
-            icon={<LayoutTemplate aria-hidden="true" className="size-3.5" />}
+            icon={<LayoutTemplateIcon aria-hidden="true" className="size-3.5" />}
           >
             Templates
           </ButtonLink>
@@ -284,7 +290,7 @@ export default function WorkflowListPage() {
                 id: 'all',
                 label: 'Total',
                 value: counts.all,
-                icon: Workflow,
+                icon: WorkflowIcon,
                 active: state === 'all',
                 onClick: () => setState('all'),
               },

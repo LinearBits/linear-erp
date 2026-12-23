@@ -7,7 +7,7 @@ import {
 } from '@/lib/featureFlags';
 import { isFeatureEnabled } from '@/lib/siteConfig';
 import { useAuthOptional } from '@/platform/session/authContext';
-import { canSpeculateSignedInSession } from '@/store/auth/signedInHint';
+import { canSpeculateSignedInSession } from '@/shell/erpHostSeam';
 import { useSiteConfig } from '@/platform/config/siteConfigContext';
 import { isPersonalReady, type ModuleAccess, type ModulePage } from '@linearbits/sdk';
 import type { ErpModuleInfo } from '@erp/kit/moduleMenu';

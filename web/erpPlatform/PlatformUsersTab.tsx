@@ -1,13 +1,13 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import {
-  ExternalLink,
-  KeyRound,
-  ShieldCheck,
-  ShieldPlus,
-  Trash2,
-  UserCheck,
-  UserX,
-  Users,
+  ExternalLinkIcon,
+  KeyRoundIcon,
+  ShieldCheckIcon,
+  ShieldPlusIcon,
+  Trash2Icon,
+  UserCheckIcon,
+  UserXIcon,
+  UsersIcon,
 } from 'lucide-react';
 import {
   Btn,
@@ -73,7 +73,7 @@ function PlatformAdminGrantNotice({
             'inline-flex items-center gap-1.5 rounded-[var(--radius)] border border-edge px-3 py-1.5 font-medium text-ink hover:bg-panel2',
           )}
         >
-          <ShieldCheck aria-hidden="true" className="size-3.5" />
+          <ShieldCheckIcon aria-hidden="true" className="size-3.5" />
           Open Access permissions
         </a>
       }
@@ -203,7 +203,7 @@ export function PlatformUsersTab({
     <div className="space-y-4">
       {users.data && (
         <dl aria-label="Users summary" className="erp-platform-figures" aria-busy={users.loading}>
-          <StatTile label="Total Users" value={String(stats.total)} icon={Users} />
+          <StatTile label="Total Users" value={String(stats.total)} icon={UsersIcon} />
           <StatTile label="Active" value={String(stats.active)} tone="good" />
           <StatTile label="Linked platform admins" value={String(stats.admins)} tone="good" />
           <StatTile label="MFA Enrolled" value={String(stats.mfa)} />
@@ -298,6 +298,7 @@ export function PlatformUsersTab({
                     >
                       <td className="px-3 py-2">
                         <button
+                          tabIndex={0}
                           type="button"
                           aria-haspopup="dialog"
                           aria-label={`Inspect ${u.full_name || u.email || u.id}`}
@@ -386,7 +387,7 @@ export function PlatformUsersTab({
                 <Btn
                   size="sm"
                   variant="quiet"
-                  icon={<ExternalLink className="size-3.5" />}
+                  icon={<ExternalLinkIcon className="size-3.5" />}
                   onClick={() => onInspectPadAccount(selected.email ?? selected.id)}
                 >
                   Open in Pad Accounts
@@ -398,9 +399,9 @@ export function PlatformUsersTab({
                 {...manageControl(canManage, busy || users.loading)}
                 icon={
                   selected.is_active === false ? (
-                    <UserCheck className="size-3.5" />
+                    <UserCheckIcon className="size-3.5" />
                   ) : (
-                    <UserX className="size-3.5" />
+                    <UserXIcon className="size-3.5" />
                   )
                 }
                 onClick={() => void handleToggleActive(selected)}
@@ -411,7 +412,7 @@ export function PlatformUsersTab({
                 size="sm"
                 variant="quiet"
                 {...manageControl(canManage, busy || users.loading)}
-                icon={<KeyRound className="size-3.5" />}
+                icon={<KeyRoundIcon className="size-3.5" />}
                 onClick={() => void handleResetMfa(selected)}
               >
                 Reset MFA
@@ -420,7 +421,7 @@ export function PlatformUsersTab({
                 size="sm"
                 variant="danger"
                 {...manageControl(canManage, busy || users.loading)}
-                icon={<Trash2 className="size-3.5" />}
+                icon={<Trash2Icon className="size-3.5" />}
                 onClick={() => void handleDelete(selected)}
               >
                 Delete user
@@ -448,7 +449,7 @@ export function PlatformUsersTab({
                     size="sm"
                     variant="primary"
                     {...manageControl(canManage, busy || users.loading)}
-                    icon={<ShieldPlus className="size-3.5" />}
+                    icon={<ShieldPlusIcon className="size-3.5" />}
                   >
                     Grant
                   </Btn>

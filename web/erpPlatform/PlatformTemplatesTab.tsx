@@ -1,5 +1,5 @@
 import { useEffect, useId, useMemo, useState, type FormEvent } from 'react';
-import { Pencil, Plus, Trash2 } from 'lucide-react';
+import { PencilIcon, PlusIcon, Trash2Icon } from 'lucide-react';
 import { Btn, Chip, Field, TextArea, TextInput, useToast } from '@linearbits/sdk/ui';
 import {
   deletePlatformLogicTemplate,
@@ -162,7 +162,7 @@ export function PlatformTemplatesTab({
         <Btn
           size="sm"
           variant="primary"
-          icon={<Plus className="size-3.5" />}
+          icon={<PlusIcon className="size-3.5" />}
           {...manageControl(canManage)}
           onClick={() =>
             openEditor({
@@ -219,7 +219,7 @@ export function PlatformTemplatesTab({
                       <Btn
                         size="xs"
                         variant="ghost"
-                        icon={<Pencil className="size-3" />}
+                        icon={<PencilIcon className="size-3" />}
                         onClick={() =>
                           openEditor({
                             kind: 'workflow',
@@ -236,7 +236,7 @@ export function PlatformTemplatesTab({
                       <Btn
                         size="xs"
                         variant="ghost"
-                        icon={<Trash2 className="size-3" />}
+                        icon={<Trash2Icon className="size-3" />}
                         {...manageControl(canManage)}
                         onClick={() =>
                           void (async () => {
@@ -298,7 +298,7 @@ export function PlatformTemplatesTab({
                       <Btn
                         size="xs"
                         variant="ghost"
-                        icon={<Pencil className="size-3" />}
+                        icon={<PencilIcon className="size-3" />}
                         onClick={() =>
                           openEditor({
                             kind: 'logic',
@@ -315,7 +315,7 @@ export function PlatformTemplatesTab({
                       <Btn
                         size="xs"
                         variant="ghost"
-                        icon={<Trash2 className="size-3" />}
+                        icon={<Trash2Icon className="size-3" />}
                         {...manageControl(canManage)}
                         onClick={() =>
                           void (async () => {
@@ -396,7 +396,7 @@ export function PlatformTemplatesTab({
                           <Btn
                             size="xs"
                             variant="ghost"
-                            icon={<Pencil className="size-3" />}
+                            icon={<PencilIcon className="size-3" />}
                             onClick={() =>
                               openEditor({
                                 kind: 'settings',

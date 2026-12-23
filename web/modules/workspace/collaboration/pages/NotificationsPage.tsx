@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
-import { Bell, BellOff, CheckCheck, SlidersHorizontal } from 'lucide-react';
+import { BellIcon, BellOffIcon, CheckCheckIcon, SlidersHorizontalIcon } from 'lucide-react';
 import { announce, Btn, chromeText, cn, Pager, useToast } from '@linearbits/sdk/ui';
 import type { ErpRecord } from '@erp/kit/entity';
 import { countOf, formatCount } from '@erp/kit/format';
@@ -227,7 +227,7 @@ export default function NotificationsPage() {
 
   return (
     <ErpPage
-      icon={Bell}
+      icon={BellIcon}
       eyebrow="Collaboration"
       title="Notifications"
       description="Mentions, assignments, approvals and automation updates sent to you in this workspace."
@@ -236,7 +236,7 @@ export default function NotificationsPage() {
           <ButtonLink
             to={erpModulePath('collaboration', 'notification-preferences')}
             variant="quiet"
-            icon={<SlidersHorizontal className="size-3.5" />}
+            icon={<SlidersHorizontalIcon className="size-3.5" />}
           >
             Preferences
           </ButtonLink>
@@ -248,7 +248,7 @@ export default function NotificationsPage() {
           {mayMark && (
             <Btn
               variant="primary"
-              icon={<CheckCheck className="size-3.5" />}
+              icon={<CheckCheckIcon className="size-3.5" />}
               loading={markingAll}
               disabled={unreadCount === 0}
               onClick={() => void markAll()}
@@ -329,7 +329,7 @@ export default function NotificationsPage() {
           ) : rows.length === 0 && list.error ? null : rows.length === 0 ? (
             <ErpEmpty
               className="py-5"
-              icon={<BellOff />}
+              icon={<BellOffIcon />}
               title={view === 'unread' ? 'You are all caught up' : 'No notifications yet'}
               hint={
                 view === 'unread'
@@ -345,7 +345,7 @@ export default function NotificationsPage() {
                   <ButtonLink
                     to={erpModulePath('collaboration', 'notification-preferences')}
                     variant="ghost"
-                    icon={<SlidersHorizontal className="size-3.5" />}
+                    icon={<SlidersHorizontalIcon className="size-3.5" />}
                   >
                     Choose what reaches you
                   </ButtonLink>
@@ -374,7 +374,7 @@ export default function NotificationsPage() {
                         <Btn
                           size="xs"
                           variant="quiet"
-                          icon={<CheckCheck className="size-3" />}
+                          icon={<CheckCheckIcon className="size-3" />}
                           loading={busyGroup === group.key}
                           disabled={(busyGroup !== null && busyGroup !== group.key) || markingAll}
                           onClick={() => void markGroup(group.key, group.unreadIds)}

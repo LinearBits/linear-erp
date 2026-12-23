@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Download, RefreshCw } from 'lucide-react';
+import { DownloadIcon, RefreshCwIcon } from 'lucide-react';
 import { Btn, Chip, cn, focusRing, INPUT_CLS } from '@linearbits/sdk/ui';
 import {
   fetchPlatformAccessRows,
@@ -216,6 +216,7 @@ export function PlatformGovernanceTab() {
                         </td>
                         <td className="px-3 py-2">
                           <button
+                            tabIndex={0}
                             type="button"
                             aria-haspopup="dialog"
                             aria-label={`Inspect ${action} ${row.id}`}
@@ -342,7 +343,7 @@ export function PlatformGovernanceTab() {
               <Btn
                 size="xs"
                 variant="quiet"
-                icon={<RefreshCw className="size-3" />}
+                icon={<RefreshCwIcon className="size-3" />}
                 loading={entityRows.loading}
                 onClick={entityRows.reload}
               >
@@ -352,7 +353,7 @@ export function PlatformGovernanceTab() {
                 size="xs"
                 title="Export the loaded records"
                 variant="ghost"
-                icon={<Download className="size-3" />}
+                icon={<DownloadIcon className="size-3" />}
                 disabled={(entityRows.data?.items ?? []).length === 0}
                 onClick={exportEntitiesJson}
               >
@@ -403,6 +404,7 @@ export function PlatformGovernanceTab() {
                         </td>
                         <td className="px-3 py-2 font-medium text-ink">
                           <button
+                            tabIndex={0}
                             type="button"
                             aria-haspopup="dialog"
                             className={cn(focusRing, 'erp-directory-trigger')}

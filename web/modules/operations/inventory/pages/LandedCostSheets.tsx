@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
-import { CheckCircle2, Plus, Trash2 } from 'lucide-react';
+import { CheckCircle2Icon, PlusIcon, Trash2Icon } from 'lucide-react';
 import {
   Btn,
   chromeText,
@@ -42,15 +42,14 @@ export const dateOf = (value: string) => formatDate(value) || '—';
 
 /** A draft cost line with a key that survives removing the lines before it. */
 interface KeyedLine extends LandedCostLineDraft {
-  readonly key: number;
+  readonly key: string;
 }
 
 interface KeyedDraft extends Omit<LandedCostDraft, 'lines'> {
   readonly lines: readonly KeyedLine[];
 }
 
-let lineSeq = 0;
-const blankLine = (): KeyedLine => ({ ...EMPTY_LINE, key: (lineSeq += 1) });
+const blankLine = (): KeyedLine => ({ ...EMPTY_LINE, key: crypto.randomUUID() });
 const hasContent = (line: LandedCostLineDraft) =>
   line.amount.trim() !== '' || line.description.trim() !== '';
 
@@ -140,7 +139,7 @@ export function AllocateSheet({
     lines: [blankLine()],
   }));
   const [error, setError] = useState<string | null>(null);
-  const [badLine, setBadLine] = useState<number | null>(null);
+  const [badLine, setBadLine] = useState<string | null>(null);
   const [failedTries, setFailedTries] = useState(0);
   const [saving, setSaving] = useState(false);
   const [result, setResult] = useState<LandedCostDetail | null>(null);
@@ -173,7 +172,7 @@ export function AllocateSheet({
     addCostRef.current?.focus();
   });
 
-  const setLine = (key: number, patch: Partial<LandedCostLineDraft>) => {
+  const setLine = (key: string, patch: Partial<LandedCostLineDraft>) => {
     setDraft((d) => ({
       ...d,
       lines: d.lines.map((l) => (l.key === key ? { ...l, ...patch } : l)),
@@ -187,7 +186,7 @@ export function AllocateSheet({
       formRef.current?.querySelector<HTMLElement>(`[data-cost-type="${line.key}"]`)?.focus(),
     );
   };
-  const removeLine = (key: number) => {
+  const removeLine = (key: string) => {
     setDraft((d) => ({ ...d, lines: d.lines.filter((l) => l.key !== key) }));
     if (badLine === key) setBadLine(null);
     focusAdd.current = true;
@@ -256,7 +255,7 @@ export function AllocateSheet({
               tabIndex={-1}
               className={cn(chromeText.sm, 'flex items-center gap-2 text-good outline-none')}
             >
-              <CheckCircle2 aria-hidden="true" className="size-4" />
+              <CheckCircle2Icon aria-hidden="true" className="size-4" />
               {`${money(result.costs.reduce((s, c) => s + c.amount, 0) || total)} spread over ${countOf(result.allocations.length, 'line')}.`}
             </p>
             <AllocationTable detail={result} money={money} />
@@ -346,7 +345,7 @@ export function AllocateSheet({
                     variant="quiet"
                     aria-label={`Remove cost ${index + 1}`}
                     disabled={draft.lines.length === 1}
-                    icon={<Trash2 className="size-3.5" />}
+                    icon={<Trash2Icon className="size-3.5" />}
                     onClick={() => removeLine(line.key)}
                   />
                 </div>
@@ -356,7 +355,7 @@ export function AllocateSheet({
                   ref={addCostRef}
                   variant="ghost"
                   size="xs"
-                  icon={<Plus className="size-3.5" />}
+                  icon={<PlusIcon className="size-3.5" />}
                   onClick={addLine}
                 >
                   Add a cost

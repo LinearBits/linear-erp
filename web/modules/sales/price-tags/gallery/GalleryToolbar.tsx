@@ -1,6 +1,14 @@
 import { useEffect, useRef } from 'react';
 import type { KeyboardEvent as ReactKeyboardEvent, ReactNode, RefObject } from 'react';
-import { BookmarkPlus, Clock, Grid3x3, LayoutGrid, Search, Star, X } from 'lucide-react';
+import {
+  BookmarkPlusIcon,
+  ClockIcon,
+  Grid3x3Icon,
+  LayoutGridIcon,
+  SearchIcon,
+  StarIcon,
+  XIcon,
+} from 'lucide-react';
 import { countOf, formatCount } from '@erp/kit/format';
 import { LABEL_CATEGORIES, TEMPLATE_CATEGORIES } from '@linearbits/label-templates';
 import { tooltipProps } from '../components/app/useTooltip';
@@ -145,6 +153,7 @@ export function GalleryToolbar({
     const count = counts[id];
     return (
       <button
+        tabIndex={0}
         key={id}
         type="button"
         className={classNames(
@@ -179,7 +188,7 @@ export function GalleryToolbar({
     <div ref={toolbarRef} className={classNames('template-gallery__toolbar', stuck && 'is-stuck')}>
       <div className="template-gallery__toolbar-row">
         <div className="template-gallery__search">
-          <Search size={16} aria-hidden="true" />
+          <SearchIcon size={16} aria-hidden="true" />
           <input
             ref={searchRef}
             type="search"
@@ -205,13 +214,14 @@ export function GalleryToolbar({
               type="button"
               className="template-gallery__search-clear"
               aria-label="Clear search"
+              tabIndex={0}
               {...tooltipProps('Clear search', 'esc')}
               onClick={() => {
                 onQueryChange('');
                 searchRef.current?.focus();
               }}
             >
-              <X size={14} aria-hidden="true" />
+              <XIcon size={14} aria-hidden="true" />
             </button>
           ) : (
             <kbd className="template-gallery__kbd" aria-hidden="true">
@@ -226,9 +236,10 @@ export function GalleryToolbar({
             aria-pressed={density === 'comfortable'}
             aria-label="Comfortable cards"
             onClick={() => onDensityChange('comfortable')}
+            tabIndex={0}
             {...tooltipProps('Comfortable — larger previews')}
           >
-            <LayoutGrid size={14} aria-hidden="true" />
+            <LayoutGridIcon size={14} aria-hidden="true" />
             <span>Comfortable</span>
           </button>
           <button
@@ -237,9 +248,10 @@ export function GalleryToolbar({
             aria-pressed={density === 'compact'}
             aria-label="Compact cards"
             onClick={() => onDensityChange('compact')}
+            tabIndex={0}
             {...tooltipProps('Compact — more templates per row')}
           >
-            <Grid3x3 size={14} aria-hidden="true" />
+            <Grid3x3Icon size={14} aria-hidden="true" />
             <span>Compact</span>
           </button>
         </div>
@@ -270,14 +282,14 @@ export function GalleryToolbar({
         {renderPill(
           'favorites',
           <>
-            <Star size={13} aria-hidden="true" />
+            <StarIcon size={13} aria-hidden="true" />
             <span>Favourites</span>
           </>,
         )}
         {renderPill(
           'recent',
           <>
-            <Clock size={13} aria-hidden="true" />
+            <ClockIcon size={13} aria-hidden="true" />
             <span>Recent</span>
           </>,
         )}
@@ -285,7 +297,7 @@ export function GalleryToolbar({
           renderPill(
             'custom',
             <>
-              <BookmarkPlus size={13} aria-hidden="true" />
+              <BookmarkPlusIcon size={13} aria-hidden="true" />
               <span>My templates</span>
             </>,
           )}

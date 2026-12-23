@@ -1,13 +1,13 @@
 import { useMemo } from 'react';
 import { Link } from 'react-router-dom';
 import {
-  AlertTriangle,
-  Building,
-  CircleDollarSign,
-  HelpCircle,
-  Network,
-  Plus,
-  Users,
+  AlertTriangleIcon,
+  BuildingIcon,
+  CircleDollarSignIcon,
+  HelpCircleIcon,
+  NetworkIcon,
+  PlusIcon,
+  UsersIcon,
 } from 'lucide-react';
 import { Chip, chromeText, cn, EmptyState, focusRing, Meter } from '@linearbits/sdk/ui';
 import { erpModulePath } from '@erp/erpPaths';
@@ -134,7 +134,7 @@ export default function CostCenterSpendPage() {
 
   return (
     <ErpPage
-      icon={Network}
+      icon={NetworkIcon}
       eyebrow="Finance"
       title="Spend by cost center"
       description="Approved and paid expenses by the cost center of the department that spent them, against department budgets."
@@ -169,7 +169,7 @@ export default function CostCenterSpendPage() {
               size="sm"
               variant="quiet"
               to={financePath('cost-centers', { new: '1' })}
-              icon={<Plus className="size-3.5" />}
+              icon={<PlusIcon className="size-3.5" />}
             >
               New cost center
             </ButtonLink>
@@ -205,13 +205,13 @@ export default function CostCenterSpendPage() {
             busy={centers.loading || departments.loading || employees.loading || expenses.loading}
           >
             <StatTile
-              icon={CircleDollarSign}
+              icon={CircleDollarSignIcon}
               label="Attributed spend"
               value={money(report.total - report.unassigned)}
               hint={rangeTitle(from, to)}
             />
             <StatTile
-              icon={HelpCircle}
+              icon={HelpCircleIcon}
               label="Not attributed"
               value={money(report.unassigned)}
               hint={`${countOf(report.unassignedCount, 'expense')} without a mapped department`}
@@ -219,13 +219,13 @@ export default function CostCenterSpendPage() {
               to={financePath('expenses')}
             />
             <StatTile
-              icon={Building}
+              icon={BuildingIcon}
               label="Department budgets"
               value={money(budgetTotal)}
               hint="Summed over mapped departments"
             />
             <StatTile
-              icon={Network}
+              icon={NetworkIcon}
               label="Cost centers"
               value={formatCount(report.lines.length)}
               to={financePath('cost-centers')}
@@ -235,14 +235,14 @@ export default function CostCenterSpendPage() {
 
         {missing.length > 0 && (
           <p role="status" className={cn(chromeText.xs, 'm-0 flex items-center gap-1.5 text-warn')}>
-            <AlertTriangle aria-hidden="true" className="size-3.5" />
+            <AlertTriangleIcon aria-hidden="true" className="size-3.5" />
             Without access to {formatList(missing)}, spend cannot be traced to cost centers fully.
           </p>
         )}
 
         {expensesUnread > 0 && (
           <p role="status" className={cn(chromeText.xs, 'm-0 flex items-center gap-1.5 text-warn')}>
-            <AlertTriangle aria-hidden="true" className="size-3.5" />
+            <AlertTriangleIcon aria-hidden="true" className="size-3.5" />
             {showingOf(expensesRead, expensesRead + expensesUnread, 'expense')}, the newest first.
             Pick a shorter period to count them all.
           </p>
@@ -281,7 +281,7 @@ export default function CostCenterSpendPage() {
             ) : lines.length === 0 ? (
               <EmptyState
                 className="py-8"
-                icon={<Network />}
+                icon={<NetworkIcon />}
                 title="No cost centers yet"
                 hint="Add cost centers, then set each department’s cost center to its code."
                 action={
@@ -308,7 +308,7 @@ export default function CostCenterSpendPage() {
                         Departments
                       </th>
                       <th scope="col" className={NUM_HEAD}>
-                        <Users aria-hidden="true" className="me-1 inline size-3" />
+                        <UsersIcon aria-hidden="true" className="me-1 inline size-3" />
                         People
                       </th>
                       <th scope="col" className={NUM_HEAD}>

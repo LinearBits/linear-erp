@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from 'react';
-import { Plus, ShoppingCart, Wallet } from 'lucide-react';
+import { PlusIcon, ShoppingCartIcon, WalletIcon } from 'lucide-react';
 import { Btn, EmptyState, Notice } from '@linearbits/sdk/ui';
 import type { ErpRecord } from '@erp/kit/entity';
 import { ErpPage } from '@erp/components/ErpPage';
@@ -40,7 +40,7 @@ function TillPicker({
       <Btn
         size={size}
         variant="primary"
-        icon={<Plus className="size-3" />}
+        icon={<PlusIcon className="size-3" />}
         onClick={() => setOpening(true)}
       >
         Open a till
@@ -75,7 +75,7 @@ function TillPicker({
         empty={
           colleaguesTill
             ? {
-                icon: <Wallet />,
+                icon: <WalletIcon />,
                 title: 'A colleague’s till is still open here',
                 hint: 'They close it on this register, or a supervisor or manager signs in and closes it for them. Then you open yours.',
                 action: (
@@ -85,7 +85,7 @@ function TillPicker({
                 ),
               }
             : {
-                icon: <Wallet />,
+                icon: <WalletIcon />,
                 title: 'No till is open',
                 hint: 'A sale is rung on an open cashier session. Open a till on a register to start.',
                 action: openButton('sm'),
@@ -116,7 +116,7 @@ function ColleaguesTill({ session, onReport, onCloseTill, onLeave }: ColleagueTi
   const cashier = String(session['cashier_name'] ?? '').trim() || 'A colleague';
   return (
     <EmptyState
-      icon={<Wallet />}
+      icon={<WalletIcon />}
       title={`This till is ${cashier}’s`}
       hint={
         onCloseTill
@@ -170,7 +170,7 @@ export function TillStart({
   if (paired) return <div className="mx-auto w-full max-w-2xl flex-1 p-4 sm:p-8">{start}</div>;
   return (
     <ErpPage
-      icon={ShoppingCart}
+      icon={ShoppingCartIcon}
       eyebrow="Point of sale"
       title="Sell"
       description="Ring up a sale on an open till."

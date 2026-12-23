@@ -1,5 +1,11 @@
 import { Link } from 'react-router-dom';
-import { ArrowRight, ChevronRight, LayoutGrid, List, Search } from 'lucide-react';
+import {
+  ArrowRightIcon,
+  ChevronRightIcon,
+  LayoutGridIcon,
+  ListIcon,
+  SearchIcon,
+} from 'lucide-react';
 import { chromeText, cn, focusRing } from '@linearbits/sdk/ui';
 import { ErpPage } from '@erp/components/ErpPage';
 import {
@@ -29,8 +35,8 @@ import {
 type LibraryView = 'cards' | 'list';
 
 const VIEWS: readonly ViewToggleOption<LibraryView>[] = [
-  { value: 'cards', label: 'Cards', icon: LayoutGrid },
-  { value: 'list', label: 'List', icon: List },
+  { value: 'cards', label: 'Cards', icon: LayoutGridIcon },
+  { value: 'list', label: 'List', icon: ListIcon },
 ];
 const VIEW_MODES = VIEWS.map((view) => view.value);
 const PREVIEW_PAGES = 4;
@@ -111,7 +117,7 @@ function SectionCard({
           )}
         >
           All {countOf(order.length, 'page')}
-          <ArrowRight aria-hidden="true" className="size-3 rtl:-scale-x-100" />
+          <ArrowRightIcon aria-hidden="true" className="size-3 rtl:-scale-x-100" />
         </Link>
       )}
     </article>
@@ -146,7 +152,10 @@ function SectionRow({ section }: { readonly section: DocSection }) {
           )}
         >
           {body}
-          <ChevronRight aria-hidden="true" className="size-4 shrink-0 text-ink3 rtl:-scale-x-100" />
+          <ChevronRightIcon
+            aria-hidden="true"
+            className="size-4 shrink-0 text-ink3 rtl:-scale-x-100"
+          />
         </Link>
       ) : (
         <div className={rowClass}>{body}</div>
@@ -191,11 +200,11 @@ export default function DocsHomePage() {
               )}
             >
               Start with the backend
-              <ArrowRight aria-hidden="true" className="size-3.5 rtl:-scale-x-100" />
+              <ArrowRightIcon aria-hidden="true" className="size-3.5 rtl:-scale-x-100" />
             </Link>
           </div>
           <p className={cn(chromeText.xs, 'mt-3 flex items-center gap-1 text-ink3')}>
-            <Search aria-hidden="true" className="size-3" data-print="hide" />
+            <SearchIcon aria-hidden="true" className="size-3" data-print="hide" />
             {countOf(DOC_CATALOG.length, 'page')} across {countOf(DOC_SECTIONS.length, 'section')}.{' '}
             <span data-print="hide">Press / to search.</span>
           </p>

@@ -1,5 +1,5 @@
 import { useId, useState } from 'react';
-import { Send } from 'lucide-react';
+import { SendIcon } from 'lucide-react';
 import { Btn, chromeText, cn, Field, INPUT_CLS } from '@linearbits/sdk/ui';
 import { erpModulePath } from '@erp/erpPaths';
 import { callErpFunction } from '@erp-platform/api/client';
@@ -63,7 +63,7 @@ export function SendTestSheet({
             form={formId}
             variant="primary"
             loading={busy}
-            icon={<Send className="size-3.5" />}
+            icon={<SendIcon className="size-3.5" />}
           >
             Send test event
           </Btn>

@@ -1,5 +1,12 @@
 import { useCallback, useMemo } from 'react';
-import { Building2, LayoutGrid, Network, Table2, UserRoundX, Users } from 'lucide-react';
+import {
+  Building2Icon,
+  LayoutGridIcon,
+  NetworkIcon,
+  Table2Icon,
+  UserRoundXIcon,
+  UsersIcon,
+} from 'lucide-react';
 import { chromeText, cn, EmptyState, Skeleton } from '@linearbits/sdk/ui';
 import { erpModulePath } from '@erp/erpPaths';
 import { localIsoDay } from '@erp/kit/days';
@@ -42,8 +49,8 @@ const NEW_HIRE_DAYS = 90;
 const VIEWS: readonly TeamView[] = ['cards', 'table'];
 const NEW_DEPARTMENT = `${erpModulePath('hr', 'departments')}?new=1`;
 const VIEW_OPTIONS: readonly ViewToggleOption<TeamView>[] = [
-  { value: 'cards', label: 'Cards', icon: LayoutGrid },
-  { value: 'table', label: 'Table', icon: Table2 },
+  { value: 'cards', label: 'Cards', icon: LayoutGridIcon },
+  { value: 'table', label: 'Table', icon: Table2Icon },
 ];
 
 /**
@@ -118,7 +125,7 @@ export default function TeamsPage() {
 
   return (
     <ErpPage
-      icon={Building2}
+      icon={Building2Icon}
       eyebrow="HR"
       title="Teams"
       description="Every department with its manager and headcount, its sub-teams, and who is new or away. Open one on the org chart."
@@ -126,7 +133,7 @@ export default function TeamsPage() {
         <>
           <ButtonLink
             to={erpModulePath('hr', 'org-chart') + '?view=departments'}
-            icon={<Network className="size-3.5" />}
+            icon={<NetworkIcon className="size-3.5" />}
           >
             Org chart
           </ButtonLink>
@@ -153,13 +160,13 @@ export default function TeamsPage() {
               label="Departments"
               value={formatCount(active.length)}
               hint="Active"
-              icon={Building2}
+              icon={Building2Icon}
             />
             <StatTile
               label="People placed"
               value={formatCount(people.length - placedOut)}
               hint={`of ${formatCount(people.length)} on staff`}
-              icon={Users}
+              icon={UsersIcon}
             />
             <StatTile
               label="Not in a department"
@@ -172,7 +179,7 @@ export default function TeamsPage() {
               value={formatCount(noManager)}
               hint="Unset, or the manager left"
               tone={noManager > 0 ? 'warn' : 'neutral'}
-              icon={UserRoundX}
+              icon={UserRoundXIcon}
             />
             <StatTile
               label="Largest team"
@@ -232,7 +239,7 @@ export default function TeamsPage() {
               </ErpGrid>
             ) : cards.length === 0 ? (
               <EmptyState
-                icon={<Building2 />}
+                icon={<Building2Icon />}
                 title="No departments yet"
                 hint="Add departments to group your staff and give each a manager."
                 {...(can('departments:create')

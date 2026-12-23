@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Banknote, FileMinus, FileText, Mail, Printer } from 'lucide-react';
+import { BanknoteIcon, FileMinusIcon, FileTextIcon, MailIcon, PrinterIcon } from 'lucide-react';
 import { Btn, chromeText, cn, EmptyState, Field, Skeleton, useToast } from '@linearbits/sdk/ui';
 import { erpModulePath } from '@erp/erpPaths';
 import { localIsoDay } from '@erp/kit/days';
@@ -112,7 +112,7 @@ export function SalesDocumentView({ kind }: { readonly kind: DocumentKind }) {
     const noun = spec.title.toLowerCase();
     return (
       <OpenRecordPage
-        icon={FileText}
+        icon={FileTextIcon}
         title={spec.title}
         description={`Open ${withArticle(noun)} to see it as the customer does, print it, or take its next step.`}
         entity={spec.entity}
@@ -234,7 +234,7 @@ function DocumentScreen({
 
   if (!record || !status) {
     return (
-      <ErpPage icon={FileText} eyebrow="Sales" title={requested.title}>
+      <ErpPage icon={FileTextIcon} eyebrow="Sales" title={requested.title}>
         {doc.error ? (
           <LoadFailed
             title={`Could not load this ${requested.title.toLowerCase()}.`}
@@ -326,7 +326,7 @@ function DocumentScreen({
 
   return (
     <ErpPage
-      icon={FileText}
+      icon={FileTextIcon}
       eyebrow={spec.title}
       title={title}
       description={[text(record['customer_name']), status.label].filter(Boolean).join(' · ')}
@@ -334,7 +334,7 @@ function DocumentScreen({
         <div ref={stepsRef} className="contents">
           <Btn
             variant="ghost"
-            icon={<Printer className="size-3.5" />}
+            icon={<PrinterIcon className="size-3.5" />}
             aria-keyshortcuts="p"
             onClick={print}
           >
@@ -349,7 +349,7 @@ function DocumentScreen({
           {mayEmail && (
             <Btn
               variant="ghost"
-              icon={<Mail className="size-3.5" />}
+              icon={<MailIcon className="size-3.5" />}
               disabled={emailing}
               onClick={() => setConfirmEmail(true)}
             >
@@ -360,7 +360,7 @@ function DocumentScreen({
             <ButtonLink
               to={recordPaymentPath(record, payment.balance)}
               variant="primary"
-              icon={<Banknote className="size-3.5" />}
+              icon={<BanknoteIcon className="size-3.5" />}
             >
               Record payment
             </ButtonLink>
@@ -368,7 +368,7 @@ function DocumentScreen({
           {canInvoicePart && (
             <Btn
               variant="ghost"
-              icon={<FileText className="size-3.5" />}
+              icon={<FileTextIcon className="size-3.5" />}
               disabled={busy}
               onClick={() => setInvoicingPart(true)}
             >
@@ -378,7 +378,7 @@ function DocumentScreen({
           {canCredit && (
             <Btn
               variant="ghost"
-              icon={<FileMinus className="size-3.5" />}
+              icon={<FileMinusIcon className="size-3.5" />}
               disabled={busy}
               onClick={() => setCrediting(true)}
             >

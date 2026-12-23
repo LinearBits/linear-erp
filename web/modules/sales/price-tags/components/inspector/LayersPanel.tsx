@@ -5,7 +5,7 @@ import type {
   MouseEvent as ReactMouseEvent,
   PointerEvent as ReactPointerEvent,
 } from 'react';
-import { Eye, EyeOff, Lock, LockOpen } from 'lucide-react';
+import { EyeIcon, EyeOffIcon, LockIcon, LockOpenIcon } from 'lucide-react';
 import type { LabelElement } from '../../types';
 import { isTypingTarget } from '../../lib/typingTarget';
 import { useProjectStore } from '../../store/projectStore';
@@ -515,7 +515,7 @@ function LayerGrid({ nodeId, rows, selectedIds }: LayerGridProps): JSX.Element {
                   tabIndex={tabIndexFor(1)}
                   onClick={() => toggleLocked(nodeId, [row.id])}
                 >
-                  {row.locked ? <Lock size={13} /> : <LockOpen size={13} />}
+                  {row.locked ? <LockIcon size={13} /> : <LockOpenIcon size={13} />}
                 </IconButton>
               </div>
               <div role="gridcell" data-column="2" className="layers-grid__action">
@@ -527,7 +527,7 @@ function LayerGrid({ nodeId, rows, selectedIds }: LayerGridProps): JSX.Element {
                   tabIndex={tabIndexFor(2)}
                   onClick={() => toggleHidden(nodeId, [row.id])}
                 >
-                  {row.hidden ? <EyeOff size={13} /> : <Eye size={13} />}
+                  {row.hidden ? <EyeOffIcon size={13} /> : <EyeIcon size={13} />}
                 </IconButton>
               </div>
             </div>

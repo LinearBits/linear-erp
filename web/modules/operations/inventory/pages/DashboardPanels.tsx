@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 import { Link } from 'react-router-dom';
-import { Boxes, PackageCheck } from 'lucide-react';
+import { BoxesIcon, PackageCheckIcon } from 'lucide-react';
 import { Chip, chromeText, cn, EmptyState, focusRing, Meter, Skeleton } from '@linearbits/sdk/ui';
 import { erpModulePath } from '@erp/erpPaths';
 import { dayRangeLabel, daysBetween } from '@erp/kit/days';
@@ -130,7 +130,7 @@ export function FlowPanel({
           <Skeleton className="h-48" ariaLabel="Loading movements" />
         ) : rows.length === 0 ? (
           <EmptyState
-            icon={<Boxes />}
+            icon={<BoxesIcon />}
             title="No stock moved in this period"
             hint="Receipts, sales, transfers and adjustments show here as they happen."
             action={
@@ -293,7 +293,7 @@ export function LowStockPanel({
         </div>
       ) : items.length === 0 ? (
         <EmptyState
-          icon={<PackageCheck />}
+          icon={<PackageCheckIcon />}
           title="Nothing is running low"
           hint="Every tracked item is above its reorder level."
         />

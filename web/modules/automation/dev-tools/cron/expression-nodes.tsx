@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, type CSSProperties } from 'react';
 import { Handle, Position, useUpdateNodeInternals, type Node, type NodeProps } from '@xyflow/react';
-import { Check, Copy } from 'lucide-react';
+import { CheckIcon, CopyIcon } from 'lucide-react';
 import type { FieldNodeData, InputNodeData, MeaningNodeData } from './expression-graph';
 
 function MeaningNode({ data }: NodeProps<Node<MeaningNodeData, 'meaning'>>) {
@@ -72,11 +72,11 @@ function InputNode({ id, data }: NodeProps<Node<InputNodeData, 'exprInput'>>) {
         onFocus={onCaret}
         onScroll={syncScroll}
       />
-      <button type="button" className="cv-icopy nodrag" onClick={onCopy}>
+      <button tabIndex={0} type="button" className="cv-icopy nodrag" onClick={onCopy}>
         {data.copied ? (
-          <Check size={15} aria-hidden="true" />
+          <CheckIcon size={15} aria-hidden="true" />
         ) : (
-          <Copy size={15} aria-hidden="true" />
+          <CopyIcon size={15} aria-hidden="true" />
         )}
         <span className="sr-only">Copy expression</span>
       </button>

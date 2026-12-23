@@ -1,13 +1,13 @@
 import { useEffect, useRef, type MouseEventHandler } from 'react';
 import {
-  Activity,
-  ArrowLeft,
-  FlaskConical,
-  History,
-  Redo2,
-  Rocket,
-  Save,
-  Undo2,
+  ActivityIcon,
+  ArrowLeftIcon,
+  FlaskConicalIcon,
+  HistoryIcon,
+  Redo2Icon,
+  RocketIcon,
+  SaveIcon,
+  Undo2Icon,
 } from 'lucide-react';
 import { Btn, Chip, chromeText, cn, Notice } from '@linearbits/sdk/ui';
 import { ButtonLink } from '@erp/components/ButtonLink';
@@ -79,7 +79,7 @@ export function DesignerActions({
       <ButtonLink
         to={listPath}
         variant="quiet"
-        icon={<ArrowLeft aria-hidden="true" className="size-3.5 rtl:-scale-x-100" />}
+        icon={<ArrowLeftIcon aria-hidden="true" className="size-3.5 rtl:-scale-x-100" />}
         onClick={leaveVia(listPath)}
       >
         All workflows
@@ -87,14 +87,14 @@ export function DesignerActions({
       <ButtonLink
         to={runsPath}
         variant="quiet"
-        icon={<Activity aria-hidden="true" className="size-3.5" />}
+        icon={<ActivityIcon aria-hidden="true" className="size-3.5" />}
         onClick={leaveVia(runsPath)}
       >
         View runs
       </ButtonLink>
       <Btn
         variant="quiet"
-        icon={<History aria-hidden="true" className="size-3.5" />}
+        icon={<HistoryIcon aria-hidden="true" className="size-3.5" />}
         onClick={onRevisions}
       >
         Revisions
@@ -107,7 +107,7 @@ export function DesignerActions({
             aria-keyshortcuts={apple ? 'Meta+Z' : 'Control+Z'}
             title={apple ? 'Undo (⌘Z)' : 'Undo (Ctrl+Z)'}
             disabled={!canUndo}
-            icon={<Undo2 aria-hidden="true" className="size-3.5" />}
+            icon={<Undo2Icon aria-hidden="true" className="size-3.5" />}
             onClick={onUndo}
           />
           <Btn
@@ -116,7 +116,7 @@ export function DesignerActions({
             aria-keyshortcuts={apple ? 'Shift+Meta+Z' : 'Shift+Control+Z'}
             title={apple ? 'Redo (⇧⌘Z)' : 'Redo (Ctrl+Shift+Z)'}
             disabled={!canRedo}
-            icon={<Redo2 aria-hidden="true" className="size-3.5" />}
+            icon={<Redo2Icon aria-hidden="true" className="size-3.5" />}
             onClick={onRedo}
           />
         </>
@@ -157,7 +157,7 @@ export function DesignerActions({
         <Btn
           variant="ghost"
           loading={startingTest}
-          icon={<FlaskConical aria-hidden="true" className="size-3.5" />}
+          icon={<FlaskConicalIcon aria-hidden="true" className="size-3.5" />}
           disabled={(saving && !startingTest) || conflict || (dirty && !editable)}
           title="Runs the saved version now, whether the workflow is on or off. Test runs stay out of the run history."
           onClick={onTest}
@@ -170,7 +170,7 @@ export function DesignerActions({
           <Btn
             variant={onPublish ? 'ghost' : 'primary'}
             loading={saving}
-            icon={<Save aria-hidden="true" className="size-3.5" />}
+            icon={<SaveIcon aria-hidden="true" className="size-3.5" />}
             disabled={!canSave && !saving}
             onClick={onSave}
           >
@@ -180,7 +180,7 @@ export function DesignerActions({
             <Btn
               variant="primary"
               loading={Boolean(publishing)}
-              icon={<Rocket aria-hidden="true" className="size-3.5" />}
+              icon={<RocketIcon aria-hidden="true" className="size-3.5" />}
               disabled={conflict || saving || Boolean(publishing)}
               title="Validates modules, rules, decision tables, and edge functions, then publishes an immutable live revision."
               onClick={onPublish}

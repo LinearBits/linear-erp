@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { ClipboardCheck, EyeOff, ListChecks } from 'lucide-react';
+import { ClipboardCheckIcon, EyeOffIcon, ListChecksIcon } from 'lucide-react';
 import { chromeText, cn, Skeleton, useToast } from '@linearbits/sdk/ui';
 import { erpModulePath } from '@erp/erpPaths';
 import { localIsoDay } from '@erp/kit/days';
@@ -230,14 +230,14 @@ export default function CountSheetPage() {
 
   return (
     <ErpPage
-      icon={ClipboardCheck}
+      icon={ClipboardCheckIcon}
       eyebrow="Inventory"
       title="Count stock"
       description="Count what is on the shelves of one warehouse. Differences post to stock when the count is approved."
       actions={
         <ButtonLink
           to={countsPath}
-          icon={<ListChecks className="size-3.5" />}
+          icon={<ListChecksIcon className="size-3.5" />}
           onClick={(event) => {
             if (!dirty || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey)
               return;
@@ -260,7 +260,7 @@ export default function CountSheetPage() {
         {!warehouse ? (
           <ErpEmpty
             className="py-4"
-            icon={<ClipboardCheck />}
+            icon={<ClipboardCheckIcon />}
             title="Pick the warehouse you are counting"
             hint="Its items list with the quantity the books expect. Count the shelf, not the screen."
           />
@@ -346,7 +346,7 @@ export default function CountSheetPage() {
                 <ErpSwitch
                   label={
                     <span className="inline-flex items-center gap-1.5">
-                      <EyeOff aria-hidden="true" className="size-3.5 text-ink3" />
+                      <EyeOffIcon aria-hidden="true" className="size-3.5 text-ink3" />
                       Hide book quantities
                     </span>
                   }

@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { History } from 'lucide-react';
+import { HistoryIcon } from 'lucide-react';
 import { chromeText, cn, EmptyState } from '@linearbits/sdk/ui';
 import type { ErpRecord } from '@erp/kit/entity';
 import { formatMoney, formatPercent } from '@erp/kit/format';
@@ -219,7 +219,7 @@ function PriceChangesPanel({
         <PanelSkeleton />
       ) : entries.length === 0 ? (
         <EmptyState
-          icon={<History />}
+          icon={<HistoryIcon />}
           title="No price changes yet"
           hint="Each saved change of price or cost, of the product or one of its variants, is recorded here."
         />

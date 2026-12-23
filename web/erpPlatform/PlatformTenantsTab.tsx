@@ -1,5 +1,12 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
-import { ExternalLink, PauseCircle, PlayCircle, Plus, ShieldPlus, Trash2 } from 'lucide-react';
+import {
+  ExternalLinkIcon,
+  PauseCircleIcon,
+  PlayCircleIcon,
+  PlusIcon,
+  ShieldPlusIcon,
+  Trash2Icon,
+} from 'lucide-react';
 import {
   Btn,
   Chip,
@@ -229,7 +236,7 @@ export function PlatformTenantsTab({
             <Btn
               size="xs"
               variant="primary"
-              icon={<Plus className="size-3.5" />}
+              icon={<PlusIcon className="size-3.5" />}
               {...manageControl(canManage)}
               onClick={() => setProvisionOpen(true)}
             >
@@ -312,6 +319,7 @@ export function PlatformTenantsTab({
                         <td className="px-3 py-2">
                           <div className="flex items-center gap-1.5 font-medium text-ink">
                             <button
+                              tabIndex={0}
                               type="button"
                               aria-haspopup="dialog"
                               aria-label={`Inspect ${tenant.name}`}
@@ -373,7 +381,7 @@ export function PlatformTenantsTab({
                               'inline-flex items-center gap-1 rounded px-2 py-1 font-medium text-accent hover:bg-panel2',
                             )}
                           >
-                            Open <ExternalLink className="size-3" />
+                            Open <ExternalLinkIcon className="size-3" />
                           </a>
                         </td>
                       </tr>
@@ -471,7 +479,7 @@ export function PlatformTenantsTab({
                   'inline-flex items-center gap-1.5 rounded-[var(--radius)] bg-accent px-3 py-1.5 font-medium text-white',
                 )}
               >
-                <ExternalLink className="size-3.5" /> Open workspace
+                <ExternalLinkIcon className="size-3.5" /> Open workspace
               </a>
               <Btn
                 size="sm"
@@ -479,9 +487,9 @@ export function PlatformTenantsTab({
                 {...manageControl(canManage, busy || tenants.loading)}
                 icon={
                   isTenantActive(selected) ? (
-                    <PauseCircle className="size-3.5" />
+                    <PauseCircleIcon className="size-3.5" />
                   ) : (
-                    <PlayCircle className="size-3.5" />
+                    <PlayCircleIcon className="size-3.5" />
                   )
                 }
                 onClick={() => void handleToggleActive(selected)}
@@ -511,7 +519,7 @@ export function PlatformTenantsTab({
                   size="sm"
                   variant="primary"
                   {...manageControl(canManage, busy || tenants.loading)}
-                  icon={<ShieldPlus className="size-3.5" />}
+                  icon={<ShieldPlusIcon className="size-3.5" />}
                 >
                   Grant
                 </Btn>
@@ -545,7 +553,7 @@ export function PlatformTenantsTab({
                       busy || tenants.loading || deleteConfirm.trim() !== selected.name.trim(),
                     )
                   : manageControl(canManage))}
-                icon={<Trash2 className="size-3.5 text-bad" />}
+                icon={<Trash2Icon className="size-3.5 text-bad" />}
               >
                 Confirm archive
               </Btn>

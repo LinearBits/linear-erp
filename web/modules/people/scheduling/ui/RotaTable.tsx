@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { Users } from 'lucide-react';
+import { UsersIcon } from 'lucide-react';
 import { chromeText, cn, focusRing } from '@linearbits/sdk/ui';
 import { dayLongLabel, dayWeekdayLabel } from '@erp/kit/days';
 import { fieldTone, formatFieldValue, type ErpRecord } from '@erp/kit/entity';
@@ -36,6 +36,7 @@ function ShiftCard({
   const span = shiftSpan(shift);
   return (
     <button
+      tabIndex={0}
       type="button"
       onClick={() => {
         if (typeof shift.id === 'string') onOpen(shift.id);
@@ -88,7 +89,7 @@ export function RotaTable({
   return (
     <ErpSection
       title="Shifts per employee"
-      icon={Users}
+      icon={UsersIcon}
       landmark
       count={rows.length}
       resetKeys={[rows, days]}

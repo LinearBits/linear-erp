@@ -1,11 +1,11 @@
 import { useMemo, useState } from 'react';
 import {
-  AlertTriangle,
-  CalendarRange,
-  Clock,
-  FileClock,
-  Send,
-  Users,
+  AlertTriangleIcon,
+  CalendarRangeIcon,
+  ClockIcon,
+  FileClockIcon,
+  SendIcon,
+  UsersIcon,
   type LucideIcon,
 } from 'lucide-react';
 import { announce, Btn, cn, EmptyState, INPUT_CLS, Notice, Skeleton } from '@linearbits/sdk/ui';
@@ -170,34 +170,34 @@ export default function RotaPage() {
       label: 'Shifts',
       value: formatCount(weekShifts.filter((s) => statusOf(s) !== 'cancelled').length),
       hint: scheduleId ? scheduleName(chosen) : 'All schedules',
-      icon: CalendarRange,
+      icon: CalendarRangeIcon,
     },
-    { label: 'Hours', value: hoursLabel(totalHours), hint: 'Scheduled this week', icon: Clock },
+    { label: 'Hours', value: hoursLabel(totalHours), hint: 'Scheduled this week', icon: ClockIcon },
     {
       label: 'People',
       value: formatCount(rows.filter((r) => r.shifts > 0).length),
       hint: 'With a shift this week',
-      icon: Users,
+      icon: UsersIcon,
     },
     {
       label: 'Unpublished',
       value: formatCount(drafts),
       hint: 'Draft shifts employees cannot see',
-      icon: FileClock,
+      icon: FileClockIcon,
       tone: drafts > 0 ? 'warn' : undefined,
     },
     {
       label: 'Overlaps',
       value: formatCount(overlaps.size),
       hint: 'Shifts that clash for one person',
-      icon: AlertTriangle,
+      icon: AlertTriangleIcon,
       tone: overlaps.size > 0 ? 'bad' : undefined,
     },
   ];
 
   return (
     <ErpPage
-      icon={CalendarRange}
+      icon={CalendarRangeIcon}
       eyebrow="Staff scheduling"
       title="Week rota"
       description="Who works each day of the week, from the shifts on your schedules. Publish a schedule to send its shifts to the employees."
@@ -206,7 +206,7 @@ export default function RotaPage() {
           {schedule && can('schedules:edit') && (
             <Btn
               variant="ghost"
-              icon={<Send className="size-3.5" />}
+              icon={<SendIcon className="size-3.5" />}
               onClick={() => setScheduleOpen(true)}
             >
               Schedule steps
@@ -229,18 +229,23 @@ export default function RotaPage() {
               {
                 id: 'check',
                 label: 'Roster check',
-                icon: AlertTriangle,
+                icon: AlertTriangleIcon,
                 to: '/erp/scheduling/check',
                 primary: overlaps.size > 0,
               },
-              { id: 'shifts', label: 'Shifts', icon: Clock, to: '/erp/scheduling/shifts' },
+              { id: 'shifts', label: 'Shifts', icon: ClockIcon, to: '/erp/scheduling/shifts' },
               {
                 id: 'schedules',
                 label: 'Schedules',
-                icon: CalendarRange,
+                icon: CalendarRangeIcon,
                 to: '/erp/scheduling/schedules',
               },
-              { id: 'leave', label: 'Leave calendar', icon: Users, to: '/erp/hr/leave-calendar' },
+              {
+                id: 'leave',
+                label: 'Leave calendar',
+                icon: UsersIcon,
+                to: '/erp/hr/leave-calendar',
+              },
             ] satisfies StudioQuickAction[]
           }
         />
@@ -346,7 +351,7 @@ export default function RotaPage() {
               />
             ) : rows.length === 0 ? (
               <EmptyState
-                icon={<CalendarRange />}
+                icon={<CalendarRangeIcon />}
                 title="No shifts this week"
                 hint={
                   scheduleId

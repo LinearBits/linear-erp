@@ -1,14 +1,14 @@
 import { useMemo, useState } from 'react';
 import {
-  Banknote,
-  CheckCircle2,
-  Clock,
-  Columns3,
-  List,
-  PieChart,
-  ReceiptText,
-  Wallet,
-  XCircle,
+  BanknoteIcon,
+  CheckCircle2Icon,
+  ClockIcon,
+  Columns3Icon,
+  ListIcon,
+  PieChartIcon,
+  ReceiptTextIcon,
+  WalletIcon,
+  XCircleIcon,
 } from 'lucide-react';
 import { Btn, chromeText, cn, EmptyState, useToast } from '@linearbits/sdk/ui';
 import { countOf, formatCount, formatMoney, formatPercent, showingOf } from '@erp/kit/format';
@@ -87,8 +87,8 @@ function expenseSortValue(e: ExpenseRow, key: string): string | number | undefin
 type ExpenseView = 'board' | 'list';
 const VIEW_MODES: readonly ExpenseView[] = ['board', 'list'];
 const VIEW_OPTIONS: readonly ViewToggleOption<ExpenseView>[] = [
-  { value: 'board', label: 'Board', icon: Columns3 },
-  { value: 'list', label: 'List', icon: List },
+  { value: 'board', label: 'Board', icon: Columns3Icon },
+  { value: 'list', label: 'List', icon: ListIcon },
 ];
 
 /**
@@ -230,7 +230,7 @@ export default function ExpenseBoardPage() {
 
   return (
     <ErpPage
-      icon={ReceiptText}
+      icon={ReceiptTextIcon}
       eyebrow="Finance"
       title="Expense approvals"
       description="Move expenses from draft to paid, see where the money went by category, and check each expense's receipts."
@@ -240,7 +240,7 @@ export default function ExpenseBoardPage() {
             <Btn
               size="sm"
               variant="quiet"
-              icon={<Banknote className="size-3.5" />}
+              icon={<BanknoteIcon className="size-3.5" />}
               onClick={() => setDirectMode(canRecordPaid ? 'paid' : 'petty')}
             >
               Direct paid / petty cash
@@ -282,26 +282,26 @@ export default function ExpenseBoardPage() {
         ) : list.error && !list.data ? null : (
           <KpiRow label="Expense figures" busy={list.loading}>
             <StatTile
-              icon={Clock}
+              icon={ClockIcon}
               label="Waiting for approval"
               value={money(sumOf('pending'))}
               hint={countOf(countIn('pending'), 'expense')}
               tone={countIn('pending') > 0 ? 'warn' : 'neutral'}
             />
             <StatTile
-              icon={Wallet}
+              icon={WalletIcon}
               label="Approved, unpaid"
               value={money(sumOf('approved'))}
               hint={`${formatCount(countIn('approved'))} owed`}
             />
             <StatTile
-              icon={CheckCircle2}
+              icon={CheckCircle2Icon}
               label="Paid in the period"
               value={money(sumOf('paid', true))}
               hint={countOf(countIn('paid', true), 'expense')}
             />
             <StatTile
-              icon={XCircle}
+              icon={XCircleIcon}
               label="Rejected in the period"
               value={formatCount(countIn('rejected', true))}
               tone={countIn('rejected', true) > 0 ? 'bad' : 'neutral'}
@@ -334,7 +334,7 @@ export default function ExpenseBoardPage() {
                 {totals.length === 0 ? (
                   <EmptyState
                     className="py-4"
-                    icon={<PieChart />}
+                    icon={<PieChartIcon />}
                     title="No approved or paid expenses in the period"
                     hint="Pick a longer period, or approve the expenses waiting on the board."
                   />
@@ -380,7 +380,7 @@ export default function ExpenseBoardPage() {
                   activeKey={cursor.activeKey}
                   onRowActivate={(e) => setOpen(e.id)}
                   empty={{
-                    icon: <ReceiptText />,
+                    icon: <ReceiptTextIcon />,
                     title: 'No expenses in this period',
                     hint: 'Open expenses and those paid or rejected in the period are listed here.',
                   }}

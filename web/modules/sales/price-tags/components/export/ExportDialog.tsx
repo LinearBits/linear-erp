@@ -7,8 +7,10 @@ import {
   type JSX,
   type KeyboardEvent as ReactKeyboardEvent,
 } from 'react';
-import { X } from 'lucide-react';
-import type { PageSizeId, ResolvedLabel, SheetConfig } from '../../types';
+import { useQuery } from '@tanstack/react-query';
+import { XIcon } from 'lucide-react';
+import { useAppRuntime } from '@/lib/runtime/RuntimeContext';
+import type { PageSizeId, SheetConfig } from '../../types';
 import { getLabelSize } from '../../catalog/sizes';
 import { useModalDialog } from '../../hooks/useModalDialog';
 import { useFontsVersion } from '../../hooks/useFontsVersion';
@@ -265,22 +267,19 @@ export function ExportDialog({
     () => (open && pdfOutput ? checkedDesigns.map(resolveItem) : []),
     [open, pdfOutput, checkedDesigns, resolveItem],
   );
-  const [glyphCheck, setGlyphCheck] = useState<{
-    drops(label: ResolvedLabel): boolean;
-  } | null>(null);
-  useEffect(() => {
-    if (pdfLabels.length === 0) return;
-    let current = true;
-    pdfGlyphCheck(pdfLabels).then(
-      (drops) => {
-        if (current) setGlyphCheck({ drops });
-      },
-      () => {},
-    );
-    return () => {
-      current = false;
-    };
-  }, [pdfLabels]);
+  const runtime = useAppRuntime();
+  const { queryClient } = runtime;
+  const pdfLabelsKey = useMemo(() => JSON.stringify(pdfLabels), [pdfLabels]);
+  const glyphQuery = useQuery(
+    {
+      queryKey: ['erp', 'price-tags', 'glyph-check', pdfLabelsKey],
+      queryFn: () => pdfGlyphCheck(pdfLabels, runtime),
+      enabled: pdfLabels.length > 0,
+      retry: false,
+    },
+    queryClient,
+  );
+  const glyphCheck = pdfLabels.length > 0 && glyphQuery.data ? { drops: glyphQuery.data } : null;
   const glyphDesignCount = useMemo(
     () => (glyphCheck ? pdfLabels.filter((label) => glyphCheck.drops(label)).length : 0),
     [glyphCheck, pdfLabels],
@@ -450,9 +449,10 @@ export function ExportDialog({
             className="dialog__close export-dialog__close"
             onClick={onClose}
             aria-label="Close export"
+            tabIndex={0}
             {...tooltipProps('Close', 'esc')}
           >
-            <X size={18} aria-hidden="true" />
+            <XIcon size={18} aria-hidden="true" />
           </button>
         </div>
 

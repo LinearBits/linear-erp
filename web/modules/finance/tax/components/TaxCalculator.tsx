@@ -1,5 +1,5 @@
 import { useId, useState, type Ref } from 'react';
-import { Calculator } from 'lucide-react';
+import { CalculatorIcon } from 'lucide-react';
 import { chromeText, cn, Field, INPUT_CLS, Skeleton, TextInput } from '@linearbits/sdk/ui';
 import { ButtonLink } from '@erp/components/ButtonLink';
 import { ErpStack } from '@erp/components/PageKit';
@@ -171,7 +171,7 @@ export function TaxCalculator({
         </dl>
       ) : zones.length === 0 ? (
         <p className={cn(chromeText.xs, 'text-ink3')}>
-          <Calculator aria-hidden="true" className="me-1 inline size-3.5" />
+          <CalculatorIcon aria-hidden="true" className="me-1 inline size-3.5" />
           Add a zone to quote tax.
         </p>
       ) : null}

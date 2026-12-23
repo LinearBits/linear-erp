@@ -8,7 +8,7 @@ import {
   type KeyboardEvent,
 } from 'react';
 import { createPortal } from 'react-dom';
-import { ArrowRight } from 'lucide-react';
+import { ArrowRightIcon } from 'lucide-react';
 import { chromeText, cn, focusRing } from '@linearbits/sdk/ui';
 import { navigateToAppUrl } from '@/lib/navigation/appRoute';
 import { productModeForPathname } from '@/lib/navigation/productMode';
@@ -138,6 +138,7 @@ export function AppLauncherMenu({
   return (
     <>
       <button
+        tabIndex={0}
         ref={triggerRef}
         type="button"
         className="app-header__icon-btn erp-launcher__trigger inline-flex shrink-0 items-center justify-center rounded-lg text-ink2 transition-colors hover:bg-surface-200 hover:text-ink"
@@ -200,7 +201,7 @@ export function AppLauncherMenu({
                     className={cn(chromeText.sm, focusRing, 'erp-launcher-menu__all')}
                   >
                     All apps
-                    <ArrowRight aria-hidden="true" className="size-3.5 rtl:-scale-x-100" />
+                    <ArrowRightIcon aria-hidden="true" className="size-3.5 rtl:-scale-x-100" />
                   </a>
                 ) : null
               }

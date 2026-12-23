@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
-import { CheckCheck } from 'lucide-react';
+import { CheckCheckIcon } from 'lucide-react';
 import { Btn, Chip, chromeText, cn, focusRing } from '@linearbits/sdk/ui';
 import { dayRangeLabel } from '@erp/kit/days';
 import { showingOf } from '@erp/kit/format';
@@ -229,7 +229,7 @@ export function ApprovalQueueTable({
         </tr>
       }
       empty={{
-        icon: <CheckCheck />,
+        icon: <CheckCheckIcon />,
         title: 'Nothing waiting',
         hint: 'Timesheets submitted for approval show up here, week by week.',
       }}

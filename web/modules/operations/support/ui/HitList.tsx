@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
-import { FileText } from 'lucide-react';
+import { FileTextIcon } from 'lucide-react';
 import { Chip, chromeText, cn, EmptyState, focusRing, Skeleton } from '@linearbits/sdk/ui';
 import type { ErpRecord } from '@erp/kit/entity';
 import { LoadFailed, noMatchesEmpty } from '@erp/components/HubParts';
@@ -79,7 +79,7 @@ export function HitList({
   if (hits.length === 0) {
     return (
       <EmptyState
-        icon={<FileText />}
+        icon={<FileTextIcon />}
         title={empty}
         {...(emptyAction ? { action: emptyAction } : {})}
       />
@@ -96,7 +96,7 @@ export function HitList({
               'flex min-w-0 items-start gap-2 px-3 py-2 hover:bg-[var(--eh-soft,var(--panel2))]',
             )}
           >
-            <FileText
+            <FileTextIcon
               aria-hidden="true"
               className="mt-0.5 size-3.5 shrink-0 text-[var(--eh,var(--accent))]"
             />

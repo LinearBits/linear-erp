@@ -1,4 +1,4 @@
-import { X } from 'lucide-react';
+import { XIcon } from 'lucide-react';
 import { chromeText, cn, focusRing, Pager } from '@linearbits/sdk/ui';
 
 export interface GridFooterProps {
@@ -67,6 +67,7 @@ export function GridFooter({
         )}
         {isFiltered && onResetFilters && (
           <button
+            tabIndex={0}
             type="button"
             onClick={onResetFilters}
             className={cn(
@@ -74,7 +75,7 @@ export function GridFooter({
               'inline-flex items-center gap-1 rounded px-1.5 py-0.5 font-medium text-[var(--eh-ink)] hover:bg-surface-100',
             )}
           >
-            <X aria-hidden="true" className="size-3" />
+            <XIcon aria-hidden="true" className="size-3" />
             Reset filters
           </button>
         )}

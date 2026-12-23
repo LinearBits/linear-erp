@@ -3,12 +3,8 @@ import type { ElementType, Frame, LabelElement, Mm, ShapeKind } from '../types';
 
 export { DEFAULT_PRICE_STYLE, DEFAULT_TEXT_STYLE };
 
-let counter = 0;
-
 export function makeId(prefix = 'el'): string {
-  counter += 1;
-  const random = Math.random().toString(36).slice(2, 8);
-  return `${prefix}_${Date.now().toString(36)}${counter.toString(36)}${random}`;
+  return `${prefix}_${crypto.randomUUID()}`;
 }
 
 function centeredFrame(widthMm: Mm, heightMm: Mm, wMm: Mm, hMm: Mm): Frame {

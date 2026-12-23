@@ -1,4 +1,4 @@
-import { Minus, Plus } from 'lucide-react';
+import { MinusIcon, PlusIcon } from 'lucide-react';
 import { Chip, chromeText, cn } from '@linearbits/sdk/ui';
 import { humanize } from '@erp/kit/entity';
 
@@ -26,7 +26,7 @@ export function GrantList({
   readonly change?: 'added' | 'removed' | undefined;
   readonly label?: string | undefined;
 }) {
-  const Icon = change === 'added' ? Plus : change === 'removed' ? Minus : null;
+  const Icon = change === 'added' ? PlusIcon : change === 'removed' ? MinusIcon : null;
   const changeTone = change === 'added' ? 'good' : 'bad';
   return (
     <ul

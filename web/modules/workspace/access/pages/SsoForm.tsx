@@ -1,5 +1,5 @@
 import { useId, useRef, useState, type FormEvent } from 'react';
-import { Trash2 } from 'lucide-react';
+import { Trash2Icon } from 'lucide-react';
 import {
   Btn,
   chromeText,
@@ -286,7 +286,7 @@ export function SsoForm({
           {(base.enabled || base.issuer || base.clientId) && (
             <Btn
               variant="quiet"
-              icon={<Trash2 className="size-3.5" />}
+              icon={<Trash2Icon className="size-3.5" />}
               disabled={saving}
               onClick={() => setRemoving('ask')}
             >

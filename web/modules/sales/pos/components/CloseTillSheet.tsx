@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { useAppRuntime } from '@/lib/runtime/RuntimeContext';
 import {
   Btn,
   chromeText,
@@ -156,6 +157,7 @@ export function CloseTillSheet({
   readonly onClosed?: ((closedSession: ErpRecord) => void) | undefined;
   readonly onClose: () => void;
 }) {
+  const runtime = useAppRuntime();
   const toast = useToast();
   const holdOf = useTillHold();
   const currency = useErpCurrency();
@@ -194,7 +196,7 @@ export function CloseTillSheet({
     setSyncing(true);
     setError(null);
     try {
-      const result = await syncOfflineEntries(registerId);
+      const result = await syncOfflineEntries(registerId, runtime);
       if (result.synced > 0) {
         invalidateTills();
         summary.reload();

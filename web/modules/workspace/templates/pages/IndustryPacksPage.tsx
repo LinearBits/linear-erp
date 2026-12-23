@@ -1,5 +1,11 @@
 import { useEffect, useState, type ReactElement, type ReactNode } from 'react';
-import { CheckCircle2, CircleAlert, CircleOff, Package, Power } from 'lucide-react';
+import {
+  CheckCircle2Icon,
+  CircleAlertIcon,
+  CircleOffIcon,
+  PackageIcon,
+  PowerIcon,
+} from 'lucide-react';
 import { Btn, Chip, chromeText, cn, focusRing, Skeleton, useToast } from '@linearbits/sdk/ui';
 import { countOf, formatCount } from '@erp/kit/format';
 import { matchTerms } from '@erp/kit/termSearch';
@@ -37,8 +43,8 @@ interface StatusLook {
 const STATUS: Record<PackItemStatus, StatusLook> = {
   applied: { label: 'Applied', tone: 'good' },
   already_present: { label: 'Already there', tone: 'accent' },
-  skipped: { label: 'Skipped', tone: 'muted', icon: <CircleOff className="size-3" /> },
-  failed: { label: 'Failed', tone: 'bad', icon: <CircleAlert className="size-3" /> },
+  skipped: { label: 'Skipped', tone: 'muted', icon: <CircleOffIcon className="size-3" /> },
+  failed: { label: 'Failed', tone: 'bad', icon: <CircleAlertIcon className="size-3" /> },
 };
 
 const PACKS_TEMPLATE = '18rem minmax(0, 1fr)';
@@ -57,7 +63,7 @@ function PackContents({ pack }: { readonly pack: IndustryPack }) {
               <Chip
                 key={app.id}
                 tone="accent"
-                icon={<Power className="size-3" />}
+                icon={<PowerIcon className="size-3" />}
               >{`${app.title} · turns on`}</Chip>
             ),
           )}
@@ -222,7 +228,7 @@ export default function IndustryPacksPage() {
   } else if (!pack) {
     content = (
       <ErpEmpty
-        icon={<Package />}
+        icon={<PackageIcon />}
         title="No industry packs yet"
         hint="This server offers no starter packs. Refresh to look again."
       />
@@ -242,6 +248,7 @@ export default function IndustryPacksPage() {
             return (
               <li key={p.id}>
                 <button
+                  tabIndex={busy ? -1 : 0}
                   type="button"
                   aria-pressed={active}
                   disabled={busy}
@@ -257,7 +264,7 @@ export default function IndustryPacksPage() {
                   <span className="flex items-center justify-between gap-2">
                     <span className={cn(chromeText.sm, 'font-semibold text-ink')}>{p.name}</span>
                     {enabled > 0 && enabled === p.apps.length && (
-                      <CheckCircle2
+                      <CheckCircle2Icon
                         role="img"
                         aria-label="All its apps are on"
                         className="size-4 shrink-0 text-good"
@@ -289,7 +296,7 @@ export default function IndustryPacksPage() {
               <Btn
                 variant="primary"
                 size="xs"
-                icon={<Power className="size-3.5" />}
+                icon={<PowerIcon className="size-3.5" />}
                 disabled={busy}
                 onClick={() => setConfirming(pack)}
               >
@@ -319,7 +326,7 @@ export default function IndustryPacksPage() {
 
   return (
     <ErpPage
-      icon={Package}
+      icon={PackageIcon}
       eyebrow="Templates"
       title="Industry packs"
       description="Starter packs for a kind of business: the apps it needs, with receipt templates, business rules and workflows to start from."
@@ -370,7 +377,7 @@ export default function IndustryPacksPage() {
             <Btn
               variant="primary"
               loading={busy}
-              icon={<Power className="size-3.5" />}
+              icon={<PowerIcon className="size-3.5" />}
               onClick={() => void apply()}
             >
               Apply pack

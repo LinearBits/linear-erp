@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom';
-import { Check, Users, X } from 'lucide-react';
+import { CheckIcon, UsersIcon, XIcon } from 'lucide-react';
 import { Btn, Chip, chromeText, cn, focusRing, Meter } from '@linearbits/sdk/ui';
 import { dayRangeLabel } from '@erp/kit/days';
 import { formatCount, formatQuantity } from '@erp/kit/format';
@@ -153,7 +153,7 @@ export function LeaveCard({
               title={awayNames}
               className={cn(chromeText.xs, 'inline-flex items-center gap-1 text-ink3')}
             >
-              <Users aria-hidden="true" className="size-3" />
+              <UsersIcon aria-hidden="true" className="size-3" />
               {`${formatCount(away)} away then${peak > 1 ? ` (up to ${formatCount(peak)} a day)` : ''}`}
             </span>
           )}
@@ -177,7 +177,7 @@ export function LeaveCard({
           <Btn
             size="xs"
             variant="good"
-            icon={<Check className="size-3" />}
+            icon={<CheckIcon className="size-3" />}
             disabled={busy}
             onClick={onApprove}
             aria-label={`Approve ${name}’s leave`}
@@ -187,7 +187,7 @@ export function LeaveCard({
           <Btn
             size="xs"
             variant="quiet"
-            icon={<X className="size-3" />}
+            icon={<XIcon className="size-3" />}
             disabled={busy}
             onClick={onReject}
             aria-label={`Reject ${name}’s leave`}

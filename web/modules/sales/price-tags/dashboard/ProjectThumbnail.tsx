@@ -1,11 +1,11 @@
 import { useMemo, useRef } from 'react';
-import { ImageOff, LayoutTemplate } from 'lucide-react';
+import { ImageOffIcon, LayoutTemplateIcon } from 'lucide-react';
 import type { ProjectDoc, ResolvedLabel } from '../types';
 import { useFontsVersion } from '../hooks/useFontsVersion';
 import { resolveLabel } from '../lib/labelRender';
 import { MM_TO_PX } from '../lib/units';
 import { LabelCanvas } from '../components/label/LabelCanvas';
-import { projectDocCache } from './projectDocs';
+import { useProjectDocCache } from './projectDocs';
 import { useElementSize, useInView } from '../hooks/useInView';
 import type { JSX } from 'react';
 
@@ -53,6 +53,7 @@ export function ProjectThumbnail({
   const frameRef = useRef<HTMLDivElement>(null);
   const box = useElementSize(frameRef);
 
+  const projectDocCache = useProjectDocCache();
   const fontsVersion = useFontsVersion();
 
   const preview = useMemo<Preview | null>(() => {
@@ -61,7 +62,7 @@ export function ProjectThumbnail({
     const doc =
       liveDoc !== undefined && liveDoc !== null ? liveDoc : projectDocCache.get(projectId, stamp);
     return previewFor(doc);
-  }, [inView, liveDoc, projectId, stamp, fontsVersion]);
+  }, [projectDocCache, inView, liveDoc, projectId, stamp, fontsVersion]);
 
   let art: JSX.Element | null = null;
   if (preview?.kind === 'label' && box.width > 0 && box.height > 0) {
@@ -94,13 +95,13 @@ export function ProjectThumbnail({
         {preview === null ? <span className="dash-thumb__skeleton" /> : null}
         {preview?.kind === 'empty' ? (
           <span className="dash-thumb__empty">
-            <LayoutTemplate size={18} strokeWidth={1.75} />
+            <LayoutTemplateIcon size={18} strokeWidth={1.75} />
             <span>No designs yet</span>
           </span>
         ) : null}
         {preview?.kind === 'error' ? (
           <span className="dash-thumb__empty">
-            <ImageOff size={18} strokeWidth={1.75} />
+            <ImageOffIcon size={18} strokeWidth={1.75} />
             <span>Preview unavailable</span>
           </span>
         ) : null}

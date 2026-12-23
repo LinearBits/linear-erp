@@ -1,4 +1,4 @@
-import { Users } from 'lucide-react';
+import { UsersIcon } from 'lucide-react';
 import { describe, expect, it } from 'vitest';
 import { defineEntitySurface, type ErpEntitySurface } from './entity';
 import {
@@ -157,7 +157,7 @@ describe('related records', () => {
       suite: 'crm-ops',
       title: 'Support',
       description: '',
-      icon: Users,
+      icon: UsersIcon,
       category: 'Customers',
       entities: [tickets],
     });

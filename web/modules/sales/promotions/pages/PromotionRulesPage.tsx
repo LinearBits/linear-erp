@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent, type MouseEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { BadgePercent, Pencil } from 'lucide-react';
+import { BadgePercentIcon, PencilIcon } from 'lucide-react';
 import { Btn, chromeText, cn, Field, focusRing, Skeleton, useToast } from '@linearbits/sdk/ui';
 import { erpModulePath } from '@erp/erpPaths';
 import type { ErpEntityAction } from '@erp/kit/entity';
@@ -42,7 +42,7 @@ function PickPromotion() {
   const navigate = useNavigate();
   return (
     <ErpPage
-      icon={BadgePercent}
+      icon={BadgePercentIcon}
       eyebrow="Promotions"
       title="Rules and targeting"
       description="Open a promotion to set its tiers, what it applies to, and who gets it."
@@ -127,7 +127,7 @@ function RulesScreen({ id }: { readonly id: string }) {
 
   if (!record || !current) {
     return (
-      <ErpPage icon={BadgePercent} eyebrow="Promotions" title="Promotion">
+      <ErpPage icon={BadgePercentIcon} eyebrow="Promotions" title="Promotion">
         {promotion.error ? (
           <LoadFailed
             title="Could not load this promotion."
@@ -198,7 +198,7 @@ function RulesScreen({ id }: { readonly id: string }) {
 
   return (
     <ErpPage
-      icon={BadgePercent}
+      icon={BadgePercentIcon}
       eyebrow="Promotion"
       title={name}
       description={`${PROMOTION_TYPES.find((t) => t.value === current.type)?.label ?? ''} · ${status.label} · ${cap ? `used ${formatCount(uses)} of ${countOf(cap, 'time')}` : `used ${countOf(uses, 'time')}`}`}
@@ -208,7 +208,7 @@ function RulesScreen({ id }: { readonly id: string }) {
             <ButtonLink
               to={recordPath}
               variant="quiet"
-              icon={<Pencil className="size-3.5" />}
+              icon={<PencilIcon className="size-3.5" />}
               onClick={leaveTo(recordPath)}
             >
               Name, dates, and limits

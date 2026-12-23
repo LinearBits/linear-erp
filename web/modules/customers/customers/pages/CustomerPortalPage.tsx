@@ -1,5 +1,12 @@
 import { useMemo, useRef } from 'react';
-import { FileText, Globe, LifeBuoy, RefreshCw, ShoppingBag, UserRound } from 'lucide-react';
+import {
+  FileTextIcon,
+  GlobeIcon,
+  LifeBuoyIcon,
+  RefreshCwIcon,
+  ShoppingBagIcon,
+  UserRoundIcon,
+} from 'lucide-react';
 import { chromeText, cn, EmptyState, Field, Skeleton } from '@linearbits/sdk/ui';
 import { pickRecordLabel } from '@erp/kit/entity';
 import { countOf, formatMoney } from '@erp/kit/format';
@@ -191,7 +198,7 @@ export default function CustomerPortalPage() {
 
   return (
     <ErpPage
-      icon={Globe}
+      icon={GlobeIcon}
       eyebrow="Customers"
       title="Customer portal"
       description={
@@ -239,7 +246,10 @@ export default function CustomerPortalPage() {
           }
           end={
             customerId ? (
-              <ButtonLink to={profilePath(customerId)} icon={<UserRound className="size-3.5" />}>
+              <ButtonLink
+                to={profilePath(customerId)}
+                icon={<UserRoundIcon className="size-3.5" />}
+              >
                 Customer 360
               </ButtonLink>
             ) : undefined
@@ -264,7 +274,7 @@ export default function CustomerPortalPage() {
             <ErpSection title="Customer profile" collapsible={false}>
               <EmptyState
                 className="py-10"
-                icon={<Globe />}
+                icon={<GlobeIcon />}
                 title="Select a customer to preview their portal"
                 hint="Use the customer picker above to view purchases, invoices, subscriptions, tickets, and loyalty rewards."
               />
@@ -302,7 +312,7 @@ export default function CustomerPortalPage() {
                 label="Recent purchases"
                 resource={sales}
                 columns={purchaseColumns(money)}
-                empty={{ icon: <ShoppingBag />, title: 'No purchases recorded yet' }}
+                empty={{ icon: <ShoppingBagIcon />, title: 'No purchases recorded yet' }}
                 moreTo={profileTab('sales')}
                 resetKeys={[customerId]}
               />
@@ -314,7 +324,7 @@ export default function CustomerPortalPage() {
                 label="Sales orders"
                 resource={orders}
                 columns={orderColumns(money)}
-                empty={{ icon: <FileText />, title: 'No sales orders yet' }}
+                empty={{ icon: <FileTextIcon />, title: 'No sales orders yet' }}
                 moreTo={profileTab('orders')}
                 resetKeys={[customerId]}
               />
@@ -339,14 +349,14 @@ export default function CustomerPortalPage() {
                 empty={
                   unpaidOnly && invoiceRows.length > 0
                     ? noMatchesEmpty({
-                        icon: <FileText />,
+                        icon: <FileTextIcon />,
                         title: 'Nothing left to pay',
                         hint: 'Every invoice here is paid.',
                         clearLabel: 'Show all invoices',
                         onClear: () => setUnpaidOnly(false),
                         focusAfterClear: unpaidSwitch,
                       })
-                    : { icon: <FileText />, title: 'No invoices issued yet' }
+                    : { icon: <FileTextIcon />, title: 'No invoices issued yet' }
                 }
                 footer={
                   shownInvoices.length > 1 ? (
@@ -376,7 +386,7 @@ export default function CustomerPortalPage() {
                 label="Subscriptions"
                 resource={subscriptions}
                 columns={subscriptionColumns}
-                empty={{ icon: <RefreshCw />, title: 'No subscriptions on file' }}
+                empty={{ icon: <RefreshCwIcon />, title: 'No subscriptions on file' }}
                 resetKeys={[customerId]}
               />
             )}
@@ -387,7 +397,7 @@ export default function CustomerPortalPage() {
                 label="Tickets"
                 resource={tickets}
                 columns={ticketColumns}
-                empty={{ icon: <LifeBuoy />, title: 'No support tickets raised' }}
+                empty={{ icon: <LifeBuoyIcon />, title: 'No support tickets raised' }}
                 moreTo={profileTab('tickets')}
                 resetKeys={[customerId]}
               />

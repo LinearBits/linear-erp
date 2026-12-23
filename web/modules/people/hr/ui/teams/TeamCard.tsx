@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom';
-import { Building2, Network, Pencil, UserRoundX } from 'lucide-react';
+import { Building2Icon, NetworkIcon, PencilIcon, UserRoundXIcon } from 'lucide-react';
 import { Chip, chromeText, cn, focusRing, RADIUS_CTRL } from '@linearbits/sdk/ui';
 import { countOf, formatCount } from '@erp/kit/format';
 import { plural } from '@/lib/utils/plural';
@@ -37,7 +37,7 @@ export function TeamManager({
     <span
       className={cn(chromeText.xs, 'inline-flex min-w-0 flex-1 items-center gap-1.5 text-warn')}
     >
-      <UserRoundX aria-hidden="true" className="size-3.5 shrink-0" />
+      <UserRoundXIcon aria-hidden="true" className="size-3.5 shrink-0" />
       <span className="truncate">{card.managerId ? `${manager} (left)` : 'No manager set'}</span>
     </span>
   ) : (
@@ -80,7 +80,7 @@ export function TeamLinks({
         title="On the org chart"
         className={ICON_LINK}
       >
-        <Network aria-hidden="true" className="size-3.5" />
+        <NetworkIcon aria-hidden="true" className="size-3.5" />
       </Link>
       {canEdit && (
         <Link
@@ -89,7 +89,7 @@ export function TeamLinks({
           title="Edit"
           className={ICON_LINK}
         >
-          <Pencil aria-hidden="true" className="size-3.5" />
+          <PencilIcon aria-hidden="true" className="size-3.5" />
         </Link>
       )}
     </>
@@ -119,7 +119,7 @@ export function TeamCard({
     >
       <div className="flex min-w-0 items-start gap-2">
         <span aria-hidden="true" className="erp-chip size-8 shrink-0">
-          <Building2 className="size-4" />
+          <Building2Icon className="size-4" />
         </span>
         <div className="min-w-0 flex-1">
           <h3 className={cn(chromeText.sm, 'truncate font-semibold text-ink')}>{card.name}</h3>

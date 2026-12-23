@@ -1,4 +1,4 @@
-import { CheckCircle2, Download, LayoutTemplate } from 'lucide-react';
+import { CheckCircle2Icon, DownloadIcon, LayoutTemplateIcon } from 'lucide-react';
 import { Btn, Chip, chromeText, cn, RADIUS_CTRL, RADIUS_SHELL } from '@linearbits/sdk/ui';
 import { countOf, formatCount } from '@erp/kit/format';
 import { triggerColumnLabel } from '../lib/stepKinds';
@@ -42,7 +42,7 @@ function TemplateTile({ size }: { readonly size: 'sm' | 'md' }) {
         KIND_VISUALS.trigger.tile,
       )}
     >
-      <LayoutTemplate className={size === 'md' ? 'size-4' : 'size-3.5'} />
+      <LayoutTemplateIcon className={size === 'md' ? 'size-4' : 'size-3.5'} />
     </span>
   );
 }
@@ -62,7 +62,7 @@ function TemplateActions({ template, canUse, busy, disabled, onUse, install }: T
       {install &&
         (install.installed ? (
           <span className={cn(chromeText.xs, 'inline-flex items-center gap-1 text-good')}>
-            <CheckCircle2 aria-hidden="true" className="size-3.5" />
+            <CheckCircle2Icon aria-hidden="true" className="size-3.5" />
             In your workspace
           </span>
         ) : (
@@ -72,7 +72,7 @@ function TemplateActions({ template, canUse, busy, disabled, onUse, install }: T
             loading={install.busy}
             aria-label={`Install ${template.name} into the workspace`}
             title="Add it to the workspace's own templates, for every company"
-            icon={<Download aria-hidden="true" className="size-3.5" />}
+            icon={<DownloadIcon aria-hidden="true" className="size-3.5" />}
             onClick={install.onInstall}
           >
             {install.busy ? 'Installing…' : 'Install'}

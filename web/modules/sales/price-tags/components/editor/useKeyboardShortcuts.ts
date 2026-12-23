@@ -1,4 +1,6 @@
 import { useEffect } from 'react';
+import type { AppRuntime } from '@/lib/runtime/appRuntimeTypes';
+import { useAppRuntime } from '@/lib/runtime/RuntimeContext';
 import {
   copyElementsToClipboard,
   hasElementsOnClipboard,
@@ -45,13 +47,20 @@ export function isFocusModeShortcut(event: ShortcutKeyEvent): boolean {
 // controls and the print sheet keep native focus navigation.
 const CANVAS_FOCUS_SCOPE = '.label-node, .react-flow__node, .react-flow__renderer';
 
+const LAST_IN_CANVAS_ATTR = 'data-pt-last-in-canvas';
+
 // Clicking a canvas element leaves focus on the body, and so does clicking
 // plain text in a panel; where the last press or focus landed tells them apart.
-let lastInteractionInCanvas: boolean | null = null;
-
 export function noteInteractionTarget(target: EventTarget | null): void {
-  lastInteractionInCanvas =
-    target instanceof Element ? target.closest(CANVAS_FOCUS_SCOPE) !== null : null;
+  if (typeof document === 'undefined') return;
+  if (target instanceof Element) {
+    document.documentElement.setAttribute(
+      LAST_IN_CANVAS_ATTR,
+      target.closest(CANVAS_FOCUS_SCOPE) !== null ? '1' : '0',
+    );
+  } else {
+    document.documentElement.removeAttribute(LAST_IN_CANVAS_ATTR);
+  }
 }
 
 const trackInteraction = (event: Event) => noteInteractionTarget(event.target);
@@ -59,7 +68,11 @@ const trackInteraction = (event: Event) => noteInteractionTarget(event.target);
 function isCanvasFocusTarget(target: EventTarget | null): boolean {
   if (target instanceof Element && target.tagName !== 'BODY' && target.tagName !== 'HTML')
     return target.closest(CANVAS_FOCUS_SCOPE) !== null;
-  if (lastInteractionInCanvas !== null) return lastInteractionInCanvas;
+  if (typeof document !== 'undefined') {
+    const last = document.documentElement.getAttribute(LAST_IN_CANVAS_ATTR);
+    if (last === '1') return true;
+    if (last === '0') return false;
+  }
   return typeof document === 'undefined' || document.querySelector('.element-layer') !== null;
 }
 
@@ -89,7 +102,7 @@ export function stepOutOfEditing(): void {
   else if (store.editingLabelId !== null) store.setEditingLabel(null);
 }
 
-export function handleShortcutKeyDown(event: KeyboardEvent): void {
+export function handleShortcutKeyDown(event: KeyboardEvent, runtime: AppRuntime): void {
   if (isTypingTarget(event.target)) return;
   const store = useProjectStore.getState();
   const meta = event.metaKey || event.ctrlKey;
@@ -143,7 +156,7 @@ export function handleShortcutKeyDown(event: KeyboardEvent): void {
     const elements = selectedLabelElements();
     if (elements.length > 0) {
       event.preventDefault();
-      copyElementsToClipboard(elements);
+      copyElementsToClipboard(elements, runtime);
     }
     return;
   }
@@ -152,7 +165,7 @@ export function handleShortcutKeyDown(event: KeyboardEvent): void {
     const elements = selectedLabelElements();
     if (editingId && elements.length > 0) {
       event.preventDefault();
-      copyElementsToClipboard(elements);
+      copyElementsToClipboard(elements, runtime);
       store.removeElements(
         editingId,
         elements.map((element) => element.id),
@@ -163,8 +176,8 @@ export function handleShortcutKeyDown(event: KeyboardEvent): void {
 
   if (meta && pressed === 'v') {
     const targetId = editingId ?? (selectedNodes.length === 1 ? selectedNodes[0] : null);
-    if (targetId && hasElementsOnClipboard()) {
-      const pasted = pasteElementsFromClipboard();
+    if (targetId && hasElementsOnClipboard(runtime)) {
+      const pasted = pasteElementsFromClipboard(runtime);
       if (pasted.length > 0) {
         event.preventDefault();
         if (store.editingLabelId !== targetId) store.setEditingLabel(targetId);
@@ -314,11 +327,13 @@ export function handleShortcutKeyDown(event: KeyboardEvent): void {
 }
 
 export function useKeyboardShortcuts(enabled: boolean) {
+  const runtime = useAppRuntime();
   useEffect(() => {
     if (!enabled) return;
-    document.addEventListener('keydown', handleShortcutKeyDown);
-    return () => document.removeEventListener('keydown', handleShortcutKeyDown);
-  }, [enabled]);
+    const onKeyDown = (event: KeyboardEvent) => handleShortcutKeyDown(event, runtime);
+    document.addEventListener('keydown', onKeyDown);
+    return () => document.removeEventListener('keydown', onKeyDown);
+  }, [enabled, runtime]);
 
   // Tracked while dialogs and drawers disable the shortcuts, too, so closing
   // one does not forget where the user was.

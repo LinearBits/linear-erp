@@ -1,6 +1,6 @@
 import { useId, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Truck } from 'lucide-react';
+import { TruckIcon } from 'lucide-react';
 import { Btn, Chip, chromeText, cn } from '@linearbits/sdk/ui';
 import { erpModulePath } from '@erp/erpPaths';
 import { isoDayOf } from '@erp/kit/days';
@@ -163,7 +163,7 @@ export function SupplierOrders({
           empty={
             openOnly && orders.length > 0
               ? {
-                  icon: <Truck />,
+                  icon: <TruckIcon />,
                   title: 'No open orders with this supplier',
                   hint: 'Everything ordered from them is received, closed or cancelled.',
                   action: (
@@ -173,7 +173,7 @@ export function SupplierOrders({
                   ),
                 }
               : {
-                  icon: <Truck />,
+                  icon: <TruckIcon />,
                   title: 'No orders from this supplier yet',
                   hint: 'Orders raised for them, or awarded to their quotes, list here.',
                 }

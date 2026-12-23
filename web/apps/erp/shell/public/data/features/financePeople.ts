@@ -1,19 +1,19 @@
 import {
-  BadgeCheck,
-  BadgeDollarSign,
-  Banknote,
-  BarChart3,
-  BookOpen,
-  Building2,
-  CalendarCheck,
-  CalendarClock,
-  CircleDollarSign,
-  ClipboardList,
-  Coins,
-  Layers,
-  Network,
-  Receipt,
-  UserSearch,
+  BadgeCheckIcon,
+  BadgeDollarSignIcon,
+  BanknoteIcon,
+  BarChart3Icon,
+  BookOpenIcon,
+  Building2Icon,
+  CalendarCheckIcon,
+  CalendarClockIcon,
+  CircleDollarSignIcon,
+  ClipboardListIcon,
+  CoinsIcon,
+  LayersIcon,
+  NetworkIcon,
+  ReceiptIcon,
+  UserSearchIcon,
 } from 'lucide-react';
 import type { PublicFeatureDefinition } from './types';
 
@@ -24,7 +24,7 @@ export const FINANCE_PEOPLE_FEATURES: PublicFeatureDefinition[] = [
     summary: 'Review debits and credits by account.',
     body: 'View journal entries from sales, purchases, expenses, and manual adjustments in one ledger. Open an account to see the transactions behind its balance.',
     category: 'finance',
-    icon: BookOpen,
+    icon: BookOpenIcon,
     modules: ['finance'],
     stage: 'ga',
     sections: [
@@ -50,7 +50,7 @@ export const FINANCE_PEOPLE_FEATURES: PublicFeatureDefinition[] = [
     summary: 'Compare bank statements with ledger entries before closing a period.',
     body: 'Match deposits and payments to recorded transactions. Review unmatched items and resolve differences before closing the books.',
     category: 'finance',
-    icon: Banknote,
+    icon: BanknoteIcon,
     modules: ['finance'],
     stage: 'ga',
     sections: [
@@ -72,7 +72,7 @@ export const FINANCE_PEOPLE_FEATURES: PublicFeatureDefinition[] = [
     summary: 'Generate financial statements from the general ledger.',
     body: 'Review the profit and loss statement (P&L), balance sheet, trial balance, and cash flow statement for a reporting period.',
     category: 'finance',
-    icon: BarChart3,
+    icon: BarChart3Icon,
     modules: ['finance'],
     stage: 'ga',
     sections: [
@@ -94,7 +94,7 @@ export const FINANCE_PEOPLE_FEATURES: PublicFeatureDefinition[] = [
     summary: 'Apply a payment to one invoice or divide it across several.',
     body: 'Match incoming receipts and outgoing payments to open invoices. After a partial payment, check how much remains outstanding.',
     category: 'finance',
-    icon: Receipt,
+    icon: ReceiptIcon,
     modules: ['finance'],
     stage: 'ga',
     sections: [
@@ -116,7 +116,7 @@ export const FINANCE_PEOPLE_FEATURES: PublicFeatureDefinition[] = [
     summary: 'Close a reporting period to prevent further postings to those dates.',
     body: 'Define the start and end dates of each fiscal period. After reviewing the results, lock the period to protect the reported balances.',
     category: 'finance',
-    icon: CalendarCheck,
+    icon: CalendarCheckIcon,
     modules: ['finance'],
     stage: 'ga',
     sections: [
@@ -138,7 +138,7 @@ export const FINANCE_PEOPLE_FEATURES: PublicFeatureDefinition[] = [
     summary: 'Compare planned spending with posted transactions.',
     body: 'Set a budget by account and cost center. Review the difference between the budget and actual spending for each line.',
     category: 'finance',
-    icon: ClipboardList,
+    icon: ClipboardListIcon,
     modules: ['finance'],
     stage: 'ga',
     sections: [
@@ -160,7 +160,7 @@ export const FINANCE_PEOPLE_FEATURES: PublicFeatureDefinition[] = [
     summary: 'Estimate future cash balances from expected receipts and payments.',
     body: 'Combine overdue customer invoices, amounts due to suppliers, and budgeted activity to identify weeks when cash may run short.',
     category: 'finance',
-    icon: CircleDollarSign,
+    icon: CircleDollarSignIcon,
     modules: ['finance'],
     stage: 'beta',
     sections: [
@@ -182,7 +182,7 @@ export const FINANCE_PEOPLE_FEATURES: PublicFeatureDefinition[] = [
     summary: 'Track revenue and expenses by department, location, or team.',
     body: 'Assign a cost center to each transaction, then compare income, expenses, and profit across business units.',
     category: 'finance',
-    icon: Layers,
+    icon: LayersIcon,
     modules: ['finance'],
     stage: 'ga',
     sections: [
@@ -204,7 +204,7 @@ export const FINANCE_PEOPLE_FEATURES: PublicFeatureDefinition[] = [
     summary: 'See how long customer and supplier invoices have been outstanding.',
     body: 'Group open invoices by age. Review overdue accounts receivable (AR) and accounts payable (AP) to plan customer follow-ups and supplier payments.',
     category: 'finance',
-    icon: CalendarClock,
+    icon: CalendarClockIcon,
     modules: ['finance'],
     stage: 'ga',
     sections: [
@@ -226,7 +226,7 @@ export const FINANCE_PEOPLE_FEATURES: PublicFeatureDefinition[] = [
     summary: 'Schedule depreciation entries for fixed assets.',
     body: 'Register each asset and assign a depreciation schedule. Review periodic entries in the general ledger and check the remaining book value.',
     category: 'finance',
-    icon: Building2,
+    icon: Building2Icon,
     modules: ['assets', 'finance'],
     stage: 'ga',
     sections: [
@@ -248,7 +248,7 @@ export const FINANCE_PEOPLE_FEATURES: PublicFeatureDefinition[] = [
     summary: 'Request time off and check available leave by type.',
     body: 'Employees can check their balance before submitting a leave request. Managers review requests, and employees can see how much leave they have earned and used.',
     category: 'people',
-    icon: CalendarCheck,
+    icon: CalendarCheckIcon,
     modules: ['hr', 'scheduling'],
     stage: 'ga',
     sections: [
@@ -274,7 +274,7 @@ export const FINANCE_PEOPLE_FEATURES: PublicFeatureDefinition[] = [
     summary: 'Track documents and tasks for each new employee.',
     body: 'Assign checklists by role and department. HR staff and managers can see which documents and tasks each new hire still needs to complete.',
     category: 'people',
-    icon: ClipboardList,
+    icon: ClipboardListIcon,
     modules: ['hr', 'recruitment'],
     stage: 'ga',
     sections: [
@@ -296,7 +296,7 @@ export const FINANCE_PEOPLE_FEATURES: PublicFeatureDefinition[] = [
     summary: 'Set up departments, managers, and reporting lines.',
     body: 'Use the organization chart to route approvals, set access, and group reports. Update reporting lines when employees move to new teams.',
     category: 'people',
-    icon: Network,
+    icon: NetworkIcon,
     modules: ['hr'],
     stage: 'ga',
     sections: [
@@ -318,7 +318,7 @@ export const FINANCE_PEOPLE_FEATURES: PublicFeatureDefinition[] = [
     summary: 'Track employee goals, reviews, and required training.',
     body: 'Managers can review progress against individual goals. HR staff can assign courses and check enrollment and completion records.',
     category: 'people',
-    icon: BadgeCheck,
+    icon: BadgeCheckIcon,
     modules: ['hr'],
     stage: 'ga',
     sections: [
@@ -344,7 +344,7 @@ export const FINANCE_PEOPLE_FEATURES: PublicFeatureDefinition[] = [
     summary: 'Calculate pay and generate payslips for each pay period.',
     body: 'Review salary, allowances, commissions, and deductions for each employee. Compare payroll totals with the corresponding accounting records.',
     category: 'people',
-    icon: Banknote,
+    icon: BanknoteIcon,
     modules: ['payroll'],
     stage: 'ga',
     sections: [
@@ -366,7 +366,7 @@ export const FINANCE_PEOPLE_FEATURES: PublicFeatureDefinition[] = [
     summary: 'Define base pay, allowances, and deductions.',
     body: 'Choose the components that apply to each employee. Changes to a shared component appear on the affected payslips in the next payroll run.',
     category: 'people',
-    icon: Coins,
+    icon: CoinsIcon,
     modules: ['payroll'],
     stage: 'ga',
     sections: [
@@ -388,7 +388,7 @@ export const FINANCE_PEOPLE_FEATURES: PublicFeatureDefinition[] = [
     summary: 'Include sales commissions in payroll.',
     body: 'Review the transactions behind each salesperson’s commission and include the amount in the relevant pay period.',
     category: 'people',
-    icon: BadgeDollarSign,
+    icon: BadgeDollarSignIcon,
     modules: ['payroll', 'hr'],
     stage: 'ga',
     sections: [
@@ -410,7 +410,7 @@ export const FINANCE_PEOPLE_FEATURES: PublicFeatureDefinition[] = [
     summary: 'Review candidates at each stage of the hiring process.',
     body: 'Move an application to the next stage, put it on hold, or record a rejection. Hiring managers can review the status and history of each application.',
     category: 'people',
-    icon: UserSearch,
+    icon: UserSearchIcon,
     modules: ['recruitment'],
     stage: 'ga',
     sections: [
@@ -432,7 +432,7 @@ export const FINANCE_PEOPLE_FEATURES: PublicFeatureDefinition[] = [
     summary: "Schedule and track interviews tied to each candidate's application.",
     body: 'Choose interview times, assign interviewers, and attach evaluations to the application. Review feedback before deciding on the next hiring stage.',
     category: 'people',
-    icon: CalendarClock,
+    icon: CalendarClockIcon,
     modules: ['recruitment', 'scheduling'],
     stage: 'ga',
     sections: [
@@ -454,7 +454,7 @@ export const FINANCE_PEOPLE_FEATURES: PublicFeatureDefinition[] = [
     summary: 'Review employee hours before sending them to payroll.',
     body: 'Employees record time against shifts and appointments. Managers can check discrepancies before approving the hours for payroll.',
     category: 'people',
-    icon: CalendarCheck,
+    icon: CalendarCheckIcon,
     modules: ['scheduling', 'payroll'],
     stage: 'beta',
     sections: [

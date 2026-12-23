@@ -2,6 +2,8 @@
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { useState } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { createAppRuntime } from '@/lib/runtime/createAppRuntime';
+import { RuntimeProvider } from '@/lib/runtime/RuntimeContext';
 import { resetErpResourcesForTests } from '@erp-platform/api/useErpResource';
 import { fetchEntitiesById, listEntities } from '@erp-platform/api/client';
 import { registerRefSource } from '@erp/kit/refSources';
@@ -273,16 +275,19 @@ describe('RefPicker through a registered source', () => {
     const byIds = vi.fn(async (ids: readonly string[]) =>
       ids.includes('u3') ? [{ id: 'u3', name: 'Nadia Farouk' }] : [],
     );
-    registerRefSource('TestMember', { search, byIds });
+    const runtime = createAppRuntime();
+    registerRefSource('TestMember', { search, byIds }, runtime);
     const onChange = vi.fn();
     const { rerender } = render(
-      <RefPicker
-        entity="TestMember"
-        name="assigned_to"
-        label="Assign to"
-        value=""
-        onChange={onChange}
-      />,
+      <RuntimeProvider runtime={runtime}>
+        <RefPicker
+          entity="TestMember"
+          name="assigned_to"
+          label="Assign to"
+          value=""
+          onChange={onChange}
+        />
+      </RuntimeProvider>,
     );
     fireEvent.focus(screen.getByRole('combobox', { name: 'Assign to' }));
     fireEvent.click(await screen.findByRole('option', { name: 'Omar Said' }));
@@ -290,13 +295,15 @@ describe('RefPicker through a registered source', () => {
     expect(search).toHaveBeenCalledWith('', 8, expect.any(AbortSignal));
 
     rerender(
-      <RefPicker
-        entity="TestMember"
-        name="assigned_to"
-        label="Assign to"
-        value="u3"
-        onChange={onChange}
-      />,
+      <RuntimeProvider runtime={runtime}>
+        <RefPicker
+          entity="TestMember"
+          name="assigned_to"
+          label="Assign to"
+          value="u3"
+          onChange={onChange}
+        />
+      </RuntimeProvider>,
     );
     await waitFor(() =>
       expect(screen.getByRole<HTMLInputElement>('combobox', { name: 'Assign to' }).value).toBe(

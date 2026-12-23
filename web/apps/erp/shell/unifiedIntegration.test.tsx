@@ -553,7 +553,7 @@ describe('Unified ERP shell integration', () => {
     function Shell({ open }: { open: boolean }) {
       return (
         <>
-          <button type="button" aria-controls="app-workspace-navigation">
+          <button tabIndex={0} type="button" aria-controls="app-workspace-navigation">
             Open workspace navigation
           </button>
           <PageEscape />
@@ -561,7 +561,11 @@ describe('Unified ERP shell integration', () => {
             <ErpSidebarHost
               mobileOpen
               onCloseMobile={close}
-              mobileFooter={<button type="button">Light theme</button>}
+              mobileFooter={
+                <button tabIndex={0} type="button">
+                  Light theme
+                </button>
+              }
             />
           )}
         </>
@@ -603,7 +607,7 @@ describe('Unified ERP shell integration', () => {
       return (
         <>
           {phone && (
-            <button type="button" aria-controls="app-workspace-navigation">
+            <button tabIndex={0} type="button" aria-controls="app-workspace-navigation">
               Open workspace navigation
             </button>
           )}

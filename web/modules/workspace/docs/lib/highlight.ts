@@ -1,4 +1,5 @@
 import type { HighlighterCore, LanguageRegistration } from 'shiki/core';
+import { memoizePure, once } from '@/lib/utils/pureMemo';
 
 export interface CodeToken {
   readonly content: string;
@@ -50,31 +51,27 @@ export function grammarFor(lang: string): string | undefined {
   return name in GRAMMARS ? name : undefined;
 }
 
-let highlighter: Promise<HighlighterCore> | null = null;
-const loaded = new Map<string, Promise<void>>();
+const getHighlighter = once(async (): Promise<HighlighterCore> => {
+  const [{ createHighlighterCore }, { createJavaScriptRegexEngine }, light, dark] =
+    await Promise.all([
+      import('shiki/core'),
+      import('shiki/engine/javascript'),
+      import('@shikijs/themes/github-light'),
+      import('@shikijs/themes/github-dark'),
+    ]);
+  return createHighlighterCore({
+    themes: [light.default, dark.default],
+    langs: [],
+    engine: createJavaScriptRegexEngine(),
+  });
+});
 
-function getHighlighter(): Promise<HighlighterCore> {
-  if (!highlighter) {
-    highlighter = (async () => {
-      const [{ createHighlighterCore }, { createJavaScriptRegexEngine }, light, dark] =
-        await Promise.all([
-          import('shiki/core'),
-          import('shiki/engine/javascript'),
-          import('@shikijs/themes/github-light'),
-          import('@shikijs/themes/github-dark'),
-        ]);
-      return createHighlighterCore({
-        themes: [light.default, dark.default],
-        langs: [],
-        engine: createJavaScriptRegexEngine(),
-      });
-    })();
-    highlighter.catch(() => {
-      highlighter = null;
-    });
-  }
-  return highlighter;
-}
+const ensureGrammar = memoizePure(async (name: string): Promise<void> => {
+  const load = GRAMMARS[name];
+  if (!load) return;
+  const [core, mod] = await Promise.all([getHighlighter(), load()]);
+  await core.loadLanguage(...mod.default);
+});
 
 /**
  * Highlights `code` into lines of tokens carrying both theme colours (GitHub
@@ -83,16 +80,9 @@ function getHighlighter(): Promise<HighlighterCore> {
  */
 export async function highlightCode(code: string, lang: string): Promise<CodeToken[][] | null> {
   const name = grammarFor(lang);
-  const load = name ? GRAMMARS[name] : undefined;
-  if (!name || !load) return null;
+  if (!name || !GRAMMARS[name]) return null;
   const core = await getHighlighter();
-  let ready = loaded.get(name);
-  if (!ready) {
-    ready = load().then((mod) => core.loadLanguage(...mod.default));
-    ready.catch(() => loaded.delete(name));
-    loaded.set(name, ready);
-  }
-  await ready;
+  await ensureGrammar(name);
   const lines = core.codeToTokensWithThemes(code, {
     lang: name,
     themes: { light: 'github-light', dark: 'github-dark' },

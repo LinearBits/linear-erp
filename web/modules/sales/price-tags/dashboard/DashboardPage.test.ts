@@ -142,7 +142,9 @@ describe('DashboardPage', () => {
 
   it('gives its icon buttons the shared tooltip, not a native one', () => {
     const html = renderToStaticMarkup(createElement(DashboardPage));
-    expect(html).toContain('aria-label="Dismiss the getting started checklist" data-tip="Dismiss"');
+    expect(html).toMatch(
+      /aria-label="Dismiss the getting started checklist"(?: tabindex="0")? data-tip="Dismiss"/,
+    );
     expect(html).toContain('data-tip="New design — start from a template"');
     expect(html).not.toMatch(/<(button|a)[^>]*title=/);
   });
@@ -175,11 +177,11 @@ describe('dashboard toast', () => {
       '<div role="status" aria-live="polite"></div><div role="alert"><div class="dash-toast" data-tone="error">',
     );
     expect(html).toMatch(
-      /<button type="button" class="dash-toast__close" aria-label="Dismiss message" data-tip="Dismiss"><svg[^>]*aria-hidden="true"/,
+      /<button type="button" class="dash-toast__close" aria-label="Dismiss message"(?: tabindex="0")? data-tip="Dismiss"><svg[^>]*aria-hidden="true"/,
     );
     // Appearing must not pull focus away from what the user was doing.
     expect(html).not.toMatch(/autofocus/i);
-    expect(html).not.toContain('tabindex');
+    expect(html).not.toMatch(/tabindex="(?!0")/);
   });
 
   it('keeps a success message to the polite slot, with no button', () => {

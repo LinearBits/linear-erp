@@ -80,7 +80,7 @@ describe('CommandPalette', () => {
       const [open, setOpen] = useState(false);
       return (
         <>
-          <button type="button" onClick={() => setOpen(true)}>
+          <button tabIndex={0} type="button" onClick={() => setOpen(true)}>
             Open command palette
           </button>
           <CommandPalette open={open} onClose={() => setOpen(false)} commands={commands} />

@@ -1,16 +1,16 @@
 import { useState } from 'react';
 import {
-  ArrowLeft,
-  Check,
-  ClipboardCopy,
-  Link2,
-  Link2Off,
-  Lock,
-  RefreshCw,
-  Unlock,
-  Users,
-  Wifi,
-  WifiOff,
+  ArrowLeftIcon,
+  CheckIcon,
+  ClipboardCopyIcon,
+  Link2Icon,
+  Link2OffIcon,
+  LockIcon,
+  RefreshCwIcon,
+  UnlockIcon,
+  UsersIcon,
+  WifiIcon,
+  WifiOffIcon,
 } from 'lucide-react';
 import { Btn, Chip, chromeText, cn, useToast } from '@linearbits/sdk/ui';
 import { formatCount, formatList } from '@erp/kit/format';
@@ -68,7 +68,7 @@ export function RoomActions({
     <>
       <ButtonLink
         to={recruitmentPath('interviews')}
-        icon={<ArrowLeft className="size-3.5 rtl:-scale-x-100" aria-hidden="true" />}
+        icon={<ArrowLeftIcon className="size-3.5 rtl:-scale-x-100" aria-hidden="true" />}
         onClick={leaveTo(recruitmentPath('interviews'))}
       >
         All interviews
@@ -77,7 +77,9 @@ export function RoomActions({
         <Btn
           variant="quiet"
           size="sm"
-          icon={copied ? <Check className="size-3.5" /> : <ClipboardCopy className="size-3.5" />}
+          icon={
+            copied ? <CheckIcon className="size-3.5" /> : <ClipboardCopyIcon className="size-3.5" />
+          }
           onClick={copy}
         >
           {copied ? 'Copied link' : 'Copy guest link'}
@@ -92,9 +94,9 @@ export function RoomActions({
             disabled={busy !== null && busy !== 'link'}
             icon={
               session.guestLinkEnabled ? (
-                <Link2Off className="size-3.5" />
+                <Link2OffIcon className="size-3.5" />
               ) : (
-                <Link2 className="size-3.5" />
+                <Link2Icon className="size-3.5" />
               )
             }
             onClick={() =>
@@ -114,7 +116,7 @@ export function RoomActions({
             size="sm"
             loading={busy === 'rotate'}
             disabled={busy !== null && busy !== 'rotate'}
-            icon={<RefreshCw className="size-3.5" />}
+            icon={<RefreshCwIcon className="size-3.5" />}
             onClick={() => setConfirmRotate(true)}
           >
             Rotate link
@@ -125,7 +127,11 @@ export function RoomActions({
             loading={busy === 'lock'}
             disabled={busy !== null && busy !== 'lock'}
             icon={
-              session.canvasLocked ? <Unlock className="size-3.5" /> : <Lock className="size-3.5" />
+              session.canvasLocked ? (
+                <UnlockIcon className="size-3.5" />
+              ) : (
+                <LockIcon className="size-3.5" />
+              )
             }
             onClick={() =>
               void run(
@@ -201,7 +207,13 @@ export function RoomStatus({
       <SessionStatusChip live={isLiveSession(session)} />
       <Chip
         tone={socket === 'connected' ? 'good' : 'muted'}
-        icon={socket === 'connected' ? <Wifi className="size-3" /> : <WifiOff className="size-3" />}
+        icon={
+          socket === 'connected' ? (
+            <WifiIcon className="size-3" />
+          ) : (
+            <WifiOffIcon className="size-3" />
+          )
+        }
       >
         {SOCKET_LABEL[socket]}
       </Chip>
@@ -209,7 +221,7 @@ export function RoomStatus({
         Guest link: {session.guestLinkEnabled ? 'On' : 'Off'}
       </Chip>
       {session.canvasLocked && (
-        <Chip tone="warn" icon={<Lock className="size-3" />}>
+        <Chip tone="warn" icon={<LockIcon className="size-3" />}>
           Candidate read-only
         </Chip>
       )}
@@ -219,7 +231,7 @@ export function RoomStatus({
           'inline-flex min-w-0 items-center gap-1.5 text-ink3 sm:ms-auto',
         )}
       >
-        <Users className="size-3.5 shrink-0" aria-hidden="true" />
+        <UsersIcon className="size-3.5 shrink-0" aria-hidden="true" />
         <span className="min-w-0 break-words">
           {peers.length > 0
             ? `${formatCount(peers.length)} in room (${formatList(peers.map((p) => p.name))})`

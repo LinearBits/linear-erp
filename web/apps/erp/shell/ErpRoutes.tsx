@@ -1,6 +1,6 @@
 import { Suspense, useEffect, useMemo, type ReactElement, type ReactNode } from 'react';
 import { Link, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
-import { Building2, Lock, PlugZap, SearchX } from 'lucide-react';
+import { Building2Icon, LockIcon, PlugZapIcon, SearchXIcon } from 'lucide-react';
 import {
   areBackendCodesEnabled,
   hueForCategory,
@@ -50,7 +50,7 @@ function NotFound() {
   return (
     <div className="flex flex-1 items-center justify-center p-8">
       <EmptyState
-        icon={<SearchX />}
+        icon={<SearchXIcon />}
         title="This ERP page does not exist"
         action={
           <Link
@@ -114,7 +114,7 @@ export function AccessGuard({ module, page, permission, backendModules, children
     return (
       <div className="flex flex-1 items-center justify-center p-8">
         <EmptyState
-          icon={<Building2 />}
+          icon={<Building2Icon />}
           title={`Company ERP workspace required for ${module.title}`}
           hint="Switch to a company workspace or ask its owner to invite you."
           action={
@@ -130,7 +130,7 @@ export function AccessGuard({ module, page, permission, backendModules, children
     return (
       <div className="flex flex-1 items-center justify-center p-8">
         <EmptyState
-          icon={<Lock />}
+          icon={<LockIcon />}
           title={`${page.title} is unavailable`}
           hint="This screen is disabled or requires additional account permissions."
         />
@@ -141,7 +141,7 @@ export function AccessGuard({ module, page, permission, backendModules, children
     return (
       <div className="flex flex-1 items-center justify-center p-8">
         <EmptyState
-          icon={<Lock />}
+          icon={<LockIcon />}
           title={`${module.title} is unavailable`}
           hint="This module is currently turned off or restricted."
         />
@@ -161,7 +161,7 @@ export function AccessGuard({ module, page, permission, backendModules, children
     return (
       <div className="flex flex-1 items-center justify-center p-8">
         <EmptyState
-          icon={<PlugZap />}
+          icon={<PlugZapIcon />}
           title="This workspace could not be loaded"
           hint={bootstrap.error}
           action={
@@ -178,7 +178,7 @@ export function AccessGuard({ module, page, permission, backendModules, children
     return (
       <div className="flex flex-1 items-center justify-center p-8">
         <EmptyState
-          icon={<PlugZap />}
+          icon={<PlugZapIcon />}
           title={`${module.title} · App disabled`}
           hint={
             module.id === 'edge-functions'

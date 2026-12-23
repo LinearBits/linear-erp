@@ -1,6 +1,6 @@
 import { useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Grid3x3, History, List, UserCog, UserPlus } from 'lucide-react';
+import { Grid3x3Icon, HistoryIcon, ListIcon, UserCogIcon, UserPlusIcon } from 'lucide-react';
 import { Btn, chromeText, cn, focusRing, Skeleton, useToast } from '@linearbits/sdk/ui';
 import { erpModulePath } from '@erp/erpPaths';
 import { formatCount, showingOf } from '@erp/kit/format';
@@ -49,8 +49,8 @@ const STATUS_LABELS: Record<StatusFilter, string> = {
   inactive: 'Turned off',
 };
 const VIEW_OPTIONS = [
-  { value: 'list', label: 'List', icon: List },
-  { value: 'grid', label: 'People × roles', icon: Grid3x3 },
+  { value: 'list', label: 'List', icon: ListIcon },
+  { value: 'grid', label: 'People × roles', icon: Grid3x3Icon },
 ] as const;
 type AssignmentView = (typeof VIEW_OPTIONS)[number]['value'];
 const VIEWS = VIEW_OPTIONS.map((o) => o.value);
@@ -151,7 +151,7 @@ export default function RoleAssignmentsPage() {
           title: urlQuery ? 'No assignment matches that search' : 'No assignments in this state',
         })
       : {
-          icon: <UserCog />,
+          icon: <UserCogIcon />,
           title: 'No assignments here',
           ...(canAssign
             ? {
@@ -159,7 +159,7 @@ export default function RoleAssignmentsPage() {
                 action: (
                   <Btn
                     variant="primary"
-                    icon={<UserPlus className="size-3.5" />}
+                    icon={<UserPlusIcon className="size-3.5" />}
                     onClick={() => setAssigning(true)}
                   >
                     Give someone a role
@@ -199,7 +199,7 @@ export default function RoleAssignmentsPage() {
 
   return (
     <ErpPage
-      icon={UserCog}
+      icon={UserCogIcon}
       eyebrow="People and access"
       title="Role assignments"
       description="Who holds which role, in which company, and until when."
@@ -208,7 +208,7 @@ export default function RoleAssignmentsPage() {
           <ButtonLink
             to={`${erpModulePath('reports', 'audit-log')}?q=role&period=30d`}
             variant="quiet"
-            icon={<History className="size-3.5" />}
+            icon={<HistoryIcon className="size-3.5" />}
           >
             Changes
           </ButtonLink>
@@ -228,7 +228,7 @@ export default function RoleAssignmentsPage() {
             className="xl:grid-cols-4"
             busy={directory.loading}
           >
-            <StatTile label="Assignments" value={formatCount(dir.total)} icon={UserCog} />
+            <StatTile label="Assignments" value={formatCount(dir.total)} icon={UserCogIcon} />
             <StatTile label="Active" value={formatCount(dir.active)} tone="good" />
             <StatTile
               label="Waiting for approval"
@@ -311,7 +311,7 @@ export default function RoleAssignmentsPage() {
           ) : (
             <ErpSection
               title="People × roles"
-              icon={Grid3x3}
+              icon={Grid3x3Icon}
               description="This page’s assignments: one row per person, one column per role."
               landmark
               resetKeys={[status, urlQuery, page]}

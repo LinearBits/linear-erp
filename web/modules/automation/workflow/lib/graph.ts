@@ -345,16 +345,13 @@ const DEFAULT_DATA: Readonly<Record<WorkflowNodeKind, () => Partial<WorkflowNode
   note: () => ({ text: '' }),
 };
 
-let nodeSeq = 0;
-
 export function createWorkflowNode(
   kind: WorkflowNodeKind,
   position: { x: number; y: number },
   overrides: Partial<WorkflowNodeData> = {},
 ): WorkflowNode {
-  nodeSeq += 1;
   return {
-    id: `${kind}_${Date.now().toString(36)}_${nodeSeq}`,
+    id: `${kind}_${crypto.randomUUID()}`,
     type: kind,
     position,
     data: {

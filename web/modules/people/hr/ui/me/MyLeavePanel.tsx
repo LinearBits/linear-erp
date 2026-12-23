@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import { CalendarPlus } from 'lucide-react';
+import { CalendarPlusIcon } from 'lucide-react';
 import { Btn, chromeText, cn, Meter, Skeleton, useToast } from '@linearbits/sdk/ui';
 import { erpModulePath } from '@erp/erpPaths';
 import { dayRangeLabel, localIsoDay } from '@erp/kit/days';
@@ -55,7 +55,7 @@ export function MyLeavePanel() {
           to={`${erpModulePath('hr', 'request-leave')}?from=me`}
           size="xs"
           variant="primary"
-          icon={<CalendarPlus className="size-3" />}
+          icon={<CalendarPlusIcon className="size-3" />}
         >
           Request leave
         </ButtonLink>

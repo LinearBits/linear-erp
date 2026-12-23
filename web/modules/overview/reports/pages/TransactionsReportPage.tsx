@@ -1,6 +1,6 @@
 import { useMemo, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
-import { BookOpenText } from 'lucide-react';
+import { BookOpenTextIcon } from 'lucide-react';
 import { Chip, chromeText, cn, focusRing, Skeleton } from '@linearbits/sdk/ui';
 import { erpModulePath } from '@erp/erpPaths';
 import { dayRangeLabel } from '@erp/kit/days';
@@ -78,7 +78,7 @@ export default function TransactionsReportPage() {
   if (!reportWindow) {
     body = (
       <EmptyPanel
-        icon={<BookOpenText />}
+        icon={<BookOpenTextIcon />}
         title="Pick a range to run the report"
         hint="Choose a preset above, or enter both days of a custom range and run it."
       />
@@ -117,7 +117,7 @@ export default function TransactionsReportPage() {
 
   return (
     <ErpPage
-      icon={BookOpenText}
+      icon={BookOpenTextIcon}
       eyebrow="Reports"
       title="Transactions"
       description="Every debit and credit posted in a range: totals and a balance check, what posted them, the busiest accounts, and each line with its journal."

@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { ClipboardCheck, Columns3, List, Star } from 'lucide-react';
+import { ClipboardCheckIcon, Columns3Icon, ListIcon, StarIcon } from 'lucide-react';
 import { chromeText, cn, EmptyState, focusRing } from '@linearbits/sdk/ui';
 import { dayRangeLabel } from '@erp/kit/days';
 import { sortRowsBy } from '@erp/kit/sort';
@@ -27,8 +27,8 @@ import { reviewLink, reviewsPath } from '../lib/paths';
 type CycleView = 'board' | 'list';
 
 const VIEWS: readonly ViewToggleOption<CycleView>[] = [
-  { value: 'board', label: 'Board', icon: Columns3 },
-  { value: 'list', label: 'List', icon: List },
+  { value: 'board', label: 'Board', icon: Columns3Icon },
+  { value: 'list', label: 'List', icon: ListIcon },
 ];
 const VIEW_IDS = VIEWS.map((v) => v.value);
 
@@ -100,7 +100,7 @@ export function ReviewCycle({
   });
   const boardShown = view === 'board' && !failed && (loading || reviews.length > 0);
   const empty = {
-    icon: <ClipboardCheck />,
+    icon: <ClipboardCheckIcon />,
     title: 'No reviews',
     hint: 'A review shows here from its draft through approval and acknowledgement.',
     action: canCreate ? (
@@ -159,7 +159,7 @@ export function ReviewCycle({
   return (
     <ErpSection
       title="Review cycle"
-      icon={ClipboardCheck}
+      icon={ClipboardCheckIcon}
       landmark
       count={loading || failed ? undefined : reviews.length}
       resetKeys={[reviews, view]}
@@ -217,7 +217,7 @@ export function ReviewCycle({
                 {`${periodLabel(review)} · by ${nameOf(review.reviewerId)}`}
               </span>
               <span className={cn(chromeText.xs, 'flex items-center gap-1 text-ink2')}>
-                <Star aria-hidden="true" className="size-3 text-[var(--eh-ink)]" />
+                <StarIcon aria-hidden="true" className="size-3 text-[var(--eh-ink)]" />
                 {scoreLabel(review)}
               </span>
             </div>

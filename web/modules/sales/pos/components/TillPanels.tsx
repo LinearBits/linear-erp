@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { RotateCcw } from 'lucide-react';
+import { RotateCcwIcon } from 'lucide-react';
 import { Btn, chromeText, cn } from '@linearbits/sdk/ui';
 import type { ErpRecord } from '@erp/kit/entity';
 import { PanelBoundary } from '@erp/components/PanelBoundary';
@@ -63,7 +63,7 @@ export function PanelGuard({
           footer={
             <>
               <Btn onClick={onClose}>Close the panel</Btn>
-              <Btn variant="primary" icon={<RotateCcw className="size-3.5" />} onClick={retry}>
+              <Btn variant="primary" icon={<RotateCcwIcon className="size-3.5" />} onClick={retry}>
                 Try again
               </Btn>
             </>

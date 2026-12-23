@@ -1,5 +1,5 @@
 import { useId, useRef, useState, type FormEvent } from 'react';
-import { Globe, Lock } from 'lucide-react';
+import { GlobeIcon, LockIcon } from 'lucide-react';
 import { Btn, Chip, chromeText, cn, Field, TextArea, useToast } from '@linearbits/sdk/ui';
 import { invalidateErpResources, useErpResource } from '@erp-platform/api/useErpResource';
 import { ErpFormError, focusFirstInvalid } from '@erp/components/ErpFormError';
@@ -48,7 +48,7 @@ export function MfaSection({ canEdit }: { readonly canEdit: boolean }) {
   return (
     <SettingsSection
       title="Two-step sign-in"
-      icon={Lock}
+      icon={LockIcon}
       description="Who must confirm a code after their password when signing in to the workspace directly. Opening the workspace from LinearBits uses your LinearBits sign-in."
       badge={
         policy.data && (
@@ -230,7 +230,7 @@ export function AllowlistSection({
   return (
     <SettingsSection
       title="Address allow-list"
-      icon={Globe}
+      icon={GlobeIcon}
       description="Only these network addresses can reach the workspace. An empty list, or no enforcement, lets anyone with access in from anywhere."
       badge={
         list.data && (

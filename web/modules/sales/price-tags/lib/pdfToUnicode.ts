@@ -19,6 +19,7 @@ interface IdentityHFont {
         characterToGlyph?: ((code: number) => number) | undefined;
       }
     | undefined;
+  [GLYPH_TEXTS]?: Map<number, string>;
 }
 
 interface PutFontEvent {
@@ -27,7 +28,7 @@ interface PutFontEvent {
 }
 
 const CMAP_HEADER = '/CIDInit /ProcSet findresource begin';
-const glyphTexts = new WeakMap<object, Map<number, string>>();
+const GLYPH_TEXTS = Symbol('pricetag.glyphTexts');
 
 function utf16Hex(text: string): string {
   let hex = '';
@@ -53,7 +54,7 @@ function rewriteToUnicodeCMap(cmap: string, texts: ReadonlyMap<number, string>):
 function interceptToUnicode(doc: jsPDF): void {
   const events = doc.internal.events;
   const token = events.subscribe('putFont', (event: PutFontEvent) => {
-    const texts = glyphTexts.get(event.font);
+    const texts = event.font[GLYPH_TEXTS];
     if (!texts) return;
     const putStream = event.putStream;
     event.putStream = (options) =>
@@ -80,10 +81,15 @@ export function setPdfGlyphText(doc: jsPDF, toUnicode: ReadonlyMap<number, strin
   const font = doc.getFont() as IdentityHFont;
   const characterToGlyph = font.metadata?.characterToGlyph;
   if (font.encoding !== 'Identity-H' || !characterToGlyph) return;
-  let texts = glyphTexts.get(font);
+  let texts = font[GLYPH_TEXTS];
   if (!texts) {
     texts = new Map();
-    glyphTexts.set(font, texts);
+    Object.defineProperty(font, GLYPH_TEXTS, {
+      value: texts,
+      configurable: true,
+      enumerable: false,
+      writable: true,
+    });
     interceptToUnicode(doc);
   }
   for (const [code, text] of toUnicode) {

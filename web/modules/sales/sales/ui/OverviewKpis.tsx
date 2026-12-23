@@ -1,5 +1,12 @@
 import type { ComponentProps } from 'react';
-import { AlarmClock, FileText, KanbanSquare, ReceiptText, Target, Wallet } from 'lucide-react';
+import {
+  AlarmClockIcon,
+  FileTextIcon,
+  KanbanSquareIcon,
+  ReceiptTextIcon,
+  TargetIcon,
+  WalletIcon,
+} from 'lucide-react';
 import { erpModulePath } from '@erp/erpPaths';
 import { countOf, formatCount } from '@erp/kit/format';
 import { StatTile, StatTileSkeleton } from '@erp/components/charts/StatParts';
@@ -76,7 +83,7 @@ export function SalesKpis({
           ]
             .filter(Boolean)
             .join(' · ')}
-          icon={KanbanSquare}
+          icon={KanbanSquareIcon}
           to={erpModulePath('sales', quotesOn ? 'pipeline' : 'orders')}
         />
       )}
@@ -86,7 +93,7 @@ export function SalesKpis({
           label="Invoiced"
           value={money(f.billedTotal)}
           hint={`${countOf(f.billedInvoices, 'invoice')} · ${windowLabel}`}
-          icon={ReceiptText}
+          icon={ReceiptTextIcon}
           tone="good"
           spark={f.billedSpark}
           to={invoices}
@@ -98,7 +105,7 @@ export function SalesKpis({
           label="Still owed"
           value={money(f.outstanding)}
           hint={`${countOf(f.unpaidInvoices, 'unpaid invoice')}${f.unpaidSampled ? ' · oldest 200' : ''}`}
-          icon={Wallet}
+          icon={WalletIcon}
           tone={f.outstanding > 0 ? 'warn' : 'neutral'}
           to={`${invoices}?status=sent`}
         />
@@ -109,7 +116,7 @@ export function SalesKpis({
           label="Past due"
           value={money(f.overdueTotal)}
           hint={`${countOf(f.overdueCount, 'invoice')} late`}
-          icon={AlarmClock}
+          icon={AlarmClockIcon}
           tone={f.overdueTotal > 0 ? 'bad' : 'good'}
           to={erpModulePath('finance', 'ar-aging')}
         />
@@ -120,7 +127,7 @@ export function SalesKpis({
           label="Win rate"
           value={percent(f.win)}
           hint={`${formatCount(f.won)} won · ${formatCount(f.lost)} lost`}
-          icon={Target}
+          icon={TargetIcon}
           to={`${erpModulePath('sales', 'quotations')}?status=accepted`}
         />
       )}
@@ -130,7 +137,7 @@ export function SalesKpis({
           label="Average invoice"
           value={f.billedRead ? money(f.billedTotal / f.billedRead) : '—'}
           hint={windowLabel}
-          icon={FileText}
+          icon={FileTextIcon}
         />
       )}
     </KpiStrip>

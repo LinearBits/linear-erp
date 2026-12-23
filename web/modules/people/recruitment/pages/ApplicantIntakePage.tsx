@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { ScanText, UserPlus } from 'lucide-react';
+import { ScanTextIcon, UserPlusIcon } from 'lucide-react';
 import { Btn, EmptyState } from '@linearbits/sdk/ui';
 import { ButtonLink } from '@erp/components/ButtonLink';
 import { ErpPage } from '@erp/components/ErpPage';
@@ -25,13 +25,13 @@ export default function ApplicantIntakePage() {
 
   return (
     <ErpPage
-      icon={UserPlus}
+      icon={UserPlusIcon}
       eyebrow="Recruitment"
       title="Add applicant"
       description="File a candidate intake payload as a new recruitment application."
     >
       <EmptyState
-        icon={<ScanText />}
+        icon={<ScanTextIcon />}
         title={handoff ? 'The applicant intake was not filed' : 'No applicant intake is waiting'}
         hint="Review pending intake details or start a blank application inside ERP Recruitment."
         action={

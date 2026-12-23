@@ -1,5 +1,11 @@
 import { useMemo, useRef, useState } from 'react';
-import { CalendarClock, ExternalLink, GraduationCap, Play, Star } from 'lucide-react';
+import {
+  CalendarClockIcon,
+  ExternalLinkIcon,
+  GraduationCapIcon,
+  PlayIcon,
+  StarIcon,
+} from 'lucide-react';
 import { Btn, chromeText, cn, EmptyState, focusRing, Skeleton, useToast } from '@linearbits/sdk/ui';
 import { dayRangeLabel, localIsoDay } from '@erp/kit/days';
 import { formatCount, formatDate, formatQuantity } from '@erp/kit/format';
@@ -54,7 +60,7 @@ export function MyShiftsPanel() {
       ) : upcoming.length === 0 ? (
         <EmptyState
           className="py-4"
-          icon={<CalendarClock />}
+          icon={<CalendarClockIcon />}
           title="No shifts in the next two weeks"
           hint="Published shifts on your schedules show up here."
         />
@@ -121,7 +127,7 @@ export function MyReviewsPanel() {
       ) : reviews.data.length === 0 ? (
         <EmptyState
           className="py-4"
-          icon={<Star />}
+          icon={<StarIcon />}
           title="No reviews yet"
           hint="Approved reviews of your work show here."
         />
@@ -228,7 +234,7 @@ export function MyTrainingPanel() {
       ) : data.enrollments.length === 0 ? (
         <EmptyState
           className="py-4"
-          icon={<GraduationCap />}
+          icon={<GraduationCapIcon />}
           title="No courses assigned"
           hint="Courses HR assigns to you show up here."
         />
@@ -291,14 +297,14 @@ export function MyTrainingPanel() {
                     )}
                   >
                     {e.status === 'completed' ? 'Open in Linear Learn' : 'Continue in Linear Learn'}
-                    <ExternalLink aria-hidden="true" className="size-3 rtl:-scale-x-100" />
+                    <ExternalLinkIcon aria-hidden="true" className="size-3 rtl:-scale-x-100" />
                   </a>
                 )}
                 {e.canStart && !learnHref && (
                   <Btn
                     size="xs"
                     variant="primary"
-                    icon={<Play className="size-3" />}
+                    icon={<PlayIcon className="size-3" />}
                     disabled={busy !== null && busy !== e.id}
                     loading={busy === e.id}
                     onClick={() => void start(e.id)}

@@ -133,7 +133,7 @@ function Search() {
 function Back() {
   const navigate = useNavigate();
   return (
-    <button type="button" onClick={() => void navigate(-1)}>
+    <button tabIndex={0} type="button" onClick={() => void navigate(-1)}>
       Go back
     </button>
   );
@@ -144,7 +144,7 @@ const spoken = () => document.querySelector('[data-announcer="polite"]')?.textCo
 function Navigate() {
   const navigate = useNavigate();
   return (
-    <button type="button" onClick={() => void navigate('/erp/reports/audit-log')}>
+    <button tabIndex={0} type="button" onClick={() => void navigate('/erp/reports/audit-log')}>
       Clear the address search
     </button>
   );

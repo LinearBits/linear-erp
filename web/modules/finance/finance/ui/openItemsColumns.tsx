@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom';
-import { Banknote } from 'lucide-react';
+import { BanknoteIcon } from 'lucide-react';
 import { Btn, chromeText, cn, focusRing } from '@linearbits/sdk/ui';
 import { dayMediumLabel } from '@erp/kit/days';
 import { countOf, formatCount } from '@erp/kit/format';
@@ -175,7 +175,7 @@ export function openItemColumns({
               size="xs"
               variant="quiet"
               to={recordPaymentPath(side, item)}
-              icon={<Banknote className="size-3" />}
+              icon={<BanknoteIcon className="size-3" />}
             >
               {side === 'receivable' ? 'Record receipt' : 'Pay'}
             </ButtonLink>

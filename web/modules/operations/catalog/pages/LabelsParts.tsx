@@ -1,5 +1,13 @@
 import { useEffect, useRef, useState, type RefObject } from 'react';
-import { ChevronLeft, ChevronRight, Loader2, PackageSearch, Plus, Tag, Trash2 } from 'lucide-react';
+import {
+  ChevronLeftIcon,
+  ChevronRightIcon,
+  Loader2Icon,
+  PackageSearchIcon,
+  PlusIcon,
+  TagIcon,
+  Trash2Icon,
+} from 'lucide-react';
 import {
   Btn,
   Chip,
@@ -100,7 +108,7 @@ export function AddProductsSection({
         <NoMatches bare query={query} onClear={clearSearch} clearLabel="Clear search" />
       ) : rows.length === 0 ? (
         <EmptyState
-          icon={<PackageSearch />}
+          icon={<PackageSearchIcon />}
           title="No active products yet"
           hint="Products marked active can be added here for labels."
         />
@@ -135,9 +143,9 @@ export function AddProductsSection({
                     aria-busy={adding === id || undefined}
                     icon={
                       adding === id ? (
-                        <Loader2 className="size-3.5 animate-spin motion-reduce:animate-none" />
+                        <Loader2Icon className="size-3.5 animate-spin motion-reduce:animate-none" />
                       ) : (
-                        <Plus className="size-3.5" />
+                        <PlusIcon className="size-3.5" />
                       )
                     }
                     onClick={() => onAdd(product)}
@@ -209,7 +217,7 @@ export function LabelList({
     <div ref={boxRef} tabIndex={-1} className="outline-none">
       {items.length === 0 ? (
         <EmptyState
-          icon={<Tag />}
+          icon={<TagIcon />}
           title="No labels yet"
           hint="Add products above. A product with sizes or colours gets a label per variant."
         />
@@ -282,7 +290,7 @@ function LabelRows({
                 size="sm"
                 aria-label={`Remove ${label}`}
                 data-remove-label=""
-                icon={<Trash2 className="size-3.5" />}
+                icon={<Trash2Icon className="size-3.5" />}
                 onClick={() => onRemove(item)}
               />
             </li>
@@ -318,7 +326,7 @@ export function SheetPager({
             size="xs"
             aria-label="Previous sheet"
             disabled={page === 0}
-            icon={<ChevronLeft className="size-3.5 rtl:-scale-x-100" />}
+            icon={<ChevronLeftIcon className="size-3.5 rtl:-scale-x-100" />}
             onClick={() => onChange(page - 1)}
           />
           <Btn
@@ -326,7 +334,7 @@ export function SheetPager({
             size="xs"
             aria-label="Next sheet"
             disabled={page >= count - 1}
-            icon={<ChevronRight className="size-3.5 rtl:-scale-x-100" />}
+            icon={<ChevronRightIcon className="size-3.5 rtl:-scale-x-100" />}
             onClick={() => onChange(page + 1)}
           />
         </>

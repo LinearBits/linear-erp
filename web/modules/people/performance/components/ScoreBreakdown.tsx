@@ -1,4 +1,4 @@
-import { Star } from 'lucide-react';
+import { StarIcon } from 'lucide-react';
 import { EmptyState, Skeleton } from '@linearbits/sdk/ui';
 import { formatCount } from '@erp/kit/format';
 import { shareOfMax } from '@erp/kit/salesAnalytics';
@@ -24,7 +24,7 @@ export function ScoreBreakdown({
     <ErpSection
       id="scores"
       title={year ? `Scores, reviews ending ${year}` : 'Scores'}
-      icon={Star}
+      icon={StarIcon}
       count={loaded ? scores.scored : undefined}
       resetKeys={[year, scores]}
       padded
@@ -33,7 +33,7 @@ export function ScoreBreakdown({
         <Skeleton className="h-32 w-full" ariaLabel="Loading scores" />
       ) : scores.scored === 0 ? (
         <EmptyState
-          icon={<Star />}
+          icon={<StarIcon />}
           title="No scores yet"
           hint="A reviewer scores a review from 1 to 5 before submitting it."
           action={

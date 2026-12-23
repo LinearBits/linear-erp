@@ -1,12 +1,12 @@
 import { Link } from 'react-router-dom';
 import {
-  BadgePercent,
-  FilePlus2,
-  Filter,
-  KanbanSquare,
-  ScrollText,
-  ShoppingBag,
-  Tags,
+  BadgePercentIcon,
+  FilePlus2Icon,
+  FilterIcon,
+  KanbanSquareIcon,
+  ScrollTextIcon,
+  ShoppingBagIcon,
+  TagsIcon,
 } from 'lucide-react';
 import { chromeText, cn, EmptyState, focusRing, Skeleton } from '@linearbits/sdk/ui';
 import { erpModulePath } from '@erp/erpPaths';
@@ -254,7 +254,7 @@ export function LatestDocuments({
   return (
     <EmptyState
       className="py-6"
-      icon={<ScrollText />}
+      icon={<ScrollTextIcon />}
       title="No sales documents yet"
       hint="Start with a quotation or an order under New document."
       action={
@@ -262,7 +262,7 @@ export function LatestDocuments({
           <ButtonLink
             to={erpModulePath('sales', 'compose')}
             variant="primary"
-            icon={<FilePlus2 className="size-3.5" />}
+            icon={<FilePlus2Icon className="size-3.5" />}
           >
             New document
           </ButtonLink>
@@ -341,7 +341,7 @@ export function SalesToolLinks({ can }: { readonly can: (permission: string) => 
       {can('quotations:create') && (
         <HubLink
           to={erpModulePath('sales', 'compose')}
-          icon={FilePlus2}
+          icon={FilePlus2Icon}
           title="New document"
           hint="A quotation or an order, line by line"
         />
@@ -349,7 +349,7 @@ export function SalesToolLinks({ can }: { readonly can: (permission: string) => 
       {can('quotations:view') && (
         <HubLink
           to={erpModulePath('sales', 'pipeline')}
-          icon={KanbanSquare}
+          icon={KanbanSquareIcon}
           title="Pipeline"
           hint="Quotes and orders as a board"
         />
@@ -357,7 +357,7 @@ export function SalesToolLinks({ can }: { readonly can: (permission: string) => 
       {can('sales_orders:view') && (
         <HubLink
           to={`${erpModulePath('sales', 'orders')}?status=confirmed`}
-          icon={ShoppingBag}
+          icon={ShoppingBagIcon}
           title="Orders to invoice"
           hint="Confirmed orders waiting for an invoice"
         />
@@ -365,7 +365,7 @@ export function SalesToolLinks({ can }: { readonly can: (permission: string) => 
       {can('coupons:view') && (
         <HubLink
           to={erpModulePath('sales', 'coupon-usage')}
-          icon={BadgePercent}
+          icon={BadgePercentIcon}
           title="Coupon usage"
           hint="Redemptions, limits, and batch codes"
         />
@@ -373,7 +373,7 @@ export function SalesToolLinks({ can }: { readonly can: (permission: string) => 
       {can('customer_groups:view') && (
         <HubLink
           to={erpModulePath('sales', 'audiences')}
-          icon={Filter}
+          icon={FilterIcon}
           title="Groups and segments"
           hint="Who gets which discount"
         />
@@ -381,7 +381,7 @@ export function SalesToolLinks({ can }: { readonly can: (permission: string) => 
       {can('price_lists:view') && (
         <HubLink
           to={erpModulePath('sales', 'price-lists')}
-          icon={Tags}
+          icon={TagsIcon}
           title="Price lists"
           hint="Product prices and quantity breaks"
         />

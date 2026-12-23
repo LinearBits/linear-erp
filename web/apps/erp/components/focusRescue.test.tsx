@@ -35,12 +35,16 @@ function List({
         {rows.map((row) => (
           <li key={row} data-row-key={row}>
             <span>{row}</span>
-            <button type="button" onClick={() => onRemove?.(row)}>{`Delete ${row}`}</button>
+            <button
+              tabIndex={0}
+              type="button"
+              onClick={() => onRemove?.(row)}
+            >{`Delete ${row}`}</button>
           </li>
         ))}
       </ul>
       {rows.length === 0 && (
-        <button type="button" className="empty-action">
+        <button tabIndex={0} type="button" className="empty-action">
           New invoice
         </button>
       )}
@@ -91,7 +95,11 @@ describe('useFocusRescue', () => {
         <ul ref={ref}>
           <li data-row-key="x">
             <a href="/x">Open x</a>
-            {!approved && <button type="button">Approve x</button>}
+            {!approved && (
+              <button tabIndex={0} type="button">
+                Approve x
+              </button>
+            )}
           </li>
         </ul>
       );
@@ -131,7 +139,9 @@ describe('useFocusRescue', () => {
     function Page({ rows }: { readonly rows: readonly string[] }) {
       return (
         <>
-          <button type="button">Closed</button>
+          <button tabIndex={0} type="button">
+            Closed
+          </button>
           <List rows={rows} />
         </>
       );
@@ -155,6 +165,7 @@ describe('useFocusRescue', () => {
             {rows.map((row) => (
               <li key={row} data-row-key={row}>
                 <button
+                  tabIndex={0}
                   type="button"
                   onClick={() => setRows((all) => all.filter((r) => r !== row))}
                 >{`Remove ${row}`}</button>
@@ -182,7 +193,11 @@ describe('useFocusRescue', () => {
           <ul ref={ref}>
             {rows.map((row) => (
               <li key={row} data-row-key={row}>
-                <button type="button" onClick={() => setAsking(row)}>{`Delete ${row}`}</button>
+                <button
+                  tabIndex={0}
+                  type="button"
+                  onClick={() => setAsking(row)}
+                >{`Delete ${row}`}</button>
               </li>
             ))}
           </ul>
@@ -216,7 +231,7 @@ describe('useFocusRescue', () => {
       if (gone) return null;
       return (
         <li data-row-key={id}>
-          <button type="button" onClick={() => setGone(true)}>{`Hide ${id}`}</button>
+          <button tabIndex={0} type="button" onClick={() => setGone(true)}>{`Hide ${id}`}</button>
         </li>
       );
     }
@@ -256,7 +271,12 @@ describe('useFocusRescue', () => {
             </h2>
           </section>
           {(owed || disable) && (
-            <button type="button" disabled={!owed} onClick={() => arm(heading)}>
+            <button
+              tabIndex={!owed ? -1 : 0}
+              type="button"
+              disabled={!owed}
+              onClick={() => arm(heading)}
+            >
               Remit
             </button>
           )}
@@ -299,7 +319,9 @@ describe('rescueFocus', () => {
     render(
       <>
         <input aria-label="Name" />
-        <button type="button">Save</button>
+        <button tabIndex={0} type="button">
+          Save
+        </button>
       </>,
     );
     const save = screen.getByRole('button', { name: 'Save' });

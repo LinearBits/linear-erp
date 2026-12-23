@@ -8,7 +8,7 @@ import {
   type InputHTMLAttributes,
 } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { FilePlus2, Plus, Trash2 } from 'lucide-react';
+import { FilePlus2Icon, PlusIcon, Trash2Icon } from 'lucide-react';
 import {
   announce,
   Btn,
@@ -251,7 +251,7 @@ export default function OrderComposerPage() {
 
   if (allowedKinds.length === 0) {
     return (
-      <ErpPage icon={FilePlus2} eyebrow="Sales" title="New sales document">
+      <ErpPage icon={FilePlus2Icon} eyebrow="Sales" title="New sales document">
         <p className={cn(chromeText.sm, 'text-ink3')}>
           Your role cannot create quotations, sales orders, or invoices. Ask an administrator for
           access.
@@ -262,7 +262,7 @@ export default function OrderComposerPage() {
 
   return (
     <ErpPage
-      icon={FilePlus2}
+      icon={FilePlus2Icon}
       eyebrow="Sales"
       title="New sales document"
       description="Compose multi-line quotations, sales orders, or invoices with automatic totals."
@@ -308,7 +308,12 @@ export default function OrderComposerPage() {
               title="Line items"
               count={lines.length}
               actions={
-                <Btn size="xs" variant="ghost" icon={<Plus className="size-3" />} onClick={addLine}>
+                <Btn
+                  size="xs"
+                  variant="ghost"
+                  icon={<PlusIcon className="size-3" />}
+                  onClick={addLine}
+                >
                   Add line
                 </Btn>
               }
@@ -406,7 +411,7 @@ export default function OrderComposerPage() {
                     size="xs"
                     variant="quiet"
                     disabled={lines.length <= 1}
-                    icon={<Trash2 className="size-3.5" />}
+                    icon={<Trash2Icon className="size-3.5" />}
                     onClick={() => removeLine(index)}
                     aria-label={`Remove line ${index + 1}`}
                     title="Remove line"

@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { FileCode2, Save } from 'lucide-react';
+import { useQuery } from '@tanstack/react-query';
+import { FileCode2Icon, SaveIcon } from 'lucide-react';
 import { Btn, cn, Field, INPUT_CLS, TextInput, useToast } from '@linearbits/sdk/ui';
+import { useAppRuntime } from '@/lib/runtime/RuntimeContext';
 import { createEntity, getEntity, listEntities, updateEntity } from '@erp-platform/api/client';
 import { invalidateErpResources, useErpResource } from '@erp-platform/api/useErpResource';
 import { useErpCan } from '@erp/hooks/useErpSession';
@@ -118,22 +120,27 @@ export default function DocumentDesignerPage() {
     setLoadedFor(templateId);
   }, [loaded.data, templateId, loadedFor, category]);
 
+  const { queryClient } = useAppRuntime();
   // `?from=standard`: start from the built-in layout, unless typing or another
   // template got there first.
   const fromStandard = fromParam === 'standard' && !templateId;
+  const standardQuery = useQuery(
+    {
+      queryKey: ['erp', 'templates', 'standard-layout'],
+      queryFn: ({ signal }) => loadStandardLayout(signal),
+      enabled: fromStandard,
+      staleTime: Infinity,
+      retry: false,
+    },
+    queryClient,
+  );
   useEffect(() => {
-    if (!fromStandard) return;
-    const controller = new AbortController();
-    void loadStandardLayout(controller.signal)
-      .then((markup) => {
-        if (controller.signal.aborted || !markup || contentRef.current !== STARTER) return;
-        setContent(markup);
-        setName((current) => (current === NEW_NAME ? COPY_NAME : current));
-        setBase((b) => ({ ...b, content: markup, name: b.name === NEW_NAME ? COPY_NAME : b.name }));
-      })
-      .catch(() => undefined);
-    return () => controller.abort();
-  }, [fromStandard]);
+    const markup = standardQuery.data;
+    if (!fromStandard || !markup || contentRef.current !== STARTER) return;
+    setContent(markup);
+    setName((current) => (current === NEW_NAME ? COPY_NAME : current));
+    setBase((b) => ({ ...b, content: markup, name: b.name === NEW_NAME ? COPY_NAME : b.name }));
+  }, [fromStandard, standardQuery.data]);
 
   const partialNames = useMemo(() => (partials.data ?? []).map((p) => p.name), [partials.data]);
   const problems = useMemo(() => templateProblems(content, partialNames), [content, partialNames]);
@@ -217,7 +224,7 @@ export default function DocumentDesignerPage() {
 
   return (
     <ErpPage
-      icon={FileCode2}
+      icon={FileCode2Icon}
       eyebrow="Templates"
       title="Document designer"
       description="Write a print layout and see it filled with sample data as you type."
@@ -234,7 +241,7 @@ export default function DocumentDesignerPage() {
               variant="primary"
               loading={busy}
               disabled={!ready || !dirty || !name.trim() || !content.trim()}
-              icon={<Save className="size-3.5" />}
+              icon={<SaveIcon className="size-3.5" />}
               onClick={() => void save()}
               title="Save (⌘S)"
               aria-keyshortcuts="Meta+S Control+S"

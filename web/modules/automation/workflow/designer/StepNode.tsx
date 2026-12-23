@@ -6,7 +6,7 @@ import {
   type NodeProps,
   type NodeTypes,
 } from '@xyflow/react';
-import { CheckCircle2, Loader2, Lock, TriangleAlert } from 'lucide-react';
+import { CheckCircle2Icon, Loader2Icon, LockIcon, TriangleAlertIcon } from 'lucide-react';
 import { cn, nodeText, RADIUS_CTRL, RADIUS_SHELL } from '@linearbits/sdk/ui';
 import { HANDLE_DOT_CLASS } from '@linearbits/design/canvasMetrics';
 import { KIND_TITLES } from '../lib/graph';
@@ -70,7 +70,7 @@ const StepNode = memo(function StepNode({ id, type, data, selected }: NodeProps<
         <span className="min-w-0 flex-1">
           <span className={cn(nodeText.sm, 'block truncate font-semibold')}>{title}</span>
           <span className={cn(nodeText.xs, 'flex items-center gap-1 truncate text-ink3')}>
-            {type === 'logic' && <Lock aria-hidden="true" className="size-3 shrink-0" />}
+            {type === 'logic' && <LockIcon aria-hidden="true" className="size-3 shrink-0" />}
             <span className="truncate">{stepKindLabel(type, data)}</span>
           </span>
         </span>
@@ -88,14 +88,14 @@ const StepNode = memo(function StepNode({ id, type, data, selected }: NodeProps<
             aria-label={flag.message}
           >
             {flag.runStatus === 'running' ? (
-              <Loader2
+              <Loader2Icon
                 aria-hidden="true"
                 className="size-4 animate-spin motion-reduce:animate-none"
               />
             ) : flag.runStatus === 'completed' ? (
-              <CheckCircle2 aria-hidden="true" className="size-4" />
+              <CheckCircle2Icon aria-hidden="true" className="size-4" />
             ) : (
-              <TriangleAlert aria-hidden="true" className="size-4" />
+              <TriangleAlertIcon aria-hidden="true" className="size-4" />
             )}
           </span>
         )}

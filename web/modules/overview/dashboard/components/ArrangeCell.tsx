@@ -1,14 +1,24 @@
 import { useState, type DragEvent, type ReactNode } from 'react';
-import { ArrowLeft, ArrowRight, EyeOff, GripVertical, type LucideIcon } from 'lucide-react';
+import {
+  ArrowLeftIcon,
+  ArrowRightIcon,
+  EyeOffIcon,
+  GripVerticalIcon,
+  type LucideIcon,
+} from 'lucide-react';
 import { chromeText, cn } from '@linearbits/sdk/ui';
+import { createRuntimeToken } from '@/lib/runtime/appRuntimeTypes';
+import { useAppRuntime } from '@/lib/runtime/RuntimeContext';
 import { canResize, type DashboardWidgetId, type WidgetSpan } from '../lib/dashboardLayout';
 import { SPAN_CLASS } from './WidgetFrame';
 import { IconButton, SpanPicker } from './ArrangeControls';
 
 const DRAG_TYPE = 'application/x-erp-dashboard-cell';
 
-/** The widget being dragged on the board, shared by every cell. */
-let draggingId: DashboardWidgetId | null = null;
+/** The widget being dragged on the board, shared by every cell within the runtime. */
+const DASHBOARD_DRAG_TOKEN = createRuntimeToken<{ id: DashboardWidgetId | null }>(
+  'erp:dashboard-drag',
+);
 
 /**
  * A widget on the dashboard while the viewer arranges it in place: a bar to
@@ -42,13 +52,15 @@ export function ArrangeCell({
   readonly onHide: () => void;
   readonly children: ReactNode;
 }) {
+  const runtime = useAppRuntime();
+  const dragState = runtime.get(DASHBOARD_DRAG_TOKEN, () => ({ id: null }));
   const [over, setOver] = useState(false);
   const [lifted, setLifted] = useState(false);
   const onDrop = (event: DragEvent<HTMLElement>) => {
     event.preventDefault();
     setOver(false);
-    const dragged = (event.dataTransfer.getData(DRAG_TYPE) as DashboardWidgetId) || draggingId;
-    draggingId = null;
+    const dragged = (event.dataTransfer.getData(DRAG_TYPE) as DashboardWidgetId) || dragState.id;
+    dragState.id = null;
     if (dragged && dragged !== id) onPlaceBefore(dragged);
   };
   return (
@@ -57,7 +69,7 @@ export function ArrangeCell({
       role="group"
       aria-label={`${title} (arranging)`}
       onDragOver={(event) => {
-        if (!draggingId || draggingId === id) return;
+        if (!dragState.id || dragState.id === id) return;
         event.preventDefault();
         event.dataTransfer.dropEffect = 'move';
         setOver(true);
@@ -76,17 +88,17 @@ export function ArrangeCell({
         onDragStart={(event) => {
           event.dataTransfer.setData(DRAG_TYPE, id);
           event.dataTransfer.effectAllowed = 'move';
-          draggingId = id;
+          dragState.id = id;
           setLifted(true);
         }}
         onDragEnd={() => {
-          draggingId = null;
+          dragState.id = null;
           setLifted(false);
         }}
         data-print="hide"
         className="flex min-w-0 cursor-grab items-center gap-1.5 rounded-[calc(var(--radius)-2px)] bg-panel px-1.5 py-1 active:cursor-grabbing"
       >
-        <GripVertical aria-hidden="true" className="size-3.5 shrink-0 text-ink3" />
+        <GripVerticalIcon aria-hidden="true" className="size-3.5 shrink-0 text-ink3" />
         <Icon aria-hidden="true" className="size-3.5 shrink-0 text-[var(--eh-ink)]" />
         <span className={cn(chromeText.xs, 'min-w-0 flex-1 truncate font-semibold text-ink')}>
           {title}
@@ -94,7 +106,7 @@ export function ArrangeCell({
         {canResize(id) && <SpanPicker title={title} value={span} onChange={onResize} />}
         <IconButton
           label={`Move ${title} earlier`}
-          icon={ArrowLeft}
+          icon={ArrowLeftIcon}
           mirror
           control="move"
           disabled={first}
@@ -102,13 +114,13 @@ export function ArrangeCell({
         />
         <IconButton
           label={`Move ${title} later`}
-          icon={ArrowRight}
+          icon={ArrowRightIcon}
           mirror
           control="move"
           disabled={last}
           onClick={() => onMove(1)}
         />
-        <IconButton label={`Hide ${title}`} icon={EyeOff} control="hide" onClick={onHide} />
+        <IconButton label={`Hide ${title}`} icon={EyeOffIcon} control="hide" onClick={onHide} />
       </div>
       {/* A preview: its links and buttons wait until arranging is done. */}
       <div inert className="min-w-0 select-none">

@@ -1,12 +1,12 @@
 import {
-  AlertTriangle,
-  BarChart3,
-  Compass,
-  FileSpreadsheet,
-  Gauge,
-  LayoutGrid,
-  List,
-  PieChart,
+  AlertTriangleIcon,
+  BarChart3Icon,
+  CompassIcon,
+  FileSpreadsheetIcon,
+  GaugeIcon,
+  LayoutGridIcon,
+  ListIcon,
+  PieChartIcon,
   type LucideIcon,
 } from 'lucide-react';
 import { EmptyState, chromeText, cn } from '@linearbits/sdk/ui';
@@ -42,16 +42,16 @@ import { WidgetError, WidgetSkeleton } from './WidgetStates';
 type Row = Readonly<Record<string, unknown>>;
 
 const TYPE_ICONS: Readonly<Record<string, LucideIcon>> = {
-  'kpi-metric': Gauge,
-  'kpi-grid': LayoutGrid,
-  'chart-timeseries': BarChart3,
-  'pivot-chart': PieChart,
-  'entity-list': List,
-  'alert-list': AlertTriangle,
-  'report-snapshot': PieChart,
-  'financial-summary': FileSpreadsheet,
-  'quick-links': Compass,
-  'nav-cards': Compass,
+  'kpi-metric': GaugeIcon,
+  'kpi-grid': LayoutGridIcon,
+  'chart-timeseries': BarChart3Icon,
+  'pivot-chart': PieChartIcon,
+  'entity-list': ListIcon,
+  'alert-list': AlertTriangleIcon,
+  'report-snapshot': PieChartIcon,
+  'financial-summary': FileSpreadsheetIcon,
+  'quick-links': CompassIcon,
+  'nav-cards': CompassIcon,
 };
 
 const HEADLINE = 'text-[length:var(--fs-2xl)] leading-tight font-semibold text-ink tabular-nums';
@@ -127,7 +127,7 @@ function QueryWidgetBody({
       if (figures.length === 0) {
         return (
           <EmptyState
-            icon={<FileSpreadsheet />}
+            icon={<FileSpreadsheetIcon />}
             title="No statement figures"
             hint="Post journal entries to populate financial summary metrics."
           />
@@ -157,7 +157,7 @@ function QueryWidgetBody({
       if (points.length === 0) {
         return (
           <EmptyState
-            icon={<BarChart3 />}
+            icon={<BarChart3Icon />}
             title="No points in range"
             hint={`No ${entity || 'record'} activity matched this window.`}
           />
@@ -182,7 +182,7 @@ function QueryWidgetBody({
       if (rows.length === 0) {
         return (
           <EmptyState
-            icon={<PieChart />}
+            icon={<PieChartIcon />}
             title="No breakdown data"
             hint={`No ${entity || 'records'} available to group yet.`}
           />
@@ -255,7 +255,7 @@ export function CustomWidgetCard({
 
   return (
     <WidgetFrame
-      icon={TYPE_ICONS[widget.widget_type_key] ?? LayoutGrid}
+      icon={TYPE_ICONS[widget.widget_type_key] ?? LayoutGridIcon}
       title={widget.title}
       span={mapCustomWidgetSpan(widget.default_size ?? 'md', widget.widget_type_key)}
       meta={navigation ? 'Navigation' : metaParts.length > 0 ? metaParts.join(' · ') : undefined}

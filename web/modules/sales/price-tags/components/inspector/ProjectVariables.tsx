@@ -1,5 +1,5 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
-import { AlertCircle, Plus, Trash2 } from 'lucide-react';
+import { AlertCircleIcon, PlusIcon, Trash2Icon } from 'lucide-react';
 import type { ProjectVariable } from '../../types';
 import { useProjectStore } from '../../store/projectStore';
 import {
@@ -123,13 +123,14 @@ export function ProjectVariablesSection(): JSX.Element {
         {notice}
       </p>
       <button
+        tabIndex={atLimit ? -1 : 0}
         ref={addButton}
         type="button"
         className="button button--small project-rows__new"
         disabled={atLimit}
         onClick={add}
       >
-        <Plus size={14} aria-hidden="true" />
+        <PlusIcon size={14} aria-hidden="true" />
         Add variable
       </button>
       {atLimit ? (
@@ -229,7 +230,7 @@ function VariableRow({
       </div>
       {problem ? (
         <small id={`${id}-error`} className="variable-row__error" role="alert">
-          <AlertCircle size={11} aria-hidden="true" />
+          <AlertCircleIcon size={11} aria-hidden="true" />
           {problem}
         </small>
       ) : null}
@@ -263,7 +264,7 @@ function VariableRow({
           {uses === 0 ? 'Not used yet' : `Used in ${textBoxes(uses)}`}
         </small>
         <IconButton title={`Delete variable ${variable.key}`} danger onClick={onRemove}>
-          <Trash2 size={14} />
+          <Trash2Icon size={14} />
         </IconButton>
       </div>
     </li>

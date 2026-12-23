@@ -1,5 +1,5 @@
 import type { JSX, KeyboardEvent, RefObject } from 'react';
-import { SearchX } from 'lucide-react';
+import { SearchXIcon } from 'lucide-react';
 import type { Product, ProjectSettings } from '../../types';
 import { productCopy, productFigures, type ProductViewMode } from './productList';
 import { ProductEditForm } from './ProductEditForm';
@@ -71,11 +71,11 @@ export function ProductsResultsView({
       {matchingCount === 0 && (
         <div className="products-panel__no-results" role="status">
           <span className="products-panel__empty-icon" aria-hidden="true">
-            <SearchX size={20} />
+            <SearchXIcon size={20} />
           </span>
           <strong>No matches for “{listedSearch.trim()}”</strong>
           <p>Try a product name, SKU, barcode or category.</p>
-          <button type="button" className="button button--small" onClick={clearSearch}>
+          <button tabIndex={0} type="button" className="button button--small" onClick={clearSearch}>
             Clear search
           </button>
         </div>

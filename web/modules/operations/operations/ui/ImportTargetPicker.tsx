@@ -1,4 +1,4 @@
-import { Download, FileSpreadsheet } from 'lucide-react';
+import { DownloadIcon, FileSpreadsheetIcon } from 'lucide-react';
 import { Btn, chromeText, cn, focusRing } from '@linearbits/sdk/ui';
 import { countOf, formatList } from '@erp/kit/format';
 import { ErpGrid } from '@erp/components/PageKit';
@@ -23,6 +23,7 @@ export function ImportTargetPicker({
             className="flex flex-col gap-2 rounded-[var(--radius)] border border-edge bg-panel p-[var(--erp-panel-pad,0.75rem)] transition-colors hover:border-[var(--eh-line)] motion-reduce:transition-none"
           >
             <button
+              tabIndex={0}
               type="button"
               onClick={() => onChoose(t)}
               className={cn(focusRing, 'flex min-w-0 flex-1 items-start gap-2 rounded text-start')}
@@ -31,7 +32,7 @@ export function ImportTargetPicker({
                 aria-hidden="true"
                 className="grid size-8 shrink-0 place-items-center rounded-[var(--radius)] bg-[var(--eh-soft,var(--panel2))] text-[var(--eh-ink,var(--accent))]"
               >
-                <FileSpreadsheet className="size-4" />
+                <FileSpreadsheetIcon className="size-4" />
               </span>
               <span className="min-w-0">
                 <span className={cn(chromeText.sm, 'block font-semibold text-ink')}>{t.label}</span>
@@ -47,7 +48,7 @@ export function ImportTargetPicker({
               size="xs"
               variant="quiet"
               className="self-start"
-              icon={<Download className="size-3" />}
+              icon={<DownloadIcon className="size-3" />}
               aria-label={`Download the ${t.label.toLowerCase()} template`}
               onClick={() => downloadImportTemplate(t)}
             >

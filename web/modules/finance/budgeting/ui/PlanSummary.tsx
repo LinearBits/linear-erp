@@ -1,4 +1,4 @@
-import { Gauge, Target, TrendingUp, Wallet } from 'lucide-react';
+import { GaugeIcon, TargetIcon, TrendingUpIcon, WalletIcon } from 'lucide-react';
 import { countOf } from '@erp/kit/format';
 import { KpiStripSkeleton } from '@erp/components/CommerceBlocks';
 import { KpiRow } from '@erp/components/HubParts';
@@ -41,26 +41,26 @@ export function PlanSummary({
   return (
     <KpiRow label="Budget summary" busy={busy}>
       <StatTile
-        icon={Wallet}
+        icon={WalletIcon}
         label="Budgeted"
         value={money(budgeted)}
         hint={`${countOf(accounts, 'account')} · ${countOf(lines, 'line')}`}
       />
       <StatTile
-        icon={TrendingUp}
+        icon={TrendingUpIcon}
         label="Actual to date"
         value={actualsReady ? money(series.actualToDate) : '—'}
         hint={reachedLabel !== null ? `Through ${reachedLabel}` : 'The year has not started'}
         spark={series.points.filter((p) => p.actual !== null).map((p) => p.actual ?? 0)}
       />
       <StatTile
-        icon={Gauge}
+        icon={GaugeIcon}
         label="Projected year"
         value={actualsReady ? money(series.projected) : '—'}
         hint={actualsReady ? `At ${money(series.runRate)} a month` : undefined}
       />
       <StatTile
-        icon={Target}
+        icon={TargetIcon}
         label={
           onBudget
             ? 'Projected on budget'

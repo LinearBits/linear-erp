@@ -1,6 +1,6 @@
 import { useMemo, useState, type ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { FileText, Star } from 'lucide-react';
+import { FileTextIcon, StarIcon } from 'lucide-react';
 import { Chip } from '@linearbits/sdk/ui';
 import { formatDate } from '@erp/kit/format';
 import { DataTable, type DataTableColumn, type SortValue } from '@erp/components/DataTable';
@@ -36,7 +36,7 @@ const COLUMNS: readonly DataTableColumn<TemplateRow>[] = [
       !t.isActive ? (
         <Chip tone="muted">Inactive</Chip>
       ) : t.isDefault ? (
-        <Chip tone="good" icon={<Star className="size-3" />}>
+        <Chip tone="good" icon={<StarIcon className="size-3" />}>
           Default
         </Chip>
       ) : (
@@ -106,7 +106,7 @@ export function TemplateTable({
         setActiveKey(t.id);
         open(t);
       }}
-      empty={{ icon: <FileText />, ...empty }}
+      empty={{ icon: <FileTextIcon />, ...empty }}
     />
   );
 }

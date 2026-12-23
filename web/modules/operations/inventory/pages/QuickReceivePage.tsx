@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { PackagePlus, Plus } from 'lucide-react';
+import { PackagePlusIcon, PlusIcon } from 'lucide-react';
 import { Btn, chromeText, cn, Field, TextInput, useToast } from '@linearbits/sdk/ui';
 import { formatMoney } from '@erp/kit/format';
 import { num } from '@erp/kit/supplyStock';
@@ -33,9 +33,8 @@ interface QuickResult {
   readonly already_received?: boolean;
 }
 
-let lineSeq = 0;
 const newLine = (): QuickLine => ({
-  key: `line-${(lineSeq += 1)}`,
+  key: `line-${crypto.randomUUID()}`,
   productId: '',
   variantId: '',
   unitCost: '',
@@ -205,7 +204,7 @@ export default function QuickReceivePage() {
 
   return (
     <ErpPage
-      icon={PackagePlus}
+      icon={PackagePlusIcon}
       eyebrow="Inventory"
       title="Receive without an order"
       description="Goods a supplier delivered with no purchase order: the stock goes in at the costs you enter and a draft bill is raised for accounts payable."
@@ -298,7 +297,7 @@ export default function QuickReceivePage() {
                   ref={addLineRef}
                   variant="ghost"
                   size="xs"
-                  icon={<Plus className="size-3.5" />}
+                  icon={<PlusIcon className="size-3.5" />}
                   onClick={addLine}
                 >
                   Add an item

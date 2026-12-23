@@ -1,8 +1,10 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { useAppRuntime } from '@/lib/runtime/RuntimeContext';
 import { ReactFlowProvider } from '@xyflow/react';
-import { Network, Users } from 'lucide-react';
+import { NetworkIcon, UsersIcon } from 'lucide-react';
 import { Chip, chromeText, cn, EmptyState, Skeleton } from '@linearbits/sdk/ui';
-import { ensureReactFlowCssLoaded } from '@/styles/ensureWorkspaceCss';
+import { ensureReactFlowCssLoaded } from '@/shell/erpHostSeam';
 import { erpModulePath } from '@erp/erpPaths';
 import { countOf, formatCount } from '@erp/kit/format';
 import { useScreenPref } from '@erp/hooks/useScreenPref';
@@ -37,22 +39,23 @@ export default function OrgChartPage() {
   const [params, patch] = usePatchParams();
   const mode: OrgMode = params.get('view') === 'departments' ? 'departments' : 'reporting';
   const selectedId = params.get('focus');
-  const [cssReady, setCssReady] = useState(false);
-  const [cssError, setCssError] = useState<string | null>(null);
+  const { queryClient } = useAppRuntime();
   const [query, setQuery] = useState('');
   const [focusTick, setFocusTick] = useState(selectedId ? 1 : 0);
   const [showMap, setShowMap] = useScreenPref<boolean>('overviewMap', true);
 
-  useEffect(() => {
-    let live = true;
-    ensureReactFlowCssLoaded().then(
-      () => live && setCssReady(true),
-      () => live && setCssError('Could not load the chart canvas.'),
-    );
-    return () => {
-      live = false;
-    };
-  }, []);
+  const cssQuery = useQuery(
+    {
+      queryKey: ['erp', 'hr', 'react-flow-css'],
+      queryFn: () => ensureReactFlowCssLoaded().then(() => true),
+      staleTime: Infinity,
+      gcTime: Infinity,
+      retry: false,
+    },
+    queryClient,
+  );
+  const cssReady = cssQuery.isSuccess;
+  const cssError = cssQuery.isError ? 'Could not load the chart canvas.' : null;
 
   const people = useMemo(() => staff.data?.rows ?? [], [staff.data]);
   const byId = useMemo(() => new Map(people.map((p) => [p.id, p])), [people]);
@@ -94,7 +97,7 @@ export default function OrgChartPage() {
 
   return (
     <ErpPage
-      icon={Network}
+      icon={NetworkIcon}
       eyebrow="HR"
       title="Org chart"
       description="Reporting lines from each employee's manager, or departments with their staff. Edit a manager on the employee's record."
@@ -180,13 +183,13 @@ export default function OrgChartPage() {
         ) : people.length === 0 ? (
           <EmptyState
             className="py-16"
-            icon={<Users />}
+            icon={<UsersIcon />}
             title="No one on staff yet"
             hint="Add employees and set each one's manager to draw the chart."
             action={
               <ButtonLink
                 to={erpModulePath('hr', 'employees')}
-                icon={<Users className="size-3.5" />}
+                icon={<UsersIcon className="size-3.5" />}
               >
                 Go to Employees
               </ButtonLink>

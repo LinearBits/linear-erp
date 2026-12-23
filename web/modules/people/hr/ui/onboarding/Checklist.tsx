@@ -1,6 +1,6 @@
 import { useId, useRef, useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
-import { Check, ClipboardCheck, Loader2, Plus, Trash2 } from 'lucide-react';
+import { CheckIcon, ClipboardCheckIcon, Loader2Icon, PlusIcon, Trash2Icon } from 'lucide-react';
 import {
   announce,
   Btn,
@@ -200,7 +200,7 @@ export function Checklist({
       {error && <ErpFormError>{error}</ErpFormError>}
       {total === 0 ? (
         <EmptyState
-          icon={<ClipboardCheck />}
+          icon={<ClipboardCheckIcon />}
           title="No checklist yet"
           hint={
             canAdd
@@ -216,6 +216,7 @@ export function Checklist({
           {entry.items.map((item) => (
             <li key={item.id} className="flex min-w-0 items-center gap-2 px-2.5 py-2">
               <button
+                tabIndex={0}
                 type="button"
                 role="checkbox"
                 aria-checked={item.done}
@@ -234,12 +235,12 @@ export function Checklist({
                 )}
               >
                 {busy === item.id ? (
-                  <Loader2
+                  <Loader2Icon
                     aria-hidden="true"
                     className="size-3 animate-spin motion-reduce:animate-none"
                   />
                 ) : (
-                  item.done && <Check aria-hidden="true" className="size-3.5" />
+                  item.done && <CheckIcon aria-hidden="true" className="size-3.5" />
                 )}
               </button>
               <span
@@ -253,6 +254,7 @@ export function Checklist({
               </span>
               {canRemove && (
                 <button
+                  tabIndex={0}
                   type="button"
                   aria-label={`Remove ${item.title}`}
                   disabled={busy !== null}
@@ -263,7 +265,7 @@ export function Checklist({
                     'grid size-8 shrink-0 place-items-center text-ink3 hover:bg-badbg hover:text-bad disabled:opacity-50',
                   )}
                 >
-                  <Trash2 aria-hidden="true" className="size-3.5" />
+                  <Trash2Icon aria-hidden="true" className="size-3.5" />
                 </button>
               )}
             </li>
@@ -280,7 +282,7 @@ export function Checklist({
               <Btn
                 size="xs"
                 variant="ghost"
-                icon={<Plus className="size-3" />}
+                icon={<PlusIcon className="size-3" />}
                 disabled={busy !== null && busy !== 'standard'}
                 loading={busy === 'standard'}
                 onClick={() => void addStandard(standard)}
@@ -294,6 +296,7 @@ export function Checklist({
               const selected = pack.id === packId;
               return (
                 <button
+                  tabIndex={0}
                   key={pack.id}
                   type="button"
                   aria-pressed={selected}
@@ -321,6 +324,7 @@ export function Checklist({
                 return (
                   <li key={title}>
                     <button
+                      tabIndex={0}
                       type="button"
                       aria-busy={adding || undefined}
                       aria-disabled={adding || undefined}
@@ -333,12 +337,12 @@ export function Checklist({
                       )}
                     >
                       {adding ? (
-                        <Loader2
+                        <Loader2Icon
                           aria-hidden="true"
                           className="size-3 animate-spin motion-reduce:animate-none"
                         />
                       ) : (
-                        <Plus aria-hidden="true" className="size-3" />
+                        <PlusIcon aria-hidden="true" className="size-3" />
                       )}
                       {title}
                     </button>
@@ -376,7 +380,7 @@ export function Checklist({
           <Btn
             type="submit"
             variant="primary"
-            icon={<Plus className="size-3.5" />}
+            icon={<PlusIcon className="size-3.5" />}
             disabled={!title.trim() || duplicate || (busy !== null && busy !== 'add')}
             loading={busy === 'add'}
           >

@@ -1,4 +1,4 @@
-import { MessageSquare } from 'lucide-react';
+import { MessageSquareIcon } from 'lucide-react';
 import { Chip, chromeText, cn, focusRing } from '@linearbits/sdk/ui';
 import { hueForName, initialsOf } from '@linearbits/sdk';
 import type { ErpEntityField, ErpRecord } from '@erp/kit/entity';
@@ -15,8 +15,6 @@ const PRIORITY_FIELD: ErpEntityField = {
   type: 'enum',
   options: PRIORITY_OPTIONS,
 };
-
-const NO_REFS: ReadonlyMap<string, string> = new Map();
 
 /** Fields every task card and row reads. */
 export const TASK_CARD_FIELDS = [
@@ -80,7 +78,7 @@ export function PriorityValue({
     <FieldValue
       field={PRIORITY_FIELD}
       record={task}
-      context={{ refLabels: NO_REFS, fallbackCurrency: currency }}
+      context={{ refLabels: new Map<string, string>(), fallbackCurrency: currency }}
     />
   );
 }
@@ -132,6 +130,7 @@ export function CommentsButton({
 }) {
   return (
     <button
+      tabIndex={0}
       type="button"
       onClick={(e) => {
         e.stopPropagation();
@@ -146,7 +145,7 @@ export function CommentsButton({
         className,
       )}
     >
-      <MessageSquare aria-hidden="true" className="size-3.5" />
+      <MessageSquareIcon aria-hidden="true" className="size-3.5" />
     </button>
   );
 }

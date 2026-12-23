@@ -1,4 +1,4 @@
-import { Check, Copy, Dices, Layers } from 'lucide-react';
+import { CheckIcon, CopyIcon, DicesIcon, LayersIcon } from 'lucide-react';
 import { countOf, formatCount } from '@erp/kit/format';
 import { COPY_BUTTON, PANEL, SMALL_BUTTON, smallButton } from '../shared/board';
 import { CardHeading } from '../shared/CardHeading';
@@ -28,20 +28,21 @@ export function BulkCard({ uuid, onFocus }: UuidCardProps) {
         kind="compact"
         eyebrow="text-amber-600 dark:text-amber-400"
         step="04"
-        icon={<Layers size={12} />}
+        icon={<LayersIcon size={12} />}
         lead="Scale"
         action="Multiply"
         title="Mint them in bulk"
         onFocus={onFocus}
       >
         <button
+          tabIndex={0}
           className={`nodrag ${COPY_BUTTON}`}
           type="button"
           onClick={bulk.regenerate}
           aria-label="Regenerate the batch"
           title="Regenerate the batch"
         >
-          <Dices size={14} />
+          <DicesIcon size={14} />
         </button>
       </CardHeading>
       <div className="bulk-hero mt-3 rounded-[14px] bg-amber-50 p-3 dark:bg-amber-400/10">
@@ -72,6 +73,7 @@ export function BulkCard({ uuid, onFocus }: UuidCardProps) {
       <div className="bulk-presets mt-2.5 grid grid-cols-5 gap-1.5">
         {BULK_PRESETS.map((preset) => (
           <button
+            tabIndex={0}
             className={smallButton(bulkCount === preset, BULK_ON)}
             type="button"
             aria-pressed={bulkCount === preset}
@@ -89,6 +91,7 @@ export function BulkCard({ uuid, onFocus }: UuidCardProps) {
       >
         {SHAPES.map(([key, label]) => (
           <button
+            tabIndex={0}
             key={key}
             className={`${smallButton(bulkOptions[key], BULK_ON)} font-mono`}
             type="button"
@@ -112,14 +115,16 @@ export function BulkCard({ uuid, onFocus }: UuidCardProps) {
       </div>
       <div className="bulk-actions mt-2.5 grid grid-cols-4 gap-1.5">
         <button
+          tabIndex={0}
           className={SMALL_BUTTON}
           type="button"
           onClick={() => copy(bulkLines.join('\n'), 'bulk-copy')}
         >
-          {copied === 'bulk-copy' ? <Check size={13} /> : <Copy size={13} />} All
+          {copied === 'bulk-copy' ? <CheckIcon size={13} /> : <CopyIcon size={13} />} All
         </button>
         {DOWNLOADS.map((kind) => (
           <button
+            tabIndex={0}
             key={kind}
             className={SMALL_BUTTON}
             type="button"

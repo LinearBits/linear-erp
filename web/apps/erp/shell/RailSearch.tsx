@@ -1,5 +1,5 @@
 import { useRef, type KeyboardEvent, type RefObject } from 'react';
-import { Search, X } from 'lucide-react';
+import { SearchIcon, XIcon } from 'lucide-react';
 import { INPUT_CLS, cn, focusRing } from '@linearbits/sdk/ui';
 
 export function useRailSearch(
@@ -58,7 +58,7 @@ export function RailSearch({
 }: ReturnType<typeof useRailSearch>['searchProps'] & { label: string; placeholder?: string }) {
   return (
     <div className="relative min-w-0 flex-1">
-      <Search
+      <SearchIcon
         aria-hidden="true"
         className="erp-rail__search-icon pointer-events-none absolute top-1/2 size-3.5 -translate-y-1/2 text-ink3"
       />
@@ -79,6 +79,7 @@ export function RailSearch({
       />
       {query && (
         <button
+          tabIndex={0}
           type="button"
           aria-label="Clear filter"
           onClick={clear}
@@ -87,7 +88,7 @@ export function RailSearch({
             'erp-rail__clear absolute inset-y-0 end-0 grid w-8 place-items-center rounded text-ink3 hover:text-ink',
           )}
         >
-          <X aria-hidden="true" className="size-3.5" />
+          <XIcon aria-hidden="true" className="size-3.5" />
         </button>
       )}
     </div>

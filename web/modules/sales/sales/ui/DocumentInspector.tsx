@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowRight, Link2, List, UserRound } from 'lucide-react';
+import { ArrowRightIcon, Link2Icon, ListIcon, UserRoundIcon } from 'lucide-react';
 import { chromeText, cn, focusRing, Meter, Skeleton } from '@linearbits/sdk/ui';
 import { erpModulePath } from '@erp/erpPaths';
 import type { ErpFieldOption, ErpRecord } from '@erp/kit/entity';
@@ -175,7 +175,7 @@ export function DocumentInspector({
               'inline-flex items-center gap-1.5 self-start rounded font-medium text-[var(--eh-ink)] hover:underline',
             )}
           >
-            <UserRound aria-hidden="true" className="size-3.5" />
+            <UserRoundIcon aria-hidden="true" className="size-3.5" />
             {text(record['customer_name']) || 'Open the customer'}
           </Link>
         ) : text(record['customer_name']) ? (
@@ -198,7 +198,7 @@ export function DocumentInspector({
               'inline-flex items-center gap-1 rounded text-ink3 hover:text-ink',
             )}
           >
-            <List aria-hidden="true" className="size-3" />
+            <ListIcon aria-hidden="true" className="size-3" />
             In the list
           </Link>
         }
@@ -215,6 +215,7 @@ export function DocumentInspector({
                 <p className={cn(chromeText.xs, 'text-ink3')}>You cannot see these.</p>
               ) : failed ? (
                 <button
+                  tabIndex={linksLoading ? -1 : 0}
                   type="button"
                   className={cn(
                     chromeText.xs,
@@ -240,7 +241,7 @@ export function DocumentInspector({
                           'group flex items-center gap-2 rounded px-1 py-0.5 hover:bg-panel2',
                         )}
                       >
-                        <Link2 aria-hidden="true" className="size-3 shrink-0 text-ink3" />
+                        <Link2Icon aria-hidden="true" className="size-3 shrink-0 text-ink3" />
                         <span className="min-w-0 flex-1 truncate text-ink">
                           {linkedRecordNumber(query.entity, row)}
                         </span>
@@ -250,7 +251,7 @@ export function DocumentInspector({
                             text(row['currency']) || currency,
                           )}
                         </span>
-                        <ArrowRight
+                        <ArrowRightIcon
                           aria-hidden="true"
                           className="size-3 shrink-0 text-ink3 group-hover:text-[var(--eh-ink)] rtl:-scale-x-100"
                         />

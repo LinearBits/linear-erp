@@ -1,6 +1,12 @@
 import { useId, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowDownRight, ArrowUpRight, ChevronRight, Minus, type LucideIcon } from 'lucide-react';
+import {
+  ArrowDownRightIcon,
+  ArrowUpRightIcon,
+  ChevronRightIcon,
+  MinusIcon,
+  type LucideIcon,
+} from 'lucide-react';
 import { chromeText, cn, focusRing, Meter, ProgressRingSvg, Skeleton } from '@linearbits/sdk/ui';
 import { formatChange } from '@erp/kit/format';
 
@@ -90,7 +96,7 @@ export function StatTile({
   readonly className?: string | undefined;
 }) {
   const up = (change ?? 0) > 0;
-  const DeltaIcon = change === 0 ? Minus : up ? ArrowUpRight : ArrowDownRight;
+  const DeltaIcon = change === 0 ? MinusIcon : up ? ArrowUpRightIcon : ArrowDownRightIcon;
   const labelId = useId();
   const valueId = useId();
   const plainValue = typeof value === 'string' || typeof value === 'number';
@@ -109,7 +115,7 @@ export function StatTile({
           {label}
         </span>
         {to && (
-          <ChevronRight
+          <ChevronRightIcon
             aria-hidden="true"
             className="size-3.5 shrink-0 text-foreground-lighter group-hover/stat:text-foreground rtl:-scale-x-100"
           />

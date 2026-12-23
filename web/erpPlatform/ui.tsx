@@ -1,5 +1,5 @@
 import { useId, useLayoutEffect, useRef, type ReactNode } from 'react';
-import { ArrowDownRight, ArrowUpRight, type LucideIcon } from 'lucide-react';
+import { ArrowDownRightIcon, ArrowUpRightIcon, type LucideIcon } from 'lucide-react';
 import { chromeText, cn, focusRing } from '@linearbits/sdk/ui';
 import { navigateToAppUrl } from '@/lib/navigation/appRoute';
 import './console.css';
@@ -102,6 +102,7 @@ export function Segments<T extends string>({
         const active = option.value === value;
         return (
           <button
+            tabIndex={0}
             key={option.value}
             type="button"
             aria-pressed={active}
@@ -208,9 +209,9 @@ export function StatTile({
               )}
             >
               {change === 0 ? null : up ? (
-                <ArrowUpRight aria-hidden="true" className="size-3" />
+                <ArrowUpRightIcon aria-hidden="true" className="size-3" />
               ) : (
-                <ArrowDownRight aria-hidden="true" className="size-3" />
+                <ArrowDownRightIcon aria-hidden="true" className="size-3" />
               )}
               <span className="sr-only">{change === 0 ? 'Unchanged' : up ? 'Up' : 'Down'}</span>
               {formatChange(change)}

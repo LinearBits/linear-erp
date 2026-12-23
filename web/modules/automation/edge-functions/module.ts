@@ -1,4 +1,4 @@
-import { Code2 } from 'lucide-react';
+import { Code2Icon } from 'lucide-react';
 import { defineEntitySurface } from '@erp/kit/entity';
 import { defineModule } from '@linearbits/sdk';
 
@@ -12,7 +12,7 @@ export default defineModule({
   suite: 'automation',
   title: 'Edge functions',
   description: 'Custom serverless handlers and live test invocation inside the ERP runtime.',
-  icon: Code2,
+  icon: Code2Icon,
   category: 'Automation',
   order: 20,
   backendModules: ['edge_functions'],
@@ -21,7 +21,7 @@ export default defineModule({
       path: '',
       title: 'Functions studio',
       permission: 'serverlessfunction:view',
-      icon: Code2,
+      icon: Code2Icon,
       load: () => import('./pages/EdgeFunctionsPage'),
     },
   ],

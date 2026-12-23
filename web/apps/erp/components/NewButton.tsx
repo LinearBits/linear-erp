@@ -1,4 +1,4 @@
-import { Plus } from 'lucide-react';
+import { PlusIcon } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { Btn } from '@linearbits/sdk/ui';
 import { ButtonLink } from './ButtonLink';
@@ -60,7 +60,7 @@ export function NewButton({
     },
     keys !== undefined,
   );
-  const icon = <Plus aria-hidden="true" className="size-3.5" />;
+  const icon = <PlusIcon aria-hidden="true" className="size-3.5" />;
   if (target.to !== undefined && !inert) {
     return (
       <ButtonLink

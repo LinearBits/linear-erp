@@ -1,6 +1,6 @@
 import { useEffect, useMemo } from 'react';
 import { Link } from 'react-router-dom';
-import { Crown } from 'lucide-react';
+import { CrownIcon } from 'lucide-react';
 import { chromeText, cn, EmptyState, Meter } from '@linearbits/sdk/ui';
 import { addDays } from '@erp/kit/days';
 import { countOf } from '@erp/kit/format';
@@ -131,7 +131,7 @@ export function TopCustomers({
     <ErpSection
       id="top-customers"
       title="Top customers"
-      icon={Crown}
+      icon={CrownIcon}
       description={
         rankBy === 'documents'
           ? `Who bought most often in the last ${windowLabel}, from invoices and till sales.`
@@ -174,7 +174,7 @@ export function TopCustomers({
       ) : rows.length === 0 ? (
         <EmptyState
           className="py-6"
-          icon={<Crown />}
+          icon={<CrownIcon />}
           title="No named customers bought in this window"
           hint="Sales to walk-in customers are not ranked."
         />

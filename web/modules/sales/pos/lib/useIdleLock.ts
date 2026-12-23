@@ -1,8 +1,10 @@
 import { useEffect, useRef } from 'react';
+import { createRuntimeToken } from '@/lib/runtime/appRuntimeTypes';
+import { useAppRuntime } from '@/lib/runtime/RuntimeContext';
 
 const TOUCHES = ['pointerdown', 'keydown', 'wheel'] as const;
 
-const holds = new Set<symbol>();
+const IDLE_LOCK_HOLDS_TOKEN = createRuntimeToken<Set<symbol>>('erp:pos-idle-lock-holds');
 
 /**
  * Keeps the till from locking itself while `active`: locking drops the payment
@@ -10,14 +12,22 @@ const holds = new Set<symbol>();
  * to use the approval a manager is about to give.
  */
 export function useHoldIdleLock(active: boolean): void {
+  const runtime = useAppRuntime();
   useEffect(() => {
     if (!active) return undefined;
+    const holds = runtime.get(IDLE_LOCK_HOLDS_TOKEN, (rt) => {
+      const set = new Set<symbol>();
+      rt.onAccountReset(() => {
+        set.clear();
+      });
+      return set;
+    });
     const hold = Symbol('till in use');
     holds.add(hold);
     return () => {
       holds.delete(hold);
     };
-  }, [active]);
+  }, [runtime, active]);
 }
 
 /**
@@ -26,12 +36,20 @@ export function useHoldIdleLock(active: boolean): void {
  * it wakes.
  */
 export function useIdleLock(minutes: number, onIdle: () => void): void {
+  const runtime = useAppRuntime();
   const idle = useRef(onIdle);
   useEffect(() => {
     idle.current = onIdle;
   });
   useEffect(() => {
     if (!(minutes > 0)) return undefined;
+    const holds = runtime.get(IDLE_LOCK_HOLDS_TOKEN, (rt) => {
+      const set = new Set<symbol>();
+      rt.onAccountReset(() => {
+        set.clear();
+      });
+      return set;
+    });
     let last = Date.now();
     const touched = () => {
       last = Date.now();
@@ -48,5 +66,5 @@ export function useIdleLock(minutes: number, onIdle: () => void): void {
       window.clearInterval(timer);
       for (const type of TOUCHES) window.removeEventListener(type, touched, true);
     };
-  }, [minutes]);
+  }, [runtime, minutes]);
 }

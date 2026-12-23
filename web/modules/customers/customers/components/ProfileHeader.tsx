@@ -1,4 +1,12 @@
-import { Award, Coins, FileText, LifeBuoy, Mail, Phone, ShoppingBag } from 'lucide-react';
+import {
+  AwardIcon,
+  CoinsIcon,
+  FileTextIcon,
+  LifeBuoyIcon,
+  MailIcon,
+  PhoneIcon,
+  ShoppingBagIcon,
+} from 'lucide-react';
 import { chromeText, cn, focusRing } from '@linearbits/sdk/ui';
 import type { ErpRecord } from '@erp/kit/entity';
 import { countOf, formatCount, formatMoney } from '@erp/kit/format';
@@ -59,13 +67,13 @@ export function CustomerBand({
         <div className="flex flex-wrap gap-1.5">
           {email && (
             <a href={`mailto:${email}`} className={CONTACT_LINK}>
-              <Mail aria-hidden="true" className="size-3.5" />
+              <MailIcon aria-hidden="true" className="size-3.5" />
               Email
             </a>
           )}
           {phone && (
             <a href={`tel:${phone}`} className={CONTACT_LINK}>
-              <Phone aria-hidden="true" className="size-3.5" />
+              <PhoneIcon aria-hidden="true" className="size-3.5" />
               {phone}
             </a>
           )}
@@ -134,7 +142,7 @@ export function AccountStanding({
                 : 'No purchases yet'
               : failedHint(lifetime)
           }
-          icon={Coins}
+          icon={CoinsIcon}
           tone={value && value.net > 0 ? 'good' : 'neutral'}
         />
       )}
@@ -166,7 +174,7 @@ export function AccountStanding({
                   ? undefined
                   : 'Not enrolled'
           }
-          icon={Award}
+          icon={AwardIcon}
         />
       )}
       {orders && (
@@ -174,7 +182,7 @@ export function AccountStanding({
           label="Orders"
           value={countFigure(orders)}
           hint={failedHint(orders)}
-          icon={ShoppingBag}
+          icon={ShoppingBagIcon}
         />
       )}
       {unpaid && (
@@ -183,7 +191,7 @@ export function AccountStanding({
           value={countFigure(unpaid)}
           hint={failedHint(unpaid)}
           tone={(unpaid.data ?? 0) > 0 ? 'warn' : 'neutral'}
-          icon={FileText}
+          icon={FileTextIcon}
         />
       )}
       {openTickets && (
@@ -192,7 +200,7 @@ export function AccountStanding({
           value={countFigure(openTickets)}
           hint={failedHint(openTickets)}
           tone={(openTickets.data ?? 0) > 0 ? 'warn' : 'neutral'}
-          icon={LifeBuoy}
+          icon={LifeBuoyIcon}
         />
       )}
     </KpiStrip>

@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { CalendarCheck, FileSpreadsheet, Scale } from 'lucide-react';
+import { CalendarCheckIcon, FileSpreadsheetIcon, ScaleIcon } from 'lucide-react';
 import { Btn, cn, Field, INPUT_CLS, Notice, TextInput } from '@linearbits/sdk/ui';
 import { pickRecordLabel, type ErpRecord } from '@erp/kit/entity';
 import { countOf, formatCount, formatMoney, formatTime } from '@erp/kit/format';
@@ -125,7 +125,7 @@ export default function EndOfDayPage() {
       render: (s) => (
         <Btn
           size="xs"
-          icon={<FileSpreadsheet className="size-3" />}
+          icon={<FileSpreadsheetIcon className="size-3" />}
           onClick={(e) => {
             e.stopPropagation();
             setZSession(s);
@@ -139,7 +139,7 @@ export default function EndOfDayPage() {
 
   return (
     <ErpPage
-      icon={CalendarCheck}
+      icon={CalendarCheckIcon}
       eyebrow="Point of sale"
       title="End of day"
       description={`The tills closed on one day${zone ? ` (${zone})` : ''}: takings by tender and every drawer’s expected and counted cash. The figures are the ones each close saved.`}
@@ -315,7 +315,7 @@ export default function EndOfDayPage() {
         <ErpSection
           id="tills-closed"
           title="Tills closed that day"
-          icon={CalendarCheck}
+          icon={CalendarCheckIcon}
           count={report.data ? shownSessions.length : undefined}
           landmark
           resetKeys={[day, registerId, onlyDifferences]}
@@ -351,7 +351,7 @@ export default function EndOfDayPage() {
             empty={
               onlyDifferences && sessions.length > 0
                 ? {
-                    icon: <Scale />,
+                    icon: <ScaleIcon />,
                     title: 'Every counted drawer balanced',
                     hint: 'No till closed short or over that day.',
                     action: (
@@ -361,7 +361,7 @@ export default function EndOfDayPage() {
                     ),
                   }
                 : {
-                    icon: <CalendarCheck />,
+                    icon: <CalendarCheckIcon />,
                     title: 'No till was closed that day',
                     hint: 'Pick another day, or close a till from Open tills.',
                   }

@@ -1,3 +1,4 @@
+import { createRuntimeToken, type AppRuntime } from '@/lib/runtime/appRuntimeTypes';
 import { countOf } from '@erp/kit/format';
 import { callErpFunction } from '@erp-platform/api/client';
 import { ErpApiError } from '@erp-platform/api/http';
@@ -425,32 +426,29 @@ async function settleOfflineKitchen(
   return outcome;
 }
 
-const inFlightSyncs = new Map<string, Promise<OfflineSyncResult>>();
-
-function syncScopeKey(scope: OfflineQueueScope, registerId?: string): string {
-  return `${scope.accountId}|${scope.tenantId}|${scope.companyId}|${registerId ?? '*'}`;
-}
-
-async function latestEntryById(id: string): Promise<OfflineQueueEntry | undefined> {
-  return (await readAllEntries()).find((row) => row.id === id);
-}
+const IN_FLIGHT_SYNCS_TOKEN = createRuntimeToken<Map<string, Promise<OfflineSyncResult>>>(
+  'erp:pos-offline-in-flight-syncs',
+);
+const syncScopeKey = (scope: OfflineQueueScope, registerId?: string): string =>
+  `${scope.accountId}|${scope.tenantId}|${scope.companyId}|${registerId ?? '*'}`;
+const latestEntryById = async (id: string): Promise<OfflineQueueEntry | undefined> =>
+  (await readAllEntries()).find((row) => row.id === id);
 
 /** Replays every pending offline entry for a register using its original idempotency key. */
-export function syncOfflineEntries(registerId?: string): Promise<OfflineSyncResult> {
+export function syncOfflineEntries(
+  registerId?: string,
+  runtime?: AppRuntime,
+): Promise<OfflineSyncResult> {
   const scope = captureOfflineQueueScope();
+  if (!runtime) return runSyncOfflineEntries(scope, registerId);
+  const inFlight = runtime.get(IN_FLIGHT_SYNCS_TOKEN, () => new Map());
   const key = syncScopeKey(scope, registerId);
-  const existing = inFlightSyncs.get(key);
+  const existing = inFlight.get(key) ?? (registerId !== undefined ? inFlight.get(syncScopeKey(scope, undefined)) : undefined);
   if (existing) return existing;
-  if (registerId !== undefined) {
-    const wildcard = inFlightSyncs.get(syncScopeKey(scope, undefined));
-    if (wildcard) return wildcard;
-  }
   const run = runSyncOfflineEntries(scope, registerId).finally(() => {
-    if (inFlightSyncs.get(key) === run) {
-      inFlightSyncs.delete(key);
-    }
+    if (inFlight.get(key) === run) inFlight.delete(key);
   });
-  inFlightSyncs.set(key, run);
+  inFlight.set(key, run);
   return run;
 }
 

@@ -7,7 +7,15 @@ import {
   type ReactNode,
   type RefObject,
 } from 'react';
-import { ArrowRight, Clock, Lock, Pin, PinOff, Search, X } from 'lucide-react';
+import {
+  ArrowRightIcon,
+  ClockIcon,
+  LockIcon,
+  PinIcon as Pin,
+  PinOffIcon,
+  SearchIcon,
+  XIcon,
+} from 'lucide-react';
 import { chromeText, cn, focusRing, INPUT_CLS, SpotIllustration } from '@linearbits/sdk/ui';
 import { useAppPathname } from '@/lib/navigation/useAppLocation';
 import { updateErpPrefs, useErpPrefsSlice, withAppPinToggled } from '@erp/hooks/useErpPrefs';
@@ -105,7 +113,7 @@ function Tile({
   readonly onTogglePin: (appId: string) => void;
 }) {
   const Icon = app.icon;
-  const PinIcon = pinned ? PinOff : Pin;
+  const PinIcon = pinned ? PinOffIcon : Pin;
   return (
     <li data-erp-hue={app.hue} className="erp-launcher__cell">
       <a
@@ -168,7 +176,7 @@ function LockedTile({
       <span aria-hidden="true" className="erp-chip erp-launcher__icon">
         <Icon className="erp-launcher__glyph" />
         <span className="erp-launcher__lock">
-          <Lock className="size-2.5" />
+          <LockIcon className="size-2.5" />
         </span>
       </span>
       <span className="erp-launcher__label">{app.title}</span>
@@ -372,7 +380,7 @@ export function AppLauncherGrid({
         <label htmlFor={`${headingId}-search`} className="sr-only">
           Search apps
         </label>
-        <Search
+        <SearchIcon
           aria-hidden="true"
           className="pointer-events-none absolute start-2.5 top-1/2 size-4 -translate-y-1/2 text-ink3"
         />
@@ -406,6 +414,7 @@ export function AppLauncherGrid({
         />
         {query && (
           <button
+            tabIndex={0}
             type="button"
             aria-label="Clear app search"
             onClick={() => {
@@ -417,7 +426,7 @@ export function AppLauncherGrid({
               'erp-launcher__clear absolute end-0 top-1/2 grid -translate-y-1/2 place-items-center rounded text-ink3 hover:bg-surface-200 hover:text-ink',
             )}
           >
-            <X aria-hidden="true" className="size-4" />
+            <XIcon aria-hidden="true" className="size-4" />
           </button>
         )}
       </div>
@@ -428,6 +437,7 @@ export function AppLauncherGrid({
           className="erp-launcher__suites flex shrink-0 items-center overflow-x-auto"
         >
           <button
+            tabIndex={0}
             type="button"
             aria-pressed={activeCategory === 'all'}
             onClick={() => setSelectedCategory('all')}
@@ -437,6 +447,7 @@ export function AppLauncherGrid({
           </button>
           {groups.map((group) => (
             <button
+              tabIndex={0}
               key={group.category}
               type="button"
               aria-pressed={activeCategory === group.category}
@@ -487,7 +498,7 @@ export function AppLauncherGrid({
               section(
                 'recent',
                 <>
-                  <Clock aria-hidden="true" className="size-3" />
+                  <ClockIcon aria-hidden="true" className="size-3" />
                   Recent
                 </>,
                 recent,
@@ -513,7 +524,7 @@ export function AppLauncherGrid({
                 id={`${headingId}-locked`}
                 className={cn(chromeText.xs, 'erp-launcher__heading erp-launcher__heading--plain')}
               >
-                <Lock aria-hidden="true" className="size-3" />
+                <LockIcon aria-hidden="true" className="size-3" />
                 {lock.heading}
                 <span className="font-normal normal-case">· {lockedMatches.length}</span>
               </h2>
@@ -528,7 +539,7 @@ export function AppLauncherGrid({
                   className={cn(chromeText.sm, focusRing, 'erp-launcher__unlock')}
                 >
                   {lock.cta}
-                  <ArrowRight aria-hidden="true" className="size-3.5 rtl:-scale-x-100" />
+                  <ArrowRightIcon aria-hidden="true" className="size-3.5 rtl:-scale-x-100" />
                 </a>
               ) : (
                 <p className={cn(chromeText.xs, 'text-ink3')}>

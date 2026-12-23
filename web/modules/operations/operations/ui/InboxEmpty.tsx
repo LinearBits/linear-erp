@@ -1,4 +1,4 @@
-import { Clock3, Inbox, Send } from 'lucide-react';
+import { Clock3Icon, InboxIcon, SendIcon } from 'lucide-react';
 import { Btn, EmptyState } from '@linearbits/sdk/ui';
 import { NoMatches } from '@erp/components/HubParts';
 import { requestLabel } from '../lib/approvalChain';
@@ -50,7 +50,7 @@ export function InboxEmpty({
   if (reason === 'overdue') {
     return (
       <EmptyState
-        icon={<Clock3 />}
+        icon={<Clock3Icon />}
         title="Nothing is overdue"
         hint="Every waiting request is still within its stage’s time limit."
         action={
@@ -64,7 +64,7 @@ export function InboxEmpty({
   const next: InboxBox = box === 'waiting' ? 'decided' : 'waiting';
   return (
     <EmptyState
-      icon={box === 'mine' ? <Send /> : <Inbox />}
+      icon={box === 'mine' ? <SendIcon /> : <InboxIcon />}
       title={EMPTY[box].title}
       hint={EMPTY[box].hint}
       action={

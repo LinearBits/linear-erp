@@ -1,5 +1,5 @@
 import { useId, useState } from 'react';
-import { Trash2 } from 'lucide-react';
+import { Trash2Icon } from 'lucide-react';
 import { Btn, chromeText, cn, Field, TextInput } from '@linearbits/sdk/ui';
 import type { ErpRecord } from '@erp/kit/entity';
 import { formatMoney } from '@erp/kit/format';
@@ -157,7 +157,7 @@ export function LineSheet({
         <>
           <Btn
             variant="danger"
-            icon={<Trash2 className="size-3.5" />}
+            icon={<Trash2Icon className="size-3.5" />}
             onClick={() => {
               if (overringPolicy.data?.requiresManagerPin && session) {
                 setNeedRemoveApproval(true);

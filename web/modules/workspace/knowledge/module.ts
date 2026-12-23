@@ -1,4 +1,4 @@
-import { BookOpen, Code2, PenLine } from 'lucide-react';
+import { BookOpenIcon, Code2Icon, PenLineIcon } from 'lucide-react';
 import { defineEntitySurface, type ErpActionInput, type ErpRecord } from '@erp/kit/entity';
 import { defineModule } from '@linearbits/sdk';
 import { saveStatus } from '@erp/components/entityActions';
@@ -31,7 +31,7 @@ export default defineModule({
   suite: 'crm-ops',
   title: 'Knowledge',
   description: 'The team’s knowledge base: articles written, reviewed, and published for everyone.',
-  icon: BookOpen,
+  icon: BookOpenIcon,
   category: 'Workspace',
   order: 20,
   backendModules: [],
@@ -46,7 +46,7 @@ export default defineModule({
     {
       path: 'write',
       title: 'Write an article',
-      icon: PenLine,
+      icon: PenLineIcon,
       permission: 'documents:create',
       backendModules: ['knowledge'],
       load: () => import('./pages/ArticleEditorPage'),
@@ -54,7 +54,7 @@ export default defineModule({
     {
       path: 'api',
       title: 'API reference',
-      icon: Code2,
+      icon: Code2Icon,
       load: () => import('./pages/ApiReferencePage'),
     },
   ],

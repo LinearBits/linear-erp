@@ -1,5 +1,5 @@
 import { useId, useRef, useState, type DragEvent } from 'react';
-import { ArrowDown, ArrowUp, GripVertical, RotateCcw } from 'lucide-react';
+import { ArrowDownIcon, ArrowUpIcon, GripVerticalIcon, RotateCcwIcon } from 'lucide-react';
 import { announce, Btn, chromeText, cn } from '@linearbits/sdk/ui';
 import { Sheet } from '@erp/components/Sheet';
 import { ErpStack, ErpSwitch } from '@erp/components/PageKit';
@@ -76,7 +76,7 @@ export function WidgetCatalogSheet({
         <>
           <Btn
             variant="ghost"
-            icon={<RotateCcw className="size-3.5" />}
+            icon={<RotateCcwIcon className="size-3.5" />}
             disabled={isDefault}
             onClick={() => {
               onChange(() => DEFAULT_DASHBOARD_LAYOUT);
@@ -161,7 +161,7 @@ export function WidgetCatalogSheet({
                     over === id && 'ring-2 ring-[var(--eh)] ring-inset',
                   )}
                 >
-                  <GripVertical
+                  <GripVerticalIcon
                     aria-hidden="true"
                     className="mt-1 size-3.5 shrink-0 cursor-grab text-ink3 active:cursor-grabbing"
                   />
@@ -193,14 +193,14 @@ export function WidgetCatalogSheet({
                     <span className="flex items-center">
                       <IconButton
                         label={`Move ${meta.title} up`}
-                        icon={ArrowUp}
+                        icon={ArrowUpIcon}
                         control="move"
                         disabled={index === 0}
                         onClick={() => move(id, index, -1)}
                       />
                       <IconButton
                         label={`Move ${meta.title} down`}
-                        icon={ArrowDown}
+                        icon={ArrowDownIcon}
                         control="move"
                         disabled={index === layout.order.length - 1}
                         onClick={() => move(id, index, 1)}

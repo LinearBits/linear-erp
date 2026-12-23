@@ -1,19 +1,19 @@
 import { useMemo, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import {
-  ArrowRight,
-  Bot,
-  FileUp,
-  KeyRound,
-  LayoutGrid,
-  List,
-  Mail,
-  MessageSquareText,
-  Plug,
-  Puzzle,
-  ShieldCheck,
-  Webhook,
-  Workflow,
+  ArrowRightIcon,
+  BotIcon,
+  FileUpIcon,
+  KeyRoundIcon,
+  LayoutGridIcon,
+  ListIcon,
+  MailIcon,
+  MessageSquareTextIcon,
+  PlugIcon,
+  PuzzleIcon,
+  ShieldCheckIcon,
+  WebhookIcon,
+  WorkflowIcon,
   type LucideIcon,
 } from 'lucide-react';
 import { Chip, chromeText, cn, EmptyState, RADIUS_CTRL, Skeleton } from '@linearbits/sdk/ui';
@@ -54,7 +54,7 @@ const TOOLS: readonly Tool[] = [
   {
     key: 'api-keys',
     to: erpModulePath('access', 'api-keys'),
-    icon: KeyRound,
+    icon: KeyRoundIcon,
     title: 'API keys',
     hint: 'Let your own systems read and write workspace data',
     permission: 'apikey:view',
@@ -62,7 +62,7 @@ const TOOLS: readonly Tool[] = [
   {
     key: 'webhooks',
     to: erpModulePath('access', 'webhooks'),
-    icon: Webhook,
+    icon: WebhookIcon,
     title: 'Webhooks',
     hint: 'Send sales, stock and other events to another service',
     permission: 'settings:configure',
@@ -70,7 +70,7 @@ const TOOLS: readonly Tool[] = [
   {
     key: 'workflows',
     to: erpModulePath('workflow'),
-    icon: Workflow,
+    icon: WorkflowIcon,
     title: 'Workflows',
     hint: 'Automate approvals, notifications and follow-ups',
     permission: 'workflows:view',
@@ -79,7 +79,7 @@ const TOOLS: readonly Tool[] = [
   {
     key: 'imports',
     to: erpModulePath('operations', 'imports'),
-    icon: FileUp,
+    icon: FileUpIcon,
     title: 'Imports',
     hint: 'Bring in customers, products and stock from files',
     permission: 'importhistory:view',
@@ -87,7 +87,7 @@ const TOOLS: readonly Tool[] = [
   {
     key: 'apps',
     to: erpModulePath('settings', 'apps'),
-    icon: Puzzle,
+    icon: PuzzleIcon,
     title: 'Apps',
     hint: 'Turn workspace apps on or off',
     permission: 'plugins:view',
@@ -95,7 +95,7 @@ const TOOLS: readonly Tool[] = [
   {
     key: 'sso',
     to: erpModulePath('access', 'sso'),
-    icon: ShieldCheck,
+    icon: ShieldCheckIcon,
     title: 'Single sign-on',
     hint: 'Sign in through your identity provider',
     permission: 'settings:configure',
@@ -104,8 +104,8 @@ const TOOLS: readonly Tool[] = [
 
 const TOOL_VIEWS = ['cards', 'list'] as const;
 const VIEW_OPTIONS = [
-  { value: 'cards', label: 'Cards', icon: LayoutGrid },
-  { value: 'list', label: 'List', icon: List },
+  { value: 'cards', label: 'Cards', icon: LayoutGridIcon },
+  { value: 'list', label: 'List', icon: ListIcon },
 ] as const;
 
 function ToolRow({ tool, meta }: { readonly tool: Tool; readonly meta?: string | undefined }) {
@@ -121,7 +121,7 @@ function ToolRow({ tool, meta }: { readonly tool: Tool; readonly meta?: string |
           <span className={cn(chromeText.xs, 'block text-ink3')}>{tool.hint}</span>
         </span>
         {meta && <span className={cn(chromeText.sm, 'text-ink2 tabular-nums')}>{meta}</span>}
-        <ArrowRight aria-hidden className="size-3.5 shrink-0 text-ink3 rtl:-scale-x-100" />
+        <ArrowRightIcon aria-hidden className="size-3.5 shrink-0 text-ink3 rtl:-scale-x-100" />
       </Link>
     </li>
   );
@@ -212,7 +212,7 @@ export default function IntegrationsPage() {
 
   return (
     <ErpPage
-      icon={Plug}
+      icon={PlugIcon}
       eyebrow="Workspace"
       title="Integrations"
       description="Services the workspace can use, and the tools that connect it to the rest of your business."
@@ -306,7 +306,7 @@ export default function IntegrationsPage() {
         <ErpColumns template="minmax(0, 1fr) minmax(0, 1.3fr)">
           <ErpSection
             title="Platform services"
-            icon={Plug}
+            icon={PlugIcon}
             description="Email, text messages, sign-on and AI, as the platform provides them."
             padded
             landmark
@@ -330,7 +330,7 @@ export default function IntegrationsPage() {
                 className="m-0 flex list-none flex-col divide-y divide-edge p-0"
               >
                 <ServiceRow
-                  icon={Mail}
+                  icon={MailIcon}
                   name="Email"
                   ready={delivery.data.email}
                   message={
@@ -340,7 +340,7 @@ export default function IntegrationsPage() {
                   }
                 />
                 <ServiceRow
-                  icon={MessageSquareText}
+                  icon={MessageSquareTextIcon}
                   name="Text messages"
                   ready={delivery.data.sms}
                   message={
@@ -350,7 +350,7 @@ export default function IntegrationsPage() {
                   }
                 />
                 <ServiceRow
-                  icon={ShieldCheck}
+                  icon={ShieldCheckIcon}
                   name="Platform sign-on"
                   ready={delivery.data.oidc}
                   message={
@@ -360,7 +360,7 @@ export default function IntegrationsPage() {
                   }
                 />
                 <ServiceRow
-                  icon={Bot}
+                  icon={BotIcon}
                   name="AI insights"
                   ready={delivery.data.ai}
                   message={
@@ -374,7 +374,7 @@ export default function IntegrationsPage() {
           </ErpSection>
           <ErpSection
             title="Connect and automate"
-            icon={Workflow}
+            icon={WorkflowIcon}
             count={available.length}
             padded
             landmark
@@ -417,7 +417,7 @@ export default function IntegrationsPage() {
                 />
               ) : tools.length === 0 ? (
                 <EmptyState
-                  icon={<Plug />}
+                  icon={<PlugIcon />}
                   title="No tools for your role"
                   hint="Ask a workspace admin for access to API keys or webhooks."
                 />

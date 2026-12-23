@@ -1,13 +1,13 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
-  Activity,
-  CheckCircle2,
-  FileWarning,
-  History,
-  ListChecks,
-  Upload,
-  XCircle,
+  ActivityIcon,
+  CheckCircle2Icon,
+  FileWarningIcon,
+  HistoryIcon,
+  ListChecksIcon,
+  UploadIcon,
+  XCircleIcon,
   type LucideIcon,
 } from 'lucide-react';
 import { Btn, chromeText, cn, focusRing } from '@linearbits/sdk/ui';
@@ -145,27 +145,27 @@ export default function ImportMonitorPage() {
       label: 'Running now',
       value: formatCount(stats.running),
       hint: 'Queued or in progress',
-      icon: Activity,
+      icon: ActivityIcon,
     },
     {
       label: 'Rows imported',
       value: formatCount(stats.imported),
       hint: `In the latest ${countOf(done.length, 'import')}`,
-      icon: CheckCircle2,
+      icon: CheckCircle2Icon,
       tone: 'good',
     },
     {
       label: 'Success rate',
       value: stats.successRate === null ? '—' : formatPercent(stats.successRate * 100, 0),
       hint: `${countOf(stats.failedRows, 'row')} left out`,
-      icon: FileWarning,
+      icon: FileWarningIcon,
       tone: stats.successRate !== null && stats.successRate < 0.9 ? 'warn' : undefined,
     },
     {
       label: 'Failed imports',
       value: formatCount(stats.failedImports),
       hint: 'Nothing went in',
-      icon: XCircle,
+      icon: XCircleIcon,
       tone: stats.failedImports > 0 ? 'bad' : undefined,
     },
   ];
@@ -206,6 +206,7 @@ export default function ImportMonitorPage() {
         const failed = recordNumber(r, 'failed_records');
         return failed > 0 ? (
           <button
+            tabIndex={0}
             type="button"
             onClick={() => setLogFor(r)}
             className={cn(focusRing, 'erp-num font-medium text-warn underline')}
@@ -233,7 +234,7 @@ export default function ImportMonitorPage() {
 
   return (
     <ErpPage
-      icon={ListChecks}
+      icon={ListChecksIcon}
       eyebrow="Operations"
       title="Import monitor"
       description="Imports running now, with their progress, and what the latest ones brought in."
@@ -269,7 +270,7 @@ export default function ImportMonitorPage() {
         <ErpSection
           id="running"
           title="Running"
-          icon={Activity}
+          icon={ActivityIcon}
           count={active.data ? running.length : undefined}
           description="Progress refreshes by itself while an import runs."
           landmark
@@ -291,7 +292,7 @@ export default function ImportMonitorPage() {
         <ErpSection
           id="finished"
           title="Latest finished"
-          icon={History}
+          icon={HistoryIcon}
           count={finished.data ? shownDone.length : undefined}
           description={
             finished.data
@@ -335,7 +336,7 @@ export default function ImportMonitorPage() {
               empty={
                 leftOutOnly && done.length > 0
                   ? {
-                      icon: <CheckCircle2 />,
+                      icon: <CheckCircle2Icon />,
                       title: 'Every row went in',
                       hint: 'None of the latest imports left a row out.',
                       action: (
@@ -345,7 +346,7 @@ export default function ImportMonitorPage() {
                       ),
                     }
                   : {
-                      icon: <Upload />,
+                      icon: <UploadIcon />,
                       title: 'No imports yet',
                       hint: 'Bring records in from a CSV file with the import wizard.',
                       action: (

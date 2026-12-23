@@ -1,13 +1,13 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
-  AlertTriangle,
-  CalendarCheck,
-  Compass,
-  FileSpreadsheet,
-  Layers,
-  MapPin,
-  Percent,
-  Star,
+  AlertTriangleIcon,
+  CalendarCheckIcon,
+  CompassIcon,
+  FileSpreadsheetIcon,
+  LayersIcon,
+  MapPinIcon,
+  PercentIcon,
+  StarIcon,
 } from 'lucide-react';
 import { chromeText, cn } from '@linearbits/sdk/ui';
 import { erpModulePath } from '@erp/erpPaths';
@@ -124,7 +124,7 @@ export default function TaxHubPage() {
 
   return (
     <ErpPage
-      icon={Percent}
+      icon={PercentIcon}
       eyebrow="Tax"
       title="Tax"
       description="Where each rate applies, what a sale pays in every zone, and what needs fixing before tax is charged right."
@@ -140,7 +140,7 @@ export default function TaxHubPage() {
               size="sm"
               variant="quiet"
               to={newZoneTo}
-              icon={<MapPin className="size-3.5" />}
+              icon={<MapPinIcon className="size-3.5" />}
             >
               New zone
             </ButtonLink>
@@ -160,7 +160,7 @@ export default function TaxHubPage() {
             items={[
               {
                 id: 'default',
-                icon: Star,
+                icon: StarIcon,
                 label: 'Default zone',
                 value: defaultZone ? formatPercent(defaultZone.generalRate) : 'None',
                 hint: defaultZone ? defaultZone.zone.name : 'Set default',
@@ -168,7 +168,7 @@ export default function TaxHubPage() {
               },
               {
                 id: 'zones',
-                icon: MapPin,
+                icon: MapPinIcon,
                 label: 'Zones',
                 value: formatCount(zones.length),
                 hint:
@@ -182,7 +182,7 @@ export default function TaxHubPage() {
               },
               {
                 id: 'rates',
-                icon: Percent,
+                icon: PercentIcon,
                 label: 'Active rates',
                 value: formatCount(coverage.activeRates),
                 hint: `${formatCount(rules.length - coverage.activeRates)} off`,
@@ -190,7 +190,7 @@ export default function TaxHubPage() {
               },
               {
                 id: 'categories',
-                icon: Layers,
+                icon: LayersIcon,
                 label: 'Tax categories',
                 value: formatCount(categories.length),
                 hint: 'Custom',
@@ -260,7 +260,7 @@ export default function TaxHubPage() {
                 <ErpSection
                   id="needs-fixing"
                   title="Needs fixing"
-                  icon={AlertTriangle}
+                  icon={AlertTriangleIcon}
                   count={coverage.problems.length}
                   landmark
                   padded
@@ -271,7 +271,7 @@ export default function TaxHubPage() {
                         key={problem}
                         className={cn(chromeText.sm, 'flex items-start gap-2 text-ink2')}
                       >
-                        <AlertTriangle
+                        <AlertTriangleIcon
                           aria-hidden="true"
                           className="mt-0.5 size-3.5 shrink-0 text-warn"
                         />
@@ -297,12 +297,12 @@ export default function TaxHubPage() {
                 }
               />
 
-              <ErpSection id="go-to" title="Go to" icon={Compass} padded>
+              <ErpSection id="go-to" title="Go to" icon={CompassIcon} padded>
                 <OverviewLinks label="Tax screens" compact>
                   {can('taxrule:view') && (
                     <HubLink
                       to={erpModulePath('tax', 'rates')}
-                      icon={Percent}
+                      icon={PercentIcon}
                       title="Tax rates"
                       hint="Add, change, and retire rates"
                       meta={loading ? undefined : formatCount(rules.length)}
@@ -311,7 +311,7 @@ export default function TaxHubPage() {
                   {can('taxzones:view') && (
                     <HubLink
                       to={erpModulePath('tax', 'zones')}
-                      icon={MapPin}
+                      icon={MapPinIcon}
                       title="Tax zones"
                       hint="Where each set of rates applies"
                       meta={loading ? undefined : formatCount(zones.length)}
@@ -320,7 +320,7 @@ export default function TaxHubPage() {
                   {can('taxreport:view') && (
                     <HubLink
                       to={erpModulePath('finance', 'tax-compliance')}
-                      icon={CalendarCheck}
+                      icon={CalendarCheckIcon}
                       title="Tax compliance"
                       hint="Returns due, filed, and accepted"
                     />
@@ -328,7 +328,7 @@ export default function TaxHubPage() {
                   {can('taxreport:create') && (
                     <HubLink
                       to={erpModulePath('finance', 'generate-tax-return')}
-                      icon={FileSpreadsheet}
+                      icon={FileSpreadsheetIcon}
                       title="Generate a tax return"
                       hint="Preview a period, then save it as a draft"
                     />

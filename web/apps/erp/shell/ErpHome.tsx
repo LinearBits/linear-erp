@@ -1,17 +1,17 @@
 import { lazy, Suspense, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import {
-  ArrowRight,
-  Building2,
-  ChevronDown,
-  Clock,
-  Home,
-  LayoutGrid,
-  List,
-  Pin,
-  Search,
-  ServerCog,
-  X,
+  ArrowRightIcon,
+  Building2Icon,
+  ChevronDownIcon,
+  ClockIcon,
+  HomeIcon,
+  LayoutGridIcon,
+  ListIcon,
+  PinIcon,
+  SearchIcon,
+  ServerCogIcon,
+  XIcon,
 } from 'lucide-react';
 import {
   Btn,
@@ -194,7 +194,7 @@ export function ErpHome() {
   const activeHost = activeCompanyMeta?.host || (hasCompanyHosts ? undefined : workspace?.host);
   const displayName = company?.name ?? name;
   return (
-    <ErpPage icon={Home} eyebrow={company?.name ? name : undefined} title="Home">
+    <ErpPage icon={HomeIcon} eyebrow={company?.name ? name : undefined} title="Home">
       <div className="flex flex-col gap-6">
         <ErpHomeHero
           displayName={displayName}
@@ -219,7 +219,7 @@ export function ErpHome() {
           >
             <div className="flex min-w-0 items-center gap-2.5">
               <span className="erp-chip size-8" data-erp-hue="indigo">
-                <Building2 className="size-4" />
+                <Building2Icon className="size-4" />
               </span>
               <div className="min-w-0">
                 <p className={cn(chromeText.sm, 'font-semibold text-ink')}>
@@ -259,13 +259,14 @@ export function ErpHome() {
               {directory.data?.canLaunchPlatformAdmin && (
                 <Btn
                   variant="quiet"
-                  icon={<ServerCog className="size-3.5" />}
+                  icon={<ServerCogIcon className="size-3.5" />}
                   onClick={() => navigateToAppUrl(platformAdminUrl())}
                 >
                   Platform Admin
                 </Btn>
               )}
               <button
+                tabIndex={0}
                 type="button"
                 onClick={toggleBanner}
                 aria-expanded={bannerOpen}
@@ -275,7 +276,7 @@ export function ErpHome() {
                   'grid size-7 place-items-center rounded-md text-ink3 hover:bg-surface-200 hover:text-ink pointer-coarse:size-11',
                 )}
               >
-                <ChevronDown
+                <ChevronDownIcon
                   aria-hidden="true"
                   className={cn(
                     'size-3.5 transition-transform motion-reduce:transition-none',
@@ -303,8 +304,8 @@ export function ErpHome() {
 
         {(pinnedScreens.length > 0 || recentScreens.length > 0) && (
           <div ref={shortcuts} className="flex flex-col gap-2">
-            <ErpHomeScreenChips title="Pinned" icon={Pin} screens={pinnedScreens} />
-            <ErpHomeScreenChips title="Continue" icon={Clock} screens={recentScreens} />
+            <ErpHomeScreenChips title="Pinned" icon={PinIcon} screens={pinnedScreens} />
+            <ErpHomeScreenChips title="Continue" icon={ClockIcon} screens={recentScreens} />
           </div>
         )}
 
@@ -319,7 +320,7 @@ export function ErpHome() {
         {on.length > 0 && (
           <div role="search" className="flex flex-wrap items-center gap-2">
             <div className="relative min-w-0 flex-[1_1_16rem] sm:max-w-md">
-              <Search
+              <SearchIcon
                 aria-hidden="true"
                 className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-ink3"
               />
@@ -337,7 +338,7 @@ export function ErpHome() {
             {query && (
               <Btn
                 variant="quiet"
-                icon={<X className="size-3.5" />}
+                icon={<XIcon className="size-3.5" />}
                 onClick={() => setModuleQuery('')}
               >
                 Clear
@@ -349,6 +350,7 @@ export function ErpHome() {
               className="ms-auto inline-flex items-center gap-0.5 rounded-lg border border-border-default bg-surface-75 p-0.5"
             >
               <button
+                tabIndex={0}
                 type="button"
                 aria-pressed={moduleView === 'compact'}
                 onClick={() => setHomeView('compact')}
@@ -361,10 +363,11 @@ export function ErpHome() {
                     : 'text-ink3 hover:text-ink',
                 )}
               >
-                <List aria-hidden="true" className="size-3.5" />
+                <ListIcon aria-hidden="true" className="size-3.5" />
                 <span>Compact</span>
               </button>
               <button
+                tabIndex={0}
                 type="button"
                 aria-pressed={moduleView === 'cards'}
                 onClick={() => setHomeView('cards')}
@@ -377,7 +380,7 @@ export function ErpHome() {
                     : 'text-ink3 hover:text-ink',
                 )}
               >
-                <LayoutGrid aria-hidden="true" className="size-3.5" />
+                <LayoutGridIcon aria-hidden="true" className="size-3.5" />
                 <span>Cards</span>
               </button>
             </div>
@@ -408,7 +411,7 @@ export function ErpHome() {
                         <span className={cn(chromeText.xs, 'text-ink3')}>{module.title}</span>
                       )}
                     </span>
-                    <ArrowRight
+                    <ArrowRightIcon
                       aria-hidden="true"
                       className="size-4 shrink-0 text-ink3 rtl:-scale-x-100"
                     />

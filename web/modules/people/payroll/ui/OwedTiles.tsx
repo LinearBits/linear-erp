@@ -1,5 +1,5 @@
 import type { Ref } from 'react';
-import { CalendarClock, Send } from 'lucide-react';
+import { CalendarClockIcon, SendIcon } from 'lucide-react';
 import { Btn } from '@linearbits/sdk/ui';
 import { monthLabel } from '@erp/kit/format';
 import { StatTile } from '@erp/components/charts/StatParts';
@@ -50,7 +50,7 @@ export function OwedTiles({
               <Btn
                 variant="ghost"
                 className="self-start"
-                icon={<Send className="size-3.5" />}
+                icon={<SendIcon className="size-3.5" />}
                 disabled={busy}
                 data-print="hide"
                 aria-label={`Remit ${label.toLowerCase()}`}
@@ -73,7 +73,7 @@ export function OwedTiles({
               : 'Oldest month not yet paid over'
         }
         tone={totalOwed > 0 ? 'warn' : 'good'}
-        icon={CalendarClock}
+        icon={CalendarClockIcon}
       />
     </KpiRow>
   );

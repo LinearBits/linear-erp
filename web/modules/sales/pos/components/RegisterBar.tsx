@@ -1,21 +1,21 @@
 import type { ReactNode } from 'react';
 import {
-  ArrowDownToLine,
-  ArrowLeft,
-  ArrowUpFromLine,
-  CloudOff,
-  Download,
-  FileSpreadsheet,
-  Lock,
-  Maximize2,
-  Menu,
-  Minimize2,
-  MonitorSmartphone,
-  Plus,
-  ReceiptText,
-  RotateCcw,
-  Trash2,
-  Vault,
+  ArrowDownToLineIcon,
+  ArrowLeftIcon,
+  ArrowUpFromLineIcon,
+  CloudOffIcon,
+  DownloadIcon,
+  FileSpreadsheetIcon,
+  LockIcon,
+  Maximize2Icon,
+  MenuIcon,
+  Minimize2Icon,
+  MonitorSmartphoneIcon,
+  PlusIcon,
+  ReceiptTextIcon,
+  RotateCcwIcon,
+  Trash2Icon,
+  VaultIcon,
 } from 'lucide-react';
 import { Btn, chromeText, cn, focusRing, useToast } from '@linearbits/sdk/ui';
 import { countOf, formatCount, formatTime } from '@erp/kit/format';
@@ -109,7 +109,7 @@ function OrderTabs({
                   'grid min-h-10 min-w-9 touch-manipulation place-items-center rounded-e-[var(--radius)] border border-s-0 border-edge bg-panel text-ink3 hover:text-bad pointer-coarse:min-h-11 pointer-coarse:min-w-11',
                 )}
               >
-                <Trash2 aria-hidden="true" className="size-3.5" />
+                <Trash2Icon aria-hidden="true" className="size-3.5" />
               </button>
             </li>
           );
@@ -119,7 +119,7 @@ function OrderTabs({
         <Btn
           variant="ghost"
           className="min-h-10 shrink-0 pointer-coarse:min-h-11"
-          icon={<Plus className="size-4" />}
+          icon={<PlusIcon className="size-4" />}
           title="Park this order and start another (F4)"
           onClick={onNew}
         >
@@ -239,13 +239,13 @@ export function RegisterBar({
           {
             key: 'in',
             label: 'Pay cash in',
-            icon: <ArrowDownToLine className={icon} />,
+            icon: <ArrowDownToLineIcon className={icon} />,
             run: () => onCash('in'),
           },
           {
             key: 'out',
             label: 'Pay cash out',
-            icon: <ArrowUpFromLine className={icon} />,
+            icon: <ArrowUpFromLineIcon className={icon} />,
             run: () => onCash('out'),
           },
         ]
@@ -255,7 +255,7 @@ export function RegisterBar({
           {
             key: 'kick',
             label: 'Open the cash drawer',
-            icon: <Vault className={icon} />,
+            icon: <VaultIcon className={icon} />,
             run: () => {
               void printerManager
                 .openDrawer('pin2')
@@ -270,7 +270,7 @@ export function RegisterBar({
     {
       key: 'x-report',
       label: 'Shift report',
-      icon: <FileSpreadsheet className={icon} />,
+      icon: <FileSpreadsheetIcon className={icon} />,
       run: onShiftReport,
     },
     ...(onCloseTill
@@ -278,7 +278,7 @@ export function RegisterBar({
           {
             key: 'close',
             label: 'Close the till',
-            icon: <Lock className={icon} />,
+            icon: <LockIcon className={icon} />,
             run: onCloseTill,
           },
         ]
@@ -290,7 +290,7 @@ export function RegisterBar({
           {
             key: 'receipt',
             label: 'Last receipt',
-            icon: <ReceiptText className={icon} />,
+            icon: <ReceiptTextIcon className={icon} />,
             run: onLastReceipt,
           },
         ]
@@ -299,19 +299,19 @@ export function RegisterBar({
       key: 'offline',
       label: 'Offline sales',
       detail: offlinePending > 0 ? formatCount(offlinePending) : undefined,
-      icon: <CloudOff className={icon} />,
+      icon: <CloudOffIcon className={icon} />,
       run: onOfflineQueue,
     },
     {
       key: 'display',
       label: 'Customer display',
-      icon: <MonitorSmartphone className={icon} />,
+      icon: <MonitorSmartphoneIcon className={icon} />,
       run: onCustomerDisplay,
     },
     {
       key: 'keypad',
       label: keypadShown ? 'Hide the number pad' : 'Show the number pad',
-      icon: <Menu className={icon} />,
+      icon: <MenuIcon className={icon} />,
       run: onToggleKeypad,
     },
     ...(fullScreen.supported
@@ -320,9 +320,9 @@ export function RegisterBar({
             key: 'full',
             label: fullScreen.active ? 'Leave full screen' : 'Full screen',
             icon: fullScreen.active ? (
-              <Minimize2 className={icon} />
+              <Minimize2Icon className={icon} />
             ) : (
-              <Maximize2 className={icon} />
+              <Maximize2Icon className={icon} />
             ),
             run: fullScreen.toggle,
           },
@@ -333,7 +333,7 @@ export function RegisterBar({
           {
             key: 'install',
             label: 'Install on this device',
-            icon: <Download className={icon} />,
+            icon: <DownloadIcon className={icon} />,
             run: station.onInstall,
           },
         ]
@@ -345,7 +345,7 @@ export function RegisterBar({
         <Btn
           variant="quiet"
           className="min-h-10 shrink-0 pointer-coarse:min-h-11 pointer-coarse:min-w-11"
-          icon={<ArrowLeft className="size-4 rtl:-scale-x-100" />}
+          icon={<ArrowLeftIcon className="size-4 rtl:-scale-x-100" />}
           aria-label="Leave the register"
           title="Leave the register"
           onClick={onExit}
@@ -370,7 +370,7 @@ export function RegisterBar({
         <Btn
           variant="ghost"
           className="min-h-10 shrink-0 text-warn pointer-coarse:min-h-11"
-          icon={<CloudOff className="size-4" />}
+          icon={<CloudOffIcon className="size-4" />}
           onClick={onOfflineQueue}
         >
           {offlinePending > 0
@@ -382,7 +382,7 @@ export function RegisterBar({
         <Btn
           variant="ghost"
           className="min-h-10 shrink-0 pointer-coarse:min-h-11"
-          icon={<RotateCcw className="size-4" />}
+          icon={<RotateCcwIcon className="size-4" />}
           title="Take a return or exchange"
           onClick={onReturn}
         >
@@ -393,7 +393,7 @@ export function RegisterBar({
         <Btn
           variant="ghost"
           className="min-h-10 shrink-0 pointer-coarse:min-h-11"
-          icon={<Lock className="size-4" />}
+          icon={<LockIcon className="size-4" />}
           title="Lock the till or switch cashier"
           onClick={station.onLock}
         >
@@ -401,7 +401,7 @@ export function RegisterBar({
         </Btn>
       )}
       <div className="pos-register__menu shrink-0">
-        <ErpMenu label="Till menu" icon={<Menu className="size-4" />} text="Till">
+        <ErpMenu label="Till menu" icon={<MenuIcon className="size-4" />} text="Till">
           {(close) => (
             <div className="flex w-60 flex-col divide-y divide-edge">
               <MenuGroup label="Drawer" items={drawer} close={close} />

@@ -1,5 +1,6 @@
 import {
   Fragment,
+  useCallback,
   useEffect,
   useLayoutEffect,
   useRef,
@@ -7,6 +8,8 @@ import {
   useSyncExternalStore,
 } from 'react';
 import { createPortal } from 'react-dom';
+import { createRuntimeToken, type AppRuntime } from '@/lib/runtime/appRuntimeTypes';
+import { useAppRuntime } from '@/lib/runtime/RuntimeContext';
 import { studioPortalRoot } from '../../lib/portalRoot';
 import type { LucideIcon } from 'lucide-react';
 import { restoreFocus } from '../../hooks/useModalDialog';
@@ -38,25 +41,38 @@ type ActiveMenu = ContextMenuRequest & {
   returnFocus: HTMLElement | null;
 };
 
+interface ContextMenuStore {
+  active: ActiveMenu | null;
+  sequence: number;
+  readonly listeners: Set<() => void>;
+}
+
+type ContextMenuEventDetail =
+  | { readonly action: 'open'; readonly request: ContextMenuRequest }
+  | { readonly action: 'close' };
+
 const EDGE_MARGIN_PX = 8;
+const CONTEXT_MENU_EVENT = 'erp:pt-context-menu';
+const CONTEXT_MENU_TOKEN = createRuntimeToken<ContextMenuStore>('erp:price-tags:context-menu');
 
-let active: ActiveMenu | null = null;
-let sequence = 0;
-const listeners = new Set<() => void>();
-
-function emit() {
-  for (const listener of listeners) listener();
+function getContextMenuStore(runtime: AppRuntime): ContextMenuStore {
+  return runtime.get(CONTEXT_MENU_TOKEN, (rt) => {
+    const store: ContextMenuStore = { active: null, sequence: 0, listeners: new Set() };
+    rt.onAccountReset(() => {
+      if (store.active === null) return;
+      store.active = null;
+      emit(store);
+    });
+    return store;
+  });
 }
 
-function subscribe(listener: () => void) {
-  listeners.add(listener);
-  return () => {
-    listeners.delete(listener);
-  };
+function emit(store: ContextMenuStore) {
+  for (const listener of store.listeners) listener();
 }
 
-export function activeContextMenu(): ActiveMenu | null {
-  return active;
+export function activeContextMenu(runtime?: AppRuntime): ActiveMenu | null {
+  return runtime ? getContextMenuStore(runtime).active : null;
 }
 
 /**
@@ -73,28 +89,50 @@ export function menuFocusTarget(
   return returnFocus?.isConnected ? returnFocus : null;
 }
 
-export function openContextMenu(request: ContextMenuRequest): void {
+export function openContextMenu(request: ContextMenuRequest, runtime?: AppRuntime): void {
   if (request.items.length === 0) return;
-  sequence += 1;
+  if (!runtime) {
+    if (typeof window !== 'undefined' && typeof CustomEvent === 'function') {
+      window.dispatchEvent(
+        new CustomEvent<ContextMenuEventDetail>(CONTEXT_MENU_EVENT, {
+          detail: { action: 'open', request },
+        }),
+      );
+    }
+    return;
+  }
+  const store = getContextMenuStore(runtime);
+  store.sequence += 1;
   const focused =
     typeof document !== 'undefined' && document.activeElement instanceof HTMLElement
       ? document.activeElement
       : null;
-  active = {
+  store.active = {
     ...request,
-    key: sequence,
-    returnFocus: active ? active.returnFocus : focused,
+    key: store.sequence,
+    returnFocus: store.active ? store.active.returnFocus : focused,
   };
-  emit();
+  emit(store);
 }
 
-export function closeContextMenu(): void {
-  if (active === null) return;
-  active = null;
-  emit();
+export function closeContextMenu(runtime?: AppRuntime): void {
+  if (!runtime) {
+    if (typeof window !== 'undefined' && typeof CustomEvent === 'function') {
+      window.dispatchEvent(
+        new CustomEvent<ContextMenuEventDetail>(CONTEXT_MENU_EVENT, {
+          detail: { action: 'close' },
+        }),
+      );
+    }
+    return;
+  }
+  const store = getContextMenuStore(runtime);
+  if (store.active === null) return;
+  store.active = null;
+  emit(store);
 }
 
-function ContextMenuSurface({ menu }: { menu: ActiveMenu }) {
+function ContextMenuSurface({ menu, runtime }: { menu: ActiveMenu; runtime: AppRuntime }) {
   const ref = useRef<HTMLDivElement>(null);
   const [placement, setPlacement] = useState<MenuPlacement>({
     left: menu.x,
@@ -133,22 +171,23 @@ function ContextMenuSurface({ menu }: { menu: ActiveMenu }) {
   }, [menu]);
 
   useEffect(() => {
+    const close = () => closeContextMenu(runtime);
     const closeOutside = (event: Event) => {
       const node = ref.current;
       if (node && event.target instanceof Node && node.contains(event.target)) return;
-      closeContextMenu();
+      close();
     };
     window.addEventListener('pointerdown', closeOutside, true);
     window.addEventListener('wheel', closeOutside, { passive: true });
-    window.addEventListener('resize', closeContextMenu);
-    window.addEventListener('blur', closeContextMenu);
+    window.addEventListener('resize', close);
+    window.addEventListener('blur', close);
     return () => {
       window.removeEventListener('pointerdown', closeOutside, true);
       window.removeEventListener('wheel', closeOutside);
-      window.removeEventListener('resize', closeContextMenu);
-      window.removeEventListener('blur', closeContextMenu);
+      window.removeEventListener('resize', close);
+      window.removeEventListener('blur', close);
     };
-  }, []);
+  }, [runtime]);
 
   useEffect(() => {
     if (activeIndex < 0) return;
@@ -159,7 +198,7 @@ function ContextMenuSurface({ menu }: { menu: ActiveMenu }) {
 
   const run = (item: ContextMenuItem) => {
     if (item.disabled) return;
-    closeContextMenu();
+    closeContextMenu(runtime);
     item.onSelect();
   };
 
@@ -207,7 +246,7 @@ function ContextMenuSurface({ menu }: { menu: ActiveMenu }) {
           if (item) run(item);
         } else if (event.key === 'Escape' || event.key === 'Tab') {
           event.preventDefault();
-          closeContextMenu();
+          closeContextMenu(runtime);
         } else if (event.key.length === 1 && !event.metaKey && !event.ctrlKey && !event.altKey) {
           const match = typeaheadIndex(
             menu.items.map((item) => item.label),
@@ -261,7 +300,35 @@ function ContextMenuSurface({ menu }: { menu: ActiveMenu }) {
 }
 
 export function ContextMenuHost() {
-  const menu = useSyncExternalStore(subscribe, activeContextMenu, activeContextMenu);
+  const runtime = useAppRuntime();
+  const subscribe = useCallback(
+    (listener: () => void) => {
+      const store = getContextMenuStore(runtime);
+      store.listeners.add(listener);
+      return () => {
+        store.listeners.delete(listener);
+      };
+    },
+    [runtime],
+  );
+  const getSnapshot = useCallback(() => activeContextMenu(runtime), [runtime]);
+  const menu = useSyncExternalStore(subscribe, getSnapshot, getSnapshot);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return undefined;
+    const onEvent = (event: Event) => {
+      const detail = (event as CustomEvent<ContextMenuEventDetail>).detail;
+      if (!detail) return;
+      if (detail.action === 'open') openContextMenu(detail.request, runtime);
+      else closeContextMenu(runtime);
+    };
+    window.addEventListener(CONTEXT_MENU_EVENT, onEvent);
+    return () => window.removeEventListener(CONTEXT_MENU_EVENT, onEvent);
+  }, [runtime]);
+
   if (!menu || typeof document === 'undefined') return null;
-  return createPortal(<ContextMenuSurface key={menu.key} menu={menu} />, studioPortalRoot());
+  return createPortal(
+    <ContextMenuSurface key={menu.key} menu={menu} runtime={runtime} />,
+    studioPortalRoot(),
+  );
 }

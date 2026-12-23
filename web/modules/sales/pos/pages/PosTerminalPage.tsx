@@ -1,5 +1,15 @@
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
-import { Download, Lock, Maximize2, Minimize2, RefreshCw, Store, WifiOff } from 'lucide-react';
+import { useQuery } from '@tanstack/react-query';
+import { useAppRuntime } from '@/lib/runtime/RuntimeContext';
+import {
+  DownloadIcon,
+  LockIcon,
+  Maximize2Icon,
+  Minimize2Icon,
+  RefreshCwIcon,
+  StoreIcon,
+  WifiOffIcon,
+} from 'lucide-react';
 import { subscribeSessionUnauthorized } from '@linearbits/shared/api/sessionSignal';
 import { Btn, Chip, chromeText, cn, useToast } from '@linearbits/sdk/ui';
 import {
@@ -124,41 +134,62 @@ export default function PosTerminalPage() {
     [refreshOfflineReady],
   );
 
+  const runtime = useAppRuntime();
   // Cold start: verify existing device cookie and resolve subdomain workspace label.
-  useEffect(() => {
-    let active = true;
-    void fetchErpHostContext().then(
-      (info) => {
-        if (active) setHostInfo(info);
+  const bootQuery = useQuery(
+    {
+      queryKey: ['erp', 'pos', 'terminal-boot', bootTry],
+      queryFn: async () => {
+        const hostPromise = fetchErpHostContext().catch(() => null);
+        try {
+          const verified = await verifyTerminal();
+          return {
+            hostInfo: await hostPromise,
+            verified,
+            offlineTill: null as PairedTerminal | null,
+            offlineKnown: [] as readonly TerminalCashier[],
+            error: null as string | null,
+          };
+        } catch (err) {
+          const till = isLikelyOfflineError(err) ? await lastTill() : null;
+          const known = till ? await offlineCashiers(till) : [];
+          return {
+            hostInfo: await hostPromise,
+            verified: null as PairedTerminal | null,
+            offlineTill: till && known.length > 0 ? till : null,
+            offlineKnown: known,
+            error:
+              till && known.length > 0 ? null : errorText(err, 'Could not reach the server.'),
+          };
+        }
       },
-      () => undefined,
-    );
-    void verifyTerminal()
-      .then((verified) => {
-        if (!active) return;
-        setTerminal(verified);
-        if (verified) void loadRoster(verified);
-        else void lastTill().then((till) => till && forgetTill(till));
-      })
-      .catch(async (err) => {
-        if (!active) return;
-        const till = isLikelyOfflineError(err) ? await lastTill() : null;
-        const known = till ? await offlineCashiers(till) : [];
-        if (!active) return;
-        if (till && known.length > 0) {
-          setTerminal(till);
-          setCashiers(known);
-          setFromDevice(true);
-        } else setBootError(errorText(err, 'Could not reach the server.'));
-      })
-      .finally(() => {
-        if (active) setBooting(false);
-      });
-    return () => {
-      active = false;
-      clearPosTerminalSession();
-    };
-  }, [loadRoster, bootTry]);
+      retry: false,
+      staleTime: Infinity,
+    },
+    runtime.queryClient,
+  );
+
+  useEffect(() => {
+    if (!bootQuery.data) return;
+    const { hostInfo: info, verified, offlineTill, offlineKnown, error } = bootQuery.data;
+    if (info) setHostInfo(info);
+    if (verified) {
+      setTerminal(verified);
+      void loadRoster(verified);
+    } else if (offlineTill) {
+      setTerminal(offlineTill);
+      setCashiers(offlineKnown);
+      setFromDevice(true);
+    } else if (error) {
+      setBootError(error);
+    } else {
+      setTerminal(null);
+      void lastTill().then((till) => till && forgetTill(till));
+    }
+    setBooting(false);
+  }, [bootQuery.data, loadRoster]);
+
+  useEffect(() => () => clearPosTerminalSession(), []);
 
   const retryBoot = useCallback(() => {
     setBooting(true);
@@ -213,15 +244,18 @@ export default function PosTerminalPage() {
     };
   }, [activeCashier, loadRoster, toast]);
 
-  const [idleMinutes, setIdleMinutes] = useState(0);
   const registerId = terminal?.registerId ?? '';
   const unlocked = activeCashier !== null;
-  useEffect(() => {
-    if (!unlocked || !registerId) return undefined;
-    const asked = new AbortController();
-    fetchIdleMinutes(registerId, asked.signal).then(setIdleMinutes, () => undefined);
-    return () => asked.abort();
-  }, [unlocked, registerId]);
+  const idleMinutesQuery = useQuery(
+    {
+      queryKey: ['erp', 'pos', 'idle-minutes', registerId],
+      queryFn: ({ signal }) => fetchIdleMinutes(registerId, signal),
+      enabled: unlocked && Boolean(registerId),
+      retry: false,
+    },
+    runtime.queryClient,
+  );
+  const idleMinutes = unlocked && registerId ? (idleMinutesQuery.data ?? 0) : 0;
 
   const handleInstall = async () => {
     const outcome = await pwa.install();
@@ -264,7 +298,7 @@ export default function PosTerminalPage() {
     const token = tokenRef.current ?? activeCashier?.signIn.sessionToken;
     tokenRef.current = null;
     pinRef.current = '';
-    withdrawTillRequests();
+    withdrawTillRequests(runtime);
     clearPosTerminalSession();
     setActiveCashier(null);
     if (token) {
@@ -302,14 +336,14 @@ export default function PosTerminalPage() {
   const register = terminal?.registerName || '';
   const bar = (
     <>
-      <Store className="size-5 shrink-0 text-[var(--eh-ink)]" aria-hidden="true" />
+      <StoreIcon className="size-5 shrink-0 text-[var(--eh-ink)]" aria-hidden="true" />
       <span className="min-w-0 truncate text-base font-semibold text-ink">
         {register || hostInfo?.tenantName || 'Till'}
       </span>
       {(!online || fromDevice || awaiting) && (
         <Chip tone="warn" icon={null}>
           <span className="inline-flex items-center gap-1">
-            <WifiOff className="size-3" aria-hidden="true" /> Offline
+            <WifiOffIcon className="size-3" aria-hidden="true" /> Offline
           </span>
         </Chip>
       )}
@@ -318,7 +352,7 @@ export default function PosTerminalPage() {
         <Btn
           variant="quiet"
           className="min-h-10 pointer-coarse:min-h-11"
-          icon={<Download className="size-4" />}
+          icon={<DownloadIcon className="size-4" />}
           onClick={() => void handleInstall()}
         >
           Install as an app
@@ -328,7 +362,13 @@ export default function PosTerminalPage() {
         <Btn
           variant="quiet"
           className="min-h-10 pointer-coarse:min-h-11"
-          icon={full.active ? <Minimize2 className="size-4" /> : <Maximize2 className="size-4" />}
+          icon={
+            full.active ? (
+              <Minimize2Icon className="size-4" />
+            ) : (
+              <Maximize2Icon className="size-4" />
+            )
+          }
           onClick={full.toggle}
         >
           <span className="max-sm:sr-only">
@@ -344,7 +384,7 @@ export default function PosTerminalPage() {
           <Btn
             variant="ghost"
             className="min-h-10 pointer-coarse:min-h-11"
-            icon={<Lock className="size-4" />}
+            icon={<LockIcon className="size-4" />}
             onClick={() => void lock()}
           >
             Lock
@@ -371,7 +411,7 @@ export default function PosTerminalPage() {
           <Btn
             variant="primary"
             className="min-h-12 w-full"
-            icon={<RefreshCw className="size-4" />}
+            icon={<RefreshCwIcon className="size-4" />}
             onClick={retryBoot}
           >
             Try again

@@ -1,4 +1,4 @@
-import { CalendarCheck, CalendarRange, LayoutGrid } from 'lucide-react';
+import { CalendarCheckIcon, CalendarRangeIcon, LayoutGridIcon } from 'lucide-react';
 import { defineEntitySurface } from '@erp/kit/entity';
 import { COMMON_TIMEZONE_OPTIONS } from '@erp/kit/formDefaults';
 import { defineModule } from '@linearbits/sdk';
@@ -24,21 +24,21 @@ export default defineModule({
   suite: 'people',
   title: 'Staff scheduling',
   description: 'Staff rotas and the shifts employees work.',
-  icon: CalendarRange,
+  icon: CalendarRangeIcon,
   category: 'People',
   order: 35,
   pages: [
     {
       path: '',
       title: 'Week rota',
-      icon: LayoutGrid,
+      icon: LayoutGridIcon,
       permission: 'shifts:view',
       load: () => import('./pages/RotaPage'),
     },
     {
       path: 'rota',
       title: 'Week rota',
-      icon: LayoutGrid,
+      icon: LayoutGridIcon,
       permission: 'shifts:view',
       nav: false,
       load: () => import('./pages/RotaPage'),
@@ -46,7 +46,7 @@ export default defineModule({
     {
       path: 'check',
       title: 'Roster check',
-      icon: CalendarCheck,
+      icon: CalendarCheckIcon,
       permission: 'schedules:view',
       load: () => import('./pages/RosterCheckPage'),
     },

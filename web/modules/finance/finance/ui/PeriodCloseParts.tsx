@@ -98,6 +98,7 @@ export function PeriodList({
             return (
               <li key={p.id}>
                 <button
+                  tabIndex={disabled ? -1 : 0}
                   type="button"
                   aria-current={active ? 'true' : undefined}
                   disabled={disabled}

@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowRight, RotateCcw } from 'lucide-react';
+import { ArrowRightIcon, RotateCcwIcon } from 'lucide-react';
 import { Btn, Chip, chromeText, cn, focusRing } from '@linearbits/sdk/ui';
 import type { ErpFieldOption } from '@erp/kit/entity';
 import { hueForName, initialsOf } from '@linearbits/sdk';
@@ -46,7 +46,7 @@ export function LoadFailed({
   return (
     <ErpFormError quiet={quiet} className={cn('flex flex-wrap items-center gap-2', className)}>
       <span className="min-w-0 flex-1">{`Could not load ${what}.${error ? ` ${error}` : ''}`}</span>
-      <Btn size="xs" variant="ghost" icon={<RotateCcw className="size-3" />} onClick={onRetry}>
+      <Btn size="xs" variant="ghost" icon={<RotateCcwIcon className="size-3" />} onClick={onRetry}>
         {retryLabel}
       </Btn>
     </ErpFormError>
@@ -145,7 +145,7 @@ export function SeeAll({
       )}
     >
       {children}
-      <ArrowRight aria-hidden="true" className="size-3 rtl:-scale-x-100" />
+      <ArrowRightIcon aria-hidden="true" className="size-3 rtl:-scale-x-100" />
     </Link>
   );
 }

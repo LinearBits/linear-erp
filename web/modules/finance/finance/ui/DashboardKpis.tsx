@@ -1,14 +1,14 @@
 import {
-  AlertTriangle,
-  Coins,
-  Flame,
-  HandCoins,
-  Hourglass,
-  Percent,
-  Receipt,
-  Timer,
-  TrendingUp,
-  Wallet,
+  AlertTriangleIcon,
+  CoinsIcon,
+  FlameIcon,
+  HandCoinsIcon,
+  HourglassIcon,
+  PercentIcon,
+  ReceiptIcon,
+  TimerIcon,
+  TrendingUpIcon,
+  WalletIcon,
 } from 'lucide-react';
 import { countOf, formatPercent } from '@erp/kit/format';
 import { KpiRow } from '@erp/components/HubParts';
@@ -38,14 +38,14 @@ export function HeadlineKpis({
       busy={o.metrics.loading || o.sheet.loading || o.receivables.loading || o.payables.loading}
     >
       <StatTile
-        icon={Coins}
+        icon={CoinsIcon}
         label="Cash position"
         value={bs ? money(num(bs.assets?.current?.cash)) : '—'}
         hint="Cash and bank today"
         to={o.canJournals ? financePath('balance-sheet') : undefined}
       />
       <StatTile
-        icon={HandCoins}
+        icon={HandCoinsIcon}
         label="Receivables"
         value={ar ? money(ar.outstanding) : m ? money(num(m.unpaidAmount)) : '—'}
         hint={
@@ -58,7 +58,7 @@ export function HeadlineKpis({
         to={o.canInvoices ? financePath('receivables') : undefined}
       />
       <StatTile
-        icon={AlertTriangle}
+        icon={AlertTriangleIcon}
         label="Overdue"
         value={overdueAmount === undefined ? '—' : money(overdueAmount)}
         hint={
@@ -68,14 +68,14 @@ export function HeadlineKpis({
         to={o.canInvoices ? financePath('ar-aging') : undefined}
       />
       <StatTile
-        icon={Receipt}
+        icon={ReceiptIcon}
         label="Payables"
         value={o.payables.data ? money(o.ap.outstanding) : '—'}
         hint={o.payables.data ? countOf(o.ap.documents, 'open bill') : undefined}
         to={o.canInvoices ? financePath('payables') : undefined}
       />
       <StatTile
-        icon={TrendingUp}
+        icon={TrendingUpIcon}
         label="Profit this year"
         value={bs ? money(num(bs.equity?.current_year_profit)) : '—'}
         tone={bs && num(bs.equity?.current_year_profit) < 0 ? 'bad' : 'neutral'}
@@ -91,7 +91,7 @@ export function HeadlineKpis({
         }
       />
       <StatTile
-        icon={Percent}
+        icon={PercentIcon}
         label="Collection rate"
         value={m ? formatPercent(Math.round(num(m.collectionRate)), 0) : '—'}
         hint="Of everything invoiced"
@@ -117,7 +117,7 @@ export function WorkingCapitalKpis({
       busy={o.kpiWindow.loading || o.cashFlow.loading}
     >
       <StatTile
-        icon={Hourglass}
+        icon={HourglassIcon}
         label="Days to collect (DSO)"
         value={kpi ? formatDays(o.dso) : '—'}
         hint={`Receivables over the last ${KPI_DAYS} days of revenue`}
@@ -125,14 +125,14 @@ export function WorkingCapitalKpis({
         to={o.canInvoices ? financePath('ar-aging') : undefined}
       />
       <StatTile
-        icon={Timer}
+        icon={TimerIcon}
         label="Days to pay (DPO)"
         value={kpi && o.payables.data ? formatDays(o.dpo) : '—'}
         hint={`Payables over the last ${KPI_DAYS} days of costs`}
         to={o.canInvoices ? financePath('ap-aging') : undefined}
       />
       <StatTile
-        icon={Flame}
+        icon={FlameIcon}
         label="Monthly burn"
         value={burn === null ? '—' : burn > 0 ? money(burn) : 'None'}
         hint={
@@ -146,7 +146,7 @@ export function WorkingCapitalKpis({
         to={financePath('cash-flow', { from: o.burnFrom, to: o.burnTo })}
       />
       <StatTile
-        icon={Wallet}
+        icon={WalletIcon}
         label="Cash runway"
         value={burn === null || cash === null ? '—' : formatRunway(runway)}
         hint={

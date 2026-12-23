@@ -1,4 +1,10 @@
-import { Banknote, CalendarClock, CalendarRange, PlayCircle, ReceiptText } from 'lucide-react';
+import {
+  BanknoteIcon,
+  CalendarClockIcon,
+  CalendarRangeIcon,
+  PlayCircleIcon,
+  ReceiptTextIcon,
+} from 'lucide-react';
 import { defineModule } from '@linearbits/sdk';
 import {
   salaryAssignmentsSurface,
@@ -23,7 +29,7 @@ export default defineModule({
   suite: 'people',
   title: 'Payroll',
   description: 'Pay runs, payslips, salary components, and income-tax bands.',
-  icon: Banknote,
+  icon: BanknoteIcon,
   category: 'People',
   order: 20,
   backendModules: ['payroll'],
@@ -32,28 +38,28 @@ export default defineModule({
       path: 'run',
       title: 'Run payroll',
       permission: 'payroll_runs:view',
-      icon: PlayCircle,
+      icon: PlayCircleIcon,
       load: () => import('./pages/RunPayrollPage'),
     },
     {
       path: 'year-summary',
       title: 'Year summary',
       permission: 'payroll_runs:view',
-      icon: CalendarRange,
+      icon: CalendarRangeIcon,
       load: () => import('./pages/YearSummaryPage'),
     },
     {
       path: 'liability-calendar',
       title: 'Liabilities due',
       permission: 'payroll_runs:view',
-      icon: CalendarClock,
+      icon: CalendarClockIcon,
       load: () => import('./pages/LiabilityCalendarPage'),
     },
     {
       path: 'run-detail',
       title: 'Payroll run',
       permission: 'payroll_runs:view',
-      icon: Banknote,
+      icon: BanknoteIcon,
       nav: false,
       load: () => import('./pages/PayrollRunDetailPage'),
     },
@@ -61,7 +67,7 @@ export default defineModule({
       path: 'payslip',
       title: 'Payslip',
       permission: 'payslips:view',
-      icon: ReceiptText,
+      icon: ReceiptTextIcon,
       nav: false,
       load: () => import('./pages/PayslipPage'),
     },

@@ -1,5 +1,12 @@
 import { useMemo } from 'react';
-import { AlertTriangle, Boxes, PackageSearch, Scale, Table2, Warehouse } from 'lucide-react';
+import {
+  AlertTriangleIcon,
+  BoxesIcon,
+  PackageSearchIcon,
+  ScaleIcon,
+  Table2Icon,
+  WarehouseIcon,
+} from 'lucide-react';
 import { erpModulePath } from '@erp/erpPaths';
 import { formatCount } from '@erp/kit/format';
 import { callErpFunction, listEntities } from '@erp-platform/api/client';
@@ -32,31 +39,31 @@ const LINKS: readonly SettingsLink[] = [
     to: WAREHOUSES,
     label: 'Warehouses',
     description: 'Where stock is kept and received.',
-    icon: Warehouse,
+    icon: WarehouseIcon,
   },
   {
     to: LOW_STOCK,
     label: 'Low stock',
     description: 'Items at or below their reorder level.',
-    icon: AlertTriangle,
+    icon: AlertTriangleIcon,
   },
   {
     to: erpModulePath('catalog', 'products'),
     label: 'Products',
     description: 'A product’s own reorder level and below-zero opt-out.',
-    icon: PackageSearch,
+    icon: PackageSearchIcon,
   },
   {
     to: erpModulePath('inventory', 'adjustments'),
     label: 'Stock adjustments',
     description: 'Adjustments waiting for approval.',
-    icon: Scale,
+    icon: ScaleIcon,
   },
   {
     to: `${erpModulePath('workflow', 'logic-studio')}?rule=inventory.reorder.policy`,
     label: 'Inventory decision tables',
     description: 'Edit reorder, adjustment and receiving variance rules in Logic Studio.',
-    icon: Table2,
+    icon: Table2Icon,
   },
 ];
 
@@ -99,7 +106,7 @@ export default function InventorySettingsPage() {
 
   return (
     <ErpPage
-      icon={Boxes}
+      icon={BoxesIcon}
       eyebrow="Settings"
       title="Inventory settings"
       description="How stock moves at the till and in counts, barcodes, and what receiving does."
@@ -113,7 +120,7 @@ export default function InventorySettingsPage() {
     >
       {!inventory ? (
         <AppOffState
-          icon={<Boxes />}
+          icon={<BoxesIcon />}
           title="Inventory is off"
           hint="Turn on Inventory in Apps to set its rules."
         />

@@ -9,7 +9,7 @@ import {
   type MouseEvent,
   type ReactNode,
 } from 'react';
-import { X } from 'lucide-react';
+import { XIcon } from 'lucide-react';
 import {
   cn,
   focusRing,
@@ -18,6 +18,7 @@ import {
   type SidebarBehavior,
 } from '@linearbits/sdk/ui';
 import { setUnifiedRailCollapsed } from '@/lib/chrome/unifiedRail';
+import { useAppRuntime } from '@/lib/runtime/RuntimeContext';
 import {
   hasExplicitAppSidebarBehavior,
   setAppSidebarBehavior,
@@ -65,6 +66,7 @@ export function ErpSidebarHost({
   /** Immersive / mid-density pages auto-collapse `'open'` to `'expandable'` without mutating the saved pref. */
   readonly defaultCollapsed?: boolean | undefined;
 }) {
+  const runtime = useAppRuntime();
   useAutoWorkspaceConnect();
   const prefs = useErpPrefs();
   const [appBehavior, setSharedBehavior] = useAppSidebarBehavior();
@@ -236,9 +238,9 @@ export function ErpSidebarHost({
   );
 
   useLayoutEffect(() => {
-    setUnifiedRailCollapsed(!mobileOpen && isCollapsed);
-    return () => setUnifiedRailCollapsed(false);
-  }, [isCollapsed, mobileOpen]);
+    setUnifiedRailCollapsed(!mobileOpen && isCollapsed, runtime);
+    return () => setUnifiedRailCollapsed(false, runtime);
+  }, [isCollapsed, mobileOpen, runtime]);
 
   useLayoutEffect(() => {
     const rail = persistentRailRef.current;
@@ -424,6 +426,7 @@ function WorkspaceDrawer({
         <div className="erp-rail__drawer-heading flex shrink-0 items-center justify-between gap-2 border-b border-border-default">
           <span className="text-sm font-semibold text-ink">Workspace navigation</span>
           <button
+            tabIndex={0}
             ref={closeButtonRef}
             type="button"
             aria-label="Close navigation menu"
@@ -434,7 +437,7 @@ function WorkspaceDrawer({
             )}
             onClick={close}
           >
-            <X aria-hidden="true" className="size-5" />
+            <XIcon aria-hidden="true" className="size-5" />
           </button>
         </div>
         {children(close)}

@@ -1,12 +1,12 @@
 import { useCallback, useEffect, useState } from 'react';
 import {
-  AlarmClock,
-  Bookmark as BookmarkIcon,
-  CalendarDays,
-  Hourglass,
-  ListChecks,
-  Settings2,
-  Users,
+  AlarmClockIcon,
+  BookmarkIcon as BookmarkIcon,
+  CalendarDaysIcon,
+  HourglassIcon,
+  ListChecksIcon,
+  Settings2Icon,
+  UsersIcon,
 } from 'lucide-react';
 import {
   makeId,
@@ -30,12 +30,12 @@ import type { ZoneEntry } from './useEpochWorkspace';
 
 export const SIDEBAR_PANELS = [
   { id: 'bookmarks', label: 'Bookmarks', icon: BookmarkIcon },
-  { id: 'batch', label: 'Batch converter', icon: ListChecks },
-  { id: 'meeting', label: 'Meeting planner', icon: Users },
-  { id: 'countdown', label: 'Countdowns & alarms', icon: AlarmClock },
-  { id: 'age', label: 'Age & duration', icon: Hourglass },
-  { id: 'bizdays', label: 'Business days', icon: CalendarDays },
-  { id: 'settings', label: 'Settings & data', icon: Settings2 },
+  { id: 'batch', label: 'Batch converter', icon: ListChecksIcon },
+  { id: 'meeting', label: 'Meeting planner', icon: UsersIcon },
+  { id: 'countdown', label: 'Countdowns & alarms', icon: AlarmClockIcon },
+  { id: 'age', label: 'Age & duration', icon: HourglassIcon },
+  { id: 'bizdays', label: 'Business days', icon: CalendarDaysIcon },
+  { id: 'settings', label: 'Settings & data', icon: Settings2Icon },
 ] as const;
 
 export type PanelId = (typeof SIDEBAR_PANELS)[number]['id'];

@@ -1,12 +1,12 @@
 import { useNavigate } from 'react-router-dom';
 import {
-  AlertTriangle,
-  Banknote,
-  BookOpenText,
-  Clock,
-  FileBarChart,
-  Landmark,
-  Scale,
+  AlertTriangleIcon,
+  BanknoteIcon,
+  BookOpenTextIcon,
+  ClockIcon,
+  FileBarChartIcon,
+  LandmarkIcon,
+  ScaleIcon,
 } from 'lucide-react';
 import { chromeText, cn, EmptyState, SegmentedBarSvg } from '@linearbits/sdk/ui';
 import { formatMoney } from '@erp/kit/format';
@@ -103,7 +103,7 @@ export default function FinanceDashboardPage() {
 
   return (
     <ErpPage
-      icon={Landmark}
+      icon={LandmarkIcon}
       eyebrow="Finance"
       title="Finance overview"
       description="Cash, receivables, payables, and how revenue compares with costs, from the posted books."
@@ -114,7 +114,7 @@ export default function FinanceDashboardPage() {
               size="sm"
               variant="quiet"
               to={financePath('statements')}
-              icon={<FileBarChart className="size-3.5" />}
+              icon={<FileBarChartIcon className="size-3.5" />}
             >
               Statements
             </ButtonLink>
@@ -124,7 +124,7 @@ export default function FinanceDashboardPage() {
               size="sm"
               variant="primary"
               to={recordPaymentPath('receivable')}
-              icon={<Banknote className="size-3.5" />}
+              icon={<BanknoteIcon className="size-3.5" />}
             >
               Record payment
             </ButtonLink>
@@ -143,7 +143,7 @@ export default function FinanceDashboardPage() {
                     {
                       id: 'pay',
                       label: 'Record payment',
-                      icon: Banknote,
+                      icon: BanknoteIcon,
                       to: recordPaymentPath('receivable'),
                       primary: true,
                     },
@@ -154,7 +154,7 @@ export default function FinanceDashboardPage() {
                     {
                       id: 'je',
                       label: 'Journal entry',
-                      icon: BookOpenText,
+                      icon: BookOpenTextIcon,
                       to: financePath('journal-entry'),
                     },
                   ]
@@ -164,7 +164,7 @@ export default function FinanceDashboardPage() {
                     {
                       id: 'bill',
                       label: 'Enter bill',
-                      icon: AlertTriangle,
+                      icon: AlertTriangleIcon,
                       to: financePath('read-bill'),
                     },
                   ]
@@ -174,23 +174,23 @@ export default function FinanceDashboardPage() {
                     {
                       id: 'recon',
                       label: 'Bank reconciliation',
-                      icon: Scale,
+                      icon: ScaleIcon,
                       to: financePath('bank-reconciliation'),
                     },
                   ]
                 : []),
               ...(canInvoices
-                ? [{ id: 'ar', label: 'AR aging', icon: Clock, to: financePath('ar-aging') }]
+                ? [{ id: 'ar', label: 'AR aging', icon: ClockIcon, to: financePath('ar-aging') }]
                 : []),
               ...(canInvoices
-                ? [{ id: 'ap', label: 'AP aging', icon: Clock, to: financePath('ap-aging') }]
+                ? [{ id: 'ap', label: 'AP aging', icon: ClockIcon, to: financePath('ap-aging') }]
                 : []),
               ...(canJournals
                 ? [
                     {
                       id: 'tb',
                       label: 'Trial balance',
-                      icon: FileBarChart,
+                      icon: FileBarChartIcon,
                       to: financePath('trial-balance'),
                     },
                   ]
@@ -200,7 +200,7 @@ export default function FinanceDashboardPage() {
                     {
                       id: 'close',
                       label: 'Period close',
-                      icon: Landmark,
+                      icon: LandmarkIcon,
                       to: financePath('period-close'),
                     },
                   ]
@@ -316,7 +316,7 @@ export default function FinanceDashboardPage() {
                       if (typeof r.id === 'string') void navigate(journalPath(r.id));
                     }}
                     empty={{
-                      icon: <BookOpenText />,
+                      icon: <BookOpenTextIcon />,
                       title: 'No journals posted yet',
                       hint: 'Sales, invoices, payments, and expenses post their journals here.',
                     }}
@@ -348,7 +348,7 @@ export default function FinanceDashboardPage() {
                     <li key={a.key}>
                       <HubLink
                         to={a.to}
-                        icon={a.tone === 'bad' ? AlertTriangle : Clock}
+                        icon={a.tone === 'bad' ? AlertTriangleIcon : ClockIcon}
                         title={a.title}
                         hint={a.detail}
                       />

@@ -1,6 +1,6 @@
 import { useEffect, useId, useMemo, useRef, useState, type FormEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { ArrowLeftRight, Plus } from 'lucide-react';
+import { ArrowLeftRightIcon, PlusIcon } from 'lucide-react';
 import { Btn, chromeText, cn, Field, Skeleton, TextArea, useToast } from '@linearbits/sdk/ui';
 import { erpModulePath } from '@erp/erpPaths';
 import { collectPages } from '@erp/kit/collectPages';
@@ -282,7 +282,7 @@ export default function NewTransferPage() {
 
   return (
     <ErpPage
-      icon={ArrowLeftRight}
+      icon={ArrowLeftRightIcon}
       eyebrow="Inventory"
       title="New transfer"
       description="Move stock from one warehouse to another. It leaves the source when shipped and arrives when received."
@@ -376,7 +376,7 @@ export default function NewTransferPage() {
                 <Btn
                   ref={addLineRef}
                   variant="ghost"
-                  icon={<Plus className="size-3.5" />}
+                  icon={<PlusIcon className="size-3.5" />}
                   onClick={addLine}
                 >
                   Add item

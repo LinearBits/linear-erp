@@ -1,20 +1,20 @@
 import {
-  BringToFront,
-  CopyPlus,
-  Eye,
-  EyeOff,
-  Grid3X3,
-  LocateFixed,
-  Lock,
-  LockOpen,
-  Magnet,
+  BringToFrontIcon,
+  CopyPlusIcon,
+  EyeIcon,
+  EyeOffIcon,
+  Grid3X3Icon,
+  LocateFixedIcon,
+  LockIcon,
+  LockOpenIcon,
+  MagnetIcon,
   MapIcon,
-  Maximize,
-  Maximize2,
-  Minimize2,
-  RotateCcw,
-  SendToBack,
-  Trash2,
+  MaximizeIcon,
+  Maximize2Icon,
+  Minimize2Icon,
+  RotateCcwIcon,
+  SendToBackIcon,
+  Trash2Icon,
   type LucideIcon,
 } from 'lucide-react';
 import { canReceiveFocus } from '../../hooks/useModalDialog';
@@ -125,7 +125,7 @@ export function arrangeCommands(
       detail: target('Copy', duplicateDesigns),
       keywords: 'copy clone repeat twin',
       shortcut: 'mod+d',
-      icon: CopyPlus,
+      icon: CopyPlusIcon,
       blocked: ids.length > 0 || duplicateDesigns ? null : nothingSelected,
       run: () => {
         if (nodeId && ids.length > 0) store().duplicateElements(nodeId, ids);
@@ -139,7 +139,7 @@ export function arrangeCommands(
       detail: 'Stack the selection above every other element',
       keywords: 'order arrange layer stack z-index top raise',
       shortcut: 'mod+]',
-      icon: BringToFront,
+      icon: BringToFrontIcon,
       blocked: elementBlocker ?? (atFront ? 'Already at the front' : null),
       run: () => {
         if (nodeId) store().reorderElements(nodeId, ids, 'front');
@@ -152,7 +152,7 @@ export function arrangeCommands(
       detail: 'Stack the selection below every other element',
       keywords: 'order arrange layer stack z-index bottom lower',
       shortcut: 'mod+[',
-      icon: SendToBack,
+      icon: SendToBackIcon,
       blocked: elementBlocker ?? (atBack ? 'Already at the back' : null),
       run: () => {
         if (nodeId) store().reorderElements(nodeId, ids, 'back');
@@ -167,7 +167,7 @@ export function arrangeCommands(
         : 'Keep the selection from being moved, changed or deleted',
       keywords: 'lock unlock protect freeze',
       shortcut: 'mod+l',
-      icon: allLocked ? LockOpen : Lock,
+      icon: allLocked ? LockOpenIcon : LockIcon,
       blocked: elementBlocker,
       run: () => {
         if (nodeId) store().toggleElementsLocked(nodeId, ids);
@@ -182,7 +182,7 @@ export function arrangeCommands(
         : 'Hide the selection from the label and every export',
       keywords: 'hide show visibility visible invisible',
       shortcut: 'mod+shift+h',
-      icon: allHidden ? Eye : EyeOff,
+      icon: allHidden ? EyeIcon : EyeOffIcon,
       blocked: elementBlocker,
       run: () => {
         if (nodeId) store().toggleElementsHidden(nodeId, ids);
@@ -195,7 +195,7 @@ export function arrangeCommands(
       detail: target('Remove', deleteDesigns),
       keywords: 'remove erase trash',
       shortcut: 'del',
-      icon: Trash2,
+      icon: Trash2Icon,
       blocked:
         ids.length > 0
           ? allLocked
@@ -238,7 +238,7 @@ export function canvasViewCommands(
       detail: 'Zoom the canvas out to every design',
       keywords: 'zoom canvas overview whole viewport frame',
       shortcut: 'shift+1',
-      icon: Maximize,
+      icon: MaximizeIcon,
       blocked: designs.count === 0 ? 'No designs on the canvas yet' : null,
       run: show('fit-all'),
     },
@@ -249,7 +249,7 @@ export function canvasViewCommands(
       detail: 'Frame the selected designs, or the one being edited',
       keywords: 'zoom focus fit selected designs viewport frame',
       shortcut: 'shift+2',
-      icon: LocateFixed,
+      icon: LocateFixedIcon,
       blocked:
         designs.selected.length === 0 && designs.editing === null
           ? 'Select a design to zoom to it'
@@ -263,7 +263,7 @@ export function canvasViewCommands(
       detail: 'Reset the canvas zoom',
       keywords: 'zoom reset actual size one hundred percent',
       shortcut: 'shift+0',
-      icon: RotateCcw,
+      icon: RotateCcwIcon,
       run: show('zoom-100'),
     },
     {
@@ -272,7 +272,7 @@ export function canvasViewCommands(
       label: 'Change grid style',
       detail: `Canvas grid: ${GRID_STYLE_LABELS[grid]}. Next: ${GRID_STYLE_LABELS[nextGridStyle(grid)]}`,
       keywords: 'canvas grid dots lines background pattern hide show',
-      icon: Grid3X3,
+      icon: Grid3X3Icon,
       run: change((current) => ({
         ...current,
         gridStyle: nextGridStyle(current.gridStyle),
@@ -286,7 +286,7 @@ export function canvasViewCommands(
         ? 'Move designs freely on the canvas'
         : 'Snap designs to the canvas grid',
       keywords: 'magnet align grid snapping designs',
-      icon: Magnet,
+      icon: MagnetIcon,
       run: change((current) => ({
         ...current,
         snapToGrid: !current.snapToGrid,
@@ -300,7 +300,7 @@ export function canvasViewCommands(
         ? 'Restore standard UI sizing and spacing'
         : 'Shrink the UI to fit more tools and designs on screen',
       keywords: 'compact dense small layout space tight',
-      icon: preferences.compactMode ? Maximize2 : Minimize2,
+      icon: preferences.compactMode ? Maximize2Icon : Minimize2Icon,
       run: change((current) => ({
         ...current,
         compactMode: !current.compactMode,

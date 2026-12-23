@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom';
-import { Building2, Command, LayoutGrid, Pin, Search } from 'lucide-react';
+import { Building2Icon, CommandIcon, LayoutGridIcon, PinIcon, SearchIcon } from 'lucide-react';
 import {
   chromeText,
   cn,
@@ -69,7 +69,7 @@ export function ErpHomeHero({
             className="grid size-12 shrink-0 place-items-center rounded-[var(--radius)] border border-border-default bg-surface-75 text-base font-medium text-foreground"
           >
             {isPersonalMode ? (
-              <Building2 className="size-5 text-foreground-light" strokeWidth={1.5} />
+              <Building2Icon className="size-5 text-foreground-light" strokeWidth={1.5} />
             ) : (
               initialsOf(displayName)
             )}
@@ -119,7 +119,7 @@ export function ErpHomeHero({
             )}
           >
             <span className="grid size-12 shrink-0 place-items-center rounded-[var(--radius)] border border-border-default bg-surface-75 text-foreground-light transition-colors group-hover:bg-surface-200 group-hover:text-foreground">
-              <LayoutGrid aria-hidden="true" className="size-4" strokeWidth={1.5} />
+              <LayoutGridIcon aria-hidden="true" className="size-4" strokeWidth={1.5} />
             </span>
             <span className="min-w-0 flex-1">
               <span className="heading-meta block text-foreground-lighter">Modules on</span>
@@ -139,6 +139,7 @@ export function ErpHomeHero({
             </span>
           </Link>
           <button
+            tabIndex={0}
             type="button"
             className={cn(
               focusRing,
@@ -147,7 +148,7 @@ export function ErpHomeHero({
             onClick={onOpenPalette}
           >
             <span className="grid size-12 shrink-0 place-items-center rounded-[var(--radius)] border border-border-default bg-surface-75 text-foreground-light transition-colors group-hover:bg-surface-200 group-hover:text-foreground">
-              <Search aria-hidden="true" className="size-4" strokeWidth={1.5} />
+              <SearchIcon aria-hidden="true" className="size-4" strokeWidth={1.5} />
             </span>
             <span className="min-w-0 flex-1">
               <span className="heading-meta block text-foreground-lighter">Screens</span>
@@ -157,6 +158,7 @@ export function ErpHomeHero({
             </span>
           </button>
           <button
+            tabIndex={0}
             type="button"
             className={cn(
               focusRing,
@@ -166,7 +168,7 @@ export function ErpHomeHero({
             onClick={onFocusPinned}
           >
             <span className="grid size-12 shrink-0 place-items-center rounded-[var(--radius)] border border-border-default bg-surface-75 text-foreground-light transition-colors group-hover:bg-surface-200 group-hover:text-foreground">
-              <Pin aria-hidden="true" className="size-4" strokeWidth={1.5} />
+              <PinIcon aria-hidden="true" className="size-4" strokeWidth={1.5} />
             </span>
             <span className="min-w-0 flex-1">
               <span className="heading-meta block text-foreground-lighter">Pinned</span>
@@ -186,10 +188,11 @@ export function ErpHomeHero({
             'inline-flex h-9 items-center gap-1.5 rounded-[var(--radius)] border border-border-control bg-control px-3 font-medium text-foreground transition-colors hover:border-border-control-hover hover:bg-surface-200 active:scale-[0.98]',
           )}
         >
-          <LayoutGrid aria-hidden="true" className="size-3.5 shrink-0" strokeWidth={1.5} />
+          <LayoutGridIcon aria-hidden="true" className="size-3.5 shrink-0" strokeWidth={1.5} />
           All apps
         </Link>
         <button
+          tabIndex={0}
           type="button"
           onClick={onOpenPalette}
           aria-keyshortcuts="Meta+K Control+K"
@@ -199,7 +202,7 @@ export function ErpHomeHero({
             'inline-flex h-9 items-center gap-1.5 rounded-[var(--radius)] border border-border-brand bg-primary-solid px-3 font-medium text-primary-solid-foreground transition-colors hover:bg-primary-solid-hover active:scale-[0.98]',
           )}
         >
-          <Command aria-hidden="true" className="size-3.5 shrink-0" strokeWidth={1.5} />
+          <CommandIcon aria-hidden="true" className="size-3.5 shrink-0" strokeWidth={1.5} />
           Jump to…
           <kbd
             aria-hidden="true"

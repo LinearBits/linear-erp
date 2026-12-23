@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ChevronRight, History, Undo2 } from 'lucide-react';
+import { ChevronRightIcon, HistoryIcon, Undo2Icon } from 'lucide-react';
 import {
   Btn,
   chromeText,
@@ -71,7 +71,7 @@ function EditHistoryPanel({ productId }: { readonly productId: string }) {
                   size="xs"
                   variant="ghost"
                   className="mt-0.5"
-                  icon={<Undo2 className="size-3" />}
+                  icon={<Undo2Icon className="size-3" />}
                   onClick={() => setTarget(e)}
                 >
                   Roll back to before this change
@@ -122,7 +122,7 @@ function EditHistoryPanel({ productId }: { readonly productId: string }) {
         <PanelSkeleton />
       ) : entries.length === 0 ? (
         <EmptyState
-          icon={<History />}
+          icon={<HistoryIcon />}
           title="No edits yet"
           hint="Saves to the product and its variants list here."
         />
@@ -218,6 +218,7 @@ function ProductFacts({
           {SHORTCUTS.filter((link) => link.tab !== 'movements' || movementsVisible).map((link) => (
             <li key={link.tab}>
               <button
+                tabIndex={0}
                 type="button"
                 onClick={() => onOpenTab(link.tab)}
                 className={cn(
@@ -227,7 +228,7 @@ function ProductFacts({
                 )}
               >
                 {link.label}
-                <ChevronRight
+                <ChevronRightIcon
                   aria-hidden="true"
                   className="size-3.5 shrink-0 text-ink3 rtl:-scale-x-100"
                 />

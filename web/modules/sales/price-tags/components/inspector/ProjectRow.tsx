@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Copy, Pencil, Trash2 } from 'lucide-react';
+import { CopyIcon, PencilIcon, Trash2Icon } from 'lucide-react';
 import { formatDateTime } from '@erp/kit/format';
 import { countLabel as plural } from '@/lib/utils/plural';
 import type { ProjectSummary } from '../../types';
@@ -88,6 +88,7 @@ export function ProjectRow({
         </div>
       ) : (
         <button
+          tabIndex={0}
           type="button"
           className="project-row__main"
           onClick={onOpen}
@@ -99,13 +100,13 @@ export function ProjectRow({
       {!renaming && (
         <div className="project-row__actions">
           <IconButton title="Rename project" onClick={onRenameStart}>
-            <Pencil size={14} />
+            <PencilIcon size={14} />
           </IconButton>
           <IconButton title="Duplicate project" onClick={onDuplicate}>
-            <Copy size={14} />
+            <CopyIcon size={14} />
           </IconButton>
           <IconButton title="Delete project" danger onClick={onDelete}>
-            <Trash2 size={14} />
+            <Trash2Icon size={14} />
           </IconButton>
         </div>
       )}

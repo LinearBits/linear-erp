@@ -8,21 +8,26 @@ export type CreateInsert =
   | { kind: 'block'; id: AdBlockKind; message: string }
   | { kind: 'badge'; id: BadgeId; message: string };
 
-const insertListeners = new Set<(insert: CreateInsert) => void>();
+const CREATE_INSERT_EVENT = 'erp:pt-create-insert';
 
 /**
  * Hears every insert, so a drop on the canvas gets the same announcement and
  * "added" tick in the panel as a click.
  */
 export function subscribeCreateInserts(listener: (insert: CreateInsert) => void): () => void {
-  insertListeners.add(listener);
+  if (typeof window === 'undefined') return () => undefined;
+  const onEvent = (event: Event) => {
+    listener((event as CustomEvent<CreateInsert>).detail);
+  };
+  window.addEventListener(CREATE_INSERT_EVENT, onEvent);
   return () => {
-    insertListeners.delete(listener);
+    window.removeEventListener(CREATE_INSERT_EVENT, onEvent);
   };
 }
 
 function announceInsert(insert: CreateInsert): void {
-  for (const listener of insertListeners) listener(insert);
+  if (typeof window === 'undefined') return;
+  window.dispatchEvent(new CustomEvent<CreateInsert>(CREATE_INSERT_EVENT, { detail: insert }));
 }
 
 /**

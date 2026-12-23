@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { ReceiptText } from 'lucide-react';
+import { ReceiptTextIcon } from 'lucide-react';
 import { chromeText, cn } from '@linearbits/sdk/ui';
 import type { CollectedPages } from '@erp/kit/collectPages';
 import type { ErpRecord } from '@erp/kit/entity';
@@ -129,7 +129,7 @@ export function RunPayslips({
   return (
     <ErpSection
       title="Payslips"
-      icon={ReceiptText}
+      icon={ReceiptTextIcon}
       landmark
       description="Everyone this run pays, by name. Open a row for the full payslip."
       count={slips.data ? rows.length : undefined}
@@ -192,7 +192,7 @@ export function RunPayslips({
             activeKey={activeKey}
             onRowActivate={open}
             empty={{
-              icon: <ReceiptText />,
+              icon: <ReceiptTextIcon />,
               title: 'This run has no payslips',
               hint:
                 runStatus === 'error'

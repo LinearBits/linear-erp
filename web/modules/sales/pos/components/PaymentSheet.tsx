@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { Printer, StickyNote, X } from 'lucide-react';
+import { PrinterIcon, StickyNoteIcon, XIcon } from 'lucide-react';
 import { Btn, chromeText, cn, Field, TextInput } from '@linearbits/sdk/ui';
 import { formatMoney } from '@erp/kit/format';
 import { ErpFormError } from '@erp/components/ErpFormError';
@@ -342,7 +342,7 @@ export function PaymentSheet({
               <Btn
                 variant="ghost"
                 className="min-h-12 flex-1 justify-center text-base"
-                icon={<Printer className="size-4" />}
+                icon={<PrinterIcon className="size-4" />}
                 onClick={() => setPrintRequest((n) => n + 1)}
               >
                 Print receipt
@@ -478,7 +478,7 @@ export function PaymentSheet({
                       size="xs"
                       variant="quiet"
                       aria-label={`Remove ${t.label}`}
-                      icon={<X className="size-3" />}
+                      icon={<XIcon className="size-3" />}
                       disabled={busy}
                       onClick={() => {
                         setEntries((list) => list.filter((e) => e.id !== entry?.id));
@@ -586,7 +586,7 @@ export function PaymentSheet({
             <Btn
               variant="quiet"
               className="min-h-10 self-start pointer-coarse:min-h-11"
-              icon={<StickyNote className="size-3.5" />}
+              icon={<StickyNoteIcon className="size-3.5" />}
               onClick={() => setNotesOpen(true)}
             >
               Note on the sale

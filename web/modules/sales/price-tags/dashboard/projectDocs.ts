@@ -1,3 +1,5 @@
+import { createRuntimeToken, type AppRuntime } from '@/lib/runtime/appRuntimeTypes';
+import { useAppRuntime } from '@/lib/runtime/RuntimeContext';
 import type { ProjectDoc } from '../types';
 import { loadProject } from '../store/persistence';
 
@@ -36,4 +38,18 @@ export function createDocCache(load: (id: string) => ProjectDoc | null, limit = 
   };
 }
 
-export const projectDocCache = createDocCache(loadProject);
+const PROJECT_DOC_STORE_TOKEN = createRuntimeToken<DocCache>('erp:price-tags:project-doc-store');
+
+export function getProjectDocCache(runtime: AppRuntime): DocCache {
+  return runtime.get(PROJECT_DOC_STORE_TOKEN, (rt) => {
+    const cache = createDocCache(loadProject);
+    rt.onAccountReset(() => {
+      cache.clear();
+    });
+    return cache;
+  });
+}
+
+export function useProjectDocCache(): DocCache {
+  return getProjectDocCache(useAppRuntime());
+}

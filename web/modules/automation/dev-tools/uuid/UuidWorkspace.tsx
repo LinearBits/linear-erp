@@ -1,5 +1,12 @@
 import { useCallback, useMemo, useState, type ComponentType } from 'react';
-import { Check, Dices, FileText, Keyboard, Puzzle, Search } from 'lucide-react';
+import {
+  CheckIcon,
+  DicesIcon,
+  FileTextIcon,
+  KeyboardIcon,
+  PuzzleIcon,
+  SearchIcon,
+} from 'lucide-react';
 import { APP_SHELL, defineBoard, type BoardOrder } from '../shared/board';
 import { CommandPalette } from '../shared/CommandPalette';
 import { ShortcutsDialog } from '../shared/ShortcutsDialog';
@@ -148,7 +155,7 @@ export default function UuidWorkspace({ Frame = BareFrame }: { readonly Frame?: 
         keyshortcuts="K"
         onClick={() => setPaletteOpen(true)}
       >
-        <Search size={16} />
+        <SearchIcon size={16} />
       </ToolIconButton>
       <ToolIconButton
         label="Copy a text summary of this identifier"
@@ -156,7 +163,7 @@ export default function UuidWorkspace({ Frame = BareFrame }: { readonly Frame?: 
         onClick={uuid.copySummary}
         className="max-[620px]:hidden"
       >
-        {copied === 'summary' ? <Check size={16} /> : <FileText size={16} />}
+        {copied === 'summary' ? <CheckIcon size={16} /> : <FileTextIcon size={16} />}
       </ToolIconButton>
       <ToolIconButton
         label="Show keyboard shortcuts"
@@ -165,7 +172,7 @@ export default function UuidWorkspace({ Frame = BareFrame }: { readonly Frame?: 
         onClick={() => setShortcutsOpen((value) => !value)}
         className="max-[620px]:hidden"
       >
-        <Keyboard size={16} />
+        <KeyboardIcon size={16} />
       </ToolIconButton>
       <ToolIconButton
         label={allDocked ? 'Scatter the puzzle pieces' : 'Snap the puzzle back together'}
@@ -174,10 +181,10 @@ export default function UuidWorkspace({ Frame = BareFrame }: { readonly Frame?: 
         keyshortcuts="A"
         tone={allDocked ? 'quiet' : 'accent'}
       >
-        <Puzzle size={16} />
+        <PuzzleIcon size={16} />
       </ToolIconButton>
       <ToolTextButton className="mint-button" tone="accent" onClick={() => mint()} keyshortcuts="N">
-        <Dices size={14} />
+        <DicesIcon size={14} />
         Mint
       </ToolTextButton>
     </ToolActions>

@@ -1,4 +1,4 @@
-import { Check } from 'lucide-react';
+import { CheckIcon } from 'lucide-react';
 import { cn, focusRing } from '@linearbits/sdk/ui';
 import type { ErpEntityAction, ErpEntityField, ErpEntitySurface, ErpRecord } from '@erp/kit/entity';
 import { recordStatus } from '@erp/kit/entity';
@@ -43,6 +43,7 @@ export function StatusPipeline({
         if (clickable) {
           return (
             <button
+              tabIndex={0}
               key={step.key}
               type="button"
               data-state={state}
@@ -50,7 +51,7 @@ export function StatusPipeline({
               title={`Move to ${step.label}`}
               className={cn('erp-pipeline__step', focusRing)}
             >
-              {isDone && <Check aria-hidden="true" className="size-3 shrink-0" />}
+              {isDone && <CheckIcon aria-hidden="true" className="size-3 shrink-0" />}
               <span>{step.label}</span>
             </button>
           );
@@ -63,7 +64,7 @@ export function StatusPipeline({
             aria-current={isCurrent ? 'step' : undefined}
             className="erp-pipeline__step"
           >
-            {isDone && <Check aria-hidden="true" className="size-3 shrink-0" />}
+            {isDone && <CheckIcon aria-hidden="true" className="size-3 shrink-0" />}
             <span>{step.label}</span>
           </span>
         );

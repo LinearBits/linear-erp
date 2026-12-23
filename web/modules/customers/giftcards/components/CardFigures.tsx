@@ -1,4 +1,4 @@
-import { Gift, Hourglass, Wallet } from 'lucide-react';
+import { GiftIcon, HourglassIcon, WalletIcon } from 'lucide-react';
 import { erpModulePath } from '@erp/erpPaths';
 import { formatCount, formatMoney } from '@erp/kit/format';
 import { useErpPrefsSlice } from '@erp/hooks/useErpPrefs';
@@ -51,7 +51,7 @@ export function CardFigures({
     <>
       {failed}
       <KpiStrip label="Gift card figures" busy={figures.loading}>
-        <StatTile label="Cards" value={formatCount(f.total)} icon={Gift} />
+        <StatTile label="Cards" value={formatCount(f.total)} icon={GiftIcon} />
         <StatTile
           label="Active"
           value={formatCount(f.active)}
@@ -62,7 +62,7 @@ export function CardFigures({
           label="Still owed"
           value={formatMoney(f.outstanding, currency)}
           hint={owedHint(f, currency)}
-          icon={Wallet}
+          icon={WalletIcon}
         />
         <StatTile label="Issued this month" value={formatCount(f.fresh)} />
         {f.expiredValue > 0 || f.recognizedValue > 0 ? (
@@ -71,7 +71,7 @@ export function CardFigures({
             value={formatMoney(f.recognizedValue, currency)}
             hint={expiredHint(f, currency)}
             tone={f.expiredValue > 0 ? 'warn' : 'neutral'}
-            icon={Hourglass}
+            icon={HourglassIcon}
           />
         ) : null}
       </KpiStrip>

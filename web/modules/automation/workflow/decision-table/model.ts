@@ -63,10 +63,8 @@ export interface DecisionTableStarter {
   readonly doc: DecisionTableDoc;
 }
 
-let rowSeq = 0;
 export function nextRuleId(): string {
-  rowSeq += 1;
-  return `rule_${Date.now().toString(36)}_${rowSeq}`;
+  return `rule_${crypto.randomUUID()}`;
 }
 
 export const CONDITION_OPS: readonly { readonly value: ConditionOp; readonly label: string }[] = [

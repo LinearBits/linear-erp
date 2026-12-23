@@ -2,7 +2,7 @@
  * @vitest-environment happy-dom
  */
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
-import { FileText, Package, Receipt, Truck, Users } from 'lucide-react';
+import { FileTextIcon, PackageIcon, ReceiptIcon, TruckIcon, UsersIcon } from 'lucide-react';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { SmartButtonsBar, type SmartButtonItem } from './SmartButtonsBar';
@@ -13,11 +13,11 @@ describe('SmartButtonsBar', () => {
   it('renders up to 4 inline smart buttons and places extras in overflow menu', () => {
     const onClick = vi.fn();
     const items: SmartButtonItem[] = [
-      { key: '1', icon: FileText, label: 'Invoices', value: 12, to: '/erp/sales/invoices' },
-      { key: '2', icon: Receipt, label: 'Payments', value: 4, onClick },
-      { key: '3', icon: Package, label: 'Shipments', value: 2, to: '/erp/inventory' },
-      { key: '4', icon: Truck, label: 'Deliveries', value: 1, to: '/erp/inventory/deliveries' },
-      { key: '5', icon: Users, label: 'Contacts', value: 9, to: '/erp/customers' },
+      { key: '1', icon: FileTextIcon, label: 'Invoices', value: 12, to: '/erp/sales/invoices' },
+      { key: '2', icon: ReceiptIcon, label: 'Payments', value: 4, onClick },
+      { key: '3', icon: PackageIcon, label: 'Shipments', value: 2, to: '/erp/inventory' },
+      { key: '4', icon: TruckIcon, label: 'Deliveries', value: 1, to: '/erp/inventory/deliveries' },
+      { key: '5', icon: UsersIcon, label: 'Contacts', value: 9, to: '/erp/customers' },
     ];
     render(
       <MemoryRouter>

@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { ChevronDown, Keyboard, Plus, ShieldCheck } from 'lucide-react';
+import { ChevronDownIcon, KeyboardIcon, PlusIcon, ShieldCheckIcon } from 'lucide-react';
 import {
   PopoverMenuPanel,
   popoverMenuItemClass,
@@ -61,17 +61,19 @@ export function ErpHeaderActions({ onOpenShortcuts }: { readonly onOpenShortcuts
     <div className="flex items-center gap-0.5">
       {waiting[0] && (
         <button
+          tabIndex={0}
           type="button"
           title={`Waiting for you: ${waiting.map((entry) => entry.label).join(', ')}`}
           onClick={() => navigateToAppUrl(waiting[0]!.href)}
           className={cn(BUTTON, 'text-ink')}
         >
-          <ShieldCheck aria-hidden="true" className="size-3.5 text-accent" />
+          <ShieldCheckIcon aria-hidden="true" className="size-3.5 text-accent" />
           {formatCount(total)} waiting
         </button>
       )}
       {creates.length > 0 && (
         <button
+          tabIndex={0}
           ref={menu.anchorRef}
           type="button"
           aria-haspopup="menu"
@@ -81,12 +83,13 @@ export function ErpHeaderActions({ onOpenShortcuts }: { readonly onOpenShortcuts
           onClick={menu.toggle}
           className={BUTTON}
         >
-          <Plus aria-hidden="true" className="size-3.5" />
+          <PlusIcon aria-hidden="true" className="size-3.5" />
           New
-          <ChevronDown aria-hidden="true" className="size-3" />
+          <ChevronDownIcon aria-hidden="true" className="size-3" />
         </button>
       )}
       <button
+        tabIndex={0}
         type="button"
         aria-label="Keyboard shortcuts"
         aria-keyshortcuts="?"
@@ -94,11 +97,12 @@ export function ErpHeaderActions({ onOpenShortcuts }: { readonly onOpenShortcuts
         onClick={onOpenShortcuts}
         className={BUTTON}
       >
-        <Keyboard aria-hidden="true" className="size-3.5" />
+        <KeyboardIcon aria-hidden="true" className="size-3.5" />
       </button>
       <PopoverMenuPanel menu={menu} role="menu" aria-label="Create a record" className="p-1">
         {creates.map((create) => (
           <button
+            tabIndex={0}
             key={create.href}
             type="button"
             role="menuitem"

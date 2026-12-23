@@ -1,4 +1,4 @@
-import { ArrowRight, Moon, Plus, Sun, Sunrise, Upload } from 'lucide-react';
+import { ArrowRightIcon, MoonIcon, PlusIcon, SunIcon, SunriseIcon, UploadIcon } from 'lucide-react';
 import { formatDateTime } from '@erp/kit/format';
 import type { ProjectSettings, ProjectSummary } from '../types';
 import { tooltipProps } from '../components/app/useTooltip';
@@ -8,7 +8,8 @@ import { HeroArt } from './HeroArt';
 
 function GreetingIcon({ hour }: { hour: number }) {
   const greeting = greetingFor(hour);
-  const Icon = greeting === 'Good morning' ? Sunrise : greeting === 'Good afternoon' ? Sun : Moon;
+  const Icon =
+    greeting === 'Good morning' ? SunriseIcon : greeting === 'Good afternoon' ? SunIcon : MoonIcon;
   return <Icon size={15} strokeWidth={2} aria-hidden="true" />;
 }
 
@@ -49,7 +50,7 @@ export function DashboardHero({
             aria-keyshortcuts="N"
             {...appLink('templates')}
           >
-            <Plus size={16} strokeWidth={2.4} aria-hidden="true" />
+            <PlusIcon size={16} strokeWidth={2.4} aria-hidden="true" />
             New design
             <kbd className="dash-cta__kbd" aria-hidden="true">
               N
@@ -60,6 +61,7 @@ export function DashboardHero({
               type="button"
               className="button dash-cta dash-cta--secondary"
               onClick={() => onOpenProject(lastProject.id)}
+              tabIndex={0}
               {...tooltipProps(`Open “${lastProject.name}” in the studio`)}
             >
               <span className="dash-cta__label">
@@ -68,15 +70,21 @@ export function DashboardHero({
                   {lastProject.name}
                 </span>
               </span>
-              <ArrowRight size={16} strokeWidth={2.2} aria-hidden="true" className="pt-flip-rtl" />
+              <ArrowRightIcon
+                size={16}
+                strokeWidth={2.2}
+                aria-hidden="true"
+                className="pt-flip-rtl"
+              />
             </button>
           ) : (
             <button
+              tabIndex={0}
               type="button"
               className="button dash-cta dash-cta--secondary"
               onClick={onImport}
             >
-              <Upload size={15} strokeWidth={2.2} aria-hidden="true" />
+              <UploadIcon size={15} strokeWidth={2.2} aria-hidden="true" />
               Import a project file
             </button>
           )}

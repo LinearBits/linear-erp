@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { Trash2, TriangleAlert, X } from 'lucide-react';
+import { Trash2Icon, TriangleAlertIcon, XIcon } from 'lucide-react';
 import { Btn, chromeText, cn, Field, focusRing, RADIUS_CTRL, TextInput } from '@linearbits/sdk/ui';
 import { KIND_TITLES } from '../lib/graph';
 import type { WorkflowEdge, WorkflowNode } from '../lib/types';
@@ -40,6 +40,7 @@ export function InspectorAside({
 function CloseButton({ label, onClose }: { readonly label: string; readonly onClose: () => void }) {
   return (
     <button
+      tabIndex={0}
       type="button"
       aria-label={label}
       onClick={onClose}
@@ -49,7 +50,7 @@ function CloseButton({ label, onClose }: { readonly label: string; readonly onCl
         'grid size-7 shrink-0 place-items-center text-ink3 hover:bg-panel2 hover:text-ink',
       )}
     >
-      <X aria-hidden="true" className="size-3.5" />
+      <XIcon aria-hidden="true" className="size-3.5" />
     </button>
   );
 }
@@ -138,7 +139,7 @@ export function StepInspector({
           <Btn
             variant="danger"
             size="xs"
-            icon={<Trash2 aria-hidden="true" className="size-3.5" />}
+            icon={<Trash2Icon aria-hidden="true" className="size-3.5" />}
             aria-label="Delete step"
             onClick={onDelete}
           />
@@ -230,6 +231,7 @@ export function WorkflowPanel({
             {issues.map((issue, index) => (
               <li key={`${issue.nodeId ?? ''}:${index}`}>
                 <button
+                  tabIndex={!issue.nodeId ? -1 : 0}
                   type="button"
                   disabled={!issue.nodeId}
                   onClick={() => issue.nodeId && onSelectStep(issue.nodeId)}
@@ -241,7 +243,7 @@ export function WorkflowPanel({
                     issue.severity === 'error' ? 'text-bad' : 'text-warn',
                   )}
                 >
-                  <TriangleAlert aria-hidden="true" className="mt-0.5 size-3.5 shrink-0" />
+                  <TriangleAlertIcon aria-hidden="true" className="mt-0.5 size-3.5 shrink-0" />
                   <span>{issue.message}</span>
                 </button>
               </li>

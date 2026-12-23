@@ -1,25 +1,19 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
-  CalendarCheck,
-  ChevronDown,
-  Gift,
-  PauseCircle,
-  Percent,
-  Sparkles,
-  Tag,
-  Trash2,
-  User,
-  UserPlus,
-  X,
+  CalendarCheckIcon,
+  GiftIcon,
+  PauseCircleIcon,
+  PercentIcon,
+  TagIcon,
+  Trash2Icon,
+  XIcon,
 } from 'lucide-react';
-import { Btn, chromeText, cn, EmptyState, Field, focusRing, TextInput } from '@linearbits/sdk/ui';
-import { countOf } from '@erp/kit/format';
-import { RefPicker } from '@erp/components/RefPicker';
-import { discountBadge, type CartDiscount, type CartLine, type CartTotals } from '../lib/cart';
+import { Btn, chromeText, cn, EmptyState, TextInput } from '@linearbits/sdk/ui';
+import type { CartDiscount, CartLine, CartTotals } from '../lib/cart';
 import type { PriceEstimate } from '../lib/useTillPricing';
 import type { PadKey } from '../lib/keypad';
 import type { AppliedPromotionMatch } from '../lib/posApi';
-import { POINTS_NOT_REDEEMABLE, pointsRedeemable } from '../lib/tender';
+import { CartCustomerHeader, CartTotalsSummary, OrderAction } from './CartPanelParts';
 import { CustomerQuickCreateSheet } from './CustomerQuickCreateSheet';
 import { GiftCardCartLine } from './GiftCardSale';
 import { OrderLine, type LineEdit } from './OrderLine';
@@ -27,55 +21,6 @@ import { OrderPay, type PayWith } from './OrderPay';
 import type { TillLoyalty } from './PaymentSheet';
 
 const BOTH = { cash: true, card: true } as const;
-
-function OrderAction({
-  label,
-  icon,
-  active,
-  title,
-  shortcut,
-  disabled = false,
-  onClick,
-}: {
-  readonly label: string;
-  readonly icon: ReactNode;
-  /** Whether the order already carries one; undefined for a plain action. */
-  readonly active?: boolean | undefined;
-  readonly title?: string | undefined;
-  readonly shortcut?: string | undefined;
-  readonly disabled?: boolean | undefined;
-  readonly onClick: () => void;
-}) {
-  return (
-    <button
-      type="button"
-      disabled={disabled}
-      title={title}
-      aria-keyshortcuts={shortcut}
-      onClick={onClick}
-      className={cn(
-        chromeText.xs,
-        focusRing,
-        'flex min-h-11 min-w-0 flex-1 touch-manipulation flex-col items-center justify-center gap-1 rounded-[var(--radius)] border px-1 py-1 font-medium transition-colors disabled:opacity-40 motion-reduce:transition-none',
-        active
-          ? 'border-[var(--eh-ink)] bg-[var(--eh-soft)] text-[var(--eh-ink)]'
-          : 'border-edge bg-panel text-ink2 enabled:hover:border-[var(--eh-ink)] enabled:hover:text-ink',
-      )}
-    >
-      {icon}
-      <span className="max-w-full truncate">{label}</span>
-    </button>
-  );
-}
-
-function Figure({ label, value }: { readonly label: string; readonly value: string }) {
-  return (
-    <div className="flex items-baseline gap-1.5">
-      <dt className="text-ink3">{label}</dt>
-      <dd className="m-0 tabular-nums text-ink2">{value}</dd>
-    </div>
-  );
-}
 
 /**
  * The order being rung up: customer, lines, discounts, and totals, then the
@@ -244,119 +189,21 @@ export function CartPanel({
 
   return (
     <section aria-label="Sale" className="flex min-h-0 flex-1 flex-col">
-      <div className="flex shrink-0 flex-col gap-2 border-b border-edge p-3">
-        {customerOpen || Boolean(customerId) ? (
-          <Field label="Customer">
-            <div className="flex items-center gap-1.5">
-              <div className="min-w-0 flex-1">
-                <RefPicker
-                  entity="Customer"
-                  name="customer_id"
-                  value={customerId}
-                  onChange={onCustomer}
-                  inputRef={customerInput}
-                  placeholder="Walk-in customer"
-                />
-              </div>
-              <Btn
-                size="sm"
-                variant="quiet"
-                icon={<UserPlus className="size-3.5" />}
-                title="Create a new customer"
-                aria-label="New customer"
-                onClick={() => setCreatingCustomer(true)}
-              >
-                New
-              </Btn>
-              {!customerId && (
-                <button
-                  type="button"
-                  onClick={toggleCustomerPicker}
-                  aria-label="Collapse customer picker"
-                  className={cn(
-                    focusRing,
-                    'grid size-7 shrink-0 place-items-center rounded text-ink3 hover:bg-panel2 hover:text-ink pointer-coarse:size-11',
-                  )}
-                >
-                  <X aria-hidden="true" className="size-3.5" />
-                </button>
-              )}
-            </div>
-          </Field>
-        ) : (
-          <div className="flex items-center justify-between gap-1.5 rounded-[var(--radius)] border border-edge ps-2.5">
-            <button
-              type="button"
-              ref={customerTrigger}
-              onClick={toggleCustomerPicker}
-              aria-expanded={false}
-              className={cn(
-                chromeText.sm,
-                focusRing,
-                'inline-flex min-h-10 min-w-0 flex-1 items-center gap-2 rounded text-start font-medium text-ink pointer-coarse:min-h-11',
-              )}
-            >
-              <User aria-hidden="true" className="size-4 shrink-0 text-ink3" />
-              <span className="truncate">Walk-in customer</span>
-              <ChevronDown aria-hidden="true" className="ms-auto size-3.5 shrink-0 text-ink3" />
-            </button>
-            <Btn
-              size="sm"
-              variant="quiet"
-              icon={<UserPlus className="size-3.5" />}
-              title="Create a new customer"
-              aria-label="New customer"
-              onClick={() => setCreatingCustomer(true)}
-            >
-              New
-            </Btn>
-          </div>
-        )}
-        {(exempt || loyalty || storeCreditBalance > 0) && (
-          <p className={cn(chromeText.xs, 'flex flex-wrap items-center gap-x-3 gap-y-1 text-ink3')}>
-            {exempt && <span>Tax exempt: no tax is charged.</span>}
-            {loyalty && (
-              <span className="inline-flex items-center gap-1 text-[var(--eh-ink)]">
-                <Sparkles aria-hidden="true" className="size-3" />
-                {countOf(loyalty.points, 'point')}
-                {loyalty.tier ? ` · ${loyalty.tier}` : ''}
-                {loyalty.points > 0
-                  ? pointsRedeemable(loyalty.rate)
-                    ? ` · worth ${money(loyalty.points * loyalty.rate)}`
-                    : ` · ${POINTS_NOT_REDEEMABLE}`
-                  : ''}
-              </span>
-            )}
-            {storeCreditBalance > 0 && (
-              <span className="rounded bg-[var(--eh-soft)] px-1.5 py-0.5 font-medium text-[var(--eh-ink)] tabular-nums">
-                Credit {money(storeCreditBalance)}
-              </span>
-            )}
-          </p>
-        )}
-        {exchangeCredit && (
-          <div
-            className={cn(
-              chromeText.xs,
-              'flex items-center justify-between gap-2 rounded-[var(--radius)] border border-edge bg-well px-2.5 py-1.5 text-ink',
-            )}
-          >
-            <span>
-              Exchange credit from <strong>{exchangeCredit.returnNumber}</strong>:{' '}
-              <strong className="erp-num">{money(exchangeCredit.amount)}</strong>
-            </span>
-            {onClearExchange && (
-              <Btn
-                size="xs"
-                variant="quiet"
-                icon={<X className="size-3" />}
-                aria-label="Remove exchange credit"
-                onClick={onClearExchange}
-              />
-            )}
-          </div>
-        )}
-      </div>
+      <CartCustomerHeader
+        customerOpen={customerOpen}
+        customerId={customerId}
+        customerInput={customerInput}
+        customerTrigger={customerTrigger}
+        exempt={exempt}
+        loyalty={loyalty}
+        storeCreditBalance={storeCreditBalance}
+        exchangeCredit={exchangeCredit}
+        money={money}
+        onCustomer={onCustomer}
+        onTogglePicker={toggleCustomerPicker}
+        onNewCustomer={() => setCreatingCustomer(true)}
+        onClearExchange={onClearExchange}
+      />
       {empty ? (
         <div className="grid min-h-0 flex-1 place-items-center overflow-y-auto p-3">
           <EmptyState
@@ -427,7 +274,7 @@ export function CartPanel({
         <div role="group" aria-label="Order actions" className="flex gap-1.5">
           <OrderAction
             label="Discount"
-            icon={<Percent aria-hidden="true" className="size-4" />}
+            icon={<PercentIcon aria-hidden="true" className="size-4" />}
             title="Discount the whole order"
             active={cartDiscount ? true : undefined}
             disabled={empty}
@@ -436,7 +283,7 @@ export function CartPanel({
           {onCoupon && (
             <OrderAction
               label="Coupon"
-              icon={<Tag aria-hidden="true" className="size-4" />}
+              icon={<TagIcon aria-hidden="true" className="size-4" />}
               active={couponCode ? true : undefined}
               disabled={empty}
               onClick={() => setCouponOpen((open) => !open)}
@@ -445,7 +292,7 @@ export function CartPanel({
           {onGiftCard && (
             <OrderAction
               label="Gift card"
-              icon={<Gift aria-hidden="true" className="size-4" />}
+              icon={<GiftIcon aria-hidden="true" className="size-4" />}
               title={giftCardBlocked ?? 'Sell or top up a gift card'}
               disabled={!!giftCardBlocked}
               onClick={onGiftCard}
@@ -454,14 +301,14 @@ export function CartPanel({
           {onBooking && (
             <OrderAction
               label="Booking"
-              icon={<CalendarCheck aria-hidden="true" className="size-4" />}
+              icon={<CalendarCheckIcon aria-hidden="true" className="size-4" />}
               title="Charge one of this customer's bookings"
               onClick={onBooking}
             />
           )}
           <OrderAction
             label="Park"
-            icon={<PauseCircle aria-hidden="true" className="size-4" />}
+            icon={<PauseCircleIcon aria-hidden="true" className="size-4" />}
             title="Park this order and serve the next shopper (F4)"
             shortcut="F4"
             disabled={empty}
@@ -469,7 +316,7 @@ export function CartPanel({
           />
           <OrderAction
             label="Clear"
-            icon={<Trash2 aria-hidden="true" className="size-4" />}
+            icon={<Trash2Icon aria-hidden="true" className="size-4" />}
             disabled={empty}
             onClick={onClear}
           />
@@ -496,7 +343,7 @@ export function CartPanel({
               <Btn
                 variant="quiet"
                 aria-label="Clear coupon"
-                icon={<X className="size-3.5" />}
+                icon={<XIcon className="size-3.5" />}
                 onClick={() => {
                   setCouponDraft('');
                   setCouponOpen(false);
@@ -516,7 +363,7 @@ export function CartPanel({
                   'inline-flex items-center gap-1 rounded bg-[var(--eh-soft)] px-2 py-0.5 font-medium text-[var(--eh-ink)]',
                 )}
               >
-                <Tag aria-hidden="true" className="size-3" />
+                <TagIcon aria-hidden="true" className="size-3" />
                 {p.promotion_name || p.coupon_code || 'Promo'} (−{money(p.discount)})
               </span>
             ))}
@@ -528,48 +375,14 @@ export function CartPanel({
           </p>
         )}
         {!empty && (
-          <div
-            aria-busy={updating || !settled || undefined}
-            className={cn((updating || !settled) && 'opacity-60')}
-          >
-            <dl className={cn(chromeText.xs, 'm-0 flex flex-wrap gap-x-4 gap-y-0.5')}>
-              <Figure label="Subtotal" value={shown ? money(shown.subtotal) : '…'} />
-              {shown && shown.lineDiscounts > 0 && (
-                <Figure label="Line discounts" value={`−${money(shown.lineDiscounts)}`} />
-              )}
-              {shown && cartDiscount && shown.cartDiscount > 0 && (
-                <Figure
-                  label={`Discount ${cartDiscount.kind === 'percent' ? discountBadge(cartDiscount, money) : ''}`.trim()}
-                  value={`−${money(shown.cartDiscount)}`}
-                />
-              )}
-              {shown && (shown.promoDiscount ?? 0) > 0 && (
-                <Figure label="Promotions" value={`−${money(shown.promoDiscount ?? 0)}`} />
-              )}
-              <Figure
-                label={pricesIncludeTax ? 'Tax included' : 'Tax'}
-                value={shown ? money(shown.tax) : '…'}
-              />
-            </dl>
-            <p className="m-0 flex items-baseline justify-between gap-3">
-              <span className={cn(chromeText.title, 'text-ink')}>
-                Total
-                <span
-                  aria-hidden="true"
-                  className={cn(
-                    chromeText.xs,
-                    'ms-2 font-normal text-ink3 transition-opacity motion-reduce:transition-none',
-                    updating ? 'opacity-100 delay-150' : 'opacity-0',
-                  )}
-                >
-                  updating…
-                </span>
-              </span>
-              <strong className="text-2xl leading-tight font-semibold tabular-nums text-ink">
-                {shown ? money(shown.total) : '…'}
-              </strong>
-            </p>
-          </div>
+          <CartTotalsSummary
+            shown={shown}
+            settled={settled}
+            updating={updating}
+            cartDiscount={cartDiscount}
+            pricesIncludeTax={pricesIncludeTax}
+            money={money}
+          />
         )}
         <OrderPay
           total={

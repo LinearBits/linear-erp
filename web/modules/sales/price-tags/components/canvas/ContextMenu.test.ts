@@ -1,5 +1,7 @@
 import { readStudioCss } from '../../test/studioCss';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { createAppRuntime } from '@/lib/runtime/createAppRuntime';
+import type { AppRuntime } from '@/lib/runtime/appRuntimeTypes';
 import {
   activeContextMenu,
   closeContextMenu,
@@ -33,6 +35,7 @@ describe('menuFocusTarget', () => {
 });
 
 describe('openContextMenu', () => {
+  let runtime: AppRuntime;
   const request = (label: string): ContextMenuRequest => ({
     x: 10,
     y: 20,
@@ -42,8 +45,12 @@ describe('openContextMenu', () => {
   const focusOn = (element: unknown) =>
     vi.stubGlobal('document', { activeElement: element, body: {} });
 
+  beforeEach(() => {
+    runtime = createAppRuntime();
+  });
+
   afterEach(() => {
-    closeContextMenu();
+    closeContextMenu(runtime);
     vi.unstubAllGlobals();
   });
 
@@ -52,42 +59,42 @@ describe('openContextMenu', () => {
     const opener = new FakeElement();
     focusOn(opener);
 
-    openContextMenu(request('Price element'));
-    expect(activeContextMenu()?.returnFocus).toBe(opener);
+    openContextMenu(request('Price element'), runtime);
+    expect(activeContextMenu(runtime)?.returnFocus).toBe(opener);
   });
 
   it('keeps the first opener when one menu replaces another', () => {
     vi.stubGlobal('HTMLElement', FakeElement);
     const opener = new FakeElement();
     focusOn(opener);
-    openContextMenu(request('Price element'));
+    openContextMenu(request('Price element'), runtime);
 
     focusOn(new FakeElement());
-    openContextMenu(request('Flyer design'));
-    expect(activeContextMenu()?.label).toBe('Flyer design');
-    expect(activeContextMenu()?.returnFocus).toBe(opener);
+    openContextMenu(request('Flyer design'), runtime);
+    expect(activeContextMenu(runtime)?.label).toBe('Flyer design');
+    expect(activeContextMenu(runtime)?.returnFocus).toBe(opener);
 
-    closeContextMenu();
+    closeContextMenu(runtime);
     const next = new FakeElement();
     focusOn(next);
-    openContextMenu(request('Flyer design'));
-    expect(activeContextMenu()?.returnFocus).toBe(next);
+    openContextMenu(request('Flyer design'), runtime);
+    expect(activeContextMenu(runtime)?.returnFocus).toBe(next);
   });
 
   it('records no opener without a DOM or a focused element', () => {
-    openContextMenu(request('Price element'));
-    expect(activeContextMenu()?.returnFocus).toBeNull();
+    openContextMenu(request('Price element'), runtime);
+    expect(activeContextMenu(runtime)?.returnFocus).toBeNull();
 
-    closeContextMenu();
+    closeContextMenu(runtime);
     vi.stubGlobal('HTMLElement', FakeElement);
     focusOn(null);
-    openContextMenu(request('Price element'));
-    expect(activeContextMenu()?.returnFocus).toBeNull();
+    openContextMenu(request('Price element'), runtime);
+    expect(activeContextMenu(runtime)?.returnFocus).toBeNull();
   });
 
   it('ignores a request with no items', () => {
-    openContextMenu({ ...request('Empty'), items: [] });
-    expect(activeContextMenu()).toBeNull();
+    openContextMenu({ ...request('Empty'), items: [] }, runtime);
+    expect(activeContextMenu(runtime)).toBeNull();
   });
 });
 

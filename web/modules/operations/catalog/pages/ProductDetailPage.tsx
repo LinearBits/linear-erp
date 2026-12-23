@@ -1,5 +1,11 @@
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { ArrowLeft, Package, Pencil, SlidersHorizontal, Tag } from 'lucide-react';
+import {
+  ArrowLeftIcon,
+  PackageIcon,
+  PencilIcon,
+  SlidersHorizontalIcon,
+  TagIcon,
+} from 'lucide-react';
 import { chromeText, cn, focusRing, Skeleton } from '@linearbits/sdk/ui';
 import { erpModulePath } from '@erp/erpPaths';
 import { labelFields, pickRecordLabel } from '@erp/kit/entity';
@@ -149,7 +155,7 @@ export default function ProductDetailPage() {
 
   if (product.error && !p) {
     return (
-      <ErpPage icon={Package} eyebrow="Catalog" title="Product">
+      <ErpPage icon={PackageIcon} eyebrow="Catalog" title="Product">
         <LoadFailed
           title="Could not load this product."
           error={product.error}
@@ -160,16 +166,16 @@ export default function ProductDetailPage() {
   }
   if (product.data === null) {
     return (
-      <ErpPage icon={Package} eyebrow="Catalog" title="Product not found">
+      <ErpPage icon={PackageIcon} eyebrow="Catalog" title="Product not found">
         <ErpEmpty
           className="py-3"
-          icon={<Package />}
+          icon={<PackageIcon />}
           title="This product was not found"
           hint="It may have been deleted, or belong to another company."
           action={
             <ButtonLink
               to={erpModulePath('catalog')}
-              icon={<ArrowLeft aria-hidden="true" className="size-3.5 rtl:-scale-x-100" />}
+              icon={<ArrowLeftIcon aria-hidden="true" className="size-3.5 rtl:-scale-x-100" />}
             >
               Back to the catalog
             </ButtonLink>
@@ -180,7 +186,7 @@ export default function ProductDetailPage() {
   }
   if (!p) {
     return (
-      <ErpPage icon={Package} eyebrow="Catalog" title="Product">
+      <ErpPage icon={PackageIcon} eyebrow="Catalog" title="Product">
         <ErpStack>
           <Skeleton className="h-24" ariaLabel="Loading the product" />
           <KpiStripSkeleton count={6} />
@@ -215,7 +221,7 @@ export default function ProductDetailPage() {
 
   return (
     <ErpPage
-      icon={Package}
+      icon={PackageIcon}
       eyebrow="Catalog · Product"
       title={name}
       description={str(p['short_description']) || undefined}
@@ -225,21 +231,21 @@ export default function ProductDetailPage() {
           {can('product:edit') && (
             <ButtonLink
               to={`${erpModulePath('catalog', 'products')}?record=${encodeURIComponent(id)}`}
-              icon={<Pencil aria-hidden="true" className="size-3.5" />}
+              icon={<PencilIcon aria-hidden="true" className="size-3.5" />}
             >
               Edit
             </ButtonLink>
           )}
           <ButtonLink
             to={`${erpModulePath('catalog', 'labels')}?ids=${encodeURIComponent(id)}`}
-            icon={<Tag aria-hidden="true" className="size-3.5" />}
+            icon={<TagIcon aria-hidden="true" className="size-3.5" />}
           >
             Labels
           </ButtonLink>
           {stockVisible && can('stocklevel:edit') && (
             <ButtonLink
               to={erpModulePath('inventory', 'adjust')}
-              icon={<SlidersHorizontal aria-hidden="true" className="size-3.5" />}
+              icon={<SlidersHorizontalIcon aria-hidden="true" className="size-3.5" />}
             >
               Adjust stock
             </ButtonLink>
@@ -262,7 +268,7 @@ export default function ProductDetailPage() {
             'inline-flex w-fit items-center gap-1 text-ink3 hover:text-ink',
           )}
         >
-          <ArrowLeft aria-hidden="true" className="size-3.5 rtl:-scale-x-100" />
+          <ArrowLeftIcon aria-hidden="true" className="size-3.5 rtl:-scale-x-100" />
           Catalog
         </Link>
 

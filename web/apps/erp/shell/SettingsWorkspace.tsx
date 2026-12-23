@@ -1,6 +1,6 @@
 import { useMemo, useRef, useState, type FormEvent, type MouseEvent } from 'react';
 import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom';
-import { Building2, Search } from 'lucide-react';
+import { Building2Icon, SearchIcon } from 'lucide-react';
 import { hueForCategory } from '@linearbits/sdk';
 import { chromeText, cn, focusRing, InnerSideBarTitle, INPUT_CLS } from '@linearbits/sdk/ui';
 import { erpModulePath } from '@erp/erpPaths';
@@ -59,6 +59,7 @@ function SettingsSearch({ onSearch }: { readonly onSearch: (query: string) => vo
         onChange={(event) => setQuery(event.target.value)}
       />
       <button
+        tabIndex={0}
         type="submit"
         aria-label="Find settings"
         className={cn(
@@ -66,7 +67,7 @@ function SettingsSearch({ onSearch }: { readonly onSearch: (query: string) => vo
           'absolute inset-y-0 end-0 grid w-8 place-items-center text-ink3 hover:text-ink',
         )}
       >
-        <Search aria-hidden="true" className="size-3.5" />
+        <SearchIcon aria-hidden="true" className="size-3.5" />
       </button>
     </form>
   );
@@ -202,7 +203,7 @@ export function SettingsWorkspace() {
                       'flex w-full min-w-0 items-center gap-1.5 font-medium text-ink2',
                     )}
                   >
-                    <Building2 aria-hidden="true" className="size-3.5 shrink-0 text-ink3" />
+                    <Building2Icon aria-hidden="true" className="size-3.5 shrink-0 text-ink3" />
                     <span className="truncate" title={company.name}>
                       {company.name}
                     </span>

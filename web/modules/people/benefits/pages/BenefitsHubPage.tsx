@@ -1,5 +1,12 @@
 import { useMemo } from 'react';
-import { Building2, HeartHandshake, ShieldCheck, UserRound, Users, Wallet } from 'lucide-react';
+import {
+  Building2Icon,
+  HeartHandshakeIcon,
+  ShieldCheckIcon,
+  UserRoundIcon,
+  UsersIcon,
+  WalletIcon,
+} from 'lucide-react';
 import { chromeText, cn } from '@linearbits/sdk/ui';
 import { collectPages } from '@erp/kit/collectPages';
 import { countOf, formatCount, formatMoney } from '@erp/kit/format';
@@ -114,7 +121,7 @@ export default function BenefitsHubPage() {
 
   return (
     <ErpPage
-      icon={HeartHandshake}
+      icon={HeartHandshakeIcon}
       eyebrow="Benefits"
       title="Benefits hub"
       description="Who is covered by which plan, and what coverage costs each month per plan and per covered employee."
@@ -140,7 +147,7 @@ export default function BenefitsHubPage() {
               label="Active plans"
               value={formatCount(activePlans)}
               hint={`${formatCount(planRows.length)} in all`}
-              icon={ShieldCheck}
+              icon={ShieldCheckIcon}
               to={`${plansPath}?status=active`}
             />
             {canEnrollments && (
@@ -149,20 +156,20 @@ export default function BenefitsHubPage() {
                   label="Active enrollments"
                   value={formatCount(summary.activeEnrollments)}
                   hint={`${countOf(summary.employees, 'employee')} covered`}
-                  icon={Users}
+                  icon={UsersIcon}
                   to={`${enrollmentsPath}?status=active`}
                 />
                 <StatTile
                   label="Monthly cost"
                   value={money(summary.totalMonthly)}
                   hint="Employee and company share"
-                  icon={Wallet}
+                  icon={WalletIcon}
                 />
                 <StatTile
                   label="Company pays / month"
                   value={money(summary.employerMonthly)}
                   hint={`Employees pay ${money(summary.employeeMonthly)}`}
-                  icon={Building2}
+                  icon={Building2Icon}
                 />
                 <StatTile
                   label="Cost per employee"
@@ -172,7 +179,7 @@ export default function BenefitsHubPage() {
                       ? 'Nobody covered yet'
                       : `Company share ${money(summary.employerPerEmployee)} / month`
                   }
-                  icon={UserRound}
+                  icon={UserRoundIcon}
                 />
               </>
             )}
@@ -192,7 +199,7 @@ export default function BenefitsHubPage() {
         <ErpGrid as="nav" label="Benefits screens" min="18rem" fit>
           <HubLink
             to={plansPath}
-            icon={ShieldCheck}
+            icon={ShieldCheckIcon}
             title="Plans"
             hint="Medical, retirement, and other plans"
             meta={plans.data ? formatCount(planRows.length) : undefined}
@@ -200,7 +207,7 @@ export default function BenefitsHubPage() {
           {canEnrollments && (
             <HubLink
               to={enrollmentsPath}
-              icon={Users}
+              icon={UsersIcon}
               title="Enrollments"
               hint="Who is covered, at what level"
               meta={enrollments.data ? formatCount(summary.activeEnrollments) : undefined}

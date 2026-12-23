@@ -1,4 +1,4 @@
-import { Banknote, CreditCard, WalletCards } from 'lucide-react';
+import { BanknoteIcon, CreditCardIcon, WalletCardsIcon } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { chromeText, cn, focusRing } from '@linearbits/sdk/ui';
 import type { PadKey } from '../lib/keypad';
@@ -101,7 +101,7 @@ export function OrderPay({
           {...shared}
           label="Cash"
           detail={total}
-          icon={<Banknote aria-hidden="true" className="size-4 shrink-0" />}
+          icon={<BanknoteIcon aria-hidden="true" className="size-4 shrink-0" />}
           primary
           shortcut="F9"
           onClick={() => onPay('cash')}
@@ -112,7 +112,7 @@ export function OrderPay({
           {...shared}
           label="Card"
           detail={accepted.cash ? undefined : total}
-          icon={<CreditCard aria-hidden="true" className="size-4 shrink-0" />}
+          icon={<CreditCardIcon aria-hidden="true" className="size-4 shrink-0" />}
           primary={!accepted.cash}
           shortcut={accepted.cash ? undefined : 'F9'}
           onClick={() => onPay('card')}
@@ -121,7 +121,7 @@ export function OrderPay({
       <PayButton
         {...shared}
         label={quick ? 'Split or other' : 'Take payment'}
-        icon={<WalletCards aria-hidden="true" className="size-4 shrink-0 max-xl:hidden" />}
+        icon={<WalletCardsIcon aria-hidden="true" className="size-4 shrink-0 max-xl:hidden" />}
         primary={!quick}
         onClick={() => onPay()}
       />

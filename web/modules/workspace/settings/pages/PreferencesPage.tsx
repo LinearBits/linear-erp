@@ -1,6 +1,6 @@
 import { useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
-import { Columns3, Rows3, SlidersHorizontal, type LucideIcon } from 'lucide-react';
+import { Columns3Icon, Rows3Icon, SlidersHorizontalIcon, type LucideIcon } from 'lucide-react';
 import {
   chromeText,
   cn,
@@ -113,7 +113,7 @@ function ScreensPanel({ prefs }: { readonly prefs: ErpPrefs }) {
       padded
     >
       <ErpStack>
-        <ScreenControl icon={Rows3} label="Density">
+        <ScreenControl icon={Rows3Icon} label="Density">
           <Segments<ErpDensity>
             label="Density"
             options={DENSITY_OPTIONS}
@@ -121,7 +121,7 @@ function ScreensPanel({ prefs }: { readonly prefs: ErpPrefs }) {
             onChange={(density) => updateErpPrefs((p) => ({ ...p, density }))}
           />
         </ScreenControl>
-        <ScreenControl icon={Columns3} label="Page width">
+        <ScreenControl icon={Columns3Icon} label="Page width">
           <Segments<ErpContentWidth>
             label="Page width"
             options={WIDTH_OPTIONS}
@@ -283,7 +283,7 @@ export default function PreferencesPage() {
 
   return (
     <ErpPage
-      icon={SlidersHorizontal}
+      icon={SlidersHorizontalIcon}
       eyebrow="Settings"
       title="Preferences"
       description="Your language, date and currency formats, and how dense screens are. Only you see these."

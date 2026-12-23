@@ -1,15 +1,15 @@
 import { useMemo } from 'react';
 import {
-  Building2,
-  CalendarClock,
-  Coins,
-  Compass,
-  FilePlus2,
-  Layers,
-  ListOrdered,
-  TrendingDown,
-  Trash2,
-  Wallet,
+  Building2Icon,
+  CalendarClockIcon,
+  CoinsIcon,
+  CompassIcon,
+  FilePlus2Icon,
+  LayersIcon,
+  ListOrderedIcon,
+  TrendingDownIcon,
+  Trash2Icon,
+  WalletIcon,
 } from 'lucide-react';
 import { erpModulePath } from '@erp/erpPaths';
 import type { ErpRecord } from '@erp/kit/entity';
@@ -188,7 +188,7 @@ export default function AssetsHubPage() {
 
   return (
     <ErpPage
-      icon={Building2}
+      icon={Building2Icon}
       eyebrow="Fixed assets"
       title="Fixed assets"
       description="What the company owns for the long term, by type at cost and book value, and the depreciation that brings it down."
@@ -211,26 +211,26 @@ export default function AssetsHubPage() {
         ) : loadFailed ? null : (
           <KpiRow label="Fixed asset figures" busy={assets.loading}>
             <StatTile
-              icon={Building2}
+              icon={Building2Icon}
               label="In use"
               value={formatCount(summary.inUse)}
               hint={countOf(summary.categories.length, 'type')}
               to={`${erpModulePath('assets', 'register')}?status=active`}
             />
             <StatTile
-              icon={Coins}
+              icon={CoinsIcon}
               label="Cost"
               value={money(summary.cost)}
               hint="Assets in use, at purchase cost"
             />
             <StatTile
-              icon={Wallet}
+              icon={WalletIcon}
               label="Book value"
               value={money(summary.bookValue)}
               hint="Cost less depreciation"
             />
             <StatTile
-              icon={TrendingDown}
+              icon={TrendingDownIcon}
               label="Depreciated"
               value={money(summary.accumulated)}
               hint={
@@ -240,7 +240,7 @@ export default function AssetsHubPage() {
               }
             />
             <StatTile
-              icon={FilePlus2}
+              icon={FilePlus2Icon}
               label="To capitalise"
               value={formatCount(summary.drafts)}
               hint={`${formatCount(summary.disposed)} disposed`}
@@ -317,12 +317,12 @@ export default function AssetsHubPage() {
                 />
               )}
 
-              <ErpSection id="go-to" title="Go to" icon={Compass} padded>
+              <ErpSection id="go-to" title="Go to" icon={CompassIcon} padded>
                 <ErpGrid as="ul" min="15rem" fit label="Fixed asset screens">
                   <li>
                     <HubLink
                       to={erpModulePath('assets', 'register')}
-                      icon={ListOrdered}
+                      icon={ListOrderedIcon}
                       title="Asset register"
                       hint="Capitalise, edit, and write off assets"
                       meta={assets.data ? formatCount(summary.inUse + summary.drafts) : undefined}
@@ -331,7 +331,7 @@ export default function AssetsHubPage() {
                   <li>
                     <HubLink
                       to={erpModulePath('assets', 'categories')}
-                      icon={Layers}
+                      icon={LayersIcon}
                       title="Asset categories"
                       hint="Default methods and useful lives"
                     />
@@ -339,7 +339,7 @@ export default function AssetsHubPage() {
                   <li>
                     <HubLink
                       to={erpModulePath('assets', 'schedules')}
-                      icon={CalendarClock}
+                      icon={CalendarClockIcon}
                       title="Depreciation schedules"
                       hint="Activate and post schedules"
                       meta={activeSchedules === null ? undefined : formatCount(activeSchedules)}
@@ -348,7 +348,7 @@ export default function AssetsHubPage() {
                   <li>
                     <HubLink
                       to={erpModulePath('assets', 'depreciation')}
-                      icon={Trash2}
+                      icon={Trash2Icon}
                       title="Depreciation entries"
                       hint="Each month posted, with its journal"
                     />

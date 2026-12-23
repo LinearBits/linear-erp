@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Save, Sparkles } from 'lucide-react';
+import { SaveIcon, SparklesIcon } from 'lucide-react';
 import { Btn, chromeText, cn, Field, INPUT_CLS, TextArea, TextInput } from '@linearbits/sdk/ui';
 import { ErpStack, ErpToolbar } from '@erp/components/PageKit';
 import { Segments } from '@erp/components/Segments';
@@ -173,7 +173,7 @@ export function DecisionTableEditor({
             {onSave && (
               <Btn
                 variant="primary"
-                icon={<Save aria-hidden="true" className="size-3.5" />}
+                icon={<SaveIcon aria-hidden="true" className="size-3.5" />}
                 disabled={(busy && !saving) || !name.trim() || jsonError !== null}
                 loading={saving}
                 onClick={onSave}
@@ -187,7 +187,7 @@ export function DecisionTableEditor({
 
       <div className="flex flex-wrap items-center gap-1.5">
         <span className={cn(chromeText.xs, 'flex items-center gap-1 text-ink3')}>
-          <Sparkles className="size-3" aria-hidden="true" />
+          <SparklesIcon className="size-3" aria-hidden="true" />
           Starters:
         </span>
         {DECISION_TABLE_STARTERS.map((s) => (

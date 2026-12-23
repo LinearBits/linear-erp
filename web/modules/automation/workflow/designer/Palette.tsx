@@ -49,6 +49,7 @@ function Item({
   return (
     <li>
       <button
+        tabIndex={disabled ? -1 : 0}
         type="button"
         draggable={!disabled}
         disabled={disabled}

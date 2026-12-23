@@ -59,7 +59,7 @@ vi.mock('@erp/hooks/useErpSession', () => ({
 vi.mock('@erp/hooks/useRefLabels', () => ({ useRefLabels: () => new Map() }));
 vi.mock('@erp/components/RefPicker', () => ({
   RefPicker: ({ onChange }: { readonly onChange: (id: string) => void }) => (
-    <button type="button" onClick={() => onChange('c2')}>
+    <button tabIndex={0} type="button" onClick={() => onChange('c2')}>
       Pick another customer
     </button>
   ),

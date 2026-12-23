@@ -1,11 +1,11 @@
 import { useRef, useState } from 'react';
 import {
-  Bookmark as BookmarkIcon,
-  Check,
-  Copy,
-  History as HistoryIcon,
-  Plus,
-  Trash2,
+  BookmarkIcon as BookmarkIcon,
+  CheckIcon,
+  CopyIcon,
+  HistoryIcon as HistoryIcon,
+  PlusIcon,
+  Trash2Icon,
 } from 'lucide-react';
 import { ConfirmDialog } from '@linearbits/sdk/ui';
 import { focusLanding, useFocusRescue } from '@erp/components/focusRescue';
@@ -68,8 +68,8 @@ export function PinsPanel({
           enterKeyHint="done"
           onKeyDown={(event) => event.key === 'Enter' && onAdd()}
         />
-        <button className={SIDEBAR_BUTTON} type="button" onClick={onAdd}>
-          <Plus size={13} /> Pin
+        <button tabIndex={0} className={SIDEBAR_BUTTON} type="button" onClick={onAdd}>
+          <PlusIcon size={13} /> Pin
         </button>
       </div>
       <p className="mt-2 truncate font-mono text-[10px] text-ink3" title={current}>
@@ -82,6 +82,7 @@ export function PinsPanel({
         {pins.map((entry) => (
           <li key={entry.id} data-row-key={entry.id} className={ROW}>
             <button
+              tabIndex={0}
               className="min-w-0 flex-1 text-start"
               type="button"
               onClick={() => {
@@ -93,21 +94,23 @@ export function PinsPanel({
             </button>
             <div className="flex shrink-0 items-center gap-1">
               <button
+                tabIndex={0}
                 className="grid size-6 place-items-center rounded-md text-ink3 transition hover:text-[var(--eh-ink)]"
                 type="button"
                 onClick={() => onCopy(entry.uuid, `pin-${entry.id}`)}
                 aria-label={`Copy ${entry.label}`}
               >
-                {copied === `pin-${entry.id}` ? <Check size={13} /> : <Copy size={13} />}
+                {copied === `pin-${entry.id}` ? <CheckIcon size={13} /> : <CopyIcon size={13} />}
               </button>
               <button
+                tabIndex={0}
                 className={`grid size-6 place-items-center rounded-md text-ink3 transition hover:text-bad ${REVEAL}`}
                 type="button"
                 onClick={() => onRemove(entry.id)}
                 aria-label={`Remove ${entry.label}`}
                 data-remove
               >
-                <Trash2 size={13} />
+                <Trash2Icon size={13} />
               </button>
             </div>
           </li>
@@ -143,12 +146,13 @@ export function HistoryPanel({
           {history.length} of 100 kept
         </span>
         <button
+          tabIndex={!history.length ? -1 : 0}
           className={SIDEBAR_BUTTON}
           type="button"
           onClick={() => setConfirmClear(true)}
           disabled={!history.length}
         >
-          <Trash2 size={13} /> Clear
+          <Trash2Icon size={13} /> Clear
         </button>
       </div>
       <ConfirmDialog
@@ -172,6 +176,7 @@ export function HistoryPanel({
         {history.map((entry) => (
           <li key={entry.id} className={ROW}>
             <button
+              tabIndex={0}
               className="min-w-0 flex-1 text-start"
               type="button"
               onClick={() => {
@@ -186,12 +191,13 @@ export function HistoryPanel({
               </small>
             </button>
             <button
+              tabIndex={0}
               className={`grid size-6 shrink-0 place-items-center rounded-md text-ink3 transition hover:text-[var(--eh-ink)] ${REVEAL}`}
               type="button"
               onClick={() => onCopy(entry.uuid, `history-${entry.id}`)}
               aria-label="Copy this identifier"
             >
-              {copied === `history-${entry.id}` ? <Check size={13} /> : <Copy size={13} />}
+              {copied === `history-${entry.id}` ? <CheckIcon size={13} /> : <CopyIcon size={13} />}
             </button>
           </li>
         ))}

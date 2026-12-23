@@ -163,17 +163,36 @@ export function applyStyleClip<T extends LabelElement>(clip: StyleClip, target: 
   return sameValue(next, target) ? target : (next as T);
 }
 
-let clipboard: StyleClip | null = null;
+const STYLE_CLIPBOARD_KEY = 'lb.erp.price-tags.style-clipboard:v1';
 
 export function copyStyleToClipboard(element: LabelElement): StyleClip {
-  clipboard = extractStyle(element);
-  return clipboard;
+  const clip = extractStyle(element);
+  try {
+    if (typeof sessionStorage !== 'undefined') {
+      sessionStorage.setItem(STYLE_CLIPBOARD_KEY, JSON.stringify(clip));
+    }
+  } catch {
+    // Private mode or blocked storage: ignore.
+  }
+  return clip;
 }
 
 export function styleOnClipboard(): StyleClip | null {
-  return clipboard;
+  try {
+    if (typeof sessionStorage === 'undefined') return null;
+    const raw = sessionStorage.getItem(STYLE_CLIPBOARD_KEY);
+    return raw ? (JSON.parse(raw) as StyleClip) : null;
+  } catch {
+    return null;
+  }
 }
 
 export function clearStyleClipboard(): void {
-  clipboard = null;
+  try {
+    if (typeof sessionStorage !== 'undefined') {
+      sessionStorage.removeItem(STYLE_CLIPBOARD_KEY);
+    }
+  } catch {
+    // Private mode or blocked storage: ignore.
+  }
 }

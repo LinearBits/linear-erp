@@ -1,3 +1,4 @@
+import { createRuntimeToken, type AppRuntime } from '@/lib/runtime/appRuntimeTypes';
 import type { ErpRecord } from '@erp/kit/entity';
 
 /**
@@ -68,7 +69,13 @@ function hasIdb(): boolean {
   return typeof indexedDB !== 'undefined' && typeof indexedDB.open === 'function';
 }
 
-const memoryFallback = new Map<string, StoredSnapshot>();
+const POS_SNAPSHOT_MEMORY_TOKEN = createRuntimeToken<Map<string, StoredSnapshot>>(
+  'erp:pos-snapshot-memory',
+);
+
+function memoryFor(runtime?: AppRuntime): Map<string, StoredSnapshot> | undefined {
+  return runtime?.get(POS_SNAPSHOT_MEMORY_TOKEN, () => new Map());
+}
 
 function openSnapshotDb(): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {
@@ -84,7 +91,7 @@ function openSnapshotDb(): Promise<IDBDatabase> {
   });
 }
 
-async function readRecord(key: string): Promise<StoredSnapshot | null> {
+async function readRecord(key: string, runtime?: AppRuntime): Promise<StoredSnapshot | null> {
   if (hasIdb()) {
     let db: IDBDatabase | undefined;
     try {
@@ -102,15 +109,17 @@ async function readRecord(key: string): Promise<StoredSnapshot | null> {
       db?.close();
     }
   }
-  return memoryFallback.get(key) ?? null;
+  return memoryFor(runtime)?.get(key) ?? null;
 }
 
 /** Reads, changes and writes one record in a single transaction, so two updates never lose each other. */
 async function updateRecord(
   key: string,
   change: (existing: StoredSnapshot) => StoredSnapshot,
+  runtime?: AppRuntime,
 ): Promise<void> {
-  memoryFallback.set(key, change(memoryFallback.get(key) ?? { key }));
+  const memory = memoryFor(runtime);
+  if (memory) memory.set(key, change(memory.get(key) ?? { key }));
   if (!hasIdb()) return;
   let db: IDBDatabase | undefined;
   try {
@@ -123,7 +132,7 @@ async function updateRecord(
       read.onsuccess = () => {
         const next = change((read.result as StoredSnapshot | undefined) ?? { key });
         store.put(next);
-        memoryFallback.set(key, next);
+        memory?.set(key, next);
       };
       tx.oncomplete = () => resolve();
       tx.onerror = () => reject(tx.error ?? new Error('Failed to write POS snapshot.'));
@@ -139,8 +148,9 @@ async function updateRecord(
 export async function savePosSnapshotMeta(
   scope: PosSnapshotKey,
   meta: PosSnapshotMeta,
+  runtime?: AppRuntime,
 ): Promise<void> {
-  await updateRecord(scopeKey(scope), (existing) => ({ ...existing, meta }));
+  await updateRecord(scopeKey(scope), (existing) => ({ ...existing, meta }), runtime);
 }
 
 const EMPTY_CATALOG: PosSnapshotCatalog = {
@@ -168,45 +178,61 @@ function mergeById(
 export async function mergePosSnapshotCatalog(
   scope: PosSnapshotKey,
   partial: Partial<Omit<PosSnapshotCatalog, 'syncedAt' | 'completeAt'>>,
+  runtime?: AppRuntime,
 ): Promise<void> {
-  await updateRecord(scopeKey(scope), (existing) => {
-    const prev = existing.catalog ?? EMPTY_CATALOG;
-    return {
-      ...existing,
-      catalog: {
-        ...prev,
-        products: mergeById(prev.products, partial.products),
-        variants: mergeById(prev.variants, partial.variants),
-        categories:
-          partial.categories && partial.categories.length > 0
-            ? partial.categories
-            : prev.categories,
-        customers: mergeById(prev.customers, partial.customers),
-        syncedAt: new Date().toISOString(),
-      },
-    };
-  });
+  await updateRecord(
+    scopeKey(scope),
+    (existing) => {
+      const prev = existing.catalog ?? EMPTY_CATALOG;
+      return {
+        ...existing,
+        catalog: {
+          ...prev,
+          products: mergeById(prev.products, partial.products),
+          variants: mergeById(prev.variants, partial.variants),
+          categories:
+            partial.categories && partial.categories.length > 0
+              ? partial.categories
+              : prev.categories,
+          customers: mergeById(prev.customers, partial.customers),
+          syncedAt: new Date().toISOString(),
+        },
+      };
+    },
+    runtime,
+  );
 }
 
 /** Swaps in a catalog read whole, so what the shop stopped selling goes too. */
 export async function replacePosSnapshotCatalog(
   scope: PosSnapshotKey,
   whole: Pick<PosSnapshotCatalog, 'products' | 'variants' | 'categories'>,
+  runtime?: AppRuntime,
 ): Promise<void> {
   const now = new Date().toISOString();
-  await updateRecord(scopeKey(scope), (existing) => ({
-    ...existing,
-    catalog: { ...(existing.catalog ?? EMPTY_CATALOG), ...whole, syncedAt: now, completeAt: now },
-  }));
+  await updateRecord(
+    scopeKey(scope),
+    (existing) => ({
+      ...existing,
+      catalog: { ...(existing.catalog ?? EMPTY_CATALOG), ...whole, syncedAt: now, completeAt: now },
+    }),
+    runtime,
+  );
 }
 
-export async function readPosSnapshot(scope: PosSnapshotKey): Promise<StoredSnapshot | null> {
-  return readRecord(scopeKey(scope));
+export async function readPosSnapshot(
+  scope: PosSnapshotKey,
+  runtime?: AppRuntime,
+): Promise<StoredSnapshot | null> {
+  return readRecord(scopeKey(scope), runtime);
 }
 
-export async function clearPosSnapshot(scope: PosSnapshotKey): Promise<void> {
+export async function clearPosSnapshot(
+  scope: PosSnapshotKey,
+  runtime?: AppRuntime,
+): Promise<void> {
   const key = scopeKey(scope);
-  memoryFallback.delete(key);
+  memoryFor(runtime)?.delete(key);
   if (!hasIdb()) return;
   let db: IDBDatabase | undefined;
   try {
@@ -316,6 +342,6 @@ export function nextOfflineReceiptNumber(registerId: string, idempotencyKey: str
   return `OFF-${regShort}-${String(seq).padStart(4, '0')}-${keyShort}`;
 }
 
-export function resetPosSnapshotFallbackForTests(): void {
-  memoryFallback.clear();
+export function resetPosSnapshotFallbackForTests(runtime?: AppRuntime): void {
+  memoryFor(runtime)?.clear();
 }

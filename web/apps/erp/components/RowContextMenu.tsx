@@ -1,6 +1,15 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { Copy, Eye, Link2, Pencil, Trash2, Workflow, Zap, type LucideIcon } from 'lucide-react';
+import {
+  CopyIcon,
+  EyeIcon,
+  Link2Icon,
+  PencilIcon,
+  Trash2Icon,
+  WorkflowIcon,
+  ZapIcon,
+  type LucideIcon,
+} from 'lucide-react';
 import { chromeText, cn, focusRing, RADIUS_SHELL } from '@linearbits/sdk/ui';
 import type { ErpEntityAction, ErpRecord } from '@erp/kit/entity';
 
@@ -147,27 +156,27 @@ export function RowContextMenu({
   const { record } = state;
 
   const entries: MenuEntry[] = [
-    { id: 'open', label: 'Open details', icon: Eye, onSelect: () => onOpen(record) },
+    { id: 'open', label: 'Open details', icon: EyeIcon, onSelect: () => onOpen(record) },
     ...(canEdit
-      ? [{ id: 'edit', label: 'Edit', icon: Pencil, onSelect: () => onEdit(record) }]
+      ? [{ id: 'edit', label: 'Edit', icon: PencilIcon, onSelect: () => onEdit(record) }]
       : []),
     ...(canDuplicate
       ? [
           {
             id: 'duplicate',
             label: 'Duplicate',
-            icon: Copy,
+            icon: CopyIcon,
             onSelect: () => onDuplicate(record),
           },
         ]
       : []),
-    { id: 'copy-link', label: 'Copy link', icon: Link2, onSelect: () => onCopyLink(record) },
+    { id: 'copy-link', label: 'Copy link', icon: Link2Icon, onSelect: () => onCopyLink(record) },
     ...(typeof record.id === 'string'
       ? [
           {
             id: 'automations',
             label: 'Automations',
-            icon: Workflow,
+            icon: WorkflowIcon,
             onSelect: () => onAutomations(record),
           },
         ]
@@ -175,7 +184,7 @@ export function RowContextMenu({
     ...actions.map((action, index) => ({
       id: `action:${action.id}`,
       label: action.label,
-      icon: Zap,
+      icon: ZapIcon,
       danger: action.danger,
       dividerBefore: index === 0,
       onSelect: () => onRunAction(record, action),
@@ -185,7 +194,7 @@ export function RowContextMenu({
           {
             id: 'delete',
             label: 'Delete',
-            icon: Trash2,
+            icon: Trash2Icon,
             danger: true,
             dividerBefore: true,
             onSelect: () => onDelete(record),
@@ -221,6 +230,7 @@ export function RowContextMenu({
           <div key={entry.id}>
             {entry.dividerBefore && <div className="my-1 border-t border-border-muted" />}
             <button
+              tabIndex={0}
               type="button"
               role="menuitem"
               onClick={() => {

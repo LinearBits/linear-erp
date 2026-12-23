@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { ArrowRight, MailCheck, UserPlus } from 'lucide-react';
+import { ArrowRightIcon, MailCheckIcon, UserPlusIcon } from 'lucide-react';
 import { Btn, chromeText, cn, Notice, Skeleton, useToast } from '@linearbits/sdk/ui';
+import { useAppRuntime } from '@/lib/runtime/RuntimeContext';
 import { useAuthOptional } from '@/platform/session/authContext';
 import { openAuthDialog } from '@/platform/session/authDialogStore';
 import { ERP_PATHS } from '@erp/erpPaths';
@@ -48,7 +50,7 @@ const LINK_BUTTON_CLS =
 function WorkspacesLink() {
   return (
     <Link to={ERP_PATHS.workspaces} className={LINK_BUTTON_CLS}>
-      Open your workspaces <ArrowRight className="size-4" />
+      Open your workspaces <ArrowRightIcon className="size-4" />
     </Link>
   );
 }
@@ -110,27 +112,32 @@ function InviteForAccount({
   const toast = useToast();
   const auth = useAuthOptional();
   const email = auth?.profile?.email?.trim() ?? '';
+  const { queryClient } = useAppRuntime();
   const [attempt, setAttempt] = useState(0);
-  const [lookup, setLookup] = useState<InviteLookup>({ kind: 'loading' });
   const [joining, setJoining] = useState(false);
   const [joinError, setJoinError] = useState<string | null>(null);
 
+  const inviteQuery = useQuery(
+    {
+      queryKey: ['erp', 'invitation', token, attempt],
+      queryFn: ({ signal }) => fetchErpInvitationByToken(token, signal),
+      retry: false,
+    },
+    queryClient,
+  );
+  const missingInvite = inviteQuery.isSuccess && !inviteQuery.data;
+
   useEffect(() => {
-    const ctrl = new AbortController();
-    setLookup({ kind: 'loading' });
-    fetchErpInvitationByToken(token, ctrl.signal).then(
-      (invite) => {
-        if (ctrl.signal.aborted) return;
-        // A server without token lookups still lists the invitation in-app.
-        if (invite) setLookup({ kind: 'ready', invite });
-        else void navigate(ERP_PATHS.workspaces, { replace: true });
-      },
-      (error: unknown) => {
-        if (!ctrl.signal.aborted) setLookup({ kind: 'failed', error });
-      },
-    );
-    return () => ctrl.abort();
-  }, [token, attempt, navigate]);
+    if (missingInvite) {
+      void navigate(ERP_PATHS.workspaces, { replace: true });
+    }
+  }, [missingInvite, navigate]);
+
+  const lookup: InviteLookup = inviteQuery.isPending || missingInvite
+    ? { kind: 'loading' }
+    : inviteQuery.isError
+      ? { kind: 'failed', error: inviteQuery.error }
+      : { kind: 'ready', invite: inviteQuery.data! };
 
   const retry = () => setAttempt((n) => n + 1);
 
@@ -229,9 +236,12 @@ function InviteForAccount({
       // The invitation changed since the page loaded: show its new state.
       const status = erpInvitationErrorStatus(err);
       if (status === 'email_mismatch') {
-        setLookup({ kind: 'ready', invite: { ...invite, emailMatches: false } });
+        queryClient.setQueryData(['erp', 'invitation', token, attempt], {
+          ...invite,
+          emailMatches: false,
+        });
       } else if (status) {
-        setLookup({ kind: 'ready', invite: { ...invite, status } });
+        queryClient.setQueryData(['erp', 'invitation', token, attempt], { ...invite, status });
       } else {
         setJoinError(err instanceof Error ? err.message : 'Could not accept the invitation.');
       }
@@ -251,7 +261,7 @@ function InviteForAccount({
       <Btn
         variant="primary"
         disabled={joining}
-        icon={<ArrowRight className="size-3.5" />}
+        icon={<ArrowRightIcon className="size-3.5" />}
         onClick={() => void join()}
       >
         {joining
@@ -268,7 +278,11 @@ export function AcceptInvitePage() {
   const account = usePadAccountId();
 
   return (
-    <GuestAccessPanel icon={MailCheck} label="Workspace invitation" title="Accept your invitation">
+    <GuestAccessPanel
+      icon={MailCheckIcon}
+      label="Workspace invitation"
+      title="Accept your invitation"
+    >
       {!token ? (
         <Notice
           className="mt-4"
@@ -315,7 +329,7 @@ export function PublicCustomerSignupPage() {
 
   return (
     <GuestAccessPanel
-      icon={UserPlus}
+      icon={UserPlusIcon}
       label={company ? 'Customer account' : 'Get started'}
       title={company ? 'Create your customer account' : 'Create your LinearBits account'}
     >
@@ -350,7 +364,7 @@ export function PublicCustomerSignupPage() {
           />
           <div className="flex flex-wrap gap-2">
             <Link to={ERP_PATHS.workspaces} className={LINK_BUTTON_CLS}>
-              Open your workspaces <ArrowRight className="size-4" />
+              Open your workspaces <ArrowRightIcon className="size-4" />
             </Link>
             <Link
               to={ERP_PATHS.onboarding}

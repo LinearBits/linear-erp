@@ -1,5 +1,5 @@
 import { useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { ArrowLeft, ListFilter, X } from 'lucide-react';
+import { ArrowLeftIcon, ListFilterIcon, XIcon } from 'lucide-react';
 import { chromeText, cn, focusRing, INPUT_CLS, RADIUS_CTRL } from '@linearbits/sdk/ui';
 import type { ErpEntityField } from '@erp/kit/entity';
 import {
@@ -102,7 +102,7 @@ export function EntityFilterMenu({
     <ErpMenu
       label="Filter the list"
       align="start"
-      icon={<ListFilter aria-hidden="true" className="size-3.5" />}
+      icon={<ListFilterIcon aria-hidden="true" className="size-3.5" />}
       text={active ? `Filter · ${active}` : 'Filter'}
     >
       {(close) =>
@@ -114,6 +114,7 @@ export function EntityFilterMenu({
             className="flex w-64 flex-col gap-1"
           >
             <button
+              tabIndex={0}
               type="button"
               data-filter-focus="back"
               className={cn(ROW, 'text-ink3')}
@@ -122,7 +123,7 @@ export function EntityFilterMenu({
                 setPicking(null);
               }}
             >
-              <ArrowLeft aria-hidden="true" className="size-3.5" />
+              <ArrowLeftIcon aria-hidden="true" className="size-3.5" />
               {picking.label}
             </button>
             {picking.type === 'ref' && picking.refEntity ? (
@@ -154,6 +155,7 @@ export function EntityFilterMenu({
                   return (
                     <li key={option.value}>
                       <button
+                        tabIndex={0}
                         type="button"
                         aria-pressed={selected}
                         className={cn(ROW, selected && 'bg-[var(--eh-soft)] font-medium text-ink')}
@@ -219,6 +221,7 @@ export function EntityFilterMenu({
                 return (
                   <li key={field.key}>
                     <button
+                      tabIndex={0}
                       type="button"
                       data-filter-focus={field.key}
                       className={ROW}
@@ -309,6 +312,7 @@ export function EntityFilterChips({
                   {text}
                 </span>
                 <button
+                  tabIndex={0}
                   type="button"
                   aria-label={`Remove the ${field.label.toLowerCase()} filter`}
                   onClick={() => onChange(field.key, null)}
@@ -317,7 +321,7 @@ export function EntityFilterChips({
                     'grid size-5 place-items-center rounded text-ink3 hover:bg-surface-100 hover:text-ink',
                   )}
                 >
-                  <X aria-hidden="true" className="size-3" />
+                  <XIcon aria-hidden="true" className="size-3" />
                 </button>
               </span>
             </li>
@@ -326,6 +330,7 @@ export function EntityFilterChips({
         {active.length > 1 && (
           <li className="shrink-0">
             <button
+              tabIndex={0}
               type="button"
               onClick={onClear}
               className={cn(

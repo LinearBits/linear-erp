@@ -1,4 +1,6 @@
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { createAppRuntime } from '@/lib/runtime/createAppRuntime';
+import type { AppRuntime } from '@/lib/runtime/appRuntimeTypes';
 import { readFileSync } from 'node:fs';
 import { jsPDF } from 'jspdf';
 import type {
@@ -481,7 +483,11 @@ function kernedTexts(doc: jsPDF): KernedText[] {
 }
 
 describe('PDF kerning', () => {
-  afterEach(() => bindPdfKerning(undefined));
+  let runtime: AppRuntime;
+  beforeEach(() => {
+    runtime = createAppRuntime();
+  });
+  afterEach(() => bindPdfKerning(undefined, runtime));
 
   const TABLE: Record<string, number> = { TO: -0.05, AY: -0.07, AL: -0.04 };
   const kerning = (left: string, right: string) => TABLE[left + right] ?? 0;
@@ -497,10 +503,10 @@ describe('PDF kerning', () => {
   }
 
   it('moves each kerned pair as the screen does, in one text object, and centres the kerned line', () => {
-    bindPdfKerning(kerning);
+    bindPdfKerning(kerning, runtime);
     const doc = makeDoc();
     registerFaces(doc, 'inter');
-    drawLabel(doc, today(), 0, 0);
+    drawLabel(doc, today(), 0, 0, undefined, runtime);
     expect(textObjects(doc)).toEqual([]);
     const [shown, ...rest] = kernedTexts(doc);
     expect(rest).toEqual([]);
@@ -512,10 +518,10 @@ describe('PDF kerning', () => {
     expect(shown!.x).toBeCloseTo(50 - (width - 0.12 * emMm) / 2, 6);
 
     // The same glyphs in the same order as the unkerned string.
-    bindPdfKerning(null);
+    bindPdfKerning(null, runtime);
     const plain = makeDoc();
     registerFaces(plain, 'inter');
-    drawLabel(plain, today(), 0, 0);
+    drawLabel(plain, today(), 0, 0, undefined, runtime);
     const [whole, ...others] = textObjects(plain);
     expect(others).toEqual([]);
     expect(kernedTexts(plain)).toEqual([]);
@@ -524,7 +530,7 @@ describe('PDF kerning', () => {
   });
 
   it('tracks, outlines, shears, shadows and strikes a kerned run as before', () => {
-    bindPdfKerning(kerning);
+    bindPdfKerning(kerning, runtime);
     const doc = makeDoc();
     registerFaces(doc, 'oswald');
     drawLabel(
@@ -544,6 +550,8 @@ describe('PDF kerning', () => {
       }),
       0,
       0,
+      undefined,
+      runtime,
     );
     const content = pageContent(doc);
     const blocks = [...content.matchAll(/BT\n([\s\S]*?)\nET/g)].map((match) => match[1]);
@@ -584,8 +592,8 @@ describe('PDF kerning', () => {
   });
 
   it('leaves Arabic and right-to-left runs to their own shaping', () => {
-    bindPdfBidiEngine(jsPDF);
-    bindPdfKerning(() => -0.05);
+    bindPdfBidiEngine(jsPDF, runtime);
+    bindPdfKerning(() => -0.05, runtime);
     const doc = makeDoc();
     registerFaces(doc, 'cairo', 'inter');
     drawLabel(
@@ -598,14 +606,16 @@ describe('PDF kerning', () => {
       }),
       0,
       0,
+      undefined,
+      runtime,
     );
-    drawLabel(doc, today({ rtl: true }), 0, 30);
+    drawLabel(doc, today({ rtl: true }), 0, 30, undefined, runtime);
     expect(textObjects(doc)).toHaveLength(2);
     expect(kernedTexts(doc)).toEqual([]);
   });
 
   it('kerns a barcode caption and centres the kerned row', () => {
-    bindPdfKerning(kerning);
+    bindPdfKerning(kerning, runtime);
     const doc = makeDoc();
     registerFaces(doc, 'inter');
     drawLabel(
@@ -635,6 +645,8 @@ describe('PDF kerning', () => {
       },
       0,
       0,
+      undefined,
+      runtime,
     );
     const [shown, ...rest] = kernedTexts(doc);
     expect(rest).toEqual([]);

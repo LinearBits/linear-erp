@@ -1,5 +1,5 @@
 import { useId, useRef, useState } from 'react';
-import { Plus, Webhook } from 'lucide-react';
+import { PlusIcon, WebhookIcon } from 'lucide-react';
 import { Btn, Chip, chromeText, cn, useToast } from '@linearbits/sdk/ui';
 import { erpModulePath } from '@erp/erpPaths';
 import { formatCount, showingOf } from '@erp/kit/format';
@@ -197,7 +197,7 @@ export default function WebhooksPage() {
 
   return (
     <ErpPage
-      icon={Webhook}
+      icon={WebhookIcon}
       eyebrow="People and access"
       title="Webhooks"
       description="Addresses this company posts its events to, as they happen."
@@ -247,11 +247,15 @@ export default function WebhooksPage() {
                 loading={hooks.loading}
                 failed={Boolean(hooks.error)}
                 empty={{
-                  icon: <Webhook />,
+                  icon: <WebhookIcon />,
                   title: 'No webhooks yet',
                   hint: 'Add one to tell another system when a sale, payment, or stock change happens.',
                   action: (
-                    <Btn variant="primary" icon={<Plus className="size-3.5" />} onClick={openSheet}>
+                    <Btn
+                      variant="primary"
+                      icon={<PlusIcon className="size-3.5" />}
+                      onClick={openSheet}
+                    >
                       Add the first webhook
                     </Btn>
                   ),

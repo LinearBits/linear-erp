@@ -1,4 +1,4 @@
-import { BadgePercent, LayoutDashboard, SlidersHorizontal } from 'lucide-react';
+import { BadgePercentIcon, LayoutDashboardIcon, SlidersHorizontalIcon } from 'lucide-react';
 import { defineEntitySurface, type ErpFormPreset } from '@erp/kit/entity';
 import { defineModule } from '@linearbits/sdk';
 import { LIFECYCLE } from './actions';
@@ -61,7 +61,7 @@ export default defineModule({
   title: 'Promotions',
   description:
     'Automatic discounts at checkout: percentage, amount off, buy X get Y, and spend tiers.',
-  icon: BadgePercent,
+  icon: BadgePercentIcon,
   category: 'Sales',
   order: 20,
   pages: [
@@ -69,14 +69,14 @@ export default defineModule({
       path: '',
       title: 'Overview',
       permission: 'promotions:view',
-      icon: LayoutDashboard,
+      icon: LayoutDashboardIcon,
       load: () => import('./pages/PromotionsHubPage'),
     },
     {
       path: 'rules',
       title: 'Rules and targeting',
       permission: 'promotions:view',
-      icon: SlidersHorizontal,
+      icon: SlidersHorizontalIcon,
       nav: false,
       load: () => import('./pages/PromotionRulesPage'),
     },

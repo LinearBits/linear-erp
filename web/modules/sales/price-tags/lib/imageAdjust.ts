@@ -1,3 +1,4 @@
+import { memoizePure } from '@/lib/utils/pureMemo';
 import type { ImageAdjust } from '../types';
 
 const EPSILON = 1e-4;
@@ -180,7 +181,6 @@ export function canvasFilterWorks(): boolean {
   }
 }
 
-const bakeCache = new Map<string, Promise<string>>();
 const BAKE_CACHE_LIMIT = 48;
 
 function mimeFor(src: string): string {
@@ -223,15 +223,15 @@ async function bake(src: string, adjust: ImageAdjust): Promise<string> {
   return baked.startsWith('data:image/') ? baked : src;
 }
 
+const bakeMemo = memoizePure((key: string): Promise<string> => {
+  const sep = key.indexOf('|');
+  const src = key.slice(0, sep);
+  const adjust = JSON.parse(key.slice(sep + 1)) as ImageAdjust;
+  return bake(src, adjust).catch(() => src);
+}, BAKE_CACHE_LIMIT);
+
 /** Print cannot run CSS filters, so the adjusted pixels are baked up front. */
 export function bakeAdjustedImage(src: string, adjust?: ImageAdjust): Promise<string> {
   if (!src || !adjust || isNeutralAdjust(adjust)) return Promise.resolve(src);
-  const key = `${src}|${JSON.stringify(adjust)}`;
-  const cached = bakeCache.get(key);
-  if (cached) return cached;
-
-  const task = bake(src, adjust).catch(() => src);
-  if (bakeCache.size >= BAKE_CACHE_LIMIT) bakeCache.clear();
-  bakeCache.set(key, task);
-  return task;
+  return bakeMemo(`${src}|${JSON.stringify(adjust)}`);
 }

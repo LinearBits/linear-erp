@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Banknote } from 'lucide-react';
+import { BanknoteIcon } from 'lucide-react';
 import { erpModulePath } from '@erp/erpPaths';
 import { dayRangeLabel, isoDayOf, localIsoDay } from '@erp/kit/days';
 import type { ErpRecord } from '@erp/kit/entity';
@@ -114,7 +114,7 @@ export function PaySection({
                 ? `From the latest ${countOf(PAYSLIP_READ, 'payslip')}`
                 : countOf(totals.issued, 'issued payslip')
             }
-            icon={Banknote}
+            icon={BanknoteIcon}
           />
           <StatTile label={`Tax ${year}`} value={formatMoney(totals.tax, currency)} />
           <StatTile
@@ -169,7 +169,7 @@ export function PaySection({
                 )
               }
               empty={{
-                icon: <Banknote />,
+                icon: <BanknoteIcon />,
                 title: 'No payslips yet',
                 hint: 'Payslips appear once a payroll run includes this employee.',
               }}

@@ -1,5 +1,13 @@
 import { useCallback, useRef, useState, type ReactNode } from 'react';
-import { Banknote, CheckCircle2, CreditCard, Gift, Repeat, Sparkles, Wallet } from 'lucide-react';
+import {
+  BanknoteIcon,
+  CheckCircle2Icon,
+  CreditCardIcon,
+  GiftIcon,
+  RepeatIcon,
+  SparklesIcon,
+  WalletIcon,
+} from 'lucide-react';
 import { Btn, chromeText, cn, Field, TextInput } from '@linearbits/sdk/ui';
 import { formatMoney } from '@erp/kit/format';
 import { ErpFormError } from '@erp/components/ErpFormError';
@@ -19,12 +27,12 @@ export type { SaleReceipt };
 export type Method = 'cash' | 'card' | 'gift_card' | 'loyalty' | 'store_credit' | 'exchange_credit';
 
 export const METHOD_ICON: Readonly<Record<Method, ReactNode>> = {
-  cash: <Banknote className="size-3.5" />,
-  card: <CreditCard className="size-3.5" />,
-  gift_card: <Gift className="size-3.5" />,
-  loyalty: <Sparkles className="size-3.5" />,
-  store_credit: <Wallet className="size-3.5" />,
-  exchange_credit: <Repeat className="size-3.5" />,
+  cash: <BanknoteIcon className="size-3.5" />,
+  card: <CreditCardIcon className="size-3.5" />,
+  gift_card: <GiftIcon className="size-3.5" />,
+  loyalty: <SparklesIcon className="size-3.5" />,
+  store_credit: <WalletIcon className="size-3.5" />,
+  exchange_credit: <RepeatIcon className="size-3.5" />,
 };
 
 export type TipSelection = 0 | 10 | 15 | 20 | 'custom';
@@ -78,9 +86,8 @@ export function TipPicker({
   );
 }
 
-let entrySeq = 0;
 /** A fresh id for a tender on the sale (one per added payment). */
-export const nextTenderId = () => `t${(entrySeq += 1)}`;
+export const nextTenderId = () => `t-${crypto.randomUUID()}`;
 
 function Row({
   label,
@@ -162,7 +169,7 @@ export function ReceiptView({
         className="flex flex-wrap items-center gap-x-4 gap-y-1 rounded-[var(--radius)] border border-good/40 bg-goodbg px-4 py-3 text-good"
       >
         <span className={cn(chromeText.sm, 'inline-flex items-center gap-2 font-medium')}>
-          <CheckCircle2 aria-hidden="true" className="size-4" />
+          <CheckCircle2Icon aria-hidden="true" className="size-4" />
           {receipt.offline
             ? `Saved offline (${receipt.invoiceNumber || 'Pending sync'})`
             : `Sale ${receipt.invoiceNumber || 'booked'}`}

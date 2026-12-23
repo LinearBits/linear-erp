@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useSyncExternalStore } from 'react';
 import { createModuleStateStore } from '@/lib/persistence/moduleState';
+import { createRuntimeToken, type AppRuntime } from '@/lib/runtime/appRuntimeTypes';
+import { useAppRuntime } from '@/lib/runtime/RuntimeContext';
 import { currentAccountSession, subscribeAccountSession } from '@/lib/session/accountSession';
 import { useErpSession } from '@erp/hooks/useErpSession';
 import {
@@ -17,14 +19,34 @@ function cloudPivotKey(tenantId: string, companyId: string): string {
   return `pivots.${tenantId || 'personal'}.${companyId || 'default'}`;
 }
 
-/**
- * The viewer's saved pivots for the open workspace and company, kept in this
- * browser. Tabs stay in step through the `storage` event.
- */
+interface SavedPivotsStore {
+  readonly cache: Map<string, { raw: string | null; list: readonly SavedPivot[] }>;
+  readonly listeners: Set<() => void>;
+  listeningStorage: boolean;
+  readonly onStorage: (event: StorageEvent) => void;
+}
 
 const NONE: readonly SavedPivot[] = [];
-const cache = new Map<string, { raw: string | null; list: readonly SavedPivot[] }>();
-const listeners = new Set<() => void>();
+const SAVED_PIVOTS_TOKEN = createRuntimeToken<SavedPivotsStore>('erp:saved-pivots');
+
+function getStore(runtime: AppRuntime): SavedPivotsStore {
+  return runtime.get(SAVED_PIVOTS_TOKEN, (rt) => {
+    const store: SavedPivotsStore = {
+      cache: new Map(),
+      listeners: new Set(),
+      listeningStorage: false,
+      onStorage: (event: StorageEvent) => {
+        if (!event.key?.startsWith(SAVED_PIVOTS_PREFIX)) return;
+        for (const listener of store.listeners) listener();
+      },
+    };
+    rt.onAccountReset(() => {
+      store.cache.clear();
+      for (const listener of store.listeners) listener();
+    });
+    return store;
+  });
+}
 
 function readStored(key: string): string | null {
   try {
@@ -34,41 +56,25 @@ function readStored(key: string): string | null {
   }
 }
 
-function snapshot(key: string): readonly SavedPivot[] {
+function snapshot(store: SavedPivotsStore, key: string): readonly SavedPivot[] {
   const raw = readStored(key);
-  const hit = cache.get(key);
+  const hit = store.cache.get(key);
   if (hit && hit.raw === raw) return hit.list;
   const list = parseSavedPivots(raw);
-  cache.set(key, { raw, list });
+  store.cache.set(key, { raw, list });
   return list;
 }
 
-let listeningStorage = false;
-
-function handleStorageEvent(event: StorageEvent): void {
-  if (!event.key?.startsWith(SAVED_PIVOTS_PREFIX)) return;
-  for (const listener of listeners) listener();
-}
-
-function subscribe(listener: () => void) {
-  listeners.add(listener);
-  if (!listeningStorage && typeof window !== 'undefined') {
-    window.addEventListener('storage', handleStorageEvent);
-    listeningStorage = true;
-  }
-  return () => {
-    listeners.delete(listener);
-    if (listeners.size === 0 && listeningStorage && typeof window !== 'undefined') {
-      window.removeEventListener('storage', handleStorageEvent);
-      listeningStorage = false;
-    }
-  };
-}
-
+/**
+ * The viewer's saved pivots for the open workspace and company, kept in this
+ * browser. Tabs stay in step through the `storage` event.
+ */
 export function useSavedPivots(): readonly [
   readonly SavedPivot[],
   (change: (list: readonly SavedPivot[]) => readonly SavedPivot[]) => void,
 ] {
+  const runtime = useAppRuntime();
+  const store = getStore(runtime);
   const session = useErpSession();
   const accountId = useSyncExternalStore(
     subscribeAccountSession,
@@ -87,7 +93,7 @@ export function useSavedPivots(): readonly [
         typeof remote === 'string' ? remote : JSON.stringify(remote),
       );
       if (remoteList.length === 0) return;
-      const localList = snapshot(targetKey);
+      const localList = snapshot(store, targetKey);
       const byId = new Map<string, SavedPivot>();
       for (const item of [...remoteList, ...localList]) {
         const prev = byId.get(item.id);
@@ -100,34 +106,52 @@ export function useSavedPivots(): readonly [
       if (raw === readStored(targetKey)) return;
       try {
         window.localStorage.setItem(targetKey, raw);
-        cache.set(targetKey, { raw, list: merged });
+        store.cache.set(targetKey, { raw, list: merged });
       } catch {
-        cache.set(targetKey, { raw: readStored(targetKey), list: merged });
+        store.cache.set(targetKey, { raw: readStored(targetKey), list: merged });
       }
-      for (const listener of listeners) listener();
+      for (const listener of store.listeners) listener();
     });
-  }, [cloudKey, tenantId, companyId]);
+  }, [store, cloudKey, tenantId, companyId]);
+
+  const subscribe = useCallback(
+    (listener: () => void) => {
+      store.listeners.add(listener);
+      if (!store.listeningStorage && typeof window !== 'undefined') {
+        window.addEventListener('storage', store.onStorage);
+        store.listeningStorage = true;
+      }
+      return () => {
+        store.listeners.delete(listener);
+        if (store.listeners.size === 0 && store.listeningStorage && typeof window !== 'undefined') {
+          window.removeEventListener('storage', store.onStorage);
+          store.listeningStorage = false;
+        }
+      };
+    },
+    [store],
+  );
 
   const list = useSyncExternalStore(
     subscribe,
-    () => snapshot(key),
+    () => snapshot(store, key),
     () => NONE,
   );
   const update = useCallback(
     (change: (list: readonly SavedPivot[]) => readonly SavedPivot[]) => {
-      const next = change(snapshot(key));
+      const next = change(snapshot(store, key));
       const raw = serializeSavedPivots(next);
       try {
         window.localStorage.setItem(key, raw);
-        cache.set(key, { raw, list: next });
+        store.cache.set(key, { raw, list: next });
       } catch {
         // Private mode or a full quota: keep the change for this tab only.
-        cache.set(key, { raw: readStored(key), list: next });
+        store.cache.set(key, { raw: readStored(key), list: next });
       }
       stateStore.scheduleWrite(cloudKey, next);
-      for (const listener of listeners) listener();
+      for (const listener of store.listeners) listener();
     },
-    [key, cloudKey],
+    [store, key, cloudKey],
   );
   return [list, update] as const;
 }

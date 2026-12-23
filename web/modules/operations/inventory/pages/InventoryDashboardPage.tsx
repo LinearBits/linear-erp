@@ -1,18 +1,18 @@
 import { useState } from 'react';
 import {
-  Activity,
-  AlertTriangle,
-  Boxes,
-  Calculator,
-  CalendarClock,
-  ClipboardCheck,
-  Grid3x3,
-  PackageOpen,
-  PackagePlus,
-  Receipt,
-  ArrowLeftRight,
-  SlidersHorizontal,
-  TrendingUp,
+  ActivityIcon,
+  AlertTriangleIcon,
+  BoxesIcon,
+  CalculatorIcon,
+  CalendarClockIcon,
+  ClipboardCheckIcon,
+  Grid3x3Icon,
+  PackageOpenIcon,
+  PackagePlusIcon,
+  ReceiptIcon,
+  ArrowLeftRightIcon,
+  SlidersHorizontalIcon,
+  TrendingUpIcon,
   type LucideIcon,
 } from 'lucide-react';
 import {
@@ -69,42 +69,52 @@ const QUICK_LINKS: readonly {
   readonly icon: LucideIcon;
   readonly permission: string;
 }[] = [
-  { path: 'matrix', label: 'Stock by warehouse', icon: Grid3x3, permission: 'stocklevel:view' },
-  { path: 'count', label: 'Count stock', icon: ClipboardCheck, permission: 'stockcount:create' },
-  { path: 'flow', label: 'Stock flow', icon: Activity, permission: 'stockmovement:view' },
-  { path: 'expiry', label: 'Expiry', icon: CalendarClock, permission: 'batch:view' },
-  { path: 'adjust', label: 'Adjust stock', icon: SlidersHorizontal, permission: 'stocklevel:edit' },
+  { path: 'matrix', label: 'Stock by warehouse', icon: Grid3x3Icon, permission: 'stocklevel:view' },
+  {
+    path: 'count',
+    label: 'Count stock',
+    icon: ClipboardCheckIcon,
+    permission: 'stockcount:create',
+  },
+  { path: 'flow', label: 'Stock flow', icon: ActivityIcon, permission: 'stockmovement:view' },
+  { path: 'expiry', label: 'Expiry', icon: CalendarClockIcon, permission: 'batch:view' },
+  {
+    path: 'adjust',
+    label: 'Adjust stock',
+    icon: SlidersHorizontalIcon,
+    permission: 'stocklevel:edit',
+  },
   {
     path: 'new-transfer',
     label: 'New transfer',
-    icon: ArrowLeftRight,
+    icon: ArrowLeftRightIcon,
     permission: 'stocktransfer:create',
   },
   {
     path: 'receive',
     label: 'Receive an order',
-    icon: PackageOpen,
+    icon: PackageOpenIcon,
     permission: 'purchaseorder:receive',
   },
   {
     path: 'quick-receive',
     label: 'Receive without an order',
-    icon: PackagePlus,
+    icon: PackagePlusIcon,
     permission: 'stocklevel:edit',
   },
   {
     path: 'valuation',
     label: 'Stock valuation',
-    icon: Calculator,
+    icon: CalculatorIcon,
     permission: 'inventory_reports:view',
   },
   {
     path: 'cogs',
     label: 'Cost of goods sold',
-    icon: TrendingUp,
+    icon: TrendingUpIcon,
     permission: 'inventory_reports:view',
   },
-  { path: 'landed-costs', label: 'Landed costs', icon: Receipt, permission: 'landedcost:view' },
+  { path: 'landed-costs', label: 'Landed costs', icon: ReceiptIcon, permission: 'landedcost:view' },
 ];
 
 /** `/erp/inventory`: stock value, what is running low, and how stock moved (linear-erp inventory hub). */
@@ -157,7 +167,7 @@ export default function InventoryDashboardPage() {
 
   return (
     <ErpPage
-      icon={Boxes}
+      icon={BoxesIcon}
       eyebrow="Inventory"
       title="Inventory"
       description="What your stock is worth, what is running low, and how stock moved in and out."
@@ -289,6 +299,7 @@ export default function InventoryDashboardPage() {
             actions={
               links.length > 4 ? (
                 <button
+                  tabIndex={0}
                   type="button"
                   aria-expanded={allShortcutsOpen}
                   onClick={() => setAllShortcutsOpen(!allShortcutsOpen)}
@@ -374,7 +385,7 @@ export default function InventoryDashboardPage() {
           ) : (
             <ErpSection title="Stock in and out">
               <EmptyState
-                icon={<AlertTriangle />}
+                icon={<AlertTriangleIcon />}
                 title="Your role cannot read the stock ledger"
                 hint="Ask a workspace admin for stock movement access."
               />

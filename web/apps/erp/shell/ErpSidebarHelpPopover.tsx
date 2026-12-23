@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useId, useRef, useState, type KeyboardEvent } from 'react';
 import { createPortal } from 'react-dom';
-import { CircleHelp, Compass, Info, Building2 } from 'lucide-react';
+import { CircleHelpIcon, CompassIcon, InfoIcon, Building2Icon } from 'lucide-react';
 import { chromeText, cn, focusRing, RADIUS_CTRL, SidebarTooltip } from '@linearbits/sdk/ui';
 import { useAnchoredPopover } from '@linearbits/design/ui/useAnchoredPopover';
 import { navigateToAppUrl } from '@/lib/navigation/appRoute';
@@ -9,7 +9,7 @@ import { useNavRegistry } from '@/shell/navRegistryContext';
 interface HelpAction {
   readonly id: string;
   readonly label: string;
-  readonly icon: typeof Info;
+  readonly icon: typeof InfoIcon;
   readonly onSelect: () => void;
 }
 
@@ -72,7 +72,7 @@ export function ErpSidebarHelpPopover({
           {
             id: 'help',
             label: 'Help center',
-            icon: Compass,
+            icon: CompassIcon,
             onSelect: () => {
               navigateToAppUrl('/help');
               onNavigate?.();
@@ -81,7 +81,7 @@ export function ErpSidebarHelpPopover({
           {
             id: 'about',
             label: 'About',
-            icon: Info,
+            icon: InfoIcon,
             onSelect: () => {
               navigateToAppUrl('/about');
               onNavigate?.();
@@ -90,7 +90,7 @@ export function ErpSidebarHelpPopover({
           {
             id: 'company',
             label: 'Company',
-            icon: Building2,
+            icon: Building2Icon,
             onSelect: () => {
               navigateToAppUrl('/company');
               onNavigate?.();
@@ -176,6 +176,7 @@ export function ErpSidebarHelpPopover({
           const Icon = action.icon;
           return (
             <button
+              tabIndex={0}
               key={action.id}
               type="button"
               role="menuitem"
@@ -202,6 +203,7 @@ export function ErpSidebarHelpPopover({
     <>
       <SidebarTooltip label="Help & support" enabled={showTooltips && !open}>
         <button
+          tabIndex={0}
           ref={triggerRef}
           type="button"
           aria-label="Help & support"
@@ -228,7 +230,7 @@ export function ErpSidebarHelpPopover({
             open && 'bg-surface-200 text-ink',
           )}
         >
-          <CircleHelp aria-hidden="true" className="size-4 shrink-0" strokeWidth={1.65} />
+          <CircleHelpIcon aria-hidden="true" className="size-4 shrink-0" strokeWidth={1.65} />
           {!collapsed && <span className={cn(chromeText.xs, 'font-medium')}>Help</span>}
         </button>
       </SidebarTooltip>

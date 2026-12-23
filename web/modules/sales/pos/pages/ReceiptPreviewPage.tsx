@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import { Pencil, Printer, ReceiptText } from 'lucide-react';
+import { PencilIcon, PrinterIcon, ReceiptTextIcon } from 'lucide-react';
 import { Btn, chromeText, cn, EmptyState, focusRing, Skeleton } from '@linearbits/sdk/ui';
 import { erpModulePath } from '@erp/erpPaths';
 import { pickRecordLabel } from '@erp/kit/entity';
@@ -55,7 +55,7 @@ export default function ReceiptPreviewPage() {
 
   return (
     <ErpPage
-      icon={ReceiptText}
+      icon={ReceiptTextIcon}
       eyebrow="Point of sale"
       title="Receipt preview"
       description="How each receipt template prints, on a sample sale. Checkout prints the active default."
@@ -74,7 +74,7 @@ export default function ReceiptPreviewPage() {
             <ButtonLink
               to={`${erpModulePath('pos', 'receipt-templates')}?record=${encodeURIComponent(id)}`}
               variant="ghost"
-              icon={<Pencil className="size-3.5" />}
+              icon={<PencilIcon className="size-3.5" />}
             >
               Edit template
             </ButtonLink>
@@ -107,7 +107,7 @@ export default function ReceiptPreviewPage() {
           ) : rows.length === 0 ? (
             <EmptyState
               className="py-6"
-              icon={<ReceiptText />}
+              icon={<ReceiptTextIcon />}
               title="No receipt template yet"
               hint="Checkout prints its built-in receipt until you add one."
               action={
@@ -127,6 +127,7 @@ export default function ReceiptPreviewPage() {
               {rows.map((t) => (
                 <li key={String(t.id)}>
                   <button
+                    tabIndex={0}
                     type="button"
                     aria-pressed={t.id === id}
                     onClick={() => setTemplate(String(t.id))}
@@ -176,7 +177,7 @@ export default function ReceiptPreviewPage() {
               <Btn
                 size="xs"
                 variant="ghost"
-                icon={<Printer className="size-3" />}
+                icon={<PrinterIcon className="size-3" />}
                 onClick={() => frame.current?.contentWindow?.print()}
               >
                 Test print
@@ -187,7 +188,7 @@ export default function ReceiptPreviewPage() {
           {!id ? (
             <EmptyState
               className="py-8"
-              icon={<ReceiptText />}
+              icon={<ReceiptTextIcon />}
               title={templates.loading ? 'Loading the templates' : 'Choose a template'}
               hint="Its sample receipt prints here as checkout would print it."
             />

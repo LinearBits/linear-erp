@@ -1,14 +1,14 @@
 import { useEffect, useMemo, useState } from 'react';
 import {
-  AlarmClock,
-  CalendarClock,
-  ChartPie,
-  CirclePause,
-  Layers,
-  Plus,
-  Repeat,
-  TrendingDown,
-  Wallet,
+  AlarmClockIcon,
+  CalendarClockIcon,
+  ChartPieIcon,
+  CirclePauseIcon,
+  LayersIcon,
+  PlusIcon,
+  RepeatIcon,
+  TrendingDownIcon,
+  WalletIcon,
 } from 'lucide-react';
 import { Btn, chromeText, cn, EmptyState, Skeleton, useToast } from '@linearbits/sdk/ui';
 import { erpModulePath } from '@erp/erpPaths';
@@ -154,7 +154,7 @@ export default function SubscriptionsHubPage() {
 
   return (
     <ErpPage
-      icon={Repeat}
+      icon={RepeatIcon}
       eyebrow="Subscriptions"
       title="Subscriptions"
       description="Recurring revenue, renewals coming up, and who paused or left."
@@ -185,34 +185,34 @@ export default function SubscriptionsHubPage() {
               label="Monthly recurring"
               value={money(mrr)}
               hint={`${money(mrr, 12)} a year`}
-              icon={Wallet}
+              icon={WalletIcon}
               tone="good"
             />
             <StatTile
               label="Active"
               value={formatCount(counts.active)}
               hint={`${formatCount(counts.pending)} waiting to start`}
-              icon={Repeat}
+              icon={RepeatIcon}
               to={`${list}?status=active`}
             />
             <StatTile
               label="Overdue"
               value={formatCount(counts.overdue)}
-              icon={AlarmClock}
+              icon={AlarmClockIcon}
               tone={counts.overdue > 0 ? 'bad' : 'neutral'}
               to={`${list}?status=overdue`}
             />
             <StatTile
               label="Paused"
               value={formatCount(counts.paused)}
-              icon={CirclePause}
+              icon={CirclePauseIcon}
               to={`${list}?status=paused`}
             />
             <StatTile
               label="Churn, 30 days"
               value={churn === null ? '—' : formatPercent(churn * 100)}
               hint={`${formatCount(left.length)} cancelled · ${money(lostMrr)}/mo lost`}
-              icon={TrendingDown}
+              icon={TrendingDownIcon}
               tone={left.length > 0 ? 'warn' : 'neutral'}
               to={`${list}?status=cancelled`}
             />
@@ -222,7 +222,7 @@ export default function SubscriptionsHubPage() {
         )}
 
         {counts && (
-          <ErpSection title="By status" icon={ChartPie} padded>
+          <ErpSection title="By status" icon={ChartPieIcon} padded>
             <StatusMix
               label="Subscriptions by status"
               parts={STATUSES.map((status) => {
@@ -259,7 +259,7 @@ export default function SubscriptionsHubPage() {
               <ErpSection
                 id="renewals"
                 title={`Renewing in the next ${horizonDays} days`}
-                icon={CalendarClock}
+                icon={CalendarClockIcon}
                 count={data.data ? due.length : undefined}
                 resetKeys={[horizonDays]}
                 landmark
@@ -282,7 +282,7 @@ export default function SubscriptionsHubPage() {
                   empty={
                     <EmptyState
                       className="py-5"
-                      icon={<CalendarClock />}
+                      icon={<CalendarClockIcon />}
                       title={`Nothing renews in ${horizonPhrase}`}
                       action={
                         horizonDays !== '30' && (
@@ -300,7 +300,7 @@ export default function SubscriptionsHubPage() {
 
               <ErpSection
                 title="Overdue"
-                icon={AlarmClock}
+                icon={AlarmClockIcon}
                 count={counts?.overdue}
                 landmark
                 actions={<SeeAll to={`${list}?status=overdue`}>All overdue</SeeAll>}
@@ -314,7 +314,7 @@ export default function SubscriptionsHubPage() {
                   empty={
                     <EmptyState
                       className="py-5"
-                      icon={<AlarmClock />}
+                      icon={<AlarmClockIcon />}
                       title="Nobody is behind on payment"
                     />
                   }
@@ -331,7 +331,7 @@ export default function SubscriptionsHubPage() {
 
               <ErpSection
                 title="Paused"
-                icon={CirclePause}
+                icon={CirclePauseIcon}
                 count={counts?.paused}
                 landmark
                 actions={<SeeAll to={`${list}?status=paused`}>All paused</SeeAll>}
@@ -345,7 +345,7 @@ export default function SubscriptionsHubPage() {
                   empty={
                     <EmptyState
                       className="py-5"
-                      icon={<CirclePause />}
+                      icon={<CirclePauseIcon />}
                       title="No paused subscriptions"
                     />
                   }
@@ -356,7 +356,7 @@ export default function SubscriptionsHubPage() {
 
               <ErpSection
                 title="Recurring revenue by plan"
-                icon={Layers}
+                icon={LayersIcon}
                 count={data.data ? plans.length : undefined}
                 actions={<SeeAll to={erpModulePath('subscriptions', 'plans')}>Plans</SeeAll>}
                 padded
@@ -366,7 +366,7 @@ export default function SubscriptionsHubPage() {
                 ) : plans.length === 0 ? (
                   <EmptyState
                     className="py-3"
-                    icon={<Layers />}
+                    icon={<LayersIcon />}
                     title="No subscriptions bill yet"
                     hint="Revenue per plan shows once a subscription is active."
                     action={
@@ -374,7 +374,7 @@ export default function SubscriptionsHubPage() {
                         <ButtonLink
                           to={`${list}?new=1`}
                           size="xs"
-                          icon={<Plus className="size-3" />}
+                          icon={<PlusIcon className="size-3" />}
                         >
                           New subscription
                         </ButtonLink>

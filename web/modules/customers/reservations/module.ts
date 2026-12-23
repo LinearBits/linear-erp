@@ -1,4 +1,4 @@
-import { Armchair, LayoutGrid } from 'lucide-react';
+import { ArmchairIcon, LayoutGridIcon } from 'lucide-react';
 import { defineEntitySurface } from '@erp/kit/entity';
 import { defineModule } from '@linearbits/sdk';
 import { RESERVATION_ACTIONS, RESERVATION_STATUS } from './statuses';
@@ -19,7 +19,7 @@ export default defineModule({
   suite: 'crm-ops',
   title: 'Reservations',
   description: 'Table bookings, the floor they fill, and the areas and tables the floor has.',
-  icon: Armchair,
+  icon: ArmchairIcon,
   category: 'Customers',
   order: 40,
   backendModules: ['reservations'],
@@ -27,7 +27,7 @@ export default defineModule({
     {
       path: '',
       title: 'Floor plan',
-      icon: LayoutGrid,
+      icon: LayoutGridIcon,
       permission: 'reservations:view',
       load: () => import('./pages/FloorPage'),
     },

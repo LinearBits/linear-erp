@@ -2,7 +2,7 @@
  * @vitest-environment happy-dom
  */
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { FileText } from 'lucide-react';
+import { FileTextIcon } from 'lucide-react';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { defineEntitySurface, type EntityAction } from '@linearbits/sdk';
@@ -83,7 +83,7 @@ const surface = defineEntitySurface({
 function renderPage() {
   return render(
     <MemoryRouter>
-      <EntityTablePage surface={surface} moduleTitle="HR" icon={FileText} />
+      <EntityTablePage surface={surface} moduleTitle="HR" icon={FileTextIcon} />
     </MemoryRouter>,
   );
 }

@@ -1,13 +1,13 @@
 import { useCallback, useEffect, useId, useRef, useState, type KeyboardEvent } from 'react';
 import { createPortal } from 'react-dom';
 import {
-  Briefcase,
-  Building2,
-  Check,
-  ChevronsUpDown,
-  Compass,
-  ServerCog,
-  ShieldCheck,
+  BriefcaseIcon,
+  Building2Icon,
+  CheckIcon,
+  ChevronsUpDownIcon,
+  CompassIcon,
+  ServerCogIcon,
+  ShieldCheckIcon,
   type LucideIcon,
 } from 'lucide-react';
 import { chromeText, cn, focusRing, RADIUS_CTRL, SidebarTooltip } from '@linearbits/sdk/ui';
@@ -90,7 +90,7 @@ export function ProductSwitcher({
       label: 'Tech Prep',
       subtitle: 'DSA · System Design · Memory',
       href: '/learn',
-      icon: Compass,
+      icon: CompassIcon,
       hue: 'teal',
       active: activeProduct === 'learn',
       group: 'products',
@@ -102,7 +102,7 @@ export function ProductSwitcher({
       label: 'Linear Jobs',
       subtitle: 'Search · Résumés · Pipeline',
       href: '/jobs',
-      icon: Briefcase,
+      icon: BriefcaseIcon,
       hue: 'teal',
       active: activeProduct === 'jobs',
       group: 'products',
@@ -114,7 +114,7 @@ export function ProductSwitcher({
       label: 'Linear ERP',
       subtitle: 'Business suites & workspaces',
       href: '/erp',
-      icon: Building2,
+      icon: Building2Icon,
       hue: 'indigo',
       active: activeProduct === 'erp',
       group: 'products',
@@ -126,7 +126,7 @@ export function ProductSwitcher({
       label: 'Admin console',
       subtitle: 'Operations & content',
       href: getAdminUrl(),
-      icon: ShieldCheck,
+      icon: ShieldCheckIcon,
       hue: 'indigo',
       active: false,
       group: 'admin',
@@ -138,7 +138,7 @@ export function ProductSwitcher({
       label: canOpenAdmin ? 'ERP platform' : 'Platform Admin',
       subtitle: 'Tenant & suite governance',
       href: getAdminUrl('erp'),
-      icon: ServerCog,
+      icon: ServerCogIcon,
       hue: 'indigo',
       active: false,
       group: 'admin',
@@ -151,7 +151,7 @@ export function ProductSwitcher({
       label: activeProduct === 'jobs' ? 'Linear Jobs' : 'Tech Prep',
       subtitle: activeProduct === 'jobs' ? 'Search · Pipeline' : 'Full Stack · DSA',
       href: activeProduct === 'jobs' ? '/jobs' : '/learn',
-      icon: activeProduct === 'jobs' ? Briefcase : Compass,
+      icon: activeProduct === 'jobs' ? BriefcaseIcon : CompassIcon,
       hue: 'teal',
       active: true,
       group: 'products' as const,
@@ -265,7 +265,7 @@ export function ProductSwitcher({
           <span className="block truncate text-[0.8125rem] leading-tight">{item.label}</span>
           <span className={cn(chromeText.xs, 'block truncate text-ink3')}>{item.subtitle}</span>
         </span>
-        {item.active && <Check aria-hidden="true" className="size-3.5 shrink-0 text-accent" />}
+        {item.active && <CheckIcon aria-hidden="true" className="size-3.5 shrink-0 text-accent" />}
       </a>
     );
   };
@@ -300,6 +300,7 @@ export function ProductSwitcher({
         enabled={showTooltips && !open}
       >
         <button
+          tabIndex={0}
           ref={triggerRef}
           type="button"
           aria-label={canSwitch ? `Switch product (current: ${current.label})` : current.label}
@@ -344,7 +345,7 @@ export function ProductSwitcher({
                 </span>
               </span>
               {canSwitch && (
-                <ChevronsUpDown aria-hidden="true" className="size-3.5 shrink-0 text-ink3" />
+                <ChevronsUpDownIcon aria-hidden="true" className="size-3.5 shrink-0 text-ink3" />
               )}
             </>
           )}

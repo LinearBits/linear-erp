@@ -1,5 +1,5 @@
 import { useRef } from 'react';
-import { Keyboard, X } from 'lucide-react';
+import { KeyboardIcon, XIcon } from 'lucide-react';
 import { useFocusTrap } from '@linearbits/sdk/ui';
 import { COPY_BUTTON } from './board';
 
@@ -28,15 +28,16 @@ export function ShortcutsDialog({
       >
         <div className="flex items-center justify-between">
           <h2 className="inline-flex items-center gap-2 text-sm font-bold">
-            <Keyboard size={15} /> Keyboard shortcuts
+            <KeyboardIcon size={15} /> Keyboard shortcuts
           </h2>
           <button
+            tabIndex={0}
             className={COPY_BUTTON}
             type="button"
             onClick={onClose}
             aria-label="Close shortcuts"
           >
-            <X size={14} />
+            <XIcon size={14} />
           </button>
         </div>
         <dl className="mt-4 grid gap-2.5">

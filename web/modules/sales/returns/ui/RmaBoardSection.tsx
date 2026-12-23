@@ -1,7 +1,7 @@
 import { useRef, useState, type FormEvent } from 'react';
 import { flushSync } from 'react-dom';
 import { Link } from 'react-router-dom';
-import { ClipboardList } from 'lucide-react';
+import { ClipboardListIcon } from 'lucide-react';
 import { Btn, chromeText, cn, Field, focusRing, TextArea, useToast } from '@linearbits/sdk/ui';
 import { erpModulePath } from '@erp/erpPaths';
 import { isoDayOf } from '@erp/kit/days';
@@ -176,7 +176,7 @@ export function RmaBoardSection({
     <>
       <ErpSection
         title="Return authorisations"
-        icon={ClipboardList}
+        icon={ClipboardListIcon}
         count={data ? RMA_BOARD.reduce((sum, status) => sum + (totals[status] ?? 0), 0) : undefined}
         description="Drag a draft to Submitted, or a submitted request to Approved or Rejected; each card’s menu does the same from the keyboard."
         landmark

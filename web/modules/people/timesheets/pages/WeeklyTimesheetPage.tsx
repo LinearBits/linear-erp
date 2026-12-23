@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { CalendarDays, ClipboardList, Send } from 'lucide-react';
+import { CalendarDaysIcon, ClipboardListIcon, SendIcon } from 'lucide-react';
 import {
   Btn,
   chromeText,
@@ -218,7 +218,7 @@ export default function WeeklyTimesheetPage() {
 
   return (
     <ErpPage
-      icon={CalendarDays}
+      icon={CalendarDaysIcon}
       eyebrow="Timesheets"
       title="Weekly grid"
       description="Log daily hours against a timesheet and project, then submit the week for approval."
@@ -227,7 +227,7 @@ export default function WeeklyTimesheetPage() {
           variant="primary"
           disabled={submitDisabled}
           loading={busy === 'submit'}
-          icon={<Send className="size-3.5" />}
+          icon={<SendIcon className="size-3.5" />}
           onClick={() => guard(() => void handleSubmitSheet())}
         >
           {busy === 'submit' ? 'Submitting…' : 'Submit timesheet'}
@@ -253,14 +253,14 @@ export default function WeeklyTimesheetPage() {
           id="enter-weekly-hours"
           title="Enter weekly hours"
           description={weekRange ? `Week of ${weekRange}` : undefined}
-          icon={CalendarDays}
+          icon={CalendarDaysIcon}
           resetKeys={[selectedSheetId]}
           landmark
           padded
         >
           {noSheets ? (
             <EmptyState
-              icon={<ClipboardList />}
+              icon={<ClipboardListIcon />}
               title="No timesheets yet"
               hint="Create a timesheet for the pay period, then log its hours here."
               action={

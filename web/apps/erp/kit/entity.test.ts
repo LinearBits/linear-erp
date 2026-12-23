@@ -12,7 +12,7 @@ import {
   type ErpEntityField,
 } from './entity';
 import { defineModule, canAccessPermission } from '@linearbits/sdk';
-import { Coins } from 'lucide-react';
+import { CoinsIcon } from 'lucide-react';
 
 const status: ErpEntityField = {
   key: 'status',
@@ -183,7 +183,7 @@ describe('modules', () => {
         suite: 'commerce',
         title: 'B',
         description: '',
-        icon: Coins,
+        icon: CoinsIcon,
         category: 'Sales',
         pages: [],
       }),
@@ -194,7 +194,7 @@ describe('modules', () => {
         suite: 'commerce',
         title: 'E',
         description: '',
-        icon: Coins,
+        icon: CoinsIcon,
         category: 'Sales',
       }),
     ).toThrow(/no pages, entities, or platform contributions/);
@@ -205,7 +205,7 @@ describe('modules', () => {
         suite: 'commerce',
         title: 'D',
         description: '',
-        icon: Coins,
+        icon: CoinsIcon,
         category: 'Sales',
         pages: [
           { path: 'a', title: 'A', load },

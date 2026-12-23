@@ -7,7 +7,7 @@ import {
   useState,
   type FormEvent,
 } from 'react';
-import { Undo2 } from 'lucide-react';
+import { Undo2Icon } from 'lucide-react';
 import { cn, Field, focusRing, INPUT_CLS, TextArea, TextInput } from '@linearbits/sdk/ui';
 import {
   coerceFormValue,
@@ -399,6 +399,7 @@ export function EntityForm({
         )}
         {changed && (
           <button
+            tabIndex={0}
             type="button"
             className={cn('erp-record-field__restore', focusRing)}
             aria-label={`Reset ${field.label}`}
@@ -408,7 +409,7 @@ export function EntityForm({
               update(initial[field.key] ?? '');
             }}
           >
-            <Undo2 aria-hidden="true" className="size-3.5" />
+            <Undo2Icon aria-hidden="true" className="size-3.5" />
           </button>
         )}
       </div>

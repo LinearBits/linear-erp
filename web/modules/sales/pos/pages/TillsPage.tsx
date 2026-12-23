@@ -1,13 +1,13 @@
 import { useMemo, useRef, useState } from 'react';
 import {
-  ArrowDownToLine,
-  ArrowUpFromLine,
-  FileSpreadsheet,
-  Lock,
-  Plus,
-  ShoppingCart,
-  Vault,
-  Wallet,
+  ArrowDownToLineIcon,
+  ArrowUpFromLineIcon,
+  FileSpreadsheetIcon,
+  LockIcon,
+  PlusIcon,
+  ShoppingCartIcon,
+  VaultIcon,
+  WalletIcon,
 } from 'lucide-react';
 import { Btn } from '@linearbits/sdk/ui';
 import type { ErpRecord } from '@erp/kit/entity';
@@ -102,7 +102,7 @@ export default function TillsPage() {
             <>
               <Btn
                 size="xs"
-                icon={<ArrowDownToLine className="size-3" />}
+                icon={<ArrowDownToLineIcon className="size-3" />}
                 onClick={(e) => {
                   e.stopPropagation();
                   setPending({ kind: 'cash', session: r, direction: 'in' });
@@ -112,7 +112,7 @@ export default function TillsPage() {
               </Btn>
               <Btn
                 size="xs"
-                icon={<ArrowUpFromLine className="size-3" />}
+                icon={<ArrowUpFromLineIcon className="size-3" />}
                 onClick={(e) => {
                   e.stopPropagation();
                   setPending({ kind: 'cash', session: r, direction: 'out' });
@@ -124,7 +124,7 @@ export default function TillsPage() {
           )}
           <Btn
             size="xs"
-            icon={<FileSpreadsheet className="size-3" />}
+            icon={<FileSpreadsheetIcon className="size-3" />}
             onClick={(e) => {
               e.stopPropagation();
               setPending({ kind: 'x-report', session: r });
@@ -136,7 +136,7 @@ export default function TillsPage() {
             <Btn
               size="xs"
               variant="danger"
-              icon={<Lock className="size-3" />}
+              icon={<LockIcon className="size-3" />}
               onClick={(e) => {
                 e.stopPropagation();
                 setPending({ kind: 'close', session: r });
@@ -154,7 +154,7 @@ export default function TillsPage() {
 
   return (
     <ErpPage
-      icon={Wallet}
+      icon={WalletIcon}
       eyebrow="Point of sale"
       title="Open tills"
       description="Every cashier session still open: move cash in or out of a drawer, or count it and close the till."
@@ -185,20 +185,20 @@ export default function TillsPage() {
               <StatTile
                 label="Open tills"
                 value={formatCount(rows.length)}
-                icon={Wallet}
+                icon={WalletIcon}
                 tone={rows.length > 0 ? 'good' : 'neutral'}
               />
               <StatTile
                 label="Floats in drawers"
                 value={formatMoney(totals.float, currency)}
                 hint="Opening cash across the open tills"
-                icon={Vault}
+                icon={VaultIcon}
               />
               <StatTile
                 label="Shift sales"
                 value={formatMoney(totals.sales, currency)}
                 hint={`${countOf(totals.count, 'sale')} so far`}
-                icon={ShoppingCart}
+                icon={ShoppingCartIcon}
                 tone="good"
               />
             </KpiStrip>
@@ -208,7 +208,7 @@ export default function TillsPage() {
           <ErpSection
             id="open-tills"
             title="Open tills"
-            icon={Wallet}
+            icon={WalletIcon}
             description="Pay cash in or out of a drawer, or count it and close the till."
             count={tills.data ? rows.length : undefined}
             landmark
@@ -233,7 +233,7 @@ export default function TillsPage() {
                 ) : undefined
               }
               empty={{
-                icon: <Wallet />,
+                icon: <WalletIcon />,
                 title: 'No till is open',
                 hint: 'Open a till to start taking sales.',
                 ...(mayOpen
@@ -242,7 +242,7 @@ export default function TillsPage() {
                         <Btn
                           size="xs"
                           variant="primary"
-                          icon={<Plus className="size-3" />}
+                          icon={<PlusIcon className="size-3" />}
                           onClick={openTill}
                         >
                           Open a till

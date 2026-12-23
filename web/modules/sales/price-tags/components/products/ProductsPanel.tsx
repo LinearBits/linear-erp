@@ -9,7 +9,7 @@ import {
   type KeyboardEvent,
 } from 'react';
 import type { JSX } from 'react';
-import { Package, PackageOpen, Plus, Sparkles, Upload } from 'lucide-react';
+import { PackageIcon, PackageOpenIcon, PlusIcon, SparklesIcon, UploadIcon } from 'lucide-react';
 import { usePageKeys } from '@erp/components/pageKeys';
 import { countOf } from '@erp/kit/format';
 import { announce } from '@linearbits/sdk/ui';
@@ -461,36 +461,43 @@ export function ProductsPanel({
       {ordered.length === 0 ? (
         <div className="products-panel__empty">
           <span className="products-panel__empty-icon" aria-hidden="true">
-            <PackageOpen size={22} />
+            <PackageOpenIcon size={22} />
           </span>
           <strong>No products yet</strong>
           <p>Import your price list or start from a sample to see your tags fill themselves in.</p>
           <div className="products-panel__empty-actions">
             <button
+              tabIndex={0}
               ref={emptyActionRef}
               type="button"
               className="button button--primary"
               onClick={openImport}
             >
-              <Upload size={14} aria-hidden="true" />
+              <UploadIcon size={14} aria-hidden="true" />
               Import CSV
             </button>
             {openCatalogImport ? (
-              <button type="button" className="button" onClick={openCatalogImport}>
-                <Package size={14} aria-hidden="true" />
+              <button tabIndex={0} type="button" className="button" onClick={openCatalogImport}>
+                <PackageIcon size={14} aria-hidden="true" />
                 Import from Catalog
               </button>
             ) : null}
             <button
+              tabIndex={0}
               type="button"
               className="button"
               onClick={() => upsertProducts(sampleProducts())}
             >
-              <Sparkles size={14} aria-hidden="true" />
+              <SparklesIcon size={14} aria-hidden="true" />
               Load sample products
             </button>
-            <button type="button" className="products-panel__text-button" onClick={addNew}>
-              <Plus size={13} aria-hidden="true" />
+            <button
+              tabIndex={0}
+              type="button"
+              className="products-panel__text-button"
+              onClick={addNew}
+            >
+              <PlusIcon size={13} aria-hidden="true" />
               Add a product by hand
             </button>
           </div>

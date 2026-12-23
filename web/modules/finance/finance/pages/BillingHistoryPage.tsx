@@ -1,11 +1,11 @@
 import {
-  CalendarClock,
-  CreditCard,
-  ExternalLink,
-  FileText,
-  Package,
-  Receipt,
-  Wallet,
+  CalendarClockIcon,
+  CreditCardIcon,
+  ExternalLinkIcon,
+  FileTextIcon,
+  PackageIcon,
+  ReceiptIcon,
+  WalletIcon,
 } from 'lucide-react';
 import { Btn, Chip, chromeText, cn, focusRing } from '@linearbits/sdk/ui';
 import { humanize } from '@erp/kit/entity';
@@ -168,14 +168,14 @@ export default function BillingHistoryPage() {
           <span className="inline-flex items-center justify-end gap-1">
             {view && (
               <a href={view} target="_blank" rel="noopener noreferrer" className={linkClass}>
-                <ExternalLink aria-hidden="true" className="size-3" />
+                <ExternalLinkIcon aria-hidden="true" className="size-3" />
                 View
                 <span className="sr-only"> (opens in a new tab)</span>
               </a>
             )}
             {pdf && (
               <a href={pdf} target="_blank" rel="noopener noreferrer" className={linkClass}>
-                <FileText aria-hidden="true" className="size-3" />
+                <FileTextIcon aria-hidden="true" className="size-3" />
                 PDF
                 <span className="sr-only"> (opens in a new tab)</span>
               </a>
@@ -191,7 +191,7 @@ export default function BillingHistoryPage() {
 
   return (
     <ErpPage
-      icon={Receipt}
+      icon={ReceiptIcon}
       eyebrow="Finance"
       title="Billing history"
       description="This workspace's LinearBits plan: the subscription, the card on file, and every plan invoice."
@@ -214,7 +214,7 @@ export default function BillingHistoryPage() {
         ) : (
           <KpiRow label="Billing summary" busy={subscription.loading || invoices.loading}>
             <StatTile
-              icon={Package}
+              icon={PackageIcon}
               label="Plan"
               value={
                 sub
@@ -233,27 +233,27 @@ export default function BillingHistoryPage() {
               tone={sub ? tileTone(subscriptionTone(sub.status)) : 'neutral'}
             />
             <StatTile
-              icon={CalendarClock}
+              icon={CalendarClockIcon}
               label={sub?.cancel_at_period_end ? 'Ends on' : 'Renews on'}
               value={day(sub?.current_period_end) || '—'}
               hint={sub?.trial_end ? `Trial until ${day(sub.trial_end)}` : undefined}
               tone={sub?.cancel_at_period_end ? 'warn' : 'neutral'}
             />
             <StatTile
-              icon={Wallet}
+              icon={WalletIcon}
               label="Paid"
               value={perCurrency(totals.paid)}
               hint={`${countOf(totals.paidCount, 'invoice')} on this page`}
             />
             <StatTile
-              icon={Receipt}
+              icon={ReceiptIcon}
               label="Due"
               value={perCurrency(totals.due)}
               hint={`${formatCount(totals.openCount)} open on this page`}
               tone={totals.openCount > 0 ? 'warn' : 'neutral'}
             />
             <StatTile
-              icon={CreditCard}
+              icon={CreditCardIcon}
               label="Card on file"
               value={
                 card?.card_last4
@@ -303,7 +303,7 @@ export default function BillingHistoryPage() {
               loading={invoices.loading}
               failed={invoices.error !== null}
               empty={{
-                icon: <Receipt />,
+                icon: <ReceiptIcon />,
                 title: 'No plan invoices yet',
                 hint: 'Invoices for this workspace’s LinearBits plan appear here once it is billed.',
               }}

@@ -3,8 +3,8 @@ import { CODE_LANGUAGES, type CodeLanguage } from '../shared/code-languages';
 import { readStoredJson } from '../shared/storage';
 import { useCopied } from '../shared/useCopied';
 import {
+  createUuidGenerator,
   inspectUuid,
-  mintUuid,
   NAMESPACES,
   parseUuid,
   uuidFormats,
@@ -34,6 +34,7 @@ const namespaceFor = (choice: NamespaceChoice, custom: string) =>
  * stored preferences and shared link that seed them.
  */
 export function useUuidWorkspace() {
+  const [generator] = useState(() => createUuidGenerator());
   const [current, setCurrent] = useState(INITIAL_UUID);
   const [version, setVersion] = useState<UuidVersion>('v4');
   const [nsChoice, setNsChoice] = useState<NamespaceChoice>('dns');
@@ -92,19 +93,19 @@ export function useUuidWorkspace() {
 
   const mint = useCallback(
     (nextVersion: UuidVersion = version) => {
-      const minted = mintUuid(nextVersion, { namespace: activeNamespace, name: nsName });
+      const minted = generator.mintUuid(nextVersion, { namespace: activeNamespace, name: nsName });
       if (!minted) return;
       setCurrent(minted);
       recordRecent(minted);
       recordHistory(minted, nextVersion);
     },
-    [version, activeNamespace, nsName, recordRecent, recordHistory],
+    [generator, version, activeNamespace, nsName, recordRecent, recordHistory],
   );
 
   const chooseVersion = useCallback(
     (nextVersion: UuidVersion) => {
       setVersion(nextVersion);
-      const minted = mintUuid(nextVersion, { namespace: activeNamespace, name: nsName });
+      const minted = generator.mintUuid(nextVersion, { namespace: activeNamespace, name: nsName });
       if (minted) {
         setCurrent(minted);
         if (nextVersion !== 'nil' && nextVersion !== 'max') {
@@ -113,7 +114,7 @@ export function useUuidWorkspace() {
         }
       }
     },
-    [activeNamespace, nsName, recordRecent, recordHistory],
+    [generator, activeNamespace, nsName, recordRecent, recordHistory],
   );
 
   const cycleVersion = useCallback(
@@ -133,10 +134,10 @@ export function useUuidWorkspace() {
   const rederive = useCallback(
     (namespace: string, name: string) => {
       if (version !== 'v3' && version !== 'v5') return;
-      const derived = mintUuid(version, { namespace, name });
+      const derived = generator.mintUuid(version, { namespace, name });
       if (derived) setCurrent(derived);
     },
-    [version],
+    [generator, version],
   );
 
   const changeNsChoice = useCallback(
@@ -199,7 +200,7 @@ export function useUuidWorkspace() {
         const shared = inspectUuid(sharedBytes).canonical;
         setCurrent(shared);
       } else {
-        const minted = mintUuid(storedVersion, {
+        const minted = generator.mintUuid(storedVersion, {
           namespace: NAMESPACES[0].uuid,
           name: 'example.com',
         });
@@ -210,7 +211,7 @@ export function useUuidWorkspace() {
       setHydrated(true);
     };
     loadStoredState();
-  }, []);
+  }, [generator]);
 
   useEffect(() => {
     if (!hydrated) return;

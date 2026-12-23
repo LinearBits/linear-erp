@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { CalendarPlus, Send } from 'lucide-react';
+import { useAppRuntime } from '@/lib/runtime/RuntimeContext';
+import { CalendarPlusIcon, SendIcon } from 'lucide-react';
 import {
   Btn,
   Chip,
@@ -70,19 +72,8 @@ export default function RequestLeavePage() {
   const [dateError, setDateError] = useState<string | null>(null);
   const [sending, setSending] = useState(false);
   const [sent, setSent] = useState(false);
-  const [preview, setPreview] = useState<LeavePreview | null>(null);
-  // Why the server would refuse these dates (an overlap, too few days left).
-  const [previewRefusal, setPreviewRefusal] = useState<string | null>(null);
   const formRef = useRef<HTMLFormElement>(null);
   const previewable = Boolean(leaveTypeId && startDate && endDate && endDate >= startDate);
-  const [wasPreviewable, setWasPreviewable] = useState(previewable);
-  if (wasPreviewable !== previewable) {
-    setWasPreviewable(previewable);
-    if (!previewable) {
-      setPreview(null);
-      setPreviewRefusal(null);
-    }
-  }
   useEffect(() => {
     if (hr || autoLeavePicked.current || leaveTypeId !== '') return;
     const types = ownLeave.data?.leaveTypes ?? [];
@@ -119,37 +110,45 @@ export default function RequestLeavePage() {
         ? `${erpModulePath('hr', 'profile')}?id=${encodeURIComponent(employee)}&tab=leave`
         : erpModulePath('hr', 'leave-requests');
 
+  const { queryClient } = useAppRuntime();
+  const [debouncedKey, setDebouncedKey] = useState('');
   useEffect(() => {
-    if (!previewable) return;
-    const ctrl = new AbortController();
-    const timer = window.setTimeout(() => {
-      void callErpFunction<LeavePreview>(
-        'previewLeaveRequest',
-        {
-          ...(employeeId ? { employee_id: employeeId } : {}),
-          leave_type_id: leaveTypeId,
-          start_date: `${startDate}T00:00:00Z`,
-          end_date: `${endDate}T00:00:00Z`,
-        },
-        ctrl.signal,
-      )
-        .then((res) => {
-          setPreview(res);
-          setPreviewRefusal(null);
-        })
-        .catch((err: unknown) => {
-          if (ctrl.signal.aborted) return;
-          setPreview(null);
-          setPreviewRefusal(errorText(err, 'These dates could not be checked.'));
-        });
-    }, 250);
-    return () => {
-      window.clearTimeout(timer);
-      ctrl.abort();
-    };
+    if (!previewable) {
+      setDebouncedKey('');
+      return undefined;
+    }
+    const nextKey = JSON.stringify([employeeId, leaveTypeId, startDate, endDate]);
+    const timer = window.setTimeout(() => setDebouncedKey(nextKey), 250);
+    return () => window.clearTimeout(timer);
   }, [previewable, employeeId, leaveTypeId, startDate, endDate]);
-  const shownPreview = previewable ? preview : null;
-  const shownRefusal = previewable ? previewRefusal : null;
+
+  const currentKey = previewable ? JSON.stringify([employeeId, leaveTypeId, startDate, endDate]) : '';
+  const previewQuery = useQuery(
+    {
+      queryKey: ['erp', 'hr', 'leave-preview', debouncedKey],
+      queryFn: ({ signal }) => {
+        const [emp = '', typeId = '', start = '', end = ''] = JSON.parse(debouncedKey) as string[];
+        return callErpFunction<LeavePreview>(
+          'previewLeaveRequest',
+          {
+            ...(emp ? { employee_id: emp } : {}),
+            leave_type_id: typeId,
+            start_date: `${start}T00:00:00Z`,
+            end_date: `${end}T00:00:00Z`,
+          },
+          signal,
+        );
+      },
+      enabled: Boolean(previewable && debouncedKey && debouncedKey === currentKey),
+      retry: false,
+    },
+    queryClient,
+  );
+  const shownPreview = previewable && debouncedKey === currentKey ? (previewQuery.data ?? null) : null;
+  const shownRefusal =
+    previewable && debouncedKey === currentKey && previewQuery.isError
+      ? errorText(previewQuery.error, 'These dates could not be checked.')
+      : null;
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
@@ -189,7 +188,7 @@ export default function RequestLeavePage() {
 
   return (
     <ErpPage
-      icon={CalendarPlus}
+      icon={CalendarPlusIcon}
       eyebrow="HR"
       title="Request leave"
       description="Weekends and public holidays are not counted as leave days."
@@ -324,7 +323,7 @@ export default function RequestLeavePage() {
             <Btn
               type="submit"
               variant="primary"
-              icon={<Send className="size-3.5" />}
+              icon={<SendIcon className="size-3.5" />}
               disabled={!leaveTypeId}
               loading={sending}
             >

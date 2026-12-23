@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Plus, Receipt } from 'lucide-react';
+import { PlusIcon, ReceiptIcon } from 'lucide-react';
 import { Btn, chromeText, cn, focusRing } from '@linearbits/sdk/ui';
 import { erpModulePath } from '@erp/erpPaths';
 import { formatCount, formatList, formatMoney, showingOf } from '@erp/kit/format';
@@ -165,7 +165,7 @@ export default function LandedCostPage() {
 
   return (
     <ErpPage
-      icon={Receipt}
+      icon={ReceiptIcon}
       eyebrow="Inventory"
       title="Landed costs"
       description="Spread freight, duty, insurance and handling over a received delivery: they raise the items’ average cost."
@@ -252,6 +252,7 @@ export default function LandedCostPage() {
               {open.slice(0, 8).map((r) => (
                 <li key={String(r.id)}>
                   <button
+                    tabIndex={0}
                     type="button"
                     onClick={() => {
                       setPreselect(String(r.id));
@@ -267,7 +268,10 @@ export default function LandedCostPage() {
                       {str(r['receipt_number']) || 'Receipt'}
                     </span>
                     {str(r['supplier_name']) && <span>{str(r['supplier_name'])}</span>}
-                    <Plus aria-hidden="true" className="size-3 text-[var(--eh,var(--accent))]" />
+                    <PlusIcon
+                      aria-hidden="true"
+                      className="size-3 text-[var(--eh,var(--accent))]"
+                    />
                   </button>
                 </li>
               ))}
@@ -309,7 +313,7 @@ export default function LandedCostPage() {
                 ) : undefined
               }
               empty={{
-                icon: <Receipt />,
+                icon: <ReceiptIcon />,
                 title: 'No landed costs yet',
                 hint:
                   open.length > 0

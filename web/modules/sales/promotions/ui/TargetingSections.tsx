@@ -1,4 +1,4 @@
-import { Target, Users } from 'lucide-react';
+import { TargetIcon, UsersIcon } from 'lucide-react';
 import { ErpSection } from '@erp/components/PageKit';
 import { Segments } from '@erp/components/Segments';
 import type { AppliesTo, RulesDraft } from '../lib/promotionRules';
@@ -31,7 +31,7 @@ export function TargetingSections({
       <ErpSection
         id="applies-to"
         title="Applies to"
-        icon={Target}
+        icon={TargetIcon}
         resetKeys={[draft]}
         padded
         bodyClassName="flex flex-col gap-3"
@@ -77,7 +77,7 @@ export function TargetingSections({
 
       <ErpSection
         title="Customer groups"
-        icon={Users}
+        icon={UsersIcon}
         count={draft.customerGroupIds.length || undefined}
         description="Leave empty for every customer. With groups chosen, only their members get it."
         resetKeys={[draft]}

@@ -1,6 +1,6 @@
 import { useEffect, useId, useState } from 'react';
 import type { JSX } from 'react';
-import { SlidersHorizontal, X } from 'lucide-react';
+import { SlidersHorizontalIcon, XIcon } from 'lucide-react';
 import { useModalDialog } from '../../hooks/useModalDialog';
 import type { LabelElement } from '../../types';
 import { SHAPE_LABELS } from '../../lib/elementNames';
@@ -116,7 +116,7 @@ export function PropsDialog({ open, onClose }: PropsDialogProps): JSX.Element | 
       >
         <div className="dialog__header">
           <h2 id={titleId}>
-            <SlidersHorizontal size={16} style={{ marginInlineEnd: 8, verticalAlign: -2 }} />
+            <SlidersHorizontalIcon size={16} style={{ marginInlineEnd: 8, verticalAlign: -2 }} />
             Element properties
           </h2>
           <button
@@ -124,9 +124,10 @@ export function PropsDialog({ open, onClose }: PropsDialogProps): JSX.Element | 
             className="dialog__close"
             onClick={onClose}
             aria-label="Close element properties"
+            tabIndex={0}
             {...tooltipProps('Close', 'esc')}
           >
-            <X size={18} />
+            <XIcon size={18} />
           </button>
         </div>
         <div className="props-dialog__body">
@@ -226,7 +227,7 @@ export function PropsDialog({ open, onClose }: PropsDialogProps): JSX.Element | 
           </div>
         </div>
         <div className="dialog__footer">
-          <button type="button" className="button button--primary" onClick={onClose}>
+          <button tabIndex={0} type="button" className="button button--primary" onClick={onClose}>
             Done
           </button>
         </div>

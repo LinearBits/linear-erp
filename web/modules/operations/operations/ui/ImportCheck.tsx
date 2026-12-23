@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { CheckCircle2, FileSpreadsheet, TriangleAlert, Upload } from 'lucide-react';
+import { CheckCircle2Icon, FileSpreadsheetIcon, TriangleAlertIcon, UploadIcon } from 'lucide-react';
 import { Btn } from '@linearbits/sdk/ui';
 import { countOf, formatCount, showingOf } from '@erp/kit/format';
 import { DataTable, type DataTableColumn } from '@erp/components/DataTable';
@@ -62,20 +62,20 @@ export function ImportCheck({
           label="Rows in file"
           value={formatCount(rowsInFile)}
           hint={fileName}
-          icon={FileSpreadsheet}
+          icon={FileSpreadsheetIcon}
         />
         <StatTile
           label="Ready"
           value={formatCount(ready)}
           hint="Will be imported"
-          icon={CheckCircle2}
+          icon={CheckCircle2Icon}
           tone="good"
         />
         <StatTile
           label="With problems"
           value={formatCount(plan.issues.length)}
           hint="Left out, listed below"
-          icon={TriangleAlert}
+          icon={TriangleAlertIcon}
           tone={plan.issues.length ? 'warn' : undefined}
         />
       </KpiRow>
@@ -96,7 +96,7 @@ export function ImportCheck({
           rows={plan.records.slice(0, PREVIEW_ROWS)}
           rowKey={(_row, i) => String(plan.lines[i] ?? i)}
           empty={{
-            icon: <TriangleAlert />,
+            icon: <TriangleAlertIcon />,
             title: 'No row is ready',
             hint: 'Fix the problems below in the file and upload it again.',
           }}
@@ -120,7 +120,7 @@ export function ImportCheck({
             <Btn
               variant="primary"
               disabled={ready === 0}
-              icon={<Upload className="size-3.5" />}
+              icon={<UploadIcon className="size-3.5" />}
               onClick={onStart}
             >
               {`Import ${countOf(ready, 'row')}`}

@@ -5,7 +5,7 @@ import { act, cleanup, fireEvent, render, screen, within } from '@testing-librar
 import { createRef, useState } from 'react';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { FileText } from 'lucide-react';
+import { FileTextIcon } from 'lucide-react';
 import { ModuleScreenScope, Sheet } from '@linearbits/sdk/ui';
 import { resetAccountCloudStorageForTests } from '@/lib/persistence/accountCloudStorage';
 import { resetAccountSessionForTests } from '@/lib/session/accountSession';
@@ -50,7 +50,9 @@ describe('layout elements', () => {
     render(
       <>
         <ErpStack as="form" ref={formRef} tight noValidate aria-label="Convert" onSubmit={onSubmit}>
-          <button type="submit">Convert</button>
+          <button tabIndex={0} type="submit">
+            Convert
+          </button>
         </ErpStack>
         <ErpStack as="article" ref={articleRef} aria-label="Payslip">
           <p>Net pay</p>
@@ -249,7 +251,7 @@ function Board({
   return (
     <>
       <input aria-label="Outside" />
-      <button type="button" onClick={() => move(cards[0]!, 'done')}>
+      <button tabIndex={0} type="button" onClick={() => move(cards[0]!, 'done')}>
         Move first from outside
       </button>
       <ErpBoard
@@ -263,7 +265,7 @@ function Board({
           <>
             <a href={`#${card.id}`}>{`Open ${card.id}`}</a>
             {card.column === 'todo' && (
-              <button type="button" onClick={() => move(card, 'done')}>
+              <button tabIndex={0} type="button" onClick={() => move(card, 'done')}>
                 {`Finish ${card.id}`}
               </button>
             )}
@@ -377,7 +379,7 @@ describe('ErpMenu', () => {
     render(
       <ErpMenu label="Download" icon={null} text="Download">
         {(close) => (
-          <button type="button" onClick={close}>
+          <button tabIndex={0} type="button" onClick={close}>
             PDF
           </button>
         )}
@@ -400,6 +402,7 @@ describe('ErpMenu', () => {
         <ErpMenu label="Rename" icon={null} text="Rename">
           {(close) => (
             <button
+              tabIndex={0}
               type="button"
               onClick={() => {
                 screen.getByRole('textbox', { name: 'Name' }).focus();
@@ -538,7 +541,7 @@ describe('sheet hue', () => {
             moduleId: 'catalog',
             moduleTitle: 'Catalog',
             category: 'Operations',
-            icon: FileText,
+            icon: FileTextIcon,
             hue: 'sky',
             path: '/erp/catalog',
             modulePath: '/erp/catalog',

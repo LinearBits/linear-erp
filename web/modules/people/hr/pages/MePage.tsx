@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { UserRound, UserRoundX } from 'lucide-react';
+import { UserRoundIcon, UserRoundXIcon } from 'lucide-react';
 import { Btn, chromeText, cn, Notice, Skeleton } from '@linearbits/sdk/ui';
 import { readTimeOf } from '@erp/kit/format';
 import { callErpFunction } from '@erp-platform/api/client';
@@ -56,7 +56,7 @@ export default function MePage() {
 
   return (
     <ErpPage
-      icon={UserRound}
+      icon={UserRoundIcon}
       eyebrow="HR"
       title="Me"
       description="Your own time clock, leave, shifts, payslips, reviews, and training."
@@ -93,7 +93,7 @@ export default function MePage() {
         <Notice
           badge="Not linked"
           badgeTone="warning"
-          media={<UserRoundX className="size-5" />}
+          media={<UserRoundXIcon className="size-5" />}
           title="Your account has no employee record in this company"
           description="HR links your LinearBits account from your employee record (its Login field). Once linked, your leave, pay, shifts and training show here."
         />
@@ -113,7 +113,7 @@ export default function MePage() {
               </p>
             </div>
             {can('employees:view') && (
-              <ButtonLink to={profileLink(me.id)} icon={<UserRound className="size-3.5" />}>
+              <ButtonLink to={profileLink(me.id)} icon={<UserRoundIcon className="size-3.5" />}>
                 Full profile
               </ButtonLink>
             )}

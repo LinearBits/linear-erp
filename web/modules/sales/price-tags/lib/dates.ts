@@ -1,3 +1,4 @@
+import { memoizePure } from '@/lib/utils/pureMemo';
 import { tidyFormatted, toArabicDigits, toWesternDigits } from './pricing';
 
 const DAY_MS = 86_400_000;
@@ -80,22 +81,19 @@ const MONTH_FIRST_REGIONS = new Set([
   'PH',
 ]);
 
-const monthFirstLocales = new Map<string, boolean>();
-
 /** Whether people in the locale's region write 09/10/2026 for 10 September. */
+const lookupMonthFirst = memoizePure((locale: string): boolean => {
+  try {
+    const { region } = new Intl.Locale(locale).maximize();
+    return region !== undefined && MONTH_FIRST_REGIONS.has(region);
+  } catch {
+    return false;
+  }
+});
+
 export function writesMonthFirst(locale: string | undefined): boolean {
   if (!locale) return false;
-  let cached = monthFirstLocales.get(locale);
-  if (cached === undefined) {
-    try {
-      const { region } = new Intl.Locale(locale).maximize();
-      cached = region !== undefined && MONTH_FIRST_REGIONS.has(region);
-    } catch {
-      cached = false;
-    }
-    monthFirstLocales.set(locale, cached);
-  }
-  return cached;
+  return lookupMonthFirst(locale);
 }
 
 /**
@@ -133,43 +131,33 @@ export function daysUntil(value: string | undefined, today: Date = new Date()): 
  * Arabic text gets Arabic month names and digits, Latin text gets Latin ones,
  * both in the project locale's region; a Latin locale keeps its own language.
  */
-const localeTags = new Map<string, string>();
+const buildLocaleTag = memoizePure((key: string): string => {
+  const [locale = '', arabicFlag = '', calendar = ''] = key.split('|');
+  const arabic = arabicFlag === 'true';
+  const { language, region } = new Intl.Locale(locale);
+  const script = arabic ? 'ar' : language === 'ar' ? 'en' : language;
+  const base = region ? `${script}-${region}` : script;
+  const ca = calendar ? `-ca-${calendar}` : '';
+  return `${base}-u${ca}-nu-${arabic ? 'arab' : 'latn'}`;
+});
 
 function localeTag(locale: string, arabic: boolean, calendar?: string): string {
-  const key = `${locale}|${arabic}|${calendar ?? ''}`;
-  let tag = localeTags.get(key);
-  if (tag === undefined) {
-    const { language, region } = new Intl.Locale(locale);
-    const script = arabic ? 'ar' : language === 'ar' ? 'en' : language;
-    const base = region ? `${script}-${region}` : script;
-    const ca = calendar ? `-ca-${calendar}` : '';
-    tag = `${base}-u${ca}-nu-${arabic ? 'arab' : 'latn'}`;
-    localeTags.set(key, tag);
-  }
-  return tag;
+  return buildLocaleTag(`${locale}|${arabic}|${calendar ?? ''}`);
 }
 
-const defaultCalendars = new Map<string, string>();
+const defaultCalendar = memoizePure(
+  (locale: string): string => new Intl.DateTimeFormat(locale).resolvedOptions().calendar,
+);
 
-function defaultCalendar(locale: string): string {
-  let calendar = defaultCalendars.get(locale);
-  if (calendar === undefined) {
-    calendar = new Intl.DateTimeFormat(locale).resolvedOptions().calendar;
-    defaultCalendars.set(locale, calendar);
-  }
-  return calendar;
-}
-
-const formatters = new Map<string, Intl.DateTimeFormat>();
+const buildFormatter = memoizePure((key: string): Intl.DateTimeFormat => {
+  const sep = key.indexOf('|');
+  const tag = key.slice(0, sep);
+  const options = JSON.parse(key.slice(sep + 1)) as Intl.DateTimeFormatOptions;
+  return new Intl.DateTimeFormat(tag, options);
+});
 
 function formatter(tag: string, options: Intl.DateTimeFormatOptions): Intl.DateTimeFormat {
-  const key = `${tag}|${JSON.stringify(options)}`;
-  let cached = formatters.get(key);
-  if (!cached) {
-    cached = new Intl.DateTimeFormat(tag, options);
-    formatters.set(key, cached);
-  }
-  return cached;
+  return buildFormatter(`${tag}|${JSON.stringify(options)}`);
 }
 
 /** Dates wrap like any text, so their thin spaces become plain ones. */
