@@ -2,6 +2,7 @@ import type { KeyboardEvent, ReactNode } from 'react';
 import { Equal, ScanLine } from 'lucide-react';
 import { Btn, chromeText, cn, EmptyState, INPUT_CLS, Meter } from '@linearbits/sdk/ui';
 import { countOf, formatCount, formatQuantity } from '@erp/kit/format';
+import { BinNote } from '@erp/components/BinNote';
 import { StatTile } from '@erp/components/charts/StatParts';
 import { KpiRow, NoMatches, SearchField } from '@erp/components/HubParts';
 import { ErpSection, ErpToolbar } from '@erp/components/PageKit';
@@ -144,6 +145,7 @@ export function CountSheetTable({
                         {item.sku}
                       </span>
                     )}
+                    <BinNote bin={item.bin} className="block" />
                   </th>
                   {!blind && (
                     <td className={cn(chromeText.sm, CELL, 'erp-num text-ink2')}>

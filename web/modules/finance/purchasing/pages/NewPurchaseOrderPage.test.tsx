@@ -294,11 +294,11 @@ it('delivers to a warehouse picked by name, or to the address typed', async () =
     </MemoryRouter>,
   );
   fireEvent.click(await screen.findByRole('button', { name: 'North warehouse' }));
-  expect(screen.queryByRole('button', { name: 'No address yet' })).toBeNull();
-  expect(screen.getByRole('textbox', { name: /Delivery address/ })).toHaveProperty(
-    'value',
-    'North warehouse, 4 Dock Road, Giza',
-  );
+  const address = screen.getByRole('textbox', { name: /Delivery address/ });
+  expect(address).toHaveProperty('value', 'North warehouse, 4 Dock Road, Giza');
+  fireEvent.click(screen.getByRole('button', { name: 'No address yet' }));
+  expect(address).toHaveProperty('value', '');
+  fireEvent.click(screen.getByRole('button', { name: 'North warehouse' }));
   fireEvent.change(screen.getByRole('textbox', { name: 'Supplier' }), {
     target: { value: 'acme' },
   });
@@ -310,7 +310,15 @@ it('delivers to a warehouse picked by name, or to the address typed', async () =
   await waitFor(() => expect(save).toHaveProperty('disabled', false));
   fireEvent.submit(save.closest('form')!);
   await waitFor(() => expect(api.createEntity).toHaveBeenCalledTimes(1));
-  expect(api.createEntity.mock.calls[0]?.[1]).toMatchObject({
-    shipping_address: { address: 'North warehouse, 4 Dock Road, Giza' },
+  // The server writes the warehouse's address; a typed one is sent as it is.
+  expect(api.createEntity.mock.calls[0]?.[1]).toMatchObject({ warehouse_id: 'w1' });
+  expect(api.createEntity.mock.calls[0]?.[1]).not.toHaveProperty('shipping_address');
+  await waitFor(() => expect(save).toHaveProperty('disabled', false));
+  fireEvent.change(address, { target: { value: 'Back gate' } });
+  fireEvent.submit(save.closest('form')!);
+  await waitFor(() => expect(api.createEntity).toHaveBeenCalledTimes(2));
+  expect(api.createEntity.mock.calls[1]?.[1]).toMatchObject({
+    warehouse_id: 'w1',
+    shipping_address: { address: 'Back gate' },
   });
 });

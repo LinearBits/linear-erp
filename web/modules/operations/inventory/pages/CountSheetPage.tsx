@@ -44,7 +44,14 @@ import { loadCountSheet, loadLineInfo, type LineInfo } from '../lib/countSheetLo
 import { RecordCountPanel, CountSetupPanel } from './CountSheetForm';
 import { CountProgress, CountSheetTable, CountSheetToolbar, SHOWN_STEP } from './CountSheetParts';
 
-const LOADING_INFO: LineInfo = { name: 'Loading…', variant: '', sku: '', codes: [], packs: [] };
+const LOADING_INFO: LineInfo = {
+  name: 'Loading…',
+  variant: '',
+  sku: '',
+  bin: '',
+  codes: [],
+  packs: [],
+};
 const VIEWS: readonly CountView[] = ['uncounted', 'differences'];
 
 /**
@@ -97,7 +104,7 @@ export default function CountSheetPage() {
   const infoKey = lines.length
     ? `entity:Product:inventory-count-names:${warehouse}:${sheet.data?.asOf ?? ''}`
     : null;
-  const info = useErpResource(infoKey, (signal) => loadLineInfo(lines, signal));
+  const info = useErpResource(infoKey, (signal) => loadLineInfo(warehouse, lines, signal));
   const infoOf = (line: CountLine): LineInfo => info.data?.get(line.key) ?? LOADING_INFO;
   const byCode = useMemo(() => codeIndex(info.data), [info.data]);
 
@@ -106,7 +113,7 @@ export default function CountSheetPage() {
     () =>
       filterCountLines(lines, entries, view, query, (line) => {
         const item = info.data?.get(line.key) ?? LOADING_INFO;
-        return `${item.name} ${item.variant} ${item.sku}`;
+        return `${item.name} ${item.variant} ${item.sku} ${item.bin}`;
       }),
     [lines, entries, view, query, info.data],
   );

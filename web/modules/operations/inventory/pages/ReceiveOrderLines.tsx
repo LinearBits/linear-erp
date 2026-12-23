@@ -24,6 +24,8 @@ import { LoadFailed } from '@erp/components/HubParts';
 import { ErpGrid, ErpSection, ErpStack, ErpToolbar } from '@erp/components/PageKit';
 import { RefPicker } from '@erp/components/RefPicker';
 import { UnitSelect, UnitsNote } from '@erp/components/UnitSelect';
+import { BinNote } from '@erp/components/BinNote';
+import { useBins } from '@erp/hooks/useBins';
 import { refreshStock } from '../fields';
 import {
   buildReceiveOrderPayload,
@@ -73,7 +75,8 @@ export function OrderLines({
   const orderId = String(order.id);
   const currency = str(order['currency']) || undefined;
   const today = companyReceiptDay(useErpCompany()?.timezone);
-  const [warehouseId, setWarehouseId] = useState('');
+  const ordered = str(order['warehouse_id']);
+  const [warehouseId, setWarehouseId] = useState(ordered);
   const [startDay] = useState(today);
   const [date, setDate] = useState(startDay);
   const [notes, setNotes] = useState('');
@@ -85,7 +88,8 @@ export function OrderLines({
   const attempt = useRef(crypto.randomUUID());
   const formRef = useRef<HTMLElement>(null);
   const idBase = useId();
-  const dirty = Boolean(warehouseId || notes.trim() || entries.size > 0 || date !== startDay);
+  const dirty =
+    warehouseId !== ordered || Boolean(notes.trim()) || entries.size > 0 || date !== startDay;
 
   useEffect(() => {
     onDirtyChange(dirty);
@@ -142,6 +146,7 @@ export function OrderLines({
     },
   );
   const { of: tracking, failed: trackingFailed } = useTracking(productIds, variantIds);
+  const binOf = useBins(warehouseId, productIds);
   const itemUnits = useItemUnits(
     lines.map((line) => ({ product: line.productId, variant: line.variantId })),
   );
@@ -254,7 +259,14 @@ export function OrderLines({
       {!tracking && !trackingFailed && <p role="status">Checking serial and batch requirements…</p>}
       <ErpSection title="Into" padded collapsible={false}>
         <ErpGrid min="12rem" fit>
-          <Field label="Warehouse" hint="Leave blank to use the company’s receiving warehouse.">
+          <Field
+            label="Warehouse"
+            hint={
+              ordered
+                ? 'The one this order is for. Change it if the goods went elsewhere.'
+                : 'Leave blank to use the company’s receiving warehouse.'
+            }
+          >
             <RefPicker
               entity="Warehouse"
               name="warehouse_id"
@@ -334,6 +346,7 @@ export function OrderLines({
                             : `${formatMoney(line.unitPrice, currency)} each`
                         }`}
                     </span>
+                    <BinNote bin={binOf(line.productId, line.variantId)} className="block" />
                   </span>
                   {tracked.serial && (
                     <Chip tone="accent" icon={null}>

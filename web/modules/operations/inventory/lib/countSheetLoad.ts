@@ -1,6 +1,7 @@
 import { catalogPacks, type ItemUnit } from '@erp/kit/itemUnits';
 import { str } from '@erp/kit/supplyStock';
 import { callErpFunction } from '@erp-platform/api/client';
+import { loadBins } from '@erp/hooks/useBins';
 import { countLines, type CountLine } from './countSheet';
 import { recordsById } from './stockNames';
 
@@ -27,6 +28,8 @@ export interface LineInfo {
   readonly name: string;
   readonly variant: string;
   readonly sku: string;
+  /** Where the warehouse keeps it, when that is set. */
+  readonly bin: string;
   readonly codes: readonly string[];
   /** The packs it can be counted in. */
   readonly packs: readonly ItemUnit[];
@@ -59,12 +62,13 @@ export async function loadCountSheet(
   return { lines: countLines(items), asOf, complete: items.length >= total, blind };
 }
 
-/** Names, SKUs and scan codes of the lines' products and variants. */
+/** Names, SKUs, scan codes and bins of the lines' products and variants. */
 export async function loadLineInfo(
+  warehouseId: string,
   lines: readonly CountLine[],
   signal: AbortSignal,
 ): Promise<Map<string, LineInfo>> {
-  const [products, variants] = await Promise.all([
+  const [products, variants, binOf] = await Promise.all([
     recordsById(
       'Product',
       lines.map((l) => l.productId),
@@ -77,6 +81,12 @@ export async function loadLineInfo(
       ['id', 'name', 'sku', 'barcode', 'packaging', 'additional_packages'],
       signal,
     ),
+    // Only a help in finding the shelf: the count goes on without it.
+    loadBins(
+      warehouseId,
+      lines.map((l) => l.productId),
+      signal,
+    ).catch(() => () => ''),
   ]);
   const out = new Map<string, LineInfo>();
   for (const line of lines) {
@@ -90,6 +100,7 @@ export async function loadLineInfo(
         ? variantName.slice(name.length + 3)
         : variantName,
       sku: str(v?.['sku']) || str(p?.['sku']),
+      bin: binOf(line.productId, line.variantId),
       codes: (v
         ? [str(v['barcode']), str(v['sku'])]
         : [str(p?.['barcode']), str(p?.['sku'])]

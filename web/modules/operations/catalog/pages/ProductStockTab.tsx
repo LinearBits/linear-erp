@@ -21,6 +21,7 @@ import {
   useProductVariants,
   useWarehouseNames,
 } from './ProductDetailParts';
+import { WarehouseLevelsPanel } from './WarehouseLevelsPanel';
 
 const cellCls = 'px-[var(--erp-cell-x,0.75rem)] py-[var(--erp-cell-y,0.375rem)]';
 
@@ -357,7 +358,7 @@ export function NoStock({ stocked }: { readonly stocked: boolean }) {
   );
 }
 
-/** The stock tab: where it is, the work to do on it, and each variant's share. */
+/** The stock tab: where it is, the work to do on it, each variant's share, and each warehouse's levels. */
 export function ProductStockTab({
   product,
   hasVariants,
@@ -365,11 +366,15 @@ export function ProductStockTab({
   readonly product: ErpRecord;
   readonly hasVariants: boolean;
 }) {
+  const can = useErpCan();
   return (
     <ErpColumns cols={3}>
       <StockByWarehousePanel product={product} />
       <StockWorkPanel product={product} />
       {hasVariants && <VariantStockGrid product={product} />}
+      {can('stocklevel:view') && (
+        <WarehouseLevelsPanel key={String(product.id)} product={product} />
+      )}
     </ErpColumns>
   );
 }

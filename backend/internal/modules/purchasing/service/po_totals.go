@@ -168,7 +168,7 @@ func (h purchaseOrderHooks) normalizeOrderUpdate(ctx context.Context, id string,
 	if err := NormalizePurchaseOrderUpdate(ctx, patch); err != nil {
 		return err
 	}
-	if err := checkActiveWarehouse(ctx, h.port, patch); err != nil {
+	if err := h.moveToWarehouse(ctx, id, patch); err != nil {
 		return err
 	}
 	touchesTotals := false

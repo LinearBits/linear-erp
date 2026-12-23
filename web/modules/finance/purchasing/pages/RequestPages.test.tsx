@@ -1,0 +1,195 @@
+/** @vitest-environment happy-dom */
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import type { ComponentType, ReactNode } from 'react';
+import { MemoryRouter } from 'react-router-dom';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { resetErpResourcesForTests } from '@erp-platform/api/useErpResource';
+import NewRequestPage from './NewRequestPage';
+import RequestPage from './RequestPage';
+
+const api = vi.hoisted(() => ({
+  listEntities: vi.fn(),
+  getEntity: vi.fn(),
+  createEntity: vi.fn(),
+  callErpFunction: vi.fn(),
+  fetchEntitiesById: vi.fn(),
+}));
+const session = vi.hoisted(() => ({ can: (_permission: string) => true }));
+vi.mock('@erp-platform/api/client', () => api);
+vi.mock('@erp/hooks/useErpSession', () => ({
+  useErpCan: () => session.can,
+  useErpCurrency: () => 'USD',
+}));
+vi.mock('@erp/components/ErpPage', () => ({
+  ErpPage: ({
+    title,
+    actions,
+    children,
+  }: {
+    title: string;
+    actions?: ReactNode;
+    children: ReactNode;
+  }) => (
+    <main>
+      <h1>{title}</h1>
+      {actions}
+      {children}
+    </main>
+  ),
+}));
+vi.mock('@erp/components/RefPicker', () => ({
+  RefPicker: ({
+    label,
+    value,
+    onChange,
+  }: {
+    label: string;
+    value: string;
+    onChange: (id: string) => void;
+  }) => <input aria-label={label} value={value} onChange={(e) => onChange(e.target.value)} />,
+}));
+
+const REQUEST = {
+  id: 'r1',
+  request_number: 'PR-000001',
+  status: 'submitted',
+  warehouse_id: 'north',
+  needed_by: '2027-01-15',
+  created_at: '2026-12-20T10:00:00Z',
+  updated_at: '1',
+  notes: 'For the new shelf',
+  items: [
+    { product_id: 'p1', description: 'Cola', quantity: 30 },
+    { product_id: 'p2', description: 'Till rolls', quantity: 5 },
+    {
+      product_id: 'p3',
+      description: 'Cups',
+      quantity: 1,
+      purchase_order_id: 'o9',
+      order_number: 'PO-9',
+    },
+  ],
+};
+
+function show(Page: ComponentType, url = '/') {
+  render(
+    <MemoryRouter initialEntries={[url]}>
+      <Page />
+    </MemoryRouter>,
+  );
+}
+
+afterEach(() => {
+  cleanup();
+  vi.resetAllMocks();
+  resetErpResourcesForTests();
+  session.can = () => true;
+});
+
+function serve(request: Record<string, unknown> = REQUEST) {
+  api.getEntity.mockImplementation((entity: string) =>
+    Promise.resolve(entity === 'Warehouse' ? { id: 'north', name: 'North' } : request),
+  );
+  api.fetchEntitiesById.mockResolvedValue([{ id: 'p1', supplier_id: 's1' }, { id: 'p2' }]);
+  api.listEntities.mockResolvedValue({ items: [], total: 0 });
+}
+
+describe('RequestPage', () => {
+  it('orders the ticked lines from the usual supplier or the one chosen', async () => {
+    serve();
+    api.callErpFunction.mockResolvedValue({
+      status: 'ordered',
+      orders: [
+        { id: 'o1', order_number: 'PO-1' },
+        { id: 'o2', order_number: 'PO-2' },
+      ],
+    });
+    show(RequestPage, '/request?id=r1');
+    expect(await screen.findByRole('heading', { name: 'PR-000001' })).toBeTruthy();
+    expect(await screen.findByText('North')).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'PO-9' })).toBeTruthy();
+    await waitFor(() =>
+      expect(screen.getByRole('textbox', { name: 'Supplier of Cola' })).toHaveProperty(
+        'value',
+        's1',
+      ),
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Draft purchase order' }));
+    expect(screen.getByRole('alert').textContent).toBe('Choose a supplier for Till rolls.');
+    expect(api.callErpFunction).not.toHaveBeenCalled();
+    fireEvent.change(screen.getByRole('textbox', { name: 'Supplier of Till rolls' }), {
+      target: { value: 's2' },
+    });
+    fireEvent.change(screen.getByRole('spinbutton', { name: 'Quantity of Cola' }), {
+      target: { value: '36' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Draft 2 orders' }));
+    await waitFor(() =>
+      expect(api.callErpFunction).toHaveBeenCalledWith('orderPurchaseRequest', {
+        purchase_request_id: 'r1',
+        lines: [
+          { line: 0, supplier_id: 's1', quantity: 36 },
+          { line: 1, supplier_id: 's2', quantity: 5 },
+        ],
+      }),
+    );
+  });
+
+  it('shows the lines without ordering to someone who only asks', async () => {
+    serve();
+    session.can = (permission) => permission.startsWith('purchaserequest:');
+    show(RequestPage, '/request?id=r1');
+    expect(await screen.findByRole('table', { name: 'Requested items' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /^Draft/ })).toBeNull();
+    expect(screen.queryByRole('checkbox')).toBeNull();
+    expect(screen.queryByRole('link', { name: 'PO-9' })).toBeNull();
+    expect(screen.getByText('PO-9')).toBeTruthy();
+  });
+
+  it('says why a request was declined and offers nothing to order', async () => {
+    serve({ ...REQUEST, status: 'declined', decision_reason: 'Enough in stock' });
+    show(RequestPage, '/request?id=r1');
+    expect(await screen.findByText('Enough in stock')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /^Draft/ })).toBeNull();
+  });
+
+  it('keeps the lines and says why when the order fails', async () => {
+    serve({ ...REQUEST, items: [REQUEST.items[0]] });
+    api.callErpFunction.mockRejectedValue(new Error('The supplier is suspended'));
+    show(RequestPage, '/request?id=r1');
+    const draft = await screen.findByRole('button', { name: 'Draft purchase order' });
+    await waitFor(() => expect(draft).toHaveProperty('disabled', false));
+    fireEvent.click(draft);
+    await waitFor(() =>
+      expect(screen.getByRole('alert').textContent).toBe('The supplier is suspended'),
+    );
+    expect(screen.getByRole('spinbutton', { name: 'Quantity of Cola' })).toBeTruthy();
+  });
+});
+
+it('sends a new request with its lines, warehouse and day', async () => {
+  api.listEntities.mockResolvedValue({ items: [], total: 0 });
+  api.createEntity.mockResolvedValue({ id: 'r1', request_number: 'PR-000001' });
+  show(NewRequestPage);
+  const send = screen.getByRole('button', { name: 'Send request' });
+  expect(send).toHaveProperty('disabled', true);
+  fireEvent.change(screen.getByRole('textbox', { name: 'Product' }), { target: { value: 'p1' } });
+  fireEvent.change(screen.getByRole('spinbutton', { name: 'Quantity' }), {
+    target: { value: '30' },
+  });
+  fireEvent.change(screen.getByRole('textbox', { name: 'For warehouse' }), {
+    target: { value: 'north' },
+  });
+  fireEvent.change(screen.getByLabelText('Needed by'), { target: { value: '2027-01-15' } });
+  await waitFor(() => expect(send).toHaveProperty('disabled', false));
+  fireEvent.submit(send.closest('form')!);
+  await waitFor(() => expect(api.createEntity).toHaveBeenCalledTimes(1));
+  expect(api.createEntity.mock.calls[0]).toMatchObject([
+    'PurchaseRequest',
+    {
+      warehouse_id: 'north',
+      needed_by: '2027-01-15',
+      items: [{ product_id: 'p1', quantity: 30 }],
+    },
+  ]);
+});

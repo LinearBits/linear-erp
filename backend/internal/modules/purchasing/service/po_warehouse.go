@@ -46,8 +46,43 @@ func activeWarehouse(ctx context.Context, port plugincaps.CRUDPort, data map[str
 // order names no delivery address, sends it to that warehouse's.
 func (h purchaseOrderHooks) deliverToWarehouse(ctx context.Context, data map[string]any) error {
 	warehouse, err := activeWarehouse(ctx, h.port, data)
-	if err != nil || warehouse == nil || data["shipping_address"] != nil || strings.TrimSpace(conv.AsString(warehouse["address"])) == "" {
+	if err != nil || data["shipping_address"] != nil {
 		return err
+	}
+	if address := warehouseAddress(warehouse); address != nil {
+		data["shipping_address"] = address
+	}
+	return nil
+}
+
+// moveToWarehouse does the same for a stored order. One sent to another
+// warehouse is delivered there, or to the company's address when that
+// warehouse has none, unless the patch says where.
+func (h purchaseOrderHooks) moveToWarehouse(ctx context.Context, id string, patch map[string]any) error {
+	warehouse, err := activeWarehouse(ctx, h.port, patch)
+	if _, sent := patch[orderWarehouseField]; err != nil || !sent {
+		return err
+	}
+	if _, sent := patch["shipping_address"]; sent {
+		return nil
+	}
+	order, err := h.port.Get(ctx, "PurchaseOrder", id)
+	if err != nil {
+		return err
+	}
+	if conv.AsString(order[orderWarehouseField]) == conv.AsString(patch[orderWarehouseField]) {
+		return nil
+	}
+	patch["shipping_address"] = nil
+	if address := warehouseAddress(warehouse); address != nil {
+		patch["shipping_address"] = address
+	}
+	return nil
+}
+
+func warehouseAddress(warehouse map[string]any) map[string]any {
+	if strings.TrimSpace(conv.AsString(warehouse["address"])) == "" {
+		return nil
 	}
 	address := map[string]any{}
 	for _, field := range warehouseAddressFields {
@@ -55,6 +90,5 @@ func (h purchaseOrderHooks) deliverToWarehouse(ctx context.Context, data map[str
 			address[field] = part
 		}
 	}
-	data["shipping_address"] = address
-	return nil
+	return address
 }

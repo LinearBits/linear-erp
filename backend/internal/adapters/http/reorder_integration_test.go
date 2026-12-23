@@ -274,6 +274,18 @@ func TestOrderReceivedIntoTheWarehouseItIsFor(t *testing.T) {
 	})
 	id := po["id"].(string)
 	a.entity(http.StatusUnprocessableEntity, caller{}, http.MethodPut, "/PurchaseOrder/"+id, map[string]any{"warehouse_id": uuid.NewString()})
+	// The order is delivered to its warehouse; moved to one without an address
+	// it goes back to the company's.
+	at := func(warehouseID, address string) {
+		t.Helper()
+		a.entity(http.StatusOK, caller{}, http.MethodPut, "/PurchaseOrder/"+id, map[string]any{"warehouse_id": warehouseID})
+		if n := a.number(`SELECT count(*)::float8 FROM purchase_orders WHERE id = $1 AND warehouse_id = $2 AND COALESCE(shipping_address ->> 'address', '') = $3`, id, warehouseID, address); n != 1 {
+			t.Fatalf("the order is not delivered to %q", address)
+		}
+	}
+	a.exec(`UPDATE warehouses SET address = '4 Dock Road' WHERE id = $1`, north)
+	at(a.warehouseID, "")
+	at(north, "4 Dock Road")
 	a.exec(`UPDATE purchase_orders SET status = 'approved' WHERE id = $1`, id)
 	line := ""
 	if err := a.db.QueryRow(a.ctx, `SELECT id FROM purchase_order_items WHERE purchase_order_id = $1`, id).Scan(&line); err != nil {

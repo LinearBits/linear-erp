@@ -80,6 +80,11 @@ export default function ProcurementHubPage() {
   const metrics = useErpResource('purchasing:metrics', (signal) =>
     callErpFunction<PurchaseMetrics>('getPurchaseOrderMetrics', {}, signal),
   );
+  const canSeeRequests = can('purchaserequest:view');
+  const requestsWaiting = useErpResource(
+    canSeeRequests ? 'entity:PurchaseRequest:count:waiting' : null,
+    countWhere('PurchaseRequest', { status: 'submitted' }),
+  );
   const rfqOpen = useErpResource(
     canSeeRfq ? 'entity:RFQ:count:open' : null,
     countWhere('RFQ', { status: { $in: ['draft', 'sent'] } }),
@@ -405,6 +410,7 @@ export default function ProcurementHubPage() {
 
         <FlowStages
           counts={{
+            requests: canSeeRequests ? requestsWaiting.data : null,
             rfqs: canSeeRfq ? rfqOpen.data : null,
             quotes: canSeeQuotes ? quotesOpen.data : null,
             inProgress: orders.data

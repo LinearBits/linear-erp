@@ -19,6 +19,7 @@ const AREA_LABELS: Readonly<Record<string, string>> = {
   module: 'Apps',
   pos: 'Point of sale',
   posconfiguration: 'Till settings',
+  purchaserequest: 'Purchase requests',
   rfq: 'Requests for quotation',
   rmaitems: 'Return request items',
   rmarequests: 'Return requests',

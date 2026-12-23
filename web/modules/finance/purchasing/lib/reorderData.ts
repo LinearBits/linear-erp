@@ -1,163 +1,111 @@
-import { collectPages } from '@erp/kit/collectPages';
 import type { ErpRecord } from '@erp/kit/entity';
 import { str } from '@erp/kit/supplyStock';
+import { transferLink } from '@erp/kit/transferDraft';
 import { callErpFunction, listEntities } from '@erp-platform/api/client';
 import {
-  buildSuggestions,
-  incomingByItem,
-  INCOMING_STATUSES,
-  withSupplierPrices,
-  type LowStockItem,
+  groupTransfers,
+  lowItems,
+  toSuggestion,
+  type DraftLine,
+  type ReorderPlan,
   type Suggestion,
+  type TransferGroup,
 } from './reorder';
-import { fetchSupplierPrices } from './supplierPrices';
 
 const CHUNK = 200;
-const PAGES_PER_CHUNK = 5;
-/** Open purchase orders read for what is on order (200 a page). */
-const OPEN_ORDER_PAGES = 10;
 
-interface Read {
-  readonly items: ErpRecord[];
-  /** A page cap cut the read short. */
-  readonly truncated: boolean;
-}
-
-/** Records whose `key` is one of `ids`, read in chunks of ids, up to five pages each. */
 async function byIds(
   entity: string,
   ids: readonly string[],
   fields: readonly string[],
   signal: AbortSignal,
-  filter: Record<string, unknown> = {},
-  key = 'id',
-): Promise<Read> {
+): Promise<ReadonlyMap<string, ErpRecord>> {
   const unique = [...new Set(ids.filter(Boolean))];
-  const items: ErpRecord[] = [];
-  let truncated = false;
+  const out = new Map<string, ErpRecord>();
   for (let start = 0; start < unique.length; start += CHUNK) {
-    const chunk = unique.slice(start, start + CHUNK);
-    for (let page = 1; page <= PAGES_PER_CHUNK; page += 1) {
-      const res = await listEntities(entity, {
-        page,
-        size: 200,
-        filter: { ...filter, [key]: { $in: chunk } },
-        fields,
-        signal,
-      });
-      items.push(...res.items);
-      if (!res.hasMore || res.items.length === 0) break;
-      if (page === PAGES_PER_CHUNK) truncated = true;
-    }
+    const res = await listEntities(entity, {
+      size: CHUNK,
+      filter: { id: { $in: unique.slice(start, start + CHUNK) } },
+      fields,
+      signal,
+    });
+    for (const row of res.items) out.set(String(row.id), row);
   }
-  return { items, truncated };
+  return out;
 }
 
-interface ReorderData {
-  /** Items below their reorder level, all of them. */
+export interface ReorderData {
+  /** Items that are low, moved ones included. */
   readonly count: number;
+  readonly transfers: readonly TransferGroup[];
   readonly suggestions: readonly Suggestion[];
   readonly vendors: ReadonlyMap<string, ErpRecord>;
-  /** Low items read; fewer than `count` when the server's cap cut them. */
-  readonly read: number;
-  /** Fewer items were read than are low: the suggestions are the first ones. */
-  readonly lowCut: boolean;
-  /** Not every open order line was read: some items may already be on order. */
-  readonly onOrderCut: boolean;
+  /** Warehouse names by id. */
+  readonly warehouses: ReadonlyMap<string, string>;
 }
 
-/** Low stock with sizes, what is on order, and the suppliers to ask. */
+/** The plan with the names of its suppliers and warehouses. */
 export async function loadReorder(signal: AbortSignal): Promise<ReorderData> {
-  const low = await callErpFunction<{ count?: number; items?: LowStockItem[] }>(
-    'getLowStockItems',
-    { limit: 500 },
-    signal,
-  );
-  const items = low.items ?? [];
-  const productIds = items.map((i) => i.product_id);
-  const variantIds = items.map((i) => str(i.variant_id));
-  // What is on order is read from the open orders' lines: reading every
-  // line of the products first (open or long received) let old orders crowd
-  // the open ones out, and their items were suggested again.
-  const [products, variants, open] = await Promise.all([
+  const plan = await callErpFunction<ReorderPlan>('getReorderPlan', {}, signal);
+  const suggestions = plan.purchases.map(toSuggestion);
+  const [vendors, warehouses] = await Promise.all([
     byIds(
-      'Product',
-      productIds,
-      [
-        'id',
-        'name',
-        'supplier_id',
-        'cost_price',
-        'reorder_quantity',
-        'max_stock_level',
-        'lead_time_days',
-      ],
+      'Vendor',
+      suggestions.map((s) => s.supplierId),
+      ['id', 'name', 'status', 'archived'],
       signal,
     ),
-    byIds('ProductVariant', variantIds, ['id', 'cost_price', 'reorder_quantity'], signal),
-    productIds.length === 0
-      ? Promise.resolve({ items: [] as ErpRecord[], total: 0, truncated: false })
-      : collectPages(
-          (page, size) =>
-            listEntities('PurchaseOrder', {
-              page,
-              size,
-              sort: '-created_at',
-              filter: { status: { $in: INCOMING_STATUSES } },
-              fields: ['id'],
-              signal,
-            }),
-          { maxPages: OPEN_ORDER_PAGES },
-        ),
+    byIds(
+      'Warehouse',
+      [
+        ...suggestions.map((s) => s.warehouseId),
+        ...plan.transfers.flatMap((t) => [t.from_warehouse_id, t.to_warehouse_id]),
+      ],
+      ['id', 'name'],
+      signal,
+      // Names only: without the right to list warehouses the plan still works.
+    ).catch(() => new Map<string, ErpRecord>()),
   ]);
-  const openIds = open.items.map((o) => String(o.id));
-  const lines = await byIds(
-    'PurchaseOrderItem',
-    openIds,
-    [
-      'id',
-      'purchase_order_id',
-      'product_id',
-      'product_variant_id',
-      'quantity',
-      'received_quantity',
-    ],
-    signal,
-    { product_id: { $in: [...new Set(productIds.filter(Boolean))] } },
-    'purchase_order_id',
-  );
-  const incoming = incomingByItem(lines.items, new Set(openIds));
-  const costed = buildSuggestions(
-    items,
-    new Map(products.items.map((p) => [String(p.id), p])),
-    new Map(variants.items.map((v) => [String(v.id), v])),
-    incoming,
-  );
-  const listed = costed.filter((s) => s.supplierId);
-  const prices = await fetchSupplierPrices(
-    listed.map((s) => ({
-      supplier_id: s.supplierId,
-      product_id: s.productId,
-      ...(s.variantId ? { product_variant_id: s.variantId } : {}),
-      quantity: Math.max(s.quantity, 1),
-    })),
-    undefined,
-    signal,
-  );
-  const suggestions = withSupplierPrices(costed, new Map(listed.map((s, i) => [s.key, prices[i]])));
-  const vendors = await byIds(
-    'Vendor',
-    suggestions.map((s) => s.supplierId),
-    ['id', 'name', 'currency', 'status', 'archived'],
-    signal,
-  );
-  const count = low.count ?? items.length;
   return {
-    count,
+    count: lowItems(plan),
+    transfers: groupTransfers(plan.transfers),
     suggestions,
-    vendors: new Map(vendors.items.map((v) => [String(v.id), v])),
-    read: items.length,
-    lowCut: count > items.length,
-    onOrderCut: open.truncated || lines.truncated,
+    vendors,
+    warehouses: new Map([...warehouses].map(([id, row]) => [id, str(row['name'])])),
   };
+}
+
+export interface DraftedOrder {
+  readonly id: string;
+  readonly order_number: string;
+  readonly supplier_id: string;
+  readonly warehouse_id?: string;
+  readonly lines: number;
+}
+
+export interface DraftResult {
+  readonly orders: readonly DraftedOrder[];
+  readonly skipped?: readonly {
+    readonly supplier_id?: string;
+    readonly items: number;
+    readonly reason: string;
+  }[];
+}
+
+/** Drafts the lines' orders once: a retry with the same id returns the first try's orders. */
+export function draftReorder(requestId: string, lines: readonly DraftLine[]): Promise<DraftResult> {
+  return callErpFunction<DraftResult>('draftReorderOrders', { request_id: requestId, lines });
+}
+
+/** The new transfer form filled in with what the group moves. */
+export function transferGroupLink(group: TransferGroup): string {
+  return transferLink({
+    from: group.from,
+    to: group.to,
+    items: group.items.map((t) => ({
+      productId: t.product_id,
+      variantId: str(t.product_variant_id),
+      quantity: t.quantity,
+    })),
+  });
 }

@@ -32,8 +32,8 @@ const fixtures = (): Record<string, Read> => ({
   },
   'entity:Product:inventory-count-names:': {
     data: new Map([
-      ['p1|', { name: 'Bolt', variant: '', sku: 'B', codes: ['111'], packs: [] }],
-      ['p2|', { name: 'Nut', variant: '', sku: 'N', codes: [], packs: [] }],
+      ['p1|', { name: 'Bolt', variant: '', sku: 'B', bin: 'A-3', codes: ['111'], packs: [] }],
+      ['p2|', { name: 'Nut', variant: '', sku: 'N', bin: '', codes: [], packs: [] }],
     ]),
     error: null,
   },
@@ -439,6 +439,19 @@ describe('NewTransferPage', () => {
     );
   });
 
+  it('opens with the transfer another page asked for, as far as the stock goes', () => {
+    show(
+      NewTransferPage,
+      '/erp/inventory/new-transfer?from=w1&to=w2&item=p1%7C%7C5&item=gone%7C%7C1',
+    );
+    expect(screen.getByRole('textbox', { name: 'From warehouse' })).toHaveProperty('value', 'w1');
+    expect(screen.getByRole('textbox', { name: 'To warehouse' })).toHaveProperty('value', 'w2');
+    expect(screen.getByRole('combobox', { name: 'Item 1' })).toHaveProperty('value', 'sl1');
+    expect(screen.getByRole('spinbutton', { name: 'Quantity' })).toHaveProperty('value', '2');
+    expect(screen.queryByRole('combobox', { name: 'Item 2' })).toBeNull();
+    expect(screen.getByText(/1 suggested item no longer available here/)).toBeTruthy();
+  });
+
   it('asks before Cancel drops the transfer', () => {
     show(NewTransferPage, '/erp/inventory/new-transfer');
     type('From warehouse', 'w1');
@@ -517,6 +530,26 @@ describe('ReceiveOrderPage', () => {
     expect(callErpFunction).toHaveBeenCalledWith(
       'receivePurchaseOrder',
       expect.objectContaining({ purchase_order_id: 'po1', warehouse_id: 'w1' }),
+    );
+  });
+
+  it('starts at the warehouse the order is for and says which bin each item goes in', async () => {
+    const one = reads['entity:PurchaseOrder:one:']!;
+    one.data = { ...(one.data as object), warehouse_id: 'w7' };
+    reads['entity:ProductWarehouseSetting:bins:w7:'] = {
+      data: (productId: string) => (productId === 'p1' ? 'A-3' : ''),
+      error: null,
+    };
+    callErpFunction.mockResolvedValue({ receipt_number: 'GR-9', receipt_id: 'r9' });
+    show(ReceiveOrderPage, url);
+    expect(screen.getByRole('textbox', { name: 'Warehouse' })).toHaveProperty('value', 'w7');
+    expect(screen.getByText('Bin A-3')).toBeTruthy();
+    submitForm(screen.getByRole('spinbutton', { name: 'Bolt: quantity received' }));
+    await waitFor(() =>
+      expect(callErpFunction).toHaveBeenCalledWith(
+        'receivePurchaseOrder',
+        expect.objectContaining({ purchase_order_id: 'po1', warehouse_id: 'w7' }),
+      ),
     );
   });
 

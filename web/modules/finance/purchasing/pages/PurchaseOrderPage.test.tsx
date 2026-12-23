@@ -301,6 +301,19 @@ describe('PurchaseOrderPage', () => {
     });
   });
 
+  it('changes the warehouse of an order that is still being written', async () => {
+    serve(order('place', 'draft', { warehouse_id: 'north' }), [paper('l1')]);
+    renderPage('place');
+    const warehouse = await screen.findByRole('textbox', { name: 'For warehouse' });
+    expect(warehouse).toHaveProperty('value', 'north');
+    fireEvent.change(warehouse, { target: { value: 'south' } });
+    await waitFor(() =>
+      expect(api.updateEntity).toHaveBeenCalledWith('PurchaseOrder', 'place', {
+        warehouse_id: 'south',
+      }),
+    );
+  });
+
   it('keeps a draft read-only for a role that may not edit orders', async () => {
     access.edit = false;
     serve(order('readonly', 'draft'), [paper('o1'), toner('o2')]);

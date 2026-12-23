@@ -34,6 +34,13 @@ export const RFQ_STATUSES: readonly EntityFieldOption[] = [
   { value: 'cancelled', label: 'Cancelled', tone: 'bad', selectable: false },
 ];
 
+export const REQUEST_STATUSES: readonly EntityFieldOption[] = [
+  { value: 'submitted', label: 'Waiting for a buyer', tone: 'warn' },
+  { value: 'ordered', label: 'Ordered', tone: 'good' },
+  { value: 'declined', label: 'Declined', tone: 'bad' },
+  { value: 'cancelled', label: 'Cancelled' },
+];
+
 export const QUOTE_STATUSES: readonly EntityFieldOption[] = [
   { value: 'received', label: 'Received', tone: 'accent' },
   { value: 'awarded', label: 'Awarded', tone: 'good' },

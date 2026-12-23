@@ -34,7 +34,8 @@ import {
 import { useErpResource } from '@erp-platform/api/useErpResource';
 import { AddOrderLine } from '../components/AddOrderLine';
 import { OrderBills, orderCanBeBilled } from '../components/OrderBills';
-import { BackLink, PanelFailed, PanelLink, PanelSkeleton } from '../components/parts';
+import { OrderWarehouse } from '../components/OrderWarehouse';
+import { BackLink, PanelFailed, PanelLink, PanelSkeleton, Term } from '../components/parts';
 import { createRecordOnce } from '../lib/createPurchaseDraft';
 import { orderDeliveryAddress } from '../lib/deliveryAddress';
 import { errorText, mediumDay } from '../lib/format';
@@ -254,6 +255,18 @@ function OrderScreen({ id }: { readonly id: string }) {
               <Term label="Payment terms">
                 {optionOf(PAYMENT_TERMS, terms)?.label ?? (terms || '—')}
               </Term>
+              <OrderWarehouse
+                warehouse={str(po['warehouse_id'])}
+                editable={editable}
+                disabled={busy}
+                onChange={(next) =>
+                  void write(
+                    'warehouse',
+                    () => updateEntity('PurchaseOrder', id, { warehouse_id: next || null }),
+                    'Warehouse saved',
+                  )
+                }
+              />
               <Term label="Deliver to">{orderDeliveryAddress(po) || 'Your company address'}</Term>
               {notes && (
                 <Term label="Notes">
@@ -352,15 +365,6 @@ function OrderScreen({ id }: { readonly id: string }) {
         )}
       </ErpStack>
     </ErpPage>
-  );
-}
-
-function Term({ label, children }: { readonly label: string; readonly children: ReactNode }) {
-  return (
-    <>
-      <dt className="text-ink3">{label}</dt>
-      <dd className="m-0 min-w-0 text-ink">{children}</dd>
-    </>
   );
 }
 

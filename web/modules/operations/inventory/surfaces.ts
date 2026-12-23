@@ -2,7 +2,7 @@ import { erpModulePath } from '@erp/erpPaths';
 import { defineEntitySurface, type ErpRecord } from '@erp/kit/entity';
 import { callErpFunction } from '@erp-platform/api/client';
 import { COUNTRY_OPTIONS } from '@erp/kit/formDefaults';
-import { PRODUCT_REF, WAREHOUSE_REF } from './fields';
+import { PRODUCT_REF, VARIANT_REF, WAREHOUSE_REF } from './fields';
 
 /**
  * An action that moves the app router to an inventory page for the record
@@ -70,6 +70,38 @@ export const warehousesSurface = defineEntitySurface({
     { key: 'postal_code', label: 'Postal code', type: 'text', column: false },
     { key: 'phone', label: 'Phone', type: 'phone', column: false },
     { key: 'email', label: 'Email', type: 'email', column: false },
+  ],
+});
+
+/** What each warehouse wants of each item: one product at a time on its Stock tab, many at once by import here. */
+export const levelsSurface = defineEntitySurface({
+  id: 'levels',
+  entity: 'ProductWarehouseSetting',
+  title: 'Levels and bins',
+  noun: 'Level',
+  description:
+    'When each warehouse is low on an item, how much it wants at most, and the shelf it keeps it on. An item not listed follows its own reorder level.',
+  resource: 'stocklevel',
+  titleField: 'product_id',
+  defaultSort: '-updated_at',
+  searchFields: ['bin_location'],
+  allowCreate: true,
+  allowEdit: true,
+  allowDelete: true,
+  fields: [
+    { ...PRODUCT_REF, required: true, column: true },
+    { ...VARIANT_REF, column: true, hint: 'Leave empty for every variant of the product.' },
+    { ...WAREHOUSE_REF, required: true, column: true },
+    { key: 'reorder_level', label: 'Reorder at', type: 'number', column: true },
+    {
+      key: 'max_stock_level',
+      label: 'Fill up to',
+      type: 'number',
+      column: true,
+      hint: 'How much to have after a transfer or an order. Empty: twice the reorder level.',
+    },
+    { key: 'bin_location', label: 'Shelf or bin', type: 'text', column: true },
+    { key: 'updated_at', label: 'Changed', type: 'datetime', column: false, readOnly: true },
   ],
 });
 
