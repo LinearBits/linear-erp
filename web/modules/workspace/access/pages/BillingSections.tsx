@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import { ExternalLink, FileText } from 'lucide-react';
 import { Chip, chromeText, cn, focusRing, RADIUS_SHELL } from '@linearbits/sdk/ui';
 import { countOf } from '@erp/kit/format';
+import { planCovers } from '@erp/kit/planLimits';
 import type { DataTableColumn } from '@erp/components/DataTable';
 import { ErpGrid } from '@erp/components/PageKit';
 import type { BillingCustomer, Invoice, PaymentMethod, Plan } from '../workspace';
@@ -145,6 +146,11 @@ export function PlanCards({
             <span
               className={cn(chromeText.xs, 'text-ink3')}
             >{`${countOf(p.modules.length, 'app')} included`}</span>
+            {planCovers(p.limits) && (
+              <span
+                className={cn(chromeText.xs, 'text-ink3')}
+              >{`Up to ${planCovers(p.limits)}`}</span>
+            )}
           </li>
         );
       })}

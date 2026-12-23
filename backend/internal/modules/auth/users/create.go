@@ -19,6 +19,7 @@ import (
 	"github.com/LinearBits/linear-erp/internal/modules/auth/types" //nolint:depguard
 	"github.com/LinearBits/linear-erp/internal/pkg/conv"
 	"github.com/LinearBits/linear-erp/internal/platform/db"
+	"github.com/LinearBits/linear-erp/internal/platform/entitlements"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/logging"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
@@ -114,6 +115,7 @@ func (s *Service) CreateUser(ctx context.Context, input types.CreateUserInput) (
 	}
 
 	err = s.txMgr.WithTx(ctx, func(txCtx context.Context, tx db.Tx) error {
+		user.EmployeeID = strings.TrimSpace(input.EmployeeID)
 		// Staff logins get an employee record; customer logins do not. An
 		// employee of the company HR already recorded with this work email is
 		// the same person: the account links to that record.
@@ -159,15 +161,22 @@ func (s *Service) CreateUser(ctx context.Context, input types.CreateUserInput) (
 
 		if input.Role != "" {
 			if err := s.roles.EnsureUserRole(txCtx, user.ID, input.Role, user.TenantID, user.DefaultCompanyID); err != nil {
-				return apperr.Internal("assign role to user", err)
+				return apperr.Wrap("assign role to user", err)
 			}
 		}
-		for _, role := range input.Roles {
-			if err := s.userRepo.AddCompanyAccess(txCtx, &types.UserCompanyAccess{
-				ID: uuid.NewString(), UserID: user.ID, CompanyID: companyID,
-				RoleType: role.RoleType, RoleID: role.RoleID, WarehouseIDs: role.WarehouseIDs,
+		if len(input.Roles) > 0 {
+			if err := entitlements.AdmitPeople(txCtx, tenantID, func() error {
+				for _, role := range input.Roles {
+					if err := s.userRepo.AddCompanyAccess(txCtx, &types.UserCompanyAccess{
+						ID: uuid.NewString(), UserID: user.ID, CompanyID: companyID,
+						RoleType: role.RoleType, RoleID: role.RoleID, WarehouseIDs: role.WarehouseIDs,
+					}); err != nil {
+						return apperr.Internal("give roles to user", err)
+					}
+				}
+				return nil
 			}); err != nil {
-				return apperr.Internal("give roles to user", err)
+				return err
 			}
 		}
 

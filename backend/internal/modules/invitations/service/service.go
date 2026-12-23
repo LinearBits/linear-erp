@@ -12,6 +12,7 @@ import (
 	"github.com/LinearBits/linear-erp/internal/platform/audit"
 	"github.com/LinearBits/linear-erp/internal/platform/db"
 	"github.com/LinearBits/linear-erp/internal/platform/email"
+	"github.com/LinearBits/linear-erp/internal/platform/entitlements"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	platformhttp "github.com/LinearBits/linear-erp/internal/platform/http"
 	"github.com/LinearBits/linear-erp/internal/platform/logging"
@@ -193,6 +194,11 @@ func (s *DefaultService) CreateInvitation(ctx context.Context, in CreateInvitati
 		return nil, err
 	}
 	if err := s.refuseMember(ctx, addr, in.CompanyID); err != nil {
+		return nil, err
+	}
+	if err := s.txMgr.WithTx(ctx, func(txCtx context.Context, _ db.Tx) error {
+		return entitlements.RoomForPerson(txCtx, scope.TenantID, addr)
+	}); err != nil {
 		return nil, err
 	}
 	existing, err := s.repo.GetPendingByEmail(ctx, addr, in.CompanyID)

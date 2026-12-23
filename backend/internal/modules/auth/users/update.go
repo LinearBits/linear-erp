@@ -20,6 +20,7 @@ import (
 	"github.com/LinearBits/linear-erp/internal/pkg/pgerr"
 	"github.com/LinearBits/linear-erp/internal/platform/db"
 	platformemail "github.com/LinearBits/linear-erp/internal/platform/email"
+	"github.com/LinearBits/linear-erp/internal/platform/entitlements"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/logging"
 	"github.com/LinearBits/linear-erp/internal/platform/rolelevel"
@@ -298,13 +299,16 @@ func (s *Service) UpdateUser(
 
 	failedStep := "update_user"
 	if err := s.txMgr.WithTx(ctx, func(txCtx context.Context, _ db.Tx) error {
-		if grantRole {
-			if err := s.roles.EnsureUserRole(txCtx, userID, req.Role, user.TenantID, roleCompanyID); err != nil {
-				failedStep = "ensure_user_role"
-				return err
+		// Reopening an account, like giving one a role, takes a place of the plan.
+		if err := entitlements.AdmitPeople(txCtx, user.TenantID, func() error {
+			if grantRole {
+				if err := s.roles.EnsureUserRole(txCtx, userID, req.Role, user.TenantID, roleCompanyID); err != nil {
+					failedStep = "ensure_user_role"
+					return err
+				}
 			}
-		}
-		if err := s.userRepo.Update(txCtx, user); err != nil {
+			return s.userRepo.Update(txCtx, user)
+		}); err != nil {
 			return err
 		}
 		// The employee link moves with the account in one commit: a link

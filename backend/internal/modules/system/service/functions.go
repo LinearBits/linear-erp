@@ -68,5 +68,6 @@ func RegisterFunctions(registry *functions.Registry, svc types.Service) {
 	}) (any, error) {
 		return svc.CheckTenantHostAvailability(ctx, types.CheckTenantHostAvailabilityRequest{Host: req.Host})
 	}, functions.WithAllowAll(), functions.WithReadOnly())
+	functions.RegisterTyped(registry, "getWorkspaceUsage", svc.GetWorkspaceUsage, functions.WithPermission("accesscontrol", plugincaps.ActionView), functions.WithReadOnly())
 	functions.RegisterTyped(registry, "getPlatformIntegrationStatus", svc.GetPlatformIntegrationStatus, functions.WithPermission("settings", plugincaps.ActionView), functions.WithReadOnly())
 }

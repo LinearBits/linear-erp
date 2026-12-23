@@ -119,7 +119,9 @@ func (s *Service) CreatePosStaff(
 		}
 	}
 
+	employeeID := out.EmployeeID
 	err = s.txMgr.WithTx(ctx, func(txCtx context.Context, _ db.Tx) error {
+		out.EmployeeID = employeeID
 		if member == nil {
 			account, err := s.createTillAccount(txCtx, tenantID, companyID, accountRole, out)
 			if err != nil {
@@ -168,7 +170,7 @@ func (s *Service) createTillAccount(ctx context.Context, tenantID, companyID, ac
 		return nil, apperr.Internal("create POS staff account", err)
 	}
 	if err := s.roles.EnsureUserRole(ctx, userID, accountRole, tenantID, companyID); err != nil {
-		return nil, apperr.Internal("assign POS staff role", err)
+		return nil, apperr.Wrap("assign POS staff role", err)
 	}
 	return user, nil
 }

@@ -133,6 +133,10 @@ func (p provisioningPorts) CreateDefaultRegister(ctx context.Context, _ pluginca
 	return nil
 }
 
+func (p provisioningPorts) TillsByCompany(context.Context, string, string) (map[string]int, error) {
+	return nil, nil
+}
+
 func (p provisioningPorts) CreateDefaultChart(ctx context.Context, company plugincaps.CompanyDefaults) error {
 	p.repo.record(ctx, "create_chart")
 	if scope := tenant.FromContext(ctx); scope.TenantID != company.TenantID || scope.CompanyID != company.CompanyID {

@@ -4,6 +4,7 @@ import (
 	"context"
 
 	"github.com/LinearBits/linear-erp/internal/platform/crud"
+	"github.com/LinearBits/linear-erp/internal/platform/entitlements"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
 )
 
@@ -29,6 +30,8 @@ type Service interface {
 
 	// Integrations (platform env — not tenant secrets)
 	GetPlatformIntegrationStatus(ctx context.Context, _ struct{}) (*PlatformIntegrationStatusResponse, error)
+
+	GetWorkspaceUsage(ctx context.Context, _ struct{}) (*entitlements.WorkspaceUse, error)
 
 	// Workspace settings
 	GetTenantWorkspacePolicies(ctx context.Context, req struct{}) (*WorkspacePoliciesResponse, error)

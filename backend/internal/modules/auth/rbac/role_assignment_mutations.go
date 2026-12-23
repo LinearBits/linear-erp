@@ -10,6 +10,7 @@ import (
 	"github.com/LinearBits/linear-erp/internal/pkg/conv"
 	platformauth "github.com/LinearBits/linear-erp/internal/platform/authcore"
 	"github.com/LinearBits/linear-erp/internal/platform/db"
+	"github.com/LinearBits/linear-erp/internal/platform/entitlements"
 	"github.com/LinearBits/linear-erp/internal/platform/entitypolicy/rowpolicy"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/rolelevel"
@@ -107,6 +108,7 @@ func (s *Service) AssignUserRoles(
 	mutations := make([]roleAssignmentMutation, 0, len(req.Assignments))
 	resolvedScopes := make([]tenant.ResolvedScope, 0, len(req.Assignments))
 	err := s.withTx(ctx, func(txCtx context.Context, _ db.Tx) error {
+		mutations, resolvedScopes = mutations[:0], resolvedScopes[:0]
 		for _, assignment := range req.Assignments {
 			prepared, prepareErr := s.prepareUserRoleAssignment(txCtx, assignment)
 			if prepareErr != nil {
@@ -298,6 +300,7 @@ func (s *Service) mutateRoleAssignment(
 	var updated, previous map[string]any
 	var defaultChanges []roleAssignmentDefaultChange
 	err := s.withTx(ctx, func(txCtx context.Context, _ db.Tx) error {
+		defaultChanges = nil
 		repo := s.crud
 		rows, _, listErr := repo.ListForUpdate(txCtx, "UserRole", map[string]any{"id": assignmentID}, 1, 0)
 		if listErr != nil {
@@ -442,8 +445,11 @@ func (s *Service) mutateRoleAssignment(
 		if req.WarehouseIDs != nil {
 			updates["warehouse_ids"] = branches
 		}
-		updated, metaErr = repo.Update(txCtx, "UserRole", assignmentID, updates)
-		if metaErr != nil {
+		if metaErr = entitlements.AdmitPeople(txCtx, rowTenantID, func() error {
+			var updateErr error
+			updated, updateErr = repo.Update(txCtx, "UserRole", assignmentID, updates)
+			return updateErr
+		}); metaErr != nil {
 			return metaErr
 		}
 		changes, defaultErr := s.ensureActiveDefaultAssignment(txCtx, repo, updated, resolved)

@@ -13,6 +13,7 @@ import (
 	"github.com/LinearBits/linear-erp/internal/pkg/conv"
 	platformauth "github.com/LinearBits/linear-erp/internal/platform/authcore"
 	"github.com/LinearBits/linear-erp/internal/platform/db"
+	"github.com/LinearBits/linear-erp/internal/platform/entitlements"
 	"github.com/LinearBits/linear-erp/internal/platform/entitypolicy/rowpolicy"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/rolelevel"
@@ -180,6 +181,19 @@ func (s *Service) commitUserRoleAssignment(
 }
 
 func (s *Service) assignPreparedRoleInTx(
+	txCtx context.Context,
+	prepared preparedRoleAssignment,
+) (roleAssignmentMutation, error) {
+	var mutation roleAssignmentMutation
+	err := entitlements.AdmitPeople(txCtx, prepared.resolved.TenantID, func() error {
+		var err error
+		mutation, err = s.givePreparedRole(txCtx, prepared)
+		return err
+	})
+	return mutation, err
+}
+
+func (s *Service) givePreparedRole(
 	txCtx context.Context,
 	prepared preparedRoleAssignment,
 ) (roleAssignmentMutation, error) {

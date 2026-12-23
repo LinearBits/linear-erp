@@ -1,18 +1,21 @@
 package service
 
 import (
+	"cmp"
 	"context"
 	"fmt"
 	"math"
 	"strconv"
 	"strings"
 
+	"github.com/LinearBits/linear-erp/internal/modules/pos/registerprov"
 	"github.com/LinearBits/linear-erp/internal/modules/pos/types"
 	"github.com/LinearBits/linear-erp/internal/pkg/conv"
 	"github.com/LinearBits/linear-erp/internal/pkg/validate"
 	"github.com/LinearBits/linear-erp/internal/platform/crud"
 	"github.com/LinearBits/linear-erp/internal/platform/db"
 	"github.com/LinearBits/linear-erp/internal/platform/docnumber"
+	"github.com/LinearBits/linear-erp/internal/platform/entitlements"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/pluginkit"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
@@ -42,6 +45,7 @@ var registerDrawerFields = []string{
 // cashier session cannot be archived.
 func newRegisterService(deps pluginkit.ServiceDeps, sessions *crud.CompositeService) *crud.BaseService[types.Register] {
 	cfg := crud.RevisionedEntityConfigFor("Register", "pos")
+	tills := registerprov.New(deps.DB)
 	var svc *crud.BaseService[types.Register]
 	cfg.NormalizeCreate = func(ctx context.Context, data map[string]any) error {
 		if err := normalizeRegisterCreate(ctx, data); err != nil {
@@ -49,8 +53,29 @@ func newRegisterService(deps pluginkit.ServiceDeps, sessions *crud.CompositeServ
 		}
 		return assignRegisterNumber(ctx, svc, data)
 	}
-	cfg.NormalizeUpdate = normalizeRegisterUpdate
-	cfg.AfterLifecycle = func(ctx context.Context, id, action string, _ map[string]any) error {
+	cfg.AfterCreate = func(ctx context.Context, data map[string]any) error {
+		return admitRegister(ctx, tills, data)
+	}
+	cfg.NormalizeUpdate = func(ctx context.Context, id string, data map[string]any) error {
+		if err := normalizeRegisterUpdate(ctx, id, data); err != nil {
+			return err
+		}
+		if active, ok := data["is_active"].(bool); !ok || !active {
+			return nil
+		}
+		stored, err := svc.Get(ctx, id)
+		if err != nil {
+			return err
+		}
+		if stored["is_active"] != false || rowIsArchived(stored) {
+			return nil
+		}
+		return admitRegister(ctx, tills, map[string]any{"id": id, "company_id": stored["company_id"]})
+	}
+	cfg.AfterLifecycle = func(ctx context.Context, id, action string, row map[string]any) error {
+		if action == crud.LifecycleRestore {
+			return admitRegister(ctx, tills, row)
+		}
 		if action != crud.LifecycleArchive {
 			return nil
 		}
@@ -65,6 +90,17 @@ func newRegisterService(deps pluginkit.ServiceDeps, sessions *crud.CompositeServ
 	}
 	svc = crud.NewBaseServiceFromDeps[types.Register](cfg, deps)
 	return svc
+}
+
+// admitRegister refuses a register that is added or brought back when the
+// workspace's plan covers no more tills.
+func admitRegister(ctx context.Context, tills entitlements.TillCounter, row map[string]any) error {
+	if row["is_active"] == false {
+		return nil
+	}
+	scope := tenant.FromContext(ctx)
+	companyID := cmp.Or(strings.TrimSpace(conv.StringifyID(row["company_id"])), scope.CompanyID)
+	return entitlements.AdmitTill(ctx, scope.TenantID, companyID, conv.StringifyID(row["id"]), tills)
 }
 
 // registerNumberListLimit bounds the numbering scan; a company runs a handful of tills.

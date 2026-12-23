@@ -217,13 +217,13 @@
 }
 
 @container erp-console (max-width: 55rem) {
-  .erp-directory--plans :is(th, td):is(:nth-child(4), :nth-child(5)) {
+  .erp-directory--plans :is(th, td):is(:nth-child(4), :nth-child(5), :nth-child(6)) {
     display: none;
   }
 }
 
 @container erp-console (max-width: 40rem) {
-  .erp-directory--plans :is(th, td):is(:nth-child(3), :nth-child(6)) {
+  .erp-directory--plans :is(th, td):is(:nth-child(3), :nth-child(7)) {
     display: none;
   }
 }

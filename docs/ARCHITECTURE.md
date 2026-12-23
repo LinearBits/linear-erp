@@ -150,6 +150,24 @@ Suites can be narrowed in three places. They do not follow one another, so set e
 
 **Workspace filtering.** Some modules, such as Sales and Finance, are always on. The others are optional, and a workspace stores its choice for each one. The API checks that choice before it runs a module's route, and the web shell hides a module when none of its backend modules is enabled. `TENANT_TOGGLEABLE_PLUGINS` lists the optional modules a workspace administrator may turn on. The [backend guide](../backend/README.md#modules) says which modules start on.
 
+### What a plan covers
+
+A platform plan (`platform_plans`) says which modules a workspace gets and may
+limit how many people, companies and tills it has (`people_limit`,
+`company_limit`, `till_limit`). An empty limit is no limit, which is what every
+plan has until the platform operator sets one. The limits are independent of
+prices and of what Stripe charges.
+
+`entitlements` checks a limit in the transaction that gives somebody access or
+opens a company or a till, after writing the workspace's row, so two requests
+cannot both take the last place. A limit only refuses the next one: a workspace
+that is over it keeps and uses everything it has, and can still save, close and
+archive. People are accounts that can sign in with a role in an open company,
+till-only accounts included, each counted once; a revoked role, a closed
+account, an archived company and a retired till take no place, and bringing one
+back is checked like a new one. `getWorkspaceUsage` answers the counts for the
+Usage page.
+
 ### Database schemas
 
 ERP tables are created by the host's migrations in `linear-bits/backend/db/migrations`. After migrating, the ERP moves each suite's tables into that suite's schema. The move runs in one transaction under an advisory lock, so two servers starting together cannot collide.

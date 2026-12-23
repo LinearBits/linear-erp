@@ -12,6 +12,8 @@ import (
 	"github.com/LinearBits/linear-erp/internal/pkg/conv"
 	"github.com/LinearBits/linear-erp/internal/pkg/pgerr"
 	platformauth "github.com/LinearBits/linear-erp/internal/platform/authcore"
+	"github.com/LinearBits/linear-erp/internal/platform/db"
+	"github.com/LinearBits/linear-erp/internal/platform/entitlements"
 	"github.com/LinearBits/linear-erp/internal/platform/entitypolicy/rowpolicy"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/logging"
@@ -273,7 +275,10 @@ func (s *Service) ensureUserRole(
 		} else if !sameRole {
 			updates["role_id"] = nil
 		}
-		if _, err := repo.Update(mutationCtx, "UserRole", rid, updates); err != nil {
+		if err := s.withinPlan(mutationCtx, tenantID, func(ctx context.Context) error {
+			_, err := repo.Update(ctx, "UserRole", rid, updates)
+			return err
+		}); err != nil {
 			return true, err
 		}
 		if !sameRole {
@@ -319,10 +324,13 @@ func (s *Service) ensureUserRole(
 	if companyID != "" {
 		payload["company_id"] = companyID
 	}
-	if _, err = repo.Create(mutationCtx, "UserRole", payload); err != nil {
+	if err = s.withinPlan(mutationCtx, tenantID, func(ctx context.Context) error {
+		_, err := repo.Create(ctx, "UserRole", payload)
+		return err
+	}); err != nil {
 		// A concurrent request can create the same row between the lookup
 		// and this insert (unique violation); retry as an update.
-		if pgerr.IsUniqueConflict(err) {
+		if pgerr.IsUniqueConflict(err) && !entitlements.IsLimit(err) {
 			if refreshed, _, listErr := repo.List(ctx, "UserRole", map[string]any{"auth_user_id": userID}, res.Size, res.Offset); listErr == nil {
 				if found, updateErr := reassign(refreshed); found {
 					return updateErr
@@ -334,6 +342,14 @@ func (s *Service) ensureUserRole(
 	s.auditUserRoleAssignment(ctx, conv.AsString(payload["id"]), "user_role.assigned", userID, roleType, tenantID, companyID, "")
 	platformauth.PublishRBACPolicyInvalidation(ctx, "")
 	return nil
+}
+
+// withinPlan runs write, which gives somebody a role, in a transaction that is
+// refused when the workspace's plan covers no more people.
+func (s *Service) withinPlan(ctx context.Context, tenantID string, write func(context.Context) error) error {
+	return s.withTx(ctx, func(txCtx context.Context, _ db.Tx) error {
+		return entitlements.AdmitPeople(txCtx, tenantID, func() error { return write(txCtx) })
+	})
 }
 
 // assignmentToReuse picks the user's row for a tenant and company to become

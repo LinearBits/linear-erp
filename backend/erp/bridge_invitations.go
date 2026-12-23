@@ -14,6 +14,7 @@ import (
 	invservice "github.com/LinearBits/linear-erp/internal/modules/invitations/service"
 	invtypes "github.com/LinearBits/linear-erp/internal/modules/invitations/types"
 	"github.com/LinearBits/linear-erp/internal/platform/db"
+	"github.com/LinearBits/linear-erp/internal/platform/entitlements"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
 	"github.com/LinearBits/linear-erp/internal/platform/pluginkit"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
@@ -267,6 +268,9 @@ func (a invitationAcceptance) accept(ctx context.Context, req AcceptInvitationRe
 		res = AcceptInvitationResult{ERPUserID: userID, TenantID: tenantID, CompanyID: companyID}
 		return nil
 	})
+	if entitlements.IsLimit(err) {
+		return nil, &ClientError{Status: http.StatusConflict, Message: invservice.NoRoomMessage}
+	}
 	if err != nil {
 		return nil, err
 	}
