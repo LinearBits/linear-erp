@@ -72,6 +72,8 @@ type Summary struct {
 type Options struct {
 	Current  []byte
 	Previous [][]byte
+	// TillStaff holds the PIN fingerprints.
+	TillStaff TillStaff
 	// Apply writes; without it nothing changes.
 	Apply bool
 	// BatchSize is how many rows one transaction holds.
@@ -87,6 +89,9 @@ const maxBatch = 1000
 func Run(ctx context.Context, conn *pgx.Conn, opts Options) ([]Summary, error) {
 	if len(opts.Previous) == 0 {
 		return nil, errors.New("no previous key is given: there is nothing to seal again")
+	}
+	if opts.TillStaff == nil {
+		return nil, errors.New("the till staff records are needed to renew the PIN fingerprints")
 	}
 	if opts.BatchSize < 1 || opts.BatchSize > maxBatch {
 		return nil, fmt.Errorf("the batch size must be between 1 and %d", maxBatch)
@@ -105,7 +110,7 @@ func Run(ctx context.Context, conn *pgx.Conn, opts Options) ([]Summary, error) {
 		}
 		finish(s)
 	}
-	s, err := renewFingerprints(ctx, conn, opts)
+	s, err := renewFingerprints(ctx, opts)
 	if err != nil {
 		return done, fmt.Errorf("%s: %w", s.Target, err)
 	}

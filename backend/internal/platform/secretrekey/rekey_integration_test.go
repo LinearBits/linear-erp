@@ -15,6 +15,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/stretchr/testify/require"
 
+	"github.com/LinearBits/linear-erp/internal/modules/hr/identity"
 	platformidentity "github.com/LinearBits/linear-erp/internal/platform/identity"
 	"github.com/LinearBits/linear-erp/internal/platform/secretbox"
 	"github.com/LinearBits/linear-erp/internal/testutil"
@@ -135,7 +136,7 @@ func TestRekeyMovesEverySecretToTheNewKeyOnce(t *testing.T) {
 	conn := connect(ctx, t)
 	_, err := Connect(ctx, testutil.IntegrationDatabaseURL())
 	require.ErrorContains(t, err, "another run is active")
-	opts := Options{Current: newKey, Previous: [][]byte{oldKey}, BatchSize: 1}
+	opts := Options{Current: newKey, Previous: [][]byte{oldKey}, TillStaff: identity.PINRekeyStore{Conn: conn}, BatchSize: 1}
 	was, err := Run(ctx, conn, opts)
 	require.NoError(t, err)
 
@@ -189,7 +190,7 @@ func TestRekeyGoesOnAfterItWasStopped(t *testing.T) {
 
 	conn := connect(ctx, t)
 	stopped, stop := context.WithCancel(ctx)
-	opts := Options{Current: newKey, Previous: [][]byte{unknownKey, oldKey}, Apply: true, BatchSize: 1}
+	opts := Options{Current: newKey, Previous: [][]byte{unknownKey, oldKey}, TillStaff: identity.PINRekeyStore{Conn: conn}, Apply: true, BatchSize: 1}
 	opts.Progress = func(s Summary) {
 		if s.Target == "webhooks.secret" {
 			stop()
@@ -201,7 +202,9 @@ func TestRekeyGoesOnAfterItWasStopped(t *testing.T) {
 	_ = conn.Close(ctx)
 
 	opts.Progress = nil
-	summaries, err := Run(ctx, connect(ctx, t), opts)
+	conn = connect(ctx, t)
+	opts.TillStaff = identity.PINRekeyStore{Conn: conn}
+	summaries, err := Run(ctx, conn, opts)
 	require.NoError(t, err)
 	done := byTarget(summaries)
 	require.Zero(t, done["webhooks.secret"].Resealed, "done before the stop")
@@ -221,7 +224,8 @@ func TestRekeyLeavesWhatItCannotOpen(t *testing.T) {
 
 	held := s.fingerprint(ctx, t, pool, clash)
 
-	summaries, err := Run(ctx, connect(ctx, t), Options{Current: newKey, Previous: [][]byte{oldKey}, Apply: true, BatchSize: 100})
+	conn := connect(ctx, t)
+	summaries, err := Run(ctx, conn, Options{Current: newKey, Previous: [][]byte{oldKey}, TillStaff: identity.PINRekeyStore{Conn: conn}, Apply: true, BatchSize: 100})
 	require.NoError(t, err)
 	done := byTarget(summaries)
 	for _, target := range targets {

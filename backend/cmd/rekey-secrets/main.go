@@ -13,6 +13,7 @@ import (
 	"os/signal"
 	"syscall"
 
+	"github.com/LinearBits/linear-erp/internal/modules/hr/identity"
 	"github.com/LinearBits/linear-erp/internal/platform/config"
 	"github.com/LinearBits/linear-erp/internal/platform/secretrekey"
 )
@@ -51,7 +52,7 @@ func run(ctx context.Context, args []string, out io.Writer) error {
 	}
 	var unreadable, resealed int64
 	_, err = secretrekey.Run(ctx, conn, secretrekey.Options{
-		Current: job.Current, Previous: job.Previous, Apply: *apply, BatchSize: *batch,
+		Current: job.Current, Previous: job.Previous, TillStaff: identity.PINRekeyStore{Conn: conn}, Apply: *apply, BatchSize: *batch,
 		Progress: func(s secretrekey.Summary) {
 			unreadable += s.Unreadable
 			resealed += s.Resealed

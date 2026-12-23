@@ -7,12 +7,22 @@ import (
 	"encoding/hex"
 	"fmt"
 
-	"github.com/jackc/pgx/v5"
-
-	"github.com/LinearBits/linear-erp/internal/pkg/pgerr"
 	platformidentity "github.com/LinearBits/linear-erp/internal/platform/identity"
 	"github.com/LinearBits/linear-erp/internal/platform/secretbox"
 )
+
+// TillStaff is the staff records a till PIN is kept in. They belong to the
+// people suite, whose module reads and writes them.
+type TillStaff interface {
+	// PINWorkspaces lists the workspaces with a PIN.
+	PINWorkspaces(ctx context.Context) ([]string, error)
+	// HeldPINFingerprints counts the people of a workspace by fingerprint.
+	HeldPINFingerprints(ctx context.Context, tenantID string) (map[string]int64, error)
+	// ReplacePINFingerprint gives everyone who holds old the current one. It
+	// returns how many keep the old one because a colleague in their company has
+	// that PIN under the current key already.
+	ReplacePINFingerprint(ctx context.Context, tenantID, old, current string) (taken int64, err error)
+}
 
 const pinTarget = "employees.pos_pin_fingerprint"
 
@@ -23,47 +33,37 @@ const minPINDigits, maxPINDigits = 4, 8
 // key. A fingerprint cannot be opened like a sealed value, but there are few
 // enough PINs to try each of them with the key it was made with. The PIN that
 // matches is known to this process for as long as that takes, and to nobody.
-func renewFingerprints(ctx context.Context, conn *pgx.Conn, opts Options) (Summary, error) {
+func renewFingerprints(ctx context.Context, opts Options) (Summary, error) {
 	summary := Summary{Target: pinTarget}
 	keys := secretbox.DeriveKeys(opts.Current, opts.Previous, platformidentity.PINFingerprintPurpose)
-	rows, err := conn.Query(ctx, `SELECT DISTINCT tenant_id::text FROM employees WHERE pos_pin_fingerprint IS NOT NULL ORDER BY 1`)
-	if err != nil {
-		return summary, fmt.Errorf("list workspaces: %w", err)
-	}
-	tenants, err := pgx.CollectRows(rows, pgx.RowTo[string])
+	tenants, err := opts.TillStaff.PINWorkspaces(ctx)
 	if err != nil {
 		return summary, fmt.Errorf("list workspaces: %w", err)
 	}
 	for _, tenantID := range tenants {
-		if err := renewWorkspace(ctx, conn, keys, tenantID, opts.Apply, &summary); err != nil {
+		if err := renewWorkspace(ctx, opts, keys, tenantID, &summary); err != nil {
 			return summary, err
 		}
 	}
 	return summary, nil
 }
 
-func renewWorkspace(ctx context.Context, conn *pgx.Conn, keys [][]byte, tenantID string, apply bool, summary *Summary) error {
-	rows, err := conn.Query(ctx, `SELECT pos_pin_fingerprint, count(*) FROM employees
-		WHERE tenant_id = $1::uuid AND pos_pin_fingerprint IS NOT NULL GROUP BY 1`, tenantID)
+func renewWorkspace(ctx context.Context, opts Options, keys [][]byte, tenantID string, summary *Summary) error {
+	held, err := opts.TillStaff.HeldPINFingerprints(ctx, tenantID)
 	if err != nil {
 		return fmt.Errorf("read fingerprints: %w", err)
 	}
 	// Companies of one workspace may hold one PIN each, so a fingerprint can
 	// stand for several people.
 	left := map[digest]int64{}
-	var fingerprint string
-	var people int64
-	if _, err := pgx.ForEachRow(rows, []any{&fingerprint, &people}, func() error {
+	for fingerprint, people := range held {
 		summary.Checked += people
 		var d digest
 		if n, err := hex.Decode(d[:], []byte(fingerprint)); err != nil || n != len(d) {
 			summary.Unreadable += people
-			return nil
+			continue
 		}
 		left[d] = people
-		return nil
-	}); err != nil {
-		return fmt.Errorf("read fingerprints: %w", err)
 	}
 
 	current := platformidentity.PINDigester(keys[0], tenantID)
@@ -91,10 +91,10 @@ func renewWorkspace(ctx context.Context, conn *pgx.Conn, keys [][]byte, tenantID
 				continue
 			}
 			delete(left, old)
-			if apply {
-				taken, err := replaceFingerprint(ctx, conn, tenantID, old.String(), want.String())
+			if opts.Apply {
+				taken, err := opts.TillStaff.ReplacePINFingerprint(ctx, tenantID, old.String(), want.String())
 				if err != nil {
-					return err
+					return fmt.Errorf("store a fingerprint: %w", err)
 				}
 				summary.Unreadable += taken
 				n -= taken
@@ -111,32 +111,6 @@ func renewWorkspace(ctx context.Context, conn *pgx.Conn, keys [][]byte, tenantID
 type digest [sha256.Size]byte
 
 func (d digest) String() string { return hex.EncodeToString(d[:]) }
-
-// replaceFingerprint stores the new fingerprint for everyone who holds the old
-// one. It returns how many keep the old one because a colleague has the PIN
-// under the current key already: the index allows a PIN once in a company.
-func replaceFingerprint(ctx context.Context, conn *pgx.Conn, tenantID, old, current string) (taken int64, err error) {
-	rows, err := conn.Query(ctx, `SELECT id FROM employees WHERE tenant_id = $1::uuid AND pos_pin_fingerprint = $2 ORDER BY id`, tenantID, old)
-	if err != nil {
-		return 0, fmt.Errorf("find a fingerprint: %w", err)
-	}
-	ids, err := pgx.CollectRows(rows, pgx.RowTo[string])
-	if err != nil {
-		return 0, fmt.Errorf("find a fingerprint: %w", err)
-	}
-	for _, id := range ids {
-		// Compared again, because the PIN may have been set anew since.
-		_, err := conn.Exec(ctx, `UPDATE employees SET pos_pin_fingerprint = $3 WHERE id = $1 AND pos_pin_fingerprint = $2`, id, old, current)
-		if pgerr.IsUniqueViolation(err) {
-			taken++
-			continue
-		}
-		if err != nil {
-			return taken, fmt.Errorf("store a fingerprint: %w", err)
-		}
-	}
-	return taken, nil
-}
 
 // allPINs yields every PIN a till accepts, the short ones first. The slice is
 // reused from one to the next.
