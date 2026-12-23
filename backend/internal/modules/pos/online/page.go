@@ -218,7 +218,7 @@ func (s *Service) checkPage(ctx context.Context, p *Page) error {
 	}
 	switch {
 	case !tableService(ctx):
-		return apperr.Validation("turn on table service in the point of sale settings before you open the page")
+		return apperr.Validation("turn on “Hospitality & KDS mode” in the point of sale settings before you open the page")
 	case !p.Takeaway && !p.Delivery:
 		return apperr.Validation("offer collection, delivery or both before you open the page")
 	case len(p.Hours) == 0:
