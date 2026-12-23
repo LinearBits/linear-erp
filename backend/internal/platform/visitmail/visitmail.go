@@ -65,7 +65,15 @@ const (
 // follow within this time gets none; the customer was just told.
 const reminderSpacing = 2 * time.Hour
 
-func (d Desk) kind(message string) string { return d.Noun + "_" + message }
+func (d Desk) kind(message string) string { return kindOf(d.Noun, message) }
+
+func kindOf(noun, message string) string { return noun + "_" + message }
+
+// AnswerKinds are the queue's kinds of the mails that answer a change to a
+// booking: every mail but the reminder.
+func AnswerKinds(noun string) []string {
+	return []string{kindOf(noun, msgConfirmation), kindOf(noun, msgChange), kindOf(noun, msgCancellation)}
+}
 
 // key names one mail of a visit. The start is part of it: a mail about another
 // time is another mail.

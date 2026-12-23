@@ -21,6 +21,7 @@ import (
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/mailqueue"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
+	"github.com/LinearBits/linear-erp/internal/platform/visitmail"
 )
 
 // Request is what a visitor sends to book.
@@ -134,6 +135,9 @@ func (s *Service) Book(ctx context.Context, link string, req Request) (*Booked, 
 		if ahead >= maxPerAddress || lately >= maxPerHour {
 			return errFull
 		}
+		if err := s.mayWriteTo(ctx, req.Email); err != nil {
+			return err
+		}
 		o, err := s.offerOf(ctx, page, req.ServiceID)
 		if err != nil {
 			return err
@@ -172,6 +176,22 @@ func (s *Service) Book(ctx context.Context, link string, req Request) (*Booked, 
 	}
 	out.Token, out.Emailed = token, settings.AppointmentEmails && s.deps.Mail.Available()
 	return out, nil
+}
+
+// mayWriteTo refuses a change whose mail would be one too many for address
+// today. Calling a visit off is never refused: each visit has one such mail.
+func (s *Service) mayWriteTo(ctx context.Context, address string) error {
+	if address == "" {
+		return nil
+	}
+	sent, err := s.deps.Mail.CountTo(ctx, address, time.Now().Add(-24*time.Hour), visitmail.AnswerKinds("appointment")...)
+	if err != nil {
+		return err
+	}
+	if sent >= maxMailsADay {
+		return errFull
+	}
+	return nil
 }
 
 // staffFor is who takes a booking at start, inside the transaction that makes
@@ -213,8 +233,8 @@ func stamp(t time.Time) string { return t.UTC().Format(time.RFC3339) }
 
 // visitRow is the stored booking behind a visit.
 type visitRow struct {
-	service, serviceName, staff, status string
-	start, end                          time.Time
+	service, serviceName, staff, status, email string
+	start, end                                 time.Time
 }
 
 func (s *Service) load(ctx context.Context, id string, lock bool) (visitRow, error) {
@@ -222,13 +242,13 @@ func (s *Service) load(ctx context.Context, id string, lock bool) (visitRow, err
 	var v visitRow
 	q := `SELECT COALESCE(btrim(a.service_id), ''), COALESCE(b.name, ''), COALESCE(btrim(a.staff_id), ''),
 			CASE WHEN COALESCE(a.archived, false) OR COALESCE(a.voided, false) THEN 'cancelled' ELSE a.status END,
-			a.appointment_start, a.appointment_end
+			a.appointment_start, a.appointment_end, COALESCE(btrim(a.invitee_email), '')
 		FROM appointments a LEFT JOIN booking_services b ON b.tenant_id = a.tenant_id AND b.company_id = a.company_id AND b.id = a.service_id
 		WHERE a.tenant_id = $1 AND a.company_id = $2 AND a.id = $3 AND a.appointment_start IS NOT NULL`
 	if lock {
 		q += ` FOR UPDATE OF a`
 	}
-	err := db.Querier(ctx, s.deps.DB).QueryRow(ctx, q, scope.TenantID, scope.CompanyID, id).Scan(&v.service, &v.serviceName, &v.staff, &v.status, &v.start, &v.end)
+	err := db.Querier(ctx, s.deps.DB).QueryRow(ctx, q, scope.TenantID, scope.CompanyID, id).Scan(&v.service, &v.serviceName, &v.staff, &v.status, &v.start, &v.end, &v.email)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return v, errNoBooking
 	}
@@ -360,6 +380,9 @@ func (s *Service) Move(ctx context.Context, token, to string) (*Booked, error) {
 		}
 		o, err := s.movable(ctx, v, page)
 		if err != nil {
+			return err
+		}
+		if err := s.mayWriteTo(ctx, v.email); err != nil {
 			return err
 		}
 		staff, err := s.staffFor(ctx, &o, start, id)
