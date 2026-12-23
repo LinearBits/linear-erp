@@ -14,11 +14,12 @@ import (
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 )
 
-// systemEntryFields are written only by the sale/void/return subscribers and
+// systemEntryFields are written only by the sale and invoice subscribers and
 // the approve/pay/void actions.
 var systemEntryFields = []string{
 	"entry_type", "source_entry_id", "return_id", "commission_rule_id",
 	"commission_base", "logic_tier", "logic_rule_id",
+	"invoice_id", "credit_note_id", "earn_on", "earned_date", "event_key",
 	"approved_by", "approved_at", "paid_by", "paid_at", "payment_method", "payment_reference",
 	"self_approval_reason",
 	// Set by voidCommissionEntries with the status, the reason and the
@@ -42,6 +43,7 @@ func (s *Service) PrepareManualEntryCreate(ctx context.Context, data map[string]
 		delete(data, f)
 	}
 	data["entry_type"] = commissionstypes.EntryTypeManual
+	data["earned_date"] = s.companyDay(ctx, s.deps.Now(ctx))
 	reason := strings.TrimSpace(conv.AsString(data["adjustment_reason"]))
 	if reason == "" {
 		return apperr.Validation("adjustment_reason is required for a manual commission entry")

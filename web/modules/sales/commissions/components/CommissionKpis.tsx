@@ -63,7 +63,7 @@ export function CommissionKpis({
       <StatTile
         label="Clawed back"
         value={money(totals.clawedBack)}
-        hint="Voided and returned sales"
+        hint="Voids, returns and credit notes"
         icon={Undo2}
         tone={totals.clawedBack > 0 ? 'bad' : 'neutral'}
       />

@@ -319,7 +319,9 @@ describe('CommissionsHubPage', () => {
     render(page());
     expect(screen.getByText('No commission in this window')).toBeTruthy();
     expect(
-      screen.getByText('Sales by staff with a commission rule earn entries at checkout.'),
+      screen.getByText(
+        'Till sales by staff with a commission rule earn at checkout, and invoices when their rule says so.',
+      ),
     ).toBeTruthy();
     const back = screen.getByRole('button', { name: 'Look back 12 months' });
     back.focus();
@@ -458,20 +460,26 @@ describe('CommissionsHubPage', () => {
     expect(screen.queryByText('$50.00')).toBeNull();
   });
 
-  it('simulates a till sale only, the one channel sales are recorded in', async () => {
+  it('simulates an invoice, and says when it earns', async () => {
     loaded();
-    vi.mocked(callErpFunction).mockResolvedValue({ commission_amount: 50 });
+    vi.mocked(callErpFunction).mockResolvedValue({
+      commission_amount: 50,
+      rule_name: 'Reps',
+      earn_on: 'paid',
+    });
     render(page());
     fireEvent.click(screen.getByRole('button', { name: 'Simulate' }));
-    expect(screen.queryByText('Sales channel')).toBeNull();
-    expect(screen.queryByRole('option', { name: 'Online' })).toBeNull();
-    expect(screen.queryByRole('option', { name: 'Sales order' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Invoice' }));
+    expect(screen.getByLabelText(/^Invoice total before tax/)).toBeTruthy();
     fireEvent.change(screen.getByLabelText('Employee'), { target: { value: 'emp-1' } });
     const preview = screen.getByRole('button', { name: 'Preview payout' }) as HTMLButtonElement;
     await act(async () => {
       fireEvent.submit(preview.form!);
     });
-    expect(vi.mocked(callErpFunction).mock.calls[0]?.[1]).toMatchObject({ sales_channel: 'pos' });
+    expect(vi.mocked(callErpFunction).mock.calls[0]?.[1]).toMatchObject({
+      sales_channel: 'invoice',
+    });
+    expect(screen.getByText('Reps · earned when it is paid in full')).toBeTruthy();
   });
 
   it('keeps the simulator Employee clearable while marking it required for assistive tech', () => {

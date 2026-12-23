@@ -7,20 +7,24 @@ import { RefPicker } from '@erp/components/RefPicker';
 import { ButtonLink } from '@erp/components/ButtonLink';
 import { ruleStudioPath } from '@erp/components/automationIndex';
 import { Sheet } from '@erp/components/Sheet';
-import { previewBasis, type CommissionPreview } from '../lib/preview';
+import { Segments } from '@erp/components/Segments';
+import { previewBasis, type CommissionPreview, type SimulatedChannel } from '../lib/preview';
 
-/** Every sale is rung up at the till: the only channel a sale is recorded in. */
-const SALE_CHANNEL = 'pos';
+const CHANNELS: readonly { value: SimulatedChannel; label: string }[] = [
+  { value: 'pos', label: 'Till sale' },
+  { value: 'invoice', label: 'Invoice' },
+];
 
 /**
  * "Simulate": previews the commission rule and amount `calculateCommission`
- * would give an employee for a till sale, without booking anything.
+ * would give an employee for a till sale or an invoice, without booking anything.
  */
 export function CommissionSimulator({ money }: { readonly money: (value: number) => string }) {
   const toast = useToast();
   const [open, setOpen] = useState(false);
   const [employeeId, setEmployeeId] = useState('');
   const [saleTotal, setSaleTotal] = useState('1000');
+  const [channel, setChannel] = useState<SimulatedChannel>('pos');
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<{
     readonly asked: string;
@@ -30,7 +34,7 @@ export function CommissionSimulator({ money }: { readonly money: (value: number)
   const parsedTotal = Number(saleTotal);
   const ready = Boolean(employeeId) && Number.isFinite(parsedTotal) && parsedTotal > 0;
   // A preview stands only for the inputs it was asked with.
-  const asked = [employeeId, saleTotal].join('\n');
+  const asked = [employeeId, saleTotal, channel].join('\n');
   const shown = result?.asked === asked ? result.preview : null;
 
   const preview = async (event: FormEvent) => {
@@ -43,7 +47,7 @@ export function CommissionSimulator({ money }: { readonly money: (value: number)
         preview: await callErpFunction<CommissionPreview>('calculateCommission', {
           employee_id: employeeId,
           sale_total: Number(saleTotal),
-          sales_channel: SALE_CHANNEL,
+          sales_channel: channel,
         }),
       });
     } catch (err) {
@@ -70,7 +74,7 @@ export function CommissionSimulator({ money }: { readonly money: (value: number)
         open={open}
         onClose={() => setOpen(false)}
         title="Commission simulator"
-        subtitle="Preview the commission rule and payout for a sale amount."
+        subtitle="Preview the commission rule and payout for a sale or an invoice."
         footer={
           <>
             <Btn variant="ghost" onClick={() => setOpen(false)} disabled={busy}>
@@ -83,6 +87,12 @@ export function CommissionSimulator({ money }: { readonly money: (value: number)
         }
       >
         <ErpStack as="form" id={formId} onSubmit={(event) => void preview(event)}>
+          <Segments<SimulatedChannel>
+            label="What was sold through"
+            options={CHANNELS}
+            value={channel}
+            onChange={setChannel}
+          />
           <Field label="Employee" required>
             <RefPicker
               entity="Employee"
@@ -93,9 +103,8 @@ export function CommissionSimulator({ money }: { readonly money: (value: number)
             />
           </Field>
           <Field
-            label="Pre-tax sale total"
+            label={channel === 'invoice' ? 'Invoice total before tax' : 'Pre-tax sale total'}
             required
-            hint="A sale at the till (POS), the channel every sale is recorded in."
           >
             <TextInput
               type="number"
@@ -113,7 +122,9 @@ export function CommissionSimulator({ money }: { readonly money: (value: number)
                 <p className="mt-1 text-2xl font-bold text-ink tabular-nums">
                   {money(Number(shown.commission_amount ?? 0))}
                 </p>
-                <p className={cn(chromeText.xs, 'mt-1 text-ink3')}>{previewBasis(shown, money)}</p>
+                <p className={cn(chromeText.xs, 'mt-1 text-ink3')}>
+                  {previewBasis(shown, money, channel)}
+                </p>
               </div>
             )}
           </div>

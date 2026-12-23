@@ -29,9 +29,16 @@ type entryView struct {
 	SaleID        string
 	SourceEntryID string
 	ReturnID      string
+	InvoiceID     string
+	CreditNoteID  string
+	EarnOn        string
 	Amount        float64
 	Base          float64
 }
+
+// Settled reports an entry that reached the employee: it is corrected by
+// another entry, never undone.
+func (e entryView) Settled() bool { return e.Status == "paid" }
 
 func viewEntry(row map[string]any) (entryView, bool) {
 	e := entryView{
@@ -42,6 +49,9 @@ func viewEntry(row map[string]any) (entryView, bool) {
 		SaleID:        strings.TrimSpace(conv.AsString(row["sale_id"])),
 		SourceEntryID: strings.TrimSpace(conv.AsString(row["source_entry_id"])),
 		ReturnID:      strings.TrimSpace(conv.AsString(row["return_id"])),
+		InvoiceID:     strings.TrimSpace(conv.AsString(row["invoice_id"])),
+		CreditNoteID:  strings.TrimSpace(conv.AsString(row["credit_note_id"])),
+		EarnOn:        strings.TrimSpace(conv.AsString(row["earn_on"])),
 		Amount:        conv.ToFloat64(row["commission_amount"]),
 		Base:          conv.ToFloat64(row["commission_base"]),
 	}

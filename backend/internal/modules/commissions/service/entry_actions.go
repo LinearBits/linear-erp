@@ -284,7 +284,7 @@ func (s *Service) VoidCommissionEntries(ctx context.Context, in VoidCommissionEn
 		if err := s.ensureNotOwnEntry(ctx, e.EmployeeID); err != nil {
 			return entryTransition{}, err
 		}
-		if err := s.voidReturnClawbacksOf(ctx, e, now, decimals, reason); err != nil {
+		if err := s.voidClawbacksOf(ctx, e, now, decimals, reason); err != nil {
 			return entryTransition{}, err
 		}
 		t := entryTransition{patch: voidPatch(now, tenant.FromContext(ctx).UserID, reason)}

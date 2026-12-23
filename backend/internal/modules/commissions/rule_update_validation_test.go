@@ -78,3 +78,48 @@ func TestCommissionRuleChannelOnlyPOSOrAny(t *testing.T) {
 		t.Fatalf("stored rule = %#v, err = %v", stored, err)
 	}
 }
+
+// A rule that covers invoices says when they earn; one for the till does not
+// count them.
+func TestCommissionRuleSaysWhenAnInvoiceEarns(t *testing.T) {
+	previous := crud.DefaultRegistry()
+	crud.SetDefaultRegistryForTest(crud.NewServiceRegistry())
+	t.Cleanup(func() { crud.SetDefaultRegistryForTest(previous) })
+	repo := testutil.NewMockEntityRepository()
+	repo.Seed("CommissionRule",
+		map[string]any{"id": "both", "tenant_id": "tenant-test", "company_id": "company-test", "name": "Both", "commission_type": "percentage", "rate_percent": 5.0, "status": "active"},
+	)
+	module := commissions.NewModule(depstest.Complete(pluginkit.ServiceDeps{CRUD: crud.NewCRUDPort(repo)}))
+	module.RegisterRoutes(chi.NewRouter())
+	svc, ctx := crud.Get("CommissionRule"), testutil.AdminContext(t)
+	for name, refused := range map[string]map[string]any{
+		"an unknown moment":        {"earn_on": "shipped"},
+		"invoices without one":     {"sales_channel": "invoice"},
+		"the till with one":        {"sales_channel": "pos", "earn_on": "paid"},
+		"invoices with it removed": {"sales_channel": "invoice", "earn_on": ""},
+	} {
+		if _, err := svc.Update(ctx, "both", refused); err == nil {
+			t.Fatalf("accepted %s: %#v", name, refused)
+		}
+	}
+	stored := func(patch map[string]any) map[string]any {
+		t.Helper()
+		if _, err := svc.Update(ctx, "both", patch); err != nil {
+			t.Fatalf("%#v: %v", patch, err)
+		}
+		row, err := repo.Get(ctx, "CommissionRule", "both")
+		if err != nil {
+			t.Fatal(err)
+		}
+		return row
+	}
+	if row := stored(map[string]any{"earn_on": " Paid "}); row["earn_on"] != "paid" {
+		t.Fatalf("stored rule = %#v", row)
+	}
+	if row := stored(map[string]any{"sales_channel": "invoice"}); row["earn_on"] != "paid" || row["sales_channel"] != "invoice" {
+		t.Fatalf("stored rule = %#v", row)
+	}
+	if row := stored(map[string]any{"sales_channel": "pos"}); row["earn_on"] != nil {
+		t.Fatalf("a till rule kept when invoices earn: %#v", row)
+	}
+}

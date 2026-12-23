@@ -8,22 +8,30 @@ export const ENTRY_STATUSES: readonly ErpFieldOption[] = [
   { value: 'voided', label: 'Voided', tone: 'bad', selectable: false },
 ];
 
-/** Sales, voids, and returns write their entries; only adjustments are entered by hand. */
+/** Sales, invoices, and what takes them back write their entries; only adjustments are entered by hand. */
 export const ENTRY_TYPES: readonly ErpFieldOption[] = [
-  { value: 'sale', label: 'Sale', selectable: false },
+  { value: 'sale', label: 'Till sale', selectable: false },
+  { value: 'invoice', label: 'Invoice', selectable: false },
   { value: 'manual', label: 'Adjustment', tone: 'accent' },
   { value: 'void_clawback', label: 'Void clawback', tone: 'warn', selectable: false },
   { value: 'return_clawback', label: 'Return clawback', tone: 'warn', selectable: false },
+  { value: 'credit_clawback', label: 'Credit note clawback', tone: 'warn', selectable: false },
+];
+
+/** When an invoice earns by a rule; blank, invoices do not count. */
+export const EARN_ON: readonly ErpFieldOption[] = [
+  { value: 'issued', label: 'When it is issued' },
+  { value: 'paid', label: 'When it is paid in full' },
 ];
 
 /**
- * A rule's sales channel. Every sale is rung up at the till, so a rule pays
- * on POS or, left blank, on any channel. Sales order and online were offered
- * once: a rule saved with one loads, shown as matching no sales, and is
- * never offered again (the server refuses it).
+ * A rule's sales channel: the till, invoices or, left blank, both. Sales order
+ * and online were offered once: a rule saved with one loads, shown as matching
+ * no sales, and is never offered again (the server refuses it).
  */
 export const SALES_CHANNELS: readonly ErpFieldOption[] = [
-  { value: 'pos', label: 'POS' },
+  { value: 'pos', label: 'Till (POS)' },
+  { value: 'invoice', label: 'Invoices' },
   { value: 'sales_order', label: 'Sales order (matches no sales)', tone: 'bad', selectable: false },
   { value: 'online', label: 'Online (matches no sales)', tone: 'bad', selectable: false },
 ];

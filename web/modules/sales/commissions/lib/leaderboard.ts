@@ -4,7 +4,7 @@ import { sortRowsBy } from '@erp/kit/sort';
 /**
  * Commission leaderboard and payout totals from the entries (linear-erp
  * `registerCommissionsDashboard`). Clawbacks are stored as their own entries
- * (`void_clawback`, `return_clawback`), so a salesperson's net is earned plus
+ * (`void_clawback`, `return_clawback`, `credit_clawback`), so a salesperson's net is earned plus
  * adjustments less clawbacks; voided entries count for nothing.
  */
 
@@ -13,7 +13,8 @@ const num = (value: unknown): number => {
   return Number.isFinite(n) ? n : 0;
 };
 
-const isClawback = (type: string) => type === 'void_clawback' || type === 'return_clawback';
+const CLAWBACKS = new Set(['void_clawback', 'return_clawback', 'credit_clawback']);
+const isClawback = (type: string) => CLAWBACKS.has(type);
 
 /**
  * Adds amounts to four decimals, so 10.1 + 20.2 is 30.3 and entries that
@@ -26,12 +27,13 @@ export interface SellerRow {
   readonly employeeId: string;
   /** Commission on sales. */
   readonly earned: number;
-  /** Taken back by voids and returns (a positive size). */
+  /** Taken back by voids, returns and credit notes (a positive size). */
   readonly clawedBack: number;
   readonly adjusted: number;
   readonly net: number;
   /** Sales value the commission was worked out on. */
   readonly base: number;
+  /** Till sales and invoices that earned. */
   readonly sales: number;
   readonly pending: number;
   readonly approved: number;
@@ -61,7 +63,8 @@ export function leaderboard(entries: readonly ErpRecord[]): readonly SellerRow[]
     const type = String(entry['entry_type'] ?? 'sale').toLowerCase();
     const amount = num(entry['commission_amount']);
     // Amounts are signed: a clawback is negative, except the void clawback
-    // that gives back a return clawback already paid on a sale since voided.
+    // that gives back a clawback already paid when its sale or credit note is
+    // voided.
     if (isClawback(type)) row.clawedBack = addAmount(row.clawedBack, -amount);
     else if (type === 'manual') row.adjusted = addAmount(row.adjusted, amount);
     else {

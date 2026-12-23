@@ -4,6 +4,7 @@ import (
 	"context"
 	"strings"
 
+	commissionstypes "github.com/LinearBits/linear-erp/internal/modules/commissions/types"
 	"github.com/LinearBits/linear-erp/internal/pkg/conv"
 	"github.com/LinearBits/linear-erp/internal/platform/entityplugin"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
@@ -34,6 +35,12 @@ func NormalizeCommissionRuleCreate(_ context.Context, data map[string]any) error
 	if err := normalizeSalesChannel(data); err != nil {
 		return err
 	}
+	if err := normalizeEarnOn(data); err != nil {
+		return err
+	}
+	if err := requireEarnOn(data); err != nil {
+		return err
+	}
 
 	return normalizeCommissionRuleStatus(data)
 }
@@ -42,14 +49,25 @@ func NormalizeCommissionRuleCreate(_ context.Context, data map[string]any) error
 // they are merged with the stored rule. The channel is checked here, on the
 // update's own fields only: a rule saved with a channel no sale carries
 // still loads and can be renamed, deactivated or moved to one that pays.
-func NormalizeCommissionRulePatch(ctx context.Context, data map[string]any) error {
+func NormalizeCommissionRulePatch(_ context.Context, data map[string]any) error {
 	if err := normalizeSalesChannel(data); err != nil {
 		return err
 	}
-	return NormalizeCommissionRuleUpdate(ctx, data)
+	if err := normalizeEarnOn(data); err != nil {
+		return err
+	}
+	return normalizeRuleFields(data)
 }
 
+// NormalizeCommissionRuleUpdate checks a changed rule as a whole.
 func NormalizeCommissionRuleUpdate(_ context.Context, data map[string]any) error {
+	if err := requireEarnOn(data); err != nil {
+		return err
+	}
+	return normalizeRuleFields(data)
+}
+
+func normalizeRuleFields(data map[string]any) error {
 	if err := entityplugin.RequireTrimmedStrings(data, commissionRuleRequiredStrings, true); err != nil {
 		return err
 	}
@@ -111,10 +129,13 @@ func normalizeManualAmount(data map[string]any) error {
 	return nil
 }
 
-// salesChannelPOS is the one channel a sale is recorded in: every sale is
-// rung up on a register (service_impl.go saleChannel). A rule names it, or
-// no channel to match every sale.
-const salesChannelPOS = "pos"
+// The channels something is sold in: the till (every sale is rung up on a
+// register, service_impl.go saleChannel) and an invoice. A rule names one of
+// them, or none to cover both.
+const (
+	salesChannelPOS     = "pos"
+	salesChannelInvoice = "invoice"
+)
 
 func normalizeSalesChannel(data map[string]any) error {
 	raw, ok := data["sales_channel"]
@@ -124,10 +145,44 @@ func normalizeSalesChannel(data map[string]any) error {
 	switch channel := strings.ToLower(strings.TrimSpace(conv.AsString(raw))); channel {
 	case "", "any", "all":
 		data["sales_channel"] = ""
-	case salesChannelPOS:
+	case salesChannelPOS, salesChannelInvoice:
 		data["sales_channel"] = channel
 	default:
-		return apperr.Validation("sales_channel must be pos, or blank for any channel: sales are only recorded at the till, so a rule for another channel would never pay")
+		return apperr.Validation("sales_channel must be pos, invoice, or blank for both: nothing is sold in any other channel, so the rule would never pay")
+	}
+	return nil
+}
+
+// normalizeEarnOn reads when a rule pays for an invoice, blank when invoices do
+// not count. A rule for the till alone says nothing about them, so moving one
+// there clears it.
+func normalizeEarnOn(data map[string]any) error {
+	till := data["sales_channel"] == salesChannelPOS
+	raw, sent := data["earn_on"]
+	if !sent {
+		if till {
+			data["earn_on"] = nil
+		}
+		return nil
+	}
+	switch earnOn := strings.ToLower(strings.TrimSpace(conv.AsString(raw))); earnOn {
+	case "":
+		data["earn_on"] = nil
+	case commissionstypes.EarnOnIssued, commissionstypes.EarnOnPaid:
+		if till {
+			return apperr.Validation("a rule for the till does not count invoices; choose the channel Invoices, or leave it blank for both")
+		}
+		data["earn_on"] = earnOn
+	default:
+		return apperr.Validation("earn_on must be issued or paid, or blank when invoices do not count")
+	}
+	return nil
+}
+
+// requireEarnOn refuses a rule for invoices alone that never pays for one.
+func requireEarnOn(rule map[string]any) error {
+	if conv.AsString(rule["sales_channel"]) == salesChannelInvoice && strings.TrimSpace(conv.AsString(rule["earn_on"])) == "" {
+		return apperr.Validation("choose when an invoice earns: when it is issued, or when it is paid in full")
 	}
 	return nil
 }

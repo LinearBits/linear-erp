@@ -3,6 +3,7 @@ package service
 import (
 	"context"
 	"log/slog"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -33,8 +34,10 @@ type commissionRule struct {
 	RoleID string
 	// RoleCode is the rule role's code (roles.role_code, e.g. "sales_rep"):
 	// users hold built-in roles by type (user_roles.role_type), not by id.
-	RoleCode      string
-	SalesChannel  string
+	RoleCode     string
+	SalesChannel string
+	// EarnOn is when an invoice earns by the rule; blank, invoices do not count.
+	EarnOn        string
 	Type          string
 	Rate          float64
 	EffectiveFrom time.Time
@@ -47,6 +50,9 @@ type commissionCalcInput struct {
 	SalesChannel string
 	Base         float64 // pre-tax, post-discount sale amount
 	EffectiveAt  time.Time
+	// EffectiveDay is the company's day the rule must be in force on, in place
+	// of EffectiveAt, for a document that is dated and not timed.
+	EffectiveDay time.Time
 	// Decimals of the company currency the commission is rounded to.
 	Decimals int
 }
@@ -63,6 +69,15 @@ type commissionCalc struct {
 	RuleRate  float64
 	UsedLogic bool
 	Source    string
+	// EarnOn is when an invoice earns this (only for an invoice).
+	EarnOn string
+}
+
+// describe writes how the amount was arrived at on the entry that pays it.
+func (c commissionCalc) describe(entry map[string]any) {
+	setIfNotEmpty(entry, "logic_tier", c.Tier)
+	setIfNotEmpty(entry, "logic_rule_id", c.LogicRuleID)
+	setIfNotEmpty(entry, "commission_rule_id", c.CommissionRuleID)
 }
 
 // isExplicitLogicSource reports whether a logic result came from a table the
@@ -99,11 +114,15 @@ func (s *Service) calculate(ctx context.Context, in commissionCalcInput) (commis
 	}
 	probeCtx, probeDecisions := logicinvoke.WithDecisions(ctx)
 	logic := evaluateCommissionLogic(probeCtx, in.EmployeeID, in.SaleID, in.Base)
-	if logic.Used && isExplicitLogicSource(logic.Source) {
+	published := logic.Used && isExplicitLogicSource(logic.Source)
+	// A published table says how much an invoice pays; whether it counts, and
+	// when, is still its rule's to say.
+	invoice := in.SalesChannel == salesChannelInvoice
+	if published && !invoice {
 		logicinvoke.ReplayDecisions(ctx, probeDecisions.List())
 		return fromLogic(logic, commissionSourceLogic, in.Decimals), nil
 	}
-	rules, configured, err := s.loadRules(ctx, in.EffectiveAt)
+	rules, configured, err := s.loadRules(ctx, in)
 	if err != nil {
 		return commissionCalc{}, err
 	}
@@ -111,7 +130,7 @@ func (s *Service) calculate(ctx context.Context, in commissionCalcInput) (commis
 		// A company whose active rules do not apply yet (dated in the future,
 		// or with no rate) set its commission up: it pays nothing meanwhile,
 		// not the built-in default table.
-		if logic.Used && !configured {
+		if logic.Used && !configured && !invoice {
 			logicinvoke.ReplayDecisions(ctx, probeDecisions.List())
 			return fromLogic(logic, commissionSourceLogicDefault, in.Decimals), nil
 		}
@@ -131,11 +150,21 @@ func (s *Service) calculate(ctx context.Context, in commissionCalcInput) (commis
 	if !ok {
 		return commissionCalc{}, nil
 	}
+	if !invoice {
+		rule.EarnOn = ""
+	}
+	if published {
+		logicinvoke.ReplayDecisions(ctx, probeDecisions.List())
+		out := fromLogic(logic, commissionSourceLogic, in.Decimals)
+		out.EarnOn = rule.EarnOn
+		return out, nil
+	}
 	if rule.Type == commissionTypeTiered {
 		if !logic.Used {
 			return commissionCalc{}, nil
 		}
 		out := fromLogic(logic, commissionSourceRule, in.Decimals)
+		out.EarnOn = rule.EarnOn
 		out.CommissionRuleID, out.RuleName, out.RuleType = rule.ID, rule.Name, rule.Type
 		return out, nil
 	}
@@ -146,6 +175,7 @@ func (s *Service) calculate(ctx context.Context, in commissionCalcInput) (commis
 		RuleType:         rule.Type,
 		RuleRate:         rule.Rate,
 		Source:           commissionSourceRule,
+		EarnOn:           rule.EarnOn,
 	}, nil
 }
 
@@ -228,6 +258,7 @@ func parseActiveRulesWithContext(ctx context.Context, rows []map[string]any, now
 			Name:         strings.TrimSpace(conv.AsString(row["name"])),
 			RoleID:       strings.TrimSpace(conv.AsString(row["role_id"])),
 			SalesChannel: strings.TrimSpace(conv.AsString(row["sales_channel"])),
+			EarnOn:       strings.TrimSpace(conv.AsString(row["earn_on"])),
 			Type:         strings.ToLower(strings.TrimSpace(conv.AsString(row["commission_type"]))),
 			Rate:         conv.ToFloat64(row["rate_percent"]),
 		}
@@ -267,14 +298,25 @@ func parseActiveRulesWithContext(ctx context.Context, rows []map[string]any, now
 }
 
 func (s *Service) loadActiveRules(ctx context.Context) ([]commissionRule, error) {
-	rules, _, err := s.loadRules(ctx, time.Time{})
+	rules, _, err := s.loadRules(ctx, commissionCalcInput{})
 	return rules, err
 }
 
-// loadRules returns the company's active rules for the requested day, and whether
-// the company has any active rule at all (configured): one that is not in
-// force yet still means the company defined its own commission.
-func (s *Service) loadRules(ctx context.Context, effectiveAt time.Time) (rules []commissionRule, configured bool, err error) {
+// coversChannel reports whether a rule can pay for what is sold in a channel:
+// for an invoice, one that says when it earns; for a sale, any not for invoices
+// alone.
+func coversChannel(row map[string]any, channel string) bool {
+	if channel == salesChannelInvoice {
+		return strings.TrimSpace(conv.AsString(row["earn_on"])) != ""
+	}
+	return !strings.EqualFold(strings.TrimSpace(conv.AsString(row["sales_channel"])), salesChannelInvoice)
+}
+
+// loadRules returns the company's active rules for the channel and day of in,
+// and whether the company has any active rule for the channel at all
+// (configured): one that is not in force yet still means the company defined
+// its own commission.
+func (s *Service) loadRules(ctx context.Context, in commissionCalcInput) (rules []commissionRule, configured bool, err error) {
 	scope := tenant.FromContext(ctx)
 	if strings.TrimSpace(scope.TenantID) == "" || strings.TrimSpace(scope.CompanyID) == "" {
 		return nil, false, nil
@@ -285,6 +327,7 @@ func (s *Service) loadRules(ctx context.Context, effectiveAt time.Time) (rules [
 		"company_id": scope.CompanyID,
 		"status":     "active",
 	}, 500, 0)
+	rows = slices.DeleteFunc(rows, func(row map[string]any) bool { return !coversChannel(row, in.SalesChannel) })
 	if err != nil || len(rows) == 0 {
 		return nil, false, err
 	}
@@ -294,10 +337,14 @@ func (s *Service) loadRules(ctx context.Context, effectiveAt time.Time) (rules [
 			break
 		}
 	}
+	if !in.EffectiveDay.IsZero() {
+		return parseActiveRulesWithContext(ctx, rows, in.EffectiveDay), configured, nil
+	}
 	company, err := crudPort.Get(ctx, "Company", scope.CompanyID)
 	if err != nil {
 		return nil, false, err
 	}
+	effectiveAt := in.EffectiveAt
 	if effectiveAt.IsZero() {
 		effectiveAt = s.deps.Now(ctx)
 	}
