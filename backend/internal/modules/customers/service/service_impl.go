@@ -119,6 +119,9 @@ func newService(deps pluginkit.ServiceDeps, custRepo customerStore) *DefaultServ
 			if err := personaldata.RefuseErased(ctx, deps.CRUD, "Customer", id); err != nil {
 				return err
 			}
+			if err := refuseJoined(ctx, deps.CRUD, id); err != nil {
+				return err
+			}
 			stripCustomerLedgerFields(data)
 			normalizePhoneField(data)
 			if err := normalizeCustomerPaymentTerms(data); err != nil {
@@ -129,6 +132,9 @@ func newService(deps pluginkit.ServiceDeps, custRepo customerStore) *DefaultServ
 		AfterLifecycle: func(ctx context.Context, id, action string, _ map[string]any) error {
 			if action != crud.LifecycleArchive {
 				if err := personaldata.RefuseErased(ctx, deps.CRUD, "Customer", id); err != nil {
+					return err
+				}
+				if err := refuseJoined(ctx, deps.CRUD, id); err != nil {
 					return err
 				}
 			}
@@ -162,7 +168,7 @@ var customerLedgerFields = []string{
 	"loyalty_points", "total_points_earned", "total_points_redeemed",
 	// Purchase figures belong to the sales history, not to a profile edit.
 	"total_orders", "total_purchases", "average_order_value", "first_purchase_date", "last_purchase_date",
-	personaldata.ErasedColumn,
+	personaldata.ErasedColumn, mergedColumn, "merged_at",
 }
 
 func stripCustomerLedgerFields(data map[string]any) {

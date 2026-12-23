@@ -16,6 +16,8 @@ var customersManifest = pluginkit.New("customers").
 	).
 	Uses(
 		pluginkit.Capability(plugincaps.CapFinancePost),
+		// Joining two customers works out again what they owe.
+		pluginkit.Capability(plugincaps.CapFinanceReceivables),
 		// Customer insights score the base on what each customer bought.
 		pluginkit.Capability(plugincaps.CapSalesReporting),
 		// An interaction is signed with the signed-in user's name.
@@ -62,8 +64,10 @@ var customersManifest = pluginkit.New("customers").
 		"entity_type", "entity_id",
 	}, nil).
 	Functions("getCustomer", "listInteractions", "logInteraction", "issueGoodwillStoreCredit", "getCustomerInsights", "listCustomerConsents", "recordCustomerConsent",
-		"listCustomerContacts", "saveCustomerContact", "removeCustomerContact").
+		"listCustomerContacts", "saveCustomerContact", "removeCustomerContact",
+		"findDoubleCustomers", "previewCustomerMerge", "mergeCustomers").
 	PersonalData(personalData...).
+	CustomerRecords(customerRecords...).
 	Build()
 
 func (m *CustomersModule) Manifest() pluginkit.Manifest { return customersManifest }

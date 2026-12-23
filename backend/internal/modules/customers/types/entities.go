@@ -35,6 +35,8 @@ type Customer struct {
 	// StoreCreditBalance is store credit the store owes the customer; only the
 	// store_credit tender spends it and it never offsets AccountBalance.
 	StoreCreditBalance float64 `json:"store_credit_balance" db:"store_credit_balance"`
+	// MergedIntoID is the customer this card was joined to; only a merge sets it.
+	MergedIntoID string `json:"merged_into_id,omitempty" db:"merged_into_id"`
 	CreditLimit        float64 `json:"credit_limit"      db:"credit_limit"`
 	AllowCredit        bool    `json:"allow_credit"      db:"allow_credit"`
 	// RequestedCreditLimit is a credit limit change waiting for approval.

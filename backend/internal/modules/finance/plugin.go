@@ -245,6 +245,7 @@ var financeManifest = pluginkit.New("finance").
 	).
 	Routes("/finance").
 	PersonalData(personalData...).
+	CustomerRecords(customerRecords...).
 	Build()
 
 func (m *FinanceModule) Manifest() pluginkit.Manifest { return financeManifest }

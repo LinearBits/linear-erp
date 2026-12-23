@@ -169,6 +169,7 @@ func toCustomerInfo(c *types.Customer) *plugincaps.CustomerInfo {
 		CreditUsed:      creditUsed,
 		StoreCredit:     c.StoreCreditBalance,
 		IsActive:        isActive,
+		MergedInto:      c.MergedIntoID,
 	}
 }
 

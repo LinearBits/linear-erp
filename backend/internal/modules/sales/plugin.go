@@ -237,6 +237,7 @@ var salesManifest = pluginkit.New("sales").
 		"getQuotationMetrics",
 	).
 	PersonalData(personalData...).
+	CustomerRecords(customerRecords...).
 	Build()
 
 func (m *SalesModule) Manifest() pluginkit.Manifest { return salesManifest }

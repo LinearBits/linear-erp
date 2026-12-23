@@ -86,6 +86,7 @@ var systemManifest = pluginkit.New("system").
 	Routes("/system").
 	Publishes("company.provisioned").
 	PersonalData(personalData...).
+	CustomerRecords(customerRecords...).
 	Build()
 
 func (m *SystemModule) Manifest() pluginkit.Manifest { return systemManifest }

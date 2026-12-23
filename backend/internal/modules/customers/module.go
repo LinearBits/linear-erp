@@ -1,10 +1,16 @@
 package customers
 
 import (
+	"context"
+	"log/slog"
+	"time"
+
 	"github.com/LinearBits/linear-erp/internal/modules/customers/accountsport"
 	"github.com/LinearBits/linear-erp/internal/modules/customers/repository"
 	"github.com/LinearBits/linear-erp/internal/modules/customers/service"
 	"github.com/LinearBits/linear-erp/internal/platform/functions"
+	"github.com/LinearBits/linear-erp/internal/platform/jobs"
+	"github.com/LinearBits/linear-erp/internal/platform/logging"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
 	"github.com/LinearBits/linear-erp/internal/platform/pluginkit"
 )
@@ -16,6 +22,7 @@ type CustomersModule struct {
 	deps     pluginkit.ServiceDeps
 	svc      service.Service
 	contacts *service.Contacts
+	merger   *service.Merger
 	pluginkit.NoOpMethods
 }
 
@@ -24,6 +31,7 @@ func NewModule(deps pluginkit.ServiceDeps, svc service.Service) *CustomersModule
 		deps:     deps,
 		svc:      svc,
 		contacts: service.NewContacts(deps, repository.NewRepository(deps.DB)),
+		merger:   service.NewMerger(deps, repository.NewRepository(deps.DB), svc),
 	}
 }
 
@@ -44,6 +52,25 @@ func (m *CustomersModule) RegisterFunctions(registry any) {
 	service.RegisterInsightFunctions(reg, service.NewInsights(m.deps))
 	service.RegisterConsentFunctions(reg, m.svc, repository.NewRepository(m.deps.DB), m.deps.TxMgr)
 	service.RegisterContactFunctions(reg, m.contacts)
+	service.RegisterMergeFunctions(reg, m.merger)
+}
+
+// RegisterJobs collects what still came in for a card after it was joined to
+// another: hourly, on one replica.
+func (m *CustomersModule) RegisterJobs(jdeps pluginkit.BackgroundJobDeps, register func(pluginkit.BackgroundJobSpec)) {
+	pool := jdeps.EffectivePool(m.deps.DB)
+	register(pluginkit.BackgroundJobSpec{
+		Name: "joined-customers",
+		Run: func(ctx context.Context) {
+			jobs.RunPeriodicLocked(ctx, pool, "joined-customers", jobs.AdvisoryLockKeyJoinedCustomers, time.Hour,
+				"job.joined_customers.loop_started", "job.joined_customers.loop_stopped",
+				func(ctx context.Context) {
+					if err := m.merger.CollectLate(ctx); err != nil {
+						logging.InfraEvent(ctx, slog.LevelWarn, "job.joined_customers.failed", logging.ErrorAttr(err))
+					}
+				})
+		},
+	})
 }
 
 // RegisterRoutes mounts nothing: customers is reached through its functions.

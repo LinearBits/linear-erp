@@ -135,6 +135,7 @@ var posManifest = pluginkit.New("pos").
 	Publishes("pos.session.opened", "pos.session.closed", "pos.session.force_closed",
 		"pos.session.variance_exceeded", "pos.cash.adjusted").
 	PersonalData(personalData...).
+	CustomerRecords(customerRecords...).
 	Build()
 
 func (m *POSModule) Manifest() pluginkit.Manifest { return posManifest }

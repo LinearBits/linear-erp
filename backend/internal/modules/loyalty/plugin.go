@@ -39,6 +39,7 @@ var pluginManifest = pluginkit.New("loyalty").
 	Extends(customerEntity, extensions.Before, extensions.After).
 	Provides(pluginkit.Capability(plugincaps.CapLoyaltyPoints), pluginkit.Capability(plugincaps.CapSalesLoyalty)).
 	PersonalData(personalData...).
+	CustomerRecords(customerRecords...).
 	MadeAlong(
 		pluginkit.MadeAlong{Table: "loyalty_accounts", Where: "total_redeemed = 0"},
 		pluginkit.MadeAlong{Table: "loyalty_ledgers", Where: "reference_type = '" + loyaltysvc.WelcomeReference + "'"},

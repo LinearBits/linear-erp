@@ -6,8 +6,11 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"slices"
+	"sync"
 	"testing"
 	"time"
 
@@ -27,6 +30,7 @@ import (
 	salesrepo "github.com/LinearBits/linear-erp/internal/modules/sales/repository"
 	salesservice "github.com/LinearBits/linear-erp/internal/modules/sales/service"
 	platformauth "github.com/LinearBits/linear-erp/internal/platform/authcore"
+	"github.com/LinearBits/linear-erp/internal/platform/audit"
 	"github.com/LinearBits/linear-erp/internal/platform/crud"
 	"github.com/LinearBits/linear-erp/internal/platform/functions"
 	platformhttp "github.com/LinearBits/linear-erp/internal/platform/http"
@@ -49,15 +53,41 @@ type crmApp struct {
 	deps                pluginkit.ServiceDeps
 	tenantID, companyID string
 	mail                *pdfMailbox
+	log                 *crmLog
 	module              *customers.CustomersModule
+	customers           customersservice.Service
 	fns                 http.Handler
+}
+
+// crmLog keeps the audit log in memory.
+type crmLog struct {
+	recordedAudit
+	sync.Mutex
+}
+
+func (l *crmLog) Submit(item audit.WorkItem) bool {
+	l.Lock()
+	defer l.Unlock()
+	return l.recordedAudit.Submit(item)
+}
+
+// said are the entries about a record with one of the actions.
+func (l *crmLog) said(id string, actions ...string) (out []audit.WorkItem) {
+	l.Lock()
+	defer l.Unlock()
+	for _, item := range l.items {
+		if item.Payload["entity_id"] == id && slices.Contains(actions, fmt.Sprint(item.Payload["action"])) {
+			out = append(out, item)
+		}
+	}
+	return out
 }
 
 func newCRMApp(t *testing.T) *crmApp {
 	t.Helper()
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
 	t.Cleanup(cancel)
-	a := &crmApp{t: t, ctx: ctx, owner: testutil.OpenIntegrationPool(t, ctx), tenantID: uuid.NewString(), companyID: uuid.NewString(), mail: &pdfMailbox{}}
+	a := &crmApp{t: t, ctx: ctx, owner: testutil.OpenIntegrationPool(t, ctx), tenantID: uuid.NewString(), companyID: uuid.NewString(), mail: &pdfMailbox{}, log: &crmLog{}}
 	testutil.SeedIntegrationTenantAndCompany(ctx, t, a.owner, a.tenantID, a.companyID, "Nile", "Nile")
 	a.exec(`UPDATE companies SET currency = 'EGP', timezone = 'UTC', email = 'hello@nile.example' WHERE id = $1`, a.companyID)
 
@@ -71,6 +101,7 @@ func newCRMApp(t *testing.T) *crmApp {
 	mailer := a.mail.service()
 	a.deps = depstest.Complete(pluginkit.ServiceDeps{
 		Config: cfg, CRUD: port, Registry: registry, TxMgr: tx, DB: pool, Outbox: outbox.NewPostgresOutbox(pool),
+		Audit:    audit.NewWriterWithSink(a.log),
 		EmailSvc: mailer, Mail: mailqueue.New(pool, tx, mailer, nil),
 	})
 	prior := crud.DefaultRegistry()
@@ -78,7 +109,8 @@ func newCRMApp(t *testing.T) *crmApp {
 	t.Cleanup(func() { crud.SetDefaultRegistryForTest(prior) })
 
 	fns := functions.NewRegistry()
-	a.module = customers.NewModule(a.deps, customersservice.NewService(a.deps))
+	a.customers = customersservice.NewService(a.deps)
+	a.module = customers.NewModule(a.deps, a.customers)
 	a.module.RegisterCapabilities(registry, nil)
 	a.module.RegisterFunctions(fns)
 	books := financeservice.NewService(a.deps, financerepo.NewRepository(pool))
