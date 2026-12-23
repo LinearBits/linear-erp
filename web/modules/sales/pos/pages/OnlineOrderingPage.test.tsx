@@ -112,9 +112,9 @@ it('says that table service is needed, and does not open without it', async () =
   state.page = { ...closed, table_service: false };
   show();
   expect(screen.getByText('Online orders need table service')).toBeTruthy();
-  expect(
-    screen.getByRole('link', { name: 'Point of sale settings' }).getAttribute('href'),
-  ).toBe('/erp/settings/pos');
+  expect(screen.getByRole('link', { name: 'Point of sale settings' }).getAttribute('href')).toBe(
+    '/erp/settings/pos',
+  );
   fireEvent.click(screen.getByLabelText(/Take orders online/));
   press('Save');
   await screen.findByText(/Turn on “Hospitality & KDS mode” in the point of sale settings/);
