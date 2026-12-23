@@ -215,7 +215,9 @@ func TestCollectionNoticeNamesWhoItDidNotReach(t *testing.T) {
 func TestAutomaticReminderWaitsForTheDailyLimit(t *testing.T) {
 	b, mailer, _ := newCollectionBooks(t, permissiveIntegrationAuthPort{})
 	b.collectionSetting("automatic_reminders", "true")
-	today := time.Now().UTC().Truncate(24 * time.Hour).Add(10 * time.Hour)
+	// From tomorrow: the kept reminder has the database's time, and one tried in
+	// the afternoon is not due again at 10:00 the next day.
+	today := time.Now().UTC().Truncate(24*time.Hour).AddDate(0, 0, 1).Add(10 * time.Hour)
 	mailer.limit = &platformemail.Refusal{Reason: "Your workspace reached the 5 emails it may send in a day.", Again: today.AddDate(0, 0, 1)}
 	for day := range 5 {
 		if _, err := b.fin.SendDueReminders(context.Background(), b.tenantID, b.companyID, today.AddDate(0, 0, day)); err == nil {

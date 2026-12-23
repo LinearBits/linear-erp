@@ -132,6 +132,10 @@ func TestPOSServiceChargeIntegration(t *testing.T) {
 	}
 
 	till.posSetting(t, till.companyID, "service_charge_pct", "10")
+	// The till tests share a company, and another one may have charged there.
+	if _, err := db.Exec(ctx, `UPDATE products SET sku = id WHERE tenant_id = $1 AND sku = 'SYS-SERVICE-CHARGE'`, till.tenantID); err != nil {
+		t.Fatal(err)
+	}
 	chargeProducts := func() float64 {
 		t.Helper()
 		return posMoneyScalar(ctx, t, db, `SELECT count(*)::float8 FROM products WHERE tenant_id = $1 AND company_id = $2 AND sku = 'SYS-SERVICE-CHARGE'`, till.tenantID, till.companyID)
