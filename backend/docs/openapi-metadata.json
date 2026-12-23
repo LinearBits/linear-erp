@@ -4628,6 +4628,7 @@
   },
   "functions": [
     "acceptInvitation",
+    "acceptOnlineOrder",
     "acknowledgePerformanceReview",
     "acquireAsset",
     "activateContract",
@@ -4741,6 +4742,7 @@
     "decidePosRemoteApproval",
     "decidePrivacyRequest",
     "decidePurchaseRequest",
+    "declineOnlineOrder",
     "deleteCustomRole",
     "deleteReportSchedule",
     "deleteTenantSsoConfig",
@@ -4842,6 +4844,7 @@
     "getMySessions",
     "getMyShifts",
     "getMyTraining",
+    "getOnlineOrderPage",
     "getOpenItems",
     "getOpeningBalances",
     "getOrderDeposits",
@@ -4966,6 +4969,7 @@
     "listMadeItems",
     "listMakeableItems",
     "listMentionableMembers",
+    "listOnlineOrders",
     "listPendingRefunds",
     "listPendingSaleJournals",
     "listPermissionPairs",
@@ -4996,6 +5000,7 @@
     "makeItems",
     "markCommissionEntriesPaid",
     "markNoShow",
+    "markOnlineOrderReady",
     "markPayslipPaymentFailed",
     "markPendingRefundManual",
     "markReservationNoShow",
@@ -5096,6 +5101,7 @@
     "reopenTimesheet",
     "replaceBookingPageLink",
     "replaceCustomerPageLink",
+    "replaceOnlineOrderLink",
     "requestMyLoan",
     "requestPasswordReset",
     "requestPosRemoteApproval",
@@ -5143,6 +5149,7 @@
     "saveCustomerPage",
     "saveDashboardTemplate",
     "saveModuleSettings",
+    "saveOnlineOrderPage",
     "saveOpeningBalances",
     "savePermissionPair",
     "savePrivacySettings",
@@ -5318,6 +5325,7 @@
     "getMySessions",
     "getMyShifts",
     "getMyTraining",
+    "getOnlineOrderPage",
     "getOpenItems",
     "getOpeningBalances",
     "getOrderDeposits",
@@ -5428,6 +5436,7 @@
     "listMadeItems",
     "listMakeableItems",
     "listMentionableMembers",
+    "listOnlineOrders",
     "listPendingRefunds",
     "listPendingSaleJournals",
     "listPermissionPairs",
@@ -5481,6 +5490,12 @@
       "full_name",
       "password",
       "token"
+    ],
+    "acceptOnlineOrder": [
+      "minutes",
+      "order_id",
+      "register_id",
+      "session_id"
     ],
     "acquireAsset": [
       "id",
@@ -5845,6 +5860,7 @@
       "loyalty_discount",
       "loyalty_points_redeemed",
       "notes",
+      "online_order_id",
       "order_type",
       "payment_details",
       "payment_method",
@@ -6109,6 +6125,12 @@
       "action",
       "purchase_request_id",
       "reason"
+    ],
+    "declineOnlineOrder": [
+      "order_id",
+      "reason",
+      "register_id",
+      "session_id"
     ],
     "deleteCustomRole": [
       "role_id"
@@ -6522,6 +6544,7 @@
     "getMyTraining": [
       "offset"
     ],
+    "getOnlineOrderPage": [],
     "getOpenItems": [
       "as_of",
       "party_id",
@@ -7016,6 +7039,9 @@
       "limit",
       "q"
     ],
+    "listOnlineOrders": [
+      "register_id"
+    ],
     "listPendingRefunds": [
       "page",
       "size"
@@ -7157,6 +7183,11 @@
     ],
     "markNoShow": [
       "id"
+    ],
+    "markOnlineOrderReady": [
+      "order_id",
+      "register_id",
+      "session_id"
     ],
     "markPayslipPaymentFailed": [
       "payslip_id",
@@ -7706,6 +7737,7 @@
     ],
     "replaceBookingPageLink": [],
     "replaceCustomerPageLink": [],
+    "replaceOnlineOrderLink": [],
     "requestMyLoan": [
       "first_deduction_date",
       "installment_amount",
@@ -7977,6 +8009,21 @@
     "saveModuleSettings": [
       "category",
       "values"
+    ],
+    "saveOnlineOrderPage": [
+      "category_ids",
+      "delivery",
+      "delivery_product_id",
+      "hours",
+      "link",
+      "message",
+      "min_order",
+      "open",
+      "prep_minutes",
+      "product_ids",
+      "sold_out_ids",
+      "takeaway",
+      "warehouse_id"
     ],
     "saveOpeningBalances": [
       "cutover_date",
@@ -8565,6 +8612,7 @@
     "GET /api/v1/public/files/*",
     "GET /api/v1/public/interview-canvas/{token}",
     "GET /api/v1/public/interview-canvas/{token}/ws",
+    "GET /api/v1/public/order-pages/{link}",
     "GET /api/v1/public/pos/device/me",
     "GET /api/v1/public/stop-emails/{secret}",
     "GET /api/v1/public/system/privacy-copies/{tenant}/{company}/{id}",
@@ -8594,6 +8642,10 @@
     "POST /api/v1/public/customer-visits/ticket",
     "POST /api/v1/public/customer-visits/view",
     "POST /api/v1/public/demo-request",
+    "POST /api/v1/public/order-pages/{link}",
+    "POST /api/v1/public/order-pages/{link}/quote",
+    "POST /api/v1/public/order-visits/cancel",
+    "POST /api/v1/public/order-visits/view",
     "POST /api/v1/public/pos/device/cashier-bundle",
     "POST /api/v1/public/pos/device/verify",
     "POST /api/v1/public/pos/sessions/cashier-login",
