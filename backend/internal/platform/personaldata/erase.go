@@ -95,28 +95,34 @@ func (s *Service) eraseOwnRecords(ctx context.Context, id, note string, settings
 		return Request{}, err
 	}
 
-	totals := heldTotals{}
-	var files []string
-	for _, t := range list {
-		if t.OnlyNamed {
+	// Every row is found before the first is changed: some are matched by the
+	// address or the number on the person's own record.
+	found := make([][]string, len(list))
+	for i := range list {
+		if list[i].OnlyNamed {
 			continue
 		}
-		if t.OfRecords {
-			t.Where = onRecords(list, notOnDocuments)
+		if list[i].OfRecords {
+			list[i].Where = onRecords(list, notOnDocuments)
 		}
-		ids, err := s.ids(ctx, t, request.PersonID, accounts, "", 0)
-		if err != nil {
+		if found[i], err = s.ids(ctx, list[i], request.PersonID, accounts, "", 0); err != nil {
 			return Request{}, err
 		}
+	}
+
+	totals := heldTotals{}
+	var files []string
+	for i, t := range list {
+		ids := found[i]
 		if len(ids) == 0 {
 			continue
 		}
 		held := Held{Label: t.Label, Records: int64(len(ids))}
-		found, err := s.storedFiles(ctx, t, ids)
+		stored, err := s.storedFiles(ctx, t, ids)
 		if err != nil {
 			return Request{}, err
 		}
-		files = append(files, found...)
+		files = append(files, stored...)
 		// A document keeps its name here; finish replaces it once it is due.
 		if err := s.change(ctx, request, t, ids, t.Document == "", replacement, []string{name}); err != nil {
 			return Request{}, err

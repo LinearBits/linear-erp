@@ -1,6 +1,15 @@
-import { Globe, LayoutDashboard, Sparkles, UserRound, Users } from 'lucide-react';
+import {
+  CalendarClock,
+  Globe,
+  LayoutDashboard,
+  MessageCircleQuestion,
+  Sparkles,
+  UserRound,
+  Users,
+} from 'lucide-react';
 import { defineEntitySurface } from '@erp/kit/entity';
 import { defineModule } from '@linearbits/sdk';
+import { enquiriesSurface } from './enquiriesSurface';
 import { INTERACTION_CHANNELS, INTERACTION_DIRECTIONS } from './lib/customer360';
 
 /**
@@ -30,6 +39,21 @@ export default defineModule({
       permission: 'customers:view',
       icon: Sparkles,
       load: () => import('./pages/CustomerInsightsPage'),
+    },
+    {
+      path: 'enquiry',
+      title: 'Enquiry',
+      permission: 'customerenquiry:view',
+      icon: MessageCircleQuestion,
+      nav: false,
+      load: () => import('./pages/EnquiryPage'),
+    },
+    {
+      path: 'follow-ups',
+      title: 'Follow-ups',
+      permission: 'customerenquiry:view',
+      icon: CalendarClock,
+      load: () => import('./pages/FollowUpsPage'),
     },
     {
       path: 'profile',
@@ -135,6 +159,7 @@ export default defineModule({
         { key: 'created_at', label: 'Created', type: 'datetime', column: false, readOnly: true },
       ],
     }),
+    enquiriesSurface,
     defineEntitySurface({
       id: 'interactions',
       entity: 'CustomerInteraction',

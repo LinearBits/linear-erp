@@ -16,6 +16,7 @@ const AREA_LABELS: Readonly<Record<string, string>> = {
   employeedocument: 'Staff documents',
   employmentcontract: 'Employment contracts',
   endofdayreport: 'End of day',
+  customerenquiry: 'Enquiries',
   importhistory: 'Imports',
   journalentry: 'Journal entries',
   knowledgebase: 'Knowledge base',

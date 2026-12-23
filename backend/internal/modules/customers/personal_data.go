@@ -45,6 +45,19 @@ var personalData = []pluginkit.PersonalTable{
 		Clear: []string{"role", "phone"},
 		Set:   map[string]string{"email": "''", "gets_invoices": "false"},
 	},
+	{
+		Table: "customer_enquiries", Of: pluginkit.PersonCustomer, Label: "Enquiries",
+		Where: `t.customer_id = $2 OR (t.customer_id IS NULL AND EXISTS (SELECT 1 FROM customers c
+			WHERE c.tenant_id = t.tenant_id AND c.company_id = t.company_id AND c.id = $2
+			  AND ((btrim(c.email) <> '' AND lower(btrim(c.email)) = lower(t.email)) OR (length(btrim(c.phone)) > 6 AND btrim(c.phone) = t.phone))))`,
+		Names: []string{"person_name"},
+		Clear: []string{"organisation", "email", "phone", "next_step", "notes"},
+		Set: map[string]string{
+			"title":       "'Enquiry'",
+			"lost_reason": "CASE WHEN t.status = 'lost' THEN 'Erased' ELSE '' END",
+		},
+		Internal: []string{"notes"},
+	},
 }
 
 // cardOf is what a customer card holds about the person.

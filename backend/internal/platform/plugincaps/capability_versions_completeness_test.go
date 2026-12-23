@@ -99,6 +99,7 @@ func allCapConstantValues() map[string]struct{} {
 		CapCustomerLoyaltyMirror,
 		CapCollectionContacts,
 		CapInvoiceContacts,
+		CapQuotationDrafts,
 		CapCompanyActing,
 		CapCatalogStockFacts,
 		CapAttachments,

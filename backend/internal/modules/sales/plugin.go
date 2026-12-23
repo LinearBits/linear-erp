@@ -18,6 +18,8 @@ var salesManifest = pluginkit.New("sales").
 		pluginkit.Capability(plugincaps.CapSalesLookup),
 		pluginkit.Capability(plugincaps.CapSalesReporting),
 		pluginkit.Capability(plugincaps.CapInvoiceEmails),
+		// An enquiry that asks for prices becomes a quotation.
+		pluginkit.Capability(plugincaps.CapQuotationDrafts),
 	).
 	Requires(
 		pluginkit.Capability(plugincaps.CapAuthorization),

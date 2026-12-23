@@ -80,7 +80,7 @@ type mergeResult struct {
 
 type twinGroup struct {
 	// By are the details these customers share.
-	By        []string   `json:"by"`
+	By        []string         `json:"by"`
 	Customers []map[string]any `json:"customers"`
 }
 

@@ -116,6 +116,7 @@ func (m *SalesModule) RegisterCapabilities(registry pluginkit.ServiceRegistry, e
 		pluginkit.BindCapability(plugincaps.CapSalesLookup, salesLookupPort),
 		pluginkit.BindCapability(plugincaps.CapSalesCheckout, NewCheckoutPort(m.svc)),
 		pluginkit.BindCapability(plugincaps.CapSalesReporting, salesrepo.NewReportingPort(m.deps.DB)),
+		pluginkit.BindCapability(plugincaps.CapQuotationDrafts, NewQuotationDrafts(m.deps)),
 		pluginkit.BindCapability(plugincaps.CapInvoiceEmails, service.NewInvoiceEmailQueue(m.deps.DB, m.deps.TxMgr)),
 	)
 }

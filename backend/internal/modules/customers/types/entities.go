@@ -36,9 +36,9 @@ type Customer struct {
 	// store_credit tender spends it and it never offsets AccountBalance.
 	StoreCreditBalance float64 `json:"store_credit_balance" db:"store_credit_balance"`
 	// MergedIntoID is the customer this card was joined to; only a merge sets it.
-	MergedIntoID string `json:"merged_into_id,omitempty" db:"merged_into_id"`
-	CreditLimit        float64 `json:"credit_limit"      db:"credit_limit"`
-	AllowCredit        bool    `json:"allow_credit"      db:"allow_credit"`
+	MergedIntoID string  `json:"merged_into_id,omitempty" db:"merged_into_id"`
+	CreditLimit  float64 `json:"credit_limit"      db:"credit_limit"`
+	AllowCredit  bool    `json:"allow_credit"      db:"allow_credit"`
 	// RequestedCreditLimit is a credit limit change waiting for approval.
 	RequestedCreditLimit *float64 `json:"requested_credit_limit,omitempty" db:"requested_credit_limit"`
 	Tags                 []string `json:"tags"              db:"tags"`
@@ -81,6 +81,8 @@ type CustomerInteraction struct {
 	Body       string     `json:"body"                     db:"body"`
 	Outcome    string     `json:"outcome"                  db:"outcome"`
 	FollowUpAt *time.Time `json:"follow_up_at,omitempty"   db:"follow_up_at"`
+	// FollowedUpAt is when somebody did it.
+	FollowedUpAt *time.Time `json:"followed_up_at,omitempty" db:"followed_up_at"`
 	// What came of a contact about late payment, and the day (YYYY-MM-DD) the
 	// customer promised to pay.
 	CollectionOutcome  *string    `json:"collection_outcome,omitempty" db:"collection_outcome"`

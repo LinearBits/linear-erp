@@ -23,6 +23,7 @@ type CustomersModule struct {
 	svc      service.Service
 	contacts *service.Contacts
 	merger   *service.Merger
+	asked    *service.Enquiries
 	pluginkit.NoOpMethods
 }
 
@@ -32,6 +33,7 @@ func NewModule(deps pluginkit.ServiceDeps, svc service.Service) *CustomersModule
 		svc:      svc,
 		contacts: service.NewContacts(deps, repository.NewRepository(deps.DB)),
 		merger:   service.NewMerger(deps, repository.NewRepository(deps.DB), svc),
+		asked:    service.NewEnquiries(deps, repository.NewRepository(deps.DB)),
 	}
 }
 
@@ -53,6 +55,7 @@ func (m *CustomersModule) RegisterFunctions(registry any) {
 	service.RegisterConsentFunctions(reg, m.svc, repository.NewRepository(m.deps.DB), m.deps.TxMgr)
 	service.RegisterContactFunctions(reg, m.contacts)
 	service.RegisterMergeFunctions(reg, m.merger)
+	service.RegisterEnquiryFunctions(reg, m.asked)
 }
 
 // RegisterJobs collects what still came in for a card after it was joined to

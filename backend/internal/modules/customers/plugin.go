@@ -20,6 +20,8 @@ var customersManifest = pluginkit.New("customers").
 		pluginkit.Capability(plugincaps.CapFinanceReceivables),
 		// Customer insights score the base on what each customer bought.
 		pluginkit.Capability(plugincaps.CapSalesReporting),
+		// An enquiry that asks for prices becomes a quotation.
+		pluginkit.Capability(plugincaps.CapQuotationDrafts),
 		// An interaction is signed with the signed-in user's name.
 		pluginkit.Capability(plugincaps.CapUserLookup),
 	).
@@ -34,8 +36,10 @@ var customersManifest = pluginkit.New("customers").
 		// The people at a customer who are sent its invoices.
 		pluginkit.Capability(plugincaps.CapInvoiceContacts),
 	).
-	PermSet("customer").
+	// archive also merges two cards of one customer, which archives one of them.
+	PermSet("customer", "view", "create", "edit", "delete", "archive").
 	PermSet("customergroup").
+	PermSet("customerenquiry").
 	EntityWithListPolicy("customer", "customers", pluginkit.FlagStandardIsolation|pluginkit.FlagArchivable|pluginkit.FlagDefaultActive, []string{
 		"email", "phone", "barcode", "is_active",
 		// Settings → Tax counts the tax-exempt customers.
@@ -63,9 +67,17 @@ var customersManifest = pluginkit.New("customers").
 	EntityWithListPolicy("customerinteraction", "customer_interactions", pluginkit.FlagStandardIsolation, []string{
 		"entity_type", "entity_id",
 	}, nil).
+	// An enquiry is someone who asked and is not a customer yet. A save moves it
+	// between new, contacted and quoted; settleEnquiry closes it and
+	// convertEnquiry makes the customer and the quotation.
+	EntityWithRestrictedFieldsAndListPolicy("customerenquiry", "customer_enquiries", pluginkit.FlagStandardIsolation|pluginkit.FlagArchivable,
+		[]string{"lost_reason", "closed_at", "quotation_id", "quotation_number"},
+		[]string{"owner_id", "source", "customer_id", "next_step_on"}, []string{"next_step_on", "expected_value"}).
+	WithEntityLifecycle([]string{"new", "contacted", "quoted", "won", "lost"}, "new", []string{"title"}).
 	Functions("getCustomer", "listInteractions", "logInteraction", "issueGoodwillStoreCredit", "getCustomerInsights", "listCustomerConsents", "recordCustomerConsent",
 		"listCustomerContacts", "saveCustomerContact", "removeCustomerContact",
-		"findDoubleCustomers", "previewCustomerMerge", "mergeCustomers").
+		"findDoubleCustomers", "previewCustomerMerge", "mergeCustomers",
+		"findEnquiryCustomers", "convertEnquiry", "settleEnquiry", "listFollowUps", "finishFollowUp").
 	PersonalData(personalData...).
 	CustomerRecords(customerRecords...).
 	Build()
