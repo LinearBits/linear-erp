@@ -3,6 +3,7 @@
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, render, screen } from '@testing-library/react';
+import { MemoryRouter } from 'react-router-dom';
 import { ErpHomeHero } from './ErpHomeHero';
 
 afterEach(cleanup);
@@ -23,6 +24,7 @@ describe('ErpHomeHero', () => {
         onOpenPalette={vi.fn()}
         onFocusPinned={vi.fn()}
       />,
+      { wrapper: MemoryRouter },
     );
     expect(screen.getByText('Cashier, Accountant · Corner Group')).toBeTruthy();
   });
