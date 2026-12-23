@@ -450,3 +450,26 @@ func TestBookingCancellation_PaidAtTheTill(t *testing.T) {
 		t.Fatalf("done = %v", done)
 	}
 }
+
+// Something off the price of a booking billed before its day leaves it billed:
+// completing it does not charge the customer a second time.
+func TestBookingStaysBilledAfterAPartCredit(t *testing.T) {
+	f := newCancellationFlow(t, "company")
+	id := f.booking(-2 * time.Hour)
+	invoice := f.bill(id)
+	part := f.credit(invoice, 10)
+	f.post("completeBooking", map[string]any{"id": id})
+	if n := f.count(`invoices WHERE invoice_type = 'sales'`); n != 1 {
+		t.Fatalf("%d invoices for one booking", n)
+	}
+	rest := f.credit(invoice, 90)
+	if got := f.get("Appointment", id)["invoice_id"]; got != nil {
+		t.Fatalf("all of it was credited, and the booking is still billed on %v", got)
+	}
+	f.void(part)
+	if got := f.get("Appointment", id)["invoice_id"]; conv.AsString(got) != invoice {
+		t.Fatalf("10 of it stands again, and the booking is billed on %v", got)
+	}
+	f.void(rest)
+	f.ledger("charged once", map[string]float64{"1100": 100, "4000": -100})
+}

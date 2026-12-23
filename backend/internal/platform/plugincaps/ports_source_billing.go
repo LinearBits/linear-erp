@@ -75,7 +75,10 @@ type BillingReversal struct {
 	Quantity float64
 	// Net is what a credit note line gives back, before tax: a line may be
 	// credited in part. 0 when the whole document is taken back.
-	Net    float64
+	Net float64
+	// Left is what of a booking's line stands once this is done: credited in
+	// part, the booking stays billed.
+	Left   float64
 	Reason string
 	// Ref names the return, credit note or void that took the units back.
 	Ref string

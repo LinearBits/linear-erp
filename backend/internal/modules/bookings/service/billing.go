@@ -89,7 +89,7 @@ func (s *Service) BillSource(ctx context.Context, src plugincaps.BillingSource, 
 }
 
 // ReverseSource releases the bookings a return, credit note or void gives
-// back, so they can be billed again.
+// back, so they can be billed again. One credited in part stays billed.
 func (s *Service) ReverseSource(ctx context.Context, src plugincaps.BillingSource, rev plugincaps.BillingReversal) error {
 	return s.rebill(ctx, src, rev, false)
 }
@@ -148,7 +148,7 @@ func (s *Service) rebill(ctx context.Context, src plugincaps.BillingSource, rev 
 			}); err != nil {
 				return err
 			}
-		case billedHere:
+		case billedHere && rev.Left < 0.0005:
 			if _, err := s.deps.CRUD.Update(ctx, entityAppointment, id, map[string]any{field: nil, "billed_at": nil}); err != nil {
 				return err
 			}
