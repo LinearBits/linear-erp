@@ -1,6 +1,8 @@
 import type { ErpEntityField } from '@erp/kit/entity';
 import { SHIP_FROM_WAREHOUSE } from '../actions';
-import type { DocKind } from './orderComposer';
+import type { DocumentSpec } from './documents';
+
+type DocKind = DocumentSpec['entity'];
 
 /** The terms a customer document may fall due by (backend `salessettings.PaymentTerms`). */
 export const SALES_PAYMENT_TERMS = [
