@@ -280,7 +280,7 @@ A role the workspace made starts from a built-in one and says where it differs. 
 
 The server applies them to lists, counts, exports, dashboards and function calls, and refuses a report it cannot narrow to them. The web app only leaves out what would come back empty, from `hiddenFields` and `readOnlyFields` in the bootstrap. Three things to know:
 
-- A record can be held to a branch only if it stores one. Customers, products, sales and purchase orders and payments do not, so a branch-limited role still sees all of them. Company-wide work, such as importing products or the cost of goods sold report, is refused to it.
+- A record can be held to a branch only if it stores one. Customers, products, sales and purchase orders and payments do not, so a branch-limited role still sees all of them. Company-wide work, such as importing products, the cost of goods sold report, opening balances, bank reconciliation, card settlement and tax payments, is refused to it. So is a customer statement, which lists what every branch sold them.
 - A role limited to branches must name at least one on each person who holds it.
 - Nobody gives or edits a role that reaches further than the role that lets them do it.
 

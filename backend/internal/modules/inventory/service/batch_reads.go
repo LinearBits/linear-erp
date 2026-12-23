@@ -18,6 +18,7 @@ import (
 	"github.com/LinearBits/linear-erp/internal/platform/db"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/logging"
+	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
 	"github.com/LinearBits/linear-erp/internal/platform/pluginkit"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 )
@@ -138,10 +139,20 @@ const batchStockSQL = `SELECT p.batch_id, COALESCE(p.warehouse_id, ''), COALESCE
 	FROM batch_stock p
 	LEFT JOIN warehouses w ON w.id = p.warehouse_id
 	WHERE p.tenant_id = $1::uuid AND p.company_id = $2 AND p.batch_id = ANY($3) AND p.quantity > 0
+		AND ($4::text[] IS NULL OR p.warehouse_id = ANY($4))
 	ORDER BY p.batch_id, w.name NULLS LAST, p.product_variant_id NULLS FIRST`
 
+// batchBranches are the branches the caller is held to when following batches,
+// nil for the whole company. A batch itself belongs to no branch.
+func (s *DefaultService) batchBranches(ctx context.Context) []string {
+	if held, limited := plugincaps.BranchLimit(ctx, s.auth, "batch", plugincaps.ActionView); limited {
+		return append([]string{}, held...)
+	}
+	return nil
+}
+
 func (s *DefaultService) batchPlacesOf(ctx context.Context, resolved tenant.ResolvedScope, q db.DBTX, batchIDs []string) ([]types.BatchPlace, error) {
-	rows, err := q.Query(ctx, batchStockSQL, resolved.TenantID, resolved.CompanyID, batchIDs)
+	rows, err := q.Query(ctx, batchStockSQL, resolved.TenantID, resolved.CompanyID, batchIDs, s.batchBranches(ctx))
 	if err != nil {
 		return nil, s.LogInfraError(ctx, "batch_stock.query", err)
 	}
@@ -193,6 +204,7 @@ const batchMovementsSQL = `SELECT m.id, m.moved_at, m.movement_type, c.quantity:
 		LIMIT 1
 	) r ON m.movement_type IN ('goods_receipt', 'supplier_return')
 	WHERE c.tenant_id = $1::uuid AND c.company_id = $2 AND c.batch_id = $3
+		AND ($5::text[] IS NULL OR m.warehouse_id = ANY($5))
 	ORDER BY m.moved_at, m.created_at, m.id
 	LIMIT $4`
 
@@ -220,7 +232,8 @@ func (s *DefaultService) GetBatchTrace(ctx context.Context, req types.GetBatchTr
 	if out.Places, err = s.batchPlacesOf(ctx, resolved, q, []string{id}); err != nil {
 		return nil, err
 	}
-	rows, err := q.Query(ctx, batchMovementsSQL, resolved.TenantID, resolved.CompanyID, id, batchMovementLimit)
+	branches := s.batchBranches(ctx)
+	rows, err := q.Query(ctx, batchMovementsSQL, resolved.TenantID, resolved.CompanyID, id, batchMovementLimit, branches)
 	if err != nil {
 		return nil, s.LogInfraError(ctx, "batch_trace.movements", err)
 	}
@@ -239,7 +252,9 @@ func (s *DefaultService) GetBatchTrace(ctx context.Context, req types.GetBatchTr
 	for _, place := range out.Places {
 		placed += place.Quantity
 	}
-	out.InTransit = max(0, money.Round(b.Quantity-placed, money.MaxDecimals))
+	if branches == nil {
+		out.InTransit = max(0, money.Round(b.Quantity-placed, money.MaxDecimals))
+	}
 	out.Unrecorded = max(0, money.Round(placed-recorded, money.MaxDecimals))
 	out.More = count > int64(len(out.Movements))
 	return out, nil

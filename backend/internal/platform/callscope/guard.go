@@ -49,16 +49,22 @@ var recordKeys = map[string]map[string]string{
 	"customer":      {"id": "Customer", "customer_id": "Customer"},
 	"forecastmodel": {"id": "ForecastModel"},
 	"invoice": {
-		"invoice_id": "Invoice", "credit_note_id": "CreditNote", "purchase_order_id": "PurchaseOrder",
+		"invoice_id": "Invoice", "bill_id": "Invoice", "credit_note_id": "CreditNote", "purchase_order_id": "PurchaseOrder",
 		"customer_id": "Customer",
 	},
-	"landedcost":    {"goods_receipt_id": "GoodsReceipt"},
+	"landedcost":    {"id": "LandedCost", "goods_receipt_id": "GoodsReceipt"},
 	"payment":       {"payment_id": "Payment", "invoice_id": "Invoice", "customer_id": "Customer"},
 	"pos":           {"ticket_id": "POSKitchenTicket", "ticket_ids": "POSKitchenTicket"},
 	"purchaseorder": {"purchase_order_id": "PurchaseOrder", "purchase_order_ids": "PurchaseOrder", "receipt_id": "GoodsReceipt"},
 	"quotation":     {"quotation_id": "Quotation"},
 	"return":        {"return_id": "Return"},
 	"sale":          {"sale_id": "Sale", "payment_id": "Payment"},
+}
+
+// recordOwners are the records that carry no branch of their own but belong to
+// one that does: whoever may not reach the owner may not act on them.
+var recordOwners = map[string]struct{ key, entity string }{
+	"LandedCost": {"goods_receipt_id", "GoodsReceipt"},
 }
 
 // Guard returns the check every function call passes (functions.CallGuard).
@@ -186,6 +192,12 @@ func checkRecords(ctx context.Context, records Records, call functions.Call, act
 			row, err := find(ctx, records, entity, id)
 			if err != nil {
 				return err
+			}
+			if owner, belongs := recordOwners[entity]; belongs && row != nil {
+				entity = owner.entity
+				if row, err = find(ctx, records, entity, text(row[owner.key])); err != nil {
+					return err
+				}
 			}
 			if row != nil && !authcore.PassesDataScope(ctx, entity, row) {
 				return apperr.Forbidden(msgOutside)

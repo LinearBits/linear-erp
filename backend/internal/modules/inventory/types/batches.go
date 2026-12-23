@@ -76,7 +76,8 @@ type GetBatchTraceRequest struct {
 type GetBatchTraceResponse struct {
 	Batch  TracedBatch  `json:"batch"`
 	Places []BatchPlace `json:"places"`
-	// InTransit is on its way between warehouses.
+	// InTransit is on its way between warehouses. It is left at 0 for a caller
+	// held to some branches, who sees only the places and movements of those.
 	InTransit float64 `json:"in_transit"`
 	// Unrecorded is the units in the warehouses that no movement below brought
 	// in: they were there before movements recorded their batches.

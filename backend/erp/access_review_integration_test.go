@@ -173,3 +173,95 @@ func TestModulesKnowWhoIsAsking(t *testing.T) {
 	code, body = shop.fn(planner, "checkSchedule", roster)
 	require.Equal(t, http.StatusForbidden, code, "%+v", body)
 }
+
+// Whoever is held to one branch gets no company-wide figure or action from the
+// finance work, and of a batch, a landed cost and a bill only what is theirs.
+func TestABranchRoleStopsAtItsBranch(t *testing.T) {
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
+	defer cancel()
+	rt, pool := openRolesRuntime(ctx, t)
+	shop := openRolesShop(ctx, t, rt, pool, "Branch Limits")
+	north, south := shop.branch("North"), shop.branch("South")
+	desk := shop.customRole("Branch desk", "employee", "journalentry:view", "journalentry:create", "journalentry:edit",
+		"taxreport:view", "taxreport:edit", "batch:view", "stocklevel:view", "landedcost:view", "landedcost:void",
+		"goodsreceipt:view", "invoice:view", "invoice:create", "invoice:edit", "report:view")
+	held, heldID := shop.person("held")
+	shop.give(heldID, "employee", map[string]any{"role_id": desk, "warehouse_ids": []string{north}})
+	free, freeID := shop.person("free")
+	shop.give(freeID, "employee", map[string]any{"role_id": desk})
+
+	today, id := time.Now().UTC().Format(time.DateOnly), uuid.NewString()
+	for name, body := range map[string]map[string]any{
+		"getOpeningBalances":     {},
+		"saveOpeningBalances":    {},
+		"discardOpeningBalances": {},
+		"postOpeningBalances":    {},
+		"reverseOpeningBalances": {"reason": "x"},
+		"getUnsettledCardSales":  {"from": today, "to": today},
+		"settleCardClearing":     {},
+		"getBankSignOff":         {"account_id": id},
+		"completeBankSignOff":    {"account_id": id},
+		"reopenBankSignOff":      {"id": id, "reason": "x"},
+		"payTaxReturn":           {"tax_report_id": id},
+		"reverseTaxPayment":      {"id": id, "reason": "x"},
+		"reopenTaxReport":        {"id": id, "reason": "x"},
+		"getBankReconciliation":  {"account_id": id},
+		"getFinanceMetrics":      {},
+	} {
+		code, out := shop.fn(held, name, body)
+		require.Equal(t, http.StatusForbidden, code, "%s: %+v", name, out)
+		require.Contains(t, asJSON(t, out), "whole company", name)
+		code, out = shop.fn(free, name, body)
+		require.NotEqual(t, http.StatusForbidden, code, "%s with the same role and no branch: %+v", name, out)
+		require.Less(t, code, http.StatusInternalServerError, "%s: %+v", name, out)
+	}
+
+	customer := shop.insert("customers", map[string]any{"full_name": "Cafe", "email": "cafe@example.com"})
+	code, out := shop.fn(free, "getCustomerStatement", map[string]any{"customer_id": customer})
+	require.Equal(t, http.StatusOK, code, "%+v", out)
+	code, out = shop.fn(held, "getCustomerStatement", map[string]any{"customer_id": customer})
+	require.Equal(t, http.StatusForbidden, code, "a statement tells what other branches sold: %+v", out)
+
+	product := shop.insert("products", map[string]any{"name": "Milk", "sku": "MLK", "is_active": true, "track_inventory": true})
+	batch := shop.insert("batches", map[string]any{"batch_number": "B1", "product_id": product, "quantity": 12, "status": "active"})
+	receipts := map[string]string{}
+	for branch, quantity := range map[string]int{north: 5, south: 7} {
+		shop.insert("batch_stock", map[string]any{"batch_id": batch, "warehouse_id": branch, "quantity": quantity})
+		receipts[branch] = shop.insert("goods_receipts", map[string]any{"receipt_number": "GR-" + branch[:6], "warehouse_id": branch, "status": "received", "supplier_name": "Supplier of " + branch})
+		moved := shop.insert("stock_movements", map[string]any{
+			"product_id": product, "warehouse_id": branch, "movement_type": "goods_receipt", "quantity": quantity,
+			"reference_type": "GoodsReceipt", "reference_id": receipts[branch], "moved_at": time.Now(),
+		})
+		shop.insert("stock_movement_batches", map[string]any{"stock_movement_id": moved, "batch_id": batch, "quantity": quantity})
+	}
+	for name, body := range map[string]map[string]any{"getBatchTrace": {"batch_id": batch}, "listBatchStock": {"batch_ids": []string{batch}}} {
+		code, out := shop.fn(free, name, body)
+		require.Equal(t, http.StatusOK, code, "%s: %+v", name, out)
+		require.Contains(t, asJSON(t, out), south, name)
+		code, out = shop.fn(held, name, body)
+		require.Equal(t, http.StatusOK, code, "%s: %+v", name, out)
+		require.Contains(t, asJSON(t, out), north, name)
+		require.NotContains(t, asJSON(t, out), south, "%s shows another branch", name)
+		if name == "getBatchTrace" {
+			require.Zero(t, out["data"].(map[string]any)["in_transit"], "what is elsewhere is not on its way")
+		}
+	}
+
+	supplier := shop.insert("vendors", map[string]any{"name": "Dairy"})
+	for branch, code := range map[string]int{north: http.StatusUnprocessableEntity, south: http.StatusForbidden} {
+		cost := shop.insert("landed_costs", map[string]any{"goods_receipt_id": receipts[branch], "status": "draft"})
+		got, out := shop.fn(held, "reverseLandedCost", map[string]any{"id": cost, "reason": "wrong receipt"})
+		require.Equal(t, code, got, "%+v", out)
+		bill := shop.insert("invoices", map[string]any{"invoice_type": "purchase", "invoice_number": "B-" + branch[:6], "warehouse_id": branch, "status": "sent",
+			"supplier_id": supplier, "invoice_date": time.Now(), "issued_at": time.Now(),
+			"currency": "USD", "total": 5, "subtotal": 5, "amount_paid": 0, "balance_due": 5, "payment_status": "unpaid", "items": []any{}})
+		for _, name := range []string{"previewSupplierCreditNote", "createSupplierCreditNote"} {
+			got, out = shop.fn(held, name, map[string]any{"bill_id": bill, "reason": "damaged", "idempotency_key": uuid.NewString()})
+			if branch == south {
+				require.Equal(t, http.StatusForbidden, got, "%s: %+v", name, out)
+			} else {
+				require.NotEqual(t, http.StatusForbidden, got, "%s: %+v", name, out)
+			}
+		}
+	}
+}

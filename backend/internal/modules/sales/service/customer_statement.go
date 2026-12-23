@@ -48,6 +48,10 @@ func (s *DefaultService) customerStatement(ctx context.Context, req CustomerStat
 	if s.receivables == nil {
 		return nil, apperr.NotImplemented("customer statements need the finance module")
 	}
+	authz := pluginkit.AuthorizationFromRegistry(s.deps.Registry)
+	if _, limited := plugincaps.BranchLimit(ctx, authz, "invoice", plugincaps.ActionView); limited {
+		return nil, apperr.Forbidden("A statement covers what the customer owes in every branch, and your role covers some of them only.")
+	}
 	return s.receivables.CustomerStatement(ctx, req.CustomerID, req.From, req.To)
 }
 
