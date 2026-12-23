@@ -41,12 +41,16 @@ JOIN companies co ON co.id = c.company_id AND co.tenant_id = c.tenant_id AND co.
 WHERE c.status = 'scheduled' AND c.effective_from <= $1::date
 ORDER BY c.effective_from, c.created_at, c.id`
 
+// A last day that nobody marked as a departure (leaving_status) ends the
+// employment only while it is recent: an older one is a record left untidy or a
+// contract that went on, and a person decides what it means (ProfileBanner).
 const dueLeaversSQL = `
 SELECT e.tenant_id::text, e.company_id, e.id, '', e.termination_date + 1, COALESCE(co.timezone, '')
 FROM employees e
 JOIN companies co ON co.id = e.company_id AND co.tenant_id = e.tenant_id AND co.deleted_at IS NULL
 WHERE e.termination_date IS NOT NULL AND e.termination_date < $1::date AND e.deleted_at IS NULL
 	AND e.employment_status NOT IN ('terminated', 'resigned')
+	AND (e.leaving_status IS NOT NULL OR e.termination_date >= $1::date - 8)
 ORDER BY e.termination_date, e.id`
 
 // NewEmploymentDayJob builds the job. pool must reach every tenant (the job

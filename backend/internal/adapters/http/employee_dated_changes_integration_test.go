@@ -143,6 +143,23 @@ func TestDatedJobChangeAndLeaver(t *testing.T) {
 	require.InDelta(t, 5000*15/31.0, f.slip(july["id"], boss)["gross_pay"], 0.01)
 }
 
+// A last day nobody marked as a departure ends the employment when it has just
+// passed. One that passed long ago is an old record: signing people out over it
+// on the job's first run would lock out somebody who stayed.
+func TestLeaverJobLeavesOldLastDaysToAPerson(t *testing.T) {
+	f := newPayrollFlow(t)
+	job := hrservice.NewEmploymentDayJob(f.db, f.people, nil)
+	f.today("2026-06-01")
+	stayed, contract, noticed := f.employee("Stayed", nil), f.employee("Contract", nil), f.employee("Noticed", nil)
+	f.exec(`UPDATE employees SET termination_date = '2025-12-31' WHERE id = $1`, stayed)
+	f.exec(`UPDATE employees SET termination_date = '2026-05-30' WHERE id = $1`, contract)
+	f.exec(`UPDATE employees SET termination_date = '2026-04-30', leaving_status = 'resigned' WHERE id = $1`, noticed)
+	require.NoError(t, job.RunAt(f.ctx, f.today("2026-06-01")))
+	for id, want := range map[string]string{stayed: "active", contract: "terminated", noticed: "resigned"} {
+		require.Equal(t, want, f.row(`SELECT employment_status FROM employees WHERE id = $1`, id)["employment_status"])
+	}
+}
+
 // payDeniedPort lets everything through but pay.
 type payDeniedPort struct{ permissiveIntegrationAuthPort }
 

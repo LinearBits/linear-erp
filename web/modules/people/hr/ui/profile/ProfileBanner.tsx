@@ -69,6 +69,12 @@ export function ProfileBanner({
   const tenure = tenureLabel(hire, today);
   const type = text(record['employment_type']);
   const leaving = text(record['leaving_status']);
+  const lastDay = isoDayOf(record['termination_date']);
+  const stayedOn =
+    lastDay !== null &&
+    lastDay < today &&
+    !leaving &&
+    !['terminated', 'resigned'].includes(text(record['employment_status']));
   const email = text(record['email']);
   const phone = text(record['phone']) || text(record['mobile']);
   return (
@@ -103,9 +109,14 @@ export function ProfileBanner({
                 ? `Starts ${dayText(hire)}`
                 : `Hired ${dayText(hire)}${tenure ? ` · ${tenure}` : ''}`
               : 'No hire date'}
-            {isoDayOf(record['termination_date']) &&
-              ` · last day ${dayText(record['termination_date'])}`}
+            {lastDay && ` · last day ${dayText(lastDay)}`}
           </p>
+          {stayedOn && (
+            <p className={cn(chromeText.xs, 'mt-0.5 text-warn')}>
+              Their last day has passed, but they can still sign in. Mark them terminated or
+              resigned, or clear the last day if they stayed.
+            </p>
+          )}
         </div>
         <div className="flex flex-wrap gap-1.5">
           {email && (
