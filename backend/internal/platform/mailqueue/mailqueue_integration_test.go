@@ -345,3 +345,33 @@ func TestPurgeKeepsWaitingMails(t *testing.T) {
 		t.Fatalf("old %q, later %q", f.status(t, f.ctx, "old"), f.status(t, f.ctx, "later"))
 	}
 }
+
+// A deleted or suspended workspace writes to nobody; when it comes back, what is
+// still in time goes out.
+func TestClosedWorkspaceSendsNothing(t *testing.T) {
+	f := newFixture(t)
+	tenantID, companyID := tenant.FromContext(f.ctx).TenantID, tenant.FromContext(f.ctx).CompanyID
+	f.enqueue(t, f.ctx, hello("waits"))
+	set := func(sql, id string) {
+		t.Helper()
+		if _, err := f.admin.Exec(f.bare, sql, id); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, closed := range []struct{ close, open, id string }{
+		{`UPDATE tenants SET deleted_at = now() WHERE id = $1`, `UPDATE tenants SET deleted_at = NULL WHERE id = $1`, tenantID},
+		{`UPDATE tenants SET is_active = false WHERE id = $1`, `UPDATE tenants SET is_active = true WHERE id = $1`, tenantID},
+		{`UPDATE companies SET is_active = false WHERE id = $1`, `UPDATE companies SET is_active = true WHERE id = $1`, companyID},
+	} {
+		set(closed.close, closed.id)
+		f.deliver(t)
+		if got := f.status(t, f.ctx, "waits"); got != mailqueue.StatusQueued || len(f.box.Sent()) != 0 {
+			t.Fatalf("after %s: status %q, sent %d", closed.close, got, len(f.box.Sent()))
+		}
+		set(closed.open, closed.id)
+	}
+	f.deliver(t)
+	if got := f.status(t, f.ctx, "waits"); got != mailqueue.StatusSent || len(f.box.Sent()) != 1 {
+		t.Fatalf("after it came back: status %q, sent %d", got, len(f.box.Sent()))
+	}
+}
