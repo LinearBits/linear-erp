@@ -7,6 +7,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/golang-jwt/jwt/v5"
 	"github.com/gorilla/websocket"
 
 	"github.com/LinearBits/linear-bits/shared/safe"
@@ -164,7 +165,7 @@ func HandleWebSocket(
 	queries *dbgen.Queries,
 	corsOrigins []string,
 ) http.HandlerFunc {
-	return HandleWebSocketWithSession(hub, jwtMgr, queries, corsOrigins, nil)
+	return HandleWebSocketWithSession(hub, jwtMgr, queries, corsOrigins, nil, nil)
 }
 
 // HandleWebSocketWithSession upgrades the connection to WebSocket using either
@@ -176,6 +177,7 @@ func HandleWebSocketWithSession(
 	queries *dbgen.Queries,
 	corsOrigins []string,
 	sessionResolver platformhttp.SessionClaimsResolver,
+	security platformhttp.TenantSecuritySource,
 ) http.HandlerFunc {
 	upgrader := websocket.Upgrader{
 		ReadBufferSize:  1024,
@@ -262,6 +264,15 @@ func HandleWebSocketWithSession(
 			)
 			platformhttp.RespondError(w, r, tenant.MissingTenantScopeError("websocket"))
 			return
+		}
+		// So does the middleware that asks the workspace's own rules.
+		endsAt, securityErr := platformhttp.AdmitSocket(ctx, security, r, claims, tenantID)
+		if securityErr != nil {
+			platformhttp.RespondError(w, r, securityErr)
+			return
+		}
+		if !endsAt.IsZero() && (claims.ExpiresAt == nil || endsAt.Before(claims.ExpiresAt.Time)) {
+			claims.ExpiresAt = jwt.NewNumericDate(endsAt)
 		}
 		companyID := resolveWSCompanyID(scope, claims, r)
 		// A ticket handshake reaches here with no tenant in the request scope;

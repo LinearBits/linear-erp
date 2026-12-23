@@ -41,6 +41,7 @@ type applicationBootCore struct {
 
 type coreBootOptions struct {
 	SessionResolver           platformhttp.SessionClaimsResolver
+	HostSignInMethods         func() []string
 	ExternalMailSender        platformemail.ExternalSendFunc
 	ExternalMailMessageSender platformemail.ExternalMessageFunc
 	Embedded                  bool

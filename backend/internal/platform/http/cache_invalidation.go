@@ -9,6 +9,7 @@ import (
 	"github.com/LinearBits/linear-erp/internal/platform/cluster"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
+	"github.com/LinearBits/linear-erp/internal/platform/tenant/erpsecurity"
 )
 
 const (
@@ -16,6 +17,7 @@ const (
 	rbacCacheChannel   = "rbac.forget"
 	userSignOutChannel = "user.signout"
 	taxCacheChannel    = "tax.forget"
+	securityChannel    = "tenant.security.forget"
 
 	everyRole = "*"
 )
@@ -56,6 +58,17 @@ func ShareInvalidations(bus *cluster.Bus) {
 		}
 		bus.Tell(rbacCacheChannel, roleID)
 	})
+}
+
+// ShareTenantSecurity makes a change to a workspace's allowlist or sign-in rules
+// count on every server process at once.
+func ShareTenantSecurity(bus *cluster.Bus, store *erpsecurity.Store) {
+	if store == nil {
+		return
+	}
+	bus.HandleText(securityChannel, store.InvalidateCache)
+	bus.OnGap(store.InvalidateAll)
+	store.OnChange(func(tenantID string) { bus.Tell(securityChannel, tenantID) })
 }
 
 // forgetCompanyAccess follows a change to role assignments, which names no

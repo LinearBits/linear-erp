@@ -292,6 +292,27 @@ func TestTwoServersActAsOne(t *testing.T) {
 		return m.Type == "entity_change" && data["entity_id"] == "sale-1"
 	})
 
+	// Rules on who may reach the workspace, saved through one server, are not
+	// left over on the other, which had just read them.
+	allowlist := "/api/v1/tenants/" + tenantID + "/security/ip-allowlist"
+	if status, body := call(t, http.MethodGet, second+allowlist, aminaToken, ""); status != http.StatusOK || strings.Contains(body, "127.0.0.0/8") {
+		t.Fatalf("allowlist before: %d %s", status, body)
+	}
+	if status, body := call(t, http.MethodPut, first+allowlist, aminaToken, `{"allowed_cidrs":["127.0.0.0/8"],"enforce_on_web":true}`); status != http.StatusOK {
+		t.Fatalf("save the allowlist: %d %s", status, body)
+	}
+	until := time.Now().Add(10 * time.Second)
+	for {
+		status, body := call(t, http.MethodGet, second+allowlist, aminaToken, "")
+		if status == http.StatusOK && strings.Contains(body, "127.0.0.0/8") {
+			break
+		}
+		if time.Now().After(until) {
+			t.Fatalf("the second server still has the old allowlist: %d %s", status, body)
+		}
+		time.Sleep(50 * time.Millisecond)
+	}
+
 	// Five tries a minute are five on both servers together.
 	limited := func(server string) bool {
 		status, _ := call(t, http.MethodPost, server+"/api/v1/functions/requestPasswordReset", "", `{"email":"nobody@test.local"}`)

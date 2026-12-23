@@ -24,6 +24,7 @@ type authenticatedRouteDeps struct {
 	wsHub                  *adaptershttp.WSHub
 	jwtMgr                 *platformauth.JWTManager
 	sessionResolver        platformhttp.SessionClaimsResolver
+	tenantSecurity         platformhttp.TenantSecuritySource
 	corsOrigins            []string
 	moduleRegistry         *ModuleRegistry
 	queries                *dbgen.Queries

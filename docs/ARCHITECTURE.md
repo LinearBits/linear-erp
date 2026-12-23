@@ -315,6 +315,24 @@ There is no separate ERP sign-in when embedded. People use their LinearBits sess
 
 Resolved claims are cached for 10 seconds. Joining or creating a workspace clears that member's entries at once. The [ERP app guide](../web/apps/erp/README.md#session) describes the same flow from the browser's side.
 
+### Sign-in rules of a workspace
+
+A workspace can accept only some ways of signing in to LinearBits (`tenant_erp_security.sign_in_methods`) and ask for a new sign-in after a number of hours (`max_session_hours`). Both are empty at first, and an owner sets them under Access, Security.
+
+The host says how and when the person signed in (`erpcontract.PadIdentity`), and [`erpsecurity`](../backend/internal/platform/tenant/erpsecurity) decides. The check runs in three places:
+
+- on every ERP request, in middleware after the address allow-list;
+- when a live connection opens, which also closes it when the sign-in stops counting;
+- in the host's own routes into a workspace (search, course import, training records), through `Runtime.CheckSignIn`.
+
+What the rules do not cover:
+
+- API keys and tills have rules of their own, and a platform operator is not one of the workspace's people.
+- The only owner a workspace has left passes the method rule whichever way they sign in. The time limit has no exception, because signing in again satisfies it.
+- When LinearBits offers none of the accepted ways any more, the method rule waits instead of shutting the workspace.
+- A session opened before this was recorded has no method, so a method rule asks its owner to sign in again.
+- LinearBits accounts have no second step and no company identity provider. When embedded, the server refuses to turn on required two-step sign-in or the workspace's own identity provider. A server where people sign in to the ERP itself keeps both, and has no sign-in rules.
+
 ### Several roles
 
 One person can hold up to ten roles in a company: a cashier who also keeps the books, for example. Each role is one row of `user_roles`, may be limited to some locations (`warehouse_ids`), and may end on a day. [`authcore`](../backend/internal/platform/authcore) resolves them together:

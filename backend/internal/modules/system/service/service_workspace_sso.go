@@ -72,6 +72,10 @@ func (s *DefaultService) UpdateTenantSsoConfig(ctx context.Context, req types.Up
 		return nil, err
 	}
 
+	if s.linearBitsSignIn && req.Enabled != nil && *req.Enabled {
+		return nil, apperr.Conflict("people sign in with their LinearBits account, which cannot use a company's own sign-in yet, so it cannot be turned on for the workspace")
+	}
+
 	sets := []string{"updated_at = NOW()"}
 	args := []any{scope.TenantID}
 	argN := 2

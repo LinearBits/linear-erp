@@ -206,10 +206,11 @@ func (r *Runtime) resolveRequestSessionClaims(req *http.Request) (*claims.Claims
 	if !identity.EmailVerified {
 		return nil, apperr.Forbidden("verify your email address before opening ERP workspaces")
 	}
+	signedIn := withHostSignIn(identity)
 	if tenantID != "" {
-		return r.resolveTenantSessionClaims(req.Context(), identity.ProfileID, email, tenantID, companyID)
+		return signedIn(r.resolveTenantSessionClaims(req.Context(), identity.ProfileID, email, tenantID, companyID))
 	}
-	return r.resolveUnscopedSessionClaims(req.Context(), identity.ProfileID, email)
+	return signedIn(r.resolveUnscopedSessionClaims(req.Context(), identity.ProfileID, email))
 }
 
 // platformOperatorRefusal says why a platform-operator request is refused:

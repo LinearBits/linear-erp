@@ -11,12 +11,13 @@ import (
 	platformhttp "github.com/LinearBits/linear-erp/internal/platform/http"
 	"github.com/LinearBits/linear-erp/internal/platform/logging"
 	"github.com/LinearBits/linear-erp/internal/platform/pluginkit"
+	"github.com/LinearBits/linear-erp/internal/platform/tenant/erpsecurity"
 )
 
 // clusterGoodbye is how long stopping waits to tell the other servers.
 const clusterGoodbye = 2 * time.Second
 
-func startRuntimeHub(infra *Infra, pluginEnabled pluginkit.EnablementReader) (wsHub *adaptershttp.WSHub, cancel context.CancelFunc) {
+func startRuntimeHub(infra *Infra, pluginEnabled pluginkit.EnablementReader, security *erpsecurity.Store) (wsHub *adaptershttp.WSHub, cancel context.CancelFunc) {
 	bus := infra.Cluster
 	wsHub = adaptershttp.NewWSHub()
 	wsHub.ConnectCluster(bus)
@@ -28,6 +29,7 @@ func startRuntimeHub(infra *Infra, pluginEnabled pluginkit.EnablementReader) (ws
 	platformauth.SetWSDisconnectUser(func(userID string) { wsHub.DisconnectUser(userID) })
 
 	platformhttp.ShareInvalidations(bus)
+	platformhttp.ShareTenantSecurity(bus, security)
 	platformhttp.ShareWSTickets(infra.RDB, infra.DB)
 	shareEnablement(bus, pluginEnabled)
 	hits := cluster.ShareHits(bus)

@@ -71,7 +71,7 @@ func buildHTTPStackWithMode(cfg platformcfg.Config, infra *Infra, core *applicat
 	if err != nil {
 		return nil, err
 	}
-	wsHub, wsHubCancel := startRuntimeHub(infra, services.PluginEnabled)
+	wsHub, wsHubCancel := startRuntimeHub(infra, services.PluginEnabled, services.Deps.TenantSecurity)
 
 	draining := &atomic.Bool{}
 	operations := &operationsReader{

@@ -2,12 +2,14 @@ package erp
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"net/url"
 	"slices"
 	"sort"
 	"strings"
 
+	"github.com/LinearBits/linear-bits/shared/erpcontract"
 	"github.com/LinearBits/linear-erp/internal/pkg/conv"
 	platformauth "github.com/LinearBits/linear-erp/internal/platform/authcore"
 	"github.com/LinearBits/linear-erp/internal/platform/crud"
@@ -16,7 +18,6 @@ import (
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
 	"github.com/LinearBits/linear-erp/internal/platform/pluginkit"
-	"github.com/LinearBits/linear-bits/shared/erpcontract"
 )
 
 // ERPSearchHit is aliased to shared/erpcontract.
@@ -234,6 +235,13 @@ func (r *Runtime) searchSingleWorkspace(ctx context.Context, ws WorkspaceSummary
 	services := r.app.ModuleServices()
 	if services == nil || services.Deps.CRUD == nil || services.CRUDRegistry == nil || limit <= 0 {
 		return nil, nil
+	}
+	if err := r.CheckSignIn(ctx, ws.TenantID, ws.ERPUserID); err != nil {
+		var refused *ClientError
+		if errors.As(err, &refused) {
+			return nil, nil
+		}
+		return nil, err
 	}
 	targets := r.resolveWorkspaceSearchTargets(ctx, ws, services.CRUDRegistry)
 	if len(targets) == 0 {

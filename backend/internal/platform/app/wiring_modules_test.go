@@ -84,6 +84,7 @@ func TestBuildAuthenticatedMiddleware_Order(t *testing.T) {
 		"ActiveUserMiddleware",
 		"TenantScopeMiddleware",
 		"TenantIPAllowlistMiddleware",
+		"SignInRulesMiddleware",
 		"RequireTenantContext",
 		"ValidateCompanyScope",
 		"APIKeyRateLimitMiddleware",

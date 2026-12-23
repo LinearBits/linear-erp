@@ -123,6 +123,9 @@ func (s *DefaultService) UpdateTenantWorkspacePolicies(ctx context.Context, req 
 		if mfa, err = normalizeMfaEnforcement(*req.MfaEnforcement); err != nil {
 			return nil, apperr.BadRequest(err.Error())
 		}
+		if s.linearBitsSignIn && mfa != "off" {
+			return nil, apperr.Conflict("people sign in with their LinearBits account, which has no second step yet, so the workspace cannot require one")
+		}
 	}
 	if days := req.AuditRetentionDays; days != nil && *days != 0 && (*days < audit.MinRetentionDays || *days > audit.MaxRetentionDays) {
 		return nil, apperr.Validation(fmt.Sprintf("the audit log must be kept between %d and %d days", audit.MinRetentionDays, audit.MaxRetentionDays))

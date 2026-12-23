@@ -21,6 +21,7 @@ import { WorkspaceCopySection } from './SecurityWorkspaceCopy';
 import { AllowlistSection, MfaSection } from './SecuritySignInSections';
 import { PosSection } from './SecurityTillSection';
 import { LogRetentionSection } from './SecurityLogSection';
+import { SignInRulesSection } from './SecuritySignInRules';
 
 /**
  * `/erp/access/security` (linear-erp workspace Security and settings
@@ -133,13 +134,16 @@ export default function SecurityPage() {
           </p>
         )}
         {linearbits ? (
-          <LinearBitsSignInPanel
-            stored={
-              mfa.data && mfa.data !== 'off'
-                ? `A two-step sign-in policy (${mfaLabel ?? mfa.data}) is saved for this workspace. It is kept, but it does not apply while people sign in with LinearBits.`
-                : undefined
-            }
-          />
+          <>
+            <LinearBitsSignInPanel
+              stored={
+                mfa.data && mfa.data !== 'off'
+                  ? `A two-step sign-in policy (${mfaLabel ?? mfa.data}) is saved for this workspace. It is kept, but it does not apply while people sign in with LinearBits.`
+                  : undefined
+              }
+            />
+            <SignInRulesSection canEdit={owner && can('settings:configure')} />
+          </>
         ) : (
           <MfaSection canEdit={owner && can('settings:configure')} />
         )}

@@ -123,6 +123,9 @@ func wireModuleServicesWithOptions(
 	}
 	deps.CompanyAccess = queries
 	deps.TenantSecurity = erpsecurity.NewStore(rwPool)
+	if opts.SessionResolver != nil {
+		deps.TenantSecurity.UseHostSignIn(opts.HostSignInMethods)
+	}
 
 	// Resolve plugin host before HR/Mfg services so deps.PluginEnabled is available.
 	pluginHost, pluginEnabled, err := bootstrapPluginsWithRegistryAndEntities(logging.RootContext("server", "plugins"), dbPool, pluginRegistry, entityRegistry)
@@ -178,7 +181,7 @@ func buildAuthenticatedMiddleware(
 	entityRepo repository.EntityRepository,
 	pluginHost *pluginkit.Host,
 	enabled pluginkit.EnablementReader,
-	tenantSecurity platformhttp.TenantAllowlistSource,
+	tenantSecurity platformhttp.TenantSecuritySource,
 ) ([]func(http.Handler) http.Handler, *platformhttp.ImpersonationAuditWriter) {
 	impersonationAuditWriter := platformhttp.NewImpersonationAuditWriter(entityRepo)
 	var globalRateLimit platformhttp.Middleware
@@ -216,6 +219,7 @@ func buildAuthenticatedMiddleware(
 			platformhttp.ActiveUserMiddleware(),
 			platformhttp.TenantScopeMiddleware(impersonationAuditWriter),
 			platformhttp.TenantIPAllowlistMiddleware(tenantSecurity),
+			platformhttp.SignInRulesMiddleware(tenantSecurity),
 		),
 		platformhttp.Stage(
 			"company_scope",

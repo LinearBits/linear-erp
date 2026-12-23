@@ -24,8 +24,10 @@ import (
 // EmbeddedDeps supplies shared host Linear Pad infrastructure when running
 // ERP embedded inside the unified backend process.
 type EmbeddedDeps struct {
-	SharedDBPool              *pgxpool.Pool
-	SessionResolver           platformhttp.SessionClaimsResolver
+	SharedDBPool    *pgxpool.Pool
+	SessionResolver platformhttp.SessionClaimsResolver
+	// HostSignInMethods lists the ways the host lets people sign in now.
+	HostSignInMethods         func() []string
 	ExternalMailSender        platformemail.ExternalSendFunc
 	ExternalMailMessageSender platformemail.ExternalMessageFunc
 	DomainEventHook           func(ctx context.Context, event events.Event)
@@ -83,6 +85,7 @@ func NewEmbeddedWithDeps(ctx context.Context, cfg platformcfg.Config, edeps Embe
 
 	core, err := wireApplicationBootCoreWithOptions(cfg, infra, coreBootOptions{
 		SessionResolver:           edeps.SessionResolver,
+		HostSignInMethods:         edeps.HostSignInMethods,
 		ExternalMailSender:        edeps.ExternalMailSender,
 		ExternalMailMessageSender: edeps.ExternalMailMessageSender,
 		Embedded:                  true,

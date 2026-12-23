@@ -47,11 +47,14 @@ func openIntegrationRuntimeOn(ctx context.Context, t *testing.T, pool *pgxpool.P
 			if email == "" {
 				return nil, http.StatusUnauthorized, "missing session"
 			}
+			signedIn, _ := time.Parse(time.RFC3339, r.Header.Get("X-Test-Pad-Signed-In"))
 			return &PadIdentity{
 				ProfileID:     r.Header.Get("X-Test-Pad-Profile"),
 				Email:         email,
 				DisplayName:   email,
 				EmailVerified: true,
+				SignInMethod:  r.Header.Get("X-Test-Pad-Method"),
+				SignedInAt:    signedIn,
 			}, 0, ""
 		},
 	})

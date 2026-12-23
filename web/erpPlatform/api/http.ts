@@ -12,6 +12,7 @@ import {
 // their manifests' imports, and the barrel would carry Learn's API contracts in.
 import { publishSessionUnauthorized } from '@linearbits/shared/api/sessionSignal';
 import { observeServerDateHeader } from './clockSkew';
+import { noticeSignInRefusal } from './signInRefusal';
 
 /** A failed ERP or bridge call. `status` 0 means the network never answered. */
 export class ErpApiError extends Error {
@@ -178,6 +179,7 @@ async function send<T>(
     if (!res.ok) {
       if (res.status === 401) publishSessionUnauthorized(path);
       const { message, code, details } = readErrorMessage(body, res.status);
+      noticeSignInRefusal(headers.get('X-Tenant-ID'), res.status, message, details);
       throw new ErpApiError(message, res.status, code, details);
     }
     if (body === null) {

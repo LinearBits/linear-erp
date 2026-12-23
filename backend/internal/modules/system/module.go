@@ -72,6 +72,7 @@ func (m *SystemModule) Shutdown(ctx context.Context) error {
 func (m *SystemModule) RegisterFunctions(registry any) {
 	reg := functions.MustRegistry(registry, "system")
 	service.RegisterFunctions(reg, m.svc)
+	service.RegisterSignInRuleFunctions(reg, m.erpSec)
 	service.RegisterWorkspaceDataFunctions(reg, m.workspaces)
 	service.RegisterPrivacyFunctions(reg, m.privacy, pluginkit.AuthorizationFromRegistry(m.deps.Registry))
 	service.RegisterModuleSettingsFunctions(reg, pluginkit.AuthorizationFromRegistry(m.deps.Registry), m.deps.TxMgr)

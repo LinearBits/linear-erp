@@ -34,6 +34,7 @@ These write one entry in the transaction that makes the change. If the entry can
 | --- | --- |
 | API key created, replaced or deleted | `ApiKey` |
 | Address allow-list | `IPAllowlist` |
+| Accepted ways to sign in and how long a sign-in counts | `SignInRules` |
 | Single sign-on settings | `SingleSignOn` |
 | Two-step sign-in and audit log period | `WorkspacePolicy` |
 | Module switched on or off by a person | `Module` |

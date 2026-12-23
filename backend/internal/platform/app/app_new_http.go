@@ -79,6 +79,7 @@ func wireApplicationHTTPRouter(
 		wsHub:                wsHub,
 		jwtMgr:               jwtMgr,
 		sessionResolver:      core.sessionResolver,
+		tenantSecurity:       services.Deps.TenantSecurity,
 		corsOrigins:          cfg.CORSOrigins,
 		moduleRegistry:       moduleRegistry,
 		queries:              queries,

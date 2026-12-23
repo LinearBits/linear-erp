@@ -143,6 +143,7 @@ export function actorName(row: Row): string {
 const SECURITY_RECORDS: Readonly<Record<string, string>> = {
   ApiKey: 'API key',
   IPAllowlist: 'Address allow-list',
+  SignInRules: 'Sign-in rules',
   SingleSignOn: 'Single sign-on',
   WorkspacePolicy: 'Workspace security',
 };

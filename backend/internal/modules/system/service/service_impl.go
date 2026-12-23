@@ -24,9 +24,12 @@ import (
 // DefaultService is the production implementation of the system [types.Service].
 type DefaultService struct {
 	*crud.CompositeService
-	systemRepo       repository.Repository
-	authSvc          plugincaps.AuthServicePort
-	cfg              config.Config
+	systemRepo repository.Repository
+	authSvc    plugincaps.AuthServicePort
+	cfg        config.Config
+	// linearBitsSignIn: people sign in with their LinearBits account, so the
+	// workspace has no second step or identity provider of its own.
+	linearBitsSignIn bool
 	workspaceSecrets *secretbox.Box
 	openAIKey        string
 	auditWriter      audit.Writer
@@ -53,6 +56,7 @@ func NewService(deps pluginkit.ServiceDeps, authSvc plugincaps.AuthServicePort, 
 		systemRepo:       sysRepo,
 		authSvc:          authSvc,
 		cfg:              deps.Config,
+		linearBitsSignIn: deps.Embedded,
 		workspaceSecrets: secretbox.NewWithRotation(deps.Config.EncryptionKey, deps.Config.EncryptionKeysPrevious, "workspace-secrets"),
 		openAIKey:        deps.Config.OpenAIAPIKey,
 		auditWriter:      deps.Audit,

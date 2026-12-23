@@ -123,6 +123,7 @@ func Open(ctx context.Context, opts Options) (*Runtime, error) {
 	application, err := erpapp.NewEmbeddedWithDeps(ctx, cfg, erpapp.EmbeddedDeps{
 		SharedDBPool:              opts.SharedDBPool,
 		SessionResolver:           rt.resolveRequestSessionClaims,
+		HostSignInMethods:         opts.SignInMethods,
 		ExternalMailSender:        opts.ExternalMailSender,
 		ExternalMailMessageSender: hostMessageSender(opts.ExternalMailMessageSender),
 		DomainEventHook:           eventHook,

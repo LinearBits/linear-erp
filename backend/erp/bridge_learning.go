@@ -297,6 +297,9 @@ func (r *Runtime) ImportLearnCourses(ctx context.Context, req ImportLearnCourses
 	if err != nil {
 		return nil, bridgeClientError(err)
 	}
+	if err := r.CheckSignIn(ctx, cl.TenantID, cl.UserID); err != nil {
+		return nil, err
+	}
 	if !r.pluginOn(ctx, cl.TenantID, trainingPluginID) {
 		return nil, &ClientError{Status: 403, Message: "Training is turned off in this workspace."}
 	}

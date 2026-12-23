@@ -2,6 +2,7 @@ package claims
 
 import (
 	"slices"
+	"time"
 
 	"github.com/golang-jwt/jwt/v5"
 
@@ -60,6 +61,11 @@ type Claims struct {
 	// resolves a non-owner erp-platform delegate into platform_admin claims.
 	// It is never serialized into JWTs.
 	DelegatedPlatformOperator bool `json:"-"`
+	// SignInMethod and SignedInAt are how and when the person signed in to the
+	// host. They describe this request's session and are never in a JWT, so a
+	// token says neither.
+	SignInMethod string    `json:"-"`
+	SignedInAt   time.Time `json:"-"`
 	jwt.RegisteredClaims
 }
 
