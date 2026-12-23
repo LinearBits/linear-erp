@@ -3,6 +3,8 @@ package cluster
 import (
 	"context"
 	"errors"
+	"maps"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -18,19 +20,24 @@ type room struct {
 	members map[chan string]struct{}
 }
 
-func (r *room) send(_ context.Context, messages []string) error {
+func (r *room) send(ctx context.Context, messages []string) error {
 	r.mu.Lock()
-	defer r.mu.Unlock()
-	for ch := range r.members {
+	members := slices.Collect(maps.Keys(r.members))
+	r.mu.Unlock()
+	for _, ch := range members {
 		for _, m := range messages {
-			ch <- m
+			select {
+			case ch <- m:
+			case <-ctx.Done():
+				return ctx.Err()
+			}
 		}
 	}
 	return nil
 }
 
 func (r *room) receive(ctx context.Context, _ time.Duration, ready func(), deliver func(string)) error {
-	ch := make(chan string, 1000)
+	ch := make(chan string, 2*queueSize)
 	r.mu.Lock()
 	r.members[ch] = struct{}{}
 	r.mu.Unlock()

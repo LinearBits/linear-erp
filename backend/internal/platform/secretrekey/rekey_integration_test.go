@@ -33,6 +33,23 @@ type shop struct {
 	tenant, company, user string
 }
 
+// shopStaff is the till staff of the shops seedShop makes. The database may hold
+// PINs of other tests under keys that are gone, and looking for one of those
+// tries every PIN there is.
+type shopStaff struct{ identity.PINRekeyStore }
+
+func (s shopStaff) PINWorkspaces(ctx context.Context) ([]string, error) {
+	all, err := s.PINRekeyStore.PINWorkspaces(ctx)
+	if err != nil {
+		return nil, err
+	}
+	rows, err := s.Conn.Query(ctx, `SELECT id::text FROM tenants WHERE id = ANY ($1::uuid[]) AND name LIKE 'Rekey %' ORDER BY 1`, all)
+	if err != nil {
+		return nil, err
+	}
+	return pgx.CollectRows(rows, pgx.RowTo[string])
+}
+
 func seedShop(ctx context.Context, t *testing.T, pool *pgxpool.Pool, key []byte, mode string) shop {
 	t.Helper()
 	s := shop{tenant: uuid.NewString(), company: uuid.NewString(), user: uuid.NewString()}
@@ -139,7 +156,7 @@ func TestRekeyMovesEverySecretToTheNewKeyOnce(t *testing.T) {
 	conn := connect(ctx, t)
 	_, err := Connect(ctx, testutil.IntegrationDatabaseURL())
 	require.ErrorContains(t, err, "another run is active")
-	opts := Options{Current: newKey, Previous: [][]byte{oldKey}, TillStaff: identity.PINRekeyStore{Conn: conn}, BatchSize: 1}
+	opts := Options{Current: newKey, Previous: [][]byte{oldKey}, TillStaff: shopStaff{identity.PINRekeyStore{Conn: conn}}, BatchSize: 1}
 	was, err := Run(ctx, conn, opts)
 	require.NoError(t, err)
 
@@ -193,7 +210,7 @@ func TestRekeyGoesOnAfterItWasStopped(t *testing.T) {
 
 	conn := connect(ctx, t)
 	stopped, stop := context.WithCancel(ctx)
-	opts := Options{Current: newKey, Previous: [][]byte{unknownKey, oldKey}, TillStaff: identity.PINRekeyStore{Conn: conn}, Apply: true, BatchSize: 1}
+	opts := Options{Current: newKey, Previous: [][]byte{unknownKey, oldKey}, TillStaff: shopStaff{identity.PINRekeyStore{Conn: conn}}, Apply: true, BatchSize: 1}
 	opts.Progress = func(s Summary) {
 		if s.Target == "webhooks.secret" {
 			stop()
@@ -206,7 +223,7 @@ func TestRekeyGoesOnAfterItWasStopped(t *testing.T) {
 
 	opts.Progress = nil
 	conn = connect(ctx, t)
-	opts.TillStaff = identity.PINRekeyStore{Conn: conn}
+	opts.TillStaff = shopStaff{identity.PINRekeyStore{Conn: conn}}
 	summaries, err := Run(ctx, conn, opts)
 	require.NoError(t, err)
 	done := byTarget(summaries)
@@ -228,7 +245,7 @@ func TestRekeyLeavesWhatItCannotOpen(t *testing.T) {
 	held := s.fingerprint(ctx, t, pool, clash)
 
 	conn := connect(ctx, t)
-	summaries, err := Run(ctx, conn, Options{Current: newKey, Previous: [][]byte{oldKey}, TillStaff: identity.PINRekeyStore{Conn: conn}, Apply: true, BatchSize: 100})
+	summaries, err := Run(ctx, conn, Options{Current: newKey, Previous: [][]byte{oldKey}, TillStaff: shopStaff{identity.PINRekeyStore{Conn: conn}}, Apply: true, BatchSize: 100})
 	require.NoError(t, err)
 	done := byTarget(summaries)
 	for _, target := range targets {
