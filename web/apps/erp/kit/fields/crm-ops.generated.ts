@@ -366,6 +366,7 @@ const fields: ErpSuiteFields = {
     customersegment: ['id', 'name', 'created_at', 'updated_at', 'customer_count'],
     customertransaction: ['id', 'name', 'created_at', 'updated_at', 'transaction_date'],
     eventsession: ['id', 'name', 'created_at', 'updated_at', 'starts_at'],
+    reservation: ['id', 'name', 'created_at', 'updated_at', 'reservation_time'],
     task: ['id', 'name', 'created_at', 'updated_at', 'due_at'],
   },
 };
