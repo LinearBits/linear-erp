@@ -12,8 +12,6 @@ import (
 	"time"
 
 	"github.com/stretchr/testify/require"
-
-	"github.com/LinearBits/linear-erp/internal/platform/crud"
 )
 
 // What a role never allows holds at the till too: a PIN sign-in works by the
@@ -21,7 +19,7 @@ import (
 func TestWhatARoleNeverAllowsHoldsAtTheTill(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
 	defer cancel()
-	crud.SetDefaultRegistryForTest(nil) // its services keep an earlier test's pool
+	useOwnRecordServices(t)
 	till := openCheckoutShop(ctx, t)
 	var cashier, builtIn string
 	require.NoError(t, till.pool.QueryRow(ctx, `SELECT user_id FROM employees WHERE tenant_id = $1::uuid AND full_name = 'Cara Cashier'`, till.tenantID).Scan(&cashier))
@@ -86,7 +84,7 @@ func TestWhatARoleNeverAllowsHoldsAtTheTill(t *testing.T) {
 func TestATillSignInKeepsToThePersonsBranches(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
 	defer cancel()
-	crud.SetDefaultRegistryForTest(nil) // its services keep an earlier test's pool
+	useOwnRecordServices(t)
 	till := openCheckoutShop(ctx, t)
 	var cashier, builtIn string
 	require.NoError(t, till.pool.QueryRow(ctx, `SELECT user_id FROM employees WHERE tenant_id = $1::uuid AND full_name = 'Cara Cashier'`, till.tenantID).Scan(&cashier))
