@@ -15,6 +15,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 
+	hrservice "github.com/LinearBits/linear-erp/internal/modules/hr/service"
 	"github.com/LinearBits/linear-erp/internal/platform/authcore/claims"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	platformhttp "github.com/LinearBits/linear-erp/internal/platform/http"
@@ -571,18 +572,5 @@ func (r *Runtime) companyEmployeeID(ctx context.Context, tenantID, companyID, us
 	if strings.TrimSpace(companyID) == "" || strings.TrimSpace(tenantID) == "" {
 		return "", nil
 	}
-	var id string
-	err := r.app.DBPool().QueryRow(tenant.BypassContext(ctx), `
-		SELECT e.id::text
-		  FROM people.employees e
-		 WHERE e.tenant_id = $1::uuid
-		   AND e.company_id = $2
-		   AND e.deleted_at IS NULL
-		   AND (e.user_id::text = $3 OR e.id::text = NULLIF($4, ''))
-		 ORDER BY (e.user_id::text = $3) DESC NULLS LAST, e.created_at ASC
-		 LIMIT 1`, tenantID, companyID, userID, strings.TrimSpace(linked)).Scan(&id)
-	if errors.Is(err, pgx.ErrNoRows) {
-		return "", nil
-	}
-	return id, err
+	return hrservice.FindCompanyEmployeeID(tenant.BypassContext(ctx), r.app.DBPool(), tenantID, companyID, userID, strings.TrimSpace(linked))
 }

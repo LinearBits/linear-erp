@@ -7,7 +7,6 @@ import (
 	"strings"
 
 	"github.com/google/uuid"
-	"github.com/jackc/pgx/v5"
 
 	trainingservice "github.com/LinearBits/linear-erp/internal/modules/training/service"
 	trainingtypes "github.com/LinearBits/linear-erp/internal/modules/training/types"
@@ -38,10 +37,6 @@ type (
 	ImportedLearnCourse       = erpcontract.ImportedLearnCourse
 	ImportLearnCoursesResult  = erpcontract.ImportLearnCoursesResult
 )
-
-type learnEnrollmentRef struct {
-	id, tenantID, companyID string
-}
 
 func (r *Runtime) trainingService() (*trainingservice.Service, error) {
 	if r == nil || r.app == nil || r.app.ModuleServices() == nil || r.app.DBPool() == nil {
@@ -82,21 +77,21 @@ func (r *Runtime) SyncLearnCourseProgress(ctx context.Context, progress LearnCou
 	enabled := map[string]bool{}
 	var errs []error
 	for _, ref := range refs {
-		on, known := enabled[ref.tenantID]
+		on, known := enabled[ref.TenantID]
 		if !known {
-			on = r.pluginOn(ctx, ref.tenantID, trainingPluginID)
-			enabled[ref.tenantID] = on
+			on = r.pluginOn(ctx, ref.TenantID, trainingPluginID)
+			enabled[ref.TenantID] = on
 		}
 		if !on {
 			continue
 		}
 		out.Matched++
-		scoped := tenant.WithScope(ctx, tenant.Scope{TenantID: ref.tenantID, CompanyID: ref.companyID})
-		outcome, err := svc.ApplyExternalProgress(scoped, ref.id, trainingservice.ExternalProgress{
+		scoped := tenant.WithScope(ctx, tenant.Scope{TenantID: ref.TenantID, CompanyID: ref.CompanyID})
+		outcome, err := svc.ApplyExternalProgress(scoped, ref.ID, trainingservice.ExternalProgress{
 			StartedAt: progress.StartedAt, CompletedAt: progress.CompletedAt,
 		})
 		if err != nil {
-			errs = append(errs, fmt.Errorf("training enrolment %s: %w", ref.id, err))
+			errs = append(errs, fmt.Errorf("training enrolment %s: %w", ref.ID, err))
 			continue
 		}
 		switch outcome {
@@ -112,34 +107,8 @@ func (r *Runtime) SyncLearnCourseProgress(ctx context.Context, progress LearnCou
 // openLearnEnrollments are the open (assigned or in-progress) enrolments of
 // the Learn course held by employees linked to the member and still with
 // the company.
-func (r *Runtime) openLearnEnrollments(ctx context.Context, profileID, courseID string) ([]learnEnrollmentRef, error) {
-	rows, err := r.app.DBPool().Query(tenant.BypassContext(ctx), `
-		SELECT DISTINCT e.id, e.tenant_id::text, e.company_id
-		  FROM training_enrollments e
-		  JOIN training_courses c
-		    ON c.id = e.course_id AND c.tenant_id = e.tenant_id AND c.company_id = e.company_id
-		  JOIN employees emp
-		    ON emp.id = e.employee_id AND emp.tenant_id = e.tenant_id
-		  JOIN users u
-		    ON u.tenant_id = e.tenant_id AND (u.employee_id = emp.id OR emp.user_id = u.id)
-		 WHERE u.pad_profile_id = $1::uuid
-		   AND u.deleted_at IS NULL
-		   AND COALESCE(u.status, 'active') = 'active'
-		   AND emp.deleted_at IS NULL
-		   AND emp.employment_status NOT IN ('terminated', 'resigned')
-		   AND lower(c.course_code) = lower($2)
-		   AND e.status IN ('assigned', 'in_progress')
-		   AND COALESCE(e.archived, false) = false
-		   AND COALESCE(e.voided, false) = false
-		 ORDER BY e.id`, profileID, LearnCourseCode(courseID))
-	if err != nil {
-		return nil, fmt.Errorf("erp list learn enrolments: %w", err)
-	}
-	return pgx.CollectRows(rows, func(row pgx.CollectableRow) (learnEnrollmentRef, error) {
-		var ref learnEnrollmentRef
-		err := row.Scan(&ref.id, &ref.tenantID, &ref.companyID)
-		return ref, err
-	})
+func (r *Runtime) openLearnEnrollments(ctx context.Context, profileID, courseID string) ([]trainingservice.LearnEnrollmentRef, error) {
+	return trainingservice.ListOpenLearnEnrollments(tenant.BypassContext(ctx), r.app.DBPool(), profileID, LearnCourseCode(courseID))
 }
 
 // OpenLearnAssignments pages through the members and Learn courses of open
@@ -156,36 +125,15 @@ func (r *Runtime) OpenLearnAssignments(ctx context.Context, after LearnAssignmen
 	if afterProfile == "" {
 		afterProfile = uuid.Nil.String()
 	}
-	rows, err := r.app.DBPool().Query(tenant.BypassContext(ctx), `
-		SELECT DISTINCT u.pad_profile_id::text, substr(c.course_code, length($1) + 1)
-		  FROM training_enrollments e
-		  JOIN training_courses c
-		    ON c.id = e.course_id AND c.tenant_id = e.tenant_id AND c.company_id = e.company_id
-		  JOIN employees emp
-		    ON emp.id = e.employee_id AND emp.tenant_id = e.tenant_id
-		  JOIN users u
-		    ON u.tenant_id = e.tenant_id AND (u.employee_id = emp.id OR emp.user_id = u.id)
-		 WHERE u.pad_profile_id IS NOT NULL
-		   AND u.deleted_at IS NULL
-		   AND COALESCE(u.status, 'active') = 'active'
-		   AND emp.deleted_at IS NULL
-		   AND emp.employment_status NOT IN ('terminated', 'resigned')
-		   AND upper(left(c.course_code, length($1))) = $1
-		   AND length(c.course_code) > length($1)
-		   AND e.status IN ('assigned', 'in_progress')
-		   AND COALESCE(e.archived, false) = false
-		   AND COALESCE(e.voided, false) = false
-		   AND (u.pad_profile_id, substr(c.course_code, length($1) + 1)) > ($2::uuid, $3::text)
-		 ORDER BY 1, 2
-		 LIMIT $4`, LearnCourseCodePrefix, afterProfile, after.CourseID, limit)
+	refs, err := trainingservice.ListOpenLearnAssignments(tenant.BypassContext(ctx), r.app.DBPool(), LearnCourseCodePrefix, afterProfile, after.CourseID, limit)
 	if err != nil {
-		return nil, fmt.Errorf("erp list open learn assignments: %w", err)
+		return nil, err
 	}
-	return pgx.CollectRows(rows, func(row pgx.CollectableRow) (LearnAssignment, error) {
-		var a LearnAssignment
-		err := row.Scan(&a.ProfileID, &a.CourseID)
-		return a, err
-	})
+	out := make([]LearnAssignment, len(refs))
+	for i, ref := range refs {
+		out[i] = LearnAssignment{ProfileID: ref.ProfileID, CourseID: ref.CourseID}
+	}
+	return out, nil
 }
 
 const (
@@ -201,70 +149,8 @@ func (r *Runtime) LearnLinkedProfileIDs(ctx context.Context) ([]string, error) {
 	if r == nil || r.app == nil || r.app.DBPool() == nil {
 		return []string{}, nil
 	}
-	bypassCtx := tenant.BypassContext(ctx)
-	out := make([]string, 0)
-	after := ""
-	for len(out) < learnLinkedProfilesMaxRows {
-		if err := ctx.Err(); err != nil {
-			return nil, err
-		}
-		pageLimit := min(learnLinkedProfilesPageSize, learnLinkedProfilesMaxRows-len(out))
-		rows, err := r.app.DBPool().Query(bypassCtx, learnLinkedProfileIDsQuery, LearnCourseCodePrefix, after, pageLimit)
-		if err != nil {
-			return nil, fmt.Errorf("erp list learn-linked members: %w", err)
-		}
-		page, err := pgx.CollectRows(rows, pgx.RowTo[string])
-		if err != nil {
-			return nil, fmt.Errorf("erp list learn-linked members: %w", err)
-		}
-		out = append(out, page...)
-		if len(page) < pageLimit {
-			break
-		}
-		after = page[len(page)-1]
-	}
-	return out, nil
+	return trainingservice.ListLearnLinkedProfileIDs(tenant.BypassContext(ctx), r.app.DBPool(), LearnCourseCodePrefix, learnLinkedProfilesPageSize, learnLinkedProfilesMaxRows)
 }
-
-const learnLinkedProfileIDsQuery = `
-	SELECT pad_profile_id
-	  FROM (
-	    SELECT u.pad_profile_id::text AS pad_profile_id
-	      FROM training_enrollments e
-	      JOIN training_courses c
-	        ON c.id = e.course_id AND c.tenant_id = e.tenant_id AND c.company_id = e.company_id
-	      JOIN employees emp
-	        ON emp.id = e.employee_id AND emp.tenant_id = e.tenant_id
-	      JOIN users u
-	        ON u.tenant_id = e.tenant_id AND u.employee_id = emp.id
-	     WHERE u.pad_profile_id IS NOT NULL
-	       AND u.deleted_at IS NULL
-	       AND emp.deleted_at IS NULL
-	       AND upper(left(c.course_code, length($1))) = $1
-	       AND e.status IN ('assigned', 'in_progress')
-	       AND COALESCE(e.archived, false) = false
-	       AND COALESCE(e.voided, false) = false
-	       AND ($2::text = '' OR u.pad_profile_id::text > $2::text)
-	    UNION
-	    SELECT u.pad_profile_id::text AS pad_profile_id
-	      FROM training_enrollments e
-	      JOIN training_courses c
-	        ON c.id = e.course_id AND c.tenant_id = e.tenant_id AND c.company_id = e.company_id
-	      JOIN employees emp
-	        ON emp.id = e.employee_id AND emp.tenant_id = e.tenant_id
-	      JOIN users u
-	        ON u.tenant_id = e.tenant_id AND u.id = emp.user_id
-	     WHERE u.pad_profile_id IS NOT NULL
-	       AND u.deleted_at IS NULL
-	       AND emp.deleted_at IS NULL
-	       AND upper(left(c.course_code, length($1))) = $1
-	       AND e.status IN ('assigned', 'in_progress')
-	       AND COALESCE(e.archived, false) = false
-	       AND COALESCE(e.voided, false) = false
-	       AND ($2::text = '' OR u.pad_profile_id::text > $2::text)
-	  ) linked
-	 ORDER BY 1
-	 LIMIT $3`
 
 func (r *Runtime) pluginOn(ctx context.Context, tenantID, pluginID string) bool {
 	services := r.app.ModuleServices()

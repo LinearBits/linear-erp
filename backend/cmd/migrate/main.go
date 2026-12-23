@@ -5,12 +5,14 @@ package main
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log/slog"
 	"os"
 	"strings"
 	"time"
 
+	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/LinearBits/linear-bits/shared/migrate"
@@ -111,20 +113,9 @@ func run() error {
 
 // dryRun lists the migrations a run would apply, changing nothing.
 func dryRun(ctx context.Context, pool *pgxpool.Pool, tree *migrate.Runner) error {
-	var ledger bool
-	if err := pool.QueryRow(ctx, `SELECT to_regclass('public.schema_migrations') IS NOT NULL`).Scan(&ledger); err != nil {
-		return err
-	}
-	pending, err := tree.Versions()
+	pending, err := pendingForDryRun(ctx, pool, tree)
 	if err != nil {
 		return err
-	}
-	if ledger {
-		status, err := tree.Inspect(ctx, pool)
-		if err != nil {
-			return err
-		}
-		pending = status.Pending
 	}
 	lctx := logging.WithOperation(ctx, "migrate", "dry_run")
 	logging.InfraEvent(lctx, slog.LevelInfo, "migrate.dry_run", slog.Int("pending", len(pending)))
@@ -132,6 +123,21 @@ func dryRun(ctx context.Context, pool *pgxpool.Pool, tree *migrate.Runner) error
 		fmt.Println(version)
 	}
 	return nil
+}
+
+// pendingForDryRun inspects the ledger when it exists, falling back to the
+// full migration tree on a fresh database where the ledger table is missing
+// (SQLSTATE 42P01).
+func pendingForDryRun(ctx context.Context, pool *pgxpool.Pool, tree *migrate.Runner) ([]string, error) {
+	status, err := tree.Inspect(ctx, pool)
+	if err == nil {
+		return status.Pending, nil
+	}
+	var pgErr *pgconn.PgError
+	if !errors.As(err, &pgErr) || pgErr.Code != "42P01" {
+		return nil, err
+	}
+	return tree.Versions()
 }
 
 func workingDir() string {
