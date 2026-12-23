@@ -1,4 +1,5 @@
 /** @vitest-environment happy-dom */
+import { apiUrl } from '@linearbits/shared/api/request';
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -178,14 +179,19 @@ describe('Privacy requests', () => {
 
   it('downloads the copy through a fresh link', async () => {
     const assign = vi.fn();
-    vi.stubGlobal('location', { ...window.location, assign });
+    vi.stubGlobal('location', {
+      hostname: 'localhost',
+      protocol: 'http:',
+      origin: 'http://localhost',
+      assign,
+    });
     mocks.answers[REQUEST] = { ...erase, kind: 'export' };
     mocks.call.mockResolvedValue({ url: '/copy?sig=x' });
     show('/erp/access/privacy?request=r-1');
     fireEvent.click(button('Download the copy'));
     await act(async () => {});
     expect(mocks.call).toHaveBeenCalledWith('getPrivacyCopyLink', { id: 'r-1' });
-    expect(assign).toHaveBeenCalledWith('/copy?sig=x');
+    expect(assign).toHaveBeenCalledWith(apiUrl('/copy?sig=x'));
   });
 
   it('saves the company rules', async () => {

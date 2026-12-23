@@ -1,3 +1,4 @@
+import { apiUrl } from '@linearbits/shared/api/request';
 import { localIsoDay } from '@erp/kit/days';
 import { countOf, formatCount } from '@erp/kit/format';
 import { callErpFunction } from '@erp-platform/api/client';
@@ -112,7 +113,7 @@ export async function privacyCopyLink(id: string): Promise<string> {
   const data = await callErpFunction<{ url?: string } | null>('getPrivacyCopyLink', { id });
   if (!data?.url) throw new Error('The server gave no download link.');
   invalidateErpResources(PRIVACY_KEY);
-  return data.url;
+  return apiUrl(data.url);
 }
 
 export function getPrivacySettings(signal: AbortSignal): Promise<PrivacySettings> {

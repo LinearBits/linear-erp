@@ -1,4 +1,5 @@
 /** @vitest-environment happy-dom */
+import { apiUrl } from '@linearbits/shared/api/request';
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -85,7 +86,12 @@ describe('Copy of the workspace', () => {
 
   it('downloads a finished one through a fresh link', async () => {
     const assign = vi.fn();
-    vi.stubGlobal('location', { ...window.location, assign });
+    vi.stubGlobal('location', {
+      hostname: 'localhost',
+      protocol: 'http:',
+      origin: 'http://localhost',
+      assign,
+    });
     mocks.call.mockResolvedValue({ url: '/api/v1/public/system/workspace-exports/copy-1?sig=x' });
     mocks.resource = {
       data: { copies: [ready, { ...ready, id: 'old', status: 'expired' }], restoreDays: 30 },
@@ -95,7 +101,9 @@ describe('Copy of the workspace', () => {
     fireEvent.click(within(list).getByRole('button', { name: /Download the copy of/ }));
     await act(async () => {});
     expect(mocks.call).toHaveBeenCalledWith('getWorkspaceExportLink', { id: 'copy-1' });
-    expect(assign).toHaveBeenCalledWith('/api/v1/public/system/workspace-exports/copy-1?sig=x');
+    expect(assign).toHaveBeenCalledWith(
+      apiUrl('/api/v1/public/system/workspace-exports/copy-1?sig=x'),
+    );
   });
 
   it('says when the list could not load', () => {

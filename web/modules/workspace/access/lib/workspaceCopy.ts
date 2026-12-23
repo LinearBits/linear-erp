@@ -1,3 +1,4 @@
+import { apiUrl } from '@linearbits/shared/api/request';
 import { callErpFunction } from '@erp-platform/api/client';
 import { useErpResource, type ErpResource } from '@erp-platform/api/useErpResource';
 import { formatCount, formatDecimal } from '@erp/kit/format';
@@ -47,7 +48,7 @@ export function requestWorkspaceCopy(): Promise<WorkspaceCopy> {
 export async function workspaceCopyLink(id: string): Promise<string> {
   const data = await callErpFunction<{ url?: string } | null>('getWorkspaceExportLink', { id });
   if (!data?.url) throw new Error('The server gave no download link.');
-  return data.url;
+  return apiUrl(data.url);
 }
 
 /** Whether the server is still working on it. */
