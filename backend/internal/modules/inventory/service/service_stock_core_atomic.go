@@ -87,12 +87,14 @@ func (s *DefaultService) AtomicStockUpdate(
 		}
 		// Serials first, then stock: a sale or a shipped transfer has marked its
 		// serials before it gets here.
-		var serials []string
-		for _, cmd := range parsedItems {
-			serials = append(serials, cmd.SerialNumbers...)
-		}
-		if _, err := s.lockSerials(txCtx, resolved, serials); err != nil {
-			return err
+		if !req.SerialsLocked {
+			var serials []string
+			for _, cmd := range parsedItems {
+				serials = append(serials, cmd.SerialNumbers...)
+			}
+			if _, err := s.lockSerials(txCtx, resolved, serials); err != nil {
+				return err
+			}
 		}
 		// A replay of a referenced mutation waits here for the first attempt
 		// to commit, then finds its movements below and applies nothing.

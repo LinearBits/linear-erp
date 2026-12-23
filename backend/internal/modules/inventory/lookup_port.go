@@ -221,6 +221,7 @@ func (p stockPort) AtomicStockUpdate(ctx context.Context, req plugincaps.StockUp
 		Items:            stockUpdateItems(req.Items),
 		MeasureValuation: req.MeasureValuation,
 		MovedAt:          req.MovedAt,
+		SerialsLocked:    true,
 	})
 	if err != nil {
 		return plugincaps.StockUpdateResult{}, err

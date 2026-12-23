@@ -53,10 +53,12 @@ type AtomicStockUpdateRequest struct {
 	RequireEmptyStockHistory bool      `json:"-"`
 	OpeningBatchNumber       string    `json:"-"`
 	MovedAt                  time.Time `json:"-"`
-	MovementType             string
-	Reason                   string
-	ReferenceType            string
-	ReferenceID              string
+	// SerialsLocked says the transaction has locked every serial the lines name.
+	SerialsLocked bool `json:"-"`
+	MovementType  string
+	Reason        string
+	ReferenceType string
+	ReferenceID   string
 	// ReferenceNumber is the document's number (ADJ-0001, an invoice number):
 	// the movements store it so the movement list can be searched by it.
 	ReferenceNumber string

@@ -71,6 +71,9 @@ type StockUpdateResult struct {
 // unchanged so callers can still detect domain conditions such as insufficient
 // stock via the platform error code.
 type InventoryPort interface {
+	// AtomicStockUpdate runs in the caller's transaction. A caller whose lines
+	// name serial numbers updates or locks those rows first, all at once in
+	// order of row id, so two documents never wait for each other.
 	AtomicStockUpdate(ctx context.Context, req StockUpdateRequest) (StockUpdateResult, error)
 }
 

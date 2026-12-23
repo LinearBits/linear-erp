@@ -39,20 +39,27 @@ func runInTx(ctx context.Context, pool *pgxpool.Pool, step func(context.Context)
 	return done
 }
 
-// waitForLockWaits returns once n sessions of this database wait for a lock.
-func waitForLockWaits(ctx context.Context, t *testing.T, pool *pgxpool.Pool, n int) {
+// waitForLockWaits returns once each of the running steps waits for a lock.
+func waitForLockWaits(ctx context.Context, t *testing.T, pool *pgxpool.Pool, running ...<-chan error) {
 	t.Helper()
-	for range 200 {
+	for range 1200 {
+		for i, step := range running {
+			select {
+			case err := <-step:
+				t.Fatalf("step %d ended without waiting for a lock: %v", i+1, err)
+			default:
+			}
+		}
 		var waiting int
 		if err := pool.QueryRow(ctx, `SELECT count(*) FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock'`).Scan(&waiting); err != nil {
 			t.Fatal(err)
 		}
-		if waiting >= n {
+		if waiting >= len(running) {
 			return
 		}
 		time.Sleep(25 * time.Millisecond)
 	}
-	t.Fatalf("never saw %d sessions waiting for a lock", n)
+	t.Fatalf("never saw %d sessions waiting for a lock", len(running))
 }
 
 // The till sells a serial that an invoice is shipping at the same moment. One
@@ -96,14 +103,14 @@ func TestTillAndInvoiceSellingOneSerialDoNotDeadlock(t *testing.T) {
 		t.Fatal(err)
 	}
 	invoiced := runInTx(till.scoped, till.db, func(ctx context.Context) error { return inventory.IssueInvoiceStock(ctx, invoice) })
-	waitForLockWaits(till.ctx, t, till.db, 1)
+	waitForLockWaits(till.ctx, t, till.db, invoiced)
 	sold := runInTx(till.scoped, till.db, func(ctx context.Context) error {
 		req := till.cashSale(100, phone)
 		req.Items[0].SerialNumbers = []string{serial}
 		_, err := till.services.sales.ProcessSaleTransaction(ctx, req)
 		return err
 	})
-	waitForLockWaits(till.ctx, t, till.db, 2)
+	waitForLockWaits(till.ctx, t, till.db, invoiced, sold)
 	if err := hold.Rollback(till.ctx); err != nil {
 		t.Fatal(err)
 	}

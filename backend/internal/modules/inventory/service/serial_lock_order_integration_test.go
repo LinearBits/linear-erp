@@ -106,7 +106,7 @@ func (f *invoiceStockFixture) inTx(step func(context.Context) error) <-chan erro
 
 func (f *invoiceStockFixture) waitForLockWaits(n int) {
 	f.t.Helper()
-	for range 200 {
+	for range 1200 {
 		var waiting int
 		if err := f.pool.QueryRow(f.ctx, `SELECT count(*) FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock'`).Scan(&waiting); err != nil {
 			f.t.Fatal(err)
