@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"github.com/LinearBits/linear-erp/internal/pkg/conv"
+	"github.com/LinearBits/linear-erp/internal/platform/customfields"
 	"github.com/LinearBits/linear-erp/internal/platform/entitypolicy"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
@@ -49,11 +50,27 @@ func (s *Service) Open(ctx context.Context, entity, id string) (map[string]any, 
 func (s *Service) ShowsAll(ctx context.Context, entity string, row map[string]any) bool {
 	shown := s.Readable(ctx, entity, row)
 	for field, value := range row {
-		if _, ok := shown[field]; !ok && value != nil && !alwaysRestricted(field) {
+		kept, ok := shown[field]
+		if !ok && value != nil && !alwaysRestricted(field) {
+			return false
+		}
+		if field == customfields.Column && ok && holdsMore(value, kept) {
 			return false
 		}
 	}
 	return true
+}
+
+// holdsMore reports whether values has a filled field that shown is without.
+func holdsMore(values, shown any) bool {
+	all, _ := values.(map[string]any)
+	kept, _ := shown.(map[string]any)
+	for key, value := range all {
+		if _, ok := kept[key]; !ok && value != nil {
+			return true
+		}
+	}
+	return false
 }
 
 func alwaysRestricted(field string) bool {

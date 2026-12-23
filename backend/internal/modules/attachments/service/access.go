@@ -64,7 +64,7 @@ func (s *Service) open(ctx context.Context, entityType, entityID string) (*recor
 	a.canEdit = entityaccess.CheckPermission(plugincaps.WithSilentPermissionCheck(ctx), s.authz, entityType, plugincaps.ActionEdit) == nil &&
 		entityaccess.CheckScope(ctx, entityType, true) == nil &&
 		s.records.InScopeFor(ctx, entityType, row, plugincaps.ActionEdit)
-	if checkedPaper(a) && entityaccess.CheckPermission(plugincaps.WithSilentPermissionCheck(ctx), s.authz, entityType, plugincaps.ActionApprove) != nil {
+	if checkedPaper(a) && (ownPaper(ctx, a) || entityaccess.CheckPermission(plugincaps.WithSilentPermissionCheck(ctx), s.authz, entityType, plugincaps.ActionApprove) != nil) {
 		a.canEdit = false
 	}
 	if a.canEdit && !tenant.IsTenantAdminRole(tenant.FromContext(ctx).Role) && entitypolicy.CheckGenericDelete(entityType, row) != nil {
@@ -81,11 +81,22 @@ func checkedPaper(a *recordAccess) bool {
 	return a.entity == "employeedocument" && conv.AsString(a.row["status"]) == "verified"
 }
 
+// ownPaper reports a paper about the caller themselves.
+func ownPaper(ctx context.Context, a *recordAccess) bool {
+	scope := tenant.FromContext(ctx)
+	return scope.EmployeeID != "" && conv.AsString(a.row["employee_id"]) == scope.EmployeeID
+}
+
 func (s *Service) refusal(ctx context.Context, a *recordAccess) string {
 	if a.entity == "employee" {
 		return atEmployee
 	}
 	if !s.records.ShowsAll(ctx, a.name, a.row) {
+		return hiddenByRole
+	}
+	// A contract's scan says what the person is paid.
+	if a.entity == "employmentcontract" && !ownPaper(ctx, a) &&
+		entityaccess.CheckPermission(plugincaps.WithSilentPermissionCheck(ctx), s.authz, "employeecompensation", plugincaps.ActionView) != nil {
 		return hiddenByRole
 	}
 	bill := a.entity == "invoice" && invoicekind.Classify(conv.AsString(a.row["invoice_type"])).IsPurchase()

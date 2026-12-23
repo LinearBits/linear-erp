@@ -76,14 +76,14 @@ func newAttachmentsFixture(t *testing.T, ctx context.Context) *attachmentsFixtur
 	return f
 }
 
-type fileCaller struct{ tenantID, company, user, role string }
+type fileCaller struct{ tenantID, company, user, role, roleID, employee string }
 
 func (f *attachmentsFixture) as(role string) fileCaller {
-	return fileCaller{f.tenantID, f.company, "it-" + role, role}
+	return fileCaller{tenantID: f.tenantID, company: f.company, user: "it-" + role, role: role}
 }
 
 func (f *attachmentsFixture) ctx(c fileCaller) context.Context {
-	ctx := tenant.WithScope(context.Background(), tenant.Scope{TenantID: c.tenantID, CompanyID: c.company, UserID: c.user, Role: c.role})
+	ctx := tenant.WithScope(context.Background(), tenant.Scope{TenantID: c.tenantID, CompanyID: c.company, UserID: c.user, Role: c.role, RoleID: c.roleID, EmployeeID: c.employee})
 	return platformhttp.WithClaimsForTest(ctx, &platformauth.Claims{UserID: c.user, TenantID: c.tenantID, Role: c.role})
 }
 
@@ -177,7 +177,7 @@ func TestAttachments_ReadOnlyThroughTheirRecord(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
 	defer cancel()
 	f := newAttachmentsFixture(t, ctx)
-	owner, colleague := fileCaller{f.tenantID, f.company, "it-owner", "sales_rep"}, fileCaller{f.tenantID, f.company, "it-other", "sales_rep"}
+	owner, colleague := fileCaller{tenantID: f.tenantID, company: f.company, user: "it-owner", role: "sales_rep"}, fileCaller{tenantID: f.tenantID, company: f.company, user: "it-other", role: "sales_rep"}
 	expense := f.expense("it-owner", "draft")
 
 	id := f.id(f.upload(owner, "Expense", expense, "../../Taxi \u202egpj.pdf", pdfBytes, "?kind=receipt"))
@@ -212,9 +212,9 @@ func TestAttachments_ReadOnlyThroughTheirRecord(t *testing.T) {
 	testutil.SeedIntegrationTenantAndCompany(ctx, t, pool, otherTenant, uuid.NewString(), "Other", "Other")
 	for who, c := range map[string]fileCaller{
 		"a colleague who sees only their own claims": colleague,
-		"a role without expenses":                    {f.tenantID, f.company, "it-c", "customer"},
-		"an admin in another company":                {f.tenantID, otherCompany, "it-a", "tenant_admin"},
-		"an admin of another tenant":                 {otherTenant, f.company, "it-a", "tenant_admin"},
+		"a role without expenses":                    {tenantID: f.tenantID, company: f.company, user: "it-c", role: "customer"},
+		"an admin in another company":                {tenantID: f.tenantID, company: otherCompany, user: "it-a", role: "tenant_admin"},
+		"an admin of another tenant":                 {tenantID: otherTenant, company: f.company, user: "it-a", role: "tenant_admin"},
 	} {
 		if rec := f.do(c, http.MethodGet, "/attachments/"+id+"/file", nil, ""); rec.Code != http.StatusNotFound {
 			t.Errorf("%s downloaded it: %d", who, rec.Code)
@@ -260,7 +260,7 @@ func TestAttachments_LimitsAndRetries(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
 	defer cancel()
 	f := newAttachmentsFixture(t, ctx)
-	owner := fileCaller{f.tenantID, f.company, "it-owner", "sales_rep"}
+	owner := fileCaller{tenantID: f.tenantID, company: f.company, user: "it-owner", role: "sales_rep"}
 	expense := f.expense("it-owner", "draft")
 
 	for name, tc := range map[string]struct {
@@ -336,7 +336,7 @@ func TestAttachments_RemovalAndPurge(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
 	defer cancel()
 	f := newAttachmentsFixture(t, ctx)
-	owner := fileCaller{f.tenantID, f.company, "it-owner", "sales_rep"}
+	owner := fileCaller{tenantID: f.tenantID, company: f.company, user: "it-owner", role: "sales_rep"}
 	expense := f.expense("it-owner", "draft")
 	pool := testutil.OpenIntegrationPool(t, ctx)
 	list := func(c fileCaller) map[string]any {
