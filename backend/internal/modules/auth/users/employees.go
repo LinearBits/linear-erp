@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"log/slog"
+	"slices"
 	"strings"
 
 	"github.com/jackc/pgx/v5"
@@ -58,7 +59,7 @@ func (s *Service) SyncEmployeeLoginStatus(ctx context.Context, employeeID, emplo
 	}
 	target := loginStatusForEmployment(status)
 	if target == "inactive" && companyID != "" {
-		elsewhere, err := s.worksElsewhere(ctx, linkedUser, employeeID)
+		elsewhere, err := s.worksElsewhere(ctx, linkedUser, employeeID, companyID, status)
 		if err != nil {
 			return err
 		}
@@ -132,9 +133,11 @@ func (s *Service) employeeAccount(ctx context.Context, employeeID string) (*type
 	return user, companyID, nil
 }
 
-// worksElsewhere reports whether the account has a working employee record in
-// another company than employeeID's.
-func (s *Service) worksElsewhere(ctx context.Context, user *types.User, employeeID string) (bool, error) {
+// worksElsewhere reports whether the person still works in another company than
+// companyID, where the record employeeID now has status. A role without an
+// employee record counts for somebody who left: the roles they lose do not come
+// back when a leave of absence ends.
+func (s *Service) worksElsewhere(ctx context.Context, user *types.User, employeeID, companyID, status string) (bool, error) {
 	hr, err := s.hrAccounts(ctx)
 	if err != nil || hr == nil {
 		return false, nil
@@ -144,12 +147,38 @@ func (s *Service) worksElsewhere(ctx context.Context, user *types.User, employee
 	if err != nil {
 		return false, apperr.Internal("list the person's employee records", err)
 	}
+	recorded := map[string]bool{strings.TrimSpace(companyID): true}
 	for _, r := range records {
 		if r.ID != employeeID && !r.Over && loginStatusForEmployment(r.EmploymentStatus) == "active" {
 			return true, nil
 		}
+		recorded[strings.TrimSpace(r.CompanyID)] = true
 	}
-	return false, nil
+	if status != "terminated" && status != "resigned" {
+		return false, nil
+	}
+	return s.hasRoleElsewhere(ctx, tenantID, user.ID, recorded)
+}
+
+// hasRoleElsewhere reports whether the account has a role in a company that
+// keeps no employee record of the person (an outside accountant, a role older
+// than those records). A workspace-wide role belongs to no company somebody
+// can leave, so whoever has one is closed as a whole.
+func (s *Service) hasRoleElsewhere(ctx context.Context, tenantID, userID string, recorded map[string]bool) (bool, error) {
+	scope := tenant.FromContext(ctx)
+	identity, err := s.userRepo.GetResolvedRoleIdentity(tenant.WithScope(ctx, tenant.Scope{TenantID: tenantID, UserID: scope.UserID, Role: scope.Role}), userID)
+	if err != nil {
+		return false, apperr.Internal("read the person's roles", err)
+	}
+	if identity == nil || identity.CompanyID == "" ||
+		slices.ContainsFunc(identity.Others, func(g tenant.RoleGrant) bool { return g.CompanyID == "" }) {
+		return false, nil
+	}
+	roles, err := s.userRepo.GetCompanyAccess(ctx, userID)
+	if err != nil {
+		return false, apperr.Internal("list the person's roles", err)
+	}
+	return slices.ContainsFunc(roles, func(a types.UserCompanyAccess) bool { return !recorded[a.CompanyID] }), nil
 }
 
 // endCompanyRoles ends the account's roles in companyID, where its employee

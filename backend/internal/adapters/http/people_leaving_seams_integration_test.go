@@ -1,0 +1,167 @@
+//go:build integration
+
+package http_test
+
+import (
+	"context"
+	"net/http"
+	"testing"
+	"time"
+
+	"github.com/google/uuid"
+	"github.com/stretchr/testify/require"
+
+	"github.com/LinearBits/linear-erp/internal/adapters/repository/dbgen"
+	typedrepo "github.com/LinearBits/linear-erp/internal/adapters/repository/postgres"
+	"github.com/LinearBits/linear-erp/internal/domain/events"
+	authmodule "github.com/LinearBits/linear-erp/internal/modules/auth"
+	authcapabilities "github.com/LinearBits/linear-erp/internal/modules/auth/capabilities"
+	authrepo "github.com/LinearBits/linear-erp/internal/modules/auth/repository"
+	"github.com/LinearBits/linear-erp/internal/modules/hr/identity"
+	hrservice "github.com/LinearBits/linear-erp/internal/modules/hr/service"
+	platformauth "github.com/LinearBits/linear-erp/internal/platform/authcore"
+	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
+	"github.com/LinearBits/linear-erp/internal/platform/pluginkit"
+	"github.com/LinearBits/linear-erp/internal/testutil"
+)
+
+// withAccounts gives the flow the real login side: an employment that ends
+// closes the login or takes the company's roles.
+func (f *payrollFlow) withAccounts() {
+	f.t.Helper()
+	users := authrepo.NewUserRepository(f.db)
+	accounts := identity.New(f.db)
+	f.deps.Registry.Register(plugincaps.CapHRAccounts, plugincaps.HRAccountsPort(accounts))
+	deps := httpTestDepsWith(f.deps.CRUD, pluginkit.ServiceDeps{
+		Config: testutil.Config(), JWT: platformauth.NewJWTManager("integration-test-secret", time.Hour), EventBus: events.NewBus(),
+		TxMgr: typedrepo.NewTxManager(f.db), DB: f.db,
+	})
+	deps.Registry = f.deps.Registry
+	auth := authmodule.NewServices(deps, users, authmodule.WithRefreshStore(platformauth.NewMemoryRefreshTokenStore()), authmodule.WithCompanyAccess(dbgen.New(f.db)))
+	f.deps.Registry.Register(plugincaps.CapUserWrite, authcapabilities.NewUserWritePort(users, auth.Users, auth.Credentials, auth.RBAC))
+}
+
+func (f *payrollFlow) login(roles map[string]string) string {
+	f.t.Helper()
+	id := uuid.NewString()
+	f.exec(`INSERT INTO users (id, tenant_id, email, status) VALUES ($1, $2, $3, 'active')`, id, f.tenantID, id+"@example.test")
+	for company, role := range roles {
+		f.exec(`INSERT INTO user_roles (id, auth_user_id, tenant_id, company_id, role_type, is_active) VALUES ($1, $2, $3, NULLIF($4, ''), $5, true)`, uuid.NewString(), id, f.tenantID, company, role)
+	}
+	f.t.Cleanup(func() {
+		_, _ = f.db.Exec(context.Background(), `DELETE FROM user_roles WHERE tenant_id = $1`, f.tenantID)
+	})
+	return id
+}
+
+func (f *payrollFlow) secondCompany() string {
+	f.t.Helper()
+	id := uuid.NewString()
+	testutil.SeedIntegrationTenantAndCompany(f.ctx, f.t, f.db, f.tenantID, id, "Payroll Flow Tenant", "Second Co")
+	f.t.Cleanup(func() {
+		for _, table := range []string{"user_roles", "employees"} {
+			_, _ = f.db.Exec(context.Background(), `DELETE FROM `+table+` WHERE tenant_id = $1`, f.tenantID)
+		}
+		_, _ = f.db.Exec(context.Background(), `DELETE FROM companies WHERE id = $1`, id)
+	})
+	return id
+}
+
+func (f *payrollFlow) loginStatus(user string) any {
+	f.t.Helper()
+	return f.row(`SELECT status FROM users WHERE id = $1`, user)["status"]
+}
+
+// The job that ends employments leaves a workspace somebody who can run it,
+// takes only the roles of the company somebody left, and touches no customer.
+func TestLeaverJobAndLogins(t *testing.T) {
+	f := newPayrollFlow(t)
+	f.withAccounts()
+	second := f.secondCompany()
+	job := hrservice.NewEmploymentDayJob(f.db, f.people, nil)
+	f.today("2026-06-01")
+	left := map[string]any{"termination_date": "2026-05-31", "leaving_status": "resigned"}
+	leaver := func(name, user string) string {
+		row := map[string]any{"user_id": user}
+		for k, v := range left {
+			row[k] = v
+		}
+		return f.employee(name, row)
+	}
+
+	owner := f.login(map[string]string{"": "tenant_admin"})
+	ownerRecord := leaver("Only owner", owner)
+	clerk := f.login(map[string]string{f.companyID: "cashier"})
+	clerkRecord := leaver("Clerk", clerk)
+	auditor := f.login(map[string]string{f.companyID: "manager", second: "accountant"})
+	auditorRecord := leaver("Keeps the second company's books", auditor)
+	shopper := f.login(map[string]string{"": "customer"})
+
+	err := job.RunAt(f.ctx, f.today("2026-06-01"))
+	t.Logf("run: %v", err)
+
+	require.Equal(t, "active", f.loginStatus(owner), "the workspace's only owner")
+	require.Equal(t, "active", f.row(`SELECT employment_status FROM employees WHERE id = $1`, ownerRecord)["employment_status"])
+	require.Equal(t, "inactive", f.loginStatus(clerk))
+	require.Equal(t, "resigned", f.row(`SELECT employment_status FROM employees WHERE id = $1`, clerkRecord)["employment_status"])
+	require.Equal(t, "active", f.loginStatus(shopper))
+	require.Equal(t, "resigned", f.row(`SELECT employment_status FROM employees WHERE id = $1`, auditorRecord)["employment_status"])
+	require.Equal(t, 0, f.count(`SELECT count(*) FROM user_roles WHERE auth_user_id = $1 AND company_id = $2 AND is_active`, auditor, f.companyID))
+	require.Equal(t, "active", f.loginStatus(auditor), "still has a role in the second company")
+	require.Equal(t, 1, f.count(`SELECT count(*) FROM user_roles WHERE auth_user_id = $1 AND company_id = $2 AND is_active`, auditor, second))
+}
+
+// The leave somebody booked for after their last day is not taken: it is paid
+// out with the rest, once, and the days they did take are not.
+func TestSettlementPaysLeaveBookedAfterTheLastDay(t *testing.T) {
+	f := newPayrollFlow(t)
+	f.today("2026-06-20")
+	f.leaverSettings()
+	annual := f.paidOutLeave("Annual", "balance", 24)
+	mona := f.employee("Mona", map[string]any{"salary": 3000, "hire_date": "2024-07-01"})
+	book := func(from, to string) string {
+		id := uuid.NewString()
+		f.exec(`INSERT INTO leave_requests (id, tenant_id, company_id, employee_id, leave_type_id, start_date, end_date, status) VALUES ($1, $2, $3, $4, $5, $6, $7, 'pending')`,
+			id, f.tenantID, f.companyID, mona, annual, from, to)
+		f.call(flowApprover, "approveLeaveRequest", map[string]any{"id": id})
+		return id
+	}
+	balance := func() any { return f.row(`SELECT balance FROM leave_balances WHERE employee_id = $1`, mona)["balance"] }
+	// Sunday 28 June to Thursday 2 July, and a week in August.
+	across, august := book("2026-06-28", "2026-07-02"), book("2026-08-02", "2026-08-06")
+	require.EqualValues(t, 14, balance())
+	require.Equal(t, http.StatusOK, f.edit("Employee", mona, map[string]any{"employment_status": "resigned", "termination_date": "2026-06-30"}))
+
+	draft := f.call(flowRunner, "prepareFinalSettlement", map[string]any{"employee_id": mona})
+	require.EqualValues(t, 21, draft["lines"].([]any)[0].(map[string]any)["days"], "24 less the three taken in June")
+	require.EqualValues(t, 14, balance(), "a draft moves nothing")
+	f.call(flowApprover, "approveFinalSettlement", map[string]any{"id": draft["id"]})
+	require.EqualValues(t, 0, balance())
+	require.Equal(t, "cancelled", f.row(`SELECT status FROM leave_requests WHERE id = $1`, august)["status"])
+	taken := f.row(`SELECT status, end_date, days, deducted_days FROM leave_requests WHERE id = $1`, across)
+	require.Equal(t, map[string]any{"status": "approved", "end_date": "2026-06-30", "days": 3.0, "deducted_days": map[string]any{"2026": 3.0}}, taken)
+
+	f.call(flowApprover, "cancelFinalSettlement", map[string]any{"id": draft["id"], "reason": "she stays"})
+	require.EqualValues(t, 21, balance())
+	again := f.call(flowRunner, "prepareFinalSettlement", map[string]any{"employee_id": mona})
+	require.EqualValues(t, 21, again["lines"].([]any)[0].(map[string]any)["days"])
+}
+
+// A planned change that could not take effect on its day does not come back
+// over a later one.
+func TestDatedChangesTakeEffectInOrder(t *testing.T) {
+	f := newPayrollFlow(t)
+	job := hrservice.NewEmploymentDayJob(f.db, f.people, nil)
+	f.today("2026-06-01")
+	boss, omar := f.employee("Boss", nil), f.employee("Omar", map[string]any{"job_title": "Clerk"})
+	f.call(flowRunner, "changeEmployeeJob", map[string]any{"employee_id": omar, "effective_from": "2026-06-10", "job_title": "Team lead", "manager_id": boss})
+	f.call(flowRunner, "changeEmployeeJob", map[string]any{"employee_id": omar, "effective_from": "2026-06-15", "job_title": "Head of sales"})
+	f.exec(`UPDATE employees SET archived = true WHERE id = $1`, boss)
+	require.Error(t, job.RunAt(f.ctx, f.today("2026-06-16")))
+	require.Equal(t, "Clerk", f.row(`SELECT job_title FROM employees WHERE id = $1`, omar)["job_title"])
+	require.Contains(t, f.refused(flowRunner, "changeEmployeeJob", map[string]any{"employee_id": omar, "effective_from": "2026-06-16", "job_title": "Director"}, http.StatusConflict), "2026-06-10")
+	f.exec(`UPDATE employees SET archived = false WHERE id = $1`, boss)
+	require.NoError(t, job.RunAt(f.ctx, f.today("2026-06-17")))
+	now := f.row(`SELECT job_title, manager_id FROM employees WHERE id = $1`, omar)
+	require.Equal(t, map[string]any{"job_title": "Head of sales", "manager_id": boss}, now)
+}
