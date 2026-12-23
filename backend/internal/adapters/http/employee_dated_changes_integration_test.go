@@ -12,10 +12,16 @@ import (
 	"github.com/google/uuid"
 	"github.com/stretchr/testify/require"
 
+	"github.com/LinearBits/linear-erp/internal/modules/auth"
 	authcap "github.com/LinearBits/linear-erp/internal/modules/auth/capabilities"
+	authrepo "github.com/LinearBits/linear-erp/internal/modules/auth/repository"
 	hrservice "github.com/LinearBits/linear-erp/internal/modules/hr/service"
 	hrtypes "github.com/LinearBits/linear-erp/internal/modules/hr/types"
+	"github.com/LinearBits/linear-erp/internal/pkg/conv"
+	platformauth "github.com/LinearBits/linear-erp/internal/platform/authcore"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
+	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
+	"github.com/LinearBits/linear-erp/internal/platform/pluginkit"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 	"github.com/LinearBits/linear-erp/internal/testutil"
 )
@@ -248,4 +254,65 @@ func TestPlannedChangesOfAColleagueStayTheirs(t *testing.T) {
 	require.Len(t, seen.Changes, 1)
 	_, err = people.CancelEmployeeChange(as("manager", ""), calling)
 	require.NoError(t, err)
+}
+
+// Ending somebody's employment closes their login, so nobody ends that of an
+// account above their own. A last working day does the same once it is over:
+// it is not a way around the rule.
+func TestALastDayDoesNotCloseAHigherLogin(t *testing.T) {
+	f := newPayrollFlow(t)
+	port := f.deps.CRUD
+	users := authrepo.NewUserRepository(f.db)
+	accounts := auth.NewServices(httpTestDepsWith(port, pluginkit.ServiceDeps{
+		DB: f.db, TxMgr: f.deps.TxMgr, Config: testutil.Config(), JWT: platformauth.NewJWTManager("test-secret-at-least-32-bytes-long", 0),
+	}), users)
+	f.deps.Registry.Register(plugincaps.CapUserWrite, authcap.NewUserWritePort(users, accounts.Users, accounts.Credentials, accounts.RBAC))
+	t.Cleanup(func() {
+		_, _ = f.db.Exec(context.Background(), `DELETE FROM user_roles WHERE tenant_id = $1`, f.tenantID)
+	})
+	person := func(name, role string) (user, employee string) {
+		employee, user = f.employee(name, nil), uuid.NewString()
+		f.exec(`INSERT INTO users (id, tenant_id, email, full_name, status, employee_id, default_company_id, default_tenant_id) VALUES ($1, $2, $3, $4, 'active', $5, $6, $2)`,
+			user, f.tenantID, user+"@example.test", name, employee, f.companyID)
+		f.exec(`INSERT INTO user_roles (id, tenant_id, company_id, auth_user_id, role_type, status, is_active) VALUES ($1, $2, $3, $4, $5, 'active', true)`,
+			uuid.NewString(), f.tenantID, f.companyID, user, role)
+		f.exec(`UPDATE employees SET user_id = $1 WHERE id = $2`, user, employee)
+		return user, employee
+	}
+	owner, ownersRecord := person("Olga Owner", "owner")
+	_, secondOwners := person("Omar Owner", "owner")
+	manager, managersRecord := person("Mona Manager", "manager")
+	clerk, clerksRecord := person("Carl Clerk", "cashier")
+	asManager := tenant.WithScope(f.ctx, tenant.Scope{TenantID: f.tenantID, CompanyID: f.companyID, UserID: manager, Role: "manager"})
+	job := hrservice.NewEmploymentDayJob(f.db, f.people, nil)
+	today := f.today("2026-06-10")
+	login := func(user string) string {
+		return conv.AsString(f.row(`SELECT status FROM users WHERE id = $1`, user)["status"])
+	}
+
+	_, err := f.people.Employees().Update(asManager, ownersRecord, map[string]any{"employment_status": "terminated"})
+	require.True(t, apperr.IsForbidden(err), "at once: %v", err)
+	for name, patch := range map[string]map[string]any{
+		"leaves on a later day": {"employment_status": "terminated", "termination_date": "2026-06-11"},
+		"a contract's last day": {"termination_date": "2026-06-12"},
+		"a day just gone":       {"termination_date": "2026-06-09"},
+	} {
+		if _, err := f.people.Employees().Update(asManager, ownersRecord, patch); !apperr.IsForbidden(err) {
+			t.Errorf("%s: %v", name, err)
+		}
+	}
+	_, err = f.people.Employees().Update(asManager, ownersRecord, map[string]any{"job_title": "Founder"})
+	require.NoError(t, err)
+	for _, record := range []string{clerksRecord, managersRecord} {
+		_, err = f.people.Employees().Update(asManager, record, map[string]any{"employment_status": "resigned", "termination_date": "2026-06-12"})
+		require.NoError(t, err)
+	}
+	asOwner := tenant.WithScope(f.ctx, tenant.Scope{TenantID: f.tenantID, CompanyID: f.companyID, UserID: owner, Role: "owner"})
+	_, err = f.people.Employees().Update(asOwner, secondOwners, map[string]any{"termination_date": "2026-12-31"})
+	require.NoError(t, err)
+
+	require.NoError(t, job.RunAt(f.ctx, today.AddDate(0, 0, 4)))
+	require.Equal(t, "active", login(owner))
+	require.Equal(t, "inactive", login(clerk))
+	require.Equal(t, "inactive", login(manager), "their own resignation")
 }

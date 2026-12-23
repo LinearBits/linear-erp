@@ -47,6 +47,18 @@ func loginStatusForEmployment(employmentStatus string) string {
 // account that outranks the caller, nor reopen one of the caller's own rank
 // (an administrator may have closed it).
 func (s *Service) SyncEmployeeLoginStatus(ctx context.Context, employeeID, employmentStatus string) error {
+	return s.syncEmployeeLogin(ctx, employeeID, employmentStatus, true)
+}
+
+// CheckEmployeeLoginStatus refuses a caller who may not carry employmentStatus
+// onto the employee's login, and changes nothing. HR asks when somebody sets the
+// last working day: a job without a caller closes the login after it. One's own
+// departure is one's own to announce.
+func (s *Service) CheckEmployeeLoginStatus(ctx context.Context, employeeID, employmentStatus string) error {
+	return s.syncEmployeeLogin(ctx, employeeID, employmentStatus, false)
+}
+
+func (s *Service) syncEmployeeLogin(ctx context.Context, employeeID, employmentStatus string, save bool) error {
 	employeeID = strings.TrimSpace(employeeID)
 	status, ok := entitypolicy.NormalizeEmploymentStatus(employmentStatus)
 	if employeeID == "" || !ok {
@@ -56,6 +68,9 @@ func (s *Service) SyncEmployeeLoginStatus(ctx context.Context, employeeID, emplo
 	if err != nil || linkedUser == nil {
 		return err
 	}
+	if !save && strings.TrimSpace(linkedUser.ID) == strings.TrimSpace(tenant.FromContext(ctx).UserID) {
+		return nil
+	}
 	target := loginStatusForEmployment(status)
 	if target == "inactive" && companyID != "" {
 		elsewhere, err := s.worksElsewhere(ctx, linkedUser, employeeID)
@@ -63,7 +78,7 @@ func (s *Service) SyncEmployeeLoginStatus(ctx context.Context, employeeID, emplo
 			return err
 		}
 		if elsewhere {
-			return s.endCompanyRoles(ctx, linkedUser, employeeID, companyID)
+			return s.endCompanyRoles(ctx, linkedUser, employeeID, companyID, save)
 		}
 	}
 
@@ -87,7 +102,7 @@ func (s *Service) SyncEmployeeLoginStatus(ctx context.Context, employeeID, emplo
 	// and never for an account that outranks the caller. An equal rank may
 	// close the login (an HR officer ends a colleague's employment, and the
 	// sign-in follows), but only a higher one reopens it.
-	if err := s.assertCanManageUser(ctx, scope, linkedUser, loginStatus == "active"); err != nil {
+	if err := s.assertCanManageUser(ctx, scope, linkedUser, loginStatus == "active"); err != nil || !save {
 		return err
 	}
 	if err := s.checkStatusChange(ctx, scope, linkedUser, loginStatus); err != nil {
@@ -155,12 +170,12 @@ func (s *Service) worksElsewhere(ctx context.Context, user *types.User, employee
 // endCompanyRoles ends the account's roles in companyID, where its employee
 // record just stopped working, and keeps the login for the companies the
 // person still works in.
-func (s *Service) endCompanyRoles(ctx context.Context, user *types.User, employeeID, companyID string) error {
+func (s *Service) endCompanyRoles(ctx context.Context, user *types.User, employeeID, companyID string, save bool) error {
 	scope, err := s.employeeSyncScope(ctx, user)
 	if err != nil {
 		return err
 	}
-	if err := s.assertCanManageUser(ctx, scope, user, false); err != nil {
+	if err := s.assertCanManageUser(ctx, scope, user, false); err != nil || !save {
 		return err
 	}
 	tenantID := stringutil.FirstNonEmpty(scope.TenantID, user.TenantID)

@@ -21,6 +21,7 @@ type PasswordVerifier interface {
 type UserAccounts interface {
 	UserCreator
 	SyncEmployeeLoginStatus(ctx context.Context, employeeID, employmentStatus string) error
+	CheckEmployeeLoginStatus(ctx context.Context, employeeID, employmentStatus string) error
 	EnsureCompanyEmployee(ctx context.Context, userID, tenantID, companyID, roleType string) error
 }
 
@@ -115,6 +116,10 @@ func (p *userWritePort) IsCompanyMember(ctx context.Context, userID, companyID s
 
 func (p *userWritePort) SyncEmployeeLoginStatus(ctx context.Context, employeeID, employmentStatus string) error {
 	return p.users.SyncEmployeeLoginStatus(ctx, employeeID, employmentStatus)
+}
+
+func (p *userWritePort) CheckEmployeeLoginStatus(ctx context.Context, employeeID, employmentStatus string) error {
+	return p.users.CheckEmployeeLoginStatus(ctx, employeeID, employmentStatus)
 }
 
 var _ plugincaps.UserWritePort = (*userWritePort)(nil)

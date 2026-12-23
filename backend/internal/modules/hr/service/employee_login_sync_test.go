@@ -26,6 +26,8 @@ func (f *fakeUserWrite) SyncEmployeeLoginStatus(_ context.Context, employeeID, s
 	return nil
 }
 
+func (f *fakeUserWrite) CheckEmployeeLoginStatus(context.Context, string, string) error { return nil }
+
 // Any save that moves an employee's employment status carries it onto their
 // login (a leaver cannot sign in); a save that only resends it does not.
 func TestEmployeeStatusMoveSyncsLogin(t *testing.T) {

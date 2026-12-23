@@ -112,6 +112,8 @@ type fakeUsers struct {
 
 func (u *fakeUsers) SyncEmployeeLoginStatus(context.Context, string, string) error { return nil }
 
+func (u *fakeUsers) CheckEmployeeLoginStatus(context.Context, string, string) error { return nil }
+
 func (u *fakeUsers) IsCompanyMember(_ context.Context, userID, companyID string) (bool, error) {
 	return u.members[userID+"/"+companyID], nil
 }
