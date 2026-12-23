@@ -85,16 +85,22 @@ type Payment struct {
 	BankAccount     string     `json:"bank_account"           db:"bank_account"`
 	// PaymentAccountID is the chart account the money goes into or comes out
 	// of. Empty: the posting account of the payment method.
-	PaymentAccountID string     `json:"payment_account_id,omitempty" db:"payment_account_id"`
-	Direction        string     `json:"direction"              db:"direction"`
-	Status           string     `json:"status"                 db:"status"`
-	Currency         string     `json:"currency"               db:"currency"`
-	Amount           float64    `json:"amount"                 db:"amount"`
-	Tags             []string   `json:"tags"                   db:"tags"`
-	Notes            string     `json:"notes"                  db:"notes"`
-	VoidedAt         *time.Time `json:"voided_at,omitempty"    db:"voided_at"`
-	VoidedByID       string     `json:"voided_by_id,omitempty" db:"voided_by_id"`
-	VoidReason       string     `json:"void_reason,omitempty"  db:"void_reason"`
+	PaymentAccountID string `json:"payment_account_id,omitempty" db:"payment_account_id"`
+	Direction        string `json:"direction"              db:"direction"`
+	Status           string `json:"status"                 db:"status"`
+	Currency         string `json:"currency"               db:"currency"`
+	// Amount is what the payment settles. WithholdingAmount of it was deducted
+	// as tax and did not move as cash.
+	Amount            float64    `json:"amount"                 db:"amount"`
+	WithholdingTypeID string     `json:"withholding_type_id,omitempty" db:"withholding_type_id"`
+	WithholdingRate   float64    `json:"withholding_rate,omitempty"    db:"withholding_rate"`
+	WithholdingBase   float64    `json:"withholding_base,omitempty"    db:"withholding_base"`
+	WithholdingAmount float64    `json:"withholding_amount,omitempty"  db:"withholding_amount"`
+	Tags              []string   `json:"tags"                   db:"tags"`
+	Notes             string     `json:"notes"                  db:"notes"`
+	VoidedAt          *time.Time `json:"voided_at,omitempty"    db:"voided_at"`
+	VoidedByID        string     `json:"voided_by_id,omitempty" db:"voided_by_id"`
+	VoidReason        string     `json:"void_reason,omitempty"  db:"void_reason"`
 }
 
 type ChartOfAccounts struct {

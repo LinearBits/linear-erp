@@ -10,15 +10,16 @@ import (
 
 	"github.com/LinearBits/linear-erp/internal/modules/reports/types"
 	"github.com/LinearBits/linear-erp/internal/pkg/money"
+	"github.com/LinearBits/linear-erp/internal/pkg/taxreturn"
 	"github.com/LinearBits/linear-erp/internal/platform/crud"
 	"github.com/LinearBits/linear-erp/internal/platform/db"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 )
 
-// taxReportTypes are the returns the tax summary computes: output tax on
-// sales and invoices less input tax on bills.
-var taxReportTypes = map[string]bool{"vat_return": true, "sales_tax": true}
+// taxReportTypes are the returns the ledger computes: output tax on sales and
+// invoices less input tax on bills, and the tax deducted from supplier payments.
+var taxReportTypes = map[string]bool{"vat_return": true, "sales_tax": true, taxreturn.Withholding: true}
 
 // GenerateTaxReportRequest asks for a tax return over a period (YYYY-MM-DD).
 type GenerateTaxReportRequest struct {
@@ -40,7 +41,7 @@ type GenerateTaxReportRequest struct {
 func (s *DefaultReportService) GenerateTaxReport(ctx context.Context, req GenerateTaxReportRequest) (map[string]any, error) {
 	reportType := strings.TrimSpace(req.ReportType)
 	if !taxReportTypes[reportType] {
-		return nil, apperr.Validation("report_type must be vat_return or sales_tax")
+		return nil, apperr.Validation("report_type must be vat_return, sales_tax or withholding")
 	}
 	start, err := time.Parse("2006-01-02", strings.TrimSpace(req.PeriodStart))
 	if err != nil {
@@ -81,30 +82,9 @@ func (s *DefaultReportService) GenerateTaxReport(ctx context.Context, req Genera
 				return apperr.Conflict(fmt.Sprintf("the %s for %s to %s is already %s", reportType, from, to, status))
 			}
 		}
-		summary, err := s.GetTaxSummary(txCtx, types.ReportRequest{TenantID: resolved.TenantID, CompanyID: resolved.CompanyID, DateFrom: from, DateTo: to})
+		figures, err := s.taxReturnFigures(txCtx, resolved, reportType, start, end)
 		if err != nil {
 			return err
-		}
-		decimals := s.companyDecimals(txCtx, resolved.CompanyID)
-		adjustOutput, adjustInput, err := s.earlierPeriodAdjustments(txCtx, resolved, start, decimals)
-		if err != nil {
-			return err
-		}
-		outputDue := money.Round(summary.OutputTaxCollected+adjustOutput, decimals)
-		inputDue := money.Round(summary.InputTaxPaid+adjustInput, decimals)
-		figures := map[string]any{
-			"total_sales":     summary.TotalRevenue,
-			"taxable_sales":   summary.TaxableSales,
-			"tax_collected":   summary.OutputTaxCollected,
-			"total_purchases": money.Round(summary.TaxablePurchases+summary.ExemptPurchases, money.MaxDecimals),
-			"tax_paid":        summary.InputTaxPaid,
-			"net_tax":         summary.NetTaxLiability,
-
-			"adjustment_output_tax": adjustOutput,
-			"adjustment_input_tax":  adjustInput,
-			"output_tax_due":        outputDue,
-			"input_tax_due":         inputDue,
-			"amount_due":            money.Round(outputDue-inputDue, decimals),
 		}
 		if dueDate != "" {
 			figures["due_date"] = dueDate
@@ -132,4 +112,37 @@ func (s *DefaultReportService) GenerateTaxReport(ctx context.Context, req Genera
 		return nil, err
 	}
 	return out, nil
+}
+
+// taxReturnFigures are what a return declares, read from the ledger.
+func (s *DefaultReportService) taxReturnFigures(ctx context.Context, resolved tenant.ResolvedScope, reportType string, start, end time.Time) (map[string]any, error) {
+	from, to := start.Format(time.DateOnly), end.Format(time.DateOnly)
+	if reportType == taxreturn.Withholding {
+		return s.withholdingFigures(ctx, resolved, start, end)
+	}
+	summary, err := s.GetTaxSummary(ctx, types.ReportRequest{TenantID: resolved.TenantID, CompanyID: resolved.CompanyID, DateFrom: from, DateTo: to})
+	if err != nil {
+		return nil, err
+	}
+	decimals := s.companyDecimals(ctx, resolved.CompanyID)
+	adjustOutput, adjustInput, err := s.earlierPeriodAdjustments(ctx, resolved, start, decimals)
+	if err != nil {
+		return nil, err
+	}
+	outputDue := money.Round(summary.OutputTaxCollected+adjustOutput, decimals)
+	inputDue := money.Round(summary.InputTaxPaid+adjustInput, decimals)
+	return map[string]any{
+		"total_sales":     summary.TotalRevenue,
+		"taxable_sales":   summary.TaxableSales,
+		"tax_collected":   summary.OutputTaxCollected,
+		"total_purchases": money.Round(summary.TaxablePurchases+summary.ExemptPurchases, money.MaxDecimals),
+		"tax_paid":        summary.InputTaxPaid,
+		"net_tax":         summary.NetTaxLiability,
+
+		"adjustment_output_tax": adjustOutput,
+		"adjustment_input_tax":  adjustInput,
+		"output_tax_due":        outputDue,
+		"input_tax_due":         inputDue,
+		"amount_due":            money.Round(outputDue-inputDue, decimals),
+	}, nil
 }

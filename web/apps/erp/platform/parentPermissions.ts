@@ -45,6 +45,7 @@ export const PARENT_PERMISSION_RESOURCES: Readonly<Record<string, readonly strin
   fundtransfer: ['journalentry'],
   banksignoff: ['journalentry'],
   bankrule: ['journalentry'],
+  withholdingtype: ['taxreport', 'tax'],
   transactionledger: ['report'],
   workflowexecution: ['workflow'],
   workflowtemplate: ['workflow'],

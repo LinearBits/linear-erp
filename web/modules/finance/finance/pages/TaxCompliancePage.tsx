@@ -36,6 +36,7 @@ import {
   filingPeriods,
   filingRows,
   filingSummary,
+  taxReturnType,
   type FilingFrequency,
   type FilingRow,
   type FilingState,
@@ -43,6 +44,7 @@ import {
   type TaxReturnType,
 } from '../lib/taxFiling';
 import { TAX_DUE_FIELDS, taxDueRows, taxDueTotals, type TaxDueReturn } from '../lib/taxDue';
+import type { WithholdingReport } from '../lib/withholding';
 import { filingColumns } from '../ui/filingColumns';
 import { TaxDueSection } from '../ui/TaxDueSection';
 import { statementPayload } from '../ui/useStatement';
@@ -76,7 +78,8 @@ export default function TaxCompliancePage() {
   const money = (value: number) => formatMoney(value, currency);
   const [params, set] = useUrlParams();
   const today = localIsoDay();
-  const type: TaxReturnType = params.get('type') === 'sales_tax' ? 'sales_tax' : 'vat_return';
+  const type = taxReturnType(params.get('type'));
+  const withholding = type === 'withholding';
   const [busy, setBusy] = useState<string | null>(null);
   const status = STATES.find((state) => state === params.get('status')) ?? 'all';
 
@@ -155,11 +158,21 @@ export default function TaxCompliancePage() {
   );
   const visible = status === 'all' ? rows : rows.filter((row) => row.state === status);
   const open = periods[0];
-  const accruing = useReviewResource<TaxSummary>(
-    open ? `fn:getTaxSummary:${open.start}:${today}` : null,
+  const summaryOf = useReviewResource<TaxSummary>(
+    open && !withholding ? `fn:getTaxSummary:${open.start}:${today}` : null,
     (signal) =>
       callErpFunction<TaxSummary>('getTaxSummary', statementPayload(open?.start, today), signal),
   );
+  const deducted = useReviewResource<WithholdingReport>(
+    open && withholding ? `fn:getWithholdingReport:supplier:${open.start}:${today}` : null,
+    (signal) =>
+      callErpFunction<WithholdingReport>(
+        'getWithholdingReport',
+        { side: 'supplier', ...statementPayload(open?.start, today) },
+        signal,
+      ),
+  );
+  const accruing = withholding ? deducted : summaryOf;
 
   const move = async (row: FilingRow, fn: 'submitTaxReport' | 'approveTaxReport') => {
     const id = row.taxReturn?.id;
@@ -198,7 +211,8 @@ export default function TaxCompliancePage() {
     onMove: (row, fn) => void move(row, fn),
   });
 
-  const t = accruing.data;
+  const t = summaryOf.data;
+  const soFar = withholding ? deducted.data?.withheld : t && num(t.net_tax_liability);
 
   return (
     <ErpPage
@@ -305,15 +319,18 @@ export default function TaxCompliancePage() {
           <KpiRow label="Tax compliance summary" busy={returns.loading || accruing.loading}>
             <StatTile
               icon={Sigma}
-              label={open ? `Net tax so far, ${open.label}` : 'Net tax so far'}
-              value={t ? money(num(t.net_tax_liability)) : accruing.error ? '—' : '…'}
+              label={`${withholding ? 'Tax deducted' : 'Net tax'} so far${open ? `, ${open.label}` : ''}`}
+              value={soFar === undefined ? (accruing.error ? '—' : '…') : money(soFar)}
               hint={
-                t
-                  ? `${money(num(t.output_tax_collected))} collected less ${money(num(t.input_tax_paid))} paid`
-                  : accruing.error
-                    ? 'Tax summary unavailable'
-                    : undefined
+                withholding
+                  ? 'Held back from suppliers and owed to the tax authority'
+                  : t
+                    ? `${money(num(t.output_tax_collected))} collected less ${money(num(t.input_tax_paid))} paid`
+                    : accruing.error
+                      ? 'Tax summary unavailable'
+                      : undefined
               }
+              to={withholding ? financePath('withholding-tax') : undefined}
             />
             <StatTile
               icon={CalendarClock}

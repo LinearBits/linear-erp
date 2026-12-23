@@ -31,6 +31,9 @@ var parentPermissionResources = map[string][]string{
 	"payrollremittance":       {"payrollrun"},
 	// Payments of a tax return are recorded and listed with the returns.
 	"taxpayment": {"taxreport"},
+	// Withholding rates are kept with the returns that declare the tax; every
+	// role reads them, to pick a supplier's or customer's.
+	"withholdingtype": {"taxreport", "tax"},
 	// Opening balances are the books' first entries.
 	"openingbalance":    {"journalentry"},
 	"payrollpayment":    {"payrollrun"},

@@ -208,6 +208,21 @@ export const paymentsSurface = defineEntitySurface({
     { key: 'customer_name', label: 'Customer name', type: 'text', column: false, readOnly: true },
     { key: 'supplier_name', label: 'Supplier name', type: 'text', column: false, readOnly: true },
     { key: 'currency', label: 'Currency', type: 'text', column: false, readOnly: true },
+    {
+      key: 'withholding_amount',
+      label: 'Withholding tax',
+      type: 'money',
+      column: false,
+      readOnly: true,
+      hint: 'Tax deducted from the amount; the rest moved as cash.',
+    },
+    {
+      key: 'withholding_certificate_number',
+      label: 'Tax certificate',
+      type: 'text',
+      column: false,
+      readOnly: true,
+    },
     { key: 'void_reason', label: 'Void reason', type: 'text', column: false, readOnly: true },
   ],
 });

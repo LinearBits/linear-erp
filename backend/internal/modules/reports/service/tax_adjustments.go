@@ -44,7 +44,7 @@ func (s *DefaultReportService) earlierPeriodAdjustments(ctx context.Context, res
 			return 0, 0, fmt.Errorf("list tax reports: %w", err)
 		}
 		for _, row := range rows {
-			if conv.ToTime(row["submitted_at"]).IsZero() {
+			if conv.ToTime(row["submitted_at"]).IsZero() || crud.Stringify(row["report_type"]) == taxreturn.Withholding {
 				continue
 			}
 			period := taxreturn.Period{Start: taxreturn.Day(conv.ToTime(row["period_start"])), End: taxreturn.Day(conv.ToTime(row["period_end"]))}

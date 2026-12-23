@@ -25,6 +25,7 @@ type Service interface {
 	Currencies() crud.Service
 	ExchangeRates() crud.Service
 	BankRules() crud.Service
+	WithholdingTypes() crud.Service
 	FiscalPeriods() crud.Service
 
 	ProcessInvoiceAccounting(ctx context.Context, req types.ProcessInvoiceAccountingRequest) (*types.AccountingResponse, error)
@@ -110,6 +111,9 @@ type Service interface {
 	ReopenTaxReport(ctx context.Context, req types.ReopenTaxReportRequest) (map[string]any, error)
 	PayTaxReturn(ctx context.Context, req types.PayTaxReturnRequest) (*types.TaxPaymentResult, error)
 	ReverseTaxPayment(ctx context.Context, req types.ReverseTaxPaymentRequest) (*types.TaxPaymentResult, error)
+	GetPaymentWithholding(ctx context.Context, req types.PaymentWithholdingRequest) (*types.PaymentWithholding, error)
+	RecordWithholdingCertificate(ctx context.Context, req types.WithholdingCertificateRequest) (map[string]any, error)
+	GetWithholdingReport(ctx context.Context, req types.WithholdingReportRequest) (*types.WithholdingReport, error)
 	// What a company brings in from its old books: prepared in a draft, then
 	// posted or taken back as one.
 	GetOpeningBalances(ctx context.Context, _ struct{}) (*types.OpeningBalances, error)

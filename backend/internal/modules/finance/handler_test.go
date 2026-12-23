@@ -19,15 +19,16 @@ func (m *mockFinanceService) BaseCurrencyRate(context.Context, plugincaps.BaseCu
 	return plugincaps.BaseCurrencyRate{Rate: 1}, nil
 }
 
-func (m *mockFinanceService) Journals() crud.Service      { return m }
-func (m *mockFinanceService) Accounts() crud.Service      { return m }
-func (m *mockFinanceService) Invoices() crud.Service      { return m }
-func (m *mockFinanceService) Payments() crud.Service      { return m }
-func (m *mockFinanceService) Budgets() crud.Service       { return m }
-func (m *mockFinanceService) Currencies() crud.Service    { return m }
-func (m *mockFinanceService) ExchangeRates() crud.Service { return m }
-func (m *mockFinanceService) BankRules() crud.Service     { return m }
-func (m *mockFinanceService) FiscalPeriods() crud.Service { return m }
+func (m *mockFinanceService) Journals() crud.Service         { return m }
+func (m *mockFinanceService) Accounts() crud.Service         { return m }
+func (m *mockFinanceService) Invoices() crud.Service         { return m }
+func (m *mockFinanceService) Payments() crud.Service         { return m }
+func (m *mockFinanceService) Budgets() crud.Service          { return m }
+func (m *mockFinanceService) Currencies() crud.Service       { return m }
+func (m *mockFinanceService) ExchangeRates() crud.Service    { return m }
+func (m *mockFinanceService) BankRules() crud.Service        { return m }
+func (m *mockFinanceService) WithholdingTypes() crud.Service { return m }
+func (m *mockFinanceService) FiscalPeriods() crud.Service    { return m }
 
 func (m *mockFinanceService) ProcessInvoiceAccounting(ctx context.Context, req financetypes.ProcessInvoiceAccountingRequest) (*financetypes.AccountingResponse, error) {
 	return &financetypes.AccountingResponse{}, nil

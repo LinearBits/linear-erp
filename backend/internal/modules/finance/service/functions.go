@@ -168,6 +168,12 @@ func RegisterFunctions(registry *functions.Registry, svc Service) {
 		functions.WithPermission("taxreport", plugincaps.ActionEdit))
 	functions.RegisterTyped(registry, "payTaxReturn", svc.PayTaxReturn,
 		functions.WithPermission("taxreport", plugincaps.ActionEdit))
+	functions.RegisterTyped(registry, "getPaymentWithholding", svc.GetPaymentWithholding,
+		functions.WithPermission("payment", plugincaps.ActionView), functions.WithReadOnly())
+	functions.RegisterTyped(registry, "recordWithholdingCertificate", svc.RecordWithholdingCertificate,
+		functions.WithPermission("payment", plugincaps.ActionEdit))
+	functions.RegisterTyped(registry, "getWithholdingReport", svc.GetWithholdingReport,
+		functions.WithPermission("taxreport", plugincaps.ActionView), functions.WithReadOnly(), functions.WithWholeCompany())
 	functions.RegisterTyped(registry, "reverseTaxPayment", svc.ReverseTaxPayment,
 		functions.WithPermission("taxreport", plugincaps.ActionEdit))
 	// Opening balances: posting the documents among them also needs

@@ -1,0 +1,178 @@
+import { useRef, useState, type FormEvent } from 'react';
+import { Printer } from 'lucide-react';
+import { Btn, Field, TextInput, useToast } from '@linearbits/sdk/ui';
+import { localIsoDay } from '@erp/kit/days';
+import { callErpFunction, getEntity } from '@erp-platform/api/client';
+import { invalidateErpResources, useErpResource } from '@erp-platform/api/useErpResource';
+import { useErpCompany, useErpCurrency } from '@erp/hooks/useErpSession';
+import { ErpFormError } from '@erp/components/ErpFormError';
+import { printElement } from '@erp/components/printFrame';
+import { Sheet } from '@erp/components/Sheet';
+import { useUnsavedChanges } from '@erp/components/UnsavedChanges';
+import type { WithholdingRow } from '../lib/withholding';
+import { WithholdingCertificate } from './WithholdingCertificate';
+
+const FORM_ID = 'withholding-certificate-form';
+
+/** Shows and prints the certificate for the tax deducted from a supplier. */
+export function PrintCertificateSheet({
+  row,
+  onClose,
+}: {
+  readonly row: WithholdingRow;
+  readonly onClose: () => void;
+}) {
+  const toast = useToast();
+  const currency = useErpCurrency();
+  const company = useErpCompany();
+  const paper = useRef<HTMLDivElement>(null);
+  const record = useErpResource(
+    company?.id ? `entity:Company:withholding-certificate:${company.id}` : null,
+    (signal) => getEntity('Company', company?.id ?? '', signal).catch(() => null),
+  );
+  const print = () => {
+    const element = paper.current?.querySelector<HTMLElement>('[data-paper]');
+    if (!element || !printElement(element, `Certificate ${row.certificate_number}`)) {
+      toast.push('The print window did not open. Try again.', 'error');
+    }
+  };
+  return (
+    <Sheet
+      open
+      onClose={onClose}
+      title={`Certificate ${row.certificate_number}`}
+      subtitle="Give it to the supplier: it proves the tax you paid on their behalf."
+      footer={
+        <>
+          <Btn variant="quiet" onClick={onClose}>
+            Close
+          </Btn>
+          <Btn
+            variant="primary"
+            icon={<Printer className="size-3.5" />}
+            loading={record.loading && record.data === undefined}
+            onClick={print}
+          >
+            Print
+          </Btn>
+        </>
+      }
+    >
+      <div ref={paper}>
+        <WithholdingCertificate
+          row={row}
+          company={record.data}
+          companyName={company?.name ?? ''}
+          currency={currency}
+        />
+      </div>
+    </Sheet>
+  );
+}
+
+/** Records the certificate a customer sent for the tax it deducted (`recordWithholdingCertificate`). */
+export function RecordCertificateSheet({
+  row,
+  onClose,
+}: {
+  readonly row: WithholdingRow;
+  readonly onClose: () => void;
+}) {
+  const toast = useToast();
+  const [initial] = useState({ number: row.certificate_number, date: row.certificate_date });
+  const [draft, setDraft] = useState(initial);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [missing, setMissing] = useState(false);
+  const { guard, prompt } = useUnsavedChanges(
+    draft.number !== initial.number || draft.date !== initial.date,
+    { body: 'The certificate you entered has not been saved.' },
+  );
+  const close = () => {
+    if (!busy) guard(onClose);
+  };
+
+  const submit = async (event: FormEvent) => {
+    event.preventDefault();
+    if (busy) return;
+    const number = draft.number.trim();
+    if (!number && !initial.number) {
+      setMissing(true);
+      return;
+    }
+    setBusy(true);
+    setError(null);
+    try {
+      await callErpFunction('recordWithholdingCertificate', {
+        payment_id: row.payment_id,
+        certificate_number: number,
+        ...(number && draft.date ? { certificate_date: draft.date } : {}),
+      });
+      invalidateErpResources('fn:getWithholdingReport:');
+      invalidateErpResources('entity:Payment:');
+      toast.push(number ? 'Certificate recorded' : 'Certificate removed', 'success');
+      onClose();
+    } catch (err) {
+      setError(
+        err instanceof Error && err.message
+          ? err.message
+          : 'The certificate was not saved. Try again.',
+      );
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <Sheet
+      open
+      onClose={close}
+      title={`Certificate for ${row.payment_number}`}
+      subtitle={`${row.party_name} kept tax back from this payment. Their certificate lets you take it off your own tax.`}
+      footer={
+        <>
+          <Btn variant="quiet" disabled={busy} onClick={close}>
+            Cancel
+          </Btn>
+          <Btn type="submit" form={FORM_ID} variant="primary" loading={busy}>
+            {busy ? 'Saving…' : 'Save'}
+          </Btn>
+        </>
+      }
+    >
+      <form
+        id={FORM_ID}
+        noValidate
+        onSubmit={(e) => void submit(e)}
+        className="flex flex-col gap-3"
+      >
+        {error && <ErpFormError>{error}</ErpFormError>}
+        <Field
+          label="Certificate number"
+          required
+          hint={initial.number ? 'Clear it to take the certificate off.' : undefined}
+          error={missing ? 'Enter the number on the certificate.' : undefined}
+        >
+          <TextInput
+            value={draft.number}
+            maxLength={100}
+            autoComplete="off"
+            onChange={(e) => {
+              setMissing(false);
+              setDraft((d) => ({ ...d, number: e.target.value }));
+            }}
+          />
+        </Field>
+        <Field label="Date on the certificate">
+          <TextInput
+            type="date"
+            value={draft.date}
+            max={localIsoDay()}
+            onChange={(e) => setDraft((d) => ({ ...d, date: e.target.value }))}
+          />
+        </Field>
+      </form>
+      {prompt}
+    </Sheet>
+  );
+}

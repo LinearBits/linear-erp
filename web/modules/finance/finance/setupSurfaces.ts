@@ -458,3 +458,60 @@ export const currenciesSurface = defineEntitySurface({
     { key: 'is_system', label: 'Built in', type: 'boolean', column: false, readOnly: true },
   ],
 });
+
+/** Taxes deducted from a payment at source. The company enters every rate. */
+export const withholdingTypesSurface = defineEntitySurface({
+  id: 'withholding-types',
+  entity: 'WithholdingType',
+  title: 'Withholding types',
+  noun: 'Withholding type',
+  description:
+    'Taxes you keep back from suppliers, or customers keep back from you, each with the rate your tax authority sets. Put one on a supplier or customer and their payments use it.',
+  resource: 'withholdingtype',
+  titleField: 'name',
+  defaultSort: 'code',
+  searchFields: ['code', 'name'],
+  allowCreate: true,
+  allowEdit: true,
+  allowDelete: true,
+  invalidates: ['fn:getPaymentWithholding:'],
+  fields: [
+    { key: 'code', label: 'Code', type: 'text', required: true, column: true },
+    {
+      key: 'name',
+      label: 'Name',
+      type: 'text',
+      required: true,
+      column: true,
+      placeholder: 'Professional services',
+    },
+    {
+      key: 'applies_to',
+      label: 'Deducted',
+      type: 'enum',
+      required: true,
+      column: true,
+      defaultValue: 'supplier',
+      options: [
+        { value: 'supplier', label: 'By you, from suppliers' },
+        { value: 'customer', label: 'By customers, from you' },
+      ],
+    },
+    {
+      key: 'rate',
+      label: 'Rate (%)',
+      type: 'number',
+      required: true,
+      column: true,
+      hint: 'Percent of the amount before VAT.',
+    },
+    {
+      key: 'minimum_amount',
+      label: 'Smallest amount',
+      type: 'money',
+      column: true,
+      hint: 'No tax is deducted from a bill below this, before VAT. Leave empty for no minimum.',
+    },
+    { key: 'is_active', label: 'In use', type: 'boolean', column: true, defaultValue: true },
+  ],
+});

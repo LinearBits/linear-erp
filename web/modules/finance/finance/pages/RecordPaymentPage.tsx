@@ -36,11 +36,14 @@ import {
   type Mode,
 } from '../lib/paymentForm';
 import { LEDGER_CACHES } from '../lib/ledgerCaches';
+import type { WithholdingField } from '../lib/withholding';
 import { reconciliationReturnPath } from '../lib/links';
 import { MoneyAccountSelect } from '../ui/MoneyAccountSelect';
 import { createPaymentAttempt } from '../lib/paymentAttempt';
 import { Notice } from '../ui/Notice';
 import { OpenDocumentSelect, openDocumentAmount } from '../ui/OpenDocumentSelect';
+import { PaymentWithholdingFields } from '../ui/PaymentWithholdingFields';
+import { usePaymentWithholding } from '../ui/usePaymentWithholding';
 import { useRetryKey } from '../ui/useRetryKey';
 
 /** What a payment or an allocation changes, so the screens reading it refresh. */
@@ -51,6 +54,7 @@ const PAYMENT_INVALIDATES = [
   'fn:getARAgingReport:',
   'fn:getAPAgingReport:',
   'fn:getBankReconciliation:',
+  'fn:getWithholdingReport:',
   ...LEDGER_CACHES,
 ] as const;
 
@@ -127,6 +131,10 @@ export default function RecordPaymentPage() {
     readonly key: string;
     readonly message: string;
   } | null>(null);
+  const [taxError, setTaxError] = useState<{
+    readonly field: WithholdingField;
+    readonly error: string;
+  } | null>(null);
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
   const dirty =
@@ -138,10 +146,18 @@ export default function RecordPaymentPage() {
   const errorOf = (key: string) => (fieldError?.key === key ? fieldError.message : undefined);
 
   useEffect(() => {
-    if (fieldError) focusFirstInvalid(formRef.current);
-  }, [fieldError]);
+    if (fieldError || taxError) focusFirstInvalid(formRef.current);
+  }, [fieldError, taxError]);
   const party = partyField(kind);
   const doc = documentField(kind);
+  const withholding = usePaymentWithholding({
+    enabled: mode === 'record',
+    kind,
+    amount: Number(draft['amount']),
+    currency: paymentCurrency || companyCurrency,
+    documentId,
+    partyId: draft[party.key]?.trim() ?? '',
+  });
   const account = accountField(kind);
   const back = reconciliationReturnPath(params) ?? erpModulePath('finance', 'payments');
   const settles = (key: string) =>
@@ -177,6 +193,15 @@ export default function RecordPaymentPage() {
       setFieldError({ key: 'amount', message: 'Enter an amount greater than zero.' });
       return;
     }
+    if (withholding.pending) {
+      setError('The tax to deduct is still being worked out. Try again in a moment.');
+      return;
+    }
+    if ('field' in withholding.payload) {
+      setTaxError(withholding.payload);
+      return;
+    }
+    setTaxError(null);
     const payload: Record<string, unknown> = {
       payment_type: kind,
       paid_at: coerceFormValue(PAID_AT, draft['paid_at'] ?? ''),
@@ -190,6 +215,7 @@ export default function RecordPaymentPage() {
       ...(paymentCurrency ? { currency: paymentCurrency } : {}),
       ...(partyId ? { [party.key]: partyId } : {}),
       ...(documentId ? { reference_id: documentId, reference_type: 'invoice' } : {}),
+      ...withholding.payload.payload,
     };
     setSaving(true);
     setError(null);
@@ -370,6 +396,12 @@ export default function RecordPaymentPage() {
                   </Field>
                 ),
               )}
+              <PaymentWithholdingFields
+                kind={kind}
+                currency={paymentCurrency || companyCurrency}
+                state={withholding}
+                invalid={taxError}
+              />
               <div className="flex justify-end gap-2 pt-1">
                 <Btn variant="ghost" onClick={() => leave(back)}>
                   Cancel

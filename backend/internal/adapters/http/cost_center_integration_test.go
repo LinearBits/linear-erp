@@ -207,6 +207,7 @@ func TestCostCentersAreGuarded(t *testing.T) {
 	if got, _ := other.mustCall("getCostCenterDefaults", nil)["defaults"].([]any); len(got) != 0 {
 		t.Fatalf("another tenant sees %v", got)
 	}
+	b.onlyTenantRows("cost_center_defaults", other.tenantID)
 
 	inv := b.issue("2025-03-02", 10, map[string]any{"customer_id": customer, "warehouse_id": main})
 	if _, err := b.db.Exec(b.ctx, `UPDATE transaction_ledgers SET cost_center_id = NULL WHERE tenant_id = $1`, b.tenantID); err == nil {

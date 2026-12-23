@@ -38,6 +38,7 @@ import {
   exchangeRatesSurface,
   fiscalPeriodsSurface,
   taxEntriesSurface,
+  withholdingTypesSurface,
   taxPaymentsSurface,
   taxReturnsSurface,
 } from './setupSurfaces';
@@ -259,6 +260,13 @@ export default defineModule({
       load: () => import('./pages/TaxCompliancePage'),
     },
     {
+      path: 'withholding-tax',
+      title: 'Withholding tax',
+      permission: 'taxreport:view',
+      icon: ReceiptText,
+      load: () => import('./pages/WithholdingTaxPage'),
+    },
+    {
       path: 'billing-history',
       title: 'Billing history',
       permission: 'billing:view',
@@ -316,5 +324,6 @@ export default defineModule({
     taxReturnsSurface,
     taxPaymentsSurface,
     taxEntriesSurface,
+    withholdingTypesSurface,
   ],
 });

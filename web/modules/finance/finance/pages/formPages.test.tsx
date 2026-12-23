@@ -213,6 +213,43 @@ describe('Record payment', () => {
     },
   );
 
+  it('sends the tax deducted from a supplier and says what goes out', async () => {
+    const type = { id: 'w1', code: 'S', name: 'Services', rate: 3, minimum_amount: 0 };
+    mocks.answers['fn:getPaymentWithholding:types:disbursement'] = { types: [type] };
+    mocks.answers['fn:getPaymentWithholding:disbursement::s1:USD:auto:1140'] = {
+      types: [type],
+      withholding_type_id: 'w1',
+      withholding_base: 1000,
+      withholding_amount: 30,
+      net_amount: 1110,
+      below_minimum: false,
+    };
+    renderAt(
+      <RecordPaymentPage />,
+      '/erp/finance/record-payment?kind=disbursement&party=s1&amount=1140',
+    );
+    expect((screen.getByLabelText('Tax deducted') as HTMLInputElement).value).toBe('30');
+    expect(screen.getByText(/1,110.00 goes out, after the tax/)).toBeTruthy();
+    fireEvent.change(screen.getByLabelText('Tax deducted'), { target: { value: '1140' } });
+    const form = (screen.getByLabelText(/^Amount \(/) as HTMLInputElement).form as HTMLFormElement;
+    fireEvent.submit(form);
+    expect(screen.getByText('The tax must be less than the payment.')).toBeTruthy();
+    fireEvent.change(screen.getByLabelText('Tax deducted'), { target: { value: '31' } });
+    fireEvent.submit(form);
+    await waitFor(() =>
+      expect(mocks.create).toHaveBeenCalledWith(
+        'Payment',
+        expect.objectContaining({
+          amount: 1140,
+          withholding_type_id: 'w1',
+          withholding_base: 1000,
+          withholding_amount: 31,
+        }),
+        expect.any(String),
+      ),
+    );
+  });
+
   it('says a supplier payment its approval chain kept pending went for approval', async () => {
     renderAt(<RecordPaymentPage />, '/erp/finance/record-payment?kind=disbursement&party=s1');
     const amount = screen.getByLabelText(/^Amount/) as HTMLInputElement;

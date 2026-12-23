@@ -15,6 +15,12 @@ describe('payment attempt', () => {
     expect(createPaymentAttempt().payload(later)).toEqual(lost);
   });
 
+  it('keeps the key when only the tax worked out for it changes', () => {
+    const first = createPaymentAttempt().payload({ ...payment, withholding_amount: 0.5 });
+    const again = createPaymentAttempt().payload({ ...payment, withholding_amount: 0.51 });
+    expect(again).toEqual({ ...first, withholding_amount: 0.51 });
+  });
+
   it('takes other details, another day or an hour later for a new payment', () => {
     const first = createPaymentAttempt().payload(payment)['idempotency_key'];
     for (const changed of [{ amount: 26 }, { paid_at: '2026-12-23T10:00:00.000Z' }]) {

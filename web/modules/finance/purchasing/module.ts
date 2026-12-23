@@ -204,6 +204,15 @@ export default defineModule({
           hint: 'No tax is added to the orders and bills of an exempt or unregistered supplier.',
         },
         {
+          key: 'withholding_type_id',
+          label: 'Withholding tax',
+          type: 'ref',
+          refEntity: 'WithholdingType',
+          refFilter: { applies_to: 'supplier', is_active: true },
+          column: false,
+          hint: 'The tax you keep back when you pay them. Leave empty for none.',
+        },
+        {
           key: 'registration_number',
           label: 'Registration number',
           type: 'text',

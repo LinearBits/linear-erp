@@ -61,6 +61,7 @@ type DefaultService struct {
 	currencies    *crud.BaseService[types.Currency]
 	exchangeRates *crud.BaseService[map[string]any]
 	bankRules     *crud.BaseService[map[string]any]
+	withholdings  *crud.BaseService[map[string]any]
 	fiscalPeriods *crud.BaseService[map[string]any]
 	authz         plugincaps.AuthorizationPort
 	budgeting     plugincaps.BudgetingPort
@@ -273,6 +274,7 @@ func NewService(deps pluginkit.ServiceDeps, financeRepo financerepo.FinanceRepos
 		),
 		exchangeRates: newExchangeRateService(deps),
 		bankRules:     newBankRuleService(deps, func() *DefaultService { return svc }),
+		withholdings:  newWithholdingTypeService(deps, func() *DefaultService { return svc }),
 		fiscalPeriods: newFiscalPeriodService(deps),
 		authz:         pluginkit.AuthorizationFromRegistry(deps.Registry),
 		budgeting:     pluginkit.BudgetingFromRegistry(deps.Registry),
