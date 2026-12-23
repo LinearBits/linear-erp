@@ -42,7 +42,7 @@ export function draftProblem(draft: OnlineOrderPageDraft, tableService: boolean)
   if (!(draft.min_order >= 0)) return 'The smallest order must be zero or more.';
   if (!draft.open) return '';
   if (!tableService)
-    return 'Turn on table service in the point of sale settings before you open the page.';
+    return 'Turn on “Hospitality & KDS mode” in the point of sale settings before you open the page.';
   if (!draft.takeaway && !draft.delivery) return 'Offer collection, delivery or both.';
   if (draft.category_ids.length === 0 && draft.product_ids.length === 0)
     return 'Choose what is on the menu to open the page.';

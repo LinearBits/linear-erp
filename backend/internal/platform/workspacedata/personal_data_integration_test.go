@@ -191,6 +191,7 @@ func givePerson(t *testing.T, ctx context.Context, db *filledDatabase, tenantID 
 	if kind == pluginkit.PersonCustomer {
 		set("customers", "anonymized_at = NULL, merged_into_id = NULL, account_balance = 0, store_credit_balance = 0")
 		set("parked_orders", "customer = jsonb_build_object('id', $3::text, 'name', 'cart of ' || $3::text)", p.id)
+		set("online_orders", "lines = jsonb_build_array(jsonb_build_object('name', 'Soup', 'note', 'no salt for ' || $3::text))", p.id)
 		set("comments", "entity_type = 'customer'")
 		set("tasks", "linked_entity_type = 'Customer'")
 		// The first message of the outbox is about the booking; its id is a counter.

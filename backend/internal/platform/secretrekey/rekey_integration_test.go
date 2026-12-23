@@ -289,6 +289,7 @@ func TestEveryColumnForASealedValueIsATarget(t *testing.T) {
 		"workflow_integrations.encrypted_token":         "no code writes it",
 		"workflow_integrations.encrypted_refresh_token": "no code writes it",
 		"system_settings.is_encrypted":                  "a yes or no",
+		"online_orders.secret_hash":                     "a one-way hash of the guest's link",
 		"ws_tickets.sealed":                             "sealed with the ticket itself, for under a minute",
 		"calendly_calendar_connections.credentials_enc": "sealed by the host with SECRETS_ENCRYPTION_KEY",
 		"calendly_calendar_oauth_states.verifier_enc":   "sealed by the host with SECRETS_ENCRYPTION_KEY",

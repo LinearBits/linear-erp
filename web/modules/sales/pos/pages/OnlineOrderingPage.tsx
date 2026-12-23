@@ -138,9 +138,9 @@ export default function OnlineOrderingPage() {
               badge="Table service is off"
               badgeTone="warning"
               title="Online orders need table service"
-              description="Your tills accept an online order by sending it to the kitchen. Turn on table service first."
+              description="Your tills accept an online order by sending it to the kitchen. Turn on “Hospitality & KDS mode” first."
               actions={
-                <ButtonLink to={erpModulePath('settings', 'configure/pos')}>
+                <ButtonLink to={erpModulePath('settings', 'pos')}>
                   Point of sale settings
                 </ButtonLink>
               }
