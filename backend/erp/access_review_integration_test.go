@@ -24,14 +24,16 @@ func TestTheChangeLogDoesNotTellWhatPeopleAreLentOrPaid(t *testing.T) {
 	employee := shop.insert("employees", map[string]any{"full_name": "Hana", "salary": 1000, "salary_type": "monthly", "employment_status": "active"})
 	day := time.Now().AddDate(0, 1, 0).Format(time.DateOnly)
 
+	// Eight digits: the entries also hold ids and microseconds, where any four
+	// digits turn up by chance.
 	for entity, change := range map[string]struct{ create, update map[string]any }{
 		"EmployeeLoan": {
-			map[string]any{"employee_id": employee, "principal": 7531, "installment_amount": 2468, "first_deduction_date": day},
-			map[string]any{"principal": 8642, "installment_amount": 1357},
+			map[string]any{"employee_id": employee, "principal": 75319753, "installment_amount": 24688642, "first_deduction_date": day},
+			map[string]any{"principal": 86421357, "installment_amount": 13577531},
 		},
 		"PayrollPayItem": {
-			map[string]any{"employee_id": employee, "name": "Bonus", "amount": 7531, "effective_date": day},
-			map[string]any{"amount": 8642},
+			map[string]any{"employee_id": employee, "name": "Bonus", "amount": 75319753, "effective_date": day},
+			map[string]any{"amount": 86421357},
 		},
 	} {
 		code, body := shop.callIn(shop.companyID, shop.owner, http.MethodPost, "/api/v1/entities/"+entity, change.create)
@@ -55,7 +57,7 @@ func TestTheChangeLogDoesNotTellWhatPeopleAreLentOrPaid(t *testing.T) {
 			return len(rows) >= 2
 		}, 10*time.Second, 50*time.Millisecond, "%s: %s", entity, log)
 		require.Contains(t, log, "changes", entity)
-		for _, amount := range []string{"7531", "2468", "8642", "1357"} {
+		for _, amount := range []string{"75319753", "24688642", "86421357", "13577531"} {
 			require.NotContains(t, log, amount, "%s", entity)
 		}
 	}
