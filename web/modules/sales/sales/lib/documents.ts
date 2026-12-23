@@ -251,6 +251,18 @@ export function documentLines(record: ErpRecord): readonly DocumentLine[] {
     });
 }
 
+/**
+ * Whether the lines' prices already hold their tax, while their amounts are
+ * before tax: price times quantity then is not the amount, so the paper says so.
+ */
+export function pricesIncludeTax(lines: readonly DocumentLine[]): boolean {
+  return lines.some(
+    (line) =>
+      line.tax >= 0.01 &&
+      Math.abs(line.quantity * line.unitPrice - line.discount - line.net - line.tax) < 0.02,
+  );
+}
+
 export interface DocumentTotals {
   readonly subtotal: number;
   readonly discount: number;

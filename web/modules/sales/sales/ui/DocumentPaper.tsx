@@ -5,6 +5,7 @@ import {
   documentLines,
   documentNumber,
   documentTotals,
+  pricesIncludeTax,
   statusOptionOf,
   text,
   type DocumentSpec,
@@ -225,6 +226,7 @@ export const DocumentPaper = forwardRef<
     customer && text(customer['tax_id']) ? `Tax ID ${text(customer['tax_id'])}` : '',
   ].filter(Boolean);
   const showDiscount = lines.some((line) => line.discount > 0);
+  const taxInPrice = pricesIncludeTax(lines);
   const notes = [text(record['terms']), text(record['terms_and_conditions'])].filter(Boolean);
   const paymentTerms = paymentTermsLabel(record['payment_terms']);
   const reference = text(record['reference']);
@@ -274,9 +276,11 @@ export const DocumentPaper = forwardRef<
           <tr>
             <th style={{ ...S.th, width: '44%' }}>Item</th>
             <th style={{ ...S.th, ...S.num }}>Qty</th>
-            <th style={{ ...S.th, ...S.num }}>Unit price</th>
+            <th style={{ ...S.th, ...S.num }}>
+              {taxInPrice ? 'Unit price incl. tax' : 'Unit price'}
+            </th>
             {showDiscount && <th style={{ ...S.th, ...S.num }}>Discount</th>}
-            <th style={{ ...S.th, ...S.num }}>Amount</th>
+            <th style={{ ...S.th, ...S.num }}>{taxInPrice ? 'Before tax' : 'Amount'}</th>
           </tr>
         </thead>
         <tbody>

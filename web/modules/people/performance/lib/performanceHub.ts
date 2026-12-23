@@ -1,4 +1,4 @@
-import { addDays, isoDayOf } from '@erp/kit/days';
+import { addDays, dayOfInstant, isoDayOf } from '@erp/kit/days';
 import type { ErpRecord, ErpTone } from '@erp/kit/entity';
 import { formatQuantity } from '@erp/kit/format';
 
@@ -95,7 +95,7 @@ export function toGoal(record: ErpRecord): Goal | null {
     metric: text(record['metric']),
     target: numberOrNull(record['target_value']),
     due: isoDayOf(record['due_date']),
-    created: isoDayOf(record['created_at']),
+    created: dayOfInstant(record['created_at']),
     status: oneOf(
       text(record['status']),
       GOAL_STATUSES.map((s) => s.id),

@@ -17,7 +17,7 @@ import {
   TextInput,
   useToast,
 } from '@linearbits/sdk/ui';
-import { dayMediumLabel, isoDayOf } from '@erp/kit/days';
+import { dayMediumLabel, dayOfInstant } from '@erp/kit/days';
 import {
   addAttachment,
   ATTACHMENT_ACCEPT,
@@ -253,7 +253,7 @@ function FileRow({
   const added = [
     file.kind === 'issued' ? 'As issued' : '',
     fileSizeLabel(file.size_bytes),
-    dayMediumLabel(isoDayOf(file.created_at) ?? ''),
+    dayMediumLabel(dayOfInstant(file.created_at) ?? ''),
     file.uploaded_by,
   ].filter(Boolean);
 

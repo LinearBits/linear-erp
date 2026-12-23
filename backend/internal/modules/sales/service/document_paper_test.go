@@ -1,6 +1,7 @@
 package service
 
 import (
+	"fmt"
 	"strings"
 	"testing"
 
@@ -89,6 +90,33 @@ func TestTaxIsOneLineWhenItsSplitDoesNotAddUp(t *testing.T) {
 }
 
 // An invoice of a till sale stores its lines and its subtotal another way.
+func TestPaperSaysWhenThePriceHoldsTheTax(t *testing.T) {
+	titles := func(line map[string]any) string {
+		lines, err := paperLines([]any{line})
+		if err != nil {
+			t.Fatal(err)
+		}
+		var out []string
+		for _, column := range linesTable(lines, func(v float64) string { return fmt.Sprint(v) }).Columns {
+			out = append(out, column.Title)
+		}
+		return strings.Join(out, " ")
+	}
+	for name, c := range map[string]struct {
+		line map[string]any
+		want string
+	}{
+		"tax in the price":              {map[string]any{"quantity": 1.0, "unit_price": 5700.0, "subtotal": 5000.0, "tax_amount": 700.0}, "Item Qty Price incl. tax Before tax"},
+		"tax in the price and discount": {map[string]any{"quantity": 2.0, "unit_price": 60.0, "discount": 6.0, "subtotal": 100.0, "tax_amount": 14.0}, "Item Qty Price incl. tax Discount Before tax"},
+		"tax on top":                    {map[string]any{"quantity": 2.0, "unit_price": 50.0, "subtotal": 100.0, "tax_amount": 14.0}, "Item Qty Price Amount"},
+		"no tax":                        {map[string]any{"quantity": 2.0, "unit_price": 50.0, "subtotal": 100.0}, "Item Qty Price Amount"},
+	} {
+		if got := titles(c.line); got != c.want {
+			t.Errorf("%s: columns = %q, want %q", name, got, c.want)
+		}
+	}
+}
+
 func TestTillInvoicePaperAddsUp(t *testing.T) {
 	h, _ := newReceiptHarness(t, permissiveAuthPort{})
 	p := paperFor(t, h, "invoice", map[string]any{

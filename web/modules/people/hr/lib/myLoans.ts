@@ -1,4 +1,4 @@
-import { isoDayOf } from '@erp/kit/days';
+import { dayOfInstant, isoDayOf } from '@erp/kit/days';
 import { list, num, obj, text } from './raw';
 
 export interface MyLoan {
@@ -42,7 +42,7 @@ export function readMyLoans(payload: unknown): MyLoans {
           monthly: num(loan['installment_amount']),
           nextDate: isoDayOf(loan['next_deduction_date']) ?? '',
           nextAmount: num(loan['next_deduction_amount']),
-          asked: isoDayOf(loan['created_at']) ?? '',
+          asked: dayOfInstant(loan['created_at']) ?? '',
           reason: text(loan['reason']),
           note: text(loan['decision_note']),
         },

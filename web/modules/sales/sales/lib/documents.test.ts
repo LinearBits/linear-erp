@@ -3,6 +3,7 @@ import { setCompanyTimeZone } from '@erp/kit/days';
 import {
   DOCUMENT_SPECS,
   documentLines,
+  pricesIncludeTax,
   documentSource,
   documentTitle,
   documentTotals,
@@ -183,4 +184,15 @@ describe('sales documents', () => {
     });
     expect(line).toMatchObject({ quantity: 3, unit: 'Case of 12', unitPrice: 25, net: 75 });
   });
+});
+
+it('knows a price that already holds its tax from an amount before tax', () => {
+  const says = (item: Record<string, unknown>) =>
+    pricesIncludeTax(documentLines({ items: [item] }));
+  expect(says({ quantity: 1, unit_price: 5700, subtotal: 5000, tax_amount: 700 })).toBe(true);
+  expect(says({ quantity: 2, unit_price: 60, discount: 6, subtotal: 100, tax_amount: 14 })).toBe(
+    true,
+  );
+  expect(says({ quantity: 2, unit_price: 50, subtotal: 100, tax_amount: 14 })).toBe(false);
+  expect(says({ quantity: 2, unit_price: 50, subtotal: 100 })).toBe(false);
 });

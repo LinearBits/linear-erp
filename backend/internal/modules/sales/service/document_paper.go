@@ -164,6 +164,7 @@ func paymentTermsLabel(terms string) string {
 type paperLine struct {
 	Name, Detail, Discount, Unit string
 	Quantity, UnitPrice, Net     float64
+	tax                          float64
 	discountAmount               float64
 	taxes                        []docpricing.RuleTax
 }
@@ -224,6 +225,7 @@ func paperLines(raw any) ([]paperLine, error) {
 		} else {
 			l.Net = math.Max(0, gross-l.discountAmount)
 		}
+		l.tax, _ = number("tax_amount", "tax_total")
 		if item["taxes"] != nil {
 			// A line without a readable split only loses the tax's name.
 			_ = conv.ToStruct(item["taxes"], &l.taxes)
@@ -262,19 +264,29 @@ func joinPresent(parts []string) string {
 	return strings.Join(kept, " · ")
 }
 
+// taxInPrice reports that the line's price already holds its tax while its
+// amount is before tax: price times quantity then is not the amount.
+func (l paperLine) taxInPrice() bool {
+	return l.tax >= 0.01 && math.Abs(packs.Amount(l.Quantity, l.UnitPrice)-l.discountAmount-l.Net-l.tax) < 0.02
+}
+
 func linesTable(lines []paperLine, amount func(float64) string) documents.Table {
 	discounted := false
+	price, amountTitle := "Price", "Amount"
 	for _, l := range lines {
 		discounted = discounted || l.discountAmount > 0
+		if l.taxInPrice() {
+			price, amountTitle = "Price incl. tax", "Before tax"
+		}
 	}
 	t := documents.Table{
-		Columns: []documents.Column{{Title: "Item"}, {Title: "Qty", Number: true}, {Title: "Price", Number: true}},
+		Columns: []documents.Column{{Title: "Item"}, {Title: "Qty", Number: true}, {Title: price, Number: true}},
 		Empty:   "No lines on this document.",
 	}
 	if discounted {
 		t.Columns = append(t.Columns, documents.Column{Title: "Discount", Number: true})
 	}
-	t.Columns = append(t.Columns, documents.Column{Title: "Amount", Number: true})
+	t.Columns = append(t.Columns, documents.Column{Title: amountTitle, Number: true})
 	for _, l := range lines {
 		cells := []documents.Cell{{Text: l.Name, Detail: l.Detail}, {Text: documents.Quantity(l.Quantity, l.Unit)}, {Text: amount(l.UnitPrice)}}
 		if discounted {

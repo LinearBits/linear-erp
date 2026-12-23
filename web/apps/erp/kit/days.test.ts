@@ -16,6 +16,7 @@ import {
   monthStart,
   setCompanyTimeZone,
   weekStartOf,
+  dayOfInstant,
 } from './days';
 
 describe('local days', () => {
@@ -222,4 +223,14 @@ describe('dayRangeLabel years', () => {
       withYear.formatRange(at('2025-03-01'), at('2025-03-31')),
     );
   });
+});
+
+it('names the day a timestamp falls on where the company is, not where the server is', () => {
+  setCompanyTimeZone('Africa/Cairo');
+  expect(dayOfInstant('2026-12-22T20:43:54.124975-06:00')).toBe('2026-12-23');
+  expect(dayOfInstant('2026-12-22T22:30:00Z')).toBe('2026-12-23');
+  expect(dayOfInstant('2026-12-22')).toBe('2026-12-22');
+  expect(dayOfInstant('soon')).toBeNull();
+  expect(dayOfInstant(undefined)).toBeNull();
+  setCompanyTimeZone(undefined);
 });
