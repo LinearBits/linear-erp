@@ -34,6 +34,7 @@ const (
 	reasonRefused     = "The mail server refused this address or message."
 	reasonUnreachable = "The email service could not be reached."
 	reasonExpired     = "It could not be sent in time."
+	reasonNoServer    = "The company no longer has a mail server of its own."
 )
 
 // Run sends due mails until ctx ends: at once when this process queued one,
@@ -108,7 +109,7 @@ func (q *Queue) claim(ctx context.Context) ([]claimed, error) {
 			UPDATE `+Table+` m SET status = 'sending', claimed_at = $1, attempts = m.attempts + 1, updated_at = now()
 			FROM due WHERE m.id = due.id
 			RETURNING m.id::text, m.tenant_id::text, m.company_id, m.dedupe_key, m.kind, m.entity_type, m.entity_id,
-				m.recipient, m.attempts, m.from_name, m.reply_to, m.subject, m.html_body, m.text_body, m.attachments, m.expires_at, m.round`,
+				m.recipient, m.attempts, m.from_name, m.reply_to, m.subject, m.html_body, m.text_body, m.attachments, m.expires_at, m.round, m.unsubscribe_url`,
 			now, now.Add(-claimLease), batchSize)
 		if err != nil {
 			return err
@@ -123,7 +124,7 @@ func (q *Queue) claim(ctx context.Context) ([]claimed, error) {
 			)
 			if err := rows.Scan(&m.ID, &m.TenantID, &m.CompanyID, &m.DedupeKey, &m.Kind, &m.EntityType, &m.EntityID,
 				&m.To, &m.Attempts, &m.message.FromName, &m.message.ReplyTo, &m.message.Subject, &m.message.HTML, &m.message.Text,
-				&packed, &m.expiresAt, &round); err != nil {
+				&packed, &m.expiresAt, &round, &m.message.UnsubscribeURL); err != nil {
 				return err
 			}
 			if err := json.Unmarshal(packed, &files); err != nil {
@@ -188,6 +189,8 @@ func (q *Queue) deliver(ctx context.Context, m claimed) {
 	case email.IsPermanent(err):
 		logging.L(ctx).Warn("mailqueue.refused", append(log, logging.ErrorAttr(err))...)
 		q.settle(ctx, m, Outcome{Status: StatusFailed, Reason: reasonRefused}, "")
+	case errors.Is(err, email.ErrNoOwnServer):
+		q.settle(ctx, m, Outcome{Status: StatusFailed, Reason: reasonNoServer}, "")
 	default:
 		logging.L(ctx).Warn("mailqueue.attempt_failed", append(log, logging.ErrorAttr(err))...)
 		q.retryLater(ctx, m, reasonUnreachable)

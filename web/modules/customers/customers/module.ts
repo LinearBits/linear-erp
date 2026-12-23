@@ -2,6 +2,7 @@ import {
   CalendarClock,
   Globe,
   LayoutDashboard,
+  Megaphone,
   MessageCircleQuestion,
   Sparkles,
   UserRound,
@@ -9,6 +10,7 @@ import {
 } from 'lucide-react';
 import { defineEntitySurface } from '@erp/kit/entity';
 import { defineModule } from '@linearbits/sdk';
+import { campaignsSurface } from './campaignsSurface';
 import { enquiriesSurface } from './enquiriesSurface';
 import { INTERACTION_CHANNELS, INTERACTION_DIRECTIONS } from './lib/customer360';
 
@@ -47,6 +49,14 @@ export default defineModule({
       icon: MessageCircleQuestion,
       nav: false,
       load: () => import('./pages/EnquiryPage'),
+    },
+    {
+      path: 'campaign',
+      title: 'Email campaign',
+      permission: 'customercampaign:view',
+      icon: Megaphone,
+      nav: false,
+      load: () => import('./pages/CampaignPage'),
     },
     {
       path: 'follow-ups',
@@ -160,6 +170,7 @@ export default defineModule({
       ],
     }),
     enquiriesSurface,
+    campaignsSurface,
     defineEntitySurface({
       id: 'interactions',
       entity: 'CustomerInteraction',

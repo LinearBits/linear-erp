@@ -20,7 +20,8 @@ var consentFields = map[string]string{
 	"data_processing": "consent_data_processing",
 }
 
-// consentSources are the ways a customer can say yes or no.
+// consentSources are the ways a customer can say yes or no. "email" is one
+// more: the link in a campaign mail records it.
 var consentSources = []string{"in_person", "paper", "phone", "message", "website"}
 
 // consentNotStated is the source of an answer that came with a saved record.

@@ -6,6 +6,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({
   call: vi.fn(),
+  create: vi.fn(),
   row: {} as Record<string, unknown>,
   status: null as number | null,
   denied: new Set<string>(),
@@ -14,7 +15,10 @@ vi.mock('@linearbits/sdk/ui', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@linearbits/sdk/ui')>()),
   useToast: () => ({ push: vi.fn() }),
 }));
-vi.mock('@erp-platform/api/client', () => ({ callErpFunction: mocks.call }));
+vi.mock('@erp-platform/api/client', () => ({
+  callErpFunction: mocks.call,
+  createEntity: mocks.create,
+}));
 vi.mock('@erp-platform/api/useErpResource', () => ({
   invalidateErpResources: vi.fn(),
   useErpResource: (key: string | null) => ({
@@ -149,6 +153,16 @@ describe('A customer segment', () => {
     mocks.call.mockResolvedValue({ customers: 1, avg_spent: 0, avg_orders: 0 });
     await press('Work out now');
     expect(mocks.call).toHaveBeenCalledWith('refreshSegment', { segment_id: 's1' });
+  });
+
+  it('starts a mail to the people in it', async () => {
+    mocks.create.mockResolvedValue({ id: 'm1' });
+    show({ rules: [{ field: 'last_purchase', op: 'never' }] });
+    await press('Write to them');
+    expect(mocks.create).toHaveBeenCalledWith('CustomerCampaign', {
+      name: 'To Loyal',
+      segment_id: 's1',
+    });
   });
 
   it('reads as words to who may not change it', () => {

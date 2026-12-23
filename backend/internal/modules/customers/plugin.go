@@ -45,6 +45,8 @@ var customersManifest = pluginkit.New("customers").
 	PermSet("customergroup").
 	PermSet("customerenquiry").
 	PermSet("customersegment").
+	// publish mails a campaign to everybody it is for; edit only writes it.
+	PermSet("customercampaign", "view", "create", "edit", "delete", "publish").
 	EntityWithListPolicy("customer", "customers", pluginkit.FlagStandardIsolation|pluginkit.FlagArchivable|pluginkit.FlagDefaultActive, []string{
 		"email", "phone", "barcode", "is_active",
 		// Settings → Tax counts the tax-exempt customers.
@@ -80,11 +82,20 @@ var customersManifest = pluginkit.New("customers").
 		[]string{"lost_reason", "closed_at", "quotation_id", "quotation_number"},
 		[]string{"owner_id", "source", "customer_id", "next_step_on"}, []string{"next_step_on", "expected_value"}).
 	WithEntityLifecycle([]string{"new", "contacted", "quoted", "won", "lost"}, "new", []string{"title"}).
+	// A campaign is one mail to the members of a segment who agreed to
+	// marketing. startCampaign and the job that sends it move it on; a save
+	// changes a draft only.
+	EntityWithRestrictedFieldsAndListPolicy("customercampaign", "customer_campaigns", pluginkit.FlagStandardIsolation,
+		[]string{"waiting_for", "people_count", "sent_count", "started_at", "started_by_id", "finished_at"},
+		[]string{"segment_id"}, []string{"started_at", "people_count"}).
+	WithEntityLifecycle([]string{"draft", "sending", "sent", "stopped"}, "draft", []string{"name"}).
+	PublicRoutes("/stop-emails").
 	Functions("getCustomer", "listInteractions", "logInteraction", "issueGoodwillStoreCredit", "getCustomerInsights", "listCustomerConsents", "recordCustomerConsent",
 		"listCustomerContacts", "saveCustomerContact", "removeCustomerContact",
 		"findDoubleCustomers", "previewCustomerMerge", "mergeCustomers",
 		"findEnquiryCustomers", "convertEnquiry", "settleEnquiry", "listFollowUps", "finishFollowUp",
-		"setSegmentRules", "previewSegmentRules", "refreshSegment", "listSegmentMembers", "listSegmentChoices").
+		"setSegmentRules", "previewSegmentRules", "refreshSegment", "listSegmentMembers", "listSegmentChoices",
+		"previewCampaign", "getCampaignProgress", "listCampaignPeople", "sendCampaignTest", "startCampaign", "stopCampaign").
 	PersonalData(personalData...).
 	CustomerRecords(customerRecords...).
 	Build()

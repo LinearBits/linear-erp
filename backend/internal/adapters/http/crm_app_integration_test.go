@@ -31,6 +31,7 @@ import (
 	salesservice "github.com/LinearBits/linear-erp/internal/modules/sales/service"
 	platformauth "github.com/LinearBits/linear-erp/internal/platform/authcore"
 	"github.com/LinearBits/linear-erp/internal/platform/audit"
+	"github.com/LinearBits/linear-erp/internal/platform/companymail"
 	"github.com/LinearBits/linear-erp/internal/platform/crud"
 	"github.com/LinearBits/linear-erp/internal/platform/functions"
 	platformhttp "github.com/LinearBits/linear-erp/internal/platform/http"
@@ -98,11 +99,13 @@ func newCRMApp(t *testing.T) *crmApp {
 	registry.Register(plugincaps.CapAuthorization, auth)
 	cfg := testutil.Config()
 	cfg.StorageProvider, cfg.FileUploadDir = "local", t.TempDir()
-	mailer := a.mail.service()
+	cfg.AppBaseURL = "https://nile.example/erp"
+	servers := companymail.New(cfg, pool, audit.NewWriterWithSink(a.log))
+	mailer := a.mail.service().WithOwnServers(servers)
 	a.deps = depstest.Complete(pluginkit.ServiceDeps{
 		Config: cfg, CRUD: port, Registry: registry, TxMgr: tx, DB: pool, Outbox: outbox.NewPostgresOutbox(pool),
 		Audit:    audit.NewWriterWithSink(a.log),
-		EmailSvc: mailer, Mail: mailqueue.New(pool, tx, mailer, nil),
+		EmailSvc: mailer, Mail: mailqueue.New(pool, tx, mailer, nil), CompanyMail: servers,
 	})
 	prior := crud.DefaultRegistry()
 	crud.SetDefaultRegistryForTest(crud.NewServiceRegistry())

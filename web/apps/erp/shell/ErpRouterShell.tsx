@@ -49,6 +49,9 @@ const PosCustomerScreenPage = lazy(() =>
 const BookingGuestPage = lazy(() =>
   import('@erp/shell/public/BookingGuestPage').then((m) => ({ default: m.BookingGuestPage })),
 );
+const StopEmailsPage = lazy(() =>
+  import('@erp/shell/public/StopEmailsPage').then((m) => ({ default: m.StopEmailsPage })),
+);
 const BookingVisitPage = lazy(() =>
   import('@erp/shell/public/BookingVisitPage').then((m) => ({ default: m.BookingVisitPage })),
 );
@@ -177,6 +180,14 @@ export function ErpRouterShell() {
           element={
             <GuestFlow feature="Online booking">
               <BookingVisitPage />
+            </GuestFlow>
+          }
+        />
+        <Route
+          path="/erp/stop-emails"
+          element={
+            <GuestFlow feature="Stop these emails">
+              <StopEmailsPage />
             </GuestFlow>
           }
         />

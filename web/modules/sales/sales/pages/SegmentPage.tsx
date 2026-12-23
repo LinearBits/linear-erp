@@ -1,5 +1,7 @@
 import { useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import {
+  Mail,
   Pencil,
   RefreshCcw,
   Shapes,
@@ -11,8 +13,8 @@ import {
 import { Btn, chromeText, cn, EmptyState, Skeleton, useToast } from '@linearbits/sdk/ui';
 import { erpModulePath } from '@erp/erpPaths';
 import { countOf, formatCount, formatDecimal, formatMoney } from '@erp/kit/format';
-import { getEntity } from '@erp-platform/api/client';
-import { useErpResource } from '@erp-platform/api/useErpResource';
+import { createEntity, getEntity } from '@erp-platform/api/client';
+import { invalidateErpResources, useErpResource } from '@erp-platform/api/useErpResource';
 import { useErpCan, useErpCurrency } from '@erp/hooks/useErpSession';
 import { useQueryParam } from '@erp/hooks/useQueryParam';
 import { ButtonLink } from '@erp/components/ButtonLink';
@@ -40,7 +42,9 @@ function SegmentScreen({ id }: { readonly id: string }) {
   const toast = useToast();
   const can = useErpCan();
   const currency = useErpCurrency();
+  const navigate = useNavigate();
   const [busy, setBusy] = useState(false);
+  const [writing, setWriting] = useState(false);
   const segment = useErpResource(id ? `entity:CustomerSegment:record:${id}` : null, (signal) =>
     getEntity('CustomerSegment', id, signal),
   );
@@ -83,6 +87,22 @@ function SegmentScreen({ id }: { readonly id: string }) {
       setBusy(false);
     }
   };
+  const write = async () => {
+    setWriting(true);
+    try {
+      const made = await createEntity('CustomerCampaign', {
+        name: `To ${text(row['name']) || 'a segment'}`,
+        segment_id: id,
+      });
+      invalidateErpResources('entity:CustomerCampaign');
+      void navigate(
+        `${erpModulePath('customers', 'campaigns')}?record=${encodeURIComponent(String(made.id))}`,
+      );
+    } catch (err) {
+      toast.push(errorText(err, 'The campaign could not be started.'), 'error');
+      setWriting(false);
+    }
+  };
   return (
     <ErpPage
       icon={Shapes}
@@ -98,6 +118,15 @@ function SegmentScreen({ id }: { readonly id: string }) {
           >
             {mayEdit ? 'Name and status' : 'Details'}
           </ButtonLink>
+          {ruled && can('customercampaign:create') && (
+            <Btn
+              loading={writing}
+              icon={<Mail className="size-3.5" />}
+              onClick={() => void write()}
+            >
+              Write to them
+            </Btn>
+          )}
           {mayEdit && ruled && (
             <Btn
               loading={busy}

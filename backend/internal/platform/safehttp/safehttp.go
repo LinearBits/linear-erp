@@ -172,6 +172,12 @@ func safeDialer(timeout time.Duration) func(ctx context.Context, network, addres
 	}
 }
 
+// Dialer opens connections to addresses a user chose, such as a company's mail
+// server, with the checks of NewClient: never to a private address.
+func Dialer(timeout time.Duration) func(ctx context.Context, network, address string) (net.Conn, error) {
+	return safeDialer(timeout)
+}
+
 // NewClient returns an *http.Client hardened against SSRF / DNS-rebinding,
 // bounded by timeout. Each redirect hop is re-dialed through the validating
 // dialer, and the chain is capped at maxRedirects. A timeout <= 0 uses

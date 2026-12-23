@@ -21,8 +21,8 @@ func mailOf(kind pluginkit.PersonKind) pluginkit.PersonalTable {
 	return pluginkit.PersonalTable{
 		Table: "outbound_emails", Of: kind, Label: "Emails sent about their records",
 		OfRecords: true,
-		Clear:     []string{"recipient", "from_name", "reply_to", "subject", "html_body", "text_body", "attachments", "error"},
+		Clear:     []string{"recipient", "from_name", "reply_to", "subject", "html_body", "text_body", "attachments", "error", "unsubscribe_url"},
 		Set:       map[string]string{"status": "CASE WHEN t.status IN ('queued', 'sending') THEN 'cancelled' ELSE t.status END"},
-		Internal:  []string{"html_body", "attachments", "provider_message_id", "attempts", "round", "claimed_at", "expires_at", "error"},
+		Internal:  []string{"html_body", "attachments", "unsubscribe_url", "provider_message_id", "attempts", "round", "claimed_at", "expires_at", "error"},
 	}
 }

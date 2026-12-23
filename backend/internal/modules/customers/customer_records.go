@@ -17,6 +17,17 @@ var customerRecords = []pluginkit.CustomerRecords{
 		Before: []string{`DELETE FROM customer_segment_members m WHERE m.tenant_id = @tenant AND m.customer_id = @joined
 			AND EXISTS (SELECT 1 FROM customer_segment_members k WHERE k.tenant_id = @tenant AND k.segment_id = m.segment_id AND k.customer_id = @keep)`},
 	},
+	{
+		// One person is written to once: of two mails of one campaign the one
+		// that already went, or was written, is kept.
+		Table: "customer_campaign_people", Label: "Email campaigns",
+		Before: []string{
+			`DELETE FROM customer_campaign_people k WHERE k.tenant_id = @tenant AND k.customer_id = @keep AND k.status = 'waiting'
+			AND EXISTS (SELECT 1 FROM customer_campaign_people j WHERE j.tenant_id = @tenant AND j.campaign_id = k.campaign_id AND j.customer_id = @joined AND j.status <> 'waiting')`,
+			`DELETE FROM customer_campaign_people j WHERE j.tenant_id = @tenant AND j.customer_id = @joined
+			AND EXISTS (SELECT 1 FROM customer_campaign_people k WHERE k.tenant_id = @tenant AND k.campaign_id = j.campaign_id AND k.customer_id = @keep)`,
+		},
+	},
 	{Table: "customer_balance_split_log", Stays: splitRecord},
 	{Table: "customer_balance_split_review", Stays: splitRecord},
 }

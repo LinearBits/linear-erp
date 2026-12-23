@@ -16,6 +16,7 @@ import (
 	"github.com/LinearBits/linear-erp/internal/domain/events"
 	platformaudit "github.com/LinearBits/linear-erp/internal/platform/audit"
 	platformauth "github.com/LinearBits/linear-erp/internal/platform/authcore"
+	"github.com/LinearBits/linear-erp/internal/platform/companymail"
 	platformcfg "github.com/LinearBits/linear-erp/internal/platform/config"
 	"github.com/LinearBits/linear-erp/internal/platform/crud"
 	"github.com/LinearBits/linear-erp/internal/platform/db"
@@ -87,6 +88,9 @@ func wireModuleServicesWithOptions(
 	rwPool := db.NewReadWritePool(dbPool, readPool)
 	wireSetupAdminTenantGuard(dbPool)
 
+	companyMail := companymail.New(cfg, rwPool, auditWriter)
+	emailSvc.WithOwnServers(companyMail)
+
 	// Initialize the service registry for capability-based dependency injection.
 	// This allows modules to resolve cross-module dependencies at runtime without
 	// compile-time imports, breaking the module→module import cycles.
@@ -117,6 +121,7 @@ func wireModuleServicesWithOptions(
 		HandoffStore: handoffStore,
 		EmailSvc:     emailSvc,
 		Mail:         mailqueue.New(rwPool, txMgr, emailSvc, time.Now),
+		CompanyMail:  companyMail,
 		Registry:     registry,
 		CRUD:         crudPort,
 		EntityCRUD:   crudRegistry.Binder(),

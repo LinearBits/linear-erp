@@ -1,6 +1,9 @@
 package config
 
-import "testing"
+import (
+	"strings"
+	"testing"
+)
 
 func TestEmbeddedAppBaseURL(t *testing.T) {
 	for in, want := range map[string]string{
@@ -12,6 +15,9 @@ func TestEmbeddedAppBaseURL(t *testing.T) {
 	} {
 		if got := EmbeddedAppBaseURL(in); got != want {
 			t.Errorf("EmbeddedAppBaseURL(%q) = %q, want %q", in, got, want)
+		}
+		if got := (Config{AppBaseURL: want}).WebOrigin(); got != strings.TrimSuffix(want, "/erp") {
+			t.Errorf("WebOrigin at %q = %q", want, got)
 		}
 	}
 }

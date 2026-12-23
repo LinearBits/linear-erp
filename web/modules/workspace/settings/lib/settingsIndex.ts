@@ -164,6 +164,24 @@ export function buildSettingsIndex(): SettingsEntry[] {
       { needs: [], permission: 'customfield:manage', focusable: false },
     ),
     ...plain(
+      'email',
+      'Company email',
+      'Your own mail server',
+      S('email'),
+      [
+        {
+          label: 'Your own mail server',
+          hint: 'Send receipts, invoices and campaigns from your own address.',
+          keywords: 'smtp email sender from address password port gmail outlook',
+        },
+        {
+          label: 'Campaign mails a day',
+          keywords: 'marketing newsletter limit',
+        },
+      ],
+      { needs: [], permission: 'settings:configure', focusable: false },
+    ),
+    ...plain(
       'setup',
       'Getting started',
       'Set-up steps',

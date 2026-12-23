@@ -42,6 +42,7 @@ export const CONSENT_SOURCES = [
 ] as const;
 
 export function sourceLabel(source: string): string {
+  if (source === 'email') return 'By the link in an email';
   return CONSENT_SOURCES.find((s) => s.value === source)?.label ?? 'Not stated how';
 }
 

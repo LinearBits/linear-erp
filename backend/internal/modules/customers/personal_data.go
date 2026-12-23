@@ -62,6 +62,11 @@ var personalData = []pluginkit.PersonalTable{
 		Table: "customer_segment_members", Of: pluginkit.PersonCustomer, Label: "Segments they were placed in",
 		Set: map[string]string{"orders": "0", "spent": "0", "last_purchase_on": "NULL"},
 	},
+	{
+		Table: "customer_campaign_people", Of: pluginkit.PersonCustomer, Label: "Email campaigns they were sent",
+		Clear:    []string{"unsubscribe_hash"},
+		Internal: []string{"unsubscribe_hash"},
+	},
 }
 
 // cardOf is what a customer card holds about the person.

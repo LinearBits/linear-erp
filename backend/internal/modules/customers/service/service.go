@@ -28,6 +28,7 @@ type Service interface {
 	Groups() crud.Service
 	Transactions() crud.Service
 	Enquiries() crud.Service
+	Campaigns() crud.Service
 
 	// CRM Interactions
 	LogInteraction(ctx context.Context, req types.LogInteractionRequest) (*types.InteractionResponse, error)

@@ -35,6 +35,7 @@ type DefaultService struct {
 	interactions *crud.BaseService[types.CustomerInteraction]
 	segments     *crud.BaseService[types.CustomerSegment]
 	enquiries    crud.Service
+	campaigns    crud.Service
 	groups       *crud.BaseService[customerGroup]
 	transactions *crud.BaseService[types.CustomerTransaction]
 	custRepo     customerStore
@@ -149,6 +150,7 @@ func newService(deps pluginkit.ServiceDeps, custRepo customerStore) *DefaultServ
 		interactions: newInteractionService(deps),
 		segments:     newCustomerSegmentService(deps),
 		enquiries:    newEnquiryService(deps),
+		campaigns:    newCampaignService(deps),
 		groups:       newCustomerGroupService(deps),
 		transactions: newCustomerTransactionService(deps),
 		custRepo:     custRepo,
@@ -398,6 +400,10 @@ func (s *DefaultService) Segments() crud.Service {
 
 func (s *DefaultService) Groups() crud.Service {
 	return s.groups
+}
+
+func (s *DefaultService) Campaigns() crud.Service {
+	return s.campaigns
 }
 
 func (s *DefaultService) Enquiries() crud.Service {

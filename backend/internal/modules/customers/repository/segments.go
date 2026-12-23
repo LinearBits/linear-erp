@@ -219,12 +219,9 @@ func (r *PostgresRepository) GroupsMissing(ctx context.Context, groupIDs []strin
 	return pgx.CollectRows(rows, pgx.RowTo[string])
 }
 
-// DueSegment is a segment to work out again.
-type DueSegment struct{ TenantID, CompanyID, ID string }
-
 // DueSegments lists the segments of every open workspace that are due, the ones
 // that waited longest first. ctx must allow the read across tenants.
-func DueSegments(ctx context.Context, q db.DBTX, now time.Time, limit int) ([]DueSegment, error) {
+func DueSegments(ctx context.Context, q db.DBTX, now time.Time, limit int) ([]CompanyRecord, error) {
 	rows, err := q.Query(ctx, `
 		SELECT s.tenant_id::text, s.company_id, s.id FROM customer_segments s
 		  JOIN tenants t ON t.id = s.tenant_id AND t.deleted_at IS NULL AND t.is_active
@@ -234,7 +231,7 @@ func DueSegments(ctx context.Context, q db.DBTX, now time.Time, limit int) ([]Du
 	if err != nil {
 		return nil, err
 	}
-	return pgx.CollectRows(rows, pgx.RowToStructByPos[DueSegment])
+	return pgx.CollectRows(rows, pgx.RowToStructByPos[CompanyRecord])
 }
 
 // CustomerCities are the cities the company's customers live in, the most
