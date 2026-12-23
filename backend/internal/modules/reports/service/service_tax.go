@@ -25,6 +25,7 @@ const (
 var (
 	salesTaxSources    = map[string]bool{"sales": true, "sale": true, "invoice": true}
 	returnTaxSources   = map[string]bool{"credit_note": true, "return": true}
+	depositTaxSource   = "deposit"
 	purchaseTaxSources = map[string]bool{"purchase": true, "purchase_credit_note": true, "expense": true, "goods_receipt": true}
 )
 
@@ -37,7 +38,9 @@ var (
 //     return are not tax of the window.
 //  3. Split each issued invoice's net amount (after discounts, before tax)
 //     into taxable and exempt sales or purchases, and count the invoices. An
-//     expense whose receipt shows tax adds its cost to the taxable purchases.
+//     expense whose receipt shows tax adds its cost to the taxable purchases,
+//     and a deposit whose tax was booked ahead of its invoice counts as a
+//     taxable sale until that invoice takes its place.
 func (s *DefaultReportService) GetTaxSummary(ctx context.Context, req types.ReportRequest) (*types.TaxSummaryResponse, error) {
 	ctx, span := observability.StartServiceSpan(ctx, "service.DefaultReportService.GetTaxSummary")
 	defer span.End()
@@ -75,7 +78,7 @@ func (s *DefaultReportService) GetTaxSummary(ctx context.Context, req types.Repo
 		return nil, logging.LogAndReturn(ctx, "reports.tax.ledger_sources_failed", err)
 	}
 	var outputTaxCollected, inputTaxPaid float64
-	var invoiceTaxCollected, creditNoteTax, otherOutputTax, invoiceTaxPaid, otherInputTax, taxedExpenses float64
+	var invoiceTaxCollected, creditNoteTax, depositTax, otherOutputTax, invoiceTaxPaid, otherInputTax, taxedExpenses, taxedDeposits float64
 	for _, src := range sources {
 		switch {
 		case outputTaxAccount != "" && src.AccountID == outputTaxAccount:
@@ -87,6 +90,9 @@ func (s *DefaultReportService) GetTaxSummary(ctx context.Context, req types.Repo
 				invoiceTaxCollected += amount
 			case returnTaxSources[src.Source]:
 				creditNoteTax -= amount
+			case src.Source == depositTaxSource:
+				depositTax += amount
+				taxedDeposits -= src.Cost
 			default:
 				otherOutputTax += amount
 			}
@@ -114,7 +120,8 @@ func (s *DefaultReportService) GetTaxSummary(ctx context.Context, req types.Repo
 	// Expenses with tax on their receipt are purchases too; one without tax
 	// was never on a return.
 	taxablePurchases := taxedExpenses
-	var taxableSales, exemptSales, exemptPurchases float64
+	taxableSales := taxedDeposits
+	var exemptSales, exemptPurchases float64
 	var salesInvoiceCount, purchaseInvoiceCount, creditNoteCount int
 
 	// Each invoice's bases are rounded in its own currency (3 decimals for
@@ -190,7 +197,7 @@ func (s *DefaultReportService) GetTaxSummary(ctx context.Context, req types.Repo
 	// The ledger holds whole minor units; summing them as floats leaves
 	// binary noise (194.04000000000002) a reader or an export would see.
 	for _, v := range []*float64{&outputTaxCollected, &inputTaxPaid, &invoiceTaxCollected, &creditNoteTax,
-		&otherOutputTax, &invoiceTaxPaid, &otherInputTax, &totalRevenue} {
+		&depositTax, &otherOutputTax, &invoiceTaxPaid, &otherInputTax, &totalRevenue} {
 		*v = money.Round(*v, money.MaxDecimals)
 	}
 	netTaxLiability := money.Round(outputTaxCollected-inputTaxPaid, money.MaxDecimals)
@@ -208,6 +215,7 @@ func (s *DefaultReportService) GetTaxSummary(ctx context.Context, req types.Repo
 		InvoiceTaxCollected:  invoiceTaxCollected,
 		InvoiceTaxPaid:       invoiceTaxPaid,
 		CreditNoteTax:        creditNoteTax,
+		DepositTax:           depositTax,
 		OtherOutputTax:       otherOutputTax,
 		OtherInputTax:        otherInputTax,
 		TaxableSales:         taxableSales,

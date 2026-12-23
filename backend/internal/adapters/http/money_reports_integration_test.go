@@ -23,16 +23,21 @@ import (
 	"github.com/LinearBits/linear-erp/internal/platform/pluginkit"
 )
 
+// reports is the reports service over the fixture's books.
+func (f *tradeFixture) reports() reportsservice.ReportService {
+	books := f.deps
+	books.Registry = pluginkit.NewServiceRegistry()
+	books.Registry.Register(plugincaps.CapAuthorization, permissiveIntegrationAuthPort{})
+	books.Registry.Register(plugincaps.CapFinanceLookup, financemodule.NewFinanceLookupPort(f.finance, finrepo.NewRepository(f.db.(*pgxpool.Pool)), f.port, nil))
+	return reportsservice.NewService(books)
+}
+
 // Goods sold in every way the company sells them (packs, bundles, delivered
 // before the bill or with it, on a schedule), part of it credited, voided and
 // paid with tax withheld: every report that shows a figure shows the same one.
 func TestReportsAgreeOnGoodsSoldInEveryWay(t *testing.T) {
 	f := newTradeFixture(t, "Agree")
-	books := f.deps
-	books.Registry = pluginkit.NewServiceRegistry()
-	books.Registry.Register(plugincaps.CapAuthorization, permissiveIntegrationAuthPort{})
-	books.Registry.Register(plugincaps.CapFinanceLookup, financemodule.NewFinanceLookupPort(f.finance, finrepo.NewRepository(f.db.(*pgxpool.Pool)), f.port, nil))
-	reports := reportsservice.NewService(books)
+	reports := f.reports()
 	receivables := financemodule.NewFinanceReceivablesPort(f.finance)
 	f.setting("default_warehouse_id", `"`+f.warehouse+`"`)
 	depot := f.create("Warehouse", m{"name": "Depot", "code": "DEPOT", "is_active": true})
@@ -90,7 +95,7 @@ func TestReportsAgreeOnGoodsSoldInEveryWay(t *testing.T) {
 		tax, err := reports.GetTaxSummary(f.scope, all)
 		f.must(step, err)
 		require.InDelta(t, -books["2200"], tax.OutputTaxCollected, 1e-6, "%s: tax on sales", step)
-		require.InDelta(t, tax.OutputTaxCollected, tax.InvoiceTaxCollected-tax.CreditNoteTax+tax.OtherOutputTax, 1e-6, step)
+		require.InDelta(t, tax.OutputTaxCollected, tax.InvoiceTaxCollected-tax.CreditNoteTax+tax.DepositTax+tax.OtherOutputTax, 1e-6, step)
 		require.InDelta(t, 0, tax.OtherOutputTax, 1e-6, "%s: every tax line has its document", step)
 		open, err := documents.OpenSalesInvoices(f.scope, f.tenantID, f.companyID, nil)
 		f.must(step, err)

@@ -88,6 +88,10 @@ describe('module settings schemas', () => {
     expect(parseSettingInput(field('tax', 'purchase_prices_include_tax'), true)).toEqual({
       value: true,
     });
+    expect(field('tax', 'tax_on_deposits')).toMatchObject({
+      defaultValue: false,
+      hint: expect.stringContaining('ask your accountant'),
+    });
   });
 
   it('saves only changed keys as JSON text with their type', () => {

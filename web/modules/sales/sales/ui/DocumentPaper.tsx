@@ -1,15 +1,18 @@
 import { forwardRef, type CSSProperties, type ReactNode } from 'react';
+import type { OrderDeposits } from '@erp/kit/deposits';
 import type { ErpRecord } from '@erp/kit/entity';
 import { formatMoney, formatQuantity } from '@erp/kit/format';
 import {
   documentLines,
   documentNumber,
   documentTotals,
+  num,
   pricesIncludeTax,
   statusOptionOf,
   text,
   type DocumentSpec,
 } from '../lib/documents';
+import { askedDeposit } from '../lib/deposits';
 import { mediumDay, paymentTermsLabel } from '../lib/format';
 
 /**
@@ -194,12 +197,17 @@ export const DocumentPaper = forwardRef<
     /** The customer record, for the bill-to block of quotations and orders. */
     readonly customer: ErpRecord | null;
     readonly currency: string | undefined;
+    /** What an order or a quotation holds, when the reader may see payments. */
+    readonly deposits?: OrderDeposits | undefined;
   }
->(function DocumentPaper({ spec, record, company, customer, currency }, ref) {
+>(function DocumentPaper({ spec, record, company, customer, currency, deposits }, ref) {
   const code = text(record['currency']) || currency;
   const money = (value: number) => formatMoney(value, code);
   const lines = documentLines(record);
   const totals = documentTotals(spec, record);
+  const asked =
+    spec.kind === 'order' || spec.kind === 'quotation' ? askedDeposit(record, currency) : 0;
+  const received = deposits ? deposits.held + deposits.paid : 0;
   const status = statusOptionOf(spec, record).value;
   const stamp =
     status === 'draft'
@@ -329,6 +337,22 @@ export const DocumentPaper = forwardRef<
           )}
           <TotalRow label="Tax" value={money(totals.tax)} />
           <TotalRow label="Total" value={money(totals.total)} strong />
+          {asked > 0 && (
+            <TotalRow
+              label={
+                num(record['deposit_percent']) > 0
+                  ? `Deposit asked (${num(record['deposit_percent'])}%)`
+                  : 'Deposit asked'
+              }
+              value={money(asked)}
+            />
+          )}
+          {deposits && received > 0 && (
+            <>
+              <TotalRow label="Received" value={`−${money(received)}`} />
+              <TotalRow label="Left to pay" value={money(deposits.left_to_pay)} strong />
+            </>
+          )}
           {totals.paid !== null && totals.paid > 0 && spec.kind === 'invoice' && (
             <TotalRow label="Paid" value={`−${money(totals.paid)}`} />
           )}

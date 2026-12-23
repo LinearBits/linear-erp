@@ -29,6 +29,22 @@ const shipFrom: ErpEntityField = {
   refFilter: { is_active: true },
 };
 
+/** What the document asks the customer to pay ahead: one or the other. */
+const depositAsk: readonly ErpEntityField[] = [
+  {
+    key: 'deposit_percent',
+    label: 'Deposit to ask for (%)',
+    type: 'number',
+    hint: 'Of the total with tax. Printed on the document.',
+  },
+  {
+    key: 'deposit_amount',
+    label: 'Or an amount',
+    type: 'money',
+    hint: 'Leave the percent empty to ask for an amount.',
+  },
+];
+
 const FIELDS: Readonly<Record<DocKind, readonly ErpEntityField[]>> = {
   Quotation: [
     {
@@ -37,6 +53,7 @@ const FIELDS: Readonly<Record<DocKind, readonly ErpEntityField[]>> = {
       type: 'date',
       hint: 'Left empty on a new quotation, the usual validity from Settings.',
     },
+    ...depositAsk,
     {
       key: 'terms',
       label: 'Terms',
@@ -49,6 +66,7 @@ const FIELDS: Readonly<Record<DocKind, readonly ErpEntityField[]>> = {
     shipFrom,
     { ...paymentTerms },
     { key: 'sales_rep_id', label: 'Sales rep', type: 'ref', refEntity: 'Employee' },
+    ...depositAsk,
     { key: 'terms_and_conditions', label: 'Terms', type: 'longtext' },
   ],
   Invoice: [

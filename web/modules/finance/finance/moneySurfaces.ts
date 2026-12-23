@@ -94,7 +94,7 @@ export const paymentsSurface = defineEntitySurface({
       from: ['completed'],
       danger: true,
       confirm:
-        'Reverses the payment’s journal and its invoice allocations. Voiding a refund of credit puts the credit back on the account; voiding an account settlement or store credit deposit reverses its statement entry, credit and till pay-in.',
+        'Reverses the payment’s journal and its invoice allocations. Voiding a refund of credit puts the credit back on the account; voiding an account settlement or store credit deposit reverses its statement entry, credit and till pay-in. A voided deposit comes off the invoices it settled.',
       reason: { label: 'Why is it being voided?' },
       run: callForRecord('voidPaymentAccounting', { idKey: 'payment_id', reasonKey: 'reason' }),
       done: 'Payment voided',

@@ -95,6 +95,7 @@ var taxLines = []line{
 	{label: "Output tax"},
 	{label: "On sales and invoices", path: "invoice_tax_collected"},
 	{label: "Given back on credit notes", path: "credit_note_tax", minus: true},
+	{label: "On deposits not invoiced yet", path: "deposit_tax", optional: true},
 	{label: "Other journals", path: "other_output_tax", optional: true},
 	{label: "Output tax", path: "output_tax_collected", strong: true},
 	{label: "Input tax"},

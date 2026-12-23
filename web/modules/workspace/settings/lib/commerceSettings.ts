@@ -181,7 +181,7 @@ export const SALES_SETTINGS: ModuleSettingsSchema = {
 export const TAX_SETTINGS: ModuleSettingsSchema = {
   category: 'tax',
   title: 'Tax',
-  description: 'How supplier prices treat tax and how often VAT is filed.',
+  description: 'How supplier prices and deposits treat tax, and how often VAT is filed.',
   backendModules: MODULE_SETTINGS_BACKEND_MODULES.tax,
   sections: [
     {
@@ -193,6 +193,13 @@ export const TAX_SETTINGS: ModuleSettingsSchema = {
           type: 'boolean',
           defaultValue: false,
           hint: 'Tax is backed out of purchase order and bill prices.',
+        },
+        {
+          key: 'tax_on_deposits',
+          label: 'Tax is due when a deposit comes in',
+          type: 'boolean',
+          defaultValue: false,
+          hint: 'Off: tax is due on the invoice only. On: the tax in a deposit is due in the period it is taken and comes off again when its invoice is made. The rule differs by country, so ask your accountant before you change it.',
         },
         {
           key: 'filing_frequency',

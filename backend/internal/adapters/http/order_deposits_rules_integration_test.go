@@ -13,6 +13,7 @@ import (
 
 	adaptershttp "github.com/LinearBits/linear-erp/internal/adapters/http"
 	"github.com/LinearBits/linear-erp/internal/adapters/repository"
+	reportstypes "github.com/LinearBits/linear-erp/internal/modules/reports/types"
 	salesservice "github.com/LinearBits/linear-erp/internal/modules/sales/service"
 	"github.com/LinearBits/linear-erp/internal/pkg/conv"
 	"github.com/LinearBits/linear-erp/internal/platform/approval"
@@ -120,12 +121,23 @@ func TestTaxOnDeposits(t *testing.T) {
 	require.Equal(t, 110.0, conv.ToFloat64(f.row("SalesOrder", order)["total"]))
 	f.take("off", order, 11, nil)
 	tax := func(step string) float64 { return f.byAccount(step)["2200"] }
+	// The VAT report's own line for deposits, and the sales it shows tax on.
+	report := func(step string, onDeposits, taxableSales float64) {
+		t.Helper()
+		summary, err := f.reports().GetTaxSummary(f.scope, reportstypes.ReportRequest{TenantID: f.tenantID, CompanyID: f.companyID})
+		f.must(step, err)
+		require.InDelta(t, -tax(step), summary.OutputTaxCollected, 1e-9, step)
+		require.InDelta(t, onDeposits, summary.DepositTax, 1e-9, step)
+		require.Zero(t, summary.OtherOutputTax, step)
+		require.InDelta(t, taxableSales, summary.TaxableSales, 1e-9, step)
+	}
 	require.Zero(t, tax("off"))
 
 	setting := f.create("SystemSetting", m{"category": taxsettings.Category, "setting_key": taxsettings.KeyTaxOnDeposits, "setting_value": "true"})
 	taken := f.take("on", order, 44, nil)
 	require.Equal(t, 4.0, taken["deposit"].(m)["tax_amount"])
 	require.InDelta(t, -4, tax("on"), 1e-9)
+	report("on", 4, 40)
 	require.InDelta(t, -51, f.byAccount("on")["2360"], 1e-9, "11 and 44 less its tax")
 	_, err := f.port.Update(f.scope, "SystemSetting", setting, m{"setting_value": "false"})
 	f.must("off again", err)
@@ -134,10 +146,13 @@ func TestTaxOnDeposits(t *testing.T) {
 	_, _, due := f.invoiceState(invoice["invoice_id"])
 	require.Zero(t, due)
 	require.InDelta(t, -5, tax("44 of the 55 used"), 1e-9, "4 on the invoice, 1 left on the deposit")
+	report("44 of the 55 used", 1, 50)
 	f.voidInvoice(invoice["invoice_id"])
 	require.InDelta(t, -4, tax("voided"), 1e-9)
+	report("voided", 4, 40)
 	f.run("bill all", "invoiceSalesOrder", m{"sales_order_id": order})
 	require.InDelta(t, -10, tax("billed all"), 1e-9)
+	report("billed all", 0, 100)
 	require.Zero(t, f.byAccount("billed all")["2360"])
 	require.InDelta(t, 55, f.byAccount("billed all")["1100"], 1e-9)
 }

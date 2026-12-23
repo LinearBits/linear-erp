@@ -68,14 +68,16 @@ func (d *depositDocument) money(field string) float64 {
 	return money.Round(conv.ToFloat64(d.row[field]), d.decimals)
 }
 
-// asked is the deposit the document asks for, never more than its total.
-func (d *depositDocument) asked() (amount, percent float64) {
-	percent = conv.ToFloat64(d.row[fieldDepositPercent])
-	amount = d.money(fieldDepositAmount)
+// askedDeposit is the deposit a quotation or a sales order asks for, never more
+// than its total, and the share of it it was asked as.
+func askedDeposit(row map[string]any, decimals int) (amount, percent float64) {
+	total := money.Round(conv.ToFloat64(row["total"]), decimals)
+	percent = conv.ToFloat64(row[fieldDepositPercent])
+	amount = money.Round(conv.ToFloat64(row[fieldDepositAmount]), decimals)
 	if percent > 0 {
-		amount = money.Round(d.money("total")*percent/100, d.decimals)
+		amount = money.Round(total*percent/100, decimals)
 	}
-	return math.Min(amount, d.money("total")), percent
+	return math.Min(amount, total), percent
 }
 
 // openDepositDocument reads the document, locked with lock.
@@ -144,7 +146,7 @@ func (s *DefaultService) orderDeposits(ctx context.Context, port plugincaps.Orde
 	}
 	received := out.Paid + out.Held
 	out.LeftToPay = money.Round(math.Max(out.Total-received, 0), d.decimals)
-	out.Asked, out.AskedPercent = d.asked()
+	out.Asked, out.AskedPercent = askedDeposit(d.row, d.decimals)
 	out.AskedLeft = money.Round(math.Max(math.Min(out.Asked-received, out.LeftToPay), 0), d.decimals)
 	out.TakeRefusal = depositRefusal(d, out.LeftToPay)
 	out.CanTake = out.TakeRefusal == ""
