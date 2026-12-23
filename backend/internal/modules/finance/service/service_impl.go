@@ -132,7 +132,10 @@ func NewService(deps pluginkit.ServiceDeps, financeRepo financerepo.FinanceRepos
 		NormalizeCreate: func(_ context.Context, data map[string]any) error {
 			return setGenericPaymentDirection(data)
 		},
-		NormalizeUpdate: func(_ context.Context, _ string, patch map[string]any) error {
+		NormalizeUpdate: func(ctx context.Context, id string, patch map[string]any) error {
+			if err := svc.nameWithholdingFields(ctx, id, patch); err != nil {
+				return err
+			}
 			if _, ok := patch["payment_type"]; ok {
 				return setGenericPaymentDirection(patch)
 			}

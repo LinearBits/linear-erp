@@ -123,6 +123,41 @@ func paymentWithholdingChanged(old, merged map[string]any) bool {
 		conv.ToFloat64(old["withholding_base"]) != conv.ToFloat64(merged["withholding_base"])
 }
 
+// nameWithholdingFields adds the fields the tax is worked out into to a patch
+// that changes the payment it is worked out from: an update writes only the
+// fields its patch names. The rate is always the type's, never the caller's.
+func (s *DefaultService) nameWithholdingFields(ctx context.Context, id string, patch map[string]any) error {
+	if !slices.ContainsFunc([]string{"amount", "withholding_type_id", "withholding_rate", "withholding_base", "withholding_amount"}, func(field string) bool {
+		_, named := patch[field]
+		return named
+	}) {
+		return nil
+	}
+	old, err := hookRow(s.Repo().Get(ctx, "Payment", id))
+	if err != nil || old == nil {
+		return err
+	}
+	patch["withholding_rate"] = old["withholding_rate"]
+	for _, field := range []string{"withholding_base", "withholding_amount"} {
+		if _, named := patch[field]; !named {
+			patch[field] = old[field]
+		}
+	}
+	return nil
+}
+
+// reworkWithholding drops the tax of a payment whose amount or withholding type
+// changed while the tax itself did not, so that it is worked out again.
+func reworkWithholding(old, merged map[string]any) {
+	sameTax := conv.ToFloat64(old["withholding_amount"]) == conv.ToFloat64(merged["withholding_amount"]) &&
+		conv.ToFloat64(old["withholding_base"]) == conv.ToFloat64(merged["withholding_base"])
+	changed := conv.ToFloat64(old["amount"]) != conv.ToFloat64(merged["amount"]) ||
+		crud.Stringify(old["withholding_type_id"]) != crud.Stringify(merged["withholding_type_id"])
+	if sameTax && changed && crud.Stringify(merged["withholding_type_id"]) != "" {
+		merged["withholding_base"], merged["withholding_amount"] = nil, nil
+	}
+}
+
 // withholdingOn is the amount before tax a payment covers and the tax to
 // deduct from it. Tax is deducted from the document's price without its VAT,
 // in the share the payment settles; worked out cumulatively, so instalments

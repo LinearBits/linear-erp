@@ -41,6 +41,8 @@ type DeliveredPart struct {
 	Batches        []Batch  `json:"batches,omitempty"`
 	// OrderLine is the order line the goods were delivered for.
 	OrderLine int `json:"-"`
+	// WarehouseID is where they left from.
+	WarehouseID string `json:"-"`
 }
 
 // LineDeliveries reads what an invoice line bills of earlier deliveries.

@@ -17,6 +17,10 @@ type CostSource struct {
 	// takes that journal's lines, so each amount leaves the cost center it was
 	// booked to even when a default has changed since.
 	Reverses string `json:"reverses,omitempty"`
+	// Follows is the dedupe key of the journal this one gives back a part of.
+	// It goes to that journal's cost center, or to none when that has none; the
+	// rest of the source counts only when that journal was not posted.
+	Follows string `json:"follows,omitempty"`
 }
 
 // OneWarehouse is the warehouse all of ids name, or "" when they differ: a

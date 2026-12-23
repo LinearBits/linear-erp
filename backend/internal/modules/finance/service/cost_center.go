@@ -47,6 +47,15 @@ func (s *DefaultService) stampCostCenters(ctx context.Context, journal *types.Jo
 		if err != nil {
 			return nil, err
 		}
+		if key := journal.CostSource.Follows; key != "" && len(resolver.centers) > 0 {
+			center, posted, err := s.journalCostCenter(ctx, journal, key)
+			if err != nil {
+				return nil, err
+			}
+			if posted {
+				journal.CostSource = plugincaps.CostSource{CostCenterID: center}
+			}
+		}
 		for i := range entries {
 			if err := resolver.stamp(ctx, &entries[i], journal.CostSource); err != nil {
 				return nil, err
@@ -89,6 +98,28 @@ func (s *DefaultService) mirrorPostedJournal(ctx context.Context, journal *types
 		lines[i].Status = journal.Status
 	}
 	return lines, nil
+}
+
+// journalCostCenter is the cost center the posted journal under key was booked
+// to, "" when its lines have none, and whether there is such a journal.
+func (s *DefaultService) journalCostCenter(ctx context.Context, journal *types.Journal, key string) (center string, posted bool, err error) {
+	original, err := s.financeRepo.GetJournalByDedupeKey(ctx, journal.TenantID, journal.CompanyID, key)
+	if err != nil {
+		return "", false, fmt.Errorf("look up the journal being given back: %w", err)
+	}
+	if original == nil {
+		return "", false, nil
+	}
+	lines, err := s.journalLines(ctx, journal.TenantID, journal.CompanyID, original.ID)
+	if err != nil {
+		return "", false, err
+	}
+	for _, line := range lines {
+		if center = crud.Stringify(line["cost_center_id"]); center != "" {
+			break
+		}
+	}
+	return center, len(lines) > 0, nil
 }
 
 // netByAccount is debit less credit per account, in minor units, for the
@@ -183,7 +214,7 @@ func (r *costCenterResolver) stamp(ctx context.Context, line *types.TransactionL
 
 // resolve is the cost center a source names, or "".
 func (r *costCenterResolver) resolve(ctx context.Context, source plugincaps.CostSource) (string, error) {
-	source.Reverses = ""
+	source.Reverses, source.Follows = "", ""
 	if len(r.centers) == 0 || source == (plugincaps.CostSource{}) {
 		return "", nil
 	}

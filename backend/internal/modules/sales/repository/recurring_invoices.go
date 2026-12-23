@@ -19,6 +19,19 @@ func NewRecurringInvoiceRuns(pool db.Pool) *RecurringInvoiceRuns {
 	return &RecurringInvoiceRuns{pool: pool}
 }
 
+// Made reports whether an invoice was made for period.
+func (r *RecurringInvoiceRuns) Made(ctx context.Context, recurringID string, period time.Time) (made bool, err error) {
+	scope := tenant.FromContext(ctx)
+	err = postgres.Querier(ctx, r.pool).QueryRow(ctx, `
+		SELECT EXISTS (SELECT 1 FROM recurring_invoice_runs
+		WHERE tenant_id = $1::uuid AND company_id = $2 AND recurring_invoice_id = $3 AND period = $4::date)`,
+		scope.TenantID, scope.CompanyID, recurringID, period.Format(time.DateOnly)).Scan(&made)
+	if err != nil {
+		return false, fmt.Errorf("look up recurring invoice for %s: %w", period.Format(time.DateOnly), err)
+	}
+	return made, nil
+}
+
 // Record writes down the invoice made for period, in the caller's transaction.
 // A period that has one already fails, so it is never billed twice.
 func (r *RecurringInvoiceRuns) Record(ctx context.Context, recurringID string, period time.Time, invoiceID string) error {

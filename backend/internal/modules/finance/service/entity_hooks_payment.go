@@ -271,6 +271,7 @@ func (s *DefaultService) paymentBeforeUpdate(ctx context.Context, id string, mer
 	if oldStatus == "voided" && lowerStatus(merged["status"]) != "voided" {
 		return apperr.Conflict("a voided payment cannot be reopened")
 	}
+	reworkWithholding(old, merged)
 	if paymentWithholdingChanged(old, merged) || conv.ToFloat64(old["amount"]) != conv.ToFloat64(merged["amount"]) {
 		if err := s.stampPaymentWithholding(ctx, merged, decimals); err != nil {
 			return err

@@ -269,13 +269,34 @@ func TestTillSaleAndReturnTakeTheTillsCostCenter(t *testing.T) {
 	returner := till.services.sales.(interface {
 		ProcessReturn(context.Context, salesservice.ProcessReturnRequest) (*salesservice.ProcessReturnResponse, error)
 	})
-	back, err := returner.ProcessReturn(till.scoped, salesservice.ProcessReturnRequest{
-		SaleID: sale.SaleID, RegisterID: till.register, SessionID: till.session, RefundMethod: "cash", IdempotencyKey: uuid.NewString(),
-		Items: []salesservice.ProcessReturnItem{{ProductID: product, Quantity: 1}},
-	})
-	require.NoError(t, err)
-	if in, out := lines("%" + back.ReturnID); in == 0 || out != 0 {
+	giveBack := func(saleID string) string {
+		t.Helper()
+		back, err := returner.ProcessReturn(till.scoped, salesservice.ProcessReturnRequest{
+			SaleID: saleID, RegisterID: till.register, SessionID: till.session, RefundMethod: "cash", IdempotencyKey: uuid.NewString(),
+			Items: []salesservice.ProcessReturnItem{{ProductID: product, Quantity: 1}},
+		})
+		require.NoError(t, err)
+		return back.ReturnID
+	}
+	if in, out := lines("%" + giveBack(sale.SaleID)); in == 0 || out != 0 {
 		t.Fatalf("return lines in the till's cost center = %d, outside = %d", in, out)
+	}
+
+	// The till belongs to another branch by the time the goods come back.
+	before, err := till.services.sales.ProcessSaleTransaction(till.scoped, till.cashSale(12, product))
+	require.NoError(t, err)
+	moved := uuid.NewString()
+	exec(`INSERT INTO cost_centers (id, tenant_id, company_id, code, name, kind, status) VALUES ($1, $2, $3, $4, 'New branch', 'branch', 'active')`, moved, till.tenantID, till.companyID, "N-"+moved[:8])
+	exec(`UPDATE cost_center_defaults SET cost_center_id = $2 WHERE tenant_id = $1`, till.tenantID, moved)
+	if in, out := lines("%" + giveBack(before.SaleID)); in == 0 || out != 0 {
+		t.Fatalf("after the till moved, return lines in the sale's cost center = %d, outside = %d", in, out)
+	}
+	exec(`DELETE FROM cost_center_defaults WHERE tenant_id = $1`, till.tenantID)
+	unassigned, err := till.services.sales.ProcessSaleTransaction(till.scoped, till.cashSale(12, product))
+	require.NoError(t, err)
+	exec(`INSERT INTO cost_center_defaults (tenant_id, company_id, source_type, source_id, cost_center_id) VALUES ($1, $2, 'register', $3, $4)`, till.tenantID, till.companyID, till.register, center)
+	if in, out := lines("%" + giveBack(unassigned.SaleID)); in != 0 || out == 0 {
+		t.Fatalf("a sale booked to no cost center came off one: %d lines, %d outside", in, out)
 	}
 }
 
