@@ -69,6 +69,7 @@ type Service interface {
 	SalesOrderStock(ctx context.Context, order map[string]any, warehouseID string) ([]plugincaps.SalesOrderLineStock, error)
 	ShipSalesDelivery(ctx context.Context, delivery, order map[string]any) error
 	ReturnSalesDelivery(ctx context.Context, delivery map[string]any) error
+	SalesDeliveryParts(ctx context.Context, delivery map[string]any) ([]plugincaps.SalesDeliveryPart, error)
 	GetInventoryHubStats(ctx context.Context, req types.GetInventoryHubStatsRequest) (*types.GetInventoryHubStatsResponse, error)
 	// GetLowStockItems lists the sellable items (variants, or products without
 	// variants) at or below their reorder threshold.

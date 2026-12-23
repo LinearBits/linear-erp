@@ -209,7 +209,31 @@ export function deliveryRequestHeader(draft: DeliveryDraft): Record<string, unkn
   };
 }
 
+/** A part of a bundle on a delivery's line: what is picked for it. */
+export interface DeliveryPart {
+  readonly line: number;
+  readonly product_id: string;
+  readonly product_variant_id: string;
+  readonly name: string;
+  readonly sku: string;
+  readonly quantity: number;
+}
+
+/** What the bundles on a delivery are made of, as sent or as they are now. */
+export async function loadDeliveryParts(
+  deliveryId: string,
+  signal: AbortSignal,
+): Promise<readonly DeliveryPart[]> {
+  const read = await callErpFunction<{ readonly parts?: readonly DeliveryPart[] }>(
+    'getSalesDeliveryParts',
+    { delivery_id: deliveryId },
+    signal,
+  );
+  return read?.parts ?? [];
+}
+
 export interface DeliveryPaperLine {
+  readonly index: number;
   readonly key: string;
   readonly name: string;
   readonly detail: string;
@@ -225,6 +249,7 @@ export function deliveryPaperLines(record: ErpRecord): readonly DeliveryPaperLin
     const description = text(item['description']);
     const packed = packsOfLine(item);
     return {
+      index: line.index,
       key: String(line.index),
       name: line.name,
       detail: [

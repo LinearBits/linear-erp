@@ -216,6 +216,7 @@ var salesManifest = pluginkit.New("sales").
 		"convertQuotation",
 		"invoiceSalesOrder",
 		"getSalesOrderFulfilment",
+		"getSalesDeliveryParts",
 		"createSalesDelivery",
 		"updateSalesDelivery",
 		"dispatchSalesDelivery",

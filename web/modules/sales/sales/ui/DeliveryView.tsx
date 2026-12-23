@@ -33,6 +33,7 @@ import {
   deliveryPath,
   deliverySize,
   deliveryStatus,
+  loadDeliveryParts,
   refreshAfterDelivery,
 } from '../lib/deliveries';
 import { documentPath, text } from '../lib/documents';
@@ -119,8 +120,13 @@ function DeliveryScreen({ id }: { readonly id: string }) {
   const status = deliveryStatus(delivery?.['status']);
   const paper = chosenPaper ?? (status.value === 'draft' ? 'pick-list' : 'delivery-note');
   const number = text(delivery?.['delivery_number']);
+  const parts = useReviewResource(
+    delivery && paper === 'pick-list' ? `entity:SalesDelivery:parts:${id}` : null,
+    (signal) => loadDeliveryParts(id, signal),
+  );
+  const partsPending = paper === 'pick-list' && !parts.data && !parts.error;
   const print = () => {
-    if (paperRef.current)
+    if (paperRef.current && !partsPending)
       printElement(paperRef.current, `${DELIVERY_PAPER_TITLE[paper]} ${number}`.trim());
   };
   usePageKeys({ p: { run: print, label: 'Print' } }, delivery !== undefined);
@@ -203,6 +209,7 @@ function DeliveryScreen({ id }: { readonly id: string }) {
             variant="ghost"
             icon={<PrinterIcon className="size-3.5" />}
             aria-keyshortcuts="p"
+            disabled={partsPending}
             onClick={print}
           >
             {`Print ${DELIVERY_PAPER_TITLE[paper].toLowerCase()}`}
@@ -233,6 +240,14 @@ function DeliveryScreen({ id }: { readonly id: string }) {
           title="This delivery could not be refreshed."
           error={read.error}
           onRetry={read.reload}
+        />
+      )}
+      {parts.error && (
+        <LoadFailed
+          quiet
+          title="The parts of its bundles could not be read, so the pick list names the bundles only."
+          error={parts.error}
+          onRetry={parts.reload}
         />
       )}
       <SplitView
@@ -285,6 +300,7 @@ function DeliveryScreen({ id }: { readonly id: string }) {
                   delivery={delivery}
                   company={paperCompany(companyRecord.data, company?.name ?? '')}
                   warehouse={warehouse}
+                  parts={parts.data}
                 />
               </PaperFrame>
             </div>

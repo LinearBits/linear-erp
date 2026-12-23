@@ -43,6 +43,10 @@ func (o *orderStockCalls) ReturnSalesDelivery(_ context.Context, delivery map[st
 	return nil
 }
 
+func (o *orderStockCalls) SalesDeliveryParts(context.Context, map[string]any) ([]plugincaps.SalesDeliveryPart, error) {
+	return nil, nil
+}
+
 func (o *orderStockCalls) TrimSalesOrderStock(_ context.Context, order map[string]any) error {
 	o.calls = append(o.calls, "trim "+conv.AsString(order["id"]))
 	return nil

@@ -83,6 +83,7 @@ const press = (name: string) => fireEvent.click(screen.getByRole('button', { nam
 
 beforeEach(() => {
   resetErpResourcesForTests();
+  call.mockReset();
   call.mockResolvedValue({ delivery_id: 'd-1', status: 'dispatched' });
 });
 afterEach(() => {
@@ -101,6 +102,12 @@ describe('DeliveryView', () => {
     expect(within(paper).getByText('Checked by')).toBeTruthy();
     expect(await within(paper).findByText('Main dock')).toBeTruthy();
     expect(paper.textContent).not.toContain('451');
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: 'Print pick list' })).toHaveProperty(
+        'disabled',
+        false,
+      ),
+    );
     press('Print pick list');
     expect(printElement).toHaveBeenLastCalledWith(expect.anything(), 'Pick list DN-000001');
 
@@ -114,13 +121,48 @@ describe('DeliveryView', () => {
     expect(printElement).toHaveBeenLastCalledWith(expect.anything(), 'Delivery note DN-000001');
   });
 
+  it('names the parts of a bundle on the pick list only', async () => {
+    delivery.data = DRAFT;
+    const top = { line: 0, product_id: 'top', product_variant_id: '', name: 'Desk top', sku: 'T1' };
+    const parts = [
+      { ...top, quantity: 2 },
+      { ...top, product_id: 'leg', name: 'Leg', sku: '', quantity: 8 },
+      { ...top, line: 4, product_id: 'lamp', name: 'Lamp', quantity: 1 },
+    ];
+    call.mockImplementation(async (name: string) =>
+      name === 'getSalesDeliveryParts' ? { parts } : { delivery_id: 'd-1' },
+    );
+    show();
+    const paper = await screen.findByRole('region', { name: 'Print preview' });
+    const leg = (await within(paper).findByText('Leg')).closest('tr');
+    expect(leg?.textContent).toContain('8');
+    expect(within(paper).getByText('Desk top').textContent).toContain('T1');
+    // Of no line on it.
+    expect(within(paper).queryByText('Lamp')).toBeNull();
+    press('Delivery note');
+    expect(within(paper).queryByText('Leg')).toBeNull();
+    expect(within(paper).getByText('Desk')).toBeTruthy();
+  });
+
+  it('prints the pick list without the parts it could not read, and says so', async () => {
+    delivery.data = DRAFT;
+    call.mockImplementation(async (name: string) => {
+      if (name === 'getSalesDeliveryParts') throw new Error('no answer');
+      return {};
+    });
+    show();
+    expect(await screen.findByText(/parts of its bundles could not be read/)).toBeTruthy();
+    press('Print pick list');
+    expect(printElement).toHaveBeenCalled();
+  });
+
   it('sends a pick list once it is confirmed', async () => {
     delivery.data = DRAFT;
     show();
     await screen.findByRole('region', { name: 'Print preview' });
     press('Mark sent');
     const dialog = await screen.findByRole('alertdialog');
-    expect(call).not.toHaveBeenCalled();
+    expect(call).not.toHaveBeenCalledWith('dispatchSalesDelivery', expect.anything());
     fireEvent.click(within(dialog).getByRole('button', { name: 'Mark sent' }));
     await waitFor(() =>
       expect(call).toHaveBeenCalledWith('dispatchSalesDelivery', { delivery_id: 'd-1' }),

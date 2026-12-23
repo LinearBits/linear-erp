@@ -126,6 +126,40 @@ func TestABundleWaitsForItsScarcestPart(t *testing.T) {
 	f.wantStock("sent", lid, 0, 0)
 }
 
+// The pick list of a delivery names the parts of its boxes: as the box is made
+// now until it is sent, and as it was sent after that.
+func TestDeliveryListsTheBundlesParts(t *testing.T) {
+	f := newTradeFixture(t, "BundleParts")
+	crate := f.product("crate", 3, 20, m{"sku": "CR-1"})
+	lid := f.product("lid", 1, 20, nil)
+	box := f.product("box", 0, 0, m{"product_type": "bundle"})
+	f.madeOf(box, map[string]float64{crate: 2})
+	order := f.order(true, nil, orderLine(crate, 4, 10), orderLine(box, 3, 20))
+	d := f.run("pick", "createSalesDelivery", m{"sales_order_id": order, "lines": []any{m{"line": 0, "quantity": 4}, m{"line": 1, "quantity": 2}}})["delivery_id"]
+	parts := func(step string, want ...m) {
+		t.Helper()
+		got := conv.ExtractItems(f.run(step, "getSalesDeliveryParts", m{"delivery_id": d})["parts"])
+		if len(got) != len(want) {
+			t.Fatalf("%s: parts = %v, want %v", step, got, want)
+		}
+		for i, row := range got {
+			for key, value := range want[i] {
+				if part := row.(map[string]any); part[key] != value {
+					t.Fatalf("%s: part %d has %s %v, want %v", step, i, key, part[key], value)
+				}
+			}
+		}
+	}
+	parts("picking", m{"line": 1.0, "product_id": crate, "name": "crate", "sku": "CR-1", "quantity": 4.0})
+	f.madeOf(box, map[string]float64{lid: 3})
+	parts("the box changed", m{"line": 1.0, "product_id": lid, "name": "lid", "quantity": 6.0})
+	f.run("send", "dispatchSalesDelivery", m{"delivery_id": d})
+	f.madeOf(box, map[string]float64{crate: 9})
+	parts("sent", m{"line": 1.0, "product_id": lid, "name": "lid", "quantity": 6.0})
+	f.wantStock("sent", lid, 14, 0)
+	newTradeFixture(t, "Stranger").refused("read", "getSalesDeliveryParts", m{"delivery_id": d}, "not found")
+}
+
 // An order in cases is delivered and invoiced in single units. The delivery
 // says how many cases that is when it is a whole number of them, never what a
 // case sells for, and the invoice keeps the price of the case.
