@@ -70,6 +70,69 @@ func TestWebhookQueueClaimsAreBoundedAndExclusive(t *testing.T) {
 	}
 }
 
+// What was queued before a workspace or one of its companies closed is not sent
+// while it is closed, does not hold up anybody else's, and waits for it to open.
+func TestWebhookQueueWaitsForAClosedWorkspace(t *testing.T) {
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+	admin := testutil.OpenIntegrationPool(t, ctx)
+	exec := func(sql string, args ...any) {
+		t.Helper()
+		if _, err := admin.Exec(ctx, sql, args...); err != nil {
+			t.Fatalf("%v\n%s", err, sql)
+		}
+	}
+	queued := map[string]string{} // tenant → its delivery
+	seed := func(name string) (tenantID, companyID string) {
+		tenantID, companyID = uuid.NewString(), "wh-closed-"+uuid.NewString()[:8]
+		testutil.SeedIntegrationTenantAndCompany(ctx, t, admin, tenantID, companyID, name, name)
+		hookID := uuid.NewString()
+		exec(`INSERT INTO webhooks (id, tenant_id, company_id, url, secret, events, status)
+			VALUES ($1, $2, $3, 'https://example.invalid/hook', '', '["*"]', 'active')`, hookID, tenantID, companyID)
+		queued[tenantID] = uuid.NewString()
+		exec(`INSERT INTO webhook_delivery_queue (id, webhook_id, tenant_id, company_id, event, url, secret, payload, status, next_retry_at)
+			VALUES ($1, $2, $3, $4, 'sale.created', 'https://example.invalid/hook', '', '{}', 'pending', NOW() - interval '1 day')`,
+			queued[tenantID], hookID, tenantID, companyID)
+		t.Cleanup(func() {
+			_, _ = admin.Exec(context.Background(), `DELETE FROM webhook_delivery_queue WHERE webhook_id = $1`, hookID)
+			_, _ = admin.Exec(context.Background(), `DELETE FROM webhooks WHERE id = $1`, hookID)
+		})
+		return tenantID, companyID
+	}
+	suspended, _ := seed("Suspended")
+	deleted, _ := seed("Deleted")
+	withClosedCompany, closedCompany := seed("Closed company")
+	open, _ := seed("Open")
+	exec(`UPDATE tenants SET is_active = false WHERE id = $1`, suspended)
+	exec(`UPDATE tenants SET deleted_at = NOW() WHERE id = $1`, deleted)
+	exec(`UPDATE companies SET is_active = false WHERE id = $1`, closedCompany)
+
+	// The worker reads the queue of every workspace.
+	repo := webhookrepo.New(testutil.OpenIntegrationRLSDBPool(t, ctx))
+	claimed := func() map[string]bool {
+		t.Helper()
+		rows, err := repo.ClaimPendingQueueItems(tenant.BypassContext(ctx), 1000)
+		if err != nil {
+			t.Fatal(err)
+		}
+		ids := map[string]bool{}
+		for _, row := range rows {
+			ids[row["id"].(string)] = true
+		}
+		return ids
+	}
+	got := claimed()
+	if !got[queued[open]] || got[queued[suspended]] || got[queued[deleted]] || got[queued[withClosedCompany]] {
+		t.Fatalf("claimed %v, want only the open workspace's of %v", got, queued)
+	}
+	exec(`UPDATE tenants SET is_active = true WHERE id = $1`, suspended)
+	exec(`UPDATE companies SET is_active = true WHERE id = $1`, closedCompany)
+	got = claimed()
+	if !got[queued[suspended]] || !got[queued[withClosedCompany]] || got[queued[deleted]] || got[queued[open]] {
+		t.Fatalf("after they opened again: claimed %v of %v", got, queued)
+	}
+}
+
 // An event is queued for the company's webhook, the worker attempts it, logs
 // the attempt and schedules the retry, and a webhook disabled or deleted
 // afterwards gets nothing more: all as the RLS-bound role, against the real
