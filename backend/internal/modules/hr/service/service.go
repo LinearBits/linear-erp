@@ -158,6 +158,9 @@ func NewService(deps pluginkit.ServiceDeps) Service {
 			if err := normalizeEmployee(data, false); err != nil {
 				return err
 			}
+			if err := svc.refuseSettledDates(ctx, id, data); err != nil {
+				return err
+			}
 			return svc.publishLastDayMoved(ctx, id, data)
 		},
 	}, deps)

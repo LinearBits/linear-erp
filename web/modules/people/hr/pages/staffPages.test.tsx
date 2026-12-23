@@ -606,6 +606,30 @@ describe('HrSettingsPage', () => {
     expect(hint?.textContent).toContain('counts as late');
   });
 
+  it('ships without end-of-service steps, and sends the ones the company adds', async () => {
+    show(<HrSettingsPage />);
+    expect(screen.getByText('No steps: no end-of-service pay is worked out.')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Add a step' }));
+    fireEvent.change(screen.getByRole('spinbutton', { name: 'Pay for each year, step 1' }), {
+      target: { value: '12' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Add a step' }));
+    fireEvent.change(screen.getByRole('spinbutton', { name: 'Years of service, step 2' }), {
+      target: { value: '5' },
+    });
+    fireEvent.change(screen.getByRole('combobox', { name: 'Paid in, step 2' }), {
+      target: { value: 'months' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Save HR settings' }));
+    await waitFor(() => expect(called.map((c) => c.name)).toContain('updateHRSettings'));
+    expect(called.find((c) => c.name === 'updateHRSettings')?.body).toEqual({
+      end_of_service_tiers: [
+        { from_years: 0, amount: 12, unit: 'days' },
+        { from_years: 5, amount: 0, unit: 'months' },
+      ],
+    });
+  });
+
   it('offers a retry when the settings could not load', () => {
     state.failing = 'fn:getHRSettings:';
     show(<HrSettingsPage />);

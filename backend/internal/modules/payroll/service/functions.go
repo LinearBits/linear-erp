@@ -10,6 +10,7 @@ import (
 
 // RunActions are the payroll run lifecycle actions after calculation.
 type RunActions interface {
+	SettlementActions
 	SubmitPayrollRun(context.Context, payrolltypes.PayrollRunRequest) (payrolltypes.PayrollRunResult, error)
 	ApprovePayrollRun(context.Context, payrolltypes.PayrollRunRequest) (payrolltypes.PayrollRunResult, error)
 	CancelPayrollRun(context.Context, payrolltypes.CancelPayrollRunRequest) (payrolltypes.CancelPayrollRunResult, error)
@@ -85,6 +86,34 @@ func RegisterFunctions(registry *functions.Registry, svc *Service, runs RunActio
 	}, functions.WithPermission("payrollrun", plugincaps.ActionEdit))
 	registerPayItemFunctions(registry, runs)
 	registerLoanFunctions(registry, svc, runs)
+	registerSettlementFunctions(registry, runs)
+}
+
+// SettlementActions are the steps of a final settlement.
+type SettlementActions interface {
+	PrepareSettlement(context.Context, payrolltypes.PrepareSettlementRequest) (*payrolltypes.Settlement, error)
+	GetSettlement(context.Context, payrolltypes.SettlementRequest) (payrolltypes.SettlementAnswer, error)
+	ApproveSettlement(context.Context, payrolltypes.SettlementRequest) (payrolltypes.SettlementResult, error)
+	CancelSettlement(context.Context, payrolltypes.SettlementRequest) (payrolltypes.SettlementResult, error)
+}
+
+// registerSettlementFunctions wires final settlements: preparing one (create)
+// and approving it (approve) are separate duties, as for a run.
+func registerSettlementFunctions(registry *functions.Registry, runs SettlementActions) {
+	functions.RegisterTyped(registry, "getFinalSettlement", func(ctx context.Context, req payrolltypes.SettlementRequest) (any, error) {
+		return runs.GetSettlement(ctx, req)
+	}, functions.WithPermission("payrollrun", plugincaps.ActionView), functions.WithReadOnly())
+	functions.RegisterTyped(registry, "prepareFinalSettlement", func(ctx context.Context, req payrolltypes.PrepareSettlementRequest) (any, error) {
+		return runs.PrepareSettlement(ctx, req)
+	}, functions.WithPermission("payrollrun", plugincaps.ActionCreate))
+	functions.RegisterTyped(registry, "approveFinalSettlement", func(ctx context.Context, req payrolltypes.SettlementRequest) (any, error) {
+		return runs.ApproveSettlement(ctx, req)
+	}, functions.WithPermission("payrollrun", plugincaps.ActionApprove),
+		functions.WithLifecycle(functions.Lifecycle{Entity: "finalSettlement", Verb: "approve"}))
+	functions.RegisterTyped(registry, "cancelFinalSettlement", func(ctx context.Context, req payrolltypes.SettlementRequest) (any, error) {
+		return runs.CancelSettlement(ctx, req)
+	}, functions.WithPermission("payrollrun", plugincaps.ActionCreate),
+		functions.WithLifecycle(functions.Lifecycle{Entity: "finalSettlement", Verb: "cancel", ReasonKey: "reason", ReasonRequired: true}))
 }
 
 // registerPayItemFunctions wires pay items: writing them (create) and

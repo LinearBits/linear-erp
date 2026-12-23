@@ -12,9 +12,10 @@ import { RefreshButton } from '@erp/components/RefreshButton';
 import { useUnsavedChanges } from '@erp/components/UnsavedChanges';
 import { errorText } from '../lib/errors';
 import { changedSettings, needsPayAnchor, settingsChanged } from '../lib/hrSettings';
+import { LeavingSettings, type LeavingValues } from '../ui/LeavingSettings';
 import { WeekendDaysField } from '../ui/WeekendDaysField';
 
-interface HRSettings {
+interface HRSettings extends LeavingValues {
   readonly weekend_days?: readonly string[];
   readonly pay_frequency?: string;
   readonly pay_period_anchor?: string;
@@ -280,6 +281,8 @@ export default function HrSettingsPage() {
               </Field>
             </ErpGrid>
           </ErpSection>
+
+          <LeavingSettings value={cur} disabled={!canEdit} onChange={set} />
 
           {canEdit && (
             <div className="flex justify-end">

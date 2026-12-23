@@ -5,7 +5,9 @@ import { callErpFunction } from '@erp-platform/api/client';
 import { isoDayOf } from '@erp/kit/days';
 import type { ErpRecord } from '@erp/kit/entity';
 import { Monogram, StatusChip } from '@erp/components/CommerceBlocks';
+import { ButtonLink } from '@erp/components/ButtonLink';
 import { ConfirmDialog } from '@erp/components/Sheet';
+import { erpModulePath } from '@erp/erpPaths';
 import { errorText } from '../../lib/errors';
 import { text } from '../../lib/raw';
 import { tenureLabel } from '../../lib/selfService';
@@ -34,6 +36,7 @@ export function ProfileBanner({
   name,
   today,
   canCloseAccess,
+  canSettle,
   onChanged,
 }: {
   readonly record: ErpRecord;
@@ -41,6 +44,8 @@ export function ProfileBanner({
   readonly today: string;
   /** May end the employment (employees:edit). */
   readonly canCloseAccess: boolean;
+  /** May see the final settlement (payroll_runs:view). */
+  readonly canSettle: boolean;
   readonly onChanged: () => void;
 }) {
   const toast = useToast();
@@ -127,6 +132,14 @@ export function ProfileBanner({
             <IdCard aria-hidden="true" />
             ID badge
           </button>
+          {isoDayOf(record['termination_date']) && canSettle && (
+            <ButtonLink
+              size="sm"
+              to={`${erpModulePath('payroll', 'final-settlement')}?employee=${encodeURIComponent(text(record['id']))}`}
+            >
+              Final settlement
+            </ButtonLink>
+          )}
           {leaving && canCloseAccess && (
             <Btn size="sm" variant="danger" onClick={() => setClosing(true)}>
               Close access now

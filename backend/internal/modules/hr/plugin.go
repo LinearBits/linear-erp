@@ -21,7 +21,7 @@ var hrManifest = pluginkit.New("hr").
 	// accounts to the kernel and the POS till; hr.till_clock clocks them in
 	// and out there.
 	Provides(pluginkit.Capability(plugincaps.CapHRLookup), pluginkit.Capability(plugincaps.CapHRCalendar),
-		pluginkit.Capability(plugincaps.CapHRAttendance),
+		pluginkit.Capability(plugincaps.CapHRAttendance), pluginkit.Capability(plugincaps.CapHRLeaving),
 		pluginkit.Capability(plugincaps.CapHRAccounts), pluginkit.Capability(plugincaps.CapHRTillStaff),
 		pluginkit.Capability(plugincaps.CapHRTillClock)).
 	// configure is Settings > HR & payroll (updateHRSettings).

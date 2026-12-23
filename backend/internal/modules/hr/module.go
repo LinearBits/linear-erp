@@ -86,6 +86,9 @@ func (m *HRModule) RegisterCapabilities(registry pluginkit.ServiceRegistry, exte
 	if attendance, ok := m.svc.(plugincaps.HRAttendancePort); ok {
 		bindings = append(bindings, pluginkit.BindCapability(plugincaps.CapHRAttendance, attendance))
 	}
+	if leaving, ok := m.svc.(plugincaps.HRLeavingPort); ok {
+		bindings = append(bindings, pluginkit.BindCapability(plugincaps.CapHRLeaving, leaving))
+	}
 	if m.identity != nil {
 		bindings = append(bindings,
 			pluginkit.BindCapability(plugincaps.CapHRAccounts, m.identity),

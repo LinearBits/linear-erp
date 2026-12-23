@@ -1,4 +1,6 @@
 function differs(before: unknown, value: unknown): boolean {
+  if (Array.isArray(value) && value.some((item) => typeof item === 'object'))
+    return JSON.stringify(value) !== JSON.stringify(before);
   if (Array.isArray(value) && Array.isArray(before)) {
     const kept = new Set<unknown>(before);
     return value.length !== kept.size || value.some((item) => !kept.has(item));
@@ -8,8 +10,8 @@ function differs(before: unknown, value: unknown): boolean {
 
 /**
  * The drafted fields that differ from what was read: each against its stored
- * value, lists compared as sets (weekend days toggled off and on again are not
- * a change). A save sends only these, so a setting the form never touched
+ * value, plain lists compared as sets (weekend days toggled off and on again are not
+ * a change), lists of rows in their order. A save sends only these, so a setting the form never touched
  * keeps its stored value.
  */
 export function changedSettings<T extends object>(stored: T, draft: Partial<T> | null): Partial<T> {

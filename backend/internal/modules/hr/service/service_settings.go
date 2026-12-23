@@ -77,6 +77,7 @@ func (s *DefaultService) GetHRSettings(ctx context.Context, _ types.GetHRSetting
 		Currency:             strings.TrimSpace(conv.AsString(company["currency"])),
 		CanEdit:              s.authorizationPort().CheckPermission(ctx, "hr", plugincaps.ActionConfigure) == nil,
 	}
+	showLeavingSettings(out, hr.Leaving)
 	if !period.anchor.IsZero() {
 		out.PayPeriodAnchor = period.anchor.Format(time.DateOnly)
 	}
@@ -85,6 +86,14 @@ func (s *DefaultService) GetHRSettings(ctx context.Context, _ types.GetHRSetting
 		out.NextEmployeeSequence = next
 	}
 	return out, nil
+}
+
+func showLeavingSettings(out *types.HRSettings, l hrsettings.Leaving) {
+	out.LeavingMonthDays, out.LeavingLeaveTaxable = l.LeavingMonthDays, l.LeavingLeaveTaxable
+	out.EndOfServiceTiers = append([]hrsettings.ServiceTier{}, l.ServiceTiers...)
+	out.EndOfServiceResignedTiers = append([]hrsettings.ShareTier{}, l.ServiceResignedTiers...)
+	out.EndOfServiceMinYears, out.EndOfServiceMaxMonths = l.ServiceMinYears, l.ServiceMaxMonths
+	out.EndOfServiceWholeYearsOnly, out.EndOfServiceTaxable = l.ServiceWholeYears, l.ServiceTaxable
 }
 
 // UpdateHRSettings saves the settings the request names, all or none. The
@@ -136,6 +145,14 @@ func hrSettingValues(req types.UpdateHRSettingsRequest) map[string]any {
 	put(hrsettings.KeyStandardDailyHours, req.StandardDailyHours != nil, deref(req.StandardDailyHours))
 	put(hrsettings.KeyHourlyHolidayPay, req.HourlyHolidayPay != nil, deref(req.HourlyHolidayPay))
 	put(hrsettings.KeyStaffLoanRequests, req.StaffLoanRequests != nil, deref(req.StaffLoanRequests))
+	put(hrsettings.KeyLeavingMonthDays, req.LeavingMonthDays != nil, deref(req.LeavingMonthDays))
+	put(hrsettings.KeyLeavingLeaveTaxable, req.LeavingLeaveTaxable != nil, deref(req.LeavingLeaveTaxable))
+	put(hrsettings.KeyServiceTiers, req.EndOfServiceTiers != nil, deref(req.EndOfServiceTiers))
+	put(hrsettings.KeyServiceResignedTiers, req.EndOfServiceResignedTiers != nil, deref(req.EndOfServiceResignedTiers))
+	put(hrsettings.KeyServiceMinYears, req.EndOfServiceMinYears != nil, deref(req.EndOfServiceMinYears))
+	put(hrsettings.KeyServiceMaxMonths, req.EndOfServiceMaxMonths != nil, deref(req.EndOfServiceMaxMonths))
+	put(hrsettings.KeyServiceWholeYears, req.EndOfServiceWholeYearsOnly != nil, deref(req.EndOfServiceWholeYearsOnly))
+	put(hrsettings.KeyServiceTaxable, req.EndOfServiceTaxable != nil, deref(req.EndOfServiceTaxable))
 	return values
 }
 

@@ -6,6 +6,7 @@ import {
   addDays,
   dayMediumLabel,
   dayRangeLabel,
+  isoDayOf,
   localIsoDay,
   monthEnd,
   monthStart,
@@ -15,6 +16,7 @@ import { countOf } from '@erp/kit/format';
 import { callErpFunction, listEntities } from '@erp-platform/api/client';
 import { invalidateErpResources } from '@erp-platform/api/useErpResource';
 import { useReviewResource } from '@erp/components/useReviewResource';
+import { useQueryParam } from '@erp/hooks/useQueryParam';
 import { ErpFormError, focusFirstInvalid } from '@erp/components/ErpFormError';
 import { ErpSection, ErpStack, ErpToolbar } from '@erp/components/PageKit';
 import { Segments } from '@erp/components/Segments';
@@ -72,11 +74,15 @@ export function CalculateRunForm({
 }) {
   const toast = useToast();
   const month = useMemo(thisMonth, []);
-  const [runType, setRunType] = useState<RunType>('regular');
-  const [periodStart, setPeriodStart] = useState(month.start);
-  const [periodEnd, setPeriodEnd] = useState(month.end);
-  const [payDate, setPayDate] = useState('');
-  const [left, setLeft] = useState<ReadonlySet<string>>(new Set());
+  // A final settlement links here with who left and their last day.
+  const [linkedLeaver] = useQueryParam('final', '');
+  const [linkedDay] = useQueryParam('day', '');
+  const leaver = isoDayOf(linkedDay) ? linkedLeaver.trim() : '';
+  const [runType, setRunType] = useState<RunType>(leaver ? 'final' : 'regular');
+  const [periodStart, setPeriodStart] = useState(leaver ? monthStart(linkedDay) : month.start);
+  const [periodEnd, setPeriodEnd] = useState(leaver ? monthEnd(linkedDay) : month.end);
+  const [payDate, setPayDate] = useState(leaver ? localIsoDay() : '');
+  const [left, setLeft] = useState<ReadonlySet<string>>(new Set(leaver ? [leaver] : []));
   const [calculating, setCalculating] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [rangeError, setRangeError] = useState<string | null>(null);

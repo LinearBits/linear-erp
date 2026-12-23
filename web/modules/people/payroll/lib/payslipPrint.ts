@@ -40,17 +40,25 @@ function rowsHtml(statement: PayslipStatement): string {
     .join('');
 }
 
-export function buildPayslipHtml(statement: PayslipStatement): string {
+interface StatementPage {
+  /** What the document is: "Payslip". */
+  readonly kind: string;
+  readonly company: string;
+  readonly employee: string;
+  readonly period: string;
+  readonly meta: readonly (readonly [string, string])[];
+  /** Table rows, already escaped. */
+  readonly rowsHtml: string;
+  /** Below the table, already escaped. */
+  readonly afterHtml?: string;
+  readonly issued: string;
+}
+
+/** The page every printed pay statement shares. */
+export function statementPageHtml(page: StatementPage): string {
   const e = escapeHtml;
-  const meta: [string, string][] = [
-    ['Employee', statement.employee],
-    ['Pay period', statement.period],
-    ['Pay date', statement.payDate],
-    ['Status', statement.status],
-  ];
-  if (statement.runNumber) meta.push(['Payroll run', statement.runNumber]);
   return `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"/>
-<title>${e(`Payslip ${statement.employee} ${statement.period}`)}</title>
+<title>${e(`${page.kind} ${page.employee} ${page.period}`)}</title>
 <style>
 body{font-family:system-ui,-apple-system,sans-serif;color:#111827;margin:0;padding:32px;font-size:13px}
 header{display:flex;justify-content:space-between;gap:24px;margin-bottom:24px}
@@ -66,9 +74,20 @@ tr.section th{text-align:start;background:#f3f4f6;padding:6px 10px;font-size:10p
 tr.total td{font-weight:700;border-bottom:2px solid #111827}
 footer{margin-top:32px;padding-top:10px;border-top:1px solid #e5e7eb;color:#9ca3af;font-size:11px}
 </style></head><body>
-<header><div><h1>${e(statement.company)}</h1><div class="sub">Payslip</div><div class="sub">${e(statement.period)}</div></div>
-<dl>${meta.map(([k, v]) => `<dt>${e(k)}</dt><dd>${e(v)}</dd>`).join('')}</dl></header>
-<table><tbody>${rowsHtml(statement)}</tbody></table>
-<footer>${e(statement.issued)}</footer>
+<header><div><h1>${e(page.company)}</h1><div class="sub">${e(page.kind)}</div><div class="sub">${e(page.period)}</div></div>
+<dl>${page.meta.map(([k, v]) => `<dt>${e(k)}</dt><dd>${e(v)}</dd>`).join('')}</dl></header>
+<table><tbody>${page.rowsHtml}</tbody></table>${page.afterHtml ?? ''}
+<footer>${e(page.issued)}</footer>
 </body></html>`;
+}
+
+export function buildPayslipHtml(statement: PayslipStatement): string {
+  const meta: [string, string][] = [
+    ['Employee', statement.employee],
+    ['Pay period', statement.period],
+    ['Pay date', statement.payDate],
+    ['Status', statement.status],
+  ];
+  if (statement.runNumber) meta.push(['Payroll run', statement.runNumber]);
+  return statementPageHtml({ ...statement, kind: 'Payslip', meta, rowsHtml: rowsHtml(statement) });
 }

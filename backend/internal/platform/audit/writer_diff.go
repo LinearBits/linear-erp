@@ -113,6 +113,8 @@ var privateFieldsByEntity = map[string]map[string]bool{
 	"employeesalarycomponent": fieldSet(payAmountFields),
 	"payslip":                 fieldSet(payAmountFields),
 	"payslipline":             fieldSet(payAmountFields),
+	"finalsettlement":         fieldSet([]string{"month_pay", "day_pay", "total_pay", "total_deductions"}),
+	"finalsettlementline":     fieldSet(payAmountFields),
 }
 
 func fieldSet(fields []string) map[string]bool {

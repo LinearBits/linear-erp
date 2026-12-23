@@ -73,7 +73,7 @@ func newPayrollFlow(t *testing.T) *payrollFlow {
 	t.Cleanup(func() {
 		bg := context.Background()
 		for _, table := range []string{
-			"employee_loan_entries", "employee_loans", "payroll_payments", "payroll_pay_items", "payroll_remittances", "payroll_liabilities", "payroll_leave_days", "payroll_paid_days", "system_settings", "entity_revisions", "transaction_ledgers", "journals",
+			"final_settlement_lines", "final_settlements", "leave_balance_adjustments", "leave_balances", "employee_loan_entries", "employee_loans", "payroll_payments", "payroll_pay_items", "payroll_remittances", "payroll_liabilities", "payroll_leave_days", "payroll_paid_days", "system_settings", "entity_revisions", "transaction_ledgers", "journals",
 			"payslip_lines", "timesheet_entries", "timesheets", "attendance", "payslips", "payroll_runs", "leave_requests", "leave_types",
 			"employee_salary_components", "salary_components", "company_holidays", "payroll_tax_brackets", "employees", "users",
 			"posting_accounts", "chart_of_accounts", "event_outbox", "audit_logs",
@@ -99,6 +99,7 @@ func newPayrollFlow(t *testing.T) *payrollFlow {
 	people := hrservice.NewService(deps)
 	deps.Registry.Register(plugincaps.CapHRCalendar, people.(plugincaps.HRCalendarPort))
 	deps.Registry.Register(plugincaps.CapHRAttendance, people.(plugincaps.HRAttendancePort))
+	deps.Registry.Register(plugincaps.CapHRLeaving, people.(plugincaps.HRLeavingPort))
 	f.deps, f.people = deps, people
 	crud.Register("Employee", people.Employees())
 	crud.Register("Attendance", people.Attendance())

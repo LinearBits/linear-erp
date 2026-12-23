@@ -121,6 +121,8 @@ type Settings struct {
 	HourlyHolidayPay   string
 	// StaffLoanRequests lets staff ask for a salary advance or loan themselves.
 	StaffLoanRequests bool
+
+	Leaving
 }
 
 // Defaults are the settings of a company that never saved any; they are how
@@ -135,6 +137,7 @@ func Defaults() Settings {
 		OvertimeMultiplier:   1.5,
 		StandardDailyHours:   8,
 		HourlyHolidayPay:     HolidayPayOff,
+		Leaving:              leavingDefaults(),
 	}
 }
 
@@ -219,6 +222,8 @@ func (s *Settings) apply(category, key string, value any) {
 		s.HourlyHolidayPay = value.(string)
 	case KeyStaffLoanRequests:
 		s.StaffLoanRequests = value.(bool)
+	default:
+		s.Leaving.apply(key, value)
 	}
 }
 
@@ -230,6 +235,9 @@ func CategoryOf(key string) string {
 		return CategoryHR
 	case KeyPayDay, KeyUnpaidLeaveDayBasis, KeyOvertimeEnabled, KeyOvertimeAfterHours, KeyOvertimeMultiplier,
 		KeyEnforcePayPeriod, KeyStandardDailyHours, KeyHourlyHolidayPay, KeyStaffLoanRequests:
+		return CategoryPayroll
+	}
+	if isLeavingKey(key) {
 		return CategoryPayroll
 	}
 	return ""
@@ -282,6 +290,9 @@ func Validate(key string, value any) error {
 			return apperr.Validation("holiday pay for hourly staff must be off, when_not_worked or always")
 		}
 	default:
+		if isLeavingKey(key) {
+			return validateLeaving(key, value)
+		}
 		return apperr.Validation(fmt.Sprintf("%q is not an HR or payroll setting", key))
 	}
 	return nil
@@ -418,6 +429,8 @@ func dataType(value any) string {
 		return "boolean"
 	case string:
 		return "string"
+	case []ServiceTier, []ShareTier:
+		return "json"
 	}
 	return "number"
 }

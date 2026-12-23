@@ -142,3 +142,39 @@ func (s *DefaultService) CloseEmployeeAccess(ctx context.Context, req types.Empl
 	}
 	return out, nil
 }
+
+// refuseSettledDates keeps the hire date and the last working day while a
+// final settlement worked out from them waits to be paid: moved, it would pay
+// leave and years of service for the wrong time.
+func (s *DefaultService) refuseSettledDates(ctx context.Context, id string, merged map[string]any) error {
+	if s.deps.DB == nil {
+		return nil
+	}
+	stored, err := s.employees.Get(ctx, id)
+	if err != nil {
+		return err
+	}
+	same := true
+	for _, field := range []string{"hire_date", "termination_date"} {
+		was, had := mapDate(stored, field)
+		is, has := mapDate(merged, field)
+		same = same && had == has && was.Equal(is)
+	}
+	if same {
+		return nil
+	}
+	var waiting bool
+	if err := db.Querier(ctx, s.deps.DB).QueryRow(ctx, `
+		SELECT EXISTS (
+			SELECT 1 FROM final_settlements f
+			JOIN payroll_pay_items i ON i.tenant_id = f.tenant_id AND i.company_id = f.company_id
+				AND i.source_type = 'final_settlement' AND i.source_id = f.id AND i.split_from_id IS NULL AND i.status = 'approved'
+			WHERE f.tenant_id = $1::uuid AND f.company_id = $2 AND f.employee_id = $3 AND f.status = 'approved')`,
+		conv.AsString(stored["tenant_id"]), conv.AsString(stored["company_id"]), id).Scan(&waiting); err != nil {
+		return err
+	}
+	if waiting {
+		return apperr.Conflict("an approved final settlement was worked out from these dates; cancel it first, then change them")
+	}
+	return nil
+}

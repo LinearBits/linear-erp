@@ -9,6 +9,7 @@ describe('payroll module', () => {
       'payments',
       'pay-items',
       'loans',
+      'settlements',
       'salary-components',
       'salary-assignments',
       'tax-brackets',

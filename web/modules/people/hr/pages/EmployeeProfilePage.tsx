@@ -264,6 +264,7 @@ function Profile({ id }: { readonly id: string }) {
             name={name}
             today={today}
             canCloseAccess={can('employees:edit')}
+            canSettle={can('payroll_runs:view')}
             onChanged={refresh}
           />
 

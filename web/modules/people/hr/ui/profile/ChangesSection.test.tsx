@@ -140,20 +140,26 @@ describe('somebody working their notice', () => {
   it('can have their access closed at once', async () => {
     const changed = vi.fn();
     render(
-      <ProfileBanner
-        record={{
-          ...record,
-          employment_status: 'active',
-          leaving_status: 'resigned',
-          termination_date: '2030-01-31',
-        }}
-        name="Mona"
-        today="2030-01-10"
-        canCloseAccess
-        onChanged={changed}
-      />,
+      <MemoryRouter>
+        <ProfileBanner
+          record={{
+            ...record,
+            employment_status: 'active',
+            leaving_status: 'resigned',
+            termination_date: '2030-01-31',
+          }}
+          name="Mona"
+          today="2030-01-10"
+          canCloseAccess
+          canSettle
+          onChanged={changed}
+        />
+      </MemoryRouter>,
     );
     expect(screen.getByText('Resigned, working notice')).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Final settlement' }).getAttribute('href')).toContain(
+      'employee=e1',
+    );
     fireEvent.click(screen.getByRole('button', { name: 'Close access now' }));
     const buttons = await screen.findAllByRole('button', { name: 'Close access now' });
     fireEvent.click(buttons[buttons.length - 1] as HTMLElement);

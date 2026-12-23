@@ -53,6 +53,18 @@ afterEach(() => {
 });
 
 describe('CalculateRunForm', () => {
+  it('opens on the final pay of the person a settlement links to', () => {
+    state.leavers = [{ id: 'e-1', full_name: 'Mona Ali', termination_date: '2026-06-10' }];
+    render(
+      <MemoryRouter initialEntries={['/erp/payroll/run?final=e-1&day=2026-06-10']}>
+        <CalculateRunForm companyId="co-1" runs={[]} />
+      </MemoryRouter>,
+    );
+    expect(screen.getByLabelText(/^Period start/)).toHaveProperty('value', '2026-06-01');
+    expect(screen.getByLabelText(/^Period end/)).toHaveProperty('value', '2026-06-30');
+    expect(screen.getByRole('checkbox', { name: /Mona Ali/ })).toHaveProperty('checked', true);
+  });
+
   it('pays only the chosen people who left', async () => {
     state.leavers = [
       { id: 'e-1', full_name: 'Mona Ali', termination_date: '2026-06-10' },

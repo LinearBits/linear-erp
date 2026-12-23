@@ -136,6 +136,24 @@ func PluginSpec() entityplugin.Spec {
 			},
 			// What was paid out and came back on a loan, written with its journals.
 			{Name: EntityEmployeeLoanEntry, Table: "employee_loan_entries", PolicyFlags: pluginkit.FlagStandardIsolation, AllowedFilterFields: []string{"loan_id", "entry_type", "payroll_run_id"}, AllowedSortFields: []string{"entry_date"}, ReadOnly: true},
+			// What leavers are owed besides their last salary, written by the
+			// final settlement functions.
+			{
+				Name:                EntityFinalSettlement,
+				Table:               "final_settlements",
+				PolicyFlags:         pluginkit.FlagStandardIsolation,
+				AllowedFilterFields: []string{"employee_id", "status", "last_day", "leaving_as"},
+				AllowedSortFields:   []string{"last_day", "total_pay", "prepared_at"},
+				AllowedStatuses:     []string{SettlementDraft, SettlementApproved, SettlementCancelled},
+				DefaultStatus:       SettlementDraft,
+				Transitions: []pluginkit.StatusTransition{
+					{From: SettlementDraft, To: SettlementApproved},
+					{From: SettlementDraft, To: SettlementCancelled},
+					{From: SettlementApproved, To: SettlementCancelled},
+				},
+				ReadOnly: true,
+			},
+			{Name: EntityFinalSettlementLine, Table: "final_settlement_lines", PolicyFlags: pluginkit.FlagStandardIsolation, AllowedFilterFields: []string{"settlement_id"}, AllowedSortFields: []string{"sort_order"}, ReadOnly: true},
 			{
 				Name:                EntityPayrollTaxBracket,
 				Table:               "payroll_tax_brackets",
@@ -149,7 +167,7 @@ func PluginSpec() entityplugin.Spec {
 		Permissions: []entityplugin.PermissionSpec{
 			{Resource: "payrollrun", Actions: []string{"view", "create", "approve", "edit"}},
 		},
-		Requires: []pluginkit.Capability{plugincaps.CapAuthorization, plugincaps.CapHRCalendar},
+		Requires: []pluginkit.Capability{plugincaps.CapAuthorization, plugincaps.CapHRCalendar, plugincaps.CapHRLeaving},
 		Uses:     []pluginkit.Capability{plugincaps.CapFinancePost},
 		// payroll.payslips tells the kernel's notifications who a run paid.
 		Provides: []pluginkit.Capability{plugincaps.CapPayrollPayslips},
@@ -183,6 +201,10 @@ func PluginSpec() entityplugin.Spec {
 			"recordEmployeeLoanRepayment",
 			"writeOffEmployeeLoan",
 			"reverseEmployeeLoanEntry",
+			"getFinalSettlement",
+			"prepareFinalSettlement",
+			"approveFinalSettlement",
+			"cancelFinalSettlement",
 			"getMyLoans",
 			"requestMyLoan",
 			"withdrawMyLoanRequest",

@@ -53,12 +53,14 @@ var outboundPayrollKeys = map[string]bool{
 	"employerbenefitcontribution": true, "employercontributions": true,
 	"amount": true, "rate": true, "maxbase": true,
 	"principal": true, "installmentamount": true, "outstanding": true,
+	"monthpay": true, "daypay": true, "totalpay": true,
 }
 
 var outboundPayrollEntities = map[string]bool{
 	"payslip": true, "payrollrun": true, "payslipline": true, "salarycomponent": true,
 	"employeesalarycomponent": true, "payrollliability": true, "payrollremittance": true, "payrollpayment": true, "employeeloan": true, "employeeloanentry": true,
 	"payrollleaveday": true, "payrollpaidday": true, "payrolltaxbracket": true, "payrollpayitem": true,
+	"finalsettlement": true, "finalsettlementline": true,
 }
 
 var outboundEmployeeKeys = func() map[string]bool {

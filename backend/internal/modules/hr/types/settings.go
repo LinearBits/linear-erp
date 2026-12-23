@@ -1,5 +1,7 @@
 package types
 
+import "github.com/LinearBits/linear-erp/internal/platform/hrsettings"
+
 // HRSettings is the company's HR & payroll settings page (getHRSettings):
 // every value as the server applies it, defaults filled in.
 type HRSettings struct {
@@ -35,6 +37,16 @@ type HRSettings struct {
 	HourlyHolidayPay    string  `json:"hourly_holiday_pay"`
 	StaffLoanRequests   bool    `json:"staff_loan_requests"`
 
+	// Leavers (final settlements).
+	LeavingMonthDays           float64                  `json:"leaving_month_days"`
+	LeavingLeaveTaxable        bool                     `json:"leaving_leave_taxable"`
+	EndOfServiceTiers          []hrsettings.ServiceTier `json:"end_of_service_tiers"`
+	EndOfServiceResignedTiers  []hrsettings.ShareTier   `json:"end_of_service_resigned_tiers"`
+	EndOfServiceMinYears       float64                  `json:"end_of_service_min_years"`
+	EndOfServiceMaxMonths      float64                  `json:"end_of_service_max_months"`
+	EndOfServiceWholeYearsOnly bool                     `json:"end_of_service_whole_years"`
+	EndOfServiceTaxable        bool                     `json:"end_of_service_taxable"`
+
 	// Shown, edited on the company profile.
 	Timezone string `json:"timezone"`
 	Currency string `json:"currency"`
@@ -66,6 +78,15 @@ type UpdateHRSettingsRequest struct {
 	StandardDailyHours  *float64 `json:"standard_daily_hours,omitempty"`
 	HourlyHolidayPay    *string  `json:"hourly_holiday_pay,omitempty"`
 	StaffLoanRequests   *bool    `json:"staff_loan_requests,omitempty"`
+
+	LeavingMonthDays           *float64                  `json:"leaving_month_days,omitempty"`
+	LeavingLeaveTaxable        *bool                     `json:"leaving_leave_taxable,omitempty"`
+	EndOfServiceTiers          *[]hrsettings.ServiceTier `json:"end_of_service_tiers,omitempty"`
+	EndOfServiceResignedTiers  *[]hrsettings.ShareTier   `json:"end_of_service_resigned_tiers,omitempty"`
+	EndOfServiceMinYears       *float64                  `json:"end_of_service_min_years,omitempty"`
+	EndOfServiceMaxMonths      *float64                  `json:"end_of_service_max_months,omitempty"`
+	EndOfServiceWholeYearsOnly *bool                     `json:"end_of_service_whole_years,omitempty"`
+	EndOfServiceTaxable        *bool                     `json:"end_of_service_taxable,omitempty"`
 }
 
 // GetHRSettingsRequest reads the caller's company settings.

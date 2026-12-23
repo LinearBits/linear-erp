@@ -118,6 +118,13 @@ export const salaryComponentsSurface = defineEntitySurface({
       column: false,
       hint: 'Deductions only: reduces taxable pay.',
     },
+    {
+      key: 'counts_for_leaving',
+      label: 'Counts for leavers',
+      type: 'boolean',
+      column: false,
+      hint: 'Earnings only: part of the pay that unused leave and end of service are worked out from.',
+    },
     { key: 'description', label: 'Description', type: 'longtext', column: false },
   ],
 });
