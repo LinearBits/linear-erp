@@ -31,7 +31,11 @@ type sentEmail struct{ to, subject, html string }
 type noticeMailer struct {
 	mu   sync.Mutex
 	down bool
-	sent []sentEmail
+	// gone is an address that does not exist, and limit what the installation
+	// answers when the workspace sent enough today.
+	gone  string
+	limit error
+	sent  []sentEmail
 }
 
 func (m *noticeMailer) Available() bool { return true }
@@ -41,6 +45,12 @@ func (m *noticeMailer) Send(_ context.Context, to, subject, html string) error {
 	defer m.mu.Unlock()
 	if m.down {
 		return errors.New("mail server is down")
+	}
+	if m.limit != nil {
+		return m.limit
+	}
+	if m.gone != "" && to == m.gone {
+		return platformemail.Permanent(errors.New("550 no such user"))
 	}
 	m.sent = append(m.sent, sentEmail{to, subject, html})
 	return nil
@@ -187,6 +197,36 @@ func TestCollectionNoticeIsSentOnceAndKept(t *testing.T) {
 	require.Empty(t, other.mustCall("getCollectionHistory", map[string]any{"customer_id": customer})["notices"])
 	b.onlyTenantRows("collection_notices", other.tenantID)
 	require.Equal(t, 3, mailer.count())
+}
+
+// A reminder that reached one of two addresses is kept as sent to that one.
+func TestCollectionNoticeNamesWhoItDidNotReach(t *testing.T) {
+	b, mailer, customer := newCollectionBooks(t, permissiveIntegrationAuthPort{})
+	mailer.gone = "old@bakery.example"
+	notice := b.mustCall("sendCollectionNotice", map[string]any{"customer_id": customer, "stage": "final_notice", "to": "ap@bakery.example; old@bakery.example"})
+	require.Equal(t, "ap@bakery.example", notice["to_email"])
+	require.Equal(t, "old@bakery.example", notice["not_delivered"])
+	kept := b.mustCall("getCollectionHistory", map[string]any{"customer_id": customer})["notices"].([]any)
+	require.Equal(t, "ap@bakery.example", kept[0].(map[string]any)["to_email"])
+}
+
+// Days on which the workspace had sent all the mail it may cost a reminder none
+// of its tries.
+func TestAutomaticReminderWaitsForTheDailyLimit(t *testing.T) {
+	b, mailer, _ := newCollectionBooks(t, permissiveIntegrationAuthPort{})
+	b.collectionSetting("automatic_reminders", "true")
+	today := time.Now().UTC().Truncate(24 * time.Hour).Add(10 * time.Hour)
+	mailer.limit = &platformemail.Refusal{Reason: "Your workspace reached the 5 emails it may send in a day.", Again: today.AddDate(0, 0, 1)}
+	for day := range 5 {
+		if _, err := b.fin.SendDueReminders(context.Background(), b.tenantID, b.companyID, today.AddDate(0, 0, day)); err == nil {
+			t.Fatal("a mail that did not leave was reported as sent")
+		}
+	}
+	mailer.limit = nil
+	sent, err := b.fin.SendDueReminders(context.Background(), b.tenantID, b.companyID, today.AddDate(0, 0, 5))
+	b.must("the next day", err)
+	require.Equal(t, 1, sent)
+	require.True(t, strings.HasPrefix(mailer.sent[0].subject, "Payment reminder from "), mailer.sent[0].subject)
 }
 
 // Automatic reminders are off until the company asks for them. Then each stage

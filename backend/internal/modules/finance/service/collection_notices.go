@@ -2,6 +2,7 @@ package service
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log/slog"
 	"slices"
@@ -318,11 +319,16 @@ func (s *DefaultService) deliverNotice(ctx context.Context, company *collectionC
 	notice.Status = types.NoticeSent
 	if len(reached) == 0 {
 		notice.Status = types.NoticeFailed
+	} else {
+		notice.ToEmail = strings.Join(reached, ", ")
+		notice.NotDelivered = strings.Join(slices.DeleteFunc(addresses, func(address string) bool { return slices.Contains(reached, address) }), ", ")
 	}
+	var refusal *email.Refusal
+	putOff := notice.Status == types.NoticeFailed && errors.As(sendErr, &refusal) && !refusal.Again.IsZero()
 	// The caller going away does not undo the email.
 	kept := context.WithoutCancel(ctx)
 	if err := s.withTx(kept, func(ctx context.Context, _ db.Tx) error {
-		if err := s.financeRepo.FinishCollectionNotice(ctx, company.TenantID, company.CompanyID, notice.ID, notice.Status); err != nil {
+		if err := s.financeRepo.FinishCollectionNotice(ctx, company.TenantID, company.CompanyID, notice.ID, notice.Status, notice.ToEmail, putOff); err != nil {
 			return err
 		}
 		return s.recordAudit(ctx, company.TenantID, company.CompanyID, "customer", notice.CustomerID, "collection_notice_"+notice.Status, map[string]any{

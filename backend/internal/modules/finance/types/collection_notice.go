@@ -16,26 +16,29 @@ const (
 
 // CollectionNotice is one reminder emailed to a customer about late payment.
 type CollectionNotice struct {
-	ID              string     `json:"id"`
-	TenantID        string     `json:"-"`
-	CompanyID       string     `json:"-"`
-	CustomerID      string     `json:"customer_id"`
-	Stage           string     `json:"stage"`
-	OldestInvoiceID string     `json:"oldest_invoice_id"`
-	InvoiceIDs      []string   `json:"invoice_ids"`
-	DaysOverdue     int        `json:"days_overdue"`
-	Amount          float64    `json:"amount"`
-	ToEmail         string     `json:"to_email"`
-	Subject         string     `json:"subject"`
-	Message         string     `json:"message"`
-	Automatic       bool       `json:"automatic"`
-	Status          string     `json:"status"`
-	DedupeKey       string     `json:"-"`
-	Attempts        int        `json:"attempts"`
-	SentAt          *time.Time `json:"sent_at,omitempty"`
-	CreatedAt       time.Time  `json:"created_at"`
-	UpdatedAt       time.Time  `json:"updated_at"`
-	CreatedByID     string     `json:"-"`
+	ID              string   `json:"id"`
+	TenantID        string   `json:"-"`
+	CompanyID       string   `json:"-"`
+	CustomerID      string   `json:"customer_id"`
+	Stage           string   `json:"stage"`
+	OldestInvoiceID string   `json:"oldest_invoice_id"`
+	InvoiceIDs      []string `json:"invoice_ids"`
+	DaysOverdue     int      `json:"days_overdue"`
+	Amount          float64  `json:"amount"`
+	ToEmail         string   `json:"to_email"`
+	// NotDelivered are the addresses a sent notice did not reach. It is said
+	// once, in answer to the send.
+	NotDelivered string     `json:"not_delivered,omitempty"`
+	Subject      string     `json:"subject"`
+	Message      string     `json:"message"`
+	Automatic    bool       `json:"automatic"`
+	Status       string     `json:"status"`
+	DedupeKey    string     `json:"-"`
+	Attempts     int        `json:"attempts"`
+	SentAt       *time.Time `json:"sent_at,omitempty"`
+	CreatedAt    time.Time  `json:"created_at"`
+	UpdatedAt    time.Time  `json:"updated_at"`
+	CreatedByID  string     `json:"-"`
 }
 
 // CollectionNoticeRequest is the payload of previewCollectionNotice (customer

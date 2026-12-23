@@ -20,8 +20,9 @@ type CollectionNoticeRepository interface {
 	// SaveCollectionNotice writes the notice, or writes over the one already
 	// kept under its dedupe key and counts the attempt.
 	SaveCollectionNotice(ctx context.Context, notice *types.CollectionNotice) error
-	// FinishCollectionNotice says whether the email left.
-	FinishCollectionNotice(ctx context.Context, tenantID, companyID, id, status string) error
+	// FinishCollectionNotice says whether the email left, and to whom. With
+	// free, a try that failed is not counted.
+	FinishCollectionNotice(ctx context.Context, tenantID, companyID, id, status, to string, free bool) error
 	// CollectionNotices lists up to perCustomer notices of each customer,
 	// newest first; sentOnly leaves out the ones that did not go.
 	CollectionNotices(ctx context.Context, tenantID, companyID string, customerIDs []string, perCustomer int, sentOnly bool) ([]types.CollectionNotice, error)
@@ -84,13 +85,14 @@ func (r *PostgresRepository) SaveCollectionNotice(ctx context.Context, n *types.
 	).Scan(&n.ID, &n.Attempts, &n.CreatedAt, &n.UpdatedAt)
 }
 
-func (r *PostgresRepository) FinishCollectionNotice(ctx context.Context, tenantID, companyID, id, status string) error {
+func (r *PostgresRepository) FinishCollectionNotice(ctx context.Context, tenantID, companyID, id, status, to string, free bool) error {
 	if err := r.ResolveScope(ctx, &tenantID, &companyID); err != nil {
 		return err
 	}
 	_, err := r.Querier(ctx).Exec(ctx, `
-		UPDATE collection_notices SET status = $4, sent_at = CASE WHEN $4 = 'sent' THEN now() END, updated_at = now()
-		WHERE tenant_id = $1::uuid AND company_id = $2 AND id = $3`, tenantID, companyID, id, status)
+		UPDATE collection_notices SET status = $4, sent_at = CASE WHEN $4 = 'sent' THEN now() END, updated_at = now(),
+			to_email = $5, attempts = attempts - CASE WHEN $6 THEN 1 ELSE 0 END
+		WHERE tenant_id = $1::uuid AND company_id = $2 AND id = $3`, tenantID, companyID, id, status, to, free)
 	return err
 }
 

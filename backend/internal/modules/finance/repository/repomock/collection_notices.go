@@ -22,7 +22,7 @@ func (collectionNoticesNoOp) SaveCollectionNotice(context.Context, *financetypes
 	return nil
 }
 
-func (collectionNoticesNoOp) FinishCollectionNotice(context.Context, string, string, string, string) error {
+func (collectionNoticesNoOp) FinishCollectionNotice(context.Context, string, string, string, string, string, bool) error {
 	return nil
 }
 
