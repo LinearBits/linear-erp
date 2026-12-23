@@ -65,7 +65,7 @@ func clearDeliveredGoods(doc map[string]any) error {
 // delivery first, with their serial numbers and batches. Inventory ships only
 // the rest (IssueInvoiceStock), so the goods leave stock once whichever came
 // first. A line that ships nothing itself names the warehouse its goods left
-// from, which decides its cost center and where a credit note returns them.
+// from, the first of several, which decides its cost center.
 func (s *DefaultService) stampDeliveredGoods(ctx context.Context, order, doc map[string]any, billed [][]orderbilling.Line) error {
 	open, err := s.unbilledDeliveries(ctx, order, billed)
 	if err != nil || len(open) == 0 {

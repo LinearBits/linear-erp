@@ -10,8 +10,8 @@ import (
 
 func TestTakeReturnedLots(t *testing.T) {
 	lamp, phone, milk := bundleKey("lamp", ""), bundleKey("phone", ""), bundleKey("milk", "")
-	lots := func() []*returnedLot {
-		return []*returnedLot{
+	lots := func() []*stockLot {
+		return []*stockLot{
 			{key: lamp, warehouse: "north", left: 2}, {key: lamp, warehouse: "south", left: 3},
 			{key: phone, warehouse: "north", serials: []string{"A", "B"}, left: 2}, {key: phone, warehouse: "south", serials: []string{"C"}, left: 1},
 			{key: milk, warehouse: "north", batch: "M1", left: 2}, {key: milk, warehouse: "north", batch: "M2", left: 4},

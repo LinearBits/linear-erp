@@ -11,7 +11,6 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/LinearBits/linear-erp/internal/modules/inventory/types"
-	"github.com/LinearBits/linear-erp/internal/pkg/conv"
 	"github.com/LinearBits/linear-erp/internal/pkg/money"
 	"github.com/LinearBits/linear-erp/internal/pkg/orderbilling"
 	"github.com/LinearBits/linear-erp/internal/platform/db"
@@ -29,9 +28,9 @@ import (
 
 const stockAdjustmentReversalReference = "stock_adjustment_reversal"
 
-// returnedLot is what one movement of the document put in one place: a batch
+// stockLot is what one movement of a document carried through one place: a batch
 // of it, or its serial numbers, or untracked units.
-type returnedLot struct {
+type stockLot struct {
 	key       string
 	warehouse string
 	batch     string
@@ -106,7 +105,7 @@ func (s *DefaultService) TakeOutReturnedGoods(ctx context.Context, req plugincap
 }
 
 // returnedLots are what the document put in stock.
-func (s *DefaultService) returnedLots(ctx context.Context, scope tenant.ResolvedScope, documentID string) ([]*returnedLot, error) {
+func (s *DefaultService) returnedLots(ctx context.Context, scope tenant.ResolvedScope, documentID string) ([]*stockLot, error) {
 	filters := pagination.SkipTotal(map[string]any{
 		"tenant_id": scope.TenantID, "company_id": scope.CompanyID,
 		"reference_id": documentID, "movement_type": "return_restock",
@@ -118,44 +117,19 @@ func (s *DefaultService) returnedLots(ctx context.Context, scope tenant.Resolved
 	if err != nil {
 		return nil, fmt.Errorf("list the returned goods: %w", err)
 	}
-	ids := make([]string, 0, len(moves))
-	for _, m := range moves {
-		ids = append(ids, conv.AsString(m["id"]))
-	}
-	batches, err := movementBatches(ctx, scope, ids)
-	if err != nil {
-		return nil, err
-	}
-	var lots []*returnedLot
-	for _, m := range moves {
-		lot := returnedLot{
-			key:       bundleKey(conv.AsString(m["product_id"]), conv.AsString(m["product_variant_id"])),
-			warehouse: conv.AsString(m["warehouse_id"]),
-			serials:   splitMovementSerials(m["serial_number"]),
-			left:      math.Abs(conv.ToFloat64(m["quantity"])),
-		}
-		for _, b := range batches[conv.AsString(m["id"])] {
-			part := lot
-			part.batch, part.left = b.BatchNumber, b.Quantity
-			lots = append(lots, &part)
-		}
-		if len(batches[conv.AsString(m["id"])]) == 0 {
-			lots = append(lots, &lot)
-		}
-	}
-	return lots, nil
+	return movementLots(ctx, scope, moves)
 }
 
 // returnedGoodsParts is the line itself, or the parts of the bundle it names
 // as the document brought them back. A product the document put no stock in for
 // (a service, a product stock is not kept of) has nothing to take out.
-func (s *DefaultService) returnedGoodsParts(ctx context.Context, scope tenant.ResolvedScope, documentID string, line plugincaps.ReturnedGoodsLine, lots []*returnedLot) ([]plugincaps.ReturnedGoodsLine, error) {
+func (s *DefaultService) returnedGoodsParts(ctx context.Context, scope tenant.ResolvedScope, documentID string, line plugincaps.ReturnedGoodsLine, lots []*stockLot) ([]plugincaps.ReturnedGoodsLine, error) {
 	if !(line.Quantity > 0) || math.IsInf(line.Quantity, 0) {
 		return nil, apperr.Validation("returned goods need a quantity greater than zero")
 	}
 	came := func(productID, variantID string) bool {
 		key := bundleKey(productID, variantID)
-		return slices.ContainsFunc(lots, func(l *returnedLot) bool { return l.key == key })
+		return slices.ContainsFunc(lots, func(l *stockLot) bool { return l.key == key })
 	}
 	if came(line.ProductID, line.VariantID) {
 		return []plugincaps.ReturnedGoodsLine{line}, nil
@@ -183,10 +157,10 @@ func (s *DefaultService) returnedGoodsParts(ctx context.Context, scope tenant.Re
 
 // takeReturnedLots takes a line's units out of the lots: the serial numbers or
 // batches it names, else what is left in the order it came in.
-func takeReturnedLots(lots []*returnedLot, line plugincaps.ReturnedGoodsLine) ([]takenLot, error) {
+func takeReturnedLots(lots []*stockLot, line plugincaps.ReturnedGoodsLine) ([]takenLot, error) {
 	key := bundleKey(line.ProductID, line.VariantID)
 	var out []takenLot
-	take := func(lot *returnedLot, quantity float64, serial string) {
+	take := func(lot *stockLot, quantity float64, serial string) {
 		lot.left = money.Round(lot.left-quantity, money.MaxDecimals)
 		at := slices.IndexFunc(out, func(t takenLot) bool { return t.warehouse == lot.warehouse && t.batch == lot.batch })
 		if at < 0 {
@@ -199,7 +173,7 @@ func takeReturnedLots(lots []*returnedLot, line plugincaps.ReturnedGoodsLine) ([
 			out[at].serials = append(out[at].serials, serial)
 		}
 	}
-	fill := func(need float64, fits func(*returnedLot) bool) float64 {
+	fill := func(need float64, fits func(*stockLot) bool) float64 {
 		for _, lot := range lots {
 			if lot.key != key || !fits(lot) {
 				continue
@@ -217,7 +191,7 @@ func takeReturnedLots(lots []*returnedLot, line plugincaps.ReturnedGoodsLine) ([
 			return nil, apperr.Validation("name one serial number for each unit taken out")
 		}
 		for _, sn := range line.SerialNumbers {
-			at := slices.IndexFunc(lots, func(l *returnedLot) bool { return l.key == key && slices.Contains(l.serials, sn) })
+			at := slices.IndexFunc(lots, func(l *stockLot) bool { return l.key == key && slices.Contains(l.serials, sn) })
 			if at < 0 {
 				return nil, apperr.Validation("serial number " + sn + " did not come back on this return")
 			}
@@ -227,7 +201,7 @@ func takeReturnedLots(lots []*returnedLot, line plugincaps.ReturnedGoodsLine) ([
 		named := 0.0
 		for _, b := range line.Batches {
 			named += b.Quantity
-			if fill(b.Quantity, func(l *returnedLot) bool { return l.batch == b.BatchNumber }) > trackingEpsilon {
+			if fill(b.Quantity, func(l *stockLot) bool { return l.batch == b.BatchNumber }) > trackingEpsilon {
 				return nil, apperr.Validation(fmt.Sprintf("less than %s of batch %s came back on this return", orderbilling.FormatQuantity(b.Quantity), b.BatchNumber))
 			}
 		}
@@ -235,10 +209,10 @@ func takeReturnedLots(lots []*returnedLot, line plugincaps.ReturnedGoodsLine) ([
 			return nil, apperr.Validation("the batches taken out must add up to the quantity")
 		}
 	default:
-		if slices.ContainsFunc(lots, func(l *returnedLot) bool { return l.key == key && len(l.serials) > 0 }) {
+		if slices.ContainsFunc(lots, func(l *stockLot) bool { return l.key == key && len(l.serials) > 0 }) {
 			return nil, apperr.Validation("choose the serial numbers taken out")
 		}
-		if fill(line.Quantity, func(*returnedLot) bool { return true }) > trackingEpsilon {
+		if fill(line.Quantity, func(*stockLot) bool { return true }) > trackingEpsilon {
 			return nil, apperr.Validation(fmt.Sprintf("less than %s came back in stock on this return", orderbilling.FormatQuantity(line.Quantity)))
 		}
 	}
