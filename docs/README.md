@@ -10,6 +10,7 @@ Every document in this repository, grouped by what you want to do.
 | [Architecture](ARCHITECTURE.md) | Understand the runtime contract, suites, tenancy, web layers and checks |
 | [Development](DEVELOPMENT.md) | Set up a workspace, run tests, add a module or link the ERP into a backend |
 | [Configuration](CONFIGURATION.md) | Look up a setting or a startup error |
+| [December 2026 upgrade](UPGRADE_2026_12.md) | Deploy this release to a server that already has workspaces |
 
 ## Work on a part of the suite
 
