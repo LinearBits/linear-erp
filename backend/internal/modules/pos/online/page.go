@@ -52,8 +52,10 @@ const (
 
 var errNoPage = apperr.NotFoundMsg("This ordering page is not available.")
 
-// Kitchen is what the till's kitchen tickets do for an online order.
-type Kitchen interface {
+// Till is what the point of sale does for an online order: it says who runs a
+// till session, and makes the kitchen tickets.
+type Till interface {
+	AuthorizeSaleSession(ctx context.Context, sessionID string, queuedAt *time.Time) (plugincaps.SaleSession, error)
 	FireKitchenTicket(ctx context.Context, req posservice.FireKitchenTicketRequest) (map[string]any, error)
 	UpdateKitchenTicketStatus(ctx context.Context, req posservice.KitchenTicketStatusRequest) (map[string]any, error)
 }
@@ -61,16 +63,16 @@ type Kitchen interface {
 // Service is the ordering page and the orders it took.
 type Service struct {
 	deps      pluginkit.ServiceDeps
-	kitchen   Kitchen
+	till      Till
 	catalog   plugincaps.CatalogLookupPort
 	inventory plugincaps.InventoryLookupPort
 	quotes    pluginkit.Port[plugincaps.OrderQuotePort]
 }
 
 // New returns the ordering page over deps.
-func New(deps pluginkit.ServiceDeps, kitchen Kitchen) *Service {
+func New(deps pluginkit.ServiceDeps, till Till) *Service {
 	return &Service{
-		deps: deps, kitchen: kitchen,
+		deps: deps, till: till,
 		catalog:   pluginkit.CatalogLookupFromRegistry(deps.Registry),
 		inventory: pluginkit.InventoryLookupFromRegistry(deps.Registry),
 		quotes:    pluginkit.NewPort(deps.Registry, pluginkit.OrderQuotesCapability),

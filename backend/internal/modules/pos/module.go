@@ -26,8 +26,8 @@ type POSModule struct {
 
 func NewModule(svc service.Service, deps pluginkit.ServiceDeps) *POSModule {
 	m := &POSModule{svc: svc, deps: deps}
-	if kitchen, ok := svc.(online.Kitchen); ok {
-		m.online = online.New(deps, kitchen)
+	if till, ok := svc.(online.Till); ok {
+		m.online = online.New(deps, till)
 	}
 	return m
 }
