@@ -411,3 +411,31 @@ func TestRecurringInvoice_KeepsTheCostCenter(t *testing.T) {
 	require.Empty(t, problem)
 	require.Equal(t, []string{center, ""}, booked())
 }
+
+// What repeats an invoice whose revenue is earned over its service period bills
+// the next period, and earns it over that one.
+func TestRecurringInvoice_SpreadsTheNextServicePeriod(t *testing.T) {
+	f := newRecurringFlow(t)
+	seedSaleJournalChart(f.ctx, t, f.owner, f.tenantID, f.company, []saleJournalAccount{{"2300", "Deferred revenue", "liability", "deferred_revenue"}})
+	manager := f.scope("boss", "manager")
+	source := f.invoice("sales", "draft", f.customer("boss"))
+	f.exec(`UPDATE invoices SET invoice_date = '2026-02-10', revenue_recognition = 'deferred', service_period_start = '2026-02-01', service_period_end = '2027-01-31' WHERE id = $1`, source)
+	code, out := f.call(manager, "makeInvoiceRecurring", map[string]any{"invoice_id": source, "name": "Support", "frequency": "yearly", "next_date": "2027-01-20"})
+	require.Equal(t, http.StatusOK, code, out)
+	id := out["id"].(string)
+	f.run()
+	_, _, problem := f.row(id)
+	require.Empty(t, problem)
+	made := f.made(id)
+	require.Len(t, made, 1)
+	var mode, from, to string
+	require.NoError(t, f.owner.QueryRow(f.ctx, `SELECT COALESCE(revenue_recognition, ''), COALESCE(service_period_start::date::text, ''), COALESCE(service_period_end::date::text, '') FROM invoices WHERE id = $1`, made[0].ID).Scan(&mode, &from, &to))
+	require.Equal(t, []string{"deferred", "2027-02-01", "2028-01-31"}, []string{mode, from, to})
+	var months int
+	var spread, booked float64
+	require.NoError(t, f.owner.QueryRow(f.ctx, `SELECT count(*), COALESCE(SUM(amount), 0)::float8 FROM revenue_schedule_lines WHERE invoice_id = $1`, made[0].ID).Scan(&months, &spread))
+	require.NoError(t, f.owner.QueryRow(f.ctx, `SELECT COALESCE(SUM(l.credit - l.debit), 0)::float8 FROM transaction_ledgers l JOIN chart_of_accounts a ON a.id = l.account_id
+		WHERE l.tenant_id = $1 AND a.account_code = '2300'`, f.tenantID).Scan(&booked))
+	require.Equal(t, []any{12, made[0].Total}, []any{months, spread})
+	require.Equal(t, spread, booked)
+}

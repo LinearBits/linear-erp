@@ -142,7 +142,7 @@ func (s *RecurringInvoices) MakeNextInvoice(ctx context.Context, id string) (mad
 			return apperr.ServiceUnavailable("invoice service is not registered")
 		}
 		payload := recurringInvoicePayload(row, today)
-		if err := s.keepCostCenter(ctx, row, payload); err != nil {
+		if err := s.repeatSource(ctx, row, payload, due); err != nil {
 			return err
 		}
 		invoice, err := creator.Create(ctx, payload)
@@ -194,10 +194,9 @@ func recurringInvoicePayload(row map[string]any, today time.Time) map[string]any
 	return payload
 }
 
-// keepCostCenter books the next invoice where the one it repeats is booked. One
-// that ships from another warehouse since, or whose cost center is closed, is
-// booked as any new invoice is.
-func (s *RecurringInvoices) keepCostCenter(ctx context.Context, row, payload map[string]any) error {
+// repeatSource gives the next invoice what the one it repeats says about its
+// books: the service period its revenue is earned over, and its cost center.
+func (s *RecurringInvoices) repeatSource(ctx context.Context, row, payload map[string]any, due time.Time) error {
 	sourceID := conv.AsString(row["source_invoice_id"])
 	if sourceID == "" {
 		return nil
@@ -206,6 +205,32 @@ func (s *RecurringInvoices) keepCostCenter(ctx context.Context, row, payload map
 	if err != nil && !apperr.IsNotFound(err) {
 		return fmt.Errorf("load the invoice that repeats: %w", err)
 	}
+	if source == nil {
+		return nil
+	}
+	nextServicePeriod(source, payload, conv.AsString(row["frequency"]), due)
+	return s.keepCostCenter(ctx, source, row, payload)
+}
+
+// nextServicePeriod moves the service period of the invoice that repeats on by
+// the whole steps of the schedule between it and the one due.
+func nextServicePeriod(source, payload map[string]any, frequency string, due time.Time) {
+	issued, errIssued := entityplugin.ParseDateOnly(source["invoice_date"], "invoice_date")
+	start, errStart := entityplugin.ParseDateOnly(source["service_period_start"], "service_period_start")
+	end, errEnd := entityplugin.ParseDateOnly(source["service_period_end"], "service_period_end")
+	if errIssued != nil || errStart != nil || errEnd != nil {
+		return
+	}
+	steps := recurringSteps(issued, due, frequency)
+	payload["revenue_recognition"] = source["revenue_recognition"]
+	payload["service_period_start"] = afterRecurringSteps(start, frequency, steps).Format(time.DateOnly)
+	payload["service_period_end"] = afterRecurringSteps(end.AddDate(0, 0, 1), frequency, steps).AddDate(0, 0, -1).Format(time.DateOnly)
+}
+
+// keepCostCenter books the next invoice where the one it repeats is booked. One
+// that ships from another warehouse since, or whose cost center is closed, is
+// booked as any new invoice is.
+func (s *RecurringInvoices) keepCostCenter(ctx context.Context, source, row, payload map[string]any) error {
 	centerID := conv.AsString(source["cost_center_id"])
 	if centerID == "" || conv.AsString(source["warehouse_id"]) != conv.AsString(row["warehouse_id"]) {
 		return nil

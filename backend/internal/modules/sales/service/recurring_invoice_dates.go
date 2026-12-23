@@ -1,6 +1,9 @@
 package service
 
-import "time"
+import (
+	"math"
+	"time"
+)
 
 const (
 	recurringWeekly    = "weekly"
@@ -54,4 +57,25 @@ func recurringDayFrom(day, from time.Time, frequency string, anchor int) time.Ti
 		day = nextRecurringDay(day, frequency, anchor)
 	}
 	return day
+}
+
+// recurringSteps is how many of a schedule's steps lie between two days, to the
+// nearest one and never fewer than one.
+func recurringSteps(from, to time.Time, frequency string) int {
+	days := 7.0
+	if months := recurringMonths[frequency]; months > 0 {
+		days = float64(months) * 365.25 / 12
+	}
+	return max(1, int(math.Round(to.Sub(from).Hours()/24/days)))
+}
+
+// afterRecurringSteps is day moved on by whole steps of a schedule; a shorter
+// month clamps it to its last day.
+func afterRecurringSteps(day time.Time, frequency string, steps int) time.Time {
+	months := recurringMonths[frequency] * steps
+	if months == 0 {
+		return day.AddDate(0, 0, 7*steps)
+	}
+	first := time.Date(day.Year(), day.Month()+time.Month(months), 1, 0, 0, 0, 0, time.UTC)
+	return first.AddDate(0, 0, min(day.Day(), daysInMonth(first.Year(), first.Month()))-1)
 }
