@@ -299,6 +299,20 @@ func testPersonIsErased(t *testing.T, ctx context.Context, db *filledDatabase, k
 	_, err = svc.Erase(strangers, request.ID, "")
 	require.Error(t, err)
 
+	if kind == pluginkit.PersonEmployee {
+		schedule := rowID(db, shop, "report_schedules", 0)
+		var others []string
+		require.NoError(t, db.QueryRow(ctx, `SELECT recipients FROM report_schedules WHERE tenant_id = $1 AND id = $2`, shop, schedule).Scan(&others))
+		_, err = db.Exec(ctx, `UPDATE report_schedules t SET recipients = ARRAY['books@example.test', (SELECT upper(email) FROM users WHERE id::text = $2)]
+			WHERE t.tenant_id = $1 AND t.id = $3`, shop, p.account, schedule)
+		require.NoError(t, err)
+		details, err := svc.Get(scoped, request.ID)
+		require.NoError(t, err)
+		require.Len(t, details.Blockers, 1)
+		require.Contains(t, details.Blockers[0], "Reports still emailed to them: 1.")
+		_, err = db.Exec(ctx, `UPDATE report_schedules SET recipients = $3 WHERE tenant_id = $1 AND id = $2`, shop, schedule, others)
+		require.NoError(t, err)
+	}
 	details, err := svc.Get(scoped, request.ID)
 	require.NoError(t, err)
 	require.Empty(t, details.Blockers)
