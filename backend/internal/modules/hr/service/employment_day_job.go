@@ -151,6 +151,9 @@ func (s *DefaultService) applyDueChange(ctx context.Context, d dueEmployment) er
 		if left, ok := mapDate(employee, "termination_date"); ok && change.EffectiveFrom > left.Format(time.DateOnly) {
 			return s.cancelChanges(txCtx, d.employeeID, change.ID, "", "the employee leaves before this day")
 		}
+		if err := s.refuseBeforeEarlierChange(txCtx, *change); err != nil {
+			return err
+		}
 		_, err = s.applyChange(txCtx, employee, *change)
 		return err
 	})
