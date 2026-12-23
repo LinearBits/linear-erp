@@ -159,5 +159,11 @@ func (s *DefaultService) RefundBooking(ctx context.Context, req plugincaps.Booki
 	if err != nil {
 		return nil, err
 	}
+	// The store's own return rule may keep more. What was agreed with the
+	// customer is not quietly less than the screen said.
+	goods := conv.ToFloat64(returned.Return["subtotal"])
+	if kept := goods * (1 - give/billed.Net); returned.RestockingFee-kept > money.FromMinor(1, d)+0.00005 {
+		return nil, apperr.Validation("Your return rule keeps more of a till sale than your cancellation terms do. Return this booking at the till instead.")
+	}
 	return &plugincaps.BookingRefunded{ID: returned.ReturnID, Number: returned.ReturnNumber, Currency: billed.Currency, Total: returned.NetRefund}, nil
 }

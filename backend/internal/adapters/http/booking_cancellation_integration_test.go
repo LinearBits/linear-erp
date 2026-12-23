@@ -33,9 +33,15 @@ import (
 // cancellationRule keeps 25 and gives 40 percent back within a day of the
 // booking, and asks nothing before that or of the company itself. source is
 // "company" for a rule the company published, "platform" for the example.
-type cancellationRule struct{ source string }
+type cancellationRule struct {
+	source    string
+	returnFee float64 // the store's return rule keeps this part of a till sale
+}
 
 func (r cancellationRule) Execute(_ context.Context, key string, in map[string]any, _ string) (*runner.Result, error) {
+	if key == "pos.return.policy" && r.returnFee > 0 {
+		return &runner.Result{Output: map[string]any{"allowed": true, "restocking_fee_pct": r.returnFee}}, nil
+	}
 	if key != "bookings.cancellation_policy" {
 		return nil, nil
 	}
@@ -351,6 +357,17 @@ func TestBookingCancellation_WhoMay(t *testing.T) {
 	f.stored("refused", id, "open", "")
 }
 
+// tillPerson is who stands at the till: a supervisor, or a cashier who may
+// make no exception to the return rule.
+type tillPerson struct {
+	permissiveIntegrationAuthPort
+	cashier bool
+}
+
+func (p *tillPerson) Authorize(context.Context, plugincaps.AuthorizeRequest) plugincaps.AuthorizeResult {
+	return plugincaps.AuthorizeResult{Allowed: !p.cashier}
+}
+
 // A booking paid at the till gives its money back out of the open drawer and
 // keeps the rest, once.
 func TestBookingCancellation_PaidAtTheTill(t *testing.T) {
@@ -363,11 +380,16 @@ func TestBookingCancellation_PaidAtTheTill(t *testing.T) {
 	reg.Register(plugincaps.CapSalesLookup, salesmodule.NewSalesLookupPort(f.port, f.pool))
 	reg.Register(plugincaps.CapSalesPolicy, salesmodule.NewPolicyPort())
 	reg.Register(plugincaps.CapPOSSessionOps, &returnCashOps{})
-	reg.Register(plugincaps.CapReturnsProcess, returnsmodule.NewReturnsProcessPort(f.deps))
+	counter := f.deps
+	who := &tillPerson{}
+	counter.Registry = newIntegrationRegistryAs(f.port, who)
+	counter.Registry.Register(plugincaps.CapSalesLookup, salesmodule.NewSalesLookupPort(f.port, f.pool))
+	counter.Registry.Register(plugincaps.CapSalesPolicy, salesmodule.NewPolicyPort())
+	reg.Register(plugincaps.CapReturnsProcess, returnsmodule.NewReturnsProcessPort(counter))
 	house := f.create("Warehouse", map[string]any{"name": "Salon"})
 	till := f.create("Register", map[string]any{"name": "Front", "warehouse_id": house, "status": "open"})
-	who := f.create("Employee", map[string]any{"full_name": "Till"})
-	session := f.create("CashierSession", map[string]any{"register_id": till, "cashier_id": who, "status": "open", "opening_balance": 0})
+	cashier := f.create("Employee", map[string]any{"full_name": "Till"})
+	session := f.create("CashierSession", map[string]any{"register_id": till, "cashier_id": cashier, "status": "open", "opening_balance": 0})
 	product := f.create("Product", map[string]any{"name": "Colour", "sku": "COL-" + uuid.NewString()[:8], "price": 100, "track_inventory": false})
 	f.set("BookingService", f.service, map[string]any{"product_id": product})
 	id := f.booking(3 * time.Hour)
@@ -388,6 +410,14 @@ func TestBookingCancellation_PaidAtTheTill(t *testing.T) {
 		t.Fatalf("cash came out of no drawer: %v", err)
 	}
 	f.stored("refused", id, "open", "")
+	// A cashier may not go below what the store's return rule keeps.
+	who.cashier = true
+	runner.Register(cancellationRule{source: "company", returnFee: 90})
+	if _, err := f.bookings.SettleCancellation(f.scope, bookingsservice.SettleCancellationRequest{ID: id, Outcome: "apply", RegisterID: till, SessionID: session}); err == nil || !strings.Contains(err.Error(), "return rule keeps more") {
+		t.Fatalf("gave back less than the cancellation rule says: %v", err)
+	}
+	f.ledger("refused", map[string]float64{"1000": 100})
+	who.cashier = false
 	for range 2 {
 		f.post("settleBookingCancellation", map[string]any{"id": id, "outcome": "apply", "register_id": till, "session_id": session})
 	}
