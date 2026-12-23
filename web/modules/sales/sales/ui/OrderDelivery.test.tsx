@@ -35,6 +35,7 @@ vi.mock('@erp-platform/api/client', () => ({
     Promise.resolve(entity === 'Product' ? ids.map((id) => ({ id })) : []),
 }));
 vi.mock('@erp/hooks/useErpSession', () => ({
+  useErpBootstrap: () => ({ data: undefined }),
   useErpCan: () => (permission: string) => !denied.has(permission),
   useErpCompany: () => ({ id: 'co-1', name: 'Linear' }),
   useErpCurrency: () => 'USD',

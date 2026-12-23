@@ -18,8 +18,7 @@ import { useUnsavedChanges } from '@erp/components/UnsavedChanges';
 import { csvTable, type CsvTable } from '../lib/csvParse';
 import { downloadImportTemplate } from '../lib/download';
 import { IMPORT_TARGETS, type ImportTarget } from '../lib/importCatalog';
-import { targetFor } from '../lib/importTarget';
-import { withOwnFields } from '../lib/importTarget';
+import { targetFor, withOwnFields } from '../lib/importTarget';
 import { autoMap, buildImport, unmappedRequired, type ColumnMapping } from '../lib/importPlan';
 import { runImport, type ImportProgress, type ImportResult } from '../lib/importRun';
 import {

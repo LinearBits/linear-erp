@@ -41,6 +41,8 @@ export function targetFor(
 ): ImportTarget {
   const fields = target.fields.filter((f) => !f.permission || can(f.permission));
   return fields.length === target.fields.length ? target : { ...target, fields };
+}
+
 /** `target` with a column for each of the company's own fields the viewer may fill in. */
 export function withOwnFields(target: ImportTarget, own: readonly ErpEntityField[]): ImportTarget {
   const fields = own
