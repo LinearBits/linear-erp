@@ -165,3 +165,44 @@ func TestDatedChangesTakeEffectInOrder(t *testing.T) {
 	now := f.row(`SELECT job_title, manager_id FROM employees WHERE id = $1`, omar)
 	require.Equal(t, map[string]any{"job_title": "Head of sales", "manager_id": boss}, now)
 }
+
+// Somebody settled and hired again in the same year earns leave from the new
+// start: what the first settlement paid, and what was never earned, is gone.
+func TestLeaveStartsAgainAfterASettledLeaverIsRehired(t *testing.T) {
+	f := newPayrollFlow(t)
+	f.leaverSettings()
+	yearly, monthly := f.paidOutLeave("Yearly", "earned", 24), f.paidOutLeave("Monthly", "earned", 12)
+	f.exec(`UPDATE leave_types SET accrual_method = 'monthly' WHERE id = $1`, monthly)
+	f.today("2026-06-30")
+	mona := f.employee("Mona", map[string]any{"salary": 3000, "hire_date": "2024-07-01"})
+	for id, balance := range map[string]int{yearly: 20, monthly: 12} {
+		f.exec(`INSERT INTO leave_balances (id, tenant_id, company_id, employee_id, leave_type_id, year, balance, used_days) VALUES ($1, $2, $3, $4, $5, 2026, $6, 0)`,
+			uuid.NewString(), f.tenantID, f.companyID, mona, id, balance)
+	}
+	leaveDays := func(draft map[string]any) map[string]any {
+		out := map[string]any{}
+		for _, raw := range draft["lines"].([]any) {
+			if line := raw.(map[string]any); line["days"] != nil && line["leave_type_id"] != nil {
+				out[line["name"].(string)] = line["days"]
+			}
+		}
+		return out
+	}
+	leave := func(day string) map[string]any {
+		require.Equal(t, http.StatusOK, f.edit("Employee", mona, map[string]any{"employment_status": "resigned", "termination_date": day}))
+		return f.call(flowRunner, "prepareFinalSettlement", map[string]any{"employee_id": mona})
+	}
+	first := leave("2026-06-30")
+	require.Equal(t, map[string]any{"Unused leave: Yearly": 8.0, "Unused leave: Monthly": 6.0}, leaveDays(first))
+	f.call(flowApprover, "approveFinalSettlement", map[string]any{"id": first["id"]})
+	require.Equal(t, http.StatusConflict, f.edit("Employee", mona, map[string]any{"employment_status": "active"}), "not while the settlement waits to be paid")
+	run := f.run(map[string]any{"period_start": "2026-06-01", "period_end": "2026-06-30", "run_type": "final", "employee_ids": []string{mona}})
+	f.approveRun(run["id"])
+
+	f.today("2026-09-01")
+	require.Equal(t, http.StatusOK, f.edit("Employee", mona, map[string]any{"employment_status": "active"}))
+	f.today("2026-11-30")
+	second := leave("2026-11-30")
+	require.NotEqual(t, first["id"], second["id"])
+	require.Equal(t, map[string]any{"Unused leave: Yearly": 6.0, "Unused leave: Monthly": 3.0}, leaveDays(second), "September to November")
+}

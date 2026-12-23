@@ -101,7 +101,11 @@ func (s *DefaultService) restartRehiredEmployment(ctx context.Context, id string
 	if sameDate("hire_date") {
 		data["hire_date"] = s.companyToday(ctx).Format(time.DateOnly)
 	}
-	return nil
+	hired, ok := mapDate(data, "hire_date")
+	if !ok {
+		return nil
+	}
+	return s.restartLeaveOfRehired(ctx, id, hired)
 }
 
 // dropLeaverTillCredentials clears the till PIN and badge of a record a save

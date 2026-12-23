@@ -190,3 +190,58 @@ func (s *DefaultService) MoveLeavePayout(ctx context.Context, employeeID string,
 		return err
 	})
 }
+
+// restartLeaveOfRehired starts the leave of somebody hired again after a final
+// settlement: what they had earned was paid, and the rest was never earned. In
+// the year of the settlement they have what a new hire of that day has, and
+// nothing of an earlier year is left to carry over.
+func (s *DefaultService) restartLeaveOfRehired(ctx context.Context, employeeID string, hired time.Time) error {
+	if s.deps.DB == nil {
+		return nil
+	}
+	scope := tenant.FromContext(ctx)
+	var settled *time.Time
+	if err := db.Querier(ctx, s.deps.DB).QueryRow(ctx, `
+		SELECT max(last_day) FROM final_settlements
+		WHERE tenant_id = $1::uuid AND company_id = $2 AND employee_id = $3 AND status = 'approved'`,
+		scope.TenantID, scope.CompanyID, employeeID).Scan(&settled); err != nil {
+		return err
+	}
+	if settled == nil {
+		return nil
+	}
+	leaveTypes, _, err := s.deps.CRUD.List(ctx, "LeaveType", map[string]any{
+		"company_id": scope.CompanyID, "include_archived": true, "__full_row": true, "__skip_total": true,
+	}, int32(pagination.InternalScanBatch), 0)
+	if err != nil {
+		return err
+	}
+	year := settled.Year()
+	for _, lt := range leaveTypes {
+		if how := conv.AsString(lt["leaving_payout"]); how != leavingPayoutEarned && how != leavingPayoutBalance {
+			continue
+		}
+		id := conv.AsString(lt["id"])
+		row, err := s.leaveBalanceRow(ctx, employeeID, id, year)
+		if err != nil {
+			return err
+		}
+		if row == nil {
+			continue
+		}
+		due := 0.0
+		if hired.Year() == year {
+			due = newLeaveAccrual(lt, map[string]any{"hire_date": hired}).entitlement(year)
+		}
+		days := money.Round(due-conv.ToFloat64(row["balance"]), leaveDayDecimals)
+		if days == 0 {
+			continue
+		}
+		if _, err := s.moveLeaveBalance(ctx, types.AdjustLeaveBalanceRequest{
+			EmployeeID: employeeID, LeaveTypeID: id, Year: year, Days: days, Reason: "Hired again after a final settlement",
+		}, days); err != nil {
+			return err
+		}
+	}
+	return nil
+}
