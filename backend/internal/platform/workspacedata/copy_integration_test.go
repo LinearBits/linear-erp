@@ -72,6 +72,10 @@ func testCopy(t *testing.T, ctx context.Context, db *filledDatabase) {
 
 	_, err := db.Exec(ctx, `DELETE FROM workspace_exports`)
 	require.NoError(t, err)
+	// The mail about a booking carries the link that manages it.
+	manage := "manage-" + uuid.NewString()
+	_, err = db.Exec(ctx, `UPDATE outbound_emails SET text_body = 'https://shop.test/erp/book/manage#' || $2, html_body = '<a href="https://shop.test/erp/book/manage#' || $2 || '">' WHERE tenant_id = $1`, owner, manage)
+	require.NoError(t, err)
 	export, err := service.RequestExport(scoped, owner, "owner")
 	require.NoError(t, err)
 	require.Equal(t, "queued", export.Status)
@@ -124,6 +128,10 @@ func testCopy(t *testing.T, ctx context.Context, db *filledDatabase) {
 	require.Equal(t, owner, doc.WorkspaceID)
 	require.Equal(t, 2, doc.Files.Count, "one upload and one private file, both of this workspace")
 	require.Empty(t, doc.Files.Missing)
+
+	for name, content := range entries {
+		require.NotContains(t, string(content), manage, "%s holds the link to a booking", name)
+	}
 
 	covered := map[string]bool{}
 	var total int64
