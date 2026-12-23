@@ -3,7 +3,9 @@
 package http_test
 
 import (
+	"bytes"
 	"context"
+	"encoding/json"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -299,6 +301,42 @@ func TestReservation_CashDepositMovesTheDrawer(t *testing.T) {
 		t.Fatalf("drawer = %s", got)
 	}
 	w.books("cash in and out", 0, 0, 0, 0)
+}
+
+// Who runs the floor takes deposits and cancels, but gives money back only when
+// their role may refund: undoing a deposit pays it out as returning it does.
+func TestReservation_MoneyGoesBackByWhoMayRefund(t *testing.T) {
+	w := newTableWorld(t, "company")
+	id := w.book(8, w.at(5, 19, 0))["id"].(string)
+	w.take(id)
+	as := func(role, function string, body map[string]any) *httptest.ResponseRecorder {
+		raw, err := json.Marshal(body)
+		if err != nil {
+			t.Fatal(err)
+		}
+		req := httptest.NewRequest(http.MethodPost, "/functions/"+function, bytes.NewReader(raw))
+		req.Header.Set("Content-Type", "application/json")
+		rec := httptest.NewRecorder()
+		testutil.NewIntegrationScopeMiddleware(w.tenantID, w.companyID, "it-comms-user", role)(w.api).ServeHTTP(rec, req)
+		return rec
+	}
+	undo := map[string]any{"id": id, "reason": "Wrong guest", "idempotency_key": "undo"}
+	back := map[string]any{"id": id, "outcome": "return", "payment_method": "card", "idempotency_key": "back"}
+	for _, function := range []string{"undoReservationDeposit", "settleReservationDeposit"} {
+		body := undo
+		if function == "settleReservationDeposit" {
+			body = back
+			w.call("cancelReservation", map[string]any{"id": id})
+		}
+		if rec := as("inventory_manager", function, body); rec.Code != http.StatusForbidden || !strings.Contains(rec.Body.String(), "may not give money back") {
+			t.Fatalf("%s without the refund right: %d %s", function, rec.Code, rec.Body)
+		}
+	}
+	w.books("nothing went back", 120, 0, 120, 0)
+	if rec := as("manager", "settleReservationDeposit", back); rec.Code != http.StatusOK {
+		t.Fatalf("a manager: %d %s", rec.Code, rec.Body)
+	}
+	w.books("a manager gave it back", 0, 0, 0, 0)
 }
 
 // Two members of staff take the same deposit at the same moment: the guest

@@ -44,10 +44,25 @@ import (
 	"github.com/LinearBits/linear-erp/internal/testutil/depstest"
 )
 
+// someReadOnly is the real authorization, except that nobody may change the
+// records of the entity it names.
+type someReadOnly struct {
+	plugincaps.AuthorizationPort
+	readOnly string
+}
+
+func (s *someReadOnly) PassesDataScope(ctx context.Context, entity string, row map[string]any) bool {
+	if entity == s.readOnly && plugincaps.RecordAction(ctx) == plugincaps.ActionEdit {
+		return false
+	}
+	return s.AuthorizationPort.PassesDataScope(ctx, entity, row)
+}
+
 // crmApp is a company's customers with their sales and their books, reached the
 // way a browser reaches them, with the real permissions and under row level
 // security.
 type crmApp struct {
+	auth                *someReadOnly
 	t                   *testing.T
 	ctx                 context.Context
 	owner               *pgxpool.Pool
@@ -95,7 +110,8 @@ func newCRMApp(t *testing.T) *crmApp {
 	pool := testutil.OpenIntegrationRLSDBPool(t, ctx)
 	repo := repository.NewPostgresEntityRepository(pool)
 	port, tx, registry := crud.NewCRUDPort(repo), typedrepo.NewTxManager(pool), pluginkit.NewServiceRegistry()
-	auth := authztest.RealAuthorizationPort()
+	auth := &someReadOnly{AuthorizationPort: authztest.RealAuthorizationPort()}
+	a.auth = auth
 	registry.Register(plugincaps.CapAuthorization, auth)
 	cfg := testutil.Config()
 	cfg.StorageProvider, cfg.FileUploadDir = "local", t.TempDir()

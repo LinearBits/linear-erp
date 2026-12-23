@@ -3,7 +3,6 @@
 package http_test
 
 import (
-	"context"
 	"net/http"
 	"sync"
 	"testing"
@@ -22,7 +21,6 @@ import (
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
 	"github.com/LinearBits/linear-erp/internal/platform/pluginkit"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
-	"github.com/LinearBits/linear-erp/internal/testutil/authztest"
 )
 
 // deskApp is a crmApp whose records are written the way the forms write them,
@@ -172,26 +170,15 @@ func (d *deskApp) due(sc tenant.Scope, payload map[string]any) []string {
 	return list
 }
 
-// seesOnly lets its caller see every customer and change none.
-type seesOnly struct{ plugincaps.AuthorizationPort }
-
-func (s seesOnly) PassesDataScope(ctx context.Context, entity string, row map[string]any) bool {
-	if entity == "Customer" && plugincaps.RecordAction(ctx) == plugincaps.ActionEdit {
-		return false
-	}
-	return s.AuthorizationPort.PassesDataScope(ctx, entity, row)
-}
-
 // Seeing a customer is not enough to take a promise made to them off the list.
 func TestFollowUp_IsFinishedByWhoMayChangeTheCustomer(t *testing.T) {
 	d := newDeskApp(t)
 	call := d.contact(d.customer("Ana", ""), "rana", time.Now().UTC().AddDate(0, 0, -1).Format(time.DateOnly), time.Hour)
-	auth := authztest.RealAuthorizationPort()
-	d.deps.Registry.Register(plugincaps.CapAuthorization, seesOnly{auth})
+	d.auth.readOnly = "Customer"
 	code, out := d.call(d.manager(), "finishFollowUp", map[string]any{"kind": "contact", "id": call})
 	require.Equal(t, http.StatusForbidden, code, out)
 	require.Equal(t, []string{call}, d.due(d.manager(), nil))
-	d.deps.Registry.Register(plugincaps.CapAuthorization, auth)
+	d.auth.readOnly = ""
 	d.boss("finishFollowUp", map[string]any{"kind": "contact", "id": call})
 	require.Empty(t, d.due(d.manager(), nil))
 }

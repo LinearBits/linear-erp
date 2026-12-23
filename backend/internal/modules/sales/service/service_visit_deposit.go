@@ -2,6 +2,7 @@ package service
 
 import (
 	"context"
+	"fmt"
 	"strings"
 	"time"
 
@@ -56,6 +57,11 @@ func (s *DefaultService) moveVisitDeposit(ctx context.Context, d plugincaps.Visi
 		return "", err
 	}
 	in := direction == paymentflow.In
+	if !in {
+		if err := s.checkVisitRefundAuthority(ctx, amount.InexactFloat64()); err != nil {
+			return "", err
+		}
+	}
 	paymentType, label, drawer := paymentTypeVisitDeposit, "Deposit for ", "pay_in"
 	if !in {
 		paymentType, label, drawer = paymentTypeVisitDepositReturn, "Deposit returned for ", "refund"
@@ -108,6 +114,25 @@ func (s *DefaultService) moveVisitDeposit(ctx context.Context, d plugincaps.Visi
 		return "", err
 	}
 	return d.MoveID, nil
+}
+
+// checkVisitRefundAuthority holds money given back for a reservation to the
+// refund right and limit of the caller's role, as a return at the till is. Its
+// screens have no step for a manager's approval, so somebody who may refund
+// does it themselves.
+func (s *DefaultService) checkVisitRefundAuthority(ctx context.Context, amount float64) error {
+	limits, err := s.auth.CheckPermissionWithLimits(ctx, "return", plugincaps.ActionCreate)
+	if err != nil || !limits.CanRefund {
+		return apperr.Forbidden("your role may not give money back; ask somebody who may refund to do this")
+	}
+	decimals, err := plugincaps.CompanyDecimals(ctx, s.Repo(), tenant.FromContext(ctx).CompanyID)
+	if err != nil {
+		return err
+	}
+	if limits.MaxRefundAmount > 0 && exceedsLimit(amount, limits.MaxRefundAmount, decimals) {
+		return apperr.Forbidden(fmt.Sprintf("this is more than the %.*f your role may give back; ask somebody who may refund more", decimals, limits.MaxRefundAmount))
+	}
+	return nil
 }
 
 func (s *DefaultService) visitDepositAmount(ctx context.Context, d plugincaps.VisitDeposit) (decimal.Decimal, error) {
