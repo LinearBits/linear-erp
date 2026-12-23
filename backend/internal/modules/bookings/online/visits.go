@@ -20,6 +20,7 @@ import (
 	"github.com/LinearBits/linear-erp/internal/platform/db"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/mailqueue"
+	"github.com/LinearBits/linear-erp/internal/platform/publicpage"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 	"github.com/LinearBits/linear-erp/internal/platform/visitmail"
 )
@@ -65,10 +66,10 @@ func (r *Request) check() (time.Time, error) {
 
 // Booked is a visit as its customer sees it.
 type Booked struct {
-	Company CompanyCard `json:"company"`
-	Service string      `json:"service"`
-	Start   string      `json:"start"`
-	End     string      `json:"end"`
+	Company publicpage.CompanyCard `json:"company"`
+	Service string                 `json:"service"`
+	Start   string                 `json:"start"`
+	End     string                 `json:"end"`
 	// Status is booked, cancelled or done.
 	Status string `json:"status"`
 	// CanCancel and CanMove say whether it is still in time to; Why says why not.
@@ -146,7 +147,7 @@ func (s *Service) Book(ctx context.Context, link string, req Request) (*Booked, 
 		if err != nil {
 			return err
 		}
-		token = newToken(32)
+		token = publicpage.NewToken(32)
 		row, err := s.save(ctx, "", map[string]any{
 			"name": req.Name, "status": "scheduled", "service_id": o.service, "staff_id": staff,
 			"appointment_start": stamp(start), "appointment_end": stamp(start.Add(o.length)),
@@ -285,7 +286,7 @@ func (s *Service) visit(ctx context.Context, id string) (*Booked, error) {
 	if err != nil {
 		return nil, err
 	}
-	card, loc, err := s.card(ctx)
+	card, loc, err := publicpage.Card(ctx, s.deps)
 	if err != nil {
 		return nil, err
 	}
@@ -435,9 +436,9 @@ func (s *Service) Cancel(ctx context.Context, token string) (*Booked, error) {
 // while the company's page is open. The token is the address's fragment, which
 // a browser sends to no server, so no access log holds it.
 func (s *Service) ManageURL(ctx context.Context, appointment map[string]any) (string, error) {
-	base := s.deps.Config.WebOrigin()
+	address := publicpage.Address(s.deps.Config, "/book/manage")
 	id := conv.AsString(appointment["id"])
-	if base == "" || id == "" {
+	if address == "" || id == "" {
 		return "", nil
 	}
 	page, err := s.companyPage(ctx, false)
@@ -448,12 +449,12 @@ func (s *Service) ManageURL(ctx context.Context, appointment map[string]any) (st
 	var token string
 	err = db.Querier(ctx, s.deps.DB).QueryRow(ctx, `UPDATE appointments SET manage_token = COALESCE(manage_token, $4)
 		WHERE tenant_id = $1 AND company_id = $2 AND id = $3 AND booking_origin = 'erp' RETURNING manage_token`,
-		scope.TenantID, scope.CompanyID, id, newToken(32)).Scan(&token)
+		scope.TenantID, scope.CompanyID, id, publicpage.NewToken(32)).Scan(&token)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return "", nil
 	}
 	if err != nil {
 		return "", fmt.Errorf("make the link of a booking: %w", err)
 	}
-	return base + "/erp/book/manage#" + token, nil
+	return address + "#" + token, nil
 }

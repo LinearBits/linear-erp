@@ -104,12 +104,21 @@ func (s *DefaultService) emailCustomerStatement(ctx context.Context, req EmailSa
 	if err != nil {
 		return nil, err
 	}
-	html, err := paper.HTML(documents.Email{})
+	pdf, err := paper.File()
 	if err != nil {
 		return nil, err
 	}
-	pdf, err := paper.File()
+	link, err := s.statementMailLink(ctx, st, strings.Join(addresses, ", "), strings.TrimSpace(req.To) != "")
 	if err != nil {
+		return nil, err
+	}
+	var body documents.Email
+	if link != nil {
+		body = link.email
+	}
+	html, err := paper.HTML(body)
+	if err != nil {
+		s.dropMailLink(ctx, link)
 		return nil, err
 	}
 	subject := "Statement " + documents.Day(st.From, time.UTC) + " to " + documents.Day(st.To, time.UTC)
@@ -124,6 +133,7 @@ func (s *DefaultService) emailCustomerStatement(ctx context.Context, req EmailSa
 			slog.String("customer_id", req.ID), logging.ErrorAttr(err))
 	}
 	if len(reached) == 0 {
+		s.dropMailLink(ctx, link)
 		return nil, email.DeliveryFailed(err)
 	}
 	out := &EmailSalesDocumentResponse{Status: "sent", Number: st.From + ".." + st.To, DocumentStatus: "sent"}
@@ -134,4 +144,18 @@ func (s *DefaultService) emailCustomerStatement(ctx context.Context, req EmailSa
 		return plugincaps.ShownCustomerEmail(ctx, authz, to)
 	})
 	return out, nil
+}
+
+// statementMailLink is the link an emailed statement carries. It shows the
+// customer in full, so a statement sent to an address the caller typed has none
+// when their role hides some of that.
+func (s *DefaultService) statementMailLink(ctx context.Context, st *plugincaps.FinanceCustomerStatement, to string, typed bool) (*mailLink, error) {
+	if typed && s.checkShowsCustomer(ctx, st.CustomerID) != nil {
+		return nil, nil
+	}
+	link, err := s.statementLink(ctx, st)
+	if err != nil {
+		return nil, err
+	}
+	return s.linkForMail(ctx, link, to, "")
 }

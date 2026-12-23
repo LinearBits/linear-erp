@@ -75,7 +75,7 @@ export default defineModule({
     },
     {
       path: 'portal',
-      title: 'Customer portal',
+      title: 'Customer page',
       permission: 'customers:view',
       icon: Globe,
       load: () => import('./pages/CustomerPortalPage'),
@@ -212,12 +212,6 @@ export default defineModule({
         { key: 'outcome', label: 'Outcome', type: 'text', column: true },
         { key: 'follow_up_at', label: 'Follow up', type: 'datetime', column: true },
         { key: 'performed_by_name', label: 'By', type: 'text', column: true, readOnly: true },
-        {
-          key: 'shared_with_customer',
-          label: 'Visible to customer',
-          type: 'boolean',
-          column: false,
-        },
         { key: 'body', label: 'Notes', type: 'longtext', column: false },
         { key: 'created_at', label: 'Logged', type: 'datetime', column: true, readOnly: true },
       ],

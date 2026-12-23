@@ -23,6 +23,7 @@ import (
 	"github.com/LinearBits/linear-erp/internal/adapters/repository"
 	typedrepo "github.com/LinearBits/linear-erp/internal/adapters/repository/postgres"
 	"github.com/LinearBits/linear-erp/internal/modules/attachments"
+	authcap "github.com/LinearBits/linear-erp/internal/modules/auth/capabilities"
 	"github.com/LinearBits/linear-erp/internal/modules/finance"
 	financerepo "github.com/LinearBits/linear-erp/internal/modules/finance/repository"
 	financeservice "github.com/LinearBits/linear-erp/internal/modules/finance/service"
@@ -48,6 +49,12 @@ import (
 type costBlindAuth struct {
 	plugincaps.AuthorizationPort
 	user string
+	// roles reads what another user of the company may do.
+	roles plugincaps.AuthorizationPort
+}
+
+func (a costBlindAuth) ContextForUser(ctx context.Context, req plugincaps.AuthorizeRequest) (context.Context, error) {
+	return plugincaps.ContextForUser(ctx, a.roles, req)
 }
 
 func (a costBlindAuth) StripReadRestrictedFields(ctx context.Context, entity string, row map[string]any) map[string]any {
@@ -81,11 +88,12 @@ func newPDFFlow(t *testing.T) *pdfFlow {
 	f.exec(`UPDATE companies SET legal_name = 'Nile Trading LLC', tax_id = 'TAX-9', currency = 'EGP' WHERE id = $1`, f.company)
 	pool := testutil.OpenIntegrationRLSDBPool(t, ctx)
 	registry := pluginkit.NewServiceRegistry()
-	auth := costBlindAuth{authztest.RealAuthorizationPort(), "blind"}
-	registry.Register(plugincaps.CapAuthorization, auth)
 	port := crud.NewCRUDPort(repository.NewPostgresEntityRepository(pool))
+	auth := costBlindAuth{authztest.RealAuthorizationPort(), "blind", authcap.NewAuthorizationPort(port, authcap.NewAuthcorePermissionEngine())}
+	registry.Register(plugincaps.CapAuthorization, auth)
 	cfg := testutil.Config()
 	cfg.StorageProvider, cfg.FileUploadDir = "local", t.TempDir()
+	cfg.AppBaseURL, cfg.JWTSecret = "https://shop.example.com/erp", "a secret of this test"
 	f.deps = depstest.Complete(pluginkit.ServiceDeps{
 		Config: cfg, CRUD: port, Registry: registry, TxMgr: typedrepo.NewTxManager(pool), DB: pool, Outbox: outbox.NewPostgresOutbox(pool),
 		EmailSvc: f.mail.service(),

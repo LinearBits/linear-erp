@@ -80,6 +80,8 @@ func PluginSpec() entityplugin.Spec {
 			// A ticket's thread is its comments: listed by ticket_id.
 			{Name: EntityTicketComment, Table: "ticket_comments", PolicyFlags: archiveOnly, RestrictedFields: commentServerFields, AllowedFilterFields: []string{"ticket_id", "author_id", "email_status"}},
 		},
+		// A customer's own tickets, on the page they open without an account.
+		Provides:    []pluginkit.Capability{pluginkit.Capability(plugincaps.CapCustomerTickets)},
 		Permissions: []entityplugin.PermissionSpec{{Resource: "ticketcomment", Actions: []string{"create"}}},
 		Functions: []string{
 			"escalateTicket",

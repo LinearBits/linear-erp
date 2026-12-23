@@ -59,6 +59,9 @@ type DefaultService struct {
 	// invoiceEmails keeps where each invoice's email stands; nil without a
 	// database.
 	invoiceEmails *salesrepo.InvoiceEmails
+	// shareLinks keeps the links that show a document to its customer; nil
+	// without a database.
+	shareLinks *salesrepo.ShareLinks
 	// records opens the document a PDF is asked of; logos reads the logo on it.
 	records *entityaccess.Service
 	logos   *documents.Logos
@@ -151,6 +154,7 @@ func newService(deps pluginkit.ServiceDeps, salesRepo saleStore) *DefaultService
 		records:          entityaccess.FromDeps(deps),
 		logos:            documents.NewLogos(deps.Config),
 		invoiceEmails:    salesrepo.NewInvoiceEmails(deps.DB, deps.TxMgr),
+		shareLinks:       salesrepo.NewShareLinks(deps.DB),
 	}
 	if deps.EmailSvc != nil {
 		svc.mailer = deps.EmailSvc

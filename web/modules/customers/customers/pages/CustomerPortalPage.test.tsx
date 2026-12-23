@@ -36,6 +36,8 @@ const answers: Record<string, unknown> = {
   },
 };
 
+const denied = vi.hoisted(() => new Set<string>());
+
 vi.mock('@erp-platform/api/useErpResource', () => ({
   invalidateErpResources: vi.fn(),
   useErpResource: (key: string | null) => {
@@ -53,7 +55,7 @@ vi.mock('@erp-platform/api/useErpResource', () => ({
 vi.mock('@erp-platform/api/client', () => ({ listEntities: vi.fn(), erpRequest: vi.fn() }));
 vi.mock('@/platform/session/authContext', () => ({ useAuth: () => ({ profile: null }) }));
 vi.mock('@erp/hooks/useErpSession', () => ({
-  useErpCan: () => () => true,
+  useErpCan: () => (permission: string) => !denied.has(permission),
   useErpCurrency: () => 'USD',
 }));
 vi.mock('@erp/hooks/useRefLabels', () => ({ useRefLabels: () => new Map() }));
@@ -105,17 +107,30 @@ const invoiceNumbers = () =>
 
 afterEach(() => {
   cleanup();
+  denied.clear();
   updateErpPrefs(() => DEFAULT_ERP_PREFS);
 });
 
 describe('CustomerPortalPage', () => {
   it('opens the tab the address names, with a totals row and when it was read', () => {
     renderPortal('?id=c1&tab=invoices');
-    expect(screen.getByRole('region', { name: 'Customer portal' })).toBeTruthy();
+    expect(screen.getByRole('region', { name: 'Customer page' })).toBeTruthy();
     const table = screen.getByRole('table', { name: 'Invoices' });
     const total = within(table).getByRole('rowheader', { name: 'Total' }).closest('tr');
     expect(total?.textContent).toContain('$130.00');
     expect(screen.getByText(/^Updated/)).toBeTruthy();
+  });
+
+  it('offers the link and the settings to staff, not to a signed-in customer', () => {
+    renderPortal('?id=c1');
+    expect(screen.getByRole('heading', { name: 'The page your customers open' })).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'Their link' })).toBeTruthy();
+    cleanup();
+    denied.add('customers:edit');
+    renderPortal('?id=c1');
+    expect(screen.queryByRole('heading', { name: 'The page your customers open' })).toBeNull();
+    expect(screen.queryByRole('heading', { name: 'Their link' })).toBeNull();
+    expect(screen.getByRole('button', { name: /^Invoices/ })).toBeTruthy();
   });
 
   it('keeps the chosen tab in the address', () => {

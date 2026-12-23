@@ -7,6 +7,7 @@ import type { ErpFieldOption, ErpRecord } from '@erp/kit/entity';
 import { countOf, formatMoney } from '@erp/kit/format';
 import { CustomFieldsSection } from '@erp/components/CustomFields';
 import { RecordPanels } from '@erp/components/RecordExtensions';
+import { QuotationAnswerSection } from '@erp/components/ShareLinkButton';
 import { StatusChip } from '@erp/components/CommerceBlocks';
 import { ErpSection } from '@erp/components/PageKit';
 import { text, type DocumentSpec, type DocumentTotals, type PaymentState } from '../lib/documents';
@@ -14,6 +15,9 @@ import { linkedRecordNumber, linkedRecordPath, type LinkQuery } from '../lib/doc
 import { mediumDay, percent } from '../lib/format';
 import { InvoiceEmailState } from './EmailDocument';
 import { RepeatInvoiceState } from './RepeatInvoice';
+
+/** States a quotation is in once somebody answered it. */
+const ANSWERED = new Set(['accepted', 'rejected', 'converted']);
 
 export interface LinkedGroup {
   readonly query: LinkQuery;
@@ -182,6 +186,9 @@ export function DocumentInspector({
         </Block>
       )}
 
+      {spec.kind === 'quotation' && ANSWERED.has(status.value) && (
+        <QuotationAnswerSection id={id} />
+      )}
       {spec.entity === 'Invoice' && status.value !== 'draft' && <InvoiceEmailState id={id} />}
       {spec.kind === 'invoice' && <RepeatInvoiceState id={id} />}
 

@@ -91,4 +91,9 @@ func cardOf(t pluginkit.PersonalTable) pluginkit.PersonalTable {
 		"anonymized_at":           "now()",
 	}
 	return t
+		Table: "customer_page_visits", Of: pluginkit.PersonCustomer, Label: "Visits to the customer page",
+		Clear:    []string{"ip_address", "device"},
+		Set:      map[string]string{"email": "''", "ended_at": "COALESCE(t.ended_at, now())"},
+		Internal: []string{"link_hash", "session_hash", "created_by_id"},
+	},
 }

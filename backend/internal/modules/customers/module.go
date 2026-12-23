@@ -4,8 +4,10 @@ import (
 	"context"
 	"log/slog"
 	"time"
+	"github.com/go-chi/chi/v5"
 
 	"github.com/LinearBits/linear-erp/internal/modules/customers/accountsport"
+	"github.com/LinearBits/linear-erp/internal/modules/customers/customerpage"
 	"github.com/LinearBits/linear-erp/internal/modules/customers/repository"
 	"github.com/LinearBits/linear-erp/internal/modules/customers/service"
 	"github.com/LinearBits/linear-erp/internal/platform/functions"
@@ -26,6 +28,7 @@ type CustomersModule struct {
 	asked    *service.Enquiries
 	segments *service.Segments
 	mailings *service.Campaigns
+	page *customerpage.Service
 	pluginkit.NoOpMethods
 }
 
@@ -39,6 +42,7 @@ func NewModule(deps pluginkit.ServiceDeps, svc service.Service) *CustomersModule
 		asked:    service.NewEnquiries(deps, repository.NewRepository(deps.DB)),
 		segments: segments,
 		mailings: service.NewCampaigns(deps, repository.NewRepository(deps.DB), segments, svc),
+		page: customerpage.New(deps),
 	}
 }
 
@@ -117,10 +121,16 @@ func (m *CustomersModule) RegisterJobs(jdeps pluginkit.BackgroundJobDeps, regist
 				})
 		},
 	})
+	m.page.RegisterFunctions(reg)
 }
 
 // RegisterRoutes mounts nothing: customers is reached through its functions.
 func (m *CustomersModule) RegisterRoutes(any) {}
+
+// RegisterPublicRoutes mounts the page a customer opens without an account.
+func (m *CustomersModule) RegisterPublicRoutes(router any) {
+	pluginkit.WithChiRouter(func(r chi.Router) { m.page.Mount(r) })(router)
+}
 
 func (m *CustomersModule) RegisterCapabilities(registry pluginkit.ServiceRegistry, extensions pluginkit.ModuleServices) {
 	pluginkit.RegisterCapabilityBindings(registry,

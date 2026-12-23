@@ -50,7 +50,13 @@ People never get a second ERP credential:
   earlier link expires immediately. Expired invitations do not appear in the recipient’s workspace picker.
 - The workspace list shows a workspace its owner deleted until the date it can be restored, and
   brings it back through `POST /api/erp/workspaces/restore`.
-- `/erp/customer-signup` opens the LinearBits sign-up and continues to `/erp/onboarding`.
+- `/erp/customer-signup` opens the LinearBits sign-up and continues to `/erp/onboarding`. With
+  `?company=` its reader is a business's customer, and it says they need no account.
+- A company's own customers need no account. `/erp/book/<link>`, `/erp/shared#<token>` (one document)
+  and `/erp/my/<link>` (a customer's own page, opened by a one-time link in an email) are drawn by
+  `shell/public/CompanyPage.tsx` in the company's name; the host leaves its header, search, sign-in
+  and notices out for those addresses (`web/src/shell/companyPage.ts` in linear-bits). Add a new page
+  of this kind to both.
 - The bootstrap's `authMode` is `linearbits` when embedded. In that mode the Access SSO, Sessions and
   two-step pages are read-only (saved policies are kept but not applied), password reset tools are
   hidden, and the server answers them with `409 managed_by_linearbits`.

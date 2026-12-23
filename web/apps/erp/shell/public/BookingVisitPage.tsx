@@ -1,5 +1,4 @@
 import { useEffect, useState } from 'react';
-import { useLocation } from 'react-router-dom';
 import { CalendarXIcon } from 'lucide-react';
 import { Btn, Chip, EmptyState, Skeleton } from '@linearbits/sdk/ui';
 import { ErpFormError } from '@erp/components/ErpFormError';
@@ -19,7 +18,7 @@ import {
   visitDay,
   visitTime,
 } from './bookingParts';
-import { useErpPageTitle } from './PublicSiteFrame';
+import { useCompanyPageTitle, usePageToken } from './CompanyPage';
 
 const STATUS = {
   booked: { label: 'Booked', tone: 'good' },
@@ -29,7 +28,7 @@ const STATUS = {
 
 /** `/erp/book/manage#<token>`: a customer's own booking, to move or cancel it. */
 export function BookingVisitPage() {
-  const token = decodeURIComponent(useLocation().hash.slice(1));
+  const token = usePageToken();
   return <Visit key={token} token={token} />;
 }
 
@@ -43,7 +42,7 @@ function Visit({ token }: { readonly token: string }) {
   const [cancelling, setCancelling] = useState(false);
   const [busy, setBusy] = useState(false);
   const [refusals, setRefusals] = useState(0);
-  useErpPageTitle('Your booking');
+  useCompanyPageTitle('Your booking', visit?.company.name);
 
   useEffect(() => {
     const ctrl = new AbortController();

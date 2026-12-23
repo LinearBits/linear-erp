@@ -1,0 +1,95 @@
+package publicpage
+
+import (
+	"context"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/stretchr/testify/assert"
+
+	"github.com/LinearBits/linear-erp/internal/platform/config"
+	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
+)
+
+func TestAddressIsBelowErpOnce(t *testing.T) {
+	for base, want := range map[string]string{
+		"":                               "",
+		"  ":                             "",
+		"https://shop.example.com":       "https://shop.example.com/erp/book/manage",
+		"https://shop.example.com/":      "https://shop.example.com/erp/book/manage",
+		"https://shop.example.com/erp":   "https://shop.example.com/erp/book/manage",
+		"https://shop.example.com/erp/ ": "https://shop.example.com/erp/book/manage",
+	} {
+		assert.Equal(t, want, Address(config.Config{AppBaseURL: base}, "/book/manage"), "base %q", base)
+	}
+}
+
+func TestSecretsAreRandomAndOnlyTheirHashIsKept(t *testing.T) {
+	a, hashA := NewSecret()
+	b, hashB := NewSecret()
+	assert.NotEqual(t, a, b)
+	assert.NotEqual(t, hashA, hashB)
+	assert.Len(t, hashA, 64)
+	assert.NotContains(t, hashA, a)
+	assert.Equal(t, hashA, Hash(" "+a+"\n"), "a token pasted with spaces around it")
+	assert.True(t, IsSecret(a))
+	for _, bad := range []string{"", "x", hashA, a[:20], a + "=", strings.Repeat("?", 43), NewToken(16)} {
+		assert.False(t, IsSecret(bad), "%q", bad)
+	}
+}
+
+func TestDevice(t *testing.T) {
+	for agent, want := range map[string]string{
+		"": "Unknown device",
+		"Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1":    "Safari on iPhone",
+		"Mozilla/5.0 (Linux; Android 15; Pixel 9) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/142.0.0.0 Mobile Safari/537.36":                      "Chrome on Android",
+		"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/142.0.0.0 Safari/537.36 Edg/142.0.0.0":              "Edge on Windows",
+		"Mozilla/5.0 (Macintosh; Intel Mac OS X 10.15; rv:145.0) Gecko/20100101 Firefox/145.0":                                                       "Firefox on Mac",
+		"Mozilla/5.0 (Linux; Android 14; SM-S921B) AppleWebKit/537.36 (KHTML, like Gecko) SamsungBrowser/28.0 Chrome/130.0.0.0 Mobile Safari/537.36": "Samsung Internet on Android",
+		"curl/8.7.1": "Unknown device",
+		"Mozilla/5.0 (X11; Linux x86_64) <script>alert(1)</script>": "Linux",
+	} {
+		assert.Equal(t, want, Device(agent), "%q", agent)
+	}
+}
+
+func TestHandlerAnswersAreNotKept(t *testing.T) {
+	type body struct {
+		Token string `json:"token"`
+	}
+	h := Handler("sales", "shared_document", func(_ *http.Request, b body) (any, error) {
+		if b.Token == "" {
+			return nil, apperr.NotFoundMsg("gone")
+		}
+		return map[string]string{"token": b.Token}, nil
+	})
+	call := func(payload string) *httptest.ResponseRecorder {
+		rec := httptest.NewRecorder()
+		h(rec, httptest.NewRequest(http.MethodPost, "/", strings.NewReader(payload)))
+		assert.Equal(t, "no-store", rec.Header().Get("Cache-Control"))
+		return rec
+	}
+	assert.Equal(t, http.StatusOK, call(`{"token":"t"}`).Code)
+	assert.Equal(t, http.StatusNotFound, call(`{}`).Code)
+	assert.Equal(t, http.StatusUnprocessableEntity, call(`{"token":`).Code)
+	assert.Equal(t, http.StatusUnprocessableEntity, call(`{"token":"`+strings.Repeat("x", maxBody)+`"}`).Code)
+}
+
+func TestAtLeastWaitsOutTheTimeAndStopsWithTheRequest(t *testing.T) {
+	started := time.Now()
+	AtLeast(context.Background(), started, 30*time.Millisecond)
+	if took := time.Since(started); took < 30*time.Millisecond {
+		t.Fatalf("waited %s", took)
+	}
+	gone, cancel := context.WithCancel(context.Background())
+	cancel()
+	started = time.Now()
+	AtLeast(gone, started, time.Minute)
+	AtLeast(context.Background(), started.Add(-time.Hour), time.Minute)
+	if took := time.Since(started); took > 10*time.Second {
+		t.Fatalf("waited %s for nobody", took)
+	}
+}

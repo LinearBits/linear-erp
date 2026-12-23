@@ -94,14 +94,7 @@ func (n Notifier) tell(ctx context.Context, row map[string]any, previous string)
 func (n Notifier) mayOpen(ctx context.Context, userID string, row map[string]any) bool {
 	scope := tenant.FromContext(ctx)
 	authz := pluginkit.AuthorizationFromRegistry(n.Deps.Registry)
-	userCtx, err := plugincaps.ContextForUser(ctx, authz, plugincaps.AuthorizeRequest{
-		UserID: userID, TenantID: scope.TenantID, CompanyID: scope.CompanyID,
-	})
-	if err != nil || userCtx == nil {
-		return false
-	}
-	return plugincaps.CheckEntityPermission(plugincaps.WithSilentPermissionCheck(userCtx), authz, n.Entity, plugincaps.ActionView) == nil &&
-		authz.PassesDataScope(userCtx, n.Entity, row)
+	return plugincaps.UserMayOpen(ctx, authz, plugincaps.AuthorizeRequest{UserID: userID, TenantID: scope.TenantID, CompanyID: scope.CompanyID}, n.Entity, row)
 }
 
 func (n Notifier) accountName(ctx context.Context, userID string) string {

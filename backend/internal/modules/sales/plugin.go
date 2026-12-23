@@ -20,6 +20,7 @@ var salesManifest = pluginkit.New("sales").
 		pluginkit.Capability(plugincaps.CapInvoiceEmails),
 		// An enquiry that asks for prices becomes a quotation.
 		pluginkit.Capability(plugincaps.CapQuotationDrafts),
+		pluginkit.Capability(plugincaps.CapCustomerPapers),
 	).
 	Requires(
 		pluginkit.Capability(plugincaps.CapAuthorization),
@@ -234,6 +235,9 @@ var salesManifest = pluginkit.New("sales").
 		"emailSalesDocument",
 		"getCustomerStatement",
 		"getSalesDocumentPdf",
+		"createDocumentLink",
+		"listDocumentLinks",
+		"revokeDocumentLink",
 		"getInvoiceEmail",
 		"makeInvoiceRecurring",
 		"previewReceiptTemplate",

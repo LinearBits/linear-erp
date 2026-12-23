@@ -144,6 +144,17 @@ Every workspace shares the installation's sending address, so what each sends fr
 A company can send through its own mail server instead: Settings > Company email. It is used once a test mail went through it, for everything the company sends to people, and the two limits above do not hold for it. Sign-in and invitation mail stays with the installation's mail, which has to be set up either way. The password is sealed with `APP_ENCRYPTION_KEY`. The server must have a public address and take encrypted connections on port 465, 587 or 2525.
 
 Email campaigns (Customers > Email campaigns) go only through a company's own server, and only when `APP_BASE_URL` is set, since each mail carries a link to stop the next one. A job writes up to 50 mails a minute for each campaign, up to the number a day the company set with its server.
+### Pages a company shows its customers
+
+A company switches these on for itself. All are off by default.
+
+| Page | Switched on in | What it opens |
+| --- | --- | --- |
+| `/erp/book/<link>` | Bookings > Online booking | Free times a visitor can book. |
+| `/erp/shared#<token>` | Settings > Sales & CRM > Links for customers | One quotation, order, invoice, credit note or statement. The same place sets how many days a link works (30 by default) and what an invoice says about how to pay. |
+| `/erp/my/<link>` | Customers > Customer page | A customer's own invoices, orders, purchases, points and support tickets, after they open a one-time link emailed to the address on their card. Needs email to be set up. |
+
+Their addresses start with `APP_BASE_URL`, which the host sets from its own public address. Without it no link is made. The database keeps only the hash of a secret link, and the web server's log never sees the link: it travels after the `#` and in request bodies. The code they share is [`internal/platform/publicpage`](../backend/internal/platform/publicpage).
 
 ## Assistant
 

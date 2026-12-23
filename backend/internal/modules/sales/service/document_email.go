@@ -71,7 +71,7 @@ func (s *DefaultService) EmailSalesDocument(ctx context.Context, req EmailSalesD
 		return nil, apperr.NotImplemented("Email delivery is not configured")
 	}
 	typed := strings.TrimSpace(req.To) != ""
-	letter, err := s.draftDocumentEmail(ctx, doc, id, req.To, func(ctx context.Context, row map[string]any) bool {
+	letter, err := s.draftDocumentEmail(ctx, doc, id, documentMail{to: req.To}, func(ctx context.Context, row map[string]any) bool {
 		return authz.PassesDataScope(plugincaps.WithRecordAction(ctx, plugincaps.ActionEdit), doc.entity, row)
 	})
 	if err != nil {
@@ -79,6 +79,7 @@ func (s *DefaultService) EmailSalesDocument(ctx context.Context, req EmailSalesD
 	}
 	if typed {
 		if err := s.checkReadsPaper(ctx, doc, letter.row); err != nil {
+			s.dropMailLink(ctx, letter.link)
 			return nil, err
 		}
 	}
@@ -89,6 +90,7 @@ func (s *DefaultService) EmailSalesDocument(ctx context.Context, req EmailSalesD
 		reached, err = s.sendDocumentEmail(ctx, letter, "")
 	}
 	if len(reached) == 0 {
+		s.dropMailLink(ctx, letter.link)
 		return nil, err
 	}
 	out := &EmailSalesDocumentResponse{Status: "sent", Number: letter.paper.Number, DocumentStatus: letter.status()}
@@ -119,17 +121,23 @@ type documentEmail struct {
 	paper         *paper
 	to            []string
 	subject, html string
+	// link opens the document from the email; nil while links are off.
+	link *mailLink
 }
+
+// documentMail is where a document goes: to, or where the customer has such
+// documents sent when that is empty. key names an email that is tried until it goes, "" one that
+// is sent once.
+type documentMail struct{ to, key string }
 
 func (l *documentEmail) id() string     { return conv.AsString(l.row["id"]) }
 func (l *documentEmail) status() string { return strings.ToLower(conv.AsString(l.row["status"])) }
 
 // draftDocumentEmail reads the document under its row lock, checks that it may
-// be sent and renders its email. to defaults to where the customer has such
-// documents sent. may is
+// be sent and renders its email. may is
 // whether the caller's roles let them act on this document; nil for a send the
 // company set up, which no person makes.
-func (s *DefaultService) draftDocumentEmail(ctx context.Context, doc paperKind, id, to string, may func(ctx context.Context, row map[string]any) bool) (*documentEmail, error) {
+func (s *DefaultService) draftDocumentEmail(ctx context.Context, doc paperKind, id string, mail documentMail, may func(ctx context.Context, row map[string]any) bool) (*documentEmail, error) {
 	out := &documentEmail{kind: doc}
 	err := s.withTx(ctx, func(txCtx context.Context, _ db.Tx) error {
 		port := s.Repo()
@@ -164,7 +172,8 @@ func (s *DefaultService) draftDocumentEmail(ctx context.Context, doc paperKind, 
 				}
 			}
 		}
-		if to = strings.TrimSpace(to); to == "" {
+		to := strings.TrimSpace(mail.to)
+		if to == "" {
 			to, err = s.customerAddresses(txCtx, conv.AsString(out.row["customer_id"]), doc.entity == "Invoice")
 			if err != nil {
 				return err
@@ -182,7 +191,18 @@ func (s *DefaultService) draftDocumentEmail(ctx context.Context, doc paperKind, 
 		if out.paper.Seller.Name != "" {
 			out.subject = out.paper.Seller.Name + ": " + out.subject
 		}
-		out.html, err = out.paper.HTML(documents.Email{Totals: out.paper.settled})
+		link, err := s.documentLink(txCtx, doc.document(), out.row)
+		if err != nil {
+			return err
+		}
+		if out.link, err = s.linkForMail(txCtx, link, strings.Join(out.to, ", "), mail.key); err != nil {
+			return err
+		}
+		body := documents.Email{Totals: out.paper.settled}
+		if out.link != nil {
+			body.Button, body.Until = out.link.email.Button, out.link.email.Until
+		}
+		out.html, err = out.paper.HTML(body)
 		return err
 	})
 	if err != nil {

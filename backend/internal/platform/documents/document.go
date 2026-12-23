@@ -23,65 +23,77 @@ const ContentType = "application/pdf"
 // Document is a paper as its reader sees it: every value is already worded and
 // formatted.
 type Document struct {
-	Title, Number string
+	Title  string `json:"title"`
+	Number string `json:"number"`
 	// Mark says what the paper is not: "Draft", "Cancelled".
-	Mark string
+	Mark string `json:"mark,omitempty"`
 	// Logo is the seller's logo (PNG or JPEG), when it is stored here.
-	Logo    []byte
-	Seller  Party
-	Parties []Party
-	Facts   []Fact
-	Lines   Table
-	Totals  []Total
+	Logo    []byte  `json:"-"`
+	Seller  Party   `json:"seller"`
+	Parties []Party `json:"parties,omitempty"`
+	Facts   []Fact  `json:"facts,omitempty"`
+	Lines   Table   `json:"lines"`
+	Totals  []Total `json:"totals,omitempty"`
 	// After are tables below the totals (a statement's ageing).
-	After    []Table
-	Sections []Section
-	Footer   string
+	After    []Table   `json:"after,omitempty"`
+	Sections []Section `json:"sections,omitempty"`
+	Footer   string    `json:"footer,omitempty"`
 }
 
 // Party is a business or person on the paper. Label says who they are to it
 // ("Bill to"); the seller has none.
 type Party struct {
-	Label, Name string
-	Details     []string
+	Label   string   `json:"label,omitempty"`
+	Name    string   `json:"name"`
+	Details []string `json:"details,omitempty"`
 	// Email is where the seller reads its mail. It is not printed.
-	Email string
+	Email string `json:"-"`
 }
 
 // Fact is one labelled value beside the title: the date, what it falls due.
-type Fact struct{ Label, Value string }
+type Fact struct {
+	Label string `json:"label"`
+	Value string `json:"value"`
+}
 
 // Table is a list of rows under headings.
 type Table struct {
-	Columns []Column
-	Rows    []Row
+	Columns []Column `json:"columns"`
+	Rows    []Row    `json:"rows"`
 	// Empty is said in place of the rows when there are none.
-	Empty string
+	Empty string `json:"empty,omitempty"`
 }
 
 // Column is a table heading; a Number column is set flush right.
 type Column struct {
-	Title  string
-	Number bool
+	Title  string `json:"title"`
+	Number bool   `json:"number,omitempty"`
 }
 
 // Row is a table row; a Strong one is a result (a closing balance).
 type Row struct {
-	Cells  []Cell
-	Strong bool
+	Cells  []Cell `json:"cells"`
+	Strong bool   `json:"strong,omitempty"`
 }
 
 // Cell is a value with an optional smaller second line.
-type Cell struct{ Text, Detail string }
+type Cell struct {
+	Text   string `json:"text"`
+	Detail string `json:"detail,omitempty"`
+}
 
 // Total is one line of the sums; a Strong one is a result.
 type Total struct {
-	Label, Amount string
-	Strong        bool
+	Label  string `json:"label"`
+	Amount string `json:"amount"`
+	Strong bool   `json:"strong,omitempty"`
 }
 
 // Section is a titled text: notes, terms.
-type Section struct{ Title, Text string }
+type Section struct {
+	Title string `json:"title"`
+	Text  string `json:"text"`
+}
 
 // SellerParty is the company's own block: its name, its registered name when it
 // trades under another, how to reach it, and the tax and registration numbers a

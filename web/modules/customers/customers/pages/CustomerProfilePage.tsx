@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Merge, Pencil, UserRound } from 'lucide-react';
+import { Globe, Merge, Pencil, UserRound } from 'lucide-react';
 import { Btn, Skeleton } from '@linearbits/sdk/ui';
 import { erpModulePath } from '@erp/erpPaths';
 import { pickRecordLabel } from '@erp/kit/entity';
@@ -244,6 +244,13 @@ function Profile({ id }: { readonly id: string }) {
           {can('customers:edit') && open && (
             <>
               <BalanceActions customerId={id} name={name} record={record} onPosted={refresh} />
+              <ButtonLink
+                variant="quiet"
+                to={`${erpModulePath('customers', 'portal')}?id=${encodeURIComponent(id)}`}
+                icon={<Globe className="size-3.5" />}
+              >
+                Their page
+              </ButtonLink>
               <ButtonLink
                 variant="quiet"
                 to={`${erpModulePath('customers', 'directory')}?record=${encodeURIComponent(id)}`}

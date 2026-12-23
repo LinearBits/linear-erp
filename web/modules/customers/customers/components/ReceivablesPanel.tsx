@@ -12,6 +12,7 @@ import { StatusMix } from '@erp/components/charts/StatusMix';
 import { ErpSection } from '@erp/components/PageKit';
 import { ConfirmDialog } from '@erp/components/Sheet';
 import { LoadFailed } from '@erp/components/HubParts';
+import { ShareLinkButton } from '@erp/components/ShareLinkButton';
 import { RefundCreditSheet, useRefundableCredit } from '@erp/components/RefundCreditSheet';
 import { emailStatement, fetchStatement } from '../lib/customerApi';
 import { roundMoney } from '../lib/money';
@@ -163,6 +164,13 @@ export function ReceivablesPanel({ customerId }: { readonly customerId: string }
                 Email statement
               </Btn>
             )}
+            <ShareLinkButton
+              document="statement"
+              id={customerId}
+              title="Statement of the last 90 days"
+              canShare={can('invoices:edit')}
+              size="sm"
+            />
           </div>
         </>
       )}

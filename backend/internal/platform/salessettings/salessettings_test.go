@@ -35,7 +35,7 @@ func TestLoad_NothingSavedReadsTheDefaults(t *testing.T) {
 	}
 	if got != Defaults() || got.PaymentTerms != "net_30" || got.QuotationValidityDays != 30 ||
 		got.QuotationPrefix != "QT" || got.SalesOrderPrefix != "SO" || got.CreditLimitAction != "approval" ||
-		got.OrderInvoiceStatus != "sent" {
+		got.OrderInvoiceStatus != "sent" || got.ShareLinks || got.ShareLinkDays != 30 || got.PaymentInstructions != "" {
 		t.Fatalf("defaults = %+v", got)
 	}
 }
@@ -52,6 +52,9 @@ func TestLoad_ReadsSavedValuesAndIgnoresGarbage(t *testing.T) {
 		row(KeyCreditCheckInvoices, `true`),
 		row(KeyGiftCardValidity, `"24"`),
 		row(KeyGiftCardAutoBreakage, `true`),
+		row(KeyShareLinks, `true`),
+		row(KeyShareLinkDays, `"7"`),
+		row(KeyPaymentInstructions, `"Bank of Nile\nIBAN EG12"`),
 		// Garbage keeps the default.
 		row(KeySalesOrderPrefix, `"S O!"`),
 		row(KeyCreditNoteWindowDays, `-4`),
@@ -63,7 +66,8 @@ func TestLoad_ReadsSavedValuesAndIgnoresGarbage(t *testing.T) {
 	if got.PaymentTerms != "net_60" || got.QuotationValidityDays != 14 || got.OverdueHoldDays != 10 ||
 		got.CreditLimitAction != "block" || got.OrderInvoiceStatus != "draft" || got.QuotationPrefix != "QUO" ||
 		got.InvoiceFooter != "Thank you" || !got.CreditCheckInvoices || got.SalesOrderPrefix != "SO" || got.CreditNoteWindowDays != 0 ||
-		got.GiftCardValidityMonths != 24 || !got.GiftCardAutoBreakage {
+		got.GiftCardValidityMonths != 24 || !got.GiftCardAutoBreakage ||
+		!got.ShareLinks || got.ShareLinkDays != 7 || got.PaymentInstructions != "Bank of Nile\nIBAN EG12" {
 		t.Fatalf("loaded = %+v", got)
 	}
 }
@@ -76,6 +80,9 @@ func TestValidateRow_RefusesBadSalesValuesOnly(t *testing.T) {
 		{KeyCreditLimitAction, `"warn"`},
 		{KeyOrderInvoiceStatus, `"paid"`},
 		{KeyDefaultWarehouseID, `"main"`},
+		{KeyShareLinks, `"maybe"`},
+		{KeyShareLinkDays, `0`},
+		{KeyShareLinkDays, `366`},
 		{KeyQuotationPrefix, `""`},
 		{"unknown_key", `true`},
 		{KeyCreditCheckInvoices, `"yes"`},

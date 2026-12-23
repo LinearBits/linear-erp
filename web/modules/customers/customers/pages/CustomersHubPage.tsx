@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   CalendarClock,
+  Globe,
   Merge,
   MessageCircleQuestion,
   PieChart,
@@ -182,12 +183,12 @@ export default function CustomersHubPage() {
                 ? [{ id: 'segments', label: 'Segments', icon: Sparkles, to: segmentsPath }]
                 : []),
               ...(groupsOn ? [{ id: 'groups', label: 'Groups', icon: Tags, to: groupsPath }] : []),
-              ...(can('customers:create')
+              ...(can('customers:edit')
                 ? [
                     {
                       id: 'portal',
-                      label: 'Customer portal',
-                      icon: UserPlus,
+                      label: 'Customer page',
+                      icon: Globe,
                       to: erpModulePath('customers', 'portal'),
                     },
                   ]

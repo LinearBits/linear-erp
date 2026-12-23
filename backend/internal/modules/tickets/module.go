@@ -11,6 +11,7 @@ import (
 	"github.com/LinearBits/linear-erp/internal/platform/crud"
 	"github.com/LinearBits/linear-erp/internal/platform/entityplugin"
 	"github.com/LinearBits/linear-erp/internal/platform/functions"
+	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
 	"github.com/LinearBits/linear-erp/internal/platform/pluginkit"
 )
 
@@ -20,7 +21,10 @@ func init() {
 	})
 }
 
-type Module struct{ pluginkit.Plugin }
+type Module struct {
+	pluginkit.Plugin
+	svc *ticketsservice.Service
+}
 
 func NewModule(deps pluginkit.ServiceDeps) *Module {
 	spec := ticketstypes.PluginSpec()
@@ -29,7 +33,7 @@ func NewModule(deps pluginkit.ServiceDeps) *Module {
 	assigned := assignmentnotice.Notifier{
 		Deps: deps, Entity: ticketstypes.EntityTicket, Noun: "Ticket", NumberField: "ticket_number", Link: "/support/ticket?id=",
 	}
-	return &Module{Plugin: entityplugin.NewPromotedModule(deps, spec, pluginManifest, entityplugin.PromotedOptions{
+	return &Module{svc: svc, Plugin: entityplugin.NewPromotedModule(deps, spec, pluginManifest, entityplugin.PromotedOptions{
 		Configurers: map[string]entityplugin.EntityConfigMutator{
 			ticketstypes.EntityTicket: func(cfg *crud.EntityConfig) {
 				entityplugin.WithCreateUpdateNormalizers(
@@ -64,3 +68,10 @@ func NewModule(deps pluginkit.ServiceDeps) *Module {
 }
 
 var _ pluginkit.Plugin = (*Module)(nil)
+
+// RegisterCapabilities publishes a customer's own tickets.
+func (m *Module) RegisterCapabilities(registry pluginkit.ServiceRegistry, _ pluginkit.ModuleServices) {
+	pluginkit.RegisterCapabilityBindings(registry,
+		pluginkit.BindCapability(plugincaps.CapCustomerTickets, plugincaps.CustomerTicketsPort(m.svc)),
+	)
+}

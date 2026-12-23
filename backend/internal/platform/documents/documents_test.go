@@ -217,6 +217,28 @@ func TestHTMLShowsTheSameAndEscapes(t *testing.T) {
 	}
 }
 
+func TestHTMLCarriesTheLinkItIsGiven(t *testing.T) {
+	doc := invoice(1)
+	without, err := doc.HTML(Email{Intro: "Hello"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(without, "<a ") {
+		t.Error("an email without a link shows one")
+	}
+	mail := Email{Until: "This link works until 2 Jan 2027."}
+	mail.Button.Label, mail.Button.URL = "View online", "https://shop.example.com/erp/shared#abc"
+	with, err := doc.HTML(mail)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{`href="https://shop.example.com/erp/shared#abc"`, ">View online</a>", "This link works until 2 Jan 2027."} {
+		if !strings.Contains(with, want) {
+			t.Errorf("the email lacks %q", want)
+		}
+	}
+}
+
 func TestDay(t *testing.T) {
 	cairo, err := time.LoadLocation("Africa/Cairo")
 	if err != nil {

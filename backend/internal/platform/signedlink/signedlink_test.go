@@ -1,6 +1,7 @@
 package signedlink
 
 import (
+	"encoding/base64"
 	"net/url"
 	"testing"
 	"time"
@@ -30,4 +31,26 @@ func TestSignerOpensOnlyWhatItSigned(t *testing.T) {
 	require.False(t, other.Valid("shop/request", expires, sig, now), "the files key wins over the session key")
 	require.False(t, New(config.Config{}, "copies").Ready())
 	require.False(t, New(config.Config{}, "copies").Valid("shop/request", expires, sig, now), "a server without a key opens nothing")
+}
+
+func TestTokenIsTheSameEachTimeAndNobodyElses(t *testing.T) {
+	cfg := config.Config{JWTSecret: "secret"}
+	signer := New(cfg, "mail-link")
+	token := signer.Token("invoice 1")
+	if token != New(cfg, "mail-link").Token("invoice 1") {
+		t.Fatal("a mail sent again must carry the same link")
+	}
+	raw, err := base64.RawURLEncoding.DecodeString(token)
+	if err != nil || len(raw) != 32 {
+		t.Fatalf("token = %q", token)
+	}
+	for name, other := range map[string]string{
+		"another subject": signer.Token("invoice 2"),
+		"another purpose": New(cfg, "other").Token("invoice 1"),
+		"another server":  New(config.Config{JWTSecret: "other"}, "mail-link").Token("invoice 1"),
+	} {
+		if other == token {
+			t.Errorf("%s gives the same token", name)
+		}
+	}
 }

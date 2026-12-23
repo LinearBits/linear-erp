@@ -83,15 +83,15 @@ export const PUBLIC_MODULES: PublicModuleDefinition[] = [
     category: 'sell',
     tagline: 'Turn quotes into orders and invoices',
     description:
-      "Use the customer's price list to prepare a quote, then carry the agreed prices through to the invoice.",
+      "Use the customer's price list to prepare a quote, then carry the agreed prices through to the invoice. Customers open their own papers from a link, without an account.",
     screen: 'sales',
     relatedModuleIds: ['pos', 'loyalty', 'b2b'],
-    highlights: ['Quotes to orders', 'Tiered price lists', 'Order invoicing'],
+    highlights: ['Quotes to orders', 'Tiered price lists', 'Links for customers'],
     sections: [
       {
         title: 'Quotes and orders',
-        description: 'Convert an approved quote into an order and track its invoice.',
-        bullets: ['Quotation drafting', 'One-click order conversion', 'Order-to-invoice tracking'],
+        description: 'Let the customer accept a quote online, then make its order and invoice.',
+        bullets: ['Quotes accepted online', 'One-click orders', 'Order-to-invoice tracking'],
       },
       {
         title: 'Customer pricing',

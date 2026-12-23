@@ -1,6 +1,7 @@
 package customers
 
 import (
+	"github.com/LinearBits/linear-erp/internal/modules/customers/customerpage"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
 	"github.com/LinearBits/linear-erp/internal/platform/pluginkit"
 )
@@ -26,6 +27,10 @@ var customersManifest = pluginkit.New("customers").
 		pluginkit.Capability(plugincaps.CapQuotationDrafts),
 		// An interaction is signed with the signed-in user's name.
 		pluginkit.Capability(plugincaps.CapUserLookup),
+		// What a customer sees of themselves on the customer page.
+		pluginkit.Capability(plugincaps.CapCustomerPapers),
+		pluginkit.Capability(plugincaps.CapCustomerPoints),
+		pluginkit.Capability(plugincaps.CapCustomerTickets),
 	).
 	Provides(
 		pluginkit.Capability(plugincaps.CapCustomerLookup),
@@ -41,7 +46,7 @@ var customersManifest = pluginkit.New("customers").
 		pluginkit.Capability(plugincaps.CapCustomerSegments),
 	).
 	// archive also merges two cards of one customer, which archives one of them.
-	PermSet("customer", "view", "create", "edit", "delete", "archive").
+	PermSet("customer", "view", "create", "edit", "delete", "archive", "configure").
 	PermSet("customergroup").
 	PermSet("customerenquiry").
 	PermSet("customersegment").
@@ -89,13 +94,14 @@ var customersManifest = pluginkit.New("customers").
 		[]string{"waiting_for", "people_count", "sent_count", "started_at", "started_by_id", "finished_at"},
 		[]string{"segment_id"}, []string{"started_at", "people_count"}).
 	WithEntityLifecycle([]string{"draft", "sending", "sent", "stopped"}, "draft", []string{"name"}).
-	PublicRoutes("/stop-emails").
+	PublicRoutes(append([]string{"/stop-emails"}, customerpage.PublicRoutes...)...).
 	Functions("getCustomer", "listInteractions", "logInteraction", "issueGoodwillStoreCredit", "getCustomerInsights", "listCustomerConsents", "recordCustomerConsent",
 		"listCustomerContacts", "saveCustomerContact", "removeCustomerContact",
 		"findDoubleCustomers", "previewCustomerMerge", "mergeCustomers",
 		"findEnquiryCustomers", "convertEnquiry", "settleEnquiry", "listFollowUps", "finishFollowUp",
 		"setSegmentRules", "previewSegmentRules", "refreshSegment", "listSegmentMembers", "listSegmentChoices",
-		"previewCampaign", "getCampaignProgress", "listCampaignPeople", "sendCampaignTest", "startCampaign", "stopCampaign").
+		"previewCampaign", "getCampaignProgress", "listCampaignPeople", "sendCampaignTest", "startCampaign", "stopCampaign",
+		"getCustomerPage", "saveCustomerPage", "replaceCustomerPageLink", "sendCustomerPageLink", "listCustomerPageVisits", "endCustomerPageVisits").
 	PersonalData(personalData...).
 	CustomerRecords(customerRecords...).
 	Build()

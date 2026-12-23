@@ -4,12 +4,17 @@ import (
 	"bytes"
 	"fmt"
 	"html/template"
+
+	"github.com/LinearBits/linear-erp/internal/platform/email"
 )
 
 // Email is what a document's email says besides the document itself.
 type Email struct {
 	// Intro is a sentence before the document.
 	Intro string
+	// Button opens the document in a browser, and Until says how long it does.
+	Button email.MailButton
+	Until  string
 	// Totals follow the document's own: what was paid and is still due, which
 	// changes after the document was issued.
 	Totals []Total
@@ -19,7 +24,8 @@ var emailTemplate = template.Must(template.New("document").Parse(`<!doctype html
 <html><body style="font-family:Arial,Helvetica,sans-serif;color:#111;font-size:13px;margin:0;padding:24px">
 <div style="max-width:680px;margin:0 auto">
 {{with .Email.Intro}}<p style="margin:0 0 20px;white-space:pre-wrap">{{.}}</p>{{end}}
-{{with .Seller}}<p style="margin:0;font-weight:bold" dir="auto">{{.Name}}</p>
+{{if .Email.Button.URL}}<p style="margin:0 0 20px"><a href="{{.Email.Button.URL}}" style="display:inline-block;padding:10px 18px;background:#111;color:#fff;border-radius:6px;text-decoration:none;font-weight:bold">{{.Email.Button.Label}}</a>{{with .Email.Until}}<br><span style="display:inline-block;margin-top:8px;color:#555;font-size:12px">{{.}}</span>{{end}}</p>
+{{end}}{{with .Seller}}<p style="margin:0;font-weight:bold" dir="auto">{{.Name}}</p>
 {{range .Details}}<p style="margin:0;color:#555;font-size:12px;white-space:pre-wrap" dir="auto">{{.}}</p>
 {{end}}{{end}}<h2 style="margin:16px 0 12px;font-size:18px">{{.Title}} {{.Number}}{{with .Mark}} ({{.}}){{end}}</h2>
 <table style="font-size:13px;margin:0 0 12px" cellpadding="0" cellspacing="0">
@@ -43,12 +49,12 @@ var emailTemplate = template.Must(template.New("document").Parse(`<!doctype html
 {{end}}</table>{{end}}`))
 
 // HTML renders the document as the body of the email that sends it.
-func (d *Document) HTML(email Email) (string, error) {
+func (d *Document) HTML(mail Email) (string, error) {
 	view := struct {
 		*Document
 		Email     Email
 		AllTotals []Total
-	}{d, email, append(append([]Total{}, d.Totals...), email.Totals...)}
+	}{d, mail, append(append([]Total{}, d.Totals...), mail.Totals...)}
 	var buf bytes.Buffer
 	if err := emailTemplate.Execute(&buf, view); err != nil {
 		return "", fmt.Errorf("render document email: %w", err)

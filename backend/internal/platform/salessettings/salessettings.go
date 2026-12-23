@@ -39,6 +39,9 @@ const (
 	KeyGiftCardValidity      = "gift_card_validity_months"
 	KeyGiftCardAutoBreakage  = "gift_card_auto_breakage"
 	KeyAllowBackorders       = "allow_backorders"
+	KeyShareLinks            = "share_links_enabled"
+	KeyShareLinkDays         = "share_link_days"
+	KeyPaymentInstructions   = "payment_instructions"
 )
 
 // DefaultPaymentTerms is what an invoice falls due by when neither the
@@ -84,6 +87,7 @@ const (
 	MaxTextLength            = 2000
 	MaxPrefixLength          = 10
 	MaxGiftCardValidity      = 120
+	MaxShareLinkDays         = 365
 )
 
 // Settings are one company's Sales & CRM settings.
@@ -118,6 +122,15 @@ type Settings struct {
 	// what there is and waits for the rest, which is set aside for it when it
 	// arrives.
 	AllowBackorders bool
+	// ShareLinks: quotations, orders, invoices and statements can be opened by
+	// a link, without an account, and their emails carry one.
+	ShareLinks bool
+	// ShareLinkDays: such a link works this many days, and at least until the
+	// document's own date (a quotation's validity, an invoice's due day).
+	ShareLinkDays int
+	// PaymentInstructions is how to pay, shown on an unpaid invoice opened by
+	// its link: the company's bank details and a note.
+	PaymentInstructions string
 }
 
 // Defaults are the settings of a company that never saved any; they are how
@@ -130,6 +143,7 @@ func Defaults() Settings {
 		SalesOrderPrefix:      "SO",
 		CreditLimitAction:     CreditActionApproval,
 		OrderInvoiceStatus:    OrderInvoiceSent,
+		ShareLinkDays:         30,
 	}
 }
 
@@ -197,6 +211,12 @@ func (s *Settings) apply(key string, value any) {
 		s.GiftCardAutoBreakage = value.(bool)
 	case KeyAllowBackorders:
 		s.AllowBackorders = value.(bool)
+	case KeyShareLinks:
+		s.ShareLinks = value.(bool)
+	case KeyShareLinkDays:
+		s.ShareLinkDays, _ = intValue(value)
+	case KeyPaymentInstructions:
+		s.PaymentInstructions = strings.TrimSpace(value.(string))
 	}
 }
 
@@ -217,7 +237,9 @@ func Validate(key string, value any) error {
 		return intInRange("overdue hold", value, 0, MaxHoldDays)
 	case KeyCreditNoteWindowDays:
 		return intInRange("credit note window", value, 0, MaxCreditNoteWindowDays)
-	case KeyQuotationTerms, KeyInvoiceFooter:
+	case KeyShareLinkDays:
+		return intInRange("share link", value, 1, MaxShareLinkDays)
+	case KeyQuotationTerms, KeyInvoiceFooter, KeyPaymentInstructions:
 		if !isText {
 			return apperr.Validation(key + " must be text")
 		}
@@ -261,6 +283,10 @@ func Validate(key string, value any) error {
 	case KeyAllowBackorders:
 		if _, ok := value.(bool); !ok {
 			return apperr.Validation("confirming orders that wait for stock must be on or off")
+		}
+	case KeyShareLinks:
+		if _, ok := value.(bool); !ok {
+			return apperr.Validation("links to documents must be on or off")
 		}
 	default:
 		return apperr.Validation(fmt.Sprintf("%q is not a Sales & CRM setting", key))

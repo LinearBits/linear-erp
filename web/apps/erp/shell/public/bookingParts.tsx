@@ -4,7 +4,7 @@ import { Btn, chromeText, cn, focusRing, Skeleton } from '@linearbits/sdk/ui';
 import { addDays, dayLongLabel, dayRangeLabel } from '@erp/kit/days';
 import { ErpFormError } from '@erp/components/ErpFormError';
 import type { BookingCompany, BookingDay, BookingVisit } from '@erp/platform/bookingApi';
-import { PublicSiteFrame } from './PublicSiteFrame';
+import { CompanyPage, CompanyPanel } from './CompanyPage';
 
 const DAYS_SHOWN = 7;
 
@@ -31,39 +31,9 @@ export function BookingFrame({
   readonly children: ReactNode;
 }) {
   return (
-    <PublicSiteFrame showHeader={false}>
-      <main className="mx-auto w-full max-w-2xl min-w-0 px-3 py-5 sm:px-6 sm:py-10">
-        <header className="mb-4">
-          {company && (
-            <p className="m-0 text-sm font-semibold break-words text-ink2">{company.name}</p>
-          )}
-          <h1 className="m-0 mt-1 text-xl leading-tight font-semibold tracking-tight text-ink sm:text-2xl">
-            {title}
-          </h1>
-        </header>
-        <div className="flex min-w-0 flex-col gap-4 rounded-[var(--radius)] border border-edge bg-panel p-4 wrap-anywhere sm:p-6">
-          {children}
-        </div>
-        {company && (company.address || company.phone || company.email) && (
-          <footer className={cn(chromeText.sm, 'mt-4 flex flex-col gap-1 text-ink3')}>
-            {company.address && <span>{company.address}</span>}
-            {company.phone && (
-              <a className={cn(focusRing, 'w-fit hover:underline')} href={`tel:${company.phone}`}>
-                {company.phone}
-              </a>
-            )}
-            {company.email && (
-              <a
-                className={cn(focusRing, 'w-fit hover:underline')}
-                href={`mailto:${company.email}`}
-              >
-                {company.email}
-              </a>
-            )}
-          </footer>
-        )}
-      </main>
-    </PublicSiteFrame>
+    <CompanyPage company={company} title={title}>
+      <CompanyPanel>{children}</CompanyPanel>
+    </CompanyPage>
   );
 }
 

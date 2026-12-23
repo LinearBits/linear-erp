@@ -52,6 +52,13 @@ const BookingGuestPage = lazy(() =>
 const StopEmailsPage = lazy(() =>
   import('@erp/shell/public/StopEmailsPage').then((m) => ({ default: m.StopEmailsPage })),
 );
+
+const SharedDocumentPage = lazy(() =>
+  import('@erp/shell/public/SharedDocumentPage').then((m) => ({ default: m.SharedDocumentPage })),
+);
+const CustomerOwnPage = lazy(() =>
+  import('@erp/shell/public/CustomerOwnPage').then((m) => ({ default: m.CustomerOwnPage })),
+);
 const BookingVisitPage = lazy(() =>
   import('@erp/shell/public/BookingVisitPage').then((m) => ({ default: m.BookingVisitPage })),
 );
@@ -74,7 +81,7 @@ function ShellLoading() {
       role="status"
       data-route-skeleton=""
     >
-      Loading Linear ERP…
+      Loading…
     </div>
   );
 }
@@ -196,6 +203,22 @@ export function ErpRouterShell() {
           element={
             <GuestFlow feature="Online booking">
               <BookingGuestPage />
+            </GuestFlow>
+          }
+        />
+        <Route
+          path="/erp/shared"
+          element={
+            <GuestFlow feature="Documents sent to customers">
+              <SharedDocumentPage />
+            </GuestFlow>
+          }
+        />
+        <Route
+          path="/erp/my/:link"
+          element={
+            <GuestFlow feature="Customer page">
+              <CustomerOwnPage />
             </GuestFlow>
           }
         />
