@@ -118,7 +118,10 @@ selling when the connection drops. `[x]` is done and checked, `[ ]` is open.
   that lost it says so and prints nothing. A network printer also needs LinearBits to run on a
   computer in the shop (`POS_NETWORK_PRINTER`). A ticket that did not print is still on the kitchen
   display, where it can be printed again.
-- There is no online ordering: a delivery order is rung up at the till like any other.
+- A restaurant can take orders from a public page (**Point of Sale > Online ordering**), off until
+  it is opened. Guests order without an account and pay when they collect or on delivery: the page
+  takes no payment. The till shows a new order within about 20 seconds while it is open, connected
+  and unlocked; no email or text message is sent, to the shop or to the guest.
 - Offline sign-in works for a cashier who unlocked that till in the last 3 days.
 - A till paired before this version must be opened once while connected.
 - The back office needs the server; only the till works without it.

@@ -46,8 +46,20 @@ Each server opens one more database connection than before, to listen for change
 
 Workspace erasure stays off until you set `WORKSPACE_ERASURE_ENABLED=true`. [Configuration](CONFIGURATION.md) explains that setting and how to replace the encryption key.
 
+## Online ordering for restaurants
+
+A company with table service can open a public page where guests order for collection or delivery. It is off for every company until somebody who may configure the point of sale opens it under **Point of Sale > Online ordering**. It needs no new setting on the server.
+
+1. Choose the menu, the opening hours and, for delivery, the product that is charged as the fee.
+2. Save, then share the link. **New link** stops the old one at once.
+3. At the till, **Online orders** counts the new ones. Accepting an order sends it to the kitchen and tells the guest when it is ready. **Take payment** puts it in the cart, and paying the sale finishes it.
+
+The LinearBits site must be deployed with this release too: it is what leaves its own header off `/erp/order/...`.
+
 ## Known limits
 
+- A guest pays an online order at the shop or on delivery, not on the page. They follow it on its own link, because no email or text message is sent.
+- An ordering page takes 60 orders an hour, and three open orders from one phone number. It does not offer products that are age-restricted, sold by weight, or tracked by serial number or batch.
 - An offline sale that arrives after its stock count was approved is taken off stock twice. Count the item again.
 - A layaway of a bundle that was archived cannot be collected until the bundle is restored.
 - Invoices shared by link cannot be paid online, and no-show fees are not charged automatically.
