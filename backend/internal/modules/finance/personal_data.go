@@ -15,6 +15,11 @@ var personalData = []pluginkit.PersonalTable{
 		},
 	},
 	{
+		Table: "einvoice_documents", Of: pluginkit.PersonCustomer, Label: "Electronic invoices",
+		Document:      "document_date",
+		ClearWithName: []string{"content"},
+	},
+	{
 		Table: "payments", Of: pluginkit.PersonCustomer, Label: "Payments",
 		Document:      "paid_at",
 		Names:         []string{"customer_name"},

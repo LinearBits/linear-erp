@@ -7,7 +7,7 @@ import (
 
 var financeManifest = pluginkit.New("finance").
 	Title("Finance").
-	Description("Journal entries, including ones that repeat or reverse themselves, accounts receivable/payable, payments, transfers between own accounts, invoices and payments between the companies of one workspace, bank reconciliation, budgets, opening balances, tax returns with their filing, payment and refund, and tax withheld from suppliers and by customers.").
+	Description("Journal entries, including ones that repeat or reverse themselves, accounts receivable/payable, payments, transfers between own accounts, invoices and payments between the companies of one workspace, electronic invoices, bank reconciliation, budgets, opening balances, tax returns with their filing, payment and refund, and tax withheld from suppliers and by customers.").
 	MountAtRoot().
 	EnabledByDefault().
 	Provides(
@@ -21,6 +21,8 @@ var financeManifest = pluginkit.New("finance").
 		pluginkit.Capability(plugincaps.CapFinanceDocuments),
 		// The units an issued invoice moved, when they were named afterwards.
 		pluginkit.Capability(plugincaps.CapInvoiceUnits),
+		// The electronic form of an invoice, for the email it goes out with.
+		pluginkit.Capability(plugincaps.CapEInvoices),
 	).
 	Requires(
 		// Invoices are taxed by the intra-suite tax engine.
@@ -238,6 +240,7 @@ var financeManifest = pluginkit.New("finance").
 		"transferFunds", "voidFundTransfer",
 		"getSisterCompanies", "setSisterCompany", "getSisterDocument", "getSisterDocuments", "draftSisterBill",
 		"getSisterPaymentChoices", "getSisterPayments", "recordSisterPayment", "voidSisterPayment",
+		"getEInvoice", "makeEInvoice", "getEInvoiceFile",
 		"getRefundableCredit", "refundCredit", "getRevenueSchedule",
 		"submitExpenseForApproval",
 		"submitTaxReport", "approveTaxReport", "reopenTaxReport", "payTaxReturn", "reverseTaxPayment",

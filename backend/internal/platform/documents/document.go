@@ -33,6 +33,8 @@ type Document struct {
 	Facts   []Fact
 	Lines   Table
 	Totals  []Total
+	// QR is the text of the code beside the totals (QRText); blank prints none.
+	QR string
 	// After are tables below the totals (a statement's ageing).
 	After    []Table
 	Sections []Section
@@ -204,13 +206,18 @@ func Day(v any, loc *time.Location) string {
 
 // FileName is a name to save the document under: "Invoice INV-0042.pdf".
 func (d *Document) FileName() string {
-	name := strings.Map(func(r rune) rune {
+	return SafeFileName(joinedBy(" ", d.Title, d.Number)) + ".pdf"
+}
+
+// SafeFileName is name without what a file name cannot hold.
+func SafeFileName(name string) string {
+	name = strings.Map(func(r rune) rune {
 		if strings.ContainsRune(`/\:*?"<>|`, r) || r < ' ' {
 			return '-'
 		}
 		return r
-	}, joinedBy(" ", d.Title, d.Number))
-	return firstOf(name, "Document") + ".pdf"
+	}, name)
+	return firstOf(name, "Document")
 }
 
 // File is a document ready to save, attach or keep. Its content is base64 in

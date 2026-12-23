@@ -25,6 +25,7 @@ type Repository struct {
 	costCentersNoOp
 	collectionNoticesNoOp
 	intercompanyNoOp
+	einvoiceNoOp
 	postingAccounts map[string]string
 	allocations     []mockAllocation
 	refunds         []mockCreditRefund

@@ -12,6 +12,7 @@ import (
 	"github.com/LinearBits/linear-erp/internal/platform/catalogrow"
 	"github.com/LinearBits/linear-erp/internal/platform/entitypolicy"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
+	"github.com/LinearBits/linear-erp/internal/platform/itemcode"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
 )
 
@@ -75,6 +76,9 @@ func productOnCreate(_ context.Context, data map[string]any) error {
 	if err := rejectInvalidMinAge(data); err != nil {
 		return err
 	}
+	if err := itemcode.Tidy(data, nil); err != nil {
+		return err
+	}
 	if _, ok := data["is_active"]; !ok {
 		data["is_active"] = true
 	}
@@ -106,6 +110,9 @@ func (s *DefaultService) productOnUpdate(ctx context.Context, id string, data ma
 		return err
 	}
 	if err := rejectInvalidMinAge(data); err != nil {
+		return err
+	}
+	if err := s.tidyItemCode(ctx, id, data); err != nil {
 		return err
 	}
 	if raw, present := data["inventory_account"]; present {
@@ -149,6 +156,21 @@ func (s *DefaultService) productOnUpdate(ctx context.Context, id string, data ma
 		return err
 	}
 	return s.recordPriceChange(ctx, id, data)
+}
+
+// tidyItemCode checks a new classification code against the list the product
+// already names, and the other way round.
+func (s *DefaultService) tidyItemCode(ctx context.Context, id string, data map[string]any) error {
+	_, code := data[itemcode.FieldCode]
+	_, list := data[itemcode.FieldList]
+	var stored map[string]any
+	if code != list {
+		var err error
+		if stored, err = s.repo.Get(ctx, "Product", id); err != nil {
+			return err
+		}
+	}
+	return itemcode.Tidy(data, stored)
 }
 
 func (s *DefaultService) variantOnUpdate(ctx context.Context, id string, data map[string]any) error {

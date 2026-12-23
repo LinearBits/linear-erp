@@ -331,3 +331,26 @@ func TestRevisionRowsFollowTheRevisedRecordsAccess(t *testing.T) {
 		t.Fatalf("readable revisions = %v, want only r1", got)
 	}
 }
+
+// hides is an authorization port that hides one field.
+type hides struct {
+	grants
+	field string
+}
+
+func (h hides) StripReadRestrictedFields(_ context.Context, _ string, row map[string]any) map[string]any {
+	row = maps.Clone(row)
+	delete(row, h.field)
+	return row
+}
+
+func TestShowsFieldsNoticesAHiddenAmount(t *testing.T) {
+	row := map[string]any{"total": 114.0, "tax_exempt": true, "city": "Cairo", "note": " ", "tax": nil}
+	for field, shown := range map[string]bool{"total": false, "tax_exempt": false, "city": false, "note": true, "tax": true, "other": true} {
+		port := crud.NewCRUDPort(testutil.NewMockEntityRepository())
+		svc := entityaccess.New(port, testutil.NoOpTxManager{}, hides{field: field}, nil)
+		if got := svc.ShowsFields(staff(), "Invoice", row, []string{"total", "tax_exempt", "city", "note", "tax"}); got != shown {
+			t.Errorf("hiding %s: shown %v, want %v", field, got, shown)
+		}
+	}
+}

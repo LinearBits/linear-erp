@@ -57,6 +57,7 @@ type Service interface {
 	SettleCardClearing(ctx context.Context, req types.SettleCardClearingRequest) (*types.FundTransfer, error)
 	// Invoices and payments between the companies of one workspace.
 	IntercompanyService
+	EInvoiceService
 	// Transfers between the company's own accounts.
 	TransferFunds(ctx context.Context, req types.TransferFundsRequest) (*types.FundTransfer, error)
 	VoidFundTransfer(ctx context.Context, req types.VoidFundTransferRequest) (*types.FundTransfer, error)

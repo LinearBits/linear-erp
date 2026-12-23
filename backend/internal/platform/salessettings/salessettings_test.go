@@ -128,3 +128,26 @@ func TestResolvePaymentTerms_CustomerThenCompanyThenNet30(t *testing.T) {
 		}
 	}
 }
+
+func TestElectronicInvoiceSettingsAreOffUntilTurnedOn(t *testing.T) {
+	if d := Defaults(); d.InvoiceQR || d.EInvoiceAttach {
+		t.Fatalf("on by default: %+v", d)
+	}
+	got, err := Load(context.Background(), fakeCRUD{rows: []map[string]any{row(KeyInvoiceQR, `true`), row(KeyEInvoiceAttach, true)}}, "c1")
+	if err != nil || !got.InvoiceQR || !got.EInvoiceAttach {
+		t.Fatalf("turned on: %+v, %v", got, err)
+	}
+	for _, key := range []string{KeyInvoiceQR, KeyEInvoiceAttach} {
+		if Validate(key, "yes") == nil {
+			t.Errorf("%s takes a word", key)
+		}
+	}
+}
+
+func TestPaymentTermsLabel(t *testing.T) {
+	for terms, want := range map[string]string{"net_30": "Net 30", "immediate": "Due on receipt", "Half now": "Half now", "": ""} {
+		if got := PaymentTermsLabel(terms); got != want {
+			t.Errorf("%q reads %q, want %q", terms, got, want)
+		}
+	}
+}

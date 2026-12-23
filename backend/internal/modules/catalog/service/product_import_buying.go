@@ -11,6 +11,7 @@ import (
 	"github.com/LinearBits/linear-erp/internal/modules/catalog/types"
 	"github.com/LinearBits/linear-erp/internal/pkg/conv"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
+	"github.com/LinearBits/linear-erp/internal/platform/itemcode"
 )
 
 // loadSupplierIndex reads the company's suppliers when a row names one: their
@@ -83,6 +84,11 @@ func checkImportBuying(item *types.ProductImportItem, suppliers map[string]strin
 	}
 	if tracked(row) && importsStock(*item) {
 		return "goods tracked by serial number or batch take no opening stock here; receive them, so their serial numbers or batches are recorded"
+	}
+	code := map[string]any{}
+	addImportItemCode(code, *item)
+	if err := itemcode.Tidy(code, nil); err != nil {
+		return apperr.ClientMessage(err)
 	}
 	if ref := supplierRef(*item); ref != "" {
 		id := cmp.Or(suppliers[ref], suppliers[strings.ToLower(ref)])

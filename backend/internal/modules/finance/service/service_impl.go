@@ -12,12 +12,14 @@ import (
 	"github.com/LinearBits/linear-erp/internal/platform/pluginkit"
 	"github.com/LinearBits/linear-erp/internal/platform/stockpost"
 
+	"github.com/LinearBits/linear-erp/internal/modules/finance/einvoice"
 	financerepo "github.com/LinearBits/linear-erp/internal/modules/finance/repository"
 	"github.com/LinearBits/linear-erp/internal/modules/finance/types" //nolint:depguard
 
 	"github.com/LinearBits/linear-erp/internal/platform/approvalchain"
 	"github.com/LinearBits/linear-erp/internal/platform/cache"
 	"github.com/LinearBits/linear-erp/internal/platform/crud"
+	"github.com/LinearBits/linear-erp/internal/platform/entityaccess"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 )
 
@@ -77,6 +79,10 @@ type DefaultService struct {
 	invoiceStock plugincaps.InvoiceStockPort
 	taxCalc      plugincaps.TaxCalculationPort
 	catalog      plugincaps.CatalogLookupPort
+	// records opens an invoice for a caller, inside what their roles show.
+	records *entityaccess.Service
+	// einvoices takes the electronic invoices that are made.
+	einvoices einvoice.Provider
 	// registers says which warehouse a till stands in, for its cost center.
 	registers func(context.Context) (plugincaps.POSRegistersPort, error)
 }
@@ -229,6 +235,8 @@ func NewService(deps pluginkit.ServiceDeps, financeRepo financerepo.FinanceRepos
 
 	svc = &DefaultService{
 		deps:             deps,
+		records:          entityaccess.FromDeps(deps),
+		einvoices:        einvoice.Download{},
 		CompositeService: journalCS,
 		payments:         crud.NewBaseService[types.Payment](paymentCS),
 		invoices:         crud.NewBaseService[types.Invoice](invoiceCS),

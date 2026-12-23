@@ -54,6 +54,8 @@ var salesManifest = pluginkit.New("sales").
 		pluginkit.Capability(plugincaps.CapBookingBilling),
 		// The copy of an invoice its customer was sent is kept with it.
 		pluginkit.Capability(plugincaps.CapAttachments),
+		// The electronic form of an invoice, attached to its email.
+		pluginkit.Capability(plugincaps.CapEInvoices),
 	).
 	// Stock that arrives, or that a cancelled order frees, is set aside for the
 	// oldest sales order waiting for it.
@@ -229,6 +231,7 @@ var salesManifest = pluginkit.New("sales").
 		"getCustomerStatement",
 		"getSalesDocumentPdf",
 		"getInvoiceEmail",
+		"getInvoiceQr",
 		"makeInvoiceRecurring",
 		"previewReceiptTemplate",
 		"getSalesOrderMetrics",

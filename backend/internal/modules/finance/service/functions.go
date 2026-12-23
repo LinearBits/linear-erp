@@ -229,6 +229,14 @@ func RegisterFunctions(registry *functions.Registry, svc Service) {
 		functions.WithPermission("journalentry", plugincaps.ActionCreate), functions.WithWholeCompany())
 	functions.RegisterTyped(registry, "voidSisterPayment", svc.VoidSisterPayment,
 		functions.WithPermission("journalentry", plugincaps.ActionEdit), functions.WithWholeCompany())
+	// The electronic form of an invoice. Making one is acting on the invoice,
+	// as emailing it is; the service also checks what the caller's roles show.
+	functions.RegisterTyped(registry, "getEInvoice", svc.GetEInvoice,
+		functions.WithPermission("invoice", plugincaps.ActionView), functions.WithReadOnly())
+	functions.RegisterTyped(registry, "makeEInvoice", svc.MakeEInvoice,
+		functions.WithPermission("invoice", plugincaps.ActionEdit))
+	functions.RegisterTyped(registry, "getEInvoiceFile", svc.GetEInvoiceFile,
+		functions.WithPermission("invoice", plugincaps.ActionView), functions.WithReadOnly())
 	// Bank reconciliation is accounting work: journal entry rights.
 	functions.RegisterTyped(registry, "importBankStatement", svc.ImportBankStatement,
 		functions.WithPermission("journalentry", plugincaps.ActionCreate), functions.WithWholeCompany())

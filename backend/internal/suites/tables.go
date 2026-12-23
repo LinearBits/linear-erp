@@ -61,6 +61,7 @@ var tableOwners = map[string]string{
 	"collection_notices":                           "finance",
 	"cost_center_defaults":                         "finance",
 	"credit_refund_allocations":                    "finance",
+	"einvoice_documents":                           "finance",
 	"intercompany_documents":                       "finance",
 	"intercompany_partners":                        "finance",
 	"intercompany_payments":                        "finance",
