@@ -44,6 +44,8 @@ var salesManifest = pluginkit.New("sales").
 		pluginkit.Capability(plugincaps.CapCustomerCredit),
 		// An invoice goes to the people chosen for a customer's invoices.
 		pluginkit.Capability(plugincaps.CapInvoiceContacts),
+		// A promotion can be for the members of some customer segments.
+		pluginkit.Capability(plugincaps.CapCustomerSegments),
 		pluginkit.Capability(plugincaps.CapFinanceLookup),
 		pluginkit.Capability(plugincaps.CapInventoryLookup),
 		pluginkit.Capability(plugincaps.CapInventoryStock),

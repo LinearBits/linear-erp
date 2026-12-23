@@ -10,6 +10,7 @@ import (
 	"github.com/LinearBits/linear-erp/internal/platform/logging"
 	"github.com/LinearBits/linear-erp/internal/platform/observability"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
+	"github.com/LinearBits/linear-erp/internal/platform/pluginkit"
 )
 
 // PromotionEngine evaluates promotions against cart items and returns
@@ -21,10 +22,26 @@ type PromotionEngine struct {
 	// linePrice, when set, prices a preview line as checkout will: the
 	// pricing engine's price for the customer, not the bare catalog price.
 	linePrice func(ctx context.Context, req types.ResolvePriceRequest) (float64, error)
+	// segments, when set, answers which segments a customer is in, for the
+	// promotions that are for some. Without it such a promotion is for nobody.
+	segments func(ctx context.Context, customerID string) ([]string, error)
 }
 
 func NewPromotionEngine(repo plugincaps.CRUDPort, promotions plugincaps.PromotionsLookupPort, customerLookup plugincaps.CustomerLookupPort) *PromotionEngine {
 	return &PromotionEngine{repo: repo, promotions: promotions, customerLookup: customerLookup}
+}
+
+// WithSegments lets the engine keep promotions to the members of customer
+// segments, which the customers module knows.
+func (e *PromotionEngine) WithSegments(registry pluginkit.ServiceRegistry) *PromotionEngine {
+	e.segments = func(ctx context.Context, customerID string) ([]string, error) {
+		port, on, err := pluginkit.ResolveOptional(ctx, registry, pluginkit.CustomerSegmentsCapability)
+		if err != nil || !on {
+			return nil, err
+		}
+		return port.SegmentsOf(ctx, customerID)
+	}
+	return e
 }
 
 // ApplyPromotions previews the promotions checkout would grant for the cart.

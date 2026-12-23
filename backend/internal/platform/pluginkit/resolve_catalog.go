@@ -75,6 +75,7 @@ func AllTypedCapabilityNames() []string {
 		string(CollectionContactsCapability),
 		string(InvoiceContactsCapability),
 		string(QuotationDraftsCapability),
+		string(CustomerSegmentsCapability),
 		string(CompanyActingCapability),
 		string(CatalogStockFactsCapability),
 		string(AttachmentsCapability),

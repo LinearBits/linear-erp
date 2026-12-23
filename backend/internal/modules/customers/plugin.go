@@ -20,6 +20,8 @@ var customersManifest = pluginkit.New("customers").
 		pluginkit.Capability(plugincaps.CapFinanceReceivables),
 		// Customer insights score the base on what each customer bought.
 		pluginkit.Capability(plugincaps.CapSalesReporting),
+		// A segment also counts what was invoiced without a sale.
+		pluginkit.Capability(plugincaps.CapFinanceDocuments),
 		// An enquiry that asks for prices becomes a quotation.
 		pluginkit.Capability(plugincaps.CapQuotationDrafts),
 		// An interaction is signed with the signed-in user's name.
@@ -35,11 +37,14 @@ var customersManifest = pluginkit.New("customers").
 		pluginkit.Capability(plugincaps.CapCollectionContacts),
 		// The people at a customer who are sent its invoices.
 		pluginkit.Capability(plugincaps.CapInvoiceContacts),
+		// Promotions for the members of some segments.
+		pluginkit.Capability(plugincaps.CapCustomerSegments),
 	).
 	// archive also merges two cards of one customer, which archives one of them.
 	PermSet("customer", "view", "create", "edit", "delete", "archive").
 	PermSet("customergroup").
 	PermSet("customerenquiry").
+	PermSet("customersegment").
 	EntityWithListPolicy("customer", "customers", pluginkit.FlagStandardIsolation|pluginkit.FlagArchivable|pluginkit.FlagDefaultActive, []string{
 		"email", "phone", "barcode", "is_active",
 		// Settings → Tax counts the tax-exempt customers.
@@ -53,7 +58,8 @@ var customersManifest = pluginkit.New("customers").
 	EntityWithListPolicy("customergroup", "customer_groups", pluginkit.FlagStandardIsolation, []string{"is_active"}, nil).
 	WithEntityLifecycle([]string{"active", "inactive"}, "active", []string{"name"}).
 	// A segment is active or inactive. It has no is_active flag. The customer
-	// count and the averages are display metrics; a save cannot set them.
+	// count and the averages are worked out from its rules; a save cannot set
+	// them.
 	EntityWithListPolicy("customersegment", "customer_segments", pluginkit.FlagStandardIsolation, []string{"status"}, []string{"customer_count"}).
 	WithEntityLifecycle([]string{"active", "inactive"}, "active", []string{"name", "code"}).
 	// Customer transactions are the account activity log. Store credit and
@@ -77,7 +83,8 @@ var customersManifest = pluginkit.New("customers").
 	Functions("getCustomer", "listInteractions", "logInteraction", "issueGoodwillStoreCredit", "getCustomerInsights", "listCustomerConsents", "recordCustomerConsent",
 		"listCustomerContacts", "saveCustomerContact", "removeCustomerContact",
 		"findDoubleCustomers", "previewCustomerMerge", "mergeCustomers",
-		"findEnquiryCustomers", "convertEnquiry", "settleEnquiry", "listFollowUps", "finishFollowUp").
+		"findEnquiryCustomers", "convertEnquiry", "settleEnquiry", "listFollowUps", "finishFollowUp",
+		"setSegmentRules", "previewSegmentRules", "refreshSegment", "listSegmentMembers", "listSegmentChoices").
 	PersonalData(personalData...).
 	CustomerRecords(customerRecords...).
 	Build()

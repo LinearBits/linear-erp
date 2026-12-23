@@ -69,6 +69,7 @@ type Promotion struct {
 	ProductIDs         []string        `json:"product_ids"           db:"product_ids"`
 	CategoryIDs        []string        `json:"category_ids"          db:"category_ids"`
 	CustomerGroupIDs   []string        `json:"customer_group_ids"    db:"customer_group_ids"`
+	CustomerSegmentIDs []string        `json:"customer_segment_ids"  db:"customer_segment_ids"`
 	Stackable          bool            `json:"stackable"             db:"stackable"`
 	Priority           int32           `json:"priority"              db:"priority"`
 	CouponCode         string          `json:"coupon_code"           db:"coupon_code"`

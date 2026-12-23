@@ -58,6 +58,10 @@ var personalData = []pluginkit.PersonalTable{
 		},
 		Internal: []string{"notes"},
 	},
+	{
+		Table: "customer_segment_members", Of: pluginkit.PersonCustomer, Label: "Segments they were placed in",
+		Set: map[string]string{"orders": "0", "spent": "0", "last_purchase_on": "NULL"},
+	},
 }
 
 // cardOf is what a customer card holds about the person.

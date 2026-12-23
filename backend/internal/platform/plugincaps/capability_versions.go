@@ -88,6 +88,7 @@ func AllCapabilityVersions() []CapabilityVersion {
 		CapCollectionContacts,
 		CapInvoiceContacts,
 		CapQuotationDrafts,
+		CapCustomerSegments,
 		CapCompanyActing,
 		CapCatalogStockFacts,
 	}

@@ -107,7 +107,7 @@ func (m *SalesModule) RegisterCapabilities(registry pluginkit.ServiceRegistry, e
 	customerLookup := pluginkit.CustomerLookupFromRegistry(m.deps.Registry)
 	policyPort := NewPolicyPort()
 	pricingPort := NewPricingPort(repo, customerLookup, pluginkit.CatalogLookupFromRegistry(m.deps.Registry))
-	promotionsPort := NewPromotionsPort(repo, pluginkit.PromotionsLookupFromRegistry(m.deps.Registry), customerLookup)
+	promotionsPort := NewPromotionsPort(repo, pluginkit.PromotionsLookupFromRegistry(m.deps.Registry), customerLookup, m.deps.Registry)
 	salesLookupPort := NewSalesLookupPort(repo, m.deps.DB)
 	pluginkit.RegisterCapabilityBindings(registry,
 		pluginkit.BindCapability(plugincaps.CapSalesPolicy, policyPort),

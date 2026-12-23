@@ -7,6 +7,7 @@ import { countOf, formatCount, formatMoney, formatPercent, readTimeOf } from '@e
 import { useErpResource } from '@erp-platform/api/useErpResource';
 import { useErpCan, useErpCurrency } from '@erp/hooks/useErpSession';
 import { useQueryParam } from '@erp/hooks/useQueryParam';
+import { useCustomFields } from '@erp/hooks/useRoleView';
 import { useScreenPref, useViewMode } from '@erp/hooks/useScreenPref';
 import { ButtonLink } from '@erp/components/ButtonLink';
 import { StatTile } from '@erp/components/charts/StatParts';
@@ -36,7 +37,7 @@ import {
   GroupRow,
   isActiveGroup,
   isActiveSegment,
-  recordPath,
+  segmentPath,
   SegmentCard,
   segmentColumns,
   sortSegments,
@@ -56,6 +57,7 @@ export default function AudiencesPage() {
   const can = useErpCan();
   const navigate = useNavigate();
   const currency = useErpCurrency();
+  const own = useCustomFields('Customer');
   const money = useCallback((value: number) => formatMoney(value, currency), [currency]);
   const groupsOn = can('customer_groups:view');
   const segmentsOn = can('customer_segments:view');
@@ -331,16 +333,14 @@ export default function AudiencesPage() {
                   rowKey={(segment, i) => String(segment.id ?? i)}
                   loading={segments.loading && !segments.data}
                   failed={segments.error !== null}
-                  onRowActivate={(segment) =>
-                    void navigate(recordPath('customer-segments', segment))
-                  }
+                  onRowActivate={(segment) => void navigate(segmentPath(segment))}
                   empty={
                     segmentRows.length > 0
                       ? noMatchesEmpty(inactiveSegments)
                       : {
                           icon: <Shapes />,
                           title: 'No segments',
-                          hint: 'Segments group customers by how they buy: their size and value show here.',
+                          hint: 'Name a segment, then set the rules: who spent how much, who stopped buying, who lives where.',
                           ...(newSegment ? { action: newSegment } : {}),
                         }
                   }
@@ -354,14 +354,14 @@ export default function AudiencesPage() {
                   className="py-6"
                   icon={<Shapes />}
                   title="No segments"
-                  hint="Segments group customers by how they buy: their size and value show here."
+                  hint="Name a segment, then set the rules: who spent how much, who stopped buying, who lives where."
                   action={newSegment}
                 />
               ) : (
                 <ErpGrid as="ul" min="16rem" label="Customer segments">
                   {shownSegments.map((segment) => (
                     <li key={String(segment.id)}>
-                      <SegmentCard segment={segment} largest={topSegment} money={money} />
+                      <SegmentCard segment={segment} largest={topSegment} money={money} own={own} />
                     </li>
                   ))}
                 </ErpGrid>

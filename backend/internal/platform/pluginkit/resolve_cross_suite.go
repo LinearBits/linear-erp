@@ -27,6 +27,7 @@ var (
 	CompanyActingCapability         = CapabilityRef[plugincaps.CompanyActingPort](plugincaps.CapCompanyActing)
 	CollectionContactsCapability    = CapabilityRef[plugincaps.CollectionContactsPort](plugincaps.CapCollectionContacts)
 	InvoiceContactsCapability       = CapabilityRef[plugincaps.InvoiceContactsPort](plugincaps.CapInvoiceContacts)
+	CustomerSegmentsCapability      = CapabilityRef[plugincaps.CustomerSegmentsPort](plugincaps.CapCustomerSegments)
 	QuotationDraftsCapability       = CapabilityRef[plugincaps.QuotationDraftPort](plugincaps.CapQuotationDrafts)
 	CatalogStockFactsCapability     = CapabilityRef[plugincaps.CatalogStockFactsPort](plugincaps.CapCatalogStockFacts)
 	AttachmentsCapability           = CapabilityRef[plugincaps.AttachmentsPort](plugincaps.CapAttachments)

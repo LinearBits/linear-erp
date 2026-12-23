@@ -32,6 +32,7 @@ const base: RulesDraft = {
   productIds: [],
   categoryIds: [],
   customerGroupIds: [],
+  customerSegmentIds: [],
 };
 
 describe('promotion rules', () => {
@@ -146,11 +147,18 @@ describe('promotion rules', () => {
 
   it('counts the targets with count-aware nouns', () => {
     const lines = describeRule(
-      { ...base, appliesTo: 'categories', categoryIds: ['c1'], customerGroupIds: ['g1', 'g2'] },
+      {
+        ...base,
+        appliesTo: 'categories',
+        categoryIds: ['c1'],
+        customerGroupIds: ['g1', 'g2'],
+        customerSegmentIds: ['s1'],
+      },
       String,
     );
     expect(lines).toContain('On 1 chosen category');
     expect(lines).toContain('For 2 customer groups only');
+    expect(lines).toContain('For customers in 1 segment only');
     expect(
       describeRule({ ...base, appliesTo: 'products', productIds: ['p1', 'p2'] }, String),
     ).toContain('On 2 chosen products');

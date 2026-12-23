@@ -24,6 +24,7 @@ type CustomersModule struct {
 	contacts *service.Contacts
 	merger   *service.Merger
 	asked    *service.Enquiries
+	segments *service.Segments
 	pluginkit.NoOpMethods
 }
 
@@ -34,6 +35,7 @@ func NewModule(deps pluginkit.ServiceDeps, svc service.Service) *CustomersModule
 		contacts: service.NewContacts(deps, repository.NewRepository(deps.DB)),
 		merger:   service.NewMerger(deps, repository.NewRepository(deps.DB), svc),
 		asked:    service.NewEnquiries(deps, repository.NewRepository(deps.DB)),
+		segments: service.NewSegments(deps, repository.NewRepository(deps.DB)),
 	}
 }
 
@@ -48,6 +50,9 @@ func init() {
 
 func (m *CustomersModule) Name() string { return "customers" }
 
+// Segments is the service that works out who is in each customer segment.
+func (m *CustomersModule) Segments() *service.Segments { return m.segments }
+
 func (m *CustomersModule) RegisterFunctions(registry any) {
 	reg := functions.MustRegistry(registry, "customers")
 	service.RegisterFunctions(reg, m.svc)
@@ -56,10 +61,11 @@ func (m *CustomersModule) RegisterFunctions(registry any) {
 	service.RegisterContactFunctions(reg, m.contacts)
 	service.RegisterMergeFunctions(reg, m.merger)
 	service.RegisterEnquiryFunctions(reg, m.asked)
+	service.RegisterSegmentFunctions(reg, m.segments)
 }
 
 // RegisterJobs collects what still came in for a card after it was joined to
-// another: hourly, on one replica.
+// another, and works out the segments that are due: hourly, on one replica.
 func (m *CustomersModule) RegisterJobs(jdeps pluginkit.BackgroundJobDeps, register func(pluginkit.BackgroundJobSpec)) {
 	pool := jdeps.EffectivePool(m.deps.DB)
 	register(pluginkit.BackgroundJobSpec{
@@ -70,6 +76,18 @@ func (m *CustomersModule) RegisterJobs(jdeps pluginkit.BackgroundJobDeps, regist
 				func(ctx context.Context) {
 					if err := m.merger.CollectLate(ctx); err != nil {
 						logging.InfraEvent(ctx, slog.LevelWarn, "job.joined_customers.failed", logging.ErrorAttr(err))
+					}
+				})
+		},
+	})
+	register(pluginkit.BackgroundJobSpec{
+		Name: "customer-segments",
+		Run: func(ctx context.Context) {
+			jobs.RunPeriodicLocked(ctx, pool, "customer-segments", jobs.AdvisoryLockKeySegments, time.Hour,
+				"job.customer_segments.loop_started", "job.customer_segments.loop_stopped",
+				func(ctx context.Context) {
+					if err := m.segments.RefreshDue(ctx); err != nil {
+						logging.InfraEvent(ctx, slog.LevelWarn, "job.customer_segments.failed", logging.ErrorAttr(err))
 					}
 				})
 		},
@@ -87,5 +105,6 @@ func (m *CustomersModule) RegisterCapabilities(registry pluginkit.ServiceRegistr
 		pluginkit.BindCapability(plugincaps.CapCustomerLoyaltyMirror, accountsport.New(m.deps.DB)),
 		pluginkit.BindCapability(plugincaps.CapCollectionContacts, plugincaps.CollectionContactsPort(m.svc)),
 		pluginkit.BindCapability(plugincaps.CapInvoiceContacts, plugincaps.InvoiceContactsPort(m.contacts)),
+		pluginkit.BindCapability(plugincaps.CapCustomerSegments, plugincaps.CustomerSegmentsPort(m.segments)),
 	)
 }

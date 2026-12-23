@@ -42,6 +42,7 @@ vi.mock('@erp/hooks/useErpSession', () => ({
   useErpCan: () => () => true,
   useErpCurrency: () => 'USD',
 }));
+vi.mock('@erp/hooks/useRoleView', () => ({ useCustomFields: () => [] }));
 vi.mock('@erp/components/ErpPage', () => ({
   ErpPage: ({ actions, children }: { actions?: ReactNode; children: ReactNode }) => (
     <main>

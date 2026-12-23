@@ -12,6 +12,11 @@ var customerRecords = []pluginkit.CustomerRecords{
 	{Table: "customer_consents", Label: "Consent"},
 	{Table: "customer_contacts", Label: "People to speak to"},
 	{Table: "customer_enquiries", Label: "Enquiries"},
+	{
+		Table: "customer_segment_members", Label: "Segments",
+		Before: []string{`DELETE FROM customer_segment_members m WHERE m.tenant_id = @tenant AND m.customer_id = @joined
+			AND EXISTS (SELECT 1 FROM customer_segment_members k WHERE k.tenant_id = @tenant AND k.segment_id = m.segment_id AND k.customer_id = @keep)`},
+	},
 	{Table: "customer_balance_split_log", Stays: splitRecord},
 	{Table: "customer_balance_split_review", Stays: splitRecord},
 }

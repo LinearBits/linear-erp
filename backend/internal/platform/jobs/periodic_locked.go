@@ -55,6 +55,10 @@ const AdvisoryLockKeyReportSchedules int64 = 0x6c62_6a6f_6290
 // customer card after it was joined to another.
 const AdvisoryLockKeyJoinedCustomers int64 = 0x6c62_6a6f_6315
 
+// AdvisoryLockKeySegments serializes working out who is in each customer
+// segment.
+const AdvisoryLockKeySegments int64 = 0x6c62_6a6f_6316
+
 // RunPeriodicLocked is RunPeriodic whose ticks run on exactly one replica: each
 // tick takes the job's Postgres advisory lock (non-blocking) and is skipped on
 // the replicas that do not get it. With a nil db (tests) the lock is a no-op.

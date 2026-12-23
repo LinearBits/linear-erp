@@ -57,6 +57,8 @@ export function loadSegments(signal: AbortSignal) {
       'avg_order_frequency',
       'status',
       'characteristics',
+      'rules',
+      'refresh_problem',
       'recommended_actions',
       'description',
     ],
