@@ -11,10 +11,11 @@ const revisionResource = "config_revision"
 
 // authcoreAuthorizationPort adapts platform/authcore's package-level
 // CheckPermission to plugincaps.AuthorizationPort. It is the single default
-// implementation coderevision falls back to when nothing is injected (via
-// Store.WithAuthz / Handler.WithAuthz); production wiring in module.go
-// injects the host-resolved AuthorizationPort instead, so this is the only
-// place in the package allowed to import platform/authcore directly.
+// implementation coderevision uses when nothing is injected via
+// Store.WithAuthz / Handler.WithAuthz (current production constructors rely on
+// this default), so this is the only place in the package allowed to import
+// platform/authcore directly. GetPermissions and CheckPermissionWithLimits are
+// unused by coderevision and return zero values.
 type authcoreAuthorizationPort struct{}
 
 func (authcoreAuthorizationPort) Authorize(ctx context.Context, req plugincaps.AuthorizeRequest) plugincaps.AuthorizeResult {
