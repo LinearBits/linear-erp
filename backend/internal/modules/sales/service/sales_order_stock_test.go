@@ -47,6 +47,10 @@ func (o *orderStockCalls) LockSalesOrderStock(context.Context, map[string]any, s
 	return nil
 }
 
+func (o *orderStockCalls) KeepSetAsideBundles(context.Context, map[string]any) error {
+	return nil
+}
+
 func (o *orderStockCalls) SalesDeliveryParts(context.Context, map[string]any) ([]plugincaps.SalesDeliveryPart, error) {
 	return nil, nil
 }

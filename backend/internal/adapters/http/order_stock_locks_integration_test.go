@@ -99,7 +99,7 @@ func TestPeopleOnOrdersOfTheSameGoodsDoNotDeadlock(t *testing.T) {
 				press(who, name, func() (bool, error) {
 					code := 0
 					if code, out = f.post(name, req); code != http.StatusOK {
-						return code == http.StatusInternalServerError, fmt.Errorf("%v", out)
+						return code == http.StatusTooManyRequests, fmt.Errorf("%v", out)
 					}
 					return false, nil
 				})

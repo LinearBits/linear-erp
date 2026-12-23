@@ -8,6 +8,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/jackc/pgx/v5"
+
 	"github.com/LinearBits/linear-erp/internal/domain/events"
 	"github.com/LinearBits/linear-erp/internal/modules/inventory/types"
 	"github.com/LinearBits/linear-erp/internal/pkg/conv"
@@ -48,6 +50,9 @@ func (s *DefaultService) submitStockCount(ctx context.Context, resolved tenant.R
 	}
 	posting, err := s.stockCountPosting(ctx, resolved, items, warehouseID)
 	if err != nil {
+		return err
+	}
+	if err := s.refuseCountedLater(ctx, resolved, id, posting.lines, s.countIsBlind(ctx)); err != nil {
 		return err
 	}
 	lines := posting.judged
@@ -136,6 +141,95 @@ func (s *DefaultService) applyStockCountChainOutcome(ctx context.Context, countI
 	}
 }
 
+// lockWarehouseCounts lets one count of a warehouse at a time be compared with
+// the books or correct them: independent counts can cover the same stock.
+func lockWarehouseCounts(ctx context.Context, resolved tenant.ResolvedScope, warehouseID string) error {
+	tx := db.TxFromContext(ctx)
+	if tx == nil {
+		return nil
+	}
+	lockKey := "stock-count:" + resolved.TenantID + ":" + resolved.CompanyID + ":" + warehouseID
+	if _, err := tx.Exec(ctx, "SELECT pg_advisory_xact_lock(hashtextextended($1, 0))", lockKey); err != nil {
+		return fmt.Errorf("lock stock count warehouse: %w", err)
+	}
+	return nil
+}
+
+const countedLaterSQL = `SELECT DISTINCT i.product_id, COALESCE(i.product_variant_id, '')
+	FROM stock_count_items i JOIN stock_counts c ON c.id = i.stock_count_id AND c.tenant_id = i.tenant_id
+	WHERE i.tenant_id = $1::uuid AND i.company_id = $2 AND i.stock_count_id = $3 AND i.deleted_at IS NULL
+		AND EXISTS (SELECT 1 FROM stock_counts lc JOIN stock_count_items l ON l.stock_count_id = lc.id AND l.tenant_id = lc.tenant_id
+			WHERE lc.tenant_id = i.tenant_id AND lc.company_id = i.company_id AND lc.warehouse_id = c.warehouse_id AND lc.id <> c.id
+				AND lc.status = 'approved' AND lc.deleted_at IS NULL AND l.deleted_at IS NULL
+				AND l.product_id = i.product_id AND COALESCE(l.product_variant_id, '') = COALESCE(i.product_variant_id, '')
+				AND (l.counted_at IS NOT NULL OR l.added IS NULL)
+				AND COALESCE(l.counted_at, lc.counted_at) > COALESCE(i.counted_at, c.completed_at, c.counted_at))`
+
+// refuseCountedLater refuses a count that would change the stock of an item
+// whose shelf another, approved count looked at later: the older look says
+// nothing about what was there since. lines are the changes; all judges the
+// unchanged items too, for a counter who may not know which of them differ.
+func (s *DefaultService) refuseCountedLater(ctx context.Context, resolved tenant.ResolvedScope, countID string, lines []types.StockUpdateItem, all bool) error {
+	tx := db.TxFromContext(ctx)
+	if tx == nil || (len(lines) == 0 && !all) {
+		return nil
+	}
+	rows, err := tx.Query(ctx, countedLaterSQL, resolved.TenantID, resolved.CompanyID, countID)
+	if err != nil {
+		return fmt.Errorf("items counted later: %w", err)
+	}
+	later, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (key types.StockKey, err error) {
+		return key, row.Scan(&key.ProductID, &key.VariantID)
+	})
+	if err != nil {
+		return fmt.Errorf("items counted later: %w", err)
+	}
+	var products []string
+	for _, key := range later {
+		changes := all || slices.ContainsFunc(lines, func(l types.StockUpdateItem) bool {
+			return l.ProductID == key.ProductID && l.VariantID == key.VariantID
+		})
+		if changes && !slices.Contains(products, key.ProductID) {
+			products = append(products, key.ProductID)
+		}
+	}
+	if len(products) == 0 {
+		return nil
+	}
+	names, them, err := s.countedNames(ctx, products)
+	if err != nil {
+		return err
+	}
+	was := "was"
+	if len(products) > 1 {
+		was = "were"
+	}
+	return apperr.Conflict(fmt.Sprintf("%s %s counted later in another stock count. Count %s again, or take %s off this count.", names, was, them, them))
+}
+
+// countedNames names a few of the products for a refusal, and says how it goes
+// on about them: "it" or "them".
+func (s *DefaultService) countedNames(ctx context.Context, products []string) (names, them string, err error) {
+	const most = 5
+	named := make([]string, 0, most)
+	for _, id := range products[:min(most, len(products))] {
+		product, err := s.productSnapshot(ctx, id)
+		if err != nil {
+			return "", "", err
+		}
+		named = append(named, snapshotName(product.Name, id))
+	}
+	slices.Sort(named)
+	names, them = strings.Join(named, ", "), "it"
+	if len(products) > 1 {
+		them = "them"
+	}
+	if more := len(products) - len(named); more > 0 {
+		names += fmt.Sprintf(" and %d more", more)
+	}
+	return names, them, nil
+}
+
 // refuseSupersededStockCount refuses to post a count whose variance lines
 // another count of the same warehouse already corrected after this one was
 // finished: its expected quantities predate that correction, so posting it
@@ -146,11 +240,8 @@ func refuseSupersededStockCount(ctx context.Context, resolved tenant.ResolvedSco
 	if tx == nil || len(lines) == 0 {
 		return nil
 	}
-	// Independent count headers can cover the same stock. Serialize this
-	// stale-count check with posting and committing the warehouse's variance.
-	lockKey := "stock-count:" + resolved.TenantID + ":" + resolved.CompanyID + ":" + warehouseID
-	if _, err := tx.Exec(ctx, "SELECT pg_advisory_xact_lock(hashtextextended($1, 0))", lockKey); err != nil {
-		return fmt.Errorf("lock stock count warehouse: %w", err)
+	if err := lockWarehouseCounts(ctx, resolved, warehouseID); err != nil {
+		return err
 	}
 	rows, err := tx.Query(ctx, `SELECT m.product_id, COALESCE(m.product_variant_id, '')
 		FROM stock_movements m

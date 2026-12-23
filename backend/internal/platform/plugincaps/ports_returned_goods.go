@@ -18,6 +18,9 @@ type ReturnedGoodsLine struct {
 	To            string
 	SerialNumbers []string
 	Batches       []StockBatch
+	// Parts are what one unit of a bundle was made of when it was sold, where
+	// the sale recorded it. Without them it is what the document recorded.
+	Parts []ProductPart
 }
 
 // ReturnedGoodsRequest names the document (a return or a credit note) whose

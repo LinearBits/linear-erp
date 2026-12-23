@@ -102,6 +102,8 @@ type StockMovement struct {
 	VariantID       string    `json:"variant_id"        db:"product_variant_id"`
 	UnitPrice       float64   `json:"unit_price"        db:"-"` // optional / raw_payload enrichment
 	MovedAt         time.Time `json:"moved_at"          db:"moved_at"`
+	// HappenedAt is kept in raw_payload when the goods moved before MovedAt.
+	HappenedAt time.Time `json:"-" db:"-"`
 	// SerialNumber lists the serials the movement carried, joined by ", ".
 	SerialNumber string `json:"serial_number" db:"serial_number"`
 	// BatchID is the batch the movement carried, when it was one; the units of

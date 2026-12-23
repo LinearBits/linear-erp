@@ -210,7 +210,7 @@ func (s *Service) CreateFromDocument(ctx context.Context, req createRmaFromDocum
 			sold := doc.Lines[l.Line]
 			item := map[string]any{
 				"rma_request_id": id, "product_id": sold.ProductID, "product_name": sold.Name, "sku": sold.SKU,
-				"quantity": l.Quantity, "unit_price": sold.UnitPrice, "product_variant_id": nilIfBlank(sold.VariantID),
+				"quantity": l.Quantity, "unit_price": money.Round(sold.UnitPrice, money.MaxDecimals), "product_variant_id": nilIfBlank(sold.VariantID),
 			}
 			if l.Condition != "" {
 				item["condition"] = l.Condition

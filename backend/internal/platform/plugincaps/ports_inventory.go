@@ -60,6 +60,10 @@ type StockUpdateRequest struct {
 	Items            []StockItem
 	MeasureValuation bool
 	MovedAt          time.Time
+	// HappenedAt is when the goods changed hands, where that was before the
+	// books heard of it: a sale made without a connection. A stock count goes
+	// by it; everything else by MovedAt.
+	HappenedAt time.Time
 }
 
 type StockUpdateResult struct {

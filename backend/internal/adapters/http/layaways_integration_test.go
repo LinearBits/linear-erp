@@ -13,6 +13,7 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/stretchr/testify/require"
 
+	inventorytypes "github.com/LinearBits/linear-erp/internal/modules/inventory/types"
 	"github.com/LinearBits/linear-erp/internal/platform/approval"
 	"github.com/LinearBits/linear-erp/internal/platform/personaldata"
 	"github.com/LinearBits/linear-erp/internal/platform/pluginkit"
@@ -178,6 +179,68 @@ func TestLayawayOfSerialGoods(t *testing.T) {
 	again := f.cashierTill.run("collect after all", "collectLayaway", f.atTill(order, m{"units": []any{m{"line": 0, "serial_numbers": []string{"SN-1"}}}}))
 	require.NotEqual(t, out["invoice_id"], again["invoice_id"])
 	f.wantMoney("settled", order, 0, 40, "paid")
+}
+
+// A set is handed over as it was put aside, whatever goes into it since, also
+// after the invoice was voided. What it had is what comes back.
+func TestLayawayOfASetThatChanged(t *testing.T) {
+	f := newLayawayFixture(t, "Set")
+	cup, tray, spoon := f.product("cup", 2, 20, nil), f.product("tray", 5, 10, nil), f.product("spoon", 1, 0, nil)
+	set := f.create("Product", m{"name": "tea set", "sku": "SET", "product_type": "bundle", "price": 40})
+	f.madeOf(set, map[string]float64{cup: 4, tray: 1})
+	order := f.setAside("set aside", m{"lines": []any{m{"product_id": set, "quantity": 2}}, "total": 80, "amount": 80})
+	f.wantStock("held", cup, 20, 8)
+	f.madeOf(set, map[string]float64{cup: 1, spoon: 1})
+	opened := f.cashierTill.run("open", "getTillOrder", m{"register_id": f.register, "sales_order_id": order})
+	require.Equal(t, "open", opened["order"].(m)["layaway"].(m)["state"])
+	collected := func(step string) any {
+		out := f.cashierTill.run(step, "collectLayaway", f.atTill(order, nil))
+		f.wantStock(step, cup, 12, 0)
+		f.wantStock(step, tray, 8, 0)
+		f.wantStock(step, spoon, 0, 0)
+		return out["invoice_id"]
+	}
+	f.voidInvoice(collected("collected"))
+	f.wantStock("back, and held for the customer", cup, 20, 8)
+	f.wantStock("back, and held for the customer", tray, 10, 2)
+	collected("collected after all")
+}
+
+// Goods set aside stay where they are while others are moved to another shop or
+// counted, and whoever needs them is told why. Any till of the shop hands them
+// over from the warehouse they wait in.
+func TestSetAsideGoodsStayInTheirWarehouse(t *testing.T) {
+	f := newLayawayFixture(t, "Elsewhere")
+	f.exec(`UPDATE products SET allow_negative_stock = false WHERE id = $1`, f.lamp)
+	order := f.setAside("set aside", nil)
+	other := f.create("Warehouse", m{"name": "Second shop", "code": "SHOP2"})
+	move := func(quantity float64) error {
+		_, err := f.inventory.CreateStockTransfer(f.scope, inventorytypes.CreateStockTransferRequest{
+			FromWarehouseID: f.warehouse, ToWarehouseID: other, ReceiveNow: true,
+			Items: []inventorytypes.CreateStockTransferLine{{ProductID: f.lamp, Quantity: quantity}},
+		})
+		return err
+	}
+	require.ErrorContains(t, move(5), "lamp: 4 available, 5 requested")
+	f.must("move what is free", move(4))
+	f.wantAt("moved", f.lamp, other, 4)
+	counter := tenant.WithScope(f.ctx, tenant.Scope{TenantID: f.tenantID, CompanyID: f.companyID, UserID: "it-counter", Role: "tenant_admin"})
+	count, err := f.inventory.CreateStockCount(counter, inventorytypes.CreateStockCountRequest{
+		WarehouseID: f.warehouse, Items: []map[string]any{{"product_id": f.lamp, "counted_quantity": 3}},
+	})
+	f.must("one is missing", err)
+	_, err = f.inventory.ApproveStockCount(counter, inventorytypes.ApproveStockCountRequest{StockCountID: count.StockCountID})
+	require.ErrorContains(t, err, "this would leave 3 on hand, and 4 are set aside for customers")
+
+	register, session, cashier := uuid.NewString(), uuid.NewString(), uuid.NewString()
+	f.exec(`INSERT INTO registers (id, tenant_id, company_id, warehouse_id, name, status) VALUES ($1, $2, $3, $4, 'Second till', 'open')`, register, f.tenantID, f.companyID, other)
+	f.exec(`INSERT INTO employees (id, tenant_id, company_id, full_name, employment_status, hire_date) VALUES ($1, $2, $3, 'Second cashier', 'active', '2025-01-01')`, cashier, f.tenantID, f.companyID)
+	f.exec(`INSERT INTO cashier_sessions (id, tenant_id, company_id, register_id, cashier_id, status, opening_balance) VALUES ($1, $2, $3, $4, $5, 'open', 100)`,
+		session, f.tenantID, f.companyID, register, cashier)
+	f.take("the rest", order, 80, m{"payment_method": "cash", "register_id": register, "session_id": session})
+	f.run("collect at the other till", "collectLayaway", m{"register_id": register, "session_id": session, "sales_order_id": order})
+	f.wantAt("collected", f.lamp, f.warehouse, 0)
+	f.wantAt("collected", f.lamp, other, 4)
 }
 
 // A cancelled layaway puts the goods back on sale and pays everything back

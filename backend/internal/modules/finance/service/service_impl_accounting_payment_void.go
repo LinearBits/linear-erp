@@ -176,6 +176,9 @@ func (s *DefaultService) VoidPaymentAccounting(
 	now := time.Now()
 	journalID := ""
 
+	if err := s.lockPaymentParties(ctx, tenantID, companyID, paymentID); err != nil {
+		return nil, err
+	}
 	err = s.withJournalPostingTx(ctx, func(txCtx context.Context, _ db.Tx) error {
 		journalID = ""
 		paymentNumber = ""

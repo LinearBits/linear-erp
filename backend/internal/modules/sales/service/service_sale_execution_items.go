@@ -126,9 +126,11 @@ func (s *DefaultService) processSaleItems(ctx context.Context, repo plugincaps.C
 			Batches:         line.batches,
 		})
 	}
-	if _, err := s.inventoryWrite.AtomicStockUpdate(ctx, plugincaps.StockUpdateRequest{
-		TenantID: p.TenantID, CompanyID: p.CompanyID, Items: items,
-	}); err != nil {
+	update := plugincaps.StockUpdateRequest{TenantID: p.TenantID, CompanyID: p.CompanyID, Items: items}
+	if p.QueuedAt != nil {
+		update.HappenedAt = *p.QueuedAt
+	}
+	if _, err := s.inventoryWrite.AtomicStockUpdate(ctx, update); err != nil {
 		// An oversell rejection (InsufficientStock) keeps its client status.
 		if st := apperr.HTTPStatus(err); st >= 400 && st < 500 {
 			return logging.LogDomainErrorAndReturn(ctx, "sales.stock.decrement_rejected", "sales.service", "process_items", err)

@@ -220,6 +220,11 @@ func (s *DefaultService) makeLayaway(ctx context.Context, port plugincaps.OrderD
 	if collectBy > quote.CollectBy {
 		return nil, apperr.Validation("The last day to collect is at most " + quote.CollectBy + ".")
 	}
+	// The customer before the goods, as confirming an order locks them: the
+	// first payment changes their balance.
+	if err := s.lockCustomer(ctx, plan.till.CustomerID); err != nil {
+		return nil, err
+	}
 	order, err := s.setGoodsAside(ctx, plan, quote.FirstPayment, req.Notes)
 	if err != nil {
 		return nil, err
@@ -305,6 +310,9 @@ func (s *DefaultService) setGoodsAside(ctx context.Context, plan *layawayPlan, f
 // holdWhatIsHere holds the order's stock and refuses goods the till's warehouse
 // does not have, also in a company that sells below zero.
 func holdWhatIsHere(ctx context.Context, port plugincaps.SalesOrderStockPort, order map[string]any, plan *layawayPlan) error {
+	if err := port.KeepSetAsideBundles(ctx, order); err != nil {
+		return err
+	}
 	if err := port.HoldSalesOrderStock(ctx, order, plan.warehouse); err != nil {
 		return err
 	}

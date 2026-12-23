@@ -41,6 +41,11 @@ func (s *DefaultService) CompleteStockCount(ctx context.Context, req types.Compl
 		if err != nil {
 			return err
 		}
+		// A correction being written by another count has to be in the books
+		// before this one is compared with them.
+		if err := lockWarehouseCounts(txCtx, resolved, conv.AsString(count["warehouse_id"])); err != nil {
+			return err
+		}
 		items, err := loadStockCountItems(txCtx, s.deps.CRUD, req.StockCountID, resolved)
 		if err != nil {
 			return err

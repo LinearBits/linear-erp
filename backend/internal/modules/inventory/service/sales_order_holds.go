@@ -59,7 +59,11 @@ func (s *DefaultService) holdSalesOrderStock(ctx context.Context, order map[stri
 	if err != nil {
 		return err
 	}
-	if lines, _, err = s.expandBundles(ctx, scope, lines, nil, false); err != nil {
+	kept, err := s.setAsideBundles(ctx, scope, orderID)
+	if err != nil {
+		return err
+	}
+	if lines, _, err = s.expandBundles(ctx, scope, lines, kept, false); err != nil {
 		return err
 	}
 	if lines, err = s.stockedInvoiceLines(ctx, scope.CompanyID, lines, false); err != nil || len(lines) == 0 {
@@ -236,6 +240,10 @@ func (s *DefaultService) SalesOrderStock(ctx context.Context, order map[string]a
 	if err != nil {
 		return nil, err
 	}
+	kept, err := s.setAsideBundles(ctx, scope, conv.AsString(order["id"]))
+	if err != nil {
+		return nil, err
+	}
 	out := make([]plugincaps.SalesOrderLineStock, len(items))
 	for i, item := range items {
 		out[i].Line = i
@@ -249,7 +257,7 @@ func (s *DefaultService) SalesOrderStock(ctx context.Context, order map[string]a
 		if err != nil {
 			return nil, err
 		}
-		lines, bundles, err := s.expandBundles(ctx, scope, lines, nil, true)
+		lines, bundles, err := s.expandBundles(ctx, scope, lines, kept, true)
 		if err != nil {
 			return nil, err
 		}
@@ -364,7 +372,11 @@ func (s *DefaultService) trimSalesOrderHolds(ctx context.Context, scope tenant.R
 	if err != nil {
 		return err
 	}
-	if lines, _, err = s.expandBundles(ctx, scope, lines, nil, true); err != nil {
+	kept, err := s.setAsideBundles(ctx, scope, orderID)
+	if err != nil {
+		return err
+	}
+	if lines, _, err = s.expandBundles(ctx, scope, lines, kept, true); err != nil {
 		return err
 	}
 	if err := s.lockGoods(ctx, scope, nil, holdKeys(holds)); err != nil {

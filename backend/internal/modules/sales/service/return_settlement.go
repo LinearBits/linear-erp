@@ -118,6 +118,11 @@ func (s *DefaultService) saleReturnDocument(ctx context.Context, id string) (*pl
 			SKU:       crud.Stringify(item["sku"]), Sold: sold, UnitPrice: conv.ToFloat64(conv.FirstNonNil(item["unit_price"], item["price"])),
 			Returnable: money.Round(math.Max(0, sold-back[i]), money.MaxDecimals),
 		}
+		for _, bundle := range recordedBundles([]any{item}) {
+			for _, part := range bundle.Components {
+				line.Parts = append(line.Parts, plugincaps.ProductPart{ProductID: part.ProductID, VariantID: part.VariantID, Quantity: part.Quantity})
+			}
+		}
 		picks := linePicksOf(item)
 		for _, sn := range picks.serials {
 			if !backSerials[sn] {

@@ -80,7 +80,7 @@ func bundleKey(productID, variantID string) string { return productID + "|" + va
 // expandBundles replaces the lines of bundles by their parts, summed with the
 // other lines of the same item and warehouse, and returns what the bundles
 // were made of. shipped is what they were made of when the credited invoice
-// shipped them, used up as it goes; a bundle it does not have is taken as it is
+// shipped them or the order's goods were set aside, used up as it goes; a bundle it does not have is taken as it is
 // now. Goods coming back (inbound) are not refused for what has become of a
 // part.
 func (s *DefaultService) expandBundles(ctx context.Context, scope tenant.ResolvedScope, lines []invoiceStockLine, shipped shippedBundles, inbound bool) ([]invoiceStockLine, shippedBundles, error) {
@@ -303,11 +303,18 @@ func recordCreditedInvoice(ctx context.Context, scope tenant.ResolvedScope, note
 
 func bundlesShippedBy(ctx context.Context, scope tenant.ResolvedScope, kind, documentID string) (shippedBundles, error) {
 	tx := db.TxFromContext(ctx)
-	if tx == nil || documentID == "" {
+	if tx == nil {
+		return nil, nil
+	}
+	return recordedBundles(ctx, tx, scope, kind, documentID)
+}
+
+func recordedBundles(ctx context.Context, q db.DBTX, scope tenant.ResolvedScope, kind, documentID string) (shippedBundles, error) {
+	if documentID == "" {
 		return nil, nil
 	}
 	var encoded []byte
-	err := tx.QueryRow(ctx, `SELECT components FROM invoice_stock_documents
+	err := q.QueryRow(ctx, `SELECT components FROM invoice_stock_documents
 		WHERE tenant_id = $1 AND company_id = $2 AND document_kind = $3 AND document_id = $4`,
 		scope.TenantID, scope.CompanyID, kind, documentID).Scan(&encoded)
 	if errors.Is(err, pgx.ErrNoRows) || (err == nil && len(encoded) == 0) {

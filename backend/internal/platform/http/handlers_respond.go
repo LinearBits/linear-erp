@@ -81,6 +81,7 @@ type problemEnvelope struct {
 	body   ErrorResponse
 	err    error
 	appErr *apperr.AppError
+	busy   bool
 }
 
 // internalErrorDetail gates whether a 500 internal_error response carries the
@@ -99,6 +100,7 @@ func ConfigureInternalErrorDetail(expose bool) {
 }
 
 func buildProblemEnvelope(r *http.Request, err error) problemEnvelope {
+	err, busy := whenBusy(err)
 	status := apperr.HTTPStatus(err)
 	code := string(apperr.ToCode(err))
 	detail := apperr.ClientMessage(err)
@@ -121,7 +123,8 @@ func buildProblemEnvelope(r *http.Request, err error) problemEnvelope {
 				TraceID:   logging.TraceIDFromContext(r.Context()),
 			},
 		},
-		err: err,
+		err:  err,
+		busy: busy,
 	}
 	if errors.As(err, &envelope.appErr) && envelope.appErr.Details != nil && !hideDetail {
 		envelope.body.Error.Details = envelope.appErr.Details
@@ -136,6 +139,9 @@ func writeProblemEnvelope(w http.ResponseWriter, r *http.Request, envelope probl
 		reportInternalError(r, envelope.status, envelope.body.Error.Code, envelope.err)
 	}
 	w.Header().Set("Content-Type", "application/problem+json")
+	if envelope.busy {
+		w.Header().Set("Retry-After", "1")
+	}
 	WriteJSON(w, envelope.status, payload)
 }
 

@@ -49,6 +49,9 @@ func (s *DefaultService) ProcessPaymentAccounting(
 	financeRepo := s.financeRepo
 	var journalID string
 
+	if err := s.lockPaymentParties(ctx, tenantID, companyID, paymentID); err != nil {
+		return nil, err
+	}
 	err = s.withJournalPostingTx(ctx, func(txCtx context.Context, _ db.Tx) error {
 		journalID = uuid.New().String()
 

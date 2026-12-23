@@ -3,6 +3,7 @@
 package http_test
 
 import (
+	"math"
 	"net/http"
 	"sync"
 	"testing"
@@ -200,6 +201,27 @@ func TestReturnRequestOfABundle(t *testing.T) {
 	if f.accountNet("5200") != 13 {
 		t.Fatalf("scrapped = %v, want the 13 one set cost", f.accountNet("5200"))
 	}
+}
+
+// Goods sold by the case come back piece by piece. A piece costs a seventh of
+// a case here, and the requests together credit what was paid, to the cent.
+func TestReturnRequestOfGoodsSoldInPacks(t *testing.T) {
+	f := newRmaFixture(t, "RmaPacks")
+	pen := f.product("pen", 1, 50, m{"price": 2, "packaging": m{"additional_packages": []any{m{"package_name": "Case", "units_per_package": 7, "package_price": 10}}}})
+	invoice := f.invoiceOf(true, m{"product_id": pen, "unit_of_measure": "case", "pack_quantity": 3})
+	clerk := f.as(f.clerk)
+	credited := 0.0
+	for _, quantity := range []float64{5, 9, 7} {
+		id, items := f.approved(m{"invoice_id": invoice}, m{"line": 0, "quantity": quantity})
+		clerk.run("receive", "receiveRmaRequest", m{"id": id, "lines": []any{arrived(items[0], rmaPart(quantity-1, "new", "restock", nil), rmaPart(1, "damaged", "scrap", nil))}})
+		closed := clerk.run("refund", "settleRmaRequest", m{"id": id, "outcome": "refund", "payment_account_id": f.bank})["request"].(m)
+		credited += conv.ToFloat64(closed["credited_total"])
+	}
+	if math.Abs(credited-30) > 0.001 {
+		t.Fatalf("credited %v, want the 30 that was paid", credited)
+	}
+	f.wantStock("all back but the broken ones", pen, 47, 0)
+	clerk.refused("one more", "createRmaFromDocument", m{"invoice_id": invoice, "reason": "again", "lines": []any{m{"line": 0, "quantity": 1}}}, "only 0 of pen is left to return")
 }
 
 // Two people act on the same goods at once: one request gets the last units,
