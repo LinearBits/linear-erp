@@ -67,6 +67,12 @@ var personalData = []pluginkit.PersonalTable{
 		Clear:    []string{"unsubscribe_hash"},
 		Internal: []string{"unsubscribe_hash"},
 	},
+	{
+		Table: "customer_page_visits", Of: pluginkit.PersonCustomer, Label: "Visits to the customer page",
+		Clear:    []string{"ip_address", "device"},
+		Set:      map[string]string{"email": "''", "ended_at": "COALESCE(t.ended_at, now())"},
+		Internal: []string{"link_hash", "session_hash", "created_by_id"},
+	},
 }
 
 // cardOf is what a customer card holds about the person.
@@ -91,9 +97,4 @@ func cardOf(t pluginkit.PersonalTable) pluginkit.PersonalTable {
 		"anonymized_at":           "now()",
 	}
 	return t
-		Table: "customer_page_visits", Of: pluginkit.PersonCustomer, Label: "Visits to the customer page",
-		Clear:    []string{"ip_address", "device"},
-		Set:      map[string]string{"email": "''", "ended_at": "COALESCE(t.ended_at, now())"},
-		Internal: []string{"link_hash", "session_hash", "created_by_id"},
-	},
 }

@@ -36,7 +36,7 @@ func TestLoad_NothingSavedReadsTheDefaults(t *testing.T) {
 	if got != Defaults() || got.PaymentTerms != "net_30" || got.QuotationValidityDays != 30 ||
 		got.QuotationPrefix != "QT" || got.SalesOrderPrefix != "SO" || got.CreditLimitAction != "approval" ||
 		got.OrderInvoiceStatus != "sent" || got.ShareLinks || got.ShareLinkDays != 30 || got.PaymentInstructions != "" ||
-		got.OrderInvoiceStatus != "sent" || got.Layaway || got.LayawayDays != 30 || got.LayawayKeepPercent != 0 {
+		got.Layaway || got.LayawayDays != 30 || got.LayawayKeepPercent != 0 {
 		t.Fatalf("defaults = %+v", got)
 	}
 }

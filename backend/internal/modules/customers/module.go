@@ -4,7 +4,6 @@ import (
 	"context"
 	"log/slog"
 	"time"
-	"github.com/go-chi/chi/v5"
 
 	"github.com/LinearBits/linear-erp/internal/modules/customers/accountsport"
 	"github.com/LinearBits/linear-erp/internal/modules/customers/customerpage"
@@ -28,7 +27,7 @@ type CustomersModule struct {
 	asked    *service.Enquiries
 	segments *service.Segments
 	mailings *service.Campaigns
-	page *customerpage.Service
+	page     *customerpage.Service
 	pluginkit.NoOpMethods
 }
 
@@ -42,7 +41,7 @@ func NewModule(deps pluginkit.ServiceDeps, svc service.Service) *CustomersModule
 		asked:    service.NewEnquiries(deps, repository.NewRepository(deps.DB)),
 		segments: segments,
 		mailings: service.NewCampaigns(deps, repository.NewRepository(deps.DB), segments, svc),
-		page: customerpage.New(deps),
+		page:     customerpage.New(deps),
 	}
 }
 
@@ -63,9 +62,12 @@ func (m *CustomersModule) Segments() *service.Segments { return m.segments }
 // Campaigns is the service that mails the customers of a segment.
 func (m *CustomersModule) Campaigns() *service.Campaigns { return m.mailings }
 
-// RegisterPublicRoutes lets the reader of a campaign mail stop the next one.
+// RegisterPublicRoutes mounts the page a customer opens without an account, and
+// lets the reader of a campaign mail stop the next one.
 func (m *CustomersModule) RegisterPublicRoutes(router any) {
-	m.mailings.MountStopEmails(pluginkit.MustChiRouter(router, "customers"))
+	r := pluginkit.MustChiRouter(router, "customers")
+	m.page.Mount(r)
+	m.mailings.MountStopEmails(r)
 }
 
 func (m *CustomersModule) RegisterFunctions(registry any) {
@@ -78,6 +80,7 @@ func (m *CustomersModule) RegisterFunctions(registry any) {
 	service.RegisterEnquiryFunctions(reg, m.asked)
 	service.RegisterSegmentFunctions(reg, m.segments)
 	service.RegisterCampaignFunctions(reg, m.mailings)
+	m.page.RegisterFunctions(reg)
 }
 
 // RegisterJobs collects what still came in for a card after it was joined to
@@ -121,16 +124,10 @@ func (m *CustomersModule) RegisterJobs(jdeps pluginkit.BackgroundJobDeps, regist
 				})
 		},
 	})
-	m.page.RegisterFunctions(reg)
 }
 
 // RegisterRoutes mounts nothing: customers is reached through its functions.
 func (m *CustomersModule) RegisterRoutes(any) {}
-
-// RegisterPublicRoutes mounts the page a customer opens without an account.
-func (m *CustomersModule) RegisterPublicRoutes(router any) {
-	pluginkit.WithChiRouter(func(r chi.Router) { m.page.Mount(r) })(router)
-}
 
 func (m *CustomersModule) RegisterCapabilities(registry pluginkit.ServiceRegistry, extensions pluginkit.ModuleServices) {
 	pluginkit.RegisterCapabilityBindings(registry,
