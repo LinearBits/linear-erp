@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { chromeText, cn } from '@linearbits/sdk/ui';
 import type { ErpRecord } from '@erp/kit/entity';
 import type { LinePicks } from '@erp/kit/trackingPicks';
@@ -58,6 +59,8 @@ export type SellPanel =
   | { readonly kind: 'layaway' }
   | { readonly kind: 'table-floor' }
   | { readonly kind: 'split-check' }
+  /** The orders guests sent from the ordering page. */
+  | { readonly kind: 'online-orders' }
   | TillPanel;
 
 /** The price on the product (or its variant), shown while weighing; checkout prices the line itself. */
@@ -107,6 +110,7 @@ export function SellPanels({
   onClose,
   onTillClosed,
   onOfflineCount,
+  onlineOrders,
 }: {
   readonly panel: SellPanel | null;
   readonly session: ErpRecord | null;
@@ -150,6 +154,8 @@ export function SellPanels({
   /** The till is counted and closed: its row as closed, for the report of the shift. */
   readonly onTillClosed: (closed: ErpRecord) => void;
   readonly onOfflineCount: (count: number) => void;
+  /** What the online orders panel shows. */
+  readonly onlineOrders?: ReactNode;
 }) {
   const {
     totals,
@@ -235,6 +241,7 @@ export function SellPanels({
           onRetry={checkout.retryUnsettled}
         />
       )}
+      {panel?.kind === 'online-orders' && onlineOrders}
       {editing && (
         <LineSheet
           line={editing}

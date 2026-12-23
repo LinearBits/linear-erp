@@ -22,6 +22,7 @@ import { newIdempotencyKey, roundMoney } from '../lib/checkout';
 import { isGiftCardLine, issuedGiftCards, type IssuedGiftCard } from '../lib/giftCardSale';
 import { saleTickets } from '../lib/receiptTypes';
 import { printerManager } from '../lib/hardware/printerManager';
+import type { OnlineOrderRef } from '../lib/parked';
 import {
   captureOfflineQueueScope,
   isLikelyOfflineError,
@@ -106,6 +107,7 @@ export function useCheckout({
   verifiedAge = 0,
   orderType,
   salesRepId = '',
+  onlineOrder = null,
   kitchen,
   onCompleted,
   onRefused,
@@ -137,6 +139,8 @@ export function useCheckout({
   readonly orderType?: OrderType | undefined;
   /** Who sold the order; empty is the cashier. */
   readonly salesRepId?: string | undefined;
+  /** The online order this sale pays for. */
+  readonly onlineOrder?: OnlineOrderRef | null | undefined;
   /** A hospitality order's tickets and table, kept with a sale that is queued offline. */
   readonly kitchen?: KitchenSettlement | undefined;
   /** Invoked once a sale is booked on the server with its confirmed `saleId`. */
@@ -202,6 +206,7 @@ export function useCheckout({
           verifiedAge,
           orderType,
           salesRepId,
+          onlineOrderId: onlineOrder?.id,
           formatAmount: money,
           idempotencyKey: '',
         })
@@ -259,6 +264,7 @@ export function useCheckout({
     const given = heldRef.current;
     const tokens = given ? { [given.need.tokenField]: given.token, ...approvals } : approvals;
     const saleNotes = [
+      onlineOrder ? `Online order ${onlineOrder.number}` : '',
       cartDiscount?.reason.trim() ? `Cart discount: ${cartDiscount.reason.trim()}` : '',
       notes.trim(),
     ]

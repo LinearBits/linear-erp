@@ -8,6 +8,7 @@ import {
   ReceiptText,
   Scale,
   ShieldCheck,
+  ShoppingBag,
   ShoppingCart,
   Store,
   Tablet,
@@ -154,6 +155,13 @@ export default defineModule({
       permission: 'pos:access',
       icon: ChefHat,
       load: () => import('./pages/KdsPage'),
+    },
+    {
+      path: 'online-ordering',
+      title: 'Online ordering',
+      permission: 'pos:configure',
+      icon: ShoppingBag,
+      load: () => import('./pages/OnlineOrderingPage'),
     },
   ],
   entities: [
