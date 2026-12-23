@@ -129,4 +129,7 @@ func (m *SalesModule) RegisterCapabilities(registry pluginkit.ServiceRegistry, e
 		pluginkit.BindCapability(plugincaps.CapSalesReporting, salesrepo.NewReportingPort(m.deps.DB)),
 		pluginkit.BindCapability(plugincaps.CapInvoiceEmails, service.NewInvoiceEmailQueue(m.deps.DB, m.deps.TxMgr)),
 	)
+	if papers, ok := m.svc.(plugincaps.CustomerPapersPort); ok {
+		pluginkit.RegisterCapabilityBindings(registry, pluginkit.BindCapability(plugincaps.CapCustomerPapers, papers))
+	}
 }

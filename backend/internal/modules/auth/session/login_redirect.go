@@ -17,7 +17,7 @@ const shopSetupPath = "/tenantonboarding"
 // ResolveLoginRedirect resolves the post-login navigation target: platform
 // operators the admin panel, cashiers the till, customers the portal, an
 // owner without a workspace the shop setup, and other tenant users the
-// Companies hub (/companies).
+// Companies hub (/companies). Every path is below the ERP's own address (/erp).
 func (s *Service) ResolveLoginRedirect(
 	ctx context.Context,
 	identity *Identity,
@@ -38,7 +38,7 @@ func defaultLoginRedirect(identity *Identity, user *types.User) LoginRedirect {
 		return LoginRedirect{URL: loginpos.POSPath, Surface: loginpos.SurfacePOS}
 	}
 	if strings.EqualFold(role, "customer") || (identity != nil && strings.EqualFold(identity.BaseRoleType, "customer")) {
-		return LoginRedirect{URL: "/sales/customers/portal", Surface: loginpublic.SurfaceTenant}
+		return LoginRedirect{URL: "/customers/portal", Surface: loginpublic.SurfaceTenant}
 	}
 	if needsShopSetup(identity, role) {
 		return LoginRedirect{URL: shopSetupPath, Surface: loginpublic.SurfaceTenant}

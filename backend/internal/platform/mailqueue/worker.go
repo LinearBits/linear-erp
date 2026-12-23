@@ -225,9 +225,10 @@ func (q *Queue) settle(ctx context.Context, m claimed, outcome Outcome, messageI
 				SET status = $3, error = $4, provider_message_id = NULLIF($5, ''),
 					sent_at = CASE WHEN $3 = 'sent' THEN $6::timestamptz END,
 					attachments = CASE WHEN $3 = 'failed' THEN attachments ELSE '[]'::jsonb END,
+					html_body = CASE WHEN $7 THEN '' ELSE html_body END, text_body = CASE WHEN $7 THEN '' ELSE text_body END,
 					updated_at = now()
 				WHERE id = $1 AND status = 'sending' AND claimed_at = $2`,
-				m.ID, m.claimedAt, outcome.Status, outcome.Reason, messageID, outcome.At)
+				m.ID, m.claimedAt, outcome.Status, outcome.Reason, messageID, outcome.At, handler.Forget)
 			if err != nil {
 				return err
 			}

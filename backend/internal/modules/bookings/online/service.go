@@ -14,8 +14,8 @@ import (
 	"github.com/LinearBits/linear-erp/internal/pkg/conv"
 	"github.com/LinearBits/linear-erp/internal/platform/db"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
-	"github.com/LinearBits/linear-erp/internal/platform/mailqueue"
 	"github.com/LinearBits/linear-erp/internal/platform/pluginkit"
+	"github.com/LinearBits/linear-erp/internal/platform/publicpage"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 )
 
@@ -49,15 +49,6 @@ func New(deps pluginkit.ServiceDeps, appointments Appointments) *Service {
 	return &Service{deps: deps, appointments: appointments}
 }
 
-// CompanyCard is what the page shows of the company.
-type CompanyCard struct {
-	Name     string `json:"name"`
-	Phone    string `json:"phone,omitempty"`
-	Email    string `json:"email,omitempty"`
-	Address  string `json:"address,omitempty"`
-	TimeZone string `json:"time_zone"`
-}
-
 // ServiceCard is one service on offer.
 type ServiceCard struct {
 	ID          string  `json:"id"`
@@ -69,12 +60,12 @@ type ServiceCard struct {
 
 // PublicPage is the page a visitor opens.
 type PublicPage struct {
-	Company  CompanyCard   `json:"company"`
-	Currency string        `json:"currency,omitempty"`
-	Message  string        `json:"message,omitempty"`
-	Services []ServiceCard `json:"services"`
-	FirstDay string        `json:"first_day"`
-	LastDay  string        `json:"last_day"`
+	Company  publicpage.CompanyCard `json:"company"`
+	Currency string                 `json:"currency,omitempty"`
+	Message  string                 `json:"message,omitempty"`
+	Services []ServiceCard          `json:"services"`
+	FirstDay string                 `json:"first_day"`
+	LastDay  string                 `json:"last_day"`
 }
 
 // Day is the free times of one company day.
@@ -99,23 +90,13 @@ func (s *Service) open(ctx context.Context, link string) (context.Context, *Page
 	return ctx, page, nil
 }
 
-func (s *Service) card(ctx context.Context) (CompanyCard, *time.Location, error) {
-	company, err := mailqueue.LoadCompany(ctx, s.deps.CRUD, tenant.FromContext(ctx).CompanyID)
-	if err != nil {
-		return CompanyCard{}, nil, err
-	}
-	return CompanyCard{
-		Name: company.Name, Phone: company.Phone, Email: company.Email, Address: company.Address, TimeZone: company.Location.String(),
-	}, company.Location, nil
-}
-
 // Show returns the page behind link.
 func (s *Service) Show(ctx context.Context, link string) (*PublicPage, error) {
 	ctx, page, err := s.open(ctx, link)
 	if err != nil {
 		return nil, err
 	}
-	card, loc, err := s.card(ctx)
+	card, loc, err := publicpage.Card(ctx, s.deps)
 	if err != nil {
 		return nil, err
 	}

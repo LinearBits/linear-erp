@@ -97,6 +97,9 @@ type Handler struct {
 	StillWanted func(ctx context.Context, m Stored) (bool, error)
 	// Settled runs in the transaction that records the outcome.
 	Settled func(ctx context.Context, m Stored, outcome Outcome) error
+	// Forget removes the text of a mail once it is settled: it holds a link
+	// that signs its reader in, which nobody else is to find in the queue.
+	Forget bool
 }
 
 // Mailer sends a message; *email.Service is one.

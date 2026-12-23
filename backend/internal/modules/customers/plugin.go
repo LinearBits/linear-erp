@@ -1,6 +1,7 @@
 package customers
 
 import (
+	"github.com/LinearBits/linear-erp/internal/modules/customers/customerpage"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
 	"github.com/LinearBits/linear-erp/internal/platform/pluginkit"
 )
@@ -20,6 +21,10 @@ var customersManifest = pluginkit.New("customers").
 		pluginkit.Capability(plugincaps.CapSalesReporting),
 		// An interaction is signed with the signed-in user's name.
 		pluginkit.Capability(plugincaps.CapUserLookup),
+		// What a customer sees of themselves on the customer page.
+		pluginkit.Capability(plugincaps.CapCustomerPapers),
+		pluginkit.Capability(plugincaps.CapCustomerPoints),
+		pluginkit.Capability(plugincaps.CapCustomerTickets),
 	).
 	Provides(
 		pluginkit.Capability(plugincaps.CapCustomerLookup),
@@ -30,7 +35,7 @@ var customersManifest = pluginkit.New("customers").
 		// Calls and promises about late payment, logged from Collections.
 		pluginkit.Capability(plugincaps.CapCollectionContacts),
 	).
-	PermSet("customer").
+	PermSet("customer", "view", "create", "edit", "delete", "configure").
 	PermSet("customergroup").
 	EntityWithListPolicy("customer", "customers", pluginkit.FlagStandardIsolation|pluginkit.FlagArchivable|pluginkit.FlagDefaultActive, []string{
 		"email", "phone", "barcode", "is_active",
@@ -59,7 +64,9 @@ var customersManifest = pluginkit.New("customers").
 	EntityWithListPolicy("customerinteraction", "customer_interactions", pluginkit.FlagStandardIsolation, []string{
 		"entity_type", "entity_id",
 	}, nil).
-	Functions("getCustomer", "listInteractions", "logInteraction", "issueGoodwillStoreCredit", "getCustomerInsights", "listCustomerConsents", "recordCustomerConsent").
+	Functions("getCustomer", "listInteractions", "logInteraction", "issueGoodwillStoreCredit", "getCustomerInsights", "listCustomerConsents", "recordCustomerConsent",
+		"getCustomerPage", "saveCustomerPage", "replaceCustomerPageLink", "sendCustomerPageLink", "listCustomerPageVisits", "endCustomerPageVisits").
+	PublicRoutes(customerpage.PublicRoutes...).
 	PersonalData(personalData...).
 	Build()
 

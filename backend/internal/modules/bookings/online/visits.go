@@ -66,10 +66,10 @@ func (r *Request) check() (time.Time, error) {
 
 // Booked is a visit as its customer sees it.
 type Booked struct {
-	Company CompanyCard `json:"company"`
-	Service string      `json:"service"`
-	Start   string      `json:"start"`
-	End     string      `json:"end"`
+	Company publicpage.CompanyCard `json:"company"`
+	Service string                 `json:"service"`
+	Start   string                 `json:"start"`
+	End     string                 `json:"end"`
 	// Status is booked, cancelled or done.
 	Status string `json:"status"`
 	// CanCancel and CanMove say whether it is still in time to; Why says why not.
@@ -286,7 +286,7 @@ func (s *Service) visit(ctx context.Context, id string) (*Booked, error) {
 	if err != nil {
 		return nil, err
 	}
-	card, loc, err := s.card(ctx)
+	card, loc, err := publicpage.Card(ctx, s.deps)
 	if err != nil {
 		return nil, err
 	}

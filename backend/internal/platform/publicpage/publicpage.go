@@ -29,6 +29,7 @@ import (
 	platformhttp "github.com/LinearBits/linear-erp/internal/platform/http"
 	"github.com/LinearBits/linear-erp/internal/platform/http/ratelimit"
 	"github.com/LinearBits/linear-erp/internal/platform/logging"
+	"github.com/LinearBits/linear-erp/internal/platform/mailqueue"
 	"github.com/LinearBits/linear-erp/internal/platform/pluginkit"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 )
@@ -109,6 +110,37 @@ func Open(ctx context.Context, deps pluginkit.ServiceDeps, pluginID, query, key 
 		return nil, "", notFound
 	}
 	return ctx, recordID, nil
+}
+
+// CompanyCard is what a page shows of its company.
+type CompanyCard struct {
+	Name     string `json:"name"`
+	Phone    string `json:"phone,omitempty"`
+	Email    string `json:"email,omitempty"`
+	Address  string `json:"address,omitempty"`
+	TimeZone string `json:"time_zone"`
+}
+
+// Card is the card of the scope's company, and its time zone.
+func Card(ctx context.Context, deps pluginkit.ServiceDeps) (CompanyCard, *time.Location, error) {
+	company, err := mailqueue.LoadCompany(ctx, deps.CRUD, tenant.FromContext(ctx).CompanyID)
+	if err != nil {
+		return CompanyCard{}, nil, err
+	}
+	return CompanyCard{
+		Name: company.Name, Phone: company.Phone, Email: company.Email, Address: company.Address, TimeZone: company.Location.String(),
+	}, company.Location, nil
+}
+
+// AtLeast waits until least has passed since started: an answer that is the
+// same whatever was found must also take the same time.
+func AtLeast(ctx context.Context, started time.Time, least time.Duration) {
+	wait := time.NewTimer(least - time.Since(started))
+	defer wait.Stop()
+	select {
+	case <-wait.C:
+	case <-ctx.Done():
+	}
 }
 
 // Looks groups routes that read a page.

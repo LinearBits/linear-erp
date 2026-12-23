@@ -156,14 +156,6 @@ func (r *ShareLinks) Opened(ctx context.Context, linkID, ip, device string) erro
 	return nil
 }
 
-// Answered returns the link a quotation was answered through, or nil.
-func (r *ShareLinks) Answered(ctx context.Context, quotationID string) (*types.ShareLink, error) {
-	scope := tenant.FromContext(ctx)
-	return scanShareLink(postgres.Querier(ctx, r.pool).QueryRow(ctx, `SELECT `+shareLinkColumns+` FROM document_share_links
-		WHERE tenant_id = $1::uuid AND company_id = $2 AND document = 'quotation' AND entity_id = $3 AND decision IS NOT NULL`,
-		scope.TenantID, scope.CompanyID, quotationID))
-}
-
 // Answer stores the customer's answer on the link it was given through.
 func (r *ShareLinks) Answer(ctx context.Context, l *types.ShareLink) error {
 	scope := tenant.FromContext(ctx)

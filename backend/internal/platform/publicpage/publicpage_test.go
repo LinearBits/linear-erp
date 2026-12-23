@@ -1,10 +1,12 @@
 package publicpage
 
 import (
+	"context"
 	"net/http"
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/assert"
 
@@ -74,4 +76,20 @@ func TestHandlerAnswersAreNotKept(t *testing.T) {
 	assert.Equal(t, http.StatusNotFound, call(`{}`).Code)
 	assert.Equal(t, http.StatusUnprocessableEntity, call(`{"token":`).Code)
 	assert.Equal(t, http.StatusUnprocessableEntity, call(`{"token":"`+strings.Repeat("x", maxBody)+`"}`).Code)
+}
+
+func TestAtLeastWaitsOutTheTimeAndStopsWithTheRequest(t *testing.T) {
+	started := time.Now()
+	AtLeast(context.Background(), started, 30*time.Millisecond)
+	if took := time.Since(started); took < 30*time.Millisecond {
+		t.Fatalf("waited %s", took)
+	}
+	gone, cancel := context.WithCancel(context.Background())
+	cancel()
+	started = time.Now()
+	AtLeast(gone, started, time.Minute)
+	AtLeast(context.Background(), started.Add(-time.Hour), time.Minute)
+	if took := time.Since(started); took > 10*time.Second {
+		t.Fatalf("waited %s for nobody", took)
+	}
 }
