@@ -1,0 +1,316 @@
+import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { Btn, cn, Field, INPUT_CLS, TextArea, TextInput, useToast } from '@linearbits/sdk/ui';
+import { formatDate, formatMoney } from '@erp/kit/format';
+import { callErpFunction } from '@erp-platform/api/client';
+import { invalidateErpResources, useErpResource } from '@erp-platform/api/useErpResource';
+import { ErpFormError, focusFirstInvalid } from '@erp/components/ErpFormError';
+import { LoadFailed } from '@erp/components/HubParts';
+import { Sheet } from '@erp/components/Sheet';
+import { useUnsavedChanges } from '@erp/components/UnsavedChanges';
+import {
+  buildSisterPayment,
+  PAYMENT_KINDS,
+  SISTER_PAYMENT_CACHES,
+  type SisterAccountChoice,
+  type SisterCompany,
+  type SisterPaymentChoices,
+  type SisterPaymentDraft,
+  type SisterPaymentField,
+  type SisterPaymentKind,
+  type SisterPaymentProblem,
+} from '../lib/betweenCompanies';
+import { MoneyAccountSelect } from './MoneyAccountSelect';
+import { useRetryKey } from './useRetryKey';
+
+const FORM_ID = 'sister-payment-form';
+
+const EXPLAINS: Readonly<Record<SisterPaymentKind, string>> = {
+  bill: 'The bill is paid in their books, and they owe you the amount.',
+  expense: 'The expense is booked in their books, and they owe you the amount.',
+  advance: 'It arrives in their account, and they owe you the amount.',
+  repayment: 'It takes the amount off what you owe them.',
+};
+
+/**
+ * Records money this company paid for another company of the workspace, or
+ * paid back to it, in both sets of books (`recordSisterPayment`). Mount it per
+ * company; closing with typed details asks first.
+ */
+export function SisterPaymentSheet({
+  company,
+  currency,
+  today,
+  onClose,
+}: {
+  readonly company: SisterCompany;
+  /** The open company's currency. */
+  readonly currency: string;
+  readonly today: string;
+  readonly onClose: () => void;
+}) {
+  const toast = useToast();
+  const retry = useRetryKey();
+  const formRef = useRef<HTMLFormElement>(null);
+  const companyId = company.company_id ?? '';
+  const name = company.name ?? '';
+  const [initial] = useState<SisterPaymentDraft>(() => ({
+    company: companyId,
+    kind: 'bill',
+    account: '',
+    bill: '',
+    partnerAccount: '',
+    currency,
+    amount: '',
+    date: today,
+    reference: '',
+    notes: '',
+  }));
+  const [draft, setDraft] = useState(initial);
+  const [problem, setProblem] = useState<SisterPaymentProblem | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const choices = useErpResource<SisterPaymentChoices>(
+    `fn:getSisterPaymentChoices:${companyId}`,
+    (signal) => callErpFunction('getSisterPaymentChoices', { company_id: companyId }, signal),
+  );
+  const dirty = (Object.keys(initial) as SisterPaymentField[]).some((k) => draft[k] !== initial[k]);
+  const { guard, prompt } = useUnsavedChanges(dirty, {
+    body: 'The payment you entered has not been recorded.',
+  });
+  const close = () => {
+    if (!busy) guard(onClose);
+  };
+
+  useEffect(() => {
+    if (problem) focusFirstInvalid(formRef.current);
+  }, [problem]);
+
+  const set = (patch: Partial<SisterPaymentDraft>) => {
+    setDraft((d) => ({ ...d, ...patch }));
+    setProblem((p) => (p && p.field in patch ? null : p));
+  };
+  const errorOf = (field: SisterPaymentField) =>
+    problem?.field === field ? problem.error : undefined;
+
+  const data = choices.data;
+  const bill = data?.bills.find((b) => b.id === draft.bill);
+  const owed = data?.owed_by_us ?? [];
+  const paysIn = draft.kind === 'bill' && bill ? bill.currency : draft.currency;
+  const currencies = [
+    ...new Set(
+      draft.kind === 'repayment'
+        ? owed.map((b) => b.currency)
+        : [currency, data?.currency ?? currency],
+    ),
+  ];
+
+  const chooseKind = (kind: SisterPaymentKind) =>
+    set({
+      kind,
+      bill: '',
+      partnerAccount: '',
+      currency: kind === 'repayment' ? (owed[0]?.currency ?? currency) : currency,
+      amount: kind === 'repayment' && owed[0] ? String(owed[0].amount) : '',
+    });
+
+  const submit = async (event: FormEvent) => {
+    event.preventDefault();
+    if (busy) return;
+    const built = buildSisterPayment(draft, data, currency, today);
+    setError(null);
+    if ('field' in built) {
+      setProblem(built);
+      return;
+    }
+    setProblem(null);
+    setBusy(true);
+    try {
+      await callErpFunction('recordSisterPayment', {
+        ...built.payload,
+        idempotency_key: retry.keyFor(built.payload),
+      });
+      retry.settled();
+      for (const prefix of SISTER_PAYMENT_CACHES) invalidateErpResources(prefix);
+      toast.push(`Recorded in both companies’ books`, 'success');
+      onClose();
+    } catch (err) {
+      setError(
+        err instanceof Error && err.message
+          ? err.message
+          : 'The payment was not recorded. Try again.',
+      );
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const accountOptions = (list: readonly SisterAccountChoice[]) =>
+    list.map((a) => (
+      <option key={a.id} value={a.id}>
+        {[a.code, a.name].filter(Boolean).join(' ')}
+      </option>
+    ));
+
+  return (
+    <Sheet
+      open
+      onClose={close}
+      title={`Payment for ${name}`}
+      subtitle="Books what you paid in your books and in theirs, at once."
+      footer={
+        <>
+          <Btn variant="quiet" disabled={busy} onClick={close}>
+            Cancel
+          </Btn>
+          <Btn type="submit" form={FORM_ID} variant="primary" loading={busy} disabled={!data}>
+            {busy ? 'Recording…' : 'Record payment'}
+          </Btn>
+        </>
+      }
+    >
+      <form
+        ref={formRef}
+        id={FORM_ID}
+        noValidate
+        onSubmit={(e) => void submit(e)}
+        className="flex flex-col gap-3"
+      >
+        {error && <ErpFormError>{error}</ErpFormError>}
+        {choices.error && !data && (
+          <LoadFailed
+            bare
+            title={`Could not load what ${name} has open.`}
+            error={choices.error}
+            onRetry={choices.reload}
+          />
+        )}
+        <Field label="What you did" required hint={EXPLAINS[draft.kind]}>
+          <select
+            className={cn(INPUT_CLS, 'erp-select')}
+            value={draft.kind}
+            onChange={(e) => chooseKind(e.target.value as SisterPaymentKind)}
+          >
+            {PAYMENT_KINDS.map((kind) => (
+              <option
+                key={kind.value}
+                value={kind.value}
+                disabled={kind.value === 'repayment' && owed.length === 0}
+              >
+                {kind.label}
+              </option>
+            ))}
+          </select>
+        </Field>
+        {draft.kind === 'bill' ? (
+          <Field
+            label="Their bill"
+            required
+            error={errorOf('bill')}
+            hint={
+              data && data.bills.length === 0
+                ? 'They have no open bill you may pay.'
+                : bill
+                  ? `${formatMoney(bill.balance, bill.currency)} open, due ${formatDate(bill.due_on)}`
+                  : undefined
+            }
+          >
+            <select
+              className={cn(INPUT_CLS, 'erp-select')}
+              value={draft.bill}
+              onChange={(e) => {
+                const next = data?.bills.find((b) => b.id === e.target.value);
+                set({ bill: e.target.value, amount: next ? String(next.balance) : '' });
+              }}
+            >
+              <option value="">{data ? 'Choose a bill' : 'Loading…'}</option>
+              {data?.bills.map((b) => (
+                <option key={b.id} value={b.id}>
+                  {`${b.supplier}, ${b.number}, ${formatMoney(b.balance, b.currency)}`}
+                </option>
+              ))}
+            </select>
+          </Field>
+        ) : (
+          <Field
+            label={draft.kind === 'expense' ? 'What it was for' : 'Arrives in'}
+            required
+            error={errorOf('partnerAccount')}
+            hint={`An account of ${name}.`}
+          >
+            <select
+              className={cn(INPUT_CLS, 'erp-select')}
+              value={draft.partnerAccount}
+              onChange={(e) => set({ partnerAccount: e.target.value })}
+            >
+              <option value="">{data ? 'Choose an account' : 'Loading…'}</option>
+              {data &&
+                accountOptions(draft.kind === 'expense' ? data.expenses : data.money_accounts)}
+            </select>
+          </Field>
+        )}
+        <Field label="Money leaves" required error={errorOf('account')}>
+          <MoneyAccountSelect
+            use="transfer"
+            value={draft.account}
+            empty="Choose an account"
+            onChange={(account) => set({ account })}
+          />
+        </Field>
+        {draft.kind !== 'bill' && currencies.length > 1 && (
+          <Field label="Currency" error={errorOf('currency')}>
+            <select
+              className={cn(INPUT_CLS, 'erp-select')}
+              value={draft.currency}
+              onChange={(e) => {
+                const owes = owed.find((b) => b.currency === e.target.value);
+                set({
+                  currency: e.target.value,
+                  ...(draft.kind === 'repayment' && owes ? { amount: String(owes.amount) } : {}),
+                });
+              }}
+            >
+              {currencies.map((code) => (
+                <option key={code} value={code}>
+                  {code}
+                </option>
+              ))}
+            </select>
+          </Field>
+        )}
+        <Field label={`Amount (${paysIn})`} required error={errorOf('amount')}>
+          <TextInput
+            inputMode="decimal"
+            autoComplete="off"
+            value={draft.amount}
+            onChange={(e) => set({ amount: e.target.value })}
+          />
+        </Field>
+        <Field label="Date" required error={errorOf('date')}>
+          <TextInput
+            type="date"
+            max={today}
+            value={draft.date}
+            onChange={(e) => set({ date: e.target.value })}
+          />
+        </Field>
+        <Field label="Reference" hint="Optional. The bank’s number for it.">
+          <TextInput
+            autoComplete="off"
+            maxLength={200}
+            value={draft.reference}
+            onChange={(e) => set({ reference: e.target.value })}
+          />
+        </Field>
+        <Field label="Notes" hint="Both companies see the reference and the notes.">
+          <TextArea
+            rows={2}
+            maxLength={2000}
+            value={draft.notes}
+            onChange={(e) => set({ notes: e.target.value })}
+          />
+        </Field>
+      </form>
+      {prompt}
+    </Sheet>
+  );
+}

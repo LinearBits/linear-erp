@@ -34,3 +34,12 @@ export function erpRelativePath(path: string): string {
 
 /** Query keys the Pad side uses to deep-link a workspace (`/erp?tenant=…&company=…`). */
 export const ERP_LAUNCH_PARAMS = { tenant: 'tenant', company: 'company' } as const;
+
+/** A link to a record of another company of the workspace: following it opens that company. */
+export function erpPathInCompany(path: string, tenantId: string, companyId: string): string {
+  const params = new URLSearchParams({
+    [ERP_LAUNCH_PARAMS.tenant]: tenantId,
+    [ERP_LAUNCH_PARAMS.company]: companyId,
+  });
+  return `${path}${path.includes('?') ? '&' : '?'}${params.toString()}`;
+}

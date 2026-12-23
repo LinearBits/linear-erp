@@ -349,22 +349,39 @@ describe('ConsolidatedPage', () => {
     unreadable: 1,
     missing_rates: [],
     trial_balance: [
-      { code: '1000', name: 'Cash', type: 'asset', amounts: [900, -100], total: 800 },
-      { code: '4000', name: 'Sales', type: 'revenue', amounts: [-900, 100], total: -800 },
+      {
+        code: '1000',
+        name: 'Cash',
+        type: 'asset',
+        amounts: [900, -100],
+        elimination: 0,
+        total: 800,
+      },
+      {
+        code: '4000',
+        name: 'Sales',
+        type: 'revenue',
+        amounts: [-900, 100],
+        elimination: 0,
+        total: -800,
+      },
     ],
     total_debit: 800,
     total_credit: 800,
     profit_loss: [part(900, 300), part(300, 100)],
     total_profit_loss: part(1200, 400),
+    elimination_profit_loss: part(0, 0),
+    mismatches: [],
+    outside_links: 0,
   };
   const show = (answer: object) => {
     mocks.answers['fn:getConsolidatedStatements:'] = answer;
     renderAt(<ConsolidatedPage />, '/?from=2026-01-01&to=2026-11-30');
   };
 
-  it('adds the companies up and warns about what they owe each other', () => {
+  it('adds the companies up and says when nothing between them is taken out', () => {
     show(report);
-    expect(screen.getByText(/counted in every one of them/)).toBeTruthy();
+    expect(screen.getByText(/^Nothing is taken out for what these companies owe/)).toBeTruthy();
     expect(screen.getByText(/1 more company is left out/)).toBeTruthy();
     const statement = screen.getByRole('table', { name: 'Profit and loss of the companies' });
     expect(
@@ -376,6 +393,52 @@ describe('ConsolidatedPage', () => {
     const total = within(balance).getByRole('row', { name: /^Total/ });
     expect(within(total).getAllByText('$800.00')).toHaveLength(2);
     expect(screen.getByLabelText('1 EUR in USD').getAttribute('placeholder')).toBe('1.2');
+  });
+
+  it('shows what is taken out between the companies and what does not match', () => {
+    show({
+      ...report,
+      trial_balance: [
+        {
+          code: '1100',
+          name: 'Receivable',
+          type: 'asset',
+          amounts: [500, 0],
+          elimination: -300,
+          total: 200,
+        },
+      ],
+      elimination_profit_loss: part(-300, -300),
+      mismatches: [
+        {
+          kind: 'invoices',
+          company_id: 'c1',
+          other_company_id: 'c2',
+          currency: 'EUR',
+          amount: 500,
+          other_amount: 300,
+          difference: 200,
+        },
+      ],
+      outside_links: 1,
+    });
+    expect(screen.getByText(/taken out where both say the same/).textContent).toMatch(
+      /still in stock is not.*left out here are still in the totals/,
+    );
+    const statement = screen.getByRole('table', { name: 'Profit and loss of the companies' });
+    expect(
+      within(statement)
+        .getAllByRole('columnheader')
+        .map((h) => h.textContent),
+    ).toEqual(['Line', 'Main Co', 'Europe Co', 'Between them', 'Total']);
+    const balance = screen.getByRole('table', { name: 'Trial balance of the companies' });
+    expect(within(balance).getByText('-$300.00')).toBeTruthy();
+    const mismatch = within(
+      screen.getByRole('table', { name: 'Amounts that do not match' }),
+    ).getByRole('row', { name: /Main Co/ });
+    expect(mismatch.textContent).toBe(
+      'Main CoUnpaid invoices€500.00Europe CoUnpaid bills€300.00€200.00',
+    );
   });
 
   it('keeps at least one company ticked', () => {

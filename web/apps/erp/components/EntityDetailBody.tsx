@@ -24,6 +24,7 @@ import { EntityRevisionsPanel } from './EntityRevisions';
 import type { FieldValueContext } from './FieldValue';
 import { RecordActions, RecordPanels } from './RecordExtensions';
 import { RecordProperties } from './RecordProperties';
+import { SisterDocument } from './SisterDocument';
 import { RecordLogicDecisionHints } from './RecordLogicDecisionHints';
 import { RelatedRecords } from './RelatedRecords';
 import { EntitySmartButtons } from './SmartButtonsBar';
@@ -263,6 +264,14 @@ export function EntityDetailBody({
 
       {!recordLoading && (
         <RecordPanels entity={surface.entity} record={openRecord} tabs className="mt-2" />
+      )}
+
+      {surface.entity === 'Invoice' && typeof openRecord.id === 'string' && !recordLoading && (
+        <SisterDocument
+          id={openRecord.id}
+          credit={String(openRecord['invoice_type'] ?? '').includes('credit')}
+          className="mt-2"
+        />
       )}
 
       {typeof openRecord.id === 'string' && !recordLoading && (

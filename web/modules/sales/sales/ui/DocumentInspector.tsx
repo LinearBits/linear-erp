@@ -9,6 +9,7 @@ import { CustomFieldsSection } from '@erp/components/CustomFields';
 import { RecordPanels } from '@erp/components/RecordExtensions';
 import { StatusChip } from '@erp/components/CommerceBlocks';
 import { ErpSection } from '@erp/components/PageKit';
+import { SisterDocument } from '@erp/components/SisterDocument';
 import { text, type DocumentSpec, type DocumentTotals, type PaymentState } from '../lib/documents';
 import { linkedRecordNumber, linkedRecordPath, type LinkQuery } from '../lib/documentLinks';
 import { mediumDay, percent } from '../lib/format';
@@ -206,6 +207,8 @@ export function DocumentInspector({
           <p className={cn(chromeText.sm, 'text-ink3')}>No customer on this document.</p>
         )}
       </Block>
+
+      {spec.entity === 'Invoice' && <SisterDocument id={id} credit={spec.kind === 'credit-note'} />}
 
       <Block
         title="Linked documents"

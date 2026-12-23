@@ -68,6 +68,7 @@ vi.mock('@erp-platform/api/useErpResource', () => ({
   },
 }));
 vi.mock('@erp/hooks/useErpSession', () => ({
+  useErpSession: () => ({ status: 'idle' }),
   useErpBootstrap: () => ({ data: undefined }),
   useErpCan: () => (permission: string) => !denied.has(permission),
   useErpCompany: () => ({ id: 'co-1', name: 'Linear' }),

@@ -92,6 +92,7 @@ export const JOURNAL_TYPES: readonly ErpFieldOption[] = [
   { value: 'expense', label: 'Expense', tone: 'warn' },
   { value: 'expense_payment', label: 'Expense payment', tone: 'warn' },
   { value: 'fund_transfer', label: 'Transfer', tone: 'accent' },
+  { value: 'intercompany_payment', label: 'Payment between companies', tone: 'accent' },
   { value: 'bank_adjustment', label: 'Bank fee or interest', tone: 'warn' },
   { value: 'stock_adjustment', label: 'Stock adjustment', tone: 'accent' },
   { value: 'goods_receipt', label: 'Goods receipt', tone: 'accent' },

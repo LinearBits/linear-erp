@@ -21,7 +21,21 @@ export interface ConsolidatedLine {
   readonly type: string;
   /** Debit less credit in each included company, in their order. */
   readonly amounts: readonly number[];
+  /** What is taken out because the companies owe or sold it to each other. */
+  readonly elimination: number;
   readonly total: number;
+}
+
+/** What two of the companies do not say the same about, in the documents' currency. */
+export interface ConsolidatedMismatch {
+  readonly kind: 'invoices' | 'sales' | 'paid_for';
+  /** Has the money to receive, sold, or paid. */
+  readonly company_id: string;
+  readonly other_company_id: string;
+  readonly currency: string;
+  readonly amount: number;
+  readonly other_amount: number;
+  readonly difference: number;
 }
 
 export interface ConsolidatedStatements {
@@ -34,6 +48,24 @@ export interface ConsolidatedStatements {
   readonly total_credit: number;
   readonly profit_loss: readonly ProfitLoss[];
   readonly total_profit_loss: ProfitLoss;
+  readonly elimination_profit_loss: ProfitLoss;
+  readonly mismatches: readonly ConsolidatedMismatch[];
+  /** How often a company here holds something about a sister company left out. */
+  readonly outside_links: number;
+}
+
+/** A mismatch in words: what each of the two companies has. */
+export const MISMATCH_WORDS: Readonly<
+  Record<ConsolidatedMismatch['kind'], { readonly title: string; readonly other: string }>
+> = {
+  invoices: { title: 'Unpaid invoices', other: 'Unpaid bills' },
+  sales: { title: 'Sales before tax', other: 'Purchases before tax' },
+  paid_for: { title: 'Paid for the other', other: 'Owed for it' },
+};
+
+/** Whether anything between the companies was taken out of the sum. */
+export function takesOut(report: ConsolidatedStatements): boolean {
+  return report.trial_balance.some((line) => line.elimination !== 0);
 }
 
 /** The rates typed so far that can be used: a number above zero. */

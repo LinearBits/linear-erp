@@ -230,6 +230,15 @@ export default defineModule({
       load: () => import('./pages/ConsolidatedPage'),
     },
     {
+      path: 'between-companies',
+      title: 'Between companies',
+      permission: 'journalentry:view',
+      icon: Building2,
+      // Opened from Financial statements by who works in several companies.
+      nav: false,
+      load: () => import('./pages/BetweenCompaniesPage'),
+    },
+    {
       path: 'cost-center-spend',
       title: 'Profit by cost center',
       permission: 'journalentry:view',
