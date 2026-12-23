@@ -48,10 +48,12 @@ func (s *Service) claimCommission(ctx context.Context, tenantID, companyID strin
 	for _, emp := range employees {
 		ids = append(ids, mapString(emp, "id"))
 	}
-	return s.withTx(ctx, func(txCtx context.Context, _ db.Tx) error {
+	var written []map[string]any
+	err = s.withTx(ctx, func(txCtx context.Context, _ db.Tx) error {
 		if err := payrollCompanyLock(txCtx, tenantID, companyID); err != nil {
 			return err
 		}
+		written = nil
 		return port.ClaimCommission(txCtx, ids, period.end, func(ctx context.Context, due plugincaps.CommissionDue) (string, error) {
 			item := map[string]any{
 				"id": uuid.NewString(), "tenant_id": tenantID, "company_id": companyID, "employee_id": due.EmployeeID,
@@ -66,9 +68,19 @@ func (s *Service) claimCommission(ctx context.Context, tenantID, companyID strin
 			if _, err := s.deps.CRUD.Create(ctx, types.EntityPayrollPayItem, item); err != nil {
 				return "", fmt.Errorf("write the commission of %s: %w", due.EmployeeID, err)
 			}
+			written = append(written, item)
 			return mapString(item, "id"), nil
 		})
 	})
+	if err != nil {
+		return err
+	}
+	for _, item := range written {
+		s.deps.Audit.Write(ctx, types.EntityPayrollPayItem, mapString(item, "id"), "gather_commission", map[string]any{
+			"employee_id": item["employee_id"], "amount": item["amount"],
+		})
+	}
+	return nil
 }
 
 // commissionItems are the pay items that put commission on payslips.
