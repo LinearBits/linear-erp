@@ -167,7 +167,19 @@ func (s *Service) change(ctx context.Context, request Request, t personalTable, 
 		t.quoted(), strings.Join(c.sets, ", ")), append([]any{scope(ctx), ids}, c.args...)...); err != nil {
 		return fmt.Errorf("erase %s: %w", t.Table, err)
 	}
-	return s.redactCopies(ctx, request, ids, c.fields, called, nil)
+	if err := s.redactCopies(ctx, request, ids, c.fields, called, nil); err != nil || len(t.RecordHistory) == 0 {
+		return err
+	}
+	// #nosec G201 -- declared by the module that owns the table; names are quoted.
+	rows, err := s.querier(ctx).Query(ctx, fmt.Sprintf(`SELECT DISTINCT t.entity_id FROM %s t WHERE t.tenant_id = $1 AND t.id::text = ANY ($2)`, t.quoted()), scope(ctx), ids)
+	if err != nil {
+		return err
+	}
+	records, err := pgx.CollectRows(rows, pgx.RowTo[string])
+	if err != nil {
+		return err
+	}
+	return s.redactCopies(ctx, request, records, t.RecordHistory, nil, nil)
 }
 
 func (s *Service) redactCopies(ctx context.Context, request Request, ids, fields, called, accounts []string) error {

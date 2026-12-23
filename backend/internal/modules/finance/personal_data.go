@@ -9,7 +9,7 @@ var personalData = []pluginkit.PersonalTable{
 		Document:      "invoice_date",
 		Names:         []string{"customer_name"},
 		Clear:         []string{"customer_email", "customer_phone"},
-		ClearWithName: []string{"customer_address", "notes"},
+		ClearWithName: []string{"customer_address", "notes", "custom_fields"},
 		Blockers: []pluginkit.PersonalBlocker{
 			{Where: "t.deleted_at IS NULL AND t.balance_due > 0 AND t.status IN ('sent', 'partially_paid', 'overdue')", Reason: "Invoices not paid yet: %d. Settle or cancel them first."},
 		},
