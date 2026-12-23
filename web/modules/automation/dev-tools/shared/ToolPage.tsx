@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { Skeleton } from '@linearbits/sdk/ui';
-import { ensureReactFlowCssLoadedWithRetry } from '@/styles/ensureWorkspaceCss';
+import { ensureReactFlowCssLoadedWithRetry } from '@/shell/erpHostSeam';
 import { ErpPage } from '@erp/components/ErpPage';
 import type { ToolFrameProps } from './frame';
 import { subscribeDevToolsCloudHydration, syncDevToolsToCloud } from './storage';

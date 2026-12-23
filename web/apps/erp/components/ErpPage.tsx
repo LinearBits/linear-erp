@@ -7,7 +7,7 @@ import {
   useModuleScreen,
   WorkspacePageHeader,
 } from '@linearbits/sdk/ui';
-import { pageTitle, useDocumentTitle } from '@/hooks/useDocumentTitle';
+import { pageTitle, useDocumentTitle } from '@/shell/erpHostSeam';
 import {
   ERP_DENSITY_LABEL,
   erpPrefsScopeKey,

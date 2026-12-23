@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { ReactFlowProvider } from '@xyflow/react';
 import { NetworkIcon, UsersIcon } from 'lucide-react';
 import { Chip, chromeText, cn, EmptyState, Skeleton } from '@linearbits/sdk/ui';
-import { ensureReactFlowCssLoaded } from '@/styles/ensureWorkspaceCss';
+import { ensureReactFlowCssLoaded } from '@/shell/erpHostSeam';
 import { erpModulePath } from '@erp/erpPaths';
 import { countOf, formatCount } from '@erp/kit/format';
 import { useScreenPref } from '@erp/hooks/useScreenPref';

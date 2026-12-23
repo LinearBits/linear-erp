@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { ErpApiError } from '@erp-platform/api/http';
-import { ensureReactFlowCssLoaded } from '@/styles/ensureWorkspaceCss';
+import { ensureReactFlowCssLoaded } from '@/shell/erpHostSeam';
 import { errorMessage, getWorkflow, type WorkflowDocument } from '../lib/workflowApi';
 
 type DocumentLoad =
