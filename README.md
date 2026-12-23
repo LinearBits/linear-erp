@@ -155,9 +155,9 @@ A module appears for a member when the build includes its suite, the workspace h
 | Module | What it covers |
 | --- | --- |
 | [Benefits](web/modules/people/benefits) | Benefit plans and the employees enrolled in them. |
-| [Commissions](web/modules/sales/commissions) | What each salesperson earns on their sales, from accrual to payout. |
+| [Commissions](web/modules/sales/commissions) | What each salesperson earns on till sales and invoices, from approval to payout on its own or with payroll. |
 | [HR](web/modules/people/hr) | Employees, departments, leave, attendance, and public holidays. |
-| [Payroll](web/modules/people/payroll) | Pay runs, payslips, one-off pay items, salary components, and income-tax bands. |
+| [Payroll](web/modules/people/payroll) | Pay runs, payslips, one-off pay items, sales commission, salary components, and income-tax bands. |
 | [Performance](web/modules/people/performance) | Employee goals and periodic performance reviews. |
 | [Recruitment](web/modules/people/recruitment) | Open roles, the hiring pipeline, interviews, and every candidate. |
 | [Staff scheduling](web/modules/people/scheduling) | Staff rotas and the shifts employees work. |
