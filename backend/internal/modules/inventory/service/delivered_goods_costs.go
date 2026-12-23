@@ -139,12 +139,12 @@ func deliveredParts(ctx context.Context, scope tenant.ResolvedScope, goods []del
 			sent[g.deliveryID] = bundles
 		}
 		key := bundleKey(g.productID, g.variantID)
-		parts, bundled := bundles[key]
-		if !bundled {
+		if len(bundles[key]) == 0 {
 			add(g)
 			continue
 		}
-		used[key] = parts
+		parts := bundles[key][0].Parts
+		used.add(key, g.quantity, parts)
 		for _, part := range parts {
 			add(deliveredGoods{
 				deliveryID: g.deliveryID, productID: part.ProductID, variantID: part.VariantID,

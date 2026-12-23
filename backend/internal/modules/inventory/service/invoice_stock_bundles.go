@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 
 	"github.com/jackc/pgx/v5"
 
@@ -24,16 +25,62 @@ type shippedPart struct {
 	Quantity  float64 `json:"quantity"`
 }
 
-// shippedBundles is what each bundle of a document was made of, by
-// bundleKey.
-type shippedBundles map[string][]shippedPart
+// shippedRecipe is what units of a bundle were made of: a bundle that changed
+// between two deliveries of an order ships as two recipes.
+type shippedRecipe struct {
+	Quantity float64       `json:"quantity"`
+	Parts    []shippedPart `json:"parts"`
+}
+
+// shippedBundles is what the bundles of a document were made of, by bundleKey.
+type shippedBundles map[string][]shippedRecipe
+
+func (b shippedBundles) add(key string, quantity float64, parts []shippedPart) {
+	recipes := b[key]
+	if at := slices.IndexFunc(recipes, func(r shippedRecipe) bool { return slices.Equal(r.Parts, parts) }); at >= 0 {
+		recipes[at].Quantity = money.Round(recipes[at].Quantity+quantity, money.MaxDecimals)
+		return
+	}
+	b[key] = append(recipes, shippedRecipe{Quantity: quantity, Parts: parts})
+}
+
+func (b shippedBundles) addAll(other shippedBundles) {
+	for key, recipes := range other {
+		for _, r := range recipes {
+			b.add(key, r.Quantity, r.Parts)
+		}
+	}
+}
+
+// take uses up quantity of what the bundle was made of. What is past the
+// recorded units is made as the last of them, false when none was recorded.
+func (b shippedBundles) take(key string, quantity float64) ([]shippedRecipe, bool) {
+	recipes := b[key]
+	if len(recipes) == 0 {
+		return nil, false
+	}
+	var out []shippedRecipe
+	for i := range recipes {
+		part := money.Round(min(quantity, recipes[i].Quantity), money.MaxDecimals)
+		if i == len(recipes)-1 {
+			part = quantity
+		}
+		if part <= 0 {
+			continue
+		}
+		out = append(out, shippedRecipe{Quantity: part, Parts: recipes[i].Parts})
+		recipes[i].Quantity = money.Round(max(recipes[i].Quantity-part, 0), money.MaxDecimals)
+		quantity = money.Round(quantity-part, money.MaxDecimals)
+	}
+	return out, true
+}
 
 func bundleKey(productID, variantID string) string { return productID + "|" + variantID }
 
 // expandBundles replaces the lines of bundles by their parts, summed with the
 // other lines of the same item and warehouse, and returns what the bundles
 // were made of. shipped is what they were made of when the credited invoice
-// shipped them; a bundle it does not have is taken as it is now. Goods coming
+// shipped them, used up as it goes; a bundle it does not have is taken as it is now. Goods coming
 // back (inbound) are not refused for what has become of a part.
 func (s *DefaultService) expandBundles(ctx context.Context, scope tenant.ResolvedScope, lines []invoiceStockLine, shipped shippedBundles, inbound bool) ([]invoiceStockLine, shippedBundles, error) {
 	if len(lines) == 0 {
@@ -64,7 +111,7 @@ func (s *DefaultService) expandBundles(ctx context.Context, scope tenant.Resolve
 	}
 	for _, line := range lines {
 		key := bundleKey(line.ProductID, line.VariantID)
-		parts, past := shipped[key]
+		recipes, past := shipped.take(key, line.Quantity)
 		if !past {
 			bundle, known := made.Of(line.ProductID, line.VariantID)
 			if !known || !bundle.Bundle {
@@ -74,17 +121,21 @@ func (s *DefaultService) expandBundles(ctx context.Context, scope tenant.Resolve
 			if err := bundle.CheckBundle(); err != nil && !inbound {
 				return nil, nil, err
 			}
+			now := shippedRecipe{Quantity: line.Quantity}
 			for _, part := range bundle.Parts {
-				parts = append(parts, shippedPart{ProductID: part.ProductID, VariantID: part.VariantID, Quantity: part.Quantity})
+				now.Parts = append(now.Parts, shippedPart{ProductID: part.ProductID, VariantID: part.VariantID, Quantity: part.Quantity})
 			}
+			recipes = []shippedRecipe{now}
 		}
-		used[key] = parts
-		for _, part := range parts {
-			quantity := money.Round(part.Quantity*line.Quantity, money.MaxDecimals)
-			add(invoiceStockLine{
-				ProductID: part.ProductID, VariantID: part.VariantID, WarehouseID: line.WarehouseID,
-				Quantity: quantity, bundled: quantity,
-			})
+		for _, recipe := range recipes {
+			used.add(key, recipe.Quantity, recipe.Parts)
+			for _, part := range recipe.Parts {
+				quantity := money.Round(part.Quantity*recipe.Quantity, money.MaxDecimals)
+				add(invoiceStockLine{
+					ProductID: part.ProductID, VariantID: part.VariantID, WarehouseID: line.WarehouseID,
+					Quantity: quantity, bundled: quantity,
+				})
+			}
 		}
 	}
 	return out, used, nil
@@ -191,7 +242,7 @@ func (s *DefaultService) returnBundledBatches(ctx context.Context, scope tenant.
 
 // recordShippedBundles keeps what the bundles of an issued invoice or a sent
 // delivery were made of, for the credit notes that bring them back and the
-// invoices that bill them.
+// invoices that bill them, and what a credit note brought back.
 func recordShippedBundles(ctx context.Context, scope tenant.ResolvedScope, kind, documentID string, bundles shippedBundles) error {
 	tx := db.TxFromContext(ctx)
 	if tx == nil || len(bundles) == 0 {
@@ -205,6 +256,20 @@ func recordShippedBundles(ctx context.Context, scope tenant.ResolvedScope, kind,
 		WHERE tenant_id = $1 AND company_id = $2 AND document_kind = $3 AND document_id = $4`,
 		scope.TenantID, scope.CompanyID, kind, documentID, encoded); err != nil {
 		return fmt.Errorf("record the bundles a document shipped: %w", err)
+	}
+	return nil
+}
+
+// forgetReturnedBundles drops what a voided credit note brought back.
+func forgetReturnedBundles(ctx context.Context, scope tenant.ResolvedScope, noteID string) error {
+	tx := db.TxFromContext(ctx)
+	if tx == nil {
+		return nil
+	}
+	if _, err := tx.Exec(ctx, `UPDATE invoice_stock_documents SET components = NULL, updated_at = now()
+		WHERE tenant_id = $1 AND company_id = $2 AND document_kind = $3 AND document_id = $4`,
+		scope.TenantID, scope.CompanyID, invoiceStockDocCreditNote, noteID); err != nil {
+		return fmt.Errorf("forget the bundles a credit note brought back: %w", err)
 	}
 	return nil
 }
@@ -243,4 +308,35 @@ func bundlesShippedBy(ctx context.Context, scope tenant.ResolvedScope, kind, doc
 		return nil, apperr.Internal("what the bundles were made of cannot be read", err)
 	}
 	return bundles, nil
+}
+
+// bundlesStillOut is what the invoice's bundles were made of, less what its
+// other credit notes brought back.
+func bundlesStillOut(ctx context.Context, scope tenant.ResolvedScope, invoiceID, noteID string) (shippedBundles, error) {
+	shipped, err := bundlesShippedBy(ctx, scope, invoiceStockDocInvoice, invoiceID)
+	if err != nil || len(shipped) == 0 {
+		return shipped, err
+	}
+	rows, err := db.TxFromContext(ctx).Query(ctx, `SELECT components FROM invoice_stock_documents
+		WHERE tenant_id = $1 AND company_id = $2 AND document_kind = $3 AND credited_document_id = $4
+			AND document_id <> $5 AND components IS NOT NULL`,
+		scope.TenantID, scope.CompanyID, invoiceStockDocCreditNote, invoiceID, noteID)
+	if err != nil {
+		return nil, fmt.Errorf("read the bundles credited already: %w", err)
+	}
+	returned, err := pgx.CollectRows(rows, pgx.RowTo[shippedBundles])
+	if err != nil {
+		return nil, fmt.Errorf("read the bundles credited already: %w", err)
+	}
+	for _, bundles := range returned {
+		for key, recipes := range bundles {
+			for _, r := range recipes {
+				out := shipped[key]
+				if at := slices.IndexFunc(out, func(o shippedRecipe) bool { return slices.Equal(o.Parts, r.Parts) }); at >= 0 {
+					out[at].Quantity = money.Round(max(out[at].Quantity-r.Quantity, 0), money.MaxDecimals)
+				}
+			}
+		}
+	}
+	return shipped, nil
 }
