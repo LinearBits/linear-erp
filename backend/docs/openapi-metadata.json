@@ -1157,7 +1157,8 @@
       "id",
       "name",
       "created_at",
-      "updated_at"
+      "updated_at",
+      "reservation_time"
     ],
     "return": [
       "id",
