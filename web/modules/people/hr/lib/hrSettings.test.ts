@@ -19,6 +19,17 @@ describe('settingsChanged', () => {
     expect(settingsChanged(stored, { weekend_days: ['saturday', 'sunday'] })).toBe(true);
   });
 
+  it('compares rows one by one', () => {
+    const steps = { end_of_service_tiers: [{ from_years: 0, amount: 10, unit: 'days' }] };
+    expect(settingsChanged(steps, structuredClone(steps))).toBe(false);
+    expect(settingsChanged(steps, { end_of_service_tiers: [] })).toBe(true);
+    expect(
+      settingsChanged(steps, {
+        end_of_service_tiers: [{ from_years: 0, amount: 11, unit: 'days' }],
+      }),
+    ).toBe(true);
+  });
+
   it('sees an edited or newly set field', () => {
     expect(settingsChanged(stored, { pay_day: 25 })).toBe(true);
     expect(settingsChanged(stored, { late_grace_minutes: 10 })).toBe(true);

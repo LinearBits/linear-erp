@@ -120,8 +120,8 @@ func TestPayItems_SalaryPaidByAnotherRunIsNotPaidTwice(t *testing.T) {
 	}
 	comps := []map[string]any{{"id": "c", "name": "Housing", "component_type": "earning", "calculation_type": "fixed", "amount": 100.0, "is_active": true}}
 	in := payrollInputs{decimals: 2, paidElsewhere: map[string]string{"sal": "FP-2026-06", "hour": "FP-2026-06"},
-		benefits:      map[string][]benefitCharge{"hour": {{employee: 50, from: day(2026, 1, 1)}}},
-		approvedHours: map[string]float64{"hour": 8}}
+		benefits: map[string][]benefitCharge{"hour": {{employee: 50, from: day(2026, 1, 1)}}},
+		worked:   normalDays(map[string]float64{"hour": 8})}
 	previews, skipped := mustPreviews(t, emps, comps, in, mustPeriod(t, "2026-06-01", "2026-06-30"))
 	if len(skipped) != 1 || skipped[0].Reason != "paid in FP-2026-06" {
 		t.Fatalf("skipped = %+v", skipped)

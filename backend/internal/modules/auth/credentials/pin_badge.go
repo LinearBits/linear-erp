@@ -317,8 +317,9 @@ func (s *Service) verifyEmployeeAccess(
 	}
 
 	// 1. Check Employment Status: only working employees may sign in or approve
-	// (suspended, on_leave, resigned, inactive ... are refused).
-	if !identity.EmploymentWorksTill(conv.AsString(employee["employment_status"])) {
+	// (suspended, on_leave, resigned, inactive ... are refused), up to and
+	// including their last working day.
+	if !identity.EmployeeWorksTill(ctx, s.crud, employee, time.Now()) {
 		return nil, apperr.Forbidden("employee account is not active")
 	}
 

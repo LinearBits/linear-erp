@@ -25,6 +25,9 @@ func TestPayrollEntityRepositoryMapping(t *testing.T) {
 		payrolltypes.EntityEmployeeLoan:      "employee_loans",
 		payrolltypes.EntityEmployeeLoanEntry: "employee_loan_entries",
 
+		payrolltypes.EntityFinalSettlement:     "final_settlements",
+		payrolltypes.EntityFinalSettlementLine: "final_settlement_lines",
+
 		payrolltypes.EntityEmployeeSalaryComponent: "employee_salary_components",
 	}
 	if len(spec.Entities) != len(want) {

@@ -50,7 +50,29 @@ func normalizeLeaveType(data map[string]any, create bool) error {
 	if err := normalizeLeaveTypeFlag(data, "is_paid", create, true); err != nil {
 		return err
 	}
+	if err := normalizeLeavingPayout(data, create); err != nil {
+		return err
+	}
 	return normalizeLeaveTypeFlag(data, "is_active", create, true)
+}
+
+// normalizeLeavingPayout: what unused days are worth to somebody who leaves;
+// blank is nothing.
+func normalizeLeavingPayout(data map[string]any, create bool) error {
+	raw, ok := data["leaving_payout"]
+	if !ok && !create {
+		return nil
+	}
+	how := strings.ToLower(strings.TrimSpace(conv.AsString(raw)))
+	switch how {
+	case "":
+		how = leavingPayoutNone
+	case leavingPayoutNone, leavingPayoutEarned, leavingPayoutBalance:
+	default:
+		return apperr.Validation("unused days of somebody who leaves are paid as none, earned or balance")
+	}
+	data["leaving_payout"] = how
+	return nil
 }
 
 func normalizeLeaveTypeName(data map[string]any, create bool) error {

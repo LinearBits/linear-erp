@@ -49,6 +49,7 @@ const (
 	CapHRLookup     = "hr.lookup"
 	CapHRCalendar   = "hr.calendar"
 	CapHRAttendance = "hr.attendance"
+	CapHRLeaving    = "hr.leaving"
 
 	// Procurement & logistics capabilities
 	CapPurchasingLookup = "purchasing.lookup"

@@ -92,6 +92,12 @@ func (s *Store) LoadCashierBundleForRegister(ctx context.Context, tenantID, comp
 			return []types.CashierBundleItem{}, nil
 		}
 	}
+	accessEnds := map[string]int64{}
+	for _, rec := range staff {
+		if rec.AccessEndsAt != nil {
+			accessEnds[rec.ID] = rec.AccessEndsAt.Unix()
+		}
+	}
 	var till *string
 	if warehouseID != "" || registerID != "" {
 		till = &warehouseID
@@ -181,6 +187,8 @@ func (s *Store) LoadCashierBundleForRegister(ctx context.Context, tenantID, comp
 				RoleName:   row.roleName,
 				BadgeIDs:   []string{},
 				UpdatedAt:  updatedAt.Unix(),
+
+				AccessEndsAt: accessEnds[employeeID],
 			}
 			itemsByUser[userID] = entry
 			order = append(order, userID)

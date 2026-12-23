@@ -54,6 +54,7 @@ func NewPayrollRunPort(deps pluginkit.ServiceDeps) *payrollRunPort {
 		audit:       deps.Audit,
 		outbox:      deps.Outbox,
 		txMgr:       deps.TxMgr,
+		registry:    deps.Registry,
 	}
 	approvalchain.RegisterOutcome(approvalchain.RecordPayrollRun, p.applyApprovalOutcome)
 	return p
@@ -67,6 +68,7 @@ type payrollRunPort struct {
 	audit       audit.Writer
 	outbox      events.OutboxWriter
 	txMgr       db.TxManager
+	registry    pluginkit.ServiceRegistry
 }
 
 // runScope checks a request's tenant/company against the caller's scope and

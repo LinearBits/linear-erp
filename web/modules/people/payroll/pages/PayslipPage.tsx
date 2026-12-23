@@ -269,7 +269,7 @@ function Payslip({ id }: { readonly id: string }) {
             />
             {leaveDays > 0 && (
               <StatTile
-                label="Unpaid leave"
+                label="Unpaid days"
                 value={`${formatQuantity(leaveDays)} ${plural(leaveDays, 'day')}`}
                 hint={money(num(record['unpaid_leave_deduction']))}
                 tone="warn"

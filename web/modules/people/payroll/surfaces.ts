@@ -95,10 +95,10 @@ export const payslipsSurface = defineEntitySurface({
     { key: 'period_start', label: 'Period start', type: 'date', column: false },
     { key: 'base_salary', label: 'Base salary', type: 'money', column: false },
     { key: 'total_earnings', label: 'Earnings on top of base', type: 'money', column: false },
-    { key: 'unpaid_leave_days', label: 'Unpaid leave (days)', type: 'number', column: false },
+    { key: 'unpaid_leave_days', label: 'Unpaid days', type: 'number', column: false },
     {
       key: 'unpaid_leave_deduction',
-      label: 'Unpaid leave deduction',
+      label: 'Unpaid days and lateness',
       type: 'money',
       column: false,
     },
@@ -268,9 +268,10 @@ export const paidDaysSurface = defineEntitySurface({
 export const leaveDaysSurface = defineEntitySurface({
   id: 'leave-days',
   entity: 'PayrollLeaveDay',
-  title: 'Unpaid leave deductions',
-  noun: 'Payroll leave day',
-  description: 'Individual unpaid leave days deducted or refunded in payroll runs.',
+  title: 'Days taken off pay',
+  noun: 'Day taken off pay',
+  description:
+    'Unpaid leave, absences and late days payroll took off salaries, and the ones it gave back.',
   resource: 'payroll_runs',
   titleField: 'leave_day',
   defaultSort: '-leave_day',
@@ -280,6 +281,18 @@ export const leaveDaysSurface = defineEntitySurface({
   fields: [
     { key: 'employee_id', label: 'Employee', type: 'ref', refEntity: 'Employee', column: true },
     { key: 'leave_day', label: 'Date', type: 'date', column: true },
+    {
+      key: 'reason',
+      label: 'Reason',
+      type: 'enum',
+      column: true,
+      options: [
+        { value: 'leave', label: 'Unpaid leave' },
+        { value: 'absence', label: 'Absent' },
+        { value: 'late', label: 'Late' },
+      ],
+    },
+    { key: 'minutes', label: 'Minutes late', type: 'number', column: true },
     { key: 'amount', label: 'Deduction', type: 'money', column: true },
     { key: 'status', label: 'Status', type: 'text', column: true },
     { key: 'payroll_run_id', label: 'Run', type: 'ref', refEntity: 'PayrollRun', column: true },

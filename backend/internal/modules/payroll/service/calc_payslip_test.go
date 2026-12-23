@@ -12,6 +12,7 @@ import (
 	"github.com/LinearBits/linear-erp/internal/platform/crud"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/functions"
+	"github.com/LinearBits/linear-erp/internal/platform/hrsettings"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
 	"github.com/LinearBits/linear-erp/internal/platform/pluginkit"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
@@ -145,7 +146,7 @@ func TestBuildPayrollPreviews_PaysHourlyStaffFromApprovedHours(t *testing.T) {
 		{"id": "h2", "salary_type": "hourly", "hourly_rate": 25.0, "employment_status": "active"},
 		{"id": "h3", "full_name": "No Sheet", "salary_type": "hourly", "hourly_rate": 20.0, "employment_status": "active"},
 	}
-	in := payrollInputs{decimals: 2, approvedHours: map[string]float64{"h1": 80, "h2": 10.5}}
+	in := payrollInputs{decimals: 2, worked: normalDays(map[string]float64{"h1": 80, "h2": 10.5})}
 	previews, skipped := mustPreviews(t, emps, nil, in, mustPeriod(t, "2026-06-01", "2026-06-30"))
 	paid := map[string]float64{}
 	for _, p := range previews {
@@ -222,10 +223,19 @@ func inListFilter(_ string, f map[string]any, items []map[string]any) []map[stri
 	return out
 }
 
+// normalDays are normal hours worked in June, per employee.
+func normalDays(hours map[string]float64) map[string][]workedHours {
+	out := map[string][]workedHours{}
+	for emp, h := range hours {
+		out[emp] = []workedHours{{day: day(2026, 6, 2), hours: h, multiplier: 1}}
+	}
+	return out
+}
+
 func hoursOf(t *testing.T, repo *testutil.MockEntityRepository, period payrollPeriod) timesheetHours {
 	t.Helper()
 	got, err := approvedTimesheetHours(context.Background(), crud.NewCRUDPort(repo), "t1", "c1", period,
-		[]map[string]any{{"id": "h1", "salary_type": "hourly"}}, 0)
+		[]map[string]any{{"id": "h1", "salary_type": "hourly"}}, hrsettings.Defaults(), nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -256,8 +266,8 @@ func TestApprovedTimesheetHours_UnpaidApprovedEntries(t *testing.T) {
 		repo.Seed("TimesheetEntry", e)
 	}
 	got := hoursOf(t, repo, mustPeriod(t, "2026-06-01", "2026-06-30"))
-	if got.hours["h1"] != 19.5 || len(got.entries["h1"]) != 3 {
-		t.Fatalf("hours = %v entries = %v, want 19.5 from 3 entries", got.hours, got.entries)
+	if workedDays(got.worked["h1"]).hours() != 19.5 || len(got.entries["h1"]) != 3 {
+		t.Fatalf("hours = %v entries = %v, want 19.5 from 3 entries", got.worked, got.entries)
 	}
 }
 
@@ -278,7 +288,7 @@ func TestTerminatedHourlyEmployeeReceivesLateApprovedHoursThroughTermination(t *
 		"hourly_rate": 25.0,
 	}}
 	period := mustPeriod(t, "2026-06-01", "2026-06-30")
-	hours, err := approvedTimesheetHours(t.Context(), crud.NewCRUDPort(repo), "t1", "c1", period, employees, 0)
+	hours, err := approvedTimesheetHours(t.Context(), crud.NewCRUDPort(repo), "t1", "c1", period, employees, hrsettings.Defaults(), nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -286,7 +296,7 @@ func TestTerminatedHourlyEmployeeReceivesLateApprovedHoursThroughTermination(t *
 	if len(entries) != 1 || entries[0].id != "owed" {
 		t.Fatalf("entries = %v, want only the hours worked through termination", entries)
 	}
-	previews, skipped := mustPreviews(t, employees, nil, payrollInputs{decimals: 2, approvedHours: hours.hours}, period)
+	previews, skipped := mustPreviews(t, employees, nil, payrollInputs{decimals: 2, worked: hours.worked}, period)
 	if len(previews) != 1 || previews[0].Base != 100 || previews[0].Net != 100 || len(skipped) != 0 {
 		t.Fatalf("previews = %v, skipped = %v", previews, skipped)
 	}
@@ -315,14 +325,14 @@ func TestApprovedTimesheetHours_ManualEntrySupersedesAttendance(t *testing.T) {
 		repo.Seed("TimesheetEntry", e)
 	}
 	period := mustPeriod(t, "2026-06-01", "2026-06-30")
-	if got := hoursOf(t, repo, period).hours["h1"]; got != 18 {
+	if got := workedDays(hoursOf(t, repo, period).worked["h1"]).hours(); got != 18 {
 		t.Fatalf("hours = %v, want 18 (7 manual + 6 + 5 attendance)", got)
 	}
 	// Deleting the manual entry brings the attendance hours back.
 	if _, err := repo.Delete(tenant.WithScope(context.Background(), tenant.Scope{TenantID: "t1", CompanyID: "c1"}), "TimesheetEntry", "teb"); err != nil {
 		t.Fatal(err)
 	}
-	if got := hoursOf(t, repo, period).hours["h1"]; got != 20 {
+	if got := workedDays(hoursOf(t, repo, period).worked["h1"]).hours(); got != 20 {
 		t.Fatalf("hours after deleting the manual entry = %v, want 20", got)
 	}
 }

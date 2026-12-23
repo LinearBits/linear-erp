@@ -6,6 +6,7 @@ import (
 	"log/slog"
 	"math"
 	"strings"
+	"time"
 
 	types "github.com/LinearBits/linear-erp/internal/modules/payroll/types"
 	"github.com/LinearBits/linear-erp/internal/pkg/money"
@@ -50,23 +51,29 @@ type salaryPay struct {
 	paid     bool
 	scale    float64
 	base     float64
+	lines    []types.PayslipLineDTO // what base is made of
 	leave    leaveAdjustment
-	overtime overtimeLine
+	overtime overtimeLines
 	timeOff  timeOffPay
+	// hourlyRate is what every hour was paid at; nil for a salary, and when
+	// the rate changed among them.
+	hourlyRate *float64
 }
 
 // employeeSalary works out an employee's salary for the period. paid is false
 // when they earn none, with the reason to report (blank for former staff and
-// off-cycle runs, which nobody expects to pay them).
+// off-cycle runs, which nobody expects to pay them). Each day is paid at the
+// pay of that day: somebody whose raise starts inside the period earns the old
+// salary before it and the new one from it.
 func employeeSalary(ctx context.Context, emp map[string]any, inputs payrollInputs, period payrollPeriod) (salaryPay, string) {
 	var pay salaryPay
 	if inputs.itemsOnly {
 		return pay, ""
 	}
 	id := mapString(emp, "id")
-	hourly := isHourly(emp)
-	hours, off := inputs.approvedHours[id], inputs.daysOff.pay[id]
-	owed := hourly && (hours > 0 || len(off) > 0)
+	hourly, extra := workedByPay(emp, inputs.worked[id])
+	owed := everHourly(emp) && (hourly.hours() > 0 || len(inputs.daysOff.pay[id]) > 0)
+	owedAny := owed || extra.overtime()
 	status := strings.ToLower(strings.TrimSpace(mapString(emp, "employment_status")))
 	_, paidStatus := paidEmploymentStatuses[status]
 	_, hasTermination := mapDate(emp, "termination_date")
@@ -79,58 +86,114 @@ func employeeSalary(ctx context.Context, emp map[string]any, inputs payrollInput
 		return pay, ""
 	}
 	fraction := period.employedFraction(emp)
-	if fraction <= 0 && !owed {
+	if fraction <= 0 && !owedAny {
 		if paidStatus {
 			return pay, "not employed during the pay period"
 		}
 		return pay, ""
 	}
 	other := inputs.paidElsewhere[id]
-	if other != "" && !owed {
+	if other != "" && !owedAny {
 		return pay, "paid in " + other
 	}
-	d := inputs.decimals
-	months := period.months()
-	pay.scale = months * fraction
-	if hourly {
-		rate, valid := mapFloatOK(emp, "hourly_rate")
-		if !valid || !(rate > 0) || math.IsInf(rate, 0) {
-			return pay, "hourly employee has no hourly rate"
+	pay.scale = period.months() * fraction
+	pay.leave.decimals = inputs.decimals
+	var salaried []payPart
+	if other == "" {
+		for _, part := range period.payParts(emp) {
+			if !isHourly(part.pay) {
+				salaried = append(salaried, part)
+			}
 		}
-		if !owed {
-			return pay, "hourly employee: no approved timesheet hours or paid days off in the pay period"
+	} else {
+		// Hours approved after their final pay: the other run already
+		// paid the fixed components.
+		pay.scale = 0
+	}
+	if owed || (len(salaried) == 0 && !owedAny) {
+		if reason := pay.addHours(emp, hourly, inputs, owed); reason != "" {
+			return pay, reason
 		}
-		pay.timeOff = payDaysOff(id, off, rate, d)
-		pay.leave.decimals = d
-		pay.overtime = overtimePay(inputs.overtimeHours[id], rate, inputs.settings.OvertimeMultiplier, d)
-		pay.base = money.Round((hours-pay.overtime.hours)*rate, d)
-		if other != "" {
-			// Hours approved after their final pay: the other run already
-			// paid the fixed components.
-			pay.scale = 0
+	}
+	if len(salaried) > 0 {
+		if reason := pay.addSalary(ctx, emp, salaried, inputs, period); reason != "" {
+			return pay, reason
 		}
-		pay.paid = true
-		return pay, ""
 	}
-	base, salaryOK := mapFloatOK(emp, "salary")
-	if !salaryOK || math.IsNaN(base) || math.IsInf(base, 0) {
-		logging.InfraEvent(ctx, slog.LevelWarn, "payroll.employee_skipped_invalid_salary",
-			slog.String("employee_id", id),
-			slog.String("raw_salary", fmt.Sprintf("%v", emp["salary"])),
-			slog.String(logging.FieldFailureLocation, "hr.service_payroll.buildPayrollPreviews"),
-			slog.String(logging.FieldFailureReason, "salary_not_numeric"),
-			slog.String(logging.FieldErrorKind, string(logging.ErrorKindClient)),
-		)
-		return pay, "salary field is non-numeric"
-	}
-	if base <= 0 {
-		return pay, "no salary set"
-	}
-	monthly := monthlySalary(base, mapString(emp, "salary_type"))
-	pay.base = money.Round(monthly*pay.scale, d)
-	pay.leave = unpaidLeaveAdjustment(emp, monthly*months, pay.base, period, inputs)
+	pay.addSalariedOvertime(emp, extra, inputs)
+	pay.base, pay.lines = baseLines(pay.lines, inputs.decimals)
 	pay.paid = true
 	return pay, ""
+}
+
+// addHours adds the approved hours and paid days off of hourly pay. The reason
+// says why there is none.
+func (pay *salaryPay) addHours(emp map[string]any, worked workedDays, inputs payrollInputs, owed bool) string {
+	d := inputs.decimals
+	groups := hoursByRate(worked, func(day time.Time) float64 {
+		rate, _ := mapFloatOK(payOn(emp, day), "hourly_rate")
+		return rate
+	})
+	if len(groups) == 0 {
+		// Days off only.
+		rate, _ := mapFloatOK(emp, "hourly_rate")
+		groups = []ratedHours{{rate: rate}}
+	}
+	for _, g := range groups {
+		if !(g.rate > 0) || math.IsInf(g.rate, 0) {
+			return "hourly employee has no hourly rate"
+		}
+	}
+	if !owed {
+		return "hourly employee: no approved timesheet hours or paid days off in the pay period"
+	}
+	for _, g := range groups {
+		normal := g.hours
+		for _, x := range g.extra {
+			line := overtimePay(x.kind, x.hours, g.rate, x.multiplier, d)
+			pay.overtime = pay.overtime.plus(line, d)
+			normal -= line.hours
+		}
+		pay.lines = append(pay.lines, types.PayslipLineDTO{
+			Type: "base", Name: fmt.Sprintf("Base pay (%g h at %g)", math.Round(normal*100)/100, g.rate),
+			Amount: money.Round(normal*g.rate, d), Taxable: true,
+		})
+	}
+	if len(groups) == 1 {
+		pay.hourlyRate = &groups[0].rate
+	}
+	pay.timeOff = payDaysOff(emp, inputs.daysOff.pay[mapString(emp, "id")], d)
+	return ""
+}
+
+// addSalary adds the salary of the parts of the period paid one, less unpaid
+// leave. The reason says why there is none.
+func (pay *salaryPay) addSalary(ctx context.Context, emp map[string]any, parts []payPart, inputs payrollInputs, period payrollPeriod) string {
+	months, d := period.months(), inputs.decimals
+	base := 0.0
+	for _, part := range parts {
+		salary, ok := mapFloatOK(part.pay, "salary")
+		if !ok || math.IsNaN(salary) || math.IsInf(salary, 0) {
+			logging.InfraEvent(ctx, slog.LevelWarn, "payroll.employee_skipped_invalid_salary",
+				slog.String("employee_id", mapString(emp, "id")),
+				slog.String(logging.FieldFailureLocation, "hr.service_payroll.buildPayrollPreviews"),
+				slog.String(logging.FieldFailureReason, "salary_not_numeric"),
+				slog.String(logging.FieldErrorKind, string(logging.ErrorKindClient)),
+			)
+			return "salary field is non-numeric"
+		}
+		if salary <= 0 {
+			return "no salary set"
+		}
+		fraction := float64(part.days.days()) / float64(period.days())
+		amount := money.Round(monthlySalary(salary, mapString(part.pay, "salary_type"))*(months*fraction), d)
+		base = money.Round(base+amount, d)
+		pay.lines = append(pay.lines, types.PayslipLineDTO{
+			Type: "base", Name: "Base pay (" + rangeLabel(part.days) + ")", Amount: amount, Taxable: true,
+		})
+	}
+	pay.leave = unpaidLeaveAdjustment(emp, base, period, inputs)
+	return ""
 }
 
 // employeePayslip calculates one employee's payslip: their salary with its
@@ -151,13 +214,13 @@ func employeePayslip(ctx context.Context, emp map[string]any, components []map[s
 		}
 		salary, components = salaryPay{}, nil
 	}
-	leave, overtime, timeOff := salary.leave, salary.overtime, salary.timeOff
+	leave, overtime, timeOff := salary.leave, salary.overtime.amount(d), salary.timeOff
 	// This period's unpaid leave reduces the salary it earns: rate-based
 	// components follow the reduced base. Leave of earlier periods
 	// deducted or refunded now changes this payslip's pay and tax.
 	earnedBase := salary.base - leave.currentAmount
 	if salary.paid {
-		leave.takeBackPaidDays(inputs.daysOff.recover[id], earnedBase-leave.lateAmount+timeOff.amount)
+		leave.takeBackPaidDays(inputs.daysOff.recover[id], earnedBase-leave.laterAmount()+timeOff.amount)
 	}
 	// Days off are pay like the hours beside them: percentages count them.
 	ratedBase := earnedBase + timeOff.amount
@@ -177,8 +240,8 @@ func employeePayslip(ctx context.Context, emp map[string]any, components []map[s
 	}
 	employerContributions, _ := sumLines(employerLines, d)
 	earnings, taxableEarnings := sumLines(earningLines, d)
-	earnings = money.Round(earnings+leave.refundAmount+overtime.amount+timeOff.amount, d)
-	taxableEarnings = money.Round(taxableEarnings+leave.refundAmount+overtime.amount+timeOff.amount, d)
+	earnings = money.Round(earnings+leave.refundAmount+overtime+timeOff.amount, d)
+	taxableEarnings = money.Round(taxableEarnings+leave.refundAmount+overtime+timeOff.amount, d)
 	// Deductions taken before tax (employee social insurance) reduce
 	// taxable pay.
 	componentDeductions, preTaxDeductions := sumLines(deductionLines, d)
@@ -213,13 +276,11 @@ func employeePayslip(ctx context.Context, emp map[string]any, components []map[s
 
 	var lines []types.PayslipLineDTO
 	if salary.paid && (salary.base > 0 || len(timeOff.lines) == 0) {
-		lines = append(lines, types.PayslipLineDTO{Type: "base", Name: "Base pay", Amount: salary.base, Taxable: true})
+		lines = append(lines, salary.lines...)
 	}
 	lines = append(lines, timeOff.lines...)
 	lines = append(lines, leaveAdjustmentLines(leave)...)
-	if overtime.amount > 0 {
-		lines = append(lines, types.PayslipLineDTO{Type: "earning", Name: overtime.name(), Amount: overtime.amount, Taxable: true})
-	}
+	lines = append(lines, salary.overtime.payslipLines()...)
 	lines = append(lines, earningLines...)
 	lines = append(lines, items.earningLines...)
 	lines = append(lines, deductionLines...)
@@ -239,13 +300,9 @@ func employeePayslip(ctx context.Context, emp map[string]any, components []map[s
 	lines = append(lines, employerLines...)
 
 	var paidHourly *bool
-	var hourlyRate *float64
 	if salary.paid {
 		hourly := isHourly(emp)
 		paidHourly = &hourly
-		if rate, ok := mapFloatOK(emp, "hourly_rate"); ok && hourly {
-			hourlyRate = &rate
-		}
 	}
 	return &types.PayslipPreviewDTO{
 		EmployeeID:   id,
@@ -264,7 +321,7 @@ func employeePayslip(ctx context.Context, emp map[string]any, components []map[s
 		LeaveDays:            leave.deductions,
 		RefundedLeaveDays:    leave.refundedLeaveID,
 		Hourly:               paidHourly,
-		HourlyRate:           hourlyRate,
+		HourlyRate:           salary.hourlyRate,
 		PaidDays:             timeOff.days,
 		TakenBackDays:        leave.takenBackIDs,
 

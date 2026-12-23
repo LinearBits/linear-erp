@@ -49,7 +49,8 @@ export function RecordPicker({
   readonly tableLabel: string;
   readonly columns: readonly DataTableColumn<ErpRecord>[];
   readonly query: {
-    readonly entity: 'PayrollRun' | 'Payslip';
+    readonly entity: 'PayrollRun' | 'Payslip' | 'Employee';
+    readonly filter?: Readonly<Record<string, unknown>>;
     readonly fields: readonly string[];
     readonly sort: string;
     readonly size: number;
@@ -61,10 +62,11 @@ export function RecordPicker({
   const [pageParam, setPage] = useQueryParam('page', '');
   const parsed = Number(pageParam);
   const page = Number.isSafeInteger(parsed) && parsed > 0 ? parsed : 1;
-  const { entity, fields, sort, size } = query;
+  const { entity, fields, filter, sort, size } = query;
   const resource = useReviewResource(
     `entity:${entity}:payroll-pick${page === 1 ? '' : `:${page}`}`,
-    (signal) => listEntities(entity, { fields, sort, page, size, signal }),
+    (signal) =>
+      listEntities(entity, { fields, sort, page, size, signal, ...(filter ? { filter } : {}) }),
   );
   const failure = loadFailureKind([resource]);
   const rows = resource.data?.items ?? [];

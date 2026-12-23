@@ -1,6 +1,7 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { IMPORT_TARGETS } from './importCatalog';
+import { targetFor } from './importTarget';
 
 const erpRoot = new URL('../../../../../backend/', import.meta.url);
 const schemas = (
@@ -49,6 +50,19 @@ describe('import catalog', () => {
       expect(target.one, target.id).not.toBe(target.label.toLowerCase());
       expect(target.label.toLowerCase().startsWith(target.one.slice(0, -1)), target.id).toBe(true);
     }
+  });
+
+  it('offers tax and insurance numbers only to people who may set pay', () => {
+    const employees = IMPORT_TARGETS.find((t) => t.id === 'employees')!;
+    const keys = (can: (permission: string) => boolean) =>
+      targetFor(employees, can).fields.map((f) => f.key);
+    expect(keys(() => true)).toEqual(
+      expect.arrayContaining(['tax_id', 'social_security_number', 'nationality']),
+    );
+    const without = keys((permission) => permission !== 'employeecompensation:edit');
+    expect(without).toContain('nationality');
+    expect(without).not.toContain('tax_id');
+    expect(without).not.toContain('social_security_number');
   });
 
   it("imports a product's reorder level into the field the catalog reads and edits", () => {

@@ -75,6 +75,8 @@ func (s *Service) SalaryComponentConfig() entityplugin.EntityConfigMutator {
 	return func(cfg *crud.EntityConfig) {
 		cfg.NormalizeCreate = NormalizeSalaryComponentCreate
 		cfg.NormalizeUpdate = crud.UpdateHookFromHook(NormalizeSalaryComponentUpdate)
+		// merged: either half of the rule may be the stored one.
+		cfg.BeforeUpdate = func(_ context.Context, _ string, merged map[string]any) error { return refuseStatutoryEarning(merged) }
 		cfg.BeforeDelete = s.refuseAssignedComponentDelete
 	}
 }

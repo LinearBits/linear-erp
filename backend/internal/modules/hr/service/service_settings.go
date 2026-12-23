@@ -77,6 +77,8 @@ func (s *DefaultService) GetHRSettings(ctx context.Context, _ types.GetHRSetting
 		Currency:             strings.TrimSpace(conv.AsString(company["currency"])),
 		CanEdit:              s.authorizationPort().CheckPermission(ctx, "hr", plugincaps.ActionConfigure) == nil,
 	}
+	showTimePaySettings(out, hr.TimePay)
+	showLeavingSettings(out, hr.Leaving)
 	if !period.anchor.IsZero() {
 		out.PayPeriodAnchor = period.anchor.Format(time.DateOnly)
 	}
@@ -85,6 +87,27 @@ func (s *DefaultService) GetHRSettings(ctx context.Context, _ types.GetHRSetting
 		out.NextEmployeeSequence = next
 	}
 	return out, nil
+}
+
+func showTimePaySettings(out *types.HRSettings, t hrsettings.TimePay) {
+	day := func(at time.Time) string {
+		if at.IsZero() {
+			return ""
+		}
+		return at.Format(time.DateOnly)
+	}
+	out.OvertimeWeeklyAfter, out.OvertimeRestDayMultiplier, out.OvertimeHolidayMultiplier = t.OvertimeWeeklyAfter, t.OvertimeRestDayMultiplier, t.OvertimeHolidayMultiplier
+	out.OvertimeSalariedFrom, out.OvertimeMonthHours, out.OvertimeTimesheetRule = day(t.OvertimeSalariedFrom), t.OvertimeMonthHours, t.OvertimeTimesheetRule
+	out.AbsenceDeductionFrom, out.LateDeductionFrom = day(t.AbsenceDeductionFrom), day(t.LateDeductionFrom)
+	out.LateDeductionSteps = append([]hrsettings.LateStep{}, t.LateDeductionSteps...)
+}
+
+func showLeavingSettings(out *types.HRSettings, l hrsettings.Leaving) {
+	out.LeavingMonthDays, out.LeavingLeaveTaxable = l.LeavingMonthDays, l.LeavingLeaveTaxable
+	out.EndOfServiceTiers = append([]hrsettings.ServiceTier{}, l.ServiceTiers...)
+	out.EndOfServiceResignedTiers = append([]hrsettings.ShareTier{}, l.ServiceResignedTiers...)
+	out.EndOfServiceMinYears, out.EndOfServiceMaxMonths = l.ServiceMinYears, l.ServiceMaxMonths
+	out.EndOfServiceWholeYearsOnly, out.EndOfServiceTaxable = l.ServiceWholeYears, l.ServiceTaxable
 }
 
 // UpdateHRSettings saves the settings the request names, all or none. The
@@ -106,7 +129,14 @@ func (s *DefaultService) UpdateHRSettings(ctx context.Context, req types.UpdateH
 		if err := s.saveWorkWeek(txCtx, scope.CompanyID, req); err != nil {
 			return err
 		}
-		return hrsettings.Save(txCtx, s.deps.CRUD, scope.TenantID, scope.CompanyID, values)
+		if err := hrsettings.Save(txCtx, s.deps.CRUD, scope.TenantID, scope.CompanyID, values); err != nil {
+			return err
+		}
+		saved, err := hrsettings.Load(txCtx, s.deps.CRUD, scope.CompanyID)
+		if err != nil {
+			return err
+		}
+		return saved.TimePay.Complete()
 	})
 	if err != nil {
 		return nil, err
@@ -136,6 +166,23 @@ func hrSettingValues(req types.UpdateHRSettingsRequest) map[string]any {
 	put(hrsettings.KeyStandardDailyHours, req.StandardDailyHours != nil, deref(req.StandardDailyHours))
 	put(hrsettings.KeyHourlyHolidayPay, req.HourlyHolidayPay != nil, deref(req.HourlyHolidayPay))
 	put(hrsettings.KeyStaffLoanRequests, req.StaffLoanRequests != nil, deref(req.StaffLoanRequests))
+	put(hrsettings.KeyOvertimeWeeklyAfter, req.OvertimeWeeklyAfter != nil, deref(req.OvertimeWeeklyAfter))
+	put(hrsettings.KeyOvertimeRestDayMultiplier, req.OvertimeRestDayMultiplier != nil, deref(req.OvertimeRestDayMultiplier))
+	put(hrsettings.KeyOvertimeHolidayMultiplier, req.OvertimeHolidayMultiplier != nil, deref(req.OvertimeHolidayMultiplier))
+	put(hrsettings.KeyOvertimeSalariedFrom, req.OvertimeSalariedFrom != nil, strings.TrimSpace(deref(req.OvertimeSalariedFrom)))
+	put(hrsettings.KeyOvertimeMonthHours, req.OvertimeMonthHours != nil, deref(req.OvertimeMonthHours))
+	put(hrsettings.KeyOvertimeTimesheetRule, req.OvertimeTimesheetRule != nil, deref(req.OvertimeTimesheetRule))
+	put(hrsettings.KeyAbsenceDeductionFrom, req.AbsenceDeductionFrom != nil, strings.TrimSpace(deref(req.AbsenceDeductionFrom)))
+	put(hrsettings.KeyLateDeductionFrom, req.LateDeductionFrom != nil, strings.TrimSpace(deref(req.LateDeductionFrom)))
+	put(hrsettings.KeyLateDeductionSteps, req.LateDeductionSteps != nil, deref(req.LateDeductionSteps))
+	put(hrsettings.KeyLeavingMonthDays, req.LeavingMonthDays != nil, deref(req.LeavingMonthDays))
+	put(hrsettings.KeyLeavingLeaveTaxable, req.LeavingLeaveTaxable != nil, deref(req.LeavingLeaveTaxable))
+	put(hrsettings.KeyServiceTiers, req.EndOfServiceTiers != nil, deref(req.EndOfServiceTiers))
+	put(hrsettings.KeyServiceResignedTiers, req.EndOfServiceResignedTiers != nil, deref(req.EndOfServiceResignedTiers))
+	put(hrsettings.KeyServiceMinYears, req.EndOfServiceMinYears != nil, deref(req.EndOfServiceMinYears))
+	put(hrsettings.KeyServiceMaxMonths, req.EndOfServiceMaxMonths != nil, deref(req.EndOfServiceMaxMonths))
+	put(hrsettings.KeyServiceWholeYears, req.EndOfServiceWholeYearsOnly != nil, deref(req.EndOfServiceWholeYearsOnly))
+	put(hrsettings.KeyServiceTaxable, req.EndOfServiceTaxable != nil, deref(req.EndOfServiceTaxable))
 	return values
 }
 

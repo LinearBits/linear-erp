@@ -30,11 +30,13 @@ import { KpiStrip, KpiStripSkeleton, SeeAll, StatusChip } from '@erp/components/
 import { LoadFailed } from '@erp/components/HubParts';
 import { loadFailureKind } from '../lib/failure';
 import { dayLabel, firstDay, periodLabel } from '../lib/labels';
-import { runDetailPath, RUNS_PATH } from '../lib/paths';
+import { REGISTER_PATH, runDetailPath, RUNS_PATH } from '../lib/paths';
 import { paymentLabel } from '../lib/payments';
+import { readPayrollRegister } from '../lib/payrollRegister';
 import { readBankFile, runEmployerCost, visibleRunPayslips } from '../lib/payslip';
 import { num, text } from '../lib/values';
 import { PAYROLL_RUN_ACTIONS, PAYROLL_RUN_TYPE, payrollRunStatusOption } from '../runLifecycle';
+import { MissingNumbers } from '../ui/MissingNumbers';
 import { BankFileSection } from '../ui/BankFileSection';
 import { DayStamp } from '../ui/DayStamp';
 import { PayRunSheet } from '../ui/PayRunSheet';
@@ -212,6 +214,19 @@ function RunDetail({ id }: { readonly id: string }) {
       }),
   );
 
+  // Who the returns will be missing a number for, said while it can be fixed.
+  const register = useReviewResource(
+    record &&
+      can('employeecompensation:view') &&
+      !['processing', 'error', 'cancelled'].includes(status)
+      ? `payroll:register:run:${id}`
+      : null,
+    async (signal) =>
+      readPayrollRegister(
+        await callErpFunction<unknown>('getPayrollRegister', { payroll_run_id: id }, signal),
+      ),
+  );
+
   const live = useMemo(
     () => visibleRunPayslips(slips.data?.items ?? [], status),
     [slips.data, status],
@@ -337,6 +352,11 @@ function RunDetail({ id }: { readonly id: string }) {
                 Waiting for approval: decide it in Approvals
               </SeeAll>
             )}
+            {register.data && (
+              <SeeAll to={`${REGISTER_PATH}?run=${encodeURIComponent(id)}`} data-print="hide">
+                Register
+              </SeeAll>
+            )}
             <SeeAll to={`${RUNS_PATH}?record=${encodeURIComponent(id)}`} data-print="hide">
               In Payroll runs
             </SeeAll>
@@ -356,6 +376,8 @@ function RunDetail({ id }: { readonly id: string }) {
               {notes}
             </p>
           )}
+
+          {register.data && <MissingNumbers register={register.data} />}
 
           <KpiStrip label="Run totals" essential>
             <StatTile

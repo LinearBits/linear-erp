@@ -3,14 +3,17 @@ import {
   CalendarClock,
   CalendarRange,
   ClockIcon,
+  DoorOpenIcon,
   FileUpIcon,
   HandCoinsIcon,
   PlayCircle,
   ReceiptText,
+  TableProperties,
 } from 'lucide-react';
 import { defineModule } from '@linearbits/sdk';
 import { loansSurface } from './loansSurface';
 import { payItemsSurface } from './payItemsSurface';
+import { settlementsSurface } from './settlementsSurface';
 import {
   salaryAssignmentsSurface,
   salaryComponentsSurface,
@@ -63,6 +66,20 @@ export default defineModule({
       load: () => import('./pages/CorrectHoursPage'),
     },
     {
+      path: 'register',
+      title: 'Payroll register',
+      permission: 'payroll_runs:view',
+      icon: TableProperties,
+      load: () => import('./pages/PayrollRegisterPage'),
+    },
+    {
+      path: 'final-settlement',
+      title: 'Final settlement',
+      permission: 'payroll_runs:view',
+      icon: DoorOpenIcon,
+      load: () => import('./pages/FinalSettlementPage'),
+    },
+    {
       path: 'year-summary',
       title: 'Year summary',
       permission: 'payroll_runs:view',
@@ -107,6 +124,7 @@ export default defineModule({
     paymentsSurface,
     payItemsSurface,
     loansSurface,
+    settlementsSurface,
     salaryComponentsSurface,
     salaryAssignmentsSurface,
     taxBracketsSurface,

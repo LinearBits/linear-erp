@@ -9,6 +9,7 @@ import {
   ListPlusIcon,
   PlayCircle,
   Users,
+  TableProperties,
 } from 'lucide-react';
 import { Button, chromeText, cn, focusRing, Notice } from '@linearbits/sdk/ui';
 import type { ErpEntityField, ErpRecord } from '@erp/kit/entity';
@@ -23,7 +24,7 @@ import { ErpSection, ErpStack } from '@erp/components/PageKit';
 import { RefreshButton } from '@erp/components/RefreshButton';
 import { StudioQuickActions, type StudioQuickAction } from '@erp/components/StudioStatBar';
 import { loadFailureKind } from '../lib/failure';
-import { PAY_ITEMS_PATH, runDetailPath, RUNS_PATH } from '../lib/paths';
+import { PAY_ITEMS_PATH, REGISTER_PATH, runDetailPath, RUNS_PATH } from '../lib/paths';
 import { PAYROLL_RUN_STATUS, PAYROLL_RUN_TYPE } from '../runLifecycle';
 import { CalculateRunForm } from '../ui/CalculateRunForm';
 import { SectionLoadFailed } from '../ui/SectionLoadFailed';
@@ -119,6 +120,16 @@ export default function RunPayrollPage() {
                 icon: CalendarDays,
                 to: '/erp/payroll/liability-calendar',
               },
+              ...(can('employeecompensation:view')
+                ? [
+                    {
+                      id: 'register',
+                      label: 'Payroll register',
+                      icon: TableProperties,
+                      to: REGISTER_PATH,
+                    },
+                  ]
+                : []),
               {
                 id: 'year',
                 label: 'Year summary',

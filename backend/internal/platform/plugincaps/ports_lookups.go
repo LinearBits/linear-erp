@@ -100,6 +100,26 @@ type HRAttendancePort interface {
 	SyncTimesheetAttendance(ctx context.Context, timesheetID string) error
 }
 
+// LeavePayout is unused leave somebody who leaves is paid for: days of a leave
+// type out of a year's balance.
+type LeavePayout struct {
+	LeaveTypeID   string
+	LeaveTypeName string
+	Year          int
+	Days          float64
+}
+
+// HRLeavingPort gives payroll the unused leave of somebody who leaves. The
+// caller has checked who may settle it; both run in the caller's transaction.
+type HRLeavingPort interface {
+	// LeaveToPayOut is the leave paid out to an employee whose last day is
+	// lastDay, by what each leave type says about leavers.
+	LeaveToPayOut(ctx context.Context, employeeID string, lastDay time.Time) ([]LeavePayout, error)
+	// MoveLeavePayout takes paid out days off the balance, or puts them back
+	// when the settlement is cancelled, with the reason on record.
+	MoveLeavePayout(ctx context.Context, employeeID string, payout LeavePayout, back bool, reason string) error
+}
+
 // ---------------------------------------------------------------------------
 // sales.loyalty
 // ---------------------------------------------------------------------------

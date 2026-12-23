@@ -24,6 +24,7 @@ const staff = [
     role: 'cashier',
     roleName: '',
     badgeIds: ['7788001'],
+    accessEndsAt: 0,
   },
   {
     userId: 'u-mona',
@@ -33,6 +34,7 @@ const staff = [
     role: 'manager',
     roleName: 'Shift lead',
     badgeIds: [],
+    accessEndsAt: 0,
   },
 ];
 const onSignedIn = vi.fn();

@@ -218,6 +218,19 @@ export const leaveTypesSurface = defineEntitySurface({
       hint: '0: unused days lapse at the year end.',
     },
     {
+      key: 'leaving_payout',
+      label: 'When somebody leaves',
+      type: 'enum',
+      column: false,
+      defaultValue: 'none',
+      options: [
+        { value: 'none', label: 'Unused days are not paid' },
+        { value: 'earned', label: 'Pay days earned by the last day' },
+        { value: 'balance', label: 'Pay the whole balance' },
+      ],
+      hint: 'The final settlement pays them from this.',
+    },
+    {
       key: 'min_notice_days',
       label: 'Notice needed (days)',
       type: 'integer',

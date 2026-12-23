@@ -1,4 +1,5 @@
 import { defineEntitySurface } from '@erp/kit/entity';
+import { STATUTORY_CODES } from './lib/statutoryCodes';
 
 /**
  * Payroll's setup, edited by people: the salary components a run applies,
@@ -32,6 +33,14 @@ export const salaryComponentsSurface = defineEntitySurface({
         { value: 'deduction', label: 'Deduction', tone: 'warn' },
         { value: 'employer_contribution', label: 'Employer contribution', tone: 'accent' },
       ],
+    },
+    {
+      key: 'statutory_code',
+      label: 'Statutory scheme',
+      type: 'enum',
+      column: false,
+      hint: 'For a deduction or employer contribution that is owed by law. The payroll register adds up each scheme from it.',
+      options: STATUTORY_CODES,
     },
     {
       key: 'calculation_type',
@@ -108,6 +117,13 @@ export const salaryComponentsSurface = defineEntitySurface({
       type: 'boolean',
       column: false,
       hint: 'Deductions only: reduces taxable pay.',
+    },
+    {
+      key: 'counts_for_leaving',
+      label: 'Counts for leavers',
+      type: 'boolean',
+      column: false,
+      hint: 'Earnings only: part of the pay that unused leave and end of service are worked out from.',
     },
     { key: 'description', label: 'Description', type: 'longtext', column: false },
   ],

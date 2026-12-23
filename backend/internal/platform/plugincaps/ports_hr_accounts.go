@@ -84,6 +84,8 @@ type AccountEmployment struct {
 	ID               string
 	CompanyID        string
 	EmploymentStatus string
+	// Over is set once the record's last working day has passed.
+	Over bool
 }
 
 // ---------------------------------------------------------------------------
@@ -91,7 +93,7 @@ type AccountEmployment struct {
 // ---------------------------------------------------------------------------
 
 // TillStaffRecord is an employee record that may sign in at a till: live,
-// active and linked to a user account. PINHash is the bcrypt hash of the POS
+// active, linked to a user account, and not past its last working day. PINHash is the bcrypt hash of the POS
 // PIN; it never leaves the server. A field the record leaves unset is "",
 // except EmploymentStatus, which is then "active".
 type TillStaffRecord struct {
@@ -107,6 +109,9 @@ type TillStaffRecord struct {
 	AllowedWarehouseIDs []string   `json:"allowed_warehouse_ids,omitempty"`
 	AllowedRegisterIDs  []string   `json:"allowed_register_ids,omitempty"`
 	LastPOSLoginAt      *time.Time `json:"last_pos_login_at,omitempty"`
+	// AccessEndsAt is when the last working day of somebody who is leaving
+	// ends for the company; nil for everyone else.
+	AccessEndsAt *time.Time `json:"access_ends_at,omitempty"`
 }
 
 // TillStaffQuery selects the till staff of a tenant, narrowed to one company

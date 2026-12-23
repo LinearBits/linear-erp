@@ -111,7 +111,7 @@ func TestPayslip_HourlyDaysOff(t *testing.T) {
 	period := payrollPeriod{start: day(2026, 6, 1), end: day(2026, 6, 30)}
 	emps := []map[string]any{{"id": "e1", "full_name": "Hana", "employment_status": "active", "salary_type": "hourly", "hourly_rate": 10.0}}
 	comps := []map[string]any{{"id": "ins", "name": "Insurance", "component_type": "deduction", "calculation_type": "percentage", "rate": 10.0, "is_active": true, "applies_to": "all"}}
-	in := payrollInputs{decimals: 2, settings: hrsettings.Defaults(), approvedHours: map[string]float64{}, daysOff: daysOff{pay: map[string][]dayOff{"e1": {
+	in := payrollInputs{decimals: 2, settings: hrsettings.Defaults(), daysOff: daysOff{pay: map[string][]dayOff{"e1": {
 		{kind: paidDayLeave, requestID: "l1", day: day(2026, 6, 8), hours: 8},
 		{kind: paidDayLeave, requestID: "l1", day: day(2026, 6, 9), hours: 5.5},
 		{kind: paidDayHoliday, day: day(2026, 6, 17), hours: 8},
@@ -137,7 +137,7 @@ func TestPayslip_HourlyDaysOff(t *testing.T) {
 
 	// Cancelled leave comes off while the pay covers it; the rest waits.
 	in.daysOff = daysOff{recover: map[string][]paidDay{"e1": {{id: "p1", amount: 80}, {id: "p2", amount: 80}, {id: "p3", amount: 80}}}}
-	in.approvedHours = map[string]float64{"e1": 20}
+	in.worked = normalDays(map[string]float64{"e1": 20})
 	previews, _ = mustPreviews(t, emps, nil, in, period)
 	p = previews[0]
 	if p.Base != 200 || p.Gross != 40 || p.Net != 40 || p.UnpaidLeaveDays != 2 || p.UnpaidLeaveDeduction != 160 || len(p.TakenBackDays) != 2 {

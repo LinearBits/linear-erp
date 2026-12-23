@@ -107,7 +107,7 @@ export function payslipSummaryRows(record: ErpRecord): PayslipRow[] {
     {
       id: 'leave',
       type: 'unpaid_leave',
-      name: 'Unpaid leave',
+      name: 'Unpaid days',
       amount: num(record['unpaid_leave_deduction']),
     },
     { id: 'pre', type: 'benefit_pre_tax', amount: num(record['benefit_deduction_pre_tax']) },

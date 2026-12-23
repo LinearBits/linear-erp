@@ -18,6 +18,7 @@ import { num, text } from '../../lib/raw';
 import { EMPLOYMENT_TYPE, optionOf } from '../../lib/statuses';
 import { dayText } from '../format';
 import { BenefitsPanel } from './BenefitsPanel';
+import { ChangesSection } from './ChangesSection';
 import { EmployeeRolesPanel } from './EmployeeRolesPanel';
 
 const REPORTS_SHOWN = 8;
@@ -171,12 +172,16 @@ export function ProfileOverview({
             ? formatMoney(num(record['salary']), currency)
             : '',
     },
+    { label: 'Overtime', value: record['overtime_pay'] === 'none' ? 'Not paid' : '' },
+    { label: 'Tax number', value: text(record['tax_id']) },
+    { label: 'Social insurance number', value: text(record['social_security_number']) },
     { label: 'Schedule', value: text(record['work_schedule']) },
   ];
   const contact: DetailItem[] = [
     { label: 'Work email', value: text(record['email']) },
     { label: 'Phone', value: text(record['phone']) || text(record['mobile']) },
     { label: 'Personal email', value: text(record['personal_email']) },
+    { label: 'Nationality', value: text(record['nationality']) },
     {
       label: 'Emergency contact',
       value: [
@@ -267,6 +272,12 @@ export function ProfileOverview({
         <ErpSection title="Job" description="Role, department, schedule, and pay." padded>
           <DetailList items={job} showEmpty={showEmpty} />
         </ErpSection>
+        <ChangesSection
+          record={record}
+          name={text(record['full_name']) || 'Employee'}
+          currency={currency}
+          canChange={!['terminated', 'resigned'].includes(text(record['employment_status']))}
+        />
         <ErpSection
           title="Contact"
           description="How to reach them, and who to call in an emergency."

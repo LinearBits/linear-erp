@@ -50,6 +50,8 @@ type payrollFlow struct {
 	tenantID, companyID string
 	clock               *pluginkit.FixedClock
 	fns, entities       http.Handler
+	deps                pluginkit.ServiceDeps
+	people              hrservice.Service
 }
 
 // flow users: who runs payroll, who approves it, and an employee.
@@ -71,8 +73,8 @@ func newPayrollFlow(t *testing.T) *payrollFlow {
 	t.Cleanup(func() {
 		bg := context.Background()
 		for _, table := range []string{
-			"employee_loan_entries", "employee_loans", "payroll_payments", "payroll_pay_items", "payroll_remittances", "payroll_liabilities", "payroll_leave_days", "payroll_paid_days", "system_settings", "entity_revisions", "transaction_ledgers", "journals",
-			"payslip_lines", "timesheet_entries", "timesheets", "attendance", "payslips", "payroll_runs", "leave_requests", "leave_types",
+			"final_settlement_lines", "final_settlements", "leave_balance_adjustments", "leave_balances", "employee_loan_entries", "employee_loans", "payroll_payments", "payroll_pay_items", "payroll_remittances", "payroll_liabilities", "payroll_leave_days", "payroll_paid_days", "system_settings", "entity_revisions", "transaction_ledgers", "journals",
+			"payslip_lines", "timesheet_entries", "timesheets", "attendance", "shifts", "schedules", "payslips", "payroll_runs", "leave_requests", "leave_types",
 			"employee_salary_components", "salary_components", "company_holidays", "payroll_tax_brackets", "employees", "users",
 			"posting_accounts", "chart_of_accounts", "event_outbox", "audit_logs",
 		} {
@@ -97,6 +99,9 @@ func newPayrollFlow(t *testing.T) *payrollFlow {
 	people := hrservice.NewService(deps)
 	deps.Registry.Register(plugincaps.CapHRCalendar, people.(plugincaps.HRCalendarPort))
 	deps.Registry.Register(plugincaps.CapHRAttendance, people.(plugincaps.HRAttendancePort))
+	deps.Registry.Register(plugincaps.CapHRLeaving, people.(plugincaps.HRLeavingPort))
+	f.deps, f.people = deps, people
+	crud.Register("Employee", people.Employees())
 	crud.Register("Attendance", people.Attendance())
 	sheets := timesheetsservice.New(deps)
 	pay := payrollservice.New(deps)
@@ -123,6 +128,31 @@ func newPayrollFlow(t *testing.T) *payrollFlow {
 	_, err = fin.SeedChartOfAccounts(tenant.WithScope(ctx, tenant.Scope{TenantID: f.tenantID, CompanyID: f.companyID, UserID: flowRunner, Role: "admin"}), financetypes.SeedChartOfAccountsRequest{})
 	require.NoError(t, err)
 	return f
+}
+
+// peopleSeenBy is the HR service behind another authorizer.
+func (f *payrollFlow) peopleSeenBy(authz plugincaps.AuthorizationPort) hrservice.Service {
+	f.t.Helper()
+	deps := f.deps
+	deps.Registry = pluginkit.NewServiceRegistry()
+	deps.Registry.Register(plugincaps.CapAuthorization, authz)
+	deps.Registry.Register(plugincaps.CapSystemLookup, plugincaps.NewCRUDSystemLookup(f.deps.CRUD))
+	return hrservice.NewService(deps)
+}
+
+// requireTenantOnly checks the row level security of a table that holds rows of
+// the flow's tenant: its own scope reads them, another tenant's reads none.
+func (f *payrollFlow) requireTenantOnly(tables ...string) {
+	f.t.Helper()
+	pool := testutil.OpenIntegrationRLSDBPool(f.t, f.ctx)
+	for _, table := range tables {
+		for tenantID, own := range map[string]bool{f.tenantID: true, uuid.NewString(): false} {
+			var n int
+			scoped := tenant.WithScope(f.ctx, tenant.Scope{TenantID: tenantID, CompanyID: f.companyID, UserID: flowRunner, Role: "admin"})
+			require.NoError(f.t, pool.QueryRow(scoped, `SELECT count(*) FROM `+table).Scan(&n), table)
+			require.Equal(f.t, own, n > 0, "%s: %d rows for tenant %s (own: %v)", table, n, tenantID, own)
+		}
+	}
 }
 
 func (f *payrollFlow) exec(q string, args ...any) {

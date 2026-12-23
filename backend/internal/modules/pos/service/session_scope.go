@@ -89,7 +89,7 @@ func (s *DefaultService) activeEmployee(ctx context.Context, employeeID string) 
 		}
 		return nil, err
 	}
-	if !identity.EmploymentWorksTill(crud.Stringify(emp["employment_status"])) {
+	if !identity.EmployeeWorksTill(ctx, s.deps.CRUD, emp, s.deps.Now(ctx)) {
 		return nil, apperr.Validation("cashier is not an active employee")
 	}
 	return emp, nil

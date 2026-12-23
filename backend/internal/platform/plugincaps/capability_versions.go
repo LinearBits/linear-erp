@@ -52,6 +52,7 @@ func AllCapabilityVersions() []CapabilityVersion {
 		CapHRLookup,
 		CapHRCalendar,
 		CapHRAttendance,
+		CapHRLeaving,
 		CapPurchasingLookup,
 		CapPurchasingReceive,
 		CapInventoryTracking,

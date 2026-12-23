@@ -1,5 +1,7 @@
 package types
 
+import "github.com/LinearBits/linear-erp/internal/platform/hrsettings"
+
 // HRSettings is the company's HR & payroll settings page (getHRSettings):
 // every value as the server applies it, defaults filled in.
 type HRSettings struct {
@@ -35,6 +37,27 @@ type HRSettings struct {
 	HourlyHolidayPay    string  `json:"hourly_holiday_pay"`
 	StaffLoanRequests   bool    `json:"staff_loan_requests"`
 
+	// Extra hours, absence and lateness. A day is YYYY-MM-DD, "" for off.
+	OvertimeWeeklyAfter       float64               `json:"overtime_weekly_after_hours"`
+	OvertimeRestDayMultiplier float64               `json:"overtime_rest_day_multiplier"`
+	OvertimeHolidayMultiplier float64               `json:"overtime_holiday_multiplier"`
+	OvertimeSalariedFrom      string                `json:"overtime_salaried_from"`
+	OvertimeMonthHours        float64               `json:"overtime_month_hours"`
+	OvertimeTimesheetRule     bool                  `json:"overtime_timesheet_rule"`
+	AbsenceDeductionFrom      string                `json:"absence_deduction_from"`
+	LateDeductionFrom         string                `json:"late_deduction_from"`
+	LateDeductionSteps        []hrsettings.LateStep `json:"late_deduction_steps"`
+
+	// Leavers (final settlements).
+	LeavingMonthDays           float64                  `json:"leaving_month_days"`
+	LeavingLeaveTaxable        bool                     `json:"leaving_leave_taxable"`
+	EndOfServiceTiers          []hrsettings.ServiceTier `json:"end_of_service_tiers"`
+	EndOfServiceResignedTiers  []hrsettings.ShareTier   `json:"end_of_service_resigned_tiers"`
+	EndOfServiceMinYears       float64                  `json:"end_of_service_min_years"`
+	EndOfServiceMaxMonths      float64                  `json:"end_of_service_max_months"`
+	EndOfServiceWholeYearsOnly bool                     `json:"end_of_service_whole_years"`
+	EndOfServiceTaxable        bool                     `json:"end_of_service_taxable"`
+
 	// Shown, edited on the company profile.
 	Timezone string `json:"timezone"`
 	Currency string `json:"currency"`
@@ -66,6 +89,25 @@ type UpdateHRSettingsRequest struct {
 	StandardDailyHours  *float64 `json:"standard_daily_hours,omitempty"`
 	HourlyHolidayPay    *string  `json:"hourly_holiday_pay,omitempty"`
 	StaffLoanRequests   *bool    `json:"staff_loan_requests,omitempty"`
+
+	OvertimeWeeklyAfter       *float64               `json:"overtime_weekly_after_hours,omitempty"`
+	OvertimeRestDayMultiplier *float64               `json:"overtime_rest_day_multiplier,omitempty"`
+	OvertimeHolidayMultiplier *float64               `json:"overtime_holiday_multiplier,omitempty"`
+	OvertimeSalariedFrom      *string                `json:"overtime_salaried_from,omitempty"`
+	OvertimeMonthHours        *float64               `json:"overtime_month_hours,omitempty"`
+	OvertimeTimesheetRule     *bool                  `json:"overtime_timesheet_rule,omitempty"`
+	AbsenceDeductionFrom      *string                `json:"absence_deduction_from,omitempty"`
+	LateDeductionFrom         *string                `json:"late_deduction_from,omitempty"`
+	LateDeductionSteps        *[]hrsettings.LateStep `json:"late_deduction_steps,omitempty"`
+
+	LeavingMonthDays           *float64                  `json:"leaving_month_days,omitempty"`
+	LeavingLeaveTaxable        *bool                     `json:"leaving_leave_taxable,omitempty"`
+	EndOfServiceTiers          *[]hrsettings.ServiceTier `json:"end_of_service_tiers,omitempty"`
+	EndOfServiceResignedTiers  *[]hrsettings.ShareTier   `json:"end_of_service_resigned_tiers,omitempty"`
+	EndOfServiceMinYears       *float64                  `json:"end_of_service_min_years,omitempty"`
+	EndOfServiceMaxMonths      *float64                  `json:"end_of_service_max_months,omitempty"`
+	EndOfServiceWholeYearsOnly *bool                     `json:"end_of_service_whole_years,omitempty"`
+	EndOfServiceTaxable        *bool                     `json:"end_of_service_taxable,omitempty"`
 }
 
 // GetHRSettingsRequest reads the caller's company settings.

@@ -168,6 +168,27 @@ export const PEOPLE_TARGETS: readonly ImportTarget[] = [
         type: 'text',
         aliases: ['location', 'branch'],
       },
+      { key: 'nationality', label: 'Nationality', type: 'text', aliases: ['citizenship'] },
+      {
+        key: 'probation_end_date',
+        label: 'Probation ends (YYYY-MM-DD)',
+        type: 'date',
+        aliases: ['probation end', 'end of probation'],
+      },
+      {
+        key: 'tax_id',
+        label: 'Tax number',
+        type: 'text',
+        aliases: ['tax id', 'tax file number', 'tin'],
+        permission: 'employeecompensation:edit',
+      },
+      {
+        key: 'social_security_number',
+        label: 'Social insurance number',
+        type: 'text',
+        aliases: ['social security number', 'insurance number', 'ssn'],
+        permission: 'employeecompensation:edit',
+      },
     ],
   },
   {

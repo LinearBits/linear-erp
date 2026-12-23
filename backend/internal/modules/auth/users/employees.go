@@ -145,7 +145,7 @@ func (s *Service) worksElsewhere(ctx context.Context, user *types.User, employee
 		return false, apperr.Internal("list the person's employee records", err)
 	}
 	for _, r := range records {
-		if r.ID != employeeID && loginStatusForEmployment(r.EmploymentStatus) == "active" {
+		if r.ID != employeeID && !r.Over && loginStatusForEmployment(r.EmploymentStatus) == "active" {
 			return true, nil
 		}
 	}
