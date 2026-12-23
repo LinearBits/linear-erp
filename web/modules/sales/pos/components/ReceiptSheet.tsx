@@ -1,6 +1,6 @@
 import { useRef, useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
-import { Ban, ReceiptText } from 'lucide-react';
+import { Ban, PackageX, ReceiptText } from 'lucide-react';
 import {
   Btn,
   chromeText,
@@ -18,6 +18,8 @@ import { getEntity } from '@erp-platform/api/client';
 import { invalidateErpResources, useErpResource } from '@erp-platform/api/useErpResource';
 import { useErpCan, useErpCompany } from '@erp/hooks/useErpSession';
 import { readLabelsOnly, useRefLabels } from '@erp/hooks/useRefLabels';
+import { returnRequestPath, useMayAskReturn } from '@erp/hooks/useReturnRequestPath';
+import { ButtonLink } from '@erp/components/ButtonLink';
 import { ErpFormError } from '@erp/components/ErpFormError';
 import { focusLanding } from '@erp/components/focusRescue';
 import { Segments } from '@erp/components/Segments';
@@ -215,6 +217,7 @@ export function ReceiptSheet({
   readonly onClose: () => void;
 }) {
   const can = useErpCan();
+  const mayAskReturn = useMayAskReturn();
   const toast = useToast();
   const [view, setView] = useState<'receipt' | 'printed'>('receipt');
   const [voiding, setVoiding] = useState(false);
@@ -232,6 +235,9 @@ export function ReceiptSheet({
     record !== undefined &&
     String(record['status'] ?? '').toLowerCase() === 'completed' &&
     can(voidAction.permission ?? 'sales:edit');
+  const returnable =
+    mayAskReturn &&
+    ['completed', 'partially_refunded'].includes(String(record?.['status'] ?? '').toLowerCase());
 
   const runVoid = async () => {
     if (!record || !voidAction) return;
@@ -261,14 +267,26 @@ export function ReceiptSheet({
       title={record ? String(record['sale_number'] ?? 'Sale') : 'Sale'}
       subtitle={record ? saleStatusOption(record['status']).label : undefined}
       footer={
-        mayVoid && !voiding ? (
-          <Btn
-            variant="danger"
-            icon={<Ban className="size-3.5" />}
-            onClick={() => setVoiding(true)}
-          >
-            Void sale
-          </Btn>
+        !voiding && (mayVoid || returnable) ? (
+          <>
+            {returnable && (
+              <ButtonLink
+                to={returnRequestPath({ sale: saleId })}
+                icon={<PackageX className="size-3.5" />}
+              >
+                Ask for a return
+              </ButtonLink>
+            )}
+            {mayVoid && (
+              <Btn
+                variant="danger"
+                icon={<Ban className="size-3.5" />}
+                onClick={() => setVoiding(true)}
+              >
+                Void sale
+              </Btn>
+            )}
+          </>
         ) : undefined
       }
     >

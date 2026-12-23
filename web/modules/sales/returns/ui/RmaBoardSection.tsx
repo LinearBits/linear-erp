@@ -1,8 +1,7 @@
-import { useRef, useState, type FormEvent } from 'react';
-import { flushSync } from 'react-dom';
+import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ClipboardList } from 'lucide-react';
-import { Btn, chromeText, cn, Field, focusRing, TextArea, useToast } from '@linearbits/sdk/ui';
+import { chromeText, cn, focusRing, useToast } from '@linearbits/sdk/ui';
 import { erpModulePath } from '@erp/erpPaths';
 import { isoDayOf } from '@erp/kit/days';
 import type { ErpEntityAction, ErpRecord } from '@erp/kit/entity';
@@ -13,14 +12,15 @@ import { useActionAvailable } from '@erp/hooks/useErpActionContext';
 import { useErpCan } from '@erp/hooks/useErpSession';
 import { useScreenPref } from '@erp/hooks/useScreenPref';
 import { ErpBoard } from '@erp/components/ErpBoard';
-import { focusFirstInvalid } from '@erp/components/ErpFormError';
 import { ErpSection, ErpSwitch } from '@erp/components/PageKit';
-import { ConfirmDialog, Sheet } from '@erp/components/Sheet';
+import { ConfirmDialog } from '@erp/components/Sheet';
 import { SeeAll, StatusChip } from '@erp/components/CommerceBlocks';
 import { Timestamp } from '@erp/components/Timestamp';
+import { requestPath } from '../actions';
 import { priorityOption, RMA_BOARD, rmaEligibilitySummary, rmaMove } from '../lib/returnsHub';
 import { RMA_REQUEST_STATUSES } from '../statuses';
 import { errorText } from './shared';
+import { StepSheet } from './StepSheet';
 
 const CARDS_PER_COLUMN = 25;
 const REQUESTS = erpModulePath('returns', 'rma-requests');
@@ -81,7 +81,7 @@ function RmaCard({ row, details }: { readonly row: ErpRecord; readonly details: 
   const eligibility = details ? rmaEligibilitySummary(row) : null;
   return (
     <Link
-      to={`${REQUESTS}?record=${encodeURIComponent(String(row.id ?? ''))}`}
+      to={requestPath(String(row.id ?? ''))}
       className={cn(focusRing, 'flex flex-col gap-1 rounded')}
     >
       <span className="flex items-center gap-1.5">
@@ -132,10 +132,7 @@ export function RmaBoardSection({
   const [details, setDetails] = useScreenPref<boolean>('rmaCardDetails', true);
   const toast = useToast();
   const [pending, setPending] = useState<PendingMove | null>(null);
-  const [reason, setReason] = useState('');
-  const [reasonError, setReasonError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const formRef = useRef<HTMLFormElement>(null);
   const totals = data?.totals ?? {};
   const mayEdit = can('rma_requests:edit');
 
@@ -146,7 +143,6 @@ export function RmaBoardSection({
       toast.push(action.done, 'success');
       invalidateErpResources('entity:RmaRequest:');
       setPending(null);
-      setReason('');
     } catch (err) {
       toast.push(errorText(err, 'That step did not go through.'), 'error');
     } finally {
@@ -161,24 +157,13 @@ export function RmaBoardSection({
     else void run({ record, action });
   };
 
-  const submitReason = (event: FormEvent) => {
-    event.preventDefault();
-    if (!pending || busy) return;
-    if (pending.action.reason?.required && !reason.trim()) {
-      flushSync(() => setReasonError('Say why, so the customer can be told.'));
-      focusFirstInvalid(formRef.current);
-      return;
-    }
-    void run(pending, reason.trim());
-  };
-
   return (
     <>
       <ErpSection
         title="Return authorisations"
         icon={ClipboardList}
         count={data ? RMA_BOARD.reduce((sum, status) => sum + (totals[status] ?? 0), 0) : undefined}
-        description="Drag a draft to Submitted, or a submitted request to Approved or Rejected; each card’s menu does the same from the keyboard."
+        description="Drag a draft to Submitted, or a submitted request to Approved or Rejected; each card’s menu does the same from the keyboard. Open a card to record what arrived and settle it."
         landmark
         actions={
           <>
@@ -235,46 +220,16 @@ export function RmaBoardSection({
         onConfirm={() => pending && void run(pending)}
         onClose={() => setPending(null)}
       />
-      <Sheet
-        open={pending !== null && pending.action.reason !== undefined}
-        onClose={() => {
-          setPending(null);
-          setReason('');
-          setReasonError(null);
-        }}
-        title={
-          pending
-            ? `${pending.action.label} ${String(pending.record['request_number'] ?? 'request')}`
-            : ''
-        }
-        subtitle={pending ? String(pending.record['customer_name'] ?? '') : undefined}
-      >
-        <form ref={formRef} onSubmit={submitReason} className="flex flex-col gap-3">
-          <Field
-            label={pending?.action.reason?.label ?? 'Reason'}
-            required={pending?.action.reason?.required === true}
-            error={reasonError}
-          >
-            <TextArea
-              value={reason}
-              rows={3}
-              autoFocus
-              onChange={(e) => {
-                setReason(e.target.value);
-                setReasonError(null);
-              }}
-            />
-          </Field>
-          <Btn
-            type="submit"
-            variant={pending?.action.danger ? 'danger' : 'primary'}
-            loading={busy}
-            className="self-end"
-          >
-            {pending?.action.label ?? 'Confirm'}
-          </Btn>
-        </form>
-      </Sheet>
+      {pending?.action.reason && (
+        <StepSheet
+          action={pending.action}
+          title={`${pending.action.label} ${String(pending.record['request_number'] ?? 'request')}`}
+          subtitle={String(pending.record['customer_name'] ?? '')}
+          busy={busy}
+          onRun={(reason) => void run(pending, reason)}
+          onClose={() => setPending(null)}
+        />
+      )}
     </>
   );
 }

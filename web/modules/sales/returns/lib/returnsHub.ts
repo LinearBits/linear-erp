@@ -5,7 +5,7 @@ import {
   type ErpFieldOption,
   type ErpRecord,
 } from '@erp/kit/entity';
-import { RMA_ACTIONS } from '../actions';
+import { RMA_STEPS } from '../actions';
 import { RMA_PRIORITIES } from '../statuses';
 
 /**
@@ -24,7 +24,14 @@ const num = (value: unknown): number => {
 const text = (value: unknown): string =>
   typeof value === 'string' && value.trim() ? value.trim() : '';
 
-export const RMA_BOARD = ['draft', 'submitted', 'approved', 'rejected'] as const;
+export const RMA_BOARD = [
+  'draft',
+  'submitted',
+  'approved',
+  'received',
+  'closed',
+  'rejected',
+] as const;
 
 /** The step that moves an RMA request from its status into `to`, or null when none does. */
 export function rmaMove(record: ErpRecord, to: string): ErpEntityAction | null {
@@ -39,7 +46,7 @@ export function rmaMove(record: ErpRecord, to: string): ErpEntityAction | null {
             ? 'reject'
             : ''
         : '';
-  return RMA_ACTIONS.find((action) => action.id === id) ?? null;
+  return RMA_STEPS.find((action) => action.id === id) ?? null;
 }
 
 /** A request's priority as its option; an unknown one shows as itself. */

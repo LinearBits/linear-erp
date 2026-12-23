@@ -4,6 +4,7 @@ import {
   CopyIcon,
   FileMinusIcon,
   FileTextIcon,
+  PackageXIcon,
   PencilIcon,
   PrinterIcon,
   TruckIcon,
@@ -12,10 +13,12 @@ import { Btn } from '@linearbits/sdk/ui';
 import { erpModulePath } from '@erp/erpPaths';
 import type { ErpEntityAction, ErpRecord } from '@erp/kit/entity';
 import { useErpCan } from '@erp/hooks/useErpSession';
+import { returnRequestPath, useMayAskReturn } from '@erp/hooks/useReturnRequestPath';
 import { ButtonLink } from '@erp/components/ButtonLink';
 import { DownloadPdfButton } from '@erp/components/DownloadPdfButton';
 import { RecordAutomationsButton } from '@erp/components/EntityAutomations';
 import { RecordActions } from '@erp/components/RecordExtensions';
+import { creditNoteBlock } from '../lib/creditNote';
 import type { DocumentSpec } from '../lib/documents';
 import { isCopyable, isEditable, type DocKind } from '../lib/orderComposer';
 import { EmailDocumentButton } from './EmailDocument';
@@ -77,6 +80,8 @@ export function DocumentButtons({
   const id = String(record.id);
   const composes = spec.kind !== 'credit-note';
   const kind: DocKind = spec.entity;
+  const mayAskReturn =
+    useMayAskReturn() && spec.kind === 'invoice' && creditNoteBlock(record) === null;
   return (
     <div ref={stepsRef} className="contents">
       {composes && isEditable(kind, record) && can(`${spec.resource}:edit`) && (
@@ -149,6 +154,14 @@ export function DocumentButtons({
         >
           Issue credit note
         </Btn>
+      )}
+      {mayAskReturn && (
+        <ButtonLink
+          to={returnRequestPath({ invoice: id })}
+          icon={<PackageXIcon className="size-3.5" />}
+        >
+          Ask for a return
+        </ButtonLink>
       )}
       {actions.map((action) => {
         const inFlight = running === action.id && !action.confirm;
