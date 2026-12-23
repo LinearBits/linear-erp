@@ -101,6 +101,8 @@ func RequestLoggerMiddleware(next http.Handler, cfg RequestLoggerConfig) http.Ha
 		}
 
 		defer func() {
+			// Only now is it known which part of the address is a secret.
+			routePath := loggedPath(r)
 			duration := time.Since(start)
 			slowEarly := duration >= slowThreshold
 			status := ww.Status()
@@ -115,7 +117,7 @@ func RequestLoggerMiddleware(next http.Handler, cfg RequestLoggerConfig) http.Ha
 			attrs := []slog.Attr{
 				slog.String("method", r.Method),
 				slog.String("route", routePath),
-				slog.String("path", r.URL.Path),
+				slog.String("path", routePath),
 				slog.Int("status", status),
 				slog.String("status_family", logging.StatusFamily(status)),
 				slog.Duration("duration", duration),

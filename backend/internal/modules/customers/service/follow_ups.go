@@ -163,8 +163,12 @@ func (e *Enquiries) finishContact(ctx context.Context, id string) error {
 			return apperr.NotFound("follow-up", id)
 		}
 		customerID := conv.AsString(row["entity_id"])
-		if _, err := e.records.Open(ctx, customerEntity, customerID); err != nil {
+		customer, err := e.records.Open(ctx, customerEntity, customerID)
+		if err != nil {
 			return err
+		}
+		if !e.records.InScopeFor(ctx, customerEntity, customer, plugincaps.ActionEdit) {
+			return apperr.Forbidden("your role lets you see this customer but not change it")
 		}
 		changed, err := e.store.MarkFollowedUp(ctx, id)
 		if err != nil || !changed {
