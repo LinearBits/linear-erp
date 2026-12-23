@@ -148,7 +148,11 @@ func (s *DefaultService) moveStockBatches(
 			} else if err := state.setExpiry(b); err != nil {
 				return nil, err
 			}
+			placed := 0.0
 			if places != nil {
+				if cmd.ReferenceType == stockCountFoundReference {
+					placed = places.claim(batchPlace{state.id, cmd.VariantID, cmd.WarehouseID}, delta)
+				}
 				have, err := places.move(ctx, batchPlace{state.id, cmd.VariantID, cmd.WarehouseID}, cmd.ProductID, delta)
 				if err != nil {
 					return nil, err
@@ -158,7 +162,7 @@ func (s *DefaultService) moveStockBatches(
 				}
 			}
 			if !transferLegMovements[cmd.MovementType] {
-				state.add(delta)
+				state.add(delta - placed)
 			}
 			parts[key] = append(parts[key], batchPart{batchID: state.id, quantity: delta})
 		}

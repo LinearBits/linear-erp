@@ -122,6 +122,13 @@ const DOCUMENTS: Readonly<
   credit_note_void: { entity: 'Invoice', href: (id) => salesPath('credit-note', id) },
 };
 
+/** What a count found or missed of a batch refers to the count. */
+const STOCK_COUNT_REFERENCES: ReadonlySet<string> = new Set([
+  'stock_count',
+  'stock_count_found',
+  'stock_count_missing',
+]);
+
 function salesPath(page: string, id: string): string {
   return `${erpModulePath('sales', page)}?id=${encodeURIComponent(id)}`;
 }
@@ -168,7 +175,12 @@ export async function loadBatchTrace(
         ...m,
         party: m.supplier_name || str(record?.['customer_name']),
         customer: doc !== undefined,
-        href: record && doc ? doc.href(m.reference_id) : '',
+        href:
+          record && doc
+            ? doc.href(m.reference_id)
+            : m.reference_id && STOCK_COUNT_REFERENCES.has(m.reference_type)
+              ? erpModulePath('inventory', `counts/${encodeURIComponent(m.reference_id)}`)
+              : '',
       };
     }),
   };

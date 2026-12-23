@@ -84,6 +84,10 @@ type AdjustStockRequest struct {
 	// in or out of; ExpiryDate is used when an increase registers it.
 	BatchNumber string `json:"batch_number,omitempty"`
 	ExpiryDate  string `json:"expiry_date,omitempty"`
+	// SourceType and SourceID name the document whose returned goods the
+	// adjustment takes out. Only the server sets them.
+	SourceType string `json:"-"`
+	SourceID   string `json:"-"`
 }
 
 // StockTransferActionRequest names the transfer a lifecycle action
@@ -242,6 +246,7 @@ type StockLevelResponse struct {
 
 type AdjustStockResponse struct {
 	ID      string `json:"id"`
+	Number  string `json:"adjustment_number,omitempty"`
 	Success bool   `json:"success"`
 	// Status is posted, or pending_approval for an adjustment above the
 	// user's limit that waits for its approval request.

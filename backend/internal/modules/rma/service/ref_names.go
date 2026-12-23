@@ -17,9 +17,13 @@ func (s *Service) NormalizeItemCreate(ctx context.Context, data map[string]any) 
 	return s.fillLineProduct(ctx, data)
 }
 
-// NormalizeRequestCreate names a new request's customer (see fillRequestCustomer).
+// NormalizeRequestCreate names a new request's customer (see
+// fillRequestCustomer) and numbers it when it has no number.
 func (s *Service) NormalizeRequestCreate(ctx context.Context, data map[string]any) error {
-	return s.fillRequestCustomer(ctx, data)
+	if err := s.fillRequestCustomer(ctx, data); err != nil {
+		return err
+	}
+	return s.assignRequestNumber(ctx, data)
 }
 
 // NormalizeRequestUpdate renames a request whose customer changes; a decided

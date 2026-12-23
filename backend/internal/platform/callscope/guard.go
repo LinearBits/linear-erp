@@ -64,9 +64,11 @@ var recordKeys = map[string]map[string]string{
 	"purchaseorder": {"purchase_order_id": "PurchaseOrder", "purchase_order_ids": "PurchaseOrder", "receipt_id": "GoodsReceipt"},
 	"quotation":     {"quotation_id": "Quotation"},
 	"return":        {"return_id": "Return"},
+	"rmarequest":    {"id": "RmaRequest", "sale_id": "Sale", "invoice_id": "Invoice"},
 	"sale":          {"sale_id": "Sale", "payment_id": "Payment"},
 	"salesorder":    {"sales_order_id": "SalesOrder", "quotation_id": "Quotation"},
 	"salesdelivery": {"sales_order_id": "SalesOrder", "delivery_id": "SalesDelivery"},
+	"stockcount":    {"stock_count_id": "StockCount"},
 }
 
 // recordOwners are the records that carry no branch of their own but belong to

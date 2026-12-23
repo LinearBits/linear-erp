@@ -105,11 +105,15 @@ func movedStockLines(lines []types.StockUpdateItem, updated []types.AtomicStockU
 }
 
 // stockCountVarianceLines turns count lines into stock deltas for the count's
-// warehouse, rejecting ambiguous duplicate product/variant lines.
+// warehouse, rejecting ambiguous duplicate product/variant lines. A line
+// nobody counted keeps its stock.
 func stockCountVarianceLines(items []map[string]any, warehouseID string) ([]types.StockUpdateItem, error) {
 	var out []types.StockUpdateItem
 	seen := map[types.StockKey]bool{}
 	for _, item := range items {
+		if lineNotCounted(item) {
+			continue
+		}
 		productID := conv.AsString(item["product_id"])
 		if productID == "" {
 			return nil, apperr.Validation("stock count line has no product")

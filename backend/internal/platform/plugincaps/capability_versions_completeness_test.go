@@ -76,6 +76,7 @@ func allCapConstantValues() map[string]struct{} {
 		CapVendorLookup,
 		CapWebhooksDelivery,
 		CapReturnsProcess,
+		CapReturnSettlement,
 		CapAuthService,
 		CapAI,
 		CapBudgeting,

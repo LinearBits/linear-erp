@@ -80,6 +80,9 @@ func (s *DefaultService) ShipSalesDelivery(ctx context.Context, delivery, order 
 		for i := range items {
 			items[i].ReservationRef = conv.AsString(order["id"])
 		}
+		if err := s.lockOrderGoods(txCtx, scope, conv.AsString(order["id"]), items); err != nil {
+			return err
+		}
 		if _, err := s.AtomicStockUpdate(txCtx, types.AtomicStockUpdateRequest{
 			TenantID: scope.TenantID, CompanyID: scope.CompanyID, Items: items,
 			MovementType: "sale", ReferenceType: deliveryStockReference, ReferenceID: deliveryID,

@@ -21,6 +21,7 @@ var salesManifest = pluginkit.New("sales").
 		// An enquiry that asks for prices becomes a quotation.
 		pluginkit.Capability(plugincaps.CapQuotationDrafts),
 		pluginkit.Capability(plugincaps.CapCustomerPapers),
+		pluginkit.Capability(plugincaps.CapReturnSettlement),
 	).
 	Requires(
 		pluginkit.Capability(plugincaps.CapAuthorization),
@@ -237,6 +238,7 @@ var salesManifest = pluginkit.New("sales").
 		"convertQuotation",
 		"invoiceSalesOrder",
 		"getSalesOrderFulfilment",
+		"getSalesDeliveryParts",
 		"createSalesDelivery",
 		"updateSalesDelivery",
 		"dispatchSalesDelivery",

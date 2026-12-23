@@ -53,6 +53,9 @@ type Service interface {
 	// below zero on hand (plugincaps.SaleStockPort); it moves nothing.
 	CheckSaleStock(ctx context.Context, req types.AtomicStockUpdateRequest) error
 	AdjustStock(ctx context.Context, req types.AdjustStockRequest) (*types.AdjustStockResponse, error)
+	// TakeOutReturnedGoods scraps or sends back to the supplier what a return
+	// put in stock (plugincaps.ReturnedGoodsPort).
+	TakeOutReturnedGoods(ctx context.Context, req plugincaps.ReturnedGoodsRequest) ([]plugincaps.ReturnedGoodsAdjustment, error)
 	// Web sales invoice stock (plugincaps.InvoiceStockPort).
 	IssueInvoiceStock(ctx context.Context, invoice map[string]any) error
 	RestockVoidedInvoice(ctx context.Context, invoice map[string]any) error
@@ -66,6 +69,8 @@ type Service interface {
 	SalesOrderStock(ctx context.Context, order map[string]any, warehouseID string) ([]plugincaps.SalesOrderLineStock, error)
 	ShipSalesDelivery(ctx context.Context, delivery, order map[string]any) error
 	ReturnSalesDelivery(ctx context.Context, delivery map[string]any) error
+	LockSalesOrderStock(ctx context.Context, order map[string]any, warehouseID, documentID string) error
+	SalesDeliveryParts(ctx context.Context, delivery map[string]any) ([]plugincaps.SalesDeliveryPart, error)
 	GetInventoryHubStats(ctx context.Context, req types.GetInventoryHubStatsRequest) (*types.GetInventoryHubStatsResponse, error)
 	// GetLowStockItems lists the sellable items (variants, or products without
 	// variants) at or below their reorder threshold.
@@ -85,6 +90,13 @@ type Service interface {
 
 	// Stock counts
 	CreateStockCount(ctx context.Context, req types.CreateStockCountRequest) (*types.CreateStockCountResponse, error)
+	// A count worked on over time (stock_count_sheet.go).
+	StartStockCount(ctx context.Context, req types.StartStockCountRequest) (*types.StartStockCountResponse, error)
+	SaveStockCountLines(ctx context.Context, req types.SaveStockCountLinesRequest) (*types.SaveStockCountLinesResponse, error)
+	CompleteStockCount(ctx context.Context, req types.CompleteStockCountRequest) (*types.CompleteStockCountResponse, error)
+	ReopenStockCount(ctx context.Context, req types.ReopenStockCountRequest) (*types.ReopenStockCountResponse, error)
+	GetStockCountSheet(ctx context.Context, req types.GetStockCountSheetRequest) (*types.GetStockCountSheetResponse, error)
+	GetStockCountUnits(ctx context.Context, req types.GetStockCountUnitsRequest) (*types.GetStockCountUnitsResponse, error)
 	ApproveStockCount(ctx context.Context, req types.ApproveStockCountRequest) (*types.ApproveStockCountResponse, error)
 	CancelStockCount(ctx context.Context, req types.CancelStockCountRequest) (*types.CancelStockCountResponse, error)
 	GetWarehouseStock(ctx context.Context, req types.GetWarehouseStockRequest) (*types.GetWarehouseStockResponse, error)

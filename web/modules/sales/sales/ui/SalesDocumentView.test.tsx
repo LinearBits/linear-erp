@@ -429,6 +429,9 @@ describe('SalesDocumentView', () => {
         <Where />
       </MemoryRouter>,
     );
+    expect(screen.getByRole('link', { name: 'Ask for a return' }).getAttribute('href')).toBe(
+      '/erp/returns/new?invoice=inv-5',
+    );
     fireEvent.click(screen.getByRole('button', { name: 'Issue credit note' }));
     const sheet = screen.getByRole('dialog', { name: 'Issue credit note' });
     const quantity = within(sheet).getByRole<HTMLInputElement>('textbox', {
@@ -479,6 +482,7 @@ describe('SalesDocumentView', () => {
       </MemoryRouter>,
     );
     expect(screen.queryByRole('button', { name: 'Issue credit note' })).toBeNull();
+    expect(screen.queryByRole('link', { name: 'Ask for a return' })).toBeNull();
   });
 
   it('shows the document as the customer sees it, and prints it with p', () => {

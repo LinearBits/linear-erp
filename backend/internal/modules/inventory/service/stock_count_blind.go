@@ -13,7 +13,7 @@ import (
 
 // blindCountFields are the stock count line fields that tell a counter what
 // the system expects.
-var blindCountFields = []string{"expected_quantity", "variance"}
+var blindCountFields = []string{"expected_quantity", "variance", "differences"}
 
 // blindCountItems is the StockCountItem read API. With the company's blind
 // counts on (inventory setting blind_counts), a caller who cannot approve

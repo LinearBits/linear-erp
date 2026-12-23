@@ -133,4 +133,7 @@ func (m *SalesModule) RegisterCapabilities(registry pluginkit.ServiceRegistry, e
 	if papers, ok := m.svc.(plugincaps.CustomerPapersPort); ok {
 		pluginkit.RegisterCapabilityBindings(registry, pluginkit.BindCapability(plugincaps.CapCustomerPapers, papers))
 	}
+	if settlement, ok := any(m.svc).(plugincaps.ReturnSettlementPort); ok {
+		pluginkit.RegisterCapabilityBindings(registry, pluginkit.BindCapability(plugincaps.CapReturnSettlement, settlement))
+	}
 }

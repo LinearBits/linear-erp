@@ -46,7 +46,7 @@ var inventoryManifest = pluginkit.New("inventory").
 	Perm("sale", "create").
 	Perm("purchaseorder", "view").
 	Perm("stockadjustment", "view").
-	Perm("stockcount", "create", "edit", "approve").
+	Perm("stockcount", "view", "create", "edit", "approve").
 	Perm("stocktransfer", "create", "edit").
 	// A warehouse is active through is_active. The page can archive it.
 	// On-hand quantity stays on stock levels.
@@ -153,6 +153,12 @@ var inventoryManifest = pluginkit.New("inventory").
 		"receiveStockTransfer",
 		"cancelStockTransfer",
 		"createStockCount",
+		"startStockCount",
+		"saveStockCountLines",
+		"completeStockCount",
+		"reopenStockCount",
+		"getStockCountSheet",
+		"getStockCountUnits",
 		"approveStockCount",
 		"cancelStockCount",
 		"getWarehouseStock",

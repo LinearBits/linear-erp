@@ -26,6 +26,17 @@ func (l SalesOrderLineStock) Waiting() float64 {
 	return l.ToShip - l.Held
 }
 
+// SalesDeliveryPart is one part of the bundles on a line of a delivery.
+type SalesDeliveryPart struct {
+	// Line is the line's position on the delivery, from 0.
+	Line      int     `json:"line"`
+	ProductID string  `json:"product_id"`
+	VariantID string  `json:"product_variant_id"`
+	Name      string  `json:"name"`
+	SKU       string  `json:"sku"`
+	Quantity  float64 `json:"quantity"`
+}
+
 // SalesOrderStockPort holds and frees the stock of a sales order, in the
 // caller's transaction. The holds are placed under the order's id with no
 // expiry, so the till and other orders cannot sell those units, and the
@@ -45,6 +56,11 @@ type SalesOrderStockPort interface {
 	// ReleaseSalesOrderStock returns everything the order still holds to
 	// available stock.
 	ReleaseSalesOrderStock(ctx context.Context, orderID string) error
+	// LockSalesOrderStock locks the stock that changes when documentID, an
+	// invoice of the order or a delivery of it, brings its goods back and the
+	// order holds its lines again in warehouseID. The caller of both locks it
+	// first, with the order locked, so that all of it is taken in one order.
+	LockSalesOrderStock(ctx context.Context, order map[string]any, warehouseID, documentID string) error
 	// SalesOrderStock is, line by line, what the order still has to ship, what
 	// it has set aside of it, and what warehouseID (the company's default when
 	// empty) has free besides.
@@ -58,6 +74,9 @@ type SalesOrderStockPort interface {
 	// ReturnSalesDelivery puts back what ShipSalesDelivery took out, at the
 	// cost it left at. The caller refuses it once an invoice bills the goods.
 	ReturnSalesDelivery(ctx context.Context, delivery map[string]any) error
+	// SalesDeliveryParts are what the bundles on the delivery's lines are made
+	// of: as they were sent, or as they are now while it has not been.
+	SalesDeliveryParts(ctx context.Context, delivery map[string]any) ([]SalesDeliveryPart, error)
 }
 
 // SalesOrderWaits reports whether a line of the order has no stock set aside

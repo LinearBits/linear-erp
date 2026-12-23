@@ -1,6 +1,14 @@
 import { useMemo, useRef, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
-import { ArrowLeft, CheckCircle2, ClipboardCheck, EyeOff, XCircle } from 'lucide-react';
+import { Link, useNavigate, useParams } from 'react-router-dom';
+import {
+  ArrowLeft,
+  CheckCircle2,
+  ClipboardCheck,
+  EyeOff,
+  ListChecks,
+  Undo2,
+  XCircle,
+} from 'lucide-react';
 import {
   Btn,
   Chip,
@@ -29,6 +37,7 @@ import { invalidateErpResources, useErpResource } from '@erp-platform/api/useErp
 import { useErpCan, useErpCurrency } from '@erp/hooks/useErpSession';
 import { useScreenPref } from '@erp/hooks/useScreenPref';
 import { StatTile } from '@erp/components/charts/StatParts';
+import { ButtonLink } from '@erp/components/ButtonLink';
 import { KpiStripSkeleton, LoadFailed as InlineLoadFailed } from '@erp/components/CommerceBlocks';
 import { DataTable } from '@erp/components/DataTable';
 import { ErpFormError } from '@erp/components/ErpFormError';
@@ -49,11 +58,17 @@ const VIEWS = [
 ] as const;
 type View = (typeof VIEWS)[number]['value'];
 const VIEW_VALUES: readonly View[] = VIEWS.map((v) => v.value);
+type Step = 'approve' | 'cancel' | 'reopen';
+const STEPS: Readonly<Record<Step, { readonly fn: string; readonly done: string }>> = {
+  approve: { fn: 'approveStockCount', done: 'Count approved; the differences are posted' },
+  cancel: { fn: 'cancelStockCount', done: 'Count cancelled' },
+  reopen: { fn: 'reopenStockCount', done: 'The count can be counted on' },
+};
 const whenOf = (value: unknown) => formatDate(str(value)) || '—';
 const SORT_KEYS = {
   name: (r: ReviewLine) => `${r.name} ${r.variant}`,
   expected: (r: ReviewLine) => r.expected ?? 0,
-  counted: (r: ReviewLine) => r.counted,
+  counted: (r: ReviewLine) => r.counted ?? -1,
   variance: (r: ReviewLine) => r.variance ?? 0,
   value: (r: ReviewLine) => (r.variance ?? 0) * r.cost,
 };
@@ -61,16 +76,19 @@ const SORT_KEYS = {
 /**
  * `/erp/inventory/counts/:id`: one recorded count, line by line (expected,
  * counted, difference, an estimate of its value at cost), with Approve
- * (`approveStockCount`, posts the differences) and Cancel. A blind count
+ * (`approveStockCount`, posts the differences), Send back to counting
+ * (`reopenStockCount`) and Cancel. A blind count
  * shows no expected quantities to a counter who cannot approve.
  */
 export default function CountReviewPage() {
   const { id = '' } = useParams<{ id: string }>();
   const toast = useToast();
+  const navigate = useNavigate();
+  const sheetPath = erpModulePath('inventory', `count/${id}`);
   const can = useErpCan();
   const currency = useErpCurrency();
   const [view, setView] = useScreenPref<View>('lines', 'differences', { allowed: VIEW_VALUES });
-  const [confirm, setConfirm] = useState<'approve' | 'cancel' | null>(null);
+  const [confirm, setConfirm] = useState<Step | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [sort, setSort] = useState<string | undefined>(undefined);
@@ -88,6 +106,7 @@ export default function CountReviewPage() {
         'status',
         'counted_at',
         'counted_by',
+        'created_at',
         'approved_at',
         'approved_by',
         'notes',
@@ -130,7 +149,11 @@ export default function CountReviewPage() {
   );
 
   const rows = useMemo(() => lines.data ?? [], [lines.data]);
-  const blind = rows.length > 0 && rows.every((r) => r.variance === null);
+  const counted = useMemo(() => rows.filter((r) => r.counted !== null), [rows]);
+  const status = str(c?.['status']);
+  const counting = status === 'in_progress';
+  // Until the count is finished its lines are not compared with the books.
+  const blind = counting || (counted.length > 0 && counted.every((r) => r.variance === null));
   const differing = useMemo(() => rows.filter((r) => (r.variance ?? 0) !== 0), [rows]);
   const shown = useMemo(
     () =>
@@ -146,28 +169,24 @@ export default function CountReviewPage() {
   const shownTotals = useMemo(
     () => ({
       expected: shown.reduce((s, r) => s + (r.expected ?? 0), 0),
-      counted: shown.reduce((s, r) => s + r.counted, 0),
+      counted: shown.reduce((s, r) => s + (r.counted ?? 0), 0),
       variance: shown.reduce((s, r) => s + (r.variance ?? 0), 0),
       value: shown.reduce((s, r) => s + (r.variance && r.cost > 0 ? r.variance * r.cost : 0), 0),
     }),
     [shown],
   );
   const { over, short, value } = useMemo(() => varianceTotals(differing), [differing]);
-  const status = COUNT_STATUS[str(c?.['status'])] ?? COUNT_STATUS['draft']!;
+  const statusChip = COUNT_STATUS[status] ?? COUNT_STATUS['draft']!;
 
-  const act = async (kind: 'approve' | 'cancel') => {
+  const act = async (step: Step) => {
     setBusy(true);
     setError(null);
     try {
-      await callErpFunction(kind === 'approve' ? 'approveStockCount' : 'cancelStockCount', {
-        stock_count_id: id,
-      });
+      await callErpFunction(STEPS[step].fn, { stock_count_id: id });
       invalidateErpResources('entity:StockCount:');
-      refreshStock();
-      toast.push(
-        kind === 'approve' ? 'Count approved; the differences are posted' : 'Count cancelled',
-        'success',
-      );
+      if (step === 'approve') refreshStock();
+      toast.push(STEPS[step].done, 'success');
+      if (step === 'reopen' && can('stockcount:create')) void navigate(sheetPath);
     } catch (err) {
       setError(err instanceof Error && err.message ? err.message : 'That did not go through.');
     } finally {
@@ -194,8 +213,8 @@ export default function CountReviewPage() {
     );
   }
 
-  const awaiting = str(c?.['status']) === 'completed';
-  const cancellable = ['draft', 'in_progress', 'completed'].includes(str(c?.['status']));
+  const awaiting = status === 'completed';
+  const cancellable = ['draft', 'in_progress', 'completed'].includes(status);
 
   return (
     <ErpPage
@@ -207,7 +226,9 @@ export default function CountReviewPage() {
           ? [
               warehouse.data?.get(warehouseId),
               COUNT_TYPE_LABEL[str(c['count_type'])],
-              `counted ${whenOf(c['counted_at'])}`,
+              counting
+                ? `started ${whenOf(c['created_at'])}`
+                : `counted ${whenOf(c['counted_at'])}`,
             ]
               .filter(Boolean)
               .join(' · ')
@@ -229,6 +250,22 @@ export default function CountReviewPage() {
               onClick={() => setConfirm('approve')}
             >
               Approve and post
+            </Btn>
+          )}
+          {counting && can('stockcount:create') && (
+            <ButtonLink to={sheetPath} variant="primary" icon={<ListChecks className="size-3.5" />}>
+              Continue counting
+            </ButtonLink>
+          )}
+          {awaiting && can('stockcount:edit') && (
+            <Btn
+              variant="ghost"
+              size="sm"
+              disabled={busy}
+              icon={<Undo2 className="size-3.5" />}
+              onClick={() => setConfirm('reopen')}
+            >
+              Send back to counting
             </Btn>
           )}
           {cancellable && can('stockcount:edit') && (
@@ -288,8 +325,8 @@ export default function CountReviewPage() {
             tabIndex={-1}
             className={cn(chromeText.sm, focusRing, 'flex flex-wrap items-center gap-2 text-ink2')}
           >
-            <Chip tone={status.tone} icon={null}>
-              {status.label}
+            <Chip tone={statusChip.tone} icon={null}>
+              {statusChip.label}
             </Chip>
             {formatDateTime(str(c['approved_at'])) && (
               <span>
@@ -314,11 +351,27 @@ export default function CountReviewPage() {
           <KpiStripSkeleton />
         ) : (
           <KpiRow label="Count result" busy={lines.loading}>
-            <StatTile label="Lines counted" value={formatCount(rows.length)} />
+            <StatTile
+              label="Lines counted"
+              value={formatCount(counted.length)}
+              hint={
+                counted.length < rows.length
+                  ? counting
+                    ? `of ${formatCount(rows.length)}`
+                    : `${countOf(rows.length - counted.length, 'line')} not counted; their stock stays`
+                  : undefined
+              }
+            />
             <StatTile
               label="Differences"
               value={blind ? '—' : formatCount(differing.length)}
-              hint={blind ? 'Hidden: a blind count' : 'Lines that move stock'}
+              hint={
+                counting
+                  ? 'Worked out when the count is finished'
+                  : blind
+                    ? 'Hidden: a blind count'
+                    : 'Lines that move stock'
+              }
               tone={differing.length > 0 ? 'warn' : 'good'}
             />
             <StatTile
@@ -334,7 +387,7 @@ export default function CountReviewPage() {
             />
           </KpiRow>
         )}
-        {blind && (
+        {blind && !counting && (
           <p className={cn(chromeText.xs, 'flex items-center gap-1.5 text-ink3')}>
             <EyeOff aria-hidden="true" className="size-3.5" />
             Blind counts hide what the books expect from whoever cannot approve counts.
@@ -422,6 +475,17 @@ export default function CountReviewPage() {
         busy={busy}
         restoreFocusTo={statusRef}
         onConfirm={() => void act('approve')}
+        onClose={() => setConfirm(null)}
+      />
+      <ConfirmDialog
+        open={confirm === 'reopen'}
+        title="Send this count back to counting?"
+        body="What was counted stays on the sheet and can be corrected. The count has to be finished again before it can be approved."
+        confirmLabel="Send back"
+        tone="primary"
+        busy={busy}
+        restoreFocusTo={statusRef}
+        onConfirm={() => void act('reopen')}
         onClose={() => setConfirm(null)}
       />
       <ConfirmDialog

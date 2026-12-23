@@ -63,6 +63,7 @@ func AllCapabilityVersions() []CapabilityVersion {
 		CapVendorLookup,
 		CapWebhooksDelivery,
 		CapReturnsProcess,
+		CapReturnSettlement,
 		CapOIDCConfig,
 		CapAuthService,
 		CapAI,

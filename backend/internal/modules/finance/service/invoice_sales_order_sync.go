@@ -76,11 +76,8 @@ func (s *DefaultService) syncSalesOrderBilling(ctx context.Context, order map[st
 	if _, err := s.Repo().Update(ctx, "SalesOrder", orderID, patch); err != nil {
 		return fmt.Errorf("record sales order invoicing: %w", err)
 	}
-	stock, err := pluginkit.Resolve[plugincaps.SalesOrderStockPort](ctx, s.deps.Registry, plugincaps.CapSalesOrderStock)
-	if errors.Is(err, plugincaps.ErrCapabilityUnavailable) {
-		return nil
-	}
-	if err != nil {
+	stock, err := s.salesOrderStock(ctx)
+	if err != nil || stock == nil {
 		return err
 	}
 	if closes {
@@ -98,11 +95,7 @@ func (s *DefaultService) syncSalesOrderBilling(ctx context.Context, order map[st
 	if rehold {
 		// The goods a void brings back may be promised to someone else by now, or
 		// lie in another warehouse: the order holds what there is.
-		warehouseID := strings.TrimSpace(conv.AsString(order["warehouse_id"]))
-		if warehouseID == "" {
-			warehouseID = settings.DefaultWarehouseID
-		}
-		err = stock.HoldAvailableSalesOrderStock(ctx, held, warehouseID)
+		err = stock.HoldAvailableSalesOrderStock(ctx, held, orderHoldWarehouse(order, settings))
 	} else {
 		err = stock.TrimSalesOrderStock(ctx, held)
 	}
@@ -117,4 +110,40 @@ func (s *DefaultService) syncSalesOrderBilling(ctx context.Context, order map[st
 		return fmt.Errorf("record the sales order's backorder: %w", err)
 	}
 	return nil
+}
+
+// lockOrderStock locks the stock that changes when a voided invoice of the
+// order brings its goods back and the order holds its open lines again.
+func (s *DefaultService) lockOrderStock(ctx context.Context, order map[string]any, invoiceID string) error {
+	if order == nil {
+		return nil
+	}
+	stock, err := s.salesOrderStock(ctx)
+	if err != nil || stock == nil {
+		return err
+	}
+	settings, err := salessettings.Load(ctx, s.Repo(), conv.AsString(order["company_id"]))
+	if err != nil {
+		return err
+	}
+	return stock.LockSalesOrderStock(ctx, order, orderHoldWarehouse(order, settings), invoiceID)
+}
+
+// orderHoldWarehouse is where an order's goods are set aside: its own
+// warehouse, else the company's default for sales.
+func orderHoldWarehouse(order map[string]any, settings salessettings.Settings) string {
+	if own := strings.TrimSpace(conv.AsString(order["warehouse_id"])); own != "" {
+		return own
+	}
+	return settings.DefaultWarehouseID
+}
+
+// salesOrderStock is inventory's stock of sales orders, nil without the
+// inventory app.
+func (s *DefaultService) salesOrderStock(ctx context.Context) (plugincaps.SalesOrderStockPort, error) {
+	stock, err := pluginkit.Resolve[plugincaps.SalesOrderStockPort](ctx, s.deps.Registry, plugincaps.CapSalesOrderStock)
+	if errors.Is(err, plugincaps.ErrCapabilityUnavailable) {
+		return nil, nil
+	}
+	return stock, err
 }

@@ -110,6 +110,13 @@ func (s *DefaultService) releaseDraftTransferHolds(ctx context.Context, transfer
 }
 
 func (s *DefaultService) releaseTransferReservations(ctx context.Context, resolved tenant.ResolvedScope, transferID, warehouseID string, lines []stockTransferLine) error {
+	keys := make([]types.StockKey, len(lines))
+	for i, line := range lines {
+		keys[i] = types.StockKey{ProductID: line.productID, VariantID: line.variantID, WarehouseID: warehouseID}
+	}
+	if err := s.lockGoods(ctx, resolved, nil, keys); err != nil {
+		return err
+	}
 	for _, line := range lines {
 		if line.shipped <= 0 {
 			continue

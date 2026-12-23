@@ -233,6 +233,7 @@ var (
 	SalesPolicyCapability            = CapabilityRef[plugincaps.SalesPolicyPort](plugincaps.CapSalesPolicy)
 	SalesCheckoutCapability          = CapabilityRef[plugincaps.SalesCheckoutPort](plugincaps.CapSalesCheckout)
 	ReturnsProcessCapability         = CapabilityRef[plugincaps.ReturnsProcessPort](plugincaps.CapReturnsProcess)
+	ReturnSettlementCapability       = CapabilityRef[plugincaps.ReturnSettlementPort](plugincaps.CapReturnSettlement)
 	WorkflowCapability               = CapabilityRef[plugincaps.WorkflowExecutePort](plugincaps.CapWorkflow)
 	FinancePostCapability            = CapabilityRef[plugincaps.FinancePostPort](plugincaps.CapFinancePost)
 	JournalRequestsCapability        = CapabilityRef[plugincaps.JournalRequestsPort](plugincaps.CapJournalRequests)

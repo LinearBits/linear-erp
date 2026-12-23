@@ -27,6 +27,10 @@ type ProcessReturnItem struct {
 	// SaleLineIndex names the sale line (its position in the sale's items)
 	// the units come back from; unset, the cheapest matching lines are used.
 	SaleLineIndex *int `json:"sale_line_index,omitempty"`
+	// IntoStock puts the units in stock whatever their condition: a return
+	// request scraps or sends back what cannot be sold by an adjustment of its
+	// own. No client sets it.
+	IntoStock bool `json:"-"`
 }
 
 func (it ProcessReturnItem) variant() string { return strings.TrimSpace(it.VariantID) }
@@ -38,6 +42,9 @@ func (it ProcessReturnItem) quantity() float64 { return it.Quantity }
 // and a line marked damaged with the restock choice left on put broken goods
 // back on the shelf count.
 func (it ProcessReturnItem) restock() bool {
+	if it.IntoStock {
+		return true
+	}
 	if returnConditionUnsellable(it.Condition) {
 		return false
 	}
@@ -93,6 +100,9 @@ type ProcessReturnRequest struct {
 	// return window is measured to then, and a session force-closed since
 	// takes it as a late return.
 	QueuedAt *time.Time `json:"queued_at,omitempty"`
+	// AskedAt is when the customer asked for the return on a return request:
+	// its return window is measured to then, not to the day the goods arrived.
+	AskedAt *time.Time `json:"-"`
 }
 
 func (r *ProcessReturnRequest) normalize() {

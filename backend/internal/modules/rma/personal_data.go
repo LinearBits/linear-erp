@@ -7,6 +7,6 @@ var personalData = []pluginkit.PersonalTable{
 	{
 		Table: "rma_requests", Of: pluginkit.PersonCustomer, Label: "Return requests",
 		Names: []string{"customer_name"},
-		Clear: []string{"description", "reason", "rejection_reason"},
+		Clear: []string{"description", "reason", "rejection_reason", "close_reason"},
 	},
 }

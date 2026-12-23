@@ -173,6 +173,12 @@ func (p stockPort) PostOpeningStock(ctx context.Context, req plugincaps.OpeningS
 
 var _ plugincaps.OpeningStockPort = stockPort{}
 
+func (p stockPort) TakeOutReturnedGoods(ctx context.Context, req plugincaps.ReturnedGoodsRequest) ([]plugincaps.ReturnedGoodsAdjustment, error) {
+	return p.svc.TakeOutReturnedGoods(ctx, req)
+}
+
+var _ plugincaps.ReturnedGoodsPort = stockPort{}
+
 // movedSerials is a line's serials as its movement records them: trimmed,
 // without blanks.
 func movedSerials(serials []string) []string {

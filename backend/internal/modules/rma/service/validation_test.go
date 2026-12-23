@@ -24,8 +24,8 @@ func TestNormalizeRmaRequestUpdate(t *testing.T) {
 	if err := NormalizeRmaRequestUpdate(ctx, blank); err == nil {
 		t.Fatal("expected blank reason to fail")
 	}
-	if err := NormalizeRmaRequestUpdate(ctx, map[string]any{"status": "closed"}); err == nil {
-		t.Fatal("expected closed to fail")
+	if err := NormalizeRmaRequestUpdate(ctx, map[string]any{"status": "voided"}); err == nil {
+		t.Fatal("expected voided to fail")
 	}
 }
 

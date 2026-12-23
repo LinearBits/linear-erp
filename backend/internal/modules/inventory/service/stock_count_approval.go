@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"math"
+	"slices"
 	"strings"
 	"time"
 
@@ -45,10 +46,11 @@ func (s *DefaultService) submitStockCount(ctx context.Context, resolved tenant.R
 	if err != nil {
 		return err
 	}
-	lines, err := stockCountVarianceLines(items, warehouseID)
+	posting, err := s.stockCountPosting(ctx, resolved, items, warehouseID)
 	if err != nil {
 		return err
 	}
+	lines := posting.judged
 	if err := s.costStockLines(ctx, lines); err != nil {
 		return err
 	}
@@ -78,14 +80,20 @@ func (s *DefaultService) submitStockCount(ctx context.Context, resolved tenant.R
 		"count_number":   number,
 		"warehouse_id":   warehouseID,
 		"count_type":     conv.AsString(count["count_type"]),
-		"lines":          len(items),
-		"variance_lines": len(lines),
+		"lines":          len(countedLines(items)),
+		"variance_lines": len(posting.variances),
 		"variance_value": value,
 		"entity_type":    "stock_count",
 	}); err != nil {
 		return err
 	}
+	// Nobody who counted decides what became of it.
 	requesters := []string{tenant.FromContext(ctx).UserID, conv.AsString(count["counted_by"])}
+	for _, item := range items {
+		if by := conv.AsString(item["counted_by"]); by != "" && !slices.Contains(requesters, by) {
+			requesters = append(requesters, by)
+		}
+	}
 	_, err = approvalchain.Route(ctx, s.deps.CRUD, approvalchain.RecordStockCount, id,
 		"Stock count "+number, value, requesters, time.Now())
 	return err
@@ -130,7 +138,7 @@ func (s *DefaultService) applyStockCountChainOutcome(ctx context.Context, countI
 
 // refuseSupersededStockCount refuses to post a count whose variance lines
 // another count of the same warehouse already corrected after this one was
-// recorded: its expected quantities predate that correction, so posting it
+// finished: its expected quantities predate that correction, so posting it
 // would apply the same shortage (or surplus) twice. The stale count is
 // cancelled and the shelf counted again.
 func refuseSupersededStockCount(ctx context.Context, resolved tenant.ResolvedScope, countID, warehouseID string, lines []types.StockUpdateItem) error {
@@ -147,9 +155,9 @@ func refuseSupersededStockCount(ctx context.Context, resolved tenant.ResolvedSco
 	rows, err := tx.Query(ctx, `SELECT m.product_id, COALESCE(m.product_variant_id, '')
 		FROM stock_movements m
 		WHERE m.tenant_id = $1::uuid AND m.company_id = $2 AND m.warehouse_id = $3
-			AND m.reference_type = 'stock_count' AND m.reference_id <> $4 AND m.deleted_at IS NULL
-			AND m.created_at > (SELECT c.created_at FROM stock_counts c WHERE c.id = $4 AND c.tenant_id = $1::uuid)`,
-		resolved.TenantID, resolved.CompanyID, warehouseID, countID)
+			AND m.reference_type = ANY($5) AND m.reference_id <> $4 AND m.deleted_at IS NULL
+			AND m.created_at > (SELECT COALESCE(c.completed_at, c.created_at) FROM stock_counts c WHERE c.id = $4 AND c.tenant_id = $1::uuid)`,
+		resolved.TenantID, resolved.CompanyID, warehouseID, countID, stockCountReferences)
 	if err != nil {
 		return fmt.Errorf("later stock counts of the warehouse: %w", err)
 	}

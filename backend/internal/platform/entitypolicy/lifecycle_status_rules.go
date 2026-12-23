@@ -167,8 +167,9 @@ var lifecycleStatusRules = map[string]lifecycleStatusRule{
 	// and cancelStockTransfer move it. A generic write may only keep a draft.
 	// pending is not stored.
 	"stocktransfer": {free: statusSet("draft")},
-	// createStockCount records a count complete (its lines are written once).
-	// It stays completed until approveStockCount posts the variances;
+	// createStockCount records a count complete; startStockCount starts one
+	// that completeStockCount finishes and reopenStockCount sends back. It
+	// stays completed until approveStockCount posts the variances;
 	// cancelStockCount abandons one that has not been approved. A generic
 	// write may only keep the status.
 	"stockcount": {free: statusSet("completed"), sealed: statusSet("completed", "approved", "cancelled")},

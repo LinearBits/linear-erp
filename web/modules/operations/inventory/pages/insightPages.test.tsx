@@ -405,6 +405,8 @@ const fixtures = (): Record<string, Read> => ({
         counted: 3,
         variance: -2,
         cost: 2,
+        added: false,
+        units: ['Missing: S1, S2'],
       },
       {
         id: 'l2',
@@ -415,6 +417,8 @@ const fixtures = (): Record<string, Read> => ({
         counted: 4,
         variance: 0,
         cost: 1,
+        added: false,
+        units: [],
       },
     ],
     error: null,
@@ -1461,6 +1465,61 @@ describe('CountReviewPage', () => {
     expect(document.activeElement?.textContent).toContain('Approved');
     expect(screen.queryByRole('button', { name: 'Approve and post' })).toBeNull();
     expect(document.activeElement?.className).toContain('focus-visible:ring');
+  });
+
+  it('names the units behind a difference and leaves uncounted lines alone', () => {
+    const read = reads['entity:StockCount:review-lines:'];
+    reads['entity:StockCount:review-lines:'] = {
+      data: [
+        ...(read?.data as readonly object[]),
+        {
+          id: 'l3',
+          name: 'Washer',
+          variant: '',
+          sku: '',
+          expected: null,
+          counted: null,
+          variance: null,
+          cost: 1,
+          added: false,
+          units: [],
+        },
+      ],
+      error: null,
+    };
+    show(CountReviewPage, url, pattern);
+    expect(screen.getByText('Missing: S1, S2')).toBeTruthy();
+    expect(screen.getByText('1 line not counted; their stock stays')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'All lines' }));
+    const washer = screen.getAllByRole('row').find((row) => row.textContent?.includes('Washer'));
+    expect(washer?.textContent).toContain('Not counted');
+  });
+
+  it('sends a finished count back to counting', async () => {
+    callErpFunction.mockResolvedValue({});
+    show(CountReviewPage, url, pattern);
+    fireEvent.click(screen.getByRole('button', { name: 'Send back to counting' }));
+    const dialog = screen.getByRole('alertdialog', {
+      name: 'Send this count back to counting?',
+    });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Send back' }));
+    await waitFor(() =>
+      expect(callErpFunction).toHaveBeenCalledWith('reopenStockCount', { stock_count_id: 'c1' }),
+    );
+  });
+
+  it('offers to go on with a count that is still counted', () => {
+    const read = reads['entity:StockCount:review:'];
+    reads['entity:StockCount:review:'] = {
+      data: { ...(read?.data as Record<string, unknown>), status: 'in_progress' },
+      error: null,
+    };
+    show(CountReviewPage, url, pattern);
+    expect(screen.getByRole('link', { name: 'Continue counting' }).getAttribute('href')).toBe(
+      '/erp/inventory/count/c1',
+    );
+    expect(screen.queryByRole('button', { name: 'Approve and post' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Send back to counting' })).toBeNull();
   });
 
   it('gives focus back to Cancel count when the count is kept', () => {

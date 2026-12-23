@@ -87,7 +87,7 @@ func (s *DefaultService) refuseTrackedLines(ctx context.Context, action string, 
 		}
 		if t.serial || t.batch {
 			return apperr.Validation(t.name + " is serial- or batch-tracked: " + action +
-				" cannot say which serials or batches move; post a stock adjustment that names them")
+				" has to name the serial numbers or batches that move; count it on a count sheet, or post a stock adjustment that names them")
 		}
 	}
 	return nil

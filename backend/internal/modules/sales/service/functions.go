@@ -337,6 +337,8 @@ func registerDeliveryFunctions(registry *functions.Registry, svc *DefaultService
 	}
 	functions.RegisterTyped(registry, "getSalesOrderFulfilment", svc.GetSalesOrderFulfilment,
 		functions.WithPermission("salesdelivery", plugincaps.ActionView), functions.WithReadOnly())
+	functions.RegisterTyped(registry, "getSalesDeliveryParts", svc.GetSalesDeliveryParts,
+		functions.WithPermission("salesdelivery", plugincaps.ActionView), functions.WithReadOnly())
 	functions.RegisterTyped(registry, "createSalesDelivery", svc.CreateSalesDelivery,
 		functions.WithPermission("salesdelivery", plugincaps.ActionCreate), functions.WithBranchChoice())
 	functions.RegisterTyped(registry, "updateSalesDelivery", svc.UpdateSalesDelivery, edit)

@@ -341,6 +341,12 @@ func (s *DefaultService) invoiceAfterSave(ctx context.Context, id string) error 
 		}
 		return s.syncOrderPaymentStatus(ctx, tenantID, companyID, invoicedOrder(row), false)
 	}
+	// The customer before the goods, as confirming an order locks them.
+	if (kind == invoicekind.Sales || kind == invoicekind.SalesCredit) && invoiceHasProductLines(row) {
+		if err := s.lockInvoiceCustomer(ctx, row); err != nil {
+			return err
+		}
+	}
 	// Issued now: the goods ship with the posting, in one transaction.
 	if kind == invoicekind.Sales && invoiceHasProductLines(row) {
 		if err := s.invoiceStock.IssueInvoiceStock(ctx, row); err != nil {
@@ -440,6 +446,19 @@ func (s *DefaultService) markLinkedSalesOrderInvoiced(ctx context.Context, row m
 		return nil
 	}
 	return apperr.Conflict("only a confirmed or processing sales order can be invoiced")
+}
+
+// lockInvoiceCustomer locks the invoice's customer: the balance and the credits
+// that change with it.
+func (s *DefaultService) lockInvoiceCustomer(ctx context.Context, invoice map[string]any) error {
+	customerID := strings.TrimSpace(crud.Stringify(invoice["customer_id"]))
+	if customerID == "" {
+		return nil
+	}
+	if _, _, err := s.Repo().ListForUpdate(ctx, "Customer", map[string]any{"id": customerID, "__skip_total": true}, 1, 0); err != nil {
+		return fmt.Errorf("lock customer: %w", err)
+	}
+	return nil
 }
 
 // lockLinkedSalesOrder locks the sales order the invoice bills; nil when it

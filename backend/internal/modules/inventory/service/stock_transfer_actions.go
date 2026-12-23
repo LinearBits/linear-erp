@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"math"
+	"slices"
 	"strings"
 	"time"
 
@@ -101,6 +102,18 @@ func (s *DefaultService) CreateStockTransfer(ctx context.Context, req types.Crea
 			if batchIDs[i], err = s.checkTrackedAvailable(txCtx, resolved, t, m); err != nil {
 				return err
 			}
+		}
+		// The stock before the lines: a line's foreign key shares its product's
+		// row, which whoever holds the stock may be waiting to change.
+		moving := slices.Clone(order)
+		if req.ReceiveNow {
+			for _, key := range order {
+				key.WarehouseID = to
+				moving = append(moving, key)
+			}
+		}
+		if err := s.lockGoods(txCtx, resolved, nil, moving); err != nil {
+			return err
 		}
 		var short []string
 		for _, key := range order {

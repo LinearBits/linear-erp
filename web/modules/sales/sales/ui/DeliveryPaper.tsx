@@ -1,7 +1,7 @@
-import { forwardRef, type CSSProperties, type ReactNode } from 'react';
+import { forwardRef, Fragment, type CSSProperties, type ReactNode } from 'react';
 import type { ErpRecord } from '@erp/kit/entity';
 import { formatQuantity } from '@erp/kit/format';
-import { deliveryPaperLines, deliverySize } from '../lib/deliveries';
+import { deliveryPaperLines, deliverySize, type DeliveryPart } from '../lib/deliveries';
 import { text } from '../lib/documents';
 import { mediumDay } from '../lib/format';
 import { CompanyBlock, Meta, MUTED, PAPER, RULE, type PaperCompany } from './DocumentPaper';
@@ -41,7 +41,8 @@ function Text({ label, children }: { readonly label: string; readonly children: 
 
 /**
  * A delivery on paper: the pick list the warehouse ticks off, or the note that
- * goes with the goods for the customer to sign. Neither shows a price.
+ * goes with the goods for the customer to sign. Neither shows a price. A
+ * bundle is picked by its parts, which the pick list names under it.
  */
 export const DeliveryPaper = forwardRef<
   HTMLDivElement,
@@ -50,8 +51,9 @@ export const DeliveryPaper = forwardRef<
     readonly delivery: ErpRecord;
     readonly company: PaperCompany;
     readonly warehouse: string;
+    readonly parts?: readonly DeliveryPart[] | undefined;
   }
->(function DeliveryPaper({ kind, delivery, company, warehouse }, ref) {
+>(function DeliveryPaper({ kind, delivery, company, warehouse, parts = [] }, ref) {
   const picking = kind === 'pick-list';
   const status = String(delivery['status'] ?? '').toLowerCase();
   const stamp =
@@ -104,28 +106,52 @@ export const DeliveryPaper = forwardRef<
           </tr>
         </thead>
         <tbody>
-          {lines.map((line) => (
-            <tr key={line.key}>
-              {picking && (
-                <td style={PAPER.td}>
-                  <span style={BOX} />
-                </td>
-              )}
-              <td style={PAPER.td}>
-                <span style={{ fontWeight: 600 }}>{line.name}</span>
-                {line.detail && (
-                  <span style={{ display: 'block', color: MUTED, fontSize: 11 }}>
-                    {line.detail}
-                  </span>
-                )}
-              </td>
-              <td style={{ ...PAPER.td, overflowWrap: 'anywhere' }}>{line.units}</td>
-              <td style={{ ...PAPER.td, ...PAPER.num }}>
-                {formatQuantity(line.quantity)}
-                {line.unit ? ` ${line.unit}` : ''}
-              </td>
-            </tr>
-          ))}
+          {lines.map((line) => {
+            const picked = picking ? parts.filter((part) => part.line === line.index) : [];
+            const cell = picked.length > 0 ? { ...PAPER.td, borderBottom: 0 } : PAPER.td;
+            return (
+              <Fragment key={line.key}>
+                <tr>
+                  {picking && <td style={cell}>{picked.length === 0 && <span style={BOX} />}</td>}
+                  <td style={cell}>
+                    <span style={{ fontWeight: 600 }}>{line.name}</span>
+                    {line.detail && (
+                      <span style={{ display: 'block', color: MUTED, fontSize: 11 }}>
+                        {line.detail}
+                      </span>
+                    )}
+                  </td>
+                  <td style={{ ...cell, overflowWrap: 'anywhere' }}>{line.units}</td>
+                  <td style={{ ...cell, ...PAPER.num }}>
+                    {formatQuantity(line.quantity)}
+                    {line.unit ? ` ${line.unit}` : ''}
+                  </td>
+                </tr>
+                {picked.map((part, index) => {
+                  const last = index === picked.length - 1;
+                  const partCell = {
+                    ...PAPER.td,
+                    ...(last ? {} : { borderBottom: 0 }),
+                    paddingTop: 0,
+                  };
+                  return (
+                    <tr key={`${part.product_id}:${part.product_variant_id}`}>
+                      <td style={partCell}>
+                        <span style={BOX} />
+                      </td>
+                      <td style={{ ...partCell, paddingInlineStart: 14 }} colSpan={2}>
+                        {part.name}
+                        {part.sku && (
+                          <span style={{ color: MUTED, fontSize: 11 }}>{` · ${part.sku}`}</span>
+                        )}
+                      </td>
+                      <td style={{ ...partCell, ...PAPER.num }}>{formatQuantity(part.quantity)}</td>
+                    </tr>
+                  );
+                })}
+              </Fragment>
+            );
+          })}
         </tbody>
       </table>
       <p style={{ ...PAPER.small, marginTop: 10, textAlign: 'end' }}>{deliverySize(delivery)}</p>

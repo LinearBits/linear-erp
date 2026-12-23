@@ -1,49 +1,22 @@
-import type { KeyboardEvent, ReactNode } from 'react';
-import { Equal, ScanLine } from 'lucide-react';
+import type { ReactNode } from 'react';
+import { Equal, PackagePlus, ScanLine } from 'lucide-react';
 import { Btn, chromeText, cn, EmptyState, INPUT_CLS, Meter } from '@linearbits/sdk/ui';
 import { countOf, formatCount, formatQuantity } from '@erp/kit/format';
-import { BinNote } from '@erp/components/BinNote';
 import { StatTile } from '@erp/components/charts/StatParts';
 import { KpiRow, NoMatches, SearchField } from '@erp/components/HubParts';
 import { ErpSection, ErpToolbar } from '@erp/components/PageKit';
 import { Segments } from '@erp/components/Segments';
 import { CELL } from '../components/links';
-import {
-  canMatchBooks,
-  parseCounted,
-  variance,
-  type CountLine,
-  type CountSummary,
-  type CountView,
-  type Entries,
-} from '../lib/countSheet';
-import type { PackCount, PackCounts } from '../lib/countPacks';
+import type { Drafts, SheetLine } from '../lib/countSession';
+import type { CountSummary, CountView, Entries } from '../lib/countSheet';
+import type { PackCounts } from '../lib/countPacks';
 import type { LineInfo } from '../lib/countSheetLoad';
-import { CountCell } from './CountCell';
+import { CountLineRow, type LineActions } from './CountLineRow';
 
 const HEAD = cn(chromeText.xs, CELL, 'font-medium text-ink3');
 
 /** Lines rendered at a time; the rest load on request. */
 export const SHOWN_STEP = 150;
-
-function DiffCell({
-  expected,
-  raw,
-}: {
-  readonly expected: number;
-  readonly raw: string | undefined;
-}) {
-  const value = parseCounted(raw);
-  if (value === undefined) return <span className="text-ink3">—</span>;
-  if (value === null) return <span className="text-bad">Not a quantity</span>;
-  const diff = variance(expected, value);
-  if (diff === 0) return <span className="text-good">Matches</span>;
-  return (
-    <span className={cn('font-semibold', diff > 0 ? 'text-warn' : 'text-bad')}>
-      {`${diff > 0 ? '+' : '−'}${formatQuantity(Math.abs(diff))}`}
-    </span>
-  );
-}
 
 /**
  * The count sheet's lines: what the books expect, the counted entry, and the
@@ -54,39 +27,41 @@ export function CountSheetTable({
   lines,
   shown,
   view,
+  query,
   entries,
+  packCounts,
+  drafts,
+  people,
+  self,
   flash,
   blind,
-  query,
+  closed,
   infoOf,
-  registerInput,
-  packCounts,
-  onEntry,
-  onPacks,
-  onKeyDown,
-  onSame,
+  lineActions,
   onShowMore,
   onShowAll,
   actions,
 }: {
   /** The lines the view and search leave. */
-  readonly lines: readonly CountLine[];
+  readonly lines: readonly SheetLine[];
   /** How many of them are rendered. */
   readonly shown: number;
   readonly view: CountView;
   /** The search narrowing the lines. */
   readonly query: string;
   readonly entries: Entries;
-  readonly flash: string | null;
-  readonly blind: boolean;
-  readonly infoOf: (line: CountLine) => LineInfo;
-  readonly registerInput: (key: string, el: HTMLInputElement | null) => void;
   /** The lines counted in packs. */
   readonly packCounts: PackCounts;
-  readonly onEntry: (key: string, value: string) => void;
-  readonly onPacks: (key: string, packs: PackCount) => void;
-  readonly onKeyDown: (event: KeyboardEvent<HTMLInputElement>, key: string) => void;
-  readonly onSame: (line: CountLine) => void;
+  readonly drafts: Drafts;
+  /** Who counted, by user id. */
+  readonly people: Readonly<Record<string, string>>;
+  /** The viewer's user id. */
+  readonly self: string;
+  readonly flash: string | null;
+  readonly blind: boolean;
+  readonly closed: boolean;
+  readonly infoOf: (line: SheetLine) => LineInfo;
+  readonly lineActions: LineActions;
   readonly onShowMore: () => void;
   /** Clears the search and the view, when either narrows the lines. */
   readonly onShowAll?: (() => void) | undefined;
@@ -124,69 +99,22 @@ export function CountSheetTable({
             </tr>
           </thead>
           <tbody>
-            {lines.slice(0, shown).map((line) => {
-              const item = infoOf(line);
-              const raw = entries[line.key];
-              return (
-                <tr
-                  key={line.key}
-                  className={cn(
-                    'border-b border-edge transition-colors last:border-b-0 motion-reduce:transition-none',
-                    flash === line.key && 'bg-[var(--eh-soft,var(--surface-2))]',
-                  )}
-                >
-                  <th scope="row" className={cn(CELL, 'text-start font-normal')}>
-                    <span className={cn(chromeText.sm, 'block truncate text-ink')}>
-                      {item.name}
-                      {item.variant && <span className="text-ink3">{` · ${item.variant}`}</span>}
-                    </span>
-                    {item.sku && (
-                      <span className={cn(chromeText.xs, 'block font-mono text-ink3')}>
-                        {item.sku}
-                      </span>
-                    )}
-                    <BinNote bin={item.bin} className="block" />
-                  </th>
-                  {!blind && (
-                    <td className={cn(chromeText.sm, CELL, 'erp-num text-ink2')}>
-                      {formatQuantity(line.expected)}
-                      {line.unit && <span className="text-ink3">{` ${line.unit}`}</span>}
-                    </td>
-                  )}
-                  <td className="px-[var(--erp-cell-x,0.625rem)] py-1 text-end">
-                    <CountCell
-                      label={`${item.name}${item.variant ? ` ${item.variant}` : ''}`}
-                      own={line.unit}
-                      raw={raw ?? ''}
-                      units={item.packs}
-                      packs={packCounts[line.key]}
-                      inputRef={(el) => registerInput(line.key, el)}
-                      onEntry={(value) => onEntry(line.key, value)}
-                      onPacks={(packs) => onPacks(line.key, packs)}
-                      onKeyDown={(e) => onKeyDown(e, line.key)}
-                    />
-                  </td>
-                  {!blind && (
-                    <>
-                      <td className={cn(chromeText.sm, CELL, 'erp-num')}>
-                        <DiffCell expected={line.expected} raw={raw} />
-                      </td>
-                      <td className="px-2 py-1 text-center">
-                        <Btn
-                          variant="quiet"
-                          size="xs"
-                          aria-label={`${item.name}: same as the books`}
-                          title="Same as the books"
-                          icon={<Equal className="size-3.5" />}
-                          disabled={!canMatchBooks(line)}
-                          onClick={() => onSame(line)}
-                        />
-                      </td>
-                    </>
-                  )}
-                </tr>
-              );
-            })}
+            {lines.slice(0, shown).map((line) => (
+              <CountLineRow
+                key={line.key}
+                line={line}
+                item={infoOf(line)}
+                raw={entries[line.key] ?? ''}
+                packs={packCounts[line.key]}
+                draft={drafts.get(line.key)}
+                by={people[line.stored?.by ?? ''] ?? ''}
+                mine={Boolean(self) && line.stored?.by === self}
+                flash={flash === line.key}
+                blind={blind}
+                closed={closed}
+                actions={lineActions}
+              />
+            ))}
           </tbody>
         </table>
       </div>
@@ -276,7 +204,8 @@ export function CountProgress({
 }
 
 /**
- * Scan to add one, find a line, pick which lines show, and fill the blanks. A
+ * Scan to add one, find a line, pick which lines show, fill the blanks, and add
+ * an item the books do not expect. A
  * blind sheet offers neither the differences view nor filling blanks from the
  * books, since both would show the book quantities.
  */
@@ -292,6 +221,7 @@ export function CountSheetToolbar({
   blind,
   onViewChange,
   onFillBlanks,
+  onAddItem,
 }: {
   readonly scan: string;
   readonly onScanChange: (value: string) => void;
@@ -304,6 +234,7 @@ export function CountSheetToolbar({
   readonly blind: boolean;
   readonly onViewChange: (view: CountView) => void;
   readonly onFillBlanks: () => void;
+  readonly onAddItem: () => void;
 }) {
   const views: { value: CountView; label: string; count: number; tone?: 'warn' }[] = [
     { value: '', label: 'All', count: summary.lines },
@@ -359,17 +290,27 @@ export function CountSheetToolbar({
         </>
       }
       end={
-        blind ? undefined : (
+        <>
+          {!blind && (
+            <Btn
+              variant="ghost"
+              size="sm"
+              icon={<Equal className="size-3.5" />}
+              disabled={summary.counted + summary.invalid === summary.lines}
+              onClick={onFillBlanks}
+            >
+              Blanks match the books
+            </Btn>
+          )}
           <Btn
             variant="ghost"
             size="sm"
-            icon={<Equal className="size-3.5" />}
-            disabled={summary.counted + summary.invalid === summary.lines}
-            onClick={onFillBlanks}
+            icon={<PackagePlus className="size-3.5" />}
+            onClick={onAddItem}
           >
-            Blanks match the books
+            Add a found item
           </Btn>
-        )
+        </>
       }
     />
   );

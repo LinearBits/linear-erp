@@ -41,8 +41,9 @@ import {
  * adjustment posts on create, transfers and counts move through their
  * lifecycle actions, goods receipts are written by receiving a purchase
  * order (or quick-received without one); a posted receipt's goods go back to
- * the supplier from `return-to-supplier?receipt=<id>`. Counts are entered on the count
- * sheet (`count`) and reviewed line by line before approval (`counts/:id`).
+ * the supplier from `return-to-supplier?receipt=<id>`. Counts are started on
+ * `count`, counted by one or more people on the shared sheet (`count/:id`) and
+ * reviewed line by line before approval (`counts/:id`).
  * `make` puts stocked items together from their parts.
  * Insight pages: warehouses side by side, the daily flow by movement type,
  * batch expiry, and a serial number's trace. The landing page is the stock dashboard; the reports read the valuation
@@ -111,6 +112,14 @@ export default defineModule({
       path: 'count',
       title: 'Count stock',
       permission: 'stockcount:create',
+      icon: ClipboardCheck,
+      load: () => import('./pages/CountStartPage'),
+    },
+    {
+      path: 'count/:id',
+      title: 'Count sheet',
+      permission: 'stockcount:create',
+      nav: false,
       icon: ClipboardCheck,
       load: () => import('./pages/CountSheetPage'),
     },

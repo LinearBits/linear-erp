@@ -4,6 +4,7 @@ import { MemoryRouter } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ReceiptSheet } from './ReceiptSheet';
 
+const mods = vi.hoisted(() => ({ on: new Set(['pos']) }));
 const SALE = vi.hoisted(() => ({
   id: 'sale-1',
   sale_number: 'POS-1',
@@ -35,6 +36,7 @@ vi.mock('@erp/hooks/useErpSession', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@erp/hooks/useErpSession')>()),
   useErpCan: () => () => true,
   useErpCompany: () => undefined,
+  useErpBootstrap: () => ({ data: { enabledModules: mods.on } }),
 }));
 vi.mock('@erp/hooks/useRefLabels', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@erp/hooks/useRefLabels')>()),
@@ -62,5 +64,22 @@ describe('ReceiptSheet', () => {
     expect(screen.queryByRole('button', { name: 'Keep the sale' })).toBeNull();
     expect(landed.contains(screen.getByRole('article', { name: 'Receipt' }))).toBe(true);
     expect(landed.hasAttribute('data-erp-landing')).toBe(true);
+  });
+
+  it('starts a return request for the sale when the company handles them', () => {
+    const show = () =>
+      render(
+        <MemoryRouter>
+          <ReceiptSheet saleId="sale-1" currency="USD" onClose={vi.fn()} />
+        </MemoryRouter>,
+      );
+    show();
+    expect(screen.queryByRole('link', { name: 'Ask for a return' })).toBeNull();
+    cleanup();
+    mods.on = new Set(['rma']);
+    show();
+    expect(screen.getByRole('link', { name: 'Ask for a return' }).getAttribute('href')).toBe(
+      '/erp/returns/new?sale=sale-1',
+    );
   });
 });

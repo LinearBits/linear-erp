@@ -1,15 +1,23 @@
-import { LayoutDashboard, RotateCcw } from 'lucide-react';
+import { LayoutDashboard, PackageX, RotateCcw } from 'lucide-react';
 import { defineEntitySurface } from '@erp/kit/entity';
 import { defineModule } from '@linearbits/sdk';
 import { RMA_ACTIONS } from './actions';
-import { RMA_ITEM_STATUSES, RMA_PRIORITIES, RMA_REQUEST_STATUSES } from './statuses';
+import {
+  RMA_CONDITIONS,
+  RMA_DISPOSITIONS,
+  RMA_ITEM_STATUSES,
+  RMA_OUTCOMES,
+  RMA_PRIORITIES,
+  RMA_REQUEST_STATUSES,
+} from './statuses';
 
 /**
  * Returns (linear-erp `domains/returns`): refunds taken at the till, and
  * return authorisations (RMA) reviewed before goods come back. A return is
- * recorded by checkout's processReturn, so its table is read-only; an RMA
- * request moves only through the submit / approve / reject row actions. RMA
- * screens need the separate `rma` backend module.
+ * recorded by checkout's processReturn, so its table is read-only. An RMA
+ * request is opened for lines of a sale or an invoice (`new`) or written by
+ * hand, approved, and then received and settled on its own page
+ * (`requests/:id`). RMA screens need the separate `rma` backend module.
  */
 export default defineModule({
   id: 'returns',
@@ -27,6 +35,24 @@ export default defineModule({
       permission: 'returns:view',
       icon: LayoutDashboard,
       load: () => import('./pages/ReturnsHubPage'),
+    },
+    {
+      path: 'new',
+      title: 'New RMA request',
+      permission: 'rma_requests:create',
+      nav: false,
+      icon: PackageX,
+      backendModules: ['rma'],
+      load: () => import('./pages/NewReturnRequestPage'),
+    },
+    {
+      path: 'requests/:id',
+      title: 'RMA request',
+      permission: 'rma_requests:view',
+      nav: false,
+      icon: PackageX,
+      backendModules: ['rma'],
+      load: () => import('./pages/ReturnRequestPage'),
     },
   ],
   entities: [
@@ -63,13 +89,13 @@ export default defineModule({
       entity: 'RmaRequest',
       title: 'RMA requests',
       noun: 'RMA request',
-      description: 'Requests to send goods back, from draft to approval.',
+      description: 'Requests to send goods back, from draft to refund, credit or replacement.',
       resource: 'rma_requests',
       titleField: 'request_number',
       defaultSort: '-created_at',
       searchFields: ['request_number', 'customer_name', 'reason'],
       backendModules: ['rma'],
-      statusTabs: ['submitted', 'draft', 'approved', 'rejected'],
+      statusTabs: ['submitted', 'draft', 'approved', 'received', 'closed', 'rejected'],
       actions: RMA_ACTIONS,
       allowCreate: true,
       allowEdit: true,
@@ -117,6 +143,39 @@ export default defineModule({
           column: false,
           readOnly: true,
         },
+        {
+          key: 'invoice_id',
+          label: 'Invoice',
+          type: 'ref',
+          refEntity: 'Invoice',
+          column: false,
+          readOnly: true,
+        },
+        {
+          key: 'sale_id',
+          label: 'Till sale',
+          type: 'ref',
+          refEntity: 'Sale',
+          column: false,
+          readOnly: true,
+        },
+        {
+          key: 'received_at',
+          label: 'Goods arrived',
+          type: 'datetime',
+          column: false,
+          readOnly: true,
+        },
+        {
+          key: 'resolution',
+          label: 'Ended in',
+          type: 'enum',
+          column: true,
+          readOnly: true,
+          options: RMA_OUTCOMES,
+        },
+        { key: 'closed_at', label: 'Closed', type: 'datetime', column: false, readOnly: true },
+        { key: 'close_reason', label: 'Close reason', type: 'text', column: false, readOnly: true },
       ],
     }),
     defineEntitySurface({
@@ -168,12 +227,7 @@ export default defineModule({
           type: 'enum',
           column: true,
           defaultValue: 'opened',
-          options: [
-            { value: 'new', label: 'New', tone: 'good' },
-            { value: 'opened', label: 'Opened', tone: 'neutral' },
-            { value: 'damaged', label: 'Damaged', tone: 'warn' },
-            { value: 'defective', label: 'Defective', tone: 'bad' },
-          ],
+          options: RMA_CONDITIONS,
         },
         {
           key: 'disposition',
@@ -181,12 +235,7 @@ export default defineModule({
           type: 'enum',
           column: false,
           defaultValue: 'restock',
-          options: [
-            { value: 'restock', label: 'Restock' },
-            { value: 'refurbish', label: 'Refurbish' },
-            { value: 'scrap', label: 'Scrap' },
-            { value: 'return_to_vendor', label: 'Return to vendor' },
-          ],
+          options: RMA_DISPOSITIONS,
         },
         {
           key: 'status',

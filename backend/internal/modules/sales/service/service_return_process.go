@@ -131,6 +131,9 @@ func (s *DefaultService) ProcessReturn(ctx context.Context, req ProcessReturnReq
 			req.RegisterID = ""
 		}
 		windowAsOf := returnWindowAsOf(session, time.Now().UTC())
+		if req.AskedAt != nil && !req.AskedAt.After(time.Now()) {
+			windowAsOf = req.AskedAt
+		}
 
 		validation, err := returnsPort.ValidateReturn(txCtx, plugincaps.ValidateReturnRequest{
 			TenantID:             tenantID,
@@ -302,7 +305,7 @@ func (s *DefaultService) ProcessReturn(ctx context.Context, req ProcessReturnReq
 		if decided := decisions.List(); len(decided) > 0 {
 			returnRow["raw_payload"].(map[string]any)[logicinvoke.DecisionsField] = decided
 		}
-		if windowAsOf != nil {
+		if windowAsOf != nil && req.AskedAt == nil {
 			returnRow["raw_payload"].(map[string]any)["queued_at"] = *windowAsOf
 		}
 		if session.Late {

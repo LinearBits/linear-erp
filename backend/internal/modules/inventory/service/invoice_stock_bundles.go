@@ -80,8 +80,9 @@ func bundleKey(productID, variantID string) string { return productID + "|" + va
 // expandBundles replaces the lines of bundles by their parts, summed with the
 // other lines of the same item and warehouse, and returns what the bundles
 // were made of. shipped is what they were made of when the credited invoice
-// shipped them, used up as it goes; a bundle it does not have is taken as it is now. Goods coming
-// back (inbound) are not refused for what has become of a part.
+// shipped them, used up as it goes; a bundle it does not have is taken as it is
+// now. Goods coming back (inbound) are not refused for what has become of a
+// part.
 func (s *DefaultService) expandBundles(ctx context.Context, scope tenant.ResolvedScope, lines []invoiceStockLine, shipped shippedBundles, inbound bool) ([]invoiceStockLine, shippedBundles, error) {
 	if len(lines) == 0 {
 		return lines, nil, nil
@@ -111,21 +112,13 @@ func (s *DefaultService) expandBundles(ctx context.Context, scope tenant.Resolve
 	}
 	for _, line := range lines {
 		key := bundleKey(line.ProductID, line.VariantID)
-		recipes, past := shipped.take(key, line.Quantity)
-		if !past {
-			bundle, known := made.Of(line.ProductID, line.VariantID)
-			if !known || !bundle.Bundle {
-				add(line)
-				continue
-			}
-			if err := bundle.CheckBundle(); err != nil && !inbound {
-				return nil, nil, err
-			}
-			now := shippedRecipe{Quantity: line.Quantity}
-			for _, part := range bundle.Parts {
-				now.Parts = append(now.Parts, shippedPart{ProductID: part.ProductID, VariantID: part.VariantID, Quantity: part.Quantity})
-			}
-			recipes = []shippedRecipe{now}
+		recipes, err := recipesOf(line, shipped, made, inbound)
+		if err != nil {
+			return nil, nil, err
+		}
+		if len(recipes) == 0 {
+			add(line)
+			continue
 		}
 		for _, recipe := range recipes {
 			used.add(key, recipe.Quantity, recipe.Parts)
@@ -139,6 +132,26 @@ func (s *DefaultService) expandBundles(ctx context.Context, scope tenant.Resolve
 		}
 	}
 	return out, used, nil
+}
+
+// recipesOf is what the bundles of a line are made of: as they were shipped,
+// used up as it goes, else as they are now. It is none for any other product.
+func recipesOf(line invoiceStockLine, shipped shippedBundles, made plugincaps.ProductPartLists, inbound bool) ([]shippedRecipe, error) {
+	if recipes, recorded := shipped.take(bundleKey(line.ProductID, line.VariantID), line.Quantity); recorded {
+		return recipes, nil
+	}
+	bundle, known := made.Of(line.ProductID, line.VariantID)
+	if !known || !bundle.Bundle {
+		return nil, nil
+	}
+	if err := bundle.CheckBundle(); err != nil && !inbound {
+		return nil, err
+	}
+	now := shippedRecipe{Quantity: line.Quantity}
+	for _, part := range bundle.Parts {
+		now.Parts = append(now.Parts, shippedPart{ProductID: part.ProductID, VariantID: part.VariantID, Quantity: part.Quantity})
+	}
+	return []shippedRecipe{now}, nil
 }
 
 // pickBundledBatches takes the batches of the units that leave inside bundles,

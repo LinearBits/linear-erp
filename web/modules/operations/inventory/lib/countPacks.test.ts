@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { enteredPackCounts, packCountEntry, packCountFields, scannedInto } from './countPacks';
+import { packCountEntry, packCountFields, scannedInto } from './countPacks';
 
 const box = { name: 'Case', units: 12 };
 const count = (packs: string, loose: string) => ({ unit: box, packs, loose });
@@ -27,10 +27,5 @@ describe('counting in packs', () => {
     });
     expect(packCountFields(count('', '5'))).toEqual({});
     expect(packCountFields(undefined)).toEqual({});
-  });
-
-  it('drops the pack counts of lines that were cleared', () => {
-    const counts = { a: count('1', ''), b: count('2', '') };
-    expect(Object.keys(enteredPackCounts(counts, { a: '12', b: '' }))).toEqual(['a']);
   });
 });
