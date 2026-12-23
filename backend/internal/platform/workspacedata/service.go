@@ -9,6 +9,7 @@ import (
 	"github.com/LinearBits/linear-erp/internal/platform/config"
 	dbpkg "github.com/LinearBits/linear-erp/internal/platform/db"
 	platformhttp "github.com/LinearBits/linear-erp/internal/platform/http"
+	"github.com/LinearBits/linear-erp/internal/platform/signedlink"
 	"github.com/LinearBits/linear-erp/internal/platform/storage"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 )
@@ -23,7 +24,7 @@ type Service struct {
 	graceDays      int
 	keepDays       int
 	erasureEnabled bool
-	linkKey        []byte
+	links          signedlink.Signer
 }
 
 // New returns the service on the server's database and file storage.
@@ -36,7 +37,7 @@ func New(cfg config.Config, db dbpkg.Pool, tx dbpkg.TxManager) *Service {
 		graceDays:      cfg.WorkspaceDeletionGraceDays,
 		keepDays:       cfg.WorkspaceExportKeepDays,
 		erasureEnabled: cfg.WorkspaceErasureEnabled,
-		linkKey:        linkKey(cfg),
+		links:          signedlink.New(cfg, "workspace-exports"),
 	}
 }
 

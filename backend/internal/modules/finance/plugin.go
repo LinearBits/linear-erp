@@ -227,6 +227,7 @@ var financeManifest = pluginkit.New("finance").
 		"getOpeningBalances", "saveOpeningBalances", "discardOpeningBalances", "postOpeningBalances", "reverseOpeningBalances",
 	).
 	Routes("/finance").
+	PersonalData(personalData...).
 	Build()
 
 func (m *FinanceModule) Manifest() pluginkit.Manifest { return financeManifest }

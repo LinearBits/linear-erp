@@ -12,6 +12,7 @@ import { ErpGrid, ErpSection, ErpStack, ErpSwitch, SplitView } from '@erp/compon
 import { StatusChip } from '@erp/components/CommerceBlocks';
 import { LoadFailed } from '@erp/components/HubParts';
 import { ActivityTimeline } from './ActivityTimeline';
+import { ConsentSection } from './ConsentSection';
 import { InteractionsPanel } from './InteractionsPanel';
 import { ReceivablesPanel, useCustomerStatement } from './ReceivablesPanel';
 import { customerDetails, text, type LoyaltyBalance } from '../lib/customer360';
@@ -199,6 +200,7 @@ export function ProfileOverview({
   const main = (
     <ErpStack>
       <DetailsSection record={record} />
+      <ConsentSection customerId={customerId} record={record} />
       <ActivityTimeline customerId={customerId} limit={8} onSeeAll={onSeeAllActivity} />
       <InteractionsPanel
         customerId={customerId}

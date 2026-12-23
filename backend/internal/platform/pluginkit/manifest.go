@@ -178,6 +178,10 @@ type Manifest struct {
 	Entities    []Entity     `json:"entities,omitempty"`
 	Events      Events       `json:"events,omitempty"`
 
+	// PersonalData declares what the plugin's tables keep about customers and
+	// employees, for privacy requests.
+	PersonalData []PersonalTable `json:"-"`
+
 	// Commands declares the command-bus operations this plugin contributes.
 	// Used for OpenAPI generation, auto-registration, and audit schema validation.
 	Commands []CommandSpec `json:"commands,omitempty"`
@@ -289,6 +293,10 @@ func (m Manifest) Validate() error {
 		return err
 	}
 	if err := validateManifestEntities(m); err != nil {
+		logManifestValidation("manifest.entity_invalid", err, m.ID)
+		return err
+	}
+	if err := validateManifestPersonalData(m); err != nil {
 		logManifestValidation("manifest.entity_invalid", err, m.ID)
 		return err
 	}

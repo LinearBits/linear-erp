@@ -7,6 +7,7 @@ import (
 	"github.com/LinearBits/linear-erp/internal/modules/hr/types" //nolint:depguard
 	"github.com/LinearBits/linear-erp/internal/pkg/conv"
 	"github.com/LinearBits/linear-erp/internal/platform/crud"
+	"github.com/LinearBits/linear-erp/internal/platform/personaldata"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
 	"github.com/LinearBits/linear-erp/internal/platform/pluginkit"
 )
@@ -96,6 +97,9 @@ func NewService(deps pluginkit.ServiceDeps) Service {
 			return employeeBeforeCreate(ctx, data)
 		},
 		NormalizeUpdate: func(ctx context.Context, id string, data map[string]any) error {
+			if err := personaldata.RefuseErased(ctx, deps.CRUD, "Employee", id); err != nil {
+				return err
+			}
 			if err := svc.guardCompensationWrite(ctx, data, true); err != nil {
 				return err
 			}
@@ -125,9 +129,9 @@ func NewService(deps pluginkit.ServiceDeps) Service {
 			dropLeaverTillCredentials(data)
 			return svc.syncLoginOnStatusMove(ctx, id, data)
 		},
-		AfterLifecycle: func(_ context.Context, _ string, action string, row map[string]any) error {
+		AfterLifecycle: func(ctx context.Context, id string, action string, row map[string]any) error {
 			if action != crud.LifecycleArchive {
-				return nil
+				return personaldata.RefuseErased(ctx, deps.CRUD, "Employee", id)
 			}
 			return employeeArchivable(row)
 		},

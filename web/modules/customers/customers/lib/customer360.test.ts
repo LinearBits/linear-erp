@@ -104,7 +104,6 @@ describe('customer helpers', () => {
     expect(details.get('City')).toBe('Cairo, EG');
     expect(details.get('Address')).toBe('1 Nile St');
     expect(details.get('Tax')).toBe('Exempt');
-    expect(details.get('Marketing')).toBe('Not opted in');
     expect(details.get('Email')).toBe('');
   });
 

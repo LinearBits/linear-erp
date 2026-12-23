@@ -115,6 +115,13 @@ export default defineModule({
           refEntity: 'PriceList',
           column: false,
         },
+        {
+          key: 'consent_marketing',
+          label: 'Agreed to offers and news',
+          type: 'boolean',
+          column: false,
+          hint: 'Saved with today’s date. Say how they agreed on their profile.',
+        },
         { key: 'notes', label: 'Notes', type: 'longtext', column: false },
         { key: 'created_at', label: 'Created', type: 'datetime', column: false, readOnly: true },
       ],

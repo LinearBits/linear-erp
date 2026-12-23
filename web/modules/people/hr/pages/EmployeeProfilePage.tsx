@@ -27,6 +27,7 @@ import { StatTile } from '@erp/components/charts/StatParts';
 import { KpiStrip, KpiStripSkeleton, SeeAll } from '@erp/components/CommerceBlocks';
 import { LoadFailed } from '@erp/components/HubParts';
 import { PanelBoundary } from '@erp/components/PanelBoundary';
+import { ErasedNotice, isErased, PrivacyRequestLink } from '@erp/components/PersonPrivacy';
 import { useBackendModuleOn } from '@erp/components/ErpRegistry';
 import { RecordAutomationsButton } from '@erp/components/EntityAutomations';
 import { EmployeeAccessActions } from '../ui/profile/EmployeeAccessSheets';
@@ -213,7 +214,8 @@ function Profile({ id }: { readonly id: string }) {
           >
             Org chart
           </ButtonLink>
-          {record && (
+          <PrivacyRequestLink kind="employee" id={id} record={record} />
+          {record && !isErased(record) && (
             <EmployeeAccessActions
               record={record}
               name={name}
@@ -223,7 +225,7 @@ function Profile({ id }: { readonly id: string }) {
               onChanged={employee.reload}
             />
           )}
-          {can('employees:edit') && (
+          {can('employees:edit') && !isErased(record) && (
             <ButtonLink
               to={recordLink('employees', id)}
               variant="quiet"
@@ -259,6 +261,7 @@ function Profile({ id }: { readonly id: string }) {
         </ErpStack>
       ) : (
         <ErpStack>
+          <ErasedNotice record={record} />
           <ProfileBanner record={record} name={name} today={today} />
 
           <KpiStrip

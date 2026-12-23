@@ -51,7 +51,7 @@ func scanExport(row pgx.Row) (Export, error) {
 // RequestExport queues a full copy of the caller's workspace. Asking again
 // while one is being made returns that one.
 func (s *Service) RequestExport(ctx context.Context, tenantID, userID string) (Export, error) {
-	if len(s.linkKey) == 0 {
+	if !s.links.Ready() {
 		return Export{}, apperr.ServiceUnavailable("this server has no signing key for downloads")
 	}
 	var export Export

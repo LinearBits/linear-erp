@@ -232,7 +232,8 @@ Commit the result with the change that caused it. [Architecture](ARCHITECTURE.md
 2. Add the module to its suite in [`catalog.go`](../backend/internal/suites/catalog.go) and to that suite's package in `backend/internal/suites/<suite>`.
 3. Run `GOWORK=off go -C backend run ./tools/gen-allimports`.
 4. Add its tables as a migration in `../linear-bits/backend/db/migrations`, under the host's [database rules](https://github.com/LinearBits/linear-bits/blob/main/docs/DATABASE.md). Name suite tables without a schema.
-5. Run `make backend-arch`. It fails when a table has no owner, a module imports another module, or a suite depends on another business suite.
+5. Declare what the tables keep about customers and employees with `PersonalData(...)`. See [Privacy requests](ARCHITECTURE.md#privacy-requests).
+6. Run `make backend-arch`. It fails when a table has no owner, a module imports another module, or a suite depends on another business suite.
 
 ## Backend workspace dependencies
 

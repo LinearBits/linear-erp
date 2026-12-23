@@ -116,7 +116,7 @@ func (s *Service) copyRecords(ctx context.Context, tenantID string, archive *zip
 	if err != nil {
 		return err
 	}
-	entities := entityNames()
+	entities := EntityNames()
 	for _, t := range append([]table{profile}, tables...) {
 		if reason, out := leftOutTables[t.Name]; out {
 			doc.LeftOutTables[t.Name] = reason

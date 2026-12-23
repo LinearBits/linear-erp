@@ -120,9 +120,9 @@ func tableReferences(ctx context.Context, q dbpkg.DBTX, tables []table) ([]refer
 	return out, rows.Err()
 }
 
-// entityNames maps a table to the entity a module declares on it, so the copy
+// EntityNames maps a table to the entity a module declares on it, so the copy
 // can be read next to the screens.
-func entityNames() map[string]string {
+func EntityNames() map[string]string {
 	out := map[string]string{}
 	for _, manifest := range pluginkit.All() {
 		for _, entity := range manifest.Entities {

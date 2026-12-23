@@ -17,10 +17,11 @@ A shorter period takes effect the next night, and the entries it deletes do not 
 
 ## Entries cannot be changed
 
-A trigger (`public.audit_logs_append_only`) refuses `UPDATE` and `DELETE` on both tables from the roles the server connects as. Three things are still possible:
+A trigger (`public.audit_logs_append_only`) refuses `UPDATE` and `DELETE` on both tables from the roles the server connects as. Four things are still possible:
 
 - **Archive and purge** run as functions owned by the database owner.
 - **Erasing a person's account** clears `actor_profile_id`, `actor_email`, `user_email`, `user_name`, `ip_address` and `user_agent`, and removes fields from the copy of a moderated comment. None of these can be set to another value.
+- **Erasing a customer or a former employee** (a privacy request) replaces their name and empties the declared fields in entries about their records. The function that does it accepts only a completed request of the caller's workspace, and the erasure writes an entry of its own.
 - **The database owner** can change anything. Migrations, restores and backups connect as the owner, so keep that connection out of the server's settings.
 
 Local development usually connects as the owner, and the trigger does not hold it back.

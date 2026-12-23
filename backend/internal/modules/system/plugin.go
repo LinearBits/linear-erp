@@ -80,9 +80,11 @@ var systemManifest = pluginkit.New("system").
 	PermSet("approvalworkflow", "approve").
 	PermSet("settings", "view", "configure").
 	PermSet("tenant", "admin").
-	Functions("checkTenantHostAvailability", "decideApprovalRequest", "deleteTenantSsoConfig", "deleteTenantWorkspace", "documentLocking", "getModuleSettings", "getMyApprovalRequests", "getPendingApprovals", "getPlatformIntegrationStatus", "getTenantSsoConfig", "getTenantWorkspacePolicies", "getWorkspaceExportLink", "listWorkspaceExports", "provisionNewTenant", "publicRegisterCustomer", "requestWorkspaceExport", "saveModuleSettings", "updateTenantSsoConfig", "updateTenantWorkspacePolicies").
+	PermSet("privacyrequest", "view", "create", "approve", "export", "configure").
+	Functions("checkTenantHostAvailability", "createPrivacyRequest", "decideApprovalRequest", "decidePrivacyRequest", "deleteTenantSsoConfig", "deleteTenantWorkspace", "documentLocking", "getModuleSettings", "getMyApprovalRequests", "getPendingApprovals", "getPlatformIntegrationStatus", "getPrivacyCopyLink", "getPrivacyRequest", "getPrivacySettings", "getTenantSsoConfig", "getTenantWorkspacePolicies", "getWorkspaceExportLink", "listPrivacyRequests", "listWorkspaceExports", "provisionNewTenant", "publicRegisterCustomer", "requestWorkspaceExport", "saveModuleSettings", "savePrivacySettings", "updateTenantSsoConfig", "updateTenantWorkspacePolicies").
 	Routes("/system").
 	Publishes("company.provisioned").
+	PersonalData(personalData...).
 	Build()
 
 func (m *SystemModule) Manifest() pluginkit.Manifest { return systemManifest }

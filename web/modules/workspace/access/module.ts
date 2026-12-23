@@ -13,6 +13,7 @@ import {
   ShieldCheck,
   UserCog,
   UserRound,
+  UserRoundX,
   Users,
   Webhook,
 } from 'lucide-react';
@@ -145,6 +146,13 @@ export default defineModule({
       permission: 'settings:configure',
       icon: Lock,
       load: () => import('./pages/SecurityPage'),
+    },
+    {
+      path: 'privacy',
+      title: 'Privacy requests',
+      permission: 'privacyrequest:view',
+      icon: UserRoundX,
+      load: () => import('./pages/PrivacyPage'),
     },
     {
       path: 'sso',

@@ -48,7 +48,6 @@ export function customerDetails(record: ErpRecord): readonly (readonly [string, 
       [text(record['shipping_city']), text(record['shipping_country'])].filter(Boolean).join(', '),
     ],
     ['Preferred contact', text(record['preferred_contact_method'])],
-    ['Marketing', record['consent_marketing'] === true ? 'Opted in' : 'Not opted in'],
     ['Address', text(record['shipping_address']) || text(record['address'])],
   ];
 }

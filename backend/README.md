@@ -62,7 +62,7 @@ Schema `kernel`, 7 modules.
 | [`invitations`](internal/modules/invitations) | Invitations | Team member invitation issuance, acceptance and revocation. |
 | [`observability`](internal/modules/observability) | Observability | Database performance and schema health endpoints for the platform observability UI. |
 | [`platformadmin`](internal/modules/platformadmin) | Platform Admin | Cross-tenant operator functions: system health, background jobs, tenant counts, and deletion, restore and erasure holds of tenants. |
-| [`system`](internal/modules/system) | System | Tenant provisioning and workspace settings, signup, audit logs, document locks, the tenant IP allowlist, and the copy, deletion and erasure of a whole workspace (`internal/platform/workspacedata`). |
+| [`system`](internal/modules/system) | System | Tenant provisioning and workspace settings, signup, audit logs, document locks, the tenant IP allowlist, the copy, deletion and erasure of a whole workspace (`internal/platform/workspacedata`), and privacy requests of customers and former employees (`internal/platform/personaldata`). |
 
 ### Commerce and point of sale
 
@@ -129,7 +129,7 @@ Schema `crm_ops`, 11 modules.
 | --- | --- | --- |
 | [`bookings`](internal/modules/bookings) | Appointment Bookings | Bookable services and the customer appointments made for them. |
 | [`collaboration`](internal/modules/collaboration) | Collaboration | Tasks, task templates and comments on any record, with mentions and pins. |
-| [`customers`](internal/modules/customers) | Customers | Customer profiles, groups, segments and contact management. |
+| [`customers`](internal/modules/customers) | Customers | Customer profiles, groups, segments and contact management, and what each customer agreed to, with date and source. |
 | [`events`](internal/modules/events) | Event Management | Events and their sessions, from draft to published and completed. |
 | [`knowledge`](internal/modules/knowledge) | Knowledge Base | Knowledge base articles with review, version history and reading-list bookmarks. |
 | [`memberships`](internal/modules/memberships) | Member Management | Membership tiers and the customers enrolled in them. |

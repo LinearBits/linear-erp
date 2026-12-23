@@ -1,0 +1,56 @@
+package sales
+
+import "github.com/LinearBits/linear-erp/internal/platform/pluginkit"
+
+// personalData is what quotations, orders, sales and returns keep about the customer and the cashier.
+var personalData = []pluginkit.PersonalTable{
+	{
+		Table: "sales", Of: pluginkit.PersonCustomer, Label: "Sales",
+		Names:    []string{"customer_name"},
+		Clear:    []string{"notes"},
+		Internal: []string{"cashier_name", "cashier_id"},
+	},
+	{
+		Table: "sales", Of: pluginkit.PersonEmployee, Label: "Sales the employee rang up",
+		OnlyNamed: true,
+		Where:     "(t.cashier_id = $2 OR t.cashier_id = ANY ($3))",
+		Names:     []string{"cashier_name"},
+	},
+	{
+		Table: "sales_orders", Of: pluginkit.PersonCustomer, Label: "Sales orders",
+		Names:    []string{"customer_name"},
+		Clear:    []string{"notes", "internal_notes"},
+		Internal: []string{"internal_notes"},
+		Blockers: []pluginkit.PersonalBlocker{
+			{Where: "t.deleted_at IS NULL AND t.status IN ('pending', 'pending_approval', 'confirmed', 'processing')", Reason: "Sales orders still open: %d. Finish or cancel them first."},
+		},
+	},
+	{
+		Table: "quotations", Of: pluginkit.PersonCustomer, Label: "Quotations",
+		Names: []string{"customer_name"},
+		Clear: []string{"notes"},
+	},
+	{
+		Table: "returns", Of: pluginkit.PersonCustomer, Label: "Returns",
+		Names:    []string{"customer_name"},
+		Clear:    []string{"notes"},
+		Internal: []string{"cashier_name", "cashier_id"},
+	},
+	{
+		Table: "returns", Of: pluginkit.PersonEmployee, Label: "Returns the employee took",
+		OnlyNamed: true,
+		Where:     "(t.cashier_id = $2 OR t.cashier_id = ANY ($3))",
+		Names:     []string{"cashier_name"},
+	},
+	{
+		Table: "receipts", Of: pluginkit.PersonCustomer, Label: "Receipts",
+		Clear:    []string{"customer_email", "customer_phone"},
+		Internal: []string{"printed_by", "reprint_authorized_by", "reprint_reason"},
+	},
+	{
+		Table: "parked_orders", Of: pluginkit.PersonCustomer, Label: "Saved carts",
+		Where: "t.customer ->> 'id' = $2",
+		Names: []string{"name"},
+		Clear: []string{"customer", "notes"},
+	},
+}

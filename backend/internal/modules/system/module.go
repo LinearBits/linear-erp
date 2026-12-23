@@ -13,6 +13,7 @@ import (
 	"github.com/LinearBits/linear-erp/internal/platform/functions"
 	"github.com/LinearBits/linear-erp/internal/platform/jobs"
 	"github.com/LinearBits/linear-erp/internal/platform/logging"
+	"github.com/LinearBits/linear-erp/internal/platform/personaldata"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
 	"github.com/LinearBits/linear-erp/internal/platform/pluginkit"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant/erpsecurity"
@@ -28,6 +29,8 @@ type SystemModule struct {
 	erpSec  *erpsecurity.Store
 	// workspaces copies and erases whole workspaces in the background.
 	workspaces *workspacedata.Service
+	// privacy answers the requests of customers and employees about their data.
+	privacy *personaldata.Service
 }
 
 func NewModule(deps pluginkit.ServiceDeps, svc types.Service, sysRepo systemrepo.SystemRepository) *SystemModule {
@@ -38,6 +41,7 @@ func NewModule(deps pluginkit.ServiceDeps, svc types.Service, sysRepo systemrepo
 		erpSec:  deps.TenantSecurity,
 
 		workspaces: workspacedata.New(deps.Config, deps.DB, deps.TxMgr),
+		privacy:    personaldata.New(deps.Config, deps.DB, deps.TxMgr, deps.CRUD),
 	}
 }
 
@@ -69,6 +73,7 @@ func (m *SystemModule) RegisterFunctions(registry any) {
 	reg := functions.MustRegistry(registry, "system")
 	service.RegisterFunctions(reg, m.svc)
 	service.RegisterWorkspaceDataFunctions(reg, m.workspaces)
+	service.RegisterPrivacyFunctions(reg, m.privacy, pluginkit.AuthorizationFromRegistry(m.deps.Registry))
 	service.RegisterModuleSettingsFunctions(reg, pluginkit.AuthorizationFromRegistry(m.deps.Registry), m.deps.TxMgr)
 	service.RegisterPendingApprovals(reg, pluginkit.AuthorizationFromRegistry(m.deps.Registry), m.deps.TxMgr, m.deps.CRUD)
 }
@@ -84,10 +89,12 @@ func (m *SystemModule) RegisterPublicRoutes(router any) {
 	r := pluginkit.MustChiRouter(router, "system")
 	systemhttp.NewRoutes(pluginkit.AuthorizationFromRegistry(m.deps.Registry)).MountPublic(r)
 	systemhttp.MountWorkspaceExportDownload(r, m.workspaces)
+	systemhttp.MountPrivacyCopyDownload(r, m.privacy)
 }
 
-// RegisterJobs makes the copies owners ask for and, on a server that was told
-// to, erases the workspaces whose time to be restored is over.
+// RegisterJobs makes the copies owners ask for, finishes the erasure of people
+// and, on a server that was told to, erases the workspaces whose time to be
+// restored is over.
 func (m *SystemModule) RegisterJobs(jdeps pluginkit.BackgroundJobDeps, register func(pluginkit.BackgroundJobSpec)) {
 	pool := jdeps.EffectivePool(m.deps.DB)
 	background := workspacedata.New(m.deps.Config, pool, m.deps.TxMgr)
@@ -101,6 +108,14 @@ func (m *SystemModule) RegisterJobs(jdeps pluginkit.BackgroundJobDeps, register 
 						logging.InfraEvent(lockCtx, slog.LevelError, "job.workspace_copies.failed", logging.ErrorAttr(err))
 					}
 				})
+		},
+	})
+	people := personaldata.New(m.deps.Config, pool, m.deps.TxMgr, m.deps.CRUD)
+	register(pluginkit.BackgroundJobSpec{
+		Name: "privacy-erasures",
+		Run: func(ctx context.Context) {
+			jobs.RunPeriodicLocked(ctx, pool, "privacy-erasures", jobs.AdvisoryLockKeyPrivacyErasures, 15*time.Minute,
+				"job.privacy_erasures.loop_started", "job.privacy_erasures.loop_stopped", people.RunDue)
 		},
 	})
 	if !background.ErasureEnabled() {

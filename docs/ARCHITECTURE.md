@@ -187,11 +187,32 @@ Each directory in `backend/internal/modules` is a plugin. It publishes a manifes
 
 - its ID, title, version and default state;
 - the capabilities it provides, requires and uses;
-- its permissions, entities, functions and events.
+- its permissions, entities, functions and events;
+- the personal data in its tables (`PersonalData`), see [Privacy requests](#privacy-requests).
 
 A module never imports another module. When Sales needs stock, it asks for the inventory capability declared in [`plugincaps`](../backend/internal/platform/plugincaps). `Requires` names a capability the module cannot work without, and it must stay inside the suite or the kernel. `Uses` names one that is consumed only while its provider is enabled, which is how suites cooperate without depending on each other. Ports are resolved for each call with the caller's context, so a module turned off for one tenant is off for that tenant only.
 
 Kernel routes and modules that opt in with `MountAtRoot` are served at `/api/v1/<path>`. Others are served under `/api/v1/plugins/<id>`.
+
+### Privacy requests
+
+A customer or a former employee can ask for a copy of their data or to be erased. Neither [`personaldata`](../backend/internal/platform/personaldata), which answers both, nor any module knows another module's tables. Each module declares its own with `PersonalData(...)` in its manifest: which rows belong to the person, which columns hold their name, which are emptied, which hold uploaded files, and what has to be settled before an erasure.
+
+```go
+{
+	Table: "invoices", Of: pluginkit.PersonCustomer, Label: "Invoices",
+	Names: []string{"customer_name"}, Clear: []string{"customer_email"},
+	Document: "invoice_date",
+}
+```
+
+- `Document` names the date of a record the law makes the business keep complete. Its name stays for the years the company set, and a job replaces it after that.
+- `OnlyNamed` marks records about something else that carry the person's name, such as the cashier of a sale. The name is replaced, and the record is not in the person's copy.
+- The amounts of a record are never changed.
+
+`TestPersonalData_InEveryTable` fails when a table points at a customer, an employee or an account, or has a column that looks personal, and no module declares it. It then erases a person from a database with a row in every table and looks for what is left.
+
+The audit log, old revisions of records and queued events are cleaned by one database function, `redact_erased_person`. It accepts only a completed erasure request of the caller's own workspace.
 
 ### HTTP surface
 
