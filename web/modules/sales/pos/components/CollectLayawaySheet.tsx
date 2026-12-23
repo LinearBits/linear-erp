@@ -84,6 +84,7 @@ export function CollectLayawaySheet({
       });
     } catch (err) {
       units.reload();
+      invalidateTillOrders();
       setError(errorText(err, 'The goods were not handed over. Try again.'));
     } finally {
       setBusy(false);

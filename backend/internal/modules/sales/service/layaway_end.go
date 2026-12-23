@@ -3,12 +3,14 @@ package service
 import (
 	"context"
 	"fmt"
+	"maps"
 	"strings"
 
 	"github.com/LinearBits/linear-erp/internal/modules/sales/types"
 	"github.com/LinearBits/linear-erp/internal/pkg/conv"
 	"github.com/LinearBits/linear-erp/internal/pkg/money"
 	"github.com/LinearBits/linear-erp/internal/platform/db"
+	"github.com/LinearBits/linear-erp/internal/platform/docpricing"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
 	"github.com/LinearBits/linear-erp/internal/platform/salessettings"
@@ -24,7 +26,9 @@ func (s *DefaultService) CollectLayaway(ctx context.Context, req types.CollectLa
 		return nil, err
 	}
 	var out *types.CollectLayawayResponse
+	var owing error
 	err = s.withTx(ctx, func(txCtx context.Context, _ db.Tx) error {
+		out, owing = nil, nil
 		if _, _, err := s.tillOf(txCtx, req.RegisterID, req.SessionID); err != nil {
 			return err
 		}
@@ -38,6 +42,10 @@ func (s *DefaultService) CollectLayaway(ctx context.Context, req types.CollectLa
 		var lines []InvoiceSalesOrderLine
 		if layaway.State == types.LayawayOpen {
 			if lines, err = s.collectedLines(txCtx, opened, req); err != nil {
+				return err
+			}
+			// The new total stays on the order, so the till can take the rest.
+			if owing, err = s.retaxLayaway(txCtx, opened); err != nil || owing != nil {
 				return err
 			}
 		}
@@ -62,10 +70,55 @@ func (s *DefaultService) CollectLayaway(ctx context.Context, req types.CollectLa
 		out = &types.CollectLayawayResponse{TillOrder: *view, InvoiceID: invoice.InvoiceID, InvoiceNumber: invoice.InvoiceNumber}
 		return nil
 	})
+	if err == nil {
+		err = owing
+	}
 	if err != nil {
 		return nil, err
 	}
 	return out, nil
+}
+
+// retaxLayaway brings the order's tax up to date. The invoice is taxed on the
+// day the goods are handed over, so a rate that changed while they were set
+// aside would send them out with part of the invoice unpaid. owing says what is
+// left to pay for that reason.
+func (s *DefaultService) retaxLayaway(ctx context.Context, d *depositDocument) (owing, err error) {
+	pricing, err := docpricing.CompanyPricing(ctx, s.Repo(), conv.AsString(d.row["company_id"]), d.currency)
+	if err != nil {
+		return nil, err
+	}
+	if pricing.TaxExempt, err = docpricing.CustomerTaxExempt(ctx, s.Repo(), conv.AsString(d.row["customer_id"])); err != nil {
+		return nil, err
+	}
+	fresh := maps.Clone(d.row)
+	if err := priceSalesDocument(ctx, fresh, pricing, docpricing.CatalogTaxer(s.catalogLookup, s.taxCalc)); err != nil {
+		return nil, err
+	}
+	before, total := d.money("total"), money.Round(conv.ToFloat64(fresh["total"]), d.decimals)
+	if money.ToMinor(total, d.decimals) == money.ToMinor(before, d.decimals) {
+		return nil, nil
+	}
+	if d.row, err = s.Repo().Update(ctx, entitySalesOrder, d.owner.ID, map[string]any{
+		"items": fresh["items"], "subtotal": fresh["subtotal"], "tax_amount": fresh["tax_amount"], "total": fresh["total"],
+	}); err != nil {
+		return nil, err
+	}
+	s.WriteAudit(ctx, "layaway_retaxed", d.owner.ID, map[string]any{"order_number": d.owner.Number, "from": before, "to": total})
+	port, err := s.depositsNeedFinance(ctx)
+	if err != nil {
+		return nil, err
+	}
+	at, err := s.orderDeposits(ctx, port, d)
+	if err != nil || at.LeftToPay <= 0 {
+		return nil, err
+	}
+	if err := port.ApplyToOpenInvoices(ctx, d.owner.ID); err != nil {
+		return nil, err
+	}
+	return apperr.Conflict(fmt.Sprintf("The tax changed while these goods were set aside: they now come to %s %.*f. %s %.*f is left to pay.",
+		at.Currency, d.decimals, total, at.Currency, d.decimals, at.LeftToPay)).
+		WithDetails(map[string]any{"reason": "layaway_unpaid", "left_to_pay": at.LeftToPay}), nil
 }
 
 // collectedLines are everything the order has left to bill, with the units

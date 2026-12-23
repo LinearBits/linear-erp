@@ -9,6 +9,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	reportstypes "github.com/LinearBits/linear-erp/internal/modules/reports/types"
+	"github.com/LinearBits/linear-erp/internal/pkg/conv"
 	"github.com/LinearBits/linear-erp/internal/platform/taxsettings"
 )
 
@@ -56,4 +57,67 @@ func TestVatReturnAfterARefundOfSeveralDeposits(t *testing.T) {
 	f.wantVat("held again", 60, 6)
 	f.run("bill it", "invoiceSalesOrder", m{"sales_order_id": order})
 	f.wantVat("billed", 100, 10)
+}
+
+// The tax rate changes while goods that are already paid for are set aside. The
+// invoice carries the new tax, so the goods stay until the rest is paid; after a
+// lower rate what is over is still held, to give back.
+func TestLayawayCollectedAfterTheRateChanged(t *testing.T) {
+	f := newLayawayFixture(t, "RateChange")
+	till := f.cashierTill
+	rule := f.vat(10)
+	order := f.setAside("set aside", m{"total": 110, "amount": 110})
+	f.exec(`UPDATE tax_rules SET rate = 20 WHERE id = $1`, rule)
+	till.refused("collect", "collectLayaway", f.atTill(order, nil), "they now come to USD 120.00. USD 10.00 is left to pay")
+	till.refused("collect again", "collectLayaway", f.atTill(order, nil), "10.00 is left to pay")
+	f.wantStock("still here", f.lamp, 8, 4)
+	f.wantMoney("10 to pay", order, 110, 0, "partially_paid")
+	till.take("the rest", order, 10, till.till(nil))
+	out := till.run("collect", "collectLayaway", f.atTill(order, nil))
+	status, paid, due := f.invoiceState(out["invoice_id"])
+	require.Equal(t, []any{"paid", 120.0, 0.0}, []any{status, paid, due})
+	f.wantMoney("collected", order, 0, 120, "paid")
+
+	lower := f.setAside("another", m{"total": 120, "amount": 120})
+	f.exec(`UPDATE tax_rules SET rate = 10 WHERE id = $1`, rule)
+	out = till.run("collect", "collectLayaway", f.atTill(lower, nil))
+	status, paid, due = f.invoiceState(out["invoice_id"])
+	require.Equal(t, []any{"paid", 110.0, 0.0}, []any{status, paid, due})
+	f.wantMoney("10 over", lower, 10, 110, "paid")
+	f.run("10 back", "refundOrderDeposit", m{"sales_order_id": lower, "payment_method": "cash", "register_id": f.register, "session_id": f.session, "idempotency_key": uuid.NewString()})
+	f.wantMoney("settled", lower, 0, 110, "paid")
+	require.Equal(t, 230.0, f.drawer())
+}
+
+// An invoice that a deposit pays as it is issued earns the salesperson's
+// commission like any paid invoice, and loses it when that money is taken back.
+func TestCommissionOnAnInvoicePaidByItsDeposit(t *testing.T) {
+	c := newCommissionFlow(t)
+	f := withDeposits(c.tradeFixture)
+	c.rule(m{"rate_percent": 10, "earn_on": "paid"})
+	order := f.order(true, m{"sales_rep_id": c.seller}, orderLine(c.bolt, 10, 10))
+	first := f.take("60", order, 60, nil)
+	rest := f.take("40", order, 40, nil)
+	invoice := conv.AsString(f.run("bill", "invoiceSalesOrder", m{"sales_order_id": order})["invoice_id"])
+	c.want("paid as issued", invoice, "invoice pending 10")
+	f.void("void a deposit", rest["deposit"].(m)["id"])
+	t.Log(f.invoiceState(invoice))
+	c.want("not paid any more", invoice, "invoice voided 10")
+	f.voidInvoice(invoice)
+	c.want("cancelled", invoice, "invoice voided 10")
+	invoice = conv.AsString(f.run("bill again", "invoiceSalesOrder", m{"sales_order_id": order})["invoice_id"])
+	c.want("billed again, 60 paid", invoice)
+	c.receipt(invoice, 40)
+	c.want("the rest paid on the invoice", invoice, "invoice pending 10")
+	f.void("void the first deposit", first["deposit"].(m)["id"])
+	c.want("60 owed", invoice, "invoice voided 10")
+}
+
+func TestCommissionOnALayaway(t *testing.T) {
+	c := newCommissionFlow(t)
+	f := withLayaways(withDeposits(c.tradeFixture))
+	c.rule(m{"rate_percent": 10, "earn_on": "paid"})
+	order := f.setAside("set aside", m{"amount": 100})
+	out := f.cashierTill.run("collect", "collectLayaway", f.atTill(order, nil))
+	c.want("collected", conv.AsString(out["invoice_id"]), "invoice pending 10")
 }
