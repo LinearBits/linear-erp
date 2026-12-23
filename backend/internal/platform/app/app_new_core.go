@@ -42,6 +42,7 @@ type applicationBootCore struct {
 type coreBootOptions struct {
 	SessionResolver    platformhttp.SessionClaimsResolver
 	ExternalMailSender platformemail.ExternalSendFunc
+	ExternalFileMailer platformemail.ExternalFilesFunc
 	Embedded           bool
 }
 

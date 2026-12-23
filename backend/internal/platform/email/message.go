@@ -34,6 +34,10 @@ type Message struct {
 	Text    string
 
 	Attachments []Attachment
+
+	// IdempotencyKey names this email: asked for again, a provider that keeps
+	// such keys does not send it twice.
+	IdempotencyKey string
 }
 
 // Attachment is a file sent with a Message.

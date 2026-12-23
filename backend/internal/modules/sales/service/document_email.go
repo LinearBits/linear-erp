@@ -4,7 +4,6 @@ import (
 	"context"
 	"log/slog"
 	"strings"
-	"time"
 
 	"github.com/LinearBits/linear-erp/internal/pkg/conv"
 	"github.com/LinearBits/linear-erp/internal/platform/crud"
@@ -37,14 +36,10 @@ type EmailSalesDocumentResponse struct {
 	DocumentStatus string `json:"document_status"`
 }
 
-// EmailSalesDocument renders the document as HTML and sends it. Emailing a
+// EmailSalesDocument sends the document as an email with its PDF. Emailing a
 // draft quotation is sending it: the quotation becomes sent once the mail has
 // gone (when the caller may edit quotations), so a failed send changes
 // nothing. A draft invoice has no number yet and is not sent.
-//
-// The mail goes out between two short transactions, never inside one: a slow
-// mail server used to hold the document's row lock (and a pooled connection)
-// for the whole send, so a payment or a confirmation of it waited.
 func (s *DefaultService) EmailSalesDocument(ctx context.Context, req EmailSalesDocumentRequest) (*EmailSalesDocumentResponse, error) {
 	id := strings.TrimSpace(req.ID)
 	if strings.TrimSpace(req.Document) == "statement" {
@@ -70,11 +65,41 @@ func (s *DefaultService) EmailSalesDocument(ctx context.Context, req EmailSalesD
 	if s.mailer == nil || !s.mailer.Available() {
 		return nil, apperr.NotImplemented("Email delivery is not configured")
 	}
-	out := &EmailSalesDocumentResponse{Status: "sent"}
-	var subject, html string
-	var sentRevision time.Time
-	sendsDraftQuotation := false
-	// The document as it stands under its row lock: checked and rendered.
+	letter, err := s.draftDocumentEmail(ctx, doc, id, req.To)
+	if err != nil {
+		return nil, err
+	}
+	if doc.entity == "Invoice" {
+		err = s.sendInvoiceByHand(ctx, letter)
+	} else {
+		err = s.sendDocumentEmail(ctx, letter, "")
+	}
+	if err != nil {
+		return nil, err
+	}
+	out := &EmailSalesDocumentResponse{Status: "sent", To: letter.to, Number: letter.paper.Number, DocumentStatus: letter.status()}
+	if doc.entity == entityQuotation && out.DocumentStatus == quotationDraft {
+		s.markQuotationSent(ctx, letter, out)
+	}
+	return out, nil
+}
+
+// documentEmail is a document ready to send: as it stood under its row lock,
+// checked and rendered.
+type documentEmail struct {
+	kind              paperKind
+	row               map[string]any
+	paper             *paper
+	to, subject, html string
+}
+
+func (l *documentEmail) id() string     { return conv.AsString(l.row["id"]) }
+func (l *documentEmail) status() string { return strings.ToLower(conv.AsString(l.row["status"])) }
+
+// draftDocumentEmail reads the document under its row lock, checks that it may
+// be sent and renders its email. to defaults to the customer's address.
+func (s *DefaultService) draftDocumentEmail(ctx context.Context, doc paperKind, id, to string) (*documentEmail, error) {
+	out := &documentEmail{kind: doc}
 	err := s.withTx(ctx, func(txCtx context.Context, _ db.Tx) error {
 		port := s.Repo()
 		locked, _, err := port.ListForUpdate(txCtx, doc.entity, map[string]any{"id": id}, 1, 0)
@@ -84,9 +109,9 @@ func (s *DefaultService) EmailSalesDocument(ctx context.Context, req EmailSalesD
 		if len(locked) == 0 {
 			return apperr.NotFound(doc.entity, id)
 		}
-		row := locked[0]
-		status := strings.ToLower(conv.AsString(row["status"]))
-		if err := checkSalesDocument(doc, row); err != nil {
+		out.row = locked[0]
+		status := out.status()
+		if err := checkSalesDocument(doc, out.row); err != nil {
 			return err
 		}
 		if doc.entity == "Invoice" && status == "draft" {
@@ -100,49 +125,67 @@ func (s *DefaultService) EmailSalesDocument(ctx context.Context, req EmailSalesD
 				return apperr.Conflict("the quotation's validity period has ended")
 			}
 			if status == quotationDraft {
-				if err := checkQuotationReady(txCtx, port, row, s.deps.Now(txCtx)); err != nil {
+				if err := checkQuotationReady(txCtx, port, out.row, s.deps.Now(txCtx)); err != nil {
 					return err
 				}
 			}
 		}
-		to := strings.TrimSpace(req.To)
-		if to == "" {
-			to, err = s.customerEmail(txCtx, conv.AsString(row["customer_id"]))
+		if to = strings.TrimSpace(to); to == "" {
+			to, err = s.customerEmail(txCtx, conv.AsString(out.row["customer_id"]))
 			if err != nil {
 				return err
 			}
 		}
-		if to, err = receiptRecipient(to); err != nil {
+		if out.to, err = receiptRecipient(to); err != nil {
 			return err
 		}
-		p, err := s.paperOf(txCtx, doc, row)
-		if err != nil {
+		if out.paper, err = s.paperOf(txCtx, doc, out.row); err != nil {
 			return err
 		}
 		// Emailing a draft quotation is sending it.
-		p.Mark = ""
-		if html, err = p.HTML(documents.Email{Totals: p.settled}); err != nil {
-			return err
+		out.paper.Mark = ""
+		out.subject = strings.TrimSpace(out.paper.Title + " " + out.paper.Number)
+		if out.paper.Seller.Name != "" {
+			out.subject = out.paper.Seller.Name + ": " + out.subject
 		}
-		out.To, out.Number, out.DocumentStatus = to, p.Number, status
-		subject = strings.TrimSpace(p.Title + " " + p.Number)
-		sendsDraftQuotation = doc.entity == entityQuotation && status == quotationDraft
-		sentRevision = conv.ToTime(row["updated_at"])
-		return nil
+		out.html, err = out.paper.HTML(documents.Email{Totals: out.paper.settled})
+		return err
 	})
 	if err != nil {
 		return nil, err
 	}
-	if err := s.mailer.SendRaw(ctx, out.To, subject, html); err != nil {
+	return out, nil
+}
+
+// sendDocumentEmail sends the email with the document's PDF. key names the
+// email, so that asking for the same one again does not send it twice.
+//
+// The mail goes out between two short transactions, never inside one: a slow
+// mail server used to hold the document's row lock (and a pooled connection)
+// for the whole send, so a payment or a confirmation of it waited.
+func (s *DefaultService) sendDocumentEmail(ctx context.Context, letter *documentEmail, key string) error {
+	pdf, err := s.paperFile(ctx, letter.kind, letter.row, letter.paper)
+	if err != nil {
+		return err
+	}
+	if err := s.mailer.SendWithFiles(ctx, letter.to, letter.subject, letter.html, key, pdf.Attachment()); err != nil {
 		logging.InfraEvent(ctx, slog.LevelError, "sales.document.email_failed",
-			slog.String("document", req.Document), slog.String("id", id), logging.ErrorAttr(err))
-		return nil, apperr.Internal("email delivery failed", err)
+			slog.String("document", letter.kind.title), slog.String("id", letter.id()), logging.ErrorAttr(err))
+		return apperr.Internal("email delivery failed", err)
 	}
-	if !sendsDraftQuotation {
-		return out, nil
+	if letter.kind.entity == "Invoice" {
+		s.keepSentInvoice(context.WithoutCancel(ctx), letter.id(), pdf)
 	}
-	// The quotation went out: it is sent, unless someone moved it on meanwhile.
-	err = s.withTx(ctx, func(txCtx context.Context, _ db.Tx) error {
+	return nil
+}
+
+// markQuotationSent moves the draft quotation that went out to sent, unless
+// someone moved it on meanwhile. The customer has it either way: a status that
+// cannot move is logged rather than failing a send that happened, because a
+// retry would mail it twice.
+func (s *DefaultService) markQuotationSent(ctx context.Context, letter *documentEmail, out *EmailSalesDocumentResponse) {
+	id, revision := letter.id(), conv.ToTime(letter.row["updated_at"])
+	err := s.withTx(ctx, func(txCtx context.Context, _ db.Tx) error {
 		port := s.Repo()
 		locked, _, err := port.ListForUpdate(txCtx, entityQuotation, map[string]any{"id": id}, 1, 0)
 		if err != nil || len(locked) == 0 {
@@ -153,7 +196,7 @@ func (s *DefaultService) EmailSalesDocument(ctx context.Context, req EmailSalesD
 			out.DocumentStatus = status
 			return nil
 		}
-		if !conv.ToTime(row["updated_at"]).Equal(sentRevision) {
+		if !conv.ToTime(row["updated_at"]).Equal(revision) {
 			return nil
 		}
 		sent, err := port.Update(txCtx, entityQuotation, id, map[string]any{"status": "sent"})
@@ -167,13 +210,9 @@ func (s *DefaultService) EmailSalesDocument(ctx context.Context, req EmailSalesD
 		return nil
 	})
 	if err != nil {
-		// The customer has the quotation; only its status did not move. Say
-		// so in the log and answer with the status it still has rather than
-		// fail a send that happened (a retry would mail it twice).
 		logging.InfraEvent(ctx, slog.LevelError, "sales.document.email_status_failed",
-			slog.String("document", req.Document), slog.String("id", id), logging.ErrorAttr(err))
+			slog.String("document", letter.kind.title), slog.String("id", id), logging.ErrorAttr(err))
 	}
-	return out, nil
 }
 
 func (s *DefaultService) customerEmail(ctx context.Context, customerID string) (string, error) {

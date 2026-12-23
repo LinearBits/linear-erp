@@ -208,6 +208,13 @@ func RegisterFunctions(registry *functions.Registry, svc Service) {
 		)
 		functions.RegisterTyped(
 			registry,
+			"getInvoiceEmail",
+			def.GetInvoiceEmail,
+			functions.WithPermission("invoice", plugincaps.ActionView),
+			functions.WithReadOnly(),
+		)
+		functions.RegisterTyped(
+			registry,
 			"getCustomerStatement",
 			def.GetCustomerStatement,
 			functions.WithPermission("invoice", plugincaps.ActionView),

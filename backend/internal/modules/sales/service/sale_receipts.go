@@ -13,6 +13,7 @@ import (
 	"github.com/LinearBits/linear-erp/internal/pkg/templateengine"
 	"github.com/LinearBits/linear-erp/internal/platform/crud"
 	"github.com/LinearBits/linear-erp/internal/platform/db"
+	"github.com/LinearBits/linear-erp/internal/platform/email"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/logging"
 	"github.com/LinearBits/linear-erp/internal/platform/observability"
@@ -32,10 +33,11 @@ const (
 	receiptFormatEmail = "email"
 )
 
-// receiptMailer sends a rendered receipt (the shared email service).
+// receiptMailer sends a rendered receipt or document (the shared email service).
 type receiptMailer interface {
 	Available() bool
 	SendRaw(ctx context.Context, to, subject, htmlBody string) error
+	SendWithFiles(ctx context.Context, to, subject, htmlBody, key string, files ...email.Attachment) error
 }
 
 // SaleReceiptRequest names the sale whose receipt is shown or printed.

@@ -9,6 +9,7 @@ import (
 	"github.com/LinearBits/linear-erp/internal/pkg/validate"
 	"github.com/LinearBits/linear-erp/internal/platform/entityplugin"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
+	"github.com/LinearBits/linear-erp/internal/platform/salessettings"
 )
 
 var customerSubscriptionStatuses = []string{"pending", "active", "paused", "overdue", "cancelled"}
@@ -44,6 +45,9 @@ func NormalizeCustomerSubscriptionCreate(_ context.Context, data map[string]any)
 	if err := normalizeSubscriptionCurrency(data, false); err != nil {
 		return err
 	}
+	if err := normalizeSubscriptionInvoicing(data); err != nil {
+		return err
+	}
 	if err := entityplugin.NormalizeStatusRule(data, entityplugin.StatusRule{Allowed: customerSubscriptionStatuses, Default: "pending", Message: "invalid customer subscription status"}, false); err != nil {
 		return err
 	}
@@ -71,6 +75,9 @@ func NormalizeCustomerSubscriptionUpdate(_ context.Context, data map[string]any)
 		return err
 	}
 	if err := normalizeSubscriptionCurrency(data, true); err != nil {
+		return err
+	}
+	if err := normalizeSubscriptionInvoicing(data); err != nil {
 		return err
 	}
 	return entityplugin.NormalizeStatusRule(data, entityplugin.StatusRule{Allowed: customerSubscriptionStatuses, Default: "", Message: "invalid customer subscription status"}, true)
@@ -108,6 +115,34 @@ func NormalizeSubscriptionPlanUpdate(_ context.Context, data map[string]any) err
 		return err
 	}
 	return entityplugin.NormalizeStatusRule(data, entityplugin.StatusRule{Allowed: subscriptionPlanStatuses, Default: "", Message: "invalid subscription plan status"}, true)
+}
+
+// normalizeSubscriptionInvoicing checks how the subscription's invoices fall
+// due and whether they are emailed. Blank terms mean due on the day of issue,
+// and no choice about email follows the company's setting.
+func normalizeSubscriptionInvoicing(data map[string]any) error {
+	if raw, given := data["payment_terms"]; given {
+		terms := strings.TrimSpace(conv.AsString(raw))
+		if terms != "" && !salessettings.IsPaymentTerms(terms) {
+			return apperr.Validation("payment terms must be on receipt or a number of days from the list")
+		}
+		data["payment_terms"] = terms
+		if terms == "" {
+			data["payment_terms"] = nil
+		}
+	}
+	if raw, given := data["email_invoices"]; given {
+		choice := strings.ToLower(strings.TrimSpace(conv.AsString(raw)))
+		switch choice {
+		case "":
+			choice = "company"
+		case "company", "yes", "no":
+		default:
+			return apperr.Validation("email_invoices must be company, yes or no")
+		}
+		data["email_invoices"] = choice
+	}
+	return nil
 }
 
 func normalizePlanPrices(data map[string]any) error {

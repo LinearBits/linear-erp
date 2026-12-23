@@ -1,9 +1,10 @@
 import { LayoutDashboard, Repeat } from 'lucide-react';
 import { defineEntitySurface, type ErpFormPreset } from '@erp/kit/entity';
 import { ISO_CURRENCY_OPTIONS } from '@erp/kit/formDefaults';
+import { CUSTOMER_PAYMENT_TERMS } from '@erp/kit/paymentTerms';
 import { defineModule } from '@linearbits/sdk';
 import { SUBSCRIPTION_ACTIONS } from './actions';
-import { BILLING_CYCLES, SUBSCRIPTION_STATUSES } from './statuses';
+import { BILLING_CYCLES, EMAIL_INVOICES, SUBSCRIPTION_STATUSES } from './statuses';
 
 const PLAN_PRESETS: readonly ErpFormPreset[] = [
   {
@@ -151,6 +152,23 @@ export default defineModule({
           defaultFrom: 'companyCurrency',
           suggestions: ISO_CURRENCY_OPTIONS,
           hint: 'Blank uses the company currency.',
+        },
+        {
+          key: 'payment_terms',
+          label: 'Payment terms',
+          type: 'enum',
+          column: false,
+          options: CUSTOMER_PAYMENT_TERMS,
+          hint: 'When its invoices fall due. Blank: on the day they are issued.',
+        },
+        {
+          key: 'email_invoices',
+          label: 'Email its invoices',
+          type: 'enum',
+          column: false,
+          defaultValue: 'company',
+          options: EMAIL_INVOICES,
+          hint: 'Each new invoice goes to the customer’s email address with its PDF, once.',
         },
         {
           key: 'current_period_end',

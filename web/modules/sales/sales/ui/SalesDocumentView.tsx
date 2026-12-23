@@ -1,17 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Banknote, FileMinus, FileText, Mail, Printer } from 'lucide-react';
+import { Banknote, FileMinus, FileText, Printer } from 'lucide-react';
 import { Btn, chromeText, cn, EmptyState, Field, Skeleton, useToast } from '@linearbits/sdk/ui';
 import { erpModulePath } from '@erp/erpPaths';
 import { localIsoDay } from '@erp/kit/days';
 import { coerceFormValue, type ErpEntityAction } from '@erp/kit/entity';
 import { formatMoney } from '@erp/kit/format';
-import {
-  callErpFunction,
-  fetchEntitiesById,
-  getEntity,
-  listEntities,
-} from '@erp-platform/api/client';
+import { fetchEntitiesById, getEntity, listEntities } from '@erp-platform/api/client';
 import { invalidateErpResources } from '@erp-platform/api/useErpResource';
 import { useReviewResource } from '@erp/components/useReviewResource';
 import { useErpCan, useErpCompany, useErpCurrency } from '@erp/hooks/useErpSession';
@@ -48,6 +43,7 @@ import { creditNoteBlock } from '../lib/creditNote';
 import { linkQueries, type LinkQuery } from '../lib/documentLinks';
 import { errorText, withArticle } from '../lib/format';
 import { DocumentInspector, type LinkedGroup } from './DocumentInspector';
+import { EmailDocumentButton } from './EmailDocument';
 import { CreditNoteSheet } from './CreditNoteSheet';
 import { IssueInvoiceSheet } from './IssueInvoiceSheet';
 import { PartInvoiceSheet } from './PartInvoiceSheet';
@@ -150,8 +146,6 @@ function DocumentScreen({
   const [pendingStep, setPending] = useState<ErpEntityAction | null>(null);
   const [actionValue, setActionValue] = useState<string | boolean>('');
   const [actionError, setActionError] = useState<string | null>(null);
-  const [emailing, setEmailing] = useState(false);
-  const [confirmEmail, setConfirmEmail] = useState(false);
   const [running, setRunning] = useState<string | null>(null);
   const [crediting, setCrediting] = useState(false);
   const [invoicingPart, setInvoicingPart] = useState<'part' | 'all' | null>(null);
@@ -230,7 +224,6 @@ function DocumentScreen({
     if (!canCredit && crediting) setCrediting(false);
     if (!canInvoicePart && invoicingPart) setInvoicingPart(null);
     if (!shipsTracked && issuing) setIssuing(false);
-    if (!mayEmail && confirmEmail) setConfirmEmail(false);
   }, [
     pendingStep,
     pending,
@@ -240,8 +233,6 @@ function DocumentScreen({
     invoicingPart,
     shipsTracked,
     issuing,
-    mayEmail,
-    confirmEmail,
   ]);
 
   if (!record || !status) {
@@ -320,24 +311,6 @@ function DocumentScreen({
     else void run(action);
   };
 
-  const email = async () => {
-    if (!mayEmail || emailing) return;
-    setEmailing(true);
-    try {
-      const result = await callErpFunction<{ to?: string } | null>('emailSalesDocument', {
-        document: spec.emailDocument,
-        id,
-      });
-      toast.push(result?.to ? `Sent to ${result.to}` : 'Sent to the customer', 'success');
-      setConfirmEmail(false);
-      invalidateErpResources(`entity:${spec.entity}:`);
-    } catch (err) {
-      toast.push(errorText(err, 'The email was not sent.'), 'error');
-    } finally {
-      setEmailing(false);
-    }
-  };
-
   return (
     <ErpPage
       icon={FileText}
@@ -361,16 +334,7 @@ function DocumentScreen({
             recordLabel={title}
             record={record}
           />
-          {mayEmail && (
-            <Btn
-              variant="ghost"
-              icon={<Mail className="size-3.5" />}
-              disabled={emailing}
-              onClick={() => setConfirmEmail(true)}
-            >
-              Email
-            </Btn>
-          )}
+          {mayEmail && <EmailDocumentButton spec={spec} id={id} draft={status.value === 'draft'} />}
           {canPay && (
             <ButtonLink
               to={recordPaymentPath(record, payment.balance)}
@@ -575,20 +539,6 @@ function DocumentScreen({
         busy={busy}
         onConfirm={() => pending && void run(pending)}
         onClose={() => setPending(null)}
-      />
-      <ConfirmDialog
-        open={mayEmail && confirmEmail}
-        title={`Email this ${spec.title.toLowerCase()}?`}
-        body={
-          spec.kind === 'quotation' && status.value === 'draft'
-            ? 'Sends it to the customer’s email address on file, and marks the quotation as sent.'
-            : 'Sends it to the customer’s email address on file.'
-        }
-        confirmLabel="Send"
-        tone="primary"
-        busy={emailing}
-        onConfirm={() => void email()}
-        onClose={() => setConfirmEmail(false)}
       />
     </ErpPage>
   );

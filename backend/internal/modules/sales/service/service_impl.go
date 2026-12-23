@@ -55,6 +55,9 @@ type DefaultService struct {
 	// receiptEngine renders the shared standard receipt; mailer sends it.
 	receiptEngine templateengine.Engine
 	mailer        receiptMailer
+	// invoiceEmails keeps where each invoice's email stands; nil without a
+	// database.
+	invoiceEmails *salesrepo.InvoiceEmails
 	// records opens the document a PDF is asked of; logos reads the logo on it.
 	records *entityaccess.Service
 	logos   *documents.Logos
@@ -146,6 +149,7 @@ func newService(deps pluginkit.ServiceDeps, salesRepo saleStore) *DefaultService
 		receiptEngine:    templateengine.NewHandlebarsEngine(templateengine.NewPartialRegistry()),
 		records:          entityaccess.FromDeps(deps),
 		logos:            documents.NewLogos(deps.Config),
+		invoiceEmails:    salesrepo.NewInvoiceEmails(deps.DB, deps.TxMgr),
 	}
 	if deps.EmailSvc != nil {
 		svc.mailer = deps.EmailSvc

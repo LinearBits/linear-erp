@@ -13,6 +13,7 @@ import (
 	"github.com/LinearBits/linear-erp/internal/pkg/companyday"
 	"github.com/LinearBits/linear-erp/internal/pkg/conv"
 	"github.com/LinearBits/linear-erp/internal/pkg/postal"
+	"github.com/LinearBits/linear-erp/internal/platform/email"
 )
 
 // ContentType is the media type of a rendered PDF.
@@ -204,6 +205,11 @@ type File struct {
 	Name        string `json:"file_name"`
 	ContentType string `json:"content_type"`
 	Content     []byte `json:"content"`
+}
+
+// Attachment is the file as sent with an email.
+func (f *File) Attachment() email.Attachment {
+	return email.Attachment{Filename: f.Name, ContentType: f.ContentType, Content: f.Content}
 }
 
 // File draws the document as a PDF under its own name.

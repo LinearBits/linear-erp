@@ -58,6 +58,21 @@ func (m *SalesModule) RegisterJobs(jdeps pluginkit.BackgroundJobDeps, register f
 			},
 		})
 	}
+	if sender, ok := any(m.svc).(service.QueuedInvoiceSender); ok && pool != nil {
+		register(pluginkit.BackgroundJobSpec{
+			Name: "invoice-emails",
+			Run: func(ctx context.Context) {
+				// Sends what subscriptions and recurring invoices queued, every minute on one replica.
+				jobs.RunPeriodicLocked(ctx, pool, "invoice-emails", jobs.AdvisoryLockKeyInvoiceEmails, time.Minute,
+					"job.invoice_emails.loop_started", "job.invoice_emails.loop_stopped",
+					func(lockCtx context.Context) {
+						if err := service.SendQueuedInvoices(lockCtx, pool, sender, m.deps.IsPluginEnabled); err != nil {
+							logging.InfraEvent(lockCtx, slog.LevelWarn, "job.invoice_emails.failed", logging.ErrorAttr(err))
+						}
+					})
+			},
+		})
+	}
 }
 
 func (m *SalesModule) RegisterFunctions(registry any) {
@@ -81,5 +96,6 @@ func (m *SalesModule) RegisterCapabilities(registry pluginkit.ServiceRegistry, e
 		pluginkit.BindCapability(plugincaps.CapSalesLookup, salesLookupPort),
 		pluginkit.BindCapability(plugincaps.CapSalesCheckout, NewCheckoutPort(m.svc)),
 		pluginkit.BindCapability(plugincaps.CapSalesReporting, salesrepo.NewReportingPort(m.deps.DB)),
+		pluginkit.BindCapability(plugincaps.CapInvoiceEmails, service.NewInvoiceEmailQueue(m.deps.DB, m.deps.TxMgr)),
 	)
 }

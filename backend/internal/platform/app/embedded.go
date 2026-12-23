@@ -27,6 +27,9 @@ type EmbeddedDeps struct {
 	SharedDBPool       *pgxpool.Pool
 	SessionResolver    platformhttp.SessionClaimsResolver
 	ExternalMailSender platformemail.ExternalSendFunc
+	// ExternalFileMailer sends an email with files. Nil when the host's mail
+	// transport cannot carry them.
+	ExternalFileMailer platformemail.ExternalFilesFunc
 	DomainEventHook    func(ctx context.Context, event events.Event)
 	ErrorReporter      observability.HostReporter
 }
@@ -83,6 +86,7 @@ func NewEmbeddedWithDeps(ctx context.Context, cfg platformcfg.Config, edeps Embe
 	core, err := wireApplicationBootCoreWithOptions(cfg, infra, coreBootOptions{
 		SessionResolver:    edeps.SessionResolver,
 		ExternalMailSender: edeps.ExternalMailSender,
+		ExternalFileMailer: edeps.ExternalFileMailer,
 		Embedded:           true,
 	})
 	if err != nil {

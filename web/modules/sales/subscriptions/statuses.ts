@@ -14,3 +14,9 @@ export const BILLING_CYCLES: readonly ErpFieldOption[] = [
   { value: 'quarterly', label: 'Quarterly' },
   { value: 'annually', label: 'Annually' },
 ];
+
+export const EMAIL_INVOICES: readonly ErpFieldOption[] = [
+  { value: 'company', label: 'As the company’s finance settings say' },
+  { value: 'yes', label: 'Yes' },
+  { value: 'no', label: 'No' },
+];

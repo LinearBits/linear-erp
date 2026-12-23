@@ -67,6 +67,8 @@ type pdfFlow struct {
 	deps              pluginkit.ServiceDeps
 	fns               http.Handler
 	files             plugincaps.AttachmentsPort
+	sales             salesservice.Service
+	mail              *mailbox
 	tenantID, company string
 }
 
@@ -74,7 +76,7 @@ func newPDFFlow(t *testing.T) *pdfFlow {
 	t.Helper()
 	ctx, cancel := context.WithTimeout(context.Background(), 90*time.Second)
 	t.Cleanup(cancel)
-	f := &pdfFlow{t: t, ctx: ctx, owner: testutil.OpenIntegrationPool(t, ctx), tenantID: uuid.NewString(), company: uuid.NewString()}
+	f := &pdfFlow{t: t, ctx: ctx, owner: testutil.OpenIntegrationPool(t, ctx), tenantID: uuid.NewString(), company: uuid.NewString(), mail: &mailbox{}}
 	testutil.SeedIntegrationTenantAndCompany(ctx, t, f.owner, f.tenantID, f.company, "Nile", "Nile")
 	f.exec(`UPDATE companies SET legal_name = 'Nile Trading LLC', tax_id = 'TAX-9', currency = 'EGP' WHERE id = $1`, f.company)
 	pool := testutil.OpenIntegrationRLSDBPool(t, ctx)
@@ -86,6 +88,7 @@ func newPDFFlow(t *testing.T) *pdfFlow {
 	cfg.StorageProvider, cfg.FileUploadDir = "local", t.TempDir()
 	f.deps = depstest.Complete(pluginkit.ServiceDeps{
 		Config: cfg, CRUD: port, Registry: registry, TxMgr: typedrepo.NewTxManager(pool), DB: pool, Outbox: outbox.NewPostgresOutbox(pool),
+		EmailSvc: f.mail.service(),
 	})
 	prior := crud.DefaultRegistry()
 	crud.SetDefaultRegistryForTest(crud.NewServiceRegistry())
@@ -94,9 +97,11 @@ func newPDFFlow(t *testing.T) *pdfFlow {
 	var err error
 	f.files, _, err = pluginkit.ResolveOptional(ctx, registry, pluginkit.AttachmentsCapability)
 	require.NoError(t, err)
+	registry.Register(plugincaps.CapCustomerLookup, plugincaps.NewCRUDCustomerLookup(port))
 	registry.Register(plugincaps.CapFinanceReceivables, finance.NewFinanceReceivablesPort(financeservice.NewService(f.deps, financerepo.NewRepository(pool))))
 	registered := functions.NewRegistry()
-	salesservice.RegisterFunctions(registered, salesservice.NewService(f.deps))
+	f.sales = salesservice.NewService(f.deps)
+	salesservice.RegisterFunctions(registered, f.sales)
 	orders := purchasingservice.NewService(f.deps)
 	rfqs, _ := purchasingservice.NewRFQServices(f.deps)
 	purchasing.NewModule(f.deps, purchasingservice.NewDomain(f.deps, purchasingrepo.NewRepository(pool), orders, rfqs)).RegisterFunctions(registered)

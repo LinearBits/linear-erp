@@ -45,6 +45,7 @@ func AllCapabilityVersions() []CapabilityVersion {
 		CapPOSSessionOps,
 		CapAuthorization,
 		CapAttachments,
+		CapInvoiceEmails,
 		CapUserLookup,
 		CapUserWrite,
 		CapPOSLookup,

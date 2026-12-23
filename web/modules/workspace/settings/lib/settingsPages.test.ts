@@ -58,6 +58,7 @@ describe('finance settings', () => {
       documentCurrencies: ['USD', 'EUR'],
       budgetEnforcement: 'block',
       subscriptionGraceDays: 7,
+      subscriptionEmailInvoices: false,
     });
     expect(readFinanceForm({}).documentCurrencies).toContain('EGP');
     expect(readFinanceForm({}).billTerms).toBe('net_30');
@@ -75,7 +76,11 @@ describe('finance settings', () => {
     const form = readFinanceForm(company);
     const update = buildFinanceUpdate(
       company,
-      { ...form, documentCurrencies: ['EGP', 'usd', 'JPY'] },
+      {
+        ...form,
+        documentCurrencies: ['EGP', 'usd', 'JPY'],
+        subscriptionEmailInvoices: true,
+      },
       'egp',
     );
     expect(update['fiscal_year_start']).toBe(7);
@@ -85,6 +90,7 @@ describe('finance settings', () => {
       document_currencies: ['USD', 'JPY'],
       aging_buckets: [30, 60],
       default_bill_terms: 'net_60',
+      subscription_email_invoices: true,
     });
     expect(readCompanySettings({ settings: 'not json' })).toEqual({});
   });

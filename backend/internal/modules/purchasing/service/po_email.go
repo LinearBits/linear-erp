@@ -11,6 +11,7 @@ import (
 	"github.com/LinearBits/linear-erp/internal/pkg/conv"
 	"github.com/LinearBits/linear-erp/internal/platform/crud"
 	"github.com/LinearBits/linear-erp/internal/platform/documents"
+	"github.com/LinearBits/linear-erp/internal/platform/email"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/logging"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
@@ -34,7 +35,7 @@ type EmailPurchaseOrderResponse struct {
 // poMailer is the transactional mail sender (deps.EmailSvc).
 type poMailer interface {
 	Available() bool
-	SendRaw(ctx context.Context, to, subject, htmlBody string) error
+	SendWithFiles(ctx context.Context, to, subject, htmlBody, key string, files ...email.Attachment) error
 }
 
 // emailableOrderStatuses are the orders a supplier may receive: approved ones
@@ -123,9 +124,13 @@ func (s *DomainService) emailLockedOrder(ctx context.Context, po map[string]any,
 	if err != nil {
 		return nil, err
 	}
-	paper := purchaseOrderPaper(po, items, company, supplier)
+	paper := s.orderPaper(ctx, po, items, company, supplier)
 	number := paper.Number
 	html, err := paper.HTML(documents.Email{})
+	if err != nil {
+		return nil, err
+	}
+	pdf, err := paper.File()
 	if err != nil {
 		return nil, err
 	}
@@ -137,7 +142,7 @@ func (s *DomainService) emailLockedOrder(ctx context.Context, po map[string]any,
 	if lastTo, lastAt := lastOrderEmail(po); lastTo == addr.Address && now.Sub(lastAt) < poEmailRepeatWindow && now.Sub(lastAt) >= 0 {
 		return &EmailPurchaseOrderResponse{To: addr.Address, Number: number, Status: status}, nil
 	}
-	if err := mailer.SendRaw(ctx, addr.Address, "Purchase order "+number+" from "+conv.AsString(company["name"]), html); err != nil {
+	if err := mailer.SendWithFiles(ctx, addr.Address, "Purchase order "+number+" from "+conv.AsString(company["name"]), html, "", pdf.Attachment()); err != nil {
 		logging.InfraEvent(ctx, slog.LevelError, "purchasing.po.email_failed", slog.String("id", id), logging.ErrorAttr(err))
 		return nil, apperr.Internal("email delivery failed", err)
 	}

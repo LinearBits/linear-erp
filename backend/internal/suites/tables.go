@@ -75,6 +75,7 @@ var tableOwners = map[string]string{
 	"pos_ephemeral_kv":                             "pos",
 	"pos_tenant_security":                          "pos",
 	"pos_user_activity":                            "pos",
+	"invoice_emails":                               "sales",
 	"migration_000093_coupon_discount_type_backup": "promotions",
 	"migration_000094_promotion_rows_backup":       "promotions",
 	"migration_000094_promotion_schema_state":      "promotions",

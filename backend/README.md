@@ -80,7 +80,7 @@ Schema `commerce`, 10 modules.
 | [`promotions`](internal/modules/promotions) | Promotions Engine | Promotions that discount sales at the till. |
 | [`returns`](internal/modules/returns) | Returns & Exchanges | Customer returns, exchanges and refunds against the original sale. |
 | [`rma`](internal/modules/rma) | RMA Management | Return authorization requests and the items they cover. |
-| [`sales`](internal/modules/sales) | Sales | Sales orders, promotions, price lists, coupons, receipt templates, POS sales policies, the buyer's age check, order types and the service charge. Quotations, orders, invoices, credit notes and statements download as a PDF; the copy of an invoice that was emailed is the one kept. |
+| [`sales`](internal/modules/sales) | Sales | Sales orders, promotions, price lists, coupons, receipt templates, POS sales policies, the buyer's age check, order types and the service charge. Quotations, orders, invoices, credit notes and statements download as a PDF and are emailed with it; the copy of an invoice that was emailed is the one kept. Invoices queued by other modules (`sales.invoice_emails`) are emailed by a job after they are committed, once each (`invoice_emails`). |
 
 ### Supply chain and inventory
 
@@ -135,7 +135,7 @@ Schema `crm_ops`, 11 modules.
 | [`knowledge`](internal/modules/knowledge) | Knowledge Base | Knowledge base articles with review, version history and reading-list bookmarks. |
 | [`memberships`](internal/modules/memberships) | Member Management | Membership tiers and the customers enrolled in them. |
 | [`reservations`](internal/modules/reservations) | Table Reservations | Table layouts and the reservations booked against them. |
-| [`subscriptions`](internal/modules/subscriptions) | Subscription Billing | Subscription plans and the customers subscribed to them. |
+| [`subscriptions`](internal/modules/subscriptions) | Subscription Billing | Subscription plans and the customers subscribed to them. A daily job issues the invoices of the periods that are due; they fall due by the subscription's payment terms, and are emailed to the customer when the subscription or the company's finance settings ask for it (off by default). |
 | [`support`](internal/modules/support) | Customer Support | Customer support cases and a library of help articles. |
 | [`ticketing`](internal/modules/ticketing) | Event Ticketing | Ticket types for events and the tickets issued against them. |
 | [`tickets`](internal/modules/tickets) | Helpdesk Tickets | Helpdesk tickets and their comment threads. |

@@ -41,6 +41,8 @@ func PluginSpec() entityplugin.Spec {
 		Uses: []pluginkit.Capability{
 			pluginkit.Capability(plugincaps.CapFinanceDocuments),
 			pluginkit.Capability(plugincaps.CapFinanceLookup),
+			// Sales emails the invoices of the subscriptions that ask for it.
+			pluginkit.Capability(plugincaps.CapInvoiceEmails),
 		},
 		Entities: []entityplugin.EntitySpec{
 			{

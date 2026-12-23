@@ -86,6 +86,19 @@ export const NOTIFICATION_CATEGORIES: readonly NotificationCategory[] = [
     ],
   },
   {
+    id: 'sales',
+    label: 'Invoices',
+    rows: [
+      {
+        id: 'invoice_email',
+        label: 'Invoices that were not emailed',
+        description:
+          'When an invoice of a subscription or recurring invoice you set up could not be sent to its customer.',
+        typeIds: ['invoice_email'],
+      },
+    ],
+  },
+  {
     id: 'staff',
     label: 'Staff documents',
     rows: [

@@ -98,11 +98,15 @@ func (s *DefaultService) emailCustomerStatement(ctx context.Context, req EmailSa
 	if err != nil {
 		return nil, err
 	}
+	pdf, err := paper.File()
+	if err != nil {
+		return nil, err
+	}
 	subject := "Statement " + documents.Day(st.From, time.UTC) + " to " + documents.Day(st.To, time.UTC)
 	if st.CompanyName != "" {
 		subject = st.CompanyName + ": " + subject
 	}
-	if err := s.mailer.SendRaw(ctx, to, subject, html); err != nil {
+	if err := s.mailer.SendWithFiles(ctx, to, subject, html, "", pdf.Attachment()); err != nil {
 		logging.InfraEvent(ctx, slog.LevelError, "sales.statement.email_failed",
 			slog.String("customer_id", req.ID), logging.ErrorAttr(err))
 		return nil, apperr.Internal("email delivery failed", err)

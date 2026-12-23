@@ -61,6 +61,7 @@ sql:
       - "../../linear-bits/backend/db/migrations/20261222200300_erp_invitation_roles.sql"
       - "../../linear-bits/backend/db/migrations/20261223080100_erp_record_attachments.sql"
       - "../../linear-bits/backend/db/migrations/20261223080200_erp_employee_documents.sql"
+      - "../../linear-bits/backend/db/migrations/20261223080300_erp_invoice_emails.sql"
       # sqlc-only: drops tables whose names singularize onto another's struct.
       - "db/sqlc/schema/codegen_deduplicate.sql"
     queries: "db/sqlc/queries"

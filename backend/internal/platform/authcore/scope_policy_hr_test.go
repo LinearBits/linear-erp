@@ -2,6 +2,7 @@ package authcore
 
 import (
 	"context"
+	"strings"
 	"testing"
 
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
@@ -29,6 +30,10 @@ func TestLeaveAndTimeRecords_OwnUnlessManagingPeople(t *testing.T) {
 	}
 	for _, entity := range []string{"LeaveRequest", "LeaveBalance", "LeaveBalanceAdjustment", "TimeLog", "EmployeeDocument", "EmploymentContract"} {
 		for _, c := range cases {
+			// Setting up a company takes its staff list, not their papers.
+			if c.role == "setup_admin" && strings.HasPrefix(entity, "Employ") {
+				c.ownOnly = true
+			}
 			t.Run(entity+"/"+c.role, func(t *testing.T) {
 				ctx := tenant.WithScope(context.Background(), tenant.Scope{UserID: "user-1", EmployeeID: "emp-1", Role: c.role, TenantID: "t1", CompanyID: "c1"})
 				filters := ApplyDataScopeToFilters(ctx, entity, map[string]any{"status": "pending"})

@@ -3,6 +3,7 @@ package service
 import (
 	"context"
 	"fmt"
+	"log/slog"
 	"math"
 	"strconv"
 	"strings"
@@ -14,6 +15,7 @@ import (
 	"github.com/LinearBits/linear-erp/internal/platform/docpricing"
 	"github.com/LinearBits/linear-erp/internal/platform/documents"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
+	"github.com/LinearBits/linear-erp/internal/platform/logging"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
 	"github.com/LinearBits/linear-erp/internal/platform/pluginkit"
 	"github.com/LinearBits/linear-erp/internal/platform/salessettings"
@@ -50,6 +52,7 @@ const creditNoteTitle = "Credit note"
 type paper struct {
 	*documents.Document
 	settled []documents.Total
+	logoURL string
 }
 
 // paperOf draws the document's lines and totals as stored (the server priced
@@ -76,10 +79,8 @@ func (s *DefaultService) paperOf(ctx context.Context, doc paperKind, row map[str
 	text := func(field string) string { return strings.TrimSpace(conv.AsString(row[field])) }
 	credit := doc.entity == "Invoice" && text("invoice_type") == "credit_note"
 
-	out := &paper{Document: &documents.Document{
-		Title: doc.title, Number: text(doc.numberField), Mark: paperMark(text("status")),
-		Logo:   s.logos.Of(ctx, conv.AsString(row["tenant_id"]), conv.AsString(company["logo_url"])),
-		Seller: documents.SellerParty(company),
+	out := &paper{logoURL: conv.AsString(company["logo_url"]), Document: &documents.Document{
+		Title: doc.title, Number: text(doc.numberField), Mark: paperMark(text("status")), Seller: documents.SellerParty(company),
 	}}
 	billTo, reference, notes := "Bill to", "Reference", "Notes"
 	if credit {
@@ -380,13 +381,20 @@ func (s *DefaultService) GetSalesDocumentPDF(ctx context.Context, req DocumentPD
 	if err := checkSalesDocument(doc, row); err != nil {
 		return nil, err
 	}
-	if sent, err := s.sentCopy(ctx, doc, row); sent != nil || err != nil {
-		return sent, err
-	}
 	p, err := s.paperOf(ctx, doc, row)
 	if err != nil {
 		return nil, err
 	}
+	return s.paperFile(ctx, doc, row, p)
+}
+
+// paperFile is the document's PDF: the copy its customer was sent, else p. It
+// reads the file storage, so it is not called while a row is locked.
+func (s *DefaultService) paperFile(ctx context.Context, doc paperKind, row map[string]any, p *paper) (*documents.File, error) {
+	if sent, err := s.sentCopy(ctx, doc, row); sent != nil || err != nil {
+		return sent, err
+	}
+	p.Logo = s.logos.Of(ctx, tenant.FromContext(ctx).TenantID, p.logoURL)
 	return p.File()
 }
 
@@ -418,6 +426,23 @@ func (s *DefaultService) sentCopy(ctx context.Context, doc paperKind, row map[st
 		return nil, err
 	}
 	return &documents.File{Name: kept.FileName, ContentType: kept.ContentType, Content: content}, nil
+}
+
+// keepSentInvoice keeps the copy the customer was sent, so later downloads give
+// the same one. The mail has gone: a copy that cannot be kept is logged.
+func (s *DefaultService) keepSentInvoice(ctx context.Context, invoiceID string, pdf *documents.File) {
+	files, ok, err := pluginkit.ResolveOptional(ctx, s.deps.Registry, pluginkit.AttachmentsCapability)
+	if err == nil && ok {
+		scope := tenant.FromContext(ctx)
+		_, err = files.KeepIssuedDocument(ctx, plugincaps.IssuedDocument{
+			TenantID: scope.TenantID, CompanyID: scope.CompanyID, EntityType: "Invoice", EntityID: invoiceID,
+			FileName: pdf.Name, ContentType: pdf.ContentType, Content: pdf.Content,
+		})
+	}
+	if err != nil {
+		logging.InfraEvent(ctx, slog.LevelError, "sales.document.keep_copy_failed",
+			slog.String("invoice_id", invoiceID), logging.ErrorAttr(err))
+	}
 }
 
 // statementPaper draws a customer's statement.

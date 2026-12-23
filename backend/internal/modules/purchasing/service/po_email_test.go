@@ -1,11 +1,13 @@
 package service
 
 import (
+	"bytes"
 	"context"
 	"strings"
 	"testing"
 
 	"github.com/LinearBits/linear-erp/internal/platform/documents"
+	"github.com/LinearBits/linear-erp/internal/platform/email"
 )
 
 func TestRenderPurchaseOrderEmail(t *testing.T) {
@@ -55,11 +57,19 @@ func TestRenderPurchaseOrderEmailCurrencyDecimals(t *testing.T) {
 	}
 }
 
-type countingMailer struct{ sent []string }
+func isPDF(a email.Attachment) bool {
+	return a.ContentType == "application/pdf" && strings.HasSuffix(a.Filename, ".pdf") && bytes.HasPrefix(a.Content, []byte("%PDF-"))
+}
+
+type countingMailer struct {
+	sent  []string
+	files []email.Attachment
+}
 
 func (m *countingMailer) Available() bool { return true }
-func (m *countingMailer) SendRaw(_ context.Context, to, _, _ string) error {
+func (m *countingMailer) SendWithFiles(_ context.Context, to, _, _, _ string, files ...email.Attachment) error {
 	m.sent = append(m.sent, to)
+	m.files = append(m.files, files...)
 	return nil
 }
 
@@ -85,6 +95,9 @@ func TestEmailPurchaseOrder_RepeatWithinAMinuteSendsOnce(t *testing.T) {
 	}
 	if f.status(t) != "sent" {
 		t.Fatalf("status = %s, want sent", f.status(t))
+	}
+	if len(mailer.files) != 1 || !isPDF(mailer.files[0]) {
+		t.Fatalf("files sent = %d, want the order's PDF", len(mailer.files))
 	}
 	if _, err := f.domain.EmailPurchaseOrder(adminCtx(), EmailPurchaseOrderRequest{PurchaseOrderID: "po-1", To: "buyer@acme.test"}); err != nil {
 		t.Fatal(err)

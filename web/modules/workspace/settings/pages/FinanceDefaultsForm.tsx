@@ -287,6 +287,18 @@ export function CompanyDefaultsForm({
                 />
               </Field>
             )}
+            {showSubscriptions && (
+              <ErpSwitch
+                label="Email subscription invoices"
+                hint="Each new one goes to the customer with its PDF. A subscription can say otherwise."
+                checked={form.subscriptionEmailInvoices}
+                disabled={!canEdit || saving}
+                onChange={(subscriptionEmailInvoices) =>
+                  setForm({ ...form, subscriptionEmailInvoices })
+                }
+                className="settings-row self-end py-1"
+              />
+            )}
           </fieldset>
         </ErpSection>
       </ErpGrid>
