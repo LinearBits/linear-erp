@@ -76,6 +76,23 @@ func RegisterFunctions(registry *functions.Registry, svc Service) {
 	functions.RegisterTyped(registry, "getProductSupply", func(ctx context.Context, req types.GetProductSupplyRequest) (any, error) {
 		return svc.GetProductSupply(ctx, req)
 	}, functions.WithPermission("stocklevel", plugincaps.ActionView), functions.WithReadOnly(), functions.WithBranchChoice())
+	functions.RegisterTyped(registry, "listMakeableItems", func(ctx context.Context, req types.ListMakeableItemsRequest) (any, error) {
+		return svc.ListMakeableItems(ctx, req)
+	}, functions.WithPermission("stocklevel", plugincaps.ActionView), functions.WithReadOnly())
+	functions.RegisterTyped(registry, "previewMakeItems", func(ctx context.Context, req types.PreviewMakeItemsRequest) (any, error) {
+		return svc.PreviewMakeItems(ctx, req)
+	}, functions.WithPermission("stocklevel", plugincaps.ActionView), functions.WithReadOnly())
+	functions.RegisterTyped(registry, "listMadeItems", func(ctx context.Context, req types.ListMadeItemsRequest) (any, error) {
+		return svc.ListMadeItems(ctx, req)
+	}, functions.WithPermission("stocklevel", plugincaps.ActionView), functions.WithReadOnly(), functions.WithBranchChoice())
+	// Making items turns stock into other stock: the grant of an adjustment,
+	// and its CanAdjustStock limit.
+	functions.RegisterTyped(registry, "makeItems", func(ctx context.Context, req types.MakeItemsRequest) (any, error) {
+		return svc.MakeItems(ctx, req)
+	}, functions.WithPermission("stocklevel", plugincaps.ActionEdit))
+	functions.RegisterTyped(registry, "undoMadeItems", func(ctx context.Context, req types.UndoMadeItemsRequest) (any, error) {
+		return svc.UndoMadeItems(ctx, req)
+	}, functions.WithPermission("stocklevel", plugincaps.ActionEdit))
 	functions.RegisterTyped(registry, "listBatchStock", func(ctx context.Context, req types.ListBatchStockRequest) (any, error) {
 		return svc.ListBatchStock(ctx, req)
 	}, functions.WithPermission("batch", plugincaps.ActionView), functions.WithReadOnly())

@@ -109,6 +109,15 @@ describe('ProductPartsTab', () => {
     );
   });
 
+  it('leads from a product made ahead to making some of it', async () => {
+    parts = { ...parts, product_id: 'set', bundle: false };
+    supply = [{ ...supply[0], product_id: 'set' }];
+    open({ id: 'set', name: 'Tea & mug', product_type: 'standard' });
+    expect((await screen.findByRole('link', { name: 'Make some' })).getAttribute('href')).toBe(
+      '/erp/inventory/make?warehouse=w1&q=Tea%20%26%20mug',
+    );
+  });
+
   it('adds a part and saves the whole list', async () => {
     open();
     fireEvent.click(await screen.findByRole('button', { name: 'Add part' }));

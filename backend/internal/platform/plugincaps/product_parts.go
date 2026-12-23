@@ -34,6 +34,15 @@ type ProductParts struct {
 	Parts []ProductPart
 }
 
+// MadeAheadItem is a product kept in stock, or one of its variants, that has a
+// list of parts.
+type MadeAheadItem struct {
+	ProductID string
+	VariantID string
+	Name      string
+	Unit      string
+}
+
 // ProductPartLists are the lists of parts of several products. A product's
 // own list has no VariantID; a variant is there when it has a list of its own.
 type ProductPartLists map[TrackingKey]ProductParts

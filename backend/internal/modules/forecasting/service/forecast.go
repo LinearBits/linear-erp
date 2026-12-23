@@ -28,7 +28,8 @@ var Methods = []string{
 	ModelAuto, ModelExponentialSmoothing, ModelMovingAverage, ModelHoltLinear, ModelHoltWinters, ModelCroston,
 }
 
-var demandMovementTypes = []string{"sale", "return_restock", "void_reversal"}
+// Parts used to make other items are demand for them, as sales are.
+var demandMovementTypes = []string{"sale", "return_restock", "void_reversal", "assembly_use", "assembly_return"}
 
 // ForecastParams are a model's forecasting settings. Each method reads only
 // its own (see Used).

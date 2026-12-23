@@ -50,6 +50,10 @@ func TestStockLeftSince(t *testing.T) {
 		"sold out in between":           {50, []move{{"sale", -100}, {"goods_receipt", 50}}, 0, 100},
 		"sold below zero, then covered": {30, []move{{"sale", -120}, {"goods_receipt", 50}}, 0, 100},
 		"moved between warehouses":      {100, []move{{"transfer_out", -30}, {"transfer_in", 30}}, 1, 100},
+		"used as a part, then put back": {100, []move{{"assembly_use", -60}, {"assembly_return", 60}}, 1, 100},
+		"used as a part":                {40, []move{{"assembly_use", -60}}, 0.4, 100},
+		"more were made":                {150, []move{{"assembly_make", 50}}, 1, 100},
+		"more were made, then undone":   {80, []move{{"assembly_make", 100}, {"sale", -20}, {"assembly_unmake", -100}}, 0.9, 100},
 	} {
 		t.Run(name, func(t *testing.T) {
 			repo := testutil.NewMockEntityRepository()

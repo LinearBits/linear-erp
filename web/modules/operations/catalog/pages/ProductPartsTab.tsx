@@ -225,6 +225,13 @@ function SupplyPanel({
               <span className={cn(chromeText.xs, 'block text-ink3')}>
                 {supplyText(row, bundle)}
               </span>
+              {!bundle && row.available > 0 && (
+                <TextLink
+                  to={`${erpModulePath('inventory', 'make')}?warehouse=${encodeURIComponent(row.warehouse_id)}&q=${encodeURIComponent(str(product['name']))}`}
+                >
+                  Make some
+                </TextLink>
+              )}
             </li>
           ))}
         </ul>

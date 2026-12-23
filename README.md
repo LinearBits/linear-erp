@@ -132,7 +132,7 @@ A module appears for a member when the build includes its suite, the workspace h
 
 | Module | What it covers |
 | --- | --- |
-| [Inventory](web/modules/operations/inventory) | Warehouses, what is on hand in each, and every movement of stock in and out. |
+| [Inventory](web/modules/operations/inventory) | Warehouses, what is on hand in each, every movement of stock in and out, and making items from their parts. |
 | [Purchasing](web/modules/finance/purchasing) | Suppliers and their contracts, purchase orders, and requests for quotation. |
 
 </details>

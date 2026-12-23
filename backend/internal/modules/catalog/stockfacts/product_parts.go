@@ -4,6 +4,8 @@ import (
 	"context"
 	"fmt"
 
+	"github.com/jackc/pgx/v5"
+
 	"github.com/LinearBits/linear-erp/internal/adapters/repository/postgres"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
 )
@@ -76,4 +78,32 @@ func (p *Port) ProductParts(ctx context.Context, tenantID, companyID string, pro
 		return nil, fmt.Errorf("load product parts: %w", err)
 	}
 	return out, nil
+}
+
+const madeAheadItemsSQL = `
+	SELECT p.id, COALESCE(v.id, ''), COALESCE(NULLIF(v.name, ''), p.name), COALESCE(p.unit_of_measure, '')
+	FROM products p
+	LEFT JOIN product_variants v ON v.product_id = p.id AND v.tenant_id = p.tenant_id
+		AND v.deleted_at IS NULL AND v.is_active AND NOT v.archived
+	WHERE p.tenant_id::text = $1 AND p.company_id = $2 AND p.deleted_at IS NULL
+		AND p.is_active AND NOT p.archived AND p.track_inventory
+		AND LOWER(COALESCE(p.product_type, '')) NOT IN ('service', 'non_inventory', 'non-inventory', 'digital', 'bundle')
+		AND EXISTS (SELECT 1 FROM product_components c
+			WHERE c.tenant_id = p.tenant_id AND c.company_id = p.company_id AND c.product_id = p.id
+				AND (c.product_variant_id IS NULL OR c.product_variant_id = v.id))
+		AND ($3 = '' OR strpos(LOWER(p.name || ' ' || COALESCE(v.name, '')), LOWER($3)) > 0)
+	ORDER BY 3, 1, 2
+	LIMIT $4`
+
+// MadeAheadItems implements plugincaps.CatalogStockFactsPort.
+func (p *Port) MadeAheadItems(ctx context.Context, tenantID, companyID, search string, limit int) ([]plugincaps.MadeAheadItem, error) {
+	rows, err := postgres.Querier(ctx, p.pool).Query(ctx, madeAheadItemsSQL, tenantID, companyID, search, limit)
+	if err != nil {
+		return nil, fmt.Errorf("list made ahead items: %w", err)
+	}
+	items, err := pgx.CollectRows(rows, pgx.RowToStructByPos[plugincaps.MadeAheadItem])
+	if err != nil {
+		return nil, fmt.Errorf("list made ahead items: %w", err)
+	}
+	return items, nil
 }

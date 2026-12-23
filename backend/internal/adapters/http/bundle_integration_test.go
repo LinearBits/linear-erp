@@ -55,6 +55,7 @@ type partsShop struct {
 	finance             financeservice.Service
 	functions           *functions.Registry
 	port                plugincaps.CRUDPort
+	deps                pluginkit.ServiceDeps
 	tea, mug, honey     string
 	// shelf is the shop's warehouse; register and shift are the till on it.
 	shelf, register, shift string
@@ -75,7 +76,7 @@ func openPartsShop(t *testing.T) *partsShop {
 		Config: testutil.Config(), Audit: crud.NewRepoAuditWriter(entityRepo), EventBus: events.NewBus(),
 		Outbox: outbox.NewPostgresOutbox(db), TxMgr: txMgr, DB: db,
 	})
-	s.port = port
+	s.port, s.deps = port, deps
 	reg := deps.Registry
 	reg.Register(plugincaps.CapCatalogStockFacts, stockfacts.New(db))
 	s.finance = financeservice.NewService(deps, finrepo.NewRepository(db))

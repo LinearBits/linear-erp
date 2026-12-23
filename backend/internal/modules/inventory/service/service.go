@@ -42,6 +42,12 @@ type Service interface {
 	PickBatches(ctx context.Context, items []types.StockUpdateItem) ([][]plugincaps.StockBatch, error)
 	// GetProductSupply says how many of the products their parts are enough for.
 	GetProductSupply(ctx context.Context, req types.GetProductSupplyRequest) (*types.GetProductSupplyResponse, error)
+	// Items made from their parts (assemblies.go).
+	ListMakeableItems(ctx context.Context, req types.ListMakeableItemsRequest) (*types.ListMakeableItemsResponse, error)
+	PreviewMakeItems(ctx context.Context, req types.PreviewMakeItemsRequest) (*types.PreviewMakeItemsResponse, error)
+	ListMadeItems(ctx context.Context, req types.ListMadeItemsRequest) (*types.ListMadeItemsResponse, error)
+	MakeItems(ctx context.Context, req types.MakeItemsRequest) (*types.MadeItems, error)
+	UndoMadeItems(ctx context.Context, req types.UndoMadeItemsRequest) (*types.MadeItems, error)
 	// CheckSaleStock refuses what AtomicStockUpdate would for taking an item
 	// below zero on hand (plugincaps.SaleStockPort); it moves nothing.
 	CheckSaleStock(ctx context.Context, req types.AtomicStockUpdateRequest) error

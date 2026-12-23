@@ -61,6 +61,8 @@ var tableOwners = map[string]string{
 	"gift_card_pins":                               "giftcards",
 	"batch_stock":                                  "inventory",
 	"invoice_stock_documents":                      "inventory",
+	"stock_assemblies":                             "inventory",
+	"stock_assembly_lines":                         "inventory",
 	"stock_movement_batches":                       "inventory",
 	"stock_value_days":                             "inventory",
 	"stock_value_positions":                        "inventory",
