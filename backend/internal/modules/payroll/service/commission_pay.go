@@ -76,9 +76,7 @@ func (s *Service) claimCommission(ctx context.Context, tenantID, companyID strin
 		return err
 	}
 	for _, item := range written {
-		s.deps.Audit.Write(ctx, types.EntityPayrollPayItem, mapString(item, "id"), "gather_commission", map[string]any{
-			"employee_id": item["employee_id"], "amount": item["amount"],
-		})
+		s.deps.Audit.Write(ctx, types.EntityPayrollPayItem, mapString(item, "id"), "gather_commission", map[string]any{"employee_id": item["employee_id"]})
 	}
 	return nil
 }
