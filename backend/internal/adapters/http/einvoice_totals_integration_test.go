@@ -147,3 +147,28 @@ func TestIntercompany_TheBillCarriesTheTaxCharged(t *testing.T) {
 		require.NotEqual(t, true, bill["differs"], name)
 	}
 }
+
+// Crediting a discounted invoice in full gives back all the tax it charged when
+// one of its taxes is levied on another.
+func TestCreditNote_GivesBackATaxOnATax(t *testing.T) {
+	b := newFinanceBooks(t, permissiveIntegrationAuthPort{})
+	b.exec(b.ctx, `UPDATE companies SET address = '1 River Street', city = 'Cairo', country = 'Egypt', tax_id = 'TAX-9' WHERE id = $1`, b.companyID)
+	b.exec(b.ctx, `INSERT INTO tax_rules (id, tenant_id, company_id, tax_zone_id, name, rate, priority, is_compound)
+		SELECT gen_random_uuid()::text, tenant_id, company_id, tax_zone_id, 'City levy', 10, 2, true FROM tax_rules WHERE company_id = $1`, b.companyID)
+	customer := b.create("Customer", map[string]any{"full_name": "Ada", "billing_country": "Kenya"})
+	paper := func(extra map[string]any) map[string]any {
+		row := map[string]any{"customer_id": customer, "customer_name": "Ada", "status": "sent", "invoice_date": "2025-02-01", "discount": 100}
+		for k, v := range extra {
+			row[k] = v
+		}
+		made, err := b.fin.Invoices().Create(b.ctx, row)
+		require.NoError(t, err)
+		return made
+	}
+	invoice := paper(map[string]any{"items": []any{map[string]any{"description": "Work", "quantity": 1, "unit_price": 1000}}})
+	require.InDelta(t, 228.6, conv.ToFloat64(invoice["tax"]), 0.001, "14 percent of 900, and 10 percent of that and the 900")
+	note := paper(map[string]any{"invoice_type": "credit_note", "credited_invoice_id": invoice["id"],
+		"items": []any{map[string]any{"description": "Work", "quantity": 1, "unit_price": 1000, "credited_invoice_line": 0}}})
+	require.InDelta(t, 228.6, conv.ToFloat64(note["tax"]), 0.001)
+	require.InDelta(t, conv.ToFloat64(invoice["total"]), b.electronic(note["id"]).Payable, 0.001)
+}
