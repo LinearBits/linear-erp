@@ -6,6 +6,7 @@ import { humanize, type ErpRecord } from '@erp/kit/entity';
 import { isoDayOf } from '@erp/kit/days';
 import { countOf, formatCount, formatMoney, formatPercent } from '@erp/kit/format';
 import { CustomFieldsSection } from '@erp/components/CustomFields';
+import { RecordPanels } from '@erp/components/RecordExtensions';
 import { ErpGrid, ErpSection, ErpStack, SplitView } from '@erp/components/PageKit';
 import { Monogram, SeeAll } from '@erp/components/CommerceBlocks';
 import { profileLink } from '../../links';
@@ -276,6 +277,7 @@ export function ProfileOverview({
           <DetailList items={contact} showEmpty={showEmpty} />
         </ErpSection>
         <CustomFieldsSection entity="Employee" record={record} permission="employees:edit" />
+        <RecordPanels entity="Employee" record={record} />
         <EmployeeRolesPanel
           userId={text(record['user_id'])}
           name={text(record['first_name']) || text(record['full_name']) || 'this person'}

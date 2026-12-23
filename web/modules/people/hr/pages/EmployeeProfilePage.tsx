@@ -22,6 +22,7 @@ import { ErpPage } from '@erp/components/ErpPage';
 import { ErpSection, ErpStack, ErpSwitch, ErpToolbar } from '@erp/components/PageKit';
 import { RefPicker } from '@erp/components/RefPicker';
 import { RefreshButton } from '@erp/components/RefreshButton';
+import { RecordActions, RecordTab, useRecordTabs } from '@erp/components/RecordExtensions';
 import { Segments } from '@erp/components/Segments';
 import { StatTile } from '@erp/components/charts/StatParts';
 import { KpiStrip, KpiStripSkeleton, SeeAll } from '@erp/components/CommerceBlocks';
@@ -132,8 +133,9 @@ function Profile({ id }: { readonly id: string }) {
     training: on('training') && can('training_enrollments:view'),
     benefits: on('benefits') && can('benefit_enrollments:view'),
   };
+  const addedTabs = useRecordTabs('Employee');
   const tabs = useMemo(() => {
-    const list: { value: Tab; label: string }[] = [
+    const list: { value: Tab | string; label: string }[] = [
       { value: 'overview', label: 'Overview' },
       { value: 'leave', label: 'Leave' },
       { value: 'attendance', label: 'Attendance' },
@@ -141,10 +143,11 @@ function Profile({ id }: { readonly id: string }) {
     if (show.pay) list.push({ value: 'pay', label: 'Pay' });
     if (show.reviews || show.goals) list.push({ value: 'performance', label: 'Performance' });
     if (show.training) list.push({ value: 'training', label: 'Training' });
+    list.push(...addedTabs);
     return list;
-  }, [show.pay, show.reviews, show.goals, show.training]);
+  }, [show.pay, show.reviews, show.goals, show.training, addedTabs]);
   const current = tabs.find((t) => t.value === params.get('tab')) ?? tabs[0];
-  const tab: Tab = current?.value ?? 'overview';
+  const tab = current?.value ?? 'overview';
 
   // Headline figures (each read is shared with its tab).
   const balances = useProfileBalances(id, Number(today.slice(0, 4)));
@@ -223,6 +226,7 @@ function Profile({ id }: { readonly id: string }) {
               onChanged={employee.reload}
             />
           )}
+          {record && <RecordActions entity="Employee" record={record} onChanged={refresh} />}
           {can('employees:edit') && (
             <ButtonLink
               to={recordLink('employees', id)}
@@ -331,7 +335,7 @@ function Profile({ id }: { readonly id: string }) {
             sticky
             stickyFrom="lg"
             start={
-              <Segments<Tab>
+              <Segments
                 label="Profile sections"
                 value={tab}
                 onChange={(next) =>
@@ -390,6 +394,7 @@ function Profile({ id }: { readonly id: string }) {
               />
             )}
             {tab === 'training' && <TrainingSection employeeId={id} />}
+            <RecordTab entity="Employee" record={record} tab={tab} onChanged={refresh} />
           </PanelBoundary>
         </ErpStack>
       )}

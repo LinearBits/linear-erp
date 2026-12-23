@@ -57,6 +57,7 @@ import { DocumentPreview } from './DocumentPreview';
 import { OpenRecordPage } from './OpenRecordPage';
 import { actionConfirmTitle } from '@erp/kit/actionRules';
 import { RecordAutomationsButton } from '@erp/components/EntityAutomations';
+import { RecordActions } from '@erp/components/RecordExtensions';
 
 const LINK_PERMISSION: Readonly<Record<LinkQuery['entity'], string>> = {
   Quotation: 'quotations:view',
@@ -353,6 +354,7 @@ function DocumentScreen({
           >
             Print
           </Btn>
+          <RecordActions entity={spec.entity} record={record} />
           <RecordAutomationsButton
             entity={spec.entity}
             recordId={id}

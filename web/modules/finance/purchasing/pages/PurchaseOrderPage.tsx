@@ -13,6 +13,7 @@ import {
 import { ButtonLink } from '@erp/components/ButtonLink';
 import { ErpFormError } from '@erp/components/ErpFormError';
 import { CustomFieldsSection } from '@erp/components/CustomFields';
+import { RecordActions, RecordPanels } from '@erp/components/RecordExtensions';
 import { ErpPage } from '@erp/components/ErpPage';
 import { LoadFailed } from '@erp/components/HubParts';
 import { ErpSection, ErpStack } from '@erp/components/PageKit';
@@ -211,6 +212,7 @@ function OrderScreen({ id }: { readonly id: string }) {
       title={str(po['order_number']) || 'Purchase order'}
       actions={
         <>
+          <RecordActions entity="PurchaseOrder" record={po} />
           <RecordAutomationsButton
             entity="PurchaseOrder"
             recordId={id}
@@ -274,6 +276,7 @@ function OrderScreen({ id }: { readonly id: string }) {
           </div>
         </ErpSection>
         <CustomFieldsSection entity="PurchaseOrder" record={po} permission="purchaseorder:edit" />
+        <RecordPanels entity="PurchaseOrder" record={po} tabs />
         <ErpSection title="Lines" count={lines.data ? rows.length : undefined}>
           {!editable && (
             <p className={cn(chromeText.sm, PAD, 'm-0 border-b border-edge text-ink3')}>

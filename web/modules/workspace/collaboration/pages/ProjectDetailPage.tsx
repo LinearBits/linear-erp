@@ -21,6 +21,7 @@ import { useQueryParam, useQueryText } from '@erp/hooks/useQueryParam';
 import { useRefLabels } from '@erp/hooks/useRefLabels';
 import { useScreenPref, useViewMode } from '@erp/hooks/useScreenPref';
 import { CustomFieldsSection } from '@erp/components/CustomFields';
+import { RecordActions, RecordPanels } from '@erp/components/RecordExtensions';
 import { ButtonLink } from '@erp/components/ButtonLink';
 import { LoadFailed as RefreshFailed } from '@erp/components/CommerceBlocks';
 import { ErpLoading } from '@erp/components/ErpLoading';
@@ -201,6 +202,7 @@ export default function ProjectDetailPage() {
               Edit and status
             </ButtonLink>
           )}
+          <RecordActions entity="Project" record={record} onChanged={refresh} />
           <RefreshButton
             loading={project.loading || tasks.loading}
             onClick={refresh}
@@ -273,6 +275,12 @@ export default function ProjectDetailPage() {
             entity="Project"
             record={record}
             permission="projects:edit"
+            className="mb-[var(--erp-gap,0.5rem)]"
+          />
+          <RecordPanels
+            entity="Project"
+            record={record}
+            tabs
             className="mb-[var(--erp-gap,0.5rem)]"
           />
           <ErpStack as="section" tight aria-labelledby={tasksHeading} className="min-w-0">

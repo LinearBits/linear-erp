@@ -13,6 +13,7 @@ Set up a checkout, run the checks, test against PostgreSQL and link the ERP into
 - [Generated files](#generated-files)
 - [Add a frontend module](#add-a-frontend-module)
 - [Add a backend module](#add-a-backend-module)
+- [Extend another module's records](#extend-another-modules-records)
 - [Backend workspace dependencies](#backend-workspace-dependencies)
 - [Inject the ERP into a standalone backend](#inject-the-erp-into-a-standalone-backend)
 - [Frontend suite selection](#frontend-suite-selection)
@@ -233,6 +234,17 @@ Commit the result with the change that caused it. [Architecture](ARCHITECTURE.md
 3. Run `GOWORK=off go -C backend run ./tools/gen-allimports`.
 4. Add its tables as a migration in `../linear-bits/backend/db/migrations`, under the host's [database rules](https://github.com/LinearBits/linear-bits/blob/main/docs/DATABASE.md). Name suite tables without a schema.
 5. Run `make backend-arch`. It fails when a table has no owner, a module imports another module, or a suite depends on another business suite.
+
+## Extend another module's records
+
+[`loyalty`](../backend/internal/modules/loyalty/customer_hooks.go) extends the customer record and is the reference. [Record extensions](ARCHITECTURE.md#record-extensions) says what each point may do.
+
+1. To check or follow a write, declare it in the manifest: `.Extends("customer", extensions.Before, extensions.After)`. Use the entity's lower-case name.
+2. Return one hook for each declared point from `RecordHooks()` on the module. The server does not start when the two differ.
+3. In a `before` hook, return an `apperr` client error whose message tells the person what to do. In an `after` hook, make the work safe to repeat, and subscribe to the record's event when it must not be lost.
+4. Keep the new behaviour off until a setting asks for it. Turning a module on must not change how another module's records save.
+5. To show something on the record's page, add `recordExtensions` to the web manifest. The [ERP app guide](../web/apps/erp/README.md#extending-another-modules-records) has the slots and an example.
+6. Run `make backend-arch` and `make web-arch`, and test the hook through the HTTP API with a second tenant that has the module off.
 
 ## Backend workspace dependencies
 

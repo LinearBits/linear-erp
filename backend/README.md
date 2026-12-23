@@ -73,7 +73,7 @@ Schema `commerce`, 10 modules.
 | [`b2b`](internal/modules/b2b) | B2B Wholesale | Wholesale contracts and price tiers for business customers. |
 | [`catalog`](internal/modules/catalog) | Product Catalog | Products, variants, categories, brands, attributes, units of measure and barcode management. |
 | [`giftcards`](internal/modules/giftcards) | Gift Cards | Sell, top up and redeem gift cards, with a ledger of every balance change. |
-| [`loyalty`](internal/modules/loyalty) | Loyalty Rewards | Loyalty programs: customers earn points on purchases and redeem them at the till. |
+| [`loyalty`](internal/modules/loyalty) | Loyalty Rewards | Loyalty programs: customers earn points on purchases and redeem them at the till. A program can give new customers welcome points and keep a customer with points left from being archived. |
 | [`pos`](internal/modules/pos) | Point of Sale | Cashier sessions, registers, cash management, shift totals by way to pay, terminal config, and table service: kitchen tickets with their order type, and each station's printer. |
 | [`pos_session`](internal/modules/pos_session) | POS Device & Cashier Sessions | Device pairing, cashier PIN/badge login, staff clock-in at the till, session tokens and tenant security for POS terminals. |
 | [`promotions`](internal/modules/promotions) | Promotions Engine | Promotions that discount sales at the till. |
@@ -184,7 +184,7 @@ These commands read the settings in [Configuration](../docs/CONFIGURATION.md).
 ## Boundaries
 
 - Import only `github.com/LinearBits/linear-bits/shared/*` from the host, never its `internal/` packages.
-- Never import one module from another. Use a capability from `internal/platform/plugincaps`.
+- Never import one module from another. Use a capability from `internal/platform/plugincaps`, or [extend its records](../docs/DEVELOPMENT.md#extend-another-modules-records).
 - Name suite tables without a schema, because their schema depends on configuration.
 - Read other suites' data through their module's port, not with SQL.
 - Lower the baselines in `internal/quality/testdata/`. Never raise them.

@@ -20,6 +20,7 @@ import { CopyableIdPill } from './DetailRow';
 import { EditPaginationBar } from './EditPaginationBar';
 import { EntityRevisionsPanel } from './EntityRevisions';
 import type { FieldValueContext } from './FieldValue';
+import { RecordActions, RecordPanels } from './RecordExtensions';
 import { RecordProperties } from './RecordProperties';
 import { RecordLogicDecisionHints } from './RecordLogicDecisionHints';
 import { RelatedRecords } from './RelatedRecords';
@@ -224,7 +225,12 @@ export function EntityDetailBody({
       {!recordLoading && <RecordLogicDecisionHints record={openRecord} />}
 
       {typeof openRecord.id === 'string' && !recordLoading && (
-        <EntitySmartButtons entity={surface.entity} id={openRecord.id} />
+        <>
+          <EntitySmartButtons entity={surface.entity} id={openRecord.id} />
+          <div className="mb-2 flex flex-wrap gap-1.5 empty:hidden">
+            <RecordActions entity={surface.entity} record={openRecord} />
+          </div>
+        </>
       )}
 
       <RecordProperties
@@ -242,6 +248,10 @@ export function EntityDetailBody({
           permission={`${surface.resource}:edit`}
           className="mt-2"
         />
+      )}
+
+      {!recordLoading && (
+        <RecordPanels entity={surface.entity} record={openRecord} tabs className="mt-2" />
       )}
 
       {typeof openRecord.id === 'string' && !recordLoading && (

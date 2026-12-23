@@ -217,6 +217,36 @@ the `fields` it shows and the detail sheet loads the full record.
 The workflow designer is built on Learn's React Flow foundation (`@xyflow/react`,
 `ensureReactFlowCssLoaded`, the canvas dot grid, and edge styling), not on linear-erp's studio.
 
+## Extending another module's records
+
+A module adds to another module's record pages with `recordExtensions`. The page names the record and places the parts; it does not know which modules fill them.
+
+```ts
+recordExtensions: [
+  {
+    id: 'points',
+    slot: 'panel', // 'panel', 'tab' or 'action'
+    entity: 'Customer',
+    title: 'Loyalty',
+    icon: Award,
+    permission: 'loyalty_accounts:view',
+    load: () => import('./components/CustomerPointsPanel'),
+  },
+],
+```
+
+| Slot     | Where it shows                                                                       | What `load` returns                                                       |
+| -------- | ------------------------------------------------------------------------------------ | ------------------------------------------------------------------------- |
+| `panel`  | A section among the record's own                                                     | The section's body, without a frame                                       |
+| `tab`    | The page's tab bar, as `?tab=<module>-<id>`; a folded section on a page without tabs | The tab's body                                                            |
+| `action` | A button beside the record's own                                                     | A sheet, mounted when the button is pressed; it calls `onClose` when done |
+
+- Every body gets `entity`, `recordId`, `record` and `onChanged`. Call `onChanged` after a write, so the page reads the record again. Types are `RecordExtensionProps` and `RecordActionProps` in `@linearbits/sdk`.
+- A part shows only when the company has the module on and the viewer holds its `permission`. The code loads when it is shown, and a part that breaks fails inside its own section.
+- The slots are in [`components/RecordExtensions.tsx`](components/RecordExtensions.tsx): `RecordPanels`, `RecordActions`, `useRecordTabs` and `RecordTab`. They are on the customer, supplier, product, employee, project, purchase order and sales document pages, and in every record's detail sheet. A new record page places them too.
+- A list of records that point at this one needs no extension: **Related records** finds them from `ref` fields.
+- To check or react to a write, extend the record [on the server](../../../docs/DEVELOPMENT.md#extend-another-modules-records).
+
 ## Imported apps
 
 These former standalone apps are ERP modules served by Learn on the same origin. They have no

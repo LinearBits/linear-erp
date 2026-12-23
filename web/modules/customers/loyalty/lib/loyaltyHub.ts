@@ -1,6 +1,6 @@
 import { dayAxisLabel, daysBetween, localDayOf } from '@erp/kit/days';
 import type { ErpRecord } from '@erp/kit/entity';
-import { countOf } from '@erp/kit/format';
+import { countOf, formatCount } from '@erp/kit/format';
 import type { TrendPoint } from '@erp/kit/trendChart';
 
 /**
@@ -50,6 +50,39 @@ export function recentEntries(
   includeVoided = true,
 ): readonly ErpRecord[] {
   return (includeVoided ? rows : rows.filter((row) => !isVoided(row))).slice(0, limit);
+}
+
+/** Points moved, with their direction: +50, −20. */
+export const signedPoints = (value: number): string =>
+  `${value > 0 ? '+' : value < 0 ? '−' : ''}${formatCount(Math.abs(value))}`;
+
+/** Where a ledger entry came from (`reference_type`), as words. */
+export function ledgerSource(row: ErpRecord): string {
+  const source = referenceOf(row).toLowerCase().replace(/_/g, ' ');
+  if (source === 'welcome') return 'Welcome points';
+  return source ? source.charAt(0).toUpperCase() + source.slice(1) : 'Other';
+}
+
+export interface CustomerPoints {
+  readonly balance: number;
+  readonly earned: number;
+  readonly redeemed: number;
+  readonly tier: string;
+  readonly status: string;
+  readonly joinedAt: string;
+}
+
+/** The points account the server answered; null when the customer has none. */
+export function customerPoints(raw: Record<string, unknown> | null): CustomerPoints | null {
+  if (!raw || !Number.isFinite(Number(raw['total_points'] ?? undefined))) return null;
+  return {
+    balance: num(raw['total_points']),
+    earned: num(raw['total_earned']),
+    redeemed: num(raw['total_redeemed']),
+    tier: String(raw['tier'] ?? ''),
+    status: String(raw['status'] ?? '') || 'active',
+    joinedAt: String(raw['joined_at'] ?? ''),
+  };
 }
 
 export interface LedgerSummary {
@@ -258,8 +291,8 @@ export function tierMultiplier(tier: string): number {
   }
 }
 
-/** Reference types the loyalty routes refuse by hand: the sale and return postings own them. */
-const RESERVED_REFERENCES = new Set(['sale', 'return', 'loyalty_reward']);
+/** Reference types the loyalty routes refuse by hand: the server's own postings use them. */
+const RESERVED_REFERENCES = new Set(['sale', 'return', 'loyalty_reward', 'welcome']);
 
 export const ADJUST_REASONS = [
   { value: 'goodwill', label: 'Goodwill' },

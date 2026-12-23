@@ -193,6 +193,21 @@ A module never imports another module. When Sales needs stock, it asks for the i
 
 Kernel routes and modules that opt in with `MountAtRoot` are served at `/api/v1/<path>`. Others are served under `/api/v1/plugins/<id>`.
 
+### Record extensions
+
+A module can act on another module's record without either knowing the other. [`internal/platform/extensions`](../backend/internal/platform/extensions) has two points:
+
+| Point | When it runs | What it can do |
+| --- | --- | --- |
+| `before` | Inside the write's transaction, after the record's own module has checked it | Refuse the write. It cannot change the values. |
+| `after` | Once the write has committed | React. A failure is logged and the record stays saved. |
+
+- The manifest names the records and points with `Extends`, so the declaration can be checked: the server does not start when a module's hooks and its manifest differ, and `make backend-arch` refuses an entity that no module owns.
+- Hooks run only for tenants that have the module on, in module order, with five seconds each. A `before` hook that breaks or runs out of time refuses the write, because the check it stands for was not made.
+- They run for writes through the entity services: screens, the API, imports and bulk edits. A module function that writes its own tables with SQL passes no hook. Follow its event for that, and for any work that must not be lost: the outbox repeats an event, nothing repeats a hook.
+
+On the web, `recordExtensions` in a module's manifest adds a panel, a tab or an action to another module's record pages ([guide](../web/apps/erp/README.md#extending-another-modules-records)). Loyalty uses both sides: it shows a customer's points on their page, can give new customers welcome points, and can keep a customer with points left from being archived.
+
 ### HTTP surface
 
 Most screens use two generic endpoints rather than one route per action:
