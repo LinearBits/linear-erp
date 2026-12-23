@@ -224,7 +224,8 @@ func (s *Service) company(ctx context.Context, link string) (context.Context, er
 	if len(link) < 12 || len(link) > 64 {
 		return nil, errNoPage
 	}
-	return s.scoped(ctx, `SELECT tenant_id::text, company_id, '' FROM booking_pages WHERE link_token = $1`, link, errNoPage, nil)
+	return s.scoped(ctx, `SELECT p.tenant_id::text, p.company_id, '' FROM booking_pages p `+openWorkspace+`
+		WHERE p.link_token = $1`, link, errNoPage, nil)
 }
 
 // booking resolves the secret link of one booking, like company does a page.
@@ -234,10 +235,14 @@ func (s *Service) booking(ctx context.Context, token string) (context.Context, s
 		return nil, "", errNoBooking
 	}
 	var id string
-	ctx, err := s.scoped(ctx, `SELECT tenant_id::text, company_id, id FROM appointments
-		WHERE manage_token = $1 AND booking_origin = 'erp'`, token, errNoBooking, &id)
+	ctx, err := s.scoped(ctx, `SELECT p.tenant_id::text, p.company_id, p.id FROM appointments p `+openWorkspace+`
+		WHERE p.manage_token = $1 AND p.booking_origin = 'erp'`, token, errNoBooking, &id)
 	return ctx, id, err
 }
+
+// openWorkspace leaves out a deleted workspace, whose data is still there for a
+// while, and one that is switched off: nobody would see what is booked.
+const openWorkspace = `JOIN tenants t ON t.id = p.tenant_id AND t.deleted_at IS NULL AND COALESCE(t.is_active, true)`
 
 func (s *Service) scoped(ctx context.Context, query, token string, notFound error, id *string) (context.Context, error) {
 	var tenantID, companyID, recordID string

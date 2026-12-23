@@ -149,6 +149,35 @@ func TestBookingPageIsClosedUntilSwitchedOn(t *testing.T) {
 	}
 }
 
+// A deleted workspace keeps its data for a while, and one that is switched off
+// keeps it too. Neither takes bookings nobody will see.
+func TestBookingPageOfAClosedWorkspaceIsGone(t *testing.T) {
+	w := bookingsWorld(t, true)
+	p := w.openPage(1)
+	_, booked, _ := w.visit("10.0.0.1", http.MethodPost, "/booking-pages/"+p.link, guest(p, w.inDays(3, 9), "nour@example.com"))
+	token := map[string]any{"token": booked["token"]}
+	for i, change := range []string{
+		`UPDATE tenants SET deleted_at = now() WHERE id = $1`,
+		`UPDATE tenants SET deleted_at = NULL, is_active = false WHERE id = $1`,
+	} {
+		name := []string{"deleted", "switched off"}[i]
+		w.exec(change, w.tenantID)
+		if code, _, raw := w.visit("10.0.0.1", http.MethodGet, "/booking-pages/"+p.link, nil); code != http.StatusNotFound {
+			t.Errorf("%s: the page: %d %s", name, code, raw)
+		}
+		if code, _, raw := w.visit("10.0.0.1", http.MethodPost, "/booking-pages/"+p.link, guest(p, w.inDays(4, 9), "late@example.com")); code != http.StatusNotFound {
+			t.Errorf("%s: booked: %d %s", name, code, raw)
+		}
+		if code, _, raw := w.visit("10.0.0.1", http.MethodPost, "/booking-visits/view", token); code != http.StatusNotFound {
+			t.Errorf("%s: a visitor's own booking: %d %s", name, code, raw)
+		}
+	}
+	w.exec(`UPDATE tenants SET is_active = true WHERE id = $1`, w.tenantID)
+	if code, _, raw := w.visit("10.0.0.1", http.MethodPost, "/booking-visits/view", token); code != http.StatusOK {
+		t.Fatalf("after it was brought back: %d %s", code, raw)
+	}
+}
+
 func TestVisitorBooksMovesAndCancels(t *testing.T) {
 	w := bookingsWorld(t, true)
 	p := w.openPage(1)
