@@ -265,3 +265,23 @@ func TestABranchRoleStopsAtItsBranch(t *testing.T) {
 		}
 	}
 }
+
+// The days whose clocked time is not what is paid tell a colleague's timesheet
+// and corrected hours: for whoever may open one or the other.
+func TestHoursToPayAreNotInTheStaffDirectory(t *testing.T) {
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
+	defer cancel()
+	rt, pool := openRolesRuntime(ctx, t)
+	shop := openRolesShop(ctx, t, rt, pool, "Paid Hours")
+	for role, want := range map[string]int{
+		"supervisor": http.StatusForbidden, "sales_rep": http.StatusForbidden, "viewer": http.StatusForbidden,
+		"manager": http.StatusOK, "accountant": http.StatusOK,
+	} {
+		email, id := shop.person(role)
+		shop.give(id, role, nil)
+		code, body := shop.callIn(shop.companyID, email, http.MethodPost, "/api/v1/entities/Employee/filter", map[string]any{"filters": map[string]any{}})
+		require.Equal(t, http.StatusOK, code, "%s: %+v", role, body)
+		code, body = shop.fn(email, "getAttendanceNotOnTimesheet", map[string]any{"from": "2026-12-01", "to": "2026-12-20"})
+		require.Equal(t, want, code, "%s: %+v", role, body)
+	}
+}

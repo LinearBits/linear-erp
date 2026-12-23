@@ -13,6 +13,7 @@ import (
 	"github.com/LinearBits/linear-erp/internal/pkg/conv"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/pagination"
+	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 )
 
@@ -142,6 +143,11 @@ const maxLockedDaysRange = 100
 // their timesheet was sent or approved and whose hours still differ, counting
 // the pay items that corrected them since.
 func (s *DefaultService) GetAttendanceNotOnTimesheet(ctx context.Context, req types.AttendanceNotOnTimesheetRequest) (*types.AttendanceNotOnTimesheetResponse, error) {
+	// It tells what a colleague's timesheet and corrected hours say.
+	quiet, auth := plugincaps.WithSilentPermissionCheck(ctx), s.authorizationPort()
+	if auth.CheckPermission(quiet, "timesheet", plugincaps.ActionView) != nil && auth.CheckPermission(quiet, "payrollrun", plugincaps.ActionView) != nil {
+		return nil, apperr.Forbidden("the hours to pay are for whoever may open timesheets or payroll")
+	}
 	from, errFrom := time.Parse(dateLayout, strings.TrimSpace(req.From))
 	to, errTo := time.Parse(dateLayout, strings.TrimSpace(req.To))
 	if errFrom != nil || errTo != nil || to.Before(from) || to.Sub(from) > maxLockedDaysRange*24*time.Hour {
