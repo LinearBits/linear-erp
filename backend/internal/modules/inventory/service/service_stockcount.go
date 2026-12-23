@@ -78,10 +78,14 @@ func (s *DefaultService) CreateStockCount(ctx context.Context, req types.CreateS
 		return nil, err
 	}
 	repo := s.deps.CRUD
-	err = s.withTx(ctx, func(txCtx context.Context, _ db.Tx) error {
+	err = db.WithReadCommittedTx(ctx, s.txMgr, func(txCtx context.Context, _ db.Tx) error {
 		if err := s.assertWarehouseOwnership(txCtx, resolved.TenantID, resolved.CompanyID, req.WarehouseID); err != nil {
 			return err
 		}
+		if err := lockWarehouseCounts(txCtx, resolved, req.WarehouseID); err != nil {
+			return err
+		}
+		data["completed_at"] = time.Now()
 		number, err := s.docNumber(txCtx, resolved.TenantID, resolved.CompanyID, "stock_count", "SC")
 		if err != nil {
 			return err
