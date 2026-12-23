@@ -236,7 +236,7 @@ type TransactionLedger struct {
 	Status          string   `json:"status"           db:"status"`
 	Tags            []string `json:"tags"             db:"tags"`
 	Notes           string   `json:"notes"            db:"notes"`
-	CostCenterID    string   `json:"cost_center_id"   db:"cost_center_id"`
+	CostCenterID    string   `json:"cost_center_id,omitempty" db:"cost_center_id"`
 	// CostSource is where the line comes from, until it has a cost center.
 	CostSource plugincaps.CostSource `json:"-" db:"-"`
 }
