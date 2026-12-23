@@ -112,9 +112,11 @@ func newPapersFlow(t *testing.T) *papersFlow {
 	crud.Register(hrtypes.EntityEmploymentContract, f.papers.Contracts())
 	crud.RegisterConfiguredEntity(crud.EntityConfigFor("Notification", "system"), deps)
 	files := chi.NewRouter()
-	attachments.NewModule(deps).RegisterRoutes(files)
+	kept := attachments.NewModule(deps)
+	kept.RegisterRoutes(files)
 	f.files = files
 	registered := functions.NewRegistry()
+	kept.RegisterFunctions(registered)
 	hrservice.RegisterStaffRecordFunctions(registered, f.papers)
 	handler, err := adaptershttp.NewFunctionHandlerWithDeps(adaptershttp.FunctionHandlerDeps{
 		Repo: repository.NewPostgresEntityRepository(pool), Registry: registered, Authz: auth,
@@ -272,25 +274,7 @@ func TestStaffDocuments_ScanOpensForItsEmployeeAndHR(t *testing.T) {
 	f := newPapersFlow(t)
 	doc := f.add(f.staff, "EmployeeDocument", map[string]any{"employee_id": f.staff.EmployeeID, "doc_type": "national_id"})
 	contract := f.add(f.hr, "EmploymentContract", map[string]any{"employee_id": f.staff.EmployeeID, "starts_on": "2026-01-01"})
-	upload := func(sc tenant.Scope, entity, id string) (int, string) {
-		var buf bytes.Buffer
-		w := multipart.NewWriter(&buf)
-		part, err := w.CreateFormFile("file", "scan.pdf")
-		require.NoError(t, err)
-		_, _ = part.Write([]byte(pdfBytes))
-		require.NoError(t, w.Close())
-		req := httptest.NewRequest(http.MethodPost, "/attachments/"+entity+"/"+id+"/files", &buf)
-		req.Header.Set("Content-Type", w.FormDataContentType())
-		rec := httptest.NewRecorder()
-		f.files.ServeHTTP(rec, req.WithContext(f.as(sc)))
-		var out struct {
-			Data struct {
-				ID string `json:"id"`
-			} `json:"data"`
-		}
-		_ = json.Unmarshal(rec.Body.Bytes(), &out)
-		return rec.Code, out.Data.ID
-	}
+	upload := f.upload
 	read := func(sc tenant.Scope, id string) int {
 		rec := httptest.NewRecorder()
 		f.files.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/attachments/"+id+"/file", nil).WithContext(f.as(sc)))
@@ -314,6 +298,70 @@ func TestStaffDocuments_ScanOpensForItsEmployeeAndHR(t *testing.T) {
 	require.NoError(t, err)
 	code, _ = upload(f.staff, "EmployeeDocument", doc)
 	require.Equal(t, http.StatusForbidden, code, "a checked paper keeps the scan that was checked")
+}
+
+// upload keeps a scan with a record and returns its id.
+func (f *papersFlow) upload(sc tenant.Scope, entity, id string) (int, string) {
+	f.t.Helper()
+	var buf bytes.Buffer
+	w := multipart.NewWriter(&buf)
+	part, err := w.CreateFormFile("file", "scan.pdf")
+	require.NoError(f.t, err)
+	_, _ = part.Write([]byte(pdfBytes))
+	require.NoError(f.t, w.Close())
+	req := httptest.NewRequest(http.MethodPost, "/attachments/"+entity+"/"+id+"/files", &buf)
+	req.Header.Set("Content-Type", w.FormDataContentType())
+	rec := httptest.NewRecorder()
+	f.files.ServeHTTP(rec, req.WithContext(f.as(sc)))
+	var out struct {
+		Data struct {
+			ID string `json:"id"`
+		} `json:"data"`
+	}
+	_ = json.Unmarshal(rec.Body.Bytes(), &out)
+	return rec.Code, out.Data.ID
+}
+
+// A check decides on the scan that was open: one replaced since is looked at
+// again, and a scan and a check at the same moment never both stand.
+func TestStaffDocuments_ANewScanEndsAnOpenCheck(t *testing.T) {
+	f := newPapersFlow(t)
+	doc := f.add(f.staff, "EmployeeDocument", map[string]any{"employee_id": f.staff.EmployeeID, "doc_type": "passport"})
+	version := func() any {
+		_, row := f.send(f.hr, http.MethodGet, "/EmployeeDocument/"+doc, nil)
+		return row["version"]
+	}
+	stale := func(opened any, what string) {
+		t.Helper()
+		_, err := f.call(f.hr, "verifyEmployeeDocument", map[string]any{"id": doc, "version": opened})
+		require.ErrorContains(t, err, "changed after you opened it", what)
+	}
+	code, first := f.upload(f.staff, "EmployeeDocument", doc)
+	require.Equal(t, http.StatusOK, code)
+
+	opened := version()
+	_, err := f.call(f.staff, "removeAttachment", map[string]any{"id": first, "reason": "The wrong page"})
+	require.NoError(t, err)
+	stale(opened, "the scan was taken away")
+	opened = version()
+	code, _ = f.upload(f.staff, "EmployeeDocument", doc)
+	require.Equal(t, http.StatusOK, code)
+	stale(opened, "another scan was added")
+
+	opened = version()
+	var uploaded int
+	var checked error
+	var wg sync.WaitGroup
+	wg.Add(2)
+	go func() { defer wg.Done(); uploaded, _ = f.upload(f.staff, "EmployeeDocument", doc) }()
+	go func() {
+		defer wg.Done()
+		_, checked = f.call(f.hr, "verifyEmployeeDocument", map[string]any{"id": doc, "version": opened})
+	}()
+	wg.Wait()
+	require.NotEqual(t, uploaded == http.StatusOK, checked == nil, "upload %d, check %v", uploaded, checked)
+	files := f.count(`SELECT count(*) FROM record_attachments WHERE tenant_id::text = $1 AND entity_id = $2 AND removed_at IS NULL`, f.tenantID, doc)
+	require.Equal(t, map[bool]int{true: 1, false: 2}[checked == nil], files)
 }
 
 // rlsCount counts a table's rows as a tenant sees them, without a filter.

@@ -3,6 +3,7 @@ package service
 import (
 	"context"
 	"fmt"
+	"maps"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -296,7 +297,9 @@ func (s *StaffRecords) decideDocument(ctx context.Context, req types.DecideEmplo
 		if req.Version > 0 && int64(conv.ToFloat64(row["version"])) != req.Version {
 			return apperr.Conflict("the document was changed after you opened it; look at it again")
 		}
-		_, err = s.documents.Update(context.WithValue(ctx, documentDecisionKey{}, true), id, patch)
+		decision := maps.Clone(patch)
+		decision["version"] = row["version"]
+		_, err = s.documents.Update(context.WithValue(ctx, documentDecisionKey{}, true), id, decision)
 		return err
 	})
 	if err != nil {

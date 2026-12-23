@@ -35,6 +35,11 @@ type Records interface {
 	InScopeFor(ctx context.Context, entity string, row map[string]any, action string) bool
 }
 
+// Rows moves the version of a business record.
+type Rows interface {
+	Update(ctx context.Context, entity, id string, payload map[string]any) (map[string]any, error)
+}
+
 // Service is the attachments service.
 type Service struct {
 	pool     db.Pool
@@ -42,17 +47,18 @@ type Service struct {
 	repo     types.Repository
 	files    storage.Storage
 	records  Records
+	rows     Rows
 	authz    plugincaps.AuthorizationPort
 	audit    audit.Writer
 	maxBytes int64
 }
 
 // New returns the service. maxBytes bounds one file.
-func New(pool db.Pool, tx db.TxManager, repo types.Repository, files storage.Storage, records Records, authz plugincaps.AuthorizationPort, log audit.Writer, maxBytes int64) *Service {
+func New(pool db.Pool, tx db.TxManager, repo types.Repository, files storage.Storage, records Records, rows Rows, authz plugincaps.AuthorizationPort, log audit.Writer, maxBytes int64) *Service {
 	if log == nil {
 		log = audit.NullWriter{}
 	}
-	return &Service{pool: pool, tx: tx, repo: repo, files: files, records: records, authz: authz, audit: log, maxBytes: maxBytes}
+	return &Service{pool: pool, tx: tx, repo: repo, files: files, records: records, rows: rows, authz: authz, audit: log, maxBytes: maxBytes}
 }
 
 // MaxBytes is the size limit of one file.
@@ -152,6 +158,9 @@ func (s *Service) Add(ctx context.Context, req types.AddRequest) (*types.Attachm
 			if stored, err = s.repo.Insert(ctx, f, types.MaxFilesPerRecord); err != nil || !stored {
 				return nil, err
 			}
+			if err := s.moveCheckedRecord(ctx, a); err != nil {
+				return nil, err
+			}
 			return fileEntry(ctx, a.name, f, "file_added", nil), nil
 		})
 	})
@@ -243,10 +252,13 @@ func (s *Service) Remove(ctx context.Context, req types.RemoveRequest) (map[stri
 		if removed, err = s.repo.Remove(ctx, scope.TenantID, scope.CompanyID, f.ID, scope.UserID, reason); err != nil || !removed {
 			return nil, err
 		}
+		if err := s.moveCheckedRecord(ctx, a); err != nil {
+			return nil, err
+		}
 		return fileEntry(ctx, a.name, f, "file_removed", map[string]any{"removal_reason": reason}), nil
 	})
 	if err != nil {
-		return nil, apperr.Internal("remove attachment", err)
+		return nil, apperr.Wrap("remove attachment", err)
 	}
 	if !removed {
 		return nil, errNoFile

@@ -75,10 +75,26 @@ func (s *Service) open(ctx context.Context, entityType, entityID string) (*recor
 	return a, nil
 }
 
+// staffPaper is an employee's document, which somebody else checks against the
+// original by its scan.
+const staffPaper = "employeedocument"
+
 // checkedPaper reports an employee's document that was checked: its scan is what
 // was checked, so its owner no longer changes it.
 func checkedPaper(a *recordAccess) bool {
-	return a.entity == "employeedocument" && conv.AsString(a.row["status"]) == "verified"
+	return a.entity == staffPaper && conv.AsString(a.row["status"]) == "verified"
+}
+
+// moveCheckedRecord moves the version of a staff document whose files change,
+// from the version the caller's rights were worked out on. A check that was
+// opened before the change then decides nothing, and a change that meets a check
+// made in between is refused.
+func (s *Service) moveCheckedRecord(ctx context.Context, a *recordAccess) error {
+	if a.entity != staffPaper {
+		return nil
+	}
+	_, err := s.rows.Update(ctx, a.name, a.id, map[string]any{"version": a.row["version"]})
+	return err
 }
 
 // ownPaper reports a paper about the caller themselves.
