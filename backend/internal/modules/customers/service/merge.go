@@ -205,6 +205,9 @@ func (m *Merger) Merge(ctx context.Context, req mergeRequest) (mergeResult, erro
 			return mergeResult{}, apperr.Forbidden("record outside data scope")
 		}
 	}
+	if err := mayGiveCustomerPage(ctx, m.authz, m.store); err != nil {
+		return mergeResult{}, err
+	}
 	return m.join(ctx, m.pair(ctx, conv.AsString(keep["id"]), conv.AsString(joined["id"])), false)
 }
 

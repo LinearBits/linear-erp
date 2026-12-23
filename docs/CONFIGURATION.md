@@ -152,7 +152,7 @@ A company switches these on for itself. All are off by default.
 | --- | --- | --- |
 | `/erp/book/<link>` | Bookings > Online booking | Free times a visitor can book. |
 | `/erp/shared#<token>` | Settings > Sales & CRM > Links for customers | One quotation, order, invoice, credit note or statement. The same place sets how many days a link works (30 by default) and what an invoice says about how to pay. |
-| `/erp/my/<link>` | Customers > Customer page | A customer's own invoices, orders, purchases, points and support tickets, after they open a one-time link emailed to the address on their card. Needs email to be set up. |
+| `/erp/my/<link>` | Customers > Customer page | A customer's own invoices, orders, purchases, points and support tickets, after they open a one-time link emailed to the address on their card. Needs email to be set up. While the page is open, only somebody who may see invoices, orders and sales changes that address or merges two customers. |
 
 Their addresses start with `APP_BASE_URL`, which the host sets from its own public address. Without it no link is made. The database keeps only the hash of a secret link, and the web server's log never sees the link: it travels after the `#` and in request bodies. The code they share is [`internal/platform/publicpage`](../backend/internal/platform/publicpage).
 
