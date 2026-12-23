@@ -331,21 +331,6 @@ func TestAbandonedClaimIsTakenOver(t *testing.T) {
 	}
 }
 
-func TestPurgeKeepsWaitingMails(t *testing.T) {
-	f := newFixture(t)
-	f.enqueue(t, f.ctx, hello("old"))
-	f.deliver(t)
-	later := hello("later")
-	later.SendAt = f.clock.Now().Add(200 * 24 * time.Hour)
-	f.enqueue(t, f.ctx, later)
-	if err := mailqueue.PurgeSettled(tenant.BypassContext(f.bare), f.pool, time.Now().Add(91*24*time.Hour), 90*24*time.Hour); err != nil {
-		t.Fatal(err)
-	}
-	if f.status(t, f.ctx, "old") != "" || f.status(t, f.ctx, "later") != mailqueue.StatusQueued {
-		t.Fatalf("old %q, later %q", f.status(t, f.ctx, "old"), f.status(t, f.ctx, "later"))
-	}
-}
-
 // A deleted or suspended workspace writes to nobody; when it comes back, what is
 // still in time goes out.
 func TestClosedWorkspaceSendsNothing(t *testing.T) {
@@ -373,5 +358,20 @@ func TestClosedWorkspaceSendsNothing(t *testing.T) {
 	f.deliver(t)
 	if got := f.status(t, f.ctx, "waits"); got != mailqueue.StatusSent || len(f.box.Sent()) != 1 {
 		t.Fatalf("after it came back: status %q, sent %d", got, len(f.box.Sent()))
+	}
+}
+
+func TestPurgeKeepsWaitingMails(t *testing.T) {
+	f := newFixture(t)
+	f.enqueue(t, f.ctx, hello("old"))
+	f.deliver(t)
+	later := hello("later")
+	later.SendAt = f.clock.Now().Add(200 * 24 * time.Hour)
+	f.enqueue(t, f.ctx, later)
+	if err := mailqueue.PurgeSettled(tenant.BypassContext(f.bare), f.pool, time.Now().Add(91*24*time.Hour), 90*24*time.Hour); err != nil {
+		t.Fatal(err)
+	}
+	if f.status(t, f.ctx, "old") != "" || f.status(t, f.ctx, "later") != mailqueue.StatusQueued {
+		t.Fatalf("old %q, later %q", f.status(t, f.ctx, "old"), f.status(t, f.ctx, "later"))
 	}
 }

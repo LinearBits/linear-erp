@@ -244,49 +244,6 @@ func testErasure(t *testing.T, ctx context.Context, db *filledDatabase) {
 	}
 }
 
-// The database refuses to erase a workspace that is not marked as being
-// erased, whoever asks and whatever the server believes.
-func TestEraseWorkspaceRows_RefusesAWorkspaceThatIsNotDue(t *testing.T) {
-	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
-	defer cancel()
-	db := testutil.OpenIntegrationPool(t, ctx)
-	tenantID := uuid.NewString()
-	testutil.SeedIntegrationTenantAndCompany(ctx, t, db, tenantID, uuid.NewString(), "Erase guard", "Erase guard company")
-	t.Cleanup(func() {
-		_, _ = db.Exec(context.Background(), `DELETE FROM workspace_deletions WHERE tenant_id = $1`, tenantID)
-		_, _ = db.Exec(context.Background(), `UPDATE tenants SET deleted_at = now() WHERE id = $1`, tenantID)
-	})
-	erase := func(tables ...string) error {
-		_, err := db.Exec(ctx, `SELECT erase_workspace_rows($1, $2, 10)`, tenantID, tables)
-		return err
-	}
-	set := func(sql string) {
-		t.Helper()
-		_, err := db.Exec(ctx, sql, tenantID)
-		require.NoError(t, err)
-	}
-	const refused = "not due to be erased"
-	require.ErrorContains(t, erase("brands"), refused, "an active workspace")
-	set(`INSERT INTO workspace_deletions (tenant_id, status, deleted_at, erase_after, planned, erase_started_at)
-		VALUES ($1, 'erasing', now() - interval '10 days', now() - interval '1 day', '{}', now())`)
-	require.ErrorContains(t, erase("brands"), refused, "a workspace that is not deleted")
-	set(`UPDATE tenants SET deleted_at = now(), tenant_type = 'personal' WHERE id = $1`)
-	require.ErrorContains(t, erase("brands"), refused, "a member's personal workspace")
-	set(`UPDATE tenants SET tenant_type = 'organization' WHERE id = $1`)
-	set(`UPDATE workspace_deletions SET on_hold = true, hold_reason = 'dispute' WHERE tenant_id = $1`)
-	require.ErrorContains(t, erase("brands"), refused, "a workspace on hold")
-	set(`UPDATE workspace_deletions SET on_hold = false, erase_after = now() + interval '1 hour' WHERE tenant_id = $1`)
-	require.ErrorContains(t, erase("brands"), refused, "a workspace that can still be restored")
-	set(`UPDATE workspace_deletions SET erase_after = now() - interval '1 hour' WHERE tenant_id = $1`)
-	for _, name := range []string{"tenants", "workspace_deletions", "profiles", "interview_sessions", "schema_migrations", "companies; DROP TABLE x"} {
-		require.ErrorContains(t, erase(name), "does not hold the rows of a workspace", name)
-	}
-	require.NoError(t, erase("brands"))
-
-	_, err := db.Exec(ctx, `UPDATE workspace_deletions SET erase_after = deleted_at + interval '6 days' WHERE tenant_id = $1`, tenantID)
-	require.ErrorContains(t, err, "workspace_deletions_grace_check")
-}
-
 // The functions that run as the owner of the tables ask their guards of the real
 // tables. A session looks through its own temporary tables first unless a
 // function says otherwise, so anyone who can run SQL as the server could put up
@@ -341,4 +298,47 @@ func TestErasure_FindsPointingRowsWithAnIndex(t *testing.T) {
 	missing, err := pgx.CollectRows(rows, pgx.RowTo[string])
 	require.NoError(t, err)
 	require.Empty(t, missing)
+}
+
+// The database refuses to erase a workspace that is not marked as being
+// erased, whoever asks and whatever the server believes.
+func TestEraseWorkspaceRows_RefusesAWorkspaceThatIsNotDue(t *testing.T) {
+	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
+	defer cancel()
+	db := testutil.OpenIntegrationPool(t, ctx)
+	tenantID := uuid.NewString()
+	testutil.SeedIntegrationTenantAndCompany(ctx, t, db, tenantID, uuid.NewString(), "Erase guard", "Erase guard company")
+	t.Cleanup(func() {
+		_, _ = db.Exec(context.Background(), `DELETE FROM workspace_deletions WHERE tenant_id = $1`, tenantID)
+		_, _ = db.Exec(context.Background(), `UPDATE tenants SET deleted_at = now() WHERE id = $1`, tenantID)
+	})
+	erase := func(tables ...string) error {
+		_, err := db.Exec(ctx, `SELECT erase_workspace_rows($1, $2, 10)`, tenantID, tables)
+		return err
+	}
+	set := func(sql string) {
+		t.Helper()
+		_, err := db.Exec(ctx, sql, tenantID)
+		require.NoError(t, err)
+	}
+	const refused = "not due to be erased"
+	require.ErrorContains(t, erase("brands"), refused, "an active workspace")
+	set(`INSERT INTO workspace_deletions (tenant_id, status, deleted_at, erase_after, planned, erase_started_at)
+		VALUES ($1, 'erasing', now() - interval '10 days', now() - interval '1 day', '{}', now())`)
+	require.ErrorContains(t, erase("brands"), refused, "a workspace that is not deleted")
+	set(`UPDATE tenants SET deleted_at = now(), tenant_type = 'personal' WHERE id = $1`)
+	require.ErrorContains(t, erase("brands"), refused, "a member's personal workspace")
+	set(`UPDATE tenants SET tenant_type = 'organization' WHERE id = $1`)
+	set(`UPDATE workspace_deletions SET on_hold = true, hold_reason = 'dispute' WHERE tenant_id = $1`)
+	require.ErrorContains(t, erase("brands"), refused, "a workspace on hold")
+	set(`UPDATE workspace_deletions SET on_hold = false, erase_after = now() + interval '1 hour' WHERE tenant_id = $1`)
+	require.ErrorContains(t, erase("brands"), refused, "a workspace that can still be restored")
+	set(`UPDATE workspace_deletions SET erase_after = now() - interval '1 hour' WHERE tenant_id = $1`)
+	for _, name := range []string{"tenants", "workspace_deletions", "profiles", "interview_sessions", "schema_migrations", "companies; DROP TABLE x"} {
+		require.ErrorContains(t, erase(name), "does not hold the rows of a workspace", name)
+	}
+	require.NoError(t, erase("brands"))
+
+	_, err := db.Exec(ctx, `UPDATE workspace_deletions SET erase_after = deleted_at + interval '6 days' WHERE tenant_id = $1`, tenantID)
+	require.ErrorContains(t, err, "workspace_deletions_grace_check")
 }
