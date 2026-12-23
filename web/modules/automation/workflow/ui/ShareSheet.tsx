@@ -1,5 +1,7 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { useRef, useState, type FormEvent } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import { CopyIcon, Link2Icon, Trash2Icon, UserPlusIcon } from 'lucide-react';
+import { useAppRuntime } from '@/lib/runtime/RuntimeContext';
 import {
   Btn,
   chromeText,
@@ -63,40 +65,34 @@ export function ShareSheet({
     readonly id: string;
     readonly message: string;
   } | null>(null);
-  const [failed, setFailed] = useState<{ readonly id: string; readonly message: string } | null>(
-    null,
-  );
   const [attempt, setAttempt] = useState(0);
   const [busy, setBusy] = useState(false);
   const [adding, setAdding] = useState(false);
   const [email, setEmail] = useState('');
   const [role, setRole] = useState<ShareRole>('viewer');
   const [lifetime, setLifetime] = useState<LinkLifetime>('7d');
+  const { queryClient } = useAppRuntime();
   const id = workflow?.id ?? '';
-  const settings = loaded?.id === id ? loaded.settings : null;
-  const loadError = failed?.id === id ? failed.message : null;
+  const sharingQuery = useQuery(
+    {
+      queryKey: ['erp', 'workflow', 'sharing', id, attempt],
+      queryFn: ({ signal }) => getSharing(id, signal),
+      enabled: Boolean(id),
+      retry: false,
+    },
+    queryClient,
+  );
+  const settings =
+    loaded?.id === id ? loaded.settings : sharingQuery.isSuccess ? sharingQuery.data : null;
+  const loadError = sharingQuery.isError
+    ? errorMessage(sharingQuery.error, 'Could not read the sharing.')
+    : null;
   const error = saveError?.id === id ? saveError.message : null;
   const peopleRef = useRef<HTMLUListElement>(null);
   const peopleHeading = useRef<HTMLHeadingElement>(null);
   const emailRef = useRef<HTMLInputElement>(null);
   const addRef = useRef<HTMLButtonElement>(null);
   useFocusRescue(peopleRef, { fallback: peopleHeading });
-
-  useEffect(() => {
-    if (!id) return;
-    const controller = new AbortController();
-    setLoaded(null);
-    setSaveError(null);
-    setFailed(null);
-    getSharing(id, controller.signal).then(
-      (next) => setLoaded({ id, settings: next }),
-      (err: unknown) => {
-        if (!controller.signal.aborted)
-          setFailed({ id, message: errorMessage(err, 'Could not read the sharing.') });
-      },
-    );
-    return () => controller.abort();
-  }, [id, attempt]);
 
   const apply = async (change: () => Promise<ShareSettings>, done?: string): Promise<boolean> => {
     const target = id;

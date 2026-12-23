@@ -1,4 +1,5 @@
 import type { jsPDF } from 'jspdf';
+import { createRuntimeToken, type AppRuntime } from '@/lib/runtime/appRuntimeTypes';
 import type { FontToken, FontWeight, ResolvedLabel } from '../types';
 import { cssFontFileFor, getFont, pdfFontFileFor } from './fonts';
 
@@ -11,7 +12,9 @@ export function pdfFontStyle(weight: FontWeight, italic: boolean): PdfFontStyle 
   return weight >= 700 ? 'bold' : 'normal';
 }
 
-const base64Cache = new Map<string, Promise<string>>();
+const FONT_BASE64_TOKEN = createRuntimeToken<Map<string, Promise<string>>>(
+  'erp:price-tags:font-base64',
+);
 
 function bytesToBase64(buffer: ArrayBuffer): string {
   const bytes = new Uint8Array(buffer);
@@ -45,8 +48,9 @@ export function fontFetchMessage(ttfPath: string, cause: unknown): string {
   return `Couldn’t load the font ${file}${status}. Check your connection and try the export again; exporting without it would change how the text looks.`;
 }
 
-export async function loadFontBase64(ttfPath: string): Promise<string> {
-  let pending = base64Cache.get(ttfPath);
+export async function loadFontBase64(ttfPath: string, runtime?: AppRuntime): Promise<string> {
+  const cache = runtime?.get(FONT_BASE64_TOKEN, () => new Map());
+  let pending = cache?.get(ttfPath);
   if (!pending) {
     pending = (async () => {
       let response: Response;
@@ -58,13 +62,17 @@ export async function loadFontBase64(ttfPath: string): Promise<string> {
       if (!response.ok) throw new Error(fontFetchMessage(ttfPath, response));
       return bytesToBase64(await response.arrayBuffer());
     })();
-    base64Cache.set(ttfPath, pending);
-    pending.catch(() => base64Cache.delete(ttfPath));
+    if (cache) {
+      cache.set(ttfPath, pending);
+      pending.catch(() => cache.delete(ttfPath));
+    }
   }
   return pending;
 }
 
-const registeredPerDoc = new WeakMap<jsPDF, Set<string>>();
+const REGISTERED_FONTS = Symbol('pricetag.registeredFonts');
+
+type FontTrackedDoc = jsPDF & { [REGISTERED_FONTS]?: Set<string> };
 
 /** `italicTokens` names the families whose italic faces the artwork actually needs. */
 export async function registerPdfFonts(
@@ -73,10 +81,16 @@ export async function registerPdfFonts(
   italicTokens: Iterable<FontToken> = [],
 ): Promise<void> {
   const wantsItalic = new Set(italicTokens);
-  let done = registeredPerDoc.get(doc);
+  const trackedDoc = doc as FontTrackedDoc;
+  let done = trackedDoc[REGISTERED_FONTS];
   if (!done) {
     done = new Set<string>();
-    registeredPerDoc.set(doc, done);
+    Object.defineProperty(trackedDoc, REGISTERED_FONTS, {
+      value: done,
+      configurable: true,
+      enumerable: false,
+      writable: true,
+    });
   }
   for (const token of new Set(tokens)) {
     const font = getFont(token);

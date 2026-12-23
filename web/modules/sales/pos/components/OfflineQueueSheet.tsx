@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { useAppRuntime } from '@/lib/runtime/RuntimeContext';
 import {
   AlertTriangleIcon,
   CheckCircle2Icon,
@@ -71,6 +72,7 @@ export function OfflineQueueSheet({
   readonly onClose: () => void;
   readonly onCountChange?: ((pendingAndConflict: number) => void) | undefined;
 }) {
+  const runtime = useAppRuntime();
   const toast = useToast();
   const registerId = String(session['register_id'] ?? '');
   const sessionId = String(session.id ?? '');
@@ -141,7 +143,7 @@ export function OfflineQueueSheet({
     setSyncing(true);
     setError(null);
     try {
-      const res = await syncOfflineEntries(registerId || undefined);
+      const res = await syncOfflineEntries(registerId || undefined, runtime);
       await reload();
       if (res.synced > 0) {
         invalidateSaleReads();

@@ -82,98 +82,103 @@ export function uuidV4(): string {
   return bytesToUuid(bytes);
 }
 
-// v7 keeps the last millisecond and its 74 random bits (rand_a then rand_b).
-// A call in the same millisecond steps those bits up by a random 1..2^32
-// instead of drawing new ones, so a burst sorts in mint order and the next
-// value still cannot be guessed (RFC 9562 §6.2, method 2). A fresh draw keeps
-// its top bit clear, leaving 2^73 of headroom for the steps.
-let lastV7Ms = -1;
-let lastV7Random = 0n;
-
-export function uuidV7(nowMs = Date.now()): string {
-  const ms = Math.max(0, Math.floor(nowMs));
-  const draw = uuidToBigInt(randomBytes(10));
-  const random =
-    ms === lastV7Ms ? lastV7Random + 1n + (draw & 0xffffffffn) : draw & ((1n << 73n) - 1n);
-  lastV7Ms = ms;
-  lastV7Random = random;
-  const value =
-    (BigInt(ms) << 80n) |
-    (0x7n << 76n) |
-    ((random >> 62n) << 64n) |
-    (0x2n << 62n) |
-    (random & ((1n << 62n) - 1n));
-  const bytes = new Uint8Array(16);
-  for (let index = 15, rest = value; index >= 0; index -= 1, rest >>= 8n) {
-    bytes[index] = Number(rest & 0xffn);
-  }
-  return bytesToUuid(bytes);
+// v7 steps its 74 random bits up by a random 1..2^32 within the same millisecond
+// (RFC 9562 §6.2, method 2). A fresh draw clears the top bit for 2^73 headroom.
+// Gregorian v1/v6 keep a per-instance sequence and random multicast node (§6.10).
+export interface UuidGenerator {
+  uuidV1(nowMs?: number): string;
+  uuidV6(nowMs?: number): string;
+  uuidV7(nowMs?: number): string;
+  mintUuid(version: UuidVersion, options?: MintOptions): string | null;
 }
 
-// Gregorian clock state: a per-session sequence disambiguates same-tick calls
-// the way RFC 9562 uses the clock sequence, without persisting node identity.
-let lastGregorianMs = -1;
-let gregorianSequence = 0;
-
-function gregorianTicks(nowMs: number): bigint {
-  if (nowMs === lastGregorianMs) {
-    gregorianSequence = (gregorianSequence + 1) % 10000;
-  } else {
-    lastGregorianMs = nowMs;
-    gregorianSequence = 0;
-  }
-  return BigInt(Math.floor(nowMs)) * 10000n + BigInt(gregorianSequence) + GREGORIAN_OFFSET;
+export function createUuidGenerator(): UuidGenerator {
+  let lastV7Ms = -1;
+  let lastV7Random = 0n;
+  let lastGregorianMs = -1;
+  let gregorianSequence = 0;
+  let sessionNode: Uint8Array | null = null;
+  const nodeBytes = (): Uint8Array => {
+    if (!sessionNode) {
+      sessionNode = randomBytes(6);
+      sessionNode[0] = sessionNode[0]! | 0x01;
+    }
+    return sessionNode;
+  };
+  const gregorianTicks = (nowMs: number): bigint => {
+    if (nowMs === lastGregorianMs) gregorianSequence = (gregorianSequence + 1) % 10000;
+    else {
+      lastGregorianMs = nowMs;
+      gregorianSequence = 0;
+    }
+    return BigInt(Math.floor(nowMs)) * 10000n + BigInt(gregorianSequence) + GREGORIAN_OFFSET;
+  };
+  const v7 = (nowMs = Date.now()): string => {
+    const ms = Math.max(0, Math.floor(nowMs));
+    const draw = uuidToBigInt(randomBytes(10));
+    const random =
+      ms === lastV7Ms ? lastV7Random + 1n + (draw & 0xffffffffn) : draw & ((1n << 73n) - 1n);
+    lastV7Ms = ms;
+    lastV7Random = random;
+    const value =
+      (BigInt(ms) << 80n) |
+      (0x7n << 76n) |
+      ((random >> 62n) << 64n) |
+      (0x2n << 62n) |
+      (random & ((1n << 62n) - 1n));
+    const bytes = new Uint8Array(16);
+    for (let index = 15, rest = value; index >= 0; index -= 1, rest >>= 8n) {
+      bytes[index] = Number(rest & 0xffn);
+    }
+    return bytesToUuid(bytes);
+  };
+  const v1 = (nowMs = Date.now()): string => {
+    const ticks = gregorianTicks(nowMs);
+    const bytes = new Uint8Array(16);
+    const timeLow = Number(ticks & 0xffffffffn);
+    const timeMid = Number((ticks >> 32n) & 0xffffn);
+    const timeHigh = Number((ticks >> 48n) & 0x0fffn);
+    bytes[0] = timeLow >>> 24;
+    bytes[1] = (timeLow >>> 16) & 0xff;
+    bytes[2] = (timeLow >>> 8) & 0xff;
+    bytes[3] = timeLow & 0xff;
+    bytes[4] = timeMid >>> 8;
+    bytes[5] = timeMid & 0xff;
+    bytes[6] = 0x10 | (timeHigh >>> 8);
+    bytes[7] = timeHigh & 0xff;
+    const clock = randomBytes(2);
+    bytes[8] = 0x80 | (clock[0]! & 0x3f);
+    bytes[9] = clock[1]!;
+    bytes.set(nodeBytes(), 10);
+    return bytesToUuid(bytes);
+  };
+  const v6 = (nowMs = Date.now()): string => {
+    const ticks = gregorianTicks(nowMs);
+    const bytes = new Uint8Array(16);
+    const high48 = ticks >> 12n;
+    for (let index = 0; index < 6; index += 1) {
+      bytes[index] = Number((high48 >> BigInt((5 - index) * 8)) & 0xffn);
+    }
+    const low12 = Number(ticks & 0xfffn);
+    bytes[6] = 0x60 | (low12 >>> 8);
+    bytes[7] = low12 & 0xff;
+    const clock = randomBytes(2);
+    bytes[8] = 0x80 | (clock[0]! & 0x3f);
+    bytes[9] = clock[1]!;
+    bytes.set(nodeBytes(), 10);
+    return bytesToUuid(bytes);
+  };
+  return {
+    uuidV1: v1,
+    uuidV6: v6,
+    uuidV7: v7,
+    mintUuid: (version, options = {}) => mintWith(version, options, v1, v6, v7),
+  };
 }
 
-// A random node id with the multicast bit set, per RFC 9562 §6.10, so it can
-// never collide with a real MAC address. Minted once per page load.
-let sessionNode: Uint8Array | null = null;
-
-function nodeBytes(): Uint8Array {
-  if (!sessionNode) {
-    sessionNode = randomBytes(6);
-    sessionNode[0] = sessionNode[0]! | 0x01;
-  }
-  return sessionNode;
-}
-
-export function uuidV1(nowMs = Date.now()): string {
-  const ticks = gregorianTicks(nowMs);
-  const bytes = new Uint8Array(16);
-  const timeLow = Number(ticks & 0xffffffffn);
-  const timeMid = Number((ticks >> 32n) & 0xffffn);
-  const timeHigh = Number((ticks >> 48n) & 0x0fffn);
-  bytes[0] = timeLow >>> 24;
-  bytes[1] = (timeLow >>> 16) & 0xff;
-  bytes[2] = (timeLow >>> 8) & 0xff;
-  bytes[3] = timeLow & 0xff;
-  bytes[4] = timeMid >>> 8;
-  bytes[5] = timeMid & 0xff;
-  bytes[6] = 0x10 | (timeHigh >>> 8);
-  bytes[7] = timeHigh & 0xff;
-  const clock = randomBytes(2);
-  bytes[8] = 0x80 | (clock[0]! & 0x3f);
-  bytes[9] = clock[1]!;
-  bytes.set(nodeBytes(), 10);
-  return bytesToUuid(bytes);
-}
-
-export function uuidV6(nowMs = Date.now()): string {
-  const ticks = gregorianTicks(nowMs);
-  const bytes = new Uint8Array(16);
-  const high48 = ticks >> 12n;
-  for (let index = 0; index < 6; index += 1) {
-    bytes[index] = Number((high48 >> BigInt((5 - index) * 8)) & 0xffn);
-  }
-  const low12 = Number(ticks & 0xfffn);
-  bytes[6] = 0x60 | (low12 >>> 8);
-  bytes[7] = low12 & 0xff;
-  const clock = randomBytes(2);
-  bytes[8] = 0x80 | (clock[0]! & 0x3f);
-  bytes[9] = clock[1]!;
-  bytes.set(nodeBytes(), 10);
-  return bytesToUuid(bytes);
-}
+export const uuidV7 = (nowMs = Date.now()): string => createUuidGenerator().uuidV7(nowMs);
+export const uuidV1 = (nowMs = Date.now()): string => createUuidGenerator().uuidV1(nowMs);
+export const uuidV6 = (nowMs = Date.now()): string => createUuidGenerator().uuidV6(nowMs);
 
 export function uuidV3(namespace: string, name: string): string | null {
   return hashedUuid(namespace, name, 3);
@@ -198,27 +203,27 @@ function hashedUuid(namespace: string, name: string, version: 3 | 5): string | n
 
 export type MintOptions = { namespace?: string; name?: string; nowMs?: number };
 
-// One entry point the UI can call for any version; hash versions return null
-// when the namespace is unparsable.
-export function mintUuid(version: UuidVersion, options: MintOptions = {}): string | null {
+function mintWith(
+  version: UuidVersion,
+  options: MintOptions,
+  v1: (nowMs?: number) => string,
+  v6: (nowMs?: number) => string,
+  v7: (nowMs?: number) => string,
+): string | null {
   switch (version) {
-    case 'v1':
-      return uuidV1(options.nowMs);
-    case 'v3':
-      return uuidV3(options.namespace ?? NAMESPACES[0].uuid, options.name ?? '');
-    case 'v4':
-      return uuidV4();
-    case 'v5':
-      return uuidV5(options.namespace ?? NAMESPACES[0].uuid, options.name ?? '');
-    case 'v6':
-      return uuidV6(options.nowMs);
-    case 'v7':
-      return uuidV7(options.nowMs);
-    case 'nil':
-      return NIL_UUID;
-    case 'max':
-      return MAX_UUID;
+    case 'v1': return v1(options.nowMs);
+    case 'v3': return uuidV3(options.namespace ?? NAMESPACES[0].uuid, options.name ?? '');
+    case 'v4': return uuidV4();
+    case 'v5': return uuidV5(options.namespace ?? NAMESPACES[0].uuid, options.name ?? '');
+    case 'v6': return v6(options.nowMs);
+    case 'v7': return v7(options.nowMs);
+    case 'nil': return NIL_UUID;
+    case 'max': return MAX_UUID;
   }
+}
+
+export function mintUuid(version: UuidVersion, options: MintOptions = {}): string | null {
+  return mintWith(version, options, uuidV1, uuidV6, uuidV7);
 }
 
 export type UuidVariant = 'ncs' | 'rfc' | 'microsoft' | 'future';

@@ -1,3 +1,5 @@
+import { once } from '@/lib/utils/pureMemo';
+
 export type RasterFormat = 'png' | 'jpeg' | 'webp';
 
 interface RasterFormatDef {
@@ -97,15 +99,11 @@ export function detectWebpEncode(createCanvas: () => EncodableCanvas | null): bo
   }
 }
 
-let webpSupportMemo: boolean | null = null;
-
-export function supportsWebpEncode(): boolean {
-  if (webpSupportMemo === null)
-    webpSupportMemo = detectWebpEncode(() =>
-      typeof document === 'undefined' ? null : document.createElement('canvas'),
-    );
-  return webpSupportMemo;
-}
+export const supportsWebpEncode = once((): boolean =>
+  detectWebpEncode(() =>
+    typeof document === 'undefined' ? null : document.createElement('canvas'),
+  ),
+);
 
 export function canvasToBlob(
   canvas: Pick<HTMLCanvasElement, 'toBlob'>,

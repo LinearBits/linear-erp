@@ -30,6 +30,84 @@ function readLock(res: LockAnswer | null | undefined): DocumentLock {
   };
 }
 
+function acquireDocumentLockSession(
+  id: string,
+  onLock: (next: DocumentLock) => void,
+): () => void {
+  let cancelled = false;
+  let held = false;
+  let touched = false;
+  let renewedAt = Date.now();
+  // `lock` extends a lock this user still holds, takes back one that lapsed
+  // unclaimed, and names the holder when someone else took it meanwhile.
+  const take = () =>
+    callErpFunction<LockAnswer>('documentLocking', {
+      action: 'lock',
+      document_id: id,
+      document_type: 'Document',
+      ttl_minutes: TTL_MINUTES,
+    });
+  const release = () => {
+    void callErpFunction('documentLocking', {
+      action: 'unlock',
+      document_id: id,
+      document_type: 'Document',
+    }).catch(() => undefined);
+  };
+  void take()
+    .then((res) => {
+      const next = readLock(res);
+      if (cancelled) {
+        if (next.locked) release();
+        return;
+      }
+      held = next.locked;
+      onLock(next);
+    })
+    .catch((err) => {
+      if (cancelled) return;
+      held = false;
+      onLock({ locked: false, conflict: err instanceof Error ? err.message : NOT_TAKEN });
+    });
+  const renew = () => {
+    touched = false;
+    renewedAt = Date.now();
+    void take()
+      .then((res) => {
+        const next = readLock(res);
+        if (cancelled) {
+          if (next.locked) release();
+          return;
+        }
+        if (held && !next.locked) announce(next.conflict ?? HELD_ELSEWHERE, 'assertive');
+        held = next.locked;
+        onLock(next);
+      })
+      .catch(() => {
+        touched = true;
+      });
+  };
+  const onActivity = () => {
+    if (Date.now() - renewedAt >= LOCK_RENEW_MS) renew();
+    else touched = true;
+  };
+  const beat = window.setInterval(() => {
+    if (touched) renew();
+  }, LOCK_RENEW_MS);
+  window.addEventListener('keydown', onActivity);
+  window.addEventListener('pointerdown', onActivity);
+  return () => {
+    cancelled = true;
+    window.clearInterval(beat);
+    window.removeEventListener('keydown', onActivity);
+    window.removeEventListener('pointerdown', onActivity);
+    if (held) {
+      held = false;
+      release();
+    }
+  };
+}
+
 /**
  * Holds the server's 10-minute edit lock on an article while the editor is
  * open (`documentLocking`), renews it while the editor is in use, and lets it
@@ -38,82 +116,9 @@ function readLock(res: LockAnswer | null | undefined): DocumentLock {
  */
 export function useDocumentLock(id: string, enabled: boolean): DocumentLock | null {
   const [lock, setLock] = useState<DocumentLock | null>(null);
-  const heldRef = useRef(false);
   useEffect(() => {
-    if (!id || !enabled) return;
-    let cancelled = false;
-    heldRef.current = false;
-    let touched = false;
-    let renewedAt = Date.now();
-    // `lock` extends a lock this user still holds, takes back one that lapsed
-    // unclaimed, and names the holder when someone else took it meanwhile.
-    const take = () =>
-      callErpFunction<LockAnswer>('documentLocking', {
-        action: 'lock',
-        document_id: id,
-        document_type: 'Document',
-        ttl_minutes: TTL_MINUTES,
-      });
-    const release = () => {
-      void callErpFunction('documentLocking', {
-        action: 'unlock',
-        document_id: id,
-        document_type: 'Document',
-      }).catch(() => undefined);
-    };
-    void take()
-      .then((res) => {
-        const next = readLock(res);
-        if (cancelled) {
-          if (next.locked) release();
-          return;
-        }
-        heldRef.current = next.locked;
-        setLock(next);
-      })
-      .catch((err) => {
-        if (cancelled) return;
-        heldRef.current = false;
-        setLock({ locked: false, conflict: err instanceof Error ? err.message : NOT_TAKEN });
-      });
-    const renew = () => {
-      touched = false;
-      renewedAt = Date.now();
-      void take()
-        .then((res) => {
-          const next = readLock(res);
-          if (cancelled) {
-            if (next.locked) release();
-            return;
-          }
-          if (heldRef.current && !next.locked)
-            announce(next.conflict ?? HELD_ELSEWHERE, 'assertive');
-          heldRef.current = next.locked;
-          setLock(next);
-        })
-        .catch(() => {
-          touched = true;
-        });
-    };
-    const onActivity = () => {
-      if (Date.now() - renewedAt >= LOCK_RENEW_MS) renew();
-      else touched = true;
-    };
-    const beat = window.setInterval(() => {
-      if (touched) renew();
-    }, LOCK_RENEW_MS);
-    window.addEventListener('keydown', onActivity);
-    window.addEventListener('pointerdown', onActivity);
-    return () => {
-      cancelled = true;
-      window.clearInterval(beat);
-      window.removeEventListener('keydown', onActivity);
-      window.removeEventListener('pointerdown', onActivity);
-      if (heldRef.current) {
-        heldRef.current = false;
-        release();
-      }
-    };
+    if (!id || !enabled) return undefined;
+    return acquireDocumentLockSession(id, setLock);
   }, [id, enabled]);
   return lock;
 }

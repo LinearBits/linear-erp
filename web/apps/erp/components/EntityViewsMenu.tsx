@@ -6,6 +6,8 @@ import {
   createModuleStateStore,
   readAccountLocalItem,
 } from '@/lib/persistence/moduleState';
+import { createRuntimeToken, type AppRuntime } from '@/lib/runtime/appRuntimeTypes';
+import { useAppRuntime } from '@/lib/runtime/RuntimeContext';
 import { currentAccountSession, subscribeAccountSession } from '@/lib/session/accountSession';
 import { ErpMenu } from './ErpMenu';
 
@@ -23,17 +25,40 @@ type ViewStore = Readonly<Record<string, readonly SavedView[]>>;
 
 const STORAGE_KEY = 'erp:saved-views:v1';
 const MAX_VIEWS = 12;
-const listeners = new Set<() => void>();
-let cache: { raw: string | null; value: ViewStore } = { raw: null, value: {} };
 
-function notifyAll(): void {
-  for (const listener of listeners) listener();
+interface ViewStoreState {
+  readonly listeners: Set<() => void>;
+  cache: { raw: string | null; value: ViewStore };
+  stopCloudHydration: (() => void) | null;
+  stopAccountWatch: (() => void) | null;
 }
 
-function read(accountId?: string | null): ViewStore {
+const SAVED_VIEWS_TOKEN = createRuntimeToken<ViewStoreState>('erp:saved-views');
+
+function getStore(runtime: AppRuntime): ViewStoreState {
+  return runtime.get(SAVED_VIEWS_TOKEN, (rt) => {
+    const state: ViewStoreState = {
+      listeners: new Set(),
+      cache: { raw: null, value: {} },
+      stopCloudHydration: null,
+      stopAccountWatch: null,
+    };
+    rt.onAccountReset(() => {
+      state.cache = { raw: null, value: {} };
+      notifyAll(state);
+    });
+    return state;
+  });
+}
+
+function notifyAll(state: ViewStoreState): void {
+  for (const listener of state.listeners) listener();
+}
+
+function read(state: ViewStoreState, accountId?: string | null): ViewStore {
   if (typeof localStorage === 'undefined') return {};
   const raw = readAccountLocalItem(localStorage, STORAGE_KEY, accountId);
-  if (raw === cache.raw) return cache.value;
+  if (raw === state.cache.raw) return state.cache.value;
   let value: ViewStore = {};
   try {
     const parsed: unknown = raw ? JSON.parse(raw) : {};
@@ -41,12 +66,12 @@ function read(accountId?: string | null): ViewStore {
   } catch {
     value = {};
   }
-  cache = { raw, value };
+  state.cache = { raw, value };
   return value;
 }
 
-function write(change: (store: ViewStore) => ViewStore): boolean {
-  const current = read();
+function write(state: ViewStoreState, change: (store: ViewStore) => ViewStore): boolean {
+  const current = read(state);
   const next = change(current);
   if (next === current) return false;
   try {
@@ -55,47 +80,49 @@ function write(change: (store: ViewStore) => ViewStore): boolean {
     return false;
   }
   stateStore.scheduleWrite(ERP_VIEWS_CLOUD_KEY, next);
-  notifyAll();
+  notifyAll(state);
   return true;
 }
 
-let stopCloudHydration: (() => void) | null = null;
-let stopAccountWatch: (() => void) | null = null;
-
-function subscribe(listener: () => void): () => void {
-  listeners.add(listener);
-  if (!stopAccountWatch) stopAccountWatch = subscribeAccountSession(notifyAll);
-  if (!stopCloudHydration) {
-    stopCloudHydration = stateStore.hydrate<unknown>(ERP_VIEWS_CLOUD_KEY, (remote, accountId) => {
-      if (!remote || typeof remote !== 'object' || Array.isArray(remote)) return;
-      const local = read(accountId);
-      const merged: Record<string, readonly SavedView[]> = {
-        ...(remote as ViewStore),
-        ...local,
-      };
-      const raw = JSON.stringify(merged);
-      if (raw === cache.raw) return;
-      try {
-        localStorage.setItem(accountLocalKey(STORAGE_KEY, accountId), raw);
-        cache = { raw, value: merged };
-      } catch {
-        return;
-      }
-      notifyAll();
-    });
+function subscribe(state: ViewStoreState, listener: () => void): () => void {
+  state.listeners.add(listener);
+  if (!state.stopAccountWatch) {
+    state.stopAccountWatch = subscribeAccountSession(() => notifyAll(state));
+  }
+  if (!state.stopCloudHydration) {
+    state.stopCloudHydration = stateStore.hydrate<unknown>(
+      ERP_VIEWS_CLOUD_KEY,
+      (remote, accountId) => {
+        if (!remote || typeof remote !== 'object' || Array.isArray(remote)) return;
+        const local = read(state, accountId);
+        const merged: Record<string, readonly SavedView[]> = {
+          ...(remote as ViewStore),
+          ...local,
+        };
+        const raw = JSON.stringify(merged);
+        if (raw === state.cache.raw) return;
+        try {
+          localStorage.setItem(accountLocalKey(STORAGE_KEY, accountId), raw);
+          state.cache = { raw, value: merged };
+        } catch {
+          return;
+        }
+        notifyAll(state);
+      },
+    );
   }
   const onStorage = (event: StorageEvent) => {
     if (event.key === accountLocalKey(STORAGE_KEY)) listener();
   };
   window.addEventListener('storage', onStorage);
   return () => {
-    listeners.delete(listener);
+    state.listeners.delete(listener);
     window.removeEventListener('storage', onStorage);
-    if (listeners.size === 0) {
-      stopCloudHydration?.();
-      stopCloudHydration = null;
-      stopAccountWatch?.();
-      stopAccountWatch = null;
+    if (state.listeners.size === 0) {
+      state.stopCloudHydration?.();
+      state.stopCloudHydration = null;
+      state.stopAccountWatch?.();
+      state.stopAccountWatch = null;
     }
   };
 }
@@ -131,9 +158,11 @@ export function EntityViewsMenu(props: EntityViewsMenuProps) {
 }
 
 function ScopedEntityViewsMenu({ surfaceKey, current, onApply }: EntityViewsMenuProps) {
+  const runtime = useAppRuntime();
+  const viewState = getStore(runtime);
   const store = useSyncExternalStore(
-    subscribe,
-    () => read(),
+    (listener) => subscribe(viewState, listener),
+    () => read(viewState),
     () => ({}) as ViewStore,
   );
   const views = store[surfaceKey] ?? [];
@@ -162,7 +191,7 @@ function ScopedEntityViewsMenu({ surfaceKey, current, onApply }: EntityViewsMenu
   const save = (event: FormEvent, close: () => void) => {
     event.preventDefault();
     if (!trimmed || full || conflict) return;
-    const saved = write((all) => {
+    const saved = write(viewState, (all) => {
       const currentViews = all[surfaceKey] ?? [];
       if (rename !== null) {
         if (
@@ -196,11 +225,11 @@ function ScopedEntityViewsMenu({ surfaceKey, current, onApply }: EntityViewsMenu
   };
 
   const remove = (nameToRemove: string) => {
-    const currentViews = read()[surfaceKey] ?? [];
+    const currentViews = read(viewState)[surfaceKey] ?? [];
     const index = currentViews.findIndex((view) => view.name === nameToRemove);
     const view = currentViews[index];
     if (!view) return;
-    const deleted = write((all) => ({
+    const deleted = write(viewState, (all) => ({
       ...all,
       [surfaceKey]: (all[surfaceKey] ?? []).filter((entry) => entry.name !== nameToRemove),
     }));
@@ -211,7 +240,7 @@ function ScopedEntityViewsMenu({ surfaceKey, current, onApply }: EntityViewsMenu
 
   const restore = () => {
     if (!removed) return;
-    const restored = write((all) => {
+    const restored = write(viewState, (all) => {
       const currentViews = all[surfaceKey] ?? [];
       if (
         currentViews.length >= MAX_VIEWS ||

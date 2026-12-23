@@ -1,4 +1,5 @@
 import { useCallback, useMemo, useRef, useState } from 'react';
+import { useAppRuntime } from '@/lib/runtime/RuntimeContext';
 import { useStore, useStoreApi } from '@xyflow/react';
 import { EyeOffIcon, LockIcon } from 'lucide-react';
 import type { Frame, LabelData, LabelElement } from '../../types';
@@ -70,6 +71,7 @@ interface ElementLayerProps {
 }
 
 export function ElementLayer({ nodeId, data, ruleHiddenIds }: ElementLayerProps) {
+  const runtime = useAppRuntime();
   const storeApi = useStoreApi();
   const zoom = useStore((state) => state.transform[2]);
   const selectedIds = useProjectStore((state) => state.selectedElementIds);
@@ -349,7 +351,7 @@ export function ElementLayer({ nodeId, data, ruleHiddenIds }: ElementLayerProps)
       }}
       onContextMenu={(event) => {
         if (event.target !== event.currentTarget) return;
-        openLabelContextMenu({ event, nodeId, data, at: pointerToMm(event) });
+        openLabelContextMenu({ event, nodeId, data, at: pointerToMm(event), runtime });
       }}
     >
       {data.elements
@@ -396,6 +398,7 @@ export function ElementLayer({ nodeId, data, ruleHiddenIds }: ElementLayerProps)
                   selectedIds,
                   setSelected,
                   elementId: element.id,
+                  runtime,
                 })
               }
               onFocus={(event) => {

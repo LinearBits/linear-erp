@@ -1,6 +1,8 @@
 // @vitest-environment happy-dom
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
+import { createAppRuntime } from '@/lib/runtime/createAppRuntime';
+import { RuntimeProvider } from '@/lib/runtime/RuntimeContext';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { bootStudio } from '../../frame/studioSession';
 import { createElement } from '../../lib/elementFactory';
@@ -48,7 +50,8 @@ afterEach(() => {
 });
 
 function openStudio() {
-  bootStudio();
+  const runtime = createAppRuntime();
+  bootStudio(runtime);
   useProjectStore.getState().addLabel({
     name: 'Test label',
     templateId: 'tpl:blue',
@@ -58,9 +61,11 @@ function openStudio() {
     elements: [],
   });
   return render(
-    <MemoryRouter basename="/erp" initialEntries={['/erp/price-tags/editor']}>
-      <EditorPage />
-    </MemoryRouter>,
+    <RuntimeProvider runtime={runtime}>
+      <MemoryRouter basename="/erp" initialEntries={['/erp/price-tags/editor']}>
+        <EditorPage />
+      </MemoryRouter>
+    </RuntimeProvider>,
   );
 }
 

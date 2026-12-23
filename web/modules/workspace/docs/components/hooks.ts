@@ -1,14 +1,12 @@
 import { useCallback, useEffect, useRef, useState, type RefObject } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import { useLocation, useNavigate } from 'react-router-dom';
+import { useAppRuntime } from '@/lib/runtime/RuntimeContext';
 
 type Loaded<T> =
   | { readonly status: 'loading' }
   | { readonly status: 'ready'; readonly value: T }
   | { readonly status: 'error'; readonly retry: () => void };
-
-type Settled<T> =
-  | { readonly key: string; readonly attempt: number; readonly ok: true; readonly value: T }
-  | { readonly key: string; readonly attempt: number; readonly ok: false };
 
 /**
  * The value `load(key)` resolves to, reloaded when `key` changes. `peek`
@@ -19,26 +17,20 @@ export function useLoaded<T>(
   load: (key: string) => Promise<T>,
   peek?: (key: string) => { readonly value: T } | undefined,
 ): Loaded<T> {
+  const { queryClient } = useAppRuntime();
   const [attempt, setAttempt] = useState(0);
-  const [settled, setSettled] = useState<Settled<T> | null>(null);
-  useEffect(() => {
-    let live = true;
-    load(key).then(
-      (value) => {
-        if (live) setSettled({ key, attempt, ok: true, value });
-      },
-      () => {
-        if (live) setSettled({ key, attempt, ok: false });
-      },
-    );
-    return () => {
-      live = false;
-    };
-  }, [key, load, attempt]);
+  const query = useQuery(
+    {
+      queryKey: ['erp', 'docs', 'loaded', key, attempt],
+      queryFn: () => load(key),
+      retry: false,
+      staleTime: Infinity,
+    },
+    queryClient,
+  );
   const retry = useCallback(() => setAttempt((n) => n + 1), []);
-  if (settled && settled.key === key && settled.attempt === attempt) {
-    return settled.ok ? { status: 'ready', value: settled.value } : { status: 'error', retry };
-  }
+  if (query.isSuccess) return { status: 'ready', value: query.data };
+  if (query.isError) return { status: 'error', retry };
   const cached = peek?.(key);
   return cached ? { status: 'ready', value: cached.value } : { status: 'loading' };
 }

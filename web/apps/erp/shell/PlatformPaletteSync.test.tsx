@@ -4,6 +4,8 @@
 import { cleanup, render, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { getAdminUrl } from '@/lib/adminUrl';
+import { createTestRuntime } from '@/lib/runtime/createAppRuntime';
+import { RuntimeProvider } from '@/lib/runtime/RuntimeContext';
 import {
   clearPlatformPaletteCommands,
   usePlatformPaletteCommands,
@@ -99,9 +101,12 @@ function SnapshotProbe({
 }
 
 describe('PlatformPaletteSync (unified Cmd+K module source)', () => {
+  let runtime = createTestRuntime();
+
   beforeEach(() => {
+    runtime = createTestRuntime();
     vi.clearAllMocks();
-    clearPlatformPaletteCommands();
+    clearPlatformPaletteCommands(runtime);
     resetErpSessionForTests();
     mock.isGuest = false;
     mock.canOpenAdmin = false;
@@ -112,20 +117,21 @@ describe('PlatformPaletteSync (unified Cmd+K module source)', () => {
 
   afterEach(() => {
     cleanup();
-    clearPlatformPaletteCommands();
+    clearPlatformPaletteCommands(runtime);
+    runtime.dispose();
   });
 
   it('publishes ERP screens, quick-create actions, and navigates via navigateToAppUrl', () => {
     let commands: ReturnType<typeof usePlatformPaletteCommands> = [];
     render(
-      <>
+      <RuntimeProvider runtime={runtime}>
         <PlatformPaletteSync />
         <SnapshotProbe
           onCommands={(c) => {
             commands = c;
           }}
         />
-      </>,
+      </RuntimeProvider>,
     );
     const sales = commands.find((c) => c.label === 'Sales');
     expect(sales).toBeTruthy();
@@ -136,14 +142,14 @@ describe('PlatformPaletteSync (unified Cmd+K module source)', () => {
   it('makes every business rule and workflow a command that opens it', async () => {
     let commands: ReturnType<typeof usePlatformPaletteCommands> = [];
     render(
-      <>
+      <RuntimeProvider runtime={runtime}>
         <PlatformPaletteSync />
         <SnapshotProbe
           onCommands={(c) => {
             commands = c;
           }}
         />
-      </>,
+      </RuntimeProvider>,
     );
     await waitFor(() => expect(commands.some((c) => c.label === 'Pricing resolution')).toBe(true));
     const rule = commands.find((c) => c.label === 'Pricing resolution');
@@ -169,14 +175,14 @@ describe('PlatformPaletteSync (unified Cmd+K module source)', () => {
     let commands: ReturnType<typeof usePlatformPaletteCommands> = [];
     window.history.replaceState(null, '', '/learn');
     const learnView = render(
-      <>
+      <RuntimeProvider runtime={runtime}>
         <PlatformPaletteSync />
         <SnapshotProbe
           onCommands={(c) => {
             commands = c;
           }}
         />
-      </>,
+      </RuntimeProvider>,
     );
     const adminCmd = commands.find((c) => c.label === 'Admin console');
     expect(adminCmd).toBeTruthy();
@@ -188,14 +194,14 @@ describe('PlatformPaletteSync (unified Cmd+K module source)', () => {
 
     window.history.replaceState(null, '', '/erp/workspace');
     const erpView = render(
-      <>
+      <RuntimeProvider runtime={runtime}>
         <PlatformPaletteSync />
         <SnapshotProbe
           onCommands={(c) => {
             commands = c;
           }}
         />
-      </>,
+      </RuntimeProvider>,
     );
     const erpAdminCmd = commands.find((c) => c.label === 'ERP platform');
     expect(erpAdminCmd).toBeTruthy();
@@ -207,14 +213,14 @@ describe('PlatformPaletteSync (unified Cmd+K module source)', () => {
 
     window.history.replaceState(null, '', '/jobs/pipeline');
     const jobsView = render(
-      <>
+      <RuntimeProvider runtime={runtime}>
         <PlatformPaletteSync />
         <SnapshotProbe
           onCommands={(c) => {
             commands = c;
           }}
         />
-      </>,
+      </RuntimeProvider>,
     );
     expect(
       commands.some(
@@ -231,14 +237,14 @@ describe('PlatformPaletteSync (unified Cmd+K module source)', () => {
     mock.impersonating = true;
     window.history.replaceState(null, '', '/erp/workspace');
     render(
-      <>
+      <RuntimeProvider runtime={runtime}>
         <PlatformPaletteSync />
         <SnapshotProbe
           onCommands={(c) => {
             commands = c;
           }}
         />
-      </>,
+      </RuntimeProvider>,
     );
     expect(commands.find((c) => c.label === 'ERP platform')).toBeUndefined();
   });
@@ -249,14 +255,14 @@ describe('PlatformPaletteSync (unified Cmd+K module source)', () => {
     mock.canOpenAdmin = true;
     let commands: ReturnType<typeof usePlatformPaletteCommands> = [];
     render(
-      <>
+      <RuntimeProvider runtime={runtime}>
         <PlatformPaletteSync />
         <SnapshotProbe
           onCommands={(c) => {
             commands = c;
           }}
         />
-      </>,
+      </RuntimeProvider>,
     );
     expect(commands.length).toBeGreaterThan(0);
     expect(commands.find((c) => c.label === 'Admin console')).toBeUndefined();

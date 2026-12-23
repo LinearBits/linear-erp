@@ -1,12 +1,15 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { CheckIcon, CopyIcon, XIcon } from 'lucide-react';
 import { chromeText, cn, focusRing } from '@linearbits/sdk/ui';
+import { createRuntimeToken, type AppRuntime } from '@/lib/runtime/appRuntimeTypes';
+import { useAppRuntime } from '@/lib/runtime/RuntimeContext';
 
-let lastAnnouncement = '';
+const COPY_ANNOUNCEMENT_TOKEN = createRuntimeToken<{ last: string }>('erp:copy-announcement');
 
-function uniqueAnnouncement(base: string): string {
-  const next = base === lastAnnouncement ? `${base}\u00A0` : base;
-  lastAnnouncement = next;
+function uniqueAnnouncement(runtime: AppRuntime, base: string): string {
+  const state = runtime.get(COPY_ANNOUNCEMENT_TOKEN, () => ({ last: '' }));
+  const next = base === state.last ? `${base}\u00A0` : base;
+  state.last = next;
   return next;
 }
 
@@ -68,6 +71,7 @@ export function CopyButton({
   className,
   onCopied,
 }: CopyButtonProps) {
+  const runtime = useAppRuntime();
   const [state, setState] = useState<'idle' | 'copied' | 'failed'>('idle');
   const [statusMessage, setStatusMessage] = useState('');
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -87,7 +91,7 @@ export function CopyButton({
     const ok = await writeTextToClipboard(value);
     if (!mountedRef.current) return;
     setState(ok ? 'copied' : 'failed');
-    setStatusMessage(uniqueAnnouncement(ok ? 'Copied' : 'Copy failed'));
+    setStatusMessage(uniqueAnnouncement(runtime, ok ? 'Copied' : 'Copy failed'));
     onCopied?.(ok);
     timerRef.current = setTimeout(() => {
       if (!mountedRef.current) return;
@@ -95,7 +99,7 @@ export function CopyButton({
       setStatusMessage('');
       timerRef.current = null;
     }, 2000);
-  }, [value, onCopied]);
+  }, [runtime, value, onCopied]);
 
   return (
     <span className="erp-copy relative inline-flex shrink-0 items-center">

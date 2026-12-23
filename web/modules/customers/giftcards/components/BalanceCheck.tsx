@@ -1,6 +1,8 @@
 import { useId, useState, type FormEvent } from 'react';
 import { CreditCardIcon, SearchIcon } from 'lucide-react';
 import { Btn, chromeText, cn, TextInput } from '@linearbits/sdk/ui';
+import { createRuntimeToken } from '@/lib/runtime/appRuntimeTypes';
+import { useAppRuntime } from '@/lib/runtime/RuntimeContext';
 import { formatMoney } from '@erp/kit/format';
 import { ErpFormError } from '@erp/components/ErpFormError';
 import { StatusChip } from '@erp/components/CommerceBlocks';
@@ -10,7 +12,7 @@ import { cardStatus, formatDay } from '../lib/giftCards';
 import { useBalanceCheck } from '../lib/giftCardsApi';
 
 /** Numbers every check, so none is answered from an earlier one (even after a remount). */
-let lastAttempt = 0;
+const BALANCE_ATTEMPT_TOKEN = createRuntimeToken<{ last: number }>('erp:giftcard-balance-attempt');
 
 /**
  * Reads a card's standing by its number, with a way to open the card. A card
@@ -24,6 +26,7 @@ export function BalanceCheck({
   readonly currency: string | undefined;
   readonly onOpen: (cardId: string) => void;
 }) {
+  const runtime = useAppRuntime();
   const hintId = useId();
   const errorId = useId();
   const [code, setCode] = useState('');
@@ -38,8 +41,15 @@ export function BalanceCheck({
     // Card numbers are stored upper-case; a typed `gc-7` is the same card.
     const number = code.trim().toUpperCase();
     if (!number || busy) return;
-    lastAttempt += 1;
-    setChecked({ code: number, attempt: lastAttempt });
+    const attempts = runtime.get(BALANCE_ATTEMPT_TOKEN, (rt) => {
+      const state = { last: 0 };
+      rt.onAccountReset(() => {
+        state.last = 0;
+      });
+      return state;
+    });
+    attempts.last += 1;
+    setChecked({ code: number, attempt: attempts.last });
   };
 
   const money = (value: number) => formatMoney(value, result?.currency || currency);

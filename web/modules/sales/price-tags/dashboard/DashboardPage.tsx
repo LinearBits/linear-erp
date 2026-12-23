@@ -30,7 +30,7 @@ import {
   type ChecklistStepId,
   type DashboardPrefs,
 } from './dashboardData';
-import { projectDocCache } from './projectDocs';
+import { useProjectDocCache } from './projectDocs';
 import {
   deleteFromCard,
   duplicateFromCard,
@@ -186,6 +186,7 @@ export function DashboardPage({
     [stored, isPersisted, meta, nodes.length, productOrder.length],
   );
 
+  const projectDocCache = useProjectDocCache();
   const scannedDocs = useMemo(() => {
     const docs: ProjectDoc[] = [liveDoc];
     for (const summary of projects.slice(0, SCANNED_PROJECTS)) {
@@ -194,7 +195,7 @@ export function DashboardPage({
       if (doc) docs.push(doc);
     }
     return docs;
-  }, [projects, liveDoc, meta.id]);
+  }, [projectDocCache, projects, liveDoc, meta.id]);
 
   const workspace = useMemo(
     () =>

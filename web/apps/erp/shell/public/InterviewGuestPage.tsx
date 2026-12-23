@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import { useParams } from 'react-router-dom';
+import { useAppRuntime } from '@/lib/runtime/RuntimeContext';
 import {
   ArrowRightIcon,
   Code2Icon,
@@ -57,8 +59,19 @@ function InterviewRoom({ token }: { readonly token: string }) {
   const guestNameRef = useRef(guestName);
   guestNameRef.current = guestName;
 
+  const { queryClient } = useAppRuntime();
   const isEnded = status === 'ended';
   const readOnly = locked || isEnded;
+
+  const sessionQuery = useQuery(
+    {
+      queryKey: ['erp', 'interview-guest', token],
+      queryFn: ({ signal }) => fetchPublicInterviewSession(token, signal),
+      enabled: Boolean(token),
+      retry: false,
+    },
+    queryClient,
+  );
 
   useEffect(() => {
     if (!token) {
@@ -66,33 +79,30 @@ function InterviewRoom({ token }: { readonly token: string }) {
       setLoading(false);
       return;
     }
-    const ctrl = new AbortController();
-    setLoading(true);
-    setError(null);
-    void fetchPublicInterviewSession(token, ctrl.signal)
-      .then((res) => {
-        if (ctrl.signal.aborted) return;
-        const canvas = recordOf(res.canvas);
-        setSession(res);
-        setCode(typeof canvas?.['code'] === 'string' ? canvas['code'] : (res.initial_code ?? ''));
-        setLanguage(
-          typeof canvas?.['language'] === 'string' ? canvas['language'] : (res.language ?? ''),
-        );
-        setPrompt(typeof canvas?.['prompt'] === 'string' ? canvas['prompt'] : (res.prompt ?? ''));
-        setLocked(Boolean(res.canvas_locked));
-        setStatus(typeof res.status === 'string' && res.status ? res.status : 'active');
-        if (res.candidate_name) setGuestName(res.candidate_name);
-      })
-      .catch((err) => {
-        if (!ctrl.signal.aborted) {
-          setError(err instanceof Error ? err.message : 'Interview session not found or expired.');
-        }
-      })
-      .finally(() => {
-        if (!ctrl.signal.aborted) setLoading(false);
-      });
-    return () => ctrl.abort();
-  }, [token]);
+    if (sessionQuery.isPending) {
+      setLoading(true);
+      setError(null);
+      return;
+    }
+    if (sessionQuery.isError) {
+      const err = sessionQuery.error;
+      setError(err instanceof Error ? err.message : 'Interview session not found or expired.');
+      setLoading(false);
+      return;
+    }
+    const res = sessionQuery.data;
+    const canvas = recordOf(res.canvas);
+    setSession(res);
+    setCode(typeof canvas?.['code'] === 'string' ? canvas['code'] : (res.initial_code ?? ''));
+    setLanguage(
+      typeof canvas?.['language'] === 'string' ? canvas['language'] : (res.language ?? ''),
+    );
+    setPrompt(typeof canvas?.['prompt'] === 'string' ? canvas['prompt'] : (res.prompt ?? ''));
+    setLocked(Boolean(res.canvas_locked));
+    setStatus(typeof res.status === 'string' && res.status ? res.status : 'active');
+    if (res.candidate_name) setGuestName(res.candidate_name);
+    setLoading(false);
+  }, [token, sessionQuery.isPending, sessionQuery.isError, sessionQuery.error, sessionQuery.data]);
 
   useEffect(() => {
     if (!joined || !token || typeof WebSocket === 'undefined') return;

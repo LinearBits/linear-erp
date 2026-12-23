@@ -1,4 +1,6 @@
 import { useEffect, useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { useAppRuntime } from '@/lib/runtime/RuntimeContext';
 import {
   BarcodeIcon,
   CheckCircle2Icon,
@@ -63,16 +65,23 @@ export function HardwarePrinterPanel({
   const [testingScanner, setTestingScanner] = useState(false);
   const [lastScan, setLastScan] = useState<string | null>(null);
 
+  const { queryClient } = useAppRuntime();
+  const reconnectQuery = useQuery(
+    {
+      queryKey: ['erp', 'pos', 'printer-reconnect', saved?.type ?? '', saved?.host ?? ''],
+      queryFn: () => {
+        if (saved && !printerManager.getConfig()) printerManager.configure(saved);
+        return printerManager.reconnectSaved();
+      },
+      staleTime: Infinity,
+      retry: false,
+    },
+    queryClient,
+  );
+
   useEffect(() => {
-    if (saved && !printerManager.getConfig()) printerManager.configure(saved);
-    let live = true;
-    void printerManager.reconnectSaved().then((ok) => {
-      if (live && ok) setConnected(true);
-    });
-    return () => {
-      live = false;
-    };
-  }, [saved]);
+    if (reconnectQuery.data) setConnected(true);
+  }, [reconnectQuery.data]);
 
   // A switch changed while connected applies at once: there is no Save to press.
   const keepOption = (option: Partial<PrinterConfig>) => {

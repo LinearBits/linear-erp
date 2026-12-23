@@ -9,6 +9,7 @@ import {
   useState,
 } from 'react';
 import { ArrowLeftIcon } from 'lucide-react';
+import { useAppRuntime } from '@/lib/runtime/RuntimeContext';
 import { PanelBoundary } from '@erp/components/PanelBoundary';
 import { AppHeader } from '../components/app/AppHeader';
 import { tooltipProps } from '../components/app/useTooltip';
@@ -103,6 +104,7 @@ export function TemplateGalleryPage({
   onBackToEditor,
   onUseTemplate,
 }: TemplateGalleryPageProps) {
+  const runtime = useAppRuntime();
   const isLabelsMode =
     mode === 'labels' ||
     pageFromPathname(typeof window === 'undefined' ? '' : window.location.pathname) === 'labels';
@@ -147,7 +149,7 @@ export function TemplateGalleryPage({
       catalogTemplates.some((template) => template.id === id),
     );
   });
-  const [cameFromStudio] = useState(() => previousPage() === 'editor');
+  const [cameFromStudio] = useState(() => previousPage(runtime) === 'editor');
   const [gridElement, setGridElement] = useState<HTMLDivElement | null>(null);
 
   // The editor takes a moment to open; a second press meanwhile would add the design again.

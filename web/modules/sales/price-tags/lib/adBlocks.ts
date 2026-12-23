@@ -1,3 +1,4 @@
+import { memoizeByObject } from '@/lib/utils/pureMemo';
 import type { Frame, LabelData, LabelElement, Mm, PriceElement, TextStyle } from '../types';
 import { hexMix, inkOn, paintStops, type BrandPalette } from './brandKit';
 import { shapeOutlinePoints } from './labelRender';
@@ -93,12 +94,8 @@ function paintsAt(layer: Layer, x: Mm, y: Mm): boolean {
   return insidePolygon(dx, dy, layer.outline);
 }
 
-const layerCache = new WeakMap<readonly LabelElement[], Layer[]>();
-
 /** The shown shapes that paint anything, bottom first, parsed once per design. */
-function layersOf(existing: readonly LabelElement[]): Layer[] {
-  const cached = layerCache.get(existing);
-  if (cached) return cached;
+const layersOf = memoizeByObject((existing: readonly LabelElement[]): Layer[] => {
   const layers: Layer[] = [];
   for (const shape of existing) {
     if (shape.type !== 'shape' || shape.hidden) continue;
@@ -133,9 +130,8 @@ function layersOf(existing: readonly LabelElement[]): Layer[] {
       opaque: stops.every((stop) => stop.alpha >= 0.99),
     });
   }
-  layerCache.set(existing, layers);
   return layers;
-}
+});
 
 /**
  * The layers seen at a point, top first: every see-through shape down to

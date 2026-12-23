@@ -1,4 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { createAppRuntime } from '@/lib/runtime/createAppRuntime';
+import type { AppRuntime } from '@/lib/runtime/appRuntimeTypes';
 import type { PriceElement, TextElement } from '../../types';
 import { createElement } from '../../lib/elementFactory';
 import { copyElementsToClipboard, hasElementsOnClipboard } from '../../lib/elementClipboard';
@@ -56,6 +58,8 @@ const panelButton = () => within({ className: 'editor__panel editor__panel--righ
 const dialogButton = () => within({ attributes: { role: 'dialog' } });
 const modalButton = () => within({ attributes: { 'aria-modal': 'true' } });
 
+let runtime: AppRuntime;
+
 function press(
   key: string,
   target: FakeElement,
@@ -80,7 +84,7 @@ function press(
       event.defaultPrevented = true;
     },
   };
-  handleShortcutKeyDown(event as unknown as KeyboardEvent);
+  handleShortcutKeyDown(event as unknown as KeyboardEvent, runtime);
   return event;
 }
 
@@ -123,9 +127,10 @@ function frameX(nodeId: string, elementId: string): number {
 }
 
 beforeEach(() => {
+  runtime = createAppRuntime();
   store().loadDoc(emptyDoc('Shortcut test'));
   clearStyleClipboard();
-  copyElementsToClipboard([]);
+  copyElementsToClipboard([], runtime);
   vi.stubGlobal('Element', FakeElement);
   vi.stubGlobal('HTMLElement', FakeElement);
   noteInteractionTarget(null);
@@ -309,7 +314,7 @@ describe('letter shortcuts on a non-Latin layout', () => {
     store().setSelectedElements([ids[0]!]);
 
     expect(arabic('ؤ', 'KeyC').defaultPrevented).toBe(true);
-    expect(hasElementsOnClipboard()).toBe(true);
+    expect(hasElementsOnClipboard(runtime)).toBe(true);
     expect(arabic('ر', 'KeyV').defaultPrevented).toBe(true);
     expect(elementCount()).toBe(3);
 
@@ -472,7 +477,7 @@ describe('copy and paste style', () => {
     const copy = press('ç', canvas(), { mod: true, alt: true, code: 'KeyC' });
     expect(copy.defaultPrevented).toBe(true);
     expect(styleOnClipboard()?.typography?.color).toBe('#e11d48');
-    expect(hasElementsOnClipboard()).toBe(false);
+    expect(hasElementsOnClipboard(runtime)).toBe(false);
 
     store().setSelectedElements([priceId!]);
     const before = elementById<PriceElement>(nodeId, priceId!);
@@ -496,7 +501,7 @@ describe('copy and paste style', () => {
     store().setSelectedElements([ids[1]!]);
 
     press('c', canvas(), { ctrl: true, alt: true, code: 'KeyC' });
-    expect(hasElementsOnClipboard()).toBe(false);
+    expect(hasElementsOnClipboard(runtime)).toBe(false);
     expect(styleOnClipboard()?.sourceType).toBe('price');
 
     store().setSelectedElements(ids);
@@ -550,7 +555,7 @@ describe('copy and paste style', () => {
     store().setSelectedElements([ids[0]!]);
 
     press('c', canvas(), { mod: true, code: 'KeyC' });
-    expect(hasElementsOnClipboard()).toBe(true);
+    expect(hasElementsOnClipboard(runtime)).toBe(true);
     expect(styleOnClipboard()).toBeNull();
 
     press('Ç', canvas(), { mod: true, alt: true, shift: true, code: 'KeyC' });

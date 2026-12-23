@@ -1,3 +1,4 @@
+import { once } from '@/lib/utils/pureMemo';
 import { num, str } from '@erp/kit/supplyStock';
 
 /**
@@ -70,14 +71,10 @@ function roundQty(value: number): number {
   return Math.round(value * 10_000) / 10_000;
 }
 
-let viewerMark: string | undefined;
-
 /** The mark the viewer's locale writes decimals with (read once: every line parses with it). */
-function viewerDecimalMark(): string {
-  viewerMark ??=
-    new Intl.NumberFormat().formatToParts(1.5).find((p) => p.type === 'decimal')?.value ?? '.';
-  return viewerMark;
-}
+const viewerDecimalMark = once(
+  () => new Intl.NumberFormat().formatToParts(1.5).find((p) => p.type === 'decimal')?.value ?? '.',
+);
 
 /**
  * A typed count: `undefined` when blank, `null` when it is not a quantity

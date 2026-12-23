@@ -27,6 +27,77 @@ export function isCameraScannerSupported(): boolean {
   );
 }
 
+function startBarcodeCameraScanner(
+  Detector: BarcodeDetectorCtor,
+  videoRef: React.RefObject<HTMLVideoElement | null>,
+  firedRef: React.RefObject<boolean>,
+  callbacks: {
+    onStatus: (status: 'starting' | 'scanning' | 'unsupported' | 'error') => void;
+    onMessage: (message: string) => void;
+    onDetected: (value: string) => void;
+  },
+): () => void {
+  let active = true;
+  let timer = 0;
+  let stream: MediaStream | null = null;
+  const detector = new Detector({ formats: ['qr_code', 'code_128', 'ean_13', 'code_39'] });
+
+  const stop = () => {
+    active = false;
+    window.clearTimeout(timer);
+    stream?.getTracks().forEach((t) => t.stop());
+  };
+
+  const tick = async () => {
+    if (!active || firedRef.current) return;
+    const video = videoRef.current;
+    if (video && video.readyState >= 2) {
+      try {
+        const found = await detector.detect(video);
+        const value = found.find(
+          (f) => typeof f.rawValue === 'string' && f.rawValue.trim() !== '',
+        )?.rawValue;
+        if (value && !firedRef.current) {
+          firedRef.current = true;
+          stop();
+          callbacks.onDetected(value.trim());
+          return;
+        }
+      } catch {
+        // Ignore single-frame decode errors and keep polling.
+      }
+    }
+    if (active) timer = window.setTimeout(() => void tick(), 220);
+  };
+
+  void navigator.mediaDevices
+    .getUserMedia({ video: { facingMode: { ideal: 'environment' } }, audio: false })
+    .then((media) => {
+      if (!active) {
+        media.getTracks().forEach((t) => t.stop());
+        return;
+      }
+      stream = media;
+      if (videoRef.current) {
+        videoRef.current.srcObject = media;
+        void videoRef.current.play().catch(() => undefined);
+      }
+      callbacks.onStatus('scanning');
+      timer = window.setTimeout(() => void tick(), 250);
+    })
+    .catch((err: unknown) => {
+      if (!active) return;
+      callbacks.onStatus('error');
+      callbacks.onMessage(
+        err instanceof Error && err.message
+          ? `Could not open the camera: ${err.message}`
+          : 'Camera access was blocked. Allow camera permission or type the code instead.',
+      );
+    });
+
+  return stop;
+}
+
 /**
  * Live camera QR / barcode scanner sheet using the native `BarcodeDetector` API.
  * Falls back cleanly with an actionable hint when the browser lacks camera or
@@ -60,65 +131,11 @@ export function QrCodeScannerSheet({
       return undefined;
     }
 
-    let active = true;
-    let timer = 0;
-    let stream: MediaStream | null = null;
-    const detector = new Detector({ formats: ['qr_code', 'code_128', 'ean_13', 'code_39'] });
-
-    const stop = () => {
-      active = false;
-      window.clearTimeout(timer);
-      stream?.getTracks().forEach((t) => t.stop());
-    };
-
-    const tick = async () => {
-      if (!active || firedRef.current) return;
-      const video = videoRef.current;
-      if (video && video.readyState >= 2) {
-        try {
-          const found = await detector.detect(video);
-          const value = found.find(
-            (f) => typeof f.rawValue === 'string' && f.rawValue.trim() !== '',
-          )?.rawValue;
-          if (value && !firedRef.current) {
-            firedRef.current = true;
-            stop();
-            onDetected(value.trim());
-            return;
-          }
-        } catch {
-          // Ignore single-frame decode errors and keep polling.
-        }
-      }
-      if (active) timer = window.setTimeout(() => void tick(), 220);
-    };
-
-    void navigator.mediaDevices
-      .getUserMedia({ video: { facingMode: { ideal: 'environment' } }, audio: false })
-      .then((media) => {
-        if (!active) {
-          media.getTracks().forEach((t) => t.stop());
-          return;
-        }
-        stream = media;
-        if (videoRef.current) {
-          videoRef.current.srcObject = media;
-          void videoRef.current.play().catch(() => undefined);
-        }
-        setStatus('scanning');
-        timer = window.setTimeout(() => void tick(), 250);
-      })
-      .catch((err: unknown) => {
-        if (!active) return;
-        setStatus('error');
-        setMessage(
-          err instanceof Error && err.message
-            ? `Could not open the camera: ${err.message}`
-            : 'Camera access was blocked. Allow camera permission or type the code instead.',
-        );
-      });
-
-    return stop;
+    return startBarcodeCameraScanner(Detector, videoRef, firedRef, {
+      onStatus: setStatus,
+      onMessage: setMessage,
+      onDetected,
+    });
   }, [onDetected]);
 
   return (

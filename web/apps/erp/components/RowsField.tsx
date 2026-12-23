@@ -41,8 +41,7 @@ type FocusWish =
   | { readonly kind: 'row'; readonly key: string | null; readonly act: RowAct | 'first' }
   | { readonly kind: 'element'; readonly element: Element | null };
 
-let rowSeq = 0;
-const nextKey = () => `row-${(rowSeq += 1)}`;
+const nextKey = () => `row-${crypto.randomUUID()}`;
 
 const FIRST_INPUT = 'input:not([type=hidden]), select, textarea';
 

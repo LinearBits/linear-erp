@@ -145,14 +145,13 @@ function parseAttrs(body: string): Map<string, string> {
   return attrs;
 }
 
-const EMPTY_ATTRS: XmlAttrs = new Map();
-
 /**
  * Walks `xml` start to finish, calling the handlers as it goes. Element names
  * arrive without their namespace prefix. Throws `XmlProblem` for a document
  * type or entity declaration.
  */
 export function scanXml(xml: string, handlers: XmlHandlers): void {
+  const emptyAttrs: XmlAttrs = new Map();
   const length = xml.length;
   let at = 0;
   while (at < length) {
@@ -208,7 +207,7 @@ export function scanXml(xml: string, handlers: XmlHandlers): void {
     const name = localName(inner.slice(0, nameEnd));
     if (name !== '') {
       const body = inner.slice(nameEnd);
-      handlers.onOpen?.(name, body.trim() === '' ? EMPTY_ATTRS : parseAttrs(body), selfClosing);
+      handlers.onOpen?.(name, body.trim() === '' ? emptyAttrs : parseAttrs(body), selfClosing);
       if (selfClosing) handlers.onClose?.(name);
     }
     at = end + 1;

@@ -5,6 +5,7 @@ import {
   bytesToBase58,
   bytesToBase64,
   bytesToUuid,
+  createUuidGenerator,
   inspectUuid,
   isValidUuid,
   MAX_UUID,
@@ -93,7 +94,8 @@ test('v7 encodes its millisecond and sorts lexically by time', () => {
 });
 
 test('v7 minted within one millisecond still sorts in mint order', () => {
-  const batch = Array.from({ length: 64 }, () => uuidV7(1700000000000));
+  const generator = createUuidGenerator();
+  const batch = Array.from({ length: 64 }, () => generator.uuidV7(1700000000000));
   assert.deepEqual([...batch].sort(), batch);
   assert.equal(new Set(batch).size, batch.length);
   for (const value of batch) {

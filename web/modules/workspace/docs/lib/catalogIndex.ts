@@ -1,3 +1,4 @@
+import { memoizePure } from '@/lib/utils/pureMemo';
 import { DOC_CATALOG } from '../content/catalog';
 import { flattenTree, sectionTree, type DocEntry, type DocTreeNode } from './tree';
 
@@ -7,25 +8,12 @@ export function docEntry(id: string): DocEntry | undefined {
   return catalogById.get(id);
 }
 
-const sectionNodesCache = new Map<string, readonly DocTreeNode[]>();
-const sectionDocsCache = new Map<string, readonly string[]>();
-
 /** A section's sidebar tree, built once (the catalog never changes at runtime). */
-export function sectionNodes(sectionId: string): readonly DocTreeNode[] {
-  let nodes = sectionNodesCache.get(sectionId);
-  if (!nodes) {
-    nodes = sectionTree(sectionId, DOC_CATALOG);
-    sectionNodesCache.set(sectionId, nodes);
-  }
-  return nodes;
-}
+export const sectionNodes = memoizePure(
+  (sectionId: string): readonly DocTreeNode[] => sectionTree(sectionId, DOC_CATALOG),
+);
 
 /** A section's doc ids in sidebar order: what previous/next walk and where the section opens. */
-export function sectionDocs(sectionId: string): readonly string[] {
-  let order = sectionDocsCache.get(sectionId);
-  if (!order) {
-    order = flattenTree(sectionNodes(sectionId));
-    sectionDocsCache.set(sectionId, order);
-  }
-  return order;
-}
+export const sectionDocs = memoizePure(
+  (sectionId: string): readonly string[] => flattenTree(sectionNodes(sectionId)),
+);

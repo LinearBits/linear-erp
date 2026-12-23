@@ -1,6 +1,8 @@
 import { useEffect, useState, type CSSProperties } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import { CheckIcon, CopyIcon, WrapTextIcon } from 'lucide-react';
 import { announce, chromeText, cn, focusRing, RADIUS_CTRL, useToast } from '@linearbits/sdk/ui';
+import { useAppRuntime } from '@/lib/runtime/RuntimeContext';
 import { grammarFor, highlightCode, type CodeToken } from '../lib/highlight';
 
 const LANG_LABELS: Readonly<Record<string, string>> = {
@@ -55,25 +57,22 @@ export function CodeBlock({
   readonly lang: string;
   readonly title?: string | undefined;
 }) {
+  const { queryClient } = useAppRuntime();
   const toast = useToast();
-  const [lines, setLines] = useState<CodeToken[][] | null>(null);
   const [wrap, setWrap] = useState(false);
   const [copied, setCopied] = useState(false);
-
-  useEffect(() => {
-    let live = true;
-    setLines(null);
-    if (!grammarFor(lang)) return undefined;
-    highlightCode(code, lang).then(
-      (tokens) => {
-        if (live) setLines(tokens);
-      },
-      () => undefined,
-    );
-    return () => {
-      live = false;
-    };
-  }, [code, lang]);
+  const grammar = grammarFor(lang);
+  const highlightQuery = useQuery(
+    {
+      queryKey: ['erp', 'docs', 'highlight', lang, code],
+      queryFn: () => highlightCode(code, lang),
+      enabled: Boolean(grammar),
+      staleTime: Infinity,
+      retry: false,
+    },
+    queryClient,
+  );
+  const lines: CodeToken[][] | null = grammar ? (highlightQuery.data ?? null) : null;
 
   useEffect(() => {
     if (!copied) return undefined;

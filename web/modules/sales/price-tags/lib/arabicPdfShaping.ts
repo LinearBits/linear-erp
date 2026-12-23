@@ -66,19 +66,29 @@ export interface PdfShapedText {
 
 const DATA = table as unknown as ShapingTable;
 
-const JOINING = new Map<number, JoiningType>();
-for (const [start, end, type] of DATA.joining) {
-  for (let cp = start; cp <= end; cp += 1) JOINING.set(cp, type as JoiningType);
+function buildJoining(): ReadonlyMap<number, JoiningType> {
+  const map = new Map<number, JoiningType>();
+  for (const [start, end, type] of DATA.joining) {
+    for (let cp = start; cp <= end; cp += 1) map.set(cp, type as JoiningType);
+  }
+  return map;
 }
+
+function buildCompositions(): ReadonlyMap<number, ReadonlyMap<number, number>> {
+  const map = new Map<number, Map<number, number>>();
+  for (const [base, mark, composed] of DATA.compositions) {
+    const byMark = map.get(base) ?? new Map<number, number>();
+    byMark.set(mark, composed);
+    map.set(base, byMark);
+  }
+  return map;
+}
+
+const JOINING = buildJoining();
 const COMBINING_CLASS = new Map(
   Object.entries(DATA.combiningClasses).map(([cp, cc]) => [Number(cp), cc]),
 );
-const COMPOSITIONS = new Map<number, Map<number, number>>();
-for (const [base, mark, composed] of DATA.compositions) {
-  const byMark = COMPOSITIONS.get(base) ?? new Map<number, number>();
-  byMark.set(mark, composed);
-  COMPOSITIONS.set(base, byMark);
-}
+const COMPOSITIONS = buildCompositions();
 const MARKS = new Set(DATA.marks);
 /** HarfBuzz moves these hamza and madda modifiers ahead of other marks. */
 const MODIFIER_MARKS = new Set([0x0654, 0x0655, 0x0658, 0x06dc, 0x06e3, 0x06e7, 0x06e8]);

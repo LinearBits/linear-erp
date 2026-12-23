@@ -1,4 +1,6 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { useAppRuntime } from '@/lib/runtime/RuntimeContext';
 import { ArrowLeftIcon, ReceiptTextIcon } from 'lucide-react';
 import { Btn, chromeText, cn, EmptyState, Field, Skeleton, TextInput } from '@linearbits/sdk/ui';
 import type { ErpRecord } from '@erp/kit/entity';
@@ -196,22 +198,19 @@ export function ReturnSheet({
       ? refundedThrough(done.refunds, 'exchange_credit')
       : done.net
     : 0;
+  const { queryClient } = useAppRuntime();
   // A refund of this sale still in the offline queue is unknown to the server:
   // refunding more of it now could pay the same goods back twice.
-  const [waitingOffline, setWaitingOffline] = useState(false);
-  useEffect(() => {
-    setWaitingOffline(false);
-    if (!saleId || !registerId) return undefined;
-    let current = true;
-    listOfflineEntries(registerId)
-      .then((rows) => {
-        if (current) setWaitingOffline(saleHasWaitingReturn(rows, saleId));
-      })
-      .catch(() => undefined);
-    return () => {
-      current = false;
-    };
-  }, [saleId, registerId, done]);
+  const waitingQuery = useQuery(
+    {
+      queryKey: ['erp', 'pos', 'waiting-offline-return', registerId, saleId, done !== null],
+      queryFn: () => listOfflineEntries(registerId).then((rows) => saleHasWaitingReturn(rows, saleId)),
+      enabled: Boolean(saleId && registerId),
+      retry: false,
+    },
+    queryClient,
+  );
+  const waitingOffline = Boolean(saleId && registerId && waitingQuery.data);
   const exchange = useExchangePayout({ session, saleId, onError: refund.setError });
   // Past the return window the refund still goes through: the server asks for
   // the manager's override and the till retries with it.

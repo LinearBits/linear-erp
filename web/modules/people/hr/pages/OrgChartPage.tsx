@@ -1,4 +1,6 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { useAppRuntime } from '@/lib/runtime/RuntimeContext';
 import { ReactFlowProvider } from '@xyflow/react';
 import { NetworkIcon, UsersIcon } from 'lucide-react';
 import { Chip, chromeText, cn, EmptyState, Skeleton } from '@linearbits/sdk/ui';
@@ -37,22 +39,23 @@ export default function OrgChartPage() {
   const [params, patch] = usePatchParams();
   const mode: OrgMode = params.get('view') === 'departments' ? 'departments' : 'reporting';
   const selectedId = params.get('focus');
-  const [cssReady, setCssReady] = useState(false);
-  const [cssError, setCssError] = useState<string | null>(null);
+  const { queryClient } = useAppRuntime();
   const [query, setQuery] = useState('');
   const [focusTick, setFocusTick] = useState(selectedId ? 1 : 0);
   const [showMap, setShowMap] = useScreenPref<boolean>('overviewMap', true);
 
-  useEffect(() => {
-    let live = true;
-    ensureReactFlowCssLoaded().then(
-      () => live && setCssReady(true),
-      () => live && setCssError('Could not load the chart canvas.'),
-    );
-    return () => {
-      live = false;
-    };
-  }, []);
+  const cssQuery = useQuery(
+    {
+      queryKey: ['erp', 'hr', 'react-flow-css'],
+      queryFn: () => ensureReactFlowCssLoaded().then(() => true),
+      staleTime: Infinity,
+      gcTime: Infinity,
+      retry: false,
+    },
+    queryClient,
+  );
+  const cssReady = cssQuery.isSuccess;
+  const cssError = cssQuery.isError ? 'Could not load the chart canvas.' : null;
 
   const people = useMemo(() => staff.data?.rows ?? [], [staff.data]);
   const byId = useMemo(() => new Map(people.map((p) => [p.id, p])), [people]);

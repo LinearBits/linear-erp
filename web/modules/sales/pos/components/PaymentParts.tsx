@@ -86,9 +86,8 @@ export function TipPicker({
   );
 }
 
-let entrySeq = 0;
 /** A fresh id for a tender on the sale (one per added payment). */
-export const nextTenderId = () => `t${(entrySeq += 1)}`;
+export const nextTenderId = () => `t-${crypto.randomUUID()}`;
 
 function Row({
   label,

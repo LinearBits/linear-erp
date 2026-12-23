@@ -5,7 +5,7 @@ import { useFontsVersion } from '../hooks/useFontsVersion';
 import { resolveLabel } from '../lib/labelRender';
 import { MM_TO_PX } from '../lib/units';
 import { LabelCanvas } from '../components/label/LabelCanvas';
-import { projectDocCache } from './projectDocs';
+import { useProjectDocCache } from './projectDocs';
 import { useElementSize, useInView } from '../hooks/useInView';
 import type { JSX } from 'react';
 
@@ -53,6 +53,7 @@ export function ProjectThumbnail({
   const frameRef = useRef<HTMLDivElement>(null);
   const box = useElementSize(frameRef);
 
+  const projectDocCache = useProjectDocCache();
   const fontsVersion = useFontsVersion();
 
   const preview = useMemo<Preview | null>(() => {
@@ -61,7 +62,7 @@ export function ProjectThumbnail({
     const doc =
       liveDoc !== undefined && liveDoc !== null ? liveDoc : projectDocCache.get(projectId, stamp);
     return previewFor(doc);
-  }, [inView, liveDoc, projectId, stamp, fontsVersion]);
+  }, [projectDocCache, inView, liveDoc, projectId, stamp, fontsVersion]);
 
   let art: JSX.Element | null = null;
   if (preview?.kind === 'label' && box.width > 0 && box.height > 0) {

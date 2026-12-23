@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef } from 'react';
+import { useAppRuntime } from '@/lib/runtime/RuntimeContext';
 import {
   Background,
   BackgroundVariant,
@@ -118,6 +119,7 @@ interface WorkspaceProps {
 }
 
 function Workspace({ focusMode, focusNodeId, onFocusedNode }: WorkspaceProps) {
+  const runtime = useAppRuntime();
   const { fitView, zoomIn, zoomOut, zoomTo, screenToFlowPosition } = useReactFlow();
   const nodes = useProjectStore((state) => state.nodes);
   const commit = useProjectStore((state) => state.commit);
@@ -276,63 +278,67 @@ function Workspace({ focusMode, focusNodeId, onFocusedNode }: WorkspaceProps) {
       if (select.length > 0) handleNodesChange(select);
       const editing = store.editingLabelId === node.id;
       const labelData = node.data as unknown as LabelData;
-      openContextMenu({
-        x: event.clientX,
-        y: event.clientY,
-        label: `${labelData.name} design`,
-        items: [
-          {
-            id: 'edit',
-            label: 'Edit elements',
-            hint: formatShortcut('enter', PLATFORM),
-            icon: PenLineIcon,
-            disabled: editing,
-            title: editing ? 'Already editing this design' : undefined,
-            onSelect: () => store.setEditingLabel(node.id),
-          },
-          {
-            id: 'zoom-to',
-            label: ZOOM_SELECTION_LABEL,
-            hint: formatShortcut('shift+2', PLATFORM),
-            icon: LocateFixedIcon,
-            // The right-click selected this design, or kept the selection it is in.
-            onSelect: () => focusNodes(zoomSelectionIds(useProjectStore.getState().nodes, node.id)),
-          },
-          {
-            id: 'duplicate',
-            label: 'Duplicate design',
-            hint: formatShortcut('mod+d', PLATFORM),
-            icon: CopyPlusIcon,
-            onSelect: () => store.duplicateLabel(node.id),
-          },
-          ...copyImageMenuItems(node.id),
-          {
-            id: 'mirror',
-            label: MIRROR_LABEL,
-            icon: FlipHorizontal2Icon,
-            title: MIRROR_DESCRIPTION,
-            onSelect: () => store.mirrorLabel(node.id),
-          },
-          {
-            id: 'delete',
-            label: 'Delete design',
-            hint: formatShortcut('del', PLATFORM),
-            icon: Trash2Icon,
-            dividerBefore: true,
-            danger: true,
-            onSelect: () => store.deleteNodes([node.id]),
-          },
-        ],
-      });
+      openContextMenu(
+        {
+          x: event.clientX,
+          y: event.clientY,
+          label: `${labelData.name} design`,
+          items: [
+            {
+              id: 'edit',
+              label: 'Edit elements',
+              hint: formatShortcut('enter', PLATFORM),
+              icon: PenLineIcon,
+              disabled: editing,
+              title: editing ? 'Already editing this design' : undefined,
+              onSelect: () => store.setEditingLabel(node.id),
+            },
+            {
+              id: 'zoom-to',
+              label: ZOOM_SELECTION_LABEL,
+              hint: formatShortcut('shift+2', PLATFORM),
+              icon: LocateFixedIcon,
+              // The right-click selected this design, or kept the selection it is in.
+              onSelect: () =>
+                focusNodes(zoomSelectionIds(useProjectStore.getState().nodes, node.id)),
+            },
+            {
+              id: 'duplicate',
+              label: 'Duplicate design',
+              hint: formatShortcut('mod+d', PLATFORM),
+              icon: CopyPlusIcon,
+              onSelect: () => store.duplicateLabel(node.id),
+            },
+            ...copyImageMenuItems(node.id),
+            {
+              id: 'mirror',
+              label: MIRROR_LABEL,
+              icon: FlipHorizontal2Icon,
+              title: MIRROR_DESCRIPTION,
+              onSelect: () => store.mirrorLabel(node.id),
+            },
+            {
+              id: 'delete',
+              label: 'Delete design',
+              hint: formatShortcut('del', PLATFORM),
+              icon: Trash2Icon,
+              dividerBefore: true,
+              danger: true,
+              onSelect: () => store.deleteNodes([node.id]),
+            },
+          ],
+        },
+        runtime,
+      );
     },
-    [focusNodes],
+    [focusNodes, runtime],
   );
 
   const handlePaneContextMenu = useCallback(
     (event: React.MouseEvent | MouseEvent) => {
       event.preventDefault();
       const store = useProjectStore.getState();
-      const clipboardFilled = hasElementsOnClipboard();
+      const clipboardFilled = hasElementsOnClipboard(runtime);
       const selectedIds = store.nodes.filter((node) => node.selected).map((node) => node.id);
       const targetId = store.editingLabelId ?? (selectedIds.length === 1 ? selectedIds[0] : null);
       const noDesigns = store.nodes.length === 0;
@@ -341,26 +347,27 @@ function Workspace({ focusMode, focusNodeId, onFocusedNode }: WorkspaceProps) {
         y: event.clientY,
       });
 
-      openContextMenu({
-        x: event.clientX,
-        y: event.clientY,
-        label: 'Canvas',
-        items: [
-          {
-            id: 'paste',
-            label: 'Paste into design',
-            hint: formatShortcut('mod+v', PLATFORM),
-            icon: ClipboardPasteIcon,
-            disabled: !clipboardFilled || targetId === null,
-            title: pasteTargetTitle(clipboardFilled, targetId!),
-            onSelect: () => {
-              if (!targetId) return;
-              const pasted = pasteElementsFromClipboard();
-              if (pasted.length === 0) return;
-              if (store.editingLabelId !== targetId) store.setEditingLabel(targetId);
-              store.addElements(targetId, pasted);
+      openContextMenu(
+        {
+          x: event.clientX,
+          y: event.clientY,
+          label: 'Canvas',
+          items: [
+            {
+              id: 'paste',
+              label: 'Paste into design',
+              hint: formatShortcut('mod+v', PLATFORM),
+              icon: ClipboardPasteIcon,
+              disabled: !clipboardFilled || targetId === null,
+              title: pasteTargetTitle(clipboardFilled, targetId!),
+              onSelect: () => {
+                if (!targetId) return;
+                const pasted = pasteElementsFromClipboard(runtime);
+                if (pasted.length === 0) return;
+                if (store.editingLabelId !== targetId) store.setEditingLabel(targetId);
+                store.addElements(targetId, pasted);
+              },
             },
-          },
           {
             id: 'blank',
             label: 'New blank shelf label here',
@@ -408,9 +415,11 @@ function Workspace({ focusMode, focusNodeId, onFocusedNode }: WorkspaceProps) {
               ),
           },
         ],
-      });
+      },
+      runtime,
+    );
     },
-    [fitAll, openTemplates, resetZoom, screenToFlowPosition, startBlank],
+    [fitAll, openTemplates, resetZoom, runtime, screenToFlowPosition, startBlank],
   );
 
   const gridLabel = GRID_STYLE_LABELS[preferences.gridStyle];

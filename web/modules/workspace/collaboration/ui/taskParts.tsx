@@ -16,8 +16,6 @@ const PRIORITY_FIELD: ErpEntityField = {
   options: PRIORITY_OPTIONS,
 };
 
-const NO_REFS: ReadonlyMap<string, string> = new Map();
-
 /** Fields every task card and row reads. */
 export const TASK_CARD_FIELDS = [
   'id',
@@ -80,7 +78,7 @@ export function PriorityValue({
     <FieldValue
       field={PRIORITY_FIELD}
       record={task}
-      context={{ refLabels: NO_REFS, fallbackCurrency: currency }}
+      context={{ refLabels: new Map<string, string>(), fallbackCurrency: currency }}
     />
   );
 }

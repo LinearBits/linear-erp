@@ -21,6 +21,7 @@ import {
   RADIUS_CTRL,
   RADIUS_SHELL,
 } from '@linearbits/sdk/ui';
+import { useAppRuntime } from '@/lib/runtime/RuntimeContext';
 import {
   labelFields,
   pickRecordLabel,
@@ -270,8 +271,9 @@ export function RefPicker({
     return () => window.clearTimeout(timer);
   }, [text]);
 
+  const runtime = useAppRuntime();
   const filterKey = filter ? JSON.stringify(filter) : '';
-  const source = refSource(entity);
+  const source = refSource(entity, runtime);
   const creatable = useCreatableEntitySurface(allowCreate && !source ? entity : undefined);
   const results = useErpResource(
     open ? `entity:${entity}:pick:${filterKey}:${query}` : null,

@@ -7,7 +7,7 @@ export function focusableElements(container: HTMLElement): HTMLElement[] {
   );
 }
 
-let restoringFocus = false;
+const RESTORING_FOCUS_ATTR = 'data-pt-restoring-focus';
 
 /**
  * Hands focus back to where it was before an overlay opened. Focus handlers can
@@ -18,16 +18,20 @@ export function restoreFocus(
   options?: FocusOptions,
 ): void {
   if (!element) return;
-  restoringFocus = true;
+  const root = element.ownerDocument?.documentElement;
+  root?.setAttribute(RESTORING_FOCUS_ATTR, '1');
   try {
     element.focus(options);
   } finally {
-    restoringFocus = false;
+    root?.removeAttribute(RESTORING_FOCUS_ATTR);
   }
 }
 
 export function isRestoringFocus(): boolean {
-  return restoringFocus;
+  return (
+    typeof document !== 'undefined' &&
+    document.documentElement.hasAttribute(RESTORING_FOCUS_ATTR)
+  );
 }
 
 /** Whether the element is rendered, enabled and not hidden from assistive tech. */

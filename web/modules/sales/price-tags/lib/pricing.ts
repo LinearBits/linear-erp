@@ -1,3 +1,4 @@
+import { memoizePure } from '@/lib/utils/pureMemo';
 import type { CurrencyCode, Minor, MultiBuy, Product, ProjectSettings } from '../types';
 import {
   BASIS_DEFS,
@@ -164,49 +165,39 @@ export interface MoneyFormatOptions {
   groupThousands?: boolean | undefined;
 }
 
-const formatterCache = new Map<string, Intl.NumberFormat>();
-
 function latinLocale(locale: string): string {
   const base = locale.split('-u-')[0];
   return `${base || 'en-US'}-u-nu-latn`;
 }
 
-const decimalSeparatorCache = new Map<string, string>();
-
-export function decimalSeparatorFor(locale: string): string {
-  const cached = decimalSeparatorCache.get(locale);
-  if (cached !== undefined) return cached;
-  let separator = '.';
+export const decimalSeparatorFor = memoizePure((locale: string): string => {
   try {
     const parts = new Intl.NumberFormat(latinLocale(locale)).formatToParts(1.1);
-    separator = parts.find((part) => part.type === 'decimal')?.value ?? '.';
+    return parts.find((part) => part.type === 'decimal')?.value ?? '.';
   } catch {
-    separator = '.';
+    return '.';
   }
-  decimalSeparatorCache.set(locale, separator);
-  return separator;
-}
+});
 
-function getFormatter(currency: CurrencyCode, locale: string, group: boolean): Intl.NumberFormat {
-  const minorUnits = CURRENCIES[currency].minorUnits;
-  const tag = latinLocale(locale);
-  const key = `${tag}|${minorUnits}|${group}`;
-  const cached = formatterCache.get(key);
-  if (cached) return cached;
+const numberFormatterMemo = memoizePure((key: string): Intl.NumberFormat => {
+  const [tag = 'en-US-u-nu-latn', minorText = '2', groupText = 'true'] = key.split('|');
+  const minorUnits = Number(minorText);
   const options: Intl.NumberFormatOptions = {
     style: 'decimal',
     minimumFractionDigits: minorUnits,
     maximumFractionDigits: minorUnits,
-    useGrouping: group,
+    useGrouping: groupText === 'true',
   };
-  let fmt: Intl.NumberFormat;
   try {
-    fmt = new Intl.NumberFormat(tag, options);
+    return new Intl.NumberFormat(tag, options);
   } catch {
-    fmt = new Intl.NumberFormat('en-US-u-nu-latn', options);
+    return new Intl.NumberFormat('en-US-u-nu-latn', options);
   }
-  formatterCache.set(key, fmt);
-  return fmt;
+});
+
+function getFormatter(currency: CurrencyCode, locale: string, group: boolean): Intl.NumberFormat {
+  const minorUnits = CURRENCIES[currency].minorUnits;
+  return numberFormatterMemo(`${latinLocale(locale)}|${minorUnits}|${group}`);
 }
 
 function symbolFor(currency: CurrencyCode, opts: MoneyFormatOptions): string {

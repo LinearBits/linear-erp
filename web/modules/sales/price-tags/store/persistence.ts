@@ -1,5 +1,6 @@
 import type { ProjectDoc, ProjectSummary } from '../types';
 import { accountLocalKey, readAccountLocalItem } from '@/lib/persistence/moduleState';
+import { createRuntimeToken, type AppRuntime } from '@/lib/runtime/appRuntimeTypes';
 import { currentAccountSession, subscribeAccountSession } from '@/lib/session/accountSession';
 import { removeKey, storageAvailable, writeJson } from '../lib/storage';
 import { emptyDoc, makeMeta, withSampleProducts } from './defaults';
@@ -74,11 +75,34 @@ interface StoredVersion {
   name: string;
 }
 
-/** The version of each project this tab last loaded or wrote. */
-const localVersions = new Map<string, StoredVersion>();
+interface PersistenceState {
+  /** The version of each project this tab last loaded or wrote. */
+  readonly localVersions: Map<string, StoredVersion>;
+  /** Set while another tab's delete or newer save of the open project stands. */
+  pausedProjectId: string | null;
+  scratchDocId: string | null;
+  unresolvedId: string | null;
+}
 
-/** Set while another tab's delete or newer save of the open project stands. */
-let pausedProjectId: string | null = null;
+const PERSISTENCE_TOKEN = createRuntimeToken<PersistenceState>('erp:price-tags:persistence');
+
+function getPersistenceState(runtime: AppRuntime): PersistenceState {
+  return runtime.get(PERSISTENCE_TOKEN, (rt) => {
+    const state: PersistenceState = {
+      localVersions: new Map(),
+      pausedProjectId: null,
+      scratchDocId: null,
+      unresolvedId: null,
+    };
+    rt.onAccountReset(() => {
+      state.localVersions.clear();
+      state.pausedProjectId = null;
+      state.scratchDocId = null;
+      state.unresolvedId = null;
+    });
+    return state;
+  });
+}
 
 function readRaw(key: string): string | null {
   if (!storageAvailable()) return null;
@@ -103,13 +127,14 @@ function parseVersion(raw: string): StoredVersion | null {
   }
 }
 
-export function saveProject(doc: ProjectDoc): boolean {
+export function saveProject(doc: ProjectDoc, runtime?: AppRuntime): boolean {
+  const persistence = runtime ? getPersistenceState(runtime) : null;
   // The other tab's stored copy wins until the user picks Reload or Keep mine,
   // so no save path may resurrect or overwrite it meanwhile.
-  if (doc.meta.id === pausedProjectId) return true;
+  if (persistence && doc.meta.id === persistence.pausedProjectId) return true;
   const saved = writeJson(accountLocalKey(projectKey(doc.meta.id)), doc);
   if (!saved) return false;
-  localVersions.set(doc.meta.id, {
+  persistence?.localVersions.set(doc.meta.id, {
     updatedAt: doc.meta.updatedAt,
     name: doc.meta.name,
   });
@@ -123,7 +148,7 @@ export function saveProject(doc: ProjectDoc): boolean {
   dropReplaced(doc.meta.id);
   const { accountId } = currentAccountSession();
   const stillListed = () => listProjects(accountId).some((entry) => entry.id === doc.meta.id);
-  if (indexed) uploadProject(doc, listed, stillListed);
+  if (indexed) uploadProject(doc, listed, stillListed, runtime);
   return indexed;
 }
 
@@ -142,11 +167,11 @@ export function forgetProject(id: string): boolean {
  * The index goes first: a project that storage won't unlist stays whole and
  * openable, rather than leaving a card whose data is already gone.
  */
-export function deleteProject(id: string): boolean {
+export function deleteProject(id: string, runtime?: AppRuntime): boolean {
   if (!forgetProject(id)) return false;
   removeKey(accountLocalKey(projectKey(id)));
   dropReplaced(id);
-  eraseCloudProject(id);
+  eraseCloudProject(id, runtime);
   return true;
 }
 
@@ -155,14 +180,15 @@ export function hasStoredProject(id: string): boolean {
   return readStored(projectKey(id)) !== null;
 }
 
-export function loadInitialDoc(): ProjectDoc {
+export function loadInitialDoc(runtime?: AppRuntime): ProjectDoc {
+  const persistence = runtime ? getPersistenceState(runtime) : null;
   if (storageAvailable()) {
     const lastId = readLastOpenProjectId();
     if (lastId) {
       const doc = loadProject(lastId);
       // Closed before choosing between this browser's copy and a newer cloud one: back to that.
       const mine = doc && normalizeDoc(readReplaced(lastId));
-      if (mine) unresolvedId = lastId;
+      if (mine && persistence) persistence.unresolvedId = lastId;
       if (doc) return mine || doc;
     }
     const [latest] = listProjects();
@@ -174,20 +200,20 @@ export function loadInitialDoc(): ProjectDoc {
   // A first visit's sample stays unsaved until it is edited, so starting a
   // new project from it does not leave an empty project behind.
   const doc = withSampleProducts(emptyDoc());
-  markScratchDoc(doc.meta.id);
+  markScratchDoc(doc.meta.id, runtime);
   return doc;
 }
 
-let scratchDocId: string | null = null;
-let unresolvedId: string | null = null;
-
 /** The doc with this id stays unsaved until its first edit. */
-export function markScratchDoc(id: string): void {
-  scratchDocId = id;
+export function markScratchDoc(id: string, runtime?: AppRuntime): void {
+  if (runtime) getPersistenceState(runtime).scratchDocId = id;
 }
 
-export function isUntouchedScratch(state: { meta: { id: string }; dirty: number }): boolean {
-  return state.meta.id === scratchDocId && state.dirty === 0;
+export function isUntouchedScratch(
+  state: { meta: { id: string }; dirty: number },
+  runtime?: AppRuntime,
+): boolean {
+  return runtime !== undefined && state.meta.id === getPersistenceState(runtime).scratchDocId && state.dirty === 0;
 }
 
 export type TabConflictKind = 'deleted' | 'changed';
@@ -222,9 +248,13 @@ function firstStoredProject(excludeId: string): ProjectDoc | null {
   return null;
 }
 
-function rememberOpenedDoc(meta: { id: string; name: string; updatedAt: string }): void {
-  if (!hasStoredProject(meta.id)) localVersions.delete(meta.id);
-  else localVersions.set(meta.id, { updatedAt: meta.updatedAt, name: meta.name });
+function rememberOpenedDoc(
+  meta: { id: string; name: string; updatedAt: string },
+  persistence: PersistenceState | null,
+): void {
+  if (!persistence) return;
+  if (!hasStoredProject(meta.id)) persistence.localVersions.delete(meta.id);
+  else persistence.localVersions.set(meta.id, { updatedAt: meta.updatedAt, name: meta.name });
 }
 
 /**
@@ -233,22 +263,24 @@ function rememberOpenedDoc(meta: { id: string; name: string; updatedAt: string }
  * arrives for the open project another tab deleted or re-saved it, and
  * saving pauses until the user resolves the clash.
  */
-export function startAutosave(): AutosaveHandle {
+export function startAutosave(runtime?: AppRuntime): AutosaveHandle {
+  const persistence = runtime ? getPersistenceState(runtime) : null;
   let timer: ReturnType<typeof setTimeout> | null = null;
   let lastSaved = useProjectStore.getState().dirty;
   let lastSavedDocId = useProjectStore.getState().meta.id;
   let trackedId = lastSavedDocId;
   let conflict: TabConflict | null = null;
   const listeners = new Set<(conflict: TabConflict | null) => void>();
-  rememberOpenedDoc(useProjectStore.getState().meta);
+  rememberOpenedDoc(useProjectStore.getState().meta, persistence);
 
   const isSaved = (state: { meta: { id: string }; dirty: number }): boolean =>
-    isUntouchedScratch(state) || (state.meta.id === lastSavedDocId && state.dirty === lastSaved);
+    isUntouchedScratch(state, runtime) ||
+    (state.meta.id === lastSavedDocId && state.dirty === lastSaved);
 
   const setConflict = (next: TabConflict | null, chosen = false) => {
     if (chosen && conflict) dropReplaced(conflict.projectId);
     conflict = next;
-    pausedProjectId = next?.projectId ?? null;
+    if (persistence) persistence.pausedProjectId = next?.projectId ?? null;
     if (next && timer) {
       clearTimeout(timer);
       timer = null;
@@ -261,7 +293,7 @@ export function startAutosave(): AutosaveHandle {
     timer = null;
     const state = useProjectStore.getState();
     if (conflict || isSaved(state)) return;
-    const ok = saveProject(docFromState(state));
+    const ok = saveProject(docFromState(state), runtime);
     if (ok) {
       lastSavedDocId = state.meta.id;
       lastSaved = state.dirty;
@@ -278,7 +310,7 @@ export function startAutosave(): AutosaveHandle {
     if (state.meta.id !== trackedId) {
       trackedId = state.meta.id;
       if (conflict) setConflict(null);
-      rememberOpenedDoc(state.meta);
+      rememberOpenedDoc(state.meta, persistence);
     }
     if (conflict || isSaved(state)) return;
     schedule();
@@ -295,7 +327,7 @@ export function startAutosave(): AutosaveHandle {
     } catch {
       return;
     }
-    const local = localVersions.get(id);
+    const local = persistence?.localVersions.get(id);
     if (!local) return;
     const raw = event.key === key ? event.newValue : readStored(projectKey(id));
     if (raw === null) {
@@ -321,9 +353,10 @@ export function startAutosave(): AutosaveHandle {
   if (watching) window.addEventListener('storage', onStorage);
 
   const resumeClash = () => {
+    if (!persistence) return;
     const { id } = useProjectStore.getState().meta;
-    if (unresolvedId !== id) return;
-    unresolvedId = null;
+    if (persistence.unresolvedId !== id) return;
+    persistence.unresolvedId = null;
     // This tab's copy is stored only beside the newer one, so it does not count as saved.
     lastSaved = Number.NaN;
     setConflict({ projectId: id, kind: 'changed' });
@@ -338,40 +371,43 @@ export function startAutosave(): AutosaveHandle {
     departures = departureCount;
     if (timer) clearTimeout(timer);
     timer = null;
-    localVersions.clear();
+    persistence?.localVersions.clear();
     if (conflict) setConflict(null);
-    const next = loadInitialDoc();
-    rememberOpenedDoc(next.meta);
+    const next = loadInitialDoc(runtime);
+    rememberOpenedDoc(next.meta, persistence);
     lastSavedDocId = next.meta.id;
     lastSaved = 0;
     useProjectStore.getState().loadDoc(next);
     resumeClash();
   });
 
-  const stopCloudHydration = hydrateCloudProjects({
-    normalizeIndex,
-    normalizeDoc,
-    listProjects,
-    load: (id, accountId) => readStoredJson(projectKey(id), normalizeDoc, accountId),
-    storedAt(id, accountId) {
-      const raw = readRaw(accountLocalKey(projectKey(id), accountId));
-      return raw === null ? null : (parseVersion(raw)?.updatedAt ?? '');
+  const stopCloudHydration = hydrateCloudProjects(
+    {
+      normalizeIndex,
+      normalizeDoc,
+      listProjects,
+      load: (id, accountId) => readStoredJson(projectKey(id), normalizeDoc, accountId),
+      storedAt(id, accountId) {
+        const raw = readRaw(accountLocalKey(projectKey(id), accountId));
+        return raw === null ? null : (parseVersion(raw)?.updatedAt ?? '');
+      },
+      adopt(doc, accountId) {
+        const { id } = doc.meta;
+        const key = accountLocalKey(projectKey(id), accountId);
+        const replaced = readRaw(key);
+        // The open project's copy is kept until the user has picked between the two.
+        const open = replaced !== null && !conflict && useProjectStore.getState().meta.id === id;
+        if (open && !keepReplaced(id, replaced ?? '', accountId)) return false;
+        const written = writeJson(key, doc);
+        // No storage event reaches the tab that wrote, so the open project hears of it here.
+        if (written) onStorage({ key, newValue: readRaw(key), storageArea: null } as StorageEvent);
+        if (open && conflict?.projectId !== id) dropReplaced(id, accountId);
+        return written;
+      },
+      writeIndex: (entries, accountId) => void writeJson(projectIndexKey(accountId), entries),
     },
-    adopt(doc, accountId) {
-      const { id } = doc.meta;
-      const key = accountLocalKey(projectKey(id), accountId);
-      const replaced = readRaw(key);
-      // The open project's copy is kept until the user has picked between the two.
-      const open = replaced !== null && !conflict && useProjectStore.getState().meta.id === id;
-      if (open && !keepReplaced(id, replaced ?? '', accountId)) return false;
-      const written = writeJson(key, doc);
-      // No storage event reaches the tab that wrote, so the open project hears of it here.
-      if (written) onStorage({ key, newValue: readRaw(key), storageArea: null } as StorageEvent);
-      if (open && conflict?.projectId !== id) dropReplaced(id, accountId);
-      return written;
-    },
-    writeIndex: (entries, accountId) => void writeJson(projectIndexKey(accountId), entries),
-  });
+    runtime,
+  );
 
   return {
     stop() {
@@ -380,14 +416,16 @@ export function startAutosave(): AutosaveHandle {
       stopCloudHydration();
       if (watching) window.removeEventListener('storage', onStorage);
       if (timer) clearTimeout(timer);
-      if (conflict && pausedProjectId === conflict.projectId) pausedProjectId = null;
+      if (conflict && persistence && persistence.pausedProjectId === conflict.projectId) {
+        persistence.pausedProjectId = null;
+      }
       if (conflict) useProjectStore.getState().setSavePaused(false);
       listeners.clear();
     },
     flush() {
       if (timer) clearTimeout(timer);
       save();
-      flushCloudUploads();
+      flushCloudUploads(runtime);
     },
     conflict: () => conflict,
     subscribeConflict(listener) {
@@ -405,20 +443,20 @@ export function startAutosave(): AutosaveHandle {
       const next = stored ?? firstStoredProject(openId);
       setConflict(null, true);
       if (next) {
-        rememberOpenedDoc(next.meta);
+        rememberOpenedDoc(next.meta, persistence);
         lastSavedDocId = next.meta.id;
         lastSaved = 0;
         useProjectStore.getState().loadDoc(next);
       } else {
         useProjectStore.getState().newProject();
-        markScratchDoc(useProjectStore.getState().meta.id);
+        markScratchDoc(useProjectStore.getState().meta.id, runtime);
       }
       return stored !== null;
     },
     keepMine(name) {
       const state = useProjectStore.getState();
       const meta = makeMeta(name || state.meta.name);
-      const ok = saveProject({ ...docFromState(state), meta });
+      const ok = saveProject({ ...docFromState(state), meta }, runtime);
       useProjectStore.getState().setSaveFailed(!ok);
       if (!ok) return false;
       if (timer) clearTimeout(timer);

@@ -40,6 +40,44 @@ const METHODS: readonly {
   { id: 'nfc', label: 'NFC tap', icon: NfcIcon },
 ];
 
+function watchPairingLink(
+  link: { readonly linkId: string; readonly expiresInSeconds: number },
+  onStatus: (status: 'pending' | 'claimed' | 'expired') => void,
+  onLeft: (left: number) => void,
+  onPaired: () => void,
+): () => void {
+  const started = Date.now();
+  const controller = new AbortController();
+  let active = true;
+  const poll = window.setInterval(() => {
+    import('../lib/posApi')
+      .then(({ pairingStatus }) => pairingStatus(link.linkId, controller.signal))
+      .then(
+        (next) => {
+          if (!active) return;
+          onStatus(next);
+          if (next !== 'pending') window.clearInterval(poll);
+          if (next === 'claimed') onPaired();
+        },
+        () => undefined,
+      );
+  }, POLL_MS);
+  const tick = window.setInterval(() => {
+    const remaining = Math.max(
+      0,
+      link.expiresInSeconds - Math.floor((Date.now() - started) / 1000),
+    );
+    onLeft(remaining);
+    if (remaining === 0) window.clearInterval(poll);
+  }, 1000);
+  return () => {
+    active = false;
+    window.clearInterval(tick);
+    window.clearInterval(poll);
+    controller.abort();
+  };
+}
+
 /**
  * Generates a one-time pairing credential (8-digit code, scannable QR link,
  * or NFC payload) to bind a terminal to a register, and watches for the claim.
@@ -77,37 +115,8 @@ export function PairSheet({
   }, [registerId, rows]);
 
   useEffect(() => {
-    if (!link) return;
-    const started = Date.now();
-    const controller = new AbortController();
-    let active = true;
-    const poll = window.setInterval(() => {
-      import('../lib/posApi')
-        .then(({ pairingStatus }) => pairingStatus(link.linkId, controller.signal))
-        .then(
-          (next) => {
-            if (!active) return;
-            setStatus(next);
-            if (next !== 'pending') window.clearInterval(poll);
-            if (next === 'claimed') onPaired();
-          },
-          () => undefined,
-        );
-    }, POLL_MS);
-    const tick = window.setInterval(() => {
-      const remaining = Math.max(
-        0,
-        link.expiresInSeconds - Math.floor((Date.now() - started) / 1000),
-      );
-      setLeft(remaining);
-      if (remaining === 0) window.clearInterval(poll);
-    }, 1000);
-    return () => {
-      active = false;
-      window.clearInterval(tick);
-      window.clearInterval(poll);
-      controller.abort();
-    };
+    if (!link) return undefined;
+    return watchPairingLink(link, setStatus, setLeft, onPaired);
   }, [link, onPaired]);
 
   const live = link !== null && status === 'pending' && left > 0;

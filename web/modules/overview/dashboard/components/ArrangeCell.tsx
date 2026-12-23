@@ -7,14 +7,18 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 import { chromeText, cn } from '@linearbits/sdk/ui';
+import { createRuntimeToken } from '@/lib/runtime/appRuntimeTypes';
+import { useAppRuntime } from '@/lib/runtime/RuntimeContext';
 import { canResize, type DashboardWidgetId, type WidgetSpan } from '../lib/dashboardLayout';
 import { SPAN_CLASS } from './WidgetFrame';
 import { IconButton, SpanPicker } from './ArrangeControls';
 
 const DRAG_TYPE = 'application/x-erp-dashboard-cell';
 
-/** The widget being dragged on the board, shared by every cell. */
-let draggingId: DashboardWidgetId | null = null;
+/** The widget being dragged on the board, shared by every cell within the runtime. */
+const DASHBOARD_DRAG_TOKEN = createRuntimeToken<{ id: DashboardWidgetId | null }>(
+  'erp:dashboard-drag',
+);
 
 /**
  * A widget on the dashboard while the viewer arranges it in place: a bar to
@@ -48,13 +52,15 @@ export function ArrangeCell({
   readonly onHide: () => void;
   readonly children: ReactNode;
 }) {
+  const runtime = useAppRuntime();
+  const dragState = runtime.get(DASHBOARD_DRAG_TOKEN, () => ({ id: null }));
   const [over, setOver] = useState(false);
   const [lifted, setLifted] = useState(false);
   const onDrop = (event: DragEvent<HTMLElement>) => {
     event.preventDefault();
     setOver(false);
-    const dragged = (event.dataTransfer.getData(DRAG_TYPE) as DashboardWidgetId) || draggingId;
-    draggingId = null;
+    const dragged = (event.dataTransfer.getData(DRAG_TYPE) as DashboardWidgetId) || dragState.id;
+    dragState.id = null;
     if (dragged && dragged !== id) onPlaceBefore(dragged);
   };
   return (
@@ -63,7 +69,7 @@ export function ArrangeCell({
       role="group"
       aria-label={`${title} (arranging)`}
       onDragOver={(event) => {
-        if (!draggingId || draggingId === id) return;
+        if (!dragState.id || dragState.id === id) return;
         event.preventDefault();
         event.dataTransfer.dropEffect = 'move';
         setOver(true);
@@ -82,11 +88,11 @@ export function ArrangeCell({
         onDragStart={(event) => {
           event.dataTransfer.setData(DRAG_TYPE, id);
           event.dataTransfer.effectAllowed = 'move';
-          draggingId = id;
+          dragState.id = id;
           setLifted(true);
         }}
         onDragEnd={() => {
-          draggingId = null;
+          dragState.id = null;
           setLifted(false);
         }}
         data-print="hide"

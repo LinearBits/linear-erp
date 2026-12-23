@@ -47,7 +47,6 @@ const REFS: readonly ErpEntityField[] = [
   { key: 'employee_id', label: 'Employee', type: 'ref', refEntity: 'Employee' },
   { key: 'reviewer_id', label: 'Reviewer', type: 'ref', refEntity: 'Employee' },
 ];
-const NO_MOVES: ReadonlyMap<string, ReviewStage> = new Map();
 const WITH_SIDE = 'minmax(0, 1fr) minmax(18rem, 24rem)';
 
 function loadAll(entity: string, fields: readonly string[], sort: string) {
@@ -123,7 +122,8 @@ export default function PerformanceHubPage() {
     [names],
   );
 
-  const overrides = moved.base === reviews.data ? moved.map : NO_MOVES;
+  const emptyMoves = useMemo<ReadonlyMap<string, ReviewStage>>(() => new Map(), []);
+  const overrides = moved.base === reviews.data ? moved.map : emptyMoves;
   const stageOf = useCallback(
     (review: Review): ReviewStage => overrides.get(review.id) ?? review.stage,
     [overrides],
@@ -141,7 +141,7 @@ export default function PerformanceHubPage() {
   const setStage = (review: Review, stage: ReviewStage | null) => {
     const base = reviews.data;
     setMoved((current) => {
-      const map = new Map(current.base === base ? current.map : NO_MOVES);
+      const map = new Map(current.base === base ? current.map : undefined);
       if (stage) map.set(review.id, stage);
       else map.delete(review.id);
       return { base, map };

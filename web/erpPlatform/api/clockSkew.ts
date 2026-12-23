@@ -1,3 +1,5 @@
+import { createRuntimeToken, type AppRuntime } from '@/lib/runtime/appRuntimeTypes';
+
 /**
  * Passive client-vs-server clock-skew observer.
  *
@@ -23,47 +25,96 @@ const INITIAL_SNAPSHOT: ClockSkewSnapshot = {
   driftMinutes: 0,
 };
 
-let current: ClockSkewSnapshot = INITIAL_SNAPSHOT;
-const listeners = new Set<() => void>();
+const CLOCK_SKEW_EVENT = 'erp:clock-skew-sample';
 
-function emit(): void {
-  for (const listener of listeners) listener();
+interface ClockSkewSampleDetail {
+  readonly dateHeader: string | null | undefined;
+  readonly nowMs: number;
 }
 
-export function getClockSkewState(): ClockSkewSnapshot {
-  return current;
+interface ClockSkewStore {
+  current: ClockSkewSnapshot;
+  readonly listeners: Set<() => void>;
 }
 
-export function subscribeClockSkew(listener: () => void): () => void {
-  listeners.add(listener);
-  return () => listeners.delete(listener);
+const CLOCK_SKEW_TOKEN = createRuntimeToken<ClockSkewStore>('erp:clock-skew');
+
+function getClockSkewStore(runtime: AppRuntime): ClockSkewStore {
+  return runtime.get(CLOCK_SKEW_TOKEN, () => ({
+    current: INITIAL_SNAPSHOT,
+    listeners: new Set(),
+  }));
+}
+
+function emit(store: ClockSkewStore): void {
+  for (const listener of store.listeners) listener();
+}
+
+export function getClockSkewState(runtime: AppRuntime): ClockSkewSnapshot {
+  return getClockSkewStore(runtime).current;
+}
+
+export function subscribeClockSkew(listener: () => void, runtime: AppRuntime): () => void {
+  const store = getClockSkewStore(runtime);
+  store.listeners.add(listener);
+  return () => {
+    store.listeners.delete(listener);
+  };
 }
 
 /**
- * Computes and stores drift from a standard HTTP `Date` header value.
+ * Computes and stores drift from a standard HTTP `Date` header value on
+ * `runtime`, or broadcasts a stateless `window` event when called from a
+ * runtime-free transport layer (such as `http.ts`).
  * Ignores missing or unparseable dates.
  */
 export function observeServerDateHeader(
   dateHeader: string | null | undefined,
   nowMs: number = Date.now(),
+  runtime?: AppRuntime,
 ): void {
   if (!dateHeader) return;
+  if (!runtime) {
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(
+        new CustomEvent<ClockSkewSampleDetail>(CLOCK_SKEW_EVENT, {
+          detail: { dateHeader, nowMs },
+        }),
+      );
+    }
+    return;
+  }
   const serverMs = Date.parse(dateHeader);
   if (!Number.isFinite(serverMs)) return;
+  const store = getClockSkewStore(runtime);
   const driftMs = nowMs - serverMs;
   const absDrift = Math.abs(driftMs);
   const skewed = absDrift >= CLOCK_SKEW_THRESHOLD_MS;
   const driftMinutes = skewed ? Math.max(1, Math.round(absDrift / 60_000)) : 0;
-  if (current.skewed === skewed && current.driftMinutes === driftMinutes) {
-    current = { ...current, driftMs };
+  if (store.current.skewed === skewed && store.current.driftMinutes === driftMinutes) {
+    store.current = { ...store.current, driftMs };
     return;
   }
-  current = { skewed, driftMs, driftMinutes };
-  emit();
+  store.current = { skewed, driftMs, driftMinutes };
+  emit(store);
+}
+
+/** Subscribes `runtime` to HTTP `Date` samples dispatched by `observeServerDateHeader`. */
+export function listenForClockSkewEvents(runtime: AppRuntime): () => void {
+  if (typeof window === 'undefined') return () => undefined;
+  const onSample = (event: Event) => {
+    const detail = (event as CustomEvent<ClockSkewSampleDetail>).detail;
+    if (!detail) return;
+    observeServerDateHeader(detail.dateHeader, detail.nowMs, runtime);
+  };
+  window.addEventListener(CLOCK_SKEW_EVENT, onSample);
+  return () => window.removeEventListener(CLOCK_SKEW_EVENT, onSample);
 }
 
 /** Test-only reset for isolated specs. */
-export function resetClockSkewForTests(): void {
-  current = INITIAL_SNAPSHOT;
-  emit();
+export function resetClockSkewForTests(runtime?: AppRuntime): void {
+  if (!runtime) return;
+  const store = getClockSkewStore(runtime);
+  store.current = INITIAL_SNAPSHOT;
+  emit(store);
 }

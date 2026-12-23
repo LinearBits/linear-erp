@@ -40,7 +40,6 @@ const STATUSES = ['active', 'pending', 'suspended', 'inactive'] as const;
 type MemberStatus = (typeof STATUSES)[number];
 const NO_RECORDS: readonly ErpRecord[] = [];
 const NO_COUNTS: readonly number[] = [];
-const NO_IDS: ReadonlySet<string> = new Set();
 const SAMPLE = 200;
 const HORIZON_DAYS = 30;
 const LAPSED_ROWS = 4;
@@ -131,7 +130,7 @@ export default function MembershipsHubPage() {
   const data = useErpResource(`entity:Member:hub:${monthStart}`, (signal) =>
     loadMembers(monthStart, signal),
   );
-  const [busy, setBusy] = useState<ReadonlySet<string>>(NO_IDS);
+  const [busy, setBusy] = useState<ReadonlySet<string>>(() => new Set());
   const [keepPending, setKeepPending] = useState(false);
   const pendingBody = useRef<HTMLDivElement>(null);
   useFocusRescue(pendingBody);

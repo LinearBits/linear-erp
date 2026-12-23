@@ -20,8 +20,6 @@ interface Failure {
   readonly message: string;
 }
 
-const NONE: ReadonlySet<string> = new Set();
-
 /** The `isSaving` month key of a row's yearly total while it spreads. */
 export const YEAR_KEY = 'year';
 
@@ -60,11 +58,11 @@ export function usePlanWriter({
   readonly decimals?: number | undefined;
 }) {
   const toast = useToast();
-  const [saving, setSaving] = useState<ReadonlySet<string>>(NONE);
-  const [settling, setSettling] = useState<ReadonlySet<string>>(NONE);
+  const [saving, setSaving] = useState<ReadonlySet<string>>(() => new Set());
+  const [settling, setSettling] = useState<ReadonlySet<string>>(() => new Set());
   const [failure, setFailure] = useState<Failure | null>(null);
   useEffect(() => {
-    if (!reloading && !readFailed) setSettling(NONE);
+    if (!reloading && !readFailed) setSettling((current) => (current.size === 0 ? current : new Set()));
   }, [reloading, readFailed]);
   const cellKey = (accountId: string, monthKey: string) => `${budgetId}:${accountId}:${monthKey}`;
 

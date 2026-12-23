@@ -30,7 +30,6 @@ import { tasksSurface } from '../tasks';
 import { ListSkeleton } from '../ui/ListSkeleton';
 import { Avatar } from '../ui/taskParts';
 
-const NO_REFS: ReadonlyMap<string, string> = new Map();
 const OPEN_TASKS = { status: { $in: ['todo', 'in_progress', 'review'] } };
 
 const TASK_STATUS = fieldIn(tasksSurface.fields, 'status');
@@ -80,7 +79,7 @@ export default function CollaborationHubPage() {
   const openTasks = tasks.data?.items ?? [];
   const liveProjects = projects.data?.items ?? [];
   const overdue = openTasks.filter((t) => dueInfo(t)?.tone === 'bad').length;
-  const ctx = { refLabels: NO_REFS, fallbackCurrency: currency };
+  const ctx = { refLabels: new Map<string, string>(), fallbackCurrency: currency };
   const figures = [...(tasksOn ? [tasks, done] : []), ...(projectsOn ? [projects] : []), unread];
   const showKpis = useErpPrefsSlice((p) => p.showKpis);
   const figuresLoading = figures.some((r) => r.loading);

@@ -1,4 +1,6 @@
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { useAppRuntime } from '@/lib/runtime/RuntimeContext';
 import {
   DownloadIcon,
   LockIcon,
@@ -132,41 +134,62 @@ export default function PosTerminalPage() {
     [refreshOfflineReady],
   );
 
+  const runtime = useAppRuntime();
   // Cold start: verify existing device cookie and resolve subdomain workspace label.
-  useEffect(() => {
-    let active = true;
-    void fetchErpHostContext().then(
-      (info) => {
-        if (active) setHostInfo(info);
+  const bootQuery = useQuery(
+    {
+      queryKey: ['erp', 'pos', 'terminal-boot', bootTry],
+      queryFn: async () => {
+        const hostPromise = fetchErpHostContext().catch(() => null);
+        try {
+          const verified = await verifyTerminal();
+          return {
+            hostInfo: await hostPromise,
+            verified,
+            offlineTill: null as PairedTerminal | null,
+            offlineKnown: [] as CashierRow[],
+            error: null as string | null,
+          };
+        } catch (err) {
+          const till = isLikelyOfflineError(err) ? await lastTill() : null;
+          const known = till ? await offlineCashiers(till) : [];
+          return {
+            hostInfo: await hostPromise,
+            verified: null as PairedTerminal | null,
+            offlineTill: till && known.length > 0 ? till : null,
+            offlineKnown: known,
+            error:
+              till && known.length > 0 ? null : errorText(err, 'Could not reach the server.'),
+          };
+        }
       },
-      () => undefined,
-    );
-    void verifyTerminal()
-      .then((verified) => {
-        if (!active) return;
-        setTerminal(verified);
-        if (verified) void loadRoster(verified);
-        else void lastTill().then((till) => till && forgetTill(till));
-      })
-      .catch(async (err) => {
-        if (!active) return;
-        const till = isLikelyOfflineError(err) ? await lastTill() : null;
-        const known = till ? await offlineCashiers(till) : [];
-        if (!active) return;
-        if (till && known.length > 0) {
-          setTerminal(till);
-          setCashiers(known);
-          setFromDevice(true);
-        } else setBootError(errorText(err, 'Could not reach the server.'));
-      })
-      .finally(() => {
-        if (active) setBooting(false);
-      });
-    return () => {
-      active = false;
-      clearPosTerminalSession();
-    };
-  }, [loadRoster, bootTry]);
+      retry: false,
+      staleTime: Infinity,
+    },
+    runtime.queryClient,
+  );
+
+  useEffect(() => {
+    if (!bootQuery.data) return;
+    const { hostInfo: info, verified, offlineTill, offlineKnown, error } = bootQuery.data;
+    if (info) setHostInfo(info);
+    if (verified) {
+      setTerminal(verified);
+      void loadRoster(verified);
+    } else if (offlineTill) {
+      setTerminal(offlineTill);
+      setCashiers(offlineKnown);
+      setFromDevice(true);
+    } else if (error) {
+      setBootError(error);
+    } else {
+      setTerminal(null);
+      void lastTill().then((till) => till && forgetTill(till));
+    }
+    setBooting(false);
+  }, [bootQuery.data, loadRoster]);
+
+  useEffect(() => () => clearPosTerminalSession(), []);
 
   const retryBoot = useCallback(() => {
     setBooting(true);
@@ -221,15 +244,18 @@ export default function PosTerminalPage() {
     };
   }, [activeCashier, loadRoster, toast]);
 
-  const [idleMinutes, setIdleMinutes] = useState(0);
   const registerId = terminal?.registerId ?? '';
   const unlocked = activeCashier !== null;
-  useEffect(() => {
-    if (!unlocked || !registerId) return undefined;
-    const asked = new AbortController();
-    fetchIdleMinutes(registerId, asked.signal).then(setIdleMinutes, () => undefined);
-    return () => asked.abort();
-  }, [unlocked, registerId]);
+  const idleMinutesQuery = useQuery(
+    {
+      queryKey: ['erp', 'pos', 'idle-minutes', registerId],
+      queryFn: ({ signal }) => fetchIdleMinutes(registerId, signal),
+      enabled: unlocked && Boolean(registerId),
+      retry: false,
+    },
+    runtime.queryClient,
+  );
+  const idleMinutes = unlocked && registerId ? (idleMinutesQuery.data ?? 0) : 0;
 
   const handleInstall = async () => {
     const outcome = await pwa.install();
@@ -272,7 +298,7 @@ export default function PosTerminalPage() {
     const token = tokenRef.current ?? activeCashier?.signIn.sessionToken;
     tokenRef.current = null;
     pinRef.current = '';
-    withdrawTillRequests();
+    withdrawTillRequests(runtime);
     clearPosTerminalSession();
     setActiveCashier(null);
     if (token) {

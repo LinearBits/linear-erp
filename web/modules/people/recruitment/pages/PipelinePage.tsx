@@ -46,8 +46,6 @@ const VIEWS: readonly { readonly value: View; readonly label: string }[] = [
 ];
 const VIEW_VALUES: readonly View[] = VIEWS.map((v) => v.value);
 
-const NO_MOVES: ReadonlyMap<string, Stage> = new Map();
-
 function boardColumns(view: View): ErpBoardColumn[] {
   return STAGES.map((s) => ({
     id: s.id,
@@ -110,14 +108,15 @@ export default function PipelinePage() {
     [apps.data, opening, needle],
   );
   const columns = useMemo(() => boardColumns(view), [view]);
-  const overrides: ReadonlyMap<string, Stage> = moved.base === apps.data ? moved.map : NO_MOVES;
+  const emptyMoves = useMemo<ReadonlyMap<string, Stage>>(() => new Map(), []);
+  const overrides: ReadonlyMap<string, Stage> = moved.base === apps.data ? moved.map : emptyMoves;
   const stageOf = (app: Application): Stage => overrides.get(app.id) ?? app.status;
 
   const commit = async (app: Application, to: Stage) => {
     const base = apps.data;
     setMoved((current) => ({
       base,
-      map: new Map(current.base === base ? current.map : NO_MOVES).set(app.id, to),
+      map: new Map(current.base === base ? current.map : undefined).set(app.id, to),
     }));
     try {
       if (to === 'hired') {

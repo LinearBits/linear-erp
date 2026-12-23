@@ -2,6 +2,8 @@ import { readStudioCss } from '../../test/studioCss';
 import { createElement, isValidElement, type ReactElement, type ReactNode } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { ReactFlowProvider } from '@xyflow/react';
+import { createAppRuntime } from '@/lib/runtime/createAppRuntime';
+import { RuntimeProvider } from '@/lib/runtime/RuntimeContext';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import {
   ElementLayer,
@@ -568,8 +570,11 @@ describe('element menu lock wording', () => {
     return findHit(node.props.children, id);
   }
 
+  let runtime = createAppRuntime();
+
   /** Right-clicks an element's hit box through the layer's real handler. */
   function menuFor(element: LabelElement) {
+    runtime = createAppRuntime();
     let layer: ReactNode = null;
     const Probe = () => {
       layer = ElementLayer({
@@ -585,7 +590,12 @@ describe('element menu lock wording', () => {
       });
       return null;
     };
-    renderToStaticMarkup(createElement(ReactFlowProvider, null, createElement(Probe)));
+    renderToStaticMarkup(
+      createElement(
+        RuntimeProvider,
+        { runtime, children: createElement(ReactFlowProvider, null, createElement(Probe)) },
+      ),
+    );
     const hit = findHit(layer, element.id);
     if (!hit?.props.onContextMenu) throw new Error('No hit box to right-click');
     hit.props.onContextMenu({
@@ -594,12 +604,12 @@ describe('element menu lock wording', () => {
       clientX: 20,
       clientY: 20,
     });
-    const menu = activeContextMenu();
+    const menu = activeContextMenu(runtime);
     if (!menu) throw new Error('The element menu did not open');
     return new Map(menu.items.map((item) => [item.id, item]));
   }
 
-  afterEach(() => closeContextMenu());
+  afterEach(() => closeContextMenu(runtime));
 
   it('talks about one locked element as it, as the inspector does', () => {
     const items = menuFor({

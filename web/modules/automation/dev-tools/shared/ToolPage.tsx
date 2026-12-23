@@ -1,5 +1,7 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, type ReactNode } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import { Skeleton } from '@linearbits/sdk/ui';
+import { useAppRuntime } from '@/lib/runtime/RuntimeContext';
 import { ensureReactFlowCssLoadedWithRetry } from '@/shell/erpHostSeam';
 import { ErpPage } from '@erp/components/ErpPage';
 import type { ToolFrameProps } from './frame';
@@ -46,18 +48,17 @@ export function ToolPage({
  * nodes on mount, so it waits for the sheet; a failed load still opens the tool.
  */
 export function useReactFlowCss(): boolean {
-  const [ready, setReady] = useState(false);
-  useEffect(() => {
-    let live = true;
-    const done = () => {
-      if (live) setReady(true);
-    };
-    ensureReactFlowCssLoadedWithRetry().then(done, done);
-    return () => {
-      live = false;
-    };
-  }, []);
-  return ready;
+  const { queryClient } = useAppRuntime();
+  const { data } = useQuery(
+    {
+      queryKey: ['erp', 'devtools', 'react-flow-css'],
+      queryFn: () => ensureReactFlowCssLoadedWithRetry().then(() => true, () => true),
+      staleTime: Infinity,
+      gcTime: Infinity,
+    },
+    queryClient,
+  );
+  return data === true;
 }
 
 /** The page frame while a board's stylesheet loads. */

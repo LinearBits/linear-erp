@@ -33,9 +33,8 @@ interface QuickResult {
   readonly already_received?: boolean;
 }
 
-let lineSeq = 0;
 const newLine = (): QuickLine => ({
-  key: `line-${(lineSeq += 1)}`,
+  key: `line-${crypto.randomUUID()}`,
   productId: '',
   variantId: '',
   unitCost: '',

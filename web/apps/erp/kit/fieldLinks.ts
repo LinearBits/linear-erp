@@ -8,18 +8,25 @@ export interface FieldLink {
 
 type LinkOf = (record: ErpRecord) => FieldLink | null;
 
-const links = new WeakMap<ErpEntityField, LinkOf>();
+const FIELD_LINK = Symbol('erp.fieldLink');
+
+type LinkedField = ErpEntityField & { [FIELD_LINK]?: LinkOf };
 
 /**
  * Shows `field` in a record's detail as a link wherever `link` gives one (the
  * record an approval request is about), and as its plain value otherwise.
  */
 export function withFieldLink<F extends ErpEntityField>(field: F, link: LinkOf): F {
-  links.set(field, link);
+  Object.defineProperty(field, FIELD_LINK, {
+    value: link,
+    configurable: true,
+    enumerable: false,
+    writable: true,
+  });
   return field;
 }
 
 /** The link `field` shows for `record`, if one was declared and it leads somewhere. */
 export function fieldLinkOf(field: ErpEntityField, record: ErpRecord): FieldLink | null {
-  return links.get(field)?.(record) ?? null;
+  return (field as LinkedField)[FIELD_LINK]?.(record) ?? null;
 }

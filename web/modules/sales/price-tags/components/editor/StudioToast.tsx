@@ -1,10 +1,11 @@
-import { useEffect, useSyncExternalStore } from 'react';
+import { useEffect, useState } from 'react';
 import { CheckCircle2Icon, CircleAlertIcon, Loader2Icon, XIcon } from 'lucide-react';
 import {
   STUDIO_TOAST_MS,
   dismissStudioToast,
   getStudioToast,
   subscribeStudioToast,
+  type StudioToast,
 } from './studioToastStore';
 import { tooltipProps } from '../app/useTooltip';
 import type { JSX } from 'react';
@@ -16,7 +17,12 @@ const ICONS = {
 } as const;
 
 export function StudioToastHost(): JSX.Element {
-  const toast = useSyncExternalStore(subscribeStudioToast, getStudioToast, getStudioToast);
+  const [toast, setToast] = useState<StudioToast | null>(() => getStudioToast());
+
+  useEffect(() => {
+    setToast(getStudioToast());
+    return subscribeStudioToast(() => setToast(getStudioToast()));
+  }, []);
 
   useEffect(() => {
     if (!toast) return;

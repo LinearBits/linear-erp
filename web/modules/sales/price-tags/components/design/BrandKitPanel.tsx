@@ -46,6 +46,8 @@ const PALETTE_FIELDS: ReadonlyArray<{
   { id: 'accent', label: 'Offer' },
 ];
 
+import { createRuntimeToken } from '@/lib/runtime/appRuntimeTypes';
+import { useAppRuntime } from '@/lib/runtime/RuntimeContext';
 import { accountLocalKey, readAccountLocalItem } from '@/lib/persistence/moduleState';
 
 const OPEN_STORAGE_KEY = 'lb.erp.price-tags.brand-kit-open:v1';
@@ -71,7 +73,9 @@ function saveOpen(open: boolean): void {
  * The request the panel last acted on. The Create tab remounts the panel with
  * the same request each time it is shown again, which must not replay it.
  */
-let answeredOpenRequest = 0;
+const ANSWERED_OPEN_REQUEST_TOKEN = createRuntimeToken<{ last: number }>(
+  'erp:price-tags:brand-kit-open-request',
+);
 
 function gradeTone(grade: ContrastGrade): 'green' | 'amber' | 'red' {
   if (grade === 'AAA' || grade === 'AA') return 'green';
@@ -86,6 +90,7 @@ export function BrandKitPanel({
   /** A new value expands the panel, scrolls it into view and focuses it. */
   openRequest?: number | undefined;
 }): JSX.Element {
+  const runtime = useAppRuntime();
   const baseId = useId();
   const settings = useProjectStore((state) => state.settings);
   const setSettings = useProjectStore((state) => state.setSettings);
@@ -102,11 +107,18 @@ export function BrandKitPanel({
   const detailsRef = useRef<HTMLDetailsElement>(null);
 
   useEffect(() => {
-    if (!openRequest || openRequest === answeredOpenRequest) return;
+    const answered = runtime.get(ANSWERED_OPEN_REQUEST_TOKEN, (rt) => {
+      const state = { last: 0 };
+      rt.onAccountReset(() => {
+        state.last = 0;
+      });
+      return state;
+    });
+    if (!openRequest || openRequest === answered.last) return;
     setOpen(true);
     saveOpen(true);
     const frame = window.requestAnimationFrame(() => {
-      answeredOpenRequest = openRequest;
+      answered.last = openRequest;
       const details = detailsRef.current;
       details?.scrollIntoView({ block: 'start' });
       details?.querySelector('summary')?.focus({ preventScroll: true });

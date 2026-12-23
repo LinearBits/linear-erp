@@ -360,13 +360,21 @@ export async function loyaltyBalance(
   }
 }
 
-/** Whether the server knows `first_match`: one deployed before this page refuses the field. */
-let firstMatchKnown = true;
+/** Whether the server rejected `first_match` (deployed before this page added it). */
+const FIRST_MATCH_UNSUPPORTED_KEY = 'erp:pos:first-match-unsupported';
+
+function isFirstMatchSupported(): boolean {
+  try {
+    return typeof sessionStorage === 'undefined' || !sessionStorage.getItem(FIRST_MATCH_UNSUPPORTED_KEY);
+  } catch {
+    return true;
+  }
+}
 
 /** What a scanned code is (`lookupBarcode`): a product, variant, customer, or gift card. */
 export async function lookupCode(code: string, signal?: AbortSignal): Promise<unknown> {
   const barcode = code.trim();
-  if (firstMatchKnown) {
+  if (isFirstMatchSupported()) {
     try {
       return await callErpFunction<unknown>(
         'lookupBarcode',
@@ -378,7 +386,13 @@ export async function lookupCode(code: string, signal?: AbortSignal): Promise<un
     }
   }
   const found = await callErpFunction<unknown>('lookupBarcode', { barcode }, signal);
-  firstMatchKnown = false;
+  try {
+    if (typeof sessionStorage !== 'undefined') {
+      sessionStorage.setItem(FIRST_MATCH_UNSUPPORTED_KEY, '1');
+    }
+  } catch {
+    // Storage unavailable; retry probe on next call.
+  }
   return found;
 }
 

@@ -47,8 +47,6 @@ const NOOP_UNDO: ErpUndoContextValue = {
 
 const ErpUndoContext = createContext<ErpUndoContextValue>(NOOP_UNDO);
 
-let seq = 0;
-
 function isTypingElement(target: EventTarget | null): boolean {
   if (!(target instanceof HTMLElement)) return false;
   if (target.isContentEditable) return true;
@@ -87,7 +85,7 @@ export function ErpUndoProvider({ children }: { readonly children: ReactNode }) 
 
   const pushUndo = useCallback(
     (action: UndoableErpAction): string => {
-      const id = `undo-${++seq}`;
+      const id = `undo-${crypto.randomUUID()}`;
       const entry: StoredUndoAction = {
         ...action,
         id,

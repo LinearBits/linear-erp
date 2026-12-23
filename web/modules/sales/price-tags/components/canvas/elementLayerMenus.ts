@@ -15,6 +15,7 @@ import {
   Trash2Icon,
   TypeIcon,
 } from 'lucide-react';
+import type { AppRuntime } from '@/lib/runtime/appRuntimeTypes';
 import type { LabelData } from '../../types';
 import {
   copyElementsToClipboard,
@@ -43,9 +44,10 @@ function pasteMenuItem(
   nodeId: string,
   data: LabelData,
   label: string,
+  runtime: AppRuntime,
   at: { xMm: number; yMm: number } | null = null,
 ): ContextMenuItem {
-  const clipboardFilled = hasElementsOnClipboard();
+  const clipboardFilled = hasElementsOnClipboard(runtime);
   return {
     id: 'paste',
     label,
@@ -55,8 +57,8 @@ function pasteMenuItem(
     title: clipboardFilled ? undefined : 'Nothing has been copied yet',
     onSelect: () => {
       const pasted = at
-        ? pasteElementsFromClipboardAt(at, data.size.widthMm, data.size.heightMm)
-        : pasteElementsFromClipboard();
+        ? pasteElementsFromClipboardAt(at, data.size.widthMm, data.size.heightMm, runtime)
+        : pasteElementsFromClipboard(runtime);
       if (pasted.length > 0) useProjectStore.getState().addElements(nodeId, pasted);
     },
   };
@@ -69,6 +71,7 @@ export function openElementContextMenu({
   selectedIds,
   setSelected,
   elementId,
+  runtime,
 }: {
   event: React.MouseEvent;
   nodeId: string;
@@ -76,6 +79,7 @@ export function openElementContextMenu({
   selectedIds: string[];
   setSelected(ids: string[]): void;
   elementId: string;
+  runtime: AppRuntime;
 }): void {
   event.preventDefault();
   event.stopPropagation();
@@ -108,7 +112,7 @@ export function openElementContextMenu({
       label: 'Copy',
       hint: formatShortcut('mod+c', PLATFORM),
       icon: CopyIcon,
-      onSelect: () => copyElementsToClipboard(chosen),
+      onSelect: () => copyElementsToClipboard(chosen, runtime),
     },
     {
       id: 'cut',
@@ -118,11 +122,11 @@ export function openElementContextMenu({
       disabled: allLocked,
       title: allLocked ? titles.locked : undefined,
       onSelect: () => {
-        copyElementsToClipboard(chosen);
+        copyElementsToClipboard(chosen, runtime);
         store.removeElements(nodeId, ids);
       },
     },
-    pasteMenuItem(nodeId, data, 'Paste'),
+    pasteMenuItem(nodeId, data, 'Paste', runtime),
     {
       id: 'copy-style',
       label: 'Copy style',
@@ -190,12 +194,15 @@ export function openElementContextMenu({
     },
   ];
 
-  openContextMenu({
-    x: event.clientX,
-    y: event.clientY,
-    label: single ? `${elementDisplayName(single)} element` : `${chosen.length} elements`,
-    items,
-  });
+  openContextMenu(
+    {
+      x: event.clientX,
+      y: event.clientY,
+      label: single ? `${elementDisplayName(single)} element` : `${chosen.length} elements`,
+      items,
+    },
+    runtime,
+  );
 }
 
 export function openLabelContextMenu({
@@ -203,11 +210,13 @@ export function openLabelContextMenu({
   nodeId,
   data,
   at,
+  runtime,
 }: {
   event: React.MouseEvent;
   nodeId: string;
   data: LabelData;
   at: { xMm: number; yMm: number } | null;
+  runtime: AppRuntime;
 }): void {
   event.preventDefault();
   // Without this the node-level handler would replace this menu with its own.
@@ -216,12 +225,13 @@ export function openLabelContextMenu({
   const empty = data.elements.length === 0;
   const nothingToSelect = data.elements.every((element) => element.hidden);
 
-  openContextMenu({
-    x: event.clientX,
-    y: event.clientY,
-    label: `${data.name} design`,
-    items: [
-      pasteMenuItem(nodeId, data, 'Paste here', at),
+  openContextMenu(
+    {
+      x: event.clientX,
+      y: event.clientY,
+      label: `${data.name} design`,
+      items: [
+        pasteMenuItem(nodeId, data, 'Paste here', runtime, at),
       {
         id: 'select-all',
         label: 'Select all elements',
@@ -248,5 +258,7 @@ export function openLabelContextMenu({
         onSelect: () => store.setEditingLabel(null),
       },
     ],
-  });
+    },
+    runtime,
+  );
 }

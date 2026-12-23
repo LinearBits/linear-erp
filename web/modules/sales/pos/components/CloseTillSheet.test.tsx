@@ -124,7 +124,9 @@ describe('CloseTillSheet', () => {
     );
     expect(await screen.findByRole('status')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Sync now' }));
-    await waitFor(() => expect(syncOfflineEntries).toHaveBeenCalledWith('reg-1'));
+    await waitFor(() =>
+      expect(syncOfflineEntries).toHaveBeenCalledWith('reg-1', expect.anything()),
+    );
     await waitFor(() => expect(screen.queryByRole('button', { name: 'Sync now' })).toBeNull());
 
     fireEvent.change(screen.getByLabelText(/counted/i), { target: { value: '120' } });

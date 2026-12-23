@@ -1,26 +1,33 @@
 import { isValidElement, type ReactElement, type ReactNode } from 'react';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { createAppRuntime } from '@/lib/runtime/createAppRuntime';
 import { setNavigator } from '../components/app/appNavigation';
 import { RouteError } from './RouteError';
 
 const assign = vi.fn<(url: string) => void>();
 const navigate = vi.fn<(to: string) => void>();
+const events = new EventTarget();
+let stopNav: (() => void) | null = null;
 
 beforeAll(() => {
   (globalThis as { window?: unknown }).window = {
     location: { pathname: '/erp/price-tags/editor', search: '', assign },
+    addEventListener: events.addEventListener.bind(events),
+    removeEventListener: events.removeEventListener.bind(events),
+    dispatchEvent: events.dispatchEvent.bind(events),
   };
 });
 
 afterAll(() => {
-  setNavigator(null);
+  stopNav?.();
   delete (globalThis as { window?: unknown }).window;
 });
 
 beforeEach(() => {
   assign.mockReset();
   navigate.mockReset();
-  setNavigator(navigate);
+  stopNav?.();
+  stopNav = setNavigator(navigate, createAppRuntime());
 });
 
 type Props = { children?: ReactNode; onClick?: () => void };

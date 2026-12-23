@@ -58,7 +58,6 @@ const MANUAL_TYPES = [
   { value: 'general', label: 'General' },
   { value: 'adjustment', label: 'Adjustment' },
 ] as const;
-const NO_PROBLEMS: ReadonlyMap<string, string> = new Map();
 const LEDGER_FIELDS = ['account_id', 'debit', 'credit', 'notes', 'description', 'transaction_date'];
 
 const text = (record: ErpRecord | undefined, key: string): string => {
@@ -93,6 +92,7 @@ export default function JournalEntryPage() {
   const today = localIsoDay();
   const canWrite = can('journalentry:create');
 
+  const emptyProblems = useMemo<ReadonlyMap<string, string>>(() => new Map(), []);
   const accounts = useAccounts();
   const journal = useErpResource<ErpRecord>(
     journalId ? `entity:JournalEntry:record:${journalId}` : null,
@@ -387,7 +387,7 @@ export default function JournalEntryPage() {
                 accountGroups={grouped}
                 inactive={refs.inactive}
                 accountLabel={accountLabel}
-                problems={touched ? problemsByLine : NO_PROBLEMS}
+                problems={touched ? problemsByLine : emptyProblems}
                 totals={totals}
                 decimals={decimals}
                 money={money}

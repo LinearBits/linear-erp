@@ -42,15 +42,14 @@ export const dateOf = (value: string) => formatDate(value) || '—';
 
 /** A draft cost line with a key that survives removing the lines before it. */
 interface KeyedLine extends LandedCostLineDraft {
-  readonly key: number;
+  readonly key: string;
 }
 
 interface KeyedDraft extends Omit<LandedCostDraft, 'lines'> {
   readonly lines: readonly KeyedLine[];
 }
 
-let lineSeq = 0;
-const blankLine = (): KeyedLine => ({ ...EMPTY_LINE, key: (lineSeq += 1) });
+const blankLine = (): KeyedLine => ({ ...EMPTY_LINE, key: crypto.randomUUID() });
 const hasContent = (line: LandedCostLineDraft) =>
   line.amount.trim() !== '' || line.description.trim() !== '';
 
@@ -140,7 +139,7 @@ export function AllocateSheet({
     lines: [blankLine()],
   }));
   const [error, setError] = useState<string | null>(null);
-  const [badLine, setBadLine] = useState<number | null>(null);
+  const [badLine, setBadLine] = useState<string | null>(null);
   const [failedTries, setFailedTries] = useState(0);
   const [saving, setSaving] = useState(false);
   const [result, setResult] = useState<LandedCostDetail | null>(null);
@@ -173,7 +172,7 @@ export function AllocateSheet({
     addCostRef.current?.focus();
   });
 
-  const setLine = (key: number, patch: Partial<LandedCostLineDraft>) => {
+  const setLine = (key: string, patch: Partial<LandedCostLineDraft>) => {
     setDraft((d) => ({
       ...d,
       lines: d.lines.map((l) => (l.key === key ? { ...l, ...patch } : l)),
@@ -187,7 +186,7 @@ export function AllocateSheet({
       formRef.current?.querySelector<HTMLElement>(`[data-cost-type="${line.key}"]`)?.focus(),
     );
   };
-  const removeLine = (key: number) => {
+  const removeLine = (key: string) => {
     setDraft((d) => ({ ...d, lines: d.lines.filter((l) => l.key !== key) }));
     if (badLine === key) setBadLine(null);
     focusAdd.current = true;
