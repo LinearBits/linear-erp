@@ -24,6 +24,14 @@ var lifecycleStatusRules = map[string]lifecycleStatusRule{
 		},
 		cancellableWhen: isCreditNote,
 	},
+	// A recurring invoice is paused, resumed and ended by a save. It ends by
+	// itself after its last date. One that has ended stays so; it can be deleted.
+	"recurringinvoice": {
+		free:      statusSet("active", "paused", "ended"),
+		sealed:    statusSet("ended"),
+		starts:    statusSet("active", "paused"),
+		removable: statusSet("ended"),
+	},
 	// closeFiscalPeriod, reopenFiscalPeriod and lockFiscalPeriod move a period;
 	// only an open period is edited or deleted.
 	"fiscalperiod": {free: statusSet("open")},

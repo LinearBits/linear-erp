@@ -47,6 +47,7 @@ var branchEntities = map[string]branchColumns{
 	"forecastmodel":      {warehouse: []string{"warehouse_id"}},
 	"forecastprediction": {warehouse: []string{"warehouse_id"}},
 	"invoice":            {warehouse: []string{"warehouse_id"}, owned: true},
+	"recurringinvoice":   {warehouse: []string{"warehouse_id"}, owned: true},
 	"sale":               {register: "register_id", owned: true},
 	"return":             {register: "register_id", owned: true},
 	"cashiersession":     {register: "register_id"},

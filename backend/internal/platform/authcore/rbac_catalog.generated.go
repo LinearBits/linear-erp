@@ -306,6 +306,8 @@ var generatedDataScopeEntities = map[string]bool{
 	"salesorder": true,
 
 	"invoice": true,
+
+	"recurringinvoice": true,
 }
 
 // NormalizeAction maps legacy/admin action names to canonical registry actions.

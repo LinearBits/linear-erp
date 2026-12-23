@@ -96,6 +96,13 @@ export const NOTIFICATION_CATEGORIES: readonly NotificationCategory[] = [
           'When an invoice of a subscription or recurring invoice you set up could not be sent to its customer.',
         typeIds: ['invoice_email'],
       },
+      {
+        id: 'recurring_invoice',
+        label: 'Recurring invoices that were not made',
+        description:
+          'When an invoice you set to repeat is due and could not be made, with the reason.',
+        typeIds: ['recurring_invoice'],
+      },
     ],
   },
   {

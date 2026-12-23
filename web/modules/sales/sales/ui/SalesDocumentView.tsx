@@ -52,6 +52,7 @@ import { hasOpenLines, orderInvoiceLines } from '../lib/orderInvoicing';
 import { DocumentPaper, paperCompany } from './DocumentPaper';
 import { DocumentPreview } from './DocumentPreview';
 import { OpenRecordPage } from './OpenRecordPage';
+import { RepeatInvoiceButton } from './RepeatInvoice';
 import { actionConfirmTitle } from '@erp/kit/actionRules';
 import { RecordAutomationsButton } from '@erp/components/EntityAutomations';
 
@@ -215,6 +216,12 @@ function DocumentScreen({
     can(`${spec.resource}:edit`) &&
     !['cancelled', 'voided'].includes(status.value) &&
     !(spec.entity === 'Invoice' && status.value === 'draft');
+  const mayRepeat =
+    !!status &&
+    spec.kind === 'invoice' &&
+    can('invoices:create') &&
+    !['cancelled', 'voided'].includes(status.value) &&
+    record?.['is_opening'] !== true;
   useEffect(() => {
     if (pendingStep && !pending) {
       setPending(null);
@@ -335,6 +342,7 @@ function DocumentScreen({
             record={record}
           />
           {mayEmail && <EmailDocumentButton spec={spec} id={id} draft={status.value === 'draft'} />}
+          {mayRepeat && <RepeatInvoiceButton record={record} />}
           {canPay && (
             <ButtonLink
               to={recordPaymentPath(record, payment.balance)}

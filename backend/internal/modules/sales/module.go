@@ -7,6 +7,7 @@ import (
 
 	salesrepo "github.com/LinearBits/linear-erp/internal/modules/sales/repository"
 	"github.com/LinearBits/linear-erp/internal/modules/sales/service"
+	"github.com/LinearBits/linear-erp/internal/modules/sales/types"
 	"github.com/LinearBits/linear-erp/internal/platform/functions"
 	"github.com/LinearBits/linear-erp/internal/platform/jobs"
 	"github.com/LinearBits/linear-erp/internal/platform/logging"
@@ -16,14 +17,15 @@ import (
 
 // SalesModule implements pluginkit.Module for the sales domain.
 type SalesModule struct {
-	svc  service.Service
-	deps pluginkit.ServiceDeps
+	svc       service.Service
+	recurring *service.RecurringInvoices
+	deps      pluginkit.ServiceDeps
 	pluginkit.NoOpMethods
 }
 
 // NewModule creates a SalesModule from the sales service.
 func NewModule(svc service.Service, deps pluginkit.ServiceDeps) *SalesModule {
-	return &SalesModule{svc: svc, deps: deps}
+	return &SalesModule{svc: svc, recurring: service.NewRecurringInvoices(deps), deps: deps}
 }
 
 func init() {
@@ -32,7 +34,9 @@ func init() {
 		svc := service.NewService(deps)
 		pluginkit.BindModuleService(ms, pluginkit.ModuleServiceSales, svc)
 		RegisterCRUDServices(deps.EntityCRUD, svc)
-		return NewModule(svc, deps)
+		mod := NewModule(svc, deps)
+		deps.EntityCRUD.Register(types.EntityRecurringInvoice, mod.recurring.CRUD())
+		return mod
 	})
 }
 
@@ -58,6 +62,21 @@ func (m *SalesModule) RegisterJobs(jdeps pluginkit.BackgroundJobDeps, register f
 			},
 		})
 	}
+	if m.recurring != nil && pool != nil {
+		register(pluginkit.BackgroundJobSpec{
+			Name: "recurring-invoices",
+			Run: func(ctx context.Context) {
+				// Makes the recurring invoices that are due, hourly on one replica.
+				jobs.RunPeriodicLocked(ctx, pool, "recurring-invoices", jobs.AdvisoryLockKeyRecurringInvoices, time.Hour,
+					"job.recurring_invoices.loop_started", "job.recurring_invoices.loop_stopped",
+					func(lockCtx context.Context) {
+						if err := m.recurring.MakeDueInvoices(lockCtx, pool, m.deps.IsPluginEnabled); err != nil {
+							logging.InfraEvent(lockCtx, slog.LevelWarn, "job.recurring_invoices.failed", logging.ErrorAttr(err))
+						}
+					})
+			},
+		})
+	}
 	if sender, ok := any(m.svc).(service.QueuedInvoiceSender); ok && pool != nil {
 		register(pluginkit.BackgroundJobSpec{
 			Name: "invoice-emails",
@@ -77,6 +96,7 @@ func (m *SalesModule) RegisterJobs(jdeps pluginkit.BackgroundJobDeps, register f
 
 func (m *SalesModule) RegisterFunctions(registry any) {
 	service.RegisterFunctions(functions.MustRegistry(registry, "sales"), m.svc)
+	service.RegisterRecurringInvoiceFunctions(functions.MustRegistry(registry, "sales"), m.recurring)
 }
 
 // RegisterRoutes mounts nothing: sales is reached through its functions.
