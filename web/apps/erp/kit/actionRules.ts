@@ -122,14 +122,17 @@ const SELF_APPROVAL_OWNER: RecordOwner = {
 
 /**
  * The server's shared self-approval rule: nobody decides a record that is
- * theirs or that they entered, except a platform administrator.
+ * theirs or that they entered, except a platform administrator, and a company
+ * administrator when nobody else could. Who else could is the server's to
+ * know, so an administrator is offered it and told when it is refused.
  */
 export function notSelfApproved(reason: string, owner = SELF_APPROVAL_OWNER): ActionGate {
   const own = notViewersOwn(owner, reason);
   return {
     ...own,
     when: (record, ctx) =>
-      viewerHasRole(ctx, ['platform_admin']) || !isViewersRecord(record, ctx, owner),
+      viewerHasRole(ctx, ['platform_admin', ...COMPANY_ADMIN_ROLES]) ||
+      !isViewersRecord(record, ctx, owner),
   };
 }
 

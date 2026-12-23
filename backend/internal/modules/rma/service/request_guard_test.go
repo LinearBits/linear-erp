@@ -8,6 +8,7 @@ import (
 	rmatypes "github.com/LinearBits/linear-erp/internal/modules/rma/types"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/functions"
+	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 	"github.com/LinearBits/linear-erp/internal/testutil/depstest"
 )
@@ -35,6 +36,35 @@ func TestRmaCreatorCannotDecideOwnRequest(t *testing.T) {
 		other := tenant.WithScope(context.Background(), tenant.Scope{UserID: "u-manager"})
 		if _, err := reg.Dispatch(other, tc.fn, json.RawMessage(tc.payload)); err != nil {
 			t.Fatalf("%s by someone else: %v", tc.fn, err)
+		}
+	}
+}
+
+type otherReviewers struct {
+	plugincaps.AuthorizationPort
+	count int
+}
+
+func (o otherReviewers) CountCompanyApprovers(_ context.Context, req plugincaps.AuthorizeRequest, _ int) (int, error) {
+	if req.Resource != "rmarequest" || req.UserID != "u-owner" {
+		return 1, nil
+	}
+	return o.count, nil
+}
+
+// The owner of a one-person shop decides the request they raised; with a
+// colleague who could, that colleague does.
+func TestRmaOnlyAdministratorDecidesOwnRequest(t *testing.T) {
+	for others, refused := range map[int]bool{0: false, 1: true} {
+		for _, verb := range []string{"approve", "reject"} {
+			deps, _ := depstest.Stored(t, rmatypes.EntityRmaRequest)
+			svc := New(deps)
+			svc.authz = otherReviewers{count: others}
+			owner := tenant.WithScope(context.Background(), tenant.Scope{TenantID: "t1", CompanyID: "c1", UserID: "u-owner", Role: "company_admin"})
+			err := svc.refuseOwnRmaDecision(owner, map[string]any{"created_by_id": "u-owner"}, verb)
+			if apperr.IsForbidden(err) != refused || (!refused && err != nil) {
+				t.Errorf("%s with %d others = %v", verb, others, err)
+			}
 		}
 	}
 }

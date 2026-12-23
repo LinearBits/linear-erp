@@ -13,9 +13,25 @@ import (
 
 // RejectSelfApproval returns Forbidden when the caller is the employee or user
 // the record belongs to (employee_id / created_by / submitted_by), so nobody
-// approves their own expense, timesheet or leave. In a transaction, what the
-// caller's API key entered counts as theirs too.
-func RejectSelfApproval(ctx context.Context, data map[string]any, label string) error {
+// approves their own expense, timesheet or leave, unless they are the only one
+// who could (SoleReviewer). In a transaction, what the caller's API key entered
+// counts as theirs too.
+func RejectSelfApproval(ctx context.Context, reviewers Reviewers, data map[string]any, label string) error {
+	refusal := selfApproval(ctx, data, label)
+	if !apperr.IsForbidden(refusal) {
+		return refusal
+	}
+	alone, err := SoleReviewer(ctx, reviewers)
+	if err != nil {
+		return err
+	}
+	if alone {
+		return nil
+	}
+	return refusal
+}
+
+func selfApproval(ctx context.Context, data map[string]any, label string) error {
 	scope := tenant.FromContext(ctx)
 	if scope.IsSuperAdmin() {
 		return nil
@@ -50,7 +66,7 @@ var selfApprovalOwnerKeys = []string{"employee_id", "created_by", "created_by_id
 // a lifecycle action's map carries caller-supplied fields, so a client could
 // send someone else's employee_id. The ownership fields in data are pinned to
 // the stored values, which also stops an approval from reassigning the record.
-func RejectSelfApprovalOfStored(ctx context.Context, entity string, data map[string]any, label string) error {
+func RejectSelfApprovalOfStored(ctx context.Context, reviewers Reviewers, entity string, data map[string]any, label string) error {
 	if id := strings.TrimSpace(conv.AsString(data["id"])); id != "" {
 		if svc := crud.Get(entity); svc != nil {
 			stored, err := svc.Get(ctx, id)
@@ -66,5 +82,5 @@ func RejectSelfApprovalOfStored(ctx context.Context, entity string, data map[str
 			}
 		}
 	}
-	return RejectSelfApproval(ctx, data, label)
+	return RejectSelfApproval(ctx, reviewers, data, label)
 }

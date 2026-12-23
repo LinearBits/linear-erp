@@ -169,6 +169,11 @@ func TestExpenseChainOutcomeRefusesThePayeesOwnApproval(t *testing.T) {
 	if err := svc.applyExpenseChainOutcome(payee, "e", approvalchain.StatusApproved, ""); !apperr.IsForbidden(err) {
 		t.Fatalf("payee approving in the inbox: err = %v, want forbidden", err)
 	}
+	mock.Seed("Expense", map[string]any{"id": "own", "tenant_id": "t1", "company_id": "c1", "amount": 5.0, "status": "pending", "paid_by": "emp-1", "created_by_id": "owner"})
+	owner := tenant.WithScope(ctx, tenant.Scope{TenantID: "t1", CompanyID: "c1", UserID: "owner", EmployeeID: "emp-1", Role: "company_admin"})
+	if err := svc.applyExpenseChainOutcome(owner, "own", approvalchain.StatusApproved, ""); err != nil {
+		t.Fatalf("the only approver, whom the inbox let decide their own: %v", err)
+	}
 	other := tenant.WithScope(ctx, tenant.Scope{TenantID: "t1", CompanyID: "c1", UserID: "u2", EmployeeID: "emp-2", Role: "manager"})
 	if err := svc.applyExpenseChainOutcome(other, "e", approvalchain.StatusApproved, ""); err != nil {
 		t.Fatalf("another approver: %v", err)

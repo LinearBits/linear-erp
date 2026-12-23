@@ -1,12 +1,14 @@
 import { erpModulePath } from '@erp/erpPaths';
 import type { ErpEntityAction, ErpRecord } from '@erp/kit/entity';
 import { callForRecord } from '@erp/components/entityActions';
-import { notViewersOwn } from '@erp/kit/actionRules';
+import { notSelfApproved } from '@erp/kit/actionRules';
 
 /** A request's own page: its goods, what arrived, and how it ends. */
 export function requestPath(id: string): string {
   return erpModulePath('returns', `requests/${encodeURIComponent(id)}`);
 }
+
+const OWNER = { users: ['created_by_id'] };
 
 /** Submit / approve / reject / close / reopen: the RMA request lifecycle functions. */
 export const RMA_STEPS: readonly ErpEntityAction[] = [
@@ -23,7 +25,7 @@ export const RMA_STEPS: readonly ErpEntityAction[] = [
     from: ['submitted'],
     run: callForRecord('approveRmaRequest'),
     done: 'RMA request approved',
-    ...notViewersOwn({ users: ['created_by_id'] }, "You can't approve an RMA request you raised"),
+    ...notSelfApproved("You can't approve an RMA request you raised", OWNER),
   },
   {
     id: 'reject',
@@ -33,7 +35,7 @@ export const RMA_STEPS: readonly ErpEntityAction[] = [
     reason: { label: 'Why it is rejected', required: true },
     run: callForRecord('rejectRmaRequest'),
     done: 'RMA request rejected',
-    ...notViewersOwn({ users: ['created_by_id'] }, "You can't reject an RMA request you raised"),
+    ...notSelfApproved("You can't reject an RMA request you raised", OWNER),
   },
   {
     id: 'close',

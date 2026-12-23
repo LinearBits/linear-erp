@@ -11,6 +11,7 @@ import (
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/logicinvoke"
 	"github.com/LinearBits/linear-erp/internal/platform/observability"
+	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 )
 
@@ -82,7 +83,7 @@ func (s *Service) SubmitTimesheet(ctx context.Context, data map[string]any) erro
 
 // ApproveTimesheet transitions a submitted timesheet to approved.
 func (s *Service) ApproveTimesheet(ctx context.Context, data map[string]any) error {
-	if err := entityplugin.RejectSelfApprovalOfStored(ctx, "Timesheet", data, "timesheet"); err != nil {
+	if err := entityplugin.RejectSelfApprovalOfStored(ctx, s.reviewers(), "Timesheet", data, "timesheet"); err != nil {
 		return err
 	}
 	if err := s.rejectOwnEmployeeUser(ctx, data, "approve"); err != nil {
@@ -110,7 +111,7 @@ func (s *Service) RejectTimesheet(ctx context.Context, req entityplugin.Rejectio
 		DefaultAction: "reject",
 		Actions: map[string]crud.ActionFunc{
 			"reject": func(ctx context.Context, data map[string]any) error {
-				if err := entityplugin.RejectSelfRejectionOfStored(ctx, "Timesheet", data, "timesheet"); err != nil {
+				if err := entityplugin.RejectSelfRejectionOfStored(ctx, s.reviewers(), "Timesheet", data, "timesheet"); err != nil {
 					return err
 				}
 				if err := s.rejectOwnEmployeeUser(ctx, data, "reject"); err != nil {
@@ -146,8 +147,19 @@ func (s *Service) rejectOwnEmployeeUser(ctx context.Context, data map[string]any
 	if err != nil && !apperr.IsNotFound(err) {
 		return err
 	}
-	if strings.TrimSpace(conv.AsString(emp["user_id"])) == strings.TrimSpace(scope.UserID) {
-		return apperr.Forbidden("you cannot " + verb + " your own timesheet")
+	if strings.TrimSpace(conv.AsString(emp["user_id"])) != strings.TrimSpace(scope.UserID) {
+		return nil
 	}
-	return nil
+	alone, err := entityplugin.SoleReviewer(ctx, s.reviewers())
+	if err != nil {
+		return err
+	}
+	if alone {
+		return nil
+	}
+	return apperr.Forbidden("you cannot " + verb + " your own timesheet")
+}
+
+func (s *Service) reviewers() entityplugin.Reviewers {
+	return entityplugin.Reviewers{Authz: s.authz, Resource: "timesheet", Action: plugincaps.ActionApprove}
 }

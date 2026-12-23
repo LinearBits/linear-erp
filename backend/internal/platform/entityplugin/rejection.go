@@ -38,8 +38,8 @@ func (r RejectionRequest) Parse() (id, reason string, err error) {
 
 // RejectSelfRejectionOfStored applies the self-approval rule to a rejection:
 // reviewing (either way) your own record is forbidden.
-func RejectSelfRejectionOfStored(ctx context.Context, entity string, data map[string]any, label string) error {
-	if err := RejectSelfApprovalOfStored(ctx, entity, data, label); err != nil {
+func RejectSelfRejectionOfStored(ctx context.Context, reviewers Reviewers, entity string, data map[string]any, label string) error {
+	if err := RejectSelfApprovalOfStored(ctx, reviewers, entity, data, label); err != nil {
 		if apperr.IsForbidden(err) {
 			return apperr.Forbidden(strings.Replace(apperr.ClientMessage(err), "approve", "reject", 1))
 		}

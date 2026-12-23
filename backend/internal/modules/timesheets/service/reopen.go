@@ -39,7 +39,7 @@ func (s *Service) ReopenTimesheet(ctx context.Context, req ReopenTimesheetReques
 		DefaultAction: "reopen",
 		Actions: map[string]crud.ActionFunc{
 			"reopen": func(ctx context.Context, data map[string]any) error {
-				if err := entityplugin.RejectSelfApprovalOfStored(ctx, "Timesheet", data, "timesheet"); err != nil {
+				if err := entityplugin.RejectSelfApprovalOfStored(ctx, s.reviewers(), "Timesheet", data, "timesheet"); err != nil {
 					if apperr.IsForbidden(err) {
 						return apperr.Forbidden(strings.Replace(apperr.ClientMessage(err), "approve", "reopen", 1))
 					}

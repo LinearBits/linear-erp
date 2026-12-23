@@ -101,6 +101,6 @@ func PluginSpec() entityplugin.Spec {
 		},
 		// A request is settled by the sales app, and what cannot be sold again
 		// leaves stock in the inventory app; without them it is only approved.
-		Uses: []pluginkit.Capability{plugincaps.CapReturnSettlement, plugincaps.CapInventoryStock},
+		Uses: []pluginkit.Capability{plugincaps.CapReturnSettlement, plugincaps.CapInventoryStock, plugincaps.CapAuthorization},
 	}
 }

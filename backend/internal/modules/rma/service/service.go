@@ -13,6 +13,7 @@ import (
 // Service provides RMA domain validation and lifecycle helpers.
 type Service struct {
 	deps       pluginkit.ServiceDeps
+	authz      plugincaps.AuthorizationPort
 	settlement pluginkit.Port[plugincaps.ReturnSettlementPort]
 	stock      pluginkit.Port[plugincaps.InventoryPort]
 	returned   plugincaps.ReturnedGoodsPort
@@ -22,6 +23,7 @@ type Service struct {
 func New(deps pluginkit.ServiceDeps) *Service {
 	return &Service{
 		deps:       deps,
+		authz:      pluginkit.AuthorizationFromRegistry(deps.Registry),
 		settlement: pluginkit.NewPort(deps.Registry, pluginkit.ReturnSettlementCapability),
 		stock:      pluginkit.NewPort(deps.Registry, pluginkit.InventoryStockCapability),
 		returned:   pluginkit.ReturnedGoodsFromRegistry(deps.Registry),

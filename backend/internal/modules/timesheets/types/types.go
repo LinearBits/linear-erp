@@ -70,6 +70,6 @@ func PluginSpec() entityplugin.Spec {
 		},
 		// A timesheet that takes entries again takes the attendance recorded
 		// while it was locked.
-		Uses: []pluginkit.Capability{plugincaps.CapHRAttendance},
+		Uses: []pluginkit.Capability{plugincaps.CapHRAttendance, plugincaps.CapAuthorization},
 	}
 }
