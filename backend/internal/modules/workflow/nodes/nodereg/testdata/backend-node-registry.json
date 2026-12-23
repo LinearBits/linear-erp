@@ -276,6 +276,45 @@
     ]
   },
   {
+    "type": "edge-function",
+    "name": "Edge Function",
+    "category": "logic",
+    "inputs": [
+      {
+        "name": "functionName",
+        "type": "string",
+        "required": true
+      },
+      {
+        "name": "payload",
+        "type": "json",
+        "required": false
+      }
+    ],
+    "outputs": [
+      {
+        "name": "result",
+        "type": "json"
+      },
+      {
+        "name": "functionId",
+        "type": "string"
+      },
+      {
+        "name": "scriptSha256",
+        "type": "string"
+      },
+      {
+        "name": "source",
+        "type": "string"
+      },
+      {
+        "name": "trace",
+        "type": "json"
+      }
+    ]
+  },
+  {
     "type": "erp-condition",
     "name": "ERP Condition",
     "category": "logic",

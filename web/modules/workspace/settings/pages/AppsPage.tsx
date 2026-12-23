@@ -2,7 +2,9 @@ import { useMemo, useRef, useState, type ReactNode } from 'react';
 import { LayoutGrid, List, Puzzle, Settings2 } from 'lucide-react';
 import { Btn, Chip, chromeText, cn, EmptyState, Skeleton, useToast } from '@linearbits/sdk/ui';
 import { erpRequest } from '@erp-platform/api/client';
-import { invalidateErpResources } from '@erp-platform/api/useErpResource';
+import { unwrapData } from '@erp-platform/api/http';
+import { currentSelection } from '@erp-platform/api/session';
+import { invalidateErpResources, useErpResource } from '@erp-platform/api/useErpResource';
 import { useErpCan, useErpCompany } from '@erp/hooks/useErpSession';
 import { useErpConfiguration } from '@erp/hooks/useErpConfiguration';
 import { useQueryParam, useQueryText } from '@erp/hooks/useQueryParam';
@@ -168,6 +170,28 @@ export default function AppsPage() {
   const [pendingId, setPendingId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [turningOff, setTurningOff] = useState<TenantApp | null>(null);
+  const depImpact = useErpResource(
+    turningOff ? `workflow:dependencies:module:${turningOff.id}` : '',
+    async (signal) => {
+      if (!turningOff) return [];
+      const sel = currentSelection();
+      if (!sel) return [];
+      try {
+        const res = unwrapData<{
+          workflows?: { name?: string; inPublished?: boolean; enabled?: boolean }[];
+        }>(
+          await erpRequest(
+            `/api/v1/workflow/tenants/${encodeURIComponent(sel.tenantId)}/dependencies`,
+            { query: { kind: 'module', id: turningOff.id }, signal },
+          ),
+        );
+        return res.workflows ?? [];
+      } catch {
+        return [];
+      }
+    },
+  );
+  const affectedWorkflows = (depImpact.data ?? []).filter((w) => w.name);
 
   const catalogue = useAppCatalogue(true);
   const changing = pendingId !== null || catalogue.loading || catalogue.error !== null;
@@ -215,6 +239,17 @@ export default function AppsPage() {
       });
       invalidateErpResources('settings:apps');
       invalidateErpResources('bootstrap');
+      invalidateErpResources('workflow:automation-catalog');
+      invalidateErpResources('workflow:logic:catalog');
+      if (typeof BroadcastChannel !== 'undefined') {
+        try {
+          const ch = new BroadcastChannel('linear-automation-changes');
+          ch.postMessage({ kind: 'module', tenantId: currentSelection()?.tenantId, id: app.id });
+          ch.close();
+        } catch {
+          // Best-effort cross-tab notification.
+        }
+      }
       toast.push(`${app.title} ${enabled ? 'activated' : 'deactivated'}`, 'success');
       if (enabled) searchRef.current?.focus();
     } catch (err) {
@@ -387,6 +422,10 @@ export default function AppsPage() {
         open={turningOff !== null}
         title={`Deactivate ${turningOff?.title ?? 'this app'}?`}
         body={`This removes ${turningOff?.title ?? 'the app'} from the menu for everyone in ${scope}. Its data is kept.${
+          affectedWorkflows.length > 0
+            ? ` Warning: ${affectedWorkflows.length} ${affectedWorkflows.length === 1 ? 'workflow references' : 'workflows reference'} this module (${affectedWorkflows.map((w) => w.name).join(', ')}). Live runs touching it will fail and publishing changes will be blocked until it is re-enabled or those steps are removed.`
+            : ''
+        }${
           turningOff && !turningOff.canEnable
             ? ' A plan that includes this app is required to activate it again.'
             : ''

@@ -193,6 +193,10 @@ func (s *Service) claimedRun(ctx context.Context, row *wftypes.WorkflowExecution
 	if !wf.Enabled {
 		return nil, errors.New("workflow is disabled")
 	}
+	wf, err = s.resolveExecutionWorkflow(loadCtx, wf, row.Mode)
+	if err != nil {
+		return nil, err
+	}
 	if err := runnable(wf); err != nil {
 		return nil, err
 	}

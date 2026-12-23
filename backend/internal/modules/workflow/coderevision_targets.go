@@ -34,7 +34,9 @@ func RegisterCodeRevisionTargets(store *coderevision.Store) *coderevision.Store 
 			return err
 		}).
 		WithPublishTarget(coderevision.ResourceWorkflow, func(ctx context.Context, q db.DBTX, _, resourceID, revisionID, tenantID, companyID string) error {
-			const query = `UPDATE workflows SET published_revision_id = $1, draft_status = 'published', updated_at = NOW()
+			const query = `UPDATE workflows SET published_revision_id = $1, draft_status = 'published',
+				data = jsonb_set(COALESCE(data, '{}'::jsonb), '{status}', '"published"'::jsonb, true),
+				updated_at = NOW()
 				WHERE id = $2 AND tenant_id = $3 AND company_id = $4`
 			return updateRequired(ctx, q, query, revisionID, resourceID, tenantID, companyID)
 		}).

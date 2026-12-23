@@ -27,7 +27,7 @@ func RevisionContent(wf *wftypes.Workflow) map[string]any {
 // that ran. The save already happened, so a failure to record it is logged
 // and does not fail the save. A logic rule keeps its own published revisions.
 func (s *Service) recordLiveVersion(ctx context.Context, wf *wftypes.Workflow, summary string) {
-	if wf == nil || !wf.Enabled || s.revs() == nil || !isAutomationKind(wf.Kind) {
+	if wf == nil || !wf.Enabled || wf.PublishedRevisionID != "" || s.revs() == nil || !isAutomationKind(wf.Kind) {
 		return
 	}
 	if _, _, err := s.revs().RecordApplied(ctx, coderevision.ResourceWorkflow, wf.ID, RevisionContent(wf), summary); err != nil {

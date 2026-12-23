@@ -11,7 +11,10 @@ type ActionFieldKind =
   | 'number'
   | 'json'
   | 'rule'
-  | 'decisionTable';
+  | 'decisionTable'
+  | 'edgeFunction'
+  | 'entityType'
+  | 'lifecycleAction';
 type ActionInputType = 'string' | 'number' | 'json' | 'any';
 export type ActionGroup =
   | 'Communication'
@@ -57,6 +60,9 @@ const INPUT_TYPE: Readonly<Record<ActionFieldKind, ActionInputType>> = {
   json: 'json',
   rule: 'string',
   decisionTable: 'string',
+  edgeFunction: 'string',
+  entityType: 'string',
+  lifecycleAction: 'string',
 };
 
 function field(
@@ -77,7 +83,7 @@ const RECORD_ID = field('entityId', 'text', 'Record ID', {
   placeholder: '{{entity.id}}',
 });
 const TASK_ID = { ...RECORD_ID, label: 'Task ID' };
-const ENTITY_TYPE = field('entityType', 'text', 'Record type', {
+const ENTITY_TYPE = field('entityType', 'entityType', 'Record type', {
   required: true,
   placeholder: 'Invoice',
 });
@@ -212,6 +218,19 @@ export const WORKFLOW_ACTIONS: readonly ActionDefinition[] = [
     ],
   },
   {
+    id: 'edge_function',
+    label: 'Call edge function',
+    group: 'Rules',
+    backendType: 'edge-function',
+    fields: [
+      field('functionName', 'edgeFunction', 'Edge function', { required: true }),
+      field('payload', 'json', 'Input payload', {
+        object: true,
+        placeholder: 'Empty: the record that started the run',
+      }),
+    ],
+  },
+  {
     id: 'request_approval',
     label: 'Request approval',
     group: 'Tasks',
@@ -274,6 +293,20 @@ export const WORKFLOW_ACTIONS: readonly ActionDefinition[] = [
     backendType: 'erp-record-action',
     fixedInputs: { entityType: 'Task', action: 'complete' },
     fields: [TASK_ID],
+  },
+  {
+    id: 'record_action',
+    label: 'Run module action',
+    group: 'Data',
+    backendType: 'erp-record-action',
+    fields: [
+      ENTITY_TYPE,
+      field('action', 'lifecycleAction', 'Action', { required: true }),
+      RECORD_ID,
+      field('reason', 'text', 'Reason', {
+        placeholder: 'Required for rejections and some lifecycle actions',
+      }),
+    ],
   },
   {
     id: 'create_invoice',

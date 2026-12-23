@@ -84,7 +84,9 @@ func (s *Service) saveWithTriggers(
 		if err := write(txCtx, wf); err != nil {
 			return err
 		}
-		return s.syncTriggers(txCtx, wf)
+		// Once a workflow has an immutable published revision, draft edits must
+		// not rewrite live trigger bindings until the draft is published.
+		return s.syncTriggers(txCtx, s.publishedOrDraftForTriggers(txCtx, wf))
 	})
 }
 
@@ -102,6 +104,12 @@ func (s *Service) syncTriggers(ctx context.Context, wf *wftypes.Workflow) error 
 		return fmt.Errorf("sync triggers: %w", err)
 	}
 	return nil
+}
+
+// SyncWorkflowTriggers reconciles DB trigger rows for wf inside the caller's
+// transaction (used when publishing a workflow revision).
+func (s *Service) SyncWorkflowTriggers(ctx context.Context, wf *wftypes.Workflow) error {
+	return s.syncTriggers(ctx, wf)
 }
 
 // inTx runs fn in the configured transaction; a service wired without one
@@ -151,7 +159,8 @@ func (s *Service) SyncAllWorkflowsTriggers(ctx context.Context) error {
 			return fmt.Errorf("list workflows for trigger sync: %w", err)
 		}
 		for _, wf := range wfs {
-			if err := s.cfg.SyncTriggers(sysCtx, &wf); err != nil {
+			target := s.publishedOrDraftForTriggers(sysCtx, &wf)
+			if err := s.cfg.SyncTriggers(sysCtx, target); err != nil {
 				logging.InfraEvent(
 					ctx,
 					slog.LevelError,

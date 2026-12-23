@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
 import { Trash2, TriangleAlert, X } from 'lucide-react';
 import { Btn, chromeText, cn, Field, focusRing, RADIUS_CTRL, TextInput } from '@linearbits/sdk/ui';
 import { KIND_TITLES } from '../lib/graph';
-import type { WorkflowNode } from '../lib/types';
+import type { WorkflowEdge, WorkflowNode } from '../lib/types';
 import type { WorkflowIssue } from '../lib/workflowApi';
 import { Alert } from '../ui/Alert';
 import { EnabledSwitch } from '../ui/EnabledSwitch';
@@ -11,6 +11,7 @@ import { issueCount } from './canvasHelpers';
 import type { ExitChoice } from './canvasView';
 import { SELECT_CLS, type Patch } from './fieldKit';
 import { InspectorSection, KindFields } from './StepFields';
+import { TemplateHelper } from './TemplateHelper';
 
 /** The settings column: beside the canvas from `md`, over it (only while open) below. */
 export function InspectorAside({
@@ -94,6 +95,8 @@ function NextSteps({
 /** The selected step's settings, written straight into its node data. */
 export function StepInspector({
   node,
+  nodes,
+  edges,
   editable,
   problem,
   exits,
@@ -103,6 +106,8 @@ export function StepInspector({
   onClose,
 }: {
   readonly node: WorkflowNode;
+  readonly nodes?: readonly WorkflowNode[] | undefined;
+  readonly edges?: readonly WorkflowEdge[] | undefined;
   readonly editable: boolean;
   readonly problem?: string | undefined;
   readonly exits: readonly ExitChoice[];
@@ -152,6 +157,9 @@ export function StepInspector({
           </Field>
         )}
         <KindFields node={node} onChange={onChange} />
+        {kind !== 'note' && kind !== 'trigger' && nodes && edges && (
+          <TemplateHelper nodeId={node.id} nodes={nodes} edges={edges} />
+        )}
         <NextSteps exits={exits} onPoint={onPointExit} />
       </fieldset>
     </div>

@@ -2,6 +2,7 @@ package erp
 
 import (
 	"context"
+	"net/http"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -24,6 +25,24 @@ func (r *Runtime) CheckSignIn(ctx context.Context, tenantID, erpUserID string) e
 	_, err := r.app.ModuleServices().Deps.TenantSecurity.CheckSignIn(ctx, tenantID,
 		erpsecurity.SignIn{UserID: erpUserID, Method: in.Method, At: in.At}, time.Now())
 	return bridgeClientError(err)
+}
+
+// checkHostAccess is CheckSignIn for a call that reads or changes records from
+// outside an ERP request: site search, an assistant. Such a call does not say
+// which network it comes from, so a workspace that opens only from its own
+// networks refuses it.
+func (r *Runtime) checkHostAccess(ctx context.Context, tenantID, erpUserID string) error {
+	if err := r.CheckSignIn(ctx, tenantID, erpUserID); err != nil {
+		return err
+	}
+	settings, err := r.app.ModuleServices().Deps.TenantSecurity.Get(ctx, tenantID)
+	if err != nil {
+		return err
+	}
+	if !settings.AllowsClientIP("", "web") || !settings.AllowsClientIP("", "api") {
+		return &ClientError{Status: http.StatusForbidden, Message: "This workspace opens only from the networks its owner allows. Open it in LinearBits ERP instead."}
+	}
+	return nil
 }
 
 // withHostSignIn adds how and when the person signed in to the host to the

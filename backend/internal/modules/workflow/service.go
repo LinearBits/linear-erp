@@ -16,6 +16,7 @@ import (
 	"github.com/LinearBits/linear-erp/internal/platform/coderevision"
 	"github.com/LinearBits/linear-erp/internal/platform/db"
 	"github.com/LinearBits/linear-erp/internal/platform/features"
+	"github.com/LinearBits/linear-erp/internal/platform/functions"
 	"github.com/LinearBits/linear-erp/internal/platform/logging"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
 	"github.com/LinearBits/linear-erp/internal/platform/scripting"
@@ -67,6 +68,9 @@ type Service struct {
 	// host has no such switch. A tenant whose workflow plugin is off starts no
 	// scheduled run.
 	pluginEnabled func(ctx context.Context, tenantID, pluginID string) (bool, error)
+	// erpFunctions exposes the host's live function registry for dynamic
+	// catalog discovery (lifecycle verbs registered by modules).
+	erpFunctions func() *functions.Registry
 	// audit records changes to what governs the module itself (the logic
 	// approval gate). Never nil: without a host writer nothing is recorded.
 	audit audit.Writer
@@ -113,6 +117,7 @@ func NewService(deps ServiceDeps) *Service {
 		asyncSem:              make(chan struct{}, defaultAsyncConcurrency),
 		runFeed:               runFeed{bus: deps.EventBus, outbox: deps.Outbox},
 		pluginEnabled:         deps.ERP.PluginEnabled,
+		erpFunctions:          deps.ERP.Functions,
 		audit:                 deps.Audit,
 	}
 	if svc.audit == nil {
@@ -137,6 +142,7 @@ func NewService(deps ServiceDeps) *Service {
 		DecisionTables: svc,
 		Logic:          svc,
 		Rules:          svc,
+		EdgeFunctions:  svc,
 	}
 	if erp := newERPAdapter(deps); erp != nil {
 		env.CRUD, env.Functions = erp, erp

@@ -89,10 +89,14 @@ type Workflow struct {
 	LogicStatus string `json:"logicStatus,omitempty"`
 
 	// Canvas Studio document fields, stored in the data JSONB.
-	Status              string   `json:"status,omitempty"`              // draft|published|archived
-	Tags                []string `json:"tags,omitempty"`                // tag-filtering & palette grouping
-	Representation      string   `json:"representation,omitempty"`      // graph|table_only|process|hybrid
-	PublishedRevisionID string   `json:"publishedRevisionId,omitempty"` // current published revision id
+	Status                  string   `json:"status,omitempty"`                  // draft|published|archived
+	DraftStatus             string   `json:"draftStatus,omitempty"`             // draft|published
+	Tags                    []string `json:"tags,omitempty"`                    // tag-filtering & palette grouping
+	Representation          string   `json:"representation,omitempty"`          // graph|table_only|process|hybrid
+	PublishedRevisionID     string   `json:"publishedRevisionId,omitempty"`     // current published revision id
+	PublishedRevisionNumber int      `json:"publishedRevisionNumber,omitempty"` // monotonic revision number of live snapshot
+	HasUnpublishedChanges   bool     `json:"hasUnpublishedChanges,omitempty"`   // draft differs from published snapshot
+	PendingRevisionID       string   `json:"pendingRevisionId,omitempty"`       // revision awaiting approval when gate is on
 
 	// View is the canvas editor's own state for the document (viewport, layout
 	// preferences). It round-trips untouched and is never read by the backend.

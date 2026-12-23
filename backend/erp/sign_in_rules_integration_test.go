@@ -16,6 +16,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/LinearBits/linear-bits/shared/erpcontract"
+	"github.com/LinearBits/linear-erp/internal/platform/tenant/erpsecurity"
 )
 
 type signInCaller struct {
@@ -154,6 +155,66 @@ func TestWorkspaceSignInRules(t *testing.T) {
 		var refused *ClientError
 		require.ErrorAs(t, rt.CheckSignIn(erpcontract.WithSignIn(ctx, erpcontract.SignIn{Method: "password", At: time.Now()}), ws.TenantID, manager.ERPUserID), &refused)
 		require.Equal(t, http.StatusForbidden, refused.Status)
+	})
+
+	t.Run("and into what an assistant reads and writes", func(t *testing.T) {
+		as := func(method string) context.Context {
+			return erpcontract.WithSignIn(ctx, erpcontract.SignIn{Method: method, At: time.Now()})
+		}
+		profileID := uuid.NewString()
+		all := func(ctx context.Context) map[string]error {
+			errs := map[string]error{}
+			_, errs["entities"] = rt.ListWorkspaceEntities(ctx, profileID, managerEmail, ws.TenantID, ws.CompanyID)
+			_, errs["describe"] = rt.DescribeWorkspaceEntity(ctx, profileID, managerEmail, ws.TenantID, ws.CompanyID, "Product")
+			_, err := rt.ListWorkspaceRecords(ctx, profileID, managerEmail, erpcontract.ERPEntityListParams{TenantID: ws.TenantID, CompanyID: ws.CompanyID, Entity: "Product"})
+			errs["list"] = err
+			created, err := rt.CreateWorkspaceRecord(ctx, profileID, managerEmail, erpcontract.ERPEntityWriteParams{
+				TenantID: ws.TenantID, CompanyID: ws.CompanyID, Entity: "Product", Data: map[string]any{"name": "Lamp " + uuid.NewString()[:8], "sku": "LAMP-" + uuid.NewString()[:8]},
+			})
+			errs["create"] = err
+			id := uuid.NewString()
+			if err == nil {
+				id = created.Record["id"].(string)
+			}
+			_, errs["get"] = rt.GetWorkspaceRecord(ctx, profileID, managerEmail, ws.TenantID, ws.CompanyID, "Product", id)
+			_, errs["update"] = rt.UpdateWorkspaceRecord(ctx, profileID, managerEmail, erpcontract.ERPEntityWriteParams{
+				TenantID: ws.TenantID, CompanyID: ws.CompanyID, Entity: "Product", ID: id, Data: map[string]any{"name": "Desk lamp " + uuid.NewString()[:8]},
+			})
+			return errs
+		}
+		refusedAll := func(ctx context.Context, says string) {
+			t.Helper()
+			for name, err := range all(ctx) {
+				var refused *ClientError
+				require.ErrorAs(t, err, &refused, name)
+				require.Equal(t, http.StatusForbidden, refused.Status, name)
+				require.Contains(t, refused.Message, says, name)
+			}
+		}
+		for name, err := range all(as("google")) {
+			require.NoError(t, err, name)
+		}
+		refusedAll(as("password"), "opens only for people who signed in with Google")
+		// An assistant's own token says nothing about how the person signed in.
+		refusedAll(ctx, "opens only for people who signed in with Google")
+
+		security := rt.app.ModuleServices().Deps.TenantSecurity
+		allow := func(web, api bool) {
+			require.NoError(t, security.Upsert(ctx, erpsecurity.Settings{
+				TenantID: ws.TenantID, AllowedCIDRs: []string{"203.0.113.0/24"}, EnforceOnWeb: web, EnforceOnAPI: api,
+			}))
+		}
+		for _, on := range [][2]bool{{true, false}, {false, true}} {
+			allow(on[0], on[1])
+			refusedAll(as("google"), "only from the networks")
+			hits, err := rt.SearchWorkspaceEntities(as("google"), "", managerEmail, ws.TenantID, "Lamp", 10)
+			require.NoError(t, err)
+			require.Empty(t, hits)
+		}
+		allow(false, false)
+		for name, err := range all(as("google")) {
+			require.NoError(t, err, name)
+		}
 	})
 
 	t.Run("the only owner left is never shut out", func(t *testing.T) {

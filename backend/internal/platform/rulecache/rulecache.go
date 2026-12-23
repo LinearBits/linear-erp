@@ -47,7 +47,41 @@ var (
 	invalidatorSeq atomic.Uint64
 	invalidatorsMu sync.RWMutex
 	invalidators   = map[uint64]func(tenantID, companyID string){}
+	// forgetNotifier lets a cross-replica pub/sub bridge (changenotify)
+	// broadcast local Forget calls to other replicas without introducing a
+	// database dependency in rulecache itself.
+	forgetNotifierMu sync.RWMutex
+	forgetNotifier   func(ctx context.Context, tenantID, companyID string)
 )
+
+// SetForgetNotifier installs an optional callback invoked on Forget (never on
+// InvalidateLocal) so cross-replica invalidation propagates without loops.
+func SetForgetNotifier(fn func(ctx context.Context, tenantID, companyID string)) {
+	forgetNotifierMu.Lock()
+	forgetNotifier = fn
+	forgetNotifierMu.Unlock()
+}
+
+// InvalidateLocal notifies only in-process subscribers for (tenantID, companyID)
+// without firing the cross-replica forget notifier. Used when receiving a
+// remote LISTEN/NOTIFY invalidation event.
+func InvalidateLocal(tenantID, companyID string) {
+	invalidatorsMu.RLock()
+	if len(invalidators) == 0 {
+		invalidatorsMu.RUnlock()
+		return
+	}
+	callbacks := make([]func(string, string), 0, len(invalidators))
+	for _, fn := range invalidators {
+		callbacks = append(callbacks, fn)
+	}
+	invalidatorsMu.RUnlock()
+	t := strings.TrimSpace(tenantID)
+	c := strings.TrimSpace(companyID)
+	for _, fn := range callbacks {
+		fn(t, c)
+	}
+}
 
 // RegisterInvalidator subscribes fn to every Forget call so cross-request
 // caches (such as resolved production rule definitions) drop their entries
@@ -77,18 +111,14 @@ func Forget(ctx context.Context) {
 		cache.mu.Unlock()
 	}
 	scope := tenant.FromContext(ctx)
-	invalidatorsMu.RLock()
-	if len(invalidators) == 0 {
-		invalidatorsMu.RUnlock()
-		return
-	}
-	callbacks := make([]func(string, string), 0, len(invalidators))
-	for _, fn := range invalidators {
-		callbacks = append(callbacks, fn)
-	}
-	invalidatorsMu.RUnlock()
-	for _, fn := range callbacks {
-		fn(strings.TrimSpace(scope.TenantID), strings.TrimSpace(scope.CompanyID))
+	t := strings.TrimSpace(scope.TenantID)
+	c := strings.TrimSpace(scope.CompanyID)
+	InvalidateLocal(t, c)
+	forgetNotifierMu.RLock()
+	notify := forgetNotifier
+	forgetNotifierMu.RUnlock()
+	if notify != nil {
+		notify(ctx, t, c)
 	}
 }
 

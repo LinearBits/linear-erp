@@ -33,6 +33,7 @@ func (s *Service) RunBusinessRule(ctx context.Context, ruleKey string, input map
 	decision := nodes.BusinessRuleDecision{Output: resp.Output, Error: resp.Error}
 	decision.Source, _ = resp.Trace["source"].(string)
 	decision.Revision, _ = resp.Trace["revision"].(int)
+	decision.RevisionID, _ = resp.Trace["revision_id"].(string)
 	if path, ok := resp.Trace["decision_path"]; ok {
 		decision.Path = path
 	}
