@@ -291,7 +291,9 @@ WHERE d.datname = current_database() AND s.setrole = 0 AND cfg LIKE 'search_path
 // the tables they read are found after a move. The schemas are writable only
 // by their owner, so the pin stays safe.
 func repinFunctions(ctx context.Context, tx pgx.Tx) ([]string, error) {
-	want := "pg_catalog, " + suites.SearchPath()
+	// Postgres looks in a session's temporary tables first unless the pin names
+	// them, so a caller could stand its own table in for one the function trusts.
+	want := "pg_catalog, " + suites.SearchPath() + ", pg_temp"
 	rows, err := tx.Query(ctx, `
 SELECT p.oid::regprocedure::text, cfg
 FROM pg_proc p
