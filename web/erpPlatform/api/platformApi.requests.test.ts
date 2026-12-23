@@ -27,6 +27,7 @@ import {
   startBillingCheckout,
   submitPlatformFeatureFlags,
   togglePlatformPlugin,
+  updatePlatformUser,
   updateTenantIpAllowlist,
   validateErpTemplate,
 } from './platformApi';
@@ -421,5 +422,31 @@ describe('platformApi', () => {
     const exportHeaders = new Headers(fetchSpy.mock.calls[6]?.[1]?.headers);
     expect(exportHeaders.get('X-Tenant-ID')).toBe('t-2');
     expect(exportHeaders.get('X-Auth-Surface')).toBe('platform');
+  });
+
+  it('switches a user off by status, and lists a suspended user as inactive', async () => {
+    const fetchSpy = vi
+      .spyOn(globalThis, 'fetch')
+      .mockResolvedValueOnce(jsonResponse({ data: { user: { id: 'u-1' } } }))
+      .mockResolvedValueOnce(
+        jsonResponse({
+          data: {
+            users: [
+              { id: 'u-1', is_active: true, status: 'suspended' },
+              { id: 'u-2', is_active: true, status: 'active' },
+              { id: 'u-3', is_active: false, status: 'active' },
+              { id: 'u-4' },
+            ],
+          },
+        }),
+      );
+
+    await updatePlatformUser({ user_id: 'u-1', status: 'suspended' });
+    expect(JSON.parse(String(fetchSpy.mock.calls[0]?.[1]?.body))).toEqual({
+      user_id: 'u-1',
+      status: 'suspended',
+    });
+    const users = await fetchPlatformUsers();
+    expect(users.map((user) => user.is_active)).toEqual([false, true, false, true]);
   });
 });

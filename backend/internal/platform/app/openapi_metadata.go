@@ -33,9 +33,12 @@ type OpenAPIMetadata struct {
 	// EntitySuites maps each API entity to the domain suite that owns it
 	// (its plugin's suite; kernel for an entity no plugin declares), so a
 	// client built for some suites only ships those suites' metadata.
-	EntitySuites        map[string]string    `json:"entity_suites"`
-	Functions           []string             `json:"functions"`
-	ReadOnlyFunctions   []string             `json:"read_only_functions"`
+	EntitySuites      map[string]string `json:"entity_suites"`
+	Functions         []string          `json:"functions"`
+	ReadOnlyFunctions []string          `json:"read_only_functions"`
+	// FunctionFields are the fields each function takes; any other is refused
+	// with 400. A function that takes any field is not listed.
+	FunctionFields      map[string][]string  `json:"function_fields"`
 	AIFunctions         []string             `json:"ai_functions"`
 	PublicRoutePrefixes []string             `json:"public_route_prefixes"`
 	PluginRoutes        []OpenAPIPluginRoute `json:"plugin_routes"`
@@ -108,6 +111,7 @@ func BuildOpenAPIMetadata() (*OpenAPIMetadata, error) {
 		EntitySuites:        collectEntitySuites(host, entityNames),
 		Functions:           functionNames,
 		ReadOnlyFunctions:   funcRegistry.ReadOnlyNames(),
+		FunctionFields:      funcRegistry.PayloadFields(),
 		AIFunctions:         platformhttp.AIFunctionNames(),
 		PublicRoutePrefixes: publicPrefixes,
 		PluginRoutes:        collectPluginRoutes(host),

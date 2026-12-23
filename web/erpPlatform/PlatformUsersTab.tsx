@@ -158,7 +158,10 @@ export function PlatformUsersTab({
     const next = u.is_active === false;
     setBusy(true);
     try {
-      await updatePlatformUser({ user_id: u.id, is_active: next }, u.tenant_id ?? undefined);
+      await updatePlatformUser(
+        { user_id: u.id, status: next ? 'active' : 'suspended' },
+        u.tenant_id ?? undefined,
+      );
       toast.push(next ? 'User reactivated.' : 'User deactivated.', 'success');
       invalidateErpResources('platform:users');
     } catch (err) {

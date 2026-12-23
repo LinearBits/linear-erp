@@ -98,7 +98,7 @@ export default function NewRequestPage() {
                   />
                 </Field>
               </div>
-              <Field label="Notes for the buyer">
+              <Field label="Notes for the buyer" className="mt-3">
                 <TextArea
                   name="notes"
                   rows={3}

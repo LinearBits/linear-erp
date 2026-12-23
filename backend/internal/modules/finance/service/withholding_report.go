@@ -29,7 +29,7 @@ func (s *DefaultService) GetWithholdingReport(ctx context.Context, req types.Wit
 	if fromErr != nil || toErr != nil || to.Before(from) {
 		return nil, apperr.Validation("date_from and date_to must be YYYY-MM-DD dates, the first not after the second")
 	}
-	resolved, err := tenant.ResolveScope(ctx, "", "")
+	resolved, err := tenant.ResolveScope(ctx, "", req.CompanyID)
 	if err != nil {
 		return nil, err
 	}

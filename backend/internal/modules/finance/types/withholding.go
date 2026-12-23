@@ -63,9 +63,10 @@ type WithholdingCertificateRequest struct {
 // WithholdingReportRequest names a period (YYYY-MM-DD, both days included) and
 // a side (getWithholdingReport).
 type WithholdingReportRequest struct {
-	Side     string `json:"side"`
-	DateFrom string `json:"date_from"`
-	DateTo   string `json:"date_to"`
+	CompanyID string `json:"company_id"`
+	Side      string `json:"side"`
+	DateFrom  string `json:"date_from"`
+	DateTo    string `json:"date_to"`
 }
 
 // WithholdingReportRow is the tax of one payment as it was posted, in the

@@ -6,7 +6,6 @@ import { dayMediumLabel, isIsoDay } from '@erp/kit/days';
 import { formatMoney, formatQuantity } from '@erp/kit/format';
 import { callErpFunction } from '@erp-platform/api/client';
 import { invalidateErpResources } from '@erp-platform/api/useErpResource';
-import { useErpCompanyId } from '@erp/hooks/useErpSession';
 import { useQueryParam } from '@erp/hooks/useQueryParam';
 import { ErpFormError } from '@erp/components/ErpFormError';
 import { ErpPage } from '@erp/components/ErpPage';
@@ -180,7 +179,6 @@ function CorrectionForm({
   readonly onSaved: (result: Corrected) => void;
 }) {
   const toast = useToast();
-  const companyId = useErpCompanyId();
   const [hours, setHours] = useState(() =>
     suggested !== '' && num(suggested) !== paid.hours ? String(num(suggested)) : '',
   );
@@ -206,7 +204,6 @@ function CorrectionForm({
       const answer = await callErpFunction<{ readonly kind?: string; readonly amount?: number }>(
         'correctPaidHours',
         {
-          company_id: companyId,
           timesheet_id: timesheet,
           work_date: day,
           hours: typed,

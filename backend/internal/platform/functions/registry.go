@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"reflect"
 	"sort"
 	"strings"
 	"sync"
@@ -64,6 +65,9 @@ type Registry struct {
 	// branches holds how each function treats a caller held to some branches,
 	// for those that said (WithBranchChoice, WithWholeCompany).
 	branches map[string]BranchRule
+	// payloads holds the type each function decodes its payload into
+	// (RegisterTyped).
+	payloads map[string]reflect.Type
 	guard    CallGuard
 }
 
@@ -82,6 +86,7 @@ type registrationConfig struct {
 	readOnly   bool
 	branches   BranchRule
 	lifecycle  *Lifecycle
+	payload    reflect.Type
 }
 
 // WithPermission requires a specific resource and action to execute the function.
@@ -115,6 +120,7 @@ func NewRegistry() *Registry {
 		permissions: make(map[string]Permission),
 		readOnly:    make(map[string]struct{}),
 		branches:    make(map[string]BranchRule),
+		payloads:    make(map[string]reflect.Type),
 	}
 }
 
@@ -192,6 +198,9 @@ func (r *Registry) Register(name string, executor Executor, opts ...RegistryOpti
 	if cfg.branches != BranchRuleNone {
 		r.branches[name] = cfg.branches
 	}
+	if cfg.payload != nil {
+		r.payloads[name] = cfg.payload
+	}
 	if cfg.lifecycle != nil {
 		r.recordLifecycleLocked(name, *cfg.lifecycle)
 	}
@@ -222,7 +231,7 @@ func RegisterTyped[T any, R any](
 		}
 
 		return fn(ctx, req)
-	}, opts...)
+	}, append(opts, func(c *registrationConfig) { c.payload = reflect.TypeFor[T]() })...)
 }
 
 // RegisterMapFunc registers a function that decodes payload into a map payload.

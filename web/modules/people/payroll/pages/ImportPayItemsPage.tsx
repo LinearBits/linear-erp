@@ -5,7 +5,7 @@ import { Btn, Button, chromeText, cn, Field, Notice, useToast } from '@linearbit
 import { countOf, formatMoney } from '@erp/kit/format';
 import { callErpFunction } from '@erp-platform/api/client';
 import { invalidateErpResources } from '@erp-platform/api/useErpResource';
-import { useErpCompanyId, useErpCurrency } from '@erp/hooks/useErpSession';
+import { useErpCurrency } from '@erp/hooks/useErpSession';
 import { DataTable, type DataTableColumn } from '@erp/components/DataTable';
 import { ErpFormError } from '@erp/components/ErpFormError';
 import { ErpPage } from '@erp/components/ErpPage';
@@ -43,7 +43,6 @@ const PROBLEM_COLUMNS: readonly DataTableColumn<Problem>[] = [
 export default function ImportPayItemsPage() {
   const toast = useToast();
   const currency = useErpCurrency();
-  const companyId = useErpCompanyId();
   const input = useRef<HTMLInputElement>(null);
   const [file, setFile] = useState<Chosen | null>(null);
   const [busy, setBusy] = useState(false);
@@ -92,7 +91,6 @@ export default function ImportPayItemsPage() {
     setError(null);
     try {
       const answer = await callErpFunction<ImportAnswer>('importPayrollPayItems', {
-        company_id: companyId,
         import_id: file.importId,
         rows: file.rows,
       });

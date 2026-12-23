@@ -69,7 +69,6 @@ describe('CorrectHoursPage', () => {
       [
         'correctPaidHours',
         {
-          company_id: 'co-1',
           timesheet_id: 't1',
           work_date: '2026-06-08',
           hours: 10,

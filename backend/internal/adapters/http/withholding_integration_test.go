@@ -117,7 +117,8 @@ func TestSupplierPaymentDeductsWithholdingTax(t *testing.T) {
 	b.wantBalance("voided", "2000", "", -126.67)
 	b.wantBalance("voided", "2220", "", -(5 - amount(payments[0], "withholding_amount")))
 
-	report := b.mustCall("getWithholdingReport", map[string]any{"side": "supplier", "date_from": "2025-01-01", "date_to": "2099-12-31"})
+	// The screens name the company they show, as every statement does.
+	report := b.mustCall("getWithholdingReport", map[string]any{"side": "supplier", "company_id": b.companyID, "date_from": "2025-01-01", "date_to": "2099-12-31"})
 	rows, _ := report["rows"].([]any)
 	require.Len(t, rows, 4, "three payments and the void")
 	require.InDelta(t, -b.balance("2220", ""), amount(report, "withheld"), 1e-9, "the report is what the account holds")
