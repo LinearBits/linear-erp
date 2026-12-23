@@ -348,7 +348,7 @@ func (s *RecurringInvoices) checkCustomer(ctx context.Context, stored, doc, patc
 	}
 	id := strings.TrimSpace(conv.AsString(doc["customer_id"]))
 	changed := customerSent && (stored == nil || id != conv.AsString(stored["customer_id"]))
-	if !changed && !(emailSent && email) {
+	if !changed && (!emailSent || !email) {
 		return nil
 	}
 	if id == "" {

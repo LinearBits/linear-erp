@@ -11,6 +11,7 @@ import (
 	"golang.org/x/sync/singleflight"
 
 	"github.com/LinearBits/linear-bits/shared/safe"
+
 	"github.com/LinearBits/linear-erp/internal/modules/auth/types"
 	platformaudit "github.com/LinearBits/linear-erp/internal/platform/audit"
 	platformauth "github.com/LinearBits/linear-erp/internal/platform/authcore"

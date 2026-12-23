@@ -1,7 +1,10 @@
-import { useEffect, useState } from 'react';
+import { useRef, useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import { ShoppingBagIcon } from 'lucide-react';
 import { Btn, chromeText, cn, EmptyState, Skeleton } from '@linearbits/sdk/ui';
+import { useAppRuntime } from '@/lib/runtime/RuntimeContext';
 import { ErpApiError } from '@erp-platform/api/http';
+import { LIVE_QUERY } from '@erp-platform/api/liveQuery';
 import { formatMoney } from '@erp/kit/format';
 import { ErpFormError } from '@erp/components/ErpFormError';
 import { ConfirmDialog } from '@erp/components/Sheet';
@@ -61,44 +64,36 @@ function standing(visit: OrderVisit): { readonly title: string; readonly detail:
 }
 
 function Visit({ token }: { readonly token: string }) {
-  const [visit, setVisit] = useState<OrderVisit | null>(null);
-  const [missing, setMissing] = useState<string | null>(null);
-  const [stale, setStale] = useState(false);
+  const { queryClient } = useAppRuntime();
+  const queryKey = ['erp', 'guest', 'order', token];
+  const query = useQuery(
+    {
+      queryKey,
+      queryFn: ({ signal }) => fetchOrderVisit(token, signal),
+      ...LIVE_QUERY,
+      // Looked at again by itself, and when the guest comes back to the page.
+      staleTime: 0,
+      enabled: ({ state }) => !(state.data && isOver(state.data)),
+      refetchInterval: LOOK_EVERY_MS,
+      refetchOnWindowFocus: 'always',
+    },
+    queryClient,
+  );
+  // What the last answer said holds until the next one, not until it is asked for.
+  const failed = useRef<unknown>(null);
+  if (query.error) failed.current = query.error;
+  else if (query.data) failed.current = null;
+  const failure = failed.current;
+  // A lost connection leaves what was read last on screen; a link that no longer works does not.
+  const dead = failure instanceof ErpApiError && failure.status === 404;
+  const visit = dead ? null : (query.data ?? null);
+  const missing = failure ? bookingError(failure, 'This order link is not valid.') : null;
+  const stale = failure !== null;
   const [error, setError] = useState<string | null>(null);
   const [cancelling, setCancelling] = useState(false);
   const [busy, setBusy] = useState(false);
   const over = visit !== null && isOver(visit);
   useCompanyPageTitle('Your order', visit?.company.name);
-
-  useEffect(() => {
-    if (over) return undefined;
-    const ctrl = new AbortController();
-    const look = () => {
-      if (document.visibilityState === 'hidden') return;
-      fetchOrderVisit(token, ctrl.signal)
-        .then((next) => {
-          if (ctrl.signal.aborted) return;
-          setVisit(next);
-          setMissing(null);
-          setStale(false);
-        })
-        .catch((err: unknown) => {
-          if (ctrl.signal.aborted) return;
-          setMissing(bookingError(err, 'This order link is not valid.'));
-          // A lost connection leaves what was read last on screen; a link that no longer works does not.
-          if (err instanceof ErpApiError && err.status === 404) setVisit(null);
-          else setStale(true);
-        });
-    };
-    look();
-    const timer = window.setInterval(look, LOOK_EVERY_MS);
-    document.addEventListener('visibilitychange', look);
-    return () => {
-      ctrl.abort();
-      window.clearInterval(timer);
-      document.removeEventListener('visibilitychange', look);
-    };
-  }, [token, over]);
 
   if (!visit)
     return (
@@ -121,7 +116,9 @@ function Visit({ token }: { readonly token: string }) {
     setBusy(true);
     setError(null);
     try {
-      setVisit(await cancelOrderVisit(token));
+      const next = await cancelOrderVisit(token);
+      void queryClient.cancelQueries({ queryKey, exact: true });
+      queryClient.setQueryData(queryKey, next);
     } catch (err) {
       setError(bookingError(err, 'Could not cancel the order. Please call the restaurant.'));
     } finally {

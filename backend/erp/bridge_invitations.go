@@ -11,6 +11,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/LinearBits/linear-bits/shared/erpcontract"
+
 	invservice "github.com/LinearBits/linear-erp/internal/modules/invitations/service"
 	invtypes "github.com/LinearBits/linear-erp/internal/modules/invitations/types"
 	"github.com/LinearBits/linear-erp/internal/platform/db"

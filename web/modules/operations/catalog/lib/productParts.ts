@@ -69,9 +69,8 @@ export interface PartDraft {
   readonly quantity: string;
 }
 
-let drafts = 0;
 export const blankPart = (): PartDraft => ({
-  key: `part-${++drafts}`,
+  key: `part-${crypto.randomUUID()}`,
   productId: '',
   variantId: '',
   quantity: '1',

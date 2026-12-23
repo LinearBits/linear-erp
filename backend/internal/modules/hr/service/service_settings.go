@@ -141,7 +141,7 @@ func (s *DefaultService) UpdateHRSettings(ctx context.Context, req types.UpdateH
 		if err != nil {
 			return err
 		}
-		return saved.TimePay.Complete()
+		return saved.Complete()
 	})
 	if err != nil {
 		return nil, err

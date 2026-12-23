@@ -1,6 +1,9 @@
 import { useEffect, useRef, useState, type FormEvent, type RefObject } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
+import { useAppRuntime } from '@/lib/runtime/RuntimeContext';
 import { ErpApiError } from '@erp-platform/api/http';
+import { LIVE_QUERY } from '@erp-platform/api/liveQuery';
 import { Btn, chromeText, cn, Field, Skeleton, TextArea, TextInput } from '@linearbits/sdk/ui';
 import { formatMoney } from '@erp/kit/format';
 import { ErpFormError } from '@erp/components/ErpFormError';
@@ -31,47 +34,49 @@ function refusal(err: unknown): string {
 const asked = (basket: Basket): readonly QuoteLine[] =>
   basket.lines.map(({ key: _key, ...line }) => line);
 
+/** Waits until the basket has rested, unless it changes or the page closes first. */
+function rested(signal: AbortSignal): Promise<void> {
+  return new Promise((resolve, reject) => {
+    const timer = window.setTimeout(resolve, QUOTE_AFTER_MS);
+    signal.addEventListener('abort', () => {
+      window.clearTimeout(timer);
+      reject(signal.reason);
+    });
+  });
+}
+
 /** The server's price of the basket, read again a moment after it changes. */
 function useQuote(link: string, basket: Basket, attempt: number, onMenuChanged: () => void) {
+  const { queryClient } = useAppRuntime();
   const body = JSON.stringify({ order_type: basket.orderType, lines: asked(basket) });
-  const [answer, setAnswer] = useState<{
-    readonly body: string;
-    readonly priced: PricedOrder | null;
-    readonly error: string | null;
-  } | null>(null);
+  const query = useQuery<PricedOrder>(
+    {
+      queryKey: ['erp', 'guest', 'order-quote', link, attempt, body],
+      queryFn: async ({ signal }) => {
+        await rested(signal);
+        return quoteOrder(
+          link,
+          JSON.parse(body) as { order_type: OnlineOrderType; lines: QuoteLine[] },
+          signal,
+        );
+      },
+      // The last total stays on screen while the next one is worked out.
+      placeholderData: (previous) => previous,
+      ...LIVE_QUERY,
+    },
+    queryClient,
+  );
+  const failure = query.error;
   const changed = useRef(onMenuChanged);
   changed.current = onMenuChanged;
   useEffect(() => {
-    const ctrl = new AbortController();
-    const timer = window.setTimeout(() => {
-      quoteOrder(
-        link,
-        JSON.parse(body) as { order_type: OnlineOrderType; lines: QuoteLine[] },
-        ctrl.signal,
-      )
-        .then((priced) => {
-          if (!ctrl.signal.aborted) setAnswer({ body, priced, error: null });
-        })
-        .catch((err: unknown) => {
-          if (ctrl.signal.aborted) return;
-          setAnswer({
-            body,
-            priced: null,
-            error: bookingError(err, 'Could not work out the total.'),
-          });
-          if (refusal(err) === 'menu_changed') changed.current();
-        });
-    }, QUOTE_AFTER_MS);
-    return () => {
-      window.clearTimeout(timer);
-      ctrl.abort();
-    };
-  }, [link, body, attempt]);
+    if (refusal(failure) === 'menu_changed') changed.current();
+  }, [failure]);
   return {
-    priced: answer?.priced ?? null,
-    error: answer?.body === body ? answer.error : null,
+    priced: query.data ?? null,
+    error: failure ? bookingError(failure, 'Could not work out the total.') : null,
     /** The total on screen is that of the basket on screen. */
-    current: answer?.body === body && answer.priced !== null,
+    current: query.isSuccess && !query.isPlaceholderData,
   };
 }
 

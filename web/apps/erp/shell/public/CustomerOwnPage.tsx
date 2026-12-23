@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { useState, type FormEvent } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { MailCheckIcon, UserXIcon } from 'lucide-react';
 import { Btn, EmptyState, Field, Skeleton, TextInput } from '@linearbits/sdk/ui';
@@ -10,11 +10,11 @@ import {
   openMyPage,
   saveVisit,
   savedVisit,
-  type CustomerWelcome,
 } from '@erp/platform/customerPageApi';
 import { CompanyPage, CompanyPanel, useCompanyPageTitle, usePageToken } from './CompanyPage';
 import { CustomerVisit } from './CustomerVisit';
 import { said } from './DocumentView';
+import { useGuestRead } from './useGuestRead';
 
 /**
  * `/erp/my/<link>`: the page of one customer of a company. The link names the
@@ -78,27 +78,18 @@ function Door({
   readonly onOpen: (session: string) => void;
   readonly onDeadLink: (why: string) => void;
 }) {
-  const [welcome, setWelcome] = useState<CustomerWelcome | null>(null);
-  const [error, setError] = useState<{ gone: boolean; text: string } | null>(null);
-  const [attempt, setAttempt] = useState(0);
+  const {
+    data: welcome,
+    error: failure,
+    retry,
+  } = useGuestRead(['customer-welcome', link], (signal) => fetchCustomerWelcome(link, signal));
+  const error = failure
+    ? {
+        gone: failure instanceof ErpApiError && failure.status === 404,
+        text: said(failure, 'The page could not be opened.'),
+      }
+    : null;
   useCompanyPageTitle('Your page', welcome?.company.name);
-
-  useEffect(() => {
-    const ctrl = new AbortController();
-    setError(null);
-    fetchCustomerWelcome(link, ctrl.signal)
-      .then((next) => {
-        if (!ctrl.signal.aborted) setWelcome(next);
-      })
-      .catch((err: unknown) => {
-        if (ctrl.signal.aborted) return;
-        setError({
-          gone: err instanceof ErpApiError && err.status === 404,
-          text: said(err, 'The page could not be opened.'),
-        });
-      });
-    return () => ctrl.abort();
-  }, [link, attempt]);
 
   if (!welcome)
     return (
@@ -112,7 +103,7 @@ function Door({
                 ? {}
                 : {
                     action: (
-                      <Btn variant="primary" onClick={() => setAttempt((n) => n + 1)}>
+                      <Btn variant="primary" onClick={retry}>
                         Try again
                       </Btn>
                     ),

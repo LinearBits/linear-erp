@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import { FileXIcon } from 'lucide-react';
 import {
   Btn,
@@ -22,6 +22,7 @@ import {
 } from '@erp/platform/sharedDocumentApi';
 import { CompanyPage, CompanyPanel, useCompanyPageTitle, usePageToken } from './CompanyPage';
 import { DocumentView, said } from './DocumentView';
+import { useGuestRead } from './useGuestRead';
 
 /** `/erp/shared#<token>`: one document, for whoever has its link. */
 export function SharedDocumentPage() {
@@ -30,26 +31,16 @@ export function SharedDocumentPage() {
 }
 
 function Shared({ token }: { readonly token: string }) {
-  const [doc, setDoc] = useState<SharedDocument | null>(null);
-  const [error, setError] = useState<{ gone: boolean; text: string } | null>(null);
-  const [attempt, setAttempt] = useState(0);
+  const {
+    data,
+    error: failure,
+    retry,
+    put: setDoc,
+  } = useGuestRead(['shared-document', token], (signal) => fetchSharedDocument(token, signal));
+  const gone = failure instanceof ErpApiError && failure.status === 404;
+  const doc = gone ? null : data;
+  const error = failure ? { gone, text: said(failure, 'The document could not be opened.') } : null;
   useCompanyPageTitle(doc ? `${doc.title} ${doc.number}` : 'Document', doc?.seller.name);
-
-  useEffect(() => {
-    const ctrl = new AbortController();
-    setError(null);
-    fetchSharedDocument(token, ctrl.signal)
-      .then((next) => {
-        if (!ctrl.signal.aborted) setDoc(next);
-      })
-      .catch((err: unknown) => {
-        if (ctrl.signal.aborted) return;
-        const gone = err instanceof ErpApiError && err.status === 404;
-        if (gone) setDoc(null);
-        setError({ gone, text: said(err, 'The document could not be opened.') });
-      });
-    return () => ctrl.abort();
-  }, [token, attempt]);
 
   if (doc)
     return (
@@ -58,7 +49,7 @@ function Shared({ token }: { readonly token: string }) {
         doc={doc}
         problem={error?.text ?? null}
         onChange={setDoc}
-        onReload={() => setAttempt((n) => n + 1)}
+        onReload={retry}
       />
     );
   return (
@@ -72,7 +63,7 @@ function Shared({ token }: { readonly token: string }) {
               ? {}
               : {
                   action: (
-                    <Btn variant="primary" onClick={() => setAttempt((n) => n + 1)}>
+                    <Btn variant="primary" onClick={retry}>
                       Try again
                     </Btn>
                   ),

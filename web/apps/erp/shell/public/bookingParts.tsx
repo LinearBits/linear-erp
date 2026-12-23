@@ -1,10 +1,11 @@
-import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import { useId, useState, type ReactNode } from 'react';
 import { ChevronLeftIcon, ChevronRightIcon } from 'lucide-react';
 import { Btn, chromeText, cn, focusRing, Skeleton } from '@linearbits/sdk/ui';
 import { addDays, dayLongLabel, dayRangeLabel } from '@erp/kit/days';
 import { ErpFormError } from '@erp/components/ErpFormError';
 import type { BookingCompany, BookingDay, BookingVisit } from '@erp/platform/bookingApi';
 import { CompanyPage, CompanyPanel } from './CompanyPage';
+import { useGuestRead } from './useGuestRead';
 
 const DAYS_SHOWN = 7;
 
@@ -81,26 +82,14 @@ export function TimePicker({
 }) {
   const titleId = useId();
   const [from, setFrom] = useState(firstDay);
-  const [days, setDays] = useState<readonly BookingDay[] | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [attempt, setAttempt] = useState(0);
-  const read = useRef(load);
-  read.current = load;
-
-  useEffect(() => {
-    const ctrl = new AbortController();
-    setDays(null);
-    setError(null);
-    read
-      .current(from, DAYS_SHOWN, ctrl.signal)
-      .then((next) => {
-        if (!ctrl.signal.aborted) setDays(next);
-      })
-      .catch((err: unknown) => {
-        if (!ctrl.signal.aborted) setError(bookingError(err, 'Could not load the free times.'));
-      });
-    return () => ctrl.abort();
-  }, [from, resetKey, attempt]);
+  const {
+    data: days,
+    error: failure,
+    retry,
+  } = useGuestRead(['free-times', titleId, from, resetKey], (signal) =>
+    load(from, DAYS_SHOWN, signal),
+  );
+  const error = failure ? bookingError(failure, 'Could not load the free times.') : null;
 
   const step = (by: number) => {
     const next = addDays(from, by * DAYS_SHOWN);
@@ -140,7 +129,7 @@ export function TimePicker({
       {error ? (
         <div className="flex flex-col items-start gap-2">
           <ErpFormError quiet>{error}</ErpFormError>
-          <Btn size="sm" variant="ghost" onClick={() => setAttempt((n) => n + 1)}>
+          <Btn size="sm" variant="ghost" onClick={retry}>
             Try again
           </Btn>
         </div>

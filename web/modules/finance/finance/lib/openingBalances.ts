@@ -106,8 +106,7 @@ export interface OpeningDraft {
   readonly documents: readonly DocumentDraft[];
 }
 
-let nextKey = 0;
-const freshKey = () => `opening-${(nextKey += 1)}`;
+const freshKey = () => `opening-${crypto.randomUUID()}`;
 
 export const emptyOpeningLine = (): LineDraft => ({
   key: freshKey(),

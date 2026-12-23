@@ -11,6 +11,7 @@ import (
 	"github.com/gorilla/websocket"
 
 	"github.com/LinearBits/linear-bits/shared/safe"
+
 	"github.com/LinearBits/linear-erp/internal/adapters/repository/dbgen"
 	platformauth "github.com/LinearBits/linear-erp/internal/platform/authcore"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"

@@ -1,11 +1,12 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { useLocation } from 'react-router-dom';
 import { MailCheckIcon, MailXIcon } from 'lucide-react';
 import { Btn, EmptyState, Skeleton } from '@linearbits/sdk/ui';
 import { ErpFormError } from '@erp/components/ErpFormError';
-import { fetchStopEmailsLink, stopEmails, type StopEmailsLink } from '@erp/platform/stopEmailsApi';
+import { fetchStopEmailsLink, stopEmails } from '@erp/platform/stopEmailsApi';
 import { BookingFrame, bookingError } from './bookingParts';
 import { useErpPageTitle } from './PublicSiteFrame';
+import { useGuestRead } from './useGuestRead';
 
 const TITLE = 'Stop these emails';
 /** What a test mail carries in place of a customer's secret. */
@@ -31,22 +32,14 @@ export function StopEmailsPage() {
 }
 
 function Stop({ token }: { readonly token: string }) {
-  const [link, setLink] = useState<StopEmailsLink | null>(null);
-  const [missing, setMissing] = useState<string | null>(null);
+  const {
+    data: link,
+    error: failure,
+    put: setLink,
+  } = useGuestRead(['stop-emails', token], (signal) => fetchStopEmailsLink(token, signal));
+  const missing = failure ? bookingError(failure, 'This link is not valid any more.') : null;
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-
-  useEffect(() => {
-    const ctrl = new AbortController();
-    fetchStopEmailsLink(token, ctrl.signal)
-      .then((next) => {
-        if (!ctrl.signal.aborted) setLink(next);
-      })
-      .catch((err: unknown) => {
-        if (!ctrl.signal.aborted) setMissing(bookingError(err, 'This link is not valid any more.'));
-      });
-    return () => ctrl.abort();
-  }, [token]);
 
   if (missing)
     return (

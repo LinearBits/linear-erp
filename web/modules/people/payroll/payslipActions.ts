@@ -1,13 +1,16 @@
+import { createRuntimeToken } from '@/lib/runtime/appRuntimeTypes';
+import { currentAppRuntime } from '@/lib/runtime/currentAppRuntime';
 import type { ErpEntityAction } from '@erp/kit/entity';
 import { callErpFunction } from '@erp-platform/api/client';
 import { invalidateErpResources } from '@erp-platform/api/useErpResource';
 
 /** One id per payslip until it is recorded, so a retry records the return once. */
-const returnIds = new Map<string, string>();
+const RETURN_IDS = createRuntimeToken<Map<string, string>>('erp/payslip-return-ids');
+const returnIds = (): Map<string, string> => currentAppRuntime().get(RETURN_IDS, () => new Map());
 
 function returnIdFor(payslipId: string): string {
-  const id = returnIds.get(payslipId) ?? crypto.randomUUID();
-  returnIds.set(payslipId, id);
+  const id = returnIds().get(payslipId) ?? crypto.randomUUID();
+  returnIds().set(payslipId, id);
   return id;
 }
 
@@ -36,7 +39,7 @@ export const PAYSLIP_ACTIONS: readonly ErpEntityAction[] = [
         reason: input.reason ?? '',
         ...(date ? { return_date: date } : {}),
       });
-      returnIds.delete(payslipId);
+      returnIds().delete(payslipId);
       invalidateErpResources('entity:PayrollRun:');
       invalidateErpResources('entity:PayrollPayment:');
       invalidateErpResources('payroll:');

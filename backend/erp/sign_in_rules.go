@@ -8,6 +8,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/LinearBits/linear-bits/shared/erpcontract"
+
 	"github.com/LinearBits/linear-erp/internal/platform/authcore/claims"
 	"github.com/LinearBits/linear-erp/internal/platform/logging"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant/erpsecurity"

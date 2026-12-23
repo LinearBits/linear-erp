@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import { ShoppingBagIcon, StoreIcon } from 'lucide-react';
 import { Btn, Chip, chromeText, cn, EmptyState, focusRing, Skeleton } from '@linearbits/sdk/ui';
@@ -18,6 +18,7 @@ import {
 import { OrderCheckout } from './OrderCheckout';
 import { OrderItemSheet } from './OrderItemSheet';
 import { OrderFrame } from './orderParts';
+import { useGuestRead } from './useGuestRead';
 
 /** `/erp/order/:link`: a restaurant's menu, to order from without an account. */
 export function OrderGuestPage() {
@@ -26,25 +27,14 @@ export function OrderGuestPage() {
 }
 
 function OrderDesk({ link }: { readonly link: string }) {
-  const [page, setPage] = useState<OrderPage | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [reads, setReads] = useState(0);
-  const reload = useCallback(() => setReads((n) => n + 1), []);
+  const {
+    data: page,
+    error: failure,
+    retry: reload,
+  } = useGuestRead(['order-page', link], (signal) => fetchOrderPage(link, signal));
+  // The menu on screen stays when only reading it again failed.
+  const error = failure ? bookingError(failure, 'This ordering page is not available.') : null;
   useCompanyPageTitle('Order online', page?.company.name);
-
-  useEffect(() => {
-    const ctrl = new AbortController();
-    fetchOrderPage(link, ctrl.signal)
-      .then((next) => {
-        if (!ctrl.signal.aborted) setPage(next);
-      })
-      .catch((err: unknown) => {
-        // The menu on screen stays when only reading it again failed.
-        if (!ctrl.signal.aborted)
-          setError(bookingError(err, 'This ordering page is not available.'));
-      });
-    return () => ctrl.abort();
-  }, [link, reads]);
 
   if (page) return <Menu link={link} page={page} onReload={reload} />;
   if (error)

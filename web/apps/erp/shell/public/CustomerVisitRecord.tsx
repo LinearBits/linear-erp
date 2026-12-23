@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useRef, type ReactNode } from 'react';
 import { ArrowLeftIcon } from 'lucide-react';
 import { Btn, chromeText, cn, EmptyState, Skeleton } from '@linearbits/sdk/ui';
 import { ErpApiError } from '@erp-platform/api/http';
@@ -13,6 +13,7 @@ import {
 import { CompanyPage, CompanyPanel } from './CompanyPage';
 import { ticketStatus } from './CustomerVisitLists';
 import { DocumentView, said } from './DocumentView';
+import { useGuestRead } from './useGuestRead';
 
 function BackButton({ onBack }: { readonly onBack: () => void }) {
   return (
@@ -27,28 +28,19 @@ function BackButton({ onBack }: { readonly onBack: () => void }) {
 }
 
 /** One record of the visit, read when it is opened. */
-function useRecord<T>(read: (signal: AbortSignal) => Promise<T>, onGone: () => void) {
-  const [data, setData] = useState<T | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [attempt, setAttempt] = useState(0);
+function useRecord<T>(
+  key: readonly unknown[],
+  read: (signal: AbortSignal) => Promise<T>,
+  onGone: () => void,
+) {
+  const { data, error: failure, retry } = useGuestRead(key, read);
+  const tell = useRef(onGone);
+  tell.current = onGone;
   useEffect(() => {
-    const ctrl = new AbortController();
-    setError(null);
-    read(ctrl.signal)
-      .then((next) => {
-        if (!ctrl.signal.aborted) setData(next);
-      })
-      .catch((err: unknown) => {
-        if (ctrl.signal.aborted) return;
-        setError(said(err, 'This could not be opened.'));
-        // The record is gone, or the visit is: reading the page again tells.
-        if (err instanceof ErpApiError && err.status === 404) onGone();
-      });
-    return () => ctrl.abort();
-    // The caller remounts for another record.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [attempt]);
-  return { data, error, retry: () => setAttempt((n) => n + 1) };
+    // The record is gone, or the visit is: reading the page again tells.
+    if (failure instanceof ErpApiError && failure.status === 404) tell.current();
+  }, [failure]);
+  return { data, error: failure ? said(failure, 'This could not be opened.') : null, retry };
 }
 
 function Waiting({
@@ -101,7 +93,11 @@ export function MyDocument({
   onBack,
   onGone,
 }: RecordProps & { readonly paper: PaperOf }) {
-  const doc = useRecord((signal) => fetchMyDocument(session, paper, signal), onGone);
+  const doc = useRecord(
+    ['customer-document', session, paper.document, paper.id],
+    (signal) => fetchMyDocument(session, paper, signal),
+    onGone,
+  );
   if (!doc.data)
     return (
       <Waiting
@@ -128,7 +124,11 @@ export function MyTicket({
   onBack,
   onGone,
 }: RecordProps & { readonly id: string }) {
-  const read = useRecord((signal) => fetchMyTicket(session, id, signal), onGone);
+  const read = useRecord(
+    ['customer-ticket', session, id],
+    (signal) => fetchMyTicket(session, id, signal),
+    onGone,
+  );
   const ticket = read.data;
   if (!ticket)
     return (

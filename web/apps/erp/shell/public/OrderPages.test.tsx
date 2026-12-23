@@ -16,6 +16,9 @@ import {
 import { OrderGuestPage } from './OrderGuestPage';
 import { OrderVisitPage } from './OrderVisitPage';
 
+/** A page that was closed lets go of what it read a tick later. */
+const closed = () => new Promise((resolve) => setTimeout(resolve, 5));
+
 const api = vi.hoisted(() => ({
   fetchOrderPage: vi.fn(),
   quoteOrder: vi.fn(),
@@ -265,6 +268,7 @@ describe('the ordering page', () => {
     expect(when).toHaveProperty('required', true);
     expect(within(when).queryByText('As soon as possible')).toBeNull();
     cleanup();
+    await closed();
     sessionStorage.clear();
     api.fetchOrderPage.mockResolvedValue({ ...page, open_now: false, times: [] });
     open('/erp/order/abcdefghijkl');
@@ -276,6 +280,7 @@ describe('the ordering page', () => {
     open('/erp/order/abcdefghijkl');
     expect(await screen.findByRole('button', { name: /^Fish/ })).toHaveProperty('disabled', true);
     cleanup();
+    await closed();
     api.fetchOrderPage.mockRejectedValue(
       new ErpApiError('This page is not available.', 404, 'not_found'),
     );
@@ -287,7 +292,7 @@ describe('the ordering page', () => {
 describe('the guest’s order', () => {
   it('follows the order by itself until it is over', async () => {
     vi.useFakeTimers();
-    const pass = (ms: number) => act(async () => vi.advanceTimersByTimeAsync(ms));
+    const pass = (ms: number) => act(async () => vi.advanceTimersByTimeAsync(ms + 5));
     open('/erp/order/status#secret-token');
     await pass(0);
     expect(screen.getByText('We received your order')).toBeTruthy();
@@ -326,7 +331,7 @@ describe('the guest’s order', () => {
 
   it('keeps what it read last through a lost connection', async () => {
     vi.useFakeTimers();
-    const pass = (ms: number) => act(async () => vi.advanceTimersByTimeAsync(ms));
+    const pass = (ms: number) => act(async () => vi.advanceTimersByTimeAsync(ms + 5));
     open('/erp/order/status#secret-token');
     await pass(0);
     api.fetchOrderVisit.mockRejectedValue(new TypeError('Failed to fetch'));

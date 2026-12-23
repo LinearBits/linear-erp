@@ -1,6 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { useAppRuntime } from '@/lib/runtime/RuntimeContext';
 import { callErpFunction } from '@erp-platform/api/client';
 import { ErpApiError } from '@erp-platform/api/http';
+import { LIVE_QUERY } from '@erp-platform/api/liveQuery';
 import { invalidateErpResources } from '@erp-platform/api/useErpResource';
 import {
   draftEntry,
@@ -58,8 +61,6 @@ export interface SaveProblem {
 /** What changes on a line; what is left out keeps its usual value. */
 export type LineEntry = Partial<Draft> & Pick<Draft, 'raw'>;
 
-const NO_DRAFTS: Drafts = new Map();
-
 const readPage = (body: Record<string, unknown>, signal?: AbortSignal) =>
   callErpFunction<SheetPage>('getStockCountSheet', { ...body, size: PAGE }, signal);
 
@@ -76,8 +77,7 @@ export function useCountSheet(countId: string) {
   const [header, setHeader] = useState<CountHeader | null>(null);
   const [people, setPeople] = useState<Readonly<Record<string, string>>>({});
   const [lines, setLinesState] = useState<SheetLines>(new Map());
-  const [drafts, setDraftsState] = useState<Drafts>(NO_DRAFTS);
-  const [loadError, setLoadError] = useState<Error | null>(null);
+  const [drafts, setDraftsState] = useState<Drafts>(() => new Map());
   const [saveError, setSaveError] = useState<SaveProblem | null>(null);
   const [saving, setSaving] = useState(false);
   const [loads, setLoads] = useState(0);
@@ -110,41 +110,48 @@ export function useCountSheet(countId: string) {
     };
   }, []);
 
-  useEffect(() => {
-    if (!countId) return undefined;
-    const abort = new AbortController();
-    void (async () => {
-      const all = new Map<string, SheetLine>();
-      let after = '';
-      let first: SheetPage | null = null;
-      try {
+  const { queryClient } = useAppRuntime();
+  const sheet = useQuery(
+    {
+      queryKey: ['erp', 'count-sheet', countId, loads],
+      enabled: countId !== '',
+      queryFn: async ({ signal }) => {
+        const all = new Map<string, SheetLine>();
+        let names: Readonly<Record<string, string>> = {};
+        let first: SheetPage | null = null;
+        let after = '';
         do {
           const page = await readPage(
             { stock_count_id: countId, ...(after ? { after } : {}) },
-            abort.signal,
+            signal,
           );
           first ??= page;
           for (const data of page.lines) {
             const line = sheetLine(data, page.as_of);
             all.set(line.key, line);
           }
-          setPeople((known) => ({ ...known, ...page.people }));
+          names = { ...names, ...page.people };
           after = page.next ?? '';
         } while (after);
-        // A line this person added and that did not arrive yet stays listed.
-        for (const key of now.current.drafts.keys()) {
-          const typed = now.current.lines.get(key);
-          if (typed && !all.has(key)) all.set(key, { ...typed, stored: null });
-        }
-        setLines(all);
-        if (first) read(first);
-        setLoadError(null);
-      } catch (err) {
-        if (!abort.signal.aborted) setLoadError(err instanceof Error ? err : new Error('failed'));
-      }
-    })();
-    return () => abort.abort();
-  }, [countId, loads, read, setLines]);
+        return { all, names, first };
+      },
+      ...LIVE_QUERY,
+    },
+    queryClient,
+  );
+  const loaded = sheet.data;
+  useEffect(() => {
+    if (!loaded) return;
+    const all = new Map(loaded.all);
+    // A line this person added and that did not arrive yet stays listed.
+    for (const key of now.current.drafts.keys()) {
+      const typed = now.current.lines.get(key);
+      if (typed && !all.has(key)) all.set(key, { ...typed, stored: null });
+    }
+    setLines(all);
+    read(loaded.first);
+    setPeople((known) => ({ ...known, ...loaded.names }));
+  }, [loaded, read, setLines]);
 
   const send = useCallback((): Promise<boolean> => {
     if (sending.current) return sending.current;
@@ -266,22 +273,21 @@ export function useCountSheet(countId: string) {
   );
 
   const counting = header?.status === 'in_progress';
-  useEffect(() => {
-    if (!counting) return undefined;
-    const abort = new AbortController();
-    const poll = async () => {
-      if (document.visibilityState === 'hidden') return;
-      try {
+  useQuery(
+    {
+      queryKey: ['erp', 'count-news', countId],
+      enabled: counting,
+      initialData: null,
+      refetchInterval: POLL_MS,
+      // A round that failed is asked again by the next, for everything since the last answer.
+      queryFn: async ({ signal }) => {
         const { asOf: since, saves } = now.current;
-        const page = await readPage(
-          { stock_count_id: countId, changed_since: since },
-          abort.signal,
-        );
+        const page = await readPage({ stock_count_id: countId, changed_since: since }, signal);
         // An answer from before a save that arrived meanwhile would undo it here.
-        if (now.current.saves !== saves) return;
+        if (signal.aborted || now.current.saves !== saves) return null;
         if (page.next) {
           setLoads((n) => n + 1);
-          return;
+          return null;
         }
         const lines = withNews(now.current.lines, page.lines, page.as_of);
         setLines(lines);
@@ -289,16 +295,12 @@ export function useCountSheet(countId: string) {
         // Somebody took an item they had found off the sheet again.
         const stored = [...lines.values()].filter((line) => line.stored || !line.added).length;
         if (stored > page.total) setLoads((n) => n + 1);
-      } catch {
-        // The next round asks again, for everything since the last answer.
-      }
-    };
-    const interval = window.setInterval(() => void poll(), POLL_MS);
-    return () => {
-      abort.abort();
-      window.clearInterval(interval);
-    };
-  }, [counting, countId, read, setLines]);
+        return null;
+      },
+      ...LIVE_QUERY,
+    },
+    queryClient,
+  );
 
   // Counts typed without a connection go out as soon as there is one.
   useEffect(() => {
@@ -317,7 +319,7 @@ export function useCountSheet(countId: string) {
     people,
     lines,
     drafts,
-    loadError,
+    loadError: sheet.error,
     saveError,
     saving,
     change,

@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"github.com/LinearBits/linear-bits/shared/safe"
+
 	adaptershttp "github.com/LinearBits/linear-erp/internal/adapters/http"
 	platformauth "github.com/LinearBits/linear-erp/internal/platform/authcore"
 	"github.com/LinearBits/linear-erp/internal/platform/cluster"

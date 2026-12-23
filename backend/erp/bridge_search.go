@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"github.com/LinearBits/linear-bits/shared/erpcontract"
+
 	"github.com/LinearBits/linear-erp/internal/pkg/conv"
 	platformauth "github.com/LinearBits/linear-erp/internal/platform/authcore"
 	"github.com/LinearBits/linear-erp/internal/platform/crud"

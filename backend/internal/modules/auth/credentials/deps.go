@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/LinearBits/linear-bits/shared/safe"
+
 	authrepo "github.com/LinearBits/linear-erp/internal/modules/auth/repository"
 	"github.com/LinearBits/linear-erp/internal/modules/auth/types"
 	platformaudit "github.com/LinearBits/linear-erp/internal/platform/audit"

@@ -215,7 +215,8 @@ func TestRunNowReachesOnlyJobsOfThisProcess(t *testing.T) {
 	}
 	daily := 2 * time.Hour
 	wake, unregister := registerRunnable("by-hand", &daily)
-	if !RunNow("by-hand") || !RunNow("by-hand") || len(wake) != 1 {
+	first, second := RunNow("by-hand"), RunNow("by-hand")
+	if !first || !second || len(wake) != 1 {
 		t.Fatalf("%d runs waiting, want one", len(wake))
 	}
 	failed := &JobRun{ScheduledFor: at(25, 2, 0), StartedAt: at(25, 2, 0), Status: RunFailed, Attempts: 2}

@@ -29,7 +29,6 @@ function invalidateAfterPosting() {
   }
 }
 
-const NO_ROWS: ReadonlyMap<string, string> = new Map();
 const messageOf = (err: unknown, fallback: string) =>
   err instanceof Error && err.message ? err.message : fallback;
 
@@ -47,7 +46,7 @@ export function useOpeningBalances() {
   const [answer, setAnswer] = useState<OpeningBalances | null>(null);
   const [draft, setDraft] = useState<OpeningDraft | null>(null);
   const [baseline, setBaseline] = useState('');
-  const [rowProblems, setRowProblems] = useState(NO_ROWS);
+  const [rowProblems, setRowProblems] = useState<ReadonlyMap<string, string>>(() => new Map());
   const [general, setGeneral] = useState<readonly OpeningProblem[]>([]);
   const [busy, setBusy] = useState<OpeningBusy>(null);
   const [error, setError] = useState<string | null>(null);

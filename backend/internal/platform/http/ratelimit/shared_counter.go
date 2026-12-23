@@ -18,7 +18,7 @@ type sharedCounter struct {
 }
 
 func limitBy(policy string, limit int, window time.Duration, key httprate.KeyFunc) func(http.Handler) http.Handler {
-	return httprate.Limit(limit, window, httprate.WithKeyFuncs(key), httprate.WithLimitCounter(
+	return httprate.LimitBy(limit, window, key, httprate.WithLimitCounter(
 		&sharedCounter{LimitCounter: httprate.NewLocalLimitCounter(window), policy: policy, window: window},
 	))
 }

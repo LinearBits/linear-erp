@@ -33,11 +33,10 @@ var (
 // paper is a document being drawn from the top down: y is where the next line
 // goes, and a block that does not fit starts the next page.
 type paper struct {
-	doc  *Document
-	set  *typesetter
-	out  *pdfWriter
-	y    float64
-	fits float64
+	doc *Document
+	set *typesetter
+	out *pdfWriter
+	y   float64
 }
 
 // PDF renders the document on A4. The same document gives the same bytes.

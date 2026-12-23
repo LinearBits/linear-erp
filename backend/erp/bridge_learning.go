@@ -9,6 +9,7 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/LinearBits/linear-bits/shared/erpcontract"
+
 	trainingservice "github.com/LinearBits/linear-erp/internal/modules/training/service"
 	trainingtypes "github.com/LinearBits/linear-erp/internal/modules/training/types"
 	platformauth "github.com/LinearBits/linear-erp/internal/platform/authcore"

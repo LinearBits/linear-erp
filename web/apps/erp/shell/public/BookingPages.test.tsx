@@ -6,6 +6,9 @@ import type { BookingRequest, BookingVisit } from '@erp/platform/bookingApi';
 import { BookingGuestPage } from './BookingGuestPage';
 import { BookingVisitPage } from './BookingVisitPage';
 
+/** A page that was closed lets go of what it read a tick later. */
+const closed = () => new Promise((resolve) => setTimeout(resolve, 5));
+
 const api = vi.hoisted(() => ({
   fetchBookingPage: vi.fn(),
   fetchBookingTimes: vi.fn(),
@@ -115,6 +118,7 @@ it('says so when the page is not available or has no free time', async () => {
   open('/erp/book/abcdefghijkl');
   await screen.findByText(/No free times in these days/);
   cleanup();
+  await closed();
   api.fetchBookingPage.mockRejectedValue(new Error('This booking page is not available.'));
   open('/erp/book/abcdefghijkl');
   await screen.findByText('This booking page is not available.');

@@ -94,12 +94,9 @@ export function ruleOps(field: string, own: readonly ErpEntityField[]): readonly
   return [...is, ...FILLED_OPS];
 }
 
-let seq = 0;
-
 export function newRule(field = 'spent', own: readonly ErpEntityField[] = []): RuleDraft {
-  seq += 1;
   return {
-    key: `r${seq}`,
+    key: crypto.randomUUID(),
     field,
     op: ruleOps(field, own)[0]?.value ?? 'is',
     value: '',

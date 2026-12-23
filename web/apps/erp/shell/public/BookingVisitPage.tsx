@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { CalendarXIcon } from 'lucide-react';
 import { Btn, Chip, EmptyState, Skeleton } from '@linearbits/sdk/ui';
 import { ErpFormError } from '@erp/components/ErpFormError';
@@ -19,6 +19,7 @@ import {
   visitTime,
 } from './bookingParts';
 import { useCompanyPageTitle, usePageToken } from './CompanyPage';
+import { useGuestRead } from './useGuestRead';
 
 const STATUS = {
   booked: { label: 'Booked', tone: 'good' },
@@ -33,8 +34,12 @@ export function BookingVisitPage() {
 }
 
 function Visit({ token }: { readonly token: string }) {
-  const [visit, setVisit] = useState<BookingVisit | null>(null);
-  const [missing, setMissing] = useState<string | null>(null);
+  const {
+    data: visit,
+    error: failure,
+    put: setVisit,
+  } = useGuestRead(['booking', token], (signal) => fetchBookingVisit(token, signal));
+  const missing = failure ? bookingError(failure, 'This booking link is not valid.') : null;
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState('');
   const [moving, setMoving] = useState(false);
@@ -43,18 +48,6 @@ function Visit({ token }: { readonly token: string }) {
   const [busy, setBusy] = useState(false);
   const [refusals, setRefusals] = useState(0);
   useCompanyPageTitle('Your booking', visit?.company.name);
-
-  useEffect(() => {
-    const ctrl = new AbortController();
-    fetchBookingVisit(token, ctrl.signal)
-      .then((next) => {
-        if (!ctrl.signal.aborted) setVisit(next);
-      })
-      .catch((err: unknown) => {
-        if (!ctrl.signal.aborted) setMissing(bookingError(err, 'This booking link is not valid.'));
-      });
-    return () => ctrl.abort();
-  }, [token]);
 
   if (missing)
     return (

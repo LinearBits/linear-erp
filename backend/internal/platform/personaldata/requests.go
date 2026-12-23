@@ -290,7 +290,7 @@ func (s *Service) Get(ctx context.Context, id string) (Details, error) {
 		if request.Kind == KindExport && t.OnlyNamed {
 			continue
 		}
-		stays := "0"
+		var stays string
 		if t.Document != "" && request.Kind == KindErase && settings.KeepNamesYears > 0 {
 			stays = "count(*) FILTER (WHERE " + t.documentDay() + " > $4)"
 		} else {

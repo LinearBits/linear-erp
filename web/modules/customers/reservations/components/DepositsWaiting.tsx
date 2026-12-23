@@ -14,7 +14,6 @@ import { DepositPanel } from './DepositPanel';
 import { InspectorBlock } from './InspectorBlock';
 
 const SHOWN = 10;
-const NO_REFS: ReadonlyMap<string, string> = new Map();
 
 /** Deposits still held for guests who cancelled or did not come: return or keep each. */
 export function DepositsWaiting({ onChanged }: { readonly onChanged: () => void }) {
@@ -64,7 +63,7 @@ export function DepositsWaiting({ onChanged }: { readonly onChanged: () => void 
                   )}
                 >
                   <span className="min-w-0 flex-1 truncate">
-                    {guestName(record, NO_REFS)}
+                    {guestName(record, new Map())}
                     <span className={cn(chromeText.xs, 'text-ink3')}>
                       {` · ${dayMediumLabel(dayOfInstant(record['reservation_time']) ?? '')} · party of ${partySize(record)}`}
                     </span>
@@ -84,7 +83,7 @@ export function DepositsWaiting({ onChanged }: { readonly onChanged: () => void 
       <Sheet
         open={open !== null}
         onClose={() => setOpen(null)}
-        title={open ? guestName(open, NO_REFS) : 'Reservation'}
+        title={open ? guestName(open, new Map()) : 'Reservation'}
         subtitle="Deposit"
       >
         {open?.id && <DepositPanel key={open.id} recordId={open.id} onChanged={onChanged} />}

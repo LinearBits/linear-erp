@@ -1,20 +1,16 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { LogOutIcon } from 'lucide-react';
 import { Btn, EmptyState, Skeleton } from '@linearbits/sdk/ui';
 import { ErpApiError } from '@erp-platform/api/http';
 import { ErpFormError } from '@erp/components/ErpFormError';
 import { Segments } from '@erp/components/Segments';
-import {
-  fetchMyPage,
-  leaveMyPage,
-  type CustomerPageView,
-  type PaperOf,
-} from '@erp/platform/customerPageApi';
+import { fetchMyPage, leaveMyPage, type PaperOf } from '@erp/platform/customerPageApi';
 import { CompanyPage, CompanyPanel, useCompanyPageTitle } from './CompanyPage';
 import { MyDocument, MyTicket } from './CustomerVisitRecord';
 import { PaperList, PointsPanel, TicketList } from './CustomerVisitLists';
 import { said } from './DocumentView';
+import { useGuestRead } from './useGuestRead';
 
 type Part = 'invoices' | 'orders' | 'purchases' | 'points' | 'tickets';
 
@@ -40,29 +36,21 @@ export function CustomerVisit({
   readonly onEnd: (why: string) => void;
 }) {
   const [params, setParams] = useSearchParams();
-  const [page, setPage] = useState<CustomerPageView | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [attempt, setAttempt] = useState(0);
-  const reload = useCallback(() => setAttempt((n) => n + 1), []);
+  const {
+    data: page,
+    error: failure,
+    retry,
+  } = useGuestRead(['customer-page', session], (signal) => fetchMyPage(session, signal));
+  const over = failure instanceof ErpApiError && failure.status === 404;
+  const error = failure && !over ? said(failure, 'Your page could not be read.') : null;
+  const latest = useRef({ retry, onEnd });
+  latest.current = { retry, onEnd };
+  const reload = useCallback(() => latest.current.retry(), []);
   useCompanyPageTitle('Your page', page?.company.name);
 
   useEffect(() => {
-    const ctrl = new AbortController();
-    setError(null);
-    fetchMyPage(session, ctrl.signal)
-      .then((next) => {
-        if (!ctrl.signal.aborted) setPage(next);
-      })
-      .catch((err: unknown) => {
-        if (ctrl.signal.aborted) return;
-        const why = said(err, 'Your page could not be read.');
-        if (err instanceof ErpApiError && err.status === 404) onEnd(why);
-        else setError(why);
-      });
-    return () => ctrl.abort();
-    // onEnd is new on every render of the page around this one.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [session, attempt]);
+    if (over) latest.current.onEnd(said(failure, 'Your page could not be read.'));
+  }, [over, failure]);
 
   // Nothing stays on screen once the visit is over.
   const endsAt = page?.ends_at;

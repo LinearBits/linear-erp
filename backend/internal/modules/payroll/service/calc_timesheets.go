@@ -128,7 +128,7 @@ func approvedTimesheetHours(
 					continue
 				}
 				// A salary already pays the day, but for its overtime.
-				if !isHourly(payOn(employee, entry.day)) && !(salaried && overtimeEligible(employee) && settings.SalariedOvertime(entry.day)) {
+				if !isHourly(payOn(employee, entry.day)) && (!salaried || !overtimeEligible(employee) || !settings.SalariedOvertime(entry.day)) {
 					continue
 				}
 				days := unpaid

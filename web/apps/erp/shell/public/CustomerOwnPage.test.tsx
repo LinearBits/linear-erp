@@ -6,6 +6,9 @@ import { ErpApiError } from '@erp-platform/api/http';
 import type { CustomerPageView } from '@erp/platform/customerPageApi';
 import { CustomerOwnPage } from './CustomerOwnPage';
 
+/** A page that was closed lets go of what it read a tick later. */
+const closed = () => new Promise((resolve) => setTimeout(resolve, 5));
+
 const api = vi.hoisted(() => ({
   fetchCustomerWelcome: vi.fn(),
   askForMyPage: vi.fn(),
@@ -124,6 +127,7 @@ it('says when nothing could be sent, and when the page is closed', async () => {
   fireEvent.click(screen.getByRole('button', { name: 'Email me my link' }));
   expect(await screen.findByText('Too many requests.')).toBeTruthy();
   view.unmount();
+  await closed();
 
   api.fetchCustomerWelcome.mockRejectedValue(gone('This page is not available.'));
   open('/erp/my/shop');
@@ -239,6 +243,7 @@ it('tells a missing document from a visit that ended', async () => {
   await waitFor(() => expect(api.fetchMyPage).toHaveBeenCalledTimes(2));
   expect(screen.getByRole('button', { name: 'Back' })).toBeTruthy();
   view.unmount();
+  await closed();
 
   api.fetchMyPage.mockReset();
   api.fetchMyPage.mockResolvedValueOnce(page).mockRejectedValue(gone('Your visit has ended.'));

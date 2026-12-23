@@ -31,6 +31,7 @@ import {
   visitTime,
 } from './bookingParts';
 import { useCompanyPageTitle } from './CompanyPage';
+import { useGuestRead } from './useGuestRead';
 
 export function BookingGuestPage() {
   const { link = '' } = useParams();
@@ -38,23 +39,12 @@ export function BookingGuestPage() {
 }
 
 function BookingDesk({ link }: { readonly link: string }) {
-  const [page, setPage] = useState<PublicBookingPage | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const { data: page, error: failure } = useGuestRead(['booking-page', link], (signal) =>
+    fetchBookingPage(link, signal),
+  );
+  const error = failure ? bookingError(failure, 'This booking page is not available.') : null;
   const [booked, setBooked] = useState<BookingVisit | null>(null);
   useCompanyPageTitle('Book online', page?.company.name);
-
-  useEffect(() => {
-    const ctrl = new AbortController();
-    fetchBookingPage(link, ctrl.signal)
-      .then((next) => {
-        if (!ctrl.signal.aborted) setPage(next);
-      })
-      .catch((err: unknown) => {
-        if (!ctrl.signal.aborted)
-          setError(bookingError(err, 'This booking page is not available.'));
-      });
-    return () => ctrl.abort();
-  }, [link]);
 
   if (error)
     return (

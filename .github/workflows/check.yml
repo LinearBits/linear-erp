@@ -16,6 +16,8 @@ jobs:
         with:
           path: linear-erp
           persist-credentials: false
+          # The base of a pull request too: golangci-lint compares against it.
+          fetch-depth: 2
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           repository: LinearBits/linear-bits
@@ -42,8 +44,9 @@ jobs:
         uses: golangci/golangci-lint-action@9fae48acfc02a90574d7c304a1758ef9895495fa # v7
         with:
           working-directory: linear-erp/backend
-          only-new-issues: true
-          args: --config .golangci.yml
+          # Not `only-new-issues`: GitHub serves no diff of more than 300 files, and
+          # the action then reports every old issue as new.
+          args: --config .golangci.yml --new-from-rev=HEAD^1
 
   # The tests behind the `integration` build tag, on PostgreSQL 18, once for each
   # table layout ERP_SUITE_SCHEMAS allows. A test that skips for want of a
