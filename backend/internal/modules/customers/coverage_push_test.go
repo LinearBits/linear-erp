@@ -8,7 +8,6 @@ import (
 	"github.com/LinearBits/linear-erp/internal/domain/events"
 	"github.com/LinearBits/linear-erp/internal/modules/customers/service"
 	"github.com/LinearBits/linear-erp/internal/platform/crud"
-	"github.com/LinearBits/linear-erp/internal/platform/extensions"
 	"github.com/LinearBits/linear-erp/internal/platform/functions"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
 	"github.com/LinearBits/linear-erp/internal/platform/pluginkit"
@@ -21,9 +20,6 @@ type stubModuleServices struct{}
 func (stubModuleServices) RegisterExtension(string, any)   {}
 func (stubModuleServices) GetExtension(string) (any, bool) { return nil, false }
 func (stubModuleServices) GetServiceRegistry() any         { return nil }
-func (stubModuleServices) GetExtensionRegistry() extensions.Registry {
-	return extensions.NewRegistry()
-}
 
 func TestCustomersModuleManifestAndHooks(t *testing.T) {
 	t.Parallel()

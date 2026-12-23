@@ -14,7 +14,9 @@ import type { ErpRecord } from '@erp/kit/entity';
 import { formatMoney } from '@erp/kit/format';
 import { createEntity, updateEntity } from '@erp-platform/api/client';
 import { invalidateErpResources } from '@erp-platform/api/useErpResource';
+import { useCustomFieldDraft } from '@erp/hooks/useCustomFieldDraft';
 import { useErpCan } from '@erp/hooks/useErpSession';
+import { CustomFieldInputs } from '@erp/components/CustomFields';
 import { FieldInput } from '@erp/components/EntityForm';
 import { ErpFormError } from '@erp/components/ErpFormError';
 import { ErpColumns, ErpSection, ErpStack } from '@erp/components/PageKit';
@@ -102,7 +104,9 @@ export function ComposerForm({
   });
   const subtotal = draft.lines.reduce((sum, line) => sum + lineAmount(line), 0);
   const discount = Math.max(0, Number(draft.discount) || 0);
-  const dirty = draftSignature(draft) !== saved;
+  // On a saved document these are edited on its own page.
+  const custom = useCustomFieldDraft(kind, { start: start.custom ?? {} });
+  const dirty = draftSignature(draft) !== saved || (!editing && custom.dirty);
   useUnsavedChanges(dirty);
   const missing = missingFrom(kind, draft);
   const reason = missing
@@ -128,7 +132,7 @@ export function ComposerForm({
             updatePayload(kind, start, draft),
             text(editing['updated_at']) || undefined,
           )
-        : await createEntity(kind, createPayload(kind, draft));
+        : await createEntity(kind, { ...createPayload(kind, draft), ...custom.values() });
       invalidateErpResources(`entity:${kind}`);
       toast.push(`${label} ${editing ? 'saved' : 'created'}`, 'success');
       const id = text(record?.id) || text(editing?.id);
@@ -139,6 +143,7 @@ export function ComposerForm({
       const fresh = { ...emptyDraft(currency), customerId: draft.customerId };
       setDraft(fresh);
       setSaved(draftSignature(fresh));
+      custom.reset();
     } catch (err) {
       if ((err as { status?: unknown } | null)?.status === 412) setOutdated(true);
       else setError(errorText(err, `Could not ${editing ? 'save' : 'create'} the ${noun}.`));
@@ -256,6 +261,7 @@ export function ComposerForm({
                 </Field>
               ))}
             </ErpSection>
+            {!editing && <CustomFieldInputs custom={custom} />}
             <ComposerLines
               model={model}
               requiresProduct={hasProductLines(kind)}
@@ -331,6 +337,7 @@ export function ComposerForm({
         saveDisabled={blocked}
         onDiscard={() => {
           setDraft(start);
+          custom.reset();
           setError(null);
         }}
         onSave={() => {

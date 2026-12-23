@@ -193,6 +193,21 @@ A module never imports another module. When Sales needs stock, it asks for the i
 
 Kernel routes and modules that opt in with `MountAtRoot` are served at `/api/v1/<path>`. Others are served under `/api/v1/plugins/<id>`.
 
+### Record extensions
+
+A module can act on another module's record without either knowing the other. [`internal/platform/extensions`](../backend/internal/platform/extensions) has two points:
+
+| Point | When it runs | What it can do |
+| --- | --- | --- |
+| `before` | Inside the write's transaction, after the record's own module has checked it | Refuse the write. It cannot change the values. |
+| `after` | Once the write has committed | React. A failure is logged and the record stays saved. |
+
+- The manifest names the records and points with `Extends`, so the declaration can be checked: the server does not start when a module's hooks and its manifest differ, and `make backend-arch` refuses an entity that no module owns.
+- Hooks run only for tenants that have the module on, in module order, with five seconds each. A `before` hook that breaks or runs out of time refuses the write, because the check it stands for was not made.
+- They run for writes through the entity services: screens, the API, imports and bulk edits. A module function that writes its own tables with SQL passes no hook. Follow its event for that, and for any work that must not be lost: the outbox repeats an event, nothing repeats a hook.
+
+On the web, `recordExtensions` in a module's manifest adds a panel, a tab or an action to another module's record pages ([guide](../web/apps/erp/README.md#extending-another-modules-records)). Loyalty uses both sides: it shows a customer's points on their page, can give new customers welcome points, and can keep a customer with points left from being archived.
+
 ### HTTP surface
 
 Most screens use two generic endpoints rather than one route per action:
@@ -205,6 +220,19 @@ Most screens use two generic endpoints rather than one route per action:
 | `/api/v1/ws` | Live updates over a WebSocket. |
 
 Writes accept an `Idempotency-Key` header so a retried request is not applied twice. The answers are kept for a day in Redis, or in Postgres (`http_idempotency_keys`) without it. A `Payment` also accepts `idempotency_key` in its body, which records it once however late it is sent again. The OpenAPI description is [`backend/docs/swagger/swagger.json`](../backend/docs/swagger), and [`backend/docs/entity-schemas.json`](../backend/docs/entity-schemas.json) lists every entity's fields.
+
+### Custom fields
+
+A company adds its own fields to customers, suppliers, products, employees, sales and purchase orders, invoices, projects and assets under **Settings**, then **Your own fields**. [`internal/platform/customfields`](../backend/internal/platform/customfields) holds the rules; the `system` module holds the functions that manage them (`customfield:manage`).
+
+- A definition is a row of `custom_field_definitions`, for one company or for all of the workspace's. Its type is text, number, date, yes/no or choice. The type, the record type and the key do not change once it is added, because the values depend on them.
+- Values are in the record's `custom_fields` column (JSON), written as `{"custom_fields": {"delivery_area": "North"}}`. A write names only the values it changes; `null` empties one. The entity repository checks them, so forms, imports, bulk changes and functions all obey the same rules.
+- Lists filter and sort on `custom_fields.<key>`. The key must belong to a definition and is bound as a parameter, like the value.
+- A role rule on `custom_fields.<key>`, or on `custom_fields` for all of them, hides a field or makes it read only. Portal customers never see them, and outgoing webhooks leave out an employee's.
+- A required field is asked for wherever the fields are shown and in imports. A record made without them, such as a quick customer at the till, is still saved.
+- A field is retired, not deleted: records keep their values, the data export still includes them, and the field can be brought back.
+
+`Invoice` rows are both sales invoices and supplier bills, so a field on invoices is on both.
 
 ### Background jobs
 

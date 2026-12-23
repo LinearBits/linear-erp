@@ -95,8 +95,6 @@ func wireModuleServicesWithOptions(
 	pluginRegistry := pluginkit.DefaultRegistry()
 	crudPort := crud.NewCRUDPort(entityRepo)
 
-	extRegistry := extensions.NewRegistry()
-
 	var handoffStore any
 	if !opts.Embedded {
 		handoffStore = platformauth.NewHandoffCodeStore(rdb)
@@ -120,7 +118,6 @@ func wireModuleServicesWithOptions(
 		Registry:     registry,
 		CRUD:         crudPort,
 		EntityCRUD:   crudRegistry.Binder(),
-		Extensions:   extRegistry,
 	}
 	deps.CompanyAccess = queries
 	deps.TenantSecurity = erpsecurity.NewStore(rwPool)
@@ -153,13 +150,15 @@ func wireModuleServicesWithOptions(
 		return ok, nil
 	}
 
+	deps.Extensions = extensions.NewRegistry(deps.PluginEnabled)
+	crudRegistry.SetExtensions(deps.Extensions)
+
 	ms := &ModuleServices{
-		Deps:              deps,
-		ServiceRegistry:   registry,
-		CRUDRegistry:      crudRegistry,
-		EntityRegistry:    entityRegistry,
-		PluginRegistry:    pluginRegistry,
-		ExtensionRegistry: extRegistry,
+		Deps:            deps,
+		ServiceRegistry: registry,
+		CRUDRegistry:    crudRegistry,
+		EntityRegistry:  entityRegistry,
+		PluginRegistry:  pluginRegistry,
 	}
 	ms.Plugins = pluginHost
 	ms.PluginEnabled = pluginEnabled

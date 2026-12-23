@@ -112,6 +112,9 @@ func (r *PostgresEntityRepository) prepareUpdate(ctx context.Context, entity, id
 		delete(payload, "version")
 	}
 	w := &entityWrite{entity: entity, entityKey: entityKey, table: table, id: id, version: expectedVersion}
+	if err := r.checkCustomValues(ctx, entityKey, payload, false); err != nil {
+		return nil, err
+	}
 	if len(payload) == 0 && expectedVersion == nil {
 		return w, nil
 	}
@@ -136,7 +139,7 @@ func (r *PostgresEntityRepository) prepareUpdate(ctx context.Context, entity, id
 	assignments := make([]string, 0, len(keys)+1)
 	args := make([]any, 0, len(keys)+2)
 	for idx, k := range keys {
-		assignments = append(assignments, fmt.Sprintf("%s = $%d", k, idx+1))
+		assignments = append(assignments, assignColumn(k, idx+1))
 		args = append(args, coerceWholeNumber(payload[k]))
 	}
 	allowSoftRestore := payloadAllowsSoftRestore(payload, keys)
@@ -219,6 +222,12 @@ func (r *PostgresEntityRepository) UpdateMany(
 		patch[k] = v
 	}
 	typedrepo.DropPayloadColumns(patch, "id", "tenant_id", "company_id")
+	if err := r.checkCustomValues(ctx, entityKey, patch, false); err != nil {
+		return 0, err
+	}
+	if len(patch) == 0 {
+		return 0, nil
+	}
 	r.applyWriteDefaults(ctx, table, entityKey, patch, false)
 
 	if unknown := r.unknownPayloadColumns(ctx, table, patch); len(unknown) > 0 {
@@ -267,7 +276,7 @@ func (r *PostgresEntityRepository) execUpdateManyChunk(
 	args := make([]any, 0, len(keys)+4)
 	for _, k := range keys {
 		args = append(args, patch[k])
-		assignments = append(assignments, fmt.Sprintf("%s = $%d", k, len(args)))
+		assignments = append(assignments, assignColumn(k, len(args)))
 	}
 	args = append(args, ids)
 	where := fmt.Sprintf("id = ANY($%d::text[])", len(args))

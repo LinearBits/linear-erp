@@ -24,6 +24,9 @@ const MODULE_KEYS = [
   'access',
 ];
 
+/** The rows below carry the first two; record pages read `recordExtensions` from the module itself. */
+const DRAWN_ELSEWHERE = ['pages', 'entities', 'recordExtensions'];
+
 const pick = (source, keys) =>
   Object.fromEntries(
     keys.filter((key) => source[key] !== undefined).map((key) => [key, source[key]]),
@@ -34,9 +37,9 @@ const undeclared = (source, keys) =>
 
 /** Throws when a module or page declares something the menu has no place for, so nothing is dropped. */
 export function menuOf(module) {
-  const { pages, entities, ...rest } = module;
+  const { pages, entities } = module;
   const unknown = [
-    ...undeclared(rest, MODULE_KEYS),
+    ...undeclared(module, [...MODULE_KEYS, ...DRAWN_ELSEWHERE]),
     ...(pages ?? []).flatMap((page) =>
       undeclared(page, [...ERP_PAGE_MENU_KEYS, 'load']).map((key) => `page ${key}`),
     ),

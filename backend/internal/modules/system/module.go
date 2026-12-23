@@ -60,6 +60,7 @@ func (m *SystemModule) RegisterFunctions(registry any) {
 	reg := functions.MustRegistry(registry, "system")
 	service.RegisterFunctions(reg, m.svc)
 	service.RegisterModuleSettingsFunctions(reg, pluginkit.AuthorizationFromRegistry(m.deps.Registry), m.deps.TxMgr)
+	service.RegisterCustomFieldFunctions(reg, m.deps.DB, pluginkit.AuthorizationFromRegistry(m.deps.Registry))
 	service.RegisterPendingApprovals(reg, pluginkit.AuthorizationFromRegistry(m.deps.Registry), m.deps.TxMgr, m.deps.CRUD)
 }
 

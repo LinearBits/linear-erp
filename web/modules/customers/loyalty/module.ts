@@ -1,4 +1,4 @@
-import { Award, LayoutDashboard } from 'lucide-react';
+import { Award, HistoryIcon, LayoutDashboard } from 'lucide-react';
 import { saveStatus } from '@erp/components/entityActions';
 import { defineEntitySurface } from '@erp/kit/entity';
 import { defineModule } from '@linearbits/sdk';
@@ -16,6 +16,8 @@ const ACCOUNT_STATUSES = [
  * Balances move only through the ledger, which checkout, voids, and returns
  * write; neither is editable here. The hub sums the ledger and the accounts.
  * Memberships and gift cards are their own modules (their own backend codes).
+ * A customer's page shows their points through `recordExtensions`; the
+ * customers module does not know this one.
  */
 export default defineModule({
   id: 'loyalty',
@@ -32,6 +34,35 @@ export default defineModule({
       permission: 'loyalty_accounts:view',
       icon: LayoutDashboard,
       load: () => import('./pages/LoyaltyHubPage'),
+    },
+  ],
+  recordExtensions: [
+    {
+      id: 'points',
+      slot: 'panel',
+      entity: 'Customer',
+      title: 'Loyalty',
+      icon: Award,
+      permission: 'loyalty_accounts:view',
+      load: () => import('./components/CustomerPointsPanel'),
+    },
+    {
+      id: 'history',
+      slot: 'tab',
+      entity: 'Customer',
+      title: 'Points history',
+      icon: HistoryIcon,
+      permission: 'loyalty_ledgers:view',
+      load: () => import('./components/CustomerPointsHistory'),
+    },
+    {
+      id: 'adjust',
+      slot: 'action',
+      entity: 'Customer',
+      title: 'Adjust points',
+      icon: Award,
+      permission: 'loyalty:edit',
+      load: () => import('./components/CustomerPointsAdjust'),
     },
   ],
   entities: [
@@ -156,6 +187,22 @@ export default defineModule({
           column: true,
           defaultValue: 'active',
           options: PROGRAM_STATUSES,
+        },
+        {
+          key: 'welcome_points',
+          label: 'Welcome points',
+          type: 'number',
+          column: false,
+          defaultValue: 0,
+          hint: 'Every customer added while this program is active gets these once, imported ones too. 0 gives none.',
+        },
+        {
+          key: 'block_archive_with_points',
+          label: 'Keep customers who still have points',
+          type: 'boolean',
+          column: false,
+          defaultValue: false,
+          hint: 'A customer cannot be archived or deleted until their points are used or taken back.',
         },
         { key: 'created_at', label: 'Created', type: 'date', column: true, readOnly: true },
       ],

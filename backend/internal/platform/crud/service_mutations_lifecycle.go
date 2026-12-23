@@ -8,6 +8,7 @@ import (
 	"github.com/LinearBits/linear-erp/internal/platform/db"
 	"github.com/LinearBits/linear-erp/internal/platform/entitypolicy"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
+	"github.com/LinearBits/linear-erp/internal/platform/extensions"
 	"github.com/LinearBits/linear-erp/internal/platform/logging"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 )
@@ -54,6 +55,12 @@ func (s *CRUDService) Void(ctx context.Context, id string) (map[string]any, erro
 	})
 }
 
+var lifecycleOperations = map[string]extensions.Operation{
+	LifecycleArchive: extensions.Archive,
+	LifecycleRestore: extensions.Restore,
+	LifecycleVoid:    extensions.Void,
+}
+
 // applyLifecycle runs one archive, restore or void in a transaction: the
 // repository write, the entity's AfterLifecycle hook, then the event.
 func (s *CRUDService) applyLifecycle(
@@ -64,8 +71,12 @@ func (s *CRUDService) applyLifecycle(
 ) (map[string]any, error) {
 	ctx = logging.WithOperation(ctx, s.cfg.Module, strings.ToUpper(action[:1])+action[1:]+s.cfg.EntityName)
 	var result map[string]any
+	extension := extensions.Write{Entity: s.cfg.EntityName, Operation: lifecycleOperations[action], ID: id}
 	err := s.withTx(ctx, func(txCtx context.Context, _ db.Tx) error {
-		var err error
+		err := s.extensions.Before(txCtx, extension)
+		if err != nil {
+			return err
+		}
 		result, err = write(txCtx)
 		if err != nil {
 			return err
@@ -75,6 +86,7 @@ func (s *CRUDService) applyLifecycle(
 				return err
 			}
 		}
+		s.extendAfterCommit(txCtx, extension)
 		scope := tenant.FromContext(txCtx)
 		return s.publishEvent(txCtx, eventType, scope.TenantID, scope.CompanyID, id, result)
 	})

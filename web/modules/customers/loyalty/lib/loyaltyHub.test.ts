@@ -5,16 +5,19 @@ import {
   adjustPath,
   awardedPerDay,
   bySource,
+  customerPoints,
   draftChanged,
   errorText,
   isActiveAccount,
   isTakeBack,
   isVoided,
+  ledgerSource,
   newAdjustKey,
   outstandingPoints,
   pointValueOf,
   recentEntries,
   rewardRate,
+  signedPoints,
   summarizeLedger,
   tierLadder,
   tierMix,
@@ -168,6 +171,26 @@ describe('tiers and adjustments', () => {
     ]);
   });
 
+  it('names where points came from and which way they moved', () => {
+    expect(ledgerSource({ reference_type: 'WELCOME' })).toBe('Welcome points');
+    expect(ledgerSource({ reference_type: 'service_recovery' })).toBe('Service recovery');
+    expect(ledgerSource({})).toBe('Other');
+    expect([signedPoints(50), signedPoints(-20), signedPoints(0)]).toEqual(['+50', '−20', '0']);
+  });
+
+  it('reads a points account, and none from an answer without a balance', () => {
+    expect(customerPoints({ total_points: '80', total_earned: 100, tier: 'Gold' })).toEqual({
+      balance: 80,
+      earned: 100,
+      redeemed: 0,
+      tier: 'Gold',
+      status: 'active',
+      joinedAt: '',
+    });
+    expect(customerPoints({ customer_id: 'c1' })).toBeNull();
+    expect(customerPoints(null)).toBeNull();
+  });
+
   it('builds the adjustment body and refuses reserved or impossible ones', () => {
     expect(
       adjustBody({
@@ -209,6 +232,9 @@ describe('tiers and adjustments', () => {
         balance: null,
         key: 'k1',
       }).ok,
+    ).toBe(false);
+    expect(
+      adjustBody({ ...adjustDraft('c'), reason: 'welcome', balance: null, key: 'k1' }).ok,
     ).toBe(false);
     expect(
       adjustBody({

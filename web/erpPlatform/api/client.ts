@@ -1,4 +1,11 @@
 import type { EntityRecord, PermissionMap } from '@linearbits/sdk';
+import {
+  customFieldColumns,
+  gatherCustomFields,
+  readCustomFields,
+  spreadCustomFields,
+  type ErpCustomField,
+} from './customFields';
 import { ErpApiError, sendForm, sendJson, unwrapData, type HttpOptions } from './http';
 import { keptFunction, keptRead } from './terminalReads';
 import {
@@ -204,7 +211,7 @@ function listBody(params: EntityListParams, page: number, size: number) {
     sort: params.sort || undefined,
     q: params.q?.trim() || undefined,
     search_fields: params.searchFields?.length ? params.searchFields : undefined,
-    fields: params.fields?.length ? params.fields : undefined,
+    fields: params.fields?.length ? customFieldColumns(params.fields) : undefined,
     ...(params.groupBy ? { group_by: params.groupBy, include_items: false } : {}),
     count_mode: params.countMode ?? 'exact',
     response_mode: 'paginated',
@@ -246,7 +253,7 @@ function readEntityPage(payload: unknown, page: number, size: number): EntityPag
       'invalid_response',
     );
   }
-  const records = items as EntityRecord[];
+  const records = (items as EntityRecord[]).map(spreadCustomFields);
   const servedPage = typeof meta?.['page'] === 'number' ? meta['page'] : page;
   const servedSize = typeof meta?.['size'] === 'number' ? meta['size'] : size;
   let total = records.length;
@@ -341,7 +348,7 @@ async function fetchEntityChunk(
     body: {
       filters: { id: { $in: ids }, include_archived: true },
       size: ids.length,
-      fields: fields?.length ? fields : undefined,
+      fields: fields?.length ? customFieldColumns(fields) : undefined,
       response_mode: 'array',
     },
     signal,
@@ -385,8 +392,10 @@ export async function getEntity(
   id: string,
   signal?: AbortSignal,
 ): Promise<EntityRecord> {
-  return unwrapData<EntityRecord>(
-    await erpRequest(`${entityPath(entity)}/${encodeURIComponent(id)}`, { signal }),
+  return spreadCustomFields(
+    unwrapData<EntityRecord>(
+      await erpRequest(`${entityPath(entity)}/${encodeURIComponent(id)}`, { signal }),
+    ),
   );
 }
 
@@ -396,8 +405,14 @@ export async function createEntity(
   record: Record<string, unknown>,
   idempotencyKey?: string,
 ): Promise<EntityRecord> {
-  return unwrapData<EntityRecord>(
-    await erpRequest(entityPath(entity), { method: 'POST', body: record, idempotencyKey }),
+  return spreadCustomFields(
+    unwrapData<EntityRecord>(
+      await erpRequest(entityPath(entity), {
+        method: 'POST',
+        body: gatherCustomFields(record),
+        idempotencyKey,
+      }),
+    ),
   );
 }
 
@@ -407,11 +422,14 @@ export async function updateEntity(
   record: Record<string, unknown>,
   expectedUpdatedAt?: string | undefined,
 ): Promise<EntityRecord> {
-  return unwrapData<EntityRecord>(
-    await erpRequest(`${entityPath(entity)}/${encodeURIComponent(id)}`, {
-      method: 'PUT',
-      body: expectedUpdatedAt ? { ...record, __if_updated_at: expectedUpdatedAt } : record,
-    }),
+  const body = gatherCustomFields(record);
+  return spreadCustomFields(
+    unwrapData<EntityRecord>(
+      await erpRequest(`${entityPath(entity)}/${encodeURIComponent(id)}`, {
+        method: 'PUT',
+        body: expectedUpdatedAt ? { ...body, __if_updated_at: expectedUpdatedAt } : body,
+      }),
+    ),
   );
 }
 
@@ -485,6 +503,8 @@ export interface ErpBootstrap {
   readonly hiddenFields?: Readonly<Record<string, readonly string[]>> | undefined;
   /** Fields they show and do not let change, by record type. */
   readonly readOnlyFields?: Readonly<Record<string, readonly string[]>> | undefined;
+  /** The company's own fields in use, of every record type, in order. */
+  readonly customFields?: readonly ErpCustomField[] | undefined;
   /** `linearbits` when the LinearBits session signs people in; `erp` on a standalone ERP. */
   readonly authMode?: string | undefined;
 }
@@ -569,6 +589,7 @@ export async function fetchErpBootstrap(signal?: AbortSignal): Promise<ErpBootst
     roles: bootstrapRoles(raw?.['roles']),
     hiddenFields: bootstrapFields(raw?.['hiddenFields']),
     readOnlyFields: bootstrapFields(raw?.['readOnlyFields']),
+    customFields: readCustomFields(raw?.['customFields']),
     authMode: asText(raw?.['authMode']),
   };
 }

@@ -36,7 +36,7 @@ type awardRequest struct {
 // reversed as if the sale had moved it.
 func rejectReservedReference(referenceType string) error {
 	switch strings.ToLower(strings.TrimSpace(referenceType)) {
-	case "sale", "return", "loyalty_reward":
+	case "sale", "return", "loyalty_reward", "welcome":
 		return apperr.BadRequest("reference_type " + referenceType + " is reserved for automatic loyalty postings")
 	}
 	return nil

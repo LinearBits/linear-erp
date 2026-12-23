@@ -68,6 +68,7 @@ func wireApplicationBootCoreWithOptions(cfg platformcfg.Config, infra *Infra, op
 
 	configureRepositoryLogging(cfg, db)
 	entityRepo := repository.NewPostgresEntityRepository(dbpkg.NewReadWritePool(dbPool, readPool))
+	entityRepo.SetCreateAccess(platformauth.MayCreateWith)
 	queries := dbgen.New(dbPool)
 	platformHandler := platformhttp.NewPlatformHandler(repository.NewTenantDirectory(queries))
 	txMgr := typedrepo.NewTxManager(dbPool)

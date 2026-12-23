@@ -15,6 +15,7 @@ import { Segments } from '@erp/components/Segments';
 import { KpiStripSkeleton } from '@erp/components/CommerceBlocks';
 import { LoadFailed } from '@erp/components/HubParts';
 import { useBackendModuleOn } from '@erp/components/ErpRegistry';
+import { RecordActions, RecordTab, useRecordTabs } from '@erp/components/RecordExtensions';
 import { useUnsavedChanges } from '@erp/components/UnsavedChanges';
 import { RecordAutomationsButton } from '@erp/components/EntityAutomations';
 import { ActivityTimeline } from '../components/ActivityTimeline';
@@ -29,7 +30,7 @@ import { text } from '../lib/customer360';
 
 type Tab = 'overview' | 'activity' | DocumentKind | 'interactions';
 
-const DOCUMENT_KINDS: readonly Tab[] = [
+const DOCUMENT_KINDS: readonly string[] = [
   'orders',
   'invoices',
   'quotations',
@@ -37,7 +38,7 @@ const DOCUMENT_KINDS: readonly Tab[] = [
   'tickets',
 ] satisfies DocumentKind[];
 
-const isDocumentTab = (tab: Tab): tab is DocumentKind => DOCUMENT_KINDS.includes(tab);
+const isDocumentTab = (tab: string): tab is DocumentKind => DOCUMENT_KINDS.includes(tab);
 
 /** A count of one kind of the customer's records (`size: 1`, the total is what matters). */
 function useCount(entity: string, filter: Record<string, unknown>, enabled: boolean) {
@@ -119,8 +120,9 @@ function Profile({ id }: { readonly id: string }) {
   );
 
   const ticketsOn = on('tickets') && can('tickets:view');
+  const addedTabs = useRecordTabs('Customer');
   const tabs = useMemo(() => {
-    const list: { value: Tab; label: string }[] = [
+    const list: { value: Tab | string; label: string }[] = [
       { value: 'overview', label: 'Overview' },
       { value: 'activity', label: 'Activity' },
     ];
@@ -129,11 +131,11 @@ function Profile({ id }: { readonly id: string }) {
     if (can('quotations:view')) list.push({ value: 'quotations', label: 'Quotations' });
     if (on('pos') && can('sales:view')) list.push({ value: 'sales', label: 'Till sales' });
     if (ticketsOn) list.push({ value: 'tickets', label: 'Tickets' });
-    list.push({ value: 'interactions', label: 'Interactions' });
+    list.push({ value: 'interactions', label: 'Interactions' }, ...addedTabs);
     return list;
-  }, [can, on, ticketsOn]);
+  }, [can, on, ticketsOn, addedTabs]);
   const tabValues = useMemo(() => tabs.map((t) => t.value), [tabs]);
-  const [tab, writeTab] = useQueryParam<Tab>('tab', 'overview', { allowed: tabValues });
+  const [tab, writeTab] = useQueryParam<string>('tab', 'overview', { allowed: tabValues });
   const [drafting, setDrafting] = useState(false);
   const { guard, prompt } = useUnsavedChanges(drafting, {
     title: 'Discard this interaction?',
@@ -188,7 +190,7 @@ function Profile({ id }: { readonly id: string }) {
         .join(' · ')
     : undefined;
 
-  const setTab = (next: Tab) => {
+  const setTab = (next: string) => {
     if (next !== tab) guard(() => writeTab(next, { push: true, resets: ['show'] }));
   };
   const refresh = () => {
@@ -220,6 +222,7 @@ function Profile({ id }: { readonly id: string }) {
               record={record}
             />
           )}
+          {record && <RecordActions entity="Customer" record={record} onChanged={refresh} />}
           {can('customers:edit') && (
             <>
               <BalanceActions customerId={id} name={name} record={record} onPosted={refresh} />
@@ -280,12 +283,7 @@ function Profile({ id }: { readonly id: string }) {
             label="Profile navigation"
             sticky
             start={
-              <Segments<Tab>
-                label="Profile sections"
-                value={tab}
-                onChange={setTab}
-                options={tabs}
-              />
+              <Segments label="Profile sections" value={tab} onChange={setTab} options={tabs} />
             }
           />
 
@@ -293,8 +291,8 @@ function Profile({ id }: { readonly id: string }) {
             <ProfileOverview
               customerId={id}
               record={record}
-              loyalty={loyaltyOn ? loyalty : null}
               membership={membershipsOn ? membership : null}
+              onChanged={refresh}
               onSeeAllActivity={() => setTab('activity')}
               onSeeAllInteractions={() => setTab('interactions')}
             />
@@ -303,6 +301,8 @@ function Profile({ id }: { readonly id: string }) {
           {tab === 'activity' && <ActivityTimeline customerId={id} />}
 
           {isDocumentTab(tab) && <CustomerDocuments kind={tab} customerId={id} name={name} />}
+
+          <RecordTab entity="Customer" record={record} tab={tab} onChanged={refresh} />
 
           {tab === 'interactions' && (
             <InteractionsPanel

@@ -3,8 +3,10 @@ import { CircleCheck, FileScan, Square, TriangleAlert } from 'lucide-react';
 import { Btn, Chip, chromeText, cn, Field, TextArea, TextInput } from '@linearbits/sdk/ui';
 import { localIsoDay } from '@erp/kit/days';
 import { formatMoney } from '@erp/kit/format';
+import { useCustomFieldDraft } from '@erp/hooks/useCustomFieldDraft';
 import { useErpCurrency } from '@erp/hooks/useErpSession';
 import { ButtonLink } from '@erp/components/ButtonLink';
+import { CustomFieldInputs } from '@erp/components/CustomFields';
 import { FieldInput } from '@erp/components/EntityForm';
 import { ErpPage, ErpPanel } from '@erp/components/ErpPage';
 import { ErpStack } from '@erp/components/PageKit';
@@ -118,6 +120,7 @@ export default function ReadBillPage() {
   const [file, setFile] = useState<File | null>(null);
   const [read, setRead] = useState<Read | null>(null);
   const [draft, setDraft] = useState<BillDraft | null>(null);
+  const custom = useCustomFieldDraft('Invoice');
   const [suppliers, setSuppliers] = useState<readonly SupplierMatch[]>([]);
   const [busy, setBusy] = useState<'reading' | 'saving' | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -146,6 +149,7 @@ export default function ReadBillPage() {
     setFile(null);
     setRead(null);
     setDraft(null);
+    custom.reset();
     setSuppliers([]);
     setBusy(null);
     setError(null);
@@ -204,7 +208,7 @@ export default function ReadBillPage() {
 
   const save = async (evenIfDuplicate: boolean) => {
     if (!draft || busy) return;
-    const found = draftProblems(draft);
+    const found = [...draftProblems(draft), ...custom.problems()];
     setProblems(found);
     if (found.length > 0) return;
     setBusy('saving');
@@ -217,7 +221,8 @@ export default function ReadBillPage() {
           return;
         }
       }
-      setSaved(await saveBill(billPayload(draft, companyCurrency, last), read?.documentUrl));
+      const payload = { ...billPayload(draft, companyCurrency, last), ...custom.values() };
+      setSaved(await saveBill(payload, read?.documentUrl));
     } catch (failure) {
       setError(readingError(failure));
     } finally {
@@ -402,6 +407,7 @@ export default function ReadBillPage() {
                   taxed={supplier?.chargesTax !== false}
                   onChange={(lines) => change({ lines })}
                 />
+                <CustomFieldInputs custom={custom} framed={false} />
                 <Field label="Notes">
                   <TextArea
                     aria-label="Notes"

@@ -48,6 +48,9 @@ func (r *PostgresEntityRepository) compileEntityFilterQuery(
 			}
 		}
 	}
+	if err := r.readCustomFilters(ctx, entity, filters); err != nil {
+		return "", nil, err
+	}
 	filters = entitypolicy.ApplyDefaultArchivedFilter(entity, filters)
 
 	cacheKey, keyErr := filterASTCacheKey(entity, baseIdx, filters)

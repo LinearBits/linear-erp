@@ -6,6 +6,7 @@ import type { ErpEntityAction, ErpRecord } from '@erp/kit/entity';
 import { useErpCan } from '@erp/hooks/useErpSession';
 import { ButtonLink } from '@erp/components/ButtonLink';
 import { RecordAutomationsButton } from '@erp/components/EntityAutomations';
+import { RecordActions } from '@erp/components/RecordExtensions';
 import type { DocumentSpec } from '../lib/documents';
 import { isCopyable, isEditable, type DocKind } from '../lib/orderComposer';
 
@@ -90,6 +91,7 @@ export function DocumentButtons({
       >
         Print
       </Btn>
+      <RecordActions entity={spec.entity} record={record} />
       <RecordAutomationsButton
         entity={spec.entity}
         recordId={id}

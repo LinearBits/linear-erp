@@ -21,8 +21,10 @@ import {
   readFilters,
   type ErpFilterValue,
 } from '@erp/kit/entityViews';
+import { serverFilters } from '@erp/kit/customFields';
 import { groupableFields } from '@erp/kit/groupRows';
 import { isSortable } from '@erp/kit/sortFields';
+import { isCustomFieldKey } from '@erp-platform/api/customFields';
 import type { SortValue } from './DataTable';
 import { viewSearch } from './EntityViewsMenu';
 
@@ -85,6 +87,15 @@ export function resolveRecordTitle(
   return when ? `${base} · ${when}` : base;
 }
 
+/** A link can name a field the company has since retired: the list then keeps its own order. */
+function sortsBy(surface: ErpEntitySurface, sort: string): boolean {
+  const key = sort.replace(/^-/, '');
+  return (
+    isSortable(surface.entity, sort) &&
+    (!isCustomFieldKey(key) || surface.fields.some((f) => f.key === key))
+  );
+}
+
 /**
  * The list's view state lives in the URL (`?status=&q=&sort=&page=&record=`),
  * so a filtered list or an open record is a link a colleague can follow.
@@ -95,6 +106,7 @@ export function useEntityTableParams(surface: ErpEntitySurface, tabValues: reado
   const { state } = useLocation();
   const filterFields = useMemo(() => filterableFields(surface), [surface]);
   const filters = useMemo(() => readFilters(params, filterFields), [params, filterFields]);
+  const listFilters = useMemo(() => serverFilters(filters, filterFields), [filters, filterFields]);
   const groupByFields = useMemo(() => groupableFields(surface), [surface]);
   const rawView = params.get('view');
   const mode: 'table' | 'cards' | 'board' =
@@ -118,8 +130,7 @@ export function useEntityTableParams(surface: ErpEntitySurface, tabValues: reado
           ? rawStatus
           : defaultStatus;
   const rawSort = params.get('sort');
-  const sort: SortValue =
-    rawSort && isSortable(surface.entity, rawSort) ? rawSort : surface.defaultSort;
+  const sort: SortValue = rawSort && sortsBy(surface, rawSort) ? rawSort : surface.defaultSort;
   const rawPage = Number(params.get('page'));
   const page = Number.isSafeInteger(rawPage) && rawPage > 0 ? rawPage - 1 : 0;
   const rawSize = Number(params.get('size'));
@@ -158,6 +169,7 @@ export function useEntityTableParams(surface: ErpEntitySurface, tabValues: reado
     wantsNew,
     filterFields,
     filters,
+    listFilters,
     groupByFields,
     groupBy,
     mode,

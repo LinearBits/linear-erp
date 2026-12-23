@@ -11,6 +11,7 @@ import {
   unmappedRequired,
 } from './importPlan';
 import { runImport, type ImportApi } from './importRun';
+import { withOwnFields } from './importTarget';
 
 const customers = IMPORT_TARGETS.find((t) => t.id === 'customers')!;
 
@@ -21,6 +22,47 @@ describe('import plan', () => {
     expect(Object.values(mapping)).not.toContain(4);
     expect(unmappedRequired(customers.fields, mapping)).toEqual([]);
     expect(unmappedRequired(customers.fields, {}).map((f) => f.key)).toEqual(['full_name']);
+  });
+
+  it('takes the company’s own fields by name, in any language, and checks their choices', () => {
+    const own = withOwnFields(customers, [
+      { key: 'custom_fields.f1', label: 'منطقة التوصيل', type: 'text', required: true },
+      { key: 'custom_fields.floor', label: 'Floor', type: 'number' },
+      {
+        key: 'custom_fields.wholesale',
+        label: 'Wholesale',
+        type: 'enum',
+        options: [
+          { value: 'true', label: 'Yes' },
+          { value: 'false', label: 'No' },
+        ],
+      },
+      { key: 'custom_fields.secret', label: 'Secret', type: 'text', readOnly: true },
+    ]);
+    expect(own.fields.map((f) => f.key)).not.toContain('custom_fields.secret');
+    const mapping = autoMap(['Name', 'منطقة التوصيل', 'floor', 'WHOLESALE'], own.fields);
+    const plan = buildImport(
+      [
+        ['Amira', 'Maadi', '3', 'yes'],
+        ['Omar', '', '3', 'No'],
+        ['Laila', 'Dokki', '3', 'perhaps'],
+      ],
+      own.fields,
+      mapping,
+    );
+    expect(plan.records).toEqual([
+      {
+        full_name: 'Amira',
+        'custom_fields.f1': 'Maadi',
+        'custom_fields.floor': 3,
+        'custom_fields.wholesale': 'true',
+      },
+    ]);
+    expect(plan.issues).toEqual([
+      { line: 3, message: 'منطقة التوصيل is empty.' },
+      { line: 4, message: 'Wholesale "perhaps" is not one of: Yes, No.' },
+    ]);
+    expect(withOwnFields(customers, [])).toBe(customers);
   });
 
   it('reads a field left empty as no column', () => {

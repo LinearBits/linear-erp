@@ -84,6 +84,7 @@ var tableOwners = map[string]string{
 	"interview_canvas_sessions":                    "recruitment",
 	"approval_token_nonces":                        "system",
 	"code_revisions":                               "system",
+	"custom_field_definitions":                     "system",
 	"document_locks":                               "system",
 	"document_sequences":                           "system",
 	"event_outbox":                                 "system",

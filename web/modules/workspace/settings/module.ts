@@ -2,6 +2,7 @@ import {
   Boxes,
   Compass,
   Landmark,
+  ListPlus,
   ListTree,
   Puzzle,
   Settings,
@@ -21,6 +22,7 @@ import {
 } from '@erp/kit/formDefaults';
 import { updateEntity } from '@erp-platform/api/client';
 import { defineModule } from '@linearbits/sdk';
+import { ownsWorkspace } from './lib/workspaceOwner';
 
 /**
  * Settings (linear-erp `domains/settings`): the hub of every settings area
@@ -65,6 +67,13 @@ export default defineModule({
       permission: 'plugins:view',
       icon: Puzzle,
       load: () => import('./pages/AppsPage'),
+    },
+    {
+      path: 'own-fields',
+      title: 'Your own fields',
+      permission: 'customfield:manage',
+      icon: ListPlus,
+      load: () => import('./pages/OwnFieldsPage'),
     },
     {
       path: 'finance',
@@ -302,10 +311,3 @@ export default defineModule({
     }),
   ],
 });
-
-/** Roles the server lets add, archive and reopen companies (`IsTenantAdminRole`). */
-const WORKSPACE_OWNER_ROLES = new Set(['owner', 'admin', 'tenant_admin', 'platform_admin']);
-
-function ownsWorkspace(roles: readonly string[] | undefined): boolean {
-  return (roles ?? []).some((role) => WORKSPACE_OWNER_ROLES.has(role.trim().toLowerCase()));
-}

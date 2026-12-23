@@ -18,6 +18,8 @@ import { callErpFunction } from '@erp-platform/api/client';
 import { invalidateErpResources, useErpResource } from '@erp-platform/api/useErpResource';
 import { useErpCan } from '@erp/hooks/useErpSession';
 import { useFieldShown } from '@erp/hooks/useRoleView';
+import { CustomFieldsSection } from '@erp/components/CustomFields';
+import { RecordPanels } from '@erp/components/RecordExtensions';
 import { ErpPanel } from '@erp/components/ErpPage';
 import { ErpGrid, SplitView } from '@erp/components/PageKit';
 import { describeFields, readHistory, type ProductTab } from '../lib/product';
@@ -289,6 +291,8 @@ export function ProductOverviewTab({
         ) : (
           <NoStock stocked={stocked} />
         )}
+        <CustomFieldsSection entity="Product" record={product} permission="product:edit" />
+        <RecordPanels entity="Product" record={product} />
         <EditHistoryPanel productId={id} />
       </ErpGrid>
     </SplitView>

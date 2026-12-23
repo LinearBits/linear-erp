@@ -1,3 +1,4 @@
+import { isCustomFieldKey } from '@erp-platform/api/customFields';
 import { inputValueOf, type ErpRecord } from '@erp/kit/entity';
 import { DEFAULT_DOCUMENT_CURRENCIES } from '@erp/kit/formDefaults';
 import { composerFields } from './composerFields';
@@ -54,6 +55,8 @@ export interface DocumentDraft {
   readonly notes: string;
   /** The document's other fields as typed, by column (`composerFields`). */
   readonly fields: Readonly<Record<string, string>>;
+  /** The company's own fields of the document a new one is copied from. */
+  readonly custom?: Readonly<Record<string, string>>;
   readonly lines: readonly LineDraft[];
 }
 
@@ -179,6 +182,15 @@ export function draftFromRecord(
         .map((field) => [field.key, inputValueOf(field, record[field.key])] as const)
         .filter(([, value]) => value !== ''),
     ),
+    ...(copy
+      ? {
+          custom: Object.fromEntries(
+            Object.entries(record)
+              .filter(([key, value]) => isCustomFieldKey(key) && value !== null && value !== '')
+              .map(([key, value]) => [key, String(value)]),
+          ),
+        }
+      : {}),
     lines: lines.length ? lines : [newLine()],
   };
 }

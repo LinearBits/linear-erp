@@ -61,6 +61,8 @@ var generatedResourceAliases = map[string]string{
 	"cost_centers":           "costcenter",
 	"coupons":                "coupon",
 	"customer_group":         "customergroup",
+	"custom_field":           "customfield",
+	"custom_fields":          "customfield",
 	"customer_groups":        "customergroup",
 	"customer_segment":       "customersegment",
 	"customer_segments":      "customersegment",

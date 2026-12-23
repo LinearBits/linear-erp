@@ -67,6 +67,7 @@ vi.mock('@erp-platform/api/useErpResource', () => ({
   },
 }));
 vi.mock('@erp/hooks/useErpSession', () => ({
+  useErpBootstrap: () => ({ data: undefined }),
   useErpCan: () => (permission: string) =>
     permission !== 'leave_requests:approve' || state.mayApprove,
   useErpSession: () => ({ status: 'ready', selection: { companyId: 'c1' } }),

@@ -109,6 +109,10 @@ export const GENERATED_RESOURCES = {
     "key": "coupon",
     "label": "coupon"
   },
+  "customfield": {
+    "key": "customfield",
+    "label": "customfield"
+  },
   "customer": {
     "key": "customer",
     "label": "customer"
@@ -626,6 +630,8 @@ export const GENERATED_RESOURCE_ALIASES: Record<string, string> = {
   "end_of_day_snapshots": "endofdayreport",
   "price_lists": "pricelist",
   "price_list": "pricelist",
+  "custom_field": "customfield",
+  "custom_fields": "customfield",
   "customer_groups": "customergroup",
   "customer_group": "customergroup",
   "loyalty_programs": "loyaltyprogram",

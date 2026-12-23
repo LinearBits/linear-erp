@@ -7,7 +7,7 @@ import (
 
 var systemManifest = pluginkit.New("system").
 	Title("System").
-	Description("Tenant provisioning and workspace settings, signup, audit logs, document locks and the tenant IP allowlist.").
+	Description("Tenant provisioning and workspace settings, signup, audit logs, custom fields, document locks and the tenant IP allowlist.").
 	Core().
 	Requires(
 		pluginkit.Capability(plugincaps.CapAuthorization),
@@ -78,9 +78,10 @@ var systemManifest = pluginkit.New("system").
 	EntityWithPolicy("idempotencyrecord", "idempotency_records", pluginkit.FlagStandardIsolation).
 	WithEntityReadOnly().
 	PermSet("approvalworkflow", "approve").
+	PermSet("customfield", "manage").
 	PermSet("settings", "view", "configure").
 	PermSet("tenant", "admin").
-	Functions("checkTenantHostAvailability", "decideApprovalRequest", "deleteTenantSsoConfig", "deleteTenantWorkspace", "documentLocking", "getModuleSettings", "getMyApprovalRequests", "getPendingApprovals", "getPlatformIntegrationStatus", "getTenantSsoConfig", "getTenantWorkspacePolicies", "provisionNewTenant", "publicRegisterCustomer", "saveModuleSettings", "updateTenantSsoConfig", "updateTenantWorkspacePolicies").
+	Functions("checkTenantHostAvailability", "decideApprovalRequest", "deleteTenantSsoConfig", "deleteTenantWorkspace", "documentLocking", "getModuleSettings", "getMyApprovalRequests", "getPendingApprovals", "getPlatformIntegrationStatus", "getTenantSsoConfig", "getTenantWorkspacePolicies", "listCustomFields", "orderCustomFields", "provisionNewTenant", "publicRegisterCustomer", "retireCustomField", "saveCustomField", "saveModuleSettings", "updateTenantSsoConfig", "updateTenantWorkspacePolicies").
 	Routes("/system").
 	Publishes("company.provisioned").
 	Build()

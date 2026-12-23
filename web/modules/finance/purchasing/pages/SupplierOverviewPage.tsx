@@ -9,6 +9,8 @@ import { isBackendOn, num, str } from '@erp/kit/supplyStock';
 import { callErpFunction, listEntities } from '@erp-platform/api/client';
 import { useErpResource } from '@erp-platform/api/useErpResource';
 import { useErpBootstrap, useErpCan, useErpCurrency } from '@erp/hooks/useErpSession';
+import { CustomFieldsSection } from '@erp/components/CustomFields';
+import { RecordActions, RecordPanels } from '@erp/components/RecordExtensions';
 import { ButtonLink } from '@erp/components/ButtonLink';
 import { KpiStripSkeleton } from '@erp/components/CommerceBlocks';
 import { ErpPage } from '@erp/components/ErpPage';
@@ -71,6 +73,7 @@ export default function SupplierOverviewPage() {
         'address',
         'city',
         'country',
+        'custom_fields',
         ...(canSeeBank ? ['bank_name', 'bank_account_number', 'iban', 'swift'] : []),
       ],
       signal,
@@ -233,6 +236,8 @@ export default function SupplierOverviewPage() {
         currency={currency}
       />
       <SupplierPriceList side="supplier" id={id} />
+      <CustomFieldsSection entity="Vendor" record={v} permission="vendor:edit" />
+      <RecordPanels entity="Vendor" record={v} tabs />
       <ErpGrid min="20rem" fit align="start">
         <MonthlySpend
           months={months}
@@ -271,6 +276,7 @@ export default function SupplierOverviewPage() {
               Edit
             </ButtonLink>
           )}
+          <RecordActions entity="Vendor" record={v} />
           <RefreshButton
             loading={vendor.loading || orders.loading}
             updatedAt={[vendor.updatedAt, orders.updatedAt]}

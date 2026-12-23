@@ -191,6 +191,8 @@ type ProductImportItem struct {
 	TrackSerialNumbers *bool    `json:"track_serial_numbers,omitempty"`
 	TrackBatches       *bool    `json:"track_batches,omitempty"`
 	AllowNegativeStock *bool    `json:"allow_negative_stock,omitempty"`
+	// CustomFields are the values of the company's own product fields, by key.
+	CustomFields map[string]any `json:"custom_fields,omitempty"`
 }
 
 // ImportProductsRequest uploads products in bulk with optional SKU upsert,

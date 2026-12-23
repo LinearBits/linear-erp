@@ -19,7 +19,6 @@ import (
 	tipsmodule "github.com/LinearBits/linear-erp/internal/modules/tips"
 	tipsservice "github.com/LinearBits/linear-erp/internal/modules/tips/service"
 	"github.com/LinearBits/linear-erp/internal/platform/crud"
-	"github.com/LinearBits/linear-erp/internal/platform/extensions"
 	"github.com/LinearBits/linear-erp/internal/platform/functions"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
 	"github.com/LinearBits/linear-erp/internal/platform/pluginkit"
@@ -173,10 +172,9 @@ func financeModuleFromProvider(t *testing.T, deps pluginkit.ServiceDeps) *financ
 
 type noModuleServices struct{}
 
-func (noModuleServices) RegisterExtension(string, any)             {}
-func (noModuleServices) GetExtension(string) (any, bool)           { return nil, false }
-func (noModuleServices) GetServiceRegistry() any                   { return nil }
-func (noModuleServices) GetExtensionRegistry() extensions.Registry { return extensions.NewRegistry() }
+func (noModuleServices) RegisterExtension(string, any)   {}
+func (noModuleServices) GetExtension(string) (any, bool) { return nil, false }
+func (noModuleServices) GetServiceRegistry() any         { return nil }
 
 // outboxRowEvent reads the one outbox row under dedupKey as the dispatcher
 // hands it to subscribers.

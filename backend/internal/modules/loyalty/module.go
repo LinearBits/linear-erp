@@ -80,9 +80,10 @@ func (m *Module) RegisterRoutes(r any) {
 }
 
 // RegisterSubscribers wires the error-returning handlers so a transient
-// failure is redelivered by the outbox; both handlers are idempotent through
+// failure is redelivered by the outbox; every handler is idempotent through
 // the loyalty ledger's per-reference rows.
 func (m *Module) RegisterSubscribers(bus *events.Bus) {
 	bus.Subscribe(events.SaleCreated, "loyalty.earn", events.WithSubscriberPluginGate("loyalty", m.deps.PluginEnabled, m.onSaleCreated))
 	bus.Subscribe(events.ReturnCompleted, "loyalty.return", events.WithSubscriberPluginGate("loyalty", m.deps.PluginEnabled, m.onReturnCompleted))
+	bus.Subscribe(events.CustomerCreated, "loyalty.welcome", events.WithSubscriberPluginGate("loyalty", m.deps.PluginEnabled, m.onCustomerCreated))
 }

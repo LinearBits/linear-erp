@@ -342,6 +342,7 @@ func TestNormalizeLoyaltyProgramUpdate(t *testing.T) {
 		{"points_per_unit": -1},
 		{"redemption_rate": math.Inf(1)},
 		{"points_per_unit": "bad"},
+		{"welcome_points": -5},
 	} {
 		if err := NormalizeLoyaltyProgramUpdate(ctx, data); err == nil {
 			t.Fatalf("expected invalid program rate to be rejected: %#v", data)

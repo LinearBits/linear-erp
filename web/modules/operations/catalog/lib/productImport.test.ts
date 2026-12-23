@@ -3,6 +3,7 @@
  */
 import JSZip from 'jszip';
 import { describe, expect, it } from 'vitest';
+import type { ErpEntityField } from '@erp/kit/entity';
 import {
   autoMapProductHeaders,
   buildProductImportItems,
@@ -10,6 +11,8 @@ import {
   parseCsvTable,
   parseXlsxTable,
   PRODUCT_TEMPLATE_CSV,
+  productImportFields,
+  productTemplateCsv,
   unreadableCells,
 } from './productImport';
 
@@ -148,5 +151,60 @@ describe('productImport CSV & XLSX parsing', () => {
       'Row 1, Lead time in days: "7 days" is not a number.',
       'Row 1, Track batches (yes/no): "maybe" is not yes or no.',
     ]);
+  });
+});
+
+describe('the company’s own product fields', () => {
+  const own: readonly ErpEntityField[] = [
+    { key: 'custom_fields.shelf', label: 'Shelf, aisle', type: 'text', required: true },
+    { key: 'custom_fields.weight', label: 'Weight', type: 'number' },
+    { key: 'custom_fields.checked', label: 'Checked on', type: 'date' },
+    {
+      key: 'custom_fields.season',
+      label: 'Season',
+      type: 'enum',
+      options: [
+        { value: 'Summer', label: 'Summer' },
+        { value: 'Winter', label: 'Winter' },
+      ],
+    },
+  ];
+
+  it('reads them from columns named after them, typed', () => {
+    const headers = ['name', 'Shelf, aisle', 'weight', 'Checked on', 'Season'];
+    const mapping = autoMapProductHeaders(headers, own);
+    expect(mapping).toEqual([
+      'name',
+      'custom_fields.shelf',
+      'custom_fields.weight',
+      'custom_fields.checked',
+      'custom_fields.season',
+    ]);
+    const rows = [
+      ['Tea', 'B4', '1,200', '2026-03-31', 'winter'],
+      ['Salt', '', 'heavy', '31/03/2026', 'Spring'],
+    ];
+    const items = buildProductImportItems(headers, rows, mapping, own);
+    expect(items[0]).toEqual({
+      name: 'Tea',
+      custom_fields: { shelf: 'B4', weight: 1200, checked: '2026-03-31', season: 'Winter' },
+    });
+    expect(unreadableCells(headers, rows, mapping, own)).toEqual([
+      'Row 2, Weight: "heavy" is not a number.',
+      'Row 2, Checked on: "31/03/2026" is not a date like 2026-01-31.',
+      'Row 2, Season: "Spring" is not one of: Summer, Winter.',
+    ]);
+  });
+
+  it('offers them in the column list and the template', () => {
+    expect(
+      productImportFields(own)
+        .slice(-4)
+        .map((f) => f.label),
+    ).toEqual(['Shelf, aisle (required)', 'Weight', 'Checked on', 'Season']);
+    const { headers, rows } = parseCsvTable(productTemplateCsv(own));
+    expect(headers.slice(-4)).toEqual(['Shelf, aisle', 'Weight', 'Checked on', 'Season']);
+    expect(rows.every((row) => row.length === headers.length)).toBe(true);
+    expect(productTemplateCsv([])).toBe(PRODUCT_TEMPLATE_CSV);
   });
 });

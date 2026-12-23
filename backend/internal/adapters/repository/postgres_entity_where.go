@@ -9,6 +9,7 @@ import (
 
 	"github.com/LinearBits/linear-erp/internal/adapters/repository/sqlbuilder"
 	"github.com/LinearBits/linear-erp/internal/pkg/maps"
+	"github.com/LinearBits/linear-erp/internal/platform/customfields"
 	"github.com/LinearBits/linear-erp/internal/platform/entitypolicy"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 )
@@ -233,7 +234,7 @@ func buildWhereParts(entity string, filters map[string]any, baseIdx int) ([]stri
 				k == includeArchivedFilterKey {
 				continue
 			}
-			if !safeColumn.MatchString(k) {
+			if !safeColumn.MatchString(k) && !strings.HasPrefix(k, customfields.Prefix) {
 				if !strings.Contains(k, "->>") {
 					return nil, nil, apperr.BadRequest("invalid filter field: " + k)
 				}
@@ -255,6 +256,15 @@ func buildWhereParts(entity string, filters map[string]any, baseIdx int) ([]stri
 
 			if k == entitypolicy.RowAlternativesKey {
 				part, na, err := buildRowAlternatives(v, baseIdx, args)
+				if err != nil {
+					return nil, nil, err
+				}
+				parts = append(parts, part)
+				args = na
+				continue
+			}
+			if strings.HasPrefix(k, customfields.Prefix) {
+				part, na, err := buildCustomFilter(k, v, baseIdx, args)
 				if err != nil {
 					return nil, nil, err
 				}

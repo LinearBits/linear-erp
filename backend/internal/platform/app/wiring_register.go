@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/LinearBits/linear-erp/internal/platform/commands"
+	"github.com/LinearBits/linear-erp/internal/platform/extensions"
 	"github.com/LinearBits/linear-erp/internal/platform/functions"
 	"github.com/LinearBits/linear-erp/internal/platform/logging"
 	"github.com/LinearBits/linear-erp/internal/platform/pluginkit"
@@ -116,6 +117,9 @@ func registerModulesAndFunctions(
 			return nil, nil, err
 		}
 	}
+	if err := registerRecordHooks(deps.Extensions, moduleRegistry.modules, services.Plugins); err != nil {
+		return nil, nil, err
+	}
 	RegisterCrossStackFunctions(funcRegistry)
 	for _, m := range orderedModules(moduleRegistry.modules, services.Plugins) {
 		if cr, ok := m.(pluginkit.CapabilityRegistrar); ok {
@@ -153,6 +157,29 @@ func registerModulesAndFunctions(
 	}
 
 	return moduleRegistry, funcRegistry, nil
+}
+
+// registerRecordHooks takes the hooks of every module whose manifest extends
+// another module's records. A module without a manifest cannot have any.
+func registerRecordHooks(registry *extensions.Registry, modules []pluginkit.Module, host *pluginkit.Host) error {
+	for _, m := range modules {
+		var hooks []extensions.Hook
+		if extender, ok := m.(pluginkit.RecordExtender); ok {
+			hooks = extender.RecordHooks()
+		}
+		var declared []extensions.Declaration
+		if host != nil {
+			manifest, _ := host.Get(m.Name())
+			declared = manifest.Extends
+		}
+		if len(hooks) == 0 && len(declared) == 0 {
+			continue
+		}
+		if err := registry.Register(m.Name(), declared, hooks); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // orderedModules returns the modules sorted into a deterministic, dependency-

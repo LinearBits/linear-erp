@@ -13,6 +13,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/LinearBits/linear-erp/internal/platform/customfields"
 	"github.com/LinearBits/linear-erp/internal/platform/entityaccess"
 	"github.com/LinearBits/linear-erp/internal/platform/entitypolicy"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
@@ -343,6 +344,11 @@ func validateSortParam(entity, sort string) error {
 		// Strip leading +/- direction prefix before identifier check.
 		token = strings.TrimLeft(token, "+-")
 		token = strings.TrimSpace(token)
+		if _, custom := customfields.KeyOf(token); custom {
+			if _, takes := customfields.RecordName(entity); takes {
+				continue
+			}
+		}
 		if token == "" || !safeIdentifier.MatchString(token) {
 			return apperr.BadRequest(fmt.Sprintf("invalid sort field: %q", part))
 		}
