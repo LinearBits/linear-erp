@@ -14,6 +14,7 @@ import (
 	"mime/quotedprintable"
 	"net/mail"
 	"net/textproto"
+	"net/url"
 	"strings"
 	"time"
 )
@@ -38,6 +39,11 @@ type Message struct {
 	Text     string
 
 	Attachments []Attachment
+
+	// UnsubscribeURL stops mail like this for its reader; mail programs offer
+	// it as a button. A message that carries one goes to many people, so it
+	// leaves through the company's own mail server or not at all.
+	UnsubscribeURL string
 
 	// IdempotencyKey names this delivery. A repeated call with the same key is
 	// the same mail: Resend answers it with the first result, and over SMTP it
@@ -88,6 +94,11 @@ func (m Message) validate() error {
 	}
 	if strings.ContainsAny(m.Subject+m.FromName, "\r\n") {
 		return errors.New("invalid CR/LF in email subject or sender name")
+	}
+	if m.UnsubscribeURL != "" {
+		if u, err := url.Parse(m.UnsubscribeURL); err != nil || (u.Scheme != "https" && u.Scheme != "http") || strings.ContainsAny(m.UnsubscribeURL, "<> \r\n") {
+			return errors.New("invalid unsubscribe address")
+		}
 	}
 	for _, attachment := range m.Attachments {
 		if attachment.Filename == "" || strings.ContainsAny(attachment.Filename+attachment.ContentType, "\r\n") {
@@ -150,6 +161,10 @@ func (m Message) compose(from, messageID string, now time.Time) ([]byte, error) 
 	header("Subject", mime.QEncoding.Encode("utf-8", m.Subject))
 	header("Date", now.Format(time.RFC1123Z))
 	header("Message-ID", messageID)
+	if m.UnsubscribeURL != "" {
+		header("List-Unsubscribe", "<"+m.UnsubscribeURL+">")
+		header("List-Unsubscribe-Post", "List-Unsubscribe=One-Click")
+	}
 	header("MIME-Version", "1.0")
 
 	contentType, body, err := m.body()

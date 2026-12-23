@@ -32,6 +32,8 @@ type pdfMailbox struct {
 	mu   sync.Mutex
 	sent []email.Message
 	fail error
+	// refuse is an address the server does not take mail for.
+	refuse string
 	// during runs while an email is on its way.
 	during func()
 }
@@ -47,6 +49,9 @@ func (m *pdfMailbox) service() *email.Service {
 			defer m.mu.Unlock()
 			if m.fail != nil {
 				return "", m.fail
+			}
+			if m.refuse != "" && message.To[0] == m.refuse {
+				return "", errors.New("no such mailbox")
 			}
 			m.sent = append(m.sent, message)
 			return "sent", nil

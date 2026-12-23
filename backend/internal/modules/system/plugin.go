@@ -82,10 +82,11 @@ var systemManifest = pluginkit.New("system").
 	PermSet("settings", "view", "configure").
 	PermSet("tenant", "admin").
 	PermSet("privacyrequest", "view", "create", "approve", "export", "configure").
-	Functions("checkTenantHostAvailability", "createPrivacyRequest", "decideApprovalRequest", "decidePrivacyRequest", "deleteTenantSsoConfig", "deleteTenantWorkspace", "documentLocking", "endApprovalStandIn", "getModuleSettings", "getMyApprovalRequests", "getPendingApprovals", "getPlatformIntegrationStatus", "getPrivacyCopyLink", "getPrivacyRequest", "getPrivacySettings", "getTenantSsoConfig", "getTenantWorkspacePolicies", "getWorkspaceExportLink", "getWorkspaceSignInRules", "getWorkspaceUsage", "listApprovalStandIns", "listCustomFields", "listPrivacyRequests", "listWorkspaceExports", "orderCustomFields", "provisionNewTenant", "publicRegisterCustomer", "requestWorkspaceExport", "retireCustomField", "saveApprovalStandIn", "saveCustomField", "saveModuleSettings", "savePrivacySettings", "updateTenantSsoConfig", "updateTenantWorkspacePolicies", "updateWorkspaceSignInRules").
+	Functions("checkTenantHostAvailability", "createPrivacyRequest", "decideApprovalRequest", "decidePrivacyRequest", "deleteTenantSsoConfig", "deleteTenantWorkspace", "documentLocking", "endApprovalStandIn", "getCompanyMail", "getModuleSettings", "getMyApprovalRequests", "getPendingApprovals", "getPlatformIntegrationStatus", "getPrivacyCopyLink", "getPrivacyRequest", "getPrivacySettings", "getTenantSsoConfig", "getTenantWorkspacePolicies", "getWorkspaceExportLink", "getWorkspaceSignInRules", "getWorkspaceUsage", "listApprovalStandIns", "listCustomFields", "listPrivacyRequests", "listWorkspaceExports", "orderCustomFields", "provisionNewTenant", "publicRegisterCustomer", "removeCompanyMail", "requestWorkspaceExport", "retireCustomField", "saveApprovalStandIn", "saveCompanyMail", "saveCustomField", "saveModuleSettings", "savePrivacySettings", "updateTenantSsoConfig", "updateTenantWorkspacePolicies", "updateWorkspaceSignInRules").
 	Routes("/system").
 	Publishes("company.provisioned").
 	PersonalData(personalData...).
+	CustomerRecords(customerRecords...).
 	Build()
 
 func (m *SystemModule) Manifest() pluginkit.Manifest { return systemManifest }

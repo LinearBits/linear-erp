@@ -28,6 +28,7 @@ func viewerRole() *RolePermissions {
 			"invoice":             view,
 			"return":              view,
 			"customer":            view,
+			"customerenquiry":     view,
 			"vendor":              view,
 			"purchaseorder":       view,
 			"rfq":                 view,

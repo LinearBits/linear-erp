@@ -10,6 +10,7 @@ import (
 	"github.com/LinearBits/linear-erp/internal/domain/events"
 	"github.com/LinearBits/linear-erp/internal/platform/audit"
 	"github.com/LinearBits/linear-erp/internal/platform/authcore/claims"
+	"github.com/LinearBits/linear-erp/internal/platform/companymail"
 	"github.com/LinearBits/linear-erp/internal/platform/config"
 	"github.com/LinearBits/linear-erp/internal/platform/db"
 	"github.com/LinearBits/linear-erp/internal/platform/email"
@@ -71,6 +72,9 @@ type ServiceDeps struct {
 	// Mail queues email to people outside the workspace in the transaction of
 	// the change it is about; a worker sends it.
 	Mail *mailqueue.Queue
+	// CompanyMail keeps the mail server a company sends through instead of the
+	// installation's shared address.
+	CompanyMail *companymail.Service
 	// Registry resolves cross-module capabilities per call. Each module gets
 	// the registry bound to its own plugin ID (ForPlugin), so its resolves are
 	// checked against its manifest's Requires/Uses.

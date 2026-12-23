@@ -119,6 +119,8 @@ type configRaw struct {
 	SMTPUser                      string `env:"SMTP_USER"                          envDefault:""`
 	SMTPPass                      string `env:"SMTP_PASS"                          envDefault:""`
 	SMTPFrom                      string `env:"SMTP_FROM"                          envDefault:"noreply@example.com"`
+	WorkspaceMailDailyLimit       int    `env:"WORKSPACE_MAIL_DAILY_LIMIT"         envDefault:"2000"`
+	MailReservedSenderNames       string `env:"MAIL_RESERVED_SENDER_NAMES"         envDefault:"ERP Escape,LinearBits"`
 	ErrorTypeBaseURL              string `env:"ERROR_TYPE_BASE_URL"                envDefault:"https://errors.example.com/"`
 	ResendAPIKey                  string `env:"RESEND_API_KEY"                     envDefault:""`
 	OpenAIAPIKey                  string `env:"OPENAI_API_KEY"                     envDefault:""`
@@ -322,6 +324,9 @@ func (raw *configRaw) asConfig() Config {
 		SMTPPass:     raw.SMTPPass,
 		SMTPFrom:     raw.SMTPFrom,
 		ResendAPIKey: raw.ResendAPIKey,
+
+		WorkspaceMailDailyLimit: raw.WorkspaceMailDailyLimit,
+		MailReservedSenderNames: reservedSenderNames(raw.MailReservedSenderNames),
 
 		ErrorTypeBaseURL: raw.ErrorTypeBaseURL,
 

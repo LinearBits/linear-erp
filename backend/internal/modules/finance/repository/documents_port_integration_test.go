@@ -282,3 +282,50 @@ func TestDocumentsPortSubscriptionInvoices(t *testing.T) {
 		t.Fatal("a paid invoice is not overdue")
 	}
 }
+
+// What a customer was invoiced outside the tills: issued invoices less their
+// credit notes, in base currency, on the company's days.
+func TestDocumentsPortInvoicedByCustomer(t *testing.T) {
+	f := newDocumentsFixture(t)
+	posSale := uuid.NewString()
+	f.sale(posSale)
+	add := func(kind, status string, total, rate float64, day string, sale, credits any, opening bool) string {
+		id := uuid.NewString()
+		f.execRaw(`INSERT INTO invoices (id, invoice_number, tenant_id, company_id, currency, exchange_rate, invoice_type, status, total, amount_paid, balance_due, invoice_date, customer_id, sale_id, credited_invoice_id, is_opening, due_at)
+			VALUES ($1, 'N-' || $1, $2::uuid, $3, CASE WHEN $6 = 1 THEN 'USD' ELSE 'EUR' END, $6, $4, $5, $7::numeric, CASE WHEN $5 = 'paid' THEN $7::numeric ELSE 0 END, CASE WHEN $5 = 'paid' THEN 0 ELSE $7::numeric END, $8::timestamptz, $9, $10, $11, $12, $8::timestamptz)`,
+			id, f.tn, f.co, kind, status, rate, total, day, f.customer, sale, credits, opening)
+		return id
+	}
+	first := add("sales", "sent", 100, 1, "2026-09-03T00:00:00Z", nil, nil, false)
+	// 23:30 UTC on the 20th is already the 21st in Cairo.
+	add("sales", "paid", 10, 50, "2026-09-20T23:30:00Z", nil, nil, false)
+	add("credit_note", "sent", 30, 1, "2026-09-10T00:00:00Z", nil, first, false)
+	add("sales", "draft", 999, 1, "2026-09-05T00:00:00Z", nil, nil, false)
+	add("sales", "paid", 999, 1, "2026-09-05T00:00:00Z", posSale, nil, false)
+	add("sales", "sent", 999, 1, "2026-08-31T00:00:00Z", nil, nil, false)
+	cairo, err := time.LoadLocation("Africa/Cairo")
+	if err != nil {
+		t.Fatal(err)
+	}
+	window := plugincaps.SalesWindow{
+		TenantID: f.tn, CompanyID: f.co, TZ: "Africa/Cairo",
+		Start: time.Date(2026, 9, 1, 0, 0, 0, 0, cairo), End: time.Date(2026, 9, 22, 0, 0, 0, 0, cairo),
+	}
+	got, err := f.documents.InvoicedByCustomer(f.ctx, window)
+	if err != nil {
+		t.Fatal(err)
+	}
+	day := func(d int) time.Time { return time.Date(2026, 9, d, 0, 0, 0, 0, time.UTC) }
+	want := plugincaps.CustomerPurchases{CustomerID: f.customer, Orders: 2, Spent: 570, First: day(3), Last: day(21)}
+	if len(got) != 1 || got[0] != want {
+		t.Fatalf("invoiced = %+v, want %+v", got, want)
+	}
+	window.End = time.Date(2026, 9, 21, 0, 0, 0, 0, cairo)
+	if got, err = f.documents.InvoicedByCustomer(f.ctx, window); err != nil || len(got) != 1 || got[0].Orders != 1 || got[0].Spent != 70 {
+		t.Fatalf("to the 20th = %+v, %v; want 1 invoice, 70", got, err)
+	}
+	window.TenantID = uuid.NewString()
+	if got, err = f.documents.InvoicedByCustomer(f.ctx, window); err != nil || len(got) != 0 {
+		t.Fatalf("another tenant = %+v, %v", got, err)
+	}
+}

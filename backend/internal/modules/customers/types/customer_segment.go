@@ -2,6 +2,7 @@ package types
 
 import (
 	"encoding/json"
+	"time"
 
 	"github.com/LinearBits/linear-erp/internal/platform/store"
 )
@@ -19,4 +20,12 @@ type CustomerSegment struct {
 	Characteristics    json.RawMessage `json:"characteristics"     db:"characteristics"`
 	RecommendedActions json.RawMessage `json:"recommended_actions" db:"recommended_actions"`
 	Status             string          `json:"status"              db:"status"`
+	// Rules say who is a member, all of them or any of them as RulesMatch has
+	// it. setSegmentRules sets them and works the members out.
+	Rules      json.RawMessage `json:"rules"       db:"rules"`
+	RulesMatch string          `json:"rules_match" db:"rules_match"`
+	// RefreshedAt is when the members and the figures were last worked out, and
+	// RefreshProblem why they could not be since.
+	RefreshedAt    *time.Time `json:"refreshed_at"    db:"refreshed_at"`
+	RefreshProblem string     `json:"refresh_problem" db:"refresh_problem"`
 }

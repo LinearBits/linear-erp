@@ -275,6 +275,8 @@ func managerRole() *RolePermissions {
 			"productvariant":   crud,
 			"customer":         crud,
 			"customersegment":  crud,
+			"customerenquiry":  crud,
+			"customercampaign": {ActionView: true, ActionCreate: true, ActionEdit: true, ActionDelete: true, ActionPublish: true},
 			// CRM/pricing resources granted to manager on the frontend (CRM_MANAGE / PRICING_MANAGE);
 			// entity CRUD uses entity-name-lowercased keys. gift_cards/promotions = CRUD-no-delete,
 			// loyalty_programs = view-only, mirroring the frontend grant.
@@ -376,6 +378,9 @@ func supervisorRole() *RolePermissions {
 			"productvariant":  {ActionView: true},
 			"customer":        {ActionView: true, ActionCreate: true, ActionEdit: true},
 			"customersegment": {ActionView: true, ActionCreate: true, ActionEdit: true},
+			// Writes a campaign; a manager sends it.
+			"customercampaign": {ActionView: true, ActionCreate: true, ActionEdit: true},
+			"customerenquiry":  {ActionView: true, ActionCreate: true, ActionEdit: true},
 			// sale:void lets supervisors void sales and approve cashiers' voids;
 			// pos:approve lets them approve POS session exceptions (open/close
 			// with variance). pos:admin is withheld: it also covers device

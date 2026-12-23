@@ -28,6 +28,42 @@ func (p testPromotionsLookup) ListPromotions(ctx context.Context, filters map[st
 	return p.repo.List(ctx, "Promotion", filters, limit, offset)
 }
 
+// A promotion for a segment is for its members only, and segments are read only
+// when a promotion asks for them.
+func TestPromotionEngine_ApplyPromotions_CustomerSegment(t *testing.T) {
+	repo := testutil.NewMockEntityRepository()
+	repo.ListFilterFunc = tenantStatusFilter
+	repo.Seed("Promotion", map[string]any{
+		"id": "promo-vip", "tenant_id": "t1", "company_id": "c1", "status": "active", "applies_to": "all",
+		"promotion_type": "fixed_amount", "discount_value": 5.0, "customer_segment_ids": []any{"vip", "lapsed"},
+	})
+	repo.Seed("Product", map[string]any{"id": "p1", "tenant_id": "t1", "company_id": "c1", "name": "P1", "price": 50.0})
+	e := newTestPromotionEngine(repo)
+	ctx := tenant.WithScope(context.Background(), tenant.Scope{TenantID: "t1", CompanyID: "c1"})
+	applied := func(customerID string) int {
+		t.Helper()
+		out, err := e.ApplyPromotions(ctx, types.ApplyPromotionsRequest{
+			TenantID: "t1", CustomerID: customerID,
+			Items: []types.LineItemDTO{{ProductID: "p1", Quantity: 1, UnitPrice: decimal.NewFromFloat(50.0)}},
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return len(out.AppliedPromotions)
+	}
+	if applied("member") != 0 {
+		t.Fatal("without segments the promotion is for nobody")
+	}
+	asked := 0
+	e.segments = func(_ context.Context, customerID string) ([]string, error) {
+		asked++
+		return map[string][]string{"member": {"new", "lapsed"}, "other": {"new"}}[customerID], nil
+	}
+	if applied("member") != 1 || applied("other") != 0 || applied("") != 0 || asked != 2 {
+		t.Fatalf("a member gets it and nobody else does; segments were read %d times", asked)
+	}
+}
+
 type recordingPromotionsLookup struct {
 	promotionCalls int
 	tenantID       string

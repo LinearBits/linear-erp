@@ -78,6 +78,7 @@ func (m *SystemModule) RegisterFunctions(registry any) {
 	service.RegisterModuleSettingsFunctions(reg, pluginkit.AuthorizationFromRegistry(m.deps.Registry), m.deps.TxMgr)
 	service.RegisterCustomFieldFunctions(reg, m.deps.DB, pluginkit.AuthorizationFromRegistry(m.deps.Registry))
 	service.RegisterApprovalStandInFunctions(reg, m.deps, pluginkit.AuthorizationFromRegistry(m.deps.Registry))
+	service.RegisterCompanyMailFunctions(reg, m.deps)
 	service.RegisterPendingApprovals(reg, pluginkit.AuthorizationFromRegistry(m.deps.Registry), m.deps.TxMgr, m.deps.CRUD)
 }
 

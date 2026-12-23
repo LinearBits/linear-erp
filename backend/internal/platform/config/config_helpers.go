@@ -52,6 +52,15 @@ func applyDevelopmentDefaultRateLimits(cfg *Config) {
 	}
 }
 
+// reservedSenderNames reads MAIL_RESERVED_SENDER_NAMES; "none" reserves nothing,
+// since an empty value means the default.
+func reservedSenderNames(raw string) []string {
+	if strings.EqualFold(strings.TrimSpace(raw), "none") {
+		return nil
+	}
+	return ParseCSV(raw)
+}
+
 // parseKeyValueIntMap parses comma-separated key=value pairs (e.g. "fn_a=30,fn_b=60").
 func parseKeyValueIntMap(raw string) map[string]int {
 	raw = strings.TrimSpace(raw)

@@ -225,7 +225,7 @@ func (s *DefaultService) EmailSaleReceipt(ctx context.Context, req EmailSaleRece
 			logging.InfraEvent(ctx, slog.LevelError, "sales.receipt.email_record_not_removed",
 				slog.String("sale_id", saleID), slog.String("receipt_id", receiptID), logging.ErrorAttr(txErr))
 		}
-		return nil, apperr.Internal("email delivery failed", sendErr)
+		return nil, email.DeliveryFailed(sendErr)
 	}
 	return out, nil
 }

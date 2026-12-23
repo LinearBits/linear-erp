@@ -96,7 +96,7 @@ var apiKeyAreas = slices.Concat(
 	writesArea(apiGroupSelling, "coupon"),
 	readsArea(apiGroupSelling, "saleitem", "return", "receipt", "salesdelivery", "recurringinvoice", "promotion", "couponredemption",
 		"rmarequests", "rmaitems", "b2bcontracts", "b2btiers", "register", "cashiersession", "cashmovement", "endofdayreport"),
-	writesArea(apiGroupCustomers, "customer", "customergroup", "customerinteraction"),
+	writesArea(apiGroupCustomers, "customer", "customergroup", "customerinteraction", "customerenquiry"),
 	readsArea(apiGroupCustomers, "customersegment", "customertransaction", "loyaltyaccounts", "loyaltyledgers", "loyaltyprogram",
 		"loyaltyreward", "members", "membershiptiers", "customersubscriptions", "subscriptionplan"),
 	writesArea(apiGroupService, "appointments", "reservations", "supportcases", "tickets", "task"),

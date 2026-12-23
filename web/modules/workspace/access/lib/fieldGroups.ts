@@ -47,6 +47,7 @@ export const FIELD_GROUPS: readonly FieldGroup[] = [
     fields: [
       ...of('customer', 'phone', 'mobile', 'other_mobile', 'whatsapp', 'email', 'address'),
       ...of('customer', 'address_line_2', 'billing_address', 'shipping_address'),
+      ...of('customerenquiry', 'phone', 'email'),
       ...of('invoice', 'customer_phone', 'customer_email', 'customer_address'),
       ...of('receipt', 'customer_phone', 'customer_email'),
     ],

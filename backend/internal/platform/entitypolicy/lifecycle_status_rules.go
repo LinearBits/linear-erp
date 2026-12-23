@@ -263,6 +263,13 @@ var lifecycleStatusRules = map[string]lifecycleStatusRule{
 	// A segment is active or inactive. There is no is_active flag. The count
 	// and the averages are not part of the save.
 	"customersegment": {free: statusSet("active", "inactive")},
+	// A save moves an open enquiry between its stages. settleEnquiry closes it as
+	// won or lost and opens it again.
+	"customerenquiry": {free: statusSet("new", "contacted", "quoted"), removable: statusSet("won", "lost")},
+	// startCampaign and stopCampaign move a campaign, and the job that sends it
+	// marks it sent. One that started stays, since the links in its mails must
+	// keep working.
+	"customercampaign": {free: statusSet("draft")},
 	// A tax zone is active or inactive. The rate lives on its tax rules.
 	"taxzone": {free: statusSet("active", "inactive")},
 	// Checkout books an unpaid tip. A sale void marks it voided and

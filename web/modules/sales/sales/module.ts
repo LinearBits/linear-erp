@@ -5,6 +5,7 @@ import {
   Filter,
   KanbanSquare,
   PackageSearch,
+  Shapes,
   ShoppingCart,
   Tags,
   TrendingUp,
@@ -113,6 +114,14 @@ export default defineModule({
       permission: 'customer_groups:view',
       icon: Filter,
       load: () => import('./pages/AudiencesPage'),
+    },
+    {
+      path: 'segment',
+      title: 'Customer segment',
+      permission: 'customer_segments:view',
+      icon: Shapes,
+      nav: false,
+      load: () => import('./pages/SegmentPage'),
     },
     {
       path: 'price-list',

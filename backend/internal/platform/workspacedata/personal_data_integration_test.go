@@ -187,7 +187,7 @@ func givePerson(t *testing.T, ctx context.Context, db *filledDatabase, tenantID 
 	}
 	account := rowID(db, tenantID, "users", 0)
 	if kind == pluginkit.PersonCustomer {
-		set("customers", "anonymized_at = NULL, account_balance = 0, store_credit_balance = 0")
+		set("customers", "anonymized_at = NULL, merged_into_id = NULL, account_balance = 0, store_credit_balance = 0")
 		set("parked_orders", "customer = jsonb_build_object('id', $3::text, 'name', 'cart of ' || $3::text)", p.id)
 		set("comments", "entity_type = 'customer'")
 		set("tasks", "linked_entity_type = 'Customer'")

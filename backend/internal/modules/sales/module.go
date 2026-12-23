@@ -107,7 +107,7 @@ func (m *SalesModule) RegisterCapabilities(registry pluginkit.ServiceRegistry, e
 	customerLookup := pluginkit.CustomerLookupFromRegistry(m.deps.Registry)
 	policyPort := NewPolicyPort()
 	pricingPort := NewPricingPort(repo, customerLookup, pluginkit.CatalogLookupFromRegistry(m.deps.Registry))
-	promotionsPort := NewPromotionsPort(repo, pluginkit.PromotionsLookupFromRegistry(m.deps.Registry), customerLookup)
+	promotionsPort := NewPromotionsPort(repo, pluginkit.PromotionsLookupFromRegistry(m.deps.Registry), customerLookup, m.deps.Registry)
 	salesLookupPort := NewSalesLookupPort(repo, m.deps.DB)
 	pluginkit.RegisterCapabilityBindings(registry,
 		pluginkit.BindCapability(plugincaps.CapSalesPolicy, policyPort),
@@ -116,6 +116,7 @@ func (m *SalesModule) RegisterCapabilities(registry pluginkit.ServiceRegistry, e
 		pluginkit.BindCapability(plugincaps.CapSalesLookup, salesLookupPort),
 		pluginkit.BindCapability(plugincaps.CapSalesCheckout, NewCheckoutPort(m.svc)),
 		pluginkit.BindCapability(plugincaps.CapSalesReporting, salesrepo.NewReportingPort(m.deps.DB)),
+		pluginkit.BindCapability(plugincaps.CapQuotationDrafts, NewQuotationDrafts(m.deps)),
 		pluginkit.BindCapability(plugincaps.CapInvoiceEmails, service.NewInvoiceEmailQueue(m.deps.DB, m.deps.TxMgr)),
 	)
 }

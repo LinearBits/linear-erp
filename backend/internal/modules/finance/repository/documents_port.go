@@ -236,6 +236,56 @@ func (p *DocumentsPort) RecentSalesInvoices(ctx context.Context, tenantID, compa
 	return out, nil
 }
 
+// InvoicedByCustomer implements plugincaps.FinanceDocumentsPort. A credit note
+// comes off what the customer was invoiced on its own day.
+func (p *DocumentsPort) InvoicedByCustomer(ctx context.Context, w plugincaps.SalesWindow) ([]plugincaps.CustomerPurchases, error) {
+	out := []plugincaps.CustomerPurchases{}
+	scopeSQL, scopeArgs, err := w.Scope.SQLPredicates("i", 6)
+	if err != nil {
+		return out, err
+	}
+	if !p.ready() {
+		return out, nil
+	}
+	timezone := w.TZ
+	if timezone == "" {
+		timezone = "UTC"
+	}
+	ctx = postgres.ReadQueryCtx(ctx, p.pool)
+	rows, err := postgres.Querier(ctx, p.pool).Query(ctx, `
+		WITH docs AS (
+			SELECT i.customer_id, `+invoicekind.SQLIs("i.invoice_type", invoicekind.SalesCredit)+` AS credit,
+				COALESCE(i.total, 0) * COALESCE(NULLIF(i.exchange_rate, 0), 1) AS amount,
+				CASE WHEN (COALESCE(i.invoice_date, i.created_at) AT TIME ZONE 'UTC')::time = '00:00'
+					THEN (COALESCE(i.invoice_date, i.created_at) AT TIME ZONE 'UTC')::date
+					ELSE (COALESCE(i.invoice_date, i.created_at) AT TIME ZONE $5)::date END AS day
+			FROM invoices i
+			LEFT JOIN invoices credited ON credited.tenant_id = i.tenant_id AND credited.id = i.credited_invoice_id
+			WHERE i.tenant_id = $1 AND i.company_id = $2 AND i.deleted_at IS NULL
+				AND i.sale_id IS NULL AND credited.sale_id IS NULL AND COALESCE(i.customer_id, '') <> ''
+				AND NOT COALESCE(i.is_opening, FALSE) AND NOT COALESCE(credited.is_opening, FALSE)
+				AND LOWER(COALESCE(i.status, '')) NOT IN ('draft', 'cancelled', 'canceled', 'voided', 'void')
+				AND NOT COALESCE(i.voided, FALSE)
+				AND (`+invoicekind.SQLIs("i.invoice_type", invoicekind.Sales)+` OR `+invoicekind.SQLIs("i.invoice_type", invoicekind.SalesCredit)+`)
+				AND COALESCE(i.invoice_date, i.created_at) >= $3::timestamptz - interval '1 day'
+				AND COALESCE(i.invoice_date, i.created_at) < $4::timestamptz + interval '1 day'`+scopeSQL+`
+		)
+		SELECT customer_id, COUNT(*) FILTER (WHERE NOT credit),
+			SUM(CASE WHEN credit THEN -ABS(amount) ELSE amount END)::float8,
+			MIN(day) FILTER (WHERE NOT credit), MAX(day) FILTER (WHERE NOT credit)
+		FROM docs
+		WHERE day >= ($3::timestamptz AT TIME ZONE $5)::date AND day < ($4::timestamptz AT TIME ZONE $5)::date
+		GROUP BY customer_id
+		HAVING COUNT(*) FILTER (WHERE NOT credit) > 0`, append([]any{w.TenantID, w.CompanyID, w.Start, w.End, timezone}, scopeArgs...)...)
+	if err != nil {
+		return out, logging.LogInfraErrorAndReturn(ctx, "finance.documents.invoiced_by_customer_failed", "finance.repository.DocumentsPort.InvoicedByCustomer", "query", err)
+	}
+	return pgx.AppendRows(out, rows, func(row pgx.CollectableRow) (plugincaps.CustomerPurchases, error) {
+		var c plugincaps.CustomerPurchases
+		return c, row.Scan(&c.CustomerID, &c.Orders, &c.Spent, &c.First, &c.Last)
+	})
+}
+
 // salePaymentSummariesSQL groups the sale_payment rows of the sales per
 // payment method: the rows not deleted (any status), and the completed
 // inbound ones with their amount and cash share. Amounts are read as text so

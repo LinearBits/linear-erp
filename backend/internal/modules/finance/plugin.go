@@ -47,6 +47,8 @@ var financeManifest = pluginkit.New("finance").
 		pluginkit.Capability(plugincaps.CapBookingBilling),
 		// Calls and promises about late payment are kept in the customer's log.
 		pluginkit.Capability(plugincaps.CapCollectionContacts),
+		// Statements and reminders go to the people who get the invoices.
+		pluginkit.Capability(plugincaps.CapInvoiceContacts),
 	).
 	CatalogStatus("production").
 	Subscribes("company.provisioned", "finance.journal_post_requested", "finance.journal_reverse_requested").
@@ -243,6 +245,7 @@ var financeManifest = pluginkit.New("finance").
 	).
 	Routes("/finance").
 	PersonalData(personalData...).
+	CustomerRecords(customerRecords...).
 	Build()
 
 func (m *FinanceModule) Manifest() pluginkit.Manifest { return financeManifest }

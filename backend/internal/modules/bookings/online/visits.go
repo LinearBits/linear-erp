@@ -435,7 +435,7 @@ func (s *Service) Cancel(ctx context.Context, token string) (*Booked, error) {
 // while the company's page is open. The token is the address's fragment, which
 // a browser sends to no server, so no access log holds it.
 func (s *Service) ManageURL(ctx context.Context, appointment map[string]any) (string, error) {
-	base := strings.TrimRight(strings.TrimSpace(s.deps.Config.AppBaseURL), "/")
+	base := s.deps.Config.WebOrigin()
 	id := conv.AsString(appointment["id"])
 	if base == "" || id == "" {
 		return "", nil

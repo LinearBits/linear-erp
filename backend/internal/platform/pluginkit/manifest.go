@@ -186,6 +186,10 @@ type Manifest struct {
 	// employees, for privacy requests.
 	PersonalData []PersonalTable `json:"-"`
 
+	// CustomerRecords declares the columns that name a customer, for joining
+	// two customer cards.
+	CustomerRecords []CustomerRecords `json:"-"`
+
 	// MadeAlong are rows the plugin makes by itself for a new record. Undoing
 	// an import does not take them for a sign that somebody uses the record.
 	MadeAlong []MadeAlong `json:"-"`

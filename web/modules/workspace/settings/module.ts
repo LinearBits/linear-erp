@@ -4,6 +4,7 @@ import {
   Landmark,
   ListPlus,
   ListTree,
+  Mail,
   Puzzle,
   Settings,
   Settings2,
@@ -74,6 +75,13 @@ export default defineModule({
       permission: 'customfield:manage',
       icon: ListPlus,
       load: () => import('./pages/OwnFieldsPage'),
+    },
+    {
+      path: 'email',
+      title: 'Company email',
+      permission: 'settings:configure',
+      icon: Mail,
+      load: () => import('./pages/CompanyEmailPage'),
     },
     {
       path: 'finance',

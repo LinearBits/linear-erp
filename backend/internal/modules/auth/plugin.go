@@ -140,6 +140,7 @@ var authManifest = pluginkit.New("auth").
 		"/public-settings", "/demo-request",
 	).
 	PersonalData(personalData...).
+	CustomerRecords(customerRecords...).
 	Build()
 
 func (m *AuthModule) Manifest() pluginkit.Manifest { return authManifest }

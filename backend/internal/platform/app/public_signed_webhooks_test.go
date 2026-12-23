@@ -18,6 +18,8 @@ func TestIsSignedWebhookRequest(t *testing.T) {
 		{http.MethodGet, "/api/v1/public/workflow/trigger/t1/workflows/w1", false},
 		{http.MethodPost, "/api/v1/public/workflow/share/token", false},
 		{http.MethodPost, "/api/v1/workflow/tenants/t1/workflows/w1/execute", false},
+		{http.MethodPost, "/api/v1/public/stop-emails/secret", true},
+		{http.MethodPost, "/api/v1/public/stop-emails", false},
 		{http.MethodPost, stripe, true},
 		{http.MethodGet, stripe, false},
 		{http.MethodPut, stripe, false},

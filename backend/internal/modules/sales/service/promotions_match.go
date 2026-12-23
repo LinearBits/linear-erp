@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"math"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -241,6 +242,10 @@ func (e *PromotionEngine) matchPromotions(ctx context.Context, in promotionMatch
 		}
 		promos = kept
 	}
+	segments, err := e.customerSegments(ctx, promos, in.CustomerID)
+	if err != nil {
+		return out, logging.LogInfraErrorAndReturn(ctx, "sales.promotions.segments_failed", "sales.promotion_engine", "segments", err)
+	}
 	categories := lineCategories(products, promos)
 	sort.Slice(promos, func(i, j int) bool {
 		if promos[i].Priority != promos[j].Priority {
@@ -257,6 +262,10 @@ func (e *PromotionEngine) matchPromotions(ctx context.Context, in promotionMatch
 	for _, promo := range promos {
 		if reason := promotionIneligibility(promo, now, loc, goodsTotal, in.CouponCodes, customerGroupID, in.AlreadyClaimed[promo.ID]); reason != "" {
 			out.Rejected[promo.ID] = reason
+			continue
+		}
+		if len(promo.CustomerSegmentIDs) > 0 && !slices.ContainsFunc(promo.CustomerSegmentIDs, func(id string) bool { return slices.Contains(segments, id) }) {
+			out.Rejected[promo.ID] = "customer is not in an eligible segment"
 			continue
 		}
 		if promo.MaxUsesPerCustomer > 0 && !in.AlreadyClaimed[promo.ID] {
@@ -317,6 +326,16 @@ func (e *PromotionEngine) matchPromotions(ctx context.Context, in promotionMatch
 	out.Applied = applied
 	out.TotalDiscount = money.Round(totalDiscount, decimals)
 	return out, nil
+}
+
+// customerSegments are the segments of the customer, read only when one of the
+// promotions asks for them.
+func (e *PromotionEngine) customerSegments(ctx context.Context, promos []promotionRecord, customerID string) ([]string, error) {
+	asked := slices.ContainsFunc(promos, func(p promotionRecord) bool { return len(p.CustomerSegmentIDs) > 0 })
+	if !asked || strings.TrimSpace(customerID) == "" || e.segments == nil {
+		return nil, nil
+	}
+	return e.segments(ctx, customerID)
 }
 
 // promotionIneligibility returns why promo cannot apply to this cart, or "".

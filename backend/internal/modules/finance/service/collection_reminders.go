@@ -100,7 +100,7 @@ func (s *DefaultService) sendDueReminder(ctx context.Context, company *collectio
 	if notice.ToEmail == "" || notice.OldestInvoiceID != oldest {
 		return errReminderNotDue
 	}
-	if notice.ToEmail, err = noticeAddress(notice.ToEmail); err != nil {
+	if notice.ToEmail, err = noticeAddresses(notice.ToEmail); err != nil {
 		return errReminderNotDue
 	}
 	notice.Automatic = true

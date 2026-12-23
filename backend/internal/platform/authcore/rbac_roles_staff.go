@@ -59,6 +59,8 @@ func salesRepRole() *RolePermissions {
 			"serialnumber":     {ActionView: true},
 			"customer":         {ActionView: true, ActionCreate: true, ActionEdit: true, ActionExport: true},
 			"customersegment":  {ActionView: true, ActionCreate: true, ActionEdit: true},
+			"customercampaign": {ActionView: true, ActionCreate: true, ActionEdit: true},
+			"customerenquiry":  {ActionView: true, ActionCreate: true, ActionEdit: true, ActionExport: true},
 			"sale":             {ActionView: true, ActionCreate: true, ActionEdit: true},
 			"invoice":          {ActionView: true, ActionCreate: true, ActionEdit: true},
 			"payment":          {ActionView: true, ActionCreate: true},

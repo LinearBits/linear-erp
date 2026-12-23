@@ -44,6 +44,8 @@ const AREA_LABELS: Readonly<Record<string, string>> = {
   employeedocument: 'Staff documents',
   employmentcontract: 'Employment contracts',
   endofdayreport: 'End of day',
+  customercampaign: 'Email campaigns',
+  customerenquiry: 'Enquiries',
   importhistory: 'Imports',
   journalentry: 'Journal entries',
   knowledgebase: 'Knowledge base',
@@ -154,6 +156,7 @@ const ACTION_LABELS: Readonly<Record<string, string>> = {
   manage: 'Manage',
   void: 'Void',
   receive: 'Receive',
+  publish: 'Publish or send',
 };
 
 export function actionLabel(action: string): string {

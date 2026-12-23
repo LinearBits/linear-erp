@@ -2,16 +2,20 @@ import { Link } from 'react-router-dom';
 import { chromeText, cn, focusRing, Meter } from '@linearbits/sdk/ui';
 import { erpModulePath } from '@erp/erpPaths';
 import type { DataTableColumn, SortValue } from '@erp/components/DataTable';
-import type { ErpRecord } from '@erp/kit/entity';
+import type { ErpEntityField, ErpRecord } from '@erp/kit/entity';
 import { countOf, formatCount, formatDecimal, formatPercent } from '@erp/kit/format';
 import { sortRowsBy } from '@erp/kit/sort';
 import { StatusChip } from '@erp/components/CommerceBlocks';
 import { recommendedActions, segmentRules } from '../lib/audiences';
+import { describeRule, storedRules } from '../lib/segmentRules';
 import { num, text } from '../lib/documents';
 import { percent } from '../lib/format';
 
 export const recordPath = (surface: string, row: ErpRecord) =>
   `${erpModulePath('sales', surface)}?record=${encodeURIComponent(String(row.id ?? ''))}`;
+
+export const segmentPath = (row: ErpRecord) =>
+  `${erpModulePath('sales', 'segment')}?id=${encodeURIComponent(String(row.id ?? ''))}`;
 
 export const isActiveGroup = (group: ErpRecord) => group['is_active'] !== false;
 export const isActiveSegment = (segment: ErpRecord) =>
@@ -75,17 +79,25 @@ export function SegmentCard({
   segment,
   largest,
   money,
+  own,
 }: {
   readonly segment: ErpRecord;
   readonly largest: number;
   readonly money: (value: number) => string;
+  /** The company's own fields of a customer, which a rule can name. */
+  readonly own: readonly ErpEntityField[];
 }) {
-  const rules = segmentRules(segment['characteristics']);
+  const asked = storedRules(segment).map((r) => ({
+    label: '',
+    value: describeRule(r, { money, own }),
+  }));
+  const rules = asked.length ? asked : segmentRules(segment['characteristics']);
+  const problem = text(segment['refresh_problem']);
   const todo = recommendedActions(segment['recommended_actions']);
   const count = num(segment['customer_count']);
   return (
     <Link
-      to={recordPath('customer-segments', segment)}
+      to={segmentPath(segment)}
       className={cn(
         focusRing,
         'flex h-full flex-col gap-1.5 rounded-[var(--radius)] border border-edge px-2.5 py-2 hover:border-[var(--eh-line)] hover:bg-panelup',
@@ -125,6 +137,7 @@ export function SegmentCard({
           ))}
         </span>
       )}
+      {problem && <span className={cn(chromeText.xs, 'text-warn')}>{problem}</span>}
       {todo.length > 0 && (
         <span className={cn(chromeText.xs, 'text-ink3')}>{`Next: ${todo
           .slice(0, 2)

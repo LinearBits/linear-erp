@@ -132,7 +132,7 @@ func newService(deps pluginkit.ServiceDeps, salesRepo saleStore) *DefaultService
 		txMgr:            txMgr,
 		outbox:           outbox,
 		pricing:          NewPricingEngine(repo, customerLookup, catalogLookup),
-		promos:           NewPromotionEngine(repo, promotionsLookup, customerLookup),
+		promos:           NewPromotionEngine(repo, promotionsLookup, customerLookup).WithSegments(deps.Registry),
 		customerLookup:   customerLookup,
 		catalogLookup:    catalogLookup,
 		posLookup:        pluginkit.POSLookupFromRegistry(deps.Registry),

@@ -26,8 +26,11 @@ func Permanent(err error) error { return permanent(err) }
 // message was refused, not the connection to the mail service. A caller that
 // retries stops on it.
 func IsPermanent(err error) bool {
-	var target permanentError
-	return errors.As(err, &target)
+	var (
+		target  permanentError
+		refusal *Refusal
+	)
+	return errors.As(err, &target) || (errors.As(err, &refusal) && refusal.Again.IsZero())
 }
 
 // isSMTPRejection reports whether the mail server refused this mail for good:

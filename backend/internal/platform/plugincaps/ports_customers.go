@@ -23,6 +23,8 @@ type CustomerInfo struct {
 	// StoreCredit is spendable store credit; it never offsets CreditUsed.
 	StoreCredit float64 `json:"store_credit,omitempty"`
 	IsActive    bool    `json:"is_active"`
+	// MergedInto is the customer this one was joined to, or "".
+	MergedInto string `json:"merged_into,omitempty"`
 }
 
 // CustomerLookupPort is the customer lookup capability provided by the customers module.

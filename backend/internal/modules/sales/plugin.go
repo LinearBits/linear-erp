@@ -18,6 +18,8 @@ var salesManifest = pluginkit.New("sales").
 		pluginkit.Capability(plugincaps.CapSalesLookup),
 		pluginkit.Capability(plugincaps.CapSalesReporting),
 		pluginkit.Capability(plugincaps.CapInvoiceEmails),
+		// An enquiry that asks for prices becomes a quotation.
+		pluginkit.Capability(plugincaps.CapQuotationDrafts),
 	).
 	Requires(
 		pluginkit.Capability(plugincaps.CapAuthorization),
@@ -40,6 +42,10 @@ var salesManifest = pluginkit.New("sales").
 		pluginkit.Capability(plugincaps.CapCurrencyExchange),
 		pluginkit.Capability(plugincaps.CapCustomerLookup),
 		pluginkit.Capability(plugincaps.CapCustomerCredit),
+		// An invoice goes to the people chosen for a customer's invoices.
+		pluginkit.Capability(plugincaps.CapInvoiceContacts),
+		// A promotion can be for the members of some customer segments.
+		pluginkit.Capability(plugincaps.CapCustomerSegments),
 		pluginkit.Capability(plugincaps.CapFinanceLookup),
 		pluginkit.Capability(plugincaps.CapInventoryLookup),
 		pluginkit.Capability(plugincaps.CapInventoryStock),
@@ -235,6 +241,7 @@ var salesManifest = pluginkit.New("sales").
 		"getQuotationMetrics",
 	).
 	PersonalData(personalData...).
+	CustomerRecords(customerRecords...).
 	Build()
 
 func (m *SalesModule) Manifest() pluginkit.Manifest { return salesManifest }

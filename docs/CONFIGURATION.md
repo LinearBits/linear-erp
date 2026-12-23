@@ -139,6 +139,12 @@ When embedded, the ERP sends mail through the host's mail service if the host ha
 
 Mail to a company's customers (such as ticket replies) waits in `outbound_emails` and leaves within seconds. A mail that fails is tried again for up to 48 hours. It goes out in the company's name from the configured sender address, and answers go to the email address on the company profile, so fill that in. Sent mail is removed from the table after 90 days.
 
+Every workspace shares the installation's sending address, so what each sends from it has limits: `WORKSPACE_MAIL_DAILY_LIMIT` (2000 emails a day in UTC, counted for each recipient; `0` for no limit) and `MAIL_RESERVED_SENDER_NAMES` (`ERP Escape,LinearBits`; separated by commas, `none` for no names). A company whose name contains a reserved one, or a look-alike of it, cannot send from that address. A mail over the limit that waits in `outbound_emails` leaves after midnight UTC, and one a person sends on the spot is refused with the reason. Sign-in, invitation and notification mail is not counted.
+
+A company can send through its own mail server instead: Settings > Company email. It is used once a test mail went through it, for everything the company sends to people, and the two limits above do not hold for it. Sign-in and invitation mail stays with the installation's mail, which has to be set up either way. The password is sealed with `APP_ENCRYPTION_KEY`. The server must have a public address and take encrypted connections on port 465, 587 or 2525.
+
+Email campaigns (Customers > Email campaigns) go only through a company's own server, and only when `APP_BASE_URL` is set, since each mail carries a link to stop the next one. A job writes up to 50 mails a minute for each campaign, up to the number a day the company set with its server.
+
 ## Assistant
 
 The assistant and other AI features stay unavailable until a provider key is set.

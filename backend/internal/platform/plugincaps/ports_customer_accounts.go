@@ -7,12 +7,14 @@ import (
 
 // Customer record capabilities used outside the CRM suite: the public store
 // signup checks a customer email, loyalty keeps the points copy on the
-// customer row in step with the loyalty account, and finance logs what a
-// customer said about a late payment.
+// customer row in step with the loyalty account, finance logs what a customer
+// said about a late payment, and invoices, statements and reminders go to the
+// people who get a customer's invoices.
 const (
 	CapCustomerSignup        = "customers.signup"
 	CapCustomerLoyaltyMirror = "customers.loyalty_mirror"
 	CapCollectionContacts    = "customers.collection_contacts"
+	CapInvoiceContacts       = "customers.invoice_contacts"
 )
 
 // CustomerSignupPort is provided by customers.
@@ -70,4 +72,11 @@ type CollectionContactsPort interface {
 	// CollectionContacts lists up to perCustomer contacts of each customer,
 	// newest first.
 	CollectionContacts(ctx context.Context, tenantID, companyID string, customerIDs []string, perCustomer int) ([]CollectionContact, error)
+}
+
+// InvoiceContactsPort is provided by customers.
+type InvoiceContactsPort interface {
+	// InvoiceContacts are the addresses of the people at the customer who are
+	// sent its invoices, oldest first; none when nobody was chosen.
+	InvoiceContacts(ctx context.Context, customerID string) ([]string, error)
 }

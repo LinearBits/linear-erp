@@ -20,6 +20,7 @@ var attachmentsManifest = pluginkit.New("attachments").
 	Functions("listAttachments", "removeAttachment").
 	Routes("/attachments").
 	PersonalData(personalData...).
+	CustomerRecords(customerRecords...).
 	Build()
 
 func (m *Module) Manifest() pluginkit.Manifest { return attachmentsManifest }

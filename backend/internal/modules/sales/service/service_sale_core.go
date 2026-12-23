@@ -241,6 +241,9 @@ func (s *DefaultService) ProcessSaleTransaction(
 		}
 
 		var reconcileErr error
+		if p.CustomerID, reconcileErr = s.queuedSaleCustomer(txCtx, p); reconcileErr != nil {
+			return reconcileErr
+		}
 		if p, reconcileErr = s.bindSaleSession(txCtx, p); reconcileErr != nil {
 			return reconcileErr
 		}

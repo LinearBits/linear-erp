@@ -96,7 +96,8 @@ func (s *DefaultService) emailCustomerStatement(ctx context.Context, req EmailSa
 	if to == "" {
 		return nil, apperr.Validation("the customer has no email address; enter one to send it to")
 	}
-	if to, err = receiptRecipient(to); err != nil {
+	addresses, err := documentRecipients(to)
+	if err != nil {
 		return nil, err
 	}
 	paper, err := s.statementPaper(ctx, st, strings.TrimSpace(req.To) != "")
@@ -115,15 +116,22 @@ func (s *DefaultService) emailCustomerStatement(ctx context.Context, req EmailSa
 	if st.CompanyName != "" {
 		subject = st.CompanyName + ": " + subject
 	}
-	if err := s.mailer.SendAsCompany(ctx, email.Message{
-		To: []string{to}, FromName: paper.Seller.Name, ReplyTo: paper.Seller.Email, Subject: subject, HTML: html, Attachments: []email.Attachment{pdf.Attachment()},
-	}); err != nil {
+	reached, err := email.SendEach(ctx, s.mailer.SendAsCompany, email.Message{
+		FromName: paper.Seller.Name, ReplyTo: paper.Seller.Email, Subject: subject, HTML: html, Attachments: []email.Attachment{pdf.Attachment()},
+	}, addresses)
+	if err != nil {
 		logging.InfraEvent(ctx, slog.LevelError, "sales.statement.email_failed",
 			slog.String("customer_id", req.ID), logging.ErrorAttr(err))
-		return nil, apperr.Internal("email delivery failed", err)
 	}
-	if strings.TrimSpace(req.To) == "" {
-		to = plugincaps.ShownCustomerEmail(ctx, authz, to)
+	if len(reached) == 0 {
+		return nil, email.DeliveryFailed(err)
 	}
-	return &EmailSalesDocumentResponse{Status: "sent", To: to, Number: st.From + ".." + st.To, DocumentStatus: "sent"}, nil
+	out := &EmailSalesDocumentResponse{Status: "sent", Number: st.From + ".." + st.To, DocumentStatus: "sent"}
+	out.addressed(addresses, reached, func(to string) string {
+		if strings.TrimSpace(req.To) != "" {
+			return to
+		}
+		return plugincaps.ShownCustomerEmail(ctx, authz, to)
+	})
+	return out, nil
 }

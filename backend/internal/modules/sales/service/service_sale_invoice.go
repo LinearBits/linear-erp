@@ -36,6 +36,19 @@ func invoiceCustomerID(ctx context.Context, customerLookup plugincaps.CustomerLo
 	return customerID, nil
 }
 
+// queuedSaleCustomer is the customer of a sale. One an offline till queued may
+// name a card that was joined to another since; the sale is the other's.
+func (s *DefaultService) queuedSaleCustomer(ctx context.Context, p saleParams) (string, error) {
+	if p.QueuedAt == nil || strings.TrimSpace(p.CustomerID) == "" {
+		return p.CustomerID, nil
+	}
+	info, err := s.customerLookup.GetCustomer(ctx, strings.TrimSpace(p.CustomerID))
+	if err != nil || info == nil || info.MergedInto == "" {
+		return p.CustomerID, err
+	}
+	return info.MergedInto, nil
+}
+
 // stripEmptyOptionalStringKeys removes optional FK/text columns that conv.ToSingleMap
 // emits as "" so generic INSERT paths persist SQL NULL instead of invalid FK lookups.
 func stripEmptyOptionalStringKeys(m map[string]any, keys ...string) {

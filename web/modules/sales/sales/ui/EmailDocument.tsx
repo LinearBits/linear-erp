@@ -10,7 +10,10 @@ import { ConfirmDialog } from '@erp/components/Sheet';
 import type { DocumentSpec } from '../lib/documents';
 import { errorText } from '../lib/format';
 
-/** Emails the document, with its PDF, to the customer's address on file. */
+/**
+ * Emails the document, with its PDF, to the customer: an invoice to the people
+ * who get their invoices, anything else to the customer's own address.
+ */
 export function EmailDocumentButton({
   spec,
   id,
@@ -28,11 +31,16 @@ export function EmailDocumentButton({
     if (sending) return;
     setSending(true);
     try {
-      const result = await callErpFunction<{ to?: string } | null>('emailSalesDocument', {
-        document: spec.emailDocument,
-        id,
-      });
-      toast.push(result?.to ? `Sent to ${result.to}` : 'Sent to the customer', 'success');
+      const result = await callErpFunction<{ to?: string; not_delivered?: string } | null>(
+        'emailSalesDocument',
+        { document: spec.emailDocument, id },
+      );
+      const sent = result?.to ? `Sent to ${result.to}` : 'Sent to the customer';
+      if (result?.not_delivered) {
+        toast.push(`${sent}. It could not be delivered to ${result.not_delivered}.`, 'error');
+      } else {
+        toast.push(sent, 'success');
+      }
       setAsking(false);
       invalidateErpResources(`entity:${spec.entity}:`);
     } catch (err) {
@@ -58,7 +66,9 @@ export function EmailDocumentButton({
         body={
           spec.kind === 'quotation' && draft
             ? 'Sends it with its PDF to the customer’s email address on file, and marks the quotation as sent.'
-            : 'Sends it with its PDF to the customer’s email address on file.'
+            : spec.emailDocument === 'invoice'
+              ? 'Sends it with its PDF to the people who get this customer’s invoices, or to the customer’s own email address when nobody is chosen.'
+              : 'Sends it with its PDF to the customer’s email address on file.'
         }
         confirmLabel="Send"
         tone="primary"

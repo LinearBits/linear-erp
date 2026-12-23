@@ -129,6 +129,7 @@ export interface InteractionRow {
   readonly body: string;
   readonly outcome: string;
   readonly followUpAt: string;
+  readonly followedUpAt: string;
   readonly by: string;
   readonly at: string;
 }
@@ -150,6 +151,7 @@ export function parseInteractions(raw: unknown): {
       body: text(entry['body']),
       outcome: text(entry['outcome']),
       followUpAt: text(entry['follow_up_at']),
+      followedUpAt: text(entry['followed_up_at']),
       by: text(entry['performed_by_name']),
       at: text(entry['created_at']),
     }));

@@ -62,7 +62,7 @@ export function ConsentSection({
     fetchConsents(customerId, signal),
   );
   const list = answers.data ?? [];
-  const canRecord = can('customers:edit') && !isErased(record);
+  const canRecord = can('customers:edit') && !isErased(record) && !record['merged_into_id'];
 
   return (
     <ErpSection

@@ -13,7 +13,7 @@ import (
 )
 
 // segmentMetricFields are computed audience figures. A segment save cannot set them.
-var segmentMetricFields = []string{"customer_count", "avg_ltv", "avg_order_frequency"}
+var segmentMetricFields = []string{"customer_count", "avg_ltv", "avg_order_frequency", "refreshed_at", "next_refresh_at", "refresh_problem"}
 
 func newCustomerSegmentService(deps pluginkit.ServiceDeps) *crud.BaseService[types.CustomerSegment] {
 	cfg := crud.EntityConfigFor("CustomerSegment", "customers")
@@ -36,6 +36,11 @@ func prepareCustomerSegment(data map[string]any, update bool) error {
 	}
 	for _, field := range segmentMetricFields {
 		delete(data, field)
+	}
+	for _, field := range []string{"rules", "rules_match"} {
+		if data[field] != nil {
+			return apperr.Validation("the rules of a segment are set on the segment, which also works out its members").WithDetails(map[string]any{"field": field})
+		}
 	}
 	if err := entityplugin.RequireTrimmedStrings(data, []entityplugin.TrimmedStringRule{
 		{Field: "name", Message: "name is required"},

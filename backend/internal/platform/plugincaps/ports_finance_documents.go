@@ -67,6 +67,11 @@ type FinanceDocumentsPort interface {
 	// RecentSalesInvoices is the company's latest issued sales invoices that
 	// belong to no sale, newest first, at most limit, totals in base currency.
 	RecentSalesInvoices(ctx context.Context, tenantID, companyID string, scope RowScope, limit int) ([]RecentDocument, error)
+	// InvoicedByCustomer sums, per customer, the company's issued sales
+	// invoices that belong to no sale, dated in the window, less the credit
+	// notes for them, in base currency. Opening balances are left out: they
+	// were sold in an earlier system.
+	InvoicedByCustomer(ctx context.Context, w SalesWindow) ([]CustomerPurchases, error)
 	// SalePaymentSummaries summarises the sale payments of each of saleIDs;
 	// a sale without any is left out.
 	SalePaymentSummaries(ctx context.Context, tenantID, companyID string, saleIDs []string) (map[string]SalePaymentSummary, error)

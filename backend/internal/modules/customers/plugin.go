@@ -16,8 +16,14 @@ var customersManifest = pluginkit.New("customers").
 	).
 	Uses(
 		pluginkit.Capability(plugincaps.CapFinancePost),
+		// Joining two customers works out again what they owe.
+		pluginkit.Capability(plugincaps.CapFinanceReceivables),
 		// Customer insights score the base on what each customer bought.
 		pluginkit.Capability(plugincaps.CapSalesReporting),
+		// A segment also counts what was invoiced without a sale.
+		pluginkit.Capability(plugincaps.CapFinanceDocuments),
+		// An enquiry that asks for prices becomes a quotation.
+		pluginkit.Capability(plugincaps.CapQuotationDrafts),
 		// An interaction is signed with the signed-in user's name.
 		pluginkit.Capability(plugincaps.CapUserLookup),
 	).
@@ -29,9 +35,18 @@ var customersManifest = pluginkit.New("customers").
 		pluginkit.Capability(plugincaps.CapCustomerLoyaltyMirror),
 		// Calls and promises about late payment, logged from Collections.
 		pluginkit.Capability(plugincaps.CapCollectionContacts),
+		// The people at a customer who are sent its invoices.
+		pluginkit.Capability(plugincaps.CapInvoiceContacts),
+		// Promotions for the members of some segments.
+		pluginkit.Capability(plugincaps.CapCustomerSegments),
 	).
-	PermSet("customer").
+	// archive also merges two cards of one customer, which archives one of them.
+	PermSet("customer", "view", "create", "edit", "delete", "archive").
 	PermSet("customergroup").
+	PermSet("customerenquiry").
+	PermSet("customersegment").
+	// publish mails a campaign to everybody it is for; edit only writes it.
+	PermSet("customercampaign", "view", "create", "edit", "delete", "publish").
 	EntityWithListPolicy("customer", "customers", pluginkit.FlagStandardIsolation|pluginkit.FlagArchivable|pluginkit.FlagDefaultActive, []string{
 		"email", "phone", "barcode", "is_active",
 		// Settings → Tax counts the tax-exempt customers.
@@ -45,7 +60,8 @@ var customersManifest = pluginkit.New("customers").
 	EntityWithListPolicy("customergroup", "customer_groups", pluginkit.FlagStandardIsolation, []string{"is_active"}, nil).
 	WithEntityLifecycle([]string{"active", "inactive"}, "active", []string{"name"}).
 	// A segment is active or inactive. It has no is_active flag. The customer
-	// count and the averages are display metrics; a save cannot set them.
+	// count and the averages are worked out from its rules; a save cannot set
+	// them.
 	EntityWithListPolicy("customersegment", "customer_segments", pluginkit.FlagStandardIsolation, []string{"status"}, []string{"customer_count"}).
 	WithEntityLifecycle([]string{"active", "inactive"}, "active", []string{"name", "code"}).
 	// Customer transactions are the account activity log. Store credit and
@@ -59,8 +75,29 @@ var customersManifest = pluginkit.New("customers").
 	EntityWithListPolicy("customerinteraction", "customer_interactions", pluginkit.FlagStandardIsolation, []string{
 		"entity_type", "entity_id",
 	}, nil).
-	Functions("getCustomer", "listInteractions", "logInteraction", "issueGoodwillStoreCredit", "getCustomerInsights", "listCustomerConsents", "recordCustomerConsent").
+	// An enquiry is someone who asked and is not a customer yet. A save moves it
+	// between new, contacted and quoted; settleEnquiry closes it and
+	// convertEnquiry makes the customer and the quotation.
+	EntityWithRestrictedFieldsAndListPolicy("customerenquiry", "customer_enquiries", pluginkit.FlagStandardIsolation|pluginkit.FlagArchivable,
+		[]string{"lost_reason", "closed_at", "quotation_id", "quotation_number"},
+		[]string{"owner_id", "source", "customer_id", "next_step_on"}, []string{"next_step_on", "expected_value"}).
+	WithEntityLifecycle([]string{"new", "contacted", "quoted", "won", "lost"}, "new", []string{"title"}).
+	// A campaign is one mail to the members of a segment who agreed to
+	// marketing. startCampaign and the job that sends it move it on; a save
+	// changes a draft only.
+	EntityWithRestrictedFieldsAndListPolicy("customercampaign", "customer_campaigns", pluginkit.FlagStandardIsolation,
+		[]string{"waiting_for", "people_count", "sent_count", "started_at", "started_by_id", "finished_at"},
+		[]string{"segment_id"}, []string{"started_at", "people_count"}).
+	WithEntityLifecycle([]string{"draft", "sending", "sent", "stopped"}, "draft", []string{"name"}).
+	PublicRoutes("/stop-emails").
+	Functions("getCustomer", "listInteractions", "logInteraction", "issueGoodwillStoreCredit", "getCustomerInsights", "listCustomerConsents", "recordCustomerConsent",
+		"listCustomerContacts", "saveCustomerContact", "removeCustomerContact",
+		"findDoubleCustomers", "previewCustomerMerge", "mergeCustomers",
+		"findEnquiryCustomers", "convertEnquiry", "settleEnquiry", "listFollowUps", "finishFollowUp",
+		"setSegmentRules", "previewSegmentRules", "refreshSegment", "listSegmentMembers", "listSegmentChoices",
+		"previewCampaign", "getCampaignProgress", "listCampaignPeople", "sendCampaignTest", "startCampaign", "stopCampaign").
 	PersonalData(personalData...).
+	CustomerRecords(customerRecords...).
 	Build()
 
 func (m *CustomersModule) Manifest() pluginkit.Manifest { return customersManifest }

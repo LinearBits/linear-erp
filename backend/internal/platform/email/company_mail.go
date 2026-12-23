@@ -22,6 +22,8 @@ type CompanyMail struct {
 	Button  MailButton
 	Tables  []MailTable
 	Footer  []string
+	// FooterLink stands under the footer, such as the way to stop these mails.
+	FooterLink MailButton
 }
 
 // MailDetail is one line of facts: "When", "Mon 4 Jan 2027, 10:30".
@@ -89,7 +91,7 @@ var companyMailTemplate = template.Must(template.New("company_mail").Funcs(templ
               {{end}}</td>
           </tr>
           {{if .Footer}}<tr>
-            <td style="padding:16px 4px 0">{{range .Footer}}<p dir="auto" style="margin:0 0 4px;color:` + ColorFaint + `;font-size:11px;line-height:1.5">{{.}}</p>{{end}}</td>
+            <td style="padding:16px 4px 0">{{range .Footer}}<p dir="auto" style="margin:0 0 4px;color:` + ColorFaint + `;font-size:11px;line-height:1.5">{{.}}</p>{{end}}{{if .FooterLink.URL}}<p dir="auto" style="margin:0 0 4px;font-size:11px;line-height:1.5"><a href="{{.FooterLink.URL}}" style="color:` + ColorFaint + `;text-decoration:underline">{{.FooterLink.Label}}</a></p>{{end}}</td>
           </tr>{{end}}
         </table>
       </td>
@@ -149,6 +151,9 @@ func (m CompanyMail) text() string {
 	}
 	for _, p := range m.Footer {
 		block(p)
+	}
+	if m.FooterLink.URL != "" {
+		block(m.FooterLink.Label + ": " + m.FooterLink.URL)
 	}
 	return strings.TrimSpace(b.String()) + "\n"
 }

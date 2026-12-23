@@ -3,6 +3,7 @@ package pluginkit
 import (
 	"context"
 	"errors"
+	"strings"
 
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
 )
@@ -25,6 +26,9 @@ var (
 	CustomerLoyaltyMirrorCapability = CapabilityRef[plugincaps.CustomerLoyaltyMirrorPort](plugincaps.CapCustomerLoyaltyMirror)
 	CompanyActingCapability         = CapabilityRef[plugincaps.CompanyActingPort](plugincaps.CapCompanyActing)
 	CollectionContactsCapability    = CapabilityRef[plugincaps.CollectionContactsPort](plugincaps.CapCollectionContacts)
+	InvoiceContactsCapability       = CapabilityRef[plugincaps.InvoiceContactsPort](plugincaps.CapInvoiceContacts)
+	CustomerSegmentsCapability      = CapabilityRef[plugincaps.CustomerSegmentsPort](plugincaps.CapCustomerSegments)
+	QuotationDraftsCapability       = CapabilityRef[plugincaps.QuotationDraftPort](plugincaps.CapQuotationDrafts)
 	CatalogStockFactsCapability     = CapabilityRef[plugincaps.CatalogStockFactsPort](plugincaps.CapCatalogStockFacts)
 	AttachmentsCapability           = CapabilityRef[plugincaps.AttachmentsPort](plugincaps.CapAttachments)
 	InvoiceEmailCapability          = CapabilityRef[plugincaps.InvoiceEmailPort](plugincaps.CapInvoiceEmails)
@@ -45,4 +49,24 @@ func ResolveOptional[T any](ctx context.Context, reg ServiceRegistry, capability
 		return zero, false, err
 	}
 	return port, true, nil
+}
+
+// InvoiceAddresses is where a customer's invoices, statements and payment
+// reminders go: to the people chosen for them, else to own, the customer's own
+// address.
+func InvoiceAddresses(ctx context.Context, reg ServiceRegistry, customerID, own string) ([]string, error) {
+	var addresses []string
+	port, ok, err := ResolveOptional(ctx, reg, InvoiceContactsCapability)
+	if err != nil {
+		return nil, err
+	}
+	if ok {
+		if addresses, err = port.InvoiceContacts(ctx, customerID); err != nil {
+			return nil, err
+		}
+	}
+	if own = strings.TrimSpace(own); len(addresses) == 0 && own != "" {
+		addresses = []string{own}
+	}
+	return addresses, nil
 }

@@ -126,3 +126,24 @@ func TestAnImportStopsWithTheRightsOfItsOwner(t *testing.T) {
 		})
 	}
 }
+
+// Archived records with the same name do not hide the one in use, which the
+// import would then add again.
+func TestAnImportFindsTheRecordAmongArchivedOnes(t *testing.T) {
+	w := newImportWorld(t)
+	const keep = "zz-in-use"
+	w.exec(`INSERT INTO departments (id, tenant_id, company_id, name, description) VALUES ($1, $2, $3, 'Sales', 'Shop')`, keep, w.tenantID, w.companyID)
+	w.exec(`INSERT INTO departments (id, tenant_id, company_id, name, archived) SELECT 'old-' || n, $1, $2, 'Sales', true FROM generate_series(1, 120) n`, w.tenantID, w.companyID)
+	user := w.colleague(`{}`, "department:view", "department:create", "department:edit")
+	run, err := w.checked(w.as(user), exportservice.NewImport{Entity: "Department", OnMatch: "update", MatchField: "name"}, map[string]any{"name": "sales", "description": "Online"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := w.imports.Start(w.as(user), run.ID); err != nil {
+		t.Fatal(err)
+	}
+	w.imports.RunDue(w.ctx)
+	if got := w.text(`SELECT string_agg(id || ' ' || description, ',') FROM departments WHERE tenant_id = $1 AND NOT archived`, w.tenantID); got != keep+" Online" {
+		t.Errorf("in use: %s", got)
+	}
+}

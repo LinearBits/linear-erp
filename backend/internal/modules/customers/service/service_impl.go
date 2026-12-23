@@ -34,6 +34,8 @@ type DefaultService struct {
 	*crud.BaseService[types.Customer]
 	interactions *crud.BaseService[types.CustomerInteraction]
 	segments     *crud.BaseService[types.CustomerSegment]
+	enquiries    crud.Service
+	campaigns    crud.Service
 	groups       *crud.BaseService[customerGroup]
 	transactions *crud.BaseService[types.CustomerTransaction]
 	custRepo     customerStore
@@ -119,6 +121,9 @@ func newService(deps pluginkit.ServiceDeps, custRepo customerStore) *DefaultServ
 			if err := personaldata.RefuseErased(ctx, deps.CRUD, "Customer", id); err != nil {
 				return err
 			}
+			if err := refuseJoined(ctx, deps.CRUD, id); err != nil {
+				return err
+			}
 			stripCustomerLedgerFields(data)
 			normalizePhoneField(data)
 			if err := normalizeCustomerPaymentTerms(data); err != nil {
@@ -131,6 +136,9 @@ func newService(deps pluginkit.ServiceDeps, custRepo customerStore) *DefaultServ
 				if err := personaldata.RefuseErased(ctx, deps.CRUD, "Customer", id); err != nil {
 					return err
 				}
+				if err := refuseJoined(ctx, deps.CRUD, id); err != nil {
+					return err
+				}
 			}
 			return svc.guardCustomerArchive(ctx, id, action)
 		},
@@ -141,6 +149,8 @@ func newService(deps pluginkit.ServiceDeps, custRepo customerStore) *DefaultServ
 		BaseService:  crud.NewBaseService[types.Customer](cs),
 		interactions: newInteractionService(deps),
 		segments:     newCustomerSegmentService(deps),
+		enquiries:    newEnquiryService(deps),
+		campaigns:    newCampaignService(deps),
 		groups:       newCustomerGroupService(deps),
 		transactions: newCustomerTransactionService(deps),
 		custRepo:     custRepo,
@@ -162,7 +172,7 @@ var customerLedgerFields = []string{
 	"loyalty_points", "total_points_earned", "total_points_redeemed",
 	// Purchase figures belong to the sales history, not to a profile edit.
 	"total_orders", "total_purchases", "average_order_value", "first_purchase_date", "last_purchase_date",
-	personaldata.ErasedColumn,
+	personaldata.ErasedColumn, mergedColumn, "merged_at",
 }
 
 func stripCustomerLedgerFields(data map[string]any) {
@@ -390,6 +400,14 @@ func (s *DefaultService) Segments() crud.Service {
 
 func (s *DefaultService) Groups() crud.Service {
 	return s.groups
+}
+
+func (s *DefaultService) Campaigns() crud.Service {
+	return s.campaigns
+}
+
+func (s *DefaultService) Enquiries() crud.Service {
+	return s.enquiries
 }
 
 func (s *DefaultService) Transactions() crud.Service {

@@ -169,6 +169,13 @@ func EmbeddedAppBaseURL(appURL string) string {
 	return base + "/erp"
 }
 
+// WebOrigin is the site people open this installation at, for links in mail to
+// people outside it; the pages of the ERP start with /erp there. AppBaseURL
+// already ends in /erp inside the host app. It is "" without an app address.
+func (c Config) WebOrigin() string {
+	return strings.TrimSuffix(strings.TrimRight(strings.TrimSpace(c.AppBaseURL), "/"), "/erp")
+}
+
 // FindMigrationsDir returns explicit when it is set, else the first
 // backend/db/migrations path reachable from the working directory (the
 // repository root, backend/ or backend/erp) that holds the ERP baseline, else "".

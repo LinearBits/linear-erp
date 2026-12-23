@@ -52,6 +52,7 @@ var bypassContextPackages = map[string]string{
 	"internal/modules/assets/service":                   "depreciation scan",
 	"internal/modules/attachments/repository":           "scan of removed files to delete",
 	"internal/modules/finance":                          "journal request retry scan",
+	"internal/modules/customers/service":                "customer cards joined in the last two days, segments that are due, campaigns that are going out and the reader behind an unsubscribe link (ids only); each is then handled in its own company",
 	"internal/modules/finance/repository":               "recurring journal and revenue recognition scans",
 	"internal/modules/giftcards/service":                "gift card breakage scan",
 	"internal/modules/hr/service":                       "planned employee changes, last working days and staff date reminder scans",

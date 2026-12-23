@@ -60,6 +60,10 @@ type Mail struct {
 
 	Attachments []email.Attachment
 
+	// UnsubscribeURL stops mail like this for its reader. A mail that carries
+	// one leaves only through the company's own mail server.
+	UnsubscribeURL string
+
 	// SendAt is when the mail may leave; zero is now.
 	SendAt time.Time
 	// ExpiresAt is when the mail is too late to send; zero is DefaultLifetime
@@ -187,7 +191,7 @@ func (q *Queue) Schedule(ctx context.Context, m Mail) (bool, error) {
 			kind = EXCLUDED.kind, entity_type = EXCLUDED.entity_type, entity_id = EXCLUDED.entity_id,
 			recipient = EXCLUDED.recipient, from_name = EXCLUDED.from_name, reply_to = EXCLUDED.reply_to,
 			subject = EXCLUDED.subject, html_body = EXCLUDED.html_body, text_body = EXCLUDED.text_body,
-			attachments = EXCLUDED.attachments, status = 'queued', attempts = 0, round = `+Table+`.round + 1, error = '', claimed_at = NULL,
+			attachments = EXCLUDED.attachments, unsubscribe_url = EXCLUDED.unsubscribe_url, status = 'queued', attempts = 0, round = `+Table+`.round + 1, error = '', claimed_at = NULL,
 			send_at = EXCLUDED.send_at, expires_at = EXCLUDED.expires_at, updated_at = now()
 		WHERE `+Table+`.status IN ('queued', 'failed', 'cancelled')`)
 }
@@ -227,12 +231,12 @@ func (q *Queue) insert(ctx context.Context, m Mail, onConflict string) (bool, er
 	}
 	tag, err := db.Querier(ctx, q.pool).Exec(ctx, `INSERT INTO `+Table+` (
 			tenant_id, company_id, dedupe_key, kind, entity_type, entity_id, recipient, from_name, reply_to,
-			subject, html_body, text_body, attachments, send_at, expires_at, created_by_id)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, NULLIF($16, ''))
+			subject, html_body, text_body, attachments, send_at, expires_at, created_by_id, unsubscribe_url)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, NULLIF($16, ''), $17)
 		`+onConflict,
 		scope.TenantID, scope.CompanyID, m.DedupeKey, m.Kind, m.EntityType, m.EntityID, to,
 		SingleLine(m.FromName), ValidAddress(m.ReplyTo), SingleLine(m.Subject), m.HTML, m.Text, packed,
-		sendAt, expiresAt, scope.UserID)
+		sendAt, expiresAt, scope.UserID, m.UnsubscribeURL)
 	if err != nil {
 		return false, fmt.Errorf("mailqueue: store mail: %w", err)
 	}
