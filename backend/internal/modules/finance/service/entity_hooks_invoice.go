@@ -175,6 +175,10 @@ func (s *DefaultService) reverseIssuedInvoice(ctx context.Context, id string, ol
 	// goods go back out.
 	switch kind := invoicekind.Classify(crud.Stringify(old["invoice_type"])); {
 	case kind == invoicekind.Sales && !invoiceIsPOSSale(old) && invoiceHasProductLines(old):
+		// The order before its stock, as its deliveries and invoices lock them.
+		if _, err := s.lockLinkedSalesOrder(ctx, old); err != nil {
+			return err
+		}
 		if err := s.invoiceStock.RestockVoidedInvoice(ctx, old); err != nil {
 			return fmt.Errorf("restock cancelled invoice: %w", err)
 		}

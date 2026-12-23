@@ -39,6 +39,9 @@ type SalesOrderStockPort interface {
 	// HoldAvailableSalesOrderStock is HoldSalesOrderStock for an order that may
 	// wait for stock: a line short of it holds what there is.
 	HoldAvailableSalesOrderStock(ctx context.Context, order map[string]any, warehouseID string) error
+	// TrimSalesOrderStock returns what the order holds beyond what it still has
+	// to ship to available stock.
+	TrimSalesOrderStock(ctx context.Context, order map[string]any) error
 	// ReleaseSalesOrderStock returns everything the order still holds to
 	// available stock.
 	ReleaseSalesOrderStock(ctx context.Context, orderID string) error

@@ -416,6 +416,23 @@ func (s *DefaultService) markLinkedSalesOrderInvoiced(ctx context.Context, row m
 	return apperr.Conflict("only a confirmed or processing sales order can be invoiced")
 }
 
+// lockLinkedSalesOrder locks the sales order the invoice bills; nil when it
+// bills none.
+func (s *DefaultService) lockLinkedSalesOrder(ctx context.Context, invoice map[string]any) (map[string]any, error) {
+	orderID := strings.TrimSpace(crud.Stringify(invoice["sales_order_id"]))
+	if orderID == "" {
+		return nil, nil
+	}
+	orders, _, err := s.Repo().ListForUpdate(ctx, "SalesOrder", map[string]any{"id": orderID}, 1, 0)
+	if err != nil {
+		return nil, fmt.Errorf("lock sales order: %w", err)
+	}
+	if len(orders) == 0 {
+		return nil, nil
+	}
+	return orders[0], nil
+}
+
 // reopenLinkedSalesOrder takes a voided or cancelled invoice off its sales
 // order: what it billed is open again, the order goes back to processing (or
 // confirmed when no invoice bills it any more) and its open lines' stock is
@@ -424,18 +441,10 @@ func (s *DefaultService) reopenLinkedSalesOrder(ctx context.Context, invoice map
 	if invoicekind.Classify(crud.Stringify(invoice["invoice_type"])) != invoicekind.Sales {
 		return nil
 	}
-	orderID := strings.TrimSpace(crud.Stringify(invoice["sales_order_id"]))
-	if orderID == "" {
-		return nil
+	order, err := s.lockLinkedSalesOrder(ctx, invoice)
+	if err != nil || order == nil {
+		return err
 	}
-	orders, _, err := s.Repo().ListForUpdate(ctx, "SalesOrder", map[string]any{"id": orderID}, 1, 0)
-	if err != nil {
-		return fmt.Errorf("load sales order: %w", err)
-	}
-	if len(orders) == 0 || orders[0] == nil {
-		return nil
-	}
-	order := orders[0]
 	if companyID := strings.TrimSpace(crud.Stringify(invoice["company_id"])); companyID != "" {
 		if other := strings.TrimSpace(crud.Stringify(order["company_id"])); other != "" && other != companyID {
 			return nil

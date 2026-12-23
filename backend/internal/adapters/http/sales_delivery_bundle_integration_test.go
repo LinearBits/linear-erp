@@ -158,3 +158,44 @@ func TestAnOrderInPacksIsDeliveredInUnits(t *testing.T) {
 	}
 	f.wantStock("invoiced", cola, 76, 0)
 }
+
+// A box whose parts changed between two deliveries and the invoice comes back
+// as what each unit was made of, never twice, whichever note brings it back.
+func TestABundleChangedBetweenDeliveriesComesBackAsItLeft(t *testing.T) {
+	f := newTradeFixture(t, "BundleRecipes")
+	crate := f.product("crate", 3, 20, nil)
+	lid := f.product("lid", 1, 20, nil)
+	box := f.product("box", 0, 0, m{"product_type": "bundle"})
+	f.madeOf(box, map[string]float64{crate: 2})
+	order := f.order(true, nil, orderLine(box, 3, 20))
+	send := func(step string) {
+		t.Helper()
+		f.run(step, "createSalesDelivery", m{"sales_order_id": order, "dispatch_now": true, "lines": []any{m{"line": 0, "quantity": 1}}})
+	}
+	holds := func(step string, crates, lids float64) {
+		t.Helper()
+		f.wantStock(step, crate, crates, 0)
+		f.wantStock(step, lid, lids, 0)
+	}
+	send("two crates")
+	f.madeOf(box, map[string]float64{crate: 1, lid: 1})
+	send("a crate and a lid")
+	f.madeOf(box, map[string]float64{lid: 4})
+	invoice := f.run("invoice, shipping four lids", "invoiceSalesOrder", m{"sales_order_id": order})["invoice_id"]
+	holds("invoiced", 17, 15)
+	f.books("invoiced", -14, 0, 14)
+
+	f.madeOf(box, map[string]float64{crate: 9})
+	credit := func(step string, quantity float64) any {
+		t.Helper()
+		return f.run(step, "issueCreditNote", m{"invoice_id": invoice, "reason": "came back", "lines": []any{m{"line": 0, "quantity": quantity, "restock": true}}})["credit_note_id"]
+	}
+	credit("one box back", 1)
+	two := credit("the other two", 2)
+	holds("all back", 20, 20)
+	f.books("all back", 0, 0, 0)
+	f.voidInvoice(two)
+	credit("the other two again", 2)
+	holds("all back again", 20, 20)
+	f.books("all back again", 0, 0, 0)
+}

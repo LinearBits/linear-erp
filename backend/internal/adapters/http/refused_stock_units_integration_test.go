@@ -197,3 +197,90 @@ func TestRefusedStockPostingMovesTheUnitsAPersonNames(t *testing.T) {
 	refused("units for a void", retry(voided, inventorytypes.RefusedStockLineUnits{Line: 0, SerialNumbers: []string{"P1"}}), "without choosing units")
 	assertCompanyJournalsBalance(ctx, t, db, tenantID, companyID)
 }
+
+// Part of an invoice went with a delivery before its own stock was refused: a
+// person names the units of the rest only, the ones the delivery sent stay
+// named on the invoice, and a credit note offers both.
+func TestRefusedStockPostingAsksOnlyForUnitsNotDelivered(t *testing.T) {
+	f := newTradeFixture(t, "RefusedDelivered")
+	f.deps.Registry.Register(plugincaps.CapInvoiceUnits, f.finance)
+	inventory := f.inventory.(*inventoryservice.DefaultService)
+	phone := f.product("phone", 5, 3, m{"track_serial_numbers": true})
+	milk := f.product("milk", 1, 0, m{"track_batches": true})
+	f.receiveBatches(milk, 1, map[string]float64{"M1": 4, "M2": 5})
+	for _, sn := range []string{"P1", "P2", "P3"} {
+		f.create("SerialNumber", m{"product_id": phone, "warehouse_id": f.warehouse, "serial": sn, "status": "available"})
+	}
+	order := f.order(true, nil, orderLine(phone, 2, 100), orderLine(milk, 5, 2), orderLine(phone, 1, 100))
+	d := f.run("send some", "createSalesDelivery", m{"sales_order_id": order, "dispatch_now": true, "lines": []any{
+		m{"line": 0, "quantity": 1, "serial_numbers": []string{"P1"}}, m{"line": 1, "quantity": 3, "batches": []any{m{"batch_number": "M1", "quantity": 3}}},
+		m{"line": 2, "quantity": 1, "serial_numbers": []string{"P3"}},
+	}})["delivery_id"]
+	park := func(op string, document m) string {
+		t.Helper()
+		document["subtotal"], document["balance_due"], document["amount_paid"], document["customer_id"], document["currency"] = document["total"], document["total"], 0, f.customer, "USD"
+		id := f.create("Invoice", document)
+		payload, err := json.Marshal(stockpost.InvoiceStockRequest{Op: op, Document: document})
+		f.must("encode", err)
+		posting := uuid.NewString()
+		_, err = f.db.Exec(f.ctx, `INSERT INTO event_outbox_dead (id, source_id, event_type, tenant_id, company_id, entity_id, payload_json, failure_reason)
+			VALUES ($1, $2, $3, $4, $5, $6, $7, 'units not named')`, posting, uuid.NewString(), string(stockpost.EventInvoiceStockRequested), f.tenantID, f.companyID, id, payload)
+		f.must("park", err)
+		return posting
+	}
+	linesOf := func(posting string) []inventoryservice.RefusedStockLine {
+		t.Helper()
+		listed, err := inventory.ListRefusedStockPostings(f.scope, inventorytypes.ListRefusedStockPostingsRequest{})
+		f.must("list", err)
+		for _, p := range listed {
+			if p.ID == posting {
+				return p.Lines
+			}
+		}
+		t.Fatal("the posting is not listed")
+		return nil
+	}
+	invoice := m{
+		"invoice_number": "INV-RD-1", "invoice_type": "sales", "status": "sent", "total": 310, "sales_order_id": order, "warehouse_id": f.warehouse,
+		"items": []any{
+			m{"product_id": phone, "quantity": 2, "unit_price": 100, "sales_order_line": 0, "delivered_quantity": 1, "serial_numbers": []string{"P1"},
+				"deliveries": []any{m{"delivery_id": d, "line": 0, "quantity": 1, "serial_numbers": []string{"P1"}}}},
+			m{"product_id": milk, "quantity": 5, "unit_price": 2, "sales_order_line": 1, "delivered_quantity": 3, "batches": []any{m{"batch_number": "M1", "quantity": 3}},
+				"deliveries": []any{m{"delivery_id": d, "line": 1, "quantity": 3, "batches": []any{m{"batch_number": "M1", "quantity": 3}}}}},
+			m{"product_id": phone, "quantity": 1, "unit_price": 100, "sales_order_line": 2, "delivered_quantity": 1, "serial_numbers": []string{"P3"},
+				"deliveries": []any{m{"delivery_id": d, "line": 2, "quantity": 1, "serial_numbers": []string{"P3"}}}},
+		},
+	}
+	posting := park(stockpost.OpIssueInvoice, invoice)
+	var asked []string
+	for _, l := range linesOf(posting) {
+		asked = append(asked, fmt.Sprint(l.Line, " ", l.ProductName, " ", l.Quantity, " ", l.SerialNumbers, l.Batches))
+	}
+	if got, want := strings.Join(asked, ", "), "0 phone 1 [] [], 1 milk 2 [] []"; got != want {
+		t.Fatalf("units to name = %s, want %s", got, want)
+	}
+	_, err := inventory.RetryRefusedStockPosting(f.scope, inventorytypes.RefusedStockPostingRequest{ID: posting, Lines: []inventorytypes.RefusedStockLineUnits{
+		{Line: 0, SerialNumbers: []string{"P2"}}, {Line: 1, Batches: []plugincaps.StockBatch{{BatchNumber: "M1", Quantity: 1}, {BatchNumber: "M2", Quantity: 1}}},
+	}})
+	f.must("name the rest", err)
+	if hand, _ := f.stock(phone); hand != 0 {
+		t.Fatalf("%v phones left, want none", hand)
+	}
+	if hand, _ := f.stock(milk); hand != 4 {
+		t.Fatalf("%v milk left, want 4", hand)
+	}
+	f.books("moved", -20, 0, 20)
+	items := conv.ExtractItems(f.row("Invoice", conv.AsString(invoice["id"]))["items"])
+	if got, want := fmt.Sprint(items[0].(m)["serial_numbers"], items[1].(m)["batches"]), "[P1 P2] [map[batch_number:M1 quantity:4] map[batch_number:M2 quantity:1]]"; got != want {
+		t.Fatalf("the invoice names %s, want %s", got, want)
+	}
+
+	posting = park(stockpost.OpRestockCreditNote, m{
+		"invoice_number": "CN-RD-1", "invoice_type": "credit_note", "status": "sent", "credited_invoice_id": invoice["id"], "total": 8, "warehouse_id": f.warehouse,
+		"items": []any{m{"product_id": milk, "quantity": 4, "unit_price": 2, "restock": true}},
+	})
+	lines := linesOf(posting)
+	if len(lines) != 1 || lines[0].Shipped == nil || !reflect.DeepEqual(lines[0].Shipped.Batches, []plugincaps.StockBatch{{BatchNumber: "M1", Quantity: 4}, {BatchNumber: "M2", Quantity: 1}}) {
+		t.Fatalf("what may come back = %+v", lines)
+	}
+}

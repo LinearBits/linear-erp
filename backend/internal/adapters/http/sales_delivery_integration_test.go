@@ -9,6 +9,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/google/uuid"
 
@@ -364,6 +365,27 @@ func TestDeliveryFromAnotherWarehouse(t *testing.T) {
 	f.wantStock("invoiced", crate, 5, 0)
 }
 
+// An invoice that ships from another warehouse than the order's frees what the
+// order had set aside for it. Voided, its goods come back to where they left;
+// the order holds what its own warehouse still has free.
+func TestInvoiceFromAnotherWarehouse(t *testing.T) {
+	f := newTradeFixture(t, "InvoiceWarehouse")
+	crate := f.product("crate", 3, 10, m{"allow_negative_stock": false})
+	depot := f.create("Warehouse", m{"name": "Depot", "code": "DEPOT", "is_active": true})
+	f.receive(crate, depot, 5, 3)
+	order := f.order(true, m{"warehouse_id": f.warehouse}, orderLine(crate, 10, 10))
+	part := f.run("invoice 4 from the depot", "invoiceSalesOrder", m{"sales_order_id": order, "warehouse_id": depot, "lines": []any{m{"line": 0, "quantity": 4}}})
+	f.wantStock("invoiced 4 from the depot", crate, 11, 6)
+	other := f.order(true, m{"warehouse_id": f.warehouse}, orderLine(crate, 3, 10))
+	f.wantStock("the freed crates promised to another order", crate, 11, 9)
+	f.voidInvoice(part["invoice_id"])
+	f.wantOrder("voided", order, "confirmed", 0, 0)
+	f.wantStock("voided", crate, 15, 10)
+	_, err := f.sales.SalesOrders().Update(f.scope, other, m{"status": "cancelled"})
+	f.must("cancel the other", err)
+	f.wantStock("other cancelled", crate, 15, 7)
+}
+
 // Another company's user can neither see nor move a delivery.
 func TestDeliveryStaysInItsCompany(t *testing.T) {
 	f := newTradeFixture(t, "Tenant")
@@ -411,4 +433,35 @@ func TestDraftInvoiceIssuedAfterTheDelivery(t *testing.T) {
 		t.Fatalf("a draft naming P2 for the delivered P1 = %v", err)
 	}
 	f.wantStock("refused", phone, 1, 0)
+}
+
+// Voiding an invoice waits for whoever is delivering its order before it
+// touches the stock that delivery needs next.
+func TestVoidLocksTheOrderBeforeItsStock(t *testing.T) {
+	f := newTradeFixture(t, "VoidOrder")
+	crate := f.product("crate", 3, 10, nil)
+	order := f.order(true, nil, orderLine(crate, 6, 10))
+	invoice := f.run("invoice 2", "invoiceSalesOrder", m{"sales_order_id": order, "lines": []any{m{"line": 0, "quantity": 2}}})
+	delivery, err := f.db.Begin(f.ctx)
+	f.must("open a delivery", err)
+	defer func() { _ = delivery.Rollback(f.ctx) }()
+	_, err = delivery.Exec(f.ctx, `SELECT 1 FROM sales_orders WHERE id = $1 FOR UPDATE`, order)
+	f.must("lock the order", err)
+	done := make(chan error, 1)
+	go func() {
+		_, err := f.finance.Invoices().Update(f.scope, conv.AsString(invoice["invoice_id"]), map[string]any{"status": "voided"})
+		done <- err
+	}()
+	for deadline, waiting := time.Now().Add(10*time.Second), 0; waiting == 0; {
+		f.must("wait for the void", f.db.QueryRow(f.ctx, `SELECT COUNT(*) FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock'`).Scan(&waiting))
+		if time.Now().After(deadline) {
+			t.Fatal("the void did not wait for the order")
+		}
+	}
+	if _, err := delivery.Exec(f.ctx, `SELECT 1 FROM stock_levels WHERE product_id = $1 FOR UPDATE NOWAIT`, crate); err != nil {
+		t.Errorf("the void holds the stock while it waits for the order: %v", err)
+	}
+	f.must("let go of the order", delivery.Rollback(f.ctx))
+	f.must("void", <-done)
+	f.wantStock("voided", crate, 10, 6)
 }

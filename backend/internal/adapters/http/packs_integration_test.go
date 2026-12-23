@@ -214,3 +214,23 @@ func TestQuickReceiveAndCountInPacks(t *testing.T) {
 		t.Fatalf("2 cases and 3 pieces = %v", counted)
 	}
 }
+
+// Goods entered in packs and all sent back leave nothing owed for them: the
+// return takes off what the receipt posted, to the cent.
+func TestPacksSentBackClearWhatTheReceiptPosted(t *testing.T) {
+	a := newBuyingApp(t)
+	product := a.product("Cola", map[string]any{"package_name": "Case", "units_per_package": 3})
+	receipt := uuid.NewString()
+	a.call(http.StatusOK, caller{}, "quickReceive", map[string]any{
+		"receipt_id": receipt, "supplier_id": a.vendorID, "warehouse_id": a.warehouseID,
+		"lines": []any{map[string]any{"product_id": product, "unit_of_measure": "Case", "pack_quantity": 5, "pack_cost": 0.051}},
+	})
+	a.call(http.StatusOK, caller{role: "tenant_admin"}, "returnToSupplier", map[string]any{
+		"receipt_id": receipt, "return_id": uuid.NewString(), "reason": "Damaged",
+		"lines": []any{map[string]any{"line": 0, "product_id": product, "quantity": 15}},
+	})
+	if owed := a.number(`SELECT SUM(l.credit - l.debit)::float8 FROM journals j JOIN transaction_ledgers l ON l.journal_id=j.id JOIN chart_of_accounts c ON c.id=l.account_id
+		WHERE j.tenant_id=$1 AND c.account_code='2010' AND j.status='posted'`, a.tenantID); owed != 0 {
+		t.Fatalf("goods received not invoiced after everything went back = %v, want 0", owed)
+	}
+}

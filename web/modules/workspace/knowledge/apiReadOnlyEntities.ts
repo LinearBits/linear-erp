@@ -1,6 +1,8 @@
 /** Mirrored from `openapi-metadata.json` with the rest of `apiCatalog.ts`. */
 
 /** Entities the generic write routes refuse: a business function writes them. */
+/** Entities the generic write routes refuse: a business function writes them. Mirrored from
+ * `openapi-metadata.json` with the rest of `apiCatalog.ts`. */
 export const API_READ_ONLY_ENTITIES: readonly string[] = [
   'auditlog',
   'banksignoff',

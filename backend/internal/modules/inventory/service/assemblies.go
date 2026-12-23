@@ -291,7 +291,8 @@ type lockedAssembly struct {
 }
 
 // lockAssembly takes the locks of every line at once, in the order each stock
-// move takes them, as the two moves that follow would each lock only theirs.
+// move takes them, as the two moves that follow would each lock only theirs:
+// serial numbers first, as a sale does.
 func (s *DefaultService) lockAssembly(
 	ctx context.Context, resolved tenant.ResolvedScope, reference, id string, lines []types.StockUpdateItem,
 ) (*lockedAssembly, error) {
@@ -305,6 +306,13 @@ func (s *DefaultService) lockAssembly(
 	}
 	names, err := s.stockProductNames(ctx, cmds)
 	if err != nil {
+		return nil, err
+	}
+	var serials []string
+	for _, cmd := range cmds {
+		serials = append(serials, cmd.SerialNumbers...)
+	}
+	if _, err := s.lockSerials(ctx, resolved, serials); err != nil {
 		return nil, err
 	}
 	levels, err := s.batchLockStockLevels(ctx, resolved.TenantID, resolved.CompanyID, cmds)

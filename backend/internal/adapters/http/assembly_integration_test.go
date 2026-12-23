@@ -384,3 +384,47 @@ func TestMakeTrackedItemsIntegration(t *testing.T) {
 	batch(0, expiry)
 	s.stock("jam undone", 10, 6, 8, 3, 5)
 }
+
+// A sale locks its serial numbers and then its stock. Making or undoing an item
+// whose part is being sold waits for the serial number and leaves the stock to
+// the sale, or the two would each wait for the other.
+func TestMakingItemsLocksSerialsBeforeStockIntegration(t *testing.T) {
+	s := openWorkshop(t)
+	row, err := s.catalog.Create(s.ctx, map[string]any{"name": "Disk", "product_type": "standard", "price": 100, "cost_price": 30, "track_inventory": true, "track_serial_numbers": true})
+	s.must("disk", err)
+	disk, box := conv.AsString(row["id"]), s.product("Box", 5, false)
+	_, err = s.inventory.AdjustStock(s.ctx, inventorytypes.AdjustStockRequest{ProductID: disk, WarehouseID: s.shelf, AdjustmentType: "found", Quantity: 1, Reason: "count", SerialNumbers: []string{"D1"}})
+	s.must("a disk", err)
+	s.must("a box of a disk", s.madeOf(box, part(disk, 1)))
+	whileSold := func(step string, run func() error) {
+		t.Helper()
+		sale, err := s.db.Begin(s.ctx)
+		s.must(step, err)
+		defer func() { _ = sale.Rollback(s.ctx) }()
+		_, err = sale.Exec(s.ctx, `SELECT 1 FROM serial_numbers WHERE company_id = $1 AND serial = 'D1' FOR UPDATE`, s.companyID)
+		s.must(step, err)
+		done := make(chan error, 1)
+		go func() { done <- run() }()
+		deadline := time.Now().Add(10 * time.Second)
+		for waiting := 0; waiting == 0; {
+			s.must(step, s.db.QueryRow(s.ctx, `SELECT COUNT(*) FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock'`).Scan(&waiting))
+			if time.Now().After(deadline) {
+				t.Fatalf("%s did not wait for the serial number", step)
+			}
+		}
+		if _, err := sale.Exec(s.ctx, `SELECT 1 FROM stock_levels WHERE product_id = $1 FOR UPDATE NOWAIT`, disk); err != nil {
+			t.Errorf("%s holds the stock while it waits for the serial number: %v", step, err)
+		}
+		s.must(step, sale.Rollback(s.ctx))
+		s.must(step, <-done)
+	}
+	var made inventorytypes.MadeItems
+	whileSold("making", func() error {
+		return s.call(s.ctx, "makeItems", inventorytypes.MakeItemsRequest{ID: uuid.NewString(), ProductID: box, WarehouseID: s.shelf, Quantity: 1,
+			Parts: []inventorytypes.MakeItemsPart{{ProductID: disk, SerialNumbers: []string{"D1"}}}}, &made)
+	})
+	whileSold("undoing", func() error {
+		_, err := s.undo(made.ID)
+		return err
+	})
+}

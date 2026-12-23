@@ -66,14 +66,18 @@ func (s *DefaultService) RestockCreditNote(ctx context.Context, note map[string]
 				return err
 			}
 			invoiceID := creditedInvoiceID(note)
-			shipped, err := bundlesShippedBy(txCtx, scope, invoiceStockDocInvoice, invoiceID)
+			shipped, err := bundlesStillOut(txCtx, scope, invoiceID, noteID)
 			if err != nil {
 				return err
 			}
 			if err := recordCreditedInvoice(txCtx, scope, noteID, invoiceID); err != nil {
 				return err
 			}
-			if parsed, _, err = s.expandBundles(txCtx, scope, parsed, shipped, true); err != nil {
+			var bundles shippedBundles
+			if parsed, bundles, err = s.expandBundles(txCtx, scope, parsed, shipped, true); err != nil {
+				return err
+			}
+			if err := recordShippedBundles(txCtx, scope, invoiceStockDocCreditNote, noteID, bundles); err != nil {
 				return err
 			}
 			lines, err := s.stockedInvoiceLines(txCtx, scope.CompanyID, parsed, true)
@@ -154,6 +158,9 @@ func (s *DefaultService) UnstockVoidedCreditNote(ctx context.Context, note map[s
 			if err := s.sellSerialsToInvoice(txCtx, scope, items, creditedInvoiceID(note)); err != nil {
 				return err
 			}
+		}
+		if err := forgetReturnedBundles(txCtx, scope, noteID); err != nil {
+			return err
 		}
 		// The goods left at today's average: book what the void's movements record.
 		unstocked, err := s.invoiceMovements(txCtx, scope, creditNoteVoidStockReference, noteID)

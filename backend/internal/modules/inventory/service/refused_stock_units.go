@@ -7,6 +7,7 @@ import (
 
 	"github.com/LinearBits/linear-erp/internal/modules/inventory/types"
 	"github.com/LinearBits/linear-erp/internal/pkg/conv"
+	"github.com/LinearBits/linear-erp/internal/pkg/orderbilling"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
 	"github.com/LinearBits/linear-erp/internal/platform/pluginkit"
@@ -18,11 +19,12 @@ import (
 // serial number or batch: a retry can name the units it moves.
 type RefusedStockLine struct {
 	// Line is the line's place on the document, counted from 0.
-	Line        int     `json:"line"`
-	ProductID   string  `json:"product_id"`
-	VariantID   string  `json:"variant_id,omitempty"`
-	ProductName string  `json:"product_name"`
-	Quantity    float64 `json:"quantity"`
+	Line        int    `json:"line"`
+	ProductID   string `json:"product_id"`
+	VariantID   string `json:"variant_id,omitempty"`
+	ProductName string `json:"product_name"`
+	// Quantity is what the document itself moves: not what a delivery sent.
+	Quantity float64 `json:"quantity"`
 	// TrackedBy is serial or batch.
 	TrackedBy string `json:"tracked_by"`
 	// WarehouseID is where the units leave or come back to; empty when the
@@ -31,7 +33,7 @@ type RefusedStockLine struct {
 	// SerialNumbers and Batches are the units the document names so far.
 	SerialNumbers []string                `json:"serial_numbers,omitempty"`
 	Batches       []plugincaps.StockBatch `json:"batches,omitempty"`
-	// Shipped is what the credited invoice shipped, for goods that come back:
+	// Shipped is what the credited invoice billed, for goods that come back:
 	// a credit note takes back only those. Goods that leave have none, their
 	// units are what the warehouse can sell (getSellableTracking).
 	Shipped *ShippedUnits `json:"shipped,omitempty"`
@@ -82,8 +84,13 @@ func (s *DefaultService) addTrackedLines(ctx context.Context, scope tenant.Scope
 			product, variant := itemRefs(item)
 			serial := tracks(rows[product], rows[variant], "track_serial_numbers")
 			batch := !serial && tracks(rows[product], rows[variant], "track_batches")
-			quantity, _ := conv.AsFloat64(item["quantity"])
 			restocks := postings[i].Operation == stockpost.OpRestockCreditNote
+			if !restocks {
+				if item, err = itemToShip(item); err != nil || item == nil {
+					continue // sent by deliveries already, or a retry says what is wrong
+				}
+			}
+			quantity, _ := conv.AsFloat64(item["quantity"])
 			if (!serial && !batch) || quantity <= 0 || (restocks && !conv.ToBool(item["restock"])) {
 				continue
 			}
@@ -142,11 +149,16 @@ const shippedUnitsSQL = `
 	FROM stock_movements m
 	JOIN stock_movement_batches c ON c.stock_movement_id = m.id
 	JOIN batches b ON b.id = c.batch_id
-	WHERE m.tenant_id = $1::uuid AND m.company_id = $2 AND m.reference_type = 'invoice' AND m.reference_id = $3
+	WHERE m.tenant_id = $1::uuid AND m.company_id = $2 AND ((m.reference_type = 'invoice' AND m.reference_id = $3)
+		OR (m.reference_type = 'sales_delivery' AND m.reference_id IN (
+			SELECT delivery_id FROM delivered_goods_costs
+			WHERE tenant_id = $1::uuid AND company_id = $2 AND invoice_id = $3
+			GROUP BY delivery_id HAVING SUM(quantity) > 0)))
 	GROUP BY 1, 2, 4
 	ORDER BY 3, 4`
 
-// shippedUnits is what the invoice shipped, by product and variant.
+// shippedUnits is what left with the invoice or the deliveries it bills, by
+// product and variant.
 func (s *DefaultService) shippedUnits(ctx context.Context, scope tenant.Scope, invoiceID string) (map[string]*ShippedUnits, error) {
 	out := map[string]*ShippedUnits{}
 	q := s.querier(ctx)
@@ -210,12 +222,40 @@ func (s *DefaultService) nameRefusedUnits(ctx context.Context, scope tenant.Scop
 		if err != nil {
 			return err
 		}
-		item := items[l.Line]
-		item["serial_numbers"], item["batches"] = serials, l.Batches
+		item, batches := items[l.Line], l.Batches
+		if posting.Operation == stockpost.OpIssueInvoice {
+			if serials, batches, err = withDeliveredUnits(item, serials, batches); err != nil {
+				return err
+			}
+		}
+		item["serial_numbers"], item["batches"] = serials, batches
 		named = append(named, plugincaps.InvoiceLineUnits{
-			Line: l.Line, ProductID: firstText(item["product_id"]), SerialNumbers: serials, Batches: l.Batches,
+			Line: l.Line, ProductID: firstText(item["product_id"]), SerialNumbers: serials, Batches: batches,
 		})
 	}
 	document["items"] = items
 	return pluginkit.InvoiceUnitsFromRegistry(s.deps.Registry).NameInvoiceUnits(ctx, scope.TenantID, scope.CompanyID, posting.InvoiceID, named)
+}
+
+// withDeliveredUnits adds the units deliveries sent of an invoice line to the
+// ones chosen for the rest: the invoice names all it bills.
+func withDeliveredUnits(item map[string]any, serials []string, batches []plugincaps.StockBatch) ([]string, []plugincaps.StockBatch, error) {
+	parts, err := orderbilling.LineDeliveries(item)
+	if err != nil || len(parts) == 0 {
+		return serials, batches, err
+	}
+	var sent []string
+	var lists [][]orderbilling.Batch
+	for _, p := range parts {
+		sent, lists = append(sent, p.SerialNumbers...), append(lists, p.Batches)
+	}
+	chosen := make([]orderbilling.Batch, len(batches))
+	for i, b := range batches {
+		chosen[i] = orderbilling.Batch{BatchNumber: b.BatchNumber, Quantity: b.Quantity}
+	}
+	var all []plugincaps.StockBatch
+	for _, b := range orderbilling.JoinBatches(append(lists, chosen)...) {
+		all = append(all, plugincaps.StockBatch{BatchNumber: b.BatchNumber, Quantity: b.Quantity})
+	}
+	return append(sent, serials...), all, nil
 }

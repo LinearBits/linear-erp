@@ -61,6 +61,7 @@ type Service interface {
 	// Sales order stock holds (plugincaps.SalesOrderStockPort).
 	HoldSalesOrderStock(ctx context.Context, order map[string]any, warehouseID string) error
 	HoldAvailableSalesOrderStock(ctx context.Context, order map[string]any, warehouseID string) error
+	TrimSalesOrderStock(ctx context.Context, order map[string]any) error
 	ReleaseSalesOrderStock(ctx context.Context, orderID string) error
 	SalesOrderStock(ctx context.Context, order map[string]any, warehouseID string) ([]plugincaps.SalesOrderLineStock, error)
 	ShipSalesDelivery(ctx context.Context, delivery, order map[string]any) error
