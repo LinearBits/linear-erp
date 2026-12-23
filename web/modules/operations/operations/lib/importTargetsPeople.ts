@@ -5,6 +5,7 @@ export const PEOPLE_TARGETS: readonly ImportTarget[] = [
   {
     id: 'customers',
     entity: 'Customer',
+    match: ['email', 'phone', 'mobile', 'tax_id', 'full_name'],
     label: 'Customers',
     one: 'customer',
     description: 'People and businesses you sell to.',
@@ -64,6 +65,7 @@ export const PEOPLE_TARGETS: readonly ImportTarget[] = [
   {
     id: 'vendors',
     entity: 'Vendor',
+    match: ['vendor_code', 'email', 'tax_id', 'name'],
     label: 'Suppliers',
     one: 'supplier',
     description: 'The companies you buy from.',
@@ -125,6 +127,7 @@ export const PEOPLE_TARGETS: readonly ImportTarget[] = [
   {
     id: 'employees',
     entity: 'Employee',
+    match: ['employee_number', 'email', 'phone', 'full_name'],
     label: 'Employees',
     one: 'employee',
     description: 'Your team, without their department (set it after).',
@@ -173,6 +176,7 @@ export const PEOPLE_TARGETS: readonly ImportTarget[] = [
   {
     id: 'departments',
     entity: 'Department',
+    match: ['code', 'name'],
     label: 'Departments',
     one: 'department',
     description: 'How the team is organised.',

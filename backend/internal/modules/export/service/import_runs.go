@@ -119,6 +119,8 @@ type ImportRun struct {
 	CompletedAt *time.Time `json:"completed_at,omitempty"`
 	UndoUntil   *time.Time `json:"undo_until,omitempty"`
 	CanUndo     bool       `json:"can_undo"`
+	// Mine is whether the caller started it, and so may let it go on.
+	Mine bool `json:"mine"`
 
 	startedBy, undoneBy string
 	attempts            int
@@ -378,6 +380,7 @@ func (s *ImportService) Get(ctx context.Context, id string) (ImportRun, error) {
 
 func (s *ImportService) describe(ctx context.Context, run ImportRun) (ImportRun, error) {
 	var err error
+	run.Mine = run.startedBy == tenant.FromContext(ctx).UserID
 	if run.Counts, err = s.counts(ctx, run.ID); err != nil {
 		return run, err
 	}

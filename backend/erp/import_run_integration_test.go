@@ -253,6 +253,8 @@ func TestFileImport(t *testing.T) {
 		im.refused(http.StatusForbidden, "")(im.fn(manager, "undoImport", map[string]any{"id": id}))
 		require.Equal(t, false, im.get(manager, id)["can_undo"])
 		require.Equal(t, true, im.get(im.owner, id)["can_undo"])
+		require.Equal(t, true, im.get(manager, id)["mine"])
+		require.Equal(t, false, im.get(im.owner, id)["mine"])
 		var both sync.WaitGroup
 		for range 2 {
 			both.Add(1)

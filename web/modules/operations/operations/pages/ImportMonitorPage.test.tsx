@@ -17,6 +17,7 @@ const finishedRow = (id: string, failed: number, day: string) => ({
   successful_records: 10,
   failed_records: failed,
   import_date: `${day}T09:00:00Z`,
+  ...(id === 'imp-a' ? { entity: 'Customer', undo_until: '2099-01-20T09:00:00Z' } : {}),
 });
 const ROWS = [
   finishedRow('imp-a', 0, '2026-12-01'),
@@ -173,6 +174,13 @@ describe('ImportMonitorPage', () => {
     expect(fileOrder()).toEqual(['imp-a.csv', 'imp-b.csv', 'imp-c.csv']);
   });
 
+  it('says until when an import can be undone', () => {
+    renderMonitor();
+    const rows = within(table()).getAllByRole('row').slice(1);
+    expect(rows[0]?.textContent).toContain('2099');
+    expect(rows[1]?.textContent).not.toContain('2099');
+  });
+
   it('sorts by the rows left out', () => {
     renderMonitor();
     const header = within(table()).getByRole('button', { name: /Left out/ });
@@ -210,11 +218,15 @@ describe('ImportMonitorPage', () => {
   it('opens a finished import from its row or with j and Enter, and n starts a new one', () => {
     renderMonitor();
     fireEvent.click(within(table()).getByText('imp-b.csv'));
-    expect(where()).toBe('/erp/operations/imports?record=imp-b');
+    expect(where()).toBe('/erp/operations/import-monitor?import=imp-b');
+    expect(screen.getByRole('dialog')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+    expect(where()).toBe('/erp/operations/import-monitor');
 
     fireEvent.keyDown(document.body, { key: 'j' });
     fireEvent.keyDown(document.body, { key: 'Enter' });
-    expect(where()).toBe('/erp/operations/imports?record=imp-a');
+    expect(where()).toBe('/erp/operations/import-monitor?import=imp-a');
+    fireEvent.click(screen.getByRole('button', { name: 'Close' }));
 
     expect(
       screen.getByRole('link', { name: 'Import data' }).getAttribute('aria-keyshortcuts'),

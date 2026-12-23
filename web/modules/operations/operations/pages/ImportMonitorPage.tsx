@@ -1,5 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useEffect, useMemo } from 'react';
 import {
   Activity,
   CheckCircle2,
@@ -13,7 +12,7 @@ import {
 import { Btn, chromeText, cn, focusRing } from '@linearbits/sdk/ui';
 import { erpModulePath } from '@erp/erpPaths';
 import type { ErpRecord } from '@erp/kit/entity';
-import { countOf, formatCount, formatPercent, showingOf } from '@erp/kit/format';
+import { countOf, formatCount, formatDate, formatPercent, showingOf } from '@erp/kit/format';
 import { listEntities } from '@erp-platform/api/client';
 import { invalidateErpResources, useErpResource } from '@erp-platform/api/useErpResource';
 import { useQueryParam } from '@erp/hooks/useQueryParam';
@@ -35,6 +34,7 @@ import {
   FINISHED_IMPORT,
   IMPORT_SORT,
   IMPORT_SORTS,
+  canStillUndo,
   monitorStats,
   recordNumber,
   recordText,
@@ -57,6 +57,9 @@ const FIELDS = [
   'progress_percentage',
   'current_batch',
   'total_batches',
+  'entity',
+  'undo_until',
+  'undone_records',
   'import_date',
   'started_at',
   'completed_at',
@@ -65,7 +68,6 @@ const FIELDS = [
 ] as const;
 
 const IMPORT_WIZARD = erpModulePath('operations', 'import-wizard');
-const IMPORT_RECORDS = erpModulePath('operations', 'imports');
 
 interface Tile {
   readonly label: string;
@@ -78,13 +80,13 @@ interface Tile {
 /**
  * `/erp/operations/import-monitor` (linear-erp `ImportMonitor`): imports that
  * are running, with live progress, and the latest finished ones with what
- * went in and the rows left out. The finished table's sort lives in the URL
- * (`?sort=-out`). Keys: n starts an import, j / k move through the finished
- * ones, Enter opens one.
+ * went in and the rows left out. Opening one (`?import=`) says what happened to
+ * each row, and is where it is stopped, continued or undone. The finished
+ * table's sort lives in the URL (`?sort=-out`). Keys: n starts an import, j / k
+ * move through the finished ones, Enter opens one.
  */
 export default function ImportMonitorPage() {
-  const navigate = useNavigate();
-  const [logFor, setLogFor] = useState<ErpRecord | null>(null);
+  const [openId, setOpenId] = useQueryParam('import', '');
   const [leftOutOnly, setLeftOutOnly] = useScreenPref<boolean>('leftOutOnly', false);
   const [sort, setSort] = useQueryParam<string>('sort', '-when', { allowed: IMPORT_SORTS });
 
@@ -119,8 +121,7 @@ export default function ImportMonitorPage() {
       ),
     [done, leftOutOnly, sort],
   );
-  const openRecord = (record: ErpRecord) =>
-    void navigate(`${IMPORT_RECORDS}?record=${encodeURIComponent(String(record.id ?? ''))}`);
+  const openRecord = (record: ErpRecord) => setOpenId(String(record.id ?? ''), { push: true });
   const { activeKey } = useListCursor(shownDone, (r) => String(r.id), { onOpen: openRecord });
   const reload = () => {
     active.reload();
@@ -207,7 +208,7 @@ export default function ImportMonitorPage() {
         return failed > 0 ? (
           <button
             type="button"
-            onClick={() => setLogFor(r)}
+            onClick={() => openRecord(r)}
             className={cn(focusRing, 'erp-num font-medium text-warn underline')}
             aria-label={`See the ${countOf(failed, 'row')} left out of ${recordText(r, 'file_name') || 'this import'}`}
           >
@@ -225,6 +226,16 @@ export default function ImportMonitorPage() {
       render: (r) =>
         r['import_date'] ? (
           <Timestamp value={r['import_date']} />
+        ) : (
+          <span className="text-ink3">—</span>
+        ),
+    },
+    {
+      key: 'undo',
+      header: 'Undo until',
+      render: (r) =>
+        canStillUndo(r) ? (
+          <span className="whitespace-nowrap">{formatDate(r['undo_until'])}</span>
         ) : (
           <span className="text-ink3">—</span>
         ),
@@ -285,6 +296,7 @@ export default function ImportMonitorPage() {
             loading={active.loading && !active.data}
             error={active.data ? null : active.error}
             onRetry={active.reload}
+            onOpen={openRecord}
           />
         </ErpSection>
 
@@ -360,7 +372,7 @@ export default function ImportMonitorPage() {
         </ErpSection>
       </ErpStack>
 
-      <ImportLogSheet record={logFor} onClose={() => setLogFor(null)} />
+      <ImportLogSheet id={openId} onClose={() => setOpenId(null)} />
     </ErpPage>
   );
 }

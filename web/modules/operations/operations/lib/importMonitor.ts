@@ -3,9 +3,10 @@ import type { ErpEntityField, ErpRecord } from '@erp/kit/entity';
 /**
  * The import monitor (linear-erp `ImportMonitor`): imports still running with
  * their progress, finished ones with what went in, and the rows left out.
+ * An import that was checked but never started is in neither list.
  */
 
-export const ACTIVE_IMPORT = ['pending', 'in_progress'] as const;
+export const ACTIVE_IMPORT = ['pending', 'in_progress', 'rolling_back'] as const;
 export const FINISHED_IMPORT = [
   'completed',
   'partial',
@@ -20,17 +21,34 @@ export const IMPORT_STATUS_FIELD = {
   label: 'Status',
   type: 'enum',
   options: [
+    { value: 'draft', label: 'Not started', tone: 'neutral' },
     { value: 'pending', label: 'Queued', tone: 'neutral' },
     { value: 'in_progress', label: 'Running', tone: 'accent' },
     { value: 'completed', label: 'Completed', tone: 'good' },
     { value: 'partial', label: 'Partly imported', tone: 'warn' },
     { value: 'failed', label: 'Failed', tone: 'bad' },
     { value: 'cancelled', label: 'Cancelled', tone: 'neutral' },
-    { value: 'rolled_back', label: 'Rolled back', tone: 'neutral' },
+    { value: 'rolling_back', label: 'Undoing', tone: 'accent' },
+    { value: 'rolled_back', label: 'Undone', tone: 'neutral' },
   ],
 } as const satisfies ErpEntityField;
 
-/** An import silent this long is likely abandoned (the browser that ran it closed). */
+/** Whether the server runs it: those can be stopped, continued and undone. */
+export function runsOnServer(record: ErpRecord): boolean {
+  return recordText(record, 'entity') !== '';
+}
+
+/** Whether what a finished import brought in can still be taken back. */
+export function canStillUndo(record: ErpRecord, now: number = Date.now()): boolean {
+  return (
+    runsOnServer(record) &&
+    (FINISHED_IMPORT as readonly string[]).includes(recordText(record, 'status')) &&
+    recordNumber(record, 'successful_records') > recordNumber(record, 'undone_records') &&
+    Date.parse(recordText(record, 'undo_until')) > now
+  );
+}
+
+/** An import silent this long has likely stopped. */
 const STALE_IMPORT_MS = 15 * 60 * 1000;
 
 function count(record: ErpRecord, key: string): number {

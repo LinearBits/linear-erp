@@ -5,6 +5,7 @@ export const STOCK_TARGETS: readonly ImportTarget[] = [
   {
     id: 'products',
     entity: 'Product',
+    match: ['sku', 'barcode', 'name'],
     label: 'Products',
     one: 'product',
     description:
@@ -74,6 +75,7 @@ export const STOCK_TARGETS: readonly ImportTarget[] = [
   {
     id: 'categories',
     entity: 'Category',
+    match: ['code', 'name'],
     label: 'Product categories',
     one: 'product category',
     description: 'Groups the catalogue is browsed by.',
@@ -96,6 +98,7 @@ export const STOCK_TARGETS: readonly ImportTarget[] = [
   {
     id: 'brands',
     entity: 'Brand',
+    match: ['code', 'name'],
     label: 'Brands',
     one: 'brand',
     description: 'Makers of the products you sell.',
@@ -118,6 +121,7 @@ export const STOCK_TARGETS: readonly ImportTarget[] = [
   {
     id: 'warehouses',
     entity: 'Warehouse',
+    match: ['code', 'name'],
     label: 'Warehouses',
     one: 'warehouse',
     description: 'Places stock is kept.',

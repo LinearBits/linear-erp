@@ -3,6 +3,7 @@ import { sortRowsBy } from '@erp/kit/sort';
 import {
   IMPORT_SORT,
   IMPORT_SORTS,
+  canStillUndo,
   importPercent,
   isStale,
   monitorStats,
@@ -22,6 +23,24 @@ describe('import monitor', () => {
     expect(isStale({ status: 'in_progress', updated_at: '2026-11-28T11:30:00Z' }, now)).toBe(true);
     expect(isStale({ status: 'in_progress', updated_at: '2026-11-28T11:55:00Z' }, now)).toBe(false);
     expect(isStale({ status: 'pending', updated_at: '2026-11-28T08:00:00Z' }, now)).toBe(false);
+  });
+
+  it('offers an undo while the server still has the rows and something is left to take back', () => {
+    const now = Date.parse('2026-12-22T12:00:00Z');
+    const done = {
+      entity: 'Customer',
+      status: 'completed',
+      successful_records: 3,
+      undone_records: 0,
+      undo_until: '2027-01-20T12:00:00Z',
+    };
+    expect(canStillUndo(done, now)).toBe(true);
+    expect(canStillUndo({ ...done, status: 'rolled_back', undone_records: 2 }, now)).toBe(true);
+    expect(canStillUndo({ ...done, status: 'rolled_back', undone_records: 3 }, now)).toBe(false);
+    expect(canStillUndo({ ...done, status: 'rolling_back' }, now)).toBe(false);
+    expect(canStillUndo({ ...done, undo_until: '2026-12-21T12:00:00Z' }, now)).toBe(false);
+    expect(canStillUndo({ ...done, undo_until: null }, now)).toBe(false);
+    expect(canStillUndo({ ...done, entity: null }, now)).toBe(false);
   });
 
   it('reads the error log in either shape', () => {

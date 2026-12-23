@@ -214,6 +214,17 @@ A customer or a former employee can ask for a copy of their data or to be erased
 
 The audit log, old revisions of records and queued events are cleaned by one database function, `redact_erased_person`. It accepts only a completed erasure request of the caller's own workspace.
 
+### File imports
+
+The [`export`](../backend/internal/modules/export) module runs the imports of the wizard. The browser reads the file and sends its rows; the server does the rest, so a closed page or a restart does not end an import.
+
+1. `createImport` and `addImportRows` store the rows in `import_rows`.
+2. `checkImport` tries 100 rows at a time against the live records in a savepoint that it always rolls back, and keeps only what would happen to each. The wizard calls it until no row is unchecked.
+3. `startImport` hands the import to the job `file-imports`, which brings in 50 rows per transaction as the person who started it, through the same policy, validation and hooks as the entity API. Their rights are read again for every step.
+4. `undoImport` removes what the import added and gives changed records their old values back, for 30 days. A record that something else points at since, or that was edited since, stays and is reported. A kind of record that is never deleted is archived and gives up its code, so the corrected file can bring it in again.
+
+What can be imported, and by which fields a record that is already there is recognised, is in `import_targets.go`; `importCatalog.test.ts` keeps the web's list the same.
+
 ### HTTP surface
 
 Most screens use two generic endpoints rather than one route per action:

@@ -1,177 +1,252 @@
-import { chunk, type RowIssue } from './importPlan';
+import { countOf } from '@erp/kit/format';
+import { callErpFunction } from '@erp-platform/api/client';
+import type { ImportField, ImportTarget } from './importTarget';
+import { mappedColumn, type ColumnMapping, type ImportPlan } from './importPlan';
 
 /**
- * Runs an import the way linear-erp's wizard does: an `ImportHistory` row is
- * opened pending, moved in progress, updated after every batch, and closed
- * completed, partial or failed with the error log. `bulk-create` saves a
- * batch whole or not at all, so when the server refuses one row of a batch
- * the batch is retried row by row and only the refused rows are lost.
+ * An import runs on the server: the page uploads the rows of the file, the
+ * server checks each against the records that are already there, and once it is
+ * started the page can be closed. A finished one can be undone for 30 days.
  */
 
-export interface ImportApi {
-  readonly createHistory: (data: Record<string, unknown>) => Promise<{ readonly id?: unknown }>;
-  readonly updateHistory: (id: string, data: Record<string, unknown>) => Promise<unknown>;
-  /** `POST /entities/<E>/bulk-create`; resolves with the created records. */
-  readonly bulkCreate: (
-    items: readonly Record<string, unknown>[],
-  ) => Promise<readonly { readonly id?: unknown }[]>;
-  readonly createOne: (item: Record<string, unknown>) => Promise<{ readonly id?: unknown }>;
-  /** Whether an error is the server refusing the data (4xx), not an outage. */
-  readonly isRowRefusal: (err: unknown) => boolean;
+/** What a row about a record that is already there does. */
+export type OnMatch = 'skip' | 'update' | 'add';
+
+export interface MatchChoice {
+  readonly onMatch: OnMatch;
+  /** The field that tells a record is already there; '' when rows are only added. */
+  readonly field: string;
 }
 
-export interface ImportJob {
+export type ImportRunStatus =
+  | 'draft'
+  | 'pending'
+  | 'in_progress'
+  | 'completed'
+  | 'partial'
+  | 'failed'
+  | 'cancelled'
+  | 'rolling_back'
+  | 'rolled_back';
+
+export interface ImportCounts {
+  readonly unchecked: number;
+  readonly to_create: number;
+  readonly to_update: number;
+  readonly created: number;
+  readonly updated: number;
+  readonly skipped: number;
+  readonly refused: number;
+  readonly undone: number;
+  readonly kept: number;
+}
+
+export interface ImportNote {
+  readonly line: number;
+  readonly status: 'to_update' | 'skipped' | 'refused' | 'undone' | 'kept' | (string & {});
+  readonly message: string;
+}
+
+export interface ImportRun {
+  readonly id: string;
   readonly entity: string;
-  readonly entityLabel: string;
-  readonly fileName: string;
-  /** Every data row in the file, valid or not. */
-  readonly totalRows: number;
-  readonly records: readonly Record<string, unknown>[];
-  readonly lines: readonly number[];
-  /** Rows the wizard already refused (empty required cells, bad numbers). */
-  readonly issues: readonly RowIssue[];
-  readonly batchSize?: number | undefined;
-}
-
-export interface ImportProgress {
-  readonly processed: number;
+  readonly entity_label: string;
+  readonly file_name: string;
+  readonly status: ImportRunStatus;
+  readonly on_match: OnMatch;
+  readonly match_field?: string | undefined;
   readonly total: number;
-  readonly created: number;
-  readonly failed: number;
+  readonly counts: ImportCounts;
+  readonly notes: readonly ImportNote[];
+  readonly ignored_fields: readonly string[];
+  readonly problem?: string | undefined;
+  readonly undo_until?: string | undefined;
+  readonly can_undo: boolean;
+  /** Whether the viewer started it, and so may let it go on. */
+  readonly mine: boolean;
 }
 
-type ImportStatus = 'completed' | 'partial' | 'failed';
-
-export interface ImportResult {
-  readonly historyId: string;
-  readonly status: ImportStatus;
-  readonly created: number;
-  readonly createdIds: readonly string[];
-  /** Rows left out: an outage loses every row of its batch under one error. */
-  readonly failed: number;
-  readonly errors: readonly { readonly line: number | string; readonly message: string }[];
+export interface ImportUpload {
+  readonly target: ImportTarget;
+  readonly fileName: string;
+  readonly plan: ImportPlan;
+  readonly match: MatchChoice;
 }
 
-function message(err: unknown): string {
-  return err instanceof Error && err.message ? err.message : 'The server refused it.';
+export interface UploadProgress {
+  readonly doing: 'sending' | 'checking';
+  readonly done: number;
+  readonly total: number;
 }
 
-function idOf(record: { readonly id?: unknown }): string | null {
-  return typeof record.id === 'string' && record.id ? record.id : null;
+interface UploadRow {
+  readonly line: number;
+  readonly data?: Record<string, unknown>;
+  readonly problem?: string;
 }
 
-export async function runImport(
-  job: ImportJob,
-  api: ImportApi,
-  onProgress?: (progress: ImportProgress) => void,
-  now: () => Date = () => new Date(),
-): Promise<ImportResult> {
-  const batchSize = Math.max(1, Math.min(job.batchSize ?? 100, 500));
-  const batches = chunk(job.records, batchSize);
-  let historyId = '';
-  try {
-    const history = await api.createHistory({
-      import_type: job.entity.toLowerCase(),
-      entity_label: job.entityLabel,
-      file_name: job.fileName,
-      import_date: now().toISOString(),
-      total_records: job.totalRows,
-      status: 'pending',
-      successful_records: 0,
-      failed_records: 0,
-      processed_records: 0,
-      progress_percentage: 0,
-    });
-    historyId = typeof history.id === 'string' ? history.id : '';
-  } catch {
-    // Users with <entity>:create but without importhistory:create still import rows cleanly.
+const MAX_ROWS_PER_CALL = 200;
+/** The server takes requests of up to 1 MB. */
+const MAX_BYTES_PER_CALL = 600 * 1024;
+
+/** The rows in calls the server accepts. */
+export function uploadBatches(
+  rows: readonly UploadRow[],
+  maxRows = MAX_ROWS_PER_CALL,
+  maxBytes = MAX_BYTES_PER_CALL,
+): UploadRow[][] {
+  const encoder = new TextEncoder();
+  const out: UploadRow[][] = [];
+  let bytes = 0;
+  for (const row of rows) {
+    const size = encoder.encode(JSON.stringify(row)).length + 1;
+    const current = out.at(-1);
+    if (!current || current.length >= maxRows || bytes + size > maxBytes) {
+      out.push([row]);
+      bytes = size;
+    } else {
+      current.push(row);
+      bytes += size;
+    }
   }
-  const errors: { line: number | string; message: string }[] = job.issues.map((i) => ({
-    line: i.line,
-    message: i.message,
+  return out;
+}
+
+function uploadRows(plan: ImportPlan): UploadRow[] {
+  const good = plan.records.map((data, i): UploadRow => ({ line: plan.lines[i] ?? i + 2, data }));
+  const bad = plan.issues.map((issue): UploadRow => ({
+    line: issue.line,
+    problem: issue.message,
   }));
-  let failed = errors.length;
-  const update = async (data: Record<string, unknown>) => {
-    if (!historyId) return;
-    try {
-      await api.updateHistory(historyId, data);
-    } catch {
-      // The record keeps the last progress it took; the import itself goes on.
-    }
+  return [...good, ...bad].sort((a, b) => a.line - b.line);
+}
+
+/** Uploads the rows and has the server check them all. Nothing is imported yet. */
+export async function checkFile(
+  upload: ImportUpload,
+  onProgress: (progress: UploadProgress) => void,
+  signal: AbortSignal,
+): Promise<ImportRun> {
+  const rows = uploadRows(upload.plan);
+  const total = rows.length;
+  onProgress({ doing: 'sending', done: 0, total });
+  let run = await callErpFunction<ImportRun>(
+    'createImport',
+    {
+      entity: upload.target.entity,
+      entity_label: upload.target.label,
+      file_name: upload.fileName,
+      total_rows: total,
+      on_match: upload.match.onMatch,
+      match_field: upload.match.onMatch === 'add' ? '' : upload.match.field,
+      request_key: crypto.randomUUID(),
+    },
+    signal,
+  );
+  let sent = 0;
+  for (const batch of uploadBatches(rows)) {
+    await callErpFunction('addImportRows', { id: run.id, rows: batch }, signal);
+    sent += batch.length;
+    onProgress({ doing: 'sending', done: sent, total });
+  }
+  let left = Infinity;
+  do {
+    run = await callErpFunction<ImportRun>('checkImport', { id: run.id }, signal);
+    if (run.counts.unchecked >= left) throw new Error('The server could not check the rows.');
+    left = run.counts.unchecked;
+    onProgress({ doing: 'checking', done: total - left, total });
+  } while (left > 0);
+  return run;
+}
+
+export type ImportStep = 'startImport' | 'cancelImport' | 'undoImport';
+
+export function moveImport(step: ImportStep, id: string): Promise<ImportRun> {
+  return callErpFunction<ImportRun>(step, { id });
+}
+
+export function readImport(id: string, signal?: AbortSignal): Promise<ImportRun> {
+  return callErpFunction<ImportRun>('getImport', { id }, signal);
+}
+
+const WORKING: readonly string[] = ['pending', 'in_progress', 'rolling_back'];
+
+export function isWorking(run: Pick<ImportRun, 'status'>): boolean {
+  return WORKING.includes(run.status);
+}
+
+/** Rows the run still has to bring in. */
+export function rowsLeft(run: ImportRun): number {
+  return run.counts.unchecked + run.counts.to_create + run.counts.to_update;
+}
+
+/** Records the import brought in or changed, also those an undo took back. */
+export function rowsIn(run: ImportRun): number {
+  const { created, updated, undone, kept } = run.counts;
+  return created + updated + undone + kept;
+}
+
+/** Whether the server still has the rows; they go when the time to undo is over. */
+export function rowsKept(run: ImportRun): boolean {
+  return rowsLeft(run) + rowsIn(run) + run.counts.skipped + run.counts.refused > 0;
+}
+
+export function notesOf(run: ImportRun, status: ImportNote['status']): ImportNote[] {
+  return run.notes.filter((note) => note.status === status);
+}
+
+/** Whether a stopped import has rows it can go on with. */
+export function canGoOn(run: ImportRun): boolean {
+  return (run.status === 'cancelled' || run.status === 'failed') && rowsLeft(run) > 0;
+}
+
+/** Where the bar stands: rows brought in, or taken back while it is being undone. */
+export function runProgress(run: ImportRun): { readonly done: number; readonly total: number } {
+  if (run.status === 'rolling_back') {
+    return { done: run.counts.undone + run.counts.kept, total: rowsIn(run) };
+  }
+  return { done: run.total - rowsLeft(run), total: run.total };
+}
+
+/** The figures of a run in one line: "12 added · 3 changed · 1 left out". */
+export function runFigures(run: ImportRun): string {
+  const c = run.counts;
+  const parts: readonly (readonly [number, string])[] =
+    run.status === 'rolling_back' || c.undone + c.kept > 0
+      ? [
+          [c.undone, 'taken back'],
+          [c.kept, 'kept'],
+          [c.created + c.updated, 'still to take back'],
+        ]
+      : [
+          [c.created, 'added'],
+          [c.updated, 'changed'],
+          [c.skipped, 'skipped'],
+          [c.refused, 'left out'],
+        ];
+  const shown = parts.filter(([n]) => n > 0).map(([n, what]) => `${countOf(n, 'row')} ${what}`);
+  return shown.length ? shown.join(' · ') : 'No rows yet';
+}
+
+/** The mapped columns that can tell a record is already there, best first. */
+export function matchFields(target: ImportTarget, mapping: ColumnMapping): ImportField[] {
+  return target.match.flatMap((key) => {
+    const field = target.fields.find((f) => f.key === key);
+    return field && mappedColumn(mapping, key) !== null ? [field] : [];
+  });
+}
+
+/** The choice as it can be made with these columns: a lost column falls back to the best left. */
+export function settleMatch(
+  choice: MatchChoice,
+  target: ImportTarget,
+  mapping: ColumnMapping,
+): MatchChoice {
+  const fields = matchFields(target, mapping);
+  const best = fields[0];
+  if (!best || choice.onMatch === 'add') return { onMatch: 'add', field: '' };
+  return {
+    onMatch: choice.onMatch,
+    field: fields.some((f) => f.key === choice.field) ? choice.field : best.key,
   };
-
-  if (job.records.length === 0) {
-    await update({
-      status: 'failed',
-      failed_records: failed,
-      error_log: JSON.stringify(errors),
-      completed_at: now().toISOString(),
-    });
-    return { historyId, status: 'failed', created: 0, createdIds: [], failed, errors };
-  }
-
-  await update({
-    status: 'in_progress',
-    started_at: now().toISOString(),
-    total_batches: batches.length,
-  });
-  const createdIds: string[] = [];
-  let created = 0;
-  let processed = 0;
-  for (let b = 0; b < batches.length; b++) {
-    const batch = batches[b]!;
-    const offset = b * batchSize;
-    try {
-      const results = await api.bulkCreate(batch);
-      created += results.length || batch.length;
-      for (const r of results) {
-        const id = idOf(r);
-        if (id) createdIds.push(id);
-      }
-    } catch (err) {
-      if (api.isRowRefusal(err)) {
-        for (let r = 0; r < batch.length; r++) {
-          try {
-            const one = await api.createOne(batch[r]!);
-            created++;
-            const id = idOf(one);
-            if (id) createdIds.push(id);
-          } catch (rowErr) {
-            failed++;
-            errors.push({
-              line: job.lines[offset + r] ?? `Batch ${b + 1}`,
-              message: message(rowErr),
-            });
-          }
-        }
-      } else {
-        failed += batch.length;
-        errors.push({
-          line: `Rows ${job.lines[offset] ?? '?'}–${job.lines[offset + batch.length - 1] ?? '?'}`,
-          message: message(err),
-        });
-      }
-    }
-    processed += batch.length;
-    onProgress?.({ processed, total: job.records.length, created, failed });
-    await update({
-      processed_records: processed,
-      successful_records: created,
-      failed_records: failed,
-      progress_percentage: Math.round((processed / job.records.length) * 100),
-      current_batch: b + 1,
-    });
-  }
-
-  const status: ImportStatus =
-    errors.length === 0 ? 'completed' : created > 0 ? 'partial' : 'failed';
-  await update({
-    status,
-    completed_at: now().toISOString(),
-    successful_records: created,
-    failed_records: failed,
-    error_log: JSON.stringify(errors),
-    metadata: { created_ids: createdIds, created_count: created },
-  });
-  return { historyId, status, created, createdIds, failed, errors };
 }

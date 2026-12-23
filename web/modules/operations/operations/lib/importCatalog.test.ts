@@ -14,6 +14,16 @@ const moduleCodes = new Set(
     .map((d) => d.name),
 );
 
+/** What the server lets a row be matched on, by entity. */
+const serverMatch = new Map(
+  [
+    ...readFileSync(
+      new URL('internal/modules/export/service/import_targets.go', erpRoot),
+      'utf8',
+    ).matchAll(/"(\w+)":\s+\{match: \[\]string\{([^}]*)\}/g),
+  ].map(([, entity, fields]) => [entity, [...fields!.matchAll(/"(\w+)"/g)].map((m) => m[1])]),
+);
+
 function schemaFor(entity: string) {
   return schemas[`Entity_${entity.charAt(0).toUpperCase()}${entity.slice(1).toLowerCase()}`];
 }
@@ -48,6 +58,15 @@ describe('import catalog', () => {
       expect(target.one, target.id).toBe(target.one.toLowerCase());
       expect(target.one, target.id).not.toBe(target.label.toLowerCase());
       expect(target.label.toLowerCase().startsWith(target.one.slice(0, -1)), target.id).toBe(true);
+    }
+  });
+
+  it('recognises a record that is already there by the fields the server allows', () => {
+    expect(serverMatch.size).toBe(IMPORT_TARGETS.length);
+    for (const target of IMPORT_TARGETS) {
+      expect(target.match, target.id).toEqual(serverMatch.get(target.entity));
+      const keys = target.fields.map((f) => f.key);
+      for (const key of target.match) expect(keys, target.id).toContain(key);
     }
   });
 

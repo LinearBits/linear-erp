@@ -24,4 +24,6 @@ export interface ImportTarget {
   /** The ERP screen that lists the records: module id and surface id. */
   readonly list: readonly [module: string, surface: string];
   readonly fields: readonly ImportField[];
+  /** Fields that can tell a record is already there, best first; the server allows these. */
+  readonly match: readonly string[];
 }

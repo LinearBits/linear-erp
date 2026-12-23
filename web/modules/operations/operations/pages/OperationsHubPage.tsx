@@ -17,7 +17,7 @@ import { Timestamp } from '@erp/components/Timestamp';
 import { StatTile, StatTileSkeleton } from '@erp/components/charts/StatParts';
 import { readChainProgress, requestLabel } from '../lib/approvalChain';
 import { referenceOf } from '../lib/approvalInbox';
-import { recordNumber, recordText } from '../lib/importMonitor';
+import { ACTIVE_IMPORT, FINISHED_IMPORT, recordNumber, recordText } from '../lib/importMonitor';
 import { ChainProgress } from '../ui/ChainProgress';
 import {
   ImportStatus,
@@ -66,6 +66,7 @@ export default function OperationsHubPage() {
       page: 1,
       size: 6,
       sort: '-import_date',
+      filter: { status: { $in: [...ACTIVE_IMPORT, ...FINISHED_IMPORT] } },
       fields: ['id', 'file_name', 'entity_label', 'status', 'successful_records', 'import_date'],
       signal,
     }),

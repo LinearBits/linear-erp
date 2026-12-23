@@ -3,8 +3,6 @@ import { ArrowLeft, FileUp, ListChecks } from 'lucide-react';
 import { Btn, EmptyState } from '@linearbits/sdk/ui';
 import { erpModulePath } from '@erp/erpPaths';
 import { countOf, formatCount } from '@erp/kit/format';
-import { createEntity, erpRequest, updateEntity } from '@erp-platform/api/client';
-import { ErpApiError, unwrapData } from '@erp-platform/api/http';
 import { invalidateErpResources } from '@erp-platform/api/useErpResource';
 import { useErpBootstrap, useErpCan, useErpSession } from '@erp/hooks/useErpSession';
 import { useQueryParam } from '@erp/hooks/useQueryParam';
@@ -17,7 +15,7 @@ import { csvTable, type CsvTable } from '../lib/csvParse';
 import { downloadImportTemplate } from '../lib/download';
 import { IMPORT_TARGETS, type ImportTarget } from '../lib/importCatalog';
 import { autoMap, buildImport, unmappedRequired, type ColumnMapping } from '../lib/importPlan';
-import { runImport, type ImportProgress, type ImportResult } from '../lib/importRun';
+import { checkFile, moveImport, settleMatch, type MatchChoice as Choice } from '../lib/importRun';
 import {
   applyRememberedMapping,
   encodeMapping,
@@ -27,46 +25,33 @@ import {
 } from '../lib/mappingMemory';
 import { ColumnMapper } from '../ui/ColumnMapper';
 import { FileDropZone } from '../ui/FileDropZone';
-import { ImportCheck } from '../ui/ImportCheck';
+import { ImportCheck, type FileCheck } from '../ui/ImportCheck';
 import { ImportOutcome } from '../ui/ImportOutcome';
 import { ImportStepper, type ImportStep } from '../ui/ImportStepper';
 import { ImportTargetPicker } from '../ui/ImportTargetPicker';
+import { MatchChoice } from '../ui/MatchChoice';
 
 const MAX_BYTES = 5 * 1024 * 1024;
 const MAX_ROWS = 5000;
-const BATCH = 100;
+const SKIP: Choice = { onMatch: 'skip', field: '' };
 
 function errorText(err: unknown, fallback: string): string {
   return err instanceof Error && err.message ? err.message : fallback;
 }
 
-/** A 4xx the server sends about the data (one bad row), not an outage or a lost session. */
-function isRowRefusal(err: unknown): boolean {
-  return err instanceof ErpApiError && [400, 409, 412, 422].includes(err.status);
-}
-
-async function bulkCreate(entity: string, items: readonly Record<string, unknown>[]) {
-  const body = unwrapData<{ results?: unknown } | null>(
-    await erpRequest(`/api/v1/entities/${encodeURIComponent(entity)}/bulk-create`, {
-      method: 'POST',
-      body: { items },
-    }),
-  );
-  return Array.isArray(body?.results) ? (body.results as { id?: unknown }[]) : [];
-}
-
 /**
  * `/erp/operations/import`: the CSV import wizard (linear-erp `ImportHub` and
  * `ImportWizard`): pick what to import, upload a file, match its columns to
- * the record's fields, check the rows, then import them in batches through
- * `bulk-create`, with every run kept in the import history. Leaving a loaded
- * file (another target, another file, closing the tab, or mid-import) asks
- * first.
+ * the record's fields, have the server check the rows against what is already
+ * there, then start it. The server does the import, so the page can be closed;
+ * `?run=` opens it again. Leaving a loaded file (another target, another file,
+ * closing the tab) asks first.
  */
 export default function ImportWizardPage() {
   const can = useErpCan();
   const enabled = useErpBootstrap().data?.enabledModules;
   const [targetId, setTargetId] = useQueryParam('target', '');
+  const [runId, setRunId] = useQueryParam('run', '');
   const targets = useMemo(
     () =>
       IMPORT_TARGETS.filter(
@@ -78,7 +63,8 @@ export default function ImportWizardPage() {
   );
   const target = targets.find((t) => t.id === targetId) ?? null;
 
-  const [step, setStep] = useState<ImportStep>('file');
+  const [fileStep, setFileStep] = useState<Exclude<ImportStep, 'done'>>('file');
+  const step: ImportStep = runId ? 'done' : fileStep;
   const [fileName, setFileName] = useState('');
   const [table, setTable] = useState<CsvTable | null>(null);
   const [fileError, setFileError] = useState<string | null>(null);
@@ -87,11 +73,12 @@ export default function ImportWizardPage() {
   const [recalled, setRecalled] = useState<readonly string[]>([]);
   const session = useErpSession();
   const memoryScope = session.status === 'ready' ? session.selection.tenantId : '';
-  const [progress, setProgress] = useState<ImportProgress | null>(null);
-  const [result, setResult] = useState<ImportResult | null>(null);
-  const [runError, setRunError] = useState<string | null>(null);
+  const [choice, setChoice] = useState<Choice>(SKIP);
+  const [check, setCheck] = useState<FileCheck | null>(null);
+  const [starting, setStarting] = useState(false);
+  const [startError, setStartError] = useState<string | null>(null);
   const { guard, prompt } = useUnsavedChanges(
-    target !== null && (step === 'map' || step === 'preview' || step === 'run'),
+    target !== null && (step === 'map' || step === 'preview'),
     {
       title: 'Drop this file?',
       body: 'Its rows have not been imported, so you would need to upload it again.',
@@ -108,29 +95,33 @@ export default function ImportWizardPage() {
   }, [stepKey]);
 
   const readId = useRef(0);
+  const checking = useRef<AbortController | null>(null);
   useEffect(
     () => () => {
       readId.current++;
+      checking.current?.abort();
     },
     [targetId, memoryScope],
   );
 
   const reset = () => {
     readId.current++;
-    setStep('file');
+    checking.current?.abort();
+    setFileStep('file');
     setFileName('');
     setTable(null);
     setFileError(null);
     setMapping({});
     setRecalled([]);
-    setProgress(null);
-    setResult(null);
-    setRunError(null);
+    setChoice(SKIP);
+    setCheck(null);
+    setStartError(null);
+    setRunId(null);
   };
 
   const choose = (next: ImportTarget | null) => {
     reset();
-    setTargetId(next?.id ?? null, { push: true });
+    setTargetId(next?.id ?? null, { push: true, resets: ['run'] });
   };
 
   const readFile = async (file: File | undefined) => {
@@ -165,7 +156,7 @@ export default function ImportWizardPage() {
       );
       setMapping(recall.mapping);
       setRecalled(recall.recalled);
-      setStep('map');
+      setFileStep('map');
     } catch (err) {
       if (id === readId.current) setFileError(errorText(err, 'Could not read the file.'));
     }
@@ -177,44 +168,44 @@ export default function ImportWizardPage() {
   );
   const missing = target ? unmappedRequired(target.fields, mapping) : [];
 
-  const start = async () => {
-    if (!target || !plan || !table) return;
-    setStep('run');
-    setRunError(null);
-    setProgress({
-      processed: 0,
-      total: plan.records.length,
-      created: 0,
-      failed: plan.issues.length,
-    });
+  const match = target ? settleMatch(choice, target, mapping) : SKIP;
+  const canUpdate = target !== null && can(`${target.resource}:edit`);
+
+  const checkRows = async () => {
+    if (!target || !plan) return;
+    checking.current?.abort();
+    const controller = new AbortController();
+    checking.current = controller;
+    setFileStep('preview');
+    setStartError(null);
     try {
-      const outcome = await runImport(
-        {
-          entity: target.entity,
-          entityLabel: target.label,
-          fileName,
-          totalRows: table.rows.length,
-          records: plan.records,
-          lines: plan.lines,
-          issues: plan.issues,
-          batchSize: BATCH,
+      const run = await checkFile(
+        { target, fileName, plan, match },
+        (progress) => {
+          if (!controller.signal.aborted) setCheck({ state: 'working', progress });
         },
-        {
-          createHistory: (data) => createEntity('ImportHistory', data),
-          updateHistory: (id, data) => updateEntity('ImportHistory', id, data),
-          bulkCreate: (items) => bulkCreate(target.entity, items),
-          createOne: (item) => createEntity(target.entity, item),
-          isRowRefusal,
-        },
-        setProgress,
+        controller.signal,
       );
-      setResult(outcome);
+      if (!controller.signal.aborted) setCheck({ state: 'ready', run });
     } catch (err) {
-      setRunError(errorText(err, 'The import could not start.'));
-    } finally {
-      invalidateErpResources(`entity:${target.entity}:`);
+      if (!controller.signal.aborted) {
+        setCheck({ state: 'failed', error: errorText(err, 'The rows could not be checked.') });
+      }
+    }
+  };
+
+  const start = async () => {
+    if (check?.state !== 'ready') return;
+    setStarting(true);
+    setStartError(null);
+    try {
+      await moveImport('startImport', check.run.id);
       invalidateErpResources('entity:ImportHistory:');
-      setStep('done');
+      setRunId(check.run.id);
+    } catch (err) {
+      setStartError(errorText(err, 'The import could not start.'));
+    } finally {
+      setStarting(false);
     }
   };
 
@@ -227,7 +218,7 @@ export default function ImportWizardPage() {
       >
         Import monitor
       </ButtonLink>
-      {target && step !== 'run' && (
+      {target && (
         <Btn
           variant="ghost"
           icon={<ArrowLeft className="size-3.5 rtl:-scale-x-100" />}
@@ -304,33 +295,38 @@ export default function ImportWizardPage() {
             onAnotherFile={() => guard(reset)}
             onNext={() => {
               saveRememberedMapping(memoryScope, target.id, encodeMapping(table.headers, mapping));
-              setStep('preview');
+              void checkRows();
             }}
-          />
+          >
+            <MatchChoice
+              target={target}
+              mapping={mapping}
+              choice={match}
+              canUpdate={canUpdate}
+              onChange={setChoice}
+            />
+          </ColumnMapper>
         )}
 
-        {step === 'preview' && plan && (
+        {step === 'preview' && plan && check && (
           <ImportCheck
             target={target}
             fileName={fileName}
-            rowsInFile={table?.rows.length ?? 0}
             mapping={mapping}
             plan={plan}
-            onBack={() => setStep('map')}
+            check={check}
+            starting={starting}
+            startError={startError}
+            onBack={() => {
+              checking.current?.abort();
+              setFileStep('map');
+            }}
+            onRetry={() => void checkRows()}
             onStart={() => void start()}
           />
         )}
 
-        {(step === 'run' || step === 'done') && (
-          <ImportOutcome
-            target={target}
-            running={step === 'run'}
-            progress={progress}
-            result={result}
-            runError={runError}
-            onRestart={reset}
-          />
-        )}
+        {step === 'done' && <ImportOutcome key={runId} id={runId} historyLink onRestart={reset} />}
       </ErpStack>
       {prompt}
     </ErpPage>
