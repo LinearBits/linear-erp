@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { ListChecks, Plus } from 'lucide-react';
+import { ListChecksIcon, PlusIcon } from 'lucide-react';
 import { Btn, chromeText, cn, useToast } from '@linearbits/sdk/ui';
 import type { ErpRecord } from '@erp/kit/entity';
 import { countOf, formatMoney } from '@erp/kit/format';
@@ -132,7 +132,7 @@ export function SegmentRulesEditor({
       groupName: (g: string) => choices.groups.find((c) => c.value === g)?.label,
     };
     return (
-      <ErpSection title="Who belongs in it" icon={ListChecks} padded>
+      <ErpSection title="Who belongs in it" icon={ListChecksIcon} padded>
         {stored.length === 0 ? (
           <p className={cn(chromeText.sm, 'm-0 text-ink2')}>
             No rules are set, so nobody is in it.
@@ -155,7 +155,7 @@ export function SegmentRulesEditor({
   return (
     <ErpSection
       title="Who belongs in it"
-      icon={ListChecks}
+      icon={ListChecksIcon}
       description="Active customers who keep to these rules. It is worked out again every day."
       padded
     >
@@ -201,7 +201,7 @@ export function SegmentRulesEditor({
           <Btn
             type="button"
             disabled={busy !== null || rules.length >= 20}
-            icon={<Plus className="size-3.5" />}
+            icon={<PlusIcon className="size-3.5" />}
             onClick={() => change([...rules, newRule()])}
           >
             Add a rule

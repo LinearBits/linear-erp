@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { CalendarCheck, CalendarClock, CheckIcon } from 'lucide-react';
+import { CalendarCheckIcon, CalendarClockIcon, CheckIcon } from 'lucide-react';
 import { Btn, chromeText, cn, EmptyState, focusRing, useToast } from '@linearbits/sdk/ui';
 import { erpModulePath } from '@erp/erpPaths';
 import { useErpResource } from '@erp-platform/api/useErpResource';
@@ -64,7 +64,7 @@ export default function FollowUpsPage() {
 
   return (
     <ErpPage
-      icon={CalendarClock}
+      icon={CalendarClockIcon}
       eyebrow="Customers"
       title="Follow-ups"
       description="Whom you said you would call, write to or visit, up to today."
@@ -97,7 +97,7 @@ export default function FollowUpsPage() {
           <RowsSkeleton count={5} rowClassName="h-14" label="Loading the follow-ups" />
         ) : list.length === 0 ? (
           <EmptyState
-            icon={<CalendarCheck />}
+            icon={<CalendarCheckIcon />}
             title="Nobody is waiting for you"
             hint="Give an enquiry a next step, or log a call with a follow-up day, and it is here on that day."
             action={<ButtonLink to={enquiries}>Open enquiries</ButtonLink>}

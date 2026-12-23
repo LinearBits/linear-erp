@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Users } from 'lucide-react';
+import { UsersIcon } from 'lucide-react';
 import { chromeText, cn, Pager } from '@linearbits/sdk/ui';
 import { erpModulePath } from '@erp/erpPaths';
 import { formatCount, formatMoney } from '@erp/kit/format';
@@ -63,7 +63,7 @@ export function SegmentMembers({ segmentId }: { readonly segmentId: string }) {
   return (
     <ErpSection
       title="Who is in it"
-      icon={Users}
+      icon={UsersIcon}
       count={members.data ? total : undefined}
       description="As of the last time it was worked out, with all they ever bought."
       bodyClassName="p-2"
@@ -90,7 +90,7 @@ export function SegmentMembers({ segmentId }: { readonly segmentId: string }) {
               )
             }
             empty={{
-              icon: <Users />,
+              icon: <UsersIcon />,
               title: 'Nobody is in it yet',
               hint: 'Set the rules, or loosen them if you have some.',
             }}

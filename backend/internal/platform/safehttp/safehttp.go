@@ -32,8 +32,8 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/LinearBits/linear-erp/internal/platform/logging"
 	"github.com/LinearBits/linear-bits/shared/netguard"
+	"github.com/LinearBits/linear-erp/internal/platform/logging"
 )
 
 // ErrBlockedAddress is returned when an outbound request targets — or is

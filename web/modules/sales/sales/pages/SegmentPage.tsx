@@ -1,14 +1,14 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
-  Mail,
-  Pencil,
-  RefreshCcw,
-  Shapes,
-  ShoppingBag,
-  TriangleAlert,
-  Users,
-  Wallet,
+  MailIcon,
+  PencilIcon,
+  RefreshCcwIcon,
+  ShapesIcon,
+  ShoppingBagIcon,
+  TriangleAlertIcon,
+  UsersIcon,
+  WalletIcon,
 } from 'lucide-react';
 import { Btn, chromeText, cn, EmptyState, Skeleton, useToast } from '@linearbits/sdk/ui';
 import { erpModulePath } from '@erp/erpPaths';
@@ -54,10 +54,10 @@ function SegmentScreen({ id }: { readonly id: string }) {
 
   if (!row) {
     return (
-      <ErpPage icon={Shapes} eyebrow="Sales" title="Customer segment">
+      <ErpPage icon={ShapesIcon} eyebrow="Sales" title="Customer segment">
         {!id || segment.errorStatus === 404 ? (
           <EmptyState
-            icon={<Shapes />}
+            icon={<ShapesIcon />}
             title={id ? 'This segment was not found' : 'No segment chosen'}
             hint="Open one from the list of segments."
             action={all}
@@ -105,7 +105,7 @@ function SegmentScreen({ id }: { readonly id: string }) {
   };
   return (
     <ErpPage
-      icon={Shapes}
+      icon={ShapesIcon}
       eyebrow={isActiveSegment(row) ? 'Segment' : 'Inactive segment'}
       title={text(row['name']) || 'Segment'}
       description={text(row['description']) || undefined}
@@ -114,14 +114,14 @@ function SegmentScreen({ id }: { readonly id: string }) {
           <ButtonLink
             variant="quiet"
             to={recordPath('customer-segments', row)}
-            icon={<Pencil className="size-3.5" />}
+            icon={<PencilIcon className="size-3.5" />}
           >
             {mayEdit ? 'Name and status' : 'Details'}
           </ButtonLink>
           {ruled && can('customercampaign:create') && (
             <Btn
               loading={writing}
-              icon={<Mail className="size-3.5" />}
+              icon={<MailIcon className="size-3.5" />}
               onClick={() => void write()}
             >
               Write to them
@@ -130,7 +130,7 @@ function SegmentScreen({ id }: { readonly id: string }) {
           {mayEdit && ruled && (
             <Btn
               loading={busy}
-              icon={<RefreshCcw className="size-3.5" />}
+              icon={<RefreshCcwIcon className="size-3.5" />}
               onClick={() => void refresh()}
             >
               Work out now
@@ -148,7 +148,7 @@ function SegmentScreen({ id }: { readonly id: string }) {
               'm-0 flex items-start gap-2 rounded-[var(--radius)] border border-edge bg-panel2 px-3 py-2 text-warn',
             )}
           >
-            <TriangleAlert aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
+            <TriangleAlertIcon aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
             <span>{`${problem} The members are the ones from the last time it worked.`}</span>
           </p>
         )}
@@ -165,18 +165,18 @@ function SegmentScreen({ id }: { readonly id: string }) {
                 'Not worked out yet'
               )
             }
-            icon={Users}
+            icon={UsersIcon}
           />
           <StatTile
             label="Spent on average"
             value={formatMoney(num(row['avg_ltv']), currency)}
             hint="All they ever bought, less returns"
-            icon={Wallet}
+            icon={WalletIcon}
           />
           <StatTile
             label="Purchases on average"
             value={formatDecimal(num(row['avg_order_frequency']), 1)}
-            icon={ShoppingBag}
+            icon={ShoppingBagIcon}
           />
         </KpiStrip>
         <SegmentRulesEditor

@@ -1,4 +1,4 @@
-import { Users } from 'lucide-react';
+import { UsersIcon } from 'lucide-react';
 import { chromeText, cn, Skeleton } from '@linearbits/sdk/ui';
 import { erpModulePath } from '@erp/erpPaths';
 import { countOf, formatCount } from '@erp/kit/format';
@@ -39,7 +39,7 @@ export function CampaignReach({
   return (
     <ErpSection
       title="Who gets it"
-      icon={Users}
+      icon={UsersIcon}
       padded
       actions={
         segmentId &&

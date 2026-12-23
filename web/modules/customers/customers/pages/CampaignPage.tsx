@@ -1,6 +1,13 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { CopyPlus, MailCheck, Megaphone, Pencil, Send, TriangleAlert } from 'lucide-react';
+import {
+  CopyPlusIcon,
+  MailCheckIcon,
+  MegaphoneIcon,
+  PencilIcon,
+  SendIcon,
+  TriangleAlertIcon,
+} from 'lucide-react';
 import { Btn, Chip, chromeText, cn, EmptyState, Skeleton, useToast } from '@linearbits/sdk/ui';
 import { erpModulePath } from '@erp/erpPaths';
 import { countOf, formatCount } from '@erp/kit/format';
@@ -48,10 +55,10 @@ export default function CampaignPage() {
   );
   if (campaign.data) return <CampaignScreen key={id} id={id} row={campaign.data} />;
   return (
-    <ErpPage icon={Megaphone} eyebrow="Customers" title="Email campaign">
+    <ErpPage icon={MegaphoneIcon} eyebrow="Customers" title="Email campaign">
       {!id || campaign.errorStatus === 404 ? (
         <EmptyState
-          icon={<Megaphone />}
+          icon={<MegaphoneIcon />}
           title={id ? 'This campaign was not found' : 'No campaign chosen'}
           hint="Open one from the list of campaigns."
           action={<ButtonLink to={LIST}>All campaigns</ButtonLink>}
@@ -122,7 +129,7 @@ function CampaignScreen({ id, row }: { readonly id: string; readonly row: ErpRec
 
   return (
     <ErpPage
-      icon={Megaphone}
+      icon={MegaphoneIcon}
       eyebrow="Email campaign"
       title={text(row['name']) || 'Campaign'}
       actions={
@@ -131,7 +138,7 @@ function CampaignScreen({ id, row }: { readonly id: string; readonly row: ErpRec
             <ButtonLink
               variant="quiet"
               to={`${LIST}?record=${encodeURIComponent(id)}`}
-              icon={<Pencil className="size-3.5" />}
+              icon={<PencilIcon className="size-3.5" />}
             >
               Edit
             </ButtonLink>
@@ -140,7 +147,7 @@ function CampaignScreen({ id, row }: { readonly id: string; readonly row: ErpRec
             <Btn
               loading={busy === 'test'}
               disabled={!ready || busy !== ''}
-              icon={<MailCheck className="size-3.5" />}
+              icon={<MailCheckIcon className="size-3.5" />}
               onClick={() =>
                 void run(
                   'test',
@@ -155,7 +162,7 @@ function CampaignScreen({ id, row }: { readonly id: string; readonly row: ErpRec
             <Btn
               variant="primary"
               disabled={!ready || willGet === 0 || busy !== ''}
-              icon={<Send className="size-3.5" />}
+              icon={<SendIcon className="size-3.5" />}
               onClick={() => setAsking('startCampaign')}
             >
               Send it
@@ -165,7 +172,7 @@ function CampaignScreen({ id, row }: { readonly id: string; readonly row: ErpRec
             <Btn
               loading={busy === 'copy'}
               disabled={busy !== ''}
-              icon={<CopyPlus className="size-3.5" />}
+              icon={<CopyPlusIcon className="size-3.5" />}
               onClick={() =>
                 void run('copy', async () => {
                   const copy = await copyCampaign(row);
@@ -283,7 +290,7 @@ function Progress({
             'm-0 flex items-start gap-2 rounded-[var(--radius)] border border-edge bg-panel2 px-3 py-2 text-warn',
           )}
         >
-          <TriangleAlert aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
+          <TriangleAlertIcon aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
           <span>{data.waiting_for}</span>
         </p>
       )}

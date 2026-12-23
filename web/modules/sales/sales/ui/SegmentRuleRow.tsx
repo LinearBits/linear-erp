@@ -1,5 +1,5 @@
 import { useId } from 'react';
-import { Trash2 } from 'lucide-react';
+import { Trash2Icon } from 'lucide-react';
 import { Btn, chromeText, cn, INPUT_CLS, TextInput } from '@linearbits/sdk/ui';
 import type { ErpEntityField } from '@erp/kit/entity';
 import { isList, newRule, ruleFields, ruleOps, type RuleDraft } from '../lib/segmentRules';
@@ -165,7 +165,7 @@ export function SegmentRuleRow({
             type="button"
             variant="quiet"
             aria-label={`Remove rule ${n}`}
-            icon={<Trash2 className="size-3.5" />}
+            icon={<Trash2Icon className="size-3.5" />}
             onClick={onRemove}
           />
         )}

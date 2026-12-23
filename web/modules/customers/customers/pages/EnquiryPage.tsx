@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowRightCircle, MessageCircleQuestion, Pencil } from 'lucide-react';
+import { ArrowRightCircleIcon, MessageCircleQuestionIcon, PencilIcon } from 'lucide-react';
 import { Btn, Chip, chromeText, cn, EmptyState, Skeleton } from '@linearbits/sdk/ui';
 import { erpModulePath } from '@erp/erpPaths';
 import { formatMoney } from '@erp/kit/format';
@@ -37,7 +37,7 @@ export default function EnquiryPage() {
 
 function Frame({ children }: { readonly children: ReactNode }) {
   return (
-    <ErpPage icon={MessageCircleQuestion} eyebrow="Customers" title="Enquiry">
+    <ErpPage icon={MessageCircleQuestionIcon} eyebrow="Customers" title="Enquiry">
       {children}
     </ErpPage>
   );
@@ -45,7 +45,7 @@ function Frame({ children }: { readonly children: ReactNode }) {
 
 const missing = (title: string) => (
   <EmptyState
-    icon={<MessageCircleQuestion />}
+    icon={<MessageCircleQuestionIcon />}
     title={title}
     hint="Open one from the list of enquiries."
     action={<ButtonLink to={LIST}>All enquiries</ButtonLink>}
@@ -127,7 +127,7 @@ function EnquiryScreen({ id }: { readonly id: string }) {
 
   return (
     <ErpPage
-      icon={MessageCircleQuestion}
+      icon={MessageCircleQuestionIcon}
       eyebrow="Enquiry"
       title={text(row['title']) || 'Enquiry'}
       actions={
@@ -135,14 +135,14 @@ function EnquiryScreen({ id }: { readonly id: string }) {
           <ButtonLink
             variant="quiet"
             to={`${LIST}?record=${encodeURIComponent(id)}`}
-            icon={<Pencil className="size-3.5" />}
+            icon={<PencilIcon className="size-3.5" />}
           >
             {can('customerenquiry:edit') ? 'Edit or close' : 'Details'}
           </ButtonLink>
           {mayConvert && (
             <Btn
               variant="primary"
-              icon={<ArrowRightCircle className="size-3.5" />}
+              icon={<ArrowRightCircleIcon className="size-3.5" />}
               onClick={() => setConverting(true)}
             >
               {customerId ? 'Start a quotation' : 'Make them a customer'}

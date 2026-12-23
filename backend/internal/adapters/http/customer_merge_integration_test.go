@@ -150,10 +150,10 @@ func TestMergeCustomers_RefusesWhatCannotBeOne(t *testing.T) {
 	require.Equal(t, http.StatusNotFound, code)
 
 	for why, change := range map[string][2]string{
-		"walk-in":              {`is_system = true`, `is_system = false`},
-		"erased":               {`anonymized_at = now()`, `anonymized_at = NULL`},
-		"waits for approval":   {`requested_credit_limit = 500`, `requested_credit_limit = NULL`},
-		"customer portal":      {`company = 'x'`, `company = NULL`},
+		"walk-in":                {`is_system = true`, `is_system = false`},
+		"erased":                 {`anonymized_at = now()`, `anonymized_at = NULL`},
+		"waits for approval":     {`requested_credit_limit = 500`, `requested_credit_limit = NULL`},
+		"customer portal":        {`company = 'x'`, `company = NULL`},
 		"was itself merged into": {`company = 'y'`, `company = NULL`},
 	} {
 		a.exec(`UPDATE customers SET `+change[0]+` WHERE id = $1`, eva)

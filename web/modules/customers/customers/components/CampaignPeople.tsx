@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Users } from 'lucide-react';
+import { UsersIcon } from 'lucide-react';
 import { Chip, chromeText, cn, INPUT_CLS, Pager } from '@linearbits/sdk/ui';
 import { useErpResource } from '@erp-platform/api/useErpResource';
 import { DataTable, type DataTableColumn } from '@erp/components/DataTable';
@@ -56,7 +56,7 @@ export function CampaignPeople({ campaignId }: { readonly campaignId: string }) 
   return (
     <ErpSection
       title="People"
-      icon={Users}
+      icon={UsersIcon}
       count={people.data ? total : undefined}
       bodyClassName="p-2"
       actions={
@@ -95,7 +95,7 @@ export function CampaignPeople({ campaignId }: { readonly campaignId: string }) 
             loading={people.loading && !people.data}
             failed={people.error !== null}
             onRowActivate={(p) => void navigate(profilePath(p.customer.id))}
-            empty={{ icon: <Users />, title: 'Nobody here' }}
+            empty={{ icon: <UsersIcon />, title: 'Nobody here' }}
           />
           {total > PAGE && (
             <Pager

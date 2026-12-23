@@ -1,5 +1,5 @@
 import { useId, useState } from 'react';
-import { Plus, X } from 'lucide-react';
+import { PlusIcon, XIcon } from 'lucide-react';
 import { Btn, chromeText, cn, focusRing, TextInput } from '@linearbits/sdk/ui';
 
 export interface ChipChoice {
@@ -61,7 +61,7 @@ export function ChoiceChips({
                   'grid size-6 place-items-center rounded-full hover:bg-panel',
                 )}
               >
-                <X aria-hidden="true" className="size-3" />
+                <XIcon aria-hidden="true" className="size-3" />
               </button>
             </li>
           ))}
@@ -94,7 +94,7 @@ export function ChoiceChips({
             variant="quiet"
             aria-label={`Add ${typed.trim() || label}`}
             disabled={!typed.trim()}
-            icon={<Plus className="size-3.5" />}
+            icon={<PlusIcon className="size-3.5" />}
             onClick={() => add(typed)}
           />
           <datalist id={listId}>
