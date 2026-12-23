@@ -62,7 +62,9 @@ const fields: ErpSuiteFields = {
       'number',
       'employee_id',
       'sale_id',
+      'invoice_id',
       'commission_rule_id',
+      'payroll_item_id',
     ],
     companyholiday: [
       'id',

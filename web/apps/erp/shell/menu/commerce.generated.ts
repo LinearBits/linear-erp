@@ -20,6 +20,7 @@ import {
   MonitorSmartphone,
   Package,
   PackageSearch,
+  PackageX,
   PenTool,
   Printer,
   Receipt,
@@ -480,7 +481,25 @@ const menus: readonly ErpModuleMenu[] = [
     category: 'Sales',
     order: 60,
     backendModules: ['returns', 'rma'],
-    pages: [{ path: '', title: 'Overview', permission: 'returns:view', icon: LayoutDashboard }],
+    pages: [
+      { path: '', title: 'Overview', permission: 'returns:view', icon: LayoutDashboard },
+      {
+        path: 'new',
+        title: 'New RMA request',
+        permission: 'rma_requests:create',
+        nav: false,
+        icon: PackageX,
+        backendModules: ['rma'],
+      },
+      {
+        path: 'requests/:id',
+        title: 'RMA request',
+        permission: 'rma_requests:view',
+        nav: false,
+        icon: PackageX,
+        backendModules: ['rma'],
+      },
+    ],
     entities: [
       {
         id: 'refunds',
@@ -493,7 +512,7 @@ const menus: readonly ErpModuleMenu[] = [
       {
         id: 'rma-requests',
         title: 'RMA requests',
-        description: 'Requests to send goods back, from draft to approval.',
+        description: 'Requests to send goods back, from draft to refund, credit or replacement.',
         noun: 'RMA request',
         resource: 'rma_requests',
         allowCreate: true,
@@ -578,6 +597,13 @@ const menus: readonly ErpModuleMenu[] = [
         icon: Filter,
       },
       {
+        path: 'segment',
+        title: 'Customer segment',
+        permission: 'customer_segments:view',
+        nav: false,
+        icon: Shapes,
+      },
+      {
         path: 'price-list',
         title: 'Price list products',
         permission: 'price_lists:view',
@@ -658,7 +684,7 @@ const menus: readonly ErpModuleMenu[] = [
       {
         id: 'customer-segments',
         title: 'Customer segments',
-        description: 'Behavioural groupings of customers, with their size and lifetime value.',
+        description: 'Customers who keep to the rules you set, worked out every day.',
         noun: 'Customer segment',
         resource: 'customer_segments',
         allowCreate: true,

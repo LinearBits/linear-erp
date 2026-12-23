@@ -408,6 +408,22 @@
       "deletable": true
     },
     {
+      "type": "CustomerCampaign",
+      "module": "customers",
+      "readable": true,
+      "creatable": true,
+      "updatable": true,
+      "deletable": true
+    },
+    {
+      "type": "CustomerEnquiry",
+      "module": "customers",
+      "readable": true,
+      "creatable": true,
+      "updatable": true,
+      "deletable": true
+    },
+    {
       "type": "CustomerGroup",
       "module": "customers",
       "readable": true,
@@ -1754,6 +1770,8 @@
     "CouponRedemption",
     "Currency",
     "Customer",
+    "CustomerCampaign",
+    "CustomerEnquiry",
     "CustomerGroup",
     "CustomerInteraction",
     "CustomerSegment",
@@ -2269,7 +2287,15 @@
         "action": "approve"
       },
       {
+        "action": "close",
+        "reason": "required"
+      },
+      {
         "action": "reject",
+        "reason": "required"
+      },
+      {
+        "action": "reopen",
         "reason": "required"
       },
       {

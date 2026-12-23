@@ -320,7 +320,7 @@ const menus: readonly ErpModuleMenu[] = [
         id: 'pay-items',
         title: 'Pay items',
         description:
-          'One-off amounts for one person: a bonus, commission, penalty, or correction. Approved items go on the next payslip.',
+          'One-off amounts for one person: a bonus, penalty, or correction. Approved items go on the next payslip. Sales commission appears here once payroll pays it (HR settings).',
         noun: 'Pay item',
         resource: 'payroll_runs',
         allowCreate: true,

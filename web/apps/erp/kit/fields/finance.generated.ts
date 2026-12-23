@@ -180,6 +180,7 @@ const fields: ErpSuiteFields = {
       'invoice_type',
       'sale_id',
       'sales_order_id',
+      'sales_rep_id',
       'credited_invoice_id',
       'supplier_invoice_ref',
       'is_opening',

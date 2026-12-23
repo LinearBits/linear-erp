@@ -303,6 +303,13 @@ const menus: readonly ErpModuleMenu[] = [
         icon: Building2,
       },
       {
+        path: 'between-companies',
+        title: 'Between companies',
+        permission: 'journalentry:view',
+        nav: false,
+        icon: Building2,
+      },
+      {
         path: 'cost-center-spend',
         title: 'Profit by cost center',
         permission: 'journalentry:view',

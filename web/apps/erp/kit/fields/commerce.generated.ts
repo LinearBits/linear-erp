@@ -362,6 +362,7 @@ const fields: ErpSuiteFields = {
       'name',
       'number',
       'customer_id',
+      'sales_rep_id',
     ],
     receipt: [
       'id',
@@ -458,6 +459,8 @@ const fields: ErpSuiteFields = {
       'name',
       'number',
       'customer_id',
+      'sale_id',
+      'invoice_id',
     ],
     sale: [
       'id',
@@ -473,6 +476,7 @@ const fields: ErpSuiteFields = {
       'customer_id',
       'register_id',
       'cashier_id',
+      'sales_rep_id',
       'sale_date',
       'idempotency_key',
       'invoice_number',
@@ -536,8 +540,10 @@ const fields: ErpSuiteFields = {
       'name',
       'number',
       'customer_id',
+      'sales_rep_id',
       'quotation_id',
       'has_backorder',
+      'payment_status',
     ],
     unitofmeasure: [
       'id',

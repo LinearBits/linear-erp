@@ -184,6 +184,10 @@
     "pattern": "/api/v1/companies/{companyId}/api-keys"
   },
   {
+    "method": "GET",
+    "pattern": "/api/v1/companies/{companyId}/api-keys/scopes"
+  },
+  {
     "method": "DELETE",
     "pattern": "/api/v1/companies/{companyId}/api-keys/{keyId}"
   },
@@ -628,6 +632,38 @@
     "pattern": "/api/v1/public/booking-visits/view"
   },
   {
+    "method": "GET",
+    "pattern": "/api/v1/public/customer-pages/{link}"
+  },
+  {
+    "method": "POST",
+    "pattern": "/api/v1/public/customer-pages/{link}/send"
+  },
+  {
+    "method": "POST",
+    "pattern": "/api/v1/public/customer-visits/document"
+  },
+  {
+    "method": "POST",
+    "pattern": "/api/v1/public/customer-visits/leave"
+  },
+  {
+    "method": "POST",
+    "pattern": "/api/v1/public/customer-visits/open"
+  },
+  {
+    "method": "POST",
+    "pattern": "/api/v1/public/customer-visits/pdf"
+  },
+  {
+    "method": "POST",
+    "pattern": "/api/v1/public/customer-visits/ticket"
+  },
+  {
+    "method": "POST",
+    "pattern": "/api/v1/public/customer-visits/view"
+  },
+  {
     "method": "POST",
     "pattern": "/api/v1/public/demo-request"
   },
@@ -674,6 +710,34 @@
   {
     "method": "POST",
     "pattern": "/api/v1/public/public-settings"
+  },
+  {
+    "method": "POST",
+    "pattern": "/api/v1/public/shared-documents/answer"
+  },
+  {
+    "method": "POST",
+    "pattern": "/api/v1/public/shared-documents/pdf"
+  },
+  {
+    "method": "POST",
+    "pattern": "/api/v1/public/shared-documents/view"
+  },
+  {
+    "method": "POST",
+    "pattern": "/api/v1/public/stop-emails"
+  },
+  {
+    "method": "POST",
+    "pattern": "/api/v1/public/stop-emails/view"
+  },
+  {
+    "method": "GET",
+    "pattern": "/api/v1/public/stop-emails/{secret}"
+  },
+  {
+    "method": "POST",
+    "pattern": "/api/v1/public/stop-emails/{secret}"
   },
   {
     "method": "GET",

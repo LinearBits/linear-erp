@@ -7,6 +7,7 @@ import {
   Building2,
   ChartArea,
   CircleUser,
+  ClipboardCheck,
   Compass,
   Grid3x3,
   KeyRound,
@@ -17,6 +18,7 @@ import {
   ListPlus,
   ListTree,
   Lock,
+  Mail,
   MonitorSmartphone,
   Plug,
   Puzzle,
@@ -64,6 +66,12 @@ const menus: readonly ErpModuleMenu[] = [
         icon: UserCog,
       },
       { path: 'matrix', title: 'Permission matrix', permission: 'roles:view', icon: Grid3x3 },
+      {
+        path: 'review',
+        title: 'Access review',
+        permission: 'access_control:manage',
+        icon: ClipboardCheck,
+      },
       {
         path: 'role-templates',
         title: 'Role templates',
@@ -168,6 +176,7 @@ const menus: readonly ErpModuleMenu[] = [
         permission: 'customfield:manage',
         icon: ListPlus,
       },
+      { path: 'email', title: 'Company email', permission: 'settings:configure', icon: Mail },
       {
         path: 'finance',
         title: 'Finance',

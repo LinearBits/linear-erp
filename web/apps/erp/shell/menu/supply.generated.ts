@@ -203,6 +203,13 @@ const menus: readonly ErpModuleMenu[] = [
         icon: ClipboardCheck,
       },
       {
+        path: 'count/:id',
+        title: 'Count sheet',
+        permission: 'stockcount:create',
+        nav: false,
+        icon: ClipboardCheck,
+      },
+      {
         path: 'counts/:id',
         title: 'Stock count',
         permission: 'stockcount:view',
@@ -316,7 +323,7 @@ const menus: readonly ErpModuleMenu[] = [
         id: 'counts',
         title: 'Stock counts',
         description:
-          'Physical counts of a warehouse. Approving a finished count posts its differences to stock.',
+          'Physical counts of a warehouse, counted by one person or several. Approving a finished count posts its differences to stock.',
         noun: 'Stock count',
         resource: 'stockcount',
       },
