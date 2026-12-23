@@ -119,6 +119,7 @@ export const API_READ_ONLY_FUNCTIONS: readonly string[] = [
   'getWorkflowSettingsInfo',
   'listAssignableMembers',
   'listBatchStock',
+  'listBuiltInRoles',
   'listCompanyUserSessions',
   'listDashboardTemplates',
   'listDeadLetterLogs',

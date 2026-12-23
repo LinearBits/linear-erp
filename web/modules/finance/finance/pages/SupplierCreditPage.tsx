@@ -112,7 +112,8 @@ function CreditRecorded({
   const money = (value: number) => formatMoney(value, result.currency);
   const draft = result.status === 'draft';
   return (
-    <ErpPanel padded
+    <ErpPanel
+      padded
       title={draft ? 'Draft credit note saved' : 'Credit note recorded'}
       collapsible={false}
     >
@@ -205,7 +206,8 @@ function CreditEntry({
   };
 
   return (
-    <ErpPanel padded
+    <ErpPanel
+      padded
       title={`${preview.bill_number}${preview.supplier_name ? ` from ${preview.supplier_name}` : ''}`}
       collapsible={false}
     >

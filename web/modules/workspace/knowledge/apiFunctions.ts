@@ -231,6 +231,7 @@ export const API_FUNCTIONS: readonly string[] = [
   'launchPromotion',
   'listAssignableMembers',
   'listBatchStock',
+  'listBuiltInRoles',
   'listCompanyUserSessions',
   'listDashboardTemplates',
   'listDeadLetterLogs',
