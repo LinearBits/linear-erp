@@ -27,10 +27,13 @@ type column struct {
 	Type string
 }
 
-// table is a suite table whose rows belong to workspaces (it has tenant_id).
+// table is a table whose rows belong to workspaces (it has tenant_id).
 type table struct {
 	Name    string
 	Columns []column
+	// Unreadable is set for a table of the prediction service that this server
+	// was not given the right to read.
+	Unreadable bool
 }
 
 // reference is a foreign key: From cannot outlive To.
@@ -39,7 +42,7 @@ type reference struct {
 }
 
 // workspaceTables lists every table of the suites that holds rows of a
-// workspace, sorted by name. The tenants row and the deletion record are not
+// workspace, sorted by name, and then those of the prediction service. The tenants row and the deletion record are not
 // among them: both outlive the workspace.
 func workspaceTables(ctx context.Context, q dbpkg.DBTX) ([]table, error) {
 	owners, err := suiteownership.Build(pluginkit.All())
@@ -83,7 +86,11 @@ func workspaceTables(ctx context.Context, q dbpkg.DBTX) ([]table, error) {
 		last := &out[len(out)-1]
 		last.Columns = append(last.Columns, col)
 	}
-	return out, rows.Err()
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("read the workspace tables: %w", err)
+	}
+	predictions, err := predictionTables(ctx, q)
+	return append(out, predictions...), err
 }
 
 // tableReferences lists the foreign keys between the named tables. A key that

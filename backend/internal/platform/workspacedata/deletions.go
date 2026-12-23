@@ -272,7 +272,7 @@ func countRows(ctx context.Context, q dbpkg.DBTX, tenantID string, tables []tabl
 		var n int64
 		// #nosec G201 -- the name comes from the database catalog and is quoted.
 		if err := q.QueryRow(ctx, fmt.Sprintf(`SELECT count(*) FROM %s WHERE tenant_id = $1`,
-			pgx.Identifier{t.Name}.Sanitize()), tenantID).Scan(&n); err != nil {
+			quotedTable(t.Name)), tenantID).Scan(&n); err != nil {
 			return nil, 0, fmt.Errorf("count %s: %w", t.Name, err)
 		}
 		if n > 0 {

@@ -125,6 +125,10 @@ func (s *Service) copyRecords(ctx context.Context, tenantID string, archive *zip
 			doc.LeftOutTables[t.Name] = reason
 			continue
 		}
+		if t.Unreadable {
+			doc.LeftOutTables[t.Name] = "predictions this server is not allowed to read"
+			continue
+		}
 		scope := "tenant_id"
 		if t.Name == tenantsTable {
 			scope = "id"
@@ -178,7 +182,7 @@ func copyTable(ctx context.Context, tx pgx.Tx, t table, scope, tenantID string, 
 	}
 	// #nosec G201 -- names come from the database catalog and are quoted.
 	rows, err := tx.Query(ctx, fmt.Sprintf(`SELECT %s FROM %s WHERE %s = $1`,
-		strings.Join(selected, ", "), pgx.Identifier{t.Name}.Sanitize(), scope), tenantID)
+		strings.Join(selected, ", "), quotedTable(t.Name), scope), tenantID)
 	if err != nil {
 		return entry, err
 	}

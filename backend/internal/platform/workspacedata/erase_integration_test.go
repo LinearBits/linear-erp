@@ -51,6 +51,7 @@ func TestWorkspaceData_OnRowsInEveryTable(t *testing.T) {
 	t.Run("erasing takes one workspace and nothing of another", func(t *testing.T) { testErasure(t, ctx, db) })
 	t.Run("a row written meanwhile goes too", func(t *testing.T) { testLateRow(t, ctx, db) })
 	t.Run("a hold stops the removal of files too", func(t *testing.T) { testHoldOverFiles(t, ctx, db) })
+	t.Run("predictions are copied and go with the workspace", func(t *testing.T) { testPredictions(t, ctx, db) })
 }
 
 // A store takes longer over thousands of files than the database over the rows,

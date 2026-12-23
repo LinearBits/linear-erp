@@ -195,12 +195,8 @@ func (s *Service) eraseBatch(ctx context.Context, tenantID string, group []strin
 		if _, err := q.Exec(ctx, `SET LOCAL statement_timeout = '30min'`); err != nil {
 			return err
 		}
-		var raw []byte
-		if err := q.QueryRow(ctx, `SELECT erase_workspace_rows($1, $2, $3)`, tenantID, group, eraseBatch).Scan(&raw); err != nil {
-			return err
-		}
-		var removed map[string]int64
-		if err := json.Unmarshal(raw, &removed); err != nil {
+		removed, err := removeRows(ctx, q, tenantID, group)
+		if err != nil {
 			return err
 		}
 		total = 0
@@ -220,6 +216,18 @@ func (s *Service) eraseBatch(ctx context.Context, tenantID string, group []strin
 		return nil
 	})
 	return total, err
+}
+
+func removeRows(ctx context.Context, q dbpkg.DBTX, tenantID string, group []string) (map[string]int64, error) {
+	if len(group) == 1 && isPredictionTable(group[0]) {
+		return removePredictions(ctx, q, tenantID, group[0])
+	}
+	var raw []byte
+	if err := q.QueryRow(ctx, `SELECT erase_workspace_rows($1, $2, $3)`, tenantID, group, eraseBatch).Scan(&raw); err != nil {
+		return nil, err
+	}
+	var removed map[string]int64
+	return removed, json.Unmarshal(raw, &removed)
 }
 
 // workspaceFiles lists the uploads of a workspace and its copies.
