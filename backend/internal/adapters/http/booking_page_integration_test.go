@@ -377,6 +377,33 @@ func TestBookingPageHoldsBackAFlood(t *testing.T) {
 	}
 }
 
+func TestBookingPageOfASuspendedWorkspaceIsClosed(t *testing.T) {
+	w := bookingsWorld(t, true)
+	p := w.openPage(1)
+	_, booked, _ := w.visit("10.0.0.1", http.MethodPost, "/booking-pages/"+p.link, guest(p, w.inDays(3, 9), "nour@example.com"))
+	token := booked["token"].(string)
+	for name, sql := range map[string]string{
+		"suspended": `UPDATE tenants SET is_active = $2 WHERE id = $1`,
+		"deleted":   `UPDATE tenants SET deleted_at = CASE WHEN $2 THEN NULL ELSE now() END WHERE id = $1`,
+		"closed":    `UPDATE companies SET is_active = $2 WHERE tenant_id = $1`,
+	} {
+		w.exec(sql, w.tenantID, false)
+		if code, _, raw := w.visit("10.0.0.1", http.MethodGet, "/booking-pages/"+p.link, nil); code != http.StatusNotFound {
+			t.Errorf("%s: the page answers %d %s", name, code, raw)
+		}
+		if code, _, raw := w.visit("10.0.0.1", http.MethodPost, "/booking-pages/"+p.link, guest(p, w.inDays(4, 9), "late@example.com")); code != http.StatusNotFound {
+			t.Errorf("%s: took a booking: %d %s", name, code, raw)
+		}
+		if code, _, raw := w.visit("10.0.0.1", http.MethodPost, "/booking-visits/view", map[string]any{"token": token}); code != http.StatusNotFound {
+			t.Errorf("%s: the visit link answers %d %s", name, code, raw)
+		}
+		w.exec(sql, w.tenantID, true)
+		if code, _, raw := w.visit("10.0.0.1", http.MethodGet, "/booking-pages/"+p.link, nil); code != http.StatusOK {
+			t.Errorf("%s: after it came back: %d %s", name, code, raw)
+		}
+	}
+}
+
 // Somebody who left stays on the page until it is saved again, and gets no
 // visits meanwhile: none now, and none after a last day that is already set.
 func TestBookingPageOffersNobodyWhoLeft(t *testing.T) {

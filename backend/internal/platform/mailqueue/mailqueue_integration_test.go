@@ -345,3 +345,37 @@ func TestPurgeKeepsWaitingMails(t *testing.T) {
 		t.Fatalf("old %q, later %q", f.status(t, f.ctx, "old"), f.status(t, f.ctx, "later"))
 	}
 }
+
+// A suspended workspace and a closed company are not written for: what waits
+// goes when they come back.
+func TestMailsOfASuspendedWorkspaceWait(t *testing.T) {
+	for name, stop := range map[string][2]string{
+		"suspended workspace": {`UPDATE tenants SET is_active = false WHERE id = $1`, `UPDATE tenants SET is_active = true WHERE id = $1`},
+		"deleted workspace":   {`UPDATE tenants SET deleted_at = now() WHERE id = $1`, `UPDATE tenants SET deleted_at = NULL WHERE id = $1`},
+		"closed company":      {`UPDATE companies SET is_active = false WHERE tenant_id = $1`, `UPDATE companies SET is_active = true WHERE tenant_id = $1`},
+	} {
+		t.Run(name, func(t *testing.T) {
+			f := newFixture(t)
+			f.enqueue(t, f.ctx, hello("waits"))
+			set := func(sql string) {
+				t.Helper()
+				if _, err := f.admin.Exec(f.bare, sql, tenant.FromContext(f.ctx).TenantID); err != nil {
+					t.Fatal(err)
+				}
+			}
+			set(stop[0])
+			f.deliver(t)
+			if n := len(f.box.Sent()); n != 0 {
+				t.Fatalf("%d mails left", n)
+			}
+			if got := f.status(t, f.ctx, "waits"); got != mailqueue.StatusQueued {
+				t.Fatalf("status = %q", got)
+			}
+			set(stop[1])
+			f.deliver(t)
+			if n := len(f.box.Sent()); n != 1 {
+				t.Fatalf("%d mails left after it came back, want 1", n)
+			}
+		})
+	}
+}

@@ -216,6 +216,10 @@ func working(row map[string]any) bool {
 	return !conv.ToBool(row["archived"]) && status != "terminated" && status != "resigned" && status != "inactive"
 }
 
+// openCompany leaves out the links of a company or workspace that is closed.
+const openCompany = `JOIN tenants t ON t.id = b.tenant_id AND t.deleted_at IS NULL AND t.is_active
+	JOIN companies c ON c.id = b.company_id AND c.tenant_id = b.tenant_id AND c.deleted_at IS NULL AND c.is_active`
+
 // company resolves a page link to its company. The visitor is nobody's user
 // and no tenant is known yet, so this one read, by a random link, is made
 // across tenants; everything after it runs in the scope it returns.
@@ -224,7 +228,7 @@ func (s *Service) company(ctx context.Context, link string) (context.Context, er
 	if len(link) < 12 || len(link) > 64 {
 		return nil, errNoPage
 	}
-	return s.scoped(ctx, `SELECT tenant_id::text, company_id, '' FROM booking_pages WHERE link_token = $1`, link, errNoPage, nil)
+	return s.scoped(ctx, `SELECT b.tenant_id::text, b.company_id, '' FROM booking_pages b `+openCompany+` WHERE b.link_token = $1`, link, errNoPage, nil)
 }
 
 // booking resolves the secret link of one booking, like company does a page.
@@ -234,8 +238,8 @@ func (s *Service) booking(ctx context.Context, token string) (context.Context, s
 		return nil, "", errNoBooking
 	}
 	var id string
-	ctx, err := s.scoped(ctx, `SELECT tenant_id::text, company_id, id FROM appointments
-		WHERE manage_token = $1 AND booking_origin = 'erp'`, token, errNoBooking, &id)
+	ctx, err := s.scoped(ctx, `SELECT b.tenant_id::text, b.company_id, b.id FROM appointments b `+openCompany+`
+		WHERE b.manage_token = $1 AND b.booking_origin = 'erp'`, token, errNoBooking, &id)
 	return ctx, id, err
 }
 

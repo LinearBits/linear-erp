@@ -508,3 +508,25 @@ func TestAgingReportNamesWhoOwes(t *testing.T) {
 		t.Fatalf("mails: %+v", sent)
 	}
 }
+
+func TestReportsOfASuspendedWorkspaceWait(t *testing.T) {
+	r := newReportsWorld(t)
+	accountant := r.member("accountant")
+	r.now = r.inDays(1, 6).UTC()
+	r.mustAs(accountant, "saveReportSchedule", draft(nil))
+	r.now = r.now.Add(2 * time.Hour)
+	for name, sql := range map[string]string{
+		"suspended": `UPDATE tenants SET is_active = $2 WHERE id = $1`,
+		"deleted":   `UPDATE tenants SET deleted_at = CASE WHEN $2 THEN NULL ELSE now() END WHERE id = $1`,
+		"closed":    `UPDATE companies SET is_active = $2 WHERE tenant_id = $1`,
+	} {
+		r.exec(sql, r.tenantID, false)
+		if n := r.runDue(); n != 0 {
+			t.Errorf("%s: %d reports were made", name, n)
+		}
+		r.exec(sql, r.tenantID, true)
+	}
+	if n := r.runDue(); n != 1 {
+		t.Fatalf("%d reports after it came back, want 1", n)
+	}
+}
