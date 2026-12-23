@@ -72,6 +72,10 @@ func testCopy(t *testing.T, ctx context.Context, db *filledDatabase) {
 
 	_, err := db.Exec(ctx, `DELETE FROM workspace_exports`)
 	require.NoError(t, err)
+	// The mail about a booking carries the link that manages it.
+	manage := "manage-" + uuid.NewString()
+	_, err = db.Exec(ctx, `UPDATE outbound_emails SET text_body = 'https://shop.test/erp/book/manage#' || $2, html_body = '<a href="https://shop.test/erp/book/manage#' || $2 || '">' WHERE tenant_id = $1`, owner, manage)
+	require.NoError(t, err)
 	export, err := service.RequestExport(scoped, owner, "owner")
 	require.NoError(t, err)
 	require.Equal(t, "queued", export.Status)
@@ -124,6 +128,10 @@ func testCopy(t *testing.T, ctx context.Context, db *filledDatabase) {
 	require.Equal(t, owner, doc.WorkspaceID)
 	require.Equal(t, 2, doc.Files.Count, "one upload and one private file, both of this workspace")
 	require.Empty(t, doc.Files.Missing)
+
+	for name, content := range entries {
+		require.NotContains(t, string(content), manage, "%s holds the link to a booking", name)
+	}
 
 	covered := map[string]bool{}
 	var total int64
@@ -189,6 +197,12 @@ func testCopy(t *testing.T, ctx context.Context, db *filledDatabase) {
 		_, err := db.Exec(ctx, `UPDATE workspace_exports SET status = 'running', attempts = $2 WHERE id = $1`, stuck.ID, attempts)
 		require.NoError(t, err)
 	}
+	stored := func(want int, why string) {
+		t.Helper()
+		found, err := os.ReadDir(cfg.FileUploadDir + "/workspace-exports/" + strings.ToLower(owner))
+		require.NoError(t, err)
+		require.Len(t, found, want, why)
+	}
 	set(3)
 	require.NoError(t, service.RunExports(ctx))
 	list, err = service.Exports(scoped, owner)
@@ -199,4 +213,13 @@ func testCopy(t *testing.T, ctx context.Context, db *filledDatabase) {
 	list, err = service.Exports(scoped, owner)
 	require.NoError(t, err)
 	require.Equal(t, "ready", list[0].Status)
+	stored(1, "the copy")
+	// It stopped with the file stored and the copy not yet marked as made.
+	set(1)
+	require.NoError(t, service.RunExports(ctx))
+	stored(1, "the file of the attempt before is still there")
+	set(3)
+	require.NoError(t, service.RunExports(ctx))
+	require.NoError(t, service.RunExports(ctx))
+	stored(0, "the file of a copy that failed is still there")
 }

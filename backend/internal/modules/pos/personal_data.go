@@ -8,6 +8,7 @@ var personalData = []pluginkit.PersonalTable{
 		Table: "cashier_sessions", Of: pluginkit.PersonEmployee, Label: "Till shifts",
 		Where: "(t.cashier_id = $2 OR t.cashier_id = ANY ($3))",
 		Names: []string{"cashier_name"},
+		Work:  true,
 	},
 	{
 		Table: "cashier_sessions", Of: pluginkit.PersonEmployee, Label: "Till shifts the employee closed",

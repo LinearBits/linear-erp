@@ -9,6 +9,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/LinearBits/linear-erp/internal/platform/audit"
+	"github.com/LinearBits/linear-erp/internal/platform/customfields"
 	dbpkg "github.com/LinearBits/linear-erp/internal/platform/db"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
@@ -114,8 +115,8 @@ func (s *ImportService) tryRows(ctx context.Context, run ImportRun, rows []impor
 
 func fieldNames(values map[string]any) string {
 	names := make([]string, 0, len(values))
-	for field := range values {
-		names = append(names, strings.ReplaceAll(field, "_", " "))
+	for field := range flat(values) {
+		names = append(names, strings.ReplaceAll(strings.TrimPrefix(field, customfields.Prefix), "_", " "))
 	}
 	slices.Sort(names)
 	return strings.Join(names, ", ")
@@ -125,7 +126,10 @@ func fieldNames(values map[string]any) string {
 // records come in without them.
 func (s *ImportService) ignoredFields(ctx context.Context, run ImportRun) ([]string, error) {
 	rows, err := s.querier(ctx).Query(ctx, `
-		SELECT DISTINCT jsonb_object_keys(data) FROM import_rows WHERE tenant_id = $1 AND import_id = $2`, tenant.FromContext(ctx).TenantID, run.ID)
+		SELECT jsonb_object_keys(data) FROM import_rows WHERE tenant_id = $1 AND import_id = $2
+		UNION
+		SELECT 'custom_fields.' || jsonb_object_keys(data->'custom_fields') FROM import_rows
+		 WHERE tenant_id = $1 AND import_id = $2 AND jsonb_typeof(data->'custom_fields') = 'object'`, tenant.FromContext(ctx).TenantID, run.ID)
 	if err != nil {
 		return nil, err
 	}
@@ -134,10 +138,11 @@ func (s *ImportService) ignoredFields(ctx context.Context, run ImportRun) ([]str
 		return nil, err
 	}
 	sent := make(map[string]any, len(fields))
+	fields = slices.DeleteFunc(fields, func(field string) bool { return field == customfields.Column })
 	for _, field := range fields {
 		sent[field] = ""
 	}
-	kept := s.access.Writable(ctx, run.Entity, sent, plugincaps.ActionCreate)
+	kept := flat(s.access.Writable(ctx, run.Entity, nested(sent), plugincaps.ActionCreate))
 	ignored := []string{}
 	for _, field := range fields {
 		if _, ok := kept[field]; !ok {

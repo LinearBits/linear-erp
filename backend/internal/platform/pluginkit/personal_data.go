@@ -56,9 +56,15 @@ type PersonalTable struct {
 	// and entity_id: files, emails. Those on a person's records are the person's,
 	// and those on a Document stay as long as the name on it.
 	OfRecords bool
+	// RecordHistory are the names under which the history of the record such a
+	// row hangs on also keeps what is in it.
+	RecordHistory []string
 	// Record and RecordColumn do the same for a table that hangs on one kind of
 	// record, which may be another module's: the entity, and the column with its id.
 	Record, RecordColumn string
+	// Work marks the shop's own work the person did or was given: files and emails
+	// kept with it are about the work and stay.
+	Work bool
 	// OnlyNamed marks records about something else that carry the person's name:
 	// it is replaced, and the record is not part of the person's copy.
 	OnlyNamed bool
@@ -94,6 +100,16 @@ func (p PersonalTable) PersonalColumns() []string {
 	}
 	slices.Sort(out)
 	return slices.Compact(out)
+}
+
+// MadeAlong is a table with rows its plugin makes for a new record. Where is a
+// SQL condition on such a row.
+type MadeAlong struct{ Table, Where string }
+
+// MadeAlong declares the rows the module makes by itself for a new record.
+func (b *ManifestBuilder) MadeAlong(tables ...MadeAlong) *ManifestBuilder {
+	b.m.MadeAlong = append(b.m.MadeAlong, tables...)
+	return b
 }
 
 // PersonalData declares the personal data in the module's tables.

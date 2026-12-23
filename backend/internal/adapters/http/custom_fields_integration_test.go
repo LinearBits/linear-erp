@@ -377,6 +377,45 @@ func TestCustomFieldDefinitionsIntegration(t *testing.T) {
 	}
 }
 
+// A field every company has gets its place after the fields of all of them, so
+// in a company with fewer fields there is a gap before it. An administrator of
+// that company still puts the company's own fields in order around it.
+func TestCompanyAdminOrdersOwnFieldsAroundSharedOnesIntegration(t *testing.T) {
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+	f := newCustomFieldsIT(ctx, t)
+	second := uuid.NewString()
+	if _, err := f.db.Exec(ctx, `INSERT INTO companies (id, tenant_id, name, currency) VALUES ($1, $2, 'Second', 'USD')`, second, f.tenantID); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		_, _ = f.db.Exec(context.Background(), `DELETE FROM custom_field_definitions WHERE tenant_id = $1`, f.tenantID)
+		_, _ = f.db.Exec(context.Background(), `DELETE FROM companies WHERE id = $1`, second)
+	})
+	for i := range 3 {
+		if _, err := f.db.Exec(ctx, `INSERT INTO custom_field_definitions (id, tenant_id, company_id, entity_type, field_key, label, field_type, position)
+			VALUES ($1, $2, $3, 'Project', 'other_' || $4::int, 'Other ' || $4::int, 'text', $4::int)`, uuid.NewString(), f.tenantID, second, i); err != nil {
+			t.Fatal(err)
+		}
+	}
+	shared := f.add(t, "Project", "Client PO", customfields.Text, map[string]any{"all_companies": true})
+	site, lead := f.add(t, "Project", "Site", customfields.Text, nil), f.add(t, "Project", "Lead", customfields.Text, nil)
+	for _, want := range [][]string{{shared.ID, lead.ID, site.ID}, {lead.ID, shared.ID, site.ID}} {
+		dataOf[systemservice.CustomFieldsResponse](t, f.call(t, customFieldManager, "orderCustomFields", map[string]any{"entity": "Project", "ids": want}))
+		var got []string
+		for _, field := range dataOf[systemservice.CustomFieldsResponse](t, f.call(t, customFieldManager, "listCustomFields", map[string]any{"entity": "Project"})).Fields {
+			got = append(got, field.ID)
+		}
+		if !slices.Equal(got, want) {
+			t.Fatalf("ordered %v, want %v", got, want)
+		}
+	}
+	extra := f.add(t, "Project", "Budget code", customfields.Text, map[string]any{"all_companies": true})
+	if resp := f.call(t, customFieldManager, "orderCustomFields", map[string]any{"entity": "Project", "ids": []string{extra.ID, shared.ID}}); resp.Code != http.StatusForbidden {
+		t.Fatalf("a company admin moved a field every company has: %d %s", resp.Code, resp.Body.String())
+	}
+}
+
 func TestCustomFieldsReachEveryRecordTypeIntegration(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()

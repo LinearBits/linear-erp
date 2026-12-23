@@ -186,6 +186,10 @@ type Manifest struct {
 	// employees, for privacy requests.
 	PersonalData []PersonalTable `json:"-"`
 
+	// MadeAlong are rows the plugin makes by itself for a new record. Undoing
+	// an import does not take them for a sign that somebody uses the record.
+	MadeAlong []MadeAlong `json:"-"`
+
 	// Commands declares the command-bus operations this plugin contributes.
 	// Used for OpenAPI generation, auto-registration, and audit schema validation.
 	Commands []CommandSpec `json:"commands,omitempty"`

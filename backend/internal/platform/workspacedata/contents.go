@@ -66,6 +66,9 @@ func isSecretColumn(name string) bool {
 // secretTableColumns are secrets whose column name does not say so.
 var secretTableColumns = map[string]bool{
 	"workflow_credentials.data": true,
+	// A mail can carry the link that changes a booking, for whoever holds it.
+	"outbound_emails.html_body": true,
+	"outbound_emails.text_body": true,
 }
 
 // copiedColumns splits the columns of a table into those a copy holds and the

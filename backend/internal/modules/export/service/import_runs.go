@@ -14,6 +14,7 @@ import (
 
 	"github.com/LinearBits/linear-erp/internal/platform/audit"
 	"github.com/LinearBits/linear-erp/internal/platform/crud"
+	"github.com/LinearBits/linear-erp/internal/platform/customfields"
 	dbpkg "github.com/LinearBits/linear-erp/internal/platform/db"
 	"github.com/LinearBits/linear-erp/internal/platform/entityaccess"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
@@ -40,7 +41,7 @@ const (
 
 	maxImportRows   = 5000
 	maxRowsPerCall  = 500
-	maxRowFields    = 60
+	maxRowFields    = 60 + customfields.MaxFields
 	maxFieldLength  = 10000
 	importUndoDays  = 30
 	draftLifetime   = 24 * time.Hour
@@ -245,11 +246,17 @@ func (r ImportRowInput) check() error {
 	if r.Line < 1 {
 		return apperr.Validation("every row needs its line in the file")
 	}
-	if len(r.Data) > maxRowFields {
+	if own, sent := r.Data[customfields.Column]; sent {
+		if _, ok := own.(map[string]any); !ok {
+			return apperr.Validation(fmt.Sprintf("line %d: %s must be an object", r.Line, customfields.Column))
+		}
+	}
+	values := flat(r.Data)
+	if len(values) > maxRowFields {
 		return apperr.Validation(fmt.Sprintf("line %d has too many columns", r.Line))
 	}
-	for field, value := range r.Data {
-		if !importFieldPattern.MatchString(field) || field == "id" {
+	for field, value := range values {
+		if !importFieldPattern.MatchString(strings.TrimPrefix(field, customfields.Prefix)) || field == "id" {
 			return apperr.Validation(fmt.Sprintf("line %d: %q is not a column of these records", r.Line, field))
 		}
 		switch v := value.(type) {

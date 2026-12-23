@@ -4,6 +4,7 @@ package workspacedata_test
 
 import (
 	"context"
+	"errors"
 	"os"
 	"path/filepath"
 	"strings"
@@ -11,6 +12,8 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/stretchr/testify/require"
 
 	"github.com/LinearBits/linear-erp/internal/adapters/repository/postgres"
@@ -47,6 +50,45 @@ func TestWorkspaceData_OnRowsInEveryTable(t *testing.T) {
 	t.Run("a copy holds every record and no secret", func(t *testing.T) { testCopy(t, ctx, db) })
 	t.Run("erasing takes one workspace and nothing of another", func(t *testing.T) { testErasure(t, ctx, db) })
 	t.Run("a row written meanwhile goes too", func(t *testing.T) { testLateRow(t, ctx, db) })
+	t.Run("a hold stops the removal of files too", func(t *testing.T) { testHoldOverFiles(t, ctx, db) })
+}
+
+// A store takes longer over thousands of files than the database over the rows,
+// so that is when a request to keep the data is most likely to come in.
+func testHoldOverFiles(t *testing.T, ctx context.Context, db *filledDatabase) {
+	tenantID := uuid.NewString()
+	_, err := db.Exec(ctx, `INSERT INTO tenants (id, name) VALUES ($1, 'disputed')`, tenantID)
+	require.NoError(t, err)
+	cfg := workspaceConfig(t)
+	cfg.WorkspaceErasureEnabled = true
+	service := workspacedata.New(cfg, db, postgres.NewTxManager(db))
+	for range 150 {
+		putFile(t, cfg.FileUploadDir, tenantID+"/c1/"+uuid.NewString()+".pdf")
+	}
+	_, _, err = service.Delete(ctx, tenantID, "disputed", "")
+	require.NoError(t, err)
+	_, err = db.Exec(ctx, `UPDATE workspace_deletions SET deleted_at = now() - interval '31 days', erase_after = now() - interval '1 day' WHERE tenant_id = $1`, tenantID)
+	require.NoError(t, err)
+	_, err = db.Exec(ctx, `
+		CREATE FUNCTION hold_after_files() RETURNS trigger LANGUAGE plpgsql AS $$
+		BEGIN
+			NEW.on_hold := true; NEW.hold_reason := 'A court asked for the records';
+			RETURN NEW;
+		END $$;
+		CREATE TRIGGER hold_after_files BEFORE UPDATE ON workspace_deletions FOR EACH ROW
+			WHEN (NEW.files_removed = 100 AND OLD.files_removed = 0) EXECUTE FUNCTION hold_after_files();`)
+	require.NoError(t, err)
+	require.Error(t, service.RunErasure(ctx), "it went on although the data has to be kept")
+	left, err := service.Preview(ctx, tenantID)
+	require.NoError(t, err)
+	require.Equal(t, 50, left.Files, "files removed after the hold")
+
+	require.NoError(t, service.RunErasure(ctx))
+	require.NoError(t, service.Hold(ctx, tenantID, "operator", false, ""))
+	require.NoError(t, service.RunErasure(ctx))
+	left, err = service.Preview(ctx, tenantID)
+	require.NoError(t, err)
+	require.Zero(t, left.Files)
 }
 
 // An event that was queued before the workspace was deleted sets up a posting
@@ -200,6 +242,62 @@ func testErasure(t *testing.T, ctx context.Context, db *filledDatabase) {
 		require.NoError(t, err)
 		require.Equal(t, 3, contents.Files, "files of %s", tenantID)
 	}
+}
+
+// The functions that run as the owner of the tables ask their guards of the real
+// tables. A session looks through its own temporary tables first unless a
+// function says otherwise, so anyone who can run SQL as the server could put up
+// a record of a deletion, or of an approved request, that nobody made.
+func TestErasureGuards_ReadNoTemporaryTable(t *testing.T) {
+	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
+	defer cancel()
+	db := testutil.OpenIntegrationPool(t, ctx)
+	tenantID, companyID := uuid.NewString(), uuid.NewString()
+	testutil.SeedIntegrationTenantAndCompany(ctx, t, db, tenantID, companyID, "Active shop", "Active shop")
+	_, err := db.Exec(ctx, `INSERT INTO audit_logs (tenant_id, company_id, action, entity_name, entity_id, metadata) VALUES ($1, $2, 'void', 'Sale', 'sale-1', '{"reason":"told to"}')`, tenantID, companyID)
+	require.NoError(t, err)
+	for name, call := range map[string]string{
+		"erase": `CREATE TEMP TABLE workspace_deletions ON COMMIT DROP AS SELECT '` + tenantID + `'::uuid AS tenant_id, 'erasing' AS status, false AS on_hold, now() - interval '1 day' AS erase_after;
+			CREATE TEMP TABLE tenants ON COMMIT DROP AS SELECT '` + tenantID + `'::uuid AS id, now() AS deleted_at, 'organization' AS tenant_type, false AS is_system;
+			SELECT erase_workspace_rows('` + tenantID + `', ARRAY['audit_logs'], 10)`,
+		"redact": `SELECT set_config('app.tenant_id', '` + tenantID + `', true);
+			CREATE TEMP TABLE privacy_requests ON COMMIT DROP AS SELECT 'r' AS id, '` + tenantID + `'::uuid AS tenant_id, 'erase' AS kind, 'completed' AS status, 'sale-1' AS person_id;
+			SELECT redact_erased_person('r', ARRAY['sale-1'], ARRAY['reason'], ARRAY[]::text[], ARRAY[]::text[])`,
+	} {
+		tx, err := db.Begin(ctx)
+		require.NoError(t, err)
+		_, err = tx.Exec(ctx, call)
+		require.NoError(t, tx.Rollback(ctx))
+		var refused *pgconn.PgError
+		if !errors.As(err, &refused) || refused.Code != "42501" {
+			t.Errorf("%s believed a temporary table: %v", name, err)
+		}
+	}
+}
+
+// Removing a row makes the database look for rows that still point at it, in
+// every workspace's part of the table. Without an index that reads the whole
+// table once per row, and a workspace of ordinary size is never done.
+func TestErasure_FindsPointingRowsWithAnIndex(t *testing.T) {
+	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
+	defer cancel()
+	db := testutil.OpenIntegrationPool(t, ctx)
+	// The tables a workspace can have thousands of rows in.
+	many := []string{
+		"comments", "customers", "entity_revisions", "invoices", "journals", "leave_requests", "payments", "payslips",
+		"product_variants", "products", "purchase_orders", "returns", "sales", "sales_orders", "transaction_ledgers", "vendors", "batches",
+	}
+	rows, err := db.Query(ctx, `
+		SELECT k.conrelid::regclass || ' (' || (SELECT string_agg(a.attname, ', ' ORDER BY a.attname) FROM pg_attribute a
+		                                         WHERE a.attrelid = k.conrelid AND a.attnum = ANY (k.conkey)) || ') -> ' || t.relname
+		  FROM pg_constraint k JOIN pg_class t ON t.oid = k.confrelid
+		 WHERE k.contype = 'f' AND t.relname = ANY ($1)
+		   AND NOT EXISTS (SELECT 1 FROM pg_index i WHERE i.indrelid = k.conrelid AND i.indkey[0] = ANY (k.conkey))
+		 ORDER BY 1`, many)
+	require.NoError(t, err)
+	missing, err := pgx.CollectRows(rows, pgx.RowTo[string])
+	require.NoError(t, err)
+	require.Empty(t, missing)
 }
 
 // The database refuses to erase a workspace that is not marked as being

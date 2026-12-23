@@ -139,12 +139,13 @@ func (s *ImportService) create(ctx context.Context, run ImportRun, row *importRo
 	if err != nil {
 		return err
 	}
-	row.after = map[string]any{}
-	for field := range row.data {
-		if value, known := written[field]; known {
-			row.after[field] = value
+	after, stored := map[string]any{}, flat(written)
+	for field := range flat(row.data) {
+		if value, known := stored[field]; known || isOwnField(field) {
+			after[field] = value
 		}
 	}
+	row.after = nested(after)
 	row.status, row.recordID = rowCreated, id
 	return nil
 }
@@ -156,9 +157,9 @@ func (s *ImportService) update(ctx context.Context, run ImportRun, row *importRo
 	if err != nil {
 		return err
 	}
-	patch := map[string]any{}
-	for field, value := range s.access.Writable(ctx, run.Entity, maps.Clone(row.data), plugincaps.ActionEdit) {
-		if current, known := existing[field]; known && !sameValue(current, value) {
+	was, patch := flat(existing), map[string]any{}
+	for field, value := range flat(s.access.Writable(ctx, run.Entity, maps.Clone(row.data), plugincaps.ActionEdit)) {
+		if current, known := was[field]; (known || isOwnField(field)) && !sameValue(current, value) {
 			patch[field] = value
 		}
 	}
@@ -166,17 +167,18 @@ func (s *ImportService) update(ctx context.Context, run ImportRun, row *importRo
 		row.status, row.message = rowSkipped, "It already says the same."
 		return nil
 	}
-	if _, err := s.access.Update(ctx, run.Entity, id, patch); err != nil {
+	if _, err := s.access.Update(ctx, run.Entity, id, nested(patch)); err != nil {
 		return err
 	}
 	written, err := service.Get(ctx, id)
 	if err != nil {
 		return err
 	}
-	row.before, row.after = map[string]any{}, map[string]any{}
+	is, before, after := flat(written), map[string]any{}, map[string]any{}
 	for field := range patch {
-		row.before[field], row.after[field] = existing[field], written[field]
+		before[field], after[field] = was[field], is[field]
 	}
+	row.before, row.after = nested(before), nested(after)
 	row.status, row.recordID = rowUpdated, id
 	return nil
 }

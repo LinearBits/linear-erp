@@ -146,7 +146,7 @@ func onRecords(list []personalTable, of func(t personalTable) string) string {
 	conditions := []string{"false"}
 	for _, t := range list {
 		entity, narrowed := entities[t.Table], ""
-		if entity == "" || t.OfRecords || t.OnlyNamed {
+		if entity == "" || t.OfRecords || t.OnlyNamed || t.Work {
 			continue
 		}
 		if narrowed = of(t); narrowed == "" {

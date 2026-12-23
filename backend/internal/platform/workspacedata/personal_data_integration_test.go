@@ -22,6 +22,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/LinearBits/linear-erp/internal/adapters/repository/postgres"
+	"github.com/LinearBits/linear-erp/internal/platform/customfields"
 	"github.com/LinearBits/linear-erp/internal/platform/personaldata"
 	"github.com/LinearBits/linear-erp/internal/platform/pluginkit"
 	"github.com/LinearBits/linear-erp/internal/platform/storage"
@@ -97,7 +98,9 @@ func testPersonalDataIsDeclared(t *testing.T, db *filledDatabase) {
 			}
 		}
 		for _, col := range db.columns[table] {
-			if !personLooking.MatchString(col.name) {
+			// A company writes what it likes in the fields it adds to a record.
+			own := col.name == customfields.Column && len(declared[table]) > 0
+			if !own && !personLooking.MatchString(col.name) {
 				continue
 			}
 			link := strings.HasSuffix(col.name, "_id")

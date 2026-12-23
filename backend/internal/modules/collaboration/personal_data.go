@@ -8,11 +8,13 @@ var personalData = []pluginkit.PersonalTable{
 		Table: "comments", Of: pluginkit.PersonEmployee, Label: "Comments",
 		Where: "t.created_by_id = ANY ($3)",
 		Names: []string{"user_name"},
+		Work:  true,
 	},
 	{
 		Table: "tasks", Of: pluginkit.PersonEmployee, Label: "Tasks",
 		Where: "t.assigned_to = ANY ($3)",
 		Names: []string{"assigned_to_name"},
+		Work:  true,
 	},
 	{
 		Table: "tasks", Of: pluginkit.PersonEmployee, Label: "Tasks the employee gave to others",

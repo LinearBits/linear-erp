@@ -239,6 +239,8 @@ func (s *Service) workspaceFiles(ctx context.Context, tenantID string) ([]storag
 	return out, nil
 }
 
+// eraseFiles asks before every file whether the workspace is still to be
+// erased: files are what takes longest, and a hold can come in meanwhile.
 func (s *Service) eraseFiles(ctx context.Context, tenantID string) error {
 	found, err := s.workspaceFiles(ctx, tenantID)
 	if err != nil {
@@ -249,6 +251,13 @@ func (s *Service) eraseFiles(ctx context.Context, tenantID string) error {
 		return err
 	}
 	for i, object := range found {
+		var due bool
+		if err := s.db.QueryRow(ctx, `SELECT workspace_is_being_erased($1)`, tenantID).Scan(&due); err != nil {
+			return err
+		}
+		if !due {
+			return errors.New("the workspace is no longer due to be erased")
+		}
 		if err := files.Delete(ctx, object.Key); err != nil {
 			return fmt.Errorf("delete a file of the workspace: %w", err)
 		}

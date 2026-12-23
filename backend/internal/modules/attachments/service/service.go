@@ -243,7 +243,7 @@ func (s *Service) Remove(ctx context.Context, req types.RemoveRequest) (map[stri
 		if removed, err = s.repo.Remove(ctx, scope.TenantID, scope.CompanyID, f.ID, scope.UserID, reason); err != nil || !removed {
 			return nil, err
 		}
-		return fileEntry(ctx, a.name, f, "file_removed", map[string]any{"reason": reason}), nil
+		return fileEntry(ctx, a.name, f, "file_removed", map[string]any{"removal_reason": reason}), nil
 	})
 	if err != nil {
 		return nil, apperr.Internal("remove attachment", err)
