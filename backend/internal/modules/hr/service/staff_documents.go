@@ -53,9 +53,7 @@ type StaffRecords struct {
 
 // NewStaffRecords builds the service over deps.
 func NewStaffRecords(deps pluginkit.ServiceDeps) *StaffRecords {
-	s := &StaffRecords{deps: deps}
-	s.records = entityaccess.New(deps.CRUD, deps.TxMgr, s.authz(),
-		entityaccess.NewResolver(crud.DefaultRegistry(), deps.CRUD, deps.EventBus, deps.Redis, deps.Outbox, deps.TxMgr))
+	s := &StaffRecords{deps: deps, records: entityaccess.FromDeps(deps)}
 
 	document := crud.EntityConfigFor(types.EntityEmployeeDocument, "hr")
 	document.NormalizeCreate = s.normalizeDocumentCreate

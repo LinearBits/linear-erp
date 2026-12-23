@@ -48,6 +48,8 @@ var salesManifest = pluginkit.New("sales").
 		// A till sale of a ticket type or a booking bills it with that app.
 		pluginkit.Capability(plugincaps.CapTicketBilling),
 		pluginkit.Capability(plugincaps.CapBookingBilling),
+		// The copy of an invoice its customer was sent is kept with it.
+		pluginkit.Capability(plugincaps.CapAttachments),
 	).
 	CatalogStatus("production").
 	PermSet("sale", "view", "create", "edit", "void").
@@ -187,6 +189,7 @@ var salesManifest = pluginkit.New("sales").
 		"emailSaleReceipt",
 		"emailSalesDocument",
 		"getCustomerStatement",
+		"getSalesDocumentPdf",
 		"previewReceiptTemplate",
 		"getSalesOrderMetrics",
 		"getQuotationMetrics",

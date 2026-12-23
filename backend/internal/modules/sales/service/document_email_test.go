@@ -126,7 +126,7 @@ func TestEmailSalesDocument_HeaderDiscountAddsUp(t *testing.T) {
 		t.Fatal(err)
 	}
 	html := mailer.sent[0].html
-	for _, want := range []string{"Subtotal</td><td style=\"text-align:right\">EGP 100.00", "-EGP 20.00", "EGP 91.20", "Valid until: 9 Nov 2026", "Tax ID: 123-456-789"} {
+	for _, want := range []string{"Subtotal</td><td style=\"text-align:right\">EGP 100.00", "-EGP 20.00", "EGP 91.20", "Valid until</td><td>9 Nov 2026", "Tax ID: 123-456-789"} {
 		if !strings.Contains(html, want) {
 			t.Errorf("email lacks %q", want)
 		}

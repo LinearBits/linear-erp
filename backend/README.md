@@ -26,7 +26,7 @@ The Go module `github.com/LinearBits/linear-erp`. The LinearBits host links it i
 | `db/seed/` | Seed manifests and data |
 | `db/sqlc/` | Queries and schema inputs for [sqlc](https://sqlc.dev/), which generates `internal/adapters/repository/dbgen` |
 | `docs/` | [API reference files](#api-reference-files) |
-| `assets/fonts/` | Noto Sans and Noto Naskh Arabic fonts, embedded as a Go package |
+| `assets/fonts/` | Noto Sans and Noto Naskh Arabic fonts, embedded as a Go package; the PDFs of `internal/platform/documents` are drawn with them |
 | `tools/gen-allimports/` | Regenerates the list that links every module |
 | `load-tests/` | A [k6](https://k6.io/) smoke test for a standalone server |
 | `scripts/` | Helper scripts for running a command in each module and for listing silent returns |
@@ -80,7 +80,7 @@ Schema `commerce`, 10 modules.
 | [`promotions`](internal/modules/promotions) | Promotions Engine | Promotions that discount sales at the till. |
 | [`returns`](internal/modules/returns) | Returns & Exchanges | Customer returns, exchanges and refunds against the original sale. |
 | [`rma`](internal/modules/rma) | RMA Management | Return authorization requests and the items they cover. |
-| [`sales`](internal/modules/sales) | Sales | Sales orders, promotions, price lists, coupons, receipt templates, POS sales policies, the buyer's age check, order types and the service charge. |
+| [`sales`](internal/modules/sales) | Sales | Sales orders, promotions, price lists, coupons, receipt templates, POS sales policies, the buyer's age check, order types and the service charge. Quotations, orders, invoices, credit notes and statements download as a PDF; the copy of an invoice that was emailed is the one kept. |
 
 ### Supply chain and inventory
 
@@ -90,7 +90,7 @@ Schema `supply`, 5 modules.
 | --- | --- | --- |
 | [`forecasting`](internal/modules/forecasting) | Demand Forecasting | Forecast models and the demand predictions they produce. |
 | [`inventory`](internal/modules/inventory) | Inventory | Warehouses, stock levels, movements, goods receipts and transactional stock updates. Every movement of a batch-tracked product also moves the batch in its warehouse (`batch_stock`), so a batch can be traced from its supplier to its customers and held back from sale. An invoice or credit note line for goods tracked by serial number or batch names the units it moves. A background job records what each company's stock was worth when its day ended (`stock_value_days`, `stock_value_positions`); `getStockValueAsOf` reads it back and compares it with the inventory accounts. A receipt takes a landed cost per bill, and `reverseLandedCost` takes one back out of stock and cost of sales. |
-| [`purchasing`](internal/modules/purchasing) | Purchasing | Purchase orders, vendor quotations and procurement. An order line without a price takes the one on the supplier's list. |
+| [`purchasing`](internal/modules/purchasing) | Purchasing | Purchase orders, vendor quotations and procurement. An order line without a price takes the one on the supplier's list. Orders download as a PDF. |
 | [`receiving`](internal/modules/receiving) | Receiving & Putaway | Goods receipts against purchase orders and putaway into warehouse stock. |
 | [`vendors`](internal/modules/vendors) | Vendor Management | Vendor records (tax and registration numbers, address, how they charge tax, bank details behind the `vendorbank` permission), what they charge for each item by quantity and date (`VendorItem`, read with `getSupplierPrices`), and the contracts agreed with them. |
 

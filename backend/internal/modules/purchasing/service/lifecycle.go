@@ -10,6 +10,8 @@ import (
 	"github.com/LinearBits/linear-erp/internal/pkg/money"
 	"github.com/LinearBits/linear-erp/internal/platform/approvalchain"
 	"github.com/LinearBits/linear-erp/internal/platform/crud"
+	"github.com/LinearBits/linear-erp/internal/platform/documents"
+	"github.com/LinearBits/linear-erp/internal/platform/entityaccess"
 	"github.com/LinearBits/linear-erp/internal/platform/entityplugin"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/logicengine/route"
@@ -30,6 +32,8 @@ type DomainService struct {
 	authz       plugincaps.AuthorizationPort
 	budgeting   plugincaps.BudgetingPort
 	financePost plugincaps.FinancePostPort
+	records     *entityaccess.Service
+	logos       *documents.Logos
 	// mailer replaces deps.EmailSvc in tests.
 	mailer poMailer
 	// otherApproverExists is approvalchain.OtherApproverExists (a test
@@ -46,6 +50,8 @@ func NewDomain(deps pluginkit.ServiceDeps, repo types.Repository, orders types.S
 		authz:       pluginkit.AuthorizationFromRegistry(deps.Registry),
 		budgeting:   pluginkit.BudgetingFromRegistry(deps.Registry),
 		financePost: pluginkit.FinancePostFromRegistry(deps.Registry),
+		records:     entityaccess.FromDeps(deps),
+		logos:       documents.NewLogos(deps.Config),
 
 		otherApproverExists: approvalchain.OtherApproverExists,
 	}

@@ -17,6 +17,7 @@ import { useReviewResource } from '@erp/components/useReviewResource';
 import { useErpCan, useErpCompany, useErpCurrency } from '@erp/hooks/useErpSession';
 import { useQueryParam } from '@erp/hooks/useQueryParam';
 import { ButtonLink } from '@erp/components/ButtonLink';
+import { DownloadPdfButton } from '@erp/components/DownloadPdfButton';
 import { FieldInput } from '@erp/components/EntityForm';
 import { ErpFormError } from '@erp/components/ErpFormError';
 import { ErpPage } from '@erp/components/ErpPage';
@@ -353,6 +354,7 @@ function DocumentScreen({
           >
             Print
           </Btn>
+          <DownloadPdfButton document={spec.emailDocument} id={id} />
           <RecordAutomationsButton
             entity={spec.entity}
             recordId={id}

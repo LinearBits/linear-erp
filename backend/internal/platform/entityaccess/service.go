@@ -14,6 +14,7 @@ import (
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/pagination"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
+	"github.com/LinearBits/linear-erp/internal/platform/pluginkit"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 )
 
@@ -33,6 +34,13 @@ type Service struct {
 // services resolves the CRUD service of an entity.
 func New(repo plugincaps.CRUDPort, txMgr db.TxManager, auth plugincaps.AuthorizationPort, services *Resolver) *Service {
 	return &Service{repo: repo, txMgr: txMgr, auth: auth, services: services}
+}
+
+// FromDeps returns the entity-access service a module opens other modules'
+// records with.
+func FromDeps(deps pluginkit.ServiceDeps) *Service {
+	return New(deps.CRUD, deps.TxMgr, pluginkit.AuthorizationFromRegistry(deps.Registry),
+		NewResolver(crud.DefaultRegistry(), deps.CRUD, deps.EventBus, deps.Redis, deps.Outbox, deps.TxMgr))
 }
 
 // ServiceFor returns the CRUD service that serves entity.

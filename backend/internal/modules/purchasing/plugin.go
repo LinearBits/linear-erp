@@ -50,7 +50,7 @@ var purchasingManifest = pluginkit.New("purchasing").
 		[]string{"supplier_name", "currency", "total_amount"}, []string{"rfq_id", "supplier_id"}, nil).
 	WithEntityLifecycle([]string{"received", "awarded", "rejected"}, "received", nil).
 	Provides(plugincaps.CapPurchasingLookup, plugincaps.CapPurchasingReceive, plugincaps.CapPurchasingCommitments).
-	Functions("approvePurchaseOrder", "awardRfq", "getPurchaseOrderMetrics", "getPurchaseOrderApproveOutcomes", "emailPurchaseOrder").
+	Functions("approvePurchaseOrder", "awardRfq", "getPurchaseOrderMetrics", "getPurchaseOrderApproveOutcomes", "emailPurchaseOrder", "getPurchaseOrderPdf").
 	Requires(plugincaps.CapVendorLookup).
 	Build()
 

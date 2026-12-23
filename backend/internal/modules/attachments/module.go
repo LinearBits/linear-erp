@@ -9,7 +9,6 @@ import (
 	"github.com/LinearBits/linear-erp/internal/modules/attachments/repository"
 	"github.com/LinearBits/linear-erp/internal/modules/attachments/service"
 	"github.com/LinearBits/linear-erp/internal/modules/attachments/types"
-	"github.com/LinearBits/linear-erp/internal/platform/crud"
 	"github.com/LinearBits/linear-erp/internal/platform/entityaccess"
 	"github.com/LinearBits/linear-erp/internal/platform/functions"
 	"github.com/LinearBits/linear-erp/internal/platform/http/ratelimit"
@@ -43,8 +42,7 @@ func NewModule(deps pluginkit.ServiceDeps) *Module {
 		files = nil
 	}
 	authz := pluginkit.AuthorizationFromRegistry(deps.Registry)
-	records := entityaccess.New(deps.CRUD, deps.TxMgr, authz,
-		entityaccess.NewResolver(crud.DefaultRegistry(), deps.CRUD, deps.EventBus, deps.Redis, deps.Outbox, deps.TxMgr))
+	records := entityaccess.FromDeps(deps)
 	return &Module{deps: deps, svc: service.New(deps.DB, deps.TxMgr, repository.New(deps.DB), files, records, authz, deps.Audit, maxBytes(deps.Config.AttachmentMaxMB))}
 }
 

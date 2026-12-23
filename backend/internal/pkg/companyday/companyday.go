@@ -51,6 +51,15 @@ func Date(t time.Time, loc *time.Location) time.Time {
 	return time.Date(y, m, d, 0, 0, 0, 0, time.UTC)
 }
 
+// Stored is the calendar date a timestamp column stands for: a date kept as UTC
+// midnight is that date, and an instant is the day it falls on in loc.
+func Stored(t time.Time, loc *time.Location) time.Time {
+	if t = t.UTC(); t.Equal(t.Truncate(24 * time.Hour)) {
+		return t
+	}
+	return Date(t, loc)
+}
+
 // Today is now's calendar date for the company (see Date).
 func Today(ctx context.Context, reader CompanyReader, companyID string, now time.Time) time.Time {
 	return Date(now, Location(ctx, reader, companyID))

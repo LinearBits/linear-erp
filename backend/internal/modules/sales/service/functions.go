@@ -197,6 +197,15 @@ func RegisterFunctions(registry *functions.Registry, svc Service) {
 			def.EmailSalesDocument,
 			functions.WithAllowAll(),
 		)
+		// The service checks that the caller may see the document (and, for a
+		// statement, the customer's invoices).
+		functions.RegisterTyped(
+			registry,
+			"getSalesDocumentPdf",
+			def.GetSalesDocumentPDF,
+			functions.WithAllowAll(),
+			functions.WithReadOnly(),
+		)
 		functions.RegisterTyped(
 			registry,
 			"getCustomerStatement",

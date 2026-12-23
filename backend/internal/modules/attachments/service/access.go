@@ -2,7 +2,6 @@ package service
 
 import (
 	"context"
-	"slices"
 	"strings"
 
 	"github.com/LinearBits/linear-erp/internal/modules/attachments/types"
@@ -20,10 +19,7 @@ import (
 // record, asked again on every list, download and change: a stored file has no
 // address that works without it.
 
-var (
-	errNoRecord = apperr.NotFoundMsg("record not found")
-	errNoFile   = apperr.NotFoundMsg("file not found")
-)
+var errNoFile = apperr.NotFoundMsg("file not found")
 
 // Reasons shown in place of a record's files.
 const (
@@ -54,25 +50,9 @@ type recordAccess struct {
 // its files. A record they may not see is not found.
 func (s *Service) open(ctx context.Context, entityType, entityID string) (*recordAccess, error) {
 	entityType, entityID = strings.TrimSpace(entityType), strings.TrimSpace(entityID)
-	scope := tenant.FromContext(ctx)
-	if entityType == "" || entityID == "" || scope.TenantID == "" || scope.CompanyID == "" || scope.IsCustomer() {
-		return nil, errNoRecord
-	}
-	if entityaccess.Authorize(plugincaps.WithSilentPermissionCheck(ctx), s.authz, entityType, plugincaps.ActionView) != nil {
-		return nil, errNoRecord
-	}
-	row, err := s.records.ServiceFor(entityType).Get(ctx, entityID)
-	if apperr.IsNotFound(err) || (err == nil && row == nil) {
-		return nil, errNoRecord
-	}
+	row, err := s.records.Open(ctx, entityType, entityID)
 	if err != nil {
 		return nil, err
-	}
-	if company := conv.AsString(row["company_id"]); company != "" && company != scope.CompanyID {
-		return nil, errNoRecord
-	}
-	if !s.records.InScope(ctx, entityType, row) {
-		return nil, errNoRecord
 	}
 	a := &recordAccess{entity: normalize(entityType), name: entityType, id: entityID, row: row}
 	if def, ok := entityregistry.Get(entityType); ok && def.CanonicalName != "" {
@@ -87,7 +67,7 @@ func (s *Service) open(ctx context.Context, entityType, entityID string) (*recor
 	if checkedPaper(a) && entityaccess.CheckPermission(plugincaps.WithSilentPermissionCheck(ctx), s.authz, entityType, plugincaps.ActionApprove) != nil {
 		a.canEdit = false
 	}
-	if a.canEdit && !tenant.IsTenantAdminRole(scope.Role) && entitypolicy.CheckGenericDelete(entityType, row) != nil {
+	if a.canEdit && !tenant.IsTenantAdminRole(tenant.FromContext(ctx).Role) && entitypolicy.CheckGenericDelete(entityType, row) != nil {
 		status := strings.ReplaceAll(strings.ToLower(strings.TrimSpace(conv.AsString(row["status"]))), "_", " ")
 		a.keep = "This record is " + status + ", so its files stay with it. An administrator can remove one added by mistake."
 	}
@@ -105,24 +85,14 @@ func (s *Service) refusal(ctx context.Context, a *recordAccess) string {
 	if a.entity == "employee" {
 		return atEmployee
 	}
-	shown := s.records.Readable(ctx, a.name, a.row)
-	for field, value := range a.row {
-		if _, ok := shown[field]; !ok && value != nil && !alwaysRestricted(field) {
-			return hiddenByRole
-		}
+	if !s.records.ShowsAll(ctx, a.name, a.row) {
+		return hiddenByRole
 	}
 	bill := a.entity == "invoice" && invoicekind.Classify(conv.AsString(a.row["invoice_type"])).IsPurchase()
 	if (bill || costRecords[a.entity]) && !plugincaps.SeesProductCost(ctx, s.authz) {
 		return hiddenByRole
 	}
 	return ""
-}
-
-// alwaysRestricted are the fields kept from most roles by the platform rather
-// than by a rule on the role: they say nothing about the record's files.
-func alwaysRestricted(field string) bool {
-	return slices.Contains(entitypolicy.VendorBankFields, field) || slices.Contains(entitypolicy.CredentialFields, field) ||
-		slices.Contains(entitypolicy.EmployeeCompensationFields, field)
 }
 
 // file is a live file of the caller's company with their rights to its record.

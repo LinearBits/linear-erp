@@ -11,6 +11,7 @@ import {
   useToast,
 } from '@linearbits/sdk/ui';
 import { ButtonLink } from '@erp/components/ButtonLink';
+import { DownloadPdfButton } from '@erp/components/DownloadPdfButton';
 import { ErpFormError } from '@erp/components/ErpFormError';
 import { ErpPage } from '@erp/components/ErpPage';
 import { LoadFailed } from '@erp/components/HubParts';
@@ -210,6 +211,7 @@ function OrderScreen({ id }: { readonly id: string }) {
       title={str(po['order_number']) || 'Purchase order'}
       actions={
         <>
+          <DownloadPdfButton document="purchase_order" id={id} />
           <RecordAutomationsButton
             entity="PurchaseOrder"
             recordId={id}

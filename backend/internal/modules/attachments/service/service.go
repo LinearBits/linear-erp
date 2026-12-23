@@ -17,7 +17,6 @@ import (
 	"github.com/LinearBits/linear-erp/internal/adapters/repository/postgres"
 	"github.com/LinearBits/linear-erp/internal/modules/attachments/types"
 	"github.com/LinearBits/linear-erp/internal/platform/audit"
-	"github.com/LinearBits/linear-erp/internal/platform/crud"
 	"github.com/LinearBits/linear-erp/internal/platform/db"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/logging"
@@ -32,13 +31,12 @@ const storagePrefix = "private"
 
 const maxFileNameRunes = 150
 
-// Records reads any business record under the caller's scope and field rules
+// Records opens any business record under the caller's rights to it
 // (entityaccess.Service).
 type Records interface {
-	ServiceFor(entity string) crud.Service
-	InScope(ctx context.Context, entity string, row map[string]any) bool
+	Open(ctx context.Context, entity, id string) (map[string]any, error)
+	ShowsAll(ctx context.Context, entity string, row map[string]any) bool
 	InScopeFor(ctx context.Context, entity string, row map[string]any, action string) bool
-	Readable(ctx context.Context, entity string, row map[string]any) map[string]any
 }
 
 // Service is the attachments service.
@@ -301,7 +299,13 @@ func (s *Service) KeepIssuedDocument(ctx context.Context, doc plugincaps.IssuedD
 	if err := s.files.Upload(ctx, f.StorageKey, bytes.NewReader(doc.Content), f.ContentType); err != nil {
 		return nil, apperr.Internal("store file", err)
 	}
-	stored, err := s.repo.Insert(ctx, f, 0)
+	stored := false
+	// Read committed: a copy kept at the same moment is met as one, not as a
+	// serialization failure.
+	err = db.WithReadCommittedTx(ctx, s.tx, func(ctx context.Context, _ db.Tx) error {
+		stored, err = s.repo.Insert(ctx, f, 0)
+		return err
+	})
 	if err == nil && stored {
 		return recordFile(f), nil
 	}
