@@ -55,7 +55,7 @@ func (h *AuthHandler) HandleLogout(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 	}
-	platformauth.DisconnectUserWS(claims.UserID)
+	platformauth.SignOutUserEverywhere(claims.UserID)
 	logging.DomainEvent(
 		r.Context(), "auth.session.closed",
 		slog.String("user_id", claims.UserID),

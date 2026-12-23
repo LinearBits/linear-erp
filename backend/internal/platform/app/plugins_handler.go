@@ -4,7 +4,6 @@ import (
 	"net/http"
 
 	"github.com/go-chi/chi/v5"
-	"github.com/redis/go-redis/v9"
 
 	"github.com/LinearBits/linear-erp/internal/domain/events"
 	"github.com/LinearBits/linear-erp/internal/platform/db"
@@ -20,14 +19,14 @@ import (
 // discover which plugins exist, what they contribute, and whether each is
 // enabled for the current tenant.
 type pluginsHandler struct {
-	host     *pluginkit.Host
-	enabled  pluginkit.EnablementReader
-	pool     db.Pool
-	rdb      *redis.Client
-	eventBus *events.Bus
-	outbox   events.OutboxWriter
-	modules  []Module
-	authz    plugincaps.AuthorizationPort
+	host         *pluginkit.Host
+	enabled      pluginkit.EnablementReader
+	pool         db.Pool
+	otherServers pluginkit.InvalidationPublisher
+	eventBus     *events.Bus
+	outbox       events.OutboxWriter
+	modules      []Module
+	authz        plugincaps.AuthorizationPort
 	// lifecycleHooked records that plugin enable/disable subscribers are registered.
 	lifecycleHooked bool
 	// tenantToggleAllow lists the optional plugin IDs a tenant administrator
@@ -35,8 +34,8 @@ type pluginsHandler struct {
 	tenantToggleAllow map[string]struct{}
 }
 
-func newPluginsHandler(host *pluginkit.Host, enabled pluginkit.EnablementReader, pool db.Pool, rdb *redis.Client, authz plugincaps.AuthorizationPort) *pluginsHandler {
-	return &pluginsHandler{host: host, enabled: enabled, pool: pool, rdb: rdb, authz: authz}
+func newPluginsHandler(host *pluginkit.Host, enabled pluginkit.EnablementReader, pool db.Pool, otherServers pluginkit.InvalidationPublisher, authz plugincaps.AuthorizationPort) *pluginsHandler {
+	return &pluginsHandler{host: host, enabled: enabled, pool: pool, otherServers: otherServers, authz: authz}
 }
 
 // withModules provides the wired modules so the toggle handler can invoke

@@ -66,12 +66,27 @@ The embedded runtime refuses to start without these.
 | `RLS_BYPASS_DB_MAX_CONNS` | `5` | Pool size for the bypass role. |
 | `DB_MAX_CONNS` | `50` | Pool size of the standalone server. When embedded, the ERP shares the host's pool, which `DATABASE_MAX_CONNS` sizes. |
 | `DB_STATEMENT_TIMEOUT_MS` | `30000` | Longest a statement may run on the pools the ERP opens itself. The host's shared pool has its own limit. |
-| `REDIS_URL` | none when embedded, `redis://localhost:6379` standalone | Shared cache, rate limits and idempotency records. Without it, idempotency records are kept in Postgres. |
+| `REDIS_URL` | none when embedded, `redis://localhost:6379` standalone | Shared cache, rate limits, idempotency records and messages between server processes. Without it, PostgreSQL carries the messages and keeps the idempotency records; see [Several servers on one database](#several-servers-on-one-database). |
 | `REDIS_REQUIRED` | `false` | `true` makes a missing Redis fatal. |
 
 The ERP uses the host's database. `ERP_DATABASE_URL` is retired, and the host does not start while it is set unless `ERP_ENABLED=false`.
 
 [Tenancy and row-level security](ARCHITECTURE.md#tenancy-and-row-level-security) explains the three roles.
+
+### Several servers on one database
+
+Several server processes can serve the same database. They find each other by themselves; there is nothing to switch on. Through PostgreSQL `LISTEN`/`NOTIFY`, or Redis when `REDIS_URL` is set ([`internal/platform/cluster`](../backend/internal/platform/cluster)), each tells the others:
+
+- a change to a record, so people connected to another server see it at once
+- who is online and who has a document open
+- a sign-out, a suspended workspace, a changed role, a tax rule or a switched app, so no server goes on using what it remembered
+- how often a rate-limited address, person or workspace was counted, twice a second, so a limit holds for all servers together
+
+The one-time tickets that open a live connection are kept in `ws_tickets`, or in Redis, so the connection may reach any server.
+
+Each process keeps one connection of its own for listening, on top of its pool. `DATABASE_URL` has to reach PostgreSQL directly or through a session pooler: with a pooler that hands out a connection per transaction, nothing arrives and `cluster.connection_lost` is logged once a minute. A server that lost the connection reconnects, forgets what it remembered and closes its live connections, so browsers connect again and read everything anew. A server that is alone sends only sign-outs and the like, which cost one short query each.
+
+The host's own parts are not covered: the Learn API's rate limits count per process, the document relay needs one replica (see `docs/DEPLOYMENT.md` in linear-bits), and live interviews need Redis.
 
 ## Workspaces and access
 

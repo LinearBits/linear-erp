@@ -103,6 +103,7 @@ var tableOwners = map[string]string{
 	"import_rows":                                  "export",
 	"job_runs":                                     "system",
 	"backup_runs":                                  "system",
+	"ws_tickets":                                   "system",
 	"audit_logs_archive":                           "system",
 	"event_outbox_dead":                            "system",
 	"event_outbox_deliveries":                      "system",

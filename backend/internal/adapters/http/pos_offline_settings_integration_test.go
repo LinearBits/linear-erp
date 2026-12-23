@@ -56,7 +56,7 @@ func TestQueuedSaleKeepsTheTaxRateItWasRungUpAt(t *testing.T) {
 	product := till.product(t, "Taxed", 100)
 	rules := taxservice.NewService(httpTestDepsWith(crud.NewCRUDPort(repository.NewPostgresEntityRepository(till.db)), pluginkit.ServiceDeps{
 		Config: testutil.Config(), DB: till.db, TxMgr: till.services.txMgr,
-	}), taxrepo.NewPostgresRepository(till.db, nil)).Rules()
+	}), taxrepo.NewPostgresRepository(till.db)).Rules()
 	var rule, zone string
 	if err := till.db.QueryRow(till.ctx, `SELECT id, tax_zone_id FROM tax_rules WHERE company_id = $1 AND is_active`, till.companyID).Scan(&rule, &zone); err != nil {
 		t.Fatal(err)
@@ -157,7 +157,7 @@ func TestQueuedSaleKeepsTheTaxRateItWasRungUpAt(t *testing.T) {
 	})
 
 	t.Run("other tenants", func(t *testing.T) {
-		restricted := taxrepo.NewPostgresRepository(db.NewRLSPool(testutil.OpenIntegrationRLSPool(t, till.ctx)), nil)
+		restricted := taxrepo.NewPostgresRepository(db.NewRLSPool(testutil.OpenIntegrationRLSPool(t, till.ctx)))
 		for scope, want := range map[string]bool{till.tenantID: true, uuid.NewString(): false} {
 			ctx := tenant.WithScope(till.ctx, tenant.Scope{TenantID: scope, CompanyID: till.companyID})
 			past, err := restricted.GetPastRules(ctx, till.tenantID, till.companyID, now.Add(-time.Hour), time.Now())

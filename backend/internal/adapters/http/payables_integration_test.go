@@ -85,7 +85,7 @@ func newPayablesFixture(t *testing.T) *payablesFixture {
 	reg.Register(plugincaps.CapAuthorization, permissiveIntegrationAuthPort{})
 	reg.Register(plugincaps.CapCatalogLookup, plugincaps.NewCRUDCatalogLookup(f.crud))
 	reg.Register(plugincaps.CapTaxCalculation, taxmodule.NewTaxCalculationPort(
-		taxservice.NewService(depstest.Complete(pluginkit.ServiceDeps{CRUD: f.crud, Registry: reg}), taxrepo.NewPostgresRepository(db, nil)), f.crud))
+		taxservice.NewService(depstest.Complete(pluginkit.ServiceDeps{CRUD: f.crud, Registry: reg}), taxrepo.NewPostgresRepository(db)), f.crud))
 	f.deps = depstest.Complete(pluginkit.ServiceDeps{CRUD: f.crud, Config: testutil.Config(), Registry: reg, DB: db, EventBus: events.NewBus(), TxMgr: typedrepo.NewTxManager(db)})
 	registerIntegrationCorePorts(f.deps)
 	financeRepo := finrepo.NewRepository(db)

@@ -70,7 +70,7 @@ func newFinanceBooks(t *testing.T, authz plugincaps.AuthorizationPort) *financeB
 	reg.Register(plugincaps.CapAuthorization, authz)
 	reg.Register(plugincaps.CapCatalogLookup, plugincaps.NewCRUDCatalogLookup(b.crud))
 	reg.Register(plugincaps.CapTaxCalculation, taxmodule.NewTaxCalculationPort(
-		taxservice.NewService(depstest.Complete(pluginkit.ServiceDeps{CRUD: b.crud, Registry: reg}), taxrepo.NewPostgresRepository(db, nil)), b.crud))
+		taxservice.NewService(depstest.Complete(pluginkit.ServiceDeps{CRUD: b.crud, Registry: reg}), taxrepo.NewPostgresRepository(db)), b.crud))
 	b.deps = depstest.Complete(pluginkit.ServiceDeps{CRUD: b.crud, Config: testutil.Config(), Registry: reg, DB: db, EventBus: events.NewBus(), TxMgr: typedrepo.NewTxManager(db)})
 	registerIntegrationCorePorts(b.deps)
 	financeRepo := finrepo.NewRepository(db)

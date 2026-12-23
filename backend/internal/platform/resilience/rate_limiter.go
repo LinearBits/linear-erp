@@ -11,6 +11,7 @@ import (
 	"github.com/redis/go-redis/v9"
 
 	"github.com/LinearBits/linear-bits/shared/safe"
+	"github.com/LinearBits/linear-erp/internal/platform/cluster"
 	"github.com/LinearBits/linear-erp/internal/platform/logging"
 )
 
@@ -252,7 +253,7 @@ func (i *InMemoryRateLimiter) Allow(_ context.Context, key string, limit int, wi
 		}
 	}
 
-	if len(valid) >= limit {
+	if len(valid)+cluster.HitsElsewhere(sharedKey(key), window) >= limit {
 		i.buckets[key] = valid
 		return false, nil
 	}
@@ -269,8 +270,11 @@ func (i *InMemoryRateLimiter) Allow(_ context.Context, key string, limit int, wi
 	if window > i.windows[key] {
 		i.windows[key] = window
 	}
+	cluster.CountHit(sharedKey(key), window)
 	return true, nil
 }
+
+func sharedKey(key string) string { return "limiter:" + key }
 
 // Count returns the hits recorded for key inside window without adding one.
 func (i *InMemoryRateLimiter) Count(_ context.Context, key string, window time.Duration) (int, error) {
@@ -283,5 +287,5 @@ func (i *InMemoryRateLimiter) Count(_ context.Context, key string, window time.D
 			n++
 		}
 	}
-	return n, nil
+	return n + cluster.HitsElsewhere(sharedKey(key), window), nil
 }

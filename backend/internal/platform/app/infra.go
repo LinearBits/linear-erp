@@ -8,6 +8,7 @@ import (
 
 	"github.com/LinearBits/linear-erp/internal/domain/events"
 	"github.com/LinearBits/linear-erp/internal/platform/cache"
+	"github.com/LinearBits/linear-erp/internal/platform/cluster"
 	platformcfg "github.com/LinearBits/linear-erp/internal/platform/config"
 	dbpkg "github.com/LinearBits/linear-erp/internal/platform/db"
 	"github.com/LinearBits/linear-erp/internal/platform/logging"
@@ -30,8 +31,10 @@ type Infra struct {
 	OwnsBypassDB bool
 	Cache        *cache.Store
 	EventBus     *events.Bus
-	TracerClose  func(context.Context) error
-	LogsClose    func(context.Context) error
+	// Cluster reaches the other server processes on this database.
+	Cluster     *cluster.Bus
+	TracerClose func(context.Context) error
+	LogsClose   func(context.Context) error
 }
 
 // NewInfra initializes the database pool (with circuit breaker), Redis when
@@ -98,6 +101,7 @@ func newInfraWithOptions(ctx context.Context, cfg platformcfg.Config, sharedDB *
 		OwnsBypassDB: dbInfra.OwnsBypass,
 		Cache:        cacheStore,
 		EventBus:     events.NewBus(),
+		Cluster:      cluster.New(rdb, dbInfra.Primary),
 		TracerClose:  tracerShutdown,
 		LogsClose:    func(context.Context) error { return nil },
 	}, nil

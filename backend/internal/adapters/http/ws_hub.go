@@ -7,9 +7,10 @@ import (
 	"sync"
 	"time"
 
+	"github.com/LinearBits/linear-bits/shared/safe"
+	"github.com/LinearBits/linear-erp/internal/platform/cluster"
 	"github.com/LinearBits/linear-erp/internal/platform/logging"
 	"github.com/LinearBits/linear-erp/internal/platform/observability"
-	"github.com/LinearBits/linear-bits/shared/safe"
 )
 
 type WSMessage struct {
@@ -50,6 +51,8 @@ type WSHub struct {
 	stopOnce            sync.Once
 	docPresenceStore    sync.Map // docPresenceKey(tenantID, companyID, docID) -> map[userID]PresencePeer
 	tenantPresenceStore sync.Map // presenceScopeKey(tenantID, companyID) -> map[userID]UserPresence
+	cluster             *cluster.Bus
+	remote              remotePresence
 }
 
 const (
@@ -215,8 +218,11 @@ func (c *WSClient) safeSend(data []byte) bool {
 	}
 }
 
+// BroadcastToTenant sends msg to a company's clients, or to the whole
+// workspace's without a companyID, on every server.
 func (h *WSHub) BroadcastToTenant(tenantID, companyID string, msg WSMessage) {
 	h.broadcastToTenant(tenantID, companyID, true, msg)
+	h.relay(liveMessage{TenantID: tenantID, CompanyID: companyID, Message: msg})
 }
 
 // broadcastToCompanyScope sends msg strictly to clients matching both tenantID
@@ -384,17 +390,20 @@ func docPresenceKey(tenantID, companyID, docID string) string {
 
 // docPeersSnapshot returns a slice of all current peers for a (tenant, company) document.
 func (h *WSHub) docPeersSnapshot(tenantID, companyID, docID string) []PresencePeer {
-	raw, ok := h.docPresenceStore.Load(docPresenceKey(tenantID, companyID, docID))
-	if !ok {
-		return nil
+	m := map[string]PresencePeer{}
+	if raw, ok := h.docPresenceStore.Load(docPresenceKey(tenantID, companyID, docID)); ok {
+		if here, ok := raw.(map[string]PresencePeer); ok {
+			m = here
+		}
 	}
-	m, ok := raw.(map[string]PresencePeer)
-	if !ok {
-		return nil
-	}
-	out := make([]PresencePeer, 0, len(m))
+	var out []PresencePeer
 	for _, p := range m {
 		out = append(out, p)
+	}
+	for _, p := range h.remote.in(presenceScope{tenantID, companyID, docID}) {
+		if _, here := m[p.User.UserID]; !here {
+			out = append(out, PresencePeer{UserID: p.User.UserID, Name: p.User.Name, Color: p.User.Color})
+		}
 	}
 	return out
 }
@@ -402,6 +411,7 @@ func (h *WSHub) docPeersSnapshot(tenantID, companyID, docID string) []PresencePe
 // JoinDoc records a user joining a document and broadcasts the updated peer list.
 func (h *WSHub) JoinDoc(tenantID, companyID, docID string, peer PresencePeer) {
 	key := docPresenceKey(tenantID, companyID, docID)
+	defer h.shareDocPresence(tenantID, companyID, docID, peer, false)
 	h.presenceMu.Lock()
 	var m map[string]PresencePeer
 	if raw, ok := h.docPresenceStore.Load(key); ok {
@@ -415,17 +425,14 @@ func (h *WSHub) JoinDoc(tenantID, companyID, docID string, peer PresencePeer) {
 	}
 	updated[peer.UserID] = peer
 	h.docPresenceStore.Store(key, updated)
-	peers := make([]PresencePeer, 0, len(updated))
-	for _, p := range updated {
-		peers = append(peers, p)
-	}
 	h.presenceMu.Unlock()
-	h.BroadcastDocPresence(tenantID, companyID, docID, peers)
+	h.BroadcastDocPresence(tenantID, companyID, docID, h.docPeersSnapshot(tenantID, companyID, docID))
 }
 
 // LeaveDoc removes a user from a document's peer list and broadcasts the update.
 func (h *WSHub) LeaveDoc(tenantID, companyID, docID, userID string) {
 	key := docPresenceKey(tenantID, companyID, docID)
+	defer h.shareDocPresence(tenantID, companyID, docID, PresencePeer{UserID: userID}, true)
 	h.presenceMu.Lock()
 	raw, ok := h.docPresenceStore.Load(key)
 	if !ok {
@@ -448,20 +455,18 @@ func (h *WSHub) LeaveDoc(tenantID, companyID, docID, userID string) {
 	} else {
 		h.docPresenceStore.Store(key, updated)
 	}
-	var peers []PresencePeer
-	if len(updated) > 0 {
-		peers = make([]PresencePeer, 0, len(updated))
-		for _, p := range updated {
-			peers = append(peers, p)
-		}
-	}
 	h.presenceMu.Unlock()
-	h.BroadcastDocPresence(tenantID, companyID, docID, peers)
+	h.BroadcastDocPresence(tenantID, companyID, docID, h.docPeersSnapshot(tenantID, companyID, docID))
 }
 
 // BroadcastToAllTenants sends msg to every connected client of every tenant:
 // a platform announcement is for everyone signed in.
 func (h *WSHub) BroadcastToAllTenants(msg WSMessage) {
+	h.broadcastToEveryone(msg)
+	h.relay(liveMessage{Everyone: true, Message: msg})
+}
+
+func (h *WSHub) broadcastToEveryone(msg WSMessage) {
 	h.mu.RLock()
 	tenantIDs := make([]string, 0, len(h.tenants))
 	for id := range h.tenants {
@@ -469,6 +474,6 @@ func (h *WSHub) BroadcastToAllTenants(msg WSMessage) {
 	}
 	h.mu.RUnlock()
 	for _, id := range tenantIDs {
-		h.BroadcastToTenant(id, "", msg)
+		h.broadcastToTenant(id, "", true, msg)
 	}
 }

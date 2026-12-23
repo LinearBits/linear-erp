@@ -60,6 +60,12 @@ func (c *tenantLookupCache) delete(tenantID string) {
 	delete(c.entries, tenantID)
 }
 
+func (c *tenantLookupCache) clear() {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	clear(c.entries)
+}
+
 func (c *tenantLookupCache) pruneLocked(now time.Time) {
 	if len(c.entries) < c.maxEntries {
 		return

@@ -122,8 +122,14 @@ func DisconnectUserWS(userID string) {
 	}
 }
 
-// PublishCustomRoleInvalidation clears local cache and notifies peer instances.
-func PublishCustomRoleInvalidation(ctx context.Context, roleID string) {
+// ApplyRBACInvalidation makes this process read a changed role, or every role
+// without a roleID, again.
+func ApplyRBACInvalidation(ctx context.Context, roleID string) {
+	forgetRoleLocally(roleID)
+	tellRBACListeners(ctx, roleID)
+}
+
+func forgetRoleLocally(roleID string) {
 	if loader := getCustomRoleLoader(); loader != nil {
 		if roleID == "" {
 			loader.InvalidateAll()
@@ -139,6 +145,20 @@ func PublishCustomRoleInvalidation(ctx context.Context, roleID string) {
 		}
 	}
 	BumpPolicyRevision()
+}
+
+func tellRBACListeners(ctx context.Context, roleID string) {
+	rbacListenersMu.RLock()
+	listeners := append([]rbacInvalidationListener(nil), rbacListeners...)
+	rbacListenersMu.RUnlock()
+	for _, listener := range listeners {
+		listener.fn(ctx, roleID)
+	}
+}
+
+// PublishCustomRoleInvalidation clears local cache and notifies peer instances.
+func PublishCustomRoleInvalidation(ctx context.Context, roleID string) {
+	forgetRoleLocally(roleID)
 	if rbacInvalidatePublish != nil {
 		rbacInvalidatePublish(ctx, roleID)
 	}
@@ -150,12 +170,7 @@ func PublishCustomRoleInvalidation(ctx context.Context, roleID string) {
 			wsPermissionBroadcast(tenantID)
 		}
 	}
-	rbacListenersMu.RLock()
-	listeners := append([]rbacInvalidationListener(nil), rbacListeners...)
-	rbacListenersMu.RUnlock()
-	for _, listener := range listeners {
-		listener.fn(ctx, roleID)
-	}
+	tellRBACListeners(ctx, roleID)
 }
 
 // PublishRBACPolicyInvalidation busts permission/policy caches after any RBAC mutation.

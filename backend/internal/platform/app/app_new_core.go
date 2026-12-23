@@ -78,7 +78,7 @@ func wireApplicationBootCoreWithOptions(cfg platformcfg.Config, infra *Infra, op
 	eventOutbox.SetRetention(time.Duration(cfg.OutboxRetentionHours) * time.Hour)
 
 	auditPool, _, auditWriter := buildAuditWriters(entityRepo, cfg)
-	configurePlatformAuthLoaders(dbPool, rdb, auditWriter)
+	configurePlatformAuthLoaders(dbPool, auditWriter)
 
 	deps, services, err := wireModuleServicesWithOptions(
 		entityRepo,

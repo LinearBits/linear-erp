@@ -1,75 +1,76 @@
 package http
 
 import (
+	"context"
 	"crypto/rand"
 	"encoding/hex"
 	"log/slog"
 	"net/http"
 	"strings"
-	"sync"
 	"time"
 
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/logging"
+	"github.com/LinearBits/linear-erp/internal/platform/secretbox"
 )
 
-const wsTicketTTL = 30 * time.Second
-
-type wsTicket struct {
-	jwt string
-	exp time.Time
-}
-
-var wsTicketBox = struct {
-	mu sync.Mutex
-	m  map[string]wsTicket
-}{m: map[string]wsTicket{}}
+const (
+	wsTicketTTL     = 30 * time.Second
+	wsTicketPurpose = "ws-ticket"
+	wsTicketTimeout = 3 * time.Second
+)
 
 // IssueWSTicket stores jwt behind a one-time opaque ticket. The WebSocket
 // handshake sends the ticket in Sec-WebSocket-Protocol instead of the JWT.
 func IssueWSTicket(jwt string) (string, time.Time) {
-	buf := make([]byte, 32)
-	if _, err := rand.Read(buf); err != nil {
-		logging.InfraEvent(
-			logging.RootContext("http", "ws_ticket"),
-			slog.LevelError,
-			"http.ws_ticket.rand_failed",
+	ctx, cancel := context.WithTimeout(logging.RootContext("http", "ws_ticket"), wsTicketTimeout)
+	defer cancel()
+	failed := func(step string, err error) (string, time.Time) {
+		logging.InfraEvent(ctx, slog.LevelError, "http.ws_ticket.issue_failed",
 			logging.ErrorAttr(err),
 			slog.String(logging.FieldFailureLocation, "http.IssueWSTicket"),
+			slog.String(logging.FieldFailureStep, step),
 		)
 		return "", time.Time{}
 	}
-	id := hex.EncodeToString(buf)
-	exp := time.Now().Add(wsTicketTTL)
-	wsTicketBox.mu.Lock()
-	defer wsTicketBox.mu.Unlock()
-	now := time.Now()
-	for k, v := range wsTicketBox.m {
-		if now.After(v.exp) {
-			delete(wsTicketBox.m, k)
-		}
+	secret := make([]byte, secretbox.KeySize)
+	if _, err := rand.Read(secret); err != nil {
+		return failed("rand", err)
 	}
-	wsTicketBox.m[id] = wsTicket{jwt: jwt, exp: exp}
+	id := hex.EncodeToString(secret)
+	sealed, err := secretbox.New(secret, wsTicketPurpose).Seal(jwt, "")
+	if err != nil {
+		return failed("seal", err)
+	}
+	exp := time.Now().Add(wsTicketTTL)
+	if err := currentWSTicketStore().Put(ctx, wsTicketHash(id), sealed, exp); err != nil {
+		return failed("store", err)
+	}
 	return id, exp
 }
 
 // ConsumeWSTicket returns the JWT for a live ticket and deletes it.
 func ConsumeWSTicket(id string) (string, bool) {
-	id = strings.TrimSpace(id)
-	if id == "" {
+	id = strings.ToLower(strings.TrimSpace(id))
+	secret, err := hex.DecodeString(id)
+	if err != nil || len(secret) != secretbox.KeySize {
 		return "", false
 	}
-	wsTicketBox.mu.Lock()
-	defer wsTicketBox.mu.Unlock()
-	t, ok := wsTicketBox.m[id]
-	if !ok {
+	ctx, cancel := context.WithTimeout(logging.RootContext("http", "ws_ticket"), wsTicketTimeout)
+	defer cancel()
+	sealed, err := currentWSTicketStore().Take(ctx, wsTicketHash(id))
+	if err != nil {
+		logging.InfraEvent(ctx, slog.LevelError, "http.ws_ticket.take_failed", logging.ErrorAttr(err))
 		return "", false
 	}
-	delete(wsTicketBox.m, id)
-	if time.Now().After(t.exp) || t.jwt == "" {
+	if sealed == "" {
 		return "", false
 	}
-	return t.jwt, true
+	jwt, err := secretbox.New(secret, wsTicketPurpose).Open(sealed, "")
+	if err != nil || jwt == "" {
+		return "", false
+	}
+	return jwt, true
 }
 
 // RedactWSProtocol clears Sec-WebSocket-Protocol so access logs cannot keep the JWT or ticket.

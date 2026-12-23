@@ -34,6 +34,9 @@ func TestEveryDerivedKeySurvivesARotation(t *testing.T) {
 		if strings.Contains(rel, "platform/secretbox/") || strings.Contains(rel, "platform/secretrekey/") {
 			return nil
 		}
+		if strings.HasSuffix(rel, "platform/http/ws_ticket.go") {
+			return nil // its key is the ticket itself, not APP_ENCRYPTION_KEY
+		}
 		file, err := parser.ParseFile(fset, path, nil, 0)
 		if err != nil {
 			return err

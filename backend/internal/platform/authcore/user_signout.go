@@ -6,7 +6,7 @@ import (
 )
 
 // userSignOutBroadcast carries SignOutUserEverywhere to the other replicas;
-// unset (no Redis) keeps it on this process.
+// unset keeps it on this process.
 var userSignOutBroadcast atomic.Pointer[func(userID string)]
 
 // SetUserSignOutBroadcaster registers how SignOutUserEverywhere reaches the

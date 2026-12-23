@@ -71,7 +71,7 @@ func TestTaxEntriesAndGeneratedTaxReturn(t *testing.T) {
 	reg.Register(plugincaps.CapCatalogLookup, plugincaps.NewCRUDCatalogLookup(crudPort))
 	// The tax module with the entity store, so it records tax entries.
 	reg.Register(plugincaps.CapTaxCalculation, taxmodule.NewTaxCalculationPort(
-		taxservice.NewService(depstest.Complete(pluginkit.ServiceDeps{CRUD: crudPort, Registry: reg}), taxrepo.NewPostgresRepository(db, nil)), crudPort))
+		taxservice.NewService(depstest.Complete(pluginkit.ServiceDeps{CRUD: crudPort, Registry: reg}), taxrepo.NewPostgresRepository(db)), crudPort))
 	deps := depstest.Complete(pluginkit.ServiceDeps{CRUD: crudPort, Config: testutil.Config(), Registry: reg, DB: db, EventBus: events.NewBus(), TxMgr: typedrepo.NewTxManager(db)})
 	registerIntegrationCorePorts(deps)
 	financeRepo := finrepo.NewRepository(db)

@@ -144,7 +144,7 @@ func (s *Service) RevokeUserSessions(
 		}
 	}
 	for userID := range revokedUsers {
-		platformauth.DisconnectUserWS(userID)
+		platformauth.SignOutUserEverywhere(userID)
 	}
 
 	return types.AuthActionResponse{Success: true, Data: map[string]any{

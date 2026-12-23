@@ -10,6 +10,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/LinearBits/linear-erp/internal/platform/cluster"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	platformhttp "github.com/LinearBits/linear-erp/internal/platform/http"
 	"github.com/LinearBits/linear-erp/internal/platform/logging"
@@ -129,13 +130,13 @@ func (rl *TenantRateLimiter) Middleware(next http.Handler) http.Handler {
 		// path stays O(1) instead of scanning the entire map per request.
 		if !exists || now.Sub(bucket.windowStart) > rl.window {
 			rl.evictIfAtCapLocked()
-			rl.counters[key] = &rateBucket{count: 1, windowStart: now}
-			rl.mu.Unlock()
-			next.ServeHTTP(w, r)
-			return
+			bucket = &rateBucket{windowStart: now}
+			rl.counters[key] = bucket
 		}
 
-		if bucket.count >= effectiveRate {
+		sharedKey := "tenant_memory:" + key
+		current := bucket.count + cluster.HitsElsewhere(sharedKey, rl.window)
+		if current > 0 && current >= effectiveRate {
 			rl.mu.Unlock()
 			// In-memory tenant limiter (per-instance). Use tenant_memory scope to distinguish from Redis tenant limiter in metrics.
 			tenantKey := extractTenantKey(r)
@@ -148,7 +149,7 @@ func (rl *TenantRateLimiter) Middleware(next http.Handler) http.Handler {
 					slog.String("ratelimit_policy", "tenant_memory"),
 					slog.String("rate_limit_key_fp", logging.EventID(rlKey)),
 					slog.String("tenant_id", tenantKey),
-					slog.Int("current", bucket.count),
+					slog.Int("current", current),
 					slog.Int("limit", effectiveRate),
 				)
 			}
@@ -167,6 +168,7 @@ func (rl *TenantRateLimiter) Middleware(next http.Handler) http.Handler {
 
 		bucket.count++
 		rl.mu.Unlock()
+		cluster.CountHit(sharedKey, rl.window)
 		next.ServeHTTP(w, r)
 	})
 }

@@ -10,7 +10,6 @@ import (
 	"time"
 
 	"github.com/go-chi/chi/v5"
-	"github.com/go-chi/httprate"
 	"github.com/prometheus/client_golang/prometheus"
 	"github.com/prometheus/client_golang/prometheus/promauto"
 	"github.com/redis/go-redis/v9"
@@ -207,7 +206,7 @@ func httprateLimitByIPWithLogging(
 	requestsPerMinute int,
 	window time.Duration,
 ) func(http.Handler) http.Handler {
-	inner := httprate.LimitBy(requestsPerMinute, window, httprateKeyByTrustedProxyIP)
+	inner := limitBy(policy, requestsPerMinute, window, httprateKeyByTrustedProxyIP)
 	return func(next http.Handler) http.Handler {
 		h := inner(next)
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -251,7 +250,7 @@ func RateLimitMiddleware(requestsPerMinute int) func(http.Handler) http.Handler 
 // KeyRateLimit applies an in-memory limit whose bucket is keyFn(r).
 // An empty key falls back to the trusted-proxy client IP.
 func KeyRateLimit(policy string, requestsPerMinute int, keyFn func(*http.Request) string) func(http.Handler) http.Handler {
-	inner := httprate.LimitBy(requestsPerMinute, time.Minute, func(r *http.Request) (string, error) {
+	inner := limitBy(policy, requestsPerMinute, time.Minute, func(r *http.Request) (string, error) {
 		key := ""
 		if keyFn != nil {
 			key = keyFn(r)

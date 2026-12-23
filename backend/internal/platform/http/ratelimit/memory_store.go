@@ -4,6 +4,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/LinearBits/linear-erp/internal/platform/cluster"
 	"github.com/LinearBits/linear-erp/internal/platform/logging"
 	"github.com/LinearBits/linear-bits/shared/safe"
 )
@@ -92,13 +93,20 @@ func (k *keyedRateLimiter) allow(key string, limit int) bool {
 		}
 	}
 	b, ok := k.buckets[key]
-	if !ok || now.Sub(b.windowStart) > k.window {
+	fresh := !ok || now.Sub(b.windowStart) > k.window
+	elsewhere := cluster.HitsElsewhere(key, k.window)
+	if fresh {
+		// The first use here is refused only for what other servers counted.
+		if elsewhere > 0 && elsewhere >= limit {
+			return false
+		}
 		k.buckets[key] = &keyedBucket{count: 1, windowStart: now}
-		return true
+	} else {
+		if b.count+elsewhere >= limit {
+			return false
+		}
+		b.count++
 	}
-	if b.count >= limit {
-		return false
-	}
-	b.count++
+	cluster.CountHit(key, k.window)
 	return true
 }

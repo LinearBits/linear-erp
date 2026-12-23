@@ -106,7 +106,7 @@ func seedCashierRegisterSession(ctx context.Context, t *testing.T, db *pgxpool.P
 // flows tax with the rules they configure (none: every line untaxed).
 func integrationTaxPort(db *pgxpool.Pool) plugincaps.TaxCalculationPort {
 	deps := httpTestDeps(crud.NewCRUDPort(repository.NewPostgresEntityRepository(db)))
-	return taxmodule.NewTaxCalculationPort(taxservice.NewService(deps, taxrepo.NewPostgresRepository(db, nil)), deps.CRUD)
+	return taxmodule.NewTaxCalculationPort(taxservice.NewService(deps, taxrepo.NewPostgresRepository(db)), deps.CRUD)
 }
 
 // integrationLoyaltyPointsPort is the loyalty module's points ledger on the

@@ -10,7 +10,7 @@ import (
 
 func init() {
 	pluginkit.RegisterModule(pluginManifest, func(deps pluginkit.ServiceDeps, container any) pluginkit.Module {
-		repo := taxrepo.NewPostgresRepository(deps.DB, deps.Redis)
+		repo := taxrepo.NewPostgresRepository(deps.DB)
 		svc := taxsvc.NewService(deps, repo)
 		RegisterCRUDServices(deps.EntityCRUD, svc)
 		return NewModule(deps, svc)

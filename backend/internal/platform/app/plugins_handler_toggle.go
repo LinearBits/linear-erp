@@ -311,7 +311,7 @@ func (h *pluginsHandler) setPluginState(ctx context.Context, tenantID, id string
 	// Cross-instance invalidation is best-effort, but a failure means other
 	// replicas serve stale enablement until the cache TTL — log it so the silent
 	// staleness window is observable rather than swallowed.
-	if pubErr := pluginkit.PublishInvalidation(ctx, redisEnablementPublisher{rdb: h.rdb}, tenantID); pubErr != nil {
+	if pubErr := pluginkit.PublishInvalidation(ctx, h.otherServers, tenantID); pubErr != nil {
 		logging.InfraEvent(
 			ctx, slog.LevelWarn, "pluginkit.enablement.invalidation_publish_failed",
 			slog.String("tenant_id", tenantID),

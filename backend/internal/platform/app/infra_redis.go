@@ -9,38 +9,10 @@ import (
 	"github.com/redis/go-redis/v9"
 
 	platformcfg "github.com/LinearBits/linear-erp/internal/platform/config"
-	platformhttp "github.com/LinearBits/linear-erp/internal/platform/http"
 	"github.com/LinearBits/linear-erp/internal/platform/logging"
-	"github.com/LinearBits/linear-erp/internal/platform/pluginkit"
 	"github.com/LinearBits/linear-erp/internal/platform/redislog"
 	"github.com/LinearBits/linear-erp/internal/platform/resilience"
 )
-
-// startPluginEnablementInvalidationSubscriber listens for cross-instance plugin
-// enablement toggle invalidations and flushes the local cache.
-func startPluginEnablementInvalidationSubscriber(ctx context.Context, rdb *redis.Client, enabled pluginkit.EnablementReader) {
-	if rdb == nil {
-		return
-	}
-	cache, ok := enabled.(*pluginkit.CachingEnablementReader)
-	if !ok || cache == nil {
-		return
-	}
-	subscribe := func(ctx context.Context, channel string, onMsg func(tenantID string)) {
-		platformhttp.StartRedisSubscriber(ctx, rdb, "plugin_enablement", channel, onMsg)
-	}
-	pluginkit.StartInvalidationSubscriber(ctx, subscribe, cache, slog.Default())
-}
-
-// redisEnablementPublisher adapts *redis.Client to pluginkit.InvalidationPublisher.
-type redisEnablementPublisher struct{ rdb *redis.Client }
-
-func (p redisEnablementPublisher) Publish(ctx context.Context, channel, message string) error {
-	if p.rdb == nil {
-		return nil
-	}
-	return p.rdb.Publish(ctx, channel, message).Err()
-}
 
 func buildRedisClient(ctx context.Context, cfg platformcfg.Config) (*redis.Client, *resilience.CircuitBreaker, error) {
 	if cfg.RedisURL == "" {
