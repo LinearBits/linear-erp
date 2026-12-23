@@ -86,7 +86,9 @@ func (s *Service) throughShared(ctx context.Context, message Message, send func(
 func DeliveryFailed(err error) error {
 	var refusal *Refusal
 	if errors.As(err, &refusal) {
-		return apperr.Conflict(refusal.Reason)
+		refused := apperr.Conflict(refusal.Reason)
+		refused.Err = err
+		return refused
 	}
 	return apperr.Internal("email delivery failed", err)
 }

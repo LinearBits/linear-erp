@@ -121,7 +121,11 @@ func (c *Campaigns) StopEmails(ctx context.Context, secret string, stop bool) (s
 		// The cards are locked before the person, as joining two cards does.
 		var found []string
 		if stop {
-			if found, err = c.store.CardsOfAddress(ctx, asked.CustomerID); err != nil {
+			mailed, err := c.deps.Mail.AddressOf(ctx, campaignMail+":"+person.ID)
+			if err != nil {
+				return err
+			}
+			if found, err = c.store.CardsOfAddress(ctx, asked.CustomerID, mailed); err != nil {
 				return err
 			}
 		}

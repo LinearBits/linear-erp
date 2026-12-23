@@ -127,6 +127,17 @@ func TestMergeCustomers_OneCardHasWhatBothHad(t *testing.T) {
 	require.Equal(t, float64(0), a.number(`SELECT count(*) FROM loyalty_ledgers WHERE customer_id = $1`, joined))
 }
 
+// The kept card has no points of its own: it gets the other's account with them.
+func TestMergeCustomers_PointsGoToACardWithoutAny(t *testing.T) {
+	a := newCRMApp(t)
+	keep, joined := a.customer("Ana", ""), a.customer("Ana", "")
+	account := a.points(joined, 40)
+	a.boss("mergeCustomers", map[string]any{"keep_id": keep, "join_id": joined})
+	require.Equal(t, standing{points: 40}, a.standing(keep))
+	require.Equal(t, keep+"|40", a.text(`SELECT customer_id || '|' || total_points::int FROM loyalty_accounts WHERE id = $1 AND NOT voided`, account))
+	require.Equal(t, float64(1), a.number(`SELECT count(*) FROM loyalty_ledgers WHERE customer_id = $1 AND account_id = $2`, keep, account))
+}
+
 func TestMergeCustomers_RefusesWhatCannotBeOne(t *testing.T) {
 	a := newCRMApp(t)
 	ana, eva := a.customer("Ana", "ana@home.example"), a.customer("Eva", "eva@home.example")
@@ -240,6 +251,7 @@ func TestMergedCard_IsErasedWithTheCustomer(t *testing.T) {
 	a := newCRMApp(t)
 	keep, joined := a.customer("Ana Petrova", ""), a.customer("Ana Petrova", "ana@home.example")
 	a.exec(`UPDATE customers SET address = 'Lipova 4' WHERE id = $1`, joined)
+	a.exec(`INSERT INTO customer_enquiries (tenant_id, company_id, title, person_name, email) VALUES ($1, $2, 'Wedding of the Petrovas', 'Ana Petrova', 'ana@home.example')`, a.tenantID, a.companyID)
 	a.boss("mergeCustomers", map[string]any{"keep_id": keep, "join_id": joined})
 	svc := personaldata.New(a.deps.Config, a.deps.DB, a.deps.TxMgr, nil)
 	ask := func(id string) (personaldata.Request, error) {
@@ -252,6 +264,8 @@ func TestMergedCard_IsErasedWithTheCustomer(t *testing.T) {
 	_, err = ask(keep)
 	require.NoError(t, err)
 	require.Zero(t, a.number(`SELECT count(*) FROM customers WHERE id = ANY ($1) AND (full_name LIKE '%Petrova%' OR email IS NOT NULL OR address IS NOT NULL OR anonymized_at IS NULL)`, []string{keep, joined}))
+	require.Zero(t, a.number(`SELECT count(*) FROM customer_enquiries WHERE tenant_id = $1 AND (person_name LIKE '%Petrova%' OR title LIKE '%Petrova%' OR email <> '')`, a.tenantID),
+		"an enquiry that came from the address of the joined card")
 }
 
 func TestMergedCard_StaysClosed(t *testing.T) {

@@ -11,6 +11,7 @@ import (
 	"github.com/LinearBits/linear-erp/internal/platform/db"
 	"github.com/LinearBits/linear-erp/internal/platform/logging"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
+	"github.com/LinearBits/linear-erp/internal/platform/pluginkit"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 )
 
@@ -51,15 +52,15 @@ WHERE ((e.state = 'queued' AND e.next_attempt_at <= now())
    OR (e.state = 'sending' AND e.updated_at <= now() - make_interval(secs => $1)))`
 
 const (
-	dueInvoiceEmailTenantsSQL = `SELECT DISTINCT e.tenant_id::text` + dueInvoiceEmails
-	dueInvoiceEmailsSQL       = `SELECT e.tenant_id::text, e.company_id, e.invoice_id, e.state = 'sending'` + dueInvoiceEmails + `
-  AND e.tenant_id::text <> ALL($3::text[])
+	dueInvoiceEmailCompaniesSQL = `SELECT DISTINCT e.tenant_id::text, e.company_id` + dueInvoiceEmails
+	dueInvoiceEmailsSQL         = `SELECT e.tenant_id::text, e.company_id, e.invoice_id, e.state = 'sending'` + dueInvoiceEmails + `
+  AND e.tenant_id::text || '/' || e.company_id <> ALL($3::text[])
 ORDER BY e.next_attempt_at, e.id
 LIMIT $2`
 )
 
 // SendQueuedInvoices emails every company's queued invoices that are due, each
-// in its own company's scope. enabled, when set, skips tenants without sales.
+// in its own company's scope. enabled, when set, skips companies without sales.
 // One that fails does not stop the others.
 func SendQueuedInvoices(ctx context.Context, pool db.Pool, sender QueuedInvoiceSender, enabled func(ctx context.Context, tenantID, pluginID string) bool) error {
 	type due struct {
@@ -67,21 +68,21 @@ func SendQueuedInvoices(ctx context.Context, pool db.Pool, sender QueuedInvoiceS
 		invoiceID string
 		cutOff    bool
 	}
-	// Tenants without sales are left out of the list: what they have waiting
+	// Companies without sales are left out of the list: what they have waiting
 	// would fill it and hold up everybody else's.
 	off := []string{}
 	if enabled != nil {
-		rows, err := pool.Query(tenant.BypassContext(ctx), dueInvoiceEmailTenantsSQL, invoiceEmailStale.Seconds())
+		rows, err := pool.Query(tenant.BypassContext(ctx), dueInvoiceEmailCompaniesSQL, invoiceEmailStale.Seconds())
 		if err != nil {
-			return fmt.Errorf("list tenants with queued invoice emails: %w", err)
+			return fmt.Errorf("list companies with queued invoice emails: %w", err)
 		}
-		tenants, err := pgx.CollectRows(rows, pgx.RowTo[string])
+		companies, err := pgx.CollectRows(rows, pgx.RowToStructByPos[struct{ TenantID, CompanyID string }])
 		if err != nil {
-			return fmt.Errorf("list tenants with queued invoice emails: %w", err)
+			return fmt.Errorf("list companies with queued invoice emails: %w", err)
 		}
-		for _, id := range tenants {
-			if !enabled(ctx, id, "sales") {
-				off = append(off, id)
+		for _, c := range companies {
+			if !pluginkit.CompanyHasApps(ctx, enabled, c.TenantID, c.CompanyID, "sales") {
+				off = append(off, c.TenantID+"/"+c.CompanyID)
 			}
 		}
 	}

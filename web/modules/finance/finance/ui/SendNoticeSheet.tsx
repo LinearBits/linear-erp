@@ -78,7 +78,10 @@ export function SendNoticeSheet({
     setBusy(true);
     setError(null);
     try {
-      await callErpFunction('sendCollectionNotice', {
+      const sent = await callErpFunction<{
+        to_email?: string;
+        not_delivered?: string;
+      } | null>('sendCollectionNotice', {
         customer_id: account.party_id,
         stage,
         to: words.to.trim(),
@@ -86,7 +89,12 @@ export function SendNoticeSheet({
         message: words.message.trim(),
       });
       invalidateErpResources('entity:Invoice:collections');
-      toast.push(`${stageCopy(stage).label} sent to ${words.to.trim()}`, 'success');
+      const done = `${stageCopy(stage).label} sent to ${sent?.to_email || words.to.trim()}`;
+      if (sent?.not_delivered) {
+        toast.push(`${done}. It could not be delivered to ${sent.not_delivered}.`, 'error');
+      } else {
+        toast.push(done, 'success');
+      }
       onClose();
     } catch (err) {
       setError(

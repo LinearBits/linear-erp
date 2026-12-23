@@ -385,3 +385,109 @@ func mustJSON(t *testing.T, v any) string {
 	require.NoError(t, err)
 	return string(raw)
 }
+
+// Both cards of one person were written to before anybody knew they are one.
+// Either mail's link still stops the next one.
+func TestCampaign_EveryStopLinkWorksAfterAMerge(t *testing.T) {
+	c := newCampaignApp(t)
+	c.ownMail(0)
+	keep := c.reader("Amal", "amal@example.com", true)
+	joined := c.reader("Amal S", "amal@work.example", true)
+	id := c.campaign(nil)
+	c.boss("startCampaign", map[string]any{"campaign_id": id})
+	c.tick()
+	secret := stopLink.FindStringSubmatch(body(t, c.to("amal@work.example")[0]))[1]
+	c.boss("mergeCustomers", map[string]any{"keep_id": keep, "join_id": joined})
+
+	code, page := c.post("/stop-emails", `{"token":"`+secret+`"}`)
+	require.Equal(t, http.StatusOK, code, page)
+	require.Equal(t, "false", c.text(`SELECT consent_marketing::text FROM customers WHERE id = $1`, keep))
+	require.Equal(t, 2.0, c.boss("getCampaignProgress", map[string]any{"campaign_id": id})["people"].(map[string]any)["sent"], "what went out does not change")
+}
+
+// The card has another address by the time its reader stops the mail. The no
+// still holds for the address that was written to.
+func TestCampaign_AStopCountsForTheAddressThatWasMailed(t *testing.T) {
+	c := newCampaignApp(t)
+	c.ownMail(0)
+	c.reader("Mona", "family@example.com", true)
+	c.reader("Omar", "family@example.com", true)
+	c.reader("Dina", "dina@example.com", true)
+	id := c.campaign(nil)
+	c.boss("startCampaign", map[string]any{"campaign_id": id})
+	c.tick()
+	require.Len(t, c.to("family@example.com"), 1)
+	c.exec(`UPDATE customers SET email = 'moved@example.com' WHERE email = 'family@example.com' AND id IN (SELECT customer_id FROM customer_campaign_people WHERE campaign_id = $1)`, id)
+
+	secret := stopLink.FindStringSubmatch(body(t, c.to("family@example.com")[0]))[1]
+	code, page := c.post("/stop-emails", `{"token":"`+secret+`"}`)
+	require.Equal(t, http.StatusOK, code, page)
+	next := c.campaign(nil)
+	c.boss("startCampaign", map[string]any{"campaign_id": next})
+	c.tick()
+	require.Len(t, c.to("dina@example.com"), 2)
+	require.Len(t, c.to("family@example.com"), 1)
+	require.Zero(t, len(c.to("moved@example.com")))
+}
+
+// Whoever reads an address said no on a card that was joined to another since.
+// A third card with that address is still not written to.
+func TestCampaign_ANoOfAJoinedCardStillCounts(t *testing.T) {
+	c := newCampaignApp(t)
+	c.ownMail(0)
+	keep := c.reader("Emad", "emad@example.com", true)
+	joined := c.reader("Emad at work", "emad@work.example", false)
+	c.reader("Emad's shop", "emad@work.example", true)
+	c.reader("Dina", "dina@example.com", true)
+	c.boss("mergeCustomers", map[string]any{"keep_id": keep, "join_id": joined})
+	id := c.campaign(nil)
+	c.boss("startCampaign", map[string]any{"campaign_id": id})
+	c.tick()
+	require.Len(t, c.to("dina@example.com"), 1)
+	require.Zero(t, len(c.to("emad@work.example")))
+}
+
+// A no on another card with the same address counts while a campaign goes out
+// too, before the mail is written and before it leaves.
+func TestCampaign_ANoOnAnotherCardWhileItGoesOut(t *testing.T) {
+	c := newCampaignApp(t)
+	c.ownMail(0)
+	c.reader("Dina", "dina@example.com", true)
+	c.reader("Dina at work", "DINA@example.com", true)
+	c.reader("Amal", "amal@example.com", true)
+	c.reader("Amal at work", "amal@example.com", true)
+	id := c.campaign(nil)
+	c.boss("startCampaign", map[string]any{"campaign_id": id})
+	other := func(address string) string {
+		return c.text(`SELECT id FROM customers WHERE company_id = $1 AND lower(email) = $2
+			AND id NOT IN (SELECT customer_id FROM customer_campaign_people WHERE campaign_id = $3)`, c.companyID, address, id)
+	}
+	no := func(address string) {
+		c.boss("recordCustomerConsent", map[string]any{"customer_id": other(address), "kind": "marketing", "granted": false, "source": "phone"})
+	}
+	no("dina@example.com")
+	require.NoError(t, c.module.Campaigns().SendDue(c.ctx))
+	no("amal@example.com")
+	_, err := c.deps.Mail.DeliverDue(c.ctx)
+	require.NoError(t, err)
+	require.Zero(t, len(c.to("dina@example.com"))+len(c.to("DINA@example.com")))
+	require.Zero(t, len(c.to("amal@example.com")))
+	require.Equal(t, 2.0, c.number(`SELECT count(*) FROM customer_campaign_people WHERE campaign_id = $1 AND status = 'skipped' AND reason = 'They no longer want marketing mail.'`, id))
+}
+
+// Both mails are written and neither has left when the cards are joined: one
+// leaves.
+func TestCampaign_OneOfTwoWrittenMailsLeavesAfterAMerge(t *testing.T) {
+	c := newCampaignApp(t)
+	c.ownMail(0)
+	keep := c.reader("Amal", "amal@example.com", true)
+	joined := c.reader("Amal S", "amal@work.example", true)
+	id := c.campaign(nil)
+	c.boss("startCampaign", map[string]any{"campaign_id": id})
+	require.NoError(t, c.module.Campaigns().SendDue(c.ctx))
+	c.boss("mergeCustomers", map[string]any{"keep_id": keep, "join_id": joined})
+	c.tick()
+	c.tick()
+	require.Equal(t, []int{1, 0}, []int{len(c.to("amal@example.com")), len(c.to("amal@work.example"))})
+	require.Equal(t, "sent|2|1|", c.state(id))
+}

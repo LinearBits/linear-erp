@@ -99,7 +99,7 @@ export function invoiceEmailText(email: InvoiceEmail): string | null {
     case 'sending':
       return 'Being sent to the customer now.';
     case 'sent':
-      return `Sent to ${email.sent_to ?? 'the customer'}${email.sent_at ? ` on ${formatDateTime(email.sent_at)}` : ''}.`;
+      return `Sent to ${email.sent_to ?? 'the customer'}${email.sent_at ? ` on ${formatDateTime(email.sent_at)}` : ''}. ${email.problem ?? ''}`.trim();
     case 'failed':
       return `Not sent. ${email.problem ?? ''}`.trim();
     default:
@@ -121,7 +121,9 @@ export function InvoiceEmailState({ id }: { readonly id: string }) {
           className={cn(
             chromeText.sm,
             'm-0 [overflow-wrap:anywhere]',
-            email.data?.state === 'failed' ? 'text-warn' : 'text-ink2',
+            email.data?.state === 'failed' || (email.data?.state === 'sent' && email.data.problem)
+              ? 'text-warn'
+              : 'text-ink2',
           )}
         >
           {said}

@@ -169,6 +169,10 @@ func TestRecurringInvoice_BillsEachDateOnce(t *testing.T) {
 	f.run()
 	require.Empty(t, f.made(id), "billed before its date")
 	f.on("2027-01-31")
+	require.NoError(t, f.recurring.MakeDueInvoices(f.ctx, f.deps.DB, func(ctx context.Context, tenantID, app string) bool {
+		return tenantID == f.tenantID && (app != "finance" || tenant.FromContext(ctx).CompanyID != f.company)
+	}))
+	require.Empty(t, f.made(id), "billed in a company that switched finance off")
 	var wg sync.WaitGroup
 	for range 4 {
 		wg.Add(1)
