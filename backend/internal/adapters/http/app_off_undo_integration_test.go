@@ -15,6 +15,7 @@ import (
 	typedrepo "github.com/LinearBits/linear-erp/internal/adapters/repository/postgres"
 	"github.com/LinearBits/linear-erp/internal/domain/events"
 	hrservice "github.com/LinearBits/linear-erp/internal/modules/hr/service"
+	membershipsservice "github.com/LinearBits/linear-erp/internal/modules/memberships/service"
 	"github.com/LinearBits/linear-erp/internal/pkg/conv"
 	"github.com/LinearBits/linear-erp/internal/platform/crud"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
@@ -235,4 +236,29 @@ func TestHROffStillClosesTheSignInOfALeaver(t *testing.T) {
 	f.employee("Clerk", map[string]any{"user_id": clerk, "termination_date": "2026-05-31", "leaving_status": "resigned"})
 	require.NoError(t, job.RunAt(f.ctx, f.today("2026-06-01")))
 	require.Equal(t, "inactive", f.loginStatus(clerk))
+}
+
+// Money given back while the membership app is off still ends what it paid for:
+// switched on again, the member does not keep days nobody paid.
+func TestMembershipsOffStillLoseTheDaysThatWerePaidBack(t *testing.T) {
+	f := newMembershipFlow(t)
+	sold, err := f.memberships.SellMembership(f.scope, membershipsservice.SellRequest{CustomerID: f.person, TierID: f.tierID, IdempotencyKey: "s"})
+	f.must("sell", err)
+	f.member(t, sold.MemberID, "active", f.endAfter(f.today, 12))
+
+	host, err := pluginkit.NewHost(nil)
+	f.must("host", err)
+	host.SetEnablementGate(func(_ context.Context, capability string) error {
+		if capability == plugincaps.CapMembershipBilling {
+			return pluginkit.ErrProviderDisabled
+		}
+		return nil
+	})
+	before := pluginkit.ActiveHost()
+	pluginkit.SetActiveHost(host)
+	t.Cleanup(func() { pluginkit.SetActiveHost(before) })
+
+	_, err = f.finance.Invoices().Update(f.scope, sold.InvoiceID, map[string]any{"status": "voided"})
+	f.must("void", err)
+	f.member(t, sold.MemberID, "pending", "")
 }
