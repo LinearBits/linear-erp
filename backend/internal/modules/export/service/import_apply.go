@@ -6,7 +6,6 @@ import (
 	"errors"
 	"fmt"
 	"maps"
-	"slices"
 	"strings"
 	"time"
 
@@ -42,6 +41,8 @@ const (
 	rowRefused  = "refused"
 	rowUndone   = "undone"
 	rowKept     = "kept"
+
+	matchPage = 100
 )
 
 // nextRows reads the next lines in one of the statuses, from the last line up
@@ -98,12 +99,10 @@ func (s *ImportService) recordFor(ctx context.Context, run ImportRun, row *impor
 	if value == "" {
 		return "", nil
 	}
-	filter := s.authz.ApplyDataScopeToFilters(ctx, run.Entity, map[string]any{run.MatchField: map[string]any{"$ieq": value}})
-	found, _, err := s.access.ServiceFor(run.Entity).List(ctx, filter, 10, 0)
+	found, err := s.liveMatches(ctx, run, value)
 	if err != nil {
 		return "", err
 	}
-	found = slices.DeleteFunc(found, func(r map[string]any) bool { return r["archived"] == true || r["deleted_at"] != nil })
 	switch {
 	case len(found) == 0:
 		return "", nil
@@ -114,6 +113,27 @@ func (s *ImportService) recordFor(ctx context.Context, run ImportRun, row *impor
 		return "", apperr.Conflict(fmt.Sprintf("There are %d with this %s, so it is not clear which one to update.", len(found), run.matchName()))
 	}
 	return fmt.Sprint(found[0]["id"]), nil
+}
+
+// liveMatches are the records in use whose match field holds value. Archived
+// ones are passed over however many there are, as they may fill whole pages.
+func (s *ImportService) liveMatches(ctx context.Context, run ImportRun, value string) ([]map[string]any, error) {
+	filter := s.authz.ApplyDataScopeToFilters(ctx, run.Entity, map[string]any{run.MatchField: map[string]any{"$ieq": value}})
+	var live []map[string]any
+	for offset := 0; ; offset += matchPage {
+		page, _, err := s.access.ServiceFor(run.Entity).List(ctx, maps.Clone(filter), matchPage, int32(offset))
+		if err != nil {
+			return nil, err
+		}
+		for _, r := range page {
+			if r["archived"] != true && r["deleted_at"] == nil {
+				live = append(live, r)
+			}
+		}
+		if len(page) < matchPage {
+			return live, nil
+		}
+	}
 }
 
 // matchValue is what the line has in the column that tells records apart, or ""
