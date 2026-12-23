@@ -57,6 +57,9 @@ func openCheckoutShop(ctx context.Context, t *testing.T) *checkoutShop {
 	require.NoError(t, err)
 	db.ApplyDefaultRuntimeParams(cfg.ConnConfig.RuntimeParams, 0)
 	cfg.ConnConfig.Tracer = tracer
+	// holdEventDelivery keeps the server's jobs waiting on their connections. The
+	// default pool is one per processor, which on a small machine is all of them.
+	cfg.MaxConns = max(cfg.MaxConns, 20)
 	pool, err := pgxpool.NewWithConfig(ctx, cfg)
 	require.NoError(t, err)
 	t.Cleanup(pool.Close)

@@ -18,6 +18,7 @@ import (
 
 	"github.com/LinearBits/linear-erp/internal/pkg/pgerr"
 	"github.com/LinearBits/linear-erp/internal/platform/pluginkit"
+	"github.com/LinearBits/linear-erp/internal/platform/suiteownership"
 	"github.com/LinearBits/linear-erp/internal/platform/suiteschema"
 	"github.com/LinearBits/linear-erp/internal/suites"
 	"github.com/LinearBits/linear-erp/internal/testutil"
@@ -114,10 +115,13 @@ func (db *filledDatabase) readTables(t *testing.T, ctx context.Context) {
 		inSuite[table] = suite
 	}
 	require.NoError(t, rows.Err())
+	// With ERP_SUITE_SCHEMAS=none a suite's tables are in public, next to the host's.
+	owners, err := suiteownership.Build(pluginkit.All())
+	require.NoError(t, err)
 	owned := map[string]bool{"tenants": true}
 	for table, columns := range db.columns {
 		for _, col := range columns {
-			if inSuite[table] && col.name == "tenant_id" && table != "workspace_deletions" {
+			if (inSuite[table] || owners[table].Module != "") && col.name == "tenant_id" && table != "workspace_deletions" {
 				db.tables = append(db.tables, table)
 				owned[table] = true
 			}

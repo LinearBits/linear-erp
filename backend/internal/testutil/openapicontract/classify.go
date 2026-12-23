@@ -82,6 +82,9 @@ func Classify(op Operation, res Result) (Outcome, string) {
 		}
 		return OutcomeHard, httpStatusReason(res.StatusCode)
 	}
+	if res.StatusCode >= 300 && res.StatusCode < 400 && op.DocumentedStatuses[res.StatusCode] {
+		return OutcomePass, "" // net/http writes a small page into a redirect
+	}
 	if len(res.Body) > 0 && !isJSONOrEmpty(res.Body) {
 		if AllowsNonJSONResponse(op) {
 			if op.DocumentedStatuses[res.StatusCode] {

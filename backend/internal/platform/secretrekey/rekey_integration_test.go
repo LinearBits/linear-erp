@@ -6,6 +6,8 @@ import (
 	"bytes"
 	"context"
 	"fmt"
+	"maps"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -17,7 +19,10 @@ import (
 
 	"github.com/LinearBits/linear-erp/internal/modules/hr/identity"
 	platformidentity "github.com/LinearBits/linear-erp/internal/platform/identity"
+	"github.com/LinearBits/linear-erp/internal/platform/pluginkit"
 	"github.com/LinearBits/linear-erp/internal/platform/secretbox"
+	"github.com/LinearBits/linear-erp/internal/platform/suiteownership"
+	"github.com/LinearBits/linear-erp/internal/suites"
 	"github.com/LinearBits/linear-erp/internal/testutil"
 )
 
@@ -263,12 +268,12 @@ func TestRekeyRefusesARoleThatSeesNoRows(t *testing.T) {
 	defer cancel()
 	pool := testutil.OpenIntegrationPool(t, ctx)
 	role := "rekey_app_" + strings.ReplaceAll(uuid.NewString()[:8], "-", "")
-	_, err := pool.Exec(ctx, fmt.Sprintf(`CREATE ROLE %s LOGIN NOSUPERUSER NOBYPASSRLS`, role))
+	_, err := pool.Exec(ctx, fmt.Sprintf(`CREATE ROLE %[1]s LOGIN NOSUPERUSER NOBYPASSRLS PASSWORD '%[1]s'`, role))
 	require.NoError(t, err)
 	t.Cleanup(func() { _, _ = pool.Exec(context.Background(), `DROP ROLE `+role) })
 	config, err := pgx.ParseConfig(testutil.IntegrationDatabaseURL())
 	require.NoError(t, err)
-	_, err = Connect(ctx, fmt.Sprintf("postgres://%s@%s:%d/%s?sslmode=disable", role, config.Host, config.Port, config.Database))
+	_, err = Connect(ctx, fmt.Sprintf("postgres://%[1]s:%[1]s@%[2]s:%[3]d/%[4]s?sslmode=disable", role, config.Host, config.Port, config.Database))
 	require.ErrorContains(t, err, "RLS_BYPASS_DATABASE_URL")
 }
 
@@ -291,9 +296,12 @@ func TestEveryColumnForASealedValueIsATarget(t *testing.T) {
 	for _, target := range targets {
 		known[target.table+"."+target.column] = "a target"
 	}
+	// By owner, not by schema: with ERP_SUITE_SCHEMAS=none the tables are in public.
+	owners, err := suiteownership.Build(pluginkit.All())
+	require.NoError(t, err)
 	rows, err := pool.Query(ctx, `SELECT table_name || '.' || column_name FROM information_schema.columns
-		WHERE table_schema IN ('kernel','commerce','supply','finance','people','crm_ops','analytics','automation')
-		  AND column_name ~ '(secret|encrypt|cipher|sealed|_enc$)' ORDER BY 1`)
+		WHERE table_schema = ANY ($1) AND table_name = ANY ($2)
+		  AND column_name ~ '(secret|encrypt|cipher|sealed|_enc$)' ORDER BY 1`, append(suites.Schemas(), "public"), slices.Collect(maps.Keys(owners)))
 	require.NoError(t, err)
 	columns, err := pgx.CollectRows(rows, pgx.RowTo[string])
 	require.NoError(t, err)

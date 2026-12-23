@@ -77,6 +77,9 @@ func openAPIOperationsCreateFixtures(t *testing.T, ctx context.Context, pool *pg
 			"quantity":          2,
 			"reason":            "OpenAPI stock count fixture",
 		},
+		"purchaserequest": {
+			"items": []map[string]any{{"product_id": productID, "quantity": 2}},
+		},
 		"purchaseorderitem": {
 			"purchase_order_id": purchaseOrderID,
 			"product_id":        productID,
