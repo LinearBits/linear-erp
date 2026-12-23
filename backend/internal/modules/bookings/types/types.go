@@ -45,7 +45,8 @@ func PluginSpec() entityplugin.Spec {
 					"customer_id", "service_id", "staff_id", "appointment_start", "invoice_id", "sale_id",
 				},
 				// The sale or invoice that billed the booking is set by billing only.
-				RestrictedFields:  []string{"invoice_id", "sale_id", "billed_at"},
+				// A visitor's request id and link belong to the booking page.
+				RestrictedFields:  []string{"invoice_id", "sale_id", "billed_at", "booked_online", "online_request_id", "manage_token"},
 				AllowedSortFields: []string{"appointment_start", "appointment_end"},
 				Transitions: []pluginkit.StatusTransition{
 					{From: "draft", To: "confirmed"},
@@ -62,6 +63,8 @@ func PluginSpec() entityplugin.Spec {
 		},
 		Permissions: []entityplugin.PermissionSpec{
 			{Resource: "appointment", Actions: []string{"edit"}},
+			// The booking page is set up by whoever keeps the services.
+			{Resource: "bookingservice", Actions: []string{"view", "edit"}},
 		},
 		Functions: []string{
 			"confirmBooking",
@@ -69,7 +72,16 @@ func PluginSpec() entityplugin.Spec {
 			"markNoShow",
 			"completeBooking",
 			"billBooking",
+			"listAppointmentMessages",
+			"getBookingPage",
+			"saveBookingPage",
+			"replaceBookingPageLink",
 		},
-		Provides: []pluginkit.Capability{pluginkit.Capability(plugincaps.CapBookingBilling)},
+		// A visitor books on the company's page and, with the link in the
+		// confirmation, sees and changes that booking.
+		PublicRoutes: []string{"/booking-pages", "/booking-visits"},
+		Provides:     []pluginkit.Capability{pluginkit.Capability(plugincaps.CapBookingBilling)},
+		// The booking page offers no times on company holidays.
+		Uses: []pluginkit.Capability{pluginkit.Capability(plugincaps.CapHRCalendar)},
 	}
 }

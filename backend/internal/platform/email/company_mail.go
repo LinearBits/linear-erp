@@ -140,7 +140,9 @@ func (m CompanyMail) text() string {
 	for _, p := range m.Outro {
 		block(p)
 	}
-	block(m.Company)
+	if len(m.Footer) == 0 || !strings.HasPrefix(m.Footer[0], m.Company) {
+		block(m.Company)
+	}
 	for _, p := range m.Footer {
 		block(p)
 	}

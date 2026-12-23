@@ -127,13 +127,13 @@ Schema `crm_ops`, 11 modules.
 
 | Module | Name | What it owns |
 | --- | --- | --- |
-| [`bookings`](internal/modules/bookings) | Appointment Bookings | Bookable services and the customer appointments made for them. |
+| [`bookings`](internal/modules/bookings) | Appointment Bookings | Bookable services and the customer appointments made for them. When the company switches it on, the customer is emailed once when an appointment is booked, moved or cancelled, and reminded before it (Settings > Bookings; off by default). A company can also open a public page (`/erp/book/<link>`, off by default) where visitors book a free time with the staff it chose; see [`online`](internal/modules/bookings/online). |
 | [`collaboration`](internal/modules/collaboration) | Collaboration | Tasks, task templates and comments on any record, with mentions and pins. |
 | [`customers`](internal/modules/customers) | Customers | Customer profiles, groups, segments and contact management. |
 | [`events`](internal/modules/events) | Event Management | Events and their sessions, from draft to published and completed. |
 | [`knowledge`](internal/modules/knowledge) | Knowledge Base | Knowledge base articles with review, version history and reading-list bookmarks. |
 | [`memberships`](internal/modules/memberships) | Member Management | Membership tiers and the customers enrolled in them. |
-| [`reservations`](internal/modules/reservations) | Table Reservations | Table layouts and the reservations booked against them. |
+| [`reservations`](internal/modules/reservations) | Table Reservations | Table layouts and the reservations booked against them. When the company switches it on, the guest is emailed about a booking, a change, a cancellation and as a reminder (Settings > Bookings; off by default). |
 | [`subscriptions`](internal/modules/subscriptions) | Subscription Billing | Subscription plans and the customers subscribed to them. |
 | [`support`](internal/modules/support) | Customer Support | Customer support cases and a library of help articles. The assignee is told about a case given to them and about one that is late. |
 | [`ticketing`](internal/modules/ticketing) | Event Ticketing | Ticket types for events and the tickets issued against them. |

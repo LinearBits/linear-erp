@@ -290,3 +290,7 @@ func parseAppointmentTime(data map[string]any, field string) (*time.Time, error)
 	}
 	return nil, apperr.Validation(field + " must be an RFC 3339 date-time with a time zone offset")
 }
+
+func minutesAfter(t time.Time, minutes int) time.Time {
+	return t.Add(time.Duration(minutes) * time.Minute)
+}

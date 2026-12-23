@@ -17,6 +17,7 @@ import { ErpPage } from '@erp/components/ErpPage';
 import { NewButton } from '@erp/components/NewButton';
 import { ErpStack, ErpSwitch, ErpToolbar, SplitView, ViewToggle } from '@erp/components/PageKit';
 import { PeriodStepper } from '@erp/components/PeriodStepper';
+import { CustomerMessages } from '@erp/components/CustomerMessages';
 import { QuickActionSheet } from '@erp/components/QuickActionSheet';
 import { RefreshButton } from '@erp/components/RefreshButton';
 import {
@@ -58,6 +59,7 @@ const SHEET_FIELDS: readonly ErpEntityField[] = [
   { key: 'party_size', label: 'Party', type: 'integer' },
   ...RESERVATION_REFS,
   { key: 'contact_phone', label: 'Phone', type: 'phone' },
+  { key: 'contact_email', label: 'Email', type: 'email' },
   { key: 'description', label: 'Notes', type: 'longtext' },
   { key: 'cancellation_reason', label: 'Cancellation reason', type: 'text' },
 ];
@@ -353,7 +355,9 @@ export default function FloorPage() {
               }
             : undefined
         }
-      />
+      >
+        <CustomerMessages entity="Reservation" id={open?.id} />
+      </QuickActionSheet>
     </ErpPage>
   );
 }

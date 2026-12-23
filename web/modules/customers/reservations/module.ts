@@ -99,6 +99,13 @@ export default defineModule({
           hint: 'Confirm, cancel and no-show are steps on the reservation.',
         },
         { key: 'contact_phone', label: 'Phone', type: 'phone', column: false },
+        {
+          key: 'contact_email',
+          label: 'Email',
+          type: 'email',
+          column: false,
+          hint: 'Where confirmations and reminders go. Leave empty to use the customer’s own address.',
+        },
         { key: 'description', label: 'Notes', type: 'longtext', column: false },
         {
           key: 'cancellation_reason',

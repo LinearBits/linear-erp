@@ -21,6 +21,7 @@ import (
 	"github.com/LinearBits/linear-erp/internal/domain/events"
 	authcap "github.com/LinearBits/linear-erp/internal/modules/auth/capabilities"
 	"github.com/LinearBits/linear-erp/internal/platform/crud"
+	"github.com/LinearBits/linear-erp/internal/platform/db"
 	"github.com/LinearBits/linear-erp/internal/platform/functions"
 	"github.com/LinearBits/linear-erp/internal/platform/mailqueue"
 	"github.com/LinearBits/linear-erp/internal/platform/pluginkit"
@@ -32,8 +33,11 @@ import (
 // commsWorld is one company with the modules under test behind the entity and
 // function routes, a mail queue, and a mailbox in place of a mail server.
 type commsWorld struct {
-	t                   *testing.T
+	t *testing.T
+	// db is the administrator's connection, for seeding and checking; app is
+	// what the modules run on: production's roles, held to row security.
 	db                  *pgxpool.Pool
+	app                 *db.RLSPool
 	ctx                 context.Context
 	tenantID, companyID string
 	deps                pluginkit.ServiceDeps
@@ -42,6 +46,7 @@ type commsWorld struct {
 	api                 http.Handler
 	public              http.Handler
 	now                 time.Time
+	bookingsOff         bool // the bookings app is switched off for the workspace
 }
 
 type commsClock struct{ world *commsWorld }
@@ -57,18 +62,21 @@ func newCommsWorld(t *testing.T, build ...func(pluginkit.ServiceDeps) pluginkit.
 		tenantID: uuid.NewString(), companyID: uuid.NewString(), now: time.Now().UTC().Truncate(time.Second),
 	}
 	testutil.SeedIntegrationTenantAndCompany(ctx, t, w.db, w.tenantID, w.companyID, "IT Comms", "Nile Repairs")
+	w.app = testutil.OpenIntegrationRLSDBPool(t, ctx)
 	// The mail worker serves every tenant: start without other tests' mail.
 	w.exec(`DELETE FROM outbound_emails`)
 	previous := crud.DefaultRegistry()
 	crud.SetDefaultRegistryForTest(crud.NewServiceRegistry())
 	t.Cleanup(func() { crud.SetDefaultRegistryForTest(previous) })
 
-	tx := typedrepo.NewTxManager(w.db)
-	crudPort := crud.NewCRUDPort(repository.NewPostgresEntityRepository(w.db))
+	config := testutil.Config()
+	config.AppBaseURL = "https://shop.example.com"
+	tx := typedrepo.NewTxManager(w.app)
+	crudPort := crud.NewCRUDPort(repository.NewPostgresEntityRepository(w.app))
 	w.deps = httpTestDepsWith(crudPort, pluginkit.ServiceDeps{
 		EntityCRUD: crud.DefaultRegistry().Binder(),
-		Config:     testutil.Config(), EventBus: w.bus, TxMgr: tx, DB: w.db, Clock: commsClock{w},
-		Mail: mailqueue.New(w.db, tx, w.box, func() time.Time { return w.now }),
+		Config:     config, EventBus: w.bus, TxMgr: tx, DB: w.app, Clock: commsClock{w},
+		Mail: mailqueue.New(w.app, tx, w.box, func() time.Time { return w.now }),
 	})
 	// Who may see and do what follows the roles seeded with member.
 	w.deps.Registry = newIntegrationRegistryAs(crudPort, authcap.NewAuthorizationPort(crudPort, authcap.NewAuthcorePermissionEngine()))
@@ -83,7 +91,7 @@ func newCommsWorld(t *testing.T, build ...func(pluginkit.ServiceDeps) pluginkit.
 	}
 	w.public = open
 	fh, err := adaptershttp.NewFunctionHandlerWithDeps(adaptershttp.FunctionHandlerDeps{
-		Repo: repository.NewPostgresEntityRepository(w.db), Registry: registry, Authz: permissiveIntegrationAuthPort{},
+		Repo: repository.NewPostgresEntityRepository(w.app), Registry: registry, Authz: permissiveIntegrationAuthPort{},
 	})
 	if err != nil {
 		t.Fatalf("function handler: %v", err)

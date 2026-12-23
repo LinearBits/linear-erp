@@ -33,6 +33,8 @@ func RegisterFunctions(registry *functions.Registry, svc *Service) {
 	)
 	functions.RegisterMapLifecycleLocked(registry, "markReservationNoShow", "reservation",
 		"reservation", plugincaps.ActionEdit, svc.deps, svc.MarkReservationNoShow)
+	functions.RegisterTyped(registry, "listReservationMessages", CustomerMail(svc.deps).MessagesOf,
+		functions.WithPermission("reservation", plugincaps.ActionView), functions.WithReadOnly())
 }
 
 func persistReservationAction(

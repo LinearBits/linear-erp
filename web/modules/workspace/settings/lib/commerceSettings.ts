@@ -226,3 +226,42 @@ export const RECEIVING_SETTINGS: ModuleSettingsSchema = {
     },
   ],
 };
+
+export const BOOKINGS_SETTINGS: ModuleSettingsSchema = {
+  category: 'bookings',
+  title: 'Bookings',
+  description: 'What customers are emailed about their appointments and tables.',
+  backendModules: MODULE_SETTINGS_BACKEND_MODULES.bookings,
+  sections: [
+    {
+      title: 'Emails to customers',
+      fields: [
+        {
+          key: 'appointment_emails',
+          label: 'Email customers about their appointments',
+          type: 'boolean',
+          defaultValue: false,
+          hint: 'When one is booked, moved or cancelled, and a reminder. Counts for bookings made or changed from now on.',
+        },
+        {
+          key: 'reservation_emails',
+          label: 'Email guests about their table reservations',
+          type: 'boolean',
+          defaultValue: false,
+          hint: 'The same messages, for reservations.',
+        },
+        {
+          key: 'reminder_hours',
+          label: 'Send the reminder before the visit by',
+          type: 'integer',
+          defaultValue: 24,
+          min: 0,
+          max: 336,
+          unit: 'hours',
+          zeroLabel: 'No reminder',
+          hint: '0 sends no reminder.',
+        },
+      ],
+    },
+  ],
+};

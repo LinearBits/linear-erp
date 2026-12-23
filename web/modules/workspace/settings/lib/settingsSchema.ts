@@ -2,7 +2,8 @@
  * Typed module settings: `system_settings` rows of one category, read with
  * `getModuleSettings` and written with `saveModuleSettings`. Each schema
  * mirrors the Go validator that owns the category (salessettings,
- * reportsettings, workflowsettings, hrsettings, taxsettings, inventorysettings),
+ * reportsettings, workflowsettings, hrsettings, taxsettings, bookingsettings,
+ * inventorysettings),
  * so the form offers exactly the keys, options and bounds the server accepts,
  * and a key never saved shows the server's default. The schemas themselves
  * live in `commerceSettings.ts` and `backOfficeSettings.ts`.
@@ -14,7 +15,7 @@ import {
   REPORTS_SETTINGS,
   WORKFLOW_SETTINGS,
 } from './backOfficeSettings';
-import { SALES_SETTINGS, TAX_SETTINGS } from './commerceSettings';
+import { BOOKINGS_SETTINGS, SALES_SETTINGS, TAX_SETTINGS } from './commerceSettings';
 import type { ModuleSettingsSchema, SettingField, SettingValue } from './settingsSchemaTypes';
 
 export { RECEIVING_SETTINGS } from './commerceSettings';
@@ -27,6 +28,7 @@ export const MODULE_SETTINGS: readonly ModuleSettingsSchema[] = [
   PAYROLL_SETTINGS,
   REPORTS_SETTINGS,
   WORKFLOW_SETTINGS,
+  BOOKINGS_SETTINGS,
 ];
 
 export function findModuleSettings(category: string): ModuleSettingsSchema | undefined {

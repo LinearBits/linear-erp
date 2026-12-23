@@ -20,6 +20,7 @@ var tableOwners = map[string]string{
 	"stripe_invoices":                              "billing",
 	"stripe_payment_methods":                       "billing",
 	"stripe_subscriptions":                         "billing",
+	"booking_pages":                                "bookings",
 	"calendly_availability_overrides":              "bookings",
 	"calendly_availability_rules":                  "bookings",
 	"calendly_booking_calendar_events":             "bookings",

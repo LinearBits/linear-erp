@@ -46,6 +46,12 @@ const PosTerminalPage = lazy(() =>
 const PosCustomerScreenPage = lazy(() =>
   import('@erp/shell/ErpWorkspaceShell').then((m) => ({ default: m.PosCustomerScreenRoute })),
 );
+const BookingGuestPage = lazy(() =>
+  import('@erp/shell/public/BookingGuestPage').then((m) => ({ default: m.BookingGuestPage })),
+);
+const BookingVisitPage = lazy(() =>
+  import('@erp/shell/public/BookingVisitPage').then((m) => ({ default: m.BookingVisitPage })),
+);
 const AcceptInvitePage = lazy(() =>
   import('@erp/shell/public/GuestFlowsPages').then((m) => ({ default: m.AcceptInvitePage })),
 );
@@ -166,6 +172,22 @@ export function ErpRouterShell() {
             }
           />
         ))}
+        <Route
+          path="/erp/book/manage"
+          element={
+            <GuestFlow feature="Online booking">
+              <BookingVisitPage />
+            </GuestFlow>
+          }
+        />
+        <Route
+          path="/erp/book/:link"
+          element={
+            <GuestFlow feature="Online booking">
+              <BookingGuestPage />
+            </GuestFlow>
+          }
+        />
         <Route
           path={ERP_PATHS.acceptInvite}
           element={
