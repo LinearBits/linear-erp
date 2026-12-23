@@ -23,7 +23,9 @@ func clampOpenedAt(data map[string]any) {
 	if logged.IsZero() || opened.IsZero() || !opened.After(logged) {
 		return
 	}
-	data["opened_at"] = logged.UTC().Format(time.RFC3339Nano)
+	// The database rounds text to the microsecond but cuts the time it is given,
+	// so finer digits here could land after created_at.
+	data["opened_at"] = logged.UTC().Truncate(time.Microsecond).Format(time.RFC3339Nano)
 }
 
 // OpenedAtBeforeCreate is the ticket BeforeCreate hook that keeps opened_at

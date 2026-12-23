@@ -66,6 +66,9 @@ func openAPIPeopleCreateFixtures(
 		"benefitenrollment": {
 			"employee_id": employeeID, "benefit_plan_id": benefitPlanID, "enrollment_date": "2025-04-07",
 		},
+		"employeedocument": {
+			"employee_id": employeeID, "doc_type": "passport", "title": "Contract passport",
+		},
 		"timelog": {
 			"employee_id": employeeID, "task_id": taskID, "hours": 2.5, "log_date": "2025-04-07T14:00:00Z",
 		},

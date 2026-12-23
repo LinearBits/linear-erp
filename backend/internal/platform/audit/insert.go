@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"time"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgconn"
@@ -36,6 +37,10 @@ func Diff(before, after map[string]any) []ChangeSet {
 // account finds it.
 func Insert(ctx context.Context, q Execer, entry Entry) error {
 	entry = RedactEntry(entry)
+	if entry.Timestamp.IsZero() {
+		// An undated entry is older than any retention period and would be purged.
+		entry.Timestamp = time.Now()
+	}
 	if !hasRequiredAuditScope(entry) {
 		return errors.New("audit entry needs a tenant")
 	}
