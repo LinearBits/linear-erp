@@ -121,6 +121,15 @@ func (p *authorizationProxy) ContextForUser(ctx context.Context, req plugincaps.
 	return plugincaps.ContextForUser(ctx, port, req)
 }
 
+// PermissionHolders implements plugincaps.CompanyPermissionHolders the same way.
+func (p *authorizationProxy) PermissionHolders(ctx context.Context, req plugincaps.AuthorizeRequest) ([]plugincaps.PermissionHolder, error) {
+	port, err := p.resolve(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return plugincaps.PermissionHolders(ctx, port, req)
+}
+
 // CountCompanyApprovers implements plugincaps.CompanyApproverCounter by
 // delegating to the resolved port; a port without the extension fails closed.
 func (p *authorizationProxy) CountCompanyApprovers(ctx context.Context, req plugincaps.AuthorizeRequest, limit int) (int, error) {

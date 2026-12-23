@@ -62,6 +62,9 @@ var defaultListColumnsByEntity = map[string][]string{
 		// role can be switched to and whether a note-only update wipes the
 		// assignment's expiry and default flag.
 		"status", "is_default", "valid_from", "expires_at",
+		// Whoever acts for a user later (an approval, a schedule, a notice)
+		// reads the branches their role is held to from this list.
+		"warehouse_ids",
 	},
 	"user": {
 		"id", "tenant_id", "default_company_id", "email", "full_name", "status",

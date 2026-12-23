@@ -28,6 +28,16 @@ describe('notification preferences', () => {
     expect(isRowOn({ email: { payslip: false } }, 'email', row('payslip'))).toBe(false);
   });
 
+  it('has a switch for each kind of notice the ERP sends by itself', () => {
+    const kinds = ['ticket_assigned', 'late_ticket', 'overdue', 'task_overdue', 'low_stock'];
+    for (const kind of kinds) {
+      const owner = rows.filter((r) => r.typeIds.includes(kind));
+      expect(owner.map((r) => r.id)).toEqual([kind]);
+      expect(isRowOn({}, 'inApp', owner[0]!)).toBe(true);
+      expect(isRowOn({}, 'email', owner[0]!)).toBe(false);
+    }
+  });
+
   it('sets every type a switch covers, keeping other keys', () => {
     const next = withRows(
       { inApp: { approval: true }, dnd: { enabled: false } },

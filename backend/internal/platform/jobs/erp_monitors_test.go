@@ -303,3 +303,49 @@ func TestRunERPMonitors_SendsOverdueInvoicesInOneBatch(t *testing.T) {
 		t.Fatalf("recorded %d events, want the two the outbox accepts", len(rec.events))
 	}
 }
+
+// A ticket past its target is published once per target: every later scan
+// repeats the same dedupe key, and an answered or closed ticket has none.
+func TestRunERPMonitors_EmitsSLABreaches(t *testing.T) {
+	repo := testutil.NewMockEntityRepository()
+	repo.Seed("Tenant", map[string]any{"id": "t1"})
+	repo.Seed("Company", map[string]any{"id": "c1", "tenant_id": "t1"})
+	now := time.Now().UTC()
+	add := func(entity, id string, age time.Duration, more map[string]any) {
+		row := map[string]any{
+			"id": id, "tenant_id": "t1", "company_id": "c1", "status": "open", "priority": "urgent",
+			"opened_at": now.Add(-age).Format(time.RFC3339),
+		}
+		for k, v := range more {
+			row[k] = v
+		}
+		repo.Seed(entity, row)
+	}
+	add("Ticket", "new", time.Minute, nil)
+	add("Ticket", "unanswered", 90*time.Minute, nil)
+	add("Ticket", "answered", 90*time.Minute, map[string]any{"first_response_at": now.Format(time.RFC3339)})
+	add("Ticket", "host", 90*time.Minute, map[string]any{"ticket_origin": "platform"})
+	add("Ticket", "closed", 90*time.Hour, map[string]any{"status": "closed"})
+	add("SupportCase", "case", 90*time.Minute, nil)
+	add("SupportCase", "late-case", 90*time.Hour, nil)
+
+	rec := &monitorEventRecorder{}
+	ctx := tenant.WithScope(context.Background(), tenant.Scope{TenantID: "t1", CompanyID: "c1"})
+	for range 2 {
+		if RunERPMonitors(ctx, repo, nil, &DomainEventPublisher{Outbox: rec}, nil) {
+			t.Fatal("expected no failures")
+		}
+	}
+	keys := map[string]int{}
+	for _, e := range rec.events {
+		if e.Type == events.TicketSLABreached || e.Type == events.SupportCaseSLABreached {
+			keys[e.DedupKey]++
+			if e.EntityID != "unanswered" && e.EntityID != "late-case" {
+				t.Fatalf("event for %s: %+v", e.EntityID, e.Payload)
+			}
+		}
+	}
+	if len(keys) != 2 {
+		t.Fatalf("keys = %v, want one per late record", keys)
+	}
+}

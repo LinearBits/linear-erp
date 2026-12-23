@@ -1,9 +1,13 @@
 package support
 
 import (
+	"context"
+	"errors"
+
 	"github.com/LinearBits/linear-erp/internal/domain/events"
 	supportservice "github.com/LinearBits/linear-erp/internal/modules/support/service"
 	supporttypes "github.com/LinearBits/linear-erp/internal/modules/support/types"
+	"github.com/LinearBits/linear-erp/internal/platform/assignmentnotice"
 	"github.com/LinearBits/linear-erp/internal/platform/crud"
 	"github.com/LinearBits/linear-erp/internal/platform/entityplugin"
 	"github.com/LinearBits/linear-erp/internal/platform/functions"
@@ -21,6 +25,9 @@ type Module struct{ pluginkit.Plugin }
 func NewModule(deps pluginkit.ServiceDeps) *Module {
 	spec := supporttypes.PluginSpec()
 	svc := supportservice.New(deps)
+	assigned := assignmentnotice.Notifier{
+		Deps: deps, Entity: supporttypes.EntitySupportCase, Noun: "Case", NumberField: "case_number", Link: "/support/cases?record=",
+	}
 	return &Module{Plugin: entityplugin.NewPromotedModule(deps, spec, pluginManifest, entityplugin.PromotedOptions{
 		Configurers: map[string]entityplugin.EntityConfigMutator{
 			supporttypes.EntitySupportCase: func(cfg *crud.EntityConfig) {
@@ -29,7 +36,10 @@ func NewModule(deps pluginkit.ServiceDeps) *Module {
 					supportservice.NormalizeSupportCaseUpdate,
 				)(cfg)
 				cfg.BeforeCreate = svc.OpenedAtBeforeCreate
-				cfg.BeforeUpdate = svc.OpenedAtBeforeUpdate
+				cfg.AfterCreate = assigned.Created
+				cfg.BeforeUpdate = func(ctx context.Context, id string, data map[string]any) error {
+					return errors.Join(svc.OpenedAtBeforeUpdate(ctx, id, data), assigned.Updating(ctx, id, data))
+				}
 				cfg.EventCreated = events.SupportCaseCreated
 				cfg.StatusEvents = map[string]events.Type{
 					"resolved": events.SupportCaseResolved,

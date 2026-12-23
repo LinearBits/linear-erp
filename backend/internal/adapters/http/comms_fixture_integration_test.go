@@ -19,6 +19,7 @@ import (
 	"github.com/LinearBits/linear-erp/internal/adapters/repository"
 	typedrepo "github.com/LinearBits/linear-erp/internal/adapters/repository/postgres"
 	"github.com/LinearBits/linear-erp/internal/domain/events"
+	authcap "github.com/LinearBits/linear-erp/internal/modules/auth/capabilities"
 	"github.com/LinearBits/linear-erp/internal/platform/crud"
 	"github.com/LinearBits/linear-erp/internal/platform/functions"
 	"github.com/LinearBits/linear-erp/internal/platform/mailqueue"
@@ -65,9 +66,12 @@ func newCommsWorld(t *testing.T, build ...func(pluginkit.ServiceDeps) pluginkit.
 	tx := typedrepo.NewTxManager(w.db)
 	crudPort := crud.NewCRUDPort(repository.NewPostgresEntityRepository(w.db))
 	w.deps = httpTestDepsWith(crudPort, pluginkit.ServiceDeps{
-		Config: testutil.Config(), EventBus: w.bus, TxMgr: tx, DB: w.db, Clock: commsClock{w},
+		EntityCRUD: crud.DefaultRegistry().Binder(),
+		Config:     testutil.Config(), EventBus: w.bus, TxMgr: tx, DB: w.db, Clock: commsClock{w},
 		Mail: mailqueue.New(w.db, tx, w.box, func() time.Time { return w.now }),
 	})
+	// Who may see and do what follows the roles seeded with member.
+	w.deps.Registry = newIntegrationRegistryAs(crudPort, authcap.NewAuthorizationPort(crudPort, authcap.NewAuthcorePermissionEngine()))
 	registry := functions.NewRegistry()
 	open := chi.NewRouter()
 	for _, b := range build {
@@ -90,6 +94,18 @@ func newCommsWorld(t *testing.T, build ...func(pluginkit.ServiceDeps) pluginkit.
 		WithRegistry(crud.DefaultRegistry()).Routes())
 	w.api = r
 	return w
+}
+
+// member adds a user with role in the world's company, held to branches when
+// some are named.
+func (w *commsWorld) member(role string, branches ...string) string {
+	w.t.Helper()
+	id := uuid.NewString()
+	w.exec(`INSERT INTO users (id, tenant_id, email, full_name, password_hash, status) VALUES ($1, $2, $3, $4, 'x', 'active')`,
+		id, w.tenantID, id[:8]+"@staff.example.com", role+" "+id[:4])
+	w.exec(`INSERT INTO user_roles (id, tenant_id, company_id, auth_user_id, role_type, is_active, status, warehouse_ids)
+		VALUES ($1, $2, $3, $4, $5, true, 'active', COALESCE($6::text[], '{}'))`, uuid.NewString(), w.tenantID, w.companyID, id, role, branches)
+	return id
 }
 
 // scope is ctx as user of the world's company.

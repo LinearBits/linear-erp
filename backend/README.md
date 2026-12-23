@@ -62,7 +62,7 @@ Schema `kernel`, 7 modules.
 | [`invitations`](internal/modules/invitations) | Invitations | Team member invitation issuance, acceptance and revocation. |
 | [`observability`](internal/modules/observability) | Observability | Database performance and schema health endpoints for the platform observability UI. |
 | [`platformadmin`](internal/modules/platformadmin) | Platform Admin | Cross-tenant operator functions: system health, background jobs, tenant counts and tenant deletion. |
-| [`system`](internal/modules/system) | System | Tenant provisioning and workspace settings, signup, audit logs, document locks and the tenant IP allowlist. |
+| [`system`](internal/modules/system) | System | Tenant provisioning and workspace settings, signup, audit logs, document locks and the tenant IP allowlist. It also writes the notices people get in the app: approvals and leave decisions, late tickets, overdue invoices, bills and tasks, and low stock, each to those whose roles let them act on it, with a switch per kind. |
 
 ### Commerce and point of sale
 
@@ -135,9 +135,9 @@ Schema `crm_ops`, 11 modules.
 | [`memberships`](internal/modules/memberships) | Member Management | Membership tiers and the customers enrolled in them. |
 | [`reservations`](internal/modules/reservations) | Table Reservations | Table layouts and the reservations booked against them. |
 | [`subscriptions`](internal/modules/subscriptions) | Subscription Billing | Subscription plans and the customers subscribed to them. |
-| [`support`](internal/modules/support) | Customer Support | Customer support cases and a library of help articles. |
+| [`support`](internal/modules/support) | Customer Support | Customer support cases and a library of help articles. The assignee is told about a case given to them and about one that is late. |
 | [`ticketing`](internal/modules/ticketing) | Event Ticketing | Ticket types for events and the tickets issued against them. |
-| [`tickets`](internal/modules/tickets) | Helpdesk Tickets | Helpdesk tickets and their comment threads. A reply is emailed to the customer once and shows whether it arrived; an internal note never leaves. |
+| [`tickets`](internal/modules/tickets) | Helpdesk Tickets | Helpdesk tickets and their comment threads. A reply is emailed to the customer once and shows whether it arrived; an internal note never leaves. The assignee is told about a ticket given to them and about one that is late. |
 
 ### Analytics and reporting
 

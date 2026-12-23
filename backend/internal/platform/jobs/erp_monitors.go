@@ -133,7 +133,7 @@ func overdueDedupKey(eventType events.Type, companyID, entityID string, now time
 // unpaidInvoiceStatuses are the posted invoice statuses that still await payment.
 var unpaidInvoiceStatuses = []string{"sent", "partially_paid", "overdue"}
 
-// RunERPMonitors scans overdue invoices and tasks, emitting domain events. Budget
+// RunERPMonitors scans overdue invoices and tasks and late tickets, emitting domain events. Budget
 // warnings are raised by the budget check of the document that spends.
 // pluginEnabled, when non-nil, is called before each domain-specific scan to skip it when the
 // owning plugin is disabled for that tenant. Pass nil to run all scans unconditionally (tests).
@@ -191,6 +191,11 @@ func RunERPMonitors(ctx context.Context, repo entitystore.EntityRepository, txs 
 					loc := companyday.LocationNamed(conv.AsString(crow["timezone"]))
 					if isPluginEnabled(scoped, tid, "finance") {
 						hadFailures = scanOverdueInvoices(scoped, repo, pub, loc) || hadFailures
+					}
+					for _, desk := range supportDesks {
+						if isPluginEnabled(scoped, tid, desk.plugin) {
+							hadFailures = scanSLABreaches(scoped, repo, pub, desk, time.Now()) || hadFailures
+						}
 					}
 					if isPluginEnabled(scoped, tid, "promotions") {
 						hadFailures = scanExpiredPromotions(scoped, repo, txs, pub, loc) || hadFailures

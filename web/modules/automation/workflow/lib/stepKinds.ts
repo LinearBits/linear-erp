@@ -97,6 +97,8 @@ export const TRIGGER_EVENTS: readonly {
   { group: 'Support', value: 'ticket.created', label: 'Ticket created' },
   { group: 'Support', value: 'ticket.resolved', label: 'Ticket resolved' },
   { group: 'Support', value: 'ticket.closed', label: 'Ticket closed' },
+  { group: 'Support', value: 'ticket.sla_breached', label: 'Ticket reply or resolution late' },
+  { group: 'Support', value: 'support_case.sla_breached', label: 'Support case resolution late' },
 ];
 
 /** The trigger column of a stored workflow (`manual`, `scheduled`, a webhook, or the ERP event) as a label. */

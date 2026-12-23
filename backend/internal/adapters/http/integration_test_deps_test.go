@@ -102,8 +102,13 @@ func newIntegrationRegistry(repo plugincaps.CRUDPort) pluginkit.ServiceRegistry 
 // newIntegrationRegistryWithoutFinance is for a test that registers the
 // finance module's own lookup instead of the CRUD stand-in.
 func newIntegrationRegistryWithoutFinance(repo plugincaps.CRUDPort) pluginkit.ServiceRegistry {
+	return newIntegrationRegistryAs(repo, permissiveIntegrationAuthPort{})
+}
+
+// newIntegrationRegistryAs is for a test whose permissions are decided by authz.
+func newIntegrationRegistryAs(repo plugincaps.CRUDPort, authz plugincaps.AuthorizationPort) pluginkit.ServiceRegistry {
 	reg := pluginkit.NewServiceRegistry()
-	reg.Register(plugincaps.CapAuthorization, permissiveIntegrationAuthPort{})
+	reg.Register(plugincaps.CapAuthorization, authz)
 	reg.Register(plugincaps.CapCatalogLookup, plugincaps.NewCRUDCatalogLookup(repo))
 	reg.Register(plugincaps.CapCustomerLookup, plugincaps.NewCRUDCustomerLookup(repo))
 	reg.Register(plugincaps.CapInventoryLookup, plugincaps.NewCRUDInventoryLookup(repo))

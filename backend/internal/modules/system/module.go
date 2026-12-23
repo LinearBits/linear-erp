@@ -76,12 +76,14 @@ func (m *SystemModule) RegisterPublicRoutes(router any) {
 }
 
 // RegisterSubscribers tells approvers and requesters about approval requests,
-// employees that their payslip is ready, and (when the company asks for it)
-// administrators that a workflow run failed.
+// employees that their payslip is ready, (when the company asks for it)
+// administrators that a workflow run failed, and whoever can act on it about
+// late tickets, overdue invoices and tasks and low stock.
 func (m *SystemModule) RegisterSubscribers(bus *events.Bus) {
 	service.RegisterApprovalNotifications(bus, m.deps)
 	service.RegisterPayslipNotifications(bus, m.deps)
 	service.RegisterWorkflowRunNotifications(bus, m.deps)
+	service.RegisterBusinessNotifications(bus, m.deps)
 }
 
 func (m *SystemModule) RegisterCapabilities(registry pluginkit.ServiceRegistry, extensions pluginkit.ModuleServices) {
