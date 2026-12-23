@@ -127,32 +127,6 @@ func (l leanSystemLookup) ListCompanies(_ context.Context, tenantID string, _, _
 	return out, int64(len(out)), nil
 }
 
-// leanHR lists employees the way the entity repository does: the requested
-// __fields, or by default the lean columns (no photo_url).
-type leanHR struct{ plugincaps.HRLookupPort }
-
-func (h leanHR) ListEmployees(ctx context.Context, filters map[string]any, limit, offset int32) ([]map[string]any, int64, error) {
-	rows, total, err := h.HRLookupPort.ListEmployees(ctx, filters, limit, offset)
-	columns, _ := filters["__fields"].([]string)
-	if len(columns) == 0 {
-		columns = []string{
-			"id", "tenant_id", "company_id", "full_name", "email", "employee_number", "department_id",
-			"pos_role", "created_at", "updated_at", "salary", "employment_status", "user_id", "badge_id",
-		}
-	}
-	out := make([]map[string]any, 0, len(rows))
-	for _, row := range rows {
-		lean := make(map[string]any, len(columns))
-		for _, column := range columns {
-			if value, ok := row[column]; ok {
-				lean[column] = value
-			}
-		}
-		out = append(out, lean)
-	}
-	return out, total, err
-}
-
 // passThroughSecurity returns the client settings unchanged.
 type passThroughSecurity struct{}
 

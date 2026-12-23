@@ -175,7 +175,9 @@ func TestEarlierAttendanceCorrectionPreservesOtherShift(t *testing.T) {
 		return row.ID
 	}
 	morning, afternoon := record(8, 12), record(13, 17)
-	if record(8, 11) != morning || record(8, 11) != morning {
+	firstCorrection := record(8, 11)
+	secondCorrection := record(8, 11)
+	if firstCorrection != morning || secondCorrection != morning {
 		t.Fatal("a correction of the first shift must retain its attendance ID")
 	}
 	if _, err := svc.Attendance().Create(ctx, map[string]any{"employee_id": "emp-h", "work_date": day.Format(dateLayout), "status": "absent"}); err == nil {

@@ -489,7 +489,9 @@ func TestProcessRunWorker_SubmitAcceptsARunOnceWhileQueued(t *testing.T) {
 	w := NewProcessRunWorker(stubProcessRunHost{}, 1, 8)
 	job := ProcessRunJob{RunID: "run-1", Scope: tenant.Scope{TenantID: "t1", CompanyID: "c1"}}
 
-	if !w.Submit(context.Background(), job) || !w.Submit(context.Background(), job) {
+	first := w.Submit(context.Background(), job)
+	second := w.Submit(context.Background(), job)
+	if !first || !second {
 		t.Fatal("a run that is already queued must still be reported as scheduled")
 	}
 	if stats := w.Stats(); stats.Submitted != 1 || stats.QueueDepth != 1 {

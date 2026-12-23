@@ -39,7 +39,7 @@ func (p *payrollRunPort) CancelPayrollRun(ctx context.Context, req payrolltypes.
 		if err := route.CancelPendingApprovalWorkflow(txCtx, p.crud, approvalchain.RecordPayrollRun, req.PayrollRunID); err != nil {
 			return err
 		}
-		if err := p.cancelLockedRun(txCtx, payrolltypes.PayrollRunRequest{TenantID: req.TenantID, CompanyID: req.CompanyID, PayrollRunID: req.PayrollRunID}, run, status, ""); err != nil {
+		if err := p.cancelLockedRun(txCtx, payrolltypes.PayrollRunRequest(req), run, status, ""); err != nil {
 			return err
 		}
 		result = payrolltypes.CancelPayrollRunResult{Cancelled: true}

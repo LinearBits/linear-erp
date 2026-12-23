@@ -267,7 +267,7 @@ func TestClient_DiscoveryRunsOutsideMutexAndCoalesces(t *testing.T) {
 	lockDone := make(chan struct{})
 	go func() {
 		c.mu.Lock()
-		c.mu.Unlock()
+		c.mu.Unlock() //nolint:staticcheck // SA2001: proves c.mu is not held across discovery
 		close(lockDone)
 	}()
 	select {

@@ -76,7 +76,7 @@ func TestInitErrorTracker_ConfiguresAndFlushesLifecycle(t *testing.T) {
 	if options.Release != "railway-sha" || options.Environment != "production" {
 		t.Fatalf("unexpected release metadata: release=%q environment=%q", options.Release, options.Environment)
 	}
-	if options.DisableLogs || !options.EnableTracing || !options.AttachStacktrace || options.SendDefaultPII {
+	if options.DisableLogs || !options.EnableTracing || !options.AttachStacktrace || options.SendDefaultPII { //nolint:staticcheck // SA1019: verifies the SDK option remains disabled
 		t.Fatalf("unexpected Sentry lifecycle options: %#v", options)
 	}
 	if options.BeforeSend == nil || options.BeforeSendLog == nil || options.BeforeSendTransaction == nil || options.BeforeBreadcrumb == nil {

@@ -6,9 +6,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/jackc/pgx/v5"
-	"github.com/jackc/pgx/v5/pgconn"
-
 	dashboardrepo "github.com/LinearBits/linear-erp/internal/modules/dashboard/repository"
 	"github.com/LinearBits/linear-erp/internal/modules/dashboard/types"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
@@ -16,26 +13,6 @@ import (
 	"github.com/LinearBits/linear-erp/internal/testutil"
 	"github.com/LinearBits/linear-erp/internal/testutil/authztest"
 )
-
-type memRows struct {
-	rows [][]any
-	at   int
-}
-
-func (r *memRows) Close()                                       {}
-func (r *memRows) Err() error                                   { return nil }
-func (r *memRows) CommandTag() pgconn.CommandTag                { return pgconn.NewCommandTag("") }
-func (r *memRows) FieldDescriptions() []pgconn.FieldDescription { return nil }
-func (r *memRows) Next() bool                                   { r.at++; return r.at <= len(r.rows) }
-func (r *memRows) Values() ([]any, error)                       { return r.rows[r.at-1], nil }
-func (r *memRows) RawValues() [][]byte                          { return nil }
-func (r *memRows) Conn() *pgx.Conn                              { return nil }
-func (r *memRows) Scan(dest ...any) error {
-	for i, v := range r.rows[r.at-1] {
-		reflect.ValueOf(dest[i]).Elem().Set(reflect.ValueOf(v))
-	}
-	return nil
-}
 
 // ownTypeAuth is an "own records" role: the sales list is not narrowed, the
 // sales figures are.

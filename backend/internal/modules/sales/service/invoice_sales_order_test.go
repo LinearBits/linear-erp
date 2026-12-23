@@ -261,7 +261,7 @@ func TestInvoiceSalesOrderPaymentTerms(t *testing.T) {
 	// No terms anywhere: Net 30, as the settings page and the invoice form
 	// show (it used to be left empty, so the invoice fell due the day it was
 	// issued).
-	svc, repo, creator, ctx := invoiceOrderFixture(t)
+	svc, _, creator, ctx := invoiceOrderFixture(t)
 	if _, err := svc.InvoiceSalesOrder(ctx, InvoiceSalesOrderRequest{SalesOrderID: "so-1"}); err != nil {
 		t.Fatal(err)
 	}
@@ -269,7 +269,7 @@ func TestInvoiceSalesOrderPaymentTerms(t *testing.T) {
 		t.Fatalf("payment_terms = %v, want net_30", creator.got["payment_terms"])
 	}
 	// The company's sales default, then the customer's terms, win in that order.
-	svc, repo, creator, ctx = invoiceOrderFixture(t)
+	svc, repo, creator, ctx := invoiceOrderFixture(t)
 	repo.Seed("SystemSetting", map[string]any{"id": "set-1", "tenant_id": "t1", "company_id": "c1", "category": "sales", "setting_key": "default_payment_terms", "setting_value": `"net_15"`})
 	if _, err := svc.InvoiceSalesOrder(ctx, InvoiceSalesOrderRequest{SalesOrderID: "so-1"}); err != nil {
 		t.Fatal(err)
