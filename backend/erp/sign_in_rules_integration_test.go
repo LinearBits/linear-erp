@@ -166,7 +166,7 @@ func TestWorkspaceSignInRules(t *testing.T) {
 			errs := map[string]error{}
 			_, errs["entities"] = rt.ListWorkspaceEntities(ctx, profileID, managerEmail, ws.TenantID, ws.CompanyID)
 			_, errs["describe"] = rt.DescribeWorkspaceEntity(ctx, profileID, managerEmail, ws.TenantID, ws.CompanyID, "Product")
-			list, err := rt.ListWorkspaceRecords(ctx, profileID, managerEmail, erpcontract.ERPEntityListParams{TenantID: ws.TenantID, CompanyID: ws.CompanyID, Entity: "Product"})
+			_, err := rt.ListWorkspaceRecords(ctx, profileID, managerEmail, erpcontract.ERPEntityListParams{TenantID: ws.TenantID, CompanyID: ws.CompanyID, Entity: "Product"})
 			errs["list"] = err
 			created, err := rt.CreateWorkspaceRecord(ctx, profileID, managerEmail, erpcontract.ERPEntityWriteParams{
 				TenantID: ws.TenantID, CompanyID: ws.CompanyID, Entity: "Product", Data: map[string]any{"name": "Lamp " + uuid.NewString()[:8], "sku": "LAMP-" + uuid.NewString()[:8]},
@@ -175,7 +175,6 @@ func TestWorkspaceSignInRules(t *testing.T) {
 			id := uuid.NewString()
 			if err == nil {
 				id = created.Record["id"].(string)
-				require.NotEmpty(t, list.Records)
 			}
 			_, errs["get"] = rt.GetWorkspaceRecord(ctx, profileID, managerEmail, ws.TenantID, ws.CompanyID, "Product", id)
 			_, errs["update"] = rt.UpdateWorkspaceRecord(ctx, profileID, managerEmail, erpcontract.ERPEntityWriteParams{

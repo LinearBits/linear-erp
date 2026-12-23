@@ -9,6 +9,7 @@ import (
 	"encoding/base64"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
@@ -16,6 +17,7 @@ import (
 	"testing"
 
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/shopspring/decimal"
 	"github.com/stretchr/testify/require"
@@ -91,6 +93,13 @@ func openCheckoutShop(ctx context.Context, t *testing.T) *checkoutShop {
 func (s *checkoutShop) exec(ctx context.Context, sql string, args ...any) {
 	s.t.Helper()
 	_, err := s.pool.Exec(ctx, sql, args...)
+	// A job of the running server may write the same row at that moment.
+	for range 5 {
+		if pgErr := (*pgconn.PgError)(nil); !errors.As(err, &pgErr) || pgErr.Code != "40001" {
+			break
+		}
+		_, err = s.pool.Exec(ctx, sql, args...)
+	}
 	require.NoError(s.t, err, sql)
 }
 

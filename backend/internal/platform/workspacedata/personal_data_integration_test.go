@@ -65,6 +65,7 @@ var notPersonal = map[string]string{
 	"stripe_customers":                 business,
 	"calendly_calendar_connections":    hostAccount,
 	"calendly_booking_calendar_events": hostAccount,
+	"calendly_calendar_links":          hostAccount,
 	"privacy_settings":                 "it holds the words that stand where a name was",
 }
 

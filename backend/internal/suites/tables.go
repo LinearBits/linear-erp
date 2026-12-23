@@ -30,6 +30,7 @@ var tableOwners = map[string]string{
 	"calendly_booking_outbox":                      "bookings",
 	"calendly_booking_reminders":                   "bookings",
 	"calendly_calendar_connections":                "bookings",
+	"calendly_calendar_links":                      "bookings",
 	"calendly_calendar_oauth_states":               "bookings",
 	"calendly_event_types":                         "bookings",
 	"collab_boards":                                "collaboration",
