@@ -20,6 +20,7 @@ import { AttachmentsPanel } from './AttachmentsPanel';
 import { CustomerMessages } from './CustomerMessages';
 import { CopyableIdPill } from './DetailRow';
 import { EditPaginationBar } from './EditPaginationBar';
+import { EInvoiceSection } from './EInvoiceSection';
 import { EntityRevisionsPanel } from './EntityRevisions';
 import type { FieldValueContext } from './FieldValue';
 import { RecordActions, RecordPanels } from './RecordExtensions';
@@ -267,11 +268,20 @@ export function EntityDetailBody({
       )}
 
       {surface.entity === 'Invoice' && typeof openRecord.id === 'string' && !recordLoading && (
-        <SisterDocument
-          id={openRecord.id}
-          credit={String(openRecord['invoice_type'] ?? '').includes('credit')}
-          className="mt-2"
-        />
+        <>
+          <SisterDocument
+            id={openRecord.id}
+            credit={String(openRecord['invoice_type'] ?? '').includes('credit')}
+            className="mt-2"
+          />
+          <EInvoiceSection
+            id={openRecord.id}
+            type={String(openRecord['invoice_type'] ?? '')}
+            status={String(openRecord['status'] ?? '')}
+            customerId={String(openRecord['customer_id'] ?? '')}
+            className="mt-2"
+          />
+        </>
       )}
 
       {typeof openRecord.id === 'string' && !recordLoading && (

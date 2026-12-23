@@ -17,6 +17,25 @@ import {
 } from './productImport';
 
 describe('productImport CSV & XLSX parsing', () => {
+  it('reads a classification code, and its list from the column name', () => {
+    const items = (csv: string) => {
+      const { headers, rows } = parseCsvTable(csv);
+      return buildProductImportItems(headers, rows, autoMapProductHeaders(headers));
+    };
+    expect(items('name,HS code\nTea,0902.30\nCup,')).toEqual([
+      { name: 'Tea', item_code: '0902.30', item_code_list: 'hs' },
+      { name: 'Cup' },
+    ]);
+    expect(items('name,HS code,Code list\nTea,50201706,unspsc')[0]).toMatchObject({
+      item_code: '50201706',
+      item_code_list: 'unspsc',
+    });
+    expect(items('name,Classification code\nTea,T-9')[0]).toEqual({
+      name: 'Tea',
+      item_code: 'T-9',
+    });
+  });
+
   it('parses RFC-4180 CSV with quoted commas, escaped quotes, and BOM', () => {
     const csv = [
       '\uFEFF"Product Name",SKU,Price,"stock:Downtown","stock:Mall Kiosk"',

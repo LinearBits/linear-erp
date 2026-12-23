@@ -1,5 +1,6 @@
 import { Globe, LayoutDashboard, Sparkles, UserRound, Users } from 'lucide-react';
 import { defineEntitySurface } from '@erp/kit/entity';
+import { COUNTRY_OPTIONS } from '@erp/kit/formDefaults';
 import { defineModule } from '@linearbits/sdk';
 import { INTERACTION_CHANNELS, INTERACTION_DIRECTIONS } from './lib/customer360';
 
@@ -107,6 +108,15 @@ export default defineModule({
           hint: 'The tax they keep back when they pay you. Leave empty for none.',
         },
         { key: 'address', label: 'Address', type: 'longtext', column: false },
+        { key: 'postal_code', label: 'Postal code', type: 'text', column: false },
+        {
+          key: 'country',
+          label: 'Country',
+          type: 'text',
+          column: false,
+          suggestions: COUNTRY_OPTIONS,
+          hint: 'An electronic invoice needs it.',
+        },
         { key: 'allow_credit', label: 'Can buy on account', type: 'boolean', column: false },
         { key: 'credit_limit', label: 'Credit limit', type: 'money', column: false },
         {

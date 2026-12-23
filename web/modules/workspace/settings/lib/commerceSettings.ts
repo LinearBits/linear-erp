@@ -53,6 +53,20 @@ export const SALES_SETTINGS: ModuleSettingsSchema = {
           maxLength: 2000,
           hint: 'Printed at the bottom of every invoice.',
         },
+        {
+          key: 'invoice_qr',
+          label: 'Print a QR code on invoices',
+          type: 'boolean',
+          defaultValue: false,
+          hint: 'It holds your name, tax number, the time of issue, the total and the tax. Needs your tax number in the company details.',
+        },
+        {
+          key: 'einvoice_attach',
+          label: 'Attach the electronic invoice to emails',
+          type: 'boolean',
+          defaultValue: false,
+          hint: 'An emailed invoice or credit note then also carries an XML file (UBL 2.1). One that lacks a detail the file needs is not sent until you fill it in.',
+        },
       ],
     },
     {

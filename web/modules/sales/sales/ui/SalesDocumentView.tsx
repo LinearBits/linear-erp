@@ -6,7 +6,7 @@ import { erpModulePath } from '@erp/erpPaths';
 import { localIsoDay } from '@erp/kit/days';
 import { coerceFormValue, type ErpEntityAction } from '@erp/kit/entity';
 import { formatMoney } from '@erp/kit/format';
-import { getEntity } from '@erp-platform/api/client';
+import { callErpFunction, getEntity } from '@erp-platform/api/client';
 import { invalidateErpResources } from '@erp-platform/api/useErpResource';
 import { useReviewResource } from '@erp/components/useReviewResource';
 import { useErpCan, useErpCompany, useErpCurrency } from '@erp/hooks/useErpSession';
@@ -135,6 +135,11 @@ function DocumentScreen({
   const companyRecord = useReviewResource(
     company?.id ? `entity:Company:sales-doc-header:${company.id}` : null,
     (signal) => getEntity('Company', company?.id ?? '', signal).catch(() => null),
+  );
+  const qr = useReviewResource(
+    record && spec.entity === 'Invoice' ? `sales:invoice-qr:${id}:${text(record['status'])}` : null,
+    (signal) =>
+      callErpFunction<{ readonly text: string }>('getInvoiceQr', { invoice_id: id }, signal),
   );
   const queries = record
     ? linkQueries(spec.kind, record).filter((query) => can(LINK_PERMISSION[query.entity]))
@@ -384,6 +389,7 @@ function DocumentScreen({
               company={paperCompany(companyRecord.data, company?.name ?? '')}
               customer={customer.data ?? null}
               currency={currency}
+              qr={qr.data?.text}
             />
           </DocumentPreview>
         </PanelBoundary>
