@@ -421,8 +421,8 @@ func TestFieldsKeptFromARole(t *testing.T) {
 	})
 }
 
-// What a role never allows stays refused whatever it grants, for that role
-// only.
+// What a role never allows stays refused whatever it grants, and whatever the
+// person's other roles allow.
 func TestWhatARoleNeverAllows(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
 	defer cancel()
@@ -431,7 +431,7 @@ func TestWhatARoleNeverAllows(t *testing.T) {
 	grants := []string{"customer:view", "customer:edit"}
 	role := shop.roleWith(map[string]any{"restrictions": []map[string]any{{"resource": "*", "action": "edit"}}}, "Look only", "employee", grants...)
 	email, userID := shop.person("looker")
-	shop.give(userID, "employee", map[string]any{"role_id": role})
+	held := shop.give(userID, "employee", map[string]any{"role_id": role})
 	customer := shop.insert("customers", map[string]any{"full_name": "Zed", "created_by": uuid.NewString()})
 	rename := func() int {
 		code, _ := shop.callIn(shop.companyID, email, http.MethodPatch, "/api/v1/entities/Customer/"+customer, map[string]any{"full_name": "Renamed"})
@@ -440,12 +440,14 @@ func TestWhatARoleNeverAllows(t *testing.T) {
 	require.Equal(t, []string{"Customer"}, shop.may(shop.companyID, email, "Customer"))
 	require.Equal(t, http.StatusForbidden, rename())
 
-	t.Run("another role's own word stands", func(t *testing.T) {
-		editor := shop.give(userID, "employee", map[string]any{"role_id": shop.customRole("Editor", "employee", grants...)})
-		require.Equal(t, http.StatusOK, rename())
-		code, _ := shop.fn(shop.owner, "revokeUserRole", map[string]any{"assignment_id": editor})
-		require.Equal(t, http.StatusOK, code)
+	t.Run("another role does not lift it, until the first is taken away", func(t *testing.T) {
+		shop.give(userID, "employee", map[string]any{"role_id": shop.customRole("Editor", "employee", grants...)})
 		require.Equal(t, http.StatusForbidden, rename())
+		_, session := shop.callIn(shop.companyID, email, http.MethodGet, "/api/v1/bootstrap/context?surface=tenant", nil)
+		require.NotContains(t, asJSON(t, session), `"customer:edit"`, "the screens are told what the server answers")
+		code, _ := shop.fn(shop.owner, "revokeUserRole", map[string]any{"assignment_id": held})
+		require.Equal(t, http.StatusOK, code)
+		require.Equal(t, http.StatusOK, rename())
 	})
 }
 
@@ -490,7 +492,7 @@ func TestSavingRoleRules(t *testing.T) {
 
 	// Everything the role editor offers is accepted (web access/lib/fieldGroups.ts, roleRules.ts).
 	var fields, never []map[string]any
-	for _, entity := range []string{"product", "productvariant", "pricehistory", "stockmovement", "landedcost", "customer", "invoice", "receipt", "vendor", "employee"} {
+	for _, entity := range []string{"product", "productvariant", "pricehistory", "stockmovement", "landedcost", "vendoritem", "customer", "invoice", "receipt", "vendor", "employee"} {
 		fields = append(fields, map[string]any{"resource": entity, "field": "notes", "access": "hidden"})
 	}
 	for _, action := range []string{"delete", "edit", "create", "approve", "export", "import", "void", "manage", "view"} {

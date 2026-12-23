@@ -294,7 +294,7 @@ func HandleWebSocketWithSession(
 			BaseRoleType: claims.BaseRoleType,
 			RoleID:       claims.RoleID,
 			Held:         tenant.Held(claims.WarehouseIDs, claims.OtherRoles),
-		})
+		}.Behind(claims.Person))
 		ctx = logging.WithTenantID(ctx, tenantID)
 		ctx = logging.WithCompanyID(ctx, companyID)
 		ctx = logging.WithUserID(ctx, claims.UserID)

@@ -226,6 +226,7 @@ afterEach(() => {
   cleanup();
   reads.clear();
   asked.clear();
+  denied.clear();
   called.length = 0;
   state.failing = null;
   state.refused = null;
@@ -286,6 +287,13 @@ describe('AttendancePage', () => {
 });
 
 describe('AttendancePage timesheets', () => {
+  it('does not ask for them for somebody who may open neither timesheets nor payroll', () => {
+    state.modules.add('timesheets');
+    for (const permission of ['timesheets:view', 'payroll_runs:view']) denied.add(permission);
+    show(<AttendancePage />);
+    expect([...asked].join(' ')).not.toContain('not-on-timesheet');
+  });
+
   it('lists the hours a sent timesheet does not have, with what to do', () => {
     state.modules.add('timesheets');
     reads.set('entity:Attendance:not-on-timesheet', [

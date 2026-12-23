@@ -139,7 +139,8 @@ func (p *authorizationProxy) DataScopeType(ctx context.Context, resource string)
 	port, err := p.resolve(ctx)
 	if err != nil {
 		logAuthorizationResolveFailure(ctx, "authorizationProxy.DataScopeType", err)
-		return ""
+		// Neither "" nor the whole company: SeesPartOfCompany refuses it.
+		return "unresolved"
 	}
 	return plugincaps.DataScopeType(ctx, port, resource)
 }

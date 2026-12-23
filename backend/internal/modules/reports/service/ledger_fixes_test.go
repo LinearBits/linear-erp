@@ -11,6 +11,7 @@ import (
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
 	"github.com/LinearBits/linear-erp/internal/platform/pluginkit"
 	"github.com/LinearBits/linear-erp/internal/testutil"
+	"github.com/LinearBits/linear-erp/internal/testutil/authztest"
 	"github.com/LinearBits/linear-erp/internal/testutil/depstest"
 )
 
@@ -62,6 +63,7 @@ func (l *ledgerArgsStub) AggregateLedgerSources(_ context.Context, _, _, from, t
 func serviceWithLedger(repo *mockEntityRepo, stub *ledgerArgsStub) ReportService {
 	reg := pluginkit.NewServiceRegistry()
 	reg.Register(plugincaps.CapFinanceLookup, stub)
+	reg.Register(plugincaps.CapAuthorization, authztest.RealAuthorizationPort())
 	return NewService(depstest.Complete(pluginkit.ServiceDeps{CRUD: plugincaps.CRUDPort(repo), Registry: reg}))
 }
 

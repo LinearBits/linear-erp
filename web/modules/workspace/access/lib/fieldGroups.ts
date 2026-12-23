@@ -21,13 +21,14 @@ export const FIELD_GROUPS: readonly FieldGroup[] = [
   {
     id: 'cost',
     label: 'What products cost',
-    hint: 'Cost price, margin and the value of stock. Purchase orders and supplier bills still show what was paid, so leave those out of the permissions too.',
+    hint: 'Cost price, margin, supplier price lists and the value of stock. Purchase orders and supplier bills still show what was paid, so leave those out of the permissions too.',
     fields: [
       ...of('product', 'cost_price'),
       ...of('productvariant', 'cost_price', 'cost_extra'),
       ...of('pricehistory', 'old_cost_price', 'new_cost_price', 'old_margin', 'new_margin'),
       ...of('stockmovement', 'unit_cost', 'total_value'),
       ...of('landedcost', 'total_cost'),
+      ...of('vendoritem', 'unit_price'),
     ],
   },
   {

@@ -35,24 +35,14 @@ func (s *service) issueDeviceToken(ctx context.Context, deviceID, tenantID, comp
 // POS tokens carry purpose-specific lifetimes (deviceTTL ~30d, sessionTTL
 // POS_SESSION_TTL_MINUTES) instead of the global user-session JWT expiry, so
 // terminals do not churn re-pairing when device tokens die at the user expiry.
-// employeeID names the acting cashier's employee record, which server code
-// recording who did something (returns, approvals) reads from the scope.
-// tokenID is the token's JWT id (a new one when empty). deviceID names the
-// till the token was issued on; only that till may refresh it.
-func (s *service) signSessionToken(tokenID, userID, employeeID, tenantID, companyID, role, deviceID, registerID string) (string, error) {
-	if strings.TrimSpace(companyID) == "" {
+// The claims name the acting cashier's employee record, which server code
+// recording who did something (returns, approvals) reads from the scope, and
+// the till the token is issued on; only that till may refresh it.
+func (s *service) signSessionToken(c *claims.Claims) (string, error) {
+	if strings.TrimSpace(c.CompanyID) == "" {
 		return "", apperr.Unauthorized("device company scope is missing")
 	}
-	c := &claims.Claims{
-		UserID:     userID,
-		EmployeeID: employeeID,
-		TenantID:   tenantID,
-		CompanyID:  companyID,
-		Role:       role,
-		DeviceID:   strings.TrimSpace(deviceID),
-		RegisterID: strings.TrimSpace(registerID),
-	}
-	c.ID = tokenID
+	c.DeviceID, c.RegisterID = strings.TrimSpace(c.DeviceID), strings.TrimSpace(c.RegisterID)
 	return s.deps.JWT.GenerateTokenFromClaimsWithTTL(c, s.sessionTTL)
 }
 

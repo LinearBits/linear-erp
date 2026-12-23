@@ -247,7 +247,7 @@ func (p *authorizationPort) GetPermissions(ctx context.Context, userID, tenantID
 		perRole[i] = p.engine.ListEffectivePermissions(ctx, g.Role, g.RoleID, g.BaseRoleType)
 	}
 	var perms []string
-	for resource, row := range platformauth.AddPermissions(perRole) {
+	for resource, row := range platformauth.AddPermissions(ctx, grants, perRole) {
 		for _, action := range platformauth.GrantedActions(row) {
 			perms = append(perms, resource+":"+action)
 		}

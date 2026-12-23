@@ -260,7 +260,7 @@ Resolved claims are cached for 10 seconds. Joining or creating a workspace clear
 
 One person can hold up to ten roles in a company: a cashier who also keeps the books, for example. Each role is one row of `user_roles`, may be limited to some locations (`warehouse_ids`), and may end on a day. [`authcore`](../backend/internal/platform/authcore) resolves them together:
 
-- **Allowed** when any one role allows the action.
+- **Allowed** when any one role allows the action and none of them never allows it.
 - **Limits** (discount, refund, approval) take the most generous role among those that allow the action.
 - **Records** are decided per role: a role that sees every location does not widen what another role sees of a different kind of record.
 - **Fields** hidden by one role show only when another role that allows the same action shows them.
@@ -276,13 +276,14 @@ A role the workspace made starts from a built-in one and says where it differs. 
 | --- | --- | --- |
 | Records | `data_scope` | The whole company; only the branches chosen for each person (`locations`); or only the person's own records (`own`), with the further record types to hold to them |
 | Fields | `field_permissions` | Fields the role does not see (`{"product": {"cost_price": false}}`), or sees and cannot change (under `"product:edit"`) |
-| Never allow | `restrictions` | Actions the role refuses whatever its permissions say, in one area or in all (`*`) |
+| Never allow | `restrictions` | Actions refused to whoever holds the role, whatever its permissions or their other roles say, in one area or in all (`*`). A workspace administrator is not held to it |
 
 The server applies them to lists, counts, exports, dashboards and function calls, and refuses a report it cannot narrow to them. The web app only leaves out what would come back empty, from `hiddenFields` and `readOnlyFields` in the bootstrap. Three things to know:
 
-- A record can be held to a branch only if it stores one. Customers, products, sales and purchase orders and payments do not, so a branch-limited role still sees all of them. Company-wide work, such as importing products or the cost of goods sold report, is refused to it.
+- A record can be held to a branch only if it stores one. Customers, products, sales and purchase orders and payments do not, so a branch-limited role still sees all of them. Company-wide work, such as importing products, the cost of goods sold report, opening balances, bank reconciliation, card settlement and tax payments, is refused to it. So is a customer statement, which lists what every branch sold them.
 - A role limited to branches must name at least one on each person who holds it.
 - Nobody gives or edits a role that reaches further than the role that lets them do it.
+- A PIN sign-in at a till works by the till role of its tier (cashier, supervisor or manager). It keeps to the branches of the role that lets the person work that till, and the **Fields** and **Never allow** rules of the person's own roles hold there too.
 
 ## Web structure
 

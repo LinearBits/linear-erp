@@ -162,7 +162,8 @@ func (p *payrollRunPort) loanEntries(ctx context.Context, loan map[string]any) (
 
 // RepayLoan records money an employee handed back: Dr the account it went to
 // / Cr employee advances. It comes off the last instalments, so the next pay
-// is still charged as agreed.
+// is still charged as agreed. The borrower does not record it themselves:
+// nothing but their word would say the money came.
 func (p *payrollRunPort) RepayLoan(ctx context.Context, req types.LoanRepaymentRequest) (types.LoanResult, error) {
 	req.RepaymentID = strings.TrimSpace(req.RepaymentID)
 	if uuid.Validate(req.RepaymentID) != nil {
@@ -195,6 +196,9 @@ func (p *payrollRunPort) RepayLoan(ctx context.Context, req types.LoanRepaymentR
 		}
 		if conv.FirstString(loan, "status") != types.LoanActive {
 			return types.LoanResult{}, apperr.Conflict("nothing is owed on this loan")
+		}
+		if err := p.notOwnPay(ctx, scope, conv.FirstString(loan, "employee_id"), "this loan is yours; someone else must record what you paid back"); err != nil {
+			return types.LoanResult{}, err
 		}
 		if owed := conv.ToFloat64(loan["outstanding"]); money.ToMinor(amount, decimals) > money.ToMinor(owed, decimals) {
 			return types.LoanResult{}, apperr.Validation(fmt.Sprintf("only %.*f is owed on this loan", decimals, owed))

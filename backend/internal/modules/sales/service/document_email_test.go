@@ -184,3 +184,30 @@ func TestEmailSalesDocument_PercentDiscountAndDocumentCurrencyDecimals(t *testin
 		t.Error("the 15% discount was written as money")
 	}
 }
+
+// northOnlyAuth reaches the documents of the north branch.
+type northOnlyAuth struct{ permissiveAuthPort }
+
+func (northOnlyAuth) PassesDataScope(_ context.Context, _ string, item map[string]any) bool {
+	return item["warehouse_id"] == "north"
+}
+
+// The address is the caller's to choose, so emailing a document they may not
+// open would be reading it.
+func TestEmailSalesDocument_OnlyWhatTheCallerMayOpen(t *testing.T) {
+	h, mailer := newReceiptHarness(t, northOnlyAuth{})
+	seedEmailDocuments(h)
+	h.repo.Seed("Invoice", map[string]any{
+		"id": "i3", "tenant_id": "t1", "company_id": "c1", "invoice_number": "INV-3", "status": "sent", "warehouse_id": "north",
+		"invoice_type": "sales", "customer_id": "cust-1", "items": []any{}, "total": 10.0, "balance_due": 10.0, "currency": "EGP",
+	})
+	ctx := testutil.ScopedContext(t, "t1", "c1", "u1", "manager")
+
+	_, err := h.svc.EmailSalesDocument(ctx, EmailSalesDocumentRequest{Document: "invoice", ID: "i2", To: "me@example.com"})
+	if apperr.HTTPStatus(err) != 403 || len(mailer.sent) != 0 {
+		t.Fatalf("another branch's invoice: err %v, sent %+v", err, mailer.sent)
+	}
+	if _, err := h.svc.EmailSalesDocument(ctx, EmailSalesDocumentRequest{Document: "invoice", ID: "i3", To: "me@example.com"}); err != nil {
+		t.Fatal(err)
+	}
+}

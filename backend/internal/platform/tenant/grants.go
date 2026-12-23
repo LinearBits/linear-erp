@@ -111,6 +111,10 @@ func combinable(g RoleGrant) bool {
 type HeldRoles struct {
 	WarehouseIDs []string
 	Others       []RoleGrant
+	// Person are the roles of the person behind a till session, which works by
+	// a built-in till role. They give nothing here, but what one of them never
+	// allows stays refused and what they hide stays hidden.
+	Person []RoleGrant
 }
 
 // Held returns the caller's further roles for a Scope, nil when there are
@@ -120,6 +124,38 @@ func Held(warehouseIDs []string, others []RoleGrant) *HeldRoles {
 		return nil
 	}
 	return &HeldRoles{WarehouseIDs: warehouseIDs, Others: others}
+}
+
+// Behind returns the scope of a till session held to the rules of the roles of
+// the person who signed in.
+func (s Scope) Behind(person []RoleGrant) Scope {
+	if len(person) == 0 {
+		return s
+	}
+	held := HeldRoles{}
+	if s.Held != nil {
+		held = *s.Held
+	}
+	held.Person = person
+	s.Held = &held
+	return s
+}
+
+// PersonScope is the scope of the person behind a till session under their own
+// roles, false for any other caller and for a workspace administrator, who is
+// held to no rule of a role.
+func (s Scope) PersonScope() (Scope, bool) {
+	if s.Held == nil || len(s.Held.Person) == 0 {
+		return s, false
+	}
+	person := s.Held.Person
+	if slices.ContainsFunc(person, func(g RoleGrant) bool { return IsTenantAdminRole(g.Role) }) {
+		return s, false
+	}
+	main := person[0]
+	s.Role, s.RoleID, s.BaseRoleType = main.Role, main.RoleID, main.BaseRoleType
+	s.Held = Held(main.WarehouseIDs, person[1:])
+	return s, true
 }
 
 // MainGrant is the scope's strongest role on its own.

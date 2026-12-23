@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/LinearBits/linear-erp/internal/modules/pos_session/types"
+	authclaims "github.com/LinearBits/linear-erp/internal/platform/authcore/claims"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 )
 
@@ -132,7 +133,7 @@ func TestCashierLogout_RevokesEachCashierRoleAndRetainsPairing(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			cashierToken, err := svc.signSessionToken("", "user-1", "", testTenantID, testCompanyID, role, "", "")
+			cashierToken, err := svc.signSessionToken(&authclaims.Claims{UserID: "user-1", TenantID: testTenantID, CompanyID: testCompanyID, Role: role})
 			if err != nil {
 				t.Fatal(err)
 			}

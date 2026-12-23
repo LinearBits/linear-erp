@@ -23,10 +23,13 @@ const rowKey = (row: DayNotOnTimesheet) => `${row.employeeId}:${row.day}`;
  */
 export function NotOnTimesheet({ from, to }: { readonly from: string; readonly to: string }) {
   const can = useErpCan();
-  const days = useErpResource(`entity:Attendance:not-on-timesheet:${from}`, async (signal) =>
-    readDaysNotOnTimesheet(
-      await callErpFunction<unknown>('getAttendanceNotOnTimesheet', { from, to }, signal),
-    ),
+  const mayRead = can('timesheets:view') || can('payroll_runs:view');
+  const days = useErpResource(
+    mayRead ? `entity:Attendance:not-on-timesheet:${from}` : null,
+    async (signal) =>
+      readDaysNotOnTimesheet(
+        await callErpFunction<unknown>('getAttendanceNotOnTimesheet', { from, to }, signal),
+      ),
   );
   const columns = useMemo<readonly DataTableColumn<DayNotOnTimesheet>[]>(
     () => [

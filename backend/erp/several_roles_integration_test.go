@@ -33,11 +33,19 @@ type rolesShop struct {
 	owner     string
 }
 
-// openRolesRuntime opens the app on record services of its own: the registry of
-// them is one per process, and keeps the first runtime's.
+// useOwnRecordServices gives the test's app record services of its own: the
+// registry of them is one per process, and keeps the first runtime's. The next
+// test finds the registry as it was.
+func useOwnRecordServices(t *testing.T) {
+	t.Helper()
+	previous := crud.DefaultRegistry()
+	crud.SetDefaultRegistryForTest(nil)
+	t.Cleanup(func() { crud.SetDefaultRegistryForTest(previous) })
+}
+
 func openRolesRuntime(ctx context.Context, t *testing.T) (*Runtime, *pgxpool.Pool) {
 	t.Helper()
-	crud.SetDefaultRegistryForTest(nil)
+	useOwnRecordServices(t)
 	return openIntegrationRuntime(ctx, t)
 }
 

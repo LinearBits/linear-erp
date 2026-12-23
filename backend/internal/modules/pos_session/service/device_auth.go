@@ -58,15 +58,28 @@ func (s *service) authenticateDevice(
 // issueTillSessionToken issues a cashier session token at a till and records
 // it under the device, so unbinding the till ends the session along with the
 // till's device tokens. deviceEpoch is the epoch of the device token the till
-// presented.
+// presented; pin is what the person may do here.
 func (s *service) issueTillSessionToken(
 	ctx context.Context,
 	device *types.DeviceRecord,
 	deviceEpoch uint64,
-	userID, employeeID, role string,
+	userID string,
+	pin *types.PinRecord,
 ) (string, error) {
 	tokenID := uuid.NewString()
-	token, err := s.signSessionToken(tokenID, userID, employeeID, device.TenantID, device.CompanyID, role, device.ID, device.RegisterID)
+	c := &claims.Claims{
+		UserID:       userID,
+		EmployeeID:   pin.EmployeeID,
+		TenantID:     device.TenantID,
+		CompanyID:    device.CompanyID,
+		Role:         pinToSessionRole(pin.RoleTier),
+		WarehouseIDs: pin.Branches,
+		Person:       pin.Roles,
+		DeviceID:     device.ID,
+		RegisterID:   device.RegisterID,
+	}
+	c.ID = tokenID
+	token, err := s.signSessionToken(c)
 	if err != nil {
 		return "", err
 	}

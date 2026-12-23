@@ -19,6 +19,7 @@ import (
 	"github.com/LinearBits/linear-erp/internal/platform/db"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/logging"
+	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
 	"github.com/LinearBits/linear-erp/internal/platform/pluginkit"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 )
@@ -151,12 +152,21 @@ func (s *DefaultService) GetSellableTracking(ctx context.Context, req types.GetS
 	return out, nil
 }
 
+// batchBranches are the branches the caller is held to when following batches,
+// nil for the whole company. A batch itself belongs to no branch.
+func (s *DefaultService) batchBranches(ctx context.Context) []string {
+	if held, limited := plugincaps.BranchLimit(ctx, s.auth, "batch", plugincaps.ActionView); limited {
+		return append([]string{}, held...)
+	}
+	return nil
+}
+
 // list names the units of every place, by batch and then by warehouse, those
-// without one last.
-func (p *batchPlaces) list() []types.BatchPlace {
+// without one last, only in branches unless that is nil.
+func (p *batchPlaces) list(branches []string) []types.BatchPlace {
 	out := []types.BatchPlace{}
 	for place, quantity := range p.units {
-		if quantity > 0 {
+		if quantity > 0 && (branches == nil || slices.Contains(branches, place.warehouseID)) {
 			out = append(out, types.BatchPlace{
 				BatchID: place.batchID, WarehouseID: place.warehouseID, WarehouseName: p.names[place.warehouseID],
 				VariantID: place.variantID, Quantity: quantity,
@@ -186,7 +196,7 @@ func (s *DefaultService) ListBatchStock(ctx context.Context, req types.ListBatch
 	if err != nil {
 		return nil, s.LogInfraError(ctx, "batch_stock.query", err)
 	}
-	return &types.ListBatchStockResponse{Places: places.list()}, nil
+	return &types.ListBatchStockResponse{Places: places.list(s.batchBranches(ctx))}, nil
 }
 
 const tracedBatchSQL = `SELECT id, COALESCE(batch_number, ''), COALESCE(product_id, ''), COALESCE(to_char(expiry_date, 'YYYY-MM-DD'), ''),
@@ -210,6 +220,7 @@ const batchMovementsSQL = `SELECT m.id, m.moved_at, m.movement_type, c.quantity:
 		LIMIT 1
 	) r ON m.movement_type IN ('goods_receipt', 'supplier_return')
 	WHERE c.tenant_id = $1::uuid AND c.company_id = $2 AND c.batch_id = $3
+		AND ($5::text[] IS NULL OR m.warehouse_id = ANY($5))
 	ORDER BY m.moved_at, m.created_at, m.id
 	LIMIT $4`
 
@@ -238,8 +249,12 @@ func (s *DefaultService) GetBatchTrace(ctx context.Context, req types.GetBatchTr
 	if err != nil {
 		return nil, s.LogInfraError(ctx, "batch_trace.places", err)
 	}
-	out.Places, out.InTransit = places.list(), places.transit[id]
-	rows, err := q.Query(ctx, batchMovementsSQL, resolved.TenantID, resolved.CompanyID, id, batchMovementLimit)
+	branches := s.batchBranches(ctx)
+	out.Places = places.list(branches)
+	if branches == nil {
+		out.InTransit = places.transit[id]
+	}
+	rows, err := q.Query(ctx, batchMovementsSQL, resolved.TenantID, resolved.CompanyID, id, batchMovementLimit, branches)
 	if err != nil {
 		return nil, s.LogInfraError(ctx, "batch_trace.movements", err)
 	}

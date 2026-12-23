@@ -6,6 +6,7 @@ import (
 	"time"
 
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
+	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 )
 
 // Token role markers used in `claims.Role` so other code paths can distinguish
@@ -247,10 +248,16 @@ type PinRecord struct {
 	UserID string `json:"user_id"`
 	// EmployeeID is the employee record the PIN belongs to; the cashier
 	// session token carries it as the employee_id claim.
-	EmployeeID          string    `json:"employee_id"`
-	TenantID            string    `json:"tenant_id"`
-	RoleTier            string    `json:"role_tier"`
-	RoleName            string    `json:"role_name,omitempty"`
+	EmployeeID string `json:"employee_id"`
+	TenantID   string `json:"tenant_id"`
+	RoleTier   string `json:"role_tier"`
+	RoleName   string `json:"role_name,omitempty"`
+	// Roles are the roles the person holds in the company, strongest first:
+	// what one of them never allows or hides holds at the till too.
+	Roles []tenant.RoleGrant `json:"roles,omitempty"`
+	// Branches are the branches the role they work this till with is limited
+	// to; empty for every branch.
+	Branches            []string  `json:"branches,omitempty"`
 	PinHash             string    `json:"pin_hash"`
 	AllowedWarehouseIDs []string  `json:"allowed_warehouse_ids,omitempty"`
 	AllowedRegisterIDs  []string  `json:"allowed_register_ids,omitempty"`

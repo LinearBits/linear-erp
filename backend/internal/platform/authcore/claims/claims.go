@@ -43,6 +43,8 @@ type Claims struct {
 	// further roles held there (see tenant.RoleGrant).
 	WarehouseIDs []string           `json:"wh,omitempty"`
 	OtherRoles   []tenant.RoleGrant `json:"roles,omitempty"`
+	// Person is set on a till sign-in: see tenant.HeldRoles.
+	Person []tenant.RoleGrant `json:"person,omitempty"`
 	// DeviceID and DeviceEpoch are set on POS device JWTs. DeviceEpoch is
 	// checked against Redis on every validation; bumping the epoch revokes all
 	// outstanding device tokens for that terminal without unbinding it.
@@ -74,5 +76,6 @@ func (c *Claims) Clone() *Claims {
 	cp.Companies = slices.Clone(c.Companies)
 	cp.WarehouseIDs = slices.Clone(c.WarehouseIDs)
 	cp.OtherRoles = tenant.CloneGrants(c.OtherRoles)
+	cp.Person = tenant.CloneGrants(c.Person)
 	return &cp
 }

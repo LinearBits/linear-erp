@@ -101,6 +101,9 @@ func (s *DefaultService) EmailSalesDocument(ctx context.Context, req EmailSalesD
 			return apperr.NotFound(doc.entity, id)
 		}
 		row := locked[0]
+		if !authz.PassesDataScope(plugincaps.WithRecordAction(txCtx, plugincaps.ActionEdit), doc.entity, row) {
+			return apperr.Forbidden("record outside data scope")
+		}
 		status := strings.ToLower(conv.AsString(row["status"]))
 		title := doc.title
 		if doc.entity == "Invoice" {
