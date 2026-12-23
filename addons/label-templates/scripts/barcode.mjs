@@ -49,12 +49,74 @@ const CODE128_CODE_B = 100;
 const CODE128_CODE_C = 99;
 const CODE128_STOP = 106;
 
+const CODE39_CHARS = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ-. $/+%';
+const CODE39_PATTERNS = {
+  0: '000110100',
+  1: '100100001',
+  2: '001100001',
+  3: '101100000',
+  4: '000110001',
+  5: '100110000',
+  6: '001110000',
+  7: '000100101',
+  8: '100100100',
+  9: '001100100',
+  A: '100001001',
+  B: '001001001',
+  C: '101001000',
+  D: '000011001',
+  E: '100011000',
+  F: '001011000',
+  G: '000001101',
+  H: '100001100',
+  I: '001001100',
+  J: '000011100',
+  K: '100000011',
+  L: '001000011',
+  M: '101000010',
+  N: '000010011',
+  O: '100010010',
+  P: '001010010',
+  Q: '000000111',
+  R: '100000110',
+  S: '001000110',
+  T: '000010110',
+  U: '110000001',
+  V: '011000001',
+  W: '111000000',
+  X: '010010001',
+  Y: '110010000',
+  Z: '011010000',
+  '-': '010000101',
+  '.': '110000100',
+  ' ': '011000100',
+  $: '010101000',
+  '/': '010100010',
+  '+': '010001010',
+  '%': '000101010',
+  '*': '010010100',
+};
+const ITF_PATTERNS = [
+  '00110',
+  '10001',
+  '01001',
+  '11000',
+  '00101',
+  '10100',
+  '01100',
+  '00011',
+  '10010',
+  '01010',
+];
+
 /** Light margins either side of the bars, in modules, as the app draws them. */
 export const QUIET_ZONE = {
   EAN13: { left: 11, right: 7 },
   EAN8: { left: 7, right: 7 },
   UPC: { left: 9, right: 9 },
   CODE128: { left: 10, right: 10 },
+  CODE39: { left: 10, right: 10 },
+  ITF14: { left: 10, right: 10 },
 };
 
 /** GS1's smallest X-dimension for EAN/UPC at the point of sale (80% magnification). */
@@ -64,6 +126,7 @@ const GTIN = {
   EAN13: { name: 'EAN-13', dataLength: 12 },
   EAN8: { name: 'EAN-8', dataLength: 7 },
   UPC: { name: 'UPC-A', dataLength: 11 },
+  ITF14: { name: 'ITF-14', dataLength: 13 },
 };
 
 function checkDigit(data) {
@@ -164,6 +227,42 @@ function code128Bits(value) {
   return bits;
 }
 
+function code39Bits(value) {
+  const upper = value.toUpperCase();
+  if (upper.length === 0) throw new Error('Code 39 value is empty.');
+  for (const ch of upper) {
+    if (!CODE39_CHARS.includes(ch)) {
+      throw new Error(
+        `Code 39 supports 0-9, A-Z, space and -.$/+% only; "${ch}" is not encodable.`,
+      );
+    }
+  }
+  const chars = `*${upper}*`;
+  let bits = '';
+  for (let c = 0; c < chars.length; c += 1) {
+    if (c > 0) bits += '0';
+    const pattern = CODE39_PATTERNS[chars[c]];
+    for (let i = 0; i < 9; i += 1) {
+      bits += (i % 2 === 0 ? '1' : '0').repeat(pattern[i] === '1' ? 2 : 1);
+    }
+  }
+  return { bits, text: upper };
+}
+
+function itf14Bits(digits14) {
+  let bits = '1010';
+  for (let pair = 0; pair < 7; pair += 1) {
+    const barPattern = ITF_PATTERNS[digits14.charCodeAt(pair * 2) - 48];
+    const spacePattern = ITF_PATTERNS[digits14.charCodeAt(pair * 2 + 1) - 48];
+    for (let i = 0; i < 5; i += 1) {
+      bits += '1'.repeat(barPattern[i] === '1' ? 2 : 1);
+      bits += '0'.repeat(spacePattern[i] === '1' ? 2 : 1);
+    }
+  }
+  bits += '1101';
+  return bits;
+}
+
 /**
  * The modules of `value` in `symbology` ('1' a bar, '0' a space) and the
  * digits printed under it. Throws, with the app's reason, on a value the app
@@ -185,8 +284,14 @@ export function encodeBarcode(value, symbology) {
     }
     case 'CODE128':
       return { bits: code128Bits(value), text: value };
+    case 'CODE39':
+      return code39Bits(value);
+    case 'ITF14': {
+      const digits = gtinDigits(value, GTIN.ITF14);
+      return { bits: itf14Bits(digits), text: digits };
+    }
     default:
-      throw new Error(`The template tools do not encode ${symbology} barcodes yet.`);
+      throw new Error(`Unsupported barcode symbology: ${symbology}.`);
   }
 }
 

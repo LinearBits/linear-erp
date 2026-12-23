@@ -171,4 +171,4 @@ def load_interactions_or_synthesize(
             user_col=user_col,
             item_col=item_col,
         )
-    raise DatabaseUnavailable("No interaction rows and synthetic fallback disabled")
+    raise _no_rows(ctx, "No interaction rows and synthetic fallback disabled")
