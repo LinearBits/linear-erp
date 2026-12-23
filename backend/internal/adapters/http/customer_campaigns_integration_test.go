@@ -5,6 +5,7 @@ package http_test
 import (
 	"bytes"
 	"encoding/json"
+	"fmt"
 	"io"
 	"mime/quotedprintable"
 	"net/http"
@@ -285,6 +286,23 @@ func TestCampaign_WaitsAndStops(t *testing.T) {
 	c.tick()
 	require.Len(t, c.server.Received(), before, "nothing leaves after the stop")
 	require.Equal(t, 3.0, c.number(`SELECT count(*) FROM customer_campaign_people WHERE campaign_id = $1 AND status = 'skipped' AND reason = 'The campaign was stopped.'`, next))
+}
+
+// Many mails settle at the same moment and each is counted.
+func TestCampaign_CountsEveryMail(t *testing.T) {
+	c := newCampaignApp(t)
+	c.ownMail(0)
+	for i := range 70 {
+		c.reader(fmt.Sprintf("Reader %d", i), fmt.Sprintf("reader%d@example.com", i), true)
+	}
+	id := c.campaign(nil)
+	c.boss("startCampaign", map[string]any{"campaign_id": id})
+	c.tick()
+	require.Equal(t, "sending|70|50|", c.state(id))
+	c.tick()
+	c.tick()
+	require.Equal(t, "sent|70|70|", c.state(id))
+	require.Equal(t, 70.0, c.number(`SELECT count(*) FROM customer_campaign_people WHERE campaign_id = $1 AND status = 'sent'`, id))
 }
 
 // Two cards of one person get one mail between them, whichever was written to.

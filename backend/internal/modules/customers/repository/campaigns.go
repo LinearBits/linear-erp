@@ -133,14 +133,16 @@ func (r *PostgresRepository) StopCampaign(ctx context.Context, id, reason string
 	return err
 }
 
-// FinishCampaign ends a campaign nobody is waiting for any more.
+// FinishCampaign ends a campaign nobody is waiting for any more. A queued mail
+// is settled within two days, so one that still says queued after four was
+// settled without a word to the campaign and does not hold it open.
 func (r *PostgresRepository) FinishCampaign(ctx context.Context, id string) error {
 	scope := tenant.FromContext(ctx)
 	_, err := db.Querier(ctx, r.Pool).Exec(ctx, `
 		UPDATE customer_campaigns c SET status = 'sent', finished_at = now(), waiting_for = '', updated_at = now(), version = version + 1
 		 WHERE c.tenant_id = $1 AND c.company_id = $2 AND c.id = $3 AND c.status = 'sending'
 		   AND NOT EXISTS (SELECT 1 FROM customer_campaign_people p WHERE p.tenant_id = c.tenant_id AND p.company_id = c.company_id
-		                    AND p.campaign_id = c.id AND p.status IN ('waiting', 'queued'))`, scope.TenantID, scope.CompanyID, id)
+		                    AND p.campaign_id = c.id AND (p.status = 'waiting' OR (p.status = 'queued' AND p.queued_at > now() - interval '4 days')))`, scope.TenantID, scope.CompanyID, id)
 	return err
 }
 
