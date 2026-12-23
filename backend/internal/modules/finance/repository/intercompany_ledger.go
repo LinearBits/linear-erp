@@ -54,6 +54,8 @@ func (r *PostgresRepository) IntercompanyLedger(ctx context.Context, tenantID, c
 					AND EXISTS (SELECT 1 FROM role WHERE role.account_id = tl.account_id AND role.symbol = 'accounts_payable'))
 			LEFT JOIN invoices i ON lower(j.reference_type) = 'invoice' AND i.tenant_id = j.tenant_id AND i.company_id = j.company_id AND i.id = j.reference_id
 			LEFT JOIN payments p ON lower(j.reference_type) = 'payment' AND p.tenant_id = j.tenant_id AND p.company_id = j.company_id AND p.id = j.reference_id
+				-- A deposit settles invoices a part at a time: each journal is its own amount.
+				AND COALESCE(j.dedupe_key, '') NOT LIKE 'deposit\_use%'
 			WHERE tl.tenant_id = $1::uuid AND tl.company_id = $2 AND tl.deleted_at IS NULL`+window+`
 		), trade AS (
 			SELECT partner.partner_company_id AS partner, CASE WHEN i.invoice_type IN ('sales', 'credit_note') THEN 'sales' ELSE 'purchases' END AS class,
