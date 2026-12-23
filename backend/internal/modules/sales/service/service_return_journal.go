@@ -111,7 +111,7 @@ func returnedServiceCharge(saleRow map[string]any, validated []plugincaps.Valida
 // "none".
 func (s *DefaultService) postReturnJournal(
 	ctx context.Context,
-	companyID, returnID, number, registerID string,
+	companyID, returnID, number, saleID, registerID string,
 	decimals int,
 	tax, serviceCharge float64,
 	tenders []returnRefundTender,
@@ -132,8 +132,9 @@ func (s *DefaultService) postReturnJournal(
 		ReferenceID:     returnID,
 		ReferenceNumber: number,
 		JournalType:     "return",
-		// The till that sold the goods, whose branch the income was booked to.
-		CostSource: plugincaps.CostSource{RegisterID: registerID},
+		// The branch the sale's income was booked to, else that of the till
+		// that sold the goods.
+		CostSource: plugincaps.CostSource{RegisterID: registerID, Follows: saleJournalKey(saleID)},
 	}
 	out, err := s.submitJournal(ctx, types.JournalSourceReturn, returnID, number, req, strict)
 	if err != nil {

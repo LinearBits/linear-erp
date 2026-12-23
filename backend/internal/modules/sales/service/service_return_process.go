@@ -358,7 +358,7 @@ func (s *DefaultService) ProcessReturn(ctx context.Context, req ProcessReturnReq
 		if err := s.persistReturnTaxEntries(txCtx, repo, tenantID, companyID, created, priorReturns, validation.TaxRefund); err != nil {
 			return err
 		}
-		journalStatus, err := s.postReturnJournal(txCtx, companyID, returnID, number, cmp.Or(crud.Stringify(saleRow["register_id"]), req.RegisterID), saleRowDecimals(saleRow), validation.TaxRefund, returnedServiceCharge(saleRow, validation.Items), tenders, restock, req.QueuedAt == nil)
+		journalStatus, err := s.postReturnJournal(txCtx, companyID, returnID, number, req.SaleID, cmp.Or(crud.Stringify(saleRow["register_id"]), req.RegisterID), saleRowDecimals(saleRow), validation.TaxRefund, returnedServiceCharge(saleRow, validation.Items), tenders, restock, req.QueuedAt == nil)
 		if err != nil {
 			return err
 		}
