@@ -239,6 +239,12 @@ func (h salesDocumentHooks) normalizeCreate(ctx context.Context, data map[string
 	if err := h.price(ctx, resolved.CompanyID, data); err != nil {
 		return err
 	}
+	if err := h.normalizeDepositAsk(ctx, resolved.CompanyID, data); err != nil {
+		return err
+	}
+	if h.doc.entity == entitySalesOrder {
+		data[fieldPaymentStatus] = "unpaid"
+	}
 	data["status"] = h.doc.initial
 	if h.doc.entity == entitySalesOrder && conv.AsString(data["order_date"]) == "" {
 		data["order_date"] = time.Now()
@@ -297,7 +303,8 @@ func (h salesDocumentHooks) normalizeUpdate(ctx context.Context, id string, patc
 	_, termsChange := patch[termsField]
 	touches := anyKey(patch, salesDocumentPricedFields)
 	references := h.doc.entity == entitySalesOrder && anyKey(patch, salesOrderReferenceFields)
-	if !touches && !statusChange && !termsChange && !references {
+	depositAsk := anyKey(patch, depositAskFields)
+	if !touches && !statusChange && !termsChange && !references && !depositAsk {
 		return nil
 	}
 	// Locked, as convertQuotation and invoiceSalesOrder lock it: a status
@@ -311,6 +318,9 @@ func (h salesDocumentHooks) normalizeUpdate(ctx context.Context, id string, patc
 	}
 	stored := locked[0]
 	current := conv.AsString(stored["status"])
+	if err := h.normalizeDepositAsk(ctx, conv.AsString(stored["company_id"]), patch); err != nil {
+		return err
+	}
 	if err := h.checkOrderReferences(ctx, conv.AsString(stored["tenant_id"]), conv.AsString(stored["company_id"]), stored, patch); err != nil {
 		return err
 	}
@@ -337,8 +347,13 @@ func (h salesDocumentHooks) normalizeUpdate(ctx context.Context, id string, patc
 			if h.confirm != nil {
 				return h.confirm(ctx, order, patch)
 			}
-		case h.doc.entity == entitySalesOrder && target == salesOrderCancelled:
-			return refuseCancellingAFulfilledOrder(ctx, h.port(), order)
+		case target == salesOrderCancelled:
+			if err := h.refuseWithDeposits(ctx, order, h.depositHeldMessage()); err != nil {
+				return err
+			}
+			if h.doc.entity == entitySalesOrder {
+				return refuseCancellingAFulfilledOrder(ctx, h.port(), order)
+			}
 		}
 		return nil
 	}
@@ -383,6 +398,11 @@ func (h salesDocumentHooks) normalizeUpdate(ctx context.Context, id string, patc
 			return err
 		}
 		patch["customer_name"] = name
+		if strings.TrimSpace(conv.AsString(customerID)) != conv.AsString(stored["customer_id"]) {
+			if err := h.refuseWithDeposits(ctx, stored, "A deposit of this customer is held for the "+h.doc.label()+". Refund it before you change the customer."); err != nil {
+				return err
+			}
+		}
 	}
 	merged := make(map[string]any, len(stored)+len(patch))
 	for k, v := range stored {
@@ -432,7 +452,7 @@ func (h salesDocumentHooks) beforeDelete(ctx context.Context, id string) error {
 	if h.doc.entity == entitySalesOrder && strings.TrimSpace(conv.AsString(stored["quotation_id"])) != "" {
 		return apperr.Validation("this sales order was converted from a quotation; cancel it instead of deleting it")
 	}
-	return nil
+	return h.refuseWithDeposits(ctx, stored, "A deposit is held for this "+h.doc.label()+". Refund it or keep it before you delete it.")
 }
 
 // nextSalesDocumentNumber allocates the document's number, e.g. QT-000042.

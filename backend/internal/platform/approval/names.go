@@ -15,6 +15,7 @@ var actionNames = map[string]string{
 	ActionResolveOfflineReturn: "Offline return",
 	ActionDiscardOfflineSale:   "Discarding an offline sale",
 	ActionCashRefund:           "Cash refund",
+	ActionRefundDeposit:        "Deposit refund",
 	ActionApplyDiscount:        "Discount",
 	ActionPettyCash:            "Petty cash",
 	ActionCashOut:              "Cash out",

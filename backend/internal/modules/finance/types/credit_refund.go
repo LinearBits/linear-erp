@@ -9,6 +9,13 @@ const (
 	PaymentTypeSupplierRefund = "supplier_refund"
 )
 
+// Money taken before the sale: what a customer paid for an order, a quotation
+// or a booking, and what was paid back of it.
+const (
+	PaymentTypeCustomerDeposit = "customer_deposit"
+	PaymentTypeDepositRefund   = "deposit_refund"
+)
+
 // CreditRefundAllocation is the part of a credit (an issued credit note or the
 // unapplied part of a payment) that a refund paid back. Amount is in the
 // credit's currency, which is the refund's.

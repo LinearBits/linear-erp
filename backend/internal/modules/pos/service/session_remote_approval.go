@@ -40,6 +40,7 @@ var remoteApprovalActions = map[string]struct{}{
 	approval.ActionDiscardOfflineSale:   {},
 	approval.ActionApplyDiscount:        {},
 	approval.ActionCashRefund:           {},
+	approval.ActionRefundDeposit:        {},
 	approval.ActionPettyCash:            {},
 	approval.ActionCashOut:              {},
 }

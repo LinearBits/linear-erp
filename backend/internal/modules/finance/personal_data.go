@@ -19,6 +19,14 @@ var personalData = []pluginkit.PersonalTable{
 		Document:      "paid_at",
 		Names:         []string{"customer_name"},
 		ClearWithName: []string{"bank_account"},
+		Blockers: []pluginkit.PersonalBlocker{
+			{
+				Where: `t.deleted_at IS NULL AND t.payment_type = 'customer_deposit' AND t.status = 'completed' AND t.amount > (
+					SELECT COALESCE(SUM(u.amount), 0) FROM deposit_uses u
+					WHERE u.tenant_id = t.tenant_id AND u.company_id = t.company_id AND u.deposit_id = t.id AND u.voided_at IS NULL)`,
+				Reason: "Deposits still held: %d. Use, refund or keep them first.",
+			},
+		},
 	},
 	{
 		Table: "transaction_ledgers", Of: pluginkit.PersonEmployee, Label: "Ledger lines from the till",

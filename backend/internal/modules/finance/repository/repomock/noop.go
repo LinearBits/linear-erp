@@ -12,6 +12,7 @@ type NoOp struct {
 	bankNoOp
 	costCentersNoOp
 	collectionNoticesNoOp
+	depositsNoOp
 }
 
 func (r NoOp) CompanyBaseCurrency(_ context.Context, _, _ string) (string, error) {

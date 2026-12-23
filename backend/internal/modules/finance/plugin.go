@@ -18,6 +18,9 @@ var financeManifest = pluginkit.New("finance").
 		pluginkit.Capability(plugincaps.CapCurrencyExchange),
 		pluginkit.Capability(plugincaps.CapFinanceLookup),
 		pluginkit.Capability(plugincaps.CapFinanceReceivables),
+		// Money taken before the sale, held for the document it was paid for.
+		pluginkit.Capability(plugincaps.CapDepositHolding),
+		pluginkit.Capability(plugincaps.CapOrderDeposits),
 		pluginkit.Capability(plugincaps.CapFinanceDocuments),
 		// The units an issued invoice moved, when they were named afterwards.
 		pluginkit.Capability(plugincaps.CapInvoiceUnits),

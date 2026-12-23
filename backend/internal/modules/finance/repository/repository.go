@@ -109,6 +109,7 @@ type FinanceRepository interface {
 	CreditRefundAllocationsOf(ctx context.Context, tenantID, companyID, refundID string) ([]financetypes.CreditRefundAllocation, error)
 	VoidCreditRefundAllocations(ctx context.Context, tenantID, companyID, refundID string) ([]financetypes.CreditRefundAllocation, error)
 	RefundablePaymentIDs(ctx context.Context, tenantID, companyID, side, partyID string) ([]string, error)
+	DepositRepository
 	// CustomerStatementReturnIDs are the returns credited to the customer's
 	// invoices; CustomerStatementLines numbers their moves from returnNumbers.
 	CustomerStatementReturnIDs(ctx context.Context, tenantID, companyID, customerID string) ([]string, error)
