@@ -235,13 +235,23 @@ func TestEraseWorkspaceRows_RefusesAWorkspaceThatIsNotDue(t *testing.T) {
 	require.ErrorContains(t, erase("brands"), refused, "a workspace on hold")
 	set(`UPDATE workspace_deletions SET on_hold = false, erase_after = now() + interval '1 hour' WHERE tenant_id = $1`)
 	require.ErrorContains(t, erase("brands"), refused, "a workspace that can still be restored")
+	conn, err := db.Acquire(ctx)
+	require.NoError(t, err)
+	defer conn.Release()
+	defer func() { _, _ = conn.Exec(context.Background(), `DROP TABLE IF EXISTS pg_temp.workspace_deletions`) }()
+	_, err = conn.Exec(ctx, `CREATE TEMP TABLE workspace_deletions AS SELECT gen_random_uuid() AS tenant_id, 'erasing'::text AS status, false AS on_hold, now() - interval '1 hour' AS erase_after`)
+	require.NoError(t, err)
+	_, err = conn.Exec(ctx, `UPDATE pg_temp.workspace_deletions SET tenant_id = $1`, tenantID)
+	require.NoError(t, err)
+	_, err = conn.Exec(ctx, `SELECT erase_workspace_rows($1, '{brands}', 10)`, tenantID)
+	require.ErrorContains(t, err, refused, "a session cannot put a table of its own in front of the record")
 	set(`UPDATE workspace_deletions SET erase_after = now() - interval '1 hour' WHERE tenant_id = $1`)
 	for _, name := range []string{"tenants", "workspace_deletions", "profiles", "interview_sessions", "schema_migrations", "companies; DROP TABLE x"} {
 		require.ErrorContains(t, erase(name), "does not hold the rows of a workspace", name)
 	}
 	require.NoError(t, erase("brands"))
 
-	_, err := db.Exec(ctx, `UPDATE workspace_deletions SET erase_after = deleted_at + interval '6 days' WHERE tenant_id = $1`, tenantID)
+	_, err = db.Exec(ctx, `UPDATE workspace_deletions SET erase_after = deleted_at + interval '6 days' WHERE tenant_id = $1`, tenantID)
 	require.ErrorContains(t, err, "workspace_deletions_grace_check")
 }
 
