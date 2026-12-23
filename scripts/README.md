@@ -10,7 +10,7 @@ The web architecture check, the database test runner and the generators. Run the
 | `integration-tests.mjs` | `make backend-test-database` | Runs the Go tests that need PostgreSQL, whole or in shards, and fails when one skips because it found no database |
 | `integrationTests.lib.mjs` | Read by `integration-tests.mjs` | How packages are split into shards and which skips count. Tested by `integrationTests.test.mjs` |
 | `generators/build-erp-packs.mjs` | `node scripts/generators/build-erp-packs.mjs` | Writes the industry pack and Egypt locale data that the Go build and seeds embed |
-| `generators/build-erp-fields.mjs` | `node scripts/generators/build-erp-fields.mjs` | Splits list filter and sort metadata into one file per suite |
+| `generators/build-erp-fields.mjs` | `node scripts/generators/build-erp-fields.mjs` | Splits list filter and sort metadata into one file per suite, and lists the business functions for the API reference |
 | `generators/build-erp-menu.mjs` | `make menu` | Writes the sidebar and launcher data from the module manifests |
 
 ## Architecture check
@@ -38,7 +38,7 @@ This runs all three generators in check mode and fails when an output is out of 
 | Generator | Reads | Writes | Also needs |
 | --- | --- | --- | --- |
 | `build-erp-packs.mjs` | `addons/industry-packs/src`, `addons/locale-egypt/src` | `backend/internal/platform/industrypacks/packs.json`, `backend/internal/platform/localepack/egypt.json` and the matching seed files | Nothing |
-| `build-erp-fields.mjs` | `backend/docs/openapi-metadata.json` | `web/apps/erp/kit/fields/<suite>.generated.ts` | Prettier from the host's npm packages |
+| `build-erp-fields.mjs` | `backend/docs/openapi-metadata.json` | `web/apps/erp/kit/fields/<suite>.generated.ts`, `web/modules/workspace/knowledge/apiFunctions.generated.ts` | Prettier from the host's npm packages |
 | `build-erp-menu.mjs` | `web/modules/*/*/module.ts` | `web/apps/erp/shell/menu/<suite>.generated.ts` | The host's npm packages, because it runs through the host's `vite-node` |
 
 [Generated files](../docs/DEVELOPMENT.md#generated-files) says when to run each one.

@@ -55,6 +55,7 @@ export function DepositsWaiting({ onChanged }: { readonly onChanged: () => void 
               <li key={String(record.id)}>
                 <button
                   type="button"
+                  tabIndex={0}
                   onClick={() => setOpen(record)}
                   className={cn(
                     focusRing,

@@ -437,7 +437,7 @@ Do not edit these by hand. Change the source, then run the generator.
 | Output | Source | Command |
 | --- | --- | --- |
 | `backend/internal/platform/localepack/egypt.json`, `backend/internal/platform/industrypacks/packs.json` and the matching seed files | `addons/*/src` | `node scripts/generators/build-erp-packs.mjs` |
-| `web/apps/erp/kit/fields/<suite>.generated.ts` | `backend/docs/openapi-metadata.json` | `node scripts/generators/build-erp-fields.mjs` |
+| `web/apps/erp/kit/fields/<suite>.generated.ts`, `web/modules/workspace/knowledge/apiFunctions.generated.ts` | `backend/docs/openapi-metadata.json` | `node scripts/generators/build-erp-fields.mjs` |
 | `web/apps/erp/shell/menu/<suite>.generated.ts` | Every `web/modules/*/*/module.ts` | `make menu` |
 | `backend/docs/openapi-metadata.json` | Backend manifests | `GOWORK=off go -C backend run ./cmd/openapi metadata` |
 | `backend/internal/modules/allimports` | Module directories | `GOWORK=off go -C backend run ./tools/gen-allimports` |

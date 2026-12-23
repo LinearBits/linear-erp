@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { Equal, PackagePlus, ScanLine } from 'lucide-react';
+import { Equal, PackagePlusIcon, ScanLine } from 'lucide-react';
 import { Btn, chromeText, cn, EmptyState, INPUT_CLS, Meter } from '@linearbits/sdk/ui';
 import { countOf, formatCount, formatQuantity } from '@erp/kit/format';
 import { StatTile } from '@erp/components/charts/StatParts';
@@ -305,7 +305,7 @@ export function CountSheetToolbar({
           <Btn
             variant="ghost"
             size="sm"
-            icon={<PackagePlus className="size-3.5" />}
+            icon={<PackagePlusIcon className="size-3.5" />}
             onClick={onAddItem}
           >
             Add a found item

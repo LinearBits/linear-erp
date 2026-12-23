@@ -5,8 +5,8 @@ import {
   CheckCircle2,
   ClipboardCheck,
   EyeOff,
-  ListChecks,
-  Undo2,
+  ListChecksIcon,
+  Undo2Icon,
   XCircle,
 } from 'lucide-react';
 import {
@@ -253,7 +253,11 @@ export default function CountReviewPage() {
             </Btn>
           )}
           {counting && can('stockcount:create') && (
-            <ButtonLink to={sheetPath} variant="primary" icon={<ListChecks className="size-3.5" />}>
+            <ButtonLink
+              to={sheetPath}
+              variant="primary"
+              icon={<ListChecksIcon className="size-3.5" />}
+            >
               Continue counting
             </ButtonLink>
           )}
@@ -262,7 +266,7 @@ export default function CountReviewPage() {
               variant="ghost"
               size="sm"
               disabled={busy}
-              icon={<Undo2 className="size-3.5" />}
+              icon={<Undo2Icon className="size-3.5" />}
               onClick={() => setConfirm('reopen')}
             >
               Send back to counting

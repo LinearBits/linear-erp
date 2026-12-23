@@ -1,5 +1,5 @@
 import { useId, useMemo, useState, type FormEvent } from 'react';
-import { Plus, Split } from 'lucide-react';
+import { PlusIcon, SplitIcon } from 'lucide-react';
 import {
   Btn,
   Chip,
@@ -159,7 +159,7 @@ export function PermissionPairs() {
   return (
     <ErpSection
       title="Kept apart"
-      icon={Split}
+      icon={SplitIcon}
       description="Two things one person should not do alone. Giving somebody both only warns; nothing is blocked."
       landmark
       actions={
@@ -167,7 +167,7 @@ export function PermissionPairs() {
           <Btn
             size="sm"
             variant="quiet"
-            icon={<Plus className="size-3.5" />}
+            icon={<PlusIcon className="size-3.5" />}
             onClick={() => setAdding(true)}
           >
             Add a pair

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Plus, X } from 'lucide-react';
+import { PlusIcon, XIcon } from 'lucide-react';
 import { Btn, chromeText, cn, Field, INPUT_CLS, Skeleton, TextInput } from '@linearbits/sdk/ui';
 import { countOf, formatDate, formatQuantity } from '@erp/kit/format';
 import { useErpResource } from '@erp-platform/api/useErpResource';
@@ -130,7 +130,7 @@ function SerialsFound({
                   variant="quiet"
                   size="xs"
                   aria-label={`Remove ${serial}`}
-                  icon={<X className="size-3" />}
+                  icon={<XIcon className="size-3" />}
                   onClick={() => change(found.filter((s) => s !== serial))}
                 />
               </li>
@@ -303,7 +303,7 @@ function BatchesFound({
         variant="ghost"
         size="sm"
         className="w-fit"
-        icon={<Plus className="size-3.5" />}
+        icon={<PlusIcon className="size-3.5" />}
         onClick={() =>
           setAdded((all) => [
             ...all,

@@ -1,5 +1,5 @@
 import { useId, useState, type FormEvent } from 'react';
-import { ClipboardCheck, History } from 'lucide-react';
+import { ClipboardCheckIcon, HistoryIcon } from 'lucide-react';
 import { Btn, chromeText, cn, Field, Skeleton, TextArea, useToast } from '@linearbits/sdk/ui';
 import { formatCount } from '@erp/kit/format';
 import { callErpFunction } from '@erp-platform/api/client';
@@ -78,7 +78,7 @@ export function SignOffSheet({
             form={formId}
             variant="primary"
             loading={busy}
-            icon={<ClipboardCheck className="size-3.5" />}
+            icon={<ClipboardCheckIcon className="size-3.5" />}
           >
             Sign off
           </Btn>
@@ -197,7 +197,7 @@ export function SignedReviews({ reviews }: { readonly reviews: readonly SignedRe
   return (
     <ErpSection
       title="Signed off"
-      icon={History}
+      icon={HistoryIcon}
       description="Each keeps the list as it was that day."
       landmark
     >
@@ -222,7 +222,7 @@ export function SignedReviews({ reviews }: { readonly reviews: readonly SignedRe
         rowKey={(r) => r.id}
         onRowActivate={setOpen}
         empty={{
-          icon: <ClipboardCheck />,
+          icon: <ClipboardCheckIcon />,
           title: 'No review signed off yet',
           hint: 'Look through People, then sign the list off. Auditors ask for this once or twice a year.',
         }}

@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom';
-import { ReceiptText } from 'lucide-react';
+import { ReceiptTextIcon } from 'lucide-react';
 import { chromeText, cn, EmptyState, focusRing, Skeleton } from '@linearbits/sdk/ui';
 import { erpModulePath } from '@erp/erpPaths';
 import { dayMediumLabel } from '@erp/kit/days';
@@ -31,7 +31,7 @@ export function MemberPeriodsPanel({ memberId }: { readonly memberId: string }) 
     return (
       <EmptyState
         className="py-4"
-        icon={<ReceiptText />}
+        icon={<ReceiptTextIcon />}
         title="Nothing sold yet"
         hint="Renew this membership to bill its next period."
       />

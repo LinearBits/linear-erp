@@ -73,7 +73,7 @@ type Service struct {
 
 // New returns the service.
 func New(cfg config.Config, pool db.Pool, writer audit.Writer) *Service {
-	return &Service{pool: pool, box: secretbox.New(cfg.EncryptionKey, "company-mail"), audit: writer}
+	return &Service{pool: pool, box: secretbox.NewWithRotation(cfg.EncryptionKey, cfg.EncryptionKeysPrevious, "company-mail"), audit: writer}
 }
 
 type stored struct {

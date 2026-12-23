@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Globe, Merge, Pencil, UserRound } from 'lucide-react';
+import { GlobeIcon, MergeIcon, Pencil, UserRound } from 'lucide-react';
 import { Btn, Skeleton } from '@linearbits/sdk/ui';
 import { erpModulePath } from '@erp/erpPaths';
 import { pickRecordLabel } from '@erp/kit/entity';
@@ -235,7 +235,7 @@ function Profile({ id }: { readonly id: string }) {
           {record && open && can('customers:archive') && (
             <Btn
               variant="quiet"
-              icon={<Merge className="size-3.5" />}
+              icon={<MergeIcon className="size-3.5" />}
               onClick={() => setMerging(true)}
             >
               Merge
@@ -247,7 +247,7 @@ function Profile({ id }: { readonly id: string }) {
               <ButtonLink
                 variant="quiet"
                 to={`${erpModulePath('customers', 'portal')}?id=${encodeURIComponent(id)}`}
-                icon={<Globe className="size-3.5" />}
+                icon={<GlobeIcon className="size-3.5" />}
               >
                 Their page
               </ButtonLink>

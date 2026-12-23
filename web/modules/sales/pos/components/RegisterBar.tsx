@@ -11,7 +11,7 @@ import {
   Menu,
   Minimize2,
   MonitorSmartphone,
-  PackageCheck,
+  PackageCheckIcon,
   Plus,
   ReceiptText,
   RotateCcw,
@@ -243,7 +243,7 @@ export function RegisterBar({
           {
             key: 'orders',
             label: 'Deposits and layaways',
-            icon: <PackageCheck className={icon} />,
+            icon: <PackageCheckIcon className={icon} />,
             run: onOrders,
           },
         ]

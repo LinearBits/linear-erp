@@ -37,6 +37,8 @@ export interface SharedDocument {
   readonly facts?: readonly { readonly label: string; readonly value: string }[];
   readonly lines: SharedTable;
   readonly totals?: readonly SharedTotal[];
+  /** The text of the invoice's QR code. */
+  readonly qr?: string;
   readonly after?: readonly SharedTable[];
   readonly sections?: readonly { readonly title: string; readonly text: string }[];
   readonly footer?: string;

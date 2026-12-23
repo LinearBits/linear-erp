@@ -35,7 +35,7 @@ type Document struct {
 	Lines   Table   `json:"lines"`
 	Totals  []Total `json:"totals,omitempty"`
 	// QR is the text of the code beside the totals (QRText); blank prints none.
-	QR string
+	QR string `json:"qr,omitempty"`
 	// After are tables below the totals (a statement's ageing).
 	After    []Table   `json:"after,omitempty"`
 	Sections []Section `json:"sections,omitempty"`

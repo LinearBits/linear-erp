@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { PackageCheck, Search } from 'lucide-react';
+import { PackageCheckIcon, SearchIcon } from 'lucide-react';
 import {
   Btn,
   chromeText,
@@ -30,6 +30,7 @@ function OrderRow({ row, onPick }: { readonly row: TillOrderRow; readonly onPick
     <li>
       <button
         type="button"
+        tabIndex={0}
         onClick={onPick}
         className={cn(
           focusRing,
@@ -131,7 +132,7 @@ export function TillOrdersSheet({
                 }}
               />
             </Field>
-            <Btn variant="primary" type="submit" icon={<Search className="size-3.5" />}>
+            <Btn variant="primary" type="submit" icon={<SearchIcon className="size-3.5" />}>
               Find
             </Btn>
           </form>
@@ -153,7 +154,7 @@ export function TillOrdersSheet({
           ) : rows.length === 0 ? (
             <EmptyState
               className="py-6"
-              icon={<PackageCheck />}
+              icon={<PackageCheckIcon />}
               title={query ? 'No open order matches' : 'Nothing is waiting'}
               hint={
                 query

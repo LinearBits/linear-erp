@@ -1,6 +1,6 @@
 import { useMemo, useRef, useState, type ReactNode } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { Inbox, LayoutList, ListFilter, PanelRight, Rows3, UserCheck } from 'lucide-react';
+import { Inbox, LayoutList, ListFilter, PanelRight, Rows3, UserCheckIcon } from 'lucide-react';
 import { Btn, chromeText, cn, Skeleton, useToast } from '@linearbits/sdk/ui';
 import { erpModulePath } from '@erp/erpPaths';
 import { formatDateTime, showingOf } from '@erp/kit/format';
@@ -277,7 +277,7 @@ export default function ApprovalsInboxPage() {
           {canApprove && (
             <Btn
               variant="quiet"
-              icon={<UserCheck className="size-3.5" />}
+              icon={<UserCheckIcon className="size-3.5" />}
               onClick={() => setStandInParam('open')}
             >
               Stand-ins

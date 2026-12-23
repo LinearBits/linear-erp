@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { ClipboardCheck, CloudOff } from 'lucide-react';
+import { ClipboardCheck, CloudOffIcon } from 'lucide-react';
 import { Btn, chromeText, cn, Field, TextArea } from '@linearbits/sdk/ui';
 import { countOf } from '@erp/kit/format';
 import { ErpFormError } from '@erp/components/ErpFormError';
@@ -28,7 +28,7 @@ export function SavedNote({
     <p role="status" className={cn(chromeText.xs, 'flex flex-wrap items-center gap-2 text-ink3')}>
       {problem && waiting > 0 ? (
         <>
-          <CloudOff aria-hidden="true" className="size-3.5 text-warn" />
+          <CloudOffIcon aria-hidden="true" className="size-3.5 text-warn" />
           <span className="text-warn">
             {problem.passing
               ? `${countOf(waiting, 'count')} not saved yet. Trying again by itself; keep this page open.`

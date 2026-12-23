@@ -13,6 +13,13 @@ var customerRecords = []pluginkit.CustomerRecords{
 	{Table: "customer_contacts", Label: "People to speak to"},
 	{Table: "customer_enquiries", Label: "Enquiries"},
 	{
+		// A link already mailed to the other card's address must not open this
+		// one's records: whoever has it asks for a new one.
+		Table: "customer_page_visits",
+		Before: []string{`UPDATE customer_page_visits v SET ended_at = COALESCE(v.ended_at, now()), link_expires_at = LEAST(v.link_expires_at, now())
+			WHERE v.tenant_id = @tenant AND v.customer_id = @joined`},
+	},
+	{
 		Table: "customer_segment_members", Label: "Segments",
 		Before: []string{`DELETE FROM customer_segment_members m WHERE m.tenant_id = @tenant AND m.customer_id = @joined
 			AND EXISTS (SELECT 1 FROM customer_segment_members k WHERE k.tenant_id = @tenant AND k.segment_id = m.segment_id AND k.customer_id = @keep)`},

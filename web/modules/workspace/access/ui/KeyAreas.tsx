@@ -107,6 +107,7 @@ export function KeyAreas({
                 )}
                 <button
                   type="button"
+                  tabIndex={0}
                   onClick={() => {
                     const next = { ...choice };
                     delete next[resource];

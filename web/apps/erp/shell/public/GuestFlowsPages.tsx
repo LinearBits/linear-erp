@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { ArrowRight, MailCheck, UserPlus, UserRound } from 'lucide-react';
+import { ArrowRight, MailCheck, UserPlus, UserRoundIcon } from 'lucide-react';
 import { Btn, chromeText, cn, Notice, Skeleton, useToast } from '@linearbits/sdk/ui';
 import { useAuthOptional } from '@/platform/session/authContext';
 import { openAuthDialog } from '@/platform/session/authDialogStore';
@@ -302,7 +302,7 @@ export function PublicCustomerSignupPage() {
 
 function CustomerNeedsNoAccount() {
   return (
-    <GuestAccessPanel icon={UserRound} label="Customers" title="You need no account">
+    <GuestAccessPanel icon={UserRoundIcon} label="Customers" title="You need no account">
       <p className={cn(chromeText.sm, 'mt-4 text-ink2')}>
         Ask the business for the address of its customer page. Type your email address there, and it
         emails you a link to your own invoices, orders, purchases, points and support requests. The

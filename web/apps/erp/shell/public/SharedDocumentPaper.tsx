@@ -1,4 +1,5 @@
 import { forwardRef, type CSSProperties } from 'react';
+import { QrSvg } from '@erp/components/QrSvg';
 import type {
   SharedDocument,
   SharedParty,
@@ -56,7 +57,8 @@ const S = {
   },
   td: { padding: '7px 6px', borderBottom: `1px solid ${RULE}`, verticalAlign: 'top' },
   number: { textAlign: 'end', fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap' },
-  totals: { width: 'min(100%, 20rem)', margin: '14px 0 0', marginInlineStart: 'auto' },
+  sums: { display: 'flex', flexWrap: 'wrap', alignItems: 'flex-start', gap: 16, marginTop: 14 },
+  totals: { width: 'min(100%, 20rem)', margin: 0, marginInlineStart: 'auto' },
   total: { display: 'flex', justifyContent: 'space-between', gap: 16, padding: '4px 6px' },
 } satisfies Record<string, CSSProperties>;
 
@@ -192,7 +194,14 @@ export const SharedDocumentPaper = forwardRef<HTMLElement, { readonly document: 
           </div>
         )}
         <Lines table={doc.lines} />
-        {totals.length > 0 && <Totals totals={totals} />}
+        {(doc.qr || totals.length > 0) && (
+          <div style={S.sums}>
+            {doc.qr && (
+              <QrSvg value={doc.qr} size={113} label="Seller, tax number, time, total and tax" />
+            )}
+            {totals.length > 0 && <Totals totals={totals} />}
+          </div>
+        )}
         {doc.after?.map((table, index) => (
           <Lines key={index} table={table} />
         ))}

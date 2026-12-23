@@ -1,10 +1,10 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
-  CalendarClock,
-  Globe,
-  Merge,
-  MessageCircleQuestion,
+  CalendarClockIcon,
+  GlobeIcon,
+  MergeIcon,
+  MessageCircleQuestionIcon,
   PieChart,
   Sparkles,
   Tags,
@@ -168,13 +168,13 @@ export default function CustomersHubPage() {
                     {
                       id: 'enquiries',
                       label: 'Enquiries',
-                      icon: MessageCircleQuestion,
+                      icon: MessageCircleQuestionIcon,
                       to: erpModulePath('customers', 'enquiries'),
                     },
                     {
                       id: 'follow-ups',
                       label: 'Follow-ups',
-                      icon: CalendarClock,
+                      icon: CalendarClockIcon,
                       to: erpModulePath('customers', 'follow-ups'),
                     },
                   ]
@@ -188,7 +188,7 @@ export default function CustomersHubPage() {
                     {
                       id: 'portal',
                       label: 'Customer page',
-                      icon: Globe,
+                      icon: GlobeIcon,
                       to: erpModulePath('customers', 'portal'),
                     },
                   ]
@@ -198,7 +198,7 @@ export default function CustomersHubPage() {
                     {
                       id: 'doubles',
                       label: 'Find duplicates',
-                      icon: Merge,
+                      icon: MergeIcon,
                       onClick: () => setDoubles(true),
                     },
                   ]

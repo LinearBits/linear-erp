@@ -1,5 +1,5 @@
 import { useEffect, useId, useState, type FormEvent } from 'react';
-import { UserCheck } from 'lucide-react';
+import { UserCheckIcon } from 'lucide-react';
 import {
   Btn,
   Chip,
@@ -303,7 +303,7 @@ export function StandInSheet({
               form={formId}
               variant="primary"
               loading={busy === 'save'}
-              icon={<UserCheck className="size-3.5" />}
+              icon={<UserCheckIcon className="size-3.5" />}
             >
               {draft.id ? 'Save' : 'Name the stand-in'}
             </Btn>
@@ -316,7 +316,7 @@ export function StandInSheet({
             <Btn
               variant="primary"
               disabled={!list || list.people.every((p) => !p.can_name_for)}
-              icon={<UserCheck className="size-3.5" />}
+              icon={<UserCheckIcon className="size-3.5" />}
               onClick={() => list && start(newDraft(list, userId))}
             >
               Name a stand-in

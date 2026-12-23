@@ -30,12 +30,15 @@ type app struct {
 	capability string
 	name       string
 	names      func(plugincaps.BillingLine) bool
+	// byProduct is an app that also fulfils a line which only has the product
+	// it sells under. The others are asked only for a line that names them.
+	byProduct bool
 }
 
 var apps = []app{
-	{plugincaps.CapTicketBilling, "Event Ticketing", func(l plugincaps.BillingLine) bool { return l.TicketTypeID != "" }},
-	{plugincaps.CapBookingBilling, "Appointment Bookings", func(l plugincaps.BillingLine) bool { return l.AppointmentID != "" }},
-	{plugincaps.CapMembershipBilling, "Member Management", func(l plugincaps.BillingLine) bool { return l.MembershipPeriodID != "" }},
+	{plugincaps.CapTicketBilling, "Event Ticketing", func(l plugincaps.BillingLine) bool { return l.TicketTypeID != "" }, true},
+	{plugincaps.CapBookingBilling, "Appointment Bookings", func(l plugincaps.BillingLine) bool { return l.AppointmentID != "" }, false},
+	{plugincaps.CapMembershipBilling, "Member Management", func(l plugincaps.BillingLine) bool { return l.MembershipPeriodID != "" }, false},
 }
 
 // ItemLines reads a document's stored items into billing lines, each with
@@ -68,16 +71,20 @@ func ItemLines(items any) ([]plugincaps.BillingLine, error) {
 	return out, nil
 }
 
-// Bill fulfils the tickets and bookings the source's lines sell.
+// Bill fulfils the tickets, bookings and memberships the source's lines sell.
 func Bill(ctx context.Context, reg pluginkit.ServiceRegistry, src plugincaps.BillingSource, lines []plugincaps.BillingLine) ([]plugincaps.BilledItem, error) {
 	if len(lines) == 0 {
 		return nil, nil
 	}
 	var out []plugincaps.BilledItem
 	for _, a := range apps {
+		named := names(lines, a)
+		if !named && !a.byProduct {
+			continue
+		}
 		port, err := pluginkit.Resolve[plugincaps.SourceBillingPort](ctx, reg, a.capability)
 		if errors.Is(err, plugincaps.ErrCapabilityUnavailable) {
-			if names(lines, a) {
+			if named {
 				return nil, appOff(src, a)
 			}
 			continue

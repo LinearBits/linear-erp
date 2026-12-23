@@ -1,6 +1,6 @@
 import { useRef, useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
-import { Ban, PackageX, ReceiptText } from 'lucide-react';
+import { Ban, PackageXIcon, ReceiptText } from 'lucide-react';
 import {
   Btn,
   chromeText,
@@ -272,7 +272,7 @@ export function ReceiptSheet({
             {returnable && (
               <ButtonLink
                 to={returnRequestPath({ sale: saleId })}
-                icon={<PackageX className="size-3.5" />}
+                icon={<PackageXIcon className="size-3.5" />}
               >
                 Ask for a return
               </ButtonLink>

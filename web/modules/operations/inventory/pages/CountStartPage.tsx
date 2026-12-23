@@ -1,6 +1,6 @@
 import { useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { ClipboardCheck, ListChecks, Play } from 'lucide-react';
+import { ClipboardCheckIcon, ListChecksIcon, PlayIcon } from 'lucide-react';
 import { Btn, chromeText, cn, Field, Skeleton, TextArea, TextInput } from '@linearbits/sdk/ui';
 import { erpModulePath } from '@erp/erpPaths';
 import { labelFields, pickRecordLabel } from '@erp/kit/entity';
@@ -113,14 +113,14 @@ export default function CountStartPage() {
 
   return (
     <ErpPage
-      icon={ClipboardCheck}
+      icon={ClipboardCheckIcon}
       eyebrow="Inventory"
       title="Count stock"
       description="Several people can count together. What each one counts is saved as they go."
       actions={
         <ButtonLink
           to={erpModulePath('inventory', 'counts')}
-          icon={<ListChecks className="size-3.5" />}
+          icon={<ListChecksIcon className="size-3.5" />}
         >
           Stock counts
         </ButtonLink>
@@ -257,7 +257,7 @@ export default function CountStartPage() {
                   type="submit"
                   variant="primary"
                   loading={starting}
-                  icon={<Play className="size-3.5" />}
+                  icon={<PlayIcon className="size-3.5" />}
                 >
                   Start counting
                 </Btn>

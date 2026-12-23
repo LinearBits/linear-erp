@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { DatabaseBackup, X } from 'lucide-react';
+import { DatabaseBackupIcon, XIcon } from 'lucide-react';
 import { Admonition, cn, focusRing } from '@linearbits/sdk/ui';
 import { useErpBootstrap } from '@erp/hooks/useErpSession';
 
@@ -19,7 +19,7 @@ export function ErpBackupNotice() {
       <Admonition
         type="warning"
         role="alert"
-        icon={<DatabaseBackup aria-hidden="true" className="size-3.5" />}
+        icon={<DatabaseBackupIcon aria-hidden="true" className="size-3.5" />}
         title={
           late.lastGoodAt
             ? `The last good backup of this shop is from ${new Date(late.lastGoodAt).toLocaleString()}.`
@@ -30,6 +30,7 @@ export function ErpBackupNotice() {
         actions={
           <button
             type="button"
+            tabIndex={0}
             aria-label="Hide the backup warning until the page is opened again"
             onClick={() => setHidden(true)}
             className={cn(
@@ -37,7 +38,7 @@ export function ErpBackupNotice() {
               'grid size-6 shrink-0 place-items-center rounded text-ink3 hover:bg-surface-200 hover:text-ink',
             )}
           >
-            <X aria-hidden="true" className="size-3.5" />
+            <XIcon aria-hidden="true" className="size-3.5" />
           </button>
         }
       />

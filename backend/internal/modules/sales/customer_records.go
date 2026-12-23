@@ -13,6 +13,12 @@ var customerRecords = []pluginkit.CustomerRecords{
 	{Table: "sales_deliveries", Label: "Deliveries"},
 	{Table: "recurring_invoices", Label: "Recurring invoices"},
 	{Table: "coupon_redemptions"},
+	{
+		// A statement's link names the customer twice.
+		Table: "document_share_links",
+		Where: "t.customer_id = @joined",
+		Set:   "customer_id = @keep, entity_id = CASE WHEN t.document = 'statement' THEN @keep ELSE t.entity_id END",
+	},
 	{Table: "sale_promotion_claims"},
 	{
 		Table: "parked_orders", Label: "Saved carts",

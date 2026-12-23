@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Check, KeyRound, ShieldAlert } from 'lucide-react';
+import { CheckIcon, KeyRoundIcon, ShieldAlertIcon } from 'lucide-react';
 import { Btn, Chip, chromeText, cn, Field, INPUT_CLS, useToast } from '@linearbits/sdk/ui';
 import { invalidateErpResources, useErpResource } from '@erp-platform/api/useErpResource';
 import { LoadFailed } from '@erp/components/HubParts';
@@ -23,7 +23,7 @@ const KEY = 'access:security:sign-in';
 function Warning({ children }: { readonly children: string }) {
   return (
     <p className={cn(chromeText.xs, 'flex items-start gap-1.5 text-warn')} role="status">
-      <ShieldAlert aria-hidden="true" className="mt-0.5 size-3.5 shrink-0" />
+      <ShieldAlertIcon aria-hidden="true" className="mt-0.5 size-3.5 shrink-0" />
       {children}
     </p>
   );
@@ -176,7 +176,7 @@ export function SignInRulesSection({ canEdit }: { readonly canEdit: boolean }) {
   return (
     <SettingsSection
       title="Sign-in rules"
-      icon={KeyRound}
+      icon={KeyRoundIcon}
       description="Which LinearBits sign-ins open this workspace, and how long they count."
       badge={
         rules.data && (
@@ -205,7 +205,7 @@ export function SignInRulesSection({ canEdit }: { readonly canEdit: boolean }) {
           <ul className={cn(chromeText.xs, 'm-0 flex list-none flex-col gap-1.5 p-0 text-ink3')}>
             {CHECKED.map((line) => (
               <li key={line} className="flex items-start gap-1.5">
-                <Check aria-hidden="true" className="mt-0.5 size-3.5 shrink-0" />
+                <CheckIcon aria-hidden="true" className="mt-0.5 size-3.5 shrink-0" />
                 {line}
               </li>
             ))}

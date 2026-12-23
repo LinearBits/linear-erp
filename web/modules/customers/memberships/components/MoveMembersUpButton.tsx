@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { TrendingUp } from 'lucide-react';
+import { TrendingUpIcon } from 'lucide-react';
 import { areBackendCodesEnabled } from '@linearbits/sdk';
 import { Btn, useToast } from '@linearbits/sdk/ui';
 import { countOf } from '@erp/kit/format';
@@ -55,7 +55,7 @@ export function MoveMembersUpButton({ tiersAskPoints }: { readonly tiersAskPoint
     <>
       <Btn
         variant="quiet"
-        icon={<TrendingUp aria-hidden="true" className="size-3.5" />}
+        icon={<TrendingUpIcon aria-hidden="true" className="size-3.5" />}
         onClick={() => setOpen(true)}
       >
         Move members up

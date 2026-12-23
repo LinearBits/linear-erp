@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { KeyRound } from 'lucide-react';
+import { KeyRoundIcon } from 'lucide-react';
 import { Admonition, Btn } from '@linearbits/sdk/ui';
 import { registerAccountSessionRefresh } from '@/lib/session/accountSession';
 import { openAuthDialog } from '@/platform/session/authDialogStore';
@@ -31,7 +31,7 @@ export function ErpSignInAgainNotice({ tenantId }: { readonly tenantId: string |
       <Admonition
         type="warning"
         role="alert"
-        icon={<KeyRound aria-hidden="true" className="size-3.5" />}
+        icon={<KeyRoundIcon aria-hidden="true" className="size-3.5" />}
         title="Sign in again to use this workspace"
         description={refusal.message}
         className="px-3 py-2"

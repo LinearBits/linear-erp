@@ -3,7 +3,7 @@ import {
   CalendarCheck,
   ChevronDown,
   Gift,
-  PackageCheck,
+  PackageCheckIcon,
   PauseCircle,
   Percent,
   Sparkles,
@@ -467,7 +467,7 @@ export function CartPanel({
           {onSetAside && (
             <OrderAction
               label="Set aside"
-              icon={<PackageCheck aria-hidden="true" className="size-4" />}
+              icon={<PackageCheckIcon aria-hidden="true" className="size-4" />}
               title="Hold these goods for a customer who pays for them in parts"
               disabled={empty}
               onClick={onSetAside}

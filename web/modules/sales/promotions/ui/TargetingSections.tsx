@@ -1,4 +1,4 @@
-import { Shapes, Target, Users } from 'lucide-react';
+import { ShapesIcon, Target, Users } from 'lucide-react';
 import { ErpSection } from '@erp/components/PageKit';
 import { Segments } from '@erp/components/Segments';
 import type { AppliesTo, RulesDraft } from '../lib/promotionRules';
@@ -95,7 +95,7 @@ export function TargetingSections({
 
       <ErpSection
         title="Customer segments"
-        icon={Shapes}
+        icon={ShapesIcon}
         count={draft.customerSegmentIds.length || undefined}
         description="Leave empty for every customer. With segments chosen, only customers in one of them get it, so the sale needs a customer."
         resetKeys={[draft]}

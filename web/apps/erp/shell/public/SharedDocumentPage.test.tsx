@@ -41,6 +41,7 @@ const invoice: SharedDocument = {
     { label: 'Paid', amount: 'EGP 100.00' },
     { label: 'Balance due', amount: 'EGP 400.00', strong: true },
   ],
+  qr: 'AQtOaWxlIEJhcmJlcg==',
   pay: { amount: 'EGP 400.00', instructions: 'Bank of Nile\nIBAN EG12' },
 } as SharedDocument;
 
@@ -65,6 +66,7 @@ it('shows an invoice with what is due and how to pay it, to print or download', 
   expect(api.fetchSharedDocument.mock.calls[0]?.[0]).toBe('secret-token');
   expect(document.title).toBe('Invoice INV-7 · Nile Barber');
   expect(screen.getByText('How to pay EGP 400.00')).toBeTruthy();
+  expect(screen.getByRole('img', { name: /tax number/ })).toBeTruthy();
   expect(screen.getByText(/IBAN EG12/)).toBeTruthy();
   expect(screen.queryByRole('button', { name: 'Accept quotation' })).toBeNull();
   fireEvent.click(screen.getByRole('button', { name: 'Print' }));

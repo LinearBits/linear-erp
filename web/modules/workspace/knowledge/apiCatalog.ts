@@ -551,6 +551,5 @@ export const API_ENTITIES: readonly string[] = [
   'workflowtemplate',
 ];
 
-export { API_FUNCTIONS } from './apiFunctions';
+export { API_FUNCTIONS, API_READ_ONLY_FUNCTIONS } from './apiFunctions.generated';
 export { API_READ_ONLY_ENTITIES } from './apiReadOnlyEntities';
-export { API_READ_ONLY_FUNCTIONS } from './apiReadOnlyFunctions';

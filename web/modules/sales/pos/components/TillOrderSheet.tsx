@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { ArrowLeft, Printer } from 'lucide-react';
+import { ArrowLeftIcon, PrinterIcon } from 'lucide-react';
 import { Btn, chromeText, cn, Skeleton, useToast } from '@linearbits/sdk/ui';
 import { dayMediumLabel } from '@erp/kit/days';
 import type { ErpRecord } from '@erp/kit/entity';
@@ -150,7 +150,7 @@ export function TillOrderSheet({
         <>
           <Btn
             variant="quiet"
-            icon={<ArrowLeft className="size-3.5 rtl:-scale-x-100" />}
+            icon={<ArrowLeftIcon className="size-3.5 rtl:-scale-x-100" />}
             onClick={onBack}
           >
             All orders
@@ -252,7 +252,7 @@ export function TillOrderSheet({
           <div className="flex flex-wrap gap-2">
             <Btn
               size="sm"
-              icon={<Printer className="size-3.5" />}
+              icon={<PrinterIcon className="size-3.5" />}
               loading={printing}
               onClick={() => void print(data)}
             >

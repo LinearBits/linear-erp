@@ -55,6 +55,7 @@ export function CancellationsWaiting({ onChanged }: { readonly onChanged: () => 
               <li key={String(record.id)}>
                 <button
                   type="button"
+                  tabIndex={0}
                   onClick={() => setOpen(record)}
                   className={cn(
                     focusRing,

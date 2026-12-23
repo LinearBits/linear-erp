@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import {
-  ArrowLeft,
+  ArrowLeftIcon,
   CoinsIcon,
   LinkIcon,
   PackageCheckIcon,
@@ -235,7 +235,7 @@ export default function ReturnRequestPage() {
             'inline-flex w-fit items-center gap-1 rounded text-ink3 hover:text-ink',
           )}
         >
-          <ArrowLeft aria-hidden="true" className="size-3.5 rtl:-scale-x-100" />
+          <ArrowLeftIcon aria-hidden="true" className="size-3.5 rtl:-scale-x-100" />
           RMA requests
         </Link>
         {error && <ErpFormError>{error}</ErpFormError>}

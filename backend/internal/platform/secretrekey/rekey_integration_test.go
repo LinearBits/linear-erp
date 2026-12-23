@@ -40,7 +40,7 @@ func seedShop(ctx context.Context, t *testing.T, pool *pgxpool.Pool, key []byte,
 	t.Cleanup(func() {
 		for _, table := range []string{
 			"employees", "workflow_executions", "workflows", "workflow_secrets", "webhook_delivery_queue", "webhooks",
-			"user_preferences", "users", "companies",
+			"user_preferences", "company_mail_accounts", "users", "companies",
 		} {
 			_, _ = pool.Exec(context.Background(), `DELETE FROM `+table+` WHERE tenant_id = $1`, s.tenant)
 		}
@@ -61,6 +61,8 @@ func seedShop(ctx context.Context, t *testing.T, pool *pgxpool.Pool, key []byte,
 	exec(`INSERT INTO users (id, tenant_id, email, password_hash) VALUES ($1, $2, $3, 'x')`, s.user, s.tenant, s.user+"@example.test")
 	exec(`INSERT INTO user_preferences (tenant_id, user_id, security_settings) VALUES ($1, $2, jsonb_build_object('two_factor_enabled', true, 'totp_secret', $3::text, 'totp_secret_pending', $4::text, 'totp_last_step', 7))`,
 		s.tenant, s.user, seal("mfa-secrets", s.user, "seed"), seal("mfa-secrets", s.user, "pending"))
+	exec(`INSERT INTO company_mail_accounts (id, tenant_id, company_id, host, port, username, password_sealed, from_address) VALUES ($1, $2, $3, 'mail.example.test', 587, 'shop', $4, 'shop@example.test')`,
+		"cm-"+s.user, s.tenant, s.company, seal("company-mail", s.company, "mail"))
 	exec(`INSERT INTO webhooks (id, tenant_id, company_id, url, secret, events) VALUES ($1, $2, $3, 'https://example.test', $4, '["*"]')`,
 		"wh-"+s.user, s.tenant, s.company, seal("webhook-secrets", "", "hook"))
 	exec(`INSERT INTO webhook_delivery_queue (id, webhook_id, tenant_id, company_id, event, url, secret, payload) VALUES ($1, $2, $3, $4, 'sale.created', 'https://example.test', $5, '{}')`,
@@ -90,6 +92,7 @@ func (s shop) opens(ctx context.Context, t *testing.T, pool *pgxpool.Pool, key [
 		"oidc":       {"workspace-secrets", s.tenant, `SELECT oidc_client_secret_enc FROM tenants WHERE id = $1::uuid`, s.tenant},
 		"seed":       {"mfa-secrets", s.user, `SELECT security_settings->>'totp_secret' FROM user_preferences WHERE user_id = $1`, s.user},
 		"pending":    {"mfa-secrets", s.user, `SELECT security_settings->>'totp_secret_pending' FROM user_preferences WHERE user_id = $1`, s.user},
+		"mail":       {"company-mail", s.company, `SELECT password_sealed FROM company_mail_accounts WHERE id = 'cm-' || $1`, s.user},
 		"hook":       {"webhook-secrets", "", `SELECT secret FROM webhooks WHERE id = 'wh-' || $1`, s.user},
 		"credential": {"workflow-secrets", s.company, `SELECT encrypted_value FROM workflow_secrets WHERE id = 'ws-' || $1`, s.user},
 		`{"a":1}`:    {"workflow-secrets", s.company, `SELECT input_params->>'trigger' FROM workflow_executions WHERE id = 'we-' || $1`, s.user},
@@ -264,6 +267,7 @@ func TestEveryColumnForASealedValueIsATarget(t *testing.T) {
 		"workflow_integrations.encrypted_token":         "no code writes it",
 		"workflow_integrations.encrypted_refresh_token": "no code writes it",
 		"system_settings.is_encrypted":                  "a yes or no",
+		"ws_tickets.sealed":                             "sealed with the ticket itself, for under a minute",
 		"calendly_calendar_connections.credentials_enc": "sealed by the host with SECRETS_ENCRYPTION_KEY",
 		"calendly_calendar_oauth_states.verifier_enc":   "sealed by the host with SECRETS_ENCRYPTION_KEY",
 	}
@@ -272,7 +276,7 @@ func TestEveryColumnForASealedValueIsATarget(t *testing.T) {
 	}
 	rows, err := pool.Query(ctx, `SELECT table_name || '.' || column_name FROM information_schema.columns
 		WHERE table_schema IN ('kernel','commerce','supply','finance','people','crm_ops','analytics','automation')
-		  AND column_name ~ '(secret|encrypt|cipher|_enc$)' ORDER BY 1`)
+		  AND column_name ~ '(secret|encrypt|cipher|sealed|_enc$)' ORDER BY 1`)
 	require.NoError(t, err)
 	columns, err := pgx.CollectRows(rows, pgx.RowTo[string])
 	require.NoError(t, err)

@@ -1,5 +1,5 @@
 import { memo, type KeyboardEvent } from 'react';
-import { Equal, ListPlus, X } from 'lucide-react';
+import { EqualIcon, ListPlusIcon, XIcon } from 'lucide-react';
 import { Btn, Chip, chromeText, cn } from '@linearbits/sdk/ui';
 import { formatQuantity } from '@erp/kit/format';
 import { BinNote } from '@erp/components/BinNote';
@@ -152,7 +152,7 @@ export const CountLineRow = memo(function CountLineRow({
                   size="xs"
                   aria-label={`Take ${label} off the count`}
                   title="Take it off the count"
-                  icon={<X className="size-3" />}
+                  icon={<XIcon className="size-3" />}
                   onClick={() => actions.onRemove(line.key)}
                 />
               )}
@@ -172,7 +172,7 @@ export const CountLineRow = memo(function CountLineRow({
               size="sm"
               disabled={closed}
               aria-label={`${line.tracked === 'serial' ? 'Serial numbers' : 'Batches'} of ${label}`}
-              icon={<ListPlus className="size-3.5" />}
+              icon={<ListPlusIcon className="size-3.5" />}
               onClick={() => actions.onUnits(line.key)}
             >
               {typeof units === 'number'
@@ -213,7 +213,7 @@ export const CountLineRow = memo(function CountLineRow({
                   size="xs"
                   aria-label={`${item.name}: same as the books`}
                   title="Same as the books"
-                  icon={<Equal className="size-3.5" />}
+                  icon={<EqualIcon className="size-3.5" />}
                   disabled={closed || !canMatchBooks(line)}
                   onClick={() => actions.onSame(line.key)}
                 />

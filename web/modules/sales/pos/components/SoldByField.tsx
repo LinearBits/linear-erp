@@ -1,4 +1,4 @@
-import { UserCheck } from 'lucide-react';
+import { UserCheckIcon } from 'lucide-react';
 import { chromeText, cn, INPUT_CLS } from '@linearbits/sdk/ui';
 import { useErpResource } from '@erp-platform/api/useErpResource';
 import { fetchSalespeople } from '../lib/salespeople';
@@ -25,7 +25,7 @@ export function SoldByField({
   return (
     <div className="flex flex-col gap-1">
       <label className="flex min-h-10 items-center gap-2 pointer-coarse:min-h-11">
-        <UserCheck aria-hidden="true" className="size-4 shrink-0 text-ink3" />
+        <UserCheckIcon aria-hidden="true" className="size-4 shrink-0 text-ink3" />
         <span className={cn(chromeText.sm, 'shrink-0 text-ink2')}>Sold by</span>
         <select
           className={cn(INPUT_CLS, 'erp-select min-w-0 flex-1')}

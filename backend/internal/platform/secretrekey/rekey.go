@@ -38,6 +38,7 @@ var targets = []target{
 	{table: "tenants", column: "oidc_client_secret_enc", idType: "uuid", purpose: "workspace-secrets", scope: "id::text"},
 	{table: "user_preferences", column: "security_settings", jsonKey: "totp_secret", idType: "text", purpose: "mfa-secrets", scope: "user_id"},
 	{table: "user_preferences", column: "security_settings", jsonKey: "totp_secret_pending", idType: "text", purpose: "mfa-secrets", scope: "user_id"},
+	{table: "company_mail_accounts", column: "password_sealed", idType: "text", purpose: "company-mail", scope: "company_id"},
 	{table: "webhooks", column: "secret", idType: "text", purpose: "webhook-secrets", scope: "''"},
 	{table: "webhook_delivery_queue", column: "secret", idType: "text", purpose: "webhook-secrets", scope: "''"},
 	{table: "workflow_secrets", column: "encrypted_value", idType: "text", purpose: "workflow-secrets", scope: "company_id"},

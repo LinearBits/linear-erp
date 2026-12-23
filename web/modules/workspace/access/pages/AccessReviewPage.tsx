@@ -1,5 +1,11 @@
 import { useMemo, useState } from 'react';
-import { ClipboardCheck, ShieldAlert, UserCog, UserRoundX, Users } from 'lucide-react';
+import {
+  ClipboardCheckIcon,
+  ShieldAlertIcon,
+  UserCogIcon,
+  UserRoundXIcon,
+  UsersIcon,
+} from 'lucide-react';
 import { Btn, chromeText, cn } from '@linearbits/sdk/ui';
 import { formatCount, showingOf } from '@erp/kit/format';
 import { callErpFunction } from '@erp-platform/api/client';
@@ -68,7 +74,7 @@ export default function AccessReviewPage() {
 
   return (
     <ErpPage
-      icon={ClipboardCheck}
+      icon={ClipboardCheckIcon}
       eyebrow="People and access"
       title="Access review"
       description="Who can open this company, what they hold together, and when that was last checked."
@@ -88,7 +94,7 @@ export default function AccessReviewPage() {
           {review.data?.can_sign_off && (
             <Btn
               variant="primary"
-              icon={<ClipboardCheck className="size-3.5" />}
+              icon={<ClipboardCheckIcon className="size-3.5" />}
               onClick={() => setSigning(true)}
             >
               Sign off
@@ -100,18 +106,22 @@ export default function AccessReviewPage() {
       <ErpStack>
         {review.data ? (
           <KpiRow label="Access at a glance" className="xl:grid-cols-4" busy={review.loading}>
-            <StatTile label="People with access" value={formatCount(counts.all)} icon={Users} />
+            <StatTile label="People with access" value={formatCount(counts.all)} icon={UsersIcon} />
             <StatTile
               label="Hold two things kept apart"
               value={formatCount(counts.pairs)}
-              icon={ShieldAlert}
+              icon={ShieldAlertIcon}
               tone={counts.pairs > 0 ? 'warn' : 'neutral'}
             />
-            <StatTile label="Administrators" value={formatCount(counts.admins)} icon={UserCog} />
+            <StatTile
+              label="Administrators"
+              value={formatCount(counts.admins)}
+              icon={UserCogIcon}
+            />
             <StatTile
               label={`Not signed in for ${QUIET_DAYS} days`}
               value={formatCount(counts.quiet)}
-              icon={UserRoundX}
+              icon={UserRoundXIcon}
               tone={counts.quiet > 0 ? 'warn' : 'neutral'}
             />
           </KpiRow>
@@ -188,7 +198,7 @@ export default function AccessReviewPage() {
                         },
                         title: query ? 'Nobody matches that search' : 'Nobody here',
                       })
-                    : { icon: <Users />, title: 'Nobody has access yet' }
+                    : { icon: <UsersIcon />, title: 'Nobody has access yet' }
                 }
               />
             </div>

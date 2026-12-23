@@ -32,7 +32,8 @@ var neverOnAKey = map[string][]string{
 		"commissionentries", "commissionrules", "tipentries", "performancegoals", "performancereviews",
 		"leavebalanceadjustment", "employeedocument", "employmentcontract",
 	},
-	"a gift card's code is its money": {"giftcard", "giftcardtransaction"},
+	"a gift card's code is its money":                              {"giftcard", "giftcardtransaction"},
+	"mail to many customers at once is written and sent by people": {"customercampaign"},
 	"what people write to themselves and each other": {
 		"comment", "document", "documentversion", "kbbookmark", "notification",
 	},

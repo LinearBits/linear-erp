@@ -1,4 +1,4 @@
-import { Building2, Store, Users } from 'lucide-react';
+import { Building2Icon, StoreIcon, UsersIcon } from 'lucide-react';
 import { formatCount } from '@erp/kit/format';
 import { useErpResource } from '@erp-platform/api/useErpResource';
 import { ErpSection } from '@erp/components/PageKit';
@@ -7,9 +7,9 @@ import { KpiRow, LoadFailed } from '@erp/components/HubParts';
 import { getWorkspaceUsage, type PlanUse } from '../workspace';
 
 const KINDS = [
-  { key: 'people', label: 'People with access', icon: Users },
-  { key: 'companies', label: 'Open companies', icon: Building2 },
-  { key: 'tills', label: 'Tills in use', icon: Store },
+  { key: 'people', label: 'People with access', icon: UsersIcon },
+  { key: 'companies', label: 'Open companies', icon: Building2Icon },
+  { key: 'tills', label: 'Tills in use', icon: StoreIcon },
 ] as const;
 
 function room({ used, limit }: PlanUse): string {

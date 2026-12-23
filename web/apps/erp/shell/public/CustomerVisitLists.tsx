@@ -88,6 +88,7 @@ function OpenRow({
   return (
     <button
       type="button"
+      tabIndex={0}
       className={cn(focusRing, look, 'cursor-pointer rounded-md hover:bg-panel2')}
       onClick={onOpen}
     >

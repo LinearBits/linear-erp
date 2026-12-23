@@ -53,6 +53,7 @@ export function ChoiceChips({
               <span className="truncate">{nameOf(v)}</span>
               <button
                 type="button"
+                tabIndex={disabled ? -1 : 0}
                 disabled={disabled}
                 aria-label={`Remove ${nameOf(v)}`}
                 onClick={() => onChange(value.filter((x) => x !== v))}
