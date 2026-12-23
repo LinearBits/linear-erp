@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"maps"
 	"strings"
+	"time"
 
 	dbpkg "github.com/LinearBits/linear-erp/internal/platform/db"
 	"github.com/LinearBits/linear-erp/internal/platform/entityaccess"
@@ -12,6 +13,7 @@ import (
 	"github.com/LinearBits/linear-erp/internal/platform/entityregistry"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
+	"github.com/LinearBits/linear-erp/internal/platform/pluginkit"
 	"github.com/LinearBits/linear-erp/internal/platform/refguard"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 )
@@ -98,13 +100,23 @@ func (s *ImportService) undoNext(ctx context.Context, run ImportRun) error {
 		return err
 	}
 	var uses []refguard.Use
+	var started time.Time
+	if err := s.querier(ctx).QueryRow(ctx, `SELECT COALESCE(started_at, created_at) FROM import_histories WHERE tenant_id = $1 AND id = $2`,
+		tenant.FromContext(ctx).TenantID, run.ID).Scan(&started); err != nil {
+		return err
+	}
 	if def, ok := entityregistry.Get(run.Entity); ok && len(rows) > 0 {
 		if uses, err = refguard.Default().Uses(ctx, s.querier(ctx), def.TableName); err != nil {
 			return err
 		}
+		for _, manifest := range pluginkit.All() {
+			for _, made := range manifest.MadeAlong {
+				refguard.LeaveOut(uses, made.Table, made.Where)
+			}
+		}
 	}
 	for i := range rows {
-		if err := s.undoRow(ctx, run, &rows[i], uses); err != nil {
+		if err := s.undoRow(ctx, run, &rows[i], uses, started); err != nil {
 			return err
 		}
 	}
@@ -120,7 +132,7 @@ func (s *ImportService) undoNext(ctx context.Context, run ImportRun) error {
 // undoRow deletes the record a line made, or gives back the values it replaced.
 // A record that is used or was changed since stays: an undo takes back the
 // import, not the work done after it.
-func (s *ImportService) undoRow(ctx context.Context, run ImportRun, row *importRow, uses []refguard.Use) error {
+func (s *ImportService) undoRow(ctx context.Context, run ImportRun, row *importRow, uses []refguard.Use, started time.Time) error {
 	made := row.status == rowCreated
 	var why string
 	err := inSavepoint(ctx, func(ctx context.Context) error {
@@ -139,7 +151,7 @@ func (s *ImportService) undoRow(ctx context.Context, run ImportRun, row *importR
 			_, err := s.access.Update(ctx, run.Entity, row.recordID, row.before)
 			return err
 		}
-		used, err := refguard.UsedSince(ctx, s.querier(ctx), uses, row.recordID, row.doneAt)
+		used, err := refguard.Used(ctx, s.querier(ctx), uses, row.recordID, started, row.doneAt)
 		if err != nil {
 			return err
 		}
@@ -195,8 +207,9 @@ func (s *ImportService) remove(ctx context.Context, entity string, record map[st
 }
 
 func stillAs(after, current map[string]any) bool {
-	for field, value := range after {
-		if !sameValue(current[field], value) {
+	is := flat(current)
+	for field, value := range flat(after) {
+		if !sameValue(is[field], value) {
 			return false
 		}
 	}

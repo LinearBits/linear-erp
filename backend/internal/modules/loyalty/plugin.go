@@ -1,6 +1,7 @@
 package loyalty
 
 import (
+	loyaltysvc "github.com/LinearBits/linear-erp/internal/modules/loyalty/service"
 	"github.com/LinearBits/linear-erp/internal/platform/extensions"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
 	"github.com/LinearBits/linear-erp/internal/platform/pluginkit"
@@ -38,6 +39,10 @@ var pluginManifest = pluginkit.New("loyalty").
 	Extends(customerEntity, extensions.Before, extensions.After).
 	Provides(pluginkit.Capability(plugincaps.CapLoyaltyPoints), pluginkit.Capability(plugincaps.CapSalesLoyalty)).
 	PersonalData(personalData...).
+	MadeAlong(
+		pluginkit.MadeAlong{Table: "loyalty_accounts", Where: "total_redeemed = 0"},
+		pluginkit.MadeAlong{Table: "loyalty_ledgers", Where: "reference_type = '" + loyaltysvc.WelcomeReference + "'"},
+	).
 	Build()
 
 func (m *Module) Manifest() pluginkit.Manifest { return pluginManifest }

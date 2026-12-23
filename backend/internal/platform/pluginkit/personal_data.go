@@ -96,6 +96,16 @@ func (p PersonalTable) PersonalColumns() []string {
 	return slices.Compact(out)
 }
 
+// MadeAlong is a table with rows its plugin makes for a new record. Where is a
+// SQL condition on such a row.
+type MadeAlong struct{ Table, Where string }
+
+// MadeAlong declares the rows the module makes by itself for a new record.
+func (b *ManifestBuilder) MadeAlong(tables ...MadeAlong) *ManifestBuilder {
+	b.m.MadeAlong = append(b.m.MadeAlong, tables...)
+	return b
+}
+
 // PersonalData declares the personal data in the module's tables.
 func (b *ManifestBuilder) PersonalData(tables ...PersonalTable) *ManifestBuilder {
 	b.m.PersonalData = append(b.m.PersonalData, tables...)
