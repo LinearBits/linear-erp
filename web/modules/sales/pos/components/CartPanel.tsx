@@ -23,53 +23,13 @@ import type { AppliedPromotionMatch } from '../lib/posApi';
 import { POINTS_NOT_REDEEMABLE, pointsRedeemable } from '../lib/tender';
 import { CustomerQuickCreateSheet } from './CustomerQuickCreateSheet';
 import { GiftCardCartLine } from './GiftCardSale';
+import { OrderAction } from './OrderAction';
 import { OrderFigures } from './OrderFigures';
 import { OrderLine, type LineEdit } from './OrderLine';
 import { OrderPay, type PayWith } from './OrderPay';
 import type { TillLoyalty } from './PaymentSheet';
 
 const BOTH = { cash: true, card: true } as const;
-
-function OrderAction({
-  label,
-  icon,
-  active,
-  title,
-  shortcut,
-  disabled = false,
-  onClick,
-}: {
-  readonly label: string;
-  readonly icon: ReactNode;
-  /** Whether the order already carries one; undefined for a plain action. */
-  readonly active?: boolean | undefined;
-  readonly title?: string | undefined;
-  readonly shortcut?: string | undefined;
-  readonly disabled?: boolean | undefined;
-  readonly onClick: () => void;
-}) {
-  return (
-    <button
-      type="button"
-      tabIndex={disabled ? -1 : 0}
-      disabled={disabled}
-      title={title}
-      aria-keyshortcuts={shortcut}
-      onClick={onClick}
-      className={cn(
-        chromeText.xs,
-        focusRing,
-        'flex min-h-11 min-w-0 flex-1 touch-manipulation flex-col items-center justify-center gap-1 rounded-[var(--radius)] border px-1 py-1 font-medium transition-colors disabled:opacity-40 motion-reduce:transition-none',
-        active
-          ? 'border-[var(--eh-ink)] bg-[var(--eh-soft)] text-[var(--eh-ink)]'
-          : 'border-edge bg-panel text-ink2 enabled:hover:border-[var(--eh-ink)] enabled:hover:text-ink',
-      )}
-    >
-      {icon}
-      <span className="max-w-full truncate">{label}</span>
-    </button>
-  );
-}
 
 /**
  * The order being rung up: customer, lines, discounts, and totals, then the

@@ -18,6 +18,7 @@ import {
   type SidebarBehavior,
 } from '@linearbits/sdk/ui';
 import { setUnifiedRailCollapsed } from '@/lib/chrome/unifiedRail';
+import { useAppRuntime } from '@/lib/runtime/RuntimeContext';
 import {
   hasExplicitAppSidebarBehavior,
   setAppSidebarBehavior,
@@ -235,10 +236,11 @@ export function ErpSidebarHost({
     !mobileOpen,
   );
 
+  const runtime = useAppRuntime();
   useLayoutEffect(() => {
-    setUnifiedRailCollapsed(!mobileOpen && isCollapsed);
-    return () => setUnifiedRailCollapsed(false);
-  }, [isCollapsed, mobileOpen]);
+    setUnifiedRailCollapsed(!mobileOpen && isCollapsed, runtime);
+    return () => setUnifiedRailCollapsed(false, runtime);
+  }, [isCollapsed, mobileOpen, runtime]);
 
   useLayoutEffect(() => {
     const rail = persistentRailRef.current;

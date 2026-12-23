@@ -2,12 +2,13 @@
  * @vitest-environment happy-dom
  */
 import { cleanup, render, waitFor } from '@testing-library/react';
+import type { ReactElement } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { getAdminUrl } from '@/lib/adminUrl';
-import {
-  clearPlatformPaletteCommands,
-  usePlatformPaletteCommands,
-} from '@/lib/search/platformModulePalette';
+import { RuntimeProvider } from '@/lib/runtime/RuntimeContext';
+import type { AppRuntime } from '@/lib/runtime/appRuntimeTypes';
+import { createAppRuntime } from '@/lib/runtime/createAppRuntime';
+import { usePlatformPaletteCommands } from '@/lib/search/platformModulePalette';
 import { resetErpSessionForTests } from '@erp-platform/api/session';
 import { isErpOnlyHref } from './screens';
 
@@ -98,10 +99,17 @@ function SnapshotProbe({
   return null;
 }
 
+let runtime: AppRuntime;
+
+/** The page and its command palette share the host's runtime. */
+function renderInApp(page: ReactElement) {
+  return render(<RuntimeProvider runtime={runtime}>{page}</RuntimeProvider>);
+}
+
 describe('PlatformPaletteSync (unified Cmd+K module source)', () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    clearPlatformPaletteCommands();
+    runtime = createAppRuntime();
     resetErpSessionForTests();
     mock.isGuest = false;
     mock.canOpenAdmin = false;
@@ -110,14 +118,11 @@ describe('PlatformPaletteSync (unified Cmd+K module source)', () => {
     window.history.replaceState(null, '', '/erp/workspace');
   });
 
-  afterEach(() => {
-    cleanup();
-    clearPlatformPaletteCommands();
-  });
+  afterEach(cleanup);
 
   it('publishes ERP screens, quick-create actions, and navigates via navigateToAppUrl', () => {
     let commands: ReturnType<typeof usePlatformPaletteCommands> = [];
-    render(
+    renderInApp(
       <>
         <PlatformPaletteSync />
         <SnapshotProbe
@@ -135,7 +140,7 @@ describe('PlatformPaletteSync (unified Cmd+K module source)', () => {
 
   it('makes every business rule and workflow a command that opens it', async () => {
     let commands: ReturnType<typeof usePlatformPaletteCommands> = [];
-    render(
+    renderInApp(
       <>
         <PlatformPaletteSync />
         <SnapshotProbe
@@ -168,7 +173,7 @@ describe('PlatformPaletteSync (unified Cmd+K module source)', () => {
     mock.canLaunchPlatformAdmin = true;
     let commands: ReturnType<typeof usePlatformPaletteCommands> = [];
     window.history.replaceState(null, '', '/learn');
-    const learnView = render(
+    const learnView = renderInApp(
       <>
         <PlatformPaletteSync />
         <SnapshotProbe
@@ -187,7 +192,7 @@ describe('PlatformPaletteSync (unified Cmd+K module source)', () => {
     learnView.unmount();
 
     window.history.replaceState(null, '', '/erp/workspace');
-    const erpView = render(
+    const erpView = renderInApp(
       <>
         <PlatformPaletteSync />
         <SnapshotProbe
@@ -206,7 +211,7 @@ describe('PlatformPaletteSync (unified Cmd+K module source)', () => {
     erpView.unmount();
 
     window.history.replaceState(null, '', '/jobs/pipeline');
-    const jobsView = render(
+    const jobsView = renderInApp(
       <>
         <PlatformPaletteSync />
         <SnapshotProbe
@@ -230,7 +235,7 @@ describe('PlatformPaletteSync (unified Cmd+K module source)', () => {
 
     mock.impersonating = true;
     window.history.replaceState(null, '', '/erp/workspace');
-    render(
+    renderInApp(
       <>
         <PlatformPaletteSync />
         <SnapshotProbe
@@ -248,7 +253,7 @@ describe('PlatformPaletteSync (unified Cmd+K module source)', () => {
     mock.isGuest = true;
     mock.canOpenAdmin = true;
     let commands: ReturnType<typeof usePlatformPaletteCommands> = [];
-    render(
+    renderInApp(
       <>
         <PlatformPaletteSync />
         <SnapshotProbe
