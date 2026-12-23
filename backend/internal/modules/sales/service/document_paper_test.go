@@ -92,7 +92,7 @@ func TestTaxIsOneLineWhenItsSplitDoesNotAddUp(t *testing.T) {
 // An invoice of a till sale stores its lines and its subtotal another way.
 func TestPaperSaysWhenThePriceHoldsTheTax(t *testing.T) {
 	titles := func(line map[string]any) string {
-		lines, err := paperLines([]any{line})
+		lines, err := paperLines([]any{line}, true)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -109,6 +109,7 @@ func TestPaperSaysWhenThePriceHoldsTheTax(t *testing.T) {
 		"tax in the price":              {map[string]any{"quantity": 1.0, "unit_price": 5700.0, "subtotal": 5000.0, "tax_amount": 700.0}, "Item Qty Price incl. tax Before tax"},
 		"tax in the price and discount": {map[string]any{"quantity": 2.0, "unit_price": 60.0, "discount": 6.0, "subtotal": 100.0, "tax_amount": 14.0}, "Item Qty Price incl. tax Discount Before tax"},
 		"tax on top":                    {map[string]any{"quantity": 2.0, "unit_price": 50.0, "subtotal": 100.0, "tax_amount": 14.0}, "Item Qty Price Amount"},
+		"a till's price with its tax":   {map[string]any{"quantity": 2.0, "unit_price": 40.0, "line_total": 80.0, "discount_total": 20.0, "tax_total": 14.0}, "Item Qty Price incl. tax Before tax"},
 		"no tax":                        {map[string]any{"quantity": 2.0, "unit_price": 50.0, "subtotal": 100.0}, "Item Qty Price Amount"},
 	} {
 		if got := titles(c.line); got != c.want {

@@ -277,6 +277,8 @@ export function pricesIncludeTax(lines: readonly DocumentLine[]): boolean {
       line.tax >= 0.01 &&
       Math.abs(line.quantity * line.unitPrice - line.discount - line.net - line.tax) < 0.02,
   );
+}
+
 /** Whether the sale's total is its subtotal less the discount, the tax inside it. */
 function tillPricesIncludeTax(sale: ErpRecord): boolean {
   const tax = num(sale['tax']);

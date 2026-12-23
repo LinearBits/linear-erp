@@ -214,6 +214,7 @@ func paperLines(raw any, tillPricesIncludeTax bool) ([]paperLine, error) {
 		if conv.ToFloat64(item[packs.FieldQuantity]) > 0 {
 			l.Quantity, l.Unit, l.UnitPrice = packs.Printed(item)
 		}
+		l.tax, _ = number("tax_amount", "tax_total")
 		if item["line_total"] != nil && item["discount_total"] != nil && item["subtotal"] == nil {
 			l.listTillLine(item, tillPricesIncludeTax)
 			out = append(out, l)
@@ -231,7 +232,6 @@ func paperLines(raw any, tillPricesIncludeTax bool) ([]paperLine, error) {
 		} else {
 			l.Net = math.Max(0, gross-l.discountAmount)
 		}
-		l.tax, _ = number("tax_amount", "tax_total")
 		if item["taxes"] != nil {
 			// A line without a readable split only loses the tax's name.
 			_ = conv.ToStruct(item["taxes"], &l.taxes)
