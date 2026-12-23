@@ -86,9 +86,12 @@ func (m *Module) RegisterRoutes(r any) {
 
 // RegisterSubscribers wires the error-returning handlers so a transient
 // failure is redelivered by the outbox; every handler is idempotent through
-// the loyalty ledger's per-reference rows.
+// the loyalty ledger's per-reference rows. A return and a void are not gated:
+// they only take back points the sale earned, and a customer would keep them for
+// good if that were skipped while loyalty is off.
 func (m *Module) RegisterSubscribers(bus *events.Bus) {
 	bus.Subscribe(events.SaleCreated, "loyalty.earn", events.WithSubscriberPluginGate("loyalty", m.deps.PluginEnabled, m.onSaleCreated))
-	bus.Subscribe(events.ReturnCompleted, "loyalty.return", events.WithSubscriberPluginGate("loyalty", m.deps.PluginEnabled, m.onReturnCompleted))
+	bus.Subscribe(events.SaleVoided, "loyalty.void", m.onSaleVoided)
+	bus.Subscribe(events.ReturnCompleted, "loyalty.return", m.onReturnCompleted)
 	bus.Subscribe(events.CustomerCreated, "loyalty.welcome", events.WithSubscriberPluginGate("loyalty", m.deps.PluginEnabled, m.onCustomerCreated))
 }

@@ -56,7 +56,7 @@ WHERE e.termination_date IS NOT NULL AND e.termination_date < $1::date AND e.del
 ORDER BY e.termination_date, e.id`
 
 // NewEmploymentDayJob builds the job. pool must reach every tenant (the job
-// pool); pluginEnabled skips tenants without HR.
+// pool); planned changes wait where pluginEnabled says HR is off.
 func NewEmploymentDayJob(pool db.Pool, svc Service, pluginEnabled func(ctx context.Context, tenantID, pluginID string) bool) *EmploymentDayJob {
 	impl, _ := svc.(*DefaultService)
 	return &EmploymentDayJob{pool: pool, svc: impl, pluginEnabled: pluginEnabled, now: time.Now}
@@ -71,8 +71,9 @@ func (j *EmploymentDayJob) RunAt(ctx context.Context, now time.Time) error {
 	if j.pool == nil || j.svc == nil {
 		return errors.New("the employment day job needs a database and the HR service")
 	}
-	applied, changeErr := j.each(ctx, now, "apply change", dueChangesSQL, j.svc.applyDueChange)
-	ended, leaverErr := j.each(ctx, now, "end employment", dueLeaversSQL, j.svc.endDueEmployment)
+	applied, changeErr := j.each(ctx, now, "apply change", dueChangesSQL, true, j.svc.applyDueChange)
+	// Somebody who has left loses their sign-in also where HR is off.
+	ended, leaverErr := j.each(ctx, now, "end employment", dueLeaversSQL, false, j.svc.endDueEmployment)
 	if applied > 0 || ended > 0 {
 		logging.InfraEvent(ctx, slog.LevelInfo, "hr.employment_day.run_completed",
 			slog.Int("changes_applied", applied), slog.Int("employments_ended", ended))
@@ -80,7 +81,7 @@ func (j *EmploymentDayJob) RunAt(ctx context.Context, now time.Time) error {
 	return errors.Join(changeErr, leaverErr)
 }
 
-func (j *EmploymentDayJob) each(ctx context.Context, now time.Time, step, query string, act func(context.Context, dueEmployment) error) (int, error) {
+func (j *EmploymentDayJob) each(ctx context.Context, now time.Time, step, query string, needsHR bool, act func(context.Context, dueEmployment) error) (int, error) {
 	// Tomorrow by UTC covers every timezone's today; each employee then waits
 	// for their own company's.
 	due, err := j.due(ctx, query, now.UTC().AddDate(0, 0, 1))
@@ -92,7 +93,7 @@ func (j *EmploymentDayJob) each(ctx context.Context, now time.Time, step, query 
 		if d.day.After(companyday.Date(now, companyday.LocationNamed(d.timezone))) {
 			continue
 		}
-		if !pluginkit.CompanyHasApps(ctx, j.pluginEnabled, d.tenantID, d.companyID, "hr") {
+		if needsHR && !pluginkit.CompanyHasApps(ctx, j.pluginEnabled, d.tenantID, d.companyID, "hr") {
 			continue
 		}
 		// The change was allowed when somebody planned it; the job carries it

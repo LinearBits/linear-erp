@@ -588,6 +588,21 @@ func TestOnEmployeeTerminated_CancelsFutureShifts(t *testing.T) {
 	}
 }
 
+func TestDepartureLeavesTheRosterAlsoWhileSchedulingIsOff(t *testing.T) {
+	f := newFixture(t)
+	if _, err := f.repo.Update(f.ctx, "Employee", "emp-1", map[string]any{"employment_status": "terminated"}); err != nil {
+		t.Fatal(err)
+	}
+	f.seedShift("future", "sch-pub", "emp-1", "published", "2026-06-05T09:00:00Z", "2026-06-05T17:00:00Z")
+	f.svc.deps.PluginEnabled = func(context.Context, string, string) (bool, error) { return false, nil }
+	bus := events.NewBus()
+	f.svc.RegisterSubscribers(bus)
+	bus.Publish(context.Background(), events.Event{Type: events.EmployeeTerminated, TenantID: tTenant, CompanyID: tCompany, EntityID: "emp-1", Timestamp: fixedNow})
+	if got := f.get(t, "Shift", "future")["status"]; got != "cancelled" {
+		t.Fatalf("shift of somebody who left is %v once scheduling is on again", got)
+	}
+}
+
 func TestDepartureReconcilesShiftsAtTheCompanyCalendarBoundary(t *testing.T) {
 	f := newFixture(t)
 	f.seedShift("last-day", "sch-pub", "emp-1", "published", "2026-06-05T20:59:00Z", "2026-06-05T21:00:00Z")

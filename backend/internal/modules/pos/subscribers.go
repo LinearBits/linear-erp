@@ -11,15 +11,14 @@ import (
 
 // RegisterSubscribers applies the drawer movements another suite deferred on
 // the outbox while POS was unreachable (stockpost: a voided settlement's cash
-// refund). A tenant with POS off has no drawer, so the gate skips its events;
-// each movement carries its idempotency key, so a redelivery moves no cash
-// twice.
+// refund). No gate skips them while POS is off: the money left a drawer that is
+// still open, which would count short once POS is on again. Each movement
+// carries its idempotency key, so a redelivery moves no cash twice.
 func (m *POSModule) RegisterSubscribers(bus *events.Bus) {
 	if bus == nil {
 		return
 	}
-	bus.Subscribe(stockpost.EventRegisterCashRequested, "pos.register_cash",
-		events.WithSubscriberPluginGate("pos", m.deps.PluginEnabled, m.onRegisterCashRequested))
+	bus.Subscribe(stockpost.EventRegisterCashRequested, "pos.register_cash", m.onRegisterCashRequested)
 }
 
 func (m *POSModule) onRegisterCashRequested(ctx context.Context, ev events.Event) error {

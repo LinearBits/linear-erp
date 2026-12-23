@@ -16,12 +16,11 @@ import (
 )
 
 // RegisterSubscribers takes an employee who has left, or whose last working day
-// is set, off every roster after that day.
+// is set, off every roster after that day, also while scheduling is off: the
+// rosters are there again when it is switched on.
 func (s *Service) RegisterSubscribers(bus *events.Bus) {
-	bus.Subscribe(events.EmployeeTerminated, "scheduling.employee_terminated",
-		events.WithSubscriberPluginGate("scheduling", s.deps.PluginEnabled, s.OnEmployeeTerminated))
-	bus.Subscribe(events.EmployeeTerminationDateChanged, "scheduling.employee_termination_date_changed",
-		events.WithSubscriberPluginGate("scheduling", s.deps.PluginEnabled, s.OnEmployeeTerminated))
+	bus.Subscribe(events.EmployeeTerminated, "scheduling.employee_terminated", s.OnEmployeeTerminated)
+	bus.Subscribe(events.EmployeeTerminationDateChanged, "scheduling.employee_termination_date_changed", s.OnEmployeeTerminated)
 }
 
 // OnEmployeeTerminated removes work after the employee's final company
