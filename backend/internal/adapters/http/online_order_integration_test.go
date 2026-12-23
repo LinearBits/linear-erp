@@ -48,7 +48,7 @@ func TestOnlineOrderPageOpensOnlyWhenItCanWork(t *testing.T) {
 	refused(map[string]any{"warehouse_id": uuid.NewString()}, "no longer exists")
 	refused(map[string]any{"min_order": -1}, "zero or more")
 	r.flags["pos_hospitality_mode"] = false
-	refused(nil, "table service")
+	refused(nil, "Hospitality & KDS mode")
 	r.save(map[string]any{"open": false})
 	r.flags["pos_hospitality_mode"] = true
 
