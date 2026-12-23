@@ -14,9 +14,9 @@ import (
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
 
-	"github.com/LinearBits/linear-erp/internal/suites"
-	ownership "github.com/LinearBits/linear-erp/internal/platform/suiteownership"
 	"github.com/LinearBits/linear-bits/shared/safe"
+	ownership "github.com/LinearBits/linear-erp/internal/platform/suiteownership"
+	"github.com/LinearBits/linear-erp/internal/suites"
 )
 
 // lockKey serializes reconcilers across replicas booting together.

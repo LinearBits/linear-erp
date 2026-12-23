@@ -21,9 +21,9 @@ import (
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/pluginkit"
 	"github.com/LinearBits/linear-erp/internal/platform/refguard"
+	ownership "github.com/LinearBits/linear-erp/internal/platform/suiteownership"
 	"github.com/LinearBits/linear-erp/internal/platform/suiteschema"
 	"github.com/LinearBits/linear-erp/internal/suites"
-	ownership "github.com/LinearBits/linear-erp/internal/platform/suiteownership"
 	"github.com/LinearBits/linear-erp/internal/testutil"
 )
 
