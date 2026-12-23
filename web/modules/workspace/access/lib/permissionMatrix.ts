@@ -137,13 +137,6 @@ export interface GrantChange {
   readonly actions: readonly string[];
 }
 
-export interface GrantDiff {
-  /** Granted by `next` but not by `base`. */
-  readonly added: readonly GrantChange[];
-  /** Granted by `base` but not by `next`. */
-  readonly removed: readonly GrantChange[];
-}
-
 /** "view, edit" or "every action": what one grant allows, in words. */
 export function grantSummary(grant: Grant): string {
   if (grant.all) return 'every action';
@@ -162,22 +155,20 @@ function minus(a: Grant, b: Grant): string[] {
   return [...a.actions].filter((x) => !b.actions.has(x)).sort();
 }
 
-/** What `next` (a template) grants beyond `base` (its base role), and what it leaves out. */
-export function diffGrants(base: GrantIndex, next: GrantIndex): GrantDiff {
-  const keys = new Set([...base.keys(), ...next.keys()].filter((k) => k !== '*'));
-  const added: GrantChange[] = [];
-  const removed: GrantChange[] = [];
-  for (const resource of keys) {
-    const b = grantFor(base, resource);
-    const n = grantFor(next, resource);
-    const plus = minus(n, b);
-    const less = minus(b, n);
-    const label = resourceLabel(resource);
-    if (plus.length) added.push({ resource, label, actions: plus });
-    if (less.length) removed.push({ resource, label, actions: less });
-  }
-  const byLabel = (x: GrantChange, y: GrantChange) => x.label.localeCompare(y.label);
-  return { added: added.sort(byLabel), removed: removed.sort(byLabel) };
+/**
+ * What `next` (a template) grants beyond `base` (its base role). What it does
+ * not name is not taken away: a role keeps what its base role allows.
+ */
+export function addedGrants(base: GrantIndex, next: GrantIndex): GrantChange[] {
+  return [...next.keys()]
+    .filter((resource) => resource !== '*')
+    .map((resource) => ({
+      resource,
+      label: resourceLabel(resource),
+      actions: minus(grantFor(next, resource), grantFor(base, resource)),
+    }))
+    .filter((change) => change.actions.length > 0)
+    .sort((x, y) => x.label.localeCompare(y.label));
 }
 
 export interface PermissionEntry {

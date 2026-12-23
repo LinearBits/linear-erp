@@ -104,7 +104,7 @@ func (s *DefaultService) CreateSupplierCreditNote(ctx context.Context, req types
 			out.AlreadyRecorded = true
 			return nil
 		}
-		if date != "" && date < documentDay(locked) {
+		if date != "" && date < s.invoiceDay(txCtx, resolved.CompanyID, locked) {
 			return apperr.Validation("the credit note is dated before the bill it credits")
 		}
 		items, err := bill.creditItems(req.Lines)
@@ -177,7 +177,7 @@ func (s *DefaultService) PreviewSupplierCreditNote(ctx context.Context, req type
 		return nil, err
 	}
 	out := &types.SupplierCreditPreview{
-		BillID: id, BillNumber: bill.number, BillDate: documentDay(row),
+		BillID: id, BillNumber: bill.number, BillDate: s.invoiceDay(ctx, resolved.CompanyID, row),
 		SupplierID: conv.AsString(row["supplier_id"]), SupplierName: conv.AsString(row["supplier_name"]),
 		Currency: bill.currency, Total: conv.ToFloat64(row["total"]), Balance: conv.ToFloat64(row["balance_due"]),
 		Credited: bill.credited, Drafts: bill.drafts, Lines: make([]types.SupplierCreditable, len(bill.lines)),
@@ -377,11 +377,11 @@ func supplierCreditResult(bill *creditableBill, before, note, after map[string]a
 	return out
 }
 
-// documentDay is an invoice's date as a day.
-func documentDay(row map[string]any) string {
-	t := parseJournalDate(row["invoice_date"])
+// invoiceDay is the company's day an invoice is dated, as the ledger books it.
+func (s *DefaultService) invoiceDay(ctx context.Context, companyID string, row map[string]any) string {
+	t, dated := parseJournalDate(row["invoice_date"]), true
 	if t.IsZero() {
-		t = parseJournalDate(row["created_at"])
+		t, dated = parseJournalDate(row["created_at"]), false
 	}
-	return t.UTC().Format(time.DateOnly)
+	return s.accountingDay(ctx, companyID, t, dated).Format(time.DateOnly)
 }
