@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
 	exportservice "github.com/LinearBits/linear-erp/internal/modules/export/service"
@@ -52,6 +53,17 @@ func (im *importer) one(sql string, args ...any) string {
 	var out string
 	require.NoError(im.at, im.pool.QueryRow(im.ctx, sql, args...).Scan(&out), sql)
 	return out
+}
+
+// eventually waits for what the server does in the background.
+func (im *importer) eventually(want, sql string, args ...any) {
+	im.at.Helper()
+	require.EventuallyWithT(im.at, func(c *assert.CollectT) {
+		var got string
+		if assert.NoError(c, im.pool.QueryRow(im.ctx, sql, args...).Scan(&got)) {
+			assert.Equal(c, want, got)
+		}
+	}, 30*time.Second, 50*time.Millisecond, sql)
 }
 
 func (im *importer) exec(sql string, args ...any) {
@@ -106,18 +118,33 @@ func (im *importer) get(who, id string) map[string]any {
 	return im.ok(im.fn(who, "getImport", map[string]any{"id": id}))
 }
 
+// finish runs the job until the import is over. The server's own job may have
+// taken it, and then a run by hand finds nothing to do.
+func (im *importer) finish(who, id string) map[string]any {
+	im.at.Helper()
+	for deadline := time.Now().Add(30 * time.Second); ; time.Sleep(50 * time.Millisecond) {
+		im.job.RunDue(im.ctx)
+		run := im.get(who, id)
+		switch run["status"] {
+		case "pending", "in_progress", "rolling_back":
+			if time.Now().Before(deadline) {
+				continue
+			}
+		}
+		return run
+	}
+}
+
 func (im *importer) startAndRun(who, id string) map[string]any {
 	im.at.Helper()
 	im.ok(im.fn(who, "startImport", map[string]any{"id": id}))
-	im.job.RunDue(im.ctx)
-	return im.get(who, id)
+	return im.finish(who, id)
 }
 
 func (im *importer) undoAndRun(who, id string) map[string]any {
 	im.at.Helper()
 	im.ok(im.fn(who, "undoImport", map[string]any{"id": id}))
-	im.job.RunDue(im.ctx)
-	return im.get(who, id)
+	return im.finish(who, id)
 }
 
 func TestFileImport(t *testing.T) {

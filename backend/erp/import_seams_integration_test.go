@@ -83,6 +83,9 @@ func TestImportMeetsOtherApps(t *testing.T) {
 
 	t.Run("welcome points do not keep an import from being undone", func(t *testing.T) {
 		im.at = t
+		// The customers added above are announced in the background, and one that
+		// is announced after this change would be welcomed too.
+		im.eventually("0", `SELECT count(*)::text FROM event_outbox WHERE tenant_id = $1 AND delivered_at IS NULL`, im.tenantID)
 		im.exec(`UPDATE loyalty_programs SET welcome_points = 50, status = 'active' WHERE tenant_id = $1`, im.tenantID)
 		defer im.exec(`UPDATE loyalty_programs SET welcome_points = 0 WHERE tenant_id = $1`, im.tenantID)
 		rows := make([]map[string]any, 60)
@@ -92,7 +95,7 @@ func TestImportMeetsOtherApps(t *testing.T) {
 		id, _ := im.open(im.owner, "Customer", "skip", "phone", rows...)
 		require.Equal(t, "0", im.one(`SELECT count(*)::text FROM loyalty_ledgers WHERE tenant_id = $1`, im.tenantID), "a check gives nobody points")
 		im.startAndRun(im.owner, id)
-		require.Equal(t, "60 3000", im.one(`SELECT count(*) || ' ' || trim_scale(sum(points)) FROM loyalty_ledgers WHERE customer_id IN (SELECT record_id FROM import_rows WHERE import_id = $1)`, id))
+		im.eventually("60 3000", `SELECT count(*) || ' ' || trim_scale(sum(points)) FROM loyalty_ledgers WHERE customer_id IN (SELECT record_id FROM import_rows WHERE import_id = $1)`, id)
 		im.exec(`UPDATE loyalty_accounts SET total_redeemed = 10 WHERE customer_id = (SELECT record_id FROM import_rows WHERE import_id = $1 AND line = 2)`, id)
 		run := im.undoAndRun(im.owner, id)
 		require.Equal(t, "created 0 updated 0 skipped 0 refused 0 undone 59 kept 1", im.counts(run), "%v", run)
