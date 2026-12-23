@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
 	"github.com/stretchr/testify/require"
 
 	"github.com/LinearBits/linear-erp/internal/adapters/repository/postgres"
@@ -243,4 +244,29 @@ func TestEraseWorkspaceRows_RefusesAWorkspaceThatIsNotDue(t *testing.T) {
 
 	_, err := db.Exec(ctx, `UPDATE workspace_deletions SET erase_after = deleted_at + interval '6 days' WHERE tenant_id = $1`, tenantID)
 	require.ErrorContains(t, err, "workspace_deletions_grace_check")
+}
+
+// Removing a row makes the database look for rows that still point at it, in
+// every workspace's part of the table. Without an index that reads the whole
+// table once per row, and a workspace of ordinary size is never done.
+func TestErasure_FindsPointingRowsWithAnIndex(t *testing.T) {
+	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
+	defer cancel()
+	db := testutil.OpenIntegrationPool(t, ctx)
+	// The tables a workspace can have thousands of rows in.
+	many := []string{
+		"comments", "customers", "entity_revisions", "invoices", "journals", "leave_requests", "payments", "payslips",
+		"product_variants", "products", "purchase_orders", "returns", "sales", "sales_orders", "transaction_ledgers", "vendors", "batches",
+	}
+	rows, err := db.Query(ctx, `
+		SELECT k.conrelid::regclass || ' (' || (SELECT string_agg(a.attname, ', ' ORDER BY a.attname) FROM pg_attribute a
+		                                         WHERE a.attrelid = k.conrelid AND a.attnum = ANY (k.conkey)) || ') -> ' || t.relname
+		  FROM pg_constraint k JOIN pg_class t ON t.oid = k.confrelid
+		 WHERE k.contype = 'f' AND t.relname = ANY ($1)
+		   AND NOT EXISTS (SELECT 1 FROM pg_index i WHERE i.indrelid = k.conrelid AND i.indkey[0] = ANY (k.conkey))
+		 ORDER BY 1`, many)
+	require.NoError(t, err)
+	missing, err := pgx.CollectRows(rows, pgx.RowTo[string])
+	require.NoError(t, err)
+	require.Empty(t, missing)
 }
