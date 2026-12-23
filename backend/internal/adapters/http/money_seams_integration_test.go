@@ -3,11 +3,15 @@
 package http_test
 
 import (
+	"context"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/require"
 
+	salesservice "github.com/LinearBits/linear-erp/internal/modules/sales/service"
 	"github.com/LinearBits/linear-erp/internal/pkg/conv"
+	"github.com/LinearBits/linear-erp/internal/platform/pluginkit"
 )
 
 // byAccount is what every account moved by.
@@ -126,4 +130,42 @@ func TestCreditedDeliveryComesBackWhereItLeft(t *testing.T) {
 	require.Equal(t, []float64{20, 0}, []float64{at(f.warehouse), at(depot)}, "delivered after the draft")
 	f.run("credit it", "issueCreditNote", m{"invoice_id": draft["invoice_id"], "reason": "came back", "lines": []any{m{"line": 0, "quantity": 6, "restock": true}}})
 	require.Equal(t, []float64{20, 6}, []float64{at(f.warehouse), at(depot)}, "came back to the depot")
+}
+
+// A schedule for goods sold by serial number cannot say ahead which units
+// leave: the invoice is refused with the reason, nothing is booked and no unit
+// leaves, and one made as a draft waits for its units.
+func TestRecurringInvoiceForSerialGoodsSaysWhatIsMissing(t *testing.T) {
+	f := newTradeFixture(t, "SerialSeam")
+	phone := f.product("phone", 50, 0, m{"track_serial_numbers": true})
+	f.receive(phone, f.warehouse, 2, 50)
+	for _, serial := range []string{"S1", "S2"} {
+		f.create("SerialNumber", m{"serial": serial, "product_id": phone, "warehouse_id": f.warehouse, "status": "available"})
+	}
+	deps := f.deps
+	deps.Clock = &pluginkit.FixedClock{Fixed: time.Now().UTC()}
+	recurring := salesservice.NewRecurringInvoices(deps)
+	add := func(issue bool) string {
+		t.Helper()
+		row, err := recurring.CRUD().Create(f.scope, m{
+			"name": "Phones", "customer_id": f.customer, "frequency": "weekly", "next_date": time.Now().UTC().Format(time.DateOnly), "auto_issue": issue,
+			"items": []any{orderLine(phone, 1, 90)},
+		})
+		f.must("schedule", err)
+		return conv.AsString(row["id"])
+	}
+	issued, drafted := add(true), add(false)
+	require.NoError(t, recurring.MakeDueInvoices(f.ctx, f.db, func(_ context.Context, tenantID, _ string) bool { return tenantID == f.tenantID }))
+	refused := f.row("RecurringInvoice", issued)
+	require.Contains(t, conv.AsString(refused["problem"]), "serial")
+	require.Empty(t, f.byAccount("refused"))
+	f.wantStock("refused", phone, 2, 0)
+	made := f.row("RecurringInvoice", drafted)
+	require.Empty(t, conv.AsString(made["problem"]))
+	invoice := conv.AsString(made["last_invoice_id"])
+	require.Equal(t, "draft", conv.AsString(f.row("Invoice", invoice)["status"]))
+	_, err := f.finance.Invoices().Update(f.scope, invoice, m{"items": []any{m{"product_id": phone, "quantity": 1, "unit_price": 90, "serial_numbers": []any{"S2"}}}, "status": "sent"})
+	f.must("issue the draft", err)
+	f.wantStock("issued", phone, 1, 0)
+	f.books("issued", -50, 0, 50)
 }
