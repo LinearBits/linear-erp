@@ -39,7 +39,7 @@ func (s *service) issueDeviceToken(ctx context.Context, deviceID, tenantID, comp
 // recording who did something (returns, approvals) reads from the scope.
 // tokenID is the token's JWT id (a new one when empty). deviceID names the
 // till the token was issued on; only that till may refresh it.
-func (s *service) signSessionToken(tokenID, userID, employeeID, tenantID, companyID, role, deviceID, registerID string) (string, error) {
+func (s *service) signSessionToken(tokenID, userID, employeeID, tenantID, companyID, role, deviceID, registerID string, person ...tenant.RoleGrant) (string, error) {
 	if strings.TrimSpace(companyID) == "" {
 		return "", apperr.Unauthorized("device company scope is missing")
 	}
@@ -49,6 +49,7 @@ func (s *service) signSessionToken(tokenID, userID, employeeID, tenantID, compan
 		TenantID:   tenantID,
 		CompanyID:  companyID,
 		Role:       role,
+		Person:     person,
 		DeviceID:   strings.TrimSpace(deviceID),
 		RegisterID: strings.TrimSpace(registerID),
 	}

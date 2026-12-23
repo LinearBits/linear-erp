@@ -179,6 +179,7 @@ func TenantScopeMiddleware(auditWriter *ImpersonationAuditWriter) func(http.Hand
 				scope.TillRegisterID = strings.TrimSpace(claims.RegisterID)
 				scope.RoleID = claims.RoleID
 				scope.Held = tenant.Held(claims.WarehouseIDs, claims.OtherRoles)
+				scope = scope.Behind(claims.Person)
 				scope.DelegatedPlatformOperator = claims.DelegatedPlatformOperator
 
 				// CompanyID from enriched token is trusted (signed by server).

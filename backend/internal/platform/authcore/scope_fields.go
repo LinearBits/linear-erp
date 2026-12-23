@@ -17,7 +17,26 @@ import (
 // not reach the record is left out, so one that shows costs on a person's own
 // orders does not show them on everybody's. When it cannot be told that any
 // role reaches the record, a field one of them hides stays hidden.
+//
+// A till session also keeps hidden what the roles of the person who signed in
+// hide.
 func hiddenFields(ctx context.Context, scope tenant.Scope, entityKey string, action Action, record map[string]any) func(string) bool {
+	hidden := hiddenByRoles(ctx, scope, entityKey, action, record)
+	person, ok := scope.PersonScope()
+	if !ok {
+		return hidden
+	}
+	own := hiddenByRoles(ctx, person, entityKey, action, record)
+	if hidden == nil || own == nil {
+		if hidden == nil {
+			return own
+		}
+		return hidden
+	}
+	return func(field string) bool { return hidden(field) || own(field) }
+}
+
+func hiddenByRoles(ctx context.Context, scope tenant.Scope, entityKey string, action Action, record map[string]any) func(string) bool {
 	if tenant.IsTenantAdminRole(scope.Role) {
 		return nil
 	}
@@ -156,7 +175,11 @@ func keptFields(ctx context.Context, action Action) map[string][]string {
 		return nil
 	}
 	named := map[string][]string{}
-	for _, g := range scope.Grants() {
+	grants := scope.Grants()
+	if person, ok := scope.PersonScope(); ok {
+		grants = append(grants, person.Grants()...)
+	}
+	for _, g := range grants {
 		policy := LoadRolePolicyForScope(ctx, g.RoleID, g.Role, scope.TenantID)
 		if policy == nil {
 			continue

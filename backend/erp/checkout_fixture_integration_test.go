@@ -40,6 +40,9 @@ type checkoutShop struct {
 	idPrefix   string
 	remoteAddr string // the shop's own, as pairing a till is limited per address
 	labels     map[string]string
+	device     []*http.Cookie // the paired till's
+	// permissions is what the last sign-in told the till the cashier may do.
+	permissions string
 }
 
 // openCheckoutShop provisions the shop on the runtime production uses, over a
@@ -198,9 +201,8 @@ func (s *checkoutShop) openTill(ctx context.Context, email, profileID string) {
 		"pairing_token": strings.ReplaceAll(code, " ", ""),
 		"fingerprint":   map[string]any{"timezone_offset": 0, "user_agent": "checkout-till"},
 	})
-	login, _ := s.post(ctx, "/api/v1/public/pos/sessions/cashier-login", device, cookies, map[string]any{"user_id": userID, "pin": "1111"})
-	s.token, _ = login["session_token"].(string)
-	require.NotEmpty(t, s.token)
+	s.device = cookies
+	s.signIn(ctx, userID)
 
 	shift, _ := s.post(ctx, "/api/v1/functions/openPosSession", s.till(), nil, map[string]any{"register_id": s.registerID, "opening_balance": 100.0})
 	session, _ := shift["session"].(map[string]any)
@@ -210,6 +212,16 @@ func (s *checkoutShop) openTill(ctx context.Context, email, profileID string) {
 	number, _ := session["session_number"].(string)
 	require.NotEmpty(t, number)
 	s.labels[number] = "session-number"
+}
+
+// signIn signs the cashier in at the paired till with their PIN.
+func (s *checkoutShop) signIn(ctx context.Context, userID string) {
+	s.t.Helper()
+	fingerprint := map[string]string{"X-POS-Device-Fingerprint": base64.StdEncoding.EncodeToString([]byte(`{"timezone_offset":0,"user_agent":"checkout-till"}`))}
+	login, _ := s.post(ctx, "/api/v1/public/pos/sessions/cashier-login", fingerprint, s.device, map[string]any{"user_id": userID, "pin": "1111"})
+	s.token, _ = login["session_token"].(string)
+	require.NotEmpty(s.t, s.token)
+	s.permissions = asJSON(s.t, login["effective_permissions"])
 }
 
 func (s *checkoutShop) till() map[string]string {

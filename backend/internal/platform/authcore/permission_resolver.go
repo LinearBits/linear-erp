@@ -30,6 +30,7 @@ type permissionSubject struct {
 	warehouseIDs []string
 	others       []tenant.RoleGrant
 	companyID    string
+	person       []tenant.RoleGrant // see tenant.HeldRoles
 }
 
 func permissionSubjectFromContext(ctx context.Context) permissionSubject {
@@ -44,10 +45,13 @@ func permissionSubjectFromContext(ctx context.Context) permissionSubject {
 		others:       scope.OtherGrants(),
 		companyID:    scope.CompanyID,
 	}
+	if scope.Held != nil {
+		sub.person = scope.Held.Person
+	}
 	// The other roles come from where the main one does: a token's roles are
 	// never combined with those of a different caller's scope.
 	if claims, _ := ctx.Value(ClaimsContextKey).(*Claims); claims != nil && claims.Role != "" {
-		sub.warehouseIDs, sub.others = claims.WarehouseIDs, claims.OtherRoles
+		sub.warehouseIDs, sub.others, sub.person = claims.WarehouseIDs, claims.OtherRoles, claims.Person
 		if sub.companyID == "" {
 			sub.companyID = claims.CompanyID
 		}
@@ -81,10 +85,15 @@ func ResolvePermission(
 	grants := subject.grants()
 	if len(grants) < 2 {
 		res, err := resolveRolePermission(ctx, subject, resource, action)
-		if err == nil {
-			res.Grants = grants
+		if err != nil {
+			return res, err
 		}
-		return res, err
+		if len(subject.person) > 0 && forbiddenByARole(ctx, subject.person, resolveResource(resource), NormalizeAction(string(action))) {
+			res.Allowed = false
+			return res, apperr.Forbidden("ABAC restriction denied " + string(action) + " on " + resource)
+		}
+		res.Grants = grants
+		return res, nil
 	}
 	res := PermissionResolution{Role: subject.role, Limits: GetRoleLimits(subject.baseRoleType)}
 	var limits []RoleLimits

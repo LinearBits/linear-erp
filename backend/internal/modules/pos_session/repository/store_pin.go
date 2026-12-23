@@ -15,6 +15,7 @@ import (
 	"github.com/LinearBits/linear-erp/internal/platform/identity"
 	"github.com/LinearBits/linear-erp/internal/platform/logging"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
+	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 )
 
 // accountRoleInSQL is true when the person's account (u) holds, in e's company
@@ -130,6 +131,21 @@ var tillRoleSQL = `CASE
 	ELSE 'cashier'
 END`
 
+// heldRolesSQL lists the roles in force the person's account (u) holds in e's
+// company, strongest first, as tenant.RoleGrant reads them.
+const heldRolesSQL = `COALESCE((
+		SELECT json_agg(json_build_object('r', COALESCE(ur.role_type, ''), 'rid', COALESCE(ur.role_id, ''), 'b', COALESCE(ur.base_role_type, ''),
+				'c', COALESCE(ur.company_id, ''), 'w', ur.warehouse_ids)
+			ORDER BY array_position(` + tillRoleOrderSQL + `, LOWER(COALESCE(NULLIF(ur.base_role_type, ''), ur.role_type, ''))), ur.created_at, ur.id)
+		FROM user_roles ur
+		WHERE ur.auth_user_id = u.id AND ur.tenant_id = u.tenant_id AND ur.deleted_at IS NULL
+			AND COALESCE(ur.is_active, true)
+			AND LOWER(COALESCE(NULLIF(ur.status, ''), 'active')) = 'active'
+			AND (ur.valid_from IS NULL OR ur.valid_from <= NOW())
+			AND (ur.expires_at IS NULL OR ur.expires_at > NOW())
+			AND (COALESCE(ur.company_id, '') = '' OR ur.company_id = e.company_id)
+	), '[]'::json)`
+
 // activeEmployeeSQL restricts e to employees that may sign in at a till: working
 // (identity.EmploymentWorksTill), with a POS staff role on the HR record or on
 // the account in that company (the roster the terminal lists, pos
@@ -172,14 +188,16 @@ func (s *Store) LoadPin(ctx context.Context, tenantID, companyID, userID, wareho
 	}
 	var pinHash, roleTier, employeeID, roleName string
 	var allowedWarehouses, allowedRegisters []string
+	var roles []tenant.RoleGrant
 	err = s.Db.QueryRow(ctx, `SELECT COALESCE(e.pos_pin_hash, ''), `+posRoleTierSQL+`, e.id, `+accountRoleNameSQL+`,
-			COALESCE(e.allowed_warehouse_ids, '{}'::text[]), COALESCE(e.allowed_register_ids, '{}'::text[])
+			COALESCE(e.allowed_warehouse_ids, '{}'::text[]), COALESCE(e.allowed_register_ids, '{}'::text[]),
+			`+heldRolesSQL+`
 		FROM `+fmt.Sprintf(tillStaffRecordsetSQL, "$4")+`
 		JOIN users u ON u.id = e.user_id AND u.tenant_id::text = e.tenant_id AND `+activeUserSQL+`
 		JOIN companies c ON c.id = e.company_id AND c.tenant_id::text = e.tenant_id
 			AND c.deleted_at IS NULL AND COALESCE(c.is_active, true) AND NOT COALESCE(c.archived, false)
 		WHERE e.user_id = $1 AND e.tenant_id = $2 AND e.company_id = $3 AND `+activeEmployeeSQL+`
-		LIMIT 1`, userID, tenantID, companyID, staffJSON).Scan(&pinHash, &roleTier, &employeeID, &roleName, &allowedWarehouses, &allowedRegisters)
+		LIMIT 1`, userID, tenantID, companyID, staffJSON).Scan(&pinHash, &roleTier, &employeeID, &roleName, &allowedWarehouses, &allowedRegisters, &roles)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return nil, nil
@@ -195,6 +213,7 @@ func (s *Store) LoadPin(ctx context.Context, tenantID, companyID, userID, wareho
 		TenantID:            tenantID,
 		RoleTier:            roleTier,
 		RoleName:            roleName,
+		Roles:               roles,
 		PinHash:             pinHash,
 		AllowedWarehouseIDs: allowedWarehouses,
 		AllowedRegisterIDs:  allowedRegisters,

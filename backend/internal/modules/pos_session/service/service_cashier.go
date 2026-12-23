@@ -33,7 +33,7 @@ func (s *service) CashierLogin(
 	roleTier := pin.RoleTier
 
 	role := pinToSessionRole(roleTier)
-	token, err := s.issueTillSessionToken(ctx, device, deviceClaims.DeviceEpoch, userID, pin.EmployeeID, role)
+	token, err := s.issueTillSessionToken(ctx, device, deviceClaims.DeviceEpoch, userID, pin.EmployeeID, role, pin.Roles...)
 	if err != nil {
 		return nil, logPOSSessionError(ctx, "pos_session.login.token_issue_failed", "cashier_login", "issue_session_token", err)
 	}
@@ -80,7 +80,7 @@ func (s *service) CashierLogin(
 		DeviceID:             device.ID,
 		DeviceToken:          refreshedDeviceToken,
 		DeviceExpiresAt:      time.Now().Add(effectiveTTL).Unix(),
-		EffectivePermissions: s.resolveCashierEffectivePermissions(ctx, userID, roleTier, tenantID),
+		EffectivePermissions: s.resolveCashierEffectivePermissions(ctx, userID, roleTier, tenantID, pin.Roles...),
 	}, nil
 }
 
@@ -89,7 +89,7 @@ func (s *service) CashierLogin(
 // evaluates cashier-scoped permission checks against the cashier rather than the
 // browser session identity. Resolved strictly from the cashier's own identity;
 // returns an empty (fail-closed) map when no role resolves.
-func (s *service) resolveCashierEffectivePermissions(ctx context.Context, userID, roleTier, tenantID string) map[string]map[string]bool {
+func (s *service) resolveCashierEffectivePermissions(ctx context.Context, userID, roleTier, tenantID string, person ...tenant.RoleGrant) map[string]map[string]bool {
 	authPort := pluginkit.AuthorizationFromRegistry(s.deps.Registry)
 	resolver, ok := authPort.(plugincaps.RolePermissionResolver)
 	if !ok {
@@ -100,7 +100,7 @@ func (s *service) resolveCashierEffectivePermissions(ctx context.Context, userID
 	permCtx := tenant.WithScope(ctx, tenant.Scope{
 		TenantID: tenantID, CompanyID: deviceScope.CompanyID,
 		UserID: userID, Role: role,
-	})
+	}.Behind(person))
 	permissions := resolver.EffectivePermissionsForRole(permCtx, role, "", role)
 	out := make(map[string]map[string]bool, len(permissions))
 	for resource, actions := range permissions {
@@ -248,7 +248,7 @@ func (s *service) CashierRefresh(
 	if err != nil {
 		return nil, err
 	}
-	next, err := s.issueTillSessionToken(ctx, device, deviceClaims.DeviceEpoch, cl.UserID, pin.EmployeeID, pinToSessionRole(pin.RoleTier))
+	next, err := s.issueTillSessionToken(ctx, device, deviceClaims.DeviceEpoch, cl.UserID, pin.EmployeeID, pinToSessionRole(pin.RoleTier), pin.Roles...)
 	if err != nil {
 		release()
 		return nil, logPOSSessionError(ctx, "pos_session.refresh.token_issue_failed", "cashier_refresh", "issue_session_token", err)
