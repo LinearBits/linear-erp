@@ -20,4 +20,5 @@ func init() {
 		_, err := suiteschema.Apply(ctx, pool, pluginkit.All(), nil)
 		return err
 	})
+	erpcontract.RegisterPrivacyPlan(PrivacyPlan())
 }
