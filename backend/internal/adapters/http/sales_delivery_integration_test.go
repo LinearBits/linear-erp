@@ -364,6 +364,27 @@ func TestDeliveryFromAnotherWarehouse(t *testing.T) {
 	f.wantStock("invoiced", crate, 5, 0)
 }
 
+// An invoice that ships from another warehouse than the order's frees what the
+// order had set aside for it. Voided, its goods come back to where they left;
+// the order holds what its own warehouse still has free.
+func TestInvoiceFromAnotherWarehouse(t *testing.T) {
+	f := newTradeFixture(t, "InvoiceWarehouse")
+	crate := f.product("crate", 3, 10, m{"allow_negative_stock": false})
+	depot := f.create("Warehouse", m{"name": "Depot", "code": "DEPOT", "is_active": true})
+	f.receive(crate, depot, 5, 3)
+	order := f.order(true, m{"warehouse_id": f.warehouse}, orderLine(crate, 10, 10))
+	part := f.run("invoice 4 from the depot", "invoiceSalesOrder", m{"sales_order_id": order, "warehouse_id": depot, "lines": []any{m{"line": 0, "quantity": 4}}})
+	f.wantStock("invoiced 4 from the depot", crate, 11, 6)
+	other := f.order(true, m{"warehouse_id": f.warehouse}, orderLine(crate, 3, 10))
+	f.wantStock("the freed crates promised to another order", crate, 11, 9)
+	f.voidInvoice(part["invoice_id"])
+	f.wantOrder("voided", order, "confirmed", 0, 0)
+	f.wantStock("voided", crate, 15, 10)
+	_, err := f.sales.SalesOrders().Update(f.scope, other, m{"status": "cancelled"})
+	f.must("cancel the other", err)
+	f.wantStock("other cancelled", crate, 15, 7)
+}
+
 // Another company's user can neither see nor move a delivery.
 func TestDeliveryStaysInItsCompany(t *testing.T) {
 	f := newTradeFixture(t, "Tenant")

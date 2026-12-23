@@ -18,9 +18,9 @@ import (
 // quantity, how much of that its deliveries had sent, and the status:
 // confirmed when none bills it and nothing was delivered, invoiced when they
 // bill every line, processing in between. latest is the invoice just issued,
-// linked as the order's invoice. Once the order is fully invoiced its leftover
-// stock holds are released; rehold (a voided invoice) holds its open lines
-// again.
+// linked as the order's invoice. The order then holds no more than it still
+// has to ship, and nothing once it is fully invoiced; rehold (a voided invoice)
+// sets its open lines aside again.
 func (s *DefaultService) syncSalesOrderBilling(ctx context.Context, order map[string]any, exclude, latest string, rehold bool) error {
 	orderID := conv.AsString(order["id"])
 	lines, err := orderbilling.ParseLines(order["items"])
@@ -86,9 +86,6 @@ func (s *DefaultService) syncSalesOrderBilling(ctx context.Context, order map[st
 	if closes {
 		return stock.ReleaseSalesOrderStock(ctx, orderID)
 	}
-	if !rehold {
-		return nil
-	}
 	held := make(map[string]any, len(order))
 	for k, v := range order {
 		held[k] = v
@@ -98,18 +95,22 @@ func (s *DefaultService) syncSalesOrderBilling(ctx context.Context, order map[st
 	if err != nil {
 		return err
 	}
-	warehouseID := strings.TrimSpace(conv.AsString(order["warehouse_id"]))
-	if warehouseID == "" {
-		warehouseID = settings.DefaultWarehouseID
+	if rehold {
+		// The goods a void brings back may be promised to someone else by now, or
+		// lie in another warehouse: the order holds what there is.
+		warehouseID := strings.TrimSpace(conv.AsString(order["warehouse_id"]))
+		if warehouseID == "" {
+			warehouseID = settings.DefaultWarehouseID
+		}
+		err = stock.HoldAvailableSalesOrderStock(ctx, held, warehouseID)
+	} else {
+		err = stock.TrimSalesOrderStock(ctx, held)
 	}
-	if !settings.AllowBackorders {
-		return stock.HoldSalesOrderStock(ctx, held, warehouseID)
-	}
-	if err := stock.HoldAvailableSalesOrderStock(ctx, held, warehouseID); err != nil {
+	if err != nil || !settings.AllowBackorders {
 		return err
 	}
 	waits, err := plugincaps.SalesOrderWaits(ctx, stock, held)
-	if err != nil {
+	if err != nil || waits == conv.ToBool(order["has_backorder"]) {
 		return err
 	}
 	if _, err := s.Repo().Update(ctx, "SalesOrder", orderID, map[string]any{"has_backorder": waits}); err != nil {

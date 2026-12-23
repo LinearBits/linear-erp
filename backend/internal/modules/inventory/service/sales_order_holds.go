@@ -322,6 +322,22 @@ func (s *DefaultService) salesOrderHolds(ctx context.Context, scope tenant.Resol
 	return holds, nil
 }
 
+// TrimSalesOrderStock frees what the order no longer has to ship, after an
+// invoice billed part of it (plugincaps.SalesOrderStockPort).
+func (s *DefaultService) TrimSalesOrderStock(ctx context.Context, order map[string]any) error {
+	scope, err := tenant.ResolveScope(ctx, conv.AsString(order["tenant_id"]), conv.AsString(order["company_id"]))
+	if err != nil {
+		return err
+	}
+	err = s.withTx(ctx, func(txCtx context.Context, _ db.Tx) error {
+		return s.trimSalesOrderHolds(txCtx, scope, order)
+	})
+	if err == nil {
+		s.invalidateHubStatsCache(ctx, scope.TenantID, scope.CompanyID)
+	}
+	return err
+}
+
 // trimSalesOrderHolds frees what the order holds beyond what it still has to
 // ship: goods sent from another warehouse than the one they were set aside in
 // leave their hold behind.
