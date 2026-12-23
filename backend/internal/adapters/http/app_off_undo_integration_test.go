@@ -316,3 +316,28 @@ func TestCommissionsOffStillFollowThePayslip(t *testing.T) {
 	pay()
 	require.Equal(t, "paid", f.stored(entry)["status"], "paid again")
 }
+
+// An order that holds a deposit keeps it while finance is off: cancelled or
+// deleted, nobody would find the customer's money again.
+func TestFinanceOffStillKeepsAnOrderWithItsDeposit(t *testing.T) {
+	f := newDepositFixture(t, "Deposit Off")
+	crate := f.product("crate", 3, 10, nil)
+	order := f.order(true, nil, orderLine(crate, 2, 50))
+	f.take("a deposit", order, 40, nil)
+	quote, err := f.sales.Quotations().Create(f.scope, m{"customer_id": f.customer, "deposit_percent": 50, "items": []any{orderLine(crate, 2, 50)}})
+	f.must("quote", err)
+	for _, status := range []string{"sent", "accepted"} {
+		_, err = f.sales.Quotations().Update(f.scope, conv.AsString(quote["id"]), m{"status": status})
+		f.must(status, err)
+	}
+	f.run("half", "takeOrderDeposit", m{"quotation_id": quote["id"], "amount": 50, "payment_method": "bank_transfer", "idempotency_key": uuid.NewString()})
+
+	capabilitiesOff(t, plugincaps.CapOrderDeposits)
+	_, err = f.sales.SalesOrders().Update(f.scope, order, m{"status": "cancelled"})
+	require.ErrorContains(t, err, "deposit is held")
+	made := f.run("convert", "convertQuotation", m{"quotation_id": quote["id"]})
+
+	capabilitiesOff(t)
+	held := f.run("switched on again", "getOrderDeposits", m{"sales_order_id": made["sales_order_id"]})
+	require.EqualValues(t, 50, held["held"], "the quotation's deposit is its order's")
+}
