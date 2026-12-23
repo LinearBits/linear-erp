@@ -86,7 +86,7 @@ func TestTillAndInvoiceSellingOneSerialDoNotDeadlock(t *testing.T) {
 	}
 	inventory := inventoryservice.NewService(till.services.deps)
 	invoice := map[string]any{
-		"id": uuid.NewString(), "tenant_id": till.tenantID, "company_id": till.companyID, "invoice_number": "INV-LOCK", "invoice_type": "sales", "status": "sent",
+		"id": uuid.NewString(), "tenant_id": till.tenantID, "company_id": till.companyID, "invoice_number": "INV-LOCK", "invoice_type": "sales", "status": "sent", "warehouse_id": testutil.SaleFixtureWarehouseID,
 		"items": []any{
 			map[string]any{"product_id": phone, "quantity": 1, "unit_price": 100, "serial_numbers": []string{serial}},
 			map[string]any{"product_id": stand, "quantity": 1, "unit_price": 100},
