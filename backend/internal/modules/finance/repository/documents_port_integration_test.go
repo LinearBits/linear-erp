@@ -152,6 +152,47 @@ func TestDocumentsPortSalePaymentSummaries(t *testing.T) {
 	}
 }
 
+// A session's money besides its sales, net per method: completed deposits,
+// refunds of them, settlements and money put on credit that name the session;
+// not its sales, another session's, a voided one or an earlier shift's.
+func TestDocumentsPortSessionPayments(t *testing.T) {
+	f := newDocumentsFixture(t)
+	mine, opened := uuid.NewString(), time.Now().Add(-time.Hour)
+	here := `{"session_id": "` + mine + `"}`
+	f.payment("customer_deposit", "sales_order", uuid.NewString(), "card", "completed", "in", 60.1, here, false)
+	f.payment("deposit_refund", "sales_order", uuid.NewString(), "card", "completed", "out", 20, here, false)
+	f.payment("customer_settlement", "customer", f.customer, "card", "completed", "in", 15.2, here, false)
+	f.payment("store_credit_deposit", "customer", f.customer, "bank_transfer", "completed", "in", 7, here, false)
+	f.payment("visit_deposit_return", "reservation", uuid.NewString(), "mobile", "completed", "out", 3, here, false)
+	f.payment("customer_deposit", "sales_order", uuid.NewString(), "card", "voided", "in", 100, here, false)
+	f.payment("customer_deposit", "sales_order", uuid.NewString(), "card", "completed", "in", 100, here, true)
+	f.payment("customer_deposit", "sales_order", uuid.NewString(), "card", "completed", "in", 100, `{"session_id": "another"}`, false)
+	f.payment("customer_deposit", "sales_order", uuid.NewString(), "card", "completed", "in", 100, `{}`, false)
+	sale := uuid.NewString()
+	f.sale(sale)
+	f.payment("sale_payment", "sale", sale, "card", "completed", "in", 100, here, false)
+
+	got, err := f.documents.SessionPayments(f.ctx, f.tn, f.co, mine, opened)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(got) != 3 || got["card"].String() != "55.3" || got["bank_transfer"].String() != "7" || got["mobile"].String() != "-3" {
+		t.Fatalf("session payments = %v, want card 55.3, bank_transfer 7, mobile -3", got)
+	}
+	for name, ask := range map[string]struct {
+		tenant, session string
+		opened          time.Time
+	}{
+		"no session":     {f.tn, "", opened},
+		"a later shift":  {f.tn, mine, time.Now().Add(time.Hour)},
+		"another tenant": {uuid.NewString(), mine, opened},
+	} {
+		if got, err := f.documents.SessionPayments(f.ctx, ask.tenant, f.co, ask.session, ask.opened); err != nil || len(got) != 0 {
+			t.Fatalf("%s = %v, %v, want nothing", name, got, err)
+		}
+	}
+}
+
 // The shop tiles' invoices: open sales invoices in base currency and the
 // latest invoices raised outside the POS, not drafts or bills.
 func TestDocumentsPortSalesInvoices(t *testing.T) {

@@ -365,6 +365,10 @@ func (s *DefaultService) GetSessionSummaryFromPayload(ctx context.Context, sessi
 	if err != nil {
 		return nil, s.LogInfraError(ctx, "session.summary.sales_ledger", err)
 	}
+	otherPayments, err := s.sessionOtherPayments(ctx, sessionMap, sessionID)
+	if err != nil {
+		return nil, s.LogInfraError(ctx, "session.summary.other_payments", err)
+	}
 	var totalCash, totalCard, totalMobile, totalOther, totalUnallocated, cashIn, cashOut float64
 	totalRefunds, refundTenders, err := sessionReturnRefunds(sessionID, returns)
 	if err != nil {
@@ -427,6 +431,10 @@ func (s *DefaultService) GetSessionSummaryFromPayload(ctx context.Context, sessi
 		"total_other":            roundSnapshotMoney(totalOther),
 		"total_unallocated":      roundSnapshotMoney(totalUnallocated),
 		"takings_by_tender":      roundedTenders(tenders),
+		// What the card machine and the bank also saw of this shift: deposits,
+		// payments on account and money put on a customer's credit, less what
+		// was given back. Its cash is in cash_in and cash_out.
+		"other_payments_by_tender": roundedTenders(otherPayments),
 		"cash_in":                roundSnapshotMoney(cashIn),
 		"cash_out":               roundSnapshotMoney(cashOut),
 		"cash_movements_by_type": movementTotals,

@@ -246,6 +246,9 @@ func (s *DefaultService) insertPayment(ctx context.Context, repo plugincaps.CRUD
 	if payment.ExchangeRate > 0 {
 		row["exchange_rate"] = payment.ExchangeRate
 	}
+	if session := strings.TrimSpace(payment.SessionID); session != "" {
+		row["raw_payload"] = map[string]any{"register_id": strings.TrimSpace(payment.RegisterID), "session_id": session}
+	}
 	return s.createPaymentRow(ctx, repo, row)
 }
 

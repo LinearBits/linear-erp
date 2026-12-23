@@ -80,6 +80,7 @@ describe('ShiftReportSheet', () => {
       totalCash: 100,
       totalCard: 0,
       byTender: { cash: 100, card: 0, account_credit: 40, check: 25, mobile: 0 },
+      otherPayments: { card: 52, bank_transfer: 0 },
       cashIn: 0,
       cashOut: 0,
       transactions: 1,
@@ -107,6 +108,10 @@ describe('ShiftReportSheet', () => {
     );
 
     expect(await screen.findByText('−$30.00')).toBeTruthy();
+    // Card deposits and payments on account: the card machine's total has them too.
+    expect(screen.getByText('Card besides sales')).toBeTruthy();
+    expect(screen.getByText('$52.00')).toBeTruthy();
+    expect(screen.queryByText('Bank transfer besides sales')).toBeNull();
     expect(screen.getByText('$70.00')).toBeTruthy();
     // Every other way to pay shows its own total; one that took nothing is left out.
     expect(screen.getByText('On account sales').nextSibling?.textContent).toBe('$40.00');

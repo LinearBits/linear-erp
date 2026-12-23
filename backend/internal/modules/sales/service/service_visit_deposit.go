@@ -81,6 +81,8 @@ func (s *DefaultService) moveVisitDeposit(ctx context.Context, d plugincaps.Visi
 			Status:          "completed",
 			Amount:          amount.InexactFloat64(),
 			Notes:           d.Notes,
+			RegisterID:      registerID,
+			SessionID:       d.SessionID,
 		}); err != nil {
 			return err
 		}

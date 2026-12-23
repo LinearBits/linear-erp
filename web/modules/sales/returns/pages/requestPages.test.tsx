@@ -261,7 +261,7 @@ describe('return request', () => {
 
     fireEvent.click(await screen.findByRole('button', { name: 'Settle' }));
     const settle = await screen.findByRole('dialog');
-    expect(within(settle).getByText(/sold for \$60\.00/)).toBeTruthy();
+    expect(within(settle).getByText(/what arrived comes to \$60\.00/)).toBeTruthy();
     fireEvent.click(within(settle).getByRole('button', { name: 'Settle and close' }));
     expect(within(settle).getByText('Choose how this return ends.')).toBeTruthy();
     fireEvent.click(within(settle).getByRole('radio', { name: /^Refund/ }));

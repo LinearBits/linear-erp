@@ -75,6 +75,10 @@ type FinanceDocumentsPort interface {
 	// SalePaymentSummaries summarises the sale payments of each of saleIDs;
 	// a sale without any is left out.
 	SalePaymentSummaries(ctx context.Context, tenantID, companyID string, saleIDs []string) (map[string]SalePaymentSummary, error)
+	// SessionPayments is what a cashier session took besides its sales, less
+	// what it gave back, per payment method: deposits, payments on account and
+	// money put on a customer's credit. opened is when the session began.
+	SessionPayments(ctx context.Context, tenantID, companyID, sessionID string, opened time.Time) (map[string]decimal.Decimal, error)
 	// ReceiptBillID returns billID when it is the live bill of goods receipt
 	// receiptID in the company, "" otherwise.
 	ReceiptBillID(ctx context.Context, tenantID, companyID, billID, receiptID string) (string, error)

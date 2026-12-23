@@ -141,6 +141,8 @@ func (s *DefaultService) SettleCustomerDue(
 			ExchangeRate:  1,
 			Amount:        amount.InexactFloat64(),
 			Notes:         req.Notes,
+			RegisterID:    req.RegisterID,
+			SessionID:     req.SessionID,
 		}
 		if err := s.insertPayment(txCtx, repo, payment); err != nil {
 			return logging.LogInfraErrorAndReturn(txCtx, "sales.customer_due.payment_create_failed", "sales.service", "settle", err)

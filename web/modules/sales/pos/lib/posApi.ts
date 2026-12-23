@@ -56,6 +56,11 @@ interface TillSummary {
   readonly totalCard: number | null;
   /** Net takings by tender key (`cash`, `card`, `mobile`, `bank_transfer`, `check`, `account`…). */
   readonly byTender: Readonly<Record<string, number>> | null;
+  /**
+   * Taken besides sales, less what was given back, by tender key and without cash: deposits,
+   * payments on account, money put on a customer's credit.
+   */
+  readonly otherPayments: Readonly<Record<string, number>>;
   readonly cashIn: number;
   readonly cashOut: number;
   readonly transactions: number;
@@ -83,6 +88,9 @@ function figure(value: unknown): number | null {
     : Number(value);
 }
 
+const amounts = (value: unknown): Record<string, number> =>
+  Object.fromEntries(Object.entries(asRecord(value) ?? {}).map(([k, v]) => [k, num(v)]));
+
 export async function fetchTillSummary(sessionId: string, signal?: AbortSignal) {
   const res = await callErpFunction<unknown>(
     'sessionOperations',
@@ -98,11 +106,8 @@ export async function fetchTillSummary(sessionId: string, signal?: AbortSignal) 
     totalRefunds: figure(summary['total_refunds']),
     totalCash: figure(summary['total_cash']),
     totalCard: figure(summary['total_card']),
-    byTender: asRecord(summary['takings_by_tender'])
-      ? Object.fromEntries(
-          Object.entries(asRecord(summary['takings_by_tender']) ?? {}).map(([k, v]) => [k, num(v)]),
-        )
-      : null,
+    byTender: asRecord(summary['takings_by_tender']) ? amounts(summary['takings_by_tender']) : null,
+    otherPayments: amounts(summary['other_payments_by_tender']),
     cashIn: num(summary['cash_in']),
     cashOut: num(summary['cash_out']),
     transactions: num(summary['total_transactions']),

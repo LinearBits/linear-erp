@@ -63,6 +63,16 @@ function saleTipAmount(row: Record<string, unknown>): number {
   return Number.isFinite(nested) ? nested : 0;
 }
 
+interface Taking {
+  readonly label: string;
+  readonly amount: number;
+}
+
+const largestFirst = (rows: readonly Taking[]) =>
+  rows
+    .filter((row) => row.amount !== 0)
+    .toSorted((a, b) => b.amount - a.amount || a.label.localeCompare(b.label));
+
 /**
  * Mid-shift X-Report or closing Z-Report for one cashier session, supporting
  * browser printing and direct 58/80mm ESC/POS thermal printing.
@@ -196,10 +206,20 @@ export function ShiftReportSheet({
       cashSales: blind ? null : (summary?.totalCash ?? byMethod['cash'] ?? 0),
       cardSales: blind ? null : (summary?.totalCard ?? byMethod['card'] ?? 0),
       /** The ways other than cash and card, each with what it took. */
-      otherSales: Object.entries((blind ? null : summary?.byTender) ?? {})
-        .filter(([key, amount]) => key !== 'cash' && key !== 'card' && amount !== 0)
-        .map(([key, amount]) => ({ label: `${paymentLabel(key)} sales`, amount }))
-        .toSorted((a, b) => b.amount - a.amount || a.label.localeCompare(b.label)),
+      otherSales: [
+        ...largestFirst(
+          Object.entries((blind ? null : summary?.byTender) ?? {})
+            .filter(([key]) => key !== 'cash' && key !== 'card')
+            .map(([key, amount]) => ({ label: `${paymentLabel(key)} sales`, amount })),
+        ),
+        // Deposits and payments on account: the card machine counted them too.
+        ...largestFirst(
+          Object.entries((blind ? null : summary?.otherPayments) ?? {}).map(([key, amount]) => ({
+            label: `${paymentLabel(key)} besides sales`,
+            amount,
+          })),
+        ),
+      ],
       opening,
       cashIn,
       cashOut,

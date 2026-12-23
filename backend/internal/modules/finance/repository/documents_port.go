@@ -353,6 +353,42 @@ func (p *DocumentsPort) SalePaymentSummaries(ctx context.Context, tenantID, comp
 	return out, nil
 }
 
+const sessionPaymentsSQL = `
+SELECT COALESCE(p.payment_method, ''),
+  SUM(CASE WHEN p.direction = 'out' THEN -p.amount ELSE p.amount END)::text
+FROM payments p
+WHERE p.tenant_id = $1 AND p.company_id = $2 AND p.created_at >= $4
+  AND p.raw_payload->>'session_id' = $3
+  AND p.payment_type IN ('customer_deposit', 'deposit_refund', 'customer_settlement', 'store_credit_deposit', 'visit_deposit', 'visit_deposit_return')
+  AND p.status = 'completed' AND p.deleted_at IS NULL
+GROUP BY 1`
+
+// SessionPayments implements plugincaps.FinanceDocumentsPort.
+func (p *DocumentsPort) SessionPayments(ctx context.Context, tenantID, companyID, sessionID string, opened time.Time) (map[string]decimal.Decimal, error) {
+	out := map[string]decimal.Decimal{}
+	if !p.ready() || sessionID == "" {
+		return out, nil
+	}
+	ctx = postgres.ReadQueryCtx(ctx, p.pool)
+	rows, err := postgres.Querier(ctx, p.pool).Query(ctx, sessionPaymentsSQL, tenantID, companyID, sessionID, opened)
+	if err != nil {
+		return nil, logging.LogInfraErrorAndReturn(ctx, "finance.documents.session_payments_failed", "finance.repository.DocumentsPort.SessionPayments", "query", err)
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var method, amount string
+		if err := rows.Scan(&method, &amount); err != nil {
+			return nil, err
+		}
+		net, err := decimal.NewFromString(amount)
+		if err != nil {
+			return nil, fmt.Errorf("session %s payments by %s %q: %w", sessionID, method, amount, err)
+		}
+		out[method] = net
+	}
+	return out, rows.Err()
+}
+
 // ReceiptBillID implements plugincaps.FinanceDocumentsPort.
 func (p *DocumentsPort) ReceiptBillID(ctx context.Context, tenantID, companyID, billID, receiptID string) (string, error) {
 	if !p.ready() {
