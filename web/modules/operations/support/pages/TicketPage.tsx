@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowUpCircle, CheckCircle2, MessagesSquare, Pencil, Ticket, XCircle } from 'lucide-react';
 import {
@@ -29,7 +29,7 @@ import { ErpSection, ErpStack, ErpSwitch, ErpToolbar, SplitView } from '@erp/com
 import { RefreshButton } from '@erp/components/RefreshButton';
 import { Timestamp } from '@erp/components/Timestamp';
 import { RecordAutomationsButton } from '@erp/components/EntityAutomations';
-import { textOf } from '../lib/records';
+import { errorText, textOf } from '../lib/records';
 import {
   PRIORITY_LABEL,
   priorityOf,
@@ -46,7 +46,14 @@ import {
   supportStepPayload,
   type SupportMove,
 } from '../lib/supportBoard';
-import { buildThread, COMMENT_FIELDS, firstReplyAt, threadStats } from '../lib/thread';
+import {
+  buildThread,
+  COMMENT_FIELDS,
+  firstReplyAt,
+  isSending,
+  threadStats,
+  type ReplyTarget,
+} from '../lib/thread';
 import { ReplyForm } from '../ui/ReplyForm';
 import { StepSheet, useSupportStep } from '../ui/StepSheet';
 import { Bubble, SlaRow } from '../ui/ticketParts';
@@ -54,6 +61,7 @@ import { useNow } from '../ui/useNow';
 
 const KIND = SUPPORT_KINDS.find((k) => k.id === 'tickets')!;
 const COMMENT_LIMIT = 200;
+const SENDING_RECHECK_MS = 3000;
 
 const AUTHOR_REFS: readonly ErpEntityField[] = [
   { key: 'author_id', label: 'Author', type: 'ref', refEntity: 'User' },
@@ -112,9 +120,41 @@ export default function TicketPage() {
   const stats = useMemo(() => threadStats(thread), [thread]);
   const now = useNow();
 
+  const open = record && textOf(record, 'status').toLowerCase() !== 'closed';
+  const mayReply = can('ticketcomments:create');
+  const target = useErpResource(
+    open && mayReply ? `fn:getTicketReplyTarget:${id}` : null,
+    (signal) => callErpFunction<ReplyTarget>('getTicketReplyTarget', { ticket_id: id }, signal),
+  );
+
+  // A reply leaves a moment after it is posted: look again until it has.
+  const reloadComments = comments.reload;
+  const commentsReadAt = comments.updatedAt;
+  useEffect(() => {
+    if (!isSending(thread, Date.now())) return undefined;
+    const timer = window.setTimeout(reloadComments, SENDING_RECHECK_MS);
+    return () => window.clearTimeout(timer);
+  }, [thread, commentsReadAt, reloadComments]);
+
+  const [sendingId, setSendingId] = useState('');
+  const sendAgain = async (commentId: string) => {
+    if (sendingId) return;
+    setSendingId(commentId);
+    try {
+      await callErpFunction('resendTicketReply', { id: commentId });
+      toast.push('Reply on its way', 'success');
+    } catch (err) {
+      toast.push(errorText(err, 'The reply could not be sent.'), 'error');
+    } finally {
+      setSendingId('');
+      comments.reload();
+    }
+  };
+
   const refresh = () => {
     ticket.reload();
     comments.reload();
+    target.reload();
   };
 
   const runStep = async (target: ErpRecord, move: SupportMove, reason: string) => {
@@ -163,12 +203,12 @@ export default function TicketPage() {
   const resolvedAt = textOf(record, 'resolved_at');
   const resolutionText = textOf(record, 'resolution');
   const mayStep = can('tickets:edit');
-  const mayComment = can('ticketcomments:create') && status !== 'closed';
+  const mayComment = mayReply && status !== 'closed';
   const moves = (['escalate', 'resolve', 'close'] as const)
     .map((step) => supportMove(status, STEP_TARGET[step]))
     .filter((move): move is SupportMove => move !== null);
   const targets = slaTargetsFor(record);
-  const response = responseClock(record, firstReplyAt(commentRows), now);
+  const response = responseClock(record, firstReplyAt(record, commentRows), now);
   const resolution = resolutionClock(record, now);
   const commentsLink = `${erpModulePath('support', 'comments')}?f.ticket_id=${encodeURIComponent(id)}`;
 
@@ -338,6 +378,8 @@ export default function TicketPage() {
                   entry={entry}
                   author={entry.authorId ? (authors.get(entry.authorId) ?? '') : ''}
                   customer={customer}
+                  onSend={mayReply ? (commentId) => void sendAgain(commentId) : undefined}
+                  sending={sendingId === entry.id}
                 />
               ))}
             </ol>
@@ -367,7 +409,7 @@ export default function TicketPage() {
           )}
 
           {mayComment ? (
-            <ReplyForm key={id} ticketId={id} />
+            <ReplyForm key={id} ticketId={id} target={target.error ? null : target.data} />
           ) : (
             status === 'closed' && (
               <p className={cn(chromeText.xs, 'text-ink3')}>

@@ -1,10 +1,10 @@
-import { Lock } from 'lucide-react';
-import { chromeText, cn, Meter } from '@linearbits/sdk/ui';
+import { AlertTriangle, Check, Clock3, Lock, MailX } from 'lucide-react';
+import { Btn, chromeText, cn, Meter } from '@linearbits/sdk/ui';
 import { hueForName, initialsOf } from '@linearbits/sdk';
 import { formatCount } from '@erp/kit/format';
 import { Timestamp } from '@erp/components/Timestamp';
 import { SLA_TONE, type SlaClock } from '../lib/sla';
-import type { ThreadEntry } from '../lib/thread';
+import type { ReplyDelivery, ThreadEntry } from '../lib/thread';
 
 const CLOCK_TEXT = { bad: 'text-bad', warn: 'text-warn', good: 'text-good', neutral: 'text-ink2' };
 
@@ -33,15 +33,62 @@ export function SlaRow({ title, clock }: { readonly title: string; readonly cloc
   );
 }
 
+const DELIVERY = {
+  queued: { icon: Clock3, tone: 'text-ink3', text: (to: string) => `Sending to ${to}` },
+  sent: { icon: Check, tone: 'text-good', text: (to: string) => `Emailed to ${to}` },
+  failed: { icon: AlertTriangle, tone: 'text-bad', text: (to: string) => `Not delivered to ${to}` },
+  not_sent: { icon: MailX, tone: 'text-warn', text: () => 'Not emailed' },
+} as const;
+
+/** Whether a reply reached the customer, with a way to send it when it did not. */
+function DeliveryLine({
+  delivery,
+  onSend,
+  sending,
+}: {
+  readonly delivery: ReplyDelivery;
+  readonly onSend?: (() => void) | undefined;
+  readonly sending: boolean;
+}) {
+  const meta = DELIVERY[delivery.state];
+  const Icon = meta.icon;
+  const stuck = delivery.state === 'failed' || delivery.state === 'not_sent';
+  return (
+    <div
+      role="status"
+      className={cn(chromeText.xs, 'flex flex-wrap items-center gap-x-2 gap-y-1', meta.tone)}
+    >
+      <span className="inline-flex min-w-0 items-center gap-1 font-medium">
+        <Icon aria-hidden="true" className="size-3 shrink-0" />
+        <span className="min-w-0 break-all">{meta.text(delivery.to || 'the customer')}</span>
+      </span>
+      {delivery.state === 'sent' && delivery.sentAt && (
+        <Timestamp value={delivery.sentAt} className="text-ink3 tabular-nums" />
+      )}
+      {stuck && delivery.reason && <span className="text-ink2">{delivery.reason}</span>}
+      {stuck && onSend && (
+        <Btn size="sm" variant="ghost" loading={sending} onClick={onSend}>
+          {delivery.state === 'failed' ? 'Send again' : 'Email it now'}
+        </Btn>
+      )}
+    </div>
+  );
+}
+
 /** One message of the conversation: the request on the left, replies and notes on the right. */
 export function Bubble({
   entry,
   author,
   customer,
+  onSend,
+  sending = false,
 }: {
   readonly entry: ThreadEntry;
   readonly author: string;
   readonly customer: string;
+  /** Emails this reply again; left out for a viewer who may not reply. */
+  readonly onSend?: ((id: string) => void) | undefined;
+  readonly sending?: boolean | undefined;
 }) {
   const who = entry.kind === 'request' ? customer || 'Customer' : author || 'Staff';
   return (
@@ -86,6 +133,13 @@ export function Bubble({
         <p className={cn(chromeText.sm, 'break-words whitespace-pre-wrap text-ink')}>
           {entry.body || (entry.kind === 'request' ? 'No details were given.' : '')}
         </p>
+        {entry.delivery && (
+          <DeliveryLine
+            delivery={entry.delivery}
+            onSend={onSend && !entry.archived ? () => onSend(entry.id) : undefined}
+            sending={sending}
+          />
+        )}
       </div>
     </li>
   );

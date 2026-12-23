@@ -86,6 +86,18 @@ export function supportSurface(spec: {
       { key: spec.numberField, label: 'Number', type: 'text', column: true, readOnly: true },
       { key: 'subject', label: 'Subject', type: 'text', required: true, column: true },
       { key: 'customer_id', label: 'Customer', type: 'ref', refEntity: 'Customer', column: true },
+      ...(spec.entity === 'Ticket'
+        ? [
+            {
+              key: 'contact_email',
+              label: 'Contact email',
+              type: 'email',
+              column: false,
+              placeholder: 'mona@example.com',
+              hint: 'Replies go here. Left empty, they go to the customer’s own email address.',
+            } as const,
+          ]
+        : []),
       {
         key: 'priority',
         label: 'Priority',

@@ -18,6 +18,7 @@ type closeTicketPayload struct {
 // registry. A persisted ticket transitions from its stored status with the row
 // locked, so concurrent resolve and close cannot both apply.
 func RegisterFunctions(registry *functions.Registry, svc *Service) {
+	registerReplyFunctions(registry, svc)
 	functions.RegisterTyped(registry, "escalateTicket",
 		func(ctx context.Context, req functions.LifecycleRequest) (map[string]any, error) {
 			return persistTicketAction(ctx, svc, "escalateTicket", req.ID, svc.EscalateTicket)
@@ -44,6 +45,24 @@ func RegisterFunctions(registry *functions.Registry, svc *Service) {
 		},
 		functions.WithPermission("ticket", plugincaps.ActionEdit),
 		functions.WithLifecycle(functions.Lifecycle{Entity: "ticket", ReasonKey: "resolution"}),
+	)
+}
+
+func registerReplyFunctions(registry *functions.Registry, svc *Service) {
+	functions.RegisterTyped(registry, "getTicketReplyTarget",
+		func(ctx context.Context, req struct {
+			TicketID string `json:"ticket_id"`
+		}) (*ReplyTarget, error) {
+			return svc.TicketReplyTarget(ctx, req.TicketID)
+		},
+		functions.WithPermission("ticketcomment", plugincaps.ActionCreate),
+		functions.WithReadOnly(),
+	)
+	functions.RegisterTyped(registry, "resendTicketReply",
+		func(ctx context.Context, req functions.LifecycleRequest) (map[string]any, error) {
+			return svc.ResendTicketReply(ctx, req.ID)
+		},
+		functions.WithPermission("ticketcomment", plugincaps.ActionCreate),
 	)
 }
 

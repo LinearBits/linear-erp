@@ -137,7 +137,7 @@ Schema `crm_ops`, 11 modules.
 | [`subscriptions`](internal/modules/subscriptions) | Subscription Billing | Subscription plans and the customers subscribed to them. |
 | [`support`](internal/modules/support) | Customer Support | Customer support cases and a library of help articles. |
 | [`ticketing`](internal/modules/ticketing) | Event Ticketing | Ticket types for events and the tickets issued against them. |
-| [`tickets`](internal/modules/tickets) | Helpdesk Tickets | Helpdesk tickets and their comment threads. |
+| [`tickets`](internal/modules/tickets) | Helpdesk Tickets | Helpdesk tickets and their comment threads. A reply is emailed to the customer once and shows whether it arrived; an internal note never leaves. |
 
 ### Analytics and reporting
 

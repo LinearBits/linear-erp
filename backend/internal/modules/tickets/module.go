@@ -21,6 +21,7 @@ type Module struct{ pluginkit.Plugin }
 func NewModule(deps pluginkit.ServiceDeps) *Module {
 	spec := ticketstypes.PluginSpec()
 	svc := ticketsservice.New(deps)
+	svc.RegisterMail()
 	return &Module{Plugin: entityplugin.NewPromotedModule(deps, spec, pluginManifest, entityplugin.PromotedOptions{
 		Configurers: map[string]entityplugin.EntityConfigMutator{
 			ticketstypes.EntityTicket: func(cfg *crud.EntityConfig) {
@@ -42,6 +43,7 @@ func NewModule(deps pluginkit.ServiceDeps) *Module {
 			},
 			ticketstypes.EntityTicketComment: func(cfg *crud.EntityConfig) {
 				cfg.NormalizeCreate = svc.NormalizeNewTicketComment
+				cfg.AfterCreate = svc.RecordReply
 				cfg.NormalizeUpdate = svc.NormalizeTicketCommentChange
 			},
 		},
