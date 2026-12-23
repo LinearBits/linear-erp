@@ -50,9 +50,10 @@ const PAY_ITEM_ACTIONS: readonly ErpEntityAction[] = [
     reason: { label: 'Why it is cancelled', required: true },
     run: callForRecord('cancelPayrollPayItem'),
     done: 'Pay item cancelled',
-    when: (record) => record['source_type'] !== 'employee_loan',
+    when: (record) =>
+      record['source_type'] !== 'employee_loan' && record['source_type'] !== 'final_settlement',
     whenFields: ['source_type'],
-    unavailableReason: 'This repays an advance or loan. Change it from that loan',
+    unavailableReason: 'This is part of a loan or a final settlement. Change it there',
   },
 ];
 
@@ -62,7 +63,7 @@ export const payItemsSurface = defineEntitySurface({
   title: 'Pay items',
   noun: 'Pay item',
   description:
-    'One-off amounts for one person: a bonus, commission, penalty, or correction. Approved items go on the next payslip.',
+    'One-off amounts for one person: a bonus, penalty, or correction. Approved items go on the next payslip. Sales commission appears here once payroll pays it (HR settings).',
   resource: 'payroll_runs',
   titleField: 'name',
   defaultSort: '-effective_date',
@@ -166,8 +167,24 @@ export const payItemsSurface = defineEntitySurface({
         { value: 'expense', label: 'Stays with the company' },
         { value: 'withheld', label: 'Is paid over to someone else' },
         { value: 'employee_advance', label: 'Repays an advance or loan', selectable: false },
+        { value: 'commission', label: 'Commission owed since it was approved', selectable: false },
       ],
       hint: 'Deductions only. A court order or union fee is paid over; a penalty stays.',
+    },
+    {
+      key: 'source_type',
+      label: 'Came from',
+      type: 'enum',
+      column: false,
+      readOnly: true,
+      options: [
+        { value: 'manual', label: 'Entered by hand' },
+        { value: 'import', label: 'Imported file' },
+        { value: 'timesheet', label: 'Corrected hours' },
+        { value: 'employee_loan', label: 'Advance or loan' },
+        { value: 'final_settlement', label: 'Final settlement' },
+        { value: 'commission', label: 'Approved commission' },
+      ],
     },
     {
       key: 'reason',

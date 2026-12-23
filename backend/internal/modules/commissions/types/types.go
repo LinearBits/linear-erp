@@ -34,10 +34,12 @@ const (
 // PluginSpec returns the commissions entityplugin registration spec.
 func PluginSpec() entityplugin.Spec {
 	return entityplugin.Spec{
-		ID:               "commissions",
-		Title:            "Sales Commissions",
-		Description:      "Commission rules and the commission entries they earn on sales and invoices",
-		Requires:         []pluginkit.Capability{plugincaps.CapAuthorization},
+		ID:          "commissions",
+		Title:       "Sales Commissions",
+		Description: "Commission rules and the commission entries they earn on sales and invoices",
+		Requires:    []pluginkit.Capability{plugincaps.CapAuthorization},
+		// commissions.payroll lets a payroll run pay approved commission.
+		Provides:         []pluginkit.Capability{plugincaps.CapCommissionPayroll},
 		Uses:             []pluginkit.Capability{plugincaps.CapFinancePost},
 		EnabledByDefault: true,
 		Entities: []entityplugin.EntitySpec{
@@ -56,7 +58,7 @@ func PluginSpec() entityplugin.Spec {
 				AllowedStatuses:     []string{"pending", "approved", "paid", "voided"},
 				DefaultStatus:       "pending",
 				RequiredFields:      []string{"employee_id", "commission_amount"},
-				AllowedFilterFields: []string{"employee_id", "sale_id", "invoice_id", "commission_rule_id"},
+				AllowedFilterFields: []string{"employee_id", "sale_id", "invoice_id", "commission_rule_id", "payroll_item_id"},
 				Transitions: []pluginkit.StatusTransition{
 					{From: "pending", To: "approved"},
 					{From: "pending", To: "voided"},
@@ -68,6 +70,6 @@ func PluginSpec() entityplugin.Spec {
 		Permissions: []entityplugin.PermissionSpec{
 			{Resource: "commission_entries", Actions: []string{"create", "edit"}},
 		},
-		Functions: []string{"calculateCommission", "approveCommissionEntries", "markCommissionEntriesPaid", "voidCommissionEntries"},
+		Functions: []string{"calculateCommission", "getCommissionPayout", "approveCommissionEntries", "markCommissionEntriesPaid", "voidCommissionEntries"},
 	}
 }

@@ -120,6 +120,34 @@ type HRLeavingPort interface {
 	MoveLeavePayout(ctx context.Context, employeeID string, payout LeavePayout, back bool, reason string) error
 }
 
+// CommissionDue is the approved commission payroll is to pay an employee: what
+// their entries add up to, when the last one was earned, and who approved it.
+type CommissionDue struct {
+	EmployeeID string
+	Amount     float64
+	EarnedOn   time.Time
+	ApprovedBy string
+	ApprovedAt time.Time
+}
+
+// CommissionPayrollPort lets payroll pay approved commission. An entry a pay
+// item holds is paid by its payslip alone. Payroll has checked who may run, pay
+// and correct payroll; every method runs in the caller's transaction.
+type CommissionPayrollPort interface {
+	// ClaimCommission gathers what each of the employees is owed of what they
+	// earned up to a day, has write make a pay item of it, and puts the entries
+	// on that item. Somebody whose entries add up to nothing, or less, waits.
+	ClaimCommission(ctx context.Context, employeeIDs []string, upTo time.Time, write func(context.Context, CommissionDue) (payItemID string, err error)) error
+	// SettleCommission marks the entries of pay items paid by a payroll run, and
+	// UnsettleCommission owed again when that payment came back.
+	SettleCommission(ctx context.Context, payItemIDs []string, runNumber string) error
+	UnsettleCommission(ctx context.Context, payItemIDs []string) error
+	// ReleaseCommission takes the entries off a pay item that was cancelled.
+	ReleaseCommission(ctx context.Context, payItemID string) error
+	// CommissionOwed is an employee's approved commission not paid yet.
+	CommissionOwed(ctx context.Context, employeeID string) (float64, error)
+}
+
 // ---------------------------------------------------------------------------
 // sales.loyalty
 // ---------------------------------------------------------------------------

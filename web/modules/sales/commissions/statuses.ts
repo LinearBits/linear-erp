@@ -35,3 +35,10 @@ export const SALES_CHANNELS: readonly ErpFieldOption[] = [
   { value: 'sales_order', label: 'Sales order (matches no sales)', tone: 'bad', selectable: false },
   { value: 'online', label: 'Online (matches no sales)', tone: 'bad', selectable: false },
 ];
+
+/** What paid an entry (`payment_method`). */
+export const PAID_FROM: readonly ErpFieldOption[] = [
+  { value: 'cash', label: 'Cash' },
+  { value: 'bank', label: 'Bank' },
+  { value: 'payroll', label: 'Payroll' },
+];

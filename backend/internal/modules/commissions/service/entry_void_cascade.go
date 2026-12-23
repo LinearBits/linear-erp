@@ -14,7 +14,7 @@ import (
 // voidClawbacksOf voids, with a sale's or an invoice's entry voided by hand, the
 // clawbacks returns and credit notes took from it: left standing, they would
 // still be approved and deducted from a commission that no longer exists. An
-// approved one has its accrual reversed. A paid one cannot be undone by a void,
+// approved one has its accrual reversed. One that is paid, or that payroll is paying, cannot be undone by a void,
 // so the entry stays as it is and the correction is a manual adjustment.
 func (s *Service) voidClawbacksOf(ctx context.Context, e entryView, now time.Time, decimals int, reason string) error {
 	clawback, ok := map[string]string{
@@ -34,10 +34,10 @@ func (s *Service) voidClawbacksOf(ctx context.Context, e entryView, now time.Tim
 	}
 	open := make([]map[string]any, 0, len(rows))
 	for _, row := range rows {
-		switch entryFields(row).Status {
-		case "voided":
-		case "paid":
-			return apperr.Conflict("a clawback of this commission entry was already paid; enter a manual adjustment instead of voiding it")
+		switch e := entryFields(row); {
+		case e.Status == "voided":
+		case e.Settled():
+			return apperr.Conflict("a clawback of this commission entry was already paid, or payroll is paying it; enter a manual adjustment instead of voiding it")
 		default:
 			open = append(open, row)
 		}

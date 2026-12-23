@@ -190,6 +190,9 @@ func (p *payrollRunPort) payPayrollRun(ctx context.Context, req payrolltypes.Pay
 	if err != nil {
 		return none, err
 	}
+	if err := p.settleCommission(ctx, req.TenantID, req.CompanyID, run, chosen); err != nil {
+		return none, err
+	}
 	paymentID, dedupe := req.PaymentID, "payroll-payment:"+req.PaymentID
 	if paymentID == "" {
 		paymentID = uuid.NewString()

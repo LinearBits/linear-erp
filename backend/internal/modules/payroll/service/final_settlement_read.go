@@ -235,6 +235,10 @@ func (p *payrollRunPort) readSettlement(ctx context.Context, scope tenant.Scope,
 		out.LoansOwed += conv.ToFloat64(loan["outstanding"])
 	}
 	out.LoansOwed = money.Round(out.LoansOwed, money.Decimals(out.Currency))
+	out.CommissionOwed, out.CommissionWithPayroll, err = p.commissionOwed(ctx, scope, out.EmployeeID)
+	if err != nil {
+		return nil, err
+	}
 	return out, nil
 }
 

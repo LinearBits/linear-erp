@@ -2,7 +2,7 @@ import { LayoutDashboard, Percent } from 'lucide-react';
 import { defineEntitySurface } from '@erp/kit/entity';
 import { defineModule } from '@linearbits/sdk';
 import { ENTRY_ACTIONS } from './entryActions';
-import { EARN_ON, ENTRY_STATUSES, ENTRY_TYPES, SALES_CHANNELS } from './statuses';
+import { EARN_ON, ENTRY_STATUSES, ENTRY_TYPES, PAID_FROM, SALES_CHANNELS } from './statuses';
 
 /**
  * Commissions (linear-erp `domains/commissions`). Till sales, invoices, returns
@@ -138,7 +138,29 @@ export default defineModule({
         },
         { key: 'approved_at', label: 'Approved', type: 'datetime', column: false, readOnly: true },
         { key: 'paid_at', label: 'Paid', type: 'datetime', column: false, readOnly: true },
-        { key: 'payment_method', label: 'Paid from', type: 'text', column: false, readOnly: true },
+        {
+          key: 'payment_method',
+          label: 'Paid from',
+          type: 'enum',
+          column: false,
+          readOnly: true,
+          options: PAID_FROM,
+        },
+        {
+          key: 'payment_reference',
+          label: 'Payment reference',
+          type: 'text',
+          column: false,
+          readOnly: true,
+        },
+        {
+          key: 'payroll_item_id',
+          label: 'Payroll pay item',
+          type: 'ref',
+          refEntity: 'PayrollPayItem',
+          column: false,
+          readOnly: true,
+        },
         { key: 'void_reason', label: 'Void reason', type: 'text', column: false, readOnly: true },
       ],
     }),

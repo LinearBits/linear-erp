@@ -411,16 +411,14 @@ func (s *Service) onReturnCompleted(ctx context.Context, evt events.Event) error
 		if listErr != nil {
 			return listErr
 		}
-		entryStatus := make(map[string]string, len(entries))
+		settled := make(map[string]bool, len(entries))
 		for _, entry := range entries {
-			if id := strings.TrimSpace(crud.Stringify(entry["id"])); id != "" {
-				entryStatus[id] = strings.ToLower(strings.TrimSpace(crud.Stringify(entry["status"])))
-			}
+			e := entryFields(entry)
+			settled[e.ID] = e.Settled()
 		}
 		policyCtx, decisions := logicinvoke.WithDecisions(txCtx)
 		for _, c := range planReturnClawbacks(entries, returnID, returnNet, decimals) {
-			alreadyPaid := entryStatus[c.SourceEntryID] == "paid"
-			policy := evaluateCommissionClawbackPolicy(policyCtx, daysSinceSale, alreadyPaid, returnReason, -c.Amount)
+			policy := evaluateCommissionClawbackPolicy(policyCtx, daysSinceSale, settled[c.SourceEntryID], returnReason, -c.Amount)
 			if policy.usedLogic {
 				if !policy.allowed || policy.pct <= 0 {
 					continue

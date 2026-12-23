@@ -46,6 +46,9 @@ export interface Settlement {
   /** Lines no payroll run has taken yet. */
   readonly waiting: number;
   readonly loansOwed: number;
+  /** Approved commission not paid yet. */
+  readonly commissionOwed: number;
+  readonly commissionWithPayroll: boolean;
   readonly changed: boolean;
 }
 
@@ -98,6 +101,8 @@ export function readSettlement(value: unknown): Settlement | null {
     }),
     waiting: num(s['waiting']),
     loansOwed: num(s['loans_owed']),
+    commissionOwed: num(s['commission_owed']),
+    commissionWithPayroll: s['commission_with_payroll'] === true,
     changed: s['changed'] === true,
   };
 }

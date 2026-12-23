@@ -143,6 +143,9 @@ export default function CommissionsHubPage() {
     loadEntries(from, signal),
   );
   const owed = useErpResource('entity:CommissionEntry:hub-owed', loadOwed);
+  const payout = useErpResource('fn:getCommissionPayout:', (signal) =>
+    callErpFunction<{ readonly with_payroll?: boolean }>('getCommissionPayout', {}, signal),
+  );
   const rows = useMemo(() => leaderboard(entries.data?.rows ?? []), [entries.data]);
   const totals = useMemo(() => payoutTotals(rows, entries.data?.rows ?? []), [rows, entries.data]);
   const owedRows = useMemo(() => leaderboard(owed.data?.items ?? []), [owed.data]);
@@ -268,6 +271,7 @@ export default function CommissionsHubPage() {
               names={names}
               money={money}
               mayEdit={mayEdit}
+              withPayroll={payout.data?.with_payroll === true}
             />
           }
         >

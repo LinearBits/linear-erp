@@ -19,7 +19,7 @@ import (
 var systemEntryFields = []string{
 	"entry_type", "source_entry_id", "return_id", "commission_rule_id",
 	"commission_base", "logic_tier", "logic_rule_id",
-	"invoice_id", "credit_note_id", "earn_on", "earned_date", "event_key",
+	"invoice_id", "credit_note_id", "earn_on", "earned_date", "event_key", "payroll_item_id",
 	"approved_by", "approved_at", "paid_by", "paid_at", "payment_method", "payment_reference",
 	"self_approval_reason",
 	// Set by voidCommissionEntries with the status, the reason and the

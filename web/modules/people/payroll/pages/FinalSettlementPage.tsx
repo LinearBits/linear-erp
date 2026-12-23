@@ -5,6 +5,7 @@ import {
   DoorOpenIcon,
   HandCoinsIcon,
   PencilIcon,
+  PercentIcon,
   PlayCircleIcon,
   PrinterIcon,
   ScaleIcon,
@@ -334,6 +335,21 @@ function SettlementBody({
           tone={settlement.loansOwed > 0 ? 'warn' : undefined}
           icon={HandCoinsIcon}
         />
+        {settlement.commissionOwed !== 0 && (
+          <StatTile
+            label="Commission still owed"
+            value={money(settlement.commissionOwed)}
+            hint={
+              settlement.commissionOwed < 0
+                ? 'More was taken back than earned'
+                : settlement.commissionWithPayroll
+                  ? 'The final pay adds what was earned by its last day'
+                  : 'Pay it from the Commissions page'
+            }
+            tone="warn"
+            icon={PercentIcon}
+          />
+        )}
         <StatTile
           label="Service"
           value={serviceLabel(settlement.serviceYears)}

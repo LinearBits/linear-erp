@@ -19,7 +19,8 @@ const (
 	PayItemDeduction = "deduction"
 )
 
-// Where a deducted pay item is booked (payroll_pay_items.books_to).
+// Where a pay item is booked (payroll_pay_items.books_to). An earning is a
+// payroll cost unless it is commission.
 const (
 	// PayItemBooksToExpense lowers payroll cost: a penalty, pay taken back.
 	PayItemBooksToExpense = "expense"
@@ -27,6 +28,9 @@ const (
 	PayItemBooksToWithheld = "withheld"
 	// PayItemBooksToAdvance repays an advance or loan the employee owes.
 	PayItemBooksToAdvance = "employee_advance"
+	// PayItemBooksToCommission pays commission owed since it was approved, when
+	// it was booked as a cost.
+	PayItemBooksToCommission = "commission"
 )
 
 // Pay item statuses (payroll_pay_items.status).
@@ -45,6 +49,9 @@ const (
 	// PayItemSourceTimesheet corrects hours a payslip already paid; the source
 	// id is the timesheet, and correction_date the day.
 	PayItemSourceTimesheet = "timesheet"
+	// PayItemSourceCommission is an employee's approved commission, gathered by
+	// a run. Its entries (commission_entries.payroll_item_id) name the item.
+	PayItemSourceCommission = "commission"
 )
 
 // PayItemsRequest approves pay items: one (ID) or several (IDs).

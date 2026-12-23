@@ -331,6 +331,7 @@ func employeePayslip(ctx context.Context, emp map[string]any, components []map[s
 
 		EmployerContributions: employerContributions,
 
+		CommissionPay:    items.commission,
 		OneOffTaxable:    money.Round(taxablePay-regular, d),
 		CostRecovered:    items.costRecovered,
 		AdvanceRecovered: items.advanceRecovered,

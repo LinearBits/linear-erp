@@ -73,9 +73,14 @@ func (s *DefaultService) GetHRSettings(ctx context.Context, _ types.GetHRSetting
 		StandardDailyHours:   hr.StandardDailyHours,
 		HourlyHolidayPay:     hr.HourlyHolidayPay,
 		StaffLoanRequests:    hr.StaffLoanRequests,
-		Timezone:             strings.TrimSpace(conv.AsString(company["timezone"])),
-		Currency:             strings.TrimSpace(conv.AsString(company["currency"])),
-		CanEdit:              s.authorizationPort().CheckPermission(ctx, "hr", plugincaps.ActionConfigure) == nil,
+
+		CommissionWithPayroll: hr.CommissionWithPayroll,
+		CommissionPayName:     hr.CommissionPayName,
+		CommissionTaxable:     hr.CommissionTaxable,
+
+		Timezone: strings.TrimSpace(conv.AsString(company["timezone"])),
+		Currency: strings.TrimSpace(conv.AsString(company["currency"])),
+		CanEdit:  s.authorizationPort().CheckPermission(ctx, "hr", plugincaps.ActionConfigure) == nil,
 	}
 	showTimePaySettings(out, hr.TimePay)
 	showLeavingSettings(out, hr.Leaving)
@@ -166,6 +171,9 @@ func hrSettingValues(req types.UpdateHRSettingsRequest) map[string]any {
 	put(hrsettings.KeyStandardDailyHours, req.StandardDailyHours != nil, deref(req.StandardDailyHours))
 	put(hrsettings.KeyHourlyHolidayPay, req.HourlyHolidayPay != nil, deref(req.HourlyHolidayPay))
 	put(hrsettings.KeyStaffLoanRequests, req.StaffLoanRequests != nil, deref(req.StaffLoanRequests))
+	put(hrsettings.KeyCommissionWithPayroll, req.CommissionWithPayroll != nil, deref(req.CommissionWithPayroll))
+	put(hrsettings.KeyCommissionPayName, req.CommissionPayName != nil, strings.TrimSpace(deref(req.CommissionPayName)))
+	put(hrsettings.KeyCommissionTaxable, req.CommissionTaxable != nil, deref(req.CommissionTaxable))
 	put(hrsettings.KeyOvertimeWeeklyAfter, req.OvertimeWeeklyAfter != nil, deref(req.OvertimeWeeklyAfter))
 	put(hrsettings.KeyOvertimeRestDayMultiplier, req.OvertimeRestDayMultiplier != nil, deref(req.OvertimeRestDayMultiplier))
 	put(hrsettings.KeyOvertimeHolidayMultiplier, req.OvertimeHolidayMultiplier != nil, deref(req.OvertimeHolidayMultiplier))

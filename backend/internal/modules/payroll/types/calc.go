@@ -46,6 +46,9 @@ type PayslipPreviewDTO struct {
 	// taxed once, not spread over the year. CostRecovered and AdvanceRecovered
 	// are the deductions that lower payroll cost and that repay an employee's
 	// advance, included in Deductions.
+	// CommissionPay is the commission in Gross: it was booked as a cost when it
+	// was approved.
+	CommissionPay    float64 `json:"commission_pay,omitempty"`
 	OneOffTaxable    float64 `json:"one_off_taxable,omitempty"`
 	CostRecovered    float64 `json:"cost_recovered,omitempty"`
 	AdvanceRecovered float64 `json:"advance_recovered,omitempty"`
