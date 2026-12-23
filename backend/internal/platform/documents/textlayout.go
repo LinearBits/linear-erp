@@ -108,18 +108,18 @@ func (t *typesetter) paragraph(text []rune, bold bool, width float64) []line {
 	t.lines.Init(text)
 	for words := t.lines.LineIterator(); words.Next(); {
 		at, end := words.Line().Offset, words.Line().Offset+len(words.Line().Text)
-		word := t.shape(p, at, end)
+		word, shaped := t.opening(p, at, end, width)
 		wordWidth, blank := measure(word)
 		if used+wordWidth-blank > width {
 			flush()
 		}
 		// A word wider than a whole line breaks between its letters.
 		for wordWidth-blank > width {
-			cut := t.fitting(p, at, end, width)
+			cut := t.fitting(p, at, shaped, width)
 			current = t.shape(p, at, cut)
 			flush()
 			at = cut
-			word = t.shape(p, at, end)
+			word, shaped = t.opening(p, at, end, width)
 			wordWidth, blank = measure(word)
 		}
 		current = append(current, word...)
@@ -197,6 +197,19 @@ func (t *typesetter) fitting(p *shapedParagraph, from, to int, width float64) in
 		}
 	}
 	return best
+}
+
+// opening shapes the text between from and to, or only its start when that is
+// already wider than width: a word of many lines is not shaped to its end again
+// for each of them. The second result is where it stopped.
+func (t *typesetter) opening(p *shapedParagraph, from, to int, width float64) ([]piece, int) {
+	for length := 256; ; length *= 2 {
+		stop := min(from+length, to)
+		word := t.shape(p, from, stop)
+		if w, blank := measure(word); stop == to || w-blank > width {
+			return word, stop
+		}
+	}
 }
 
 // measure is the pieces' width, and how much of it is blanks at the end.

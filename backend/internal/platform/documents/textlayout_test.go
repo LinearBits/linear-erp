@@ -4,6 +4,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 )
 
 func setText(t *testing.T, text string, width float64) []line {
@@ -146,5 +147,31 @@ func TestSubsetKeepsOnlyTheUsedOutlines(t *testing.T) {
 	}
 	if len(part.outline(int(zed))) != 0 {
 		t.Error("an unused outline is kept")
+	}
+}
+
+// A paper is made while its reader waits, and a note may be one word of any
+// length: the work grows with the text, not with its square.
+func TestAVeryLongWordIsLaidOutInTime(t *testing.T) {
+	set, err := newTypesetter()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for name, letter := range map[string]string{"latin": "W", "arabic": "\u0645", "marks": "\u0301"} {
+		text := "a" + strings.Repeat(letter, 40_000)
+		start := time.Now()
+		var got strings.Builder
+		for _, l := range set.layout(text, false, 10, 250) {
+			if l.width > 25_000 && name != "marks" {
+				t.Fatalf("%s: a line is %v wide", name, l.width)
+			}
+			got.WriteString(l.text)
+		}
+		if took := time.Since(start); took > 5*time.Second {
+			t.Errorf("%s: %d letters took %s", name, len(text), took)
+		}
+		if got.String() != text {
+			t.Errorf("%s: letters were lost", name)
+		}
 	}
 }
