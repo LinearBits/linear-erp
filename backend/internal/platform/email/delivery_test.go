@@ -63,7 +63,7 @@ func TestHostBridgeSendsFullMessagesWhole(t *testing.T) {
 
 // A host that can carry files gets them with the email's name; one that cannot
 // still gets the email.
-func TestSendWithFilesThroughTheHost(t *testing.T) {
+func TestSendAsCompanyThroughTheHost(t *testing.T) {
 	var plain int
 	send := func(context.Context, string, string, string) error { plain++; return nil }
 	message := Message{
@@ -72,13 +72,13 @@ func TestSendWithFilesThroughTheHost(t *testing.T) {
 	}
 	var got Message
 	carries := NewService(externalDeliverer{send: send, sendMessage: func(_ context.Context, m Message) (string, error) { got = m; return "id", nil }})
-	if err := carries.SendWithFiles(context.Background(), message); err != nil {
+	if err := carries.SendAsCompany(context.Background(), message); err != nil {
 		t.Fatal(err)
 	}
 	if plain != 0 || len(got.Attachments) != 1 || got.IdempotencyKey != "invoice/7" || got.ReplyTo != "shop@example.com" || got.HTML != "<p>x</p>" {
 		t.Fatalf("sent %+v (plain sends %d)", got, plain)
 	}
-	if err := NewService(externalDeliverer{send: send}).SendWithFiles(context.Background(), message); err != nil || plain != 1 {
+	if err := NewService(externalDeliverer{send: send}).SendAsCompany(context.Background(), message); err != nil || plain != 1 {
 		t.Fatalf("a host without files: %v, %d sends", err, plain)
 	}
 }

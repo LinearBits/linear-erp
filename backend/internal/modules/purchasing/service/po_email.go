@@ -35,7 +35,7 @@ type EmailPurchaseOrderResponse struct {
 // poMailer is the transactional mail sender (deps.EmailSvc).
 type poMailer interface {
 	Available() bool
-	SendWithFiles(ctx context.Context, message email.Message) error
+	SendAsCompany(ctx context.Context, message email.Message) error
 }
 
 // emailableOrderStatuses are the orders a supplier may receive: approved ones
@@ -142,7 +142,7 @@ func (s *DomainService) emailLockedOrder(ctx context.Context, po map[string]any,
 	if lastTo, lastAt := lastOrderEmail(po); lastTo == addr.Address && now.Sub(lastAt) < poEmailRepeatWindow && now.Sub(lastAt) >= 0 {
 		return &EmailPurchaseOrderResponse{To: addr.Address, Number: number, Status: status}, nil
 	}
-	if err := mailer.SendWithFiles(ctx, email.Message{
+	if err := mailer.SendAsCompany(ctx, email.Message{
 		To: []string{addr.Address}, FromName: paper.Seller.Name, ReplyTo: paper.Seller.Email,
 		Subject: "Purchase order " + number + " from " + conv.AsString(company["name"]), HTML: html, Attachments: []email.Attachment{pdf.Attachment()},
 	}); err != nil {

@@ -35,6 +35,22 @@ func TestDueDayPassedUsesTheCompanyCalendar(t *testing.T) {
 	}
 }
 
+// A plain date is that day everywhere: in Chicago, where UTC midnight is still
+// the evening before, an invoice due 13 Oct is not late on the 13th.
+func TestDueDayPassedWestOfLondon(t *testing.T) {
+	chicago, err := time.LoadLocation("America/Chicago")
+	if err != nil {
+		t.Skip("no tz database")
+	}
+	due := time.Date(2026, 10, 13, 0, 0, 0, 0, time.UTC)
+	if dueDayPassed(due, time.Date(2026, 10, 13, 20, 0, 0, 0, chicago), chicago) {
+		t.Error("late on the day it is due")
+	}
+	if !dueDayPassed(due, time.Date(2026, 10, 14, 0, 5, 0, 0, chicago), chicago) {
+		t.Error("not late the day after")
+	}
+}
+
 func TestTaskPastDue(t *testing.T) {
 	cairo, err := time.LoadLocation("Africa/Cairo")
 	if err != nil {

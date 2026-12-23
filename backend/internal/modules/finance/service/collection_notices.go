@@ -20,8 +20,10 @@ import (
 	"github.com/LinearBits/linear-erp/internal/platform/collectionsettings"
 	"github.com/LinearBits/linear-erp/internal/platform/crud"
 	"github.com/LinearBits/linear-erp/internal/platform/db"
+	"github.com/LinearBits/linear-erp/internal/platform/email"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/logging"
+	"github.com/LinearBits/linear-erp/internal/platform/mailqueue"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 )
@@ -39,6 +41,7 @@ const (
 type collectionCompany struct {
 	tenant.ResolvedScope
 	name     string
+	email    string
 	base     string
 	loc      *time.Location
 	now      time.Time
@@ -66,7 +69,8 @@ func (s *DefaultService) collectionCompany(ctx context.Context, now time.Time) (
 	loc := companyday.LocationNamed(crud.Stringify(company["timezone"]))
 	return &collectionCompany{
 		ResolvedScope: resolved, name: strings.TrimSpace(crud.Stringify(company["name"])), base: base,
-		loc: loc, now: now.In(loc), today: companyday.Date(now, loc), settings: settings,
+		email: mailqueue.ValidAddress(crud.Stringify(company["email"])),
+		loc:   loc, now: now.In(loc), today: companyday.Date(now, loc), settings: settings,
 	}, nil
 }
 
@@ -288,7 +292,9 @@ func (s *DefaultService) deliverNotice(ctx context.Context, company *collectionC
 	if err != nil {
 		return nil, err
 	}
-	sendErr := s.deps.EmailSvc.SendRaw(ctx, notice.ToEmail, notice.Subject, html)
+	sendErr := s.deps.EmailSvc.SendAsCompany(ctx, email.Message{
+		To: []string{notice.ToEmail}, FromName: company.name, ReplyTo: company.email, Subject: notice.Subject, HTML: html,
+	})
 	notice.Status = types.NoticeSent
 	if sendErr != nil {
 		notice.Status = types.NoticeFailed

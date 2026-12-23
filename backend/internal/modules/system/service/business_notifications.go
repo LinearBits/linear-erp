@@ -197,10 +197,11 @@ func (n *businessNotifier) onInvoiceOverdue(ctx context.Context, e events.Event)
 	}
 	loc := n.location(ctx)
 	due := conv.ToTime(row["due_at"])
+	dueDay := companyday.OfDocument(due, loc)
 	owed := conv.ToFloat64(row["balance_due"])
 	// Paid, voided or given a later date between the scan and now.
 	if !slices.Contains([]string{"sent", "partially_paid", "overdue"}, strings.ToLower(conv.AsString(row["status"]))) ||
-		due.IsZero() || !companyday.Date(due, loc).Before(companyday.Date(n.now(), loc)) || owed <= 0 {
+		due.IsZero() || !dueDay.Before(companyday.Date(n.now(), loc)) || owed <= 0 {
 		return nil
 	}
 	holders, err := n.holders(ctx, "invoice", plugincaps.ActionEdit, "Invoice", row)
@@ -209,7 +210,7 @@ func (n *businessNotifier) onInvoiceOverdue(ctx context.Context, e events.Event)
 	}
 	number := strings.TrimSpace(conv.AsString(row["invoice_number"]))
 	amount := approvalAmountLabel("Invoice", owed, conv.AsString(row["currency"]))
-	day := due.In(loc).Format("2 Jan 2006")
+	day := dueDay.Format("2 Jan 2006")
 	nt := notice{
 		kind: noticeOverdue, line: "overdue:sales", key: "overdue|" + e.EntityID + "|" + due.UTC().Format(time.DateOnly),
 		label: number, entityType: "Invoice", entityID: e.EntityID, priority: "normal",
@@ -262,7 +263,7 @@ func (n *businessNotifier) onTaskOverdue(ctx context.Context, e events.Event) er
 	return n.tell(ctx, notice{
 		kind: noticeTaskOverdue, line: "overdue:task", key: "overdue|" + e.EntityID + "|" + due.UTC().Format(time.RFC3339),
 		label: title, entityType: "task", entityID: e.EntityID, priority: "normal",
-		title: "Task overdue: " + title, message: "It was due " + due.In(loc).Format("2 Jan 2006") + ".",
+		title: "Task overdue: " + title, message: "It was due " + companyday.OfDocument(due, loc).Format("2 Jan 2006") + ".",
 		link:      "/collaboration/tasks?record=" + url.QueryEscape(e.EntityID),
 		titleMany: func(count int) string { return strconv.Itoa(count) + " of your tasks are overdue" },
 		linkMany:  "/collaboration/board",

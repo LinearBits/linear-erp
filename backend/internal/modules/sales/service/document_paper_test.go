@@ -52,7 +52,7 @@ func TestInvoicePaperIsATaxInvoice(t *testing.T) {
 		t.Errorf("settled = %s, want %s", got, want)
 	}
 	seller := p.Seller.Name + "|" + strings.Join(p.Seller.Details, "|")
-	if want := "Noor|Noor Trading LLC|12 Market Street, Cairo|Tax ID: TAX-123"; seller != want {
+	if want := "Noor|Noor Trading LLC|12 Market Street, Cairo|shop@noor.example|Tax ID: TAX-123"; seller != want {
 		t.Errorf("seller = %s, want %s", seller, want)
 	}
 	customer := p.Parties[0].Name + "|" + strings.Join(p.Parties[0].Details, "|")

@@ -235,11 +235,11 @@ func RunERPMonitors(ctx context.Context, repo entitystore.EntityRepository, txs 
 	return hadFailures
 }
 
-// dueDayPassed reports whether the calendar day of due, read in the company's
-// time zone, is before the company's today. An invoice due today is not
+// dueDayPassed reports whether the day a document is due (companyday.OfDocument)
+// is before the company's today. An invoice due today is not
 // overdue until the day is over where the company is.
 func dueDayPassed(due, now time.Time, loc *time.Location) bool {
-	return companyday.Date(due, loc).Before(companyday.Date(now, loc))
+	return companyday.OfDocument(due, loc).Before(companyday.Date(now, loc))
 }
 
 // taskPastDue reports whether a task's due time has passed. A due value with no
@@ -318,7 +318,7 @@ func scanOverdueInvoices(ctx context.Context, repo entitystore.EntityRepository,
 		amountText := func(v any) string {
 			return strings.TrimSpace(currency + " " + strconv.FormatFloat(conv.ToFloat64(v), 'f', money.Decimals(currency), 64))
 		}
-		dueDay := companyday.Date(due, loc)
+		dueDay := companyday.OfDocument(due, loc)
 		payload := map[string]any{
 			"due_date":      due.Format(time.RFC3339),
 			"due_date_text": dueDay.Format("2 Jan 2006"),

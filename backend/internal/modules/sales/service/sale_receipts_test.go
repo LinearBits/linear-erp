@@ -77,12 +77,7 @@ func (p *receiptPagedRowsCRUD) List(ctx context.Context, entity string, filters 
 
 func (*fakeReceiptMailer) Available() bool { return true }
 
-func (m *fakeReceiptMailer) SendRaw(_ context.Context, to, subject, html string) error {
-	m.sent = append(m.sent, sentEmail{to: to, subject: subject, html: html})
-	return nil
-}
-
-func (m *fakeReceiptMailer) SendWithFiles(_ context.Context, message email.Message) error {
+func (m *fakeReceiptMailer) SendAsCompany(_ context.Context, message email.Message) error {
 	m.sent = append(m.sent, sentEmail{to: message.To[0], subject: message.Subject, html: message.HTML, files: message.Attachments, from: message.FromName, replyTo: message.ReplyTo})
 	return nil
 }
@@ -94,7 +89,7 @@ func newReceiptHarness(t *testing.T, auth plugincaps.AuthorizationPort) (*return
 	h.svc.mailer = mailer
 	h.repo.Seed("Company", map[string]any{
 		"id": "c1", "tenant_id": "t1", "name": "Noor", "legal_name": "Noor Trading LLC",
-		"address": "12 Market Street", "city": "Cairo", "tax_id": "TAX-123", "currency": "EGP", "timezone": "Africa/Cairo",
+		"address": "12 Market Street", "city": "Cairo", "tax_id": "TAX-123", "currency": "EGP", "timezone": "Africa/Cairo", "email": "shop@noor.example",
 	})
 	h.repo.Seed("ReceiptTemplate", map[string]any{
 		"id": "rt1", "tenant_id": "t1", "company_id": "c1", "is_default": true, "is_active": true,
@@ -522,7 +517,7 @@ func TestEmailSaleReceipt_FirstIsOriginalThenCopies(t *testing.T) {
 	if res.ReceiptType != receiptOriginal || res.To != "buyer@example.com" {
 		t.Fatalf("first email: %+v", res)
 	}
-	if len(mailer.sent) != 1 || strings.Contains(mailer.sent[0].html, "COPY") || !strings.Contains(mailer.sent[0].html, "<html>") {
+	if len(mailer.sent) != 1 || strings.Contains(mailer.sent[0].html, "COPY") || !strings.Contains(mailer.sent[0].html, "<html>") || mailer.sent[0].replyTo != "shop@noor.example" {
 		t.Fatalf("first email should be the original receipt as HTML: %+v", mailer.sent)
 	}
 

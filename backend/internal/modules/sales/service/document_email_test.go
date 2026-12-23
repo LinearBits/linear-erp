@@ -69,7 +69,7 @@ func TestEmailSalesDocument_SendsADraftQuotation(t *testing.T) {
 	if res.To != "ada@example.com" || res.Number != "QT-1" || res.DocumentStatus != "sent" {
 		t.Fatalf("result: %+v", res)
 	}
-	if len(mailer.sent) != 1 || mailer.sent[0].subject != "Noor: Quotation QT-1" {
+	if len(mailer.sent) != 1 || mailer.sent[0].subject != "Noor: Quotation QT-1" || mailer.sent[0].from != "Noor" || mailer.sent[0].replyTo != "shop@noor.example" {
 		t.Fatalf("sent: %+v", mailer.sent)
 	}
 	for _, want := range []string{"Noor", "Tea", "EGP 50.00", "EGP 10.00", "EGP 90.00", "EGP 12.60", "EGP 102.60"} {

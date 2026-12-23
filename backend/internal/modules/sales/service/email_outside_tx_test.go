@@ -34,17 +34,13 @@ type txAwareMailer struct {
 
 func (m *txAwareMailer) Available() bool { return true }
 
-func (m *txAwareMailer) SendRaw(ctx context.Context, _, _, _ string) error {
+func (m *txAwareMailer) SendAsCompany(ctx context.Context, _ email.Message) error {
 	inTx, _ := ctx.Value(inTxKey{}).(bool)
 	m.sentInTx = append(m.sentInTx, inTx)
 	if m.duringSend != nil {
 		return m.duringSend()
 	}
 	return m.fail
-}
-
-func (m *txAwareMailer) SendWithFiles(ctx context.Context, message email.Message) error {
-	return m.SendRaw(ctx, message.To[0], message.Subject, message.HTML)
 }
 
 func TestEmailSalesDocumentKeepsEditedQuoteAsDraft(t *testing.T) {

@@ -9,8 +9,8 @@ import (
 	"github.com/LinearBits/linear-erp/internal/platform/crud"
 	"github.com/LinearBits/linear-erp/internal/platform/db"
 	"github.com/LinearBits/linear-erp/internal/platform/documents"
-	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/email"
+	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/logging"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
 	"github.com/LinearBits/linear-erp/internal/platform/pluginkit"
@@ -176,7 +176,7 @@ func (s *DefaultService) sendDocumentEmail(ctx context.Context, letter *document
 	if err != nil {
 		return err
 	}
-	if err := s.mailer.SendWithFiles(ctx, email.Message{
+	if err := s.mailer.SendAsCompany(ctx, email.Message{
 		To: []string{letter.to}, FromName: letter.paper.Seller.Name, ReplyTo: letter.paper.Seller.Email,
 		Subject: letter.subject, HTML: letter.html, Attachments: []email.Attachment{pdf.Attachment()}, IdempotencyKey: key,
 	}); err != nil {

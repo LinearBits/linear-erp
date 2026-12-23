@@ -122,11 +122,15 @@ func (s *Service) SendMessage(ctx context.Context, message Message) (string, err
 	return sender.SendMessage(ctx, message)
 }
 
-// SendWithFiles sends an HTML email with files to one recipient. Where the
-// host's mail cannot carry a full message it goes without them, and without the
-// sender's name and reply address.
-func (s *Service) SendWithFiles(ctx context.Context, message Message) error {
-	if external, ok := s.sender.(externalDeliverer); ok && external.sendMessage == nil && len(message.To) == 1 {
+// SendAsCompany sends an HTML email, with its files, to one recipient in the
+// name of the company in FromName, whose mail address answers go to. Where the
+// host's mail cannot carry a full message it goes without those.
+func (s *Service) SendAsCompany(ctx context.Context, message Message) error {
+	_, whole := s.sender.(messageDeliverer)
+	if external, ok := s.sender.(externalDeliverer); ok {
+		whole = external.sendMessage != nil
+	}
+	if !whole && len(message.To) == 1 {
 		return s.SendRaw(ctx, message.To[0], message.Subject, message.HTML)
 	}
 	_, err := s.SendMessage(ctx, message)
