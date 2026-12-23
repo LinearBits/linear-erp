@@ -4,6 +4,7 @@ package http_test
 
 import (
 	"encoding/json"
+	"maps"
 	"net/http"
 	"sync"
 	"testing"
@@ -53,6 +54,13 @@ func (f *payrollFlow) plan(id string) []string {
 		l.outstanding = coalesce((SELECT sum(amount) FROM employee_loan_entries WHERE loan_id = l.id), 0) AS recorded
 		FROM employee_loans l WHERE l.id = $1`, id)
 	require.Equal(f.t, map[string]any{"planned": true, "recorded": true}, owed, "what is owed, planned and recorded must agree")
+	return out
+}
+
+// with is a request sent again with one field changed.
+func with(req map[string]any, field string, value any) map[string]any {
+	out := maps.Clone(req)
+	out[field] = value
 	return out
 }
 
@@ -119,6 +127,11 @@ func TestEmployeeLoanThroughPayrollHTTP(t *testing.T) {
 	}
 	wg.Wait()
 	require.ElementsMatch(t, []bool{true, false}, done)
+	// Paid out again another way is not the payment that was made.
+	for field, value := range map[string]any{"payment_account_id": f.account("1000"), "payment_date": "2026-05-11", "payment_method": "cash", "reference": "TRF-8"} {
+		require.Contains(t, f.refused(flowRunner, "payOutEmployeeLoan", with(pay, field, value), http.StatusConflict), "other details", field)
+	}
+	require.Equal(t, true, f.call(flowRunner, "payOutEmployeeLoan", map[string]any{"id": id})["already_done"])
 	key := "employee-loan:" + id
 	require.Equal(t, map[string]float64{employeeAdvances: 1000, "1010": -1000}, f.journal(key))
 	require.Equal(t, "2026-05-10", f.journalDate(key))
@@ -195,6 +208,9 @@ func TestEmployeeLoanRepaymentHTTP(t *testing.T) {
 	require.Equal(t, []string{"2026-06-30 300", "2026-07-30 200"}, f.plan(id))
 	require.Equal(t, true, f.call(flowRunner, "recordEmployeeLoanRepayment", repay(first, 400))["already_done"])
 	f.refused(flowRunner, "recordEmployeeLoanRepayment", repay(first, 401), http.StatusConflict)
+	for field, value := range map[string]any{"payment_account_id": f.account("1010"), "payment_date": "2026-06-21", "payment_method": "bank", "reference": "CHQ-1"} {
+		require.Contains(t, f.refused(flowRunner, "recordEmployeeLoanRepayment", with(repay(first, 400), field, value), http.StatusConflict), "other details", field)
+	}
 	require.EqualValues(t, 500, f.storedLoan(id)["outstanding"])
 
 	// June's payslip holds 300 of it: only the other 200 can be paid back now.
@@ -309,6 +325,9 @@ func TestStaffAskForAnAdvanceHTTP(t *testing.T) {
 
 	id := f.call(omar, "requestMyLoan", ask)["id"].(string)
 	require.Equal(t, true, f.call(omar, "requestMyLoan", ask)["already_done"])
+	for field, value := range map[string]any{"principal": 300, "installment_amount": 50, "kind": "loan", "first_deduction_date": time.Now().UTC().AddDate(0, 0, 21).Format(time.DateOnly)} {
+		require.Contains(t, f.refused(omar, "requestMyLoan", with(ask, field, value), http.StatusConflict), "other details", field)
+	}
 	require.Equal(t, 1, f.count(`SELECT count(*) FROM employee_loans WHERE company_id = $1`, f.companyID))
 	second := map[string]any{"request_id": uuid.NewString(), "principal": 90, "first_deduction_date": first}
 	require.Contains(t, f.refused(omar, "requestMyLoan", second, http.StatusConflict), "waiting")

@@ -51,7 +51,7 @@ The archive keeps the live table small. It is off by default and does not change
 | `ARCHIVAL_INTERVAL_HOURS` | `24` | How often the job runs. |
 | `ARCHIVAL_TABLES` | `audit_logs` | Tables to archive, separated by commas. Each needs a `<table>_archive` table with the same columns. |
 
-The audit log screen, its export and the operator console read the view `audit_log_history`, which joins both tables, so an archived entry looks like any other. Each workspace sees only its own.
+The audit log screen, its export and the operator console read the view `audit_log_history`, which joins both tables, so an archived entry looks like any other. The view leaves out `deleted_at`, because the release before it takes any relation with that column for a table to clean up. Each workspace sees only its own.
 
 The job appears in the health tab of the operator console with its last run and a **Run now** button. A table without an archive table fails the run and names the table.
 

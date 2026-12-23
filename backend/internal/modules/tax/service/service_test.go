@@ -5,6 +5,7 @@ import (
 	"math"
 	"reflect"
 	"testing"
+	"time"
 
 	"github.com/LinearBits/linear-erp/internal/modules/tax/types"
 	"github.com/LinearBits/linear-erp/internal/platform/crud"
@@ -81,6 +82,10 @@ func (f *fakeRepo) GetDefaultZone(ctx context.Context, tenantID, companyID strin
 
 func (f *fakeRepo) GetRulesByZone(ctx context.Context, tenantID, companyID, zoneID string) ([]*types.TaxRule, error) {
 	return f.rules, nil
+}
+
+func (f *fakeRepo) GetPastRules(context.Context, string, string, time.Time, time.Time) ([]types.PastRules, error) {
+	return nil, nil
 }
 
 func (f *fakeRepo) GetZoneByID(ctx context.Context, tenantID, companyID, id string) (*types.TaxZone, error) {

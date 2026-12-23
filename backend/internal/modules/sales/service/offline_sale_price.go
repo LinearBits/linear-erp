@@ -11,9 +11,9 @@ import (
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
 )
 
-// offlinePriceWindow is how far before a queued sale a price change still
-// counts: a till without a connection may sell at the prices it last saw.
-const offlinePriceWindow = 7 * 24 * time.Hour
+// offlineTillWindow is how far before a queued sale a change still counts: a
+// till without a connection sells at the prices and tax rates it last saw.
+const offlineTillWindow = 7 * 24 * time.Hour
 
 // queuedPrices are the catalog prices an offline till may have rung a queued
 // sale up at. The customer has paid and left, so a sale priced at one of them
@@ -81,7 +81,7 @@ func (q *queuedPrices) load(ctx context.Context) error {
 	rows, _, err := q.repo.List(ctx, "PriceHistory", map[string]any{
 		"tenant_id": q.p.TenantID, "company_id": q.p.CompanyID,
 		"product_id":   map[string]any{"$in": ids},
-		"effective_at": map[string]any{"$gte": q.p.QueuedAt.Add(-offlinePriceWindow).UTC().Format(time.RFC3339)},
+		"effective_at": map[string]any{"$gte": q.p.QueuedAt.Add(-offlineTillWindow).UTC().Format(time.RFC3339)},
 		"__skip_total": true,
 	}, 500, 0)
 	if err != nil {

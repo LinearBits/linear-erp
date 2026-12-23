@@ -53,10 +53,12 @@ type AtomicStockUpdateRequest struct {
 	RequireEmptyStockHistory bool      `json:"-"`
 	OpeningBatchNumber       string    `json:"-"`
 	MovedAt                  time.Time `json:"-"`
-	MovementType             string
-	Reason                   string
-	ReferenceType            string
-	ReferenceID              string
+	// SerialsLocked says the transaction has locked every serial the lines name.
+	SerialsLocked bool `json:"-"`
+	MovementType  string
+	Reason        string
+	ReferenceType string
+	ReferenceID   string
 	// ReferenceNumber is the document's number (ADJ-0001, an invoice number):
 	// the movements store it so the movement list can be searched by it.
 	ReferenceNumber string
@@ -335,4 +337,17 @@ type ListRefusedStockPostingsRequest struct{}
 // RefusedStockPostingRequest names one refused stock posting.
 type RefusedStockPostingRequest struct {
 	ID string `json:"id"`
+	// WarehouseID is where a retry takes the goods from, or puts them back,
+	// when the document names no warehouse.
+	WarehouseID string `json:"warehouse_id,omitempty"`
+	// Lines are the units a retry moves, in place of what the document names.
+	Lines []RefusedStockLineUnits `json:"lines,omitempty"`
+}
+
+// RefusedStockLineUnits names the units of one line of the document, counted
+// from 0.
+type RefusedStockLineUnits struct {
+	Line          int                     `json:"line"`
+	SerialNumbers []string                `json:"serial_numbers,omitempty"`
+	Batches       []plugincaps.StockBatch `json:"batches,omitempty"`
 }

@@ -56,6 +56,30 @@ func (p *payrollRunPort) checkLoanMoney(ctx context.Context, companyID, account,
 	return m, err
 }
 
+// refuseOtherPayment refuses a payment sent again with an account, method, date
+// or reference other than the recorded one's. What it leaves out is not compared.
+func (p *payrollRunPort) refuseOtherPayment(ctx context.Context, companyID string, recorded loanMoney, account, method, date, reference string) error {
+	other := func(sent, stored string) bool {
+		sent = strings.TrimSpace(sent)
+		return sent != "" && !strings.EqualFold(sent, stored)
+	}
+	conflict := apperr.Conflict("this payment was recorded before with other details; reload and check it")
+	if other(method, recorded.method) || other(date, recorded.date.Format(time.DateOnly)) || other(reference, recorded.reference) {
+		return conflict
+	}
+	if account = strings.TrimSpace(account); account == "" || account == recorded.account {
+		return nil
+	}
+	named, err := findPayrollPaymentAccount(ctx, p.crud, companyID, account)
+	if err != nil {
+		return err
+	}
+	if named == nil || conv.FirstString(named, "id") != recorded.account {
+		return conflict
+	}
+	return nil
+}
+
 // postLoan posts a loan's movement: debit one account, credit the other.
 func (p *payrollRunPort) postLoan(ctx context.Context, loan map[string]any, what, key, debit, credit string, amount float64, date time.Time) (string, error) {
 	return p.postJournal(ctx, plugincaps.JournalEntryRequest{
@@ -70,12 +94,20 @@ func (p *payrollRunPort) postLoan(ctx context.Context, loan map[string]any, what
 
 // PayOutLoan hands an approved loan over: Dr employee advances / Cr the bank
 // or cash account it came from, and one approved pay item per instalment for
-// payroll to take. A loan is paid out once; repeating it changes nothing.
+// payroll to take. A loan is paid out once; repeating it changes nothing, and
+// paying it out another way is refused.
 func (p *payrollRunPort) PayOutLoan(ctx context.Context, req types.PayOutLoanRequest) (types.LoanResult, error) {
 	return p.loanStep(ctx, req.ID, "pay_out", nil, func(ctx context.Context, scope tenant.Scope, loan map[string]any, decimals int) (types.LoanResult, error) {
 		switch status := conv.FirstString(loan, "status"); status {
 		case types.LoanApproved:
 		case types.LoanActive, types.LoanSettled, types.LoanWrittenOff:
+			paidOn, _ := mapDate(loan, "paid_out_on")
+			if err := p.refuseOtherPayment(ctx, scope.CompanyID, loanMoney{
+				date: paidOn, account: conv.FirstString(loan, "payment_account_id"),
+				method: conv.FirstString(loan, "payment_method"), reference: conv.FirstString(loan, "payment_reference"),
+			}, req.PaymentAccountID, req.PaymentMethod, req.PaymentDate, req.Reference); err != nil {
+				return types.LoanResult{}, err
+			}
 			out := alreadyDone(loan)
 			out.JournalEntryID = conv.FirstString(loan, "journal_id")
 			return out, nil
@@ -149,6 +181,13 @@ func (p *payrollRunPort) RepayLoan(ctx context.Context, req types.LoanRepaymentR
 		if recorded := findRow(entries, req.RepaymentID); recorded != nil {
 			if conv.FirstString(recorded, "entry_type") != types.LoanEntryRepayment || money.ToMinor(-conv.ToFloat64(recorded["amount"]), decimals) != money.ToMinor(amount, decimals) {
 				return types.LoanResult{}, apperr.Conflict("repayment " + req.RepaymentID + " was recorded with another amount")
+			}
+			paidOn, _ := mapDate(recorded, "entry_date")
+			if err := p.refuseOtherPayment(ctx, scope.CompanyID, loanMoney{
+				date: paidOn, account: conv.FirstString(recorded, "payment_account_id"),
+				method: conv.FirstString(recorded, "payment_method"), reference: conv.FirstString(recorded, "reference"),
+			}, req.PaymentAccountID, req.PaymentMethod, req.PaymentDate, req.Reference); err != nil {
+				return types.LoanResult{}, err
 			}
 			out := alreadyDone(loan)
 			out.JournalEntryID = conv.FirstString(recorded, "journal_id")

@@ -155,16 +155,11 @@ func (s *DefaultService) buildInvoiceJournalLines(
 		Notes: "Payable for purchase invoice " + invoiceNumber,
 	})
 	if landed > 0 {
-		clearing, err := s.postingAccount(ctx, tenantID, companyID, landedCostClearingAccount)
+		cleared, err := s.landedLedgerLines(ctx, tenantID, companyID, kind, raw, invoice, landed, decimals)
 		if err != nil {
 			return nil, err
 		}
-		entries = append(entries, types.TransactionLedger{
-			BaseModel: types.BaseModel{TenantID: tenantID, CompanyID: companyID},
-			AccountID: clearing, AccountType: landedCostClearingAccount, TransactionType: "debit",
-			Debit: landed, Amount: landed, SupplierID: invoice.SupplierID,
-			Notes: "Landed costs billed by purchase invoice " + invoiceNumber,
-		})
+		entries = append(entries, cleared...)
 	}
 	if taxAmount > 0 {
 		entries = append(entries, types.TransactionLedger{

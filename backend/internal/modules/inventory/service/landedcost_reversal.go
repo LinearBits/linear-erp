@@ -42,6 +42,7 @@ type landedCostShare struct {
 
 type landedCostPayload struct {
 	Method      string                       `json:"method"`
+	Costs       []types.LandedCostLine       `json:"costs"`
 	Allocations []types.LandedCostAllocation `json:"allocations"`
 	// Shares is missing on landed costs from before they could be reversed.
 	Shares []landedCostShare `json:"shares"`
@@ -92,12 +93,15 @@ func (e *LandedCostEngine) recordedLandedCost(ctx context.Context, resolved tena
 		return nil, apperr.Conflict("goods receipt " + cmp.Or(conv.AsString(receipt["receipt_number"]), receiptID) +
 			" already has a landed cost; reload the page to add another")
 	}
-	if conv.AsString(rows[0]["goods_receipt_id"]) != receiptID || conv.ToFloat64(rows[0]["total_cost"]) != total {
-		return nil, apperr.Conflict("this id was already used for another landed cost")
-	}
 	payload, err := readLandedCostPayload(rows[0])
 	if err != nil {
 		return nil, err
+	}
+	method := strings.ToLower(cmp.Or(strings.TrimSpace(req.AllocationMethod), "by_value"))
+	if conv.AsString(rows[0]["goods_receipt_id"]) != receiptID || conv.ToFloat64(rows[0]["total_cost"]) != total ||
+		payload.Method != method || !slices.Equal(payload.Costs, req.Costs) ||
+		strings.TrimSpace(conv.AsString(rows[0]["bill_reference"])) != strings.TrimSpace(req.BillReference) {
+		return nil, apperr.Conflict("this id was already used for another landed cost")
 	}
 	return &types.AllocateLandedCostsResponse{ID: id, TotalCost: total, Method: payload.Method, Allocations: payload.Allocations}, nil
 }

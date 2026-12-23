@@ -91,6 +91,9 @@ func (p *payrollRunPort) returnPayslipPayment(ctx context.Context, scope tenant.
 		if conv.FirstString(recorded, "payslip_id") != req.PayslipID {
 			return none, apperr.Conflict("return " + req.ReturnID + " was recorded for another payslip")
 		}
+		if strings.TrimSpace(req.ReturnDate) != "" && dateOnly(recorded["payment_date"]) != date.Format(time.DateOnly) {
+			return none, apperr.Conflict("return " + req.ReturnID + " was recorded on another day")
+		}
 		return payrolltypes.PayslipPaymentFailedResult{
 			ReturnID: req.ReturnID, PayrollRunID: runID, RunStatus: status, Amount: money.Round(conv.ToFloat64(recorded["amount"]), decimals),
 			JournalEntryID: conv.FirstString(recorded, "journal_id"), AlreadyRecorded: true,

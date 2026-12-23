@@ -37,6 +37,8 @@ var inventoryManifest = pluginkit.New("inventory").
 		pluginkit.Capability(plugincaps.CapCatalogStockFacts),
 		pluginkit.Capability(plugincaps.CapFinanceLookup),
 		pluginkit.Capability(plugincaps.CapFinancePost),
+		// Units named for an invoice whose stock was refused go on its lines.
+		pluginkit.Capability(plugincaps.CapInvoiceUnits),
 	).
 	PermSet("inventory").
 	PermSet("warehouse").

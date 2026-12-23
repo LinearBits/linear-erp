@@ -113,6 +113,12 @@ func TestLandedCostsArriveOneBillAtATimeHTTPFlow(t *testing.T) {
 	if resp := f.call("allocateLandedCosts", f.payload(freight, 70)); resp.Code != http.StatusConflict {
 		t.Fatalf("another amount under the same id = %d %s", resp.Code, resp.Body.String())
 	}
+	for field, value := range map[string]any{"allocation_method": "by_quantity", "bill_reference": "BL-9",
+		"costs": []map[string]any{{"cost_type": "duty", "amount": 100}}} {
+		if resp := f.call("allocateLandedCosts", with(f.payload(freight, 100), field, value)); resp.Code != http.StatusConflict {
+			t.Fatalf("another %s under the same id = %d %s", field, resp.Code, resp.Body.String())
+		}
+	}
 	unnamed := f.payload(uuid.NewString(), 5)
 	delete(unnamed, "id")
 	if resp := f.call("allocateLandedCosts", unnamed); resp.Code != http.StatusConflict {

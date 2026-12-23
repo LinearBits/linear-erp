@@ -2,6 +2,7 @@ package pluginkit
 
 import (
 	"context"
+	"time"
 
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
 )
@@ -158,6 +159,24 @@ func (p *reportsGenerationProxy) GenerateTransactionReport(ctx context.Context, 
 
 var _ plugincaps.ReportsGenerationPort = (*reportsGenerationProxy)(nil)
 
+// InvoiceUnitsFromRegistry returns an InvoiceUnitsPort that resolves CapInvoiceUnits through registry
+// on every call.
+func InvoiceUnitsFromRegistry(registry ServiceRegistry) plugincaps.InvoiceUnitsPort {
+	return &invoiceUnitsProxy{resolve: NewPort(registry, InvoiceUnitsCapability).Resolve}
+}
+
+type invoiceUnitsProxy struct {
+	resolve func(context.Context) (plugincaps.InvoiceUnitsPort, error)
+}
+
+func (p *invoiceUnitsProxy) NameInvoiceUnits(ctx context.Context, tenantID, companyID, invoiceID string, lines []plugincaps.InvoiceLineUnits) error {
+	port, err := p.resolve(ctx)
+	if err != nil {
+		return err
+	}
+	return port.NameInvoiceUnits(ctx, tenantID, companyID, invoiceID, lines)
+}
+
 // TaxCalculationFromRegistry returns a TaxCalculationPort that resolves CapTaxCalculation through registry
 // on every call.
 func TaxCalculationFromRegistry(registry ServiceRegistry) plugincaps.TaxCalculationPort {
@@ -174,6 +193,14 @@ func (p *taxCalculationProxy) LineTaxes(ctx context.Context, lines []plugincaps.
 		return nil, err
 	}
 	return port.LineTaxes(ctx, lines)
+}
+
+func (p *taxCalculationProxy) PastLineTaxes(ctx context.Context, lines []plugincaps.LineTaxInput, since, until time.Time) ([]plugincaps.PastLineTaxes, error) {
+	port, err := p.resolve(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return port.PastLineTaxes(ctx, lines, since, until)
 }
 
 func (p *taxCalculationProxy) TaxRates(ctx context.Context) (plugincaps.TaxRateTable, error) {

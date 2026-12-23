@@ -299,6 +299,10 @@ type flatVAT struct {
 	rate float64
 }
 
+func (flatVAT) PastLineTaxes(_ context.Context, _ []plugincaps.LineTaxInput, _, _ time.Time) ([]plugincaps.PastLineTaxes, error) {
+	return nil, nil
+}
+
 func (v flatVAT) LineTaxes(_ context.Context, lines []plugincaps.LineTaxInput) ([]plugincaps.LineTax, error) {
 	out := make([]plugincaps.LineTax, len(lines))
 	for i, l := range lines {

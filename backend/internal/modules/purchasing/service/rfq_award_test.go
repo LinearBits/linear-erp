@@ -6,6 +6,7 @@ import (
 	"sort"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/LinearBits/linear-erp/internal/modules/purchasing/types"
 	"github.com/LinearBits/linear-erp/internal/pkg/conv"
@@ -18,6 +19,10 @@ import (
 )
 
 type zeroPurchaseOrderTax struct{ plugincaps.TaxCalculationPort }
+
+func (zeroPurchaseOrderTax) PastLineTaxes(_ context.Context, _ []plugincaps.LineTaxInput, _, _ time.Time) ([]plugincaps.PastLineTaxes, error) {
+	return nil, nil
+}
 
 func (zeroPurchaseOrderTax) LineTaxes(_ context.Context, lines []plugincaps.LineTaxInput) ([]plugincaps.LineTax, error) {
 	return make([]plugincaps.LineTax, len(lines)), nil

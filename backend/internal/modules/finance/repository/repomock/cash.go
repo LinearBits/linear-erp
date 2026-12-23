@@ -65,6 +65,10 @@ func (bankNoOp) UnsettledCardLinesByID(context.Context, string, string, []string
 	return nil, nil
 }
 
+func (bankNoOp) CardSettlementLines(context.Context, string, string, string) ([]string, error) {
+	return nil, nil
+}
+
 func (bankNoOp) InsertCardSettlementLines(context.Context, string, string, string, []string) error {
 	return nil
 }

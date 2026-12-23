@@ -241,6 +241,13 @@ func TestSettleCardClearing(t *testing.T) {
 	if err := f.call(f.ctx, "settleCardClearing", byHand, nil); !apperr.IsConflict(err) {
 		t.Fatalf("the key of a payout into another account: %v", err)
 	}
+	byHand["bank_account_id"] = "1010"
+	for field, value := range map[string]any{"ledger_ids": []string{refund}, "date": "2026-03-06", "fee_account_id": "6500"} {
+		if err := f.call(f.ctx, "settleCardClearing", with(byHand, field, value), nil); !apperr.IsConflict(err) {
+			t.Fatalf("the key of a payout with another %s: %v", field, err)
+		}
+	}
+	f.must("the same payout sent again", f.call(f.ctx, "settleCardClearing", byHand, &trf))
 	f.must("void", f.call(f.ctx, "voidFundTransfer", map[string]any{"transfer_id": trf.ID, "reason": "a test of the key"}, nil))
 	settle["idempotency_key"] = "payout-3"
 	won := 0

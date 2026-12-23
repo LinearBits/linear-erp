@@ -179,6 +179,7 @@ func TestPayslipPaymentFailedHTTP(t *testing.T) {
 	require.Equal(t, "2026-07-02", f.journalDate("payroll-payment-return:"+back))
 	require.Equal(t, "finalized", f.slip(id, hana)["status"])
 	require.Equal(t, true, f.call(flowRunner, "markPayslipPaymentFailed", failed)["already_recorded"])
+	f.refused(flowRunner, "markPayslipPaymentFailed", with(failed, "return_date", "2026-07-03"), http.StatusConflict)
 	require.Equal(t, 1, f.count(`SELECT count(*) FROM payroll_payments WHERE payroll_run_id = $1 AND kind = 'return' AND reason = 'account closed'`, id))
 	f.refused(flowRunner, "markPayslipPaymentFailed", map[string]any{"payslip_id": slip, "return_id": uuid.NewString(), "reason": "again"}, http.StatusConflict)
 

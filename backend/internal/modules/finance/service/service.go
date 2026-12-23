@@ -17,6 +17,8 @@ type Service interface {
 	// BaseCurrencyRate converts a document currency to the company base
 	// currency (purchasing and receiving value foreign receipts with it).
 	plugincaps.BaseCurrencyRater
+	// NameInvoiceUnits puts units named after issue on an invoice's lines.
+	plugincaps.InvoiceUnitsPort
 	Journals() crud.Service
 	Accounts() crud.Service
 	Invoices() crud.Service

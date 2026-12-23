@@ -204,6 +204,135 @@ func TestBatchUnitsWithoutAPlaceAreTakenLast(t *testing.T) {
 	}
 }
 
+// oldMove is what the release before batch places writes when it receives or
+// sells units of a batch: the batch's total and the goods on hand.
+func (f *batchFixture) oldMove(number, warehouse string, delta float64) {
+	f.t.Helper()
+	f.exec(`INSERT INTO batches (id, tenant_id, company_id, product_id, batch_number, quantity) VALUES (gen_random_uuid()::text, $1::uuid, $2, $3, $4, $5)
+		ON CONFLICT (tenant_id, company_id, product_id, batch_number) WHERE deleted_at IS NULL DO UPDATE SET quantity = batches.quantity + EXCLUDED.quantity`,
+		f.tenantID, f.companyID, f.product, number, delta)
+	f.oldStock(warehouse, delta)
+}
+
+// newEmptyBatchFixture has no goods from before the product tracked batches.
+func newEmptyBatchFixture(t *testing.T) *batchFixture {
+	t.Helper()
+	f := newBatchFixture(t)
+	f.exec(`DELETE FROM stock_levels WHERE product_id = $1`, f.product)
+	return f
+}
+
+func (f *batchFixture) oldStock(warehouse string, delta float64) {
+	f.t.Helper()
+	f.exec(`INSERT INTO stock_levels (id, tenant_id, company_id, product_id, warehouse_id, quantity_on_hand, quantity_available)
+		VALUES (gen_random_uuid()::text, $1::uuid, $2, $3, $4, $5, $5)
+		ON CONFLICT (tenant_id, company_id, product_id, product_variant_id, warehouse_id) WHERE deleted_at IS NULL
+		DO UPDATE SET quantity_on_hand = stock_levels.quantity_on_hand + $5, quantity_available = stock_levels.quantity_available + $5`,
+		f.tenantID, f.companyID, f.product, warehouse, delta)
+}
+
+// wantPlaces checks what the screens show of a batch: its places and what is
+// on its way add up to its total.
+func (f *batchFixture) wantPlaces(step, number string, main, shop, unplaced, transit float64) {
+	f.t.Helper()
+	id, total, _, _, _, _ := f.batch(number)
+	trace, err := f.svc.GetBatchTrace(f.ctx, types.GetBatchTraceRequest{BatchID: id})
+	if err != nil {
+		f.t.Fatal(err)
+	}
+	got := map[string]float64{}
+	for _, place := range trace.Places {
+		got[place.WarehouseID] += place.Quantity
+	}
+	if got[f.warehouse] != main || got[f.shop] != shop || got[""] != unplaced || trace.InTransit != transit || main+shop+unplaced+transit != total {
+		f.t.Fatalf("%s: %s of %v is at main %v, shop %v, unplaced %v, in transit %v; want %v, %v, %v, %v", step, number, total,
+			got[f.warehouse], got[f.shop], got[""], trace.InTransit, main, shop, unplaced, transit)
+	}
+}
+
+// Between the migration that adds batch_stock and the restart, the old release
+// still moves a batch's total without its places.
+func TestBatchUnitsTheOldReleaseMoved(t *testing.T) {
+	t.Run("received", func(t *testing.T) {
+		f := newEmptyBatchFixture(t)
+		f.move("goods_receipt", "gr-1", f.warehouse, 2, units("B1", 2))
+		f.oldMove("B1", f.warehouse, 5)
+		f.oldMove("NEW", f.warehouse, 3)
+		f.wantPlaces("received", "B1", 2, 0, 5, 0)
+		f.wantPlaces("registered", "NEW", 0, 0, 3, 0)
+		got, err := f.svc.GetSellableTracking(f.ctx, types.GetSellableTrackingRequest{ProductID: f.product, WarehouseID: f.warehouse, Quantity: 10})
+		if err != nil || got.BatchShortfall != 0 || len(got.Batches) != 2 || got.Batches[0].Quantity != 7 || got.Batches[1].Quantity != 3 {
+			t.Fatalf("sellable = %+v (%v), want 7 of B1 and 3 of NEW", got, err)
+		}
+		f.move("sale", "s-1", f.warehouse, -7, units("B1", 4), units("NEW", 3))
+		f.wantPlaces("sold", "B1", 0, 0, 3, 0)
+	})
+	t.Run("sold from the only warehouse", func(t *testing.T) {
+		f := newEmptyBatchFixture(t)
+		f.move("goods_receipt", "gr-1", f.warehouse, 6, units("B1", 6))
+		f.oldMove("B1", f.warehouse, -4)
+		f.wantPlaces("sold", "B1", 2, 0, 0, 0)
+		f.move("goods_receipt", "gr-2", f.shop, 3, units("B1", 3))
+		if err := f.tryMove("sale", "s-1", f.shop, -4, units("B1", 4)); err == nil || !strings.Contains(err.Error(), "only 3 unit(s) in this warehouse") {
+			t.Fatalf("selling units that are gone = %v", err)
+		}
+		f.wantPlaces("received again", "B1", 2, 3, 0, 0)
+	})
+	t.Run("sold from one of two warehouses", func(t *testing.T) {
+		f := newEmptyBatchFixture(t)
+		f.move("goods_receipt", "gr-1", f.warehouse, 6, units("B1", 6))
+		f.move("goods_receipt", "gr-2", f.shop, 4, units("B1", 4))
+		f.oldMove("B1", f.shop, -3)
+		f.wantPlaces("sold", "B1", 6, 1, 0, 0)
+		f.move("sale", "s-1", f.warehouse, -6, units("B1", 6))
+		f.wantBatch("the other warehouse sells its own", "B1", 1, 0, 1)
+	})
+	transfer := func(f *batchFixture, number, status string, quantity float64) string {
+		f.t.Helper()
+		id, _, _, _, _, _ := f.batch(number)
+		transferID := uuid.NewString()
+		f.exec(`INSERT INTO stock_transfers (id, tenant_id, company_id, from_warehouse_id, to_warehouse_id, status) VALUES ($1, $2::uuid, $3, $4, $5, $6)`,
+			transferID, f.tenantID, f.companyID, f.warehouse, f.shop, status)
+		f.exec(`INSERT INTO stock_transfer_items (id, tenant_id, company_id, stock_transfer_id, product_id, batch_id, quantity) VALUES (gen_random_uuid()::text, $1::uuid, $2, $3, $4, $5, $6)`,
+			f.tenantID, f.companyID, transferID, f.product, id, quantity)
+		f.exec(`INSERT INTO stock_movements (id, tenant_id, company_id, product_id, warehouse_id, quantity, movement_type, reference_type, reference_id, moved_at)
+			VALUES (gen_random_uuid()::text, $1::uuid, $2, $3, $4, $5, 'transfer_out', 'stock_transfer', $6, now())`,
+			f.tenantID, f.companyID, f.product, f.warehouse, -quantity, transferID)
+		f.oldStock(f.warehouse, -quantity)
+		if status == "received" {
+			f.oldStock(f.shop, quantity)
+		}
+		return transferID
+	}
+	t.Run("shipped", func(t *testing.T) {
+		f := newEmptyBatchFixture(t)
+		f.move("goods_receipt", "gr-1", f.warehouse, 10, units("B1", 10))
+		transferID := transfer(f, "B1", "in_transit", 4)
+		f.wantPlaces("shipped", "B1", 6, 0, 0, 4)
+		if _, err := f.svc.ReceiveStockTransfer(f.ctx, types.StockTransferActionRequest{TransferID: transferID}); err != nil {
+			t.Fatal(err)
+		}
+		f.wantPlaces("received", "B1", 6, 4, 0, 0)
+		f.wantBatch("received", "B1", 10, 6, 4)
+	})
+	t.Run("shipped and received", func(t *testing.T) {
+		f := newEmptyBatchFixture(t)
+		f.move("goods_receipt", "gr-1", f.warehouse, 10, units("B1", 10))
+		f.move("goods_receipt", "gr-2", f.shop, 1, units("B2", 1))
+		transfer(f, "B1", "received", 4)
+		got, err := f.svc.GetSellableTracking(f.ctx, types.GetSellableTrackingRequest{ProductID: f.product, WarehouseID: f.shop, Quantity: 5})
+		if err != nil || got.BatchShortfall != 0 {
+			t.Fatalf("sellable in the shop = %+v (%v), want 4 of B1 and 1 of B2", got, err)
+		}
+		f.move("sale", "s-1", f.shop, -3, units("B1", 3))
+		f.wantBatch("the shop sold what was moved to it", "B1", 7, 7, 0)
+		f.oldStock(f.shop, 5) // goods no batch accounts for
+		if err := f.tryMove("sale", "s-2", f.shop, -2, units("B1", 2)); err == nil || !strings.Contains(err.Error(), "only 1 unit(s) in this warehouse") {
+			t.Fatalf("selling what the main warehouse still has = %v", err)
+		}
+	})
+}
+
 func TestSellableTrackingSuggestsEarliestExpiryFirst(t *testing.T) {
 	f := newBatchFixture(t)
 	f.exec(`UPDATE products SET track_serial_numbers = true WHERE id = $1`, f.product)

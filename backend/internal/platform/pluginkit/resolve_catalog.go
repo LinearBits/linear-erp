@@ -22,6 +22,7 @@ func AllTypedCapabilityNames() []string {
 		string(WebhooksDeliveryCapability),
 		string(InventoryStockCapability),
 		string(InvoiceStockCapability),
+		string(InvoiceUnitsCapability),
 		string(SalesOrderStockCapability),
 		string(TicketBillingCapability),
 		string(BookingBillingCapability),

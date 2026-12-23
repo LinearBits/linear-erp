@@ -109,6 +109,10 @@ func (r NoOp) PayableBalance(context.Context, string, string, string) (float64, 
 	return 0, nil
 }
 
+func (r NoOp) BilledOnAccount(context.Context, string, string, string, string) (float64, error) {
+	return 0, nil
+}
+
 func (r NoOp) ControlAccountBalanceAsOf(context.Context, string, string, string, time.Time) (float64, error) {
 	return 0, nil
 }

@@ -3,6 +3,7 @@ package service
 import (
 	"context"
 	"testing"
+	"time"
 
 	"github.com/shopspring/decimal"
 
@@ -101,6 +102,10 @@ func mockRulesFor(rules []map[string]any, category string) (float64, []plugincap
 		out = append(out, plugincaps.LineTaxRule{RuleID: id, Rate: rr})
 	}
 	return rate, out
+}
+
+func (mockTaxPort) PastLineTaxes(_ context.Context, _ []plugincaps.LineTaxInput, _, _ time.Time) ([]plugincaps.PastLineTaxes, error) {
+	return nil, nil
 }
 
 func (m mockTaxPort) LineTaxes(ctx context.Context, lines []plugincaps.LineTaxInput) ([]plugincaps.LineTax, error) {

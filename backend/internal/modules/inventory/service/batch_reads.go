@@ -6,6 +6,7 @@ import (
 	"errors"
 	"log/slog"
 	"math"
+	"slices"
 	"strings"
 	"time"
 
@@ -58,17 +59,11 @@ const sellableSerialsSQL = `SELECT serial, created_at, COUNT(*) OVER ()
 	LIMIT $7`
 
 // The batches a sale of the line would accept, earliest expiry first and those
-// without an expiry last, with the units in reach (see drawPlaces).
-const sellableBatchesSQL = `SELECT b.id, b.batch_number, COALESCE(to_char(b.expiry_date, 'YYYY-MM-DD'), ''),
-		LEAST(SUM(p.quantity), b.quantity)::float8,
-		COALESCE(SUM(p.quantity) FILTER (WHERE p.warehouse_id IS NULL), 0)::float8
+// without an expiry last.
+const sellableBatchesSQL = `SELECT b.id, b.batch_number, COALESCE(to_char(b.expiry_date, 'YYYY-MM-DD'), ''), b.quantity::float8
 	FROM batches b
-	JOIN batch_stock p ON p.batch_id = b.id AND p.quantity > 0
-		AND (p.warehouse_id = $5 OR p.warehouse_id IS NULL)
-		AND (p.product_variant_id IS NULL OR p.product_variant_id = NULLIF($4, ''))
 	WHERE b.tenant_id = $1::uuid AND b.company_id = $2 AND b.product_id = $3 AND b.deleted_at IS NULL
-		AND b.status = 'active' AND b.quantity > 0 AND (b.expiry_date IS NULL OR b.expiry_date > $6::date)
-	GROUP BY b.id
+		AND b.status = 'active' AND b.quantity > 0 AND (b.expiry_date IS NULL OR b.expiry_date > $4::date)
 	ORDER BY b.expiry_date NULLS LAST, b.created_at, b.batch_number`
 
 // GetSellableTracking lists the serial numbers and batches a line of a product
@@ -112,48 +107,70 @@ func (s *DefaultService) GetSellableTracking(ctx context.Context, req types.GetS
 	if !tracking.batch {
 		return out, nil
 	}
-	rows, err := q.Query(ctx, sellableBatchesSQL, resolved.TenantID, resolved.CompanyID, req.ProductID, req.VariantID, req.WarehouseID,
+	rows, err := q.Query(ctx, sellableBatchesSQL, resolved.TenantID, resolved.CompanyID, req.ProductID,
 		companyday.TodayString(ctx, s.deps.CRUD, resolved.CompanyID, time.Now()))
 	if err != nil {
 		return nil, s.LogInfraError(ctx, "sellable_tracking.batches", err)
 	}
-	left := req.Quantity
-	out.Batches, err = pgx.CollectRows(rows, func(row pgx.CollectableRow) (types.SellableBatch, error) {
+	batches, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (types.SellableBatch, error) {
 		var batch types.SellableBatch
-		if err := row.Scan(&batch.BatchID, &batch.BatchNumber, &batch.ExpiryDate, &batch.Quantity, &batch.UnplacedQuantity); err != nil {
-			return batch, err
-		}
-		batch.SuggestedQuantity = min(left, batch.Quantity)
-		left = money.Round(left-batch.SuggestedQuantity, money.MaxDecimals)
-		return batch, nil
+		return batch, row.Scan(&batch.BatchID, &batch.BatchNumber, &batch.ExpiryDate, &batch.Quantity)
 	})
 	if err != nil {
 		return nil, s.LogInfraError(ctx, "sellable_tracking.batches", err)
+	}
+	ids := make([]string, len(batches))
+	for i, batch := range batches {
+		ids[i] = batch.BatchID
+	}
+	places, err := loadBatchPlaces(ctx, resolved, q, ids)
+	if err != nil {
+		return nil, s.LogInfraError(ctx, "sellable_tracking.places", err)
+	}
+	left := req.Quantity
+	for _, batch := range batches {
+		// The units in reach of the line (see batchPlaces.draw).
+		reach, have, err := places.draw(ctx, batchPlace{batch.BatchID, req.VariantID, req.WarehouseID}, req.ProductID, batch.Quantity)
+		if err != nil {
+			return nil, s.LogInfraError(ctx, "sellable_tracking.places", err)
+		}
+		if have <= 0 {
+			continue
+		}
+		batch.Quantity = have
+		for place, units := range reach {
+			if place.warehouseID != req.WarehouseID {
+				batch.UnplacedQuantity = money.Round(batch.UnplacedQuantity+units, money.MaxDecimals)
+			}
+		}
+		batch.SuggestedQuantity = min(left, batch.Quantity)
+		left = money.Round(left-batch.SuggestedQuantity, money.MaxDecimals)
+		out.Batches = append(out.Batches, batch)
 	}
 	out.BatchShortfall = left
 	return out, nil
 }
 
-const batchStockSQL = `SELECT p.batch_id, COALESCE(p.warehouse_id, ''), COALESCE(w.name, ''), COALESCE(p.product_variant_id, ''), p.quantity::float8
-	FROM batch_stock p
-	LEFT JOIN warehouses w ON w.id = p.warehouse_id
-	WHERE p.tenant_id = $1::uuid AND p.company_id = $2 AND p.batch_id = ANY($3) AND p.quantity > 0
-	ORDER BY p.batch_id, w.name NULLS LAST, p.product_variant_id NULLS FIRST`
-
-func (s *DefaultService) batchPlacesOf(ctx context.Context, resolved tenant.ResolvedScope, q db.DBTX, batchIDs []string) ([]types.BatchPlace, error) {
-	rows, err := q.Query(ctx, batchStockSQL, resolved.TenantID, resolved.CompanyID, batchIDs)
-	if err != nil {
-		return nil, s.LogInfraError(ctx, "batch_stock.query", err)
+// list names the units of every place, by batch and then by warehouse, those
+// without one last.
+func (p *batchPlaces) list() []types.BatchPlace {
+	out := []types.BatchPlace{}
+	for place, quantity := range p.units {
+		if quantity > 0 {
+			out = append(out, types.BatchPlace{
+				BatchID: place.batchID, WarehouseID: place.warehouseID, WarehouseName: p.names[place.warehouseID],
+				VariantID: place.variantID, Quantity: quantity,
+			})
+		}
 	}
-	places, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (types.BatchPlace, error) {
-		var place types.BatchPlace
-		err := row.Scan(&place.BatchID, &place.WarehouseID, &place.WarehouseName, &place.VariantID, &place.Quantity)
-		return place, err
+	slices.SortFunc(out, func(a, b types.BatchPlace) int {
+		if a.BatchID == b.BatchID && (a.WarehouseID == "") != (b.WarehouseID == "") {
+			return cmp.Compare(b.WarehouseID, a.WarehouseID)
+		}
+		return cmp.Or(cmp.Compare(a.BatchID, b.BatchID), cmp.Compare(a.WarehouseName, b.WarehouseName),
+			cmp.Compare(a.WarehouseID, b.WarehouseID), cmp.Compare(a.VariantID, b.VariantID))
 	})
-	if err != nil {
-		return nil, s.LogInfraError(ctx, "batch_stock.scan", err)
-	}
-	return places, nil
+	return out
 }
 
 // ListBatchStock says where the units of up to 500 batches are.
@@ -165,11 +182,11 @@ func (s *DefaultService) ListBatchStock(ctx context.Context, req types.ListBatch
 	if err != nil {
 		return nil, err
 	}
-	places, err := s.batchPlacesOf(ctx, resolved, q, req.BatchIDs)
+	places, err := loadBatchPlaces(ctx, resolved, q, req.BatchIDs)
 	if err != nil {
-		return nil, err
+		return nil, s.LogInfraError(ctx, "batch_stock.query", err)
 	}
-	return &types.ListBatchStockResponse{Places: places}, nil
+	return &types.ListBatchStockResponse{Places: places.list()}, nil
 }
 
 const tracedBatchSQL = `SELECT id, COALESCE(batch_number, ''), COALESCE(product_id, ''), COALESCE(to_char(expiry_date, 'YYYY-MM-DD'), ''),
@@ -217,9 +234,11 @@ func (s *DefaultService) GetBatchTrace(ctx context.Context, req types.GetBatchTr
 	if err != nil {
 		return nil, s.LogInfraError(ctx, "batch_trace.batch", err)
 	}
-	if out.Places, err = s.batchPlacesOf(ctx, resolved, q, []string{id}); err != nil {
-		return nil, err
+	places, err := loadBatchPlaces(ctx, resolved, q, []string{id})
+	if err != nil {
+		return nil, s.LogInfraError(ctx, "batch_trace.places", err)
 	}
+	out.Places, out.InTransit = places.list(), places.transit[id]
 	rows, err := q.Query(ctx, batchMovementsSQL, resolved.TenantID, resolved.CompanyID, id, batchMovementLimit)
 	if err != nil {
 		return nil, s.LogInfraError(ctx, "batch_trace.movements", err)
@@ -239,7 +258,6 @@ func (s *DefaultService) GetBatchTrace(ctx context.Context, req types.GetBatchTr
 	for _, place := range out.Places {
 		placed += place.Quantity
 	}
-	out.InTransit = max(0, money.Round(b.Quantity-placed, money.MaxDecimals))
 	out.Unrecorded = max(0, money.Round(placed-recorded, money.MaxDecimals))
 	out.More = count > int64(len(out.Movements))
 	return out, nil

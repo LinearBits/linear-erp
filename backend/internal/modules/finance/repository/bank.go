@@ -49,6 +49,8 @@ type BankRepository interface {
 	UnsettledCardLines(ctx context.Context, tenantID, companyID string, from, to time.Time, limit int) ([]financetypes.BankLedgerLine, error)
 	UnsettledCardLinesByID(ctx context.Context, tenantID, companyID string, ledgerIDs []string) ([]financetypes.BankLedgerLine, error)
 	InsertCardSettlementLines(ctx context.Context, tenantID, companyID, transferID string, ledgerIDs []string) error
+	// CardSettlementLines are the ledger lines a standing payout settled.
+	CardSettlementLines(ctx context.Context, tenantID, companyID, transferID string) ([]string, error)
 	DeleteCardSettlementLines(ctx context.Context, tenantID, companyID, transferID string) error
 
 	InsertFundTransfer(ctx context.Context, t *financetypes.FundTransfer) error
