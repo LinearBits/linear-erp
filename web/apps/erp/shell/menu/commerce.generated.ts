@@ -29,6 +29,7 @@ import {
   Scale,
   Shapes,
   ShieldCheck,
+  ShoppingBag,
   ShoppingCart,
   SlidersHorizontal,
   SquareKanban,
@@ -318,6 +319,12 @@ const menus: readonly ErpModuleMenu[] = [
         backendModules: ['pos_session'],
       },
       { path: 'kds', title: 'Kitchen display', permission: 'pos:access', icon: ChefHat },
+      {
+        path: 'online-ordering',
+        title: 'Online ordering',
+        permission: 'pos:configure',
+        icon: ShoppingBag,
+      },
     ],
     entities: [
       {
