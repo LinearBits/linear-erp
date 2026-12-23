@@ -51,6 +51,7 @@ func PluginSpec() entityplugin.Spec {
 			"confirmReservation",
 			"cancelReservation",
 			"markReservationNoShow",
+			"listReservationMessages",
 		},
 	}
 }

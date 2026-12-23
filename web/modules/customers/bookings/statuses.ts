@@ -43,6 +43,8 @@ export const APPOINTMENT_FIELDS = [
   'service_id',
   'staff_id',
   'contact_phone',
+  'invitee_email',
+  'booked_online',
   'description',
   'price',
   'cancellation_reason',

@@ -8,6 +8,7 @@ import (
 
 	"github.com/LinearBits/linear-erp/internal/platform/documents"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
+	"github.com/LinearBits/linear-erp/internal/platform/email"
 	"github.com/LinearBits/linear-erp/internal/platform/logging"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
 	"github.com/LinearBits/linear-erp/internal/platform/pluginkit"
@@ -110,7 +111,9 @@ func (s *DefaultService) emailCustomerStatement(ctx context.Context, req EmailSa
 	if st.CompanyName != "" {
 		subject = st.CompanyName + ": " + subject
 	}
-	if err := s.mailer.SendWithFiles(ctx, to, subject, html, "", pdf.Attachment()); err != nil {
+	if err := s.mailer.SendWithFiles(ctx, email.Message{
+		To: []string{to}, FromName: paper.Seller.Name, ReplyTo: paper.Seller.Email, Subject: subject, HTML: html, Attachments: []email.Attachment{pdf.Attachment()},
+	}); err != nil {
 		logging.InfraEvent(ctx, slog.LevelError, "sales.statement.email_failed",
 			slog.String("customer_id", req.ID), logging.ErrorAttr(err))
 		return nil, apperr.Internal("email delivery failed", err)

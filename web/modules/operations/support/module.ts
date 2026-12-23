@@ -115,6 +115,21 @@ export default defineModule({
           readOnly: true,
         },
         {
+          key: 'email_status',
+          label: 'Email',
+          type: 'enum',
+          column: true,
+          readOnly: true,
+          options: [
+            { value: '', label: '—', tone: 'neutral' },
+            { value: 'queued', label: 'Sending', tone: 'accent' },
+            { value: 'sent', label: 'Sent', tone: 'good' },
+            { value: 'failed', label: 'Not delivered', tone: 'bad' },
+            { value: 'not_sent', label: 'Not emailed', tone: 'warn' },
+          ],
+        },
+        { key: 'email_to', label: 'Emailed to', type: 'text', column: false, readOnly: true },
+        {
           key: 'status',
           label: 'Status',
           type: 'enum',

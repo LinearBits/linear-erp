@@ -34,6 +34,7 @@ export const RESERVATION_FIELDS = [
   'table_layout_id',
   'customer_id',
   'contact_phone',
+  'contact_email',
   'description',
   'cancellation_reason',
 ] as const;

@@ -1,9 +1,13 @@
 package tickets
 
 import (
+	"context"
+	"errors"
+
 	"github.com/LinearBits/linear-erp/internal/domain/events"
 	ticketsservice "github.com/LinearBits/linear-erp/internal/modules/tickets/service"
 	ticketstypes "github.com/LinearBits/linear-erp/internal/modules/tickets/types"
+	"github.com/LinearBits/linear-erp/internal/platform/assignmentnotice"
 	"github.com/LinearBits/linear-erp/internal/platform/crud"
 	"github.com/LinearBits/linear-erp/internal/platform/entityplugin"
 	"github.com/LinearBits/linear-erp/internal/platform/functions"
@@ -21,6 +25,10 @@ type Module struct{ pluginkit.Plugin }
 func NewModule(deps pluginkit.ServiceDeps) *Module {
 	spec := ticketstypes.PluginSpec()
 	svc := ticketsservice.New(deps)
+	svc.RegisterMail()
+	assigned := assignmentnotice.Notifier{
+		Deps: deps, Entity: ticketstypes.EntityTicket, Noun: "Ticket", NumberField: "ticket_number", Link: "/support/ticket?id=",
+	}
 	return &Module{Plugin: entityplugin.NewPromotedModule(deps, spec, pluginManifest, entityplugin.PromotedOptions{
 		Configurers: map[string]entityplugin.EntityConfigMutator{
 			ticketstypes.EntityTicket: func(cfg *crud.EntityConfig) {
@@ -29,7 +37,10 @@ func NewModule(deps pluginkit.ServiceDeps) *Module {
 					ticketsservice.NormalizeTicketUpdate,
 				)(cfg)
 				cfg.BeforeCreate = svc.OpenedAtBeforeCreate
-				cfg.BeforeUpdate = svc.OpenedAtBeforeUpdate
+				cfg.AfterCreate = assigned.Created
+				cfg.BeforeUpdate = func(ctx context.Context, id string, data map[string]any) error {
+					return errors.Join(svc.OpenedAtBeforeUpdate(ctx, id, data), assigned.Updating(ctx, id, data))
+				}
 				cfg.EventCreated = events.TicketCreated
 				cfg.StatusEvents = map[string]events.Type{
 					"resolved": events.TicketResolved,
@@ -42,6 +53,7 @@ func NewModule(deps pluginkit.ServiceDeps) *Module {
 			},
 			ticketstypes.EntityTicketComment: func(cfg *crud.EntityConfig) {
 				cfg.NormalizeCreate = svc.NormalizeNewTicketComment
+				cfg.AfterCreate = svc.RecordReply
 				cfg.NormalizeUpdate = svc.NormalizeTicketCommentChange
 			},
 		},

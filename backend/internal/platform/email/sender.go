@@ -122,12 +122,13 @@ func (s *Service) SendMessage(ctx context.Context, message Message) (string, err
 	return sender.SendMessage(ctx, message)
 }
 
-// SendWithFiles sends an HTML email with files. Where the host's mail cannot
-// carry them it goes without. key names the email (Message.IdempotencyKey).
-func (s *Service) SendWithFiles(ctx context.Context, to, subject, htmlBody, key string, files ...Attachment) error {
-	if external, ok := s.sender.(externalDeliverer); ok && external.sendFiles == nil {
-		return s.SendRaw(ctx, to, subject, htmlBody)
+// SendWithFiles sends an HTML email with files to one recipient. Where the
+// host's mail cannot carry a full message it goes without them, and without the
+// sender's name and reply address.
+func (s *Service) SendWithFiles(ctx context.Context, message Message) error {
+	if external, ok := s.sender.(externalDeliverer); ok && external.sendMessage == nil && len(message.To) == 1 {
+		return s.SendRaw(ctx, message.To[0], message.Subject, message.HTML)
 	}
-	_, err := s.SendMessage(ctx, Message{To: []string{to}, Subject: subject, HTML: htmlBody, Attachments: files, IdempotencyKey: key})
+	_, err := s.SendMessage(ctx, message)
 	return err
 }

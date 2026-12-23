@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"testing"
 
+	"github.com/LinearBits/linear-erp/internal/modules/bookings/online"
 	bookingstypes "github.com/LinearBits/linear-erp/internal/modules/bookings/types"
 	"github.com/LinearBits/linear-erp/internal/platform/functions"
 	"github.com/LinearBits/linear-erp/internal/platform/pluginkit"
@@ -86,7 +87,10 @@ func TestRegisterFunctions_markNoShowStampsTime(t *testing.T) {
 
 func TestPluginSpecFunctionsMatchRegistry(t *testing.T) {
 	reg := functions.NewRegistry()
-	RegisterFunctions(reg, New(depstest.Complete(pluginkit.ServiceDeps{})))
+	deps := depstest.Complete(pluginkit.ServiceDeps{})
+	svc := New(deps)
+	RegisterFunctions(reg, svc)
+	online.RegisterFunctions(reg, online.New(deps, svc))
 	spec := bookingstypes.PluginSpec()
 	for _, fn := range spec.Functions {
 		if !reg.Has(fn) {

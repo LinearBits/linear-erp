@@ -9,6 +9,7 @@ import (
 	"github.com/LinearBits/linear-erp/internal/pkg/inventorysettings"
 	"github.com/LinearBits/linear-erp/internal/pkg/possettings"
 	"github.com/LinearBits/linear-erp/internal/platform/collectionsettings"
+	"github.com/LinearBits/linear-erp/internal/platform/bookingsettings"
 	"github.com/LinearBits/linear-erp/internal/platform/crud"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/hrsettings"
@@ -198,6 +199,9 @@ func validateModuleSettingValue(category, key string, value any) error {
 		return err
 	}
 	if err := reportsettings.ValidateRow(category, key, value); err != nil {
+		return err
+	}
+	if err := bookingsettings.ValidateRow(category, key, value); err != nil {
 		return err
 	}
 	if err := hrsettings.ValidateRow(category, key, value); err != nil {

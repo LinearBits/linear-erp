@@ -76,6 +76,9 @@ type Spec struct {
 	// Routes lists HTTP route prefixes contributed by this plugin (beyond the
 	// generic entity layer).
 	Routes []string
+	// PublicRoutes lists the unauthenticated route prefixes it mounts below
+	// /api/v1/public (PromotedOptions.PublicRoutes).
+	PublicRoutes []string
 	// Provides lists capabilities this plugin registers for others to consume.
 	Provides []pluginkit.Capability
 	// Requires lists capabilities this plugin resolves from the registry.
@@ -182,6 +185,9 @@ func buildManifest(spec Spec) pluginkit.Manifest {
 	}
 	if len(spec.Routes) > 0 {
 		b.Routes(spec.Routes...)
+	}
+	if len(spec.PublicRoutes) > 0 {
+		b.PublicRoutes(spec.PublicRoutes...)
 	}
 	if len(spec.Functions) > 0 {
 		b.Functions(spec.Functions...)

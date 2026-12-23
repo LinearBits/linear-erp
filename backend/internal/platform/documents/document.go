@@ -14,6 +14,7 @@ import (
 	"github.com/LinearBits/linear-erp/internal/pkg/conv"
 	"github.com/LinearBits/linear-erp/internal/pkg/postal"
 	"github.com/LinearBits/linear-erp/internal/platform/email"
+	"github.com/LinearBits/linear-erp/internal/platform/mailqueue"
 )
 
 // ContentType is the media type of a rendered PDF.
@@ -43,6 +44,8 @@ type Document struct {
 type Party struct {
 	Label, Name string
 	Details     []string
+	// Email is where the seller reads its mail. It is not printed.
+	Email string
 }
 
 // Fact is one labelled value beside the title: the date, what it falls due.
@@ -95,6 +98,7 @@ func SellerParty(company map[string]any) Party {
 	p.add(joined(field("phone"), field("email")))
 	p.add(field("website"))
 	p.addNumbers(field)
+	p.Email = mailqueue.ValidAddress(field("email"))
 	return p
 }
 

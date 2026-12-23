@@ -24,14 +24,16 @@ import (
 const maxSMTPDeadline = 15 * time.Second
 
 type Config struct {
-	Host              string
-	Port              int
-	User              string
-	Pass              string
-	From              string
-	ResendAPIKey      string
-	ExternalSendFunc  ExternalSendFunc
-	ExternalFilesFunc ExternalFilesFunc
+	Host             string
+	Port             int
+	User             string
+	Pass             string
+	From             string
+	ResendAPIKey     string
+	ExternalSendFunc ExternalSendFunc
+	// ExternalMessageFunc is the host's sender for full messages; it is used
+	// only together with ExternalSendFunc.
+	ExternalMessageFunc ExternalMessageFunc
 }
 
 type Sender struct {
@@ -97,7 +99,7 @@ func (s *Sender) Send(ctx context.Context, to, subject, htmlBody string) error {
 func (s *Sender) SendMessage(ctx context.Context, message Message) (string, error) {
 	ctx = logging.WithOperation(ctx, "email", "SendMessage")
 	if err := message.validate(); err != nil {
-		return "", logging.LogInfraErrorAndReturn(ctx, "email.message.invalid", "email.smtp", "validate", err)
+		return "", logging.LogInfraErrorAndReturn(ctx, "email.message.invalid", "email.smtp", "validate", permanent(err))
 	}
 	if !s.Available() {
 		return "", ErrNotConfigured
@@ -117,7 +119,7 @@ func (s *Sender) SendMessage(ctx context.Context, message Message) (string, erro
 // deliver composes the message once and sends it, retrying transient SMTP
 // failures. Every attempt carries the same Message-ID.
 func (s *Sender) deliver(ctx context.Context, message Message) (string, error) {
-	messageID, err := newMessageID(s.cfg.From)
+	messageID, err := newMessageID(s.cfg.From, message.IdempotencyKey)
 	if err != nil {
 		return "", logging.LogInfraErrorAndReturn(ctx, "email.compose.failed", "email.smtp", "message_id", err)
 	}
@@ -137,6 +139,9 @@ func (s *Sender) deliver(ctx context.Context, message Message) (string, error) {
 	})
 	if err != nil {
 		logging.LogInfraFailure(ctx, "email.send.failed", "email.Sender.Send", "retry_exhausted", err)
+		if isSMTPRejection(err) {
+			err = permanent(err)
+		}
 		return "", err
 	}
 	return messageID, nil

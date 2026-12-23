@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import type { ReactNode } from 'react';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { usePageShortcuts } from '@erp/components/pageKeys';
@@ -8,6 +8,7 @@ import { DEFAULT_ERP_PREFS, updateErpPrefs } from '@erp/hooks/useErpPrefs';
 
 const TICKET = 'entity:Ticket:support-thread:t1';
 const COMMENTS = 'entity:TicketComment:support-thread:t1';
+const TARGET = 'fn:getTicketReplyTarget:t1';
 const failing = new Set<string>();
 const reloads = new Map<string, ReturnType<typeof vi.fn>>();
 const reloadOf = (key: string) => {
@@ -41,6 +42,7 @@ const answers: Record<string, unknown> = {
     ],
     total: 1,
   },
+  [TARGET]: { to: 'mona@example.com', emails: true },
 };
 
 vi.mock('@erp-platform/api/useErpResource', () => ({
@@ -82,6 +84,7 @@ vi.mock('@erp/components/ErpPage', () => ({
   ),
 }));
 
+import { callErpFunction, createEntity } from '@erp-platform/api/client';
 import TicketPage from './TicketPage';
 
 afterEach(() => {
@@ -146,7 +149,9 @@ describe('TicketPage', () => {
   it('names the send shortcut on the reply box, where it works', () => {
     renderTicket();
     const box = screen.getByRole('textbox', { name: 'Reply' });
-    const hint = document.getElementById(box.getAttribute('aria-describedby') ?? '');
+    const hint = document.getElementById(
+      (box.getAttribute('aria-describedby') ?? '').split(' ').at(-1) ?? '',
+    );
     expect(hint?.textContent).toBe('⌘ or Ctrl + Enter sends');
     expect(
       screen.getByRole('button', { name: 'Send reply' }).getAttribute('aria-keyshortcuts'),
@@ -215,5 +220,101 @@ describe('TicketPage', () => {
     } finally {
       answers[TICKET] = previous;
     }
+  });
+
+  describe('emailing the reply', () => {
+    const originals = { ...answers };
+    afterEach(() => {
+      Object.assign(answers, originals);
+      vi.mocked(callErpFunction).mockReset();
+      vi.mocked(createEntity).mockReset();
+    });
+    const withDelivery = (fields: Record<string, unknown>) => {
+      const page = originals[COMMENTS] as { items: Record<string, unknown>[] };
+      answers[COMMENTS] = { items: [{ ...page.items[0], ...fields }], total: 1 };
+    };
+
+    it('names who gets the reply before it is sent, and that a note stays inside', () => {
+      renderTicket();
+      expect(screen.getByText('Emailed to mona@example.com')).toBeTruthy();
+      fireEvent.click(screen.getByRole('switch', { name: 'Internal note' }));
+      expect(screen.getByText('Only your team sees a note. It is never emailed.')).toBeTruthy();
+      expect(screen.queryByText('Emailed to mona@example.com')).toBeNull();
+    });
+
+    it('says a reply is only saved when there is nowhere to send it', () => {
+      answers[TARGET] = { to: '', emails: false, reason: 'There is no email address.' };
+      renderTicket();
+      expect(screen.getByText('Saved on the ticket only. There is no email address.')).toBeTruthy();
+      expect(screen.getByRole('button', { name: 'Save reply' })).toBeTruthy();
+      expect(screen.queryByRole('button', { name: 'Send reply' })).toBeNull();
+    });
+
+    it('shows that a reply was delivered', () => {
+      withDelivery({
+        email_status: 'sent',
+        email_to: 'mona@example.com',
+        email_sent_at: '2026-12-01T10:00:09Z',
+      });
+      renderTicket();
+      expect(screen.getByRole('list', { name: 'Messages' }).textContent).toContain(
+        'Emailed to mona@example.com',
+      );
+      expect(screen.queryByRole('button', { name: 'Send again' })).toBeNull();
+    });
+
+    it('sends a failed reply again and reads the thread again', async () => {
+      withDelivery({
+        email_status: 'failed',
+        email_to: 'typo@example.com',
+        email_error: 'The mail server refused this address.',
+      });
+      vi.mocked(callErpFunction).mockResolvedValue({});
+      renderTicket();
+      const messages = screen.getByRole('list', { name: 'Messages' });
+      expect(messages.textContent).toContain('Not delivered to typo@example.com');
+      expect(messages.textContent).toContain('The mail server refused this address.');
+      await act(async () => {
+        fireEvent.click(screen.getByRole('button', { name: 'Send again' }));
+      });
+      expect(callErpFunction).toHaveBeenCalledWith('resendTicketReply', { id: 'c1' });
+      expect(reloads.get(COMMENTS)).toHaveBeenCalledTimes(1);
+    });
+
+    it('never shows a delivery on an internal note', () => {
+      withDelivery({ internal: true, email_status: 'sent', email_to: 'mona@example.com' });
+      answers[TARGET] = undefined;
+      renderTicket();
+      expect(screen.getByRole('list', { name: 'Messages' }).textContent).not.toContain('Emailed');
+    });
+
+    it('reads the thread again while a reply is on its way', () => {
+      vi.useFakeTimers();
+      try {
+        withDelivery({
+          created_at: new Date().toISOString(),
+          email_status: 'queued',
+          email_to: 'mona@example.com',
+        });
+        renderTicket();
+        expect(screen.getByText('Sending to mona@example.com')).toBeTruthy();
+        act(() => {
+          vi.advanceTimersByTime(3000);
+        });
+        expect(reloads.get(COMMENTS)).toHaveBeenCalledTimes(1);
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it('stops the first-reply clock at the time the server recorded', () => {
+      answers[TICKET] = {
+        ...(originals[TICKET] as Record<string, unknown>),
+        first_response_at: '2026-12-01T09:30:00Z',
+      };
+      answers[COMMENTS] = { items: [], total: 0 };
+      renderTicket();
+      expect(screen.getAllByText('Met in 30 m').length).toBeGreaterThan(0);
+    });
   });
 });

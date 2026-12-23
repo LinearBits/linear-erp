@@ -225,6 +225,11 @@ const (
 	TicketResolved      Type = "ticket.resolved"
 	TicketClosed        Type = "ticket.closed"
 
+	// A reply or resolution target ran out (payload "clock": first_reply or
+	// resolution), told once per record and target by the ERP monitors.
+	TicketSLABreached      Type = "ticket.sla_breached"
+	SupportCaseSLABreached Type = "support_case.sla_breached"
+
 	// Canvas plugin lifecycle (workflow marketplace plugins).
 	PluginRegistered Type = "plugin.registered"
 	PluginEnabled    Type = "plugin.enabled"

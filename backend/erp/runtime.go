@@ -24,7 +24,6 @@ import (
 	erpapp "github.com/LinearBits/linear-erp/internal/platform/app"
 	platformauth "github.com/LinearBits/linear-erp/internal/platform/authcore"
 	platformcfg "github.com/LinearBits/linear-erp/internal/platform/config"
-	platformemail "github.com/LinearBits/linear-erp/internal/platform/email"
 	platformhttp "github.com/LinearBits/linear-erp/internal/platform/http"
 	"github.com/LinearBits/linear-erp/internal/platform/logging"
 	"github.com/LinearBits/linear-erp/internal/platform/observability"
@@ -122,12 +121,12 @@ func Open(ctx context.Context, opts Options) (*Runtime, error) {
 	}
 
 	application, err := erpapp.NewEmbeddedWithDeps(ctx, cfg, erpapp.EmbeddedDeps{
-		SharedDBPool:       opts.SharedDBPool,
-		SessionResolver:    rt.resolveRequestSessionClaims,
-		ExternalMailSender: opts.ExternalMailSender,
-		ExternalFileMailer: hostFileMailer(opts.ExternalFileMailer),
-		DomainEventHook:    eventHook,
-		ErrorReporter:      observability.HostReporter{Error: opts.ReportError, Panic: opts.ReportPanic},
+		SharedDBPool:              opts.SharedDBPool,
+		SessionResolver:           rt.resolveRequestSessionClaims,
+		ExternalMailSender:        opts.ExternalMailSender,
+		ExternalMailMessageSender: hostMessageSender(opts.ExternalMailMessageSender),
+		DomainEventHook:           eventHook,
+		ErrorReporter:             observability.HostReporter{Error: opts.ReportError, Panic: opts.ReportPanic},
 	})
 	if err != nil {
 		if rt.unregisterRBAC != nil {
@@ -140,22 +139,6 @@ func Open(ctx context.Context, opts Options) (*Runtime, error) {
 		rt.migrations = migrate.Tree(tree)
 	}
 	return rt, nil
-}
-
-// hostFileMailer sends ERP's emails with files through the host's mail service.
-func hostFileMailer(send func(context.Context, erpcontract.MailWithFiles) error) platformemail.ExternalFilesFunc {
-	if send == nil {
-		return nil
-	}
-	return func(ctx context.Context, message platformemail.Message) error {
-		mail := erpcontract.MailWithFiles{
-			To: strings.Join(message.To, ","), Subject: message.Subject, HTML: message.HTML, IdempotencyKey: message.IdempotencyKey,
-		}
-		for _, file := range message.Attachments {
-			mail.Files = append(mail.Files, erpcontract.MailFile{Name: file.Filename, ContentType: file.ContentType, Content: file.Content})
-		}
-		return send(ctx, mail)
-	}
 }
 
 func grantRuntimeSchemaDMLFromOwner(ctx context.Context, ownerDSN, runtimeDSN string) error {

@@ -14,6 +14,7 @@ import { useRefLabels } from '@erp/hooks/useRefLabels';
 import { useScreenPref, useViewMode } from '@erp/hooks/useScreenPref';
 import { ButtonLink } from '@erp/components/ButtonLink';
 import { LoadFailed as RefreshFailed } from '@erp/components/CommerceBlocks';
+import { CustomerMessages } from '@erp/components/CustomerMessages';
 import { ErpPage } from '@erp/components/ErpPage';
 import { LoadFailed, NoMatches } from '@erp/components/HubParts';
 import { NewButton } from '@erp/components/NewButton';
@@ -72,6 +73,8 @@ const SHEET_FIELDS: readonly ErpEntityField[] = [
   { key: 'appointment_end', label: 'Ends', type: 'datetime' },
   ...APPOINTMENT_REFS,
   { key: 'contact_phone', label: 'Phone', type: 'phone' },
+  { key: 'invitee_email', label: 'Email', type: 'email' },
+  { key: 'booked_online', label: 'Booked online', type: 'boolean' },
   { key: 'description', label: 'Notes', type: 'longtext' },
   { key: 'cancellation_reason', label: 'Cancellation reason', type: 'text' },
 ];
@@ -433,6 +436,7 @@ export default function BookingsPage() {
             />
           );
         })()}
+        <CustomerMessages entity="Appointment" id={open?.id} />
       </QuickActionSheet>
     </ErpPage>
   );

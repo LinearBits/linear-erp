@@ -33,15 +33,16 @@ func TestPluginSpec(t *testing.T) {
 	}
 }
 
-// status and resolved_at change only through the lifecycle functions, and the
-// ticket number is assigned on create; generic writes strip all three.
+// status and resolved_at change only through the lifecycle functions, the
+// ticket number is assigned on create, and the replies record who answered
+// when; generic writes strip them all.
 func TestTicketManifestRestrictsLifecycleFields(t *testing.T) {
 	mod := tickets.NewModule(depstest.Complete(pluginkit.ServiceDeps{}))
 	for _, e := range mod.Manifest().Entities {
 		if e.Name != ticketstypes.EntityTicket {
 			continue
 		}
-		want := []string{"status", "resolved_at", "ticket_number"}
+		want := []string{"status", "resolved_at", "ticket_number", "ticket_origin", "first_response_at", "last_reply_at", "last_reply_role", "reply_count"}
 		if strings.Join(e.RestrictedFields, ",") != strings.Join(want, ",") {
 			t.Fatalf("Ticket RestrictedFields = %v, want %v", e.RestrictedFields, want)
 		}

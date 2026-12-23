@@ -119,7 +119,7 @@ func notificationLinkBase(ctx context.Context, deps pluginkit.ServiceDeps, tenan
 // email on for its type. It runs in the background: a slow mail server never
 // holds the write, and a failed send is logged, not returned.
 func emailNotification(ctx context.Context, deps pluginkit.ServiceDeps, row map[string]any) {
-	if deps.EmailSvc == nil || !deps.EmailSvc.Available() {
+	if deps.EmailSvc == nil || !deps.EmailSvc.Available() || digestTypes[strings.ToLower(conv.AsString(row["type"]))] {
 		return
 	}
 	recipient, ok := loadNotificationRecipient(ctx, deps, strings.TrimSpace(conv.AsString(row["auth_user_id"])))

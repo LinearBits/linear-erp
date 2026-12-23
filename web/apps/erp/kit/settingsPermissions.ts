@@ -11,6 +11,7 @@ const MODULE_SETTINGS_READ: Readonly<Record<string, readonly string[]>> = {
   purchasing: ['purchasing:view'],
   reports: ['reports:view', 'dashboard:view'],
   workflow: ['workflows:view'],
+  bookings: ['appointment:view', 'reservation:view'],
 };
 
 export const MODULE_SETTINGS_BACKEND_MODULES = {
@@ -22,6 +23,7 @@ export const MODULE_SETTINGS_BACKEND_MODULES = {
   payroll: ['payroll'],
   reports: ['reports', 'dashboard'],
   workflow: ['workflow'],
+  bookings: ['bookings', 'reservations'],
 } as const;
 
 export function moduleSettingsBackendModules(category: string): readonly string[] | undefined {

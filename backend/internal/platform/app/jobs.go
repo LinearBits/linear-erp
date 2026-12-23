@@ -21,10 +21,15 @@ import (
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/jobs"
 	"github.com/LinearBits/linear-erp/internal/platform/logging"
+	"github.com/LinearBits/linear-erp/internal/platform/mailqueue"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
 	"github.com/LinearBits/linear-erp/internal/platform/pluginkit"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 )
+
+// outboundEmailRetention is how long a sent, failed or cancelled mail stays in
+// the queue table, so a "did they get it?" question can be answered.
+const outboundEmailRetention = 90 * 24 * time.Hour
 
 var allowedScheduledReportFormats = map[string]bool{
 	"html": true, "json": true, "csv": true,
@@ -85,6 +90,13 @@ func startBackgroundJobs(
 			}
 		}
 	}
+
+	retentionHooks = append(retentionHooks, jobs.RetentionHook{
+		Name: "outbound-emails",
+		Run: func(ctx context.Context, pool dbpkg.Pool) error {
+			return mailqueue.PurgeSettled(ctx, pool, time.Now(), outboundEmailRetention)
+		},
+	})
 
 	erpMonitorsPub := &jobs.DomainEventPublisher{Bus: eventBus, Outbox: eventOutbox}
 	runner.Register("session-cleanup", func(ctx context.Context) {
@@ -156,6 +168,8 @@ func startBackgroundJobs(
 			})
 		}
 	}
+
+	runner.RegisterCritical("mail-queue", services.Deps.Mail.Run)
 
 	// The outbox poller is part of the event-delivery backbone: if it stops,
 	// events silently stop flowing. Register as critical so panics self-heal.

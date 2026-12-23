@@ -43,8 +43,8 @@ func (m *txAwareMailer) SendRaw(ctx context.Context, _, _, _ string) error {
 	return m.fail
 }
 
-func (m *txAwareMailer) SendWithFiles(ctx context.Context, to, subject, html, _ string, _ ...email.Attachment) error {
-	return m.SendRaw(ctx, to, subject, html)
+func (m *txAwareMailer) SendWithFiles(ctx context.Context, message email.Message) error {
+	return m.SendRaw(ctx, message.To[0], message.Subject, message.HTML)
 }
 
 func TestEmailSalesDocumentKeepsEditedQuoteAsDraft(t *testing.T) {

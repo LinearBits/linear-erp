@@ -1,5 +1,5 @@
 import { useId, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
-import { MessageSquare, Send } from 'lucide-react';
+import { Lock, Mail, MessageSquare, Send } from 'lucide-react';
 import { Btn, chromeText, cn, Field, TextArea, useToast } from '@linearbits/sdk/ui';
 import { createEntity } from '@erp-platform/api/client';
 import { invalidateErpResources } from '@erp-platform/api/useErpResource';
@@ -8,15 +8,35 @@ import { ErpSwitch } from '@erp/components/PageKit';
 import { usePageKeys } from '@erp/components/pageKeys';
 import { useUnsavedChanges } from '@erp/components/UnsavedChanges';
 import { errorText } from '../lib/records';
+import type { ReplyTarget } from '../lib/thread';
+
+function whoGetsIt(internal: boolean, target: ReplyTarget | null | undefined): string {
+  if (internal) return 'Only your team sees a note. It is never emailed.';
+  if (target === undefined) return 'Looking up the customer’s email address…';
+  if (target === null)
+    return 'The customer’s email address could not be read. The reply shows whether it was sent.';
+  if (target.emails) return `Emailed to ${target.to}`;
+  return `Saved on the ticket only. ${target.reason ?? ''}`.trim();
+}
 
 /**
  * Posts a reply to the customer, or an internal note for the team, on one
- * ticket. `r` jumps to the box; leaving the page with a draft asks first.
+ * ticket. The server emails the reply to `target`, which the form names before
+ * anything is sent; without an address the reply is saved on the ticket only.
+ * `r` jumps to the box; leaving the page with a draft asks first.
  */
-export function ReplyForm({ ticketId }: { readonly ticketId: string }) {
+export function ReplyForm({
+  ticketId,
+  target,
+}: {
+  readonly ticketId: string;
+  /** Undefined while it loads, null when it could not be read. */
+  readonly target: ReplyTarget | null | undefined;
+}) {
   const toast = useToast();
   const boxRef = useRef<HTMLTextAreaElement>(null);
   const sendHintId = useId();
+  const whoId = useId();
   const [body, setBody] = useState('');
   const [internal, setInternal] = useState(false);
   const [sending, setSending] = useState(false);
@@ -33,7 +53,10 @@ export function ReplyForm({ ticketId }: { readonly ticketId: string }) {
       await createEntity('TicketComment', { ticket_id: ticketId, body: body.trim(), internal });
       invalidateErpResources('entity:TicketComment:');
       setBody('');
-      toast.push(internal ? 'Note added' : 'Reply posted', 'success');
+      toast.push(
+        internal ? 'Note added' : target?.emails ? 'Reply on its way' : 'Reply saved on the ticket',
+        'success',
+      );
     } catch (err) {
       setError(errorText(err, 'Could not post it.'));
     } finally {
@@ -60,7 +83,7 @@ export function ReplyForm({ ticketId }: { readonly ticketId: string }) {
           ref={boxRef}
           value={body}
           aria-keyshortcuts="r"
-          aria-describedby={sendHintId}
+          aria-describedby={`${whoId} ${sendHintId}`}
           rows={4}
           maxLength={10000}
           placeholder={
@@ -70,6 +93,21 @@ export function ReplyForm({ ticketId }: { readonly ticketId: string }) {
           onKeyDown={onKeyDown}
         />
       </Field>
+      <p
+        id={whoId}
+        className={cn(
+          chromeText.xs,
+          'flex items-center gap-1.5',
+          !internal && target && !target.emails ? 'text-warn' : 'text-ink3',
+        )}
+      >
+        {internal ? (
+          <Lock aria-hidden="true" className="size-3 shrink-0" />
+        ) : (
+          <Mail aria-hidden="true" className="size-3 shrink-0" />
+        )}
+        <span className="min-w-0 break-words">{whoGetsIt(internal, target)}</span>
+      </p>
       <div className="flex flex-wrap items-center gap-2">
         <ErpSwitch
           label="Internal note"
@@ -89,7 +127,13 @@ export function ReplyForm({ ticketId }: { readonly ticketId: string }) {
           loading={sending}
           disabled={!body.trim()}
         >
-          {sending ? 'Posting…' : internal ? 'Add note' : 'Send reply'}
+          {sending
+            ? 'Posting…'
+            : internal
+              ? 'Add note'
+              : target && !target.emails
+                ? 'Save reply'
+                : 'Send reply'}
         </Btn>
       </div>
     </form>

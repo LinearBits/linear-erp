@@ -35,6 +35,7 @@ func (noTillAccessAuth) CheckPermission(_ context.Context, resource, action stri
 
 type sentEmail struct {
 	to, subject, html string
+	from, replyTo     string
 	files             []email.Attachment
 }
 
@@ -81,8 +82,8 @@ func (m *fakeReceiptMailer) SendRaw(_ context.Context, to, subject, html string)
 	return nil
 }
 
-func (m *fakeReceiptMailer) SendWithFiles(_ context.Context, to, subject, html, _ string, files ...email.Attachment) error {
-	m.sent = append(m.sent, sentEmail{to: to, subject: subject, html: html, files: files})
+func (m *fakeReceiptMailer) SendWithFiles(_ context.Context, message email.Message) error {
+	m.sent = append(m.sent, sentEmail{to: message.To[0], subject: message.Subject, html: message.HTML, files: message.Attachments, from: message.FromName, replyTo: message.ReplyTo})
 	return nil
 }
 

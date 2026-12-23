@@ -68,7 +68,7 @@ type pdfFlow struct {
 	fns               http.Handler
 	files             plugincaps.AttachmentsPort
 	sales             salesservice.Service
-	mail              *mailbox
+	mail              *pdfMailbox
 	tenantID, company string
 }
 
@@ -76,7 +76,7 @@ func newPDFFlow(t *testing.T) *pdfFlow {
 	t.Helper()
 	ctx, cancel := context.WithTimeout(context.Background(), 90*time.Second)
 	t.Cleanup(cancel)
-	f := &pdfFlow{t: t, ctx: ctx, owner: testutil.OpenIntegrationPool(t, ctx), tenantID: uuid.NewString(), company: uuid.NewString(), mail: &mailbox{}}
+	f := &pdfFlow{t: t, ctx: ctx, owner: testutil.OpenIntegrationPool(t, ctx), tenantID: uuid.NewString(), company: uuid.NewString(), mail: &pdfMailbox{}}
 	testutil.SeedIntegrationTenantAndCompany(ctx, t, f.owner, f.tenantID, f.company, "Nile", "Nile")
 	f.exec(`UPDATE companies SET legal_name = 'Nile Trading LLC', tax_id = 'TAX-9', currency = 'EGP' WHERE id = $1`, f.company)
 	pool := testutil.OpenIntegrationRLSDBPool(t, ctx)

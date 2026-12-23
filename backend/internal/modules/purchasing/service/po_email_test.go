@@ -67,9 +67,9 @@ type countingMailer struct {
 }
 
 func (m *countingMailer) Available() bool { return true }
-func (m *countingMailer) SendWithFiles(_ context.Context, to, _, _, _ string, files ...email.Attachment) error {
-	m.sent = append(m.sent, to)
-	m.files = append(m.files, files...)
+func (m *countingMailer) SendWithFiles(_ context.Context, message email.Message) error {
+	m.sent = append(m.sent, message.To...)
+	m.files = append(m.files, message.Attachments...)
 	return nil
 }
 

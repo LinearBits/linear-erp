@@ -79,7 +79,7 @@ func newBuyingApp(t *testing.T) *buyingApp {
 	financeDeps := httpTestDepsWith(port, pluginkit.ServiceDeps{Config: testutil.Config(), EventBus: bus, TxMgr: tx})
 	financeDeps.Registry.Register(plugincaps.CapTaxCalculation, integrationTaxPort(db))
 	finance := financeservice.NewService(financeDeps, finrepo.NewRepository(db))
-	registry := integrationRegistryAuthorizedBy(port, authztest.RealAuthorizationPort())
+	registry := newIntegrationRegistryAs(port, authztest.RealAuthorizationPort())
 	registry.Register(plugincaps.CapFinanceLookup, plugincaps.NewCRUDFinanceLookup(port))
 	deps := depstest.Complete(pluginkit.ServiceDeps{Config: testutil.Config(), EventBus: bus, TxMgr: tx, DB: db, CRUD: port, Registry: registry})
 	a.deps = deps

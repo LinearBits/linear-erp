@@ -37,7 +37,7 @@ const (
 type receiptMailer interface {
 	Available() bool
 	SendRaw(ctx context.Context, to, subject, htmlBody string) error
-	SendWithFiles(ctx context.Context, to, subject, htmlBody, key string, files ...email.Attachment) error
+	SendWithFiles(ctx context.Context, message email.Message) error
 }
 
 // SaleReceiptRequest names the sale whose receipt is shown or printed.

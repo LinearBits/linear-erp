@@ -14,6 +14,7 @@ import (
 	"github.com/LinearBits/linear-erp/internal/platform/db"
 	"github.com/LinearBits/linear-erp/internal/platform/email"
 	"github.com/LinearBits/linear-erp/internal/platform/extensions"
+	"github.com/LinearBits/linear-erp/internal/platform/mailqueue"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant/erpsecurity"
 )
@@ -67,6 +68,9 @@ type ServiceDeps struct {
 	// EmailSvc sends transactional emails (password reset, invitations, etc.).
 	// Typed concretely as *email.Service to eliminate runtime type assertions.
 	EmailSvc *email.Service
+	// Mail queues email to people outside the workspace in the transaction of
+	// the change it is about; a worker sends it.
+	Mail *mailqueue.Queue
 	// Registry resolves cross-module capabilities per call. Each module gets
 	// the registry bound to its own plugin ID (ForPlugin), so its resolves are
 	// checked against its manifest's Requires/Uses.

@@ -10,6 +10,7 @@ import (
 	"github.com/LinearBits/linear-erp/internal/platform/db"
 	"github.com/LinearBits/linear-erp/internal/platform/documents"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
+	"github.com/LinearBits/linear-erp/internal/platform/email"
 	"github.com/LinearBits/linear-erp/internal/platform/logging"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
 	"github.com/LinearBits/linear-erp/internal/platform/pluginkit"
@@ -175,7 +176,10 @@ func (s *DefaultService) sendDocumentEmail(ctx context.Context, letter *document
 	if err != nil {
 		return err
 	}
-	if err := s.mailer.SendWithFiles(ctx, letter.to, letter.subject, letter.html, key, pdf.Attachment()); err != nil {
+	if err := s.mailer.SendWithFiles(ctx, email.Message{
+		To: []string{letter.to}, FromName: letter.paper.Seller.Name, ReplyTo: letter.paper.Seller.Email,
+		Subject: letter.subject, HTML: letter.html, Attachments: []email.Attachment{pdf.Attachment()}, IdempotencyKey: key,
+	}); err != nil {
 		logging.InfraEvent(ctx, slog.LevelError, "sales.document.email_failed",
 			slog.String("document", letter.kind.title), slog.String("id", letter.id()), logging.ErrorAttr(err))
 		return apperr.Internal("email delivery failed", err)

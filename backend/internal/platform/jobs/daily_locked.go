@@ -35,7 +35,7 @@ const AdvisoryLockKeyRevenueRecognition int64 = 0x6c62_6a6f_6211
 
 // AdvisoryLockKeyReorderDrafts gates the daily drafting of purchase orders for
 // what is running low.
-const AdvisoryLockKeyReorderDrafts int64 = 0x6c62_6a6f_6218
+const AdvisoryLockKeyReorderDrafts int64 = 0x6c62_6a6f_6230
 // AdvisoryLockKeyAttachmentPurge gates the daily deletion of the bytes of files
 // removed from records a while ago.
 const AdvisoryLockKeyAttachmentPurge int64 = 0x6c62_6a6f_6280

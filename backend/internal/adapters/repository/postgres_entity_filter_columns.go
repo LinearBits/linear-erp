@@ -64,6 +64,8 @@ var defaultListColumnsByEntity = map[string][]string{
 		"status", "is_default", "valid_from", "expires_at",
 		// The branches the role is limited to: without them it would pass for
 		// one that covers the whole company.
+		// Whoever acts for a user later (an approval, a schedule, a notice)
+		// reads the branches their role is held to from this list.
 		"warehouse_ids",
 	},
 	"user": {

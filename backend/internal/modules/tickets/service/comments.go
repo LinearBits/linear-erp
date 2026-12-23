@@ -26,14 +26,15 @@ func (s *Service) NormalizeNewTicketComment(ctx context.Context, data map[string
 	if entityplugin.StatusOf(ticket) == "closed" {
 		return apperr.Validation("the ticket is closed; open a new ticket to pick the conversation up again")
 	}
-	return nil
+	return s.setReplyDelivery(ctx, ticket, data)
 }
 
 // NormalizeTicketCommentChange is NormalizeTicketCommentUpdate for a stored
 // comment. A comment stays on the ticket it was posted on, and only its
-// author changes its wording or turns a reply into an internal note (or
-// back). Others may still archive it. The edit form sends the stored values
-// back, so a field is a change only when it differs from the stored one.
+// author changes its wording or turns a reply into an internal note. A note
+// never becomes a reply, and a reply that was emailed keeps the wording the
+// customer got. Others may still archive it. The edit form sends the stored
+// values back, so a field is a change only when it differs from the stored one.
 func (s *Service) NormalizeTicketCommentChange(ctx context.Context, id string, data map[string]any) error {
 	if err := NormalizeTicketCommentUpdate(ctx, data); err != nil {
 		return err
@@ -55,9 +56,8 @@ func (s *Service) NormalizeTicketCommentChange(ctx context.Context, id string, d
 		delete(data, "ticket_id")
 	}
 	rewrites := rewritesBody && trimmed(data["body"]) != trimmed(stored["body"])
-	if flipsInternal && conv.ToBool(data["internal"]) != conv.ToBool(stored["internal"]) {
-		rewrites = true
-	}
+	flips := flipsInternal && conv.ToBool(data["internal"]) != conv.ToBool(stored["internal"])
+	rewrites = rewrites || flips
 	if !rewrites {
 		return nil
 	}
@@ -68,6 +68,15 @@ func (s *Service) NormalizeTicketCommentChange(ctx context.Context, id string, d
 	}
 	if caller == "" || author == "" || caller != author {
 		return apperr.Forbidden("only the author can change a comment's wording or who sees it")
+	}
+	if status := trimmed(stored["email_status"]); status == emailQueued || status == emailSent {
+		return apperr.Validation("this reply was emailed to the customer; post a new reply to correct it")
+	}
+	if flips && conv.ToBool(stored["internal"]) {
+		return apperr.Validation("an internal note stays internal; post the answer as a reply")
+	}
+	if flips {
+		data["email_status"], data["email_error"] = "", ""
 	}
 	return nil
 }

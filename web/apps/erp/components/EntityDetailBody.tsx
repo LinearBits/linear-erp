@@ -17,6 +17,7 @@ import { duplicateSeed } from '@erp/kit/entityViews';
 import { ArchivedRibbon } from './ArchivedRibbon';
 import { CustomFieldsSection } from './CustomFields';
 import { AttachmentsPanel } from './AttachmentsPanel';
+import { CustomerMessages } from './CustomerMessages';
 import { CopyableIdPill } from './DetailRow';
 import { EditPaginationBar } from './EditPaginationBar';
 import { EntityRevisionsPanel } from './EntityRevisions';
@@ -262,6 +263,10 @@ export function EntityDetailBody({
 
       {!recordLoading && (
         <RecordPanels entity={surface.entity} record={openRecord} tabs className="mt-2" />
+      )}
+
+      {typeof openRecord.id === 'string' && !recordLoading && (
+        <CustomerMessages entity={surface.entity} id={openRecord.id} />
       )}
 
       {typeof openRecord.id === 'string' && !recordLoading && (

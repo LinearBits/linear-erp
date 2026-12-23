@@ -24,10 +24,7 @@ func RegisterFunctions(registry *functions.Registry, svc *Service) {
 		"appointment", plugincaps.ActionEdit, svc.deps, svc.ConfirmBooking)
 	functions.RegisterTyped(registry, "cancelBooking",
 		func(ctx context.Context, req cancelBookingPayload) (map[string]any, error) {
-			return persistAppointmentAction(ctx, svc.deps, "cancelBooking", req.ID,
-				func(ctx context.Context, data map[string]any) error {
-					return svc.CancelBooking(ctx, data, req.Reason)
-				})
+			return svc.CancelAppointment(ctx, req.ID, req.Reason)
 		},
 		functions.WithPermission("appointment", plugincaps.ActionEdit),
 		functions.WithLifecycle(functions.Lifecycle{Entity: "appointment", ReasonKey: "reason"}),
@@ -38,6 +35,15 @@ func RegisterFunctions(registry *functions.Registry, svc *Service) {
 		"appointment", plugincaps.ActionEdit, svc.deps, svc.CompleteBooking)
 	functions.RegisterMapLifecycleLocked(registry, "billBooking", "appointment",
 		"appointment", plugincaps.ActionEdit, svc.deps, svc.BillBooking)
+	functions.RegisterTyped(registry, "listAppointmentMessages", CustomerMail(svc.deps, nil).MessagesOf,
+		functions.WithPermission("appointment", plugincaps.ActionView), functions.WithReadOnly())
+}
+
+// CancelAppointment cancels the stored appointment with its row locked.
+func (s *Service) CancelAppointment(ctx context.Context, id, reason string) (map[string]any, error) {
+	return persistAppointmentAction(ctx, s.deps, "cancelBooking", id, func(ctx context.Context, data map[string]any) error {
+		return s.CancelBooking(ctx, data, reason)
+	})
 }
 
 func persistAppointmentAction(

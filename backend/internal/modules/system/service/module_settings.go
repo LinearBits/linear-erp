@@ -86,6 +86,10 @@ var moduleSettingsAccessByCategory = map[string]moduleSettingsAccess{
 		read:  []modulePermission{{"reports", plugincaps.ActionView}, {"dashboard", plugincaps.ActionView}},
 		write: []modulePermission{{"reports", plugincaps.ActionConfigure}},
 	},
+	"bookings": {
+		read:  []modulePermission{{"appointment", plugincaps.ActionView}, {"reservation", plugincaps.ActionView}},
+		write: []modulePermission{{"bookingservice", plugincaps.ActionEdit}, {"tablelayout", plugincaps.ActionEdit}},
+	},
 	"workflow": {
 		read:  []modulePermission{{"workflows", plugincaps.ActionView}},
 		write: []modulePermission{{"workflows", plugincaps.ActionConfigure}},
@@ -184,7 +188,7 @@ func RegisterModuleSettingsFunctions(registry *functions.Registry, authz pluginc
 // Any other category would store rows nothing reads.
 var savedSettingsCategories = map[string]bool{
 	"sales": true, "inventory": true, "purchasing": true, "pos": true, "workflow": true,
-	"reports": true, "hr": true, "payroll": true, "tax": true, collectionsettings.Category: true,
+	"reports": true, "hr": true, "payroll": true, "tax": true, "bookings": true, collectionsettings.Category: true,
 }
 
 func normalizeSettingsCategory(raw string) (string, error) {

@@ -21,6 +21,7 @@ const field = (category: string, key: string): SettingField =>
 describe('module settings schemas', () => {
   it('covers each category saveModuleSettings accepts, with unique keys', () => {
     expect(MODULE_SETTINGS.map((s) => s.category).sort()).toEqual([
+      'bookings',
       'collections',
       'hr',
       'payroll',

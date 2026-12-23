@@ -26,6 +26,7 @@ import (
 	platformhttp "github.com/LinearBits/linear-erp/internal/platform/http"
 	"github.com/LinearBits/linear-erp/internal/platform/http/ratelimit"
 	"github.com/LinearBits/linear-erp/internal/platform/logging"
+	"github.com/LinearBits/linear-erp/internal/platform/mailqueue"
 	"github.com/LinearBits/linear-erp/internal/platform/pluginkit"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant/erpsecurity"
 )
@@ -81,7 +82,7 @@ func wireModuleServicesWithOptions(
 	features.RegisterCompanyFlags(features.NewCompanyFlags(entityRepo))
 	features.UseTxManager(txMgr)
 
-	emailSvc := buildPlatformEmailService(cfg, opts.ExternalMailSender, opts.ExternalFileMailer)
+	emailSvc := buildPlatformEmailService(cfg, opts.ExternalMailSender, opts.ExternalMailMessageSender)
 
 	rwPool := db.NewReadWritePool(dbPool, readPool)
 	wireSetupAdminTenantGuard(dbPool)
@@ -115,6 +116,7 @@ func wireModuleServicesWithOptions(
 		JWT:          jwtMgr,
 		HandoffStore: handoffStore,
 		EmailSvc:     emailSvc,
+		Mail:         mailqueue.New(rwPool, txMgr, emailSvc, time.Now),
 		Registry:     registry,
 		CRUD:         crudPort,
 		EntityCRUD:   crudRegistry.Binder(),

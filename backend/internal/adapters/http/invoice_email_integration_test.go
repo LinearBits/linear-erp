@@ -27,8 +27,8 @@ import (
 	"github.com/LinearBits/linear-erp/internal/testutil"
 )
 
-// mailbox is the host's mail service, which keeps what it was asked to send.
-type mailbox struct {
+// pdfMailbox is the host's mail service, which keeps what it was asked to send.
+type pdfMailbox struct {
 	mu   sync.Mutex
 	sent []email.Message
 	fail error
@@ -36,25 +36,25 @@ type mailbox struct {
 	during func()
 }
 
-func (m *mailbox) service() *email.Service {
+func (m *pdfMailbox) service() *email.Service {
 	return email.NewService(email.NewDeliverer(email.Config{
 		ExternalSendFunc: func(context.Context, string, string, string) error { return errors.New("sent without its files") },
-		ExternalFilesFunc: func(_ context.Context, message email.Message) error {
+		ExternalMessageFunc: func(_ context.Context, message email.Message) (string, error) {
 			if m.during != nil {
 				m.during()
 			}
 			m.mu.Lock()
 			defer m.mu.Unlock()
 			if m.fail != nil {
-				return m.fail
+				return "", m.fail
 			}
 			m.sent = append(m.sent, message)
-			return nil
+			return "sent", nil
 		},
 	}))
 }
 
-func (m *mailbox) all() []email.Message {
+func (m *pdfMailbox) all() []email.Message {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	return append([]email.Message(nil), m.sent...)
