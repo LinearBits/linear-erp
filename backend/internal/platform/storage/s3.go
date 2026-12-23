@@ -24,6 +24,8 @@ type S3Storage struct {
 	client *s3.Client
 	bucket string
 	prefix string
+	// partSize is s3PartSize outside tests.
+	partSize int64
 }
 
 const s3ResponseHeaderTimeout = 30 * time.Second
@@ -95,9 +97,10 @@ func NewS3Storage(cfg map[string]string) (*S3Storage, error) {
 
 	client := s3.NewFromConfig(loaded, clientOpts...)
 	return &S3Storage{
-		client: client,
-		bucket: bucket,
-		prefix: prefix,
+		client:   client,
+		bucket:   bucket,
+		prefix:   prefix,
+		partSize: s3PartSize,
 	}, nil
 }
 
@@ -116,6 +119,18 @@ func (s *S3Storage) Upload(ctx context.Context, key string, reader io.Reader, co
 	objKey, err := s.objectKey(key)
 	if err != nil {
 		return err
+	}
+	large, err := s.largeFile(reader)
+	if err != nil {
+		return fmt.Errorf("s3 read the file: %w", err)
+	}
+	if large != nil {
+		if err := s.uploadParts(ctx, objKey, large, contentType); err != nil {
+			err = fmt.Errorf("s3 upload in parts: %w", err)
+			logging.LogInfraFailure(ctx, "storage.s3.put_failed", "storage.S3Storage.Upload", "upload_parts", err)
+			return err
+		}
+		return nil
 	}
 	_, err = s.client.PutObject(ctx, &s3.PutObjectInput{
 		Bucket:      aws.String(s.bucket),
