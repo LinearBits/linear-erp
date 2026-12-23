@@ -3,6 +3,7 @@ package service
 import (
 	"context"
 	"fmt"
+	"maps"
 	"math"
 	"slices"
 	"strings"
@@ -45,37 +46,41 @@ func itemsToShip(invoice map[string]any, items []map[string]any) ([]map[string]a
 	}
 	out := make([]map[string]any, 0, len(items))
 	for _, item := range items {
-		parts, err := orderbilling.LineDeliveries(item)
+		rest, err := itemToShip(item)
 		if err != nil {
 			return nil, err
 		}
-		if len(parts) == 0 {
-			out = append(out, item)
-			continue
+		if rest != nil {
+			out = append(out, rest)
 		}
-		rest := money.Round(conv.ToFloat64(item["quantity"])-orderbilling.TotalQuantity(parts), money.MaxDecimals)
-		if rest <= trackingEpsilon {
-			continue
-		}
-		var picks struct {
-			SerialNumbers []string             `json:"serial_numbers"`
-			Batches       []orderbilling.Batch `json:"batches"`
-		}
-		if err := conv.ToStruct(item, &picks); err != nil {
-			return nil, apperr.Validation("the serial numbers or batches of an invoice line cannot be read")
-		}
-		for _, p := range parts {
-			picks.SerialNumbers = orderbilling.SerialsWithout(picks.SerialNumbers, p.SerialNumbers)
-			picks.Batches = orderbilling.BatchesWithout(picks.Batches, p.Batches)
-		}
-		line := make(map[string]any, len(item))
-		for k, v := range item {
-			line[k] = v
-		}
-		line["quantity"], line["serial_numbers"], line["batches"] = rest, picks.SerialNumbers, picks.Batches
-		out = append(out, line)
 	}
 	return out, nil
+}
+
+// itemToShip is one line of itemsToShip, nil when deliveries sent all of it.
+func itemToShip(item map[string]any) (map[string]any, error) {
+	parts, err := orderbilling.LineDeliveries(item)
+	if err != nil || len(parts) == 0 {
+		return item, err
+	}
+	rest := money.Round(conv.ToFloat64(item["quantity"])-orderbilling.TotalQuantity(parts), money.MaxDecimals)
+	if rest <= trackingEpsilon {
+		return nil, nil
+	}
+	var picks struct {
+		SerialNumbers []string             `json:"serial_numbers"`
+		Batches       []orderbilling.Batch `json:"batches"`
+	}
+	if err := conv.ToStruct(item, &picks); err != nil {
+		return nil, apperr.Validation("the serial numbers or batches of an invoice line cannot be read")
+	}
+	for _, p := range parts {
+		picks.SerialNumbers = orderbilling.SerialsWithout(picks.SerialNumbers, p.SerialNumbers)
+		picks.Batches = orderbilling.BatchesWithout(picks.Batches, p.Batches)
+	}
+	line := maps.Clone(item)
+	line["quantity"], line["serial_numbers"], line["batches"] = rest, picks.SerialNumbers, picks.Batches
+	return line, nil
 }
 
 // invoicedDeliveries adds up what the invoice bills of each delivery and
