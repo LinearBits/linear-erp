@@ -85,7 +85,7 @@ func (s *DefaultService) scheduleChange(ctx context.Context, kind, employeeID, e
 		if err := s.lockEmployeeChanges(txCtx, employeeID); err != nil {
 			return err
 		}
-		employee, err := s.employeeInScope(txCtx, employeeID)
+		employee, err := s.employeeForCaller(txCtx, employeeID, plugincaps.ActionEdit)
 		if err != nil {
 			return err
 		}
@@ -322,6 +322,9 @@ func (s *DefaultService) CancelEmployeeChange(ctx context.Context, req types.Can
 	if err := s.authorizationPort().CheckPermission(ctx, resource, plugincaps.ActionEdit); err != nil {
 		return nil, err
 	}
+	if _, err := s.employeeForCaller(ctx, change.EmployeeID, plugincaps.ActionEdit); err != nil {
+		return nil, err
+	}
 	err = s.withTx(ctx, func(txCtx context.Context, _ db.Tx) error {
 		if err := s.lockEmployeeChanges(txCtx, change.EmployeeID); err != nil {
 			return err
@@ -348,7 +351,7 @@ func (s *DefaultService) CancelEmployeeChange(ctx context.Context, req types.Can
 // GetEmployeeChanges lists the pay and job changes of an employee. Pay needs
 // compensation rights, or to be the caller's own.
 func (s *DefaultService) GetEmployeeChanges(ctx context.Context, req types.EmployeeRequest) (*types.EmployeeChangesResponse, error) {
-	employee, err := s.employeeInScope(ctx, strings.TrimSpace(req.EmployeeID))
+	employee, err := s.employeeForCaller(ctx, strings.TrimSpace(req.EmployeeID), plugincaps.ActionView)
 	if err != nil {
 		return nil, err
 	}

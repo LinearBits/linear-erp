@@ -11,6 +11,7 @@ import (
 	"github.com/LinearBits/linear-erp/internal/platform/db"
 	"github.com/LinearBits/linear-erp/internal/platform/entityplugin"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
+	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
 )
 
 type endEmploymentNowKey struct{}
@@ -119,7 +120,7 @@ func (s *DefaultService) CloseEmployeeAccess(ctx context.Context, req types.Empl
 		if err := lockKey(txCtx, leaveRequestLockKey(id)); err != nil {
 			return err
 		}
-		employee, err := s.employeeInScope(txCtx, id)
+		employee, err := s.employeeForCaller(txCtx, id, plugincaps.ActionEdit)
 		if err != nil {
 			return err
 		}

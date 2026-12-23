@@ -13,6 +13,7 @@ import (
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/observability"
 	"github.com/LinearBits/linear-erp/internal/platform/pagination"
+	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 )
 
@@ -227,6 +228,19 @@ func (s *DefaultService) employeeInScope(ctx context.Context, employeeID string)
 		return nil, apperr.NotFound("Employee", employeeID)
 	}
 	return emp, nil
+}
+
+// employeeForCaller is employeeInScope for a caller who acts on the staff file
+// itself: a role held to its own records reaches no colleague's.
+func (s *DefaultService) employeeForCaller(ctx context.Context, employeeID, action string) (map[string]any, error) {
+	employee, err := s.employeeInScope(ctx, employeeID)
+	if err != nil {
+		return nil, err
+	}
+	if !s.authorizationPort().PassesDataScope(plugincaps.WithRecordAction(ctx, action), "Employee", employee) {
+		return nil, apperr.NotFound("Employee", employeeID)
+	}
+	return employee, nil
 }
 
 // maxShiftLength bounds a single attendance record; anything longer is a

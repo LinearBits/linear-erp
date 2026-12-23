@@ -12,6 +12,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/stretchr/testify/require"
 
+	authcap "github.com/LinearBits/linear-erp/internal/modules/auth/capabilities"
 	hrservice "github.com/LinearBits/linear-erp/internal/modules/hr/service"
 	hrtypes "github.com/LinearBits/linear-erp/internal/modules/hr/types"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
@@ -212,4 +213,39 @@ func TestEmployeeChangesStayInTheirCompanyAndHidePay(t *testing.T) {
 	require.NoError(t, err)
 	require.False(t, own.PayHidden)
 	require.Len(t, own.Changes, 2)
+}
+
+// A role that sees its own records only does not read, plan or call off a
+// change of a colleague.
+func TestPlannedChangesOfAColleagueStayTheirs(t *testing.T) {
+	f := newPayrollFlow(t)
+	f.today("2026-06-01")
+	mona := f.employee("Mona", map[string]any{"salary": 3000})
+	planned := f.call(flowRunner, "changeEmployeeJob", map[string]any{"employee_id": mona, "effective_from": "2026-06-16", "job_title": "Team lead", "reason": "warned twice"})
+	own := seedCustomRole(f.ctx, t, f.db, f.tenantID, `{}`, "employee:view", "employee:edit")
+	f.exec(`UPDATE roles SET data_scope = '{"type":"own"}' WHERE id = $1`, own)
+
+	people := f.peopleSeenBy(authcap.NewAuthorizationPort(f.deps.CRUD, authcap.NewAuthcorePermissionEngine()))
+	as := func(role, roleID string) context.Context {
+		return tenant.WithScope(f.ctx, tenant.Scope{TenantID: f.tenantID, CompanyID: f.companyID, UserID: "it-colleague", Role: role, RoleID: roleID})
+	}
+	id, _ := planned["id"].(string)
+	file, planning, calling := hrtypes.EmployeeRequest{EmployeeID: mona}, hrtypes.ChangeEmployeeJobRequest{EmployeeID: mona, EffectiveFrom: "2026-06-20", JobTitle: new("Clerk")}, hrtypes.CancelEmployeeChangeRequest{ID: id}
+
+	_, err := people.GetEmployeeChanges(as("sales_rep", ""), file)
+	require.Equal(t, http.StatusNotFound, apperr.HTTPStatus(err), "a sales rep reads why a colleague moves: %v", err)
+	_, err = people.GetEmployeeChanges(as("employee", own), file)
+	require.Equal(t, http.StatusNotFound, apperr.HTTPStatus(err), "%v", err)
+	_, err = people.ChangeEmployeeJob(as("employee", own), planning)
+	require.Equal(t, http.StatusNotFound, apperr.HTTPStatus(err), "%v", err)
+	_, err = people.CancelEmployeeChange(as("employee", own), calling)
+	require.Equal(t, http.StatusNotFound, apperr.HTTPStatus(err), "%v", err)
+	_, err = people.CloseEmployeeAccess(as("employee", own), file)
+	require.Equal(t, http.StatusNotFound, apperr.HTTPStatus(err), "%v", err)
+
+	seen, err := people.GetEmployeeChanges(as("manager", ""), file)
+	require.NoError(t, err)
+	require.Len(t, seen.Changes, 1)
+	_, err = people.CancelEmployeeChange(as("manager", ""), calling)
+	require.NoError(t, err)
 }
