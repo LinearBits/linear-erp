@@ -11,6 +11,7 @@ import (
 	"github.com/LinearBits/linear-erp/internal/pkg/conv"
 	"github.com/LinearBits/linear-erp/internal/pkg/money"
 	"github.com/LinearBits/linear-erp/internal/pkg/orderbilling"
+	"github.com/LinearBits/linear-erp/internal/pkg/packs"
 	"github.com/LinearBits/linear-erp/internal/platform/catalogrow"
 	"github.com/LinearBits/linear-erp/internal/platform/crud"
 	"github.com/LinearBits/linear-erp/internal/platform/db"
@@ -461,9 +462,7 @@ func invoiceLinesFromOrder(items any, quantities []float64) ([]map[string]any, e
 		if sku := strings.TrimSpace(conv.AsString(line["sku"])); sku != "" {
 			mapped["sku"] = sku
 		}
-		if uom := strings.TrimSpace(conv.AsString(line["unit_of_measure"])); uom != "" {
-			mapped["unit_of_measure"] = uom
-		}
+		packs.Carry(line, mapped, quantity)
 		if _, err := invoiceOrderDiscount(line["discount"], "sales order line discount"); err != nil {
 			return nil, err
 		}

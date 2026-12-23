@@ -1,6 +1,7 @@
 import { isCustomFieldKey } from '@erp-platform/api/customFields';
 import { inputValueOf, type ErpRecord } from '@erp/kit/entity';
 import { DEFAULT_DOCUMENT_CURRENCIES } from '@erp/kit/formDefaults';
+import { packsOfLine, packValues, unitsIn, type ItemUnit } from '@erp/kit/itemUnits';
 import { composerFields } from './composerFields';
 import { num, rawItems, text, type DocumentKind } from './documents';
 import { nextKey } from './priceListItems';
@@ -37,7 +38,10 @@ export interface LineDraft {
   /** The catalog name of the picked product (an invoice line's fallback description). */
   readonly productName: string;
   readonly description: string;
+  /** In `unit` when the line is in packs, else in the product's own unit. */
   readonly quantity: number;
+  readonly unit: ItemUnit | null;
+  /** For one of what `quantity` counts. */
   readonly unitPrice: number;
   /** Taken off the line: an amount, or a percent of it when `discountPercent`. */
   readonly discount: number;
@@ -67,6 +71,7 @@ export const newLine = (): LineDraft => ({
   productName: '',
   description: '',
   quantity: 1,
+  unit: null,
   unitPrice: 0,
   discount: 0,
   discountPercent: true,
@@ -138,7 +143,26 @@ export const billsOrder = (kind: DocKind, record: ErpRecord | null): boolean =>
 const NOT_COPIED = new Set(['valid_until', 'delivery_date', 'invoice_date', 'due_at', 'reference']);
 
 /** What a line keeps from the saved one when it is copied to another document. */
-const COPIED_LINE_KEYS = ['product_id', 'unit_of_measure', 'sku', 'warehouse_id'] as const;
+const COPIED_LINE_KEYS = [
+  'product_id',
+  'unit_of_measure',
+  'units_per_pack',
+  'sku',
+  'warehouse_id',
+] as const;
+
+/** What a save works out again from the line's quantity, unit, price and discount. */
+const RECOMPUTED_LINE_KEYS = [
+  'subtotal',
+  'tax_amount',
+  'taxes',
+  'discount',
+  'discount_type',
+  'unit_price',
+  'units_per_pack',
+  'pack_quantity',
+  'pack_price',
+] as const;
 
 function lineOf(kind: DocKind, raw: unknown, copy: boolean): LineDraft {
   const item = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>;
@@ -147,14 +171,16 @@ function lineOf(kind: DocKind, raw: unknown, copy: boolean): LineDraft {
   const stored = copy
     ? Object.fromEntries(COPIED_LINE_KEYS.flatMap((key) => (item[key] ? [[key, item[key]]] : [])))
     : item;
+  const packs = packsOfLine(item);
   return {
     ...newLine(),
     productId,
     variantId: text(item['product_variant_id']) || text(item['variant_id']),
     productName: name,
     description: hasProductLines(kind) ? name : text(item['description']) || name,
-    quantity: num(item['quantity']),
-    unitPrice: num(item['unit_price']),
+    quantity: packs?.count ?? num(item['quantity']),
+    unit: packs?.unit ?? null,
+    unitPrice: packs?.price ?? num(item['unit_price']),
     discount: num(item['discount']),
     discountPercent:
       num(item['discount']) === 0 || text(item['discount_type']).toLowerCase() === 'percent',
@@ -200,10 +226,16 @@ function itemPayload(kind: DocKind, line: LineDraft): Record<string, unknown> {
   const description = line.description.trim() || (products ? '' : line.productName);
   const same = line.stored && text(line.stored['product_id']) === line.productId;
   const kept: Record<string, unknown> = same ? { ...line.stored } : {};
-  for (const key of ['subtotal', 'tax_amount', 'taxes', 'discount', 'discount_type'])
-    delete kept[key];
+  const size = num(kept['units_per_pack']);
+  // The line keeps the pack it was agreed in, though the product's changed since.
+  const samePack =
+    line.unit !== null &&
+    size === line.unit.units &&
+    text(kept['unit_of_measure']) === line.unit.name;
+  if (size > 0) delete kept['unit_of_measure'];
+  for (const key of RECOMPUTED_LINE_KEYS) delete kept[key];
   // Units were chosen for the quantity the line had.
-  if (same && num(line.stored?.['quantity']) !== line.quantity) {
+  if (same && num(line.stored?.['quantity']) !== lineUnits(line)) {
     delete kept['serial_numbers'];
     delete kept['batches'];
   }
@@ -213,8 +245,8 @@ function itemPayload(kind: DocKind, line: LineDraft): Record<string, unknown> {
     product_id: line.productId || undefined,
     [products ? 'product_variant_id' : 'variant_id']: line.variantId || undefined,
     [products ? 'product_name' : 'description']: description || undefined,
-    quantity: line.quantity,
-    unit_price: line.unitPrice,
+    ...linePricing(line),
+    ...(samePack ? { units_per_pack: size } : {}),
     ...(line.discount > 0
       ? {
           discount: line.discount,
@@ -258,6 +290,16 @@ export function updatePayload(
   );
 }
 
+/** How much of the product's own unit the line comes to, which is what prices break on. */
+export const lineUnits = (line: LineDraft) =>
+  line.unit ? unitsIn(line.quantity, line.unit.units) : line.quantity;
+
+/** The quantity and price a line saves: a pack's price stays the price of the pack. */
+export const linePricing = (line: LineDraft): Record<string, unknown> => ({
+  ...packValues(line.quantity, line.unit),
+  [line.unit ? 'pack_price' : 'unit_price']: line.unitPrice,
+});
+
 /** What a draft holds that a save would keep; a fresh form reads the same as a saved one. */
 export function draftSignature(draft: DocumentDraft): string {
   return JSON.stringify([
@@ -274,6 +316,7 @@ export function draftSignature(draft: DocumentDraft): string {
       l.variantId,
       l.description.trim(),
       l.quantity,
+      l.unit?.name ?? '',
       l.unitPrice,
       l.discount,
       l.discount > 0 && l.discountPercent,

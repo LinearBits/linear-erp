@@ -1,4 +1,5 @@
 import type { ErpRecord } from '@erp/kit/entity';
+import { catalogPacks } from '@erp/kit/itemUnits';
 
 /**
  * Durable IndexedDB snapshot for a paired POS register, scoped strictly by
@@ -267,7 +268,12 @@ export function searchSnapshotProducts(
 export function lookupSnapshotBarcode(
   catalog: PosSnapshotCatalog | undefined,
   code: string,
-): { readonly product: ErpRecord; readonly variant: ErpRecord | null } | null {
+): {
+  readonly product: ErpRecord;
+  readonly variant: ErpRecord | null;
+  /** The pack whose barcode it is. */
+  readonly pack?: { readonly name: string; readonly units: number } | undefined;
+} | null {
   const clean = lower(code);
   if (!catalog || !clean) return null;
   const parentOf = (variant: ErpRecord) =>
@@ -275,13 +281,16 @@ export function lookupSnapshotBarcode(
   const named = (row: ErpRecord) =>
     lower(row['sku']) === clean ||
     (row['scale_number'] != null && lower(row['scale_number']) === clean);
-  for (const matches of [(row: ErpRecord) => barcodesOf(row).includes(clean), named]) {
+  const packCoded = (row: ErpRecord) =>
+    catalogPacks(row).find((pack) => lower(pack.barcode) === clean);
+  const coded = (row: ErpRecord) => barcodesOf(row).includes(clean) || packCoded(row) !== undefined;
+  for (const matches of [coded, named]) {
     for (const variant of catalog.variants) {
       const product = matches(variant) ? parentOf(variant) : undefined;
-      if (product) return { product, variant };
+      if (product) return { product, variant, pack: packCoded(variant) };
     }
     const product = catalog.products.find(matches);
-    if (product) return { product, variant: null };
+    if (product) return { product, variant: null, pack: packCoded(product) };
   }
   return null;
 }

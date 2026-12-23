@@ -28,6 +28,7 @@ type Service interface {
 	LandedCosts() crud.Service
 	StockTransferItems() crud.Service
 	StockCountItems() crud.Service
+	WarehouseLevels() crud.Service
 
 	// GetStockLevel returns the stock of a product (or one of its variants)
 	// in a warehouse, zero when it has none there.
@@ -68,6 +69,8 @@ type Service interface {
 	// GetLowStockItems lists the sellable items (variants, or products without
 	// variants) at or below their reorder threshold.
 	GetLowStockItems(ctx context.Context, req types.GetLowStockItemsRequest) (*types.GetLowStockItemsResponse, error)
+
+	SaveWarehouseLevels(ctx context.Context, req types.SaveWarehouseLevelsRequest) (*types.SaveWarehouseLevelsResponse, error)
 
 	// Reservations (POS holds)
 	ReserveStock(ctx context.Context, req types.ReserveStockRequest) (*types.ReserveStockResponse, error)

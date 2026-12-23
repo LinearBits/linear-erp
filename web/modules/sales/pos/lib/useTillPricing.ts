@@ -3,6 +3,7 @@ import { pickRecordLabel } from '@erp/kit/entity';
 import { useErpBootstrap } from '@erp/hooks/useErpSession';
 import { callErpFunction, getEntity, listEntities } from '@erp-platform/api/client';
 import { useErpResource } from '@erp-platform/api/useErpResource';
+import { reachedTier } from './packTiers';
 import { cartTotals, type CartDiscount, type CartLine, type CartTotals } from './cart';
 import {
   currencyDecimals,
@@ -185,7 +186,14 @@ export function useTillPricing({
 
   const lastPrices = useRef(new Map<string, number>());
   const lastPriceKey = (line: CartLine) =>
-    `${customerId}:${line.productId}:${line.variantId ?? ''}`;
+    `${customerId}:${line.productId}:${line.variantId ?? ''}:${reachedTier(line.packTiers, line.quantity)?.units ?? ''}`;
+  const lastKnownPrice = (line: CartLine): number | undefined => {
+    const tier = reachedTier(line.packTiers, line.quantity);
+    return (
+      lastPrices.current.get(lastPriceKey(line)) ??
+      (tier ? tier.price / tier.units : line.listPrice)
+    );
+  };
   useEffect(() => {
     const rows = prices.data?.items ?? [];
     if (rows.length !== catalogLines.length) return;
@@ -200,9 +208,7 @@ export function useTillPricing({
   const offlinePrices = !prices.data && unreachable(prices);
   const priceRows = useMemo((): readonly PriceRow[] => {
     if (!offlinePrices) return prices.data?.items ?? [];
-    const saved = catalogLines.map(
-      (line) => lastPrices.current.get(lastPriceKey(line)) ?? line.listPrice,
-    );
+    const saved = catalogLines.map(lastKnownPrice);
     return saved.includes(undefined) ? [] : saved.map((price) => ({ final_price: price }));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [offlinePrices, prices.data, catalogLines, customerId]);
@@ -462,7 +468,7 @@ export function useTillPricing({
       if (line.giftCard) return line.giftCard.amount;
       const settled = answered?.[i];
       if (settled !== undefined) return settled;
-      const saved = lastPrices.current.get(lastPriceKey(line)) ?? line.listPrice;
+      const saved = lastKnownPrice(line);
       return saved === undefined ? undefined : unitPriceOf(line, saved);
     });
     if (known.includes(undefined)) return { units: known, totals: null };

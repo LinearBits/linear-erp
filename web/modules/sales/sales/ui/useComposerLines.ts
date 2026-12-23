@@ -1,7 +1,8 @@
 import { useEffect, useRef } from 'react';
 import { announce } from '@linearbits/sdk/ui';
 import { callErpFunction, getEntity } from '@erp-platform/api/client';
-import { newLine, type LineDraft } from '../lib/orderComposer';
+import { unitsIn, useItemUnits } from '@erp/kit/itemUnits';
+import { lineUnits, newLine, type LineDraft } from '../lib/orderComposer';
 
 export type ComposerLinesModel = ReturnType<typeof useComposerLines>;
 
@@ -26,6 +27,7 @@ export function useComposerLines({
   const focusLine = useRef<string | null>(null);
   const productInputs = useRef(new Map<string, HTMLInputElement>());
   const quoteSeq = useRef(new Map<string, number>());
+  const units = useItemUnits(lines.map((l) => ({ product: l.productId, variant: l.variantId })));
 
   useEffect(() => {
     const id = focusLine.current;
@@ -48,7 +50,7 @@ export function useComposerLines({
             product_id: line.productId,
             ...(line.variantId ? { variant_id: line.variantId } : {}),
             ...(customer ? { customer_id: customer } : {}),
-            quantity: line.quantity > 0 ? line.quantity : 1,
+            quantity: line.quantity > 0 ? lineUnits(line) : 1,
             channel: 'sales_order',
           }).catch(() => null)
         : Promise.resolve(null),
@@ -65,7 +67,9 @@ export function useComposerLines({
             : {
                 ...l,
                 ...(product ? { productName: String(product['name'] ?? '') } : {}),
-                ...(!l.manualPrice && Number.isFinite(unit) ? { unitPrice: unit } : {}),
+                ...(!l.manualPrice && Number.isFinite(unit)
+                  ? { unitPrice: line.unit ? unitsIn(unit, line.unit.units) : unit }
+                  : {}),
               },
         ),
       );
@@ -74,6 +78,8 @@ export function useComposerLines({
 
   return {
     lines,
+    /** What each product can be entered in. */
+    units,
     update,
     change: (line: LineDraft, patch: Partial<LineDraft>) => {
       update(line.id, patch);

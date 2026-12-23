@@ -38,4 +38,5 @@ type Service interface {
 	LookupBarcode(ctx context.Context, req types.LookupBarcodeRequest) (*types.LookupBarcodeResponse, error)
 	SetProductComponents(ctx context.Context, req types.SetProductComponentsRequest) (*types.ProductComponentsResponse, error)
 	GetProductComponents(ctx context.Context, req types.GetProductComponentsRequest) (*types.ProductComponentsResponse, error)
+	GetItemUnits(ctx context.Context, req ItemUnitsRequest) (*ItemUnitsResponse, error)
 }

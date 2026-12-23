@@ -64,7 +64,7 @@ func TestSupplierPriceList(t *testing.T) {
 	vendors.ConfigureItem(&cfg)
 	reg.Register("VendorItem", crud.NewCompositeServiceFromDeps(cfg, deps))
 	rfq, quotations := purchasingservice.NewRFQServices(deps)
-	purchasingmodule.RegisterCRUDServices(reg.Binder(), purchasingservice.NewService(deps), rfq, quotations)
+	purchasingmodule.RegisterCRUDServices(reg.Binder(), purchasingservice.NewService(deps), rfq, quotations, purchasingservice.NewPurchaseRequestService(deps))
 	entities := adaptershttp.NewEntityHandler(port, tx, nil, outbox.NewPostgresOutbox(db), authztest.RealAuthorizationPort()).WithRegistry(reg).Routes()
 	fns := functions.NewRegistry()
 	vendorsservice.RegisterFunctions(fns, vendors)

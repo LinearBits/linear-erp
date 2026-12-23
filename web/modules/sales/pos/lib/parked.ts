@@ -1,5 +1,6 @@
 import type { TaxSettings } from './checkout';
 import type { CartDiscount, CartLine, CartModifier, GiftCardSale, LineDiscount } from './cart';
+import { parsePackTiers } from './packTiers';
 import { GIFT_CARD_PRODUCT_ID, GIFT_CARD_TAX, normalizeCardNumber } from './giftCardSale';
 import { parsePicks } from './lineTracking';
 import { measuredUnit } from './measured';
@@ -149,6 +150,7 @@ function parseLine(raw: unknown): CartLine | null {
   const kitchenNotes = text(row['kitchenNotes']) || undefined;
   const openRaw = finite(row['openPrice']);
   const listPrice = finite(row['listPrice']);
+  const packTiers = parsePackTiers(row['packTiers']);
   const openPrice = openRaw !== null && openRaw > 0 ? openRaw : undefined;
   const firedRaw = finite(row['firedQuantity']);
   const firedQuantity = firedRaw !== null && firedRaw > 0 ? firedRaw : undefined;
@@ -177,6 +179,7 @@ function parseLine(raw: unknown): CartLine | null {
     ...(kitchenNotes ? { kitchenNotes } : {}),
     ...(openPrice !== undefined ? { openPrice } : {}),
     ...(listPrice !== null && listPrice >= 0 ? { listPrice } : {}),
+    ...(packTiers ? { packTiers } : {}),
     ...(firedQuantity !== undefined ? { firedQuantity } : {}),
     ...(minAge !== null && minAge > 0 ? { minAge } : {}),
     ...(appointmentId ? { appointmentId, quantity: 1 } : {}),

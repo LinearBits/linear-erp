@@ -81,6 +81,10 @@ type receiptLine struct {
 	UnitCost            float64  `json:"unit_cost"`
 	BillUnitPrice       float64  `json:"bill_unit_price,omitempty"`
 	BillAmount          *float64 `json:"bill_amount,omitempty"`
+	// How the line was counted when it came in packs, and the cost of one
+	// (a receipt without an order: an order's lines carry its own terms).
+	receivingtypes.InPacks
+	PackCost *float64 `json:"pack_cost,omitempty"`
 	// ReturnedQuantity is how much of the line went back to the supplier;
 	// ReturnedValue what the receipt had accrued for it, in the company
 	// currency. A bill of the receipt matches only what is left.
@@ -133,10 +137,14 @@ func (r *receiver) purchasingRules(ctx context.Context, scope receiptScope) (inv
 }
 
 // defaultReceivingWarehouse is where a receipt that names no warehouse goes:
-// the company's receiving warehouse (Settings → Purchasing) while it is
-// active, else the company's default (oldest active) warehouse.
-func (r *receiver) defaultReceivingWarehouse(ctx context.Context, scope receiptScope, rules inventorysettings.Purchasing) (string, error) {
-	if id := rules.DefaultWarehouseID; id != "" {
+// the one its order is for, then the company's receiving warehouse (Settings →
+// Purchasing), whichever is active, else the company's default (oldest active)
+// warehouse.
+func (r *receiver) defaultReceivingWarehouse(ctx context.Context, scope receiptScope, orderFor string, rules inventorysettings.Purchasing) (string, error) {
+	for _, id := range []string{orderFor, rules.DefaultWarehouseID} {
+		if id == "" {
+			continue
+		}
 		err := r.receipts.CheckWarehouse(ctx, scope, id)
 		if err == nil {
 			return id, nil
@@ -185,6 +193,9 @@ func (r *receiver) ReceivePurchaseOrder(ctx context.Context, req receivingtypes.
 		if err != nil {
 			return err
 		}
+		if err := r.unpackOrderLines(txCtx, req.Lines, poLines); err != nil {
+			return err
+		}
 		snapshot, alreadyPosted, err := r.receipts.PostedReceipt(txCtx, scope, req.ReceiptID, po.ID)
 		if err != nil {
 			return err
@@ -200,7 +211,7 @@ func (r *receiver) ReceivePurchaseOrder(ctx context.Context, req receivingtypes.
 			}
 		}
 		if req.WarehouseID == "" {
-			if req.WarehouseID, err = r.defaultReceivingWarehouse(txCtx, scope, rules); err != nil {
+			if req.WarehouseID, err = r.defaultReceivingWarehouse(txCtx, scope, po.WarehouseID, rules); err != nil {
 				return err
 			}
 			if req.WarehouseID == "" {
@@ -409,6 +420,7 @@ func resolvePurchaseOrderLines(requested []receivingtypes.ReceivePurchaseOrderLi
 			PurchaseOrderLineID: pl.ID, ProductID: pl.ProductID, VariantID: pl.VariantID, ProductName: pl.Description,
 			WarehouseID: warehouseID, Quantity: money.FromMinor(quantity, money.MaxDecimals), UnitCost: pl.UnitCost,
 			BillUnitPrice: pl.BillUnitPrice, Tracking: req.Tracking,
+			InPacks: orderedPacks(req.InPacks, pl, money.FromMinor(quantity, money.MaxDecimals)),
 		})
 	}
 	return out, nil

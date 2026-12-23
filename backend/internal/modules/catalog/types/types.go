@@ -117,6 +117,10 @@ type BarcodeLookupMatch struct {
 	// ProductID and VariantID are what a variant or a serial number belongs to.
 	ProductID string `json:"product_id,omitempty"`
 	VariantID string `json:"variant_id,omitempty"`
+	// PackName and PackUnits are set when the code is a pack's: one scan is
+	// that many of the item's own unit.
+	PackName  string  `json:"pack_name,omitempty"`
+	PackUnits float64 `json:"pack_units,omitempty"`
 }
 
 // LookupBarcodeResponse is returned by the lookupBarcode function.

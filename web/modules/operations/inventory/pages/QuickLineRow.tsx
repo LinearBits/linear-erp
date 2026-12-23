@@ -3,13 +3,16 @@ import { Trash2 } from 'lucide-react';
 import { Btn, chromeText, cn, Field, INPUT_CLS, TextInput } from '@linearbits/sdk/ui';
 import { pickRecordLabel } from '@erp/kit/entity';
 import { formatMoney, formatQuantity } from '@erp/kit/format';
+import { priceIn, type ItemUnit } from '@erp/kit/itemUnits';
 import { useDefaultCost } from '../lib/useDefaultCost';
 import { listEntities } from '@erp-platform/api/client';
 import { useErpResource } from '@erp-platform/api/useErpResource';
 import { RefPicker } from '@erp/components/RefPicker';
+import { UnitSelect } from '@erp/components/UnitSelect';
 import {
   EMPTY_ENTRY,
   entryQuantity,
+  quickAmount,
   type QuickLine,
   type ReceiveField,
   type Tracked,
@@ -20,6 +23,8 @@ export function QuickLineRow({
   line,
   index,
   tracked,
+  units,
+  own,
   currency,
   canRemove,
   onChange,
@@ -31,6 +36,9 @@ export function QuickLineRow({
   readonly line: QuickLine;
   readonly index: number;
   readonly tracked: Tracked;
+  /** What the item can be counted in besides `own`, its own unit. */
+  readonly units: readonly ItemUnit[];
+  readonly own: string;
   readonly currency: string | undefined;
   readonly canRemove: boolean;
   readonly onChange: (patch: Partial<QuickLine>) => void;
@@ -56,7 +64,10 @@ export function QuickLineRow({
   const variantRows = variants.data?.items ?? [];
   const label = `Line ${index + 1}`;
   const quantity = entryQuantity(line.entry, tracked);
-  const cost = Number(line.unitCost || defaultCost || 0);
+  const pack = tracked.serial ? null : (line.entry.pack ?? null);
+  const fallback = defaultCost === null ? '' : priceIn(String(defaultCost), null, pack);
+  const unitCost = line.unitCost || fallback;
+  const amount = quickAmount({ ...line, unitCost }, tracked);
   const setEntry = (patch: Partial<QuickLine['entry']>) =>
     onChange({ entry: { ...line.entry, ...patch } });
 
@@ -112,13 +123,17 @@ export function QuickLineRow({
             />
           )}
         </Field>
-        <Field label="Unit cost" dense error={problemAt('cost')}>
+        <Field
+          label={pack ? `Cost of one ${pack.name}` : 'Unit cost'}
+          dense
+          error={problemAt('cost')}
+        >
           <TextInput
             type="number"
             min={0}
             step="any"
             inputMode="decimal"
-            placeholder={defaultCost !== null ? String(defaultCost) : '0.00'}
+            placeholder={fallback || '0.00'}
             value={line.unitCost}
             onChange={(e) => onChange({ unitCost: e.target.value })}
           />
@@ -131,6 +146,25 @@ export function QuickLineRow({
           onClick={onRemove}
         />
       </div>
+      {!tracked.serial && units.length > 0 && (
+        <div className={cn(chromeText.xs, 'flex flex-wrap items-center gap-2 text-ink3')}>
+          Counted in
+          <UnitSelect
+            label={`${label} unit`}
+            className="w-auto max-w-48"
+            value={pack?.name ?? ''}
+            units={units}
+            own={own}
+            onChange={(name) => {
+              const next = units.find((unit) => unit.name === name) ?? null;
+              onChange({
+                unitCost: priceIn(line.unitCost, pack, next),
+                entry: { ...line.entry, pack: next },
+              });
+            }}
+          />
+        </div>
+      )}
       {tracked.serial && (
         <SerialEntry
           value={line.entry.serials}
@@ -151,8 +185,10 @@ export function QuickLineRow({
       )}
       {line.productId && quantity > 0 && (
         <p className={cn(chromeText.xs, 'erp-num text-ink3')}>
-          {`${formatQuantity(quantity)} × ${formatMoney(cost, currency)} = `}
-          <span className="font-medium text-ink2">{formatMoney(quantity * cost, currency)}</span>
+          {pack
+            ? `${formatQuantity(Number(line.entry.quantity))} ${pack.name} (${formatQuantity(quantity)} ${own || 'units'}) × ${formatMoney(Number(unitCost), currency)} = `
+            : `${formatQuantity(quantity)} × ${formatMoney(Number(unitCost), currency)} = `}
+          <span className="font-medium text-ink2">{formatMoney(amount, currency)}</span>
         </p>
       )}
     </li>

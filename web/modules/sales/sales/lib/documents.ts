@@ -1,6 +1,7 @@
 import { erpModulePath } from '@erp/erpPaths';
 import { localDayOf } from '@erp/kit/days';
 import { currencyMinorUnits } from '@erp/kit/format';
+import { packLabel, packsOfLine } from '@erp/kit/itemUnits';
 import { linePicksText } from '@erp/kit/trackingPicks';
 import type { ErpEntityAction, ErpFieldOption, ErpRecord, ErpTone } from '@erp/kit/entity';
 import {
@@ -178,6 +179,7 @@ interface DocumentLine {
   readonly key: string;
   readonly name: string;
   readonly detail: string;
+  /** As it was entered: in packs, with the price of one, for a line in packs. */
   readonly quantity: number;
   readonly unit: string;
   readonly unitPrice: number;
@@ -214,8 +216,9 @@ export function documentLines(record: ErpRecord): readonly DocumentLine[] {
   return rawItems(record['items'])
     .filter((item): item is Record<string, unknown> => !!item && typeof item === 'object')
     .map((item, index) => {
-      const quantity = num(item['quantity'] ?? item['qty']);
-      const unitPrice = num(item['unit_price'] ?? item['price']);
+      const packed = packsOfLine(item as ErpRecord);
+      const quantity = packed?.count ?? num(item['quantity'] ?? item['qty']);
+      const unitPrice = packed?.price ?? num(item['unit_price'] ?? item['price']);
       const gross = quantity * unitPrice;
       const rawDiscount = num(
         item['discount'] ?? item['discount_total'] ?? item['discount_amount'],
@@ -239,7 +242,7 @@ export function documentLines(record: ErpRecord): readonly DocumentLine[] {
           .filter(Boolean)
           .join(' · '),
         quantity,
-        unit: text(item['unit_of_measure']),
+        unit: packed ? packLabel(packed.unit) : text(item['unit_of_measure']),
         unitPrice,
         discount,
         net: stated !== null && stated > 0 ? stated : Math.max(0, gross - discount),

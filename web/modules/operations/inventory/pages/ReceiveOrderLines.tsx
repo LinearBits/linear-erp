@@ -14,6 +14,7 @@ import {
 } from '@linearbits/sdk/ui';
 import { labelFields, pickRecordLabel, type ErpRecord } from '@erp/kit/entity';
 import { formatMoney, formatQuantity } from '@erp/kit/format';
+import { packLabel, unitsIn, useItemUnits, type ItemUnit } from '@erp/kit/itemUnits';
 import { str } from '@erp/kit/supplyStock';
 import { callErpFunction, fetchEntitiesById, listEntities } from '@erp-platform/api/client';
 import { invalidateErpResources, useErpResource } from '@erp-platform/api/useErpResource';
@@ -22,10 +23,14 @@ import { ErpFormError, focusFirstInvalid } from '@erp/components/ErpFormError';
 import { LoadFailed } from '@erp/components/HubParts';
 import { ErpGrid, ErpSection, ErpStack, ErpToolbar } from '@erp/components/PageKit';
 import { RefPicker } from '@erp/components/RefPicker';
+import { UnitSelect, UnitsNote } from '@erp/components/UnitSelect';
+import { BinNote } from '@erp/components/BinNote';
+import { useBins } from '@erp/hooks/useBins';
 import { refreshStock } from '../fields';
 import {
   buildReceiveOrderPayload,
   companyReceiptDay,
+  dueEntry,
   EMPTY_ENTRY,
   entryQuantity,
   openLines,
@@ -37,6 +42,14 @@ import {
 } from '../lib/receive';
 import { TRACKING_UNKNOWN, useTracking } from '@erp/components/productTracking';
 import { BatchInput, SerialEntry } from './tracking';
+
+/** " (10 Case)" after a quantity that is a whole number of the packs ordered. */
+function inPacks(quantity: number, pack: ItemUnit | null): string {
+  const count = pack ? quantity / pack.units : 0;
+  return pack && count > 0 && Number.isInteger(count) && unitsIn(count, pack.units) === quantity
+    ? ` (${formatQuantity(count)} ${pack.name})`
+    : '';
+}
 
 export interface ReceiveResult {
   readonly receipt_id?: string;
@@ -62,7 +75,8 @@ export function OrderLines({
   const orderId = String(order.id);
   const currency = str(order['currency']) || undefined;
   const today = companyReceiptDay(useErpCompany()?.timezone);
-  const [warehouseId, setWarehouseId] = useState('');
+  const ordered = str(order['warehouse_id']);
+  const [warehouseId, setWarehouseId] = useState(ordered);
   const [startDay] = useState(today);
   const [date, setDate] = useState(startDay);
   const [notes, setNotes] = useState('');
@@ -74,7 +88,8 @@ export function OrderLines({
   const attempt = useRef(crypto.randomUUID());
   const formRef = useRef<HTMLElement>(null);
   const idBase = useId();
-  const dirty = Boolean(warehouseId || notes.trim() || entries.size > 0 || date !== startDay);
+  const dirty =
+    warehouseId !== ordered || Boolean(notes.trim()) || entries.size > 0 || date !== startDay;
 
   useEffect(() => {
     onDirtyChange(dirty);
@@ -103,6 +118,8 @@ export function OrderLines({
           'line_total',
           'tax_amount',
           'unit_of_measure',
+          'units_per_pack',
+          'pack_quantity',
         ],
         signal,
       });
@@ -129,6 +146,17 @@ export function OrderLines({
     },
   );
   const { of: tracking, failed: trackingFailed } = useTracking(productIds, variantIds);
+  const binOf = useBins(warehouseId, productIds);
+  const itemUnits = useItemUnits(
+    lines.map((line) => ({ product: line.productId, variant: line.variantId })),
+  );
+  /** What a line can be counted in: the pack it was ordered in first, at its size then. */
+  const unitsOf = (line: OpenLine): readonly ItemUnit[] => {
+    const others = itemUnits.unitsOf(line.productId, line.variantId);
+    const pack = line.pack;
+    if (!pack) return others;
+    return [{ ...pack, pack: true }, ...others.filter((unit) => unit.name !== pack.name)];
+  };
   const trackingOf = (line: OpenLine) =>
     tracking ? tracking(line.productId, line.variantId) : { serial: false, batch: false };
   const labelOf = (line: OpenLine) => {
@@ -136,8 +164,7 @@ export function OrderLines({
     const variant = names.data?.variants.get(line.variantId) || line.variantId;
     return variant && product !== variant ? `${product} · ${variant}` : product;
   };
-  const entryOf = (line: OpenLine): LineEntry =>
-    entries.get(line.lineId) ?? { ...EMPTY_ENTRY, quantity: String(line.remaining) };
+  const entryOf = (line: OpenLine): LineEntry => entries.get(line.lineId) ?? dueEntry(line);
   const effective = new Map(lines.map((l) => [l.lineId, entryOf(l)]));
   const value = receivingValue(lines, effective, trackingOf);
   const open = lines.filter((l) => l.remaining > 0);
@@ -232,7 +259,14 @@ export function OrderLines({
       {!tracking && !trackingFailed && <p role="status">Checking serial and batch requirements…</p>}
       <ErpSection title="Into" padded collapsible={false}>
         <ErpGrid min="12rem" fit>
-          <Field label="Warehouse" hint="Leave blank to use the company’s receiving warehouse.">
+          <Field
+            label="Warehouse"
+            hint={
+              ordered
+                ? 'The one this order is for. Change it if the goods went elsewhere.'
+                : 'Leave blank to use the company’s receiving warehouse.'
+            }
+          >
             <RefPicker
               entity="Warehouse"
               name="warehouse_id"
@@ -303,10 +337,16 @@ export function OrderLines({
                       {label}
                     </span>
                     <span className={cn(chromeText.xs, 'text-ink3')}>
-                      {`Ordered ${formatQuantity(line.ordered)} · received ${formatQuantity(line.received)} · `}
-                      <span className="font-medium text-ink2">{`${formatQuantity(line.remaining)} due`}</span>
-                      {line.unitPrice > 0 && ` · ${formatMoney(line.unitPrice, currency)} each`}
+                      {`Ordered ${formatQuantity(line.ordered)}${inPacks(line.ordered, line.pack)} · received ${formatQuantity(line.received)} · `}
+                      <span className="font-medium text-ink2">{`${formatQuantity(line.remaining)} due${inPacks(line.remaining, line.pack)}`}</span>
+                      {line.unitPrice > 0 &&
+                        ` · ${
+                          line.pack
+                            ? `${formatMoney(line.unitPrice * line.pack.units, currency)} a ${packLabel(line.pack)}`
+                            : `${formatMoney(line.unitPrice, currency)} each`
+                        }`}
                     </span>
+                    <BinNote bin={binOf(line.productId, line.variantId)} className="block" />
                   </span>
                   {tracked.serial && (
                     <Chip tone="accent" icon={null}>
@@ -335,7 +375,29 @@ export function OrderLines({
                       />
                     </label>
                   )}
+                  {!tracked.serial && (
+                    <UnitSelect
+                      label={`${label}: unit received`}
+                      className="w-auto max-w-40"
+                      value={entry.pack?.name ?? ''}
+                      units={unitsOf(line)}
+                      own={itemUnits.ownUnitOf(line.productId, line.variantId)}
+                      onChange={(name) =>
+                        setEntry(line, {
+                          pack: unitsOf(line).find((unit) => unit.name === name) ?? null,
+                        })
+                      }
+                    />
+                  )}
                 </div>
+                {!tracked.serial && (
+                  <UnitsNote
+                    className="mt-0 text-end"
+                    count={Number(entry.quantity)}
+                    unit={entry.pack ?? null}
+                    own={itemUnits.ownUnitOf(line.productId, line.variantId)}
+                  />
+                )}
                 {quantityProblem && (
                   <p id={quantityProblemId} role="alert" className={cn(chromeText.xs, 'text-bad')}>
                     {quantityProblem}

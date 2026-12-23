@@ -266,3 +266,16 @@ func TestDiscountedNets(t *testing.T) {
 		t.Fatalf("empty basis produced %v", got)
 	}
 }
+
+// A line in packs is packs times the price of one, not its quantity times a
+// unit price that cannot say a third of a cent.
+func TestPriceLineInPacks(t *testing.T) {
+	lines := []Line{{ProductID: "p1", Quantity: 700, UnitPrice: 10.0 / 7, PackQuantity: 100, PackPrice: 10, Discount: 10, DiscountType: "percent"}}
+	got, err := Price(t.Context(), lines, 0, Pricing{Decimals: 2}, flatTaxer(10))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.Subtotal != 900 || got.Tax != 90 || got.Total != 990 {
+		t.Errorf("priced = %+v", got)
+	}
+}

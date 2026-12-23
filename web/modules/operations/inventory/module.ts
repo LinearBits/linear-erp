@@ -27,7 +27,13 @@ import {
   transferItemsSurface,
   transfersSurface,
 } from './flows';
-import { batchesSurface, receiptsSurface, serialsSurface, warehousesSurface } from './surfaces';
+import {
+  batchesSurface,
+  levelsSurface,
+  receiptsSurface,
+  serialsSurface,
+  warehousesSurface,
+} from './surfaces';
 
 /**
  * Inventory (linear-erp `domains/inventory` stock screens; backend modules
@@ -347,6 +353,7 @@ export default defineModule({
         { key: 'created_at', label: 'Created', type: 'datetime', column: false, readOnly: true },
       ],
     }),
+    levelsSurface,
     transfersSurface,
     transferItemsSurface,
     reservationsSurface,

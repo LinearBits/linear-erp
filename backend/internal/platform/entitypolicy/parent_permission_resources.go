@@ -43,9 +43,13 @@ var parentPermissionResources = map[string][]string{
 	// An article's saved versions are its history, kept under the article.
 	"documentversion": {"document"},
 	// RFQs and vendor quotations are part of the purchase-order flow.
-	"rfq":              {"purchaseorder"},
-	"vendorquotation":  {"purchaseorder"},
+	"rfq":             {"purchaseorder"},
+	"vendorquotation": {"purchaseorder"},
+	// Whoever buys sees what was asked for.
+	"purchaserequest":  {"purchaseorder"},
 	"stockreservation": {"stocklevel"},
+	// Where an item lies and when it is reordered is kept with its stock.
+	"productwarehousesetting": {"stocklevel"},
 	// What a supplier charges is a buyer's figure: seeing the supplier
 	// (vendor:view, which every role has) does not open it.
 	"vendoritem": {"purchaseorder"},

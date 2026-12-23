@@ -80,6 +80,7 @@ func allCapConstantValues() map[string]struct{} {
 		CapSalesReporting,
 		CapFinanceDocuments,
 		CapInventoryLowStock,
+		CapInventoryReorder,
 		CapCatalogProductReads,
 		CapPurchasingCommitments,
 		CapForecastProductMove,

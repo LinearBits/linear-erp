@@ -23,6 +23,7 @@ var inventoryManifest = pluginkit.New("inventory").
 		// A new company's main warehouse (system provisioning).
 		pluginkit.Capability(plugincaps.CapInventoryProvisioning),
 		pluginkit.Capability(plugincaps.CapInventoryLowStock),
+		pluginkit.Capability(plugincaps.CapInventoryReorder),
 	).
 	Requires(
 		pluginkit.Capability(plugincaps.CapAuthorization),
@@ -83,6 +84,12 @@ var inventoryManifest = pluginkit.New("inventory").
 		"expiry_date", "product_id", "quantity", "batch_number", "status",
 	}, []string{"expiry_date"}).
 	WithEntityLifecycle([]string{"active", "depleted", "on_hold"}, "active", []string{"product_id"}).
+	// What a warehouse wants of an item: its reorder level, its maximum and
+	// the bin. A person's rows of one warehouse are sorted by bin.
+	EntityWithListPolicy("productwarehousesetting", "product_warehouse_settings", pluginkit.FlagStandardIsolation, []string{
+		"product_id", "product_variant_id", "warehouse_id",
+	}, []string{"bin_location", "warehouse_id", "product_id"}).
+	WithEntityLifecycle(nil, "", []string{"product_id", "warehouse_id"}).
 	// allocateLandedCosts writes an allocation per bill of a received goods receipt.
 	// The entity is read-only. A generic write cannot change the amount.
 	EntityWithListPolicy("landedcost", "landed_costs", pluginkit.FlagStandardIsolation, []string{"goods_receipt_id"}, nil).
@@ -138,6 +145,7 @@ var inventoryManifest = pluginkit.New("inventory").
 		"adjustStock",
 		"getInventoryHubStats",
 		"getLowStockItems",
+		"saveWarehouseLevels",
 		"reserveStock",
 		"releaseStockReservation",
 		"createStockTransfer",

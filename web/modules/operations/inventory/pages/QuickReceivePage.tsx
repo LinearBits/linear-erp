@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { PackagePlus, Plus } from 'lucide-react';
 import { Btn, chromeText, cn, Field, TextInput, useToast } from '@linearbits/sdk/ui';
 import { formatMoney } from '@erp/kit/format';
+import { priceIn, useItemUnits } from '@erp/kit/itemUnits';
 import { num } from '@erp/kit/supplyStock';
 import { callErpFunction } from '@erp-platform/api/client';
 import { invalidateErpResources } from '@erp-platform/api/useErpResource';
@@ -17,7 +18,7 @@ import {
   buildQuickReceivePayload,
   companyReceiptDay,
   EMPTY_ENTRY,
-  entryQuantity,
+  quickAmount,
   type QuickLine,
   type ReceiveField,
   type ReceiveProblem,
@@ -117,18 +118,18 @@ export default function QuickReceivePage() {
     lines.map((l) => l.productId),
     lines.map((l) => l.variantId),
   );
+  const units = useItemUnits(
+    lines.map((line) => ({ product: line.productId, variant: line.variantId })),
+  );
   const trackingOf = (line: QuickLine): Tracked =>
     tracking ? tracking(line.productId, line.variantId) : { serial: false, batch: false };
   const withDefaults = lines.map((l) => {
     const fallback = defaults.get(l.key);
     return l.unitCost.trim() || fallback === null || fallback === undefined
       ? l
-      : { ...l, unitCost: String(fallback) };
+      : { ...l, unitCost: priceIn(String(fallback), null, l.entry.pack ?? null) };
   });
-  const total = withDefaults.reduce(
-    (s, l) => s + entryQuantity(l.entry, trackingOf(l)) * (Number(l.unitCost) || 0),
-    0,
-  );
+  const total = withDefaults.reduce((s, l) => s + quickAmount(l, trackingOf(l)), 0);
 
   const update = (key: string, patch: Partial<QuickLine>) => {
     setLines((prev) => prev.map((l) => (l.key === key ? { ...l, ...patch } : l)));
@@ -276,6 +277,8 @@ export default function QuickReceivePage() {
                     line={line}
                     index={index}
                     tracked={trackingOf(line)}
+                    units={units.unitsOf(line.productId, line.variantId)}
+                    own={units.ownUnitOf(line.productId, line.variantId)}
                     currency={currency}
                     canRemove={lines.length > 1}
                     onChange={(patch) => update(line.key, patch)}

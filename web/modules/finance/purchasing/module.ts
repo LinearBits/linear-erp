@@ -1,4 +1,11 @@
-import { Award, ClipboardList, FileQuestion, RefreshCcw, Truck } from 'lucide-react';
+import {
+  Award,
+  ClipboardList,
+  FileQuestion,
+  RefreshCcw,
+  ShoppingBasket,
+  Truck,
+} from 'lucide-react';
 import { callForRecord, saveStatus } from '@erp/components/entityActions';
 import { defineEntitySurface, type ErpRecord } from '@erp/kit/entity';
 import { ISO_CURRENCY_OPTIONS } from '@erp/kit/formDefaults';
@@ -12,6 +19,7 @@ import {
   VENDOR_TAX_TREATMENTS,
 } from './lib/options';
 import type { OrderStep } from './lib/procurement';
+import { requestsSurface } from './requestsSurface';
 import { supplierPricesSurface } from './supplierPricesSurface';
 
 const BANK_HINT = 'Shown to and changed by people with supplier bank rights only.';
@@ -31,7 +39,9 @@ const OPEN_RFQ = ['draft', 'sent'];
  * has its own scorecard (`suppliers/:id`) and each RFQ a side-by-side quote
  * comparison where quotes are logged and awarded (`rfqs/:id`). The scorecards
  * page ranks every supplier on delivery, price and quality. Reorder
- * suggestions turn low stock into draft purchase orders with their lines.
+ * suggestions move stock between warehouses first, then turn what is still low
+ * into draft purchase orders. Anyone asks for goods with a purchase request,
+ * which a buyer turns into orders (`request?id=`).
  * Buyers can also enter an order directly and submit it for approval. A
  * supplier's price list fills in the prices of new orders and suggestions.
  */
@@ -75,6 +85,22 @@ export default defineModule({
       icon: RefreshCcw,
       backendModules: ['inventory'],
       load: () => import('./pages/ReorderPage'),
+    },
+    {
+      path: 'new-request',
+      title: 'New purchase request',
+      permission: 'purchaserequest:create',
+      nav: false,
+      icon: ShoppingBasket,
+      load: () => import('./pages/NewRequestPage'),
+    },
+    {
+      path: 'request',
+      title: 'Purchase request',
+      permission: 'purchaserequest:view',
+      nav: false,
+      icon: ShoppingBasket,
+      load: () => import('./pages/RequestPage'),
     },
     {
       path: 'scorecards',
@@ -320,6 +346,13 @@ export default defineModule({
             { value: 'cancelled', label: 'Cancelled', tone: 'bad' },
           ],
         },
+        {
+          key: 'warehouse_id',
+          label: 'For warehouse',
+          type: 'ref',
+          refEntity: 'Warehouse',
+          column: false,
+        },
         { key: 'currency', label: 'Currency', type: 'text', column: false },
         { key: 'subtotal', label: 'Subtotal', type: 'money', column: false },
         { key: 'tax_total', label: 'Tax', type: 'money', column: false },
@@ -395,6 +428,7 @@ export default defineModule({
       ],
     }),
     supplierPricesSurface,
+    requestsSurface,
     defineEntitySurface({
       id: 'rfqs',
       entity: 'RFQ',

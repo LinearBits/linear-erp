@@ -29,6 +29,10 @@ const AdvisoryLockKeyDepreciation int64 = 0x6c62_6a6f_620c
 // revenue schedule lines.
 const AdvisoryLockKeyRevenueRecognition int64 = 0x6c62_6a6f_6211
 
+// AdvisoryLockKeyReorderDrafts gates the daily drafting of purchase orders for
+// what is running low.
+const AdvisoryLockKeyReorderDrafts int64 = 0x6c62_6a6f_6218
+
 // dailyLockHold is how long the replica that ran a periodic job keeps its
 // advisory lock after the tick (holdTickLock), so the others skip that tick.
 const dailyLockHold = 10 * time.Minute

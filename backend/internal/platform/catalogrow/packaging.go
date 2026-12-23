@@ -107,6 +107,10 @@ func tierRows(raw any) []map[string]any {
 		return nil
 	case string:
 		return tierRows(json.RawMessage(v))
+	case []byte:
+		return tierRows(json.RawMessage(v))
+	case []map[string]any:
+		return v
 	case []any:
 		rows := make([]map[string]any, 0, len(v))
 		for _, item := range v {

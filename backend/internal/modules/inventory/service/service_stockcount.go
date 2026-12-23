@@ -12,8 +12,10 @@ import (
 	"github.com/LinearBits/linear-erp/internal/pkg/companyday"
 	"github.com/LinearBits/linear-erp/internal/pkg/conv"
 	"github.com/LinearBits/linear-erp/internal/pkg/money"
+	"github.com/LinearBits/linear-erp/internal/pkg/packs"
 	"github.com/LinearBits/linear-erp/internal/platform/db"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
+	"github.com/LinearBits/linear-erp/internal/platform/itemunits"
 	"github.com/LinearBits/linear-erp/internal/platform/observability"
 	"github.com/LinearBits/linear-erp/internal/platform/pagination"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
@@ -255,6 +257,10 @@ func (s *DefaultService) stockCountItemRow(
 		}
 		return nil, nil
 	}
+	packed, err := s.countedPacks(ctx, item)
+	if err != nil {
+		return nil, err
+	}
 	rawCounted, ok := item["counted_quantity"]
 	if !ok || rawCounted == nil {
 		return nil, nil
@@ -298,7 +304,40 @@ func (s *DefaultService) stockCountItemRow(
 	if notes := conv.AsString(item["notes"]); notes != "" {
 		row["notes"] = notes
 	}
+	if packed.Used() {
+		row[packs.FieldUnit], row[packs.FieldSize], row[packs.FieldQuantity] = packed.Unit, packed.Size, packed.Quantity
+	}
 	return row, nil
+}
+
+// countedPacks reads what of a line was counted in packs and makes its
+// counted_quantity the whole of it: the packs plus the loose_quantity counted
+// next to them.
+func (s *DefaultService) countedPacks(ctx context.Context, item map[string]any) (packs.Packs, error) {
+	p, err := packs.FromLine(item)
+	if err != nil || !p.Used() {
+		return packs.Packs{}, err
+	}
+	p, err = itemunits.Resolve(ctx, s.deps.CRUD, itemunits.Item{
+		ProductID: conv.AsString(item["product_id"]),
+		VariantID: conv.AsString(conv.FirstNonNil(item["product_variant_id"], item["variant_id"])),
+	}, p)
+	if err != nil {
+		return packs.Packs{}, err
+	}
+	loose, ok := 0.0, true
+	if raw := item["loose_quantity"]; raw != nil {
+		loose, ok = conv.AsFloat64(raw)
+	}
+	if !ok || loose < 0 || !plugincaps.StockQuantityFitsScale(loose) {
+		return packs.Packs{}, apperr.Validation("the pieces counted outside packs must be zero or greater, with at most 4 decimals")
+	}
+	counted := money.Round(p.Units()+loose, money.MaxDecimals)
+	if sent, given := conv.AsFloat64(item["counted_quantity"]); given && item["counted_quantity"] != nil && money.Round(sent, money.MaxDecimals) != counted {
+		return packs.Packs{}, apperr.Conflict(p.Label() + " and the loose pieces do not add up to the counted quantity; check the pack and count the line again")
+	}
+	item["counted_quantity"] = counted
+	return p, nil
 }
 
 func (s *DefaultService) GetWarehouseStock(ctx context.Context, req types.GetWarehouseStockRequest) (*types.GetWarehouseStockResponse, error) {

@@ -281,6 +281,8 @@ const fixtures = (): Record<string, Read> => ({
           sku: 'N-8',
           on_hand: 1,
           threshold: 8,
+          warehouse_id: 'w2',
+          warehouse_name: 'Annex',
         },
       ],
     },
@@ -983,6 +985,10 @@ describe('LowStockPage', () => {
     const items = screen.getByRole('table', { name: 'Low stock items' });
     expect(within(items).getAllByRole('row')).toHaveLength(4);
     expect(items.textContent).toContain('Nut · M8');
+    expect(within(items).getByRole('row', { name: /Nut · M8.*Annex/ })).toBeTruthy();
+    expect(
+      within(items).getByRole('row', { name: /Nut · M6.*All warehouses together/ }),
+    ).toBeTruthy();
   });
 
   it('sorts the products by how short they are and opens one', () => {

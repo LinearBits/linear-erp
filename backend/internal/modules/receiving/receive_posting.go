@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/LinearBits/linear-erp/internal/pkg/money"
+	"github.com/LinearBits/linear-erp/internal/pkg/packs"
 	"github.com/LinearBits/linear-erp/internal/pkg/validate"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
@@ -79,11 +80,14 @@ func receiptBill(head receiptHead, lines []receiptLine, decimals int, supplierRe
 	for _, l := range lines {
 		unitPrice := max(l.BillUnitPrice, l.UnitCost)
 		subtotal := money.Round(l.Quantity*unitPrice, decimals)
+		if l.PackCost != nil {
+			subtotal = money.Round(l.amount(), decimals)
+		}
 		if l.BillAmount != nil {
 			subtotal = *l.BillAmount
 			unitPrice = subtotal / l.Quantity
 		}
-		bill.Items = append(bill.Items, map[string]any{
+		item := map[string]any{
 			"product_id":   l.ProductID,
 			"variant_id":   l.VariantID,
 			"product_name": l.ProductName,
@@ -91,7 +95,18 @@ func receiptBill(head receiptHead, lines []receiptLine, decimals int, supplierRe
 			"unit_price":   unitPrice,
 			"discount":     0,
 			"subtotal":     subtotal,
-		})
+		}
+		if l.PackQuantity > 0 {
+			price := unitPrice * l.UnitsPerPack
+			if l.PackCost != nil {
+				price = *l.PackCost
+			} else if l.BillAmount != nil {
+				price = subtotal / l.PackQuantity
+			}
+			item[packs.FieldUnit], item[packs.FieldSize] = l.UnitOfMeasure, l.UnitsPerPack
+			item[packs.FieldQuantity], item[packs.FieldPrice] = l.PackQuantity, price
+		}
+		bill.Items = append(bill.Items, item)
 		bill.Total += subtotal
 	}
 	bill.Total = money.Round(bill.Total, decimals)
@@ -104,7 +119,7 @@ func receiptDocumentTotal(lines []receiptLine, decimals int) (float64, error) {
 		if !validQuantity(line.Quantity) || !(line.UnitCost >= 0) || math.IsInf(line.UnitCost, 0) {
 			return 0, apperr.Validation("receipt has an invalid line amount")
 		}
-		total += money.Round(line.Quantity*line.UnitCost, decimals)
+		total += money.Round(line.amount(), decimals)
 		if math.IsNaN(total) || math.IsInf(total, 0) {
 			return 0, apperr.Validation("receipt total exceeds the supported range")
 		}
@@ -132,7 +147,7 @@ func (r *receiver) postStockAndJournal(ctx context.Context, scope receiptScope, 
 	var total float64
 	for _, l := range lines {
 		cost := l.UnitCost * rate
-		values = append(values, plugincaps.ProductValue{ProductID: l.ProductID, Value: l.Quantity * cost})
+		values = append(values, plugincaps.ProductValue{ProductID: l.ProductID, Value: l.amount() * rate})
 		ids = append(ids, l.ProductID)
 		total += l.Quantity * cost
 		if math.IsNaN(total) || math.IsInf(total, 0) {

@@ -1,3 +1,4 @@
+import type { ItemUnit } from '@erp/kit/itemUnits';
 import { num, str } from '@erp/kit/supplyStock';
 
 /**
@@ -196,6 +197,10 @@ export interface CountItem {
   readonly counted_quantity: number;
   /** When the line was entered: the server expects the stock the books held then. */
   readonly counted_at?: string;
+  /** What of it was counted in packs, and the pieces outside them. */
+  readonly unit_of_measure?: string;
+  readonly pack_quantity?: number;
+  readonly loose_quantity?: number;
 }
 
 /**
@@ -208,6 +213,7 @@ export function buildCountItems(
   entries: Entries,
   type: CountType,
   countedAt: Readonly<Record<string, string>> = {},
+  packsOf: (key: string) => Partial<CountItem> = () => ({}),
 ): { readonly items: CountItem[] } | { readonly error: string; readonly key?: string } {
   const items: CountItem[] = [];
   for (const line of lines) {
@@ -228,6 +234,7 @@ export function buildCountItems(
       product_id: line.productId,
       ...(line.variantId ? { product_variant_id: line.variantId } : {}),
       counted_quantity: value,
+      ...packsOf(line.key),
       ...(countedAt[line.key] ? { counted_at: countedAt[line.key] } : {}),
     });
   }
@@ -235,13 +242,27 @@ export function buildCountItems(
   return { items };
 }
 
+interface Scannable {
+  readonly codes: readonly string[];
+  readonly packs?: readonly ItemUnit[] | undefined;
+}
+
+/** What a scan code finds: a line, and the pack of it the code is printed on. */
+export interface ScannedLine {
+  readonly key: string;
+  readonly pack: ItemUnit | null;
+}
+
 /** Each scan code (lower-cased) to the line it finds; a code two lines share finds the later one. */
 export function codeIndex(
-  info: ReadonlyMap<string, { readonly codes: readonly string[] }> | undefined,
-): Map<string, string> {
-  const map = new Map<string, string>();
+  info: ReadonlyMap<string, Scannable> | undefined,
+): Map<string, ScannedLine> {
+  const map = new Map<string, ScannedLine>();
   for (const [key, item] of info ?? []) {
-    for (const code of item.codes) map.set(code.toLowerCase(), key);
+    for (const pack of item.packs ?? []) {
+      if (pack.barcode) map.set(pack.barcode.toLowerCase(), { key, pack });
+    }
+    for (const code of item.codes) map.set(code.toLowerCase(), { key, pack: null });
   }
   return map;
 }

@@ -21,10 +21,10 @@ import { useUnsavedChanges } from '@erp/components/UnsavedChanges';
 import { erpModulePath } from '@erp/erpPaths';
 import { useCustomFieldDraft } from '@erp/hooks/useCustomFieldDraft';
 import { useErpCurrency } from '@erp/hooks/useErpSession';
-import { DeliveryAddress } from '../components/DeliveryAddress';
+import { COMPANY_ADDRESS, DeliveryAddress, deliverToValues } from '../components/DeliveryAddress';
 import { DraftLines } from '../components/DraftLines';
 import { DraftReview } from '../components/DraftReview';
-import { useDraftLines } from '../components/useDraftLines';
+import { orderedValues, useDraftLines } from '../components/useDraftLines';
 import { getEntity } from '@erp-platform/api/client';
 import { useErpResource } from '@erp-platform/api/useErpResource';
 import { createPurchaseDraft } from '../lib/createPurchaseDraft';
@@ -42,7 +42,7 @@ export default function NewPurchaseOrderPage() {
   const [expected, setExpected] = useState('');
   /** null follows the supplier's own terms. */
   const [terms, setTerms] = useState<string | null>(null);
-  const [deliverTo, setDeliverTo] = useState('');
+  const [deliverTo, setDeliverTo] = useState(COMPANY_ADDRESS);
   const [notes, setNotes] = useState('');
   const custom = useCustomFieldDraft('PurchaseOrder');
   const [busy, setBusy] = useState(false);
@@ -62,7 +62,8 @@ export default function NewPurchaseOrderPage() {
       supplier ||
       expected ||
       terms !== null ||
-      deliverTo.trim() ||
+      deliverTo.warehouse ||
+      deliverTo.address.trim() ||
       notes.trim() ||
       custom.dirty ||
       lines.some((line) => line.product || line.typed || line.quantity !== '1'),
@@ -79,14 +80,13 @@ export default function NewPurchaseOrderPage() {
         currency,
         ...(expected ? { expected_at: expected } : {}),
         ...(termsValue ? { payment_terms: termsValue } : {}),
-        ...(deliverTo.trim() ? { shipping_address: { address: deliverTo.trim() } } : {}),
+        ...deliverToValues(deliverTo),
         ...(notes.trim() ? { notes: notes.trim() } : {}),
         ...custom.values(),
         items: lines.map((line) => ({
           product_id: line.product,
           ...(line.variant ? { product_variant_id: line.variant } : {}),
-          quantity: Number(line.quantity),
-          unit_price: Number(line.price),
+          ...orderedValues(line),
         })),
       });
       refreshPurchasing();

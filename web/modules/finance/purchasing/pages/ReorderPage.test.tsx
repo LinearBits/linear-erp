@@ -3,21 +3,24 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
 import type { ReactNode } from 'react';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { Suggestion } from '../lib/reorder';
+import type { Suggestion, TransferGroup } from '../lib/reorder';
 import ReorderPage from './ReorderPage';
 
 const mocks = vi.hoisted(() => ({
-  createEntity: vi.fn(),
+  callErpFunction: vi.fn(),
   currency: 'USD' as string | undefined,
   reload: vi.fn(),
   error: null as string | null,
   withCovered: false,
+  suggestions: null as readonly Suggestion[] | null,
+  transfers: [] as readonly TransferGroup[],
 }));
 
 const MUG: Suggestion = {
-  key: 'p1|',
+  key: '|p1|',
   productId: 'p1',
   variantId: '',
+  warehouseId: '',
   name: 'Mug',
   variantName: '',
   sku: 'MUG-1',
@@ -26,14 +29,15 @@ const MUG: Suggestion = {
   onOrder: 0,
   quantity: 18,
   unitCost: 3,
+  listed: false,
+  pack: null,
   supplierId: 's1',
-  leadTimeDays: 0,
 };
 
 /** Low, but open orders already bring enough of it. */
 const CUP: Suggestion = {
   ...MUG,
-  key: 'p2|',
+  key: '|p2|',
   productId: 'p2',
   name: 'Cup',
   sku: 'CUP-1',
@@ -41,15 +45,24 @@ const CUP: Suggestion = {
   quantity: 0,
 };
 
-vi.mock('@erp-platform/api/client', () => ({ createEntity: mocks.createEntity }));
+vi.mock('@erp-platform/api/client', () => ({
+  callErpFunction: mocks.callErpFunction,
+  listEntities: vi.fn(() => Promise.resolve({ items: [], total: 0 })),
+}));
 vi.mock('@erp-platform/api/useErpResource', () => ({
   invalidateErpResources: vi.fn(),
   useErpResource: () => ({
     data: {
       count: 1,
-      suggestions: mocks.withCovered ? [MUG, CUP] : [MUG],
+      transfers: mocks.transfers,
+      suggestions: mocks.suggestions ?? (mocks.withCovered ? [MUG, CUP] : [MUG]),
       vendors: new Map([
-        ['s1', { id: 's1', name: 'Acme Supplies', status: 'active', currency: 'EUR' }],
+        ['s1', { id: 's1', name: 'Acme Supplies', status: 'active' }],
+        ['s2', { id: 's2', name: 'Bean Co', status: 'suspended' }],
+      ]),
+      warehouses: new Map([
+        ['main', 'Main'],
+        ['north', 'North'],
       ]),
     },
     error: mocks.error,
@@ -60,7 +73,8 @@ vi.mock('@erp-platform/api/useErpResource', () => ({
 }));
 vi.mock('@erp/hooks/useErpSession', () => ({
   useErpCan: () => () => true,
-  useErpCompany: () => ({ currency: mocks.currency, timezone: 'Africa/Cairo' }),
+  useErpCompany: () => ({ currency: mocks.currency }),
+  useErpCurrency: () => mocks.currency,
 }));
 vi.mock('@erp/components/ErpPage', () => ({
   ErpPage: ({ actions, children }: { actions?: ReactNode; children: ReactNode }) => (
@@ -91,7 +105,15 @@ afterEach(() => {
   mocks.error = null;
   mocks.currency = 'USD';
   mocks.withCovered = false;
+  mocks.suggestions = null;
+  mocks.transfers = [];
 });
+
+const drafts = (...orders: readonly Record<string, unknown>[]) =>
+  mocks.callErpFunction.mockResolvedValueOnce({
+    orders: orders.map((order) => ({ supplier_id: 's1', lines: 1, ...order })),
+  });
+const sent = (call = 0) => mocks.callErpFunction.mock.calls[call]?.[1] as Record<string, unknown>;
 
 describe('ReorderPage', () => {
   it('lists what to order from each supplier and when it was worked out', () => {
@@ -127,19 +149,19 @@ describe('ReorderPage', () => {
   });
 
   it('requires a valid edited cost and accepts a deliberately free item', async () => {
-    mocks.createEntity.mockResolvedValueOnce({ id: 'po-free', order_number: 'PO-FREE' });
+    drafts({ id: 'po-free', order_number: 'PO-FREE' });
     renderPage();
-    const price = screen.getByRole('spinbutton', { name: 'Unit cost of Mug' });
+    const price = screen.getByRole('spinbutton', { name: 'Cost of Mug' });
     const save = screen.getByRole('button', { name: 'Draft purchase order' });
     for (const value of ['-5', '']) {
       fireEvent.change(price, { target: { value } });
       expect(save).toHaveProperty('disabled', true);
-      expect(screen.getByRole('alert').textContent).toContain('unit cost');
+      expect(screen.getByRole('alert').textContent).toContain('Enter a cost');
     }
     fireEvent.change(price, { target: { value: '0' } });
     fireEvent.click(save);
-    await waitFor(() => expect(mocks.createEntity).toHaveBeenCalledTimes(1));
-    expect(mocks.createEntity.mock.calls[0]?.[1]).toMatchObject({ items: [{ unit_price: 0 }] });
+    await waitFor(() => expect(mocks.callErpFunction).toHaveBeenCalledTimes(1));
+    expect(sent()).toMatchObject({ lines: [{ unit_price: 0 }] });
   });
 
   it('asks before the tab closes once a line is edited, not before', () => {
@@ -152,7 +174,7 @@ describe('ReorderPage', () => {
   });
 
   it('moves focus to the drafted order once its Draft button is gone', async () => {
-    mocks.createEntity.mockResolvedValueOnce({ id: 'po-9', order_number: 'PO-9' });
+    drafts({ id: 'po-9', order_number: 'PO-9' });
     renderPage();
     const draft = screen.getByRole('button', { name: 'Draft purchase order' });
     draft.focus();
@@ -167,7 +189,7 @@ describe('ReorderPage', () => {
   });
 
   it('shows a failed draft in its supplier group and keeps the lines', async () => {
-    mocks.createEntity.mockRejectedValueOnce(new Error('Supplier is on hold'));
+    mocks.callErpFunction.mockRejectedValueOnce(new Error('Supplier is on hold'));
     renderPage();
     fireEvent.click(screen.getByRole('button', { name: 'Draft purchase order' }));
     await waitFor(() => expect(screen.getByRole('alert').textContent).toBe('Supplier is on hold'));
@@ -181,18 +203,16 @@ describe('ReorderPage', () => {
     );
   });
   it('drops the edits already drafted into an order on refresh', async () => {
-    mocks.createEntity.mockResolvedValueOnce({ id: 'po-9', order_number: 'PO-9' });
+    drafts({ id: 'po-9', order_number: 'PO-9' });
     renderPage();
     fireEvent.change(screen.getByRole('spinbutton', { name: 'Quantity of Mug' }), {
       target: { value: '24' },
     });
     fireEvent.click(screen.getByRole('button', { name: 'Draft purchase order' }));
     await waitFor(() => expect(screen.getByText('Draft PO-9 created.')).toBeTruthy());
-    expect(mocks.createEntity).toHaveBeenCalledTimes(1);
-    expect(mocks.createEntity.mock.calls[0]?.[1]).toMatchObject({
-      currency: 'USD',
-      items: [{ quantity: 24 }],
-    });
+    expect(mocks.callErpFunction).toHaveBeenCalledTimes(1);
+    expect(mocks.callErpFunction.mock.calls[0]?.[0]).toBe('draftReorderOrders');
+    expect(sent()).toMatchObject({ lines: [{ supplier_id: 's1', quantity: 24 }] });
     expect(leaving()).toBe(false);
     fireEvent.click(screen.getByRole('button', { name: 'Refresh' }));
     expect(screen.getByRole('button', { name: 'Draft purchase order' })).toBeTruthy();
@@ -213,5 +233,84 @@ describe('ReorderPage', () => {
     expect(screen.getByRole('table', { name: 'Items to order from Acme Supplies' })).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
     expect(mocks.reload).toHaveBeenCalledOnce();
+  });
+
+  it('drafts every order in one go and tries again under the same id', async () => {
+    const north: Suggestion = {
+      ...CUP,
+      key: 'north|p2|',
+      warehouseId: 'north',
+      onOrder: 0,
+      quantity: 2,
+      unitCost: 25,
+      pack: { unit: 'Case', size: 12 },
+    };
+    const blocked: Suggestion = { ...MUG, key: '|p3|', productId: 'p3', supplierId: 's2' };
+    mocks.suggestions = [MUG, north, blocked];
+    mocks.callErpFunction.mockRejectedValueOnce(new Error('The connection dropped'));
+    renderPage();
+    expect(screen.getByText('Case of 12')).toBeTruthy();
+    expect(screen.getByText(/This supplier is suspended/)).toBeTruthy();
+    const all = screen.getByRole('button', { name: 'Draft all 2 orders' });
+    fireEvent.click(all);
+    await waitFor(() =>
+      expect(screen.getByRole('alert').textContent).toBe('The connection dropped'),
+    );
+    drafts(
+      { id: 'po-1', order_number: 'PO-1' },
+      { id: 'po-2', order_number: 'PO-2', warehouse_id: 'north' },
+    );
+    fireEvent.click(all);
+    await waitFor(() => expect(screen.getByText('Draft PO-2 created.')).toBeTruthy());
+    expect(screen.getByText('Draft PO-1 created.')).toBeTruthy();
+    expect(sent(1)['request_id']).toBe(sent(0)['request_id']);
+    expect(sent(1)).toMatchObject({
+      lines: [
+        { product_id: 'p1', quantity: 18 },
+        { warehouse_id: 'north', unit_of_measure: 'Case', pack_quantity: 2, pack_price: 25 },
+      ],
+    });
+    expect(screen.getByRole('table', { name: 'Items to order from Acme Supplies, for North' }));
+  });
+
+  it('says which supplier no order was drafted to', async () => {
+    mocks.callErpFunction.mockResolvedValueOnce({
+      orders: [],
+      skipped: [{ supplier_id: 's1', items: 1, reason: 'the supplier is archived' }],
+    });
+    renderPage();
+    fireEvent.click(screen.getByRole('button', { name: 'Draft purchase order' }));
+    await waitFor(() =>
+      expect(screen.getByRole('alert').textContent).toBe('Not drafted: the supplier is archived.'),
+    );
+  });
+
+  it('offers to move stock before buying it', () => {
+    mocks.suggestions = [];
+    mocks.transfers = [
+      {
+        key: 'main|north',
+        from: 'main',
+        to: 'north',
+        items: [
+          {
+            from_warehouse_id: 'main',
+            to_warehouse_id: 'north',
+            product_id: 'p1',
+            name: 'Mug',
+            on_hand: 0,
+            threshold: 5,
+            spare: 9,
+            quantity: 6,
+          },
+        ],
+      },
+    ];
+    renderPage();
+    expect(screen.getByRole('table', { name: 'Items to move from Main to North' })).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Start this transfer' }).getAttribute('href')).toMatch(
+      /new-transfer\?from=main&to=north&item=p1%7C%7C6$/,
+    );
+    expect(screen.queryByText('Nothing needs reordering')).toBeNull();
   });
 });

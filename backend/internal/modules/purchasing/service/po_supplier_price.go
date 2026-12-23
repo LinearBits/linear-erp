@@ -7,16 +7,22 @@ import (
 
 	"github.com/LinearBits/linear-erp/internal/pkg/companyday"
 	"github.com/LinearBits/linear-erp/internal/pkg/conv"
+	"github.com/LinearBits/linear-erp/internal/pkg/packs"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
 )
 
 // applySupplierPrice fills a new line from the supplier's price list, for the
 // order's currency and day: the unit price when the line has none, and the
-// supplier's code for the item. A price that was sent, zero included, stays.
-func (h purchaseOrderHooks) applySupplierPrice(ctx context.Context, po, line map[string]any) error {
+// supplier's code for the item. A line in packs is priced by the pack. A
+// price that was sent, zero included, stays.
+func (h purchaseOrderHooks) applySupplierPrice(ctx context.Context, po, line map[string]any, pack packs.Packs) error {
 	supplierID, productID := conv.AsString(po["supplier_id"]), strings.TrimSpace(conv.AsString(line["product_id"]))
 	quantity, ok := conv.AsFloat64(line["quantity"])
-	priced, coded := line["unit_price"] != nil, strings.TrimSpace(conv.AsString(line["supplier_sku"])) != ""
+	priceField := "unit_price"
+	if pack.Used() {
+		priceField = packs.FieldPrice
+	}
+	priced, coded := line[priceField] != nil, strings.TrimSpace(conv.AsString(line["supplier_sku"])) != ""
 	if supplierID == "" || productID == "" || !ok || (priced && coded) {
 		return nil
 	}
@@ -33,7 +39,7 @@ func (h purchaseOrderHooks) applySupplierPrice(ctx context.Context, po, line map
 	}
 	prices, err := vendors.SupplierPrices(ctx, []plugincaps.SupplierPriceQuery{{
 		VendorID: supplierID, ProductID: productID, VariantID: strings.TrimSpace(conv.AsString(line["product_variant_id"])),
-		Quantity: quantity, Currency: currency, Day: h.orderDay(ctx, po, companyID),
+		Quantity: quantity, Unit: pack.Unit, Currency: currency, Day: h.orderDay(ctx, po, companyID),
 	}})
 	if err != nil {
 		return err
@@ -41,8 +47,12 @@ func (h purchaseOrderHooks) applySupplierPrice(ctx context.Context, po, line map
 	if len(prices) == 0 || prices[0] == nil {
 		return nil
 	}
-	if !priced {
-		line["unit_price"] = prices[0].UnitPrice
+	switch {
+	case priced:
+	case pack.Used():
+		line[priceField] = prices[0].PriceOf(pack.Size)
+	default:
+		line[priceField] = prices[0].UnitPrice
 	}
 	if !coded && prices[0].SupplierSKU != "" {
 		line["supplier_sku"] = prices[0].SupplierSKU

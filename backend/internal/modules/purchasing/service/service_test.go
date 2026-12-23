@@ -7,6 +7,7 @@ import (
 )
 
 type stubMetricsRepo struct {
+	types.Repository
 	tenantID, companyID string
 }
 

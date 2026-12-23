@@ -1,13 +1,14 @@
 import { useEffect, useId, useMemo, useRef, useState, type FormEvent } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { ArrowLeftRight, Plus } from 'lucide-react';
 import { Btn, chromeText, cn, Field, Skeleton, TextArea, useToast } from '@linearbits/sdk/ui';
 import { erpModulePath } from '@erp/erpPaths';
 import { collectPages } from '@erp/kit/collectPages';
 import type { ErpRecord } from '@erp/kit/entity';
-import { formatQuantity, showingOf } from '@erp/kit/format';
+import { countOf, formatQuantity, showingOf } from '@erp/kit/format';
 import { callErpFunction, listEntities } from '@erp-platform/api/client';
 import { invalidateErpResources, useErpResource } from '@erp-platform/api/useErpResource';
+import { useBins } from '@erp/hooks/useBins';
 import { useRefLabels } from '@erp/hooks/useRefLabels';
 import { LoadFailed } from '@erp/components/CommerceBlocks';
 import { ErpPage } from '@erp/components/ErpPage';
@@ -15,6 +16,7 @@ import { ErpFormError, focusFirstInvalid } from '@erp/components/ErpFormError';
 import { ErpGrid, ErpSection, ErpStack, ErpSwitch, ErpToolbar } from '@erp/components/PageKit';
 import { RefPicker } from '@erp/components/RefPicker';
 import { ConfirmDialog } from '@erp/components/Sheet';
+import { readTransferLink, type TransferDraft } from '@erp/kit/transferDraft';
 import { useUnsavedChanges } from '@erp/components/UnsavedChanges';
 import { PRODUCT_REF, refreshStock, VARIANT_REF } from '../fields';
 import {
@@ -39,16 +41,42 @@ const blankLine = (key: number): TransferLine => ({
 });
 const FIRST_LINE: readonly TransferLine[] = [blankLine(0)];
 
+/** The items another page asked to move, as lines from what the warehouse has; and how many it lacks. */
+function linesAskedFor(
+  asked: TransferDraft['items'],
+  stockRows: readonly ErpRecord[],
+): { readonly lines: readonly TransferLine[]; readonly missing: number } {
+  const lines = asked.flatMap(({ productId, variantId, quantity }, key) => {
+    const row = stockRows.find(
+      (r) => text(r, 'product_id') === productId && text(r, 'product_variant_id') === variantId,
+    );
+    return row
+      ? [
+          {
+            ...blankLine(key),
+            stockId: String(row.id),
+            quantity: String(Math.min(quantity, availableQuantity(row))),
+          },
+        ]
+      : [];
+  });
+  return { lines, missing: asked.length - lines.length };
+}
+
 /**
  * A transfer's header and lines, sent as one `createStockTransfer`; the server
  * holds the lines' stock in the source warehouse until it ships. Lines pick
- * from what the source warehouse has available.
+ * from what the source warehouse has available. Another page can open it filled
+ * in (`transferLink`): the reorder suggestions do.
  */
 export default function NewTransferPage() {
   const toast = useToast();
   const navigate = useNavigate();
-  const [from, setFrom] = useState('');
-  const [to, setTo] = useState('');
+  const [query] = useSearchParams();
+  const [asked, setAsked] = useState(() => readTransferLink(query));
+  const [from, setFrom] = useState(asked?.from ?? '');
+  const [to, setTo] = useState(asked?.to ?? '');
+  const [missing, setMissing] = useState(0);
   const [autoFrom, setAutoFrom] = useState('');
   const [autoTo, setAutoTo] = useState('');
   const routeAutoApplied = useRef({ from: false, to: false });
@@ -132,6 +160,12 @@ export default function NewTransferPage() {
     () => (stock.data?.items ?? []).filter((row) => availableQuantity(row) > 0),
     [stock.data],
   );
+  if (asked && stock.data) {
+    const wanted = linesAskedFor(asked.items, stockRows);
+    setAsked(null);
+    setMissing(wanted.missing);
+    if (wanted.lines.length > 0) setLines(wanted.lines);
+  }
   const labels = useRefLabels(LINE_REFS, stockRows);
   const stockById = useMemo(
     () => new Map(stockRows.map((row) => [String(row.id), row])),
@@ -140,6 +174,10 @@ export default function NewTransferPage() {
   const { of: tracking, failed: trackingFailed } = useTracking(
     stockRows.map((row) => text(row, 'product_id')),
     stockRows.map((row) => text(row, 'product_variant_id')),
+  );
+  const binOf = useBins(
+    from,
+    lines.map((line) => text(stockById.get(line.stockId) ?? {}, 'product_id')),
   );
   const trackingOf = (row: ErpRecord | undefined) =>
     row && tracking ? tracking(text(row, 'product_id'), text(row, 'product_variant_id')) : null;
@@ -346,6 +384,11 @@ export default function NewTransferPage() {
             {from && !stock.data && !stock.error && (
               <Skeleton className="h-9" ariaLabel="Loading what this warehouse holds" />
             )}
+            {missing > 0 && (
+              <p role="status" className={cn(chromeText.xs, 'text-ink3')}>
+                {`${countOf(missing, 'suggested item')} no longer available here, so left out.`}
+              </p>
+            )}
             {from && stock.data && stockRows.length === 0 && (
               <p className={cn(chromeText.xs, 'text-ink3')}>
                 Nothing is available in this warehouse.
@@ -362,6 +405,7 @@ export default function NewTransferPage() {
                     idBase={idBase}
                     warehouseId={from}
                     row={row}
+                    bin={row ? binOf(text(row, 'product_id'), text(row, 'product_variant_id')) : ''}
                     tracked={trackingOf(row)}
                     stockRows={stockRows}
                     stockLabel={stockLabel}

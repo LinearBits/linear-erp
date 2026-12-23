@@ -9,6 +9,7 @@ import (
 	"github.com/LinearBits/linear-erp/internal/pkg/conv"
 	"github.com/LinearBits/linear-erp/internal/pkg/invoicekind"
 	"github.com/LinearBits/linear-erp/internal/pkg/money"
+	"github.com/LinearBits/linear-erp/internal/pkg/packs"
 	"github.com/LinearBits/linear-erp/internal/platform/docpricing"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
@@ -76,7 +77,7 @@ func (s *DefaultService) checkSalesInvoiceMinPrice(ctx context.Context, doc map[
 		line, _ := item.(map[string]any)
 		quantities[i] = conv.ToFloat64(line["quantity"])
 		productIDs[i] = strings.TrimSpace(conv.AsString(line["product_id"]))
-		gross := money.Round(quantities[i]*conv.ToFloat64(line["unit_price"]), d)
+		gross := money.Round(packs.Gross(line), d)
 		discount := conv.ToFloat64(line["discount"])
 		if strings.EqualFold(strings.TrimSpace(conv.AsString(line["discount_type"])), "percent") {
 			discount = gross * discount / 100

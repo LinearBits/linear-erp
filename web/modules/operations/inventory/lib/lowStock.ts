@@ -10,6 +10,9 @@ export interface LowStockItem {
   readonly sku: string;
   readonly on_hand: number;
   readonly threshold: number;
+  /** The warehouse that is low by its own level; none when all of them together are. */
+  readonly warehouse_id?: string | undefined;
+  readonly warehouse_name?: string | undefined;
   /** On a product row: how many of its items are low. */
   readonly low_items?: number | undefined;
 }

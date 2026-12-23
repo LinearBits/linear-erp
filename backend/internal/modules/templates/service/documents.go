@@ -9,6 +9,7 @@ import (
 	"github.com/LinearBits/linear-erp/internal/pkg/conv"
 	"github.com/LinearBits/linear-erp/internal/pkg/invoicekind"
 	"github.com/LinearBits/linear-erp/internal/pkg/money"
+	"github.com/LinearBits/linear-erp/internal/pkg/packs"
 	"github.com/LinearBits/linear-erp/internal/pkg/postal"
 	"github.com/LinearBits/linear-erp/internal/pkg/templateengine"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
@@ -215,7 +216,7 @@ func (s *serviceImpl) documentLines(
 	names := map[string]string{}
 	out := make([]map[string]any, 0, len(raw))
 	for _, l := range raw {
-		qty, price := conv.ToFloat64(l["quantity"]), conv.ToFloat64(l["unit_price"])
+		qty, unit, price := packs.Printed(l)
 		amount := conv.ToFloat64(firstValue(l, "subtotal", "line_total"))
 		name := firstString(l, "product_name", "description", "name")
 		if name == "" {
@@ -230,7 +231,7 @@ func (s *serviceImpl) documentLines(
 			name = names[productID]
 		}
 		out = append(out, map[string]any{
-			"name": name, "sku": firstString(l, "supplier_sku", "sku"), "quantity": qty, "unit": firstString(l, "unit_of_measure"),
+			"name": name, "sku": firstString(l, "supplier_sku", "sku"), "quantity": qty, "unit": unit,
 			"unit_price": price, "discount": round(lineDiscount(l, qty*price)),
 			"tax": conv.ToFloat64(firstValue(l, "tax_amount", "tax_total")), "amount": amount,
 		})

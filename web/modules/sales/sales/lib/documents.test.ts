@@ -165,4 +165,22 @@ describe('sales documents', () => {
     });
     expect(documentSource({ invoice_number: 'INV-1' })).toBeNull();
   });
+
+  it('shows a line in the packs it was entered in', () => {
+    const [line] = documentLines({
+      id: 'q1',
+      items: [
+        {
+          product_name: 'Cola',
+          quantity: 36,
+          unit_price: 2.0833,
+          unit_of_measure: 'Case',
+          units_per_pack: 12,
+          pack_quantity: 3,
+          pack_price: 25,
+        },
+      ],
+    });
+    expect(line).toMatchObject({ quantity: 3, unit: 'Case of 12', unitPrice: 25, net: 75 });
+  });
 });

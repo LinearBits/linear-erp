@@ -1,8 +1,10 @@
 import { Plus, Trash2 } from 'lucide-react';
 import { Btn, chromeText, cn, Field, INPUT_CLS, TextInput } from '@linearbits/sdk/ui';
 import { formatQuantity } from '@erp/kit/format';
+import { packLabel } from '@erp/kit/itemUnits';
 import { ErpSection } from '@erp/components/PageKit';
 import { RefPicker } from '@erp/components/RefPicker';
+import { UnitSelect, UnitsNote } from '@erp/components/UnitSelect';
 import { lineAmount, type LineDraft } from '../lib/orderComposer';
 import { ComposerVariantSelect } from './ComposerVariantSelect';
 import { NumberBox } from './NumberBox';
@@ -77,7 +79,7 @@ function LockedLine({
         {line.description || line.productName}
       </span>
       <span className="shrink-0 text-ink2 tabular-nums">
-        {`${formatQuantity(line.quantity)} × ${money(line.unitPrice)} = ${money(lineAmount(line))}`}
+        {`${formatQuantity(line.quantity)}${line.unit ? ` ${packLabel(line.unit)}` : ''} × ${money(line.unitPrice)} = ${money(lineAmount(line))}`}
       </span>
     </div>
   );
@@ -96,11 +98,12 @@ function EditableLine({
   readonly requiresProduct: boolean;
   readonly money: (value: number) => string;
 }) {
+  const own = model.units.ownUnitOf(line.productId, line.variantId);
   return (
     <div
       role="group"
       aria-label={`Line ${index + 1}`}
-      className="grid items-end gap-2 p-[var(--erp-panel-pad,0.75rem)] sm:grid-cols-[1.2fr_1.1fr_4.5rem_5.5rem_8.5rem_6rem_auto]"
+      className="grid items-end gap-2 p-[var(--erp-panel-pad,0.75rem)] sm:grid-cols-[1.1fr_1fr_7rem_6rem_8.5rem_6rem_auto]"
     >
       <div className="flex min-w-0 flex-col gap-2">
         <Field
@@ -121,6 +124,7 @@ function EditableLine({
               model.change(line, {
                 productId,
                 variantId: '',
+                unit: null,
                 productName: '',
                 manualPrice: false,
                 ...(productId ? { description: '' } : {}),
@@ -132,7 +136,12 @@ function EditableLine({
           <ComposerVariantSelect
             productId={line.productId}
             value={line.variantId}
-            onChange={(variantId) => model.change(line, { variantId })}
+            onChange={(variantId) =>
+              model.change(line, {
+                variantId,
+                ...(line.unit ? { unit: null, manualPrice: false } : {}),
+              })
+            }
           />
         )}
       </div>
@@ -152,8 +161,22 @@ function EditableLine({
           value={line.quantity}
           onValue={(quantity) => model.change(line, { quantity })}
         />
+        <UnitSelect
+          className="mt-1"
+          label={`Unit of line ${index + 1}`}
+          value={line.unit?.name ?? ''}
+          units={model.units.unitsOf(line.productId, line.variantId)}
+          own={own}
+          onChange={(name) =>
+            model.change(line, {
+              unit: model.units.unitOf(line.productId, line.variantId, name),
+              manualPrice: false,
+            })
+          }
+        />
+        <UnitsNote count={line.quantity} unit={line.unit} own={own} />
       </Field>
-      <Field label="Unit price" dense>
+      <Field label={line.unit ? `Price of one ${line.unit.name}` : 'Unit price'} dense>
         <NumberBox
           min="0"
           className="text-end tabular-nums"

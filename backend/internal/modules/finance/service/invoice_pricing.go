@@ -9,9 +9,11 @@ import (
 
 	"github.com/LinearBits/linear-erp/internal/pkg/conv"
 	"github.com/LinearBits/linear-erp/internal/pkg/invoicekind"
+	"github.com/LinearBits/linear-erp/internal/pkg/packs"
 	"github.com/LinearBits/linear-erp/internal/platform/docpricing"
 	"github.com/LinearBits/linear-erp/internal/platform/entitypolicy"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
+	"github.com/LinearBits/linear-erp/internal/platform/itemunits"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
 	"github.com/LinearBits/linear-erp/internal/platform/taxsettings"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
@@ -41,8 +43,9 @@ type invoiceLine struct {
 	TaxAmount     float64              `json:"tax_amount"`
 	Taxes         []docpricing.RuleTax `json:"taxes,omitempty"`
 	UnitOfMeasure string               `json:"unit_of_measure,omitempty"`
-	WarehouseID   string               `json:"warehouse_id,omitempty"`
-	CreditLine    *int                 `json:"credited_invoice_line,omitempty"`
+	packs.Fields
+	WarehouseID string `json:"warehouse_id,omitempty"`
+	CreditLine  *int   `json:"credited_invoice_line,omitempty"`
 	// SalesOrderLine is the sales order line the line bills (orderbilling).
 	SalesOrderLine *int `json:"sales_order_line,omitempty"`
 	// TicketTypeID and AppointmentID name the event admission or booking a
@@ -368,7 +371,16 @@ func (s *DefaultService) priceInvoice(ctx context.Context, doc map[string]any) e
 	var lines []invoiceLine
 	if raw := doc["items"]; raw != nil {
 		items := conv.ExtractItems(raw)
-		if items == nil || conv.ToStruct(items, &lines) != nil {
+		if items == nil {
+			return apperr.Validation("items must be a list of lines")
+		}
+		if err := itemunits.UnpackLines(ctx, s.Repo(), items); err != nil {
+			return err
+		}
+		if err := itemunits.PriceLines(items); err != nil {
+			return err
+		}
+		if conv.ToStruct(items, &lines) != nil {
 			return apperr.Validation("items must be a list of lines")
 		}
 	}
@@ -409,6 +421,7 @@ func (s *DefaultService) priceInvoice(ctx context.Context, doc map[string]any) e
 			Quantity: l.Quantity, UnitPrice: l.UnitPrice, Discount: l.Discount, DiscountType: l.DiscountType,
 			TaxRate: lines[i].TaxRate,
 		}
+		inputs[i].PackQuantity, inputs[i].PackPrice = l.Terms()
 	}
 	discount := 0.0
 	if raw := doc["discount"]; raw != nil {

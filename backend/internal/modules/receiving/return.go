@@ -3,6 +3,7 @@ package receiving
 import (
 	"context"
 	"fmt"
+	"maps"
 	"math"
 	"slices"
 	"strings"
@@ -12,6 +13,7 @@ import (
 	"github.com/LinearBits/linear-erp/internal/pkg/companyday"
 	"github.com/LinearBits/linear-erp/internal/pkg/conv"
 	"github.com/LinearBits/linear-erp/internal/pkg/money"
+	"github.com/LinearBits/linear-erp/internal/pkg/packs"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
 )
@@ -532,8 +534,10 @@ func billWithoutReturned(items []map[string]any, lines []receiptLine, picks []re
 			return nil, apperr.Conflict("the receipt's bill bills fewer units than are sent back; correct the bill first")
 		}
 		unit := conv.ToFloat64(item["unit_price"])
+		stored := maps.Clone(item)
 		item["quantity"] = qty
 		item["subtotal"] = unit * qty
+		packs.Carry(stored, item, qty)
 		delete(item, "line_total")
 	}
 	kept := out[:0]

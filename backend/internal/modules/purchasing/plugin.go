@@ -17,6 +17,8 @@ var purchasingManifest = pluginkit.New("purchasing").
 		pluginkit.Capability(plugincaps.CapBudgeting),
 		pluginkit.Capability(plugincaps.CapCatalogLookup),
 		pluginkit.Capability(plugincaps.CapFinancePost),
+		// What is low and where: without inventory nothing is planned.
+		pluginkit.Capability(plugincaps.CapInventoryReorder),
 		pluginkit.Capability(plugincaps.CapTaxCalculation),
 	).
 	CatalogStatus("production").
@@ -25,6 +27,9 @@ var purchasingManifest = pluginkit.New("purchasing").
 	PermSet("purchaseorder", "view", "create", "edit", "approve", "receive").
 	PermSet("rfq").
 	PermSet("vendorquotation").
+	// create asks for goods; approve declines or reopens a request. Turning
+	// one into orders takes purchaseorder:create.
+	PermSet("purchaserequest", "view", "create", "edit", "approve").
 	// Approval stamps and the receipt rate are written by the lifecycle
 	// functions and receiving only; totals are derived from the lines.
 	EntityWithRestrictedFieldsAndListPolicy("purchaseorder", "purchase_orders", pluginkit.FlagStandardIsolation,
@@ -49,8 +54,15 @@ var purchasingManifest = pluginkit.New("purchasing").
 	EntityWithRestrictedFieldsAndListPolicy("vendorquotation", "vendor_quotations", pluginkit.FlagStandardIsolation,
 		[]string{"supplier_name", "currency", "total_amount"}, []string{"rfq_id", "supplier_id"}, nil).
 	WithEntityLifecycle([]string{"received", "awarded", "rejected"}, "received", nil).
+	// Goods someone asked for. orderPurchaseRequest and decidePurchaseRequest
+	// settle it; a generic write changes what is asked for while it waits.
+	EntityWithRestrictedFieldsAndListPolicy("purchaserequest", "purchase_requests", pluginkit.FlagStandardIsolation,
+		[]string{"request_number", "decided_by", "decided_at", "decision_reason"},
+		[]string{"warehouse_id", "needed_by"}, []string{"needed_by"}).
+	WithEntityLifecycle([]string{"submitted", "ordered", "declined", "cancelled"}, "submitted", nil).
 	Provides(plugincaps.CapPurchasingLookup, plugincaps.CapPurchasingReceive, plugincaps.CapPurchasingCommitments).
-	Functions("approvePurchaseOrder", "awardRfq", "getPurchaseOrderMetrics", "getPurchaseOrderApproveOutcomes", "emailPurchaseOrder").
+	Functions("approvePurchaseOrder", "awardRfq", "getPurchaseOrderMetrics", "getPurchaseOrderApproveOutcomes", "emailPurchaseOrder",
+		"getReorderPlan", "draftReorderOrders", "orderPurchaseRequest", "decidePurchaseRequest").
 	Requires(plugincaps.CapVendorLookup).
 	Build()
 

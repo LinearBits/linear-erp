@@ -66,6 +66,9 @@ func productOnCreate(_ context.Context, data map[string]any) error {
 	if err := keepBundleUnstocked(nil, data); err != nil {
 		return err
 	}
+	if err := guardPacks(data); err != nil {
+		return err
+	}
 	if err := guardProductTracking(nil, data); err != nil {
 		return err
 	}
@@ -97,6 +100,9 @@ func (s *DefaultService) productOnUpdate(ctx context.Context, id string, data ma
 		return err
 	}
 	if err := rejectNegativePrices(data, reorderFields); err != nil {
+		return err
+	}
+	if err := guardPacks(data); err != nil {
 		return err
 	}
 	if err := rejectInvalidMinAge(data); err != nil {
@@ -153,6 +159,9 @@ func (s *DefaultService) variantOnUpdate(ctx context.Context, id string, data ma
 		return err
 	}
 	if err := rejectNegativePrices(data, reorderFields); err != nil {
+		return err
+	}
+	if err := guardPacks(data); err != nil {
 		return err
 	}
 	if err := s.guardStockFields(ctx, "ProductVariant", id, data, variantStockBoundFields); err != nil {

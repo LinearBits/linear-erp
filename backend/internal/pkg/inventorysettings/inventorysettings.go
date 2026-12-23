@@ -62,6 +62,9 @@ const (
 	// when they name none; empty means the company's default warehouse (its
 	// oldest active one).
 	KeyDefaultWarehouse = "default_warehouse_id"
+	// KeyAutoDraftOrders drafts purchase orders each morning for what is
+	// running low, one for each supplier and warehouse. Nothing is submitted.
+	KeyAutoDraftOrders = "auto_draft_purchase_orders"
 )
 
 // Defaults and bounds.
@@ -106,6 +109,7 @@ type Purchasing struct {
 	OverReceiptPct float64
 	// DefaultWarehouseID is "" when the company's default warehouse applies.
 	DefaultWarehouseID string
+	AutoDraftOrders    bool
 }
 
 // DefaultInventory is what a company that never saved anything gets.
@@ -157,6 +161,8 @@ func ReadPurchasing(ctx context.Context, repo Lister, tenantID, companyID string
 			out.OverReceiptPct = normalized.(float64)
 		case KeyDefaultWarehouse:
 			out.DefaultWarehouseID = normalized.(string)
+		case KeyAutoDraftOrders:
+			out.AutoDraftOrders = normalized.(bool)
 		}
 	}
 	return out, nil
@@ -304,6 +310,8 @@ func normalizePurchasing(key string, value any) (any, error) {
 	switch key {
 	case KeyAutoBillOnReceipt:
 		return boolValue(value, "draft a bill for every receipt")
+	case KeyAutoDraftOrders:
+		return boolValue(value, "draft purchase orders each morning")
 	case KeyDefaultWarehouse:
 		s, ok := value.(string)
 		s = strings.TrimSpace(s)

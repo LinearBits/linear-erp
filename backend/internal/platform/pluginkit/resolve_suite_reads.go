@@ -8,6 +8,7 @@ var (
 	SalesReportingCapability        = CapabilityRef[plugincaps.SalesReportingPort](plugincaps.CapSalesReporting)
 	FinanceDocumentsCapability      = CapabilityRef[plugincaps.FinanceDocumentsPort](plugincaps.CapFinanceDocuments)
 	InventoryLowStockCapability     = CapabilityRef[plugincaps.InventoryLowStockPort](plugincaps.CapInventoryLowStock)
+	InventoryReorderCapability      = CapabilityRef[plugincaps.InventoryReorderPort](plugincaps.CapInventoryReorder)
 	CatalogProductReadsCapability   = CapabilityRef[plugincaps.CatalogProductReadsPort](plugincaps.CapCatalogProductReads)
 	PurchasingCommitmentsCapability = CapabilityRef[plugincaps.PurchasingCommitmentsPort](plugincaps.CapPurchasingCommitments)
 	ForecastProductMoveCapability   = CapabilityRef[plugincaps.ForecastProductMovePort](plugincaps.CapForecastProductMove)

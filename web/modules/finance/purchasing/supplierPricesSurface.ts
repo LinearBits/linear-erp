@@ -1,6 +1,11 @@
 import { defineEntitySurface } from '@erp/kit/entity';
 import { ISO_CURRENCY_OPTIONS } from '@erp/kit/formDefaults';
 
+const PACK_NAMES = ['Case', 'Box', 'Carton', 'Pack', 'Dozen', 'Pallet'].map((name) => ({
+  value: name,
+  label: name,
+}));
+
 /** What each supplier charges for each product: `VendorItem`. */
 export const supplierPricesSurface = defineEntitySurface({
   id: 'supplier-prices',
@@ -47,6 +52,22 @@ export const supplierPricesSurface = defineEntitySurface({
       type: 'money',
       required: true,
       column: true,
+      hint: 'For one pack when a pack is named below, else for one of the product.',
+    },
+    {
+      key: 'unit_of_measure',
+      label: 'Pack',
+      type: 'text',
+      column: true,
+      suggestions: PACK_NAMES,
+      hint: 'Name it when the supplier sells by the case or box. Leave it empty for single units.',
+    },
+    {
+      key: 'units_per_pack',
+      label: 'One pack holds',
+      type: 'number',
+      column: true,
+      hint: 'Empty uses the size of that pack on the product.',
     },
     {
       key: 'currency',
@@ -62,7 +83,7 @@ export const supplierPricesSurface = defineEntitySurface({
       type: 'number',
       column: true,
       defaultValue: 0,
-      hint: 'The least you must order to get this price. 0 for any quantity.',
+      hint: 'The least you must order to get this price, in packs when it is for a pack. 0 for any quantity.',
     },
     {
       key: 'valid_from',

@@ -37,6 +37,7 @@ const SORT_KEYS = {
   on_hand: (item: LowStockItem) => item.on_hand,
   threshold: (item: LowStockItem) => item.threshold,
   short: shortBy,
+  warehouse: (item: LowStockItem) => item.warehouse_name ?? '',
 };
 
 const NAME_COLUMN: DataTableColumn<LowStockItem> = {
@@ -94,6 +95,13 @@ const STOCK_COLUMNS: readonly DataTableColumn<LowStockItem>[] = [
     header: 'Reorder at',
     align: 'right',
     render: (item) => <span className="erp-num">{formatQuantity(item.threshold)}</span>,
+  },
+  {
+    key: 'warehouse',
+    sortable: true,
+    header: 'Where',
+    render: (item) =>
+      item.warehouse_name || <span className="text-ink3">All warehouses together</span>,
   },
   {
     key: 'short',
@@ -170,7 +178,7 @@ export default function LowStockPage() {
       icon={AlertTriangle}
       eyebrow="Inventory"
       title="Low stock"
-      description="Products with a sellable item at or below its reorder level, across every warehouse. Set the level on the product or variant."
+      description="Products with a sellable item at or below its reorder level, over every warehouse or in one with a level of its own. Set levels on the product."
       actions={
         <>
           {can('purchaseorder:create') && (
@@ -179,6 +187,14 @@ export default function LowStockPage() {
               icon={<ClipboardPlus className="size-3.5" />}
             >
               Draft purchase orders
+            </ButtonLink>
+          )}
+          {!can('purchaseorder:create') && can('purchaserequest:create') && (
+            <ButtonLink
+              to={erpModulePath('purchasing', 'new-request')}
+              icon={<ClipboardPlus className="size-3.5" />}
+            >
+              Ask for stock
             </ButtonLink>
           )}
           <RefreshButton

@@ -342,9 +342,21 @@ export const RULE_GROUPS: readonly RuleGroup[] = [
   {
     category: 'purchasing',
     title: 'Purchasing',
-    description: 'What a goods receipt leaves behind and how much it may take.',
+    description: 'What is ordered by itself, and what a goods receipt leaves behind.',
     backendModules: ['purchasing', 'receiving'],
     sections: [
+      {
+        title: 'Reordering',
+        rules: [
+          {
+            key: 'auto_draft_purchase_orders',
+            label: 'Draft purchase orders every morning',
+            type: 'boolean',
+            defaultValue: false,
+            hint: 'For what is running low, one draft for each supplier. You check and submit them.',
+          },
+        ],
+      },
       {
         title: 'Receiving',
         rules: [

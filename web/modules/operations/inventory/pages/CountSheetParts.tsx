@@ -2,6 +2,7 @@ import type { KeyboardEvent, ReactNode } from 'react';
 import { Equal, ScanLine } from 'lucide-react';
 import { Btn, chromeText, cn, EmptyState, INPUT_CLS, Meter } from '@linearbits/sdk/ui';
 import { countOf, formatCount, formatQuantity } from '@erp/kit/format';
+import { BinNote } from '@erp/components/BinNote';
 import { StatTile } from '@erp/components/charts/StatParts';
 import { KpiRow, NoMatches, SearchField } from '@erp/components/HubParts';
 import { ErpSection, ErpToolbar } from '@erp/components/PageKit';
@@ -16,7 +17,9 @@ import {
   type CountView,
   type Entries,
 } from '../lib/countSheet';
+import type { PackCount, PackCounts } from '../lib/countPacks';
 import type { LineInfo } from '../lib/countSheetLoad';
+import { CountCell } from './CountCell';
 
 const HEAD = cn(chromeText.xs, CELL, 'font-medium text-ink3');
 
@@ -57,7 +60,9 @@ export function CountSheetTable({
   query,
   infoOf,
   registerInput,
+  packCounts,
   onEntry,
+  onPacks,
   onKeyDown,
   onSame,
   onShowMore,
@@ -76,7 +81,10 @@ export function CountSheetTable({
   readonly blind: boolean;
   readonly infoOf: (line: CountLine) => LineInfo;
   readonly registerInput: (key: string, el: HTMLInputElement | null) => void;
+  /** The lines counted in packs. */
+  readonly packCounts: PackCounts;
   readonly onEntry: (key: string, value: string) => void;
+  readonly onPacks: (key: string, packs: PackCount) => void;
   readonly onKeyDown: (event: KeyboardEvent<HTMLInputElement>, key: string) => void;
   readonly onSame: (line: CountLine) => void;
   readonly onShowMore: () => void;
@@ -119,7 +127,6 @@ export function CountSheetTable({
             {lines.slice(0, shown).map((line) => {
               const item = infoOf(line);
               const raw = entries[line.key];
-              const invalid = parseCounted(raw) === null;
               return (
                 <tr
                   key={line.key}
@@ -138,6 +145,7 @@ export function CountSheetTable({
                         {item.sku}
                       </span>
                     )}
+                    <BinNote bin={item.bin} className="block" />
                   </th>
                   {!blind && (
                     <td className={cn(chromeText.sm, CELL, 'erp-num text-ink2')}>
@@ -146,20 +154,15 @@ export function CountSheetTable({
                     </td>
                   )}
                   <td className="px-[var(--erp-cell-x,0.625rem)] py-1 text-end">
-                    <input
-                      ref={(el) => registerInput(line.key, el)}
-                      inputMode="decimal"
-                      autoComplete="off"
-                      aria-label={`Counted ${item.name}${item.variant ? ` ${item.variant}` : ''}`}
-                      aria-invalid={invalid || undefined}
-                      className={cn(
-                        INPUT_CLS,
-                        'w-28 text-end tabular-nums',
-                        invalid && 'border-bad',
-                      )}
-                      value={raw ?? ''}
-                      placeholder="—"
-                      onChange={(e) => onEntry(line.key, e.target.value)}
+                    <CountCell
+                      label={`${item.name}${item.variant ? ` ${item.variant}` : ''}`}
+                      own={line.unit}
+                      raw={raw ?? ''}
+                      units={item.packs}
+                      packs={packCounts[line.key]}
+                      inputRef={(el) => registerInput(line.key, el)}
+                      onEntry={(value) => onEntry(line.key, value)}
+                      onPacks={(packs) => onPacks(line.key, packs)}
                       onKeyDown={(e) => onKeyDown(e, line.key)}
                     />
                   </td>

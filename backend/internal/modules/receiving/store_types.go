@@ -11,6 +11,8 @@ import (
 type purchaseOrderHead struct {
 	ID, Status, Currency, SupplierID, SupplierName, OrderNumber string
 	PaymentTerms                                                string
+	// WarehouseID is the warehouse the order is for, when it names one.
+	WarehouseID string
 }
 
 // orderLine is a locked purchase order line; UnitCost is its net value (after
@@ -20,6 +22,8 @@ type orderLine struct {
 	ID, ProductID, VariantID, Description string
 	Ordered, Received, UnitCost           float64
 	BillUnitPrice                         float64
+	Unit                                  string
+	UnitsPerPack                          float64
 }
 
 // Name labels the line in messages.

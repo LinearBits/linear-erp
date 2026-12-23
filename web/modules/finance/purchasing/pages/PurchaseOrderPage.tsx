@@ -23,6 +23,7 @@ import { useQueryParam } from '@erp/hooks/useQueryParam';
 import { collectPages } from '@erp/kit/collectPages';
 import { labelFields, pickRecordLabel, type ErpRecord } from '@erp/kit/entity';
 import { formatMoney, formatQuantity } from '@erp/kit/format';
+import { packLabel, packsOfLine, unitsIn } from '@erp/kit/itemUnits';
 import { num, str } from '@erp/kit/supplyStock';
 import { RecordAutomationsButton } from '@erp/components/EntityAutomations';
 import {
@@ -35,18 +36,20 @@ import {
 import { useErpResource } from '@erp-platform/api/useErpResource';
 import { AddOrderLine } from '../components/AddOrderLine';
 import { OrderBills, orderCanBeBilled } from '../components/OrderBills';
-import { BackLink, PanelFailed, PanelLink, PanelSkeleton } from '../components/parts';
+import { OrderWarehouse } from '../components/OrderWarehouse';
+import { BackLink, PanelFailed, PanelLink, PanelSkeleton, Term } from '../components/parts';
 import { createRecordOnce } from '../lib/createPurchaseDraft';
 import { orderDeliveryAddress } from '../lib/deliveryAddress';
 import { errorText, mediumDay } from '../lib/format';
 import { chipTone, optionOf, PAYMENT_TERMS } from '../lib/options';
 import { orderStatus } from '../lib/procurement';
-import { draftOf, isChanged, parseDraft, type LineDraft } from '../lib/lineDraft';
+import { draftOf, isChanged, lineValues, parseDraft, type LineDraft } from '../lib/lineDraft';
 import { refreshPurchasing } from '../lib/refresh';
 
 const LINE_FIELDS = [
   ...['id', 'product_id', 'product_variant_id', 'description', 'quantity', 'received_quantity'],
   ...['unit_price', 'discount_amount', 'line_total', 'created_at'],
+  ...['unit_of_measure', 'units_per_pack', 'pack_quantity', 'pack_price'],
 ];
 /** The server takes line changes only while an order is a draft or was rejected. */
 const REWORKABLE = new Set(['draft', 'rejected']);
@@ -255,6 +258,18 @@ function OrderScreen({ id }: { readonly id: string }) {
               <Term label="Payment terms">
                 {optionOf(PAYMENT_TERMS, terms)?.label ?? (terms || '—')}
               </Term>
+              <OrderWarehouse
+                warehouse={str(po['warehouse_id'])}
+                editable={editable}
+                disabled={busy}
+                onChange={(next) =>
+                  void write(
+                    'warehouse',
+                    () => updateEntity('PurchaseOrder', id, { warehouse_id: next || null }),
+                    'Warehouse saved',
+                  )
+                }
+              />
               <Term label="Deliver to">{orderDeliveryAddress(po) || 'Your company address'}</Term>
               {notes && (
                 <Term label="Notes">
@@ -358,15 +373,6 @@ function OrderScreen({ id }: { readonly id: string }) {
   );
 }
 
-function Term({ label, children }: { readonly label: string; readonly children: ReactNode }) {
-  return (
-    <>
-      <dt className="text-ink3">{label}</dt>
-      <dd className="m-0 min-w-0 text-ink">{children}</dd>
-    </>
-  );
-}
-
 function LineRow({
   line,
   names,
@@ -404,12 +410,21 @@ function LineRow({
   const next = parseDraft(d);
   const lineTotal =
     changed && next
-      ? Math.max(next.quantity * next.unit_price - next.discount_amount, 0)
+      ? Math.max(next.quantity * next.price - next.discount_amount, 0)
       : num(line['line_total']);
-  const figure = (value: string) => (
-    <td className={cn(chromeText.sm, CELL, 'erp-num text-ink')}>{value}</td>
+  const packs = packsOfLine(line);
+  /** Under a figure in packs, what it comes to in the product's own unit. */
+  const inUnits = (units: number) =>
+    packs && (
+      <span className={cn(chromeText.xs, 'block text-ink3')}>{`= ${formatQuantity(units)}`}</span>
+    );
+  const figure = (value: string, note?: ReactNode) => (
+    <td className={cn(chromeText.sm, CELL, 'erp-num text-ink')}>
+      {value}
+      {note}
+    </td>
   );
-  const amount = (key: keyof LineDraft, what: string) => (
+  const amount = (key: keyof LineDraft, what: string, note?: ReactNode) => (
     <td className="px-[var(--erp-cell-x,0.625rem)] py-1 text-end">
       <input
         type="number"
@@ -422,6 +437,7 @@ function LineRow({
         disabled={busy}
         onChange={(e) => setDraft({ ...d, [key]: e.target.value })}
       />
+      {note}
     </td>
   );
   return (
@@ -429,15 +445,34 @@ function LineRow({
       <th scope="row" className={cn(CELL, 'text-start font-normal')}>
         <span className={cn(chromeText.sm, 'block text-ink')}>{name}</span>
         {variant && <span className={cn(chromeText.xs, 'block text-ink3')}>{variant}</span>}
+        {packs && (
+          <span className={cn(chromeText.xs, 'block text-ink3')}>
+            {`Ordered by the ${packLabel(packs.unit)}`}
+          </span>
+        )}
       </th>
       <td className={cn(chromeText.sm, CELL, 'text-ink2')}>
         {description && description !== name ? description : '—'}
       </td>
-      {editable ? amount('quantity', 'Quantity of') : figure(formatQuantity(num(line['quantity'])))}
-      {figure(formatQuantity(num(line['received_quantity'])))}
       {editable
-        ? amount('price', 'Unit price of')
-        : figure(formatMoney(num(line['unit_price']), currency))}
+        ? amount(
+            'quantity',
+            'Quantity of',
+            packs && next && inUnits(unitsIn(next.quantity, packs.unit.units)),
+          )
+        : figure(
+            formatQuantity(packs?.count ?? num(line['quantity'])),
+            inUnits(num(line['quantity'])),
+          )}
+      {packs
+        ? figure(
+            formatQuantity(num(line['received_quantity']) / packs.unit.units),
+            inUnits(num(line['received_quantity'])),
+          )
+        : figure(formatQuantity(num(line['received_quantity'])))}
+      {editable
+        ? amount('price', packs ? `Price of a ${packs.unit.name} of` : 'Unit price of')
+        : figure(formatMoney(packs?.price ?? num(line['unit_price']), currency))}
       {editable
         ? amount('discount', 'Discount on')
         : figure(formatMoney(num(line['discount_amount']), currency))}
@@ -451,7 +486,7 @@ function LineRow({
                 size="xs"
                 variant="primary"
                 disabled={busy || !next}
-                onClick={() => next && onSave(next)}
+                onClick={() => next && onSave(lineValues(line, next))}
               >
                 {saving ? 'Saving…' : 'Save'}
               </Btn>

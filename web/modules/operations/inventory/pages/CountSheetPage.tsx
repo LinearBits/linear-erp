@@ -32,11 +32,26 @@ import {
   type CountView,
   type Entries,
 } from '../lib/countSheet';
+import {
+  enteredPackCounts,
+  packCountEntry,
+  packCountFields,
+  scannedInto,
+  type PackCount,
+  type PackCounts,
+} from '../lib/countPacks';
 import { loadCountSheet, loadLineInfo, type LineInfo } from '../lib/countSheetLoad';
 import { RecordCountPanel, CountSetupPanel } from './CountSheetForm';
 import { CountProgress, CountSheetTable, CountSheetToolbar, SHOWN_STEP } from './CountSheetParts';
 
-const LOADING_INFO: LineInfo = { name: 'Loading…', variant: '', sku: '', codes: [] };
+const LOADING_INFO: LineInfo = {
+  name: 'Loading…',
+  variant: '',
+  sku: '',
+  bin: '',
+  codes: [],
+  packs: [],
+};
 const VIEWS: readonly CountView[] = ['uncounted', 'differences'];
 
 /**
@@ -57,6 +72,8 @@ export default function CountSheetPage() {
   const [rawView, setView] = useQueryParam<CountView>('view', '', { allowed: VIEWS });
 
   const [entries, setEntries] = useState<Entries>({});
+  // Lines counted in packs; their entry is what the packs and loose pieces come to.
+  const [packCounts, setPackCounts] = useState<PackCounts>({});
   // When each line was last entered: a sale between loading the sheet and
   // counting that shelf is then not taken for a count difference.
   const [countedAt, setCountedAt] = useState<Readonly<Record<string, string>>>({});
@@ -87,7 +104,7 @@ export default function CountSheetPage() {
   const infoKey = lines.length
     ? `entity:Product:inventory-count-names:${warehouse}:${sheet.data?.asOf ?? ''}`
     : null;
-  const info = useErpResource(infoKey, (signal) => loadLineInfo(lines, signal));
+  const info = useErpResource(infoKey, (signal) => loadLineInfo(warehouse, lines, signal));
   const infoOf = (line: CountLine): LineInfo => info.data?.get(line.key) ?? LOADING_INFO;
   const byCode = useMemo(() => codeIndex(info.data), [info.data]);
 
@@ -96,7 +113,7 @@ export default function CountSheetPage() {
     () =>
       filterCountLines(lines, entries, view, query, (line) => {
         const item = info.data?.get(line.key) ?? LOADING_INFO;
-        return `${item.name} ${item.variant} ${item.sku}`;
+        return `${item.name} ${item.variant} ${item.sku} ${item.bin}`;
       }),
     [lines, entries, view, query, info.data],
   );
@@ -120,6 +137,7 @@ export default function CountSheetPage() {
   const switchWarehouse = (id: string) => {
     attempt.current = crypto.randomUUID();
     setEntries({});
+    setPackCounts({});
     setCountedAt({});
     setScanNote(null);
     setError(null);
@@ -135,8 +153,14 @@ export default function CountSheetPage() {
     switchWarehouse(id);
   };
 
-  const setEntry = (key: string, value: string) => {
+  const setEntry = (key: string, value: string, packs?: PackCount) => {
     setEntries((current) => ({ ...current, [key]: value }));
+    setPackCounts((current) => {
+      const next = { ...current };
+      if (packs) next[key] = packs;
+      else delete next[key];
+      return next;
+    });
     setCountedAt((current) => {
       const next = { ...current };
       if (value.trim()) next[key] = new Date().toISOString();
@@ -145,18 +169,28 @@ export default function CountSheetPage() {
     });
   };
 
+  const setPacks = (key: string, packs: PackCount) => setEntry(key, packCountEntry(packs), packs);
+
   const onScan = () => {
     const code = scan.trim();
     if (!code) return;
-    const key = byCode.get(code.toLowerCase());
-    if (!key) {
+    const found = byCode.get(code.toLowerCase());
+    if (!found) {
       setScanNote({ text: `Nothing in this warehouse has the code ${code}.`, bad: true });
       setScan('');
       return;
     }
+    const { key, pack } = found;
+    const counting = packCounts[key];
     const current = parseCounted(entries[key]);
-    const next = (typeof current === 'number' ? current : 0) + 1;
-    setEntry(key, String(next));
+    let next = (typeof current === 'number' ? current : 0) + (pack?.units ?? 1);
+    if (counting) {
+      const packs = scannedInto(counting, pack);
+      setPacks(key, packs);
+      next = Number(packCountEntry(packs));
+    } else {
+      setEntry(key, String(next));
+    }
     const item = info.data?.get(key);
     setScanNote({
       text: `${item?.name ?? 'Item'}${item?.variant ? ` · ${item.variant}` : ''}: ${formatQuantity(next)}`,
@@ -172,6 +206,7 @@ export default function CountSheetPage() {
   const fillBlanks = () => {
     const filled = fillBlankCounts(lines, entries);
     setEntries(filled.entries);
+    setPackCounts(enteredPackCounts(packCounts, entries));
     setScanNote(
       filled.left > 0
         ? {
@@ -185,7 +220,9 @@ export default function CountSheetPage() {
 
   const submit = async () => {
     if (!sheet.data) return;
-    const built = buildCountItems(lines, entries, type, countedAt);
+    const built = buildCountItems(lines, entries, type, countedAt, (key) =>
+      packCountFields(packCounts[key]),
+    );
     if ('error' in built) {
       setError(built.error);
       if (built.key) {
@@ -211,6 +248,7 @@ export default function CountSheetPage() {
       refreshStock();
       attempt.current = crypto.randomUUID();
       setEntries({});
+      setPackCounts({});
       setCountedAt({});
       setNotes('');
       toast.push(
@@ -327,7 +365,9 @@ export default function CountSheetPage() {
               blind={blind}
               infoOf={infoOf}
               registerInput={register}
+              packCounts={packCounts}
               onEntry={setEntry}
+              onPacks={setPacks}
               onKeyDown={onKeyDown}
               onSame={(line) => {
                 setEntry(line.key, String(line.expected));

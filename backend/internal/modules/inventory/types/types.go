@@ -161,6 +161,28 @@ type GetInventoryHubStatsResponse struct {
 	StatsIncomplete bool `json:"stats_incomplete,omitempty"`
 }
 
+// SaveWarehouseLevelsRequest sets what warehouses want of one item: a
+// variant, or a product (which counts for its variants without levels of
+// their own).
+type SaveWarehouseLevelsRequest struct {
+	ProductID string           `json:"product_id"`
+	VariantID string           `json:"product_variant_id,omitempty"`
+	Levels    []WarehouseLevel `json:"levels"`
+}
+
+// WarehouseLevel is what one warehouse wants of an item: the level it is
+// reordered at there, the most it holds, and its bin.
+type WarehouseLevel struct {
+	WarehouseID   string   `json:"warehouse_id"`
+	ReorderLevel  *float64 `json:"reorder_level,omitempty"`
+	MaxStockLevel *float64 `json:"max_stock_level,omitempty"`
+	BinLocation   string   `json:"bin_location,omitempty"`
+}
+
+type SaveWarehouseLevelsResponse struct {
+	Saved int `json:"saved"`
+}
+
 // GetLowStockItemsRequest asks for the company's low-stock sellable items.
 type GetLowStockItemsRequest struct {
 	// Limit caps the items returned (default 10, at most 500); Count is always the full count.
@@ -183,6 +205,10 @@ type LowStockItem struct {
 	SKU         string  `json:"sku"`
 	OnHand      float64 `json:"on_hand"`
 	Threshold   float64 `json:"threshold"`
+	// WarehouseID is the warehouse OnHand and Threshold are of, when it is
+	// low by its own level while the company as a whole is not.
+	WarehouseID   string `json:"warehouse_id,omitempty"`
+	WarehouseName string `json:"warehouse_name,omitempty"`
 	// LowItems is, on a ByProduct row, how many of the product's items are low.
 	LowItems int64 `json:"low_items,omitempty"`
 }

@@ -102,15 +102,17 @@ describe('count sheet', () => {
   });
 
   it('finds a line by any of its codes, ignoring case', () => {
+    const box = { name: 'Case', units: 12, barcode: 'CASE-1' };
     const index = codeIndex(
       new Map([
-        ['p1|', { codes: ['ABC-1', 'sku-1'] }],
+        ['p1|', { codes: ['ABC-1', 'sku-1'], packs: [box] }],
         ['p2|v1', { codes: ['abc-2'] }],
       ]),
     );
-    expect(index.get('abc-1')).toBe('p1|');
-    expect(index.get('sku-1')).toBe('p1|');
-    expect(index.get('abc-2')).toBe('p2|v1');
+    expect(index.get('abc-1')).toEqual({ key: 'p1|', pack: null });
+    expect(index.get('sku-1')).toEqual({ key: 'p1|', pack: null });
+    expect(index.get('abc-2')).toEqual({ key: 'p2|v1', pack: null });
+    expect(index.get('case-1')).toEqual({ key: 'p1|', pack: box });
     expect(index.has('ABC-1')).toBe(false);
     expect(codeIndex(undefined).size).toBe(0);
   });

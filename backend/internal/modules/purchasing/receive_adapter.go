@@ -22,14 +22,16 @@ const lockPurchaseOrderSQL = `SELECT po.id, LOWER(COALESCE(po.status, '')), COAL
 			COALESCE(po.order_number, ''), COALESCE(v.name, ''),
 			COALESCE(po.subtotal, (SELECT COALESCE(SUM(i.line_total), 0) FROM purchase_order_items i
 				WHERE i.purchase_order_id = po.id AND i.tenant_id = po.tenant_id AND i.company_id = po.company_id AND i.deleted_at IS NULL))::float8,
-			COALESCE(po.payment_terms, ''), COALESCE(po.tax_total, 0)::float8, COALESCE(po.discount_total, 0)::float8
+			COALESCE(po.payment_terms, ''), COALESCE(po.tax_total, 0)::float8, COALESCE(po.discount_total, 0)::float8,
+			COALESCE(po.warehouse_id, '')
 		FROM purchase_orders po
 		LEFT JOIN vendors v ON v.id = po.supplier_id AND v.tenant_id = po.tenant_id AND v.company_id = po.company_id
 		WHERE po.id = $1 AND po.tenant_id::text = $2 AND po.company_id = $3 AND po.deleted_at IS NULL
 		FOR UPDATE OF po`
 
 const lockPurchaseOrderLinesSQL = `SELECT id, COALESCE(product_id, ''), COALESCE(product_variant_id, ''), COALESCE(description, ''),
-			quantity::float8, COALESCE(received_quantity, 0)::float8, line_total::float8, COALESCE(tax_amount, 0)::float8
+			quantity::float8, COALESCE(received_quantity, 0)::float8, line_total::float8, COALESCE(tax_amount, 0)::float8,
+			CASE WHEN pack_quantity IS NOT NULL THEN COALESCE(unit_of_measure, '') ELSE '' END, COALESCE(units_per_pack, 0)::float8
 		FROM purchase_order_items
 		WHERE purchase_order_id = $1 AND tenant_id::text = $2 AND company_id = $3 AND deleted_at IS NULL
 		ORDER BY created_at, id
@@ -79,7 +81,7 @@ func (p *purchasingReceivePort) LockPurchaseOrder(ctx context.Context, tenantID,
 		return po, nil, err
 	}
 	err = q.QueryRow(ctx, lockPurchaseOrderSQL, purchaseOrderID, tenantID, companyID).
-		Scan(&po.ID, &po.Status, &po.Currency, &po.SupplierID, &po.OrderNumber, &po.SupplierName, &approvedSubtotal, &po.PaymentTerms, &approvedTax, &orderDiscount)
+		Scan(&po.ID, &po.Status, &po.Currency, &po.SupplierID, &po.OrderNumber, &po.SupplierName, &approvedSubtotal, &po.PaymentTerms, &approvedTax, &orderDiscount, &po.WarehouseID)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return po, nil, apperr.NotFound("purchase order", purchaseOrderID)
 	}
@@ -96,7 +98,7 @@ func (p *purchasingReceivePort) LockPurchaseOrder(ctx context.Context, tenantID,
 	for rows.Next() {
 		var l plugincaps.PurchaseOrderReceiptLine
 		var approvedNet, lineTax float64
-		if err := rows.Scan(&l.ID, &l.ProductID, &l.VariantID, &l.Description, &l.Ordered, &l.Received, &approvedNet, &lineTax); err != nil {
+		if err := rows.Scan(&l.ID, &l.ProductID, &l.VariantID, &l.Description, &l.Ordered, &l.Received, &approvedNet, &lineTax, &l.Unit, &l.UnitsPerPack); err != nil {
 			return po, nil, fmt.Errorf("read purchase order line: %w", err)
 		}
 		net, err := purchaseOrderReceiptLineNet(l, approvedNet)

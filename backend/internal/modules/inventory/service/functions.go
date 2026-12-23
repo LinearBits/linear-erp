@@ -27,6 +27,10 @@ func RegisterFunctions(registry *functions.Registry, svc Service) {
 		return svc.GetLowStockItems(ctx, req)
 	}, functions.WithPermission("stocklevel", plugincaps.ActionView), functions.WithReadOnly())
 
+	functions.RegisterTyped(registry, "saveWarehouseLevels", func(ctx context.Context, req types.SaveWarehouseLevelsRequest) (any, error) {
+		return svc.SaveWarehouseLevels(ctx, req)
+	}, functions.WithPermission("stocklevel", plugincaps.ActionEdit))
+
 	// The till holds stock for a cart while it is rung up, and frees the hold
 	// when a line is removed: whoever may sell (sale:create) places and
 	// releases it. stocklevel:edit refused every cashier's add-to-cart.

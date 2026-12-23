@@ -14,6 +14,7 @@ import (
 	"github.com/LinearBits/linear-erp/internal/modules/purchasing/types"
 	"github.com/LinearBits/linear-erp/internal/pkg/conv"
 	"github.com/LinearBits/linear-erp/internal/pkg/money"
+	"github.com/LinearBits/linear-erp/internal/pkg/packs"
 	"github.com/LinearBits/linear-erp/internal/pkg/postal"
 	"github.com/LinearBits/linear-erp/internal/platform/crud"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
@@ -297,16 +298,16 @@ func renderPurchaseOrderEmail(po map[string]any, items []map[string]any, company
 		return conv.AsString(items[i]["created_at"]) < conv.AsString(items[j]["created_at"])
 	})
 	for _, it := range items {
-		unit := conv.AsString(it["unit_of_measure"])
+		quantity, unit, price := packs.Printed(it)
 		if unit == "unit" {
 			unit = ""
 		}
 		view.Lines = append(view.Lines, poEmailLine{
 			Name:     conv.AsString(it["description"]),
 			Code:     strings.TrimSpace(conv.AsString(it["supplier_sku"])),
-			Quantity: strconv.FormatFloat(conv.ToFloat64(it["quantity"]), 'f', -1, 64),
+			Quantity: strconv.FormatFloat(quantity, 'f', -1, 64),
 			Unit:     unit,
-			Price:    unitPrice(conv.ToFloat64(it["unit_price"])),
+			Price:    unitPrice(price),
 			Discount: lineDiscount(it, amount),
 			Amount:   amount(purchaseOrderLineNet(it, decimals)),
 		})

@@ -33,6 +33,7 @@ import {
   type TimelineEntry,
 } from './ProductDetailParts';
 import { RecentFlowPanel } from './ProductMovementsTab';
+import { ProductPacksPanel } from './ProductPacksPanel';
 import { NoStock, StockByWarehousePanel } from './ProductStockTab';
 
 type HistoryEntry = ReturnType<typeof readHistory>['entries'][number];
@@ -293,6 +294,7 @@ export function ProductOverviewTab({
         )}
         <CustomFieldsSection entity="Product" record={product} permission="product:edit" />
         <RecordPanels entity="Product" record={product} />
+        {stocked && <ProductPacksPanel key={id} product={product} currency={currency} />}
         <EditHistoryPanel productId={id} />
       </ErpGrid>
     </SplitView>

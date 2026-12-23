@@ -10,6 +10,7 @@ import (
 	"github.com/LinearBits/linear-erp/internal/pkg/conv"
 	"github.com/LinearBits/linear-erp/internal/pkg/invoicekind"
 	"github.com/LinearBits/linear-erp/internal/pkg/money"
+	"github.com/LinearBits/linear-erp/internal/pkg/packs"
 	"github.com/LinearBits/linear-erp/internal/platform/crud"
 	"github.com/LinearBits/linear-erp/internal/platform/db"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
@@ -327,7 +328,7 @@ func creditLineNet(item map[string]any, d int) int64 {
 	if !(qty > 0) || !(price >= 0) {
 		return 0
 	}
-	gross := money.Round(qty*price, d)
+	gross := money.Round(packs.Gross(item), d)
 	discount := math.Max(0, conv.ToFloat64(item["discount"]))
 	if strings.EqualFold(strings.TrimSpace(crud.Stringify(item["discount_type"])), "percent") {
 		discount = gross * discount / 100
@@ -522,7 +523,7 @@ func creditNotePayload(invoice map[string]any, lines []creditLine, planned []pla
 		l := lines[p.line]
 		unit := l.creditUnitPrice(p.quantity, p.amount, d)
 		item := map[string]any{"quantity": p.quantity, "unit_price": unit, "credited_invoice_line": p.line}
-		for _, key := range []string{"product_id", "product_name", "description", "sku", "unit_of_measure"} {
+		for _, key := range []string{"product_id", "product_name", "description", "sku"} {
 			if v := strings.TrimSpace(crud.Stringify(l.item[key])); v != "" {
 				item[key] = v
 			}
@@ -530,7 +531,11 @@ func creditNotePayload(invoice map[string]any, lines []creditLine, planned []pla
 		if variant := strings.TrimSpace(crud.Stringify(conv.FirstNonNil(l.item["variant_id"], l.item["product_variant_id"]))); variant != "" {
 			item["variant_id"] = variant
 		}
-		if off := money.ToMinor(money.Round(p.quantity*unit, d), d) - p.amount; off > 0 {
+		packs.Carry(l.item, item, p.quantity)
+		if item[packs.FieldQuantity] != nil {
+			item[packs.FieldPrice] = unit * conv.ToFloat64(item[packs.FieldSize])
+		}
+		if off := money.ToMinor(money.Round(packs.Gross(item), d), d) - p.amount; off > 0 {
 			item["discount"] = money.FromMinor(off, d)
 		}
 		if p.restock {

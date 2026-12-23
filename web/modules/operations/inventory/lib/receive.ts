@@ -1,4 +1,5 @@
 import type { ErpRecord } from '@erp/kit/entity';
+import { packsOfLine, unitsIn, type ItemUnit } from '@erp/kit/itemUnits';
 import { num, str } from '@erp/kit/supplyStock';
 import { currencyDecimals } from './landedCost';
 
@@ -25,7 +26,8 @@ export interface OpenLine {
   readonly productId: string;
   readonly variantId: string;
   readonly description: string;
-  readonly unit: string;
+  /** The pack it was ordered in, at the size it had then. */
+  readonly pack: ItemUnit | null;
   readonly ordered: number;
   readonly received: number;
   readonly remaining: number;
@@ -57,7 +59,7 @@ export function openLines(items: readonly ErpRecord[], order?: ErpRecord): OpenL
       productId: str(item['product_id']),
       variantId: str(item['product_variant_id']),
       description: str(item['description']),
-      unit: str(item['unit_of_measure']),
+      pack: packsOfLine(item)?.unit ?? null,
       ordered,
       received,
       remaining: Math.max(0, ordered - received),
@@ -78,8 +80,9 @@ export interface Tracked {
 }
 
 export interface LineEntry {
-  /** As typed. */
+  /** As typed: of `pack` when there is one, else of the item's own unit. */
   readonly quantity: string;
+  readonly pack?: ItemUnit | null | undefined;
   /** Serial numbers as typed, one per line (serial-tracked items). */
   readonly serials: string;
   readonly batch: string;
@@ -96,10 +99,26 @@ export function splitSerials(text: string): string[] {
     .filter(Boolean);
 }
 
-/** Units an entry receives: its serials when serial-tracked, else the typed quantity. */
+/** Units an entry receives: its serials when serial-tracked, else what was typed. */
 export function entryQuantity(entry: LineEntry, tracked: Tracked): number {
-  return tracked.serial ? splitSerials(entry.serials).length : Number(entry.quantity || 0);
+  if (tracked.serial) return splitSerials(entry.serials).length;
+  const typed = Number(entry.quantity || 0);
+  return entry.pack ? unitsIn(typed, entry.pack.units) : typed;
 }
+
+/** What is still due on an order line, in the packs it was ordered in when that is a whole number. */
+export function dueEntry(line: OpenLine): LineEntry {
+  const packs = line.pack ? line.remaining / line.pack.units : 0;
+  return line.pack && Number.isInteger(packs)
+    ? { ...EMPTY_ENTRY, quantity: String(packs), pack: line.pack }
+    : { ...EMPTY_ENTRY, quantity: String(line.remaining) };
+}
+
+/** The packs an entry was counted in; the quantity next to them lets the server check the size. */
+const packFields = (entry: LineEntry, tracked: Tracked) =>
+  entry.pack && !tracked.serial
+    ? { unit_of_measure: entry.pack.name, pack_quantity: Number(entry.quantity) }
+    : {};
 
 /** The control a receiving problem points at: a field of the form, or of one line. */
 export type ReceiveField = 'supplier' | 'item' | 'quantity' | 'serials' | 'batch' | 'cost';
@@ -173,7 +192,12 @@ export function buildReceiveOrderPayload(
     const read = readEntry(entry, input.trackingOf(line), input.labelOf(line));
     if (!read.ok) return { ...read, line: line.lineId };
     if (read.quantity === 0) continue;
-    lines.push({ po_line_id: line.lineId, quantity: read.quantity, ...read.tracking });
+    lines.push({
+      po_line_id: line.lineId,
+      quantity: read.quantity,
+      ...packFields(entry, input.trackingOf(line)),
+      ...read.tracking,
+    });
   }
   if (lines.length === 0) return { ok: false, error: 'Enter what arrived on at least one line.' };
   return {
@@ -193,8 +217,18 @@ export interface QuickLine {
   readonly key: string;
   readonly productId: string;
   readonly variantId: string;
+  /** Of one pack when the line is counted in packs. */
   readonly unitCost: string;
   readonly entry: LineEntry;
+}
+
+/** What a line without an order comes to: packs, or units, times the cost of one. */
+export function quickAmount(line: QuickLine, tracked: Tracked): number {
+  const count =
+    line.entry.pack && !tracked.serial
+      ? Number(line.entry.quantity || 0)
+      : entryQuantity(line.entry, tracked);
+  return count * (Number(line.unitCost) || 0);
 }
 
 export interface QuickReceiveInput {
@@ -234,7 +268,7 @@ export function buildQuickReceivePayload(
     if (!line.unitCost.trim() || !Number.isFinite(cost) || cost < 0) {
       return {
         ok: false,
-        error: `${label}: enter the unit cost (zero for free goods).`,
+        error: `${label}: enter the ${line.entry.pack ? `cost of one ${line.entry.pack.name}` : 'unit cost'} (zero for free goods).`,
         field: 'cost',
         line: line.key,
       };
@@ -243,7 +277,8 @@ export function buildQuickReceivePayload(
       product_id: line.productId,
       ...(line.variantId ? { variant_id: line.variantId } : {}),
       quantity: read.quantity,
-      unit_cost: cost,
+      ...(line.entry.pack && !tracked.serial ? { pack_cost: cost } : { unit_cost: cost }),
+      ...packFields(line.entry, tracked),
       ...read.tracking,
     });
   }

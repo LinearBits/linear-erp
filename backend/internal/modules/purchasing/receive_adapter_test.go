@@ -175,10 +175,10 @@ func TestLockPurchaseOrderUsesApprovedLineTotalsPostgres(t *testing.T) {
 	for _, sql := range []string{
 		`CREATE TEMP TABLE purchase_orders (
 			id text, status text, currency text, supplier_id text, order_number text,
-			subtotal numeric, tax_total numeric, discount_total numeric, payment_terms text, tenant_id text, company_id text, deleted_at timestamptz
+			subtotal numeric, tax_total numeric, discount_total numeric, payment_terms text, warehouse_id text, tenant_id text, company_id text, deleted_at timestamptz
 		) ON COMMIT DROP`,
 		`CREATE TEMP TABLE vendors (id text, name text, tenant_id text, company_id text) ON COMMIT DROP`,
-		`CREATE TEMP TABLE purchase_order_items (id text, product_id text, product_variant_id text, description text, quantity numeric, received_quantity numeric, unit_price numeric, discount_amount numeric, line_total numeric, tax_amount numeric, purchase_order_id text, tenant_id text, company_id text, deleted_at timestamptz, created_at timestamptz) ON COMMIT DROP`,
+		`CREATE TEMP TABLE purchase_order_items (id text, product_id text, product_variant_id text, description text, quantity numeric, received_quantity numeric, unit_price numeric, discount_amount numeric, line_total numeric, tax_amount numeric, unit_of_measure text, units_per_pack numeric, pack_quantity numeric, purchase_order_id text, tenant_id text, company_id text, deleted_at timestamptz, created_at timestamptz) ON COMMIT DROP`,
 		`INSERT INTO purchase_orders (id, status, currency, order_number, subtotal, tenant_id, company_id) VALUES ('po1', 'approved', 'USD', 'PO-1', 0.01, 't1', 'c1')`,
 		`INSERT INTO purchase_orders (id, status, currency, order_number, subtotal, tenant_id, company_id) VALUES ('po2', 'approved', 'JPY', 'PO-2', 0, 't1', 'c1')`,
 		`INSERT INTO purchase_order_items (id, product_id, quantity, received_quantity, unit_price, discount_amount, line_total, purchase_order_id, tenant_id, company_id, created_at) VALUES ('l1', 'p1', 1, 0, 0.005, 0, 0.01, 'po1', 't1', 'c1', NOW()), ('l2', 'p2', 1, 0, 0.005, 0, 0.01, 'po1', 't1', 'c1', NOW())`,
