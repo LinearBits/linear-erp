@@ -62,6 +62,7 @@ func PluginSpec() entityplugin.Spec {
 			},
 		},
 		Provides: []pluginkit.Capability{plugincaps.CapVendorLookup},
+		Requires: []pluginkit.Capability{plugincaps.CapAuthorization},
 		// The bank details on a supplier: see entitypolicy.VendorBankFields.
 		Permissions: []entityplugin.PermissionSpec{{Resource: "vendorbank", Actions: []string{"view", "edit"}}},
 		Functions: []string{
