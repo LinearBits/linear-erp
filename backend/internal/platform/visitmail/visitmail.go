@@ -101,8 +101,28 @@ func (d Desk) stillWanted(ctx context.Context, message string, m mailqueue.Store
 	if message == msgCancellation {
 		return v.Cancelled && v.Email == m.To, nil
 	}
-	return v.Expected && v.Email == m.To && v.Start.After(d.now(ctx)) &&
-		strings.HasPrefix(m.DedupeKey+":", d.key(message, v)+":"), nil
+	if !v.Expected || !v.Start.After(d.now(ctx)) || !strings.HasPrefix(m.DedupeKey+":", d.key(message, v)+":") {
+		return false, nil
+	}
+	if v.Email != m.To && message == msgReminder {
+		return false, d.readdress(ctx, row, v)
+	}
+	return v.Email == m.To, nil
+}
+
+// readdress sends the reminder to the address the customer's record has now:
+// a booking without one of its own is not saved when that is corrected.
+func (d Desk) readdress(ctx context.Context, row map[string]any, v Visit) error {
+	if v.Email == "" {
+		return nil
+	}
+	mail, err := d.write(ctx, msgReminder, row, v)
+	if err != nil {
+		return err
+	}
+	mail.DedupeKey, mail.ExpiresAt = d.key(msgReminder, v, v.Email), v.Start
+	_, err = d.Deps.Mail.Enqueue(ctx, mail)
+	return err
 }
 
 // now is the ERP clock.

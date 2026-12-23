@@ -193,6 +193,23 @@ func TestAppointmentMailGoesToTheRightAddressOnly(t *testing.T) {
 	w.wantMails("candidate@example.com")
 }
 
+// A booking without an address of its own uses the customer record's, also when
+// that was corrected after the reminder was planned.
+func TestReminderFollowsTheCustomersCorrectedAddress(t *testing.T) {
+	w := bookingsWorld(t, true)
+	customer := uuid.NewString()
+	w.exec(`INSERT INTO customers (id, tenant_id, company_id, full_name, email) VALUES ($1, $2, $3, 'Omar', 'typo@example.com')`, customer, w.tenantID, w.companyID)
+	start := w.inDays(5, 12)
+	w.must(http.MethodPost, "/entities/Appointment", map[string]any{"name": "Repair", "customer_id": customer, "appointment_start": start.Format(time.RFC3339)})
+	w.wantMails("typo@example.com", "Your appointment on "+dayText(start))
+	w.exec(`UPDATE customers SET email = 'omar@example.com' WHERE id = $1`, customer)
+	w.now = start.Add(-23 * time.Hour)
+	for range 2 {
+		w.wantMails("omar@example.com", "Reminder: your appointment on "+dayText(start))
+	}
+	w.wantMails("typo@example.com", "Your appointment on "+dayText(start))
+}
+
 func TestReservationMailsFollowTheTable(t *testing.T) {
 	w := bookingsWorld(t, true)
 	at := w.inDays(2, 20)
