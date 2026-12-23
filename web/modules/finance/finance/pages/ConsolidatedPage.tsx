@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Building2 } from 'lucide-react';
+import { Building2Icon } from 'lucide-react';
 import { EmptyState } from '@linearbits/sdk/ui';
 import { currencyMinorUnits, formatDate, formatList, formatMoney } from '@erp/kit/format';
 import { callErpFunction } from '@erp-platform/api/client';
@@ -64,7 +64,7 @@ export default function ConsolidatedPage() {
 
   return (
     <ErpPage
-      icon={Building2}
+      icon={Building2Icon}
       eyebrow="Finance"
       title="Companies together"
       description="The profit and loss and the trial balance of your companies, side by side and added up."
@@ -96,7 +96,7 @@ export default function ConsolidatedPage() {
         ) : alone ? (
           <EmptyState
             className="py-8"
-            icon={<Building2 />}
+            icon={<Building2Icon />}
             title="Only one company to show"
             hint={
               data.unreadable > 0
@@ -150,7 +150,7 @@ export default function ConsolidatedPage() {
             ) : data.trial_balance.length === 0 ? (
               <EmptyState
                 className="py-8"
-                icon={<Building2 />}
+                icon={<Building2Icon />}
                 title="Nothing posted in this period"
                 hint="Choose a longer period to see the companies’ figures."
               />

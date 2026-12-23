@@ -1,5 +1,5 @@
 import { useRef, useState, type FormEvent } from 'react';
-import { Printer } from 'lucide-react';
+import { PrinterIcon } from 'lucide-react';
 import { Btn, Field, TextInput, useToast } from '@linearbits/sdk/ui';
 import { localIsoDay } from '@erp/kit/days';
 import { callErpFunction, getEntity } from '@erp-platform/api/client';
@@ -49,7 +49,7 @@ export function PrintCertificateSheet({
           </Btn>
           <Btn
             variant="primary"
-            icon={<Printer className="size-3.5" />}
+            icon={<PrinterIcon className="size-3.5" />}
             loading={record.loading && record.data === undefined}
             onClick={print}
           >

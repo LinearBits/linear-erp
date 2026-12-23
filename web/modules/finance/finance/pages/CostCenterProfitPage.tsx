@@ -1,6 +1,13 @@
 import { useMemo } from 'react';
 import { Link } from 'react-router-dom';
-import { HelpCircle, Network, Plus, SlidersHorizontal, TrendingUp, Wallet } from 'lucide-react';
+import {
+  HelpCircleIcon,
+  NetworkIcon,
+  PlusIcon,
+  SlidersHorizontalIcon,
+  TrendingUpIcon,
+  WalletIcon,
+} from 'lucide-react';
 import { areBackendCodesEnabled } from '@linearbits/sdk';
 import { chromeText, cn, EmptyState, focusRing } from '@linearbits/sdk/ui';
 import { erpModulePath } from '@erp/erpPaths';
@@ -83,7 +90,7 @@ export default function CostCenterProfitPage() {
       size="sm"
       variant="quiet"
       to={financePath('cost-centers', { new: '1' })}
-      icon={<Plus className="size-3.5" />}
+      icon={<PlusIcon className="size-3.5" />}
     >
       New cost center
     </ButtonLink>
@@ -91,7 +98,7 @@ export default function CostCenterProfitPage() {
 
   return (
     <ErpPage
-      icon={Network}
+      icon={NetworkIcon}
       eyebrow="Finance"
       title="Profit by cost center"
       description="What each branch, department and project earned and cost over a period, from posted journals."
@@ -113,7 +120,7 @@ export default function CostCenterProfitPage() {
               size="sm"
               variant="quiet"
               to={financePath('cost-center-defaults')}
-              icon={<SlidersHorizontal className="size-3.5" />}
+              icon={<SlidersHorizontalIcon className="size-3.5" />}
             >
               Where sales are booked
             </ButtonLink>
@@ -138,7 +145,7 @@ export default function CostCenterProfitPage() {
         ) : total && unassigned ? (
           <KpiRow label="Profit by cost center" busy={report.loading}>
             <StatTile
-              icon={Wallet}
+              icon={WalletIcon}
               label="Net profit"
               value={money(total.profit)}
               hint={rangeTitle(from, to)}
@@ -146,13 +153,13 @@ export default function CostCenterProfitPage() {
               to={financePath('profit-loss', { from, to })}
             />
             <StatTile
-              icon={TrendingUp}
+              icon={TrendingUpIcon}
               label="In a cost center"
               value={money(total.profit - unassigned.profit)}
               hint="Profit of every cost center together"
             />
             <StatTile
-              icon={HelpCircle}
+              icon={HelpCircleIcon}
               label="Unassigned"
               value={money(unassigned.profit)}
               hint={`${money(unassigned.revenue)} income, ${money(unassigned.costOfSales + unassigned.expenses)} costs`}
@@ -194,7 +201,7 @@ export default function CostCenterProfitPage() {
               ) : lines.length === 0 ? (
                 <EmptyState
                   className="py-8"
-                  icon={<Network />}
+                  icon={<NetworkIcon />}
                   title="No cost centers yet"
                   hint="Add one for each branch, department or project, then choose which warehouses and tills are booked to it."
                   action={newCenter || undefined}

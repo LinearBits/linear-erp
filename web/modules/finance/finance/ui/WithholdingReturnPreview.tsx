@@ -1,4 +1,4 @@
-import { FileSpreadsheet } from 'lucide-react';
+import { FileSpreadsheetIcon } from 'lucide-react';
 import { chromeText, cn, EmptyState } from '@linearbits/sdk/ui';
 import { isIsoDay } from '@erp/kit/days';
 import { countOf, formatMoney } from '@erp/kit/format';
@@ -34,7 +34,7 @@ export function WithholdingReturnPreview({
     return (
       <EmptyState
         className="py-8"
-        icon={<FileSpreadsheet />}
+        icon={<FileSpreadsheetIcon />}
         title="Pick a period"
         hint="The tax deducted in it shows here."
       />

@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Network } from 'lucide-react';
+import { NetworkIcon } from 'lucide-react';
 import { areBackendCodesEnabled } from '@linearbits/sdk';
 import { chromeText, cn, EmptyState, focusRing, useToast } from '@linearbits/sdk/ui';
 import { erpModulePath } from '@erp/erpPaths';
@@ -153,7 +153,7 @@ export default function CostCenterDefaultsPage() {
 
   return (
     <ErpPage
-      icon={Network}
+      icon={NetworkIcon}
       eyebrow="Finance"
       title="Where sales and stock are booked"
       description="Choose the branch, department or project each warehouse and till belongs to. It applies to what is posted from now on."
@@ -174,7 +174,7 @@ export default function CostCenterDefaultsPage() {
         ) : centers.length === 0 && defaults.data?.defaults?.length === 0 ? (
           <EmptyState
             className="py-8"
-            icon={<Network />}
+            icon={<NetworkIcon />}
             title="No cost centers yet"
             hint="Add one for each branch, department or project first."
             action={

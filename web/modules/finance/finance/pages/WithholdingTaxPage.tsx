@@ -1,6 +1,12 @@
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { FileCheck2, FileQuestion, Percent, ReceiptText, Sigma } from 'lucide-react';
+import {
+  FileCheck2Icon,
+  FileQuestionIcon,
+  PercentIcon,
+  ReceiptTextIcon,
+  SigmaIcon,
+} from 'lucide-react';
 import { Btn, Chip, chromeText, cn, focusRing } from '@linearbits/sdk/ui';
 import { dayMediumLabel } from '@erp/kit/days';
 import { countOf, currencyMinorUnits, formatCount, formatMoney } from '@erp/kit/format';
@@ -150,7 +156,7 @@ export default function WithholdingTaxPage() {
 
   return (
     <ErpPage
-      icon={ReceiptText}
+      icon={ReceiptTextIcon}
       eyebrow="Finance"
       title="Withholding tax"
       description="Tax kept back when a payment is made: what you deducted from suppliers and owe, and what customers deducted from you."
@@ -168,7 +174,7 @@ export default function WithholdingTaxPage() {
             size="sm"
             variant="quiet"
             to={financePath('withholding-types')}
-            icon={<Percent className="size-3.5" />}
+            icon={<PercentIcon className="size-3.5" />}
           >
             Rates
           </ButtonLink>
@@ -177,7 +183,7 @@ export default function WithholdingTaxPage() {
               size="sm"
               variant="quiet"
               to={financePath('tax-compliance', { type: 'withholding' })}
-              icon={<FileCheck2 className="size-3.5" />}
+              icon={<FileCheck2Icon className="size-3.5" />}
             >
               File and pay
             </ButtonLink>
@@ -208,14 +214,14 @@ export default function WithholdingTaxPage() {
         ) : data ? (
           <KpiRow label="Withholding tax" busy={report.loading}>
             <StatTile
-              icon={Sigma}
+              icon={SigmaIcon}
               label="Tax deducted"
               value={money(data.withheld)}
               hint={`On ${money(data.base)} before VAT, ${rangeTitle(from, to)}`}
             />
             {!fromSuppliers && (
               <StatTile
-                icon={FileQuestion}
+                icon={FileQuestionIcon}
                 label="Certificates to come"
                 value={formatCount(data.missing_certificates)}
                 tone={data.missing_certificates > 0 ? 'warn' : 'good'}
@@ -257,7 +263,7 @@ export default function WithholdingTaxPage() {
               loading={report.loading}
               failed={report.error !== null}
               empty={{
-                icon: <ReceiptText />,
+                icon: <ReceiptTextIcon />,
                 title: 'No tax deducted in this period',
                 hint: fromSuppliers
                   ? 'Add the rate under Rates, then choose it on the supplier or when you record their payment.'
