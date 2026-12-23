@@ -41,7 +41,7 @@ export function PortalSummaryStrip({
   if (loading) return <KpiStripSkeleton count={loyaltyOn ? 5 : 4} />;
   const loyaltyFailed = loyalty.error !== null && loyalty.data === undefined;
   return (
-    <KpiStrip label="Customer portal summary" busy={busy}>
+    <KpiStrip label="Customer summary" busy={busy}>
       <StatTile
         label="Total spent"
         value={known.spent ? formatMoneyMix(summary.spent, currency) : '—'}

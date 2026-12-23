@@ -4,8 +4,8 @@ import { chromeText, cn, EmptyState, Field, Skeleton } from '@linearbits/sdk/ui'
 import { pickRecordLabel } from '@erp/kit/entity';
 import { countOf, formatMoney } from '@erp/kit/format';
 import { listEntities } from '@erp-platform/api/client';
-import { useErpResource } from '@erp-platform/api/useErpResource';
-import { useErpCurrency } from '@erp/hooks/useErpSession';
+import { invalidateErpResources, useErpResource } from '@erp-platform/api/useErpResource';
+import { useErpCan, useErpCurrency } from '@erp/hooks/useErpSession';
 import { useQueryParam } from '@erp/hooks/useQueryParam';
 import { useScreenPref } from '@erp/hooks/useScreenPref';
 import { useAuth } from '@/platform/session/authContext';
@@ -16,6 +16,8 @@ import { RefPicker } from '@erp/components/RefPicker';
 import { RefreshButton } from '@erp/components/RefreshButton';
 import { Segments } from '@erp/components/Segments';
 import { LoadFailed, noMatchesEmpty } from '@erp/components/HubParts';
+import { CustomerPageSettings } from '../components/CustomerPageSettings';
+import { CustomerPageVisits } from '../components/CustomerPageVisits';
 import { PortalLoyalty } from '../components/PortalLoyalty';
 import { PortalSummaryStrip } from '../components/PortalSummaryStrip';
 import { PortalTable } from '../components/PortalTable';
@@ -28,6 +30,7 @@ import {
   ticketColumns,
 } from '../components/portalColumns';
 import { num, text } from '../lib/customer360';
+import { customerVisitsKey } from '../lib/customerPage';
 import { profilePath } from '../lib/format';
 import { formatMoneyMix, sumMoney } from '../lib/money';
 import {
@@ -54,14 +57,16 @@ const TOTAL_LABEL = cn(
 );
 
 /**
- * `/erp/customers/portal`: what a customer sees of their account (purchases,
- * orders, invoices, subscriptions, tickets, loyalty), previewed for one
- * customer or for the signed-in user's own customer record.
+ * `/erp/customers/portal`: the page a company's customers open without an
+ * account (`/erp/my/<link>`): its address and settings, the links sent to one
+ * customer, and what is on file for them. A signed-in customer sees their own
+ * record here.
  */
 export default function CustomerPortalPage() {
   const [idParam, setIdParam] = useQueryParam('id', '');
   const auth = useAuth();
   const currency = useErpCurrency();
+  const isStaff = useErpCan()('customers:edit');
   /** In `code` (a document's own currency), else the company currency. */
   const money = (value: number, code?: string) => formatMoney(value, code || currency);
 
@@ -193,13 +198,13 @@ export default function CustomerPortalPage() {
     <ErpPage
       icon={Globe}
       eyebrow="Customers"
-      title="Customer portal"
+      title="Customer page"
       description={
         customer
-          ? `Self-service summary for ${pickRecordLabel(customer)}${
+          ? `What is on file for ${pickRecordLabel(customer)}${
               text(customer['email']) ? ` (${text(customer['email'])})` : ''
             }.`
-          : 'Self-service customer portal: purchases, invoices, subscriptions, support tickets, and loyalty rewards.'
+          : 'Let customers see their own invoices, orders, points and support requests without an account.'
       }
       actions={
         <RefreshButton
@@ -219,8 +224,15 @@ export default function CustomerPortalPage() {
       }
     >
       <ErpStack>
+        {isStaff && (
+          <CustomerPageSettings
+            onChanged={() => {
+              if (customerId) invalidateErpResources(customerVisitsKey(customerId));
+            }}
+          />
+        )}
         <ErpToolbar
-          label="Portal customer"
+          label="Customer"
           align="end"
           start={
             <div className="w-full max-w-xs">
@@ -231,7 +243,7 @@ export default function CustomerPortalPage() {
                   label="Customer"
                   value={customerId}
                   onChange={(nextId) => setIdParam(nextId || null, { push: true })}
-                  placeholder="Preview a customer…"
+                  placeholder="Choose a customer…"
                   slashFocus
                 />
               </Field>
@@ -265,13 +277,21 @@ export default function CustomerPortalPage() {
               <EmptyState
                 className="py-10"
                 icon={<Globe />}
-                title="Select a customer to preview their portal"
-                hint="Use the customer picker above to view purchases, invoices, subscriptions, tickets, and loyalty rewards."
+                title="Choose a customer"
+                hint="Email them the link to their page, see when they opened it, and read what is on file for them."
               />
             </ErpSection>
           )
         ) : (
           <>
+            {isStaff && (
+              <CustomerPageVisits
+                key={customerId}
+                customerId={customerId}
+                name={pickRecordLabel(customer)}
+                email={text(customer['email'])}
+              />
+            )}
             <PortalSummaryStrip
               loading={summaryLoading}
               busy={sales.loading || orders.loading || invoices.loading || loyalty.loading}
@@ -284,14 +304,14 @@ export default function CustomerPortalPage() {
             />
 
             <ErpToolbar
-              label="Portal navigation"
+              label="What is on file"
               sticky
               start={
                 <Segments<PortalTab>
                   value={activeTab}
                   onChange={setTab}
                   options={tabs.map((option) => ({ ...option, count: tabCounts[option.value] }))}
-                  label="Customer portal sections"
+                  label="What is on file"
                 />
               }
             />

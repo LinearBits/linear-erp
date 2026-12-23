@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { PieChart, Sparkles, Tags, UserPlus, Users } from 'lucide-react';
+import { Globe, PieChart, Sparkles, Tags, UserPlus, Users } from 'lucide-react';
 import { chromeText, cn, EmptyState, Skeleton } from '@linearbits/sdk/ui';
 import { erpModulePath } from '@erp/erpPaths';
 import { dayMediumLabel, localIsoDay } from '@erp/kit/days';
@@ -155,12 +155,12 @@ export default function CustomersHubPage() {
                 ? [{ id: 'segments', label: 'Segments', icon: Sparkles, to: segmentsPath }]
                 : []),
               ...(groupsOn ? [{ id: 'groups', label: 'Groups', icon: Tags, to: groupsPath }] : []),
-              ...(can('customers:create')
+              ...(can('customers:edit')
                 ? [
                     {
                       id: 'portal',
-                      label: 'Customer portal',
-                      icon: UserPlus,
+                      label: 'Customer page',
+                      icon: Globe,
                       to: erpModulePath('customers', 'portal'),
                     },
                   ]

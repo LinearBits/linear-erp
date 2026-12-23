@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { ArrowRight, MailCheck, UserPlus } from 'lucide-react';
+import { ArrowRight, MailCheck, UserPlus, UserRound } from 'lucide-react';
 import { Btn, chromeText, cn, Notice, Skeleton, useToast } from '@linearbits/sdk/ui';
 import { useAuthOptional } from '@/platform/session/authContext';
 import { openAuthDialog } from '@/platform/session/authDialogStore';
@@ -290,16 +290,34 @@ export function AcceptInvitePage() {
 }
 
 /**
- * One LinearBits sign-up instead of a separate ERP password account. Without
- * `?company=` a signed-in visitor goes on to set up a workspace; with it, the
- * page explains that the business grants customer-portal access to the email.
+ * One LinearBits sign-up instead of a separate ERP password account, for
+ * somebody who sets up a workspace. A customer of a business (`?company=`)
+ * needs no account: the page says how they get to their own page instead.
  */
 export function PublicCustomerSignupPage() {
   const [params] = useSearchParams();
   const company = params.get('company')?.trim() ?? '';
+  return company ? <CustomerNeedsNoAccount /> : <OwnerSignup />;
+}
+
+function CustomerNeedsNoAccount() {
+  return (
+    <GuestAccessPanel icon={UserRound} label="Customers" title="You need no account">
+      <p className={cn(chromeText.sm, 'mt-4 text-ink2')}>
+        Ask the business for the address of its customer page. Type your email address there, and it
+        emails you a link to your own invoices, orders, purchases, points and support requests. The
+        link works once and opens your page for an hour.
+      </p>
+      <p className={cn(chromeText.sm, 'mt-3 text-ink2')}>
+        Not every business has such a page. They can also send you a link to a single invoice, order
+        or quotation.
+      </p>
+    </GuestAccessPanel>
+  );
+}
+
+function OwnerSignup() {
   const account = usePadAccountId();
-  const auth = useAuthOptional();
-  const email = auth?.profile?.email?.trim() ?? '';
   const navigate = useNavigate();
   const asked = useRef(false);
 
@@ -310,23 +328,17 @@ export function PublicCustomerSignupPage() {
   }, [account.loading, account.id]);
 
   useEffect(() => {
-    if (account.id && !company) void navigate(ERP_PATHS.onboarding, { replace: true });
-  }, [account.id, company, navigate]);
+    if (account.id) void navigate(ERP_PATHS.onboarding, { replace: true });
+  }, [account.id, navigate]);
 
   return (
-    <GuestAccessPanel
-      icon={UserPlus}
-      label={company ? 'Customer account' : 'Get started'}
-      title={company ? 'Create your customer account' : 'Create your LinearBits account'}
-    >
+    <GuestAccessPanel icon={UserPlus} label="Get started" title="Create your LinearBits account">
       <p className={cn(chromeText.sm, 'mt-4 text-ink2')}>
-        {company
-          ? 'One LinearBits account shows your invoices, order history, loyalty balance, and support tickets with this business.'
-          : 'One LinearBits account runs your business workspace, Learn, and Jobs with a single sign-in.'}
+        One LinearBits account runs your business workspace, Learn, and Jobs with a single sign-in.
       </p>
-      {account.loading ? (
+      {account.loading || account.id ? (
         <Skeleton className="mt-5 h-10 w-full" />
-      ) : !account.id ? (
+      ) : (
         <div className="mt-5 flex flex-wrap gap-2">
           <Btn
             variant="primary"
@@ -341,27 +353,6 @@ export function PublicCustomerSignupPage() {
             I already have an account
           </Btn>
         </div>
-      ) : company ? (
-        <div className="mt-5 space-y-4">
-          <Notice
-            badge="Signed in"
-            title={email ? `You are signed in as ${email}` : 'You are signed in to LinearBits'}
-            description="The business gives customers access to its portal. Ask them to add this email as a customer, and the portal appears under your workspaces."
-          />
-          <div className="flex flex-wrap gap-2">
-            <Link to={ERP_PATHS.workspaces} className={LINK_BUTTON_CLS}>
-              Open your workspaces <ArrowRight className="size-4" />
-            </Link>
-            <Link
-              to={ERP_PATHS.onboarding}
-              className="inline-flex items-center gap-2 rounded-[var(--radius)] border border-edge px-4 py-2 text-sm font-medium text-ink"
-            >
-              Set up your own business
-            </Link>
-          </div>
-        </div>
-      ) : (
-        <Skeleton className="mt-5 h-10 w-full" />
       )}
     </GuestAccessPanel>
   );

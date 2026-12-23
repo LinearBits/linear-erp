@@ -137,8 +137,8 @@ func (s *Service) SavePage(ctx context.Context, p SavePageRequest) (*PageSetting
 	return s.PageSettings(ctx)
 }
 
-// ReplaceLink gives the page a new address; the old one stops working at once.
-// Links that were emailed to customers stay.
+// ReplaceLink gives the page a new address; the old one stops working at once,
+// and with it the links in mails that name it. Visits that are going on stay.
 func (s *Service) ReplaceLink(ctx context.Context) (*PageSettings, error) {
 	scope := tenant.FromContext(ctx)
 	tag, err := db.Querier(ctx, s.deps.DB).Exec(ctx, `UPDATE customer_pages SET link_token = $3, updated_by_id = NULLIF($4, ''), updated_at = now()

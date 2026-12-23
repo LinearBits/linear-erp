@@ -86,7 +86,7 @@ export const PUBLIC_MODULES: PublicModuleDefinition[] = [
       "Use the customer's price list to prepare a quote, then carry the agreed prices through to the invoice.",
     screen: 'sales',
     relatedModuleIds: ['pos', 'loyalty', 'b2b'],
-    highlights: ['Quotes to orders', 'Tiered price lists', 'Order invoicing'],
+    highlights: ['Quotes to orders', 'Tiered price lists', 'Links for customers'],
     sections: [
       {
         title: 'Quotes and orders',
@@ -97,6 +97,16 @@ export const PUBLIC_MODULES: PublicModuleDefinition[] = [
         title: 'Customer pricing',
         description: 'Apply agreed prices, volume discounts, and approved pricing rules.',
         bullets: ['Customer price lists', 'Volume & tier pricing', 'Approved discount rules'],
+      },
+      {
+        title: 'For your customers, without an account',
+        description:
+          'Email a document with a link that opens it. A customer page shows one customer their own invoices, orders, purchases, points, and support requests.',
+        bullets: [
+          'Quotations accepted or declined online',
+          'Invoices that say how to pay you',
+          'A customer page opened by a one-time link',
+        ],
       },
     ],
   },

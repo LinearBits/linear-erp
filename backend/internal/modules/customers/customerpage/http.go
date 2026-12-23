@@ -78,7 +78,7 @@ func (s *Service) RegisterFunctions(registry *functions.Registry) {
 	const customers = "customer"
 	functions.RegisterTyped(registry, "getCustomerPage",
 		func(ctx context.Context, _ struct{}) (*PageSettings, error) { return s.PageSettings(ctx) },
-		functions.WithPermission(customers, plugincaps.ActionView), functions.WithReadOnly(), functions.WithWholeCompany())
+		functions.WithPermission(customers, plugincaps.ActionView), functions.WithReadOnly())
 	functions.RegisterTyped(registry, "saveCustomerPage", s.SavePage,
 		functions.WithPermission(customers, plugincaps.ActionConfigure), functions.WithWholeCompany())
 	functions.RegisterTyped(registry, "replaceCustomerPageLink",

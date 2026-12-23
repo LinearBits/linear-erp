@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { DownloadIcon, FileXIcon, PrinterIcon } from 'lucide-react';
+import { FileXIcon } from 'lucide-react';
 import {
   Btn,
   chromeText,
@@ -12,7 +12,6 @@ import {
 } from '@linearbits/sdk/ui';
 import { ErpApiError } from '@erp-platform/api/http';
 import { ErpFormError } from '@erp/components/ErpFormError';
-import { printElement } from '@erp/components/printFrame';
 import { ConfirmDialog } from '@erp/components/Sheet';
 import {
   answerQuotation,
@@ -22,10 +21,7 @@ import {
   type SharedDocument,
 } from '@erp/platform/sharedDocumentApi';
 import { CompanyPage, CompanyPanel, useCompanyPageTitle, usePageToken } from './CompanyPage';
-import { SharedDocumentPaper } from './SharedDocumentPaper';
-
-const said = (err: unknown, fallback: string) =>
-  err instanceof Error && err.message ? err.message : fallback;
+import { DocumentView, said } from './DocumentView';
 
 /** `/erp/shared#<token>`: one document, for whoever has its link. */
 export function SharedDocumentPage() {
@@ -106,51 +102,13 @@ function OpenDocument({
   readonly onChange: (doc: SharedDocument) => void;
   readonly onReload: () => void;
 }) {
-  const paper = useRef<HTMLElement>(null);
-  const [saving, setSaving] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const name = `${doc.title} ${doc.number}`;
-  const save = async () => {
-    setSaving(true);
-    setError(null);
-    try {
-      await downloadSharedPdf(token);
-    } catch (err) {
-      setError(said(err, 'The PDF was not downloaded. Please try again.'));
-    } finally {
-      setSaving(false);
-    }
-  };
   return (
-    <CompanyPage
-      wide
-      company={{ name: doc.seller.name }}
-      title={name}
-      actions={
-        <>
-          <Btn
-            variant="ghost"
-            loading={saving}
-            icon={<DownloadIcon aria-hidden="true" className="size-4" />}
-            onClick={() => void save()}
-          >
-            Download PDF
-          </Btn>
-          <Btn
-            variant="ghost"
-            icon={<PrinterIcon aria-hidden="true" className="size-4" />}
-            onClick={() => {
-              if (paper.current) printElement(paper.current, name);
-            }}
-          >
-            Print
-          </Btn>
-        </>
-      }
+    <DocumentView
+      doc={doc}
+      savePdf={() => downloadSharedPdf(token)}
+      problem={problem}
+      note={<QuotationNote doc={doc} />}
     >
-      {(error || problem) && <ErpFormError>{error ?? problem}</ErpFormError>}
-      <QuotationNote doc={doc} />
-      <SharedDocumentPaper ref={paper} document={doc} />
       {doc.quotation?.state === 'open' && (
         <AnswerForm token={token} doc={doc} onAnswered={onChange} onReload={onReload} />
       )}
@@ -163,7 +121,7 @@ function OpenDocument({
           )}. Anyone who has it can open this document.`}
         </p>
       )}
-    </CompanyPage>
+    </DocumentView>
   );
 }
 
