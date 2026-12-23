@@ -109,7 +109,7 @@ func ResolvePermission(
 	if len(res.Grants) == 0 {
 		return res, apperr.Forbidden("insufficient permissions for " + string(canonAction) + " on " + canonResource)
 	}
-	if forbiddenByARole(ctx, grants, canonResource, canonAction) {
+	if forbiddenByARole(ctx, grants, canonResource, canonAction) || forbiddenByARole(ctx, subject.person, canonResource, canonAction) {
 		res.Grants = nil
 		return res, apperr.Forbidden("ABAC restriction denied " + string(canonAction) + " on " + canonResource)
 	}

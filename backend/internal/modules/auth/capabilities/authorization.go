@@ -98,7 +98,10 @@ func (p *authorizationPort) actingContext(ctx context.Context, who tenant.Scope,
 	if till == "" {
 		till = plugincaps.CallRegister(ctx)
 	}
+	var person []tenant.RoleGrant
 	if till != "" {
+		all, _ := authrepo.EffectiveUserRoles(rows, who, time.Now().UTC())
+		person = authrepo.ResolveRoleIdentity(all, who.CompanyID).Grants()
 		rows = rowsAtRegister(ctx, who, till, rows)
 	}
 	effective, _ := authrepo.EffectiveUserRoles(rows, who, time.Now().UTC())
@@ -108,6 +111,9 @@ func (p *authorizationPort) actingContext(ctx context.Context, who tenant.Scope,
 	}
 	who.Role, who.RoleID, who.BaseRoleType = identity.RoleType, identity.RoleID, identity.BaseRoleType
 	who.Held = tenant.Held(identity.WarehouseIDs, identity.Others)
+	// A role that does not cover the till gives nothing there, but what it never
+	// allows stays refused.
+	who = who.Behind(person)
 	// The permission engine reads the role from the request's JWT claims before
 	// the tenant scope, so the caller's claims must be replaced too; otherwise
 	// the check silently evaluates the caller instead of userID.
@@ -120,6 +126,7 @@ func (p *authorizationPort) actingContext(ctx context.Context, who tenant.Scope,
 		BaseRoleType: who.BaseRoleType,
 		WarehouseIDs: identity.WarehouseIDs,
 		OtherRoles:   identity.Others,
+		Person:       person,
 	}
 	return context.WithValue(tenant.WithScope(ctx, who), platformauth.ClaimsContextKey, claims), true
 }
