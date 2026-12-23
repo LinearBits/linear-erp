@@ -39,9 +39,9 @@ type Use struct {
 type WorkspaceUse struct {
 	// Plan is the plan's name, "" for a workspace on no plan.
 	Plan      string `json:"plan"`
-	People    Use  `json:"people"`
-	Companies Use  `json:"companies"`
-	Tills     *Use `json:"tills,omitempty"`
+	People    Use    `json:"people"`
+	Companies Use    `json:"companies"`
+	Tills     *Use   `json:"tills,omitempty"`
 }
 
 // limitsOf reads the name and limits of the workspace's plan. A plan taken off
