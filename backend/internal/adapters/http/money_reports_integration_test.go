@@ -153,3 +153,25 @@ func TestReportsAgreeOnGoodsSoldInEveryWay(t *testing.T) {
 	f.voidInvoice(first["invoice_id"])
 	check("all but the schedule voided")
 }
+
+// An invoice is overdue from the day after it is due, on the shop's landing
+// page as on the collections worklist.
+func TestInvoiceDueTodayIsNotOverdueAnywhere(t *testing.T) {
+	b := newFinanceBooks(t, permissiveIntegrationAuthPort{})
+	documents := finrepo.NewDocumentsPort(b.db)
+	zone, err := time.LoadLocation("Pacific/Honolulu")
+	b.must("zone", err)
+	today := time.Now().In(zone)
+	b.exec(b.ctx, `UPDATE companies SET timezone = 'Pacific/Honolulu' WHERE id = $1`, b.companyID)
+	customer := b.create("Customer", m{"full_name": "Prompt"})
+	midnight := time.Date(today.Year(), today.Month(), today.Day(), 0, 0, 0, 0, zone)
+	for due, overdue := range map[any]int64{
+		today.Format(time.DateOnly): 0, today.AddDate(0, 0, -1).Format(time.DateOnly): 1,
+		midnight.UTC().Format(time.RFC3339): 0, midnight.Add(-time.Second).UTC().Format(time.RFC3339): 1,
+	} {
+		id := b.issue(today.AddDate(0, 0, -5).Format(time.DateOnly), 100, m{"invoice_type": "sales", "customer_id": customer, "due_at": due})
+		open, err := documents.OpenSalesInvoices(b.ctx, b.tenantID, b.companyID, plugincaps.RowScope{"id": id})
+		b.must("open invoices", err)
+		require.Equal(t, []int64{1, overdue}, []int64{open.Count, open.Overdue}, "due %s", due)
+	}
+}

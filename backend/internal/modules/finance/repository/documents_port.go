@@ -11,6 +11,7 @@ import (
 	"github.com/shopspring/decimal"
 
 	"github.com/LinearBits/linear-erp/internal/adapters/repository/postgres"
+	"github.com/LinearBits/linear-erp/internal/pkg/companyday"
 	"github.com/LinearBits/linear-erp/internal/pkg/invoicekind"
 	"github.com/LinearBits/linear-erp/internal/platform/db"
 	"github.com/LinearBits/linear-erp/internal/platform/logging"
@@ -143,10 +144,11 @@ func (p *DocumentsPort) TenderRevenue(ctx context.Context, tenantID, companyID s
 }
 
 // OpenSalesInvoices implements plugincaps.FinanceDocumentsPort: a foreign
-// invoice owes its balance at the rate it was posted with.
+// invoice owes its balance at the rate it was posted with, and an invoice is
+// overdue from the company's day after the one it is due on.
 func (p *DocumentsPort) OpenSalesInvoices(ctx context.Context, tenantID, companyID string, scope plugincaps.RowScope) (plugincaps.OpenInvoiceSummary, error) {
 	var out plugincaps.OpenInvoiceSummary
-	scopeSQL, scopeArgs, err := scope.SQLPredicates("i", 3)
+	scopeSQL, scopeArgs, err := scope.SQLPredicates("i", 5)
 	if err != nil {
 		return out, err
 	}
@@ -154,10 +156,17 @@ func (p *DocumentsPort) OpenSalesInvoices(ctx context.Context, tenantID, company
 		return out, nil
 	}
 	ctx = postgres.ReadQueryCtx(ctx, p.pool)
+	var timezone string
+	if err := postgres.Querier(ctx, p.pool).QueryRow(ctx, `SELECT COALESCE(timezone, '') FROM companies WHERE tenant_id = $1 AND id = $2`,
+		tenantID, companyID).Scan(&timezone); err != nil && !errors.Is(err, pgx.ErrNoRows) {
+		return out, logging.LogInfraErrorAndReturn(ctx, "finance.documents.open_invoices_failed", "finance.repository.DocumentsPort.OpenSalesInvoices", "company", err)
+	}
+	loc := companyday.LocationNamed(timezone)
+	today := companyday.Date(time.Now(), loc)
 	err = postgres.Querier(ctx, p.pool).QueryRow(ctx, `
 		SELECT COUNT(*),
 			COALESCE(SUM(owed), 0)::float8,
-			COUNT(*) FILTER (WHERE due_at IS NOT NULL AND due_at < now())
+			COUNT(*) FILTER (WHERE due_at < CASE WHEN (due_at AT TIME ZONE 'UTC')::time = '00:00' THEN $3::timestamptz ELSE $4::timestamptz END)
 		FROM (
 			SELECT i.due_at,
 				COALESCE(i.balance_due, COALESCE(i.total, 0) - COALESCE(i.amount_paid, 0))
@@ -168,7 +177,7 @@ func (p *DocumentsPort) OpenSalesInvoices(ctx context.Context, tenantID, company
 				AND `+invoicekind.SQLIs("i.invoice_type", invoicekind.Sales)+scopeSQL+`
 		) o
 		WHERE owed > 0
-	`, append([]any{tenantID, companyID}, scopeArgs...)...).Scan(&out.Count, &out.Amount, &out.Overdue)
+	`, append([]any{tenantID, companyID, today, time.Date(today.Year(), today.Month(), today.Day(), 0, 0, 0, 0, loc)}, scopeArgs...)...).Scan(&out.Count, &out.Amount, &out.Overdue)
 	if err != nil {
 		return out, logging.LogInfraErrorAndReturn(ctx, "finance.documents.open_invoices_failed", "finance.repository.DocumentsPort.OpenSalesInvoices", "query", err)
 	}
