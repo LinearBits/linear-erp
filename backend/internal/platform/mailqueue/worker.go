@@ -179,6 +179,7 @@ func (q *Queue) deliver(ctx context.Context, m claimed) {
 		}
 	}
 	messageID, err := q.mailer.SendMessage(ctx, m.message)
+	var refusal *email.Refusal
 	switch {
 	case err == nil:
 		logging.L(ctx).Info("mailqueue.sent", log...)
@@ -186,6 +187,9 @@ func (q *Queue) deliver(ctx context.Context, m claimed) {
 	case ctx.Err() != nil:
 		// Shutting down: the lease runs out and the next worker sends it under
 		// the same idempotency key.
+	case errors.As(err, &refusal):
+		logging.L(ctx).Warn("mailqueue.not_allowed", append(log, logging.ErrorAttr(err))...)
+		q.postpone(ctx, m, *refusal)
 	case email.IsPermanent(err):
 		logging.L(ctx).Warn("mailqueue.refused", append(log, logging.ErrorAttr(err))...)
 		q.settle(ctx, m, Outcome{Status: StatusFailed, Reason: reasonRefused}, "")
@@ -210,6 +214,21 @@ func (q *Queue) retryLater(ctx context.Context, m claimed, reason string) {
 		WHERE id = $1 AND status = 'sending' AND claimed_at = $2`,
 		m.ID, m.claimedAt, now.Add(retryDelays[m.Attempts-1]), reason); err != nil {
 		logging.LogInfraFailure(ctx, "mailqueue.requeue_failed", "mailqueue.Queue.retryLater", "update", err)
+	}
+}
+
+// postpone queues the mail for when it is allowed to leave, which costs it no
+// attempt, or fails it when that is never or too late.
+func (q *Queue) postpone(ctx context.Context, m claimed, refusal email.Refusal) {
+	if refusal.Again.IsZero() || refusal.Again.After(m.expiresAt) {
+		q.settle(ctx, m, Outcome{Status: StatusFailed, Reason: refusal.Reason}, "")
+		return
+	}
+	if _, err := q.pool.Exec(ctx, `UPDATE `+Table+`
+		SET status = 'queued', send_at = $3, error = $4, attempts = attempts - 1, claimed_at = NULL, updated_at = now()
+		WHERE id = $1 AND status = 'sending' AND claimed_at = $2`,
+		m.ID, m.claimedAt, refusal.Again, refusal.Reason); err != nil {
+		logging.LogInfraFailure(ctx, "mailqueue.requeue_failed", "mailqueue.Queue.postpone", "update", err)
 	}
 }
 

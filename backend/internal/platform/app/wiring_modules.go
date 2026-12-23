@@ -27,6 +27,7 @@ import (
 	platformhttp "github.com/LinearBits/linear-erp/internal/platform/http"
 	"github.com/LinearBits/linear-erp/internal/platform/http/ratelimit"
 	"github.com/LinearBits/linear-erp/internal/platform/logging"
+	"github.com/LinearBits/linear-erp/internal/platform/mailallowance"
 	"github.com/LinearBits/linear-erp/internal/platform/mailqueue"
 	"github.com/LinearBits/linear-erp/internal/platform/pluginkit"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant/erpsecurity"
@@ -89,7 +90,7 @@ func wireModuleServicesWithOptions(
 	wireSetupAdminTenantGuard(dbPool)
 
 	companyMail := companymail.New(cfg, rwPool, auditWriter)
-	emailSvc.WithOwnServers(companyMail)
+	emailSvc.WithOwnServers(companyMail).WithSharedRules(mailallowance.New(rwPool, cfg.WorkspaceMailDailyLimit), cfg.MailReservedSenderNames)
 
 	// Initialize the service registry for capability-based dependency injection.
 	// This allows modules to resolve cross-module dependencies at runtime without

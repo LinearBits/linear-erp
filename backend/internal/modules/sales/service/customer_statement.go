@@ -124,7 +124,7 @@ func (s *DefaultService) emailCustomerStatement(ctx context.Context, req EmailSa
 			slog.String("customer_id", req.ID), logging.ErrorAttr(err))
 	}
 	if len(reached) == 0 {
-		return nil, apperr.Internal("email delivery failed", err)
+		return nil, email.DeliveryFailed(err)
 	}
 	out := &EmailSalesDocumentResponse{Status: "sent", Number: st.From + ".." + st.To, DocumentStatus: "sent"}
 	out.addressed(addresses, reached, func(to string) string {

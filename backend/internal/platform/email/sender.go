@@ -35,6 +35,9 @@ type Service struct {
 	sender   deliverer
 	renderer *Renderer
 	company  OwnServers
+
+	allowance Allowance
+	reserved  []reservedName
 }
 
 // OwnServers finds the mail server a company sends through instead of the
@@ -147,16 +150,18 @@ func (s *Service) SendRaw(ctx context.Context, to, subject, htmlBody string) err
 		)
 		return nil
 	}
-	ctx, cancel := withSendTimeout(ctx)
-	defer cancel()
-	return s.sender.Send(ctx, to, subject, htmlBody)
+	return s.throughShared(ctx, Message{To: []string{to}}, func() error {
+		ctx, cancel := withSendTimeout(ctx)
+		defer cancel()
+		return s.sender.Send(ctx, to, subject, htmlBody)
+	})
 }
 
 // SendMessage sends a full message (several recipients, cc/bcc, reply-to, text
 // and HTML bodies, attachments) and returns the provider's message id. It
 // returns ErrNotConfigured when no delivery backend is configured, so a caller
 // can tell "sent" from "skipped".
-func (s *Service) SendMessage(ctx context.Context, message Message) (string, error) {
+func (s *Service) SendMessage(ctx context.Context, message Message) (messageID string, err error) {
 	if id, used, err := s.throughOwn(ctx, message); used || err != nil {
 		return id, err
 	}
@@ -170,9 +175,13 @@ func (s *Service) SendMessage(ctx context.Context, message Message) (string, err
 	if !ok {
 		return "", errors.New("email: the configured deliverer cannot send structured messages")
 	}
-	ctx, cancel := withSendTimeout(ctx)
-	defer cancel()
-	return sender.SendMessage(ctx, message)
+	err = s.throughShared(ctx, message, func() (err error) {
+		ctx, cancel := withSendTimeout(ctx)
+		defer cancel()
+		messageID, err = sender.SendMessage(ctx, message)
+		return err
+	})
+	return messageID, err
 }
 
 // SendAsCompany sends an HTML email, with its files, to one recipient in the
@@ -187,6 +196,9 @@ func (s *Service) SendAsCompany(ctx context.Context, message Message) error {
 		whole = external.sendMessage != nil
 	}
 	if !whole && len(message.To) == 1 {
+		if err := s.checkName(message.FromName); err != nil {
+			return err
+		}
 		return s.SendRaw(ctx, message.To[0], message.Subject, message.HTML)
 	}
 	_, err := s.SendMessage(ctx, message)

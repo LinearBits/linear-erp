@@ -178,6 +178,12 @@ type Config struct {
 	SMTPFrom     string
 	ResendAPIKey string
 
+	// WorkspaceMailDailyLimit is how many mails a workspace may send in a day
+	// from the installation's address; 0 is no limit.
+	WorkspaceMailDailyLimit int
+	// MailReservedSenderNames are names a workspace may not send under from it.
+	MailReservedSenderNames []string
+
 	// ErrorTypeBaseURL prefixes the RFC 7807 problem `type` URI of API errors.
 	ErrorTypeBaseURL string
 

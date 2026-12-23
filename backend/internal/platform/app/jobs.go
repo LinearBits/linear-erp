@@ -2,6 +2,7 @@ package app
 
 import (
 	"context"
+	"errors"
 	"time"
 
 	"github.com/LinearBits/linear-erp/internal/adapters/outbox"
@@ -11,6 +12,7 @@ import (
 	dbpkg "github.com/LinearBits/linear-erp/internal/platform/db"
 	platformemail "github.com/LinearBits/linear-erp/internal/platform/email"
 	"github.com/LinearBits/linear-erp/internal/platform/jobs"
+	"github.com/LinearBits/linear-erp/internal/platform/mailallowance"
 	"github.com/LinearBits/linear-erp/internal/platform/mailqueue"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
 	"github.com/LinearBits/linear-erp/internal/platform/pluginkit"
@@ -71,7 +73,10 @@ func startBackgroundJobs(
 	retentionHooks = append(retentionHooks, jobs.RetentionHook{
 		Name: "outbound-emails",
 		Run: func(ctx context.Context, pool dbpkg.Pool) error {
-			return mailqueue.PurgeSettled(ctx, pool, time.Now(), outboundEmailRetention)
+			return errors.Join(
+				mailqueue.PurgeSettled(ctx, pool, time.Now(), outboundEmailRetention),
+				mailallowance.Purge(ctx, pool, time.Now(), outboundEmailRetention),
+			)
 		},
 	})
 

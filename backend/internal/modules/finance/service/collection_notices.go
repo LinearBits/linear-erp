@@ -338,7 +338,7 @@ func (s *DefaultService) deliverNotice(ctx context.Context, company *collectionC
 			slog.Int("addresses", len(addresses)), slog.Int("reached", len(reached)), logging.ErrorAttr(sendErr))
 	}
 	if len(reached) == 0 {
-		return nil, apperr.Internal("email delivery failed", sendErr)
+		return nil, email.DeliveryFailed(sendErr)
 	}
 	sentAt := time.Now()
 	notice.SentAt = &sentAt

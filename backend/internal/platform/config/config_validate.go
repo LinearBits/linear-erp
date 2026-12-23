@@ -83,6 +83,7 @@ func (c Config) validateCommonConstraints() error {
 		{"FILE_RETENTION_DAYS", c.FileRetentionDays},
 		{"SOFT_DELETE_RETENTION_DAYS", c.SoftDeleteRetentionDays},
 		{"BACKUP_RETENTION_DAYS", c.BackupRetentionDays},
+		{"WORKSPACE_MAIL_DAILY_LIMIT", c.WorkspaceMailDailyLimit},
 	}
 	for _, check := range nonNegativeInts {
 		if check.val < 0 {

@@ -211,7 +211,7 @@ func (s *DefaultService) sendDocumentEmail(ctx context.Context, letter *document
 		logging.InfraEvent(ctx, slog.LevelError, "sales.document.email_failed",
 			slog.String("document", letter.kind.title), slog.String("id", letter.id()),
 			slog.Int("addresses", len(letter.to)), slog.Int("reached", len(reached)), logging.ErrorAttr(err))
-		err = apperr.Internal("email delivery failed", err)
+		err = email.DeliveryFailed(err)
 	}
 	if len(reached) > 0 && letter.kind.entity == "Invoice" {
 		s.keepSentInvoice(context.WithoutCancel(ctx), letter.id(), pdf)

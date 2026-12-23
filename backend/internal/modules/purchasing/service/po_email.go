@@ -149,7 +149,7 @@ func (s *DomainService) emailLockedOrder(ctx context.Context, po map[string]any,
 		Subject: "Purchase order " + number + " from " + conv.AsString(company["name"]), HTML: html, Attachments: []email.Attachment{pdf.Attachment()},
 	}); err != nil {
 		logging.InfraEvent(ctx, slog.LevelError, "purchasing.po.email_failed", slog.String("id", id), logging.ErrorAttr(err))
-		return nil, apperr.Internal("email delivery failed", err)
+		return nil, email.DeliveryFailed(err)
 	}
 	raw := map[string]any{}
 	if stored, ok := po["raw_payload"].(map[string]any); ok {
