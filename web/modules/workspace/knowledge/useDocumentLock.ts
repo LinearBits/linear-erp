@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { announce } from '@linearbits/sdk/ui';
 import { callErpFunction } from '@erp-platform/api/client';
 

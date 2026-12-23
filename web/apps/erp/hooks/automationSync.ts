@@ -115,8 +115,9 @@ export function broadcastAutomationChange(kind: AutomationChangeKind, id?: strin
 }
 
 /**
- * Invalidates cached automation catalogs when rules, decision tables,
- * workflows, edge functions, or modules change in this tab, another tab, or
+ * Opens an authenticated fetch SSE stream for automation catalog changes from
+ * another backend replica.
+ */
 function startAutomationEventStream(
   selection: { readonly tenantId: string; readonly companyId?: string | undefined },
   onEvent: (ev: AutomationChangeEvent) => void,
@@ -186,6 +187,8 @@ function startAutomationEventStream(
 }
 
 /**
+ * Invalidates cached automation catalogs when rules, decision tables,
+ * workflows, edge functions, or modules change in this tab, another tab, or
  * another backend replica (via authenticated fetch SSE).
  */
 export function useAutomationChangeSync(onEvent?: (ev: AutomationChangeEvent) => void): void {

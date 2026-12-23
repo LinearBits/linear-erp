@@ -10,7 +10,7 @@ import {
 import { useQuery } from '@tanstack/react-query';
 import { XIcon } from 'lucide-react';
 import { useAppRuntime } from '@/lib/runtime/RuntimeContext';
-import type { PageSizeId, ResolvedLabel, SheetConfig } from '../../types';
+import type { PageSizeId, SheetConfig } from '../../types';
 import { getLabelSize } from '../../catalog/sizes';
 import { useModalDialog } from '../../hooks/useModalDialog';
 import { useFontsVersion } from '../../hooks/useFontsVersion';

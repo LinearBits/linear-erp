@@ -1,5 +1,5 @@
 import { countLabel as plural } from '@/lib/utils/plural';
-import type { LabelElement, LabelNodeShape, Product } from '../types';
+import type { LabelNodeShape, Product } from '../types';
 import { isoDay, isPastIsoDay } from './dates';
 import { containsArabic } from './fonts';
 import { chargedPrice, unitPrice } from './pricing';

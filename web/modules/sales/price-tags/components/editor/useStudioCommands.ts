@@ -39,7 +39,7 @@ import {
   selectSameBlocker,
   selectSameInDesign,
   selectSameSummary,
-  type EditingSelection,
+  type SelectionTarget as EditingSelection,
 } from './selectionCommands';
 import {
   arrangeCommands,

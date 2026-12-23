@@ -147,7 +147,7 @@ export default function PosTerminalPage() {
             hostInfo: await hostPromise,
             verified,
             offlineTill: null as PairedTerminal | null,
-            offlineKnown: [] as CashierRow[],
+            offlineKnown: [] as readonly TerminalCashier[],
             error: null as string | null,
           };
         } catch (err) {

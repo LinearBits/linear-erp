@@ -6,7 +6,7 @@ import type { ProjectSettings } from '../types';
 import type { CustomTemplate } from '../templates/customTemplates';
 import type { LabelTemplate, TemplateTheme } from '@linearbits/label-templates';
 import type { TemplateGalleryDensity } from '../templates/templatePreferences';
-import type { GalleryFilter, GalleryFilterCounts } from './galleryState';
+import type { GalleryFilter } from './galleryState';
 import { CardBoundary } from '../components/app/RegionBoundary';
 import { CustomTemplateCard, TemplateCard } from './GalleryCards';
 import { GalleryEmptyResults } from './GalleryEmptyResults';
@@ -25,7 +25,7 @@ export interface TemplateGalleryResultsProps {
   gridId: string;
   density: TemplateGalleryDensity;
   tabStopKey: string | null;
-  previewBox: { width: number; height: number; max: number };
+  previewBox: { width: number; height: number };
   visibleCustom: CustomTemplate[];
   hasCustomTemplates: boolean;
   filtered: LabelTemplate[];
@@ -34,7 +34,7 @@ export interface TemplateGalleryResultsProps {
   poppedId: string | null;
   deletingId: string | null;
   settings: ProjectSettings;
-  counts: GalleryFilterCounts;
+  counts: Record<GalleryFilter, number>;
   suggestions: readonly string[];
   themeFor(template: LabelTemplate): TemplateTheme;
   setGridElement(el: HTMLDivElement | null): void;

@@ -55,7 +55,9 @@ function watchPairingLink(
       .then(
         (next) => {
           if (!active) return;
-          onStatus(next);
+          if (next === 'pending' || next === 'claimed' || next === 'expired') {
+            onStatus(next);
+          }
           if (next !== 'pending') window.clearInterval(poll);
           if (next === 'claimed') onPaired();
         },
