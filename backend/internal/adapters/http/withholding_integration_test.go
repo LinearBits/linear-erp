@@ -387,3 +387,40 @@ func TestRefundOfAReceiptWithWithholding(t *testing.T) {
 		b.wantBalance("voided", code, "", 0)
 	}
 }
+
+// A payment still waiting to be posted whose amount is corrected deducts the
+// tax of the corrected amount: the form changes the amount alone.
+func TestCorrectedPendingPaymentDeductsTheTaxOfItsAmount(t *testing.T) {
+	b := newFinanceBooks(t, permissiveIntegrationAuthPort{})
+	kind := b.withholdingKind("supplier", 10, 0)
+	supplier := b.create("Vendor", map[string]any{"name": "Withheld Supplier", "withholding_type_id": kind})
+	bill := b.issue("2025-01-10", 1000, map[string]any{"invoice_type": "purchase", "supplier_id": supplier})
+	pending := b.mustPay(map[string]any{
+		"payment_type": "disbursement", "amount": 570, "reference_type": "invoice", "reference_id": bill, "paid_at": "2025-01-20",
+		"withholding_type_id": kind, "withholding_base": 500, "withholding_amount": 50, "status": "pending",
+	})
+	id := crud.Stringify(pending["id"])
+	for amountPaid, tax := range map[float64]float64{1140: 100, 285: 25} {
+		_, err := b.fin.Payments().Update(b.ctx, id, map[string]any{"amount": amountPaid})
+		b.must("correct the amount", err)
+		row := b.get("Payment", id)
+		require.Equal(t, []float64{tax, tax * 10}, []float64{amount(row, "withholding_amount"), amount(row, "withholding_base")}, "paying %v", amountPaid)
+	}
+	_, err := b.fin.Payments().Update(b.ctx, id, map[string]any{"amount": 114, "withholding_base": 100, "withholding_amount": 9})
+	b.must("say the tax", err)
+	require.EqualValues(t, 9, amount(b.get("Payment", id), "withholding_amount"), "the tax a person says is kept")
+	_, err = b.fin.Payments().Update(b.ctx, id, map[string]any{"withholding_type_id": b.withholdingKind("supplier", 3, 0), "withholding_rate": 50})
+	b.must("another type", err)
+	row := b.get("Payment", id)
+	require.Equal(t, []float64{3, 100, 3}, []float64{amount(row, "withholding_amount"), amount(row, "withholding_base"), amount(row, "withholding_rate")})
+	_, err = b.fin.Payments().Update(b.ctx, id, map[string]any{"amount": 114, "reference_number": "TRX-1"})
+	b.must("same amount", err)
+	require.EqualValues(t, 3, amount(b.get("Payment", id), "withholding_amount"))
+	_, err = b.fin.Payments().Update(b.ctx, id, map[string]any{"status": "completed"})
+	b.must("post", err)
+	b.wantBalance("posted", "2220", "", -3)
+	b.wantBalance("posted", "1010", "", -111)
+	_, err = b.fin.Payments().Update(b.ctx, id, map[string]any{"withholding_rate": 50})
+	b.must("the rate is the type's", err)
+	require.EqualValues(t, 3, amount(b.get("Payment", id), "withholding_rate"))
+}
