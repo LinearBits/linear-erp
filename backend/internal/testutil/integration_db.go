@@ -64,6 +64,10 @@ func newIntegrationPool(ctx context.Context, dsn string) (*pgxpool.Pool, error) 
 		return nil, err
 	}
 	db.ApplyDefaultRuntimeParams(cfg.ConnConfig.RuntimeParams, 0)
+	// Inside a transaction the app's own pool answers on that transaction; this
+	// plain one takes another connection. The default is one per processor, which
+	// a few callers at once can use up while they wait for each other.
+	cfg.MaxConns = max(cfg.MaxConns, 20)
 	return pgxpool.NewWithConfig(ctx, cfg)
 }
 
