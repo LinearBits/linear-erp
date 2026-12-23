@@ -68,7 +68,7 @@ const (
 	ErrCodeNotImplemented            = apperr.ErrCodeNotImplemented
 	ErrCodeBadRequest                = apperr.ErrCodeBadRequest
 	ErrCodePanic                     = apperr.ErrCodePanic
-	ErrCodeMethodNotAllowed            = apperr.ErrCodeMethodNotAllowed
+	ErrCodeMethodNotAllowed          = apperr.ErrCodeMethodNotAllowed
 	ErrCodeUnsupportedMediaType      = apperr.ErrCodeUnsupportedMediaType
 )
 
