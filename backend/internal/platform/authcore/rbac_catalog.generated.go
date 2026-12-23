@@ -173,6 +173,8 @@ var generatedResourceAliases = map[string]string{
 	"rmarequest":             "rmarequests",
 	"roles":                  "role",
 	"sales":                  "sale",
+	"sales_deliveries":       "salesdelivery",
+	"sales_delivery":         "salesdelivery",
 	"sales_order":            "salesorder",
 	"sales_orders":           "salesorder",
 	"salesorder":             "salesorder",
