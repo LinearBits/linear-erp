@@ -199,6 +199,20 @@ describe('ApprovalsInboxPage', () => {
     expect(decideCall).toHaveBeenCalledWith('endApprovalStandIn', { id: 's1' });
   });
 
+  it('lets the only administrator decide their own request, and tells anybody else why not', () => {
+    const own = { ...request('a', 'expense'), raw_payload: { requester_ids: ['me'] } };
+    waitingItems = [own];
+    const { unmount } = renderInbox('/erp/operations/inbox');
+    expect(screen.queryByRole('button', { name: 'Approve' })).toBeNull();
+    expect(screen.getByText(/somebody else has to decide/)).toBeTruthy();
+    unmount();
+
+    waitingItems = [{ ...own, can_self_approve: true }];
+    renderInbox('/erp/operations/inbox');
+    expect(screen.getByRole('button', { name: 'Approve' })).toBeTruthy();
+    expect(screen.queryByText(/somebody else has to decide/)).toBeNull();
+  });
+
   it('shows a failed waiting read as the compact row in place of the figures', () => {
     failing.add(WAITING);
     renderInbox('/erp/operations/inbox?box=decided');

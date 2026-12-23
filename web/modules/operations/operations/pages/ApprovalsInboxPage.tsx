@@ -243,6 +243,7 @@ export default function ApprovalsInboxPage() {
       compact={compact}
       review={review}
       canDecide={canDecide && !notTheirs.has(request.id)}
+      forSomebodyElse={canDecide && notTheirs.has(request.id)}
       decidesFor={stands.data?.people.find((p) => p.id === request.decidesFor)?.name}
       rejecting={rejection?.id === request.id}
       reason={rejection?.id === request.id ? rejection.reason : ''}

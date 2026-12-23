@@ -84,6 +84,46 @@ func (s *approvalWorkflowService) ListData(ctx context.Context, filters map[stri
 	return rows, s.markDecidable(ctx, rows...)
 }
 
+// ListWithCursor is List a page at a time, by id.
+func (s *approvalWorkflowService) ListWithCursor(ctx context.Context, filters map[string]any, limit int32, cursor string) ([]map[string]any, int64, int64, error) {
+	rows, total, remaining, err := s.CompositeService.ListWithCursor(ctx, filters, limit, cursor)
+	if err != nil {
+		return rows, total, remaining, err
+	}
+	return rows, total, remaining, s.markDecidable(ctx, rows...)
+}
+
+// Search returns the requests found, marked like List's.
+func (s *approvalWorkflowService) Search(ctx context.Context, query string, limit int) ([]map[string]any, error) {
+	rows, err := s.CompositeService.Search(ctx, query, limit)
+	if err != nil {
+		return rows, err
+	}
+	return rows, s.markDecidable(ctx, rows...)
+}
+
+// SearchPage is Search a page at a time.
+func (s *approvalWorkflowService) SearchPage(ctx context.Context, query string, limit, offset int) ([]map[string]any, int64, error) {
+	rows, total, err := s.CompositeService.SearchPage(ctx, query, limit, offset)
+	if err != nil {
+		return rows, total, err
+	}
+	return rows, total, s.markDecidable(ctx, rows...)
+}
+
+// QueryPage is the sorted, searched or grouped list, which the inbox reads.
+func (s *approvalWorkflowService) QueryPage(ctx context.Context, params plugincaps.QueryPageParams) (plugincaps.QueryPageResult, error) {
+	page, err := s.CompositeService.QueryPage(ctx, params)
+	if err != nil {
+		return page, err
+	}
+	rows := slices.Clone(page.Items)
+	for _, group := range page.Groups {
+		rows = append(rows, group...)
+	}
+	return page, s.markDecidable(ctx, rows...)
+}
+
 // Get returns the request, marked like List's.
 func (s *approvalWorkflowService) Get(ctx context.Context, id string) (map[string]any, error) {
 	row, err := s.CompositeService.Get(ctx, id)

@@ -15,6 +15,8 @@ const FIELDS = [
   'approvals',
   'required_approvers',
   'raw_payload',
+  'can_self_approve',
+  'decides_for',
   'created_at',
   'updated_at',
 ];

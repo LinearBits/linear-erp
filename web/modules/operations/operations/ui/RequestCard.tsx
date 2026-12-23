@@ -32,6 +32,7 @@ export function RequestCard({
   compact,
   review = false,
   canDecide,
+  forSomebodyElse,
   decidesFor,
   rejecting,
   reason,
@@ -50,6 +51,8 @@ export function RequestCard({
   readonly compact: boolean;
   readonly review?: boolean;
   readonly canDecide: boolean;
+  /** The viewer decides requests, but sent this one or approved this stage of it. */
+  readonly forSomebodyElse: boolean;
   /** Whom the viewer would decide it for, by name, when they stand in. */
   readonly decidesFor?: string | undefined;
   readonly rejecting: boolean;
@@ -143,6 +146,11 @@ export function RequestCard({
         <p className={cn(chromeText.xs, 'text-ink2')}>
           <span className="text-ink3">{`Stage ${lastReason.stage} said: `}</span>
           {lastReason.reason}
+        </p>
+      )}
+      {forSomebodyElse && request.status === 'pending' && (
+        <p className={cn(chromeText.xs, 'text-ink2')}>
+          You sent this or already approved it, so somebody else has to decide.
         </p>
       )}
       {canDecide && request.status === 'pending' && request.decidesFor && (
