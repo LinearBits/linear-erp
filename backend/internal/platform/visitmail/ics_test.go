@@ -33,12 +33,12 @@ func TestCalendarFileEscapesAndFolds(t *testing.T) {
 }
 
 func TestLinkLikeNamesAreNotRepeated(t *testing.T) {
-	for _, name := range []string{"Win at evil.example", "www.evil.io", "a@b", "http://x", "<b>x"} {
+	for _, name := range []string{"Win at evil.example", "www.evil.io", "a@b", "http://x", "<b>x", "Забери приз.рф", "www。evil。com", "evil．com", "You won, call 0100 555 0199", "اتصل ٠١٠٠٥٥٥٠١٩٩"} {
 		if !linkLike.MatchString(name) {
 			t.Errorf("%q would be mailed", name)
 		}
 	}
-	for _, name := range []string{"Mona", "J. R. Smith", "O'Neil-Haddad", "منى"} {
+	for _, name := range []string{"Mona", "J. R. Smith", "O'Neil-Haddad", "منى", "د.أحمد", "Louis XIV", "Table 12"} {
 		if linkLike.MatchString(name) {
 			t.Errorf("%q is a name", name)
 		}

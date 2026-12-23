@@ -267,10 +267,11 @@ func (d Desk) remind(ctx context.Context, row map[string]any, v Visit, before ti
 	return err
 }
 
-// linkLike is a name that a mail reader would turn into a link. A stranger on
-// the booking page types both the name and the address, so such a name is not
-// repeated: the company's mail must not carry somebody's advertisement.
-var linkLike = regexp.MustCompile(`(?i)[/\\<>@]|\.[a-z]{2,}`)
+// linkLike is a name that a mail reader would turn into a link, in any script,
+// or that carries a telephone number. A stranger on the booking page types both
+// the name and the address, so such a name is not repeated: the company's mail
+// must not carry somebody's advertisement.
+var linkLike = regexp.MustCompile(`(?i)[/\\<>@]|\.[a-z]{2,}|[\p{L}\p{N}]{2,}[.。．｡]\p{L}{2,}|(?:\p{Nd}[\s().+-]*){6,}`)
 
 func (d Desk) write(ctx context.Context, message string, row map[string]any, v Visit) (mailqueue.Mail, error) {
 	company, err := mailqueue.LoadCompany(ctx, d.Deps.CRUD, tenant.FromContext(ctx).CompanyID)
