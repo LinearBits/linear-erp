@@ -165,12 +165,12 @@ func depositRefusal(d *depositDocument, left float64) string {
 		return "A deposit is taken once the customer accepts the quotation."
 	case d.status == salesOrderCancelled:
 		return "This sales order is cancelled."
+	case left <= 0:
+		return "Nothing is left to pay."
 	case d.status == salesOrderInvoiced:
 		return "This sales order is fully invoiced. Receive the payment on its invoice."
 	case d.currency != d.base:
 		return fmt.Sprintf("Deposits are taken in %s. This quotation is in %s.", d.base, d.currency)
-	case left <= 0:
-		return "Nothing is left to pay."
 	}
 	return ""
 }
