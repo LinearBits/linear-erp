@@ -168,7 +168,7 @@ func (s *ImportService) Create(ctx context.Context, in NewImport) (ImportRun, er
 	if err := checkMatching(entity, in.OnMatch, in.MatchField); err != nil {
 		return ImportRun{}, err
 	}
-	if err := s.may(ctx, entity, in.OnMatch); err != nil {
+	if err := s.may(ctx, entity, in.OnMatch, in.MatchField); err != nil {
 		return ImportRun{}, err
 	}
 	scope := tenant.FromContext(ctx)
@@ -210,7 +210,7 @@ func checkMatching(entity, onMatch, field string) error {
 }
 
 // may refuses a caller who could not do by hand what the import does.
-func (s *ImportService) may(ctx context.Context, entity, onMatch string) error {
+func (s *ImportService) may(ctx context.Context, entity, onMatch, matchField string) error {
 	if s.pluginEnabled != nil {
 		if owner := ownerOf(entity); owner != "" {
 			on, err := s.pluginEnabled(ctx, tenant.FromContext(ctx).TenantID, owner)
@@ -224,6 +224,12 @@ func (s *ImportService) may(ctx context.Context, entity, onMatch string) error {
 	}
 	if err := entityaccess.Authorize(ctx, s.authz, entity, plugincaps.ActionCreate); err != nil {
 		return err
+	}
+	if onMatch != matchAdd {
+		// Which lines are already there tells what the field holds.
+		if _, shown := s.access.Readable(ctx, entity, map[string]any{matchField: ""})[matchField]; !shown {
+			return apperr.Forbidden("your role does not show the column that tells which records are already there")
+		}
 	}
 	if onMatch == matchUpdate {
 		return entityaccess.Authorize(ctx, s.authz, entity, plugincaps.ActionEdit)
@@ -349,7 +355,7 @@ func (s *ImportService) lockOwn(ctx context.Context, id string) (ImportRun, erro
 	if run.startedBy != tenant.FromContext(ctx).UserID {
 		return run, apperr.NotFound("ImportHistory", id)
 	}
-	return run, s.may(ctx, run.Entity, run.OnMatch)
+	return run, s.may(ctx, run.Entity, run.OnMatch, run.MatchField)
 }
 
 func (s *ImportService) counts(ctx context.Context, id string) (ImportCounts, error) {

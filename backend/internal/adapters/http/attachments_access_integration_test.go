@@ -10,36 +10,45 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5/pgxpool"
 
 	platformauth "github.com/LinearBits/linear-erp/internal/platform/authcore"
 	"github.com/LinearBits/linear-erp/internal/testutil"
 )
 
-// customRole is a role of the tenant's own, built on the employee role, with
-// grants ("resource:action") on top and fields hidden; the caller holds it.
-func (f *attachmentsFixture) customRole(ctx context.Context, user, fields string, grants ...string) fileCaller {
-	f.t.Helper()
-	pool := testutil.OpenIntegrationPool(f.t, ctx)
+// seedCustomRole adds a role of the tenant's own, built on the employee role,
+// with grants ("resource:action") on top and fields hidden, and returns its id.
+func seedCustomRole(ctx context.Context, t *testing.T, pool *pgxpool.Pool, tenantID, fields string, grants ...string) string {
+	t.Helper()
 	policies, custom := platformauth.GetRolePolicyLoaderForInvalidation(), platformauth.GetCustomRoleLoaderForInvalidation()
 	platformauth.SetRolePolicyLoader(platformauth.NewRolePolicyLoader(platformauth.NewPoolDBTX(pool)))
 	platformauth.SetCustomRoleLoader(platformauth.NewCustomRoleLoader(platformauth.NewPoolDBTX(pool)))
-	f.t.Cleanup(func() {
+	t.Cleanup(func() {
 		platformauth.SetRolePolicyLoader(policies)
 		platformauth.SetCustomRoleLoader(custom)
 	})
 	id := uuid.NewString()
 	if _, err := pool.Exec(ctx, `INSERT INTO roles (id, tenant_id, name, base_role_type, is_system_role, data_scope, field_permissions)
-		VALUES ($1, $2, $1, 'employee', false, '{"type":"company"}', $3)`, id, f.tenantID, fields); err != nil {
-		f.t.Fatal(err)
+		VALUES ($1, $2, $1, 'employee', false, '{"type":"company"}', $3)`, id, tenantID, fields); err != nil {
+		t.Fatal(err)
 	}
 	for _, grant := range grants {
 		resource, action, _ := strings.Cut(grant, ":")
 		if _, err := pool.Exec(ctx, `INSERT INTO role_permissions (id, tenant_id, role_id, resource, action, granted) VALUES ($1, $2, $3, $4, $5, true)`,
-			uuid.NewString(), f.tenantID, id, resource, action); err != nil {
-			f.t.Fatal(err)
+			uuid.NewString(), tenantID, id, resource, action); err != nil {
+			t.Fatal(err)
 		}
 	}
-	return fileCaller{tenantID: f.tenantID, company: f.company, user: user, role: "employee", roleID: id}
+	return id
+}
+
+// customRole is a caller who holds a role of the tenant's own.
+func (f *attachmentsFixture) customRole(ctx context.Context, user, fields string, grants ...string) fileCaller {
+	f.t.Helper()
+	return fileCaller{
+		tenantID: f.tenantID, company: f.company, user: user, role: "employee",
+		roleID: seedCustomRole(ctx, f.t, testutil.OpenIntegrationPool(f.t, ctx), f.tenantID, fields, grants...),
+	}
 }
 
 // The rules on a record's files hold however its type is spelled.

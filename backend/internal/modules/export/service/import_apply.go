@@ -156,9 +156,13 @@ func (s *ImportService) update(ctx context.Context, run ImportRun, row *importRo
 	if err != nil {
 		return err
 	}
+	// A field the caller does not see is written whatever it holds: left out
+	// when it says the same, it would tell which guess is right.
+	shown := s.access.Readable(ctx, run.Entity, existing)
 	patch := map[string]any{}
 	for field, value := range s.access.Writable(ctx, run.Entity, maps.Clone(row.data), plugincaps.ActionEdit) {
-		if current, known := existing[field]; known && !sameValue(current, value) {
+		current, known := existing[field]
+		if _, seen := shown[field]; known && (!seen || !sameValue(current, value)) {
 			patch[field] = value
 		}
 	}
