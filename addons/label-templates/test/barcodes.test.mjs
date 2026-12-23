@@ -36,6 +36,11 @@ describe('the ported barcode encoder', () => {
     assert.equal(encodeBarcode('ABC123', 'CODE128').bits.length, 11 * 9 + 2);
     assert.equal(encodeBarcode('12345678', 'CODE128').bits.length, 11 * 7 + 2);
     assert.equal(encodeBarcode('AB123456', 'CODE128').bits.length, 11 * 9 + 2);
+    assert.equal(encodeBarcode('AB-12', 'CODE39').text, 'AB-12');
+    assert.match(encodeBarcode('ab-12', 'CODE39').bits, /^[01]+$/);
+    assert.equal(encodeBarcode('10012345678902', 'ITF14').text, '10012345678902');
+    assert.equal(encodeBarcode('1001234567890', 'ITF14').text, '10012345678902');
+    assert.match(encodeBarcode('10012345678902', 'ITF14').bits, /^1010[01]+1101$/);
   });
 
   it('refuses the values the app refuses, with its reason', () => {
@@ -44,6 +49,9 @@ describe('the ported barcode encoder', () => {
     assert.throws(() => encodeBarcode('40063813339XY', 'EAN13'), /digits only/);
     assert.throws(() => encodeBarcode('', 'EAN8'), /empty/);
     assert.throws(() => encodeBarcode('café', 'CODE128'), /printable ASCII/);
+    assert.throws(() => encodeBarcode('', 'CODE39'), /empty/);
+    assert.throws(() => encodeBarcode('AB_12', 'CODE39'), /not encodable/);
+    assert.throws(() => encodeBarcode('10012345678900', 'ITF14'), /check digit is wrong/);
   });
 });
 

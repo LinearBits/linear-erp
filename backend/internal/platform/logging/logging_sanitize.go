@@ -20,10 +20,6 @@ func sanitizeAttrNoTrim(attr slog.Attr) slog.Attr {
 
 func sanitizeAttrInternal(attr slog.Attr, truncate bool) slog.Attr {
 	attr.Value = attr.Value.Resolve()
-	if shouldDropAttr(strings.ToLower(attr.Key)) {
-		// Empty key tells slog to omit this attribute from output.
-		return slog.Attr{}
-	}
 	if shouldRedact(attr.Key) {
 		return slog.String(attr.Key, "[redacted]")
 	}
@@ -97,10 +93,6 @@ func sanitizeComposite(v any, depth int, truncate bool) (any, bool) {
 		return sanitizeValue(generic, depth, truncate), true
 	}
 	return nil, false
-}
-
-func shouldDropAttr(key string) bool {
-	return false
 }
 
 func sanitizeMap(in map[string]any, depth int, truncate bool) map[string]any {
