@@ -105,7 +105,7 @@ func testErasure(t *testing.T, ctx context.Context, db *filledDatabase) {
 		putFile(t, cfg.FileUploadDir, "workspace-exports/"+tenantID+"/"+uuid.NewString()+".zip")
 	}
 	for tenantID, name := range map[string]string{gone: "gone", restored: "restored", recent: "recent", held: "held"} {
-		_, _, err := service.Delete(ctx, tenantID, name, "")
+		_, _, err := service.Delete(ctx, tenantID, name, rowID(db, tenantID, "users", 0))
 		require.NoError(t, err)
 		if tenantID == recent {
 			continue

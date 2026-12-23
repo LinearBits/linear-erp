@@ -10,6 +10,7 @@ import (
 	"github.com/LinearBits/linear-erp/internal/platform/logging"
 	"github.com/LinearBits/linear-erp/internal/platform/pluginkit"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
+	"github.com/LinearBits/linear-erp/internal/platform/workspacedata"
 )
 
 type workspaceCompanyQuery struct {
@@ -111,7 +112,7 @@ const (
 	// workspaceCanBeRestored: its owner can still bring it back.
 	workspaceCanBeRestored = `t.deleted_at IS NOT NULL AND EXISTS (
 			SELECT 1 FROM workspace_deletions d
-			 WHERE d.tenant_id = t.id AND d.status = 'deleted' AND d.erase_after > now())`
+			 WHERE d.tenant_id = t.id AND d.status = 'deleted' AND d.erase_after > now() AND ` + workspacedata.DeletedByMemberSQL + `)`
 )
 
 // accountsInWorkspaces is workspaceAccounts for the workspaces that match
