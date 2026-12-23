@@ -103,6 +103,15 @@ func BranchLimit(ctx context.Context, port AuthorizationPort, resource, action s
 	return nil, false
 }
 
+// StrictBranchLimit is like BranchLimit, except it fails closed (no branches,
+// limited=true) when port is nil or does not implement RoleRecordScope.
+func StrictBranchLimit(ctx context.Context, port AuthorizationPort, resource, action string) (warehouseIDs []string, limited bool) {
+	if scoped, ok := port.(RoleRecordScope); ok && scoped != nil {
+		return scoped.BranchLimit(ctx, resource, action)
+	}
+	return nil, true
+}
+
 // RoleRecordFilters narrows filters through port; a port without the extension
 // leaves them.
 func RoleRecordFilters(ctx context.Context, port AuthorizationPort, entity string, filters map[string]any) map[string]any {

@@ -163,7 +163,7 @@ func (p *authorizationProxy) BranchLimit(ctx context.Context, resource, action s
 		logAuthorizationResolveFailure(ctx, "authorizationProxy.BranchLimit", err)
 		return nil, true
 	}
-	return plugincaps.BranchLimit(ctx, port, resource, action)
+	return plugincaps.StrictBranchLimit(ctx, port, resource, action)
 }
 
 func (p *authorizationProxy) RoleRecordFilters(ctx context.Context, entity string, filters map[string]any) map[string]any {

@@ -136,8 +136,9 @@ func (s *Service) List(ctx context.Context, req ListRequest) (*OrderList, error)
 			return nil, err
 		}
 		branches = []string{branch}
-	} else if ids, limited := plugincaps.BranchLimit(ctx, s.auth, pluginID, plugincaps.ActionView); limited {
-		branches = append([]string{}, ids...)
+	} else if ids, limited := plugincaps.StrictBranchLimit(ctx, s.auth, pluginID, plugincaps.ActionView); limited {
+		branches = make([]string, len(ids))
+		copy(branches, ids)
 	}
 	page, err := s.companyPage(ctx, false)
 	if err != nil {

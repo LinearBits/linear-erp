@@ -46,7 +46,7 @@ func (s *DefaultService) FindTillOrders(ctx context.Context, req types.FindTillO
 	filter := repository.TillOrdersFilter{
 		Query: strings.TrimSpace(req.Query), CustomerID: strings.TrimSpace(req.CustomerID), Layaways: req.Layaways, Limit: tillOrdersPage + 1,
 	}
-	filter.Branches, filter.Limited = plugincaps.BranchLimit(ctx, s.auth, "pos", plugincaps.ActionAccess)
+	filter.Branches, filter.Limited = plugincaps.StrictBranchLimit(ctx, s.auth, "pos", plugincaps.ActionAccess)
 	if filter.Query != "" {
 		customers, err := s.customerLookup.SearchCustomers(ctx, filter.Query, tillOrdersPage)
 		if err != nil {
