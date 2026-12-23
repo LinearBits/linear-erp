@@ -84,6 +84,7 @@ var tableOwners = map[string]string{
 	"document_sequences":                           "system",
 	"event_outbox":                                 "system",
 	"http_idempotency_keys":                        "system",
+	"import_rows":                                  "export",
 	"job_runs":                                     "system",
 	"audit_logs_archive":                           "system",
 	"event_outbox_dead":                            "system",

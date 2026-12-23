@@ -8,6 +8,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"github.com/LinearBits/linear-erp/internal/platform/db"
 	"github.com/LinearBits/linear-erp/internal/platform/entitystore"
 	"github.com/LinearBits/linear-erp/internal/platform/logging"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
@@ -227,15 +228,31 @@ func (w *AsyncWriter) persist(ctx context.Context, entry Entry) {
 		}
 	}
 
-	if ok := w.sink.Submit(WorkItem{
-		Payload:   payload,
-		TenantID:  entry.TenantID,
-		CompanyID: entry.CompanyID,
-		UserID:    entry.UserID,
-		RequestID: entry.RequestID,
-	}); !ok {
-		logSubmitDrop(ctx, entry.EntityType, w.sink.Stats())
+	submit := func() {
+		if ok := w.sink.Submit(WorkItem{
+			Payload:   payload,
+			TenantID:  entry.TenantID,
+			CompanyID: entry.CompanyID,
+			UserID:    entry.UserID,
+			RequestID: entry.RequestID,
+		}); !ok {
+			logSubmitDrop(ctx, entry.EntityType, w.sink.Stats())
+		}
 	}
+	if ctx.Value(onlyCommittedKey{}) != nil && db.AfterCommit(ctx, submit) {
+		return
+	}
+	submit()
+}
+
+type onlyCommittedKey struct{}
+
+// OnlyCommitted returns a context whose entries are written once the
+// transaction they belong to has committed. An entry is normally written when
+// the change is made, so one for a change that is rolled back stays: a caller
+// that tries a change to see whether it would work needs this.
+func OnlyCommitted(ctx context.Context) context.Context {
+	return context.WithValue(ctx, onlyCommittedKey{}, true)
 }
 
 // hasRequiredAuditScope returns true when the entry carries enough scope to be

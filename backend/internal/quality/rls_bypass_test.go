@@ -31,6 +31,7 @@ var bypassContextPackages = map[string]string{
 	"internal/platform/app":           "setup-admin tenant claim check",
 	"internal/platform/authcore":      "status of tenantless accounts",
 	"internal/platform/jobs":          "retention, archival and cleanup sweeps",
+	"internal/modules/export/service": "imports to run or undo, and rows whose time to be undone is over, across workspaces",
 	"internal/platform/personaldata":  "erasures with something left to do, across workspaces",
 	"internal/platform/workspacedata": "deleted workspaces, copies made in the background, download links",
 	// Lookups keyed by a credential before any tenant is known.
