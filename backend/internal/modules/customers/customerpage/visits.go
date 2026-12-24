@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
 
 	"github.com/LinearBits/linear-erp/internal/pkg/conv"
 	"github.com/LinearBits/linear-erp/internal/platform/db"
@@ -60,7 +61,9 @@ type Opened struct {
 }
 
 // Open trades the token of an emailed link for a visit. The link is used up by
-// one statement, so of two at the same moment one gets in.
+// one statement, so of two at the same moment one gets in. Under repeatable
+// read a concurrent update fails with 40001, which answers the same not-found
+// error as an already-used link instead of leaking a 429 busy response.
 func (s *Service) Open(ctx context.Context, token, ip, device string) (*Opened, error) {
 	if !publicpage.IsSecret(token) {
 		return nil, errNoLink
@@ -85,12 +88,20 @@ func (s *Service) Open(ctx context.Context, token, ip, device string) (*Opened, 
 		WHERE tenant_id = $1 AND company_id = $2 AND id = $3 AND opened_at IS NULL AND ended_at IS NULL AND link_expires_at > $4`,
 		scope.TenantID, scope.CompanyID, id, now, ip, device, hash, out.EndsAt)
 	if err != nil {
+		if isConcurrentLinkUse(err) {
+			return nil, errNoLink
+		}
 		return nil, fmt.Errorf("open a link to the customer page: %w", err)
 	}
 	if tag.RowsAffected() == 0 {
 		return nil, errNoLink
 	}
 	return out, nil
+}
+
+func isConcurrentLinkUse(err error) bool {
+	var pgErr *pgconn.PgError
+	return errors.As(err, &pgErr) && pgErr.Code == "40001"
 }
 
 // inside resolves the token of a visit to the company and the customer it is

@@ -95,16 +95,19 @@ func withGatedZenDeadline(gate chan struct{}, onDone func(), eval func() (map[st
 	}
 	done := make(chan zenOutcome, 1)
 	safe.GoFunc("logic.zen.evaluate", func() {
+		var res zenOutcome
+		// LIFO order: recover panic, release slots, run cleanup, and only then
+		// deliver the result so callers never see stale slots or unfinished cleanup.
+		defer func() { done <- res }()
 		defer finish()
 		defer release()
 		defer func() { <-zenSlots }()
 		defer func() {
 			if r := recover(); r != nil {
-				done <- zenOutcome{err: fmt.Errorf("decision engine failed: %v", r)}
+				res = zenOutcome{err: fmt.Errorf("decision engine failed: %v", r)}
 			}
 		}()
-		out, err := eval()
-		done <- zenOutcome{out: out, err: err}
+		res.out, res.err = eval()
 	})
 	select {
 	case res := <-done:
