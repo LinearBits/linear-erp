@@ -5,7 +5,7 @@ import { dayMediumLabel } from '@erp/kit/days';
 import { countOf, formatDate, formatMoney } from '@erp/kit/format';
 import { DataTable, type DataTableColumn } from '@erp/components/DataTable';
 import { ErpSection, ErpStack } from '@erp/components/PageKit';
-import { Sheet } from '@erp/components/Sheet';
+import { Sheet, SheetCancel } from '@erp/components/Sheet';
 import { financePath, journalPath, trialBalancePath } from '../lib/links';
 import type { OpeningBalances, OpeningDocument, OpeningLine } from '../lib/openingBalances';
 import { Notice } from './Notice';
@@ -134,14 +134,14 @@ export function ReverseOpeningSheet({
   return (
     <Sheet
       open
-      onClose={busy ? () => undefined : onClose}
+      onClose={onClose}
+      dirty={reason.trim() !== ''}
+      busy={busy}
       title="Take the opening balances back"
       subtitle={`Dated ${dayMediumLabel(set.cutover_date.slice(0, 10))}`}
       footer={
         <>
-          <Btn variant="quiet" disabled={busy} onClick={onClose}>
-            Cancel
-          </Btn>
+          <SheetCancel />
           <Btn
             variant="danger"
             loading={busy}

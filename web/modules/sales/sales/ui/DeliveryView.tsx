@@ -20,6 +20,7 @@ import { StatusChip } from '@erp/components/CommerceBlocks';
 import { RecordAutomationsButton } from '@erp/components/EntityAutomations';
 import { ErpPage } from '@erp/components/ErpPage';
 import { LoadFailed } from '@erp/components/HubParts';
+import { RecordLoadFailed } from '@erp/components/RecordLoadFailed';
 import { ErpColumns, SplitView } from '@erp/components/PageKit';
 import { PanelBoundary } from '@erp/components/PanelBoundary';
 import { usePageKeys } from '@erp/components/pageKeys';
@@ -135,10 +136,10 @@ function DeliveryScreen({ id }: { readonly id: string }) {
     return (
       <ErpPage icon={TruckIcon} eyebrow="Sales" title="Delivery">
         {read.error ? (
-          <LoadFailed
-            title="Could not load this delivery."
-            error={read.error}
-            onRetry={read.reload}
+          <RecordLoadFailed
+            noun="delivery"
+            record={read}
+            back={{ to: erpModulePath('sales', 'deliveries'), label: 'All deliveries' }}
           />
         ) : (
           <ErpColumns

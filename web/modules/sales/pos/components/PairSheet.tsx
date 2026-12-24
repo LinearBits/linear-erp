@@ -14,7 +14,7 @@ import { pickRecordLabel } from '@erp/kit/entity';
 import { CopyButton } from '@erp/components/CopyButton';
 import { ErpFormError } from '@erp/components/ErpFormError';
 import { QrSvg } from '@erp/components/QrSvg';
-import { Sheet } from '@erp/components/Sheet';
+import { Sheet, SheetCancel } from '@erp/components/Sheet';
 import { revokePairingCode } from '../lib/posApi';
 import {
   formatPairingCode,
@@ -191,14 +191,14 @@ export function PairSheet({
   return (
     <Sheet
       open
-      onClose={busy ? () => undefined : onClose}
+      onClose={onClose}
+      dirty={link === null && label.trim() !== ''}
+      busy={busy}
       title="Pair a terminal"
       subtitle="Choose numeric code, scannable QR link, or NFC tap payload"
       footer={
         <>
-          <Btn variant="quiet" onClick={onClose} disabled={busy}>
-            Close
-          </Btn>
+          <SheetCancel>Close</SheetCancel>
           {live ? (
             <Btn variant="danger" onClick={() => void revoke()} loading={busy}>
               Revoke

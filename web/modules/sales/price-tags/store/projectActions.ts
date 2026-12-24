@@ -1,5 +1,6 @@
 import type { ProjectDoc } from '../types';
 import { cleanName as cleanProjectName, duplicateName } from '../lib/names';
+import { requestConfirm } from '@/lib/chrome/confirmDialogStore';
 import { subscribeAccountSession } from '@/lib/session/accountSession';
 import { subscribeKey, writeJson } from '../lib/storage';
 import { makeMeta } from './defaults';
@@ -21,18 +22,14 @@ import { docFromState, useProjectStore } from './projectStore';
 // Projects and designs name their copies the same way.
 export { cleanProjectName, duplicateName };
 
-const SAVE_FAILED_SWITCH_MESSAGE =
-  "Couldn't save the current project — storage may be full. Switch anyway and lose unsaved changes?";
-const SAVE_FAILED_NEW_MESSAGE =
-  "Couldn't save the current project — storage may be full. Start a new project anyway and lose unsaved changes?";
-const CONFIRM_NEW_MESSAGE = 'Start a new project? The current one stays saved in this browser.';
-
-function ask(message: string): boolean {
-  try {
-    return typeof window.confirm === 'function' ? window.confirm(message) : false;
-  } catch {
-    return false;
-  }
+/** Asks before the open project, which storage refused to save, is replaced. */
+export function confirmLosingUnsaved(confirmLabel: string): Promise<boolean> {
+  return requestConfirm({
+    title: "Couldn't save the current project",
+    body: 'Browser storage may be full. If you go on, its unsaved changes are lost.',
+    confirmLabel,
+    cancelLabel: 'Keep editing',
+  });
 }
 
 function saveCurrent(): boolean {
@@ -63,25 +60,34 @@ export function currentProjectId(): string {
  * Saves the open project, then loads `id`. If the save fails the user must
  * confirm losing unsaved work. False when cancelled or `id` is missing.
  */
-export function openProjectById(id: string): boolean {
+export async function openProjectById(id: string): Promise<boolean> {
   if (id === currentProjectId()) return true;
   const target = loadProject(id);
   if (!target) return false;
-  if (!saveCurrent() && !ask(SAVE_FAILED_SWITCH_MESSAGE)) return false;
+  if (!saveCurrent() && !(await confirmLosingUnsaved('Switch anyway'))) return false;
   useProjectStore.getState().loadDoc(target);
   return true;
 }
 
-export function startNewProject(options?: {
+export async function startNewProject(options?: {
   sample?: boolean | undefined;
   name?: string | undefined;
   confirm?: boolean | undefined;
-}): boolean {
+}): Promise<boolean> {
   const state = useProjectStore.getState();
-  if (options?.confirm && state.nodes.length > 0 && !ask(CONFIRM_NEW_MESSAGE)) {
+  if (
+    options?.confirm &&
+    state.nodes.length > 0 &&
+    !(await requestConfirm({
+      title: 'Start a new project?',
+      body: 'The current one stays saved in this browser.',
+      confirmLabel: 'Start new project',
+      tone: 'primary',
+    }))
+  ) {
     return false;
   }
-  if (!saveCurrent() && !ask(SAVE_FAILED_NEW_MESSAGE)) return false;
+  if (!saveCurrent() && !(await confirmLosingUnsaved('Start new anyway'))) return false;
   const name = options?.name ? cleanProjectName(options.name) : '';
   useProjectStore.getState().newProject({
     sample: options?.sample,

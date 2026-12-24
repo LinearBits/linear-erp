@@ -4,6 +4,7 @@ import { dayMediumLabel } from '@erp/kit/days';
 import { countOf } from '@erp/kit/format';
 import { callErpFunction, createEntity } from '@erp-platform/api/client';
 import { invalidateErpResources } from '@erp-platform/api/useErpResource';
+import { useEdited } from '@erp/hooks/useEdited';
 import { focusFirstInvalid } from '@erp/components/ErpFormError';
 import { ErpGrid, ErpStack } from '@erp/components/PageKit';
 import { linesForMatch, matchTotals, ruleText } from '../lib/bankMatch';
@@ -14,12 +15,18 @@ import { PostToAccountSelect, useBankChargesAccount } from './PostToAccountSelec
 /** Lines past this many are found by searching. */
 const SHOWN = 60;
 
+export interface SheetFormState {
+  readonly submit: string;
+  readonly busy: boolean;
+  readonly dirty: boolean;
+}
+
 export interface SheetFormProps {
   readonly formId: string;
   readonly decimals: number;
   readonly money: (value: number) => string;
-  /** The label of the sheet's submit button and whether it is saving. */
-  readonly onState: (state: { readonly submit: string; readonly busy: boolean }) => void;
+  /** What the sheet around the form needs: its submit label, and whether it saves or holds edits. */
+  readonly onState: (state: SheetFormState) => void;
   readonly onSaved: () => void;
 }
 
@@ -51,6 +58,7 @@ export function MatchLinesForm({
   const [accountError, setAccountError] = useState(false);
   const [remember, setRemember] = useState(false);
   const [text, setText] = useState(() => ruleText(line));
+  const dirty = useEdited([...chosen], account, note, remember, text);
   const bankCharges = useBankChargesAccount();
 
   const lines = useMemo(() => linesForMatch(open, line, search), [open, line, search]);
@@ -66,7 +74,10 @@ export function MatchLinesForm({
         ? 'Match'
         : 'Match and post the difference';
 
-  useEffect(() => onState({ submit: submitLabel, busy }), [onState, submitLabel, busy]);
+  useEffect(
+    () => onState({ submit: submitLabel, busy, dirty }),
+    [onState, submitLabel, busy, dirty],
+  );
   useEffect(() => {
     if (accountError) focusFirstInvalid(formRef.current);
   }, [accountError]);

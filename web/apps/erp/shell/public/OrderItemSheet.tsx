@@ -138,6 +138,8 @@ export function OrderItemSheet({
     <Sheet
       open
       onClose={onClose}
+      dirty={options.length > 0 || note.trim() !== ''}
+      discardBody="What you picked for this item is lost."
       title={item.name}
       subtitle={item.description}
       footer={

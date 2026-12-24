@@ -27,11 +27,11 @@ function missingProjectToast(id: string, action: string): DashboardToast | null 
 }
 
 /** Opens a project from its card. A cancelled switch says nothing. */
-export function openFromCard(id: string): {
+export async function openFromCard(id: string): Promise<{
   opened: boolean;
   toast: DashboardToast | null;
-} {
-  if (openProjectById(id)) return { opened: true, toast: null };
+}> {
+  if (await openProjectById(id)) return { opened: true, toast: null };
   return { opened: false, toast: missingProjectToast(id, 'open') };
 }
 

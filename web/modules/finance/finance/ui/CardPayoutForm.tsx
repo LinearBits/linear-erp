@@ -6,6 +6,7 @@ import { countOf } from '@erp/kit/format';
 import { amountMinor } from '@erp/kit/refundCredit';
 import { callErpFunction } from '@erp-platform/api/client';
 import { useErpResource } from '@erp-platform/api/useErpResource';
+import { useEdited } from '@erp/hooks/useEdited';
 import { LoadFailed } from '@erp/components/CommerceBlocks';
 import { focusFirstInvalid } from '@erp/components/ErpFormError';
 import { ErpEmpty, ErpGrid, ErpStack } from '@erp/components/PageKit';
@@ -56,6 +57,7 @@ export function CardPayoutForm({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [badField, setBadField] = useState<'amount' | 'date' | null>(null);
+  const dirty = useEdited(typedAmount, typedDate, chosen && [...chosen], feeAccount);
 
   const date = line ? line.statement_date.slice(0, 10) : typedDate;
   const received = line ? line.amount : (amountMinor(typedAmount, decimals) ?? 0) / 10 ** decimals;
@@ -81,8 +83,8 @@ export function CardPayoutForm({
   const short = picked.length > 0 && received > 0 && fee < 0;
 
   useEffect(
-    () => onState({ submit: busy ? 'Recording…' : 'Record payout', busy }),
-    [onState, busy],
+    () => onState({ submit: busy ? 'Recording…' : 'Record payout', busy, dirty }),
+    [onState, busy, dirty],
   );
   useEffect(() => {
     if (badField) focusFirstInvalid(formRef.current);

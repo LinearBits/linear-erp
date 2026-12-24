@@ -2,7 +2,7 @@ import { useState, type FormEvent } from 'react';
 import { PlusIcon } from 'lucide-react';
 import { Btn, cn, Field, INPUT_CLS, TextInput } from '@linearbits/sdk/ui';
 import { ErpStack } from '@erp/components/PageKit';
-import { Sheet } from '@erp/components/Sheet';
+import { Sheet, SheetCancel } from '@erp/components/Sheet';
 import { DECISION_TABLE_STARTERS, type DecisionTableDoc } from '../decision-table/model';
 import { CUSTOM_RULE_PREFIX } from '../lib/logicCatalog';
 
@@ -93,6 +93,8 @@ export function CreateCustomTableSheet({
     <Sheet
       open={open}
       onClose={resetAndClose}
+      dirty={name !== '' || slug !== '' || starterId !== 'blank'}
+      busy={busy}
       title="New custom decision table"
       subtitle="Create a company-owned decision table for automation workflows. It starts as a draft and follows the full validate and publish lifecycle."
     >
@@ -143,9 +145,7 @@ export function CreateCustomTableSheet({
             </select>
           </Field>
           <div className="flex justify-end gap-2 pt-2">
-            <Btn type="button" variant="ghost" disabled={busy} onClick={resetAndClose}>
-              Cancel
-            </Btn>
+            <SheetCancel />
             <Btn
               type="submit"
               variant="primary"

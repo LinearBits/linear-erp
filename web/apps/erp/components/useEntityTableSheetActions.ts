@@ -140,12 +140,23 @@ export function useEntityTableSheetActions({
     setRecordParam(null);
   };
 
-  const unsaved = useUnsavedChanges(sheet.kind === 'form' && formDirty, {
+  const actionInput = sheet.kind === 'action' ? sheet.action.input : undefined;
+  const actionDirty =
+    sheet.kind === 'action' &&
+    (reason.trim() !== '' ||
+      actionValue !== (actionInput ? inputValueOf(actionInput, undefined, true) : ''));
+  const unsaved = useUnsavedChanges(sheet.kind === 'form' ? formDirty : actionDirty, {
     body: 'What you typed in this form will be lost.',
+    cancelLabel: 'Keep editing',
   });
   const closeSheet = () => {
     if (saving || busyAction) return;
     unsaved.guard(forceClose);
+  };
+  /** Back from an action to the record it acts on. */
+  const backToRecord = (record: ErpRecord) => {
+    if (saving || busyAction) return;
+    unsaved.guard(() => setSheet({ kind: 'detail', record }));
   };
   const stepToRecord = (record: ErpRecord) => {
     if (saving || busyAction) return;
@@ -195,9 +206,10 @@ export function useEntityTableSheetActions({
   };
 
   const startAction = (record: ErpRecord, action: ErpEntityAction) => {
+    // Also for an action that opens no form: the server may still ask for a reason.
+    setReason('');
+    setActionValue(action.input ? inputValueOf(action.input, undefined, true) : '');
     if (action.confirm || action.reason || action.input) {
-      setReason('');
-      setActionValue(action.input ? inputValueOf(action.input, undefined, true) : '');
       setSheet({
         kind: 'action',
         record,
@@ -304,6 +316,7 @@ export function useEntityTableSheetActions({
     openCreate,
     openEdit,
     openDuplicate,
+    backToRecord,
     stepToRecord,
     unsaved,
     closeSheet,

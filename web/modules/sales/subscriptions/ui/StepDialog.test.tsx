@@ -50,6 +50,23 @@ describe('StepDialog', () => {
     expect(document.activeElement).toBe(box);
   });
 
+  it('asks before a typed reason is lost, and closes at once without one', () => {
+    const onClose = vi.fn();
+    const step = { record, action: actionOf('cancel') };
+    render(<StepDialog pending={step} busy={false} onRun={vi.fn()} onClose={onClose} />);
+    fireEvent.keyDown(document.activeElement ?? document.body, { key: 'Escape' });
+    expect(onClose).toHaveBeenCalledTimes(1);
+
+    fireEvent.change(screen.getByRole('textbox', { name: 'Reason (optional)' }), {
+      target: { value: 'Moved' },
+    });
+    fireEvent.keyDown(document.activeElement ?? document.body, { key: 'Escape' });
+    const ask = screen.getByRole('alertdialog', { name: 'Discard changes?' });
+    expect(onClose).toHaveBeenCalledTimes(1);
+    fireEvent.click(within(ask).getByRole('button', { name: 'Discard changes' }));
+    expect(onClose).toHaveBeenCalledTimes(2);
+  });
+
   it('confirms a step that has no reason with a plain dialog', () => {
     const onRun = vi.fn();
     const step = {

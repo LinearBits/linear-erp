@@ -9,7 +9,7 @@ export function usePlatformDraft(
   register: RegisterPlatformDraft | undefined,
   description: string,
 ) {
-  const state = useUnsavedChanges(dirty, { body: description });
+  const state = useUnsavedChanges(dirty, { body: description, cancelLabel: 'Keep editing' });
   const { guard } = state;
   useEffect(() => {
     if (!dirty || !register) return undefined;

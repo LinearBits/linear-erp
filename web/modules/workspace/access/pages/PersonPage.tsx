@@ -23,7 +23,8 @@ import { ButtonLink } from '@erp/components/ButtonLink';
 import { Monogram } from '@erp/components/CommerceBlocks';
 import { ErpPage } from '@erp/components/ErpPage';
 import { useFocusRescue } from '@erp/components/focusRescue';
-import { KpiRow, LoadFailed } from '@erp/components/HubParts';
+import { KpiRow } from '@erp/components/HubParts';
+import { RecordLoadFailed } from '@erp/components/RecordLoadFailed';
 import { ErpSection, ErpStack, SplitView } from '@erp/components/PageKit';
 import { RefreshButton } from '@erp/components/RefreshButton';
 import { ConfirmDialog } from '@erp/components/Sheet';
@@ -168,7 +169,12 @@ export default function PersonPage() {
   if (user.error && !user.data) {
     return (
       <ErpPage icon={UserRoundIcon} eyebrow="People and access" title="Member">
-        <LoadFailed title="This member could not load" error={user.error} onRetry={user.reload} />
+        <RecordLoadFailed
+          noun="member"
+          title="This member could not load"
+          record={user}
+          back={{ to: erpModulePath('access', 'people'), label: 'All members' }}
+        />
       </ErpPage>
     );
   }

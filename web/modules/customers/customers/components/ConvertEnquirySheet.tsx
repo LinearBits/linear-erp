@@ -5,10 +5,11 @@ import { erpModulePath } from '@erp/erpPaths';
 import type { ErpRecord } from '@erp/kit/entity';
 import { useErpResource } from '@erp-platform/api/useErpResource';
 import { useErpCan } from '@erp/hooks/useErpSession';
+import { useEdited } from '@erp/hooks/useEdited';
 import { ErpFormError } from '@erp/components/ErpFormError';
 import { ErpSwitch } from '@erp/components/PageKit';
 import { RefPicker } from '@erp/components/RefPicker';
-import { Sheet } from '@erp/components/Sheet';
+import { Sheet, SheetCancel } from '@erp/components/Sheet';
 import { text } from '../lib/customer360';
 import { convertEnquiry, fetchLikelyCustomers } from '../lib/enquiries';
 import { profilePath } from '../lib/format';
@@ -40,6 +41,7 @@ export function ConvertEnquirySheet({
   const [chosen, setChosen] = useState<string | null>(null);
   const [picked, setPicked] = useState('');
   const [quotation, setQuotation] = useState(mayQuote);
+  const dirty = useEdited(chosen, picked, quotation);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const waiting = !known && likely.loading && !likely.data;
@@ -75,13 +77,13 @@ export function ConvertEnquirySheet({
   return (
     <Sheet
       open
-      onClose={busy ? () => undefined : onClose}
+      onClose={onClose}
+      dirty={dirty}
+      busy={busy}
       title={known ? 'Start a quotation' : 'Make them a customer'}
       footer={
         <>
-          <Btn variant="quiet" disabled={busy} onClick={onClose}>
-            Cancel
-          </Btn>
+          <SheetCancel />
           <Btn type="submit" form={formId} variant="primary" loading={busy} disabled={!ready}>
             Continue
           </Btn>

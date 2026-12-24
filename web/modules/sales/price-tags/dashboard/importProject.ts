@@ -1,5 +1,6 @@
 import { duplicateName } from '../lib/names';
 import { importProjectJson, listProjects, saveProject } from '../store/persistence';
+import { confirmLosingUnsaved } from '../store/projectActions';
 import { docFromState, useProjectStore } from '../store/projectStore';
 import { validateProjectFile } from './dashboardData';
 
@@ -31,9 +32,7 @@ export async function importProjectFile(file: File): Promise<ImportResult> {
   if (
     keepsCurrent &&
     !saveProject(docFromState(state)) &&
-    !window.confirm(
-      "Couldn't save the current project — storage may be full. Open the imported project anyway and lose unsaved changes?",
-    )
+    !(await confirmLosingUnsaved('Open anyway'))
   ) {
     return { ok: false, error: null };
   }

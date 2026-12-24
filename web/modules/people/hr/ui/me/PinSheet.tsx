@@ -3,7 +3,7 @@ import { Btn, Field, TextInput, useToast } from '@linearbits/sdk/ui';
 import { pinDigits, posPinProblem } from '@erp/kit/posPin';
 import { callErpFunction } from '@erp-platform/api/client';
 import { ErpStack } from '@erp/components/PageKit';
-import { Sheet } from '@erp/components/Sheet';
+import { Sheet, SheetCancel } from '@erp/components/Sheet';
 import { errorText } from '../../lib/errors';
 
 /** Changes the caller's own POS / kiosk PIN (`changeEmployeePIN` with `self`). */
@@ -48,6 +48,8 @@ export function PinSheet({
     <Sheet
       open={open}
       onClose={close}
+      dirty={oldPin !== '' || newPin !== '' || again !== ''}
+      busy={busy}
       title="Change your till PIN"
       subtitle="You open the till and approve at it with this PIN."
     >
@@ -87,9 +89,7 @@ export function PinSheet({
           />
         </Field>
         <div className="flex justify-end gap-2">
-          <Btn type="button" variant="ghost" onClick={close} disabled={busy}>
-            Cancel
-          </Btn>
+          <SheetCancel />
           <Btn type="submit" variant="primary" disabled={problem !== ''} loading={busy}>
             Update PIN
           </Btn>

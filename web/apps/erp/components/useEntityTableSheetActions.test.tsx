@@ -2,7 +2,7 @@
  * @vitest-environment happy-dom
  */
 import type { ReactNode } from 'react';
-import { act, renderHook } from '@testing-library/react';
+import { act, cleanup, render, renderHook, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { defineEntitySurface } from '@linearbits/sdk';
@@ -50,7 +50,10 @@ function setup() {
 
 const keysSent = () => vi.mocked(createEntity).mock.calls.map((call) => call[2]);
 
-afterEach(() => vi.mocked(createEntity).mockReset());
+afterEach(() => {
+  cleanup();
+  vi.mocked(createEntity).mockReset();
+});
 
 describe('useEntityTableSheetActions create retries', () => {
   it('resends a create whose answer was lost under the same Idempotency-Key', async () => {
@@ -88,5 +91,25 @@ describe('useEntityTableSheetActions create retries', () => {
     await act(() => result.current.save({ name: 'A' }));
     const [first, second] = keysSent();
     expect(second).not.toBe(first);
+  });
+});
+
+describe('useEntityTableSheetActions actions', () => {
+  const order = { id: 'o1', name: 'Order 1' };
+  const cancel = { id: 'cancel', label: 'Cancel order', reason: true } as const;
+
+  it('asks before Back drops a typed reason, and starts the next action without it', () => {
+    const result = setup();
+    act(() => result.current.startAction(order, cancel as never));
+    act(() => result.current.setReason('Ordered twice'));
+    act(() => result.current.backToRecord(order));
+    expect(result.current.sheet).toMatchObject({ kind: 'action' });
+    render(<>{result.current.unsaved.prompt}</>);
+    expect(screen.getByRole('alertdialog')).toBeTruthy();
+
+    act(() => result.current.startAction(order, cancel as never));
+    expect(result.current.reason).toBe('');
+    act(() => result.current.backToRecord(order));
+    expect(result.current.sheet).toMatchObject({ kind: 'detail' });
   });
 });

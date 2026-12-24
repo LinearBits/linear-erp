@@ -9,6 +9,7 @@ import { defineEntitySurface } from '@linearbits/sdk';
 import { erpRequest, fetchEntitiesById, getEntity, listEntities } from '@erp-platform/api/client';
 import { resetAccountCloudStorageForTests } from '@/lib/persistence/accountCloudStorage';
 import { resetAccountSessionForTests } from '@/lib/session/accountSession';
+import { ErpApiError } from '@erp-platform/api/http';
 import { resetErpResourcesForTests } from '@erp-platform/api/useErpResource';
 import { EntityTablePage } from './EntityTablePage';
 
@@ -343,6 +344,126 @@ describe('EntityTablePage views', () => {
     const dialog = await screen.findByRole('dialog', { name: 'New order' });
     fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
     await waitFor(() => expect(screen.queryByRole('dialog', { name: 'New order' })).toBeNull());
+  });
+
+  it('puts New at the end of the filter row, once, with its shortcut and focus return', async () => {
+    renderPage(defineEntitySurface({ ...boardSurface, allowCreate: true }));
+    await screen.findByText('Order 1');
+    const create = screen.getByRole('button', { name: 'New order' });
+    const tools = create.parentElement!;
+    expect(tools.contains(screen.getByRole('searchbox', { name: 'Search Orders' }))).toBe(true);
+    expect(tools.contains(screen.getByRole('button', { name: /^Filter/ }))).toBe(true);
+    expect(tools.lastElementChild).toBe(create);
+    expect(create.closest('header')).toBeNull();
+
+    create.focus();
+    press('n');
+    const dialog = await screen.findByRole('dialog', { name: 'New order' });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+    await waitFor(() => expect(document.activeElement).toBe(create));
+  });
+
+  it('shows no New button to someone who may not create', async () => {
+    renderPage();
+    await screen.findByText('Order 1');
+    expect(screen.queryByRole('button', { name: 'New order' })).toBeNull();
+  });
+
+  describe('with nothing to list', () => {
+    const nothing = () =>
+      vi.mocked(listEntities).mockImplementation(async () => ({
+        items: [],
+        total: 0,
+        page: 1,
+        size: 25,
+        hasMore: false,
+      }));
+    const stocked = vi.mocked(listEntities).getMockImplementation()!;
+    afterEach(() => void vi.mocked(listEntities).mockImplementation(stocked));
+
+    it('explains an unused list and offers the first record instead of an empty table', async () => {
+      nothing();
+      renderPage(defineEntitySurface({ ...deletable, allowCreate: true }));
+      const heading = await screen.findByRole('heading', { name: 'Create your first order' });
+      const card = heading.closest<HTMLElement>('[data-slot="empty-state-presentational"]')!;
+      expect(within(card).getByText('Your orders show here once added.')).toBeTruthy();
+      expect(screen.queryByRole('table')).toBeNull();
+      // The page still has one New, and `n` still opens it.
+      const create = screen.getByRole('button', { name: 'New order' });
+      expect(card.contains(create)).toBe(true);
+      press('n');
+      await screen.findByRole('dialog', { name: 'New order' });
+    });
+
+    it('says every record is archived instead of offering a first one', async () => {
+      vi.mocked(listEntities).mockImplementation(async (_entity, query = {}) => {
+        const items = query.filter?.['include_archived'] ? ORDERS : [];
+        return { items, total: items.length, page: 1, size: 25, hasMore: false };
+      });
+      renderPage(defineEntitySurface({ ...deletable, allowCreate: true }));
+      await screen.findByText('All orders are archived');
+      expect(screen.getByRole('columnheader', { name: /Name/ })).toBeTruthy();
+      expect(screen.queryByRole('heading', { name: 'Create your first order' })).toBeNull();
+      expect(screen.getByRole('button', { name: 'New order' })).toBeTruthy();
+    });
+
+    it('keeps the table header for a search without matches and clears it from there', async () => {
+      nothing();
+      renderPage(defineEntitySurface({ ...deletable, allowCreate: true }), '/?q=zebra');
+      fireEvent.click(await screen.findByRole('button', { name: 'Clear search' }));
+      expect(screen.getByRole('columnheader', { name: /Name/ })).toBeTruthy();
+      await screen.findByRole('heading', { name: 'Create your first order' });
+    });
+
+    it('offers every record when only the open status is empty', async () => {
+      vi.mocked(listEntities).mockImplementation(async (_entity, query = {}) => {
+        const items = query.filter?.['status'] === 'closed' ? [] : ORDERS;
+        return { items, total: items.length, page: 1, size: 25, hasMore: false };
+      });
+      renderPage(
+        defineEntitySurface({ ...boardSurface, allowCreate: true, statusTabs: ['closed', 'open'] }),
+      );
+      const all = await screen.findByRole('button', { name: 'Show all orders' });
+      expect(screen.getByRole('columnheader', { name: /Name/ })).toBeTruthy();
+      expect(screen.queryByRole('heading', { name: 'Create your first order' })).toBeNull();
+      fireEvent.click(all);
+      expect(await screen.findByText('Order 1')).toBeTruthy();
+    });
+  });
+
+  it('asks before a typed reason for a step is lost', async () => {
+    renderPage(
+      defineEntitySurface({
+        ...deletable,
+        actions: [
+          {
+            id: 'hold',
+            label: 'Hold',
+            run: vi.fn(),
+            done: 'Held',
+            reason: { label: 'Why', required: true },
+          },
+        ],
+      }),
+      '/?record=o1',
+    );
+    const detail = await screen.findByRole('dialog', { name: 'Order 1' });
+    fireEvent.click(await within(detail).findByRole('button', { name: 'Hold' }));
+    const step = await screen.findByRole('dialog', { name: 'Hold: Order 1' });
+    fireEvent.change(within(step).getByRole('textbox'), { target: { value: 'Late' } });
+    press('Escape', within(step).getByRole('textbox'));
+    fireEvent.click(screen.getByRole('button', { name: 'Keep editing' }));
+    expect(within(step).getByRole('textbox')).toHaveProperty('value', 'Late');
+  });
+
+  it('says a linked record is gone, with a way back and nothing to retry', async () => {
+    vi.mocked(getEntity).mockRejectedValueOnce(new ErpApiError('Not found', 404));
+    renderPage(deletable, '/?record=o99');
+    const dialog = await screen.findByRole('dialog', { name: 'Order' });
+    expect(await within(dialog).findByText('This order was not found')).toBeTruthy();
+    expect(within(dialog).queryByRole('button', { name: 'Try again' })).toBeNull();
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Back to orders' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
   });
 
   it('offers a retry and no record actions when a detail link cannot be loaded', async () => {

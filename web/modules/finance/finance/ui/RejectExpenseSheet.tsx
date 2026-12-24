@@ -1,5 +1,5 @@
 import { Btn, Field, TextArea } from '@linearbits/sdk/ui';
-import { Sheet } from '@erp/components/Sheet';
+import { Sheet, SheetCancel } from '@erp/components/Sheet';
 import type { ExpenseRow } from '../lib/expenses';
 import { expenseCategoryLabel as categoryLabel } from '../paymentOptions';
 import { Notice } from './Notice';
@@ -32,6 +32,8 @@ export function RejectExpenseSheet({
     <Sheet
       open={item !== null}
       onClose={onClose}
+      dirty={reason.trim() !== ''}
+      busy={busy}
       title="Reject expense"
       subtitle={
         item
@@ -40,9 +42,7 @@ export function RejectExpenseSheet({
       }
       footer={
         <>
-          <Btn variant="ghost" onClick={onClose} disabled={busy}>
-            Cancel
-          </Btn>
+          <SheetCancel />
           <Btn
             variant="danger"
             disabled={!reason.trim()}

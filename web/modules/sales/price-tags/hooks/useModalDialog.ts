@@ -98,6 +98,10 @@ export function useModalDialog<T extends HTMLElement>(
     });
 
     const handleKeyDown = (event: KeyboardEvent) => {
+      const own = dialogRef.current;
+      const focused = document.activeElement?.closest('[aria-modal="true"]');
+      // A question asked over this dialog answers its own keys.
+      if (own && focused && !focused.contains(own) && !own.contains(focused)) return;
       if (event.key === 'Escape') {
         event.preventDefault();
         event.stopPropagation();

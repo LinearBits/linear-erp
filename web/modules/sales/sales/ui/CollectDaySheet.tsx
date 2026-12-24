@@ -3,7 +3,7 @@ import { Btn, Field, TextInput, useToast } from '@linearbits/sdk/ui';
 import { callErpFunction } from '@erp-platform/api/client';
 import { invalidateAfterDeposit } from '@erp/components/DepositFields';
 import { ErpFormError } from '@erp/components/ErpFormError';
-import { Sheet } from '@erp/components/Sheet';
+import { Sheet, SheetCancel } from '@erp/components/Sheet';
 import { errorText, mediumDay } from '../lib/format';
 
 /** Gives the customer more, or less, time to pay for goods set aside at the till. */
@@ -47,14 +47,14 @@ export function CollectDaySheet({
   return (
     <Sheet
       open
-      onClose={() => !busy && onClose()}
+      onClose={onClose}
+      dirty={day !== collectBy}
+      busy={busy}
       title="Last day to collect"
       subtitle="The goods stay reserved after this day too, until somebody cancels them at the till."
       footer={
         <>
-          <Btn variant="quiet" disabled={busy} onClick={onClose}>
-            Cancel
-          </Btn>
+          <SheetCancel />
           <Btn type="submit" form={formId} variant="primary" loading={busy}>
             Save
           </Btn>

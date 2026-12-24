@@ -91,7 +91,9 @@ export function useSettingFocus(): void {
       setFind(null);
       if (!hit) return;
       const box =
-        hit.closest<HTMLElement>('label, .shared-field, .settings-row, .erp-panel') ?? hit;
+        hit.closest<HTMLElement>('.settings-row') ??
+        hit.closest<HTMLElement>('label, .shared-field, .erp-panel') ??
+        hit;
       const still = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
       box.scrollIntoView({ block: 'center', behavior: still ? 'auto' : 'smooth' });
       flash(box);

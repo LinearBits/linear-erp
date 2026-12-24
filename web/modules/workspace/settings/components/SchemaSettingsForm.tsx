@@ -1,19 +1,11 @@
-import { useId, useMemo, useRef, useState, type FormEvent } from 'react';
-import {
-  chromeText,
-  cn,
-  Field,
-  INPUT_CLS,
-  TextArea,
-  TextInput,
-  useToast,
-} from '@linearbits/sdk/ui';
+import { useMemo, useRef, useState, type FormEvent } from 'react';
+import { chromeText, cn, INPUT_CLS, TextArea, TextInput, useToast } from '@linearbits/sdk/ui';
 import { callErpFunction } from '@erp-platform/api/client';
 import { invalidateErpResources } from '@erp-platform/api/useErpResource';
 import { ErpFormError } from '@erp/components/ErpFormError';
 import { ErpLoading } from '@erp/components/ErpLoading';
 import { LoadFailed } from '@erp/components/HubParts';
-import { ErpGrid, ErpSection, ErpStack, ErpSwitch, sectionIdFrom } from '@erp/components/PageKit';
+import { ErpSection, ErpStack, ErpSwitch, sectionIdFrom } from '@erp/components/PageKit';
 import { RefPicker } from '@erp/components/RefPicker';
 import { useUnsavedChanges } from '@erp/components/UnsavedChanges';
 import { useSettingsNavigationGuard } from '@erp/hooks/useErpConfiguration';
@@ -31,6 +23,7 @@ import {
 import { useModuleSettingsRows } from '../data';
 import { errorText, isRefused } from '../lib/common';
 import { SettingsGroup, SettingsSectionNav } from './BusinessSettingsLayout';
+import { SettingCards, SettingRow, SettingRows, SETTINGS_COLUMN } from './SettingRows';
 import { ReadOnlyNote, SaveBar } from './SettingsParts';
 import {
   useFieldErrors,
@@ -63,106 +56,113 @@ function SettingControl({
   readonly disabled: boolean;
   readonly onChange: (value: string | boolean) => void;
 }) {
-  const id = useId();
-  const help = { error, ...(field.hint ? { hint: field.hint } : {}) };
+  const row = { label: labelWithUnit(field), hint: field.hint, error };
   switch (field.type) {
     case 'boolean':
       return (
         <ErpSwitch
+          className="settings-row"
           label={field.label}
           hint={field.hint}
           checked={value === true}
           disabled={disabled}
           onChange={onChange}
-          className="settings-row py-1 sm:col-span-2"
         />
       );
     case 'select':
       return (
-        <Field label={field.label} {...help}>
-          <select
-            name={field.key}
-            className={cn(INPUT_CLS, 'erp-select')}
-            disabled={disabled}
-            value={String(value)}
-            onChange={(e) => onChange(e.target.value)}
-          >
-            {field.options.map((o) => (
-              <option key={String(o.value)} value={String(o.value)}>
-                {o.label}
-              </option>
-            ))}
-          </select>
-        </Field>
+        <SettingRow {...row}>
+          {(id) => (
+            <select
+              id={id}
+              name={field.key}
+              className={cn(INPUT_CLS, 'erp-select')}
+              disabled={disabled}
+              value={String(value)}
+              onChange={(e) => onChange(e.target.value)}
+            >
+              {field.options.map((o) => (
+                <option key={String(o.value)} value={String(o.value)}>
+                  {o.label}
+                </option>
+              ))}
+            </select>
+          )}
+        </SettingRow>
       );
     case 'longtext':
       return (
-        <Field label={field.label} {...help} className="sm:col-span-2">
-          <TextArea
-            name={field.key}
-            maxLength={field.maxLength}
-            disabled={disabled}
-            value={String(value)}
-            onChange={(e) => onChange(e.target.value)}
-          />
-        </Field>
+        <SettingRow {...row}>
+          {(id) => (
+            <TextArea
+              id={id}
+              name={field.key}
+              maxLength={field.maxLength}
+              disabled={disabled}
+              value={String(value)}
+              onChange={(e) => onChange(e.target.value)}
+            />
+          )}
+        </SettingRow>
       );
     case 'warehouse':
     case 'income-account': {
       const account = field.type === 'income-account';
       const empty = account ? 'None' : 'Company default';
+      if (disabled) {
+        return (
+          <SettingRow {...row}>
+            {(id) => (
+              <TextInput
+                id={id}
+                disabled
+                value={value ? describeSetting(field, value) : empty}
+                readOnly
+              />
+            )}
+          </SettingRow>
+        );
+      }
       return (
-        <div className="flex flex-col gap-1">
-          <span id={id} className={cn(chromeText.xs, 'font-medium text-ink2')}>
-            {field.label}
-          </span>
-          {disabled ? (
-            <TextInput
-              disabled
-              aria-labelledby={id}
-              aria-describedby={field.hint ? `${id}-hint` : undefined}
-              value={value ? describeSetting(field, value) : empty}
-              readOnly
-            />
-          ) : (
-            <RefPicker
-              entity={account ? 'Account' : 'Warehouse'}
-              {...(account ? { filter: { account_type: 'revenue', is_active: true } } : {})}
-              name={field.key}
-              label={field.label}
-              value={String(value)}
-              onChange={(next) => onChange(next)}
-              placeholder={empty}
-              aria-describedby={field.hint ? `${id}-hint` : undefined}
-            />
-          )}
-          {field.hint && (
-            <span id={`${id}-hint`} className={cn(chromeText.xs, 'text-ink3')}>
-              {field.hint}
-            </span>
-          )}
-        </div>
+        <SettingRow {...row}>
+          <RefPicker
+            entity={account ? 'Account' : 'Warehouse'}
+            {...(account ? { filter: { account_type: 'revenue', is_active: true } } : {})}
+            name={field.key}
+            label={field.label}
+            value={String(value)}
+            onChange={(next) => onChange(next)}
+            placeholder={empty}
+          />
+        </SettingRow>
       );
     }
     default:
       return (
-        <Field label={labelWithUnit(field)} {...help}>
-          <TextInput
-            name={field.key}
-            autoComplete="off"
-            type={field.type === 'time' ? 'time' : field.type === 'text' ? 'text' : 'number'}
-            inputMode={
-              field.type === 'integer' ? 'numeric' : field.type === 'number' ? 'decimal' : undefined
-            }
-            step={field.type === 'integer' ? 1 : field.type === 'number' ? 'any' : undefined}
-            min={field.type === 'integer' || field.type === 'number' ? field.min : undefined}
-            max={field.type === 'integer' || field.type === 'number' ? field.max : undefined}
-            maxLength={field.type === 'text' ? field.maxLength : undefined}
-            disabled={disabled}
-            value={String(value)}
-            onChange={(e) => onChange(e.target.value)}
-          />
-        </Field>
+        <SettingRow {...row}>
+          {(id) => (
+            <TextInput
+              id={id}
+              name={field.key}
+              autoComplete="off"
+              type={field.type === 'time' ? 'time' : field.type === 'text' ? 'text' : 'number'}
+              inputMode={
+                field.type === 'integer'
+                  ? 'numeric'
+                  : field.type === 'number'
+                    ? 'decimal'
+                    : undefined
+              }
+              step={field.type === 'integer' ? 1 : field.type === 'number' ? 'any' : undefined}
+              min={field.type === 'integer' || field.type === 'number' ? field.min : undefined}
+              max={field.type === 'integer' || field.type === 'number' ? field.max : undefined}
+              maxLength={field.type === 'text' ? field.maxLength : undefined}
+              disabled={disabled}
+              value={String(value)}
+              onChange={(e) => onChange(e.target.value)}
+            />
+          )}
+        </SettingRow>
       );
   }
 }
@@ -251,12 +251,7 @@ function SchemaFormBody({
   }));
   const sections = schema.sections.map((section) => {
     const controls = (
-      <div
-        className={cn(
-          'grid items-start gap-4 sm:grid-cols-2',
-          withSectionNavigation && 'rounded-[var(--radius)] border border-edge bg-panel p-4',
-        )}
-      >
+      <SettingRows framed={withSectionNavigation}>
         {section.fields.map((field) => (
           <SettingControl
             key={field.key}
@@ -267,14 +262,14 @@ function SchemaFormBody({
             onChange={(value) => change(field.key, value)}
           />
         ))}
-      </div>
+      </SettingRows>
     );
     return withSectionNavigation ? (
       <SettingsGroup key={section.title} id={sectionIdFrom(section.title)} title={section.title}>
         {controls}
       </SettingsGroup>
     ) : (
-      <ErpSection key={section.title} title={section.title} level={level} padded>
+      <ErpSection key={section.title} title={section.title} level={level}>
         {controls}
       </ErpSection>
     );
@@ -287,7 +282,7 @@ function SchemaFormBody({
       ref={formRef}
       tabIndex={-1}
       onSubmit={(e) => void submit(e)}
-      className="outline-none"
+      className={cn(SETTINGS_COLUMN, 'outline-none')}
       aria-label={`${schema.title} settings`}
     >
       {withSectionNavigation && sectionLinks.length > 1 && (
@@ -297,13 +292,7 @@ function SchemaFormBody({
         <ReadOnlyNote>You can see these settings. An owner or admin can change them.</ReadOnlyNote>
       )}
       {error && <ErpFormError>{error}</ErpFormError>}
-      {withSectionNavigation ? (
-        <ErpStack>{sections}</ErpStack>
-      ) : (
-        <ErpGrid min="26rem" align="start">
-          {sections}
-        </ErpGrid>
-      )}
+      <SettingCards>{sections}</SettingCards>
       {canWrite && (
         <SaveBar
           dirty={dirty}

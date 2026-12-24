@@ -1,6 +1,14 @@
 import { useState, type ReactNode } from 'react';
 import { DownloadIcon } from 'lucide-react';
-import { Btn, chromeText, cn, Field, INPUT_CLS, useToast } from '@linearbits/sdk/ui';
+import {
+  Btn,
+  chromeText,
+  cn,
+  Field,
+  INPUT_CLS,
+  TextConfirmDialog,
+  useToast,
+} from '@linearbits/sdk/ui';
 import { useErpResource } from '@erp-platform/api/useErpResource';
 import { useErpCan } from '@erp/hooks/useErpSession';
 import { ErpFormError } from '@erp/components/ErpFormError';
@@ -104,6 +112,7 @@ function Answer({
   const canDecide = open && can('privacyrequest:approve');
   const blocked = request.blockers.length > 0;
   const written = reason.trim().length >= 3;
+  const person = request.person_name.trim() || 'this person';
 
   const run = async (work: () => Promise<void>, failed: string) => {
     setBusy(true);
@@ -149,7 +158,10 @@ function Answer({
   return (
     <Sheet
       open
-      onClose={busy ? () => undefined : onClose}
+      onClose={onClose}
+      dirty={reason.trim() !== ''}
+      discardBody="The reason you wrote has not been saved."
+      busy={busy}
       title={request.person_name || 'Privacy request'}
       subtitle={`${PERSON_LABEL[request.person_kind]} · ${KIND_LABEL[request.kind]}`}
       footer={
@@ -271,13 +283,13 @@ function Answer({
           </Field>
         )}
       </div>
-      <ConfirmDialog
+      <TextConfirmDialog
         open={asking === 'erase'}
-        title={`Erase ${request.person_name}?`}
-        body="Their details are replaced in every record of this company. Nobody can bring them back."
+        title={`Erase ${person}?`}
+        description="Their details are replaced in every record of this company. Nobody can bring them back."
+        confirmString={person}
         confirmLabel="Erase for good"
-        tone="danger"
-        busy={busy}
+        loading={busy}
         onClose={() => setAsking(null)}
         onConfirm={() => void decide('erase')}
       />

@@ -11,6 +11,7 @@ import {
   TextInput,
   useToast,
 } from '@linearbits/sdk/ui';
+import { requestConfirm, type ConfirmOptions } from '@/lib/chrome/confirmDialogStore';
 import {
   deletePlatformAnnouncement,
   deletePlatformDlqEntry,
@@ -48,6 +49,14 @@ type MutationResource =
   | 'platform:dlq'
   | 'platform:announcements'
   | 'platform:demos';
+
+interface Mutation {
+  readonly resource: MutationResource;
+  readonly id: string | null;
+  readonly execute: () => Promise<unknown>;
+  readonly success: string;
+  readonly failure: string;
+}
 
 function mutationKey(resource: MutationResource, id: string | null): string {
   return id === null ? resource : `${resource}:${id}`;
@@ -91,9 +100,10 @@ export function ErpPlatformConsole({
     },
     [onDirtyChange],
   );
-  const setTab = (next: ErpPlatformTab) => {
+  const setTab = (next: ErpPlatformTab, scope?: TenantFilter) => {
     if (next === tab) return;
     const leave = () => {
+      if (scope) setTenant(scope);
       if (onTabChange) onTabChange(next);
       else setUncontrolledTab(next);
     };
@@ -123,19 +133,7 @@ export function ErpPlatformConsole({
   );
   const publishing = pendingFor('platform:announcements', null);
 
-  const runMutation = async ({
-    resource,
-    id,
-    execute,
-    success,
-    failure,
-  }: {
-    resource: MutationResource;
-    id: string | null;
-    execute: () => Promise<unknown>;
-    success: string;
-    failure: string;
-  }) => {
+  const runMutation = async ({ resource, id, execute, success, failure }: Mutation) => {
     const key = mutationKey(resource, id);
     if (!canManage || inFlight.current.has(key)) return;
     inFlight.current.add(key);
@@ -150,6 +148,10 @@ export function ErpPlatformConsole({
       inFlight.current.delete(key);
       setPending(new Set(inFlight.current));
     }
+  };
+
+  const confirmRemoval = async (question: ConfirmOptions, mutation: Mutation) => {
+    if (await requestConfirm(question)) await runMutation(mutation);
   };
 
   const handleSaveAnnouncement = async (e: FormEvent) => {
@@ -196,10 +198,8 @@ export function ErpPlatformConsole({
         )}
         {tab === 'tenants' && (
           <PlatformTenantsTab
-            onInspect={(scope, next) => {
-              setTenant(scope);
-              setTab(next);
-            }}
+            onDraftGuard={onDraftGuard}
+            onInspect={(scope, next) => setTab(next, scope)}
           />
         )}
         {tab === 'users' && (
@@ -207,11 +207,12 @@ export function ErpPlatformConsole({
             key={tenant?.id}
             tenantId={tenant?.id}
             initialQuery={initialUserQuery}
+            onDraftGuard={onDraftGuard}
             onInspectPadAccount={onInspectPadAccount}
             onOpenAccessGrants={onOpenAccessGrants}
           />
         )}
-        {tab === 'billing' && <PlatformBillingTab />}
+        {tab === 'billing' && <PlatformBillingTab onDraftGuard={onDraftGuard} />}
         {tab === 'flags' && <PlatformFeatureFlagsTab onDraftGuard={onDraftGuard} />}
         {tab === 'logs' && <PlatformLogsTab key={tenant?.id} tenantId={tenant?.id} />}
         {tab === 'governance' && <PlatformGovernanceTab />}
@@ -289,13 +290,20 @@ export function ErpPlatformConsole({
                         disabled={!canManage || pendingFor('platform:dlq', entry.id)}
                         icon={<Trash2Icon className="size-3" />}
                         onClick={() =>
-                          void runMutation({
-                            resource: 'platform:dlq',
-                            id: entry.id,
-                            execute: () => deletePlatformDlqEntry(entry.id),
-                            success: 'DLQ item removed',
-                            failure: 'Delete failed',
-                          })
+                          void confirmRemoval(
+                            {
+                              title: `Delete ${entry.topic || 'this event'}?`,
+                              body: 'It leaves the queue and can never be replayed.',
+                              confirmLabel: 'Delete event',
+                            },
+                            {
+                              resource: 'platform:dlq',
+                              id: entry.id,
+                              execute: () => deletePlatformDlqEntry(entry.id),
+                              success: 'DLQ item removed',
+                              failure: 'Delete failed',
+                            },
+                          )
                         }
                       >
                         Delete
@@ -421,13 +429,20 @@ export function ErpPlatformConsole({
                         disabled={!canManage || pendingFor('platform:announcements', item.id)}
                         icon={<Trash2Icon className="size-3" />}
                         onClick={() =>
-                          void runMutation({
-                            resource: 'platform:announcements',
-                            id: item.id,
-                            execute: () => deletePlatformAnnouncement(item.id),
-                            success: 'Announcement removed',
-                            failure: 'Could not delete announcement',
-                          })
+                          void confirmRemoval(
+                            {
+                              title: `Remove ${item.title || 'this announcement'}?`,
+                              body: 'Every workspace stops showing it at once.',
+                              confirmLabel: 'Remove announcement',
+                            },
+                            {
+                              resource: 'platform:announcements',
+                              id: item.id,
+                              execute: () => deletePlatformAnnouncement(item.id),
+                              success: 'Announcement removed',
+                              failure: 'Could not delete announcement',
+                            },
+                          )
                         }
                       >
                         Remove

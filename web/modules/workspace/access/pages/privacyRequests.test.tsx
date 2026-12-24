@@ -140,21 +140,58 @@ describe('Privacy requests', () => {
     );
   });
 
-  it('erases after a confirmation', async () => {
+  it.each([
+    ['empty', ''],
+    ['whitespace', '  '],
+    ['invisible', '\u200b'],
+  ])('never erases a person whose name is %s without typing', (_case, person_name) => {
+    mocks.answers[REQUEST] = { ...erase, person_name };
+    show('/erp/access/privacy?request=r-1');
+    fireEvent.click(button('Erase for good'));
+    const dialog = within(screen.getByRole('alertdialog'));
+    const box = dialog.getByRole<HTMLInputElement>('textbox');
+    for (const blank of ['', '  ', person_name]) {
+      fireEvent.change(box, { target: { value: blank } });
+      fireEvent.submit(box.form!);
+      fireEvent.click(dialog.getByRole('button', { name: 'Erase for good' }));
+    }
+    expect(mocks.call).not.toHaveBeenCalled();
+  });
+
+  it('erases only after the name of the person is typed', async () => {
     mocks.answers[REQUEST] = erase;
     mocks.call.mockResolvedValue({ ...erase, status: 'completed' });
     show('/erp/access/privacy?request=r-1');
     expect(screen.getByText('3 records, the name stays on 2')).toBeTruthy();
     fireEvent.click(button('Erase for good'));
     expect(mocks.call).not.toHaveBeenCalled();
-    const dialog = await screen.findByRole('alertdialog');
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Erase for good' }));
+    const dialog = within(await screen.findByRole('alertdialog'));
+    const confirm = dialog.getByRole<HTMLButtonElement>('button', { name: 'Erase for good' });
+    expect(confirm.disabled).toBe(true);
+    fireEvent.change(dialog.getByRole('textbox'), { target: { value: 'Somebody else' } });
+    expect(confirm.disabled).toBe(true);
+    fireEvent.change(dialog.getByRole('textbox'), { target: { value: erase.person_name } });
+    fireEvent.click(confirm);
     await act(async () => {});
     expect(mocks.call).toHaveBeenCalledWith('decidePrivacyRequest', {
       id: 'r-1',
       decision: 'erase',
       reason: '',
     });
+  });
+
+  it('closes only the question on Escape, and asks before a written reason is dropped', async () => {
+    mocks.answers[REQUEST] = erase;
+    show('/erp/access/privacy?request=r-1');
+    fireEvent.click(button('Erase for good'));
+    await screen.findByRole('alertdialog');
+    fireEvent.keyDown(document.activeElement ?? document.body, { key: 'Escape' });
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+    expect(screen.getByRole('dialog')).toBeTruthy();
+    fireEvent.change(screen.getByLabelText(/Reason/), { target: { value: 'They still owe us' } });
+    fireEvent.click(button('Close panel'));
+    fireEvent.click(button('Keep editing'));
+    expect(screen.getByLabelText<HTMLTextAreaElement>(/Reason/).value).toBe('They still owe us');
   });
 
   it('holds back while something is open, and asks the only approver for a reason', () => {

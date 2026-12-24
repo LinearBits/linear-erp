@@ -12,8 +12,9 @@ import {
   Chip,
   chromeText,
   cn,
-  Field,
   focusRing,
+  Sheet,
+  TextConfirmDialog,
   TextInput,
   useToast,
 } from '@linearbits/sdk/ui';
@@ -36,10 +37,10 @@ import {
 } from './access';
 import { ErpPanel } from './ui';
 import { Segments } from './ui';
-import { Sheet } from '@linearbits/sdk/ui';
 import { StatTile } from './ui';
 import { PlatformDeletedWorkspaces } from './PlatformDeletedWorkspaces';
 import { ProvisionTenantSheet } from './ProvisionTenantSheet';
+import { usePlatformDraft, type RegisterPlatformDraft } from './usePlatformDraft';
 import type { TenantFilter } from './PlatformTenantFilter';
 
 type StatusFilter = 'all' | 'active' | 'suspended';
@@ -62,10 +63,14 @@ function isTenantActive(t: PlatformTenantSummary): boolean {
   return (t.status ?? 'active') === 'active';
 }
 
+const GRANT_DISCARD_BODY = 'The new tenant admin has not been granted.';
+
 export function PlatformTenantsTab({
   onInspect,
+  onDraftGuard,
 }: {
   onInspect?: (tenant: TenantFilter, tab: 'users' | 'logs' | 'plugins') => void;
+  onDraftGuard?: RegisterPlatformDraft | undefined;
 } = {}) {
   const toast = useToast();
   const canManage = useErpPlatformCanManage();
@@ -75,12 +80,14 @@ export function PlatformTenantsTab({
   const [typeFilter, setTypeFilter] = useState<TypeFilter>('all');
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [adminEmail, setAdminEmail] = useState('');
-  const [deleteConfirm, setDeleteConfirm] = useState('');
+  const [archivingId, setArchivingId] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [provisionOpen, setProvisionOpen] = useState(false);
 
   const tenants = usePlatformRead('platform:tenants', fetchPlatformTenantSummaries);
   const selected = tenants.data?.find((row) => row.id === selectedId) ?? null;
+  const granting = selected !== null && adminEmail.trim() !== '';
+  const { guard, prompt } = usePlatformDraft(granting, onDraftGuard, GRANT_DISCARD_BODY);
   useEffect(() => {
     if (selectedId && !selected && !tenants.loading) setSelectedId(null);
   }, [selectedId, selected, tenants.loading]);
@@ -157,22 +164,13 @@ export function PlatformTenantsTab({
     }
   };
 
-  const handleDelete = async (e: FormEvent) => {
-    e.preventDefault();
-    if (
-      !canManage ||
-      !isOwner ||
-      busy ||
-      tenants.loading ||
-      !selected ||
-      deleteConfirm.trim() !== selected.name.trim()
-    )
-      return;
+  const handleDelete = async () => {
+    if (!canManage || !isOwner || busy || tenants.loading || !selected) return;
     setBusy(true);
     try {
-      await deletePlatformTenant(selected.id, deleteConfirm.trim());
+      await deletePlatformTenant(selected.id, selected.name.trim());
       toast.push(`Workspace "${selected.name}" deleted`, 'success');
-      setDeleteConfirm('');
+      setArchivingId(null);
       setSelectedId(null);
       invalidateErpResources('platform:tenants');
       invalidateErpResources('platform:deleted-workspaces');
@@ -313,7 +311,7 @@ export function PlatformTenantsTab({
                         key={tenant.id}
                         onClick={() => {
                           setSelectedId(tenant.id);
-                          setDeleteConfirm('');
+                          setArchivingId(null);
                           setAdminEmail('');
                         }}
                         className="cursor-pointer hover:bg-panel2/60"
@@ -401,6 +399,9 @@ export function PlatformTenantsTab({
       <Sheet
         open={selected !== null}
         onClose={() => setSelectedId(null)}
+        dirty={granting}
+        discardBody={GRANT_DISCARD_BODY}
+        busy={busy}
         title={selected?.name ?? 'Tenant details'}
         subtitle={
           selected ? `${selected.host || selected.id} · ${selected.industry || 'General'}` : ''
@@ -475,7 +476,7 @@ export function PlatformTenantsTab({
                 onClick={(e) => {
                   if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
                   e.preventDefault();
-                  navigateToAppUrl(`/erp?tenant=${encodeURIComponent(selected.id)}`);
+                  guard(() => navigateToAppUrl(`/erp?tenant=${encodeURIComponent(selected.id)}`));
                 }}
                 className={cn(
                   chromeText.sm,
@@ -530,43 +531,45 @@ export function PlatformTenantsTab({
               </div>
             </form>
 
-            <form
-              onSubmit={(e) => void handleDelete(e)}
-              className="space-y-2 rounded-[var(--radius)] border border-bad/30 bg-bad/5 p-3"
-            >
+            <div className="space-y-2 rounded-[var(--radius)] border border-bad/30 bg-bad/5 p-3">
               <div className="text-xs font-semibold text-bad uppercase">Archive Tenant</div>
               <p className="text-xs text-ink2">
-                Type <span className="font-mono font-semibold">{selected.name}</span> to soft-delete
-                this workspace and revoke member access.
+                Every member loses access at once. The workspace moves to the deleted workspaces,
+                where it can be restored for a while.
               </p>
-              <Field label="Confirmation name" dense>
-                <TextInput
-                  value={deleteConfirm}
-                  onChange={(e) => setDeleteConfirm(e.target.value)}
-                  placeholder={selected.name}
-                  disabled={!canManage || !isOwner}
-                />
-              </Field>
               <Btn
-                type="submit"
                 size="sm"
                 variant="ghost"
                 {...(canManage
-                  ? ownerControl(
-                      isOwner,
-                      busy || tenants.loading || deleteConfirm.trim() !== selected.name.trim(),
-                    )
+                  ? ownerControl(isOwner, busy || tenants.loading)
                   : manageControl(canManage))}
                 icon={<Trash2Icon className="size-3.5 text-bad" />}
+                onClick={() => setArchivingId(selected.id)}
               >
-                Confirm archive
+                Archive tenant
               </Btn>
-            </form>
+            </div>
+            <TextConfirmDialog
+              key={selected.id}
+              open={archivingId === selected.id}
+              onClose={() => setArchivingId(null)}
+              onConfirm={() => void handleDelete()}
+              title={`Archive ${selected.name.trim() || 'this workspace'}?`}
+              description="Every member loses access to this workspace at once."
+              confirmString={selected.name}
+              confirmLabel="Confirm archive"
+              loading={busy}
+            />
           </div>
         )}
       </Sheet>
 
-      <ProvisionTenantSheet open={provisionOpen} onClose={() => setProvisionOpen(false)} />
+      <ProvisionTenantSheet
+        open={provisionOpen}
+        onClose={() => setProvisionOpen(false)}
+        onDraftGuard={onDraftGuard}
+      />
+      {prompt}
     </div>
   );
 }

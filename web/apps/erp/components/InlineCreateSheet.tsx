@@ -17,7 +17,7 @@ import { invalidateErpResources } from '@erp-platform/api/useErpResource';
 import { useRoleSurface } from '@erp/hooks/useRoleView';
 import { ErpFormError, focusFirstInvalid } from './ErpFormError';
 import { SelectOrCustomInput } from './SelectOrCustomInput';
-import { Sheet } from './Sheet';
+import { Sheet, SheetCancel } from './Sheet';
 
 const MAX_INLINE_FIELDS = 6;
 
@@ -82,14 +82,17 @@ export function InlineCreateSheet({
     return out;
   };
 
-  const [draft, setDraft] = useState<Record<string, string | boolean>>(buildInitial);
+  const [initial, setInitial] = useState<Record<string, string | boolean>>(buildInitial);
+  const [draft, setDraft] = useState(initial);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [fieldError, setFieldError] = useState<{ key: string; message: string } | null>(null);
 
   useEffect(() => {
     if (open) {
-      setDraft(buildInitial());
+      const next = buildInitial();
+      setInitial(next);
+      setDraft(next);
       setError(null);
       setFieldError(null);
     }
@@ -142,13 +145,13 @@ export function InlineCreateSheet({
     <Sheet
       open={open}
       onClose={onClose}
+      dirty={Object.keys(draft).some((key) => draft[key] !== initial[key])}
+      busy={saving}
       title={`New ${nounInSentence(surface.noun)}`}
       subtitle="Create and select without leaving this form"
       footer={
         <>
-          <Btn variant="quiet" disabled={saving} onClick={onClose}>
-            Cancel
-          </Btn>
+          <SheetCancel />
           <Btn variant="primary" type="submit" form={formId} loading={saving}>
             {saving ? 'Creating…' : `Create ${nounInSentence(surface.noun)}`}
           </Btn>

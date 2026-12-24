@@ -62,4 +62,25 @@ describe('InlineCreateSheet', () => {
     );
     expect(onClose).toHaveBeenCalledTimes(1);
   });
+
+  it('asks before typed details are lost, but not for the prefilled name', () => {
+    const onClose = vi.fn();
+    render(
+      <InlineCreateSheet
+        open
+        surface={CUSTOMER_SURFACE}
+        initialQuery="Oasis Bakery"
+        onClose={onClose}
+        onCreated={vi.fn()}
+      />,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(onClose).toHaveBeenCalledTimes(1);
+
+    fireEvent.change(screen.getByLabelText(/Email/i), { target: { value: 'a@example.com' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(onClose).toHaveBeenCalledTimes(1);
+    fireEvent.click(screen.getByRole('button', { name: 'Discard changes' }));
+    expect(onClose).toHaveBeenCalledTimes(2);
+  });
 });

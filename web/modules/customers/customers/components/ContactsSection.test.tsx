@@ -87,6 +87,28 @@ describe('People to speak to', () => {
     });
   });
 
+  it('keeps an edited person until discarding is confirmed', () => {
+    mocks.data = [ana];
+    show();
+    const open = () => fireEvent.click(screen.getByRole('button', { name: 'Change Ana' }));
+    const editor = () => within(screen.getByRole('dialog', { name: 'Change Ana' }));
+    const cancel = () => fireEvent.click(editor().getByRole('button', { name: 'Cancel' }));
+    open();
+    cancel();
+    expect(screen.queryByRole('dialog', { name: 'Change Ana' })).toBeNull();
+
+    open();
+    fireEvent.change(editor().getByLabelText('Phone'), { target: { value: '+20 200' } });
+    cancel();
+    const ask = () => within(screen.getByRole('alertdialog', { name: 'Discard changes?' }));
+    fireEvent.click(ask().getByRole('button', { name: 'Keep editing' }));
+    expect(editor().getByLabelText('Phone')).toHaveProperty('value', '+20 200');
+    cancel();
+    fireEvent.click(ask().getByRole('button', { name: 'Discard changes' }));
+    expect(screen.queryByRole('dialog', { name: 'Change Ana' })).toBeNull();
+    expect(mocks.call).not.toHaveBeenCalled();
+  });
+
   it('removes a person after asking', async () => {
     mocks.data = [ana];
     mocks.call.mockResolvedValue({ contacts: [] });

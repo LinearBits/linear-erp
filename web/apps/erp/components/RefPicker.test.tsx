@@ -8,6 +8,7 @@ import { RuntimeProvider } from '@/lib/runtime/RuntimeContext';
 import { resetErpResourcesForTests } from '@erp-platform/api/useErpResource';
 import { fetchEntitiesById, listEntities } from '@erp-platform/api/client';
 import { registerRefSource } from '@erp/kit/refSources';
+import { EntityForm } from './EntityForm';
 import { placeResults, RefPicker } from './RefPicker';
 import { ErpRegistryContext } from './registryContext';
 
@@ -21,6 +22,7 @@ vi.mock('@erp-platform/api/client', () => ({
         ],
   })),
   fetchEntitiesById: vi.fn(async () => []),
+  fetchErpBootstrap: vi.fn(async () => null),
 }));
 
 const rect = (top: number, left = 40, width = 200, height = 32) =>
@@ -345,5 +347,51 @@ describe('RefPicker through a registered source', () => {
       expect.anything(),
       expect.anything(),
     );
+  });
+});
+
+describe('a picker that fills itself in', () => {
+  it('leaves a new form unedited until the viewer changes something', async () => {
+    vi.mocked(listEntities).mockResolvedValue({
+      items: [{ id: 'w-1', name: 'Main', is_default: true }],
+    } as unknown as Awaited<ReturnType<typeof listEntities>>);
+    const dirty = vi.fn();
+    const submit = vi.fn();
+    render(
+      <EntityForm
+        formId="shelf"
+        record={null}
+        onSubmit={submit}
+        onDirtyChange={dirty}
+        surface={{
+          id: 'shelves',
+          entity: 'Shelf',
+          title: 'Shelves',
+          noun: 'Shelf',
+          resource: 'shelves',
+          fields: [
+            { key: 'name', label: 'Name', type: 'text' },
+            {
+              key: 'warehouse_id',
+              label: 'Warehouse',
+              type: 'ref',
+              refEntity: 'Warehouse',
+              autoSelect: 'default',
+            },
+          ],
+        }}
+      />,
+    );
+    await waitFor(() =>
+      expect(document.querySelector<HTMLInputElement>('input[name="warehouse_id"]')?.value).toBe(
+        'w-1',
+      ),
+    );
+    expect(dirty).toHaveBeenLastCalledWith(false);
+    expect(screen.queryByRole('button', { name: 'Reset Warehouse' })).toBeNull();
+    fireEvent.submit(document.getElementById('shelf')!);
+    expect(submit).toHaveBeenCalledWith(expect.objectContaining({ warehouse_id: 'w-1' }));
+    fireEvent.change(screen.getByRole('textbox', { name: 'Name' }), { target: { value: 'A1' } });
+    expect(dirty).toHaveBeenLastCalledWith(true);
   });
 });

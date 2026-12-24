@@ -26,7 +26,7 @@ import { ErpSection, ErpStack, SplitView } from '@erp/components/PageKit';
 import { RefreshButton } from '@erp/components/RefreshButton';
 import { StatTile } from '@erp/components/charts/StatParts';
 import { KpiStrip, KpiStripSkeleton, LoadFailed, StatusChip } from '@erp/components/CommerceBlocks';
-import { LoadFailed as PageLoadFailed } from '@erp/components/HubParts';
+import { RecordLoadFailed } from '@erp/components/RecordLoadFailed';
 import { downloadHtml, printHtml } from '@erp/components/printFrame';
 import { dayLabel, periodLabel } from '../lib/labels';
 import { PAYSLIPS_PATH, payslipPath, runDetailPath } from '../lib/paths';
@@ -232,10 +232,10 @@ function Payslip({ id }: { readonly id: string }) {
       }
     >
       {slip.error && !record ? (
-        <PageLoadFailed
-          title="Could not load this payslip."
-          error={slip.error}
-          onRetry={slip.reload}
+        <RecordLoadFailed
+          noun="payslip"
+          record={slip}
+          back={{ to: PAYSLIPS_PATH, label: 'All payslips' }}
         />
       ) : !record ? (
         <ErpStack role="status" aria-label="Loading the payslip">

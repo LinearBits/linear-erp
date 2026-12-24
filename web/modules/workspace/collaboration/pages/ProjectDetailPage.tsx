@@ -30,6 +30,7 @@ import { LoadFailed as RefreshFailed } from '@erp/components/CommerceBlocks';
 import { ErpLoading } from '@erp/components/ErpLoading';
 import { ErpPage } from '@erp/components/ErpPage';
 import { LoadFailed, SearchField } from '@erp/components/HubParts';
+import { RecordLoadFailed } from '@erp/components/RecordLoadFailed';
 import { NewButton } from '@erp/components/NewButton';
 import {
   ErpEmpty,
@@ -165,7 +166,13 @@ export default function ProjectDetailPage() {
     return (
       <ErpPage icon={FolderKanbanIcon} eyebrow="Projects" title="Project">
         {project.error ? (
-          <LoadFailed title="This project could not load" error={project.error} onRetry={refresh} />
+          <RecordLoadFailed
+            noun="project"
+            title="This project could not load"
+            record={project}
+            onRetry={refresh}
+            back={{ to: erpModulePath('collaboration', 'projects'), label: 'All projects' }}
+          />
         ) : (
           <ErpLoading label="Loading the project" />
         )}

@@ -180,6 +180,18 @@ describe('making items', () => {
     expect(within(sheet).queryByText('Cost')).toBeNull();
   });
 
+  it('clears a search that found no item from its empty table', async () => {
+    answers['listMakeableItems'] = { items: [], more: false };
+    open('/make?warehouse=empty');
+    const search = await screen.findByRole('searchbox', { name: 'Search items to make' });
+    fireEvent.change(search, { target: { value: 'zebra' } });
+    await screen.findByText('No item to make has this name');
+    expect(screen.getByRole('table', { name: 'Items that can be made' })).toBeTruthy();
+    fireEvent.click(screen.getByText('Clear search'));
+    expect(search).toHaveProperty('value', '');
+    expect(await screen.findByText('Nothing to make yet')).toBeTruthy();
+  });
+
   it('says when there is nothing to make and when it could not load', async () => {
     answers['listMakeableItems'] = { items: [], more: false };
     answers['listMadeItems'] = new Error('No connection.');

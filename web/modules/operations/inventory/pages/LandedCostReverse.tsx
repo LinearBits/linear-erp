@@ -19,16 +19,21 @@ export function ReversedNotice({ at, reason }: { readonly at: string; readonly r
 /** Takes an allocated landed cost back out of stock and the books (`reverseLandedCost`). */
 export function ReverseLandedCostForm({
   id,
+  reason,
+  onReason,
   money,
+  onBusy,
   onClose,
 }: {
   readonly id: string;
+  readonly reason: string;
+  readonly onReason: (reason: string) => void;
   readonly money: (n: number) => string;
+  readonly onBusy: (busy: boolean) => void;
   readonly onClose: () => void;
 }) {
   const toast = useToast();
   const errorId = useId();
-  const [reason, setReason] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
 
@@ -40,6 +45,7 @@ export function ReverseLandedCostForm({
       return;
     }
     setSaving(true);
+    onBusy(true);
     setError(null);
     try {
       const done = await callErpFunction<Record<string, unknown>>('reverseLandedCost', {
@@ -59,6 +65,8 @@ export function ReverseLandedCostForm({
         err instanceof Error && err.message ? err.message : 'The landed cost was not reversed.',
       );
       setSaving(false);
+    } finally {
+      onBusy(false);
     }
   };
 
@@ -80,7 +88,7 @@ export function ReverseLandedCostForm({
           maxLength={200}
           aria-invalid={(error !== null && !reason.trim()) || undefined}
           aria-describedby={error ? errorId : undefined}
-          onChange={(e) => setReason(e.target.value)}
+          onChange={(e) => onReason(e.target.value)}
         />
       </Field>
       <div className="flex justify-end gap-2">

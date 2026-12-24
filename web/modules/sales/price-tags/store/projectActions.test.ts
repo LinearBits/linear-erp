@@ -1,4 +1,5 @@
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { ConfirmOptions } from '@/lib/chrome/confirmDialogStore';
 import type { LabelNodeShape, ProjectDoc } from '../types';
 import { emptyDoc } from './defaults';
 import { publishAccountSession, resetAccountSessionForTests } from '@/lib/session/accountSession';
@@ -24,16 +25,17 @@ import {
 } from './projectActions';
 import { MemoryStorage } from '../test/memoryStorage';
 
+const confirmMock = vi.hoisted(() => vi.fn<(options: ConfirmOptions) => Promise<boolean>>());
+vi.mock('@/lib/chrome/confirmDialogStore', () => ({ requestConfirm: confirmMock }));
+
 const memory = new MemoryStorage();
 const listeners = new Map<string, Set<() => void>>();
-const confirmMock = vi.fn<(message: string) => boolean>();
 
 const LAST_OPEN_KEY = 'lb.erp.price-tags.last-project:v1';
 
 beforeAll(() => {
   (globalThis as { window?: unknown }).window = {
     localStorage: memory,
-    confirm: (message: string) => confirmMock(message),
     dispatchEvent: (event: Event) => {
       listeners.get(event.type)?.forEach((listener) => listener());
       return true;
@@ -83,11 +85,11 @@ function readLastOpen(): string | null {
 }
 
 describe('openProjectById', () => {
-  it('saves the open project and loads the target', () => {
+  it('saves the open project and loads the target', async () => {
     const target = stored('Target', '2026-01-01T00:00:00.000Z');
     const before = currentProjectId();
 
-    expect(openProjectById(target.meta.id)).toBe(true);
+    expect(await openProjectById(target.meta.id)).toBe(true);
 
     expect(currentProjectId()).toBe(target.meta.id);
     expect(useProjectStore.getState().meta.name).toBe('Target');
@@ -95,48 +97,48 @@ describe('openProjectById', () => {
     expect(confirmMock).not.toHaveBeenCalled();
   });
 
-  it('is a no-op success for the project that is already open', () => {
+  it('is a no-op success for the project that is already open', async () => {
     const id = currentProjectId();
-    expect(openProjectById(id)).toBe(true);
+    expect(await openProjectById(id)).toBe(true);
     expect(currentProjectId()).toBe(id);
     expect(loadProject(id)).toBeNull();
   });
 
-  it('returns false for a missing project without prompting', () => {
+  it('returns false for a missing project without prompting', async () => {
     const id = currentProjectId();
-    expect(openProjectById('proj_missing')).toBe(false);
+    expect(await openProjectById('proj_missing')).toBe(false);
     expect(currentProjectId()).toBe(id);
     expect(confirmMock).not.toHaveBeenCalled();
   });
 
-  it('keeps the current project when the save fails and the user cancels', () => {
+  it('keeps the current project when the save fails and the user cancels', async () => {
     const target = stored('Target', '2026-01-01T00:00:00.000Z');
     const id = currentProjectId();
     memory.failWrites = true;
-    confirmMock.mockReturnValue(false);
+    confirmMock.mockResolvedValue(false);
 
-    expect(openProjectById(target.meta.id)).toBe(false);
+    expect(await openProjectById(target.meta.id)).toBe(false);
 
     expect(confirmMock).toHaveBeenCalledTimes(1);
-    expect(confirmMock.mock.calls[0]![0]).toMatch(/Couldn't save/);
+    expect(confirmMock.mock.calls[0]![0].title).toMatch(/Couldn't save/);
     expect(currentProjectId()).toBe(id);
   });
 
-  it('switches anyway when the save fails and the user confirms', () => {
+  it('switches anyway when the save fails and the user confirms', async () => {
     const target = stored('Target', '2026-01-01T00:00:00.000Z');
     memory.failWrites = true;
-    confirmMock.mockReturnValue(true);
+    confirmMock.mockResolvedValue(true);
 
-    expect(openProjectById(target.meta.id)).toBe(true);
+    expect(await openProjectById(target.meta.id)).toBe(true);
     expect(currentProjectId()).toBe(target.meta.id);
   });
 });
 
 describe('startNewProject', () => {
-  it('saves the current project and starts a fresh sample project', () => {
+  it('saves the current project and starts a fresh sample project', async () => {
     const before = currentProjectId();
 
-    expect(startNewProject()).toBe(true);
+    expect(await startNewProject()).toBe(true);
 
     const state = useProjectStore.getState();
     expect(state.meta.id).not.toBe(before);
@@ -145,39 +147,39 @@ describe('startNewProject', () => {
     expect(confirmMock).not.toHaveBeenCalled();
   });
 
-  it('honours name and sample options', () => {
-    expect(startNewProject({ name: '  Eid   offers ', sample: false })).toBe(true);
+  it('honours name and sample options', async () => {
+    expect(await startNewProject({ name: '  Eid   offers ', sample: false })).toBe(true);
     const state = useProjectStore.getState();
     expect(state.meta.name).toBe('Eid offers');
     expect(state.productOrder).toEqual([]);
   });
 
-  it('asks first when confirm is set and the project has designs', () => {
+  it('asks first when confirm is set and the project has designs', async () => {
     useProjectStore.getState().loadDoc({ ...emptyDoc('Busy'), nodes: [fakeNode('n1')] });
     const id = currentProjectId();
-    confirmMock.mockReturnValue(false);
+    confirmMock.mockResolvedValue(false);
 
-    expect(startNewProject({ confirm: true })).toBe(false);
+    expect(await startNewProject({ confirm: true })).toBe(false);
     expect(confirmMock).toHaveBeenCalledTimes(1);
     expect(currentProjectId()).toBe(id);
 
-    confirmMock.mockReturnValue(true);
-    expect(startNewProject({ confirm: true })).toBe(true);
+    confirmMock.mockResolvedValue(true);
+    expect(await startNewProject({ confirm: true })).toBe(true);
     expect(currentProjectId()).not.toBe(id);
   });
 
-  it('does not ask for an empty project even with confirm set', () => {
-    expect(startNewProject({ confirm: true })).toBe(true);
+  it('does not ask for an empty project even with confirm set', async () => {
+    expect(await startNewProject({ confirm: true })).toBe(true);
     expect(confirmMock).not.toHaveBeenCalled();
   });
 
-  it('stops when the save fails and the user cancels', () => {
+  it('stops when the save fails and the user cancels', async () => {
     const id = currentProjectId();
     memory.failWrites = true;
-    confirmMock.mockReturnValue(false);
+    confirmMock.mockResolvedValue(false);
 
-    expect(startNewProject()).toBe(false);
-    expect(confirmMock.mock.calls[0]![0]).toMatch(/Couldn't save/);
+    expect(await startNewProject()).toBe(false);
+    expect(confirmMock.mock.calls[0]![0].title).toMatch(/Couldn't save/);
     expect(currentProjectId()).toBe(id);
   });
 });
@@ -386,12 +388,12 @@ describe('deleteProjectById', () => {
     }
   });
 
-  it('does not store the untouched fallback when a new project starts', () => {
+  it('does not store the untouched fallback when a new project starts', async () => {
     saveProject(docFromCurrent());
     deleteProjectById(currentProjectId());
     const scratch = currentProjectId();
 
-    expect(startNewProject()).toBe(true);
+    expect(await startNewProject()).toBe(true);
 
     expect(currentProjectId()).not.toBe(scratch);
     expect(loadProject(scratch)).toBeNull();

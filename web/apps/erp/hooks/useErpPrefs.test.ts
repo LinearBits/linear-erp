@@ -19,9 +19,14 @@ describe('parseErpPrefs view options', () => {
       JSON.stringify({ density: 'huge', contentWidth: 'wide', showLedes: 'no', focusMode: 1 }),
     );
     expect(parsed.density).toBe(DEFAULT_ERP_PREFS.density);
-    expect(parsed.contentWidth).toBe('full');
+    expect(parsed.contentWidth).toBe('contained');
     expect(parsed.showLedes).toBe(true);
     expect(parsed.focusMode).toBe(false);
+  });
+
+  it('centres pages by default and keeps a saved full width', () => {
+    expect(DEFAULT_ERP_PREFS.contentWidth).toBe('contained');
+    expect(parseErpPrefs(JSON.stringify({ contentWidth: 'full' })).contentWidth).toBe('full');
   });
 
   it('keeps every valid density and explicit toggles', () => {

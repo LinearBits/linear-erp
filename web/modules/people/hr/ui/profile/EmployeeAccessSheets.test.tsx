@@ -44,6 +44,27 @@ describe('posPinProblem', () => {
 describe('EmployeeAccessActions', () => {
   const record = { id: 'emp-1', user_id: '' };
 
+  it('asks before a half-typed PIN is lost', () => {
+    render(
+      <EmployeeAccessActions
+        record={record}
+        name="Ana"
+        canSetPin
+        canManageTill={false}
+        canLinkLogin={false}
+        onChanged={vi.fn()}
+      />,
+    );
+    fireEvent.click(screen.getByRole('button', { name: /set pos pin/i }));
+    fireEvent.change(screen.getByLabelText(/^new pin/i), { target: { value: '48' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Keep editing' }));
+    expect(screen.getByLabelText(/^new pin/i)).toHaveProperty('value', '48');
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Discard changes' }));
+    expect(screen.queryByLabelText(/^new pin/i)).toBeNull();
+  });
+
   it('sets the employee their POS PIN', async () => {
     callErpFunction.mockResolvedValue({ status: 'ok' });
     render(

@@ -5,6 +5,7 @@ import { Btn, chromeText, cn, Field, TextInput, useToast } from '@linearbits/sdk
 import { posPinProblem } from '@erp/kit/posPin';
 import { erpModulePath } from '@erp/erpPaths';
 import { useErpCan, useErpRole } from '@erp/hooks/useErpSession';
+import { useEdited } from '@erp/hooks/useEdited';
 import { ErpFormError } from '@erp/components/ErpFormError';
 import { ConfirmDialog, Sheet } from '@erp/components/Sheet';
 import { Timestamp } from '@erp/components/Timestamp';
@@ -16,7 +17,7 @@ import {
   whyNotManaged,
   type TillStaffMember,
 } from '../lib/tillStaff';
-import { NO_PIN, PinFields, PlaceFields, TillRoleField } from './TillStaffFields';
+import { NO_PIN, PinFields, PlaceFields, TillRoleField, type PinDraft } from './TillStaffFields';
 import { StaffBadgeCardSheet } from './StaffBadgeCardSheet';
 
 /** Whether a PIN is set, or how long wrong ones keep the person out. */
@@ -34,13 +35,18 @@ export function PinState({ member }: { readonly member: TillStaffMember }) {
 /** Sets a PIN on its own: it takes effect at once, unlike the rest of the sheet. */
 function PinForm({
   member,
+  draft,
+  onDraft,
+  onBusy,
   onSaved,
 }: {
   readonly member: TillStaffMember;
+  readonly draft: PinDraft;
+  readonly onDraft: (draft: PinDraft) => void;
+  readonly onBusy: (busy: boolean) => void;
   readonly onSaved: () => void;
 }) {
   const toast = useToast();
-  const [draft, setDraft] = useState(NO_PIN);
   const [open, setOpen] = useState(!member.hasPin);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -49,17 +55,19 @@ function PinForm({
     e.preventDefault();
     if (busy || posPinProblem(draft.pin, draft.again)) return;
     setBusy(true);
+    onBusy(true);
     setError(null);
     try {
       await setTillPin(member.employeeId, draft.pin);
       toast.push(`New PIN set for ${member.name}. It works at once.`, 'success');
-      setDraft(NO_PIN);
+      onDraft(NO_PIN);
       setOpen(false);
       onSaved();
     } catch (err) {
       setError(errorText(err, 'The PIN was not set.'));
     } finally {
       setBusy(false);
+      onBusy(false);
     }
   };
 
@@ -84,7 +92,7 @@ function PinForm({
       </div>
       {open && (
         <form onSubmit={(e) => void save(e)} className="space-y-3">
-          <PinFields draft={draft} onChange={setDraft} />
+          <PinFields draft={draft} onChange={onDraft} />
           {error && <ErpFormError>{error}</ErpFormError>}
           <Btn
             type="submit"
@@ -117,13 +125,16 @@ export function TillPersonSheet({
   const formId = useId();
   const [role, setRole] = useState(member.role);
   const [badgeId, setBadgeId] = useState(member.badgeId);
+  const [pin, setPin] = useState(NO_PIN);
   const [showingBadgeCard, setShowingBadgeCard] = useState(false);
   const [places, setPlaces] = useState({
     registerIds: member.registerIds,
     warehouseIds: member.warehouseIds,
   });
+  const dirty = useEdited(role, badgeId, places, pin);
   const [removing, setRemoving] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [pinBusy, setPinBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const refused = whyNotManaged(caller, member);
 
@@ -144,7 +155,11 @@ export function TillPersonSheet({
   };
   const save = (e: FormEvent) => {
     e.preventDefault();
-    if (busy) return;
+    if (busy || pinBusy) return;
+    if (pin.pin || pin.again) {
+      setError('The new PIN is not set yet. Press Set PIN or clear it, then save.');
+      return;
+    }
     void run(
       () =>
         updateTillStaff(member.employeeId, {
@@ -163,7 +178,9 @@ export function TillPersonSheet({
     <>
       <Sheet
         open
-        onClose={busy ? () => undefined : onClose}
+        onClose={onClose}
+        dirty={dirty}
+        busy={busy || pinBusy}
         title={member.name}
         subtitle={[tillRoleName(member.role), member.tillOnly && 'till only, no ERP access']
           .filter(Boolean)
@@ -175,7 +192,7 @@ export function TillPersonSheet({
                 variant="danger"
                 className="mr-auto"
                 onClick={() => setRemoving(true)}
-                disabled={busy}
+                disabled={busy || pinBusy}
               >
                 Remove from the till
               </Btn>
@@ -197,7 +214,13 @@ export function TillPersonSheet({
           </p>
         ) : (
           <div className="space-y-4">
-            <PinForm member={member} onSaved={onChanged} />
+            <PinForm
+              member={member}
+              draft={pin}
+              onDraft={setPin}
+              onBusy={setPinBusy}
+              onSaved={onChanged}
+            />
             <form id={formId} onSubmit={save} className="space-y-4">
               {member.tillOnly ? (
                 <TillRoleField roles={grantableTillRoles(caller)} value={role} onChange={setRole} />

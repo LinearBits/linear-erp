@@ -173,4 +173,21 @@ describe('ShareSheet', () => {
     expect(screen.queryByRole('button', { name: 'Create link' })).toBeNull();
     expect(screen.getByText('Only a workflow manager can turn the link on.')).toBeTruthy();
   });
+
+  it('starts empty for another workflow after an address was typed and dropped', async () => {
+    mocks.getSharing.mockResolvedValue(SETTINGS);
+    const close = vi.fn();
+    const view = render(<ShareSheet workflow={WORKFLOW} onClose={close} />);
+    await settle();
+    fireEvent.change(screen.getByRole('textbox', { name: 'Email of a workspace member' }), {
+      target: { value: 'cy@example.com' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Done' }));
+    expect(close).not.toHaveBeenCalled();
+    view.rerender(<ShareSheet workflow={{ id: 'w2', name: 'Payroll' }} onClose={close} />);
+    await settle();
+    expect(
+      screen.getByRole<HTMLInputElement>('textbox', { name: 'Email of a workspace member' }).value,
+    ).toBe('');
+  });
 });

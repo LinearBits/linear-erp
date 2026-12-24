@@ -415,7 +415,8 @@
 .erp-price-tags .dialog-backdrop {
   position: fixed;
   inset: 0;
-  z-index: 100;
+  /* Just under the shared overlay (80), so a question asked from a dialog shows above it. */
+  z-index: 79;
   display: flex;
   align-items: center;
   justify-content: center;

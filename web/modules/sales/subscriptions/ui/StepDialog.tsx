@@ -65,7 +65,9 @@ export function StepDialog({
       />
       <Sheet
         open={pending !== null && prompt !== undefined}
-        onClose={busy ? () => undefined : onClose}
+        onClose={onClose}
+        dirty={reason.trim() !== ''}
+        busy={busy}
         title={title}
         subtitle={pending ? String(pending.record['plan_name'] ?? '') || undefined : undefined}
       >

@@ -3,7 +3,7 @@ import { GiftIcon, KeyRoundIcon, XIcon } from 'lucide-react';
 import { Btn, chromeText, cn, Field, TextInput } from '@linearbits/sdk/ui';
 import { ErpFormError } from '@erp/components/ErpFormError';
 import { Segments } from '@erp/components/Segments';
-import { Sheet } from '@erp/components/Sheet';
+import { Sheet, SheetCancel } from '@erp/components/Sheet';
 import { ErpApiError } from '@erp-platform/api/http';
 import type { CartLine } from '../lib/cart';
 import { parseAmount } from '../lib/checkout';
@@ -116,14 +116,14 @@ export function GiftCardSaleSheet({
   return (
     <Sheet
       open
-      onClose={busy ? () => undefined : onClose}
+      onClose={onClose}
+      dirty={amount.trim() !== '' || number.trim() !== ''}
+      busy={busy}
       title="Gift card"
       subtitle="Sell a new card or top one up"
       footer={
         <>
-          <Btn variant="quiet" onClick={onClose} disabled={busy}>
-            Cancel
-          </Btn>
+          <SheetCancel />
           <Btn variant="primary" type="submit" form={formId} loading={busy} disabled={!online}>
             {mode === 'new' ? 'Add gift card' : busy ? 'Checking…' : 'Add top-up'}
           </Btn>

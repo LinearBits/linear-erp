@@ -3,7 +3,7 @@ import { flushSync } from 'react-dom';
 import { Btn, Field, TextArea } from '@linearbits/sdk/ui';
 import type { ErpEntityAction } from '@erp/kit/entity';
 import { focusFirstInvalid } from '@erp/components/ErpFormError';
-import { Sheet } from '@erp/components/Sheet';
+import { Sheet, SheetCancel } from '@erp/components/Sheet';
 
 /** Asks for the reason of a request's step before it runs. */
 export function StepSheet({
@@ -40,14 +40,14 @@ export function StepSheet({
   return (
     <Sheet
       open
-      onClose={() => !busy && onClose()}
+      onClose={onClose}
+      dirty={reason.trim() !== ''}
+      busy={busy}
       title={title}
       subtitle={subtitle}
       footer={
         <>
-          <Btn variant="quiet" disabled={busy} onClick={onClose}>
-            Cancel
-          </Btn>
+          <SheetCancel />
           <Btn
             type="submit"
             form={formId}

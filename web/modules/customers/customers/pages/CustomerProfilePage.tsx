@@ -16,7 +16,7 @@ import { ErpSection, ErpStack, ErpToolbar } from '@erp/components/PageKit';
 import { RefreshButton } from '@erp/components/RefreshButton';
 import { Segments } from '@erp/components/Segments';
 import { KpiStripSkeleton } from '@erp/components/CommerceBlocks';
-import { LoadFailed } from '@erp/components/HubParts';
+import { RecordLoadFailed } from '@erp/components/RecordLoadFailed';
 import { useBackendModuleOn } from '@erp/components/ErpRegistry';
 import { RecordActions, RecordTab, useRecordTabs } from '@erp/components/RecordExtensions';
 import { ErasedNotice, isErased, PrivacyRequestLink } from '@erp/components/PersonPrivacy';
@@ -298,10 +298,10 @@ function Profile({ id }: { readonly id: string }) {
       }
     >
       {customer.error && !record ? (
-        <LoadFailed
-          title="Could not load this customer."
-          error={customer.error}
-          onRetry={customer.reload}
+        <RecordLoadFailed
+          noun="customer"
+          record={customer}
+          back={{ to: erpModulePath('customers', 'directory'), label: 'All customers' }}
         />
       ) : !record ? (
         <ErpStack role="status" aria-label="Loading the customer">

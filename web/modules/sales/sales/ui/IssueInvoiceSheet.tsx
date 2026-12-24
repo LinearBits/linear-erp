@@ -6,7 +6,7 @@ import { getEntity, updateEntity } from '@erp-platform/api/client';
 import { useErpResource } from '@erp-platform/api/useErpResource';
 import { ErpFormError } from '@erp/components/ErpFormError';
 import { LoadFailed } from '@erp/components/HubParts';
-import { Sheet } from '@erp/components/Sheet';
+import { Sheet, SheetCancel } from '@erp/components/Sheet';
 import { useErpCan } from '@erp/hooks/useErpSession';
 import { rawItems, text } from '../lib/documents';
 import { errorText } from '../lib/format';
@@ -30,6 +30,7 @@ export function IssueInvoiceSheet({
   readonly onIssued: () => void;
 }) {
   const [warehouse, setWarehouse] = useState(text(invoice['warehouse_id']));
+  const [openedWith, setOpenedWith] = useState(warehouse);
   const [attempted, setAttempted] = useState(false);
   const [serverError, setServerError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -45,6 +46,7 @@ export function IssueInvoiceSheet({
     new Map(orderInvoiceLines(order.data ?? {}).map((line) => [line.index, line.delivered])),
   );
   const ship = useShipUnits(lines, warehouse);
+  const dirty = warehouse !== openedWith || ship.edited;
 
   const issue = async () => {
     if (busy || waiting || order.error) return;
@@ -79,16 +81,16 @@ export function IssueInvoiceSheet({
   return (
     <Sheet
       open
-      onClose={() => !busy && onClose()}
+      onClose={onClose}
+      dirty={dirty}
+      busy={busy}
       title="Issue invoice"
       subtitle={[text(invoice['invoice_number']), text(invoice['customer_name'])]
         .filter(Boolean)
         .join(' · ')}
       footer={
         <>
-          <Btn variant="quiet" disabled={busy} onClick={onClose}>
-            Cancel
-          </Btn>
+          <SheetCancel />
           <Btn
             variant="primary"
             loading={busy}
@@ -117,6 +119,10 @@ export function IssueInvoiceSheet({
             value={warehouse}
             missing={attempted && ship.needsWarehouse}
             onChange={setWarehouse}
+            onAutoSelect={(id) => {
+              setOpenedWith(id);
+              setWarehouse(id);
+            }}
           />
         )}
         <ul aria-label="Tracked lines" className="m-0 flex list-none flex-col gap-2 p-0">

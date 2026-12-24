@@ -6,7 +6,7 @@ import { updateEntity } from '@erp-platform/api/client';
 import { invalidateAfterDeposit } from '@erp/components/DepositFields';
 import { ErpFormError } from '@erp/components/ErpFormError';
 import { Segments } from '@erp/components/Segments';
-import { Sheet } from '@erp/components/Sheet';
+import { Sheet, SheetCancel } from '@erp/components/Sheet';
 import { askOf, askPatch, type AskKind } from '../lib/deposits';
 import { text } from '../lib/documents';
 import { errorText } from '../lib/format';
@@ -65,14 +65,14 @@ export function AskDepositSheet({
   return (
     <Sheet
       open
-      onClose={() => !busy && onClose()}
+      onClose={onClose}
+      dirty={kind !== start.kind || value !== start.value}
+      busy={busy}
       title="Deposit to ask for"
       subtitle={`Printed on the ${noun}. Money already taken stays as it is.`}
       footer={
         <>
-          <Btn variant="quiet" disabled={busy} onClick={onClose}>
-            Cancel
-          </Btn>
+          <SheetCancel />
           <Btn type="submit" form={formId} variant="primary" loading={busy}>
             Save
           </Btn>

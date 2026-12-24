@@ -1,4 +1,5 @@
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { ConfirmOptions } from '@/lib/chrome/confirmDialogStore';
 import { emptyDoc } from '../store/defaults';
 import { exportProjectJson, listProjects, loadProject } from '../store/persistence';
 import { useProjectStore } from '../store/projectStore';
@@ -6,13 +7,14 @@ import { MemoryStorage } from '../test/memoryStorage';
 import type { LabelNodeShape } from '../types';
 import { importProjectFile } from './importProject';
 
+const confirmMock = vi.hoisted(() => vi.fn<(options: ConfirmOptions) => Promise<boolean>>());
+vi.mock('@/lib/chrome/confirmDialogStore', () => ({ requestConfirm: confirmMock }));
+
 const memory = new MemoryStorage();
-const confirmMock = vi.fn<(message: string) => boolean>();
 
 beforeAll(() => {
   (globalThis as { window?: unknown }).window = {
     localStorage: memory,
-    confirm: (message: string) => confirmMock(message),
     dispatchEvent: () => true,
     addEventListener: () => undefined,
     removeEventListener: () => undefined,
@@ -98,17 +100,17 @@ describe('importProjectFile', () => {
 
   it('asks before dropping unsaved work when that save fails', async () => {
     memory.failKey = `lb.erp.price-tags.project:${currentId}:v1`;
-    confirmMock.mockReturnValue(false);
+    confirmMock.mockResolvedValue(false);
     expect(await importProjectFile(projectFile())).toEqual({
       ok: false,
       error: null,
     });
     expect(confirmMock).toHaveBeenCalledWith(
-      expect.stringMatching(/Couldn't save the current project/),
+      expect.objectContaining({ title: "Couldn't save the current project" }),
     );
     expect(useProjectStore.getState().meta.id).toBe(currentId);
 
-    confirmMock.mockReturnValue(true);
+    confirmMock.mockResolvedValue(true);
     expect(await importProjectFile(projectFile())).toMatchObject({ ok: true });
     expect(useProjectStore.getState().meta.name).toBe('Imported');
   });

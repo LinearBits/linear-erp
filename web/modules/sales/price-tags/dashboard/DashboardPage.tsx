@@ -229,8 +229,8 @@ export function DashboardPage({
     });
   };
 
-  const openProject = (id: string) => {
-    const result = openFromCard(id);
+  const openProject = async (id: string) => {
+    const result = await openFromCard(id);
     if (result.opened) {
       navigateTo('editor');
     } else if (result.toast) {
@@ -303,7 +303,7 @@ export function DashboardPage({
           now={now}
           settings={settings}
           lastProject={lastProject}
-          onOpenProject={openProject}
+          onOpenProject={(id) => void openProject(id)}
           onImport={() => importInputRef.current?.click()}
         />
 
@@ -337,7 +337,7 @@ export function DashboardPage({
               searchRef={searchRef}
               search={projectSearch}
               view={projectView}
-              onOpen={openProject}
+              onOpen={(id) => void openProject(id)}
               onDuplicate={duplicateProject}
               onExport={exportProject}
               onRename={renameProject}

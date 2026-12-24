@@ -2,7 +2,7 @@ import { useId, useState, type FormEvent } from 'react';
 import { Btn, chromeText, cn, useToast } from '@linearbits/sdk/ui';
 import { callErpFunction } from '@erp-platform/api/client';
 import { ErpFormError } from '@erp/components/ErpFormError';
-import { Sheet } from '@erp/components/Sheet';
+import { Sheet, SheetCancel } from '@erp/components/Sheet';
 import { errorText } from './shared';
 import { SourcePicker, sourcePayload, type PickedSource } from './SourcePicker';
 
@@ -48,14 +48,14 @@ export function LinkDocumentSheet({
   return (
     <Sheet
       open
-      onClose={() => !busy && onClose()}
+      onClose={onClose}
+      dirty={picked.id !== ''}
+      busy={busy}
       title="Link what it was bought on"
       subtitle={title}
       footer={
         <>
-          <Btn variant="quiet" disabled={busy} onClick={onClose}>
-            Cancel
-          </Btn>
+          <SheetCancel />
           <Btn type="submit" form={formId} variant="primary" loading={busy}>
             Link it
           </Btn>

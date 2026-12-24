@@ -34,6 +34,7 @@ import { usePageKeys } from '@erp/components/pageKeys';
 import { ErpLoading } from '@erp/components/ErpLoading';
 import { ErpPage } from '@erp/components/ErpPage';
 import { LoadFailed } from '@erp/components/HubParts';
+import { RecordLoadFailed } from '@erp/components/RecordLoadFailed';
 import { PanelBoundary } from '@erp/components/PanelBoundary';
 import { ErpSection, ErpStack, ErpSwitch, ErpToolbar, SplitView } from '@erp/components/PageKit';
 import { RefreshButton } from '@erp/components/RefreshButton';
@@ -183,7 +184,13 @@ export default function TicketPage() {
     return (
       <ErpPage icon={TicketIcon} eyebrow="Support" title="Ticket">
         {id ? (
-          <LoadFailed title="This ticket could not load" error={ticket.error} onRetry={refresh} />
+          <RecordLoadFailed
+            noun="ticket"
+            title="This ticket could not load"
+            record={ticket}
+            onRetry={refresh}
+            back={{ to: erpModulePath('support', 'tickets'), label: 'All tickets' }}
+          />
         ) : (
           <EmptyState
             icon={<TicketIcon />}

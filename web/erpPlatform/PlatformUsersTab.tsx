@@ -16,10 +16,12 @@ import {
   cn,
   focusRing,
   Notice,
+  Sheet,
   TextInput,
   useToast,
 } from '@linearbits/sdk/ui';
 import { getAdminUrl } from '@/lib/adminUrl';
+import { requestConfirm } from '@/lib/chrome/confirmDialogStore';
 import { navigateToAppUrl } from '@/lib/navigation/appRoute';
 import {
   assignPlatformTenantAdmin,
@@ -35,8 +37,8 @@ import { PlatformResults } from './PlatformResults';
 import { manageControl, useErpPlatformCanManage } from './access';
 import { ErpPanel } from './ui';
 import { Segments } from './ui';
-import { Sheet } from '@linearbits/sdk/ui';
 import { StatTile } from './ui';
+import { usePlatformDraft, type RegisterPlatformDraft } from './usePlatformDraft';
 
 const userKey = (user: PlatformUserRow) => JSON.stringify([user.id, user.tenant_id ?? null]);
 
@@ -81,14 +83,19 @@ function PlatformAdminGrantNotice({
   );
 }
 
+const GRANT_DISCARD_BODY = 'The tenant you entered has not been granted.';
+
 export function PlatformUsersTab({
   initialQuery = '',
   tenantId,
+  onDraftGuard,
   onInspectPadAccount,
   onOpenAccessGrants,
 }: {
   readonly initialQuery?: string | undefined;
   readonly tenantId?: string | undefined;
+  readonly onDraftGuard?: RegisterPlatformDraft | undefined;
+  /** Leaves this page, so the host asks about a draft itself. */
   readonly onInspectPadAccount?: ((identifier: string) => void) | undefined;
   readonly onOpenAccessGrants?: (() => void) | undefined;
 } = {}) {
@@ -111,6 +118,11 @@ export function PlatformUsersTab({
   );
 
   const selected = rows.find((row) => userKey(row) === selectedKey) ?? null;
+  const granting =
+    selected !== null &&
+    grantTenantId.trim() !== '' &&
+    grantTenantId !== (selected.tenant_id ?? '');
+  const { prompt } = usePlatformDraft(granting, onDraftGuard, GRANT_DISCARD_BODY);
   useEffect(() => {
     if (selectedKey && !selected && !users.loading) setSelectedKey(null);
   }, [selectedKey, selected, users.loading]);
@@ -189,6 +201,12 @@ export function PlatformUsersTab({
 
   const handleDelete = async (u: PlatformUserRow) => {
     if (!canManage || busy || users.loading) return;
+    const accepted = await requestConfirm({
+      title: `Delete ${u.full_name || u.email || 'this user'}?`,
+      body: `They lose every role in ${u.tenant_name || 'this workspace'} and can no longer sign in to it. Their sales, documents and employee records stay. This cannot be undone.`,
+      confirmLabel: 'Delete user',
+    });
+    if (!accepted) return;
     setBusy(true);
     try {
       await deletePlatformUser(u.id, u.tenant_id ?? undefined);
@@ -346,6 +364,9 @@ export function PlatformUsersTab({
       <Sheet
         open={selected !== null}
         onClose={() => setSelectedKey(null)}
+        dirty={granting}
+        discardBody={GRANT_DISCARD_BODY}
+        busy={busy}
         title={selected?.full_name || selected?.email || 'Platform user'}
         subtitle={
           selected
@@ -462,6 +483,7 @@ export function PlatformUsersTab({
           </div>
         )}
       </Sheet>
+      {prompt}
     </div>
   );
 }

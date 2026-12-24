@@ -13,7 +13,12 @@ import {
   XIcon,
 } from 'lucide-react';
 import { chromeText, cn, focusRing, INPUT_CLS } from '@linearbits/sdk/ui';
-import type { ErpEntityField, ErpEntitySurface, ErpRecord } from '@erp/kit/entity';
+import {
+  nounInSentence,
+  type ErpEntityField,
+  type ErpEntitySurface,
+  type ErpRecord,
+} from '@erp/kit/entity';
 import type { ErpFilterValue } from '@erp/kit/entityViews';
 import {
   ERP_DENSITY_LABEL,
@@ -31,6 +36,7 @@ import { EntityFilterChips, EntityFilterMenu } from './EntityFilterBar';
 import { EntityStarterToolbarButton } from './EntityStarterGallery';
 import { EntityViewsMenu } from './EntityViewsMenu';
 import { ErpMenu } from './ErpMenu';
+import { NewButton } from './NewButton';
 import { ScrollFade } from './ScrollFade';
 import { Segments, type SegmentOption } from './Segments';
 import type { EntityLayout } from './useEntityTableParams';
@@ -72,9 +78,12 @@ interface EntityTableToolbarProps {
   onApplySavedSearch: (search: string) => void;
   onOpenAutomations: () => void;
   onExportCsv: (selection?: readonly ErpRecord[], format?: ExportFormat) => Promise<void>;
+  /** Absent when the viewer may not create here. */
+  onCreate?: (() => void) | undefined;
+  createShortcut?: boolean | undefined;
 }
 
-/** Filter segments, live search, layout/density/column controls, and CSV export bar. */
+/** Status tabs, live search, filters, layout/density/column controls, CSV export, and New at the end. */
 export function EntityTableToolbar({
   surface,
   surfaceKey,
@@ -111,6 +120,8 @@ export function EntityTableToolbar({
   onApplySavedSearch,
   onOpenAutomations,
   onExportCsv,
+  onCreate,
+  createShortcut = true,
 }: EntityTableToolbarProps) {
   const searchId = useId();
   const prefs = useErpPrefs();
@@ -196,7 +207,7 @@ export function EntityTableToolbar({
             searchFields: surface.searchFields,
           }}
         />
-        <div className="flex min-w-0 flex-wrap items-center gap-1.5 sm:ms-auto">
+        <div className="flex min-w-0 flex-wrap items-center gap-1.5 max-sm:order-1 sm:ms-auto">
           <p
             className={cn(chromeText.xs, 'px-1 py-0.5 font-medium text-ink3 tabular-nums')}
             aria-live="polite"
@@ -391,6 +402,14 @@ export function EntityTableToolbar({
             />
           </div>
         </div>
+        {onCreate && (
+          <NewButton
+            noun={nounInSentence(surface.noun)}
+            onClick={onCreate}
+            shortcut={createShortcut}
+            className="max-sm:ms-auto"
+          />
+        )}
       </div>
 
       <EntityFilterChips

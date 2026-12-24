@@ -18,7 +18,7 @@ import { useErpCan } from '@erp/hooks/useErpSession';
 import { useErpCurrentWorkspace } from '@erp/hooks/useErpWorkspaces';
 import { ErpPage } from '@erp/components/ErpPage';
 import { ErpSection, ErpStack, SplitView } from '@erp/components/PageKit';
-import { LoadFailed } from '@erp/components/HubParts';
+import { RecordLoadFailed } from '@erp/components/RecordLoadFailed';
 import { PanelBoundary } from '@erp/components/PanelBoundary';
 import { useUnsavedChanges } from '@erp/components/UnsavedChanges';
 import { getInterviewSession, updateInterviewSession, type InterviewSession } from '../data';
@@ -241,10 +241,11 @@ export default function InterviewCanvasPage() {
   if (session.error && !session.data) {
     return (
       <ErpPage icon={MonitorPlayIcon} eyebrow="Recruitment" title="Interview room">
-        <LoadFailed
+        <RecordLoadFailed
+          noun="interview room"
           title="Interview room could not load"
-          error={session.error}
-          onRetry={session.reload}
+          record={session}
+          back={{ to: recruitmentPath('interviews'), label: 'All interviews' }}
         />
       </ErpPage>
     );

@@ -21,9 +21,11 @@ import {
   type ErpFormPreset,
   type ErpRecord,
 } from '@erp/kit/entity';
+import { splitAdvanced } from '@erp/kit/advancedFields';
 import type { ErpFormDefaultContext } from '@erp/kit/formDefaults';
 import { rowsSpec } from '@erp/kit/rows';
 import { useErpCompany } from '@erp/hooks/useErpSession';
+import { AdvancedOptions } from './AdvancedOptions';
 import { EntityFormPresets } from './EntityFormPresets';
 import { ErpFormError, focusFirstInvalid } from './ErpFormError';
 import { RefPicker } from './RefPicker';
@@ -86,6 +88,7 @@ export function FieldInput({
   onChange,
   disabled = false,
   isNew = false,
+  onAutoSelect,
   'aria-describedby': describedBy,
   'aria-invalid': invalid,
 }: {
@@ -94,6 +97,7 @@ export function FieldInput({
   readonly onChange: (value: string | boolean) => void;
   readonly disabled?: boolean;
   readonly isNew?: boolean;
+  readonly onAutoSelect?: ((id: string) => void) | undefined;
   readonly 'aria-describedby'?: string | undefined;
   readonly 'aria-invalid'?: boolean | undefined;
 }) {
@@ -206,6 +210,7 @@ export function FieldInput({
         value={String(value)}
         required={field.required === true}
         autoSelect={isNew ? field.autoSelect : undefined}
+        onAutoSelect={onAutoSelect}
         placeholder={field.placeholder}
         onChange={onChange}
         aria-describedby={describedBy}
@@ -285,9 +290,10 @@ export function EntityForm({
   const fields = formFields(surface, isNew);
   const formRef = useRef<HTMLFormElement>(null);
   const restoreFocus = useRef<HTMLElement | null>(null);
-  const [initial] = useState<Draft>(() =>
+  const [initial, setInitial] = useState<Draft>(() =>
     initialDraft(fields, record, seed ?? null, defaultContext),
   );
+  const [defaults] = useState<Draft>(() => initialDraft(fields, null, null, defaultContext));
   const [draft, setDraft] = useState<Draft>(initial);
   const [activePresetId, setActivePresetId] = useState<string | null>(null);
 
@@ -361,8 +367,12 @@ export function EntityForm({
     onSubmit(payload);
   };
 
-  const optionalStart = fields.reduce((end, field, i) => (field.required ? i + 1 : end), 0);
-  const split = fields.length >= 5 && optionalStart > 0 && fields.length - optionalStart >= 2;
+  const { shown, advanced } = splitAdvanced(surface.entity, fields);
+  const optionalStart = shown.reduce((end, field, i) => (field.required ? i + 1 : end), 0);
+  const split = shown.length >= 5 && optionalStart > 0 && shown.length - optionalStart >= 2;
+  const revealAdvanced = advanced.some((field) => field.key === valueError?.key)
+    ? valueError
+    : advanced.some((field) => draft[field.key] !== defaults[field.key]);
   const renderField = (field: ErpEntityField) => {
     const disabled = !isFieldEditable(surface, field, record);
     const hint = lockHint(field) ?? field.hint;
@@ -397,6 +407,10 @@ export function EntityForm({
               disabled={disabled}
               isNew={isNew}
               onChange={update}
+              onAutoSelect={(id) => {
+                setInitial((prev) => ({ ...prev, [field.key]: id }));
+                update(id);
+              }}
             />
           </Field>
         )}
@@ -446,14 +460,17 @@ export function EntityForm({
       )}
       {split ? (
         <>
-          <div>{fields.slice(0, optionalStart).map(renderField)}</div>
+          <div>{shown.slice(0, optionalStart).map(renderField)}</div>
           <fieldset className="erp-record-form__optional">
             <legend>Optional fields</legend>
-            {fields.slice(optionalStart).map(renderField)}
+            {shown.slice(optionalStart).map(renderField)}
           </fieldset>
         </>
       ) : (
-        fields.map(renderField)
+        shown.map(renderField)
+      )}
+      {advanced.length > 0 && (
+        <AdvancedOptions reveal={revealAdvanced}>{advanced.map(renderField)}</AdvancedOptions>
       )}
     </form>
   );

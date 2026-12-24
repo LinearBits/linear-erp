@@ -2,6 +2,7 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ErpPlatformConsole } from './ErpPlatformConsole';
+import { deletePlatformTenant, deletePlatformUser } from './api/platformApi';
 import { invalidateErpResources } from './api/useErpResource';
 
 const { reads, reload } = vi.hoisted(() => ({
@@ -25,6 +26,14 @@ vi.mock('./api/useErpResource', () => ({
 vi.mock('@linearbits/sdk/ui', async (original) => ({
   ...(await original<typeof import('@linearbits/sdk/ui')>()),
   useToast: () => ({ push: vi.fn() }),
+}));
+
+const requestConfirm = vi.hoisted(() => vi.fn(async (_question: unknown) => false));
+vi.mock('@/lib/chrome/confirmDialogStore', () => ({ requestConfirm }));
+vi.mock('./api/platformApi', async (original) => ({
+  ...(await original<typeof import('./api/platformApi')>()),
+  deletePlatformTenant: vi.fn(async () => undefined),
+  deletePlatformUser: vi.fn(async () => undefined),
 }));
 
 const tenants = [
@@ -111,12 +120,116 @@ describe('ERP platform administration', () => {
     reads.set('platform:tenants', { data: tenants });
     render(<ErpPlatformConsole tab="tenants" canManage />);
     fireEvent.click(screen.getByRole('button', { name: 'Inspect Alpine' }));
-    expect(
-      screen.getByRole<HTMLButtonElement>('button', { name: 'Confirm archive' }).disabled,
-    ).toBe(true);
+    expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Archive tenant' }).disabled).toBe(
+      true,
+    );
     expect(screen.getByRole('link', { name: 'Open workspace' }).getAttribute('href')).toBe(
       '/erp?tenant=a',
     );
+  });
+
+  it('archives a workspace only after the owner types its name', async () => {
+    reads.set('platform:tenants', { data: tenants });
+    render(<ErpPlatformConsole tab="tenants" canManage isOwner />);
+    fireEvent.click(screen.getByRole('button', { name: 'Inspect Alpine' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Archive tenant' }));
+    const dialog = within(screen.getByRole('alertdialog', { name: 'Archive Alpine?' }));
+    const confirm = dialog.getByRole<HTMLButtonElement>('button', { name: 'Confirm archive' });
+    fireEvent.change(dialog.getByRole('textbox'), { target: { value: 'alpine' } });
+    expect(confirm.disabled).toBe(true);
+    fireEvent.change(dialog.getByRole('textbox'), { target: { value: ' Alpine ' } });
+    fireEvent.click(confirm);
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
+    expect(deletePlatformTenant).toHaveBeenCalledExactlyOnceWith('a', 'Alpine');
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it.each([
+    ['empty', ''],
+    ['whitespace', '   '],
+  ])('never archives a workspace whose name is %s without typing', (_case, name) => {
+    reads.set('platform:tenants', { data: [{ ...tenants[0], name }] });
+    render(<ErpPlatformConsole tab="tenants" canManage isOwner />);
+    fireEvent.click(screen.getByRole('button', { name: /^Inspect/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Archive tenant' }));
+    const dialog = within(screen.getByRole('alertdialog', { name: 'Archive this workspace?' }));
+    const box = dialog.getByRole<HTMLInputElement>('textbox', { name: 'Type confirm to confirm.' });
+    for (const blank of ['', '  ']) {
+      fireEvent.change(box, { target: { value: blank } });
+      fireEvent.submit(box.form!);
+      fireEvent.click(dialog.getByRole('button', { name: 'Confirm archive' }));
+    }
+    expect(deletePlatformTenant).not.toHaveBeenCalled();
+  });
+
+  it('drops the archive question with the workspace it was about', () => {
+    reads.set('platform:tenants', { data: tenants });
+    const view = render(<ErpPlatformConsole tab="tenants" canManage isOwner />);
+    fireEvent.click(screen.getByRole('button', { name: 'Inspect Alpine' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Archive tenant' }));
+    reads.set('platform:tenants', { data: [tenants[1]] });
+    view.rerender(<ErpPlatformConsole tab="tenants" canManage isOwner />);
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Inspect Beach' }));
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+    expect(deletePlatformTenant).not.toHaveBeenCalled();
+  });
+
+  it('asks before a button in the details panel drops a typed admin', () => {
+    reads.set('platform:tenants', { data: tenants });
+    reads.set('platform:users', { data: users });
+    render(<ErpPlatformConsole canManage />);
+    fireEvent.click(screen.getByRole('button', { name: 'Inspect Alpine' }));
+    const email = screen.getByRole<HTMLInputElement>('textbox', { name: /email/i });
+    fireEvent.change(email, { target: { value: 'maya@example.test' } });
+    const view = () => fireEvent.click(screen.getByRole('button', { name: 'View users' }));
+    view();
+    fireEvent.click(screen.getByRole('button', { name: 'Keep editing' }));
+    expect(email.value).toBe('maya@example.test');
+    expect(screen.queryByText('Kai Reed')).toBeNull();
+    view();
+    fireEvent.click(
+      within(screen.getByRole('alertdialog')).getByRole('button', { name: /Discard/ }),
+    );
+    expect(screen.getByText('Maya Chen')).toBeTruthy();
+    expect(screen.queryByText('Kai Reed')).toBeNull();
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+  });
+
+  it('tells the host about a typed tenant and leaves the question to it', () => {
+    reads.set('platform:users', { data: users });
+    const open = vi.fn();
+    const onDirtyChange = vi.fn();
+    render(
+      <ErpPlatformConsole
+        tab="users"
+        canManage
+        onInspectPadAccount={open}
+        onDirtyChange={onDirtyChange}
+      />,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Inspect Maya Chen' }));
+    fireEvent.change(screen.getByDisplayValue('a'), { target: { value: 'b' } });
+    expect(onDirtyChange).toHaveBeenLastCalledWith(true);
+    fireEvent.click(screen.getByRole('button', { name: 'Open in Pad Accounts' }));
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+    expect(open).toHaveBeenCalledExactlyOnceWith('maya@example.test');
+  });
+
+  it('asks before a user is deleted', async () => {
+    reads.set('platform:users', { data: users });
+    render(<ErpPlatformConsole tab="users" canManage />);
+    fireEvent.click(screen.getByRole('button', { name: 'Inspect Maya Chen' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Delete user' }));
+    await waitFor(() =>
+      expect(requestConfirm).toHaveBeenLastCalledWith(
+        expect.objectContaining({ title: 'Delete Maya Chen?' }),
+      ),
+    );
+    expect(deletePlatformUser).not.toHaveBeenCalled();
+    requestConfirm.mockResolvedValueOnce(true);
+    fireEvent.click(screen.getByRole('button', { name: 'Delete user' }));
+    await waitFor(() => expect(deletePlatformUser).toHaveBeenCalledExactlyOnceWith('u1', 'a'));
   });
 
   it('follows a tenant from its details into Users, Logs and Modules without switching workspace', () => {
@@ -652,6 +765,52 @@ describe('Billing plan access', () => {
     fireEvent.change(dialog.getByDisplayValue('USD'), { target: { value: 'E' } });
     expect(overview.getAllByText('—')).toHaveLength(3);
   });
+
+  it('keeps an edited plan until discarding is confirmed, and closes an untouched one at once', () => {
+    reads.set('platform:plans', { data: [plan] });
+    render(<ErpPlatformConsole tab="billing" canManage isOwner />);
+    const open = () => fireEvent.click(screen.getByRole('button', { name: 'Edit Growth' }));
+    const editor = () => within(screen.getByRole('dialog', { name: 'Edit Plan · pro' }));
+    const cancel = () => fireEvent.click(editor().getByRole('button', { name: 'Cancel' }));
+    const ask = () => within(screen.getByRole('alertdialog', { name: 'Discard changes?' }));
+    open();
+    cancel();
+    expect(screen.queryByRole('dialog')).toBeNull();
+
+    open();
+    fireEvent.change(editor().getByDisplayValue('inventory, crm'), {
+      target: { value: 'inventory' },
+    });
+    cancel();
+    fireEvent.click(ask().getByRole('button', { name: 'Keep editing' }));
+    fireEvent.change(editor().getByDisplayValue('inventory'), {
+      target: { value: 'inventory, crm' },
+    });
+    fireEvent.change(editor().getByDisplayValue('Growth'), { target: { value: 'Scale' } });
+    cancel();
+    fireEvent.click(ask().getByRole('button', { name: 'Discard changes' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    open();
+    expect(editor().getByDisplayValue('Growth')).toBeTruthy();
+  });
+
+  it('asks once when a section is opened over an edited plan', () => {
+    reads.set('platform:plans', { data: [plan] });
+    const changeTab = vi.fn();
+    render(<ErpPlatformConsole tab="billing" onTabChange={changeTab} canManage isOwner />);
+    const picker = screen.getByRole('combobox', { name: 'Platform admin sections' });
+    fireEvent.click(screen.getByRole('button', { name: 'Edit Growth' }));
+    fireEvent.change(screen.getByDisplayValue('Growth'), { target: { value: 'Scale' } });
+    fireEvent.change(picker, { target: { value: 'users' } });
+    expect(screen.getAllByRole('alertdialog')).toHaveLength(1);
+    fireEvent.click(screen.getByRole('button', { name: 'Keep editing' }));
+    expect(changeTab).not.toHaveBeenCalled();
+    expect(screen.getByDisplayValue('Scale')).toBeTruthy();
+    fireEvent.change(picker, { target: { value: 'users' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Discard changes' }));
+    expect(changeTab).toHaveBeenCalledExactlyOnceWith('users');
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+  });
 });
 
 describe('Template registries', () => {
@@ -665,7 +824,7 @@ describe('Template registries', () => {
     });
     fireEvent.click(editor().getByRole('button', { name: 'Cancel' }));
     const confirm = () => within(screen.getByRole('alertdialog', { name: 'Discard changes?' }));
-    fireEvent.click(confirm().getByRole('button', { name: 'Cancel' }));
+    fireEvent.click(confirm().getByRole('button', { name: 'Keep editing' }));
     expect(editor().getByRole('textbox', { name: 'Name' })).toHaveProperty(
       'value',
       'Supplier approval',
@@ -780,7 +939,7 @@ describe('Feature flag revisions', () => {
     expect(screen.getByText('Changed')).toBeTruthy();
     fireEvent.change(screen.getByLabelText('Target tenant'), { target: { value: 'a' } });
     const confirm = () => within(screen.getByRole('alertdialog', { name: 'Discard changes?' }));
-    fireEvent.click(confirm().getByRole('button', { name: 'Cancel' }));
+    fireEvent.click(confirm().getByRole('button', { name: 'Keep editing' }));
     expect(screen.getByLabelText('Target tenant')).toHaveProperty('value', '');
     expect(screen.getByText('Changed')).toBeTruthy();
     fireEvent.change(screen.getByLabelText('Target tenant'), { target: { value: 'a' } });
@@ -820,7 +979,7 @@ describe('Feature flag revisions', () => {
     fireEvent.click(within(settings).getByRole('button', { name: 'Tenant Modules' }));
     const confirm = () => within(screen.getByRole('alertdialog', { name: 'Discard changes?' }));
     expect(changeTab).not.toHaveBeenCalled();
-    fireEvent.click(confirm().getByRole('button', { name: 'Cancel' }));
+    fireEvent.click(confirm().getByRole('button', { name: 'Keep editing' }));
     expect(screen.getByText('Changed')).toBeTruthy();
 
     fireEvent.change(picker, { target: { value: 'plugins' } });

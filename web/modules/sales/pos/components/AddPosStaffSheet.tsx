@@ -2,10 +2,11 @@ import { useId, useState, type FormEvent } from 'react';
 import { Btn, Field, TextInput, useToast } from '@linearbits/sdk/ui';
 import { posPinProblem } from '@erp/kit/posPin';
 import { useErpRole } from '@erp/hooks/useErpSession';
+import { useEdited } from '@erp/hooks/useEdited';
 import { ErpFormError } from '@erp/components/ErpFormError';
 import { RefPicker } from '@erp/components/RefPicker';
 import { Segments } from '@erp/components/Segments';
-import { Sheet } from '@erp/components/Sheet';
+import { Sheet, SheetCancel } from '@erp/components/Sheet';
 import { errorText } from '../lib/errors';
 import { addTillStaff } from '../lib/posRegisterApi';
 import { grantableTillRoles } from '../lib/tillStaff';
@@ -39,6 +40,7 @@ export function AddPosStaffSheet({
   const [pin, setPin] = useState(NO_PIN);
   const [badgeId, setBadgeId] = useState('');
   const [places, setPlaces] = useState(EVERYWHERE);
+  const dirty = useEdited(who, fullName, employeeId, role, pin, badgeId, places);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -75,14 +77,14 @@ export function AddPosStaffSheet({
   return (
     <Sheet
       open
-      onClose={busy ? () => undefined : onClose}
+      onClose={onClose}
+      dirty={dirty}
+      busy={busy}
       title="Add till staff"
       subtitle="They open a paired till with their PIN or badge. Tell them the PIN in person."
       footer={
         <>
-          <Btn variant="quiet" onClick={onClose} disabled={busy}>
-            Cancel
-          </Btn>
+          <SheetCancel />
           <Btn variant="primary" type="submit" form={formId} loading={busy} disabled={!ready}>
             {busy ? 'Adding…' : 'Add to the till'}
           </Btn>

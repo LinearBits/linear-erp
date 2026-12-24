@@ -1,1 +1,1 @@
-export { ConfirmDialog, Sheet } from '@linearbits/sdk/ui';
+export { ConfirmDialog, Sheet, SheetCancel } from '@linearbits/sdk/ui';

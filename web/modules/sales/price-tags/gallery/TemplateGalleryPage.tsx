@@ -273,9 +273,16 @@ export function TemplateGalleryPage({
     commitPreferences((stored) => setTemplateGalleryDensity(stored, density));
   };
 
-  const applyTemplate = (template: LabelTemplate) => {
-    if (usedRef.current || !startRequestedProject()) return;
+  /** Takes the page for one template; false when it is taken or the user kept the open project. */
+  const claimTemplate = async () => {
+    if (usedRef.current) return false;
     usedRef.current = true;
+    usedRef.current = await startRequestedProject();
+    return usedRef.current;
+  };
+
+  const applyTemplate = async (template: LabelTemplate) => {
+    if (!(await claimTemplate())) return;
     const size = templateSizeFromChoice(sizeChoiceFor(template), template.minSizeMm);
     const data = instantiateTemplate({
       template,
@@ -305,9 +312,8 @@ export function TemplateGalleryPage({
     onUseTemplate();
   };
 
-  const insertCustomTemplate = (template: CustomTemplate) => {
-    if (usedRef.current || !startRequestedProject()) return;
-    usedRef.current = true;
+  const insertCustomTemplate = async (template: CustomTemplate) => {
+    if (!(await claimTemplate())) return;
     const data = instantiateCustomTemplate(template);
     const product = customTemplateProduct(template, useProjectStore.getState().settings.currency);
     const nodeId = product ? addLabelWithProduct(data, product) : addLabel(data);
@@ -516,7 +522,7 @@ export function TemplateGalleryPage({
             registerItem={registerItem}
             onFocusItem={setFocusKey}
             onGridKeyDown={handleGridKeyDown}
-            onInsertCustom={insertCustomTemplate}
+            onInsertCustom={(template) => void insertCustomTemplate(template)}
             onAskDeleteCustom={setDeletingId}
             onCancelDeleteCustom={(id) => {
               setDeletingId(null);
@@ -524,7 +530,7 @@ export function TemplateGalleryPage({
             }}
             onConfirmDeleteCustom={removeCustomTemplate}
             onSelectTemplate={selectTemplate}
-            onApplyTemplate={applyTemplate}
+            onApplyTemplate={(template) => void applyTemplate(template)}
             onToggleFavorite={favoriteFromGrid}
             onPopEnd={() => setPoppedId(null)}
             onSelectFilter={selectFilter}
@@ -570,7 +576,7 @@ export function TemplateGalleryPage({
                 onSizeChange={(choice) =>
                   setSizeByTemplate((current) => ({ ...current, [active!.id]: choice }))
                 }
-                onUse={() => applyTemplate(active!)}
+                onUse={() => void applyTemplate(active!)}
               />
             </PanelBoundary>
           ) : null}

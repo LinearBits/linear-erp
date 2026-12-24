@@ -17,7 +17,7 @@ import { ErpFormError } from '@erp/components/ErpFormError';
 import { LoadFailed } from '@erp/components/HubParts';
 import { ErpSection, ErpSwitch } from '@erp/components/PageKit';
 import { isErased } from '@erp/components/PersonPrivacy';
-import { ConfirmDialog, Sheet } from '@erp/components/Sheet';
+import { ConfirmDialog, Sheet, SheetCancel } from '@erp/components/Sheet';
 import {
   contactsKey,
   EMPTY_CONTACT,
@@ -179,6 +179,9 @@ function ContactSheet({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const set = (patch: Partial<ContactDraft>) => setDraft((d) => ({ ...d, ...patch }));
+  const dirty = (Object.keys(EMPTY_CONTACT) as (keyof ContactDraft)[]).some(
+    (field) => draft[field] !== contact[field],
+  );
   const noName = draft.name.trim() === '';
   const noEmail = draft.gets_invoices && draft.email.trim() === '';
 
@@ -201,13 +204,14 @@ function ContactSheet({
   return (
     <Sheet
       open
-      onClose={busy ? () => undefined : onClose}
+      onClose={onClose}
+      dirty={dirty}
+      discardBody="What you entered about this person has not been saved."
+      busy={busy}
       title={draft.id ? `Change ${contact.name}` : 'Add a person'}
       footer={
         <>
-          <Btn variant="quiet" disabled={busy} onClick={onClose}>
-            Cancel
-          </Btn>
+          <SheetCancel />
           <Btn type="submit" form={formId} variant="primary" loading={busy}>
             Save
           </Btn>

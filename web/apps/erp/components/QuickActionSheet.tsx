@@ -8,7 +8,7 @@ import { useErpCan, useErpCurrency } from '@erp/hooks/useErpSession';
 import { actionDoneText, ReasonRequired } from './entityActions';
 import { ErpFormError } from './ErpFormError';
 import { FieldValue } from './FieldValue';
-import { Sheet } from './Sheet';
+import { Sheet, SheetCancel } from './Sheet';
 
 interface Pending {
   readonly action: ErpEntityAction;
@@ -123,15 +123,22 @@ export function QuickActionSheet({
   return (
     <Sheet
       open={record !== null}
-      onClose={busy ? () => undefined : onClose}
+      onClose={onClose}
+      dirty={pending !== null && reason.trim() !== ''}
+      busy={busy}
       title={title}
       subtitle={subtitle}
       footer={
         pending ? (
           <>
-            <Btn variant="quiet" onClick={() => setPending(null)} disabled={busy}>
+            <SheetCancel
+              onLeave={() => {
+                setPending(null);
+                setReason('');
+              }}
+            >
               Back
-            </Btn>
+            </SheetCancel>
             <Btn
               variant={pending.action.danger ? 'danger' : 'primary'}
               disabled={busy || missingReason}
