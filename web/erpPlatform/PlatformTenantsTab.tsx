@@ -87,7 +87,7 @@ export function PlatformTenantsTab({
   const tenants = usePlatformRead('platform:tenants', fetchPlatformTenantSummaries);
   const selected = tenants.data?.find((row) => row.id === selectedId) ?? null;
   const granting = selected !== null && adminEmail.trim() !== '';
-  const { prompt } = usePlatformDraft(granting, onDraftGuard, GRANT_DISCARD_BODY);
+  const { guard, prompt } = usePlatformDraft(granting, onDraftGuard, GRANT_DISCARD_BODY);
   useEffect(() => {
     if (selectedId && !selected && !tenants.loading) setSelectedId(null);
   }, [selectedId, selected, tenants.loading]);
@@ -476,7 +476,7 @@ export function PlatformTenantsTab({
                 onClick={(e) => {
                   if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
                   e.preventDefault();
-                  navigateToAppUrl(`/erp?tenant=${encodeURIComponent(selected.id)}`);
+                  guard(() => navigateToAppUrl(`/erp?tenant=${encodeURIComponent(selected.id)}`));
                 }}
                 className={cn(
                   chromeText.sm,

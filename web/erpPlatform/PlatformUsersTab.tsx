@@ -95,6 +95,7 @@ export function PlatformUsersTab({
   readonly initialQuery?: string | undefined;
   readonly tenantId?: string | undefined;
   readonly onDraftGuard?: RegisterPlatformDraft | undefined;
+  /** Leaves this page, so the host asks about a draft itself. */
   readonly onInspectPadAccount?: ((identifier: string) => void) | undefined;
   readonly onOpenAccessGrants?: (() => void) | undefined;
 } = {}) {
@@ -121,7 +122,7 @@ export function PlatformUsersTab({
     selected !== null &&
     grantTenantId.trim() !== '' &&
     grantTenantId !== (selected.tenant_id ?? '');
-  const { guard, prompt } = usePlatformDraft(granting, onDraftGuard, GRANT_DISCARD_BODY);
+  const { prompt } = usePlatformDraft(granting, onDraftGuard, GRANT_DISCARD_BODY);
   useEffect(() => {
     if (selectedKey && !selected && !users.loading) setSelectedKey(null);
   }, [selectedKey, selected, users.loading]);
@@ -411,7 +412,7 @@ export function PlatformUsersTab({
                   size="sm"
                   variant="quiet"
                   icon={<ExternalLinkIcon className="size-3.5" />}
-                  onClick={() => guard(() => onInspectPadAccount(selected.email ?? selected.id))}
+                  onClick={() => onInspectPadAccount(selected.email ?? selected.id)}
                 >
                   Open in Pad Accounts
                 </Btn>

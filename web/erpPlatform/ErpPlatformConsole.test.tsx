@@ -196,17 +196,23 @@ describe('ERP platform administration', () => {
     expect(screen.queryByRole('alertdialog')).toBeNull();
   });
 
-  it('asks before a user panel leaves with a typed tenant', () => {
+  it('tells the host about a typed tenant and leaves the question to it', () => {
     reads.set('platform:users', { data: users });
     const open = vi.fn();
-    render(<ErpPlatformConsole tab="users" canManage onInspectPadAccount={open} />);
+    const onDirtyChange = vi.fn();
+    render(
+      <ErpPlatformConsole
+        tab="users"
+        canManage
+        onInspectPadAccount={open}
+        onDirtyChange={onDirtyChange}
+      />,
+    );
     fireEvent.click(screen.getByRole('button', { name: 'Inspect Maya Chen' }));
     fireEvent.change(screen.getByDisplayValue('a'), { target: { value: 'b' } });
+    expect(onDirtyChange).toHaveBeenLastCalledWith(true);
     fireEvent.click(screen.getByRole('button', { name: 'Open in Pad Accounts' }));
-    expect(open).not.toHaveBeenCalled();
-    fireEvent.click(
-      within(screen.getByRole('alertdialog')).getByRole('button', { name: /Discard/ }),
-    );
+    expect(screen.queryByRole('alertdialog')).toBeNull();
     expect(open).toHaveBeenCalledExactlyOnceWith('maya@example.test');
   });
 
