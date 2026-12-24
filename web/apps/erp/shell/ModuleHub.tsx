@@ -267,7 +267,9 @@ function RecentRecords({
                   <Link
                     to={
                       customRecordPath
-                        ? `${customRecordPath}?id=${id}`
+                        ? customRecordPath.includes(':id')
+                          ? customRecordPath.replace(':id', id)
+                          : `${customRecordPath}?id=${id}`
                         : `${gridPath}?status=all&record=${id}`
                     }
                     className={cn(

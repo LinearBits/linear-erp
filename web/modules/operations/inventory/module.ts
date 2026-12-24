@@ -318,6 +318,7 @@ export default defineModule({
       titleField: 'adjustment_number',
       defaultSort: '-created_at',
       searchFields: ['adjustment_number', 'reason'],
+      statusTabs: ['posted', 'pending_approval', 'cancelled'],
       fields: [
         {
           key: 'adjustment_number',

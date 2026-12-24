@@ -173,7 +173,13 @@ function DocumentScreen({
   const print = () => {
     if (paperRef.current) printElement(paperRef.current, record ? documentTitle(spec, record) : '');
   };
-  usePageKeys({ p: { run: print, label: 'Print' } }, record !== undefined);
+  usePageKeys(
+    {
+      p: { run: print, label: 'Print' },
+      r: { run: () => refresh(), label: 'Refresh document' },
+    },
+    record !== undefined,
+  );
 
   const status = record ? statusOptionOf(spec, record) : null;
   const actions = status

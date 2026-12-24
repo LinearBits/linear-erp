@@ -18,8 +18,10 @@ import { getEntity, listEntities } from '@erp-platform/api/client';
 import { useReviewResource } from '@erp/components/useReviewResource';
 import { useErpCan, useErpCompany } from '@erp/hooks/useErpSession';
 import { useQueryParam } from '@erp/hooks/useQueryParam';
+import { ArchivedRibbon } from '@erp/components/ArchivedRibbon';
 import type { DataTableColumn } from '@erp/components/DataTable';
 import { ErpPage } from '@erp/components/ErpPage';
+import { usePageKeys } from '@erp/components/pageKeys';
 import { ErpSection, ErpStack, SplitView } from '@erp/components/PageKit';
 import { RefreshButton } from '@erp/components/RefreshButton';
 import { StatTile } from '@erp/components/charts/StatParts';
@@ -187,6 +189,13 @@ function Payslip({ id }: { readonly id: string }) {
     lines.reload();
     if (runId) run.reload();
   };
+  usePageKeys(
+    {
+      p: { run: print, label: 'Print payslip' },
+      r: { run: refresh, label: 'Refresh payslip' },
+    },
+    Boolean(record && !(lines.loading && !lines.data)),
+  );
 
   return (
     <ErpPage
@@ -243,6 +252,7 @@ function Payslip({ id }: { readonly id: string }) {
               onRetry={slip.reload}
             />
           )}
+          <ArchivedRibbon record={record} />
           <KpiStrip label="Payslip totals">
             <StatTile
               label="Net pay"

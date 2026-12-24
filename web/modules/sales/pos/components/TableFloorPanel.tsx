@@ -40,6 +40,14 @@ export function TableFloorPanel({
       return {
         tables: tablesRes.status === 'fulfilled' ? tablesRes.value.items : [],
         checks: checksRes.status === 'fulfilled' ? checksRes.value : [],
+        warning:
+          tablesRes.status === 'rejected' && checksRes.status === 'rejected'
+            ? 'Could not load the floor plan or open table checks.'
+            : tablesRes.status === 'rejected'
+              ? 'Could not load saved tables. You can still enter a custom table or tab below.'
+              : checksRes.status === 'rejected'
+                ? 'Could not load live kitchen ticket counts for tables.'
+                : null,
       };
     },
   );
@@ -89,6 +97,14 @@ export function TableFloorPanel({
             className="w-28"
           />
         </Field>
+        {floor.data?.warning && (
+          <div role="status" className="flex items-center justify-between gap-2 rounded-md border border-warn/30 bg-warn/10 px-2.5 py-1.5">
+            <span className={cn(chromeText.xs, 'text-ink2')}>{floor.data.warning}</span>
+            <Btn size="xs" variant="quiet" onClick={() => floor.reload()}>
+              Retry
+            </Btn>
+          </div>
+        )}
         {floor.loading && !floor.data ? (
           <Skeleton className="h-36 w-full" ariaLabel="Loading floor plan" />
         ) : (

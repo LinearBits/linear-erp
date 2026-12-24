@@ -547,7 +547,7 @@ const menus: readonly ErpModuleMenu[] = [
     category: 'Sales',
     order: 10,
     pages: [
-      { path: '', title: 'Overview', permission: 'quotations:view', icon: TrendingUp },
+      { path: '', title: 'Overview', icon: TrendingUp },
       {
         path: 'quotation',
         title: 'Quotation',
@@ -591,7 +591,7 @@ const menus: readonly ErpModuleMenu[] = [
         icon: PackageSearch,
         backendModules: ['reports'],
       },
-      { path: 'compose', title: 'New document', permission: 'invoice:create', icon: FilePlus2 },
+      { path: 'compose', title: 'New document', icon: FilePlus2 },
       {
         path: 'coupon-usage',
         title: 'Coupon usage',

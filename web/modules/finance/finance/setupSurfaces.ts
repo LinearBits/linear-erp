@@ -15,6 +15,7 @@ export const costCentersSurface = defineEntitySurface({
   titleField: 'name',
   defaultSort: 'code',
   searchFields: ['code', 'name'],
+  statusTabs: ['active', 'inactive'],
   allowCreate: true,
   allowEdit: true,
   allowDelete: true,
@@ -120,6 +121,7 @@ export const fiscalPeriodsSurface = defineEntitySurface({
   titleField: 'name',
   defaultSort: '-start_date',
   searchFields: ['name', 'fiscal_year'],
+  statusTabs: ['open', 'closed', 'locked'],
   allowCreate: true,
   allowEdit: true,
   actions: [
@@ -220,6 +222,7 @@ export const taxReturnsSurface = defineEntitySurface({
   titleField: 'report_code',
   defaultSort: '-period_end',
   searchFields: ['report_code', 'report_type'],
+  statusTabs: ['draft', 'submitted', 'approved'],
   actions: [
     {
       id: 'submit',
@@ -319,6 +322,7 @@ export const taxPaymentsSurface = defineEntitySurface({
   titleField: 'reference',
   defaultSort: '-payment_date',
   searchFields: ['reference'],
+  statusTabs: ['posted', 'reversed'],
   allowCreate: false,
   allowEdit: false,
   allowDelete: false,
@@ -397,6 +401,7 @@ export const taxEntriesSurface = defineEntitySurface({
   titleField: 'entity_type',
   defaultSort: '-created_at',
   searchFields: ['entity_type', 'entity_id', 'status'],
+  statusTabs: ['applied', 'voided'],
   allowCreate: false,
   allowEdit: false,
   allowDelete: false,

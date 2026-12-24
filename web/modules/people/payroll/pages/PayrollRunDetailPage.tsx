@@ -19,9 +19,11 @@ import { useReviewResource } from '@erp/components/useReviewResource';
 import { useErpCan, useErpCurrency } from '@erp/hooks/useErpSession';
 import { useQueryParam } from '@erp/hooks/useQueryParam';
 import { erpModulePath } from '@erp/erpPaths';
+import { ArchivedRibbon } from '@erp/components/ArchivedRibbon';
 import type { DataTableColumn } from '@erp/components/DataTable';
 import { ErpPage } from '@erp/components/ErpPage';
 import { useFocusRescue } from '@erp/components/focusRescue';
+import { usePageKeys } from '@erp/components/pageKeys';
 import { ErpStack } from '@erp/components/PageKit';
 import { RefreshButton } from '@erp/components/RefreshButton';
 import { Timestamp } from '@erp/components/Timestamp';
@@ -266,6 +268,7 @@ function RunDetail({ id }: { readonly id: string }) {
     invalidateErpResources('entity:ApprovalWorkflow:payroll-run:');
     invalidateErpResources('payroll:');
   };
+  usePageKeys({ r: { run: refresh, label: 'Refresh payroll run' } }, Boolean(record));
 
   return (
     <ErpPage
@@ -309,6 +312,7 @@ function RunDetail({ id }: { readonly id: string }) {
         </ErpStack>
       ) : (
         <ErpStack>
+          <ArchivedRibbon record={record} />
           <SectionLoadFailed
             kind={loadFailureKind([run])}
             what="the latest run; the last one read is shown"

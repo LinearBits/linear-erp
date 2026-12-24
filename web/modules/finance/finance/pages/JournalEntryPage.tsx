@@ -15,6 +15,7 @@ import { getEntity, listEntities, type EntityPage } from '@erp-platform/api/clie
 import { useErpResource } from '@erp-platform/api/useErpResource';
 import { useErpCan, useErpCurrency } from '@erp/hooks/useErpSession';
 import { useQueryParam } from '@erp/hooks/useQueryParam';
+import { AttachmentsPanel } from '@erp/components/AttachmentsPanel';
 import { ButtonLink } from '@erp/components/ButtonLink';
 import { focusFirstInvalid } from '@erp/components/ErpFormError';
 import { ErpPage } from '@erp/components/ErpPage';
@@ -523,6 +524,13 @@ export default function JournalEntryPage() {
                 money={money}
                 canRepeat={can('journalentry:edit')}
                 canPost={canWrite}
+              />
+              <AttachmentsPanel
+                entity="JournalEntry"
+                recordId={journalId}
+                title="Supporting documents"
+                emptyText="No receipts or supporting documents are attached to this journal yet."
+                always
               />
             </>
           ) : journalId ? (

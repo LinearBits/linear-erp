@@ -276,6 +276,17 @@ describe('the ordering page', () => {
     expect(screen.getByRole('button', { name: /^Burger/ })).toHaveProperty('disabled', true);
   });
 
+  it('holds back submission until Turnstile passes when configured', async () => {
+    api.fetchOrderPage.mockResolvedValue({ ...page, turnstile_site_key: 'site-key-123' });
+    open('/erp/order/abcdefghijkl');
+    await orderBurger();
+    expect(await screen.findByTestId('online-order-turnstile')).toBeTruthy();
+    expect(await screen.findByRole('button', { name: 'Send the order · $130.00' })).toHaveProperty(
+      'disabled',
+      true,
+    );
+  });
+
   it('marks what is sold out, and says when the page is gone', async () => {
     open('/erp/order/abcdefghijkl');
     expect(await screen.findByRole('button', { name: /^Fish/ })).toHaveProperty('disabled', true);

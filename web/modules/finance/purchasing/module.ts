@@ -144,8 +144,10 @@ export default defineModule({
       description: 'Who you buy from, on what terms, and what you owe them.',
       resource: 'vendor',
       titleField: 'name',
+      recordPage: 'suppliers/:id',
       defaultSort: 'name',
       searchFields: ['name', 'vendor_code', 'contact_name', 'email', 'phone', 'tax_id'],
+      statusTabs: ['active', 'pending', 'draft', 'inactive', 'suspended'],
       allowCreate: true,
       allowEdit: true,
       actions: [
@@ -447,6 +449,7 @@ export default defineModule({
         'Price requests sent to suppliers, with their lines. Award one from the quotations it received.',
       resource: 'rfq',
       titleField: 'title',
+      recordPage: 'rfqs/:id',
       createPage: 'new-rfq',
       defaultSort: '-created_at',
       searchFields: ['rfq_number', 'title'],
@@ -516,6 +519,7 @@ export default defineModule({
       titleField: 'quote_number',
       defaultSort: '-created_at',
       searchFields: ['quote_number', 'supplier_name'],
+      statusTabs: ['received', 'awarded', 'rejected'],
       actions: [
         {
           id: 'award',
