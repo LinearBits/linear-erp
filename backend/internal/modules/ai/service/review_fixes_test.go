@@ -20,9 +20,7 @@ import (
 func TestERPAccess_APanickingFunctionIsAFailedLookup(t *testing.T) {
 	erp := newERPFixture()
 	functions.RegisterMapFunc(erp.registry, "getTaxSummary", func(context.Context, map[string]any) (any, error) {
-		var missing map[string]int
-		missing["boom"] = 1
-		return nil, nil
+		panic("boom")
 	}, functions.WithPermission("invoice", plugincaps.ActionView), functions.WithReadOnly())
 
 	result, err := erp.access(everything).Call(tenantCtx(), "getTaxSummary", nil)

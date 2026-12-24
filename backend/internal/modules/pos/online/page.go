@@ -64,6 +64,7 @@ type Till interface {
 type Service struct {
 	deps      pluginkit.ServiceDeps
 	till      Till
+	auth      plugincaps.AuthorizationPort
 	catalog   plugincaps.CatalogLookupPort
 	inventory plugincaps.InventoryLookupPort
 	quotes    pluginkit.Port[plugincaps.OrderQuotePort]
@@ -73,6 +74,7 @@ type Service struct {
 func New(deps pluginkit.ServiceDeps, till Till) *Service {
 	return &Service{
 		deps: deps, till: till,
+		auth:      pluginkit.AuthorizationFromRegistry(deps.Registry),
 		catalog:   pluginkit.CatalogLookupFromRegistry(deps.Registry),
 		inventory: pluginkit.InventoryLookupFromRegistry(deps.Registry),
 		quotes:    pluginkit.NewPort(deps.Registry, pluginkit.OrderQuotesCapability),

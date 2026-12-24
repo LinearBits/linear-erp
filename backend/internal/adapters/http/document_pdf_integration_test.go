@@ -57,6 +57,14 @@ func (a costBlindAuth) ContextForUser(ctx context.Context, req plugincaps.Author
 	return plugincaps.ContextForUser(ctx, a.roles, req)
 }
 
+func (a costBlindAuth) BranchLimit(ctx context.Context, resource, action string) ([]string, bool) {
+	return plugincaps.StrictBranchLimit(ctx, a.AuthorizationPort, resource, action)
+}
+
+func (a costBlindAuth) RoleRecordFilters(ctx context.Context, entity string, filters map[string]any) map[string]any {
+	return plugincaps.RoleRecordFilters(ctx, a.AuthorizationPort, entity, filters)
+}
+
 func (a costBlindAuth) StripReadRestrictedFields(ctx context.Context, entity string, row map[string]any) map[string]any {
 	row = a.AuthorizationPort.StripReadRestrictedFields(ctx, entity, row)
 	if entity == "Product" && tenant.FromContext(ctx).UserID == a.user {

@@ -48,8 +48,9 @@ func (h *Routes) HandleListScopes(w http.ResponseWriter, r *http.Request) {
 		for _, scope := range types.SetScopes() {
 			sets = append(sets, describe(scope))
 		}
-		areas := make([]scopeArea, 0, len(authcore.APIKeyAreas()))
-		for _, a := range authcore.APIKeyAreas() {
+		apiKeyAreas := authcore.APIKeyAreas()
+		areas := make([]scopeArea, 0, len(apiKeyAreas))
+		for _, a := range apiKeyAreas {
 			area := scopeArea{Resource: a.Resource, Group: a.Group, Read: describe("read:" + a.Resource), Creates: a.Creates || a.Receives, Edits: a.Edits}
 			if a.Writes() {
 				write := describe("write:" + a.Resource)

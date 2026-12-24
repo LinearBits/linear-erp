@@ -114,34 +114,6 @@ func TestSaleTaxByRuleLines(t *testing.T) {
 	}
 }
 
-// fakeJournalPort records postings and can refuse them.
-type fakeJournalPort struct {
-	plugincaps.FinancePostPort
-	refuse  []string
-	err     error
-	posted  []plugincaps.JournalEntryRequest
-	entryID string
-}
-
-func (f *fakeJournalPort) PostJournalEntry(_ context.Context, req plugincaps.JournalEntryRequest) (plugincaps.JournalPostResult, error) {
-	if f.err != nil {
-		return plugincaps.JournalPostResult{}, f.err
-	}
-	if len(f.refuse) > 0 {
-		return plugincaps.JournalPostResult{ValidationErrors: f.refuse}, nil
-	}
-	f.posted = append(f.posted, req)
-	id := f.entryID
-	if id == "" {
-		id = "jrn-1"
-	}
-	return plugincaps.JournalPostResult{Posted: true, EntryID: id}, nil
-}
-
-func (f *fakeJournalPort) GetAccount(context.Context, string, string) (map[string]any, error) {
-	return nil, nil
-}
-
 // nopSaleStore is a sale store that keeps nothing.
 type nopSaleStore struct{}
 

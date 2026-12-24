@@ -129,7 +129,9 @@ func TestSubscriptionWriteGateCachesAndForgets(t *testing.T) {
 	write := func() int {
 		return gateRequest(t, gate, scope, http.MethodPost, "/api/v1/entities/Customer").Code
 	}
-	if write() != http.StatusNoContent || write() != http.StatusNoContent || calls != 1 {
+	first := write()
+	second := write()
+	if first != http.StatusNoContent || second != http.StatusNoContent || calls != 1 {
 		t.Fatalf("calls = %d, want one lookup for two writes", calls)
 	}
 	status = "canceled"

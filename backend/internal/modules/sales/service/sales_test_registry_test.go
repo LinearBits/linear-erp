@@ -59,6 +59,14 @@ func (permissiveAuthPort) ApplyDataScopeToFilters(ctx context.Context, entity st
 	return filters
 }
 
+func (permissiveAuthPort) BranchLimit(context.Context, string, string) ([]string, bool) {
+	return nil, false
+}
+
+func (permissiveAuthPort) RoleRecordFilters(_ context.Context, _ string, filters map[string]any) map[string]any {
+	return filters
+}
+
 // newServiceWith is NewService on a test sale store.
 func newServiceWith(deps pluginkit.ServiceDeps, store saleStore) Service {
 	return newService(deps, store)

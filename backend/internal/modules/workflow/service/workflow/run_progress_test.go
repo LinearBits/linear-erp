@@ -128,12 +128,16 @@ func newLiveRun(t *testing.T, nodeList []wftypes.Node, edges []wftypes.Edge) *li
 	}
 	live.feed = &recordingFeed{repo: live.repo}
 	reg := nodes.NewRegistry()
-	reg.Register(nodes.NodeType{ID: "step", Type: "step"}, func() nodes.ExecutableNode {
+	if err := reg.Register(nodes.NodeType{ID: "step", Type: "step"}, func() nodes.ExecutableNode {
 		return stepNode{log: live.log, entered: live.entered, release: live.release}
-	})
-	reg.Register(nodes.NodeType{ID: "receive-erp-event", Type: "receive-erp-event", Category: nodes.CategoryTrigger}, func() nodes.ExecutableNode {
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if err := reg.Register(nodes.NodeType{ID: "receive-erp-event", Type: "receive-erp-event", Category: nodes.CategoryTrigger}, func() nodes.ExecutableNode {
 		return stepNode{log: live.log}
-	})
+	}); err != nil {
+		t.Fatal(err)
+	}
 	live.repo.workflows["wf-1"] = &wftypes.Workflow{
 		ID: "wf-1", Name: "Order follow-up", Enabled: true, CreatedBy: runOwner,
 		TenantID: runTenant, CompanyID: runCompany, Nodes: nodeList, Edges: edges,

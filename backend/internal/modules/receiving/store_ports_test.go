@@ -102,7 +102,7 @@ func TestDefaultReceivingWarehouseSkipsUnavailableWarehouses(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer tx.Rollback(ctx)
+	defer func() { _ = tx.Rollback(ctx) }()
 	for _, query := range []string{
 		`CREATE TEMP TABLE warehouses (id text, tenant_id text, company_id text, is_active bool, archived bool, deleted_at timestamptz, created_at timestamptz) ON COMMIT DROP`,
 		`INSERT INTO warehouses VALUES ('inactive', 'tenant', 'company', false, false, NULL, NOW()), ('archived', 'tenant', 'company', true, true, NULL, NOW()), ('other-company', 'tenant', 'other', true, false, NULL, NOW())`,

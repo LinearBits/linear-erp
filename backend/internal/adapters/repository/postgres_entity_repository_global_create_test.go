@@ -262,10 +262,6 @@ func (r insertJSONRow) Scan(dest ...any) error {
 	return nil
 }
 
-type errScanRow struct {
-	err error
-}
-
 func TestCoerceWholeNumber_IntegerColumns(t *testing.T) {
 	if got := coerceWholeNumber(float64(12)); got != int64(12) {
 		t.Fatalf("whole float = %T(%v), want int64(12)", got, got)
@@ -273,16 +269,4 @@ func TestCoerceWholeNumber_IntegerColumns(t *testing.T) {
 	if got := coerceWholeNumber(12.5); got != 12.5 {
 		t.Fatalf("fractional float changed: %#v", got)
 	}
-}
-
-func (r errScanRow) Scan(dest ...any) error {
-	if r.err != nil {
-		return r.err
-	}
-	if len(dest) > 0 {
-		if ptr, ok := dest[0].(*string); ok {
-			*ptr = "c1"
-		}
-	}
-	return nil
 }

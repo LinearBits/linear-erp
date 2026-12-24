@@ -141,7 +141,9 @@ func TestBWC321_LogicNodeConditionalBranch(t *testing.T) {
 
 func TestBWC309_WorkflowCancellation_StopsExecution(t *testing.T) {
 	reg := nodes.NewRegistry()
-	reg.Register(nodes.NodeType{ID: "pass", Type: "pass"}, func() nodes.ExecutableNode { return passNode{} })
+	if err := reg.Register(nodes.NodeType{ID: "pass", Type: "pass"}, func() nodes.ExecutableNode { return passNode{} }); err != nil {
+		t.Fatal(err)
+	}
 
 	wf := &wftypes.Workflow{
 		ID: "wf-cancel",

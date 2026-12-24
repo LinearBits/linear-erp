@@ -23,7 +23,9 @@ import (
 var registerValidationTypes = sync.OnceFunc(func() {
 	register := func(nodeType nodes.NodeType) {
 		nodeType.Type = nodeType.ID
-		nodes.Default.Register(nodeType, func() nodes.ExecutableNode { return nil })
+		if err := nodes.Default.Register(nodeType, func() nodes.ExecutableNode { return nil }); err != nil {
+			panic(err)
+		}
 	}
 	register(nodes.NodeType{ID: "receive-vt-event", Category: nodes.CategoryTrigger, Outputs: []nodes.Parameter{{Name: "payload", Type: "json"}}})
 	register(nodes.NodeType{ID: "vt-condition", Outputs: []nodes.Parameter{

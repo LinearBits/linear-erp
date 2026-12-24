@@ -7,7 +7,10 @@ import (
 
 func TestKeyedRateLimiter_CloseStopsSweepLoop(t *testing.T) {
 	limiter := newKeyedRateLimiter(10 * time.Millisecond)
-	if !limiter.allow("k1", 2) || !limiter.allow("k1", 2) || limiter.allow("k1", 2) {
+	first := limiter.allow("k1", 2)
+	second := limiter.allow("k1", 2)
+	third := limiter.allow("k1", 2)
+	if !first || !second || third {
 		t.Fatal("unexpected allow sequence")
 	}
 

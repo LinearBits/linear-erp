@@ -58,6 +58,14 @@ func (s *someReadOnly) PassesDataScope(ctx context.Context, entity string, row m
 	return s.AuthorizationPort.PassesDataScope(ctx, entity, row)
 }
 
+func (s *someReadOnly) BranchLimit(ctx context.Context, resource, action string) ([]string, bool) {
+	return plugincaps.StrictBranchLimit(ctx, s.AuthorizationPort, resource, action)
+}
+
+func (s *someReadOnly) RoleRecordFilters(ctx context.Context, entity string, filters map[string]any) map[string]any {
+	return plugincaps.RoleRecordFilters(ctx, s.AuthorizationPort, entity, filters)
+}
+
 // crmApp is a company's customers with their sales and their books, reached the
 // way a browser reaches them, with the real permissions and under row level
 // security.
