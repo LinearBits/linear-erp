@@ -27,11 +27,13 @@ func (s *ImportService) undoRefusal(ctx context.Context, run ImportRun) error {
 	default:
 		return apperr.Conflict("wait until this import has stopped")
 	}
-	if run.Counts.done()+run.Counts.Kept == 0 {
-		return apperr.Conflict("this import has nothing to undo")
-	}
+	// First, because the job drops the rows, and so the counts, once the time is
+	// over.
 	if run.UndoUntil == nil || s.now().After(*run.UndoUntil) {
 		return apperr.Conflict(fmt.Sprintf("an import can be undone for %d days", importUndoDays))
+	}
+	if run.Counts.done()+run.Counts.Kept == 0 {
+		return apperr.Conflict("this import has nothing to undo")
 	}
 	return s.mayUndo(ctx, run)
 }

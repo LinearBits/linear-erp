@@ -424,6 +424,7 @@ func TestFileImport(t *testing.T) {
 		im.job.RunDue(ctx)
 		require.Equal(t, "0", im.one(`SELECT count(*)::text FROM import_rows WHERE import_id IN ($1, $2)`, id, draft))
 		require.Equal(t, "1", im.one(`SELECT count(*)::text FROM import_histories WHERE id IN ($1, $2)`, id, draft))
+		im.refused(http.StatusConflict, "30 days")(im.fn(im.owner, "undoImport", map[string]any{"id": id}))
 		require.Equal(t, "completed", im.get(im.owner, id)["status"])
 		require.Equal(t, "1", im.one(`SELECT count(*)::text FROM customers WHERE tenant_id = $1 AND full_name = 'Late'`, shop.tenantID))
 	})
