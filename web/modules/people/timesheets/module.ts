@@ -187,6 +187,7 @@ export default defineModule({
       resource: 'timesheet_entries',
       titleField: 'work_date',
       defaultSort: '-created_at',
+      statusTabs: ['active', 'voided'],
       allowCreate: true,
       allowEdit: true,
       allowDelete: true,

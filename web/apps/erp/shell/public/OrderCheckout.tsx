@@ -107,6 +107,7 @@ export function OrderCheckout({
   const [website, setWebsite] = useState('');
   const [turnstileToken, setTurnstileToken] = useState('');
   const [captchaReset, setCaptchaReset] = useState(0);
+  const [captchaError, setCaptchaError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [attempt, setAttempt] = useState(0);
@@ -305,12 +306,34 @@ export function OrderCheckout({
           />
         </div>
         {page.turnstile_site_key && (
-          <TurnstileBox
-            siteKey={page.turnstile_site_key}
-            action="online_order"
-            resetKey={captchaReset}
-            onToken={setTurnstileToken}
-          />
+          <div className="flex flex-col gap-1.5">
+            <TurnstileBox
+              siteKey={page.turnstile_site_key}
+              action="online_order"
+              resetKey={captchaReset}
+              onToken={(token) => {
+                setTurnstileToken(token);
+                if (token) setCaptchaError(null);
+              }}
+              onError={setCaptchaError}
+            />
+            {captchaError && (
+              <div className="flex flex-wrap items-center gap-2" role="alert">
+                <span className={cn(chromeText.sm, 'text-bad')}>{captchaError}</span>
+                <Btn
+                  type="button"
+                  size="sm"
+                  variant="ghost"
+                  onClick={() => {
+                    setCaptchaError(null);
+                    setCaptchaReset((n) => n + 1);
+                  }}
+                >
+                  Retry verification
+                </Btn>
+              </div>
+            )}
+          </div>
         )}
         {error && <ErpFormError>{error}</ErpFormError>}
         <Btn

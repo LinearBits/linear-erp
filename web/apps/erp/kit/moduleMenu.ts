@@ -9,6 +9,7 @@ export const ERP_PAGE_MENU_KEYS = [
   'featureFlag',
   'access',
   'nav',
+  'group',
   'icon',
   'backendModules',
 ] as const satisfies readonly Exclude<keyof ModulePage, 'load'>[];
@@ -22,6 +23,7 @@ export const ERP_ENTITY_MENU_KEYS = [
   'resource',
   'allowCreate',
   'createPage',
+  'group',
   'backendModules',
 ] as const satisfies readonly (keyof EntitySurface)[];
 

@@ -268,12 +268,26 @@ export default function EdgeFunctionsPage() {
               wrap={wrap}
             />
             {target && (
-              <WhereUsedPanel
-                kind="edge_function"
-                id={target}
-                title="Where this function is used"
-                compact
-              />
+              <>
+                {impact.error && (
+                  <div className="flex flex-wrap items-center gap-2" role="status">
+                    <span className="text-xs text-ink3">
+                      Could not verify workflow references for this function.
+                    </span>
+                    <RefreshButton
+                      label="Retry"
+                      loading={impact.loading}
+                      onClick={impact.reload}
+                    />
+                  </div>
+                )}
+                <WhereUsedPanel
+                  kind="edge_function"
+                  id={target}
+                  title="Where this function is used"
+                  compact
+                />
+              </>
             )}
           </div>
         }

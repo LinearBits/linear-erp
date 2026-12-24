@@ -47,6 +47,7 @@ export default defineModule({
     {
       path: 'run',
       title: 'Run payroll',
+      group: 'Pay Runs',
       permission: 'payroll_runs:view',
       icon: PlayCircleIcon,
       load: () => import('./pages/RunPayrollPage'),
@@ -54,6 +55,7 @@ export default defineModule({
     {
       path: 'import-pay-items',
       title: 'Import pay items',
+      group: 'Pay Runs',
       permission: 'payroll_runs:create',
       icon: FileUpIcon,
       load: () => import('./pages/ImportPayItemsPage'),
@@ -61,6 +63,7 @@ export default defineModule({
     {
       path: 'correct-hours',
       title: 'Correct paid hours',
+      group: 'Pay Runs',
       permission: 'payroll_runs:create',
       icon: ClockIcon,
       load: () => import('./pages/CorrectHoursPage'),
@@ -68,6 +71,7 @@ export default defineModule({
     {
       path: 'register',
       title: 'Payroll register',
+      group: 'Reporting & Tax',
       permission: 'payroll_runs:view',
       icon: TablePropertiesIcon,
       load: () => import('./pages/PayrollRegisterPage'),
@@ -75,6 +79,7 @@ export default defineModule({
     {
       path: 'final-settlement',
       title: 'Final settlement',
+      group: 'Pay Runs',
       permission: 'payroll_runs:view',
       icon: DoorOpenIcon,
       load: () => import('./pages/FinalSettlementPage'),
@@ -82,6 +87,7 @@ export default defineModule({
     {
       path: 'year-summary',
       title: 'Year summary',
+      group: 'Reporting & Tax',
       permission: 'payroll_runs:view',
       icon: CalendarRangeIcon,
       load: () => import('./pages/YearSummaryPage'),
@@ -89,6 +95,7 @@ export default defineModule({
     {
       path: 'liability-calendar',
       title: 'Liabilities due',
+      group: 'Reporting & Tax',
       permission: 'payroll_runs:view',
       icon: CalendarClockIcon,
       load: () => import('./pages/LiabilityCalendarPage'),
@@ -119,18 +126,18 @@ export default defineModule({
     },
   ],
   entities: [
-    runsSurface,
-    payslipsSurface,
-    paymentsSurface,
-    payItemsSurface,
-    loansSurface,
-    settlementsSurface,
-    salaryComponentsSurface,
-    salaryAssignmentsSurface,
-    taxBracketsSurface,
-    liabilitiesSurface,
-    remittancesSurface,
-    leaveDaysSurface,
-    paidDaysSurface,
+    { ...runsSurface, group: 'Pay Runs' },
+    { ...payslipsSurface, group: 'Pay Runs' },
+    { ...paymentsSurface, group: 'Pay Runs' },
+    { ...payItemsSurface, group: 'Pay Runs' },
+    { ...loansSurface, group: 'Loans & Settlements' },
+    { ...settlementsSurface, group: 'Loans & Settlements' },
+    { ...salaryComponentsSurface, group: 'Setup' },
+    { ...salaryAssignmentsSurface, group: 'Setup' },
+    { ...taxBracketsSurface, group: 'Setup' },
+    { ...liabilitiesSurface, group: 'Reporting & Tax' },
+    { ...remittancesSurface, group: 'Reporting & Tax' },
+    { ...leaveDaysSurface, group: 'Reporting & Tax' },
+    { ...paidDaysSurface, group: 'Reporting & Tax' },
   ],
 });

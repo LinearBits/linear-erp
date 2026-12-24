@@ -16,8 +16,10 @@ func ConsumeSecondPerson(ctx context.Context, token, tenantID, companyID string,
 	if err != nil {
 		return Claims{}, err
 	}
+	caller := strings.TrimSpace(tenant.FromContext(ctx).UserID)
 	approver := strings.TrimSpace(claims.ApproverUserID)
-	if approver == "" || approver == strings.TrimSpace(tenant.FromContext(ctx).UserID) {
+	authority := strings.TrimSpace(claims.AuthorityUserID())
+	if approver == "" || approver == caller || authority == caller {
 		return Claims{}, ErrSelfApproval
 	}
 	return claims, nil

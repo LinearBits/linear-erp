@@ -72,6 +72,8 @@ export default defineModule({
       defaultSort: '-updated_at',
       searchFields: ['title', 'category'],
       statusField: 'approval_status',
+      statusTabs: ['draft', 'pending_review', 'changes_requested', 'approved', 'rejected'],
+      recordPage: 'write',
       allowCreate: true,
       allowEdit: true,
       allowDelete: true,

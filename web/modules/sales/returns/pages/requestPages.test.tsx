@@ -91,6 +91,7 @@ vi.mock('@erp-platform/api/client', async (importOriginal) => ({
 vi.mock('@erp/hooks/useErpSession', () => ({
   useErpCan: () => (permission: string) => !server.denied.has(permission),
   useErpCurrency: () => 'USD',
+  useErpBootstrap: () => ({ data: undefined }),
 }));
 vi.mock('@erp/hooks/useErpActionContext', () => ({ useActionAvailable: () => () => true }));
 vi.mock('@erp/components/ErpPage', () => ({

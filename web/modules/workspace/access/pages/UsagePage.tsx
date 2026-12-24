@@ -256,9 +256,16 @@ export default function UsagePage() {
               <>
                 <BreakdownList label="Records per type" rows={recordRows} />
                 {counted.length < records.data.length && (
-                  <p className={cn(chromeText.xs, 'mt-2 text-ink3')}>
-                    Some counts could not be read.
-                  </p>
+                  <div className="mt-2 flex flex-wrap items-center gap-2" role="status">
+                    <p className={cn(chromeText.xs, 'm-0 text-ink3')}>
+                      {`${countOf(records.data.length - counted.length, 'record type')} could not be counted.`}
+                    </p>
+                    <RefreshButton
+                      label="Retry counts"
+                      loading={records.loading}
+                      onClick={records.reload}
+                    />
+                  </div>
                 )}
                 {!showEmpty && emptyTypes > 0 && (
                   <p className={cn(chromeText.xs, 'mt-2 text-ink3')}>

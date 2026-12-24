@@ -62,6 +62,9 @@ type Repository interface {
 	// caller creates a missing account; concurrent increments remain atomic.
 	// It returns ErrRedeemNotApplied when no active account matched.
 	AwardAtomic(ctx context.Context, tenantID, companyID, customerID, newAccountID string, points float64) (accountID string, newBalance float64, err error)
+	// RestoreAtomic credits back points previously deducted (e.g. a voided
+	// credit note) on any unarchived, non-voided account regardless of status.
+	RestoreAtomic(ctx context.Context, tenantID, companyID, customerID string, points float64) (accountID string, newBalance float64, err error)
 	AddLedgerEntry(ctx context.Context, entry *LoyaltyLedger) error
 	// FindLedgerByReference returns an existing ledger entry for the given
 	// (tenant, company, customer, transaction type, reference) tuple, or nil if none

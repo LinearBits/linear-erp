@@ -102,6 +102,20 @@ func (r *memRepository) AwardAtomic(_ context.Context, tenantID, companyID, cust
 	return existing.ID, existing.TotalPoints, nil
 }
 
+func (r *memRepository) RestoreAtomic(_ context.Context, tenantID, companyID, customerID string, points float64) (string, float64, error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	k := key(tenantID, companyID, customerID)
+	existing, ok := r.accounts[k]
+	if !ok {
+		return "", 0, types.ErrRedeemNotApplied
+	}
+	existing.TotalPoints += points
+	existing.TotalEarned += points
+	existing.UpdatedAt = time.Now().UTC()
+	return existing.ID, existing.TotalPoints, nil
+}
+
 func (r *memRepository) RedeemAtomic(_ context.Context, tenantID, companyID, customerID string, points float64) (string, float64, error) {
 	r.mu.Lock()
 	defer r.mu.Unlock()

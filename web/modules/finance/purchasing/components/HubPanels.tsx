@@ -88,7 +88,7 @@ export function QuotesToAward({
           : undefined
       }
       actions={
-        <PanelLink to={`${erpModulePath('purchasing', 'quotations')}?f.status=received`}>
+        <PanelLink to={`${erpModulePath('purchasing', 'quotations')}?status=received`}>
           All quotations
         </PanelLink>
       }

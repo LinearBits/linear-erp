@@ -10,7 +10,6 @@ import (
 	"sync/atomic"
 
 	"github.com/LinearBits/linear-erp/internal/modules/apikeys/types"
-	"github.com/LinearBits/linear-erp/internal/platform/authcore"
 	platformhttp "github.com/LinearBits/linear-erp/internal/platform/http"
 	"github.com/LinearBits/linear-erp/internal/platform/logging"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
@@ -104,7 +103,7 @@ func (v *VerifierAdapter) scopesHeldByCreator(ctx context.Context, key *types.AP
 	for _, scope := range key.Scopes {
 		what, ok := types.ReadScope(scope)
 		if ok && !slices.ContainsFunc(what.Permissions, func(p [2]string) bool { return auth.CheckPermission(creatorCtx, p[0], p[1]) != nil }) &&
-			(!what.Whole || authcore.AreaBeyondCreator(creatorCtx, what.Permissions) == "") {
+			(!what.Whole || plugincaps.AreaBeyondCreator(creatorCtx, auth, what.Permissions) == "") {
 			held = append(held, scope)
 		}
 	}

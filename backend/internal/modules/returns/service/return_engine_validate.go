@@ -310,10 +310,10 @@ func (e *ReturnEngine) overrideReturnWindow(
 			return 0, "", nil, tokErr
 		case tokErr != nil:
 			refused = approval.RefusalMessage(tokErr)
-		case resolved.UserID != "" && claims.ApproverUserID == resolved.UserID:
+		case resolved.UserID != "" && (claims.ApproverUserID == resolved.UserID || claims.AuthorityUserID() == resolved.UserID):
 			// A second person approves, as for voids and offline refunds.
 			refused = "you cannot approve your own return-window override; another supervisor or manager must approve it"
-		case !e.mayApproveReturnException(ctx, claims.ApproverUserID, resolved.TenantID, resolved.CompanyID):
+		case !e.mayApproveReturnException(ctx, claims.AuthorityUserID(), resolved.TenantID, resolved.CompanyID):
 			refused = "the approver's role does not allow overriding the return window"
 		default:
 			if req.ReturnWindowDays > 0 {

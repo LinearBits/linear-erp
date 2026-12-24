@@ -20,5 +20,6 @@ const (
 	ActionAssign    = "assign"
 	ActionAccess    = "access"
 	ActionPublish   = "publish"
+	ActionReceive   = "receive"
 	ActionPlatform  = "platform"
 )

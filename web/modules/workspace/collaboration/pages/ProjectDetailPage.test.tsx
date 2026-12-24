@@ -32,6 +32,8 @@ vi.mock('@erp-platform/api/useErpResource', () => ({
               reload: reloadProject,
               updatedAt: Date.now(),
             }
+        : key.startsWith('attachments:')
+          ? { data: undefined, loading: false, error: null, reload: vi.fn() }
         : key.startsWith('entity:Comment:')
           ? { data: { items: [], total: 0 }, loading: false, error: null, reload: vi.fn() }
           : {

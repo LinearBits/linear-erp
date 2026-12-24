@@ -20,7 +20,10 @@ import { useErpCan, useErpCurrency } from '@erp/hooks/useErpSession';
 import { useQueryParam, useQueryText } from '@erp/hooks/useQueryParam';
 import { useRefLabels } from '@erp/hooks/useRefLabels';
 import { useScreenPref, useViewMode } from '@erp/hooks/useScreenPref';
+import { ArchivedRibbon } from '@erp/components/ArchivedRibbon';
+import { AttachmentsPanel } from '@erp/components/AttachmentsPanel';
 import { CustomFieldsSection } from '@erp/components/CustomFields';
+import { usePageKeys } from '@erp/components/pageKeys';
 import { RecordActions, RecordPanels } from '@erp/components/RecordExtensions';
 import { ButtonLink } from '@erp/components/ButtonLink';
 import { LoadFailed as RefreshFailed } from '@erp/components/CommerceBlocks';
@@ -124,6 +127,7 @@ export default function ProjectDetailPage() {
     project.reload();
     tasks.reload();
   };
+  usePageKeys({ r: { run: refresh, label: 'Refresh project' } }, Boolean(id));
 
   const clearFilters = () => {
     setQuery('');
@@ -216,6 +220,7 @@ export default function ProjectDetailPage() {
       }
     >
       <ErpStack>
+        <ArchivedRibbon record={record} />
         <div className="flex flex-wrap items-center gap-2">
           {statusOption && (
             <Chip tone={CHIP_TONE[statusOption.tone ?? 'neutral']}>{statusOption.label}</Chip>
@@ -388,6 +393,7 @@ export default function ProjectDetailPage() {
             )}
           </ErpStack>
         </SplitView>
+        <AttachmentsPanel entity="Project" recordId={id} />
       </ErpStack>
       {prompt}
     </ErpPage>

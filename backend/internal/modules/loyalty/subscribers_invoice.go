@@ -12,6 +12,8 @@ import (
 	"github.com/LinearBits/linear-erp/internal/platform/crud"
 	"github.com/LinearBits/linear-erp/internal/platform/db"
 	"github.com/LinearBits/linear-erp/internal/platform/logging"
+	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
+	"github.com/LinearBits/linear-erp/internal/platform/pluginkit"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 )
 
@@ -93,12 +95,26 @@ func (m *Module) invoiceTenders(ctx context.Context, tenantID, companyID, invoic
 	if err := load(map[string]any{"reference_type": "invoice", "reference_id": invoiceID}); err != nil {
 		return nil, err
 	}
-	if strings.TrimSpace(salesOrderID) != "" {
-		if err := load(map[string]any{
-			"reference_type": "sales_order", "reference_id": strings.TrimSpace(salesOrderID),
-			"payment_type": "customer_deposit",
-		}); err != nil {
+	if strings.TrimSpace(salesOrderID) != "" && m.deps.Registry != nil {
+		depositsPort, ok, err := pluginkit.ResolveOptional(ctx, m.deps.Registry, pluginkit.OrderDepositsCapability)
+		if err != nil {
 			return nil, err
+		}
+		if ok {
+			docs, err := depositsPort.DocumentDeposits(ctx, plugincaps.DepositOwner{
+				Type: plugincaps.DepositForSalesOrder,
+				ID:   strings.TrimSpace(salesOrderID),
+			})
+			if err != nil {
+				return nil, err
+			}
+			for _, dep := range docs.Deposits {
+				for _, use := range dep.Uses {
+					if use.Kind == plugincaps.DepositApplied && use.InvoiceID == invoiceID && use.Amount > 0 {
+						out = append(out, saleTender{Method: dep.PaymentMethod, Amount: use.Amount})
+					}
+				}
+			}
 		}
 	}
 	return out, nil
@@ -203,6 +219,10 @@ func (m *Module) onCreditNoteIssued(ctx context.Context, event events.Event) err
 		return retryable(err)
 	}
 	if invoicekind.Classify(crud.Stringify(note["invoice_type"])) != invoicekind.SalesCredit {
+		return nil
+	}
+	noteStatus := strings.ToLower(strings.TrimSpace(crud.Stringify(note["status"])))
+	if noteStatus == "draft" || noteStatus == "voided" || noteStatus == "cancelled" {
 		return nil
 	}
 	invoiceID := strings.TrimSpace(crud.Stringify(note["credited_invoice_id"]))

@@ -228,6 +228,27 @@ func (r *postgresRepository) AwardAtomic(ctx context.Context, tenantID, companyI
 	return accountID, newBalance, nil
 }
 
+func (r *postgresRepository) RestoreAtomic(ctx context.Context, tenantID, companyID, customerID string, points float64) (string, float64, error) {
+	query := `
+		WITH acc AS (
+		UPDATE loyalty_accounts SET
+			total_points = total_points + $1,
+			total_earned = total_earned + $1,
+			updated_at = $2
+		WHERE tenant_id = $3 AND company_id = $4 AND customer_id = $5
+		  AND voided = FALSE AND archived = FALSE AND customer_id IS NOT NULL
+		RETURNING id, tenant_id, company_id, customer_id, total_points, total_earned, total_redeemed, tier
+		)` + selectChangedAccountSQL
+	accountID, newBalance, err := r.applyAccountChange(ctx, query, points, time.Now().UTC(), tenantID, companyID, customerID)
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return "", 0, types.ErrRedeemNotApplied
+		}
+		return "", 0, err
+	}
+	return accountID, newBalance, nil
+}
+
 func (r *postgresRepository) AddLedgerEntry(ctx context.Context, entry *types.LoyaltyLedger) error {
 	if err := refguard.Default().CheckWrite(ctx, r.Querier(ctx), "loyalty_ledgers", map[string]any{
 		"tenant_id": entry.TenantID, "company_id": entry.CompanyID, "customer_id": entry.CustomerID,

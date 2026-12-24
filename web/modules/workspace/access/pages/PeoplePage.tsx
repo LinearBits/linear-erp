@@ -169,8 +169,11 @@ export default function PeoplePage() {
       actions={
         <>
           <RefreshButton
-            loading={people.loading}
-            onClick={people.reload}
+            loading={people.loading || summaries.loading}
+            onClick={() => {
+              people.reload();
+              summaries.reload();
+            }}
             updatedAt={people.updatedAt}
           />
           {canAdd && <NewButton label="Invite a person" onClick={openInvite} />}
@@ -252,6 +255,18 @@ export default function PeoplePage() {
               error={people.error}
               onRetry={people.reload}
             />
+          )}
+          {summaries.error && !people.error && (
+            <div className="flex flex-wrap items-center gap-2 px-3 py-1.5" role="status">
+              <span className={cn(chromeText.xs, 'text-ink3')}>
+                Role summaries could not load; the Role column may be incomplete.
+              </span>
+              <RefreshButton
+                label="Retry roles"
+                loading={summaries.loading}
+                onClick={summaries.reload}
+              />
+            </div>
           )}
           {(people.data || !people.error) && (
             <DataTable

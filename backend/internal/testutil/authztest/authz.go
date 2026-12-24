@@ -9,6 +9,7 @@ import (
 	"context"
 
 	platformauth "github.com/LinearBits/linear-erp/internal/platform/authcore"
+	"github.com/LinearBits/linear-erp/internal/platform/customfields"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
 )
 
@@ -74,6 +75,26 @@ func (realAuthorizationPort) RoleRecordFilters(ctx context.Context, entity strin
 
 func (realAuthorizationPort) DataScopeType(ctx context.Context, resource string) string {
 	return platformauth.DataScopeType(ctx, resource)
+}
+
+func (realAuthorizationPort) AuthorityRole(ctx context.Context, resource string, actions ...string) string {
+	typed := make([]platformauth.Action, len(actions))
+	for i, a := range actions {
+		typed[i] = platformauth.Action(a)
+	}
+	return platformauth.AuthorityRole(ctx, resource, typed...)
+}
+
+func (realAuthorizationPort) VisibleCustomFields(ctx context.Context, fields customfields.Fields) customfields.Fields {
+	return platformauth.VisibleCustomFields(ctx, fields)
+}
+
+func (realAuthorizationPort) PublishRBACPolicyInvalidation(ctx context.Context, roleID string) {
+	platformauth.PublishRBACPolicyInvalidation(ctx, roleID)
+}
+
+func (realAuthorizationPort) AreaBeyondCreator(ctx context.Context, permissions [][2]string) string {
+	return platformauth.AreaBeyondCreator(ctx, permissions)
 }
 
 // RealAuthorizationPort returns a plugincaps.AuthorizationPort backed by

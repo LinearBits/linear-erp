@@ -207,6 +207,37 @@ export function moduleScreens<E extends ErpEntityMenu>(
   return [...pages, ...surfaces];
 }
 
+/** Splits a module's screens by optional `group`, preserving first-seen order. */
+export function groupScreenEntries<E extends ErpEntityMenu>(
+  entries: readonly ErpScreenEntry<E>[],
+): { readonly group?: string | undefined; readonly items: ErpScreenEntry<E>[] }[] {
+  if (!entries.some((e) => e.page?.group ?? e.surface?.group)) {
+    return [{ items: [...entries] }];
+  }
+  const sections: { group?: string | undefined; items: ErpScreenEntry<E>[] }[] = [];
+  const byGroup = new Map<string, ErpScreenEntry<E>[]>();
+  for (const entry of entries) {
+    const group = entry.page?.group ?? entry.surface?.group;
+    if (!group) {
+      let ungrouped = sections.find((s) => s.group === undefined);
+      if (!ungrouped) {
+        ungrouped = { items: [] };
+        sections.unshift(ungrouped);
+      }
+      ungrouped.items.push(entry);
+      continue;
+    }
+    let list = byGroup.get(group);
+    if (!list) {
+      list = [];
+      byGroup.set(group, list);
+      sections.push({ group, items: list });
+    }
+    list.push(entry);
+  }
+  return sections;
+}
+
 /** Whether the viewer can open anything in the module: its landing, or one of its screens. */
 export function moduleReachable(
   module: ErpModuleMenu,

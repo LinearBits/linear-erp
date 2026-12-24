@@ -83,8 +83,26 @@ func (s *DefaultService) AtomicStockUpdate(
 		if err != nil {
 			return err
 		}
-		// Serials first, then stock: a sale or a shipped transfer has marked its
-		// serials before it gets here.
+		// Serialize late offline sales/returns against concurrent stock count
+		// approvals BEFORE locking serials (matching postStockCount's lock order)
+		// and lock warehouses in sorted order to avoid AB-BA deadlocks.
+		if !req.HappenedAt.IsZero() && req.HappenedAt.Before(movedAt) {
+			seenWH := map[string]bool{}
+			var lateWH []string
+			for _, cmd := range parsedItems {
+				if isLateOfflineMovement(cmd, req.HappenedAt, movedAt) && !seenWH[cmd.WarehouseID] {
+					seenWH[cmd.WarehouseID] = true
+					lateWH = append(lateWH, cmd.WarehouseID)
+				}
+			}
+			slices.Sort(lateWH)
+			for _, whID := range lateWH {
+				if err := lockWarehouseCounts(txCtx, resolved, whID); err != nil {
+					return err
+				}
+			}
+		}
+		// Serials next, then stock: matches postStockCount (warehouse counts → serials).
 		if !req.SerialsLocked {
 			var serials []string
 			for _, cmd := range parsedItems {
@@ -101,20 +119,6 @@ func (s *DefaultService) AtomicStockUpdate(
 		}
 		if err := requireVariantForStyles(txCtx, s.stockFacts, resolved.TenantID, parsedItems); err != nil {
 			return err
-		}
-
-		// Serialize late offline sales/returns against concurrent stock count
-		// approvals on the same warehouse so the shelf overlap check cannot race.
-		if !req.HappenedAt.IsZero() && req.HappenedAt.Before(movedAt) {
-			seenWH := map[string]bool{}
-			for _, cmd := range parsedItems {
-				if isLateOfflineMovement(cmd, req.HappenedAt, movedAt) && !seenWH[cmd.WarehouseID] {
-					seenWH[cmd.WarehouseID] = true
-					if err := lockWarehouseCounts(txCtx, resolved, cmd.WarehouseID); err != nil {
-						return err
-					}
-				}
-			}
 		}
 		lockedLevels, lockErr := s.batchLockStockLevels(txCtx, resolved.TenantID, resolved.CompanyID, parsedItems)
 		if lockErr != nil {
@@ -195,7 +199,21 @@ func (s *DefaultService) AtomicStockUpdate(
 				return err
 			}
 
-			if inboundUsesProvidedCost(cmd) {
+			var countMatch *approvedCountMatch
+			if isLateOfflineMovement(cmd, req.HappenedAt, movedAt) {
+				if countMatch, err = findApprovedCountAfter(txCtx, resolved, cmd, req.HappenedAt); err != nil {
+					return err
+				}
+			}
+			// If an approved stock count already observed this shelf after an
+			// untracked offline sale/return happened, offset the variance in
+			// the same transaction so stock_levels stays at the shelf count,
+			// negative-stock policy sees the true net delta (0), cost_price is
+			// not re-blended for units already counted on the shelf, and COGS /
+			// inventory adjustment journals stay balanced.
+			trackedOverlap := len(cmd.SerialNumbers) > 0 || len(batchParts[stockMovementDedupKey(cmd)]) > 0 || (countMatch != nil && countMatch.hasDifferences)
+			skipCostBlend := countMatch != nil && !trackedOverlap
+			if inboundUsesProvidedCost(cmd) && !skipCostBlend {
 				if err := writes.send(txCtx); err != nil {
 					return err
 				}
@@ -206,7 +224,7 @@ func (s *DefaultService) AtomicStockUpdate(
 			// Every other movement moves at the current average cost; the
 			// movement records it (sales and returns post COGS from it).
 			movement := newStockMovement(resolved.TenantID, resolved.CompanyID, cmd, movedAt)
-			if req.HappenedAt.Before(movedAt) {
+			if !req.HappenedAt.IsZero() && req.HappenedAt.Before(movedAt) {
 				movement.HappenedAt = req.HappenedAt
 			}
 			movement.ProductName = stockMovementItemName(productNames, cmd)
@@ -232,20 +250,8 @@ func (s *DefaultService) AtomicStockUpdate(
 				movement.TotalValue = cost * cmd.Delta
 			}
 			before := lockedLevels[cmd.key()]
-			var countMatch *approvedCountMatch
-			if isLateOfflineMovement(cmd, req.HappenedAt, movedAt) {
-				if countMatch, err = findApprovedCountAfter(txCtx, resolved, cmd, req.HappenedAt); err != nil {
-					return err
-				}
-			}
-			// If an approved stock count already observed this shelf after an
-			// untracked offline sale/return happened, offset the variance in
-			// the same transaction so stock_levels stays at the shelf count,
-			// negative-stock policy sees the true net delta (0), and COGS /
-			// inventory adjustment journals stay balanced.
-			trackedOverlap := len(cmd.SerialNumbers) > 0 || len(batchParts[stockMovementDedupKey(cmd)]) > 0 || (countMatch != nil && countMatch.hasDifferences)
 			applyCmd := cmd
-			if countMatch != nil && !trackedOverlap {
+			if skipCostBlend {
 				applyCmd.Delta = 0
 			}
 			level, err := s.applyStockDelta(txCtx, resolved, applyCmd, release, before, writes)

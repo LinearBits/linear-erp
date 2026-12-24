@@ -45,6 +45,7 @@ export default defineModule({
     {
       path: 'people',
       title: 'People',
+      group: 'People & Roles',
       permission: 'users:view',
       icon: UsersIcon,
       load: () => import('./pages/PeoplePage'),
@@ -52,6 +53,7 @@ export default defineModule({
     {
       path: 'roles',
       title: 'Roles',
+      group: 'People & Roles',
       permission: 'roles:view',
       icon: ShieldCheckIcon,
       load: () => import('./pages/RolesPage'),
@@ -67,6 +69,7 @@ export default defineModule({
     {
       path: 'assignments',
       title: 'Role assignments',
+      group: 'People & Roles',
       permission: 'access_control:manage',
       icon: UserCogIcon,
       load: () => import('./pages/RoleAssignmentsPage'),
@@ -74,6 +77,7 @@ export default defineModule({
     {
       path: 'matrix',
       title: 'Permission matrix',
+      group: 'People & Roles',
       permission: 'roles:view',
       icon: Grid3x3Icon,
       load: () => import('./pages/PermissionMatrixPage'),
@@ -81,6 +85,7 @@ export default defineModule({
     {
       path: 'review',
       title: 'Access review',
+      group: 'People & Roles',
       permission: 'access_control:manage',
       icon: ClipboardCheckIcon,
       load: () => import('./pages/AccessReviewPage'),
@@ -88,6 +93,7 @@ export default defineModule({
     {
       path: 'role-templates',
       title: 'Role templates',
+      group: 'People & Roles',
       permission: 'roles:view',
       icon: LayoutTemplateIcon,
       load: () => import('./pages/RoleTemplatesPage'),
@@ -95,6 +101,7 @@ export default defineModule({
     {
       path: 'sessions',
       title: 'Sessions',
+      group: 'Security & API',
       permission: 'user_sessions:view',
       icon: MonitorSmartphoneIcon,
       load: () => import('./pages/SessionsPage'),
@@ -102,6 +109,7 @@ export default defineModule({
     {
       path: 'api-keys',
       title: 'API keys',
+      group: 'Security & API',
       permission: 'apikey:view',
       icon: KeyRoundIcon,
       load: () => import('./pages/ApiKeysPage'),
@@ -109,6 +117,7 @@ export default defineModule({
     {
       path: 'webhooks',
       title: 'Webhooks',
+      group: 'Security & API',
       permission: 'settings:configure',
       icon: WebhookIcon,
       load: () => import('./pages/WebhooksPage'),
@@ -124,6 +133,7 @@ export default defineModule({
     {
       path: 'directory',
       title: 'Company directory',
+      group: 'Workspace',
       permission: 'companies:view',
       icon: Building2Icon,
       load: () => import('./pages/CompanyDirectoryPage'),
@@ -131,6 +141,7 @@ export default defineModule({
     {
       path: 'usage',
       title: 'Usage',
+      group: 'Workspace',
       permission: 'access_control:view',
       icon: ChartAreaIcon,
       load: () => import('./pages/UsagePage'),
@@ -138,6 +149,7 @@ export default defineModule({
     {
       path: 'integrations',
       title: 'Integrations',
+      group: 'Workspace',
       permission: 'settings:view',
       icon: PlugIcon,
       load: () => import('./pages/IntegrationsPage'),
@@ -145,6 +157,7 @@ export default defineModule({
     {
       path: 'billing',
       title: 'Billing',
+      group: 'Workspace',
       permission: 'billing:view',
       icon: ReceiptIcon,
       load: () => import('./pages/BillingPage'),
@@ -152,6 +165,7 @@ export default defineModule({
     {
       path: 'security',
       title: 'Security',
+      group: 'Security & API',
       permission: 'settings:configure',
       icon: LockIcon,
       load: () => import('./pages/SecurityPage'),
@@ -159,6 +173,7 @@ export default defineModule({
     {
       path: 'privacy',
       title: 'Privacy requests',
+      group: 'Security & API',
       permission: 'privacyrequest:view',
       icon: UserRoundXIcon,
       load: () => import('./pages/PrivacyPage'),
@@ -166,6 +181,7 @@ export default defineModule({
     {
       path: 'sso',
       title: 'Single sign-on',
+      group: 'Security & API',
       permission: 'settings:configure',
       icon: KeySquareIcon,
       load: () => import('./pages/SsoPage'),
@@ -176,6 +192,7 @@ export default defineModule({
       id: 'webhook-queue',
       entity: 'WebhookDeliveryQueue',
       title: 'Webhook queue',
+      group: 'Security & API',
       noun: 'Queued delivery',
       description: 'Outbound webhook deliveries awaiting dispatch or retry.',
       resource: 'settings',
@@ -198,6 +215,7 @@ export default defineModule({
       id: 'webhook-logs',
       entity: 'WebhookLog',
       title: 'Webhook logs',
+      group: 'Security & API',
       noun: 'Delivery log',
       description: 'Complete delivery log of every outbound webhook attempt and dead-letter event.',
       resource: 'settings',
@@ -222,6 +240,7 @@ export default defineModule({
       id: 'session-log',
       entity: 'UserSession',
       title: 'Session audit',
+      group: 'Security & API',
       noun: 'User session',
       description: 'Signed-in browser and device session audit records.',
       resource: 'user_sessions',

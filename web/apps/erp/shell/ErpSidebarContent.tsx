@@ -33,6 +33,7 @@ import { RailSearch, useRailSearch } from './RailSearch';
 import { TechPrepRail } from './TechPrepRail';
 import { focusRailGroups, OtherAppsToggle } from './ErpRailFocus';
 import {
+  groupScreenEntries,
   isErpOnlyHref,
   moduleReachable,
   moduleScreens,
@@ -231,19 +232,49 @@ export function ErpSidebarContent({
                 />
                 {children.length > 0 && (
                   <ul className={RAIL_SUBLIST}>
-                    {children.map((link) => (
-                      <li key={link.href}>
-                        <UnifiedLink
-                          href={link.href}
-                          exact={link.href === '/jobs' || link.href === '/learn'}
-                          nested
-                          hue={hueForCategory(group.category)}
-                          onSelect={handleSelect}
-                        >
-                          <span className="truncate">{link.label}</span>
-                        </UnifiedLink>
-                      </li>
-                    ))}
+                    {groupScreenEntries(children).map((section, idx) =>
+                      section.group ? (
+                        <li key={section.group} className={idx === 0 ? undefined : 'pt-1.5'}>
+                          <div
+                            className={cn(
+                              chromeText.tight,
+                              'px-2 pb-0.5 font-semibold tracking-wider text-ink3 uppercase',
+                            )}
+                          >
+                            {section.group}
+                          </div>
+                          <ul aria-label={section.group} className="flex flex-col gap-0.5">
+                            {section.items.map((link) => (
+                              <li key={link.href}>
+                                <UnifiedLink
+                                  href={link.href}
+                                  exact={link.href === '/jobs' || link.href === '/learn'}
+                                  nested
+                                  hue={hueForCategory(group.category)}
+                                  onSelect={handleSelect}
+                                >
+                                  <span className="truncate">{link.label}</span>
+                                </UnifiedLink>
+                              </li>
+                            ))}
+                          </ul>
+                        </li>
+                      ) : (
+                        section.items.map((link) => (
+                          <li key={link.href}>
+                            <UnifiedLink
+                              href={link.href}
+                              exact={link.href === '/jobs' || link.href === '/learn'}
+                              nested
+                              hue={hueForCategory(group.category)}
+                              onSelect={handleSelect}
+                            >
+                              <span className="truncate">{link.label}</span>
+                            </UnifiedLink>
+                          </li>
+                        ))
+                      ),
+                    )}
                   </ul>
                 )}
               </li>

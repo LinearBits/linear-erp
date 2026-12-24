@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { CalendarCheckIcon, Columns3Icon, ListIcon } from 'lucide-react';
-import { announce, cn, EmptyState, Notice, SegmentedBarSvg, Skeleton } from '@linearbits/sdk/ui';
+import { announce, chromeText, cn, EmptyState, Notice, SegmentedBarSvg, Skeleton } from '@linearbits/sdk/ui';
 import { erpModulePath } from '@erp/erpPaths';
 import { dayLongLabel, dayRangeLabel, localIsoDay } from '@erp/kit/days';
 import { collectPages } from '@erp/kit/collectPages';
@@ -285,6 +285,21 @@ export default function BookingsPage() {
 
         {list.data && list.lastError && (
           <RefreshFailed quiet what="appointments" error={list.lastError} onRetry={list.reload} />
+        )}
+        {(services.error || staff.error) && (
+          <div className="flex flex-wrap items-center gap-2" role="status">
+            <span className={cn(chromeText.xs, 'text-ink3')}>
+              Some filter options could not load.
+            </span>
+            <RefreshButton
+              label="Retry filters"
+              loading={services.loading || staff.loading}
+              onClick={() => {
+                if (services.error) services.reload();
+                if (staff.error) staff.reload();
+              }}
+            />
+          </div>
         )}
 
         {!failed && (

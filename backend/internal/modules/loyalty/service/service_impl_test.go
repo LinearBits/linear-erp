@@ -96,6 +96,12 @@ func (r *retryLedgerRepository) AwardAtomic(_ context.Context, tenantID, _, _, _
 	return "account-1", 0, nil
 }
 
+func (r *retryLedgerRepository) RestoreAtomic(_ context.Context, tenantID, _, _ string, _ float64) (string, float64, error) {
+	r.atomicTenantID = tenantID
+	r.awards++
+	return "account-1", 0, nil
+}
+
 func (r *retryLedgerRepository) RedeemAtomic(_ context.Context, tenantID, _, _ string, _ float64) (string, float64, error) {
 	r.atomicTenantID = tenantID
 	r.redeems++

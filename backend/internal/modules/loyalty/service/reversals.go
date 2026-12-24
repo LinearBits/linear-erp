@@ -317,14 +317,14 @@ func (s *DefaultService) RestoreVoidedCreditNotePoints(ctx context.Context, tena
 			return err
 		}
 		taken, err := s.repo.FindLedgerByReference(ctx, tenantID, companyID, customerID, returnTransactionType, creditNoteReferenceType, cnID)
-		if err != nil || taken == nil {
+		if err != nil || taken == nil || (taken.TransactionID != "" && taken.TransactionID != invID) {
 			return err
 		}
 		give := roundPoints(math.Abs(taken.Points))
 		if give <= 0 {
 			return nil
 		}
-		accountID, balance, err := s.repo.AwardAtomic(ctx, tenantID, companyID, customerID, "", give)
+		accountID, balance, err := s.repo.RestoreAtomic(ctx, tenantID, companyID, customerID, give)
 		if err != nil {
 			return err
 		}

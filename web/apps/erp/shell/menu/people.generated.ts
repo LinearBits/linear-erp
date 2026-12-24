@@ -78,34 +78,50 @@ const menus: readonly ErpModuleMenu[] = [
     backendModules: ['hr'],
     pages: [
       { path: '', title: 'People hub', permission: 'employees:view', icon: Users },
-      { path: 'org-chart', title: 'Org chart', permission: 'employees:view', icon: Network },
+      {
+        path: 'org-chart',
+        title: 'Org chart',
+        permission: 'employees:view',
+        group: 'Directory',
+        icon: Network,
+      },
       {
         path: 'leave-calendar',
         title: 'Leave calendar',
         permission: 'employees:view',
+        group: 'Time & Leave',
         icon: CalendarDays,
       },
       {
         path: 'onboarding',
         title: 'Onboarding',
         permission: 'employees:view',
+        group: 'Directory',
         icon: ClipboardCheck,
       },
-      { path: 'request-leave', title: 'Request leave', icon: CalendarPlus },
-      { path: 'me', title: 'Me', icon: CircleUser },
+      { path: 'request-leave', title: 'Request leave', group: 'Self-service', icon: CalendarPlus },
+      { path: 'me', title: 'Me', group: 'Self-service', icon: CircleUser },
       {
         path: 'approvals',
         title: 'Leave approvals',
         permission: 'leave_requests:approve',
+        group: 'Time & Leave',
         icon: CalendarCheck,
       },
       {
         path: 'time-clock',
         title: 'Time clock',
         permission: 'employees:view',
+        group: 'Time & Leave',
         icon: CalendarClock,
       },
-      { path: 'teams', title: 'Teams', permission: 'employees:view', icon: Building2 },
+      {
+        path: 'teams',
+        title: 'Teams',
+        permission: 'employees:view',
+        group: 'Directory',
+        icon: Building2,
+      },
       {
         path: 'profile',
         title: 'Employee profile',
@@ -117,12 +133,14 @@ const menus: readonly ErpModuleMenu[] = [
         path: 'expiring',
         title: 'Coming up',
         permission: 'employeedocument:approve',
+        group: 'Records',
         icon: CalendarX2,
       },
       {
         path: 'settings',
         title: 'HR settings',
         permission: 'employees:view',
+        group: 'Setup',
         icon: SlidersHorizontal,
       },
     ],
@@ -134,6 +152,7 @@ const menus: readonly ErpModuleMenu[] = [
         noun: 'Employee',
         resource: 'employees',
         allowCreate: true,
+        group: 'Directory',
       },
       {
         id: 'departments',
@@ -142,6 +161,7 @@ const menus: readonly ErpModuleMenu[] = [
         noun: 'Department',
         resource: 'departments',
         allowCreate: true,
+        group: 'Directory',
       },
       {
         id: 'documents',
@@ -151,6 +171,7 @@ const menus: readonly ErpModuleMenu[] = [
         noun: 'Staff document',
         resource: 'employeedocument',
         allowCreate: true,
+        group: 'Records',
       },
       {
         id: 'contracts',
@@ -160,6 +181,7 @@ const menus: readonly ErpModuleMenu[] = [
         noun: 'Contract',
         resource: 'employmentcontract',
         allowCreate: true,
+        group: 'Records',
       },
       {
         id: 'leave-requests',
@@ -168,6 +190,7 @@ const menus: readonly ErpModuleMenu[] = [
           'Time-off requests and their decisions. Requests on an approval chain are decided in Approvals.',
         noun: 'Leave request',
         resource: 'employees',
+        group: 'Time & Leave',
       },
       {
         id: 'leave-balances',
@@ -176,6 +199,7 @@ const menus: readonly ErpModuleMenu[] = [
           'Days each employee has left per leave type and year. Approvals and cancellations move them.',
         noun: 'Leave balance',
         resource: 'employees',
+        group: 'Time & Leave',
       },
       {
         id: 'leave-adjustments',
@@ -185,6 +209,7 @@ const menus: readonly ErpModuleMenu[] = [
         noun: 'Balance adjustment',
         resource: 'employees',
         allowCreate: false,
+        group: 'Time & Leave',
       },
       {
         id: 'time-logs',
@@ -193,6 +218,7 @@ const menus: readonly ErpModuleMenu[] = [
         noun: 'Time log',
         resource: 'employees',
         allowCreate: true,
+        group: 'Time & Leave',
       },
       {
         id: 'leave-types',
@@ -202,6 +228,7 @@ const menus: readonly ErpModuleMenu[] = [
         noun: 'Leave type',
         resource: 'employees',
         allowCreate: true,
+        group: 'Setup',
       },
       {
         id: 'attendance',
@@ -211,6 +238,7 @@ const menus: readonly ErpModuleMenu[] = [
         noun: 'Attendance record',
         resource: 'employees',
         allowCreate: true,
+        group: 'Time & Leave',
       },
       {
         id: 'holidays',
@@ -219,6 +247,7 @@ const menus: readonly ErpModuleMenu[] = [
         noun: 'Holiday',
         resource: 'employees',
         allowCreate: true,
+        group: 'Setup',
       },
     ],
   },
@@ -232,41 +261,53 @@ const menus: readonly ErpModuleMenu[] = [
     order: 20,
     backendModules: ['payroll'],
     pages: [
-      { path: 'run', title: 'Run payroll', permission: 'payroll_runs:view', icon: CirclePlay },
+      {
+        path: 'run',
+        title: 'Run payroll',
+        permission: 'payroll_runs:view',
+        group: 'Pay Runs',
+        icon: CirclePlay,
+      },
       {
         path: 'import-pay-items',
         title: 'Import pay items',
         permission: 'payroll_runs:create',
+        group: 'Pay Runs',
         icon: FileUp,
       },
       {
         path: 'correct-hours',
         title: 'Correct paid hours',
         permission: 'payroll_runs:create',
+        group: 'Pay Runs',
         icon: Clock,
       },
       {
         path: 'register',
         title: 'Payroll register',
         permission: 'payroll_runs:view',
+        group: 'Reporting & Tax',
         icon: TableProperties,
       },
       {
         path: 'final-settlement',
         title: 'Final settlement',
         permission: 'payroll_runs:view',
+        group: 'Pay Runs',
         icon: DoorOpen,
       },
       {
         path: 'year-summary',
         title: 'Year summary',
         permission: 'payroll_runs:view',
+        group: 'Reporting & Tax',
         icon: CalendarRange,
       },
       {
         path: 'liability-calendar',
         title: 'Liabilities due',
         permission: 'payroll_runs:view',
+        group: 'Reporting & Tax',
         icon: CalendarClock,
       },
       {
@@ -299,6 +340,7 @@ const menus: readonly ErpModuleMenu[] = [
           'Every pay period run, with its totals and where it is in approval and payment.',
         noun: 'Payroll run',
         resource: 'payroll_runs',
+        group: 'Pay Runs',
       },
       {
         id: 'payslips',
@@ -306,6 +348,7 @@ const menus: readonly ErpModuleMenu[] = [
         description: 'Each employee’s pay for a period: gross, deductions, tax, and net.',
         noun: 'Payslip',
         resource: 'payslips',
+        group: 'Pay Runs',
       },
       {
         id: 'payments',
@@ -315,6 +358,7 @@ const menus: readonly ErpModuleMenu[] = [
         noun: 'Salary payment',
         resource: 'payroll_runs',
         allowCreate: false,
+        group: 'Pay Runs',
       },
       {
         id: 'pay-items',
@@ -324,6 +368,7 @@ const menus: readonly ErpModuleMenu[] = [
         noun: 'Pay item',
         resource: 'payroll_runs',
         allowCreate: true,
+        group: 'Pay Runs',
       },
       {
         id: 'loans',
@@ -333,6 +378,7 @@ const menus: readonly ErpModuleMenu[] = [
         noun: 'Advance or loan',
         resource: 'payroll_runs',
         allowCreate: true,
+        group: 'Loans & Settlements',
       },
       {
         id: 'settlements',
@@ -341,6 +387,7 @@ const menus: readonly ErpModuleMenu[] = [
           'What people who left were owed besides their last salary: unused leave, end of service, other pay, and what was taken off.',
         noun: 'Final settlement',
         resource: 'payroll_runs',
+        group: 'Loans & Settlements',
       },
       {
         id: 'salary-components',
@@ -349,6 +396,7 @@ const menus: readonly ErpModuleMenu[] = [
         noun: 'Salary component',
         resource: 'payroll_runs',
         allowCreate: true,
+        group: 'Setup',
       },
       {
         id: 'salary-assignments',
@@ -358,6 +406,7 @@ const menus: readonly ErpModuleMenu[] = [
         noun: 'Salary assignment',
         resource: 'payroll_runs',
         allowCreate: true,
+        group: 'Setup',
       },
       {
         id: 'tax-brackets',
@@ -367,6 +416,7 @@ const menus: readonly ErpModuleMenu[] = [
         noun: 'Tax bracket',
         resource: 'payroll_runs',
         allowCreate: true,
+        group: 'Setup',
       },
       {
         id: 'liabilities',
@@ -374,6 +424,7 @@ const menus: readonly ErpModuleMenu[] = [
         description: 'Withholdings and contributions payroll owes to the tax office and providers.',
         noun: 'Payroll liability',
         resource: 'payroll_runs',
+        group: 'Reporting & Tax',
       },
       {
         id: 'remittances',
@@ -381,6 +432,7 @@ const menus: readonly ErpModuleMenu[] = [
         description: 'Payments of payroll liabilities, each posted to the ledger.',
         noun: 'Remittance',
         resource: 'payroll_runs',
+        group: 'Reporting & Tax',
       },
       {
         id: 'leave-days',
@@ -390,6 +442,7 @@ const menus: readonly ErpModuleMenu[] = [
         noun: 'Day taken off pay',
         resource: 'payroll_runs',
         allowCreate: false,
+        group: 'Reporting & Tax',
       },
       {
         id: 'paid-days',
@@ -398,6 +451,7 @@ const menus: readonly ErpModuleMenu[] = [
         noun: 'Paid day off',
         resource: 'payroll_runs',
         allowCreate: false,
+        group: 'Reporting & Tax',
       },
     ],
   },

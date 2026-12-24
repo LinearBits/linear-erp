@@ -1,8 +1,12 @@
 package approval
 
 import (
+	"context"
+	"errors"
 	"testing"
 	"time"
+
+	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 )
 
 func TestIssueAndVerifyOnBehalfOfStandIn(t *testing.T) {
@@ -34,5 +38,45 @@ func TestIssueAndVerifyOnBehalfOfStandIn(t *testing.T) {
 	direct := Claims{ApproverUserID: "direct-manager"}
 	if got := direct.AuthorityUserID(); got != "direct-manager" {
 		t.Fatalf("direct AuthorityUserID() = %q, want direct-manager", got)
+	}
+
+	// ConsumeSecondPerson must reject both the stand-in actor and the absent authority.
+	for _, caller := range []string{"stand-in-user", "manager-1"} {
+		fresh, err := Issue("stand-in-user", "t1", "c1", Binding{
+			Action:     ActionApplyDiscount,
+			ResourceID: "sess-1",
+			Amount:     &amt,
+			OnBehalfOf: "manager-1",
+		}, now)
+		if err != nil {
+			t.Fatalf("Issue: %v", err)
+		}
+		ctx := tenant.WithScope(context.Background(), tenant.Scope{TenantID: "t1", CompanyID: "c1", UserID: caller})
+		_, err = ConsumeSecondPerson(ctx, fresh, "t1", "c1", Binding{
+			Action:     ActionApplyDiscount,
+			ResourceID: "sess-1",
+			Amount:     &amt,
+		}, now.Add(time.Minute))
+		if !errors.Is(err, ErrSelfApproval) {
+			t.Fatalf("caller %q: err = %v, want ErrSelfApproval", caller, err)
+		}
+	}
+	// A distinct third person succeeds.
+	fresh, err := Issue("stand-in-user", "t1", "c1", Binding{
+		Action:     ActionApplyDiscount,
+		ResourceID: "sess-1",
+		Amount:     &amt,
+		OnBehalfOf: "manager-1",
+	}, now)
+	if err != nil {
+		t.Fatalf("Issue: %v", err)
+	}
+	ctx := tenant.WithScope(context.Background(), tenant.Scope{TenantID: "t1", CompanyID: "c1", UserID: "cashier-1"})
+	if _, err := ConsumeSecondPerson(ctx, fresh, "t1", "c1", Binding{
+		Action:     ActionApplyDiscount,
+		ResourceID: "sess-1",
+		Amount:     &amt,
+	}, now.Add(time.Minute)); err != nil {
+		t.Fatalf("distinct caller failed: %v", err)
 	}
 }

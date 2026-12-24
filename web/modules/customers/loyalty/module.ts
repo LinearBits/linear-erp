@@ -115,6 +115,7 @@ export default defineModule({
       titleField: 'transaction_type',
       defaultSort: '-created_at',
       searchFields: ['reference_type', 'notes'],
+      statusTabs: ['active', 'voided'],
       fields: [
         { key: 'customer_id', label: 'Customer', type: 'ref', refEntity: 'Customer', column: true },
         {

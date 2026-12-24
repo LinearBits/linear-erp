@@ -36,7 +36,7 @@ func (s *Service) Mount(r chi.Router) {
 	publicpage.Writes(r, s.deps, "order_page", func(r chi.Router) {
 		r.With(ratelimit.PublicFormRateLimitMiddleware(s.deps.Redis, "order_page_burst", orderBurstLimit, time.Minute)).
 			Post("/order-pages/{link}", publicpage.HandlerUpTo(maxBasket, pluginID, "order_page_send", func(r *http.Request, req Request) (any, error) {
-				return s.send(r.Context(), chi.URLParam(r, "link"), req, platformhttp.ClientIP(r))
+				return s.send(r.Context(), chi.URLParam(r, "link"), req, platformhttp.ClientIPWithTrustedProxies(r, s.deps.Config.HTTPTrustedProxyCount))
 			}))
 	})
 	publicpage.Writes(r, s.deps, "order_page_cancel", func(r chi.Router) {

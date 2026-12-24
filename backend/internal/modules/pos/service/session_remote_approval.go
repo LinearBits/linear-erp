@@ -407,18 +407,12 @@ func (s *DefaultService) remoteApprovalStandIn(
 		return "", err
 	}
 	for _, st := range list {
-		if !st.Covers(approvalchain.POSApprovalEntity) || st.ForUserID == "" || st.ForUserID == req.RequesterUserID || len(st.Grants) == 0 {
+		if !st.Covers(approvalchain.POSApprovalEntity) || st.ForUserID == "" || st.ForUserID == actor || st.ForUserID == req.RequesterUserID || len(st.Grants) == 0 {
 			continue
 		}
-		authScope := tenant.Scope{
-			TenantID: scope.TenantID, CompanyID: scope.CompanyID,
-			UserID: st.ForUserID, Role: st.Grants[0].Role, RoleID: st.Grants[0].RoleID,
-			Held: tenant.Held(nil, st.Grants[1:]),
-		}
-		authCtx := tenant.WithScope(ctx, authScope)
 		allowed := false
 		for _, act := range []string{posSessionApproveAction, posSessionManageAction} {
-			if s.authz.Authorize(authCtx, plugincaps.AuthorizeRequest{
+			if s.authz.Authorize(ctx, plugincaps.AuthorizeRequest{
 				UserID: st.ForUserID, TenantID: scope.TenantID, CompanyID: scope.CompanyID,
 				Action: act, Resource: posSessionManageResource,
 			}).Allowed {
@@ -430,7 +424,13 @@ func (s *DefaultService) remoteApprovalStandIn(
 			continue
 		}
 		if checkReach {
-			if err := s.approverReaches(authCtx, st.ForUserID, scope, req.Payload, false); err != nil {
+			approverCtx, err := plugincaps.ContextForUser(ctx, s.authz, plugincaps.AuthorizeRequest{
+				UserID: st.ForUserID, TenantID: scope.TenantID, CompanyID: scope.CompanyID,
+			})
+			if err != nil {
+				continue
+			}
+			if err := s.approverReaches(approverCtx, st.ForUserID, scope, req.Payload, false); err != nil {
 				continue
 			}
 		}

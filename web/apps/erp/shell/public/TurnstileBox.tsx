@@ -26,7 +26,13 @@ const SCRIPT_SRC = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render
 function ensureTurnstileScript(): HTMLScriptElement | null {
   if (typeof window === 'undefined') return null;
   const existing = document.querySelector<HTMLScriptElement>(`script[src="${SCRIPT_SRC}"]`);
-  if (existing) return existing;
+  if (existing) {
+    if (existing.dataset.turnstileFailed === '1') {
+      existing.remove();
+    } else {
+      return existing;
+    }
+  }
   const script = document.createElement('script');
   script.src = SCRIPT_SRC;
   script.async = true;
@@ -41,55 +47,95 @@ export function TurnstileBox({
   action,
   resetKey,
   onToken,
+  onError,
 }: {
   readonly siteKey: string;
   readonly action: string;
   readonly resetKey: number;
   readonly onToken: (token: string) => void;
+  readonly onError?: ((message: string | null) => void) | undefined;
 }) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const widgetRef = useRef<string | null>(null);
   const onTokenRef = useRef(onToken);
+  const onErrorRef = useRef(onError);
   onTokenRef.current = onToken;
+  onErrorRef.current = onError;
 
   useEffect(() => {
-    const mountWidget = () => {
-      const api = window.turnstile;
-      if (!api || !containerRef.current || widgetRef.current) return;
-      widgetRef.current = api.render(containerRef.current, {
-        sitekey: siteKey,
-        action,
-        callback: (token) => onTokenRef.current(token),
-        'expired-callback': () => onTokenRef.current(''),
-        'error-callback': () => onTokenRef.current(''),
-      });
-    };
-    if (window.turnstile) {
-      mountWidget();
-      return () => {
-        if (widgetRef.current && window.turnstile) {
-          window.turnstile.remove(widgetRef.current);
-          widgetRef.current = null;
-        }
-      };
-    }
-    const script = ensureTurnstileScript();
-    script?.addEventListener('load', mountWidget, { once: true });
-    return () => {
-      script?.removeEventListener('load', mountWidget);
+    const clearWidget = () => {
       if (widgetRef.current && window.turnstile) {
-        window.turnstile.remove(widgetRef.current);
+        try {
+          window.turnstile.remove(widgetRef.current);
+        } catch {
+          // Ignore teardown errors if the external widget already unmounted.
+        }
         widgetRef.current = null;
       }
     };
-  }, [siteKey, action]);
 
-  useEffect(() => {
-    if (resetKey > 0 && widgetRef.current && window.turnstile) {
+    const fail = (message: string) => {
       onTokenRef.current('');
-      window.turnstile.reset(widgetRef.current);
+      onErrorRef.current?.(message);
+    };
+
+    const mountWidget = () => {
+      const api = window.turnstile;
+      if (!api || !containerRef.current || widgetRef.current) return;
+      try {
+        onErrorRef.current?.(null);
+        widgetRef.current = api.render(containerRef.current, {
+          sitekey: siteKey,
+          action,
+          callback: (token) => {
+            onErrorRef.current?.(null);
+            onTokenRef.current(token);
+          },
+          'expired-callback': () => {
+            onTokenRef.current('');
+          },
+          'error-callback': () => {
+            fail('Verification check failed. Please retry.');
+          },
+        });
+      } catch {
+        fail('Verification check could not start. Please retry.');
+      }
+    };
+
+    onTokenRef.current('');
+    if (window.turnstile) {
+      mountWidget();
+      return () => {
+        clearWidget();
+        onTokenRef.current('');
+      };
     }
-  }, [resetKey]);
+
+    const script = ensureTurnstileScript();
+    const handleLoad = () => {
+      if (window.turnstile) mountWidget();
+      else fail('Verification check could not load. Please retry.');
+    };
+    const handleError = () => {
+      if (script) {
+        script.dataset.turnstileFailed = '1';
+        script.remove();
+      }
+      fail('Verification check could not load. Check your connection or ad blocker and retry.');
+    };
+    script?.addEventListener('load', handleLoad, { once: true });
+    script?.addEventListener('error', handleError, { once: true });
+    // Handle a cached script that finished loading just before listener attach.
+    if (window.turnstile) mountWidget();
+
+    return () => {
+      script?.removeEventListener('load', handleLoad);
+      script?.removeEventListener('error', handleError);
+      clearWidget();
+      onTokenRef.current('');
+    };
+  }, [siteKey, action, resetKey]);
 
   return <div ref={containerRef} data-testid="online-order-turnstile" />;
 }

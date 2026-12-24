@@ -176,19 +176,15 @@ export default function AppsPage() {
       if (!turningOff) return [];
       const sel = currentSelection();
       if (!sel) return [];
-      try {
-        const res = unwrapData<{
-          workflows?: { name?: string; inPublished?: boolean; enabled?: boolean }[];
-        }>(
-          await erpRequest(
-            `/api/v1/workflow/tenants/${encodeURIComponent(sel.tenantId)}/dependencies`,
-            { query: { kind: 'module', id: turningOff.id }, signal },
-          ),
-        );
-        return res.workflows ?? [];
-      } catch {
-        return [];
-      }
+      const res = unwrapData<{
+        workflows?: { name?: string; inPublished?: boolean; enabled?: boolean }[];
+      }>(
+        await erpRequest(
+          `/api/v1/workflow/tenants/${encodeURIComponent(sel.tenantId)}/dependencies`,
+          { query: { kind: 'module', id: turningOff.id }, signal },
+        ),
+      );
+      return res.workflows ?? [];
     },
   );
   const affectedWorkflows = (depImpact.data ?? []).filter((w) => w.name);
@@ -423,9 +419,11 @@ export default function AppsPage() {
         open={turningOff !== null}
         title={`Deactivate ${turningOff?.title ?? 'this app'}?`}
         body={`This removes ${turningOff?.title ?? 'the app'} from the menu for everyone in ${scope}. Its data is kept.${
-          affectedWorkflows.length > 0
-            ? ` Warning: ${affectedWorkflows.length} ${affectedWorkflows.length === 1 ? 'workflow references' : 'workflows reference'} this module (${affectedWorkflows.map((w) => w.name).join(', ')}). Live runs touching it will fail and publishing changes will be blocked until it is re-enabled or those steps are removed.`
-            : ''
+          depImpact.error
+            ? ' Warning: could not verify whether any workflows depend on this module before deactivating.'
+            : affectedWorkflows.length > 0
+              ? ` Warning: ${affectedWorkflows.length} ${affectedWorkflows.length === 1 ? 'workflow references' : 'workflows reference'} this module (${affectedWorkflows.map((w) => w.name).join(', ')}). Live runs touching it will fail and publishing changes will be blocked until it is re-enabled or those steps are removed.`
+              : ''
         }${
           turningOff && !turningOff.canEnable
             ? ' A plan that includes this app is required to activate it again.'

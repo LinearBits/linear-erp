@@ -213,6 +213,7 @@ export default defineModule({
       titleField: 'name',
       defaultSort: 'name',
       searchFields: ['name', 'plan_code'],
+      statusTabs: ['draft', 'active', 'inactive'],
       allowCreate: true,
       allowEdit: true,
       presets: PLAN_PRESETS,
