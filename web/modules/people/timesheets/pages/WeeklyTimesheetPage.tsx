@@ -4,7 +4,7 @@ import {
   Btn,
   chromeText,
   cn,
-  EmptyState,
+  EmptyStatePresentational,
   Field,
   INPUT_CLS,
   TextInput,
@@ -60,6 +60,7 @@ const EMPLOYEE_REF: readonly ErpEntityField[] = [
 export default function WeeklyTimesheetPage() {
   const toast = useToast();
   const can = useErpCan();
+  const canCreate = can('timesheets:create');
   const formRef = useRef<HTMLElement>(null);
   const [projectId, setProjectId] = useState('');
   const [hoursByDay, setHoursByDay] = useState<Record<string, string>>({});
@@ -259,19 +260,18 @@ export default function WeeklyTimesheetPage() {
           padded
         >
           {noSheets ? (
-            <EmptyState
-              icon={<ClipboardListIcon />}
-              title="No timesheets yet"
-              hint="Create a timesheet for the pay period, then log its hours here."
-              action={
-                can('timesheets:create') ? (
-                  <NewButton
-                    noun="timesheet"
-                    to={`${erpModulePath('timesheets', 'timesheets')}?new=1`}
-                  />
-                ) : undefined
-              }
-            />
+            <EmptyStatePresentational
+              icon={ClipboardListIcon}
+              title={canCreate ? 'Create your first timesheet' : 'No timesheets yet'}
+              description="Each timesheet covers one pay period; its hours are logged here, day by day."
+            >
+              {canCreate && (
+                <NewButton
+                  noun="timesheet"
+                  to={`${erpModulePath('timesheets', 'timesheets')}?new=1`}
+                />
+              )}
+            </EmptyStatePresentational>
           ) : (
             <ErpStack
               as="form"

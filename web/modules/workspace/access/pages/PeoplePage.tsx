@@ -1,7 +1,7 @@
 import { useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { KeyRoundIcon, ShieldCheckIcon, UsersIcon, WebhookIcon } from 'lucide-react';
-import { Btn, Chip, chromeText, cn } from '@linearbits/sdk/ui';
+import { Chip, chromeText, cn, EmptyStatePresentational } from '@linearbits/sdk/ui';
 import { showingOf } from '@erp/kit/format';
 import { callErpFunction } from '@erp-platform/api/client';
 import { useErpResource } from '@erp-platform/api/useErpResource';
@@ -153,6 +153,13 @@ export default function PeoplePage() {
     return map;
   }, [summaries.data]);
   const tableColumns = useMemo(() => peopleColumns(rolesById), [rolesById]);
+  const firstVisit =
+    people.data !== undefined &&
+    !people.error &&
+    !q &&
+    page === 1 &&
+    rows.length === 0 &&
+    total === 0;
   const canAdd = can('users:create') && Boolean(companyId);
   const openInvite = () => setInvite({ kind: 'form' });
   const clearSearch = () => setDraft('');
@@ -176,7 +183,6 @@ export default function PeoplePage() {
             }}
             updatedAt={people.updatedAt}
           />
-          {canAdd && <NewButton label="Invite a person" onClick={openInvite} />}
         </>
       }
     >
@@ -244,9 +250,14 @@ export default function PeoplePage() {
               />
             }
             end={
-              <p className={cn(chromeText.xs, 'erp-num text-ink3')} aria-live="polite">
-                {people.data ? showingOf(rows.length, total, 'person', 'people') : ''}
-              </p>
+              <>
+                <p className={cn(chromeText.xs, 'erp-num text-ink3')} aria-live="polite">
+                  {people.data ? showingOf(rows.length, total, 'person', 'people') : ''}
+                </p>
+                {canAdd && !firstVisit && (
+                  <NewButton label="Invite a person" onClick={openInvite} />
+                )}
+              </>
             }
           />
           {people.error && (
@@ -268,41 +279,38 @@ export default function PeoplePage() {
               />
             </div>
           )}
-          {(people.data || !people.error) && (
-            <DataTable
-              label="People"
-              columns={tableColumns}
-              rows={rows}
-              rowKey={(p) => p.id}
-              loading={people.loading}
-              failed={Boolean(people.error)}
-              onRowActivate={(p) => void navigate(personPath(p.id))}
-              activeKey={cursor.activeKey}
-              empty={
-                q
-                  ? noMatchesEmpty({
-                      query: q,
-                      onClear: clearSearch,
-                      clearLabel: 'Clear the search',
-                      title: 'No one matches that search',
-                      hint: 'Try another name or email.',
-                    })
-                  : {
-                      icon: <UsersIcon />,
-                      title: 'No one here yet',
-                      hint: 'Invite the people you work with.',
-                      ...(canAdd
-                        ? {
-                            action: (
-                              <Btn variant="primary" onClick={openInvite}>
-                                Invite the first person
-                              </Btn>
-                            ),
-                          }
-                        : {}),
-                    }
-              }
-            />
+          {firstVisit ? (
+            <EmptyStatePresentational
+              icon={UsersIcon}
+              title={canAdd ? 'Invite your first person' : 'No people yet'}
+              description="Everyone who can open this company shows here, with the roles they hold."
+            >
+              {canAdd && <NewButton label="Invite a person" onClick={openInvite} />}
+            </EmptyStatePresentational>
+          ) : (
+            (people.data || !people.error) && (
+              <DataTable
+                label="People"
+                columns={tableColumns}
+                rows={rows}
+                rowKey={(p) => p.id}
+                loading={people.loading}
+                failed={Boolean(people.error)}
+                onRowActivate={(p) => void navigate(personPath(p.id))}
+                activeKey={cursor.activeKey}
+                empty={
+                  q
+                    ? noMatchesEmpty({
+                        query: q,
+                        onClear: clearSearch,
+                        clearLabel: 'Clear the search',
+                        title: 'No one matches that search',
+                        hint: 'Try another name or email.',
+                      })
+                    : { icon: <UsersIcon />, title: 'No one to show here' }
+                }
+              />
+            )
           )}
           <ListPager
             page={page}

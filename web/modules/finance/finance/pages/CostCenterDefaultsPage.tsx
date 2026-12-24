@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { NetworkIcon } from 'lucide-react';
 import { areBackendCodesEnabled } from '@linearbits/sdk';
-import { chromeText, cn, EmptyState, focusRing, useToast } from '@linearbits/sdk/ui';
+import { chromeText, cn, EmptyStatePresentational, focusRing, useToast } from '@linearbits/sdk/ui';
 import { erpModulePath } from '@erp/erpPaths';
 import { callErpFunction, listEntities, type EntityPage } from '@erp-platform/api/client';
 import { invalidateErpResources, useErpResource } from '@erp-platform/api/useErpResource';
@@ -11,6 +11,7 @@ import { ButtonLink } from '@erp/components/ButtonLink';
 import { ErpFormError } from '@erp/components/ErpFormError';
 import { ErpPage } from '@erp/components/ErpPage';
 import { LoadFailed } from '@erp/components/HubParts';
+import { NewButton } from '@erp/components/NewButton';
 import { ErpSection, ErpStack } from '@erp/components/PageKit';
 import {
   costSourceRows,
@@ -34,8 +35,9 @@ export default function CostCenterDefaultsPage() {
   const can = useErpCan();
   const toast = useToast();
   const enabled = useErpBootstrap().data?.enabledModules;
-  const { centers } = useCostCenters();
+  const { centers, known: centersKnown } = useCostCenters();
   const canEdit = can('costcenter:edit');
+  const mayCreate = can('costcenter:create');
   const [busy, setBusy] = useState('');
   const [error, setError] = useState<string | null>(null);
 
@@ -171,24 +173,24 @@ export default function CostCenterDefaultsPage() {
             error={defaults.error}
             onRetry={defaults.reload}
           />
-        ) : centers.length === 0 && defaults.data?.defaults?.length === 0 ? (
-          <EmptyState
-            className="py-8"
-            icon={<NetworkIcon />}
-            title="No cost centers yet"
-            hint="Add one for each branch, department or project first."
-            action={
-              can('costcenter:create') ? (
-                <ButtonLink
-                  size="sm"
-                  variant="primary"
-                  to={financePath('cost-centers', { new: '1' })}
-                >
-                  New cost center
-                </ButtonLink>
-              ) : undefined
+        ) : centersKnown && centers.length === 0 && defaults.data?.defaults?.length === 0 ? (
+          <EmptyStatePresentational
+            icon={NetworkIcon}
+            title={mayCreate ? 'Add your first cost center' : 'No cost centers yet'}
+            description={
+              mayCreate
+                ? 'Add one for each branch, department or project, then choose here which warehouses and tills belong to it.'
+                : 'Once a cost center is added, choose here which warehouses and tills belong to it.'
             }
-          />
+          >
+            {mayCreate && (
+              <NewButton
+                noun="cost center"
+                to={financePath('cost-centers', { new: '1' })}
+                shortcut={false}
+              />
+            )}
+          </EmptyStatePresentational>
         ) : (
           <>
             {readsTills &&

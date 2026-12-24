@@ -31,7 +31,8 @@ import {
   type RegisterOption,
 } from '../lib/posSettings';
 import { errorText, isRefused } from '../lib/common';
-import { FactRow, ReadOnlyNote } from '../components/SettingsParts';
+import { SettingRows, SETTINGS_COLUMN } from '../components/SettingRows';
+import { FactRow } from '../components/SettingsParts';
 
 /** The company's till features (`getPosFeatureSwitches` / `setPosFeatureSwitches`); each switch saves at once. */
 export function FeatureSwitches({ canConfigure }: { readonly canConfigure: boolean }) {
@@ -60,55 +61,48 @@ export function FeatureSwitches({ canConfigure }: { readonly canConfigure: boole
     <ErpSection
       title="Till features"
       domId="till-features"
-      className="scroll-mt-6"
+      className={cn(SETTINGS_COLUMN, 'scroll-mt-6')}
       landmark
-      padded
+      padded={!switches.data}
       actions={<span className={cn(chromeText.xs, 'text-ink3')}>Saved as you switch</span>}
     >
-      <ErpStack tight>
-        {error && <ErpFormError>{error}</ErpFormError>}
-        {switches.error && !switches.data ? (
-          <LoadFailed
-            bare
-            title="Could not load the till features"
-            error={switches.error}
-            onRetry={switches.reload}
-          />
-        ) : !switches.data ? (
-          <ErpGrid min="18rem" role="status" aria-busy="true" label="Loading till features">
-            {POS_FEATURES.map((f) => (
-              <Skeleton key={f.key} className="h-12" />
+      {switches.error && !switches.data ? (
+        <LoadFailed
+          bare
+          title="Could not load the till features"
+          error={switches.error}
+          onRetry={switches.reload}
+        />
+      ) : !switches.data ? (
+        <ErpStack tight role="status" aria-busy="true" aria-label="Loading till features">
+          {POS_FEATURES.map((f) => (
+            <Skeleton key={f.key} className="h-12" />
+          ))}
+        </ErpStack>
+      ) : (
+        <>
+          {error && <ErpFormError className="m-3">{error}</ErpFormError>}
+          <SettingRows>
+            {POS_FEATURES.map((feature) => (
+              <ErpSwitch
+                key={feature.key}
+                className="settings-row"
+                label={feature.label}
+                hint={feature.hint}
+                checked={switches.data?.[feature.key] === true}
+                busy={busy === feature.key}
+                disabled={!canConfigure || (busy !== null && busy !== feature.key)}
+                onChange={(next) => void flip(feature.key, next)}
+              />
             ))}
-          </ErpGrid>
-        ) : (
-          <ErpGrid as="ul" min="18rem" label="Till features">
-            {POS_FEATURES.map((feature) => {
-              const on = switches.data?.[feature.key] === true;
-              return (
-                <li key={feature.key}>
-                  <ErpSwitch
-                    label={feature.label}
-                    hint={feature.hint}
-                    checked={on}
-                    busy={busy === feature.key}
-                    disabled={!canConfigure || (busy !== null && busy !== feature.key)}
-                    onChange={(next) => void flip(feature.key, next)}
-                    className={cn(
-                      'settings-row h-full rounded-[var(--radius)] border px-3 py-2 transition-colors motion-reduce:transition-none',
-                      on ? 'border-[var(--eh-line)] bg-[var(--eh-soft)]' : 'border-edge bg-panel',
-                    )}
-                  />
-                </li>
-              );
-            })}
-          </ErpGrid>
-        )}
-        {!canConfigure && switches.data && (
-          <ReadOnlyNote>
-            Tills pick these up on their next start. An owner or admin can change them.
-          </ReadOnlyNote>
-        )}
-      </ErpStack>
+            {!canConfigure && (
+              <p className={cn(chromeText.xs, 'm-0 text-ink3')}>
+                Tills pick these up on their next start. An owner or admin can change them.
+              </p>
+            )}
+          </SettingRows>
+        </>
+      )}
     </ErpSection>
   );
 }

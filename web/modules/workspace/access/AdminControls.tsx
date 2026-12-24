@@ -33,14 +33,33 @@ export function SettingSwitch({
   );
 }
 
+/** A list setting's help, naming the entries that could not be read under it. */
+export function ListHelp({
+  unread,
+  children,
+}: {
+  readonly unread: readonly string[];
+  readonly children: ReactNode;
+}) {
+  return (
+    <>
+      {children}
+      {unread.length > 0 && (
+        <span className="mt-1 block text-warn">{`Not recognized: ${unread.join(', ')}`}</span>
+      )}
+    </>
+  );
+}
+
+/** One choice out of a few, each with its own help; `labelledBy` is the id of its label. */
 export function ChoiceCards<T extends string>({
-  legend,
+  labelledBy,
   options,
   value,
   onChange,
   disabled = false,
 }: {
-  readonly legend: string;
+  readonly labelledBy: string;
   readonly options: readonly { readonly value: T; readonly label: string; readonly hint: string }[];
   readonly value: T;
   readonly onChange: (value: T) => void;
@@ -48,8 +67,7 @@ export function ChoiceCards<T extends string>({
 }) {
   const name = useId();
   return (
-    <fieldset className="m-0 min-w-0 border-0 p-0" disabled={disabled}>
-      <legend className="sr-only">{legend}</legend>
+    <fieldset aria-labelledby={labelledBy} className="m-0 min-w-0 border-0 p-0" disabled={disabled}>
       <ErpGrid min="12rem" fit>
         {options.map((option) => {
           const active = option.value === value;

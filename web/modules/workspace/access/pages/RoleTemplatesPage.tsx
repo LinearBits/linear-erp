@@ -7,7 +7,14 @@ import {
   ShieldCheckIcon,
   Table2Icon,
 } from 'lucide-react';
-import { Chip, chromeText, cn, focusRing, Skeleton } from '@linearbits/sdk/ui';
+import {
+  Chip,
+  chromeText,
+  cn,
+  EmptyStatePresentational,
+  focusRing,
+  Skeleton,
+} from '@linearbits/sdk/ui';
 import { erpModulePath } from '@erp/erpPaths';
 import { humanize } from '@erp/kit/entity';
 import { countOf, formatCount, showingOf } from '@erp/kit/format';
@@ -261,21 +268,19 @@ export default function RoleTemplatesPage() {
             </ErpGrid>
           ) : shown.length === 0 ? (
             all.length === 0 ? (
-              <ErpEmpty
-                className="py-5"
-                icon={<LayoutTemplateIcon />}
+              <EmptyStatePresentational
+                icon={LayoutTemplateIcon}
                 title="No role templates yet"
-                hint="Build a custom role from Roles instead."
-                action={
-                  <ButtonLink
-                    to={erpModulePath('access', 'roles')}
-                    variant="quiet"
-                    icon={<ShieldCheckIcon className="size-3.5" />}
-                  >
-                    Open Roles
-                  </ButtonLink>
-                }
-              />
+                description="A template is a ready set of permissions to start a custom role from. The roles you have are under Roles."
+              >
+                <ButtonLink
+                  to={erpModulePath('access', 'roles')}
+                  variant="quiet"
+                  icon={<ShieldCheckIcon className="size-3.5" />}
+                >
+                  Open Roles
+                </ButtonLink>
+              </EmptyStatePresentational>
             ) : (
               <ErpEmpty className="py-5" {...filtered} />
             )

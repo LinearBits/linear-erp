@@ -1,6 +1,14 @@
 import { useState } from 'react';
 import { ListChecksIcon, PlusIcon, ShapesIcon, XIcon } from 'lucide-react';
-import { Btn, chromeText, cn, INPUT_CLS, Skeleton, useToast } from '@linearbits/sdk/ui';
+import {
+  Btn,
+  chromeText,
+  cn,
+  EmptyStatePresentational,
+  INPUT_CLS,
+  Skeleton,
+  useToast,
+} from '@linearbits/sdk/ui';
 import { erpModulePath } from '@erp/erpPaths';
 import { collectPages } from '@erp/kit/collectPages';
 import type { ErpRecord } from '@erp/kit/entity';
@@ -13,7 +21,8 @@ import { ButtonLink } from '@erp/components/ButtonLink';
 import { ErpFormError } from '@erp/components/ErpFormError';
 import { ErpPage } from '@erp/components/ErpPage';
 import { LoadFailed } from '@erp/components/HubParts';
-import { ErpEmpty, ErpGrid, ErpStack } from '@erp/components/PageKit';
+import { NewButton } from '@erp/components/NewButton';
+import { ErpGrid, ErpStack } from '@erp/components/PageKit';
 import {
   attributeValueRows,
   attributeValuesPayload,
@@ -187,6 +196,7 @@ function AttributeValuesCard({
 export default function AttributeValuesPage() {
   const can = useErpCan();
   const canEdit = can('productattribute:edit');
+  const canCreate = can('productattribute:create');
   const attributes = useErpResource('entity:ProductAttribute:values-editor', (signal) =>
     collectPages(
       (page, size) =>
@@ -229,11 +239,19 @@ export default function AttributeValuesPage() {
             <Skeleton className="h-32" ariaLabel="Loading attributes" />
           )
         ) : rows.length === 0 ? (
-          <ErpEmpty
-            icon={<ListChecksIcon />}
-            title="No attributes yet"
-            hint="Add one from a template, or under All attributes."
-          />
+          <EmptyStatePresentational
+            icon={ListChecksIcon}
+            title={canCreate ? 'Add your first attribute' : 'No attributes yet'}
+            description={
+              canCreate
+                ? 'Attributes such as size or color hold the values that variants are built from; a template adds a ready-made one.'
+                : 'Each attribute shows here with its values once someone adds it.'
+            }
+          >
+            {canCreate && (
+              <NewButton noun="attribute" to={`${erpModulePath('catalog', 'attributes')}?new=1`} />
+            )}
+          </EmptyStatePresentational>
         ) : (
           <ErpGrid as="ul" min="18rem" label="Attributes">
             {rows.map((attribute) => (

@@ -8,7 +8,15 @@ import {
   UserRoundSearchIcon,
   UsersIcon,
 } from 'lucide-react';
-import { Btn, Chip, chromeText, cn, EmptyState, INPUT_CLS, useToast } from '@linearbits/sdk/ui';
+import {
+  Btn,
+  Chip,
+  chromeText,
+  cn,
+  EmptyStatePresentational,
+  INPUT_CLS,
+  useToast,
+} from '@linearbits/sdk/ui';
 import { useErpCan } from '@erp/hooks/useErpSession';
 import { useScreenPref } from '@erp/hooks/useScreenPref';
 import { callErpFunction, getEntity, listEntities, updateEntity } from '@erp-platform/api/client';
@@ -17,6 +25,7 @@ import { DataTable, type DataTableColumn } from '@erp/components/DataTable';
 import { ErpFormError } from '@erp/components/ErpFormError';
 import { ErpPage, ErpPanel } from '@erp/components/ErpPage';
 import { KpiRow, LoadFailed } from '@erp/components/HubParts';
+import { NewButton } from '@erp/components/NewButton';
 import { ErpStack, ErpToolbar } from '@erp/components/PageKit';
 import { RefreshButton } from '@erp/components/RefreshButton';
 import { Segments } from '@erp/components/Segments';
@@ -42,6 +51,7 @@ import {
   type Violation,
   type WeekChoice,
 } from '../lib/roster';
+import { newSchedulePath } from '../lib/paths';
 
 const CHECK_KEY = 'entity:Shift:roster-check';
 const dash = <span className="text-ink3">—</span>;
@@ -133,6 +143,7 @@ export default function RosterCheckPage() {
     [check.data],
   );
   const mayAssign = can('shifts:update');
+  const canCreate = can('schedules:create');
 
   const assign = async (candidate: CoverCandidate) => {
     if (!coverFor) return;
@@ -309,11 +320,13 @@ export default function RosterCheckPage() {
           />
         )}
         {schedules.data && schedules.data.length === 0 && (
-          <EmptyState
-            icon={<CalendarCheckIcon />}
-            title="No schedules yet"
-            hint="Create a schedule and add its shifts; the check runs on any schedule that is not cancelled."
-          />
+          <EmptyStatePresentational
+            icon={CalendarCheckIcon}
+            title={canCreate ? 'Create a schedule to check' : 'No schedules yet'}
+            description="The check reads the shifts of any schedule that is not cancelled and flags short rest, long weeks and approved leave."
+          >
+            {canCreate && <NewButton noun="schedule" to={newSchedulePath} />}
+          </EmptyStatePresentational>
         )}
         {check.error !== null && !check.data && (
           <LoadFailed

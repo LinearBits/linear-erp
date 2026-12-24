@@ -6,7 +6,7 @@ import {
   ShoppingCartIcon,
   Table2Icon,
 } from 'lucide-react';
-import { Btn, chromeText, cn, Pager, useToast } from '@linearbits/sdk/ui';
+import { Btn, chromeText, cn, EmptyStatePresentational, Pager, useToast } from '@linearbits/sdk/ui';
 import { erpModulePath } from '@erp/erpPaths';
 import { localIsoDay } from '@erp/kit/days';
 import type { ErpRecord } from '@erp/kit/entity';
@@ -112,7 +112,9 @@ export default function GiftCardsPage() {
   const filtered = Boolean(q || status);
   const noMatches =
     filtered && list.data !== undefined && rows.length === 0 && !list.error && !pastEnd;
+  const firstVisit = !filtered && list.data?.total === 0 && !list.error;
   const issue = () => setFund({ kind: 'issue' });
+  const issueButton = mayIssue && <NewButton label="Issue gift card" onClick={issue} />;
   const pickStatus = (next: string) => {
     setStatus(next || null, { push: next !== status, resets: ['page'] });
   };
@@ -123,13 +125,8 @@ export default function GiftCardsPage() {
   };
   const empty: CardsEmpty = {
     icon: <GiftIcon />,
-    title: 'No gift cards yet',
-    hint: mayIssue
-      ? 'Issue one here, or sell one at the till.'
-      : 'Cards show here once one is issued or sold at the till.',
-    action: mayIssue ? (
-      <NewButton label="Issue gift card" shortcut={false} onClick={issue} />
-    ) : undefined,
+    title: 'No gift cards to show',
+    hint: 'Cards show here once one is issued or sold at the till.',
   };
   const openCard = (cardId: string) => setRecord(cardId || null);
   const cursor = useListCursor(rows, (r) => String(r.id ?? ''), {
@@ -206,7 +203,6 @@ export default function GiftCardsPage() {
               currency={currency}
             />
           )}
-          {mayIssue && <NewButton label="Issue gift card" onClick={issue} />}
         </>
       }
     >
@@ -300,6 +296,7 @@ export default function GiftCardsPage() {
                     data-print="hide"
                   />
                   <ViewToggle label="Card layout" options={VIEWS} value={view} onChange={setView} />
+                  {!firstVisit && issueButton}
                 </>
               }
             />
@@ -314,7 +311,7 @@ export default function GiftCardsPage() {
               count={list.data?.total}
               collapsible={false}
               landmark
-              padded={view === 'cards' || noMatches}
+              padded={view === 'cards' || noMatches || firstVisit}
               resetKeys={[status, q, page, view]}
             >
               {list.error && rows.length === 0 ? (
@@ -331,6 +328,18 @@ export default function GiftCardsPage() {
                   onClear={clearFilters}
                   bare
                 />
+              ) : firstVisit ? (
+                <EmptyStatePresentational
+                  icon={GiftIcon}
+                  title={mayIssue ? 'Issue your first gift card' : 'No gift cards yet'}
+                  description={
+                    mayIssue
+                      ? 'Issue a card here or sell one at the till, then follow what is still owed on it.'
+                      : 'Cards show here once one is issued or sold at the till.'
+                  }
+                >
+                  {issueButton}
+                </EmptyStatePresentational>
               ) : view === 'cards' ? (
                 <CardTiles
                   rows={rows}

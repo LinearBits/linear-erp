@@ -100,6 +100,7 @@ describe('TemplateCatalogPage', () => {
       screen.getByText('Pick another document type, or show inactive templates.'),
     ).toBeTruthy();
     expect(screen.queryByText('No templates of your own yet')).toBeNull();
+    expect(screen.queryByText('Make your first template')).toBeNull();
 
     fireEvent.click(screen.getByRole('button', { name: 'Clear filters' }));
     const table = screen.getByRole('table', { name: 'Templates' });

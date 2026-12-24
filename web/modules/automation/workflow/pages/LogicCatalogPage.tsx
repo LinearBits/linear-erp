@@ -1,13 +1,13 @@
 import { useMemo } from 'react';
-import { BookOpenIcon, PlusIcon } from 'lucide-react';
+import { BookOpenIcon } from 'lucide-react';
 import { EmptyState, Skeleton } from '@linearbits/sdk/ui';
 import { humanize } from '@erp/kit/entity';
 import { countOf, formatCount } from '@erp/kit/format';
 import { useErpResource } from '@erp-platform/api/useErpResource';
-import { ButtonLink } from '@erp/components/ButtonLink';
 import { KpiStripSkeleton, LoadFailed as RefreshFailed } from '@erp/components/CommerceBlocks';
 import { ErpPage } from '@erp/components/ErpPage';
 import { KpiRow, LoadFailed, NoMatches, SearchField } from '@erp/components/HubParts';
+import { NewButton } from '@erp/components/NewButton';
 import { ErpGrid, ErpSection, ErpStack, ErpSwitch, ErpToolbar } from '@erp/components/PageKit';
 import { RefreshButton } from '@erp/components/RefreshButton';
 import { Segments, type SegmentOption } from '@erp/components/Segments';
@@ -89,24 +89,14 @@ export default function LogicCatalogPage() {
       title="Business rules"
       description="The decision rules pricing, promotions and the till follow, whose version runs for this company, and the starter templates for each."
       actions={
-        <>
-          {mayEdit && (
-            <ButtonLink
-              to={`${erpModulePath('workflow', 'logic-studio')}?new=custom`}
-              icon={<PlusIcon aria-hidden="true" className="size-3.5" />}
-            >
-              New custom table
-            </ButtonLink>
-          )}
-          <RefreshButton
-            loading={catalog.loading || templates.loading}
-            onClick={() => {
-              catalog.reload();
-              templates.reload();
-            }}
-            updatedAt={[catalog.updatedAt, templates.updatedAt]}
-          />
-        </>
+        <RefreshButton
+          loading={catalog.loading || templates.loading}
+          onClick={() => {
+            catalog.reload();
+            templates.reload();
+          }}
+          updatedAt={[catalog.updatedAt, templates.updatedAt]}
+        />
       }
     >
       <ErpStack>
@@ -168,12 +158,22 @@ export default function LogicCatalogPage() {
             </>
           }
           end={
-            <ErpSwitch
-              label="Group by module"
-              checked={grouped}
-              onChange={setGrouped}
-              data-print="hide"
-            />
+            <>
+              <ErpSwitch
+                label="Group by module"
+                checked={grouped}
+                onChange={setGrouped}
+                data-print="hide"
+              />
+              {mayEdit && (
+                <span data-print="hide">
+                  <NewButton
+                    noun="custom table"
+                    to={`${erpModulePath('workflow', 'logic-studio')}?new=custom`}
+                  />
+                </span>
+              )}
+            </>
           }
         />
 

@@ -1,7 +1,15 @@
 import { useEffect, useMemo } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Grid3x3Icon, PackageSearchIcon, WarehouseIcon } from 'lucide-react';
-import { Chip, chromeText, cn, focusRing, Pager, Skeleton } from '@linearbits/sdk/ui';
+import {
+  Chip,
+  chromeText,
+  cn,
+  EmptyStatePresentational,
+  focusRing,
+  Pager,
+  Skeleton,
+} from '@linearbits/sdk/ui';
 import { erpModulePath } from '@erp/erpPaths';
 import { collectPages } from '@erp/kit/collectPages';
 import { formatCount, formatQuantity, showingOf } from '@erp/kit/format';
@@ -15,6 +23,7 @@ import { DataTable, type DataTableColumn } from '@erp/components/DataTable';
 import { useIsNarrowViewport } from '@erp/components/MobileEntityCardList';
 import { ErpPage } from '@erp/components/ErpPage';
 import { LoadFailed, noMatchesEmpty, SearchField } from '@erp/components/HubParts';
+import { NewButton } from '@erp/components/NewButton';
 import { useListCursor } from '@erp/components/pageKeys';
 import { ErpStack, ErpSwitch, ErpToolbar } from '@erp/components/PageKit';
 import { RefreshButton } from '@erp/components/RefreshButton';
@@ -53,6 +62,7 @@ export default function StockMatrixPage() {
   const navigate = useNavigate();
   const can = useErpCan();
   const canOpenProduct = can('product:view');
+  const canCreateProduct = can('product:create');
   const narrow = useIsNarrowViewport();
   const [view, setView] = useQueryParam<Layout | ''>('view', '', { allowed: LAYOUTS });
   const layout = view || (narrow ? 'review' : 'table');
@@ -183,6 +193,7 @@ export default function StockMatrixPage() {
     if (layout === 'review' && !activeKey && visible[0]) setActiveKey(visible[0].id);
   }, [layout, activeKey, visible, setActiveKey]);
   const filteredBy = mode === 'all' ? query : search;
+  const firstVisit = mode === 'all' && !filteredBy && products.data?.total === 0;
   const clearFilters = () => {
     setText('');
     setMode(null);
@@ -404,6 +415,20 @@ export default function StockMatrixPage() {
             <Skeleton className="h-10 w-full" />
             <Skeleton className="h-10 w-2/3" />
           </div>
+        ) : firstVisit ? (
+          <EmptyStatePresentational
+            icon={PackageSearchIcon}
+            title={canCreateProduct ? 'Add a product that tracks stock' : 'No tracked items yet'}
+            description="Each product that tracks stock shows here with what every warehouse holds of it."
+          >
+            {canCreateProduct ? (
+              <NewButton noun="product" to={`${erpModulePath('catalog', 'products')}?new=1`} />
+            ) : canOpenProduct ? (
+              <TextLink to={erpModulePath('catalog', 'products')} size="sm">
+                Products
+              </TextLink>
+            ) : null}
+          </EmptyStatePresentational>
         ) : layout === 'review' && visible.length > 0 ? (
           <StockMatrixReview
             rows={visible}
@@ -439,20 +464,7 @@ export default function StockMatrixPage() {
                       title: 'Nothing is running low',
                       hint: 'Every tracked item is above its reorder level.',
                     }
-                  : {
-                      icon: <PackageSearchIcon />,
-                      title: 'No tracked items yet',
-                      hint: 'Products that track stock appear here once they are in the catalog.',
-                      ...(canOpenProduct
-                        ? {
-                            action: (
-                              <TextLink to={erpModulePath('catalog', 'products')} size="sm">
-                                Products
-                              </TextLink>
-                            ),
-                          }
-                        : {}),
-                    }
+                  : { icon: <PackageSearchIcon />, title: 'No items on this page' }
             }
           />
         )}

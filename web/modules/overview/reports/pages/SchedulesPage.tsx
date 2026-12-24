@@ -12,7 +12,7 @@ import {
   chromeText,
   Chip,
   cn,
-  EmptyState,
+  EmptyStatePresentational,
   Notice,
   Skeleton,
   useToast,
@@ -284,17 +284,17 @@ export default function SchedulesPage() {
             />
           )}
           {data.schedules.length === 0 ? (
-            <EmptyState
-              className="py-10"
-              icon={<CalendarClockIcon />}
-              title="No email schedules yet"
-              hint={
+            <EmptyStatePresentational
+              icon={CalendarClockIcon}
+              title={canAdd ? 'Set up your first email schedule' : 'No email schedules yet'}
+              description={
                 canAdd
                   ? 'Pick a report, who gets it and when. For example yesterday’s sales, every morning at 7.'
                   : 'Somebody who may export reports can set one up.'
               }
-              action={addButton || undefined}
-            />
+            >
+              {addButton}
+            </EmptyStatePresentational>
           ) : (
             <ErpSection
               title="Schedules"

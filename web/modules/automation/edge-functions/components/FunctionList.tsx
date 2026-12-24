@@ -1,6 +1,6 @@
 import { useEffect, useMemo, type ReactNode, type RefObject } from 'react';
 import { BracesIcon, Code2Icon } from 'lucide-react';
-import { Chip, chromeText, cn, EmptyState, Skeleton } from '@linearbits/sdk/ui';
+import { Chip, chromeText, cn, EmptyStatePresentational, Skeleton } from '@linearbits/sdk/ui';
 import { LoadFailed as RefreshFailed } from '@erp/components/CommerceBlocks';
 import { LoadFailed, NoMatches, SearchField } from '@erp/components/HubParts';
 import { NewButton } from '@erp/components/NewButton';
@@ -93,16 +93,20 @@ export function FunctionList({
     );
   } else if (functions.length === 0) {
     body = (
-      <EmptyState
-        icon={<Code2Icon />}
-        title="No edge functions yet"
-        hint={
-          onCreate
-            ? 'Write a handler in the editor, or start from one of the starters.'
-            : 'Functions created in this workspace appear here.'
-        }
-        action={onCreate && <NewButton noun="function" shortcut={false} onClick={onCreate} />}
-      />
+      <div className="p-[var(--erp-panel-pad,0.75rem)]">
+        <EmptyStatePresentational
+          compact
+          icon={Code2Icon}
+          title={onCreate ? 'Write your first function' : 'No edge functions yet'}
+          description={
+            onCreate
+              ? 'Write a handler in the editor, or start from one of the starters.'
+              : 'Functions created in this workspace appear here.'
+          }
+        >
+          {onCreate && <NewButton noun="function" shortcut={false} onClick={onCreate} />}
+        </EmptyStatePresentational>
+      </div>
     );
   } else if (visible.length === 0) {
     body = (

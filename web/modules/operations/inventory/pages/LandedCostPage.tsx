@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { PlusIcon, ReceiptIcon } from 'lucide-react';
-import { Btn, Chip, chromeText, cn, focusRing } from '@linearbits/sdk/ui';
+import { Btn, Chip, chromeText, cn, EmptyStatePresentational, focusRing } from '@linearbits/sdk/ui';
 import { erpModulePath } from '@erp/erpPaths';
 import { countOf, formatCount, formatList, formatMoney, showingOf } from '@erp/kit/format';
 import { sortRowsBy } from '@erp/kit/sort';
@@ -205,6 +205,7 @@ export default function LandedCostPage() {
   const costsFailed = Boolean(costs.error) && !costs.data;
   const failed = costsFailed || (Boolean(receipts.error) && !receipts.data);
   const staleError = failed ? null : (costs.error ?? receipts.error);
+  const firstVisit = costs.data?.total === 0 && Boolean(receipts.data);
 
   return (
     <ErpPage
@@ -331,49 +332,68 @@ export default function LandedCostPage() {
             }
             landmark
           >
-            <DataTable
-              label="Landed cost allocations"
-              columns={columns}
-              rows={sortedRows}
-              rowKey={(r) => r.id}
-              loading={!costs.data || (rows.length === 0 && !receipts.data && !receipts.error)}
-              sort={sort}
-              onSort={setSort}
-              onRowActivate={select}
-              activeKey={activeKey}
-              footer={
-                rows.length > 1 ? (
-                  <tr className="border-t border-edge bg-panel2">
-                    <th
-                      scope="row"
-                      colSpan={5}
-                      className={cn(chromeText.xs, 'text-start font-medium text-ink3')}
-                    >
-                      {sampled ? 'Total shown' : 'Total landed'}
-                    </th>
-                    <td className="erp-num font-semibold text-ink">{money(totalLanded)}</td>
-                  </tr>
-                ) : undefined
-              }
-              empty={{
-                icon: <ReceiptIcon />,
-                title: 'No landed costs yet',
-                hint:
-                  open.length > 0
-                    ? 'Allocate the freight and duty of a received delivery to put them into its items’ cost.'
-                    : 'Receive a delivery first, then add its freight and import costs here.',
-                action:
-                  open.length === 0 && can('goodsreceipt:view') ? (
+            {firstVisit ? (
+              <div className="p-[var(--erp-panel-pad,0.75rem)]">
+                <EmptyStatePresentational
+                  icon={ReceiptIcon}
+                  title={
+                    !canAllocate
+                      ? 'No landed costs yet'
+                      : open.length > 0
+                        ? 'Allocate your first landed cost'
+                        : 'Receive a delivery to add its costs'
+                  }
+                  description={
+                    canAllocate
+                      ? 'Freight, duty and other import costs of a received delivery go into its items’ cost here.'
+                      : 'Freight, duty and other import costs show here once someone allocates them to a received delivery.'
+                  }
+                >
+                  {canAllocate && open.length > 0 ? (
+                    <NewButton
+                      label="Allocate costs"
+                      shortcut={false}
+                      onClick={() => setAllocating(true)}
+                    />
+                  ) : open.length === 0 && can('goodsreceipt:view') ? (
                     <TextLink to={erpModulePath('inventory', 'receipts')} size="sm">
                       Goods receipts
                     </TextLink>
-                  ) : canAllocate && open.length > 0 ? (
-                    <Btn variant="primary" onClick={() => setAllocating(true)}>
-                      Allocate costs
-                    </Btn>
-                  ) : undefined,
-              }}
-            />
+                  ) : null}
+                </EmptyStatePresentational>
+              </div>
+            ) : (
+              <DataTable
+                label="Landed cost allocations"
+                columns={columns}
+                rows={sortedRows}
+                rowKey={(r) => r.id}
+                loading={!costs.data || (rows.length === 0 && !receipts.data && !receipts.error)}
+                sort={sort}
+                onSort={setSort}
+                onRowActivate={select}
+                activeKey={activeKey}
+                footer={
+                  rows.length > 1 ? (
+                    <tr className="border-t border-edge bg-panel2">
+                      <th
+                        scope="row"
+                        colSpan={5}
+                        className={cn(chromeText.xs, 'text-start font-medium text-ink3')}
+                      >
+                        {sampled ? 'Total shown' : 'Total landed'}
+                      </th>
+                      <td className="erp-num font-semibold text-ink">{money(totalLanded)}</td>
+                    </tr>
+                  ) : undefined
+                }
+                empty={{
+                  icon: <ReceiptIcon />,
+                  title: 'No landed costs yet',
+                  hint: 'The received deliveries could not load, so their costs cannot be added now.',
+                }}
+              />
+            )}
           </ErpSection>
         )}
       </ErpStack>

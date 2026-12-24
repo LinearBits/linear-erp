@@ -1,6 +1,6 @@
 import { useId, useMemo, useState } from 'react';
 import { CalendarDaysIcon, ListIcon, MonitorPlayIcon } from 'lucide-react';
-import { Btn, chromeText, cn, useToast } from '@linearbits/sdk/ui';
+import { Btn, chromeText, cn, EmptyStatePresentational, useToast } from '@linearbits/sdk/ui';
 import { countOf, formatCount } from '@erp/kit/format';
 import { fetchEntitiesById } from '@erp-platform/api/client';
 import { invalidateErpResources, useErpResource } from '@erp-platform/api/useErpResource';
@@ -124,6 +124,8 @@ export default function InterviewsPage() {
   };
 
   const hiddenEnded = liveOnly && items.length > 0 && shown.length === 0;
+  const firstVisit = page === 1 && sessions.data?.items.length === 0 && !sessions.data.hasMore;
+  const failed = Boolean(sessions.error) && !sessions.data;
 
   return (
     <ErpPage
@@ -138,12 +140,12 @@ export default function InterviewsPage() {
             onClick={sessions.reload}
             updatedAt={sessions.updatedAt}
           />
-          {canCreate && <NewButton noun="interview" onClick={() => setCreating(true)} />}
+          {failed && canCreate && <NewButton noun="interview" onClick={() => setCreating(true)} />}
         </>
       }
     >
       <ErpStack>
-        {sessions.error && !sessions.data ? (
+        {failed ? (
           <LoadFailed
             title="Interviews could not load"
             error={sessions.error}
@@ -201,11 +203,30 @@ export default function InterviewsPage() {
                     value={view}
                     onChange={changeView}
                   />
+                  {canCreate && <NewButton noun="interview" onClick={() => setCreating(true)} />}
                 </>
               }
             />
             <PanelBoundary what="the interview list" resetKeys={[view, liveOnly, showScores, page]}>
-              {view === 'days' && sessions.data && shown.length > 0 ? (
+              {firstVisit ? (
+                <EmptyStatePresentational
+                  icon={MonitorPlayIcon}
+                  title={canCreate ? 'Create your first interview' : 'No interviews yet'}
+                  description={
+                    canCreate
+                      ? 'Create a room for a candidate in screening or interview, or open one from a card on the pipeline board.'
+                      : 'Each interview room shows here once someone opens it for a candidate.'
+                  }
+                >
+                  {canCreate && (
+                    <NewButton
+                      noun="interview"
+                      shortcut={false}
+                      onClick={() => setCreating(true)}
+                    />
+                  )}
+                </EmptyStatePresentational>
+              ) : view === 'days' && sessions.data && shown.length > 0 ? (
                 <InterviewDayList days={days} linked={linked.data} onOpen={openSession} />
               ) : (
                 <InterviewTable
@@ -233,23 +254,17 @@ export default function InterviewsPage() {
                         }
                       : {
                           icon: <MonitorPlayIcon />,
-                          title: page > 1 ? 'No interviews on this page' : 'No interviews yet',
-                          hint:
-                            page > 1
-                              ? 'Go back a page.'
-                              : 'Create a room for a candidate in screening or interview, or open one from a card on the pipeline board.',
-                          action:
-                            page > 1 ? (
-                              <Btn variant="ghost" onClick={() => setPage(page - 1)}>
-                                Previous page
-                              </Btn>
-                            ) : canCreate ? (
-                              <NewButton
-                                noun="interview"
-                                shortcut={false}
-                                onClick={() => setCreating(true)}
-                              />
-                            ) : undefined,
+                          title: 'No interviews on this page',
+                          ...(page > 1
+                            ? {
+                                hint: 'Go back a page.',
+                                action: (
+                                  <Btn variant="ghost" onClick={() => setPage(page - 1)}>
+                                    Previous page
+                                  </Btn>
+                                ),
+                              }
+                            : {}),
                         }
                   }
                 />

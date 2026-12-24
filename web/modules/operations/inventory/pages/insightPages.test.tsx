@@ -767,7 +767,7 @@ describe('StockMatrixPage', () => {
     show(StockMatrixPage, '/erp/inventory/matrix?view=review&page=3');
     await waitFor(() => expect(where()).toBe('/erp/inventory/matrix?view=review'));
     expect(screen.getByRole('region', { name: 'Bolt' })).toBeTruthy();
-    expect(screen.queryByText('No tracked items yet')).toBeNull();
+    expect(screen.queryByText('Add a product that tracks stock')).toBeNull();
   });
 
   it('does not label items out of stock before the level read settles', () => {
@@ -823,7 +823,7 @@ describe('StockMatrixPage', () => {
     };
     show(StockMatrixPage, '/erp/inventory/matrix?mode=low&q=zzz');
     expect(screen.getByText('No low item matches “zzz”')).toBeTruthy();
-    expect(screen.queryByText('No tracked items yet')).toBeNull();
+    expect(screen.queryByText('Add a product that tracks stock')).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Clear filters' }));
     expect(where()).toBe('/erp/inventory/matrix');
   });

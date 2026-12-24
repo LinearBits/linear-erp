@@ -19,6 +19,7 @@ import { useReviewResource } from '@erp/components/useReviewResource';
 import { useErpCan, useErpCompany } from '@erp/hooks/useErpSession';
 import { useQueryParam } from '@erp/hooks/useQueryParam';
 import { ArchivedRibbon } from '@erp/components/ArchivedRibbon';
+import { ButtonLink } from '@erp/components/ButtonLink';
 import type { DataTableColumn } from '@erp/components/DataTable';
 import { ErpPage } from '@erp/components/ErpPage';
 import { usePageKeys } from '@erp/components/pageKeys';
@@ -29,7 +30,7 @@ import { KpiStrip, KpiStripSkeleton, LoadFailed, StatusChip } from '@erp/compone
 import { RecordLoadFailed } from '@erp/components/RecordLoadFailed';
 import { downloadHtml, printHtml } from '@erp/components/printFrame';
 import { dayLabel, periodLabel } from '../lib/labels';
-import { PAYSLIPS_PATH, payslipPath, runDetailPath } from '../lib/paths';
+import { PAYSLIPS_PATH, payslipPath, RUN_PAYROLL_PATH, runDetailPath } from '../lib/paths';
 import {
   PAYSLIP_LINE_FIELDS,
   payslipRows,
@@ -58,6 +59,7 @@ const PICK_FIELDS = [
 /** No `?id=`: the latest payslips to open. */
 function PickPayslip() {
   const company = useErpCompany();
+  const canRun = useErpCan()('payroll_runs:create');
   const columns: DataTableColumn<ErpRecord>[] = [
     {
       key: 'employee',
@@ -98,6 +100,20 @@ function PickPayslip() {
         title: 'No payslips yet',
         hint: 'Payslips are written when a payroll run is calculated.',
       }}
+      firstVisit={
+        canRun
+          ? {
+              title: 'Run payroll to write the first payslips',
+              description:
+                'Payslips are written when a payroll run is calculated; each one opens here as the employee reads it.',
+              action: (
+                <ButtonLink to={RUN_PAYROLL_PATH} variant="primary">
+                  Run payroll
+                </ButtonLink>
+              ),
+            }
+          : undefined
+      }
     />
   );
 }

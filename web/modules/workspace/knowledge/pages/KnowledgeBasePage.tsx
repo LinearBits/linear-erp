@@ -6,6 +6,7 @@ import {
   chromeText,
   cn,
   EmptyState,
+  EmptyStatePresentational,
   focusRing,
   Pager,
   Skeleton,
@@ -102,6 +103,15 @@ export default function KnowledgeBasePage() {
   const selected = article || firstId;
   const listLabel = showSaved ? 'Saved articles' : 'Published articles';
   const searched = q.trim();
+  const firstVisit =
+    !showSaved &&
+    !searched &&
+    !article &&
+    page === 0 &&
+    list.data !== undefined &&
+    !list.error &&
+    rows.length === 0;
+  const write = () => void navigate(editorPath());
 
   const open = (id: string) => {
     if (id) setArticle(id);
@@ -174,16 +184,7 @@ export default function KnowledgeBasePage() {
       <EmptyState
         icon={<FileTextIcon />}
         title="No published articles yet"
-        hint="Write an article and submit it for review; it appears here once approved."
-        {...(canWrite
-          ? {
-              action: (
-                <Btn variant="ghost" onClick={() => void navigate(editorPath())}>
-                  Write an article
-                </Btn>
-              ),
-            }
-          : {})}
+        hint="Articles show here once a reviewer approves them."
       />
     );
   } else {
@@ -277,12 +278,9 @@ export default function KnowledgeBasePage() {
             updatedAt={source.updatedAt ?? null}
           />
           {canWrite && (
-            <>
-              <Btn variant="ghost" onClick={() => void navigate(articlesPath())}>
-                Review queue
-              </Btn>
-              <NewButton label="Write an article" onClick={() => void navigate(editorPath())} />
-            </>
+            <Btn variant="ghost" onClick={() => void navigate(articlesPath())}>
+              Review queue
+            </Btn>
           )}
         </>
       }
@@ -313,50 +311,69 @@ export default function KnowledgeBasePage() {
               />
             </>
           }
-          end={<ErpSwitch label="Narrow reading column" checked={narrow} onChange={setNarrow} />}
+          end={
+            <>
+              <ErpSwitch label="Narrow reading column" checked={narrow} onChange={setNarrow} />
+              {canWrite && !firstVisit && <NewButton label="Write an article" onClick={write} />}
+            </>
+          }
         />
 
-        <ErpColumns from="md" template="minmax(14rem, 20rem) minmax(0, 1fr)">
-          <ErpSection
-            id="article-list"
-            title={listLabel}
-            count={loading || failed ? undefined : total}
-            landmark
-            resetKeys={[show, q, page]}
-            data-print="hide"
-            className="min-w-0 md:sticky md:top-0 md:max-h-[calc(100dvh-8rem)] md:overflow-y-auto lg:top-[var(--erp-sticky-offset,0px)] lg:max-h-[calc(100dvh_-_8rem_-_var(--erp-sticky-offset,0px))]"
+        {firstVisit ? (
+          <EmptyStatePresentational
+            icon={BookOpenIcon}
+            title={canWrite ? 'Publish your first article' : 'No published articles yet'}
+            description={
+              canWrite
+                ? 'Write an article and submit it for review; it appears here once approved.'
+                : 'Articles show here once a reviewer approves them.'
+            }
           >
-            <div className="flex flex-col gap-2 p-1.5">
-              {source.error && hasData && (
-                <LoadFailedLine
-                  quiet
-                  what="the articles"
-                  error={source.error}
-                  onRetry={source.reload}
-                />
-              )}
-              {listBody}
-            </div>
-            {pageCount > 1 && (
-              <div className="border-t border-edge p-1.5">
-                <Pager
-                  page={page}
-                  pageCount={pageCount}
-                  onPageChange={(next) => setPaging({ q, page: next })}
-                  label="Article pages"
-                />
+            {canWrite && <NewButton label="Write an article" onClick={write} />}
+          </EmptyStatePresentational>
+        ) : (
+          <ErpColumns from="md" template="minmax(14rem, 20rem) minmax(0, 1fr)">
+            <ErpSection
+              id="article-list"
+              title={listLabel}
+              count={loading || failed ? undefined : total}
+              landmark
+              resetKeys={[show, q, page]}
+              data-print="hide"
+              className="min-w-0 md:sticky md:top-0 md:max-h-[calc(100dvh-8rem)] md:overflow-y-auto lg:top-[var(--erp-sticky-offset,0px)] lg:max-h-[calc(100dvh_-_8rem_-_var(--erp-sticky-offset,0px))]"
+            >
+              <div className="flex flex-col gap-2 p-1.5">
+                {source.error && hasData && (
+                  <LoadFailedLine
+                    quiet
+                    what="the articles"
+                    error={source.error}
+                    onRetry={source.reload}
+                  />
+                )}
+                {listBody}
               </div>
-            )}
-          </ErpSection>
-          <ErpSection
-            collapsible={false}
-            padded
-            className="min-w-0"
-            bodyClassName="sm:p-[calc(var(--erp-panel-pad,0.75rem)*1.5)]"
-          >
-            {reader}
-          </ErpSection>
-        </ErpColumns>
+              {pageCount > 1 && (
+                <div className="border-t border-edge p-1.5">
+                  <Pager
+                    page={page}
+                    pageCount={pageCount}
+                    onPageChange={(next) => setPaging({ q, page: next })}
+                    label="Article pages"
+                  />
+                </div>
+              )}
+            </ErpSection>
+            <ErpSection
+              collapsible={false}
+              padded
+              className="min-w-0"
+              bodyClassName="sm:p-[calc(var(--erp-panel-pad,0.75rem)*1.5)]"
+            >
+              {reader}
+            </ErpSection>
+          </ErpColumns>
+        )}
       </ErpStack>
     </ErpPage>
   );

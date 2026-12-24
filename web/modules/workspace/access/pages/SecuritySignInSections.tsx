@@ -1,13 +1,13 @@
 import { useId, useRef, useState, type FormEvent } from 'react';
 import { GlobeIcon, LockIcon } from 'lucide-react';
-import { Btn, Chip, chromeText, cn, Field, TextArea, useToast } from '@linearbits/sdk/ui';
+import { Chip, TextArea, useToast } from '@linearbits/sdk/ui';
 import { invalidateErpResources, useErpResource } from '@erp-platform/api/useErpResource';
-import { ErpFormError, focusFirstInvalid } from '@erp/components/ErpFormError';
+import { focusFirstInvalid } from '@erp/components/ErpFormError';
 import { LoadFailed } from '@erp/components/HubParts';
-import { ErpGrid, ErpStack } from '@erp/components/PageKit';
+import { ErpSwitch } from '@erp/components/PageKit';
 import { ConfirmDialog } from '@erp/components/Sheet';
 import { useUnsavedChanges } from '@erp/components/UnsavedChanges';
-import { ChoiceCards, SettingSwitch } from '../AdminControls';
+import { ChoiceCards, ListHelp } from '../AdminControls';
 import {
   getIpAllowlist,
   getMfaPolicy,
@@ -17,13 +17,20 @@ import {
 } from '../workspace';
 import { MFA_OPTIONS, parseCidrList, type MfaEnforcement } from '../workspaceAdmin';
 import { errorText } from '../lib/format';
-import { SettingsSection, SettingsSkeleton } from '../ui/SettingsSection';
+import {
+  SettingForm,
+  SettingRow,
+  SettingRows,
+  SettingsSection,
+  SettingsSkeleton,
+} from '../ui/SettingsSection';
 
 const STRICTNESS: readonly MfaEnforcement[] = ['off', 'admins', 'all'];
 
 /** Who must use two-step sign-in; a change is confirmed before it applies. */
 export function MfaSection({ canEdit }: { readonly canEdit: boolean }) {
   const toast = useToast();
+  const policyId = useId();
   const policy = useErpResource('access:security:mfa', getMfaPolicy);
   const [pending, setPending] = useState<MfaEnforcement | null>(null);
   const [saving, setSaving] = useState(false);
@@ -57,6 +64,7 @@ export function MfaSection({ canEdit }: { readonly canEdit: boolean }) {
           </Chip>
         )
       }
+      rows={Boolean(policy.data)}
     >
       {policy.error && !policy.data ? (
         <LoadFailed
@@ -68,13 +76,17 @@ export function MfaSection({ canEdit }: { readonly canEdit: boolean }) {
       ) : !policy.data ? (
         <SettingsSkeleton />
       ) : (
-        <ChoiceCards
-          legend="Who must use two-step sign-in"
-          options={MFA_OPTIONS}
-          value={current}
-          disabled={!canEdit || saving}
-          onChange={(value) => value !== current && setPending(value)}
-        />
+        <SettingRows>
+          <SettingRow label={<span id={policyId}>Who must use two-step sign-in</span>}>
+            <ChoiceCards
+              labelledBy={policyId}
+              options={MFA_OPTIONS}
+              value={current}
+              disabled={!canEdit || saving}
+              onChange={(value) => value !== current && setPending(value)}
+            />
+          </SettingRow>
+        </SettingRows>
       )}
       <ConfirmDialog
         open={pending !== null}
@@ -106,7 +118,6 @@ function AllowlistForm({
   const toast = useToast();
   const formRef = useRef<HTMLFormElement>(null);
   const textRef = useRef<HTMLTextAreaElement>(null);
-  const invalidId = useId();
   const [base, setBase] = useState(saved);
   const [text, setText] = useState(saved.allowedCidrs.join('\n'));
   const [web, setWeb] = useState(saved.enforceOnWeb);
@@ -116,6 +127,7 @@ function AllowlistForm({
   const parsed = parseCidrList(text);
   const dirty =
     parsed.valid.join('\n') !== base.allowedCidrs.join('\n') ||
+    parsed.invalid.length > 0 ||
     web !== base.enforceOnWeb ||
     api !== base.enforceOnApi;
   useUnsavedChanges(dirty);
@@ -156,59 +168,63 @@ function AllowlistForm({
     }
   };
 
+  const cancel = () => {
+    setText(base.allowedCidrs.join('\n'));
+    setWeb(base.enforceOnWeb);
+    setApi(base.enforceOnApi);
+    setError(null);
+  };
+
   return (
-    <ErpStack as="form" tight ref={formRef} onSubmit={(e) => void submit(e)}>
-      {error && <ErpFormError>{error}</ErpFormError>}
-      <Field
+    <SettingForm
+      ref={formRef}
+      onSubmit={(e) => void submit(e)}
+      error={error}
+      dirty={dirty}
+      saving={saving}
+      saveLabel="Save allow-list"
+      canEdit={canEdit}
+      onCancel={cancel}
+    >
+      <SettingRow
         label="Allowed addresses"
-        hint="One address or CIDR range per line, e.g. 203.0.113.0/24. A single address is saved as /32."
+        hint={
+          <ListHelp unread={parsed.invalid}>
+            One address or CIDR range per line, e.g. 203.0.113.0/24. A single address is saved as
+            /32.
+          </ListHelp>
+        }
       >
-        <TextArea
-          ref={textRef}
-          rows={4}
-          value={text}
-          disabled={!canEdit || saving}
-          spellCheck={false}
-          className="font-mono"
-          placeholder={'203.0.113.0/24\n198.51.100.7'}
-          onChange={(e) => setText(e.target.value)}
-          aria-invalid={parsed.invalid.length > 0}
-          aria-describedby={parsed.invalid.length > 0 ? invalidId : undefined}
-        />
-      </Field>
-      {parsed.invalid.length > 0 && (
-        <p
-          id={invalidId}
-          className={cn(chromeText.xs, 'text-warn')}
-        >{`Not recognised: ${parsed.invalid.join(', ')}`}</p>
-      )}
-      <ErpGrid min="16rem" fit>
-        <SettingSwitch
-          checked={web}
-          onChange={setWeb}
-          disabled={!canEdit || saving}
-          label="Enforce for people"
-          hint="Browser sessions, including the workspace opened from LinearBits. Your current address must be on the list."
-        />
-        <SettingSwitch
-          checked={api}
-          onChange={setApi}
-          disabled={!canEdit || saving}
-          label="Enforce for API keys"
-          hint="Requests your own systems make with an API key."
-        />
-      </ErpGrid>
-      {canEdit && (
-        <div className="flex flex-wrap items-center gap-2">
-          <Btn type="submit" variant="primary" disabled={!dirty} loading={saving}>
-            Save allow-list
-          </Btn>
-          {dirty && !saving && (
-            <span className={cn(chromeText.xs, 'text-ink3')}>Unsaved changes</span>
-          )}
-        </div>
-      )}
-    </ErpStack>
+        {(id) => (
+          <TextArea
+            id={id}
+            ref={textRef}
+            rows={4}
+            value={text}
+            disabled={!canEdit || saving}
+            spellCheck={false}
+            className="font-mono"
+            placeholder={'203.0.113.0/24\n198.51.100.7'}
+            onChange={(e) => setText(e.target.value)}
+            aria-invalid={parsed.invalid.length > 0}
+          />
+        )}
+      </SettingRow>
+      <ErpSwitch
+        checked={web}
+        onChange={setWeb}
+        disabled={!canEdit || saving}
+        label="Enforce for people"
+        hint="Browser sessions, including the workspace opened from LinearBits. Your current address must be on the list."
+      />
+      <ErpSwitch
+        checked={api}
+        onChange={setApi}
+        disabled={!canEdit || saving}
+        label="Enforce for API keys"
+        hint="Requests your own systems make with an API key."
+      />
+    </SettingForm>
   );
 }
 
@@ -239,6 +255,7 @@ export function AllowlistSection({
           </Chip>
         )
       }
+      rows={Boolean(list.data)}
     >
       {list.error && !list.data ? (
         <LoadFailed

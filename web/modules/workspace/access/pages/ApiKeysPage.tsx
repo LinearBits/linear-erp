@@ -1,6 +1,14 @@
 import { useId, useMemo, useRef, useState } from 'react';
-import { KeyRoundIcon, PlusIcon } from 'lucide-react';
-import { Btn, Chip, chromeText, cn, EmptyState, useToast } from '@linearbits/sdk/ui';
+import { KeyRoundIcon } from 'lucide-react';
+import {
+  Btn,
+  Chip,
+  chromeText,
+  cn,
+  EmptyState,
+  EmptyStatePresentational,
+  useToast,
+} from '@linearbits/sdk/ui';
 import { countOf, formatCount } from '@erp/kit/format';
 import { matchTerms } from '@erp/kit/termSearch';
 import { invalidateErpResources, useErpResource } from '@erp-platform/api/useErpResource';
@@ -102,6 +110,7 @@ export default function ApiKeysPage() {
     }
   };
 
+  const firstVisit = keys.data !== undefined && !keys.error && all.length === 0;
   const canCreate = Boolean(companyId) && can('apikey:create');
   const openCreate = () => setSheet({ kind: 'create' });
 
@@ -200,10 +209,7 @@ export default function ApiKeysPage() {
       title="API keys"
       description="Keys that let other systems read and write this company’s data."
       actions={
-        <>
-          <RefreshButton loading={keys.loading} onClick={keys.reload} updatedAt={keys.updatedAt} />
-          {canCreate && <NewButton noun="key" onClick={openCreate} />}
-        </>
+        <RefreshButton loading={keys.loading} onClick={keys.reload} updatedAt={keys.updatedAt} />
       }
     >
       {!companyId ? (
@@ -243,6 +249,7 @@ export default function ApiKeysPage() {
                   label="Show expired keys"
                   disabled={expiredCount === 0}
                 />
+                {canCreate && !firstVisit && <NewButton noun="key" onClick={openCreate} />}
               </>
             }
           />
@@ -251,29 +258,37 @@ export default function ApiKeysPage() {
           )}
           {(keys.data || !keys.error) && (
             <div ref={listRef} className="erp-stacked-records">
-              <DataTable
-                label={LIST_LABEL}
-                columns={columns}
-                rows={rows}
-                rowKey={(key) => key.id}
-                loading={keys.loading}
-                failed={Boolean(keys.error)}
-                sort={sort || undefined}
-                onSort={(next) => setSort((next ?? '') as ApiKeySort | '')}
-                empty={
-                  filtering && all.length > 0 && (showExpired || expiredCount < all.length)
-                    ? noMatchesEmpty({
-                        title: 'No matching API keys',
-                        hint:
-                          !showExpired && expiredCount > 0
-                            ? 'Try showing expired keys or clear the search.'
-                            : 'Try a different name, prefix or permission.',
-                        clearLabel: 'Clear key search',
-                        onClear: () => setSearch(''),
-                        focusAfterClear: searchRef,
-                      })
-                    : all.length > 0
-                      ? {
+              {firstVisit ? (
+                <EmptyStatePresentational
+                  icon={KeyRoundIcon}
+                  title={canCreate ? 'Create your first API key' : 'No API keys yet'}
+                  description="Each system that connects to this company reads and writes its data with its own key."
+                >
+                  {canCreate && <NewButton noun="key" onClick={openCreate} />}
+                </EmptyStatePresentational>
+              ) : (
+                <DataTable
+                  label={LIST_LABEL}
+                  columns={columns}
+                  rows={rows}
+                  rowKey={(key) => key.id}
+                  loading={keys.loading}
+                  failed={Boolean(keys.error)}
+                  sort={sort || undefined}
+                  onSort={(next) => setSort((next ?? '') as ApiKeySort | '')}
+                  empty={
+                    filtering && (showExpired || expiredCount < all.length)
+                      ? noMatchesEmpty({
+                          title: 'No matching API keys',
+                          hint:
+                            !showExpired && expiredCount > 0
+                              ? 'Try showing expired keys or clear the search.'
+                              : 'Try a different name, prefix or permission.',
+                          clearLabel: 'Clear key search',
+                          onClear: () => setSearch(''),
+                          focusAfterClear: searchRef,
+                        })
+                      : {
                           icon: <KeyRoundIcon />,
                           title: 'Every key has expired',
                           hint: 'Show expired keys to revoke them.',
@@ -283,26 +298,9 @@ export default function ApiKeysPage() {
                             </Btn>
                           ),
                         }
-                      : {
-                          icon: <KeyRoundIcon />,
-                          title: 'No API keys yet',
-                          hint: 'Create one for each system that connects to this company.',
-                          ...(canCreate
-                            ? {
-                                action: (
-                                  <Btn
-                                    variant="primary"
-                                    icon={<PlusIcon className="size-3.5" />}
-                                    onClick={openCreate}
-                                  >
-                                    Create the first key
-                                  </Btn>
-                                ),
-                              }
-                            : {}),
-                        }
-                }
-              />
+                  }
+                />
+              )}
             </div>
           )}
         </ErpStack>

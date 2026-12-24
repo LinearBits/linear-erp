@@ -1,7 +1,7 @@
 import { useEffect, type ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
 import type { LucideIcon } from 'lucide-react';
-import { chromeText, cn, Pager } from '@linearbits/sdk/ui';
+import { chromeText, cn, EmptyStatePresentational, Pager } from '@linearbits/sdk/ui';
 import type { ErpRecord } from '@erp/kit/entity';
 import { countOf, formatCount, showingOf } from '@erp/kit/format';
 import { listEntities } from '@erp-platform/api/client';
@@ -35,6 +35,7 @@ export function RecordPicker({
   query,
   recordPath,
   empty,
+  firstVisit,
 }: {
   readonly icon: LucideIcon;
   readonly title: string;
@@ -57,6 +58,10 @@ export function RecordPicker({
   };
   readonly recordPath: (id: string) => string;
   readonly empty: { readonly icon: ReactNode; readonly title: string; readonly hint: string };
+  /** Replaces the empty table while there is no record at all, for a viewer who may start one. */
+  readonly firstVisit?:
+    | { readonly title: string; readonly description: string; readonly action: ReactNode }
+    | undefined;
 }) {
   const navigate = useNavigate();
   const [pageParam, setPage] = useQueryParam('page', '');
@@ -113,19 +118,30 @@ export function RecordPicker({
           onRetry={resource.reload}
           lineClassName="m-[var(--erp-panel-pad,0.75rem)]"
         />
-        {failure !== 'card' && (
-          <DataTable
-            label={tableLabel}
-            columns={columns}
-            rows={rows}
-            rowKey={rowKey}
-            loading={resource.loading}
-            failed={resource.error !== null}
-            activeKey={activeKey}
-            onRowActivate={open}
-            empty={empty}
-          />
-        )}
+        {failure !== 'card' &&
+          (firstVisit && !resource.error && resource.data?.total === 0 ? (
+            <div className="p-[var(--erp-panel-pad,0.75rem)]">
+              <EmptyStatePresentational
+                icon={icon}
+                title={firstVisit.title}
+                description={firstVisit.description}
+              >
+                {firstVisit.action}
+              </EmptyStatePresentational>
+            </div>
+          ) : (
+            <DataTable
+              label={tableLabel}
+              columns={columns}
+              rows={rows}
+              rowKey={rowKey}
+              loading={resource.loading}
+              failed={resource.error !== null}
+              activeKey={activeKey}
+              onRowActivate={open}
+              empty={empty}
+            />
+          ))}
         {(pageCount > 1 || page > 1) && (
           <div
             className={cn(

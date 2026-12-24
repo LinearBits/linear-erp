@@ -1,21 +1,21 @@
 import { useId, useRef, useState, type FormEvent } from 'react';
 import { StoreIcon } from 'lucide-react';
-import { Btn, chromeText, cn, Field, TextArea, TextInput, useToast } from '@linearbits/sdk/ui';
+import { chromeText, cn, TextArea, TextInput, useToast } from '@linearbits/sdk/ui';
 import { invalidateErpResources, useErpResource } from '@erp-platform/api/useErpResource';
-import { ErpFormError, focusFirstInvalid } from '@erp/components/ErpFormError';
+import { focusFirstInvalid } from '@erp/components/ErpFormError';
 import { LoadFailed } from '@erp/components/HubParts';
-import { ErpStack } from '@erp/components/PageKit';
+import { ErpSwitch } from '@erp/components/PageKit';
 import { useUnsavedChanges } from '@erp/components/UnsavedChanges';
-import { ChoiceCards, SettingSwitch } from '../AdminControls';
+import { ChoiceCards, ListHelp } from '../AdminControls';
 import { getPosSecurity, savePosSecurity, type PosSecurity } from '../workspace';
 import { PAIRING_OPTIONS, parseCidrList, type PairingMode } from '../workspaceAdmin';
 import { errorText } from '../lib/format';
-import { SettingsSection, SettingsSkeleton } from '../ui/SettingsSection';
+import { SettingForm, SettingRow, SettingsSection, SettingsSkeleton } from '../ui/SettingsSection';
 
 function PosForm({ saved, canEdit }: { readonly saved: PosSecurity; readonly canEdit: boolean }) {
   const toast = useToast();
   const formRef = useRef<HTMLFormElement>(null);
-  const invalidId = useId();
+  const modeId = useId();
   const [base, setBase] = useState(saved);
   const [mode, setMode] = useState<PairingMode>(saved.pairingMode);
   const [ttl, setTtl] = useState(saved.deviceTtlDays ? String(saved.deviceTtlDays) : '');
@@ -72,23 +72,43 @@ function PosForm({ saved, canEdit }: { readonly saved: PosSecurity; readonly can
     }
   };
 
+  const cancel = () => {
+    setMode(base.pairingMode);
+    setTtl(base.deviceTtlDays ? String(base.deviceTtlDays) : '');
+    setText(base.allowedCidrs.join('\n'));
+    setFingerprint(base.fingerprintRequired);
+    setTtlError(null);
+    setError(null);
+  };
+
   return (
-    <ErpStack as="form" tight ref={formRef} onSubmit={(e) => void submit(e)}>
-      {error && <ErpFormError>{error}</ErpFormError>}
-      <ChoiceCards
-        legend="How a till is paired"
-        options={PAIRING_OPTIONS}
-        value={mode}
-        onChange={setMode}
-        disabled={locked}
-      />
-      <div className="grid gap-3 sm:grid-cols-2">
-        <Field
-          label="Keep a till paired for (days)"
-          hint="Empty or 0 uses the standard period. A till pairs again after this."
-          error={ttlError}
-        >
+    <SettingForm
+      ref={formRef}
+      onSubmit={(e) => void submit(e)}
+      error={error}
+      dirty={dirty}
+      saving={saving}
+      saveLabel="Save till security"
+      canEdit={canEdit}
+      onCancel={cancel}
+    >
+      <SettingRow label={<span id={modeId}>How a till is paired</span>}>
+        <ChoiceCards
+          labelledBy={modeId}
+          options={PAIRING_OPTIONS}
+          value={mode}
+          onChange={setMode}
+          disabled={locked}
+        />
+      </SettingRow>
+      <SettingRow
+        label="Keep a till paired for (days)"
+        hint="Empty or 0 uses the standard period. A till pairs again after this."
+        error={ttlError}
+      >
+        {(id) => (
           <TextInput
+            id={id}
             inputMode="numeric"
             autoComplete="off"
             value={ttl}
@@ -99,12 +119,19 @@ function PosForm({ saved, canEdit }: { readonly saved: PosSecurity; readonly can
               setTtlError(null);
             }}
           />
-        </Field>
-        <Field
-          label="Till network addresses"
-          hint="Tills pair only from these ranges. Empty allows any."
-        >
+        )}
+      </SettingRow>
+      <SettingRow
+        label="Till network addresses"
+        hint={
+          <ListHelp unread={parsed.invalid}>
+            Tills pair only from these ranges. Empty allows any.
+          </ListHelp>
+        }
+      >
+        {(id) => (
           <TextArea
+            id={id}
             rows={3}
             value={text}
             disabled={locked}
@@ -112,38 +139,22 @@ function PosForm({ saved, canEdit }: { readonly saved: PosSecurity; readonly can
             className="font-mono"
             onChange={(e) => setText(e.target.value)}
             aria-invalid={parsed.invalid.length > 0}
-            aria-describedby={parsed.invalid.length > 0 ? invalidId : undefined}
           />
-        </Field>
-      </div>
-      {parsed.invalid.length > 0 && (
-        <p
-          id={invalidId}
-          className={cn(chromeText.xs, 'text-warn')}
-        >{`Not recognised: ${parsed.invalid.join(', ')}`}</p>
-      )}
-      <SettingSwitch
+        )}
+      </SettingRow>
+      <ErpSwitch
         checked={fingerprint}
         onChange={setFingerprint}
         disabled={locked}
         label="Require a device fingerprint"
         hint="A paired till must keep presenting the same device to stay signed in."
       />
-      {canEdit ? (
-        <div className="flex flex-wrap items-center gap-2">
-          <Btn type="submit" variant="primary" loading={saving}>
-            Save till security
-          </Btn>
-          {dirty && !saving && (
-            <span className={cn(chromeText.xs, 'text-ink3')}>Unsaved changes</span>
-          )}
-        </div>
-      ) : (
-        <p className={cn(chromeText.xs, 'text-ink3')}>
+      {!canEdit && (
+        <p className={cn(chromeText.xs, 'm-0 text-ink3')}>
           Till security applies to every company; only the workspace owner changes it.
         </p>
       )}
-    </ErpStack>
+    </SettingForm>
   );
 }
 
@@ -158,6 +169,7 @@ export function PosSection({ canEdit }: { readonly canEdit: boolean }) {
       title="Till security"
       icon={StoreIcon}
       description="How point-of-sale tills are paired to the workspace and how long they stay trusted."
+      rows={Boolean(pos.data)}
     >
       {pos.error && !pos.data ? (
         <LoadFailed

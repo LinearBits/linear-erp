@@ -9,7 +9,7 @@ import {
   WalletIcon,
 } from 'lucide-react';
 import { areBackendCodesEnabled } from '@linearbits/sdk';
-import { chromeText, cn, EmptyState, focusRing } from '@linearbits/sdk/ui';
+import { chromeText, cn, EmptyStatePresentational, focusRing } from '@linearbits/sdk/ui';
 import { erpModulePath } from '@erp/erpPaths';
 import type { ErpRecord } from '@erp/kit/entity';
 import { currencyMinorUnits, formatList, formatMoney } from '@erp/kit/format';
@@ -20,6 +20,7 @@ import { ButtonLink } from '@erp/components/ButtonLink';
 import { KpiStripSkeleton } from '@erp/components/CommerceBlocks';
 import { ErpPage } from '@erp/components/ErpPage';
 import { KpiRow, LoadFailed, NoMatches } from '@erp/components/HubParts';
+import { NewButton } from '@erp/components/NewButton';
 import { ErpSection, ErpStack, ErpSwitch } from '@erp/components/PageKit';
 import { RefreshButton } from '@erp/components/RefreshButton';
 import { ReportCsvButton } from '@erp/components/ReportCsvButton';
@@ -85,7 +86,8 @@ export default function CostCenterProfitPage() {
   const total = data ? figuresOf(data.total) : null;
   const unassigned = data ? figuresOf(data.unassigned) : null;
   const headers = [...columns.map((c) => c.name || c.code), 'Unassigned', 'Company'];
-  const newCenter = can('costcenter:create') && (
+  const mayCreate = can('costcenter:create');
+  const newCenter = mayCreate && (
     <ButtonLink
       size="sm"
       variant="quiet"
@@ -199,13 +201,25 @@ export default function CostCenterProfitPage() {
                   clearLabel="Show every cost center"
                 />
               ) : lines.length === 0 ? (
-                <EmptyState
-                  className="py-8"
-                  icon={<NetworkIcon />}
-                  title="No cost centers yet"
-                  hint="Add one for each branch, department or project, then choose which warehouses and tills are booked to it."
-                  action={newCenter || undefined}
-                />
+                <div className="p-[var(--erp-panel-pad,0.75rem)]">
+                  <EmptyStatePresentational
+                    icon={NetworkIcon}
+                    title={mayCreate ? 'Add a cost center' : 'No cost centers yet'}
+                    description={
+                      mayCreate
+                        ? 'Add one for each branch, department or project, then choose which warehouses and tills are booked to it.'
+                        : 'Each branch, department or project shows here with what it earned and cost once it is added.'
+                    }
+                  >
+                    {mayCreate && (
+                      <NewButton
+                        noun="cost center"
+                        to={financePath('cost-centers', { new: '1' })}
+                        shortcut={false}
+                      />
+                    )}
+                  </EmptyStatePresentational>
+                </div>
               ) : (
                 total &&
                 unassigned && (

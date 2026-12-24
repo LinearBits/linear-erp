@@ -140,7 +140,7 @@ describe('CatalogHubPage', () => {
   it('says no product matches the filters and clears them, keeping the sort', () => {
     renderHub('/erp/catalog?q=zzz&status=active&sort=-created_at');
     expect(screen.getByText('No matches for “zzz”')).toBeTruthy();
-    expect(screen.queryByText('The catalog is empty')).toBeNull();
+    expect(screen.queryByText('Add your first product')).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Clear filters' }));
     expect(location()).toBe('/erp/catalog?sort=-created_at');
   });

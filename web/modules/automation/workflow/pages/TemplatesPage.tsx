@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { LayoutGridIcon, LayoutTemplateIcon, ListIcon } from 'lucide-react';
-import { cn, EmptyState, RADIUS_SHELL, Skeleton, useToast } from '@linearbits/sdk/ui';
+import { cn, EmptyStatePresentational, RADIUS_SHELL, Skeleton, useToast } from '@linearbits/sdk/ui';
 import { erpModulePath } from '@erp/erpPaths';
 import { LoadFailed as RefreshFailed } from '@erp/components/CommerceBlocks';
 import { ErpPage } from '@erp/components/ErpPage';
@@ -206,13 +206,13 @@ export default function TemplatesPage() {
             onClear={showAll}
           />
         ) : shown.length === 0 ? (
-          <EmptyState
-            className="py-10"
-            icon={<LayoutTemplateIcon />}
+          <EmptyStatePresentational
+            icon={LayoutTemplateIcon}
             title="No templates yet"
-            hint="Templates your organization saves appear here, next to the built-in ones."
-            action={<TextLink to={erpModulePath('workflow')}>Go to workflows</TextLink>}
-          />
+            description="Templates your organization saves appear here, next to the built-in ones."
+          >
+            <TextLink to={erpModulePath('workflow')}>Go to workflows</TextLink>
+          </EmptyStatePresentational>
         ) : view === 'list' ? (
           <ul
             aria-label="Workflow templates"

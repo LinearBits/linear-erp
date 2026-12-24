@@ -6,7 +6,16 @@ import {
   LockOpenIcon,
   RotateCcwIcon,
 } from 'lucide-react';
-import { Btn, chromeText, cn, EmptyState, Field, TextInput, useToast } from '@linearbits/sdk/ui';
+import {
+  Btn,
+  chromeText,
+  cn,
+  EmptyState,
+  EmptyStatePresentational,
+  Field,
+  TextInput,
+  useToast,
+} from '@linearbits/sdk/ui';
 import { localIsoDay } from '@erp/kit/days';
 import { collectPages } from '@erp/kit/collectPages';
 import type { ErpFieldOption } from '@erp/kit/entity';
@@ -213,19 +222,23 @@ export default function PeriodClosePage() {
           onRetry={periodsRes.reload}
         />
       ) : periodsRes.data && periods.length === 0 ? (
-        <ErpEmpty
-          className="py-3"
-          icon={<CalendarCheck2Icon />}
-          title="No fiscal periods yet"
-          hint="Add the months of the fiscal year, then close each one as it ends."
-          action={
-            can('fiscalperiod:create') && (
-              <ButtonLink variant="primary" to={financePath('fiscal-periods', { new: '1' })}>
-                Add a fiscal period
-              </ButtonLink>
-            )
+        <EmptyStatePresentational
+          icon={CalendarCheck2Icon}
+          title={
+            can('fiscalperiod:create') ? 'Add your first fiscal period' : 'No fiscal periods yet'
           }
-        />
+          description={
+            can('fiscalperiod:create')
+              ? 'Add the months of the fiscal year, then close each one as it ends.'
+              : 'The months of the fiscal year show here, to review and close as each one ends.'
+          }
+        >
+          {can('fiscalperiod:create') && (
+            <ButtonLink variant="primary" to={financePath('fiscal-periods', { new: '1' })}>
+              Add a fiscal period
+            </ButtonLink>
+          )}
+        </EmptyStatePresentational>
       ) : (
         <ErpColumns template="16rem minmax(0, 1fr)">
           <ErpSection title="Periods" count={periodsRes.data ? periods.length : undefined} landmark>

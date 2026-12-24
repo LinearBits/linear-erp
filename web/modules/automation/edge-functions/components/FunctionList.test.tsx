@@ -63,7 +63,7 @@ describe('FunctionList', () => {
   it('invites a first function when there are none, without claiming the n key twice', () => {
     const onCreate = vi.fn();
     renderList({ functions: [], onCreate });
-    expect(screen.getByText('No edge functions yet')).toBeTruthy();
+    expect(screen.getByText('Write your first function')).toBeTruthy();
     const create = screen.getByRole('button', { name: 'New function' });
     expect(create.getAttribute('aria-keyshortcuts')).toBeNull();
     fireEvent.click(create);
@@ -87,7 +87,7 @@ describe('FunctionList', () => {
     });
     expect(screen.getByText('No functions match “zzz”')).toBeTruthy();
     expect(screen.getByText('Try another name or description, or show every status.')).toBeTruthy();
-    expect(screen.queryByText('No edge functions yet')).toBeNull();
+    expect(screen.queryByText('Write your first function')).toBeNull();
     await waitFor(() => expect(screen.getByLabelText('Query string').textContent).toBe('?q=zzz'));
 
     fireEvent.click(screen.getByRole('button', { name: 'Clear filters' }));

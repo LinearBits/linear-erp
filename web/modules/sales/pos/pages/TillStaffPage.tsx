@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { ExternalLinkIcon, UsersIcon } from 'lucide-react';
-import { Btn, Chip, chromeText, cn } from '@linearbits/sdk/ui';
+import { Chip, chromeText, cn, EmptyStatePresentational } from '@linearbits/sdk/ui';
 import { showingOf } from '@erp/kit/format';
 import { ERP_PATHS } from '@erp/erpPaths';
 import { useErpResource } from '@erp-platform/api/useErpResource';
@@ -133,6 +133,8 @@ export default function TillStaffPage() {
     onOpen: (m) => setPersonId(m.employeeId),
   });
   const withoutPin = members.filter((m) => !m.hasPin).length;
+  const firstVisit = staff.data !== undefined && members.length === 0 && !staff.error;
+  const addStaff = <NewButton label="Add till staff" onClick={() => setAdding(true)} />;
 
   return (
     <ErpPage
@@ -156,7 +158,6 @@ export default function TillStaffPage() {
             <ExternalLinkIcon className="size-3.5" aria-hidden="true" />
             Open the paired till
           </a>
-          <NewButton label="Add till staff" onClick={() => setAdding(true)} />
         </>
       }
     >
@@ -240,15 +241,18 @@ export default function TillStaffPage() {
             />
           }
           end={
-            <p className={cn(chromeText.xs, 'erp-num text-ink3')} aria-live="polite">
-              {staff.data &&
-                [
-                  showingOf(rows.length, members.length, 'person', 'people'),
-                  withoutPin > 0 && `${withoutPin} without a PIN`,
-                ]
-                  .filter(Boolean)
-                  .join(' · ')}
-            </p>
+            <>
+              <p className={cn(chromeText.xs, 'erp-num text-ink3')} aria-live="polite">
+                {staff.data &&
+                  [
+                    showingOf(rows.length, members.length, 'person', 'people'),
+                    withoutPin > 0 && `${withoutPin} without a PIN`,
+                  ]
+                    .filter(Boolean)
+                    .join(' · ')}
+              </p>
+              {!firstVisit && addStaff}
+            </>
           }
         />
         {staff.error && (
@@ -258,7 +262,16 @@ export default function TillStaffPage() {
             onRetry={staff.reload}
           />
         )}
-        {(staff.data || !staff.error) && (
+        {firstVisit && (
+          <EmptyStatePresentational
+            icon={UsersIcon}
+            title="Add your first cashier"
+            description="Choose who can open the till, and give each person their own PIN."
+          >
+            {addStaff}
+          </EmptyStatePresentational>
+        )}
+        {!firstVisit && (staff.data || !staff.error) && (
           <DataTable
             label="Till staff"
             columns={columns(placeNames)}
@@ -268,26 +281,22 @@ export default function TillStaffPage() {
             failed={Boolean(staff.error)}
             onRowActivate={(m) => setPersonId(m.employeeId)}
             activeKey={cursor.activeKey}
-            empty={
-              q
-                ? noMatchesEmpty({
-                    query: applied,
-                    onClear: () => setDraft(''),
-                    clearLabel: 'Clear the search',
+            empty={noMatchesEmpty({
+              onClear: () => {
+                setDraft('');
+                setStaffFilter('all');
+              },
+              ...(q
+                ? {
                     title: 'No one matches that search',
                     hint: 'Try another name, badge or role.',
-                  })
-                : {
-                    icon: <UsersIcon />,
-                    title: 'No one can open the till yet',
-                    hint: 'Add your cashiers and give each a PIN.',
-                    action: (
-                      <Btn variant="primary" onClick={() => setAdding(true)}>
-                        Add till staff
-                      </Btn>
-                    ),
                   }
-            }
+                : {
+                    title: 'No one matches this filter',
+                    hint: 'Clear it to see everyone who can open the till.',
+                  }),
+              clearLabel: staffFilter === 'all' ? 'Clear the search' : 'Clear filters',
+            })}
           />
         )}
       </ErpStack>

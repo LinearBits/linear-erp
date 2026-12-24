@@ -8,7 +8,7 @@ import {
   PackageIcon,
   PuzzleIcon,
 } from 'lucide-react';
-import { chromeText, cn, focusRing, Skeleton } from '@linearbits/sdk/ui';
+import { chromeText, cn, EmptyStatePresentational, focusRing, Skeleton } from '@linearbits/sdk/ui';
 import { erpModulePath } from '@erp/erpPaths';
 import { formatCount, formatDate, showingOf } from '@erp/kit/format';
 import { listEntities } from '@erp-platform/api/client';
@@ -22,7 +22,6 @@ import { DataTable, type DataTableColumn } from '@erp/components/DataTable';
 import { ErpPage } from '@erp/components/ErpPage';
 import { KpiRow, LoadFailed, noMatchesEmpty } from '@erp/components/HubParts';
 import {
-  ErpEmpty,
   ErpGrid,
   ErpSection,
   ErpStack,
@@ -87,18 +86,21 @@ const PARTIAL_COLUMNS: readonly DataTableColumn<PartialRow>[] = [
 
 const LINK = cn(chromeText.sm, focusRing, 'font-medium text-[var(--eh-ink)] underline');
 
-function StandardLayoutLink() {
+function NoTemplates({ canCreate }: { readonly canCreate: boolean }) {
   return (
-    <Link to={erpModulePath('templates', 'standard')} className={LINK}>
-      Open the standard layout
-    </Link>
+    <EmptyStatePresentational
+      icon={FileTextIcon}
+      title={canCreate ? 'Make your first template' : 'No templates of your own yet'}
+      description={
+        canCreate
+          ? 'Every document prints with the standard layout. Copy it into a new template to change how documents look.'
+          : 'Every document prints with the standard layout.'
+      }
+    >
+      <ButtonLink to={erpModulePath('templates', 'standard')}>Open the standard layout</ButtonLink>
+    </EmptyStatePresentational>
   );
 }
-
-const NO_TEMPLATES = {
-  title: 'No templates of your own yet',
-  hint: 'Every document prints with the standard layout. Copy it into a new template to change how documents look.',
-} as const;
 
 /**
  * `/erp/templates/catalog`: what each document type prints with, every
@@ -109,6 +111,7 @@ export default function TemplateCatalogPage() {
   const can = useErpCan();
   // Partials are written with update rights (POST /templates/partials needs template:edit).
   const canEditPartials = can('templates:update');
+  const canCreate = can('templates:create');
   const [kind, setKind] = useQueryParam<KindFilter>('kind', '', { allowed: KIND_FILTERS });
   const [view, setView] = useViewMode<View>(VIEW_VALUES, 'cards');
   const [showInactive, setShowInactive] = useScreenPref<boolean>('inactive', true);
@@ -211,6 +214,8 @@ export default function TemplateCatalogPage() {
         onRetry={templates.reload}
       />
     );
+  } else if (view === 'table' && templates.data && rows.length === 0) {
+    body = <NoTemplates canCreate={canCreate} />;
   } else if (view === 'table') {
     body = (
       <ErpSection
@@ -224,15 +229,11 @@ export default function TemplateCatalogPage() {
           rows={listed}
           loading={!templates.data}
           onPreview={setPreview}
-          empty={
-            rows.length === 0
-              ? { ...NO_TEMPLATES, action: <StandardLayoutLink /> }
-              : noMatchesEmpty({
-                  title: 'No templates to show',
-                  hint: 'Pick another document type, or show inactive templates.',
-                  onClear: clearFilters,
-                })
-          }
+          empty={noMatchesEmpty({
+            title: 'No templates to show',
+            hint: 'Pick another document type, or show inactive templates.',
+            onClear: clearFilters,
+          })}
         />
         {limitNote && (
           <p className={cn(chromeText.xs, 'border-t border-edge px-3 py-2 text-ink3')}>
@@ -263,9 +264,7 @@ export default function TemplateCatalogPage() {
           ))}
         </ErpGrid>
         {limitNote && <p className={cn(chromeText.xs, 'text-ink3')}>{limitNote}</p>}
-        {rows.length === 0 && (
-          <ErpEmpty icon={<FileTextIcon />} {...NO_TEMPLATES} action={<StandardLayoutLink />} />
-        )}
+        {rows.length === 0 && <NoTemplates canCreate={canCreate} />}
       </>
     );
   }

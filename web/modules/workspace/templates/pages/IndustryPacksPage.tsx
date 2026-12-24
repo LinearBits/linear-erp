@@ -6,7 +6,16 @@ import {
   PackageIcon,
   PowerIcon,
 } from 'lucide-react';
-import { Btn, Chip, chromeText, cn, focusRing, Skeleton, useToast } from '@linearbits/sdk/ui';
+import {
+  Btn,
+  Chip,
+  chromeText,
+  cn,
+  EmptyStatePresentational,
+  focusRing,
+  Skeleton,
+  useToast,
+} from '@linearbits/sdk/ui';
 import { countOf, formatCount } from '@erp/kit/format';
 import { matchTerms } from '@erp/kit/termSearch';
 import { erpRequest } from '@erp-platform/api/client';
@@ -18,7 +27,7 @@ import { LoadFailed as LoadFailedLine } from '@erp/components/CommerceBlocks';
 import { ErpFormError } from '@erp/components/ErpFormError';
 import { ErpPage, ErpPanel } from '@erp/components/ErpPage';
 import { LoadFailed, NoMatches, SearchField } from '@erp/components/HubParts';
-import { ErpColumns, ErpEmpty, ErpStack, ErpToolbar } from '@erp/components/PageKit';
+import { ErpColumns, ErpStack, ErpToolbar } from '@erp/components/PageKit';
 import { RefreshButton } from '@erp/components/RefreshButton';
 import { Sheet } from '@erp/components/Sheet';
 import {
@@ -227,10 +236,10 @@ export default function IndustryPacksPage() {
     );
   } else if (!pack) {
     content = (
-      <ErpEmpty
-        icon={<PackageIcon />}
+      <EmptyStatePresentational
+        icon={PackageIcon}
         title="No industry packs yet"
-        hint="This server offers no starter packs. Refresh to look again."
+        description="This server offers no starter packs. Refresh to look again."
       />
     );
   } else {

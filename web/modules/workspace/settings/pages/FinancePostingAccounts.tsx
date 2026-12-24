@@ -19,13 +19,14 @@ import { ButtonLink } from '@erp/components/ButtonLink';
 import { LoadFailed as InlineLoadFailed } from '@erp/components/CommerceBlocks';
 import { ErpFormError } from '@erp/components/ErpFormError';
 import { LoadFailed } from '@erp/components/HubParts';
-import { ErpGrid, ErpSection, ErpStack, ErpSwitch } from '@erp/components/PageKit';
+import { ErpSection, ErpStack, ErpSwitch } from '@erp/components/PageKit';
 import {
   groupPostingAccounts,
   missingPostingAccounts,
   type PostingAccountRow,
 } from '../lib/financeSettings';
 import { errorText } from '../lib/common';
+import { SettingRow, SettingRows, SETTINGS_COLUMN } from '../components/SettingRows';
 import { ReadOnlyNote } from '../components/SettingsParts';
 import { usePostingAccounts } from '../data';
 
@@ -79,7 +80,7 @@ function PostingAccountSelect({
     <select
       aria-label={`Account for ${row.label}`}
       data-posting-symbol={row.symbol}
-      className={cn(INPUT_CLS, 'erp-select w-full sm:w-72', !row.accountId && 'border-warn')}
+      className={cn(INPUT_CLS, 'erp-select w-full', !row.accountId && 'border-warn')}
       value={row.accountId}
       disabled={busy === 'other'}
       aria-busy={busy === 'this' || undefined}
@@ -134,7 +135,7 @@ export function PostingAccountsPanel({
     [rows, narrowed],
   );
 
-  const gridRef = useRef<HTMLElement>(null);
+  const gridRef = useRef<HTMLDivElement>(null);
   const focusAfter = useRef<string | null>(null);
   useEffect(() => {
     const symbol = focusAfter.current;
@@ -170,10 +171,10 @@ export function PostingAccountsPanel({
     <ErpSection
       title="Default accounts"
       domId="posting-accounts"
-      className="scroll-mt-6"
+      className={cn(SETTINGS_COLUMN, 'scroll-mt-6')}
       description="Choose the accounts used by each posting type. Each selection saves immediately."
       landmark
-      padded
+      padded={rows.length === 0}
       actions={
         rows.length > 0 && (
           <>
@@ -187,76 +188,80 @@ export function PostingAccountsPanel({
         )
       }
     >
-      <ErpStack tight>
-        {!canView ? (
-          <ReadOnlyNote>Your role cannot see the chart of accounts.</ReadOnlyNote>
-        ) : posting.error && !posting.data ? (
-          <LoadFailed
-            bare
-            title="Could not load the default accounts"
-            error={posting.error}
-            onRetry={posting.reload}
-          />
-        ) : !posting.data ? (
-          <ErpStack tight role="status" aria-busy="true" aria-label="Loading default accounts">
-            {Array.from({ length: 6 }, (_, i) => (
-              <Skeleton key={i} className="h-8" />
+      {!canView ? (
+        <ReadOnlyNote>Your role cannot see the chart of accounts.</ReadOnlyNote>
+      ) : posting.error && !posting.data ? (
+        <LoadFailed
+          bare
+          title="Could not load the default accounts"
+          error={posting.error}
+          onRetry={posting.reload}
+        />
+      ) : !posting.data ? (
+        <ErpStack tight role="status" aria-busy="true" aria-label="Loading default accounts">
+          {Array.from({ length: 6 }, (_, i) => (
+            <Skeleton key={i} className="h-8" />
+          ))}
+        </ErpStack>
+      ) : rows.length === 0 ? (
+        <EmptyState
+          icon={<Link2Icon />}
+          title="No posting profile yet"
+          hint="Load the standard chart of accounts to fill the default accounts."
+          action={
+            <ButtonLink
+              to={erpModulePath('finance', 'accounts')}
+              icon={<FolderTreeIcon className="size-3.5" />}
+            >
+              Open the chart of accounts
+            </ButtonLink>
+          }
+        />
+      ) : (
+        <>
+          {error && <ErpFormError className="m-3">{error}</ErpFormError>}
+          {accounts.error &&
+            (accounts.data ? (
+              <InlineLoadFailed
+                quiet
+                className="m-3"
+                what="the latest account list"
+                error={accounts.error}
+                onRetry={accounts.reload}
+              />
+            ) : (
+              <LoadFailed
+                bare
+                className="m-3"
+                title="The account list could not be read; choices are hidden"
+                error={accounts.error}
+                onRetry={accounts.reload}
+              />
             ))}
-          </ErpStack>
-        ) : rows.length === 0 ? (
-          <EmptyState
-            icon={<Link2Icon />}
-            title="No posting profile yet"
-            hint="Load the standard chart of accounts to fill the default accounts."
-            action={
-              <ButtonLink
-                to={erpModulePath('finance', 'accounts')}
-                icon={<FolderTreeIcon className="size-3.5" />}
+          <div ref={gridRef}>
+            {groups.map((group) => (
+              <section
+                key={group.type}
+                aria-label={group.label}
+                className="border-t border-edge first:border-t-0"
               >
-                Open the chart of accounts
-              </ButtonLink>
-            }
-          />
-        ) : (
-          <>
-            {error && <ErpFormError>{error}</ErpFormError>}
-            {accounts.error &&
-              (accounts.data ? (
-                <InlineLoadFailed
-                  quiet
-                  what="the latest account list"
-                  error={accounts.error}
-                  onRetry={accounts.reload}
-                />
-              ) : (
-                <LoadFailed
-                  bare
-                  title="The account list could not be read; choices are hidden"
-                  error={accounts.error}
-                  onRetry={accounts.reload}
-                />
-              ))}
-            <ErpGrid ref={gridRef} min="24rem" align="start">
-              {groups.map((group) => (
-                <section key={group.type} aria-label={group.label} className="min-w-0">
-                  <h3
-                    className={cn(
-                      chromeText.xs,
-                      'mb-1 flex items-center gap-2 font-semibold tracking-wide text-[var(--eh-ink)] uppercase',
-                    )}
-                  >
-                    {group.label}
-                    {group.missing > 0 && !narrowed && (
-                      <Chip tone="warn">{`${formatCount(group.missing)} missing`}</Chip>
-                    )}
-                  </h3>
-                  <ul className="flex flex-col divide-y divide-edge rounded-[var(--radius)] border border-edge">
-                    {group.rows.map((row) => (
-                      <li
-                        key={row.symbol}
-                        className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5 px-2.5 py-2"
-                      >
-                        <span className="flex min-w-0 items-center gap-2">
+                <h3
+                  className={cn(
+                    chromeText.xs,
+                    'm-0 flex items-center gap-2 bg-surface-75 px-4 py-2 font-semibold text-ink2',
+                  )}
+                >
+                  {group.label}
+                  {group.missing > 0 && !narrowed && (
+                    <Chip tone="warn">{`${formatCount(group.missing)} missing`}</Chip>
+                  )}
+                </h3>
+                <SettingRows>
+                  {group.rows.map((row) => (
+                    <SettingRow
+                      key={row.symbol}
+                      label={
+                        <span className="inline-flex min-w-0 items-center gap-2">
                           <span
                             aria-hidden="true"
                             className={cn(
@@ -264,30 +269,27 @@ export function PostingAccountsPanel({
                               row.accountId ? 'bg-[var(--eh)]' : 'bg-warn',
                             )}
                           />
-                          <span className={cn(chromeText.sm, 'min-w-0 text-ink')}>{row.label}</span>
+                          {row.label}
                         </span>
-                        <PostingAccountSelect
-                          row={row}
-                          accounts={accounts.data ?? []}
-                          canEdit={canEdit && (!accounts.error || accounts.data !== undefined)}
-                          busy={
-                            busySymbol === null
-                              ? null
-                              : busySymbol === row.symbol
-                                ? 'this'
-                                : 'other'
-                          }
-                          onPick={(id) => void pick(row, id)}
-                        />
-                      </li>
-                    ))}
-                  </ul>
-                </section>
-              ))}
-            </ErpGrid>
-          </>
-        )}
-      </ErpStack>
+                      }
+                    >
+                      <PostingAccountSelect
+                        row={row}
+                        accounts={accounts.data ?? []}
+                        canEdit={canEdit && (!accounts.error || accounts.data !== undefined)}
+                        busy={
+                          busySymbol === null ? null : busySymbol === row.symbol ? 'this' : 'other'
+                        }
+                        onPick={(id) => void pick(row, id)}
+                      />
+                    </SettingRow>
+                  ))}
+                </SettingRows>
+              </section>
+            ))}
+          </div>
+        </>
+      )}
     </ErpSection>
   );
 }

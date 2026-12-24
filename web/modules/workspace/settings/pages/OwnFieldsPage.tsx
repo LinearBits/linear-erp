@@ -13,6 +13,7 @@ import {
   chromeText,
   cn,
   EmptyState,
+  EmptyStatePresentational,
   Field,
   INPUT_CLS,
   Skeleton,
@@ -127,6 +128,18 @@ export default function OwnFieldsPage() {
     setSheet({ field });
   };
 
+  const addButton = (
+    <Btn
+      ref={addRef}
+      size="xs"
+      variant="primary"
+      icon={<PlusIcon className="size-3.5" />}
+      onClick={() => open(null)}
+    >
+      Add a field
+    </Btn>
+  );
+
   return (
     <ErpPage
       icon={ListPlusIcon}
@@ -182,83 +195,83 @@ export default function OwnFieldsPage() {
                 })}
               </select>
             </Field>
-            <ErpSection
-              title={record.label}
-              count={inUse.length}
-              description="In the order the forms show them."
-              actions={
-                <Btn
-                  ref={addRef}
-                  size="xs"
-                  variant="primary"
-                  icon={<PlusIcon className="size-3.5" />}
-                  onClick={() => open(null)}
-                >
-                  Add a field
-                </Btn>
-              }
-            >
-              {inUse.length === 0 ? (
-                <EmptyState
-                  className="py-6"
-                  icon={<ListPlusIcon />}
-                  title="No fields of your own yet"
-                  hint="Add one and it appears on the form, the record, the list, the filters and the export."
-                />
-              ) : (
-                <ul aria-label={record.label} className="m-0 list-none divide-y divide-edge p-0">
-                  {inUse.map((field, index) => (
-                    <FieldRow key={field.id} field={field}>
-                      {mayChange(field) ? (
-                        <>
-                          <Btn
-                            size="xs"
-                            variant="quiet"
-                            aria-label={`Move ${field.label} up`}
-                            title="Move up"
-                            disabled={busy || index === 0}
-                            icon={<ArrowUpIcon className="size-3.5" />}
-                            onClick={() => void move(index, -1)}
-                          />
-                          <Btn
-                            size="xs"
-                            variant="quiet"
-                            aria-label={`Move ${field.label} down`}
-                            title="Move down"
-                            disabled={busy || index === inUse.length - 1}
-                            icon={<ArrowDownIcon className="size-3.5" />}
-                            onClick={() => void move(index, 1)}
-                          />
-                          <Btn
-                            size="xs"
-                            variant="quiet"
-                            aria-label={`Change ${field.label}`}
-                            disabled={busy}
-                            icon={<PencilIcon className="size-3.5" />}
-                            onClick={() => open(field)}
-                          >
-                            Change
-                          </Btn>
-                          <Btn
-                            size="xs"
-                            variant="quiet"
-                            aria-label={`Stop using ${field.label}`}
-                            disabled={busy}
-                            onClick={() => setRetiring(field)}
-                          >
-                            Stop using
-                          </Btn>
-                        </>
-                      ) : (
-                        <span className={cn(chromeText.xs, 'text-ink3')}>
-                          Only a workspace owner can change it.
-                        </span>
-                      )}
-                    </FieldRow>
-                  ))}
-                </ul>
-              )}
-            </ErpSection>
+            {all.length === 0 ? (
+              <EmptyStatePresentational
+                icon={ListPlusIcon}
+                title="Add your first field"
+                description="A field you add appears on the form, the record, the list, the filters and the export."
+              >
+                {addButton}
+              </EmptyStatePresentational>
+            ) : (
+              <ErpSection
+                title={record.label}
+                count={inUse.length}
+                description="In the order the forms show them."
+                actions={addButton}
+              >
+                {inUse.length === 0 ? (
+                  <EmptyState
+                    className="py-6"
+                    icon={<ListPlusIcon />}
+                    title="No fields of your own yet"
+                    hint="Add one and it appears on the form, the record, the list, the filters and the export."
+                  />
+                ) : (
+                  <ul aria-label={record.label} className="m-0 list-none divide-y divide-edge p-0">
+                    {inUse.map((field, index) => (
+                      <FieldRow key={field.id} field={field}>
+                        {mayChange(field) ? (
+                          <>
+                            <Btn
+                              size="xs"
+                              variant="quiet"
+                              aria-label={`Move ${field.label} up`}
+                              title="Move up"
+                              disabled={busy || index === 0}
+                              icon={<ArrowUpIcon className="size-3.5" />}
+                              onClick={() => void move(index, -1)}
+                            />
+                            <Btn
+                              size="xs"
+                              variant="quiet"
+                              aria-label={`Move ${field.label} down`}
+                              title="Move down"
+                              disabled={busy || index === inUse.length - 1}
+                              icon={<ArrowDownIcon className="size-3.5" />}
+                              onClick={() => void move(index, 1)}
+                            />
+                            <Btn
+                              size="xs"
+                              variant="quiet"
+                              aria-label={`Change ${field.label}`}
+                              disabled={busy}
+                              icon={<PencilIcon className="size-3.5" />}
+                              onClick={() => open(field)}
+                            >
+                              Change
+                            </Btn>
+                            <Btn
+                              size="xs"
+                              variant="quiet"
+                              aria-label={`Stop using ${field.label}`}
+                              disabled={busy}
+                              onClick={() => setRetiring(field)}
+                            >
+                              Stop using
+                            </Btn>
+                          </>
+                        ) : (
+                          <span className={cn(chromeText.xs, 'text-ink3')}>
+                            Only a workspace owner can change it.
+                          </span>
+                        )}
+                      </FieldRow>
+                    ))}
+                  </ul>
+                )}
+              </ErpSection>
+            )}
             {retired.length > 0 && (
               <ErpSection
                 title="No longer in use"

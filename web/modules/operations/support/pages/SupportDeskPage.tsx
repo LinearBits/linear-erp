@@ -14,6 +14,7 @@ import {
   chromeText,
   cn,
   EmptyState,
+  EmptyStatePresentational,
   focusRing,
   SegmentedBarSvg,
   useToast,
@@ -35,7 +36,7 @@ import { FieldValue } from '@erp/components/FieldValue';
 import { KpiRow, LoadFailed } from '@erp/components/HubParts';
 import { NewButton } from '@erp/components/NewButton';
 import { PanelBoundary } from '@erp/components/PanelBoundary';
-import { ErpEmpty, ErpStack, ErpSwitch, ErpToolbar } from '@erp/components/PageKit';
+import { ErpStack, ErpSwitch, ErpToolbar } from '@erp/components/PageKit';
 import { RefreshButton } from '@erp/components/RefreshButton';
 import { Segments } from '@erp/components/Segments';
 import { StatTile } from '@erp/components/charts/StatParts';
@@ -357,19 +358,19 @@ export default function SupportDeskPage() {
 
         {!failedFirst &&
           (!loadingFirst && records.length === 0 ? (
-            <ErpEmpty
-              className="py-6"
-              illustration="empty-board"
-              title={`No ${kind.label.toLowerCase()} yet`}
-              hint="New requests land in Open."
-              {...(mayCreate
-                ? {
-                    action: (
-                      <NewButton noun={kind.noun.toLowerCase()} to={newHref} shortcut={false} />
-                    ),
-                  }
-                : {})}
-            />
+            <EmptyStatePresentational
+              icon={LifeBuoyIcon}
+              title={
+                mayCreate
+                  ? `Create your first ${kind.noun.toLowerCase()}`
+                  : `No ${kind.label.toLowerCase()} yet`
+              }
+              description="New requests land in Open, then move across the board as they are escalated, resolved or closed."
+            >
+              {mayCreate && (
+                <NewButton noun={kind.noun.toLowerCase()} to={newHref} shortcut={false} />
+              )}
+            </EmptyStatePresentational>
           ) : (
             <PanelBoundary what="the board" resetKeys={[kind.id, showFinished]}>
               <ErpBoard

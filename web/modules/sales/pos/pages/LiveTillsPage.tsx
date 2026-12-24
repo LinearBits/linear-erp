@@ -9,7 +9,15 @@ import {
   UsersIcon,
   WalletIcon,
 } from 'lucide-react';
-import { Btn, chromeText, cn, EmptyState, LiveButton, Skeleton } from '@linearbits/sdk/ui';
+import {
+  Btn,
+  chromeText,
+  cn,
+  EmptyState,
+  EmptyStatePresentational,
+  LiveButton,
+  Skeleton,
+} from '@linearbits/sdk/ui';
 import { erpModulePath } from '@erp/erpPaths';
 import { countOf, formatCount, formatMoney } from '@erp/kit/format';
 import { listEntities } from '@erp-platform/api/client';
@@ -22,6 +30,7 @@ import { ErpColumns, ErpGrid, ErpSection, ErpStack, ErpSwitch } from '@erp/compo
 import { RefreshButton } from '@erp/components/RefreshButton';
 import { KpiStrip, KpiStripSkeleton } from '@erp/components/CommerceBlocks';
 import { LoadFailed } from '@erp/components/HubParts';
+import { NewButton } from '@erp/components/NewButton';
 import { HourlyTakings, TillTile } from '../components/LiveTillParts';
 import { isLiveCart, itemCount } from '../lib/customerDisplay';
 import { businessDay } from '../lib/endOfDay';
@@ -55,6 +64,7 @@ export default function LiveTillsPage() {
   const today = businessDay(new Date(now), zone);
   const span = useMemo(() => periodWindow('today', today, zone), [today, zone]);
   const salesAllowed = can('sales:view');
+  const mayAddRegister = can('registers:create');
 
   const registers = useErpResource('entity:Register:live', (signal) =>
     listEntities('Register', {
@@ -272,22 +282,30 @@ export default function LiveTillsPage() {
                 reloadSessions();
               }}
             />
+          ) : board.length === 0 ? (
+            <EmptyStatePresentational
+              icon={StoreIcon}
+              title={mayAddRegister ? 'Add a register' : 'No active registers'}
+              description="Every active register shows here with its open till."
+            >
+              {mayAddRegister && (
+                <NewButton
+                  noun="register"
+                  to={`${erpModulePath('pos', 'registers')}?new=1`}
+                  shortcut={false}
+                />
+              )}
+            </EmptyStatePresentational>
           ) : visibleBoard.length === 0 ? (
             <EmptyState
               className="py-10"
               icon={<StoreIcon />}
-              title={board.length === 0 ? 'No registers yet' : 'No till is open'}
-              hint={
-                board.length === 0
-                  ? 'Add a register under Point of sale, then open a till on it.'
-                  : 'Turn on closed registers to see every register.'
-              }
+              title="No till is open"
+              hint="Turn on closed registers to see every register."
               action={
-                board.length > 0 ? (
-                  <Btn size="xs" variant="quiet" onClick={() => setShowClosed(true)}>
-                    Show closed registers
-                  </Btn>
-                ) : undefined
+                <Btn size="xs" variant="quiet" onClick={() => setShowClosed(true)}>
+                  Show closed registers
+                </Btn>
               }
             />
           ) : (

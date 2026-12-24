@@ -9,7 +9,7 @@ import {
   XCircleIcon,
   type LucideIcon,
 } from 'lucide-react';
-import { Btn, chromeText, cn, focusRing } from '@linearbits/sdk/ui';
+import { Btn, chromeText, cn, EmptyStatePresentational, focusRing } from '@linearbits/sdk/ui';
 import { erpModulePath } from '@erp/erpPaths';
 import type { ErpRecord } from '@erp/kit/entity';
 import { countOf, formatCount, formatDate, formatPercent, showingOf } from '@erp/kit/format';
@@ -17,7 +17,6 @@ import { listEntities } from '@erp-platform/api/client';
 import { invalidateErpResources, useErpResource } from '@erp-platform/api/useErpResource';
 import { useQueryParam } from '@erp/hooks/useQueryParam';
 import { useScreenPref } from '@erp/hooks/useScreenPref';
-import { ButtonLink } from '@erp/components/ButtonLink';
 import { DataTable, type DataTableColumn } from '@erp/components/DataTable';
 import { KpiStripSkeleton } from '@erp/components/CommerceBlocks';
 import { ErpPage } from '@erp/components/ErpPage';
@@ -140,6 +139,7 @@ export default function ImportMonitorPage() {
 
   const loadingFirst = (active.loading && !active.data) || (finished.loading && !finished.data);
   const figuresFailed = !loadingFirst && (!active.data || !finished.data);
+  const firstVisit = active.data?.total === 0 && finished.data?.total === 0;
 
   const tiles: readonly Tile[] = [
     {
@@ -334,6 +334,16 @@ export default function ImportMonitorPage() {
               onRetry={finished.reload}
               bare
             />
+          ) : firstVisit ? (
+            <div className="p-[var(--erp-panel-pad,0.75rem)]">
+              <EmptyStatePresentational
+                icon={UploadIcon}
+                title="Import your first file"
+                description="Bring records in from a CSV file, then follow here what went in and what was left out."
+              >
+                <NewButton label="Import data" to={IMPORT_WIZARD} shortcut={false} />
+              </EmptyStatePresentational>
+            </div>
           ) : (
             <DataTable
               label="Latest finished imports"
@@ -359,13 +369,8 @@ export default function ImportMonitorPage() {
                     }
                   : {
                       icon: <UploadIcon />,
-                      title: 'No imports yet',
-                      hint: 'Bring records in from a CSV file with the import wizard.',
-                      action: (
-                        <ButtonLink to={IMPORT_WIZARD} variant="primary">
-                          Import data
-                        </ButtonLink>
-                      ),
+                      title: 'No import has finished yet',
+                      hint: 'Each import shows here once it ends.',
                     }
               }
             />

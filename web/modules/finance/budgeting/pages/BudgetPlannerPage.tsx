@@ -1,6 +1,13 @@
 import { useCallback, useDeferredValue, useMemo, useState } from 'react';
 import { CalendarRangeIcon, PiggyBankIcon, PlusIcon, TargetIcon } from 'lucide-react';
-import { announce, Chip, chromeText, cn, EmptyState } from '@linearbits/sdk/ui';
+import {
+  announce,
+  Chip,
+  chromeText,
+  cn,
+  EmptyState,
+  EmptyStatePresentational,
+} from '@linearbits/sdk/ui';
 import { localIsoDay } from '@erp/kit/days';
 import { countOf, currencyMinorUnits, formatMoney } from '@erp/kit/format';
 import { useErpCan, useErpCurrency } from '@erp/hooks/useErpSession';
@@ -11,7 +18,7 @@ import { LoadFailed as RefreshFailed } from '@erp/components/CommerceBlocks';
 import { ErpPage } from '@erp/components/ErpPage';
 import { LoadFailed, NoMatches, SearchField } from '@erp/components/HubParts';
 import { NewButton } from '@erp/components/NewButton';
-import { ErpEmpty, ErpSection, ErpStack, ErpSwitch, ErpToolbar } from '@erp/components/PageKit';
+import { ErpSection, ErpStack, ErpSwitch, ErpToolbar } from '@erp/components/PageKit';
 import { PanelBoundary } from '@erp/components/PanelBoundary';
 import { RefreshButton } from '@erp/components/RefreshButton';
 import { ReportCsvButton } from '@erp/components/ReportCsvButton';
@@ -164,16 +171,19 @@ export default function BudgetPlannerPage() {
       ) : budgets.data && budgetList.length === 0 ? (
         <ErpStack>
           {budgetsStale}
-          <ErpEmpty
-            icon={<PiggyBankIcon />}
-            title="No budgets yet"
-            hint="Create a budget for a fiscal year, then plan its months here."
-            action={
-              can('budget:create') ? (
-                <NewButton noun="budget" to={budgetingPath('budgets', 'new=1')} shortcut={false} />
-              ) : undefined
+          <EmptyStatePresentational
+            icon={PiggyBankIcon}
+            title={can('budget:create') ? 'Create your first budget' : 'No budgets yet'}
+            description={
+              can('budget:create')
+                ? 'Create a budget for a fiscal year, then plan its months here.'
+                : 'Budgets show here to plan month by month once one is created.'
             }
-          />
+          >
+            {can('budget:create') && (
+              <NewButton noun="budget" to={budgetingPath('budgets', 'new=1')} shortcut={false} />
+            )}
+          </EmptyStatePresentational>
         </ErpStack>
       ) : (
         <ErpStack>

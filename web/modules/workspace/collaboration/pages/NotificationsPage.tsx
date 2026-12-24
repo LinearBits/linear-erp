@@ -1,6 +1,14 @@
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { BellIcon, BellOffIcon, CheckCheckIcon, SlidersHorizontalIcon } from 'lucide-react';
-import { announce, Btn, chromeText, cn, Pager, useToast } from '@linearbits/sdk/ui';
+import {
+  announce,
+  Btn,
+  chromeText,
+  cn,
+  EmptyStatePresentational,
+  Pager,
+  useToast,
+} from '@linearbits/sdk/ui';
 import type { ErpRecord } from '@erp/kit/entity';
 import { countOf, formatCount } from '@erp/kit/format';
 import { listEntities } from '@erp-platform/api/client';
@@ -326,32 +334,32 @@ export default function NotificationsPage() {
             (list.loading || pastEnd) && (
               <ListSkeleton label="Loading notifications" rowClassName="h-16" />
             )
-          ) : rows.length === 0 && list.error ? null : rows.length === 0 ? (
+          ) : rows.length === 0 && list.error ? null : rows.length === 0 && view === 'unread' ? (
             <ErpEmpty
               className="py-5"
               icon={<BellOffIcon />}
-              title={view === 'unread' ? 'You are all caught up' : 'No notifications yet'}
-              hint={
-                view === 'unread'
-                  ? 'New mentions, assignments and approvals appear here.'
-                  : 'When someone mentions you or a workflow needs you, it shows up here.'
-              }
+              title="You are all caught up"
+              hint="New mentions, assignments and approvals appear here."
               action={
-                view === 'unread' ? (
-                  <Btn variant="ghost" onClick={() => changeView('all')}>
-                    Show all notifications
-                  </Btn>
-                ) : (
-                  <ButtonLink
-                    to={erpModulePath('collaboration', 'notification-preferences')}
-                    variant="ghost"
-                    icon={<SlidersHorizontalIcon className="size-3.5" />}
-                  >
-                    Choose what reaches you
-                  </ButtonLink>
-                )
+                <Btn variant="ghost" onClick={() => changeView('all')}>
+                  Show all notifications
+                </Btn>
               }
             />
+          ) : rows.length === 0 ? (
+            <EmptyStatePresentational
+              icon={BellOffIcon}
+              title="No notifications yet"
+              description="When someone mentions you or a workflow needs you, it shows up here."
+            >
+              <ButtonLink
+                to={erpModulePath('collaboration', 'notification-preferences')}
+                variant="ghost"
+                icon={<SlidersHorizontalIcon className="size-3.5" />}
+              >
+                Choose what reaches you
+              </ButtonLink>
+            </EmptyStatePresentational>
           ) : grouping === 'none' ? (
             groups.map((group) => <ErpSection key={group.key}>{groupList(group)}</ErpSection>)
           ) : (

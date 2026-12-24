@@ -17,7 +17,7 @@ import {
   Chip,
   chromeText,
   cn,
-  EmptyState,
+  EmptyStatePresentational,
   Field,
   TextInput,
   useToast,
@@ -29,7 +29,6 @@ import { callErpFunction } from '@erp-platform/api/client';
 import { invalidateErpResources } from '@erp-platform/api/useErpResource';
 import { useErpCan, useErpCurrency } from '@erp/hooks/useErpSession';
 import { useQueryParam, useQueryText } from '@erp/hooks/useQueryParam';
-import { ButtonLink } from '@erp/components/ButtonLink';
 import { KpiStripSkeleton } from '@erp/components/CommerceBlocks';
 import { ErpPage } from '@erp/components/ErpPage';
 import { KpiRow, LoadFailed, NoMatches, SearchField } from '@erp/components/HubParts';
@@ -112,6 +111,11 @@ export default function ChartOfAccountsTreePage() {
   const branches = useMemo(() => branchIds(groups), [groups]);
   const balancesKnown = trial.data !== undefined;
   const accountCount = accounts.data?.items.length ?? 0;
+  const firstVisit = accounts.data !== undefined && accountCount === 0;
+  const mayCreate = can('account:create');
+  const newAccount = mayCreate && (
+    <NewButton noun="account" to={financePath('accounts', { new: '1' })} />
+  );
   const clearFilters = () => {
     setQuery('');
     setInactive(null);
@@ -166,37 +170,34 @@ export default function ChartOfAccountsTreePage() {
             rows={csvRows}
             disabled={accountCount === 0}
           />
-          {can('account:create') && (
-            <>
-              <Btn
-                size="sm"
-                variant="ghost"
-                loading={seeding}
-                icon={<SparklesIcon className="size-3.5" />}
-                onClick={() =>
-                  void (async () => {
-                    setSeeding(true);
-                    try {
-                      await callErpFunction('seedChartOfAccounts', {});
-                      invalidateErpResources('entity:Account:');
-                      accounts.reload();
-                      trial.reload();
-                      toast.push('Standard chart of accounts seeded', 'success');
-                    } catch (err) {
-                      toast.push(
-                        err instanceof Error ? err.message : 'Could not seed accounts.',
-                        'error',
-                      );
-                    } finally {
-                      setSeeding(false);
-                    }
-                  })()
-                }
-              >
-                {seeding ? 'Seeding…' : 'Seed standard CoA'}
-              </Btn>
-              <NewButton noun="account" to={financePath('accounts', { new: '1' })} />
-            </>
+          {mayCreate && (
+            <Btn
+              size="sm"
+              variant="ghost"
+              loading={seeding}
+              icon={<SparklesIcon className="size-3.5" />}
+              onClick={() =>
+                void (async () => {
+                  setSeeding(true);
+                  try {
+                    await callErpFunction('seedChartOfAccounts', {});
+                    invalidateErpResources('entity:Account:');
+                    accounts.reload();
+                    trial.reload();
+                    toast.push('Standard chart of accounts seeded', 'success');
+                  } catch (err) {
+                    toast.push(
+                      err instanceof Error ? err.message : 'Could not seed accounts.',
+                      'error',
+                    );
+                  } finally {
+                    setSeeding(false);
+                  }
+                })()
+              }
+            >
+              {seeding ? 'Seeding…' : 'Seed standard CoA'}
+            </Btn>
           )}
           <RefreshButton
             updatedAt={
@@ -235,6 +236,7 @@ export default function ChartOfAccountsTreePage() {
             title="Could not load the chart of accounts"
             error={accounts.error}
             onRetry={accounts.reload}
+            action={newAccount}
           />
         ) : (
           <ErpSection
@@ -293,18 +295,21 @@ export default function ChartOfAccountsTreePage() {
                   </>
                 }
                 end={
-                  <div className="flex flex-wrap items-center gap-x-4 gap-y-1 pb-1">
-                    <ErpSwitch
-                      checked={hideInactive}
-                      onChange={(on) => setInactive(on ? 'hide' : null)}
-                      label="Hide inactive"
-                    />
-                    <ErpSwitch
-                      checked={hideZero}
-                      onChange={(on) => setZero(on ? 'hide' : null)}
-                      label="Hide zero balances"
-                    />
-                  </div>
+                  <>
+                    <div className="flex flex-wrap items-center gap-x-4 gap-y-1 pb-1">
+                      <ErpSwitch
+                        checked={hideInactive}
+                        onChange={(on) => setInactive(on ? 'hide' : null)}
+                        label="Hide inactive"
+                      />
+                      <ErpSwitch
+                        checked={hideZero}
+                        onChange={(on) => setZero(on ? 'hide' : null)}
+                        label="Hide zero balances"
+                      />
+                    </div>
+                    {newAccount && !firstVisit && <div data-print="hide">{newAccount}</div>}
+                  </>
                 }
               />
             </div>
@@ -321,24 +326,20 @@ export default function ChartOfAccountsTreePage() {
                 onClear={clearFilters}
                 clearLabel="Show every account"
               />
-            ) : accounts.data && rows.length === 0 ? (
-              <EmptyState
-                className="py-8"
-                icon={<ListTreeIcon />}
-                title="No accounts yet"
-                hint="Seed the standard chart, or add the accounts the books post to."
-                action={
-                  can('account:create') ? (
-                    <ButtonLink
-                      size="sm"
-                      variant="quiet"
-                      to={financePath('accounts', { new: '1' })}
-                    >
-                      New account
-                    </ButtonLink>
-                  ) : undefined
-                }
-              />
+            ) : firstVisit ? (
+              <div className="p-[var(--erp-panel-pad,0.75rem)]">
+                <EmptyStatePresentational
+                  icon={ListTreeIcon}
+                  title={mayCreate ? 'Add your first account' : 'No accounts yet'}
+                  description={
+                    mayCreate
+                      ? 'Add the accounts the books post to, or seed the standard chart.'
+                      : 'The accounts the books post to show here with their balances.'
+                  }
+                >
+                  {newAccount}
+                </EmptyStatePresentational>
+              </div>
             ) : (
               <AccountTreeTable
                 rows={rows}

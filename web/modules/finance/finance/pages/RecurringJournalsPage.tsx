@@ -1,7 +1,15 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { NotebookPenIcon, RepeatIcon, SendIcon, Undo2Icon } from 'lucide-react';
-import { Btn, Chip, chromeText, cn, focusRing, useToast } from '@linearbits/sdk/ui';
+import {
+  Btn,
+  Chip,
+  chromeText,
+  cn,
+  EmptyStatePresentational,
+  focusRing,
+  useToast,
+} from '@linearbits/sdk/ui';
 import { dayMediumLabel } from '@erp/kit/days';
 import { formatMoney } from '@erp/kit/format';
 import { callErpFunction } from '@erp-platform/api/client';
@@ -57,6 +65,11 @@ export default function RecurringJournalsPage() {
   const [error, setError] = useState<string | null>(null);
   const [stopping, setStopping] = useState<ScheduledJournal | null>(null);
   const { data } = schedules;
+  const firstVisit =
+    data !== undefined &&
+    data.repeating.length === 0 &&
+    data.reversals.length === 0 &&
+    data.unposted.length === 0;
 
   const act = async (journal: ScheduledJournal, run: () => Promise<string>, failed: string) => {
     setBusy(journal.journal_id);
@@ -212,6 +225,26 @@ export default function RecurringJournalsPage() {
         />
       ) : !data ? (
         <PanelSkeleton label="Loading the repeating journals" lines={6} />
+      ) : firstVisit ? (
+        <EmptyStatePresentational
+          icon={RepeatIcon}
+          title={canPost ? 'Set up a repeating journal' : 'No journal repeats yet'}
+          description={
+            canPost
+              ? 'Write a journal, such as rent or loan interest, then choose how often it repeats or the day it should reverse.'
+              : 'Journals that repeat or reverse on a set day show here.'
+          }
+        >
+          {canPost && (
+            <ButtonLink
+              variant="primary"
+              to={financePath('journal-entry')}
+              icon={<NotebookPenIcon className="size-3.5" />}
+            >
+              New journal
+            </ButtonLink>
+          )}
+        </EmptyStatePresentational>
       ) : (
         <ErpStack>
           {error && <Notice>{error}</Notice>}

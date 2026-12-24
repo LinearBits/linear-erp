@@ -1,6 +1,6 @@
 import { useId, useRef, useState } from 'react';
-import { PlusIcon, WebhookIcon } from 'lucide-react';
-import { Btn, Chip, chromeText, cn, useToast } from '@linearbits/sdk/ui';
+import { WebhookIcon } from 'lucide-react';
+import { Btn, Chip, chromeText, cn, EmptyStatePresentational, useToast } from '@linearbits/sdk/ui';
 import { erpModulePath } from '@erp/erpPaths';
 import { formatCount, showingOf } from '@erp/kit/format';
 import { callErpFunction } from '@erp-platform/api/client';
@@ -105,6 +105,8 @@ export default function WebhooksPage() {
   };
 
   const openSheet = () => setSheetOpen(true);
+  const firstVisit =
+    hooks.data !== undefined && !hooks.error && page === 1 && rows.length === 0 && total === 0;
 
   const columns: DataTableColumn<WebhookRow>[] = [
     {
@@ -202,14 +204,7 @@ export default function WebhooksPage() {
       title="Webhooks"
       description="Addresses this company posts its events to, as they happen."
       actions={
-        <>
-          <RefreshButton
-            loading={hooks.loading}
-            onClick={hooks.reload}
-            updatedAt={hooks.updatedAt}
-          />
-          <NewButton noun="webhook" onClick={openSheet} />
-        </>
+        <RefreshButton loading={hooks.loading} onClick={hooks.reload} updatedAt={hooks.updatedAt} />
       }
     >
       <ErpStack>
@@ -222,12 +217,15 @@ export default function WebhooksPage() {
               </p>
             }
             end={
-              <ErpSwitch
-                checked={allEvents}
-                onChange={setAllEvents}
-                label="Show every event"
-                hint={`Otherwise the first ${MAX_EVENT_CHIPS} per webhook`}
-              />
+              <>
+                <ErpSwitch
+                  checked={allEvents}
+                  onChange={setAllEvents}
+                  label="Show every event"
+                  hint={`Otherwise the first ${MAX_EVENT_CHIPS} per webhook`}
+                />
+                {!firstVisit && <NewButton noun="webhook" onClick={openSheet} />}
+              </>
             }
           />
           {hooks.error && (
@@ -239,28 +237,25 @@ export default function WebhooksPage() {
           )}
           {(hooks.data || !hooks.error) && (
             <div ref={listRef} className="erp-stacked-records">
-              <DataTable
-                label={LIST_LABEL}
-                columns={columns}
-                rows={rows}
-                rowKey={(hook) => hook.id}
-                loading={hooks.loading}
-                failed={Boolean(hooks.error)}
-                empty={{
-                  icon: <WebhookIcon />,
-                  title: 'No webhooks yet',
-                  hint: 'Add one to tell another system when a sale, payment, or stock change happens.',
-                  action: (
-                    <Btn
-                      variant="primary"
-                      icon={<PlusIcon className="size-3.5" />}
-                      onClick={openSheet}
-                    >
-                      Add the first webhook
-                    </Btn>
-                  ),
-                }}
-              />
+              {firstVisit ? (
+                <EmptyStatePresentational
+                  icon={WebhookIcon}
+                  title="Add your first webhook"
+                  description="A webhook tells another system when a sale, payment, or stock change happens."
+                >
+                  <NewButton noun="webhook" onClick={openSheet} />
+                </EmptyStatePresentational>
+              ) : (
+                <DataTable
+                  label={LIST_LABEL}
+                  columns={columns}
+                  rows={rows}
+                  rowKey={(hook) => hook.id}
+                  loading={hooks.loading}
+                  failed={Boolean(hooks.error)}
+                  empty={{ icon: <WebhookIcon />, title: 'No webhooks to show here' }}
+                />
+              )}
             </div>
           )}
           <ListPager

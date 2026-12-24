@@ -17,7 +17,7 @@ import { CopyButton } from '@erp/components/CopyButton';
 import { DataTable, type DataTableColumn } from '@erp/components/DataTable';
 import { ErpPage } from '@erp/components/ErpPage';
 import { useFocusRescue } from '@erp/components/focusRescue';
-import { LoadFailed } from '@erp/components/HubParts';
+import { LoadFailed, noMatchesEmpty } from '@erp/components/HubParts';
 import { ErpSection, ErpStack } from '@erp/components/PageKit';
 import { RefreshButton } from '@erp/components/RefreshButton';
 import { ConfirmDialog } from '@erp/components/Sheet';
@@ -270,25 +270,37 @@ export default function DevicesPage() {
               rowKey={(d) => d.device_id}
               loading={devices.loading}
               failed={devices.error !== null}
-              empty={{
-                icon: <MonitorSmartphoneIcon />,
-                title: 'No terminal is paired',
-                hint: 'Pair a terminal to a register with a one-time code.',
-                ...(mayManage
-                  ? {
-                      action: (
-                        <Btn
-                          size="xs"
-                          variant="primary"
-                          icon={<Link2Icon className="size-3" />}
-                          onClick={() => setPairing(true)}
-                        >
-                          Pair a terminal
-                        </Btn>
-                      ),
+              empty={
+                rows.length > 0
+                  ? noMatchesEmpty({
+                      onClear: () => setFleetFilter('all'),
+                      title:
+                        fleetFilter === 'recent'
+                          ? 'No terminal was seen recently'
+                          : 'No terminal is idle or offline',
+                      hint: 'Clear the filter to see every paired terminal.',
+                      clearLabel: 'Clear filter',
+                    })
+                  : {
+                      icon: <MonitorSmartphoneIcon />,
+                      title: 'No terminal is paired',
+                      hint: 'Pair a terminal to a register with a one-time code.',
+                      ...(mayManage
+                        ? {
+                            action: (
+                              <Btn
+                                size="xs"
+                                variant="primary"
+                                icon={<Link2Icon className="size-3" />}
+                                onClick={() => setPairing(true)}
+                              >
+                                Pair a terminal
+                              </Btn>
+                            ),
+                          }
+                        : {}),
                     }
-                  : {}),
-              }}
+              }
             />
           </ErpSection>
         </div>

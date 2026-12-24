@@ -1,8 +1,8 @@
-import { LayoutGridIcon, PlusIcon } from 'lucide-react';
-import { Btn, EmptyState, Skeleton } from '@linearbits/sdk/ui';
+import { LayoutGridIcon } from 'lucide-react';
+import { Btn, EmptyState, EmptyStatePresentational, Skeleton } from '@linearbits/sdk/ui';
 import { formatTime } from '@erp/kit/format';
-import { ButtonLink } from '@erp/components/ButtonLink';
 import { LoadFailed } from '@erp/components/HubParts';
+import { NewButton } from '@erp/components/NewButton';
 import { ErpGrid, ErpSection } from '@erp/components/PageKit';
 import type { LayoutOccupancy } from '../lib/floor';
 import { FloorList } from './FloorList';
@@ -76,24 +76,17 @@ export function FloorArea({
       ) : error ? (
         <LoadFailed title="Could not load the floor." error={error} onRetry={onRetry} />
       ) : layouts.length === 0 ? (
-        <EmptyState
-          icon={<LayoutGridIcon />}
-          title="No table layouts yet"
-          hint="Add the areas of the floor and how many tables each has."
-          {...(newLayoutHref
-            ? {
-                action: (
-                  <ButtonLink
-                    to={newLayoutHref}
-                    variant="primary"
-                    icon={<PlusIcon className="size-3.5" />}
-                  >
-                    New table layout
-                  </ButtonLink>
-                ),
-              }
-            : {})}
-        />
+        <EmptyStatePresentational
+          icon={LayoutGridIcon}
+          title={newLayoutHref ? 'Add your first table layout' : 'No table layouts yet'}
+          description={
+            newLayoutHref
+              ? 'Add each area of the floor and how many tables it has, then see here which are free.'
+              : 'Each area of the floor shows here with its free and booked tables once it is added.'
+          }
+        >
+          {newLayoutHref && <NewButton noun="table layout" to={newLayoutHref} shortcut={false} />}
+        </EmptyStatePresentational>
       ) : shown.length === 0 ? (
         <EmptyState
           icon={<LayoutGridIcon />}
