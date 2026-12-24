@@ -148,6 +148,19 @@ describe('InterviewsPage', () => {
     );
   });
 
+  it('asks before a typed new interview is thrown away', async () => {
+    seed([room('r1', 'Onsite', 'scheduled')]);
+    renderPage();
+    fireEvent.click(screen.getAllByRole('button', { name: 'New interview' })[0]!);
+    const sheet = await screen.findByRole('dialog', { name: 'New interview' });
+    fireEvent.change(within(sheet).getByRole('textbox', { name: /Title/ }), {
+      target: { value: 'Final round' },
+    });
+    fireEvent.click(within(sheet).getByRole('button', { name: 'Cancel' }));
+    expect(await screen.findByRole('button', { name: 'Keep editing' })).toBeTruthy();
+    expect(screen.getByDisplayValue('Final round')).toBeTruthy();
+  });
+
   it('opens a room from the day view and keeps the view in the URL', () => {
     seed([room('s1', 'Interview — Ada', 'active')]);
     renderPage('/erp/recruitment/interviews?view=days');

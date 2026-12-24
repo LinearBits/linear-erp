@@ -1,4 +1,4 @@
-import { useRef, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Field, INPUT_CLS, TextInput } from '@linearbits/sdk/ui';
 import { useErpResource } from '@erp-platform/api/useErpResource';
 import { ErpFormError, focusFirstInvalid } from '@erp/components/ErpFormError';
@@ -12,10 +12,12 @@ import { interviewTitleFor } from '../lib/pipeline';
 export function NewInterviewForm({
   formId,
   onBusy,
+  onEdited,
   onCreated,
 }: {
   readonly formId: string;
   readonly onBusy: (busy: boolean) => void;
+  readonly onEdited: (edited: boolean) => void;
   readonly onCreated: (session: InterviewSession) => void;
 }) {
   const candidates = useErpResource('entity:JobApplication:interview-candidates', (signal) =>
@@ -23,6 +25,11 @@ export function NewInterviewForm({
   );
   const [applicationId, setApplicationId] = useState('');
   const [title, setTitle] = useState('');
+  const edited = applicationId !== '' || title.trim() !== '';
+  useEffect(() => {
+    onEdited(edited);
+    return () => onEdited(false);
+  }, [edited, onEdited]);
   const [titleError, setTitleError] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const form = useRef<HTMLElement>(null);

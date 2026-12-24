@@ -5,6 +5,7 @@ import { dayMediumLabel } from '@erp/kit/days';
 import { useErpCan } from '@erp/hooks/useErpSession';
 import { Segments } from '@erp/components/Segments';
 import { Sheet, SheetCancel } from '@erp/components/Sheet';
+import { useUnsavedChanges } from '@erp/components/UnsavedChanges';
 import type { BankLedgerLine, BankStatementLine } from '../lib/bankStatement';
 import { financePath } from '../lib/links';
 import { CardPayoutForm } from './CardPayoutForm';
@@ -80,6 +81,7 @@ export function StatementLineSheet({
     busy: false,
     dirty: false,
   });
+  const switching = useUnsavedChanges(state.dirty, { cancelLabel: 'Keep editing' });
   const [confirming, setConfirming] = useState(false);
   const [removing, setRemoving] = useState(false);
   const onState = useCallback((next: SheetFormState) => {
@@ -127,7 +129,7 @@ export function StatementLineSheet({
                 { value: 'payout', label: 'Card payout' },
               ]}
               value={mode}
-              onChange={setPicked}
+              onChange={(next) => next !== mode && switching.guard(() => setPicked(next))}
             />
           </div>
         )}
@@ -159,6 +161,7 @@ export function StatementLineSheet({
           </p>
         )}
       </Sheet>
+      {switching.prompt}
       {line && (
         <ConfirmDialog
           open={confirming}

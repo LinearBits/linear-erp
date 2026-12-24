@@ -22,9 +22,11 @@ export function EntityFirstVisit({
     <>
       <EmptyStatePresentational
         icon={icon}
-        title={`No ${surface.title.toLowerCase()} yet`}
+        title={onCreate ? `Create your first ${noun}` : `No ${surface.title.toLowerCase()} yet`}
         description={
-          onCreate ? `Create the first ${noun} to get started.` : 'They show here once added.'
+          onCreate
+            ? `Your ${surface.title.toLowerCase()} show here once added.`
+            : 'They show here once added.'
         }
       >
         {onCreate && <NewButton noun={noun} onClick={onCreate} />}

@@ -19,7 +19,7 @@ import {
   type ViewToggleOption,
 } from '@erp/components/PageKit';
 import { RefreshButton } from '@erp/components/RefreshButton';
-import { Sheet } from '@erp/components/Sheet';
+import { Sheet, SheetCancel } from '@erp/components/Sheet';
 import { StatTile } from '@erp/components/charts/StatParts';
 import { KpiStripSkeleton } from '@erp/components/CommerceBlocks';
 import { KpiRow, LoadFailed } from '@erp/components/HubParts';
@@ -56,6 +56,7 @@ export default function InterviewsPage() {
   const page = pageParam(pageText);
   const [creating, setCreating] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [newEdited, setNewEdited] = useState(false);
   const [working, setWorking] = useState<string | null>(null);
   const [scoreDirty, setScoreDirty] = useState(false);
   const leaveDetail = useUnsavedChanges(scoreDirty, {
@@ -280,14 +281,14 @@ export default function InterviewsPage() {
       </ErpStack>
       <Sheet
         open={creating}
-        onClose={() => !busy && setCreating(false)}
+        onClose={() => setCreating(false)}
+        dirty={creating && newEdited}
+        busy={busy}
         title="New interview"
         subtitle="A room is created at once; its guest link stays on for the candidate."
         footer={
           <>
-            <Btn variant="quiet" disabled={busy} onClick={() => setCreating(false)}>
-              Cancel
-            </Btn>
+            <SheetCancel />
             <Btn type="submit" form={formId} variant="primary" loading={busy}>
               Create interview
             </Btn>
@@ -298,6 +299,7 @@ export default function InterviewsPage() {
           <NewInterviewForm
             formId={formId}
             onBusy={setBusy}
+            onEdited={setNewEdited}
             onCreated={(created) => {
               setCreating(false);
               invalidateErpResources('recruitment:interviews:');

@@ -575,6 +575,7 @@ export function EntityTablePage({
         actionButtons={presentation.actionButtons}
         onCloseSheet={sheets.closeSheet}
         onSetSheet={sheets.setSheet}
+        onBackToRecord={sheets.backToRecord}
         onSetReason={sheets.setReason}
         onSetActionValue={sheets.setActionValue}
         onSetFormDirty={sheets.setFormDirty}

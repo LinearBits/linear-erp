@@ -15,7 +15,7 @@ import { humanize } from '@erp/kit/entity';
 import { ErpLoading } from '@erp/components/ErpLoading';
 import { ErpPage } from '@erp/components/ErpPage';
 import { useFocusRescue } from '@erp/components/focusRescue';
-import { LoadFailed } from '@erp/components/HubParts';
+import { RecordLoadFailed } from '@erp/components/RecordLoadFailed';
 import { ErpGrid, ErpSection, ErpStack, ErpSwitch } from '@erp/components/PageKit';
 import { RefreshButton } from '@erp/components/RefreshButton';
 import { ConfirmDialog } from '@erp/components/Sheet';
@@ -144,11 +144,11 @@ export default function RunDetailPage() {
       <ErpPage icon={PlayCircleIcon} eyebrow="Runs" title="Workflow run" actions={back} fill>
         {resource.error ? (
           <div className="flex flex-1 items-center justify-center p-8">
-            <LoadFailed
+            <RecordLoadFailed
+              noun="run"
               title="This run could not be opened"
-              error={resource.error}
-              onRetry={resource.reload}
-              className="w-full max-w-lg"
+              record={resource}
+              back={{ to: erpModulePath('workflow', 'executions'), label: 'All runs' }}
             />
           </div>
         ) : (

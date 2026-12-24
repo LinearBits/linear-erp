@@ -22,7 +22,7 @@ import { useErpCan } from '@erp/hooks/useErpSession';
 import { LoadFailed } from '@erp/components/HubParts';
 import { ErpStack } from '@erp/components/PageKit';
 import { Segments } from '@erp/components/Segments';
-import { Sheet } from '@erp/components/Sheet';
+import { Sheet, SheetCancel } from '@erp/components/Sheet';
 import {
   addShareMember,
   getSharing,
@@ -140,13 +140,11 @@ export function ShareSheet({
     <Sheet
       open={workflow !== null}
       onClose={onClose}
+      dirty={email.trim() !== ''}
+      busy={busy || adding}
       title={`Share ${workflow?.name ?? 'workflow'}`}
       subtitle="Sharing lets people see the workflow; running it still needs workflow access."
-      footer={
-        <Btn variant="primary" onClick={onClose}>
-          Done
-        </Btn>
-      }
+      footer={<SheetCancel>Done</SheetCancel>}
     >
       {error && <ErpFormError className="mb-3">{error}</ErpFormError>}
       {!settings ? (

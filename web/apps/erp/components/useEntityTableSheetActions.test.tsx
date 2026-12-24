@@ -90,3 +90,22 @@ describe('useEntityTableSheetActions create retries', () => {
     expect(second).not.toBe(first);
   });
 });
+
+describe('useEntityTableSheetActions actions', () => {
+  const order = { id: 'o1', name: 'Order 1' };
+  const cancel = { id: 'cancel', label: 'Cancel order', reason: true } as const;
+
+  it('asks before Back drops a typed reason, and starts the next action without it', () => {
+    const result = setup();
+    act(() => result.current.startAction(order, cancel as never));
+    act(() => result.current.setReason('Ordered twice'));
+    act(() => result.current.backToRecord(order));
+    expect(result.current.sheet).toMatchObject({ kind: 'action' });
+    expect(result.current.unsaved.prompt).toBeTruthy();
+
+    act(() => result.current.startAction(order, cancel as never));
+    expect(result.current.reason).toBe('');
+    act(() => result.current.backToRecord(order));
+    expect(result.current.sheet).toMatchObject({ kind: 'detail' });
+  });
+});

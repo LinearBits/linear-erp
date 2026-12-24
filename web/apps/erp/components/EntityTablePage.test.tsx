@@ -384,9 +384,9 @@ describe('EntityTablePage views', () => {
     it('explains an unused list and offers the first record instead of an empty table', async () => {
       nothing();
       renderPage(defineEntitySurface({ ...deletable, allowCreate: true }));
-      const heading = await screen.findByRole('heading', { name: 'No orders yet' });
+      const heading = await screen.findByRole('heading', { name: 'Create your first order' });
       const card = heading.closest<HTMLElement>('[data-slot="empty-state-presentational"]')!;
-      expect(within(card).getByText('Create the first order to get started.')).toBeTruthy();
+      expect(within(card).getByText('Your orders show here once added.')).toBeTruthy();
       expect(screen.queryByRole('table')).toBeNull();
       // The page still has one New, and `n` still opens it.
       const create = screen.getByRole('button', { name: 'New order' });
@@ -400,7 +400,7 @@ describe('EntityTablePage views', () => {
       renderPage(defineEntitySurface({ ...deletable, allowCreate: true }), '/?q=zebra');
       fireEvent.click(await screen.findByRole('button', { name: 'Clear search' }));
       expect(screen.getByRole('columnheader', { name: /Name/ })).toBeTruthy();
-      await screen.findByRole('heading', { name: 'No orders yet' });
+      await screen.findByRole('heading', { name: 'Create your first order' });
     });
 
     it('offers every record when only the open status is empty', async () => {
@@ -413,7 +413,7 @@ describe('EntityTablePage views', () => {
       );
       const all = await screen.findByRole('button', { name: 'Show all orders' });
       expect(screen.getByRole('columnheader', { name: /Name/ })).toBeTruthy();
-      expect(screen.queryByRole('heading', { name: 'No orders yet' })).toBeNull();
+      expect(screen.queryByRole('heading', { name: 'Create your first order' })).toBeNull();
       fireEvent.click(all);
       expect(await screen.findByText('Order 1')).toBeTruthy();
     });

@@ -63,6 +63,7 @@ interface EntityTableSheetsProps {
   actionButtons: (record: ErpRecord, size: 'xs' | 'sm') => ReactNode;
   onCloseSheet: () => void;
   onSetSheet: (state: SheetState) => void;
+  onBackToRecord: (record: ErpRecord) => void;
   onSetReason: (value: string) => void;
   onSetActionValue: (value: string | boolean) => void;
   onSetFormDirty: (dirty: boolean, changedCount?: number) => void;
@@ -123,6 +124,7 @@ export function EntityTableSheets({
   actionButtons,
   onCloseSheet,
   onSetSheet,
+  onBackToRecord,
   onSetReason,
   onSetActionValue,
   onSetFormDirty,
@@ -179,7 +181,7 @@ export function EntityTableSheets({
               <Btn
                 variant="quiet"
                 disabled={busyAction !== null}
-                onClick={() => onSetSheet({ kind: 'detail', record: acting.record })}
+                onClick={() => onBackToRecord(acting.record)}
               >
                 Back
               </Btn>

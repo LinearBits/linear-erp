@@ -153,6 +153,11 @@ export function useEntityTableSheetActions({
     if (saving || busyAction) return;
     unsaved.guard(forceClose);
   };
+  /** Back from an action to the record it acts on. */
+  const backToRecord = (record: ErpRecord) => {
+    if (saving || busyAction) return;
+    unsaved.guard(() => setSheet({ kind: 'detail', record }));
+  };
   const stepToRecord = (record: ErpRecord) => {
     if (saving || busyAction) return;
     const go = () => {
@@ -201,9 +206,10 @@ export function useEntityTableSheetActions({
   };
 
   const startAction = (record: ErpRecord, action: ErpEntityAction) => {
+    // Also for an action that opens no form: the server may still ask for a reason.
+    setReason('');
+    setActionValue(action.input ? inputValueOf(action.input, undefined, true) : '');
     if (action.confirm || action.reason || action.input) {
-      setReason('');
-      setActionValue(action.input ? inputValueOf(action.input, undefined, true) : '');
       setSheet({
         kind: 'action',
         record,
@@ -310,6 +316,7 @@ export function useEntityTableSheetActions({
     openCreate,
     openEdit,
     openDuplicate,
+    backToRecord,
     stepToRecord,
     unsaved,
     closeSheet,

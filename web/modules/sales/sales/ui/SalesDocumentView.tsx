@@ -20,6 +20,7 @@ import { useFocusRescue } from '@erp/components/focusRescue';
 import { usePageKeys } from '@erp/components/pageKeys';
 import { useOrderDeposits } from '@erp/components/DepositFields';
 import { LoadFailed } from '@erp/components/HubParts';
+import { RecordLoadFailed } from '@erp/components/RecordLoadFailed';
 import { printElement } from '@erp/components/printFrame';
 import {
   DOCUMENT_SPECS,
@@ -246,10 +247,13 @@ function DocumentScreen({
     return (
       <ErpPage icon={FileTextIcon} eyebrow="Sales" title={requested.title}>
         {doc.error ? (
-          <LoadFailed
-            title={`Could not load this ${requested.title.toLowerCase()}.`}
-            error={doc.error}
-            onRetry={doc.reload}
+          <RecordLoadFailed
+            noun={requested.title.toLowerCase()}
+            record={doc}
+            back={{
+              to: erpModulePath('sales', requested.surface),
+              label: `All ${requested.title.toLowerCase()}s`,
+            }}
           />
         ) : (
           <ErpColumns

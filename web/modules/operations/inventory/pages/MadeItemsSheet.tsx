@@ -15,12 +15,14 @@ function UndoForm({
   reason,
   onReason,
   onKeep,
+  onBusy,
   onDone,
 }: {
   readonly made: MadeItems;
   readonly reason: string;
   readonly onReason: (reason: string) => void;
   readonly onKeep: () => void;
+  readonly onBusy: (busy: boolean) => void;
   readonly onDone: () => void;
 }) {
   const toast = useToast();
@@ -36,6 +38,7 @@ function UndoForm({
       return;
     }
     setSaving(true);
+    onBusy(true);
     setError(null);
     try {
       await callErpFunction('undoMadeItems', {
@@ -50,6 +53,8 @@ function UndoForm({
     } catch (err) {
       setError(err instanceof Error && err.message ? err.message : 'It was not undone.');
       setSaving(false);
+    } finally {
+      onBusy(false);
     }
   };
 
@@ -99,6 +104,7 @@ export function MadeItemsSheet({
 }) {
   const [undoing, setUndoing] = useState(false);
   const [reason, setReason] = useState('');
+  const [busy, setBusy] = useState(false);
   const money = (value: number) => formatMoney(value, currency);
   const facts: readonly (readonly [string, string])[] = made
     ? [
@@ -125,6 +131,7 @@ export function MadeItemsSheet({
       open={made !== null}
       onClose={onClose}
       dirty={undoing && reason.trim() !== ''}
+      busy={busy}
       title={made?.number ?? 'Made items'}
       subtitle={made ? formatDateTime(made.made_at) : undefined}
       footer={
@@ -148,6 +155,7 @@ export function MadeItemsSheet({
           {undoing && (
             <UndoForm
               made={made}
+              onBusy={setBusy}
               reason={reason}
               onReason={setReason}
               onKeep={() => {

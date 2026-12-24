@@ -62,6 +62,7 @@ export default function LandedCostPage() {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [reversing, setReversing] = useState(false);
   const [reverseReason, setReverseReason] = useState('');
+  const [reverseBusy, setReverseBusy] = useState(false);
   const select = (row: AllocationRow | null) => {
     setSelectedId(row?.id ?? null);
     setReversing(false);
@@ -393,6 +394,7 @@ export default function LandedCostPage() {
         open={selected !== null}
         onClose={() => select(null)}
         dirty={reverseReason.trim() !== ''}
+        busy={reverseBusy}
         title={str(receiptById.get(selected?.receiptId ?? '')?.['receipt_number']) || 'Landed cost'}
         subtitle={
           selected
@@ -439,6 +441,7 @@ export default function LandedCostPage() {
                     id={selected.id}
                     reason={reverseReason}
                     onReason={setReverseReason}
+                    onBusy={setReverseBusy}
                     money={money}
                     onClose={() => {
                       setReversing(false);

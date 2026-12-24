@@ -37,11 +37,13 @@ function PinForm({
   member,
   draft,
   onDraft,
+  onBusy,
   onSaved,
 }: {
   readonly member: TillStaffMember;
   readonly draft: PinDraft;
   readonly onDraft: (draft: PinDraft) => void;
+  readonly onBusy: (busy: boolean) => void;
   readonly onSaved: () => void;
 }) {
   const toast = useToast();
@@ -53,6 +55,7 @@ function PinForm({
     e.preventDefault();
     if (busy || posPinProblem(draft.pin, draft.again)) return;
     setBusy(true);
+    onBusy(true);
     setError(null);
     try {
       await setTillPin(member.employeeId, draft.pin);
@@ -64,6 +67,7 @@ function PinForm({
       setError(errorText(err, 'The PIN was not set.'));
     } finally {
       setBusy(false);
+      onBusy(false);
     }
   };
 
@@ -130,6 +134,7 @@ export function TillPersonSheet({
   const dirty = useEdited(role, badgeId, places, pin);
   const [removing, setRemoving] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [pinBusy, setPinBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const refused = whyNotManaged(caller, member);
 
@@ -150,7 +155,11 @@ export function TillPersonSheet({
   };
   const save = (e: FormEvent) => {
     e.preventDefault();
-    if (busy) return;
+    if (busy || pinBusy) return;
+    if (pin.pin || pin.again) {
+      setError('The new PIN is not set yet. Press Set PIN or clear it, then save.');
+      return;
+    }
     void run(
       () =>
         updateTillStaff(member.employeeId, {
@@ -171,7 +180,7 @@ export function TillPersonSheet({
         open
         onClose={onClose}
         dirty={dirty}
-        busy={busy}
+        busy={busy || pinBusy}
         title={member.name}
         subtitle={[tillRoleName(member.role), member.tillOnly && 'till only, no ERP access']
           .filter(Boolean)
@@ -205,7 +214,13 @@ export function TillPersonSheet({
           </p>
         ) : (
           <div className="space-y-4">
-            <PinForm member={member} draft={pin} onDraft={setPin} onSaved={onChanged} />
+            <PinForm
+              member={member}
+              draft={pin}
+              onDraft={setPin}
+              onBusy={setPinBusy}
+              onSaved={onChanged}
+            />
             <form id={formId} onSubmit={save} className="space-y-4">
               {member.tillOnly ? (
                 <TillRoleField roles={grantableTillRoles(caller)} value={role} onChange={setRole} />

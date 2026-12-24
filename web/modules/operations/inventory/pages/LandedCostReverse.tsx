@@ -22,12 +22,14 @@ export function ReverseLandedCostForm({
   reason,
   onReason,
   money,
+  onBusy,
   onClose,
 }: {
   readonly id: string;
   readonly reason: string;
   readonly onReason: (reason: string) => void;
   readonly money: (n: number) => string;
+  readonly onBusy: (busy: boolean) => void;
   readonly onClose: () => void;
 }) {
   const toast = useToast();
@@ -43,6 +45,7 @@ export function ReverseLandedCostForm({
       return;
     }
     setSaving(true);
+    onBusy(true);
     setError(null);
     try {
       const done = await callErpFunction<Record<string, unknown>>('reverseLandedCost', {
@@ -62,6 +65,8 @@ export function ReverseLandedCostForm({
         err instanceof Error && err.message ? err.message : 'The landed cost was not reversed.',
       );
       setSaving(false);
+    } finally {
+      onBusy(false);
     }
   };
 
