@@ -105,6 +105,7 @@ export const receiptsSurface = defineEntitySurface({
   titleField: 'receipt_number',
   defaultSort: '-received_at',
   searchFields: ['receipt_number', 'po_number', 'supplier_name', 'invoice_number'],
+  statusTabs: ['draft', 'received'],
   fields: [
     { key: 'receipt_number', label: 'Receipt', type: 'text', column: true },
     { key: 'supplier_name', label: 'Supplier', type: 'text', column: true },
@@ -152,6 +153,7 @@ export const batchesSurface = defineEntitySurface({
   titleField: 'batch_number',
   defaultSort: '-created_at',
   searchFields: ['batch_number'],
+  statusTabs: ['active', 'on_hold', 'depleted'],
   allowEdit: true,
   fields: [
     { key: 'batch_number', label: 'Batch', type: 'text', column: true, readOnly: true },

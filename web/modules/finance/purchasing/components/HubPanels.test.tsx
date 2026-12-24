@@ -49,12 +49,11 @@ function quotesPanel(groups: readonly QuoteGroup[]) {
   );
 }
 
-/** The filters the quotations list applies when opened at `href`. */
-function quotationFilters(href: string | null) {
-  const quotations = purchasing.entities?.find((surface) => surface.id === 'quotations');
+/** The status tab a quotations list link opens on. */
+function quotationStatus(href: string | null) {
   const url = new URL(href ?? '', 'https://erp.test');
   expect(url.pathname).toBe('/erp/purchasing/quotations');
-  return readFilters(url.searchParams, quotations ? filterableFields(quotations) : []);
+  return url.searchParams.get('status');
 }
 
 describe('hub panels', () => {
@@ -65,11 +64,11 @@ describe('hub panels', () => {
       </MemoryRouter>,
     );
     const stage = screen.getByRole('link', { name: /Quotes to review/ });
-    expect(quotationFilters(stage.getAttribute('href'))).toEqual({ status: 'received' });
+    expect(quotationStatus(stage.getAttribute('href'))).toBe('received');
     cleanup();
     render(quotesPanel([GROUP]));
     const all = screen.getByRole('link', { name: 'All quotations' });
-    expect(quotationFilters(all.getAttribute('href'))).toEqual({ status: 'received' });
+    expect(quotationStatus(all.getAttribute('href'))).toBe('received');
   });
 
   it('shows the section failure card when the receipts do not load', () => {

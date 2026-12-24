@@ -52,7 +52,7 @@ const STAGES: readonly FlowStage[] = [
     icon: FileTextIcon,
     label: 'Quotes to review',
     hint: 'Received, not awarded',
-    to: `${erpModulePath('purchasing', 'quotations')}?f.status=received`,
+    to: `${erpModulePath('purchasing', 'quotations')}?status=received`,
   },
   {
     id: 'inProgress',

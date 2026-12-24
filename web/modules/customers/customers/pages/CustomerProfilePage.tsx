@@ -8,8 +8,10 @@ import { getEntity, listEntities } from '@erp-platform/api/client';
 import { invalidateErpResources, useErpResource } from '@erp-platform/api/useErpResource';
 import { useErpCan, useErpCurrency } from '@erp/hooks/useErpSession';
 import { useQueryParam } from '@erp/hooks/useQueryParam';
+import { ArchivedRibbon } from '@erp/components/ArchivedRibbon';
 import { ButtonLink } from '@erp/components/ButtonLink';
 import { ErpPage } from '@erp/components/ErpPage';
+import { usePageKeys } from '@erp/components/pageKeys';
 import { ErpSection, ErpStack, ErpToolbar } from '@erp/components/PageKit';
 import { RefreshButton } from '@erp/components/RefreshButton';
 import { Segments } from '@erp/components/Segments';
@@ -213,6 +215,23 @@ function Profile({ id }: { readonly id: string }) {
       invalidateErpResources(`customers:${read}:${id}:`);
     }
   };
+  usePageKeys(
+    {
+      r: { run: refresh, label: 'Refresh customer' },
+      ...(can('customers:edit') && open
+        ? {
+            e: {
+              run: () =>
+                void navigate(
+                  `${erpModulePath('customers', 'directory')}?record=${encodeURIComponent(id)}`,
+                ),
+              label: 'Edit customer details',
+            },
+          }
+        : {}),
+    },
+    Boolean(record),
+  );
 
   return (
     <ErpPage
@@ -292,6 +311,7 @@ function Profile({ id }: { readonly id: string }) {
         </ErpStack>
       ) : (
         <ErpStack>
+          <ArchivedRibbon record={record} />
           <ErasedNotice record={record} />
           <MergedNotice record={record} />
           <CustomerBand name={name} record={record} />

@@ -189,7 +189,7 @@ export default function TipPayoutPage() {
                   value={money(summary.total)}
                   hint={`Up to ${dayMediumLabel(upTo) || upTo}`}
                   tone={summary.total > 0 ? 'warn' : 'neutral'}
-                  to={`${entriesPath}?f.status=unpaid`}
+                  to={`${entriesPath}?status=unpaid`}
                 />
                 <StatTile
                   icon={UsersIcon}

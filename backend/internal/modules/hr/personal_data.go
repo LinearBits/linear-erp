@@ -32,7 +32,7 @@ var personalData = []pluginkit.PersonalTable{
 	},
 	{
 		Table: "leave_requests", Of: pluginkit.PersonEmployee, Label: "Leave requests",
-		Clear: []string{"reason", "rejection_reason"},
+		Clear: []string{"reason", "rejection_reason", "custom_fields"},
 	},
 	{
 		Table: "leave_balances", Of: pluginkit.PersonEmployee, Label: "Leave balances",

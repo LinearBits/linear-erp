@@ -96,6 +96,12 @@ func (r *retryLedgerRepository) AwardAtomic(_ context.Context, tenantID, _, _, _
 	return "account-1", 0, nil
 }
 
+func (r *retryLedgerRepository) RestoreAtomic(_ context.Context, tenantID, _, _ string, _ float64) (string, float64, error) {
+	r.atomicTenantID = tenantID
+	r.awards++
+	return "account-1", 0, nil
+}
+
 func (r *retryLedgerRepository) RedeemAtomic(_ context.Context, tenantID, _, _ string, _ float64) (string, float64, error) {
 	r.atomicTenantID = tenantID
 	r.redeems++
@@ -148,7 +154,11 @@ func (r *retryLedgerRepository) AddLedgerEntry(_ context.Context, ledger *types.
 	return nil
 }
 
-func (r *retryLedgerRepository) SumSalePoints(context.Context, string, string, string, string) (float64, float64, error) {
+func (r *retryLedgerRepository) SumSalePoints(ctx context.Context, tID, cID, custID, saleID string) (float64, float64, error) {
+	return r.SumDocumentPoints(ctx, tID, cID, custID, "SALE", saleID)
+}
+
+func (r *retryLedgerRepository) SumDocumentPoints(context.Context, string, string, string, string, string) (float64, float64, error) {
 	if r.salePointsSet {
 		return r.saleEarned, r.saleRedeemed, nil
 	}

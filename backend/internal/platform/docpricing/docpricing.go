@@ -264,6 +264,17 @@ func priceLine(l Line, d int) (PricedLine, error) {
 // CatalogTaxer taxes lines with the tax engine from their products' (or
 // variants') tax settings: a variant's own settings, else its product's.
 func CatalogTaxer(catalog plugincaps.CatalogLookupPort, tax plugincaps.TaxCalculationPort) Taxer {
+	return catalogTaxer(catalog, tax, false)
+}
+
+// CatalogTaxerWithArchived behaves like CatalogTaxer while also resolving
+// archived products and variants (for fulfilling an existing order or layaway
+// whose goods were archived after the commitment was accepted).
+func CatalogTaxerWithArchived(catalog plugincaps.CatalogLookupPort, tax plugincaps.TaxCalculationPort) Taxer {
+	return catalogTaxer(catalog, tax, true)
+}
+
+func catalogTaxer(catalog plugincaps.CatalogLookupPort, tax plugincaps.TaxCalculationPort, includeArchived bool) Taxer {
 	return func(ctx context.Context, lines []Line, nets []float64, pricesIncludeTax bool) ([]plugincaps.LineTax, error) {
 		products, variants := map[string]struct{}{}, map[string]struct{}{}
 		for _, l := range lines {
@@ -275,11 +286,16 @@ func CatalogTaxer(catalog plugincaps.CatalogLookupPort, tax plugincaps.TaxCalcul
 				variants[l.VariantID] = struct{}{}
 			}
 		}
-		productSettings, err := catalogTaxSettings(ctx, products, catalog.ListProductRecords, true)
+		var productExtra, variantExtra map[string]any
+		if includeArchived {
+			productExtra = map[string]any{"include_archived": true}
+			variantExtra = map[string]any{"include_archived": true, "include_archived_products": true}
+		}
+		productSettings, err := catalogTaxSettings(ctx, products, catalog.ListProductRecords, true, productExtra)
 		if err != nil {
 			return nil, err
 		}
-		variantSettings, err := catalogTaxSettings(ctx, variants, catalog.ListVariantRecords, false)
+		variantSettings, err := catalogTaxSettings(ctx, variants, catalog.ListVariantRecords, false, variantExtra)
 		if err != nil {
 			return nil, err
 		}
@@ -315,6 +331,7 @@ func catalogTaxSettings(
 	ids map[string]struct{},
 	list func(context.Context, map[string]any, int32, int32) ([]map[string]any, int64, error),
 	keepUnset bool,
+	extra map[string]any,
 ) (map[string]TaxSettings, error) {
 	out := map[string]TaxSettings{}
 	if len(ids) == 0 {
@@ -324,7 +341,11 @@ func catalogTaxSettings(
 	for id := range ids {
 		idList = append(idList, id)
 	}
-	rows, _, err := list(ctx, map[string]any{"id": map[string]any{"$in": idList}}, int32(len(idList)), 0)
+	filter := map[string]any{"id": map[string]any{"$in": idList}}
+	for k, v := range extra {
+		filter[k] = v
+	}
+	rows, _, err := list(ctx, filter, int32(len(idList)), 0)
 	if err != nil {
 		return nil, err
 	}

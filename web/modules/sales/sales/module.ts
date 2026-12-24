@@ -35,7 +35,6 @@ export default defineModule({
     {
       path: '',
       title: 'Overview',
-      permission: 'quotations:view',
       icon: TrendingUpIcon,
       load: () => import('./pages/SalesOverviewPage'),
     },
@@ -97,7 +96,6 @@ export default defineModule({
     {
       path: 'compose',
       title: 'New document',
-      permission: 'invoice:create',
       icon: FilePlus2Icon,
       load: () => import('./pages/OrderComposerPage'),
     },

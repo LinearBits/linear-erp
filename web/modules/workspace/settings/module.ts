@@ -53,18 +53,21 @@ export default defineModule({
     {
       path: 'all',
       title: 'All settings',
+      group: 'Overview',
       icon: ListTreeIcon,
       load: () => import('./pages/SettingsIndexPage'),
     },
     {
       path: 'getting-started',
       title: 'Getting started',
+      group: 'Overview',
       icon: CompassIcon,
       load: () => import('./pages/GettingStartedPage'),
     },
     {
       path: 'apps',
       title: 'Apps',
+      group: 'Workspace & Apps',
       permission: 'plugins:view',
       icon: PuzzleIcon,
       load: () => import('./pages/AppsPage'),
@@ -72,6 +75,7 @@ export default defineModule({
     {
       path: 'own-fields',
       title: 'Your own fields',
+      group: 'Workspace & Apps',
       permission: 'customfield:manage',
       icon: ListPlusIcon,
       load: () => import('./pages/OwnFieldsPage'),
@@ -79,6 +83,7 @@ export default defineModule({
     {
       path: 'email',
       title: 'Company email',
+      group: 'Workspace & Apps',
       permission: 'settings:configure',
       icon: MailIcon,
       load: () => import('./pages/CompanyEmailPage'),
@@ -86,6 +91,7 @@ export default defineModule({
     {
       path: 'finance',
       title: 'Finance',
+      group: 'Modules',
       permission: 'account:view',
       icon: LandmarkIcon,
       backendModules: ['finance'],
@@ -94,6 +100,7 @@ export default defineModule({
     {
       path: 'inventory',
       title: 'Inventory',
+      group: 'Modules',
       permission: 'inventory:view',
       icon: BoxesIcon,
       backendModules: ['inventory'],
@@ -102,6 +109,7 @@ export default defineModule({
     {
       path: 'pos',
       title: 'Point of sale',
+      group: 'Modules',
       permission: 'pos:view',
       icon: StoreIcon,
       backendModules: ['pos'],
@@ -110,6 +118,7 @@ export default defineModule({
     {
       path: 'purchasing',
       title: 'Purchasing',
+      group: 'Modules',
       permission: 'purchasing:view',
       icon: ShoppingCartIcon,
       backendModules: ['purchasing', 'receiving'],
@@ -118,6 +127,7 @@ export default defineModule({
     {
       path: 'app',
       title: 'App configuration',
+      group: 'Workspace & Apps',
       icon: SlidersHorizontalIcon,
       load: () => import('./pages/AppConfigurationPage'),
     },
@@ -130,6 +140,7 @@ export default defineModule({
     {
       path: 'configure',
       title: 'Module settings',
+      group: 'Workspace & Apps',
       icon: SlidersHorizontalIcon,
       load: () => import('./pages/ModuleConfigPage'),
     },
@@ -142,12 +153,14 @@ export default defineModule({
     {
       path: 'preferences',
       title: 'Preferences',
+      group: 'Personal',
       icon: Settings2Icon,
       load: () => import('./pages/PreferencesPage'),
     },
     {
       path: 'profile',
       title: 'My profile',
+      group: 'Personal',
       icon: UserCircleIcon,
       load: () => import('./pages/MyProfilePage'),
     },
@@ -166,6 +179,7 @@ export default defineModule({
       id: 'companies',
       entity: 'Company',
       title: 'Companies',
+      group: 'Workspace & Apps',
       noun: 'Company',
       description: 'Each company’s profile, the currency its books are kept in, and its time zone.',
       resource: 'companies',
@@ -286,6 +300,7 @@ export default defineModule({
       id: 'company-settings',
       entity: 'CompanySettings',
       title: 'Company config keys',
+      group: 'Advanced',
       noun: 'Company setting',
       description: 'Raw configuration key/value entries persisted for the active company.',
       resource: 'settings',
@@ -304,6 +319,7 @@ export default defineModule({
       id: 'user-preferences',
       entity: 'UserPreference',
       title: 'User preferences',
+      group: 'Advanced',
       noun: 'Preference',
       description: 'Per-user layout, notification, POS, and table column preference snapshots.',
       resource: 'settings',

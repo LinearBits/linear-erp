@@ -258,7 +258,7 @@ func (s *DefaultService) ResetPIN(ctx context.Context, tenantID string, req type
 				return apperr.Forbidden(approval.RefusalMessage(err)).WithDetails(withReason(details, "approval_refused"))
 			}
 			limits, err := plugincaps.RoleLimitsForUser(txCtx, s.authz, plugincaps.AuthorizeRequest{
-				UserID: claims.ApproverUserID, TenantID: tenantID, CompanyID: companyID,
+				UserID: claims.AuthorityUserID(), TenantID: tenantID, CompanyID: companyID,
 				Action: plugincaps.ActionEdit, Resource: "giftcard",
 			})
 			if err != nil || !limits.CanApproveOrders {

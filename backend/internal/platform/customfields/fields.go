@@ -52,6 +52,7 @@ var types = []Type{Text, Number, Date, YesNo, Choice}
 // entity name. Each one's table has the custom_fields column.
 var records = []string{
 	"Customer", "Vendor", "Product", "Employee", "SalesOrder", "PurchaseOrder", "Invoice", "Project", "FixedAsset",
+	"Quotation", "SalesDelivery", "Return", "RmaRequest", "Payment", "Expense", "JournalEntry", "LeaveRequest", "PurchaseRequest",
 }
 
 // Records lists the record types that take custom fields.

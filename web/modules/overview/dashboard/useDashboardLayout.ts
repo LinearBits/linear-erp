@@ -73,8 +73,9 @@ function snapshot(
 }
 
 /**
- * The viewer's dashboard arrangement for the open workspace, kept in this
- * browser. Tabs stay in step through the `storage` event.
+ * The viewer's dashboard arrangement for the open workspace, cached in this
+ * browser and synced across devices via `createModuleStateStore`. Tabs stay in
+ * step through the `storage` event.
  */
 export function useDashboardLayout(): readonly [
   DashboardLayout,

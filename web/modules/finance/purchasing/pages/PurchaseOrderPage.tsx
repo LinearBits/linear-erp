@@ -10,6 +10,7 @@ import {
   Skeleton,
   useToast,
 } from '@linearbits/sdk/ui';
+import { ArchivedRibbon } from '@erp/components/ArchivedRibbon';
 import { ButtonLink } from '@erp/components/ButtonLink';
 import { DownloadPdfButton } from '@erp/components/DownloadPdfButton';
 import { ErpFormError } from '@erp/components/ErpFormError';
@@ -236,6 +237,7 @@ function OrderScreen({ id }: { readonly id: string }) {
     >
       <ErpStack>
         <BackLink to={ORDERS}>Purchase orders</BackLink>
+        <ArchivedRibbon record={po} />
         <ErpSection title="Order" padded>
           <div className="grid gap-4 sm:grid-cols-[minmax(0,2fr)_minmax(12rem,1fr)]">
             <dl className={cn(chromeText.sm, 'm-0 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1')}>

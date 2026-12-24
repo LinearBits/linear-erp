@@ -48,8 +48,8 @@ func TestAuthorizeStandIn(t *testing.T) {
 }
 
 func TestStandInCovers(t *testing.T) {
-	all, orders := StandIn{}, StandIn{RecordTypes: []string{RecordPurchaseOrder}}
-	if !all.Covers(RecordExpense) || !orders.Covers(RecordPurchaseOrder) || orders.Covers(RecordExpense) || all.Covers(POSApprovalEntity) {
-		t.Fatal("a stand-in covers the kinds it names, or all but a till's requests")
+	all, orders, posOnly := StandIn{}, StandIn{RecordTypes: []string{RecordPurchaseOrder}}, StandIn{RecordTypes: []string{POSApprovalEntity}}
+	if !all.Covers(RecordExpense) || !all.Covers(POSApprovalEntity) || !orders.Covers(RecordPurchaseOrder) || orders.Covers(RecordExpense) || orders.Covers(POSApprovalEntity) || !posOnly.Covers(POSApprovalEntity) || posOnly.Covers(RecordExpense) {
+		t.Fatal("a stand-in covers the kinds it names, or all requests including remote till requests")
 	}
 }

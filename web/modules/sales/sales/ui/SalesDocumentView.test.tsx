@@ -555,7 +555,7 @@ describe('SalesDocumentView', () => {
       </MemoryRouter>,
     );
     expect(document.querySelector('[data-paper]')?.textContent).toContain('Desk');
-    expect(screen.getByTestId('shortcuts').textContent).toBe('p: Print');
+    expect(screen.getByTestId('shortcuts').textContent).toBe('p: Print, r: Refresh document');
     expect(screen.getByText(/^Updated/)).toBeTruthy();
     const print = screen.getByRole('button', { name: 'Print' });
     expect(print.getAttribute('aria-keyshortcuts')).toBe('p');

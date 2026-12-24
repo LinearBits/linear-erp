@@ -34,6 +34,10 @@ func (a *inviterAuth) CheckPermission(ctx context.Context, resource, action stri
 	return nil
 }
 
+func (a *inviterAuth) AuthorityRole(ctx context.Context, _ string, _ ...string) string {
+	return tenant.FromContext(ctx).Role
+}
+
 func TestAcceptInvitation_RechecksInviter(t *testing.T) {
 	cases := []struct {
 		name   string
@@ -98,13 +102,21 @@ func TestDeleteInvitation_RequiresRankAboveTheRole(t *testing.T) {
 		inv := pendingInvitation("new@example.com")
 		inv.Role = tc.role
 		repo.byToken["tok"] = inv
-		err := newTestService(repo, users, nil).DeleteInvitation(ctxFor(tc.caller), "inv-1", "co-1")
+		err := newTestService(repo, users, nil).WithInviterAuthorization(&inviterAuth{}).DeleteInvitation(ctxFor(tc.caller), "inv-1", "co-1")
 		if tc.allowed != (err == nil) {
 			t.Errorf("%s revoking a %s invitation: err = %v, allowed = %v", tc.caller, tc.role, err, tc.allowed)
 		}
 		if !tc.allowed && !apperr.IsForbidden(err) {
 			t.Errorf("%s revoking a %s invitation: err = %v, want forbidden", tc.caller, tc.role, err)
 		}
+	}
+	// Missing authorization port must fail closed for ranked invitations.
+	repo := newFakeRepo()
+	ranked := pendingInvitation("new@example.com")
+	ranked.Role = "cashier"
+	repo.byToken["tok"] = ranked
+	if err := newTestService(repo, users, nil).WithInviterAuthorization(nil).DeleteInvitation(ctxFor("company_admin"), "inv-1", "co-1"); !apperr.IsForbidden(err) {
+		t.Errorf("without authorization port: err = %v, want forbidden", err)
 	}
 	if err := newTestService(newFakeRepo(), users, nil).DeleteInvitation(ctxFor("company_admin"), "missing", "co-1"); apperr.HTTPStatus(err) != 404 {
 		t.Errorf("unknown invitation: err = %v, want not found", err)

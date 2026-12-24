@@ -189,20 +189,35 @@ const menus: readonly ErpModuleMenu[] = [
         path: 'statements',
         title: 'Financial statements',
         permission: 'journalentry:view',
+        group: 'Reporting',
         icon: FileChartColumnIncreasing,
       },
       {
         path: 'receivables',
         title: 'Accounts receivable',
         permission: 'invoice:view',
+        group: 'Cash & AR/AP',
         icon: HandCoins,
       },
-      { path: 'payables', title: 'Accounts payable', permission: 'invoice:view', icon: Receipt },
-      { path: 'collections', title: 'Collections', permission: 'invoice:view', icon: BellRing },
+      {
+        path: 'payables',
+        title: 'Accounts payable',
+        permission: 'invoice:view',
+        group: 'Cash & AR/AP',
+        icon: Receipt,
+      },
+      {
+        path: 'collections',
+        title: 'Collections',
+        permission: 'invoice:view',
+        group: 'Cash & AR/AP',
+        icon: BellRing,
+      },
       {
         path: 'read-bill',
         title: 'Enter a supplier bill',
         permission: 'invoice:create',
+        group: 'Cash & AR/AP',
         icon: FileScan,
       },
       {
@@ -212,11 +227,18 @@ const menus: readonly ErpModuleMenu[] = [
         nav: false,
         icon: ReceiptText,
       },
-      { path: 'bill-matching', title: 'Bill matching', permission: 'invoice:view', icon: Scale },
+      {
+        path: 'bill-matching',
+        title: 'Bill matching',
+        permission: 'invoice:view',
+        group: 'Cash & AR/AP',
+        icon: Scale,
+      },
       {
         path: 'ledger-review',
         title: 'Ledger review',
         permission: 'journalentry:view',
+        group: 'Ledger',
         icon: ScanSearch,
       },
       {
@@ -237,64 +259,86 @@ const menus: readonly ErpModuleMenu[] = [
         path: 'profit-loss',
         title: 'Profit and loss',
         permission: 'journalentry:view',
+        group: 'Reporting',
         icon: TrendingUp,
       },
       {
         path: 'balance-sheet',
         title: 'Balance sheet',
         permission: 'journalentry:view',
+        group: 'Reporting',
         icon: Building2,
       },
-      { path: 'cash-flow', title: 'Cash flow', permission: 'journalentry:view', icon: Waves },
+      {
+        path: 'cash-flow',
+        title: 'Cash flow',
+        permission: 'journalentry:view',
+        group: 'Reporting',
+        icon: Waves,
+      },
       {
         path: 'cash-forecast',
         title: 'Cash forecast',
         permission: 'journalentry:view',
+        group: 'Reporting',
         icon: CalendarClock,
       },
       {
         path: 'account-ledger',
         title: 'Account ledger',
         permission: 'journalentry:view',
+        group: 'Ledger',
         icon: BookOpenText,
       },
       {
         path: 'chart-of-accounts',
         title: 'Account tree',
         permission: 'account:view',
+        group: 'Ledger',
         icon: ListTree,
       },
       {
         path: 'journal-entry',
         title: 'Journal entry',
         permission: 'journalentry:view',
+        group: 'Ledger',
         icon: NotebookPen,
       },
       {
         path: 'recurring-journals',
         title: 'Repeating journals',
         permission: 'journalentry:view',
+        group: 'Ledger',
         icon: Repeat,
       },
       {
         path: 'opening-balances',
         title: 'Opening balances',
         permission: 'journalentry:view',
+        group: 'Ledger',
         icon: DoorOpen,
       },
       {
         path: 'period-close',
         title: 'Period close',
         permission: 'fiscalperiod:view',
+        group: 'Tax & Close',
         icon: CalendarCheck2,
       },
       {
         path: 'expense-board',
         title: 'Expense approvals',
         permission: 'expense:view',
+        group: 'Cash & AR/AP',
         icon: ReceiptText,
       },
-      { path: 'currencies', title: 'Currencies', permission: 'exchangerate:view', icon: Coins },
+      {
+        path: 'currencies',
+        title: 'Currencies',
+        permission: 'exchangerate:view',
+        group: 'Setup',
+        icon: Coins,
+      },
       {
         path: 'companies-together',
         title: 'Companies together',
@@ -313,6 +357,7 @@ const menus: readonly ErpModuleMenu[] = [
         path: 'cost-center-spend',
         title: 'Profit by cost center',
         permission: 'journalentry:view',
+        group: 'Reporting',
         icon: Network,
       },
       {
@@ -326,6 +371,7 @@ const menus: readonly ErpModuleMenu[] = [
         path: 'bank-reconciliation',
         title: 'Bank reconciliation',
         permission: 'journalentry:view',
+        group: 'Banking',
         icon: Landmark,
       },
       {
@@ -339,12 +385,14 @@ const menus: readonly ErpModuleMenu[] = [
         path: 'tax-compliance',
         title: 'Tax compliance',
         permission: 'taxreport:view',
+        group: 'Tax & Close',
         icon: CalendarCheck,
       },
       {
         path: 'withholding-tax',
         title: 'Withholding tax',
         permission: 'taxreport:view',
+        group: 'Tax & Close',
         icon: ReceiptText,
       },
       {
@@ -358,12 +406,14 @@ const menus: readonly ErpModuleMenu[] = [
         path: 'trial-balance',
         title: 'Trial balance',
         permission: 'journalentry:view',
+        group: 'Reporting',
         icon: Scale,
       },
       {
         path: 'record-payment',
         title: 'Record payment',
         permission: 'payment:create',
+        group: 'Cash & AR/AP',
         icon: Banknote,
       },
       {
@@ -377,6 +427,7 @@ const menus: readonly ErpModuleMenu[] = [
         path: 'generate-tax-return',
         title: 'Generate tax return',
         permission: 'taxreport:create',
+        group: 'Tax & Close',
         icon: FileSpreadsheet,
       },
     ],
@@ -388,6 +439,7 @@ const menus: readonly ErpModuleMenu[] = [
         noun: 'Account',
         resource: 'account',
         allowCreate: true,
+        group: 'Ledger',
       },
       {
         id: 'journals',
@@ -396,6 +448,7 @@ const menus: readonly ErpModuleMenu[] = [
         noun: 'Journal',
         resource: 'journalentry',
         createPage: 'journal-entry',
+        group: 'Ledger',
       },
       {
         id: 'ledger',
@@ -403,6 +456,7 @@ const menus: readonly ErpModuleMenu[] = [
         description: 'Every posted debit and credit, by account.',
         noun: 'Ledger line',
         resource: 'journalentry',
+        group: 'Ledger',
       },
       {
         id: 'payments',
@@ -411,6 +465,7 @@ const menus: readonly ErpModuleMenu[] = [
         noun: 'Payment',
         resource: 'payment',
         createPage: 'record-payment',
+        group: 'Cash & AR/AP',
       },
       {
         id: 'transfers',
@@ -420,6 +475,7 @@ const menus: readonly ErpModuleMenu[] = [
         noun: 'Transfer',
         resource: 'fundtransfer',
         createPage: 'transfer-money',
+        group: 'Banking',
       },
       {
         id: 'bank-sign-offs',
@@ -429,6 +485,7 @@ const menus: readonly ErpModuleMenu[] = [
         noun: 'Signed-off statement',
         resource: 'banksignoff',
         createPage: 'bank-sign-off',
+        group: 'Banking',
       },
       {
         id: 'bank-rules',
@@ -438,6 +495,7 @@ const menus: readonly ErpModuleMenu[] = [
         noun: 'Bank rule',
         resource: 'bankrule',
         allowCreate: true,
+        group: 'Banking',
       },
       {
         id: 'bills',
@@ -447,6 +505,7 @@ const menus: readonly ErpModuleMenu[] = [
         noun: 'Bill',
         resource: 'invoice',
         createPage: 'read-bill',
+        group: 'Cash & AR/AP',
       },
       {
         id: 'supplier-credits',
@@ -456,6 +515,7 @@ const menus: readonly ErpModuleMenu[] = [
         noun: 'Supplier credit note',
         resource: 'invoice',
         createPage: 'supplier-credit',
+        group: 'Cash & AR/AP',
       },
       {
         id: 'expenses',
@@ -464,6 +524,7 @@ const menus: readonly ErpModuleMenu[] = [
         noun: 'Expense',
         resource: 'expense',
         allowCreate: true,
+        group: 'Cash & AR/AP',
       },
       {
         id: 'cost-centers',
@@ -473,6 +534,7 @@ const menus: readonly ErpModuleMenu[] = [
         noun: 'Cost center',
         resource: 'costcenter',
         allowCreate: true,
+        group: 'Setup',
       },
       {
         id: 'currency-catalog',
@@ -481,6 +543,7 @@ const menus: readonly ErpModuleMenu[] = [
         noun: 'Currency',
         resource: 'currency',
         allowCreate: true,
+        group: 'Setup',
       },
       {
         id: 'exchange-rates',
@@ -489,6 +552,7 @@ const menus: readonly ErpModuleMenu[] = [
         noun: 'Exchange rate',
         resource: 'exchangerate',
         allowCreate: true,
+        group: 'Setup',
       },
       {
         id: 'fiscal-periods',
@@ -498,6 +562,7 @@ const menus: readonly ErpModuleMenu[] = [
         noun: 'Fiscal period',
         resource: 'fiscalperiod',
         allowCreate: true,
+        group: 'Tax & Close',
       },
       {
         id: 'tax-returns',
@@ -506,6 +571,7 @@ const menus: readonly ErpModuleMenu[] = [
           'Tax returns generated from the ledger (Generate tax return), then filed, accepted and paid.',
         noun: 'Tax return',
         resource: 'taxreport',
+        group: 'Tax & Close',
       },
       {
         id: 'tax-payments',
@@ -515,6 +581,7 @@ const menus: readonly ErpModuleMenu[] = [
         noun: 'Tax payment',
         resource: 'taxpayment',
         allowCreate: false,
+        group: 'Tax & Close',
       },
       {
         id: 'tax-entries',
@@ -523,6 +590,7 @@ const menus: readonly ErpModuleMenu[] = [
         noun: 'Tax entry',
         resource: 'taxentry',
         allowCreate: false,
+        group: 'Tax & Close',
       },
       {
         id: 'withholding-types',
@@ -532,6 +600,7 @@ const menus: readonly ErpModuleMenu[] = [
         noun: 'Withholding type',
         resource: 'withholdingtype',
         allowCreate: true,
+        group: 'Tax & Close',
       },
     ],
   },

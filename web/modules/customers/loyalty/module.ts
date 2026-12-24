@@ -74,6 +74,7 @@ export default defineModule({
       description: 'Each enrolled customer’s points balance and tier.',
       resource: 'loyalty_accounts',
       titleField: 'customer_id',
+      statusTabs: ['active', 'inactive', 'suspended'],
       defaultSort: '-created_at',
       searchFields: ['name', 'tier'],
       allowCreate: true,
@@ -114,6 +115,7 @@ export default defineModule({
       titleField: 'transaction_type',
       defaultSort: '-created_at',
       searchFields: ['reference_type', 'notes'],
+      statusTabs: ['active', 'voided'],
       fields: [
         { key: 'customer_id', label: 'Customer', type: 'ref', refEntity: 'Customer', column: true },
         {
@@ -156,6 +158,7 @@ export default defineModule({
       description: 'How many points a purchase earns and what a point is worth.',
       resource: 'loyalty_programs',
       titleField: 'name',
+      statusTabs: ['active', 'draft', 'inactive'],
       defaultSort: 'name',
       searchFields: ['name'],
       allowCreate: true,

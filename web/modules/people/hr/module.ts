@@ -53,6 +53,7 @@ export default defineModule({
     {
       path: 'org-chart',
       title: 'Org chart',
+      group: 'Directory',
       permission: 'employees:view',
       icon: NetworkIcon,
       load: () => import('./pages/OrgChartPage'),
@@ -60,6 +61,7 @@ export default defineModule({
     {
       path: 'leave-calendar',
       title: 'Leave calendar',
+      group: 'Time & Leave',
       permission: 'employees:view',
       icon: CalendarDaysIcon,
       load: () => import('./pages/LeaveCalendarPage'),
@@ -67,6 +69,7 @@ export default defineModule({
     {
       path: 'onboarding',
       title: 'Onboarding',
+      group: 'Directory',
       permission: 'employees:view',
       icon: ClipboardCheckIcon,
       load: () => import('./pages/OnboardingPage'),
@@ -74,6 +77,7 @@ export default defineModule({
     {
       path: 'request-leave',
       title: 'Request leave',
+      group: 'Self-service',
       icon: CalendarPlusIcon,
       load: () => import('./pages/RequestLeavePage'),
     },
@@ -81,12 +85,14 @@ export default defineModule({
       // Self-service: every read is a getMy* function scoped to the caller's own record.
       path: 'me',
       title: 'Me',
+      group: 'Self-service',
       icon: CircleUserIcon,
       load: () => import('./pages/MePage'),
     },
     {
       path: 'approvals',
       title: 'Leave approvals',
+      group: 'Time & Leave',
       permission: 'leave_requests:approve',
       icon: CalendarCheckIcon,
       load: () => import('./pages/LeaveApprovalsPage'),
@@ -94,6 +100,7 @@ export default defineModule({
     {
       path: 'time-clock',
       title: 'Time clock',
+      group: 'Time & Leave',
       permission: 'employees:view',
       icon: CalendarClockIcon,
       load: () => import('./pages/AttendancePage'),
@@ -101,6 +108,7 @@ export default defineModule({
     {
       path: 'teams',
       title: 'Teams',
+      group: 'Directory',
       permission: 'employees:view',
       icon: Building2Icon,
       load: () => import('./pages/TeamsPage'),
@@ -116,6 +124,7 @@ export default defineModule({
     {
       path: 'expiring',
       title: 'Coming up',
+      group: 'Records',
       permission: 'employeedocument:approve',
       icon: CalendarX2Icon,
       load: () => import('./pages/StaffDatesPage'),
@@ -123,22 +132,23 @@ export default defineModule({
     {
       path: 'settings',
       title: 'HR settings',
+      group: 'Setup',
       permission: 'employees:view',
       icon: SlidersHorizontalIcon,
       load: () => import('./pages/HrSettingsPage'),
     },
   ],
   entities: [
-    employeesSurface,
-    departmentsSurface,
-    employeeDocumentsSurface,
-    employmentContractsSurface,
-    leaveRequestsSurface,
-    leaveBalancesSurface,
-    leaveAdjustmentsSurface,
-    timeLogsSurface,
-    leaveTypesSurface,
-    attendanceSurface,
-    holidaysSurface,
+    { ...employeesSurface, group: 'Directory' },
+    { ...departmentsSurface, group: 'Directory' },
+    { ...employeeDocumentsSurface, group: 'Records' },
+    { ...employmentContractsSurface, group: 'Records' },
+    { ...leaveRequestsSurface, group: 'Time & Leave' },
+    { ...leaveBalancesSurface, group: 'Time & Leave' },
+    { ...leaveAdjustmentsSurface, group: 'Time & Leave' },
+    { ...timeLogsSurface, group: 'Time & Leave' },
+    { ...leaveTypesSurface, group: 'Setup' },
+    { ...attendanceSurface, group: 'Time & Leave' },
+    { ...holidaysSurface, group: 'Setup' },
   ],
 });

@@ -6,7 +6,6 @@ import (
 
 	"github.com/LinearBits/linear-erp/internal/adapters/repository/postgres"
 	salestypes "github.com/LinearBits/linear-erp/internal/modules/sales/types"
-	"github.com/LinearBits/linear-erp/internal/platform/authcore"
 )
 
 // AggregateSalesOrderMetrics returns scoped sales-order KPI counts/totals in one SQL pass.
@@ -17,7 +16,7 @@ func (r *PostgresRepository) AggregateSalesOrderMetrics(
 	ctx = r.ReadCtx(ctx)
 	out := &salestypes.DocumentListMetricsSnapshot{}
 	var amountsByCurrency []byte
-	q, args := postgres.AppendRecordScopeFilters(`
+	q, args := postgres.AppendDataScopeFilters(ctx, `
 		WITH currency_totals AS (
 		SELECT
 		  COALESCE(NULLIF(UPPER(raw_payload->>'currency'), ''),
@@ -34,7 +33,7 @@ func (r *PostgresRepository) AggregateSalesOrderMetrics(
 		  ), 0) AS total_amount
 		FROM sales_orders
 		WHERE tenant_id = $1 AND company_id = $2 AND deleted_at IS NULL
-	`, []any{tenantID, companyID}, "SalesOrder", authcore.ApplyDataScopeToFilters(ctx, "SalesOrder", nil))
+	`, []any{tenantID, companyID}, "SalesOrder")
 	q += `
 		GROUP BY 1
 		)
@@ -68,7 +67,7 @@ func (r *PostgresRepository) AggregateQuotationMetrics(
 	out := &salestypes.DocumentListMetricsSnapshot{}
 	var amountsByCurrency []byte
 	// A quotation keeps its currency in its own column.
-	q, args := postgres.AppendRecordScopeFilters(`
+	q, args := postgres.AppendDataScopeFilters(ctx, `
 		WITH currency_totals AS (
 		SELECT
 		  COALESCE(NULLIF(UPPER(BTRIM(currency)), ''), NULLIF(UPPER(raw_payload->>'currency'), ''),
@@ -85,7 +84,7 @@ func (r *PostgresRepository) AggregateQuotationMetrics(
 		  ), 0) AS total_amount
 		FROM quotations
 		WHERE tenant_id = $1 AND company_id = $2 AND deleted_at IS NULL
-	`, []any{tenantID, companyID}, "Quotation", authcore.ApplyDataScopeToFilters(ctx, "Quotation", nil))
+	`, []any{tenantID, companyID}, "Quotation")
 	q += `
 		GROUP BY 1
 		)

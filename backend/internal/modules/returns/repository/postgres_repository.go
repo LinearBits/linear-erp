@@ -6,7 +6,6 @@ import (
 
 	"github.com/LinearBits/linear-erp/internal/adapters/repository/postgres"
 	returnstypes "github.com/LinearBits/linear-erp/internal/modules/returns/types"
-	"github.com/LinearBits/linear-erp/internal/platform/authcore"
 	"github.com/LinearBits/linear-erp/internal/platform/db"
 )
 
@@ -21,11 +20,11 @@ func NewRepository(pool db.Pool) *postgresRepository {
 // scopedReturns opens a query with scoped_returns, the company's returns ($1
 // tenant, $2 company) the caller's roles reach.
 func scopedReturns(ctx context.Context, args []any) (string, []any) {
-	q, args := postgres.AppendRecordScopeFilters(`
+	q, args := postgres.AppendRoleRecordScopeFilters(ctx, `
 		WITH scoped_returns AS (
 			SELECT * FROM returns
 			WHERE tenant_id = $1 AND company_id = $2 AND deleted_at IS NULL`,
-		args, "Return", authcore.RoleRecordFilters(ctx, "Return", nil))
+		args, "Return")
 	return q + ")", args
 }
 

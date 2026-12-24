@@ -11,7 +11,6 @@ import (
 	"github.com/LinearBits/linear-erp/internal/pkg/conv"
 	"github.com/LinearBits/linear-erp/internal/pkg/defaultimage"
 	"github.com/LinearBits/linear-erp/internal/pkg/financesettings"
-	platformauth "github.com/LinearBits/linear-erp/internal/platform/authcore"
 	"github.com/LinearBits/linear-erp/internal/platform/countrydefaults"
 	"github.com/LinearBits/linear-erp/internal/platform/crud"
 	"github.com/LinearBits/linear-erp/internal/platform/db"
@@ -26,6 +25,10 @@ import (
 // newCompanyService is the Company CRUD service. provision, when set, runs in
 // the create transaction and sets the new company up (see provisionCompany).
 func newCompanyService(deps pluginkit.ServiceDeps, provision crud.Hook) *crud.CompositeService {
+	var authz plugincaps.AuthorizationPort
+	if deps.Registry != nil {
+		authz = pluginkit.AuthorizationFromRegistry(deps.Registry)
+	}
 	cfg := crud.EntityConfigFor("Company", "system")
 	cfg.AfterCreate = func(ctx context.Context, data map[string]any) error {
 		if data["is_active"] != false {
@@ -62,7 +65,7 @@ func newCompanyService(deps pluginkit.ServiceDeps, provision crud.Hook) *crud.Co
 			} else if err := admitReactivatedCompany(ctx, deps, id); err != nil {
 				return err
 			}
-			invalidateCompanyAccessAfterCommit(ctx)
+			invalidateCompanyAccessAfterCommit(ctx, authz)
 		}
 		return refuseCurrencyChangeAfterPosting(ctx, deps.CRUD, id, data)
 	}
@@ -73,7 +76,7 @@ func newCompanyService(deps pluginkit.ServiceDeps, provision crud.Hook) *crud.Co
 		if err := refuseClosingCompanyInUse(ctx, deps.CRUD, id); err != nil {
 			return err
 		}
-		invalidateCompanyAccessAfterCommit(ctx)
+		invalidateCompanyAccessAfterCommit(ctx, authz)
 		return nil
 	}
 	// Archive and restore skip NormalizeUpdate; this runs in their transaction,
@@ -92,7 +95,7 @@ func newCompanyService(deps pluginkit.ServiceDeps, provision crud.Hook) *crud.Co
 				return err
 			}
 		}
-		invalidateCompanyAccessAfterCommit(ctx)
+		invalidateCompanyAccessAfterCommit(ctx, authz)
 		return nil
 	}
 	return crud.NewCompositeServiceFromDeps(cfg, deps)
@@ -194,8 +197,8 @@ func refuseClosingCompanyInUse(ctx context.Context, repo plugincaps.CRUDPort, id
 // invalidateCompanyAccessAfterCommit drops every replica's cached company
 // access decisions once the company's new state is visible, so members stop
 // (or resume) working in it at once rather than after the cache TTL.
-func invalidateCompanyAccessAfterCommit(ctx context.Context) {
-	publish := func(ctx context.Context) { platformauth.PublishRBACPolicyInvalidation(ctx, "") }
+func invalidateCompanyAccessAfterCommit(ctx context.Context, authz plugincaps.AuthorizationPort) {
+	publish := func(ctx context.Context) { plugincaps.PublishRBACPolicyInvalidation(ctx, authz, "") }
 	if db.AfterCommit(ctx, func() { publish(db.ContextWithTx(ctx, nil)) }) {
 		return
 	}

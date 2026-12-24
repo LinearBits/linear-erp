@@ -65,6 +65,14 @@ export function DeliveryAddress({
   };
   return (
     <div className="flex flex-col gap-1.5">
+      {warehouses.error && (
+        <div role="status" className="flex items-center gap-2 text-xs text-danger">
+          <span>Could not load warehouses.</span>
+          <Btn type="button" size="xs" variant="quiet" onClick={() => warehouses.reload()}>
+            Retry
+          </Btn>
+        </div>
+      )}
       {choices.length > 0 && (
         <div
           role="group"

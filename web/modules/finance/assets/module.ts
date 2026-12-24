@@ -201,6 +201,7 @@ export default defineModule({
       titleField: 'name',
       defaultSort: 'name',
       searchFields: ['name', 'category_code'],
+      statusTabs: ['active', 'inactive', 'archived'],
       allowCreate: true,
       allowEdit: true,
       allowDelete: true,

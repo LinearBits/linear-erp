@@ -46,7 +46,7 @@ func (s *DefaultService) approveTillAction(ctx context.Context, token, tenantID,
 		return approval.Claims{}, policy.refuse(approval.RefusalMessage(err))
 	}
 	limits, err := plugincaps.RoleLimitsForUser(ctx, s.auth, plugincaps.AuthorizeRequest{
-		UserID: claims.ApproverUserID, TenantID: tenantID, CompanyID: companyID,
+		UserID: claims.AuthorityUserID(), TenantID: tenantID, CompanyID: companyID,
 		Action: policy.action, Resource: policy.resource,
 	})
 	if err != nil {

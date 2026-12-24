@@ -6,7 +6,6 @@ import (
 	"strings"
 
 	invtypes "github.com/LinearBits/linear-erp/internal/modules/invitations/types"
-	"github.com/LinearBits/linear-erp/internal/platform/authcore"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/logging"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
@@ -78,8 +77,8 @@ func InviterMayStillGrant(
 // invite with themselves. An invitation for an unranked role (an old default
 // such as "member") can never be accepted, so anyone allowed to revoke may
 // clear it.
-func authorizeRevoke(ctx context.Context, inv *invtypes.Invitation) error {
-	caller := authcore.AuthorityRole(ctx, "invitation", authcore.ActionDelete)
+func authorizeRevoke(ctx context.Context, auth plugincaps.AuthorizationPort, inv *invtypes.Invitation) error {
+	caller := plugincaps.AuthorityRole(ctx, auth, "invitation", plugincaps.ActionDelete)
 	for _, role := range inv.GivenRoles() {
 		if rolelevel.AssignmentLevel(role.RoleType) < 999 && !rolelevel.CanAssign(caller, role.RoleType) {
 			return apperr.Forbidden("cannot revoke an invitation for a role at or above your own")

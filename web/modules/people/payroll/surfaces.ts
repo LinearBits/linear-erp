@@ -69,6 +69,7 @@ export const payslipsSurface = defineEntitySurface({
   titleField: 'employee_name',
   defaultSort: '-period_end',
   searchFields: ['employee_name'],
+  statusTabs: ['draft', 'finalized', 'paid', 'cancelled'],
   actions: PAYSLIP_ACTIONS,
   fields: [
     { key: 'employee_name', label: 'Employee', type: 'text', column: true },
@@ -218,6 +219,7 @@ export const paidDaysSurface = defineEntitySurface({
   resource: 'payroll_runs',
   titleField: 'paid_day',
   defaultSort: '-paid_day',
+  statusTabs: ['paid', 'recovered'],
   allowCreate: false,
   allowEdit: false,
   allowDelete: false,

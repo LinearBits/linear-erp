@@ -1,7 +1,6 @@
-package collaboration
+package service
 
 import (
-	"github.com/LinearBits/linear-erp/internal/modules/collaboration/service"
 	"github.com/LinearBits/linear-erp/internal/platform/functions"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
 )
@@ -11,7 +10,7 @@ import (
 // comment:create (as posting does), the task assignee picker task:assign (as
 // assigning does). Both return the same people, so a mention or an assignee
 // picked from either is someone the save accepts.
-func RegisterFunctions(registry *functions.Registry, members *service.MemberDirectory) {
+func RegisterFunctions(registry *functions.Registry, members *MemberDirectory) {
 	functions.RegisterTyped(registry, "listMentionableMembers", members.Lookup,
 		functions.WithPermission("comment", plugincaps.ActionCreate),
 		functions.WithReadOnly(),

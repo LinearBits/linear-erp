@@ -133,6 +133,7 @@ export default defineModule({
       titleField: 'name',
       defaultSort: 'name',
       searchFields: ['tier_code', 'name'],
+      statusTabs: ['active', 'inactive'],
       allowCreate: true,
       allowEdit: true,
       fields: [

@@ -63,6 +63,7 @@ export default defineModule({
     {
       path: 'sell',
       title: 'Sell',
+      group: 'Floor & Till',
       permission: 'sale:create',
       icon: ShoppingCartIcon,
       backendModules: ['sales'],
@@ -71,6 +72,7 @@ export default defineModule({
     {
       path: 'tills',
       title: 'Open tills',
+      group: 'Floor & Till',
       permission: 'cashier_sessions:view',
       icon: WalletIcon,
       load: () => import('./pages/TillsPage'),
@@ -78,6 +80,7 @@ export default defineModule({
     {
       path: 'live',
       title: 'Live tills',
+      group: 'Floor & Till',
       permission: 'cashier_sessions:view',
       icon: MonitorIcon,
       load: () => import('./pages/LiveTillsPage'),
@@ -85,6 +88,7 @@ export default defineModule({
     {
       path: 'approvals',
       title: 'Till approvals',
+      group: 'Floor & Till',
       permission: 'pos:approve',
       icon: ShieldCheckIcon,
       load: () => import('./pages/TillApprovalsPage'),
@@ -92,6 +96,7 @@ export default defineModule({
     {
       path: 'customer-display',
       title: 'Customer display',
+      group: 'Floor & Till',
       permission: 'pos:access',
       icon: TabletIcon,
       load: () => import('./pages/CustomerDisplayPage'),
@@ -99,6 +104,7 @@ export default defineModule({
     {
       path: 'sales',
       title: 'Sales',
+      group: 'Close & Reports',
       permission: 'sales:view',
       icon: ReceiptIcon,
       backendModules: ['sales'],
@@ -107,6 +113,7 @@ export default defineModule({
     {
       path: 'end-of-day',
       title: 'End of day',
+      group: 'Close & Reports',
       permission: 'end_of_day_reports:view',
       icon: CalendarCheckIcon,
       load: () => import('./pages/EndOfDayPage'),
@@ -114,6 +121,7 @@ export default defineModule({
     {
       path: 'reconciliation',
       title: 'Reconciliation history',
+      group: 'Close & Reports',
       permission: 'end_of_day_snapshots:view',
       icon: ScaleIcon,
       load: () => import('./pages/ReconciliationPage'),
@@ -121,6 +129,7 @@ export default defineModule({
     {
       path: 'tips',
       title: 'Tips report',
+      group: 'Close & Reports',
       permission: 'tip_entries:view',
       icon: CoinsIcon,
       backendModules: ['tips'],
@@ -129,6 +138,7 @@ export default defineModule({
     {
       path: 'receipt-preview',
       title: 'Receipt preview',
+      group: 'Setup',
       permission: 'receipt_templates:view',
       icon: ReceiptTextIcon,
       backendModules: ['sales'],
@@ -137,6 +147,7 @@ export default defineModule({
     {
       path: 'staff',
       title: 'Till staff',
+      group: 'Setup',
       permission: 'pos:manage',
       icon: UsersIcon,
       load: () => import('./pages/TillStaffPage'),
@@ -144,6 +155,7 @@ export default defineModule({
     {
       path: 'devices',
       title: 'Device pairing',
+      group: 'Setup',
       permission: 'pos:manage',
       icon: MonitorSmartphoneIcon,
       backendModules: ['pos_session'],
@@ -152,6 +164,7 @@ export default defineModule({
     {
       path: 'kds',
       title: 'Kitchen display',
+      group: 'Channels',
       permission: 'pos:access',
       icon: ChefHatIcon,
       load: () => import('./pages/KdsPage'),
@@ -159,23 +172,24 @@ export default defineModule({
     {
       path: 'online-ordering',
       title: 'Online ordering',
+      group: 'Channels',
       permission: 'pos:configure',
       icon: ShoppingBagIcon,
       load: () => import('./pages/OnlineOrderingPage'),
     },
   ],
   entities: [
-    sessionsSurface,
-    cashMovementsSurface,
-    cashierLedgerSurface,
-    parkedOrdersSurface,
-    registersSurface,
-    terminalConfigsSurface,
-    cashReasonsSurface,
-    modifierGroupsSurface,
-    modifierOptionsSurface,
-    receiptTemplatesSurface,
-    saleItemsSurface,
-    salePromotionClaimsSurface,
+    { ...sessionsSurface, group: 'Floor & Till' },
+    { ...cashMovementsSurface, group: 'Floor & Till' },
+    { ...cashierLedgerSurface, group: 'Close & Reports' },
+    { ...parkedOrdersSurface, group: 'Floor & Till' },
+    { ...registersSurface, group: 'Setup' },
+    { ...terminalConfigsSurface, group: 'Setup' },
+    { ...cashReasonsSurface, group: 'Setup' },
+    { ...modifierGroupsSurface, group: 'Setup' },
+    { ...modifierOptionsSurface, group: 'Setup' },
+    { ...receiptTemplatesSurface, group: 'Setup' },
+    { ...saleItemsSurface, group: 'Close & Reports' },
+    { ...salePromotionClaimsSurface, group: 'Close & Reports' },
   ],
 });

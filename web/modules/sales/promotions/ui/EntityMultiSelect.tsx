@@ -36,12 +36,7 @@ export function EntityMultiSelect({
     sorted.length ? `refs:promotions-targets:${entity}:${sorted.join(',')}` : null,
     async (signal) => {
       const map = new Map<string, string>();
-      for (const record of await fetchEntitiesById(
-        entity,
-        sorted,
-        signal,
-        labelFields(entity),
-      ).catch(() => [])) {
+      for (const record of await fetchEntitiesById(entity, sorted, signal, labelFields(entity))) {
         if (typeof record.id === 'string') map.set(record.id, pickRecordLabel(record));
       }
       return map as ReadonlyMap<string, string>;
@@ -81,6 +76,21 @@ export function EntityMultiSelect({
         </ul>
       ) : (
         <p className={cn(chromeText.xs, 'text-ink3')}>{`No ${label.toLowerCase()} chosen yet.`}</p>
+      )}
+      {names.error && (
+        <div className="flex flex-wrap items-center gap-2" role="status">
+          <span className={cn(chromeText.xs, 'text-ink3')}>
+            {`Could not load ${label.toLowerCase()} names; showing IDs.`}
+          </span>
+          <button
+            tabIndex={0}
+            type="button"
+            onClick={names.reload}
+            className={cn(chromeText.xs, focusRing, 'rounded font-medium text-accent underline')}
+          >
+            Retry
+          </button>
+        </div>
       )}
       {!disabled && (
         <RefPicker

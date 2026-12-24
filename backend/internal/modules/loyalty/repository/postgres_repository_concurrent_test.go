@@ -102,6 +102,20 @@ func (r *memRepository) AwardAtomic(_ context.Context, tenantID, companyID, cust
 	return existing.ID, existing.TotalPoints, nil
 }
 
+func (r *memRepository) RestoreAtomic(_ context.Context, tenantID, companyID, customerID string, points float64) (string, float64, error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	k := key(tenantID, companyID, customerID)
+	existing, ok := r.accounts[k]
+	if !ok {
+		return "", 0, types.ErrRedeemNotApplied
+	}
+	existing.TotalPoints += points
+	existing.TotalEarned += points
+	existing.UpdatedAt = time.Now().UTC()
+	return existing.ID, existing.TotalPoints, nil
+}
+
 func (r *memRepository) RedeemAtomic(_ context.Context, tenantID, companyID, customerID string, points float64) (string, float64, error) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
@@ -137,15 +151,19 @@ func (r *memRepository) FindLedgerByReference(_ context.Context, tenantID, compa
 	return nil, nil
 }
 
-func (r *memRepository) SumSalePoints(_ context.Context, tenantID, companyID, customerID, saleID string) (float64, float64, error) {
+func (r *memRepository) SumSalePoints(ctx context.Context, tenantID, companyID, customerID, saleID string) (float64, float64, error) {
+	return r.SumDocumentPoints(ctx, tenantID, companyID, customerID, "SALE", saleID)
+}
+
+func (r *memRepository) SumDocumentPoints(_ context.Context, tenantID, companyID, customerID, refType, refID string) (float64, float64, error) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	var earned, redeemed float64
 	for _, l := range r.ledgers {
-		if l.TenantID != tenantID || l.CompanyID != companyID || l.CustomerID != customerID || l.ReferenceID != saleID {
+		if l.TenantID != tenantID || l.CompanyID != companyID || l.CustomerID != customerID || l.ReferenceID != refID {
 			continue
 		}
-		if l.ReferenceType != "sale" && l.ReferenceType != "SALE" {
+		if !strings.EqualFold(l.ReferenceType, refType) {
 			continue
 		}
 		points := l.Points

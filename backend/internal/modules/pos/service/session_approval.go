@@ -95,17 +95,18 @@ func (s *DefaultService) verifySessionApproval(ctx context.Context, token, cashi
 		return "", apperr.Forbidden(approval.RefusalMessage(err))
 	}
 	approver := strings.TrimSpace(claims.ApproverUserID)
+	authority := claims.AuthorityUserID()
 	cashierUser, err := s.employeeUserID(ctx, cashierID)
 	if err != nil {
 		return "", err
 	}
-	if cashierUser != "" && approver == cashierUser {
+	if cashierUser != "" && (approver == cashierUser || authority == cashierUser) {
 		return "", apperr.Forbidden("the session's cashier cannot approve their own session")
 	}
 	allowed := false
 	for _, action := range []string{posSessionApproveAction, posSessionManageAction} {
 		if s.authz.Authorize(ctx, plugincaps.AuthorizeRequest{
-			UserID:    claims.ApproverUserID,
+			UserID:    authority,
 			TenantID:  scope.TenantID,
 			CompanyID: scope.CompanyID,
 			Action:    action,

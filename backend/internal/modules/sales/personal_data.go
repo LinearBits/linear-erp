@@ -33,13 +33,13 @@ var personalData = []pluginkit.PersonalTable{
 	{
 		Table: "quotations", Of: pluginkit.PersonCustomer, Label: "Quotations",
 		Names:    []string{"customer_name"},
-		Clear:    []string{"notes"},
+		Clear:    []string{"notes", "custom_fields"},
 		Internal: []string{"sales_rep_id"},
 	},
 	{
 		Table: "returns", Of: pluginkit.PersonCustomer, Label: "Returns",
 		Names:    []string{"customer_name"},
-		Clear:    []string{"notes"},
+		Clear:    []string{"notes", "custom_fields"},
 		Internal: []string{"cashier_name", "cashier_id"},
 	},
 	{
@@ -62,7 +62,7 @@ var personalData = []pluginkit.PersonalTable{
 	{
 		Table: "sales_deliveries", Of: pluginkit.PersonCustomer, Label: "Deliveries",
 		Names: []string{"customer_name"},
-		Clear: []string{"ship_to", "notes", "received_by", "cancel_reason"},
+		Clear: []string{"ship_to", "notes", "received_by", "cancel_reason", "custom_fields"},
 	},
 	{
 		Table: "invoice_emails", Of: pluginkit.PersonCustomer, Label: "Invoices sent by email",

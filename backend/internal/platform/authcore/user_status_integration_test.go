@@ -1,6 +1,6 @@
 //go:build integration
 
-package authcore
+package authcore_test
 
 import (
 	"context"
@@ -9,6 +9,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"github.com/LinearBits/linear-erp/internal/platform/authcore"
 	"github.com/LinearBits/linear-erp/internal/testutil"
 )
 
@@ -37,10 +38,10 @@ func TestUserStatusChecker(t *testing.T) {
 		_, _ = admin.Exec(bg, `DELETE FROM tenants WHERE id = ANY($1)`, []string{tenantID, otherTenant})
 	})
 
-	checker := NewDBUserStatusChecker(NewPoolDBTX(testutil.OpenIntegrationRLSDBPool(t, ctx)))
+	checker := authcore.NewDBUserStatusChecker(authcore.NewPoolDBTX(testutil.OpenIntegrationRLSDBPool(t, ctx)))
 	check := func(user, tenantID string) bool {
 		t.Helper()
-		userStatusDecisionCache = newUserStatusCache()
+		authcore.ResetUserStatusCache()
 		active, err := checker.IsUserActive(ctx, user, tenantID)
 		if err != nil {
 			t.Fatal(err)

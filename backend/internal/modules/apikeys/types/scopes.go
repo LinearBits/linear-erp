@@ -4,11 +4,11 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/LinearBits/linear-erp/internal/platform/authcore"
+	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
 )
 
 // The scopes that cover several kinds of record at once. A key can also be
-// given one kind at a time (authcore.APIKeyAreas).
+// given one kind at a time (plugincaps.APIKeyAreas).
 const (
 	ScopeReadInventory  = "read:inventory"
 	ScopeWriteInventory = "write:inventory"
@@ -45,7 +45,7 @@ type Scope struct {
 	// Permissions are the resource/action pairs its creator must hold.
 	Permissions [][2]string
 	// Whole is set for a scope over one kind of record: its creator must reach
-	// all of those records and every field (authcore.AreaBeyondCreator).
+	// all of those records and every field (plugincaps.AreaBeyondCreator).
 	Whole bool
 }
 
@@ -56,7 +56,7 @@ func ReadScope(scope string) (Scope, bool) {
 		return Scope{Permissions: [][2]string{perm}}, true
 	}
 	verb, resource, _ := strings.Cut(scope, ":")
-	area, ok := authcore.APIKeyAreaOf(resource)
+	area, ok := plugincaps.APIKeyAreaOf(resource)
 	if !ok || (verb != "read" && (verb != "write" || !area.Writes())) {
 		return Scope{}, false
 	}

@@ -206,6 +206,21 @@ func TestLayawayOfASetThatChanged(t *testing.T) {
 	collected("collected after all")
 }
 
+// A layaway whose bundle (or a component of it) was archived after being set
+// aside must still be collectable so the held stock leaves cleanly.
+func TestLayawayOfArchivedBundleStillCollects(t *testing.T) {
+	f := newLayawayFixture(t, "ArchivedSet")
+	cup, tray := f.product("cup", 2, 20, nil), f.product("tray", 5, 10, nil)
+	set := f.create("Product", m{"name": "archived tea set", "sku": "ASET", "product_type": "bundle", "price": 40})
+	f.madeOf(set, map[string]float64{cup: 2, tray: 1})
+	order := f.setAside("set aside", m{"lines": []any{m{"product_id": set, "quantity": 2}}, "total": 80, "amount": 80})
+	f.wantStock("held", cup, 20, 4)
+	f.exec(`UPDATE products SET archived = true WHERE id IN ($1, $2)`, set, tray)
+	f.cashierTill.run("collected", "collectLayaway", f.atTill(order, nil))
+	f.wantStock("released", cup, 16, 0)
+	f.wantStock("released", tray, 8, 0)
+}
+
 // Goods set aside stay where they are while others are moved to another shop or
 // counted, and whoever needs them is told why. Any till of the shop hands them
 // over from the warehouse they wait in.

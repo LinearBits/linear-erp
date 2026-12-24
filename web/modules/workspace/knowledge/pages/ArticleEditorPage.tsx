@@ -21,7 +21,11 @@ import { useViewMode } from '@erp/hooks/useScreenPref';
 import { ErpFormError, focusFirstInvalid } from '@erp/components/ErpFormError';
 import { ErpPage } from '@erp/components/ErpPage';
 import { useFocusRescue } from '@erp/components/focusRescue';
+import { ArchivedRibbon } from '@erp/components/ArchivedRibbon';
+import { AttachmentsPanel } from '@erp/components/AttachmentsPanel';
 import { LoadFailed } from '@erp/components/HubParts';
+import { usePageKeys } from '@erp/components/pageKeys';
+import { RefreshButton } from '@erp/components/RefreshButton';
 import { ErpColumns, ErpStack, SplitView } from '@erp/components/PageKit';
 import { useUnsavedChanges } from '@erp/components/UnsavedChanges';
 import { articleBlocks } from '../articleText';
@@ -95,16 +99,32 @@ export default function ArticleEditorPage() {
     );
   }
   // A new id starts a fresh editor with that article's text.
-  return <ArticleEditor key={id || 'new'} id={id} record={article.data} />;
+  return (
+    <ArticleEditor
+      key={id || 'new'}
+      id={id}
+      record={article.data}
+      reloading={article.loading}
+      updatedAt={article.updatedAt}
+      onReload={article.reload}
+    />
+  );
 }
 
 function ArticleEditor({
   id,
   record,
+  reloading,
+  updatedAt,
+  onReload,
 }: {
   readonly id: string;
   readonly record: ErpRecord | undefined;
+  readonly reloading: boolean;
+  readonly updatedAt: number | null | undefined;
+  readonly onReload: () => void;
 }) {
+  usePageKeys({ r: { run: onReload, label: 'Refresh article' } }, Boolean(id));
   const navigate = useNavigate();
   const location = useLocation();
   const toast = useToast();
@@ -320,6 +340,7 @@ function ArticleEditor({
       description="Write in Markdown or with the block buttons; the preview shows it the way readers will. Each save keeps the text it replaces."
       actions={
         <>
+          {id && <RefreshButton loading={reloading} onClick={onReload} updatedAt={updatedAt} />}
           {id && (
             <Btn
               variant={showHistory ? 'primary' : 'ghost'}
@@ -346,6 +367,7 @@ function ArticleEditor({
       }
     >
       <ErpStack onKeyDown={onKeyDown}>
+        <ArchivedRibbon record={record} statusField="approval_status" />
         <ArticleStatusBar
           backTo={backTo}
           backLabel={id ? 'Review and publishing' : 'All articles'}
@@ -384,6 +406,7 @@ function ArticleEditor({
         ) : (
           workspace
         )}
+        {id && <AttachmentsPanel entity="Document" recordId={id} />}
       </ErpStack>
       {prompt}
     </ErpPage>

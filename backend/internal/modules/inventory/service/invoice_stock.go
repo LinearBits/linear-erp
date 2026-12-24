@@ -300,7 +300,8 @@ func (s *DefaultService) IssueInvoiceStock(ctx context.Context, invoice map[stri
 			if err != nil {
 				return err
 			}
-			lines, err := s.stockedInvoiceLines(txCtx, scope.CompanyID, parsed, false)
+			allowArchived := len(kept) > 0 || orderID != ""
+			lines, err := s.stockedInvoiceLines(txCtx, scope.CompanyID, parsed, allowArchived)
 			if err != nil {
 				return err
 			}

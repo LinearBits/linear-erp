@@ -62,6 +62,9 @@ type Repository interface {
 	// caller creates a missing account; concurrent increments remain atomic.
 	// It returns ErrRedeemNotApplied when no active account matched.
 	AwardAtomic(ctx context.Context, tenantID, companyID, customerID, newAccountID string, points float64) (accountID string, newBalance float64, err error)
+	// RestoreAtomic credits back points previously deducted (e.g. a voided
+	// credit note) on any unarchived, non-voided account regardless of status.
+	RestoreAtomic(ctx context.Context, tenantID, companyID, customerID string, points float64) (accountID string, newBalance float64, err error)
 	AddLedgerEntry(ctx context.Context, entry *LoyaltyLedger) error
 	// FindLedgerByReference returns an existing ledger entry for the given
 	// (tenant, company, customer, transaction type, reference) tuple, or nil if none
@@ -71,6 +74,9 @@ type Repository interface {
 	// SumSalePoints totals the EARN and REDEEM points recorded for a sale
 	// (reference_type "sale" in any case). Both results are positive.
 	SumSalePoints(ctx context.Context, tenantID, companyID, customerID, saleID string) (earned, redeemed float64, err error)
+	// SumDocumentPoints totals the EARN and REDEEM points recorded for any
+	// reference document (reference_type matched case-insensitively).
+	SumDocumentPoints(ctx context.Context, tenantID, companyID, customerID, referenceType, referenceID string) (earned, redeemed float64, err error)
 	// ReverseAtomic takes earned points back and returns redeemed points to
 	// the account in one UPDATE; the balance never drops below zero. Returns
 	// ErrRedeemNotApplied when the customer has no active account.
@@ -95,11 +101,20 @@ type Service interface {
 	// ReverseSale undoes a voided sale's earn and redemption and records a VOID
 	// ledger row that also stops a late earn for the sale. Idempotent.
 	ReverseSale(ctx context.Context, tenantID, customerID, saleID string) error
+	// ReverseDocument undoes a voided document's (e.g. invoice) earn and
+	// redemption and records a VOID ledger row. Idempotent.
+	ReverseDocument(ctx context.Context, tenantID, customerID, referenceType, referenceID, reason string) error
 	// ReverseReturn takes back the sale's earned points in proportion to
 	// returnedShare (returned value / sale value) and, when restoreRedeemed,
 	// gives back the same share of the points the sale redeemed. Idempotent
 	// per return.
 	ReverseReturn(ctx context.Context, tenantID, customerID, saleID, returnID string, returnedShare float64, restoreRedeemed bool) error
+	// ReverseDocumentReturn takes back a document's earned points for a return
+	// or credit note. Idempotent per returnRefType/returnID.
+	ReverseDocumentReturn(ctx context.Context, tenantID, customerID, documentRefType, documentID, returnRefType, returnID string, returnedShare float64, restoreRedeemed bool) error
+	// RestoreVoidedCreditNotePoints restores earned points taken back by a
+	// credit note that was later voided or cancelled. Idempotent per creditNoteID.
+	RestoreVoidedCreditNotePoints(ctx context.Context, tenantID, customerID, invoiceID, creditNoteID string) error
 	// RestoreReturnPoints gives back points the sale redeemed as a tender for
 	// a return refunding that portion as points; never counts as earned.
 	RestoreReturnPoints(ctx context.Context, tenantID, customerID, saleID, returnID string, points float64) (float64, error)

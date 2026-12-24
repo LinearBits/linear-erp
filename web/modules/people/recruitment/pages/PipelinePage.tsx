@@ -216,6 +216,13 @@ export default function PipelinePage() {
                   ))}
                 </select>
               </label>
+              {postings.error && (
+                <RefreshButton
+                  label="Retry openings"
+                  loading={postings.loading}
+                  onClick={postings.reload}
+                />
+              )}
               <SearchField
                 className="w-full sm:w-60"
                 value={query}

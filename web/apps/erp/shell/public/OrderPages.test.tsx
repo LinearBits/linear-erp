@@ -276,6 +276,70 @@ describe('the ordering page', () => {
     expect(screen.getByRole('button', { name: /^Burger/ })).toHaveProperty('disabled', true);
   });
 
+  it('holds back submission until Turnstile passes when configured', async () => {
+    api.fetchOrderPage.mockResolvedValue({ ...page, turnstile_site_key: 'site-key-123' });
+    open('/erp/order/abcdefghijkl');
+    await orderBurger();
+    expect(await screen.findByTestId('online-order-turnstile')).toBeTruthy();
+    expect(await screen.findByRole('button', { name: 'Send the order · $130.00' })).toHaveProperty(
+      'disabled',
+      true,
+    );
+  });
+
+  it('shows a retryable error when Turnstile script fails to load and forwards token when verified', async () => {
+    api.fetchOrderPage.mockResolvedValue({ ...page, turnstile_site_key: 'site-key-123' });
+    open('/erp/order/abcdefghijkl');
+    await orderBurger();
+    const script = document.querySelector<HTMLScriptElement>(
+      'script[src^="https://challenges.cloudflare.com/turnstile"]',
+    );
+    expect(script).toBeTruthy();
+    act(() => {
+      script?.dispatchEvent(new Event('error'));
+    });
+    expect(await screen.findByRole('alert')).toBeTruthy();
+    expect(
+      document.querySelector('script[src^="https://challenges.cloudflare.com/turnstile"]'),
+    ).toBeNull();
+
+    // Retry re-appends the script; simulate Turnstile completing verification.
+    let savedCallback: ((token: string) => void) | undefined;
+    let savedExpired: (() => void) | undefined;
+    (window as { turnstile?: unknown }).turnstile = {
+      render: (
+        _el: HTMLElement,
+        opts: { callback?: (t: string) => void; 'expired-callback'?: () => void },
+      ) => {
+        savedCallback = opts.callback;
+        savedExpired = opts['expired-callback'];
+        return 'widget-1';
+      },
+      reset: () => {},
+      remove: () => {},
+    };
+    try {
+      fireEvent.click(screen.getByRole('button', { name: 'Retry verification' }));
+      act(() => savedCallback?.('tok-verified-1'));
+      const sendBtn = await screen.findByRole('button', { name: 'Send the order · $130.00' });
+      expect(sendBtn).toHaveProperty('disabled', false);
+      act(() => savedExpired?.());
+      expect(sendBtn).toHaveProperty('disabled', true);
+      act(() => savedCallback?.('tok-verified-2'));
+      fireEvent.change(screen.getByLabelText(/^Name/), { target: { value: 'Sam' } });
+      fireEvent.change(screen.getByLabelText(/^Phone/), { target: { value: '555-0100' } });
+      fireEvent.click(sendBtn);
+      await waitFor(() =>
+        expect(api.sendOrder).toHaveBeenCalledWith(
+          'abcdefghijkl',
+          expect.objectContaining({ turnstile_token: 'tok-verified-2' }),
+        ),
+      );
+    } finally {
+      delete (window as { turnstile?: unknown }).turnstile;
+    }
+  });
+
   it('marks what is sold out, and says when the page is gone', async () => {
     open('/erp/order/abcdefghijkl');
     expect(await screen.findByRole('button', { name: /^Fish/ })).toHaveProperty('disabled', true);
