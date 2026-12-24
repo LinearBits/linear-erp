@@ -3,7 +3,7 @@ import { countOf, formatQuantity } from '@erp/kit/format';
 import { plural } from '@/lib/utils/plural';
 import { ErpFormError } from '@erp/components/ErpFormError';
 import { ErpStack } from '@erp/components/PageKit';
-import { Sheet } from '@erp/components/Sheet';
+import { Sheet, SheetCancel } from '@erp/components/Sheet';
 import { sumHours, type QueuedSheet } from '../lib/approvals';
 import { hoursLabel } from '../lib/format';
 
@@ -39,7 +39,9 @@ export function ApprovalDecisionSheet({
   return (
     <Sheet
       open={pending !== null}
-      onClose={busy ? () => undefined : onCancel}
+      onClose={onCancel}
+      dirty={rejecting && reason.trim() !== ''}
+      busy={busy}
       title={pending?.kind === 'bulk' ? 'Approve these timesheets?' : 'Send the timesheet back?'}
       subtitle={
         pending?.kind === 'reject'
@@ -50,9 +52,7 @@ export function ApprovalDecisionSheet({
       }
       footer={
         <>
-          <Btn variant="quiet" disabled={busy} onClick={onCancel}>
-            Cancel
-          </Btn>
+          <SheetCancel />
           <Btn
             variant={rejecting ? 'danger' : 'primary'}
             disabled={rejecting && !reason.trim()}

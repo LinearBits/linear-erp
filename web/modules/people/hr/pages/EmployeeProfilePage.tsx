@@ -28,7 +28,7 @@ import { RecordActions, RecordTab, useRecordTabs } from '@erp/components/RecordE
 import { Segments } from '@erp/components/Segments';
 import { StatTile } from '@erp/components/charts/StatParts';
 import { KpiStrip, KpiStripSkeleton, SeeAll } from '@erp/components/CommerceBlocks';
-import { LoadFailed } from '@erp/components/HubParts';
+import { RecordLoadFailed } from '@erp/components/RecordLoadFailed';
 import { PanelBoundary } from '@erp/components/PanelBoundary';
 import { ErasedNotice, isErased, PrivacyRequestLink } from '@erp/components/PersonPrivacy';
 import { useBackendModuleOn } from '@erp/components/ErpRegistry';
@@ -272,10 +272,10 @@ function Profile({ id }: { readonly id: string }) {
       }
     >
       {employee.error && !record ? (
-        <LoadFailed
-          title="Could not load this employee."
-          error={employee.error}
-          onRetry={employee.reload}
+        <RecordLoadFailed
+          noun="employee"
+          record={employee}
+          back={{ to: erpModulePath('hr', 'employees'), label: 'All employees' }}
         />
       ) : !record ? (
         <ErpStack role="status" aria-label="Loading the employee">

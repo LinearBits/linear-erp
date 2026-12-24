@@ -14,12 +14,13 @@ import { formatDateTime } from '@erp/kit/format';
 import type { ErpRecord } from '@erp/kit/entity';
 import { useErpResource } from '@erp-platform/api/useErpResource';
 import { useErpCan } from '@erp/hooks/useErpSession';
+import { useEdited } from '@erp/hooks/useEdited';
 import { ErpFormError } from '@erp/components/ErpFormError';
 import { LoadFailed } from '@erp/components/HubParts';
 import { ErpSection } from '@erp/components/PageKit';
 import { isErased } from '@erp/components/PersonPrivacy';
 import { Segments } from '@erp/components/Segments';
-import { Sheet } from '@erp/components/Sheet';
+import { Sheet, SheetCancel } from '@erp/components/Sheet';
 import {
   CONSENT_SOURCES,
   consentGiven,
@@ -160,6 +161,7 @@ function ConsentSheet({
     consentGiven(record, 'consent_marketing') ? 'no' : 'yes',
   );
   const [source, setSource] = useState<string>(CONSENT_SOURCES[0].value);
+  const dirty = useEdited(kind, answer, source);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -181,14 +183,14 @@ function ConsentSheet({
   return (
     <Sheet
       open
-      onClose={busy ? () => undefined : onClose}
+      onClose={onClose}
+      dirty={dirty}
+      busy={busy}
       title="Record an answer"
       subtitle="Kept with today’s date and your name."
       footer={
         <>
-          <Btn variant="quiet" disabled={busy} onClick={onClose}>
-            Cancel
-          </Btn>
+          <SheetCancel />
           <Btn type="submit" form={formId} variant="primary" loading={busy}>
             Record
           </Btn>

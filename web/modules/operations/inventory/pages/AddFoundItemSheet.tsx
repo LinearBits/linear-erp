@@ -7,7 +7,7 @@ import { LoadFailed } from '@erp/components/CommerceBlocks';
 import { ErpFormError } from '@erp/components/ErpFormError';
 import { ErpStack } from '@erp/components/PageKit';
 import { RefPicker } from '@erp/components/RefPicker';
-import { Sheet } from '@erp/components/Sheet';
+import { Sheet, SheetCancel } from '@erp/components/Sheet';
 
 /** An item that is on the shelf though the books do not expect it there. */
 export function AddFoundItemSheet({
@@ -53,13 +53,13 @@ export function AddFoundItemSheet({
     <Sheet
       open
       onClose={onClose}
+      dirty={productId !== ''}
+      busy={busy}
       title="Add a found item"
       subtitle="It is on the shelf, and not on the sheet"
       footer={
         <>
-          <Btn variant="quiet" onClick={onClose} disabled={busy}>
-            Cancel
-          </Btn>
+          <SheetCancel />
           <Btn
             variant="primary"
             type="submit"

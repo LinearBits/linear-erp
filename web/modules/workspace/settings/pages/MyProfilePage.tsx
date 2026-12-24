@@ -1,14 +1,6 @@
 import { useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { BadgeCheckIcon, UserCircleIcon, UserXIcon } from 'lucide-react';
-import {
-  chromeText,
-  cn,
-  EmptyState,
-  Field,
-  Skeleton,
-  TextInput,
-  useToast,
-} from '@linearbits/sdk/ui';
+import { chromeText, cn, EmptyState, Skeleton, TextInput, useToast } from '@linearbits/sdk/ui';
 import { humanize } from '@erp/kit/entity';
 import { callErpFunction } from '@erp-platform/api/client';
 import { invalidateErpResources, useErpResource } from '@erp-platform/api/useErpResource';
@@ -34,6 +26,7 @@ import {
 } from '../lib/myProfile';
 import { errorText } from '../lib/common';
 import { SettingsSectionNav } from '../components/BusinessSettingsLayout';
+import { SettingRow, SettingRows, SETTINGS_COLUMN } from '../components/SettingRows';
 import { FactRow, SaveBar } from '../components/SettingsParts';
 import { useSettingFocus } from '../components/useSettingFocus';
 import { useSettingsDraftGuard } from '../components/useSettingsDraftGuard';
@@ -108,25 +101,28 @@ function SelfServiceForm({ employee }: { readonly employee: MyEmployee }) {
       aria-label="Your contact details"
       className="outline-none"
     >
-      <div className="grid gap-3 p-[var(--erp-panel-pad,0.75rem)] sm:grid-cols-2">
+      <SettingRows>
         {SELF_SERVICE_FIELDS.map((field) => (
-          <Field
+          <SettingRow
             key={field.key}
             label={field.label}
             error={fieldErrors[field.key] ?? undefined}
-            {...(field.kind === 'url' ? { hint: 'A link to a square photo (https://…).' } : {})}
+            hint={field.kind === 'url' ? 'A link to a square photo (https://…).' : undefined}
           >
-            <TextInput
-              name={field.key}
-              type={field.kind === 'phone' ? 'tel' : field.kind === 'url' ? 'url' : 'text'}
-              autoComplete={field.key === 'phone' ? 'tel' : 'off'}
-              disabled={saving}
-              value={draft[field.key]}
-              onChange={(e) => setDraft((prev) => ({ ...prev, [field.key]: e.target.value }))}
-            />
-          </Field>
+            {(id) => (
+              <TextInput
+                id={id}
+                name={field.key}
+                type={field.kind === 'phone' ? 'tel' : field.kind === 'url' ? 'url' : 'text'}
+                autoComplete={field.key === 'phone' ? 'tel' : 'off'}
+                disabled={saving}
+                value={draft[field.key]}
+                onChange={(e) => setDraft((prev) => ({ ...prev, [field.key]: e.target.value }))}
+              />
+            )}
+          </SettingRow>
         ))}
-      </div>
+      </SettingRows>
       {error && (
         <div className="px-[var(--erp-panel-pad,0.75rem)] pb-2">
           <ErpFormError>{error}</ErpFormError>
@@ -246,7 +242,7 @@ export default function MyProfilePage() {
         <ErpSection
           title="Contact details"
           domId="contact-details"
-          className="scroll-mt-6"
+          className={cn(SETTINGS_COLUMN, 'scroll-mt-6')}
           landmark
         >
           {employee.error && employee.data === undefined ? (
@@ -281,7 +277,7 @@ export default function MyProfilePage() {
           title="Account details"
           description="Manage your sign-in through your LinearBits account. HR manages your employee record."
           domId="account-details"
-          className="scroll-mt-6"
+          className={cn(SETTINGS_COLUMN, 'scroll-mt-6')}
           landmark
         >
           <dl className="m-0 divide-y divide-edge px-[var(--erp-panel-pad,0.75rem)] py-1">

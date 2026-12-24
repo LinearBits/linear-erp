@@ -89,6 +89,8 @@ export function useShipUnits(lines: readonly ShipLine[], warehouseId: string) {
       : null;
   return {
     units,
+    /** Whether someone changed which units leave. */
+    edited: Object.keys(picked).length > 0,
     tracked: tracked.length > 0,
     /** Whether any tracked line still has units to choose. */
     choosing: shipping.length > 0,

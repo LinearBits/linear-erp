@@ -260,7 +260,7 @@ describe("custom size below the layout's minimum", () => {
     return find(node.props.children, match);
   }
 
-  it('makes the design at the size the preview shows', () => {
+  it('makes the design at the size the preview shows', async () => {
     navigateTo('templates', `?template=${burst.id}`);
     useProjectStore.getState().loadDoc(emptyDoc('Sizes'));
     let step = 0;
@@ -287,12 +287,13 @@ describe("custom size below the layout's minimum", () => {
     };
     renderToStaticMarkup(createElement(Probe));
     expect(step).toBeGreaterThan(1);
-    const { nodes } = useProjectStore.getState();
-    expect(nodes.at(-1)?.data.size).toMatchObject({
-      widthMm: 60,
-      heightMm: 90,
-      sizeId: null,
-    });
+    await vi.waitFor(() =>
+      expect(useProjectStore.getState().nodes.at(-1)?.data.size).toMatchObject({
+        widthMm: 60,
+        heightMm: 90,
+        sizeId: null,
+      }),
+    );
   });
 });
 

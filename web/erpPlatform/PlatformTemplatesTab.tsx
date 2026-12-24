@@ -1,6 +1,16 @@
 import { useEffect, useId, useMemo, useState, type FormEvent } from 'react';
 import { PencilIcon, PlusIcon, Trash2Icon } from 'lucide-react';
-import { Btn, Chip, Field, TextArea, TextInput, useToast } from '@linearbits/sdk/ui';
+import {
+  Btn,
+  Chip,
+  Field,
+  Sheet,
+  SheetCancel,
+  TextArea,
+  TextInput,
+  useToast,
+} from '@linearbits/sdk/ui';
+import { requestConfirm } from '@/lib/chrome/confirmDialogStore';
 import {
   deletePlatformLogicTemplate,
   deletePlatformWorkflowTemplate,
@@ -16,8 +26,9 @@ import { manageControl, useErpPlatformCanManage } from './access';
 import { usePlatformRead } from './usePlatformRead';
 import { PlatformCollection } from './PlatformCollection';
 import { Segments } from './ui';
-import { Sheet } from '@linearbits/sdk/ui';
 import { usePlatformDraft, type RegisterPlatformDraft } from './usePlatformDraft';
+
+const DISCARD_BODY = 'Closing discards your changes to this configuration record.';
 
 type SubTab = 'workflow' | 'logic' | 'settings';
 
@@ -87,12 +98,7 @@ export function PlatformTemplatesTab({
       editing.description !== original.description ||
       editing.payload !== original.payload),
   );
-  const { guard, prompt } = usePlatformDraft(
-    dirty,
-    onDraftGuard,
-    'Closing discards your changes to this configuration record.',
-  );
-  const closeEditor = () => guard(() => setEditing(null));
+  const { guard, prompt } = usePlatformDraft(dirty, onDraftGuard, DISCARD_BODY);
   useEffect(() => {
     if (draft && !editing) setEditing(null);
   }, [draft, editing]);
@@ -141,6 +147,27 @@ export function PlatformTemplatesTab({
       toast.push(err instanceof Error ? err.message : 'Save failed', 'error');
     } finally {
       setSaving(false);
+    }
+  };
+
+  const remove = async (kind: 'workflow' | 'logic', item: Record<string, unknown>) => {
+    const id = String(item['id'] ?? '');
+    const accepted = await requestConfirm({
+      title: `Delete ${String(item['name'] ?? item['logic_key'] ?? id)}?`,
+      body: `No workspace can use this ${kind} template after this.`,
+      confirmLabel: 'Delete template',
+    });
+    if (!accepted) return;
+    try {
+      await (kind === 'workflow'
+        ? deletePlatformWorkflowTemplate(id)
+        : deletePlatformLogicTemplate(id));
+      toast.push(`Deleted ${kind} template`, 'success');
+      invalidateErpResources(
+        kind === 'workflow' ? 'platform:wf-templates' : 'platform:logic-templates',
+      );
+    } catch (err) {
+      toast.push(err instanceof Error ? err.message : 'Delete failed', 'error');
     }
   };
 
@@ -238,20 +265,7 @@ export function PlatformTemplatesTab({
                         variant="ghost"
                         icon={<Trash2Icon className="size-3" />}
                         {...manageControl(canManage)}
-                        onClick={() =>
-                          void (async () => {
-                            try {
-                              await deletePlatformWorkflowTemplate(id);
-                              toast.push('Deleted workflow template', 'success');
-                              invalidateErpResources('platform:wf-templates');
-                            } catch (err) {
-                              toast.push(
-                                err instanceof Error ? err.message : 'Delete failed',
-                                'error',
-                              );
-                            }
-                          })()
-                        }
+                        onClick={() => void remove('workflow', item)}
                       >
                         Delete
                       </Btn>
@@ -317,20 +331,7 @@ export function PlatformTemplatesTab({
                         variant="ghost"
                         icon={<Trash2Icon className="size-3" />}
                         {...manageControl(canManage)}
-                        onClick={() =>
-                          void (async () => {
-                            try {
-                              await deletePlatformLogicTemplate(id);
-                              toast.push('Deleted logic template', 'success');
-                              invalidateErpResources('platform:logic-templates');
-                            } catch (err) {
-                              toast.push(
-                                err instanceof Error ? err.message : 'Delete failed',
-                                'error',
-                              );
-                            }
-                          })()
-                        }
+                        onClick={() => void remove('logic', item)}
                       >
                         Delete
                       </Btn>
@@ -430,7 +431,10 @@ export function PlatformTemplatesTab({
 
       <Sheet
         open={editing !== null}
-        onClose={closeEditor}
+        onClose={() => setEditing(null)}
+        dirty={dirty}
+        discardBody={DISCARD_BODY}
+        busy={saving}
         title={`${editing?.id ? (canManage ? 'Edit' : 'View') : 'New'} ${editing?.kind ?? ''} entry`}
       >
         {editing && (
@@ -495,9 +499,7 @@ export function PlatformTemplatesTab({
               )}
             </fieldset>
             <div className="flex justify-end gap-2">
-              <Btn type="button" variant="ghost" onClick={closeEditor}>
-                Cancel
-              </Btn>
+              <SheetCancel />
               <Btn type="submit" variant="primary" {...manageControl(canManage, saving || !parsed)}>
                 {saving ? 'Saving…' : 'Save'}
               </Btn>

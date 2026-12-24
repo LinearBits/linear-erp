@@ -1,15 +1,7 @@
-import { useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react';
+import { useMemo, useRef, useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
-import { Columns3Icon, Rows3Icon, SlidersHorizontalIcon, type LucideIcon } from 'lucide-react';
-import {
-  chromeText,
-  cn,
-  Field,
-  focusRing,
-  INPUT_CLS,
-  Skeleton,
-  useToast,
-} from '@linearbits/sdk/ui';
+import { SlidersHorizontalIcon } from 'lucide-react';
+import { chromeText, cn, focusRing, INPUT_CLS, Skeleton, useToast } from '@linearbits/sdk/ui';
 import { erpRequest } from '@erp-platform/api/client';
 import { invalidateErpResources } from '@erp-platform/api/useErpResource';
 import { useErpCompany } from '@erp/hooks/useErpSession';
@@ -25,7 +17,7 @@ import {
 import { ErpFormError } from '@erp/components/ErpFormError';
 import { ErpPage } from '@erp/components/ErpPage';
 import { KpiRow, LoadFailed } from '@erp/components/HubParts';
-import { ErpColumns, ErpSection, ErpStack, ErpSwitch } from '@erp/components/PageKit';
+import { ErpSection, ErpStack, ErpSwitch } from '@erp/components/PageKit';
 import { RefreshButton } from '@erp/components/RefreshButton';
 import { Segments } from '@erp/components/Segments';
 import { StatTile } from '@erp/components/charts/StatParts';
@@ -40,6 +32,7 @@ import {
 } from '../lib/preferences';
 import { companyProfilePath, errorText } from '../lib/common';
 import { SettingsSectionNav } from '../components/BusinessSettingsLayout';
+import { SettingCards, SettingRow, SettingRows } from '../components/SettingRows';
 import { FactRow, SaveBar } from '../components/SettingsParts';
 import { useMe } from '../data';
 import { useSettingFocus } from '../components/useSettingFocus';
@@ -80,27 +73,6 @@ const SCREEN_SWITCHES: readonly {
   },
 ];
 
-/** A labelled control in the Screens panel. */
-function ScreenControl({
-  icon: Icon,
-  label,
-  children,
-}: {
-  readonly icon: LucideIcon;
-  readonly label: string;
-  readonly children: ReactNode;
-}) {
-  return (
-    <div className="flex flex-col gap-1.5">
-      <span className={cn(chromeText.xs, 'flex items-center gap-1.5 font-medium text-ink2')}>
-        <Icon aria-hidden="true" className="size-3.5 text-[var(--eh)]" />
-        {label}
-      </span>
-      {children}
-    </div>
-  );
-}
-
 function ScreensPanel({ prefs }: { readonly prefs: ErpPrefs }) {
   const flip = (key: ScreenSwitch, on: boolean) => updateErpPrefs((p) => ({ ...p, [key]: on }));
   return (
@@ -110,38 +82,35 @@ function ScreensPanel({ prefs }: { readonly prefs: ErpPrefs }) {
       domId="screen-preferences"
       className="scroll-mt-6"
       landmark
-      padded
     >
-      <ErpStack>
-        <ScreenControl icon={Rows3Icon} label="Density">
+      <SettingRows>
+        <SettingRow label="Density">
           <Segments<ErpDensity>
             label="Density"
             options={DENSITY_OPTIONS}
             value={prefs.density}
             onChange={(density) => updateErpPrefs((p) => ({ ...p, density }))}
           />
-        </ScreenControl>
-        <ScreenControl icon={Columns3Icon} label="Page width">
+        </SettingRow>
+        <SettingRow label="Page width">
           <Segments<ErpContentWidth>
             label="Page width"
             options={WIDTH_OPTIONS}
             value={prefs.contentWidth}
             onChange={(contentWidth) => updateErpPrefs((p) => ({ ...p, contentWidth }))}
           />
-        </ScreenControl>
-        <ErpStack tight className="border-t border-edge pt-3">
-          {SCREEN_SWITCHES.map((item) => (
-            <ErpSwitch
-              key={item.key}
-              label={item.label}
-              hint={item.hint}
-              checked={prefs[item.key]}
-              onChange={(on) => flip(item.key, on)}
-              className="settings-row"
-            />
-          ))}
-        </ErpStack>
-      </ErpStack>
+        </SettingRow>
+        {SCREEN_SWITCHES.map((item) => (
+          <ErpSwitch
+            className="settings-row"
+            key={item.key}
+            label={item.label}
+            hint={item.hint}
+            checked={prefs[item.key]}
+            onChange={(on) => flip(item.key, on)}
+          />
+        ))}
+      </SettingRows>
     </ErpSection>
   );
 }
@@ -184,7 +153,7 @@ function PreferencesForm({ saved }: { readonly saved: DisplayPreferences }) {
   };
 
   return (
-    <ErpStack>
+    <SettingCards>
       <ErpSection
         title="Language and formats"
         description="Saved with your ERP account and applied on every device."
@@ -198,23 +167,25 @@ function PreferencesForm({ saved }: { readonly saved: DisplayPreferences }) {
           onSubmit={(e) => void save(e)}
           className="outline-none"
         >
-          <div className="grid gap-3 p-[var(--erp-panel-pad,0.75rem)] md:grid-cols-3">
-            <Field label="Language and region" hint="How dates and numbers are written.">
-              <select
-                className={cn(INPUT_CLS, 'erp-select')}
-                value={prefs.locale}
-                disabled={saving}
-                onChange={(e) => setDraft((p) => ({ ...p, locale: e.target.value }))}
-              >
-                {LOCALE_OPTIONS.map((o) => (
-                  <option key={o.value || 'browser'} value={o.value}>
-                    {o.label}
-                  </option>
-                ))}
-              </select>
-            </Field>
-            <div className="flex flex-col gap-1">
-              <span className={cn(chromeText.xs, 'font-medium text-ink2')}>Dates</span>
+          <SettingRows>
+            <SettingRow label="Language and region" hint="How dates and numbers are written.">
+              {(id) => (
+                <select
+                  id={id}
+                  className={cn(INPUT_CLS, 'erp-select')}
+                  value={prefs.locale}
+                  disabled={saving}
+                  onChange={(e) => setDraft((p) => ({ ...p, locale: e.target.value }))}
+                >
+                  {LOCALE_OPTIONS.map((o) => (
+                    <option key={o.value || 'browser'} value={o.value}>
+                      {o.label}
+                    </option>
+                  ))}
+                </select>
+              )}
+            </SettingRow>
+            <SettingRow label="Dates">
               <Segments
                 label="Date style"
                 options={DATE_STYLES}
@@ -222,9 +193,8 @@ function PreferencesForm({ saved }: { readonly saved: DisplayPreferences }) {
                 disabled={saving}
                 onChange={(dateStyle) => setDraft((p) => ({ ...p, dateStyle }))}
               />
-            </div>
-            <div className="flex flex-col gap-1">
-              <span className={cn(chromeText.xs, 'font-medium text-ink2')}>Currencies show as</span>
+            </SettingRow>
+            <SettingRow label="Currencies show as">
               <Segments
                 label="Currency display"
                 options={CURRENCY_DISPLAYS}
@@ -232,8 +202,8 @@ function PreferencesForm({ saved }: { readonly saved: DisplayPreferences }) {
                 disabled={saving}
                 onChange={(currencyDisplay) => setDraft((p) => ({ ...p, currencyDisplay }))}
               />
-            </div>
-          </div>
+            </SettingRow>
+          </SettingRows>
           {error && (
             <div className="px-[var(--erp-panel-pad,0.75rem)] pb-3">
               <ErpFormError>{error}</ErpFormError>
@@ -261,7 +231,7 @@ function PreferencesForm({ saved }: { readonly saved: DisplayPreferences }) {
         <StatTile label="Number" value={preview.number} />
         <StatTile label="Amount" value={preview.money} hint={company?.currency ?? 'No currency'} />
       </KpiRow>
-    </ErpStack>
+    </SettingCards>
   );
 }
 
@@ -307,7 +277,7 @@ export default function PreferencesPage() {
             <PreferencesForm saved={saved} />
           )}
         </div>
-        <ErpColumns>
+        <SettingCards>
           <ScreensPanel prefs={prefs} />
           <ErpSection title="Company defaults" domId="company-defaults" className="scroll-mt-6">
             <dl className="m-0 divide-y divide-edge px-[var(--erp-panel-pad,0.75rem)] py-1">
@@ -328,7 +298,7 @@ export default function PreferencesPage() {
               </Link>
             </div>
           </ErpSection>
-        </ErpColumns>
+        </SettingCards>
       </ErpStack>
     </ErpPage>
   );

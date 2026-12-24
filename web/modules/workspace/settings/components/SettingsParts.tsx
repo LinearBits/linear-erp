@@ -133,7 +133,11 @@ export function FactRow({ label, value }: { readonly label: string; readonly val
   );
 }
 
-/** A form's discard and save buttons, kept in view at the bottom and paired with a floating PendingChangesBar (⌘S). */
+/**
+ * A settings form's footer, one for all its cards: Save stays off until
+ * something changes and Discard shows only then. It is kept in view at the
+ * bottom and paired with a floating PendingChangesBar (⌘S).
+ */
 export function SaveBar({
   dirty,
   saving,
@@ -161,9 +165,11 @@ export function SaveBar({
         }
         end={
           <>
-            <Btn variant="quiet" disabled={!dirty || saving} onClick={onDiscard}>
-              Discard changes
-            </Btn>
+            {dirty && (
+              <Btn variant="quiet" disabled={saving} onClick={onDiscard}>
+                Discard changes
+              </Btn>
+            )}
             <Btn type="submit" variant="primary" disabled={!dirty} loading={saving}>
               {saveLabel}
             </Btn>

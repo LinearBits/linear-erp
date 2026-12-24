@@ -17,7 +17,7 @@ import {
   TrackingPicker,
   useSellableTracking,
 } from '@erp/components/SellableTracking';
-import { Sheet } from '@erp/components/Sheet';
+import { Sheet, SheetCancel } from '@erp/components/Sheet';
 import { errorText } from '@erp/components/useEntityTableParams';
 import { callErpFunction } from '@erp-platform/api/client';
 
@@ -142,14 +142,14 @@ export function RefusedStockUnitsSheet({
   return (
     <Sheet
       open
-      onClose={() => !busy && onClose()}
+      onClose={onClose}
+      dirty={Object.keys(picked).length > 0}
+      busy={busy}
       title="Choose units"
       subtitle={posting.invoice_number || 'Invoice'}
       footer={
         <>
-          <Btn variant="quiet" disabled={busy} onClick={onClose}>
-            Cancel
-          </Btn>
+          <SheetCancel />
           <Btn variant="primary" loading={busy} onClick={() => void move()}>
             Move stock
           </Btn>

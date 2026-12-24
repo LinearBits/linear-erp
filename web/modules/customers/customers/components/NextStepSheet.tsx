@@ -1,7 +1,7 @@
 import { useId, useState, type FormEvent } from 'react';
 import { Btn, Field, TextInput, useToast } from '@linearbits/sdk/ui';
 import { ErpFormError } from '@erp/components/ErpFormError';
-import { Sheet } from '@erp/components/Sheet';
+import { Sheet, SheetCancel } from '@erp/components/Sheet';
 import { finishFollowUp, type FollowUp } from '../lib/enquiries';
 
 /** Closes an enquiry's step and writes down the one after it. */
@@ -44,13 +44,13 @@ export function NextStepSheet({
   return (
     <Sheet
       open
-      onClose={busy ? () => undefined : onClose}
+      onClose={onClose}
+      dirty={step.trim() !== '' || on !== ''}
+      busy={busy}
       title={`What comes next for ${item.name || item.about}?`}
       footer={
         <>
-          <Btn variant="quiet" disabled={busy} onClick={onClose}>
-            Cancel
-          </Btn>
+          <SheetCancel />
           <Btn type="submit" form={formId} variant="primary" loading={busy}>
             {step.trim() || on ? 'Save next step' : 'Nothing for now'}
           </Btn>

@@ -14,12 +14,12 @@ import {
 
 const memory = new MemoryStorage();
 
-const confirmSwitch = vi.fn(() => false);
+const confirmSwitch = vi.hoisted(() => vi.fn(() => Promise.resolve(false)));
+vi.mock('@/lib/chrome/confirmDialogStore', () => ({ requestConfirm: confirmSwitch }));
 
 beforeAll(() => {
   (globalThis as { window?: unknown }).window = {
     localStorage: memory,
-    confirm: confirmSwitch,
     dispatchEvent: () => true,
     addEventListener: () => undefined,
     removeEventListener: () => undefined,
@@ -63,15 +63,15 @@ function orphaned(name: string) {
 const listedIds = () => listProjects().map((entry) => entry.id);
 
 describe('openFromCard', () => {
-  it('opens a stored project quietly', () => {
+  it('opens a stored project quietly', async () => {
     const source = stored('Weekly offers');
-    expect(openFromCard(source.meta.id)).toEqual({ opened: true, toast: null });
+    expect(await openFromCard(source.meta.id)).toEqual({ opened: true, toast: null });
     expect(useProjectStore.getState().meta.id).toBe(source.meta.id);
   });
 
-  it('reports a project whose data is gone and stops listing it', () => {
+  it('reports a project whose data is gone and stops listing it', async () => {
     const gone = orphaned('Weekly offers');
-    expect(openFromCard(gone.meta.id)).toEqual({
+    expect(await openFromCard(gone.meta.id)).toEqual({
       opened: false,
       toast: {
         tone: 'error',
@@ -81,11 +81,11 @@ describe('openFromCard', () => {
     expect(listedIds()).not.toContain(gone.meta.id);
   });
 
-  it('says nothing when the user keeps the unsaved project open', () => {
+  it('says nothing when the user keeps the unsaved project open', async () => {
     const source = stored('Weekly offers');
     useProjectStore.getState().renameProject('Unsaved');
     memory.failWrites = true;
-    expect(openFromCard(source.meta.id)).toEqual({
+    expect(await openFromCard(source.meta.id)).toEqual({
       opened: false,
       toast: null,
     });
@@ -132,7 +132,7 @@ describe('deleteFromCard', () => {
     expect(deleteFromCard(stored('Other').meta.id).toast.message).toBe('Project deleted');
   });
 
-  it('reports a delete storage refused and leaves the project openable', () => {
+  it('reports a delete storage refused and leaves the project openable', async () => {
     const source = stored('Weekly offers');
     memory.failWrites = true;
     expect(deleteFromCard(source.meta.id, 'Weekly offers')).toEqual({
@@ -144,7 +144,7 @@ describe('deleteFromCard', () => {
     });
     expect(listedIds()).toEqual([source.meta.id]);
     memory.failWrites = false;
-    expect(openFromCard(source.meta.id).opened).toBe(true);
+    expect((await openFromCard(source.meta.id)).opened).toBe(true);
   });
 
   it('clears a card whose data is already gone', () => {

@@ -8,7 +8,7 @@ import { erpModulePath } from '@erp/erpPaths';
 import { ButtonLink } from '@erp/components/ButtonLink';
 import { ErpStack } from '@erp/components/PageKit';
 import { RefPicker } from '@erp/components/RefPicker';
-import { Sheet } from '@erp/components/Sheet';
+import { Sheet, SheetCancel } from '@erp/components/Sheet';
 import { errorText } from '../../lib/errors';
 import { text } from '../../lib/raw';
 
@@ -56,6 +56,8 @@ export function EmployeePinSheet({
     <Sheet
       open={open}
       onClose={close}
+      dirty={pin !== '' || again !== ''}
+      busy={busy}
       title="Set POS PIN"
       subtitle={`${name} signs in at the till and approves overrides with it. Tell them the PIN in person.`}
     >
@@ -81,9 +83,7 @@ export function EmployeePinSheet({
           />
         </Field>
         <div className="flex justify-end gap-2">
-          <Btn type="button" variant="ghost" onClick={close} disabled={busy}>
-            Cancel
-          </Btn>
+          <SheetCancel />
           <Btn
             type="submit"
             variant="primary"
@@ -144,6 +144,8 @@ export function LinkLoginSheet({
     <Sheet
       open={open}
       onClose={close}
+      dirty={userId !== ''}
+      busy={busy}
       title={currentUserId ? 'Change linked login' : 'Link a login'}
       subtitle={`The login that works as ${name}: at the till, on their payslips and when clocking in.`}
     >
@@ -164,9 +166,7 @@ export function LinkLoginSheet({
           />
         </Field>
         <div className="flex justify-end gap-2">
-          <Btn type="button" variant="ghost" onClick={close} disabled={busy}>
-            Cancel
-          </Btn>
+          <SheetCancel />
           <Btn
             type="submit"
             variant="primary"

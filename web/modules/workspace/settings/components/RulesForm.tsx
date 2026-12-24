@@ -1,12 +1,12 @@
 import { useMemo, useRef, useState, type FormEvent } from 'react';
-import { Field, TextInput, useToast } from '@linearbits/sdk/ui';
+import { cn, TextInput, useToast } from '@linearbits/sdk/ui';
 import { callErpFunction } from '@erp-platform/api/client';
 import { invalidateErpResources } from '@erp-platform/api/useErpResource';
 import { useErpCurrency } from '@erp/hooks/useErpSession';
 import { ErpFormError } from '@erp/components/ErpFormError';
 import { ErpLoading } from '@erp/components/ErpLoading';
 import { LoadFailed } from '@erp/components/HubParts';
-import { ErpGrid, ErpSection, ErpStack, ErpSwitch } from '@erp/components/PageKit';
+import { ErpSection, ErpStack, ErpSwitch } from '@erp/components/PageKit';
 import {
   changedRuleValues,
   currentRuleValues,
@@ -19,6 +19,7 @@ import {
 import { useModuleSettingsRows } from '../data';
 import { errorText } from '../lib/common';
 import { PrinterRuleInput } from './PrinterRuleInput';
+import { SettingCards, SettingRow, SettingRows, SETTINGS_COLUMN } from './SettingRows';
 import { ReadOnlyNote, SaveBar } from './SettingsParts';
 import { useSettingsDraftGuard } from './useSettingsDraftGuard';
 import {
@@ -62,12 +63,12 @@ function RuleInput({
   if (rule.type === 'boolean') {
     return (
       <ErpSwitch
+        className="settings-row"
         label={rule.label}
         hint={rule.hint}
         checked={value === true}
         disabled={disabled}
         onChange={onChange}
-        className="settings-row py-1"
       />
     );
   }
@@ -84,25 +85,28 @@ function RuleInput({
   }
   const amount = rule.type === 'number' && !rule.label.includes('%') && currency;
   return (
-    <Field
+    <SettingRow
       label={amount ? `${rule.label} (${currency})` : rule.label}
+      hint={rule.hint}
       error={error}
-      {...(rule.hint ? { hint: rule.hint } : {})}
     >
-      <TextInput
-        name={rule.key}
-        autoComplete="off"
-        inputMode={rule.type === 'digits' ? 'numeric' : 'decimal'}
-        type={rule.type === 'digits' ? 'text' : 'number'}
-        step={rule.type === 'integer' ? 1 : 'any'}
-        min={rule.min}
-        max={rule.max}
-        maxLength={rule.maxLength}
-        disabled={disabled}
-        value={String(value)}
-        onChange={(e) => onChange(e.target.value)}
-      />
-    </Field>
+      {(id) => (
+        <TextInput
+          id={id}
+          name={rule.key}
+          autoComplete="off"
+          inputMode={rule.type === 'digits' ? 'numeric' : 'decimal'}
+          type={rule.type === 'digits' ? 'text' : 'number'}
+          step={rule.type === 'integer' ? 1 : 'any'}
+          min={rule.min}
+          max={rule.max}
+          maxLength={rule.maxLength}
+          disabled={disabled}
+          value={String(value)}
+          onChange={(e) => onChange(e.target.value)}
+        />
+      )}
+    </SettingRow>
   );
 }
 
@@ -186,17 +190,17 @@ function RulesFormBody({
       ref={formRef}
       tabIndex={-1}
       onSubmit={(e) => void submit(e)}
-      className="outline-none"
+      className={cn(SETTINGS_COLUMN, 'outline-none')}
       aria-label={`${group.title} rules`}
     >
       {!canWrite && (
         <ReadOnlyNote>You can see these rules. An owner or admin can change them.</ReadOnlyNote>
       )}
       {error && <ErpFormError>{error}</ErpFormError>}
-      <ErpGrid min="26rem" align="start">
+      <SettingCards>
         {group.sections.map((section) => (
-          <ErpSection key={section.title} title={section.title} level={level} padded>
-            <div className="grid gap-3 sm:grid-cols-2">
+          <ErpSection key={section.title} title={section.title} level={level}>
+            <SettingRows>
               {section.rules.map((rule) => (
                 <RuleInput
                   key={rule.key}
@@ -208,10 +212,10 @@ function RulesFormBody({
                   onChange={(value) => change(rule.key, value)}
                 />
               ))}
-            </div>
+            </SettingRows>
           </ErpSection>
         ))}
-      </ErpGrid>
+      </SettingCards>
       {canWrite && (
         <SaveBar
           dirty={dirty}

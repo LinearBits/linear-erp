@@ -3,9 +3,10 @@ import { Btn, chromeText, cn, Field, TextInput } from '@linearbits/sdk/ui';
 import type { ErpRecord } from '@erp/kit/entity';
 import { formatQuantity } from '@erp/kit/format';
 import { callErpFunction } from '@erp-platform/api/client';
+import { useEdited } from '@erp/hooks/useEdited';
 import { ErpFormError } from '@erp/components/ErpFormError';
 import { Segments } from '@erp/components/Segments';
-import { Sheet } from '@erp/components/Sheet';
+import { Sheet, SheetCancel } from '@erp/components/Sheet';
 import { text } from '../lib/documents';
 import { errorText } from '../lib/format';
 import {
@@ -50,6 +51,7 @@ export function PartInvoiceSheet({
   const [serverError, setServerError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [warehouse, setWarehouse] = useState('');
+  const edited = useEdited(start, draft, warehouse);
   const check = checkPartDraft(lines, draft);
   const ship = useShipUnits(
     lines
@@ -86,16 +88,16 @@ export function PartInvoiceSheet({
   return (
     <Sheet
       open
-      onClose={() => !busy && onClose()}
+      onClose={onClose}
+      dirty={edited || ship.edited}
+      busy={busy}
       title={title}
       subtitle={[text(order['order_number']), text(order['customer_name'])]
         .filter(Boolean)
         .join(' · ')}
       footer={
         <>
-          <Btn variant="quiet" disabled={busy} onClick={onClose}>
-            Cancel
-          </Btn>
+          <SheetCancel />
           <Btn type="submit" form={formId} variant="primary" loading={busy}>
             Create invoice
           </Btn>

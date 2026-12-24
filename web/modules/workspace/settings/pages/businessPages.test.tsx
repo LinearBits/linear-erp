@@ -363,12 +363,12 @@ describe('InventorySettingsPage focus across a save', () => {
     expect(form.hasAttribute('data-erp-landing')).toBe(true);
   });
 
-  it('moves focus to the form when a discard leaves its button disabled', () => {
+  it('moves focus to the form when a discard takes its button away', () => {
     const { form } = stockForm();
     const discard = within(form).getByRole('button', { name: 'Discard changes' });
     act(() => discard.focus());
     fireEvent.click(discard);
-    expect(discard).toHaveProperty('disabled', true);
+    expect(discard.isConnected).toBe(false);
     expect(document.activeElement).toBe(form);
     expect(form.hasAttribute('data-erp-landing')).toBe(true);
   });

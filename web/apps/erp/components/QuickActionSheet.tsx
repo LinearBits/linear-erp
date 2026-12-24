@@ -123,7 +123,9 @@ export function QuickActionSheet({
   return (
     <Sheet
       open={record !== null}
-      onClose={busy ? () => undefined : onClose}
+      onClose={onClose}
+      dirty={pending !== null && reason.trim() !== ''}
+      busy={busy}
       title={title}
       subtitle={subtitle}
       footer={

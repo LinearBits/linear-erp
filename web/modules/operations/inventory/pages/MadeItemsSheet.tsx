@@ -12,16 +12,19 @@ import { partKey, takenFrom, type MadeItems } from '../lib/makeItems';
 
 function UndoForm({
   made,
+  reason,
+  onReason,
   onKeep,
   onDone,
 }: {
   readonly made: MadeItems;
+  readonly reason: string;
+  readonly onReason: (reason: string) => void;
   readonly onKeep: () => void;
   readonly onDone: () => void;
 }) {
   const toast = useToast();
   const errorId = useId();
-  const [reason, setReason] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
 
@@ -67,7 +70,7 @@ function UndoForm({
           maxLength={200}
           aria-invalid={(error !== null && !reason.trim()) || undefined}
           aria-describedby={error ? errorId : undefined}
-          onChange={(e) => setReason(e.target.value)}
+          onChange={(e) => onReason(e.target.value)}
         />
       </Field>
       <div className="flex justify-end gap-2">
@@ -95,6 +98,7 @@ export function MadeItemsSheet({
   readonly onClose: () => void;
 }) {
   const [undoing, setUndoing] = useState(false);
+  const [reason, setReason] = useState('');
   const money = (value: number) => formatMoney(value, currency);
   const facts: readonly (readonly [string, string])[] = made
     ? [
@@ -120,6 +124,7 @@ export function MadeItemsSheet({
     <Sheet
       open={made !== null}
       onClose={onClose}
+      dirty={undoing && reason.trim() !== ''}
       title={made?.number ?? 'Made items'}
       subtitle={made ? formatDateTime(made.made_at) : undefined}
       footer={
@@ -140,7 +145,18 @@ export function MadeItemsSheet({
               {made.undo_reason && `: ${made.undo_reason}`}
             </p>
           )}
-          {undoing && <UndoForm made={made} onKeep={() => setUndoing(false)} onDone={onClose} />}
+          {undoing && (
+            <UndoForm
+              made={made}
+              reason={reason}
+              onReason={setReason}
+              onKeep={() => {
+                setUndoing(false);
+                setReason('');
+              }}
+              onDone={onClose}
+            />
+          )}
           <dl className={cn(chromeText.sm, 'm-0 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5')}>
             {facts
               .filter(([, value]) => value)

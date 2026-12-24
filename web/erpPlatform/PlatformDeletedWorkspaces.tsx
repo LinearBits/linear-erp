@@ -76,12 +76,12 @@ function Contents({ row }: { readonly row: PlatformDeletedWorkspace }) {
   );
 }
 
-function Details({
+function DetailsSheet({
   row,
-  onDone,
+  onClose,
 }: {
   readonly row: PlatformDeletedWorkspace;
-  readonly onDone: () => void;
+  readonly onClose: () => void;
 }) {
   const toast = useToast();
   const isOwner = useErpPlatformIsOwner();
@@ -95,7 +95,7 @@ function Details({
       toast.push(await action(), 'success');
       invalidateErpResources(KEY);
       if (kind === 'restore') invalidateErpResources('platform:tenants');
-      onDone();
+      onClose();
     } catch (err) {
       toast.push(err instanceof Error ? err.message : 'That did not work', 'error');
     } finally {
@@ -116,73 +116,83 @@ function Details({
     });
 
   return (
-    <div className="erp-platform-details space-y-5">
-      <p className="text-sm text-ink2">
-        {`Deleted ${day(row.deleted_at)}${row.deleted_by ? ` by ${row.deleted_by}` : ''}.`}
-      </p>
-      {row.error && (
-        <p role="alert" className="text-sm text-bad [overflow-wrap:anywhere]">
-          {row.error}
+    <Sheet
+      open
+      onClose={onClose}
+      dirty={reason.trim() !== ''}
+      discardBody="The workspace has not been put on hold."
+      busy={busy !== null}
+      title={row.name}
+      subtitle={row.tenant_id}
+    >
+      <div className="erp-platform-details space-y-5">
+        <p className="text-sm text-ink2">
+          {`Deleted ${day(row.deleted_at)}${row.deleted_by ? ` by ${row.deleted_by}` : ''}.`}
         </p>
-      )}
-      <Contents row={row} />
-      {row.status === 'deleted' && (
-        <Btn
-          icon={<ArchiveRestoreIcon className="size-3.5" />}
-          loading={busy === 'restore'}
-          {...ownerControl(isOwner, busy !== null)}
-          onClick={() => void restore()}
-        >
-          Restore workspace
-        </Btn>
-      )}
-      {row.status !== 'erased' && row.erasable && (
-        <section className="space-y-2">
-          <h3 className="text-sm font-medium text-ink">Keep the data longer</h3>
-          {row.on_hold ? (
-            <>
-              <p className="text-sm text-ink2">{`On hold: ${row.hold_reason ?? ''}`}</p>
-              <Btn
-                variant="quiet"
-                icon={<PlayCircleIcon className="size-3.5" />}
-                loading={busy === 'hold'}
-                {...ownerControl(isOwner, busy !== null)}
-                onClick={() => void hold(false)}
-              >
-                Lift the hold
-              </Btn>
-            </>
-          ) : (
-            <form
-              className="space-y-2"
-              onSubmit={(event: FormEvent) => {
-                event.preventDefault();
-                void hold(true);
-              }}
-            >
-              <Field label="Reason" hint="For example a dispute, or a request from an authority.">
-                <TextInput
-                  value={reason}
-                  maxLength={500}
-                  required
-                  onChange={(event) => setReason(event.target.value)}
+        {row.error && (
+          <p role="alert" className="text-sm text-bad [overflow-wrap:anywhere]">
+            {row.error}
+          </p>
+        )}
+        <Contents row={row} />
+        {row.status === 'deleted' && (
+          <Btn
+            icon={<ArchiveRestoreIcon className="size-3.5" />}
+            loading={busy === 'restore'}
+            {...ownerControl(isOwner, busy !== null)}
+            onClick={() => void restore()}
+          >
+            Restore workspace
+          </Btn>
+        )}
+        {row.status !== 'erased' && row.erasable && (
+          <section className="space-y-2">
+            <h3 className="text-sm font-medium text-ink">Keep the data longer</h3>
+            {row.on_hold ? (
+              <>
+                <p className="text-sm text-ink2">{`On hold: ${row.hold_reason ?? ''}`}</p>
+                <Btn
+                  variant="quiet"
+                  icon={<PlayCircleIcon className="size-3.5" />}
+                  loading={busy === 'hold'}
                   {...ownerControl(isOwner, busy !== null)}
-                />
-              </Field>
-              <Btn
-                type="submit"
-                variant="quiet"
-                icon={<PauseCircleIcon className="size-3.5" />}
-                loading={busy === 'hold'}
-                {...ownerControl(isOwner, busy !== null || !reason.trim())}
+                  onClick={() => void hold(false)}
+                >
+                  Lift the hold
+                </Btn>
+              </>
+            ) : (
+              <form
+                className="space-y-2"
+                onSubmit={(event: FormEvent) => {
+                  event.preventDefault();
+                  void hold(true);
+                }}
               >
-                Put on hold
-              </Btn>
-            </form>
-          )}
-        </section>
-      )}
-    </div>
+                <Field label="Reason" hint="For example a dispute, or a request from an authority.">
+                  <TextInput
+                    value={reason}
+                    maxLength={500}
+                    required
+                    onChange={(event) => setReason(event.target.value)}
+                    {...ownerControl(isOwner, busy !== null)}
+                  />
+                </Field>
+                <Btn
+                  type="submit"
+                  variant="quiet"
+                  icon={<PauseCircleIcon className="size-3.5" />}
+                  loading={busy === 'hold'}
+                  {...ownerControl(isOwner, busy !== null || !reason.trim())}
+                >
+                  Put on hold
+                </Btn>
+              </form>
+            )}
+          </section>
+        )}
+      </div>
+    </Sheet>
   );
 }
 
@@ -232,16 +242,9 @@ export function PlatformDeletedWorkspaces() {
           </ul>
         )}
       </PlatformResults>
-      <Sheet
-        open={selected !== null}
-        onClose={() => setSelectedId(null)}
-        title={selected?.name ?? 'Deleted workspace'}
-        subtitle={selected?.tenant_id ?? ''}
-      >
-        {selected && (
-          <Details key={selected.id} row={selected} onDone={() => setSelectedId(null)} />
-        )}
-      </Sheet>
+      {selected && (
+        <DetailsSheet key={selected.id} row={selected} onClose={() => setSelectedId(null)} />
+      )}
     </ErpPanel>
   );
 }

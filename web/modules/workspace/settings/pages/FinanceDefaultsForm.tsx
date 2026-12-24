@@ -1,10 +1,10 @@
 import { useMemo, useRef, useState, type FormEvent } from 'react';
-import { chromeText, cn, Field, INPUT_CLS, TextInput, useToast } from '@linearbits/sdk/ui';
+import { cn, INPUT_CLS, TextInput, useToast } from '@linearbits/sdk/ui';
 import type { ErpRecord } from '@erp/kit/entity';
 import { getEntity, updateEntity } from '@erp-platform/api/client';
 import { invalidateErpResources } from '@erp-platform/api/useErpResource';
 import { ErpFormError } from '@erp/components/ErpFormError';
-import { ErpGrid, ErpSection, ErpStack, ErpSwitch } from '@erp/components/PageKit';
+import { ErpSection, ErpStack, ErpSwitch } from '@erp/components/PageKit';
 import {
   BILL_TERMS,
   BUDGET_MODES,
@@ -18,6 +18,7 @@ import {
   type FinanceForm,
 } from '../lib/financeSettings';
 import { errorText } from '../lib/common';
+import { SettingCards, SettingRow, SettingRows, SETTINGS_COLUMN } from '../components/SettingRows';
 import { SaveBar } from '../components/SettingsParts';
 import { useSettingsDraftGuard } from '../components/useSettingsDraftGuard';
 import { CurrencyChips } from './CurrencyChips';
@@ -148,160 +149,175 @@ export function CompanyDefaultsForm({
       tabIndex={-1}
       onSubmit={(e) => void submit(e)}
       aria-label="Fiscal defaults"
-      className="outline-none"
+      className={cn(SETTINGS_COLUMN, 'outline-none')}
     >
-      <ErpGrid min="24rem" align="start">
-        <ErpSection title="Fiscal year and currency" level={3} padded>
-          <fieldset
-            disabled={!canEdit || saving}
-            className="m-0 grid min-w-0 gap-3 border-0 p-0 sm:grid-cols-2"
-          >
-            <Field
-              label="Base currency"
-              hint="Change it on the company profile, before anything is posted."
-            >
-              <span className={cn(INPUT_CLS, 'font-medium tabular-nums')}>{base || '—'}</span>
-            </Field>
-            <Field
-              label="Fiscal year starts in"
-              hint="New fiscal periods follow it; existing ones stay."
-            >
-              <select
-                className={cn(INPUT_CLS, 'erp-select')}
-                value={String(form.fiscalYearStart)}
-                onChange={(e) => setForm({ ...form, fiscalYearStart: Number(e.target.value) })}
+      <SettingCards>
+        <ErpSection title="Fiscal year and currency" level={3}>
+          <fieldset disabled={!canEdit || saving} className="m-0 min-w-0 border-0 p-0">
+            <SettingRows>
+              <SettingRow
+                label="Base currency"
+                hint="Change it on the company profile, before anything is posted."
               >
-                {FISCAL_MONTHS.map((m, i) => (
-                  <option key={m} value={String(i + 1)}>
-                    {m}
-                  </option>
-                ))}
-              </select>
-            </Field>
-            <Field
-              label="Exchange rates stay valid for (days)"
-              hint="A document needs a rate dated at most this long before it."
-              error={fxError}
-            >
-              <TextInput
-                type="number"
-                inputMode="numeric"
-                min={FX_DAYS.min}
-                max={FX_DAYS.max}
-                step={1}
-                value={fxText}
-                onChange={(e) => setDraft((d) => ({ ...d, fxText: e.target.value }))}
-              />
-            </Field>
-            <ErpSwitch
-              label="Prices include tax"
-              hint="Sale prices already contain the tax."
-              checked={form.pricesIncludeTax}
-              disabled={!canEdit || saving}
-              onChange={(pricesIncludeTax) => setForm({ ...form, pricesIncludeTax })}
-              className="settings-row self-end py-1"
-            />
-            <div className="flex flex-col gap-1 sm:col-span-2">
-              <span className={cn(chromeText.xs, 'font-medium text-ink2')}>
-                Other currencies on documents
-              </span>
-              <CurrencyChips
-                base={base}
-                selected={form.documentCurrencies}
-                disabled={!canEdit || saving}
-                onChange={(next) => setForm({ ...form, documentCurrencies: next })}
-              />
-              <span className={cn(chromeText.xs, 'text-ink3')}>
-                {form.documentCurrencies.length
-                  ? 'Invoices, bills, quotations and orders may be in these; each needs a current exchange rate.'
-                  : 'Documents are in the base currency only.'}
-              </span>
-            </div>
-          </fieldset>
-        </ErpSection>
-        <ErpSection title="Bills, aging and budgets" level={3} padded>
-          <fieldset
-            disabled={!canEdit || saving}
-            className="m-0 grid min-w-0 gap-3 border-0 p-0 sm:grid-cols-2"
-          >
-            <Field
-              label="Supplier bill terms"
-              hint="When neither the bill nor its supplier names terms."
-            >
-              <select
-                className={cn(INPUT_CLS, 'erp-select')}
-                value={form.billTerms}
-                onChange={(e) => setForm({ ...form, billTerms: e.target.value as BillTerms })}
+                <span className={cn(INPUT_CLS, 'font-medium tabular-nums')}>{base || '—'}</span>
+              </SettingRow>
+              <SettingRow
+                label="Fiscal year starts in"
+                hint="New fiscal periods follow it; existing ones stay."
               >
-                {BILL_TERMS.map((t) => (
-                  <option key={t.value} value={t.value}>
-                    {t.label}
-                  </option>
-                ))}
-              </select>
-            </Field>
-            <Field
-              label="Aging columns (days)"
-              error={aging ? undefined : 'Enter 1 to 6 rising day counts, e.g. 30, 60, 90.'}
-              {...(aging ? { hint: agingLabels(aging).join(' · ') } : {})}
-            >
-              <TextInput
-                inputMode="numeric"
-                autoComplete="off"
-                placeholder="30, 60, 90"
-                value={agingText}
-                onChange={(e) => setDraft((d) => ({ ...d, agingText: e.target.value }))}
-              />
-            </Field>
-            {showBudgets && (
-              <Field label="Budgets">
-                <select
-                  className={cn(INPUT_CLS, 'erp-select')}
-                  value={form.budgetEnforcement}
-                  onChange={(e) =>
-                    setForm({ ...form, budgetEnforcement: e.target.value as BudgetMode })
-                  }
-                >
-                  {BUDGET_MODES.map((m) => (
-                    <option key={m.value} value={m.value}>
-                      {m.label}
-                    </option>
-                  ))}
-                </select>
-              </Field>
-            )}
-            {showSubscriptions && (
-              <Field
-                label="Subscription grace period (days)"
-                hint="An unpaid renewal this late makes a subscription overdue."
-                error={graceError}
+                {(id) => (
+                  <select
+                    id={id}
+                    className={cn(INPUT_CLS, 'erp-select')}
+                    value={String(form.fiscalYearStart)}
+                    onChange={(e) => setForm({ ...form, fiscalYearStart: Number(e.target.value) })}
+                  >
+                    {FISCAL_MONTHS.map((m, i) => (
+                      <option key={m} value={String(i + 1)}>
+                        {m}
+                      </option>
+                    ))}
+                  </select>
+                )}
+              </SettingRow>
+              <SettingRow
+                label="Exchange rates stay valid for (days)"
+                hint="A document needs a rate dated at most this long before it."
+                error={fxError}
               >
-                <TextInput
-                  type="number"
-                  inputMode="numeric"
-                  min={GRACE_DAYS.min}
-                  max={GRACE_DAYS.max}
-                  step={1}
-                  value={graceText}
-                  onChange={(e) => setDraft((d) => ({ ...d, graceText: e.target.value }))}
-                />
-              </Field>
-            )}
-            {showSubscriptions && (
+                {(id) => (
+                  <TextInput
+                    id={id}
+                    type="number"
+                    inputMode="numeric"
+                    min={FX_DAYS.min}
+                    max={FX_DAYS.max}
+                    step={1}
+                    value={fxText}
+                    onChange={(e) => setDraft((d) => ({ ...d, fxText: e.target.value }))}
+                  />
+                )}
+              </SettingRow>
               <ErpSwitch
-                label="Email subscription invoices"
-                hint="Each new one goes to the customer with its PDF. A subscription can say otherwise."
-                checked={form.subscriptionEmailInvoices}
+                className="settings-row"
+                label="Prices include tax"
+                hint="Sale prices already contain the tax."
+                checked={form.pricesIncludeTax}
                 disabled={!canEdit || saving}
-                onChange={(subscriptionEmailInvoices) =>
-                  setForm({ ...form, subscriptionEmailInvoices })
-                }
-                className="settings-row self-end py-1"
+                onChange={(pricesIncludeTax) => setForm({ ...form, pricesIncludeTax })}
               />
-            )}
+              <SettingRow
+                label="Other currencies on documents"
+                hint={
+                  form.documentCurrencies.length
+                    ? 'Invoices, bills, quotations and orders may be in these; each needs a current exchange rate.'
+                    : 'Documents are in the base currency only.'
+                }
+              >
+                <CurrencyChips
+                  base={base}
+                  selected={form.documentCurrencies}
+                  disabled={!canEdit || saving}
+                  onChange={(next) => setForm({ ...form, documentCurrencies: next })}
+                />
+              </SettingRow>
+            </SettingRows>
           </fieldset>
         </ErpSection>
-      </ErpGrid>
+        <ErpSection title="Bills, aging and budgets" level={3}>
+          <fieldset disabled={!canEdit || saving} className="m-0 min-w-0 border-0 p-0">
+            <SettingRows>
+              <SettingRow
+                label="Supplier bill terms"
+                hint="When neither the bill nor its supplier names terms."
+              >
+                {(id) => (
+                  <select
+                    id={id}
+                    className={cn(INPUT_CLS, 'erp-select')}
+                    value={form.billTerms}
+                    onChange={(e) => setForm({ ...form, billTerms: e.target.value as BillTerms })}
+                  >
+                    {BILL_TERMS.map((t) => (
+                      <option key={t.value} value={t.value}>
+                        {t.label}
+                      </option>
+                    ))}
+                  </select>
+                )}
+              </SettingRow>
+              <SettingRow
+                label="Aging columns (days)"
+                error={aging ? undefined : 'Enter 1 to 6 rising day counts, e.g. 30, 60, 90.'}
+                hint={aging ? agingLabels(aging).join(' · ') : undefined}
+              >
+                {(id) => (
+                  <TextInput
+                    id={id}
+                    inputMode="numeric"
+                    autoComplete="off"
+                    placeholder="30, 60, 90"
+                    value={agingText}
+                    onChange={(e) => setDraft((d) => ({ ...d, agingText: e.target.value }))}
+                  />
+                )}
+              </SettingRow>
+              {showBudgets && (
+                <SettingRow label="Budgets">
+                  {(id) => (
+                    <select
+                      id={id}
+                      className={cn(INPUT_CLS, 'erp-select')}
+                      value={form.budgetEnforcement}
+                      onChange={(e) =>
+                        setForm({ ...form, budgetEnforcement: e.target.value as BudgetMode })
+                      }
+                    >
+                      {BUDGET_MODES.map((m) => (
+                        <option key={m.value} value={m.value}>
+                          {m.label}
+                        </option>
+                      ))}
+                    </select>
+                  )}
+                </SettingRow>
+              )}
+              {showSubscriptions && (
+                <SettingRow
+                  label="Subscription grace period (days)"
+                  hint="An unpaid renewal this late makes a subscription overdue."
+                  error={graceError}
+                >
+                  {(id) => (
+                    <TextInput
+                      id={id}
+                      type="number"
+                      inputMode="numeric"
+                      min={GRACE_DAYS.min}
+                      max={GRACE_DAYS.max}
+                      step={1}
+                      value={graceText}
+                      onChange={(e) => setDraft((d) => ({ ...d, graceText: e.target.value }))}
+                    />
+                  )}
+                </SettingRow>
+              )}
+              {showSubscriptions && (
+                <ErpSwitch
+                  className="settings-row"
+                  label="Email subscription invoices"
+                  hint="Each new one goes to the customer with its PDF. A subscription can say otherwise."
+                  checked={form.subscriptionEmailInvoices}
+                  disabled={!canEdit || saving}
+                  onChange={(subscriptionEmailInvoices) =>
+                    setForm({ ...form, subscriptionEmailInvoices })
+                  }
+                />
+              )}
+            </SettingRows>
+          </fieldset>
+        </ErpSection>
+      </SettingCards>
       {error && <ErpFormError>{error}</ErpFormError>}
       {canEdit && (dirty || error) && (
         <SaveBar

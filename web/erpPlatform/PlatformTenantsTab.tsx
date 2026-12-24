@@ -12,8 +12,9 @@ import {
   Chip,
   chromeText,
   cn,
-  Field,
   focusRing,
+  Sheet,
+  TextConfirmDialog,
   TextInput,
   useToast,
 } from '@linearbits/sdk/ui';
@@ -36,7 +37,6 @@ import {
 } from './access';
 import { ErpPanel } from './ui';
 import { Segments } from './ui';
-import { Sheet } from '@linearbits/sdk/ui';
 import { StatTile } from './ui';
 import { PlatformDeletedWorkspaces } from './PlatformDeletedWorkspaces';
 import { ProvisionTenantSheet } from './ProvisionTenantSheet';
@@ -78,7 +78,7 @@ export function PlatformTenantsTab({
   const [typeFilter, setTypeFilter] = useState<TypeFilter>('all');
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [adminEmail, setAdminEmail] = useState('');
-  const [deleteConfirm, setDeleteConfirm] = useState('');
+  const [archiving, setArchiving] = useState(false);
   const [busy, setBusy] = useState(false);
   const [provisionOpen, setProvisionOpen] = useState(false);
 
@@ -160,22 +160,13 @@ export function PlatformTenantsTab({
     }
   };
 
-  const handleDelete = async (e: FormEvent) => {
-    e.preventDefault();
-    if (
-      !canManage ||
-      !isOwner ||
-      busy ||
-      tenants.loading ||
-      !selected ||
-      deleteConfirm.trim() !== selected.name.trim()
-    )
-      return;
+  const handleDelete = async () => {
+    if (!canManage || !isOwner || busy || tenants.loading || !selected) return;
     setBusy(true);
     try {
-      await deletePlatformTenant(selected.id, deleteConfirm.trim());
+      await deletePlatformTenant(selected.id, selected.name.trim());
       toast.push(`Workspace "${selected.name}" deleted`, 'success');
-      setDeleteConfirm('');
+      setArchiving(false);
       setSelectedId(null);
       invalidateErpResources('platform:tenants');
       invalidateErpResources('platform:deleted-workspaces');
@@ -316,7 +307,7 @@ export function PlatformTenantsTab({
                         key={tenant.id}
                         onClick={() => {
                           setSelectedId(tenant.id);
-                          setDeleteConfirm('');
+                          setArchiving(false);
                           setAdminEmail('');
                         }}
                         className="cursor-pointer hover:bg-panel2/60"
@@ -404,6 +395,9 @@ export function PlatformTenantsTab({
       <Sheet
         open={selected !== null}
         onClose={() => setSelectedId(null)}
+        dirty={adminEmail.trim() !== ''}
+        discardBody="The new tenant admin has not been granted."
+        busy={busy}
         title={selected?.name ?? 'Tenant details'}
         subtitle={
           selected ? `${selected.host || selected.id} · ${selected.industry || 'General'}` : ''
@@ -533,38 +527,34 @@ export function PlatformTenantsTab({
               </div>
             </form>
 
-            <form
-              onSubmit={(e) => void handleDelete(e)}
-              className="space-y-2 rounded-[var(--radius)] border border-bad/30 bg-bad/5 p-3"
-            >
+            <div className="space-y-2 rounded-[var(--radius)] border border-bad/30 bg-bad/5 p-3">
               <div className="text-xs font-semibold text-bad uppercase">Archive Tenant</div>
               <p className="text-xs text-ink2">
-                Type <span className="font-mono font-semibold">{selected.name}</span> to soft-delete
-                this workspace and revoke member access.
+                Every member loses access at once. The workspace moves to the deleted workspaces,
+                where it can be restored for a while.
               </p>
-              <Field label="Confirmation name" dense>
-                <TextInput
-                  value={deleteConfirm}
-                  onChange={(e) => setDeleteConfirm(e.target.value)}
-                  placeholder={selected.name}
-                  disabled={!canManage || !isOwner}
-                />
-              </Field>
               <Btn
-                type="submit"
                 size="sm"
                 variant="ghost"
                 {...(canManage
-                  ? ownerControl(
-                      isOwner,
-                      busy || tenants.loading || deleteConfirm.trim() !== selected.name.trim(),
-                    )
+                  ? ownerControl(isOwner, busy || tenants.loading)
                   : manageControl(canManage))}
                 icon={<Trash2Icon className="size-3.5 text-bad" />}
+                onClick={() => setArchiving(true)}
               >
-                Confirm archive
+                Archive tenant
               </Btn>
-            </form>
+            </div>
+            <TextConfirmDialog
+              open={archiving}
+              onClose={() => setArchiving(false)}
+              onConfirm={() => void handleDelete()}
+              title={`Archive ${selected.name}?`}
+              description="Every member loses access to this workspace at once."
+              confirmString={selected.name}
+              confirmLabel="Confirm archive"
+              loading={busy}
+            />
           </div>
         )}
       </Sheet>

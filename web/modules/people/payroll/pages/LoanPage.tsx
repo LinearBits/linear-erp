@@ -23,7 +23,7 @@ import { StatTile } from '@erp/components/charts/StatParts';
 import { KpiStrip, KpiStripSkeleton, StatusChip } from '@erp/components/CommerceBlocks';
 import { DataTable, type DataTableColumn } from '@erp/components/DataTable';
 import { ErpPage } from '@erp/components/ErpPage';
-import { LoadFailed } from '@erp/components/HubParts';
+import { RecordLoadFailed } from '@erp/components/RecordLoadFailed';
 import { ErpSection, ErpStack, SplitView } from '@erp/components/PageKit';
 import { RefreshButton } from '@erp/components/RefreshButton';
 import { loadFailureKind } from '../lib/failure';
@@ -237,7 +237,7 @@ function Loan({ id }: { readonly id: string }) {
       }
     >
       {loan.error && !record ? (
-        <LoadFailed title="Could not load this loan." error={loan.error} onRetry={loan.reload} />
+        <RecordLoadFailed noun="loan" record={loan} back={{ to: LOANS_PATH, label: 'All loans' }} />
       ) : !record ? (
         <ErpStack role="status" aria-label="Loading the loan">
           <KpiStripSkeleton count={4} />

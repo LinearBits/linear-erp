@@ -263,7 +263,9 @@ export function ReceiptSheet({
   return (
     <Sheet
       open
-      onClose={busy ? () => undefined : onClose}
+      onClose={onClose}
+      dirty={voiding && reason.trim() !== ''}
+      busy={busy}
       title={record ? String(record['sale_number'] ?? 'Sale') : 'Sale'}
       subtitle={record ? saleStatusOption(record['status']).label : undefined}
       footer={

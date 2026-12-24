@@ -23,9 +23,9 @@ import { ErpPage } from '@erp/components/ErpPage';
 import { useFocusRescue } from '@erp/components/focusRescue';
 import { ArchivedRibbon } from '@erp/components/ArchivedRibbon';
 import { AttachmentsPanel } from '@erp/components/AttachmentsPanel';
-import { LoadFailed } from '@erp/components/HubParts';
 import { usePageKeys } from '@erp/components/pageKeys';
 import { RefreshButton } from '@erp/components/RefreshButton';
+import { RecordLoadFailed } from '@erp/components/RecordLoadFailed';
 import { ErpColumns, ErpStack, SplitView } from '@erp/components/PageKit';
 import { useUnsavedChanges } from '@erp/components/UnsavedChanges';
 import { articleBlocks } from '../articleText';
@@ -84,10 +84,11 @@ export default function ArticleEditorPage() {
     return (
       <ErpPage icon={PenLineIcon} eyebrow="Knowledge" title="Article">
         {article.error ? (
-          <LoadFailed
+          <RecordLoadFailed
+            noun="article"
             title="This article could not open"
-            error={article.error}
-            onRetry={article.reload}
+            record={article}
+            back={{ to: articlesPath(), label: 'All articles' }}
           />
         ) : (
           <ErpStack tight>

@@ -2,9 +2,10 @@ import { useState } from 'react';
 import { Btn, chromeText, cn, Field, Skeleton, TextInput } from '@linearbits/sdk/ui';
 import { formatMoney } from '@erp/kit/format';
 import { useErpResource } from '@erp-platform/api/useErpResource';
+import { useEdited } from '@erp/hooks/useEdited';
 import { ErpFormError } from '@erp/components/ErpFormError';
 import { Segments } from '@erp/components/Segments';
-import { Sheet } from '@erp/components/Sheet';
+import { Sheet, SheetCancel } from '@erp/components/Sheet';
 import { cartLineSignatureKey, type CartLine, type CartModifier } from '../lib/cart';
 import { parseAmount } from '../lib/checkout';
 import { listModifierCatalog, type KitchenCourse } from '../lib/posHospitalityApi';
@@ -44,6 +45,7 @@ export function ModifierSheet({
   const [openPriceText, setOpenPriceText] = useState(
     line.openPrice !== undefined ? String(line.openPrice) : '',
   );
+  const dirty = useEdited(course, seat, kitchenNotes, pickedIds, openPriceText);
   const [error, setError] = useState<string | null>(null);
 
   const groups = (catalog.data?.groups ?? []).filter((g) => {
@@ -124,13 +126,12 @@ export function ModifierSheet({
     <Sheet
       open
       onClose={onClose}
+      dirty={dirty}
       title={`${line.name} · Kitchen & modifiers`}
       subtitle="Set course, seat, prep notes, and modifier add-ons."
       footer={
         <>
-          <Btn variant="quiet" onClick={onClose}>
-            Cancel
-          </Btn>
+          <SheetCancel />
           <Btn variant="primary" onClick={apply}>
             Apply
           </Btn>

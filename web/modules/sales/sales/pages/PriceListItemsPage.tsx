@@ -21,7 +21,8 @@ import { ButtonLink } from '@erp/components/ButtonLink';
 import { ErpFormError, focusFirstInvalid } from '@erp/components/ErpFormError';
 import { firstControl, useFocusRescue } from '@erp/components/focusRescue';
 import { ErpPage } from '@erp/components/ErpPage';
-import { LoadFailed, NoMatches, SearchField } from '@erp/components/HubParts';
+import { NoMatches, SearchField } from '@erp/components/HubParts';
+import { RecordLoadFailed } from '@erp/components/RecordLoadFailed';
 import { ErpSection, ErpStack, ErpToolbar } from '@erp/components/PageKit';
 import { RefPicker } from '@erp/components/RefPicker';
 import { RefreshButton } from '@erp/components/RefreshButton';
@@ -139,10 +140,10 @@ function Editor({ id }: { readonly id: string }) {
     return (
       <ErpPage icon={TagsIcon} eyebrow="Price list" title="Price list">
         {list.error ? (
-          <LoadFailed
-            title="Could not load this price list."
-            error={list.error}
-            onRetry={list.reload}
+          <RecordLoadFailed
+            noun="price list"
+            record={list}
+            back={{ to: erpModulePath('sales', 'price-lists'), label: 'All price lists' }}
           />
         ) : (
           <Skeleton className="h-80 w-full" />

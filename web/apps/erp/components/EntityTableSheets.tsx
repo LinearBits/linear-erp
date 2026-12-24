@@ -20,6 +20,7 @@ import { ErpFormError } from './ErpFormError';
 import type { FieldValueContext } from './FieldValue';
 import { ConfirmDialog, Sheet } from './Sheet';
 import { LoadErrorNotice } from './EntityTableBoardAndGrid';
+import { RecordGone } from './RecordLoadFailed';
 import { errorText, type SheetState } from './useEntityTableParams';
 
 interface EntityTableSheetsProps {
@@ -267,6 +268,15 @@ export function EntityTableSheets({
               </Field>
             )}
           </div>
+        ) : recordUnavailable && fullRecordErrorStatus === 404 ? (
+          <RecordGone
+            noun={nounInSentence(surface.noun)}
+            back={
+              <Btn variant="quiet" onClick={onCloseSheet}>
+                Back to {surface.title.toLowerCase()}
+              </Btn>
+            }
+          />
         ) : recordUnavailable && fullRecordError ? (
           <LoadErrorNotice
             title={surface.noun}

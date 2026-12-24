@@ -16,10 +16,12 @@ import {
   cn,
   focusRing,
   Notice,
+  Sheet,
   TextInput,
   useToast,
 } from '@linearbits/sdk/ui';
 import { getAdminUrl } from '@/lib/adminUrl';
+import { requestConfirm } from '@/lib/chrome/confirmDialogStore';
 import { navigateToAppUrl } from '@/lib/navigation/appRoute';
 import {
   assignPlatformTenantAdmin,
@@ -35,7 +37,6 @@ import { PlatformResults } from './PlatformResults';
 import { manageControl, useErpPlatformCanManage } from './access';
 import { ErpPanel } from './ui';
 import { Segments } from './ui';
-import { Sheet } from '@linearbits/sdk/ui';
 import { StatTile } from './ui';
 
 const userKey = (user: PlatformUserRow) => JSON.stringify([user.id, user.tenant_id ?? null]);
@@ -189,6 +190,12 @@ export function PlatformUsersTab({
 
   const handleDelete = async (u: PlatformUserRow) => {
     if (!canManage || busy || users.loading) return;
+    const accepted = await requestConfirm({
+      title: `Delete ${u.full_name || u.email || 'this user'}?`,
+      body: `They lose every role in ${u.tenant_name || 'this workspace'} and can no longer sign in to it. Their sales, documents and employee records stay. This cannot be undone.`,
+      confirmLabel: 'Delete user',
+    });
+    if (!accepted) return;
     setBusy(true);
     try {
       await deletePlatformUser(u.id, u.tenant_id ?? undefined);
@@ -346,6 +353,9 @@ export function PlatformUsersTab({
       <Sheet
         open={selected !== null}
         onClose={() => setSelectedKey(null)}
+        dirty={grantTenantId.trim() !== '' && grantTenantId !== (selected?.tenant_id ?? '')}
+        discardBody="The tenant you entered has not been granted."
+        busy={busy}
         title={selected?.full_name || selected?.email || 'Platform user'}
         subtitle={
           selected

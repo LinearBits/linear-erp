@@ -3,10 +3,11 @@ import { Btn, chromeText, cn, Field, focusRing, Skeleton, useToast } from '@line
 import { formatDecimal, formatMoney } from '@erp/kit/format';
 import { useErpResource } from '@erp-platform/api/useErpResource';
 import { useErpCurrency } from '@erp/hooks/useErpSession';
+import { useEdited } from '@erp/hooks/useEdited';
 import { ErpFormError } from '@erp/components/ErpFormError';
 import { LoadFailed } from '@erp/components/HubParts';
 import { RefPicker } from '@erp/components/RefPicker';
-import { Sheet } from '@erp/components/Sheet';
+import { Sheet, SheetCancel } from '@erp/components/Sheet';
 import {
   fetchMergePreview,
   mergeCustomers,
@@ -36,6 +37,7 @@ export function MergeSheet({
   const toast = useToast();
   const [other, setOther] = useState(second);
   const [keepOther, setKeepOther] = useState(false);
+  const dirty = useEdited(other, keepOther);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const keep = keepOther ? other : first;
@@ -66,13 +68,13 @@ export function MergeSheet({
   return (
     <Sheet
       open
-      onClose={busy ? () => undefined : onClose}
+      onClose={onClose}
+      dirty={dirty}
+      busy={busy}
       title="Merge two customers"
       footer={
         <>
-          <Btn variant="quiet" disabled={busy} onClick={onClose}>
-            Cancel
-          </Btn>
+          <SheetCancel />
           <Btn
             variant="primary"
             loading={busy}

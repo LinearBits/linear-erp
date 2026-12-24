@@ -29,7 +29,7 @@ import { RefreshButton } from '@erp/components/RefreshButton';
 import { Timestamp } from '@erp/components/Timestamp';
 import { StatTile } from '@erp/components/charts/StatParts';
 import { KpiStrip, KpiStripSkeleton, SeeAll, StatusChip } from '@erp/components/CommerceBlocks';
-import { LoadFailed } from '@erp/components/HubParts';
+import { RecordLoadFailed } from '@erp/components/RecordLoadFailed';
 import { loadFailureKind } from '../lib/failure';
 import { dayLabel, firstDay, periodLabel } from '../lib/labels';
 import { REGISTER_PATH, runDetailPath, RUNS_PATH } from '../lib/paths';
@@ -303,7 +303,7 @@ function RunDetail({ id }: { readonly id: string }) {
       }
     >
       {run.error && !record ? (
-        <LoadFailed title="Could not load this run." error={run.error} onRetry={run.reload} />
+        <RecordLoadFailed noun="run" record={run} back={{ to: RUNS_PATH, label: 'All runs' }} />
       ) : !record ? (
         <ErpStack role="status" aria-label="Loading the run">
           <Skeleton className="h-14 w-full" />

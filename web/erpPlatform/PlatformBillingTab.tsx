@@ -1,6 +1,15 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { EyeIcon, PencilIcon, PlusIcon } from 'lucide-react';
-import { Btn, Chip, Field, TextArea, TextInput, useToast } from '@linearbits/sdk/ui';
+import {
+  Btn,
+  Chip,
+  Field,
+  Sheet,
+  SheetCancel,
+  TextArea,
+  TextInput,
+  useToast,
+} from '@linearbits/sdk/ui';
 import {
   fetchPlatformPlans,
   fetchPlatformTenantSummaries,
@@ -21,7 +30,8 @@ import { PlanLimitFields } from './PlanLimitFields';
 import { PlatformCollection } from './PlatformCollection';
 import { PlatformReadNotice } from './PlatformResults';
 import { usePlatformDraft, type RegisterPlatformDraft } from './usePlatformDraft';
-import { Sheet } from '@linearbits/sdk/ui';
+
+const DISCARD_BODY = 'Closing discards your changes to this plan.';
 
 function money(cents: number, currency: string): string {
   if (currency && !/^[a-z]{3}$/i.test(currency)) return '—';
@@ -79,14 +89,7 @@ export function PlatformBillingTab({
     canEdit &&
     editing !== null &&
     (planChanged(editing) || modulesText !== modulesOf(editing.original));
-  const { guard, prompt } = usePlatformDraft(
-    dirty,
-    onDraftGuard,
-    'Closing discards your changes to this plan.',
-  );
-  const closeEditor = () => {
-    if (!saving) guard(() => setEditing(null));
-  };
+  const { prompt } = usePlatformDraft(dirty, onDraftGuard, DISCARD_BODY);
   useEffect(() => {
     if (draft && !editing) {
       setEditing(null);
@@ -256,7 +259,10 @@ export function PlatformBillingTab({
 
       <Sheet
         open={editing !== null}
-        onClose={closeEditor}
+        onClose={() => setEditing(null)}
+        dirty={dirty}
+        discardBody={DISCARD_BODY}
+        busy={saving}
         title={
           editing?.isNew
             ? 'Create Billing Plan'
@@ -426,9 +432,7 @@ export function PlatformBillingTab({
               </label>
             </fieldset>
             <div className="flex justify-end gap-2 pt-2">
-              <Btn type="button" variant="ghost" onClick={closeEditor} disabled={saving}>
-                {canEdit ? 'Cancel' : 'Close plan'}
-              </Btn>
+              <SheetCancel>{canEdit ? 'Cancel' : 'Close plan'}</SheetCancel>
               <Btn
                 type="submit"
                 variant="primary"

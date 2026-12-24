@@ -1,5 +1,14 @@
 import { useState, type FormEvent } from 'react';
-import { Btn, Chip, Field, INPUT_CLS, Sheet, TextInput, useToast } from '@linearbits/sdk/ui';
+import {
+  Btn,
+  Chip,
+  Field,
+  INPUT_CLS,
+  Sheet,
+  SheetCancel,
+  TextInput,
+  useToast,
+} from '@linearbits/sdk/ui';
 import { CountryFields, countryReady, countryRequest, type CountryChoice } from './CountryFields';
 import { checkTenantHostAvailability, provisionNewTenant } from './api/platformApi';
 import { invalidateErpResources } from './api/useErpResource';
@@ -7,6 +16,7 @@ import { usePlatformDraft, type RegisterPlatformDraft } from './usePlatformDraft
 
 const NO_PLACE: CountryChoice = { country: '', other: false, currency: '' };
 const DEFAULT_INDUSTRY = 'retail';
+const DISCARD_BODY = 'Closing discards the details you entered for this workspace.';
 
 /**
  * The platform console's form for a new tenant workspace. The operator names
@@ -44,11 +54,7 @@ export function ProvisionTenantSheet({
     ) ||
       place.other ||
       industry !== DEFAULT_INDUSTRY);
-  const { guard, prompt } = usePlatformDraft(
-    dirty,
-    onDraftGuard,
-    'Closing discards the details you entered for this workspace.',
-  );
+  const { prompt } = usePlatformDraft(dirty, onDraftGuard, DISCARD_BODY);
 
   const close = () => {
     setStoreName('');
@@ -59,9 +65,6 @@ export function ProvisionTenantSheet({
     setPhone('');
     setHostCheck(null);
     onClose();
-  };
-  const dismiss = () => {
-    if (!busy) guard(close);
   };
 
   const handleCheckHost = async () => {
@@ -109,7 +112,10 @@ export function ProvisionTenantSheet({
     <>
       <Sheet
         open={open}
-        onClose={dismiss}
+        onClose={close}
+        dirty={dirty}
+        discardBody={DISCARD_BODY}
+        busy={busy}
         title="Provision new tenant workspace"
         subtitle="Creates a tenant, initial company, chart of accounts, and default tax/industry setup."
       >
@@ -186,9 +192,7 @@ export function ProvisionTenantSheet({
             </Field>
           </div>
           <div className="flex justify-end gap-2 pt-2">
-            <Btn type="button" variant="ghost" onClick={dismiss} disabled={busy}>
-              Cancel
-            </Btn>
+            <SheetCancel />
             <Btn
               type="submit"
               variant="primary"

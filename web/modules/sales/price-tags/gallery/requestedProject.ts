@@ -6,10 +6,10 @@ import { isNewProjectSearch, withoutNewProjectFlag } from './galleryState';
  * address, so the next template joins that project rather than starting
  * another. False when the open project could not be saved and the user stayed.
  */
-export function startRequestedProject(): boolean {
+export async function startRequestedProject(): Promise<boolean> {
   const search = window.location.search;
   if (!isNewProjectSearch(search)) return true;
-  if (!startNewProject()) return false;
+  if (!(await startNewProject())) return false;
   window.history.replaceState(
     window.history.state,
     '',

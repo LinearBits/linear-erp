@@ -16,7 +16,7 @@ import { callErpFunction } from '@erp-platform/api/client';
 import { invalidateErpResources, useErpResource } from '@erp-platform/api/useErpResource';
 import { ErpFormError } from '@erp/components/ErpFormError';
 import { LoadFailed } from '@erp/components/HubParts';
-import { Sheet } from '@erp/components/Sheet';
+import { Sheet, SheetCancel } from '@erp/components/Sheet';
 import {
   paymentWords,
   SISTER_PAYMENT_CACHES,
@@ -62,16 +62,14 @@ function TakeBackSheet({
   return (
     <Sheet
       open
-      onClose={() => {
-        if (!busy) onClose();
-      }}
+      onClose={onClose}
+      dirty={reason.trim() !== ''}
+      busy={busy}
       title={`Take ${payment.number} back`}
       subtitle={`${paymentWords(payment)}, ${formatMoney(payment.amount, payment.currency)}`}
       footer={
         <>
-          <Btn variant="quiet" disabled={busy} onClick={onClose}>
-            Cancel
-          </Btn>
+          <SheetCancel />
           <Btn variant="danger" loading={busy} disabled={!reason.trim()} onClick={() => void run()}>
             {busy ? 'Taking back…' : 'Take it back'}
           </Btn>

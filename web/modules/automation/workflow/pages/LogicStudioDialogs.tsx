@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import { Btn, Field, TextInput } from '@linearbits/sdk/ui';
 import { ErpStack } from '@erp/components/PageKit';
-import { ConfirmDialog, Sheet } from '@erp/components/Sheet';
+import { ConfirmDialog, Sheet, SheetCancel } from '@erp/components/Sheet';
 import { isCustomRule } from '../lib/logicCatalog';
 import type { DecisionTableRow } from '../lib/logicStudio';
 import type { WorkflowRevision } from '../lib/workflowApi';
@@ -63,6 +63,8 @@ export function LogicStudioDialogs({
       <Sheet
         open={publishOpen}
         onClose={closePublish}
+        dirty={summary.trim() !== ''}
+        busy={busy}
         title={`Publish ${ruleKey}?`}
         subtitle="Validates and publishes the current draft (or submits it for approval when review is required)."
       >
@@ -84,9 +86,7 @@ export function LogicStudioDialogs({
               />
             )}
             <div className="flex justify-end gap-2">
-              <Btn variant="ghost" disabled={busy} onClick={closePublish}>
-                Cancel
-              </Btn>
+              <SheetCancel />
               <Btn type="submit" variant="primary" loading={busy}>
                 Publish rule
               </Btn>

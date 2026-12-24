@@ -124,9 +124,12 @@ describe('Deleting the workspace', () => {
     expect(
       screen.getByText(/You can bring it back from your list of workspaces until/),
     ).toBeTruthy();
-    const button = screen.getByRole<HTMLButtonElement>('button', { name: 'Delete workspace' });
+    fireEvent.click(screen.getByRole('button', { name: 'Delete workspace' }));
+    const dialog = within(screen.getByRole('alertdialog', { name: 'Delete Corner Shop?' }));
+    const button = dialog.getByRole<HTMLButtonElement>('button', { name: 'Delete workspace' });
     expect(button.disabled).toBe(true);
-    fireEvent.change(screen.getByRole('textbox'), { target: { value: 'Corner Shop' } });
+    expect(mocks.call).not.toHaveBeenCalled();
+    fireEvent.change(dialog.getByRole('textbox'), { target: { value: 'Corner Shop' } });
     fireEvent.click(button);
     await act(async () => {});
     expect(mocks.call).toHaveBeenCalledWith('deleteTenantWorkspace', {

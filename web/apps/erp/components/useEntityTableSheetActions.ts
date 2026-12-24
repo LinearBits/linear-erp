@@ -140,8 +140,14 @@ export function useEntityTableSheetActions({
     setRecordParam(null);
   };
 
-  const unsaved = useUnsavedChanges(sheet.kind === 'form' && formDirty, {
+  const actionInput = sheet.kind === 'action' ? sheet.action.input : undefined;
+  const actionDirty =
+    sheet.kind === 'action' &&
+    (reason.trim() !== '' ||
+      actionValue !== (actionInput ? inputValueOf(actionInput, undefined, true) : ''));
+  const unsaved = useUnsavedChanges(sheet.kind === 'form' ? formDirty : actionDirty, {
     body: 'What you typed in this form will be lost.',
+    cancelLabel: 'Keep editing',
   });
   const closeSheet = () => {
     if (saving || busyAction) return;

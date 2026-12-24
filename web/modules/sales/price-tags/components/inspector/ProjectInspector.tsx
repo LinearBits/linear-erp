@@ -1,6 +1,7 @@
 import { Fragment, useEffect, useMemo, useState } from 'react';
 import { HardDriveIcon, PlusIcon, TriangleAlertIcon } from 'lucide-react';
 import { formatDecimal } from '@erp/kit/format';
+import { requestConfirm } from '@/lib/chrome/confirmDialogStore';
 import { countLabel as plural } from '@/lib/utils/plural';
 import type { ProjectSettings, ProjectSummary } from '../../types';
 import { useProjectStore } from '../../store/projectStore';
@@ -162,9 +163,9 @@ export function ProjectInspector(): JSX.Element {
 
   const visibleRows = showAll ? rows : rows.slice(0, VISIBLE_PROJECTS);
 
-  const openProject = (id: string) => {
+  const openProject = async (id: string) => {
     setRenamingId(null);
-    if (openProjectById(id)) {
+    if (await openProjectById(id)) {
       setNotice(null);
     } else if (dropMissingProject(id)) {
       setProjects(listProjects());
@@ -193,15 +194,17 @@ export function ProjectInspector(): JSX.Element {
     });
   };
 
-  const remove = (summary: ProjectSummary) => {
+  const remove = async (summary: ProjectSummary) => {
     const isCurrent = summary.id === meta.id;
     const next = projects.some((project) => project.id !== summary.id)
       ? 'Your most recent other project will open.'
       : 'A new sample project will open, unsaved until you edit it.';
-    const message = isCurrent
-      ? `Delete “${summary.name}”? This cannot be undone. ${next}`
-      : `Delete “${summary.name}”? This cannot be undone.`;
-    if (!window.confirm(message)) return;
+    const confirmed = await requestConfirm({
+      title: `Delete “${summary.name}”?`,
+      body: isCurrent ? `This cannot be undone. ${next}` : 'This cannot be undone.',
+      confirmLabel: 'Delete project',
+    });
+    if (!confirmed) return;
     const deleted = deleteProjectById(summary.id);
     setProjects(listProjects());
     setUsageBytes(estimateUsageBytes());
@@ -229,8 +232,8 @@ export function ProjectInspector(): JSX.Element {
     });
   };
 
-  const createProject = () => {
-    if (startNewProject({ confirm: true })) setNotice(null);
+  const createProject = async () => {
+    if (await startNewProject({ confirm: true })) setNotice(null);
   };
 
   const usagePct = Math.min(100, (usageBytes / STORAGE_BUDGET_BYTES) * 100);
@@ -377,12 +380,12 @@ export function ProjectInspector(): JSX.Element {
               isCurrent={project.id === meta.id}
               isFresh={project.id === freshId}
               renaming={project.id === renamingId}
-              onOpen={() => openProject(project.id)}
+              onOpen={() => void openProject(project.id)}
               onRenameStart={() => setRenamingId(project.id)}
               onRenameCancel={() => setRenamingId(null)}
               onRename={(name) => rename(project.id, name)}
               onDuplicate={() => duplicate(project)}
-              onDelete={() => remove(project)}
+              onDelete={() => void remove(project)}
             />
           ))}
         </ul>
@@ -416,7 +419,7 @@ export function ProjectInspector(): JSX.Element {
           tabIndex={0}
           type="button"
           className="button button--small project-rows__new"
-          onClick={createProject}
+          onClick={() => void createProject()}
         >
           <PlusIcon size={14} aria-hidden="true" />
           New project

@@ -19,7 +19,7 @@ import { AttachmentsPanel } from '@erp/components/AttachmentsPanel';
 import { ButtonLink } from '@erp/components/ButtonLink';
 import { focusFirstInvalid } from '@erp/components/ErpFormError';
 import { ErpPage } from '@erp/components/ErpPage';
-import { LoadFailed } from '@erp/components/HubParts';
+import { RecordLoadFailed } from '@erp/components/RecordLoadFailed';
 import { ErpEmpty, ErpSection, ErpStack, ErpToolbar } from '@erp/components/PageKit';
 import { RefreshButton } from '@erp/components/RefreshButton';
 import { ConfirmDialog } from '@erp/components/Sheet';
@@ -329,10 +329,11 @@ export default function JournalEntryPage() {
       }
     >
       {journalId && journal.error && !journal.data ? (
-        <LoadFailed
+        <RecordLoadFailed
+          noun="journal entry"
           title="Could not load the journal"
-          error={journal.error}
-          onRetry={journal.reload}
+          record={journal}
+          back={{ to: financePath('journals'), label: 'All journals' }}
         />
       ) : (
         <ErpStack>

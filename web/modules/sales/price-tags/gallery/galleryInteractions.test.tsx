@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { LABEL_CATEGORIES, TEMPLATE_CATEGORIES } from '@linearbits/label-templates';
@@ -46,7 +46,7 @@ afterEach(() => {
 });
 
 describe('using a template', () => {
-  it('adds the design once when the button is pressed again before the editor opens', () => {
+  it('adds the design once when the button is pressed again before the editor opens', async () => {
     // The route keeps the gallery on screen while the editor's code is still loading.
     const openEditor = vi.fn();
     render(
@@ -62,7 +62,7 @@ describe('using a template', () => {
     fireEvent.click(use);
     fireEvent.click(use);
 
-    expect(openEditor).toHaveBeenCalledTimes(1);
+    await waitFor(() => expect(openEditor).toHaveBeenCalledTimes(1));
     expect(useProjectStore.getState().nodes).toHaveLength(1);
   });
 });

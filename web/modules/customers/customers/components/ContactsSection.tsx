@@ -17,8 +17,7 @@ import { ErpFormError } from '@erp/components/ErpFormError';
 import { LoadFailed } from '@erp/components/HubParts';
 import { ErpSection, ErpSwitch } from '@erp/components/PageKit';
 import { isErased } from '@erp/components/PersonPrivacy';
-import { ConfirmDialog, Sheet } from '@erp/components/Sheet';
-import { useUnsavedChanges } from '@erp/components/UnsavedChanges';
+import { ConfirmDialog, Sheet, SheetCancel } from '@erp/components/Sheet';
 import {
   contactsKey,
   EMPTY_CONTACT,
@@ -183,13 +182,6 @@ function ContactSheet({
   const dirty = (Object.keys(EMPTY_CONTACT) as (keyof ContactDraft)[]).some(
     (field) => draft[field] !== contact[field],
   );
-  const { guard, prompt } = useUnsavedChanges(dirty, {
-    body: 'What you entered about this person has not been saved.',
-    cancelLabel: 'Keep editing',
-  });
-  const dismiss = () => {
-    if (!busy) guard(onClose);
-  };
   const noName = draft.name.trim() === '';
   const noEmail = draft.gets_invoices && draft.email.trim() === '';
 
@@ -210,70 +202,63 @@ function ContactSheet({
   };
 
   return (
-    <>
-      <Sheet
-        open
-        onClose={dismiss}
-        title={draft.id ? `Change ${contact.name}` : 'Add a person'}
-        footer={
-          <>
-            <Btn variant="quiet" disabled={busy} onClick={dismiss}>
-              Cancel
-            </Btn>
-            <Btn type="submit" form={formId} variant="primary" loading={busy}>
-              Save
-            </Btn>
-          </>
-        }
-      >
-        <form
-          id={formId}
-          noValidate
-          onSubmit={(e) => void submit(e)}
-          className="flex flex-col gap-3"
-        >
-          {error && <ErpFormError>{error}</ErpFormError>}
-          <Field label="Name" required error={checked && noName ? 'Enter their name.' : undefined}>
-            <TextInput
-              autoFocus
-              value={draft.name}
-              maxLength={200}
-              onChange={(e) => set({ name: e.target.value })}
-            />
-          </Field>
-          <Field label="What they do" hint="For example owner, buyer or accountant.">
-            <TextInput
-              value={draft.role}
-              maxLength={200}
-              onChange={(e) => set({ role: e.target.value })}
-            />
-          </Field>
-          <Field
-            label="Email"
-            error={noEmail && checked ? 'Enter an address to send invoices to.' : undefined}
-          >
-            <TextInput
-              type="email"
-              value={draft.email}
-              onChange={(e) => set({ email: e.target.value })}
-            />
-          </Field>
-          <Field label="Phone">
-            <TextInput
-              type="tel"
-              value={draft.phone}
-              maxLength={200}
-              onChange={(e) => set({ phone: e.target.value })}
-            />
-          </Field>
-          <ErpSwitch
-            label="Gets invoices, statements and payment reminders"
-            checked={draft.gets_invoices}
-            onChange={(gets_invoices) => set({ gets_invoices })}
+    <Sheet
+      open
+      onClose={onClose}
+      dirty={dirty}
+      discardBody="What you entered about this person has not been saved."
+      busy={busy}
+      title={draft.id ? `Change ${contact.name}` : 'Add a person'}
+      footer={
+        <>
+          <SheetCancel />
+          <Btn type="submit" form={formId} variant="primary" loading={busy}>
+            Save
+          </Btn>
+        </>
+      }
+    >
+      <form id={formId} noValidate onSubmit={(e) => void submit(e)} className="flex flex-col gap-3">
+        {error && <ErpFormError>{error}</ErpFormError>}
+        <Field label="Name" required error={checked && noName ? 'Enter their name.' : undefined}>
+          <TextInput
+            autoFocus
+            value={draft.name}
+            maxLength={200}
+            onChange={(e) => set({ name: e.target.value })}
           />
-        </form>
-      </Sheet>
-      {prompt}
-    </>
+        </Field>
+        <Field label="What they do" hint="For example owner, buyer or accountant.">
+          <TextInput
+            value={draft.role}
+            maxLength={200}
+            onChange={(e) => set({ role: e.target.value })}
+          />
+        </Field>
+        <Field
+          label="Email"
+          error={noEmail && checked ? 'Enter an address to send invoices to.' : undefined}
+        >
+          <TextInput
+            type="email"
+            value={draft.email}
+            onChange={(e) => set({ email: e.target.value })}
+          />
+        </Field>
+        <Field label="Phone">
+          <TextInput
+            type="tel"
+            value={draft.phone}
+            maxLength={200}
+            onChange={(e) => set({ phone: e.target.value })}
+          />
+        </Field>
+        <ErpSwitch
+          label="Gets invoices, statements and payment reminders"
+          checked={draft.gets_invoices}
+          onChange={(gets_invoices) => set({ gets_invoices })}
+        />
+      </form>
+    </Sheet>
   );
 }

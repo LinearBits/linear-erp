@@ -5,7 +5,7 @@ import {
   Chip,
   chromeText,
   cn,
-  Field,
+  FormCardFooter,
   INPUT_CLS,
   Skeleton,
   TextInput,
@@ -20,6 +20,7 @@ import { ErpSection, ErpStack } from '@erp/components/PageKit';
 import { ConfirmDialog } from '@erp/components/Sheet';
 import { Timestamp } from '@erp/components/Timestamp';
 import { errorText } from '../lib/common';
+import { SettingRow, SettingRows, SETTINGS_COLUMN } from '../components/SettingRows';
 import {
   COMPANY_MAIL_KEY,
   loadCompanyMail,
@@ -107,6 +108,7 @@ function MailScreen({ mail }: { readonly mail: CompanyMail }) {
     <ErpStack>
       <ErpSection
         title="What is used now"
+        className={SETTINGS_COLUMN}
         padded
         actions={
           account && (
@@ -137,44 +139,51 @@ function MailScreen({ mail }: { readonly mail: CompanyMail }) {
       <ErpSection
         title="Your own mail server"
         description="Your mail provider lists these under SMTP. Saving sends a test mail to your own address first; nothing changes if it does not go through."
-        padded
+        className={SETTINGS_COLUMN}
       >
-        <form onSubmit={submit} noValidate className="flex max-w-xl flex-col gap-3">
-          {error && <ErpFormError>{error}</ErpFormError>}
-          <div className="grid gap-3 sm:grid-cols-[1fr_12rem]">
-            <Field label="Mail server" error={errorOf('host')}>
-              <TextInput
-                value={draft.host}
-                placeholder="smtp.example.com"
-                autoComplete="off"
-                spellCheck={false}
-                onChange={(e) => set({ host: e.target.value })}
-              />
-            </Field>
-            <Field label="Port">
-              <select
-                className={cn(INPUT_CLS, 'erp-select')}
-                value={draft.port}
-                onChange={(e) => set({ port: e.target.value })}
-              >
-                {PORTS.map((p) => (
-                  <option key={p.value} value={p.value}>
-                    {p.label}
-                  </option>
-                ))}
-              </select>
-            </Field>
-          </div>
-          <div className="grid gap-3 sm:grid-cols-2">
-            <Field label="User name">
-              <TextInput
-                value={draft.username}
-                autoComplete="off"
-                spellCheck={false}
-                onChange={(e) => set({ username: e.target.value })}
-              />
-            </Field>
-            <Field
+        <form onSubmit={submit} noValidate>
+          {error && <ErpFormError className="m-3">{error}</ErpFormError>}
+          <SettingRows>
+            <SettingRow label="Mail server" error={errorOf('host')}>
+              {(id) => (
+                <TextInput
+                  id={id}
+                  value={draft.host}
+                  placeholder="smtp.example.com"
+                  autoComplete="off"
+                  spellCheck={false}
+                  onChange={(e) => set({ host: e.target.value })}
+                />
+              )}
+            </SettingRow>
+            <SettingRow label="Port">
+              {(id) => (
+                <select
+                  id={id}
+                  className={cn(INPUT_CLS, 'erp-select')}
+                  value={draft.port}
+                  onChange={(e) => set({ port: e.target.value })}
+                >
+                  {PORTS.map((p) => (
+                    <option key={p.value} value={p.value}>
+                      {p.label}
+                    </option>
+                  ))}
+                </select>
+              )}
+            </SettingRow>
+            <SettingRow label="User name">
+              {(id) => (
+                <TextInput
+                  id={id}
+                  value={draft.username}
+                  autoComplete="off"
+                  spellCheck={false}
+                  onChange={(e) => set({ username: e.target.value })}
+                />
+              )}
+            </SettingRow>
+            <SettingRow
               label="Password"
               error={errorOf('password')}
               hint={
@@ -183,39 +192,48 @@ function MailScreen({ mail }: { readonly mail: CompanyMail }) {
                   : 'Some providers want an app password here.'
               }
             >
-              <TextInput
-                type="password"
-                value={draft.password}
-                autoComplete="new-password"
-                onChange={(e) => set({ password: e.target.value })}
-              />
-            </Field>
-          </div>
-          <Field
-            label="Send from"
-            error={errorOf('from_address')}
-            hint="The address your customers see. The mail server must allow it."
-          >
-            <TextInput
-              type="email"
-              value={draft.from_address}
-              placeholder="hello@example.com"
-              autoComplete="off"
-              onChange={(e) => set({ from_address: e.target.value })}
-            />
-          </Field>
-          <Field
-            label="Campaign mails a day"
-            error={errorOf('campaign_per_day')}
-            hint="Providers stop accounts that send more than they allow. The rest of a campaign goes out the next day. Receipts and invoices do not count."
-          >
-            <TextInput
-              inputMode="numeric"
-              value={draft.campaign_per_day}
-              onChange={(e) => set({ campaign_per_day: e.target.value })}
-            />
-          </Field>
-          <div className="flex flex-wrap gap-2">
+              {(id) => (
+                <TextInput
+                  id={id}
+                  type="password"
+                  value={draft.password}
+                  autoComplete="new-password"
+                  onChange={(e) => set({ password: e.target.value })}
+                />
+              )}
+            </SettingRow>
+            <SettingRow
+              label="Send from"
+              error={errorOf('from_address')}
+              hint="The address your customers see. The mail server must allow it."
+            >
+              {(id) => (
+                <TextInput
+                  id={id}
+                  type="email"
+                  value={draft.from_address}
+                  placeholder="hello@example.com"
+                  autoComplete="off"
+                  onChange={(e) => set({ from_address: e.target.value })}
+                />
+              )}
+            </SettingRow>
+            <SettingRow
+              label="Campaign mails a day"
+              error={errorOf('campaign_per_day')}
+              hint="Providers stop accounts that send more than they allow. The rest of a campaign goes out the next day. Receipts and invoices do not count."
+            >
+              {(id) => (
+                <TextInput
+                  id={id}
+                  inputMode="numeric"
+                  value={draft.campaign_per_day}
+                  onChange={(e) => set({ campaign_per_day: e.target.value })}
+                />
+              )}
+            </SettingRow>
+          </SettingRows>
+          <FormCardFooter dirty={dirty}>
             <Btn type="submit" variant="primary" loading={busy}>
               {dirty || !account ? 'Test and save' : 'Test again'}
             </Btn>
@@ -224,7 +242,7 @@ function MailScreen({ mail }: { readonly mail: CompanyMail }) {
                 Stop using it
               </Btn>
             )}
-          </div>
+          </FormCardFooter>
         </form>
       </ErpSection>
       {prompt}

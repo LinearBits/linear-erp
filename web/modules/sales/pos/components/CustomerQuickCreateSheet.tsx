@@ -1,7 +1,8 @@
 import { useId, useState, type FormEvent } from 'react';
 import { Btn, Field, INPUT_CLS, TextInput, useToast } from '@linearbits/sdk/ui';
+import { useEdited } from '@erp/hooks/useEdited';
 import { ErpFormError } from '@erp/components/ErpFormError';
-import { Sheet } from '@erp/components/Sheet';
+import { Sheet, SheetCancel } from '@erp/components/Sheet';
 import { invalidateErpResources } from '@erp-platform/api/useErpResource';
 import { createQuickCustomer } from '../lib/posRegisterApi';
 import { errorText } from '../lib/errors';
@@ -21,6 +22,7 @@ export function CustomerQuickCreateSheet({
   const [email, setEmail] = useState('');
   const [taxExempt, setTaxExempt] = useState(false);
   const [wantsOffers, setWantsOffers] = useState(false);
+  const dirty = useEdited(fullName, phone, email, taxExempt, wantsOffers);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -60,11 +62,11 @@ export function CustomerQuickCreateSheet({
       title="New customer"
       subtitle="Attach a new customer profile directly to this sale."
       onClose={onClose}
+      dirty={dirty}
+      busy={busy}
       footer={
         <>
-          <Btn variant="quiet" disabled={busy} onClick={onClose}>
-            Cancel
-          </Btn>
+          <SheetCancel />
           <Btn variant="primary" type="submit" form={formId} disabled={busy} aria-busy={busy}>
             Save & attach
           </Btn>

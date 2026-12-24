@@ -21,9 +21,11 @@ import {
   type ErpFormPreset,
   type ErpRecord,
 } from '@erp/kit/entity';
+import { splitAdvanced } from '@erp/kit/advancedFields';
 import type { ErpFormDefaultContext } from '@erp/kit/formDefaults';
 import { rowsSpec } from '@erp/kit/rows';
 import { useErpCompany } from '@erp/hooks/useErpSession';
+import { AdvancedOptions } from './AdvancedOptions';
 import { EntityFormPresets } from './EntityFormPresets';
 import { ErpFormError, focusFirstInvalid } from './ErpFormError';
 import { RefPicker } from './RefPicker';
@@ -288,6 +290,7 @@ export function EntityForm({
   const [initial] = useState<Draft>(() =>
     initialDraft(fields, record, seed ?? null, defaultContext),
   );
+  const [defaults] = useState<Draft>(() => initialDraft(fields, null, null, defaultContext));
   const [draft, setDraft] = useState<Draft>(initial);
   const [activePresetId, setActivePresetId] = useState<string | null>(null);
 
@@ -361,8 +364,12 @@ export function EntityForm({
     onSubmit(payload);
   };
 
-  const optionalStart = fields.reduce((end, field, i) => (field.required ? i + 1 : end), 0);
-  const split = fields.length >= 5 && optionalStart > 0 && fields.length - optionalStart >= 2;
+  const { shown, advanced } = splitAdvanced(surface.entity, fields);
+  const optionalStart = shown.reduce((end, field, i) => (field.required ? i + 1 : end), 0);
+  const split = shown.length >= 5 && optionalStart > 0 && shown.length - optionalStart >= 2;
+  const revealAdvanced = advanced.some((field) => field.key === valueError?.key)
+    ? valueError
+    : advanced.some((field) => draft[field.key] !== defaults[field.key]);
   const renderField = (field: ErpEntityField) => {
     const disabled = !isFieldEditable(surface, field, record);
     const hint = lockHint(field) ?? field.hint;
@@ -446,14 +453,17 @@ export function EntityForm({
       )}
       {split ? (
         <>
-          <div>{fields.slice(0, optionalStart).map(renderField)}</div>
+          <div>{shown.slice(0, optionalStart).map(renderField)}</div>
           <fieldset className="erp-record-form__optional">
             <legend>Optional fields</legend>
-            {fields.slice(optionalStart).map(renderField)}
+            {shown.slice(optionalStart).map(renderField)}
           </fieldset>
         </>
       ) : (
-        fields.map(renderField)
+        shown.map(renderField)
+      )}
+      {advanced.length > 0 && (
+        <AdvancedOptions reveal={revealAdvanced}>{advanced.map(renderField)}</AdvancedOptions>
       )}
     </form>
   );

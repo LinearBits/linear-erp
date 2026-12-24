@@ -23,7 +23,7 @@ import {
 import { RefPicker } from '@erp/components/RefPicker';
 import { RefreshButton } from '@erp/components/RefreshButton';
 import { ConfirmDialog } from '@erp/components/Sheet';
-import { LoadFailed } from '@erp/components/HubParts';
+import { RecordLoadFailed } from '@erp/components/RecordLoadFailed';
 import { useUnsavedChanges } from '@erp/components/UnsavedChanges';
 import { LIFECYCLE } from '../actions';
 import { useRulesDraft } from '../hooks/useRulesDraft';
@@ -129,10 +129,10 @@ function RulesScreen({ id }: { readonly id: string }) {
     return (
       <ErpPage icon={BadgePercentIcon} eyebrow="Promotions" title="Promotion">
         {promotion.error ? (
-          <LoadFailed
-            title="Could not load this promotion."
-            error={promotion.error}
-            onRetry={promotion.reload}
+          <RecordLoadFailed
+            noun="promotion"
+            record={promotion}
+            back={{ to: erpModulePath('promotions', 'all'), label: 'All promotions' }}
           />
         ) : (
           <Skeleton className="h-96 w-full" ariaLabel="Loading the promotion" />

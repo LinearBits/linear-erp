@@ -221,6 +221,11 @@ export default function MakeItemsPage() {
                             icon: <HammerIcon />,
                             title: 'No item to make has this name',
                             hint: 'Check the spelling, or open the product and fill in what it is made of.',
+                            action: (
+                              <Btn size="sm" variant="quiet" onClick={() => setText('')}>
+                                Clear search
+                              </Btn>
+                            ),
                           }
                         : {
                             icon: <HammerIcon />,

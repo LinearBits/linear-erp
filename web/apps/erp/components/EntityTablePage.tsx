@@ -8,7 +8,6 @@ import {
   tableFields,
   type ErpEntitySurface,
   type ErpRecord,
-  nounInSentence,
 } from '@erp/kit/entity';
 import { boardField, cardFields } from '@erp/kit/entityViews';
 import { getEntity, getEntityLifecycle, listEntities } from '@erp-platform/api/client';
@@ -30,7 +29,6 @@ import { EntityTableToolbar } from './EntityTableToolbar';
 import { useEntityTablePresentation } from './entityTablePresentation';
 import { ErpPage } from './ErpPage';
 import type { FieldValueContext } from './FieldValue';
-import { NewButton } from './NewButton';
 import { usePageKeys } from './pageKeys';
 import { RefreshButton } from './RefreshButton';
 import { useEntityTableBulkAndExport } from './useEntityTableBulkAndExport';
@@ -379,6 +377,15 @@ export function EntityTablePage({
     invalidateAfterWrite,
   });
 
+  // Nothing under any status, search or filter: the list has never been used.
+  const everListed = mode !== 'board' && status ? counts.data?.total : listResource.data?.total;
+  const firstVisit =
+    everListed === 0 &&
+    listResource.data?.total === 0 &&
+    !rowsHeld &&
+    !listResource.error &&
+    !q &&
+    Object.keys(filters).length === 0;
   const activeGroupByField = view.groupBy
     ? (view.groupByFields.find((f) => f.key === view.groupBy) ?? null)
     : null;
@@ -395,25 +402,16 @@ export function EntityTablePage({
       title={surface.title}
       description={surface.description}
       actions={
-        <>
-          <RefreshButton
-            loading={listResource.loading}
-            onClick={() => {
-              listResource.reload();
-              if (reviewing && cursorRow?.id)
-                invalidateErpResources(`${prefix}record:${cursorRow.id}`);
-              counts.reload();
-              approvals.reload();
-            }}
-          />
-          {mayCreate && (
-            <NewButton
-              noun={nounInSentence(surface.noun)}
-              onClick={sheets.openCreate}
-              shortcut={sheets.sheet.kind === 'closed'}
-            />
-          )}
-        </>
+        <RefreshButton
+          loading={listResource.loading}
+          onClick={() => {
+            listResource.reload();
+            if (reviewing && cursorRow?.id)
+              invalidateErpResources(`${prefix}record:${cursorRow.id}`);
+            counts.reload();
+            approvals.reload();
+          }}
+        />
       }
     >
       <EntityTableToolbar
@@ -455,6 +453,8 @@ export function EntityTablePage({
         onApplySavedSearch={view.applySearch}
         onOpenAutomations={() => sheets.setAutomationsTarget({})}
         onExportCsv={bulk.exportCsv}
+        onCreate={mayCreate && !firstVisit ? sheets.openCreate : undefined}
+        createShortcut={sheets.sheet.kind === 'closed'}
       />
 
       <EntityTableBoardAndGrid
@@ -472,6 +472,7 @@ export function EntityTablePage({
         shownFields={shownFields}
         pinnedCount={pinnedCount}
         isStatusFiltered={status !== view.defaultStatus}
+        firstVisit={firstVisit}
         boardLoading={board.loading}
         rowsHeld={rowsHeld}
         boardHasData={Boolean(board.data)}
@@ -499,7 +500,6 @@ export function EntityTablePage({
         exporting={bulk.exporting}
         q={q}
         filters={filters}
-        status={status}
         statusLabel={statusLabel}
         mayCreate={mayCreate}
         page={page}
@@ -533,6 +533,7 @@ export function EntityTablePage({
         onBoardColumnOf={presentation.boardColumnOf}
         onRecordTitle={recordTitle}
         onClearSearch={view.clearSearchAndFilters}
+        onShowAll={status ? () => view.setStatus(ALL) : undefined}
         onStartBulkAction={bulk.startBulkAction}
         onBulkDelete={() => bulk.setBulkConfirm({ action: null })}
         onExportSelected={() => void bulk.exportCsv(bulk.selectedRows)}

@@ -61,9 +61,11 @@ export default function LandedCostPage() {
   const [allocating, setAllocating] = useState(preselect !== '');
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [reversing, setReversing] = useState(false);
+  const [reverseReason, setReverseReason] = useState('');
   const select = (row: AllocationRow | null) => {
     setSelectedId(row?.id ?? null);
     setReversing(false);
+    setReverseReason('');
   };
   const [sort, setSort] = useState<string | undefined>(undefined);
   const canAllocate = can('landedcost:create');
@@ -390,6 +392,7 @@ export default function LandedCostPage() {
       <Sheet
         open={selected !== null}
         onClose={() => select(null)}
+        dirty={reverseReason.trim() !== ''}
         title={str(receiptById.get(selected?.receiptId ?? '')?.['receipt_number']) || 'Landed cost'}
         subtitle={
           selected
@@ -434,8 +437,13 @@ export default function LandedCostPage() {
                   <ReverseLandedCostForm
                     key={selected.id}
                     id={selected.id}
+                    reason={reverseReason}
+                    onReason={setReverseReason}
                     money={money}
-                    onClose={() => setReversing(false)}
+                    onClose={() => {
+                      setReversing(false);
+                      setReverseReason('');
+                    }}
                   />
                 ) : undefined
               }

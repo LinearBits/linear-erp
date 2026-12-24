@@ -54,7 +54,7 @@ describe('ProvisionTenantSheet', () => {
     const ask = () => within(screen.getByRole('alertdialog', { name: 'Discard changes?' }));
     fireEvent.change(name(), { target: { value: 'Spice House' } });
     cancel();
-    fireEvent.click(ask().getByRole('button', { name: 'Cancel' }));
+    fireEvent.click(ask().getByRole('button', { name: 'Keep editing' }));
     expect(onClose).not.toHaveBeenCalled();
     expect(name()).toHaveProperty('value', 'Spice House');
 

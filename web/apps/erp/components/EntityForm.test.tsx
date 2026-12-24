@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { ErpEntitySurface } from '@erp/kit/entity';
+import type { ErpEntitySurface, ErpRecord } from '@erp/kit/entity';
 import { EntityForm } from './EntityForm';
 
 afterEach(cleanup);
@@ -55,6 +55,58 @@ describe('EntityForm', () => {
     fireEvent.change(screen.getByRole('textbox', { name: 'Name' }), { target: { value: 'Bo' } });
     fireEvent.submit(container.querySelector('form')!);
     expect(save).toHaveBeenLastCalledWith({ name: 'Bo' });
+  });
+
+  describe('advanced options', () => {
+    const people: ErpEntitySurface = {
+      ...surface,
+      entity: 'Employee',
+      fields: [
+        { key: 'full_name', label: 'Full name', type: 'text', required: true },
+        { key: 'tax_id', label: 'Tax number', type: 'text' },
+        { key: 'nationality', label: 'Nationality', type: 'text', required: true },
+        { key: 'overtime_pay', label: 'Overtime pay', type: 'json' },
+        { key: 'address', label: 'Address', type: 'text' },
+      ],
+    };
+    const row = () => screen.getByText('Advanced options').closest('details')!;
+    const form = (record: ErpRecord | null, save = vi.fn()) => (
+      <EntityForm formId="person" surface={people} record={record} onSubmit={save} />
+    );
+
+    it('folds only the rare optional fields of a long form', () => {
+      render(form(null));
+      expect(row().open).toBe(false);
+      const folded = within(row());
+      expect(folded.getByLabelText('Tax number')).toBeTruthy();
+      expect(folded.getByLabelText('Address')).toBeTruthy();
+      expect(folded.queryByLabelText(/Full name/)).toBeNull();
+      expect(folded.queryByLabelText(/Nationality/)).toBeNull();
+    });
+
+    it('opens by itself for a record that uses one of them', () => {
+      render(form({ id: 'e1', full_name: 'Mona', tax_id: 'EG-1' }));
+      expect(row().open).toBe(true);
+    });
+
+    it('opens again and focuses the folded field that cannot be saved', () => {
+      const save = vi.fn();
+      const { container } = render(form(null, save));
+      fireEvent.change(screen.getByLabelText(/Full name/), { target: { value: 'Mona' } });
+      fireEvent.change(screen.getByLabelText('Overtime pay'), { target: { value: '{' } });
+      expect(row().open).toBe(true);
+      row().open = false;
+      fireEvent.submit(container.querySelector('form')!);
+      expect(save).not.toHaveBeenCalled();
+      expect(row().open).toBe(true);
+      expect(document.activeElement).toBe(screen.getByLabelText('Overtime pay'));
+    });
+
+    it('opens when the browser refuses a folded field', () => {
+      render(form(null));
+      fireEvent.invalid(screen.getByLabelText('Address'));
+      expect(row().open).toBe(true);
+    });
   });
 
   it('preserves field order and locks while allowing a single edit to be undone', () => {

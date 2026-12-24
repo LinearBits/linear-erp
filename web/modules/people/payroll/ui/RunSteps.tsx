@@ -10,7 +10,7 @@ import { useActionAvailable } from '@erp/hooks/useErpActionContext';
 import { useErpCan } from '@erp/hooks/useErpSession';
 import { FieldInput } from '@erp/components/EntityForm';
 import { ErpFormError } from '@erp/components/ErpFormError';
-import { Sheet } from '@erp/components/Sheet';
+import { Sheet, SheetCancel } from '@erp/components/Sheet';
 
 function errorText(err: unknown, fallback: string): string {
   return err instanceof Error && err.message ? err.message : fallback;
@@ -104,14 +104,14 @@ export function RunSteps({
       })}
       <Sheet
         open={pending !== null}
-        onClose={() => !busy && setPending(null)}
+        onClose={() => setPending(null)}
+        dirty={reason.trim() !== '' || value !== ''}
+        busy={busy}
         title={pending ? `${pending.label}: ${title}` : title}
         footer={
           pending && (
             <>
-              <Btn variant="quiet" disabled={busy} onClick={() => setPending(null)}>
-                Back
-              </Btn>
+              <SheetCancel>Back</SheetCancel>
               <Btn
                 variant={pending.danger ? 'danger' : 'primary'}
                 disabled={missing}

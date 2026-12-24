@@ -1,5 +1,5 @@
 import { useRef, useState, type ReactNode } from 'react';
-import { PlusIcon, type LucideIcon } from 'lucide-react';
+import type { LucideIcon } from 'lucide-react';
 import { Btn, chromeText, cn, Notice, useToast } from '@linearbits/sdk/ui';
 import {
   isFieldEditable,
@@ -8,15 +8,14 @@ import {
   type ErpEntityField,
   type ErpEntitySurface,
   type ErpRecord,
-  nounInSentence,
 } from '@erp/kit/entity';
 import type { ErpFilterValue } from '@erp/kit/entityViews';
 import { useCellCopyShortcut } from '@erp/hooks/useCellCopyShortcut';
 import { usePinnedTableColumns } from '@erp/hooks/usePinnedTableColumns';
 import { DataTable, type DataTableColumn, type SortValue } from './DataTable';
 import { EntityBulkBar } from './EntityBulkBar';
+import { EntityFirstVisit } from './EntityFirstVisit';
 import { EntityReview, type EntityReviewControls } from './EntityReview';
-import { EntityStarterEmptyBanner } from './EntityStarterGallery';
 import { ErpBoard, type ErpBoardColumn } from './ErpBoard';
 import { FieldValue, type FieldValueContext } from './FieldValue';
 import { GridFooter } from './GridFooter';
@@ -82,6 +81,8 @@ interface EntityTableBoardAndGridProps {
   shownFields?: readonly ErpEntityField[] | undefined;
   pinnedCount?: number | undefined;
   isStatusFiltered?: boolean | undefined;
+  /** No record exists at all, whatever the status, search or filters. */
+  firstVisit?: boolean | undefined;
   /**
    * The rows or cards are the previous page's, still on screen while the next
    * one loads: nothing here opens, ticks or acts on them.
@@ -113,7 +114,6 @@ interface EntityTableBoardAndGridProps {
   exporting: boolean;
   q: string;
   filters: Record<string, ErpFilterValue>;
-  status: string;
   statusLabel: string | undefined;
   mayCreate: boolean;
   page: number;
@@ -141,6 +141,8 @@ interface EntityTableBoardAndGridProps {
   onBoardColumnOf: (record: ErpRecord) => string;
   onRecordTitle: (record: ErpRecord) => string;
   onClearSearch: () => void;
+  /** Leaves the open status tab for every record; absent on the All tab. */
+  onShowAll?: (() => void) | undefined;
   onStartBulkAction: (action: ErpEntityAction) => void;
   onBulkDelete: () => void;
   onExportSelected: () => void;
@@ -161,6 +163,7 @@ export function EntityTableBoardAndGrid({
   shownFields = [],
   pinnedCount = 0,
   isStatusFiltered = false,
+  firstVisit = false,
   rowsHeld = false,
   boardLoading,
   boardHasData,
@@ -188,7 +191,6 @@ export function EntityTableBoardAndGrid({
   exporting,
   q,
   filters,
-  status,
   statusLabel,
   mayCreate,
   page,
@@ -216,6 +218,7 @@ export function EntityTableBoardAndGrid({
   onBoardColumnOf,
   onRecordTitle,
   onClearSearch,
+  onShowAll,
   onStartBulkAction,
   onBulkDelete,
   onExportSelected,
@@ -260,7 +263,14 @@ export function EntityTableBoardAndGrid({
         />
       )}
 
-      {mode === 'board' && groupField ? (
+      {firstVisit ? (
+        <EntityFirstVisit
+          surface={surface}
+          icon={Icon}
+          onCreate={mayCreate ? onOpenCreate : undefined}
+          onReload={mode === 'board' ? onReloadBoard : onReloadResource}
+        />
+      ) : mode === 'board' && groupField ? (
         <>
           {boardError && (
             <LoadErrorNotice
@@ -422,20 +432,11 @@ export function EntityTableBoardAndGrid({
                       title: statusLabel
                         ? `No ${statusLabel.toLowerCase()} ${surface.title.toLowerCase()}`
                         : `No ${surface.title.toLowerCase()} yet`,
-                      ...(mayCreate && !status
-                        ? {
-                            hint: `Create the first ${nounInSentence(surface.noun)} to get started.`,
-                          }
-                        : {}),
-                      ...(mayCreate && !status
+                      ...(onShowAll
                         ? {
                             action: (
-                              <Btn
-                                variant="primary"
-                                icon={<PlusIcon className="size-3.5" />}
-                                onClick={onOpenCreate}
-                              >
-                                New {nounInSentence(surface.noun)}
+                              <Btn variant="quiet" onClick={onShowAll}>
+                                Show all {surface.title.toLowerCase()}
                               </Btn>
                             ),
                           }
@@ -444,18 +445,6 @@ export function EntityTableBoardAndGrid({
               }
             />
           </div>
-          {!resourceLoading &&
-            !resourceError &&
-            !isFiltered &&
-            !status &&
-            rows.length === 0 &&
-            mayCreate && (
-              <EntityStarterEmptyBanner
-                surface={surface}
-                existingRows={rows}
-                onReload={onReloadResource}
-              />
-            )}
         </LoadingOpacity>
       )}
 
@@ -473,7 +462,7 @@ export function EntityTableBoardAndGrid({
         />
       )}
 
-      {mode !== 'board' && (
+      {mode !== 'board' && !firstVisit && (
         <GridFooter
           shownCount={rows.length}
           total={total}
