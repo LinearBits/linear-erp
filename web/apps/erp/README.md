@@ -801,19 +801,12 @@ The ERP follows Supabase Studio's monochrome architectural language (`styles/erp
   `StatusDot` indicators (`components/StatusDot.tsx`), tenant-scoped recent `⌘K` command history
   (`hooks/useCommandMenuHistory.ts`), and drag/keyboard-resizable desktop sidebar width (`railWidth`
   in `shell/ErpSidebarHost.tsx`).
-- **Studio component suite (`components/studio/` & `@linearbits/sdk/ui`).** Fifty adapted Apache-2.0
-  Supabase Studio / UI primitives live under `components/studio/` (`data/`, `charts/`, `forms/`,
-  `workflow/`, `feedback/`, `navigation/`, `display/`, `ops/`). Twelve universal primitives are
-  promoted to `@linearbits/design` and re-exported additively from `@linearbits/sdk/ui`
-  (`LiveButton`, `SkipToContent`, `NoPermission`, `NoSearchResults`, `AlertError`, `BannerStack`,
-  `Dropzone`, `MultiSelect`, `TreeView`, `SteppedFlow`, `TraceWaterfall`, `AuditDiffViewer`), with
-  the matching `components/studio/` files acting as zero-duplication re-export shims. Wired live
-  into `ErpLayout` (`BannerStackProvider` + `BannerStack`), `AccessGuard` (`NoPermission`),
-  `EntityRevisions` (`AuditDiffViewer` + `TwoOptionToggle` + `AlertError`), `PlatformLogsTab`
-  (`LiveButton` + `TimelineChart` + `ChartHighlightActions` + `NoSearchResults` +
-  `CollapsibleDetailSection`), `AuditLogPage` (`LiveButton` + `TimelineChart`),
-  `WebhookDeliveriesPage` / `DeliveryDetail` (`LiveButton` + `ErrorCodeTooltip`), `LiveTillsPage`
-  (`LiveButton`), and `LogicRevisionDiffSheet` (`AuditDiffViewer` + `TwoOptionToggle`).
+- **Studio components (`components/studio/`).** Five adapted Apache-2.0 Supabase Studio parts:
+  `TimelineChart` and `ChartHighlightActions` (`charts/`), `CollapsibleDetailSection` (`data/`),
+  `TwoOptionToggle` (`forms/`) and `ErrorCodeTooltip` (`feedback/`). `PlatformLogsTab`,
+  `AuditLogPage`, `EntityRevisions`, `LogicRevisionDiffSheet` and `DeliveryDetail` use them. Import
+  every other shared part, such as `LiveButton`, `NoPermission` or `AuditDiffViewer`, from
+  `@linearbits/sdk/ui`. Add a part here only when an ERP page uses it and no other app would.
 
 ## License
 
