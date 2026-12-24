@@ -222,7 +222,9 @@ function Profile({ id }: { readonly id: string }) {
         ? {
             e: {
               run: () =>
-                void navigate(`${erpModulePath('customers', 'directory')}?record=${encodeURIComponent(id)}`),
+                void navigate(
+                  `${erpModulePath('customers', 'directory')}?record=${encodeURIComponent(id)}`,
+                ),
               label: 'Edit customer details',
             },
           }

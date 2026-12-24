@@ -168,7 +168,9 @@ export default function ProductDetailPage() {
         ? {
             e: {
               run: () =>
-                void navigate(`${erpModulePath('catalog', 'products')}?record=${encodeURIComponent(id)}`),
+                void navigate(
+                  `${erpModulePath('catalog', 'products')}?record=${encodeURIComponent(id)}`,
+                ),
               label: 'Edit product',
             },
           }

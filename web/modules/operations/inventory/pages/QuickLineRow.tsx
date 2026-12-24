@@ -92,7 +92,11 @@ export function QuickLineRow({
             }
           />
         </Field>
-        <Field label="Variant" dense error={variants.error ? 'Could not load variants.' : undefined}>
+        <Field
+          label="Variant"
+          dense
+          error={variants.error ? 'Could not load variants.' : undefined}
+        >
           <div className="flex items-center gap-1">
             <select
               className={INPUT_CLS}
@@ -118,6 +122,7 @@ export function QuickLineRow({
             {variants.error && (
               <button
                 type="button"
+                tabIndex={0}
                 onClick={() => variants.reload()}
                 className={cn(chromeText.xs, 'shrink-0 underline text-ink2 hover:text-ink')}
               >

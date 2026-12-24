@@ -34,15 +34,15 @@ vi.mock('@erp-platform/api/useErpResource', () => ({
             }
         : key.startsWith('attachments:')
           ? { data: undefined, loading: false, error: null, reload: vi.fn() }
-        : key.startsWith('entity:Comment:')
-          ? { data: { items: [], total: 0 }, loading: false, error: null, reload: vi.fn() }
-          : {
-              data: tasks,
-              loading: false,
-              error: state.tasksRefreshFail ? 'The server is away.' : null,
-              reload: vi.fn(),
-              updatedAt: Date.now(),
-            },
+          : key.startsWith('entity:Comment:')
+            ? { data: { items: [], total: 0 }, loading: false, error: null, reload: vi.fn() }
+            : {
+                data: tasks,
+                loading: false,
+                error: state.tasksRefreshFail ? 'The server is away.' : null,
+                reload: vi.fn(),
+                updatedAt: Date.now(),
+              },
 }));
 vi.mock('@erp-platform/api/client', () => ({
   createEntity: (...args: unknown[]) => createEntity(...(args as [])),

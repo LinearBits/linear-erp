@@ -274,11 +274,7 @@ export default function EdgeFunctionsPage() {
                     <span className="text-xs text-ink3">
                       Could not verify workflow references for this function.
                     </span>
-                    <RefreshButton
-                      label="Retry"
-                      loading={impact.loading}
-                      onClick={impact.reload}
-                    />
+                    <RefreshButton label="Retry" loading={impact.loading} onClick={impact.reload} />
                   </div>
                 )}
                 <WhereUsedPanel

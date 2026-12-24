@@ -98,7 +98,10 @@ export function TableFloorPanel({
           />
         </Field>
         {floor.data?.warning && (
-          <div role="status" className="flex items-center justify-between gap-2 rounded-md border border-warn/30 bg-warn/10 px-2.5 py-1.5">
+          <div
+            role="status"
+            className="flex items-center justify-between gap-2 rounded-md border border-warn/30 bg-warn/10 px-2.5 py-1.5"
+          >
             <span className={cn(chromeText.xs, 'text-ink2')}>{floor.data.warning}</span>
             <Btn size="xs" variant="quiet" onClick={() => floor.reload()}>
               Retry

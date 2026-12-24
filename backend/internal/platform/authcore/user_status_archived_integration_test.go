@@ -1,6 +1,6 @@
 //go:build integration
 
-package authcore
+package authcore_test
 
 import (
 	"context"
@@ -9,6 +9,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"github.com/LinearBits/linear-erp/internal/platform/authcore"
 	"github.com/LinearBits/linear-erp/internal/testutil"
 )
 
@@ -34,10 +35,10 @@ func TestUserStatusCheckerRefusesArchivedTenant(t *testing.T) {
 		_, _ = admin.Exec(bg, `DELETE FROM tenants WHERE id = $1`, tenantID)
 	})
 
-	checker := NewDBUserStatusChecker(NewPoolDBTX(testutil.OpenIntegrationRLSDBPool(t, ctx)))
+	checker := authcore.NewDBUserStatusChecker(authcore.NewPoolDBTX(testutil.OpenIntegrationRLSDBPool(t, ctx)))
 	check := func() bool {
 		t.Helper()
-		ForgetTenantUserStatus(tenantID)
+		authcore.ForgetTenantUserStatus(tenantID)
 		active, err := checker.IsUserActive(ctx, userID, tenantID)
 		if err != nil {
 			t.Fatal(err)

@@ -277,7 +277,7 @@ func (s *DefaultService) AtomicStockUpdate(
 			updatedItems = append(updatedItems, item)
 			// Stock moving between the company's own warehouses is still
 			// stock: shipping a transfer is not a low-stock crossing.
-			if !transferLegMovements[cmd.MovementType] && !(countMatch != nil && !trackedOverlap) {
+			if !transferLegMovements[cmd.MovementType] && (countMatch == nil || trackedOverlap) {
 				changedItems = append(changedItems, item)
 			}
 			if countMatch == nil || trackedOverlap {

@@ -340,7 +340,9 @@ export function OrderCheckout({
           type="submit"
           variant="primary"
           loading={busy}
-          disabled={!quote.current || !priced || priced.missing > 0 || (needsCaptcha && !turnstileToken)}
+          disabled={
+            !quote.current || !priced || priced.missing > 0 || (needsCaptcha && !turnstileToken)
+          }
           className="min-h-10 w-full pointer-coarse:min-h-11 sm:w-fit"
         >
           {quote.current && priced ? `Send the order · ${money(priced.total)}` : 'Send the order'}

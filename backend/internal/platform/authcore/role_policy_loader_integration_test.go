@@ -1,6 +1,6 @@
 //go:build integration
 
-package authcore
+package authcore_test
 
 import (
 	"context"
@@ -9,6 +9,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"github.com/LinearBits/linear-erp/internal/platform/authcore"
 	"github.com/LinearBits/linear-erp/internal/testutil"
 )
 
@@ -40,7 +41,7 @@ func TestRolePolicyLoader_SystemRoleIgnoresCustomRoles(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	loader := NewRolePolicyLoader(NewPoolDBTX(testutil.OpenIntegrationRLSDBPool(t, ctx)))
+	loader := authcore.NewRolePolicyLoader(authcore.NewPoolDBTX(testutil.OpenIntegrationRLSDBPool(t, ctx)))
 
 	custom, err := loader.LoadRolePolicy(ctx, customRoleID, "sales_rep", tenantID)
 	if err != nil {

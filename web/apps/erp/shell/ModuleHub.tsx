@@ -31,7 +31,12 @@ import { ErpPage, ErpPanel } from '@erp/components/ErpPage';
 import { RefreshButton } from '@erp/components/RefreshButton';
 import { StatusMix } from '@erp/components/charts/StatusMix';
 import { ErpScreenLink } from './ErpScreenLink';
-import { groupScreenEntries, moduleScreens, screenCreateHref, type ErpScreenEntry } from './screens';
+import {
+  groupScreenEntries,
+  moduleScreens,
+  screenCreateHref,
+  type ErpScreenEntry,
+} from './screens';
 
 const TONE_CHIP = {
   neutral: 'default',

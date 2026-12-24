@@ -299,13 +299,18 @@ describe('the ordering page', () => {
       script?.dispatchEvent(new Event('error'));
     });
     expect(await screen.findByRole('alert')).toBeTruthy();
-    expect(document.querySelector('script[src^="https://challenges.cloudflare.com/turnstile"]')).toBeNull();
+    expect(
+      document.querySelector('script[src^="https://challenges.cloudflare.com/turnstile"]'),
+    ).toBeNull();
 
     // Retry re-appends the script; simulate Turnstile completing verification.
     let savedCallback: ((token: string) => void) | undefined;
     let savedExpired: (() => void) | undefined;
     (window as { turnstile?: unknown }).turnstile = {
-      render: (_el: HTMLElement, opts: { callback?: (t: string) => void; 'expired-callback'?: () => void }) => {
+      render: (
+        _el: HTMLElement,
+        opts: { callback?: (t: string) => void; 'expired-callback'?: () => void },
+      ) => {
         savedCallback = opts.callback;
         savedExpired = opts['expired-callback'];
         return 'widget-1';
