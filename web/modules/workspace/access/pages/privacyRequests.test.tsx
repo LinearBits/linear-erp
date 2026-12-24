@@ -140,6 +140,24 @@ describe('Privacy requests', () => {
     );
   });
 
+  it.each([
+    ['empty', ''],
+    ['whitespace', '  '],
+    ['invisible', '\u200b'],
+  ])('never erases a person whose name is %s without typing', (_case, person_name) => {
+    mocks.answers[REQUEST] = { ...erase, person_name };
+    show('/erp/access/privacy?request=r-1');
+    fireEvent.click(button('Erase for good'));
+    const dialog = within(screen.getByRole('alertdialog'));
+    const box = dialog.getByRole<HTMLInputElement>('textbox');
+    for (const blank of ['', '  ', person_name]) {
+      fireEvent.change(box, { target: { value: blank } });
+      fireEvent.submit(box.form!);
+      fireEvent.click(dialog.getByRole('button', { name: 'Erase for good' }));
+    }
+    expect(mocks.call).not.toHaveBeenCalled();
+  });
+
   it('erases only after the name of the person is typed', async () => {
     mocks.answers[REQUEST] = erase;
     mocks.call.mockResolvedValue({ ...erase, status: 'completed' });

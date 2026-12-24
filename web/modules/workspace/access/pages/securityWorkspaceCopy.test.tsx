@@ -136,4 +136,17 @@ describe('Deleting the workspace', () => {
       confirmation_name: 'Corner Shop',
     });
   });
+
+  it.each(['', '   '])('cannot start while the workspace name is blank (%j)', (workspaceName) => {
+    render(
+      <MemoryRouter>
+        <DangerZoneSection workspaceName={workspaceName} />
+      </MemoryRouter>,
+    );
+    const start = screen.getByRole<HTMLButtonElement>('button', { name: 'Delete workspace' });
+    expect(start.disabled).toBe(true);
+    fireEvent.click(start);
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+    expect(mocks.call).not.toHaveBeenCalled();
+  });
 });

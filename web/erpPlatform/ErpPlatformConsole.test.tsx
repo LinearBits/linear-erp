@@ -144,6 +144,37 @@ describe('ERP platform administration', () => {
     expect(screen.queryByRole('dialog')).toBeNull();
   });
 
+  it.each([
+    ['empty', ''],
+    ['whitespace', '   '],
+  ])('never archives a workspace whose name is %s without typing', (_case, name) => {
+    reads.set('platform:tenants', { data: [{ ...tenants[0], name }] });
+    render(<ErpPlatformConsole tab="tenants" canManage isOwner />);
+    fireEvent.click(screen.getByRole('button', { name: /^Inspect/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Archive tenant' }));
+    const dialog = within(screen.getByRole('alertdialog', { name: 'Archive this workspace?' }));
+    const box = dialog.getByRole<HTMLInputElement>('textbox', { name: 'Type confirm to confirm.' });
+    for (const blank of ['', '  ']) {
+      fireEvent.change(box, { target: { value: blank } });
+      fireEvent.submit(box.form!);
+      fireEvent.click(dialog.getByRole('button', { name: 'Confirm archive' }));
+    }
+    expect(deletePlatformTenant).not.toHaveBeenCalled();
+  });
+
+  it('drops the archive question with the workspace it was about', () => {
+    reads.set('platform:tenants', { data: tenants });
+    const view = render(<ErpPlatformConsole tab="tenants" canManage isOwner />);
+    fireEvent.click(screen.getByRole('button', { name: 'Inspect Alpine' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Archive tenant' }));
+    reads.set('platform:tenants', { data: [tenants[1]] });
+    view.rerender(<ErpPlatformConsole tab="tenants" canManage isOwner />);
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Inspect Beach' }));
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+    expect(deletePlatformTenant).not.toHaveBeenCalled();
+  });
+
   it('asks before a user is deleted', async () => {
     reads.set('platform:users', { data: users });
     render(<ErpPlatformConsole tab="users" canManage />);

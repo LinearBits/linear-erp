@@ -78,7 +78,7 @@ export function PlatformTenantsTab({
   const [typeFilter, setTypeFilter] = useState<TypeFilter>('all');
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [adminEmail, setAdminEmail] = useState('');
-  const [archiving, setArchiving] = useState(false);
+  const [archivingId, setArchivingId] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [provisionOpen, setProvisionOpen] = useState(false);
 
@@ -166,7 +166,7 @@ export function PlatformTenantsTab({
     try {
       await deletePlatformTenant(selected.id, selected.name.trim());
       toast.push(`Workspace "${selected.name}" deleted`, 'success');
-      setArchiving(false);
+      setArchivingId(null);
       setSelectedId(null);
       invalidateErpResources('platform:tenants');
       invalidateErpResources('platform:deleted-workspaces');
@@ -307,7 +307,7 @@ export function PlatformTenantsTab({
                         key={tenant.id}
                         onClick={() => {
                           setSelectedId(tenant.id);
-                          setArchiving(false);
+                          setArchivingId(null);
                           setAdminEmail('');
                         }}
                         className="cursor-pointer hover:bg-panel2/60"
@@ -540,16 +540,17 @@ export function PlatformTenantsTab({
                   ? ownerControl(isOwner, busy || tenants.loading)
                   : manageControl(canManage))}
                 icon={<Trash2Icon className="size-3.5 text-bad" />}
-                onClick={() => setArchiving(true)}
+                onClick={() => setArchivingId(selected.id)}
               >
                 Archive tenant
               </Btn>
             </div>
             <TextConfirmDialog
-              open={archiving}
-              onClose={() => setArchiving(false)}
+              key={selected.id}
+              open={archivingId === selected.id}
+              onClose={() => setArchivingId(null)}
               onConfirm={() => void handleDelete()}
-              title={`Archive ${selected.name}?`}
+              title={`Archive ${selected.name.trim() || 'this workspace'}?`}
               description="Every member loses access to this workspace at once."
               confirmString={selected.name}
               confirmLabel="Confirm archive"
