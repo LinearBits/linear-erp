@@ -124,6 +124,7 @@
       "handleCashierLogin",
       "handleCashierLogout",
       "handleCashierRefresh",
+      "handleStaffClock",
       "handleClaimDeviceLink",
       "handleVerifyDevice",
       "handleCashierBundle",

@@ -90,6 +90,8 @@ type Binding struct {
 	// approvals set it so a token parked for the requesting POS is useless to
 	// anyone else who can read the approval request.
 	RequesterUserID string
+	// OnBehalfOf records the absent approver when a stand-in decided a remote request.
+	OnBehalfOf string
 	// AmountTolerance (consumer side) widens the amount comparison, e.g. to one
 	// currency minor unit; below the default it has no effect.
 	AmountTolerance float64
@@ -100,15 +102,26 @@ type Binding struct {
 // Claims bind an approval to the approver, tenant, company and action.
 type Claims struct {
 	ApproverUserID string `json:"u"`
-	TenantID       string `json:"t"`
-	CompanyID      string `json:"c"`
-	ExpiresAt      int64  `json:"e"`
+	// OnBehalfOf is set when a stand-in decided a remote request for an absent approver.
+	OnBehalfOf string `json:"o,omitempty"`
+	TenantID   string `json:"t"`
+	CompanyID  string `json:"c"`
+	ExpiresAt  int64  `json:"e"`
 	// Nonce makes every token unique so Consume can enforce single use.
 	Nonce      string   `json:"n,omitempty"`
 	Action     string   `json:"a,omitempty"`
 	ResourceID string   `json:"r,omitempty"`
 	Amount     *float64 `json:"m,omitempty"`
 	Requester  string   `json:"q,omitempty"`
+}
+
+// AuthorityUserID returns the user whose authority backs this approval:
+// OnBehalfOf for a stand-in decision, otherwise ApproverUserID.
+func (c Claims) AuthorityUserID() string {
+	if strings.TrimSpace(c.OnBehalfOf) != "" {
+		return strings.TrimSpace(c.OnBehalfOf)
+	}
+	return strings.TrimSpace(c.ApproverUserID)
 }
 
 var (
@@ -177,6 +190,7 @@ func Issue(approverUserID, tenantID, companyID string, b Binding, now time.Time)
 	}
 	payload, err := json.Marshal(Claims{
 		ApproverUserID: approverUserID,
+		OnBehalfOf:     strings.TrimSpace(b.OnBehalfOf),
 		TenantID:       tenantID,
 		CompanyID:      companyID,
 		ExpiresAt:      now.Add(TTL).Unix(),

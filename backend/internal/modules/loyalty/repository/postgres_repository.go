@@ -276,17 +276,21 @@ func (r *postgresRepository) FindLedgerByReference(ctx context.Context, tenantID
 }
 
 func (r *postgresRepository) SumSalePoints(ctx context.Context, tenantID, companyID, customerID, saleID string) (float64, float64, error) {
+	return r.SumDocumentPoints(ctx, tenantID, companyID, customerID, "SALE", saleID)
+}
+
+func (r *postgresRepository) SumDocumentPoints(ctx context.Context, tenantID, companyID, customerID, referenceType, referenceID string) (float64, float64, error) {
 	query := `
 		SELECT
 			COALESCE(SUM(ABS(points)) FILTER (WHERE transaction_type = 'EARN'), 0),
 			COALESCE(SUM(ABS(points)) FILTER (WHERE transaction_type = 'REDEEM'), 0)
 		FROM loyalty_ledgers
 		WHERE tenant_id = $1 AND company_id = $2 AND customer_id = $3
-		  AND UPPER(BTRIM(reference_type)) = 'SALE' AND BTRIM(reference_id) = BTRIM($4)
+		  AND UPPER(BTRIM(reference_type)) = UPPER(BTRIM($4)) AND BTRIM(reference_id) = BTRIM($5)
 		  AND COALESCE(voided, FALSE) = FALSE
 	`
 	var earned, redeemed float64
-	if err := r.Querier(ctx).QueryRow(ctx, query, tenantID, companyID, customerID, saleID).Scan(&earned, &redeemed); err != nil {
+	if err := r.Querier(ctx).QueryRow(ctx, query, tenantID, companyID, customerID, referenceType, referenceID).Scan(&earned, &redeemed); err != nil {
 		return 0, 0, err
 	}
 	return earned, redeemed, nil
@@ -352,11 +356,15 @@ func (r *postgresRepository) GetAccountForUpdate(ctx context.Context, tenantID, 
 func (r *postgresRepository) SumSaleReturnPoints(ctx context.Context, tenantID, companyID, customerID, saleID string) (float64, float64, error) {
 	query := `
 		SELECT
-			COALESCE(SUM(ABS(points)) FILTER (WHERE transaction_type = 'RETURN'), 0),
+			GREATEST(
+				COALESCE(SUM(ABS(points)) FILTER (WHERE transaction_type = 'RETURN'), 0)
+				- COALESCE(SUM(ABS(points)) FILTER (WHERE transaction_type = 'EARN' AND UPPER(BTRIM(reference_type)) = 'CREDIT_NOTE_VOID'), 0),
+				0
+			),
 			COALESCE(SUM(ABS(points)) FILTER (WHERE transaction_type = 'RETURN_RESTORE'), 0)
 		FROM loyalty_ledgers
 		WHERE tenant_id = $1 AND company_id = $2 AND customer_id = $3
-		  AND transaction_type IN ('RETURN', 'RETURN_RESTORE') AND transaction_id = $4
+		  AND transaction_type IN ('RETURN', 'RETURN_RESTORE', 'EARN') AND transaction_id = $4
 		  AND COALESCE(voided, FALSE) = FALSE
 	`
 	var reversed, restored float64

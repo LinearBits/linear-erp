@@ -408,6 +408,7 @@ func (s *DefaultService) orderHasStockLines(ctx context.Context, order map[strin
 		batch := productIDs[start:min(start+batchSize, len(productIDs))]
 		rows, _, err := s.Repo().List(ctx, "Product", map[string]any{
 			"id": map[string]any{"$in": batch}, "company_id": order["company_id"],
+			"include_archived": true,
 			"__fields": []string{"id", "product_type", "track_inventory"}, "__skip_total": true,
 		}, int32(len(batch)), 0)
 		if err != nil {

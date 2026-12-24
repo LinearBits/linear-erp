@@ -88,6 +88,69 @@ func TestStockCountExpectsTheStockWhenTheSheetWasLoaded(t *testing.T) {
 	}
 }
 
+func TestOfflineSaleAfterApprovedStockCountIsOffset(t *testing.T) {
+	if testing.Short() {
+		t.Skip("integration test")
+	}
+	if getIntegrationDBURL(t) == "" {
+		t.Skip("set INTEGRATION_DATABASE_URL to run the offline sale reconciliation test")
+	}
+	pool := testutil.OpenIntegrationPool(t, context.Background())
+	f := newLedgerFixture(t, pool)
+	if _, err := f.svc.AtomicStockUpdate(f.ctx, types.AtomicStockUpdateRequest{
+		MovementType: "adjustment", ReferenceType: "stock_adjustment", ReferenceID: "opening",
+		Items: []types.StockUpdateItem{{ProductID: f.productID, WarehouseID: f.warehouse, QuantityChange: 10}},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	offlineSoldAt := time.Now()
+	time.Sleep(30 * time.Millisecond)
+	countTime := time.Now()
+	created, err := f.svc.CreateStockCount(f.ctx, types.CreateStockCountRequest{
+		WarehouseID: f.warehouse,
+		SnapshotAt:  countTime.Format(time.RFC3339Nano),
+		Items:       []map[string]any{{"product_id": f.productID, "counted_quantity": 8}},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := pool.Exec(f.ctx, `UPDATE stock_counts SET status = 'approved', counted_at = $2, approved_at = $2 WHERE id = $1`,
+		created.StockCountID, countTime); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := pool.Exec(f.ctx, `UPDATE stock_levels SET quantity_on_hand = 8, quantity_available = 8 WHERE tenant_id = $1::uuid AND company_id = $2 AND warehouse_id = $3 AND product_id = $4`,
+		f.tenantID, f.companyID, f.warehouse, f.productID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := pool.Exec(f.ctx, `INSERT INTO stock_movements (id, tenant_id, company_id, product_id, warehouse_id, movement_type, quantity, moved_at, reference_type, reference_id)
+		VALUES (gen_random_uuid()::text, $1::uuid, $2, $3, $4, 'adjustment', -2, $5, 'stock_count', $6)`,
+		f.tenantID, f.companyID, f.productID, f.warehouse, countTime, created.StockCountID); err != nil {
+		t.Fatal(err)
+	}
+
+	// Late offline sale of 2 arrives after the approved count already saw 8.
+	if _, err := f.svc.AtomicStockUpdate(f.ctx, types.AtomicStockUpdateRequest{
+		MovementType: "sale", ReferenceType: "sale", ReferenceID: "offline-sale-1",
+		HappenedAt: offlineSoldAt,
+		Items:      []types.StockUpdateItem{{ProductID: f.productID, WarehouseID: f.warehouse, QuantityChange: -2}},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	var onHand, sumMov float64
+	var reconcileRows int
+	if err := pool.QueryRow(f.ctx, `SELECT quantity_on_hand::float8 FROM stock_levels WHERE tenant_id = $1::uuid AND company_id = $2 AND warehouse_id = $3 AND product_id = $4`,
+		f.tenantID, f.companyID, f.warehouse, f.productID).Scan(&onHand); err != nil {
+		t.Fatal(err)
+	}
+	if err := pool.QueryRow(f.ctx, `SELECT COALESCE(SUM(quantity), 0)::float8, COUNT(*) FILTER (WHERE reference_type = 'stock_count_reconcile') FROM stock_movements WHERE tenant_id = $1::uuid AND company_id = $2 AND warehouse_id = $3 AND product_id = $4 AND deleted_at IS NULL`,
+		f.tenantID, f.companyID, f.warehouse, f.productID).Scan(&sumMov, &reconcileRows); err != nil {
+		t.Fatal(err)
+	}
+	if onHand != 8 || sumMov != 8 || reconcileRows != 1 {
+		t.Fatalf("after late offline sale: onHand=%v sumMov=%v reconcileRows=%d; want 8, 8, 1", onHand, sumMov, reconcileRows)
+	}
+}
+
 func TestConcurrentStockCountApprovalsPostOneVariance(t *testing.T) {
 	pool := testutil.OpenIntegrationPool(t, context.Background())
 	f := newLedgerFixture(t, pool)

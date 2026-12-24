@@ -261,7 +261,7 @@ func (s *DefaultService) SalesOrderStock(ctx context.Context, order map[string]a
 		if err != nil {
 			return nil, err
 		}
-		if lines, err = s.stockedInvoiceLines(ctx, scope.CompanyID, lines, false); err != nil {
+		if lines, err = s.stockedInvoiceLines(ctx, scope.CompanyID, lines, true); err != nil {
 			return nil, err
 		}
 		line := &out[i]

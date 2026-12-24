@@ -93,7 +93,7 @@ func (s *DefaultService) retaxLayaway(ctx context.Context, d *depositDocument) (
 		return nil, err
 	}
 	fresh := maps.Clone(d.row)
-	if err := priceSalesDocument(ctx, fresh, pricing, docpricing.CatalogTaxer(s.catalogLookup, s.taxCalc)); err != nil {
+	if err := priceSalesDocument(ctx, fresh, pricing, docpricing.CatalogTaxerWithArchived(s.catalogLookup, s.taxCalc)); err != nil {
 		return nil, err
 	}
 	before, total := d.money("total"), money.Round(conv.ToFloat64(fresh["total"]), d.decimals)

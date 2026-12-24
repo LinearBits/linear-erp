@@ -50,7 +50,7 @@ const movedWhenSQL = `COALESCE((m.raw_payload->>'happened_at')::timestamptz, m.m
 // the count, so for it the time it was entered decides. A sale made without a
 // connection moved when it was made (happened_at).
 const movedSinceCountSQL = `(` + movedWhenSQL + ` > k.counted_at OR (m.moved_at = k.day_start AND m.created_at > k.counted_at))
-	AND COALESCE(m.reference_type, '') NOT IN ('` + stockCountReference + `', '` + stockCountFoundReference + `', '` + stockCountMissingReference + `')`
+	AND COALESCE(m.reference_type, '') NOT IN ('` + stockCountReference + `', '` + stockCountFoundReference + `', '` + stockCountMissingReference + `', '` + stockCountReconcileReference + `')`
 
 const stockAtCountSQL = `SELECT (
 		COALESCE((SELECT SUM(l.quantity_on_hand) FROM stock_levels l

@@ -16,7 +16,7 @@ var collaborationManifest = pluginkit.New("collaboration").
 	Requires(
 		pluginkit.Capability(plugincaps.CapAuthorization),
 	).
-	// The member lookups follow these rights (functions.go).
+	// The member lookups follow these rights (service/functions.go).
 	PermSet("task", "view", "create", "edit", "delete", "assign").
 	PermSet("comment").
 	// A task is todo, in progress, review, or completed. A help-desk ticket on

@@ -13,7 +13,7 @@ import (
 
 // approverReaches refuses an approver whose own limit does not cover the
 // request: it stays pending for somebody whose limit does.
-func (s *DefaultService) approverReaches(ctx context.Context, approver string, scope tenant.ResolvedScope, payload map[string]any) error {
+func (s *DefaultService) approverReaches(ctx context.Context, approver string, scope tenant.ResolvedScope, payload map[string]any, self bool) error {
 	action, _, amount := remoteApprovalBinding(payload)
 	step := reach.Step{Action: action, Amount: amount}
 	meta, _ := payload["metadata"].(map[string]any)
@@ -24,7 +24,7 @@ func (s *DefaultService) approverReaches(ctx context.Context, approver string, s
 		step.DiscountPercent = &pct
 	}
 	problem, err := reach.Problem(ctx, s.authz, s.deps.CRUD,
-		reach.Approver{UserID: approver, TenantID: scope.TenantID, CompanyID: scope.CompanyID, Self: true}, step)
+		reach.Approver{UserID: approver, TenantID: scope.TenantID, CompanyID: scope.CompanyID, Self: self}, step)
 	if err != nil {
 		return err
 	}

@@ -1,10 +1,12 @@
 package postgres
 
 import (
+	"context"
 	"fmt"
 	"sort"
 	"strings"
 
+	"github.com/LinearBits/linear-erp/internal/platform/authcore"
 	"github.com/LinearBits/linear-erp/internal/platform/entitypolicy"
 )
 
@@ -46,4 +48,14 @@ func AppendRecordScopeFilters(q string, args []any, entity string, filters map[s
 		fmt.Fprintf(&sql, " AND %q = %s", key, arg(filters[key]))
 	}
 	return sql.String(), args
+}
+
+// AppendDataScopeFilters binds the caller's entity data scope predicates from ctx.
+func AppendDataScopeFilters(ctx context.Context, q string, args []any, entity string) (string, []any) {
+	return AppendRecordScopeFilters(q, args, entity, authcore.ApplyDataScopeToFilters(ctx, entity, nil))
+}
+
+// AppendRoleRecordScopeFilters binds the caller's role record predicates from ctx.
+func AppendRoleRecordScopeFilters(ctx context.Context, q string, args []any, entity string) (string, []any) {
+	return AppendRecordScopeFilters(q, args, entity, authcore.RoleRecordFilters(ctx, entity, nil))
 }

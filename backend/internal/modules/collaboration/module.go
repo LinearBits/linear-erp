@@ -36,7 +36,7 @@ func RegisterCRUDServices(deps pluginkit.ServiceDeps) {
 func (m *Module) Name() string { return types.ModuleID }
 
 func (m *Module) RegisterFunctions(registry any) {
-	RegisterFunctions(functions.MustRegistry(registry, types.ModuleID), m.members)
+	service.RegisterFunctions(functions.MustRegistry(registry, types.ModuleID), m.members)
 }
 
 // RegisterRoutes adds nothing: the entities are served by the generic entity API.

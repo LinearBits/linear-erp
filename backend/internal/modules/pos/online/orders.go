@@ -33,6 +33,7 @@ import (
 // counts as under way. A guest who hits one is asked to call, without being told which.
 const (
 	maxOpenPerPhone = 3
+	maxPendingNew   = 25
 	maxPerHour      = 60
 
 	maxLines    = 40
@@ -106,11 +107,12 @@ type PublicPage struct {
 	MinOrder         float64                `json:"min_order"`
 	PrepMinutes      int                    `json:"prep_minutes"`
 	// OpenNow: an order can be made as soon as possible. Times are the others.
-	OpenNow    bool       `json:"open_now"`
-	Times      []string   `json:"times"`
-	Categories []Category `json:"categories"`
-	Items      []Item     `json:"items"`
-	Groups     []Group    `json:"groups"`
+	OpenNow          bool       `json:"open_now"`
+	Times            []string   `json:"times"`
+	Categories       []Category `json:"categories"`
+	Items            []Item     `json:"items"`
+	Groups           []Group    `json:"groups"`
+	TurnstileSiteKey string     `json:"turnstile_site_key,omitempty"`
 }
 
 // Show returns the page behind link.
@@ -137,6 +139,7 @@ func (s *Service) Show(ctx context.Context, link string) (*PublicPage, error) {
 		Message: page.Message, Takeaway: page.Takeaway, Delivery: page.Delivery, MinOrder: page.MinOrder, PrepMinutes: page.PrepMinutes,
 		OpenNow: openinghours.Within(page.Hours, now, loc), Times: []string{},
 		Categories: m.categories, Items: m.items, Groups: m.groups,
+		TurnstileSiteKey: s.turnstile.SiteKey(),
 	}
 	for _, at := range page.times(now, loc) {
 		out.Times = append(out.Times, at.In(loc).Format(time.RFC3339))
@@ -382,8 +385,15 @@ type Visit struct {
 // Send makes an order on the page behind link. Orders on one page are taken one
 // at a time, so the limits hold and a repeated request finds the first.
 func (s *Service) Send(ctx context.Context, link string, req Request) (*Visit, error) {
+	return s.send(ctx, link, req, "")
+}
+
+func (s *Service) send(ctx context.Context, link string, req Request, clientIP string) (*Visit, error) {
 	wanted, err := req.check()
 	if err != nil {
+		return nil, err
+	}
+	if err := s.turnstile.Verify(ctx, req.TurnstileToken, clientIP); err != nil {
 		return nil, err
 	}
 	ctx, _, err = s.open(ctx, link)
@@ -451,15 +461,19 @@ func (s *Service) Send(ctx context.Context, link string, req Request) (*Visit, e
 
 func (s *Service) checkLimits(ctx context.Context, q db.DBTX, phone string) error {
 	scope := tenant.FromContext(ctx)
-	var underWay, lately int
+	var underWay, pendingNew, lately int
+	// Declined and cancelled orders do not burn the page's live hourly quota,
+	// so clearing spam lets real guests order again. Unaccepted orders are
+	// capped separately so automated noise cannot flood the till queue.
 	if err := q.QueryRow(ctx, `SELECT
 			count(*) FILTER (WHERE finished_at IS NULL AND created_at > now() - interval '2 days' AND regexp_replace(phone, '\D', '', 'g') = $3),
-			count(*) FILTER (WHERE created_at > now() - interval '1 hour')
+			count(*) FILTER (WHERE status = 'new' AND created_at > now() - interval '1 hour'),
+			count(*) FILTER (WHERE status NOT IN ('declined', 'cancelled') AND created_at > now() - interval '1 hour')
 		FROM online_orders WHERE tenant_id = $1 AND company_id = $2 AND (finished_at IS NULL OR created_at > now() - interval '1 hour')`,
-		scope.TenantID, scope.CompanyID, digits(phone)).Scan(&underWay, &lately); err != nil {
+		scope.TenantID, scope.CompanyID, digits(phone)).Scan(&underWay, &pendingNew, &lately); err != nil {
 		return fmt.Errorf("count online orders: %w", err)
 	}
-	if underWay >= maxOpenPerPhone || lately >= maxPerHour {
+	if underWay >= maxOpenPerPhone || pendingNew >= maxPendingNew || lately >= maxPerHour {
 		return errFull
 	}
 	return nil
