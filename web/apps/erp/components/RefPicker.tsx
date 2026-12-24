@@ -202,6 +202,7 @@ export function RefPicker({
   required = false,
   allowCreate = true,
   autoSelect,
+  onAutoSelect,
   placeholder,
   slashFocus = false,
   inputRef: outerRef,
@@ -222,6 +223,8 @@ export function RefPicker({
   readonly allowCreate?: boolean | undefined;
   /** Auto-selects the company's default or sole active record when empty on a create form. */
   readonly autoSelect?: ErpRefAutoSelect | undefined;
+  /** Called instead of `onChange` when the picker fills itself in, which is not an edit. */
+  readonly onAutoSelect?: ((id: string) => void) | undefined;
   readonly placeholder?: string | undefined;
   /** `/` jumps to this picker from anywhere on the page (the page's main finder). */
   readonly slashFocus?: boolean | undefined;
@@ -238,7 +241,7 @@ export function RefPicker({
     filter,
     value,
     autoSelect,
-    onChange,
+    onChange: onAutoSelect ?? onChange,
   });
   const listId = useId();
   const statusId = useId();

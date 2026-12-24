@@ -192,7 +192,7 @@ export function TillPersonSheet({
                 variant="danger"
                 className="mr-auto"
                 onClick={() => setRemoving(true)}
-                disabled={busy}
+                disabled={busy || pinBusy}
               >
                 Remove from the till
               </Btn>

@@ -83,6 +83,8 @@ interface EntityTableBoardAndGridProps {
   isStatusFiltered?: boolean | undefined;
   /** No record exists at all, whatever the status, search or filters. */
   firstVisit?: boolean | undefined;
+  /** The list is empty because every record in it is archived. */
+  allArchived?: boolean | undefined;
   /**
    * The rows or cards are the previous page's, still on screen while the next
    * one loads: nothing here opens, ticks or acts on them.
@@ -164,6 +166,7 @@ export function EntityTableBoardAndGrid({
   pinnedCount = 0,
   isStatusFiltered = false,
   firstVisit = false,
+  allArchived = false,
   rowsHeld = false,
   boardLoading,
   boardHasData,
@@ -431,7 +434,9 @@ export function EntityTableBoardAndGrid({
                       ),
                       title: statusLabel
                         ? `No ${statusLabel.toLowerCase()} ${surface.title.toLowerCase()}`
-                        : `No ${surface.title.toLowerCase()} yet`,
+                        : allArchived
+                          ? `All ${surface.title.toLowerCase()} are archived`
+                          : `No ${surface.title.toLowerCase()} yet`,
                       ...(onShowAll
                         ? {
                             action: (

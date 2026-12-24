@@ -51,7 +51,8 @@ export function PartInvoiceSheet({
   const [serverError, setServerError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [warehouse, setWarehouse] = useState('');
-  const edited = useEdited(start, draft, warehouse);
+  const [openedWith, setOpenedWith] = useState('');
+  const edited = useEdited(start, draft) || warehouse !== openedWith;
   const check = checkPartDraft(lines, draft);
   const ship = useShipUnits(
     lines
@@ -132,6 +133,10 @@ export function PartInvoiceSheet({
             value={warehouse}
             missing={attempted && ship.needsWarehouse}
             onChange={setWarehouse}
+            onAutoSelect={(id) => {
+              setOpenedWith(id);
+              setWarehouse(id);
+            }}
           />
         )}
         <ul aria-label="Lines to invoice" className="flex flex-col gap-2">

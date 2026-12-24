@@ -85,6 +85,8 @@ export function ShareSheet({
   if (openId !== id) {
     setOpenId(id);
     setSaveError(null);
+    setEmail('');
+    setRole('viewer');
   }
   const loadError = sharingQuery.isError
     ? errorMessage(sharingQuery.error, 'Could not read the sharing.')

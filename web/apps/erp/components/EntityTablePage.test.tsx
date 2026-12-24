@@ -395,6 +395,18 @@ describe('EntityTablePage views', () => {
       await screen.findByRole('dialog', { name: 'New order' });
     });
 
+    it('says every record is archived instead of offering a first one', async () => {
+      vi.mocked(listEntities).mockImplementation(async (_entity, query = {}) => {
+        const items = query.filter?.['include_archived'] ? ORDERS : [];
+        return { items, total: items.length, page: 1, size: 25, hasMore: false };
+      });
+      renderPage(defineEntitySurface({ ...deletable, allowCreate: true }));
+      await screen.findByText('All orders are archived');
+      expect(screen.getByRole('columnheader', { name: /Name/ })).toBeTruthy();
+      expect(screen.queryByRole('heading', { name: 'Create your first order' })).toBeNull();
+      expect(screen.getByRole('button', { name: 'New order' })).toBeTruthy();
+    });
+
     it('keeps the table header for a search without matches and clears it from there', async () => {
       nothing();
       renderPage(defineEntitySurface({ ...deletable, allowCreate: true }), '/?q=zebra');

@@ -38,6 +38,7 @@ import { manageControl, useErpPlatformCanManage } from './access';
 import { ErpPanel } from './ui';
 import { Segments } from './ui';
 import { StatTile } from './ui';
+import { usePlatformDraft, type RegisterPlatformDraft } from './usePlatformDraft';
 
 const userKey = (user: PlatformUserRow) => JSON.stringify([user.id, user.tenant_id ?? null]);
 
@@ -82,14 +83,18 @@ function PlatformAdminGrantNotice({
   );
 }
 
+const GRANT_DISCARD_BODY = 'The tenant you entered has not been granted.';
+
 export function PlatformUsersTab({
   initialQuery = '',
   tenantId,
+  onDraftGuard,
   onInspectPadAccount,
   onOpenAccessGrants,
 }: {
   readonly initialQuery?: string | undefined;
   readonly tenantId?: string | undefined;
+  readonly onDraftGuard?: RegisterPlatformDraft | undefined;
   readonly onInspectPadAccount?: ((identifier: string) => void) | undefined;
   readonly onOpenAccessGrants?: (() => void) | undefined;
 } = {}) {
@@ -112,6 +117,11 @@ export function PlatformUsersTab({
   );
 
   const selected = rows.find((row) => userKey(row) === selectedKey) ?? null;
+  const granting =
+    selected !== null &&
+    grantTenantId.trim() !== '' &&
+    grantTenantId !== (selected.tenant_id ?? '');
+  const { guard, prompt } = usePlatformDraft(granting, onDraftGuard, GRANT_DISCARD_BODY);
   useEffect(() => {
     if (selectedKey && !selected && !users.loading) setSelectedKey(null);
   }, [selectedKey, selected, users.loading]);
@@ -353,8 +363,8 @@ export function PlatformUsersTab({
       <Sheet
         open={selected !== null}
         onClose={() => setSelectedKey(null)}
-        dirty={grantTenantId.trim() !== '' && grantTenantId !== (selected?.tenant_id ?? '')}
-        discardBody="The tenant you entered has not been granted."
+        dirty={granting}
+        discardBody={GRANT_DISCARD_BODY}
         busy={busy}
         title={selected?.full_name || selected?.email || 'Platform user'}
         subtitle={
@@ -401,7 +411,7 @@ export function PlatformUsersTab({
                   size="sm"
                   variant="quiet"
                   icon={<ExternalLinkIcon className="size-3.5" />}
-                  onClick={() => onInspectPadAccount(selected.email ?? selected.id)}
+                  onClick={() => guard(() => onInspectPadAccount(selected.email ?? selected.id))}
                 >
                   Open in Pad Accounts
                 </Btn>
@@ -472,6 +482,7 @@ export function PlatformUsersTab({
           </div>
         )}
       </Sheet>
+      {prompt}
     </div>
   );
 }

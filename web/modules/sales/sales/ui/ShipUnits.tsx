@@ -114,12 +114,15 @@ export function ShipWarehouse({
   missing,
   hint = 'The serial numbers and batches below are the ones it holds.',
   onChange,
+  onAutoSelect,
 }: {
   readonly value: string;
   /** Tracked goods ship and no warehouse was chosen. */
   readonly missing: boolean;
   readonly hint?: string | undefined;
   readonly onChange: (id: string) => void;
+  /** The company's default warehouse filled itself in. */
+  readonly onAutoSelect: (id: string) => void;
 }) {
   return (
     <Field
@@ -137,6 +140,7 @@ export function ShipWarehouse({
         onChange={onChange}
         allowCreate={false}
         autoSelect="default"
+        onAutoSelect={onAutoSelect}
         placeholder={SHIP_FROM_WAREHOUSE.placeholder}
       />
     </Field>

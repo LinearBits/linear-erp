@@ -88,6 +88,7 @@ export function FieldInput({
   onChange,
   disabled = false,
   isNew = false,
+  onAutoSelect,
   'aria-describedby': describedBy,
   'aria-invalid': invalid,
 }: {
@@ -96,6 +97,7 @@ export function FieldInput({
   readonly onChange: (value: string | boolean) => void;
   readonly disabled?: boolean;
   readonly isNew?: boolean;
+  readonly onAutoSelect?: ((id: string) => void) | undefined;
   readonly 'aria-describedby'?: string | undefined;
   readonly 'aria-invalid'?: boolean | undefined;
 }) {
@@ -208,6 +210,7 @@ export function FieldInput({
         value={String(value)}
         required={field.required === true}
         autoSelect={isNew ? field.autoSelect : undefined}
+        onAutoSelect={onAutoSelect}
         placeholder={field.placeholder}
         onChange={onChange}
         aria-describedby={describedBy}
@@ -287,7 +290,7 @@ export function EntityForm({
   const fields = formFields(surface, isNew);
   const formRef = useRef<HTMLFormElement>(null);
   const restoreFocus = useRef<HTMLElement | null>(null);
-  const [initial] = useState<Draft>(() =>
+  const [initial, setInitial] = useState<Draft>(() =>
     initialDraft(fields, record, seed ?? null, defaultContext),
   );
   const [defaults] = useState<Draft>(() => initialDraft(fields, null, null, defaultContext));
@@ -404,6 +407,10 @@ export function EntityForm({
               disabled={disabled}
               isNew={isNew}
               onChange={update}
+              onAutoSelect={(id) => {
+                setInitial((prev) => ({ ...prev, [field.key]: id }));
+                update(id);
+              }}
             />
           </Field>
         )}

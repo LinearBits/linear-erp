@@ -175,6 +175,41 @@ describe('ERP platform administration', () => {
     expect(deletePlatformTenant).not.toHaveBeenCalled();
   });
 
+  it('asks before a button in the details panel drops a typed admin', () => {
+    reads.set('platform:tenants', { data: tenants });
+    reads.set('platform:users', { data: users });
+    render(<ErpPlatformConsole canManage />);
+    fireEvent.click(screen.getByRole('button', { name: 'Inspect Alpine' }));
+    const email = screen.getByRole<HTMLInputElement>('textbox', { name: /email/i });
+    fireEvent.change(email, { target: { value: 'maya@example.test' } });
+    const view = () => fireEvent.click(screen.getByRole('button', { name: 'View users' }));
+    view();
+    fireEvent.click(screen.getByRole('button', { name: 'Keep editing' }));
+    expect(email.value).toBe('maya@example.test');
+    expect(screen.queryByText('Kai Reed')).toBeNull();
+    view();
+    fireEvent.click(
+      within(screen.getByRole('alertdialog')).getByRole('button', { name: /Discard/ }),
+    );
+    expect(screen.getByText('Maya Chen')).toBeTruthy();
+    expect(screen.queryByText('Kai Reed')).toBeNull();
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+  });
+
+  it('asks before a user panel leaves with a typed tenant', () => {
+    reads.set('platform:users', { data: users });
+    const open = vi.fn();
+    render(<ErpPlatformConsole tab="users" canManage onInspectPadAccount={open} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Inspect Maya Chen' }));
+    fireEvent.change(screen.getByDisplayValue('a'), { target: { value: 'b' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Open in Pad Accounts' }));
+    expect(open).not.toHaveBeenCalled();
+    fireEvent.click(
+      within(screen.getByRole('alertdialog')).getByRole('button', { name: /Discard/ }),
+    );
+    expect(open).toHaveBeenCalledExactlyOnceWith('maya@example.test');
+  });
+
   it('asks before a user is deleted', async () => {
     reads.set('platform:users', { data: users });
     render(<ErpPlatformConsole tab="users" canManage />);

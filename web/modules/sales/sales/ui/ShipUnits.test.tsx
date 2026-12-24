@@ -289,4 +289,39 @@ describe('choosing the serials and batches a document ships', () => {
       ),
     );
   });
+
+  it.each([
+    [
+      'invoicing an order',
+      (close: () => void) => (
+        <PartInvoiceSheet
+          order={{ id: 'so-1', order_number: 'SO-1', items: ITEMS }}
+          onClose={close}
+          onCreated={vi.fn()}
+        />
+      ),
+    ],
+    [
+      'issuing a draft',
+      (close: () => void) => (
+        <IssueInvoiceSheet
+          invoice={{ id: 'inv-1', invoice_number: 'INV-1', items: ITEMS }}
+          confirm={undefined}
+          onClose={close}
+          onIssued={vi.fn()}
+        />
+      ),
+    ],
+  ])(
+    'asks nothing on Cancel when only the default warehouse filled itself in: %s',
+    async (_case, sheet) => {
+      const close = vi.fn();
+      show(sheet(close));
+      // Its units are listed only once the warehouse is chosen.
+      await screen.findByRole('checkbox', { name: 'P2' });
+      fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+      expect(screen.queryByRole('alertdialog')).toBeNull();
+      expect(close).toHaveBeenCalledOnce();
+    },
+  );
 });

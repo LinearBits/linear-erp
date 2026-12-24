@@ -236,6 +236,7 @@ export function DeliverSheet({
                       setTouched(true);
                       setServerError(null);
                     }}
+                    onAutoSelect={setWarehouse}
                   />
                 )}
                 <DeliverLines

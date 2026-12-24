@@ -131,7 +131,14 @@ export function QuickActionSheet({
       footer={
         pending ? (
           <>
-            <SheetCancel onLeave={() => setPending(null)}>Back</SheetCancel>
+            <SheetCancel
+              onLeave={() => {
+                setPending(null);
+                setReason('');
+              }}
+            >
+              Back
+            </SheetCancel>
             <Btn
               variant={pending.action.danger ? 'danger' : 'primary'}
               disabled={busy || missingReason}

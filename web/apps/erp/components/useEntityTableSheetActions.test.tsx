@@ -2,7 +2,7 @@
  * @vitest-environment happy-dom
  */
 import type { ReactNode } from 'react';
-import { act, renderHook } from '@testing-library/react';
+import { act, cleanup, render, renderHook, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { defineEntitySurface } from '@linearbits/sdk';
@@ -50,7 +50,10 @@ function setup() {
 
 const keysSent = () => vi.mocked(createEntity).mock.calls.map((call) => call[2]);
 
-afterEach(() => vi.mocked(createEntity).mockReset());
+afterEach(() => {
+  cleanup();
+  vi.mocked(createEntity).mockReset();
+});
 
 describe('useEntityTableSheetActions create retries', () => {
   it('resends a create whose answer was lost under the same Idempotency-Key', async () => {
@@ -101,7 +104,8 @@ describe('useEntityTableSheetActions actions', () => {
     act(() => result.current.setReason('Ordered twice'));
     act(() => result.current.backToRecord(order));
     expect(result.current.sheet).toMatchObject({ kind: 'action' });
-    expect(result.current.unsaved.prompt).toBeTruthy();
+    render(<>{result.current.unsaved.prompt}</>);
+    expect(screen.getByRole('alertdialog')).toBeTruthy();
 
     act(() => result.current.startAction(order, cancel as never));
     expect(result.current.reason).toBe('');

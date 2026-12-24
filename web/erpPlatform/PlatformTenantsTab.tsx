@@ -40,7 +40,7 @@ import { Segments } from './ui';
 import { StatTile } from './ui';
 import { PlatformDeletedWorkspaces } from './PlatformDeletedWorkspaces';
 import { ProvisionTenantSheet } from './ProvisionTenantSheet';
-import type { RegisterPlatformDraft } from './usePlatformDraft';
+import { usePlatformDraft, type RegisterPlatformDraft } from './usePlatformDraft';
 import type { TenantFilter } from './PlatformTenantFilter';
 
 type StatusFilter = 'all' | 'active' | 'suspended';
@@ -63,6 +63,8 @@ function isTenantActive(t: PlatformTenantSummary): boolean {
   return (t.status ?? 'active') === 'active';
 }
 
+const GRANT_DISCARD_BODY = 'The new tenant admin has not been granted.';
+
 export function PlatformTenantsTab({
   onInspect,
   onDraftGuard,
@@ -84,6 +86,8 @@ export function PlatformTenantsTab({
 
   const tenants = usePlatformRead('platform:tenants', fetchPlatformTenantSummaries);
   const selected = tenants.data?.find((row) => row.id === selectedId) ?? null;
+  const granting = selected !== null && adminEmail.trim() !== '';
+  const { prompt } = usePlatformDraft(granting, onDraftGuard, GRANT_DISCARD_BODY);
   useEffect(() => {
     if (selectedId && !selected && !tenants.loading) setSelectedId(null);
   }, [selectedId, selected, tenants.loading]);
@@ -395,8 +399,8 @@ export function PlatformTenantsTab({
       <Sheet
         open={selected !== null}
         onClose={() => setSelectedId(null)}
-        dirty={adminEmail.trim() !== ''}
-        discardBody="The new tenant admin has not been granted."
+        dirty={granting}
+        discardBody={GRANT_DISCARD_BODY}
         busy={busy}
         title={selected?.name ?? 'Tenant details'}
         subtitle={
@@ -565,6 +569,7 @@ export function PlatformTenantsTab({
         onClose={() => setProvisionOpen(false)}
         onDraftGuard={onDraftGuard}
       />
+      {prompt}
     </div>
   );
 }

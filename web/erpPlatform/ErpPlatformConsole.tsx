@@ -100,9 +100,10 @@ export function ErpPlatformConsole({
     },
     [onDirtyChange],
   );
-  const setTab = (next: ErpPlatformTab) => {
+  const setTab = (next: ErpPlatformTab, scope?: TenantFilter) => {
     if (next === tab) return;
     const leave = () => {
+      if (scope) setTenant(scope);
       if (onTabChange) onTabChange(next);
       else setUncontrolledTab(next);
     };
@@ -198,10 +199,7 @@ export function ErpPlatformConsole({
         {tab === 'tenants' && (
           <PlatformTenantsTab
             onDraftGuard={onDraftGuard}
-            onInspect={(scope, next) => {
-              setTenant(scope);
-              setTab(next);
-            }}
+            onInspect={(scope, next) => setTab(next, scope)}
           />
         )}
         {tab === 'users' && (
@@ -209,6 +207,7 @@ export function ErpPlatformConsole({
             key={tenant?.id}
             tenantId={tenant?.id}
             initialQuery={initialUserQuery}
+            onDraftGuard={onDraftGuard}
             onInspectPadAccount={onInspectPadAccount}
             onOpenAccessGrants={onOpenAccessGrants}
           />
