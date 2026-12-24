@@ -746,8 +746,9 @@ The ERP follows Supabase Studio's monochrome architectural language (`styles/erp
   module/screen (including recent screens, "New <record>" actions, and "My roles & permissions").
   Two-key `g` + letter chords (`kit/navChords.ts`, `shell/useNavChords.ts`, `shell/ErpChordHud.tsx`)
   work in every rail: each Learn and Jobs row in `shell/TechPrepRail.tsx` declares its own `chord`
-  letter, unique within that rail, and `shell/useErpNavChords.ts` limits the ERP set to modules the
-  viewer can open. Rail tooltips show the keys, at once on the icon strip and after a second on the
+  letter, unique within that rail (the Jobs rail lists its six areas, Home, Pipeline, Find jobs,
+  Apply Kit, Hiring and Settings; the pages of an area are tabs under the Jobs header), and
+  `shell/useErpNavChords.ts` limits the ERP set to modules the viewer can open. Rail tooltips show the keys, at once on the icon strip and after a second on the
   expanded rail. In ERP they jump straight to enabled ERP workspaces (`g h` Home, `g a` Apps, `g s` Sales, `g c` Customers,
   `g f` Finance, `g i` Inventory, `g p` People, `g o` Operations, `g w` Workflows, `g r` Reports,
   `g k` Collaboration, `g t` Settings) while showing a floating chord HUD. `?` lists every shortcut,

@@ -387,9 +387,16 @@ describe('Unified ERP shell integration', () => {
       .getAllByRole('link')
       .map((link) => link.getAttribute('href'))
       .filter((href) => href?.startsWith('/jobs'));
-    expect(links.slice(0, 3)).toEqual(['/jobs', '/jobs/pipeline', '/jobs/pipeline/follow-ups']);
+    expect(links).toEqual([
+      '/jobs',
+      '/jobs/pipeline',
+      '/jobs/search',
+      '/jobs/resumes',
+      '/jobs/employer',
+      '/jobs/settings',
+    ]);
     expect(within(nav).getByRole('link', { name: 'Find jobs' })).toBeTruthy();
-    expect(within(nav).getByRole('link', { name: 'Résumés' })).toBeTruthy();
+    expect(within(nav).getByRole('link', { name: 'Apply Kit' })).toBeTruthy();
     expect(within(nav).queryByRole('link', { name: 'DSA & Coding' })).toBeNull();
     expect(within(nav).queryByRole('button', { name: /^Show \d+ other apps?$/ })).toBeNull();
   });

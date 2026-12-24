@@ -1,23 +1,16 @@
 import type { ReactNode } from 'react';
 import {
-  BanknoteIcon,
-  BellRingIcon,
-  BotIcon,
   BrainIcon,
   BriefcaseIcon,
   Building2Icon,
-  CalendarCheck2Icon,
-  CalendarClockIcon,
   Code2Icon,
   CompassIcon,
   CpuIcon,
   FileTextIcon,
   HomeIcon,
-  InboxIcon,
   KanbanIcon,
   ListChecksIcon,
   NetworkIcon,
-  PenToolIcon,
   SearchIcon,
   SettingsIcon,
   type LucideIcon,
@@ -162,7 +155,11 @@ const TECH_PREP_STUDY_ITEMS: readonly TrackNavItem[] = [
   },
 ];
 
-const CAREER_TRACK_ITEMS: readonly TrackNavItem[] = [
+/**
+ * The Jobs rail lists areas, not pages: the tab row under the Jobs header
+ * (`JobsAreaTabs` in linear-job) lists the pages of the area you are in.
+ */
+const CAREER_AREA_ITEMS: readonly TrackNavItem[] = [
   {
     id: 'jobs-home',
     chord: 'h',
@@ -177,103 +174,26 @@ const CAREER_TRACK_ITEMS: readonly TrackNavItem[] = [
     chord: 'p',
     label: 'Pipeline',
     href: '/jobs/pipeline',
-    exact: true,
+    aliases: ['/jobs/work-search'],
     icon: KanbanIcon,
     hue: 'teal',
   },
-  {
-    id: 'jobs-follow-ups',
-    chord: 'u',
-    label: 'Follow-ups',
-    href: '/jobs/pipeline/follow-ups',
-    icon: BellRingIcon,
-    hue: 'teal',
-  },
-  {
-    id: 'jobs-inbox',
-    chord: 'i',
-    label: 'Inbox',
-    href: '/jobs/pipeline/inbox',
-    icon: InboxIcon,
-    hue: 'teal',
-  },
-  {
-    id: 'jobs-interviews',
-    chord: 'v',
-    label: 'Interviews',
-    href: '/jobs/pipeline/interviews',
-    icon: CalendarClockIcon,
-    hue: 'teal',
-  },
-  {
-    id: 'jobs-scheduler',
-    chord: 's',
-    label: 'Scheduler',
-    href: '/jobs/pipeline/scheduler',
-    icon: CalendarCheck2Icon,
-    hue: 'amber',
-  },
-  {
-    id: 'jobs-work-search',
-    chord: 'k',
-    label: 'Work search',
-    href: '/jobs/work-search',
-    icon: ListChecksIcon,
-    hue: 'teal',
-  },
-];
-
-const CAREER_FIND_ITEMS: readonly TrackNavItem[] = [
   {
     id: 'jobs-search',
     chord: 'f',
     label: 'Find jobs',
     href: '/jobs/search',
+    aliases: ['/jobs/companies', '/jobs/market'],
     icon: SearchIcon,
     hue: 'teal',
   },
   {
-    id: 'jobs-companies',
-    chord: 'c',
-    label: 'Companies',
-    href: '/jobs/companies',
-    icon: Building2Icon,
-    hue: 'teal',
-  },
-  {
-    id: 'jobs-market',
-    chord: 'm',
-    label: 'Comp Lab',
-    href: '/jobs/market',
-    icon: BanknoteIcon,
-    hue: 'teal',
-  },
-];
-
-const CAREER_APPLY_ITEMS: readonly TrackNavItem[] = [
-  {
-    id: 'jobs-resumes',
-    chord: 'r',
-    label: 'Résumés',
-    href: '/jobs/resumes',
-    aliases: ['/jobs/resume-parser', '/jobs/resume-parser/templates'],
-    icon: FileTextIcon,
-    hue: 'teal',
-  },
-  {
-    id: 'jobs-ai-apply',
+    id: 'jobs-apply-kit',
     chord: 'a',
-    label: 'AI Apply',
-    href: '/jobs/apply/ai',
-    icon: BotIcon,
-    hue: 'indigo',
-  },
-  {
-    id: 'jobs-writing-kit',
-    chord: 'w',
-    label: 'Writing Kit',
-    href: '/jobs/apply/profile',
-    icon: PenToolIcon,
+    label: 'Apply Kit',
+    href: '/jobs/resumes',
+    aliases: ['/jobs/apply', '/jobs/resume-parser'],
+    icon: FileTextIcon,
     hue: 'indigo',
   },
 ];
@@ -282,7 +202,7 @@ const CAREER_MORE_ITEMS: readonly TrackNavItem[] = [
   {
     id: 'jobs-employer',
     chord: 'e',
-    label: 'Employers',
+    label: 'Hiring',
     href: '/jobs/employer',
     icon: BriefcaseIcon,
     hue: 'indigo',
@@ -373,10 +293,8 @@ export function TechPrepRail({
     readonly items: readonly TrackNavItem[];
   }> = isCareer
     ? [
-        { id: 'career-track', label: 'Your job search', items: CAREER_TRACK_ITEMS },
-        { id: 'career-find', label: 'Find jobs', items: CAREER_FIND_ITEMS },
-        { id: 'career-apply', label: 'Apply', items: CAREER_APPLY_ITEMS },
-        { id: 'career-more', label: 'Employers and settings', items: CAREER_MORE_ITEMS },
+        { id: 'career-areas', label: 'Your job search', items: CAREER_AREA_ITEMS },
+        { id: 'career-more', label: 'Hiring and settings', items: CAREER_MORE_ITEMS },
       ]
     : [
         { id: 'tech-prep', label: 'Tech Prep', items: coreLearnItems },
