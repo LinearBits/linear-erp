@@ -40,6 +40,10 @@ export const ERP_DENSITY_LABEL: Readonly<Record<ErpDensity, string>> = {
 /** `contained` centres the page body at a readable width; `full` uses the whole pane. */
 export type ErpContentWidth = 'full' | 'contained';
 
+function isErpContentWidth(value: unknown): value is ErpContentWidth {
+  return value === 'full' || value === 'contained';
+}
+
 /** A per-screen layout choice: a folded section, a view mode, an open inspector. */
 export type ScreenPrefValue = string | number | boolean;
 type ScreenPrefs = Readonly<Record<string, ScreenPrefValue>>;
@@ -99,7 +103,7 @@ const SCREEN_PREFS_BUDGET = 12_000;
 
 const DEFAULTS: ErpPrefs = {
   density: 'comfortable',
-  contentWidth: 'full',
+  contentWidth: 'contained',
   showLedes: true,
   showKpis: true,
   condenseHeader: true,
@@ -209,7 +213,9 @@ export function parseErpPrefs(raw: string | null): ErpPrefs {
         : DEFAULT_SIDEBAR_BEHAVIOR;
     return {
       density: isErpDensity(value['density']) ? value['density'] : DEFAULTS.density,
-      contentWidth: value['contentWidth'] === 'contained' ? 'contained' : 'full',
+      contentWidth: isErpContentWidth(value['contentWidth'])
+        ? value['contentWidth']
+        : DEFAULTS.contentWidth,
       showLedes: value['showLedes'] !== false,
       showKpis: value['showKpis'] !== false,
       condenseHeader: value['condenseHeader'] !== false,
