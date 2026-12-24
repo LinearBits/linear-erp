@@ -17,8 +17,10 @@ import { countOf, formatCount, formatMoney, formatQuantity, readTimeOf } from '@
 import { useErpCan, useErpCurrency } from '@erp/hooks/useErpSession';
 import { useQueryParam } from '@erp/hooks/useQueryParam';
 import { useScreenPref } from '@erp/hooks/useScreenPref';
+import { ArchivedRibbon } from '@erp/components/ArchivedRibbon';
 import { ButtonLink } from '@erp/components/ButtonLink';
 import { ErpPage } from '@erp/components/ErpPage';
+import { usePageKeys } from '@erp/components/pageKeys';
 import { ErpSection, ErpStack, ErpSwitch, ErpToolbar } from '@erp/components/PageKit';
 import { RefPicker } from '@erp/components/RefPicker';
 import { RefreshButton } from '@erp/components/RefreshButton';
@@ -114,6 +116,7 @@ export default function EmployeeProfilePage() {
 }
 
 function Profile({ id }: { readonly id: string }) {
+  const navigate = useNavigate();
   const can = useErpCan();
   const on = useBackendModuleOn();
   const currency = useErpCurrency();
@@ -190,6 +193,20 @@ function Profile({ id }: { readonly id: string }) {
   const training = enrollments.data?.items ?? [];
   const trainingLive = training.filter((r) => r['status'] !== 'cancelled');
   const trainingDone = training.filter((r) => r['status'] === 'completed').length;
+  usePageKeys(
+    {
+      r: { run: refresh, label: 'Refresh employee' },
+      ...(can('employees:edit') && !isErased(record)
+        ? {
+            e: {
+              run: () => void navigate(recordLink('employees', id)),
+              label: 'Edit employee details',
+            },
+          }
+        : {}),
+    },
+    Boolean(record),
+  );
 
   return (
     <ErpPage
@@ -268,6 +285,7 @@ function Profile({ id }: { readonly id: string }) {
         </ErpStack>
       ) : (
         <ErpStack>
+          <ArchivedRibbon record={record} statusField="employment_status" />
           <ErasedNotice record={record} />
           <ProfileBanner
             record={record}

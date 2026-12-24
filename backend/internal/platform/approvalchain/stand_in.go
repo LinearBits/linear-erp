@@ -19,8 +19,9 @@ import (
 const HistoryOnBehalfKey = "on_behalf_of"
 
 // StandInRecordTypes are the kinds of request a stand-in can be limited to. One
-// that names none covers all of them, and the questions of workflows too.
-var StandInRecordTypes = RecordTypes
+// that names none covers all of them, including remote till requests and
+// workflow questions.
+var StandInRecordTypes = append(append([]string(nil), RecordTypes...), POSApprovalEntity)
 
 // StandIn is an approver who is away, seen from who decides for them: the
 // person standing in decides what the approver could decide at that moment, by
@@ -34,11 +35,10 @@ type StandIn struct {
 	Grants      []tenant.RoleGrant
 }
 
-// Covers reports whether the stand-in is for requests about recordType. A
-// till's request is decided on the spot by whoever runs the floor.
+// Covers reports whether the stand-in is for requests about recordType.
 func (s StandIn) Covers(recordType string) bool {
 	recordType = strings.TrimSpace(recordType)
-	return recordType != POSApprovalEntity && (len(s.RecordTypes) == 0 || slices.Contains(s.RecordTypes, recordType))
+	return len(s.RecordTypes) == 0 || slices.Contains(s.RecordTypes, recordType)
 }
 
 func (s StandIn) approver() Actor {

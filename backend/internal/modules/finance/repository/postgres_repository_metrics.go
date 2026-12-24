@@ -10,7 +10,6 @@ import (
 	"github.com/LinearBits/linear-erp/internal/modules/finance/types"
 	"github.com/LinearBits/linear-erp/internal/pkg/invoicekind"
 	"github.com/LinearBits/linear-erp/internal/pkg/paymentflow"
-	"github.com/LinearBits/linear-erp/internal/platform/authcore"
 	"github.com/LinearBits/linear-erp/internal/platform/observability"
 
 	"go.opentelemetry.io/otel/attribute"
@@ -102,7 +101,7 @@ func (r *PostgresRepository) AggregateInvoiceMetrics(
 
 	out := &types.InvoiceListMetricsSnapshot{}
 	var amountsByCurrency []byte
-	q, args := postgres.AppendRecordScopeFilters(`
+	q, args := postgres.AppendDataScopeFilters(ctx, `
 		WITH currency_totals AS (
 		SELECT
 		  COALESCE(NULLIF(UPPER(currency), ''),
@@ -123,7 +122,7 @@ func (r *PostgresRepository) AggregateInvoiceMetrics(
 		FROM invoices
 		WHERE tenant_id = $1 AND company_id = $2 AND deleted_at IS NULL
 		  AND ($3 = '' OR LOWER(COALESCE(invoice_type, 'sales')) = $3)
-	`, []any{tenantID, companyID, invoiceType}, "Invoice", authcore.ApplyDataScopeToFilters(ctx, "Invoice", nil))
+	`, []any{tenantID, companyID, invoiceType}, "Invoice")
 	q += `
 		GROUP BY 1
 		)

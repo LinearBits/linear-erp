@@ -84,6 +84,7 @@ export default defineModule({
       titleField: 'name',
       defaultSort: '-fiscal_year',
       searchFields: ['name', 'fiscal_year'],
+      statusTabs: ['draft', 'pending', 'approved', 'closed'],
       allowCreate: true,
       allowEdit: true,
       actions: [
@@ -247,6 +248,7 @@ export default defineModule({
       titleField: 'name',
       defaultSort: '-created_at',
       searchFields: ['name'],
+      statusTabs: ['draft', 'trained', 'published'],
       allowCreate: true,
       allowEdit: true,
       actions: [

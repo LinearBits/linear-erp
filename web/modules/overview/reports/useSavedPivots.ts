@@ -66,8 +66,9 @@ function snapshot(store: SavedPivotsStore, key: string): readonly SavedPivot[] {
 }
 
 /**
- * The viewer's saved pivots for the open workspace and company, kept in this
- * browser. Tabs stay in step through the `storage` event.
+ * The viewer's saved pivots for the open workspace and company, cached in this
+ * browser and synced across devices via `createModuleStateStore`. Tabs stay in
+ * step through the `storage` event.
  */
 export function useSavedPivots(): readonly [
   readonly SavedPivot[],

@@ -17,6 +17,7 @@ export const registersSurface = defineEntitySurface({
   titleField: 'name',
   defaultSort: 'name',
   searchFields: ['name', 'register_number', 'location'],
+  statusTabs: ['open', 'closed'],
   allowCreate: true,
   allowEdit: true,
   fields: [

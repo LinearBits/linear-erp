@@ -19,47 +19,61 @@ import (
 )
 
 const (
-	saleReferenceType       = "SALE"
-	saleVoidTransactionType = "VOID"
+	saleReferenceType           = "SALE"
+	invoiceReferenceType        = "INVOICE"
+	creditNoteReferenceType     = "CREDIT_NOTE"
+	creditNoteVoidReferenceType = "CREDIT_NOTE_VOID"
+	saleVoidTransactionType     = "VOID"
 )
 
 // ReverseSale takes back the points a voided sale earned and returns the
 // points it redeemed, then writes one VOID ledger row for the sale. The VOID
 // row makes a retry a no-op and stops AwardPoints from crediting the sale later.
 func (s *DefaultService) ReverseSale(ctx context.Context, tenantID, customerID, saleID string) error {
-	ctx, span := observability.StartServiceSpan(ctx, "service.DefaultService.ReverseSale")
+	return s.ReverseDocument(ctx, tenantID, customerID, saleReferenceType, saleID, "Sale voided")
+}
+
+// ReverseDocument takes back the points a voided document (such as a sale or
+// sales invoice) earned and restores any points it redeemed, writing one VOID
+// ledger row keyed by (referenceType, referenceID).
+func (s *DefaultService) ReverseDocument(ctx context.Context, tenantID, customerID, referenceType, referenceID, reason string) error {
+	ctx, span := observability.StartServiceSpan(ctx, "service.DefaultService.ReverseDocument")
 	defer span.End()
-	if strings.TrimSpace(customerID) == "" || strings.TrimSpace(saleID) == "" {
-		return apperr.Validation("customer_id and sale_id are required")
+	refType, refID := canonicalLoyaltyReference(referenceType, referenceID)
+	if strings.TrimSpace(customerID) == "" || refType == "" || refID == "" {
+		return apperr.Validation("customer_id, reference_type and reference_id are required")
+	}
+	if strings.TrimSpace(reason) == "" {
+		reason = "Document voided"
 	}
 	ctx, resolved, err := resolveLoyaltyScope(ctx, tenantID)
 	if err != nil {
-		return loyaltyScopeError(ctx, "loyalty.reverse_scope_resolution_failed", "reverse_sale", err)
+		return loyaltyScopeError(ctx, "loyalty.reverse_scope_resolution_failed", "reverse_document", err)
 	}
 	tenantID = resolved.TenantID
 	companyID := resolved.CompanyID
 
 	reverse := func(ctx context.Context) error {
-		// Lock first so a concurrent return of the same sale cannot be counted
+		// Lock first so a concurrent return or credit note cannot be counted
 		// by neither or both of the two reversals.
 		account, err := s.repo.GetAccountForUpdate(ctx, tenantID, companyID, customerID)
 		if err != nil {
 			return err
 		}
-		existing, err := s.repo.FindLedgerByReference(ctx, tenantID, companyID, customerID, saleVoidTransactionType, saleReferenceType, saleID)
+		existing, err := s.repo.FindLedgerByReference(ctx, tenantID, companyID, customerID, saleVoidTransactionType, refType, refID)
 		if err != nil {
 			return err
 		}
 		if existing != nil {
 			return nil
 		}
-		earned, redeemed, err := s.repo.SumSalePoints(ctx, tenantID, companyID, customerID, saleID)
+		earned, redeemed, err := s.repo.SumDocumentPoints(ctx, tenantID, companyID, customerID, refType, refID)
 		if err != nil {
 			return err
 		}
-		// What returns of this sale already took back or gave back is not
+		// What returns or credit notes of this document already moved is not
 		// moved again.
-		reversed, restored, err := s.repo.SumSaleReturnPoints(ctx, tenantID, companyID, customerID, saleID)
+		reversed, restored, err := s.repo.SumSaleReturnPoints(ctx, tenantID, companyID, customerID, refID)
 		if err != nil {
 			return err
 		}
@@ -75,7 +89,7 @@ func (s *DefaultService) ReverseSale(ctx context.Context, tenantID, customerID, 
 		if earned > 0 || redeemed > 0 {
 			accountID, newBalance, err = s.repo.ReverseAtomic(ctx, tenantID, companyID, customerID, earned, redeemed)
 			if errors.Is(err, types.ErrRedeemNotApplied) {
-				return fmt.Errorf("sale %s has loyalty movements but no account to reverse: %w", saleID, err)
+				return fmt.Errorf("%s %s has loyalty movements but no account to reverse: %w", refType, refID, err)
 			}
 			if err != nil {
 				return err
@@ -83,9 +97,9 @@ func (s *DefaultService) ReverseSale(ctx context.Context, tenantID, customerID, 
 		}
 		// The balance stops at zero: when the customer already spent the
 		// earned points, the row records what was taken, as a return's does.
-		points, notes := redeemed-earned, "Sale voided"
+		points, notes := redeemed-earned, reason
 		if applied := roundPoints(newBalance - oldBalance); applied != roundPoints(points) {
-			notes = fmt.Sprintf("Sale voided; %.4f points not reversed (insufficient balance)", applied-points)
+			notes = fmt.Sprintf("%s; %.4f points not reversed (insufficient balance)", reason, applied-points)
 			points = applied
 		}
 		now := time.Now().UTC()
@@ -102,13 +116,13 @@ func (s *DefaultService) ReverseSale(ctx context.Context, tenantID, customerID, 
 			TransactionType: saleVoidTransactionType,
 			Points:          points,
 			BalanceAfter:    newBalance,
-			ReferenceType:   saleReferenceType,
-			ReferenceID:     saleID,
+			ReferenceType:   refType,
+			ReferenceID:     refID,
 			Notes:           notes,
 		})
 	}
 	if err := s.withTx(ctx, reverse); err != nil {
-		return logLoyaltyInfraError(ctx, "loyalty.reverse_transaction_failed", "reverse_sale", "transaction", err,
+		return logLoyaltyInfraError(ctx, "loyalty.reverse_transaction_failed", "reverse_document", "transaction", err,
 			slog.String("customer_id_hash", logging.EventID(customerID)),
 		)
 	}
@@ -150,13 +164,21 @@ func ReturnPointsToReverse(earned, alreadyReversed, returnedShare float64) float
 // SaleCreated subscriber). The balance never goes negative: when the customer
 // already spent the points only the balance is taken and the shortfall is noted.
 func (s *DefaultService) ReverseReturn(ctx context.Context, tenantID, customerID, saleID, returnID string, returnedShare float64, restoreRedeemed bool) error {
-	ctx, span := observability.StartServiceSpan(ctx, "service.DefaultService.ReverseReturn")
+	return s.ReverseDocumentReturn(ctx, tenantID, customerID, saleReferenceType, saleID, returnReferenceType, returnID, returnedShare, restoreRedeemed)
+}
+
+// ReverseDocumentReturn settles a completed return or credit note against the
+// points of the sale or invoice it adjusts, idempotently per returnRefType/returnID.
+func (s *DefaultService) ReverseDocumentReturn(ctx context.Context, tenantID, customerID, documentRefType, documentID, returnRefType, returnID string, returnedShare float64, restoreRedeemed bool) error {
+	ctx, span := observability.StartServiceSpan(ctx, "service.DefaultService.ReverseDocumentReturn")
 	defer span.End()
 	if math.IsNaN(returnedShare) || math.IsInf(returnedShare, 0) {
 		return apperr.Validation("returned share must be finite")
 	}
-	if strings.TrimSpace(customerID) == "" || strings.TrimSpace(saleID) == "" || strings.TrimSpace(returnID) == "" {
-		return apperr.Validation("customer_id, sale_id and return_id are required")
+	docRef, docID := canonicalLoyaltyReference(documentRefType, documentID)
+	retRef, retID := canonicalLoyaltyReference(returnRefType, returnID)
+	if strings.TrimSpace(customerID) == "" || docRef == "" || docID == "" || retRef == "" || retID == "" {
+		return apperr.Validation("customer_id, document reference and return reference are required")
 	}
 	ctx, resolved, err := resolveLoyaltyScope(ctx, tenantID)
 	if err != nil {
@@ -170,15 +192,15 @@ func (s *DefaultService) ReverseReturn(ctx context.Context, tenantID, customerID
 		if err != nil || acc == nil {
 			return err
 		}
-		voided, err := s.repo.FindLedgerByReference(ctx, tenantID, companyID, customerID, saleVoidTransactionType, saleReferenceType, saleID)
+		voided, err := s.repo.FindLedgerByReference(ctx, tenantID, companyID, customerID, saleVoidTransactionType, docRef, docID)
 		if err != nil || voided != nil {
 			return err
 		}
-		earned, redeemed, err := s.repo.SumSalePoints(ctx, tenantID, companyID, customerID, saleID)
+		earned, redeemed, err := s.repo.SumDocumentPoints(ctx, tenantID, companyID, customerID, docRef, docID)
 		if err != nil {
 			return err
 		}
-		reversed, restored, err := s.repo.SumSaleReturnPoints(ctx, tenantID, companyID, customerID, saleID)
+		reversed, restored, err := s.repo.SumSaleReturnPoints(ctx, tenantID, companyID, customerID, docID)
 		if err != nil {
 			return err
 		}
@@ -198,16 +220,16 @@ func (s *DefaultService) ReverseReturn(ctx context.Context, tenantID, customerID
 				TransactionType: txType,
 				Points:          points,
 				BalanceAfter:    balance,
-				ReferenceType:   returnReferenceType,
-				ReferenceID:     returnID,
-				TransactionID:   saleID,
+				ReferenceType:   retRef,
+				ReferenceID:     retID,
+				TransactionID:   docID,
 				Notes:           notes,
 			})
 		}
 		done := func(txType string) (bool, error) {
-			row, err := s.repo.FindLedgerByReference(ctx, tenantID, companyID, customerID, txType, returnReferenceType, returnID)
-			if err == nil && row != nil && row.TransactionID != saleID {
-				return false, apperr.Conflict("return reference belongs to a different sale")
+			row, err := s.repo.FindLedgerByReference(ctx, tenantID, companyID, customerID, txType, retRef, retID)
+			if err == nil && row != nil && row.TransactionID != docID {
+				return false, apperr.Conflict("return reference belongs to a different document")
 			}
 			return row != nil, err
 		}
@@ -244,8 +266,11 @@ func (s *DefaultService) ReverseReturn(ctx context.Context, tenantID, customerID
 			}
 		}
 		notes := "Points reversed for return"
+		if retRef == creditNoteReferenceType {
+			notes = "Points reversed for credit note"
+		}
 		if applied < target {
-			notes = fmt.Sprintf("Points reversed for return; %.4f points not reversed (insufficient balance)", target-applied)
+			notes = fmt.Sprintf("%s; %.4f points not reversed (insufficient balance)", notes, target-applied)
 		}
 		return record(returnTransactionType, -applied, notes)
 	}
@@ -254,6 +279,80 @@ func (s *DefaultService) ReverseReturn(ctx context.Context, tenantID, customerID
 			return err
 		}
 		return logLoyaltyInfraError(ctx, "loyalty.return_reverse_failed", "reverse_return", "transaction", err,
+			slog.String("customer_id_hash", logging.EventID(customerID)),
+		)
+	}
+	return nil
+}
+
+// RestoreVoidedCreditNotePoints restores earned points taken back by a credit
+// note that was later voided or cancelled, as an append-only EARN entry under
+// CREDIT_NOTE_VOID/<creditNoteID> linked to invoiceID.
+func (s *DefaultService) RestoreVoidedCreditNotePoints(ctx context.Context, tenantID, customerID, invoiceID, creditNoteID string) error {
+	ctx, span := observability.StartServiceSpan(ctx, "service.DefaultService.RestoreVoidedCreditNotePoints")
+	defer span.End()
+	invID := strings.TrimSpace(invoiceID)
+	cnID := strings.TrimSpace(creditNoteID)
+	if strings.TrimSpace(customerID) == "" || invID == "" || cnID == "" {
+		return apperr.Validation("customer_id, invoice_id and credit_note_id are required")
+	}
+	ctx, resolved, err := resolveLoyaltyScope(ctx, tenantID)
+	if err != nil {
+		return loyaltyScopeError(ctx, "loyalty.credit_note_void_scope_failed", "restore_credit_note_void", err)
+	}
+	tenantID = resolved.TenantID
+	companyID := resolved.CompanyID
+
+	restore := func(ctx context.Context) error {
+		acc, err := s.repo.GetAccountForUpdate(ctx, tenantID, companyID, customerID)
+		if err != nil || acc == nil {
+			return err
+		}
+		existing, err := s.repo.FindLedgerByReference(ctx, tenantID, companyID, customerID, "EARN", creditNoteVoidReferenceType, cnID)
+		if err != nil || existing != nil {
+			return err
+		}
+		voided, err := s.repo.FindLedgerByReference(ctx, tenantID, companyID, customerID, saleVoidTransactionType, invoiceReferenceType, invID)
+		if err != nil || voided != nil {
+			return err
+		}
+		taken, err := s.repo.FindLedgerByReference(ctx, tenantID, companyID, customerID, returnTransactionType, creditNoteReferenceType, cnID)
+		if err != nil || taken == nil || (taken.TransactionID != "" && taken.TransactionID != invID) {
+			return err
+		}
+		give := roundPoints(math.Abs(taken.Points))
+		if give <= 0 {
+			return nil
+		}
+		accountID, balance, err := s.repo.RestoreAtomic(ctx, tenantID, companyID, customerID, give)
+		if err != nil {
+			return err
+		}
+		now := time.Now().UTC()
+		return s.repo.AddLedgerEntry(ctx, &types.LoyaltyLedger{
+			BaseModel: store.BaseModel{
+				ID:        uuid.New().String(),
+				TenantID:  tenantID,
+				CompanyID: companyID,
+				CreatedAt: now,
+				UpdatedAt: now,
+			},
+			AccountID:       accountID,
+			CustomerID:      customerID,
+			TransactionType: "EARN",
+			Points:          give,
+			BalanceAfter:    balance,
+			ReferenceType:   creditNoteVoidReferenceType,
+			ReferenceID:     cnID,
+			TransactionID:   invID,
+			Notes:           "Points restored for voided credit note",
+		})
+	}
+	if err := s.withTx(ctx, restore); err != nil {
+		if apperr.IsClientStatus(err) {
+			return err
+		}
+		return logLoyaltyInfraError(ctx, "loyalty.credit_note_void_restore_failed", "restore_credit_note_void", "transaction", err,
 			slog.String("customer_id_hash", logging.EventID(customerID)),
 		)
 	}

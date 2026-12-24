@@ -21,6 +21,7 @@ import {
 import { groupsOf, keepBasket, setQuantity, unitPrice, type Basket } from './orderBasket';
 import { QuantityStepper } from './OrderItemSheet';
 import { LineDetail, OrderTotals, orderTime } from './orderParts';
+import { TurnstileBox } from './TurnstileBox';
 
 const QUOTE_AFTER_MS = 350;
 
@@ -104,6 +105,9 @@ export function OrderCheckout({
   const [address, setAddress] = useState('');
   const [note, setNote] = useState('');
   const [website, setWebsite] = useState('');
+  const [turnstileToken, setTurnstileToken] = useState('');
+  const [captchaReset, setCaptchaReset] = useState(0);
+  const [captchaError, setCaptchaError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [attempt, setAttempt] = useState(0);
@@ -111,6 +115,7 @@ export function OrderCheckout({
   const { priced } = quote;
   const zone = page.company.time_zone;
   const delivery = basket.orderType === 'delivery';
+  const needsCaptcha = Boolean(page.turnstile_site_key);
   const money = (n: number) => formatMoney(n, page.currency);
   // A time that passed while the page stood open is no longer among them.
   const time = page.times.includes(when) ? when : '';
@@ -118,6 +123,7 @@ export function OrderCheckout({
   const submit = async (event: FormEvent) => {
     event.preventDefault();
     if (busy || !quote.current || !priced || priced.missing > 0) return;
+    if (needsCaptcha && !turnstileToken) return;
     setBusy(true);
     setError(null);
     try {
@@ -132,12 +138,14 @@ export function OrderCheckout({
         note,
         website,
         request_id: basket.requestId,
+        ...(turnstileToken ? { turnstile_token: turnstileToken } : {}),
       });
       keepBasket(link, null);
       void navigate(`/erp/order/status#${visit.token ?? ''}`);
     } catch (err) {
       setError(bookingError(err, 'Could not send your order. Please try again.'));
       setBusy(false);
+      if (needsCaptcha) setCaptchaReset((n) => n + 1);
       if (refusal(err) === 'price_changed') setAttempt((n) => n + 1);
       else if (err instanceof ErpApiError && err.status === 422) onReload();
     }
@@ -297,12 +305,44 @@ export function OrderCheckout({
             onChange={(e) => setWebsite(e.target.value)}
           />
         </div>
+        {page.turnstile_site_key && (
+          <div className="flex flex-col gap-1.5">
+            <TurnstileBox
+              siteKey={page.turnstile_site_key}
+              action="online_order"
+              resetKey={captchaReset}
+              onToken={(token) => {
+                setTurnstileToken(token);
+                if (token) setCaptchaError(null);
+              }}
+              onError={setCaptchaError}
+            />
+            {captchaError && (
+              <div className="flex flex-wrap items-center gap-2" role="alert">
+                <span className={cn(chromeText.sm, 'text-bad')}>{captchaError}</span>
+                <Btn
+                  type="button"
+                  size="sm"
+                  variant="ghost"
+                  onClick={() => {
+                    setCaptchaError(null);
+                    setCaptchaReset((n) => n + 1);
+                  }}
+                >
+                  Retry verification
+                </Btn>
+              </div>
+            )}
+          </div>
+        )}
         {error && <ErpFormError>{error}</ErpFormError>}
         <Btn
           type="submit"
           variant="primary"
           loading={busy}
-          disabled={!quote.current || !priced || priced.missing > 0}
+          disabled={
+            !quote.current || !priced || priced.missing > 0 || (needsCaptcha && !turnstileToken)
+          }
           className="min-h-10 w-full pointer-coarse:min-h-11 sm:w-fit"
         >
           {quote.current && priced ? `Send the order · ${money(priced.total)}` : 'Send the order'}

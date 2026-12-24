@@ -458,6 +458,11 @@ func (s *DefaultService) priceInvoice(ctx context.Context, doc map[string]any) e
 		doc["discount"] = discount
 	}
 	taxer := docpricing.Taxer(s.invoiceTaxer)
+	// Fulfilling an existing sales order (including collecting a layaway) must
+	// still price lines whose product or bundle was archived after commitment.
+	if kind == invoicekind.Sales && strings.TrimSpace(conv.AsString(doc["sales_order_id"])) != "" {
+		taxer = docpricing.CatalogTaxerWithArchived(s.catalog, s.taxCalc)
+	}
 	if kind.IsCredit() {
 		carried, err := s.creditedLineTaxes(ctx, resolved.TenantID, resolved.CompanyID, doc, lines)
 		if err != nil {

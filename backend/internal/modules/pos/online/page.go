@@ -25,6 +25,8 @@ import (
 	"github.com/LinearBits/linear-erp/internal/pkg/companyday"
 	"github.com/LinearBits/linear-erp/internal/pkg/conv"
 	"github.com/LinearBits/linear-erp/internal/platform/audit"
+	"github.com/LinearBits/linear-erp/internal/platform/captcha"
+	"github.com/LinearBits/linear-erp/internal/platform/config"
 	"github.com/LinearBits/linear-erp/internal/platform/db"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/features"
@@ -68,16 +70,36 @@ type Service struct {
 	catalog   plugincaps.CatalogLookupPort
 	inventory plugincaps.InventoryLookupPort
 	quotes    pluginkit.Port[plugincaps.OrderQuotePort]
+	turnstile *captcha.Turnstile
+}
+
+const onlineOrderCaptchaAction = "online_order"
+
+func onlineOrderCaptchaExpectations(cfg config.Config) captcha.Expectations {
+	if cfg.AppEnv.IsLocal() {
+		return captcha.Expectations{}
+	}
+	hosts := append([]string(nil), cfg.CORSOrigins...)
+	if base := strings.TrimSpace(cfg.AppBaseURL); base != "" {
+		hosts = append(hosts, base)
+	}
+	return captcha.Expectations{Action: onlineOrderCaptchaAction, Hostnames: hosts}
 }
 
 // New returns the ordering page over deps.
 func New(deps pluginkit.ServiceDeps, till Till) *Service {
+	var verifier *captcha.Turnstile
+	if deps.Config.TurnstileSecret != "" {
+		verifier = captcha.NewTurnstile(deps.Config.TurnstileSiteKey, deps.Config.TurnstileSecret).
+			WithExpectations(onlineOrderCaptchaExpectations(deps.Config))
+	}
 	return &Service{
 		deps: deps, till: till,
 		auth:      pluginkit.AuthorizationFromRegistry(deps.Registry),
 		catalog:   pluginkit.CatalogLookupFromRegistry(deps.Registry),
 		inventory: pluginkit.InventoryLookupFromRegistry(deps.Registry),
 		quotes:    pluginkit.NewPort(deps.Registry, pluginkit.OrderQuotesCapability),
+		turnstile: verifier,
 	}
 }
 

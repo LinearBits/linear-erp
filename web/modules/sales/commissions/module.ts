@@ -174,6 +174,7 @@ export default defineModule({
       titleField: 'name',
       defaultSort: '-created_at',
       searchFields: ['name', 'sales_channel'],
+      statusTabs: ['draft', 'active', 'inactive'],
       allowCreate: true,
       allowEdit: true,
       fields: [

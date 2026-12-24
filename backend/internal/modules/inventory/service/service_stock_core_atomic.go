@@ -83,8 +83,26 @@ func (s *DefaultService) AtomicStockUpdate(
 		if err != nil {
 			return err
 		}
-		// Serials first, then stock: a sale or a shipped transfer has marked its
-		// serials before it gets here.
+		// Serialize late offline sales/returns against concurrent stock count
+		// approvals BEFORE locking serials (matching postStockCount's lock order)
+		// and lock warehouses in sorted order to avoid AB-BA deadlocks.
+		if !req.HappenedAt.IsZero() && req.HappenedAt.Before(movedAt) {
+			seenWH := map[string]bool{}
+			var lateWH []string
+			for _, cmd := range parsedItems {
+				if isLateOfflineMovement(cmd, req.HappenedAt, movedAt) && !seenWH[cmd.WarehouseID] {
+					seenWH[cmd.WarehouseID] = true
+					lateWH = append(lateWH, cmd.WarehouseID)
+				}
+			}
+			slices.Sort(lateWH)
+			for _, whID := range lateWH {
+				if err := lockWarehouseCounts(txCtx, resolved, whID); err != nil {
+					return err
+				}
+			}
+		}
+		// Serials next, then stock: matches postStockCount (warehouse counts → serials).
 		if !req.SerialsLocked {
 			var serials []string
 			for _, cmd := range parsedItems {
@@ -102,7 +120,6 @@ func (s *DefaultService) AtomicStockUpdate(
 		if err := requireVariantForStyles(txCtx, s.stockFacts, resolved.TenantID, parsedItems); err != nil {
 			return err
 		}
-
 		lockedLevels, lockErr := s.batchLockStockLevels(txCtx, resolved.TenantID, resolved.CompanyID, parsedItems)
 		if lockErr != nil {
 			return lockErr
@@ -148,6 +165,7 @@ func (s *DefaultService) AtomicStockUpdate(
 			return err
 		}
 		carried := make(map[string][]batchPart, len(batchParts))
+		var reconciles []pendingCountReconcile
 		writes := &stockWrites{port: s.Repo()}
 		for _, cmd := range parsedItems {
 			if _, checked := warehouseNames[cmd.WarehouseID]; !checked {
@@ -181,7 +199,21 @@ func (s *DefaultService) AtomicStockUpdate(
 				return err
 			}
 
-			if inboundUsesProvidedCost(cmd) {
+			var countMatch *approvedCountMatch
+			if isLateOfflineMovement(cmd, req.HappenedAt, movedAt) {
+				if countMatch, err = findApprovedCountAfter(txCtx, resolved, cmd, req.HappenedAt); err != nil {
+					return err
+				}
+			}
+			// If an approved stock count already observed this shelf after an
+			// untracked offline sale/return happened, offset the variance in
+			// the same transaction so stock_levels stays at the shelf count,
+			// negative-stock policy sees the true net delta (0), cost_price is
+			// not re-blended for units already counted on the shelf, and COGS /
+			// inventory adjustment journals stay balanced.
+			trackedOverlap := len(cmd.SerialNumbers) > 0 || len(batchParts[stockMovementDedupKey(cmd)]) > 0 || (countMatch != nil && countMatch.hasDifferences)
+			skipCostBlend := countMatch != nil && !trackedOverlap
+			if inboundUsesProvidedCost(cmd) && !skipCostBlend {
 				if err := writes.send(txCtx); err != nil {
 					return err
 				}
@@ -192,7 +224,7 @@ func (s *DefaultService) AtomicStockUpdate(
 			// Every other movement moves at the current average cost; the
 			// movement records it (sales and returns post COGS from it).
 			movement := newStockMovement(resolved.TenantID, resolved.CompanyID, cmd, movedAt)
-			if req.HappenedAt.Before(movedAt) {
+			if !req.HappenedAt.IsZero() && req.HappenedAt.Before(movedAt) {
 				movement.HappenedAt = req.HappenedAt
 			}
 			movement.ProductName = stockMovementItemName(productNames, cmd)
@@ -218,7 +250,11 @@ func (s *DefaultService) AtomicStockUpdate(
 				movement.TotalValue = cost * cmd.Delta
 			}
 			before := lockedLevels[cmd.key()]
-			level, err := s.applyStockDelta(txCtx, resolved, cmd, release, before, writes)
+			applyCmd := cmd
+			if skipCostBlend {
+				applyCmd.Delta = 0
+			}
+			level, err := s.applyStockDelta(txCtx, resolved, applyCmd, release, before, writes)
 			if err != nil {
 				return err
 			}
@@ -226,20 +262,45 @@ func (s *DefaultService) AtomicStockUpdate(
 			writes.add(stockMovementWrite(movement), func(err error) error {
 				return stockMovementWriteError(txCtx, movement, err)
 			})
+			if countMatch != nil {
+				if trackedOverlap {
+					warnTrackedCountOverlap(txCtx, resolved, countMatch, cmd)
+				} else {
+					adj, pending := buildCountReconcileMovement(resolved, countMatch, cmd, movement, movedAt)
+					writes.add(stockMovementWrite(adj), func(err error) error {
+						return stockMovementWriteError(txCtx, adj, err)
+					})
+					reconciles = append(reconciles, pending)
+				}
+			}
 			item := atomicStockUpdatedItem(cmd, level, movement.UnitCost)
 			updatedItems = append(updatedItems, item)
 			// Stock moving between the company's own warehouses is still
 			// stock: shipping a transfer is not a low-stock crossing.
-			if !transferLegMovements[cmd.MovementType] {
+			if !transferLegMovements[cmd.MovementType] && (countMatch == nil || trackedOverlap) {
 				changedItems = append(changedItems, item)
 			}
-			stockEvents = append(stockEvents, stockUpdatedEvent(cmd, before, level, movement.ProductName))
+			if countMatch == nil || trackedOverlap {
+				stockEvents = append(stockEvents, stockUpdatedEvent(cmd, before, level, movement.ProductName))
+			}
 		}
 		if err := writes.send(txCtx); err != nil {
 			return err
 		}
 		if err := recordMovementBatches(txCtx, resolved, carried); err != nil {
 			return err
+		}
+		for _, rec := range reconciles {
+			desc := "Reconcile offline movement against stock count " + rec.countNumber
+			if err := s.postStockAdjustmentJournal(
+				txCtx, resolved,
+				"stock-count-reconcile:"+rec.movementID,
+				stockCountReconcileReference, rec.countID,
+				inventoryAdjustmentAccount, desc,
+				[]types.StockUpdateItem{rec.line}, nil,
+			); err != nil {
+				return err
+			}
 		}
 		if req.MeasureValuation {
 			after, err := s.stockValuationByProducts(txCtx, resolved.TenantID, resolved.CompanyID, parsedItems)

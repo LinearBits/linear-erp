@@ -367,12 +367,12 @@ func (s *DefaultService) checkVoidApproval(
 		)
 		return false, apperr.Forbidden(approval.RefusalMessage(err))
 	}
-	if claims.ApproverUserID == resolved.UserID {
+	if claims.ApproverUserID == resolved.UserID || claims.AuthorityUserID() == resolved.UserID {
 		return false, apperr.Forbidden("you cannot approve your own void")
 	}
 	allowed := func(resource, action string) bool {
 		return s.auth.Authorize(ctx, plugincaps.AuthorizeRequest{
-			UserID:    claims.ApproverUserID,
+			UserID:    claims.AuthorityUserID(),
 			TenantID:  resolved.TenantID,
 			CompanyID: resolved.CompanyID,
 			Action:    action,

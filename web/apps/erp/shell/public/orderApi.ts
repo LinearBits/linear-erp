@@ -57,6 +57,7 @@ export interface OrderPage {
   readonly categories: readonly { readonly id: string; readonly name: string }[];
   readonly items: readonly MenuItem[];
   readonly groups: readonly MenuGroup[];
+  readonly turnstile_site_key?: string;
 }
 
 export interface PricedLine {
@@ -101,6 +102,7 @@ export interface OrderRequest {
   readonly note: string;
   readonly request_id: string;
   readonly website: string;
+  readonly turnstile_token?: string;
 }
 
 export type OrderStatus = 'new' | 'accepted' | 'ready' | 'completed' | 'declined' | 'cancelled';

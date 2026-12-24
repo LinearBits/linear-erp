@@ -435,10 +435,10 @@ func TestCustomFieldsReachEveryRecordTypeIntegration(t *testing.T) {
 			t.Errorf("update many of %s stored a field that is not there", entity)
 		}
 	}
-	if _, _, err := repo.List(scope, "Expense", map[string]any{"custom_fields.reference": "R1"}, 1, 0); err == nil {
+	if _, _, err := repo.List(scope, "Warehouse", map[string]any{"custom_fields.reference": "R1"}, 1, 0); err == nil {
 		t.Error("a record without fields of its own was filtered by one")
 	}
-	if _, err := repo.Create(scope, "Expense", map[string]any{"custom_fields": map[string]any{"reference": "R1"}}); err == nil {
+	if _, err := repo.Create(scope, "Warehouse", map[string]any{"custom_fields": map[string]any{"reference": "R1"}}); err == nil {
 		t.Error("a record without fields of its own stored one")
 	}
 }

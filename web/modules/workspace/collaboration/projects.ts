@@ -21,7 +21,7 @@ export const projectsSurface = defineEntitySurface({
   allowCreate: true,
   allowEdit: true,
   allowDelete: true,
-  statusTabs: ['planning', 'active', 'on_hold', 'completed'],
+  statusTabs: ['planning', 'active', 'on_hold', 'completed', 'cancelled'],
   initialStatus: '',
   fields: [
     { key: 'name', label: 'Project', type: 'text', required: true, column: true },

@@ -136,6 +136,7 @@ export default defineModule({
       description: 'Everything you sell or stock, with its price and how it is tracked.',
       resource: 'product',
       titleField: 'name',
+      recordPage: 'products/:id',
       defaultSort: 'name',
       searchFields: ['name', 'sku', 'barcode'],
       allowCreate: true,

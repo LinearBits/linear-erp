@@ -16,6 +16,7 @@ import (
 	"github.com/LinearBits/linear-erp/internal/platform/db"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/logging"
+	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 )
 
@@ -252,12 +253,15 @@ func (s *DefaultService) DecideRemoteApproval(ctx context.Context, in RemoteAppr
 		return nil, apperr.Unauthorized("a signed-in user is required to decide an approval")
 	}
 	// The same approver authority as a session approval (pos:approve or
-	// pos:admin); each consumer re-checks the approver for its own action.
-	if !s.canApproveSessions(ctx) && !s.canManageSessions(ctx) {
+	// pos:admin), or a stand-in acting for an absent approver who holds it.
+	directAllowed := s.canApproveSessions(ctx) || s.canManageSessions(ctx)
+	if !directAllowed && tenant.FromContext(ctx).TillRegisterID != "" {
 		return nil, apperr.Forbidden("you are not allowed to approve POS requests")
 	}
 
+	var onBehalfOf string
 	txErr := s.withTx(ctx, func(txCtx context.Context, _ db.Tx) error {
+		onBehalfOf = ""
 		req, err := s.posRepo.LockRemoteApproval(txCtx, scope.TenantID, scope.CompanyID, id)
 		if err != nil {
 			return err
@@ -273,21 +277,35 @@ func (s *DefaultService) DecideRemoteApproval(ctx context.Context, in RemoteAppr
 		}
 		action, resourceID, amount := remoteApprovalBinding(req.Payload)
 		now := time.Now().UTC()
-		approverName := s.accountDisplayName(txCtx, approver)
-		entry := map[string]any{
-			"approver_user_id": approver,
-			"approver_name":    approverName,
-			"decision":         decision,
-			"decided_at":       now.Format(time.RFC3339),
-		}
-		if reason := strings.TrimSpace(in.Reason); reason != "" {
-			entry[approvalchain.HistoryReasonKey] = reason
-			req.Payload["decision_reason"] = reason
-		}
-		req.Payload["decided_by"] = approver
-		req.Payload["decided_by_name"] = approverName
-		req.Payload["decided_at"] = now.Format(time.RFC3339)
 		if decision == "reject" {
+			if !directAllowed {
+				standIn, err := s.remoteApprovalStandIn(txCtx, approver, req, scope, now, false)
+				if err != nil {
+					return err
+				}
+				if standIn == "" {
+					return apperr.Forbidden("you are not allowed to approve POS requests")
+				}
+				onBehalfOf = standIn
+			}
+			approverName := s.accountDisplayName(txCtx, approver)
+			entry := map[string]any{
+				"approver_user_id": approver,
+				"approver_name":    approverName,
+				"decision":         decision,
+				"decided_at":       now.Format(time.RFC3339),
+			}
+			if onBehalfOf != "" {
+				entry[approvalchain.HistoryOnBehalfKey] = onBehalfOf
+				req.Payload[approvalchain.HistoryOnBehalfKey] = onBehalfOf
+			}
+			if reason := strings.TrimSpace(in.Reason); reason != "" {
+				entry[approvalchain.HistoryReasonKey] = reason
+				req.Payload["decision_reason"] = reason
+			}
+			req.Payload["decided_by"] = approver
+			req.Payload["decided_by_name"] = approverName
+			req.Payload["decided_at"] = now.Format(time.RFC3339)
 			req.Status = remoteApprovalRejected
 			if err := s.posRepo.UpdateRemoteApproval(txCtx, scope.TenantID, scope.CompanyID, req, entry); err != nil {
 				return err
@@ -303,14 +321,47 @@ func (s *DefaultService) DecideRemoteApproval(ctx context.Context, in RemoteAppr
 		if !remoteApprovalShownMatches(shown, action, resourceID, amount) {
 			return apperr.Conflict("approval request changed; reload and review it again")
 		}
-		if err := s.approverReaches(txCtx, approver, scope, req.Payload); err != nil {
-			return err
+		var reachErr error
+		if directAllowed {
+			reachErr = s.approverReaches(txCtx, approver, scope, req.Payload, true)
 		}
+		if !directAllowed || reachErr != nil {
+			standIn, err := s.remoteApprovalStandIn(txCtx, approver, req, scope, now, true)
+			if err != nil {
+				return err
+			}
+			if standIn == "" {
+				if reachErr != nil {
+					return reachErr
+				}
+				return apperr.Forbidden("you are not allowed to approve POS requests")
+			}
+			onBehalfOf = standIn
+		}
+		approverName := s.accountDisplayName(txCtx, approver)
+		entry := map[string]any{
+			"approver_user_id": approver,
+			"approver_name":    approverName,
+			"decision":         decision,
+			"decided_at":       now.Format(time.RFC3339),
+		}
+		if onBehalfOf != "" {
+			entry[approvalchain.HistoryOnBehalfKey] = onBehalfOf
+			req.Payload[approvalchain.HistoryOnBehalfKey] = onBehalfOf
+		}
+		if reason := strings.TrimSpace(in.Reason); reason != "" {
+			entry[approvalchain.HistoryReasonKey] = reason
+			req.Payload["decision_reason"] = reason
+		}
+		req.Payload["decided_by"] = approver
+		req.Payload["decided_by_name"] = approverName
+		req.Payload["decided_at"] = now.Format(time.RFC3339)
 		token, err := approval.Issue(approver, scope.TenantID, scope.CompanyID, approval.Binding{
 			Action:          action,
 			ResourceID:      resourceID,
 			Amount:          amount,
 			RequesterUserID: req.RequesterUserID,
+			OnBehalfOf:      onBehalfOf,
 		}, now)
 		if err != nil {
 			return apperr.Internal("could not issue the approval", err)
@@ -334,6 +385,58 @@ func (s *DefaultService) DecideRemoteApproval(ctx context.Context, in RemoteAppr
 		slog.String("status", status),
 	)
 	return map[string]any{"id": id, "status": status}, nil
+}
+
+// remoteApprovalStandIn returns the absent approver user ID that actor may
+// stand in for on req, or "" if none qualifies. A till session never acts as a
+// stand-in, and nobody may stand in for the requester themselves.
+func (s *DefaultService) remoteApprovalStandIn(
+	ctx context.Context,
+	actor string,
+	req types.RemoteApproval,
+	scope tenant.ResolvedScope,
+	now time.Time,
+	checkReach bool,
+) (string, error) {
+	tx := db.TxFromContext(ctx)
+	if tx == nil || tenant.FromContext(ctx).TillRegisterID != "" {
+		return "", nil
+	}
+	list, err := approvalchain.StandInsOf(ctx, tx, actor, now)
+	if err != nil {
+		return "", err
+	}
+	for _, st := range list {
+		if !st.Covers(approvalchain.POSApprovalEntity) || st.ForUserID == "" || st.ForUserID == actor || st.ForUserID == req.RequesterUserID || len(st.Grants) == 0 {
+			continue
+		}
+		allowed := false
+		for _, act := range []string{posSessionApproveAction, posSessionManageAction} {
+			if s.authz.Authorize(ctx, plugincaps.AuthorizeRequest{
+				UserID: st.ForUserID, TenantID: scope.TenantID, CompanyID: scope.CompanyID,
+				Action: act, Resource: posSessionManageResource,
+			}).Allowed {
+				allowed = true
+				break
+			}
+		}
+		if !allowed {
+			continue
+		}
+		if checkReach {
+			approverCtx, err := plugincaps.ContextForUser(ctx, s.authz, plugincaps.AuthorizeRequest{
+				UserID: st.ForUserID, TenantID: scope.TenantID, CompanyID: scope.CompanyID,
+			})
+			if err != nil {
+				continue
+			}
+			if err := s.approverReaches(approverCtx, st.ForUserID, scope, req.Payload, false); err != nil {
+				continue
+			}
+		}
+		return st.ForUserID, nil
+	}
+	return "", nil
 }
 
 // remoteApprovalEventRow is the approval request row an approval event

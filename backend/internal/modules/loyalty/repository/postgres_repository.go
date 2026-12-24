@@ -228,6 +228,27 @@ func (r *postgresRepository) AwardAtomic(ctx context.Context, tenantID, companyI
 	return accountID, newBalance, nil
 }
 
+func (r *postgresRepository) RestoreAtomic(ctx context.Context, tenantID, companyID, customerID string, points float64) (string, float64, error) {
+	query := `
+		WITH acc AS (
+		UPDATE loyalty_accounts SET
+			total_points = total_points + $1,
+			total_earned = total_earned + $1,
+			updated_at = $2
+		WHERE tenant_id = $3 AND company_id = $4 AND customer_id = $5
+		  AND voided = FALSE AND archived = FALSE AND customer_id IS NOT NULL
+		RETURNING id, tenant_id, company_id, customer_id, total_points, total_earned, total_redeemed, tier
+		)` + selectChangedAccountSQL
+	accountID, newBalance, err := r.applyAccountChange(ctx, query, points, time.Now().UTC(), tenantID, companyID, customerID)
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return "", 0, types.ErrRedeemNotApplied
+		}
+		return "", 0, err
+	}
+	return accountID, newBalance, nil
+}
+
 func (r *postgresRepository) AddLedgerEntry(ctx context.Context, entry *types.LoyaltyLedger) error {
 	if err := refguard.Default().CheckWrite(ctx, r.Querier(ctx), "loyalty_ledgers", map[string]any{
 		"tenant_id": entry.TenantID, "company_id": entry.CompanyID, "customer_id": entry.CustomerID,
@@ -276,17 +297,21 @@ func (r *postgresRepository) FindLedgerByReference(ctx context.Context, tenantID
 }
 
 func (r *postgresRepository) SumSalePoints(ctx context.Context, tenantID, companyID, customerID, saleID string) (float64, float64, error) {
+	return r.SumDocumentPoints(ctx, tenantID, companyID, customerID, "SALE", saleID)
+}
+
+func (r *postgresRepository) SumDocumentPoints(ctx context.Context, tenantID, companyID, customerID, referenceType, referenceID string) (float64, float64, error) {
 	query := `
 		SELECT
 			COALESCE(SUM(ABS(points)) FILTER (WHERE transaction_type = 'EARN'), 0),
 			COALESCE(SUM(ABS(points)) FILTER (WHERE transaction_type = 'REDEEM'), 0)
 		FROM loyalty_ledgers
 		WHERE tenant_id = $1 AND company_id = $2 AND customer_id = $3
-		  AND UPPER(BTRIM(reference_type)) = 'SALE' AND BTRIM(reference_id) = BTRIM($4)
+		  AND UPPER(BTRIM(reference_type)) = UPPER(BTRIM($4)) AND BTRIM(reference_id) = BTRIM($5)
 		  AND COALESCE(voided, FALSE) = FALSE
 	`
 	var earned, redeemed float64
-	if err := r.Querier(ctx).QueryRow(ctx, query, tenantID, companyID, customerID, saleID).Scan(&earned, &redeemed); err != nil {
+	if err := r.Querier(ctx).QueryRow(ctx, query, tenantID, companyID, customerID, referenceType, referenceID).Scan(&earned, &redeemed); err != nil {
 		return 0, 0, err
 	}
 	return earned, redeemed, nil
@@ -352,11 +377,15 @@ func (r *postgresRepository) GetAccountForUpdate(ctx context.Context, tenantID, 
 func (r *postgresRepository) SumSaleReturnPoints(ctx context.Context, tenantID, companyID, customerID, saleID string) (float64, float64, error) {
 	query := `
 		SELECT
-			COALESCE(SUM(ABS(points)) FILTER (WHERE transaction_type = 'RETURN'), 0),
+			GREATEST(
+				COALESCE(SUM(ABS(points)) FILTER (WHERE transaction_type = 'RETURN'), 0)
+				- COALESCE(SUM(ABS(points)) FILTER (WHERE transaction_type = 'EARN' AND UPPER(BTRIM(reference_type)) = 'CREDIT_NOTE_VOID'), 0),
+				0
+			),
 			COALESCE(SUM(ABS(points)) FILTER (WHERE transaction_type = 'RETURN_RESTORE'), 0)
 		FROM loyalty_ledgers
 		WHERE tenant_id = $1 AND company_id = $2 AND customer_id = $3
-		  AND transaction_type IN ('RETURN', 'RETURN_RESTORE') AND transaction_id = $4
+		  AND transaction_type IN ('RETURN', 'RETURN_RESTORE', 'EARN') AND transaction_id = $4
 		  AND COALESCE(voided, FALSE) = FALSE
 	`
 	var reversed, restored float64

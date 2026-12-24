@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   LayersIcon,
+  MoreHorizontalIcon,
   PackageIcon,
   PackageSearchIcon,
   PlusIcon,
@@ -21,6 +22,7 @@ import { useQueryParam, useQueryText } from '@erp/hooks/useQueryParam';
 import { useScreenPref, useViewMode } from '@erp/hooks/useScreenPref';
 import { ButtonLink } from '@erp/components/ButtonLink';
 import { LoadFailed as RefreshFailed } from '@erp/components/CommerceBlocks';
+import { ErpMenu } from '@erp/components/ErpMenu';
 import { ErpPage } from '@erp/components/ErpPage';
 import { LoadFailed, NoMatches } from '@erp/components/HubParts';
 import { NewButton } from '@erp/components/NewButton';
@@ -217,34 +219,56 @@ export default function CatalogHubPage() {
           >
             Table view
           </ButtonLink>
-          <ButtonLink
-            to={`${erpModulePath('catalog', 'labels')}${ids.length ? `?ids=${ids.slice(0, 50).join(',')}` : ''}`}
-            title="Print labels for the products on this page"
-            icon={<TagIcon aria-hidden="true" className="size-3.5" />}
+          <ErpMenu
+            label="More catalog actions"
+            icon={<MoreHorizontalIcon aria-hidden="true" className="size-3.5" />}
+            text="More"
           >
-            Labels
-          </ButtonLink>
-          <ButtonLink
-            to={erpModulePath('price-tags', 'products')}
-            title="Design price tags, shelf signs, and retail promotions in PriceTag Studio"
-            icon={<TagsIcon aria-hidden="true" className="size-3.5" />}
-          >
-            PriceTag Studio
-          </ButtonLink>
+            {(close) => (
+              <div className="flex min-w-44 flex-col p-1">
+                <ButtonLink
+                  variant="quiet"
+                  size="sm"
+                  className="justify-start"
+                  to={`${erpModulePath('catalog', 'labels')}${ids.length ? `?ids=${ids.slice(0, 50).join(',')}` : ''}`}
+                  title="Print labels for the products on this page"
+                  icon={<TagIcon aria-hidden="true" className="size-3.5" />}
+                  onClick={close}
+                >
+                  Labels
+                </ButtonLink>
+                <ButtonLink
+                  variant="quiet"
+                  size="sm"
+                  className="justify-start"
+                  to={erpModulePath('price-tags', 'products')}
+                  title="Design price tags, shelf signs, and retail promotions in PriceTag Studio"
+                  icon={<TagsIcon aria-hidden="true" className="size-3.5" />}
+                  onClick={close}
+                >
+                  PriceTag Studio
+                </ButtonLink>
+                {can('product:create') && (
+                  <ButtonLink
+                    variant="quiet"
+                    size="sm"
+                    className="justify-start"
+                    to={erpModulePath('catalog', 'import')}
+                    title="Bulk upload products from CSV or Excel"
+                    icon={<UploadIcon aria-hidden="true" className="size-3.5" />}
+                    onClick={close}
+                  >
+                    Import products
+                  </ButtonLink>
+                )}
+              </div>
+            )}
+          </ErpMenu>
           <RefreshButton
             loading={products.loading}
             onClick={reloadAll}
             updatedAt={products.updatedAt}
           />
-          {can('product:create') && (
-            <ButtonLink
-              to={erpModulePath('catalog', 'import')}
-              title="Bulk upload products from CSV or Excel"
-              icon={<UploadIcon aria-hidden="true" className="size-3.5" />}
-            >
-              Import
-            </ButtonLink>
-          )}
           {can('product:create') && (
             <NewButton noun="product" to={`${erpModulePath('catalog', 'products')}?new=1`} />
           )}

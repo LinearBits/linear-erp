@@ -311,14 +311,28 @@ export default function RoleTemplatesPage() {
         subtitle="Role template"
       >
         {open && (
-          <RoleTemplateDetail
-            key={open.id}
-            template={open}
-            base={baseRoles.data?.get(open.baseRole)}
-            baseLoading={baseRoles.loading}
-            onDirtyChange={setDirty}
-            guard={guard}
-          />
+          <>
+            {baseRoles.error && (
+              <div className="mb-2 flex flex-wrap items-center gap-2" role="status">
+                <span className={cn(chromeText.xs, 'text-ink3')}>
+                  Base role details could not load; comparison may be incomplete.
+                </span>
+                <RefreshButton
+                  label="Retry"
+                  loading={baseRoles.loading}
+                  onClick={baseRoles.reload}
+                />
+              </div>
+            )}
+            <RoleTemplateDetail
+              key={open.id}
+              template={open}
+              base={baseRoles.data?.get(open.baseRole)}
+              baseLoading={baseRoles.loading}
+              onDirtyChange={setDirty}
+              guard={guard}
+            />
+          </>
         )}
       </Sheet>
       {prompt}

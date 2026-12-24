@@ -42,6 +42,8 @@ type Request struct {
 	RequestID string `json:"request_id"`
 	// Website is hidden on the page: a program fills it in, a person does not.
 	Website string `json:"website"`
+	// TurnstileToken is checked before taking the page lock when Turnstile is configured.
+	TurnstileToken string `json:"turnstile_token"`
 }
 
 func (r *Request) check() (*time.Time, error) {

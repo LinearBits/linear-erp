@@ -98,6 +98,7 @@ export default defineModule({
       titleField: 'ticket_id',
       defaultSort: '-created_at',
       searchFields: ['body'],
+      statusTabs: ['active', 'archived'],
       backendModules: ['tickets'],
       allowCreate: true,
       allowEdit: true,

@@ -16,6 +16,7 @@ import { KpiStripSkeleton } from '@erp/components/CommerceBlocks';
 import { ErpPage } from '@erp/components/ErpPage';
 import { LoadFailed } from '@erp/components/CommerceBlocks';
 import { useFocusRescue } from '@erp/components/focusRescue';
+import { usePageKeys } from '@erp/components/pageKeys';
 import { ErpEmpty, ErpStack, ErpToolbar } from '@erp/components/PageKit';
 import { RefreshButton } from '@erp/components/RefreshButton';
 import { StudioQuickActions, type StudioQuickAction } from '@erp/components/StudioStatBar';
@@ -284,6 +285,7 @@ export default function DashboardPage() {
   }
 
   const hiddenCount = layout.hidden.length;
+  usePageKeys({ r: { run: refresh, label: 'Refresh dashboard' } });
   return (
     <ErpPage
       icon={LayoutDashboardIcon}

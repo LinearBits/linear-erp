@@ -17,7 +17,16 @@ import (
 
 type scopeTestAuth struct {
 	plugincaps.AuthorizationPort
-	allowed map[string]bool
+	allowed      map[string]bool
+	beyondReason string
+}
+
+type scopeTestAreaAuth struct {
+	scopeTestAuth
+}
+
+func (a scopeTestAreaAuth) AreaBeyondCreator(_ context.Context, _ [][2]string) string {
+	return a.beyondReason
 }
 
 func (a scopeTestAuth) CheckPermission(_ context.Context, resource, action string) error {
@@ -130,6 +139,40 @@ func TestHandleCreateAPIKeyTenantAndScopeIsolation(t *testing.T) {
 
 	t.Run("negative unheld scope returns 403", func(t *testing.T) {
 		rec := makeReq(tenant.Scope{TenantID: "t-1", CompanyID: "c-1", Role: "company_admin"}, "c-1", `{"name":"k","scopes":["write:sales"]}`)
+		if rec.Code != http.StatusForbidden {
+			t.Fatalf("expected 403, got %d: %s", rec.Code, rec.Body.String())
+		}
+	})
+
+	t.Run("negative whole-area scope fails closed without AreaBeyondCreator", func(t *testing.T) {
+		wholeRoutes := NewRoutes(nil, scopeTestAuth{allowed: map[string]bool{
+			"apikey:create": true,
+			"vendor:view":   true,
+		}})
+		req := httptest.NewRequest(http.MethodPost, "/api/v1/companies/c-1/api-keys", bytes.NewBufferString(`{"name":"k","scopes":["read:vendor"]}`))
+		req.Header.Set("Content-Type", "application/json")
+		rctx := chi.NewRouteContext()
+		rctx.URLParams.Add("companyId", "c-1")
+		req = req.WithContext(context.WithValue(tenant.WithScope(req.Context(), tenant.Scope{TenantID: "t-1", CompanyID: "c-1", Role: "company_admin"}), chi.RouteCtxKey, rctx))
+		rec := httptest.NewRecorder()
+		wholeRoutes.HandleCreateAPIKey(rec, req)
+		if rec.Code != http.StatusForbidden {
+			t.Fatalf("expected 403, got %d: %s", rec.Code, rec.Body.String())
+		}
+	})
+
+	t.Run("negative whole-area scope denied when beyond creator", func(t *testing.T) {
+		wholeRoutes := NewRoutes(nil, scopeTestAreaAuth{scopeTestAuth{
+			allowed:      map[string]bool{"apikey:create": true, "vendor:view": true},
+			beyondReason: "your role covers only some of these records",
+		}})
+		req := httptest.NewRequest(http.MethodPost, "/api/v1/companies/c-1/api-keys", bytes.NewBufferString(`{"name":"k","scopes":["read:vendor"]}`))
+		req.Header.Set("Content-Type", "application/json")
+		rctx := chi.NewRouteContext()
+		rctx.URLParams.Add("companyId", "c-1")
+		req = req.WithContext(context.WithValue(tenant.WithScope(req.Context(), tenant.Scope{TenantID: "t-1", CompanyID: "c-1", Role: "company_admin"}), chi.RouteCtxKey, rctx))
+		rec := httptest.NewRecorder()
+		wholeRoutes.HandleCreateAPIKey(rec, req)
 		if rec.Code != http.StatusForbidden {
 			t.Fatalf("expected 403, got %d: %s", rec.Code, rec.Body.String())
 		}

@@ -18,8 +18,10 @@ import { callErpFunction, listEntities } from '@erp-platform/api/client';
 import { invalidateErpResources, useErpResource } from '@erp-platform/api/useErpResource';
 import { useActionAvailable } from '@erp/hooks/useErpActionContext';
 import { useErpCan, useErpCurrency } from '@erp/hooks/useErpSession';
+import { ArchivedRibbon } from '@erp/components/ArchivedRibbon';
 import { ButtonLink } from '@erp/components/ButtonLink';
 import { StatusChip } from '@erp/components/CommerceBlocks';
+import { CustomFieldsSection } from '@erp/components/CustomFields';
 import { ErpFormError } from '@erp/components/ErpFormError';
 import { ErpPage } from '@erp/components/ErpPage';
 import { LoadFailed } from '@erp/components/HubParts';
@@ -238,6 +240,7 @@ export default function ReturnRequestPage() {
           <ArrowLeftIcon aria-hidden="true" className="size-3.5 rtl:-scale-x-100" />
           RMA requests
         </Link>
+        {row && <ArchivedRibbon record={row} />}
         {error && <ErpFormError>{error}</ErpFormError>}
         {request.error && (
           <LoadFailed
@@ -318,6 +321,9 @@ export default function ReturnRequestPage() {
           )}
         </ErpSection>
         {row && <Earlier row={row} />}
+        {row && (
+          <CustomFieldsSection entity="RmaRequest" record={row} permission="rma_requests:edit" />
+        )}
       </ErpStack>
 
       {open === 'receive' && (

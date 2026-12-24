@@ -109,6 +109,11 @@ export function AddOrderLine({
             }}
           />
         </Field>
+        {product && variants.loading && !variants.data && (
+          <p className="text-xs text-ink3" role="status">
+            Loading variants…
+          </p>
+        )}
         {options.length > 0 && (
           <Field label="Variant" required>
             <select

@@ -93,5 +93,8 @@ func (m *Module) RegisterSubscribers(bus *events.Bus) {
 	bus.Subscribe(events.SaleCreated, "loyalty.earn", events.WithSubscriberPluginGate("loyalty", m.deps.PluginEnabled, m.onSaleCreated))
 	bus.Subscribe(events.SaleVoided, "loyalty.void", m.onSaleVoided)
 	bus.Subscribe(events.ReturnCompleted, "loyalty.return", m.onReturnCompleted)
+	bus.Subscribe(events.InvoicePaid, "loyalty.earn_invoice", events.WithSubscriberPluginGate("loyalty", m.deps.PluginEnabled, m.onInvoicePaid))
+	bus.Subscribe(events.InvoiceVoided, "loyalty.void_invoice", m.onInvoiceVoided)
+	bus.Subscribe(events.CreditNoteIssued, "loyalty.credit_note", m.onCreditNoteIssued)
 	bus.Subscribe(events.CustomerCreated, "loyalty.welcome", events.WithSubscriberPluginGate("loyalty", m.deps.PluginEnabled, m.onCustomerCreated))
 }

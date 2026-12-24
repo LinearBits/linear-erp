@@ -69,6 +69,7 @@ export default defineModule({
     {
       path: 'matrix',
       title: 'Stock by warehouse',
+      group: 'Overview',
       permission: 'stocklevel:view',
       icon: Grid3x3Icon,
       load: () => import('./pages/StockMatrixPage'),
@@ -76,6 +77,7 @@ export default defineModule({
     {
       path: 'warehouse-overview',
       title: 'Warehouses at a glance',
+      group: 'Overview',
       permission: 'stocklevel:view',
       icon: WarehouseIcon,
       load: () => import('./pages/WarehouseOverviewPage'),
@@ -83,6 +85,7 @@ export default defineModule({
     {
       path: 'flow',
       title: 'Stock flow',
+      group: 'Overview',
       permission: 'stockmovement:view',
       icon: ActivityIcon,
       load: () => import('./pages/MovementFlowPage'),
@@ -90,6 +93,7 @@ export default defineModule({
     {
       path: 'adjust',
       title: 'Adjust stock',
+      group: 'Operations',
       permission: 'stocklevel:edit',
       icon: SlidersHorizontalIcon,
       load: () => import('./pages/AdjustStockPage'),
@@ -97,6 +101,7 @@ export default defineModule({
     {
       path: 'make',
       title: 'Make items',
+      group: 'Operations',
       permission: 'stocklevel:view',
       icon: HammerIcon,
       load: () => import('./pages/MakeItemsPage'),
@@ -104,6 +109,7 @@ export default defineModule({
     {
       path: 'new-transfer',
       title: 'New transfer',
+      group: 'Operations',
       permission: 'stocktransfer:create',
       icon: ArrowLeftRightIcon,
       load: () => import('./pages/NewTransferPage'),
@@ -111,6 +117,7 @@ export default defineModule({
     {
       path: 'count',
       title: 'Count stock',
+      group: 'Operations',
       permission: 'stockcount:create',
       icon: ClipboardCheckIcon,
       load: () => import('./pages/CountStartPage'),
@@ -134,6 +141,7 @@ export default defineModule({
     {
       path: 'expiry',
       title: 'Expiry',
+      group: 'Traceability',
       permission: 'batch:view',
       icon: CalendarClockIcon,
       load: () => import('./pages/BatchExpiryPage'),
@@ -141,6 +149,7 @@ export default defineModule({
     {
       path: 'batch-trace',
       title: 'Trace a batch',
+      group: 'Traceability',
       permission: 'batch:view',
       icon: BoxesIcon,
       load: () => import('./pages/BatchTracePage'),
@@ -148,6 +157,7 @@ export default defineModule({
     {
       path: 'serial-trace',
       title: 'Trace a serial number',
+      group: 'Traceability',
       permission: 'serialnumber:view',
       icon: FingerprintIcon,
       load: () => import('./pages/SerialTracePage'),
@@ -155,6 +165,7 @@ export default defineModule({
     {
       path: 'low-stock',
       title: 'Low stock',
+      group: 'Overview',
       permission: 'stocklevel:view',
       icon: AlertTriangleIcon,
       load: () => import('./pages/LowStockPage'),
@@ -162,6 +173,7 @@ export default defineModule({
     {
       path: 'receive',
       title: 'Receive an order',
+      group: 'Receiving',
       permission: 'purchaseorder:receive',
       icon: PackageOpenIcon,
       backendModules: ['receiving'],
@@ -170,6 +182,7 @@ export default defineModule({
     {
       path: 'quick-receive',
       title: 'Receive without an order',
+      group: 'Receiving',
       permission: 'stocklevel:edit',
       icon: PackagePlusIcon,
       backendModules: ['receiving'],
@@ -187,6 +200,7 @@ export default defineModule({
     {
       path: 'landed-costs',
       title: 'Landed costs',
+      group: 'Valuation',
       permission: 'landedcost:view',
       icon: ReceiptIcon,
       load: () => import('./pages/LandedCostPage'),
@@ -194,6 +208,7 @@ export default defineModule({
     {
       path: 'valuation',
       title: 'Stock valuation',
+      group: 'Valuation',
       permission: 'inventory_reports:view',
       icon: CalculatorIcon,
       backendModules: ['reports'],
@@ -202,6 +217,7 @@ export default defineModule({
     {
       path: 'cogs',
       title: 'Cost of goods sold',
+      group: 'Valuation',
       permission: 'inventory_reports:view',
       icon: TrendingUpIcon,
       load: () => import('./pages/CogsReportPage'),
@@ -212,6 +228,7 @@ export default defineModule({
       id: 'stock',
       entity: 'StockLevel',
       title: 'Stock on hand',
+      group: 'Records',
       noun: 'Stock level',
       description: 'What each warehouse holds of each item, less what open orders have reserved.',
       resource: 'stocklevel',
@@ -256,6 +273,7 @@ export default defineModule({
       id: 'movements',
       entity: 'StockMovement',
       title: 'Stock movements',
+      group: 'Records',
       noun: 'Movement',
       description:
         'The stock ledger: every receipt, sale, return, transfer, and adjustment, newest first.',
@@ -311,6 +329,7 @@ export default defineModule({
       id: 'adjustments',
       entity: 'StockAdjustment',
       title: 'Adjustments',
+      group: 'Operations',
       noun: 'Adjustment',
       description:
         'Stock added or written off by hand, made on the Adjust stock page. Above your limit an adjustment waits in Approvals; a posted one is corrected by another.',
@@ -318,6 +337,7 @@ export default defineModule({
       titleField: 'adjustment_number',
       defaultSort: '-created_at',
       searchFields: ['adjustment_number', 'reason'],
+      statusTabs: ['posted', 'pending_approval', 'cancelled'],
       fields: [
         {
           key: 'adjustment_number',
@@ -362,14 +382,14 @@ export default defineModule({
         { key: 'created_at', label: 'Created', type: 'datetime', column: false, readOnly: true },
       ],
     }),
-    levelsSurface,
-    transfersSurface,
-    transferItemsSurface,
-    reservationsSurface,
-    countsSurface,
-    warehousesSurface,
-    receiptsSurface,
-    batchesSurface,
-    serialsSurface,
+    { ...levelsSurface, group: 'Records' },
+    { ...transfersSurface, group: 'Operations' },
+    { ...transferItemsSurface, group: 'Operations' },
+    { ...reservationsSurface, group: 'Records' },
+    { ...countsSurface, group: 'Operations' },
+    { ...warehousesSurface, group: 'Setup' },
+    { ...receiptsSurface, group: 'Receiving' },
+    { ...batchesSurface, group: 'Traceability' },
+    { ...serialsSurface, group: 'Traceability' },
   ],
 });

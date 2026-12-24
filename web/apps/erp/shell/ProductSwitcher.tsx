@@ -145,17 +145,29 @@ export function ProductSwitcher({
     });
   }
 
-  const current = destinations.find((d) => d.active) ??
-    destinations[0] ?? {
-      id: 'learn',
-      label: activeProduct === 'jobs' ? 'Linear Jobs' : 'Tech Prep',
-      subtitle: activeProduct === 'jobs' ? 'Search · Pipeline' : 'Full Stack · DSA',
-      href: activeProduct === 'jobs' ? '/jobs' : '/learn',
-      icon: activeProduct === 'jobs' ? BriefcaseIcon : CompassIcon,
-      hue: 'teal',
-      active: true,
-      group: 'products' as const,
-    };
+  const current =
+    destinations.find((d) => d.active) ??
+    (activeProduct === 'erp'
+      ? {
+          id: 'erp',
+          label: 'Linear ERP',
+          subtitle: 'Business suites & workspaces',
+          href: '/erp',
+          icon: Building2Icon,
+          hue: 'indigo',
+          active: true,
+          group: 'products' as const,
+        }
+      : (destinations[0] ?? {
+          id: 'learn',
+          label: activeProduct === 'jobs' ? 'Linear Jobs' : 'Tech Prep',
+          subtitle: activeProduct === 'jobs' ? 'Search · Pipeline' : 'Full Stack · DSA',
+          href: activeProduct === 'jobs' ? '/jobs' : '/learn',
+          icon: activeProduct === 'jobs' ? BriefcaseIcon : CompassIcon,
+          hue: 'teal',
+          active: true,
+          group: 'products' as const,
+        }));
 
   const productItems = destinations.filter((d) => d.group === 'products');
   const adminItems = destinations.filter((d) => d.group === 'admin');

@@ -12,7 +12,6 @@ import (
 	"github.com/LinearBits/linear-erp/internal/adapters/repository/postgres"
 	"github.com/LinearBits/linear-erp/internal/pkg/conv"
 	"github.com/LinearBits/linear-erp/internal/platform/audit"
-	"github.com/LinearBits/linear-erp/internal/platform/authcore"
 	"github.com/LinearBits/linear-erp/internal/platform/customfields"
 	"github.com/LinearBits/linear-erp/internal/platform/db"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
@@ -95,7 +94,7 @@ func (s *customFieldAdmin) List(ctx context.Context, req ListCustomFieldsRequest
 		fields = slices.DeleteFunc(fields, func(f customfields.Field) bool { return f.Retired })
 	}
 	if s.auth.CheckPermission(plugincaps.WithSilentPermissionCheck(ctx), "customfield", plugincaps.ActionManage) != nil {
-		fields = authcore.VisibleCustomFields(ctx, fields)
+		fields = plugincaps.VisibleCustomFields(ctx, s.auth, fields)
 	}
 	if fields == nil {
 		fields = customfields.Fields{}

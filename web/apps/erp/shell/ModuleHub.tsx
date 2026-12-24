@@ -31,7 +31,12 @@ import { ErpPage, ErpPanel } from '@erp/components/ErpPage';
 import { RefreshButton } from '@erp/components/RefreshButton';
 import { StatusMix } from '@erp/components/charts/StatusMix';
 import { ErpScreenLink } from './ErpScreenLink';
-import { moduleScreens, screenCreateHref, type ErpScreenEntry } from './screens';
+import {
+  groupScreenEntries,
+  moduleScreens,
+  screenCreateHref,
+  type ErpScreenEntry,
+} from './screens';
 
 const TONE_CHIP = {
   neutral: 'default',
@@ -267,7 +272,9 @@ function RecentRecords({
                   <Link
                     to={
                       customRecordPath
-                        ? `${customRecordPath}?id=${id}`
+                        ? customRecordPath.includes(':id')
+                          ? customRecordPath.replace(':id', id)
+                          : `${customRecordPath}?id=${id}`
                         : `${gridPath}?status=all&record=${id}`
                     }
                     className={cn(
@@ -369,54 +376,69 @@ export function ModuleHub({ module }: { readonly module: PlatformModule }) {
     >
       <div className="flex flex-col gap-3">
         {pages.length > 0 && (
-          <section aria-label="Tools">
-            <ul className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,12.5rem),1fr))] gap-1.5">
-              {pages.map((screen) => {
-                const Icon = screen.page?.icon ?? LayoutTemplateIcon;
-                return (
-                  <li key={screen.to}>
-                    <ErpScreenLink
-                      href={screen.href}
-                      className={cn(
-                        focusRing,
-                        'erp-card flex h-full items-center gap-2 rounded-[var(--radius)] border border-border-default bg-surface-100 px-2.5 py-2 transition-colors hover:border-border-control-hover',
-                      )}
-                    >
-                      <span aria-hidden="true" className="erp-chip erp-chip--solid size-6">
-                        <Icon className="size-3.5" />
-                      </span>
-                      <span
-                        className={cn(
-                          chromeText.sm,
-                          'min-w-0 flex-1 truncate font-semibold text-ink',
-                        )}
-                      >
-                        {screen.label}
-                      </span>
-                      <ArrowRightIcon aria-hidden="true" className="size-3.5 text-ink3" />
-                    </ErpScreenLink>
-                  </li>
-                );
-              })}
-            </ul>
+          <section aria-label="Tools" className="flex flex-col gap-2.5">
+            {groupScreenEntries(pages).map((section) => (
+              <div key={section.group ?? '__ungrouped'}>
+                {section.group && (
+                  <h2 className="heading-meta mb-1.5 text-foreground-lighter">{section.group}</h2>
+                )}
+                <ul className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,12.5rem),1fr))] gap-1.5">
+                  {section.items.map((screen) => {
+                    const Icon = screen.page?.icon ?? LayoutTemplateIcon;
+                    return (
+                      <li key={screen.to}>
+                        <ErpScreenLink
+                          href={screen.href}
+                          className={cn(
+                            focusRing,
+                            'erp-card flex h-full items-center gap-2 rounded-[var(--radius)] border border-border-default bg-surface-100 px-2.5 py-2 transition-colors hover:border-border-control-hover',
+                          )}
+                        >
+                          <span aria-hidden="true" className="erp-chip erp-chip--solid size-6">
+                            <Icon className="size-3.5" />
+                          </span>
+                          <span
+                            className={cn(
+                              chromeText.sm,
+                              'min-w-0 flex-1 truncate font-semibold text-ink',
+                            )}
+                          >
+                            {screen.label}
+                          </span>
+                          <ArrowRightIcon aria-hidden="true" className="size-3.5 text-ink3" />
+                        </ErpScreenLink>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </div>
+            ))}
           </section>
         )}
         {surfaces.length > 0 && (
           <div className="grid gap-3 xl:grid-cols-[minmax(0,1fr)_19rem]">
-            <section aria-label="Records">
-              <ul className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,14rem),1fr))] gap-1.5">
-                {surfaces.map((screen, index) =>
-                  screen.surface ? (
-                    <SurfaceTile
-                      key={screen.to}
-                      screen={screen}
-                      surface={screen.surface}
-                      live={index < LIVE_TILES}
-                      compact={compactTiles}
-                    />
-                  ) : null,
-                )}
-              </ul>
+            <section aria-label="Records" className="flex flex-col gap-2.5">
+              {groupScreenEntries(surfaces).map((section) => (
+                <div key={section.group ?? '__ungrouped'}>
+                  {section.group && (
+                    <h2 className="heading-meta mb-1.5 text-foreground-lighter">{section.group}</h2>
+                  )}
+                  <ul className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,14rem),1fr))] gap-1.5">
+                    {section.items.map((screen) => {
+                      const index = surfaces.indexOf(screen);
+                      return screen.surface ? (
+                        <SurfaceTile
+                          key={screen.to}
+                          screen={screen}
+                          surface={screen.surface}
+                          live={index < LIVE_TILES}
+                          compact={compactTiles}
+                        />
+                      ) : null;
+                    })}
+                  </ul>
+                </div>
+              ))}
             </section>
             {lead && <RecentRecords module={module} surface={lead} />}
           </div>

@@ -41,6 +41,7 @@ export default defineModule({
       resource: 'tip_entries',
       defaultSort: '-created_at',
       titleField: 'employee_id',
+      statusTabs: ['unpaid', 'paid', 'voided'],
       fields: [
         { key: 'employee_id', label: 'Employee', type: 'ref', refEntity: 'Employee', column: true },
         { key: 'amount', label: 'Amount', type: 'money', column: true },

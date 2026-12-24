@@ -71,10 +71,10 @@ func (s *DefaultService) AwardPoints(ctx context.Context, tenantID, customerID s
 				slog.String("reference_id_hash", logging.EventID(referenceID)),
 			)
 		}
-		// A voided sale's earn can arrive after the void (the SaleCreated
-		// subscriber runs asynchronously); the sale's VOID row blocks it.
-		if strings.EqualFold(referenceType, saleReferenceType) && referenceID != "" {
-			voided, err := s.repo.FindLedgerByReference(ctx, tenantID, companyID, customerID, saleVoidTransactionType, saleReferenceType, referenceID)
+		// A voided sale's or invoice's earn can arrive after its void (subscribers
+		// run asynchronously); the VOID row blocks it.
+		if (strings.EqualFold(referenceType, saleReferenceType) || strings.EqualFold(referenceType, invoiceReferenceType)) && referenceID != "" {
+			voided, err := s.repo.FindLedgerByReference(ctx, tenantID, companyID, customerID, saleVoidTransactionType, referenceType, referenceID)
 			if err != nil {
 				return logAwardErr(ctx, "loyalty.award_void_lookup_failed", "lookup_void", err,
 					slog.String("customer_id_hash", logging.EventID(customerID)),

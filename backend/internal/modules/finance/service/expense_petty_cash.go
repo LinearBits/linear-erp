@@ -193,11 +193,11 @@ func (s *DefaultService) approvePettyCash(ctx context.Context, resolved tenant.R
 	if err != nil {
 		return "", refuse("approval_refused", approval.RefusalMessage(err))
 	}
-	if claims.ApproverUserID == caller {
+	if claims.ApproverUserID == caller || claims.AuthorityUserID() == caller {
 		return "", refuse("approval_refused", "you cannot approve your own petty cash payout")
 	}
 	if _, err := plugincaps.RoleLimitsForUser(ctx, s.authz, plugincaps.AuthorizeRequest{
-		UserID: claims.ApproverUserID, TenantID: resolved.TenantID, CompanyID: resolved.CompanyID,
+		UserID: claims.AuthorityUserID(), TenantID: resolved.TenantID, CompanyID: resolved.CompanyID,
 		Action: plugincaps.ActionApprove, Resource: "expense",
 	}); err != nil {
 		return "", refuse("approval_refused", "the approving user may not approve expenses")

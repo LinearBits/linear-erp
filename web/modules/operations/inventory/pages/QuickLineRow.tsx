@@ -92,20 +92,44 @@ export function QuickLineRow({
             }
           />
         </Field>
-        <Field label="Variant" dense>
-          <select
-            className={INPUT_CLS}
-            value={line.variantId}
-            disabled={variantRows.length === 0}
-            onChange={(e) => onChange({ variantId: e.target.value, entry: EMPTY_ENTRY })}
-          >
-            <option value="">{variantRows.length ? 'The product itself' : 'No variants'}</option>
-            {variantRows.map((v) => (
-              <option key={String(v.id)} value={String(v.id)}>
-                {pickRecordLabel(v)}
+        <Field
+          label="Variant"
+          dense
+          error={variants.error ? 'Could not load variants.' : undefined}
+        >
+          <div className="flex items-center gap-1">
+            <select
+              className={INPUT_CLS}
+              value={line.variantId}
+              disabled={variants.loading || Boolean(variants.error) || variantRows.length === 0}
+              onChange={(e) => onChange({ variantId: e.target.value, entry: EMPTY_ENTRY })}
+            >
+              <option value="">
+                {variants.loading
+                  ? 'Loading variants…'
+                  : variants.error
+                    ? 'Unavailable'
+                    : variantRows.length
+                      ? 'The product itself'
+                      : 'No variants'}
               </option>
-            ))}
-          </select>
+              {variantRows.map((v) => (
+                <option key={String(v.id)} value={String(v.id)}>
+                  {pickRecordLabel(v)}
+                </option>
+              ))}
+            </select>
+            {variants.error && (
+              <button
+                type="button"
+                tabIndex={0}
+                onClick={() => variants.reload()}
+                className={cn(chromeText.xs, 'shrink-0 underline text-ink2 hover:text-ink')}
+              >
+                Retry
+              </button>
+            )}
+          </div>
         </Field>
         <Field label="Quantity" dense error={tracked.serial ? undefined : problemAt('quantity')}>
           {tracked.serial ? (

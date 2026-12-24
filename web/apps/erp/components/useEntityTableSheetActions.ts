@@ -81,9 +81,13 @@ export function useEntityTableSheetActions({
 
   const openDetail = (record: ErpRecord) => {
     if (surface.recordPage && screenModuleId && typeof record.id === 'string') {
-      void navigate(
-        `${erpModulePath(screenModuleId, surface.recordPage)}?id=${encodeURIComponent(record.id)}`,
-      );
+      const target = surface.recordPage.includes(':id')
+        ? erpModulePath(
+            screenModuleId,
+            surface.recordPage.replace(':id', encodeURIComponent(record.id)),
+          )
+        : `${erpModulePath(screenModuleId, surface.recordPage)}?id=${encodeURIComponent(record.id)}`;
+      void navigate(target);
       return;
     }
     if (typeof record.id === 'string') {

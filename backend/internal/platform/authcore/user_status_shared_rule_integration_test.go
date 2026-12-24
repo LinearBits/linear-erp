@@ -1,6 +1,6 @@
 //go:build integration
 
-package authcore
+package authcore_test
 
 import (
 	"context"
@@ -9,6 +9,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"github.com/LinearBits/linear-erp/internal/platform/authcore"
 	"github.com/LinearBits/linear-erp/internal/testutil"
 )
 
@@ -41,9 +42,9 @@ func TestUserStatusCheckerAppliesTheSharedAccountRule(t *testing.T) {
 		_, _ = admin.Exec(bg, `DELETE FROM tenants WHERE id = $1`, tenantID)
 	})
 
-	checker := NewDBUserStatusChecker(NewPoolDBTX(testutil.OpenIntegrationRLSDBPool(t, ctx)))
+	checker := authcore.NewDBUserStatusChecker(authcore.NewPoolDBTX(testutil.OpenIntegrationRLSDBPool(t, ctx)))
 	for user, want := range map[string]bool{on: true, off: false, pending: false} {
-		userStatusDecisionCache = newUserStatusCache()
+		authcore.ResetUserStatusCache()
 		active, err := checker.IsUserActive(ctx, user, tenantID)
 		if err != nil {
 			t.Fatal(err)

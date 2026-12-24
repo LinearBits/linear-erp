@@ -20,6 +20,8 @@ var pluginManifest = pluginkit.New("loyalty").
 		pluginkit.Capability(plugincaps.CapCustomerLoyaltyMirror),
 		// Points can move a member up a tier when the Member Management app is on.
 		pluginkit.Capability(plugincaps.CapMembershipTiers),
+		// Read deposits applied to a layaway or sales-order invoice when awarding points.
+		pluginkit.Capability(plugincaps.CapOrderDeposits),
 	).
 	CatalogStatus("production").
 	Perm("loyalty_account", "create", "read", "update", "delete", "list", "redeem").

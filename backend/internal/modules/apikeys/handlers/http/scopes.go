@@ -7,7 +7,6 @@ import (
 	"strings"
 
 	"github.com/LinearBits/linear-erp/internal/modules/apikeys/types"
-	"github.com/LinearBits/linear-erp/internal/platform/authcore"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	platformhttp "github.com/LinearBits/linear-erp/internal/platform/http"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
@@ -48,7 +47,7 @@ func (h *Routes) HandleListScopes(w http.ResponseWriter, r *http.Request) {
 		for _, scope := range types.SetScopes() {
 			sets = append(sets, describe(scope))
 		}
-		apiKeyAreas := authcore.APIKeyAreas()
+		apiKeyAreas := plugincaps.APIKeyAreas()
 		areas := make([]scopeArea, 0, len(apiKeyAreas))
 		for _, a := range apiKeyAreas {
 			area := scopeArea{Resource: a.Resource, Group: a.Group, Read: describe("read:" + a.Resource), Creates: a.Creates || a.Receives, Edits: a.Edits}
@@ -75,7 +74,7 @@ func (h *Routes) scopeRefusal(ctx context.Context, scope string) string {
 		}
 	}
 	if what.Whole {
-		return authcore.AreaBeyondCreator(ctx, what.Permissions)
+		return plugincaps.AreaBeyondCreator(ctx, h.auth, what.Permissions)
 	}
 	return ""
 }

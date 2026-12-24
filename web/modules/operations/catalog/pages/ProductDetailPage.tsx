@@ -15,10 +15,13 @@ import { callErpFunction, fetchEntitiesById, listEntities } from '@erp-platform/
 import { invalidateErpResources, useErpResource } from '@erp-platform/api/useErpResource';
 import { useErpBootstrap, useErpCan, useErpCurrency } from '@erp/hooks/useErpSession';
 import { useQueryParam } from '@erp/hooks/useQueryParam';
+import { ArchivedRibbon } from '@erp/components/ArchivedRibbon';
 import { ButtonLink } from '@erp/components/ButtonLink';
 import { KpiStripSkeleton, LoadFailed as RefreshFailed } from '@erp/components/CommerceBlocks';
+import { RecordAutomationsButton } from '@erp/components/EntityAutomations';
 import { ErpPage } from '@erp/components/ErpPage';
 import { LoadFailed } from '@erp/components/HubParts';
+import { usePageKeys } from '@erp/components/pageKeys';
 import { ErpEmpty, ErpStack } from '@erp/components/PageKit';
 import { PanelBoundary } from '@erp/components/PanelBoundary';
 import { RefreshButton } from '@erp/components/RefreshButton';
@@ -158,6 +161,23 @@ export default function ProductDetailPage() {
     variantCount.reload();
     for (const prefix of panelReads(id)) invalidateErpResources(prefix);
   };
+  usePageKeys(
+    {
+      r: { run: reload, label: 'Refresh product' },
+      ...(can('product:edit')
+        ? {
+            e: {
+              run: () =>
+                void navigate(
+                  `${erpModulePath('catalog', 'products')}?record=${encodeURIComponent(id)}`,
+                ),
+              label: 'Edit product',
+            },
+          }
+        : {}),
+    },
+    Boolean(p),
+  );
   const setTab = (next: string) => setTabParam(next, { push: true });
 
   if (product.error && !p) {
@@ -265,6 +285,7 @@ export default function ProductDetailPage() {
             </ButtonLink>
           )}
           <RecordActions entity="Product" record={p} onChanged={reload} />
+          <RecordAutomationsButton entity="Product" recordId={id} recordLabel={name} record={p} />
           <RefreshButton
             loading={product.loading || stats.loading}
             onClick={reload}
@@ -296,6 +317,7 @@ export default function ProductDetailPage() {
           />
         )}
 
+        <ArchivedRibbon record={p} />
         <ProductSummary
           product={p}
           categoryName={refs.data?.get('Category')}

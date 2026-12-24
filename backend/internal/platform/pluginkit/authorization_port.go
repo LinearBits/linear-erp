@@ -4,6 +4,7 @@ import (
 	"context"
 	"log/slog"
 
+	"github.com/LinearBits/linear-erp/internal/platform/customfields"
 	"github.com/LinearBits/linear-erp/internal/platform/logging"
 	"github.com/LinearBits/linear-erp/internal/platform/observability"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
@@ -173,6 +174,42 @@ func (p *authorizationProxy) RoleRecordFilters(ctx context.Context, entity strin
 		return map[string]any{"id": "-none-"}
 	}
 	return plugincaps.RoleRecordFilters(ctx, port, entity, filters)
+}
+
+func (p *authorizationProxy) AuthorityRole(ctx context.Context, resource string, actions ...string) string {
+	port, err := p.resolve(ctx)
+	if err != nil {
+		logAuthorizationResolveFailure(ctx, "authorizationProxy.AuthorityRole", err)
+		return ""
+	}
+	return plugincaps.AuthorityRole(ctx, port, resource, actions...)
+}
+
+func (p *authorizationProxy) VisibleCustomFields(ctx context.Context, fields customfields.Fields) customfields.Fields {
+	port, err := p.resolve(ctx)
+	if err != nil {
+		logAuthorizationResolveFailure(ctx, "authorizationProxy.VisibleCustomFields", err)
+		return customfields.Fields{}
+	}
+	return plugincaps.VisibleCustomFields(ctx, port, fields)
+}
+
+func (p *authorizationProxy) PublishRBACPolicyInvalidation(ctx context.Context, roleID string) {
+	port, err := p.resolve(ctx)
+	if err != nil {
+		logAuthorizationResolveFailure(ctx, "authorizationProxy.PublishRBACPolicyInvalidation", err)
+		return
+	}
+	plugincaps.PublishRBACPolicyInvalidation(ctx, port, roleID)
+}
+
+func (p *authorizationProxy) AreaBeyondCreator(ctx context.Context, permissions [][2]string) string {
+	port, err := p.resolve(ctx)
+	if err != nil {
+		logAuthorizationResolveFailure(ctx, "authorizationProxy.AreaBeyondCreator", err)
+		return "your role scope cannot be verified for a company-wide key"
+	}
+	return plugincaps.AreaBeyondCreator(ctx, port, permissions)
 }
 
 func (p *authorizationProxy) PassesDataScope(ctx context.Context, entity string, item map[string]any) bool {

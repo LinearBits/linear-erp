@@ -373,7 +373,7 @@ func (s *DefaultService) DeleteInvitation(ctx context.Context, invitationID, com
 	if current == nil {
 		return apperr.NotFound("invitation", invitationID)
 	}
-	if err := authorizeRevoke(ctx, current); err != nil {
+	if err := authorizeRevoke(ctx, s.inviters, current); err != nil {
 		return err
 	}
 	if err := s.repo.Delete(ctx, invitationID, companyID); err != nil {

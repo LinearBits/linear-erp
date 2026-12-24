@@ -27,7 +27,10 @@ import { useErpCan } from '@erp/hooks/useErpSession';
 import { useRefLabels } from '@erp/hooks/useRefLabels';
 import { useQueryParam } from '@erp/hooks/useQueryParam';
 import { useScreenPref } from '@erp/hooks/useScreenPref';
+import { ArchivedRibbon } from '@erp/components/ArchivedRibbon';
+import { AttachmentsPanel } from '@erp/components/AttachmentsPanel';
 import { ButtonLink } from '@erp/components/ButtonLink';
+import { usePageKeys } from '@erp/components/pageKeys';
 import { ErpLoading } from '@erp/components/ErpLoading';
 import { ErpPage } from '@erp/components/ErpPage';
 import { LoadFailed } from '@erp/components/HubParts';
@@ -167,6 +170,7 @@ export default function TicketPage() {
     comments.reload();
     target.reload();
   };
+  usePageKeys({ r: { run: refresh, label: 'Refresh ticket' } }, Boolean(id));
 
   const runStep = async (target: ErpRecord, move: SupportMove, reason: string) => {
     await callErpFunction(KIND.fns[move.step], supportStepPayload(target, reason));
@@ -334,6 +338,7 @@ export default function TicketPage() {
         inspectorResetKeys={[id]}
       >
         <ErpStack as="section" aria-label="Conversation" className="min-w-0">
+          <ArchivedRibbon record={record} />
           <ErpToolbar
             label="Ticket summary"
             sticky
@@ -430,6 +435,7 @@ export default function TicketPage() {
           )}
         </ErpStack>
       </SplitView>
+      <AttachmentsPanel entity="Ticket" recordId={id} />
 
       <StepSheet
         state={stepper.sheet}

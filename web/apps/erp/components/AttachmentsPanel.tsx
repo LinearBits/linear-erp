@@ -85,6 +85,7 @@ export function AttachmentsPanel({
 
   // A record type that keeps no files answers "not found".
   if (!data && files.errorStatus === 404) return null;
+  if (data && !Array.isArray(data.items)) return null;
   const empty = data?.items.length === 0 && links.length === 0;
   if (!always && empty && !data.can_add && !data.refused) return null;
 
@@ -249,7 +250,7 @@ function FileRow({
   const [reason, setReason] = useState('');
   const [sending, setSending] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
-  const Icon = file.content_type.startsWith('image/') ? ImageIcon : FileTextIcon;
+  const Icon = (file.content_type ?? '').startsWith('image/') ? ImageIcon : FileTextIcon;
   const added = [
     file.kind === 'issued' ? 'As issued' : '',
     fileSizeLabel(file.size_bytes),

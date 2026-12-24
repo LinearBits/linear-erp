@@ -24,7 +24,7 @@ var personalData = []pluginkit.PersonalTable{
 		Table: "payments", Of: pluginkit.PersonCustomer, Label: "Payments",
 		Document:      "paid_at",
 		Names:         []string{"customer_name"},
-		ClearWithName: []string{"bank_account"},
+		ClearWithName: []string{"bank_account", "custom_fields"},
 		Blockers: []pluginkit.PersonalBlocker{
 			{
 				Where: `t.deleted_at IS NULL AND t.payment_type = 'customer_deposit' AND t.status = 'completed' AND t.amount > (

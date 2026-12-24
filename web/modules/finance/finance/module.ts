@@ -66,6 +66,7 @@ export default defineModule({
     {
       path: 'statements',
       title: 'Financial statements',
+      group: 'Reporting',
       permission: 'journalentry:view',
       icon: FileBarChartIcon,
       load: () => import('./pages/StatementsHubPage'),
@@ -73,6 +74,7 @@ export default defineModule({
     {
       path: 'receivables',
       title: 'Accounts receivable',
+      group: 'Cash & AR/AP',
       permission: 'invoice:view',
       icon: HandCoinsIcon,
       load: () => import('./pages/ReceivablesPage'),
@@ -80,6 +82,7 @@ export default defineModule({
     {
       path: 'payables',
       title: 'Accounts payable',
+      group: 'Cash & AR/AP',
       permission: 'invoice:view',
       icon: ReceiptIcon,
       load: () => import('./pages/PayablesPage'),
@@ -87,6 +90,7 @@ export default defineModule({
     {
       path: 'collections',
       title: 'Collections',
+      group: 'Cash & AR/AP',
       permission: 'invoice:view',
       icon: BellRingIcon,
       load: () => import('./pages/CollectionsPage'),
@@ -94,6 +98,7 @@ export default defineModule({
     {
       path: 'read-bill',
       title: 'Enter a supplier bill',
+      group: 'Cash & AR/AP',
       permission: 'invoice:create',
       icon: FileScanIcon,
       load: () => import('./pages/ReadBillPage'),
@@ -109,6 +114,7 @@ export default defineModule({
     {
       path: 'bill-matching',
       title: 'Bill matching',
+      group: 'Cash & AR/AP',
       permission: 'invoice:view',
       icon: ScaleIcon,
       load: () => import('./pages/BillMatchingPage'),
@@ -116,6 +122,7 @@ export default defineModule({
     {
       path: 'ledger-review',
       title: 'Ledger review',
+      group: 'Ledger',
       permission: 'journalentry:view',
       icon: ScanSearchIcon,
       load: () => import('./pages/LedgerReviewPage'),
@@ -139,6 +146,7 @@ export default defineModule({
     {
       path: 'profit-loss',
       title: 'Profit and loss',
+      group: 'Reporting',
       permission: 'journalentry:view',
       icon: TrendingUpIcon,
       load: () => import('./pages/ProfitLossPage'),
@@ -146,6 +154,7 @@ export default defineModule({
     {
       path: 'balance-sheet',
       title: 'Balance sheet',
+      group: 'Reporting',
       permission: 'journalentry:view',
       icon: Building2Icon,
       load: () => import('./pages/BalanceSheetPage'),
@@ -153,6 +162,7 @@ export default defineModule({
     {
       path: 'cash-flow',
       title: 'Cash flow',
+      group: 'Reporting',
       permission: 'journalentry:view',
       icon: WavesIcon,
       load: () => import('./pages/CashFlowPage'),
@@ -160,6 +170,7 @@ export default defineModule({
     {
       path: 'cash-forecast',
       title: 'Cash forecast',
+      group: 'Reporting',
       permission: 'journalentry:view',
       icon: CalendarClockIcon,
       load: () => import('./pages/CashForecastPage'),
@@ -167,6 +178,7 @@ export default defineModule({
     {
       path: 'account-ledger',
       title: 'Account ledger',
+      group: 'Ledger',
       permission: 'journalentry:view',
       icon: BookOpenTextIcon,
       load: () => import('./pages/AccountLedgerPage'),
@@ -174,6 +186,7 @@ export default defineModule({
     {
       path: 'chart-of-accounts',
       title: 'Account tree',
+      group: 'Ledger',
       permission: 'account:view',
       icon: ListTreeIcon,
       load: () => import('./pages/ChartOfAccountsTreePage'),
@@ -181,6 +194,7 @@ export default defineModule({
     {
       path: 'journal-entry',
       title: 'Journal entry',
+      group: 'Ledger',
       permission: 'journalentry:view',
       icon: NotebookPenIcon,
       load: () => import('./pages/JournalEntryPage'),
@@ -188,6 +202,7 @@ export default defineModule({
     {
       path: 'recurring-journals',
       title: 'Repeating journals',
+      group: 'Ledger',
       permission: 'journalentry:view',
       icon: RepeatIcon,
       load: () => import('./pages/RecurringJournalsPage'),
@@ -195,6 +210,7 @@ export default defineModule({
     {
       path: 'opening-balances',
       title: 'Opening balances',
+      group: 'Ledger',
       permission: 'journalentry:view',
       icon: DoorOpenIcon,
       load: () => import('./pages/OpeningBalancesPage'),
@@ -202,6 +218,7 @@ export default defineModule({
     {
       path: 'period-close',
       title: 'Period close',
+      group: 'Tax & Close',
       permission: 'fiscalperiod:view',
       icon: CalendarCheck2Icon,
       load: () => import('./pages/PeriodClosePage'),
@@ -209,6 +226,7 @@ export default defineModule({
     {
       path: 'expense-board',
       title: 'Expense approvals',
+      group: 'Cash & AR/AP',
       permission: 'expense:view',
       icon: ReceiptTextIcon,
       load: () => import('./pages/ExpenseBoardPage'),
@@ -216,6 +234,7 @@ export default defineModule({
     {
       path: 'currencies',
       title: 'Currencies',
+      group: 'Setup',
       permission: 'exchangerate:view',
       icon: CoinsIcon,
       load: () => import('./pages/CurrencyPage'),
@@ -241,6 +260,7 @@ export default defineModule({
     {
       path: 'cost-center-spend',
       title: 'Profit by cost center',
+      group: 'Reporting',
       permission: 'journalentry:view',
       icon: NetworkIcon,
       load: () => import('./pages/CostCenterProfitPage'),
@@ -257,6 +277,7 @@ export default defineModule({
     {
       path: 'bank-reconciliation',
       title: 'Bank reconciliation',
+      group: 'Banking',
       permission: 'journalentry:view',
       icon: LandmarkIcon,
       load: () => import('./pages/BankReconciliationPage'),
@@ -273,6 +294,7 @@ export default defineModule({
     {
       path: 'tax-compliance',
       title: 'Tax compliance',
+      group: 'Tax & Close',
       permission: 'taxreport:view',
       icon: CalendarCheckIcon,
       load: () => import('./pages/TaxCompliancePage'),
@@ -280,6 +302,7 @@ export default defineModule({
     {
       path: 'withholding-tax',
       title: 'Withholding tax',
+      group: 'Tax & Close',
       permission: 'taxreport:view',
       icon: ReceiptTextIcon,
       load: () => import('./pages/WithholdingTaxPage'),
@@ -296,6 +319,7 @@ export default defineModule({
     {
       path: 'trial-balance',
       title: 'Trial balance',
+      group: 'Reporting',
       permission: 'journalentry:view',
       icon: ScaleIcon,
       load: () => import('./pages/TrialBalancePage'),
@@ -303,6 +327,7 @@ export default defineModule({
     {
       path: 'record-payment',
       title: 'Record payment',
+      group: 'Cash & AR/AP',
       permission: 'payment:create',
       icon: BanknoteIcon,
       load: () => import('./pages/RecordPaymentPage'),
@@ -319,29 +344,30 @@ export default defineModule({
     {
       path: 'generate-tax-return',
       title: 'Generate tax return',
+      group: 'Tax & Close',
       permission: 'taxreport:create',
       icon: FileSpreadsheetIcon,
       load: () => import('./pages/GenerateTaxReturnPage'),
     },
   ],
   entities: [
-    accountsSurface,
-    journalsSurface,
-    ledgerSurface,
-    paymentsSurface,
-    transfersSurface,
-    signOffsSurface,
-    bankRulesSurface,
-    billsSurface,
-    supplierCreditsSurface,
-    expensesSurface,
-    costCentersSurface,
-    currenciesSurface,
-    exchangeRatesSurface,
-    fiscalPeriodsSurface,
-    taxReturnsSurface,
-    taxPaymentsSurface,
-    taxEntriesSurface,
-    withholdingTypesSurface,
+    { ...accountsSurface, group: 'Ledger' },
+    { ...journalsSurface, group: 'Ledger' },
+    { ...ledgerSurface, group: 'Ledger' },
+    { ...paymentsSurface, group: 'Cash & AR/AP' },
+    { ...transfersSurface, group: 'Banking' },
+    { ...signOffsSurface, group: 'Banking' },
+    { ...bankRulesSurface, group: 'Banking' },
+    { ...billsSurface, group: 'Cash & AR/AP' },
+    { ...supplierCreditsSurface, group: 'Cash & AR/AP' },
+    { ...expensesSurface, group: 'Cash & AR/AP' },
+    { ...costCentersSurface, group: 'Setup' },
+    { ...currenciesSurface, group: 'Setup' },
+    { ...exchangeRatesSurface, group: 'Setup' },
+    { ...fiscalPeriodsSurface, group: 'Tax & Close' },
+    { ...taxReturnsSurface, group: 'Tax & Close' },
+    { ...taxPaymentsSurface, group: 'Tax & Close' },
+    { ...taxEntriesSurface, group: 'Tax & Close' },
+    { ...withholdingTypesSurface, group: 'Tax & Close' },
   ],
 });

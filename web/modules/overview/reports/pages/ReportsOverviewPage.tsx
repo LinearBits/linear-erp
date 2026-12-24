@@ -20,6 +20,7 @@ import { chromeText, cn, EmptyState, focusRing } from '@linearbits/sdk/ui';
 import { hueForCategory } from '@linearbits/sdk';
 import { ErpPage } from '@erp/components/ErpPage';
 import { NoMatches, SearchField } from '@erp/components/HubParts';
+import { usePageKeys } from '@erp/components/pageKeys';
 import { matchTerms } from '@erp/kit/termSearch';
 import {
   ErpColumns,
@@ -106,15 +107,15 @@ export default function ReportsOverviewPage() {
     </>
   );
 
+  const reloadHub = () => invalidateErpResources('reports:hub:');
+  usePageKeys({ r: { run: reloadHub, label: 'Refresh reports overview' } });
   return (
     <ErpPage
       icon={BarChart3Icon}
       eyebrow="Reports"
       title="Reports overview"
       description="Headline reports across sales, money owed, stock and payroll. Every figure opens the report behind it."
-      actions={
-        <RefreshButton loading={reading} onClick={() => invalidateErpResources('reports:hub:')} />
-      }
+      actions={<RefreshButton loading={reading} onClick={reloadHub} />}
     >
       <ErpStack>
         {areaCount > 0 ? (

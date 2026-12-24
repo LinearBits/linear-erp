@@ -59,9 +59,12 @@ The LinearBits site must be deployed with this release too: it is what leaves it
 ## Known limits
 
 - A guest pays an online order at the shop or on delivery, not on the page. They follow it on its own link, because no email or text message is sent.
-- An ordering page takes 60 orders an hour, and three open orders from one phone number. It does not offer products that are age-restricted, sold by weight, or tracked by serial number or batch.
-- An offline sale that arrives after its stock count was approved is taken off stock twice. Count the item again.
-- A layaway of a bundle that was archived cannot be collected until the bundle is restored.
+- An offline sale or return that arrives after an approved stock count is now offset with a reconciliation adjustment so stock on hand matches the shelf count; tracked serial/batch items that already recorded unit differences raise a warning log for review.
+- A layaway of an archived bundle can now be collected without restoring the bundle first.
+- Stand-in approvers can now decide remote till approval requests on behalf of an absent approver (recording both users).
+- Non-POS sales invoices and collected layaways now earn loyalty points when paid in full (and reverse pro rata on credit notes or voids).
+- The online ordering page now supports Cloudflare Turnstile when configured, separates cancellation rate limits from order creation, adds a per-minute burst cap, and stops declined or cancelled orders from burning the restaurant's hourly live order quota.
+- An ordering page takes 60 live orders an hour (25 unaccepted at once), and three open orders from one phone number. It does not offer products that are age-restricted, sold by weight, or tracked by serial number or batch.
 - Invoices shared by link cannot be paid online, and no-show fees are not charged automatically.
 - Booking and ticketing do not make automatic invoices for products tracked by serial number or batch.
 - An older invoice at a tax rate the country does not use is refused as an electronic invoice.

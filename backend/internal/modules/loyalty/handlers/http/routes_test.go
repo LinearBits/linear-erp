@@ -42,7 +42,19 @@ func (m *mockLoyaltyService) ReverseSale(_ context.Context, _, _, _ string) erro
 	return nil
 }
 
+func (m *mockLoyaltyService) ReverseDocument(_ context.Context, _, _, _, _, _ string) error {
+	return nil
+}
+
 func (m *mockLoyaltyService) ReverseReturn(_ context.Context, _, _, _, _ string, _ float64, _ bool) error {
+	return nil
+}
+
+func (m *mockLoyaltyService) ReverseDocumentReturn(_ context.Context, _, _, _, _, _, _ string, _ float64, _ bool) error {
+	return nil
+}
+
+func (m *mockLoyaltyService) RestoreVoidedCreditNotePoints(_ context.Context, _, _, _, _ string) error {
 	return nil
 }
 
