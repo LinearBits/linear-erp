@@ -88,3 +88,24 @@ func TestZen_EnginePanicIsAnErrorNotATimeout(t *testing.T) {
 	}
 	waitForFreeSlots(t, time.Second)
 }
+
+func TestZen_SlotsAndCleanupCompleteBeforeReturn(t *testing.T) {
+	for i := range 20 {
+		cleaned := false
+		_, err := withAuthorDeadlineCleanup(
+			func() {
+				time.Sleep(time.Millisecond)
+				cleaned = true
+			},
+			func() (map[string]any, error) {
+				return map[string]any{"i": i}, nil
+			},
+		)
+		if err != nil {
+			t.Fatalf("iteration %d: unexpected err = %v", i, err)
+		}
+		if len(zenSlots) != 0 || len(authorSlots) != 0 || !cleaned {
+			t.Fatalf("iteration %d: returned before release/cleanup (zen=%d author=%d cleaned=%v)", i, len(zenSlots), len(authorSlots), cleaned)
+		}
+	}
+}
