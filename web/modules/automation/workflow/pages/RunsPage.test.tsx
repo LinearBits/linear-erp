@@ -31,6 +31,7 @@ vi.mock('@erp-platform/api/useErpResource', () => ({
     };
   },
 }));
+vi.mock('@erp/hooks/useErpSession', () => ({ useErpCan: () => () => true }));
 vi.mock('@erp/components/ErpPage', () => ({
   ErpPage: ({
     title,
@@ -127,7 +128,7 @@ describe('RunsPage', () => {
     renderPage('/erp/workflow/executions?status=error&workflow=w1&page=2');
     expect(screen.getByText('No run matches these filters')).toBeTruthy();
     expect(screen.getByText('Try another status or workflow.')).toBeTruthy();
-    expect(screen.queryByText('No runs yet')).toBeNull();
+    expect(screen.queryByText('Turn on a workflow to see its runs')).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Clear filters' }));
     expect(where()).toBe('/erp/workflow/executions');
   });
@@ -186,7 +187,7 @@ describe('RunsPage', () => {
   it('keeps the first-run empty state with no filters', () => {
     mocks.page = { runs: [], total: 0, page: 1, size: 25 };
     renderPage();
-    expect(screen.getByText('No runs yet')).toBeTruthy();
+    expect(screen.getByText('Turn on a workflow to see its runs')).toBeTruthy();
   });
 
   it('shows a failed first read with a retry', () => {

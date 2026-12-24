@@ -5,13 +5,12 @@ import {
   MoreHorizontalIcon,
   PackageIcon,
   PackageSearchIcon,
-  PlusIcon,
   Table2Icon,
   TagIcon,
   TagsIcon,
   UploadIcon,
 } from 'lucide-react';
-import { Btn, chromeText, cn, Pager, Skeleton } from '@linearbits/sdk/ui';
+import { Btn, chromeText, cn, EmptyStatePresentational, Pager, Skeleton } from '@linearbits/sdk/ui';
 import { erpModulePath } from '@erp/erpPaths';
 import { formatCount, showingOf } from '@erp/kit/format';
 import { isBackendOn, str } from '@erp/kit/supplyStock';
@@ -27,7 +26,7 @@ import { ErpPage } from '@erp/components/ErpPage';
 import { LoadFailed, NoMatches } from '@erp/components/HubParts';
 import { NewButton } from '@erp/components/NewButton';
 import { useListCursor } from '@erp/components/pageKeys';
-import { ErpEmpty, ErpGrid, ErpStack } from '@erp/components/PageKit';
+import { ErpGrid, ErpStack } from '@erp/components/PageKit';
 import { RefreshButton } from '@erp/components/RefreshButton';
 import { catalogStatus, isCatalogSort, type CatalogSort } from '../lib/product';
 import { onHandOfRead, stockLevelsOf } from '../lib/stockReads';
@@ -55,6 +54,7 @@ const PRODUCT_FIELDS = [
   'category_id',
 ];
 const CARD_MIN = '10rem';
+const NEW_PRODUCT = `${erpModulePath('catalog', 'products')}?new=1`;
 
 function count(entity: string, filter: Record<string, unknown> = {}) {
   return (signal: AbortSignal) =>
@@ -161,6 +161,8 @@ export default function CatalogHubPage() {
   const filtered = Boolean(query || category || status || type);
   const pending = !products.data && !products.error;
   const noMatches = filtered && Boolean(products.data) && items.length === 0;
+  const firstVisit = !filtered && products.data?.total === 0;
+  const canCreate = can('product:create');
   const openProduct = (product: { readonly id: string }) =>
     void navigate(erpModulePath('catalog', `products/${product.id}`));
   const { activeKey } = useListCursor(views, (product) => product.id, {
@@ -175,24 +177,6 @@ export default function CatalogHubPage() {
     activeProducts.reload();
     categoryCount.reload();
     low.reload();
-  };
-
-  const empty = {
-    icon: <PackageSearchIcon />,
-    title: 'The catalog is empty',
-    hint: 'Add your first product in the table view; it appears here with its price and stock.',
-    ...(can('product:create')
-      ? {
-          action: (
-            <ButtonLink
-              to={`${erpModulePath('catalog', 'products')}?new=1`}
-              icon={<PlusIcon aria-hidden="true" className="size-3.5" />}
-            >
-              Add a product
-            </ButtonLink>
-          ),
-        }
-      : {}),
   };
 
   return (
@@ -248,7 +232,7 @@ export default function CatalogHubPage() {
                 >
                   PriceTag Studio
                 </ButtonLink>
-                {can('product:create') && (
+                {canCreate && (
                   <ButtonLink
                     variant="quiet"
                     size="sm"
@@ -269,9 +253,6 @@ export default function CatalogHubPage() {
             onClick={reloadAll}
             updatedAt={products.updatedAt}
           />
-          {can('product:create') && (
-            <NewButton noun="product" to={`${erpModulePath('catalog', 'products')}?new=1`} />
-          )}
         </>
       }
     >
@@ -297,6 +278,7 @@ export default function CatalogHubPage() {
           showPictures={showPictures}
           onShowPictures={setShowPictures}
           onFilter={setFilter}
+          newButton={canCreate ? <NewButton noun="product" to={NEW_PRODUCT} /> : undefined}
         />
 
         {products.error &&
@@ -317,6 +299,18 @@ export default function CatalogHubPage() {
 
         {products.error && items.length === 0 ? null : noMatches ? (
           <NoMatches query={query} onClear={clearFilters} />
+        ) : firstVisit ? (
+          <EmptyStatePresentational
+            icon={PackageSearchIcon}
+            title={canCreate ? 'Add your first product' : 'No products yet'}
+            description={
+              showStock
+                ? 'Everything you sell or stock shows here with its price and what is on hand.'
+                : 'Everything you sell or stock shows here with its price.'
+            }
+          >
+            {canCreate && <NewButton noun="product" to={NEW_PRODUCT} shortcut={false} />}
+          </EmptyStatePresentational>
         ) : view === 'list' ? (
           <ProductTable
             views={views}
@@ -325,7 +319,7 @@ export default function CatalogHubPage() {
             currency={currency}
             loading={products.loading}
             failed={products.error !== null}
-            empty={empty}
+            empty={{ icon: <PackageSearchIcon />, title: 'No products on this page' }}
             activeKey={activeKey}
             onOpen={openProduct}
           />
@@ -337,8 +331,6 @@ export default function CatalogHubPage() {
               </li>
             ))}
           </ErpGrid>
-        ) : items.length === 0 ? (
-          <ErpEmpty className="py-7" {...empty} />
         ) : (
           <ErpGrid
             as="ul"

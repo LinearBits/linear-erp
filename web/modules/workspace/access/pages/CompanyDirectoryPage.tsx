@@ -1,7 +1,7 @@
 import { useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Building2Icon, LayoutGridIcon, Table2Icon } from 'lucide-react';
-import { chromeText, cn, EmptyState, Skeleton } from '@linearbits/sdk/ui';
+import { chromeText, cn, EmptyState, EmptyStatePresentational, Skeleton } from '@linearbits/sdk/ui';
 import { ERP_PATHS } from '@erp/erpPaths';
 import type { ErpRecord } from '@erp/kit/entity';
 import { formatCount, showingOf } from '@erp/kit/format';
@@ -254,11 +254,10 @@ export default function CompanyDirectoryPage() {
               </ErpGrid>
             ) : visible.length === 0 ? (
               all.length === 0 ? (
-                <ErpEmpty
-                  className="py-5"
-                  icon={<Building2Icon />}
+                <EmptyStatePresentational
+                  icon={Building2Icon}
                   title="No companies yet"
-                  hint="Companies are created when a workspace is set up."
+                  description="Companies are created when a workspace is set up."
                 />
               ) : (
                 <ErpEmpty className="py-5" {...filtered} />

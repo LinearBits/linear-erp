@@ -1,7 +1,7 @@
 import { useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Grid3x3Icon, HistoryIcon, ListIcon, UserCogIcon, UserPlusIcon } from 'lucide-react';
-import { Btn, chromeText, cn, focusRing, Skeleton } from '@linearbits/sdk/ui';
+import { Grid3x3Icon, HistoryIcon, ListIcon, UserCogIcon } from 'lucide-react';
+import { chromeText, cn, EmptyStatePresentational, focusRing, Skeleton } from '@linearbits/sdk/ui';
 import { erpModulePath } from '@erp/erpPaths';
 import { formatCount, showingOf } from '@erp/kit/format';
 import { callErpFunction } from '@erp-platform/api/client';
@@ -136,6 +136,8 @@ export default function RoleAssignmentsPage() {
     setDraft('');
     setStatus(null, { resets: ['page'] });
   };
+  const openAssign = () => setAssigning(true);
+  const firstVisit = !directory.error && dir?.total === 0 && status === 'all' && !urlQuery;
   const emptyList =
     urlQuery || status !== 'all'
       ? noMatchesEmpty({
@@ -143,24 +145,7 @@ export default function RoleAssignmentsPage() {
           onClear: clearFilters,
           title: urlQuery ? 'No assignment matches that search' : 'No assignments in this state',
         })
-      : {
-          icon: <UserCogIcon />,
-          title: 'No assignments here',
-          ...(canAssign
-            ? {
-                hint: 'Give someone a role to start. Press n.',
-                action: (
-                  <Btn
-                    variant="primary"
-                    icon={<UserPlusIcon className="size-3.5" />}
-                    onClick={() => setAssigning(true)}
-                  >
-                    Give someone a role
-                  </Btn>
-                ),
-              }
-            : {}),
-        };
+      : { icon: <UserCogIcon />, title: 'No assignments here' };
 
   return (
     <ErpPage
@@ -182,7 +167,6 @@ export default function RoleAssignmentsPage() {
             onClick={directory.reload}
             updatedAt={directory.updatedAt}
           />
-          {canAssign && <NewButton label="Give a role" onClick={() => setAssigning(true)} />}
         </>
       }
     >
@@ -249,6 +233,7 @@ export default function RoleAssignmentsPage() {
                   value={view}
                   onChange={(value) => setView(value, { push: true })}
                 />
+                {canAssign && !firstVisit && <NewButton label="Give a role" onClick={openAssign} />}
               </>
             }
           />
@@ -259,7 +244,17 @@ export default function RoleAssignmentsPage() {
               onRetry={directory.reload}
             />
           )}
-          {directory.error && !dir ? null : view === 'list' ? (
+          {firstVisit ? (
+            <div ref={listRef} className="min-w-0">
+              <EmptyStatePresentational
+                icon={UserCogIcon}
+                title={canAssign ? 'Give someone their first role' : 'No role assignments yet'}
+                description="Who holds which role, in which company, and until when shows here."
+              >
+                {canAssign && <NewButton label="Give a role" onClick={openAssign} />}
+              </EmptyStatePresentational>
+            </div>
+          ) : directory.error && !dir ? null : view === 'list' ? (
             <div ref={listRef} className="min-w-0">
               <DataTable
                 label={LIST_LABEL}

@@ -1,7 +1,14 @@
 import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { LayoutGridIcon, Table2Icon, WarehouseIcon } from 'lucide-react';
-import { Btn, chromeText, cn, EmptyState, Skeleton } from '@linearbits/sdk/ui';
+import {
+  Btn,
+  chromeText,
+  cn,
+  EmptyState,
+  EmptyStatePresentational,
+  Skeleton,
+} from '@linearbits/sdk/ui';
 import { erpModulePath } from '@erp/erpPaths';
 import type { ErpRecord } from '@erp/kit/entity';
 import { countOf, formatCount, formatMoney, formatQuantity, showingOf } from '@erp/kit/format';
@@ -16,6 +23,7 @@ import { KpiStripSkeleton, LoadFailed as InlineLoadFailed } from '@erp/component
 import { DataTable } from '@erp/components/DataTable';
 import { ErpPage } from '@erp/components/ErpPage';
 import { KpiRow, LoadFailed } from '@erp/components/HubParts';
+import { NewButton } from '@erp/components/NewButton';
 import { useListCursor } from '@erp/components/pageKeys';
 import {
   ErpGrid,
@@ -26,7 +34,6 @@ import {
   type ViewToggleOption,
 } from '@erp/components/PageKit';
 import { RefreshButton } from '@erp/components/RefreshButton';
-import { TextLink } from '../components/links';
 import { stockPath, WarehouseCard, type WarehouseRow } from '../components/WarehouseCard';
 import { warehouseColumns } from '../components/warehouseColumns';
 import { normalizeValuation, valueByWarehouse } from '../lib/valuation';
@@ -94,6 +101,7 @@ export default function WarehouseOverviewPage() {
   const currency = useErpCurrency();
   const enabled = useErpBootstrap().data?.enabledModules;
   const canValue = can('inventory_reports:view') && isBackendOn(enabled, 'reports');
+  const canCreate = can('warehouse:create');
   const [view, setView] = useViewMode(VIEWS, 'cards');
   const [hideEmpty, setHideEmpty] = useScreenPref<boolean>('hideEmpty', false);
   const [sort, setSort] = useState<string | undefined>(undefined);
@@ -272,16 +280,22 @@ export default function WarehouseOverviewPage() {
         ) : !warehouses.data ? (
           <Skeleton className="h-48" />
         ) : rows.length === 0 ? (
-          <EmptyState
-            icon={<WarehouseIcon />}
-            title="No warehouses yet"
-            hint="Add the places stock is kept; each one is counted and valued here."
-            action={
-              <TextLink to={`${erpModulePath('inventory', 'warehouses')}?new=1`} size="sm">
-                Add a warehouse
-              </TextLink>
+          <EmptyStatePresentational
+            icon={WarehouseIcon}
+            title={canCreate ? 'Add your first warehouse' : 'No warehouses yet'}
+            description={
+              canCreate
+                ? 'Add the places stock is kept; each one is counted and valued here.'
+                : 'Each place stock is kept is counted and valued here once someone adds it.'
             }
-          />
+          >
+            {canCreate && (
+              <NewButton
+                noun="warehouse"
+                to={`${erpModulePath('inventory', 'warehouses')}?new=1`}
+              />
+            )}
+          </EmptyStatePresentational>
         ) : (
           <>
             <ErpToolbar

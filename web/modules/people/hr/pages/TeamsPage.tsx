@@ -7,7 +7,7 @@ import {
   UserRoundXIcon,
   UsersIcon,
 } from 'lucide-react';
-import { chromeText, cn, EmptyState, Skeleton } from '@linearbits/sdk/ui';
+import { chromeText, cn, EmptyStatePresentational, Skeleton } from '@linearbits/sdk/ui';
 import { erpModulePath } from '@erp/erpPaths';
 import { localIsoDay } from '@erp/kit/days';
 import { formatCount } from '@erp/kit/format';
@@ -110,6 +110,7 @@ export default function TeamsPage() {
   );
   const ready = Boolean(staff.data && departments.data);
   const canEdit = can('departments:edit');
+  const canCreate = can('departments:create');
 
   const setShow = (value: Show) => setShowParam(value, { push: true });
   const clearFilters = () => {
@@ -137,7 +138,6 @@ export default function TeamsPage() {
           >
             Org chart
           </ButtonLink>
-          {can('departments:create') && <NewButton noun="department" to={NEW_DEPARTMENT} />}
           <RefreshButton
             loading={staff.loading || departments.loading}
             onClick={() => {
@@ -219,7 +219,12 @@ export default function TeamsPage() {
               />
             </>
           }
-          end={<ViewToggle label="Layout" options={VIEW_OPTIONS} value={view} onChange={setView} />}
+          end={
+            <>
+              <ViewToggle label="Layout" options={VIEW_OPTIONS} value={view} onChange={setView} />
+              {canCreate && <NewButton noun="department" to={NEW_DEPARTMENT} />}
+            </>
+          }
         />
 
         {!failed && (
@@ -238,14 +243,13 @@ export default function TeamsPage() {
                 ))}
               </ErpGrid>
             ) : cards.length === 0 ? (
-              <EmptyState
-                icon={<Building2Icon />}
-                title="No departments yet"
-                hint="Add departments to group your staff and give each a manager."
-                {...(can('departments:create')
-                  ? { action: <NewButton noun="department" to={NEW_DEPARTMENT} shortcut={false} /> }
-                  : {})}
-              />
+              <EmptyStatePresentational
+                icon={Building2Icon}
+                title={canCreate ? 'Add your first department' : 'No departments yet'}
+                description="Departments group your staff and give each team a manager."
+              >
+                {canCreate && <NewButton noun="department" to={NEW_DEPARTMENT} shortcut={false} />}
+              </EmptyStatePresentational>
             ) : shown.length === 0 ? (
               <NoMatches
                 bare

@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import {
   CircleCheckIcon,
   LayoutGridIcon,
@@ -92,7 +93,7 @@ export function CatalogSummary({
   );
 }
 
-/** Search, status, category and type on the start; sort, pictures and the view on the end. */
+/** Search, status, category and type on the start; sort, pictures, the view and New on the end. */
 export function CatalogToolbar({
   text,
   onText,
@@ -106,6 +107,7 @@ export function CatalogToolbar({
   showPictures,
   onShowPictures,
   onFilter,
+  newButton,
 }: {
   readonly text: string;
   readonly onText: (text: string) => void;
@@ -120,6 +122,8 @@ export function CatalogToolbar({
   readonly onShowPictures: (on: boolean) => void;
   /** Sets a URL filter; an empty value removes it. */
   readonly onFilter: (filter: CatalogFilter, value: string) => void;
+  /** The page's create button; absent when the viewer may not create. */
+  readonly newButton?: ReactNode;
 }) {
   return (
     <ErpToolbar
@@ -199,6 +203,7 @@ export function CatalogToolbar({
             value={view}
             onChange={onView}
           />
+          {newButton}
         </>
       }
     />

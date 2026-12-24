@@ -110,7 +110,7 @@ describe('WorkflowListPage', () => {
     mocks.rows = [ROW];
     renderPage('/erp/workflow?q=zzz&state=off');
     expect(screen.getByText('No matches for “zzz”')).toBeTruthy();
-    expect(screen.queryByText('No workflows yet')).toBeNull();
+    expect(screen.queryByText('Create your first workflow')).toBeNull();
     expect(screen.getByText('Showing 0 of 1 workflow')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Clear filters' }));
     expect(where()).toBe('/erp/workflow');
@@ -205,7 +205,7 @@ describe('WorkflowListPage', () => {
   it('keeps the first-run empty state when there are no workflows at all', () => {
     mocks.rows = [];
     renderPage();
-    expect(screen.getByText('No workflows yet')).toBeTruthy();
+    expect(screen.getByText('Create your first workflow')).toBeTruthy();
     expect(screen.getByRole('link', { name: 'Start from a template' })).toBeTruthy();
   });
 

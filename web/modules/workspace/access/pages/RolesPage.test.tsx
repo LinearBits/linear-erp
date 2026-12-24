@@ -33,7 +33,7 @@ describe('the roles page', () => {
 
   it('shows a new shop its built-in roles and where to start its own', async () => {
     await show([]);
-    expect(await screen.findByText('No custom roles yet')).toBeTruthy();
+    expect(await screen.findByText('Create your first custom role')).toBeTruthy();
     expect(screen.getByRole('link', { name: 'Start from a template' }).getAttribute('href')).toBe(
       '/erp/access/role-templates',
     );

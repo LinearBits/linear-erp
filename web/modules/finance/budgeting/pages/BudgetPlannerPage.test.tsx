@@ -226,7 +226,7 @@ describe('BudgetPlannerPage', () => {
   it('offers the first budget, with one n shortcut on the page, when there is none', () => {
     state.budgets.data = { items: [], total: 0 };
     renderPage();
-    expect(screen.getByText('No budgets yet')).toBeTruthy();
+    expect(screen.getByText('Create your first budget')).toBeTruthy();
     const creates = screen.getAllByRole('link', { name: 'New budget' });
     expect(creates).toHaveLength(2);
     expect(creates.filter((l) => l.getAttribute('aria-keyshortcuts') === 'n')).toHaveLength(1);
@@ -236,7 +236,7 @@ describe('BudgetPlannerPage', () => {
     state.budgets.data = { items: [], total: 0 };
     state.budgets.error = 'Offline';
     renderPage();
-    expect(screen.getByText('No budgets yet')).toBeTruthy();
+    expect(screen.getByText('Create your first budget')).toBeTruthy();
     expect(screen.queryByRole('alert')).toBeNull();
     const notice = screen
       .getByText(/Could not load the latest budgets\. Offline/)

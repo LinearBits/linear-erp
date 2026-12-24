@@ -3,13 +3,14 @@ import { useQuery } from '@tanstack/react-query';
 import { useAppRuntime } from '@/lib/runtime/RuntimeContext';
 import { ReactFlowProvider } from '@xyflow/react';
 import { NetworkIcon, UsersIcon } from 'lucide-react';
-import { Chip, chromeText, cn, EmptyState, Skeleton } from '@linearbits/sdk/ui';
+import { Chip, chromeText, cn, EmptyStatePresentational, Skeleton } from '@linearbits/sdk/ui';
 import { ensureReactFlowCssLoaded } from '@/shell/erpHostSeam';
 import { erpModulePath } from '@erp/erpPaths';
 import { countOf, formatCount } from '@erp/kit/format';
+import { useErpCan } from '@erp/hooks/useErpSession';
 import { useScreenPref } from '@erp/hooks/useScreenPref';
-import { ButtonLink } from '@erp/components/ButtonLink';
 import { ErpPage } from '@erp/components/ErpPage';
+import { NewButton } from '@erp/components/NewButton';
 import { ErpSwitch, ErpToolbar } from '@erp/components/PageKit';
 import { RefreshButton } from '@erp/components/RefreshButton';
 import { Segments } from '@erp/components/Segments';
@@ -34,6 +35,7 @@ const MODES: readonly { readonly value: OrgMode; readonly label: string }[] = [
 
 /** `/erp/hr/org-chart`: who reports to whom, or each department and its staff. Read-only. */
 export default function OrgChartPage() {
+  const canAdd = useErpCan()('employees:create');
   const staff = useStaff();
   const departments = useDepartments();
   const [params, patch] = usePatchParams();
@@ -181,20 +183,17 @@ export default function OrgChartPage() {
             </div>
           </div>
         ) : people.length === 0 ? (
-          <EmptyState
-            className="py-16"
-            icon={<UsersIcon />}
-            title="No one on staff yet"
-            hint="Add employees and set each one's manager to draw the chart."
-            action={
-              <ButtonLink
-                to={erpModulePath('hr', 'employees')}
-                icon={<UsersIcon className="size-3.5" />}
-              >
-                Go to Employees
-              </ButtonLink>
-            }
-          />
+          <div className="p-[var(--hpad,1rem)]">
+            <EmptyStatePresentational
+              icon={UsersIcon}
+              title={canAdd ? 'Add an employee to start the chart' : 'No one on staff yet'}
+              description="The chart draws who reports to whom from the manager set on each employee."
+            >
+              {canAdd && (
+                <NewButton noun="employee" to={`${erpModulePath('hr', 'employees')}?new=1`} />
+              )}
+            </EmptyStatePresentational>
+          </div>
         ) : (
           <PanelBoundary
             what="the org chart"

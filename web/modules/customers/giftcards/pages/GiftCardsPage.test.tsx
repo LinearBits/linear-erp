@@ -329,7 +329,7 @@ describe('GiftCardsPage', () => {
     renderPage('/?status=ACTIVE&q=zzz');
     expect(screen.getByText('No cards match “zzz”')).toBeTruthy();
     expect(screen.getByText('Try another search or status.')).toBeTruthy();
-    expect(screen.queryByText('No gift cards yet')).toBeNull();
+    expect(screen.queryByText('Issue your first gift card')).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Clear filters' }));
     expect(search()).toBe('');
     const field = screen.getByRole('searchbox', { name: 'Search cards' });
@@ -346,8 +346,10 @@ describe('GiftCardsPage', () => {
   it('keeps the first-run empty state, with the issue action, when there are no cards', () => {
     list.data = { items: [], total: 0 };
     renderPage();
-    expect(screen.getByText('No gift cards yet')).toBeTruthy();
-    expect(screen.getByText('Issue one here, or sell one at the till.')).toBeTruthy();
+    expect(screen.getByText('Issue your first gift card')).toBeTruthy();
+    expect(screen.getByText(/^Issue a card here or sell one at the till/)).toBeTruthy();
+    const issue = screen.getAllByRole('button', { name: 'Issue gift card' });
+    expect(issue.filter((b) => b.getAttribute('aria-keyshortcuts') === 'n')).toHaveLength(1);
     expect(screen.queryByText(/No matches/)).toBeNull();
   });
 
@@ -363,7 +365,7 @@ describe('GiftCardsPage', () => {
     renderPage('/?page=5');
     expect(search()).toBe('?page=1');
     expect(screen.getByRole('table', { name: 'Gift cards' }).textContent).toContain('GC-0001');
-    expect(screen.queryByText('No gift cards yet')).toBeNull();
+    expect(screen.queryByText('Issue your first gift card')).toBeNull();
   });
 
   it('moves a page past a filtered list back to its first page', () => {
@@ -379,8 +381,10 @@ describe('GiftCardsPage', () => {
       total: 2,
     };
     renderPage();
-    const issue = screen.getAllByRole('button', { name: 'Issue gift card' })[0];
-    expect(issue?.getAttribute('aria-keyshortcuts')).toBe('n');
+    const issue = within(screen.getByRole('group', { name: 'Card filters' })).getByRole('button', {
+      name: 'Issue gift card',
+    });
+    expect(issue.getAttribute('aria-keyshortcuts')).toBe('n');
 
     fireEvent.keyDown(document.body, { key: 'j' });
     fireEvent.keyDown(document.body, { key: 'j' });

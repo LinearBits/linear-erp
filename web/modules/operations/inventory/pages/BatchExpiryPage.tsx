@@ -97,6 +97,10 @@ export default function BatchExpiryPage() {
   const [sort, setSort] = useState<string | undefined>(undefined);
   const data = useErpResource('entity:Batch:inventory-expiry', loadBatches);
   const [warehouseId, setWarehouseId] = useQueryParam('warehouse', '');
+  const showAll = () => {
+    setWindow('');
+    setWarehouseId(null);
+  };
   const placesOf = useMemo(
     () =>
       new Map([...(data.data?.places ?? [])].map(([id, at]) => [id, unitsPerPlace(at)] as const)),
@@ -383,14 +387,16 @@ export default function BatchExpiryPage() {
                 title:
                   filter === 'soon'
                     ? 'Nothing expires in the next 30 days'
-                    : filter === ''
-                      ? 'No batch holds stock yet'
-                      : 'No batch in this window',
+                    : filter !== ''
+                      ? 'No batch in this window'
+                      : warehouseId
+                        ? 'No batch in this warehouse'
+                        : 'No batch holds stock yet',
                 hint: 'Batches are recorded when goods are received with a batch number.',
-                ...(filter !== ''
+                ...(filter !== '' || warehouseId
                   ? {
                       action: (
-                        <Btn variant="quiet" onClick={() => setWindow('')}>
+                        <Btn variant="quiet" onClick={showAll}>
                           Show all batches
                         </Btn>
                       ),

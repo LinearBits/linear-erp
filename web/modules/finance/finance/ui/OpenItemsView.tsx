@@ -226,6 +226,18 @@ export function OpenItemsView({ side }: { readonly side: OpenItemSide }) {
     setParty(null);
   };
 
+  const recordPayment = canPay && (
+    <ButtonLink
+      size="sm"
+      variant="primary"
+      to={recordPaymentPath(side)}
+      icon={<BanknoteIcon className="size-3.5" />}
+      data-print="hide"
+    >
+      Record payment
+    </ButtonLink>
+  );
+
   return (
     <ErpPage
       icon={side === 'receivable' ? HandCoinsIcon : ReceiptIcon}
@@ -242,16 +254,6 @@ export function OpenItemsView({ side }: { readonly side: OpenItemSide }) {
           >
             Aging report
           </ButtonLink>
-          {canPay && (
-            <ButtonLink
-              size="sm"
-              variant="primary"
-              to={recordPaymentPath(side)}
-              icon={<BanknoteIcon className="size-3.5" />}
-            >
-              Record payment
-            </ButtonLink>
-          )}
           <RefreshButton
             loading={openItems.loading || aging.loading}
             onClick={() => {
@@ -288,6 +290,7 @@ export function OpenItemsView({ side }: { readonly side: OpenItemSide }) {
             title={`Could not load ${copy.title.toLowerCase()}`}
             error={openItemsError}
             onRetry={openItems.reload}
+            action={recordPayment}
           />
         ) : (
           <ErpStack tight>
@@ -342,15 +345,18 @@ export function OpenItemsView({ side }: { readonly side: OpenItemSide }) {
                 </>
               }
               end={
-                <ReportCsvButton
-                  title={`${copy.title} ${view === 'party' ? 'by party' : 'open items'}`}
-                  header={csv.header}
-                  rows={csv.rows}
-                  disabled={
-                    loading ||
-                    (view === 'party' ? shownParties.length === 0 : shownItems.length === 0)
-                  }
-                />
+                <>
+                  <ReportCsvButton
+                    title={`${copy.title} ${view === 'party' ? 'by party' : 'open items'}`}
+                    header={csv.header}
+                    rows={csv.rows}
+                    disabled={
+                      loading ||
+                      (view === 'party' ? shownParties.length === 0 : shownItems.length === 0)
+                    }
+                  />
+                  {recordPayment}
+                </>
               }
             />
             {partyId && (

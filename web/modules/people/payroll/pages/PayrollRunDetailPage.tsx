@@ -20,6 +20,7 @@ import { useErpCan, useErpCurrency } from '@erp/hooks/useErpSession';
 import { useQueryParam } from '@erp/hooks/useQueryParam';
 import { erpModulePath } from '@erp/erpPaths';
 import { ArchivedRibbon } from '@erp/components/ArchivedRibbon';
+import { ButtonLink } from '@erp/components/ButtonLink';
 import type { DataTableColumn } from '@erp/components/DataTable';
 import { ErpPage } from '@erp/components/ErpPage';
 import { useFocusRescue } from '@erp/components/focusRescue';
@@ -32,7 +33,7 @@ import { KpiStrip, KpiStripSkeleton, SeeAll, StatusChip } from '@erp/components/
 import { RecordLoadFailed } from '@erp/components/RecordLoadFailed';
 import { loadFailureKind } from '../lib/failure';
 import { dayLabel, firstDay, periodLabel } from '../lib/labels';
-import { REGISTER_PATH, runDetailPath, RUNS_PATH } from '../lib/paths';
+import { REGISTER_PATH, RUN_PAYROLL_PATH, runDetailPath, RUNS_PATH } from '../lib/paths';
 import { paymentLabel } from '../lib/payments';
 import { readPayrollRegister } from '../lib/payrollRegister';
 import { readBankFile, runEmployerCost, visibleRunPayslips } from '../lib/payslip';
@@ -72,6 +73,7 @@ const PICK_FIELDS = [
 
 /** No `?id=`: the latest runs to open. */
 function PickRun() {
+  const canRun = useErpCan()('payroll_runs:create');
   const currency = useErpCurrency();
   const columns: DataTableColumn<ErpRecord>[] = [
     {
@@ -118,6 +120,20 @@ function PickRun() {
         title: 'No payroll runs yet',
         hint: 'Calculate a pay period on Run payroll first.',
       }}
+      firstVisit={
+        canRun
+          ? {
+              title: 'Run your first payroll',
+              description:
+                'Calculate a pay period, then open its run here to see what it pays and withholds.',
+              action: (
+                <ButtonLink to={RUN_PAYROLL_PATH} variant="primary">
+                  Run payroll
+                </ButtonLink>
+              ),
+            }
+          : undefined
+      }
     />
   );
 }

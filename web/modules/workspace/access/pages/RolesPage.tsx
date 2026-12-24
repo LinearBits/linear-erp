@@ -1,13 +1,15 @@
 import { useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ShieldCheckIcon } from 'lucide-react';
-import { Chip, chromeText, cn, focusRing } from '@linearbits/sdk/ui';
+import { Chip, chromeText, cn, EmptyStatePresentational, focusRing } from '@linearbits/sdk/ui';
 import { erpModulePath } from '@erp/erpPaths';
 import type { ErpRecord } from '@erp/kit/entity';
 import { showingOf } from '@erp/kit/format';
 import { listEntities } from '@erp-platform/api/client';
 import { useErpResource } from '@erp-platform/api/useErpResource';
+import { useErpCan } from '@erp/hooks/useErpSession';
 import { useQueryText } from '@erp/hooks/useQueryParam';
+import { ButtonLink } from '@erp/components/ButtonLink';
 import { DataTable, type DataTableColumn } from '@erp/components/DataTable';
 import { ErpPage, ErpPanel } from '@erp/components/ErpPage';
 import { useFocusRescue } from '@erp/components/focusRescue';
@@ -77,6 +79,7 @@ const roleKey = (role: ErpRecord, i = 0) => String(role.id ?? i);
  * search and page live in the URL; `j`/`k` and Enter open a role.
  */
 export default function RolesPage() {
+  const canCreate = useErpCan()('roles:create');
   const [draft, setDraft, applied] = useQueryText('q', { resets: ['page'] });
   const q = applied.trim();
   const [page, setPage] = usePageParam();
@@ -106,6 +109,13 @@ export default function RolesPage() {
   const listRef = useRef<HTMLDivElement>(null);
   const rescue = useFocusRescue(listRef);
   const clearSearch = () => setDraft('');
+  const firstVisit =
+    roles.data !== undefined &&
+    !roles.error &&
+    !q &&
+    page === 1 &&
+    rows.length === 0 &&
+    total === 0;
 
   return (
     <ErpPage
@@ -141,39 +151,45 @@ export default function RolesPage() {
         )}
         {(roles.data || !roles.error) && (
           <div ref={listRef} className="erp-stacked-records">
-            <DataTable
-              label="Roles"
-              columns={COLUMNS}
-              rows={rows}
-              rowKey={roleKey}
-              loading={roles.loading}
-              failed={Boolean(roles.error)}
-              onRowActivate={setOpen}
-              activeKey={cursor.activeKey}
-              empty={
-                q
-                  ? noMatchesEmpty({
-                      query: q,
-                      onClear: clearSearch,
-                      clearLabel: 'Clear the search',
-                      title: 'No role matches that search',
-                      hint: 'Try another role name.',
-                    })
-                  : {
-                      icon: <ShieldCheckIcon />,
-                      title: 'No custom roles yet',
-                      hint: 'The built-in roles below suit most shops. Make your own when none of them fits.',
-                      action: (
-                        <Link
-                          to={erpModulePath('access', 'role-templates')}
-                          className={cn(focusRing, chromeText.sm, 'text-[var(--eh-ink)] underline')}
-                        >
-                          Start from a template
-                        </Link>
-                      ),
-                    }
-              }
-            />
+            {firstVisit ? (
+              <EmptyStatePresentational
+                icon={ShieldCheckIcon}
+                title={canCreate ? 'Create your first custom role' : 'No custom roles yet'}
+                description={
+                  canCreate
+                    ? 'The built-in roles below suit most shops. Make your own when none of them fits.'
+                    : 'The built-in roles below suit most shops. Roles made for this workspace show here.'
+                }
+              >
+                {canCreate && (
+                  <ButtonLink to={erpModulePath('access', 'role-templates')} variant="primary">
+                    Start from a template
+                  </ButtonLink>
+                )}
+              </EmptyStatePresentational>
+            ) : (
+              <DataTable
+                label="Roles"
+                columns={COLUMNS}
+                rows={rows}
+                rowKey={roleKey}
+                loading={roles.loading}
+                failed={Boolean(roles.error)}
+                onRowActivate={setOpen}
+                activeKey={cursor.activeKey}
+                empty={
+                  q
+                    ? noMatchesEmpty({
+                        query: q,
+                        onClear: clearSearch,
+                        clearLabel: 'Clear the search',
+                        title: 'No role matches that search',
+                        hint: 'Try another role name.',
+                      })
+                    : { icon: <ShieldCheckIcon />, title: 'No roles to show here' }
+                }
+              />
+            )}
           </div>
         )}
         <ListPager

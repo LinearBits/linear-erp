@@ -9,7 +9,7 @@ import {
   TicketIcon,
   WalletIcon,
 } from 'lucide-react';
-import { EmptyState, Skeleton } from '@linearbits/sdk/ui';
+import { EmptyState, EmptyStatePresentational, Skeleton } from '@linearbits/sdk/ui';
 import { erpModulePath } from '@erp/erpPaths';
 import { addDays, dayRangeLabel, localIsoDay } from '@erp/kit/days';
 import { countOf, formatCount, formatMoney, showingOf } from '@erp/kit/format';
@@ -132,7 +132,7 @@ export default function CouponUsagePage() {
       ),
     [shown],
   );
-  const filtered = show !== 'all' || onlyRedeemed;
+  const firstVisit = coupons.data !== undefined && rows.length === 0 && !coupons.error;
   const clearFilters = () => {
     setShow(null);
     setOnlyRedeemed(false);
@@ -180,7 +180,6 @@ export default function CouponUsagePage() {
             }}
             updatedAt={[coupons.updatedAt, redemptions.updatedAt]}
           />
-          {mayCreate && <NewButton label="Batch codes" onClick={() => setBatchOpen(true)} />}
         </>
       }
     >
@@ -335,11 +334,31 @@ export default function CouponUsagePage() {
                   }
                   disabled={shown.length === 0}
                 />
+                {mayCreate && <NewButton label="Batch codes" onClick={() => setBatchOpen(true)} />}
               </>
             }
           />
           {coupons.error && !coupons.data ? (
             <SectionLoadFailed title="Could not load coupons." onRetry={coupons.reload} quiet />
+          ) : firstVisit ? (
+            <EmptyStatePresentational
+              icon={BadgePercentIcon}
+              title={mayCreate ? 'Add your first coupon' : 'No coupons yet'}
+              description={
+                mayCreate
+                  ? 'Add one coupon or make a batch of codes, then see how often customers redeem each one.'
+                  : 'Codes show here with how often customers redeem them.'
+              }
+            >
+              {mayCreate && (
+                <ButtonLink
+                  to={`${erpModulePath('sales', 'coupons')}?new=1`}
+                  icon={<PlusIcon className="size-3.5" />}
+                >
+                  New coupon
+                </ButtonLink>
+              )}
+            </EmptyStatePresentational>
           ) : (
             <DataTable
               label="Coupons by use"
@@ -364,39 +383,19 @@ export default function CouponUsagePage() {
                   </tr>
                 ) : undefined
               }
-              empty={
-                filtered && rows.length > 0
-                  ? noMatchesEmpty({
-                      onClear: clearFilters,
-                      icon: <BadgePercentIcon />,
-                      ...(show === 'all'
-                        ? {
-                            title: 'No codes redeemed in this window',
-                            hint: 'A redemption is counted when checkout takes a code.',
-                          }
-                        : {
-                            title: 'No coupons in this state',
-                            hint: 'Pick another state, or clear the filters to see every code.',
-                          }),
-                    })
-                  : {
-                      icon: <BadgePercentIcon />,
-                      title: 'No coupons yet',
-                      hint: 'Add one under Coupons, or make a batch of codes.',
-                      ...(mayCreate
-                        ? {
-                            action: (
-                              <ButtonLink
-                                to={`${erpModulePath('sales', 'coupons')}?new=1`}
-                                icon={<PlusIcon className="size-3.5" />}
-                              >
-                                New coupon
-                              </ButtonLink>
-                            ),
-                          }
-                        : {}),
+              empty={noMatchesEmpty({
+                onClear: clearFilters,
+                icon: <BadgePercentIcon />,
+                ...(show === 'all'
+                  ? {
+                      title: 'No codes redeemed in this window',
+                      hint: 'A redemption is counted when checkout takes a code.',
                     }
-              }
+                  : {
+                      title: 'No coupons in this state',
+                      hint: 'Pick another state, or clear the filters to see every code.',
+                    }),
+              })}
             />
           )}
         </ErpStack>

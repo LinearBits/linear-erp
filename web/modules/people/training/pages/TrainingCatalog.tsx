@@ -1,6 +1,13 @@
 import type { RefObject } from 'react';
 import { BookOpenIcon, LayoutGridIcon, Rows3Icon } from 'lucide-react';
-import { Btn, chromeText, cn, EmptyState, Skeleton } from '@linearbits/sdk/ui';
+import {
+  Btn,
+  chromeText,
+  cn,
+  EmptyState,
+  EmptyStatePresentational,
+  Skeleton,
+} from '@linearbits/sdk/ui';
 import type { CollectedPages } from '@erp/kit/collectPages';
 import { countOf, showingOf } from '@erp/kit/format';
 import type { ErpResource } from '@erp-platform/api/useErpResource';
@@ -83,11 +90,20 @@ export function TrainingCatalog({
   readonly openCourse: (card: CourseCard) => void;
   readonly activeKey: string | null;
 }) {
-  const emptyCatalog = {
+  const firstVisit = courses.data !== undefined && courseCount === 0;
+  const newCourse = canCreateCourse && <NewButton noun="course" to={`${coursesPath()}?new=1`} />;
+  const emptyView = {
     icon: <BookOpenIcon />,
-    title: view === 'active' ? 'No active courses' : 'No courses yet',
-    hint: 'Add a course and activate it so employees can be enrolled.',
-    action: canCreateCourse ? <NewButton noun="course" to={`${coursesPath()}?new=1`} /> : undefined,
+    title: view === 'active' ? 'No active courses' : 'No courses to show',
+    hint: 'Add a course or activate one so employees can be enrolled.',
+    action: (
+      <div className="flex flex-wrap justify-center gap-2">
+        {newCourse}
+        {view === 'active' && (
+          <Btn onClick={() => setView('all', { push: true })}>Show all courses</Btn>
+        )}
+      </div>
+    ),
   };
 
   return (
@@ -181,6 +197,14 @@ export function TrainingCatalog({
               clearLabel="Clear search"
               bare
             />
+          ) : firstVisit ? (
+            <EmptyStatePresentational
+              icon={BookOpenIcon}
+              title={canCreateCourse ? 'Add your first course' : 'No courses yet'}
+              description="Employees can be enrolled in a course once it is active."
+            >
+              {newCourse}
+            </EmptyStatePresentational>
           ) : layout === 'table' ? (
             <CourseTable
               cards={cards}
@@ -188,7 +212,7 @@ export function TrainingCatalog({
               showEnrollments={enrollmentFigures}
               showStatus={view === 'all'}
               loading={!courses.data}
-              empty={emptyCatalog}
+              empty={emptyView}
               sort={sort}
               onSort={(next) => setSort(COURSE_SORTS.find((key) => key === next) ?? null)}
               onOpen={openCourse}
@@ -202,10 +226,10 @@ export function TrainingCatalog({
             </ErpGrid>
           ) : cards.length === 0 ? (
             <EmptyState
-              icon={emptyCatalog.icon}
-              title={emptyCatalog.title}
-              hint={emptyCatalog.hint}
-              action={emptyCatalog.action}
+              icon={emptyView.icon}
+              title={emptyView.title}
+              hint={emptyView.hint}
+              action={emptyView.action}
             />
           ) : (
             <CourseCards

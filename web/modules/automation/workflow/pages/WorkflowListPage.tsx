@@ -7,7 +7,15 @@ import {
   Trash2Icon,
   WorkflowIcon,
 } from 'lucide-react';
-import { Btn, Chip, chromeText, cn, ProgressRingSvg, useToast } from '@linearbits/sdk/ui';
+import {
+  Btn,
+  Chip,
+  chromeText,
+  cn,
+  EmptyStatePresentational,
+  ProgressRingSvg,
+  useToast,
+} from '@linearbits/sdk/ui';
 import { erpModulePath } from '@erp/erpPaths';
 import { ButtonLink } from '@erp/components/ButtonLink';
 import { LoadFailed as RefreshFailed } from '@erp/components/CommerceBlocks';
@@ -74,6 +82,7 @@ export default function WorkflowListPage() {
   const [pendingDelete, setPendingDelete] = useState<WorkflowSummary | null>(null);
   const [deleting, setDeleting] = useState(false);
   const [sharing, setSharing] = useState<WorkflowSummary | null>(null);
+  const mayCreate = can('workflows:create');
   const mayEdit = can('workflows:edit');
   const mayDelete = can('workflows:delete');
 
@@ -95,6 +104,7 @@ export default function WorkflowListPage() {
   const listRef = useRef<HTMLDivElement>(null);
   const searchRef = useRef<HTMLInputElement>(null);
   const narrowed = Boolean(query.trim()) || state !== 'all';
+  const firstVisit = !narrowed && !resource.error && resource.data?.length === 0;
   const showAll = () => {
     setQuery('');
     setState('all');
@@ -275,9 +285,6 @@ export default function WorkflowListPage() {
             onClick={resource.reload}
             updatedAt={resource.updatedAt}
           />
-          {can('workflows:create') && (
-            <NewButton noun="workflow" loading={creating} onClick={() => void create()} />
-          )}
         </>
       }
     >
@@ -346,33 +353,38 @@ export default function WorkflowListPage() {
             </>
           }
           end={
-            resource.data && (
-              <div className="inline-flex items-center gap-2">
-                {all.length > 0 && (
-                  <span
-                    title={`${counts.on} of ${all.length} workflows enabled`}
-                    className={cn(
-                      chromeText.xs,
-                      'hidden items-center gap-1 rounded-full border border-edge/70 bg-panel2/50 px-2 py-0.5 font-medium tabular-nums text-ink3 sm:inline-flex',
-                    )}
-                  >
-                    <ProgressRingSvg
-                      value={counts.on}
-                      max={all.length}
-                      size={15}
-                      strokeWidth={2}
-                      tone={counts.failing > 0 ? 'warn' : 'good'}
-                    />
-                    <span>
-                      {counts.on}/{all.length} on
+            <>
+              {resource.data && (
+                <div className="inline-flex items-center gap-2">
+                  {all.length > 0 && (
+                    <span
+                      title={`${counts.on} of ${all.length} workflows enabled`}
+                      className={cn(
+                        chromeText.xs,
+                        'hidden items-center gap-1 rounded-full border border-edge/70 bg-panel2/50 px-2 py-0.5 font-medium tabular-nums text-ink3 sm:inline-flex',
+                      )}
+                    >
+                      <ProgressRingSvg
+                        value={counts.on}
+                        max={all.length}
+                        size={15}
+                        strokeWidth={2}
+                        tone={counts.failing > 0 ? 'warn' : 'good'}
+                      />
+                      <span>
+                        {counts.on}/{all.length} on
+                      </span>
                     </span>
+                  )}
+                  <span role="status" className={cn(chromeText.xs, 'text-ink3 tabular-nums')}>
+                    {showingOf(rows.length, all.length, 'workflow')}
                   </span>
-                )}
-                <span role="status" className={cn(chromeText.xs, 'text-ink3 tabular-nums')}>
-                  {showingOf(rows.length, all.length, 'workflow')}
-                </span>
-              </div>
-            )
+                </div>
+              )}
+              {mayCreate && (
+                <NewButton noun="workflow" loading={creating} onClick={() => void create()} />
+              )}
+            </>
           }
         />
         {resource.error && !resource.data ? (
@@ -391,39 +403,50 @@ export default function WorkflowListPage() {
                 onRetry={resource.reload}
               />
             )}
-            <div className="erp-stacked-records">
-              <DataTable
-                label="Workflows"
-                columns={columns}
-                rows={rows}
-                rowKey={(row) => row.id}
-                loading={resource.loading}
-                failed={Boolean(resource.error)}
-                onRowActivate={(row) => open(row.id)}
-                activeKey={activeKey}
-                sort={sort || undefined}
-                onSort={(next) => setSort(isWorkflowSort(next) ? next : '')}
-                empty={
-                  narrowed
-                    ? noMatchesEmpty({
-                        query,
-                        onClear: showAll,
-                        ...(query.trim() ? {} : { title: 'No workflow matches this filter' }),
-                        hint: 'Try another name or state.',
-                      })
-                    : {
-                        illustration: 'empty-board' as const,
-                        title: 'No workflows yet',
-                        hint: 'Create one to send a notification, file a task, or call an API when something happens.',
-                        action: (
-                          <TextLink to={erpModulePath('workflow', 'templates')}>
-                            Start from a template
-                          </TextLink>
-                        ),
-                      }
-                }
-              />
-            </div>
+            {firstVisit ? (
+              <EmptyStatePresentational
+                icon={WorkflowIcon}
+                title={mayCreate ? 'Create your first workflow' : 'No workflows yet'}
+                description="A workflow sends a notification, files a task, or calls an API when something happens."
+              >
+                {mayCreate && (
+                  <NewButton
+                    noun="workflow"
+                    shortcut={false}
+                    loading={creating}
+                    onClick={() => void create()}
+                  />
+                )}
+                <TextLink to={erpModulePath('workflow', 'templates')}>
+                  Start from a template
+                </TextLink>
+              </EmptyStatePresentational>
+            ) : (
+              <div className="erp-stacked-records">
+                <DataTable
+                  label="Workflows"
+                  columns={columns}
+                  rows={rows}
+                  rowKey={(row) => row.id}
+                  loading={resource.loading}
+                  failed={Boolean(resource.error)}
+                  onRowActivate={(row) => open(row.id)}
+                  activeKey={activeKey}
+                  sort={sort || undefined}
+                  onSort={(next) => setSort(isWorkflowSort(next) ? next : '')}
+                  empty={
+                    narrowed
+                      ? noMatchesEmpty({
+                          query,
+                          onClear: showAll,
+                          ...(query.trim() ? {} : { title: 'No workflow matches this filter' }),
+                          hint: 'Try another name or state.',
+                        })
+                      : { icon: <WorkflowIcon />, title: 'No workflows to show' }
+                  }
+                />
+              </div>
+            )}
           </div>
         )}
       </ErpStack>

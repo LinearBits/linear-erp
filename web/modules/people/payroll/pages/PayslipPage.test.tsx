@@ -183,7 +183,7 @@ describe('PayslipPage', () => {
     render(page('?page=3'));
     expect(await screen.findByText('Rana Salem')).toBeTruthy();
     expect(screen.getByText('Page 2 of 2')).toBeTruthy();
-    expect(screen.queryByText('No payslips yet')).toBeNull();
+    expect(screen.queryByText('Run payroll to write the first payslips')).toBeNull();
   });
 
   it('shows the statement, the run it belongs to, and when it was read', () => {

@@ -120,13 +120,13 @@ describe('SupportDeskPage', () => {
 
   it('says there is nothing yet only when the desk is empty', () => {
     renderDesk();
-    expect(screen.getByText('No tickets yet')).toBeTruthy();
+    expect(screen.getByText('Create your first ticket')).toBeTruthy();
   });
 
   it('offers the queue of cases to someone who may not see tickets', () => {
     denied.add('tickets:view');
     renderDesk();
-    expect(screen.getByText('No cases yet')).toBeTruthy();
+    expect(screen.getByText('Create your first case')).toBeTruthy();
     expect(screen.getByRole('link', { name: 'Queue by priority' }).getAttribute('href')).toMatch(
       /\/queue\?kind=cases$/,
     );

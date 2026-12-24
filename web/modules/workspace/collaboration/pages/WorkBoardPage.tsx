@@ -12,7 +12,15 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 import { areBackendCodesEnabled } from '@linearbits/sdk';
-import { Btn, chromeText, cn, focusRing, INPUT_CLS, Notice } from '@linearbits/sdk/ui';
+import {
+  Btn,
+  chromeText,
+  cn,
+  EmptyStatePresentational,
+  focusRing,
+  INPUT_CLS,
+  Notice,
+} from '@linearbits/sdk/ui';
 import { erpModulePath } from '@erp/erpPaths';
 import { formatCount, formatPercent } from '@erp/kit/format';
 import { listEntities } from '@erp-platform/api/client';
@@ -20,7 +28,6 @@ import { useErpResource } from '@erp-platform/api/useErpResource';
 import { useErpBootstrap, useErpCan, useErpCurrency } from '@erp/hooks/useErpSession';
 import { useQueryParam, useQueryText } from '@erp/hooks/useQueryParam';
 import { useScreenPref, useViewMode } from '@erp/hooks/useScreenPref';
-import { ButtonLink } from '@erp/components/ButtonLink';
 import { KpiStripSkeleton, LoadFailed as RefreshFailed } from '@erp/components/CommerceBlocks';
 import { ErpPage } from '@erp/components/ErpPage';
 import { KpiRow, LoadFailed, SearchField } from '@erp/components/HubParts';
@@ -114,6 +121,9 @@ export default function WorkBoardPage() {
   const project = (projects.data?.items ?? []).find((p) => p.id === projectId);
   const loadingFirst = tasks.loading && !tasks.data;
   const failed = tasks.error !== null && !tasks.data;
+  const empty = !loadingFirst && !failed && all.length === 0;
+  const firstVisit = empty && !projectId;
+  const canCreate = can('tasks:create');
   const tasksHeading = useId();
   const projectSelect = useRef<HTMLSelectElement>(null);
   const newTask = `${erpModulePath('collaboration', 'tasks')}?new=1`;
@@ -122,6 +132,11 @@ export default function WorkBoardPage() {
     setQuery('');
     setPriority('all');
     setHideCompleted(false);
+  };
+
+  const showAllWork = () => {
+    projectSelect.current?.focus();
+    setProject(null);
   };
 
   const retryProjects = () => {
@@ -170,7 +185,7 @@ export default function WorkBoardPage() {
       description="The team's tasks by stage or by person. Drag a card, or use its Move menu, to change its stage or who holds it."
       actions={
         <>
-          {can('tasks:create') && <NewButton noun="task" to={newTask} />}
+          {canCreate && !firstVisit && <NewButton noun="task" to={newTask} />}
           <RefreshButton
             loading={tasks.loading}
             onClick={tasks.reload}
@@ -313,25 +328,25 @@ export default function WorkBoardPage() {
             />
           )}
 
-          {failed ? null : !loadingFirst && all.length === 0 ? (
+          {failed ? null : firstVisit ? (
+            <EmptyStatePresentational
+              icon={ListTodoIcon}
+              title={canCreate ? 'Add your first task' : 'No tasks yet'}
+              description="Tasks the team adds appear here by stage."
+            >
+              {canCreate && <NewButton noun="task" to={newTask} />}
+            </EmptyStatePresentational>
+          ) : empty ? (
             <ErpEmpty
               className="py-5"
               icon={<ListTodoIcon />}
-              title={
-                project
-                  ? `No tasks on ${text(project, 'name') || 'this project'} yet`
-                  : 'No tasks yet'
+              title={`No tasks on ${(project && text(project, 'name')) || 'this project'}`}
+              hint="Pick another project, or show all work."
+              action={
+                <Btn variant="ghost" onClick={showAllWork}>
+                  Show all work
+                </Btn>
               }
-              hint="Tasks the team adds appear here by stage."
-              {...(can('tasks:create')
-                ? {
-                    action: (
-                      <ButtonLink to={newTask} variant="primary">
-                        New task
-                      </ButtonLink>
-                    ),
-                  }
-                : {})}
             />
           ) : (
             <TaskBoard

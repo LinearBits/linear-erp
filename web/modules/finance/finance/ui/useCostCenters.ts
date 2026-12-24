@@ -13,6 +13,8 @@ const NONE: readonly CostCenterRef[] = [];
 export function useCostCenters(wanted = true): {
   readonly centers: readonly CostCenterRef[];
   readonly labelOf: (id: string) => string;
+  /** The list was read: no centers then means the company has none. */
+  readonly known: boolean;
 } {
   const can = useErpCan();
   const read = useErpResource<EntityPage>(
@@ -28,6 +30,10 @@ export function useCostCenters(wanted = true): {
   return useMemo(() => {
     const centers = read.data ? costCenterRefs(read.data.items) : NONE;
     const names = new Map(centers.map((c) => [c.id, c.name]));
-    return { centers, labelOf: (id) => names.get(id) ?? (id ? 'Unknown cost center' : '') };
+    return {
+      centers,
+      labelOf: (id) => names.get(id) ?? (id ? 'Unknown cost center' : ''),
+      known: read.data !== undefined,
+    };
   }, [read.data]);
 }

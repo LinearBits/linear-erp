@@ -133,7 +133,6 @@ export default function PrivacyPage() {
           >
             Rules
           </Btn>
-          {canCreate && <NewButton noun="request" onClick={() => setAdding(true)} />}
         </>
       }
     >
@@ -150,11 +149,14 @@ export default function PrivacyPage() {
             />
           }
           end={
-            <p className={cn(chromeText.xs, 'erp-num text-ink3')} aria-live="polite">
-              {list.data
-                ? `${showingOf(rows.length, total, 'request')}${overdue > 0 ? ` · ${formatCount(overdue)} overdue` : ''}`
-                : ''}
-            </p>
+            <>
+              <p className={cn(chromeText.xs, 'erp-num text-ink3')} aria-live="polite">
+                {list.data
+                  ? `${showingOf(rows.length, total, 'request')}${overdue > 0 ? ` · ${formatCount(overdue)} overdue` : ''}`
+                  : ''}
+              </p>
+              {canCreate && <NewButton noun="request" onClick={() => setAdding(true)} />}
+            </>
           }
         />
         {list.error && (

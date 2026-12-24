@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
-import { FilePlus2Icon, KanbanSquareIcon, ScrollTextIcon, Table2Icon } from 'lucide-react';
-import { EmptyState, useToast } from '@linearbits/sdk/ui';
+import { KanbanSquareIcon, ScrollTextIcon, Table2Icon } from 'lucide-react';
+import { EmptyStatePresentational, useToast } from '@linearbits/sdk/ui';
 import { erpModulePath } from '@erp/erpPaths';
 import { localIsoDay } from '@erp/kit/days';
 import type { ErpEntityAction, ErpRecord } from '@erp/kit/entity';
@@ -164,6 +164,7 @@ export default function PipelinePage() {
     m && m.currencies.length > 1 ? `Across ${formatList(m.currencies)}` : undefined;
   const loading = board.loading && !board.data;
   const onBoard = Object.values(counts).reduce((sum, n) => sum + n, 0);
+  const mayCompose = can('quotations:create');
 
   return (
     <ErpPage
@@ -181,9 +182,7 @@ export default function PipelinePage() {
             }}
             updatedAt={[board.updatedAt, metrics.updatedAt]}
           />
-          {can('quotations:create') && (
-            <NewButton noun="document" to={erpModulePath('sales', 'compose')} />
-          )}
+          {mayCompose && <NewButton noun="document" to={erpModulePath('sales', 'compose')} />}
         </>
       }
     >
@@ -339,32 +338,35 @@ export default function PipelinePage() {
           />
         )}
         {!loading && !board.error && items.length === 0 && onBoard === 0 && (
-          <EmptyState
-            icon={<ScrollTextIcon />}
-            title={kind === 'quotations' ? 'No quotations yet' : 'No sales orders yet'}
-            hint={
-              kind === 'quotations'
-                ? 'Quotations written in the ERP document editor appear here by stage.'
-                : 'Converting an accepted quotation creates one.'
+          <EmptyStatePresentational
+            icon={ScrollTextIcon}
+            title={
+              kind === 'orders'
+                ? 'No sales orders yet'
+                : mayCompose
+                  ? 'Write your first quotation'
+                  : 'No quotations yet'
             }
-            action={
-              kind === 'quotations' ? (
-                can('quotations:create') ? (
-                  <ButtonLink
-                    to={erpModulePath('sales', 'compose')}
-                    variant="primary"
-                    icon={<FilePlus2Icon className="size-3.5" />}
-                  >
-                    New document
-                  </ButtonLink>
-                ) : undefined
-              ) : (
-                <ButtonLink to={`${erpModulePath('sales', 'quotations')}?status=accepted`}>
-                  Accepted quotations
-                </ButtonLink>
+            description={
+              kind === 'orders'
+                ? 'Converting an accepted quotation creates one.'
+                : 'Quotations written in the ERP document editor appear here by stage.'
+            }
+          >
+            {kind === 'orders' ? (
+              <ButtonLink to={`${erpModulePath('sales', 'quotations')}?status=accepted`}>
+                Accepted quotations
+              </ButtonLink>
+            ) : (
+              mayCompose && (
+                <NewButton
+                  noun="document"
+                  to={erpModulePath('sales', 'compose')}
+                  shortcut={false}
+                />
               )
-            }
-          />
+            )}
+          </EmptyStatePresentational>
         )}
       </ErpStack>
 

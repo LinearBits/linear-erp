@@ -125,7 +125,7 @@ describe('CouponUsagePage', () => {
 
   it('offers a way out when the filters hide every code, and keeps them in the URL', () => {
     renderPage('/erp/sales/coupon-usage?show=scheduled');
-    expect(screen.queryByText('No coupons yet')).toBeNull();
+    expect(screen.queryByText('Add your first coupon')).toBeNull();
     expect(screen.getByText('No coupons in this state')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Clear filters' }));
     expect(screen.getByTestId('location').textContent).toBe('/erp/sales/coupon-usage');

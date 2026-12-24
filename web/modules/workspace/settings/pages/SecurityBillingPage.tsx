@@ -5,7 +5,9 @@ import {
   chromeText,
   cn,
   EmptyState,
-  Field,
+  FormCard,
+  FormCardContent,
+  FormCardFooter,
   Notice,
   Skeleton,
   TextArea,
@@ -29,6 +31,7 @@ import { SettingsSectionNav } from '../components/BusinessSettingsLayout';
 import { loadBillingOverview } from '../data';
 import { errorText } from '../lib/common';
 import { useFocusKeeper, useSettingsDraft } from '../components/settingsForm';
+import { SettingRow, SETTINGS_COLUMN } from '../components/SettingRows';
 import { useSettingsDraftGuard } from '../components/useSettingsDraftGuard';
 
 const SECTIONS = [
@@ -105,11 +108,18 @@ export default function SecurityBillingPage() {
     () => allowlistDraft(unwrapData<TenantIpAllowlistSettings | undefined>(allowlist.data)),
     [allowlist.data],
   );
-  const { draft: ip, dirty: ipDirty, setDraft: setIp, markSaved } = useSettingsDraft(savedIp);
+  const {
+    draft: ip,
+    dirty: ipDirty,
+    setDraft: setIp,
+    discard: discardIp,
+    markSaved,
+  } = useSettingsDraft(savedIp);
   const [savingIp, setSavingIp] = useState(false);
   const [billingBusy, setBillingBusy] = useState<string | null>(null);
   const holdFocus = useFocusKeeper(ipForm, savingIp);
   const prompt = useSettingsDraftGuard(ipDirty);
+  const ipFailed = Boolean(allowlist.error) && allowlist.data === undefined;
   const loadingIp = allowlist.loading && !allowlist.data && !allowlist.error;
   const ipLocked = allowlist.data === undefined || savingIp || !owner;
 
@@ -201,11 +211,11 @@ export default function SecurityBillingPage() {
         <ErpSection
           title="IP allowlist"
           domId="ip-allowlist"
-          className="scroll-mt-6"
+          className={cn(SETTINGS_COLUMN, 'scroll-mt-6')}
           landmark
-          padded
+          padded={ipFailed}
         >
-          {allowlist.error && allowlist.data === undefined ? (
+          {ipFailed ? (
             <LoadFailed
               bare
               title="Could not load the IP allowlist"
@@ -213,77 +223,87 @@ export default function SecurityBillingPage() {
               onRetry={allowlist.reload}
             />
           ) : (
-            <ErpStack
-              as="form"
-              tight
-              ref={ipForm}
-              tabIndex={-1}
-              onSubmit={(e) => void handleSaveIp(e)}
-              aria-busy={loadingIp || undefined}
-              className="outline-none"
-            >
-              {!owner && (
-                <p className={cn(chromeText.xs, 'text-ink3')}>
-                  Only the workspace owner changes the allowlist.
-                </p>
-              )}
-              {allowlist.error && (
-                <Notice
-                  badge="Notice"
-                  badgeTone="default"
-                  title="IP allowlist status"
-                  description={allowlist.error}
-                />
-              )}
-              <ErpSwitch
-                label="Enforce IP allowlist on web sessions"
-                checked={ip.web}
-                disabled={ipLocked}
-                onChange={(web) => setIp((d) => ({ ...d, web }))}
-              />
-              <ErpSwitch
-                label="Enforce IP allowlist on API & integration keys"
-                checked={ip.api}
-                disabled={ipLocked}
-                onChange={(api) => setIp((d) => ({ ...d, api }))}
-              />
-              <Field
-                label="Allowed CIDRs (one per line)"
-                hint="An address range per line, like 203.0.113.0/24 or 198.51.100.42/32."
-                dense
+            <FormCard className="rounded-none rounded-b-[var(--erp-section-radius)] border-0 bg-transparent">
+              <form
+                ref={ipForm}
+                tabIndex={-1}
+                onSubmit={(e) => void handleSaveIp(e)}
+                aria-busy={loadingIp || undefined}
+                className="outline-none"
               >
-                <TextArea
-                  rows={5}
-                  disabled={ipLocked}
-                  value={ip.cidrs}
-                  onChange={(e) => {
-                    const cidrs = e.target.value;
-                    setIp((d) => ({ ...d, cidrs }));
-                  }}
-                  placeholder={'203.0.113.0/24\n198.51.100.42/32'}
-                  autoComplete="off"
-                  spellCheck={false}
-                  className="font-mono text-xs"
-                />
-              </Field>
-              <div>
-                <Btn
-                  type="submit"
-                  variant="primary"
-                  disabled={allowlist.data === undefined || !tenantId || !owner}
-                  loading={savingIp}
+                {allowlist.error && (
+                  <Notice
+                    className="m-3"
+                    badge="Notice"
+                    badgeTone="default"
+                    title="IP allowlist status"
+                    description={allowlist.error}
+                  />
+                )}
+                <FormCardContent>
+                  <ErpSwitch
+                    className="settings-row"
+                    label="Enforce IP allowlist on web sessions"
+                    checked={ip.web}
+                    disabled={ipLocked}
+                    onChange={(web) => setIp((d) => ({ ...d, web }))}
+                  />
+                  <ErpSwitch
+                    className="settings-row"
+                    label="Enforce IP allowlist on API & integration keys"
+                    checked={ip.api}
+                    disabled={ipLocked}
+                    onChange={(api) => setIp((d) => ({ ...d, api }))}
+                  />
+                  <SettingRow
+                    label="Allowed CIDRs (one per line)"
+                    hint="An address range per line, like 203.0.113.0/24 or 198.51.100.42/32."
+                  >
+                    {(id) => (
+                      <TextArea
+                        id={id}
+                        rows={5}
+                        disabled={ipLocked}
+                        value={ip.cidrs}
+                        onChange={(e) => {
+                          const cidrs = e.target.value;
+                          setIp((d) => ({ ...d, cidrs }));
+                        }}
+                        placeholder={'203.0.113.0/24\n198.51.100.42/32'}
+                        autoComplete="off"
+                        spellCheck={false}
+                        className="font-mono text-xs"
+                      />
+                    )}
+                  </SettingRow>
+                </FormCardContent>
+                <FormCardFooter
+                  dirty={ipDirty}
+                  hint={owner ? undefined : 'Only the workspace owner changes the allowlist.'}
                 >
-                  Save allowlist
-                </Btn>
-              </div>
-            </ErpStack>
+                  {ipDirty && (
+                    <Btn variant="quiet" disabled={savingIp} onClick={discardIp}>
+                      Cancel
+                    </Btn>
+                  )}
+                  <Btn
+                    type="submit"
+                    variant="primary"
+                    disabled={!ipDirty || allowlist.data === undefined || !tenantId || !owner}
+                    loading={savingIp}
+                  >
+                    Save allowlist
+                  </Btn>
+                </FormCardFooter>
+              </form>
+            </FormCard>
           )}
         </ErpSection>
 
         <ErpSection
           title="Subscription & plans"
           domId="subscription-plans"
-          className="scroll-mt-6"
+          className={cn(SETTINGS_COLUMN, 'scroll-mt-6')}
           count={billing.data ? plans.length : undefined}
           landmark
           padded

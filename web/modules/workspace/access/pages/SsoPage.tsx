@@ -89,6 +89,7 @@ function WorkspaceSsoPage() {
               title="Identity provider"
               icon={FingerprintIcon}
               description="An OpenID Connect provider: its issuer, client and the email domains it may sign in."
+              rows={Boolean(s)}
             >
               {!s ? (
                 <div

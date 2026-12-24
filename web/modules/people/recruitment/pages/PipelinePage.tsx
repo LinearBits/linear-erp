@@ -1,12 +1,12 @@
 import { useDeferredValue, useMemo, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
 import { KanbanSquareIcon, MonitorPlayIcon } from 'lucide-react';
 import {
   Btn,
   chromeText,
   cn,
   EmptyState,
-  focusRing,
+  EmptyStatePresentational,
   INPUT_CLS,
   useToast,
 } from '@linearbits/sdk/ui';
@@ -18,6 +18,7 @@ import { useQueryParam, useQueryText } from '@erp/hooks/useQueryParam';
 import { useScreenPref } from '@erp/hooks/useScreenPref';
 import { ErpBoard, type ErpBoardColumn } from '@erp/components/ErpBoard';
 import { ErpPage } from '@erp/components/ErpPage';
+import { NewButton } from '@erp/components/NewButton';
 import { ErpStack, ErpSwitch, ErpToolbar } from '@erp/components/PageKit';
 import { RefreshButton } from '@erp/components/RefreshButton';
 import { Segments } from '@erp/components/Segments';
@@ -258,6 +259,14 @@ export default function PipelinePage() {
             error={apps.error}
             onRetry={apps.reload}
           />
+        ) : apps.data && cards.length === 0 && !filtered && view === 'all' ? (
+          <EmptyStatePresentational
+            icon={KanbanSquareIcon}
+            title={canCreate ? 'Add your first application' : 'No applications yet'}
+            description="Each candidate is a card here, moved from stage to stage; new applications land in Applied."
+          >
+            {canCreate && <NewButton noun="application" to={newRecordLink('applications')} />}
+          </EmptyStatePresentational>
         ) : apps.data && cards.length === 0 ? (
           <div className="rounded-[var(--radius)] border border-edge bg-panel">
             {filtered ? (
@@ -272,25 +281,12 @@ export default function PipelinePage() {
             ) : (
               <EmptyState
                 icon={<KanbanSquareIcon />}
-                title={view === 'open' ? 'No active candidates' : 'No applications yet'}
+                title="No active candidates"
                 hint="New applications land in Applied."
                 action={
-                  view === 'open' ? (
-                    <Btn variant="ghost" onClick={() => setView('all', { push: true })}>
-                      Include past decisions
-                    </Btn>
-                  ) : canCreate ? (
-                    <Link
-                      to={newRecordLink('applications')}
-                      className={cn(
-                        chromeText.sm,
-                        focusRing,
-                        'font-medium text-[var(--eh-ink)] hover:underline',
-                      )}
-                    >
-                      Add an application
-                    </Link>
-                  ) : undefined
+                  <Btn variant="ghost" onClick={() => setView('all', { push: true })}>
+                    Include past decisions
+                  </Btn>
                 }
               />
             )}

@@ -1,7 +1,7 @@
 import { useCallback, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { ActivityIcon } from 'lucide-react';
-import { chromeText, cn, INPUT_CLS, Pager } from '@linearbits/sdk/ui';
+import { chromeText, cn, EmptyStatePresentational, INPUT_CLS, Pager } from '@linearbits/sdk/ui';
 import { erpModulePath } from '@erp/erpPaths';
 import { LoadFailed as RefreshFailed } from '@erp/components/CommerceBlocks';
 import { DataTable, type DataTableColumn } from '@erp/components/DataTable';
@@ -15,6 +15,7 @@ import { RefreshButton } from '@erp/components/RefreshButton';
 import { ScrollFade } from '@erp/components/ScrollFade';
 import { Segments } from '@erp/components/Segments';
 import { useErpResource } from '@erp-platform/api/useErpResource';
+import { useErpCan } from '@erp/hooks/useErpSession';
 import { useQueryParam } from '@erp/hooks/useQueryParam';
 import { formatDuration, runDurationMs } from '../lib/runTimeline';
 import {
@@ -43,6 +44,7 @@ const PUSH = { push: true } as const;
 /** `/erp/workflow/executions`: every run of the workspace's workflows, newest first. */
 export default function RunsPage() {
   const navigate = useNavigate();
+  const mayTurnOn = useErpCan()('workflows:edit');
   const [status, setStatus] = useQueryParam<RunStatusTab>('status', '', { allowed: STATUSES });
   const [workflowId, setWorkflowId] = useQueryParam('workflow', '');
   const [test, setTest] = useQueryParam('test', '', { allowed: ON });
@@ -123,6 +125,7 @@ export default function RunsPage() {
   ];
 
   const filtered = Boolean(status || workflowId);
+  const firstVisit = !filtered && !resource.error && resource.data?.total === 0;
   const count = resource.data ? runCountLabel(resource.data.total) : '';
   const pageCount = resource.data ? runPageCount(resource.data) : 1;
   const filteredName = workflowId ? names.get(workflowId) : undefined;
@@ -237,34 +240,37 @@ export default function RunsPage() {
               <LogsBarChart data={volumeBuckets} title="Run volume (this page)" />
             )}
             <LoadingOpacity loading={resource.loading && runs.length > 0}>
-              <div className="erp-stacked-records">
-                <DataTable
-                  label="Workflow runs"
-                  columns={columns}
-                  rows={runs}
-                  rowKey={(run) => run.id}
-                  loading={resource.loading && runs.length === 0}
-                  failed={Boolean(resource.error)}
-                  onRowActivate={openRun}
-                  activeKey={activeKey}
-                  empty={
-                    filtered
-                      ? noMatchesEmpty({
-                          title: 'No run matches these filters',
-                          hint: 'Try another status or workflow.',
-                          onClear: clearFilters,
-                        })
-                      : {
-                          icon: <ActivityIcon />,
-                          title: 'No runs yet',
-                          hint: `A run appears here each time a workflow that is on starts: by hand, on a schedule, on an ERP event, or from a webhook.${includeTest ? '' : ' Test runs show with Include test runs.'}`,
-                          action: (
-                            <TextLink to={erpModulePath('workflow')}>Go to workflows</TextLink>
-                          ),
-                        }
-                  }
-                />
-              </div>
+              {firstVisit ? (
+                <EmptyStatePresentational
+                  icon={ActivityIcon}
+                  title={mayTurnOn ? 'Turn on a workflow to see its runs' : 'No runs yet'}
+                  description={`A run appears here each time a workflow that is on starts: by hand, on a schedule, on an ERP event, or from a webhook.${includeTest ? '' : ' Test runs show with Include test runs.'}`}
+                >
+                  <TextLink to={erpModulePath('workflow')}>Go to workflows</TextLink>
+                </EmptyStatePresentational>
+              ) : (
+                <div className="erp-stacked-records">
+                  <DataTable
+                    label="Workflow runs"
+                    columns={columns}
+                    rows={runs}
+                    rowKey={(run) => run.id}
+                    loading={resource.loading && runs.length === 0}
+                    failed={Boolean(resource.error)}
+                    onRowActivate={openRun}
+                    activeKey={activeKey}
+                    empty={
+                      filtered
+                        ? noMatchesEmpty({
+                            title: 'No run matches these filters',
+                            hint: 'Try another status or workflow.',
+                            onClear: clearFilters,
+                          })
+                        : { icon: <ActivityIcon />, title: 'No runs on this page' }
+                    }
+                  />
+                </div>
+              )}
             </LoadingOpacity>
           </>
         )}

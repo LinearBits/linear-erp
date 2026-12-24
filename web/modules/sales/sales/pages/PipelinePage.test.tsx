@@ -71,7 +71,7 @@ describe('PipelinePage', () => {
     expect(alert.textContent).toContain('Could not load the pipeline.');
     expect(alert.textContent).toContain('Server unavailable');
     expect(screen.queryByRole('list', { name: 'Quotations by stage' })).toBeNull();
-    expect(screen.queryByText('No quotations yet')).toBeNull();
+    expect(screen.queryByText('Write your first quotation')).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
     expect(mocks.reload).toHaveBeenCalledOnce();
   });
@@ -82,7 +82,7 @@ describe('PipelinePage', () => {
       { stage: 'rejected', items: [{ id: 'q-9', status: 'rejected' }], total: 1 },
     ];
     renderPage();
-    expect(screen.queryByText('No quotations yet')).toBeNull();
+    expect(screen.queryByText('Write your first quotation')).toBeNull();
     expect(screen.getByText('No open quotations')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Show all stages' }));
     expect(screen.getByTestId('search').textContent).toBe('?closed=1');
@@ -92,7 +92,7 @@ describe('PipelinePage', () => {
   it('invites a first document when no stage holds anything', () => {
     mocks.board.data = [{ stage: 'sent', items: [], total: 0 }];
     renderPage();
-    expect(screen.getByText('No quotations yet')).toBeTruthy();
+    expect(screen.getByText('Write your first quotation')).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Show all stages' })).toBeNull();
   });
 

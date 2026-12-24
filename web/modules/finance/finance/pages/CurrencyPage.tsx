@@ -1,13 +1,12 @@
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { CoinsIcon, PlusIcon } from 'lucide-react';
-import { Btn, Chip, chromeText, cn, EmptyState, focusRing } from '@linearbits/sdk/ui';
+import { Btn, Chip, chromeText, cn, EmptyStatePresentational, focusRing } from '@linearbits/sdk/ui';
 import { dayMediumLabel, localIsoDay } from '@erp/kit/days';
 import { countOf, formatChange } from '@erp/kit/format';
 import { listEntities, type EntityPage } from '@erp-platform/api/client';
 import { useErpResource } from '@erp-platform/api/useErpResource';
 import { useErpCan, useErpCurrency } from '@erp/hooks/useErpSession';
-import { ButtonLink } from '@erp/components/ButtonLink';
 import { ErpPage } from '@erp/components/ErpPage';
 import { LoadFailed } from '@erp/components/HubParts';
 import { NewButton } from '@erp/components/NewButton';
@@ -191,23 +190,29 @@ export default function CurrencyPage() {
               {list.loading && !list.data ? (
                 <PanelSkeleton label="Loading the exchange rates" lines={4} />
               ) : pairs.length === 0 ? (
-                <EmptyState
-                  className="py-8"
-                  icon={<CoinsIcon />}
-                  title="No exchange rates yet"
-                  hint="Add a rate before posting an invoice or bill in a foreign currency."
-                  action={
-                    can('exchangerate:create') ? (
-                      <ButtonLink
-                        size="sm"
-                        variant="primary"
+                <div className="p-[var(--erp-panel-pad,0.75rem)]">
+                  <EmptyStatePresentational
+                    icon={CoinsIcon}
+                    title={
+                      can('exchangerate:create')
+                        ? 'Add your first exchange rate'
+                        : 'No exchange rates yet'
+                    }
+                    description={
+                      can('exchangerate:create')
+                        ? 'Add a rate before posting an invoice or bill in a foreign currency.'
+                        : 'Each currency pair shows here with its latest rate once one is added.'
+                    }
+                  >
+                    {can('exchangerate:create') && (
+                      <NewButton
+                        noun="rate"
                         to={financePath('exchange-rates', { new: '1' })}
-                      >
-                        New rate
-                      </ButtonLink>
-                    ) : undefined
-                  }
-                />
+                        shortcut={false}
+                      />
+                    )}
+                  </EmptyStatePresentational>
+                </div>
               ) : (
                 <div className="overflow-x-auto">
                   <table aria-label="Currency pairs" className="w-full min-w-[34rem]">
