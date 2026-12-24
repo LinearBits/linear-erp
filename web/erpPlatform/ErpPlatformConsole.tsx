@@ -196,6 +196,7 @@ export function ErpPlatformConsole({
         )}
         {tab === 'tenants' && (
           <PlatformTenantsTab
+            onDraftGuard={onDraftGuard}
             onInspect={(scope, next) => {
               setTenant(scope);
               setTab(next);
@@ -211,7 +212,7 @@ export function ErpPlatformConsole({
             onOpenAccessGrants={onOpenAccessGrants}
           />
         )}
-        {tab === 'billing' && <PlatformBillingTab />}
+        {tab === 'billing' && <PlatformBillingTab onDraftGuard={onDraftGuard} />}
         {tab === 'flags' && <PlatformFeatureFlagsTab onDraftGuard={onDraftGuard} />}
         {tab === 'logs' && <PlatformLogsTab key={tenant?.id} tenantId={tenant?.id} />}
         {tab === 'governance' && <PlatformGovernanceTab />}

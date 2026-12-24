@@ -20,6 +20,7 @@ import { usePlatformRead } from './usePlatformRead';
 import { PlanLimitFields } from './PlanLimitFields';
 import { PlatformCollection } from './PlatformCollection';
 import { PlatformReadNotice } from './PlatformResults';
+import { usePlatformDraft, type RegisterPlatformDraft } from './usePlatformDraft';
 import { Sheet } from '@linearbits/sdk/ui';
 
 function money(cents: number, currency: string): string {
@@ -41,7 +42,24 @@ const EMPTY_PLAN: PlatformPlan = {
   display_order: 0,
 };
 
-export function PlatformBillingTab() {
+interface PlanDraft {
+  readonly plan: PlatformPlan;
+  readonly original: PlatformPlan;
+  readonly isNew: boolean;
+}
+
+const modulesOf = (plan: PlatformPlan) => (plan.included_modules ?? []).join(', ');
+
+function planChanged({ plan, original }: PlanDraft): boolean {
+  const keys = Object.keys({ ...original, ...plan }) as (keyof PlatformPlan)[];
+  return keys.some((key) => (plan[key] ?? '') !== (original[key] ?? ''));
+}
+
+export function PlatformBillingTab({
+  onDraftGuard,
+}: {
+  readonly onDraftGuard?: RegisterPlatformDraft | undefined;
+} = {}) {
   const toast = useToast();
   const canManage = useErpPlatformCanManage();
   const isOwner = useErpPlatformIsOwner();
@@ -49,7 +67,7 @@ export function PlatformBillingTab() {
   const plans = usePlatformRead('platform:plans', fetchPlatformPlans);
   const tenants = usePlatformRead('platform:tenants', fetchPlatformTenantSummaries);
 
-  const [draft, setEditing] = useState<{ plan: PlatformPlan; isNew: boolean } | null>(null);
+  const [draft, setEditing] = useState<PlanDraft | null>(null);
   const [modulesText, setModulesText] = useState('');
   const [saving, setSaving] = useState(false);
 
@@ -57,6 +75,18 @@ export function PlatformBillingTab() {
     draft && (draft.isNew ? canEdit : plans.data?.some((plan) => plan.code === draft.plan.code))
       ? draft
       : null;
+  const dirty =
+    canEdit &&
+    editing !== null &&
+    (planChanged(editing) || modulesText !== modulesOf(editing.original));
+  const { guard, prompt } = usePlatformDraft(
+    dirty,
+    onDraftGuard,
+    'Closing discards your changes to this plan.',
+  );
+  const closeEditor = () => {
+    if (!saving) guard(() => setEditing(null));
+  };
   useEffect(() => {
     if (draft && !editing) {
       setEditing(null);
@@ -73,8 +103,8 @@ export function PlatformBillingTab() {
   }
 
   const openEditor = (plan: PlatformPlan, isNew: boolean) => {
-    setEditing({ plan: { ...plan }, isNew });
-    setModulesText((plan.included_modules ?? []).join(', '));
+    setEditing({ plan, original: plan, isNew });
+    setModulesText(modulesOf(plan));
   };
 
   const handleSave = async (e: FormEvent) => {
@@ -226,7 +256,7 @@ export function PlatformBillingTab() {
 
       <Sheet
         open={editing !== null}
-        onClose={() => setEditing(null)}
+        onClose={closeEditor}
         title={
           editing?.isNew
             ? 'Create Billing Plan'
@@ -396,7 +426,7 @@ export function PlatformBillingTab() {
               </label>
             </fieldset>
             <div className="flex justify-end gap-2 pt-2">
-              <Btn type="button" variant="ghost" onClick={() => setEditing(null)}>
+              <Btn type="button" variant="ghost" onClick={closeEditor} disabled={saving}>
                 {canEdit ? 'Cancel' : 'Close plan'}
               </Btn>
               <Btn
@@ -410,6 +440,7 @@ export function PlatformBillingTab() {
           </form>
         )}
       </Sheet>
+      {prompt}
     </div>
   );
 }

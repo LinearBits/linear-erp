@@ -40,6 +40,7 @@ import { Sheet } from '@linearbits/sdk/ui';
 import { StatTile } from './ui';
 import { PlatformDeletedWorkspaces } from './PlatformDeletedWorkspaces';
 import { ProvisionTenantSheet } from './ProvisionTenantSheet';
+import type { RegisterPlatformDraft } from './usePlatformDraft';
 import type { TenantFilter } from './PlatformTenantFilter';
 
 type StatusFilter = 'all' | 'active' | 'suspended';
@@ -64,8 +65,10 @@ function isTenantActive(t: PlatformTenantSummary): boolean {
 
 export function PlatformTenantsTab({
   onInspect,
+  onDraftGuard,
 }: {
   onInspect?: (tenant: TenantFilter, tab: 'users' | 'logs' | 'plugins') => void;
+  onDraftGuard?: RegisterPlatformDraft | undefined;
 } = {}) {
   const toast = useToast();
   const canManage = useErpPlatformCanManage();
@@ -566,7 +569,11 @@ export function PlatformTenantsTab({
         )}
       </Sheet>
 
-      <ProvisionTenantSheet open={provisionOpen} onClose={() => setProvisionOpen(false)} />
+      <ProvisionTenantSheet
+        open={provisionOpen}
+        onClose={() => setProvisionOpen(false)}
+        onDraftGuard={onDraftGuard}
+      />
     </div>
   );
 }

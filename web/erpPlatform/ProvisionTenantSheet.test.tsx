@@ -1,7 +1,7 @@
 /**
  * @vitest-environment happy-dom
  */
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 const provisionNewTenant = vi.fn(async (_payload: unknown) => ({ tenant_id: 't-new' }));
@@ -38,5 +38,31 @@ describe('ProvisionTenantSheet', () => {
     expect(provisionNewTenant).toHaveBeenCalledWith(
       expect.objectContaining({ store_name: 'Spice House', owner_email: 'owner@example.com' }),
     );
+  });
+
+  it('asks before discarding what was typed, then starts empty', () => {
+    const onClose = vi.fn();
+    render(<ProvisionTenantSheet open onClose={onClose} />);
+    const name = () => screen.getByPlaceholderText(/spice house market/i);
+    const cancel = () =>
+      fireEvent.click(
+        within(screen.getByRole('dialog', { name: 'Provision new tenant workspace' })).getByRole(
+          'button',
+          { name: 'Cancel' },
+        ),
+      );
+    const ask = () => within(screen.getByRole('alertdialog', { name: 'Discard changes?' }));
+    fireEvent.change(name(), { target: { value: 'Spice House' } });
+    cancel();
+    fireEvent.click(ask().getByRole('button', { name: 'Cancel' }));
+    expect(onClose).not.toHaveBeenCalled();
+    expect(name()).toHaveProperty('value', 'Spice House');
+
+    cancel();
+    fireEvent.click(ask().getByRole('button', { name: 'Discard changes' }));
+    expect(onClose).toHaveBeenCalledTimes(1);
+    expect(name()).toHaveProperty('value', '');
+    cancel();
+    expect(onClose).toHaveBeenCalledTimes(2);
   });
 });

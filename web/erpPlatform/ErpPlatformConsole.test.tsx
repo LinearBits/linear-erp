@@ -652,6 +652,34 @@ describe('Billing plan access', () => {
     fireEvent.change(dialog.getByDisplayValue('USD'), { target: { value: 'E' } });
     expect(overview.getAllByText('—')).toHaveLength(3);
   });
+
+  it('keeps an edited plan until discarding is confirmed, and closes an untouched one at once', () => {
+    reads.set('platform:plans', { data: [plan] });
+    render(<ErpPlatformConsole tab="billing" canManage isOwner />);
+    const open = () => fireEvent.click(screen.getByRole('button', { name: 'Edit Growth' }));
+    const editor = () => within(screen.getByRole('dialog', { name: 'Edit Plan · pro' }));
+    const cancel = () => fireEvent.click(editor().getByRole('button', { name: 'Cancel' }));
+    const ask = () => within(screen.getByRole('alertdialog', { name: 'Discard changes?' }));
+    open();
+    cancel();
+    expect(screen.queryByRole('dialog')).toBeNull();
+
+    open();
+    fireEvent.change(editor().getByDisplayValue('inventory, crm'), {
+      target: { value: 'inventory' },
+    });
+    cancel();
+    fireEvent.click(ask().getByRole('button', { name: 'Cancel' }));
+    fireEvent.change(editor().getByDisplayValue('inventory'), {
+      target: { value: 'inventory, crm' },
+    });
+    fireEvent.change(editor().getByDisplayValue('Growth'), { target: { value: 'Scale' } });
+    cancel();
+    fireEvent.click(ask().getByRole('button', { name: 'Discard changes' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    open();
+    expect(editor().getByDisplayValue('Growth')).toBeTruthy();
+  });
 });
 
 describe('Template registries', () => {

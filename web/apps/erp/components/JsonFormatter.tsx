@@ -7,7 +7,7 @@ import { CopyButton } from './CopyButton';
 export function NullValue({ className }: { readonly className?: string | undefined }) {
   return (
     <span
-      className={cn('cursor-help font-mono text-[11px] text-ink3/75 italic', className)}
+      className={cn('cursor-help font-mono text-[11px] text-ink3 italic', className)}
       title="NULL — no value is stored for this field"
       aria-label="Null value"
     >
@@ -20,7 +20,7 @@ export function NullValue({ className }: { readonly className?: string | undefin
 export function EmptyValue({ className }: { readonly className?: string | undefined }) {
   return (
     <span
-      className={cn('cursor-help font-mono text-[11px] text-ink3/65 italic', className)}
+      className={cn('cursor-help font-mono text-[11px] text-ink3 italic', className)}
       title="Empty string — this field exists with zero characters"
       aria-label="Empty string"
     >
