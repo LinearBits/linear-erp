@@ -223,12 +223,12 @@ func TestServices_AssignUserRoleAddsToTheRolesHeld(t *testing.T) {
 	}
 	repo.data["UserRole"] = map[string]map[string]any{
 		"assignment-1": {
-			"id":        "assignment-1",
-			"member_id": "u1",
-			"tenant_id": "t1",
-			"company_id":   "c1",
-			"role_type":    "cashier",
-			"is_active":    true,
+			"id":         "assignment-1",
+			"member_id":  "u1",
+			"tenant_id":  "t1",
+			"company_id": "c1",
+			"role_type":  "cashier",
+			"is_active":  true,
 		},
 	}
 	svc := NewServices(testDeps(repo, userRepo, nil), userRepo)

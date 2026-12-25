@@ -243,7 +243,7 @@ func (db *filledDatabase) fill(t *testing.T, ctx context.Context, tenantID strin
 			list := strings.Join(columns, ", ")
 			_, err = conn.Exec(ctx, fmt.Sprintf(`INSERT INTO %[1]s (%[2]s) SELECT %[2]s FROM jsonb_populate_record(NULL::%[1]s, $1::jsonb)`, pgx.Identifier(strings.Split(table, ".")).Sanitize(), list), string(raw))
 			// Some tables hold one row for the whole workspace.
-			if err != nil && !(k > 0 && pgerr.IsUniqueViolation(err)) {
+			if err != nil && (k == 0 || !pgerr.IsUniqueViolation(err)) {
 				t.Errorf("fill %s: %v", table, err)
 			}
 		}

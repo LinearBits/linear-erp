@@ -4,6 +4,7 @@ import (
 	"slices"
 
 	"github.com/LinearBits/linear-bits/shared/erpcontract"
+
 	"github.com/LinearBits/linear-erp/internal/modules/dashboard"
 	"github.com/LinearBits/linear-erp/internal/modules/workflow"
 )
@@ -64,12 +65,12 @@ func PrivacyPlan() erpcontract.PrivacyPlan {
 			{Table: "erp.audit_logs", Column: "actor_profile_id", Action: erpcontract.ErasureScrub,
 				Reason: "Workspace audit trail is retained under Art. 17(3)(b) and (e); clearing actor_profile_id detaches the person."},
 			{Table: "erp.audit_logs", Column: "user_id", Action: erpcontract.ErasureScrub,
-				SQL: `update erp.audit_logs set user_id = null where user_id = $1::text`,
+				SQL:    `update erp.audit_logs set user_id = null where user_id = $1::text`,
 				Reason: "Workspace audit trail is retained under Art. 17(3)(b) and (e); clearing user_id detaches personal attribution."},
 			{Table: "erp.audit_logs_archive", Column: "actor_profile_id", Action: erpcontract.ErasureScrub,
 				Reason: "Archived workspace audit trail is retained under Art. 17(3)(b) and (e); clearing actor_profile_id detaches the person."},
 			{Table: "erp.audit_logs_archive", Column: "user_id", Action: erpcontract.ErasureScrub,
-				SQL: `update erp.audit_logs_archive set user_id = null where user_id = $1::text`,
+				SQL:    `update erp.audit_logs_archive set user_id = null where user_id = $1::text`,
 				Reason: "Archived workspace audit trail is retained under Art. 17(3)(b) and (e); clearing user_id detaches personal attribution."},
 			{Table: "erp.document_versions", Column: "author_profile_id", Action: erpcontract.ErasureScrub,
 				Reason: "Workspace document version history stays with the tenant; clearing author_profile_id removes personal attribution."},
