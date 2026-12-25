@@ -199,7 +199,8 @@ export default function SettingsHubPage() {
         to: erpModulePath('settings', 'texts'),
         icon: MessageSquareTextIcon,
         title: 'Text messages',
-        description: 'Text customers about bookings and online orders from your own Twilio account.',
+        description:
+          'Text customers about bookings and online orders from your own Twilio account.',
         keywords: 'sms text message twilio phone reminder order ready stop',
         summary: 'Twilio account · Daily limit · Order texts',
       });

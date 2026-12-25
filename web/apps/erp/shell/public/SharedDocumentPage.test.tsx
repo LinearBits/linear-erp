@@ -227,7 +227,11 @@ it('says where a payment stands', async () => {
   const here = '/erp/shared#secret-token';
   expect(await shows({ state: 'processing' }, here, /^Your payment is on its way\./)).toBe(false);
   expect(
-    await shows({ state: 'received' }, here, /Nile Barber is checking it against this invoice\. You do/),
+    await shows(
+      { state: 'received' },
+      here,
+      /Nile Barber is checking it against this invoice\. You do/,
+    ),
   ).toBe(false);
   expect(
     await shows(
